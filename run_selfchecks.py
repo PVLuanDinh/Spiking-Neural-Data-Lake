@@ -79,7 +79,7 @@ CORE = [
     "instruments.memory_diagnostic",  # G1 causal contract synthetic reds
     "reservoir.recurrent_pool",  # G1(b): R-b0 parity, R-b3, R-b4 pool noise, R-b5 and every red
     "instruments.pool_selection",  # G1(b) campaign: ordering, power, R-b7 reds, step order, exit codes
-    "instruments.g5_readout_cells",  # T113 (G5): reach, lifecycle, determinism, frozen generator, the reading's NOT MET cases
+    "instruments.g5_readout_cells",  # T113 (G5): deterministic runner, frozen generator, the reading's NOT MET cases (Part A deleted at 2.7a)
     "sensorimotor.lca_sparse_coding",
     "readout.predictive_coding",
     "sensorimotor.pc_cortex_serve",
