@@ -105,6 +105,92 @@ def test_constructed_reds_fire(monkeypatch, fault):
     twin.close()
 
 
+def _clock(b):
+    neuro = getattr(b, "neuro", None)
+    return (b._step, b._nights, getattr(neuro, "observed", None), getattr(neuro, "live_n", None))
+
+
+@pytest.fixture
+def motor_calls(monkeypatch):
+    """Counts every call reaching So101Arm.apply() in this process (an in-memory wrapper on the class
+    attribute; no envelope file is opened for writing). Returns a one-element list: [count]."""
+    from snn_data_lake.brainstem.so101_arm import So101Arm
+
+    real, count = So101Arm.apply, [0]
+
+    def counted(arm, *a, **kw):
+        count[0] += 1
+        return real(arm, *a, **kw)
+
+    monkeypatch.setattr(So101Arm, "apply", counted)
+    return count
+
+
+def _poke_motor():
+    """A constructed actuator reach: the call is COUNTED by the wrapper before the (dummy) arm
+    refuses it, which is all the positive control needs."""
+    from snn_data_lake.brainstem.so101_arm import So101Arm
+
+    try:
+        So101Arm.apply(object(), "HOME")
+    except Exception:  # noqa: BLE001 - a dummy arm; the count is the point
+        pass
+
+
+@pytest.mark.parametrize("fault", [None, "hydration_ticks", "hydration_motor", "replay_ticks",
+                                   "replay_motor"])
+def test_hydration_redo_and_replay_advance_no_clock_and_reach_no_actuator(
+    monkeypatch, motor_calls, fault
+):
+    """cp3 #11 / R2-c5: construction (restore + hydration + redo) leaves a fresh clock -- `_step`,
+    `_nights`, the grower's `observed` and `live_n` -- and makes zero apply() calls; a replay call
+    changes none of them either. Each constructed fault must make its check fire."""
+    from snn_data_lake.engine.brain import Brain
+
+    twin = make_brain(seed=15001, persist=True)
+    _schedule_then_crash(twin)
+    if fault == "hydration_motor":
+        real = Brain._restore_interaction_learner
+
+        def faulted(self):
+            real(self)
+            _poke_motor()
+
+        monkeypatch.setattr(Brain, "_restore_interaction_learner", faulted)
+    with brain() as b:
+        if fault == "hydration_ticks":
+            # Brain.__init__ creates _step/_nights AFTER the restore runs, so a tick INSIDE hydration
+            # cannot happen; the reachable red is the instrument's CHRONO construction -- the
+            # restored brain ticks once before the construction clock is read.
+            b.tick()
+        fresh = (0, 0, None, None) if getattr(b, "neuro", None) is None else (0, 0, 0, 0)
+        construct_ok = _clock(b) == fresh and motor_calls[0] == 0
+        assert b._ixn_restore["hydration"]["redone"] == 6  # the redo really ran inside construction
+        lrn = b.brain._ixn
+        if fault in ("replay_ticks", "replay_motor"):
+            real_replay = lrn.replay
+
+            def faulted_replay(k=8):
+                n = real_replay(k=k)
+                if fault == "replay_ticks":
+                    b._nights += 1
+                else:
+                    _poke_motor()
+                return n
+
+            lrn.replay = faulted_replay
+        before, m0 = _clock(b), motor_calls[0]
+        assert lrn.replay(k=8) == 8
+        replay_ok = _clock(b) == before and motor_calls[0] == m0
+    twin.close()
+    if fault is None:
+        assert construct_ok and replay_ok
+    elif fault.startswith("hydration"):
+        assert not construct_ok, fault  # the construction check fires
+    else:
+        assert construct_ok and not replay_ok, fault  # the replay check fires
+
+
 def test_comparator_flags_one_ulp_and_a_swapped_ring_entry():
     import math
 
