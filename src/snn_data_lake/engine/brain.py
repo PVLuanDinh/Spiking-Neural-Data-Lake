@@ -5193,8 +5193,13 @@ class Brain:
             checkpoint = load_state("interaction_learner.json")
             if checkpoint is not None:
                 checkpoint = dict(checkpoint)
-                rewirer = checkpoint.pop("rewirer", None)
-                restored = ixn.load_state_dict(checkpoint)
+                rewirer, rw = checkpoint.pop("rewirer", None), None
+                if rewirer is not None:  # validate BOTH carriers before installing either (cp3 #2)
+                    from snn_data_lake.sleep.structural_rewiring import StructuralRewiring
+
+                    rw = StructuralRewiring(seed=self._seed)
+                    rw.load_state_dict(rewirer)  # raises on a malformed state; nothing installed yet
+                restored = ixn.load_state_dict(checkpoint)  # atomic: a refusal leaves the learner fresh
                 report["checkpoint"] = restored["schema"]
                 report["ring_dropped"] = restored["ring_dropped"]
                 if restored["ring_dropped"]:
@@ -5202,11 +5207,7 @@ class Brain:
                         "legacy ring dropped",
                         ValueError(f"{restored['ring_dropped']} g0c.v1 ring entries, no lake identity"),
                     )
-                if rewirer is not None:
-                    from snn_data_lake.sleep.structural_rewiring import StructuralRewiring
-
-                    rw = StructuralRewiring(seed=self._seed)
-                    rw.load_state_dict(rewirer)
+                if rw is not None:
                     self._rewirer = rw
                     report["rewirer"] = True
         except Exception as exc:  # noqa: BLE001 - reported, and the learner stays fresh

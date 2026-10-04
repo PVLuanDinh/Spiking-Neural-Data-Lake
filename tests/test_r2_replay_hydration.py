@@ -192,6 +192,30 @@ def test_unknown_checkpoint_schema_leaves_a_fresh_learner_and_says_so(capsys):
     assert "restore refused; learner stays fresh" in capsys.readouterr().err
 
 
+def test_a_malformed_rewirer_refuses_the_whole_checkpoint_atomically(capsys):
+    """cp3 #2: a valid learner tree beside a malformed rewirer must install NEITHER carrier -- the
+    learner stays exactly fresh and the rewirer absent -- and the refusal is reported."""
+    with brain() as b:
+        for u in _lines(4):
+            b.respond(u, human=False)
+        b._enter_wake()
+        saved = home.load_state("interaction_learner.json")
+    saved["rewirer"] = {"fmt": "structural_rewiring.v1", "rng": "not a state"}
+    home.save_state("interaction_learner.json", saved)
+    clean = make_brain(seed=15001, persist=False)
+    try:
+        fresh_state = clean.brain._ixn.state_dict()
+    finally:
+        clean.close()
+    with brain() as b:
+        assert b._ixn_restore["checkpoint"] == "refused"
+        assert b._rewirer is None
+        lrn = b.brain._ixn
+        assert lrn._cursor is None and lrn._replay == []
+        assert lrn.state_dict() == fresh_state  # nothing of the refused checkpoint was installed
+    assert "restore refused; learner stays fresh" in capsys.readouterr().err
+
+
 def test_failed_event_write_then_later_turn_then_restart_equals_the_twin(monkeypatch):
     """FAILWRITE (Codex 2), in-process: a correction whose write fails, a later successful turn on the
     same key, the checkpoint, a restart. Under the write-ahead rule the restart equals the twin."""
