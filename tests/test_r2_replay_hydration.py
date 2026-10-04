@@ -256,6 +256,33 @@ def test_a_boot_writing_only_lived_episodes_still_advances_the_session():
         assert sessions == {"2"}  # learner event, lived episode, learner event: one session
 
 
+def _turn(seq, **kw):
+    e = {
+        "kind": "turn", "event_id": f"1-{seq}", "stream": "chat", "session": "1", "seq": str(seq),
+        "source": f"line number {seq}", "target": "GREET", "provenance": "self",
+        "encoder": "text_features n_in=52", "schema": "r2.v1", "valid": "1", "split": "train",
+    }
+    e.update(kw)
+    return e
+
+
+@pytest.mark.parametrize(
+    "roles, redone, refused",
+    [
+        (None, 2, {"grown_version_unreconstructible": 1}),  # no G3 port: that event refused, counted
+        ({"memory"}, 1, {"memory_unit_unreconstructible": 2}),  # Codex 14: exact recovery STOPS
+        ({"capacity"}, 3, {}),  # stimulus-pure capacity units keep the claim: redone
+    ],
+)
+def test_the_grown_segment_gate_is_role_aware(roles, redone, refused):
+    """cp3 #10: the frozen gate (2.1 + 2.12 Codex 14), not a blanket stop on any grown_version."""
+    lrn = ixn.SpikingInteractionLearner(list(_IXN_INTENTS), 52, seed=15001)
+    if roles is not None:
+        lrn.unit_roles = lambda version: roles
+    report = lrn.hydrate([_turn(1), _turn(2, grown_version="v1"), _turn(3)])
+    assert report["redone"] == redone and report["refused"] == refused
+
+
 @pytest.mark.parametrize("slot", ["session", "seq"])
 def test_a_unicode_digit_identity_is_refused_not_fatal(slot):
     """cp3 #3: '²' passes str.isdigit() but int() refuses it. A planted event with such a session or
