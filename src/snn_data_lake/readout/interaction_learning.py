@@ -74,6 +74,8 @@ from snn_data_lake.plasticity.r_stdp import RSTDPNeuron
 from snn_data_lake.sensorimotor.rank_order_coding import rank_code
 
 _REPLAY_CAP = 64  # sleep-replay ring size (T058): a memory bound, not a behaviour threshold
+#: G3's grown-unit roles whose deposits depend on prior context reads (R2 2.12, Codex 14)
+_MEMORY_ROLES = frozenset({"memory", "state"})
 
 
 def _state_attrs(obj):
@@ -82,7 +84,7 @@ def _state_attrs(obj):
     if type(obj).__name__ == "SpikingInteractionLearner":
         # R2 (r2.v1): the ring and its event ids are a CACHE over the lake's learner events, rebuilt by
         # `hydrate`; the authority is rebuilt from `teach` events; the sink and the once-flag are wiring.
-        excluded = {"_authority", "event_sink", "_replay", "_replay_ids", "_hydrated"}
+        excluded = {"_authority", "event_sink", "unit_roles", "_replay", "_replay_ids", "_hydrated"}
     elif type(obj).__name__ == "RuleComposer":
         excluded = {"_specs", "_names"}
     return {
@@ -419,6 +421,9 @@ class SpikingInteractionLearner:
         # `event_sink(kind, key, target)` BEFORE the deposit; returns the written event id, or None
         # when the write failed -- and then the turn has NO durable effect (write-ahead, Codex 2).
         self.event_sink = None
+        # R2's grown-segment gate: G3's resolver `unit_roles(version) -> roles | None`, wiring that G3
+        # attaches with its port. None (no port): an event carrying `grown_version` is refused for redo.
+        self.unit_roles = None
         # Instrument/test handles for G0(a)'s neutered twins; both default ON.
         self.provenance_supersede = True
         self.provenance_rewrite = True
@@ -802,11 +807,21 @@ class SpikingInteractionLearner:
         refused = {}
         for i, e in enumerate(after):
             if e.get("grown_version"):
-                # Codex 14 gate: a grown-segment version cannot be reconstructed until G3's pure
-                # row-apply (and, for memory units, the journaled context reads) exist. Exact
-                # recovery STOPS here, counted and reported -- never a silent partial redo.
-                refused["grown_version_unreconstructible"] = len(after) - i
-                break
+                # The grown-segment gate (frozen 2.1 + 2.12 Codex 14; cp3 #10). `unit_roles` is G3's
+                # resolver, attached with its grown-segment port: version -> the roles of the units
+                # admitted at it, or None when that version cannot be reconstructed here.
+                roles = None if self.unit_roles is None else self.unit_roles(e["grown_version"])
+                if roles is None:  # 2.1: refused for redo and counted
+                    refused["grown_version_unreconstructible"] = (
+                        refused.get("grown_version_unreconstructible", 0) + 1
+                    )
+                    continue
+                if set(roles) & _MEMORY_ROLES:
+                    # Codex 14: a deposit under memory/state units depends on the episode's context
+                    # reads, which are not journaled yet -- exact recovery STOPS here, counted.
+                    refused["memory_unit_unreconstructible"] = len(after) - i
+                    break
+                # capacity units only: stimulus-pure, the redo proceeds
             if e["target"] not in self.responses:
                 refused["unknown_label"] = refused.get("unknown_label", 0) + 1
                 continue
@@ -2093,6 +2108,7 @@ def _g0c_walk(value):
             if type(value).__name__ == "SpikingInteractionLearner" and name in (
                 "teach_sink",
                 "event_sink",
+                "unit_roles",
             ):
                 continue
             fields[name] = _g0c_walk(child)
