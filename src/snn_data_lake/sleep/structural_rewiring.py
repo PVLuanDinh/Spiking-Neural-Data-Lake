@@ -177,6 +177,45 @@ class StructuralRewiring:
         self._last = {"turnover": 0.0, "pruned": 0, "regenerated": 0, "budget": 0}
         self._regen_signs = {}  # row -> (n_pos, n_neg) regen counts (MSP attribution, bounded)
 
+    # ---- continuation (R2 / specs/022 T103: the rewirer rides the learner checkpoint) ------------
+    # distinct-from: growth/growing_learner.py, sensorimotor/rsnn_encoder.py, faculties/forward_model.py, faculties/habenula.py, plasticity/valence_stdp.py -- the repo's per-tenant state_dict convention (each class serialises its OWN object) and phrase overlap (prediction errors); this serialises the rewirer's own carriers (all five read 2026-10-04)
+    STATE_FORMAT = "structural_rewiring.v1"
+
+    def state_dict(self):
+        """Every carrier of the next cycle as a JSON-able dict: the RNG, the sign identities, the
+        budget, the cycle counters, the last report and the regen attribution. A restored rewirer's
+        next `rewire` equals the uninterrupted one's (R2 measured it as a real carrier, 2026-10-03)."""
+        version, internal, gauss = self._rng.getstate()
+        return {
+            "fmt": self.STATE_FORMAT,
+            "rng": [version, list(internal), gauss],
+            "signs": self._signs,
+            "budget": self._budget,
+            "cycles": self._cycles,
+            "pairs_total": self._pairs_total,
+            "last": dict(self._last),
+            "regen_signs": [[int(r), list(v)] for r, v in sorted(self._regen_signs.items())],
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; a malformed or foreign state raises ValueError and leaves this
+        rewirer untouched."""
+        if type(d) is not dict or d.get("fmt") != self.STATE_FORMAT:
+            raise ValueError("unsupported structural rewiring state")
+        try:
+            version, internal, gauss = d["rng"]
+            rng = _random.Random(0)
+            rng.setstate((int(version), tuple(int(v) for v in internal), gauss))
+            signs = d["signs"]
+            if signs is not None:
+                signs = [[int(s) for s in row] for row in signs]
+            regen = {int(r): tuple(int(x) for x in v) for r, v in d["regen_signs"]}
+            fields = (d["budget"], int(d["cycles"]), int(d["pairs_total"]), dict(d["last"]))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("malformed structural rewiring state") from exc
+        self._rng, self._signs, self._regen_signs = rng, signs, regen
+        self._budget, self._cycles, self._pairs_total, self._last = fields
+
     # ---- the slow-clock pass -----------------------------------------------------------------
     def rewire(self, rows, activity=None):
         """One structural cycle over `rows` (list of mutable weight lists). `activity`:

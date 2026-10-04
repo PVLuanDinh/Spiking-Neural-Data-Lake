@@ -90,6 +90,16 @@ GRADIENT_CLAIM = {
         "NOT_A_RULE",
         "Serializes existing continuation state into the lake; computes no learning update.",
     ),
+    "Brain._restore_interaction_learner": (
+        "NOT_A_RULE",
+        "R2: restores the checkpoint and hands lake events to the learner's own `hydrate` (declared "
+        "LOCAL in readout/interaction_learning.py); computes no learning update itself.",
+    ),
+    "Brain._record_learner_event": (
+        "NOT_A_RULE",
+        "R2: appends one typed learner event to the lake before its deposit; writes a record, moves "
+        "no weight.",
+    ),
     "Brain._tom_update": (
         "NOT_A_RULE",
         "updates the user-BELIEF model from this turn statement. It maintains a symbolic model of "
@@ -239,10 +249,13 @@ class Brain:
         self.refit_every = int(refit_every)
         self._self_history_path = self_history_path
         self._closed = False
-        # G0(c) teaching-event session: a per-lake counter set at restore (one past the highest session in the
-        # lake's teaching events), never the wall clock -- this module promises no wall-clock input.
-        self._teach_session = "0"
-        self._teach_seq = 0
+        # R2 (specs/022 T103, with R1's D8): THE boot session -- `home.next_session()`, computed ONCE at
+        # construction (one past the highest session among ALL session-bearing lake episodes) and read
+        # by every writer for the whole boot; never the wall clock. `_learner_seq` numbers this boot's
+        # learner events (one counter for every learner kind). None/0 for a non-persisting brain.
+        self._session = None
+        self._learner_seq = 0
+        self._ixn_restore = None  # what the learner restore + hydration did at construction (a report)
         # ---- DURABLE PERSISTENCE (default ON): a plain Brain() remembers across reboots via the shared
         # home (KnowledgeLog + JSON state blobs). NORD_PERSIST=0 is the OFF-SWITCH (the gates run it so
         # selfchecks/pytest stay byte-identical + hermetic); an explicit persist=False also forces off.
@@ -336,33 +349,14 @@ class Brain:
             if self._plasticity is not None:
                 self.brain._ixn.stack = self._plasticity
             if self._persist:
-                from snn_data_lake.substrate.home import load_episodes, load_state
+                self._restore_interaction_learner()
+        if self._persist and self._session is None:
+            try:  # no learner to hydrate: the boot still gets its ONE session number
+                from snn_data_lake.substrate.home import next_session
 
-                # A brain that cannot read its past must still start: ANY failure below leaves the learner
-                # fresh (or the authority empty) and says so, never an exception out of construction.
-                try:  # the read is inside the handler too: a failing lake read is a refusal, not a crash
-                    checkpoint = load_state("interaction_learner.json")
-                    if checkpoint is not None:
-                        self.brain._ixn.load_state_dict(checkpoint)
-                except Exception as exc:  # noqa: BLE001 - reported, and the learner stays fresh
-                    self._report_ixn_refusal("restore refused; learner stays fresh", exc)
-                try:
-                    events = load_episodes(kinds=("teach",))
-                    self._teach_session = str(
-                        1
-                        + max(
-                            (
-                                int(e["session"])
-                                for e in events
-                                if str(e.get("session", "")).isdigit()
-                            ),
-                            default=0,
-                        )
-                    )
-                    self.brain._ixn.rebuild_authority(events)
-                except Exception as exc:  # noqa: BLE001 - reported; the authority stays as built
-                    self._report_ixn_refusal("authority rebuild refused", exc)
-                self.brain._ixn.teach_sink = self._record_teaching
+                self._session = next_session()
+            except Exception as exc:  # noqa: BLE001 - reported; writers then refuse (no session)
+                self._report_ixn_refusal("boot session not read", exc)
 
         # ---- the evolving SELF-MODEL + introspective narrator (pure stdlib) ----
         # The brain tracks its OWN signals over time and describes itself FRESHLY (no fixed template).
@@ -5183,40 +5177,95 @@ class Brain:
         except Exception:
             return False
 
-    def _record_teaching(self, key, intent):
-        """Append authoritative teaching immediately, independently of the checkpoint."""
-        if not self._persist:
-            return False
+    def _restore_interaction_learner(self):
+        """R2 (specs/022 T103): restore the learner checkpoint, then hydrate it from the lake's typed
+        learner events in ONE read that also yields the boot session. An `r2.v1` checkpoint (or none
+        at all) is hydrated exactly: ring rebuilt, post-watermark events redone. A `g0c.v1` checkpoint
+        is upcast with its ring dropped and only the authority rebuilt; a refused one leaves the
+        learner fresh. A brain that cannot read its past must still start: every failure is reported
+        and recorded in `_ixn_restore`, never raised out of construction."""
+        from snn_data_lake.substrate.home import load_state
+        from snn_data_lake.substrate.learner_events import scan_learner_events
+
+        ixn = self.brain._ixn
+        report = {"checkpoint": None, "ring_dropped": 0, "rewirer": False}
+        try:  # the read is inside the handler too: a failing lake read is a refusal, not a crash
+            checkpoint = load_state("interaction_learner.json")
+            if checkpoint is not None:
+                checkpoint = dict(checkpoint)
+                rewirer = checkpoint.pop("rewirer", None)
+                restored = ixn.load_state_dict(checkpoint)
+                report["checkpoint"] = restored["schema"]
+                report["ring_dropped"] = restored["ring_dropped"]
+                if restored["ring_dropped"]:
+                    self._report_ixn_refusal(
+                        "legacy ring dropped",
+                        ValueError(f"{restored['ring_dropped']} g0c.v1 ring entries, no lake identity"),
+                    )
+                if rewirer is not None:
+                    from snn_data_lake.sleep.structural_rewiring import StructuralRewiring
+
+                    rw = StructuralRewiring(seed=self._seed)
+                    rw.load_state_dict(rewirer)
+                    self._rewirer = rw
+                    report["rewirer"] = True
+        except Exception as exc:  # noqa: BLE001 - reported, and the learner stays fresh
+            report["checkpoint"] = "refused"
+            self._report_ixn_refusal("restore refused; learner stays fresh", exc)
+        try:
+            events, refusals, session = scan_learner_events(("teach", "turn"))
+            self._session = session
+            report["reader_refusals"] = refusals
+            report["hydration"] = ixn.hydrate(events, redo=report["checkpoint"] in (None, "r2.v1"))
+        except Exception as exc:  # noqa: BLE001 - reported; the ring and authority stay as built
+            report["hydration"] = "refused"
+            self._report_ixn_refusal("hydration refused", exc)
+        self._ixn_restore = report
+        ixn.event_sink = self._record_learner_event
+
+    def _record_learner_event(self, kind, key, target):
+        """R2: append one learner event (`teach` or `turn`) BEFORE its deposit. Returns the event id,
+        or None when it was not written -- and then the learner gives the turn no durable effect."""
+        if not self._persist or self._session is None:
+            return None
         from snn_data_lake.substrate.home import save_episode
 
-        self._teach_seq += 1
+        self._learner_seq += 1
+        session, seq = str(self._session), str(self._learner_seq)
         event = {
-            "kind": "teach",
-            "event_id": f"{self._teach_session}-{self._teach_seq}",
+            "kind": kind,
+            "event_id": f"{session}-{seq}",
             "stream": "chat",
-            "session": self._teach_session,
-            "seq": str(self._teach_seq),
+            "session": session,
+            "seq": seq,
             "source": key,
-            "target": intent,
-            "provenance": "authoritative",
+            "target": target,
+            "provenance": "authoritative" if kind == "teach" else "self",
             "encoder": "text_features n_in=52",
-            "schema": "g0c.v1",
+            "schema": "r2.v1",
             "valid": "1",
+            "split": "train",
         }
         try:
-            return save_episode(event)
-        except Exception as exc:  # noqa: BLE001 - a lake write failure must not break a correction
-            self._report_ixn_refusal("teaching event not written", exc)
-            return False
+            if save_episode(event):
+                return event["event_id"]
+            raise ValueError("lake refused the learner event (duplicate bytes)")
+        except Exception as exc:  # noqa: BLE001 - reported; the turn is refused, never half-applied
+            self._report_ixn_refusal(f"{kind} event not written", exc)
+            return None
 
     def _flush_interaction_learner(self):
-        """Save exact continuation at close and at the end of a completed night."""
+        """Save exact continuation at close and at the end of a completed night: the learner
+        (`r2.v1`, ring-free, with its watermark) and the structural rewirer, in ONE record."""
         if not self._persist or getattr(self.brain, "_ixn", None) is None:
             return False
         from snn_data_lake.substrate.home import save_state
 
         try:
-            return bool(save_state("interaction_learner.json", self.brain._ixn.state_dict()))
+            state = self.brain._ixn.state_dict()
+            if self._rewirer is not None:
+                state["rewirer"] = self._rewirer.state_dict()
+            return bool(save_state("interaction_learner.json", state))
         except Exception as exc:  # noqa: BLE001 - reported; the previous checkpoint stands
             self._report_ixn_refusal("save refused", exc)
             return False

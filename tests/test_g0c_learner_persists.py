@@ -77,6 +77,11 @@ def test_scheduled_round_trip_shared_lazy_and_exact():
         for obj in shared:
             assert any(obj is v for v in stack._pre + stack._post)
         assert fresh.state_dict() == saved
+        # R2 (r2.v1): the ring is NOT in the checkpoint -- a persisting brain rebuilds it from the
+        # lake's learner events (tests/test_r2_replay_hydration.py). This non-persisting source has
+        # no events, so the codec's half of continuation is tested with the ring carried by hand.
+        assert "_replay" not in saved["tree"]["attrs"]
+        fresh._replay, fresh._replay_ids = list(source._replay), list(source._replay_ids)
         fresh.rebuild_authority(
             [event(key, intent, seq=i) for i, (key, intent) in enumerate(source._authority.items())]
         )
@@ -139,9 +144,11 @@ def test_refusal_is_atomic(fault):
 
 def test_declared_exclusions_keep_runtime_wiring():
     source, target = learner(), learner()
-    target.teach_sink = object()
+    target.event_sink = object()
     target._authority = {"existing": "GREET"}
-    before = {k: getattr(target, k) for k in ("teach_sink", "_authority")}
+    target._replay, target._replay_ids = [([0.0] * 52, "GREET", "existing")], ["1-1"]
+    names = ("event_sink", "_authority", "_replay", "_replay_ids")
+    before = {k: getattr(target, k) for k in names}
     target.load_state_dict(source.state_dict())
     assert all(getattr(target, k) is v for k, v in before.items())
 
@@ -230,7 +237,7 @@ def test_production_close_night_and_immediate_teaching():
         b.correct("a goal", "GOAL")
         events = load_episodes(kinds=("teach",))
         assert len(events) == 1
-        assert events[0] == event(session=b._teach_session)
+        assert events[0] == {**event(session=b._session), "schema": "r2.v1", "split": "train"}
         assert load_state("interaction_learner.json") is None
         b._enter_wake()
         assert load_state("interaction_learner.json") == b.brain._ixn.state_dict()
@@ -388,14 +395,21 @@ def test_checkpoint_read_failure_leaves_a_working_brain(monkeypatch, capsys):
     assert "OSError: constructed checkpoint read failure" in capsys.readouterr().err
 
 
-def test_teaching_event_write_failure_does_not_break_a_correction(monkeypatch, capsys):
+def test_teaching_event_write_failure_refuses_the_correction(monkeypatch, capsys):
+    """R2 (Codex 2) REPLACES G0(c)'s rule here: a correction whose event write fails has NO durable
+    effect -- no deposit, no authority, no ring entry -- so nothing after it depends on experience
+    hydration cannot rebuild. The reply path still works and the refusal is counted and reported."""
     import snn_data_lake.substrate.home as home_mod
 
     def boom(episode, path=None):
         raise OSError("constructed lake write failure")
 
     with brain() as b:
+        lrn = b.brain._ixn
+        weights, ring = lrn.weights(), list(lrn._replay)
         monkeypatch.setattr(home_mod, "save_episode", boom)
         b.correct("what are you pursuing right now", "GOAL")
-        assert b.brain._ixn.provenance("what are you pursuing right now") == "authoritative"
-    assert "teaching event not written" in capsys.readouterr().err
+        assert lrn.provenance("what are you pursuing right now") == "self"
+        assert lrn.weights() == weights and lrn._replay == ring
+        assert lrn._unjournaled_refused == 1
+    assert "teach event not written" in capsys.readouterr().err

@@ -1055,8 +1055,40 @@ def save_episode(episode, path=None):
     return _w
 
 
-def load_episodes(path=None, limit=None, kinds=None):
-    """Autobiographical episodes by default, or explicitly selected kinds, oldest first.
+# distinct-from: engine/autonomous_loop.py, gates/gradient_claim_gate.py, substrate/episodic_recall.py, engine/signal_ring.py, faculties/interoceptive_integration.py, faculties/affective_memory.py, faculties/agency_monitor.py, gates/eprop_transport_gate.py, growth/similarity_sized_growth.py, infra/self_build_loop.py -- phrase overlap only; none classifies a lake episode's kind or numbers a lake boot (all ten read 2026-10-04)
+#   (a coverage save, a run artifact, a role-filler bundle, a ring journaller, a charge recorder, an
+#   emotion-weighted episode store, a Pearson guard, a registry lookup, an expert route, envelope bytes).
+#: R2 (specs/022 T103): the kinds of `_T_EPISODE` record that are LEARNER INPUTS rather than lived
+#: episodes -- authoritative teaching, self-labelled turns, sleep progress, grower percepts. The ONE
+#: definition: `load_episodes`' default, R1's recall readers and `substrate/learner_events.py` import it.
+LEARNER_EVENT_KINDS = frozenset({"teach", "turn", "sleep", "percept"})
+
+
+def is_autobiographical_episode(episode):
+    """A lake `_T_EPISODE` record is a lived episode unless its kind is a learner-input kind."""
+    return episode.get("kind") not in LEARNER_EVENT_KINDS
+
+
+def session_number(episode):
+    """A lake record's `session` slot as an int; records written before sessions existed have none."""
+    s = str(episode.get("session", ""))
+    return int(s) if s.isdigit() else None
+
+
+def next_session(episodes=None, path=None):
+    """THE per-lake boot counter (R2 2.1 + Codex 13; R1's F3/D4): one past the highest `session` slot
+    among ALL session-bearing `_T_EPISODE` records -- learner events AND autobiographical episodes.
+    Call it ONCE per boot and keep the result (`Brain._session`): it reads the lake, so a second call
+    after the boot's first write returns a higher number (dated amendment 2026-10-04, R1's D8).
+    `episodes` is an already-decoded iterable from a pass the caller makes anyway; None reads them."""
+    if episodes is None:
+        episodes = load_episodes(path=path, all_kinds=True)
+    return 1 + max((n for n in map(session_number, episodes) if n is not None), default=0)
+
+
+def load_episodes(path=None, limit=None, kinds=None, all_kinds=False):
+    """Autobiographical episodes by default, or explicitly selected kinds, oldest first
+    (`all_kinds=True`: every decodable `_T_EPISODE` record, learner events included).
 
     Foreign record types are skipped, exactly as KnowledgeLog skips non-FACT records -- one lake,
     several tenants, each reading only its own.
@@ -1066,8 +1098,13 @@ def load_episodes(path=None, limit=None, kinds=None):
         if payload[:1] == _T_EPISODE:
             try:
                 episode = unpack_episode(payload[1:])
-                kind = episode.get("kind")
-                if (kind != "teach") if kinds is None else (kind in kinds):
+                if all_kinds:
+                    keep = True
+                elif kinds is None:
+                    keep = is_autobiographical_episode(episode)
+                else:
+                    keep = episode.get("kind") in kinds
+                if keep:
                     out.append(episode)
             except Exception:
                 continue  # a record we cannot read must not stop the ones after it

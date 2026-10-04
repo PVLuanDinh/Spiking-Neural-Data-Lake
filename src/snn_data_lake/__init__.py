@@ -214,6 +214,9 @@ REGIONS = {
         # specs/022 T057: recall(cue) -> k episodes with margins over THE ONE LAKE's episode
         # records (LAESA/proximity_index composed; margin vs a measured scrambled-cue null)
         "lake_recall",
+        # specs/022 T103 (R2): THE reader of typed learner events (teach/turn) -- the replay ring is a
+        # cache over them; bare == every refusal reason fires on a planted event
+        "learner_events",
         "paradigm_b_engine",
         "paradigm_b_matcher",
         # PROMOTED+RENAMED 2026-08-11 (#10 family C3, was reasoning lake_memory): durable proximity-addressable replay
@@ -781,6 +784,7 @@ LEGACY_REGIONS = {
         "grid_place_map",
         "episodic_recall",
         "lake_recall",
+        "learner_events",
         "spiking_grid_can",
         "episode_consolidation",
         "content_signature",
