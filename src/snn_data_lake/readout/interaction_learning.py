@@ -84,7 +84,10 @@ def _state_attrs(obj):
     if type(obj).__name__ == "SpikingInteractionLearner":
         # R2 (r2.v1): the ring and its event ids are a CACHE over the lake's learner events, rebuilt by
         # `hydrate`; the authority is rebuilt from `teach` events; the sink and the once-flag are wiring.
-        excluded = {"_authority", "event_sink", "unit_roles", "_replay", "_replay_ids", "_hydrated"}
+        excluded = {
+            "_authority", "event_sink", "unit_roles", "_replay", "_replay_ids", "_hydrated",
+            "_hydration_refusals",
+        }
     elif type(obj).__name__ == "RuleComposer":
         excluded = {"_specs", "_names"}
     return {
@@ -413,6 +416,7 @@ class SpikingInteractionLearner:
         self._unjournaled_refused = 0  # turns refused because their event write failed (Codex 2)
         self._redo_count = 0  # post-watermark events re-deposited at hydration (not replay)
         self._hydrated = False  # hydration is construction-only: a second call is refused
+        self._hydration_refusals = 0  # repeat hydration calls refused in this process (counted)
         # G0(a) provenance: normalized utterance -> AUTHORITATIVE label (a person's correction),
         # retained for the process lifetime. A later self-label on the same utterance is superseded
         # by it, and its older ring entries are rewritten to it.
@@ -780,6 +784,7 @@ class SpikingInteractionLearner:
         Construction-only: a second call in one process raises RuntimeError, because a second redo
         would deposit the post-watermark events twice (R2 2.11 D5). Returns a report dict."""
         if self._hydrated:
+            self._hydration_refusals += 1  # D5: counted, then refused (cp3 #13)
             raise RuntimeError("interaction learner hydration is construction-only; refused")
         self._hydrated = True
         events = [e for e in events if e.get("kind") in ("teach", "turn")]
