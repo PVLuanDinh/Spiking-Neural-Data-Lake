@@ -77,6 +77,17 @@ def _resolved(path):
     return os.path.normcase(os.path.abspath(path or _home.knowledge_path()))
 
 
+# distinct-from: gates/safety_envelope.py, gates/eprop_transport_gate.py, brainstem/so101_arm.py, __init__.py, engine/live_brain.py -- is_envelope normalizes REPO-RELATIVE spellings lexically; the others are a declaration lookup, a pose test, an alias layer, a wiring test; this compares a lake FILE's physical identity on disk (all five read 2026-10-04)
+def _is_production(path):
+    """True when `path` names the production lake by its PHYSICAL identity, so a junction or a
+    symbolic-link alias cannot bypass the refusal (cp3 #12): the same file when both exist, else the
+    same canonical (link-resolved) path."""
+    a, b = _resolved(path), _production_lake()
+    if os.path.exists(a) and os.path.exists(b):
+        return os.path.samefile(a, b)
+    return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
+
+
 def _upcast(event):
     """A `g0c.v1` teach event as `r2.v1`: the same slots, plus `split="train"`. Anything else as is."""
     if event.get("schema") == LEGACY_SCHEMA and event.get("kind") == "teach":
@@ -140,7 +151,7 @@ def scan_learner_events(
     unknown = [k for k in kinds if k not in KIND_SPECS]
     if unknown:
         raise ValueError(f"no learner-event schema for kind(s) {unknown}")
-    if allow_instrument and _resolved(path) == _production_lake():
+    if allow_instrument and _is_production(path):
         raise ValueError("allow_instrument=True is refused on the production home's lake")
     episodes = _home.load_episodes(path=path, all_kinds=True)
     nxt = _home.next_session(episodes)
