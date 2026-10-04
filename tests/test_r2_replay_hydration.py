@@ -288,6 +288,35 @@ def test_the_grown_segment_gate_is_role_aware(roles, redone, refused):
     assert report["redone"] == redone and report["refused"] == refused
 
 
+def test_allow_instrument_is_refused_through_an_alias_of_the_production_lake(tmp_path, monkeypatch):
+    """cp3 #12: a junction (or symlink) alias of the production lake must not bypass the
+    allow_instrument refusal. The 'production' lake here is a stand-in under tmp_path; the live lake
+    is never touched."""
+    import os
+    import sys
+
+    real_dir = tmp_path / "prod"
+    real_dir.mkdir()
+    (real_dir / "brain_lake.bin").write_bytes(b"")
+    alias = tmp_path / "alias"
+    if sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(real_dir), str(alias))
+    else:
+        os.symlink(real_dir, alias, target_is_directory=True)
+    monkeypatch.setattr(
+        le, "_production_lake", lambda: os.path.normcase(str(real_dir / "brain_lake.bin"))
+    )
+    with pytest.raises(ValueError, match="production"):
+        le.read_learner_events(("turn",), path=str(real_dir / "brain_lake.bin"), allow_instrument=True)
+    with pytest.raises(ValueError, match="production"):
+        le.read_learner_events(("turn",), path=str(alias / "brain_lake.bin"), allow_instrument=True)
+    other = tmp_path / "other.bin"
+    other.write_bytes(b"")
+    assert le.read_learner_events(("turn",), path=str(other), allow_instrument=True) == ([], {})
+
+
 @pytest.mark.parametrize("slot", ["session", "seq"])
 def test_a_unicode_digit_identity_is_refused_not_fatal(slot):
     """cp3 #3: '²' passes str.isdigit() but int() refuses it. A planted event with such a session or
