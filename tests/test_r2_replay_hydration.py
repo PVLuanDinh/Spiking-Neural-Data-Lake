@@ -16,7 +16,7 @@ from snn_data_lake.substrate import home
 from snn_data_lake.substrate import learner_events as le
 
 #: per-process runtime fields that are not continuation state (never compared across a restart)
-_RUNTIME = ("_redo_count", "_hydrated")
+_RUNTIME = ("_redo_count", "_hydrated", "_hydration_refusals")
 
 
 @pytest.fixture(autouse=True)
@@ -152,8 +152,13 @@ def test_every_turn_is_journaled_before_its_deposit_with_one_session():
 
 def test_second_hydration_in_one_process_is_refused():
     with brain() as b:
+        lrn = b.brain._ixn
+        assert lrn._hydration_refusals == 0
         with pytest.raises(RuntimeError, match="construction-only"):
-            b.brain._ixn.hydrate([])
+            lrn.hydrate([])
+        with pytest.raises(RuntimeError, match="construction-only"):
+            lrn.hydrate([])
+        assert lrn._hydration_refusals == 2  # D5: each refusal counted (cp3 #13)
 
 
 def test_load_episodes_default_returns_only_autobiographical_episodes():
