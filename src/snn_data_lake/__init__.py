@@ -297,6 +297,8 @@ REGIONS = {
         "port_charge_probe",
         # specs/022 T063: the three-arm seeded/random/wrong drift harness with SC-006's two reds, PLANTED and FROZEN; bare == the offline self-check
         "prior_drift_harness",
+        # specs/022 T102 (R1): the bounded-recall audit -- generator-side oracle, five-outcome scoring, per-tier neuters; bare == brain-free reds, --r1-audit == throwaway-home child brains
+        "recall_audit",
         # specs/022 T081 [US4]: the C5 report_order instrument -- the live arm's report channel read against LESIONED CLONES of the workspace state that produced it (named pool vs a scrambled one); the lesion never touches the live brain
         "report_order_probe",
         "snn_mnist_stdp_genn",

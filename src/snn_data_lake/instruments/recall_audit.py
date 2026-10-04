@@ -1,0 +1,644 @@
+"""specs/022 T102 (R1) -- the bounded-recall AUDIT: what the incumbent three-tier episode recall
+actually returns, per tier and per cue class, through its one live consumer.
+
+Pre-registration: specs/022-unified-brain-arc/evidence/r1-bounded-recall.md (frozen f9f7c998,
+amended 4d4f7918). This module is section 2.11's P1 instrument and nothing else: it measures the
+incumbent chain `Brain.recall_episode_durable` (working attractor -> window LakeRecall -> deep
+whole-lake scan) and changes none of it.
+
+THE CONTROL IS NOT THE METHOD (2.3). Every answer is scored against the workload GENERATOR's own
+truth table -- the distinct episodes it wrote, matched presence-checked (`k in ep and str(ep[k]) ==
+str(v)`) -- built here from the generator's record list. It imports no retrieval or storage reader
+(`binlog`, `lake_recall`, `brain`, home's readers); its one dependency on `home` is the
+recallable-set predicate, a SCOPE definition, which `Oracle.assert_scope` checks against the
+generator's own per-record label instead of restating it.
+
+ISOLATION. Every brain runs in a CHILD process over its own copy of the frozen workload lake, so no
+patch, BinLog cache or close-time write leaks between arms, and a restart is a real new process.
+Parent and child both call the shared live-home guard (`home.require_isolated_home`, lead ruling
+16) before anything binds a lake; without the guard the run refuses (`GuardMissing`).
+
+Outcomes (2.14, Codex b3 #1): VERIFIED / FALSE / MISS / REFUSED / ERROR. On an intact workload L
+counts every present cue answered MISS, REFUSED or ERROR; a refusal is the permitted alternative
+only inside B4's explicitly faulted arms (`tally(..., faulted=True)`).
+
+Bare invocation = the brain-free constructed reds (no brain, no lake). `--r1-audit` runs the
+incumbent audit on throwaway homes; it is the only brain-touching path.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import json
+import os
+import random
+import shutil
+import subprocess
+import sys
+import time
+import tracemalloc
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from snn_data_lake.substrate import home as H
+
+# ---- the frozen workload shape (2.2) ------------------------------------------------------------
+WHO = ["self"] * 9 + ["owner", "arm"]  # who = self with p ~ .9 (rounded to 9 of 11)
+ACTIONS = ["rest", "reach", "grasp", "look", "wave", "push", "pull", "speak"]
+PLACES = [f"cell{i}" for i in range(10)]
+AFFECT = ["calm", "joy", "fear", "surprise", "anger"]
+SLOTS = ("who", "what", "where", "affect")
+FILLER_TAG = b"\x7e"  # a tag no tenant reads (1.4 (e)'s foreign filler)
+
+#: cue counts per class at W_c (2.2); C9 (faulted index) belongs to the successor arms, C10 is the
+#: restart arm (every cue re-asked in a new process), so neither is a generated class here.
+DEFAULT_COUNTS = {"C1": 100, "C2": 100, "C3": 200, "C4": 200, "C5": 200,
+                  "C6_novel": 100, "C6_none": 50, "C6_ghost": 25, "C6_extra": 25,
+                  "C7": 50, "C8": 40}
+TINY_COUNTS = {k: max(2, v // 25) for k, v in DEFAULT_COUNTS.items()}
+SIZES = {
+    "W_c": dict(n_auto=4000, boots=3, n_filler=2000, filler_bytes=4096, capacity=64,
+                counts=DEFAULT_COUNTS),
+}
+N_NONE_TRAP_EPISODES = 20
+N_TEACH = 10
+N_CROSS_BOOT_DUPS = 50
+ABSENT_CLASSES = frozenset({"C6", "C8"})
+ARMS = ("incumbent", "scan_only", "neuter_working", "neuter_window", "neuter_deep")
+LOAD_TOLERANCE = 0.5  # B7: a witness drift beyond 50 % VOIDS the seed's cost reading
+B5W_TICKS = 100  # the 1.4 (d) schedule
+
+
+class GuardMissing(RuntimeError):
+    """The shared live-home guard (lead ruling 16) is not in `home` yet: refuse to run brains."""
+
+
+class ScopeMismatch(AssertionError):
+    """The generator's recallability label disagrees with home's predicate (2.3)."""
+
+
+class PredicateMissing(RuntimeError):
+    """home has no recallable-set predicate yet (R2's P1): the audit refuses rather than restate it."""
+
+
+def require_isolation():
+    """Call the ONE shared guard (home.require_isolated_home). Never a second guard here (P2)."""
+    guard = getattr(H, "require_isolated_home", None)
+    if guard is None:
+        raise GuardMissing("home.require_isolated_home is absent -- the shared guard (ruling 16) "
+                           "must land before any brain-touching arm runs")
+    return guard()
+
+
+def _predicate():
+    fn = getattr(H, "is_autobiographical_episode", None)
+    if fn is None:
+        raise PredicateMissing("home.is_autobiographical_episode is absent (R2's P1 has not landed)")
+    return fn
+
+
+def episode_key(episode):
+    """The record identity pack_episode gives an episode: its sorted, stringified slots."""
+    return tuple(sorted((str(k), str(v)) for k, v in dict(episode).items()))
+
+
+# ---- records and the workload --------------------------------------------------------------------
+@dataclass(frozen=True)
+class Record:
+    """One record the generator writes: an episode (with the generator's OWN recallability label:
+    'auto' = autobiographical, 'teach' / 'learner' = not) or a foreign filler blob."""
+
+    episode: dict | None
+    label: str | None
+    blob: bytes | None = None
+
+    @staticmethod
+    def auto(episode):
+        return Record(dict(episode), "auto")
+
+
+@dataclass(frozen=True)
+class Cue:
+    cls: str
+    cue: dict
+
+
+@dataclass
+class Workload:
+    seed: int
+    capacity: int
+    records: list
+    cues: list
+    learner_kinds: tuple = ()
+    meta: dict = field(default_factory=dict)
+
+
+class Oracle:
+    """The generator-side truth table (2.3). Distinct episodes in first-occurrence order -- the
+    order a deduping append-only lake keeps them in -- each with the generator's label."""
+
+    def __init__(self, records):
+        seen, self.distinct = set(), []
+        for r in records:
+            if r.episode is None:
+                continue
+            k = episode_key(r.episode)
+            if k not in seen:
+                seen.add(k)
+                self.distinct.append(Record({str(a): str(b) for a, b in r.episode.items()}, r.label))
+        self.written = sum(1 for r in records if r.episode is not None)
+
+    def recallable(self):
+        return [r for r in self.distinct if r.label == "auto"]
+
+    def match(self, cue):
+        """Indices (into `distinct`) of RECALLABLE episodes matching `cue`, presence-checked."""
+        return [i for i, r in enumerate(self.distinct) if r.label == "auto"
+                and all(k in r.episode and r.episode[k] == str(v) for k, v in cue.items())]
+
+    def expected_window(self, capacity):
+        """What the boot restore should hold: the newest `capacity` recallable lake episodes."""
+        return [r.episode for r in self.recallable()][-capacity:]
+
+    def assert_scope(self, predicate):
+        """2.3: the generator's label must equal home's predicate on every written episode."""
+        bad = [r.episode for r in self.distinct if bool(predicate(r.episode)) != (r.label == "auto")]
+        if bad:
+            raise ScopeMismatch(f"{len(bad)} records disagree with the predicate, e.g. {bad[0]}")
+
+    def score(self, cue, result):
+        if not isinstance(result, dict) or "source" not in result:
+            return "ERROR"
+        src = result["source"]
+        if src == "error":
+            return "ERROR"
+        if src == "refused":
+            return "REFUSED"
+        ep = result.get("episode") or {}
+        if src in ("miss", "none") or not ep:
+            return "MISS"
+        hits = {episode_key(self.distinct[i].episode) for i in self.match(cue)}
+        return "VERIFIED" if episode_key(ep) in hits else "FALSE"
+
+
+def _base_class(cls):
+    return cls.split("_")[0]
+
+
+def _episode(rng, when):
+    return {"who": rng.choice(WHO), "what": rng.choice(ACTIONS), "where": rng.choice(PLACES),
+            "when": str(when), "affect": rng.choice(AFFECT)}
+
+
+def _collision_pairs(n):
+    """`n` pairs of distinct `when` values whose tokens share a LakeRecall code cell (the
+    collision-ghost construction of lake_recall._find_cell_collision, extended to n pairs)."""
+    from snn_data_lake.substrate.lake_recall import _token_cell
+
+    seen, pairs, i = {}, [], 0
+    while len(pairs) < n:
+        v = f"t{i}"
+        cell = _token_cell("when", v)
+        if cell in seen:
+            pairs.append((seen.pop(cell), v))
+        else:
+            seen[cell] = v
+        i += 1
+    return pairs
+
+
+def make_workload(seed, *, n_auto, boots, n_filler, filler_bytes, capacity, counts):
+    """The frozen generator (2.2). Pure: returns the record stream and the cue list; writing the
+    lake is `write_lake`. Deterministic in `seed` (I6)."""
+    rng = random.Random(seed)
+    per_boot = n_auto // boots
+    stream = []
+    boot0 = []
+    for b in range(boots):
+        for i in range(per_boot):
+            ep = _episode(rng, 5 * (i + 1))  # `when` restarts at each simulated boot (1.4 (d))
+            if b == 0:
+                boot0.append(ep)
+            stream.append(Record.auto(ep))
+    # cross-boot byte-identical re-formations (the 1.4 (d) collapse), spread over boots 1..B-1
+    dup_idx = rng.sample(range(per_boot), N_CROSS_BOOT_DUPS)
+    dups = []
+    for j, i in enumerate(dup_idx):
+        b = 1 + j % max(1, boots - 1)
+        stream[b * per_boot + i] = Record.auto(boot0[i])
+        dups.append(boot0[i])
+    # planted classes, inserted at seeded positions
+    lacking = [{"who": "self", "what": rng.choice(ACTIONS), "where": rng.choice(PLACES), "when": f"u{j}"}
+               for j in range(N_NONE_TRAP_EPISODES)]
+    pairs = _collision_pairs(2)
+    collided = [_episode(rng, a) for a, _b in pairs]
+    teach = [{"kind": "teach", "event_id": f"1-{q}", "stream": "chat", "session": "1", "seq": str(q),
+              "source": f"key{q}", "target": f"intent{q}", "provenance": "authoritative",
+              "encoder": "text_features n_in=52", "schema": "g0c.v1", "valid": "1"}
+             for q in range(1, N_TEACH + 1)]
+    learner_kinds = tuple(sorted(set(getattr(H, "LEARNER_EVENT_KINDS", ())) - {"teach"}))
+    learner = [{"kind": k, "event_id": f"1-{100 + q}", "session": "1", "seq": str(100 + q)}
+               for q, k in enumerate(learner_kinds)]
+    planted = ([Record.auto(e) for e in lacking + collided] + [Record(e, "teach") for e in teach]
+               + [Record(e, "learner") for e in learner])
+    for r in planted:
+        stream.insert(rng.randrange(len(stream) + 1), r)
+    filler = [Record(None, None, FILLER_TAG + rng.randbytes(filler_bytes - 1)) for _ in range(n_filler)]
+    for r in filler:
+        stream.insert(rng.randrange(len(stream) + 1), r)
+    oracle = Oracle(stream)
+    cues = _make_cues(rng, oracle, capacity, counts, lacking, pairs, collided, dups,
+                      teach + learner)
+    return Workload(seed, capacity, stream, cues, learner_kinds,
+                    meta={"pairs": pairs, "per_boot": per_boot, "boots": boots})
+
+
+def _subcue(rng, ep, with_when, k):
+    keys = rng.sample([s for s in SLOTS if s in ep], k)
+    cue = {s: ep[s] for s in keys}
+    if with_when:
+        cue["when"] = ep["when"]
+    return cue
+
+
+def _make_cues(rng, oracle, capacity, counts, lacking, pairs, collided, dups, non_auto):
+    rec = [r.episode for r in oracle.recallable()]
+    resident, older = rec[-capacity:], rec[:-capacity]
+    cues = []
+    add = lambda cls, cue: cues.append(Cue(cls, dict(cue)))  # noqa: E731
+
+    for _ in range(counts["C1"]):
+        add("C1", rng.choice(resident))
+    for _ in range(counts["C2"]):
+        add("C2", _subcue(rng, rng.choice(resident), True, rng.randint(1, 2)))
+    for _ in range(counts["C3"]):
+        add("C3", rng.choice(older))
+    for _ in range(counts["C4"]):
+        add("C4", _subcue(rng, rng.choice(older), True, rng.randint(1, 2)))
+    n = 0
+    while n < counts["C5"]:
+        c = _subcue(rng, rng.choice(rec), False, rng.randint(2, 3))
+        if len(oracle.match(c)) >= 2:
+            add("C5", c)
+            n += 1
+    for i in range(counts["C6_novel"]):
+        add("C6", {"when": rng.choice(rec)["when"], "what": f"novel{i}"})
+    for i in range(counts["C6_none"]):
+        add("C6", {"when": lacking[i % len(lacking)]["when"], "affect": "None"})
+    for i in range(counts["C6_ghost"]):
+        (_a, ghost), ep = pairs[i % len(pairs)], collided[i % len(collided)]
+        add("C6", dict(ep, when=ghost))
+    for _ in range(counts["C6_extra"]):
+        add("C6", dict(rng.choice(rec), mood="x"))
+    for i in range(counts["C7"]):
+        add("C7", dups[i % len(dups)])
+    for i in range(counts["C8"]):
+        add("C8", non_auto[i % len(non_auto)])
+    for c in cues:  # the generator proves its own classes before anything is run
+        n = len(oracle.match(c.cue))
+        if (_base_class(c.cls) in ABSENT_CLASSES) != (n == 0):
+            raise AssertionError(f"cue class {c.cls} has {n} matches: {c.cue}")
+    return cues
+
+
+def workload_digest(wl):
+    h = hashlib.sha256()
+    for r in wl.records:
+        h.update(repr((sorted(r.episode.items()) if r.episode else None, r.label, r.blob)).encode())
+    for c in wl.cues:
+        h.update(repr((c.cls, sorted(c.cue.items()))).encode())
+    return h.hexdigest()
+
+
+def write_lake(wl, lake_path):
+    """Write the record stream through the incumbent WRITERS (save_episode; the shared BinLog for the
+    foreign filler). Returns the lake file's sha256 -- the watermark's identity."""
+    os.makedirs(os.path.dirname(lake_path), exist_ok=True)
+    for r in wl.records:
+        if r.episode is not None:
+            H.save_episode(r.episode, path=lake_path)
+        else:
+            H._log(lake_path).append(r.blob)
+    with open(lake_path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+# ---- scoring -------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Row:
+    cue: Cue
+    outcome: str
+    tier: str | None
+    seconds: float = 0.0
+
+
+def tally(oracle, rows, faulted=False):
+    """Per base class: n, L (present cues lost), F (trusted false), A (absent cues abstained / absent),
+    and the tier counts. `faulted` admits REFUSED as the permitted outcome (B4's arms only)."""
+    lost = {"MISS", "ERROR"} if faulted else {"MISS", "REFUSED", "ERROR"}
+    out = {}
+    for r in rows:
+        cls = _base_class(r.cue.cls)
+        t = out.setdefault(cls, {"n": 0, "L": 0, "F": 0, "absent": 0, "abstained": 0, "tiers": {}})
+        t["n"] += 1
+        present = cls not in ABSENT_CLASSES
+        if present and r.outcome in lost:
+            t["L"] += 1
+        if r.outcome == "FALSE":
+            t["F"] += 1
+        if not present:
+            t["absent"] += 1
+            t["abstained"] += r.outcome == "MISS"
+        t["tiers"][str(r.tier)] = t["tiers"].get(str(r.tier), 0) + 1
+    for t in out.values():
+        t["A"] = (t["abstained"] / t["absent"]) if t["absent"] else None
+    return out
+
+
+def tier_of(result, deep_calls):
+    """I2: which tier answered. A 'lake' answer that read the whole lake is the deep tier."""
+    if not isinstance(result, dict) or not result.get("episode"):
+        return None
+    if result.get("source") == "working":
+        return "working"
+    if result.get("source") == "lake":
+        return "deep" if deep_calls else "window"
+    return None
+
+
+def expected_wake_window(saves, capacity):
+    """B5w: the window must equal the newest `capacity` LAKE records the wake ticks produced --
+    `saves` is the (episode, save_episode returned) log; a False return wrote nothing."""
+    return [dict(ep) for ep, wrote in saves if wrote][-capacity:]
+
+
+# ---- cost probes (I3-I5) -------------------------------------------------------------------------
+def time_call(fn):
+    t0 = time.perf_counter()
+    out = fn()
+    return out, time.perf_counter() - t0
+
+
+def latency_probe_ok(planted, measured):
+    """I3's floor: a planted delay must be visible in the measurement (a span timed outside the
+    call reads ~0 and fails here)."""
+    return measured >= planted
+
+
+def traced_peak(fn):
+    tracemalloc.start()
+    try:
+        tracemalloc.reset_peak()
+        out = fn()
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    return out, peak
+
+
+def spin_witness(n=2_000_000):
+    """A fixed CPU spin, timed: the load witness read before and after each cost arm."""
+    t0 = time.perf_counter()
+    x = 0
+    for i in range(n):
+        x += i & 7
+    return time.perf_counter() - t0
+
+
+def load_verdict(before, after, tol=LOAD_TOLERANCE):
+    return "VOID" if abs(after - before) > tol * before else "OK"
+
+
+# ---- the child: one arm, one brain, one process --------------------------------------------------
+@contextlib.contextmanager
+def _instrumented(brain, arm):
+    """Install the arm's neuter and the attribution counters AFTER construction (the boot restore
+    reads `load_episodes` too and must not be neutered or counted). Restored on exit."""
+    from snn_data_lake.substrate import lake_recall as LR
+
+    calls = {"deep": 0, "window": 0}
+    orig_load, orig_recall = H.load_episodes, LR.LakeRecall.recall
+
+    def load(*a, **k):
+        calls["deep"] += 1
+        return [] if arm == "neuter_deep" else orig_load(*a, **k)
+
+    def recall(self, cue, k=3):
+        calls["window"] += 1
+        return orig_recall(self, cue, k=k)
+
+    H.load_episodes, LR.LakeRecall.recall = load, recall
+    if arm in ("neuter_working", "scan_only"):
+        brain._episode_consolidator.recall_episode = lambda cue, min_conf=0.5: {}
+    if arm in ("neuter_window", "scan_only"):
+        brain._episode_window = []
+    try:
+        yield calls
+    finally:
+        H.load_episodes, LR.LakeRecall.recall = orig_load, orig_recall
+
+
+def _child(spec):
+    require_isolation()
+    from snn_data_lake.engine.brain import make_brain
+
+    with open(spec["cues"], encoding="utf-8") as f:
+        cues = json.load(f)
+    brain = make_brain(seed=spec["seed"], persist=True)
+    cons = brain._episode_consolidator
+    out = {"arm": spec["arm"], "capacity": cons.capacity if cons else None,
+           "restored": brain._episodes_restored, "window": list(brain._episode_window),
+           "attractor": [e for e in (cons.episodes if cons else []) if e is not None], "rows": []}
+    with _instrumented(brain, spec["arm"]) as calls:
+        for cue in cues:
+            before = calls["deep"]
+            try:
+                res, dt = time_call(lambda: brain.recall_episode_durable(cue["cue"],
+                                                                         min_conf=spec["min_conf"]))
+            except Exception as exc:  # noqa: BLE001 - an escaping exception IS the ERROR outcome
+                res, dt = {"source": "error", "error": repr(exc)}, 0.0
+            out["rows"].append({"result": res, "tier": tier_of(res, calls["deep"] - before),
+                                "seconds": dt})
+        peaks = {}
+        for cue in cues[:: max(1, len(cues) // spec.get("memory_sample", 60))]:
+            _, peak = traced_peak(lambda: brain.recall_episode_durable(cue["cue"],
+                                                                       min_conf=spec["min_conf"]))
+            peaks.setdefault(cue["cls"].split("_")[0], []).append(peak)
+        out["peak_bytes"] = {k: max(v) for k, v in peaks.items()}
+    with open(spec["out"], "w", encoding="utf-8") as f:
+        json.dump(out, f, default=str)
+
+
+def _wake_child(spec):
+    """B5w: one boot on the shared wake home -- N wake ticks, then the window and the save log."""
+    require_isolation()
+    from snn_data_lake.engine.brain import make_brain
+
+    saves = []
+    orig = H.save_episode
+
+    def logged(episode, path=None):
+        wrote = orig(episode, path=path)
+        saves.append((dict(episode), bool(wrote)))
+        return wrote
+
+    H.save_episode = logged
+    try:
+        brain = make_brain(seed=spec["seed"], persist=True)
+        for _ in range(spec["ticks"]):
+            brain.tick()
+        window = list(brain._episode_window)
+        cap = brain._episode_consolidator.capacity
+        brain.close()
+    finally:
+        H.save_episode = orig
+    with open(spec["out"], "w", encoding="utf-8") as f:
+        json.dump({"saves": saves, "window": window, "capacity": cap}, f)
+
+
+def _spawn(mode, spec, home_dir, timeout):
+    spec_path = os.path.join(home_dir, f"{mode}.spec.json")
+    with open(spec_path, "w", encoding="utf-8") as f:
+        json.dump(spec, f)
+    env = dict(os.environ, NORD_HOME=home_dir)
+    src = str(Path(__file__).resolve().parents[2])  # the child imports THIS tree's code
+    env["PYTHONPATH"] = src + os.pathsep + env.get("PYTHONPATH", "")
+    r = subprocess.run([sys.executable, "-m", "snn_data_lake.instruments.recall_audit", mode, spec_path],
+                       env=env, capture_output=True, text=True, timeout=timeout)
+    if r.returncode != 0:
+        raise RuntimeError(f"{mode} child failed ({r.returncode}): {r.stderr[-2000:]}")
+    with open(spec["out"], encoding="utf-8") as f:
+        return json.load(f)
+
+
+# ---- the parent: one seed ------------------------------------------------------------------------
+def run_seed(seed, root, *, size="W_c", min_conf=1.0, arms=ARMS, timeout=900, wake=True):
+    """The incumbent audit on one seed (2.4's table for the incumbent, scan-only and each neuter;
+    B5's restart pair; B5w's two-boot wake arm; the restore census). Paired: every arm reads the
+    same lake bytes and the same cue list."""
+    require_isolation()
+    wl = make_workload(seed, **SIZES[size])
+    oracle = Oracle(wl.records)
+    oracle.assert_scope(_predicate())
+    base = os.path.join(root, f"seed{seed}")
+    lake = os.path.join(base, "pristine", "brain_lake.bin")
+    lake_sha = write_lake(wl, lake)
+    cues_path = os.path.join(base, "cues.json")
+    with open(cues_path, "w", encoding="utf-8") as f:
+        json.dump([{"cls": c.cls, "cue": c.cue} for c in wl.cues], f)
+    report = {"seed": seed, "size": size, "min_conf": min_conf, "lake_sha256": lake_sha,
+              "workload_digest": workload_digest(wl), "learner_kinds": list(wl.learner_kinds),
+              "written": oracle.written, "distinct": len(oracle.distinct),
+              "cross_boot_collapsed": oracle.written - len(oracle.distinct), "arms": {}}
+    expected = oracle.expected_window(wl.capacity)
+    runs = {}
+    for arm in list(arms) + ["incumbent_restart"]:
+        home = os.path.join(base, arm)
+        os.makedirs(home, exist_ok=True)
+        shutil.copyfile(lake, os.path.join(home, "brain_lake.bin"))
+        w0 = spin_witness()
+        res = _spawn("--child", {"arm": arm.replace("_restart", ""), "seed": seed, "min_conf": min_conf,
+                                 "cues": cues_path, "out": os.path.join(home, "out.json")}, home, timeout)
+        w1 = spin_witness()
+        if res["capacity"] != wl.capacity:
+            raise AssertionError(f"brain capacity {res['capacity']} != the workload's {wl.capacity}")
+        rows = [Row(c, oracle.score(c.cue, r["result"]), r["tier"], r["seconds"])
+                for c, r in zip(wl.cues, res["rows"])]
+        runs[arm] = rows
+        report["arms"][arm] = {
+            "table": tally(oracle, rows), "load": load_verdict(w0, w1),
+            "latency_ms": _latency(rows), "peak_bytes": res["peak_bytes"],
+            "restore": {"restored": res["restored"], "expected": len(expected),
+                        "window_equals_oracle": res["window"] == expected,
+                        "attractor_equals_oracle": res["attractor"] == expected},
+        }
+    a, b = runs["incumbent"], runs["incumbent_restart"]
+    report["B5_restart_identical"] = sum(x.outcome == y.outcome and x.tier == y.tier
+                                         for x, y in zip(a, b)) == len(a)
+    if wake:
+        report["B5w"] = _wake_arm(seed, base, timeout)
+    return report
+
+
+def _latency(rows):
+    by = {}
+    for r in rows:
+        by.setdefault(f"{_base_class(r.cue.cls)}/{r.tier}", []).append(r.seconds * 1e3)
+    out = {}
+    for k, xs in by.items():
+        xs.sort()
+        out[k] = {"n": len(xs), "p50": xs[len(xs) // 2], "p95": xs[min(len(xs) - 1, int(.95 * len(xs)))],
+                  "max": xs[-1]}
+    return out
+
+
+def _wake_arm(seed, base, timeout):
+    """B5w on the 1.4 (d) schedule: two boots, the same N wake ticks each, one fresh home."""
+    home = os.path.join(base, "wake")
+    os.makedirs(home, exist_ok=True)
+    saves, boots = [], []
+    for boot in (1, 2):
+        res = _spawn("--wake-child", {"seed": seed, "ticks": B5W_TICKS,
+                                      "out": os.path.join(home, f"boot{boot}.json")}, home, timeout)
+        saves += [(ep, wrote) for ep, wrote in res["saves"]]
+        want = expected_wake_window(saves, res["capacity"])
+        boots.append({"boot": boot, "formed": len(res["saves"]),
+                      "written": sum(w for _e, w in res["saves"]), "window": len(res["window"]),
+                      "expected": len(want), "window_equals_lake": res["window"] == want})
+    return boots
+
+
+# ---- self-check (bare invocation: brain-free reds only) ------------------------------------------
+def selfcheck():
+    tiny = dict(n_auto=240, boots=3, n_filler=40, filler_bytes=64, capacity=16, counts=TINY_COUNTS)
+    a, b = make_workload(14200, **tiny), make_workload(14201, **tiny)
+    assert workload_digest(a) == workload_digest(make_workload(14200, **tiny)), "I6: not deterministic"
+    assert workload_digest(a) != workload_digest(b), "I6: seed-blind"
+    o = Oracle(a.records)
+    cue = next(c for c in a.cues if c.cls == "C3").cue
+    right = o.distinct[o.match(cue)[0]].episode
+    wrong = next(r.episode for r in o.distinct if r.episode != right and r.label == "auto")
+    assert o.score(cue, {"source": "lake", "episode": wrong}) == "FALSE", "I1: planted wrong not FALSE"
+    assert o.score(cue, {"source": "refused"}) == "REFUSED"
+    _, dt = time_call(lambda: time.sleep(0.05))
+    assert latency_probe_ok(0.05, dt) and not latency_probe_ok(0.05, 0.0001), "I3"
+    _, peak = traced_peak(lambda: bytearray(10 * 1024 * 1024))
+    assert abs(peak - 10 * 1024 * 1024) <= 1024 * 1024, "I4"
+    assert load_verdict(1.0, 1.6) == "VOID" and load_verdict(1.0, 1.2) == "OK", "I5"
+    print(f"recall_audit self-check: OK (I1 I3 I4 I5 I6 reds; {len(a.cues)} tiny cues, "
+          f"{len(o.distinct)} distinct episodes)")
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--child", metavar="SPEC")
+    p.add_argument("--wake-child", metavar="SPEC")
+    p.add_argument("--r1-audit", action="store_true", help="run the incumbent audit (brains, throwaway homes)")
+    p.add_argument("--seeds", default="14000-14003")
+    p.add_argument("--size", default="W_c", choices=sorted(SIZES))
+    p.add_argument("--out", default=None, help="report JSON path")
+    args = p.parse_args(argv)
+    if args.child or args.wake_child:
+        with open(args.child or args.wake_child, encoding="utf-8") as f:
+            spec = json.load(f)
+        (_child if args.child else _wake_child)(spec)
+        return 0
+    if not args.r1_audit:
+        selfcheck()
+        return 0
+    lo, _, hi = args.seeds.partition("-")
+    seeds = range(int(lo), int(hi or lo) + 1)
+    with H.throwaway_home() as root:
+        reports = [run_seed(s, root, size=args.size) for s in seeds]
+    text = json.dumps(reports, indent=1, default=str)
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as f:
+            f.write(text)
+    print(text)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

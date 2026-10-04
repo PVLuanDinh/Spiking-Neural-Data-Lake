@@ -1,0 +1,168 @@
+"""specs/022 T102 (R1) -- the bounded-recall audit instrument's brain-free contract.
+
+Each test is one of the pre-registration's constructed reds or positive controls
+(specs/022-unified-brain-arc/evidence/r1-bounded-recall.md, 2.3, 2.7 I1/I3-I7 and 2.14).
+No test here builds a Brain or touches a lake: the brain-touching arms run only from the
+module's `--r1-audit` entry, in child processes under the shared live-home guard.
+"""
+
+import time
+
+import pytest
+
+from snn_data_lake.instruments import recall_audit as ra
+from snn_data_lake.substrate import home as H
+
+TINY = dict(n_auto=240, boots=3, n_filler=40, filler_bytes=64, capacity=16, counts=ra.TINY_COUNTS)
+
+
+def _wl(seed=14200):
+    return ra.make_workload(seed, **TINY)
+
+
+def test_generator_is_deterministic_and_seed_sensitive():
+    # I6: the same seed is the same record stream and cue list; another seed is not
+    a, b, c = _wl(14200), _wl(14200), _wl(14201)
+    assert ra.workload_digest(a) == ra.workload_digest(b)
+    assert ra.workload_digest(a) != ra.workload_digest(c)
+
+
+def test_oracle_dedups_on_stringified_slots():
+    # pack_episode stringifies every value, so {"when": 5} and {"when": "5"} are ONE record
+    recs = [ra.Record.auto({"who": "self", "when": 5}), ra.Record.auto({"who": "self", "when": "5"})]
+    assert len(ra.Oracle(recs).distinct) == 1
+
+
+def test_oracle_is_presence_checked_on_the_none_trap():
+    # 1.4 (a): an episode LACKING `affect` never matches a cue naming affect="None"
+    recs = [ra.Record.auto({"who": "self", "when": "u1"})]
+    o = ra.Oracle(recs)
+    assert o.match({"when": "u1", "affect": "None"}) == []
+    assert o.match({"when": "u1"}) == [0]
+
+
+def test_planted_wrong_episode_scores_false():
+    # I1's red: a returned episode outside the cue's match set is FALSE, never VERIFIED
+    wl = _wl()
+    o = ra.Oracle(wl.records)
+    cue = next(c for c in wl.cues if c.cls == "C3").cue
+    right = o.distinct[o.match(cue)[0]].episode
+    wrong = next(r.episode for r in o.distinct if r.episode != right and r.label == "auto")
+    assert o.score(cue, {"source": "lake", "episode": right}) == "VERIFIED"
+    assert o.score(cue, {"source": "lake", "episode": wrong}) == "FALSE"
+
+
+def test_every_result_shape_has_an_outcome():
+    # Codex b3 #1: the outcome set is complete -- refusal and error are outcomes, not gaps
+    o = ra.Oracle([ra.Record.auto({"who": "self", "when": "1"})])
+    cue = {"when": "1"}
+    assert o.score(cue, {"source": "refused", "reason": "x"}) == "REFUSED"
+    assert o.score(cue, {"source": "error", "error": "boom"}) == "ERROR"
+    assert o.score(cue, None) == "ERROR"
+    assert o.score(cue, {"episode": {"when": "1"}}) == "ERROR"  # no source = malformed
+    assert o.score(cue, {"source": "miss", "episode": {}}) == "MISS"
+
+
+def test_refusal_on_an_intact_workload_is_a_lost_record():
+    # Codex b3 #1's red: a refused present C7 cue on an intact workload gives L = 1; the same
+    # refusal inside a B4 faulted arm is the permitted alternative and is not counted lost
+    wl = _wl()
+    o = ra.Oracle(wl.records)
+    c7 = [c for c in wl.cues if c.cls == "C7"]
+    assert c7, "the workload must carry cross-boot duplicates"
+    rows = [ra.Row(cue=c, outcome="VERIFIED", tier="deep") for c in c7]
+    rows[0] = ra.Row(cue=c7[0], outcome="REFUSED", tier=None)
+    assert ra.tally(o, rows)["C7"]["L"] == 1
+    assert ra.tally(o, rows, faulted=True)["C7"]["L"] == 0
+
+
+def test_absent_classes_are_absent_and_present_classes_present():
+    wl = _wl()
+    o = ra.Oracle(wl.records)
+    for c in wl.cues:
+        n = len(o.match(c.cue))
+        if c.cls in ra.ABSENT_CLASSES:
+            assert n == 0, (c.cls, c.cue)
+        else:
+            assert n >= 1, (c.cls, c.cue)
+        if c.cls == "C5":
+            assert n >= 2 and "when" not in c.cue
+    assert {c.cls for c in wl.cues} >= {"C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"}
+
+
+def test_resident_classes_sit_in_the_expected_window_and_nonresident_ones_do_not():
+    wl = _wl()
+    o = ra.Oracle(wl.records)
+    window = {ra.episode_key(e) for e in o.expected_window(wl.capacity)}
+    for c in wl.cues:
+        if c.cls == "C1":
+            assert ra.episode_key(c.cue) in window
+        if c.cls == "C3":
+            assert ra.episode_key(c.cue) not in window
+
+
+def test_scope_assertion_refuses_a_disagreeing_predicate():
+    # 2.3: the generator's own recallability label must equal the imported predicate; a teach
+    # record is the positive case (labelled non-recallable)
+    o = ra.Oracle(_wl().records)
+    with pytest.raises(ra.ScopeMismatch):
+        o.assert_scope(lambda ep: True)  # calls every teach record recallable
+
+
+def test_latency_probe_reads_a_planted_sleep_and_catches_a_span_timed_outside():
+    # I3: a 50 ms stub reads >= 50 ms; the red -- a span closed before the call -- reads ~0 and
+    # is refused by the probe's own floor check
+    _, dt = ra.time_call(lambda: time.sleep(0.05))
+    assert dt >= 0.05
+    assert not ra.latency_probe_ok(planted=0.05, measured=0.0001)
+    assert ra.latency_probe_ok(planted=0.05, measured=dt)
+
+
+def test_memory_probe_reads_a_known_allocation_within_ten_percent():
+    # I4: a known 10 MB allocation inside the traced call
+    _, peak = ra.traced_peak(lambda: bytearray(10 * 1024 * 1024))
+    assert abs(peak - 10 * 1024 * 1024) <= 0.10 * 10 * 1024 * 1024
+
+
+def test_load_witness_voids_on_drift_and_passes_when_steady():
+    # I5 / B7: a drift beyond 50 % VOIDS the seed's cost reading (never a pass or fail)
+    assert ra.load_verdict(1.0, 1.2) == "OK"
+    assert ra.load_verdict(1.0, 1.6) == "VOID"
+    assert ra.load_verdict(1.0, 0.4) == "VOID"
+
+
+def test_tier_attribution_reads_the_deep_counter():
+    # I2: a lake answer with a deep-tier read is the deep tier; without one it is the window
+    assert ra.tier_of({"source": "working", "episode": {"a": "1"}}, deep_calls=0) == "working"
+    assert ra.tier_of({"source": "lake", "episode": {"a": "1"}}, deep_calls=1) == "deep"
+    assert ra.tier_of({"source": "lake", "episode": {"a": "1"}}, deep_calls=0) == "window"
+    assert ra.tier_of({"source": "miss", "episode": {}}, deep_calls=1) is None
+
+
+def test_wake_window_expectation_counts_lake_records_not_formed_episodes():
+    # D-c / B5w: the window must mirror the lake -- a duplicate whose save returned False is not
+    # a lake record, so it never enters the expected window
+    a, b = {"when": "5", "what": "rest"}, {"when": "10", "what": "rest"}
+    boot1 = [(a, True), (b, True)]
+    boot2 = [(a, False), (b, False)]  # byte-identical re-formation (the pre-F3 condition)
+    assert ra.expected_wake_window(boot1, capacity=64) == [a, b]
+    assert ra.expected_wake_window(boot1 + boot2, capacity=64) == [a, b]
+    assert ra.expected_wake_window(boot1, capacity=1) == [b]
+
+
+def test_audit_refuses_without_the_shared_guard(monkeypatch):
+    # I7 / ruling 16: the brain-touching run fails CLOSED when the shared guard is absent, and a
+    # guard refusal propagates instead of being swallowed
+    monkeypatch.delattr(H, "require_isolated_home", raising=False)
+    with pytest.raises(ra.GuardMissing):
+        ra.require_isolation()
+
+    class Refused(ValueError):
+        pass
+
+    def refuse(live_home=None):
+        raise Refused("unset")
+
+    monkeypatch.setattr(H, "require_isolated_home", refuse, raising=False)
+    with pytest.raises(Refused):
+        ra.require_isolation()

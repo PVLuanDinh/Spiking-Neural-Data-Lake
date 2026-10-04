@@ -908,6 +908,17 @@ EXEMPT = {
         "reachable at all, C-R2 CONSUMES it, and THIS EXEMPTION RETIRES THE DAY C2 LANDS. A scorer "
         "whose only caller is its own self-check past that day is exactly the dormancy P3 names",
     ),
+    "recall_audit": (
+        "wire",
+        "specs/022 T102 (R1), DATED 2026-10-04: the bounded-recall AUDIT -- a MEASUREMENT INSTRUMENT "
+        "(P3 disposition 3, benchmark harness) over the incumbent three-tier episode recall. Its bare "
+        "invocation touches no brain and no lake; its only brain-touching path (`--r1-audit` -> "
+        "run_seed) runs each arm in a CHILD process over a copy of a generated lake under the shared "
+        "live-home guard, and it is never constructed BY a brain. It cannot be wired to a tick: it "
+        "neuters recall tiers by patching them, which on a live brain would be the instrument "
+        "disabling the thing it measures. Pre-registered disposition (r1-bounded-recall.md 2.5): it "
+        "stays as the audit and B2's instrument-side reference whether the successor is adopted or not",
+    ),
     "move_gate": (
         "permanent",
         "specs/022 G8's G-R8 instrument (evidence g8-reorganization.md 2.6, landed at S1a): the gate "
