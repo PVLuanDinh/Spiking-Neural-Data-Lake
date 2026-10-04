@@ -464,7 +464,8 @@ Where a bullet below contradicts 2.1-2.10, the bullet governs. Section 2.12 gove
   among ALL session-bearing `_T_EPISODE` records (learner events and R1's autobiographical episodes). It lands in
   `home.py` with R2's first writer, and R1 imports it (R1's F3/D4 definition, now the single one). New R2-c5 check: boot
   1 writes autobiographical episodes only (no chat, no percept); boot 2's session is strictly greater. Its red is the
-  arm counting learner events only, which reuses boot 1's number.
+  arm counting learner events only, which reuses boot 1's number. (Amended: see the DATED PRE-DATA AMENDMENT
+  2026-10-04 at the end of this file.)
 - **Codex 14 (MAJOR), grown MEMORY units. FIXED as a gate.** Until an ordered context-read journal (episode id, turn
   order; schema owner R2, read producer G3) AND its reconstruction test exist by a dated amendment, hydration refuses
   EXACT recovery when any admitted unit at an event's `grown_version` has G3's memory/state role. Redo stops at the first
@@ -541,3 +542,15 @@ Added from the lead read (2026-10-03), Codex-reviewed:
   sha256 `1c8abc4a99bfa18c7e1d97d042bb1240c8b4cf8f893f88277bec5c38fae52e57`. R2's findings: 2, 3, 4 (BLOCKER), 13, 14
   (MAJOR), 26 (MINOR), all fixed (2.12). The fold itself is unreviewed text: it is re-panelled with R2's P1 arc, or said
   plainly to be battery-verified only. 2.11's G6 D21 bullet was not in the Codex send.
+
+## DATED PRE-DATA AMENDMENT 2026-10-04 (with R1's D8; no data read)
+
+Amends 2.12's Codex 13 bullet, which is frozen at `b6812e3f`. No confirmatory or reserve seed of R2's block has been run.
+Not Codex-reviewed.
+- `home.next_session()` is called ONCE per boot, at `Brain` construction, and the result is stored on one attribute,
+  `Brain._session`. Every writer (R2's learner-event sink, R1's autobiographical episodes) reads that attribute and
+  never calls `next_session()` again during the boot. Reason: the function reads the lake, so a second call after the
+  boot's first write would return a higher number and split one boot across sessions (raised by R1, its D8).
+- Added R2-c5 check: within one boot, a learner event, then an autobiographical episode, then a learner event all
+  carry the same session, and boot 2's session is strictly greater. Red: the arm in which each writer calls
+  `next_session()` per write; it splits the boot across sessions and must fire.
