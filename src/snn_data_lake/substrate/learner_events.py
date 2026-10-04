@@ -1,0 +1,241 @@
+"""THE reader of typed learner events in the one lake (specs/022 R2 / T103).
+
+Every input the live learners consume is written to the lake as a typed `_T_EPISODE` event BEFORE it is
+deposited (write-ahead): authoritative teaching (`teach`), self-labelled chat turns (`turn`), and, in
+R2's later parts, sleep progress (`sleep`) and grower percepts (`percept`). This module is the one
+place that READS them back. It returns only ELIGIBLE events, in lake order, and says why it refused
+every other one; it never pads a missing slot and never invents an identity.
+
+Identity is logical, never a byte offset: `event_id = "<session>-<seq>"`, `session` from the one
+per-lake boot counter (`home.next_session`), `seq` one counter per session shared by every learner
+kind. A watermark is therefore a `(session, seq)` pair, and it survives `BinLog.rewrite`.
+
+Consumers: `Brain` hydrates the interaction learner from it at construction (one pass, shared with the
+authority rebuild); R3 imports it and writes no reader of its own (R2 debate row 1).
+
+  PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.substrate.learner_events
+"""
+
+import os
+from collections import Counter
+
+from snn_data_lake.substrate import home as _home
+
+#: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
+GRADIENT_CLAIM = {
+    "read_learner_events": (
+        "NOT_A_RULE",
+        "reads typed learner events from the lake and filters them for eligibility; no weight moves",
+    ),
+    "scan_learner_events": (
+        "NOT_A_RULE",
+        "the same read plus the boot counter; returns records, computes no learning update",
+    ),
+}
+
+SCHEMA = "r2.v1"
+#: G0(c)'s authoritative-teaching events (engine/brain.py `_record_teaching`, schema "g0c.v1") already
+#: carry every r2.v1 slot except `split`; the upcaster maps them and nothing else.
+LEGACY_SCHEMA = "g0c.v1"
+
+_IDENTITY = ("kind", "event_id", "stream", "session", "seq", "schema", "valid", "split")
+
+#: Per learner kind: the slots an event must carry (never padded) and the encoders it may name. A kind
+#: absent here is not yet written by any writer; asking for it is a caller error, not a refusal.
+KIND_SPECS = {
+    "teach": {
+        "slots": _IDENTITY + ("source", "target", "provenance", "encoder"),
+        "encoders": frozenset({"text_features n_in=52"}),
+    },
+    "turn": {
+        "slots": _IDENTITY + ("source", "target", "provenance", "encoder"),
+        "encoders": frozenset({"text_features n_in=52"}),
+    },
+}
+
+#: Refusal reasons, in the order the reader tests them (one reason per refused event).
+REASONS = (
+    "missing_slot",
+    "unknown_schema",
+    "unknown_encoder",
+    "bad_identity",
+    "invalid",
+    "heldout",
+    "instrument",
+    "duplicate_id",
+    "seq_regression",
+)
+
+
+def _production_lake():
+    return os.path.normcase(
+        os.path.abspath(os.path.join(os.path.expanduser("~"), ".snn_data_lake", "brain_lake.bin"))
+    )
+
+
+def _resolved(path):
+    return os.path.normcase(os.path.abspath(path or _home.knowledge_path()))
+
+
+def _upcast(event):
+    """A `g0c.v1` teach event as `r2.v1`: the same slots, plus `split="train"`. Anything else as is."""
+    if event.get("schema") == LEGACY_SCHEMA and event.get("kind") == "teach":
+        out = dict(event)
+        out["schema"] = SCHEMA
+        out.setdefault("split", "train")
+        return out
+    return event
+
+
+def _order(event):
+    return (int(event["session"]), int(event["seq"]))
+
+
+def _refusal(event, spec, allow_instrument):
+    """The reason this learner event is not eligible, or None. Identity checks come first."""
+    if any(slot not in event or event[slot] in (None, "") for slot in spec["slots"]):
+        return "missing_slot"
+    if event["schema"] != SCHEMA:
+        return "unknown_schema"
+    if event["encoder"] not in spec["encoders"]:
+        return "unknown_encoder"
+    session, seq = str(event["session"]), str(event["seq"])
+    if not (session.isdigit() and seq.isdigit()) or event["event_id"] != f"{session}-{seq}":
+        return "bad_identity"
+    if event["valid"] != "1":
+        return "invalid"
+    if event["split"] == "heldout":
+        return "heldout"
+    if event.get("provenance") == "instrument" and not allow_instrument:
+        return "instrument"
+    return None
+
+
+# distinct-from: instruments/pool_selection.py, instruments/prior_drift_harness.py -- phrase overlap only (a stream contrast, a refusal slot); this checks a lake event's identity against the pass (both read 2026-10-04)
+def _identity_refusal(event, seen, last):
+    """Identity against what the pass has already accepted: a repeated id (the first wins --
+    idempotence on identity, not on bytes) or a `(session, seq)` at or before the last accepted one
+    (the lake order is authoritative)."""
+    if event["event_id"] in seen:
+        return "duplicate_id"
+    if last is not None and _order(event) <= last:
+        return "seq_regression"
+    return None
+
+
+def scan_learner_events(
+    kinds,
+    *,
+    path=None,
+    include_sessions=None,
+    exclude_sessions=None,
+    allow_instrument=False,
+):
+    """`read_learner_events` plus the boot counter from the SAME pass: (events, refusals, next_session).
+
+    `Brain` calls this once at construction so hydration, the authority rebuild and `Brain._session`
+    cost one lake read, not three."""
+    kinds = tuple(kinds)
+    unknown = [k for k in kinds if k not in KIND_SPECS]
+    if unknown:
+        raise ValueError(f"no learner-event schema for kind(s) {unknown}")
+    if allow_instrument and _resolved(path) == _production_lake():
+        raise ValueError("allow_instrument=True is refused on the production home's lake")
+    episodes = _home.load_episodes(path=path, all_kinds=True)
+    nxt = _home.next_session(episodes)
+    refusals = Counter()
+    seen, events, last = set(), [], None
+    for raw in episodes:
+        kind = raw.get("kind")
+        if kind not in kinds:
+            continue  # an autobiographical episode, or a learner kind the caller did not ask for
+        event = _upcast(raw)
+        reason = _refusal(event, KIND_SPECS[kind], allow_instrument)
+        if reason is None:
+            reason = _identity_refusal(event, seen, last)
+        if reason is not None:
+            refusals[reason] += 1
+            continue
+        seen.add(event["event_id"])
+        last = _order(event)
+        events.append(event)
+    if include_sessions is not None:
+        keep = {str(s) for s in include_sessions}
+        events = [e for e in events if e["session"] in keep]
+    if exclude_sessions is not None:
+        drop = {str(s) for s in exclude_sessions}
+        events = [e for e in events if e["session"] not in drop]
+    return events, dict(refusals), nxt
+
+
+def read_learner_events(
+    kinds,
+    *,
+    path=None,
+    include_sessions=None,
+    exclude_sessions=None,
+    allow_instrument=False,
+):
+    """(events, refusals): the ELIGIBLE learner events of `kinds`, oldest first, and a tally of every
+    refused one by reason (`REASONS`). One streaming pass in lake order. `path=None` is the brain's
+    own home lake; `allow_instrument=True` admits provenance-`instrument` events and raises
+    `ValueError` on the production home. Session filters apply after eligibility, before any caller
+    selects (R2 2.1, Codex 26: the complete shared signature)."""
+    events, refusals, _ = scan_learner_events(
+        kinds,
+        path=path,
+        include_sessions=include_sessions,
+        exclude_sessions=exclude_sessions,
+        allow_instrument=allow_instrument,
+    )
+    return events, refusals
+
+
+def _selfcheck():
+    """Every refusal reason fires on a planted event, a clean event is returned once, and an
+    autobiographical episode is never returned -- on a throwaway home."""
+    with _home.throwaway_home():
+
+        def ev(seq, **kw):
+            e = {
+                "kind": "turn",
+                "event_id": f"1-{seq}",
+                "stream": "chat",
+                "session": "1",
+                "seq": str(seq),
+                "source": f"line {seq}",
+                "target": "GREET",
+                "provenance": "self",
+                "encoder": "text_features n_in=52",
+                "schema": SCHEMA,
+                "valid": "1",
+                "split": "train",
+            }
+            e.update(kw)
+            return e
+
+        _home.save_episode({"kind": "visit", "who": "x", "session": "1"})
+        _home.save_episode(ev(1))
+        bad = ev(2)
+        del bad["target"]
+        _home.save_episode(bad)
+        _home.save_episode(ev(3, schema="r9"))
+        _home.save_episode(ev(4, encoder="other"))
+        _home.save_episode(ev(5, event_id="1-99"))
+        _home.save_episode(ev(6, valid="0"))
+        _home.save_episode(ev(7, split="heldout"))
+        _home.save_episode(ev(8, provenance="instrument"))
+        _home.save_episode(ev(1, source="byte-distinct repeat"))
+        _home.save_episode(ev(9))
+        _home.save_episode(ev(8, source="regressed"))  # 1-8 after 1-9: a seq regression
+        events, refusals, nxt = scan_learner_events(("turn", "teach"))
+    ids = [e["event_id"] for e in events]
+    assert ids == ["1-1", "1-9"], ids
+    assert set(refusals) == set(REASONS), refusals
+    assert all(n == 1 for n in refusals.values()), refusals
+    assert nxt == 2, nxt
+    print(f"learner_events selfcheck: OK -- eligible {ids}, every one of {len(REASONS)} reasons fired once")
+
+
+if __name__ == "__main__":
+    _selfcheck()

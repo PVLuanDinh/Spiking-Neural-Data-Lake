@@ -1,0 +1,250 @@
+"""R2 (specs/022 T103): sleep replay hydrated from typed lake records -- the R2-c5 boundary checks, the
+in-process restart equality (K2-shaped: a checkpoint, then post-watermark turns, then a "crash"), and
+the constructed reds that must make it fail. The confirmatory multi-process campaign is
+instruments/replay_hydration.py; these are its pytest-sized twins. Every test runs on its own
+NORD_HOME (tests/conftest.py)."""
+
+import gc
+from contextlib import contextmanager
+
+import pytest
+
+from snn_data_lake.engine.brain import make_brain
+from snn_data_lake.engine.live_brain import _IXN_INTENTS
+from snn_data_lake.readout import interaction_learning as ixn
+from snn_data_lake.substrate import home
+from snn_data_lake.substrate import learner_events as le
+
+#: per-process runtime fields that are not continuation state (never compared across a restart)
+_RUNTIME = ("_redo_count", "_hydrated")
+
+
+@pytest.fixture(autouse=True)
+def release_brain_cycles():
+    yield
+    gc.collect()
+
+
+@contextmanager
+def brain(persist=True, seed=15001):
+    instance = make_brain(seed=seed, persist=persist)
+    try:
+        yield instance
+    finally:
+        instance.close()
+        del instance
+        gc.collect()
+
+
+def _lines(n, start=0):
+    return [u for u, _ in ixn._conv_flat(ixn._CONV_TRAIN)][start : start + n]
+
+
+def _walk(learner):
+    tree = ixn._g0c_walk(learner)
+    for name in _RUNTIME:
+        tree["fields"].pop(name, None)
+    return tree
+
+
+def _schedule_then_crash(b):
+    """Turns, a correction, the night boundary's checkpoint, then post-watermark turns (one of them a
+    re-correction of a ring utterance) -- the K2 shape. The caller never closes `b` (the "crash")."""
+    for u in _lines(10):
+        b.respond(u, human=False)
+    b.correct(_lines(1)[0], "MEMORY")
+    b._enter_wake()  # the declared boundary: writes the r2.v1 checkpoint
+    for u in _lines(4, start=10):
+        b.respond(u, human=False)
+    b.correct(_lines(1, start=2)[0], "GOAL")
+    b.correct(_lines(1)[0], "GOAL")  # re-correction of an utterance already in the ring
+
+
+def _replay_draws(learner, k=8):
+    learner.replay(k=k)
+    return list(learner._last_drawn), learner.weights()
+
+
+# ---- R2-c1 (in-process) and its reds ------------------------------------------------------------
+
+
+def test_restart_after_mid_wake_crash_equals_the_uninterrupted_learner():
+    twin = make_brain(seed=15001, persist=True)  # never closed: the crash
+    _schedule_then_crash(twin)
+    with brain() as restored:
+        r, t = restored.brain._ixn, twin.brain._ixn
+        report = restored._ixn_restore
+        assert report["checkpoint"] == "r2.v1" and report["hydration"]["redone"] == 6
+        assert _walk(r) == _walk(t)
+        assert r._replay_ids == t._replay_ids and all(r._replay_ids)
+        assert _replay_draws(r) == _replay_draws(t)
+        assert restored._step == 0 and restored._nights == 0  # hydration ticks nothing
+    twin.close()
+
+
+@pytest.mark.parametrize("fault", ["O_hyd", "O_wm"])
+def test_constructed_reds_fire(monkeypatch, fault):
+    """O_hyd: no hydration (empty ring, no redo). O_wm: the watermark dropped (every event redone on
+    top of a checkpoint that already holds the pre-watermark deposits). Each must differ."""
+    twin = make_brain(seed=15001, persist=True)
+    _schedule_then_crash(twin)
+    real = ixn.SpikingInteractionLearner.hydrate
+
+    def faulted(self, events, *, redo=True):
+        if fault == "O_hyd":
+            self._hydrated = True
+            return {"redone": 0}
+        self._cursor = None
+        return real(self, events, redo=redo)
+
+    monkeypatch.setattr(ixn.SpikingInteractionLearner, "hydrate", faulted)
+    with brain() as restored:
+        r, t = restored.brain._ixn, twin.brain._ixn
+        assert _walk(r) != _walk(t)
+        assert _replay_draws(r) != _replay_draws(t)
+    twin.close()
+
+
+def test_comparator_flags_one_ulp_and_a_swapped_ring_entry():
+    import math
+
+    with brain(persist=False) as b:
+        for u in _lines(6):
+            b.respond(u, human=False)
+        lrn = b.brain._ixn
+        base = _walk(lrn)
+        w = lrn.neurons[0].w
+        w[0] = math.nextafter(w[0], math.inf)
+        assert _walk(lrn) != base
+        w[0] = math.nextafter(w[0], -math.inf)
+        assert _walk(lrn) == base
+        lrn._replay[0], lrn._replay[1] = lrn._replay[1], lrn._replay[0]
+        assert _walk(lrn) != base
+
+
+# ---- R2-c5 boundary checks ----------------------------------------------------------------------
+
+
+def test_nonpersisting_brain_writes_no_event_and_no_checkpoint():
+    with brain(persist=False) as b:
+        for u in _lines(3):
+            b.respond(u, human=False)
+        b.correct(_lines(1)[0], "GOAL")
+        b._enter_wake()
+        assert b._session is None
+    assert home.load_state("interaction_learner.json") is None
+    assert home.load_episodes(all_kinds=True) == []
+
+
+def test_every_turn_is_journaled_before_its_deposit_with_one_session():
+    with brain() as b:
+        for u in _lines(3):
+            b.respond(u, human=False)
+        b.correct(_lines(1)[0], "GOAL")
+        events, refusals = le.read_learner_events(("teach", "turn"))
+        assert refusals == {}
+        assert [e["kind"] for e in events] == ["turn", "turn", "turn", "teach"]
+        assert {e["session"] for e in events} == {str(b._session)}
+        assert [e["seq"] for e in events] == ["1", "2", "3", "4"]
+        assert b.brain._ixn._cursor == (b._session, 4)
+        assert b.brain._ixn._replay_ids == [e["event_id"] for e in events]
+
+
+def test_second_hydration_in_one_process_is_refused():
+    with brain() as b:
+        with pytest.raises(RuntimeError, match="construction-only"):
+            b.brain._ixn.hydrate([])
+
+
+def test_load_episodes_default_returns_only_autobiographical_episodes():
+    lived = {"kind": "visit", "who": "someone", "session": "1"}
+    home.save_episode(lived)
+    with brain() as b:
+        b.respond(_lines(1)[0], human=False)
+        b.correct(_lines(1)[0], "GOAL")
+    lived_now = home.load_episodes()
+    assert lived in lived_now and all(home.is_autobiographical_episode(e) for e in lived_now)
+    events, _ = le.read_learner_events(("teach", "turn"))
+    assert len(events) == 2 and all(not home.is_autobiographical_episode(e) for e in events)
+
+
+def test_legacy_g0c_checkpoint_upcasts_with_the_ring_dropped_and_counted(capsys):
+    legacy = ixn.SpikingInteractionLearner(list(_IXN_INTENTS), 52, seed=15001)
+    for u in _lines(5):
+        legacy.learn_turn(u, "GREET")
+    state = legacy.state_dict()
+    tree = state["tree"]
+    attrs = {k: v for k, v in tree["attrs"].items() if k not in ("_replay_ids", "_replay_counts",
+             "_replay_total", "_last_drawn", "_cursor", "_unjournaled_refused", "_redo_count")}
+    attrs["_replay"] = ixn._encode_state(legacy._replay)
+    target = ixn.SpikingInteractionLearner(list(_IXN_INTENTS), 52, seed=15001)
+    report = target.load_state_dict({"schema": "g0c.v1", "tree": {**tree, "attrs": attrs}})
+    assert report == {"schema": "g0c.v1", "ring_dropped": 5}
+    assert target._replay == [] and target._cursor is None
+    assert target.weights() == legacy.weights()
+
+
+def test_unknown_checkpoint_schema_leaves_a_fresh_learner_and_says_so(capsys):
+    home.save_state("interaction_learner.json", {"schema": "r9.v9", "tree": {}})
+    with brain() as b:
+        assert b._ixn_restore["checkpoint"] == "refused"
+        assert b._ixn_restore["hydration"]["redo"] is False
+    assert "restore refused; learner stays fresh" in capsys.readouterr().err
+
+
+def test_failed_event_write_then_later_turn_then_restart_equals_the_twin(monkeypatch):
+    """FAILWRITE (Codex 2), in-process: a correction whose write fails, a later successful turn on the
+    same key, the checkpoint, a restart. Under the write-ahead rule the restart equals the twin."""
+    real = home.save_episode
+    fail = {"on": False}
+
+    def flaky(episode, path=None):
+        if fail["on"]:
+            raise OSError("constructed lake write failure")
+        return real(episode, path)
+
+    monkeypatch.setattr(home, "save_episode", flaky)
+    twin = make_brain(seed=15001, persist=True)
+    for u in _lines(6):
+        twin.respond(u, human=False)
+    fail["on"] = True
+    twin.correct(_lines(1)[0], "MEMORY")
+    fail["on"] = False
+    twin.respond(_lines(1)[0], human=False)
+    twin._enter_wake()
+    assert twin.brain._ixn._unjournaled_refused == 1
+    with brain() as restored:
+        assert _walk(restored.brain._ixn) == _walk(twin.brain._ixn)
+    twin.close()
+
+
+# ---- the one boot session (Codex 13; dated amendment 2026-10-04 with R1's D8) --------------------
+
+
+def test_a_boot_writing_only_lived_episodes_still_advances_the_session():
+    home.save_episode({"kind": "visit", "who": "a", "session": "1"})
+    with brain() as b:
+        assert b._session == 2
+        b.respond(_lines(1)[0], human=False)
+        home.save_episode({"kind": "visit", "who": "b", "session": str(b._session)})
+        b.respond(_lines(1, start=1)[0], human=False)
+        sessions = {e["session"] for e in home.load_episodes(all_kinds=True)[1:] if "session" in e}
+        assert sessions == {"2"}  # learner event, lived episode, learner event: one session
+
+
+def test_red_counting_learner_events_only_reuses_a_lived_boot():
+    """The red arm of the check above: a counter over learner events alone gives boot 2 the number
+    a lived-episodes-only boot 1 already used."""
+    home.save_episode({"kind": "visit", "who": "a", "session": "1"})
+    learner_only = 1 + max(
+        (int(e["session"]) for e in home.load_episodes(all_kinds=True)
+         if e.get("kind") in home.LEARNER_EVENT_KINDS),
+        default=0,
+    )
+    assert learner_only == 1 and home.next_session() == 2
+
+
+def test_red_calling_next_session_per_write_splits_one_boot():
+    with brain() as b:
+        b.respond(_lines(1)[0], human=False)
+        assert home.next_session() == b._session + 1  # a per-write call would have moved on

@@ -80,7 +80,9 @@ def _state_attrs(obj):
     """Declared runtime wiring stays owned by the freshly constructed instance."""
     excluded = set()
     if type(obj).__name__ == "SpikingInteractionLearner":
-        excluded = {"_authority", "teach_sink"}
+        # R2 (r2.v1): the ring and its event ids are a CACHE over the lake's learner events, rebuilt by
+        # `hydrate`; the authority is rebuilt from `teach` events; the sink and the once-flag are wiring.
+        excluded = {"_authority", "event_sink", "_replay", "_replay_ids", "_hydrated"}
     elif type(obj).__name__ == "RuleComposer":
         excluded = {"_specs", "_names"}
     return {
@@ -292,6 +294,13 @@ def _utterance_key(utterance):
     return " ".join(str(utterance).lower().split())
 
 
+# distinct-from: instruments/world_red_probe.py -- phrase overlap only (a category entropy); this parses a lake event id (read 2026-10-04)
+def _event_order(event_id):
+    """A learner event id "<session>-<seq>" as its (session, seq) order -- the watermark's type."""
+    session, _, seq = str(event_id).partition("-")
+    return (int(session), int(seq))
+
+
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
     "SpikingInteractionLearner._deposit": (
@@ -309,6 +318,16 @@ GRADIENT_CLAIM = {
         "LOCAL",
         "improves the router from ONE conversational turn via reward-modulated spike-timing "
         "plasticity. The module states it outright: R-STDP, NOT a gradient",
+    ),
+    "SpikingInteractionLearner._apply_turn": (
+        "LOCAL",
+        "R2: one learner input's whole effect -- authority, ring entry, and the same R-STDP "
+        "deposit `interact` makes; shared by the live turn and hydration's redo",
+    ),
+    "SpikingInteractionLearner.hydrate": (
+        "LOCAL",
+        "R2: rebuilds the ring from lake events and redoes post-watermark turns through "
+        "`_apply_turn` -- the same R-STDP deposits the live turns made, no new rule",
     ),
     "_train": (
         "LOCAL",
@@ -379,11 +398,27 @@ class SpikingInteractionLearner:
         # which is what makes the consolidation cascade actually reachable on sleep ticks).
         # A bounded ring, a memory bound rather than a behaviour-arbitrating threshold.
         self._replay = []
+        # R2 (specs/022 T103): the ring is a CACHE over the lake. `_replay_ids[i]` is the lake
+        # `event_id` of ring entry i (None for an input that never went through `learn_turn`'s
+        # sink); replay counts are kept per event id for the ids in the ring, plus the total.
+        self._replay_ids = []
+        self._replay_counts = {}
+        self._replay_total = 0
+        self._last_drawn = []  # the event ids the last `replay` call drew, in draw order
+        # The (session, seq) of the last learner event whose deposit this state contains -- the
+        # checkpoint's watermark; None until a journaled event is applied.
+        self._cursor = None
+        self._unjournaled_refused = 0  # turns refused because their event write failed (Codex 2)
+        self._redo_count = 0  # post-watermark events re-deposited at hydration (not replay)
+        self._hydrated = False  # hydration is construction-only: a second call is refused
         # G0(a) provenance: normalized utterance -> AUTHORITATIVE label (a person's correction),
         # retained for the process lifetime. A later self-label on the same utterance is superseded
         # by it, and its older ring entries are rewritten to it.
         self._authority = {}
-        self.teach_sink = None
+        # R2: the ONE learner-event sink (G0(c)'s teach sink, generalized to every turn). Called as
+        # `event_sink(kind, key, target)` BEFORE the deposit; returns the written event id, or None
+        # when the write failed -- and then the turn has NO durable effect (write-ahead, Codex 2).
+        self.event_sink = None
         # Instrument/test handles for G0(a)'s neutered twins; both default ON.
         self.provenance_supersede = True
         self.provenance_rewrite = True
@@ -551,7 +586,7 @@ class SpikingInteractionLearner:
     # distinct-from: plasticity/benna_fusi.py, plasticity/inhibitory_stdp.py etc. -- their
     #   step/reward methods are the RULES; this is the incumbent learner entry being edited
     #   in place (the T058 replay-record flag added to the existing method). Sites read.
-    def interact(self, stimulus, feedback, _record=True, _key=None):
+    def interact(self, stimulus, feedback, _record=True, _key=None, _event_id=None):
         """One interaction / learning step, purely via reward-modulated spike-timing plasticity.
 
         `feedback` teaches the learner in one of two ways (both R-STDP, never a gradient):
@@ -563,7 +598,12 @@ class SpikingInteractionLearner:
         feed its own buffer forever)."""
         if _record:
             self._replay.append((list(stimulus), feedback, _key))
+            self._replay_ids.append(_event_id)
             del self._replay[:-_REPLAY_CAP]
+            del self._replay_ids[:-_REPLAY_CAP]
+            live = set(self._replay_ids)
+            for eid in [e for e in self._replay_counts if e not in live]:
+                del self._replay_counts[eid]
         code = self.encode(stimulus)
         pred = self._argmax_label(code)  # the learner's own current answer (the action taken)
         given = self.responses[pred]
@@ -591,13 +631,22 @@ class SpikingInteractionLearner:
         cascade REACHABLE on sleep ticks: before this, sleep could only relax() cascades that
         wake chat had happened to ensure, and the measured live state was every relax returning
         None. Samples with the instance rng (deterministic per seed); returns the replay count.
-        An empty buffer replays nothing and says so with 0, never a fake pass."""
+        An empty buffer replays nothing and says so with 0, never a fake pass.
+        R2: each draw's lake event id is recorded (`_last_drawn`) and counted (`_replay_counts`,
+        `_replay_total`); replay writes no lake event and advances no wake chronology."""
+        self._last_drawn = []
         if not self._replay:
             return 0
         n = 0
         for _ in range(int(k)):
-            code, fb, key = self._replay[self.rng.randrange(len(self._replay))]
+            i = self.rng.randrange(len(self._replay))
+            code, fb, key = self._replay[i]
+            eid = self._replay_ids[i]
             self.interact(list(code), fb, _record=False, _key=key)
+            self._last_drawn.append(eid)
+            if eid is not None:
+                self._replay_counts[eid] = self._replay_counts.get(eid, 0) + 1
+            self._replay_total += 1
             n += 1
         return n
 
@@ -627,45 +676,146 @@ class SpikingInteractionLearner:
         actually meant) is AUTHORITATIVE: later self-labels for the same normalized utterance are
         superseded, and its older replay-ring labels are rewritten. Returns the router's pre-update
         answer. SAFETY: intent recognition only -- it adds no
-        actuator route (the encoder maps text -> a spike train -> an intent label, never a command)."""
+        actuator route (the encoder maps text -> a spike train -> an intent label, never a command).
+
+        R2 (write-ahead): with an `event_sink` attached the turn is journaled as a lake event FIRST
+        (`teach` for authoritative feedback, `turn` for a self-label); if that write fails the turn
+        has no durable effect -- no deposit, no authority update, no ring entry -- and the router's
+        current answer is returned (counted in `_unjournaled_refused`)."""
         key = _utterance_key(utterance)
         if feedback is not None:
             if feedback not in self.responses:
                 raise ValueError(f"unknown response label: {feedback!r}")
-            self._authority[key] = feedback
-            if self.teach_sink is not None:
-                self.teach_sink(key, feedback)
-            if self.provenance_rewrite:
-                self._replay[:] = [
-                    (code, feedback if old_key == key else label, old_key)
-                    for code, label, old_key in self._replay
-                ]
-            label = feedback
+            kind, target = "teach", feedback
         else:
             if firewall_intent is None:
                 raise ValueError("a firewall intent or authoritative feedback is required")
-            label = (
-                self._authority.get(key, firewall_intent)
-                if self.provenance_supersede
-                else firewall_intent
-            )
-        return self.interact(text_features(utterance, self.n_in), label, _key=key)
+            kind, target = "turn", firewall_intent
+            if self._label_for(kind, key, target) not in self.responses:
+                raise ValueError(f"unknown response label: {target!r}")
+        stimulus = text_features(utterance, self.n_in)
+        event_id = None
+        if self.event_sink is not None:
+            event_id = self.event_sink(kind, key, target)
+            if event_id is None:
+                self._unjournaled_refused += 1
+                return self.respond(stimulus)
+        return self._apply_turn(kind, key, target, event_id, stimulus)
+
+    # distinct-from: reasoning/resume_learning.py, faculties/locus_coeruleus.py, gates/selfcheck_cache.py, readout/predictive_coding.py, engine/live_brain.py -- phrase overlap only (LIF windows, a source-file read census, a brain tick); these resolve one learner turn's label and apply it (all five read 2026-10-04)
+    def _label_for(self, kind, key, target):
+        """The label a turn deposits under: authoritative teaching is its own label; a self-label
+        is superseded by the utterance's authority (G0(a))."""
+        if kind == "teach" or not self.provenance_supersede:
+            return target
+        return self._authority.get(key, target)
+
+    def _apply_turn(self, kind, key, target, event_id, stimulus):
+        """One learner input's whole effect -- authority, ring rewrite, deposit, ring entry, cursor.
+        The live path and hydration's redo both come through here, so a redone event does exactly
+        what the live event did (R2 2.1)."""
+        if kind == "teach":
+            self._authority[key] = target
+            if self.provenance_rewrite:
+                self._replay[:] = [
+                    (code, target if old_key == key else label, old_key)
+                    for code, label, old_key in self._replay
+                ]
+        given = self.interact(
+            stimulus, self._label_for(kind, key, target), _key=key, _event_id=event_id
+        )
+        if event_id is not None:
+            self._cursor = _event_order(event_id)
+        return given
 
     def provenance(self, utterance):
         """Read the utterance's teaching provenance without learning or changing it."""
         return "authoritative" if _utterance_key(utterance) in self._authority else "self"
 
     def state_dict(self):
-        """Continuation only: authoritative teaching has its own lake event source."""
-        return {"schema": "g0c.v1", "tree": _encode_state(self)}
+        """R2 (r2.v1): continuation WITHOUT the ring -- the ring is a cache over the lake's learner
+        events (rebuilt by `hydrate`), the authority is rebuilt from `teach` events; the tree carries
+        the weights, stack, RNG, replay counts and the `_cursor` watermark."""
+        return {"schema": "r2.v1", "tree": _encode_state(self)}
 
     def load_state_dict(self, d):
-        """A refused checkpoint leaves every live object untouched."""
-        if type(d) is not dict or set(d) != {"schema", "tree"} or d["schema"] != "g0c.v1":
+        """A refused checkpoint leaves every live object untouched. Returns the restore report:
+        `{"schema": ..., "ring_dropped": n}`. A G0(c) `g0c.v1` checkpoint is UPCAST: its weights,
+        stack and RNG are restored, its ring (self-labelled entries with no lake identity) is DROPPED
+        and counted, and it has no watermark (R2 2.1 "Legacy dispositions")."""
+        if type(d) is not dict or set(d) != {"schema", "tree"} or d["schema"] not in (
+            "r2.v1",
+            "g0c.v1",
+        ):
             raise ValueError("unsupported interaction learner checkpoint schema")
         if type(d["tree"]) is not dict or "__cls__" not in d["tree"]:
             raise ValueError("missing interaction learner checkpoint tree")
-        _merge_state(self, d["tree"])
+        tree, dropped = d["tree"], 0
+        if d["schema"] == "g0c.v1":
+            attrs = tree.get("attrs")
+            if type(attrs) is not dict or type(attrs.get("_replay")) is not list:
+                raise ValueError("malformed g0c.v1 checkpoint: no ring")
+            attrs = dict(attrs)
+            dropped = len(attrs.pop("_replay"))
+            fresh = _encode_state(self)["attrs"]
+            for name in set(fresh) - set(attrs):
+                attrs[name] = fresh[name]
+            tree = {"__cls__": tree["__cls__"], "attrs": attrs}
+        _merge_state(self, tree)
+        return {"schema": d["schema"], "ring_dropped": dropped}
+
+    def hydrate(self, events, *, redo=True):
+        """R2 (specs/022 T103): rebuild the replay ring and the authority from the lake's eligible
+        `teach`/`turn` events (`substrate/learner_events.read_learner_events`, lake order), then REDO
+        every event after the restored `_cursor` through `_apply_turn` -- the same deposit, authority
+        update and ring rewrite the live turn made; no new event, no RNG draw, no tick. Redo is not
+        replay and not new evidence (`_redo_count`). `redo=False` (a G0(c) checkpoint, or a refused
+        one): only the authority is rebuilt and the ring stays as restored.
+
+        Construction-only: a second call in one process raises RuntimeError, because a second redo
+        would deposit the post-watermark events twice (R2 2.11 D5). Returns a report dict."""
+        if self._hydrated:
+            raise RuntimeError("interaction learner hydration is construction-only; refused")
+        self._hydrated = True
+        events = [e for e in events if e.get("kind") in ("teach", "turn")]
+        report = {"events": len(events), "ring": 0, "redone": 0, "refused": {}, "redo": redo}
+        if not redo:
+            self.rebuild_authority(events)
+            return report
+        cursor = self._cursor
+        before = [e for e in events if cursor is not None and _event_order(e["event_id"]) <= cursor]
+        after = [e for e in events if cursor is None or _event_order(e["event_id"]) > cursor]
+        self.rebuild_authority(before)
+        tail = before[-_REPLAY_CAP:]
+        self._replay = [
+            (
+                text_features(e["source"], self.n_in),
+                self._authority.get(e["source"], e["target"]),
+                e["source"],
+            )
+            for e in tail
+        ]
+        self._replay_ids = [e["event_id"] for e in tail]
+        kept = set(self._replay_ids)
+        self._replay_counts = {eid: n for eid, n in self._replay_counts.items() if eid in kept}
+        report["ring"] = len(self._replay)
+        refused = {}
+        for i, e in enumerate(after):
+            if e.get("grown_version"):
+                # Codex 14 gate: a grown-segment version cannot be reconstructed until G3's pure
+                # row-apply (and, for memory units, the journaled context reads) exist. Exact
+                # recovery STOPS here, counted and reported -- never a silent partial redo.
+                refused["grown_version_unreconstructible"] = len(after) - i
+                break
+            if e["target"] not in self.responses:
+                refused["unknown_label"] = refused.get("unknown_label", 0) + 1
+                continue
+            stimulus = text_features(e["source"], self.n_in)
+            self._apply_turn(e["kind"], e["source"], e["target"], e["event_id"], stimulus)
+            report["redone"] += 1
+        self._redo_count += report["redone"]
+        report["refused"] = refused
+        return report
 
     def rebuild_authority(self, events):
         """Latest teaching per session/sequence wins; reconcile without drawing RNG."""
@@ -1940,7 +2090,10 @@ def _g0c_walk(value):
                 continue
             if type(value).__name__ == "RuleComposer" and name in ("_specs", "_names"):
                 continue
-            if type(value).__name__ == "SpikingInteractionLearner" and name in ("teach_sink",):
+            if type(value).__name__ == "SpikingInteractionLearner" and name in (
+                "teach_sink",
+                "event_sink",
+            ):
                 continue
             fields[name] = _g0c_walk(child)
         return {"class": f"{type(value).__module__}.{type(value).__qualname__}", "fields": fields}
