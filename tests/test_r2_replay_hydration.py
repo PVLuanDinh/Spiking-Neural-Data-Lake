@@ -256,6 +256,29 @@ def test_a_boot_writing_only_lived_episodes_still_advances_the_session():
         assert sessions == {"2"}  # learner event, lived episode, learner event: one session
 
 
+@pytest.mark.parametrize("slot", ["session", "seq"])
+def test_a_unicode_digit_identity_is_refused_not_fatal(slot):
+    """cp3 #3: '²' passes str.isdigit() but int() refuses it. A planted event with such a session or
+    seq must be ONE refusal (bad_identity), the boot counter must ignore it, and a brain must start
+    and journal turns."""
+    good = {
+        "kind": "turn", "event_id": "1-1", "stream": "chat", "session": "1", "seq": "1",
+        "source": "a line", "target": "GREET", "provenance": "self",
+        "encoder": "text_features n_in=52", "schema": "r2.v1", "valid": "1", "split": "train",
+    }
+    home.save_episode(good)
+    bad = dict(good, source="another line", **{slot: "²"})
+    bad["event_id"] = f"{bad['session']}-{bad['seq']}"
+    home.save_episode(bad)
+    events, refusals = le.read_learner_events(("turn",))
+    assert [e["event_id"] for e in events] == ["1-1"] and refusals == {"bad_identity": 1}
+    assert home.next_session() == 2
+    with brain() as b:
+        assert b._session == 2
+        b.respond(_lines(1)[0], human=False)
+        assert b.brain._ixn._unjournaled_refused == 0
+
+
 def test_red_counting_learner_events_only_reuses_a_lived_boot():
     """The red arm of the check above: a counter over learner events alone gives boot 2 the number
     a lived-episodes-only boot 1 already used."""

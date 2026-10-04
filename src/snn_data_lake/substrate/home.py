@@ -1069,10 +1069,18 @@ def is_autobiographical_episode(episode):
     return episode.get("kind") not in LEARNER_EVENT_KINDS
 
 
+# distinct-from: brainstem/interpreter.py, gates/docs_only_battery.py, growth/neurogenesis_engine.py, instruments/binding_instrument.py, instruments/integration_measure.py -- phrase overlap only (a loop event parse, a record fold, a blob save, a None report, a subnet run); this validates a lake identity slot (all five read 2026-10-04)
+def is_decimal_id(value):
+    """An identity slot is ASCII decimal digits only. `str.isdigit` alone admits '²' and other
+    Unicode digits that `int()` refuses (cp3 #3), so one malformed record could abort a whole read."""
+    s = str(value)
+    return s.isascii() and s.isdigit()
+
+
 def session_number(episode):
-    """A lake record's `session` slot as an int; records written before sessions existed have none."""
+    """A lake record's `session` slot as an int; None when absent or not an ASCII decimal."""
     s = str(episode.get("session", ""))
-    return int(s) if s.isdigit() else None
+    return int(s) if is_decimal_id(s) else None
 
 
 def next_session(episodes=None, path=None):

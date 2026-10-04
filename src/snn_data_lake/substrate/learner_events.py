@@ -100,7 +100,8 @@ def _refusal(event, spec, allow_instrument):
     if event["encoder"] not in spec["encoders"]:
         return "unknown_encoder"
     session, seq = str(event["session"]), str(event["seq"])
-    if not (session.isdigit() and seq.isdigit()) or event["event_id"] != f"{session}-{seq}":
+    ok = _home.is_decimal_id(session) and _home.is_decimal_id(seq)
+    if not ok or event["event_id"] != f"{session}-{seq}":
         return "bad_identity"
     if event["valid"] != "1":
         return "invalid"
