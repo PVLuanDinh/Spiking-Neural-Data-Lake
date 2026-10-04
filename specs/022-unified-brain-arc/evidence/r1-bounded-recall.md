@@ -499,6 +499,19 @@ own 2.12): within one boot, learner event -> episode -> learner event carry ONE 
 `next_session()` per write fails it); boot 1 writing autobiographical episodes only gives boot 2 a strictly greater
 session. Agreed with R2 (debate D8).
 
+### 2.17 Dated amendment 2026-10-04 (pre-data; disclosed deviation, lead ruling 20) -- I5's red uses planted timings
+
+Additive; no data has been read under this file. 2.7 I5 registered "artificial spinners must VOID". The built red
+(`tests/test_recall_audit.py::test_load_witness_voids_on_drift_and_passes_when_steady`, and the module's bare
+self-check) instead feeds PLANTED witness timings to the one verdict function (`recall_audit.load_verdict`): a
+1.0 s -> 1.6 s drift and a 1.0 s -> 0.4 s drift read VOID, 1.0 s -> 1.2 s reads OK. Reason: on this 28-core host a
+reliable live drift needs enough spinner processes to saturate every core, which is itself the shared-host load the
+board's PROTOCOL 5 forbids, and a spinner count short of that makes the red flaky rather than reachable. What the
+planted red does not prove, said plainly: that `spin_witness()` itself slows under real contention. That half is read
+at the deciding run instead: B7's pre-check (2.14 D-d) records the witness on the released host, and any confirmatory
+VOID is reported with both readings. The verdict rule, the 50 % tolerance and B7's re-run-once-then-halt are
+unchanged.
+
 ## 3. Debate log
 
 | # | partner | challenge / question | answer | resolution |
