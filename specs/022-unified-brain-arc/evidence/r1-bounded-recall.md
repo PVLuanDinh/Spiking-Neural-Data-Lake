@@ -487,6 +487,18 @@ section it names; where it conflicts with the earlier text, this text wins.
   was sent, so Codex did not review it; the fold's own text (this 2.14 as folded) is likewise unreviewed. Both are
   battery-verified only unless the lead re-panels them.
 
+### 2.16 Dated amendment 2026-10-04 (pre-data; after the freeze at f9f7c998) -- the shared session counter's call site
+
+A strengthening; no data has been read under this file. Amends F3 (2.7), Codex 13 (2.14) and D4. The counter is R2's
+`home.next_session()` = 1 + the maximum `session` slot over ALL session-bearing `_T_EPISODE` records (learner events AND
+autobiographical episodes); R1 imports it and defines none. Because it reads the lake, a second call after the boot's
+first write returns a higher number, so it is called ONCE per boot, at Brain construction, and stored in
+`Brain._session`; R1's wake-tick episode writer and R2's learner-event writer both read `Brain._session` and never call
+`next_session()` during a boot. The episode slot is named `session`. Added to F3's reds (R2 registers the same two in its
+own 2.12): within one boot, learner event -> episode -> learner event carry ONE session (red: an arm calling
+`next_session()` per write fails it); boot 1 writing autobiographical episodes only gives boot 2 a strictly greater
+session. Agreed with R2 (debate D8).
+
 ## 3. Debate log
 
 | # | partner | challenge / question | answer | resolution |
@@ -499,6 +511,7 @@ section it names; where it conflicts with the earlier text, this text wins.
 | D5 | R1 -> R2 | R2 changes `load_episodes`' default exclusion to a learner-kind registry; one importable predicate? learner events as `_T_EPISODE`? | R2 ACCEPTED: `home.LEARNER_EVENT_KINDS` + `home.is_autobiographical_episode`, the one definition, used by `load_episodes`' default and imported by R2's reader; learner events are `_T_EPISODE` records with a `kind` slot; ORDERING: the predicate and exclusion land in the same commit as the first writer of a new kind (R2's P1) | resolved (2.2 recallable set; C8 now barred) |
 | D6 | R2 | seeds | disjoint (14000-14999 vs 15000-15999) | resolved |
 | D7 | G5 -> R1 | one live-home isolation guard for G5 (Codex #14 on G5) and R1's I7? a prefix check is aliasable by a junction | R1: one guard inside `home.py` (`assert_not_live_home`, called by `throwaway_home`; `require_isolated_home` for explicit NORD_HOME), built by R1 after R2's kinds, decoy-dir reds; G5 adopts it | resolved by lead ruling 16 (2.14 I7 shared guard) |
+| D8 | R2 <-> R1 (2026-10-04, Codex 13) | one session counter: definition, slot name, call site | R2: `home.next_session()` over learner events AND episodes, slot `session`; R1: it reads the lake, so per-write calls split one boot into several sessions -> call once at construction into `Brain._session`, both writers read it | resolved (2.16); R2 froze the same text and reds in its 2.12 |
 
 ## 4. Results
 
