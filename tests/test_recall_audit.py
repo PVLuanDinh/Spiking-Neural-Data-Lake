@@ -166,3 +166,33 @@ def test_audit_refuses_without_the_shared_guard(monkeypatch):
     monkeypatch.setattr(H, "require_isolated_home", refuse, raising=False)
     with pytest.raises(Refused):
         ra.require_isolation()
+
+
+def _decoy_live(tmp_path, monkeypatch):
+    """A decoy LIVE home plus an isolated NORD_HOME elsewhere (cp4 #1: the guard must see `root`, not
+    only NORD_HOME). Returns (decoy_live, isolated_home)."""
+    live, iso = tmp_path / "live", tmp_path / "iso"
+    live.mkdir()
+    iso.mkdir()
+    monkeypatch.setattr(H, "_default_live_home", lambda: str(live))
+    monkeypatch.setenv("NORD_HOME", str(iso))
+    return live, iso
+
+
+def test_run_seed_refuses_a_live_output_root_inside_a_valid_throwaway_home(tmp_path, monkeypatch):
+    # cp4 #1 BLOCKER: NORD_HOME passes the guard, but `root` named the live home -- generated lakes
+    # would have been written there before any child guard ran. Nothing may be created.
+    live, _iso = _decoy_live(tmp_path, monkeypatch)
+    with pytest.raises(H.LiveHomeRefused):
+        ra.run_seed(14200, str(live), arms=(), wake=False)
+    assert list(live.iterdir()) == []
+
+
+def test_run_seed_refuses_a_root_outside_the_active_throwaway_home(tmp_path, monkeypatch):
+    # cp4 #1: a non-live root that is not contained in NORD_HOME is also refused (confinement)
+    _live, _iso = _decoy_live(tmp_path, monkeypatch)
+    other = tmp_path / "other"
+    other.mkdir()
+    with pytest.raises(H.LiveHomeRefused, match="outside"):
+        ra.run_seed(14200, str(other), arms=(), wake=False)
+    assert list(other.iterdir()) == []

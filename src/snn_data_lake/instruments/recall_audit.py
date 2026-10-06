@@ -92,6 +92,21 @@ def require_isolation():
     return guard()
 
 
+def confine(root):
+    """cp4 #1: the output root passes the shared guard AND sits inside the active throwaway home, so
+    nothing is created outside it (NORD_HOME alone says nothing about where `root` writes)."""
+    home = require_isolation()
+    r = H.assert_not_live_home(root)
+    a, b = os.path.normcase(r), os.path.normcase(home)
+    try:
+        inside = os.path.commonpath([a, b]) == b
+    except ValueError:  # different drives
+        inside = False
+    if not inside:
+        raise H.LiveHomeRefused(f"output root refused (outside the active home): {r} not in {home}")
+    return r
+
+
 def _predicate():
     fn = getattr(H, "is_autobiographical_episode", None)
     if fn is None:
@@ -518,7 +533,7 @@ def run_seed(seed, root, *, size="W_c", min_conf=1.0, arms=ARMS, timeout=900, wa
     """The incumbent audit on one seed (2.4's table for the incumbent, scan-only and each neuter;
     B5's restart pair; B5w's two-boot wake arm; the restore census). Paired: every arm reads the
     same lake bytes and the same cue list."""
-    require_isolation()
+    root = confine(root)
     wl = make_workload(seed, **SIZES[size])
     oracle = Oracle(wl.records)
     oracle.assert_scope(_predicate())
