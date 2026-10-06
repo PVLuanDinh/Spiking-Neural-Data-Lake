@@ -3575,7 +3575,7 @@ class Brain:
             want = dict(cue) if isinstance(cue, dict) else None
             if want:
                 for ep in reversed(load_episodes()):  # newest first: the likelier match
-                    if all(str(ep.get(k)) == str(v) for k, v in want.items()):
+                    if all(k in ep and str(ep[k]) == str(v) for k, v in want.items()):
                         return {
                             "episode": ep,
                             "confidence": 1.0,

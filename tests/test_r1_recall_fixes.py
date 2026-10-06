@@ -1,0 +1,41 @@
+"""specs/022 T102 (R1) -- the incumbent recall fixes F1-F4 (r1-bounded-recall.md 2.7, 2.14, 2.16).
+
+Each test is the fix's pre-registered red, firing on the unfixed incumbent (measured 2026-10-04 by
+the P1 audit, seed 14000: F = 50 None-trap false matches, B5w boot 2 window 20 over 10 lake
+records with 0 written). Every brain here runs persist=True inside `throwaway_home()`.
+"""
+
+import pytest
+
+from snn_data_lake.substrate import home as H
+from snn_data_lake.substrate import lake_recall as LR
+
+EPS = [
+    {"who": "arm", "what": f"w{i % 7}", "where": f"p{i % 5}", "when": f"t{i}", "affect": "calm"}
+    for i in range(200)
+]
+ODD = [{"who": "arm", "what": "lone", "where": "px", "when": f"u{j}"} for j in range(3)]  # no `affect`
+
+
+@pytest.fixture
+def lake_brain():
+    """A persist brain over 203 episodes: ODD sits mid-lake, far outside the 64-episode window."""
+    from snn_data_lake.engine.brain import make_brain
+
+    with H.throwaway_home():
+        for e in EPS[:100] + ODD + EPS[100:]:
+            assert H.save_episode(e)
+        b = make_brain(seed=0, persist=True)
+        try:
+            yield b
+        finally:
+            b.close()
+
+
+def test_f1_a_missing_slot_never_matches_the_string_none(lake_brain):
+    # 1.4 (a): `str(ep.get("affect")) == "None"` matched an episode LACKING affect at confidence 1.0
+    got = lake_brain.recall_episode_durable({"when": "u1", "affect": "None"}, min_conf=1.0)
+    assert got["source"] == "miss" and not got["episode"], got
+    # the positive: the same nonresident episode IS recalled by a cue it can satisfy
+    hit = lake_brain.recall_episode_durable({"when": "u1"}, min_conf=1.0)
+    assert hit["source"] == "lake" and hit["episode"] == ODD[1], hit
