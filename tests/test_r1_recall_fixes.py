@@ -14,7 +14,9 @@ EPS = [
     {"who": "arm", "what": f"w{i % 7}", "where": f"p{i % 5}", "when": f"t{i}", "affect": "calm"}
     for i in range(200)
 ]
-ODD = [{"who": "arm", "what": "lone", "where": "px", "when": f"u{j}"} for j in range(3)]  # no `affect`
+ODD = [
+    {"who": "arm", "what": "lone", "where": "px", "when": f"u{j}"} for j in range(3)
+]  # no `affect`
 
 
 @pytest.fixture
@@ -64,7 +66,8 @@ def test_f4_a_deep_tier_read_failure_refuses_visibly(lake_brain, monkeypatch):
 
 def test_f2_the_window_never_appends_an_episode_the_lake_refused(monkeypatch):
     # F2 isolated from F3: every save reports a duplicate, so the window must not grow. The patch
-    # works because brain.py imports save_episode INSIDE the tick, at call time -- hoisting that import
+    # works because brain.py imports save_episode INSIDE the tick, at call time -- hoisting that
+    # import
     # to module level would leave the patch unused, so `calls` must be > 0 or the red is vacuous.
     from snn_data_lake.engine.brain import make_brain
 
@@ -72,7 +75,9 @@ def test_f2_the_window_never_appends_an_episode_the_lake_refused(monkeypatch):
         b = make_brain(seed=0, persist=True)
         try:
             calls = []
-            monkeypatch.setattr(H, "save_episode", lambda episode, path=None: calls.append(1) or False)
+            monkeypatch.setattr(
+                H, "save_episode", lambda episode, path=None: calls.append(1) or False
+            )
             before = list(b._episode_window)
             for _ in range(30):
                 b.tick()
@@ -103,10 +108,11 @@ def test_f3_two_boots_form_distinct_episodes_and_the_window_mirrors_the_lake():
         assert {e["session"] for e in H.load_episodes()} == {str(s) for s in sessions}
 
 
-
 def test_f3_no_boot_session_means_no_autobiographical_write(monkeypatch):
-    # R2's condition on F3 (brain.py boot refusal path): next_session failing leaves Brain._session None;
-    # the tick must SKIP the durable write -- a session-less record is invisible to home.next_session,
+    # R2's condition on F3 (brain.py boot refusal path): next_session failing leaves
+    # Brain._session None;
+    # the tick must SKIP the durable write -- a session-less record is invisible to
+    # home.next_session,
     # so the next boot could reuse a session number
     from snn_data_lake.engine.brain import make_brain
 
@@ -126,15 +132,32 @@ def test_f3_no_boot_session_means_no_autobiographical_write(monkeypatch):
 
 
 def test_f3_the_session_slot_is_provenance_not_recall_evidence():
-    # F3's side effect, measured by test_episode_durability::test_recall_reaches_past_working_memory:
+    # F3's side effect, measured by
+    # test_episode_durability::test_recall_reaches_past_working_memory:
     # with a `session` slot every same-boot neighbour matched one cue slot for free, lifting a wrong
     # window answer to confidence .5 (the default bar). Provenance never counts toward confidence.
-    a = {"who": "self", "what": "rest", "where": "p1", "when": "5", "affect": "calm", "session": "1"}
-    b = {"who": "owner", "what": "wave", "where": "p2", "when": "9", "affect": "joy", "session": "1"}
+    a = {
+        "who": "self",
+        "what": "rest",
+        "where": "p1",
+        "when": "5",
+        "affect": "calm",
+        "session": "1",
+    }
+    b = {
+        "who": "owner",
+        "what": "wave",
+        "where": "p2",
+        "when": "9",
+        "affect": "joy",
+        "session": "1",
+    }
     lr = LR.LakeRecall(episodes=[b], seed=0)
     lr.attach([b])
     hit = lr.recall(a, k=1)[0]
-    assert hit["confidence"] == 0.0 and hit["contradicted"] == 5, hit  # five content slots, none shared
+    assert hit["confidence"] == 0.0 and hit["contradicted"] == 5, (
+        hit
+    )  # five content slots, none shared
     lr.attach([a, b])
     assert lr.recall(a, k=1)[0]["episode"] == a and lr.recall(a, k=1)[0]["confidence"] == 1.0
     assert lr.recall({"session": "1"}, k=1) == []  # a cue of provenance alone addresses nothing
@@ -143,7 +166,16 @@ def test_f3_the_session_slot_is_provenance_not_recall_evidence():
 def test_f3b_a_provenance_only_cue_is_a_miss_in_the_deep_tier_too():
     # R2's refutation: recall() refused a session-only cue but the deep tier's is_subcue answered it
     # at confidence 1.0 with the newest episode of that boot -- two verdicts for one cue
-    ep = {"who": "self", "what": "rest", "where": "p1", "when": "5", "affect": "calm", "session": "1"}
+    ep = {
+        "who": "self",
+        "what": "rest",
+        "where": "p1",
+        "when": "5",
+        "affect": "calm",
+        "session": "1",
+    }
     assert not LR.is_subcue({"session": "1"}, ep)
-    assert LR.is_subcue({"when": "5", "session": "1"}, ep)  # session still must agree beside content
+    assert LR.is_subcue(
+        {"when": "5", "session": "1"}, ep
+    )  # session still must agree beside content
     assert not LR.is_subcue({"when": "5", "session": "2"}, ep)

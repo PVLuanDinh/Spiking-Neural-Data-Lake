@@ -29,7 +29,10 @@ def test_generator_is_deterministic_and_seed_sensitive():
 
 def test_oracle_dedups_on_stringified_slots():
     # pack_episode stringifies every value, so {"when": 5} and {"when": "5"} are ONE record
-    recs = [ra.Record.auto({"who": "self", "when": 5}), ra.Record.auto({"who": "self", "when": "5"})]
+    recs = [
+        ra.Record.auto({"who": "self", "when": 5}),
+        ra.Record.auto({"who": "self", "when": "5"}),
+    ]
     assert len(ra.Oracle(recs).distinct) == 1
 
 
@@ -148,8 +151,14 @@ def test_wake_window_expectation_reads_the_persisted_lake_not_the_writers_claims
     lying = {"saves": [(a, True), (b, True)], "window": [a, b], "capacity": 64}
     assert ra.wake_boot_row(1, lying, lake=[])["window_equals_lake"] is False  # nothing persisted
     assert ra.wake_boot_row(1, lying, lake=[a, b])["window_equals_lake"] is True  # the positive
-    over = {"saves": [(a, True), (b, True), (a, False), (b, False)], "window": [a, b, a, b], "capacity": 64}
-    row = ra.wake_boot_row(2, over, lake=[a, b])  # the pre-F3 over-count: 4 window entries, 2 records
+    over = {
+        "saves": [(a, True), (b, True), (a, False), (b, False)],
+        "window": [a, b, a, b],
+        "capacity": 64,
+    }
+    row = ra.wake_boot_row(
+        2, over, lake=[a, b]
+    )  # the pre-F3 over-count: 4 window entries, 2 records
     assert row["window_equals_lake"] is False and row["persisted"] == 2
 
 
@@ -172,7 +181,8 @@ def test_audit_refuses_without_the_shared_guard(monkeypatch):
 
 
 def _decoy_live(tmp_path, monkeypatch):
-    """A decoy LIVE home plus an isolated NORD_HOME elsewhere (cp4 #1: the guard must see `root`, not
+    """A decoy LIVE home plus an isolated NORD_HOME elsewhere (cp4 #1: the guard must see `root`,
+    not
     only NORD_HOME). Returns (decoy_live, isolated_home)."""
     live, iso = tmp_path / "live", tmp_path / "iso"
     live.mkdir()
@@ -227,7 +237,9 @@ def test_run_seed_reports_a_live_home_write_even_when_the_run_itself_raises(tmp_
     with pytest.raises(ra.LiveHomeWritten):
         ra.run_seed(14200, str(_iso))
 
-    monkeypatch.setattr(ra, "_run_seed", lambda *a, **k: {"ok": 1})  # the positive: no write, no refusal
+    monkeypatch.setattr(
+        ra, "_run_seed", lambda *a, **k: {"ok": 1}
+    )  # the positive: no write, no refusal
     assert ra.run_seed(14200, str(_iso)) == {"ok": 1}
 
 
@@ -236,7 +248,10 @@ def test_restart_identity_compares_the_returned_episode_not_only_outcome_and_tie
     # VERIFIED/deep, so outcome+tier equality alone would pass it
     cue = ra.Cue("C5", {"what": "rest"})
     e1, e2 = {"what": "rest", "when": "1"}, {"what": "rest", "when": "2"}
-    mk = lambda ep: ra.Row(cue, "VERIFIED", "deep", 0.0, ra.identity({"source": "lake", "episode": ep}))  # noqa: E731
+
+    def mk(ep):
+        return ra.Row(cue, "VERIFIED", "deep", 0.0, ra.identity({"source": "lake", "episode": ep}))
+
     assert ra.restart_identical([mk(e1)], [mk(e1)])
     assert not ra.restart_identical([mk(e1)], [mk(e2)])  # the changed-valid-answer red
     assert not ra.restart_identical([mk(e1)], [])  # never identical on a different cardinality
@@ -246,14 +261,21 @@ def test_restart_identity_compares_the_returned_episode_not_only_outcome_and_tie
 def test_i1_agreement_on_trap_free_classes_fails_on_any_disagreement():
     # cp4 #5 / I1: scan-only vs the oracle must AGREE on C1-C4/C7; one non-VERIFIED row fails it
     mk = lambda cls, out: ra.Row(ra.Cue(cls, {}), out, "deep")  # noqa: E731
-    ok = [mk("C3", "VERIFIED"), mk("C7", "VERIFIED"), mk("C6_none", "FALSE")]  # trap rows are not I1's
+    ok = [
+        mk("C3", "VERIFIED"),
+        mk("C7", "VERIFIED"),
+        mk("C6_none", "FALSE"),
+    ]  # trap rows are not I1's
     assert ra.i1_check(ok)
     assert not ra.i1_check(ok + [mk("C4", "FALSE")])
     assert not ra.i1_check([mk("C6_none", "MISS")])  # no trap-free row at all is not agreement
 
 
-def test_i2_attributes_through_the_real_wrappers_and_the_wrong_attribute_reds(tmp_path, monkeypatch):
-    # cp4 #5 / I2: real `_instrumented` + the real chain; the red wraps `save_episode` instead of the
+def test_i2_attributes_through_the_real_wrappers_and_the_wrong_attribute_reds(
+    tmp_path, monkeypatch
+):
+    # cp4 #5 / I2: real `_instrumented` + the real chain; the red wraps `save_episode` instead of
+    # the
     # deep tier's reader, so the deep cue reads 0 deep calls and is mis-attributed `window`
     monkeypatch.setenv("NORD_HOME", str(tmp_path / "iso"))
     (tmp_path / "iso").mkdir()
@@ -262,7 +284,8 @@ def test_i2_attributes_through_the_real_wrappers_and_the_wrong_attribute_reds(tm
 
 
 def test_i6_compares_serialized_lake_bytes_and_a_seed_blind_generator_reds(tmp_path):
-    # cp4 #5 / I6: same seed -> byte-identical lake file; the red is a generator that ignores its seed
+    # cp4 #5 / I6: same seed -> byte-identical lake file; the red is a generator that ignores its
+    # seed
     assert ra.i6_check(str(tmp_path / "ok")) is True
     real = ra.make_workload
     assert ra.i6_check(str(tmp_path / "blind"), make=lambda seed, **kw: real(14200, **kw)) is False
@@ -294,7 +317,9 @@ def test_the_table_keeps_the_outcome_by_tier_association():
     t2 = ra.tally(o, [ra.Row(c, "FALSE", "deep"), ra.Row(c, "MISS", "working")])
     assert t1["C6"]["by_tier"] == {"working": {"FALSE": 1}, "deep": {"MISS": 1}}
     assert t1["C6"]["by_tier"] != t2["C6"]["by_tier"]
-    assert t1["C6"]["F"] == t2["C6"]["F"] and t1["C6"]["tiers"] == t2["C6"]["tiers"]  # the old table
+    assert (
+        t1["C6"]["F"] == t2["C6"]["F"] and t1["C6"]["tiers"] == t2["C6"]["tiers"]
+    )  # the old table
 
 
 def test_actor_distribution_is_the_registered_p_self_point_nine():
@@ -308,7 +333,8 @@ def test_actor_distribution_is_the_registered_p_self_point_nine():
 
 
 def test_the_delivered_report_carries_both_thresholds_over_the_same_workload(monkeypatch, tmp_path):
-    # cp4 #15: min_conf 1.0 primary, 0.5 beside it, separately labelled; a different workload refuses
+    # cp4 #15: min_conf 1.0 primary, 0.5 beside it, separately labelled; a different workload
+    # refuses
     seen = []
 
     def fake(seed, root, *, size, min_conf, arms=ra.ARMS, wake=True):
@@ -336,8 +362,10 @@ def _rows(*specs):
 
 
 def test_bars_b1_b2_b5_each_fire_on_a_constructed_violation():
-    ok_t = {c: {"L": 0, "F": 0, "A": 1.0 if c in ra.ABSENT_CLASSES else None} for c in
-            ("C1", "C3", "C5", "C6", "C8")}
+    ok_t = {
+        c: {"L": 0, "F": 0, "A": 1.0 if c in ra.ABSENT_CLASSES else None}
+        for c in ("C1", "C3", "C5", "C6", "C8")
+    }
     e1, e2 = {"a": "1"}, {"a": "2"}
     same = _rows(("C3", "VERIFIED", e1), ("C5", "VERIFIED", e1), ("C6", "MISS", None))
     assert ra.bars(ok_t, same, same, True) == {"B1": True, "B2": True, "B5": True}
@@ -353,11 +381,25 @@ def test_bars_b1_b2_b5_each_fire_on_a_constructed_violation():
 
 
 def test_s8_the_cost_bar_is_reachable_and_an_index_bypass_fails_it():
-    # S8: the registered B6 latency bar passes for an index-shaped cost and FAILS for a full pass per query
+    # S8: the registered B6 latency bar passes for an index-shaped cost and FAILS for a full pass
+    # per query
     scan_p50 = 300.0  # ms: the measured warm incumbent deep path at W_real (1.4 (e))
-    assert ra.b6_bars(succ_p95_ms=0.62, scan_p50_ms=scan_p50)["latency"] is True  # the prototype's p95
-    assert ra.b6_bars(succ_p95_ms=scan_p50, scan_p50_ms=scan_p50)["latency"] is False  # bypassed index
-    assert ra.b6_bars(succ_p95_ms=26.0, scan_p50_ms=5000.0)["latency"] is False  # over the 25 ms ceiling
-    assert ra.b6_bars(succ_p95_ms=10.0, scan_p50_ms=50.0)["latency"] is False  # not 10x under the scan
+    assert (
+        ra.b6_bars(succ_p95_ms=0.62, scan_p50_ms=scan_p50)["latency"] is True
+    )  # the prototype's p95
+    assert (
+        ra.b6_bars(succ_p95_ms=scan_p50, scan_p50_ms=scan_p50)["latency"] is False
+    )  # bypassed index
+    assert (
+        ra.b6_bars(succ_p95_ms=26.0, scan_p50_ms=5000.0)["latency"] is False
+    )  # over the 25 ms ceiling
+    assert (
+        ra.b6_bars(succ_p95_ms=10.0, scan_p50_ms=50.0)["latency"] is False
+    )  # not 10x under the scan
     r = ra.b6_bars(0.62, scan_p50, peak_bytes=2 << 20, ram_per_episode=300, scale_ratio=3.0)
-    assert (r["peak"], r["ram"], r["boot"], r["scale"]) == (False, True, None, False)  # None = unmeasured
+    assert (r["peak"], r["ram"], r["boot"], r["scale"]) == (
+        False,
+        True,
+        None,
+        False,
+    )  # None = unmeasured
