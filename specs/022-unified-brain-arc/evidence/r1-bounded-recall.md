@@ -542,6 +542,33 @@ Additive; no line above is changed. Nothing on 14100-14107 or any reserved seed 
   are unchanged; the min_conf gate reads only confidence. (3) The durable copy is now `_durable`, so the working `_ep` is
   never stamped (no behaviour change). R2 did not reproduce the 96/1 test count.
 
+### 2.19 Dated amendment 2026-10-06 (pre-data; step (0) of P3: the Q6 costing, derived index file vs in-RAM)
+
+Additive; no line above is changed. Costing from the 1.4 (e) measurements and the tree at f580a6ff; no new run, no
+14100-14107 or 14901-14903 data read. The numbers are the measured ones (50,000 episodes, 513 MB lake, warm cache) or
+stated arithmetic on them; every projection is marked.
+- **In-RAM prototype (measured).** One pass 0.29 s; 50,024 tokens; tracemalloc peak 14.6 MB = about 292 B per episode, inside
+  B6's 1 KB per episode; query p50 / p95 0.32 / 0.62 ms. It passes B6 on its face at W_real.
+- **Why in-RAM is not free (arithmetic).** It is rebuilt from the lake at EVERY boot, so boot cost is O(lake): the pass is
+  0.29 s at 513 MB, PROJECTED about 1.9 s warm / 5.6 s cold at the live 3.32 GB (the same factor 2.15 -> 7.2 s of
+  `make_brain` already shows). B6's `make_brain` delta (<= +1.0 s) is read at W_real, so it passes there and would fail
+  at W_live. The boot restore already makes one full pass (0.27 s, `load_episodes(limit=64)`), so a shared pass only adds
+  tokenisation, but that pass itself is the O(lake) cost the row exists to bound.
+- **Derived file (lake_index.db) (design, UNMEASURED).** Boot cost is O(tail): fold the records after the watermark. Two
+  facts from the tree constrain it: `LakeIndex` is PRIMARY KEY (tag, key) with one (container, seq) pointer per key
+  (lake_index.py, `records` table), so a token's posting list cannot be one row; each posting is a row keyed
+  `token|offset` and queries read a key range (the additive range read in 2.11 P3 (b)); and an episode carries about 5
+  tokens, so rows ~ 5 x episodes (250,000 at 50,000 episodes). Query cost is posting-range reads plus `read_at`
+  verification; no number exists yet. The 14901-14903 design measurement reads it BEFORE any deciding run.
+- **R2's point (b), costed.** The lake holds learner events (teach / turn / sleep / percept / ctxread, `_T_EPISODE`
+  payloads) beside lived episodes; the builder and the tail fold must DECODE a record to test `is_autobiographical_episode`,
+  and learner records advance the watermark without a token row. 1.4 (e): `load_episodes()` decodes 50,000 episodes in 0.25 s
+  (about 5 us each), so the decode is cheap; R2's sleep events add roughly 420 B per learner-affecting sleep tick, so the
+  fold's cost is bytes, not rows.
+- **Disposition.** The derived file stays the default (2.11 P3 (c)) because it is the only variant whose boot cost does
+  not grow with the lake; the in-RAM posting array is built only if the design measurement shows the posting-range query
+  misses B6's p95 <= 25 ms. This amends nothing in 2.4-2.5; it records which variant is built first and why.
+
 ## 3. Debate log
 
 | # | partner | challenge / question | answer | resolution |
