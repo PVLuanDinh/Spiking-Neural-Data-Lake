@@ -60,3 +60,23 @@ def test_f4_a_deep_tier_read_failure_refuses_visibly(lake_brain, monkeypatch):
     got = lake_brain.recall_episode_durable(dict(EPS[0]), min_conf=1.0)  # nonresident: deep tier
     assert got["source"] == "refused", got
     assert "planted read failure" in got["reason"]
+
+
+def test_f2_the_window_never_appends_an_episode_the_lake_refused(monkeypatch):
+    # F2 isolated from F3: every save reports a duplicate, so the window must not grow. The patch
+    # works because brain.py imports save_episode INSIDE the tick, at call time -- hoisting that import
+    # to module level would leave the patch unused, so `calls` must be > 0 or the red is vacuous.
+    from snn_data_lake.engine.brain import make_brain
+
+    with H.throwaway_home():
+        b = make_brain(seed=0, persist=True)
+        try:
+            calls = []
+            monkeypatch.setattr(H, "save_episode", lambda episode, path=None: calls.append(1) or False)
+            before = list(b._episode_window)
+            for _ in range(30):
+                b.tick()
+            assert calls, "the patched save_episode was never reached: a vacuous red"
+            assert b._episode_window == before
+        finally:
+            b.close()
