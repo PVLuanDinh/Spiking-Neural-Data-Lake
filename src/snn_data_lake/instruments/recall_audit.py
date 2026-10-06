@@ -75,6 +75,10 @@ class GuardMissing(RuntimeError):
     """The shared live-home guard (lead ruling 16) is not in `home` yet: refuse to run brains."""
 
 
+class LiveHomeWritten(RuntimeError):
+    """The live home's stamp (size, mtime per file) changed during a run (I7, cp4 #8)."""
+
+
 class ScopeMismatch(AssertionError):
     """The generator's recallability label disagrees with home's predicate (2.3)."""
 
@@ -529,7 +533,24 @@ def _spawn(mode, spec, home_dir, timeout):
 
 
 # ---- the parent: one seed ------------------------------------------------------------------------
-def run_seed(seed, root, *, size="W_c", min_conf=1.0, arms=ARMS, timeout=900, wake=True):
+def run_seed(seed, root, **kw):
+    """`_run_seed` under I7's live-home stamp (the gate's own `_live_home_stamp`, not a second one):
+    compared before and after, on the exception path too."""
+    from snn_data_lake.gates.move_gate import _live_home_stamp
+
+    before = _live_home_stamp()
+    try:
+        out = _run_seed(seed, root, **kw)
+    except BaseException as exc:
+        if _live_home_stamp() != before:
+            raise LiveHomeWritten("the live home changed during a run that then raised") from exc
+        raise
+    if _live_home_stamp() != before:
+        raise LiveHomeWritten("the live home changed during the run")
+    return out
+
+
+def _run_seed(seed, root, *, size="W_c", min_conf=1.0, arms=ARMS, timeout=900, wake=True):
     """The incumbent audit on one seed (2.4's table for the incumbent, scan-only and each neuter;
     B5's restart pair; B5w's two-boot wake arm; the restore census). Paired: every arm reads the
     same lake bytes and the same cue list."""

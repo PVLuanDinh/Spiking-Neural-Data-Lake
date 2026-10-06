@@ -196,3 +196,33 @@ def test_run_seed_refuses_a_root_outside_the_active_throwaway_home(tmp_path, mon
     with pytest.raises(H.LiveHomeRefused, match="outside"):
         ra.run_seed(14200, str(other), arms=(), wake=False)
     assert list(other.iterdir()) == []
+
+
+def test_run_seed_reports_a_live_home_write_even_when_the_run_itself_raises(tmp_path, monkeypatch):
+    # cp4 #8 / I7: a writer that bypasses NORD_HOME and touches the live home changes the registered
+    # stamp (gates.move_gate._live_home_stamp); the audit must fail, on the exception path too
+    live, _iso = _decoy_live(tmp_path, monkeypatch)
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # the stamp reads <~>/.snn_data_lake
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(H, "_default_live_home", lambda: str(tmp_path / ".snn_data_lake"))
+    stamped = tmp_path / ".snn_data_lake"
+    stamped.mkdir()
+
+    def writer(*a, **k):
+        (stamped / "brain_lake.bin").write_bytes(b"x")
+        return {}
+
+    monkeypatch.setattr(ra, "_run_seed", writer)
+    with pytest.raises(ra.LiveHomeWritten):
+        ra.run_seed(14200, str(_iso))
+
+    def raiser(*a, **k):
+        (stamped / "other.bin").write_bytes(b"y")
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(ra, "_run_seed", raiser)
+    with pytest.raises(ra.LiveHomeWritten):
+        ra.run_seed(14200, str(_iso))
+
+    monkeypatch.setattr(ra, "_run_seed", lambda *a, **k: {"ok": 1})  # the positive: no write, no refusal
+    assert ra.run_seed(14200, str(_iso)) == {"ok": 1}
