@@ -214,6 +214,10 @@ REGIONS = {
         # specs/022 T057: recall(cue) -> k episodes with margins over THE ONE LAKE's episode
         # records (LAESA/proximity_index composed; margin vs a measured scrambled-cue null)
         "lake_recall",
+        # specs/022 T102 (R1) P3: the DORMANT successor deep tier -- a derived token -> frame-offset index
+        # over the lake's episodes, every answer verified against the lake's own bytes; bare == equals the
+        # exact scan + None-trap refusal + tail fold
+        "episode_index",
         # specs/022 T103 (R2): THE reader of typed learner events (teach/turn) -- the replay ring is a
         # cache over them; bare == every refusal reason fires on a planted event
         "learner_events",

@@ -666,6 +666,15 @@ EXEMPT = {
         "paged reads (T064/T066). BOUND EXPIRED AT T039 UNMET (US1 audit B3, 2026-08-25; "
         "recorded, not re-dated). Printed by the standing-TODO arm every run",
     ),
+    "episode_index": (
+        "wire",
+        "specs/022 T102 (R1) P3, DATED 2026-10-06: the SUCCESSOR deep recall tier, built dormant by "
+        "design -- r1-bounded-recall.md 2.5 adopts it only if B1-B6 hold on all of 14100-14107 (then "
+        "engine/brain.py's deep tier calls it and the scan is deleted: the wiring IS the adopt step, "
+        "2.11 P3 (e)); otherwise this module and its rows are reverted. Until the deciding run nothing "
+        "in engine/ may call it, because a brain wired to an unadopted index would answer from "
+        "unmeasured code. Its checks run in tests/test_episode_index.py and its bare self-check",
+    ),
     "region_charge_gate": (
         "permanent",
         "specs/022 T022: the region-granularity charge verdict (reachable AND measured "

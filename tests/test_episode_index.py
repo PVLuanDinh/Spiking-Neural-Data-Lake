@@ -156,3 +156,142 @@ def test_lake_index_range_reads_meta_and_tag_delete(tmp_path):
     assert idx.logical_dump_digest() != d
     idx.delete_tag(256)
     assert idx.count_range(256, "", "￿") == 0 and idx.get(1, "aa:" + "0" * 16) == ("seg", 99)
+
+
+# ---- the episode index (S3, S4, S9) -----------------------------------------------------------
+def _eps(n=60):
+    acts = ["rest", "reach", "grasp", "look"]
+    return [
+        {"who": "self", "what": acts[i % 4], "where": f"p{i % 3}", "when": str(i), "affect": "calm"}
+        for i in range(n)
+    ]
+
+
+def _lake(tmp_path, eps):
+    from snn_data_lake.substrate import home as H
+
+    path = str(tmp_path / "brain_lake.bin")
+    for e in eps:
+        assert H.save_episode(e, path=path)
+    return H._log(path), path
+
+
+def _scan(path, cue):
+    """The incumbent deep tier's answer: newest-first exact sub-cue over the whole lake."""
+    from snn_data_lake.substrate import home as H
+    from snn_data_lake.substrate.lake_recall import is_subcue
+
+    return next((e for e in reversed(H.load_episodes(path)) if is_subcue(cue, e)), None)
+
+
+def _ei(tmp_path, log):
+    from snn_data_lake.substrate.episode_index import EpisodeIndex
+
+    return EpisodeIndex(log, tmp_path / "idx.db")
+
+
+CUES = [
+    {"when": "5"},  # unique
+    {"what": "rest", "where": "p1"},  # ambiguous: newest wins
+    {"who": "self"},  # matches everything: newest
+    {"what": "rest", "when": "7"},  # present tokens, no common record
+    {"when": "5", "affect": "None"},  # the None trap: the slot exists with another value
+    {"what": "novel"},  # absent token
+]
+
+
+def test_the_successor_returns_exactly_the_deep_scan_answer(tmp_path):
+    log, path = _lake(tmp_path, _eps())
+    ix = _ei(tmp_path, log)
+    for cue in CUES:
+        got = ix.recall(cue)
+        want = _scan(path, cue)
+        assert (got["episode"] or None) == want, cue
+        assert got["source"] == ("lake" if want else "miss")
+    assert ix.recall({})["source"] == "miss" and ix.recall({"session": "1"})["source"] == "miss"
+
+
+def test_s3_tail_fold_finds_a_record_appended_after_the_first_sync(tmp_path):
+    from snn_data_lake.substrate import home as H
+    from snn_data_lake.substrate.episode_index import EpisodeIndex
+
+    log, path = _lake(tmp_path, _eps(20))
+    ix = _ei(tmp_path, log)
+    assert ix.recall({"when": "5"})["source"] == "lake"
+    newest = {"who": "owner", "what": "wave", "where": "px", "when": "u9", "affect": "joy"}
+    assert H.save_episode(newest, path=path)
+    assert ix.recall({"when": "u9"})["episode"] == newest  # folded from the watermark
+
+    class NoFold(EpisodeIndex):  # the red: the tail fold disabled after the first sync
+        def sync(self):
+            return 0
+
+    frozen = NoFold(log, tmp_path / "frozen.db")
+    assert frozen.recall({"when": "u9"})["source"] == "miss"  # loses the newest nonresident record
+
+
+def test_s4_a_planted_wrong_offset_row_can_never_become_a_false_answer(tmp_path):
+    from snn_data_lake.substrate import episode_index as E
+
+    log, path = _lake(tmp_path, _eps(20))
+    ix = _ei(tmp_path, log)
+    ix.sync()
+    offs = [o for o, _p in log.replay_located()]
+    # plant: the token row of when=3 now also points at record 9's frame
+    tok = E._tok("when", "3")
+    ix.idx.put_batch([(E.TAG, E._key(tok, offs[9]), "lake", offs[9])])
+    got = ix.recall({"when": "3"})
+    assert got["episode"]["when"] == "3"  # verification rejected record 9 and found the real one
+
+    class Unverified(E.EpisodeIndex):  # the red: candidates returned unverified
+        def recall(self, cue):
+            self.sync()
+            tok = E._tok("when", cue["when"])
+            top = self.idx.range_seqs(E.TAG, *E._bounds(tok), reverse=True)[0]
+            return {"episode": E.decode(self.log.read_at(top)), "confidence": 1.0, "source": "lake"}
+
+    bad = Unverified(log, tmp_path / "bad.db")
+    bad.sync()
+    bad.idx.put_batch([(E.TAG, E._key(tok, offs[9]), "lake", offs[9])])
+    assert bad.recall({"when": "3"})["episode"]["when"] == "9"  # FALSE: the check the real one has
+
+
+def test_s9_the_builder_constructs_no_second_binlog(tmp_path, monkeypatch):
+    from snn_data_lake.substrate import binlog as B
+
+    log, path = _lake(tmp_path, _eps(10))
+    built = []
+    real = B.BinLog.__init__
+
+    def counting(self, *a, **k):
+        built.append(a)
+        real(self, *a, **k)
+
+    monkeypatch.setattr(B.BinLog, "__init__", counting)
+    ix = _ei(tmp_path, log)
+    ix.sync()
+    ix.recall({"when": "3"})
+    assert built == []  # reads through the instance it was handed
+    B.BinLog(path)  # the red: a builder constructing BinLog(path) is caught by the same wrap
+    assert len(built) == 1
+
+
+def test_learner_events_advance_the_watermark_but_are_never_indexed(tmp_path):
+    from snn_data_lake.substrate import home as H
+
+    log, path = _lake(tmp_path, _eps(5))
+    teach = {
+        "kind": "teach",
+        "event_id": "1-1",
+        "session": "1",
+        "seq": "1",
+        "source": "k",
+        "target": "t",
+    }
+    assert H.save_episode(teach, path=path)
+    ix = _ei(tmp_path, log)
+    ix.sync()
+    assert ix.recall({"source": "k"})["source"] == "miss"  # not a lived episode
+    assert ix.idx.applied_watermark() == len(
+        open(path, "rb").read()
+    )  # but its frame was folded past

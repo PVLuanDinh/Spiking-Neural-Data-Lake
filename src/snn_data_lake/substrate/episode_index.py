@@ -1,0 +1,149 @@
+"""specs/022 T102 (R1) P3 -- the SUCCESSOR deep tier: a derived token -> frame-offset index over the
+episodes in the one lake, answering the exact sub-cue the whole-lake scan answers, newest first.
+
+Pre-registration: specs/022-unified-brain-arc/evidence/r1-bounded-recall.md 2.11 P3 and 2.19.
+DORMANT BY DESIGN until the deciding run adopts it (P3): nothing in `engine/` calls it; on KEEP the
+module is reverted. It is exempt-registered with that reason.
+
+THE INDEX IS DERIVED STATE. Rows live in `LakeIndex` under the reserved tag `TAG` (256, outside the byte
+range of any record tag): one pointer row per (slot=value token, frame offset), keyed
+`<token hash>:<offset hex>`, so a token's postings sort by offset and "newest first" is a reverse range
+read. The lake is the only source of truth: every answer is VERIFIED against the record bytes read back
+from the lake (`BinLog.read_at` + `lake_recall.is_subcue`) -- an index row is a candidate, never an
+answer (constraint C4). The builder reads THROUGH a BinLog INSTANCE it is handed (live: `home._log()`'s
+cached one), never constructing a second (C2), and uses `BinLog.replay_located` for framing (C1).
+"""
+
+from __future__ import annotations
+
+import hashlib
+
+from snn_data_lake.substrate.binlog import unpack_episode
+from snn_data_lake.substrate.lake_index import LakeIndex
+from snn_data_lake.substrate.lake_recall import is_subcue
+
+TAG = 0x100
+_CONTAINER = "lake"
+_BATCH = 5000  # records folded per index transaction
+
+
+def _tok(slot, value):
+    return hashlib.blake2b(f"{slot}\x00{value}".encode(), digest_size=8).hexdigest()
+
+
+def _key(tok, offset):
+    return f"{tok}:{offset:016x}"
+
+
+def _bounds(tok):
+    return f"{tok}:", f"{tok};"  # ';' sorts right after ':' -- every offset of this token
+
+
+def decode(payload):
+    """The AUTOBIOGRAPHICAL episode a record carries, else None (a learner event, a fact, a foreign
+    blob). The kind lives inside the payload, so every record is decoded to be classified."""
+    from snn_data_lake.substrate import home as H
+
+    if payload[:1] != H._T_EPISODE:
+        return None
+    try:
+        ep = unpack_episode(payload[1:])
+    except Exception:  # noqa: BLE001 - an unreadable record is skipped, as load_episodes skips it
+        return None
+    return ep if H.is_autobiographical_episode(ep) else None
+
+
+class EpisodeIndex:
+    """`log`: a BinLog INSTANCE (never a path). `index_path`: where the derived rows live."""
+
+    def __init__(self, log, index_path):
+        self.log = log
+        self.idx = LakeIndex(index_path)
+
+    def close(self):
+        self.idx.close()
+
+    # -- the tail fold (S3): fold the records after the watermark, advancing it in the same transaction
+    def sync(self):
+        """Fold every complete frame after the applied watermark; returns the records folded."""
+        wm = self.idx.applied_watermark()
+        start = wm if wm > 0 else None
+        rows, folded, end = [], 0, wm
+        for offset, payload in self.log.replay_located(start=start):
+            end = offset + 4 + len(payload)
+            ep = decode(payload)
+            if ep is not None:
+                rows += [(TAG, _key(_tok(k, v), offset), _CONTAINER, offset) for k, v in ep.items()]
+            folded += 1
+            if folded % _BATCH == 0:
+                self.idx.put_batch(rows, watermark=end)
+                rows = []
+        if rows or end != wm:
+            self.idx.put_batch(rows, watermark=end)
+        return folded
+
+    # -- the query (S4): candidates from postings, every answer verified against the lake's bytes
+    def recall(self, cue):
+        """The newest recallable episode whose slots contain EVERY cue slot (string-equal), like the
+        deep scan: `{"episode", "confidence": 1.0, "source": "lake"}`, or the miss shape."""
+        miss = {"episode": {}, "confidence": 0.0, "source": "miss"}
+        if not isinstance(cue, dict) or not cue:
+            return miss
+        self.sync()
+        toks = [_tok(k, v) for k, v in cue.items()]
+        counts = [self.idx.count_range(TAG, *_bounds(t)) for t in toks]
+        if min(counts) == 0:
+            return miss
+        rarest = toks[counts.index(min(counts))]
+        others = [t for t in toks if t != rarest]
+        for offset in self.idx.range_seqs(TAG, *_bounds(rarest), reverse=True):
+            if any(self.idx.get(TAG, _key(t, offset)) is None for t in others):
+                continue
+            payload = self.log.read_at(offset)
+            ep = None if payload is None else decode(payload)
+            if ep is not None and is_subcue(cue, ep):  # VERIFIED against the lake's own bytes
+                return {"episode": ep, "confidence": 1.0, "source": "lake"}
+        return miss
+
+
+def main() -> int:
+    """Bare invocation: a tiny temp lake -- the index equals the exact scan on constructed cues, never
+    answers the None trap, and finds a record appended after the first sync (the tail fold)."""
+    import os
+    import tempfile
+
+    from snn_data_lake.substrate import home as H
+
+    with tempfile.TemporaryDirectory(prefix="episode_index_") as td:
+        path = os.path.join(td, "brain_lake.bin")
+        eps = [
+            {"who": "self", "what": w, "where": f"p{i % 3}", "when": str(i), "affect": "calm"}
+            for i, w in enumerate(["rest", "reach", "grasp", "look"] * 5)
+        ]
+        for e in eps:
+            H.save_episode(e, path=path)
+        ix = EpisodeIndex(H._log(path), os.path.join(td, "idx.db"))
+        for cue in ({"when": "5"}, {"what": "rest", "where": "p1"}, {"who": "self"}):
+            want = next((e for e in reversed(eps) if is_subcue(cue, e)), None)
+            if ix.recall(cue)["episode"] != want:
+                print(f"episode_index self-check FAILED: {cue}")
+                return 1
+        if ix.recall({"when": "5", "affect": "None"})["source"] != "miss":
+            print("episode_index self-check FAILED: the None trap was answered")
+            return 1
+        late = {"who": "owner", "what": "wave", "where": "px", "when": "u9", "affect": "joy"}
+        H.save_episode(late, path=path)
+        if ix.recall({"when": "u9"})["episode"] != late:
+            print("episode_index self-check FAILED: the tail fold missed a late record")
+            return 1
+        ix.close()
+    print(
+        "episode_index self-check OK: equals the exact scan, refuses the None trap, folds the tail"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+
+    sys.exit(main())
