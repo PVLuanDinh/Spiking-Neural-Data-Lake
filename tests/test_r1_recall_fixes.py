@@ -49,3 +49,14 @@ def test_f1_the_subcue_test_is_presence_checked():
     assert lr._is_subcue({"when": "u1"})
     assert LR.is_subcue({"when": "u1"}, ODD[1]) and not LR.is_subcue({"affect": "None"}, ODD[1])
     assert not LR.is_subcue({}, ODD[1])  # an empty cue addresses nothing
+
+
+def test_f4_a_deep_tier_read_failure_refuses_visibly(lake_brain, monkeypatch):
+    # D-b: a lake read failure was reported as source="miss" -- a hidden record, not an abstention
+    def broken(*a, **k):
+        raise OSError("planted read failure")
+
+    monkeypatch.setattr(H, "load_episodes", broken)  # after construction: the boot restore is real
+    got = lake_brain.recall_episode_durable(dict(EPS[0]), min_conf=1.0)  # nonresident: deep tier
+    assert got["source"] == "refused", got
+    assert "planted read failure" in got["reason"]
