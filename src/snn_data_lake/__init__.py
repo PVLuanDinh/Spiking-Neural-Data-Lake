@@ -320,6 +320,8 @@ REGIONS = {
         # specs/022 G6 (T114) part (a): the live sleep-pruner census + per-pruner neuter-A/B (R0-R4, E)
         "sleep_pruner_census",
         "snn_mnist_stdp_genn",
+        # specs/022 G6 (T114) part (e): the staged sleep-bout runner (R3's run_bout), participation census, fabrication guard
+        "staged_sleep_bout",
         # G2 / T110 P3: the taught campaign -- the canonical incumbent through G0's channel, the presized and NGSNN front-ends, the explicit-history control, B3-B8, the G-R2 reading and the driver (evidence g2-taught-problems.md 2.4, 2.5, 2.8, 2.9, 2.15)
         "taught_campaign",
         # G2 / T110 P2: the Problem contract G3/G5/G6/G9 import -- splits as episodes, the future_d guard, the solved predicate, the budget fields, learning OFF (evidence g2-taught-problems.md 2.6, 2.7, 2.15)
