@@ -326,3 +326,27 @@ def test_the_delivered_report_carries_both_thresholds_over_the_same_workload(mon
     monkeypatch.setattr(ra, "run_seed", drifted)
     with pytest.raises(AssertionError):
         ra.audit_seed(14200, str(tmp_path))
+
+
+def _rows(*specs):
+    mk = lambda cls, out, ep: ra.Row(  # noqa: E731
+        ra.Cue(cls, {}), out, "deep" if ep else None, 0.0, ra.episode_key(ep) if ep else None
+    )
+    return [mk(c, o, e) for c, o, e in specs]
+
+
+def test_bars_b1_b2_b5_each_fire_on_a_constructed_violation():
+    ok_t = {c: {"L": 0, "F": 0, "A": 1.0 if c in ra.ABSENT_CLASSES else None} for c in
+            ("C1", "C3", "C5", "C6", "C8")}
+    e1, e2 = {"a": "1"}, {"a": "2"}
+    same = _rows(("C3", "VERIFIED", e1), ("C5", "VERIFIED", e1), ("C6", "MISS", None))
+    assert ra.bars(ok_t, same, same, True) == {"B1": True, "B2": True, "B5": True}
+    # B2's red: a MEMBER of the match set that is not the fixed scan's episode (C5, ambiguous)
+    other = _rows(("C3", "VERIFIED", e1), ("C5", "VERIFIED", e2), ("C6", "MISS", None))
+    assert ra.bars(ok_t, other, same, True)["B2"] is False
+    # B1's reds: one lost cue, one trusted false, one abstention below 1.0
+    for cls, key, val in (("C3", "L", 1), ("C5", "F", 1), ("C6", "A", 0.9)):
+        bad = {c: dict(v) for c, v in ok_t.items()}
+        bad[cls][key] = val
+        assert ra.bars(bad, same, same, True)["B1"] is False
+    assert ra.bars(ok_t, same, same, False)["B5"] is False  # a restart that changed an answer

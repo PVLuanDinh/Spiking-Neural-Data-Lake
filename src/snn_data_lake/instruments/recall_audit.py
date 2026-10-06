@@ -68,7 +68,8 @@ N_TEACH = 10
 N_CROSS_BOOT_DUPS = 50
 ABSENT_CLASSES = frozenset({"C6", "C8"})
 SOURCES = frozenset({"working", "lake", "miss", "none", "refused", "error"})
-ARMS = ("incumbent", "scan_only", "neuter_working", "neuter_window", "neuter_deep")
+ARMS = ("incumbent", "scan_only", "neuter_working", "neuter_window", "neuter_deep", "successor",
+        "successor_deep")
 LOAD_TOLERANCE = 0.5  # B7: a witness drift beyond 50 % VOIDS the seed's cost reading
 B5W_TICKS = 100  # the 1.4 (d) schedule
 
@@ -559,7 +560,7 @@ def _instrumented(brain, arm, deep_attr="load_episodes"):
 
     def load(*a, **k):
         calls["deep"] += 1
-        return [] if arm == "neuter_deep" else orig_load(*a, **k)
+        return [] if arm in ("neuter_deep", "successor", "successor_deep") else orig_load(*a, **k)
 
     def recall(self, cue, k=3):
         calls["window"] += 1
@@ -567,15 +568,31 @@ def _instrumented(brain, arm, deep_attr="load_episodes"):
 
     setattr(H, deep_attr, load)
     LR.LakeRecall.recall = recall
-    if arm in ("neuter_working", "scan_only"):
+    if arm in ("neuter_working", "scan_only", "successor_deep"):
         brain._episode_consolidator.recall_episode = lambda cue, min_conf=0.5: {}
-    if arm in ("neuter_window", "scan_only"):
+    if arm in ("neuter_window", "scan_only", "successor_deep"):
         brain._episode_window = []
     try:
         yield calls
     finally:
         setattr(H, deep_attr, orig_load)
         LR.LakeRecall.recall = orig_recall
+
+
+def _chain(brain, spec, ix=None):
+    """`ask(cue, calls) -> (result, tier)` (`calls` = the instrument's counters). Without `ix` it is the incumbent chain through its one
+    live consumer. With `ix` the incumbent's deep tier is neutered by the arm and a miss is asked of the
+    successor deep tier; its answers attribute `deep`."""
+
+    def ask(cue, calls):
+        before = calls["deep"]
+        res = brain.recall_episode_durable(cue, min_conf=spec["min_conf"])
+        if ix is not None and isinstance(res, dict) and res.get("source") == "miss":
+            res = ix.recall(cue)
+            return res, ("deep" if res.get("episode") else None)
+        return res, tier_of(res, calls["deep"] - before)
+
+    return ask
 
 
 def _child(spec):
@@ -589,20 +606,25 @@ def _child(spec):
     out = {"arm": spec["arm"], "capacity": cons.capacity if cons else None,
            "restored": brain._episodes_restored, "window": list(brain._episode_window),
            "attractor": [e for e in (cons.episodes if cons else []) if e is not None], "rows": []}
+    ask, ix = _chain(brain, spec), None
+    if spec["arm"] in ("successor", "successor_deep"):  # S = working + window (the incumbent's) + the successor deep tier
+        from snn_data_lake.substrate.episode_index import EpisodeIndex
+
+        db = os.path.join(H.home(), "lake_index.db")
+        ix = EpisodeIndex(H._log(), db)
+        _, out["index_build_s"] = time_call(ix.sync)  # a warm restart folds nothing
+        out["index_bytes"] = os.path.getsize(db)
+        ask = _chain(brain, spec, ix)
     with _instrumented(brain, spec["arm"]) as calls:
         for cue in cues:
-            before = calls["deep"]
             try:
-                res, dt = time_call(lambda: brain.recall_episode_durable(cue["cue"],
-                                                                         min_conf=spec["min_conf"]))
+                (res, tier), dt = time_call(lambda c=cue: ask(c["cue"], calls))
             except Exception as exc:  # noqa: BLE001 - an escaping exception IS the ERROR outcome
-                res, dt = {"source": "error", "error": repr(exc)}, 0.0
-            out["rows"].append({"result": res, "tier": tier_of(res, calls["deep"] - before),
-                                "seconds": dt})
+                (res, tier), dt = ({"source": "error", "error": repr(exc)}, None), 0.0
+            out["rows"].append({"result": res, "tier": tier, "seconds": dt})
         peaks = {}
         for cue in cues[:: max(1, len(cues) // spec.get("memory_sample", 60))]:
-            _, peak = traced_peak(lambda: brain.recall_episode_durable(cue["cue"],
-                                                                       min_conf=spec["min_conf"]))
+            _, peak = traced_peak(lambda c=cue: ask(c["cue"], calls))
             peaks.setdefault(cue["cls"].split("_")[0], []).append(peak)
         out["peak_bytes"] = {k: max(v) for k, v in peaks.items()}
     with open(spec["out"], "w", encoding="utf-8") as f:
@@ -699,13 +721,16 @@ def _run_seed(seed, root, *, size="W_c", min_conf=1.0, arms=ARMS, timeout=900, w
               "cross_boot_collapsed": oracle.written - len(oracle.distinct), "arms": {}}
     expected = oracle.expected_window(wl.capacity)
     runs = {}
-    for arm in list(arms) + ["incumbent_restart"]:
-        home = os.path.join(base, arm)
+    restarts = ["incumbent_restart"] + (["successor_restart"] if "successor" in arms else [])
+    for arm in list(arms) + restarts:
+        # a successor restart is a NEW process over the SAME home: the persisted index, nothing recopied
+        home = os.path.join(base, "successor" if arm == "successor_restart" else arm)
         os.makedirs(home, exist_ok=True)
-        shutil.copyfile(lake, os.path.join(home, "brain_lake.bin"))
+        if arm != "successor_restart":
+            shutil.copyfile(lake, os.path.join(home, "brain_lake.bin"))
         w0 = spin_witness()
         res = _spawn("--child", {"arm": arm.replace("_restart", ""), "seed": seed, "min_conf": min_conf,
-                                 "cues": cues_path, "out": os.path.join(home, "out.json")}, home, timeout)
+                                 "cues": cues_path, "out": os.path.join(home, f"out_{arm}.json")}, home, timeout)
         w1 = spin_witness()
         if res["capacity"] != wl.capacity:
             raise AssertionError(f"brain capacity {res['capacity']} != the workload's {wl.capacity}")
@@ -716,17 +741,33 @@ def _run_seed(seed, root, *, size="W_c", min_conf=1.0, arms=ARMS, timeout=900, w
             "latency_ms": _latency(rows), "peak_bytes": res["peak_bytes"],
             "restore": {"restored": res["restored"], "expected": len(expected),
                         "window_equals_oracle": res["window"] == expected,
-                        "attractor_equals_oracle": res["attractor"] == expected},
-        }
+                        "attractor_equals_oracle": res["attractor"] == expected},        }
+        if "index_build_s" in res:
+            report["arms"][arm]["index"] = {"build_s": res["index_build_s"], "bytes": res["index_bytes"]}
     controls["I1"] = i1_check(runs["scan_only"]) if "scan_only" in runs else None
     report["controls"] = controls
     if controls["I1"] is False:
         raise ControlFailed(f"I1 failed: the scan-only chain and the oracle disagree on trap-free cues: {report}")
     a, b = runs["incumbent"], runs["incumbent_restart"]
     report["B5_restart_identical"] = restart_identical(a, b)
+    if "successor" in runs and "successor_deep" in runs and "scan_only" in runs:
+        report["bars"] = bars(report["arms"]["successor"]["table"], runs["successor_deep"], runs["scan_only"],
+                              restart_identical(runs["successor"], runs["successor_restart"]))
     if wake:
         report["B5w"] = _wake_arm(seed, base, timeout)
     return report
+
+
+def bars(table, succ_rows, scan_rows, restart_ok):
+    """The correctness bars of 2.4 for the successor chain S on ONE seed (a conjunction over seeds is
+    the caller's): B1 L = F = 0 over C1-C8 and A = 1 on C6/C8; B2 on C3-C6 S returns EXACTLY the fixed
+    scan's episode (identity, not merely a member of the match set); B5 a restart in a new process over
+    the same lake and persisted index returns identical (outcome, tier, episode) answers."""
+    b1 = all(t["L"] == 0 and t["F"] == 0 for t in table.values()) and all(
+        table[c]["A"] == 1.0 for c in ABSENT_CLASSES if c in table)
+    pairs = [(s, f) for s, f in zip(succ_rows, scan_rows) if _base_class(s.cue.cls) in ("C3", "C4", "C5", "C6")]
+    b2 = len(succ_rows) == len(scan_rows) and bool(pairs) and all(s.episode == f.episode for s, f in pairs)
+    return {"B1": b1, "B2": b2, "B5": bool(restart_ok)}
 
 
 def audit_seed(seed, root, *, size="W_c"):
