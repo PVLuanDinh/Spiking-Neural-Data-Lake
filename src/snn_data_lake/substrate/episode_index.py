@@ -39,6 +39,10 @@ def _bounds(tok):
     return f"{tok}:", f"{tok};"  # ';' sorts right after ':' -- every offset of this token
 
 
+def _anchor(last):
+    return {"anchor_off": last[0], "anchor_sha": last[1]}
+
+
 def decode(payload):
     """The AUTOBIOGRAPHICAL episode a record carries, else None (a learner event, a fact, a foreign
     blob). The kind lives inside the payload, so every record is decoded to be classified."""
@@ -63,23 +67,47 @@ class EpisodeIndex:
     def close(self):
         self.idx.close()
 
+    # -- compaction detection (S5): offsets live in the rows, and a rewrite of the lake moves every one.
+    def _anchor_ok(self):
+        """True when the last folded frame is still where the index says it is, byte for byte. A
+        compaction (`BinLog.rewrite`, `KnowledgeLog.consolidate`) or a truncation moves or removes it;
+        `BinLog.stale()` cannot see a same-size rewrite. Limit, stated: only the LAST folded frame is
+        checked, so a rewrite that leaves that exact payload at that exact offset passes."""
+        wm = self.idx.applied_watermark()
+        if wm == 0:
+            return True
+        off, sha = self.idx.meta("anchor_off"), self.idx.meta("anchor_sha")
+        if off is None or sha is None:
+            return False
+        payload = self.log.read_at(int(off))
+        return payload is not None and hashlib.sha256(payload).hexdigest() == sha
+
+    def rebuild(self):
+        """Drop every row and fold the whole lake again (the cold path; also the compaction answer)."""
+        self.idx.delete_tag(TAG)
+        return self.sync()
+
     # -- the tail fold (S3): fold the records after the watermark, advancing it in the same transaction
     def sync(self):
-        """Fold every complete frame after the applied watermark; returns the records folded."""
+        """Fold every complete frame after the applied watermark; returns the records folded. A
+        detected compaction rebuilds from the start instead."""
+        if not self._anchor_ok():
+            self.idx.delete_tag(TAG)
         wm = self.idx.applied_watermark()
         start = wm if wm > 0 else None
-        rows, folded, end = [], 0, wm
+        rows, folded, end, last = [], 0, wm, None
         for offset, payload in self.log.replay_located(start=start):
             end = offset + 4 + len(payload)
+            last = (offset, hashlib.sha256(payload).hexdigest())
             ep = decode(payload)
             if ep is not None:
                 rows += [(TAG, _key(_tok(k, v), offset), _CONTAINER, offset) for k, v in ep.items()]
             folded += 1
             if folded % _BATCH == 0:
-                self.idx.put_batch(rows, watermark=end)
+                self.idx.put_batch(rows, watermark=end, meta=_anchor(last))
                 rows = []
-        if rows or end != wm:
-            self.idx.put_batch(rows, watermark=end)
+        if last is not None:
+            self.idx.put_batch(rows, watermark=end, meta=_anchor(last))
         return folded
 
     # -- the query (S4): candidates from postings, every answer verified against the lake's bytes

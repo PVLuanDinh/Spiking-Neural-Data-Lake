@@ -295,3 +295,41 @@ def test_learner_events_advance_the_watermark_but_are_never_indexed(tmp_path):
     assert ix.idx.applied_watermark() == len(
         open(path, "rb").read()
     )  # but its frame was folded past
+
+
+def test_s5_a_compaction_is_detected_and_the_index_rebuilds(tmp_path):
+    # BinLog.rewrite moves every offset and keeps stale() False; the anchor catches it
+    from snn_data_lake.substrate import episode_index as E
+
+    log, path = _lake(tmp_path, _eps(30))
+    ix = _ei(tmp_path, log)
+    ix.sync()
+    survivors = list(log.replay())[3:]  # a sleep compaction that drops the three oldest records
+    log.rewrite(survivors)
+    assert ix.recall({"when": "20"})["episode"]["when"] == "20"  # detected -> rebuilt -> found
+    assert ix.recall({"when": "1"})["source"] == "miss"  # the dropped record is genuinely gone
+
+    class NoDetect(E.EpisodeIndex):  # the red: detection disabled
+        def _anchor_ok(self):
+            return True
+
+    (tmp_path / "b").mkdir()
+    log2, path2 = _lake(tmp_path / "b", _eps(30))
+    blind = NoDetect(log2, tmp_path / "blind.db")
+    blind.sync()
+    log2.rewrite(list(log2.replay())[3:])
+    # stale offsets: present in the lake, unreachable through the blind index (a hidden record)
+    assert blind.recall({"when": "20"})["source"] == "miss"
+    assert _scan(path2, {"when": "20"}) is not None
+
+
+def test_s5_a_truncated_lake_also_rebuilds(tmp_path):
+    log, path = _lake(tmp_path, _eps(10))
+    ix = _ei(tmp_path, log)
+    ix.sync()
+    with open(path, "r+b") as f:
+        f.truncate(60)  # far shorter than the watermark
+    assert (
+        ix.recall({"when": "9"})["source"] == "miss"
+    )  # rebuilt over what remains, no stale answer
+    assert ix.idx.applied_watermark() <= 60
