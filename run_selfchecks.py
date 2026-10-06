@@ -78,6 +78,7 @@ CORE = [
     "growth.growth_stop",  # T047: overgrowth red + four regimes + |LP| veto + measured null clause
     "instruments.memory_diagnostic",  # G1 causal contract synthetic reds
     "reservoir.recurrent_pool",  # G1(b): R-b0 parity, R-b3, R-b4 pool noise, R-b5 and every red
+    "instruments.replay_hydration",  # T103 (R2): scorer reds -- equal/1-ulp/swap/chronology/INVALID seed (no brain built)
     "instruments.pool_selection",  # G1(b) campaign: ordering, power, R-b7 reds, step order, exit codes
     "sensorimotor.lca_sparse_coding",
     "readout.predictive_coding",

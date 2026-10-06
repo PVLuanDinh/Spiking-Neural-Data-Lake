@@ -123,6 +123,10 @@ EXEMPT = {
         "permanent",
         "G1's diagnostic harness (a governed benchmark); consumers: its CLI campaign and tests/test_memory_diagnostic.py",
     ),
+    "replay_hydration": (
+        "permanent",
+        "R2/T103's campaign instrument (a governed benchmark; its record is evidence/r2-typed-replay-hydration.md); consumers: its CLI, run as a FILE at both heads (the base-head I arms), and tests/test_r2_replay_hydration.py's twins",
+    ),
     "recurrent_pool": (
         "permanent",
         "G1(b)'s selected pool, g1 LSM, a governed benchmark component until G1(c)'s disposition (g1b section 2.9); consumers: instruments/memory_diagnostic.py's pool arm, instruments/pool_selection.py's campaign, tests/test_recurrent_pool.py",

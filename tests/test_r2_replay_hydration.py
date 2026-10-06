@@ -442,3 +442,12 @@ def test_red_calling_next_session_per_write_splits_one_boot():
     with brain() as b:
         b.respond(_lines(1)[0], human=False)
         assert home.next_session() == b._session + 1  # a per-write call would have moved on
+
+
+def test_the_campaign_scorer_fires_its_own_reds():
+    """The instrument's scorer (instruments/replay_hydration.py) on synthetic records: equal records
+    compare equal; a 1-ulp weight, a swapped ring entry and a dirty chronology are flagged; an I_K2
+    equal to its twin marks that seed INVALID; a red that never fires reds R2-c3."""
+    from snn_data_lake.instruments import replay_hydration as rh
+
+    rh._selfcheck()
