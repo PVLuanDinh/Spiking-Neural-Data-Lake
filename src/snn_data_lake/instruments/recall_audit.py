@@ -66,6 +66,7 @@ N_NONE_TRAP_EPISODES = 20
 N_TEACH = 10
 N_CROSS_BOOT_DUPS = 50
 ABSENT_CLASSES = frozenset({"C6", "C8"})
+SOURCES = frozenset({"working", "lake", "miss", "none", "refused", "error"})
 ARMS = ("incumbent", "scan_only", "neuter_working", "neuter_window", "neuter_deep")
 LOAD_TOLERANCE = 0.5  # B7: a witness drift beyond 50 % VOIDS the seed's cost reading
 B5W_TICKS = 100  # the 1.4 (d) schedule
@@ -193,18 +194,28 @@ class Oracle:
             raise ScopeMismatch(f"{len(bad)} records disagree with the predicate, e.g. {bad[0]}")
 
     def score(self, cue, result):
-        if not isinstance(result, dict) or "source" not in result:
+        """Every result shape has an outcome; an unknown source or a malformed episode is ERROR
+        (cp4 #6), never VERIFIED and never an exception."""
+        if not isinstance(result, dict) or result.get("source") not in SOURCES:
             return "ERROR"
         src = result["source"]
         if src == "error":
             return "ERROR"
         if src == "refused":
             return "REFUSED"
-        ep = result.get("episode") or {}
+        ep = result.get("episode")
+        if ep is None:
+            ep = {}
+        if not isinstance(ep, dict):
+            return "ERROR"
         if src in ("miss", "none") or not ep:
             return "MISS"
+        try:
+            got = episode_key(ep)
+        except Exception:  # noqa: BLE001 - an unreadable episode is a malformed answer
+            return "ERROR"
         hits = {episode_key(self.distinct[i].episode) for i in self.match(cue)}
-        return "VERIFIED" if episode_key(ep) in hits else "FALSE"
+        return "VERIFIED" if got in hits else "FALSE"
 
 
 def _base_class(cls):
@@ -370,6 +381,17 @@ def restart_identical(a, b):
     returned episode. A different cardinality is never identical."""
     return len(a) == len(b) and all((x.outcome, x.tier, x.episode) == (y.outcome, y.tier, y.episode)
                                     for x, y in zip(a, b))
+
+
+def score_rows(oracle, cues, responses):
+    """One Row per CUE (cp4 #6): a missing or non-dict response is an ERROR row, so a truncated child
+    report raises L instead of silently dropping the cues it did not answer."""
+    rows = []
+    for i, c in enumerate(cues):
+        r = responses[i] if i < len(responses) and isinstance(responses[i], dict) else {}
+        res = r.get("result")
+        rows.append(Row(c, oracle.score(c.cue, res), r.get("tier"), r.get("seconds") or 0.0, identity(res)))
+    return rows
 
 
 def tally(oracle, rows, faulted=False):
@@ -683,8 +705,7 @@ def _run_seed(seed, root, *, size="W_c", min_conf=1.0, arms=ARMS, timeout=900, w
         w1 = spin_witness()
         if res["capacity"] != wl.capacity:
             raise AssertionError(f"brain capacity {res['capacity']} != the workload's {wl.capacity}")
-        rows = [Row(c, oracle.score(c.cue, r["result"]), r["tier"], r["seconds"], identity(r["result"]))
-                for c, r in zip(wl.cues, res["rows"])]
+        rows = score_rows(oracle, wl.cues, res["rows"])
         runs[arm] = rows
         report["arms"][arm] = {
             "table": tally(oracle, rows), "load": load_verdict(w0, w1),

@@ -266,3 +266,20 @@ def test_i6_compares_serialized_lake_bytes_and_a_seed_blind_generator_reds(tmp_p
     assert ra.i6_check(str(tmp_path / "ok")) is True
     real = ra.make_workload
     assert ra.i6_check(str(tmp_path / "blind"), make=lambda seed, **kw: real(14200, **kw)) is False
+
+
+def test_unknown_source_malformed_episode_and_missing_responses_are_errors():
+    # cp4 #6: the ERROR partition is complete -- a correct episode under a bogus source is not
+    # VERIFIED, a malformed episode value never raises, and a truncated child report raises L
+    o = ra.Oracle([ra.Record.auto({"who": "self", "when": "1"})])
+    cue, right = {"when": "1"}, {"who": "self", "when": "1"}
+    assert o.score(cue, {"source": "lake", "episode": right}) == "VERIFIED"
+    assert o.score(cue, {"source": "bogus", "episode": right}) == "ERROR"
+    assert o.score(cue, {"source": "lake", "episode": ["not", "a", "dict"]}) == "ERROR"
+    assert o.score(cue, {"source": "lake", "episode": 7}) == "ERROR"
+    cues = [ra.Cue("C1", cue), ra.Cue("C1", cue), ra.Cue("C1", cue)]
+    answered = [{"result": {"source": "lake", "episode": right}, "tier": "deep", "seconds": 0.0}]
+    rows = ra.score_rows(o, cues, answered)  # two of three responses missing
+    assert [r.outcome for r in rows] == ["VERIFIED", "ERROR", "ERROR"]
+    assert ra.tally(o, rows)["C1"]["L"] == 2
+    assert ra.score_rows(o, cues, [None, "x", 3])[0].outcome == "ERROR"
