@@ -729,6 +729,21 @@ def _run_seed(seed, root, *, size="W_c", min_conf=1.0, arms=ARMS, timeout=900, w
     return report
 
 
+def audit_seed(seed, root, *, size="W_c"):
+    """The delivered report for one seed (2.4, cp4 #15): the primary reading at the live caller's
+    `min_conf=1.0` and, beside it and separately labelled, the 0.5 reading (incumbent arm) over the
+    SAME lake bytes and cue list -- refused if the two readings did not see the same workload."""
+    primary = run_seed(seed, root, size=size, min_conf=1.0)
+    half = os.path.join(root, "at_0.5")
+    os.makedirs(half, exist_ok=True)  # the guard resolves strictly: the root must exist
+    beside = run_seed(seed, half, size=size, min_conf=0.5, arms=("incumbent",),
+                      wake=False)
+    for k in ("lake_sha256", "workload_digest"):
+        if primary[k] != beside[k]:
+            raise AssertionError(f"the 0.5 reading saw a different workload ({k})")
+    return {"min_conf_1.0": primary, "min_conf_0.5": beside}
+
+
 def _latency(rows):
     by = {}
     for r in rows:
@@ -796,7 +811,7 @@ def main(argv=None):
     lo, _, hi = args.seeds.partition("-")
     seeds = range(int(lo), int(hi or lo) + 1)
     with H.throwaway_home() as root:
-        reports = [run_seed(s, root, size=args.size) for s in seeds]
+        reports = [audit_seed(s, root, size=args.size) for s in seeds]
     text = json.dumps(reports, indent=1, default=str)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:

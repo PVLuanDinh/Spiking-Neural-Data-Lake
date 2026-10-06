@@ -305,3 +305,24 @@ def test_actor_distribution_is_the_registered_p_self_point_nine():
     who = [ra._episode(rng, i)["who"] for i in range(20000)]
     assert abs(who.count("self") / len(who) - 0.9) < 0.01
     assert {"owner", "arm"} <= set(who)
+
+
+def test_the_delivered_report_carries_both_thresholds_over_the_same_workload(monkeypatch, tmp_path):
+    # cp4 #15: min_conf 1.0 primary, 0.5 beside it, separately labelled; a different workload refuses
+    seen = []
+
+    def fake(seed, root, *, size, min_conf, arms=ra.ARMS, wake=True):
+        seen.append((min_conf, arms, wake))
+        return {"min_conf": min_conf, "lake_sha256": "L", "workload_digest": "D"}
+
+    monkeypatch.setattr(ra, "run_seed", fake)
+    out = ra.audit_seed(14200, str(tmp_path))
+    assert set(out) == {"min_conf_1.0", "min_conf_0.5"}
+    assert [m for m, _a, _w in seen] == [1.0, 0.5]
+
+    def drifted(seed, root, *, size, min_conf, arms=ra.ARMS, wake=True):
+        return {"lake_sha256": "L" if min_conf == 1.0 else "other", "workload_digest": "D"}
+
+    monkeypatch.setattr(ra, "run_seed", drifted)
+    with pytest.raises(AssertionError):
+        ra.audit_seed(14200, str(tmp_path))
