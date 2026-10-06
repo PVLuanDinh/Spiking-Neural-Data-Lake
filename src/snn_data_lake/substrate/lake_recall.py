@@ -137,7 +137,11 @@ def verify_slots(cue, episode):
 def is_subcue(cue, episode):
     """Presence-checked slot match (R1 F1): every cue slot is IN the episode and equal as a string.
     `str(ep.get(k))` let a missing slot match the cue value "None". An empty cue addresses nothing."""
-    return bool(cue) and all(k in episode and str(episode[k]) == str(v) for k, v in cue.items())
+    if not any(
+        k not in PROVENANCE_SLOTS for k in cue
+    ):  # empty or provenance-only: no content to address
+        return False
+    return all(k in episode and str(episode[k]) == str(v) for k, v in cue.items())
 
 
 class LakeRecall:

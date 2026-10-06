@@ -138,3 +138,12 @@ def test_f3_the_session_slot_is_provenance_not_recall_evidence():
     lr.attach([a, b])
     assert lr.recall(a, k=1)[0]["episode"] == a and lr.recall(a, k=1)[0]["confidence"] == 1.0
     assert lr.recall({"session": "1"}, k=1) == []  # a cue of provenance alone addresses nothing
+
+
+def test_f3b_a_provenance_only_cue_is_a_miss_in_the_deep_tier_too():
+    # R2's refutation: recall() refused a session-only cue but the deep tier's is_subcue answered it
+    # at confidence 1.0 with the newest episode of that boot -- two verdicts for one cue
+    ep = {"who": "self", "what": "rest", "where": "p1", "when": "5", "affect": "calm", "session": "1"}
+    assert not LR.is_subcue({"session": "1"}, ep)
+    assert LR.is_subcue({"when": "5", "session": "1"}, ep)  # session still must agree beside content
+    assert not LR.is_subcue({"when": "5", "session": "2"}, ep)
