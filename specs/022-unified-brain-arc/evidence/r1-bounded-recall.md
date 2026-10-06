@@ -512,6 +512,28 @@ at the deciding run instead: B7's pre-check (2.14 D-d) records the witness on th
 VOID is reported with both readings. The verdict rule, the 50 % tolerance and B7's re-run-once-then-halt are
 unchanged.
 
+### 2.18 Dated amendment 2026-10-06 (pre-data on 14100-14107; cp4 fold, F3b, workload actor probability)
+
+Additive; no line above is changed. Nothing on 14100-14107 or any reserved seed has been run.
+- **cp4 fold (Codex gpt-6.1-sol panel 2026-10-04, `codex_p0\cp4.final.txt`; nine items name R1: #1 BLOCKER, #2/3/5/6/8/10
+  MAJOR, #14/15 MINOR; all reproduced, none refuted).** Landed as nine commits on claude/r1, each red first:
+  72fbb8a4 (#1 output root through the shared guard + confined to the active home), 7a1ce292 (#8 live-home stamp before/after,
+  exception path included, the gate's own `_live_home_stamp`), 74e7088c (#2 B5w graded on lake bytes read by a NEW
+  process), a5039fce (#3 B5 compares the returned episode), 34e0bf08 (#5 I1/I2/I6 real controls, a failure raises
+  `ControlFailed` before any finding), 3708fde3 (#6 ERROR partition), 5f5dc88a (#10 outcome-by-tier), 9b564fa9 (#14), 200aee0d (#15).
+- **#14 (P(self) = 0.9).** 2.2 said 0.9; the build drew uniformly from a 9-of-11 list (0.818). Now `rng.random() < 0.9`;
+  every seed's generated stream changed. No 14100-14107 data had been read.
+- **F1-F4 landed** (6f6c4a66 + eb9befcd F1, 3fcb2ba5 F4, 1df6cd61 F2, 858e0167 F3), each red first.
+- **F3b (5a1c8f0d) CHANGES RECALL CONFIDENCE SEMANTICS.** F3's `session` slot was a cue-matching slot: a same-boot neighbour
+  matched it for free, so a cue quoting a stored episode scored 3/6 = 0.5 against a wrong window episode (the default
+  `min_conf`) and `test_episode_durability.py::test_recall_reaches_past_working_memory` failed after F3 (measured: 96 passed,
+  1 failed over seven recall, durability and guard test files). `LakeRecall.recall` now excludes `PROVENANCE_SLOTS` =
+  {`session`} from the cue's verified fraction (`matched / len(content)`) and returns [] for a cue of provenance alone;
+  the deep tier's exact sub-cue test still sees every slot. R2 is asked to refute this specifically (lead, 2026-10-06).
+- **Dev smoke, seed 14000 (exposed dev seed; not the deciding run).** I1/I2/I6 pass; at `min_conf` 1.0 L = F = 0 in every
+  class for the incumbent and scan-only, B5 identical, restore 64/64, B5w persisted = window on both boots (10, 20); at 0.5
+  the window tier answers FALSE on C3 183/200, C4 175/200, C5 80/200, C6 56/200, C7 45/50 (reported, untouched).
+
 ## 3. Debate log
 
 | # | partner | challenge / question | answer | resolution |
