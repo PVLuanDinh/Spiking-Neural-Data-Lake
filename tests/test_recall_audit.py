@@ -283,3 +283,15 @@ def test_unknown_source_malformed_episode_and_missing_responses_are_errors():
     assert [r.outcome for r in rows] == ["VERIFIED", "ERROR", "ERROR"]
     assert ra.tally(o, rows)["C1"]["L"] == 2
     assert ra.score_rows(o, cues, [None, "x", 3])[0].outcome == "ERROR"
+
+
+def test_the_table_keeps_the_outcome_by_tier_association():
+    # cp4 #10 / D-a: moving a FALSE answer from the working tier to the deep tier must change the
+    # reported table (L/F/A alone, plus tier totals, left it identical)
+    o = ra.Oracle([ra.Record.auto({"who": "self", "when": "1"})])
+    c = ra.Cue("C6", {"when": "9"})
+    t1 = ra.tally(o, [ra.Row(c, "FALSE", "working"), ra.Row(c, "MISS", "deep")])
+    t2 = ra.tally(o, [ra.Row(c, "FALSE", "deep"), ra.Row(c, "MISS", "working")])
+    assert t1["C6"]["by_tier"] == {"working": {"FALSE": 1}, "deep": {"MISS": 1}}
+    assert t1["C6"]["by_tier"] != t2["C6"]["by_tier"]
+    assert t1["C6"]["F"] == t2["C6"]["F"] and t1["C6"]["tiers"] == t2["C6"]["tiers"]  # the old table

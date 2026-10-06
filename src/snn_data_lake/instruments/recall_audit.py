@@ -401,7 +401,8 @@ def tally(oracle, rows, faulted=False):
     out = {}
     for r in rows:
         cls = _base_class(r.cue.cls)
-        t = out.setdefault(cls, {"n": 0, "L": 0, "F": 0, "absent": 0, "abstained": 0, "tiers": {}})
+        t = out.setdefault(cls, {"n": 0, "L": 0, "F": 0, "absent": 0, "abstained": 0, "tiers": {},
+                                          "by_tier": {}})
         t["n"] += 1
         present = cls not in ABSENT_CLASSES
         if present and r.outcome in lost:
@@ -412,6 +413,8 @@ def tally(oracle, rows, faulted=False):
             t["absent"] += 1
             t["abstained"] += r.outcome == "MISS"
         t["tiers"][str(r.tier)] = t["tiers"].get(str(r.tier), 0) + 1
+        bt = t["by_tier"].setdefault(str(r.tier), {})  # cp4 #10: outcome x tier, for D-a's attribution
+        bt[r.outcome] = bt.get(r.outcome, 0) + 1
     for t in out.values():
         t["A"] = (t["abstained"] / t["absent"]) if t["absent"] else None
     return out
