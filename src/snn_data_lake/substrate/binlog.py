@@ -276,22 +276,11 @@ class BinLog:
         spin scaled 2.00x / 3.80x / 6.49x / 8.23x / 9.68x at 2 / 4 / 8 / 14 / 28 threads in the
         same process, and a per-thread start/stop witness recorded up to 27 genuinely concurrent
         workers during the replay runs. The pool runs; the work does not divide."""
-        if not os.path.exists(self.path):
-            return
-        with open(self.path, "rb") as f:
-            if f.read(len(_MAGIC)) != _MAGIC:
-                return
-            while True:
-                head = f.read(_LEN.size)
-                if len(head) < _LEN.size:
-                    break
-                (n,) = _LEN.unpack(head)
-                if n == 0:  # a zeroed length prefix is a torn frame, not an
-                    break  # empty record (pack_fact never emits 0 bytes)
-                payload = f.read(n)
-                if len(payload) < n:  # torn write -> stop cleanly (never-forget the rest)
-                    break
-                yield payload
+        # ONE framing walk (R1 P3 S2): the located reader, location dropped. A zeroed length prefix is
+        # a torn frame, not an empty record (pack_fact never emits 0 bytes); a short payload is a torn
+        # write -> stop cleanly. Same bytes, same order, same stop, no repair side effect.
+        for _offset, payload in self.replay_located():
+            yield payload
 
     # distinct-from: substrate/lake_bridge.py::located_records -- it constructs a SECOND BinLog and yields
     #   seq=None for a BinLog record (no offsets), so it can neither supply offsets nor run live; this is
