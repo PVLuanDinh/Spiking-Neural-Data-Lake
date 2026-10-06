@@ -246,7 +246,9 @@ def _selfcheck():
     assert set(refusals) == set(REASONS), refusals
     assert all(n == 1 for n in refusals.values()), refusals
     assert nxt == 2, nxt
-    print(f"learner_events selfcheck: OK -- eligible {ids}, every one of {len(REASONS)} reasons fired once")
+    print(
+        f"learner_events selfcheck: OK -- eligible {ids}, every one of {len(REASONS)} reasons fired once"
+    )
 
 
 if __name__ == "__main__":

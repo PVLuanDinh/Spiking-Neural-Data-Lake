@@ -1,8 +1,8 @@
-"""R2 (specs/022 T103): sleep replay hydrated from typed lake records -- the R2-c5 boundary checks, the
-in-process restart equality (K2-shaped: a checkpoint, then post-watermark turns, then a "crash"), and
-the constructed reds that must make it fail. The confirmatory multi-process campaign is
-instruments/replay_hydration.py; these are its pytest-sized twins. Every test runs on its own
-NORD_HOME (tests/conftest.py)."""
+"""R2 (specs/022 T103): sleep replay hydrated from typed lake records -- the R2-c5 boundary
+checks, the in-process restart equality (K2-shaped: a checkpoint, then post-watermark turns,
+then a "crash"), and the constructed reds that must make it fail. The confirmatory
+multi-process campaign is instruments/replay_hydration.py; these are its pytest-sized twins.
+Every test runs on its own NORD_HOME (tests/conftest.py)."""
 
 import gc
 from contextlib import contextmanager
@@ -48,8 +48,9 @@ def _walk(learner):
 
 
 def _schedule_then_crash(b):
-    """Turns, a correction, the night boundary's checkpoint, then post-watermark turns (one of them a
-    re-correction of a ring utterance) -- the K2 shape. The caller never closes `b` (the "crash")."""
+    """Turns, a correction, the night boundary's checkpoint, then post-watermark turns (one of
+    them a re-correction of a ring utterance) -- the K2 shape. The caller never closes `b` (the
+    "crash")."""
     for u in _lines(10):
         b.respond(u, human=False)
     b.correct(_lines(1)[0], "MEMORY")
@@ -112,8 +113,9 @@ def _clock(b):
 
 @pytest.fixture
 def motor_calls(monkeypatch):
-    """Counts every call reaching So101Arm.apply() in this process (an in-memory wrapper on the class
-    attribute; no envelope file is opened for writing). Returns a one-element list: [count]."""
+    """Counts every call reaching So101Arm.apply() in this process (an in-memory wrapper on the
+    class attribute; no envelope file is opened for writing). Returns a one-element list:
+    [count]."""
     from snn_data_lake.brainstem.so101_arm import So101Arm
 
     real, count = So101Arm.apply, [0]
@@ -137,8 +139,9 @@ def _poke_motor():
         pass
 
 
-@pytest.mark.parametrize("fault", [None, "hydration_ticks", "hydration_motor", "replay_ticks",
-                                   "replay_motor"])
+@pytest.mark.parametrize(
+    "fault", [None, "hydration_ticks", "hydration_motor", "replay_ticks", "replay_motor"]
+)
 def test_hydration_redo_and_replay_advance_no_clock_and_reach_no_actuator(
     monkeypatch, motor_calls, fault
 ):
@@ -159,9 +162,9 @@ def test_hydration_redo_and_replay_advance_no_clock_and_reach_no_actuator(
         monkeypatch.setattr(Brain, "_restore_interaction_learner", faulted)
     with brain() as b:
         if fault == "hydration_ticks":
-            # Brain.__init__ creates _step/_nights AFTER the restore runs, so a tick INSIDE hydration
-            # cannot happen; the reachable red is the instrument's CHRONO construction -- the
-            # restored brain ticks once before the construction clock is read.
+            # Brain.__init__ creates _step/_nights AFTER the restore runs, so a tick INSIDE
+            # hydration cannot happen; the reachable red is the instrument's CHRONO construction
+            # -- the restored brain ticks once before the construction clock is read.
             b.tick()
         fresh = (0, 0, None, None) if getattr(b, "neuro", None) is None else (0, 0, 0, 0)
         construct_ok = _clock(b) == fresh and motor_calls[0] == 0
@@ -265,8 +268,20 @@ def test_legacy_g0c_checkpoint_upcasts_with_the_ring_dropped_and_counted(capsys)
         legacy.learn_turn(u, "GREET")
     state = legacy.state_dict()
     tree = state["tree"]
-    attrs = {k: v for k, v in tree["attrs"].items() if k not in ("_replay_ids", "_replay_counts",
-             "_replay_total", "_last_drawn", "_cursor", "_unjournaled_refused", "_redo_count")}
+    attrs = {
+        k: v
+        for k, v in tree["attrs"].items()
+        if k
+        not in (
+            "_replay_ids",
+            "_replay_counts",
+            "_replay_total",
+            "_last_drawn",
+            "_cursor",
+            "_unjournaled_refused",
+            "_redo_count",
+        )
+    }
     attrs["_replay"] = ixn._encode_state(legacy._replay)
     target = ixn.SpikingInteractionLearner(list(_IXN_INTENTS), 52, seed=15001)
     report = target.load_state_dict({"schema": "g0c.v1", "tree": {**tree, "attrs": attrs}})
@@ -308,8 +323,9 @@ def test_a_malformed_rewirer_refuses_the_whole_checkpoint_atomically(capsys):
 
 
 def test_failed_event_write_then_later_turn_then_restart_equals_the_twin(monkeypatch):
-    """FAILWRITE (Codex 2), in-process: a correction whose write fails, a later successful turn on the
-    same key, the checkpoint, a restart. Under the write-ahead rule the restart equals the twin."""
+    """FAILWRITE (Codex 2), in-process: a correction whose write fails, a later successful turn
+    on the same key, the checkpoint, a restart. Under the write-ahead rule the restart equals
+    the twin."""
     real = home.save_episode
     fail = {"on": False}
 
@@ -349,9 +365,18 @@ def test_a_boot_writing_only_lived_episodes_still_advances_the_session():
 
 def _turn(seq, **kw):
     e = {
-        "kind": "turn", "event_id": f"1-{seq}", "stream": "chat", "session": "1", "seq": str(seq),
-        "source": f"line number {seq}", "target": "GREET", "provenance": "self",
-        "encoder": "text_features n_in=52", "schema": "r2.v1", "valid": "1", "split": "train",
+        "kind": "turn",
+        "event_id": f"1-{seq}",
+        "stream": "chat",
+        "session": "1",
+        "seq": str(seq),
+        "source": f"line number {seq}",
+        "target": "GREET",
+        "provenance": "self",
+        "encoder": "text_features n_in=52",
+        "schema": "r2.v1",
+        "valid": "1",
+        "split": "train",
     }
     e.update(kw)
     return e
@@ -360,7 +385,11 @@ def _turn(seq, **kw):
 @pytest.mark.parametrize(
     "roles, redone, refused",
     [
-        (None, 2, {"grown_version_unreconstructible": 1}),  # no G3 port: that event refused, counted
+        (
+            None,
+            2,
+            {"grown_version_unreconstructible": 1},
+        ),  # no G3 port: that event refused, counted
         ({"memory"}, 1, {"memory_unit_unreconstructible": 2}),  # Codex 14: exact recovery STOPS
         ({"capacity"}, 3, {}),  # stimulus-pure capacity units keep the claim: redone
     ],
@@ -395,7 +424,9 @@ def test_allow_instrument_is_refused_through_an_alias_of_the_production_lake(tmp
         le, "_production_lake", lambda: os.path.normcase(str(real_dir / "brain_lake.bin"))
     )
     with pytest.raises(ValueError, match="production"):
-        le.read_learner_events(("turn",), path=str(real_dir / "brain_lake.bin"), allow_instrument=True)
+        le.read_learner_events(
+            ("turn",), path=str(real_dir / "brain_lake.bin"), allow_instrument=True
+        )
     with pytest.raises(ValueError, match="production"):
         le.read_learner_events(("turn",), path=str(alias / "brain_lake.bin"), allow_instrument=True)
     other = tmp_path / "other.bin"
@@ -409,9 +440,18 @@ def test_a_unicode_digit_identity_is_refused_not_fatal(slot):
     seq must be ONE refusal (bad_identity), the boot counter must ignore it, and a brain must start
     and journal turns."""
     good = {
-        "kind": "turn", "event_id": "1-1", "stream": "chat", "session": "1", "seq": "1",
-        "source": "a line", "target": "GREET", "provenance": "self",
-        "encoder": "text_features n_in=52", "schema": "r2.v1", "valid": "1", "split": "train",
+        "kind": "turn",
+        "event_id": "1-1",
+        "stream": "chat",
+        "session": "1",
+        "seq": "1",
+        "source": "a line",
+        "target": "GREET",
+        "provenance": "self",
+        "encoder": "text_features n_in=52",
+        "schema": "r2.v1",
+        "valid": "1",
+        "split": "train",
     }
     home.save_episode(good)
     bad = dict(good, source="another line", **{slot: "²"})
@@ -431,8 +471,11 @@ def test_red_counting_learner_events_only_reuses_a_lived_boot():
     a lived-episodes-only boot 1 already used."""
     home.save_episode({"kind": "visit", "who": "a", "session": "1"})
     learner_only = 1 + max(
-        (int(e["session"]) for e in home.load_episodes(all_kinds=True)
-         if e.get("kind") in home.LEARNER_EVENT_KINDS),
+        (
+            int(e["session"])
+            for e in home.load_episodes(all_kinds=True)
+            if e.get("kind") in home.LEARNER_EVENT_KINDS
+        ),
         default=0,
     )
     assert learner_only == 1 and home.next_session() == 2

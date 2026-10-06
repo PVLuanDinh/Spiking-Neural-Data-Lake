@@ -38,7 +38,11 @@ P1_SEEDS = tuple(range(15010, 15018))
 P1_RESERVE = tuple(range(15020, 15028))
 S_SLEEP = 6  # sleep ticks of the next night recorded after the kill point
 M_POST = 6  # K2's post-boundary turns
-_RUNTIME = ("_redo_count", "_hydrated", "_hydration_refusals")  # per-process fields, never continuation state
+_RUNTIME = (
+    "_redo_count",
+    "_hydrated",
+    "_hydration_refusals",
+)  # per-process fields, never continuation state
 
 #: (role, parent pre-process whose home it restores from, or None for a fresh home)
 R2_ROLES = (
@@ -285,11 +289,20 @@ def _plant(kind):
     elif kind == "REORDER":  # an unused id whose (session, seq) regresses
         e = dict(events[-1], event_id=f"0-{seq}", session="0", source="instrument reorder line")
     elif kind == "HELDOUT":  # eligible-looking, after everything, but held out
-        e = dict(events[-1], event_id=f"{session}-{seq + 1}", seq=str(seq + 1), split="heldout",
-                 source="instrument heldout line")
+        e = dict(
+            events[-1],
+            event_id=f"{session}-{seq + 1}",
+            seq=str(seq + 1),
+            split="heldout",
+            source="instrument heldout line",
+        )
     else:  # MISSING: no target slot
-        e = dict(events[-1], event_id=f"{session}-{seq + 1}", seq=str(seq + 1),
-                 source="instrument missing line")
+        e = dict(
+            events[-1],
+            event_id=f"{session}-{seq + 1}",
+            seq=str(seq + 1),
+            source="instrument missing line",
+        )
         del e["target"]
     save_episode(e)
     return e["event_id"]
@@ -348,7 +361,9 @@ def _patch_restore(role, seed):
     elif role == "O_wm":
 
         def no_watermark(learner, events, *, redo=True):
-            learner._cursor = None  # the watermark dropped: every event redone on top of the checkpoint
+            learner._cursor = (
+                None  # the watermark dropped: every event redone on top of the checkpoint
+            )
             return real_hydrate(learner, events, redo=redo)
 
         Learner.hydrate = no_watermark
@@ -386,7 +401,9 @@ def _old_write_rule():
         key = ixn._utterance_key(utterance)
         kind, target = ("teach", feedback) if feedback is not None else ("turn", firewall_intent)
         event_id = sink(kind, key, target)  # None on failure -- and the turn is applied anyway
-        return self._apply_turn(kind, key, target, event_id, ixn.text_features(utterance, self.n_in))
+        return self._apply_turn(
+            kind, key, target, event_id, ixn.text_features(utterance, self.n_in)
+        )
 
     Learner.learn_turn = old
 
@@ -403,8 +420,12 @@ def _flip_one_weight(brain):
 
 def run_process(role, seed, home, out, head="r2"):
     os.environ["NORD_HOME"] = home
-    if os.path.abspath(home).lower().startswith(
-        os.path.abspath(os.path.join(os.path.expanduser("~"), ".snn_data_lake")).lower()
+    if (
+        os.path.abspath(home)
+        .lower()
+        .startswith(
+            os.path.abspath(os.path.join(os.path.expanduser("~"), ".snn_data_lake")).lower()
+        )
     ):
         raise ValueError("refused: the instrument never runs on the production home")
     result = {"role": role, "seed": seed, "head": head}
@@ -441,7 +462,9 @@ def run_process(role, seed, home, out, head="r2"):
         result["construct_chrono"] = _chrono(brain)
     if role in ("twin_rw", "res_rw", "O_rw"):
         _flip_one_weight(brain)
-    result["before"] = _before(brain)  # BEFORE the replay wrappers exist: the walk sees the live learner only
+    result["before"] = _before(
+        brain
+    )  # BEFORE the replay wrappers exist: the walk sees the live learner only
     windows = []
     draws = _watch_replay(brain, motor, windows)
     result["rows"] = _sleep_rows(brain, draws)
@@ -565,7 +588,9 @@ def verdict(per_seed, seeds):
     reds = {r: any_(lambda c, r=r: c["reds"][r]) for r in next(iter(per_seed.values()))["reds"]}
     planted = {
         k: any_(lambda c, k=k: c["planted"][k]["guard_off_differs"])
-        and every(lambda c, k=k: c["planted"][k]["guard_on_equal"] and c["planted"][k]["guard_on_refused"])
+        and every(
+            lambda c, k=k: c["planted"][k]["guard_on_equal"] and c["planted"][k]["guard_on_refused"]
+        )
         for k in _PLANTED
     }
     c3 = all(reds.values()) and all(planted.values())
@@ -618,9 +643,18 @@ def run_seed(seed, out_dir, head="r2", src=None):
             if out.exists():
                 arms[role] = json.loads(out.read_text(encoding="utf-8"))
             else:
-                arms[role] = {"role": role, "error": f"exit {proc.returncode}", "stderr": proc.stderr[-3000:]}
-                (out_dir / f"{head}-{seed}-{role}.stderr.txt").write_text(proc.stderr, encoding="utf-8")
-            print(f"R2 {head} seed {seed} {role}: {'ok' if 'error' not in arms[role] else 'FAILED'}", flush=True)
+                arms[role] = {
+                    "role": role,
+                    "error": f"exit {proc.returncode}",
+                    "stderr": proc.stderr[-3000:],
+                }
+                (out_dir / f"{head}-{seed}-{role}.stderr.txt").write_text(
+                    proc.stderr, encoding="utf-8"
+                )
+            print(
+                f"R2 {head} seed {seed} {role}: {'ok' if 'error' not in arms[role] else 'FAILED'}",
+                flush=True,
+            )
     return arms
 
 
@@ -641,10 +675,18 @@ def _selfcheck():
     dirty["replay_windows"][0]["after"]["step"] = 4
     assert chrono_clean(rec) and not chrono_clean(dirty)
     per = {
-        1: {"c1": {"K": True}, "chrono": {"r": True}, "reds": {"O": True}, "planted": {
-            k: {"guard_off_differs": True, "guard_on_equal": True, "guard_on_refused": True}
-            for k in _PLANTED}, "c4_replay_moves": True, "c4_comparator": True,
-            "c2": {"I_K1_equal": True, "I_K2_differs": True}},
+        1: {
+            "c1": {"K": True},
+            "chrono": {"r": True},
+            "reds": {"O": True},
+            "planted": {
+                k: {"guard_off_differs": True, "guard_on_equal": True, "guard_on_refused": True}
+                for k in _PLANTED
+            },
+            "c4_replay_moves": True,
+            "c4_comparator": True,
+            "c2": {"I_K1_equal": True, "I_K2_differs": True},
+        },
     }
     per[2] = copy.deepcopy(per[1])
     per[2]["c2"]["I_K2_differs"] = False
@@ -652,7 +694,9 @@ def _selfcheck():
     assert v["verdict"] == "PASS" and v["invalid_seeds"] == [2], v
     per[1]["reds"]["O"] = False
     assert verdict(per, [1, 2])["R2-c3"] == "RED"
-    print("replay_hydration selfcheck: OK -- scorer equal/ulp/swap/chronology/INVALID-seed reds all fire")
+    print(
+        "replay_hydration selfcheck: OK -- scorer equal/ulp/swap/chronology/INVALID-seed reds all fire"
+    )
 
 
 def run_campaign(out_dir, seeds, base_src=None, workers=4):
@@ -671,7 +715,9 @@ def run_campaign(out_dir, seeds, base_src=None, workers=4):
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         per_seed = dict(pool.map(one, seeds))
-    (out_dir / "per_seed.json").write_text(json.dumps(per_seed, indent=1, sort_keys=True), encoding="utf-8")
+    (out_dir / "per_seed.json").write_text(
+        json.dumps(per_seed, indent=1, sort_keys=True), encoding="utf-8"
+    )
     v = verdict(per_seed, list(seeds))
     (out_dir / "verdict.json").write_text(json.dumps(v, indent=2), encoding="utf-8")
     print(f"R2 P1: {v['verdict']}")

@@ -85,7 +85,12 @@ def _state_attrs(obj):
         # R2 (r2.v1): the ring and its event ids are a CACHE over the lake's learner events, rebuilt by
         # `hydrate`; the authority is rebuilt from `teach` events; the sink and the once-flag are wiring.
         excluded = {
-            "_authority", "event_sink", "unit_roles", "_replay", "_replay_ids", "_hydrated",
+            "_authority",
+            "event_sink",
+            "unit_roles",
+            "_replay",
+            "_replay_ids",
+            "_hydrated",
             "_hydration_refusals",
         }
     elif type(obj).__name__ == "RuleComposer":
@@ -752,9 +757,14 @@ class SpikingInteractionLearner:
         `{"schema": ..., "ring_dropped": n}`. A G0(c) `g0c.v1` checkpoint is UPCAST: its weights,
         stack and RNG are restored, its ring (self-labelled entries with no lake identity) is DROPPED
         and counted, and it has no watermark (R2 2.1 "Legacy dispositions")."""
-        if type(d) is not dict or set(d) != {"schema", "tree"} or d["schema"] not in (
-            "r2.v1",
-            "g0c.v1",
+        if (
+            type(d) is not dict
+            or set(d) != {"schema", "tree"}
+            or d["schema"]
+            not in (
+                "r2.v1",
+                "g0c.v1",
+            )
         ):
             raise ValueError("unsupported interaction learner checkpoint schema")
         if type(d["tree"]) is not dict or "__cls__" not in d["tree"]:

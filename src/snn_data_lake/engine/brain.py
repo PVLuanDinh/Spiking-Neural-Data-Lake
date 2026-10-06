@@ -255,7 +255,9 @@ class Brain:
         # learner events (one counter for every learner kind). None/0 for a non-persisting brain.
         self._session = None
         self._learner_seq = 0
-        self._ixn_restore = None  # what the learner restore + hydration did at construction (a report)
+        self._ixn_restore = (
+            None  # what the learner restore + hydration did at construction (a report)
+        )
         # ---- DURABLE PERSISTENCE (default ON): a plain Brain() remembers across reboots via the shared
         # home (KnowledgeLog + JSON state blobs). NORD_PERSIST=0 is the OFF-SWITCH (the gates run it so
         # selfchecks/pytest stay byte-identical + hermetic); an explicit persist=False also forces off.
@@ -5198,14 +5200,20 @@ class Brain:
                     from snn_data_lake.sleep.structural_rewiring import StructuralRewiring
 
                     rw = StructuralRewiring(seed=self._seed)
-                    rw.load_state_dict(rewirer)  # raises on a malformed state; nothing installed yet
-                restored = ixn.load_state_dict(checkpoint)  # atomic: a refusal leaves the learner fresh
+                    rw.load_state_dict(
+                        rewirer
+                    )  # raises on a malformed state; nothing installed yet
+                restored = ixn.load_state_dict(
+                    checkpoint
+                )  # atomic: a refusal leaves the learner fresh
                 report["checkpoint"] = restored["schema"]
                 report["ring_dropped"] = restored["ring_dropped"]
                 if restored["ring_dropped"]:
                     self._report_ixn_refusal(
                         "legacy ring dropped",
-                        ValueError(f"{restored['ring_dropped']} g0c.v1 ring entries, no lake identity"),
+                        ValueError(
+                            f"{restored['ring_dropped']} g0c.v1 ring entries, no lake identity"
+                        ),
                     )
                 if rw is not None:
                     self._rewirer = rw
