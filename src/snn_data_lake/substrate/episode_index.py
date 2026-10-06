@@ -17,6 +17,7 @@ cached one), never constructing a second (C2), and uses `BinLog.replay_located` 
 from __future__ import annotations
 
 import hashlib
+import os
 
 from snn_data_lake.substrate.binlog import unpack_episode
 from snn_data_lake.substrate.lake_index import LakeIndex
@@ -39,8 +40,13 @@ def _bounds(tok):
     return f"{tok}:", f"{tok};"  # ';' sorts right after ':' -- every offset of this token
 
 
-def _anchor(last, end):
-    return {"ep_watermark": end, "ep_anchor_off": last[0], "ep_anchor_sha": last[1]}
+def _anchor(last, end, nrows):
+    return {
+        "ep_watermark": end,
+        "ep_anchor_off": last[0],
+        "ep_anchor_sha": last[1],
+        "ep_rows": nrows,
+    }
 
 
 def decode(payload):
@@ -57,15 +63,30 @@ def decode(payload):
     return ep if H.is_autobiographical_episode(ep) else None
 
 
+class IndexCorrupt(RuntimeError):
+    """An index row or count disagrees with itself; the caller refuses visibly (S6) or rebuilds."""
+
+
 class EpisodeIndex:
     """`log`: a BinLog INSTANCE (never a path). `index_path`: where the derived rows live."""
 
     def __init__(self, log, index_path):
         self.log = log
-        self.idx = LakeIndex(index_path)
+        self._path = index_path
+        self._idx = (
+            None  # opened on first use, inside recall's refusal net (a damaged file refuses)
+        )
+        self._checked = False  # the row count is verified once per process, then trusted for folds
+
+    @property
+    def idx(self):
+        if self._idx is None:
+            self._idx = LakeIndex(self._path)
+        return self._idx
 
     def close(self):
-        self.idx.close()
+        if self._idx is not None:
+            self._idx.close()
 
     # -- compaction detection (S5): offsets live in the rows, and a rewrite of the lake moves every one.
     def _anchor_ok(self):
@@ -76,6 +97,10 @@ class EpisodeIndex:
         wm = self._wm()
         if wm == 0:
             return True
+        if wm > os.path.getsize(
+            self.log.path
+        ):  # progress ahead of the lake: the lake was cut or swapped
+            return False
         off, sha = self.idx.meta("ep_anchor_off"), self.idx.meta("ep_anchor_sha")
         if off is None or sha is None:
             return False
@@ -89,7 +114,7 @@ class EpisodeIndex:
 
     def _reset(self):
         self.idx.delete_tag(TAG)
-        self.idx.delete_meta("ep_watermark", "ep_anchor_off", "ep_anchor_sha")
+        self.idx.delete_meta("ep_watermark", "ep_anchor_off", "ep_anchor_sha", "ep_rows")
 
     def rebuild(self):
         """Drop every row and fold the whole lake again (the cold path; also the compaction answer)."""
@@ -97,13 +122,23 @@ class EpisodeIndex:
         return self.sync()
 
     # -- the tail fold (S3): fold the records after the watermark, advancing it in the same transaction
+    # -- the tail fold (S3): fold the records after the watermark, advancing it in the same transaction
+    def _rows_ok(self):
+        """The posting rows are exactly as many as the fold wrote (B4: one episode's rows deleted would
+        otherwise hide it). Checked once per process; a mismatch rebuilds."""
+        if self._wm() == 0:
+            return True
+        return self.idx.count_range(TAG, "", "￿") == int(self.idx.meta("ep_rows") or -1)
+
     def sync(self):
         """Fold every complete frame after the applied watermark; returns the records folded. A
-        detected compaction rebuilds from the start instead."""
-        if not self._anchor_ok():
+        detected compaction or a damaged row set rebuilds from the start instead."""
+        if not self._anchor_ok() or (not self._checked and not self._rows_ok()):
             self._reset()
+        self._checked = True
         wm = self._wm()
         start = wm if wm > 0 else None
+        nrows = int(self.idx.meta("ep_rows") or 0)
         rows, folded, end, last = [], 0, wm, None
         for offset, payload in self.log.replay_located(start=start):
             end = offset + 4 + len(payload)
@@ -113,10 +148,11 @@ class EpisodeIndex:
                 rows += [(TAG, _key(_tok(k, v), offset), _CONTAINER, offset) for k, v in ep.items()]
             folded += 1
             if folded % _BATCH == 0:
-                self.idx.put_batch(rows, meta=_anchor(last, end))
+                nrows += len(rows)
+                self.idx.put_batch(rows, meta=_anchor(last, end, nrows))
                 rows = []
         if last is not None:
-            self.idx.put_batch(rows, meta=_anchor(last, end))
+            self.idx.put_batch(rows, meta=_anchor(last, end, nrows + len(rows)))
         return folded
 
     # -- the query (S4): candidates from postings, every answer verified against the lake's bytes
@@ -145,7 +181,9 @@ class EpisodeIndex:
             return miss
         rarest = toks[counts.index(min(counts))]
         others = [t for t in toks if t != rarest]
-        for offset in self.idx.range_seqs(TAG, *_bounds(rarest), reverse=True):
+        for key, offset in self.idx.range_rows(TAG, *_bounds(rarest), reverse=True):
+            if offset != int(key.rsplit(":", 1)[1], 16):  # the row disagrees with its own key
+                raise IndexCorrupt(f"row {key} points at {offset}")
             if any(self.idx.get(TAG, _key(t, offset)) is None for t in others):
                 continue
             payload = self.log.read_at(offset)

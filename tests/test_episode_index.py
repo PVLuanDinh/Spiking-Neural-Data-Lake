@@ -6,6 +6,7 @@ Each test is one registered check with its constructed red. Brain-free; files li
 import hashlib
 import inspect
 import struct
+from pathlib import Path
 
 import pytest
 
@@ -346,7 +347,7 @@ def test_s6_a_read_failure_refuses_visibly_never_a_miss(tmp_path, monkeypatch):
     def boom(*a, **k):
         raise OSError("planted sqlite failure")
 
-    monkeypatch.setattr(ix.idx, "range_seqs", boom)
+    monkeypatch.setattr(ix.idx, "range_rows", boom)
     got = ix.recall({"when": "3"})
     assert got["source"] == "refused" and "planted sqlite failure" in got["reason"]
 
@@ -358,7 +359,7 @@ def test_s6_a_read_failure_refuses_visibly_never_a_miss(tmp_path, monkeypatch):
                 return {"episode": {}, "confidence": 0.0, "source": "miss"}
 
     quiet = Quiet(log, tmp_path / "q.db")
-    monkeypatch.setattr(quiet.idx, "range_seqs", boom)
+    monkeypatch.setattr(quiet.idx, "range_rows", boom)
     assert quiet.recall({"when": "3"})["source"] == "miss"  # exactly the hidden record B4 forbids
 
 
@@ -400,3 +401,136 @@ def test_s7_rebuild_equality_with_a_planted_row_red_and_a_lake_tracking_control(
     G._delete_index(tmp_path / "idx.db")
     G._build_all(tmp_path, tmp_path / "idx.db")
     assert _digest(tmp_path / "idx.db")[0] != clean
+
+
+# ---- B4: corruption and staleness never hide a record (the eight registered faults) ----------
+def _b4_world(tmp_path):
+    from snn_data_lake.substrate import home as H
+
+    log, path = _lake(tmp_path, _eps(40))
+    ix = _ei(tmp_path, log)
+    ix.sync()
+    ix.close()
+    return H, log, path, tmp_path / "idx.db"
+
+
+def _b4_verdict(ix, path):
+    """Every present cue is answered as the lake's own scan answers it, or refused visibly; every
+    absent cue is a miss. Returns the list of violations (empty = B4 holds)."""
+    bad = []
+    for cue in [{"when": str(i)} for i in range(44)] + [
+        {"what": "novel"},
+        {"when": "5", "what": "zz"},
+    ]:
+        got, want = ix.recall(cue), _scan(path, cue)
+        if got["source"] == "refused":
+            continue
+        if (got["episode"] or None) != want:
+            bad.append((cue, got["source"], want is not None))
+    return bad
+
+
+def _flip(db, frac=0.5):
+    data = bytearray(open(db, "rb").read())
+    for i in range(int(len(data) * frac), min(len(data), int(len(data) * frac) + 400)):
+        data[i] ^= 0xFF
+    open(db, "wb").write(bytes(data))
+
+
+def _fault_truncated(env):
+    with open(env[3], "r+b") as f:
+        f.truncate(env[3].stat().st_size // 2)
+
+
+def _fault_garbled(env):
+    _flip(env[3])
+
+
+def _fault_wrong_offset(env):
+    import sqlite3
+
+    db = sqlite3.connect(str(env[3]))
+    with db:
+        db.execute("UPDATE records SET seq = seq + 4 WHERE tag = 256 AND seq > 200")
+    db.close()
+
+
+def _fault_rows_deleted(env):
+    import sqlite3
+
+    db = sqlite3.connect(str(env[3]))
+    with db:  # every posting row of ONE episode (the one at the smallest offset past the first)
+        db.execute(
+            "DELETE FROM records WHERE tag = 256 AND "
+            "seq = (SELECT MIN(seq) FROM records WHERE tag = 256 AND seq > 8)"
+        )
+    db.close()
+
+
+def _fault_watermark_ahead(env):
+    import sqlite3
+
+    db = sqlite3.connect(str(env[3]))
+    with db:
+        db.execute("UPDATE meta SET v = '999999999' WHERE k = 'ep_watermark'")
+    db.close()
+
+
+def _fault_appended_behind(env):
+    env[0].save_episode({"who": "owner", "what": "wave", "where": "px", "when": "41"}, path=env[2])
+
+
+def _fault_consolidated(env):
+    env[1].rewrite(list(env[1].replay())[5:])
+
+
+def _fault_torn_tail(env):
+    with open(env[2], "r+b") as f:
+        f.truncate(Path(env[2]).stat().st_size - 3)
+
+
+FAULTS = {
+    "index_truncated": _fault_truncated,
+    "index_garbled": _fault_garbled,
+    "wrong_offset_rows": _fault_wrong_offset,
+    "one_episode_rows_deleted": _fault_rows_deleted,
+    "watermark_ahead_of_lake": _fault_watermark_ahead,
+    "lake_appended_behind": _fault_appended_behind,
+    "lake_rewritten_by_consolidate": _fault_consolidated,
+    "torn_lake_tail": _fault_torn_tail,
+}
+
+
+@pytest.mark.parametrize("fault", sorted(FAULTS))
+def test_b4_each_fault_is_answered_correctly_or_refused_never_hidden_or_false(tmp_path, fault):
+    from snn_data_lake.substrate.episode_index import EpisodeIndex
+
+    env = _b4_world(tmp_path)
+    FAULTS[fault](env)
+    ix = EpisodeIndex(
+        env[1], env[3]
+    )  # a NEW process's view: a fresh instance over the damaged state
+    assert _b4_verdict(ix, env[2]) == [], fault
+
+
+def test_b4_the_defences_are_what_make_it_hold(tmp_path):
+    # reds: with the row-count check, then the progress-ahead check, off, a fault hides a record
+    from snn_data_lake.substrate.episode_index import EpisodeIndex
+
+    class NoRowCheck(EpisodeIndex):
+        def _rows_ok(self):
+            return True
+
+    class NoAheadCheck(EpisodeIndex):
+        def _anchor_ok(self):
+            return True
+
+    for name, cls, fault in (
+        ("rows", NoRowCheck, "one_episode_rows_deleted"),
+        ("ahead", NoAheadCheck, "lake_rewritten_by_consolidate"),
+    ):
+        d = tmp_path / name
+        d.mkdir()
+        env = _b4_world(d)
+        FAULTS[fault](env)
+        assert _b4_verdict(cls(env[1], env[3]), env[2]) != [], name

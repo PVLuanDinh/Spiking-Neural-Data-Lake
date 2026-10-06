@@ -116,6 +116,14 @@ class LakeIndex:
         )
         return [int(r[0]) for r in cur]
 
+    def range_rows(self, tag: int, lo: str, hi: str, *, reverse: bool = False) -> list:
+        order = "DESC" if reverse else "ASC"
+        cur = self._db.execute(
+            f"SELECT key, seq FROM records WHERE tag=? AND key>=? AND key<? ORDER BY key {order}",
+            (tag, lo, hi),
+        )
+        return [(r[0], int(r[1])) for r in cur]
+
     def count_range(self, tag: int, lo: str, hi: str) -> int:
         sql = "SELECT COUNT(*) FROM records WHERE tag=? AND key>=? AND key<?"
         return int(self._db.execute(sql, (tag, lo, hi)).fetchone()[0])
