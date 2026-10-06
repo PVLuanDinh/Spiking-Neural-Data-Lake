@@ -494,3 +494,67 @@ def test_the_campaign_scorer_fires_its_own_reds():
     from snn_data_lake.instruments import replay_hydration as rh
 
     rh._selfcheck()
+
+
+_DIGEST = "ab" * 32
+
+
+def _ctxread(seq, **kw):
+    e = _turn(seq, kind="ctxread", episode_id="1", turn_index="0", grown_version="123")
+    for slot in ("source", "target", "provenance"):
+        del e[slot]
+    e.update(encoded_ranks_digest=_DIGEST)
+    e.update(kw)
+    return e
+
+
+def test_ctxread_rows_share_the_boot_counter_and_never_enter_replay_or_recall():
+    """G3's context-read journal (g3-growth-loop.md state-branch amendment): one row per stepped
+    turn, written through the brain's sink with the boot's session and the one learner counter.
+    The teach/turn reader never returns it, and the lake's default episode load never shows it."""
+    with brain() as b:
+        b.respond(_lines(1)[0], human=False)
+        eid = b._record_ctxread("1", "0", _DIGEST, "123")
+        b.respond(_lines(2)[1], human=False)
+        assert eid == f"{b._session}-2"
+        rows, refusals = le.read_learner_events(("ctxread",))
+        assert refusals == {} and [r["event_id"] for r in rows] == [eid]
+        assert (rows[0]["split"], rows[0]["valid"], rows[0]["session"]) == (
+            "train",
+            "1",
+            str(b._session),
+        )
+        events, _ = le.read_learner_events(("teach", "turn"))
+        assert [e["seq"] for e in events] == ["1", "3"]
+        assert all(e.get("kind") != "ctxread" for e in home.load_episodes())
+        assert not home.is_autobiographical_episode(rows[0])
+
+
+@pytest.mark.parametrize(
+    "bad, reason",
+    [
+        ({"encoded_ranks_digest": "AB" * 32}, "bad_identity"),
+        ({"encoded_ranks_digest": "ab" * 31}, "bad_identity"),
+        ({"turn_index": "x"}, "bad_identity"),
+        ({"grown_version": "\u00b2"}, "bad_identity"),
+        ({"episode_id": ""}, "missing_slot"),
+        ({"split": "heldout"}, "heldout"),
+        ({"valid": "0"}, "invalid"),
+    ],
+)
+def test_ctxread_reader_refuses_each_planted_defect_and_returns_the_clean_row(bad, reason):
+    with home.throwaway_home():
+        for e in (_ctxread(1), _ctxread(2, **bad)):
+            assert home.save_episode(e)
+        rows, refusals = le.read_learner_events(("ctxread",))
+        assert [r["event_id"] for r in rows] == ["1-1"]
+        assert refusals == {reason: 1}
+
+
+def test_ctxread_missing_digest_slot_is_refused():
+    with home.throwaway_home():
+        e = _ctxread(1)
+        del e["encoded_ranks_digest"]
+        assert home.save_episode(e)
+        rows, refusals = le.read_learner_events(("ctxread",))
+        assert rows == [] and refusals == {"missing_slot": 1}

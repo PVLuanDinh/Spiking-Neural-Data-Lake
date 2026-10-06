@@ -1061,7 +1061,7 @@ def save_episode(episode, path=None):
 #: R2 (specs/022 T103): the kinds of `_T_EPISODE` record that are LEARNER INPUTS rather than lived
 #: episodes -- authoritative teaching, self-labelled turns, sleep progress, grower percepts. The ONE
 #: definition: `load_episodes`' default, R1's recall readers and `substrate/learner_events.py` import it.
-LEARNER_EVENT_KINDS = frozenset({"teach", "turn", "sleep", "percept"})
+LEARNER_EVENT_KINDS = frozenset({"teach", "turn", "sleep", "percept", "ctxread"})
 
 
 def is_autobiographical_episode(episode):

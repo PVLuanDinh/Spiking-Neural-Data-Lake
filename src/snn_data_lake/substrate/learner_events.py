@@ -17,6 +17,7 @@ authority rebuild); R3 imports it and writes no reader of its own (R2 debate row
 """
 
 import os
+import re
 from collections import Counter
 
 from snn_data_lake.substrate import home as _home
@@ -51,7 +52,18 @@ KIND_SPECS = {
         "slots": _IDENTITY + ("source", "target", "provenance", "encoder"),
         "encoders": frozenset({"text_features n_in=52"}),
     },
+    # G3's context-read journal (g3-growth-loop.md state-branch amendment): one row per stepped
+    # turn of a live memory unit, written before the step. episode_id / turn_index / grown_version
+    # are ASCII decimals, the digest a lowercase sha256 hex token.
+    "ctxread": {
+        "slots": _IDENTITY
+        + ("episode_id", "turn_index", "encoded_ranks_digest", "grown_version", "encoder"),
+        "encoders": frozenset({"text_features n_in=52"}),
+    },
 }
+
+_CTXREAD_DECIMALS = ("episode_id", "turn_index", "grown_version")
+_SHA256_HEX = re.compile(r"[0-9a-f]{64}")
 
 #: Refusal reasons, in the order the reader tests them (one reason per refused event).
 REASONS = (
@@ -113,6 +125,11 @@ def _refusal(event, spec, allow_instrument):
     session, seq = str(event["session"]), str(event["seq"])
     ok = _home.is_decimal_id(session) and _home.is_decimal_id(seq)
     if not ok or event["event_id"] != f"{session}-{seq}":
+        return "bad_identity"
+    if event["kind"] == "ctxread" and not (
+        all(_home.is_decimal_id(event[s]) for s in _CTXREAD_DECIMALS)
+        and _SHA256_HEX.fullmatch(str(event["encoded_ranks_digest"]))
+    ):
         return "bad_identity"
     if event["valid"] != "1":
         return "invalid"

@@ -5235,6 +5235,31 @@ class Brain:
     def _record_learner_event(self, kind, key, target):
         """R2: append one learner event (`teach` or `turn`) BEFORE its deposit. Returns the event id,
         or None when it was not written -- and then the learner gives the turn no durable effect."""
+        return self._append_learner_event(
+            kind,
+            source=key,
+            target=target,
+            provenance="authoritative" if kind == "teach" else "self",
+        )
+
+    def _record_ctxread(
+        self, episode_id, turn_index, encoded_ranks_digest, grown_version, split="train", valid="1"
+    ):
+        """G3's context-read journal row (one per stepped turn of a live memory unit), appended
+        BEFORE the step; the row inherits the split and valid of the turn it journals. Returns the
+        event id, or None when it was not written (the caller then does not step)."""
+        return self._append_learner_event(
+            "ctxread",
+            split=split,
+            valid=valid,
+            episode_id=str(episode_id),
+            turn_index=str(turn_index),
+            encoded_ranks_digest=encoded_ranks_digest,
+            grown_version=str(grown_version),
+        )
+
+    def _append_learner_event(self, kind, split="train", valid="1", **slots):
+        """The one writer of every learner kind: boot session, the one `_learner_seq`, `r2.v1`."""
         if not self._persist or self._session is None:
             return None
         from snn_data_lake.substrate.home import save_episode
@@ -5247,13 +5272,11 @@ class Brain:
             "stream": "chat",
             "session": session,
             "seq": seq,
-            "source": key,
-            "target": target,
-            "provenance": "authoritative" if kind == "teach" else "self",
             "encoder": "text_features n_in=52",
             "schema": "r2.v1",
-            "valid": "1",
-            "split": "train",
+            "valid": valid,
+            "split": split,
+            **slots,
         }
         try:
             if save_episode(event):
