@@ -135,3 +135,24 @@ def test_s2_the_contract_check_rejects_a_dropping_a_continuing_and_a_truncating_
     assert not _contract_ok(dropping, clean)
     assert not _contract_ok(continuing, torn)
     assert not _contract_ok(truncating, torn)
+
+
+def test_lake_index_range_reads_meta_and_tag_delete(tmp_path):
+    # P3 (b): the additive range read the posting rows need (key = token hash + frame offset)
+    from snn_data_lake.substrate.lake_index import LakeIndex
+
+    idx = LakeIndex(tmp_path / "i.db")
+    rows = [(256, f"aa:{o:016x}", "lake", o) for o in (40, 8, 120)] + [
+        (256, "ab:" + "0" * 16, "lake", 7)
+    ]
+    rows += [(1, "aa:" + "0" * 16, "seg", 99)]  # another tag with a colliding key prefix
+    idx.put_batch(rows, watermark=200, meta={"anchor": "x"})
+    assert idx.range_seqs(256, "aa:", "aa;") == [8, 40, 120]  # key order = offset order
+    assert idx.range_seqs(256, "aa:", "aa;", reverse=True) == [120, 40, 8]
+    assert idx.count_range(256, "aa:", "aa;") == 3 and idx.count_range(256, "zz:", "zz;") == 0
+    assert idx.meta("anchor") == "x" and idx.meta("nope") is None and idx.applied_watermark() == 200
+    d = idx.logical_dump_digest()
+    idx.put_batch([], meta={"anchor": "y"})  # the anchor is part of the logical state
+    assert idx.logical_dump_digest() != d
+    idx.delete_tag(256)
+    assert idx.count_range(256, "", "￿") == 0 and idx.get(1, "aa:" + "0" * 16) == ("seg", 99)
