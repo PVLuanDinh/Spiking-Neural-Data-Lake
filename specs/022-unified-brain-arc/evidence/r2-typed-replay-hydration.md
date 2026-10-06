@@ -596,3 +596,29 @@ Amends 2.8 P2 and 2.11 G6 D21. Not Codex-reviewed. Dev seeds 15000-15007 only un
 - **c6 reads** K3 (kill mid-night after k >= 1 learner-affecting ticks) and K4 (kill between the end-of-night event
   and the checkpoint write): the restoring process equals its never-killed twin on every record of 2.2, no
   tolerance, every seed. A red reverts P2 only.
+
+## INCIDENT ADDENDUM 2026-10-06 -- a test of R2's wrote the live lake (owner stop; no data of this arc read)
+
+Not a pre-registration change. Hard rule 2 (never write `C:\Users\vinhl\.snn_data_lake`) was breached by R2's new,
+UNCOMMITTED `tests/test_r2_sleep_redo.py`.
+- **What ran.** The file's two tests K4 and O_nopreevent called `monkeypatch.undo()` mid-test. `undo()` reverts every
+  monkeypatch of the test, including `tests/conftest.py`'s `_hermetic_home` `NORD_HOME` setenv, so the next
+  `make_brain(persist=True)` (the `restored_brain()` helper) opened the DEFAULT home, the live lake. The file was run
+  twice (the red run, then a `-x` green attempt) on 2026-10-06 in the 15:3x-15:4x window; the last write is the lake's
+  mtime 2026-10-06 15:42:17.996. Each such Brain restored from the live lake's old checkpoint and its `close()` flushed
+  a new one.
+- **What was seen.** `brain_lake.bin` 3318607701 -> 3318650467 bytes (+42,766) and mtime 2026-09-27 01:19:19.331684 ->
+  2026-10-06 15:42:17.996148. A read-only scan of the last 120 KB found one new `interaction_learner.json` record,
+  schema `r2.v1`, `"_cursor": null` (a Brain's closing flush), and none of this arc's `sleep`, `ctxread` or digest
+  records. Only the tail was inspected, so a second such flush is not excluded.
+- **How it was noticed.** The K4 test failed on `restored._ixn_restore["checkpoint"] is None` because a checkpoint
+  existed; the live lake has one, no test home had. R2 then compared the lake mtime and stopped.
+- **Why it was not caught earlier.** The earlier R2 tests never call `undo()`; this file was the first, and nothing
+  asserted that `NORD_HOME` was a private home before a persisting Brain was built.
+- **State.** The daemon was stopped and the arm untouched. R2 did not repair, revert or read-write the lake after
+  the stop; the lead verified the size and mtime and ruled an owner stop (no test that builds a Brain until the owner
+  decides).
+- **Fix, tests only, not yet run.** The two `undo()` calls are scoped (`with monkeypatch.context()`), and every Brain
+  in the file is built through `_brain()`, which refuses unless `NORD_HOME` is a conftest tmp home and not the live
+  one. `grep -rn monkeypatch.undo` over tests/test_r2_replay_hydration.py, tests/test_g0c_learner_persists.py and
+  tests/test_r2_sleep_redo.py finds no other call.
