@@ -2377,7 +2377,8 @@ class Brain:
                 # into a store nothing read and nothing kept. An episode that dies with the process
                 # is not a memory, so the durable copy goes where everything else the brain knows
                 # already lives.
-                if self._persist and self._session is not None:  # R1 F3: no boot session, no durable write
+                # R1 F3: no boot session, no durable write
+                if self._persist and self._session is not None:
                     try:
                         from snn_data_lake.substrate.home import save_episode
 
@@ -3590,8 +3591,12 @@ class Brain:
                             "source": "lake",
                         }
         except Exception as exc:  # R1 F4: a failed lake read is a visible refusal, never a "miss"
-            return {"episode": {}, "confidence": 0.0, "source": "refused",
-                    "reason": f"{type(exc).__name__}: {exc}"}
+            return {
+                "episode": {},
+                "confidence": 0.0,
+                "source": "refused",
+                "reason": f"{type(exc).__name__}: {exc}",
+            }
         return {"episode": {}, "confidence": 0.0, "source": "miss"}
 
     # distinct-from: faculties/prefrontal_executive.py -- its neuter() gates the WM rehearsal
