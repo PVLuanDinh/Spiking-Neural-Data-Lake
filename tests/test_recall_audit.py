@@ -139,15 +139,18 @@ def test_tier_attribution_reads_the_deep_counter():
     assert ra.tier_of({"source": "miss", "episode": {}}, deep_calls=1) is None
 
 
-def test_wake_window_expectation_counts_lake_records_not_formed_episodes():
-    # D-c / B5w: the window must mirror the lake -- a duplicate whose save returned False is not
-    # a lake record, so it never enters the expected window
+def test_wake_window_expectation_reads_the_persisted_lake_not_the_writers_claims():
+    # D-c / B5w, cp4 #2: the window must mirror the lake bytes a new process read. A writer that
+    # returns True without persisting makes the save log and the window agree -- and the row FAIL.
     a, b = {"when": "5", "what": "rest"}, {"when": "10", "what": "rest"}
-    boot1 = [(a, True), (b, True)]
-    boot2 = [(a, False), (b, False)]  # byte-identical re-formation (the pre-F3 condition)
-    assert ra.expected_wake_window(boot1, capacity=64) == [a, b]
-    assert ra.expected_wake_window(boot1 + boot2, capacity=64) == [a, b]
-    assert ra.expected_wake_window(boot1, capacity=1) == [b]
+    assert ra.expected_wake_window([a, b], capacity=64) == [a, b]
+    assert ra.expected_wake_window([a, b], capacity=1) == [b]
+    lying = {"saves": [(a, True), (b, True)], "window": [a, b], "capacity": 64}
+    assert ra.wake_boot_row(1, lying, lake=[])["window_equals_lake"] is False  # nothing persisted
+    assert ra.wake_boot_row(1, lying, lake=[a, b])["window_equals_lake"] is True  # the positive
+    over = {"saves": [(a, True), (b, True), (a, False), (b, False)], "window": [a, b, a, b], "capacity": 64}
+    row = ra.wake_boot_row(2, over, lake=[a, b])  # the pre-F3 over-count: 4 window entries, 2 records
+    assert row["window_equals_lake"] is False and row["persisted"] == 2
 
 
 def test_audit_refuses_without_the_shared_guard(monkeypatch):

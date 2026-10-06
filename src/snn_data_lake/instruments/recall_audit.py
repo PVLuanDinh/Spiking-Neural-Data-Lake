@@ -387,10 +387,24 @@ def tier_of(result, deep_calls):
     return None
 
 
-def expected_wake_window(saves, capacity):
-    """B5w: the window must equal the newest `capacity` LAKE records the wake ticks produced --
-    `saves` is the (episode, save_episode returned) log; a False return wrote nothing."""
-    return [dict(ep) for ep, wrote in saves if wrote][-capacity:]
+def _norm(ep):
+    return {str(k): str(v) for k, v in dict(ep).items()}
+
+
+def expected_wake_window(lake_episodes, capacity):
+    """B5w (D-c, cp4 #2): the window must equal the newest `capacity` recallable episodes of the
+    PERSISTED lake, as a new process read them -- never the writer's own return values."""
+    return [_norm(ep) for ep in lake_episodes][-capacity:]
+
+
+def wake_boot_row(boot, res, lake):
+    """One boot's B5w row: `res` is the wake child's report, `lake` the episodes a NEW process read
+    from the lake bytes after that boot closed. `formed` / `written` are the writer's claims
+    (diagnostic only); `persisted` is the lake's count."""
+    want = expected_wake_window(lake, res["capacity"])
+    return {"boot": boot, "formed": len(res["saves"]), "written": sum(w for _e, w in res["saves"]),
+            "persisted": len(lake), "window": len(res["window"]), "expected": len(want),
+            "window_equals_lake": [_norm(e) for e in res["window"]] == want}
 
 
 # ---- cost probes (I3-I5) -------------------------------------------------------------------------
@@ -517,6 +531,13 @@ def _wake_child(spec):
         json.dump({"saves": saves, "window": window, "capacity": cap}, f)
 
 
+def _lake_child(spec):
+    """B5w's reader: a NEW process reads the persisted recallable episodes of the home's lake."""
+    require_isolation()
+    with open(spec["out"], "w", encoding="utf-8") as f:
+        json.dump({"lake": H.load_episodes()}, f)
+
+
 def _spawn(mode, spec, home_dir, timeout):
     spec_path = os.path.join(home_dir, f"{mode}.spec.json")
     with open(spec_path, "w", encoding="utf-8") as f:
@@ -614,15 +635,12 @@ def _wake_arm(seed, base, timeout):
     """B5w on the 1.4 (d) schedule: two boots, the same N wake ticks each, one fresh home."""
     home = os.path.join(base, "wake")
     os.makedirs(home, exist_ok=True)
-    saves, boots = [], []
+    boots = []
     for boot in (1, 2):
         res = _spawn("--wake-child", {"seed": seed, "ticks": B5W_TICKS,
                                       "out": os.path.join(home, f"boot{boot}.json")}, home, timeout)
-        saves += [(ep, wrote) for ep, wrote in res["saves"]]
-        want = expected_wake_window(saves, res["capacity"])
-        boots.append({"boot": boot, "formed": len(res["saves"]),
-                      "written": sum(w for _e, w in res["saves"]), "window": len(res["window"]),
-                      "expected": len(want), "window_equals_lake": res["window"] == want})
+        lake = _spawn("--lake-child", {"out": os.path.join(home, f"lake{boot}.json")}, home, timeout)
+        boots.append(wake_boot_row(boot, res, lake["lake"]))
     return boots
 
 
@@ -651,15 +669,16 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--child", metavar="SPEC")
     p.add_argument("--wake-child", metavar="SPEC")
+    p.add_argument("--lake-child", metavar="SPEC")
     p.add_argument("--r1-audit", action="store_true", help="run the incumbent audit (brains, throwaway homes)")
     p.add_argument("--seeds", default="14000-14003")
     p.add_argument("--size", default="W_c", choices=sorted(SIZES))
     p.add_argument("--out", default=None, help="report JSON path")
     args = p.parse_args(argv)
-    if args.child or args.wake_child:
-        with open(args.child or args.wake_child, encoding="utf-8") as f:
+    if args.child or args.wake_child or args.lake_child:
+        with open(args.child or args.wake_child or args.lake_child, encoding="utf-8") as f:
             spec = json.load(f)
-        (_child if args.child else _wake_child)(spec)
+        (_child if args.child else _wake_child if args.wake_child else _lake_child)(spec)
         return 0
     if not args.r1_audit:
         selfcheck()
