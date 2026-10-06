@@ -103,7 +103,10 @@ class LakeIndex:
     def delete_tag(self, tag: int) -> None:
         with self._db:
             self._db.execute("DELETE FROM records WHERE tag=?", (tag,))
-            self._db.execute("DELETE FROM meta")
+
+    def delete_meta(self, *keys: str) -> None:
+        with self._db:
+            self._db.executemany("DELETE FROM meta WHERE k=?", [(k,) for k in keys])
 
     def range_seqs(self, tag: int, lo: str, hi: str, *, reverse: bool = False) -> list:
         order = "DESC" if reverse else "ASC"

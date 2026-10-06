@@ -155,6 +155,9 @@ def test_lake_index_range_reads_meta_and_tag_delete(tmp_path):
     idx.put_batch([], meta={"anchor": "y"})  # the anchor is part of the logical state
     assert idx.logical_dump_digest() != d
     idx.delete_tag(256)
+    assert idx.meta("anchor") == "y"  # rows only: meta belongs to whoever wrote it
+    idx.delete_meta("anchor")
+    assert idx.meta("anchor") is None and idx.applied_watermark() == 200
     assert idx.count_range(256, "", "￿") == 0 and idx.get(1, "aa:" + "0" * 16) == ("seg", 99)
 
 
@@ -292,9 +295,7 @@ def test_learner_events_advance_the_watermark_but_are_never_indexed(tmp_path):
     ix = _ei(tmp_path, log)
     ix.sync()
     assert ix.recall({"source": "k"})["source"] == "miss"  # not a lived episode
-    assert ix.idx.applied_watermark() == len(
-        open(path, "rb").read()
-    )  # but its frame was folded past
+    assert ix._wm() == len(open(path, "rb").read())  # but its frame was folded past
 
 
 def test_s5_a_compaction_is_detected_and_the_index_rebuilds(tmp_path):
@@ -332,7 +333,7 @@ def test_s5_a_truncated_lake_also_rebuilds(tmp_path):
     assert (
         ix.recall({"when": "9"})["source"] == "miss"
     )  # rebuilt over what remains, no stale answer
-    assert ix.idx.applied_watermark() <= 60
+    assert ix._wm() <= 60
 
 
 def test_s6_a_read_failure_refuses_visibly_never_a_miss(tmp_path, monkeypatch):

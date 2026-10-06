@@ -39,8 +39,8 @@ def _bounds(tok):
     return f"{tok}:", f"{tok};"  # ';' sorts right after ':' -- every offset of this token
 
 
-def _anchor(last):
-    return {"anchor_off": last[0], "anchor_sha": last[1]}
+def _anchor(last, end):
+    return {"ep_watermark": end, "ep_anchor_off": last[0], "ep_anchor_sha": last[1]}
 
 
 def decode(payload):
@@ -73,18 +73,27 @@ class EpisodeIndex:
         compaction (`BinLog.rewrite`, `KnowledgeLog.consolidate`) or a truncation moves or removes it;
         `BinLog.stale()` cannot see a same-size rewrite. Limit, stated: only the LAST folded frame is
         checked, so a rewrite that leaves that exact payload at that exact offset passes."""
-        wm = self.idx.applied_watermark()
+        wm = self._wm()
         if wm == 0:
             return True
-        off, sha = self.idx.meta("anchor_off"), self.idx.meta("anchor_sha")
+        off, sha = self.idx.meta("ep_anchor_off"), self.idx.meta("ep_anchor_sha")
         if off is None or sha is None:
             return False
         payload = self.log.read_at(int(off))
         return payload is not None and hashlib.sha256(payload).hexdigest() == sha
 
+    def _wm(self):
+        """This index's own progress: the byte offset after the last folded frame. NOT
+        `applied_watermark` -- the pointer-row builder (gates/lake_rebuild_gate) owns that one."""
+        return int(self.idx.meta("ep_watermark") or 0)
+
+    def _reset(self):
+        self.idx.delete_tag(TAG)
+        self.idx.delete_meta("ep_watermark", "ep_anchor_off", "ep_anchor_sha")
+
     def rebuild(self):
         """Drop every row and fold the whole lake again (the cold path; also the compaction answer)."""
-        self.idx.delete_tag(TAG)
+        self._reset()
         return self.sync()
 
     # -- the tail fold (S3): fold the records after the watermark, advancing it in the same transaction
@@ -92,8 +101,8 @@ class EpisodeIndex:
         """Fold every complete frame after the applied watermark; returns the records folded. A
         detected compaction rebuilds from the start instead."""
         if not self._anchor_ok():
-            self.idx.delete_tag(TAG)
-        wm = self.idx.applied_watermark()
+            self._reset()
+        wm = self._wm()
         start = wm if wm > 0 else None
         rows, folded, end, last = [], 0, wm, None
         for offset, payload in self.log.replay_located(start=start):
@@ -104,10 +113,10 @@ class EpisodeIndex:
                 rows += [(TAG, _key(_tok(k, v), offset), _CONTAINER, offset) for k, v in ep.items()]
             folded += 1
             if folded % _BATCH == 0:
-                self.idx.put_batch(rows, watermark=end, meta=_anchor(last))
+                self.idx.put_batch(rows, meta=_anchor(last, end))
                 rows = []
         if last is not None:
-            self.idx.put_batch(rows, watermark=end, meta=_anchor(last))
+            self.idx.put_batch(rows, meta=_anchor(last, end))
         return folded
 
     # -- the query (S4): candidates from postings, every answer verified against the lake's bytes
