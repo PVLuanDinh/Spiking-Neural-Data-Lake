@@ -564,3 +564,35 @@ Amends 2.1 and 2.12 (ruling 18, Codex 14). Not Codex-reviewed.
 - Reader refusals added: a non-decimal slot or a malformed digest is `bad_identity`; a missing slot, heldout, and invalid keep their reasons. A swapped `turn_index` or a dropped row is G3's `reconstruct_state` red, not a per-event refusal.
 - Until G3's `reconstruct_state` test lands, memory-unit deposits stay excluded from redo eligibility and counted (ruling 18 stands).
 - The extra immortal row per stepped turn joins the B13 claim-with-a-check: the measured B/turn is reported at the first daemon restart.
+
+## DATED PRE-DATA AMENDMENT 2026-10-06 (P2 build decisions; lead-approved 2026-10-06; no confirmatory or reserve data read)
+
+Amends 2.8 P2 and 2.11 G6 D21. Not Codex-reviewed. Dev seeds 15000-15007 only until the lead's written go.
+- **One in-order redo.** Hydration's redo is ONE pass over the eligible `teach`, `turn` and `sleep` events after the
+  checkpoint cursor, ordered by (session, seq), because a chat turn can land between two sleep ticks (`respond` and
+  `tick` are separate public methods; no lock). A `sleep` event dispatches to the brain's `_sleep_learner_step` with the
+  event sink suppressed: no clock tick, no new event, no extra RNG draw beyond the step's own.
+- **The `sleep` event** is appended AFTER a learner-affecting sleep tick's replay, structural pass and relax, only when
+  the brain persists and has a boot session. Slots: the identity slots, `sleep_id` (`<session>-n<night>`), `night`,
+  `tick` (the boot's `_sleep_ticks` at that tick), `stage_index` 0, `stage_name` `night`, `presentations_spent`, `drawn`
+  (the replayed event ids, comma-joined), `rng_digest`, `weights_digest` (sha256 of the learner's encoded state tree:
+  weights, stack, replay counts, cursor), `rewirer_digest`, `pending` (empty until G6) and `applied_mask_digest`.
+  It shares `Brain._session` and the one `_learner_seq`, and advances the learner's cursor so the next checkpoint
+  covers the night.
+- **Redo key** `(sleep_id, tick)`: a tick with an event is re-executed once, a tick without one is not. A duplicate is
+  refused by the reader (`duplicate_id`), an out-of-order one by `seq_regression`.
+- **Verification and atomicity.** Each re-executed tick's three digests must equal its event's. A mismatch stops the
+  redo, restores the learner and the rewirer to their state before the first re-executed sleep event (the checkpoint
+  plus the day's events), and is reported in `_ixn_restore` (`sleep_refused`); nothing is half-applied.
+- **`applied_mask_digest`** is a slot now, the sentinel `none` while no mask producer exists (the reader treats an
+  empty slot as `missing_slot`). Lead ruling: the check that compares it with `mask_digest(prepared_row)` and its
+  `O_mask` red are NOT shipped here, because a check whose only live input is the sentinel would be dormant (P3).
+  They land in the same arc as G6's P4 producer (`sleep_mask_prepared`), written by R2 in `learner_events.py` once G6's
+  producer commit exists. Debt row: "R2+G6: applied_mask check lands with G6 P4" (the lead records it on the board).
+- **Reds, constructed and red first:** `O_sleepskip`, `O_cursor` (K4), `O_digest` (atomic), `O_order`, `O_dup`,
+  `O_interleave`, `O_nopreevent` (a kill after the replay and before the event leaves that tick un-redone).
+- **Cost, a claim with a check (B13).** One more immortal row per learner-affecting sleep tick; the commit that lands the
+  writer states the measured rows/night and B/night on a dev seed, and the lead re-pins `lake_append_baseline.json`.
+- **c6 reads** K3 (kill mid-night after k >= 1 learner-affecting ticks) and K4 (kill between the end-of-night event
+  and the checkpoint write): the restoring process equals its never-killed twin on every record of 2.2, no
+  tolerance, every seed. A red reverts P2 only.
