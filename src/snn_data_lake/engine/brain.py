@@ -2377,10 +2377,14 @@ class Brain:
                 # into a store nothing read and nothing kept. An episode that dies with the process
                 # is not a memory, so the durable copy goes where everything else the brain knows
                 # already lives.
-                if self._persist:
+                if self._persist and self._session is not None:  # R1 F3: no boot session, no durable write
                     try:
                         from snn_data_lake.substrate.home import save_episode
 
+                        # F3: the BOOT SESSION is a slot of the durable episode, so boot 2's
+                        # `when = _wake_ticks` episodes are not byte-identical to boot 1's and BinLog
+                        # dedup keeps them (the working copy `_ep` above is unchanged).
+                        _ep = dict(_ep, session=str(self._session))
                         # T057: the recall window tracks what this brain WRITES TO THE LAKE
                         # (lake provenance only -- an unpersisted episode never enters it, and
                         # neither does one the lake REFUSED as a duplicate: R1 F2),
