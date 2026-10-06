@@ -569,6 +569,33 @@ stated arithmetic on them; every projection is marked.
   not grow with the lake; the in-RAM posting array is built only if the design measurement shows the posting-range query
   misses B6's p95 <= 25 ms. This amends nothing in 2.4-2.5; it records which variant is built first and why.
 
+### 2.20 Dated amendment 2026-10-06 (pre-data; the successor's build choices and the cost harness's unregistered details)
+
+Additive; no line above is changed. Nothing on 14100-14107 or 14901-14903 has been run; the only successor data in hand
+is a dev smoke on 14000 (W_c, exposed: B1 B2 B5 true, index build ~0.1 s) and a harness smoke at fixture scale
+(`W_cost_smoke`, labelled not a measurement). Choices the frozen text left open, fixed here BEFORE any measurement:
+- **B2 is read on the successor DEEP tier alone** (the `successor_deep` arm: working and window neutered, then the index),
+  against the `scan_only` arm, per cue on C3-C6 by returned-episode identity. In the full chain (`successor` arm) a window
+  answer legitimately differs from the scan's newest-first pick (C5 is ambiguous), so B1 and B5 read the full chain and B2
+  reads the deep tier, matching 2.4's wording ("the successor deep tier returns EXACTLY the fixed scan's episode").
+- **B4's eight faults** are tested at fixture scale on a NEW instance over the damaged state (each answer equals the lake's
+  own scan answer, or `source="refused"`): index truncated, garbled, wrong-offset rows, one episode's rows deleted,
+  watermark ahead of the lake, lake appended behind, lake rewritten by `BinLog.rewrite`, torn lake tail. Defences added
+  to meet them: a row must agree with its own key (else refuse), the posting-row count is checked once per process (a
+  mismatch rebuilds), progress ahead of the lake counts as a stale anchor (rebuild), the index file opens lazily so a
+  damaged file refuses inside `recall`. Stated limit: compaction is detected on the LAST folded frame only.
+- **The design measurement (14901-14903, W_real)**: cost cues are 40 per class over C3, C4, C7 and C6 (20 novel + 20
+  None-trap), 160 cues; ONE child process; each cue is asked of the incumbent deep path (working and window neutered) and
+  of the successor in alternating order (the pair order flips every cue and every round), 2 rounds; per-call traced peak
+  over 40 sampled cues (successor only); the B7 spin witness before and after the child. **Standing RAM** = the process
+  working-set (RSS) delta across building and re-opening the index (psutil), divided by the recallable episodes, a coarse
+  upper bound that includes sqlite's page cache. **make_brain delta** is read as the warm re-open of the persisted index
+  (a fold of nothing); the COLD build is reported beside it, never folded into the bar (it is paid once per lake, or once
+  per compaction). The scale bar needs W_live and belongs to the deciding run. The harness writes the lake in bulk
+  (`BinLog.extend`, one fsync per 5,000 records, byte-identical to `save_episode`'s framing) and deletes it per seed.
+- A design measurement does not decide ADOPT; it reads the posting-range query's latency against B6 and decides whether
+  the in-RAM variant is built (2.19).
+
 ## 3. Debate log
 
 | # | partner | challenge / question | answer | resolution |
