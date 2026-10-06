@@ -39,3 +39,13 @@ def test_f1_a_missing_slot_never_matches_the_string_none(lake_brain):
     # the positive: the same nonresident episode IS recalled by a cue it can satisfy
     hit = lake_brain.recall_episode_durable({"when": "u1"}, min_conf=1.0)
     assert hit["source"] == "lake" and hit["episode"] == ODD[1], hit
+
+
+def test_f1_the_subcue_test_is_presence_checked():
+    # the same shape in LakeRecall._is_subcue (it gates the calibration null's rejection sampling)
+    lr = LR.LakeRecall(episodes=[ODD[1], EPS[0]], seed=0)
+    lr.attach([ODD[1], EPS[0]])  # attached mode builds its episode cache here
+    assert not lr._is_subcue({"when": "u1", "affect": "None"})
+    assert lr._is_subcue({"when": "u1"})
+    assert LR.is_subcue({"when": "u1"}, ODD[1]) and not LR.is_subcue({"affect": "None"}, ODD[1])
+    assert not LR.is_subcue({}, ODD[1])  # an empty cue addresses nothing
