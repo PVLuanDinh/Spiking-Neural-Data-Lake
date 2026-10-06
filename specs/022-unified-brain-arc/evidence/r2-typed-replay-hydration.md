@@ -554,3 +554,13 @@ Not Codex-reviewed.
 - Added R2-c5 check: within one boot, a learner event, then an autobiographical episode, then a learner event all
   carry the same session, and boot 2's session is strictly greater. Red: the arm in which each writer calls
   `next_session()` per write; it splits the boot across sessions and must fire.
+
+## DATED PRE-DATA AMENDMENT 2026-10-06 (with G3; no confirmatory or reserve data read)
+
+Amends 2.1 and 2.12 (ruling 18, Codex 14). Not Codex-reviewed.
+- A fifth learner kind, `ctxread`, joins `LEARNER_EVENT_KINDS` and `KIND_SPECS`: the context-read journal of G3's state-branch amendment (`g3-growth-loop.md`, claude/g3 98d92203, conditions accepted at 21ca1bc7). One row per stepped turn of a live memory unit, written BEFORE the step.
+- Slots: the identity slots plus `episode_id`, `turn_index`, `grown_version` (ASCII decimals), `encoded_ranks_digest` (lowercase sha256 hex, the one token slot) and `encoder` (`text_features n_in=52`). The row inherits `split` and `valid` from the turn it journals; a heldout turn's row is heldout.
+- It is written through `Brain._record_ctxread`, which shares the boot session and the one `_learner_seq` with teach/turn. G3 calls the sink and never writes the lake. The teach/turn reader never returns it; R1's recall excludes it through `LEARNER_EVENT_KINDS`.
+- Reader refusals added: a non-decimal slot or a malformed digest is `bad_identity`; a missing slot, heldout, and invalid keep their reasons. A swapped `turn_index` or a dropped row is G3's `reconstruct_state` red, not a per-event refusal.
+- Until G3's `reconstruct_state` test lands, memory-unit deposits stay excluded from redo eligibility and counted (ruling 18 stands).
+- The extra immortal row per stepped turn joins the B13 claim-with-a-check: the measured B/turn is reported at the first daemon restart.
