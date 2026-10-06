@@ -306,6 +306,8 @@ REGIONS = {
         # specs/022 G6 (T114) part (a): the live sleep-pruner census + per-pruner neuter-A/B (R0-R4, E)
         "sleep_pruner_census",
         "snn_mnist_stdp_genn",
+        # specs/022 G6 (T114) part (e): the staged sleep-bout runner (R3's run_bout), participation census, fabrication guard
+        "staged_sleep_bout",
         # specs/022 W3: the world-red instrument -- two-chain liveness at 4dp, category entropy, the derived refit gap (P8 #9)
         "world_red_probe",
     ],
