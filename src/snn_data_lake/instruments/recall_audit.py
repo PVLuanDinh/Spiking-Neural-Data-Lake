@@ -79,6 +79,11 @@ class LiveHomeWritten(RuntimeError):
     """The live home's stamp (size, mtime per file) changed during a run (I7, cp4 #8)."""
 
 
+class ControlFailed(RuntimeError):
+    """A registered instrument control (I1 / I2 / I6) failed: no incumbent finding may be published
+    (2.6: a finding is a claim about the incumbent only after I1 and I2 passed)."""
+
+
 class ScopeMismatch(AssertionError):
     """The generator's recallability label disagrees with home's predicate (2.3)."""
 
@@ -458,15 +463,73 @@ def load_verdict(before, after, tol=LOAD_TOLERANCE):
     return "VOID" if abs(after - before) > tol * before else "OK"
 
 
+# ---- instrument controls I1 / I2 / I6 (2.7; required before any finding is published) ------------
+TRAP_FREE = ("C1", "C2", "C3", "C4", "C7")  # classes whose every present cue the oracle can answer
+
+
+def i1_check(oracle_rows):
+    """I1: on the trap-free classes the scan-only chain and the generator-side oracle AGREE -- every
+    present cue is VERIFIED. (The planted-wrong-FALSE red lives in `selfcheck` / the tests.)"""
+    rows = [r for r in oracle_rows if _base_class(r.cue.cls) in TRAP_FREE]
+    return bool(rows) and all(r.outcome == "VERIFIED" for r in rows)
+
+
+def i2_check(home_dir, deep_attr="load_episodes"):
+    """I2 through the REAL wrappers (`_instrumented`) and the real chain (`Brain.recall_episode_durable`
+    on a stub that carries only the attributes it reads): a resident exact cue attributes `working`, a
+    window-partial one `window`, a nonresident exact cue `deep`. Pointing the wrapper at the wrong
+    attribute (`deep_attr`) must make the deep cue read `window` -- the red."""
+    from types import SimpleNamespace
+
+    from snn_data_lake.engine.brain import Brain
+
+    require_isolation()
+    eps = [{"who": "self", "what": a, "where": f"cell{i}", "when": str(5 * (i + 1)), "affect": "calm"}
+           for i, a in enumerate(ACTIONS[:4])]
+    prev = os.environ.get("NORD_HOME")
+    os.makedirs(home_dir, exist_ok=True)
+    os.environ["NORD_HOME"] = home_dir
+    try:
+        H.assert_not_live_home(home_dir)
+        H.save_episode(eps[3])  # on the lake only
+        got = {}
+        for want, window, held in (("working", [], eps[0]), ("window", eps[:3], None), ("deep", [], None)):
+            cons = SimpleNamespace(recall_episode=lambda cue, min_conf=0.5, h=held:
+                                   {"episode": h, "confidence": 1.0} if h else {})
+            stub = SimpleNamespace(_episode_consolidator=cons, _episode_window=list(window),
+                                   _lake_recall=None, _seed=0)
+            cue = dict(eps[0] if want != "deep" else eps[3])
+            with _instrumented(stub, "incumbent", deep_attr) as calls:
+                res = Brain.recall_episode_durable(stub, cue, min_conf=0.5)
+            got[want] = tier_of(res, calls["deep"])
+    finally:
+        if prev is None:
+            os.environ.pop("NORD_HOME", None)
+        else:
+            os.environ["NORD_HOME"] = prev
+    return got == {"working": "working", "window": "window", "deep": "deep"}
+
+
+def i6_check(root, make=None):
+    """I6 on SERIALIZED lake bytes: the same seed writes a byte-identical lake file (and cue list),
+    another seed does not."""
+    make = make or make_workload
+    tiny = dict(n_auto=240, boots=3, n_filler=8, filler_bytes=64, capacity=16, counts=TINY_COUNTS)
+    wls = {k: make(14200 + (k == "other"), **tiny) for k in ("a", "b", "other")}
+    sha = {k: write_lake(wl, os.path.join(root, f"i6_{k}", "brain_lake.bin")) for k, wl in wls.items()}
+    cues = {k: [(c.cls, sorted(c.cue.items())) for c in wl.cues] for k, wl in wls.items()}
+    return sha["a"] == sha["b"] and cues["a"] == cues["b"] and sha["a"] != sha["other"]
+
+
 # ---- the child: one arm, one brain, one process --------------------------------------------------
 @contextlib.contextmanager
-def _instrumented(brain, arm):
+def _instrumented(brain, arm, deep_attr="load_episodes"):
     """Install the arm's neuter and the attribution counters AFTER construction (the boot restore
     reads `load_episodes` too and must not be neutered or counted). Restored on exit."""
     from snn_data_lake.substrate import lake_recall as LR
 
     calls = {"deep": 0, "window": 0}
-    orig_load, orig_recall = H.load_episodes, LR.LakeRecall.recall
+    orig_load, orig_recall = getattr(H, deep_attr), LR.LakeRecall.recall
 
     def load(*a, **k):
         calls["deep"] += 1
@@ -476,7 +539,8 @@ def _instrumented(brain, arm):
         calls["window"] += 1
         return orig_recall(self, cue, k=k)
 
-    H.load_episodes, LR.LakeRecall.recall = load, recall
+    setattr(H, deep_attr, load)
+    LR.LakeRecall.recall = recall
     if arm in ("neuter_working", "scan_only"):
         brain._episode_consolidator.recall_episode = lambda cue, min_conf=0.5: {}
     if arm in ("neuter_window", "scan_only"):
@@ -484,7 +548,8 @@ def _instrumented(brain, arm):
     try:
         yield calls
     finally:
-        H.load_episodes, LR.LakeRecall.recall = orig_load, orig_recall
+        setattr(H, deep_attr, orig_load)
+        LR.LakeRecall.recall = orig_recall
 
 
 def _child(spec):
@@ -590,6 +655,9 @@ def _run_seed(seed, root, *, size="W_c", min_conf=1.0, arms=ARMS, timeout=900, w
     B5's restart pair; B5w's two-boot wake arm; the restore census). Paired: every arm reads the
     same lake bytes and the same cue list."""
     root = confine(root)
+    controls = {"I2": i2_check(os.path.join(root, "i2_home")), "I6": i6_check(os.path.join(root, "i6"))}
+    if not all(controls.values()):
+        raise ControlFailed(f"instrument controls failed before any arm ran: {controls}")
     wl = make_workload(seed, **SIZES[size])
     oracle = Oracle(wl.records)
     oracle.assert_scope(_predicate())
@@ -625,6 +693,10 @@ def _run_seed(seed, root, *, size="W_c", min_conf=1.0, arms=ARMS, timeout=900, w
                         "window_equals_oracle": res["window"] == expected,
                         "attractor_equals_oracle": res["attractor"] == expected},
         }
+    controls["I1"] = i1_check(runs["scan_only"]) if "scan_only" in runs else None
+    report["controls"] = controls
+    if controls["I1"] is False:
+        raise ControlFailed(f"I1 failed: the scan-only chain and the oracle disagree on trap-free cues: {report}")
     a, b = runs["incumbent"], runs["incumbent_restart"]
     report["B5_restart_identical"] = restart_identical(a, b)
     if wake:

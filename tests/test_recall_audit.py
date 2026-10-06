@@ -241,3 +241,28 @@ def test_restart_identity_compares_the_returned_episode_not_only_outcome_and_tie
     assert not ra.restart_identical([mk(e1)], [mk(e2)])  # the changed-valid-answer red
     assert not ra.restart_identical([mk(e1)], [])  # never identical on a different cardinality
     assert ra.identity({"source": "miss", "episode": {}}) is None
+
+
+def test_i1_agreement_on_trap_free_classes_fails_on_any_disagreement():
+    # cp4 #5 / I1: scan-only vs the oracle must AGREE on C1-C4/C7; one non-VERIFIED row fails it
+    mk = lambda cls, out: ra.Row(ra.Cue(cls, {}), out, "deep")  # noqa: E731
+    ok = [mk("C3", "VERIFIED"), mk("C7", "VERIFIED"), mk("C6_none", "FALSE")]  # trap rows are not I1's
+    assert ra.i1_check(ok)
+    assert not ra.i1_check(ok + [mk("C4", "FALSE")])
+    assert not ra.i1_check([mk("C6_none", "MISS")])  # no trap-free row at all is not agreement
+
+
+def test_i2_attributes_through_the_real_wrappers_and_the_wrong_attribute_reds(tmp_path, monkeypatch):
+    # cp4 #5 / I2: real `_instrumented` + the real chain; the red wraps `save_episode` instead of the
+    # deep tier's reader, so the deep cue reads 0 deep calls and is mis-attributed `window`
+    monkeypatch.setenv("NORD_HOME", str(tmp_path / "iso"))
+    (tmp_path / "iso").mkdir()
+    assert ra.i2_check(str(tmp_path / "home_ok")) is True
+    assert ra.i2_check(str(tmp_path / "home_red"), deep_attr="save_episode") is False
+
+
+def test_i6_compares_serialized_lake_bytes_and_a_seed_blind_generator_reds(tmp_path):
+    # cp4 #5 / I6: same seed -> byte-identical lake file; the red is a generator that ignores its seed
+    assert ra.i6_check(str(tmp_path / "ok")) is True
+    real = ra.make_workload
+    assert ra.i6_check(str(tmp_path / "blind"), make=lambda seed, **kw: real(14200, **kw)) is False
