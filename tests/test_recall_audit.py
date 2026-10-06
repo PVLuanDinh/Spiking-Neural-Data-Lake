@@ -295,3 +295,13 @@ def test_the_table_keeps_the_outcome_by_tier_association():
     assert t1["C6"]["by_tier"] == {"working": {"FALSE": 1}, "deep": {"MISS": 1}}
     assert t1["C6"]["by_tier"] != t2["C6"]["by_tier"]
     assert t1["C6"]["F"] == t2["C6"]["F"] and t1["C6"]["tiers"] == t2["C6"]["tiers"]  # the old table
+
+
+def test_actor_distribution_is_the_registered_p_self_point_nine():
+    # cp4 #14: frozen 2.2 says P(self) = 0.9; uniform choice over a 9-of-11 list gave 0.818
+    import random
+
+    rng = random.Random(14200)
+    who = [ra._episode(rng, i)["who"] for i in range(20000)]
+    assert abs(who.count("self") / len(who) - 0.9) < 0.01
+    assert {"owner", "arm"} <= set(who)

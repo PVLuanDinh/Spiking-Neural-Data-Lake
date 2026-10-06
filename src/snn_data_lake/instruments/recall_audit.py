@@ -45,7 +45,8 @@ from pathlib import Path
 from snn_data_lake.substrate import home as H
 
 # ---- the frozen workload shape (2.2) ------------------------------------------------------------
-WHO = ["self"] * 9 + ["owner", "arm"]  # who = self with p ~ .9 (rounded to 9 of 11)
+P_SELF = 0.9  # 2.2: who = self with p .9, else owner / arm uniformly (cp4 #14: 9-of-11 was p .818)
+OTHER_WHO = ["owner", "arm"]
 ACTIONS = ["rest", "reach", "grasp", "look", "wave", "push", "pull", "speak"]
 PLACES = [f"cell{i}" for i in range(10)]
 AFFECT = ["calm", "joy", "fear", "surprise", "anger"]
@@ -223,7 +224,7 @@ def _base_class(cls):
 
 
 def _episode(rng, when):
-    return {"who": rng.choice(WHO), "what": rng.choice(ACTIONS), "where": rng.choice(PLACES),
+    return {"who": "self" if rng.random() < P_SELF else rng.choice(OTHER_WHO), "what": rng.choice(ACTIONS), "where": rng.choice(PLACES),
             "when": str(when), "affect": rng.choice(AFFECT)}
 
 
