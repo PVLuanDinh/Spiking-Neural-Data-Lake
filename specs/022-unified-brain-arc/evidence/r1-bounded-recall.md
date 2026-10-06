@@ -534,6 +534,14 @@ Additive; no line above is changed. Nothing on 14100-14107 or any reserved seed 
   class for the incumbent and scan-only, B5 identical, restore 64/64, B5w persisted = window on both boots (10, 20); at 0.5
   the window tier answers FALSE on C3 183/200, C4 175/200, C5 80/200, C6 56/200, C7 45/50 (reported, untouched).
 
+- **R2's refutation pass on F1-F4/F3b (2026-10-06, read-only, no BREAK of F1-F4), folded.** (1) The deep tier answered a
+  provenance-only cue at confidence 1.0 while `recall()` returned []: 1c7e0f07 makes `is_subcue` refuse an empty or
+  provenance-only cue (session still must AGREE beside content). (2) STATED, not changed: "the session slot is not recall
+  evidence" holds for `confidence` only -- `margin` / `retrieval` still encode the whole cue and calibrate on `len(cue)`,
+  and the null's slot census includes `session`; margins before/after F3b were NOT measured and no claim is made that they
+  are unchanged; the min_conf gate reads only confidence. (3) The durable copy is now `_durable`, so the working `_ep` is
+  never stamped (no behaviour change). R2 did not reproduce the 96/1 test count.
+
 ## 3. Debate log
 
 | # | partner | challenge / question | answer | resolution |
