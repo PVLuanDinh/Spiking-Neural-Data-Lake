@@ -73,6 +73,49 @@ SIZES = {
     "W_c": dict(
         n_auto=4000, boots=3, n_filler=2000, filler_bytes=4096, capacity=64, counts=DEFAULT_COUNTS
     ),
+    # 1.4 (e): 121,000 foreign 4,200 B records + 50,000 live-shaped episodes = ~513 MB; the cost arms
+    # ask 40 cues per class over four classes (C3, C4, C6 = novel + None-trap, C7)
+    "W_real": dict(
+        n_auto=50000,
+        boots=3,
+        n_filler=121000,
+        filler_bytes=4200,
+        capacity=64,
+        counts={
+            "C1": 0,
+            "C2": 0,
+            "C3": 40,
+            "C4": 40,
+            "C5": 0,
+            "C6_novel": 20,
+            "C6_none": 20,
+            "C6_ghost": 0,
+            "C6_extra": 0,
+            "C7": 40,
+            "C8": 0,
+        },
+    ),
+    # the harness's own smoke at fixture scale (NOT a measurement of anything): same shape, ~15 MB
+    "W_cost_smoke": dict(
+        n_auto=3000,
+        boots=3,
+        n_filler=1500,
+        filler_bytes=4200,
+        capacity=64,
+        counts={
+            "C1": 0,
+            "C2": 0,
+            "C3": 40,
+            "C4": 40,
+            "C5": 0,
+            "C6_novel": 20,
+            "C6_none": 20,
+            "C6_ghost": 0,
+            "C6_extra": 0,
+            "C7": 40,
+            "C8": 0,
+        },
+    ),
 }
 N_NONE_TRAP_EPISODES = 20
 N_TEACH = 10
@@ -413,14 +456,21 @@ def workload_digest(wl):
 
 
 def write_lake(wl, lake_path):
-    """Write the record stream through the incumbent WRITERS (save_episode; the shared BinLog for the
-    foreign filler). Returns the lake file's sha256 -- the watermark's identity."""
+    """Write the record stream through the incumbent record framing (`_T_EPISODE + pack_episode`, the bytes
+    `save_episode` appends; foreign filler as raw blobs) into the shared BinLog. The workload exists before
+    the write, so it goes in bulk chunks with ONE fsync each (`BinLog.extend`: safe for a bulk import, the
+    durability paragraph of its docstring). Returns the lake file's sha256 -- the watermark's identity."""
+    from snn_data_lake.substrate.binlog import pack_episode
+
     os.makedirs(os.path.dirname(lake_path), exist_ok=True)
+    log, chunk = H._log(lake_path), []
     for r in wl.records:
-        if r.episode is not None:
-            H.save_episode(r.episode, path=lake_path)
-        else:
-            H._log(lake_path).append(r.blob)
+        chunk.append(H._T_EPISODE + pack_episode(r.episode) if r.episode is not None else r.blob)
+        if len(chunk) >= 5000:
+            log.extend(chunk)
+            chunk = []
+    if chunk:
+        log.extend(chunk)
     with open(lake_path, "rb") as f:
         return hashlib.sha256(f.read()).hexdigest()
 
@@ -760,6 +810,145 @@ def _lake_child(spec):
         json.dump({"lake": H.load_episodes()}, f)
 
 
+COST_ROUNDS = 2
+COST_MIN_FREE_BYTES = (
+    15 << 30
+)  # 2.10: the preflight refuses to start below 15 GB free on the target drive
+
+
+def _pcts(xs):
+    xs = sorted(xs)
+    return {
+        "n": len(xs),
+        "p50": xs[len(xs) // 2],
+        "p95": xs[min(len(xs) - 1, int(0.95 * len(xs)))],
+        "max": xs[-1],
+    }
+
+
+def _cost_child(spec):
+    """B6 at scale, ONE process, ABAB interleaved (2.4): the incumbent deep path (working and window
+    neutered, so every call is the whole-lake scan) and the successor deep path ask the SAME cues in
+    alternating order; plus boot cost, standing RAM, per-call traced peak and an A == B check."""
+    require_isolation()
+    import psutil
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate.episode_index import EpisodeIndex
+
+    with open(spec["cues"], encoding="utf-8") as f:
+        cues = json.load(f)
+    proc = psutil.Process()
+    w0 = spin_witness()
+    brain, boot_s = time_call(lambda: make_brain(seed=spec["seed"], persist=True))
+    db = os.path.join(H.home(), "lake_index.db")
+    rss_a = proc.memory_info().rss
+    ix = EpisodeIndex(H._log(), db)
+    _, cold_s = time_call(ix.sync)
+    ix.close()
+    ix = EpisodeIndex(H._log(), db)
+    _, warm_s = time_call(ix.sync)  # a restart over the persisted index: the fold finds nothing
+    rss_b = proc.memory_info().rss
+    index_bytes = sum(
+        os.path.getsize(os.path.join(H.home(), n))
+        for n in os.listdir(H.home())
+        if n.startswith("lake_index.db")
+    )
+    out = {
+        "boot_s": boot_s,
+        "index_cold_build_s": cold_s,
+        "index_warm_open_s": warm_s,
+        "index_bytes": index_bytes,
+        "rss_delta_index_bytes": rss_b - rss_a,
+        "scan": {},
+        "succ": {},
+        "mismatch": 0,
+        "rounds": COST_ROUNDS,
+    }
+    with _instrumented(brain, "scan_only"):
+        for rep in range(COST_ROUNDS):
+            for i, c in enumerate(cues):
+                ask = {
+                    "scan": lambda c=c: brain.recall_episode_durable(c["cue"], min_conf=1.0),
+                    "succ": lambda c=c: ix.recall(c["cue"]),
+                }
+                names = ("scan", "succ") if (i + rep) % 2 == 0 else ("succ", "scan")
+                got = {}
+                for name in names:
+                    got[name], dt = time_call(ask[name])
+                    out[name].setdefault(_base_class(c["cls"]), []).append(dt * 1e3)
+                if identity(got["scan"]) != identity(got["succ"]):
+                    out["mismatch"] += 1
+        sample = cues[:: max(1, len(cues) // 40)]
+        peaks = [traced_peak(lambda c=c: ix.recall(c["cue"]))[1] for c in sample]
+    out["succ_peak_bytes"] = max(peaks)
+    out["load"] = load_verdict(w0, spin_witness())
+    ix.close()
+    with open(spec["out"], "w", encoding="utf-8") as f:
+        json.dump(out, f)
+
+
+def cost_run(seed, parent, *, size="W_real", timeout=3600):
+    """The design measurement of 2.11 P3 for one seed: write a W_real lake under `parent`'s throwaway
+    home, run the ABAB cost child once, report the B6 bars it can read. HEAVY (a ~500 MB lake, one
+    process, minutes): the lead releases the host first. Refuses below 15 GB free; the live home's
+    stamp is compared before and after."""
+    return _stamped(lambda: _cost_run(seed, parent, size, timeout))
+
+
+def _cost_run(seed, parent, size, timeout):
+    root = confine(parent)
+    free = shutil.disk_usage(root).free
+    if free < COST_MIN_FREE_BYTES:
+        raise RuntimeError(f"preflight: {free >> 30} GB free on {root}; the cost run needs 15 GB")
+    wl = make_workload(seed, **SIZES[size])
+    oracle = Oracle(wl.records)
+    base = os.path.join(root, f"cost{seed}")
+    home = os.path.join(base, "run")
+    os.makedirs(home, exist_ok=True)
+    t0 = time.perf_counter()
+    lake_sha = write_lake(wl, os.path.join(home, "brain_lake.bin"))
+    write_s = time.perf_counter() - t0
+    cues_path = os.path.join(base, "cues.json")
+    with open(cues_path, "w", encoding="utf-8") as f:
+        json.dump([{"cls": c.cls, "cue": c.cue} for c in wl.cues], f)
+    spec = {"seed": seed, "cues": cues_path, "out": os.path.join(home, "cost.json")}
+    res = _spawn("--cost-child", spec, home, timeout)
+    n_ep = len(oracle.recallable())
+    scan_all = [x for v in res["scan"].values() for x in v]
+    succ_all = [x for v in res["succ"].values() for x in v]
+    report = {
+        "seed": seed,
+        "size": size,
+        "lake_sha256": lake_sha,
+        "write_s": write_s,
+        "lake_bytes": os.path.getsize(os.path.join(home, "brain_lake.bin")),
+        "episodes": n_ep,
+        "scan_ms": _pcts(scan_all),
+        "succ_ms": _pcts(succ_all),
+        "scan_ms_by_class": {k: _pcts(v) for k, v in res["scan"].items()},
+        "succ_ms_by_class": {k: _pcts(v) for k, v in res["succ"].items()},
+        "answers_differ": res["mismatch"],
+        "load": res["load"],
+        "boot_s": res["boot_s"],
+        "index": {
+            "cold_build_s": res["index_cold_build_s"],
+            "warm_open_s": res["index_warm_open_s"],
+            "bytes": res["index_bytes"],
+            "rss_delta_bytes": res["rss_delta_index_bytes"],
+        },
+    }
+    report["b6"] = b6_bars(
+        report["succ_ms"]["p95"],
+        report["scan_ms"]["p50"],
+        peak_bytes=res["succ_peak_bytes"],
+        ram_per_episode=res["rss_delta_index_bytes"] / max(1, n_ep),
+        boot_delta_s=res["index_warm_open_s"],
+    )
+    shutil.rmtree(base, ignore_errors=True)  # ~0.5 GB per seed: deleted, as 2.10 says
+    return report
+
+
 def _spawn(mode, spec, home_dir, timeout):
     spec_path = os.path.join(home_dir, f"{mode}.spec.json")
     with open(spec_path, "w", encoding="utf-8") as f:
@@ -781,14 +970,14 @@ def _spawn(mode, spec, home_dir, timeout):
 
 
 # ---- the parent: one seed ------------------------------------------------------------------------
-def run_seed(seed, root, **kw):
-    """`_run_seed` under I7's live-home stamp (the gate's own `_live_home_stamp`, not a second one):
+def _stamped(fn):
+    """Run `fn()` under I7's live-home stamp (the gate's own `_live_home_stamp`, not a second one):
     compared before and after, on the exception path too."""
     from snn_data_lake.gates.move_gate import _live_home_stamp
 
     before = _live_home_stamp()
     try:
-        out = _run_seed(seed, root, **kw)
+        out = fn()
     except BaseException as exc:
         if _live_home_stamp() != before:
             raise LiveHomeWritten("the live home changed during a run that then raised") from exc
@@ -796,6 +985,11 @@ def run_seed(seed, root, **kw):
     if _live_home_stamp() != before:
         raise LiveHomeWritten("the live home changed during the run")
     return out
+
+
+def run_seed(seed, root, **kw):
+    """`_run_seed` under the live-home stamp."""
+    return _stamped(lambda: _run_seed(seed, root, **kw))
 
 
 def _run_seed(seed, root, *, size="W_c", min_conf=1.0, arms=ARMS, timeout=900, wake=True):
@@ -1020,17 +1214,46 @@ def main(argv=None):
     p.add_argument("--child", metavar="SPEC")
     p.add_argument("--wake-child", metavar="SPEC")
     p.add_argument("--lake-child", metavar="SPEC")
+    p.add_argument("--cost-child", metavar="SPEC")
+    p.add_argument("--r1-cost", action="store_true", help="the W_real cost measurement (HEAVY)")
+    p.add_argument(
+        "--parent", default=None, help="directory for the cost run's throwaway home (D:)"
+    )
     p.add_argument(
         "--r1-audit", action="store_true", help="run the incumbent audit (brains, throwaway homes)"
     )
     p.add_argument("--seeds", default="14000-14003")
-    p.add_argument("--size", default="W_c", choices=sorted(SIZES))
+    p.add_argument(
+        "--size", default=None, choices=sorted(SIZES), help="audit default W_c; cost default W_real"
+    )
     p.add_argument("--out", default=None, help="report JSON path")
     args = p.parse_args(argv)
-    if args.child or args.wake_child or args.lake_child:
-        with open(args.child or args.wake_child or args.lake_child, encoding="utf-8") as f:
-            spec = json.load(f)
-        (_child if args.child else _wake_child if args.wake_child else _lake_child)(spec)
+    kids = {
+        "child": _child,
+        "wake_child": _wake_child,
+        "lake_child": _lake_child,
+        "cost_child": _cost_child,
+    }
+    for name, fn in kids.items():
+        if getattr(args, name):
+            with open(getattr(args, name), encoding="utf-8") as f:
+                fn(json.load(f))
+            return 0
+    if args.r1_cost:
+        if not args.parent:
+            raise SystemExit("--r1-cost needs --parent (a directory on D:, never C:)")
+        lo, _, hi = args.seeds.partition("-")
+        os.makedirs(args.parent, exist_ok=True)
+        with H.throwaway_home(parent=args.parent) as root:
+            reports = [
+                cost_run(sd, root, size=args.size or "W_real")
+                for sd in range(int(lo), int(hi or lo) + 1)
+            ]
+        text = json.dumps(reports, indent=1, default=str)
+        if args.out:
+            with open(args.out, "w", encoding="utf-8") as f:
+                f.write(text)
+        print(text)
         return 0
     if not args.r1_audit:
         selfcheck()
@@ -1038,7 +1261,7 @@ def main(argv=None):
     lo, _, hi = args.seeds.partition("-")
     seeds = range(int(lo), int(hi or lo) + 1)
     with H.throwaway_home() as root:
-        reports = [audit_seed(s, root, size=args.size) for s in seeds]
+        reports = [audit_seed(s, root, size=args.size or "W_c") for s in seeds]
     text = json.dumps(reports, indent=1, default=str)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:

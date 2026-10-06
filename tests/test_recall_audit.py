@@ -6,6 +6,7 @@ No test here builds a Brain or touches a lake: the brain-touching arms run only 
 module's `--r1-audit` entry, in child processes under the shared live-home guard.
 """
 
+import os
 import time
 
 import pytest
@@ -403,3 +404,26 @@ def test_s8_the_cost_bar_is_reachable_and_an_index_bypass_fails_it():
         None,
         False,
     )  # None = unmeasured
+
+
+def test_the_cost_run_refuses_below_15_gb_free_before_writing_anything(tmp_path, monkeypatch):
+    # 2.10: the preflight refuses to start below 15 GB free; nothing is generated or written first
+    import collections
+
+    usage = collections.namedtuple("usage", "total used free")
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    monkeypatch.setattr(ra.shutil, "disk_usage", lambda p: usage(100 << 30, 90 << 30, 10 << 30))
+    made, before = [], sorted(os.listdir(tmp_path))
+    monkeypatch.setattr(ra, "make_workload", lambda *a, **k: made.append(1))
+    with pytest.raises(RuntimeError, match="15 GB"):
+        ra._cost_run(14900, str(tmp_path), "W_real", 60)
+    assert made == [] and sorted(os.listdir(tmp_path)) == before
+
+
+def test_the_w_real_workload_has_the_registered_shape():
+    # 1.4 (e): 121,000 foreign 4,200 B records + 50,000 live-shaped episodes (~513 MB); 40 cues x 4
+    w = ra.SIZES["W_real"]
+    assert (w["n_auto"], w["n_filler"], w["filler_bytes"]) == (50000, 121000, 4200)
+    c = w["counts"]
+    assert c["C3"] == c["C4"] == c["C7"] == 40 and c["C6_novel"] + c["C6_none"] == 40
+    assert 50000 * 0 + 121000 * 4200 > 500_000_000  # the filler alone is ~508 MB
