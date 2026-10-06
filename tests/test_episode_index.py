@@ -333,3 +333,29 @@ def test_s5_a_truncated_lake_also_rebuilds(tmp_path):
         ix.recall({"when": "9"})["source"] == "miss"
     )  # rebuilt over what remains, no stale answer
     assert ix.idx.applied_watermark() <= 60
+
+
+def test_s6_a_read_failure_refuses_visibly_never_a_miss(tmp_path, monkeypatch):
+    from snn_data_lake.substrate import episode_index as E
+
+    log, path = _lake(tmp_path, _eps(10))
+    ix = _ei(tmp_path, log)
+    ix.sync()
+
+    def boom(*a, **k):
+        raise OSError("planted sqlite failure")
+
+    monkeypatch.setattr(ix.idx, "range_seqs", boom)
+    got = ix.recall({"when": "3"})
+    assert got["source"] == "refused" and "planted sqlite failure" in got["reason"]
+
+    class Quiet(E.EpisodeIndex):  # the red: a variant that answers miss on an error is caught
+        def recall(self, cue):
+            try:
+                return super()._recall(cue)
+            except Exception:  # noqa: BLE001
+                return {"episode": {}, "confidence": 0.0, "source": "miss"}
+
+    quiet = Quiet(log, tmp_path / "q.db")
+    monkeypatch.setattr(quiet.idx, "range_seqs", boom)
+    assert quiet.recall({"when": "3"})["source"] == "miss"  # exactly the hidden record B4 forbids

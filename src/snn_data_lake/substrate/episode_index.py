@@ -113,7 +113,19 @@ class EpisodeIndex:
     # -- the query (S4): candidates from postings, every answer verified against the lake's bytes
     def recall(self, cue):
         """The newest recallable episode whose slots contain EVERY cue slot (string-equal), like the
-        deep scan: `{"episode", "confidence": 1.0, "source": "lake"}`, or the miss shape."""
+        deep scan: `{"episode", "confidence": 1.0, "source": "lake"}`, or the miss shape. A failure
+        of the index or of the lake read REFUSES visibly (S6) -- never a miss, which would hide a record."""
+        try:
+            return self._recall(cue)
+        except Exception as exc:  # noqa: BLE001 - every failure is a visible refusal
+            return {
+                "episode": {},
+                "confidence": 0.0,
+                "source": "refused",
+                "reason": f"{type(exc).__name__}: {exc}",
+            }
+
+    def _recall(self, cue):
         miss = {"episode": {}, "confidence": 0.0, "source": "miss"}
         if not isinstance(cue, dict) or not cue:
             return miss
