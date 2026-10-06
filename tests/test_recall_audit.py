@@ -350,3 +350,14 @@ def test_bars_b1_b2_b5_each_fire_on_a_constructed_violation():
         bad[cls][key] = val
         assert ra.bars(bad, same, same, True)["B1"] is False
     assert ra.bars(ok_t, same, same, False)["B5"] is False  # a restart that changed an answer
+
+
+def test_s8_the_cost_bar_is_reachable_and_an_index_bypass_fails_it():
+    # S8: the registered B6 latency bar passes for an index-shaped cost and FAILS for a full pass per query
+    scan_p50 = 300.0  # ms: the measured warm incumbent deep path at W_real (1.4 (e))
+    assert ra.b6_bars(succ_p95_ms=0.62, scan_p50_ms=scan_p50)["latency"] is True  # the prototype's p95
+    assert ra.b6_bars(succ_p95_ms=scan_p50, scan_p50_ms=scan_p50)["latency"] is False  # bypassed index
+    assert ra.b6_bars(succ_p95_ms=26.0, scan_p50_ms=5000.0)["latency"] is False  # over the 25 ms ceiling
+    assert ra.b6_bars(succ_p95_ms=10.0, scan_p50_ms=50.0)["latency"] is False  # not 10x under the scan
+    r = ra.b6_bars(0.62, scan_p50, peak_bytes=2 << 20, ram_per_episode=300, scale_ratio=3.0)
+    assert (r["peak"], r["ram"], r["boot"], r["scale"]) == (False, True, None, False)  # None = unmeasured

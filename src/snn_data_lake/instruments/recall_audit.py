@@ -770,6 +770,22 @@ def bars(table, succ_rows, scan_rows, restart_ok):
     return {"B1": b1, "B2": b2, "B5": bool(restart_ok)}
 
 
+def b6_bars(succ_p95_ms, scan_p50_ms, peak_bytes=None, ram_per_episode=None, boot_delta_s=None,
+            scale_ratio=None):
+    """B6 (2.4), the cost bars at W_real on a warm cache; each is True / False, or None when that
+    measurement is not in hand (never silently True): deep-path p95 <= 25 ms AND <= the incumbent deep
+    p50 / 10; per-call traced peak <= 1 MB; standing RAM <= 1 KB per episode; make_brain delta <= +1.0 s;
+    p95(W_live) / p95(W_real) <= 2 for a lake 6.5x larger. A VOID load witness (B7) never reaches here."""
+    ok = lambda v, bound: None if v is None else v <= bound  # noqa: E731
+    return {
+        "latency": succ_p95_ms <= 25.0 and succ_p95_ms <= scan_p50_ms / 10.0,
+        "peak": ok(peak_bytes, 1 << 20),
+        "ram": ok(ram_per_episode, 1024),
+        "boot": ok(boot_delta_s, 1.0),
+        "scale": ok(scale_ratio, 2.0),
+    }
+
+
 def audit_seed(seed, root, *, size="W_c"):
     """The delivered report for one seed (2.4, cp4 #15): the primary reading at the live caller's
     `min_conf=1.0` and, beside it and separately labelled, the 0.5 reading (incumbent arm) over the
