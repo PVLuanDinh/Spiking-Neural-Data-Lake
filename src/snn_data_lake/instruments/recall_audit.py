@@ -351,6 +351,20 @@ class Row:
     outcome: str
     tier: str | None
     seconds: float = 0.0
+    episode: tuple | None = None  # the returned episode's canonical identity (2.4 B5)
+
+
+def identity(result):
+    """The canonical identity of the episode a result returned (None when it returned none)."""
+    ep = result.get("episode") if isinstance(result, dict) else None
+    return episode_key(ep) if isinstance(ep, dict) and ep else None
+
+
+def restart_identical(a, b):
+    """B5 (2.4, cp4 #3): every cue re-asked in a new process gives the same outcome, tier AND
+    returned episode. A different cardinality is never identical."""
+    return len(a) == len(b) and all((x.outcome, x.tier, x.episode) == (y.outcome, y.tier, y.episode)
+                                    for x, y in zip(a, b))
 
 
 def tally(oracle, rows, faulted=False):
@@ -601,7 +615,7 @@ def _run_seed(seed, root, *, size="W_c", min_conf=1.0, arms=ARMS, timeout=900, w
         w1 = spin_witness()
         if res["capacity"] != wl.capacity:
             raise AssertionError(f"brain capacity {res['capacity']} != the workload's {wl.capacity}")
-        rows = [Row(c, oracle.score(c.cue, r["result"]), r["tier"], r["seconds"])
+        rows = [Row(c, oracle.score(c.cue, r["result"]), r["tier"], r["seconds"], identity(r["result"]))
                 for c, r in zip(wl.cues, res["rows"])]
         runs[arm] = rows
         report["arms"][arm] = {
@@ -612,8 +626,7 @@ def _run_seed(seed, root, *, size="W_c", min_conf=1.0, arms=ARMS, timeout=900, w
                         "attractor_equals_oracle": res["attractor"] == expected},
         }
     a, b = runs["incumbent"], runs["incumbent_restart"]
-    report["B5_restart_identical"] = sum(x.outcome == y.outcome and x.tier == y.tier
-                                         for x, y in zip(a, b)) == len(a)
+    report["B5_restart_identical"] = restart_identical(a, b)
     if wake:
         report["B5w"] = _wake_arm(seed, base, timeout)
     return report

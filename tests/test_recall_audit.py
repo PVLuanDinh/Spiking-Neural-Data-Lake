@@ -229,3 +229,15 @@ def test_run_seed_reports_a_live_home_write_even_when_the_run_itself_raises(tmp_
 
     monkeypatch.setattr(ra, "_run_seed", lambda *a, **k: {"ok": 1})  # the positive: no write, no refusal
     assert ra.run_seed(14200, str(_iso)) == {"ok": 1}
+
+
+def test_restart_identity_compares_the_returned_episode_not_only_outcome_and_tier():
+    # cp4 #3: an ambiguous cue may return a DIFFERENT valid episode after a restart; both read
+    # VERIFIED/deep, so outcome+tier equality alone would pass it
+    cue = ra.Cue("C5", {"what": "rest"})
+    e1, e2 = {"what": "rest", "when": "1"}, {"what": "rest", "when": "2"}
+    mk = lambda ep: ra.Row(cue, "VERIFIED", "deep", 0.0, ra.identity({"source": "lake", "episode": ep}))  # noqa: E731
+    assert ra.restart_identical([mk(e1)], [mk(e1)])
+    assert not ra.restart_identical([mk(e1)], [mk(e2)])  # the changed-valid-answer red
+    assert not ra.restart_identical([mk(e1)], [])  # never identical on a different cardinality
+    assert ra.identity({"source": "miss", "episode": {}}) is None
