@@ -214,7 +214,11 @@ def _merge_state(target, saved):
             if fresh is not None and value is not None and type(fresh) is not type(value):
                 raise ValueError("checkpoint value type mismatch")
             if value is None and fresh is not None and hasattr(fresh, "__dict__"):
-                raise ValueError("checkpoint object replaced by null")
+                # A declared lazy cell may return to its saved absence (an R2 sleep rollback to a
+                # snapshot taken before the cell was built; panel M4). Any other object is corrupt.
+                cls = type(fresh)
+                if f"{cls.__module__}.{cls.__qualname__}" not in _G0C_LAZY_ATTRS:
+                    raise ValueError("checkpoint object replaced by null")
             return value
         if type(value) is list:
             if fresh is not None and type(fresh) is not list:

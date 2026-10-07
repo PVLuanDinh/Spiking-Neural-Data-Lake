@@ -458,6 +458,51 @@ def test_a_failing_sleep_redo_rolls_back_the_whole_night(mode, refused):
     assert _walk(lrn) == _walk(ref)
 
 
+def _stacked_learner():
+    from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
+
+    stack = PlasticityRuleStack(n_neurons=len(_IXN_INTENTS), seed=15001)  # as Brain attaches it
+    return ixn.SpikingInteractionLearner(list(_IXN_INTENTS), 52, seed=15001, stack=stack), stack
+
+
+def test_a_rolled_back_night_returns_lazily_built_cells_to_absent():
+    """Panel M4 (2026-10-07): a cell the plasticity stack builds lazily AFTER the snapshot (a
+    response first taught during the night) must go back to absent on rollback; the loader used to
+    refuse it ("checkpoint object replaced by null") in the middle of the restore."""
+    lrn, stack = _stacked_learner()
+    before = _walk(lrn)
+    snap = lrn._snapshot()
+    stack._meta._ensure(3)  # the real lazy builder: a cell the snapshot did not have
+    assert stack._meta._bcm[3] is not None
+    lrn._restore_snapshot(snap)
+    assert stack._meta._bcm[3] is None
+    assert _walk(lrn) == before
+
+
+def test_a_checkpoint_that_nulls_a_non_lazy_object_is_still_refused():
+    """Control for M4's fix: only the declared lazy classes may return to absent. Nulling any other
+    object -- here the BCM meta gate itself -- is still a corrupt checkpoint and is refused."""
+    lrn, _ = _stacked_learner()
+    state = lrn.state_dict()
+
+    def null_meta(node):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                cls = str(value.get("__cls__", "")) if isinstance(value, dict) else ""
+                if cls.endswith("_BCMMetaGate"):
+                    node[key] = None
+                    return True
+                if null_meta(value):
+                    return True
+        if isinstance(node, list):
+            return any(null_meta(v) for v in node)
+        return False
+
+    assert null_meta(state)  # the planted corruption really landed
+    with pytest.raises(ValueError, match="replaced by null"):
+        lrn.load_state_dict(state)
+
+
 def test_allow_instrument_is_refused_through_an_alias_of_the_production_lake(tmp_path, monkeypatch):
     """cp3 #12: a junction (or symlink) alias of the production lake must not bypass the
     allow_instrument refusal. The 'production' lake here is a stand-in under tmp_path; the live lake
