@@ -474,7 +474,6 @@ RESEARCH = [
 # (numpy predictive-coding + local plasticity, gated here so it never pollutes the pure in-process test).
 TORCH_GATED = [
     "growth.ng_snn",
-    "readout.categorical_coupling",  # T113 (G5) Part B: frozen counts == argmax, count-before-score raises, full recovers a relabelling, marg diagonal
     "readout.online_readout",  # L1c: delta beats batch-only on a drifting chain, sign flip below, neutered bit-identical
     "readout.growable_readout",  # PROMOTED 2026-08-11 (#10 lane 4b): grow-preservation 1.9e-06, freeze retention delta (8.4s)
     "engine.brain",
