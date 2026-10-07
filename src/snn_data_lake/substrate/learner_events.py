@@ -16,6 +16,8 @@ authority rebuild); R3 imports it and writes no reader of its own (R2 debate row
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.substrate.learner_events
 """
 
+import hashlib
+import json
 import os
 import re
 from collections import Counter
@@ -60,10 +62,63 @@ KIND_SPECS = {
         + ("episode_id", "turn_index", "encoded_ranks_digest", "grown_version", "encoder"),
         "encoders": frozenset({"text_features n_in=52"}),
     },
+    # P2 (2.8 + the 2026-10-06 amendment): one row at the end of every learner-affecting sleep tick,
+    # carrying digests of the state it left, so a restart can re-execute the tick and verify it.
+    # `pending` and `applied_mask_digest` are sentinels ("none") until G6's producer exists.
+    "sleep": {
+        "slots": _IDENTITY
+        + (
+            "sleep_id",
+            "night",
+            "tick",
+            "stage_index",
+            "stage_name",
+            "presentations_spent",
+            "drawn",
+            "rng_digest",
+            "weights_digest",
+            "rewirer_digest",
+            "pending",
+            "applied_mask_digest",
+            "encoder",
+        ),
+        "encoders": frozenset({"text_features n_in=52"}),
+    },
 }
 
 _CTXREAD_DECIMALS = ("episode_id", "turn_index", "grown_version")
 _SHA256_HEX = re.compile(r"[0-9a-f]{64}")
+
+
+#: the sentinel for a slot that has no value yet (the reader treats an empty slot as `missing_slot`)
+NONE_SLOT = "none"
+
+
+def _sha(value):
+    return hashlib.sha256(
+        json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+#: bookkeeping a restart legitimately changes (re-deposits it counted, turns it refused): not state
+_COUNTERS = ("_redo_count", "_unjournaled_refused")
+
+
+def _state_without_counters(learner):
+    tree = learner.state_dict()["tree"]
+    return {**tree, "attrs": {k: v for k, v in tree["attrs"].items() if k not in _COUNTERS}}
+
+
+def sleep_digests(learner, rewirer):
+    """The three digests a `sleep` event carries (and a redone tick must reproduce): the learner's
+    RNG state, its whole encoded state tree (weights, stack, replay counts, cursor) and the
+    structural rewirer's state (`none` before the first pass). Floats serialize exactly."""
+    return {
+        "rng_digest": _sha(learner.rng.getstate()),
+        "weights_digest": _sha(_state_without_counters(learner)),
+        "rewirer_digest": NONE_SLOT if rewirer is None else _sha(rewirer.state_dict()),
+    }
+
 
 #: Refusal reasons, in the order the reader tests them (one reason per refused event).
 REASONS = (

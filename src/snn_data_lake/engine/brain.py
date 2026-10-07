@@ -42,6 +42,7 @@ Deterministic: per-instance seeding only (no wall-clock, no global RNG). ASCII-o
   PYTHONUTF8=1 PYTHONPATH=src .venv-cu128/Scripts/python.exe -m snn_data_lake.engine.brain
 """
 
+import copy
 import math
 import re
 
@@ -3283,72 +3284,8 @@ class Brain:
             # autonomous drive loop alone (tick() with no conversation) never fills it; the
             # refeed-from-lake restore is named open work in the T058 record, not hidden.
             #
-            # THE COUNTERS ARE PER-TICK OBSERVABLES: reset FIRST, every sleep tick, so a
-            # neutered or silently-failing capability reads 0/None instead of the previous
-            # tick's success standing where evidence belongs (the panel's stale-carry red:
-            # a phase-neutered brain reported replayed=8 from the tick before).
-            self._sleep_replayed = 0
-            self._sleep_consolidate_calls = 0
-            self._plastic_relaxed = 0
-            self._structural_report = None
-            if self._sleep_caps["replay"]:
-                try:  # (a) REPLAY: re-drive recorded wake interactions through the FULL
-                    # learning path -- R-STDP + neuromod + the whole stack sandwich, so the
-                    # Benna-Fusi deposit is REACHED on the sleep tick itself. k is a replay
-                    # DURATION (like replay(steps=60) above), not a behaviour threshold.
-                    # NOT the episode replay 15 lines up: that one reactivates the episodic
-                    # ATTRACTOR; this one re-drives the INTERACTION learner. Same word, two
-                    # adjudicated jobs (the split is recorded at the learner's replay()).
-                    _before = self._plasticity.consolidation_calls()
-                    self._sleep_replayed = self.brain._ixn.replay(k=8)
-                    self._sleep_consolidate_calls = self._plasticity.consolidation_calls() - _before
-                except Exception:
-                    pass
-            if self._sleep_caps["structural"]:
-                try:  # (b) THE STRUCTURAL SLOW CLOCK (T048's module, wired at last): prune
-                    # identity violations, regenerate under budget, MSP-steered by the
-                    # stack's OWN meta theta (the public read that lands with this wire).
-                    # A structural write must also reach the cascade -- adopt_structural
-                    # re-anchors changed slots, else the next relax() would silently erase
-                    # the edit (the T051b-ii measured conflict).
-                    from snn_data_lake.sleep.structural_rewiring import (
-                        StructuralRewiring,
-                    )
-
-                    if self._rewirer is None:
-                        self._rewirer = StructuralRewiring(seed=self._seed)
-                    _rows = [list(_n.w) for _n in self.brain._ixn.neurons]
-                    _prev_rows = [list(_r) for _r in _rows]
-                    self._rewirer.rewire(_rows, activity=self._plasticity.meta_theta())
-                    for _i, _n in enumerate(self.brain._ixn.neurons):
-                        _changed = [
-                            _c
-                            for _c in range(len(_rows[_i]))
-                            if _rows[_i][_c] != _prev_rows[_i][_c]
-                        ]
-                        if _changed:
-                            _n.w = list(_rows[_i])
-                            self._plasticity.adopt_structural(_i, _rows[_i], _changed)
-                    self._structural_report = self._rewirer.report()
-                except ValueError:
-                    self._structural_refusals += 1  # counted, never swallowed (T048's demand)
-                except Exception:
-                    pass
-            if self._sleep_caps["benna_fusi"]:
-                try:  # (c) REST: the deep Benna-Fusi cascade re-asserts traces a conflicting
-                    # burst overwrote. relax() RETURNS the settled weights -- they must be
-                    # written back or the rest phase does nothing. `steps` is a rest DURATION
-                    # (a time-constant, like replay(steps=60) above), not a threshold
-                    # arbitrating behaviour; consolidation accumulates across the night.
-                    n_relaxed = 0
-                    for _i, _n in enumerate(self.brain._ixn.neurons):
-                        _settled = self._plasticity.relax(_i, _PLASTIC_REST_STEPS)
-                        if _settled is not None:
-                            _n.w = list(_settled)
-                            n_relaxed += 1
-                    self._plastic_relaxed = n_relaxed
-                except Exception:
-                    pass
+            self._sleep_learner_step()
+            self._record_sleep_event()
         try:
             s = self._seed * 7 + self._sleep_ticks + 1
             self.attractor.sleep(seed=s, episodes=3, learn=True)
@@ -3474,6 +3411,138 @@ class Brain:
         self._observe_self_sleep()  # night growth -> self-model episode
         self._sleep_ticks += 1
         return self.state()
+
+    def _sleep_learner_step(self):
+        """The learner-affecting half of one sleep tick (specs/022 T058 sleep ownership; R2 P2):
+        replay -> the structural slow clock -> the Benna-Fusi rest. ONE body for the live tick and
+        for a restart's redo of a journaled tick, so a redone tick does exactly what the live one did.
+        The caller guarantees `self._plasticity is not None`."""
+        # THE COUNTERS ARE PER-TICK OBSERVABLES: reset FIRST, every sleep tick, so a
+        # neutered or silently-failing capability reads 0/None instead of the previous
+        # tick's success standing where evidence belongs (the panel's stale-carry red:
+        # a phase-neutered brain reported replayed=8 from the tick before).
+        self._sleep_replayed = 0
+        self._sleep_consolidate_calls = 0
+        self._plastic_relaxed = 0
+        self._structural_report = None
+        if self._sleep_caps["replay"]:
+            try:  # (a) REPLAY: re-drive recorded wake interactions through the FULL
+                # learning path -- R-STDP + neuromod + the whole stack sandwich, so the
+                # Benna-Fusi deposit is REACHED on the sleep tick itself. k is a replay
+                # DURATION (like replay(steps=60) above), not a behaviour threshold.
+                # NOT the episode replay 15 lines up: that one reactivates the episodic
+                # ATTRACTOR; this one re-drives the INTERACTION learner. Same word, two
+                # adjudicated jobs (the split is recorded at the learner's replay()).
+                _before = self._plasticity.consolidation_calls()
+                self._sleep_replayed = self.brain._ixn.replay(k=8)
+                self._sleep_consolidate_calls = self._plasticity.consolidation_calls() - _before
+            except Exception:
+                pass
+        if self._sleep_caps["structural"]:
+            try:  # (b) THE STRUCTURAL SLOW CLOCK (T048's module, wired at last): prune
+                # identity violations, regenerate under budget, MSP-steered by the
+                # stack's OWN meta theta (the public read that lands with this wire).
+                # A structural write must also reach the cascade -- adopt_structural
+                # re-anchors changed slots, else the next relax() would silently erase
+                # the edit (the T051b-ii measured conflict).
+                from snn_data_lake.sleep.structural_rewiring import (
+                    StructuralRewiring,
+                )
+
+                if self._rewirer is None:
+                    self._rewirer = StructuralRewiring(seed=self._seed)
+                _rows = [list(_n.w) for _n in self.brain._ixn.neurons]
+                _prev_rows = [list(_r) for _r in _rows]
+                self._rewirer.rewire(_rows, activity=self._plasticity.meta_theta())
+                for _i, _n in enumerate(self.brain._ixn.neurons):
+                    _changed = [
+                        _c for _c in range(len(_rows[_i])) if _rows[_i][_c] != _prev_rows[_i][_c]
+                    ]
+                    if _changed:
+                        _n.w = list(_rows[_i])
+                        self._plasticity.adopt_structural(_i, _rows[_i], _changed)
+                self._structural_report = self._rewirer.report()
+            except ValueError:
+                self._structural_refusals += 1  # counted, never swallowed (T048's demand)
+            except Exception:
+                pass
+        if self._sleep_caps["benna_fusi"]:
+            try:  # (c) REST: the deep Benna-Fusi cascade re-asserts traces a conflicting
+                # burst overwrote. relax() RETURNS the settled weights -- they must be
+                # written back or the rest phase does nothing. `steps` is a rest DURATION
+                # (a time-constant, like replay(steps=60) above), not a threshold
+                # arbitrating behaviour; consolidation accumulates across the night.
+                n_relaxed = 0
+                for _i, _n in enumerate(self.brain._ixn.neurons):
+                    _settled = self._plasticity.relax(_i, _PLASTIC_REST_STEPS)
+                    if _settled is not None:
+                        _n.w = list(_settled)
+                        n_relaxed += 1
+                self._plastic_relaxed = n_relaxed
+            except Exception:
+                pass
+
+    def _record_sleep_event(self):
+        """R2 P2: append the progress event for the sleep tick whose learner step just ran. It is
+        written AFTER the step because it carries the digests of the state the tick left; a failed
+        append is reported, never raised -- that tick is then un-journaled and a restart will not
+        redo it (the state a restart rebuilds is the last journaled tick's)."""
+        if not self._persist or self._session is None:
+            return
+        from snn_data_lake.readout.interaction_learning import _event_order
+        from snn_data_lake.substrate.learner_events import NONE_SLOT, sleep_digests
+
+        ixn = self.brain._ixn
+        drawn = ",".join(str(i) for i in ixn._last_drawn) or NONE_SLOT
+        event_id = self._append_learner_event(
+            "sleep",
+            sleep_id=f"{self._session}-n{self._nights}",
+            night=str(self._nights),
+            tick=str(self._sleep_ticks),
+            stage_index="0",
+            stage_name="night",
+            presentations_spent=str(self._sleep_replayed),
+            drawn=drawn,
+            pending=NONE_SLOT,
+            applied_mask_digest=NONE_SLOT,
+            **sleep_digests(ixn, self._rewirer),
+        )
+        if event_id is not None:
+            ixn._cursor = _event_order(event_id)
+
+    def _sleep_redo_hooks(self):
+        """What hydration needs to re-execute journaled night ticks (R2 P2): a snapshot and restore
+        of the structural rewirer, and one step that runs `_sleep_learner_step` and returns the three
+        digests of the state it left. With no plasticity stack there is nothing to step: the digests
+        are None, so the event reads as a mismatch and the night is refused, never faked."""
+        from snn_data_lake.sleep.structural_rewiring import StructuralRewiring
+        from snn_data_lake.substrate.learner_events import sleep_digests
+
+        brain = self
+
+        class _Hooks:
+            @staticmethod
+            def snapshot():
+                return (
+                    None if brain._rewirer is None else copy.deepcopy(brain._rewirer.state_dict())
+                )
+
+            @staticmethod
+            def restore(saved):
+                if saved is None:
+                    brain._rewirer = None
+                else:
+                    brain._rewirer = StructuralRewiring(seed=brain._seed)
+                    brain._rewirer.load_state_dict(saved)
+
+            @staticmethod
+            def step():
+                if brain._plasticity is None:
+                    return {"rng_digest": None, "weights_digest": None, "rewirer_digest": None}
+                brain._sleep_learner_step()
+                return sleep_digests(brain.brain._ixn, brain._rewirer)
+
+        return _Hooks
 
     def _observe_self_sleep(self):
         """Fold the night's growth + consolidation into the self-model (awake=False).
@@ -5222,10 +5291,14 @@ class Brain:
             report["checkpoint"] = "refused"
             self._report_ixn_refusal("restore refused; learner stays fresh", exc)
         try:
-            events, refusals, session = scan_learner_events(("teach", "turn"))
+            events, refusals, session = scan_learner_events(("teach", "turn", "sleep"))
             self._session = session
             report["reader_refusals"] = refusals
-            report["hydration"] = ixn.hydrate(events, redo=report["checkpoint"] in (None, "r2.v1"))
+            report["hydration"] = ixn.hydrate(
+                events,
+                redo=report["checkpoint"] in (None, "r2.v1"),
+                sleep=self._sleep_redo_hooks(),
+            )
         except Exception as exc:  # noqa: BLE001 - reported; the ring and authority stay as built
             report["hydration"] = "refused"
             self._report_ixn_refusal("hydration refused", exc)

@@ -783,7 +783,24 @@ class SpikingInteractionLearner:
         _merge_state(self, tree)
         return {"schema": d["schema"], "ring_dropped": dropped}
 
-    def hydrate(self, events, *, redo=True):
+    def _snapshot(self):
+        """Everything a refused sleep redo must put back: the continuation state, the ring (a cache
+        outside the checkpoint) and the authority."""
+        return (
+            self.state_dict(),
+            list(self._replay),
+            list(self._replay_ids),
+            dict(self._authority),
+        )
+
+    def _restore_snapshot(self, snap):
+        state, ring, ring_ids, authority = snap
+        self.load_state_dict(state)
+        self._replay[:] = ring
+        self._replay_ids[:] = ring_ids
+        self._authority = dict(authority)
+
+    def hydrate(self, events, *, redo=True, sleep=None):
         """R2 (specs/022 T103): rebuild the replay ring and the authority from the lake's eligible
         `teach`/`turn` events (`substrate/learner_events.read_learner_events`, lake order), then REDO
         every event after the restored `_cursor` through `_apply_turn` -- the same deposit, authority
@@ -792,19 +809,35 @@ class SpikingInteractionLearner:
         one): only the authority is rebuilt and the ring stays as restored.
 
         Construction-only: a second call in one process raises RuntimeError, because a second redo
-        would deposit the post-watermark events twice (R2 2.11 D5). Returns a report dict."""
+        would deposit the post-watermark events twice (R2 2.11 D5). Returns a report dict.
+
+        P2: `sleep` is the brain's night-redo hook (`snapshot()`, `restore(snap)`, `step()` -> the
+        digests after re-executing one learner-affecting sleep tick). The redo is ONE pass over the
+        `teach`, `turn` and `sleep` events after the cursor, in (session, seq) order, so a chat turn
+        between two sleep ticks lands where it did. Each re-executed tick must reproduce its event's
+        three digests; a mismatch stops the redo and restores the state from before the first
+        re-executed sleep event (nothing of the night is half-applied) -- counted in `sleep_refused`."""
         if self._hydrated:
             self._hydration_refusals += 1  # D5: counted, then refused (cp3 #13)
             raise RuntimeError("interaction learner hydration is construction-only; refused")
         self._hydrated = True
-        events = [e for e in events if e.get("kind") in ("teach", "turn")]
-        report = {"events": len(events), "ring": 0, "redone": 0, "refused": {}, "redo": redo}
+        everything = [e for e in events if e.get("kind") in ("teach", "turn", "sleep")]
+        events = [e for e in everything if e["kind"] != "sleep"]
+        report = {
+            "events": len(events),
+            "ring": 0,
+            "redone": 0,
+            "refused": {},
+            "redo": redo,
+            "sleep_redone": 0,
+            "sleep_refused": {},
+        }
         if not redo:
             self.rebuild_authority(events)
             return report
         cursor = self._cursor
         before = [e for e in events if cursor is not None and _event_order(e["event_id"]) <= cursor]
-        after = [e for e in events if cursor is None or _event_order(e["event_id"]) > cursor]
+        after = [e for e in everything if cursor is None or _event_order(e["event_id"]) > cursor]
         self.rebuild_authority(before)
         tail = before[-_REPLAY_CAP:]
         self._replay = [
@@ -819,8 +852,27 @@ class SpikingInteractionLearner:
         kept = set(self._replay_ids)
         self._replay_counts = {eid: n for eid, n in self._replay_counts.items() if eid in kept}
         report["ring"] = len(self._replay)
-        refused = {}
+        refused, snap = {}, None
         for i, e in enumerate(after):
+            if e["kind"] == "sleep":
+                if sleep is None:
+                    refused["sleep_without_hook"] = refused.get("sleep_without_hook", 0) + 1
+                    continue
+                if snap is None:
+                    snap = (self._snapshot(), sleep.snapshot(), report["redone"])
+                digests = sleep.step()
+                if any(digests[k] != e[k] for k in digests):
+                    sleep.restore(snap[1])
+                    self._restore_snapshot(snap[0])
+                    report["redone"], report["sleep_redone"] = snap[2], 0
+                    report["sleep_refused"] = {
+                        "digest_mismatch": 1,
+                        "unprocessed": len(after) - i - 1,
+                    }
+                    break
+                self._cursor = _event_order(e["event_id"])
+                report["sleep_redone"] += 1
+                continue
             if e.get("grown_version"):
                 # The grown-segment gate (frozen 2.1 + 2.12 Codex 14; cp3 #10). `unit_roles` is G3's
                 # resolver, attached with its grown-segment port: version -> the roles of the units
