@@ -7,6 +7,7 @@ module's `--r1-audit` entry, in child processes under the shared live-home guard
 """
 
 import hashlib
+import json
 import os
 import time
 
@@ -672,8 +673,37 @@ def test_s4_a_cost_run_refuses_a_home_that_resolves_off_the_registered_drive(tmp
     assert touched == [] and tmp_path.is_dir()
 
 
-def _fake_child(load):
-    return {
+_WL = {}
+
+
+def _oracle_for(seed):
+    if seed not in _WL:
+        wl = ra.make_workload(seed, **ra.SIZES["W_c"])
+        _WL[seed] = (wl, ra.Oracle(wl.records))
+    return _WL[seed][1]
+
+
+def _answers(spec, kind):
+    """What a child would report per cue: a perfect answerer (the oracle's newest match, a miss when
+    nothing matches) or one that refuses everything."""
+    oracle = _oracle_for(spec["seed"])
+    with open(spec["cues"], encoding="utf-8") as f:
+        cues = json.load(f)
+    out = []
+    for c in cues:
+        hits = oracle.match(c["cue"])
+        if kind == "refuse":
+            out.append({"episode": {}, "confidence": 0.0, "source": "refused", "reason": "x"})
+        elif hits:
+            ep = dict(oracle.distinct[hits[-1]].episode)
+            out.append({"episode": ep, "confidence": 1.0, "source": "lake"})
+        else:
+            out.append({"episode": {}, "confidence": 0.0, "source": "miss"})
+    return out
+
+
+def _fake_child(load, spec=None, kind="perfect"):
+    child = {
         "bypass": [300.0] * 20,
         "scan": {"C3": [300.0] * 20},
         "succ": {"C3": [0.5] * 20},
@@ -686,14 +716,20 @@ def _fake_child(load):
         "rss_delta_index_bytes": 100000,
         "succ_peak_bytes": 1000,
     }
+    if spec is not None:
+        kinds = kind if isinstance(kind, dict) else {"scan": kind, "succ": kind}
+        child["answers"] = {n: _answers(spec, kinds[n]) for n in ("scan", "succ")}
+    return child
 
 
-def _cost_with_children(monkeypatch, tmp_path, loads):
+def _cost_with_children(monkeypatch, tmp_path, loads, kind="perfect"):
     monkeypatch.setenv("NORD_HOME", str(tmp_path))
     seen = iter(loads)
     spawned = []
     monkeypatch.setattr(
-        ra, "_spawn", lambda *a, **k: (spawned.append(1), _fake_child(next(seen)))[1]
+        ra,
+        "_spawn",
+        lambda mode, spec, *a, **k: (spawned.append(1), _fake_child(next(seen), spec, kind))[1],
     )
     return spawned
 
@@ -778,6 +814,27 @@ def test_s6_the_lake_digest_is_computed_in_bounded_chunks(tmp_path, monkeypatch)
     with pytest.raises(AssertionError, match="unbounded"):  # the red: the old whole-file read
         with ra.open(str(path), "rb") as f:
             f.read()
+
+
+def test_s11_a_cost_reading_is_qualified_by_correct_answers_before_any_bar_is_read(
+    tmp_path, monkeypatch
+):
+    # Codex safety lens S11: both arms refusing every present cue gave identity None == None (zero
+    # mismatches) and fast refusals satisfied the latency bars. The parent scores the arms' answers
+    # against the generator's oracle; the successor must be right on every cue or no bar is read.
+    _cost_with_children(monkeypatch, tmp_path, ["OK"], kind="refuse")
+    with pytest.raises(ra.CostInvalid, match="C3"):
+        ra._cost_run(14900, str(tmp_path), "W_c", 60)
+    _cost_with_children(monkeypatch, tmp_path, ["OK"], kind={"scan": "refuse", "succ": "perfect"})
+    rep = ra._cost_run(
+        14900, str(tmp_path), "W_c", 60
+    )  # a wrong INCUMBENT is a finding, not a null
+    assert rep["scan_faults"] and rep["b6"]["latency"] is True
+    _cost_with_children(monkeypatch, tmp_path, ["OK"])
+    assert ra._cost_run(14900, str(tmp_path), "W_c", 60)["scan_faults"] == {}  # the green
+    monkeypatch.setattr(ra, "_spawn", lambda *a, **k: _fake_child("OK"))  # a child with no answers
+    with pytest.raises(ra.CostInvalid):
+        ra._cost_run(14900, str(tmp_path), "W_c", 60)
 
 
 def test_b7_a_second_void_halts_with_no_bars_and_no_reserve_swap(tmp_path, monkeypatch):

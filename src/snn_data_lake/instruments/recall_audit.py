@@ -144,6 +144,24 @@ class LiveHomeWritten(RuntimeError):
     """The live home's stamp (size, mtime per file) changed during a run (I7, cp4 #8)."""
 
 
+class CostInvalid(RuntimeError):
+    """S11: the cost reading is not a qualified one -- the successor did not answer every cue
+    correctly (or the child reported no answers) -- so no B6 bar is evaluated on it."""
+
+
+def reading_faults(rows):
+    """Cues a cost arm answered wrongly, by class:outcome. A present cue must be VERIFIED and an
+    absent one (C6, C8) MISS; a fast refusal is not a fast answer."""
+    bad = {}
+    for r in rows:
+        base = _base_class(r.cue.cls)
+        ok = r.outcome == ("MISS" if base in ABSENT_CLASSES else "VERIFIED")
+        if not ok:
+            key = f"{base}:{r.outcome}"
+            bad[key] = bad.get(key, 0) + 1
+    return bad
+
+
 class CostVoid(RuntimeError):
     """B7: the cost reading's load witness was VOID twice on one seed -- the run halts and reports; it
     never scores the sample and never swaps in a reserve seed for load."""
@@ -950,6 +968,7 @@ def _cost_child(spec):
         "rss_delta_index_bytes": rss_b - rss_a,
         "scan": {},
         "succ": {},
+        "answers": {"scan": [], "succ": []},  # round 0, per cue: the parent scores them (S11)
         "mismatch": 0,
         "rounds": COST_ROUNDS,
     }
@@ -965,6 +984,9 @@ def _cost_child(spec):
                 for name in names:
                     got[name], dt = time_call(ask[name])
                     out[name].setdefault(_base_class(c["cls"]), []).append(dt * 1e3)
+                if rep == 0:
+                    for name in ("scan", "succ"):
+                        out["answers"][name].append(got[name])
                 if identity(got["scan"]) != identity(got["succ"]):
                     out["mismatch"] += 1
         sample = cues[:: max(1, len(cues) // 40)]
@@ -975,7 +997,7 @@ def _cost_child(spec):
     ]
     out["load"] = load_verdict(w0, spin_witness())
     ix.close()
-    _write_report(spec["out"], json.dumps(out))
+    _write_report(spec["out"], json.dumps(out, default=str))
 
 
 def cost_run(seed, parent, *, size="W_real", timeout=3600):
@@ -1056,6 +1078,13 @@ def _cost_seed(seed, size, timeout, wl, oracle, base):
         res = _spawn("--cost-child", spec, home, timeout)
         if res.get("load") == "VOID":
             raise CostVoid(f"seed {seed}: the load witness was VOID twice (lake {lake_sha})")
+    answers = res.get("answers") or {}
+    faults = {}
+    for name in ("scan", "succ"):
+        got = [{"result": r} for r in answers.get(name, [])]
+        faults[name] = reading_faults(score_rows(oracle, wl.cues, got))
+    if faults["succ"] or "succ" not in answers:
+        raise CostInvalid(f"seed {seed}: the successor's answers are not correct: {faults}")
     n_ep = len(oracle.recallable())
     scan_all = [x for v in res["scan"].values() for x in v]
     succ_all = [x for v in res["succ"].values() for x in v]
@@ -1071,6 +1100,7 @@ def _cost_seed(seed, size, timeout, wl, oracle, base):
         "scan_ms_by_class": {k: _pcts(v) for k, v in res["scan"].items()},
         "succ_ms_by_class": {k: _pcts(v) for k, v in res["succ"].items()},
         "answers_differ": res["mismatch"],
+        "scan_faults": faults["scan"],  # an incumbent finding (2.14 D-a), not a successor null
         "load": res["load"],
         "boot_s": res["boot_s"],
         "index": {
