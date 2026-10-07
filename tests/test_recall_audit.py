@@ -596,6 +596,45 @@ def test_s2_a_cost_parent_inside_the_live_home_is_refused_before_it_is_created(
     assert ok.is_dir()
 
 
+@pytest.mark.parametrize("seed", [6000, 300, 7000, 13999, 15000, 6100, -1, "14000", 14000.0, True])
+def test_s12_a_seed_outside_the_registered_block_is_refused_before_any_work(
+    seed, tmp_path, monkeypatch
+):
+    # Codex safety lens S12: --seeds 6000 reached cost dispatch; the API and child specs took any
+    # seed. 2.8: R1's block is 14000-14999; nothing outside it is ever generated, written or built.
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    touched = []
+    monkeypatch.setattr(ra, "make_workload", lambda *a, **k: touched.append(1))
+    monkeypatch.setattr(ra, "confine", lambda p: touched.append(1) or p)
+    for call in (
+        lambda: ra._cost_run(seed, str(tmp_path), "W_c", 1),
+        lambda: ra._run_seed(seed, str(tmp_path)),
+        lambda: ra._cost_child({"seed": seed}),
+        lambda: ra._child({"seed": seed}),
+        lambda: ra._wake_child({"seed": seed}),
+    ):
+        with pytest.raises(ra.SeedOutOfBlock):
+            call()
+    assert touched == []
+
+
+def test_s12_the_cli_refuses_foreign_seeds_before_it_creates_or_dispatches_anything(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    dispatched = []
+    monkeypatch.setattr(ra, "cost_run", lambda sd, root, size="W_real": dispatched.append(sd) or {})
+    parent = tmp_path / "scratch"
+    for seeds in ("6000", "300-330", "14990-15001", "7000-7007", "14005-14001"):
+        with pytest.raises(ra.SeedOutOfBlock):
+            ra.main(["--r1-cost", "--parent", str(parent), "--seeds", seeds])
+        with pytest.raises(ra.SeedOutOfBlock):
+            ra.main(["--r1-audit", "--seeds", seeds])
+    assert dispatched == [] and not parent.exists()
+    assert list(ra.seed_range("14000-14002")) == [14000, 14001, 14002]
+    assert list(ra.seed_range("14999")) == [14999]
+
+
 def _fake_child(load):
     return {
         "bypass": [300.0] * 20,

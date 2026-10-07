@@ -153,6 +153,10 @@ class ControlFailed(RuntimeError):
     (2.6: a finding is a claim about the incumbent only after I1 and I2 passed)."""
 
 
+class SeedOutOfBlock(ValueError):
+    """A seed outside R1's registered block (2.8): the run refuses before any generation, write or Brain."""
+
+
 class ScopeMismatch(AssertionError):
     """The generator's recallability label disagrees with home's predicate (2.3)."""
 
@@ -185,6 +189,24 @@ def confine(root):
     if not inside:
         raise H.LiveHomeRefused(f"output root refused (outside the active home): {r} not in {home}")
     return r
+
+
+SEED_BLOCK = (14000, 14999)  # 2.8 / SEEDS.md: R1's block; nothing outside it is ever run
+
+
+def check_seed(seed):
+    if type(seed) is not int or not SEED_BLOCK[0] <= seed <= SEED_BLOCK[1]:
+        raise SeedOutOfBlock(f"seed {seed!r} is outside R1's block {SEED_BLOCK[0]}-{SEED_BLOCK[1]}")
+    return seed
+
+
+def seed_range(text):
+    """`--seeds` as 'a' or 'a-b' (inclusive); every seed must lie in the block."""
+    lo, _, hi = str(text).partition("-")
+    first, last = int(lo), int(hi or lo)
+    if last < first:
+        raise SeedOutOfBlock(f"--seeds {text!r}: empty range")
+    return range(check_seed(first), check_seed(last) + 1)
 
 
 def report_path(path):
@@ -777,6 +799,7 @@ def _chain(brain, spec, ix=None):
 
 
 def _child(spec):
+    check_seed(spec["seed"])
     require_isolation()
     from snn_data_lake.engine.brain import make_brain
 
@@ -821,6 +844,7 @@ def _child(spec):
 
 def _wake_child(spec):
     """B5w: one boot on the shared wake home -- N wake ticks, then the window and the save log."""
+    check_seed(spec["seed"])
     require_isolation()
     from snn_data_lake.engine.brain import make_brain
 
@@ -884,6 +908,7 @@ def _cost_child(spec):
     """B6 at scale, ONE process, ABAB interleaved (2.4): the incumbent deep path (working and window
     neutered, so every call is the whole-lake scan) and the successor deep path ask the SAME cues in
     alternating order; plus boot cost, standing RAM, per-call traced peak and an A == B check."""
+    check_seed(spec["seed"])
     require_isolation()
     import psutil
 
@@ -967,6 +992,7 @@ def _drop_scratch(base, root):
 
 
 def _cost_run(seed, parent, size, timeout):
+    check_seed(seed)
     root = confine(parent)
     free = shutil.disk_usage(root).free
     if free < COST_MIN_FREE_BYTES:
@@ -1076,6 +1102,7 @@ def _run_seed(seed, root, *, size="W_c", min_conf=1.0, arms=ARMS, timeout=900, w
     """The incumbent audit on one seed (2.4's table for the incumbent, scan-only and each neuter;
     B5's restart pair; B5w's two-boot wake arm; the restore census). Paired: every arm reads the
     same lake bytes and the same cue list."""
+    check_seed(seed)
     root = confine(root)
     controls = {
         "I2": i2_check(os.path.join(root, "i2_home")),
@@ -1343,17 +1370,14 @@ def main(argv=None):
     if args.r1_cost:
         if not args.parent:
             raise SystemExit("--r1-cost needs --parent (a directory on D:, never C:)")
-        lo, _, hi = args.seeds.partition("-")
+        seeds = seed_range(args.seeds)  # before anything is created, written or built
         if args.out:
             report_path(args.out)  # refuse a bad destination before the heavy run, not after it
         make_guarded_dir(args.parent)
 
         def run():
             with H.throwaway_home(parent=args.parent) as root:
-                reports = [
-                    cost_run(sd, root, size=args.size or "W_real")
-                    for sd in range(int(lo), int(hi or lo) + 1)
-                ]
+                reports = [cost_run(sd, root, size=args.size or "W_real") for sd in seeds]
             text = json.dumps(reports, indent=1, default=str)
             if args.out:
                 _write_report(args.out, text)
@@ -1364,8 +1388,7 @@ def main(argv=None):
     if not args.r1_audit:
         selfcheck()
         return 0
-    lo, _, hi = args.seeds.partition("-")
-    seeds = range(int(lo), int(hi or lo) + 1)
+    seeds = seed_range(args.seeds)
     if args.out:
         report_path(args.out)
 
