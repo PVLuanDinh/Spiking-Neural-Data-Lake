@@ -207,6 +207,20 @@ def report_path(path):
     return real
 
 
+def make_guarded_dir(path):
+    """S2: create `path` (and missing parents) only after its nearest EXISTING ancestor passes the
+    shared guard -- a directory that would lie inside the live home is refused before anything is
+    created there (throwaway_home checked its parent only after the CLI had already made it)."""
+    probe = os.path.realpath(os.path.abspath(path))
+    while not os.path.exists(probe):
+        up = os.path.dirname(probe)
+        if up == probe:
+            break
+        probe = up
+    H.assert_not_live_home(probe)
+    os.makedirs(path, exist_ok=True)
+
+
 def _write_report(path, text):
     with open(report_path(path), "w", encoding="utf-8") as f:
         f.write(text)
@@ -1332,7 +1346,7 @@ def main(argv=None):
         lo, _, hi = args.seeds.partition("-")
         if args.out:
             report_path(args.out)  # refuse a bad destination before the heavy run, not after it
-        os.makedirs(args.parent, exist_ok=True)
+        make_guarded_dir(args.parent)
 
         def run():
             with H.throwaway_home(parent=args.parent) as root:

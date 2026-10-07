@@ -580,6 +580,22 @@ def test_s1_the_cli_refuses_a_live_report_before_any_run_and_the_child_writers_u
         assert "_write_report(spec" in src and 'open(spec["out"]' not in src, child.__name__
 
 
+def test_s2_a_cost_parent_inside_the_live_home_is_refused_before_it_is_created(
+    decoy_live, tmp_path, monkeypatch
+):
+    # Codex safety lens S2 (BLOCKER): --parent was makedirs'd BEFORE throwaway_home refused it, so
+    # the run left a new directory inside the live home.
+    monkeypatch.setattr(ra, "cost_run", lambda sd, root, size="W_real": {})
+    for bad in (decoy_live / "new-directory", decoy_live / "a" / "b", decoy_live):
+        before = sorted(p.name for p in decoy_live.rglob("*"))
+        with pytest.raises(ra.H.LiveHomeRefused):
+            ra.main(["--r1-cost", "--parent", str(bad), "--seeds", "14000"])
+        assert sorted(p.name for p in decoy_live.rglob("*")) == before, bad
+    ok = tmp_path / "home" / "scratch" / "deep"  # the green: outside the live home it is created
+    ra.make_guarded_dir(str(ok))
+    assert ok.is_dir()
+
+
 def _fake_child(load):
     return {
         "bypass": [300.0] * 20,
