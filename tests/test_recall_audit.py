@@ -635,6 +635,42 @@ def test_s12_the_cli_refuses_foreign_seeds_before_it_creates_or_dispatches_anyth
     assert list(ra.seed_range("14999")) == [14999]
 
 
+@pytest.fixture(autouse=True)
+def _cost_drive_unpinned(monkeypatch):
+    """The cost tests run in pytest's tmp_path (C:); only the S4 tests below pin the drive."""
+    monkeypatch.setattr(ra, "COST_DRIVE", None)
+
+
+def test_s4_a_cost_run_refuses_a_home_that_resolves_off_the_registered_drive(tmp_path, monkeypatch):
+    # Codex safety lens S4: the preflight checked free space only, so an isolated C: parent (or a D:
+    # junction that resolves there) was accepted. 2.10: throwaway homes go on D:.
+    import subprocess
+
+    here = os.path.splitdrive(os.path.realpath(tmp_path))[0].upper()
+    if here == "D:" or not os.path.isdir("D:/sndl-homes"):
+        pytest.skip("needs pytest's tmp_path off D: and an existing D:/sndl-homes")
+    monkeypatch.setattr(ra, "COST_DRIVE", "D:")
+    touched = []
+    monkeypatch.setattr(ra, "make_workload", lambda *a, **k: touched.append(1))
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    with pytest.raises(ra.WrongDrive, match="resolves to"):
+        ra._cost_run(14900, str(tmp_path), "W_real", 1)  # a plain C: home
+    junction = f"D:/sndl-homes/r1-s4-junction-{os.getpid()}"
+    made = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", junction.replace("/", "\\"), str(tmp_path)],
+        capture_output=True,
+    )
+    if made.returncode != 0:
+        pytest.skip("mklink /J unavailable")
+    try:  # spelled on D:, resolving to C: -- the RESOLVED path decides
+        monkeypatch.setenv("NORD_HOME", junction)
+        with pytest.raises(ra.WrongDrive, match="resolves to"):
+            ra._cost_run(14900, junction, "W_real", 1)
+    finally:
+        os.rmdir(junction)  # removes the link only, never the target
+    assert touched == [] and tmp_path.is_dir()
+
+
 def _fake_child(load):
     return {
         "bypass": [300.0] * 20,

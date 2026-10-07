@@ -991,9 +991,21 @@ def _drop_scratch(base, root):
     shutil.rmtree(base, ignore_errors=True)
 
 
+COST_DRIVE = (
+    "D:"  # 2.10: a cost run's throwaway home lives on D: (the owner's rule; C: stays quiet)
+)
+
+
+class WrongDrive(RuntimeError):
+    """The cost run's resolved home is not on the registered drive."""
+
+
 def _cost_run(seed, parent, size, timeout):
     check_seed(seed)
     root = confine(parent)
+    drive = os.path.splitdrive(os.path.realpath(root))[0].upper()
+    if COST_DRIVE and drive != COST_DRIVE:  # the RESOLVED path: a D: junction to C: is C:
+        raise WrongDrive(f"the cost run needs a home on {COST_DRIVE}; {root} resolves to {drive}")
     free = shutil.disk_usage(root).free
     if free < COST_MIN_FREE_BYTES:
         raise RuntimeError(f"preflight: {free >> 30} GB free on {root}; the cost run needs 15 GB")
