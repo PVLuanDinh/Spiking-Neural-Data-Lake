@@ -816,6 +816,24 @@ def test_s6_the_lake_digest_is_computed_in_bounded_chunks(tmp_path, monkeypatch)
             f.read()
 
 
+def test_b7_a_child_that_reports_no_load_witness_counts_as_void(tmp_path, monkeypatch):
+    # Codex safety lens S10 (the part not already closed by 20f004ea): a missing or unrecognised
+    # `load` was scored as a clean reading; only an explicit OK is a witnessed reading.
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    spawned = []
+
+    def no_witness(mode, spec, *a, **k):
+        spawned.append(1)
+        child = _fake_child("OK", spec)
+        del child["load"]
+        return child
+
+    monkeypatch.setattr(ra, "_spawn", no_witness)
+    with pytest.raises(ra.CostVoid):
+        ra._cost_run(14900, str(tmp_path), "W_c", 60)
+    assert len(spawned) == 2
+
+
 def test_s11_a_cost_reading_is_qualified_by_correct_answers_before_any_bar_is_read(
     tmp_path, monkeypatch
 ):

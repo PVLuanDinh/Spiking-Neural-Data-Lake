@@ -1074,9 +1074,9 @@ def _cost_seed(seed, size, timeout, wl, oracle, base):
         json.dump([{"cls": c.cls, "cue": c.cue} for c in wl.cues], f)
     spec = {"seed": seed, "cues": cues_path, "out": os.path.join(home, "cost.json")}
     res = _spawn("--cost-child", spec, home, timeout)
-    if res.get("load") == "VOID":  # B7: re-run once on the same lake; a second VOID halts
+    if res.get("load") != "OK":  # B7: VOID (or no witness at all) re-runs once; a second halts
         res = _spawn("--cost-child", spec, home, timeout)
-        if res.get("load") == "VOID":
+        if res.get("load") != "OK":
             raise CostVoid(f"seed {seed}: the load witness was VOID twice (lake {lake_sha})")
     answers = res.get("answers") or {}
     faults = {}
