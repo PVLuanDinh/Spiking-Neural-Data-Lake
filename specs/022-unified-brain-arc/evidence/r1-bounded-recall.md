@@ -644,6 +644,50 @@ instruction before any change (brain-free fixtures), none refuted. Lenses 2 (P2/
   verification is the lead's. Run `tests/test_recall_audit.py` and `tests/test_episode_index.py` one per call: given together
   through `run_tests.ps1`, pytest resolved `snn_data_lake` from the main checkout's `src` (observed, cause not investigated).
 
+### 2.22 Dated amendment 2026-10-07 (pre-data; the P3 panel's safety + determinism lens folded)
+
+Additive; no line above is changed, no bar in 2.4-2.5 moves, no seed is touched. As in 2.21 nothing on 14100-14107 or
+14901-14903 has run; reproductions used fixture-scale lakes and a DECOY live home planted through the guard's own seam
+(`home._default_live_home`), with the real `brain_lake.bin` size and mtime identical before and after. Source: Codex
+gpt-6.1-sol, lens 3 (safety + determinism) on 50602b34, board `codex_panels_1006\r1_p3\out_safety_determinism.txt`:
+2 BLOCKER and 10 MAJOR. Reproduced on the decoy: S1, S2, S12; in memory: S8, S5; by cited code reading: S3, S4, S6, S7, S11.
+- **S1 (BLOCKER) 32e56479.** `--out` and every child spec's `out` were opened unguarded; `--out <live>/brain_lake.bin`
+  overwrote the decoy lake. `report_path` refuses an empty path, a non-.json name, a directory that is or lies inside the
+  live home, an existing target in it, a symlink, a non-regular file and a HARDLINK (`st_nlink > 1`: it writes through to
+  the lake); the CLI checks `--out` before the heavy run and runs the run and the write inside `_stamped`. Stated limit:
+  a fresh report path whose directory is not in the live home is trusted (no race-free open is attempted).
+- **S2 (BLOCKER) bc4ba184.** `--parent` was created before `throwaway_home` refused it. `make_guarded_dir` guards the nearest
+  existing ancestor first. A parent that is an ANCESTOR of the live home is refused too (the shared guard's containment is
+  symmetric); reports go to D:.
+- **S12 af69fe3f.** `SEED_BLOCK` 14000-14999 enforced (`check_seed`, `seed_range`) in the CLI, `_cost_run`, `_run_seed` and the
+  three seed-bearing children; `make_workload` stays free for unit fixtures. Enforces 2.8.
+- **S4 f40c9cac.** The resolved cost home must be on `COST_DRIVE = "D:"` (a D: junction to C: is C:). Enforces 2.10. Tests
+  run with the constant monkeypatched to None except the S4 test (disclosed in the commit body).
+- **S3 9a1bb2de / S5 211dcb53.** The cost run owns a `mkdtemp` directory and removes it in `finally` (timeout and VOID halt
+  included); `_drop_scratch` (introduced in f678fc1b, which refuses the root, a sibling or an escape) also drops the
+  `home._LOG_CACHE` entries of the deleted lake.
+- **S6 12d3283b.** The lake digest is hashed in 1 MiB chunks.
+- **S7 b5b5f947.** Recall walks `LakeIndex.iter_range` (additive `reverse=`) lazily under `closing`; the posting list is
+  never loaded whole.
+- **S8 95160c87.** Reset voids `_checked` first and clears rows and markers in one transaction (additive `LakeIndex.clear`).
+- **S9 5b205bbc.** A corruption verification exposes (`IndexCorrupt`) rebuilds the INDEX once and retries; a second one
+  refuses visibly. The lake is never written by the heal (the red patches `append`, `extend` and `rewrite` to raise and
+  compares the lake bytes and mtime). Earlier folds had already turned the self-consistent wrong pointer into a refusal or a
+  rebuild (eac9c86c, ff0930e0); this makes the warm instance answer. LAYERING DISCLOSURE: with the frame check and the heal on,
+  removing the compaction anchor alone no longer hides a record, so the B4 'ahead' defence-red now removes the visibility
+  layer together with the anchor, and the B2 red asserts the identity check itself (`_anchor_ok`).
+- **S11 815795a9. A stronger, additive qualification, acceptable only because nothing on 14901-14903 or 14100-14107 has
+  run.** The cost child reports each arm's round-0 answer per cue; the parent scores them against the generator oracle. The
+  SUCCESSOR must be VERIFIED on every present cue and MISS on every absent one, else `CostInvalid` and no B6 bar is
+  computed; the incumbent's faults are reported as `scan_faults` (2.14 D-a: an incumbent finding, not a successor null).
+- **S10 (partly refuted) 46576d0c + 20f004ea.** The retry-once-then-halt and 'never score a VOID' are done. A missing or
+  non-OK `load` now counts as VOID. NOT adopted: a parent-side spin witness bracketing `_spawn`. B7 asks for a spin timed
+  before and after each cost arm; the arms are ABAB-interleaved in ONE child process, so the child's before/after bracket
+  IS that bracket, and a parent bracket would time child start-up rather than the measured loop.
+- **Review status:** every item is unit-tested (red first, recorded in its commit) and NOT re-panelled by Codex; the lens 2
+  (P2/P3) retry reads the head as of its freeze. Tests ran through the fixed `run_tests.ps1` (its `IMPORT_ROOT` line refuses
+  a wrong import root).
+
 ## 3. Debate log
 
 | # | partner | challenge / question | answer | resolution |
