@@ -454,6 +454,48 @@ def test_the_cost_run_refuses_below_15_gb_free_before_writing_anything(tmp_path,
     assert made == [] and sorted(os.listdir(tmp_path)) == before
 
 
+def _fake_child(load):
+    return {
+        "scan": {"C3": [300.0] * 20},
+        "succ": {"C3": [0.5] * 20},
+        "mismatch": 0,
+        "load": load,
+        "boot_s": 1.0,
+        "index_cold_build_s": 0.3,
+        "index_warm_open_s": 0.05,
+        "index_bytes": 1000,
+        "rss_delta_index_bytes": 100000,
+        "succ_peak_bytes": 1000,
+    }
+
+
+def _cost_with_children(monkeypatch, tmp_path, loads):
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    seen = iter(loads)
+    spawned = []
+    monkeypatch.setattr(
+        ra, "_spawn", lambda *a, **k: (spawned.append(1), _fake_child(next(seen)))[1]
+    )
+    return spawned
+
+
+def test_b7_a_void_cost_sample_is_rerun_once_and_never_scored(tmp_path, monkeypatch):
+    # B7 (2.4): a VOID load witness voids the seed's cost reading; re-run ONCE on the same seed. Red
+    # (Codex lens 1, M4): a VOID child result went straight into b6_bars and came out all True.
+    spawned = _cost_with_children(monkeypatch, tmp_path, ["VOID", "OK"])
+    rep = ra._cost_run(14900, str(tmp_path), "W_c", 60)
+    assert len(spawned) == 2 and rep["load"] == "OK" and rep["b6"]["latency"] is True
+    spawned = _cost_with_children(monkeypatch, tmp_path, ["OK"])
+    assert ra._cost_run(14900, str(tmp_path), "W_c", 60)["load"] == "OK" and len(spawned) == 1
+
+
+def test_b7_a_second_void_halts_with_no_bars_and_no_reserve_swap(tmp_path, monkeypatch):
+    spawned = _cost_with_children(monkeypatch, tmp_path, ["VOID", "VOID"])
+    with pytest.raises(ra.CostVoid, match="14900"):
+        ra._cost_run(14900, str(tmp_path), "W_c", 60)
+    assert len(spawned) == 2  # one re-run, then it halts: no third sample, no seed swap
+
+
 def test_the_w_real_workload_has_the_registered_shape():
     # 1.4 (e): 121,000 foreign 4,200 B records + 50,000 live-shaped episodes (~513 MB); 40 cues x 4
     w = ra.SIZES["W_real"]

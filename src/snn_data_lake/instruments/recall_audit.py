@@ -143,6 +143,11 @@ class LiveHomeWritten(RuntimeError):
     """The live home's stamp (size, mtime per file) changed during a run (I7, cp4 #8)."""
 
 
+class CostVoid(RuntimeError):
+    """B7: the cost reading's load witness was VOID twice on one seed -- the run halts and reports; it
+    never scores the sample and never swaps in a reserve seed for load."""
+
+
 class ControlFailed(RuntimeError):
     """A registered instrument control (I1 / I2 / I6) failed: no incumbent finding may be published
     (2.6: a finding is a claim about the incumbent only after I1 and I2 passed)."""
@@ -914,6 +919,11 @@ def _cost_run(seed, parent, size, timeout):
         json.dump([{"cls": c.cls, "cue": c.cue} for c in wl.cues], f)
     spec = {"seed": seed, "cues": cues_path, "out": os.path.join(home, "cost.json")}
     res = _spawn("--cost-child", spec, home, timeout)
+    if res.get("load") == "VOID":  # B7: re-run once on the same lake; a second VOID halts
+        res = _spawn("--cost-child", spec, home, timeout)
+        if res.get("load") == "VOID":
+            shutil.rmtree(base, ignore_errors=True)
+            raise CostVoid(f"seed {seed}: the load witness was VOID twice (lake {lake_sha})")
     n_ep = len(oracle.recallable())
     scan_all = [x for v in res["scan"].values() for x in v]
     succ_all = [x for v in res["succ"].values() for x in v]
