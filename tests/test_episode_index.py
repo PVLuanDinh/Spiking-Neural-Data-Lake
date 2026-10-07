@@ -303,9 +303,10 @@ def test_b1_a_row_pointing_into_a_foreign_record_refuses_never_answers(tmp_path)
             "INSERT INTO records (tag, key, container, seq) VALUES (?, ?, 'lake', ?)",
             (E.TAG, victim.split(":")[0] + f":{ghost_off:016x}:" + victim.split(":")[2], ghost_off),
         )
-    got = ix.recall({"who": "self"})  # the verified instance: only the frame check is left
-    assert got["source"] == "refused" and got["episode"] == {}, got
-    assert "GHOST" not in str(got)
+    with pytest.raises(E.IndexCorrupt):  # the verified instance: only the frame check is left
+        ix._recall({"who": "self"})
+    got = ix.recall({"who": "self"})  # recall heals once from the lake: the genuine newest episode
+    assert got["episode"] == _scan(path, {"who": "self"}) and "GHOST" not in str(got), got
 
 
 def test_b1_a_row_redirected_to_another_genuine_frame_refuses(tmp_path):
@@ -329,10 +330,12 @@ def test_b1_a_row_redirected_to_another_genuine_frame_refuses(tmp_path):
             "INSERT INTO records (tag, key, container, seq) VALUES (?, ?, 'lake', ?)",
             (E.TAG, f"{tok}:{locs[5]:016x}:" + victim.split(":")[2], locs[5]),
         )
-    got = ix.recall({"what": "rest"})  # the verified instance: only the frame check is left
-    assert got["source"] == "refused", (
-        got
-    )  # record 5 is not 'rest', and its bytes are not the frame the row indexed
+    with pytest.raises(
+        E.IndexCorrupt
+    ):  # record 5 is not 'rest' and its bytes are not the frame indexed
+        ix._recall({"what": "rest"})
+    got = ix.recall({"what": "rest"})
+    assert got["episode"] == _scan(path, {"what": "rest"}) and got["source"] == "lake"
 
 
 def test_b1_an_index_of_another_row_format_is_rebuilt_not_trusted(tmp_path):
@@ -467,7 +470,9 @@ def test_b2_a_compaction_that_keeps_the_last_frame_in_place_rebuilds_by_file_ide
     )  # the second filler's size that keeps Z in place
     log.rewrite([_ep_payload(a), filler(pad, 3), _ep_payload(z)])
     assert [o for o, _p in log.replay_located()][-1] == z_off  # the construction holds: Z unmoved
-    got = E.EpisodeIndex(log, tmp_path / "idx.db").recall(cue)
+    fresh = E.EpisodeIndex(log, tmp_path / "idx.db")
+    assert fresh._anchor_ok() is False  # the identity (not a later heal) flags the compaction
+    got = fresh.recall(cue)
     assert got["episode"] == a and got["source"] == "lake"  # rebuilt by identity, then answered
 
     class NoIdentity(E.EpisodeIndex):  # the red: the last-frame anchor alone
@@ -480,7 +485,7 @@ def test_b2_a_compaction_that_keeps_the_last_frame_in_place_rebuilds_by_file_ide
     stale = NoIdentity(log, tmp_path / "id2.db")
     stale.sync()
     log.rewrite([_ep_payload(a), filler(pad, 3), _ep_payload(z)])
-    assert stale.recall(cue)["episode"] != a  # refused or missed: the record is not answered
+    assert stale._anchor_ok() is True  # the red: the last-frame anchor alone is blind to it
 
 
 def test_s7_recall_walks_the_posting_list_lazily_and_closes_its_cursor(tmp_path, monkeypatch):
@@ -547,6 +552,52 @@ def EpisodeIndex_at(tmp_path, log, name):  # noqa: N802 - a tiny factory with it
     from snn_data_lake.substrate.episode_index import EpisodeIndex
 
     return EpisodeIndex(log, tmp_path / f"{name}.db")
+
+
+def test_s9_a_self_consistent_wrong_pointer_heals_once_from_the_lake_and_never_touches_it(
+    tmp_path, monkeypatch
+):
+    # Codex safety lens S9: a posting whose key offset and seq name another valid frame passes the
+    # count and the anchor; verification rejected the candidate and recall answered MISS. The index
+    # now rebuilds ONCE from the lake and answers; a second corruption refuses. Only the index is
+    # rebuilt: the lake file is byte-identical and no lake writer is called.
+    from snn_data_lake.substrate import binlog as B
+    from snn_data_lake.substrate import episode_index as E
+
+    log, path = _lake(tmp_path, _eps(12))
+    ix = _ei(tmp_path, log)
+    ix.sync()
+    locs = [o for o, _p in log.replay_located()]
+    tok = E._tok("when", "1")
+    victim = next(k for k, _s in ix.idx.range_rows(E.TAG, *E._bounds(tok)))
+    moved = f"{victim.split(':')[0]}:{locs[2]:016x}:{victim.split(':')[2]}"
+    with ix.idx._db:
+        ix.idx._db.execute("DELETE FROM records WHERE tag = ? AND key = ?", (E.TAG, victim))
+        ix.idx._db.execute(
+            "INSERT INTO records (tag, key, container, seq) VALUES (?, ?, 'lake', ?)",
+            (E.TAG, moved, locs[2]),
+        )
+    before = (Path(path).read_bytes(), Path(path).stat().st_mtime_ns)
+    for writer in ("append", "extend", "rewrite"):
+        monkeypatch.setattr(
+            B.BinLog, writer, lambda *a, **k: (_ for _ in ()).throw(AssertionError("lake write"))
+        )
+    got = ix.recall({"when": "1"})
+    assert got["source"] == "lake" and got["episode"]["when"] == "1", got
+    assert (Path(path).read_bytes(), Path(path).stat().st_mtime_ns) == before  # the lake: untouched
+
+    healed = []
+    real = ix.rebuild
+    monkeypatch.setattr(ix, "rebuild", lambda: (healed.append(1), real())[1])
+    monkeypatch.setattr(
+        ix,
+        "_recall",
+        lambda cue: (_ for _ in ()).throw(E.IndexCorrupt("the lake itself disagrees")),
+    )
+    refused = ix.recall(
+        {"when": "1"}
+    )  # a corruption a rebuild does not cure refuses, after ONE heal
+    assert refused["source"] == "refused" and "disagrees" in refused["reason"] and healed == [1]
 
 
 def test_s9_the_builder_constructs_no_second_binlog(tmp_path, monkeypatch):
@@ -811,8 +862,17 @@ def test_b4_the_defences_are_what_make_it_hold(tmp_path):
             return True
 
     class NoAheadCheck(EpisodeIndex):
+        # the anchor off AND the corruption not made visible (no refusal, no heal): a stale offset
+        # then hides the record. (With the frame check and the heal on, removing the anchor alone
+        # no longer hides it -- layered defences; this arm removes the visibility layer too.)
         def _anchor_ok(self):
             return True
+
+        def recall(self, cue):
+            try:
+                return self._recall(cue)
+            except Exception:  # noqa: BLE001
+                return {"episode": {}, "confidence": 0.0, "source": "miss"}
 
     for name, cls, fault in (
         ("rows", NoRowCheck, "one_episode_rows_deleted"),

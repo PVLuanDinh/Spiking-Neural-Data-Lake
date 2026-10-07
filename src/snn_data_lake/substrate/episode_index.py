@@ -233,7 +233,11 @@ class EpisodeIndex:
         deep scan: `{"episode", "confidence": 1.0, "source": "lake"}`, or the miss shape. A failure
         of the index or of the lake read REFUSES visibly (S6) -- never a miss, which would hide a record."""
         try:
-            return self._recall(cue)
+            try:
+                return self._recall(cue)
+            except IndexCorrupt:  # the index disagreed with the lake: heal ONCE, from the lake
+                self.rebuild()  # touches only the derived index, never the lake
+                return self._recall(cue)
         except Exception as exc:  # noqa: BLE001 - every failure is a visible refusal
             return {
                 "episode": {},
