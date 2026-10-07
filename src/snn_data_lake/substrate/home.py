@@ -42,6 +42,7 @@ import tempfile
 import threading
 
 from snn_data_lake.substrate.binlog import (
+    _LEN,
     BinLog,
     pack_episode,
     pack_fact,
@@ -1037,6 +1038,29 @@ def save_growth(blob, path=None):
             "since_full": 0 if kind == _GC_FULL else st["since_full"] + 1,
         }
     return wrote
+
+
+# distinct-from: substrate/binlog.py, substrate/lake_segments.py, plasticity/eprop_kernel.py, plasticity/meta_plasticity.py, plasticity/rule_composer.py -- phrase overlap only
+#   (BinLog._repair_torn_tail TRUNCATES a partial tail frame at construction; append_many delegates a
+#   bulk write; an e-prop kernel, a rate push, a leave-one-out composer). This only READS the tail to
+#   confirm one already-attempted frame; nothing writes or repairs here (all five read 2026-10-07)
+def episode_landed(episode, path=None):
+    """After `save_episode` RAISED: is this episode's frame the lake's last one? BinLog.append writes
+    and flushes the whole frame before fsync, so an append can fail after its row is durable (R2
+    fold panel F1). True only when the tail bytes are exactly this frame; any other state (nothing
+    written, a torn tail, another writer's frame after ours) reads False, i.e. not confirmed."""
+    payload = _T_EPISODE + pack_episode(episode)
+    frame = _LEN.pack(len(payload)) + payload
+    try:
+        with open(_log(path).path, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            size = fh.tell()
+            if size < len(frame):
+                return False
+            fh.seek(size - len(frame))
+            return fh.read(len(frame)) == frame
+    except OSError:
+        return False
 
 
 def save_episode(episode, path=None):
