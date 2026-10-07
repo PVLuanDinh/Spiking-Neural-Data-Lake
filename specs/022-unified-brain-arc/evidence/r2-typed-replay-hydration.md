@@ -622,3 +622,16 @@ UNCOMMITTED `tests/test_r2_sleep_redo.py`.
   in the file is built through `_brain()`, which refuses unless `NORD_HOME` is a conftest tmp home and not the live
   one. `grep -rn monkeypatch.undo` over tests/test_r2_replay_hydration.py, tests/test_g0c_learner_persists.py and
   tests/test_r2_sleep_redo.py finds no other call.
+
+## DATED ADDENDUM 2026-10-07 -- B13's cost claim, measured (panel m4; the writer commit 88002162 omitted it)
+
+Additive; no pre-registered clause changes. Instrument: the lake append baseline's own method (BinLog.append wrap,
+NORD_HOME scratch, p95 over nonzero per-tick byte sums), 120 ticks, live lake size and mtime unchanged.
+- **Rows/night, B/night (dev seed 15000).** One 0x04 record per learner-affecting sleep tick, 610-613 B each. Full
+  nights 1-4: 13, 13, 13, 14 rows; 7,950 / 7,969 / 7,969 / 8,582 B. Night 0 (the short first night): 3 rows, 1,830 B.
+- **Append budget.** 0x04 per-tick p95 613 B, max 613, 72 nonzero of 120 ticks (seed 0 and seed 15000 identical); no
+  tick above 8x the old 113 B seed (904 B). The lead re-pinned 	ools/lake_append_baseline.json 0x04 only, 113 -> 613
+  B, every other tag carried; the old seed predates R2's typed learner events (P1 teach/turn and P2 sleep both write
+  0x04).
+- **Verified.** The baseline's consumers (test_append_budget_wire, test_growth_delta_chain, test_ratified_row_gates,
+  test_synapse_delta, test_synapse_delta_writer) pass; python -m snn_data_lake.gates.immortal_retention OK.
