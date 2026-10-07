@@ -362,23 +362,57 @@ def _rows(*specs):
     return [mk(c, o, e) for c, o, e in specs]
 
 
+def _tbl(by_tier_per_class):
+    """A tally-shaped table from {class: {tier: {outcome: n}}}: the by_tier cells B1 reads."""
+    return {c: {"by_tier": bt} for c, bt in by_tier_per_class.items()}
+
+
+def _ok_tbl():
+    return _tbl(
+        {
+            "C1": {"deep": {"VERIFIED": 3}},
+            "C3": {"working": {"VERIFIED": 1}, "deep": {"VERIFIED": 2}},
+            "C5": {"window": {"VERIFIED": 2}},
+            "C6": {None: {"MISS": 4}},
+            "C8": {None: {"MISS": 2}},
+        }
+    )
+
+
 def test_bars_b1_b2_b5_each_fire_on_a_constructed_violation():
-    ok_t = {
-        c: {"L": 0, "F": 0, "A": 1.0 if c in ra.ABSENT_CLASSES else None}
-        for c in ("C1", "C3", "C5", "C6", "C8")
-    }
+    ok_t = _ok_tbl()
     e1, e2 = {"a": "1"}, {"a": "2"}
     same = _rows(("C3", "VERIFIED", e1), ("C5", "VERIFIED", e1), ("C6", "MISS", None))
     assert ra.bars(ok_t, same, same, True) == {"B1": True, "B2": True, "B5": True}
     # B2's red: a MEMBER of the match set that is not the fixed scan's episode (C5, ambiguous)
     other = _rows(("C3", "VERIFIED", e1), ("C5", "VERIFIED", e2), ("C6", "MISS", None))
     assert ra.bars(ok_t, other, same, True)["B2"] is False
-    # B1's reds: one lost cue, one trusted false, one abstention below 1.0
-    for cls, key, val in (("C3", "L", 1), ("C5", "F", 1), ("C6", "A", 0.9)):
-        bad = {c: dict(v) for c, v in ok_t.items()}
-        bad[cls][key] = val
-        assert ra.bars(bad, same, same, True)["B1"] is False
+    # B1's reds on the DEEP side: one lost cue (an unanswered present cue), one trusted false, one
+    # absent cue not abstained (a trusted false answer, and a refusal on an intact workload)
+    for cls, tier, outcome in (
+        ("C3", None, "MISS"),
+        ("C3", None, "REFUSED"),
+        ("C1", "deep", "FALSE"),
+        ("C6", "deep", "FALSE"),
+        ("C8", None, "REFUSED"),
+    ):
+        bad = _ok_tbl()
+        bad[cls]["by_tier"].setdefault(tier, {})[outcome] = 1
+        assert ra.bars(bad, same, same, True)["B1"] is False, (cls, tier, outcome)
     assert ra.bars(ok_t, same, same, False)["B5"] is False  # a restart that changed an answer
+
+
+def test_b1_is_read_on_deep_attributed_answers_not_the_preserved_tiers():
+    # 2.14 D-a (red): a planted working-tier or window-tier FALSE is an incumbent finding (Q5); it
+    # shows in the chain-level table and leaves B1 on the successor's own answers unchanged.
+    same = _rows(("C3", "VERIFIED", {"a": "1"}))
+    for tier in ("working", "window"):
+        t = _ok_tbl()
+        t["C1"]["by_tier"][tier] = {"FALSE": 1}
+        assert ra.bars(t, same, same, True)["B1"] is True, tier
+    t = _ok_tbl()
+    t["C6"]["by_tier"]["working"] = {"FALSE": 1}  # an absent cue a preserved tier answered falsely
+    assert ra.bars(t, same, same, True)["B1"] is True
 
 
 def test_s8_the_cost_bar_is_reachable_and_an_index_bypass_fails_it():

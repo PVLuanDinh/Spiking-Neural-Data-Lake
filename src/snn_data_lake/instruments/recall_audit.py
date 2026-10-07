@@ -1090,14 +1090,35 @@ def _run_seed(seed, root, *, size="W_c", min_conf=1.0, arms=ARMS, timeout=900, w
     return report
 
 
+_PRESERVED_TIERS = ("working", "window")  # 2.14 D-a: not the successor's, so not read as its null
+_LOST = ("MISS", "REFUSED", "ERROR")  # an intact workload: a refusal is a lost record too
+
+
+def _b1_deep(table):
+    """B1 (2.4) on the successor's own answers (2.14 D-a): over C1-C8, every cell NOT attributed to the
+    preserved working/window tiers -- the deep-attributed answers and the cues those tiers left
+    unanswered -- must hold L = F = 0 (a present cue answered MISS / REFUSED / ERROR is lost, a FALSE is
+    a trusted false) and every absent cue must be abstained (MISS). A FALSE a preserved tier gave is an
+    incumbent finding (Q5) that shows in the chain-level table, never a successor null."""
+    for cls, cell in table.items():
+        absent = cls in ABSENT_CLASSES
+        for tier, outcomes in cell["by_tier"].items():
+            if tier in _PRESERVED_TIERS:
+                continue
+            for outcome, n in outcomes.items():
+                if n and (
+                    outcome == "FALSE" or (outcome in _LOST if not absent else outcome != "MISS")
+                ):
+                    return False
+    return True
+
+
 def bars(table, succ_rows, scan_rows, restart_ok):
     """The correctness bars of 2.4 for the successor chain S on ONE seed (a conjunction over seeds is
     the caller's): B1 L = F = 0 over C1-C8 and A = 1 on C6/C8; B2 on C3-C6 S returns EXACTLY the fixed
     scan's episode (identity, not merely a member of the match set); B5 a restart in a new process over
     the same lake and persisted index returns identical (outcome, tier, episode) answers."""
-    b1 = all(t["L"] == 0 and t["F"] == 0 for t in table.values()) and all(
-        table[c]["A"] == 1.0 for c in ABSENT_CLASSES if c in table
-    )
+    b1 = _b1_deep(table)
     pairs = [
         (s, f)
         for s, f in zip(succ_rows, scan_rows)
