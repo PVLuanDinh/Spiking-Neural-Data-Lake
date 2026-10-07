@@ -708,6 +708,28 @@ def test_b7_a_void_cost_sample_is_rerun_once_and_never_scored(tmp_path, monkeypa
     assert ra._cost_run(14900, str(tmp_path), "W_c", 60)["load"] == "OK" and len(spawned) == 1
 
 
+def test_s3_the_cost_run_owns_a_fresh_directory_and_cleans_it_on_every_exit(tmp_path, monkeypatch):
+    # Codex safety lens S3: the seed directory was a fixed name, reused if present and rmtree'd, so
+    # unrelated files in root/cost14900 were deleted; a timeout skipped the cleanup altogether.
+    import subprocess
+
+    spawned = _cost_with_children(monkeypatch, tmp_path, ["OK"])
+    old = tmp_path / "cost14900"
+    old.mkdir()
+    (old / "keep.txt").write_text("unrelated")
+    ra._cost_run(14900, str(tmp_path), "W_c", 60)
+    assert spawned and (old / "keep.txt").read_text() == "unrelated"  # not reused, not deleted
+    assert not [p for p in tmp_path.iterdir() if p.name.startswith("cost14900-")]  # its own: gone
+
+    def timed_out(*a, **k):
+        raise subprocess.TimeoutExpired("child", 1)
+
+    monkeypatch.setattr(ra, "_spawn", timed_out)
+    with pytest.raises(subprocess.TimeoutExpired):
+        ra._cost_run(14900, str(tmp_path), "W_c", 1)
+    assert not [p for p in tmp_path.iterdir() if p.name.startswith("cost14900-")]  # in finally
+
+
 def test_b7_a_second_void_halts_with_no_bars_and_no_reserve_swap(tmp_path, monkeypatch):
     spawned = _cost_with_children(monkeypatch, tmp_path, ["VOID", "VOID"])
     with pytest.raises(ra.CostVoid, match="14900"):

@@ -37,6 +37,7 @@ import random
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import tracemalloc
 from dataclasses import dataclass, field
@@ -1011,7 +1012,16 @@ def _cost_run(seed, parent, size, timeout):
         raise RuntimeError(f"preflight: {free >> 30} GB free on {root}; the cost run needs 15 GB")
     wl = make_workload(seed, **SIZES[size])
     oracle = Oracle(wl.records)
-    base = os.path.join(root, f"cost{seed}")
+    # S3: a directory this call OWNS (never a reused cost{seed}); removed in finally -- a timeout,
+    # a VOID halt and a crash included -- as ~0.5 GB per seed (2.10)
+    base = tempfile.mkdtemp(prefix=f"cost{seed}-", dir=root)
+    try:
+        return _cost_seed(seed, size, timeout, wl, oracle, base)
+    finally:
+        _drop_scratch(base, root)
+
+
+def _cost_seed(seed, size, timeout, wl, oracle, base):
     home = os.path.join(base, "run")
     os.makedirs(home, exist_ok=True)
     t0 = time.perf_counter()
@@ -1025,7 +1035,6 @@ def _cost_run(seed, parent, size, timeout):
     if res.get("load") == "VOID":  # B7: re-run once on the same lake; a second VOID halts
         res = _spawn("--cost-child", spec, home, timeout)
         if res.get("load") == "VOID":
-            _drop_scratch(base, root)
             raise CostVoid(f"seed {seed}: the load witness was VOID twice (lake {lake_sha})")
     n_ep = len(oracle.recallable())
     scan_all = [x for v in res["scan"].values() for x in v]
@@ -1063,7 +1072,6 @@ def _cost_run(seed, parent, size, timeout):
     report["b6"]["s8_bypass_fails"] = (
         b6_bars(report["bypass_ms"]["p95"], report["scan_ms"]["p50"])["latency"] is False
     )
-    _drop_scratch(base, root)  # ~0.5 GB per seed: deleted, as 2.10 says
     return report
 
 
