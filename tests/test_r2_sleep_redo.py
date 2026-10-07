@@ -280,6 +280,7 @@ def test_a_tick_whose_event_never_reached_the_lake_is_not_redone(monkeypatch):
     "bad, reason",
     [
         ({"event_id": "1-1", "seq": "1"}, "duplicate_id"),  # the second row repeats the first
+        ({"tick": "1"}, "duplicate_id"),  # a new id, the first row's redo key (sleep_id, tick)
         ({"event_id": "1-0", "seq": "0"}, "seq_regression"),  # before the last accepted one
         ({"rng_digest": ""}, "missing_slot"),
         ({"split": "heldout"}, "heldout"),

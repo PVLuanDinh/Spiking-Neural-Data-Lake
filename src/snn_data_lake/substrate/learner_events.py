@@ -195,12 +195,18 @@ def _refusal(event, spec, allow_instrument):
     return None
 
 
+# distinct-from: faculties/theta_gamma_code.py, instruments/carried_state_controls.py, sleep/nightly_skills.py, engine/brain.py, faculties/global_workspace.py, sleep/lake_consolidation.py, sleep/episode_consolidation.py -- word overlap on "key" only (a repr char-sum, a replay diff, an RNG-state tuple, an event writer, a workspace contest, a recall-count content crc, an assembly content crc); none refuses a repeated learner event (all read 2026-10-07)
+def _sleep_key(event):
+    # A sleep event's redo key (r2 prereg 2.8 amendment): one re-execution per (sleep_id, tick).
+    return ("sleep", event["sleep_id"], event["tick"]) if event["kind"] == "sleep" else None
+
+
 # distinct-from: instruments/pool_selection.py, instruments/prior_drift_harness.py -- phrase overlap only (a stream contrast, a refusal slot); this checks a lake event's identity against the pass (both read 2026-10-04)
 def _identity_refusal(event, seen, last):
-    """Identity against what the pass has already accepted: a repeated id (the first wins --
-    idempotence on identity, not on bytes) or a `(session, seq)` at or before the last accepted one
-    (the lake order is authoritative)."""
-    if event["event_id"] in seen:
+    """Identity against what the pass has already accepted: a repeated id, or for a `sleep` event a
+    repeated redo key `(sleep_id, tick)` (the first wins -- idempotence on identity, not on bytes),
+    or a `(session, seq)` at or before the last accepted one (the lake order is authoritative)."""
+    if event["event_id"] in seen or _sleep_key(event) in seen:
         return "duplicate_id"
     if last is not None and _order(event) <= last:
         return "seq_regression"
@@ -241,6 +247,8 @@ def scan_learner_events(
             refusals[reason] += 1
             continue
         seen.add(event["event_id"])
+        if event["kind"] == "sleep":
+            seen.add(_sleep_key(event))
         last = _order(event)
         events.append(event)
     if include_sessions is not None:
