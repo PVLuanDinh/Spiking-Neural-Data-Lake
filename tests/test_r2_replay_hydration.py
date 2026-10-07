@@ -529,6 +529,20 @@ def test_a_checkpoint_that_nulls_a_synapse_inside_a_built_cascade_is_refused():
         lrn.load_state_dict(state)
 
 
+def test_a_null_synapse_is_refused_even_when_the_destination_row_is_cold():
+    """Fold panel 2, F2 (2026-10-07): the refusal must not depend on the destination. Restoring the
+    same corrupt row into a fresh stack whose _cas[0] was never built (a restart's case) is refused
+    too -- not accepted and left to crash relax()/consolidate()."""
+    built, stack = _stacked_learner()
+    stack._cons._ensure(0, list(built.neurons[0].w))
+    state = built.state_dict()
+    assert _null_first(state, "BennaFusiSynapse")
+    cold, cold_stack = _stacked_learner()
+    assert cold_stack._cons._cas[0] is None  # the destination row really is cold
+    with pytest.raises(ValueError, match="replaced by null"):
+        cold.load_state_dict(state)
+
+
 def test_allow_instrument_is_refused_through_an_alias_of_the_production_lake(tmp_path, monkeypatch):
     """cp3 #12: a junction (or symlink) alias of the production lake must not bypass the
     allow_instrument refusal. The 'production' lake here is a stand-in under tmp_path; the live lake

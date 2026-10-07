@@ -229,7 +229,18 @@ def _merge_state(target, saved):
             if fresh is not None and type(fresh) is not list:
                 raise ValueError("checkpoint list type mismatch")
             old = fresh or []
-            return [stage(old[i] if i < len(old) else None, v) for i, v in enumerate(value)]
+            out = [stage(old[i] if i < len(old) else None, v) for i, v in enumerate(value)]
+            # Fold panel 2, F2: judged from the SAVED list, not the destination. A null element
+            # beside objects is legitimate only among OPTIONAL cells (a _bcm list); a null inside
+            # a built Benna-Fusi row is corrupt even when the destination row is cold. Ceiling: an
+            # all-null list carries no class to judge by, so it is accepted (it fails loudly later).
+            if any(v is None for v in value) and any(
+                hasattr(x, "__dict__")
+                and f"{type(x).__module__}.{type(x).__qualname__}" not in _G0C_OPTIONAL
+                for x in out
+            ):
+                raise ValueError("checkpoint object replaced by null")
+            return out
         if type(value) is not dict:
             raise ValueError("malformed checkpoint node")
         if "__cls__" in value:
