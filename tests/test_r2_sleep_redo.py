@@ -95,7 +95,7 @@ def _plant(n, **kw):  # n, not seq: a planted defect overrides "seq" through kw
     e = {
         "kind": "sleep",
         "event_id": f"1-{n}",
-        "stream": "sleep",
+        "stream": "chat",  # the production writer's identity slot (panel m5)
         "session": "1",
         "seq": str(n),
         "schema": "r2.v1",
