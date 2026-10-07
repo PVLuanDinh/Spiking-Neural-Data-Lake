@@ -21,10 +21,18 @@ _RUNTIME = ("_redo_count", "_hydrated", "_hydration_refusals")
 _SEED = 15001
 
 
+#: every Brain _brain() built in the running test, in creation order (panel m6)
+_OPEN = []
+
+
 @pytest.fixture(autouse=True)
 def release_brain_cycles():
+    before = home._APPEND_OBSERVER
     yield
+    while _OPEN:  # newest first: each close() restores the observer the previous brain installed
+        _OPEN.pop().close()  # idempotent, so brains the test already closed are fine
     gc.collect()
+    assert home._APPEND_OBSERVER is before, "a brain's append observer outlived its test (m6)"
 
 
 def _brain():
@@ -35,7 +43,9 @@ def _brain():
     live = os.path.normcase(os.path.realpath(os.path.expanduser("~/.snn_data_lake")))
     assert home_dir and os.path.normcase(os.path.realpath(home_dir)) != live, "NORD_HOME is live"
     assert "nord_home" in home_dir, f"NORD_HOME is not the conftest tmp home: {home_dir!r}"
-    return make_brain(seed=_SEED, persist=True)
+    instance = make_brain(seed=_SEED, persist=True)
+    _OPEN.append(instance)
+    return instance
 
 
 @contextmanager
@@ -261,6 +271,15 @@ def test_a_digest_mismatch_refuses_visibly_and_leaves_the_pre_night_state(monkey
         assert _rewirer(restored) == pre_rewirer
         assert _sleep_observables(restored) == pre_obs  # panel m2: no telemetry of reverted work
     twin.close()
+
+
+def test_a_brain_left_open_by_its_test_is_still_released():
+    """Panel m6 (2026-10-07): a test that ends before closing its brain -- any failed assertion
+    does -- must not leave that brain's append observer installed process-wide. The fixture closes
+    every brain the test built, newest first, and then checks the observer is what it found."""
+    b = _brain()
+    assert home._APPEND_OBSERVER is not None  # the brain really installed one (not vacuous)
+    assert not b._closed
 
 
 def test_a_journaled_progress_slot_that_the_redo_does_not_reproduce_is_refused(monkeypatch):
