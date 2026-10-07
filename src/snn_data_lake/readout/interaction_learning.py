@@ -72,7 +72,7 @@ from collections import deque
 
 from snn_data_lake.plasticity.r_stdp import RSTDPNeuron
 from snn_data_lake.sensorimotor.rank_order_coding import rank_code
-from snn_data_lake.substrate.learner_events import SLEEP_DIGESTS
+from snn_data_lake.substrate.learner_events import SLEEP_DIGESTS, SLEEP_PROGRESS
 
 _REPLAY_CAP = 64  # sleep-replay ring size (T058): a memory bound, not a behaviour threshold
 #: G3's grown-unit roles whose deposits depend on prior context reads (R2 2.12, Codex 14)
@@ -869,10 +869,12 @@ class SpikingInteractionLearner:
                 # set that is not exactly SLEEP_DIGESTS, or a mismatch all roll the night back.
                 try:
                     digests = sleep.step()
-                    if set(digests) != set(SLEEP_DIGESTS):
+                    if set(digests) != set(SLEEP_DIGESTS + SLEEP_PROGRESS):
                         reason = "bad_digests"
                     elif any(digests[k] != e[k] for k in SLEEP_DIGESTS):
                         reason = "digest_mismatch"
+                    elif any(digests[k] != e[k] for k in SLEEP_PROGRESS):
+                        reason = "slot_mismatch"  # panel m3: the progress slots are verified too
                     else:
                         reason = None
                 except Exception as exc:  # recorded in the report, never swallowed silently

@@ -3501,7 +3501,6 @@ class Brain:
         from snn_data_lake.substrate.learner_events import NONE_SLOT, sleep_digests
 
         ixn = self.brain._ixn
-        drawn = ",".join(str(i) for i in ixn._last_drawn) or NONE_SLOT
         event_id = self._append_learner_event(
             "sleep",
             sleep_id=f"{self._session}-n{self._nights}",
@@ -3509,16 +3508,26 @@ class Brain:
             tick=str(self._sleep_ticks),
             stage_index="0",
             stage_name="night",
-            presentations_spent=str(self._sleep_replayed),
-            drawn=drawn,
             pending=NONE_SLOT,
             applied_mask_digest=NONE_SLOT,
+            **self._sleep_progress_slots(),
             **sleep_digests(ixn, self._rewirer),
         )
         if event_id is None:
             return False
         ixn._cursor = _event_order(event_id)
         return True
+
+    # distinct-from: sensorimotor/wavefront_planner.py, sleep/developmental_pruning.py, faculties/gain_adaptation.py, faculties/reentrant_workspace.py, faculties/time_cells.py -- word overlap only
+    #   (joint limits, a pruning comparison run, a noisy gain run, a workspace submit, a time-cell
+    #   reset); none builds a lake event's slots (all five read 2026-10-07)
+    def _sleep_progress_slots(self):
+        """The sleep event's progress slots, from the tick that just ran: the replayed event ids and
+        the presentations spent. ONE source for the writer and the redo's check (panel m3)."""
+        from snn_data_lake.substrate.learner_events import NONE_SLOT
+
+        drawn = ",".join(str(i) for i in self.brain._ixn._last_drawn) or NONE_SLOT
+        return {"drawn": drawn, "presentations_spent": str(self._sleep_replayed)}
 
     def _sleep_redo_hooks(self):
         """What hydration needs to re-execute journaled night ticks (R2 P2): a snapshot and restore
@@ -3566,7 +3575,10 @@ class Brain:
                 if brain._plasticity is None:
                     return {"rng_digest": None, "weights_digest": None, "rewirer_digest": None}
                 brain._sleep_learner_step()
-                return sleep_digests(brain.brain._ixn, brain._rewirer)
+                return {
+                    **sleep_digests(brain.brain._ixn, brain._rewirer),
+                    **brain._sleep_progress_slots(),
+                }
 
         return _Hooks
 

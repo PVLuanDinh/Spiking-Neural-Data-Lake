@@ -403,6 +403,14 @@ def test_the_grown_segment_gate_is_role_aware(roles, redone, refused):
     assert report["redone"] == redone and report["refused"] == refused
 
 
+#: what the stub's step() reports and its sleep event carries: the digests and the progress slots
+_SLEEP_SLOTS = {
+    **{k: "a" * 64 for k in le.SLEEP_DIGESTS},
+    "drawn": "none",
+    "presentations_spent": "0",
+}
+
+
 class _SleepHook:
     """A stand-in night-redo hook whose step() really mutates the learner (an RNG draw and an
     authority write) before it ends in the chosen way, so a missing rollback is visible."""
@@ -425,7 +433,7 @@ class _SleepHook:
             raise ValueError("non-finite checkpoint float")
         if self.mode == "empty":
             return {}
-        return {k: "a" * 64 for k in le.SLEEP_DIGESTS}
+        return _SLEEP_SLOTS
 
 
 @pytest.mark.parametrize(
@@ -444,7 +452,7 @@ def test_a_failing_sleep_redo_rolls_back_the_whole_night(mode, refused):
     ref.hydrate([_turn(1)])
     lrn = ixn.SpikingInteractionLearner(list(_IXN_INTENTS), 52, seed=15001)
     hook = _SleepHook(lrn, mode)
-    sleep_event = {"kind": "sleep", "event_id": "1-2", **{k: "a" * 64 for k in le.SLEEP_DIGESTS}}
+    sleep_event = {"kind": "sleep", "event_id": "1-2", **_SLEEP_SLOTS}
     report = lrn.hydrate([_turn(1), sleep_event, _turn(3)], sleep=hook)
     if refused is None:
         assert report["sleep_redone"] == 1 and report["sleep_refused"] == {} and hook.restored == 0

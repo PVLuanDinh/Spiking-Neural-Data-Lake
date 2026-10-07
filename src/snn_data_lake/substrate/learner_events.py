@@ -111,6 +111,8 @@ def _state_without_counters(learner):
 
 #: The digests a `sleep` event carries and a redone tick must reproduce -- exactly these keys.
 SLEEP_DIGESTS = ("rng_digest", "weights_digest", "rewirer_digest")
+#: The progress slots a redone tick must also reproduce (panel m3: journaled, so compared).
+SLEEP_PROGRESS = ("drawn", "presentations_spent")
 
 
 def sleep_digests(learner, rewirer):

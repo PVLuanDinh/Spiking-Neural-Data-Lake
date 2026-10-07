@@ -263,6 +263,32 @@ def test_a_digest_mismatch_refuses_visibly_and_leaves_the_pre_night_state(monkey
     twin.close()
 
 
+def test_a_journaled_progress_slot_that_the_redo_does_not_reproduce_is_refused(monkeypatch):
+    """Panel m3 (2026-10-07): `drawn` and `presentations_spent` are journaled, so a redo verifies
+    them like the digests; an event whose progress slot the re-executed tick does not reproduce is
+    refused (slot_mismatch) and the night rolled back, not redone."""
+    twin = _brain()
+    _day(twin)
+    pre_walk = copy.deepcopy(_walk(twin.brain._ixn))
+    real = home.save_episode
+
+    def corrupt_sleep(episode, path=None):
+        if episode.get("kind") == "sleep":
+            episode = dict(episode, presentations_spent="999999")
+        return real(episode, path=path)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(home, "save_episode", corrupt_sleep)
+        _night(twin, 1)
+    assert [e["presentations_spent"] for e in _sleep_events()] == ["999999"]  # planted
+    with restored_brain() as restored:
+        report = restored._ixn_restore["hydration"]
+        assert report["sleep_refused"] == {"slot_mismatch": 1, "unprocessed": 0}
+        assert report["sleep_redone"] == 0
+        assert _walk(restored.brain._ixn) == pre_walk
+    twin.close()
+
+
 def test_a_tick_whose_event_never_reached_the_lake_is_not_redone(monkeypatch):
     """O_nopreevent: killed after the replay, before the event append. The restored learner equals
     the twin as of the last JOURNALED tick (G6's rollback agrees: nothing after the last event
