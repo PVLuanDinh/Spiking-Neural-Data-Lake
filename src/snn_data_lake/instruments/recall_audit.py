@@ -522,6 +522,15 @@ def workload_digest(wl):
     return h.hexdigest()
 
 
+def sha256_file(path, chunk=1 << 20):
+    """S6: the digest in bounded chunks -- a 3.32 GB lake is never held in memory to be hashed."""
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while block := f.read(chunk):
+            h.update(block)
+    return h.hexdigest()
+
+
 def write_lake(wl, lake_path):
     """Write the record stream through the incumbent record framing (`_T_EPISODE + pack_episode`, the bytes
     `save_episode` appends; foreign filler as raw blobs) into the shared BinLog. The workload exists before
@@ -538,8 +547,7 @@ def write_lake(wl, lake_path):
             chunk = []
     if chunk:
         log.extend(chunk)
-    with open(lake_path, "rb") as f:
-        return hashlib.sha256(f.read()).hexdigest()
+    return sha256_file(lake_path)
 
 
 # ---- scoring -------------------------------------------------------------------------------------

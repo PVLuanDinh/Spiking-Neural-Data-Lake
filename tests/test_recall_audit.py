@@ -6,6 +6,7 @@ No test here builds a Brain or touches a lake: the brain-touching arms run only 
 module's `--r1-audit` entry, in child processes under the shared live-home guard.
 """
 
+import hashlib
 import os
 import time
 
@@ -745,6 +746,38 @@ def test_s5_deleting_a_seed_directory_releases_its_cached_logs(tmp_path, monkeyp
     ra._drop_scratch(str(seed_dir), str(root))
     assert (mine, True) not in ra.H._LOG_CACHE and (theirs, True) in ra.H._LOG_CACHE
     ra.H._LOG_CACHE.pop((theirs, True), None)
+
+
+def test_s6_the_lake_digest_is_computed_in_bounded_chunks(tmp_path, monkeypatch):
+    # Codex safety lens S6: write_lake read the whole lake into memory to hash it (W_live: 3.32 GB).
+    path = tmp_path / "lake.bin"
+    data = os.urandom(3_000_000)
+    path.write_bytes(data)
+    reads = []
+    real_open = open
+
+    class Bounded:
+        def __init__(self, f):
+            self._f = f
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            self._f.close()
+
+        def read(self, n=-1):
+            assert n is not None and 0 < n <= 1 << 20, f"unbounded read({n})"
+            reads.append(n)
+            return self._f.read(n)
+
+    monkeypatch.setattr(
+        ra, "open", lambda p, m="r", **k: Bounded(real_open(p, m, **k)), raising=False
+    )
+    assert ra.sha256_file(str(path)) == hashlib.sha256(data).hexdigest() and len(reads) >= 3
+    with pytest.raises(AssertionError, match="unbounded"):  # the red: the old whole-file read
+        with ra.open(str(path), "rb") as f:
+            f.read()
 
 
 def test_b7_a_second_void_halts_with_no_bars_and_no_reserve_swap(tmp_path, monkeypatch):
