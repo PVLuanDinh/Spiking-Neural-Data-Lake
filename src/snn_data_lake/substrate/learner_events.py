@@ -109,6 +109,10 @@ def _state_without_counters(learner):
     return {**tree, "attrs": {k: v for k, v in tree["attrs"].items() if k not in _COUNTERS}}
 
 
+#: The digests a `sleep` event carries and a redone tick must reproduce -- exactly these keys.
+SLEEP_DIGESTS = ("rng_digest", "weights_digest", "rewirer_digest")
+
+
 def sleep_digests(learner, rewirer):
     """The three digests a `sleep` event carries (and a redone tick must reproduce): the learner's
     RNG state, its whole encoded state tree (weights, stack, replay counts, cursor) and the

@@ -72,6 +72,7 @@ from collections import deque
 
 from snn_data_lake.plasticity.r_stdp import RSTDPNeuron
 from snn_data_lake.sensorimotor.rank_order_coding import rank_code
+from snn_data_lake.substrate.learner_events import SLEEP_DIGESTS
 
 _REPLAY_CAP = 64  # sleep-replay ring size (T058): a memory bound, not a behaviour threshold
 #: G3's grown-unit roles whose deposits depend on prior context reads (R2 2.12, Codex 14)
@@ -860,15 +861,23 @@ class SpikingInteractionLearner:
                     continue
                 if snap is None:
                     snap = (self._snapshot(), sleep.snapshot(), report["redone"])
-                digests = sleep.step()
-                if any(digests[k] != e[k] for k in digests):
+                # Atomic refusal (panel M1 + m1): an exception in the step or its digests, a digest
+                # set that is not exactly SLEEP_DIGESTS, or a mismatch all roll the night back.
+                try:
+                    digests = sleep.step()
+                    if set(digests) != set(SLEEP_DIGESTS):
+                        reason = "bad_digests"
+                    elif any(digests[k] != e[k] for k in SLEEP_DIGESTS):
+                        reason = "digest_mismatch"
+                    else:
+                        reason = None
+                except Exception as exc:  # recorded in the report, never swallowed silently
+                    reason, report["sleep_error"] = "step_error", f"{type(exc).__name__}: {exc}"
+                if reason is not None:
                     sleep.restore(snap[1])
                     self._restore_snapshot(snap[0])
                     report["redone"], report["sleep_redone"] = snap[2], 0
-                    report["sleep_refused"] = {
-                        "digest_mismatch": 1,
-                        "unprocessed": len(after) - i - 1,
-                    }
+                    report["sleep_refused"] = {reason: 1, "unprocessed": len(after) - i - 1}
                     break
                 self._cursor = _event_order(e["event_id"])
                 report["sleep_redone"] += 1

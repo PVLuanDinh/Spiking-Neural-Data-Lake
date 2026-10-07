@@ -403,6 +403,61 @@ def test_the_grown_segment_gate_is_role_aware(roles, redone, refused):
     assert report["redone"] == redone and report["refused"] == refused
 
 
+class _SleepHook:
+    """A stand-in night-redo hook whose step() really mutates the learner (an RNG draw and an
+    authority write) before it ends in the chosen way, so a missing rollback is visible."""
+
+    def __init__(self, lrn, mode):
+        self.lrn, self.mode, self.restored, self.state = lrn, mode, 0, []
+
+    def snapshot(self):
+        return list(self.state)
+
+    def restore(self, snap):
+        self.state[:] = snap
+        self.restored += 1
+
+    def step(self):
+        self.lrn.rng.random()
+        self.lrn._authority["slept"] = "GREET"
+        self.state.append("ran")
+        if self.mode == "raise":
+            raise ValueError("non-finite checkpoint float")
+        if self.mode == "empty":
+            return {}
+        return {k: "a" * 64 for k in le.SLEEP_DIGESTS}
+
+
+@pytest.mark.parametrize(
+    "mode, refused",
+    [
+        ("raise", "step_error"),  # panel M1: an exception inside the night
+        ("empty", "bad_digests"),  # panel m1: a digest dict that checks nothing
+        ("match", None),  # control: the same hook with matching digests IS redone
+    ],
+)
+def test_a_failing_sleep_redo_rolls_back_the_whole_night(mode, refused):
+    """Panel M1 + m1 (2026-10-07): any failure while re-executing a sleep tick -- an exception in
+    the step or its digests, or a digest set that is not exactly SLEEP_DIGESTS -- takes the same
+    atomic rollback as a mismatch: learner and hook back to before the first sleep event."""
+    ref = ixn.SpikingInteractionLearner(list(_IXN_INTENTS), 52, seed=15001)
+    ref.hydrate([_turn(1)])
+    lrn = ixn.SpikingInteractionLearner(list(_IXN_INTENTS), 52, seed=15001)
+    hook = _SleepHook(lrn, mode)
+    sleep_event = {"kind": "sleep", "event_id": "1-2", **{k: "a" * 64 for k in le.SLEEP_DIGESTS}}
+    report = lrn.hydrate([_turn(1), sleep_event, _turn(3)], sleep=hook)
+    if refused is None:
+        assert report["sleep_redone"] == 1 and report["sleep_refused"] == {} and hook.restored == 0
+        assert lrn.rng.getstate() != ref.rng.getstate()  # the step's draw stands: not vacuous
+        return
+    assert report["sleep_redone"] == 0 and report["redone"] == 1
+    assert report["sleep_refused"] == {refused: 1, "unprocessed": 1}
+    assert hook.restored == 1 and hook.state == []
+    assert "slept" not in lrn._authority
+    assert lrn.rng.getstate() == ref.rng.getstate()
+    assert _walk(lrn) == _walk(ref)
+
+
 def test_allow_instrument_is_refused_through_an_alias_of_the_production_lake(tmp_path, monkeypatch):
     """cp3 #12: a junction (or symlink) alias of the production lake must not bypass the
     allow_instrument refusal. The 'production' lake here is a stand-in under tmp_path; the live lake
