@@ -187,6 +187,31 @@ def confine(root):
     return r
 
 
+def report_path(path):
+    """S1 (Codex safety lens): every report destination -- the CLI's --out and each child spec's
+    `out` -- passes the shared guard BEFORE it is opened for write: the resolved directory and file
+    are not the live home or inside it, the name ends .json, and an existing target is a plain
+    single-link file (a hardlink or symlink of a lake file would write THROUGH to it). Returns the
+    resolved path."""
+    if not path:
+        raise H.LiveHomeRefused("report path refused: empty")
+    p = os.path.abspath(path)
+    real = os.path.realpath(p)
+    if not real.lower().endswith(".json"):
+        raise H.LiveHomeRefused(f"report path refused (not a .json file): {path}")
+    H.assert_not_live_home(os.path.dirname(real))  # the directory is not the live home or inside it
+    if os.path.lexists(p):
+        H.assert_not_live_home(real)  # an existing target is not the live home's file either
+        if os.path.islink(p) or not os.path.isfile(p) or os.stat(p).st_nlink > 1:
+            raise H.LiveHomeRefused(f"report path refused (an alias or not a plain file): {path}")
+    return real
+
+
+def _write_report(path, text):
+    with open(report_path(path), "w", encoding="utf-8") as f:
+        f.write(text)
+
+
 def _predicate():
     fn = getattr(H, "is_autobiographical_episode", None)
     if fn is None:
@@ -777,8 +802,7 @@ def _child(spec):
             _, peak = traced_peak(lambda c=cue: ask(c["cue"], calls))
             peaks.setdefault(cue["cls"].split("_")[0], []).append(peak)
         out["peak_bytes"] = {k: max(v) for k, v in peaks.items()}
-    with open(spec["out"], "w", encoding="utf-8") as f:
-        json.dump(out, f, default=str)
+    _write_report(spec["out"], json.dumps(out, default=str))
 
 
 def _wake_child(spec):
@@ -804,15 +828,13 @@ def _wake_child(spec):
         brain.close()
     finally:
         H.save_episode = orig
-    with open(spec["out"], "w", encoding="utf-8") as f:
-        json.dump({"saves": saves, "window": window, "capacity": cap}, f)
+    _write_report(spec["out"], json.dumps({"saves": saves, "window": window, "capacity": cap}))
 
 
 def _lake_child(spec):
     """B5w's reader: a NEW process reads the persisted recallable episodes of the home's lake."""
     require_isolation()
-    with open(spec["out"], "w", encoding="utf-8") as f:
-        json.dump({"lake": H.load_episodes()}, f)
+    _write_report(spec["out"], json.dumps({"lake": H.load_episodes()}))
 
 
 COST_ROUNDS = 2
@@ -905,8 +927,7 @@ def _cost_child(spec):
     ]
     out["load"] = load_verdict(w0, spin_witness())
     ix.close()
-    with open(spec["out"], "w", encoding="utf-8") as f:
-        json.dump(out, f)
+    _write_report(spec["out"], json.dumps(out))
 
 
 def cost_run(seed, parent, *, size="W_real", timeout=3600):
@@ -1309,30 +1330,40 @@ def main(argv=None):
         if not args.parent:
             raise SystemExit("--r1-cost needs --parent (a directory on D:, never C:)")
         lo, _, hi = args.seeds.partition("-")
-        os.makedirs(args.parent, exist_ok=True)
-        with H.throwaway_home(parent=args.parent) as root:
-            reports = [
-                cost_run(sd, root, size=args.size or "W_real")
-                for sd in range(int(lo), int(hi or lo) + 1)
-            ]
-        text = json.dumps(reports, indent=1, default=str)
         if args.out:
-            with open(args.out, "w", encoding="utf-8") as f:
-                f.write(text)
-        print(text)
+            report_path(args.out)  # refuse a bad destination before the heavy run, not after it
+        os.makedirs(args.parent, exist_ok=True)
+
+        def run():
+            with H.throwaway_home(parent=args.parent) as root:
+                reports = [
+                    cost_run(sd, root, size=args.size or "W_real")
+                    for sd in range(int(lo), int(hi or lo) + 1)
+                ]
+            text = json.dumps(reports, indent=1, default=str)
+            if args.out:
+                _write_report(args.out, text)
+            return text
+
+        print(_stamped(run))
         return 0
     if not args.r1_audit:
         selfcheck()
         return 0
     lo, _, hi = args.seeds.partition("-")
     seeds = range(int(lo), int(hi or lo) + 1)
-    with H.throwaway_home() as root:
-        reports = [audit_seed(s, root, size=args.size or "W_c") for s in seeds]
-    text = json.dumps(reports, indent=1, default=str)
     if args.out:
-        with open(args.out, "w", encoding="utf-8") as f:
-            f.write(text)
-    print(text)
+        report_path(args.out)
+
+    def run():
+        with H.throwaway_home() as root:
+            reports = [audit_seed(s, root, size=args.size or "W_c") for s in seeds]
+        text = json.dumps(reports, indent=1, default=str)
+        if args.out:
+            _write_report(args.out, text)
+        return text
+
+    print(_stamped(run))
     return 0
 
 

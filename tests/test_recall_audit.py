@@ -507,6 +507,79 @@ def test_the_cost_run_deletes_only_a_directory_strictly_inside_its_confined_root
     assert not inside.exists() and root.exists()
 
 
+@pytest.fixture
+def decoy_live(tmp_path, monkeypatch):
+    """A decoy 'live home' through the guard's own seam: nothing here ever names the real one."""
+    live = tmp_path / "decoy" / ".snn_data_lake"
+    live.mkdir(parents=True)
+    (live / "brain_lake.bin").write_bytes(b"SENTINEL-LIVE-LAKE" * 10)
+    monkeypatch.setattr(ra.H, "_default_live_home", lambda: str(live))
+    monkeypatch.setenv("NORD_HOME", str(tmp_path / "home"))
+    (tmp_path / "home").mkdir()
+    return live
+
+
+def test_s1_a_report_destination_in_or_aliasing_the_live_home_is_refused(decoy_live, tmp_path):
+    # Codex safety lens S1 (BLOCKER): --out and every child spec's `out` were opened for write
+    # unguarded; --out <live>/brain_lake.bin overwrote the lake with the JSON report.
+    lake = decoy_live / "brain_lake.bin"
+    sentinel = lake.read_bytes()
+    (tmp_path / "out").mkdir()
+    for bad in (lake.with_suffix(".json"), decoy_live / "report.json", lake):
+        with pytest.raises(ra.H.LiveHomeRefused):
+            ra.report_path(str(bad))
+    assert lake.read_bytes() == sentinel
+    with pytest.raises(ra.H.LiveHomeRefused, match="json"):
+        ra.report_path(
+            str(tmp_path / "out" / "scratch.bin")
+        )  # a lake-shaped name is never a report
+    link = tmp_path / "out" / "alias.json"
+    os.link(lake, link)  # a hardlink of the lake: writing it would write THROUGH to the lake
+    with pytest.raises(ra.H.LiveHomeRefused, match="alias"):
+        ra.report_path(str(link))
+    with pytest.raises(ra.H.LiveHomeRefused):
+        ra.report_path("")
+    assert lake.read_bytes() == sentinel
+    ok = ra.report_path(
+        str(tmp_path / "out" / "ok.json")
+    )  # the green: a fresh .json outside the live home
+    ra._write_report(ok, "{}")
+    assert (tmp_path / "out" / "ok.json").read_text() == "{}"
+
+
+def test_s1_the_cli_refuses_a_live_report_before_any_run_and_the_child_writers_use_the_guard(
+    decoy_live, tmp_path, monkeypatch
+):
+    ran = []
+    monkeypatch.setattr(ra, "cost_run", lambda sd, root, size="W_real": ran.append(sd) or {})
+    lake = decoy_live / "brain_lake.bin"
+    sentinel = lake.read_bytes()
+    parent = tmp_path / "home" / "scratch"
+    for argv in (
+        ["--r1-cost", "--parent", str(parent), "--seeds", "14000", "--out", str(lake)],
+        [
+            "--r1-cost",
+            "--parent",
+            str(parent),
+            "--seeds",
+            "14000",
+            "--out",
+            str(decoy_live / "r.json"),
+        ],
+        ["--r1-audit", "--seeds", "14000", "--out", str(lake)],
+        ["--r1-audit", "--seeds", "14000", "--out", str(decoy_live / "r.json")],
+    ):
+        with pytest.raises(ra.H.LiveHomeRefused):
+            ra.main(argv)
+    assert lake.read_bytes() == sentinel and ran == []  # refused before the heavy run
+    assert not (decoy_live / "r.json").exists()
+    import inspect
+
+    for child in (ra._child, ra._wake_child, ra._lake_child, ra._cost_child):
+        src = inspect.getsource(child)
+        assert "_write_report(spec" in src and 'open(spec["out"]' not in src, child.__name__
+
+
 def _fake_child(load):
     return {
         "bypass": [300.0] * 20,
