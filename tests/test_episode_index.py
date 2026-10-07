@@ -442,6 +442,46 @@ def test_m7_rows_deleted_after_the_first_verification_are_not_trusted_from_the_c
     assert ix.recall({"when": "u9"})["episode"] == late and passes == []
 
 
+def test_b2_a_compaction_that_keeps_the_last_frame_in_place_rebuilds_by_file_identity(tmp_path):
+    # Codex P3 lens 1 B2 (BLOCKER): [F20, A, F20, Z] rewritten as [A, Fn, Z] moves A but leaves Z,
+    # the last folded frame, at its offset with its bytes: the anchor passed, A's cue was lost.
+    # BinLog.rewrite replaces the file, so the lake's identity changes and the index rebuilds.
+    from snn_data_lake.substrate import episode_index as E
+
+    def filler(n, k=1):  # distinct bytes per k: the log dedups identical payloads
+        return b"~" + bytes([k]) * (n - 1)
+
+    a = {"who": "self", "what": "AAA", "where": "p", "when": "uniqueA", "affect": "calm"}
+    z = {"who": "self", "what": "ZZZ", "where": "p", "when": "uniqueZ", "affect": "calm"}
+    log, path = _lake(tmp_path, [])
+    for pl in (filler(20, 1), _ep_payload(a), filler(20, 2), _ep_payload(z)):
+        log.append(pl)
+    z_off = [o for o, _p in log.replay_located()][-1]
+    ix = _ei(tmp_path, log)
+    cue = {"when": "uniqueA"}
+    assert ix.recall(cue)["episode"] == a and ix.recall({"when": "uniqueZ"})["episode"] == z
+    ix.close()
+    pad = (
+        z_off - 8 - (4 + len(_ep_payload(a))) - 4
+    )  # the second filler's size that keeps Z in place
+    log.rewrite([_ep_payload(a), filler(pad, 3), _ep_payload(z)])
+    assert [o for o, _p in log.replay_located()][-1] == z_off  # the construction holds: Z unmoved
+    got = E.EpisodeIndex(log, tmp_path / "idx.db").recall(cue)
+    assert got["episode"] == a and got["source"] == "lake"  # rebuilt by identity, then answered
+
+    class NoIdentity(E.EpisodeIndex):  # the red: the last-frame anchor alone
+        def _lake_id(self):
+            return "1:1"
+
+    log.rewrite(
+        [filler(20, 1), _ep_payload(a), filler(20, 2), _ep_payload(z)]
+    )  # back to the first layout
+    stale = NoIdentity(log, tmp_path / "id2.db")
+    stale.sync()
+    log.rewrite([_ep_payload(a), filler(pad, 3), _ep_payload(z)])
+    assert stale.recall(cue)["episode"] != a  # refused or missed: the record is not answered
+
+
 def test_s9_the_builder_constructs_no_second_binlog(tmp_path, monkeypatch):
     from snn_data_lake.substrate import binlog as B
 

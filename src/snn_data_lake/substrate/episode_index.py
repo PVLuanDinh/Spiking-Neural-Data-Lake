@@ -53,13 +53,14 @@ def _row_hash(key, seq):
     return int.from_bytes(hashlib.blake2b(f"{key}|{seq}".encode(), digest_size=8).digest(), "big")
 
 
-def _anchor(last, end, nrows, digest):
+def _anchor(last, end, nrows, digest, lake_id):
     return {
         "ep_watermark": end,
         "ep_anchor_off": last[0],
         "ep_anchor_sha": last[1],
         "ep_rows": nrows,
         "ep_digest": digest,
+        "ep_lake_id": lake_id,
         "ep_fmt": FMT,
     }
 
@@ -105,14 +106,25 @@ class EpisodeIndex:
             self._idx.close()
 
     # -- compaction detection (S5): offsets live in the rows, and a rewrite of the lake moves every one.
+    def _lake_id(self):
+        """The lake file's identity (device:inode). `BinLog.rewrite` writes a temp file and `os.replace`s
+        it, so every compaction gives the lake a new id even when the last frame stays put. An id of
+        "0" (a filesystem without stable ids) never compares, and the anchor alone applies."""
+        st = os.stat(self.log.path)
+        return f"{st.st_dev}:{st.st_ino}"
+
     def _anchor_ok(self):
         """True when the last folded frame is still where the index says it is, byte for byte. A
         compaction (`BinLog.rewrite`, `KnowledgeLog.consolidate`) or a truncation moves or removes it;
-        `BinLog.stale()` cannot see a same-size rewrite. Limit, stated: only the LAST folded frame is
-        checked, so a rewrite that leaves that exact payload at that exact offset passes."""
+        `BinLog.stale()` cannot see a same-size rewrite. Limit, stated: the lake file's identity
+        (below) catches a replacement, the last frame catches an in-place change; an identity reused by
+        two rewrites between syncs AND a last frame left at the same offset passes."""
         wm = self._wm()
         if wm == 0:
             return True
+        was, now = self.idx.meta("ep_lake_id"), self._lake_id()
+        if was is None or (was != now and "0" not in (was.split(":")[1], now.split(":")[1])):
+            return False  # the lake file was replaced (a compaction): every offset may have moved
         if wm > os.path.getsize(
             self.log.path
         ):  # progress ahead of the lake: the lake was cut or swapped
@@ -131,7 +143,13 @@ class EpisodeIndex:
     def _reset(self):
         self.idx.delete_tag(TAG)
         self.idx.delete_meta(
-            "ep_watermark", "ep_anchor_off", "ep_anchor_sha", "ep_rows", "ep_digest", "ep_fmt"
+            "ep_watermark",
+            "ep_anchor_off",
+            "ep_anchor_sha",
+            "ep_rows",
+            "ep_digest",
+            "ep_lake_id",
+            "ep_fmt",
         )
 
     def rebuild(self):
@@ -182,6 +200,7 @@ class EpisodeIndex:
         start = wm if wm > 0 else None
         nrows = int(self.idx.meta("ep_rows") or 0)
         digest = int(self.idx.meta("ep_digest") or 0)
+        lake_id = self._lake_id()
         rows, folded, end, last = [], 0, wm, None
         for offset, payload in self.log.replay_located(start=start):
             end = offset + 4 + len(payload)
@@ -196,11 +215,11 @@ class EpisodeIndex:
             if folded % _BATCH == 0:
                 nrows += len(rows)
                 digest = (digest + sum(_row_hash(r[1], r[3]) for r in rows)) % _MOD
-                self.idx.put_batch(rows, meta=_anchor(last, end, nrows, digest))
+                self.idx.put_batch(rows, meta=_anchor(last, end, nrows, digest, lake_id))
                 rows = []
         if last is not None:
             digest = (digest + sum(_row_hash(r[1], r[3]) for r in rows)) % _MOD
-            self.idx.put_batch(rows, meta=_anchor(last, end, nrows + len(rows), digest))
+            self.idx.put_batch(rows, meta=_anchor(last, end, nrows + len(rows), digest, lake_id))
         return folded
 
     # -- the query (S4): candidates from postings, every answer verified against the lake's bytes
