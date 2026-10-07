@@ -124,6 +124,15 @@ class LakeIndex:
         )
         return [(r[0], int(r[1])) for r in cur]
 
+    def iter_range(self, tag: int, lo: str, hi: str):
+        """(key, seq) pairs of [lo, hi) in key order, streamed from the cursor (no list)."""
+        cur = self._db.execute(
+            "SELECT key, seq FROM records WHERE tag=? AND key>=? AND key<? ORDER BY key",
+            (tag, lo, hi),
+        )
+        for key, seq in cur:
+            yield key, int(seq)
+
     def count_range(self, tag: int, lo: str, hi: str) -> int:
         sql = "SELECT COUNT(*) FROM records WHERE tag=? AND key>=? AND key<?"
         return int(self._db.execute(sql, (tag, lo, hi)).fetchone()[0])

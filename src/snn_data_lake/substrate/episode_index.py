@@ -46,12 +46,20 @@ def _bounds(tok):
     return f"{tok}:", f"{tok};"  # ';' sorts right after ':' -- every offset of this token
 
 
-def _anchor(last, end, nrows):
+_MOD = 1 << 64
+
+
+def _row_hash(key, seq):
+    return int.from_bytes(hashlib.blake2b(f"{key}|{seq}".encode(), digest_size=8).digest(), "big")
+
+
+def _anchor(last, end, nrows, digest):
     return {
         "ep_watermark": end,
         "ep_anchor_off": last[0],
         "ep_anchor_sha": last[1],
         "ep_rows": nrows,
+        "ep_digest": digest,
         "ep_fmt": FMT,
     }
 
@@ -121,7 +129,9 @@ class EpisodeIndex:
 
     def _reset(self):
         self.idx.delete_tag(TAG)
-        self.idx.delete_meta("ep_watermark", "ep_anchor_off", "ep_anchor_sha", "ep_rows", "ep_fmt")
+        self.idx.delete_meta(
+            "ep_watermark", "ep_anchor_off", "ep_anchor_sha", "ep_rows", "ep_digest", "ep_fmt"
+        )
 
     def rebuild(self):
         """Drop every row and fold the whole lake again (the cold path; also the compaction answer)."""
@@ -131,11 +141,20 @@ class EpisodeIndex:
     # -- the tail fold (S3): fold the records after the watermark, advancing it in the same transaction
     # -- the tail fold (S3): fold the records after the watermark, advancing it in the same transaction
     def _rows_ok(self):
-        """The posting rows are exactly as many as the fold wrote (B4: one episode's rows deleted would
-        otherwise hide it). Checked once per process; a mismatch rebuilds."""
+        """The posting rows are exactly the rows the fold wrote: their count AND their digest (the sum
+        mod 2**64 of each row's hash) match the meta the fold kept in the same transaction. A count alone
+        is blind to a row-preserving corruption (a key byte flipped, a seq redirected), which would hide
+        a record. One streaming pass over the rows, once per process (and again after the index file
+        changes under us); a mismatch rebuilds."""
         if self._wm() == 0:
             return True
-        return self.idx.count_range(TAG, "", "￿") == int(self.idx.meta("ep_rows") or -1)
+        n, digest = 0, 0
+        for key, seq in self.idx.iter_range(TAG, "", "￿"):
+            n += 1
+            digest += _row_hash(key, seq)
+        return n == int(self.idx.meta("ep_rows") or -1) and digest % _MOD == int(
+            self.idx.meta("ep_digest") or -1
+        )
 
     def sync(self):
         """Fold every complete frame after the applied watermark; returns the records folded. A
@@ -151,6 +170,7 @@ class EpisodeIndex:
         wm = self._wm()
         start = wm if wm > 0 else None
         nrows = int(self.idx.meta("ep_rows") or 0)
+        digest = int(self.idx.meta("ep_digest") or 0)
         rows, folded, end, last = [], 0, wm, None
         for offset, payload in self.log.replay_located(start=start):
             end = offset + 4 + len(payload)
@@ -164,10 +184,12 @@ class EpisodeIndex:
             folded += 1
             if folded % _BATCH == 0:
                 nrows += len(rows)
-                self.idx.put_batch(rows, meta=_anchor(last, end, nrows))
+                digest = (digest + sum(_row_hash(r[1], r[3]) for r in rows)) % _MOD
+                self.idx.put_batch(rows, meta=_anchor(last, end, nrows, digest))
                 rows = []
         if last is not None:
-            self.idx.put_batch(rows, meta=_anchor(last, end, nrows + len(rows)))
+            digest = (digest + sum(_row_hash(r[1], r[3]) for r in rows)) % _MOD
+            self.idx.put_batch(rows, meta=_anchor(last, end, nrows + len(rows), digest))
         return folded
 
     # -- the query (S4): candidates from postings, every answer verified against the lake's bytes

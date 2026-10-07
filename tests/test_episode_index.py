@@ -150,6 +150,9 @@ def test_lake_index_range_reads_meta_and_tag_delete(tmp_path):
     idx.put_batch(rows, watermark=200, meta={"anchor": "x"})
     assert idx.range_seqs(256, "aa:", "aa;") == [8, 40, 120]  # key order = offset order
     assert idx.range_seqs(256, "aa:", "aa;", reverse=True) == [120, 40, 8]
+    assert list(idx.iter_range(256, "aa:", "aa;")) == [
+        (f"aa:{o:016x}", o) for o in (8, 40, 120)
+    ]  # the streaming twin of range_rows
     assert idx.count_range(256, "aa:", "aa;") == 3 and idx.count_range(256, "zz:", "zz;") == 0
     assert idx.meta("anchor") == "x" and idx.meta("nope") is None and idx.applied_watermark() == 200
     d = idx.logical_dump_digest()
@@ -299,8 +302,7 @@ def test_b1_a_row_pointing_into_a_foreign_record_refuses_never_answers(tmp_path)
             "INSERT INTO records (tag, key, container, seq) VALUES (?, ?, 'lake', ?)",
             (E.TAG, victim.split(":")[0] + f":{ghost_off:016x}:" + victim.split(":")[2], ghost_off),
         )
-    fresh = E.EpisodeIndex(log, tmp_path / "idx.db")
-    got = fresh.recall({"who": "self"})
+    got = ix.recall({"who": "self"})  # the verified instance: only the frame check is left
     assert got["source"] == "refused" and got["episode"] == {}, got
     assert "GHOST" not in str(got)
 
@@ -326,7 +328,7 @@ def test_b1_a_row_redirected_to_another_genuine_frame_refuses(tmp_path):
             "INSERT INTO records (tag, key, container, seq) VALUES (?, ?, 'lake', ?)",
             (E.TAG, f"{tok}:{locs[5]:016x}:" + victim.split(":")[2], locs[5]),
         )
-    got = E.EpisodeIndex(log, tmp_path / "idx.db").recall({"what": "rest"})
+    got = ix.recall({"what": "rest"})  # the verified instance: only the frame check is left
     assert got["source"] == "refused", (
         got
     )  # record 5 is not 'rest', and its bytes are not the frame the row indexed
@@ -350,6 +352,45 @@ def test_b1_an_index_of_another_row_format_is_rebuilt_not_trusted(tmp_path):
     got = ix.recall({"when": "5"})
     assert got["source"] == "lake" and got["episode"]["when"] == "5"
     assert ix.idx.meta("ep_fmt") == E.FMT
+
+
+def test_m3_a_row_preserving_corruption_is_caught_by_the_digest_not_the_count(tmp_path):
+    # Codex P3 lens 1 M3: one flipped character of a token key keeps the row count, so the count
+    # check passed and a present unique cue answered MISS. The digest over the rows catches it and
+    # the index rebuilds from the lake; a count-only variant (the red) misses the same corruption.
+    import sqlite3
+
+    from snn_data_lake.substrate import episode_index as E
+
+    log, path = _lake(tmp_path, _eps(12))
+    ix = _ei(tmp_path, log)
+    ix.sync()
+    ix.close()
+    db = sqlite3.connect(str(tmp_path / "idx.db"))
+    victim = db.execute(  # the newest 'reach' posting: the one a query reads first
+        "SELECT key FROM records WHERE tag = ? AND key LIKE ? ORDER BY key DESC LIMIT 1",
+        (E.TAG, E._tok("what", "reach") + ":%"),
+    ).fetchone()[0]
+    flipped = ("0" if victim[0] != "0" else "1") + victim[1:]
+    with db:
+        db.execute("UPDATE records SET key = ? WHERE tag = ? AND key = ?", (flipped, E.TAG, victim))
+    n = db.execute("SELECT COUNT(*) FROM records WHERE tag = ?", (E.TAG,)).fetchone()[0]
+    assert n == int(
+        sqlite3.connect(str(tmp_path / "idx.db"))
+        .execute("SELECT v FROM meta WHERE k = 'ep_rows'")
+        .fetchone()[0]
+    )  # the count is unchanged: the old check was blind here
+    db.close()
+
+    class CountOnly(E.EpisodeIndex):  # the red: the previous row check
+        def _rows_ok(self):
+            return self.idx.count_range(E.TAG, "", "￿") == int(self.idx.meta("ep_rows") or -1)
+
+    cue = {"what": "reach"}
+    want = _scan(path, cue)
+    assert CountOnly(log, tmp_path / "idx.db").recall(cue)["episode"] != want  # hidden record
+    got = E.EpisodeIndex(log, tmp_path / "idx.db").recall(cue)
+    assert got["episode"] == want and got["source"] == "lake"  # rebuilt, then answered
 
 
 def test_s9_the_builder_constructs_no_second_binlog(tmp_path, monkeypatch):
