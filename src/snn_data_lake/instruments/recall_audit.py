@@ -901,6 +901,20 @@ def cost_run(seed, parent, *, size="W_real", timeout=3600):
     return _stamped(lambda: _cost_run(seed, parent, size, timeout))
 
 
+def _drop_scratch(base, root):
+    """Delete one seed's scratch directory: only a path STRICTLY inside the confined output root (the
+    root itself, a sibling or a path that escapes it is refused), so a cost run can reach nothing else."""
+    r = os.path.normcase(os.path.realpath(confine(root)))
+    b = os.path.normcase(os.path.realpath(base))
+    try:
+        inside = b != r and os.path.commonpath([b, r]) == r
+    except ValueError:  # different drives
+        inside = False
+    if not inside:
+        raise H.LiveHomeRefused(f"scratch deletion refused (not strictly inside the root): {base}")
+    shutil.rmtree(base, ignore_errors=True)
+
+
 def _cost_run(seed, parent, size, timeout):
     root = confine(parent)
     free = shutil.disk_usage(root).free
@@ -922,7 +936,7 @@ def _cost_run(seed, parent, size, timeout):
     if res.get("load") == "VOID":  # B7: re-run once on the same lake; a second VOID halts
         res = _spawn("--cost-child", spec, home, timeout)
         if res.get("load") == "VOID":
-            shutil.rmtree(base, ignore_errors=True)
+            _drop_scratch(base, root)
             raise CostVoid(f"seed {seed}: the load witness was VOID twice (lake {lake_sha})")
     n_ep = len(oracle.recallable())
     scan_all = [x for v in res["scan"].values() for x in v]
@@ -955,7 +969,7 @@ def _cost_run(seed, parent, size, timeout):
         ram_per_episode=res["rss_delta_index_bytes"] / max(1, n_ep),
         boot_delta_s=res["index_warm_open_s"],
     )
-    shutil.rmtree(base, ignore_errors=True)  # ~0.5 GB per seed: deleted, as 2.10 says
+    _drop_scratch(base, root)  # ~0.5 GB per seed: deleted, as 2.10 says
     return report
 
 

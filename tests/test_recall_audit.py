@@ -454,6 +454,27 @@ def test_the_cost_run_refuses_below_15_gb_free_before_writing_anything(tmp_path,
     assert made == [] and sorted(os.listdir(tmp_path)) == before
 
 
+def test_the_cost_run_deletes_only_a_directory_strictly_inside_its_confined_root(
+    tmp_path, monkeypatch
+):
+    # The retention census (test_ratified_row_gates) flagged _cost_run as a lake reclaimer: it named
+    # brain_lake.bin and called rmtree inline. The deletion now goes through one helper that refuses
+    # the root itself, a sibling and anything outside it: only a seed directory is reachable.
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    root = tmp_path / "root"
+    inside = root / "cost1"
+    inside.mkdir(parents=True)
+    (inside / "x.bin").write_bytes(b"x")
+    sibling = tmp_path / "other"
+    sibling.mkdir()
+    for bad in (root, sibling, tmp_path, root / ".." / "other"):
+        with pytest.raises(ra.H.LiveHomeRefused):
+            ra._drop_scratch(str(bad), str(root))
+        assert os.path.isdir(sibling) and os.path.isdir(inside)
+    ra._drop_scratch(str(inside), str(root))
+    assert not inside.exists() and root.exists()
+
+
 def _fake_child(load):
     return {
         "scan": {"C3": [300.0] * 20},
