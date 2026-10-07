@@ -129,10 +129,12 @@ class LakeIndex:
         for this connection's own commits), so a caller that cached a verdict can tell the rows moved."""
         return int(self._db.execute("PRAGMA data_version").fetchone()[0])
 
-    def iter_range(self, tag: int, lo: str, hi: str):
-        """(key, seq) pairs of [lo, hi) in key order, streamed from the cursor (no list)."""
+    def iter_range(self, tag: int, lo: str, hi: str, *, reverse: bool = False):
+        """(key, seq) pairs of [lo, hi) in key order (descending when `reverse`), streamed from the
+        cursor (no list). A caller that stops early should close the generator."""
+        order = "DESC" if reverse else "ASC"
         cur = self._db.execute(
-            "SELECT key, seq FROM records WHERE tag=? AND key>=? AND key<? ORDER BY key",
+            f"SELECT key, seq FROM records WHERE tag=? AND key>=? AND key<? ORDER BY key {order}",
             (tag, lo, hi),
         )
         for key, seq in cur:

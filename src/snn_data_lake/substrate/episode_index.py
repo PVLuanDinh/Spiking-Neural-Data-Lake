@@ -17,6 +17,7 @@ cached one), never constructing a second (C2), and uses `BinLog.replay_located` 
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 
@@ -248,7 +249,14 @@ class EpisodeIndex:
             return miss
         rarest = toks[counts.index(min(counts))]
         others = [t for t in toks if t != rarest]
-        for key, offset in self.idx.range_rows(TAG, *_bounds(rarest), reverse=True):
+        # lazily, newest first: the first VERIFIED row ends the walk, so a common token's posting list
+        # (every episode for who=self) is never loaded whole
+        with contextlib.closing(self.idx.iter_range(TAG, *_bounds(rarest), reverse=True)) as rows:
+            return self._first_verified(cue, rows, others)
+
+    def _first_verified(self, cue, rows, others):
+        miss = {"episode": {}, "confidence": 0.0, "source": "miss"}
+        for key, offset in rows:
             parts = key.split(":")
             if len(parts) != 3 or offset != int(parts[1], 16):  # the row disagrees with its own key
                 raise IndexCorrupt(f"row {key} points at {offset}")

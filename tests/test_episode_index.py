@@ -153,6 +153,7 @@ def test_lake_index_range_reads_meta_and_tag_delete(tmp_path):
     assert list(idx.iter_range(256, "aa:", "aa;")) == [
         (f"aa:{o:016x}", o) for o in (8, 40, 120)
     ]  # the streaming twin of range_rows
+    assert [s for _k, s in idx.iter_range(256, "aa:", "aa;", reverse=True)] == [120, 40, 8]
     assert idx.count_range(256, "aa:", "aa;") == 3 and idx.count_range(256, "zz:", "zz;") == 0
     assert idx.meta("anchor") == "x" and idx.meta("nope") is None and idx.applied_watermark() == 200
     d = idx.logical_dump_digest()
@@ -482,6 +483,38 @@ def test_b2_a_compaction_that_keeps_the_last_frame_in_place_rebuilds_by_file_ide
     assert stale.recall(cue)["episode"] != a  # refused or missed: the record is not answered
 
 
+def test_s7_recall_walks_the_posting_list_lazily_and_closes_its_cursor(tmp_path, monkeypatch):
+    # Codex safety lens S7: candidates were fetched as a whole list before verification, so a common
+    # token (who=self on every episode) loaded every posting; the newest verified row suffices.
+    from snn_data_lake.substrate.lake_index import LakeIndex
+
+    log, path = _lake(tmp_path, _eps(300))
+    ix = _ei(tmp_path, log)
+    ix.sync()
+    pulled, closed = [], []
+    real = LakeIndex.iter_range
+
+    def counting(self, *a, **k):
+        gen = real(self, *a, **k)
+        try:
+            for row in gen:
+                pulled.append(row)
+                yield row
+        finally:
+            closed.append(1)
+            gen.close()
+
+    monkeypatch.setattr(LakeIndex, "iter_range", counting)
+    monkeypatch.setattr(
+        LakeIndex,
+        "range_rows",
+        lambda *a, **k: (_ for _ in ()).throw(AssertionError("eager posting list")),
+    )
+    got = ix.recall({"who": "self"})
+    assert got["episode"] == _scan(path, {"who": "self"}) and got["source"] == "lake"
+    assert len(pulled) == 1 and closed == [1]  # one row fetched of 300; the cursor closed
+
+
 def test_s9_the_builder_constructs_no_second_binlog(tmp_path, monkeypatch):
     from snn_data_lake.substrate import binlog as B
 
@@ -569,7 +602,7 @@ def test_s6_a_read_failure_refuses_visibly_never_a_miss(tmp_path, monkeypatch):
     def boom(*a, **k):
         raise OSError("planted sqlite failure")
 
-    monkeypatch.setattr(ix.idx, "range_rows", boom)
+    monkeypatch.setattr(ix.idx, "iter_range", boom)
     got = ix.recall({"when": "3"})
     assert got["source"] == "refused" and "planted sqlite failure" in got["reason"]
 
@@ -581,7 +614,7 @@ def test_s6_a_read_failure_refuses_visibly_never_a_miss(tmp_path, monkeypatch):
                 return {"episode": {}, "confidence": 0.0, "source": "miss"}
 
     quiet = Quiet(log, tmp_path / "q.db")
-    monkeypatch.setattr(quiet.idx, "range_rows", boom)
+    monkeypatch.setattr(quiet.idx, "iter_range", boom)
     assert quiet.recall({"when": "3"})["source"] == "miss"  # exactly the hidden record B4 forbids
 
 
