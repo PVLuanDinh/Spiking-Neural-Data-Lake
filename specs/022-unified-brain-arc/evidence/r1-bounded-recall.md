@@ -596,6 +596,54 @@ is a dev smoke on 14000 (W_c, exposed: B1 B2 B5 true, index build ~0.1 s) and a 
 - A design measurement does not decide ADOPT; it reads the posting-range query's latency against B6 and decides whether
   the in-RAM variant is built (2.19).
 
+### 2.21 Dated amendment 2026-10-07 (pre-data; the P3 panel's lens 1 folded)
+
+Additive; no line above is changed, no bar in 2.4-2.5 moves, no seed is touched. Nothing on 14100-14107 or 14901-14903 has
+been run; every reproduction below used fixture-scale lakes under a fresh `NORD_HOME` on D: (the live `brain_lake.bin` size
+and mtime were identical before and after). Source: Codex gpt-6.1-sol, lens 1 (correctness + P8) on the frozen clone of
+50602b34, board `codex_panels_1006\r1_p3\out_correctness_p8.txt`: 2 BLOCKER and 5 MAJOR, ALL reproduced by the lead's
+instruction before any change (brain-free fixtures), none refuted. Lenses 2 (P2/P3) and 3 (safety/determinism) are not in.
+- **M5 (MAJOR, `recall_audit.bars`) -- 0128f921.** B1 was read on the chain-level table, so a working- or window-tier FALSE
+  failed the successor; 2.14 D-a bars exactly that. B1 now reads the `by_tier` cells and skips the preserved tiers.
+  Implements D-a as written.
+- **M4 (MAJOR, `_cost_run`) -- 20f004ea.** A VOID child result was scored (all four bars True). B7 as frozen: re-run the child
+  once on the same lake; a second VOID raises `CostVoid` (no scoring, no reserve seed).
+- **B1 (BLOCKER) -- eac9c86c.** A ghost episode framed inside a non-episode record's payload, with one posting redirected,
+  was answered at confidence 1.0; a posting redirected to another genuine frame passed too. Posting keys are now
+  `tok:offset:chk` (8 hex of the frame's payload) and recall refuses when the bytes read do not match; the row format is
+  versioned (`ep_fmt`), an older index rebuilds. Stated limit: an actor who rewrites key, check and seq consistently is outside
+  the accident model.
+- **M3 (MAJOR) -- ff0930e0.** The once-per-process row check compared counts; a flipped key byte kept the count and hid a
+  present record. The fold keeps `ep_digest` (sum mod 2**64 of a hash of every (key, seq)) beside `ep_rows`; the check streams
+  the rows (additive `LakeIndex.iter_range`) and rebuilds on a mismatch. **Cost, named in advance:** one O(index rows) pass
+  at the first sync of a process (about 250,000 rows at W_real); it lands in B6's make_brain delta (`index_warm_open_s`) and
+  is read at the 14901-14903 design run. **Fallback and its trigger (not built):** if that delta exceeds +1.0 s, per-token
+  row counts replace the global digest; the trigger is that measurement and nothing else.
+- **M7 (MAJOR) -- d2e3bad9.** Deleting a record's rows through another connection after the first verification hid it until
+  restart. `sync()` reads SQLite's `data_version` (additive `LakeIndex.data_version`); another connection's commit voids the
+  cached verdict, our own commits do not. Stated limits: tampering through the module's own connection, and a file swapped
+  under an open handle, are not modelled.
+- **B2 (BLOCKER) -- c0b4fbfe. This SUPERSEDES the 2.20 sentence "Stated limit: compaction is detected on the LAST folded
+  frame only".** [F20, A, F20, Z] rewritten as [A, Fn, Z] moves A and leaves Z (the last folded frame) in place, so the anchor
+  passed and A's unique cue answered MISS. `BinLog.rewrite` replaces the file, so the lake's (device, inode) is kept with the
+  anchor (`ep_lake_id`) and a different id rebuilds; `binlog.py` is not edited. Stated residual, with its red: an id reused
+  by two rewrites between syncs AND a last frame left at the same offset passes (the test uses a constant-identity variant to
+  show the anchor alone is blind to the first case); a filesystem whose id reads 0 falls back to the anchor alone. The
+  alternative that closes the reuse residual (a generation counter bumped inside `BinLog.rewrite`) is a shared-file edit and
+  is not taken.
+- **M6 (MAJOR, S8's red is vacuous) -- follows (item 7).** The test passed with only `b6_bars` exposed. A real
+  full-scan bypass arm (`succ_bypass`) joins the cost child; a deterministic unit red counts frames read per query (the
+  index path reads few frames, the bypass reads the whole fixture lake); the MEASURED bypass red (p95 against the 25 ms and
+  scan/10 bars) is read at the 14901-14903 design measurement, which waits for the machine.
+- **Found on the way (pre-existing red, disclosed) -- f678fc1b.** `test_ratified_row_gates.py::test_the_retention_label_is_
+  consistent_and_every_reclaimer_is_accounted_for` was RED at 50602b34 (verified on a `git archive` of that commit): the
+  retention census flagged `recall_audit._cost_run` (names `brain_lake.bin`, called `shutil.rmtree` inline). Deletion now goes
+  through `_drop_scratch`, which re-runs the shared guard and refuses the root itself, a sibling or an escape; the census is
+  unchanged.
+- **Review status of this fold:** unit-tested red first (each red is stated with its commit), NOT re-panelled by Codex; battery
+  verification is the lead's. Run `tests/test_recall_audit.py` and `tests/test_episode_index.py` one per call: given together
+  through `run_tests.ps1`, pytest resolved `snn_data_lake` from the main checkout's `src` (observed, cause not investigated).
+
 ## 3. Debate log
 
 | # | partner | challenge / question | answer | resolution |
