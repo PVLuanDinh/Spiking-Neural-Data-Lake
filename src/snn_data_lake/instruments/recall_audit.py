@@ -831,6 +831,19 @@ def _pcts(xs):
     }
 
 
+def bypass_recall(log, cue):
+    """The S8 red arm: the successor's answer with the index IGNORED -- a whole-lake scan per query,
+    newest first, decoding every frame it passes. Same result shape as EpisodeIndex.recall."""
+    from snn_data_lake.substrate import episode_index as E
+    from snn_data_lake.substrate.lake_recall import is_subcue
+
+    for _off, payload in reversed(list(log.replay_located())):
+        ep = E.decode(payload)
+        if ep is not None and is_subcue(cue, ep):
+            return {"episode": ep, "confidence": 1.0, "source": "lake"}
+    return {"episode": {}, "confidence": 0.0, "source": "miss"}
+
+
 def _cost_child(spec):
     """B6 at scale, ONE process, ABAB interleaved (2.4): the incumbent deep path (working and window
     neutered, so every call is the whole-lake scan) and the successor deep path ask the SAME cues in
@@ -887,6 +900,9 @@ def _cost_child(spec):
         sample = cues[:: max(1, len(cues) // 40)]
         peaks = [traced_peak(lambda c=c: ix.recall(c["cue"]))[1] for c in sample]
     out["succ_peak_bytes"] = max(peaks)
+    out["bypass"] = [  # S8: the same sample with the index ignored; its cost must FAIL the bar
+        time_call(lambda c=c: bypass_recall(H._log(), c["cue"]))[1] * 1e3 for c in sample
+    ]
     out["load"] = load_verdict(w0, spin_witness())
     ix.close()
     with open(spec["out"], "w", encoding="utf-8") as f:
@@ -968,6 +984,11 @@ def _cost_run(seed, parent, size, timeout):
         peak_bytes=res["succ_peak_bytes"],
         ram_per_episode=res["rss_delta_index_bytes"] / max(1, n_ep),
         boot_delta_s=res["index_warm_open_s"],
+    )
+    report["bypass_ms"] = _pcts(res["bypass"])
+    # S8's measured red: an index bypass must fail the latency bar the index meets
+    report["b6"]["s8_bypass_fails"] = (
+        b6_bars(report["bypass_ms"]["p95"], report["scan_ms"]["p50"])["latency"] is False
     )
     _drop_scratch(base, root)  # ~0.5 GB per seed: deleted, as 2.10 says
     return report

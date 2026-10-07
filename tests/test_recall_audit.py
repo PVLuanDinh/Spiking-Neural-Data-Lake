@@ -440,6 +440,38 @@ def test_s8_the_cost_bar_is_reachable_and_an_index_bypass_fails_it():
     )  # None = unmeasured
 
 
+def test_s8_an_index_bypass_is_a_real_arm_and_fails_the_frames_bar_the_index_meets(
+    tmp_path, monkeypatch
+):
+    # Codex P3 lens 1 M6: the old S8 check only fed numbers to b6_bars, so removing the index could
+    # not make it fire. The bypass is the successor's recall with the postings ignored (a full scan
+    # per query). Frames examined per query is deterministic (no timing): the index examines the
+    # candidates it verifies, the bypass examines the lake; the bar is 8 frames.
+    from snn_data_lake.substrate import episode_index as E
+    from snn_data_lake.substrate import home as H
+
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    path = str(tmp_path / "brain_lake.bin")
+    for i in range(300):
+        ep = {"who": "self", "what": f"w{i % 7}", "where": "p", "when": str(i), "affect": "calm"}
+        assert H.save_episode(ep, path=path)
+    log = H._log(path)
+    ix = E.EpisodeIndex(log, tmp_path / "idx.db")
+    ix.sync()
+    seen = []
+    real = E.decode
+    monkeypatch.setattr(E, "decode", lambda payload: (seen.append(1), real(payload))[1])
+    cue = {"when": "0"}  # the OLDEST episode: a newest-first scan must pass every other frame
+    got = ix.recall(cue)
+    idx_frames, seen[:] = len(seen), []
+    byp = ra.bypass_recall(log, cue)
+    byp_frames = len(seen)
+    assert got["episode"] == byp["episode"] and got["source"] == "lake"
+    frames_bar = lambda n: n <= 8  # noqa: E731
+    assert frames_bar(idx_frames) and not frames_bar(byp_frames), (idx_frames, byp_frames)
+    assert byp_frames >= 290  # the bypass really walked the lake
+
+
 def test_the_cost_run_refuses_below_15_gb_free_before_writing_anything(tmp_path, monkeypatch):
     # 2.10: the preflight refuses to start below 15 GB free; nothing is generated or written first
     import collections
@@ -477,6 +509,7 @@ def test_the_cost_run_deletes_only_a_directory_strictly_inside_its_confined_root
 
 def _fake_child(load):
     return {
+        "bypass": [300.0] * 20,
         "scan": {"C3": [300.0] * 20},
         "succ": {"C3": [0.5] * 20},
         "mismatch": 0,
@@ -506,6 +539,7 @@ def test_b7_a_void_cost_sample_is_rerun_once_and_never_scored(tmp_path, monkeypa
     spawned = _cost_with_children(monkeypatch, tmp_path, ["VOID", "OK"])
     rep = ra._cost_run(14900, str(tmp_path), "W_c", 60)
     assert len(spawned) == 2 and rep["load"] == "OK" and rep["b6"]["latency"] is True
+    assert rep["b6"]["s8_bypass_fails"] is True  # the bypass arm's measured cost fails the bar
     spawned = _cost_with_children(monkeypatch, tmp_path, ["OK"])
     assert ra._cost_run(14900, str(tmp_path), "W_c", 60)["load"] == "OK" and len(spawned) == 1
 
