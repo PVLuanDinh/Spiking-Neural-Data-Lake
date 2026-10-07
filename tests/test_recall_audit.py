@@ -730,6 +730,23 @@ def test_s3_the_cost_run_owns_a_fresh_directory_and_cleans_it_on_every_exit(tmp_
     assert not [p for p in tmp_path.iterdir() if p.name.startswith("cost14900-")]  # in finally
 
 
+def test_s5_deleting_a_seed_directory_releases_its_cached_logs(tmp_path, monkeypatch):
+    # Codex safety lens S5: home._log keeps a BinLog (with its dedup payload set) per path; the
+    # parent of consecutive W_real seeds retained ~0.5 GB per deleted lake.
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    root = tmp_path / "root"
+    seed_dir, other = root / "cost1-x", root / "keep"
+    for d in (seed_dir / "run", other):
+        d.mkdir(parents=True)
+    mine, theirs = str(seed_dir / "run" / "brain_lake.bin"), str(other / "brain_lake.bin")
+    ra.H._log(mine)
+    ra.H._log(theirs)
+    assert (mine, True) in ra.H._LOG_CACHE
+    ra._drop_scratch(str(seed_dir), str(root))
+    assert (mine, True) not in ra.H._LOG_CACHE and (theirs, True) in ra.H._LOG_CACHE
+    ra.H._LOG_CACHE.pop((theirs, True), None)
+
+
 def test_b7_a_second_void_halts_with_no_bars_and_no_reserve_swap(tmp_path, monkeypatch):
     spawned = _cost_with_children(monkeypatch, tmp_path, ["VOID", "VOID"])
     with pytest.raises(ra.CostVoid, match="14900"):

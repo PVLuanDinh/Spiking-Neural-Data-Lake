@@ -989,7 +989,19 @@ def _drop_scratch(base, root):
         inside = False
     if not inside:
         raise H.LiveHomeRefused(f"scratch deletion refused (not strictly inside the root): {base}")
+    _release_logs(b)
     shutil.rmtree(base, ignore_errors=True)
+
+
+def _release_logs(base):
+    """S5: the shared `home._log` cache keeps one BinLog per path for the life of the process, and each
+    holds its dedup payload set (~0.5 GB for a W_real lake). Drop the entries of a lake that is about
+    to be deleted, so consecutive seeds do not accumulate."""
+    with H._LOG_LOCK:
+        for key in list(H._LOG_CACHE):
+            path = os.path.normcase(os.path.realpath(key[0]))
+            if path == base or path.startswith(base + os.sep):
+                del H._LOG_CACHE[key]
 
 
 COST_DRIVE = (
