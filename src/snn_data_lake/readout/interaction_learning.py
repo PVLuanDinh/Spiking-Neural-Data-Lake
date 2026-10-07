@@ -150,6 +150,10 @@ _G0C_LAZY_ATTRS = {
         {"c", "dt", "g", "n", "u", "w_max"}
     ),
 }
+#: The lazy classes whose INSTANCE may itself be absent (null) in a saved tree: a BCM cell
+#: (`_BCMMetaGate._bcm[i]`, None until `_ensure(i)`). A Benna-Fusi synapse is lazy only as part of a
+#: whole cascade row (`_cas[i]` is None or a fully built list), so it is never individually null.
+_G0C_OPTIONAL = frozenset({"snn_data_lake.plasticity.bcm_plasticity.BCMNeuron"})
 
 
 # distinct-from: substrate/home.py, faculties/reentrant_workspace.py -- phrase overlap only, as
@@ -214,10 +218,11 @@ def _merge_state(target, saved):
             if fresh is not None and value is not None and type(fresh) is not type(value):
                 raise ValueError("checkpoint value type mismatch")
             if value is None and fresh is not None and hasattr(fresh, "__dict__"):
-                # A declared lazy cell may return to its saved absence (an R2 sleep rollback to a
-                # snapshot taken before the cell was built; panel M4). Any other object is corrupt.
+                # An OPTIONAL cell may return to its saved absence (an R2 sleep rollback to a
+                # snapshot taken before the cell was built; panel M4, narrowed by fold panel F2).
+                # Any other object -- a synapse inside a built cascade row included -- is corrupt.
                 cls = type(fresh)
-                if f"{cls.__module__}.{cls.__qualname__}" not in _G0C_LAZY_ATTRS:
+                if f"{cls.__module__}.{cls.__qualname__}" not in _G0C_OPTIONAL:
                     raise ValueError("checkpoint object replaced by null")
             return value
         if type(value) is list:

@@ -492,21 +492,39 @@ def test_a_checkpoint_that_nulls_a_non_lazy_object_is_still_refused():
     object -- here the BCM meta gate itself -- is still a corrupt checkpoint and is refused."""
     lrn, _ = _stacked_learner()
     state = lrn.state_dict()
+    assert _null_first(state, "_BCMMetaGate")  # the planted corruption really landed
+    with pytest.raises(ValueError, match="replaced by null"):
+        lrn.load_state_dict(state)
 
-    def null_meta(node):
-        if isinstance(node, dict):
-            for key, value in node.items():
-                cls = str(value.get("__cls__", "")) if isinstance(value, dict) else ""
-                if cls.endswith("_BCMMetaGate"):
-                    node[key] = None
-                    return True
-                if null_meta(value):
-                    return True
-        if isinstance(node, list):
-            return any(null_meta(v) for v in node)
-        return False
 
-    assert null_meta(state)  # the planted corruption really landed
+def _null_first(node, cls_suffix):
+    """Replace the first encoded object whose class ends with `cls_suffix` (a dict value or a list
+    element) by null in the checkpoint tree. True if one was planted."""
+    items = (
+        node.items()
+        if isinstance(node, dict)
+        else enumerate(node)
+        if isinstance(node, list)
+        else ()
+    )
+    for key, value in list(items):
+        if isinstance(value, dict) and str(value.get("__cls__", "")).endswith(cls_suffix):
+            node[key] = None
+            return True
+        if _null_first(value, cls_suffix):
+            return True
+    return False
+
+
+def test_a_checkpoint_that_nulls_a_synapse_inside_a_built_cascade_is_refused():
+    """Fold panel F2 (2026-10-07): only a BCM cell is legitimately absent. A Benna-Fusi cascade ROW
+    is lazy (None until built, and a row's list -> None already passes), but the synapses inside a
+    built row never are: nulling one is a corrupt checkpoint, refused -- not accepted and left to
+    crash the next relax()."""
+    lrn, stack = _stacked_learner()
+    stack._cons._ensure(0, list(lrn.neurons[0].w))  # the real lazy builder: one built row
+    state = lrn.state_dict()
+    assert _null_first(state, "BennaFusiSynapse")  # one synapse inside that row
     with pytest.raises(ValueError, match="replaced by null"):
         lrn.load_state_dict(state)
 
