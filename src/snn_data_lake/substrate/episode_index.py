@@ -7,8 +7,9 @@ module is reverted. It is exempt-registered with that reason.
 
 THE INDEX IS DERIVED STATE. Rows live in `LakeIndex` under the reserved tag `TAG` (256, outside the byte
 range of any record tag): one pointer row per (slot=value token, frame offset), keyed
-`<token hash>:<offset hex>`, so a token's postings sort by offset and "newest first" is a reverse range
-read. The lake is the only source of truth: every answer is VERIFIED against the record bytes read back
+`<token hash>:<offset hex>:<frame check>`, so a token's postings sort by offset and "newest first" is a
+reverse range read; the frame check (8 hex of the frame's payload) makes a row that points at bytes that
+are not the frame it was written for refuse instead of answer. The lake is the only source of truth: every answer is VERIFIED against the record bytes read back
 from the lake (`BinLog.read_at` + `lake_recall.is_subcue`) -- an index row is a candidate, never an
 answer (constraint C4). The builder reads THROUGH a BinLog INSTANCE it is handed (live: `home._log()`'s
 cached one), never constructing a second (C2), and uses `BinLog.replay_located` for framing (C1).
@@ -26,14 +27,19 @@ from snn_data_lake.substrate.lake_recall import is_subcue
 TAG = 0x100
 _CONTAINER = "lake"
 _BATCH = 5000  # records folded per index transaction
+FMT = "2"  # the posting-row format; an index of another format is rebuilt (derived state, no migration)
 
 
 def _tok(slot, value):
     return hashlib.blake2b(f"{slot}\x00{value}".encode(), digest_size=8).hexdigest()
 
 
-def _key(tok, offset):
-    return f"{tok}:{offset:016x}"
+def _chk(payload):
+    return hashlib.blake2b(payload, digest_size=4).hexdigest()
+
+
+def _key(tok, offset, chk):
+    return f"{tok}:{offset:016x}:{chk}"
 
 
 def _bounds(tok):
@@ -46,6 +52,7 @@ def _anchor(last, end, nrows):
         "ep_anchor_off": last[0],
         "ep_anchor_sha": last[1],
         "ep_rows": nrows,
+        "ep_fmt": FMT,
     }
 
 
@@ -114,7 +121,7 @@ class EpisodeIndex:
 
     def _reset(self):
         self.idx.delete_tag(TAG)
-        self.idx.delete_meta("ep_watermark", "ep_anchor_off", "ep_anchor_sha", "ep_rows")
+        self.idx.delete_meta("ep_watermark", "ep_anchor_off", "ep_anchor_sha", "ep_rows", "ep_fmt")
 
     def rebuild(self):
         """Drop every row and fold the whole lake again (the cold path; also the compaction answer)."""
@@ -133,7 +140,12 @@ class EpisodeIndex:
     def sync(self):
         """Fold every complete frame after the applied watermark; returns the records folded. A
         detected compaction or a damaged row set rebuilds from the start instead."""
-        if not self._anchor_ok() or (not self._checked and not self._rows_ok()):
+        if (
+            self._wm() > 0
+            and self.idx.meta("ep_fmt") != FMT
+            or not self._anchor_ok()
+            or (not self._checked and not self._rows_ok())
+        ):
             self._reset()
         self._checked = True
         wm = self._wm()
@@ -145,7 +157,10 @@ class EpisodeIndex:
             last = (offset, hashlib.sha256(payload).hexdigest())
             ep = decode(payload)
             if ep is not None:
-                rows += [(TAG, _key(_tok(k, v), offset), _CONTAINER, offset) for k, v in ep.items()]
+                chk = _chk(payload)
+                rows += [
+                    (TAG, _key(_tok(k, v), offset, chk), _CONTAINER, offset) for k, v in ep.items()
+                ]
             folded += 1
             if folded % _BATCH == 0:
                 nrows += len(rows)
@@ -182,11 +197,15 @@ class EpisodeIndex:
         rarest = toks[counts.index(min(counts))]
         others = [t for t in toks if t != rarest]
         for key, offset in self.idx.range_rows(TAG, *_bounds(rarest), reverse=True):
-            if offset != int(key.rsplit(":", 1)[1], 16):  # the row disagrees with its own key
+            parts = key.split(":")
+            if len(parts) != 3 or offset != int(parts[1], 16):  # the row disagrees with its own key
                 raise IndexCorrupt(f"row {key} points at {offset}")
-            if any(self.idx.get(TAG, _key(t, offset)) is None for t in others):
+            chk = parts[2]
+            if any(self.idx.get(TAG, _key(t, offset, chk)) is None for t in others):
                 continue
             payload = self.log.read_at(offset)
+            if payload is not None and _chk(payload) != chk:  # the bytes are not the frame indexed
+                raise IndexCorrupt(f"row {key}: the bytes at {offset} are not the frame it indexed")
             ep = None if payload is None else decode(payload)
             if ep is not None and is_subcue(cue, ep):  # VERIFIED against the lake's own bytes
                 return {"episode": ep, "confidence": 1.0, "source": "lake"}

@@ -243,7 +243,7 @@ def test_s4_a_planted_wrong_offset_row_can_never_become_a_false_answer(tmp_path)
     offs = [o for o, _p in log.replay_located()]
     # plant: the token row of when=3 now also points at record 9's frame
     tok = E._tok("when", "3")
-    ix.idx.put_batch([(E.TAG, E._key(tok, offs[9]), "lake", offs[9])])
+    ix.idx.put_batch([(E.TAG, E._key(tok, offs[9], E._chk(log.read_at(offs[9]))), "lake", offs[9])])
     got = ix.recall({"when": "3"})
     assert got["episode"]["when"] == "3"  # verification rejected record 9 and found the real one
 
@@ -256,8 +256,100 @@ def test_s4_a_planted_wrong_offset_row_can_never_become_a_false_answer(tmp_path)
 
     bad = Unverified(log, tmp_path / "bad.db")
     bad.sync()
-    bad.idx.put_batch([(E.TAG, E._key(tok, offs[9]), "lake", offs[9])])
+    bad.idx.put_batch(
+        [(E.TAG, E._key(tok, offs[9], E._chk(log.read_at(offs[9]))), "lake", offs[9])]
+    )
     assert bad.recall({"when": "3"})["episode"]["when"] == "9"  # FALSE: the check the real one has
+
+
+def _ep_payload(ep):
+    from snn_data_lake.substrate import home as H
+    from snn_data_lake.substrate.binlog import pack_episode
+
+    return H._T_EPISODE + pack_episode(ep)
+
+
+def test_b1_a_row_pointing_into_a_foreign_record_refuses_never_answers(tmp_path):
+    # Codex P3 lens 1 B1 (BLOCKER): a ghost episode framed inside a non-episode record's payload,
+    # with one posting redirected (key AND seq) to it, was answered at confidence 1.0 although the
+    # framing scan never yields it. The row's frame check no longer matches the bytes: it refuses.
+    from snn_data_lake.substrate import episode_index as E
+
+    eps = _eps(4)
+    ghost = {"who": "self", "what": "GHOST", "where": "px", "when": "g", "affect": "calm"}
+    gp = _ep_payload(ghost)
+    filler = b"~" + b"\x00" * 7 + struct.pack("<I", len(gp)) + gp
+    log, path = _lake(tmp_path, [])
+    for e in eps:
+        log.append(_ep_payload(e))
+    log.append(filler)
+    locs = [o for o, _p in log.replay_located()]
+    ghost_off = locs[-1] + 4 + 8
+    ix = _ei(tmp_path, log)
+    ix.sync()
+    tok = E._tok("who", "self")
+    victim = next(  # the oldest genuine posting of who=self
+        k
+        for k, _s in ix.idx.range_rows(E.TAG, *E._bounds(tok))
+        if int(k.split(":")[1], 16) == locs[0]
+    )
+    with ix.idx._db:
+        ix.idx._db.execute("DELETE FROM records WHERE tag = ? AND key = ?", (E.TAG, victim))
+        ix.idx._db.execute(
+            "INSERT INTO records (tag, key, container, seq) VALUES (?, ?, 'lake', ?)",
+            (E.TAG, victim.split(":")[0] + f":{ghost_off:016x}:" + victim.split(":")[2], ghost_off),
+        )
+    fresh = E.EpisodeIndex(log, tmp_path / "idx.db")
+    got = fresh.recall({"who": "self"})
+    assert got["source"] == "refused" and got["episode"] == {}, got
+    assert "GHOST" not in str(got)
+
+
+def test_b1_a_row_redirected_to_another_genuine_frame_refuses(tmp_path):
+    from snn_data_lake.substrate import episode_index as E
+
+    log, path = _lake(tmp_path, _eps(6))
+    ix = _ei(tmp_path, log)
+    ix.sync()
+    locs = [o for o, _p in log.replay_located()]
+    tok = E._tok(
+        "what", "rest"
+    )  # rest at i = 0 and 4; point the newest (i = 4) posting at record 5's frame
+    victim = next(
+        k
+        for k, _s in ix.idx.range_rows(E.TAG, *E._bounds(tok))
+        if int(k.split(":")[1], 16) == locs[4]
+    )
+    with ix.idx._db:
+        ix.idx._db.execute("DELETE FROM records WHERE tag = ? AND key = ?", (E.TAG, victim))
+        ix.idx._db.execute(
+            "INSERT INTO records (tag, key, container, seq) VALUES (?, ?, 'lake', ?)",
+            (E.TAG, f"{tok}:{locs[5]:016x}:" + victim.split(":")[2], locs[5]),
+        )
+    got = E.EpisodeIndex(log, tmp_path / "idx.db").recall({"what": "rest"})
+    assert got["source"] == "refused", (
+        got
+    )  # record 5 is not 'rest', and its bytes are not the frame the row indexed
+
+
+def test_b1_an_index_of_another_row_format_is_rebuilt_not_trusted(tmp_path):
+    import sqlite3
+
+    from snn_data_lake.substrate import episode_index as E
+
+    log, path = _lake(tmp_path, _eps(8))
+    ix = _ei(tmp_path, log)
+    ix.sync()
+    ix.close()
+    db = sqlite3.connect(str(tmp_path / "idx.db"))
+    with db:  # an index written by the previous row format: no ep_fmt marker
+        db.execute("DELETE FROM meta WHERE k = 'ep_fmt'")
+        db.execute("UPDATE records SET key = substr(key, 1, 33) WHERE tag = 256")
+    db.close()
+    ix = E.EpisodeIndex(log, tmp_path / "idx.db")
+    got = ix.recall({"when": "5"})
+    assert got["source"] == "lake" and got["episode"]["when"] == "5"
+    assert ix.idx.meta("ep_fmt") == E.FMT
 
 
 def test_s9_the_builder_constructs_no_second_binlog(tmp_path, monkeypatch):
@@ -389,7 +481,7 @@ def test_s7_rebuild_equality_with_a_planted_row_red_and_a_lake_tracking_control(
     from snn_data_lake.substrate.lake_index import LakeIndex
 
     idx = LakeIndex(tmp_path / "idx.db")
-    idx.put_batch([(E.TAG, E._key(E._tok("who", "ghost"), 99), "lake", 99)])
+    idx.put_batch([(E.TAG, E._key(E._tok("who", "ghost"), 99, "00000000"), "lake", 99)])
     idx.close()
     assert _digest(tmp_path / "idx.db")[0] != clean
     G._delete_index(tmp_path / "idx.db")
