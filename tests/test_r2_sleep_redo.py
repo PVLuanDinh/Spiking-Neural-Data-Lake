@@ -369,49 +369,6 @@ def test_a_tick_whose_event_fails_to_append_is_rolled_back(monkeypatch):
     twin.close()
 
 
-def test_episode_landed_confirms_only_the_lakes_last_frame():
-    """F1's instrument, its own reds: True for the frame just written; False for a frame never
-    written, and False once another writer's frame follows ours (unconfirmable: treated absent)."""
-    with home.throwaway_home():
-        first, second = _plant(1), _plant(2)
-        assert not home.episode_landed(first)  # nothing written yet
-        assert home.save_episode(first)
-        assert home.episode_landed(first)
-        assert not home.episode_landed(second)  # never written
-        assert home.save_episode(second)
-        assert home.episode_landed(second) and not home.episode_landed(first)
-
-
-def test_a_tick_whose_event_landed_before_the_append_raised_is_kept(monkeypatch):
-    """Fold panel F1 (2026-10-07): BinLog.append writes and flushes the whole frame BEFORE fsync, so
-    an append can raise after its row is durable. That tick is journaled -- a restart redoes it --
-    so the surviving brain must keep it (M2's rollback is for a row that is confirmed absent)."""
-    twin = _brain()
-    _day(twin)
-    _night(twin, 1)  # tick A, journaled
-    before = copy.deepcopy(_walk(twin.brain._ixn))
-    real = home.save_episode
-
-    def landed_then_raise(episode, path=None):
-        wrote = real(episode, path=path)
-        if episode.get("kind") == "sleep":
-            raise OSError("constructed fsync failure after the frame was written")
-        return wrote
-
-    with monkeypatch.context() as scoped:
-        scoped.setattr(home, "save_episode", landed_then_raise)
-        _night(twin, 1)  # tick B: its row is in the lake, the append raised
-    assert len(_sleep_events()) == 2  # B's row really landed
-    assert _walk(twin.brain._ixn) != before  # ...and the survivor kept B
-    _night(twin, 1)  # tick C, journaled on top of A and B
-    final = copy.deepcopy(_walk(twin.brain._ixn)), _rewirer(twin)
-    with restored_brain() as restored:
-        report = restored._ixn_restore["hydration"]
-        assert report["sleep_refused"] == {} and report["sleep_redone"] == 3
-        assert (_walk(restored.brain._ixn), _rewirer(restored)) == final
-    twin.close()
-
-
 @pytest.mark.parametrize(
     "bad, reason",
     [

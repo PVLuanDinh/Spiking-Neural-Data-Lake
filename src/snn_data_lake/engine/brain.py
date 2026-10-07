@@ -5373,7 +5373,7 @@ class Brain:
         """The one writer of every learner kind: boot session, the one `_learner_seq`, `r2.v1`."""
         if not self._persist or self._session is None:
             return None
-        from snn_data_lake.substrate.home import episode_landed, save_episode
+        from snn_data_lake.substrate.home import save_episode
 
         self._learner_seq += 1
         session, seq = str(self._session), str(self._learner_seq)
@@ -5394,9 +5394,6 @@ class Brain:
                 return event["event_id"]
             raise ValueError("lake refused the learner event (duplicate bytes)")
         except Exception as exc:  # noqa: BLE001 - reported; the turn is refused, never half-applied
-            if episode_landed(event):  # fold panel F1: the frame is durable, so it IS journaled
-                self._report_ixn_refusal(f"{kind} event written, then the append raised", exc)
-                return event["event_id"]
             self._report_ixn_refusal(f"{kind} event not written", exc)
             return None
 
