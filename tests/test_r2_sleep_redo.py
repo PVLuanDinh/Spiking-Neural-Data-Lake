@@ -259,20 +259,53 @@ def test_a_tick_whose_event_never_reached_the_lake_is_not_redone(monkeypatch):
     _night(twin, 1)
     journaled, journaled_rewirer = copy.deepcopy(_walk(twin.brain._ixn)), _rewirer(twin)
     real = home.save_episode
+    killed = {}
 
     def drop_sleep(episode, path=None):
         if episode.get("kind") == "sleep":
+            killed["walk"] = copy.deepcopy(_walk(twin.brain._ixn))  # the state at the kill point
             raise OSError("constructed kill: the progress event is never written")
         return real(episode, path=path)
 
     with monkeypatch.context() as scoped:
         scoped.setattr(home, "save_episode", drop_sleep)
         _night(twin, 1)
-    assert _walk(twin.brain._ixn) != journaled  # the unjournaled tick really changed the twin
+    # Non-vacuity at the kill point (after the step, before the append): the tick really changed
+    # the learner. (Since panel M2 a SURVIVING process rolls such a tick back; a killed one cannot.)
+    assert killed["walk"] != journaled
     with restored_brain() as restored:
         assert restored._ixn_restore["hydration"]["sleep_redone"] == 1
         assert _walk(restored.brain._ixn) == journaled
         assert _rewirer(restored) == journaled_rewirer
+    twin.close()
+
+
+def test_a_tick_whose_event_fails_to_append_is_rolled_back(monkeypatch):
+    """Panel M2 (2026-10-07): a sleep tick whose event is not written must leave no learner effect
+    in the SURVIVING process (prereg 2.1's invariant: the weights, authority and ring are a pure
+    function of the journaled events). Otherwise the next journaled tick's digests are computed on
+    state no restart can rebuild, and the restart refuses the whole night."""
+    twin = _brain()
+    _day(twin)
+    _night(twin, 1)  # tick A, journaled
+    before = copy.deepcopy(_walk(twin.brain._ixn)), _rewirer(twin)
+    real = home.save_episode
+
+    def drop_sleep(episode, path=None):
+        if episode.get("kind") == "sleep":
+            raise OSError("constructed append failure")
+        return real(episode, path=path)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(home, "save_episode", drop_sleep)
+        _night(twin, 1)  # tick B: stepped, its event refused
+    assert (_walk(twin.brain._ixn), _rewirer(twin)) == before  # B rolled back
+    _night(twin, 1)  # tick C, journaled on top of A alone
+    final = copy.deepcopy(_walk(twin.brain._ixn)), _rewirer(twin)
+    with restored_brain() as restored:
+        report = restored._ixn_restore["hydration"]
+        assert report["sleep_refused"] == {} and report["sleep_redone"] == 2
+        assert (_walk(restored.brain._ixn), _rewirer(restored)) == final
     twin.close()
 
 

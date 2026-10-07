@@ -3284,8 +3284,16 @@ class Brain:
             # autonomous drive loop alone (tick() with no conversation) never fills it; the
             # refeed-from-lake restore is named open work in the T058 record, not hidden.
             #
+            # R2 panel M2: when the night is journaled, a tick whose event is not written is rolled
+            # back, so the learner stays a pure function of the journaled events (prereg 2.1).
+            journaled = self._persist and self._session is not None
+            if journaled:
+                hooks = self._sleep_redo_hooks()
+                before = (self.brain._ixn._snapshot(), hooks.snapshot())
             self._sleep_learner_step()
-            self._record_sleep_event()
+            if self._record_sleep_event() is False:
+                hooks.restore(before[1])
+                self.brain._ixn._restore_snapshot(before[0])
         try:
             s = self._seed * 7 + self._sleep_ticks + 1
             self.attractor.sleep(seed=s, episodes=3, learn=True)
@@ -3485,10 +3493,10 @@ class Brain:
     def _record_sleep_event(self):
         """R2 P2: append the progress event for the sleep tick whose learner step just ran. It is
         written AFTER the step because it carries the digests of the state the tick left; a failed
-        append is reported, never raised -- that tick is then un-journaled and a restart will not
-        redo it (the state a restart rebuilds is the last journaled tick's)."""
+        append is reported, never raised. Returns True when journaled, False when the append failed
+        (the caller then rolls the tick back -- panel M2), None when nothing journals."""
         if not self._persist or self._session is None:
-            return
+            return None
         from snn_data_lake.readout.interaction_learning import _event_order
         from snn_data_lake.substrate.learner_events import NONE_SLOT, sleep_digests
 
@@ -3507,8 +3515,10 @@ class Brain:
             applied_mask_digest=NONE_SLOT,
             **sleep_digests(ixn, self._rewirer),
         )
-        if event_id is not None:
-            ixn._cursor = _event_order(event_id)
+        if event_id is None:
+            return False
+        ixn._cursor = _event_order(event_id)
+        return True
 
     def _sleep_redo_hooks(self):
         """What hydration needs to re-execute journaled night ticks (R2 P2): a snapshot and restore
