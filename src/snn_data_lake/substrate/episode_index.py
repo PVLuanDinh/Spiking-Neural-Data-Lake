@@ -91,7 +91,8 @@ class EpisodeIndex:
         self._idx = (
             None  # opened on first use, inside recall's refusal net (a damaged file refuses)
         )
-        self._checked = False  # the row count is verified once per process, then trusted for folds
+        self._checked = False  # the rows are verified once, then trusted for folds ...
+        self._seen_version = None  # ... until another connection changes the index file (M7)
 
     @property
     def idx(self):
@@ -156,9 +157,19 @@ class EpisodeIndex:
             self.idx.meta("ep_digest") or -1
         )
 
+    def _guard_cache(self):
+        """The row verification is cached per process; another connection committing to the index file
+        (a second process, a repair tool, a fault) voids it, so the rows are verified again. Our own
+        commits never move `data_version`, so the fold does not re-trigger the pass."""
+        version = self.idx.data_version()
+        if self._seen_version is not None and version != self._seen_version:
+            self._checked = False
+        self._seen_version = version
+
     def sync(self):
         """Fold every complete frame after the applied watermark; returns the records folded. A
         detected compaction or a damaged row set rebuilds from the start instead."""
+        self._guard_cache()
         if (
             self._wm() > 0
             and self.idx.meta("ep_fmt") != FMT

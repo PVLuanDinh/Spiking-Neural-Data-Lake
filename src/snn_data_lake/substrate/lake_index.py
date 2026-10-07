@@ -124,6 +124,11 @@ class LakeIndex:
         )
         return [(r[0], int(r[1])) for r in cur]
 
+    def data_version(self) -> int:
+        """SQLite's PRAGMA data_version: it changes when ANOTHER connection commits to this file (never
+        for this connection's own commits), so a caller that cached a verdict can tell the rows moved."""
+        return int(self._db.execute("PRAGMA data_version").fetchone()[0])
+
     def iter_range(self, tag: int, lo: str, hi: str):
         """(key, seq) pairs of [lo, hi) in key order, streamed from the cursor (no list)."""
         cur = self._db.execute(

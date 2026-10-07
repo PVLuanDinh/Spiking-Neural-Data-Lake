@@ -393,6 +393,55 @@ def test_m3_a_row_preserving_corruption_is_caught_by_the_digest_not_the_count(tm
     assert got["episode"] == want and got["source"] == "lake"  # rebuilt, then answered
 
 
+def test_m7_rows_deleted_after_the_first_verification_are_not_trusted_from_the_cache(tmp_path):
+    # Codex P3 lens 1 M7: the row check ran once per process; deleting a record's posting rows
+    # afterwards (another connection to the index file) hid it until restart. Another connection's
+    # commit voids the cached verdict; the rows are verified again, the index rebuilds, the answer
+    # is the lake's. The red is the previous behaviour: the cache never voided.
+    import sqlite3
+
+    from snn_data_lake.substrate import episode_index as E
+
+    log, path = _lake(tmp_path, _eps(12))
+    cue = {"what": "reach"}
+    want = _scan(path, cue)
+    ix = _ei(tmp_path, log)
+    assert ix.recall(cue)["episode"] == want  # verified once; the verdict is cached
+    other = sqlite3.connect(str(tmp_path / "idx.db"))
+    with other:
+        other.execute(
+            "DELETE FROM records WHERE tag = ? AND key LIKE ?",
+            (E.TAG, E._tok("what", "reach") + ":%"),
+        )
+    other.close()
+
+    class Cached(E.EpisodeIndex):  # the red: the cached verdict is never voided
+        def _guard_cache(self):
+            pass
+
+    stale = Cached(log, tmp_path / "idx2.db")
+    stale.sync()
+    other = sqlite3.connect(str(tmp_path / "idx2.db"))
+    with other:
+        other.execute(
+            "DELETE FROM records WHERE tag = ? AND key LIKE ?",
+            (E.TAG, E._tok("what", "reach") + ":%"),
+        )
+    other.close()
+    assert stale.recall(cue)["episode"] != want  # a hidden record: what the guard closes
+    got = ix.recall(cue)
+    assert got["episode"] == want and got["source"] == "lake"
+    # and our own folds do not void it: a late append is folded without a second full verification
+    passes = []
+    real = ix._rows_ok
+    ix._rows_ok = lambda: (passes.append(1), real())[1]
+    from snn_data_lake.substrate import home as H
+
+    late = {"who": "owner", "what": "wave", "where": "px", "when": "u9", "affect": "joy"}
+    assert H.save_episode(late, path=path)
+    assert ix.recall({"when": "u9"})["episode"] == late and passes == []
+
+
 def test_s9_the_builder_constructs_no_second_binlog(tmp_path, monkeypatch):
     from snn_data_lake.substrate import binlog as B
 
