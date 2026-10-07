@@ -28,6 +28,15 @@ from snn_data_lake.substrate.lake_recall import is_subcue
 TAG = 0x100
 _CONTAINER = "lake"
 _BATCH = 5000  # records folded per index transaction
+_META_KEYS = (
+    "ep_watermark",
+    "ep_anchor_off",
+    "ep_anchor_sha",
+    "ep_rows",
+    "ep_digest",
+    "ep_lake_id",
+    "ep_fmt",
+)
 FMT = "2"  # the posting-row format; an index of another format is rebuilt (derived state, no migration)
 
 
@@ -142,16 +151,11 @@ class EpisodeIndex:
         return int(self.idx.meta("ep_watermark") or 0)
 
     def _reset(self):
-        self.idx.delete_tag(TAG)
-        self.idx.delete_meta(
-            "ep_watermark",
-            "ep_anchor_off",
-            "ep_anchor_sha",
-            "ep_rows",
-            "ep_digest",
-            "ep_lake_id",
-            "ep_fmt",
-        )
+        """Drop every posting row and every progress marker in ONE transaction, after voiding the
+        cached verdict: a reset that fails halfway must not leave a warm instance trusting an empty
+        index under its old watermark (S8)."""
+        self._checked = False
+        self.idx.clear(TAG, _META_KEYS)
 
     def rebuild(self):
         """Drop every row and fold the whole lake again (the cold path; also the compaction answer)."""

@@ -515,6 +515,40 @@ def test_s7_recall_walks_the_posting_list_lazily_and_closes_its_cursor(tmp_path,
     assert len(pulled) == 1 and closed == [1]  # one row fetched of 300; the cursor closed
 
 
+def test_s8_a_reset_that_fails_midway_leaves_a_state_the_next_call_repairs(tmp_path, monkeypatch):
+    # Codex safety lens S8: rebuild() deleted the rows, then the metadata delete raised; _checked
+    # stayed True, so the retry trusted an empty index under its old watermark: MISS for a
+    # present episode.
+    import sqlite3
+
+    log, path = _lake(tmp_path, _eps(12))
+    cue = {"when": "5"}
+    want = _scan(path, cue)
+    for shape in ("atomic", "rows-then-fail"):
+        ix = EpisodeIndex_at(tmp_path, log, shape)
+        assert ix.recall(cue)["episode"] == want  # warm: verified once, _checked True
+        real = ix.idx.clear
+
+        def failing(tag, keys, real=real, ix=ix, shape=shape):
+            if shape == "rows-then-fail":  # the old two-step shape: the rows go, the markers stay
+                ix.idx.delete_tag(tag)
+            raise sqlite3.OperationalError("disk I/O error")
+
+        monkeypatch.setattr(ix.idx, "clear", failing)
+        with pytest.raises(sqlite3.OperationalError):
+            ix.rebuild()
+        assert ix._checked is False  # the cached verdict is void before anything is touched
+        monkeypatch.setattr(ix.idx, "clear", real)
+        got = ix.recall(cue)
+        assert got["episode"] == want and got["source"] == "lake", shape
+
+
+def EpisodeIndex_at(tmp_path, log, name):  # noqa: N802 - a tiny factory with its own index file
+    from snn_data_lake.substrate.episode_index import EpisodeIndex
+
+    return EpisodeIndex(log, tmp_path / f"{name}.db")
+
+
 def test_s9_the_builder_constructs_no_second_binlog(tmp_path, monkeypatch):
     from snn_data_lake.substrate import binlog as B
 

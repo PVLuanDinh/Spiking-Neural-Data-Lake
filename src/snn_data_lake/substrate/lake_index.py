@@ -104,6 +104,12 @@ class LakeIndex:
         with self._db:
             self._db.execute("DELETE FROM records WHERE tag=?", (tag,))
 
+    def clear(self, tag: int, meta_keys) -> None:
+        """Delete every row of `tag` AND the named meta keys in ONE transaction: both or neither."""
+        with self._db:
+            self._db.execute("DELETE FROM records WHERE tag=?", (tag,))
+            self._db.executemany("DELETE FROM meta WHERE k=?", [(k,) for k in meta_keys])
+
     def delete_meta(self, *keys: str) -> None:
         with self._db:
             self._db.executemany("DELETE FROM meta WHERE k=?", [(k,) for k in keys])
