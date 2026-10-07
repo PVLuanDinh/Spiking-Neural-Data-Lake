@@ -64,6 +64,16 @@ def _rewirer(brain):
     return None if brain._rewirer is None else copy.deepcopy(brain._rewirer.state_dict())
 
 
+def _sleep_observables(brain):
+    """The per-tick sleep observables state() reports (panel m2: a rollback must restore them)."""
+    return (
+        brain._sleep_replayed,
+        brain._sleep_consolidate_calls,
+        brain._plastic_relaxed,
+        copy.deepcopy(brain._structural_report),
+    )
+
+
 def _day(b, n=10):
     for u in _lines(n):
         b.respond(u, human=False)
@@ -234,7 +244,9 @@ def test_a_digest_mismatch_refuses_visibly_and_leaves_the_pre_night_state(monkey
     twin = _brain()
     _day(twin)
     pre_walk, pre_rewirer = copy.deepcopy(_walk(twin.brain._ixn)), _rewirer(twin)
+    pre_obs = _sleep_observables(twin)  # before any night
     _night(twin, 2)
+    assert _sleep_observables(twin) != pre_obs  # the night really reported work (not vacuous)
     real = le.sleep_digests
     monkeypatch.setattr(
         le, "sleep_digests", lambda *a, **k: dict(real(*a, **k), rng_digest="0" * 64)
@@ -247,6 +259,7 @@ def test_a_digest_mismatch_refuses_visibly_and_leaves_the_pre_night_state(monkey
             _walk(restored.brain._ixn) == pre_walk
         )  # atomic: the day's events, nothing of the night
         assert _rewirer(restored) == pre_rewirer
+        assert _sleep_observables(restored) == pre_obs  # panel m2: no telemetry of reverted work
     twin.close()
 
 
@@ -289,6 +302,7 @@ def test_a_tick_whose_event_fails_to_append_is_rolled_back(monkeypatch):
     _day(twin)
     _night(twin, 1)  # tick A, journaled
     before = copy.deepcopy(_walk(twin.brain._ixn)), _rewirer(twin)
+    obs_a = _sleep_observables(twin)
     real = home.save_episode
 
     def drop_sleep(episode, path=None):
@@ -300,6 +314,7 @@ def test_a_tick_whose_event_fails_to_append_is_rolled_back(monkeypatch):
         scoped.setattr(home, "save_episode", drop_sleep)
         _night(twin, 1)  # tick B: stepped, its event refused
     assert (_walk(twin.brain._ixn), _rewirer(twin)) == before  # B rolled back
+    assert _sleep_observables(twin) == obs_a  # panel m2: B's telemetry rolled back with it
     _night(twin, 1)  # tick C, journaled on top of A alone
     final = copy.deepcopy(_walk(twin.brain._ixn)), _rewirer(twin)
     with restored_brain() as restored:

@@ -3529,21 +3529,37 @@ class Brain:
         from snn_data_lake.substrate.learner_events import sleep_digests
 
         brain = self
+        # The per-tick observables state() reports: a rollback restores them with the rewirer, so
+        # no telemetry of reverted work survives (panel m2).
+        # distinct-from: gates/replay_gate.py, infra/self_build_loop.py -- phrase overlap only (the
+        #   substrate kernel's RNG-position snapshot gate; a firewalled-file byte restore); this
+        #   extends the existing night-redo hooks, no new mechanism (both read 2026-10-07)
+        observables = (
+            "_sleep_replayed",
+            "_sleep_consolidate_calls",
+            "_plastic_relaxed",
+            "_structural_report",
+        )
 
         class _Hooks:
             @staticmethod
             def snapshot():
+                rewirer = brain._rewirer
                 return (
-                    None if brain._rewirer is None else copy.deepcopy(brain._rewirer.state_dict())
+                    None if rewirer is None else copy.deepcopy(rewirer.state_dict()),
+                    {name: copy.deepcopy(getattr(brain, name)) for name in observables},
                 )
 
             @staticmethod
             def restore(saved):
-                if saved is None:
+                rewirer, seen = saved
+                if rewirer is None:
                     brain._rewirer = None
                 else:
                     brain._rewirer = StructuralRewiring(seed=brain._seed)
-                    brain._rewirer.load_state_dict(saved)
+                    brain._rewirer.load_state_dict(rewirer)
+                for name, value in seen.items():
+                    setattr(brain, name, value)
 
             @staticmethod
             def step():
