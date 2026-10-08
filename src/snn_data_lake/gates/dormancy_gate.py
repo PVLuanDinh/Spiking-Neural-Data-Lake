@@ -918,12 +918,14 @@ EXEMPT = {
         "whose only caller is its own self-check past that day is exactly the dormancy P3 names",
     ),
     "recall_audit": (
-        "wire",
-        "specs/022 T102 (R1), DATED 2026-10-04: the bounded-recall AUDIT -- a MEASUREMENT INSTRUMENT "
-        "(P3 disposition 3, benchmark harness) over the incumbent three-tier episode recall. Its bare "
-        "invocation touches no brain and no lake; its only brain-touching path (`--r1-audit` -> "
-        "run_seed) runs each arm in a CHILD process over a copy of a generated lake under the shared "
-        "live-home guard, and it is never constructed BY a brain. It cannot be wired to a tick: it "
+        "permanent",
+        "specs/022 T102 (R1), DATED 2026-10-04, CORRECTED 2026-10-08: the bounded-recall AUDIT and COST "
+        "harness -- a MEASUREMENT INSTRUMENT (P3 disposition 3, benchmark harness, permanent) over the "
+        "incumbent three-tier episode recall and its successor. Its bare invocation touches no brain "
+        "and no lake; its brain-touching paths are `--r1-audit` -> run_seed (the correctness audit) AND "
+        "`--r1-cost` -> cost_run -> _cost_child (the W_real cost measurement, which builds a Brain over "
+        "a generated lake); each runs in a CHILD process over a generated lake under the shared "
+        "live-home guard, a D: home and a 14000-14999 seed, and it is never constructed BY a brain. It cannot be wired to a tick: it "
         "neuters recall tiers by patching them, which on a live brain would be the instrument "
         "disabling the thing it measures. Pre-registered disposition (r1-bounded-recall.md 2.5): it "
         "stays as the audit and B2's instrument-side reference whether the successor is adopted or not",
