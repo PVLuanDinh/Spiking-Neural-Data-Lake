@@ -100,35 +100,11 @@ class LakeIndex:
         ).fetchone()
         return None if row is None else (row[0], int(row[1]))
 
-    def delete_tag(self, tag: int) -> None:
-        with self._db:
-            self._db.execute("DELETE FROM records WHERE tag=?", (tag,))
-
     def clear(self, tag: int, meta_keys) -> None:
         """Delete every row of `tag` AND the named meta keys in ONE transaction: both or neither."""
         with self._db:
             self._db.execute("DELETE FROM records WHERE tag=?", (tag,))
             self._db.executemany("DELETE FROM meta WHERE k=?", [(k,) for k in meta_keys])
-
-    def delete_meta(self, *keys: str) -> None:
-        with self._db:
-            self._db.executemany("DELETE FROM meta WHERE k=?", [(k,) for k in keys])
-
-    def range_seqs(self, tag: int, lo: str, hi: str, *, reverse: bool = False) -> list:
-        order = "DESC" if reverse else "ASC"
-        cur = self._db.execute(
-            f"SELECT seq FROM records WHERE tag=? AND key>=? AND key<? ORDER BY key {order}",
-            (tag, lo, hi),
-        )
-        return [int(r[0]) for r in cur]
-
-    def range_rows(self, tag: int, lo: str, hi: str, *, reverse: bool = False) -> list:
-        order = "DESC" if reverse else "ASC"
-        cur = self._db.execute(
-            f"SELECT key, seq FROM records WHERE tag=? AND key>=? AND key<? ORDER BY key {order}",
-            (tag, lo, hi),
-        )
-        return [(r[0], int(r[1])) for r in cur]
 
     def data_version(self) -> int:
         """SQLite's PRAGMA data_version: it changes when ANOTHER connection commits to this file (never

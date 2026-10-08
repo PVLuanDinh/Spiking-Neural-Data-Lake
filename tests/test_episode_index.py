@@ -138,7 +138,7 @@ def test_s2_the_contract_check_rejects_a_dropping_a_continuing_and_a_truncating_
     assert not _contract_ok(truncating, torn)
 
 
-def test_lake_index_range_reads_meta_and_tag_delete(tmp_path):
+def test_lake_index_range_reads_meta_and_clear(tmp_path):
     # P3 (b): the additive range read the posting rows need (key = token hash + frame offset)
     from snn_data_lake.substrate.lake_index import LakeIndex
 
@@ -148,22 +148,30 @@ def test_lake_index_range_reads_meta_and_tag_delete(tmp_path):
     ]
     rows += [(1, "aa:" + "0" * 16, "seg", 99)]  # another tag with a colliding key prefix
     idx.put_batch(rows, watermark=200, meta={"anchor": "x"})
-    assert idx.range_seqs(256, "aa:", "aa;") == [8, 40, 120]  # key order = offset order
-    assert idx.range_seqs(256, "aa:", "aa;", reverse=True) == [120, 40, 8]
-    assert list(idx.iter_range(256, "aa:", "aa;")) == [
-        (f"aa:{o:016x}", o) for o in (8, 40, 120)
-    ]  # the streaming twin of range_rows
+    assert [s for _k, s in idx.iter_range(256, "aa:", "aa;")] == [8, 40, 120]  # key order = offset
+    assert list(idx.iter_range(256, "aa:", "aa;")) == [(f"aa:{o:016x}", o) for o in (8, 40, 120)]
     assert [s for _k, s in idx.iter_range(256, "aa:", "aa;", reverse=True)] == [120, 40, 8]
     assert idx.count_range(256, "aa:", "aa;") == 3 and idx.count_range(256, "zz:", "zz;") == 0
     assert idx.meta("anchor") == "x" and idx.meta("nope") is None and idx.applied_watermark() == 200
     d = idx.logical_dump_digest()
     idx.put_batch([], meta={"anchor": "y"})  # the anchor is part of the logical state
     assert idx.logical_dump_digest() != d
-    idx.delete_tag(256)
+    idx.clear(256, [])
     assert idx.meta("anchor") == "y"  # rows only: meta belongs to whoever wrote it
-    idx.delete_meta("anchor")
+    idx.clear(999, ["anchor"])  # a tag with no rows: only the named meta key goes
     assert idx.meta("anchor") is None and idx.applied_watermark() == 200
     assert idx.count_range(256, "", "￿") == 0 and idx.get(1, "aa:" + "0" * 16) == ("seg", 99)
+
+
+def test_lake_index_keeps_one_range_api_and_one_delete_api():
+    # Codex P3 lens 2 MINOR (P2): delete_tag, delete_meta, range_seqs and range_rows duplicated what
+    # clear and iter_range do, and only tests called them. One mechanism each.
+    from snn_data_lake.substrate.lake_index import LakeIndex
+
+    for gone in ("delete_tag", "delete_meta", "range_seqs", "range_rows"):
+        assert not hasattr(LakeIndex, gone), gone
+    for kept in ("clear", "iter_range", "count_range", "data_version"):
+        assert callable(getattr(LakeIndex, kept)), kept
 
 
 # ---- the episode index (S3, S4, S9) -----------------------------------------------------------
@@ -255,7 +263,7 @@ def test_s4_a_planted_wrong_offset_row_can_never_become_a_false_answer(tmp_path)
         def recall(self, cue):
             self.sync()
             tok = E._tok("when", cue["when"])
-            top = self.idx.range_seqs(E.TAG, *E._bounds(tok), reverse=True)[0]
+            top = next(s for _k, s in self.idx.iter_range(E.TAG, *E._bounds(tok), reverse=True))
             return {"episode": E.decode(self.log.read_at(top)), "confidence": 1.0, "source": "lake"}
 
     bad = Unverified(log, tmp_path / "bad.db")
@@ -294,7 +302,7 @@ def test_b1_a_row_pointing_into_a_foreign_record_refuses_never_answers(tmp_path)
     tok = E._tok("who", "self")
     victim = next(  # the oldest genuine posting of who=self
         k
-        for k, _s in ix.idx.range_rows(E.TAG, *E._bounds(tok))
+        for k, _s in ix.idx.iter_range(E.TAG, *E._bounds(tok))
         if int(k.split(":")[1], 16) == locs[0]
     )
     with ix.idx._db:
@@ -321,7 +329,7 @@ def test_b1_a_row_redirected_to_another_genuine_frame_refuses(tmp_path):
     )  # rest at i = 0 and 4; point the newest (i = 4) posting at record 5's frame
     victim = next(
         k
-        for k, _s in ix.idx.range_rows(E.TAG, *E._bounds(tok))
+        for k, _s in ix.idx.iter_range(E.TAG, *E._bounds(tok))
         if int(k.split(":")[1], 16) == locs[4]
     )
     with ix.idx._db:
@@ -510,11 +518,6 @@ def test_s7_recall_walks_the_posting_list_lazily_and_closes_its_cursor(tmp_path,
             gen.close()
 
     monkeypatch.setattr(LakeIndex, "iter_range", counting)
-    monkeypatch.setattr(
-        LakeIndex,
-        "range_rows",
-        lambda *a, **k: (_ for _ in ()).throw(AssertionError("eager posting list")),
-    )
     got = ix.recall({"who": "self"})
     assert got["episode"] == _scan(path, {"who": "self"}) and got["source"] == "lake"
     assert len(pulled) == 1 and closed == [1]  # one row fetched of 300; the cursor closed
@@ -536,7 +539,7 @@ def test_s8_a_reset_that_fails_midway_leaves_a_state_the_next_call_repairs(tmp_p
 
         def failing(tag, keys, real=real, ix=ix, shape=shape):
             if shape == "rows-then-fail":  # the old two-step shape: the rows go, the markers stay
-                ix.idx.delete_tag(tag)
+                real(tag, [])
             raise sqlite3.OperationalError("disk I/O error")
 
         monkeypatch.setattr(ix.idx, "clear", failing)
@@ -569,7 +572,7 @@ def test_s9_a_self_consistent_wrong_pointer_heals_once_from_the_lake_and_never_t
     ix.sync()
     locs = [o for o, _p in log.replay_located()]
     tok = E._tok("when", "1")
-    victim = next(k for k, _s in ix.idx.range_rows(E.TAG, *E._bounds(tok)))
+    victim = next(k for k, _s in ix.idx.iter_range(E.TAG, *E._bounds(tok)))
     moved = f"{victim.split(':')[0]}:{locs[2]:016x}:{victim.split(':')[2]}"
     with ix.idx._db:
         ix.idx._db.execute("DELETE FROM records WHERE tag = ? AND key = ?", (E.TAG, victim))
