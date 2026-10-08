@@ -715,6 +715,26 @@ all introduced by db610a2b. Lead decision 2026-10-08: option (3), integration wa
 and the 14901-14903 design measurement (which needs no integration) runs on this branch. Six further R2 commits ride the same
 dependency but R1 uses nothing of theirs (8f064a31, 58ceb314, 483309a1, d899f8d1, 5b03990c, 7460a5cf).
 
+### 2.25 Dated note 2026-10-08 (the 14901-14903 design measurement, read once)
+
+Additive; no line above is changed, no bar moves. Run by the lead on this branch at 0a1dc3f4: one invocation
+`recall_audit --r1-cost --seeds 14901-14903 --size W_real`, `NORD_HOME` and the parent on D: (fresh), RC 0, 392 s, free RAM
+never below 3.09 GB; the live `brain_lake.bin` size and mtime ticks (3318607701 | 639260867593316840) were identical before
+and after. An earlier stopped run had reported 14901 only; this run reproduces it byte-exact (lake sha256 1e8e4c4a...,
+513,226,097 B, 49,863 episodes) and adds 14902 / 14903.
+
+| seed | succ p50 / p95 ms | scan p50 ms | warm open s | cold build s | index RSS B/episode | bypass p95 ms | answers differ | B7 |
+|---|---|---|---|---|---|---|---|---|
+| 14901 | 3.44 / 5.07 | 289 | 0.261 | 1.80 | 71 | 423 | 0 | OK |
+| 14902 | 3.40 / 4.94 | 287 | 0.262 | 1.82 | 48 | 412 | 0 | OK |
+| 14903 | 3.38 / 4.95 | 286 | 0.260 | 1.77 | 44 | 415 | 0 | OK |
+
+Reading against 2.19 and B6 at W_real: the derived-file successor's p95 (<= 5.07 ms) is inside 25 ms and inside the incumbent
+p50 / 10 (>= 28.6 ms) on all three seeds; latency, peak, RAM and boot bars read True; warm re-open (which carries 2.22 M3's
+digest pass) <= 0.262 s, inside +1.0 s, so M3's fallback trigger does not fire; the S8 bypass arm fails B6 on every seed
+(its red is real, 2.22 M6). Per 2.19's disposition the in-RAM posting array is NOT built; the derived file stays. The scale
+bar needs W_live and stays with the deciding run (14100-14107). A design measurement decides no ADOPT.
+
 ## 3. Debate log
 
 | # | partner | challenge / question | answer | resolution |
