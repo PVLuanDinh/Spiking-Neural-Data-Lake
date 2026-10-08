@@ -600,6 +600,16 @@ def test_s9_a_self_consistent_wrong_pointer_heals_once_from_the_lake_and_never_t
     assert refused["source"] == "refused" and "disagrees" in refused["reason"] and healed == [1]
 
 
+def test_p3_the_successor_is_registered_in_a_selfcheck_tier():
+    # Codex P3 lens 2 BLOCKER: substrate.episode_index was governed (REGIONS) but in no run_selfchecks
+    # tier, so the runner's own registration assertion failed at import. Importing it IS the red.
+    import importlib
+
+    runner = importlib.import_module("run_selfchecks")
+    assert "substrate.episode_index" in runner.CORE
+    assert "episode_index" in importlib.import_module("snn_data_lake").REGIONS["substrate"]
+
+
 def test_s9_the_builder_constructs_no_second_binlog(tmp_path, monkeypatch):
     from snn_data_lake.substrate import binlog as B
 

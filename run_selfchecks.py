@@ -169,6 +169,7 @@ CORE = [
     "faculties.grid_place_map",  # W6: live grid + place cells binding a percept to an allocentric location
     "substrate.episodic_recall",  # W8: reconstructive pattern-completion autobiographical recall
     "substrate.lake_recall",  # T057: recall(cue) -> k episodes with margins from the lake (FR-017)
+    "substrate.episode_index",  # specs/022 T102 (R1) P3: the successor deep tier's bare self-check (tiny temp lake: equals the scan, refuses the None trap, folds the tail); dormant until ADOPT
     "substrate.learner_events",  # T103 (R2): typed learner-event reader; every refusal reason fires (seconds)
     "faculties.spiking_grid_can",  # C1: continuous-attractor SPIKING grid network (bump path integration)
     "substrate.content_signature",  # PROMOTED 2026-08-11 (#10 family C1): moved here from the RESEARCH list
