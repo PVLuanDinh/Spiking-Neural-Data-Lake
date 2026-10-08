@@ -77,6 +77,7 @@ CORE = [
     "growth.placement",  # grown units ordered into cortical layers by measured H01 occupancy
     "growth.growth_stop",  # T047: overgrowth red + four regimes + |LP| veto + measured null clause
     "growth.capacity_certificate",  # G3 P1: XOR fires with an exact witness, twin separable, doubled-multiplier red
+    "growth.column_batch",  # G3 P4a: BATCH9 == COL at gamma 0, COL coupling changes an E latency, column assembly refusals
     "growth.grown_code",  # G3 P1: C1 widening red, C17 sign-violating restore red, version on silencing
     "growth.growth_loop",  # G3 P3: pause at 45/52, attempt cap, ledger rebuild, seq-gap red, live lake refused
     "growth.grown_feed",  # G3 P5: C17 sign/dtype reds, C15 random arm norm-matched + seeded + scale-safe, unseeded refused

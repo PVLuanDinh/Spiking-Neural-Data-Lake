@@ -983,6 +983,12 @@ EXEMPT = {
         "campaign instrument (P4) and G6's ledger/solved_sink readers; it reaches the live path only "
         "when G9 wires the engine, and this exemption retires that day",
     ),
+    "column_batch": (
+        "wire",
+        "specs/022 T111 (G3) P4a: the growth-unit arms COL / SINGLE / BATCH9. Its consumer is G3's campaign "
+        "instrument (P4b, not yet built); it reaches the live path only when G9 wires the engine, and this "
+        "exemption retires that day",
+    ),
     "grown_feed": (
         "wire",
         "specs/022 T111 (G3) P5: the grown units' projection into the G1 reservoir (connection 2). Its "
