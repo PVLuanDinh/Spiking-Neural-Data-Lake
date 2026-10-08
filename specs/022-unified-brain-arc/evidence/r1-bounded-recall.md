@@ -688,6 +688,25 @@ gpt-6.1-sol, lens 3 (safety + determinism) on 50602b34, board `codex_panels_1006
   (P2/P3) retry reads the head as of its freeze. Tests ran through the fixed `run_tests.ps1` (its `IMPORT_ROOT` line refuses
   a wrong import root).
 
+### 2.23 Dated amendment 2026-10-08 (pre-data; the P3 panel's lens 2, P2/P3, folded)
+
+Additive; no bar, seed or clause changes; nothing on 14100-14107 or 14901-14903 has run. Source: Codex gpt-6.1-sol lens 2 read
+the code at ade9bdf3 (board `codex_panels_1006` r1_p3 `out_p2p3_retry2.txt`): 1 BLOCKER, 1 MAJOR, 2 MINOR, all reproduced or
+confirmed by tool before the fix, none refuted. Each is unit-tested red first and NOT re-panelled.
+- **BLOCKER 3e10530b (+ style d872e593).** `substrate.episode_index` was governed (REGIONS) and in no `run_selfchecks` tier, so
+  the runner's registration assertion failed at import. Added to CORE; the pending-ADOPT dormancy exemption is unchanged.
+- **MAJOR 388b8632.** The anchor now also requires `ep_watermark == anchor_offset + 4 + len(anchor_payload)`; progress that
+  disagrees with its anchor rebuilds (an appended record could be hidden by a watermark corrupted to the new lake end).
+- **MINOR f73e7406 (P2).** `LakeIndex.delete_tag`, `delete_meta`, `range_seqs` and `range_rows` (all R1 additions) are deleted;
+  `clear` and `iter_range` are the one delete and the one range read.
+- **MINOR bd7f8624.** The `recall_audit` dormancy exemption names `--r1-cost` -> `_cost_child` as the second Brain-touching
+  path and is classified permanent (benchmark harness) rather than wire.
+- **Measured elsewhere, disclosed.** `tests/test_selfchecks.py` on this tree: three failures not caused by these folds -- the
+  rule census lags R2's `readout/interaction_learning.py` rule claims (artifact regeneration is the integrator's),
+  `gates.policy_manifest` wants a battery-start certification, and `gates.envelope_hash_gate` fails on a pristine
+  `git archive` of origin/main 9a080a46 too (R1 changes nothing under brainstem/). Every other CORE self-check
+  passed, including `substrate.episode_index` and `instruments.recall_audit`.
+
 ## 3. Debate log
 
 | # | partner | challenge / question | answer | resolution |
