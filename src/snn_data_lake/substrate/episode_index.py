@@ -143,7 +143,13 @@ class EpisodeIndex:
         if off is None or sha is None:
             return False
         payload = self.log.read_at(int(off))
-        return payload is not None and hashlib.sha256(payload).hexdigest() == sha
+        # the watermark IS the end of the anchor frame (offset + length prefix + payload): progress
+        # that disagrees with its own anchor would fold from the wrong place and hide appended records
+        return (
+            payload is not None
+            and hashlib.sha256(payload).hexdigest() == sha
+            and wm == int(off) + 4 + len(payload)
+        )
 
     def _wm(self):
         """This index's own progress: the byte offset after the last folded frame. NOT

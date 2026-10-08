@@ -600,6 +600,40 @@ def test_s9_a_self_consistent_wrong_pointer_heals_once_from_the_lake_and_never_t
     assert refused["source"] == "refused" and "disagrees" in refused["reason"] and healed == [1]
 
 
+def test_p3_a_watermark_that_disagrees_with_its_anchor_rebuilds_instead_of_hiding_appends(tmp_path):
+    # Codex P3 lens 2 MAJOR: the anchor validated the previous frame but not that the watermark was
+    # that frame's end, so progress corrupted to the new lake end hid every record appended since.
+    import sqlite3
+
+    from snn_data_lake.substrate import episode_index as E
+    from snn_data_lake.substrate import home as H
+
+    log, path = _lake(tmp_path, _eps(6))
+    ix = _ei(tmp_path, log)
+    ix.sync()
+    ix.close()
+    late = {"who": "owner", "what": "wave", "where": "px", "when": "u9", "affect": "joy"}
+    assert H.save_episode(late, path=path)
+    size = Path(path).stat().st_size
+    db = sqlite3.connect(str(tmp_path / "idx.db"))
+    with db:
+        db.execute("UPDATE meta SET v = ? WHERE k = 'ep_watermark'", (str(size),))
+    db.close()
+
+    class NoWatermarkCheck(E.EpisodeIndex):  # the red: the previous anchor check
+        def _anchor_ok(self):
+            off, sha = self.idx.meta("ep_anchor_off"), self.idx.meta("ep_anchor_sha")
+            payload = self.log.read_at(int(off))
+            return hashlib.sha256(payload).hexdigest() == sha
+
+    cue = {"when": "u9"}
+    assert NoWatermarkCheck(log, tmp_path / "idx.db").recall(cue)["source"] == "miss"  # hidden
+    fresh = E.EpisodeIndex(log, tmp_path / "idx.db")
+    assert fresh._anchor_ok() is False
+    got = fresh.recall(cue)
+    assert got["episode"] == late and got["source"] == "lake"
+
+
 def test_p3_the_successor_is_registered_in_a_selfcheck_tier():
     # Codex P3 lens 2 BLOCKER: substrate.episode_index was governed (REGIONS) but in no tier of
     # run_selfchecks, so the runner's registration assertion failed at import (the red).
