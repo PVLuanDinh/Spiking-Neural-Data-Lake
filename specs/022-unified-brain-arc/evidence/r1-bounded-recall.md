@@ -707,6 +707,14 @@ confirmed by tool before the fix, none refuted. Each is unit-tested red first an
   `git archive` of origin/main 9a080a46 too (R1 changes nothing under brainstem/). Every other CORE self-check
   passed, including `substrate.episode_index` and `instruments.recall_audit`.
 
+### 2.24 Dated note 2026-10-08 (integration)
+
+R1's integration is blocked on owner question #2 (X1) via R2's P1 commit db610a2b (which moved the interaction-learner checkpoint
+to r2.v1); R1 depends on `home.LEARNER_EVENT_KINDS`, `home.is_autobiographical_episode`, `home.next_session` and `Brain._session`,
+all introduced by db610a2b. Lead decision 2026-10-08: option (3), integration waits on the owner's X1 answer; no R1 code changes,
+and the 14901-14903 design measurement (which needs no integration) runs on this branch. Six further R2 commits ride the same
+dependency but R1 uses nothing of theirs (8f064a31, 58ceb314, 483309a1, d899f8d1, 5b03990c, 7460a5cf).
+
 ## 3. Debate log
 
 | # | partner | challenge / question | answer | resolution |
