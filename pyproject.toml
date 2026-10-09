@@ -144,7 +144,7 @@ requires-python = ">=3.14"
 # recreated on 3.12, the gate env and the declared floor DISAGREE, and that disagreement is a known
 # open item recorded here rather than an oversight discovered later.
 license = "MIT"
-authors = [{ name = "Aighluvsekks" }]
+authors = [{ name = "PVLuanDinh" }]
 keywords = ["spiking-neural-network", "neuromorphic", "robotics", "data-lakehouse", "stdp"]
 # Classifiers track the CI matrix, which is {3.12, 3.13} as of this commit (.github/workflows/ci.yml,
 # job `self-checks`). This list read "Python :: 3.11" alone while the matrix tested three versions.
@@ -312,7 +312,7 @@ snn-fetch-corpus = "snn_data_lake.sensorimotor.web_ingest:cli"  # firewalled web
 snn-nengo-launch = "snn_data_lake.infra.nengo_bridge:launch"  # [nengo] extra: run the whole brain LIVE under nengo.Simulator (per-tick trace; NengoLoihi-deployable, observation-only)
 
 [project.urls]
-Homepage = "https://github.com/Aighluvsekks/Spiking-Neural-Data-Lake"
+Homepage = "https://github.com/PVLuanDinh/Spiking-Neural-Data-Lake"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/snn_data_lake"]

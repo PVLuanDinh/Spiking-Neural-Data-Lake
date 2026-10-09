@@ -59,7 +59,7 @@ runtime bypass exists.
 ## Reporting a vulnerability
 
 Report security or safety issues privately via the maintainer's GitHub profile
-(github.com/Aighluvsekks), with a reproduction and version — never a public issue.
+(github.com/PVLuanDinh), with a reproduction and version — never a public issue.
 
 
 ## Third-party agents on this tree (Codex) — standing conditions

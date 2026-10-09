@@ -18,7 +18,7 @@ Run everything on one machine.
 
 ### 0. Get it
 ```bash
-git clone https://github.com/Aighluvsekks/Spiking-Neural-Data-Lake.git
+git clone https://github.com/PVLuanDinh/Spiking-Neural-Data-Lake.git
 cd Spiking-Neural-Data-Lake
 python --version          # need 3.12+  (pyproject requires-python, raised from 3.11 on 2026-08-05)
 pip install -e .          # editable install (core = torch + numpy + mujoco==3.11.0)

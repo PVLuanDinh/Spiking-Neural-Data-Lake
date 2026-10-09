@@ -87,7 +87,7 @@ notes.
 Use your installed **3.14t** interpreter as `python` below, then create a virtual environment:
 
 ```bash
-git clone https://github.com/Aighluvsekks/Spiking-Neural-Data-Lake
+git clone https://github.com/PVLuanDinh/Spiking-Neural-Data-Lake
 cd Spiking-Neural-Data-Lake
 python -c "import sys, sysconfig; print(sys.version); assert sysconfig.get_config_var('Py_GIL_DISABLED'), 'Use CPython 3.14t'"
 python -m venv .venv

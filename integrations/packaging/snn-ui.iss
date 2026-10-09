@@ -12,7 +12,7 @@
 [Setup]
 AppName=Spiking Neural Data Lake
 AppVersion=3.27.0
-AppPublisher=Aighluvsekks
+AppPublisher=PVLuanDinh
 DefaultDirName={autopf}\SpikingNeuralDataLake
 DefaultGroupName=Spiking Neural Data Lake
 DisableProgramGroupPage=yes

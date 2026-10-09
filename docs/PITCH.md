@@ -1,6 +1,6 @@
 # Spiking Neural Data Lake: a reproducible artifact for spike-native data systems and safety-gated neuromorphic robotics
 
-**Repository:** https://github.com/Aighluvsekks/Spiking-Neural-Data-Lake
+**Repository:** https://github.com/PVLuanDinh/Spiking-Neural-Data-Lake
 **Version:** v2.70 (v0.1 → v2.70; see CHANGELOG.md)
 **License:** MIT
 **Core dependencies:** torch, numpy
@@ -370,10 +370,10 @@ collaborator:
 
 ## 10. How to engage
 
-- **Repository:** https://github.com/Aighluvsekks/Spiking-Neural-Data-Lake
+- **Repository:** https://github.com/PVLuanDinh/Spiking-Neural-Data-Lake
 - **Clone and run (developers):**
   ```bash
-  git clone https://github.com/Aighluvsekks/Spiking-Neural-Data-Lake.git
+  git clone https://github.com/PVLuanDinh/Spiking-Neural-Data-Lake.git
   cd Spiking-Neural-Data-Lake
   pip install -e .                 # core install: torch + numpy
   python run_selfchecks.py         # 123/123 module self-checks — exactly what CI runs
@@ -390,8 +390,8 @@ collaborator:
   wiring, firmware, safety envelope in depth).
 - **Suggested citation stub:**
   ```
-  Aighluvsekks. Spiking Neural Data Lake (v2.70) [Software]. 2026.
-  https://github.com/Aighluvsekks/Spiking-Neural-Data-Lake
+  PVLuanDinh. Spiking Neural Data Lake (v2.70) [Software]. 2026.
+  https://github.com/PVLuanDinh/Spiking-Neural-Data-Lake
   ```
   (No formal paper or DOI exists at time of writing — cite the tagged software release and
   version number; the CHANGELOG.md entry for the cited tag documents the exact state and
