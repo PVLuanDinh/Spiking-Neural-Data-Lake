@@ -14,7 +14,8 @@ the bit is 1, add a fresh size-1 bucket at t and CASCADE-MERGE -- whenever more 
 the two OLDEST of that size into one bucket of double size (timestamp = the more-recent of the two), which may in
 turn overflow the next size up. The query estimate = (sum of the sizes of every bucket except the oldest still in
 the window) + (half the size of that oldest bucket): the oldest bucket straddles the window boundary, so half of
-it is its expected in-window contribution. Keeping at least k-1 buckets of every size below the oldest bounds the
+it is its expected in-window contribution (refined to (size+1)/2: the bucket's timestamp is its newest 1, so at least
+one of its 1s is in-window -- a size-1 oldest bucket is counted exactly). Keeping at least k-1 buckets of every size below the oldest bounds the
 only source of error (that one straddling bucket) to a guaranteed relative <= 1/(k-1) -- k=2 recovers the classic
 <=50% DGIM bound, larger k is tighter -- while total memory stays O(k * log^2 W) bits. Deterministic: the counter
 holds no RNG; any demo stream is seeded OUTSIDE via random.Random(seed).
@@ -96,14 +97,23 @@ class SlidingWindowCounter:
             )  # merged bucket is the newest of the doubled size
             size *= 2  # the double size may now overflow -> keep cascading
 
+    # distinct-from: engine/autonomous_loop.py -- coverage_rate is new cells per coverage tick, not a 1s-count estimate.
+    # distinct-from: substrate/lake_memory.py -- recall returns the exact stored window contents from the lake.
+    # distinct-from: substrate/lake_working_memory.py -- recall returns exact contents, O(W) storage, no estimate.
+    # distinct-from: instruments/sleep_pressure.py -- sleep-load accounting, no windowed event count.
+    # distinct-from: sensorimotor/learned_matcher.py -- builds labeled test windows, counts nothing.
     def count(self):
-        """Estimate of 1s in the last `window` ticks: sum of all in-window buckets minus half the oldest one."""
+        """Estimate of 1s in the last `window` ticks: every in-window bucket in full, the oldest at its midpoint.
+
+        The oldest bucket's timestamp is its most recent 1, so it holds between 1 and `size` in-window 1s; its
+        midpoint is (size + 1) / 2. Counting it as size / 2 (the textbook form) reports a lone spike as 0.5 and broke
+        the 1/(k-1) guarantee on sparse spike trains, where the oldest bucket is often size 1."""
         if not self.buckets:
             return 0.0
         total = sum(b[1] for b in self.buckets)  # all stored buckets are in-window (expired above)
         return (
-            total - self.buckets[-1][1] / 2.0
-        )  # oldest straddles the boundary -> count half of it
+            total - (self.buckets[-1][1] - 1) / 2.0
+        )  # oldest straddles the boundary -> its midpoint
 
     @property
     def n_buckets(self):
@@ -166,6 +176,30 @@ def main():
     det_a, det_b = run(8000), run(8000)
     deterministic = det_a == det_b
 
+    # ---- 5. SPARSE streams (a spike train, not a dense coin flip): the oldest bucket is often size 1, which cannot
+    # straddle the boundary, so the guarantee must hold at counts of 1, 2, 3. A lone in-window spike counts as 1. ----
+    lone = SlidingWindowCounter(100, max_buckets=k)
+    lone.add(1)
+    lone.add_all([0] * 10)
+    lone_est = lone.count()  # exactly one 1 in the window
+    sparse_worst = 0.0
+    for sk in (2, 4, k):
+        for sp in (0.001, 0.005, 0.02):
+            r = random.Random(4242)
+            c = SlidingWindowCounter(1000, max_buckets=sk)
+            ring = deque(maxlen=1000)
+            for tick in range(1, 30001):
+                bit = 1 if r.random() < sp else 0
+                ring.append(bit)
+                est = c.add(bit)
+                exact = (
+                    sum(ring) if bit or tick % 50 == 0 else None
+                )  # oracle on spikes + every 50 ticks
+                if exact:
+                    sparse_worst = max(
+                        sparse_worst, (abs(est - exact) / exact) * (sk - 1)
+                    )  # rel err in units of 1/(k-1)
+
     # ---- invariant sanity on the final histogram: sizes are powers of 2, non-decreasing into the past ----
     sizes = [b[1] for b in counter.buckets]
     powers_of_2 = all(s & (s - 1) == 0 for s in sizes)
@@ -210,6 +244,14 @@ def main():
         f"the burst must decay to 0 once slid out of the window ({after_est:.1f})"
     )
     assert deterministic, "same W/k/seeded stream must give identical estimates"
+    print(
+        f"sparse     : lone in-window spike estimate {lone_est} (exact 1); "
+        f"worst sparse rel err {sparse_worst:.3f} x 1/(k-1) over k in (2,4,{k}), P(spike) in (0.001,0.005,0.02)"
+    )
+    assert lone_est == 1.0, f"a lone in-window spike must count as 1, got {lone_est}"
+    assert sparse_worst <= 1.0, (
+        f"a sparse-stream query broke the 1/(k-1) guarantee ({sparse_worst:.3f} x the bound)"
+    )
     print(
         f"self-check OK: {len(rel_errors)} queries all within 1/(k-1)={bound * 100:.2f}% "
         f"(mean {mean_rel * 100:.3f}%, max {max_rel * 100:.3f}%); peak {peak_buckets} buckets << W={W}; "
