@@ -929,6 +929,10 @@ def run_process(role, seed, home, out, head="r2", *, nonce=None):
 
     private = owned_home(home, nonce)
     _throwaway_home, _throwaway_token = private, nonce
+    # distinct-from: substrate/home.py::throwaway_home -- this is the CHILD side of that home: the
+    #   parent made it with throwaway_home(owner_token=...), owned_home just proved it (live-home
+    #   guard + ownership mark + nonce), and the child binds it for its whole process. It creates
+    #   nothing, so there is nothing to adopt. Held at 1 by home._HAND_ROLLED_HOME_BASELINE.
     os.environ["NORD_HOME"] = str(private)
     if role.startswith("fw_"):
         return run_failwrite(role, seed, out)
