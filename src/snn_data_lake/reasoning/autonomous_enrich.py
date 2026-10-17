@@ -276,21 +276,14 @@ class _BundledGate:
 
 
 def _selfcheck():
-    import shutil
-    import tempfile
-
     from snn_data_lake.substrate.home import KnowledgeLog as _KLog
+    from snn_data_lake.substrate.home import throwaway_home
 
-    work = tempfile.mkdtemp(prefix="snn_enrich_")
-    # Save-and-RESTORE, not set-and-pop. The teardown below used to `os.environ.pop("NORD_HOME")`
-    # unconditionally, which DELETES a pre-existing value instead of putting it back -- and
-    # NORD_HOME is what selects the one durable lake, so a caller that had it set (run_selfchecks
-    # sets it for every module; the daemon sets it for the live brain) would silently fall back to
-    # the DEFAULT home for everything it did afterwards. Harmless under run_all()'s subprocess
-    # isolation, not harmless under run_one_in_process() (the frozen-app path, one process).
-    _prev_home = os.environ.get("NORD_HOME")
-    os.environ["NORD_HOME"] = work  # isolate: never touch the real home
-    try:
+    # Save-and-RESTORE, not set-and-pop: a bare pop DELETES the caller's NORD_HOME (run_selfchecks
+    # sets it for every module; the daemon sets it for the live brain), which under
+    # run_one_in_process() (the frozen-app path, one process) falls back to the DEFAULT home.
+    # throwaway_home restores, and guards the live home before binding (lead ruling 16).
+    with throwaway_home() as work:  # isolate: never touch the real home
         summaries = _BUNDLED_SUMMARIES
         topics = list(summaries.keys())
 
@@ -390,12 +383,6 @@ def _selfcheck():
             f"KnowledgeLog (durable, never forgotten). Run --forever (or a Scheduled Task) to learn at all times."
         )
         return 0
-    finally:
-        if _prev_home is None:
-            os.environ.pop("NORD_HOME", None)
-        else:
-            os.environ["NORD_HOME"] = _prev_home
-        shutil.rmtree(work, ignore_errors=True)
 
 
 def main(argv=None):
