@@ -24,6 +24,7 @@ P = "snn_data_lake"
 #: slow ones were red-tested once by hand (recorded in their commit) and are held by the census.
 KERNEL_STATE = f"from {P}.reservoir.kernel_state import main; raise SystemExit(main())"
 SITES = {
+    "autonomous_loop": f"from {P}.engine.autonomous_loop import main; main()",
     "interaction_learning": f"from {P}.readout.interaction_learning import main; main()",
     "efferent_boundary": f"from {P}.sensorimotor.efferent_boundary import main; main()",
     "afferent_boundary": f"from {P}.sensorimotor.afferent_boundary import main; main()",

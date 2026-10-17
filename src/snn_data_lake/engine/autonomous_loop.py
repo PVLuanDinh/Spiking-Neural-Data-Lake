@@ -2565,14 +2565,19 @@ def main():
     # T031: this self-check constructs workspace-enabled arms, and every such arm opens the
     # lake `home()` resolves and journals IMMORTAL coalition records into it. A bare
     # `python -m` run inherits the AMBIENT environment -- which is the LIVE lake (measured:
-    # one bare run wrote 254 harness records before this guard). setdefault keeps the gate
-    # runner's isolated NORD_HOME (run_selfchecks.py sets one for the whole run) and
-    # sandboxes only the bare invocation. Inside main() on purpose -- a module-scope env
+    # one bare run wrote 254 harness records before this guard). The guard was a setdefault,
+    # which KEPT an inherited NORD_HOME, the live home included (measured 2026-10-17: a run
+    # with NORD_HOME on a decoy live home wrote brain_lake.bin AND estop.latch into it -- a
+    # frozen next boot). throwaway_home replaces any inherited home with a fresh guarded one
+    # and restores the caller's value after. Inside main() on purpose -- a module-scope env
     # write is the exact learn_daemon defect P4c records.
-    import os as _os
-    import tempfile as _tempfile
+    from snn_data_lake.substrate.home import throwaway_home
 
-    _os.environ.setdefault("NORD_HOME", _tempfile.mkdtemp(prefix="arm_selfcheck_"))
+    with throwaway_home():
+        return _main()
+
+
+def _main():
     safe_d, danger_d = CONTACT * 3.0, CONTACT * 0.5
     a = _ctx(0.9, 0.1, 0.1, safe_d)  # three DISTINCT multimodal contexts (differ per band)
     b = _ctx(0.1, 0.9, 0.1, safe_d)

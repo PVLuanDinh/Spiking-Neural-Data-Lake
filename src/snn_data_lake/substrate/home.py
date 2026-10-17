@@ -1646,7 +1646,6 @@ def _arm_selfcheck_guard_census():
 #: the census; an adoption commit lowers its row, and a row is only ever lowered or removed: a NEW
 #: hand-rolled scratch home reds main() below. What stays carries a `# distinct-from:` at the site.
 _HAND_ROLLED_HOME_BASELINE = {
-    "engine/autonomous_loop.py": 1,
     "instruments/replay_hydration.py": 1,
 }
 
