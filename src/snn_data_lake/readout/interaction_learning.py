@@ -2791,13 +2791,18 @@ def main():
         g0_campaign(sys.argv[2])
         return
     # The self-check's LiveBrains carry workspace-enabled arms, which journal IMMORTAL coalition
-    # records into the lake `home()` resolves -- the LIVE lake for a bare `python -m` run. The same
-    # guard as engine/autonomous_loop.py::main (T031): setdefault keeps run_selfchecks.py's
-    # isolated NORD_HOME and sandboxes only a bare invocation; inside main() on purpose.
-    import os as _os
-    import tempfile as _tempfile
+    # records into the lake `home()` resolves -- the LIVE lake for a bare `python -m` run. A
+    # setdefault stood here (T031) and KEPT whatever NORD_HOME the caller had, the live home
+    # included (measured 2026-10-17: a run with NORD_HOME on a decoy live home wrote brain_lake.bin
+    # into it). throwaway_home replaces any inherited home with a fresh guarded one, restores the
+    # caller's value after, and removes it. Inside main() on purpose.
+    from snn_data_lake.substrate.home import throwaway_home
 
-    _os.environ.setdefault("NORD_HOME", _tempfile.mkdtemp(prefix="ixn_selfcheck_"))
+    with throwaway_home():
+        _default_selfcheck()
+
+
+def _default_selfcheck():
     acc_chance, acc_learned, acc_control = _spiking_task_selfcheck()
     acc_before, acc_after = _live_brain_demo()
     base_fw_acc, gen_before, gen_ss, gen_fb, gen_ctl, blind_ss, blind_fb = (

@@ -24,6 +24,7 @@ P = "snn_data_lake"
 #: slow ones were red-tested once by hand (recorded in their commit) and are held by the census.
 KERNEL_STATE = f"from {P}.reservoir.kernel_state import main; raise SystemExit(main())"
 SITES = {
+    "interaction_learning": f"from {P}.readout.interaction_learning import main; main()",
     "efferent_boundary": f"from {P}.sensorimotor.efferent_boundary import main; main()",
     "afferent_boundary": f"from {P}.sensorimotor.afferent_boundary import main; main()",
     "home_main": f"from {P}.substrate.home import main; main()",
@@ -44,7 +45,7 @@ SITES = {
 }
 
 
-def _run(code, tmp_path, inside=True):
+def _run(code, tmp_path, inside=True, inherit_live=False):
     live = tmp_path / ".snn_data_lake"
     tmp = live / "tmp" if inside else tmp_path / "outside_tmp"
     tmp.mkdir(parents=True)
@@ -58,6 +59,8 @@ def _run(code, tmp_path, inside=True):
         PYTHONPATH=str(SRC),
         PYTHONUTF8="1",
     )
+    if inherit_live:  # a shell that already points NORD_HOME at the live home (the daemon's env)
+        env["NORD_HOME"] = str(live)
     p = subprocess.run(
         [sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=600
     )
@@ -72,6 +75,21 @@ def test_a_temp_root_inside_the_live_home_is_refused(site, tmp_path):
         f"{site} ran with its scratch home inside the live home (rc={p.returncode}): {lakes}"
     )
     assert not lakes, f"{site} wrote into the live home before refusing: {lakes}"
+
+
+#: former `setdefault("NORD_HOME", mkdtemp())` sites: they KEPT an inherited NORD_HOME, so a run
+#: from a shell already on the live home wrote into it. Each must now run in a fresh home instead.
+INHERITED = {
+    "interaction_learning": f"import sys; sys.argv = ['x']; from {P}.readout.interaction_learning"
+    " import main; main()",
+}
+
+
+@pytest.mark.parametrize("site", sorted(INHERITED))
+def test_an_inherited_live_nord_home_is_replaced_not_kept(site, tmp_path):
+    p, lakes = _run(INHERITED[site], tmp_path, inside=False, inherit_live=True)
+    assert p.returncode == 0, p.stderr[-800:]
+    assert not lakes, f"{site} wrote into the live home it inherited: {lakes}"
 
 
 def test_control_a_temp_root_outside_the_live_home_runs(tmp_path):
