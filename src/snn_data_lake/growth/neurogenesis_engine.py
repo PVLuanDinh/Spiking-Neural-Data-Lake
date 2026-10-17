@@ -1173,17 +1173,12 @@ def _cross_process_restart(seed, cfg, ticks=140):
     can assert they agree AND that the lake was genuinely written."""
     import json
     import os
-    import shutil
     import subprocess
     import sys
-    import tempfile
 
-    work = tempfile.mkdtemp(prefix="snn_growth_restart_")
-    prior = os.environ.get("NORD_HOME")
-    try:
-        os.environ["NORD_HOME"] = work
-        from snn_data_lake.substrate.home import knowledge_path, save_growth
+    from snn_data_lake.substrate.home import knowledge_path, save_growth, throwaway_home
 
+    with throwaway_home() as work:  # guarded (lead ruling 16), restored + removed after
         eng = _run(NeurogenesisSelfImprove(seed=seed, **cfg), ticks, SyntheticPerceptStream(seed))
         retained = eng.substrate_is_retained()
         blob = eng.growth_state_bytes()
@@ -1266,12 +1261,6 @@ def _cross_process_restart(seed, cfg, ticks=140):
             "child_units": int(parts[3]) if len(parts) == 5 else -1,
             "child_acc": float(parts[4]) if len(parts) == 5 else float("nan"),
         }
-    finally:
-        if prior is None:
-            os.environ.pop("NORD_HOME", None)
-        else:
-            os.environ["NORD_HOME"] = prior
-        shutil.rmtree(work, ignore_errors=True)
 
 
 # -------------------------------------------------------------------------------------------------

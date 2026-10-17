@@ -1648,7 +1648,6 @@ def _arm_selfcheck_guard_census():
 _HAND_ROLLED_HOME_BASELINE = {
     "engine/autonomous_loop.py": 1,
     "gates/perf_baseline.py": 2,
-    "growth/neurogenesis_engine.py": 2,
     "instruments/replay_hydration.py": 1,
     "readout/interaction_learning.py": 1,
     "sensorimotor/afferent_boundary.py": 1,
