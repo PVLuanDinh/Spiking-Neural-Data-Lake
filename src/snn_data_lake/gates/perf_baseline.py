@@ -42,6 +42,7 @@ from __future__ import annotations
 import argparse
 import ctypes
 import ctypes.wintypes as wt
+import functools
 import json
 import os
 import statistics
@@ -83,12 +84,28 @@ def _ref_ms() -> float:
     return (time.perf_counter() - t0) * 1000.0
 
 
+def _in_throwaway_home(measure):
+    """Run one measurement under a fresh scratch home: a probe must never touch the live lake.
+    substrate/home.py::throwaway_home guards the live home before binding it (lead ruling 16),
+    restores the caller's NORD_HOME and removes the dir after -- each call used to leak its
+    mkdtemp and leave NORD_HOME pointing at it. Importing home is inert (measured: a decoy live
+    home stays empty), so the brain import below still follows the bound home."""
+
+    @functools.wraps(measure)
+    def run(*a, **k):
+        from snn_data_lake.substrate.home import throwaway_home  # noqa: PLC0415
+
+        with throwaway_home():
+            return measure(*a, **k)
+
+    return run
+
+
+@_in_throwaway_home
 def _measure_ticks(n_ticks: int = N_TICKS) -> dict:
     """Tick a scratch brain n times; classify wake/sleep by which phase method ran. Every tick
     sample is paired with an ADJACENT reference sample (see the ambient-ratio note above), so
     the wake ratios carry the ambient-corrected signal the scorer prefers."""
-    scratch = tempfile.mkdtemp(prefix="perf_baseline_")
-    os.environ["NORD_HOME"] = scratch  # before any snn_data_lake import
     from snn_data_lake.engine.brain import make_brain  # noqa: PLC0415
 
     brain = make_brain(seed=0)
@@ -197,6 +214,7 @@ def _measure_iops(drive_dir: str | None = None) -> dict:
     }
 
 
+@_in_throwaway_home
 def _measure_state_per_unit(ticks: int = 600, caps: tuple = (1, 2, 4, 8, 16)) -> dict:
     """The MARGINAL bytes of persisted state per grown unit -- specs/022 T065's binding width.
 
@@ -215,10 +233,6 @@ def _measure_state_per_unit(ticks: int = 600, caps: tuple = (1, 2, 4, 8, 16)) ->
 
     The binding width follows by division and is reported at DISCLOSED budgets rather than at one
     picked here -- the budget is an input, not a property of the brain (P1)."""
-    import tempfile as _tf  # noqa: PLC0415
-
-    scratch = _tf.mkdtemp(prefix="perf_state_per_unit_")
-    os.environ["NORD_HOME"] = scratch
     from snn_data_lake.engine.brain import make_brain  # noqa: PLC0415
 
     pts = []
