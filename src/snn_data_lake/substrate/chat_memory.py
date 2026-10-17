@@ -47,8 +47,6 @@ touches no actuator.
 
 import os
 import re
-import shutil
-import tempfile
 import zlib
 
 from snn_data_lake.substrate.home import KnowledgeLog, knowledge_path
@@ -298,13 +296,10 @@ def ingest_transcript_turns(transcript_path, log=None, limit=200):
 
 
 def main():
-    from snn_data_lake.substrate.home import home
+    from snn_data_lake.substrate.home import throwaway_home
 
-    tmp_dir = tempfile.mkdtemp(prefix="chat_memory_selfcheck_")
-    prev_home = os.environ.get("NORD_HOME")
-    os.environ["NORD_HOME"] = tmp_dir  # isolate the one lake for the self-check
     width = 74
-    try:
+    with throwaway_home():  # isolate the one lake for the self-check (guarded, restored after)
         print("=" * width)
         print("CHAT MEMORY -- a content-addressable VIEW over the ONE durable brain lake")
         print("=" * width)
@@ -371,13 +366,6 @@ def main():
             "share the one lake so LakeChat converses from what the daemon learned; dedup keeps it lean."
         )
         return 0
-    finally:
-        if prev_home is None:
-            os.environ.pop("NORD_HOME", None)
-        else:
-            os.environ["NORD_HOME"] = prev_home
-        _ = home  # imported for the banner path; home dir cleaned below
-        shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":

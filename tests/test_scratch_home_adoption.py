@@ -24,6 +24,7 @@ P = "snn_data_lake"
 #: slow ones were red-tested once by hand (recorded in their commit) and are held by the census.
 KERNEL_STATE = f"from {P}.reservoir.kernel_state import main; raise SystemExit(main())"
 SITES = {
+    "chat_memory": f"from {P}.substrate.chat_memory import main; raise SystemExit(main())",
     "time_cells": f"from {P}.faculties.time_cells import main; main()",
     "reservoir/kernel_state": KERNEL_STATE,
 }
