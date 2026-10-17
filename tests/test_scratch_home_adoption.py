@@ -24,6 +24,7 @@ P = "snn_data_lake"
 #: slow ones were red-tested once by hand (recorded in their commit) and are held by the census.
 KERNEL_STATE = f"from {P}.reservoir.kernel_state import main; raise SystemExit(main())"
 SITES = {
+    "nightly_skills": f"from {P}.sleep.nightly_skills import main; raise SystemExit(main())",
     "lake_consolidation": f"from {P}.sleep.lake_consolidation import main; main()",
     "neurogenesis_restart": f"from {P}.growth.neurogenesis_engine"
     " import _cross_process_restart as r; r(seed=7, cfg=dict(), ticks=20)",

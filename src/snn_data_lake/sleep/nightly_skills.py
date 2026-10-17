@@ -1094,8 +1094,9 @@ class NightlySkills:
 
 # ---------------------------------------------------------------------- self-check
 def main():
-    import shutil
-    import tempfile
+    import contextlib
+
+    from snn_data_lake.substrate.home import throwaway_home
 
     small = {
         "NORD_NIGHT_LANG": "2500",
@@ -1110,11 +1111,10 @@ def main():
         "NORD_NIGHT_BUDGET": "300",
         "NORD_NIGHT_MINBUILD": "40",  # spawn threshold small enough to cross in a bounded check
     }
-    saved_env = {k: os.environ.get(k) for k in list(small) + ["NORD_HOME"]}
-    work = tempfile.mkdtemp(prefix="sndl_night_")
-    work2 = tempfile.mkdtemp(prefix="sndl_night2_")
-    work3 = tempfile.mkdtemp(prefix="sndl_night3_")
-    work4 = tempfile.mkdtemp(prefix="sndl_night4_")
+    saved_env = {k: os.environ.get(k) for k in small}
+    # four fresh homes, one per section, each guarded by throwaway_home (lead ruling 16); entering
+    # one binds NORD_HOME, and closing the stack restores the caller's value and removes all four
+    homes = contextlib.ExitStack()
 
     def say(msg):
         """Every line this self-check AUTHORS, asserted ASCII at the point it is emitted. Promotion
@@ -1126,7 +1126,7 @@ def main():
 
     try:
         os.environ.update(small)
-        os.environ["NORD_HOME"] = work
+        homes.enter_context(throwaway_home())
 
         say("=" * 96)
         say("NIGHTLY SKILLS -- persistent bounded nightly skill formation for the sleep loop")
@@ -1250,7 +1250,7 @@ def main():
         b.close()
 
         # ---- determinism: a fresh home + same seed reproduces night 1 exactly --------------
-        os.environ["NORD_HOME"] = work2
+        homes.enter_context(throwaway_home())
         c = NightlySkills(seed=0)
         rc = c.night()
         c.close()
@@ -1262,7 +1262,7 @@ def main():
         # CANNOT grow. This is the family's data-driven-growth falsifier -- with the discovery
         # sub-step off, no discovered-* domain may appear no matter how many nights run.
         os.environ["NORD_NIGHT_OW"] = "0"
-        os.environ["NORD_HOME"] = work4
+        homes.enter_context(throwaway_home())
         g = NightlySkills(seed=0)
         for _ in range(4):
             rg = g.night()
@@ -1283,7 +1283,7 @@ def main():
         # `study: PermissionError(13, ...)`; neuter _sweep_orphan_scratch and the orphan list is
         # non-empty. Windows is where both bite (POSIX unlinks an open file, so the fallback never
         # fires there and this asserts a property that already held).
-        os.environ["NORD_HOME"] = work3
+        work3 = homes.enter_context(throwaway_home())
         h1 = NightlySkills(seed=0)
         rh1 = h1.night()
         h2 = NightlySkills(seed=0)  # h1 still holds the shared scratch handle
@@ -1317,15 +1317,12 @@ def main():
         say(ok)  # say() carries the ASCII guarantee that used to be a lone ok.encode("ascii")
         return 0
     finally:
+        homes.close()
         for k, v in saved_env.items():
             if v is None:
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
-        shutil.rmtree(work, ignore_errors=True)
-        shutil.rmtree(work2, ignore_errors=True)
-        shutil.rmtree(work3, ignore_errors=True)
-        shutil.rmtree(work4, ignore_errors=True)
 
 
 if __name__ == "__main__":
