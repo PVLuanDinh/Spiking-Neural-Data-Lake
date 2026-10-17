@@ -25,10 +25,12 @@ P = "snn_data_lake"
 KERNEL_STATE = f"from {P}.reservoir.kernel_state import main; raise SystemExit(main())"
 SITES = {
     "lake_consolidation": f"from {P}.sleep.lake_consolidation import main; main()",
-    "neurogenesis_restart": f"from {P}.growth.neurogenesis_engine import _cross_process_restart; _cross_process_restart(seed=7, cfg=dict(), ticks=20)",
+    "neurogenesis_restart": f"from {P}.growth.neurogenesis_engine"
+    " import _cross_process_restart as r; r(seed=7, cfg=dict(), ticks=20)",
     "gf_main_al": f"from {P}.reasoning.gf import main_al; main_al()",
     "closed_loop": f"from {P}.sensorimotor.closed_loop import main; main()",
-    "autonomous_enrich": f"from {P}.reasoning.autonomous_enrich import _selfcheck; raise SystemExit(_selfcheck())",
+    "autonomous_enrich": f"from {P}.reasoning.autonomous_enrich import _selfcheck as c;"
+    " raise SystemExit(c())",
     "signal_calibrator": f"from {P}.substrate.signal_calibrator import main; main()",
     "chat_memory": f"from {P}.substrate.chat_memory import main; raise SystemExit(main())",
     "time_cells": f"from {P}.faculties.time_cells import main; main()",
@@ -42,8 +44,13 @@ def _run(code, tmp_path, inside=True):
     tmp.mkdir(parents=True)
     env = {k: v for k, v in os.environ.items() if k not in ("PYTEST_CURRENT_TEST", "NORD_HOME")}
     env.update(
-        USERPROFILE=str(tmp_path), HOME=str(tmp_path), TEMP=str(tmp), TMP=str(tmp),
-        TMPDIR=str(tmp), PYTHONPATH=str(SRC), PYTHONUTF8="1",
+        USERPROFILE=str(tmp_path),
+        HOME=str(tmp_path),
+        TEMP=str(tmp),
+        TMP=str(tmp),
+        TMPDIR=str(tmp),
+        PYTHONPATH=str(SRC),
+        PYTHONUTF8="1",
     )
     p = subprocess.run(
         [sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=600

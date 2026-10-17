@@ -1754,12 +1754,8 @@ def main():
 
     # P2 2026-10-17: hand-rolled scratch homes may only shrink (see _HAND_ROLLED_HOME_BASELINE)
     found = _hand_rolled_home_census()
-    grown = {
-        m: n for m, n in found.items() if n > _HAND_ROLLED_HOME_BASELINE.get(m, 0)
-    }
-    stale = {
-        m: n for m, n in _HAND_ROLLED_HOME_BASELINE.items() if found.get(m, 0) < n
-    }
+    grown = {m: n for m, n in found.items() if n > _HAND_ROLLED_HOME_BASELINE.get(m, 0)}
+    stale = {m: n for m, n in _HAND_ROLLED_HOME_BASELINE.items() if found.get(m, 0) < n}
     assert not grown, (
         f"hand-rolled NORD_HOME writes grew: {grown} -- enter substrate/home.py::throwaway_home "
         "(it guards the live home) instead of setting NORD_HOME by hand"

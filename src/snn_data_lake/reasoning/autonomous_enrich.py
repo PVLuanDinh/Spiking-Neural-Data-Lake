@@ -32,7 +32,6 @@ Deps: stdlib only. Reuses web_ingest_gate.WebAccessGate (the doorway) + substrat
 """
 
 import argparse
-import os
 import random
 import re
 import sys
