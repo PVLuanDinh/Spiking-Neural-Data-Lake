@@ -582,50 +582,17 @@ def _plant(kind):
     return e["event_id"]
 
 
-_HOME_MARK = ".replay-hydration-owner"
+# Each arm home is `substrate/home.py::throwaway_home(owner_token=<per-launch nonce>)` and every
+# check of it is `home.owned_home` (A11.2; the instrument's own creator was merged there, P2 2026-10-16).
 _throwaway_home = None  # bound only after validating the instrument-created root and its token
 _throwaway_token = None
-
-
-def _create_private_home(parent, prefix="arm-"):
-    """Parent launch: allocate a fresh root and its independent per-launch nonce."""
-    parent = Path(parent).absolute()
-    _refuse_production(parent)
-    if parent.resolve() != parent:
-        raise ValueError("instrument: private home may not alias another directory")
-    path = Path(tempfile.mkdtemp(prefix=prefix, dir=parent))
-    token = secrets.token_hex(32)
-    with (path / _HOME_MARK).open("x", encoding="ascii") as mark:
-        json.dump({"root": str(path), "token": token}, mark)
-    return path, token
-
-
-def _owned_private_home(path, token):
-    """Validate the out-of-band token and root binding before any lake IO."""
-    if not path or not token:
-        raise ValueError("instrument: requires its marked private home")
-    path = Path(path).absolute()
-    _refuse_production(path)
-    if path.resolve() != path:
-        raise ValueError("instrument: private home may not alias another directory")
-    mark = path / _HOME_MARK
-    try:
-        info = mark.lstat()
-        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-            raise ValueError("instrument: invalid private home ownership mark")
-        owned = json.loads(mark.read_text(encoding="ascii"))
-    except (OSError, ValueError) as exc:
-        raise ValueError("instrument: missing or invalid private home ownership mark") from exc
-    if owned != {"root": str(path), "token": token}:
-        raise ValueError("instrument: private home ownership mismatch")
-    return path
 
 
 def _private_lake():
     """An exact, unaliased, single-link lake in the still-owned active home."""
     from snn_data_lake.substrate import home
 
-    root = _owned_private_home(_throwaway_home, _throwaway_token)
+    root = home.owned_home(_throwaway_home, _throwaway_token)
     if Path(os.environ.get("NORD_HOME", "")).absolute() != root:
         raise ValueError("instrument: bout plant requires its bound private home")
     path = Path(home.knowledge_path()).absolute()
@@ -916,13 +883,6 @@ def _explicit_replay(brain, k=8):
 # ---- one process ------------------------------------------------------------------------------
 
 
-def _refuse_production(home):
-    live = (Path.home() / ".snn_data_lake").resolve()
-    root = Path(home).resolve()
-    if root.is_relative_to(live) or live.is_relative_to(root):
-        raise ValueError("instrument: private home overlaps the production home")
-
-
 def _reader_view():
     """What the strict same-pass reader makes of this process's lake BEFORE the brain boots."""
     try:
@@ -965,7 +925,9 @@ def run_process(role, seed, home, out, head="r2", *, nonce=None):
     global _throwaway_home, _throwaway_token
 
     _throwaway_home, _throwaway_token = None, None
-    private = _owned_private_home(home, nonce)
+    from snn_data_lake.substrate.home import owned_home
+
+    private = owned_home(home, nonce)
     _throwaway_home, _throwaway_token = private, nonce
     os.environ["NORD_HOME"] = str(private)
     if role.startswith("fw_"):
@@ -2003,18 +1965,33 @@ def run_seed(seed, out_dir, head="r2", src=None, roles=None):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     table = R2_ROLES if head == "r2" else BASE_ROLES
+    from snn_data_lake.substrate import home as substrate_home
+
     arms, homes = {}, {}
-    with tempfile.TemporaryDirectory(prefix=f"r2h-{head}-{seed}-", dir=out_dir) as scratch:
+    # ponytail: each arm's throwaway_home sets this process's NORD_HOME until the seed ends (LIFO
+    # restore); nothing here reads the lake -- children get NORD_HOME explicitly in their env.
+    with (
+        tempfile.TemporaryDirectory(prefix=f"r2h-{head}-{seed}-", dir=out_dir) as scratch,
+        contextlib.ExitStack() as arm_homes,
+    ):
         scratch = Path(scratch)
         for role, parent in table:
             if roles is not None and role not in roles:
                 continue
-            home, nonce = _create_private_home(scratch, prefix=f"{role}-")
+            nonce = secrets.token_hex(32)
+            home = Path(
+                arm_homes.enter_context(
+                    substrate_home.throwaway_home(parent=scratch, owner_token=nonce)
+                )
+            )
             homes[role] = home, nonce
             if parent is not None:
-                source = _owned_private_home(*homes[parent])
+                source = substrate_home.owned_home(*homes[parent])
                 shutil.copytree(
-                    source, home, dirs_exist_ok=True, ignore=shutil.ignore_patterns(_HOME_MARK)
+                    source,
+                    home,
+                    dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns(substrate_home.HOME_OWNER_MARK),
                 )
             out = out_dir / f"{head}-{seed}-{role}.json"
             out.unlink(missing_ok=True)

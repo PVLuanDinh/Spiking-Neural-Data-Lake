@@ -631,8 +631,15 @@ def live_lake_untouched(path, before):
     return not changed, changed
 
 
+# consolidates: instruments/replay_hydration.py (merge) -- P2 2026-10-16 (board #3441): its
+#   _create_private_home, owner mark and _refuse_production live check were a second scratch-home
+#   mechanism; ported here (owner_token + owned_home), deleted there, and it imports this module.
+#: The ownership mark an `owner_token` home carries: {"root": <resolved path>, "token": <nonce>}.
+HOME_OWNER_MARK = ".home-owner"
+
+
 @contextlib.contextmanager
-def throwaway_home(live_home=None, parent=None):
+def throwaway_home(live_home=None, parent=None, owner_token=None):
     """A self-check's home (specs/022 T037a): a fresh temp dir as NORD_HOME for the duration,
     the previous value restored after. Every main() that drives a So101Arm through
     EMERGENCY_STOP or HOME runs under this, because the E-STOP now writes a durable latch
@@ -642,7 +649,13 @@ def throwaway_home(live_home=None, parent=None):
 
     GUARDED (lead ruling 16): the temp dir passes `assert_not_live_home` before NORD_HOME is set,
     and NORD_HOME holds its RESOLVED path. `parent` places it (Codex b3 #11: a multi-GB home must
-    not land in a system TEMP on C:); None keeps the system temp dir, as before."""
+    not land in a system TEMP on C:); None keeps the system temp dir, as before.
+
+    OWNED (P2 merge 2026-10-16, ported from instruments/replay_hydration.py under its A11.2): an
+    `owner_token` (a fresh per-launch nonce) writes HOME_OWNER_MARK binding the resolved root to
+    that nonce, so a CHILD process handed (path, nonce) can prove with `owned_home` that the home
+    is this launch's own -- not a caller's directory, not one reused from an earlier launch. It
+    defends misdirection and stale reuse, not forgery by a caller with the same privileges."""
     prev = os.environ.get("NORD_HOME")
     # best-effort cleanup: a brain can still hold a lake handle in the temp home when the
     # check returns, and on Windows that makes rmdir raise -- which would turn a passed
@@ -660,6 +673,9 @@ def throwaway_home(live_home=None, parent=None):
     )
     try:
         resolved = assert_not_live_home(tmp.name, live_home=live_home)
+        if owner_token is not None:
+            with open(os.path.join(resolved, HOME_OWNER_MARK), "x", encoding="ascii") as mark:
+                json.dump({"root": resolved, "token": owner_token}, mark)
     except BaseException:
         tmp.cleanup()
         raise
@@ -672,6 +688,37 @@ def throwaway_home(live_home=None, parent=None):
         else:
             os.environ["NORD_HOME"] = prev
         tmp.cleanup()
+
+
+# consolidates: instruments/replay_hydration.py::_owned_private_home -- ported verbatim, retired there.
+# distinct-from: instruments/carried_state_report.py -- a canonical-JSON sha256; no home check. Site read via hook excerpt.
+def owned_home(path, token, live_home=None):
+    """Return `path` as a Path if it is the marked home `throwaway_home(owner_token=token)` made,
+    else raise ValueError ("private home" in every message). Checked BEFORE any lake IO: not the
+    live home, not an alias, a single-link regular mark naming exactly this root and this nonce."""
+    import stat
+    from pathlib import Path
+
+    if not path or not token:
+        raise ValueError("private home refused: requires its marked private home and its nonce")
+    try:
+        assert_not_live_home(path, live_home=live_home)
+    except LiveHomeRefused as exc:
+        raise LiveHomeRefused(f"private home refused: {exc}") from exc
+    path = Path(path).absolute()
+    if path.resolve() != path:
+        raise ValueError("private home refused: it may not alias another directory")
+    mark = path / HOME_OWNER_MARK
+    try:
+        info = mark.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError("private home refused: invalid ownership mark")
+        owned = json.loads(mark.read_text(encoding="ascii"))
+    except (OSError, ValueError) as exc:
+        raise ValueError("private home refused: missing or invalid ownership mark") from exc
+    if owned != {"root": str(path), "token": token}:
+        raise ValueError("private home refused: ownership mismatch (another root or a stale nonce)")
+    return path
 
 
 def state_path(name):

@@ -2,9 +2,11 @@
 failing input the instrument must flag, the scorer's controls, the licence refusal, and one real
 dev-seed smoke. Dev seeds 15000-15007 only; no confirmatory or reserve seed is ever run here."""
 
+import contextlib
 import copy
 import json
 import math
+import secrets
 import sys
 from pathlib import Path
 
@@ -27,6 +29,20 @@ REDS = (
     "CHRONO",
     "MOTOR",
 )
+
+
+@pytest.fixture
+def marked_home(tmp_path):
+    """The instrument's arm home exactly as run_seed makes it: substrate/home.py::throwaway_home
+    with a fresh per-launch nonce (A11.2, merged into home.py under P2 2026-10-16)."""
+    with contextlib.ExitStack() as stack:
+
+        def make():
+            nonce = secrets.token_hex(32)
+            path = stack.enter_context(home.throwaway_home(parent=tmp_path, owner_token=nonce))
+            return Path(path), nonce
+
+        yield make
 
 
 @pytest.mark.parametrize("returncode", [37, 0])
@@ -85,8 +101,8 @@ def test_r4_child_result_requires_success_and_fresh_parseable_output(
 
 
 @pytest.mark.parametrize("kind", ["BOUTDIGEST", "BOUTPROGRESS"])
-def test_bout_plant_requires_its_bound_private_home(tmp_path, monkeypatch, kind):
-    private, token = rh._create_private_home(tmp_path)
+def test_bout_plant_requires_its_bound_private_home(tmp_path, monkeypatch, kind, marked_home):
+    private, token = marked_home()
     monkeypatch.setattr(rh, "_throwaway_token", token)
     monkeypatch.setenv("NORD_HOME", str(private))
     assert home.save_episode(
@@ -570,8 +586,8 @@ def test_process_refuses_caller_directory_before_instrument_io(tmp_path, monkeyp
 
 
 @pytest.mark.parametrize("alias", ["hardlink", "symlink", "outside"])
-def test_bout_plant_refuses_lake_aliases(tmp_path, monkeypatch, alias):
-    private, token = rh._create_private_home(tmp_path)
+def test_bout_plant_refuses_lake_aliases(tmp_path, monkeypatch, alias, marked_home):
+    private, token = marked_home()
     monkeypatch.setattr(rh, "_throwaway_home", private.resolve())
     monkeypatch.setattr(rh, "_throwaway_token", token)
     monkeypatch.setenv("NORD_HOME", str(private))
@@ -593,8 +609,8 @@ def test_bout_plant_refuses_lake_aliases(tmp_path, monkeypatch, alias):
     assert outside.read_bytes() == b"durable lake"
 
 
-def test_bout_plant_rechecks_ownership_before_truncation(tmp_path, monkeypatch):
-    private, token = rh._create_private_home(tmp_path)
+def test_bout_plant_rechecks_ownership_before_truncation(tmp_path, monkeypatch, marked_home):
+    private, token = marked_home()
     monkeypatch.setattr(rh, "_throwaway_home", private.resolve())
     monkeypatch.setattr(rh, "_throwaway_token", token)
     monkeypatch.setenv("NORD_HOME", str(private))
@@ -610,7 +626,7 @@ def test_bout_plant_rechecks_ownership_before_truncation(tmp_path, monkeypatch):
     original = path.read_bytes()
 
     def revoke():
-        (private / rh._HOME_MARK).unlink()
+        (private / home.HOME_OWNER_MARK).unlink()
         return original
 
     monkeypatch.setattr(rh, "_raw", revoke)
@@ -686,14 +702,14 @@ def test_r3_every_omission_arm_rejects_unattributed_fault(role):
 
 
 @pytest.mark.parametrize("mark", ["missing", "stale", "wrong-root"])
-def test_r3_process_launch_nonce_refuses_misdirected_home(tmp_path, monkeypatch, mark):
-    private, old_nonce = rh._create_private_home(tmp_path, prefix="earlier-launch-")
+def test_r3_process_launch_nonce_refuses_misdirected_home(tmp_path, monkeypatch, mark, marked_home):
+    private, old_nonce = marked_home()
     sentinel = private / "brain_lake.bin"
     sentinel.write_bytes(b"durable caller lake")
     if mark == "missing":
-        (private / rh._HOME_MARK).unlink()
+        (private / home.HOME_OWNER_MARK).unlink()
     elif mark == "wrong-root":
-        (private / rh._HOME_MARK).write_text(
+        (private / home.HOME_OWNER_MARK).write_text(
             json.dumps({"root": str(tmp_path), "token": old_nonce}), encoding="ascii"
         )
     # The previous environment-token scheme must confer no authority on this launch.

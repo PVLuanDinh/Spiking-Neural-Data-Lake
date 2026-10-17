@@ -5,6 +5,7 @@ Every red runs against a DECOY live home passed as `live_home`; no test here tou
 prefixed junction or symlink can alias the live lake, so the guard resolves before it compares.
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -411,3 +412,45 @@ def test_a_same_size_same_mtime_rewrite_fails_the_live_lake_check(tmp_path):
     assert (os.stat(f).st_size, os.stat(f).st_mtime_ns) == (st.st_size, st.st_mtime_ns)
     ok, changed = H.live_lake_untouched(str(decoy), before)
     assert not ok and changed == ["brain_lake.bin"]
+
+
+# ---- P2 merge 2026-10-16 (board #3441): the cross-process ownership mark lives HERE, not in
+# instruments/replay_hydration.py. A11.2 reds: an unmarked existing dir and a stale nonce are
+# refused; control: the creator's own fresh marked home is accepted.
+
+
+def test_an_owner_token_marks_the_throwaway_home_and_its_own_launch_accepts_it(tmp_path, decoy):
+    with H.throwaway_home(live_home=decoy, parent=tmp_path, owner_token="launch-1") as h:
+        assert (tmp_path / os.path.basename(h) / H.HOME_OWNER_MARK).is_file()
+        assert str(H.owned_home(h, "launch-1", live_home=decoy)) == h
+
+
+def test_no_owner_token_writes_no_mark(tmp_path, decoy):
+    with H.throwaway_home(live_home=decoy, parent=tmp_path) as h:
+        assert os.listdir(h) == []
+
+
+@pytest.mark.parametrize("mark", ["missing", "stale", "wrong-root", "no-token", "unmarked-dir"])
+def test_owned_home_refuses_a_misdirected_or_stale_home(tmp_path, decoy, mark):
+    with H.throwaway_home(live_home=decoy, parent=tmp_path, owner_token="old-launch") as h:
+        target, token = h, "old-launch"
+        if mark == "missing":
+            os.remove(os.path.join(h, H.HOME_OWNER_MARK))
+        elif mark == "stale":
+            token = "new-launch"
+        elif mark == "wrong-root":
+            with open(os.path.join(h, H.HOME_OWNER_MARK), "w", encoding="ascii") as f:
+                json.dump({"root": str(tmp_path), "token": "old-launch"}, f)
+        elif mark == "no-token":
+            token = None
+        else:
+            target = tmp_path / "caller-owned"
+            target.mkdir()
+        with pytest.raises(ValueError, match="private home"):
+            H.owned_home(target, token, live_home=decoy)
+
+
+def test_owned_home_refuses_a_marked_home_inside_the_live_home(decoy):
+    with H.throwaway_home(live_home=decoy / "elsewhere", parent=decoy, owner_token="t") as h:
+        with pytest.raises(H.LiveHomeRefused):
+            H.owned_home(h, "t", live_home=decoy)
