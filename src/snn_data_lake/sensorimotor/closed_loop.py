@@ -193,14 +193,10 @@ def main():
     # interpreter that had just written the policy, which would pass identically against a pure
     # in-memory store -- and the store it was actually certifying was a JSON sidecar, not the lake.
     # P4b's honesty guard is the whole point: "it persists" is a claim about a NEW process.
-    import shutil
     import subprocess
-    import tempfile
 
     src_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    _prev, _tmp = os.environ.get("NORD_HOME"), tempfile.mkdtemp(prefix="snn_loop_home_")
-    os.environ["NORD_HOME"] = _tmp
-    try:
+    with home.throwaway_home() as _tmp:  # guarded (lead ruling 16), restored + removed after
         s1 = run_episode([good_line] * 30, lib=lib, assume_success=True)  # learn from scratch
         wrote = home.save_state("valence.json", s1["valence"].w)  # INTO the one lake (_T_STATE)
         v_saved = s1["valence"].valence(good_win)
@@ -237,12 +233,6 @@ def main():
             f"durable: policy value(ENGAGE)={v_saved:+.4f} rebuilt as "
             f"{done.stdout.strip()} by a SEPARATE process, from brain_lake.bin alone"
         )
-    finally:
-        if _prev is None:
-            os.environ.pop("NORD_HOME", None)
-        else:
-            os.environ["NORD_HOME"] = _prev
-        shutil.rmtree(_tmp, ignore_errors=True)
 
     print(
         "self-check OK: gesture -> command, reward raised its value to APPROACH, "
