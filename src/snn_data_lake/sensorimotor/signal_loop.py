@@ -661,20 +661,10 @@ def main():
     # would append to the operator's live `~/.snn_data_lake` on every gate run. NORD_HOME is RESTORED
     # rather than popped -- tests/test_selfchecks.py runs every module's __main__ in ONE interpreter,
     # and a bare pop un-isolates every module after this one (home.py records that exact incident).
-    import shutil
-    import tempfile
+    from snn_data_lake.substrate.home import throwaway_home
 
-    _prior_home = os.environ.get("NORD_HOME")
-    _work = tempfile.mkdtemp(prefix="signal_loop_home_")
-    os.environ["NORD_HOME"] = _work
-    try:
+    with throwaway_home():  # guarded (lead ruling 16), restored + removed after
         _selfcheck(library, matcher, matcher_name)
-    finally:
-        if _prior_home is None:
-            os.environ.pop("NORD_HOME", None)
-        else:
-            os.environ["NORD_HOME"] = _prior_home
-        shutil.rmtree(_work, ignore_errors=True)
 
 
 def _selfcheck(library, matcher, matcher_name):
@@ -723,11 +713,9 @@ def _selfcheck(library, matcher, matcher_name):
     # before the fix: promoting DISCOVERED_1 wrote a 10,406-byte `./data/signatures.json` and added
     # ZERO records to brain_lake.bin, which was never created. An in-process reload would have
     # passed against that sidecar too, which is why the check below hands the lake to a child.
-    import shutil
     import subprocess
-    import tempfile
 
-    from snn_data_lake.substrate.home import state_path
+    from snn_data_lake.substrate.home import state_path, throwaway_home
 
     taught = dict(library)
     taught["DISCOVERED_SELFCHECK"] = _proto("DISCOVERED_SELFCHECK", None)
@@ -753,19 +741,13 @@ def _selfcheck(library, matcher, matcher_name):
     rc = subprocess.run([sys.executable, "-c", child]).returncode
     assert rc == 0, f"a learned signature did not survive into a SEPARATE process (rc={rc})"
     # MIGRATION, not deletion: a pre-P4b sidecar in a fresh home is imported and left on disk.
-    legacy_home = tempfile.mkdtemp(prefix="signal_loop_legacy_")
-    _outer_home = os.environ["NORD_HOME"]
-    try:
-        os.environ["NORD_HOME"] = legacy_home
+    with throwaway_home() as legacy_home:  # nested: the outer home is restored after
         with open(os.path.join(legacy_home, SIG_STATE), "w", encoding="ascii") as f:
             json.dump({"LEGACY_GESTURE": [0.0] * N}, f)
         assert "LEGACY_GESTURE" in load_library(), "a pre-P4b signatures.json was not imported"
         assert os.path.exists(os.path.join(legacy_home, SIG_STATE)), (
             "the legacy sidecar must be left on disk, inert -- migrating is not deleting"
         )
-    finally:
-        os.environ["NORD_HOME"] = _outer_home
-        shutil.rmtree(legacy_home, ignore_errors=True)
     sys.stderr.write(
         "P4b OK: the learned signature library is a _T_STATE record in brain_lake.bin, read back by "
         "a SEPARATE process; a pre-P4b signatures.json is imported once and left in place\n"
