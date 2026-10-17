@@ -583,11 +583,10 @@ def main_ogf():
 
     # ---- 3) DURABLE: the learned library persists -> a FRESH engine (new session) still solves n^6 ----
     import os
-    import tempfile
 
-    prev, tmp = os.environ.get("NORD_HOME"), tempfile.mkdtemp(prefix="opengf_")
-    os.environ["NORD_HOME"] = tmp
-    try:
+    from snn_data_lake.substrate.home import throwaway_home
+
+    with throwaway_home() as tmp:  # guarded (lead ruling 16), restored + removed after
         a = OpenGf(budget=7, persist=True)
         a.solve([1, 8, 27, 64, 125, 216])  # learns + PERSISTS cube (n^3)
         b = OpenGf(budget=7, persist=True)  # a NEW engine, same durable home
@@ -623,10 +622,6 @@ def main_ogf():
         )
         rc = subprocess.run([sys.executable, "-c", child]).returncode
         assert rc == 0, f"the learned library did not survive into a NEW process (rc={rc})"
-    finally:
-        os.environ.pop("NORD_HOME", None)
-        if prev is not None:
-            os.environ["NORD_HOME"] = prev
 
     # ---- 3b) WIDER CLOSURE: // and % reach families {+,-,*} alone cannot ----
     w = OpenGf(budget=8)
@@ -1621,11 +1616,10 @@ def main_al():
 
     # -- ESCAPE (2): no frozen corpus -- the library PERSISTS durably (accumulates across sessions) --
     import os
-    import tempfile
 
-    prev, tmp = os.environ.get("NORD_HOME"), tempfile.mkdtemp(prefix="snn_active_")
-    os.environ["NORD_HOME"] = tmp
-    try:
+    from snn_data_lake.substrate.home import throwaway_home
+
+    with throwaway_home() as tmp:  # guarded (lead ruling 16), restored + removed after
         lib = Library()
         lib.add("cube", cube_expr)
         lib.save()
@@ -1667,10 +1661,6 @@ def main_al():
         )
         rc = subprocess.run([sys.executable, "-c", child]).returncode
         assert rc == 0, f"the active library did not survive into a NEW process (rc={rc})"
-    finally:
-        os.environ.pop("NORD_HOME", None)
-        if prev is not None:
-            os.environ["NORD_HOME"] = prev
 
     # -- the honest wall stays: a world outside the grammar with queries exhausted -> reported, not faked
     stumper = ActiveLearner(max_queries=6)
