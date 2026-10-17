@@ -1651,7 +1651,6 @@ _HAND_ROLLED_HOME_BASELINE = {
     "readout/interaction_learning.py": 1,
     "sensorimotor/afferent_boundary.py": 1,
     "sensorimotor/efferent_boundary.py": 1,
-    "substrate/home.py": 2,
 }
 
 
@@ -1712,7 +1711,6 @@ def _hand_rolled_home_census():
 
 
 def main():
-    import shutil
     import subprocess
     import tempfile
 
@@ -1772,10 +1770,12 @@ def main():
         "under the frozen baseline; red fired (assign + setdefault), controls held (string, env dict)"
     )
 
-    work = tempfile.mkdtemp(prefix="snn_home_")
-    _prior_home = os.environ.get("NORD_HOME")  # restored in the finally, NOT popped -- see below
-    try:
-        os.environ["NORD_HOME"] = work  # point home() at an isolated temp dir
+    # RESTORE the caller's NORD_HOME, do not just drop it (throwaway_home restores). A bare pop
+    # deletes the value the CALLER set: run in-process (tests/test_selfchecks.py runs every module's
+    # __main__ in one interpreter), it silently un-isolated every module after this one, so ~17
+    # self-checks fell back to `~/.snn_data_lake` and read and wrote the operator's live brain on
+    # every pytest run -- while the runner believed it had set an isolated home.
+    with throwaway_home() as work:  # point home() at an isolated, guarded temp dir
         src_root = os.path.dirname(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         )  # .../src
@@ -2394,18 +2394,6 @@ def main():
             "and prunes the superseded ones, leaving every other tenant untouched) and a pre-P4b "
             "sidecar is imported once and left on disk. The ONE shared home every entrypoint boots into."
         )
-    finally:
-        # RESTORE the caller's NORD_HOME, do not just drop it. A bare pop deletes the value the
-        # CALLER set, not merely the one this self-check set: run in-process (tests/test_selfchecks.py
-        # runs every module's __main__ in one interpreter), it silently un-isolated every module after
-        # this one, so ~17 self-checks fell back to `~/.snn_data_lake` and read and wrote the
-        # operator's live brain on every pytest run -- while the runner believed it had set an
-        # isolated home.
-        if _prior_home is None:
-            os.environ.pop("NORD_HOME", None)
-        else:
-            os.environ["NORD_HOME"] = _prior_home
-        shutil.rmtree(work, ignore_errors=True)
 
 
 if __name__ == "__main__":

@@ -24,6 +24,7 @@ P = "snn_data_lake"
 #: slow ones were red-tested once by hand (recorded in their commit) and are held by the census.
 KERNEL_STATE = f"from {P}.reservoir.kernel_state import main; raise SystemExit(main())"
 SITES = {
+    "home_main": f"from {P}.substrate.home import main; main()",
     "perf_state_per_unit": f"from {P}.gates.perf_baseline"
     " import _measure_state_per_unit as m; m(ticks=5, caps=(1,))",
     "nightly_skills": f"from {P}.sleep.nightly_skills import main; raise SystemExit(main())",
