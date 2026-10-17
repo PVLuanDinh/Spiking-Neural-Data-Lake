@@ -408,11 +408,8 @@ def _main():
     # (4) NEUTER A/B EXIT, on the live composite: the proprioceptive loop is what closes
     # the brain's causal circle (percept <- own action). Neuter the boundary (fold dead)
     # and the temperature band collapses to the synthetic rotation's <= 3 distinct
-    # values; live, it tracks the arm and varies. Run in one command, same seed.
-    import os
-    import tempfile
-
-    os.environ.setdefault("NORD_HOME", tempfile.mkdtemp(prefix="afferent_ab_"))
+    # values; live, it tracks the arm and varies. Run in one command, same seed. The home is
+    # main()'s throwaway_home (a setdefault that could never fire, but leaked a mkdtemp, stood here).
     from snn_data_lake.engine.brain import make_brain
 
     def temp_trace(neutered, n=40):
