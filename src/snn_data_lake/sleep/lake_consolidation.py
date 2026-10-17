@@ -321,19 +321,15 @@ def main():
     # against a pure RAM store and is what `retained() == 1.000` looked like over an empty lake.
     import json
     import os
-    import shutil
     import subprocess
     import sys
-    import tempfile
+
+    from snn_data_lake.substrate.home import KnowledgeLog, state_path, throwaway_home
 
     src_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    prior_home = os.environ.get("NORD_HOME")  # restored, never popped: an in-process gate run
-    work = tempfile.mkdtemp(prefix="lake_consol_home_")  # shares one interpreter across modules
-    legacy_home = tempfile.mkdtemp(prefix="lake_consol_legacy_")  # bound BEFORE the try: the
-    try:  # finally cleans both, and a failure above must not raise NameError over the real one
-        os.environ["NORD_HOME"] = work
-        from snn_data_lake.substrate.home import KnowledgeLog, state_path
-
+    # guarded (lead ruling 16), RESTORED (never popped: an in-process gate run shares one interpreter
+    # across modules) and removed after
+    with throwaway_home() as work:
         rec = {"cue": ["one", "lake"], "answer": "one durable lake for the whole brain."}
         KnowledgeLog().append(rec)  # a FOREIGN (FACT) record written BEFORE the trace
         durable = RecallTrace()
@@ -374,21 +370,16 @@ def main():
         assert RecallTrace().get(rec) == 3, "sleep consolidation of the FACT side dropped the trace"
 
         # MIGRATION, not deletion: a pre-P4b sidecar in a fresh home is imported and left on disk.
-        os.environ["NORD_HOME"] = legacy_home
-        with open(os.path.join(legacy_home, "recall_trace.json"), "w", encoding="ascii") as f:
-            f.write(json.dumps({record_key(rec): 9}))
-        assert RecallTrace().get(rec) == 9, "a pre-P4b recall_trace.json sidecar was not imported"
-        assert os.path.exists(os.path.join(legacy_home, "recall_trace.json")), (
-            "the legacy sidecar must be left on disk, inert -- migrating is not deleting"
-        )
+        with throwaway_home() as legacy_home:  # nested: `work` is restored after
+            with open(os.path.join(legacy_home, "recall_trace.json"), "w", encoding="ascii") as f:
+                f.write(json.dumps({record_key(rec): 9}))
+            assert RecallTrace().get(rec) == 9, (
+                "a pre-P4b recall_trace.json sidecar was not imported"
+            )
+            assert os.path.exists(os.path.join(legacy_home, "recall_trace.json")), (
+                "the legacy sidecar must be left on disk, inert -- migrating is not deleting"
+            )
         print("  [OK] pre-P4b recall_trace.json imported into the lake; the file is left in place")
-    finally:
-        if prior_home is None:
-            os.environ.pop("NORD_HOME", None)
-        else:
-            os.environ["NORD_HOME"] = prior_home
-        shutil.rmtree(work, ignore_errors=True)
-        shutil.rmtree(legacy_home, ignore_errors=True)
 
     print("-" * width)
     print(

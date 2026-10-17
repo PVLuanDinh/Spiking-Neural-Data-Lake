@@ -1652,7 +1652,6 @@ _HAND_ROLLED_HOME_BASELINE = {
     "readout/interaction_learning.py": 1,
     "sensorimotor/afferent_boundary.py": 1,
     "sensorimotor/efferent_boundary.py": 1,
-    "sleep/lake_consolidation.py": 3,
     "sleep/nightly_skills.py": 4,
     "substrate/home.py": 2,
 }
