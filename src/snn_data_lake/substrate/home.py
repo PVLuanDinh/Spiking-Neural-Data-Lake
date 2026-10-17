@@ -1661,7 +1661,6 @@ _HAND_ROLLED_HOME_BASELINE = {
     "sleep/lake_consolidation.py": 3,
     "sleep/nightly_skills.py": 4,
     "substrate/home.py": 2,
-    "substrate/signal_calibrator.py": 2,
 }
 
 

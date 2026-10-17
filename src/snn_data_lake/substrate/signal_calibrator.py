@@ -188,10 +188,8 @@ def _emit(line):
 
 
 def main():
-    import shutil
     import subprocess
     import sys
-    import tempfile
 
     width = 92
     _emit("=" * width)
@@ -211,14 +209,12 @@ def main():
     )
 
     # ISOLATION: every persistence property below writes to a lake, and the DEFAULT lake is the
-    # operator's real 500+ MB brain_lake.bin. RESTORE-NOT-POP: capture NORD_HOME BEFORE the try (so the
-    # finally can never NameError) and restore exactly it. A bare `os.environ.pop` here would delete the
-    # CALLER's value -- tests/test_selfchecks.py runs every module's __main__ in ONE interpreter, and
-    # that exact bug once sent ~17 self-checks at the operator's live brain (see home.py::main).
-    _prior_home = os.environ.get("NORD_HOME")
-    work = tempfile.mkdtemp(prefix="signal_calibrator_selfcheck_")
-    try:
-        os.environ["NORD_HOME"] = work
+    # operator's real 500+ MB brain_lake.bin. throwaway_home guards the live home and RESTORES (never
+    # pops) the caller's NORD_HOME -- tests/test_selfchecks.py runs every module's __main__ in ONE
+    # interpreter, and a bare pop once sent ~17 self-checks at the operator's live brain (home.py::main).
+    from snn_data_lake.substrate.home import throwaway_home
+
+    with throwaway_home() as work:
         src_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         iso = os.path.join(work, "isolated_lake.bin")  # an isolated LAKE, not a sidecar
 
@@ -304,13 +300,6 @@ def main():
             f"  [OK] CROSS-PROCESS: a separate python recorded n={xp['n']} and exited; this process "
             f"read P75 {xp['value']:.4f} back from the one lake"
         )
-    finally:
-        # RESTORE, never pop -- see the comment above the try.
-        if _prior_home is None:
-            os.environ.pop("NORD_HOME", None)
-        else:
-            os.environ["NORD_HOME"] = _prior_home
-        shutil.rmtree(work, ignore_errors=True)
 
     _emit("-" * width)
     _emit(
