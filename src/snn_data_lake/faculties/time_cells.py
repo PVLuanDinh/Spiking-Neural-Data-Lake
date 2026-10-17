@@ -654,18 +654,13 @@ def main():
     # paragraphs arguing about WHERE to persist. A store nothing exercises is a store nothing can
     # certify, and P4b is explicit that an in-process re-read certifies nothing.
     import os
-    import shutil
     import subprocess
     import sys
-    import tempfile
 
     from snn_data_lake.substrate import home
 
     src_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    prior_home = os.environ.get("NORD_HOME")  # restored, never popped (in-process gate runs)
-    work = tempfile.mkdtemp(prefix="time_cells_home_")
-    try:
-        os.environ["NORD_HOME"] = work
+    with home.throwaway_home() as work:  # guarded, restored after, never popped
         grown = TimeCellClock(n_cells=64, seed=0)
         grown.grow("interior", gap=10)  # a learned threshold no fresh clock has
         assert grown.n_cells == 65, grown.n_cells
@@ -686,12 +681,6 @@ def main():
         )
         rc = subprocess.run([sys.executable, "-c", child]).returncode
         assert rc == 0, f"the learned ladder did not survive into a SEPARATE process (rc={rc})"
-    finally:
-        if prior_home is None:
-            os.environ.pop("NORD_HOME", None)
-        else:
-            os.environ["NORD_HOME"] = prior_home
-        shutil.rmtree(work, ignore_errors=True)
 
     print(
         f"self-check OK: decode tracks elapsed monotonically (err {final_err:.2f}/50, monotonic={monotonic}); "
