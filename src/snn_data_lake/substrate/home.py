@@ -1649,7 +1649,6 @@ _HAND_ROLLED_HOME_BASELINE = {
     "engine/autonomous_loop.py": 1,
     "instruments/replay_hydration.py": 1,
     "readout/interaction_learning.py": 1,
-    "sensorimotor/efferent_boundary.py": 1,
 }
 
 

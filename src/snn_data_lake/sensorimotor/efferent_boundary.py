@@ -237,11 +237,8 @@ def _main():
     print("=" * 74)
 
     # A REAL arm drives the whole check: the envelope is passed through apply() exactly
-    # as production does (the boundary is already wired into AutonomousArm.step).
-    import os
-    import tempfile
-
-    os.environ.setdefault("NORD_HOME", tempfile.mkdtemp(prefix="efferent_ab_"))
+    # as production does (the boundary is already wired into AutonomousArm.step). The home is
+    # main()'s throwaway_home (a setdefault that could never fire, but leaked a mkdtemp, stood here).
     import random
 
     from snn_data_lake.engine.autonomous_loop import AutonomousArm
