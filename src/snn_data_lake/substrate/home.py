@@ -1641,6 +1641,89 @@ def _arm_selfcheck_guard_census():
     return sorted(out)
 
 
+#: P2 census 2026-10-17 (board CODESEARCH-1016): src modules that still write os.environ["NORD_HOME"]
+#: by hand instead of entering throwaway_home -- {module: write count, restores included}. Frozen at
+#: the census; an adoption commit lowers its row, and a row is only ever lowered or removed: a NEW
+#: hand-rolled scratch home reds main() below. What stays carries a `# distinct-from:` at the site.
+_HAND_ROLLED_HOME_BASELINE = {
+    "engine/autonomous_loop.py": 1,
+    "faculties/time_cells.py": 2,
+    "gates/perf_baseline.py": 2,
+    "growth/neurogenesis_engine.py": 2,
+    "instruments/replay_hydration.py": 1,
+    "readout/interaction_learning.py": 1,
+    "reasoning/autonomous_enrich.py": 2,
+    "reasoning/gf.py": 4,
+    "reasoning/spike_chat_lake.py": 2,
+    "reservoir/kernel_state.py": 2,
+    "sensorimotor/afferent_boundary.py": 1,
+    "sensorimotor/closed_loop.py": 2,
+    "sensorimotor/efferent_boundary.py": 1,
+    "sensorimotor/signal_loop.py": 4,
+    "sleep/lake_consolidation.py": 3,
+    "sleep/nightly_skills.py": 4,
+    "substrate/chat_memory.py": 2,
+    "substrate/home.py": 2,
+    "substrate/signal_calibrator.py": 2,
+}
+
+
+# distinct-from: gates/move_gate.py -- export() builds a census-ready git tree; no env write count.
+# distinct-from: gates/selfcheck_cache.py -- describe() reports a cache key's env inputs; no census.
+# distinct-from: gates/envelope_hash_gate.py -- record() writes a hash baseline; not env writes.
+# distinct-from: instruments/everyday_battery.py -- _run_seed_child enters throwaway_home; a user.
+# distinct-from: instruments/eligible_circuit_census.py -- _construction_call finds AST ctor calls.
+def _hand_rolled_home_writes(text):
+    """Count the os.environ["NORD_HOME"] writes in ONE module source (assignment or setdefault),
+    outside throwaway_home itself. AST, so a child-process source STRING that sets it is not counted:
+    that child is handed a home its parent already made."""
+    import ast
+
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return 1  # unparseable: fail closed
+
+    def is_env(node):
+        return isinstance(node, ast.Attribute) and node.attr == "environ"
+
+    def key(node):
+        return isinstance(node, ast.Constant) and node.value == "NORD_HOME"
+
+    n = 0
+    todo = [tree]
+    while todo:
+        node = todo.pop()
+        if isinstance(node, ast.FunctionDef) and node.name == "throwaway_home":
+            continue
+        if isinstance(node, ast.Assign):
+            n += sum(
+                isinstance(t, ast.Subscript) and is_env(t.value) and key(t.slice)
+                for t in node.targets
+            )
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            if node.func.attr == "setdefault" and is_env(node.func.value) and node.args:
+                n += key(node.args[0])
+        todo.extend(ast.iter_child_nodes(node))
+    return n
+
+
+# distinct-from: gates/move_gate.py -- see _hand_rolled_home_writes; keyword hits only. Sites read.
+def _hand_rolled_home_census():
+    """{module: count} of every src module with a hand-rolled NORD_HOME write (see the baseline)."""
+    pkg = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    out = {}
+    for r, _d, files in os.walk(pkg):
+        for f in files:
+            if f.endswith(".py"):
+                p = os.path.join(r, f)
+                with open(p, encoding="utf-8", errors="replace") as fh:
+                    n = _hand_rolled_home_writes(fh.read())
+                if n:
+                    out[os.path.relpath(p, pkg).replace(os.sep, "/")] = n
+    return out
+
+
 def main():
     import shutil
     import subprocess
@@ -1678,6 +1761,32 @@ def main():
     print(
         "arm self-check guard census: 0 unguarded; reds fired (bare, late guard); controls held "
         "(early guard, throwaway_home, no E-STOP)"
+    )
+
+    # P2 2026-10-17: hand-rolled scratch homes may only shrink (see _HAND_ROLLED_HOME_BASELINE)
+    found = _hand_rolled_home_census()
+    grown = {
+        m: n for m, n in found.items() if n > _HAND_ROLLED_HOME_BASELINE.get(m, 0)
+    }
+    stale = {
+        m: n for m, n in _HAND_ROLLED_HOME_BASELINE.items() if found.get(m, 0) < n
+    }
+    assert not grown, (
+        f"hand-rolled NORD_HOME writes grew: {grown} -- enter substrate/home.py::throwaway_home "
+        "(it guards the live home) instead of setting NORD_HOME by hand"
+    )
+    assert not stale, f"lower _HAND_ROLLED_HOME_BASELINE to the census: {stale} (now {found})"
+    _rolled = "import os\ndef f():\n    os.environ['NORD_HOME'] = 'x'\n    os.environ.setdefault('NORD_HOME', 'y')\n"
+    assert _hand_rolled_home_writes(_rolled) == 2, "census red: a hand-rolled write went uncounted"
+    assert _hand_rolled_home_writes("c = \"os.environ['NORD_HOME'] = 'x'\"\n") == 0, (
+        "census: a child-source STRING is not a write"
+    )
+    assert _hand_rolled_home_writes("env = {}\nenv['NORD_HOME'] = 'x'\n") == 0, (
+        "census: a child env dict is not os.environ"
+    )
+    print(
+        f"hand-rolled home census: {sum(found.values())} write(s) in {len(found)} module(s), at or "
+        "under the frozen baseline; red fired (assign + setdefault), controls held (string, env dict)"
     )
 
     work = tempfile.mkdtemp(prefix="snn_home_")
