@@ -1651,7 +1651,6 @@ _HAND_ROLLED_HOME_BASELINE = {
     "growth/neurogenesis_engine.py": 2,
     "instruments/replay_hydration.py": 1,
     "readout/interaction_learning.py": 1,
-    "reasoning/spike_chat_lake.py": 2,
     "sensorimotor/afferent_boundary.py": 1,
     "sensorimotor/efferent_boundary.py": 1,
     "sensorimotor/signal_loop.py": 4,

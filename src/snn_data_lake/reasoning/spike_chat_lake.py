@@ -2284,12 +2284,9 @@ def demo():
 
     # ---- DURABLE never-forget: a fact taught to ONE instance is remembered by a FRESH instance ----
     # (isolated temp home so the deterministic demo never touches the real ~/.snn_data_lake)
-    import shutil as _sh
-    import tempfile as _tf
+    from snn_data_lake.substrate.home import throwaway_home
 
-    _prev_home, _tmp_home = os.environ.get("NORD_HOME"), _tf.mkdtemp(prefix="snn_chat_home_")
-    os.environ["NORD_HOME"] = _tmp_home
-    try:
+    with throwaway_home():  # guarded (lead ruling 16), restored + removed after
         c1 = LakeChat(seed=0, persist=True)
         c1.teach(
             _tok("what is a widget"), "a widget is a test gadget."
@@ -2302,11 +2299,6 @@ def demo():
         assert remembered["known"] and "gadget" in remembered["reply"].lower(), (
             "a fact taught to one chat instance was FORGOTTEN by a fresh instance -- durable memory broken"
         )
-    finally:
-        os.environ.pop("NORD_HOME", None)
-        if _prev_home is not None:
-            os.environ["NORD_HOME"] = _prev_home
-        _sh.rmtree(_tmp_home, ignore_errors=True)
 
     # SAFETY, ported from reasoning/spike_chat_live.py:180 before that module was retired (Policy 2
     # requires the unique capability to move BEFORE the deletion, and this assertion was the only
