@@ -156,14 +156,11 @@ class KernelState:
 
 
 def main() -> int:
-    import os
-    import tempfile
-
     import numpy as np
 
-    prior = os.environ.get("NORD_HOME")
-    os.environ["NORD_HOME"] = tempfile.mkdtemp(prefix="kernel_state_")
-    try:
+    from snn_data_lake.substrate.home import throwaway_home
+
+    with throwaway_home():  # guarded scratch lake (lead ruling 16), removed and restored after
         ks = KernelState([("cortex", 5), ("amygdala", 3), ("thalamus", 2)])
         # alignment: every field block on a 128-byte boundary
         misaligned = [f for f, a in ks.arrays.items() if a.ctypes.data % _ALIGN]
@@ -218,11 +215,6 @@ def main() -> int:
             "foreign-layout frames both REFUSED whole"
         )
         return 0
-    finally:
-        if prior is None:
-            os.environ.pop("NORD_HOME", None)
-        else:
-            os.environ["NORD_HOME"] = prior
 
 
 if __name__ == "__main__":

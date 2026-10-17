@@ -1655,7 +1655,6 @@ _HAND_ROLLED_HOME_BASELINE = {
     "reasoning/autonomous_enrich.py": 2,
     "reasoning/gf.py": 4,
     "reasoning/spike_chat_lake.py": 2,
-    "reservoir/kernel_state.py": 2,
     "sensorimotor/afferent_boundary.py": 1,
     "sensorimotor/closed_loop.py": 2,
     "sensorimotor/efferent_boundary.py": 1,

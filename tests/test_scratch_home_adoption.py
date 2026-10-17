@@ -22,8 +22,10 @@ P = "snn_data_lake"
 
 #: site -> the child source that runs it. Only sites whose by-hand run takes seconds are here; the
 #: slow ones were red-tested once by hand (recorded in their commit) and are held by the census.
-SITES = {}
 KERNEL_STATE = f"from {P}.reservoir.kernel_state import main; raise SystemExit(main())"
+SITES = {
+    "reservoir/kernel_state": KERNEL_STATE,
+}
 
 
 def _run(code, tmp_path, inside=True):
