@@ -22,6 +22,8 @@ import os
 import struct
 import threading
 
+from .. import _native  # the binding crate native/sndl-python: the frame scanner (L1 step 1)
+
 _MAGIC = b"SNDLBIN1"  # 8-byte file magic: a raw-binary knowledge log, format v1
 _LEN = struct.Struct("<I")  # u32 little-endian per-record length prefix
 
@@ -79,46 +81,13 @@ class BinLog:
         future record would be orphaned on replay. Truncate to the last COMPLETE frame so appends land
         in a readable position. Never-forget must survive a crash, not just a clean exit.
 
-        `valid` IS AN ARITHMETIC RUNNING OFFSET, NOT `f.tell()`, and that is a measurement rather
-        than a style preference. This loop read `valid = f.tell()` per frame until 2026-08-05.
-        `BufferedReader.tell()` is `raw.tell() + buffer_offset` and `raw.tell()` is an lseek, so the
-        shipped form paid ONE SYSCALL PER RECORD to re-derive a number this loop already knows: both
-        `read` calls above are guarded (`len(head) < _LEN.size` and `len(f.read(n)) < n` both break),
-        so when control reaches here EXACTLY `_LEN.size + n` bytes were consumed, and the sum from
-        `len(_MAGIC)` is the same position `tell()` would return. MEASURED on isolated scratch lakes,
-        `.venv-lake` free-threaded (3.14.6, `sys._is_gil_enabled()` False), min of 3 warmed runs:
-        this scan costs **76.0 -> 25.9 ms at 100k x 64 B (2.94x), 708.1 -> 240.2 ms at 1M x 64 B
-        (2.95x), and 886.4 -> 366.0 ms at 1M x 500 B / 504 MB (2.42x)**, taking a full `BinLog(path)`
-        construction from 1562.1 to 1041.7 ms (1.50x) at that scale -- which is 86 percent of the
-        live operator lake, 586,919,858 B measured 2026-08-05, so read it as a floor that the lake
-        grows past rather than as today's exact figure. RE-VERIFIED INDEPENDENTLY the same day on
-        the same env (2.98x / 2.97x / 2.34x on the scan; 2.06x / 2.03x / 1.69x on construction with
-        `dedup=False`), and the mechanism was confirmed by isolating what was removed: 1,000,000
-        `f.tell()` calls cost 321.8 ms against 16.5 ms for the additions that replaced them, which
-        accounts for the whole 356.9 ms saved at 1M records. That per-record 305 ns is a syscall on
-        an already-open fd, so it is CACHE-INDEPENDENT: a cold page cache does not shrink the
-        absolute saving, it only grows the denominator. The ratios above are therefore the WARM
-        (optimistic) end and the milliseconds saved are the honest invariant. The
-        returned `valid` was byte-identical at all three scales and at nine constructed edge cases
-        (empty file, magic only, one record, clean, torn payload, torn header, zero-length frame,
-        zero-length-then-data, wrong magic). Two variants were measured and REJECTED: skipping the
-        payload with `f.seek()` instead of reading it is SLOWER (2.13-2.57x, because each seek
-        discards the read-ahead buffer), and merging this scan with `replay()` into one pass is
-        faster still (2.3x on construction) but restructures the crash-recovery path, which is not
-        a change to make in passing -- it is recorded as available, not taken."""
-        valid = len(_MAGIC)
-        with open(self.path, "rb") as f:
-            f.seek(len(_MAGIC))
-            while True:
-                head = f.read(_LEN.size)
-                if len(head) < _LEN.size:
-                    break
-                (n,) = _LEN.unpack(head)
-                if (
-                    n == 0 or len(f.read(n)) < n
-                ):  # zero-length or torn payload -> stop (both undecodable)
-                    break
-                valid += _LEN.size + n  # == f.tell(); see the docstring for why it is not f.tell()
+        THE WALK IS NATIVE (L1 step 1 of the Rust port, 2026-10-17): `_native.valid_end` runs
+        `sndl_core::lake::binlog::walk` over the file and returns the offset just past the last COMPLETE
+        frame -- the same arithmetic running offset the deleted Python loop kept (never `f.tell()`;
+        that loop's 2026-08-05 syscall measurement lives in git history at 18e53597). Byte-identical
+        on the 8 Phase 0 stop fixtures (tests/test_native_binlog.py). Merging this pass with the
+        replay below is still faster and still NOT taken: it restructures the crash-recovery path."""
+        valid = _native.valid_end(self.path)  # only ever called after the magic check in __init__
         if valid < os.path.getsize(self.path):
             with open(self.path, "r+b") as f:
                 f.truncate(valid)
@@ -255,9 +224,10 @@ class BinLog:
             self._size = os.path.getsize(self.path)  # keep stale() honest about our own writes
         return written
 
-    def replay(self):
-        """Yield every stored record's payload bytes, in append order. A torn trailing record (a crash
-        mid-append) is detected by a short read and stops the replay cleanly -- the log never corrupts.
+    def replay(self, tags=None):
+        """Yield every stored record's payload bytes, in append order (`tags`: only those whose first
+        byte is in these bytes). A torn trailing record (a crash mid-append) is detected by a short
+        read and stops the replay cleanly -- the log never corrupts.
 
         THIS DOES NOT PARALLELISE, AND THAT IS A STRUCTURAL RESULT, NOT A WIDTH TO OUTGROW. Swept
         2026-08-05 on `.venv-lake` free-threaded (3.14.6, `sys._is_gil_enabled()` False, 28 cores)
@@ -278,20 +248,15 @@ class BinLog:
         workers during the replay runs. The pool runs; the work does not divide."""
         if not os.path.exists(self.path):
             return
-        with open(self.path, "rb") as f:
-            if f.read(len(_MAGIC)) != _MAGIC:
-                return
-            while True:
-                head = f.read(_LEN.size)
-                if len(head) < _LEN.size:
-                    break
-                (n,) = _LEN.unpack(head)
-                if n == 0:  # a zeroed length prefix is a torn frame, not an
-                    break  # empty record (pack_fact never emits 0 bytes)
-                payload = f.read(n)
-                if len(payload) < n:  # torn write -> stop cleanly (never-forget the rest)
-                    break
-                yield payload
+        # THE SCAN IS NATIVE (L1 step 1 of the Rust port, 2026-10-17): `sndl_core::lake::binlog::walk`
+        # through `_native.scan`, the same stop rules as the deleted Python loop (a short header, a
+        # ZERO length -- a torn frame, never an empty record: pack_fact never emits 0 bytes -- or a
+        # short payload stops it cleanly; a wrong magic yields nothing). `tags` (bytes) keeps only the
+        # payloads whose FIRST byte is one of them -- `_T_STATE` wants 25 of 8M records -- and the
+        # filter runs before any byte is copied into Python. ponytail: the pass is materialised as one
+        # list (what __init__ did anyway); a streaming iterator is the upgrade if a dedup=False reader
+        # ever needs O(1) memory over the full lake.
+        yield from _native.scan(self.path, tags)
 
     def count(self):
         """Number of records stored (O(1) maintained counter -- polled per round/request by daemons)."""
