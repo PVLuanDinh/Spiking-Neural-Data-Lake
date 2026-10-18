@@ -1,9 +1,12 @@
 # battery-pytest lane: REPORT (INTERIM, 2026-10-18)
 
 Status: owner decision #3900 implemented except the two parts that need `resource:timing`
-(the full-suite baseline and the routine-vs-full wall time). The claim is held by other lanes
-(battery-cache until 02:28 at last check); a retry loop is running. Nothing below claims a
-saving in seconds yet.
+(the full-suite baseline and the routine-vs-full wall time). I claimed it at 03:00 and started the full
+baseline; the lead then ordered a yield to the B1 battery (about 3 h, no reclaim until r02-lead posts
+B1 finished on thread BATTERY). The baseline had reached about 3% and was terminated (rc=-1, no
+durations table); the token is now held by r02-lead. Nothing below claims a saving in seconds.
+Tasks 1 and 2 (grouping, importtime, fixes with before/after) and item (d) need the token and wait
+for the B1 release.
 
 ## Owner decision #3900 (implement)
 
@@ -12,7 +15,7 @@ saving in seconds yet.
 | (a) declare pytest-testmon under P7 | DONE, commit beeedf85 (`[dev]` + `TOOL_DISTS` row, committed directly after #3911 freed the file). `dependency_ledger --assert` OK, `--self-check` 5/5, `test_dependency_ledger.py` 9 passed. |
 | (b) the two command forms written down | DONE, commit 7e6c7275, in the `[tool.pytest.ini_options]` comment block of `pyproject.toml`. |
 | (c) the red | DONE, below. |
-| (d) routine vs full wall time | PENDING `resource:timing`. |
+| (d) routine vs full wall time | PENDING `resource:timing` (yielded to B1; baseline aborted at ~3%). |
 | `.testmondata` out of git | DONE, commit 12eaf4df. |
 
 Process note: I edited `tools/dependency_ledger.py` once before seeing `r02-edge`'s claim, reverted it, and committed it only after #3911 released the file and I took a shared claim.
