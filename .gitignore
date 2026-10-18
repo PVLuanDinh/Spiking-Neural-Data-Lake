@@ -187,3 +187,6 @@ tools/rsfacts/target/
 
 # R0.4: cargo target dir of the native/ workspace (sndl-core); the .rs sources stay visible to git
 native/target/
+
+# pytest-testmon selection database (routine batteries; local state, never tracked)
+.testmondata*
