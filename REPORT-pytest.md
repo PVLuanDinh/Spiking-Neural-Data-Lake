@@ -9,18 +9,13 @@ saving in seconds yet.
 
 | item | state |
 |---|---|
-| (a) declare pytest-testmon under P7 | BLOCKED on a held path: `tools/dependency_ledger.py` is claimed by `r02-edge`. Delivered as two patches (see below); `dependency_ledger --assert` is green on this branch because the declaration is not in it. Applying the patches together makes it green (verified on my tree before reverting: `gate OK`, `test_dependency_ledger.py` 9 passed). Note #3902 posted, no answer yet. |
+| (a) declare pytest-testmon under P7 | DONE, commit beeedf85 (`[dev]` + `TOOL_DISTS` row, committed directly after #3911 freed the file). `dependency_ledger --assert` OK, `--self-check` 5/5, `test_dependency_ledger.py` 9 passed. |
 | (b) the two command forms written down | DONE, commit 7e6c7275, in the `[tool.pytest.ini_options]` comment block of `pyproject.toml`. |
 | (c) the red | DONE, below. |
 | (d) routine vs full wall time | PENDING `resource:timing`. |
 | `.testmondata` out of git | DONE, commit 12eaf4df. |
 
-Patches (apply together, in this order, by the integrator or by `r02-edge` once the claim is free):
-- `D:\AI-project\lanes\battery-pytest-pyproject-dev.patch`: adds `pytest-testmon` to `[dev]`.
-- `D:\AI-project\lanes\battery-pytest-ledger.patch`: adds `pytest-testmon` to `TOOL_DISTS`.
-
-Process note: I edited `tools/dependency_ledger.py` before seeing the claim, then reverted it
-and committed nothing to it.
+Process note: I edited `tools/dependency_ledger.py` once before seeing `r02-edge`'s claim, reverted it, and committed it only after #3911 released the file and I took a shared claim.
 
 ## The routine form is NOT the one in #3900
 
