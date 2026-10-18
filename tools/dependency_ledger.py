@@ -148,6 +148,8 @@ TOOL_DISTS = {
     "pytest-cov",
     "pytest-xdist",  # the battery-pilot parallel runner (owner-approved 2026-08-20): a pytest
     # plugin loaded by -n, correctly never imported by this project's code
+    "pytest-testmon",  # the ROUTINE-battery selector (owner-approved 2026-10-18): a pytest plugin
+    # loaded by --testmon, correctly never imported by this project's code
     "ruff",
     "pre-commit",
     "pyinstaller",
