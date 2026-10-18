@@ -323,6 +323,21 @@ filterwarnings = ["ignore:.*found in sys.modules.*:RuntimeWarning"]
 # default -- registering the marker only stops PytestUnknownMarkWarning, which is a real hazard here:
 # an unregistered marker is a silent typo, and a typo'd `pytest.mark.slwo` would mark nothing while
 # reading exactly like it did. Deselect locally with `-m "not slow"`.
+#
+# BATTERY COMMAND FORMS (owner decision 2026-10-18, board #3900; measured numbers in the lane report):
+#   CERTIFICATION -- the one battery per pushed arc and every exit certification: full `pytest`,
+#     unchanged (every test, `slow` included, coverage gate on).
+#   ROUTINE -- lane checks, integration re-runs, carried local runs:
+#     COVERAGE_CORE=ctrace pytest -m "not slow" --testmon --testmon-forceselect --no-cov
+#   Three parts of the routine form are load-bearing, each MEASURED on this tree (3.14t, testmon 2.2.0):
+#     --testmon-forceselect: testmon switches selection OFF whenever -m is given ("selection
+#       automatically deactivated because -m was used") and re-runs everything; forceselect keeps it on.
+#     COVERAGE_CORE=ctrace: under the default sysmon core testmon's per-test attribution is incomplete
+#       (an edit to a helper used by 7 tests selected 1) -- an UNDER-selection reads as a green run.
+#     --no-cov: the 70% gate is meaningless on a subset, and testmon records coverage itself.
+#   The first routine run on a fresh worktree builds .testmondata (a full "not slow" run); later runs
+#   select. Tests that start child interpreters are invisible to testmon's tracer (their `slow` shape),
+#   which is why routine batteries never certify: only the full run does. .testmondata* is gitignored.
 markers = ["slow: spawns subprocesses and drives many ticks (minutes, not seconds)"]
 
 [tool.coverage.run]
