@@ -82,6 +82,32 @@ THE KEY (all of it, or no carry) -- v3, ENVELOPE PRECISION (2026-08-21):
     and root-relative spellings, the roster form, and an `__all__` naming the extension); a
     package __init__ that re-exports the extension lifts both rows into the GLOBAL envelope
     (it is in no closure, and every star importer loads what its `__all__` names).
+  * LISTING BOUNDS (v3.1, 2026-10-18): a scanner's key carries the hash of the part of the
+    tree its listings can REACH, not the whole tree. The root of every listing is derived
+    per SCOPE (module, function; a class body is its own scope, methods look up the module)
+    from `__file__` through dirname / Path.parent / parents[k] / abspath-realpath-resolve /
+    join with constant components ('..' climbs, a wildcard ends the descent and makes it
+    recursive) / IfExp and BoolOp unions / a same-file function's rooted return / object
+    state (`self._repo = rooted`, read from any method) / a rooted default / and CALL SITES:
+    a parameter that feeds a listing is bound by every call of that function anywhere in the
+    package (a bare name resolves to this file's def or the one its import names, `mod.fn`
+    to that module's def, `obj.fn` to every METHOD of that name -- conservative), with the
+    argument evaluated in the caller's scope and the caller's file as the climb's base.
+    Anything the rules cannot bound -- a variable or starred join component, a listing root
+    that climbs in a loop, a subscript other than parents[k], an unknown function applied to
+    a rooted value, an unresolvable `pkg.__file__` -- is the WHOLE surface, i.e. v3's
+    behaviour. os.walk / rglob / wildcard globs are recursive surfaces; listdir / scandir /
+    iterdir see one directory (its files plus its immediate subdirectory names). The v3
+    name-global rule still decides WHICH FILES are scanners (a flagged file with no
+    scoped-rooted listing is kept WHOLE, fail-closed; a file the v3 rule never flagged stays
+    unkeyed -- blind spot 6 is unchanged); the scoped derivation decides what each flagged
+    file's listings can see, and a v3 flag it does not confirm is a name shared between
+    unrelated scopes (home.py's `d`: a lake scandir in one function, the package walk in
+    another), not a listing it misses. MEASURED on this tree (2026-10-18): of 197 scanner
+    modules, 134 keep the whole surface (every one reaches brain_atlas, whose listing
+    root is a starred join of module_path() components), 49 are bounded to
+    src/snn_data_lake/**, 7 to src/**, 4 to {src/snn_data_lake/**, integrations/**, the
+    repo root one level}, 1 each to src/snn_data_lake/reasoning/** and data/lang/blimp/*.
   * GLOBAL envelope: cache version, interpreter tag (free-threaded marked), every NORD_*
     variable, the two normalized AST hashes above, every non-root package __init__
     (executed on import of any module in the region, present in no closure), the five
@@ -135,6 +161,13 @@ DISCLOSED BLIND SPOTS (banner() prints them at every carrying run):
      binding rule was built, measured at 0 files and DELETED (P8: a null is removed, not
      parked). The self-check pins the surviving rules on synthetic sources so they cannot
      rot silently. A listing of home() or a dataset dir is deliberately NOT a scan.
+  7. (v3.1) A listing bound follows the callers the derivation can see: an argument that is
+     NOT derived from a `__file__` (a cwd-relative "src", an env-named root, a home()) is not
+     a tree input by the v3 standard and contributes nothing to the bound, so a scanner keyed
+     to src/snn_data_lake/** would not see such a caller listing tests/. Under v3 the same
+     site was covered by accident (every scanner carried the whole tree). Same-named METHODS
+     are conflated across the package (conservative, never narrower); same-named module-level
+     functions are not (a bare call resolves to its own file's def or its import).
 THE PROTOCOL those blind spots buy: carries are a LOCAL-battery accelerator only (CI,
 act containers and exit-certification batteries run FULL -- --carry is opt-in and nothing
 in .github/ passes it), and ANY FAIL in a carrying battery is re-run FULL before it is
@@ -174,6 +207,28 @@ _NATIVE_NAMES = frozenset(
     {"Cargo.toml", "Cargo.lock", "build.rs", "rust-toolchain", "rust-toolchain.toml"}
 )
 _SCAN_CALLS = frozenset({"walk", "listdir", "scandir", "glob", "iglob", "rglob", "iterdir"})
+_RECURSIVE_CALLS = frozenset({"walk", "rglob"})  # every other listing reads ONE directory
+# path functions that return their (rooted) argument's location unchanged
+_IDENTITY_FUNCS = frozenset(
+    {
+        "abspath",
+        "realpath",
+        "normpath",
+        "normcase",
+        "fspath",
+        "str",
+        "Path",
+        "PurePath",
+        "PosixPath",
+        "WindowsPath",
+        "resolve",
+        "absolute",
+        "expanduser",
+    }
+)
+_WILD = ("*", "?", "[")
+_WHOLE = None  # the listing bound that cannot be narrowed: the whole tracked surface
+_WHOLE_SURFACE = ("", True)  # ...as a resolved (repo-relative dir, recursive) surface
 # (directory, accepted extensions | None = every file, minus .py) -- DATA INPUTS keyed to
 # their derived readers.
 _DATA_DIRS = (
@@ -201,6 +256,7 @@ _EXPECTED_ROSTERS = {
     "runner": ("CORE", "RESEARCH", "TORCH_GATED", "NENGO_GATED", "TRAIN_GATED", "ARTIFACT_GATED"),
 }
 _FACTS_MEMO = {}  # (path, size, mtime_ns, markers) -> facts; shared across instances
+_PROGRAM_MEMO = {}  # sha256 of every package source -> _ScanProgram; shared across instances
 
 
 def _repo_root():
@@ -311,6 +367,7 @@ _UNPARSEABLE = {
     "envs": frozenset(),
     "scans": True,
     "native": True,
+    "scan_sites": frozenset({0}),  # line 0: the unparseable file as a whole
 }
 
 
@@ -356,7 +413,7 @@ def _facts(text, pkg_parts, marker_re):
                 and isinstance(body[0].value.value, str)
             ):
                 doc_ids.add(id(body[0].value))
-    mentions, roster, envs, scans, native = set(), set(), set(), False, False
+    mentions, roster, envs, scan_sites, native = set(), set(), set(), set(), False
     for node in ast.walk(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             if id(node) not in doc_ids:
@@ -401,12 +458,13 @@ def _facts(text, pkg_parts, marker_re):
                 if isinstance(f, ast.Attribute):
                     used |= _names(f.value)
                 if used & rooted:
-                    scans = True
+                    scan_sites.add(node.lineno)
     return {
         "mentions": frozenset(mentions),
         "roster": frozenset(roster),
         "envs": frozenset(envs),
-        "scans": scans,
+        "scans": bool(scan_sites),
+        "scan_sites": frozenset(scan_sites),  # the flagged listing calls, by line
         "native": native or _NATIVE_LEAF in roster,
     }
 
@@ -426,6 +484,565 @@ def _native_ext():
     return os.path.join(
         _repo_root(), "src", _PKG, _NATIVE_LEAF + importlib.machinery.EXTENSION_SUFFIXES[0]
     )
+
+
+# -- LISTING BOUNDS (v3.1): how much of the tree a rooted listing can see ------------------
+# A bound is (base, up, down, recursive): `base` None = the listing's own file, else the
+# repo-relative file whose __file__ it is rooted at (an imported module's, or a caller's when the
+# root arrived through a parameter); `up` = dirname() applications on that FILE (1 = its
+# directory); `down` = constant components joined below; `recursive` = os.walk / rglob / a
+# wildcard pattern (listdir / scandir / iterdir read ONE directory). _WHOLE is taken whenever a
+# rule cannot bound the root -- today's behaviour, never narrower than it should be.
+# distinct-from: reasoning/self_improve.py -- _self_pkg_relpath derives ITS OWN path from
+#   __file__ for a PROTECTED-set red; this derives where OTHER files' listings can reach. Read.
+# distinct-from: reservoir/recurrent_pool.py -- boundary fingerprints of a pool's weights; no
+#   path derivation at all (docstring-similarity hit). Read.
+# distinct-from: faculties/reentrant_workspace.py -- _deliver broadcasts a workspace winner;
+#   no relation (docstring-similarity hit). Read.
+# distinct-from: instruments/eligible_circuit_census.py -- every_citation_resolves checks that a
+#   record's cited file:line exists; no listing-root derivation. Read.
+# distinct-from: substrate/streaming_hub.py -- _flush_pending flushes buffered appends; no
+#   relation (docstring-similarity hit). Read.
+
+
+_MAX_CLIMB = 8  # dirname() applications: deeper than any file sits below the repo root
+_MAX_DESCENT = 16  # joined components: a join that grows past this is a loop, not a path
+
+
+def _bound_dirname(b):
+    if b is _WHOLE:
+        return _WHOLE
+    base, up, down, rec = b
+    if down:
+        return (base, up, down[:-1], rec)
+    # a climb past the repo root is the whole surface anyway; capping it here also keeps the
+    # fixpoint finite when a loop re-binds a name from its own dirname
+    return (base, up + 1, down, rec) if up < _MAX_CLIMB else _WHOLE
+
+
+def _bound_descend(b, consts):
+    """Append constant path components below a bound: '..' climbs, '.' is nothing, a wildcard
+    component ends the descent and forces recursive; an absolute, drive-qualified or empty
+    constant escapes (os.path.join restarts at an absolute component) and is _WHOLE."""
+    if b is _WHOLE:
+        return _WHOLE
+    for c in consts:
+        if c == "" or c.startswith(("/", "\\")) or ":" in c:
+            return _WHOLE
+        for comp in c.replace("\\", "/").split("/"):
+            if comp == "":
+                return _WHOLE
+            if comp == ".":
+                continue
+            if comp == "..":
+                b = _bound_dirname(b)
+                continue
+            if any(w in comp for w in _WILD):
+                base, up, down, _rec = b
+                return (base, up, down, True)
+            base, up, down, rec = b
+            if len(down) >= _MAX_DESCENT:
+                return _WHOLE  # a join growing in a loop
+            b = (base, up, down + (comp,), rec)
+    return b
+
+
+class _Scope:
+    __slots__ = ("parent", "kind", "binds", "bounds", "params", "globals_", "nonlocals_")
+
+    def __init__(self, parent, kind):
+        self.parent = parent  # LOOKUP parent: a method's is the module, not its class
+        self.kind = kind
+        self.binds = []  # (targets, value)
+        self.bounds = {}  # name -> set of bounds (may contain _WHOLE)
+        self.params = set()
+        self.globals_ = set()
+        self.nonlocals_ = set()
+
+    def declares(self, name):
+        if name in self.params:
+            return True
+        return any(name in _names(t) for targets, _v in self.binds for t in targets)
+
+
+class _ScanFile:
+    """The scopes of one source file (module, every function; a class body is its own scope
+    and its methods look the module up, as Python does), with their bindings, parameters,
+    calls, imports, single-assignment string constants and listing calls."""
+
+    def __init__(self, rel, text):
+        self.rel = rel
+        self.ok = True
+        try:
+            self.tree = ast.parse(text)
+        except SyntaxError:
+            self.ok = False
+            return
+        self.module = _Scope(None, "module")
+        self.module.bounds["__file__"] = {(None, 0, (), False)}
+        self.funcs = []  # (scope, FunctionDef)
+        self.calls = []  # (scope, Call)
+        self.scans = []  # (scope, Call) -- every listing call, rooted or not
+        self.imports = {}  # alias -> dotted import (None once ambiguous)
+        self.consts = {}  # module-level NAME = "str", bound exactly once (None once rebound)
+        self.attr_state = {}  # (base name, attr) -> bounds assigned through that attribute
+        self.rooted_names = {"__file__"}  # every name any scope has bound (bounds only grow)
+        self._mentions = {}  # id(node) -> frozenset of the names the node reads (memo)
+        self._walk(self.tree, self.module, self.module)
+        for scope, _fn in self.funcs:  # a function-level rebind makes a constant ambiguous
+            for targets, _v in scope.binds:
+                for t in targets:
+                    for nm in _names(t):
+                        if nm in self.consts:
+                            self.consts[nm] = None
+
+    def _bind_import(self, alias, dotted):
+        self.imports[alias] = None if self.imports.get(alias, dotted) != dotted else dotted
+
+    def mentions(self, node):
+        m = self._mentions.get(id(node))
+        if m is None:
+            m = self._mentions[id(node)] = frozenset(_names(node))
+        return m
+
+    # distinct-from: instruments/binding_instrument.py -- _t080_float_or_none keeps an uncomputed
+    #   accuracy as None (docstring-similarity hit on "reads None"); no relation. Read.
+    def may_root(self, node):
+        """Prefilter for the fixpoint: an expression that reads no name any scope has bound (and
+        no attribute state) cannot be rooted, so evaluating it is skipped."""
+        m = self.mentions(node)
+        return bool(m & self.rooted_names) or (
+            bool(self.attr_state) and any(k[0] in m for k in self.attr_state)
+        )
+
+    def _walk(self, node, scope, def_lookup):
+        for child in ast.iter_child_nodes(node):
+            self._stmt(child, scope, def_lookup)
+
+    def _stmt(self, child, scope, def_lookup):
+        """One node in `scope`; a def opens a function scope, a class a class scope whose
+        methods look up `def_lookup` (the module for a top-level class) past the class body."""
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            inner = _Scope(def_lookup, "function")
+            a = child.args
+            for p in a.posonlyargs + a.args + a.kwonlyargs:
+                inner.params.add(p.arg)
+            for p in (a.vararg, a.kwarg):
+                if p is not None:
+                    inner.params.add(p.arg)
+            if not isinstance(child, ast.Lambda):
+                self.funcs.append((inner, child))
+                for r in ast.walk(child):  # the v3 return rule: a rooted return roots the NAME
+                    if isinstance(r, ast.Return) and r.value is not None:
+                        scope.binds.append(([ast.Name(id=child.name)], r.value))
+                for dec in child.decorator_list:
+                    self._walk(dec, scope, def_lookup)
+            positional = a.posonlyargs + a.args
+            for p, d in zip(positional[len(positional) - len(a.defaults) :], a.defaults):
+                inner.binds.append(([ast.Name(id=p.arg)], d))  # a rooted default roots its param
+            for p, d in zip(a.kwonlyargs, a.kw_defaults):
+                if d is not None:
+                    inner.binds.append(([ast.Name(id=p.arg)], d))
+            for d in a.defaults + [d for d in a.kw_defaults if d is not None]:
+                self._walk(d, scope, def_lookup)  # calls inside a default count as calls
+            body = child.body if isinstance(child.body, list) else [child.body]
+            for b in body:
+                self._stmt(b, inner, inner)
+            return
+        if isinstance(child, ast.ClassDef):
+            cls = _Scope(scope, "class")
+            for b in child.body:
+                self._stmt(b, cls, def_lookup)  # methods look up PAST the class body
+            for e in child.bases + child.decorator_list:
+                self._walk(e, scope, def_lookup)
+            return
+        if (
+            isinstance(child, (ast.Assign, ast.AnnAssign, ast.AugAssign))
+            and child.value is not None
+        ):
+            targets = child.targets if isinstance(child, ast.Assign) else [child.target]
+            scope.binds.append((targets, child.value))
+            if scope is self.module and isinstance(child, ast.Assign):
+                for t in targets:
+                    if isinstance(t, ast.Name):
+                        v = child.value
+                        is_str = isinstance(v, ast.Constant) and isinstance(v.value, str)
+                        self.consts[t.id] = v.value if is_str and t.id not in self.consts else None
+        elif isinstance(child, (ast.For, ast.AsyncFor, ast.comprehension)):
+            scope.binds.append(([child.target], child.iter))
+        elif isinstance(child, ast.Global):
+            scope.globals_.update(child.names)
+        elif isinstance(child, ast.Nonlocal):
+            scope.nonlocals_.update(child.names)
+        elif isinstance(child, ast.Import):
+            for al in child.names:
+                head = al.name.split(".")[0]
+                self._bind_import(al.asname or head, al.name if al.asname else head)
+        elif isinstance(child, ast.ImportFrom) and child.module and not child.level:
+            for al in child.names:
+                self._bind_import(al.asname or al.name, child.module + "." + al.name)
+        if isinstance(child, ast.Call):
+            self.calls.append((scope, child))
+            f = child.func
+            name = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", None)
+            is_os_walk = isinstance(f, ast.Attribute) and getattr(f.value, "id", None) == "os"
+            if name in _SCAN_CALLS and (name != "walk" or is_os_walk):
+                self.scans.append((scope, child))
+        self._walk(child, scope, def_lookup)
+
+
+class _ScanProgram:
+    """Every file of the package at once, so a PARAMETER that feeds a listing root is bound by
+    every call site of a function of that name ANYWHERE in the package (name-based, so
+    same-named functions are conflated -- conservative): positional arguments map to parameters
+    in order (`self`/`cls` skipped for attribute calls), keywords by name; *args / **kwargs or an
+    arity that does not fit poison every parameter of that function to _WHOLE. An argument is
+    evaluated in the CALLER's scope, so a bound crosses files. An argument that is not rooted at
+    a __file__ contributes nothing -- the v3 standard (a cwd-relative, env-named or home() path
+    is not a tree input), disclosed as blind spot 7."""
+
+    def __init__(self, files, resolver, to_rel):
+        self.resolver = resolver  # dotted import -> dotted in-package module | None
+        self.to_rel = to_rel  # dotted in-package module -> its repo-relative file | None
+        self.files = {rel: _ScanFile(rel, text) for rel, text in files.items()}
+        self.defs_in = {}  # rel -> {name: [(scope, FunctionDef)]}  functions of one file
+        self.methods = {}  # name -> [(file, scope, FunctionDef)]  defs whose first arg is self/cls
+        for f in self.files.values():
+            if not f.ok:
+                continue
+            for scope, fn in f.funcs:
+                self.defs_in.setdefault(f.rel, {}).setdefault(fn.name, []).append((scope, fn))
+                a = fn.args
+                first = (a.posonlyargs + a.args)[:1]
+                if first and first[0].arg in ("self", "cls"):
+                    self.methods.setdefault(fn.name, []).append((f, scope, fn))
+        self._fixpoint()
+
+    # distinct-from: gates/import_manifest.py -- its _targets lists the UNGOVERNED MODULES an
+    #   import names; this resolves which DEFINITIONS a call can reach. Read.
+    # distinct-from: gates/replication_guard.py -- _class_sites finds class definition sites by
+    #   NAME across the package; this binds call arguments to parameters. Read.
+    # distinct-from: instruments/sleep_pruner_census.py -- census_misses compares a runtime
+    #   method census with a static one; faculties/global_workspace.py -- _defended is slot
+    #   tenancy; faculties/vsa_structure_mapping.py -- _dotted_name is the module's own path.
+    #   Docstring-similarity hits, all read; none resolves call targets.
+    def _call_targets(self, f, call):
+        """The function definitions a call can reach: a bare name is this file's def of that name
+        or the one its import names; `module.fn` is that module's def; any other `obj.fn` is every
+        METHOD of that name in the package (conservative; a module-level function of the same name
+        cannot be called through an instance)."""
+        fn = call.func
+        if isinstance(fn, ast.Name):
+            local = self.defs_in.get(f.rel, {}).get(fn.id)
+            if local:
+                return [(f, s, d) for s, d in local]
+            dotted = f.imports.get(fn.id)
+            if dotted and "." in dotted:
+                mod, _, name = dotted.rpartition(".")
+                rel = self.to_rel(self.resolver(mod)) if self.resolver(mod) else None
+                if rel in self.files:
+                    return [
+                        (self.files[rel], s, d) for s, d in self.defs_in.get(rel, {}).get(name, [])
+                    ]
+            return []
+        if isinstance(fn, ast.Attribute):
+            if isinstance(fn.value, ast.Name):
+                dotted = f.imports.get(fn.value.id)
+                mod = self.resolver(dotted) if dotted else None
+                if mod:
+                    rel = self.to_rel(mod)
+                    if rel in self.files:
+                        return [
+                            (self.files[rel], s, d)
+                            for s, d in self.defs_in.get(rel, {}).get(fn.attr, [])
+                        ]
+                    return []
+            return list(self.methods.get(fn.attr, ()))
+        return []
+
+    def _lookup(self, f, scope, name):
+        if name in f.imports and name != "__file__":
+            return set()  # an imported module or name is never a path rooted in THIS file
+        s = scope
+        while s is not None:
+            if name in s.globals_ and s is not f.module:
+                return f.module.bounds.get(name, set())
+            if name in s.bounds or name in s.params:
+                return s.bounds.get(name, set())
+            s = s.parent
+        return set()
+
+    def _bind(self, f, scope, name, got):
+        if name == "__file__":
+            return False
+        s = scope
+        if name in scope.globals_:
+            s = f.module
+        elif name in scope.nonlocals_:  # the nearest enclosing function that declares it
+            s = scope.parent
+            while s is not None and s is not f.module and not s.declares(name):
+                s = s.parent
+            s = s or f.module
+        cur = s.bounds.setdefault(name, set())
+        if got <= cur:
+            return False
+        cur |= got
+        f.rooted_names.add(name)
+        return True
+
+    def _const(self, f, scope, e):
+        """The string value of a constant or of a module-level single-assignment name."""
+        if isinstance(e, ast.Constant) and isinstance(e.value, str):
+            return e.value
+        if isinstance(e, ast.Name) and not self._lookup(f, scope, e.id):
+            return f.consts.get(e.id)
+        return None
+
+    def bound(self, f, scope, e):
+        """Set of bounds for an expression (empty = not rooted at any __file__)."""
+        if isinstance(e, ast.Name):
+            return set(self._lookup(f, scope, e.id))
+        if isinstance(e, ast.Attribute):
+            if e.attr == "__file__":
+                if isinstance(e.value, ast.Name):
+                    mod = self.resolver(f.imports.get(e.value.id))
+                    rel = self.to_rel(mod) if mod else None
+                    return {(rel, 0, (), False)} if rel in self.files else {_WHOLE}
+                return {_WHOLE}
+            if e.attr == "parent":
+                return {_bound_dirname(b) for b in self.bound(f, scope, e.value)}
+            inner = self.bound(f, scope, e.value)
+            if e.attr == "parents":
+                return inner  # resolved by the enclosing Subscript
+            state = set()
+            if isinstance(e.value, ast.Name):  # object state: `self._repo = rooted` elsewhere
+                state = set(f.attr_state.get((e.value.id, e.attr), ()))
+            return ({_WHOLE} if inner else set()) | state
+        if isinstance(e, ast.Subscript):
+            inner = self.bound(f, scope, e.value)
+            if not inner:
+                return set()
+            k = e.slice
+            if (
+                isinstance(e.value, ast.Attribute)
+                and e.value.attr == "parents"
+                and isinstance(k, ast.Constant)
+                and isinstance(k.value, int)
+                and k.value >= 0
+            ):
+                out = set()
+                for b in inner:
+                    for _ in range(k.value + 1):
+                        b = _bound_dirname(b)
+                    out.add(b)
+                return out
+            return {_WHOLE}
+        if isinstance(e, ast.Call):
+            return self._call(f, scope, e)
+        if isinstance(e, ast.BinOp) and isinstance(e.op, ast.Div):
+            left = self.bound(f, scope, e.left)
+            if not left:
+                return {_WHOLE} if self.bound(f, scope, e.right) else set()
+            c = self._const(f, scope, e.right)
+            return {_bound_descend(b, [c]) for b in left} if c is not None else {_WHOLE}
+        if isinstance(e, ast.IfExp):
+            return self.bound(f, scope, e.body) | self.bound(f, scope, e.orelse)
+        if isinstance(e, (ast.BoolOp, ast.Tuple, ast.List, ast.Set)):
+            out = set()
+            for v in e.values if isinstance(e, ast.BoolOp) else e.elts:
+                out |= self.bound(f, scope, v)
+            return out
+        return {_WHOLE} if any(self._lookup(f, scope, n) for n in f.mentions(e)) else set()
+
+    def _call(self, f, scope, e):
+        fn = e.func
+        name = fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, "id", None)
+        recv = self.bound(f, scope, fn.value) if isinstance(fn, ast.Attribute) else set()
+        if isinstance(fn, ast.Name) and name != "__file__":
+            own = self._lookup(f, scope, name)
+            if own:
+                return set(own)  # a function whose return is rooted
+        if name == "dirname" and len(e.args) == 1 and not e.keywords:
+            return {_bound_dirname(b) for b in self.bound(f, scope, e.args[0])}
+        if name in _IDENTITY_FUNCS:
+            if recv:
+                return recv  # Path(x).resolve()
+            if len(e.args) == 1 and not e.keywords:
+                return self.bound(f, scope, e.args[0])
+            return {_WHOLE} if any(self.bound(f, scope, a) for a in e.args) else set()
+        if name in ("join", "joinpath"):
+            if recv:
+                first, rest = recv, list(e.args)
+            elif e.args:
+                first, rest = self.bound(f, scope, e.args[0]), list(e.args[1:])
+            else:
+                return set()
+            if e.keywords:
+                return {_WHOLE}
+            if not first:
+                return {_WHOLE} if any(self.bound(f, scope, a) for a in rest) else set()
+            consts = [self._const(f, scope, a) for a in rest]
+            if any(c is None for c in consts):
+                return {_WHOLE}  # a variable or starred component can restart the join
+            return {_bound_descend(b, consts) for b in first}
+        used = set(recv)
+        for a in e.args:
+            used |= self.bound(f, scope, a)
+        for k in e.keywords:
+            used |= self.bound(f, scope, k.value)
+        return {_WHOLE} if used else set()
+
+    def _bind_params(self):
+        changed = False
+        for f in self.files.values():
+            if not f.ok:
+                continue
+            for scope, call in f.calls:
+                if not f.may_root(call):
+                    continue
+                fn = call.func
+                targets = self._call_targets(f, call)
+                if not targets:
+                    continue
+                pos = [self.bound(f, scope, a) for a in call.args]
+                kws = {k.arg: self.bound(f, scope, k.value) for k in call.keywords}
+                if not any(pos) and not any(kws.values()):
+                    continue
+                star = any(isinstance(a, ast.Starred) for a in call.args) or None in kws
+                for df, ds, fdef in targets:
+                    if df is not f:  # a bound crossing files keeps the CALLER's file as base
+                        pos = [
+                            {b if b is _WHOLE or b[0] else (f.rel,) + b[1:] for b in bs}
+                            for bs in pos
+                        ]
+                        kws = {
+                            k: {b if b is _WHOLE or b[0] else (f.rel,) + b[1:] for b in bs}
+                            for k, bs in kws.items()
+                        }
+                    a = fdef.args
+                    names = [p.arg for p in a.posonlyargs + a.args]
+                    if isinstance(fn, ast.Attribute) and names and names[0] in ("self", "cls"):
+                        names = names[1:]
+                    if star or (len(pos) > len(names) and a.vararg is None):
+                        for p in ds.params:
+                            changed |= self._bind(df, ds, p, {_WHOLE})
+                        continue
+                    for i, b in enumerate(pos):
+                        if b and i < len(names):
+                            changed |= self._bind(df, ds, names[i], set(b))
+                        elif b:
+                            changed |= self._bind(df, ds, a.vararg.arg, {_WHOLE})
+                    for k, b in kws.items():
+                        if not b:
+                            continue
+                        if k in ds.params:
+                            changed |= self._bind(df, ds, k, set(b))
+                        elif a.kwarg is not None:
+                            changed |= self._bind(df, ds, a.kwarg.arg, {_WHOLE})
+                        else:
+                            for p in ds.params:
+                                changed |= self._bind(df, ds, p, {_WHOLE})
+        return changed
+
+    # distinct-from: gates/move_gate.py -- _assign READS one module-level `name = ...` value node
+    #   from a file; this BINDS the bounds a value carries to its targets. Read.
+    # distinct-from: gates/gradient_claim_gate.py -- _is_weight_name classifies a target NAME as a
+    #   weight tensor; instruments/pool_selection.py -- _call_target resolves a JOB string to a
+    #   callable. Docstring-similarity hits, both read; neither binds assignment targets.
+    def _bind_target(self, f, s, t, value, got, moving):
+        """Bind one assignment target: a name takes the value's bounds; a tuple unpacks a tuple
+        literal element-wise and anything else to _WHOLE for each name IN SCOPE; an attribute
+        (`self._repo = rooted`) is object state read from any method of the file, kept per
+        (base, attr) file-wide; a subscript (`os.environ[k] = rooted`) roots nothing."""
+        if isinstance(t, ast.Name):
+            if self._bind(f, s, t.id, got):
+                moving.add((id(s), t.id))
+        elif isinstance(t, (ast.Tuple, ast.List)):
+            if isinstance(value, (ast.Tuple, ast.List)) and len(value.elts) == len(t.elts):
+                for sub_t, sub_v in zip(t.elts, value.elts):
+                    sub_got = self.bound(f, s, sub_v)
+                    if sub_got:
+                        self._bind_target(f, s, sub_t, sub_v, sub_got, moving)
+            else:
+                for nm in sorted(_names(t)):
+                    if nm not in f.imports and self._bind(f, s, nm, {_WHOLE}):
+                        moving.add((id(s), nm))
+        elif isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name):
+            key = (t.value.id, t.attr)
+            cur = f.attr_state.setdefault(key, set())
+            if not got <= cur:
+                cur |= got
+                f.rooted_names.add(t.value.id)
+                moving.add((id(f.module), key))
+        elif isinstance(t, ast.Starred):
+            self._bind_target(f, s, t.value, value, {_WHOLE}, moving)
+
+    def _fixpoint(self):
+        moving = set()
+        for _round in range(48):
+            moving = set()
+            for f in self.files.values():
+                if not f.ok:
+                    continue
+                for s in [f.module] + [s for s, _ in f.funcs]:
+                    for targets, value in s.binds:
+                        if not f.may_root(value):
+                            continue
+                        got = self.bound(f, s, value)
+                        if not got:
+                            continue
+                        for t in targets:
+                            self._bind_target(f, s, t, value, got, moving)
+            if self._bind_params():
+                moving.add(("params", ""))
+            if not moving:
+                return
+        for f in self.files.values():  # no fixpoint: whatever still moves is unbounded
+            if not f.ok:
+                continue
+            for s in [f.module] + [s for s, _ in f.funcs]:
+                for nm in list(s.bounds):
+                    still_moving = (id(s), nm) in moving or (
+                        ("params", "") in moving and nm in s.params
+                    )
+                    if nm != "__file__" and still_moving:
+                        s.bounds[nm] = {_WHOLE}
+
+    def site_bounds(self, rel):
+        """{lineno: set of bounds} for every listing call in the file whose root is rooted at a
+        __file__ (its own, an imported module's, or a caller's through a parameter)."""
+        f = self.files[rel]
+        if not f.ok:
+            return {0: {_WHOLE}}
+        out = {}
+        for scope, node in f.scans:
+            fn = node.func
+            name = fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, "id", None)
+            recursive = name in _RECURSIVE_CALLS or (
+                name in ("glob", "iglob") and any(k.arg == "recursive" for k in node.keywords)
+            )
+            recv = self.bound(f, scope, fn.value) if isinstance(fn, ast.Attribute) else set()
+            bounds = set()
+            if recv and name in ("glob", "rglob", "iterdir"):
+                if name == "glob":  # Path.glob(pattern): the pattern lists below the receiver
+                    pat = self._const(f, scope, node.args[0]) if node.args else None
+                    bounds = {_bound_descend(b, [pat]) for b in recv} if pat else {_WHOLE}
+                    recursive = True
+                else:
+                    bounds = recv
+            elif recv:
+                bounds = {_WHOLE}  # a listing method on a rooted receiver this does not model
+            if not bounds and node.args:
+                bounds = self.bound(f, scope, node.args[0])
+                if any(self.bound(f, scope, a) for a in node.args[1:]):
+                    bounds = {_WHOLE}
+            if any(self.bound(f, scope, k.value) for k in node.keywords):
+                bounds = {_WHOLE}
+            if bounds:
+                out.setdefault(node.lineno, set()).update(
+                    _WHOLE if b is _WHOLE else (b[0], b[1], b[2], b[3] or recursive) for b in bounds
+                )
+        return out
 
 
 class SelfcheckCache:
@@ -466,7 +1083,9 @@ class SelfcheckCache:
         self._file_hashes = {}
         self._closure_keys = {}
         self._describe = {}
-        self._tree = None
+        self._tree = None  # the git listing: [(rel, path)] of every tracked + untracked file
+        self._surface_hashes = {}  # (dir, recursive) -> sha256 over that part of the listing
+        self._program = None  # the package-wide listing-bound derivation, built on demand
         self.tree_surface = 0
         root = _repo_root()
         self._root_init = _module_file(_PKG + ".__init__")
@@ -619,10 +1238,21 @@ class SelfcheckCache:
             frontier = nxt
         return seen
 
-    def _tree_hash(self):
-        """sha256 over (path, file sha256) of every tracked + untracked-unignored file --
-        the surface a tree scanner reads. Without git it is a per-instance NONCE, so a
-        scanner never carries rather than carrying on an unverified surface."""
+    # distinct-from: gates/move_gate.py -- _worktree_files/copy_tree COPY the same git listing
+    #   into a scratch checkout for that gate's self-check; this HASHES per-surface slices of the
+    #   listing for cache keys and must not pull a gate into the cache's own closure. Read.
+    # distinct-from: substrate/home.py -- lake_snapshot/live_lake_untouched digest a LAKE home
+    #   (NORD_HOME), never the source tree. Read.
+    # distinct-from: infra/self_build_loop.py -- _firewalled_bytes keeps the brainstem files'
+    #   BYTES to restore them; this keys verdicts on hashes. Read.
+    # distinct-from: gates/gradient_claim_gate.py -- _baseline_path locates one baseline file;
+    #   instruments/report_order_probe.py -- t081_read is a per-seed reading. Both read; neither
+    #   lists or hashes a tree surface.
+    def _listing(self):
+        """[(repo-relative posix path, absolute path)] of every tracked + untracked-unignored
+        file -- the surface a tree scanner can read. None without git: every surface hash is
+        then a per-instance NONCE, so a scanner never carries rather than carrying on an
+        unverified surface."""
         if self._tree is None:
             root = _repo_root()
             raw = None
@@ -637,15 +1267,119 @@ class SelfcheckCache:
                     raw = None
             if raw is None:
                 self._tree = "TREE-SURFACE-UNAVAILABLE:" + os.urandom(8).hex()
-                return self._tree
-            rows = []
-            for rel in sorted(p for p in raw.decode("utf-8", "surrogateescape").split("\0") if p):
-                p = os.path.join(root, rel)
-                if os.path.isfile(p):
-                    rows.append(rel + ":" + self._hash_file(p))
-            self.tree_surface = len(rows)
-            self._tree = _sha256_text("\n".join(rows))
-        return self._tree
+            else:
+                rows = []
+                for rel in sorted(
+                    p for p in raw.decode("utf-8", "surrogateescape").split("\0") if p
+                ):
+                    p = os.path.join(root, rel)
+                    if os.path.isfile(p):
+                        rows.append((rel, p))
+                self.tree_surface = len(rows)
+                self._tree = rows
+        return None if isinstance(self._tree, str) else self._tree
+
+    def _surface_hash(self, surface):
+        """sha256 over (path, file sha256) of the listing INSIDE one surface: every file under
+        `dir` when recursive, else the files directly in `dir` plus the names of its immediate
+        subdirectories (a listdir sees a new directory appear). _WHOLE_SURFACE is the whole
+        listing -- the v3 tree hash, byte for byte the same input."""
+        if surface in self._surface_hashes:
+            return self._surface_hashes[surface]
+        rows = self._listing()
+        if rows is None:
+            return self._tree  # the nonce
+        d, recursive = surface
+        prefix = d + "/" if d else ""
+        out = []
+        for rel, p in rows:
+            if not rel.startswith(prefix):
+                continue
+            tail = rel[len(prefix) :]
+            if recursive or "/" not in tail:
+                out.append(rel + ":" + self._hash_file(p))
+            else:
+                out.append(prefix + tail.split("/", 1)[0] + "/")  # an immediate subdirectory
+        h = _sha256_text("\n".join(sorted(set(out))))
+        self._surface_hashes[surface] = h
+        return h
+
+    def _scan_program(self):
+        """The package-wide listing-bound derivation over the SAME texts the facts read
+        (text overrides included), built once per instance."""
+        if self._program is None:
+            root = _repo_root()
+            pkg = os.path.join(root, "src", _PKG)
+            files = {}
+            for r, _d, names in os.walk(pkg):
+                for f in names:
+                    if f.endswith(".py"):
+                        p = os.path.join(r, f)
+                        files[os.path.relpath(p, root).replace(os.sep, "/")] = self._read_text(p)
+            for p in self._text_overrides:  # an overridden file that is not on disk yet
+                if p.startswith(pkg) and p.endswith(".py"):
+                    rel = os.path.relpath(p, root).replace(os.sep, "/")
+                    files.setdefault(rel, self._read_text(p))
+
+            def resolver(dotted):
+                if not dotted or not (dotted == _PKG or dotted.startswith(_PKG_PREFIX)):
+                    return None
+                return dotted if os.path.isfile(_module_file(dotted)) else None
+
+            def to_rel(dotted):
+                return os.path.relpath(_module_file(dotted), root).replace(os.sep, "/")
+
+            # memoised on the texts themselves (not mtimes: overrides have none), so the
+            # self-check's many instances over one tree derive once
+            key = _sha256_text("\0".join(f"{rel}\0{text}" for rel, text in sorted(files.items())))
+            program = _PROGRAM_MEMO.get(key)
+            if program is None:
+                program = _PROGRAM_MEMO[key] = _ScanProgram(files, resolver, to_rel)
+            self._program = program
+        return self._program
+
+    def _surfaces_for(self, path):
+        """The (dir, recursive) surfaces one source file's rooted listings can see -- a set,
+        _WHOLE_SURFACE among them when a flagged listing has no derivable bound. Every listing
+        the v3 rule flags keeps a surface (its bound, else the whole tree); a listing the v3
+        rule does not flag is, as before, not a tree input (blind spot 6)."""
+        facts = self._facts_for(path)
+        if not facts["scan_sites"]:
+            return set()
+        root = _repo_root()
+        rel = os.path.relpath(os.path.normpath(path), root).replace(os.sep, "/")
+        program = self._scan_program()
+        sites = program.site_bounds(rel) if rel in program.files else {}
+        if not sites:
+            return {_WHOLE_SURFACE}  # flagged, yet nothing the scoped derivation can explain
+        # The scoped derivation is authoritative for WHICH listings are rooted: a v3 flag it
+        # does not confirm is a name shared between unrelated scopes (home.py's `d` -- a lake
+        # scandir and a package walk), never a listing it cannot see, because every mechanism
+        # the v3 rule roots by (assignment, loop target, return, attribute state, global) binds
+        # here too, in its scope. A listing it roots that v3 did not (a parameter fed by a
+        # caller) ADDS a surface. Either way no flagged file loses its scanner class.
+        out = set()
+        for bounds in sites.values():
+            for b in bounds:
+                out.add(self._resolve_bound(rel, b))
+        return _minimal_surfaces(out)
+
+    def _resolve_bound(self, rel, bound):
+        """(base, up, down, recursive) -> a repo-relative (dir, recursive) surface; a climb above
+        the repo root is the whole surface."""
+        if bound is _WHOLE:
+            return _WHOLE_SURFACE
+        base, up, down, recursive = bound  # base: the repo-relative file the climb starts from
+        root = os.path.normpath(_repo_root())
+        d = os.path.normpath(os.path.join(root, base or rel))
+        for _ in range(max(up, 1)):
+            d = os.path.dirname(d)
+        if down:
+            d = os.path.normpath(os.path.join(d, *down))
+        if os.path.commonpath([d, root]) != root:
+            return _WHOLE_SURFACE
+        sub = os.path.relpath(d, root).replace(os.sep, "/")
+        return ("" if sub == "." else sub, bool(recursive))
 
     def _native_hash(self):
         """ "native:<sha256>" over (path, sha256) of every Rust input under native/ (target/
@@ -730,7 +1464,7 @@ class SelfcheckCache:
         if mod in self._closure_keys:
             return self._closure_keys[mod]
         root = _repo_root()
-        rows, mentions, roster, envs, scans, native = [], set(), set(), set(), False, False
+        rows, mentions, roster, envs, surfaces, native = [], set(), set(), set(), set(), False
         for d in sorted(self._closure(mod)):
             if d == _NATIVE:  # no .py: its bytes are the native + ext rows below
                 native = True
@@ -741,8 +1475,10 @@ class SelfcheckCache:
             mentions |= facts["mentions"]
             roster |= facts["roster"]
             envs |= facts["envs"]
-            scans = scans or facts["scans"]
+            if facts["scans"]:
+                surfaces |= self._surfaces_for(path)
             native = native or facts["native"]
+        surfaces = _minimal_surfaces(surfaces)
         data = [p for p in self._data if os.path.basename(p) in mentions]
         if self._runner in self._data and "run_selfchecks" in mentions:
             data.append(self._runner)
@@ -752,8 +1488,8 @@ class SelfcheckCache:
         reads_roster = bool(roster)
         if reads_roster:
             data_rows.append("roster:" + self._roster_hash)
-        if scans:
-            data_rows.append("tree:" + self._tree_hash())
+        for surface in sorted(surfaces):
+            data_rows.append(f"tree[{_surface_label(surface)}]:" + self._surface_hash(surface))
         if native:
             data_rows += [self._native_hash(), self._ext_row()]
         key = hashlib.sha256(
@@ -765,7 +1501,9 @@ class SelfcheckCache:
             "data": sorted(os.path.relpath(p, root) for p in set(data)),
             "envs": named_envs,
             "roster": reads_roster,
-            "scans": scans,
+            # the surfaces this module's closure can list (empty = not a scanner); a list, so
+            # the v3 truth test `if d["scans"]` still reads as before
+            "scans": [_surface_label(s) for s in sorted(surfaces)],
             "native": native and (f"{self._native[1]} .rs files" if self._native[1] else "ABSENT"),
             "ext": native and _native_ext(),
         }
@@ -810,6 +1548,8 @@ class SelfcheckCache:
         self._describe.pop(mod, None)
         self._tree = None  # re-listed + re-stat'ed; only changed files re-hash
         self._native = None
+        self._surface_hashes = {}
+        self._program = None  # re-derived from the texts on disk now
         self._refresh_derived()
         self._store[mod] = {
             "key": self.closure_key(mod),
@@ -844,12 +1584,194 @@ def banner_blind_spots():
         "string-dispatch imports; shared-home sequence coupling; unhashed host state; "
         "computed-name data/env reads (tools/, models/ and NORD_* fail closed); gitignored "
         "inputs read by name outside models/ and graphify-out/; a listing root imported "
-        "from another module; gitignored non-Rust files under native/ (when git lists it); "
+        "from another module; a listing root a caller passes that is not derived from a "
+        "__file__ (cwd-relative, env-named) is bounded by the derived callers only; "
+        "gitignored non-Rust files under native/ (when git lists it); "
         "directory symlinks under native/; "
         "Rust build inputs outside native/ and the manifest names "
         "(.cargo/config.toml, RUSTFLAGS, the toolchain binary) (carries = local batteries "
         "only; any carried-run FAIL reruns FULL first)"
     )
+
+
+# unit pins for the LISTING-BOUND derivation (v3.1), each on a synthetic single-file (or
+# two-file) program that cannot rot: (name, {rel: source}, expected site bounds of "f.py" --
+# a set to EQUAL, or _WHOLE to be CONTAINED (`has_whole`), or an empty set = not a tree scan)
+_SYNTHETIC_BOUNDS = (
+    (
+        "dirname_walk",
+        {
+            "f.py": "import os\n_P = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\n"
+            "for r, d, fs in os.walk(_P):\n    pass\n"
+        },
+        {(None, 2, (), True)},
+    ),
+    (
+        "join_listdir_one_level",
+        {
+            "f.py": 'import os\nd = os.path.join(os.path.dirname(__file__), "data", "x")\nos.listdir(d)\n'
+        },
+        {(None, 1, ("data", "x"), False)},
+    ),
+    (
+        "dotdot_climbs",
+        {
+            "f.py": 'import os\nR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))\n'
+            "os.listdir(R)\n"
+        },
+        {(None, 3, (), False)},
+    ),
+    (
+        "parents_rglob",
+        {
+            "f.py": "from pathlib import Path\nroot = Path(__file__).resolve().parents[2]\n"
+            'for p in root.rglob("*.py"):\n    pass\n'
+        },
+        {(None, 3, (), True)},
+    ),
+    (
+        "wildcard_glob_recursive_below_dir",
+        {
+            "f.py": "import glob\nimport os\nhere = os.path.dirname(__file__)\n"
+            'glob.glob(os.path.join(here, "reasoning", "*.py"))\n'
+        },
+        {(None, 1, ("reasoning",), True)},
+    ),
+    (
+        "variable_join_is_whole",
+        {
+            "f.py": 'import os\nhere = os.path.dirname(__file__)\nfor region in ("a", "b"):\n'
+            "    os.listdir(os.path.join(here, region))\n"
+        },
+        "has_whole",
+    ),
+    (
+        "starred_join_is_whole",
+        {
+            "f.py": "import os\nhere = os.path.dirname(__file__)\n"
+            'os.listdir(os.path.join(here, *"a.b".split(".")))\n'
+        },
+        "has_whole",
+    ),
+    (
+        "climbing_loop_is_whole",
+        {
+            "f.py": "import os\nd = os.path.dirname(os.path.abspath(__file__))\nfor _ in range(6):\n"
+            "    d = os.path.dirname(d)\nos.listdir(d)\n"
+        },
+        "has_whole",
+    ),
+    (
+        "attribute_file_of_parameter_is_whole",
+        {
+            "f.py": "import os\ndef files(pkg):\n    return os.listdir(os.path.dirname(pkg.__file__))\n"
+        },
+        "has_whole",
+    ),
+    (
+        "attribute_file_of_import_rebases",
+        {
+            "f.py": "import os\nimport pkg.a as pkg\nos.listdir(os.path.dirname(pkg.__file__))\n",
+            "a.py": "X = 1\n",
+        },
+        {("a.py", 1, (), False)},
+    ),
+    (
+        "scopes_do_not_share_names",
+        {
+            "f.py": "import os\ndef a():\n    d = os.path.dirname(__file__)\n    return d\n"
+            "def b(d):\n    return os.listdir(d)\n"
+        },
+        set(),  # the v3 rule flags this file; the scoped derivation finds no rooted listing
+    ),
+    (
+        "callsite_binds_parameter",
+        {
+            "f.py": "import os\ndef lst(root):\n    return os.listdir(root)\n"
+            'lst(os.path.join(os.path.dirname(__file__), "src"))\n'
+        },
+        {(None, 1, ("src",), False)},
+    ),
+    (
+        "callsite_crosses_files_with_callers_base",
+        {
+            "f.py": "import os\ndef lst(root):\n    return os.listdir(root)\n",
+            "b.py": "import os\nfrom pkg.f import lst\nlst(os.path.dirname(__file__))\n",
+        },
+        {("b.py", 1, (), False)},
+    ),
+    (
+        "attribute_state_crosses_methods",
+        {
+            "f.py": "import os\nclass H:\n    def __init__(self):\n"
+            "        self._repo = os.path.dirname(__file__)\n    def ls(self):\n"
+            "        return os.listdir(self._repo)\n"
+        },
+        {(None, 1, (), False)},
+    ),
+    (
+        "ifexp_unions_both_arms",
+        {
+            "f.py": "import os\nhere = os.path.dirname(__file__)\ndef f(root=None):\n"
+            "    base = here if root is None else root\n    return os.listdir(base)\n"
+            'f(os.path.join(here, "x"))\n'
+        },
+        {(None, 1, (), False), (None, 1, ("x",), False)},
+    ),
+    (
+        "rooted_default_binds_parameter",
+        {
+            "f.py": "import os\n_H = os.path.dirname(__file__)\ndef f(root=_H):\n    return os.listdir(root)\n"
+        },
+        {(None, 1, (), False)},
+    ),
+    (
+        "constant_name_descends",
+        {
+            "f.py": 'import os\n_PKG = "pkg"\nroot = os.path.dirname(__file__)\n'
+            'for r, d, fs in os.walk(os.path.join(root, "src", _PKG)):\n    pass\n'
+        },
+        {(None, 1, ("src", "pkg"), True)},
+    ),
+    (
+        "unpacked_tuple_literal_is_elementwise",
+        {"f.py": "import os\nhere, token = os.path.dirname(__file__), 7\nos.listdir(here)\n"},
+        {(None, 1, (), False)},
+    ),
+    (
+        "home_listing_not_a_scan",
+        {"f.py": "import os\nfrom pkg.home import home\nnames = os.listdir(home())\n"},
+        set(),
+    ),
+)
+
+
+def _synthetic_program(files):
+    known = {"pkg." + rel[:-3]: rel for rel in files}
+    return _ScanProgram(files, lambda d: d if d in known else None, lambda d: known.get(d))
+
+
+# distinct-from: faculties/recursive_tom.py -- t082_stream_labels reads frame labels;
+#   instruments/g5_part_d_adaptors.py -- _Adaptor is a learner surface. Docstring-similarity
+#   hits ("surface"); neither touches path surfaces. Read.
+def _surface_label(surface):
+    d, recursive = surface
+    return (d or ".") + ("/**" if recursive else "/*")
+
+
+def _minimal_surfaces(surfaces):
+    """Drop every surface that a recursive surface in the set already covers."""
+    if _WHOLE_SURFACE in surfaces:
+        return {_WHOLE_SURFACE}
+    recursive_dirs = [d for d, rec in surfaces if rec]
+    out = set()
+    for d, rec in surfaces:
+        covered = any(
+            (d == r or d.startswith(r + "/")) and (d, rec) != (r, True) for r in recursive_dirs
+        )
+        if not covered:
+            out.add((d, rec))
+    return out
 
 
 def _insert_after(text, anchor, snippet):
@@ -964,6 +1886,20 @@ def _self_check(store):
             return fail(f"derivation red {name}: {field} = {got!r}, expected {want!r}")
     fired.append(
         "derivation pins (attribute __file__, return-rooted, home()/ast.walk excluded, env names)"
+    )
+    for name, files, want in _SYNTHETIC_BOUNDS:
+        sites = _synthetic_program(files).site_bounds("f.py")
+        got = set().union(*sites.values()) if sites else set()
+        if want == "has_whole":
+            ok = _WHOLE in got
+        else:
+            ok = got == want
+        if not ok:
+            return fail(f"listing-bound pin {name}: got {got!r}, expected {want!r}")
+    fired.append(
+        f"{len(_SYNTHETIC_BOUNDS)} listing-bound pins (climb, descend, '..', parents[k], "
+        "wildcard, variable/starred join, climbing loop, attribute __file__, scopes, "
+        "call sites in and across files, attribute state, IfExp, defaults, constants)"
     )
 
     base = make()
@@ -1141,8 +2077,13 @@ def _self_check(store):
     if (r := unchanged(var_fork, "a named env-var change")) is not None:
         return r
 
-    # (i) TREE SCANNER: a tracked file NO closure names flips a scanner and not the probe
-    scanner = "gates.dormancy_gate" if "gates.dormancy_gate" in scanners else scanners[0]
+    # (i) TREE SCANNER: a tracked file NO closure names flips a WHOLE-surface scanner and not
+    # the probe; (i') LISTING BOUNDS: the same specs/ change leaves a scanner whose every
+    # listing is bounded BELOW specs/ UNCHANGED (key invariance -- the v3.1 saving), while a
+    # change INSIDE its bound flips it, and a root-level file flips a scanner that lists the
+    # repo root non-recursively while a specs/ subdirectory file does not
+    whole = [m for m in scanners if _surface_label(_WHOLE_SURFACE) in desc[m]["scans"]]
+    scanner = whole[0] if whole else scanners[0]
     base.closure_key(scanner)
     surface = base.tree_surface
     if surface > 0:
@@ -1165,8 +2106,72 @@ def _self_check(store):
         fired.append(f"{os.path.relpath(unnamed, root)} -> {scanner} flipped")
         if (r := unchanged(tree_fork, "a tree-surface change")) is not None:
             return r
+        # (i') a scanner bounded below specs/: every surface a directory other than the root
+        bounded = [
+            m
+            for m in scanners
+            if desc[m]["scans"] and all(not s.startswith((".", "specs")) for s in desc[m]["scans"])
+        ]
+        rootlist = [m for m in scanners if "./*" in desc[m]["scans"]]
+        if not bounded:
+            return fail(
+                "no scanner has every listing bounded below the repo root -- the v3.1 "
+                "derivation found nothing to narrow (every scanner is still whole-tree)"
+            )
+        target = "gates.dormancy_gate" if "gates.dormancy_gate" in bounded else bounded[0]
+        if tree_fork.closure_key(target) != base.closure_key(target):
+            return fail(
+                f"a specs/ change flipped {target}, whose listings are bounded to "
+                f"{desc[target]['scans']}"
+            )
+        held.append(f"a specs/ change against bounded scanner {target} {desc[target]['scans']}")
+        inside = None
+        for s in desc[target]["scans"]:
+            d = s.split("/*")[0]
+            if d in (".", ""):
+                continue
+            for r_, _d, files in os.walk(os.path.join(root, d)):
+                for f in sorted(files):
+                    p = os.path.join(r_, f)
+                    rel_ = os.path.relpath(p, root).replace(os.sep, "/")
+                    in_closure = any(
+                        os.path.normpath(_module_file(c)) == os.path.normpath(p)
+                        for c in base._closure(target) | base._closure(probe)
+                    )
+                    tracked = any(rel_ == row[0] for row in base._listing() or ())
+                    plain_file = f.endswith(".py") and f != "__init__.py"
+                    if plain_file and tracked and not in_closure and f not in markers:
+                        inside = p
+                        break
+                if inside:
+                    break
+            if inside:
+                break
+        if inside is None:
+            return fail(f"no tracked file inside {target}'s bound outside its closure to probe")
+        inside_fork = make(file_hash_overrides={inside: "d" * 64})
+        if inside_fork.closure_key(target) == base.closure_key(target):
+            return fail(
+                f"a change to {os.path.relpath(inside, root)} INSIDE {target}'s bound did not "
+                "flip it"
+            )
+        fired.append(f"{os.path.relpath(inside, root)} -> bounded scanner {target} flipped")
+        if (r := unchanged(inside_fork, "a change inside another scanner's bound")) is not None:
+            return r
+        if rootlist:
+            lister = rootlist[0]
+            top = os.path.join(root, ".gitignore")
+            if os.path.isfile(top) and ".gitignore" not in markers:
+                top_fork = make(file_hash_overrides={top: "e" * 64})
+                if top_fork.closure_key(lister) == base.closure_key(lister):
+                    return fail(f"a root-level file change did not flip root lister {lister}")
+                fired.append(f".gitignore -> non-recursive root lister {lister} flipped")
+                if lister in bounded and tree_fork.closure_key(lister) != base.closure_key(lister):
+                    return fail(
+                        f"a specs/ subdirectory file flipped non-recursive root lister {lister}"
+                    )
     else:
-        fired.append("red (i) UNCONSTRUCTIBLE here (no git: tree surface unavailable)")
+        fired.append("reds (i)/(i') UNCONSTRUCTIBLE here (no git: tree surface unavailable)")
 
     # (k) GIT-LESS, through the seam: a scanner's PASS recorded under one instance's nonce
     # must be refused by a fresh instance over the SAME store, and the keys must differ
@@ -1258,10 +2263,17 @@ def _self_check(store):
     surface_note = (
         f"the {surface}-file tracked surface" if surface else "an UNAVAILABLE tracked surface"
     )
+    by_surface = {}
+    for m in scanners:
+        by_surface.setdefault(" ".join(desc[m]["scans"]), []).append(m)
+    census = "; ".join(
+        f"{len(ms)} on {sig}" for sig, ms in sorted(by_surface.items(), key=lambda kv: -len(kv[1]))
+    )
     print(
         f"selfcheck_cache self-check OK (envelope v{_CACHE_VERSION} {base.envelope[:12]}...): "
         f"{len(mods)} graph modules classified -- {len(plain)} plain, {len(scanners)} tree "
-        f"scanners (re-run on any change to {surface_note}), {len(root_importers)} root-package "
+        f"scanners (re-run on a change inside their listing bounds, over {surface_note}: "
+        f"{census}), {len(root_importers)} root-package "
         f"importers, {len(data_readers)} data readers, {len(env_readers)} named-env readers; "
         f"rosters split out: root __init__ {base._roster_names}, runner {base._runner_rosters}. "
         f"Reds fired: {'; '.join(fired)}. Key-invariance held: {', '.join(held)} each left plain "
