@@ -1,0 +1,59 @@
+# selfcheck-dedup patches (2026-10-19). Section 1: integrator-owned shared files (held on the board: apply with 'git apply'/'patch -p1' at the repo root).
+# Section 2: battery script OUTSIDE the repo (C:/Users/vinhl/.config/opencode/sndl-runs/2026-10-09-step5/battery_mapped.sh), apply with 'patch -p1' in that directory AFTER the running battery ends.
+# ==== SECTION 1: pyproject.toml + run_selfchecks.py ====
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -341,6 +341,11 @@
+ # run_selfchecks self-checks, not the unit suite -- omit them from the coverage denominator (they are
+ # ruff-excluded for the same reason).
+ omit = ["*/reasoning/*", "*/training/*"]
++# `patch = ["subprocess"]` (coverage >= 7.10) makes run_selfchecks.py -- which runs every module as an
++# isolated subprocess -- the ONE self-check mechanism AND the coverage signal: every child is
++# measured and writes its own data file (it forces parallel = true). Battery order: `coverage erase`,
++# `coverage run -p run_selfchecks.py`, `coverage combine`, then `pytest --cov-append`.
++patch = ["subprocess"]
+ 
+ # ruff: scoped to the core + tests. research/ and the standalone "robot arm/" sketch are
+ # excluded on purpose (linting them means editing quarantined / optional-dep code â€” out of scope
+--- a/run_selfchecks.py
++++ b/run_selfchecks.py
+@@ -583,8 +583,8 @@
+ def _assert_tiers_agree_with_regions():
+     """A GOVERNED module may not sit in RESEARCH, and every governed module must be registered.
+ 
+-    RESEARCH runs out-of-process and is excluded from the in-process pytest set
+-    (`tests/test_selfchecks.py`: `_IN_PROCESS = CORE + TORCH_GATED`). So a module that is in
++    RESEARCH runs out-of-process and is outside the CORE + TORCH_GATED set whose subprocess runs
++    coverage measures (the in-process pytest copy of that set is retired). So a module that is in
+     `REGIONS`/`TORCH_TIER` but listed in RESEARCH *looks* governed at every surface -- right
+     directory, REGIONS entry, p4c count falling -- while never being held to the CORE bar. Nothing
+     detected that, because each half is individually correct.
+@@ -849,7 +849,7 @@
+         _sweep_latch(latch, m, w0, w1, latch_left, latch_stray)
+         if not ok:
+             failed.append(m)
+-            sys.stderr.write(r.stdout[-2000:] + r.stderr[-2000:] + "\n")
++            sys.stderr.write(r.stdout[-2000:] + r.stderr[-8000:] + "\n")
+         elif cache is not None:
+             import datetime
+ 
+# ==== SECTION 2: battery_mapped.sh ====
+--- a/battery_mapped.sh
++++ b/battery_mapped.sh
+@@ -30,12 +30,14 @@
+ run_stage red_reachability $PY tools/red_reachability.py --assert
+ run_stage dependency_ledger $PY tools/dependency_ledger.py
+ run_stage doc_command_guard $PY tools/doc_command_guard.py --assert
+-run_stage selfchecks $PY run_selfchecks.py
++$PY -m coverage erase
++run_stage selfchecks $PY -m coverage run -p run_selfchecks.py
++run_stage cov_combine $PY -m coverage combine
+ tail -n 3 "$B/selfchecks.txt"
+ $PY -m snn_data_lake.gates.docs_only_battery --install-hook > "$B/install_hook.txt" 2>&1 || failed=1
+ mkdir -p "$B/audit"
+ export SNDL_DOC_AUDIT="$(cygpath -w "$B/audit")" SNDL_DOC_AUDIT_ROOT="$(cygpath -w "$PWD")"
+-run_stage pytest $PY -m pytest -p no:cacheprovider --durations=50
++run_stage pytest $PY -m pytest -p no:cacheprovider --cov-append --durations=50
+ unset SNDL_DOC_AUDIT SNDL_DOC_AUDIT_ROOT
+ run_stage build_map $PY -m snn_data_lake.gates.docs_only_battery --build-map "$(cygpath -w "$B/audit")"
+ tail -n 4 "$B/pytest.txt"
