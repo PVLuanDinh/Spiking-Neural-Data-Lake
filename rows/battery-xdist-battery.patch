@@ -1,0 +1,13 @@
+# battery-xdist patch (2026-10-19). Battery script is OUTSIDE the repo (C:/Users/vinhl/.config/opencode/sndl-runs/2026-10-09-step5/battery_mapped.sh).
+# Apply with 'patch -p1' in that directory AFTER the running battery ends AND AFTER selfcheck-dedup's SECTION 2 (this hunk's context assumes it: the --cov-append pytest line).
+--- a/battery_mapped.sh
++++ b/battery_mapped.sh
+@@ -37,7 +37,7 @@
+ $PY -m snn_data_lake.gates.docs_only_battery --install-hook > "$B/install_hook.txt" 2>&1 || failed=1
+ mkdir -p "$B/audit"
+ export SNDL_DOC_AUDIT="$(cygpath -w "$B/audit")" SNDL_DOC_AUDIT_ROOT="$(cygpath -w "$PWD")"
+-run_stage pytest $PY -m pytest -p no:cacheprovider --cov-append --durations=50
++run_stage pytest $PY -m pytest -p no:cacheprovider -n 8 --dist worksteal --cov-append --durations=50
+ unset SNDL_DOC_AUDIT SNDL_DOC_AUDIT_ROOT
+ run_stage build_map $PY -m snn_data_lake.gates.docs_only_battery --build-map "$(cygpath -w "$B/audit")"
+ tail -n 4 "$B/pytest.txt"
