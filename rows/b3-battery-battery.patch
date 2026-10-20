@@ -1,0 +1,82 @@
+--- a/battery_mapped.sh	2026-10-19 20:58:48.197624085 -0500
++++ b/battery_mapped.sh	2026-10-19 20:58:48.210702386 -0500
+@@ -29,31 +29,52 @@
+ # the tools gates (citation_guard, red_reachability --assert/--self-check, dependency_ledger --assert,
+ # doc_command_guard --assert, p4c_ratchet --assert, p6_gate --assert) run ONCE, inside --battery below
+ # Owner 2026-10-19 option A: ONE self-check run, in-process (CORE + TORCH_GATED, the cross-module leak
+-# detector), under coverage, BEFORE the parallel pytest pass. Separate coverage data files (sc/, pt/),
+-# combined at the end; the 70% bar is checked ONCE on the combined report (B3 item f). Coverage data
+-# lives in the run dir, never the tree. Running the self-checks CONCURRENTLY with pytest was built and
+-# REMOVED (2026-10-19 review BLOCK): gates.amdahl_gate is a CORE self-check with a timed measurement
+-# that NOISE-REFUSES under parallel load, and some unmarked tests carry wall-clock budgets. Overlap
+-# returns only with a deferred timing tier (B3) and the memory for >= 4 workers.
++# detector), under coverage. Separate coverage data files (sc/, pt/), combined at the end; the combined
++# bar is checked ONCE on the combined report (B3 item f). Coverage data lives in the run dir, never the
++# tree. OVERLAP (B3 k2): gates.amdahl_gate is a timed self-check that NOISE-REFUSES under parallel load
++# (TIMING_DEFERRED in run_selfchecks.py), and some pytest tests carry wall-clock budgets (marker
++# `timing`). With >= 4 workers of free commit the self-checks run CONCURRENTLY with the parallel pytest
++# pass minus the timed tier (--defer-timing); after BOTH finish the timed tiers run serially
++# (run_selfchecks.py --timing-only, then -m timing). Below 4 workers: the old serial order, whole --battery.
++# rc straight from the command, never a status file (Codex MINOR 4); anything non-numeric is a red
++sc_verdict() {
++    case "$2" in ''|*[!0-9]*) echo "$1 rc=INVALID($2)"; failed=1 ;; *) echo "$1 rc=$2"; [ "$2" -eq 0 ] || failed=1 ;; esac
++}
+ mkdir -p "$B/cov/sc" "$B/cov/pt"
+ rm -f "$B"/cov/.coverage* "$B"/cov/sc/.coverage* "$B"/cov/pt/.coverage*
+-COVERAGE_FILE="$(cygpath -w "$B/cov/sc/.coverage")" $PY -m coverage run run_selfchecks.py --battery > "$B/selfchecks.txt" 2>&1
+-sc_rc=$?
+-# rc straight from the command, never a status file (Codex MINOR 4); anything non-numeric is a red
+-case "$sc_rc" in ''|*[!0-9]*) echo "selfchecks rc=INVALID($sc_rc)"; failed=1 ;; *) echo "selfchecks rc=$sc_rc"; [ "$sc_rc" -eq 0 ] || failed=1 ;; esac
+-tail -n 3 "$B/selfchecks.txt"
++# free commit BEFORE any self-check runs (the overlap decision); ~5 GB per worker + 4 GB margin, clamped 1..8
+ NW=$(powershell.exe -NoProfile -Command "\$o=Get-CimInstance Win32_OperatingSystem; [math]::Max(1,[math]::Min(8,[math]::Floor((\$o.FreeVirtualMemory/1MB-4)/5)))" | tr -d '')
+-echo "pytest workers: $NW" > "$B/workers.txt"
++OVERLAP=0
++case "$NW" in ''|*[!0-9]*) ;; *) [ "$NW" -ge 4 ] && OVERLAP=1 ;; esac
++if [ "$OVERLAP" -eq 1 ]; then
++    NW=$((NW - 1))  # the concurrent self-check run holds one worker's share of commit
++    COVERAGE_FILE="$(cygpath -w "$B/cov/sc/.coverage")" $PY -m coverage run run_selfchecks.py --battery --defer-timing > "$B/selfchecks.txt" 2>&1 &
++    sc_pid=$!
++else
++    COVERAGE_FILE="$(cygpath -w "$B/cov/sc/.coverage")" $PY -m coverage run run_selfchecks.py --battery > "$B/selfchecks.txt" 2>&1
++    sc_verdict selfchecks $?
++    tail -n 3 "$B/selfchecks.txt"
++    NW=$(powershell.exe -NoProfile -Command "\$o=Get-CimInstance Win32_OperatingSystem; [math]::Max(1,[math]::Min(8,[math]::Floor((\$o.FreeVirtualMemory/1MB-4)/5)))" | tr -d '')
++fi
++echo "pytest workers: $NW overlap: $OVERLAP" > "$B/workers.txt"
+ $PY -m snn_data_lake.gates.docs_only_battery --install-hook > "$B/install_hook.txt" 2>&1 || failed=1
+-mkdir -p "$B/audit"
++mkdir -p "$B/audit" || { echo "audit mkdir rc=$?"; echo HALTED > "$B/verdict.txt"; exit 1; }
+ export SNDL_DOC_AUDIT="$(cygpath -w "$B/audit")" SNDL_DOC_AUDIT_ROOT="$(cygpath -w "$PWD")"
+ # Owner 2026-10-19: parallel allowed (pytest-xdist); loadgroup keeps module-fixture tests on one worker.
+ # Worker count from FREE COMMIT, not cores (2026-10-19: 8 workers at ~4.4 GB peak each under coverage
+ # exhausted the commit limit -> Windows "stack overflow" in a worker thread, node down, xdist hang).
+-# ~5 GB per worker + 4 GB margin, clamped 1..8; logged in workers.txt (computed above, after the
+-# self-checks have released their memory). A crashed worker fails the run (no restarts).
++# Computed above and logged in workers.txt. A crashed worker fails the run (no restarts).
+ export COVERAGE_FILE="$(cygpath -w "$B/cov/pt/.coverage")"
+ run_stage pytest $PY -m pytest -p no:cacheprovider -n "$NW" --max-worker-restart=0 --dist loadgroup --cov-fail-under=0 --durations=50 -m "not timing"
++if [ "$OVERLAP" -eq 1 ]; then
++    wait "$sc_pid"
++    sc_verdict selfchecks $?
++    tail -n 3 "$B/selfchecks.txt"
++    # the timed self-check tier cannot share the machine either: alone, appended to the sc data
++    COVERAGE_FILE="$(cygpath -w "$B/cov/sc/.coverage")" $PY -m coverage run --append run_selfchecks.py --timing-only > "$B/selfchecks_timing.txt" 2>&1
++    sc_verdict selfchecks_timing $?
++    tail -n 3 "$B/selfchecks_timing.txt"
++fi
+ # wall-clock REPEATABILITY tests (marker `timing`) cannot share the machine: serially, after the parallel pass
+ run_stage pytest_timing $PY -m pytest -p no:cacheprovider --cov-append --cov-fail-under=0 -m timing
+ unset SNDL_DOC_AUDIT SNDL_DOC_AUDIT_ROOT COVERAGE_FILE
+@@ -62,8 +83,10 @@
+ # either could pass the 70% bar on one arm alone (Codex MAJOR 3, Opus MINOR 2). `coverage report` exits
+ # nonzero on missing/unreadable/empty data; the floors are well under the measured arm totals
+ # (2026-10-19, int3 463cb09f: sc 80%, pt 49% before the timing append) so they catch a dead arm, not normal drift.
++# B3 item i: the combined 70% cannot bind while sc alone is >= 70%, so the pytest arm carries its own bar:
++# 40 = measured 49 minus a 9-point margin (the timing append only adds); an import-only arm is ~13%.
+ run_stage cov_check_sc $PY -m coverage report --data-file="$(cygpath -w "$B/cov/sc/.coverage")" --fail-under=50
+-run_stage cov_check_pt $PY -m coverage report --data-file="$(cygpath -w "$B/cov/pt/.coverage")" --fail-under=25
++run_stage cov_check_pt $PY -m coverage report --data-file="$(cygpath -w "$B/cov/pt/.coverage")" --fail-under=40
+ run_stage cov_combine $PY -m coverage combine --keep --data-file="$(cygpath -w "$B/cov/.coverage")" "$(cygpath -w "$B/cov/sc/.coverage")" "$(cygpath -w "$B/cov/pt/.coverage")"
+ run_stage cov_report $PY -m coverage report --data-file="$(cygpath -w "$B/cov/.coverage")" --fail-under=70
+ tail -n 2 "$B/cov_report.txt"
