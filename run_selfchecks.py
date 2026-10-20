@@ -47,27 +47,100 @@ import time
 # operator's lake would clear the real E-STOP latch (Opus closing review, MAJOR 1). The home is
 # removed at exit (registered first, so it runs after every check's own atexit handler), and
 # anything that cannot be removed is reported, never silently leaked (Opus MINOR 3).
-_HOME = tempfile.mkdtemp(prefix="snn_selfchecks_home_")
+_HOME_PREFIX = "snn_selfchecks_home_"
+_REAP_AFTER_S = 24 * 3600
 
 
-def _remove_home(path=_HOME):
+def _reap_stale_homes(tmp=None, max_age=_REAP_AFTER_S, now=None):
+    """Remove `snn_selfchecks_home_*` DIRECTORIES under `tmp` whose mtime is older than `max_age`.
+
+    A runner killed before its atexit handler (taskkill, power loss) leaks its per-process home; the
+    battery launches many runners, so the leaks accumulate. Never touches a younger dir (a concurrent
+    runner's live home), a symlink, a plain file, or any other name. Best-effort: a dir another reaper
+    removed first, or one a straggler still holds, is skipped and retried on the next import."""
+    import shutil
+
+    tmp = tempfile.gettempdir() if tmp is None else tmp
+    now = time.time() if now is None else now
+    reaped = []
+    try:
+        names = os.listdir(tmp)
+    except OSError:
+        return reaped
+    for name in names:
+        p = os.path.join(tmp, name)
+        if not name.startswith(_HOME_PREFIX):
+            continue
+        try:
+            st = os.lstat(p)
+            if not os.path.isdir(p) or os.path.islink(p) or now - st.st_mtime <= max_age:
+                continue
+            shutil.rmtree(p)
+            reaped.append(p)
+        except OSError:
+            continue
+    return reaped
+
+
+_reap_stale_homes()  # at import, BEFORE this process makes its own home: it can never reap itself
+_HOME = tempfile.mkdtemp(prefix=_HOME_PREFIX)
+
+
+def _rmtree_report(path):
+    """rmtree `path`; return the leftovers as `p (ExcType)` strings. A path that is already gone
+    (FileNotFoundError) is not a leftover: the goal -- it is not there -- is met."""
     import shutil
 
     left = []
-    shutil.rmtree(path, onexc=lambda _fn, p, exc: left.append(f"{p} ({type(exc).__name__})"))
+
+    def _note(_fn, p, exc):
+        if not isinstance(exc, FileNotFoundError):
+            left.append(f"{p} ({type(exc).__name__})")
+
+    shutil.rmtree(path, onexc=_note)
+    return left
+
+
+def _say_at_exit(msg, anchor):
+    """Report `msg` even when stderr is closed or None (pythonw, a closed pipe): sys.stderr, then a raw
+    os.write(2), then a file beside `anchor` -- so a leaked home is never silent."""
+    try:
+        sys.stderr.write(msg)
+        sys.stderr.flush()
+        return "stderr"
+    except Exception:
+        pass
+    try:
+        os.write(2, msg.encode("utf-8", "replace"))
+        return "fd2"
+    except OSError:
+        pass
+    parent = os.path.dirname(os.path.abspath(anchor))
+    with open(os.path.join(parent, "snn_selfchecks_unremoved.log"), "a", encoding="utf-8") as f:
+        f.write(msg)
+    return "file"
+
+
+def _remove_home(path=_HOME):
+    left = _rmtree_report(path)
     if left:
-        sys.stderr.write(
-            f"run_selfchecks: could not remove {len(left)} path(s) of {path}: {left[:3]}" + chr(10)
+        _say_at_exit(
+            f"run_selfchecks: could not remove {len(left)} path(s) of {path}: {left[:3]}" + chr(10),
+            path,
         )
 
 
 atexit.register(_remove_home)  # at import: before any check can register its own
+# SNDL_LIVE_HOME_GUARD arms home()'s live-home tripwire in every child -- the 39 subprocess modules
+# and the TOOLS_GATES -- as run_all_in_process arms it in-process: a child that pops NORD_HOME and
+# calls home() is REFUSED instead of handed ~/.snn_data_lake (Codex bfix3 MAJOR 1).
 _ENV = {
     **os.environ,
     "PYTHONUTF8": "1",
     "PYTHONIOENCODING": "utf-8",
     "PYTHONPATH": "src",
     "NORD_HOME": _HOME,
+    "SNDL_LIVE_HOME_GUARD": "1",
 }
 
 # CORE â€” the product: arm-loop + data-lake, clone-and-run (root). As of 3.0 organized by
@@ -947,17 +1020,27 @@ def run_one_in_process(mod, home=None):
             runpy.run_module(f"snn_data_lake.{mod}", run_name="__main__")
         return True, buf.getvalue()
     except SystemExit as e:  # a module may sys.exit(0) on success
-        # exactly what a real interpreter treats as success: None or an int/bool zero. SystemExit(0.0)
-        # exits 1 in a real process (it prints "0.0"), so it must FAIL here too (Codex MAJOR 1).
+        # exactly what a real interpreter treats as success: None, or anything PyLong_Check accepts
+        # (an int SUBCLASS: bool, an IntEnum) that equals zero. SystemExit(0.0) and a numpy integer
+        # are not PyLong, so a real process prints them and exits 1 -- they must FAIL here too
+        # (Codex MAJOR 1; bfix3 MINOR 4: the old `type(code) in (int, bool)` refused an IntEnum zero).
         code = e.code
-        return (code is None or (type(code) in (int, bool) and code == 0)), buf.getvalue()
+        return (code is None or (isinstance(code, int) and code == 0)), buf.getvalue()
     except BaseException as e:  # AssertionError / any self-check failure
         return False, f"{buf.getvalue()}\n{type(e).__name__}: {e}"
     finally:
         sys.argv = saved_argv
 
 
-def run_all_in_process(emit=print):
+def _rearm_guard():
+    """Re-arm the live-home tripwire and the span's NORD_HOME. Called before EACH in-process check: a
+    check that pops SNDL_LIVE_HOME_GUARD / NORD_HOME (and does not restore) would otherwise run every
+    later check disarmed -- with NORD_HOME gone, home() falls back to the live lake (bfix3 MAJOR 2)."""
+    os.environ["SNDL_LIVE_HOME_GUARD"] = "1"
+    os.environ["NORD_HOME"] = _HOME
+
+
+def run_all_in_process(emit=print, modules=None):
     """Every CORE (+ TORCH_GATED when torch imports) module's self-check, in-process, each in its own
     temp working directory (so a check's ./data writes never land in the checkout). True iff all
     passed. See run_one_in_process. Owner 2026-10-19 (option A): this is the battery's ONE self-check
@@ -983,10 +1066,9 @@ def run_all_in_process(emit=print):
         )
     latch = os.path.join(_HOME, ESTOP_LATCH) if ESTOP_LATCH else None
     latch_left, latch_stray = [], []
-    import shutil
     import tempfile
 
-    mods = CORE + (TORCH_GATED if _TORCH else [])
+    mods = CORE + (TORCH_GATED if _TORCH else []) if modules is None else list(modules)
     failed = []
     # home()'s live-lake tripwire, armed for the whole in-process run (Codex re-review MAJOR 2): a check
     # that pops NORD_HOME and calls home() is REFUSED instead of falling back to ~/.snn_data_lake --
@@ -1007,6 +1089,7 @@ def run_all_in_process(emit=print):
                 # runs. Between checks (and for stragglers) NORD_HOME still points at the shared _HOME
                 # span, and its stale E-STOP latch is pre-cleared there. Cross-module PROCESS-global
                 # leaks (env, RNG, singletons) stay visible: every check shares this interpreter.
+                _rearm_guard()
                 scratch = tempfile.mkdtemp(prefix="selfcheck-")
                 home = os.path.join(scratch, "home")
                 os.makedirs(home)
@@ -1021,7 +1104,12 @@ def run_all_in_process(emit=print):
                         )
                 finally:
                     os.chdir(cwd)
-                    shutil.rmtree(scratch, ignore_errors=True)
+                    left = _rmtree_report(scratch)
+                if left:
+                    emit(
+                        f"run_selfchecks: could not remove {len(left)} path(s) of {m}'s scratch "
+                        f"{scratch}: {left[:3]}"
+                    )
                 emit(f"{'PASS' if ok else 'FAIL'}  {m}")
                 if not ok:
                     failed.append(m)
@@ -1041,30 +1129,65 @@ def run_all_in_process(emit=print):
     return not failed
 
 
-def battery_partition():
-    """(in-process, subprocess) module lists for --battery: together exactly MODULES, disjoint."""
+# CORE self-checks whose own timed measurement NOISE-REFUSES under parallel load. The battery runs the
+# self-checks concurrently with pytest; these run AFTER both finish, serially (`--timing-only`), while
+# `--battery --defer-timing` runs everything else. The union of the two runs is exactly `--battery`.
+TIMING_DEFERRED = ["gates.amdahl_gate"]
+
+
+def battery_partition(defer_timing=False, timing_only=False):
+    """(in-process, subprocess) module lists for --battery: together exactly MODULES, disjoint.
+
+    defer_timing drops TIMING_DEFERRED from both halves; timing_only keeps ONLY TIMING_DEFERRED, in the
+    in-process half (the subprocess half is then empty). A TIMING_DEFERRED entry outside the
+    in-process set would be silently dropped by timing_only, so that raises instead."""
     in_proc = CORE + (TORCH_GATED if _TORCH else [])
-    return in_proc, [m for m in MODULES if m not in set(in_proc)]
+    rest = [m for m in MODULES if m not in set(in_proc)]
+    stray = [m for m in TIMING_DEFERRED if m not in in_proc]
+    if stray:
+        raise ValueError(f"TIMING_DEFERRED entries not in the in-process set: {stray}")
+    if timing_only:
+        return [m for m in in_proc if m in TIMING_DEFERRED], []
+    if defer_timing:
+        in_proc = [m for m in in_proc if m not in TIMING_DEFERRED]
+    return in_proc, rest
 
 
-if __name__ == "__main__":
-    if "--list" in sys.argv:
+def main(argv=None):
+    """The CLI dispatch, returning the exit code (a function so the flag wiring is testable)."""
+    argv = sys.argv if argv is None else argv
+    if "--list" in argv:
         print("\n".join(MODULES))
-        sys.exit(0)
-    if "--in-process" in sys.argv:
+        return 0
+    if ("--defer-timing" in argv and "--battery" not in argv) or (
+        "--defer-timing" in argv and "--timing-only" in argv
+    ):
+        sys.stderr.write("run_selfchecks: --defer-timing goes with --battery only" + chr(10))
+        return 2
+    if "--timing-only" in argv:
+        # the TIMING_DEFERRED half of --battery: in-process, same guard/home/latch discipline
+        os.environ["NORD_HOME"] = _HOME
+        return 0 if run_all_in_process(modules=battery_partition(timing_only=True)[0]) else 1
+    if "--in-process" in argv:
         # PROCESS-scope isolation: atexit handlers registered by in-process checks fire after
         # every context manager has restored, so the env must still point at the gate home
         # when they run. This process exits right after, so no restore is owed.
         os.environ["NORD_HOME"] = _HOME
-        sys.exit(0 if run_all_in_process() else 1)
-    if "--battery" in sys.argv:
+        return 0 if run_all_in_process() else 1
+    if "--battery" in argv:
         # Owner 2026-10-19 option A, as the battery's ONE self-check stage: CORE + TORCH_GATED once,
         # in-process (cross-module leak detector, coverage, the frozen-exe runpy path); every OTHER
         # MODULES tier (RESEARCH, NENGO_GATED, TRAIN_GATED -- they need the repo-root cwd and were
         # never in the in-process set) once as subprocesses; then all TOOLS_GATES. Nothing twice,
-        # nothing dropped (Codex closing report on the fold, MAJORs 1+2).
+        # nothing dropped (Codex closing report on the fold, MAJORs 1+2). --defer-timing leaves
+        # TIMING_DEFERRED out; `--timing-only` is the rest, so the two runs together are --battery.
         os.environ["NORD_HOME"] = _HOME
-        ok_in = run_all_in_process()
-        ok_rest = run_all(modules=battery_partition()[1])
-        sys.exit(0 if ok_in and ok_rest else 1)
-    sys.exit(0 if run_all(carry="--carry" in sys.argv) else 1)
+        in_proc, rest = battery_partition(defer_timing="--defer-timing" in argv)
+        ok_in = run_all_in_process(modules=in_proc)
+        ok_rest = run_all(modules=rest)
+        return 0 if ok_in and ok_rest else 1
+    return 0 if run_all(carry="--carry" in argv) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
