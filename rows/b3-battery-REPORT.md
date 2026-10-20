@@ -3,6 +3,7 @@
 ## Commits
 - a1542dd4 fix(gates): --build-map refuses a missing audit dir (item j)
 - 9c77f6ad test(timing): two wall-clock tests in test_paired_contrast marked `timing` (item k2, part)
+- test(timing): test_inseparable_mapping.py:529 mark (own commit, see below)
 - this report + rows/b3-battery-battery.patch (items i, k2 script part)
 
 ## (j) audit dir
@@ -21,9 +22,9 @@
 ## (k2) overlap + timing markers
 - Marked `pytest.mark.timing` (each asserts a wall-clock budget): test_paired_contrast.py e_n31 (:175 <5 s, :187 same test, in loop),
   g_a band (:259 <30 s). Both files pass in `-m timing` and `-m "not timing"` (rc 0 each).
-- BLOCKED: tests/test_inseparable_mapping.py:529 (test_main_is_fast_and_cwd_independent, <20 s). Board claim held by
-  claude-cont-1013 (no expiry, 2026-10-13); the commit guard refused. Asked holder and lead on thread B3 (#4287). The one-line edit
-  (`@pytest.mark.timing` + a reason comment) is in the worktree, uncommitted; tests pass with it (timing rc 0, not-timing rc 0).
+- test_inseparable_mapping.py:529 (test_main_is_fast_and_cwd_independent, <20 s) marked `timing` in its own commit. The stale
+  claude-cont-1013 claim was released by the janitor (board #4306); re-claimed (#4311). File: pytest rc 0 (31 passed), ruff check rc 0,
+  ruff format --check rc 0.
 - Script patch rows/b3-battery-battery.patch (applies with `patch` on the original; `sh -n` OK; literal CR kept in both `tr -d`):
   NW computed BEFORE self-checks; NW >= 4 -> sc `--battery --defer-timing` in the background (NW-1 pytest workers), `wait` after pytest,
   then `coverage run --append run_selfchecks.py --timing-only` into sc/, then `-m timing` pytest; NW < 4 -> old serial path, whole
