@@ -103,11 +103,13 @@ THE KEY (all of it, or no carry) -- v3, ENVELOPE PRECISION (2026-08-21):
     unkeyed -- blind spot 6 is unchanged); the scoped derivation decides what each flagged
     file's listings can see, and a v3 flag it does not confirm is a name shared between
     unrelated scopes (home.py's `d`: a lake scandir in one function, the package walk in
-    another), not a listing it misses. MEASURED on this tree (2026-10-18): of 197 scanner
-    modules, 134 keep the whole surface (every one reaches brain_atlas, whose listing
-    root is a starred join of module_path() components), 49 are bounded to
-    src/snn_data_lake/**, 7 to src/**, 4 to {src/snn_data_lake/**, integrations/**, the
-    repo root one level}, 1 each to src/snn_data_lake/reasoning/** and data/lang/blimp/*.
+    another), not a listing it misses. MEASURED by this module's self-check on ab2f68c1
+    (2026-10-20; 394 graph modules): of 200 scanner modules, 137 keep the whole surface
+    (every one reaches brain_atlas, whose listing root is a starred join of module_path()
+    components), 46 are bounded to src/snn_data_lake/**, 10 to src/**, 5 to
+    {src/snn_data_lake/**, integrations/**, the repo root one level}, 1 each to
+    src/snn_data_lake/reasoning/** and data/lang/blimp/*. (First measured 2026-10-18 on
+    06744945: 197 = 134/49/7/4/1/1.)
   * GLOBAL envelope: cache version, interpreter tag (free-threaded marked), every NORD_*
     variable, the two normalized AST hashes above, every non-root package __init__
     (executed on import of any module in the region, present in no closure), the five
