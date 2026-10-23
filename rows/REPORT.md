@@ -1,0 +1,183 @@
+# OG1-0B-DRV report (lane og1-0b-drv, branch `claude/og1-0b-drv-1023`, base 52ede17e)
+
+Law: Amendment A8 (`specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`, last section). Brief:
+`lanes/og1-1023.STAGE0B-BUILD-BRIEF.md`, section og1-0b-drv.
+
+## What landed
+
+| Commit | What |
+|---|---|
+| 9c872e8e | SKELETON (posted #4782): `tools/og1_sort.py`, `tools/og1_sort.lock`, `rows/og1_sort.lock.in` |
+| (fold commit) | review folds (below), `rows/REPORT.md`, `rows/PATCH.diff` (`git diff 52ede17e HEAD`) |
+
+`tools/og1_sort.py`:
+- argparse subcommands `self-check`, `sort <raw> <out>`, `c0 <out>`, `control <out>`. Exit 0 = done,
+  `EXIT_REFUSED` = 3 = refused, and any other code is a crash (A8 section 11: INSTRUMENT REFUSAL).
+- Pinned `isi_violation_fraction(spike_samples, rate)` = `count(diff < round(0.0015*rate)) / (n-1)`. It is NaN for
+  n < 2 and raises ValueError on an unsorted train. A same-sample duplicate (diff 0) counts as a violation.
+  `firing_rate_hz(n_spikes, n_samples, rate) = n_spikes / (n_samples / rate)`.
+- `pin_components()` = sha256 of the script bytes and of the lock bytes, both with CRLF normalised to LF
+  (ruling #4789), plus sha256 of the canonical JSON of `PARAMS` (sorted keys, `allow_nan=False`, compact
+  separators). `pin_hash()` = sha256 of those three hex digests, each followed by `\n`, in the order script, lock,
+  params. `PARAMS` stays a pure literal dict, because og1-0b-ing reads it with `ast.literal_eval`.
+- **Hand-off (A8 section 4).**
+  - `sort.npz` holds:
+    - `unit_id` int64;
+    - `spike_samples` int64: all units concatenated, each unit ascending;
+    - `spike_counts` int64: the split;
+    - float64 `x_um`, `y_um`, `isi_violation_fraction`, `firing_rate_hz`, `snr`, `amplitude_cutoff`,
+      `presence_ratio`.
+  - `sort.json` holds:
+    - `status`: `sorted`, or `refused:<gate>` with gate `pin`, `map` or `g3`;
+    - `rate_hz`, `n_samples`, `motion_peak_um`, `g3`, `pin_hash`;
+    - `peak_vram_mib` and `vram_baseline_mib`: **new field**;
+    - `units`: the same floats, written through Python `json` repr, with NaN written as `NaN`.
+  - **A refused hand-off has no units and NaN for the per-file values it never computed. Readers check
+    `status` first.**
+  - `sort` deletes any earlier `sort.json`/`sort.npz` in `<out>` before it starts, so a crash cannot leave a
+    stale verdict.
+- **Peak VRAM, one definition** (`sort_file`): `vram_baseline_mib` = device used memory (`torch.cuda.mem_get_info`)
+  right after CUDA init. That covers other processes and this process's context. `peak_vram_mib` =
+  `vram_baseline_mib` + torch's `max_memory_reserved()` over the call. KS4 allocates on the GPU only through torch,
+  and the venv has no NVML. C0's batch rule ("<= card - 1 GB") is told to use the same measure (the `run_c0`
+  docstring).
+- **Reproducible under one pin.** `PARAMS["seed"]` (20261023) reaches every random draw SpikeInterface makes on
+  the sort path:
+  - `create_sorting_analyzer(seed=)`: sparsity's main channel;
+  - `random_spikes`;
+  - `noise_levels(random_slices_kwargs)`: the SNR denominator;
+  - the motion noise estimate, through SI's per-recording `noise_level_mad_raw` cache. `compute_motion` has no
+    seed argument (`preprocessing/motion.py:361`).
+
+  Measured: two CPU runs of `preprocess` + `motion_peak_um` + `unit_table` on the same toy GT gave bit-identical
+  `motion_peak_um`, `snr`, `x_um` and `amplitude_cutoff`.
+- Plug-in points for og1-0b-ctl raise `NotImplementedError` today: `control_g3(recording, probe, pin)`,
+  `run_c0(out, pin)` and `run_control(out, pin)`. Each docstring states the contract, and now also NAMES the helpers
+  ctl must call, so that C0 and the control measure the instrument `sort` runs:
+  - `run_kilosort4`;
+  - `preprocess` + `motion_peak_um`;
+  - `unit_table`;
+  - the VRAM measure;
+  - plus `.save(format="binary")` for synthetic recordings.
+- **The `sort` pipeline:**
+  1. NWB: SpikeInterface `read_nwb_recording`, with `hdf5plugin` imported first.
+  2. Pinned batch check: `refused:pin` while `batch_seconds` is None.
+  3. Electrode map `channel_map()`: `recording.get_channel_locations()`, which SI builds from the electrodes
+     table's `rel_x`/`rel_y` ONLY (`nwbextractors.py:885-891`). With no probe or non-2-D positions (`rel_z`),
+     the file is `refused:map`. **So og1-0b-ing's (l) should require `rel_x`/`rel_y`**: x/y-only files would
+     otherwise pass (l) and be refused here.
+  4. G3 (`control_g3`): `refused:g3` on a fail.
+  5. `run_sorter("kilosort4")`.
+  6. Bandpass 300-4000 Hz + global median reference.
+  7. `compute_motion` (preset `dredge_fast`; it runs SI's `estimate_motion`) in x and in y. The peak |displacement|
+     is NaN if any value is NaN, so a non-finite estimate can never pass (j).
+  8. Analyzer (sparse, 500 random spikes).
+  9. `analyzer.compute("unit_locations", method="monopolar_triangulation")` (SI's default; A8 calls it
+     `compute_unit_locations`).
+  10. `snr`, `amplitude_cutoff` and `presence_ratio` from SI's `quality_metrics`, iterated from
+      `PARAMS["quality_metrics"]`. `amplitude_scalings` is computed, so `amplitude_cutoff` avoids SI's
+      deprecated `spike_amplitudes` fallback, which goes away in 0.106.0.
+  11. ISI and FR from the pinned functions.
+  12. Hand-off.
+- **Drift correction OFF**, verified in the installed sources:
+  - KS4 4.1.7 `kilosort/datashift.py:194` logs "nblocks = 0, skipping drift correction";
+  - SI 0.105.3 `sorters/external/kilosort4.py:380` sets `ops["nblocks"] = 0` when `do_correction` is False.
+
+  Both `nblocks=0` and `do_correction=False` are pinned.
+- **`PARAMS["batch_seconds"]` is `None`** until the C0 addendum pins it (A8 section 5's rule over {4, 2, 1} s).
+  `sort` refuses (`refused:pin`, exit 3) while it is None, so no real file can be sorted before C0.
+- **`amplitude_cutoff` on short units:** on a 20 s toy it read NaN for all 5 units, and on 60 s it read 0.0. SI
+  needs enough spikes for its amplitude histogram. A NaN fails that unit only, under (i) (A8). It is disclosed so
+  C0's presence-ratio and quality counts are read with it in mind.
+- **Spikes past the recording end:** `create_sorting_analyzer` wraps such a sorting in `RemoveExcessSpikesSorting`,
+  but the hand-off trains come from KS4's sorting unchanged. (d) on the main-venv side refuses them; they are not
+  dropped silently here.
+
+## The sort venv and the lock
+
+- `uv venv --python cpython-3.12.13 D:\AI-project\.venv-sort` (uv 0.11.21).
+- Input `rows/og1_sort.lock.in`:
+  `spikeinterface[preprocessing,postprocessing,metrics,comparison,generation,sortingcomponents,tridesclous2]==0.105.3`,
+  `kilosort==4.1.7`, `torch==2.14.1+cu130`, `hdf5plugin`, `pynwb`, `h5py`.
+- Compile: `uv pip compile rows/og1_sort.lock.in --generate-hashes --python-version 3.12 --python-platform windows
+  --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match -o tools/og1_sort.lock`.
+  uv's header omits the `--extra-index-url`; it is needed to resolve `+cu130`.
+- Install: `uv pip sync --python D:\AI-project\.venv-sort\Scripts\python.exe --extra-index-url
+  https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match --require-hashes tools/og1_sort.lock`.
+- 67 pins. Key ones: torch 2.14.1+cu130, numpy 2.5.4, numba 0.68.0, faiss-cpu 1.15.1, hdbscan 0.8.44,
+  hdf5plugin 7.1.0, pynwb 4.2.0, h5py 3.16.0. `KS4.is_installed()` and `Tridesclous2.is_installed()` are both True;
+  torch sees CUDA, capability (12, 0).
+- **Gate (f)'s freeze normalisation.** The uv venv has **no pip** (`python -m pip` -> "No module named pip"), so
+  `pip freeze --all` cannot run inside it. Use `uv pip freeze --python %OG1_SORT_VENV%\Scripts\python.exe`
+  (or `importlib.metadata` in that interpreter). Normalise each side to the set `{canonical(name)==version}`,
+  where `canonical` = lowercase with runs of `-_.` replaced by `-` (PEP 503); for the lock, keep the lines
+  that start with an alphanumeric and contain `==`, and drop the ` \` continuation. Measured: 67 == 67,
+  sets equal. No pip, setuptools or wheel is installed, so `--all` adds nothing.
+
+## CPU dev check of the non-GPU sort halves (not part of self-check, not evidence)
+
+On a tiny CPU GT (`generate_ground_truth_recording`, 16 ch on a 4-column 35 um grid, 10 kHz, 20 s, 5 units, seed 1),
+with the GT sorting standing in for KS4: `preprocess`, `motion_peak_um`, `unit_table` and the hand-off ran end to
+end (5 units, FR 13.95-15.85 Hz, SNR 8.9-27.5, ISI fraction 0). **`motion_peak_um` read 59.6 um on a recording
+with NO drift.** On a 16-channel toy that is estimator noise, not a result. But it is exactly what C0's
+estimator-recovery check (every planted dose recovered within 2.5 um) must decide on the real geometries. If the
+pinned preset cannot recover dose 0 within 2.5 um, the result is CONTROL FAIL; it is not a reason to retune after
+seeing data.
+
+## GPU smoke (brief step 5): PASS
+
+The ONE smoke ran under `resource:timing` (#4795) and `resource:gpu` (#4796), both released after it (#4800, #4801).
+The kill switch was checked first: no OG1-STAGE1 RESULT was on the board. Script: `D:\AI-project\lanes\og1-0b-drv-scratch\ks4_smoke.py`
+(untracked; it imports `og1_sort` and calls `run_kilosort4` with the shipped PARAMS, plus `batch_seconds = 2.0` for
+the smoke only).
+- Input: synthetic `generate_ground_truth_recording`, 1,020 channels (30 columns x 34 at 35 um), 10 kHz, **120 s**
+  (the brief's ceiling is 10 min), 300 GT units, noise 2.2, seed 20261023.
+- **Result:** exit 0. torch 2.14.1+cu130 on an RTX 5070, capability (12, 0) = sm_120. KS4 ran in 235.8 s and returned
+  282 units. The KS4 log shows `kilosort.datashift INFO nblocks = 0, skipping drift correction`.
+- **Peak VRAM:**
+  - torch `max_memory_reserved` = **4,838 MiB**;
+  - nvidia-smi 1 Hz peak = 6,754 MiB device-wide, against a 1,525 MiB idle baseline: **+5,229 MiB**, which
+    includes the CUDA context;
+  - torch `max_memory_allocated` read 41.3 MiB, which does not credibly cover KS4's peak, so it is not used.
+  - torch's reserved figure omits the CUDA context (about 400 MiB here). Since the review fold, `sort_file` records
+    the device-wide figure, `vram_baseline_mib` + torch's peak reserved (see above). On this run that is about
+    1,525 + 4,838 = 6,363 MiB, against nvidia-smi's 6,754 MiB peak. The gap (about 390 MiB) is this process's
+    context, created after the baseline was sampled in this script. In `sort_file` the baseline is sampled
+    after `torch.cuda.init()`, so the context is inside it.
+  - The smoke ran on the skeleton's script. The fold changed neither the KS4 call path nor its params, but it
+    moved the pin.
+- **Finding:** `run_sorter("kilosort4", rec)` on an in-memory GT recording REFUSES ("This recording is not
+  serializable and so can not be sorted", `basesorter.py:153`). `rec.save(format="binary")` (39.1 s here) fixes it.
+  A raw NWB recording is file-backed, so `sort` is unaffected; C0 and the control are (told to og1-0b-ctl, #4799).
+  The first smoke attempt died on this before any GPU work, so the board count of KS4 smokes is one.
+
+## Rows for the integrator
+
+- **D6, P4c:** `tools/p4c_ungoverned_baseline.json` +1 for `tools/og1_sort.py` (`zones.tools` +1, `total` +1, path
+  inserted in sorted order into `paths.tools`). `p4c_ratchet --assert` reds in this worktree until then (expected).
+- No `run_selfchecks.py` or `__init__.py` row from this lane: gate (f) and its reds are og1-0b-ing's.
+
+## Hazards found (for og1-0b-ing and the integrator)
+
+1. **CRLF changes the pin. RESOLVED** by integrator ruling (2), #4789. Git warned "LF will be replaced by CRLF the
+   next time Git touches it" for `tools/og1_sort.py` and `tools/og1_sort.lock`. `pin_components()` now hashes both
+   files with `b"\r\n"` replaced by `b"\n"` (`_lf_bytes`), and the self-check plants a CRLF copy and asserts an
+   equal pin. The ingest-side recompute must do the same.
+2. **The brief's env recipe imports main's package. RESOLVED** by integrator ruling (1), #4789: use
+   `PYTHONPATH=<wt>/src` with `WSLENV=...PYTHONPATH/l`. With `PYTHONPATH=$(wslpath -w <wt>/src)` and
+   `WSLENV=...PYTHONPATH/l`, `snn_data_lake` resolved to `D:\AI-project\spiking-neural-data-lake\src` (the `/l`
+   flag re-translates an already-Windows path). `PYTHONPATH=<wt>/src` with `WSLENV=PYTHONUTF8:PYTHONPATH/p`
+   resolved to the worktree. Checked with `snn_data_lake.__file__`.
+3. **ctl changes the pin.** Any edit to `og1_sort.py` (ctl's c0/control included) moves `pin_hash()`. The control
+   artifact must be produced by the final composed script.
+
+## Scored verify (OG1-0B-DRV)
+
+Commands (worktree root):
+
+    .venv-lake\Scripts\ruff.exe check tools/og1_sort.py
+    .venv-lake\Scripts\ruff.exe format --check tools/og1_sort.py
+    .venv-lake\Scripts\python.exe -c "import ast; ast.parse(open('tools/og1_sort.py', encoding='utf-8').read())"
+    D:\AI-project\.venv-sort\Scripts\python.exe tools/og1_sort.py self-check
+
+Results: see the final section.
