@@ -262,19 +262,30 @@ def succession(s, subject, n_null=N_NULL, disclose_shuffle=True, read_only=False
 
 
 def session_states(session, w_ms, g):
+    """The session's state sequence at (W, G), cached on the session dict: the dev grid, the chosen cell and the
+    controls each ask for the same (session, W, G). An entry is reused only while the session still holds the
+    very same units list and position arrays it was made from (replace them, never edit them in place)."""
+    x, y, key = session["x_pos"], session["y_pos"], (w_ms, g)
+    hit = session.get("_states", {}).get(key)
+    if hit and hit[0] is session["units"] and hit[1] is x and hit[2] is y:
+        return hit[3]
     counts = bin_counts(session["units"], session["duration_s"], w_ms)
-    groups = spatial_groups(session["x_pos"], session["y_pos"], g)
-    return encode_states(counts, groups, g)
+    s = encode_states(counts, spatial_groups(x, y, g), g)
+    session.setdefault("_states", {})[key] = (session["units"], x, y, s)
+    return s
 
 
-def subject_census(sessions, w_ms, g, n_null=N_NULL, read_only=False):
+def subject_census(sessions, w_ms, g, n_null=N_NULL, read_only=False, disclose_shuffle=False):
     """C6's multi-session rule: E per session, the subject's E = median over readable sessions,
     unreadable sessions dropped and counted. No readable session = the subject is unreadable.
-    `read_only` (a VOID subject, A4.6.10) reads readability only: no E is computed, the subject's `E` is None."""
+    `read_only` (a VOID subject, A4.6.10) reads readability only: no E is computed, the subject's `E` is None.
+    `disclose_shuffle` adds W2's whole-sequence shuffle line to each session row: for the final readings only."""
     rows = []
     for ses in sessions:
         s = session_states(ses, w_ms, g)
-        row = succession(s, ses["subject"], n_null, read_only=read_only)
+        row = succession(
+            s, ses["subject"], n_null, disclose_shuffle=disclose_shuffle, read_only=read_only
+        )
         rows.append({"session": ses["session"], **row})
     readable = [r for r in rows if r["readable"]]
     return {
@@ -559,7 +570,9 @@ def run_campaign(data_dir, out_path, n_null=N_NULL, invocation=None):
             record["verdict"] = verdict({}, void)
         else:
             record["heldout"] = {
-                s: subject_census(x, w, g, n_null, read_only=s in void)
+                s: subject_census(
+                    x, w, g, n_null, read_only=s in void, disclose_shuffle=s not in void
+                )
                 for s, x in held_sessions.items()
             }
             record["verdict"] = verdict(record["heldout"], void)

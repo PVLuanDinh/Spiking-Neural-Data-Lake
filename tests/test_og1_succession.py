@@ -1398,3 +1398,60 @@ def test_selfcheck_reds_when_the_union_is_counted_as_two_separate_guards(monkeyp
     monkeypatch.setattr(og1, "verdict", separate)
     with pytest.raises(AssertionError, match="union"):
         og1.selfcheck()
+
+
+# ------------------------------------------------------------------------------------------------
+# Efficiency: states cached per (session, W, G); the W2 shuffle is disclosed on final readings only
+# ------------------------------------------------------------------------------------------------
+def test_item10_states_are_cached_per_session_w_and_g(monkeypatch):
+    ses = three_phase_session("C", "a", 1)
+    calls = []
+    real = og1.bin_counts
+    monkeypatch.setattr(og1, "bin_counts", lambda *a: calls.append(a[2]) or real(*a))
+    first = og1.session_states(ses, 20, 2)
+    assert og1.session_states(ses, 20, 2) is first and calls == [20]
+    og1.session_states(ses, 20, 4)
+    og1.session_states(ses, 50, 2)
+    assert calls == [20, 20, 50]  # one count per distinct (W, G)
+
+
+def test_item10_the_cache_is_dropped_when_the_positions_or_the_units_are_replaced():
+    ses = three_phase_session("C", "a", 2)
+    before = og1.session_states(ses, 20, 2)
+    moved = {**ses, "x_pos": ses["x_pos"][::-1].copy()}
+    assert og1.session_states(moved, 20, 2) != before
+    fewer = {
+        **ses,
+        "units": ses["units"][:-1],
+        "x_pos": ses["x_pos"][:-1],
+        "y_pos": ses["y_pos"][:-1],
+    }
+    assert len(og1.session_states(fewer, 20, 2)) == len(before)
+    assert (
+        og1.session_states(ses, 20, 2) == before
+    )  # a copy sharing the cache never serves stale states
+
+
+def test_item10_a_campaign_encodes_each_session_and_cell_once(campaign_dir, monkeypatch):
+    green_controls(monkeypatch)
+    counted = []
+    real = og1.bin_counts
+    monkeypatch.setattr(og1, "bin_counts", lambda *a: counted.append(a[2]) or real(*a))
+    og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=20)
+    assert len(counted) == 8  # 8 distinct recordings x 1 cell; r2 / r3 are mocked here
+
+
+def test_item10_the_shuffle_disclosure_runs_on_the_final_readings_only(campaign_dir):
+    rec = og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=20)
+    grid_rows = [r for c in rec["grid"] for p in c["subjects"].values() for r in p["sessions"]]
+    assert grid_rows and not any("shuffle_E" in r for r in grid_rows)
+    final = [r for c in rec["heldout"].values() for r in c["sessions"]]
+    assert final and all("shuffle_E" in r for r in final)
+
+
+def test_item10_a_void_subjects_final_reading_has_no_shuffle_either(campaign_dir, monkeypatch):
+    both = {"HO5": red(True, True)}
+    green_controls(monkeypatch, r2=both, r3=both)
+    rec = og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=20)
+    assert not any("shuffle_E" in r for r in rec["heldout"]["HO5"]["sessions"])
+    assert all("shuffle_E" in r for r in rec["heldout"]["HO6"]["sessions"])
