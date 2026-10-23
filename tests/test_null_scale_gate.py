@@ -9,6 +9,7 @@ it tests.
 
 import pytest
 
+from snn_data_lake.gates import dormancy_gate as dg
 from snn_data_lake.gates import null_scale_gate as ng
 
 EV = "specs/s/evidence/"
@@ -387,6 +388,42 @@ def test_a_reason_with_no_full_sha_is_r_exempt():
 def test_a_reason_with_an_expired_since_is_r_exempt():
     history = history_of("feat: a", CLOSING, "feat: next")
     assert ng.exempt_problems("m", GOOD_REASON, history=history)
+
+
+def test_dormancy_gate_reds_a_planted_bad_scale_retest_entry():
+    planted = {"some_module": ("scale-retest", "no record, no sha")}
+    with pytest.raises(AssertionError, match="some_module"):
+        dg._assert_scale_retest(planted, history=alive)
+
+
+def test_dormancy_gate_passes_a_planted_good_scale_retest_entry():
+    dg._assert_scale_retest({"some_module": ("scale-retest", GOOD_REASON)}, history=alive)
+
+
+def test_dormancy_gate_ignores_other_dispositions():
+    dg._assert_scale_retest({"some_module": ("permanent", "no record, no sha")}, history=alive)
+
+
+def test_dormancy_main_reds_a_bad_scale_retest_row(monkeypatch):
+    key = next(iter(dg.EXEMPT))
+    monkeypatch.setattr(
+        dg, "EXEMPT", {**dg.EXEMPT, key: ("scale-retest", "planted; no record, no sha")}
+    )
+    with pytest.raises(AssertionError, match=key):
+        dg.main()
+
+
+def test_dormancy_uses_the_gates_check_and_has_no_copy_of_it():
+    assert dg._assert_scale_retest.__globals__["null_scale_gate"] is ng
+
+
+def test_dormancy_selfcheck_plants_in_a_copy_and_reds_when_blind(monkeypatch):
+    before = dict(dg.EXEMPT)
+    dg._scale_retest_selfcheck()
+    assert dg.EXEMPT == before
+    monkeypatch.setattr(ng, "exempt_problems", lambda *a, **k: [])
+    with pytest.raises(AssertionError, match="did not red"):
+        dg._scale_retest_selfcheck()
 
 
 # ---------------------------------------------------------------- the CLI
