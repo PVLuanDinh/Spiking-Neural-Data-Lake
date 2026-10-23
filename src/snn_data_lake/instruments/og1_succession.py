@@ -362,7 +362,7 @@ def verdict(held, void=()):
     unreadable at the chosen (W, G); 2 or more of them are an INSTRUMENT REFUSAL (one guard, the union).
     Otherwise PASS needs E > 0 on at least 3 subjects and a non-informative one counts as not passing. No E of
     a VOID subject is read. `drift_uncontrolled` lists the held-out sessions read at B = 1 (A4.4: drift is
-    uncontrolled there, and the verdict says so)."""
+    uncontrolled there, and the verdict says so); None when no census was read."""
     unreadable = [s for s, r in held.items() if not r["readable"]]
     non_informative = sorted(set(unreadable) | set(void))
     drift = sorted(
@@ -375,7 +375,7 @@ def verdict(held, void=()):
         "unreadable": unreadable,
         "void": list(void),
         "non_informative": non_informative,
-        "drift_uncontrolled": drift,
+        "drift_uncontrolled": drift if held else None,
     }
     if len(non_informative) > GUARD_MAX:
         return {"outcome": "INSTRUMENT_REFUSAL", "n_positive": None, **out}
@@ -552,8 +552,8 @@ def _write_record(path, record):
 def campaign(data_dir, record_path, pin=None, n_null=N_NULL):
     """A4.7: refuse a `/mnt/` path (the venv is a Windows interpreter: it would silently resolve to
     D:\\mnt\\...) and an existing record path (run once), then
-    preflight, then `run_campaign`. A preflight refusal, or a `REFUSED` data-contract error raised while the
-    sessions load, is itself WRITTEN as the record and returns 2."""
+    preflight, then load the manifest and its sessions, then `run_campaign`. Any refusal up to there (a missing
+    file, a key or position that does not fit the contract) is itself WRITTEN as the record and returns 2."""
     if any(str(p).replace("\\", "/").startswith("/mnt/") for p in (data_dir, record_path)):
         print(
             "REFUSED: pass Windows-form paths (a /mnt/ path resolves to D:\\mnt\\...)",
@@ -579,18 +579,14 @@ def campaign(data_dir, record_path, pin=None, n_null=N_NULL):
 
     try:
         campaign_preflight(data_dir, pin)
+        loaded = load_manifest(data_dir)
     except (ValueError, OSError, KeyError, TypeError) as e:
         return refuse(e)
-    try:
-        run_campaign(data_dir, record_path, n_null, invocation)
-    except ValueError as e:
-        if not str(e).startswith("REFUSED"):
-            raise
-        return refuse(e)
+    run_campaign(data_dir, record_path, n_null, invocation, loaded)
     return 0
 
 
-def run_campaign(data_dir, out_path, n_null=N_NULL, invocation=None):
+def run_campaign(data_dir, out_path, n_null=N_NULL, invocation=None, loaded=None):
     """C7: ONE record JSON. Order: dev grid -> chosen cell -> controls -> held-out census. The held-out
     census is NOT run when the harness is BLIND (PC1/PC2/R1 or the R2/R3 3-of-4 bar fails) or when 2 or
     more subjects are VOID (A2.2); VOID subjects are censused only for readability (A3), never for E. Only
@@ -598,7 +594,7 @@ def run_campaign(data_dir, out_path, n_null=N_NULL, invocation=None):
     session. The pack digests are checked before any compute; `wall_time_s` is recorded.
     NEVER call this on real data from a lane."""
     start = time.monotonic()
-    sessions, dropped, digests = load_manifest(data_dir)
+    sessions, dropped, digests = loaded or load_manifest(data_dir)
     streams = pack_label_streams()
     dev = {s: sessions[s] for s in DEV}
     held_sessions = {s: sessions[s] for s in HELD_OUT}

@@ -687,7 +687,7 @@ def pc2_input(campaign_dir, monkeypatch, s3_row):
         og1, "subject_census", lambda *a, **k: {"readable": True, "E": 1.0, "sessions": []}
     )
     seen = {}
-    monkeypatch.setattr(og1, "pc2", lambda s, **k: seen.setdefault("s", s) and {"passed": True})
+    monkeypatch.setattr(og1, "pc2", lambda s, **k: (seen.setdefault("s", s), {"passed": True})[1])
     og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=40)
     return seen["s"], short, states["s3"]
 
@@ -1086,7 +1086,7 @@ def test_a46_10_a_void_subject_is_censused_for_readability_with_no_e(campaign_di
 
 def test_a46_declared_choices_in_the_tracked_text():
     assert og1.PC1_RUNS == 400 and og1.pc1(n_null=20)["n_runs"] == 400  # A4.6.2
-    assert (og1.PASS_MIN, og1.GUARD_MAX) == (3, 1)  # A4.6.3
+    assert (og1.PASS_MIN, og1.GUARD_MAX, og1.CONTROL_FAIL_MIN) == (3, 1, 3)  # A4.6.3
     assert og1.DEV == ("HO1", "HO2", "HO3", "HO4")
     assert og1.HELD_OUT == ("HO5", "HO6", "HO7", "HO8")
 
@@ -1564,11 +1564,11 @@ def test_a46_7_r2_and_r3_read_each_held_out_subjects_first_kept_session(campaign
     write_manifest(campaign_dir, manifest)
     green_controls(monkeypatch)
     r2_states, r3_sessions = {}, {}
-    monkeypatch.setattr(og1, "r2", lambda s, sub, n: r2_states.setdefault(sub, s) and red())
+    monkeypatch.setattr(og1, "r2", lambda s, sub, n: (r2_states.setdefault(sub, s), red())[1])
     monkeypatch.setattr(
         og1,
         "r3",
-        lambda ses, w, g, n: r3_sessions.setdefault(ses["subject"], ses["session"]) and red(),
+        lambda ses, w, g, n: (r3_sessions.setdefault(ses["subject"], ses["session"]), red())[1],
     )
     og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=20)
     assert r3_sessions["HO5"] == "s1"
@@ -1700,6 +1700,7 @@ def test_a41_load_session_refuses_positions_that_do_not_match_the_units(tmp_path
         "short": {"x_pos": ses["x_pos"][:-1]},
         "nan": {"x_pos": np.where(np.arange(30) == 3, np.nan, ses["x_pos"])},
         "short_y": {"y_pos": ses["y_pos"][:-1]},
+        "both_short": {"x_pos": ses["x_pos"][:-1], "y_pos": ses["y_pos"][:-1]},
         "inf_y": {"y_pos": np.where(np.arange(30) == 3, np.inf, ses["y_pos"])},
     }.items():
         save_session({**ses, **bad}, tmp_path / f"{name}.npz")
@@ -1787,3 +1788,51 @@ def test_a44_overlapping_blocks_each_use_their_own_frequencies_not_the_sessions(
     first, second = after_one[0], after_one[1]
     assert first[0] / (first[0] + first[2]) == pytest.approx(40 / 45, abs=0.03)
     assert second[2] / (second[0] + second[2]) == pytest.approx(40 / 45, abs=0.03)
+
+
+def test_a47_a_listed_but_absent_npz_and_an_entry_without_duplicate_of_are_written_refusals(
+    campaign_dir,
+):
+    pin = synthetic_pin(campaign_dir)
+    (campaign_dir / "og1_HO6_s1.npz").unlink()
+    assert og1.campaign(campaign_dir, campaign_dir / "a.json", pin=pin, n_null=20) == 2
+    assert "FileNotFoundError" in refused_record(campaign_dir / "a.json")["verdict"]["why"]
+    manifest = read_manifest(campaign_dir)
+    del manifest[0]["duplicate_of"]
+    write_manifest(campaign_dir, manifest)
+    assert og1.campaign(campaign_dir, campaign_dir / "b.json", pin=pin, n_null=20) == 2
+    assert "KeyError" in refused_record(campaign_dir / "b.json")["verdict"]["why"]
+
+
+def test_a47_a_position_array_of_the_wrong_rank_is_a_written_refusal(campaign_dir):
+    ses = three_phase_session("HO2", "s1", 5)
+    np.savez(
+        campaign_dir / "og1_HO2_s1.npz",
+        spike_times=np.concatenate(ses["units"]),
+        spike_times_index=np.cumsum([len(u) for u in ses["units"]]).astype(np.int64),
+        x_pos=np.float64(1.0),
+        y_pos=ses["y_pos"],
+        duration_s=np.float64(10.0),
+        subject=np.array("HO2"),
+        session=np.array("s1"),
+    )
+    rec = campaign_dir / "rec.json"
+    assert og1.campaign(campaign_dir, rec, pin=synthetic_pin(campaign_dir), n_null=20) == 2
+    assert "REFUSED" in refused_record(rec)["verdict"]["why"]
+
+
+def test_a47_a_plain_error_from_the_compute_propagates_and_writes_no_record(
+    campaign_dir, monkeypatch
+):
+    def boom(*a, **k):
+        raise ValueError("boom")
+
+    monkeypatch.setattr(og1, "select_params", boom)
+    rec = campaign_dir / "rec.json"
+    with pytest.raises(ValueError, match="boom"):
+        og1.campaign(campaign_dir, rec, pin=synthetic_pin(campaign_dir), n_null=20)
+    assert not rec.exists()  # an instrument bug must not use up the run-once record path
+
+
+def test_a44_the_verdict_has_no_drift_list_when_no_census_was_read():
+    assert og1.verdict({}, ["HO5", "HO6"])["drift_uncontrolled"] is None
