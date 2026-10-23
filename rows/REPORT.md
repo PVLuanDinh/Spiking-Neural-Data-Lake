@@ -8,7 +8,11 @@ Law: Amendment A8 (`specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`
 | Commit | What |
 |---|---|
 | 9c872e8e | SKELETON (posted #4782): `tools/og1_sort.py`, `tools/og1_sort.lock`, `rows/og1_sort.lock.in` |
-| (fold commit) | review folds (below), `rows/REPORT.md`, `rows/PATCH.diff` (`git diff 52ede17e HEAD`) |
+| 2d8f288a | review fold 1: refusal contract, seeded SI, NaN-safe motion, rel_x/rel_y map, `REPORT.md` |
+| 47db2598 | polish iteration 2: `VramMeter` (device-polled), GPU-free pre-gates, `rel_z` refusal |
+| d8d64cf1 | polish iteration 3: `VramMeter` seam, CPU reds for `sort_file`'s refusal half |
+| 08d75098 | comment and REPORT simplification; proposed CHANGELOG line |
+| (last) | `rows/PATCH.diff` (`git diff 52ede17e 08d75098`; it cannot contain itself) and this results section |
 
 `tools/og1_sort.py`:
 - argparse subcommands `self-check`, `sort <raw> <out>`, `c0 <out>`, `control <out>`. Exit 0 = done,
@@ -203,4 +207,41 @@ Commands (worktree root):
     .venv-lake\Scripts\python.exe -c "import ast; ast.parse(open('tools/og1_sort.py', encoding='utf-8').read())"
     D:\AI-project\.venv-sort\Scripts\python.exe tools/og1_sort.py self-check
 
-Results: see the final section.
+Results at 08d75098 (the last commit after it touches `rows/` only, so the pin is unchanged):
+- Env: the integrator's recipe, `PYTHONPATH=<wt>/src` with `WSLENV=PYTHONUTF8:PYTHONPATH/l:OG1_SORT_VENV/p`.
+  `snn_data_lake.__file__` = `D:\AI-project\lanes\sndl-og1-0b-drv-1023\src\snn_data_lake\__init__.py`.
+- `ruff check`: "All checks passed!", rc 0.
+- `ruff format --check`: "1 file already formatted", rc 0.
+- 3.14t `ast.parse`: "ast ok 3.14.6 gil False", rc 0.
+- `self-check` in the sort venv: "og1_sort self-check: green; pin_hash
+  1e61ae4da4c2ca50a780e58138076dd9ecc019bce22d4a572f84459c0c8a3b64", rc 0. The check imports neither
+  SpikeInterface nor torch (verified through `sys.modules`).
+- Also run:
+  - `tools/instrument_guard.py`: "gate OK", self-check 15 of 15 reds, 9 of 9 rule tags.
+  - Gate (f)'s freeze == lock, through `importlib.metadata` in the sort venv: 67 == 67, sets equal.
+- **Dropped from the gate list, per the brief:** `p4c_ratchet --assert`, which reds here until D6's baseline +1.
+
+## Process disclosures
+
+- **Skill chain:** hub, then implement, code-style, python-patterns, finalize, polish-code (3 iterations, each with
+  6 internal reviewers), evaluate-findings, apply-findings, smoke-test, simplify-docs, update-changelog and
+  self-improve.
+- **Codex peer review was skipped** in every review-code run, because lanes never use Codex (observation 2617).
+- **polish-code hit its iteration-3 hard cap with structural changes.** No human answers in a lane, so the safest
+  default was taken: stop and accept (observation 2618). Iteration 3's own changes were smoke-tested (4/4 green,
+  including the GPU `VramMeter` check) and verified above, but no fourth review pass ran on them.
+- **`/ship` was not run:** it pushes and opens a PR, and the brief forbids lanes from pushing. The commits are
+  local on `claude/og1-0b-drv-1023`.
+- **CHANGELOG.md was not edited:** the line is proposed above for the push commit.
+- **`graphify update .` was not run:** the code is on a lane branch, not on main; it belongs to the promotion.
+- **Brief-path graph-exists:** run before writing the tool (ISI/FR, pin hash, hand-off). Dispositions:
+  - ISI/FR hits: distinct-from, unrelated faculties;
+  - `carried_state_report.digest_of`: distinct-from, because the tool cannot import `src/` (A8 D3). This is
+    recorded in the code.
+- **One CUDA context opened for under a second without `resource:timing`** (smoke iteration 1, test 3). The
+  `CUDA_VISIBLE_DEVICES=` hide did not cross WSLENV. No kernel or sort ran.
+- **The skeleton smoke's first KS4 attempt** died on the serializable-recording refusal before any GPU work.
+- **GPU runs, all under both claims after a kill-switch read:**
+  - ONE KS4 smoke: #4795/#4796, released #4800/#4801;
+  - one `sort` refusal on a tiny NWB (CUDA init only): #4814;
+  - one `VramMeter` 1 GiB check: #4824/#4825, released #4826/#4827.
