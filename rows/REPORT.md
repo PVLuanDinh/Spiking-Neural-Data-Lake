@@ -32,17 +32,23 @@ Law: Amendment A8 (`specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`
     - `rate_hz`, `n_samples`, `motion_peak_um`, `g3`, `pin_hash`;
     - `peak_vram_mib` and `vram_baseline_mib`: **new field**;
     - `units`: the same floats, written through Python `json` repr, with NaN written as `NaN`.
-  - **A refused hand-off has no units and NaN for the per-file values it never computed. Readers check
-    `status` first.**
+  - **A refused hand-off has no units, NaN for the numeric per-file values it never computed, and `g3: null`
+    when G3 never ran. `refused:pin` and `refused:map` happen before any CUDA call, so their VRAM fields are
+    NaN too. Readers check `status` first.**
   - `sort` deletes any earlier `sort.json`/`sort.npz` in `<out>` before it starts, so a crash cannot leave a
     stale verdict.
-- **Peak VRAM, one definition** (`sort_file`): `vram_baseline_mib` = device used memory (`torch.cuda.mem_get_info`)
-  right after CUDA init. That covers other processes and this process's context. `peak_vram_mib` =
-  `vram_baseline_mib` + torch's `max_memory_reserved()` over the call. KS4 allocates on the GPU only through torch,
-  and the venv has no NVML. C0's batch rule ("<= card - 1 GB") is told to use the same measure (the `run_c0`
-  docstring).
-- **Reproducible under one pin.** `PARAMS["seed"]` (20261023) reaches every random draw SpikeInterface makes on
-  the sort path:
+- **Peak VRAM, one definition: `VramMeter`.** This is a module-level context manager, so `sort` and ctl's C0
+  and control all use the same meter.
+  - `vram_baseline_mib` = the device's used memory at entry, right after `torch.cuda.init()`.
+  - `peak_vram_mib` = the maximum device used memory, polled with `torch.cuda.mem_get_info` every 0.1 s during
+    G3 + KS4 + motion + analyzer, and read once more at exit.
+  - **Why a poller (iteration-2 review, verified):** Kilosort 4.1.7 calls `torch.cuda.reset_peak_memory_stats()`
+    after every stage (`kilosort/utils.py:266`, through `log_performance(reset=True)`). So torch's
+    `max_memory_reserved()` at the end covers only the last stage. Torch's counters also miss the CUDA context
+    and any memory allocated outside torch.
+  - **Known ceiling:** a spike shorter than 0.1 s, between two polls, is missed. This is noted in the code.
+- **SpikeInterface post-processing is reproducible under one pin.** `PARAMS["seed"]` (20261023) reaches every
+  random draw SpikeInterface makes AFTER the sorter:
   - `create_sorting_analyzer(seed=)`: sparsity's main channel;
   - `random_spikes`;
   - `noise_levels(random_slices_kwargs)`: the SNR denominator;
@@ -50,7 +56,9 @@ Law: Amendment A8 (`specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`
     seed argument (`preprocessing/motion.py:361`).
 
   Measured: two CPU runs of `preprocess` + `motion_peak_um` + `unit_table` on the same toy GT gave bit-identical
-  `motion_peak_um`, `snr`, `x_um` and `amplitude_cutoff`.
+  `motion_peak_um`, `snr`, `x_um` and `amplitude_cutoff`. **Kilosort4's own GPU determinism is NOT claimed.** The SI
+  wrapper seeds numpy and torch, but GPU kernels may still differ between runs; A8 (m)'s "first completed verdict
+  binds" does not rely on it.
 - Plug-in points for og1-0b-ctl raise `NotImplementedError` today: `control_g3(recording, probe, pin)`,
   `run_c0(out, pin)` and `run_control(out, pin)`. Each docstring states the contract, and now also NAMES the helpers
   ctl must call, so that C0 and the control measure the instrument `sort` runs:
@@ -61,12 +69,12 @@ Law: Amendment A8 (`specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`
   - plus `.save(format="binary")` for synthetic recordings.
 - **The `sort` pipeline:**
   1. NWB: SpikeInterface `read_nwb_recording`, with `hdf5plugin` imported first.
-  2. Pinned batch check: `refused:pin` while `batch_seconds` is None.
+  2. Pinned batch check (`pre_gates`, before any CUDA call): `refused:pin` while `batch_seconds` is None.
   3. Electrode map `channel_map()`: `recording.get_channel_locations()`, which SI builds from the electrodes
-     table's `rel_x`/`rel_y` ONLY (`nwbextractors.py:885-891`). With no probe or non-2-D positions (`rel_z`),
-     the file is `refused:map`. **So og1-0b-ing's (l) should require `rel_x`/`rel_y`**: x/y-only files would
+     table's `rel_x`/`rel_y` ONLY (`nwbextractors.py:885-891`). With no probe, or with `rel_z` present
+     (`has_3d_probe()`; SI would silently drop z), the file is `refused:map`. **So og1-0b-ing's (l) should require `rel_x`/`rel_y`**: x/y-only files would
      otherwise pass (l) and be refused here.
-  4. G3 (`control_g3`): `refused:g3` on a fail.
+  4. Inside `VramMeter`: G3 (`control_g3`); a fail gives `refused:g3`.
   5. `run_sorter("kilosort4")`.
   6. Bandpass 300-4000 Hz + global median reference.
   7. `compute_motion` (preset `dredge_fast`; it runs SI's `estimate_motion`) in x and in y. The peak |displacement|
@@ -139,11 +147,10 @@ the smoke only).
   - nvidia-smi 1 Hz peak = 6,754 MiB device-wide, against a 1,525 MiB idle baseline: **+5,229 MiB**, which
     includes the CUDA context;
   - torch `max_memory_allocated` read 41.3 MiB, which does not credibly cover KS4's peak, so it is not used.
-  - torch's reserved figure omits the CUDA context (about 400 MiB here). Since the review fold, `sort_file` records
-    the device-wide figure, `vram_baseline_mib` + torch's peak reserved (see above). On this run that is about
-    1,525 + 4,838 = 6,363 MiB, against nvidia-smi's 6,754 MiB peak. The gap (about 390 MiB) is this process's
-    context, created after the baseline was sampled in this script. In `sort_file` the baseline is sampled
-    after `torch.cuda.init()`, so the context is inside it.
+  - **CORRECTION (iteration-2 review):** the 4,838 MiB torch figure is NOT KS4's peak. KS4 resets torch's peak
+    counters after every stage (`kilosort/utils.py:266`), so that number covers only the last stage.
+  - **The honest peak for this smoke is nvidia-smi's: 6,754 MiB device-wide, +5,229 MiB over the idle
+    baseline.** `sort_file` now measures the device-wide value directly with `VramMeter`.
   - The smoke ran on the skeleton's script. The fold changed neither the KS4 call path nor its params, but it
     moved the pin.
 - **Finding:** `run_sorter("kilosort4", rec)` on an in-memory GT recording REFUSES ("This recording is not

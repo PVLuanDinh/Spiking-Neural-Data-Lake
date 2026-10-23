@@ -14,11 +14,11 @@ Subcommands (A8 section 4 and 5):
 
 Exit codes: 0 done; EXIT_REFUSED (3) refused: a gate or a pin said no, and `sort` has written a
 `sort.json` whose `status` is `refused:<gate>` (reason also on stderr). Any other code is a crash, which
-A8 section 11 treats as INSTRUMENT REFUSAL. A refused hand-off carries NaN for the per-file values it never
-computed, so a reader checks `status` BEFORE any finiteness check.
+A8 section 11 treats as INSTRUMENT REFUSAL. A refused hand-off carries NaN for the numeric per-file values
+it never computed and `g3: null` when G3 never ran, so a reader checks `status` BEFORE any finiteness check.
 
 instrument_guard (A8 D3): no module-scope seeding (seeds are pinned in PARAMS and passed inside
-functions), no relative `sys.path`, no module-scope `chdir`; CUDA is touched only inside `sort_file`.
+functions), no relative `sys.path`, no module-scope `chdir`; CUDA is touched only inside functions.
 The file must `ast.parse` under 3.14t.
 """
 
@@ -47,8 +47,8 @@ PARAMS = {
     # `do_correction=False` is the SpikeInterface 0.105.3 wrapper's, which itself sets ops["nblocks"] = 0
     # (sorters/external/kilosort4.py:380). Both are set, so neither layer can turn it back on.
     "kilosort4": {"nblocks": 0, "do_correction": False, "skip_kilosort_preprocessing": False},
-    # Every random draw SpikeInterface makes on the sort path (noise levels for motion and SNR, sparsity's
-    # main channel, random spikes) takes this seed, so one file under one pin gives one hand-off.
+    # Every random draw SpikeInterface makes AFTER the sorter (noise levels for motion and SNR, sparsity's
+    # main channel, random spikes) takes this seed. Kilosort4's own GPU determinism is not claimed.
     "seed": 20261023,
     # A8 section 5: the largest of {4, 2, 1} s whose peak VRAM fits (card - 1 GB). C0 MEASURES it; None
     # until the C0 addendum is approved, and `sort` refuses while it is None.
@@ -75,8 +75,7 @@ UNIT_FLOATS = (
     "amplitude_cutoff",
     "presence_ratio",
 )
-#: Per-file fields of `sort.json`. `peak_vram_mib` is device-wide (see `sort_file`); `vram_baseline_mib`
-#: is what the device already used before the sort, other processes and this one's CUDA context included.
+#: Per-file fields of `sort.json`. `peak_vram_mib` and `vram_baseline_mib`: see `VramMeter`.
 FILE_FIELDS = (
     "status",
     "rate_hz",
@@ -225,7 +224,8 @@ def control_g3(recording, probe, pin):
                (`extractors/nwbextractors.py:885-891`); `sort` refuses `refused:map` without them.
     pin:       {"params": PARAMS, "pin_hash": str}.
     A G3 arm sorts with `run_kilosort4` and the pinned PARAMS, never its own KS4 call, so G3 controls the
-    instrument `sort` runs.
+    instrument `sort` runs. Its synthetic recording must be `.save(format="binary")`d first (into a
+    `tempfile` dir of its own: `run_sorter` refuses a non-serializable recording, board #4799).
     Returns a JSON-safe dict with at least `{"pass": bool, "bars": {...}, "reason": str}`; bars 1-5 are
     evaluated (3b excluded). `sort` writes it into sort.json as `g3` and refuses the file when
     `pass` is false (gate (h) re-checks it on the main-venv side).
@@ -241,8 +241,10 @@ def run_c0(out, pin):
     It measures values but chooses none: the rules are A8's.
 
     It must measure the instrument `sort` runs: drift through `preprocess` + `motion_peak_um` (the
-    estimator gate (j) compares against), sorting through `run_kilosort4`, and peak VRAM for the
-    batch_size rule as `sort_file` defines it (device-wide: baseline + torch's peak reserved)."""
+    estimator gate (j) compares against), sorting through `run_kilosort4` with
+    `dict(PARAMS, batch_seconds=<candidate>)` per batch arm (the shipped PARAMS refuse until C0 is
+    approved), synthetic recordings `.save(format="binary")`d first, and peak VRAM for the batch_size rule
+    through `VramMeter`, the meter `sort` records."""
     raise NotImplementedError("run_c0 is og1-0b-ctl's (A8 section 5)")
 
 
@@ -252,7 +254,7 @@ def run_control(out, pin):
     cross-check. Returns the JSON-safe dict written to `tools/og1_sort_control.json` (per-arm metrics,
     every red's outcome, the pin hash and peak VRAM), with at least `{"pass": bool, "pin_hash": str}`.
     Arms sort through `run_kilosort4` and measure through `unit_table` and `motion_peak_um`, with peak VRAM
-    defined as in `sort_file`. A synthetic recording must be `.save(format="binary")`d first: `run_sorter`
+    from `VramMeter`. A synthetic recording must be `.save(format="binary")`d first: `run_sorter`
     refuses a non-serializable recording (measured, board #4799)."""
     raise NotImplementedError("run_control is og1-0b-ctl's (A8 section 5)")
 
@@ -349,7 +351,8 @@ def unit_table(sorting, recording, folder, params, n_samples, rate):
     # spike_amplitudes fallback goes in 0.106.0).
     analyzer.compute(["waveforms", "templates", "spike_amplitudes", "amplitude_scalings"])
     analyzer.compute("unit_locations", method=params["unit_locations"]["method"])
-    analyzer.compute("quality_metrics", metric_names=params["quality_metrics"])
+    # A copy: SpikeInterface removes metrics with missing inputs from the list it is given, in place.
+    analyzer.compute("quality_metrics", metric_names=list(params["quality_metrics"]))
     qm = analyzer.get_extension("quality_metrics").get_data()
     loc = analyzer.get_extension("unit_locations").get_data()
     units = empty_units()
@@ -369,13 +372,20 @@ def unit_table(sorting, recording, folder, params, n_samples, rate):
 
 
 def channel_map(recording):
-    """(n_channels, 2) electrode positions in um; refuses `map` when SpikeInterface found no 2-D probe."""
+    """(n_channels, 2) electrode positions in um, from the electrodes table's `rel_x`/`rel_y` (the only
+    columns SpikeInterface 0.105.3 builds a probe from). Refuses `map` with no probe, or with `rel_z`:
+    SpikeInterface would silently drop z, and A8 maps are 2-D."""
     if not recording.has_probe():
         raise Refused("map", "no rel_x/rel_y electrode positions in the electrodes table")
-    locs = np.asarray(recording.get_channel_locations(), dtype=float)
-    if locs.ndim != 2 or locs.shape[1] != 2:
-        raise Refused("map", f"electrode positions of shape {locs.shape}, not (n, 2)")
-    return locs
+    if recording.has_3d_probe():
+        raise Refused("map", "rel_z present: a 3-D electrode map")
+    return np.asarray(recording.get_channel_locations(), dtype=float)
+
+
+def pre_gates(recording, params):
+    """The refusals that need no GPU, before any CUDA call: the pinned batch size, then the map."""
+    batch_samples(params, recording.get_sampling_frequency())
+    return channel_map(recording)
 
 
 def refuse(out, per_file, refusal):
@@ -385,26 +395,65 @@ def refuse(out, per_file, refusal):
     raise refusal
 
 
+class VramMeter:
+    """Device-wide VRAM in MiB over a `with` block: `baseline` is the device's used memory at entry, right
+    after CUDA init (other processes and this one's context included); `peak` is the largest used memory
+    polled every `interval_s` during the block and once at exit.
+
+    Polled device-wide (`torch.cuda.mem_get_info`), never torch's peak counters: Kilosort 4.1.7 calls
+    `torch.cuda.reset_peak_memory_stats()` after each stage (`kilosort/utils.py:266`), and those counters
+    also miss the CUDA context and non-torch allocations. The venv has no NVML.
+    ponytail: a spike shorter than `interval_s` between two polls is missed; a callback hook on the
+    allocator is the upgrade if C0's batch rule ever sits within one poll's growth of the limit.
+    `used` replaces the torch reading (self-check only).
+    """
+
+    def __init__(self, interval_s=0.1, used=None):
+        self.interval_s, self._used = interval_s, used
+
+    def _read(self):
+        if self._used is not None:
+            return self._used()
+        import torch
+
+        free, total = torch.cuda.mem_get_info()
+        return (total - free) / 2**20
+
+    def _poll(self):
+        while not self._stop.wait(self.interval_s):
+            self.peak = max(self.peak, self._read())
+
+    def __enter__(self):
+        import threading
+
+        if self._used is None:
+            import torch
+
+            torch.cuda.init()
+        self.baseline = self.peak = self._read()
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._poll, daemon=True)
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._stop.set()
+        self._thread.join()
+        self.peak = max(self.peak, self._read())
+        return False
+
+
 def sort_file(raw, out, pin):
     """A8 section 4 COMPUTE for one raw NWB file; writes the hand-off into `out`.
 
-    Any earlier hand-off in `out` is removed first, so a crash never leaves a stale verdict behind.
-    Refusals (no pinned batch size, no 2-D map, a failed G3) write `status: refused:<gate>` with the
-    per-file values known so far (NaN for the rest) and no units, then raise Refused.
-    Peak VRAM is device-wide: the device's used memory right after CUDA init (other processes and this
-    one's context included; also recorded alone as `vram_baseline_mib`) plus torch's peak reserved memory
-    over the call. KS4 allocates on the GPU only through torch, and the venv has no NVML.
+    Any earlier hand-off in `out` is removed first, so a crash never leaves a stale verdict behind. The
+    GPU-free refusals (pin, map) run before any CUDA call. A refusal writes `status: refused:<gate>` with
+    the per-file values known so far (see the module docstring) and no units, then raises Refused.
     """
-    import torch
-
     params = pin["params"]
     out = pathlib.Path(out)
     for name in ("sort.json", "sort.npz"):
         (out / name).unlink(missing_ok=True)
-    torch.cuda.init()
-    free, total = torch.cuda.mem_get_info()
-    baseline = (total - free) / 2**20
-    torch.cuda.reset_peak_memory_stats()
     recording = read_nwb(raw)
     rate = float(recording.get_sampling_frequency())
     per_file = {
@@ -415,25 +464,22 @@ def sort_file(raw, out, pin):
         "g3": None,
         "pin_hash": pin["pin_hash"],
         "peak_vram_mib": math.nan,
-        "vram_baseline_mib": baseline,
+        "vram_baseline_mib": math.nan,
     }
-
-    def peak():
-        return baseline + torch.cuda.max_memory_reserved() / 2**20
-
     try:
-        batch_samples(params, rate)
-        per_file["g3"] = control_g3(recording, channel_map(recording), pin)
-        if not per_file["g3"]["pass"]:
-            raise Refused("g3", per_file["g3"].get("reason", ""))
+        locs = pre_gates(recording, params)
     except Refused as e:
-        per_file["peak_vram_mib"] = peak()
         refuse(out, per_file, e)
-    sorting = run_kilosort4(recording, out / "ks4", params)
-    pre = preprocess(recording, params)
-    per_file["motion_peak_um"] = motion_peak_um(pre, out / "motion", params)
-    units = unit_table(sorting, pre, out / "analyzer", params, per_file["n_samples"], rate)
-    per_file["peak_vram_mib"] = peak()
+    with VramMeter() as vram:
+        per_file["g3"] = control_g3(recording, locs, pin)
+        if per_file["g3"]["pass"]:
+            sorting = run_kilosort4(recording, out / "ks4", params)
+            pre = preprocess(recording, params)
+            per_file["motion_peak_um"] = motion_peak_um(pre, out / "motion", params)
+            units = unit_table(sorting, pre, out / "analyzer", params, per_file["n_samples"], rate)
+    per_file["vram_baseline_mib"], per_file["peak_vram_mib"] = vram.baseline, vram.peak
+    if not per_file["g3"]["pass"]:
+        refuse(out, per_file, Refused("g3", per_file["g3"].get("reason", "")))
     write_handoff(out, units, per_file)
     return per_file
 
@@ -442,20 +488,27 @@ def sort_file(raw, out, pin):
 
 
 def self_check():
-    """CPU only, no GPU, no data. Each block constructs its red; returns the number of checks run."""
+    """CPU only, no GPU, no data, no SpikeInterface or torch import. Each block constructs its red."""
     import contextlib
     import io
     import tempfile
+    import time
 
     if not __debug__:
         raise SystemExit(
             "og1_sort self-check needs asserts: do not run it under -O / PYTHONOPTIMIZE"
         )
 
+    def raises(exc, fn, *args):
+        try:
+            fn(*args)
+        except exc as e:
+            return e
+        raise AssertionError(f"{getattr(fn, '__name__', fn)}{args} did not raise {exc.__name__}")
+
     def same(a, b):
         return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)  # NaN-equal
 
-    n = 0
     p = build_parser()
     for argv, cmd in (
         (["self-check"], "self-check"),
@@ -464,14 +517,8 @@ def self_check():
         (["control", "o"], "control"),
     ):
         assert p.parse_args(argv).cmd == cmd, argv
-        n += 1
-    try:
-        with contextlib.redirect_stderr(io.StringIO()):
-            p.parse_args(["sort", "a.nwb"])
-    except SystemExit:
-        n += 1
-    else:
-        raise AssertionError("sort without <out> was accepted")
+    with contextlib.redirect_stderr(io.StringIO()):
+        raises(SystemExit, p.parse_args, ["sort", "a.nwb"])
 
     h = pin_hash()
     assert h == pin_hash() and len(h) == 64
@@ -497,16 +544,8 @@ def self_check():
     reordered = {k: PARAMS[k] for k in reversed(PARAMS)}
     reordered["kilosort4"] = {k: PARAMS["kilosort4"][k] for k in reversed(PARAMS["kilosort4"])}
     assert pin_hash(reordered) == h, "key order moved the pin"
-    try:
-        pin_hash(dict(PARAMS, batch_seconds=math.nan))
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("a NaN param was hashed")
-    assert set(PARAMS["quality_metrics"]) <= set(UNIT_FLOATS), (
-        "a pinned metric has no hand-off column"
-    )
-    n += 10
+    raises(ValueError, pin_hash, dict(PARAMS, batch_seconds=math.nan))
+    assert set(PARAMS["quality_metrics"]) <= set(UNIT_FLOATS), "a pinned metric has no column"
 
     rate = 10_000.0  # threshold round(15.0) = 15 samples
     assert math.isnan(isi_violation_fraction([], rate))
@@ -516,16 +555,10 @@ def self_check():
     assert isi_violation_fraction([0, 3, 100, 110, 1000], rate) == 0.5
     assert isi_violation_fraction(np.array([0, 15], np.int64), 20_000.0) == 1.0  # 30-sample bar
     assert isi_violation_fraction([0, 0, 40], rate) == 0.5  # a same-sample duplicate is a violation
-    try:
-        isi_violation_fraction([10, 5, 40], rate)
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("an unsorted train was accepted")
+    raises(ValueError, isi_violation_fraction, [10, 5, 40], rate)
     assert firing_rate_hz(0, 6_000_000, rate) == 0.0
     assert firing_rate_hz(1, 6_000_000, rate) == 1 / 600.0
     assert firing_rate_hz(3, 5, 7.0) == 3 / (5 / 7.0)
-    n += 11
 
     units = {
         "unit_id": [3, 8, 11],
@@ -573,59 +606,71 @@ def self_check():
         want = np.asarray(units[name], dtype=np.float64)
         assert np.array_equal(got[name], want, equal_nan=True), name
         assert np.array_equal(np.asarray(got_file["units"][name]), want, equal_nan=True), name
-    assert {k: got_file[k] for k in FILE_FIELDS} == per_file
+    assert same({k: got_file[k] for k in FILE_FIELDS}, per_file)
     with tempfile.TemporaryDirectory() as t:
         write_handoff(t, empty_units(), per_file)
         got, _ = read_handoff(t)
         assert got["unit_id"].size == 0 and got["spike_samples"] == []
     for bad in (dict(units, snr=[1.0]), dict(units, spike_samples=units["spike_samples"][:2])):
-        try:
-            with tempfile.TemporaryDirectory() as t:
-                write_handoff(t, bad, per_file)
-        except ValueError:
-            pass
-        else:
-            raise AssertionError("a short per-unit column was accepted")
-    n += 6
+        with tempfile.TemporaryDirectory() as t:
+            raises(ValueError, write_handoff, t, bad, per_file)
 
     refused = dict(
-        per_file, motion_peak_um=math.nan, g3={"pass": False, "bars": {}, "reason": "bar 1"}
+        per_file, motion_peak_um=math.nan, g3={"pass": False, "bars": {}, "reason": "b1"}
     )
     with tempfile.TemporaryDirectory() as t:
-        try:
-            refuse(t, refused, Refused("g3", "bar 1"))
-        except Refused as e:
-            assert e.gate == "g3"
-        else:
-            raise AssertionError("refuse() did not raise")
+        assert raises(Refused, refuse, t, refused, Refused("g3", "b1")).gate == "g3"
         got, got_file = read_handoff(t)
     assert got_file["status"] == "refused:g3" and got["unit_id"].size == 0
     assert same({k: got_file[k] for k in FILE_FIELDS}, refused), (
         "refused per-file did not round-trip"
     )
+
+    class Stub:
+        def __init__(self, probe=True, z=False):
+            self.probe, self.z = probe, z
+
+        def has_probe(self):
+            return self.probe
+
+        def has_3d_probe(self):
+            return self.z
+
+        def get_channel_locations(self):
+            return [[0, 0], [17.5, 0]]
+
+        def get_sampling_frequency(self):
+            return rate
+
+    pinned = dict(PARAMS, batch_seconds=2.0)
+    assert pre_gates(Stub(), pinned).tolist() == [[0.0, 0.0], [17.5, 0.0]]
+    assert raises(Refused, pre_gates, Stub(), PARAMS).gate == "pin"
+    assert raises(Refused, pre_gates, Stub(probe=False), pinned).gate == "map"
+    assert raises(Refused, pre_gates, Stub(z=True), pinned).gate == "map"
+    assert batch_samples(pinned, rate) == 20_000
+
+    readings = iter([100.0, 900.0, 4000.0, 250.0, 300.0])
+    with VramMeter(interval_s=0.001, used=lambda: next(readings, 300.0)) as vram:
+        deadline = time.monotonic() + 5.0
+        while vram.peak < 4000.0 and time.monotonic() < deadline:
+            time.sleep(0.001)
+    assert vram.baseline == 100.0 and vram.peak == 4000.0, (vram.baseline, vram.peak)
+
     real_sort_file = globals()["sort_file"]
+    for planted, check in (
+        (Refused("pin", "planted"), lambda: main(["sort", "a.nwb", "o"]) == EXIT_REFUSED),
+        (RuntimeError("planted crash"), lambda: raises(RuntimeError, main, ["sort", "a.nwb", "o"])),
+    ):
 
-    def refusing(raw, out, pin):
-        raise Refused("pin", "planted")
+        def planted_sort(raw, out, pin, planted=planted):
+            raise planted
 
-    globals()["sort_file"] = refusing
-    try:
-        with contextlib.redirect_stderr(io.StringIO()):
-            code = main(["sort", "a.nwb", "o"])
-    finally:
-        globals()["sort_file"] = real_sort_file
-    assert code == EXIT_REFUSED, code
-    n += 3
-
-    try:
-        batch_samples(dict(PARAMS, batch_seconds=None), rate)
-    except Refused:
-        pass
-    else:
-        raise AssertionError("sort ran with no pinned batch_seconds")
-    assert batch_samples(dict(PARAMS, batch_seconds=2.0), rate) == 20_000
-    n += 2
-    return n
+        globals()["sort_file"] = planted_sort
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                assert check(), planted
+        finally:
+            globals()["sort_file"] = real_sort_file
 
 
 # ----------------------------------------------------------------------------------------------- main
@@ -647,7 +692,8 @@ def build_parser():
 def main(argv=None):
     args = build_parser().parse_args(argv)
     if args.cmd == "self-check":
-        print(f"og1_sort self-check: {self_check()} checks green; pin_hash {pin_hash()}")
+        self_check()
+        print(f"og1_sort self-check: green; pin_hash {pin_hash()}")
         return 0
     pin = {"params": PARAMS, "pin_hash": pin_hash()}
     try:
