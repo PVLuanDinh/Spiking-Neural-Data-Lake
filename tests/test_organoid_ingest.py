@@ -278,3 +278,23 @@ def test_equal_counts_but_different_spikes_are_not_duplicates(tmp_path):
         tmp_path / "o", _rows(tmp_path, [("20250101T000001", a), ("20250101T000002", b)]), PIN
     )
     assert [m["duplicate_of"] for m in man] == [None, None]
+
+
+def _refused(tmp_path, name, match, **kw):
+    p = oi.write_fixture_nwb(tmp_path / name, **kw)
+    e = oi.fixture_entry(p)
+    with pytest.raises(IngestRefused, match=match):
+        oi.ingest_file(p, e, oi.fixture_pin(e), tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
+def test_c_nan_spike_time_is_refused(tmp_path):
+    _refused(tmp_path, "nan.nwb", r"\(c\).*not finite", units=[[0.1006, float("nan")], [0.3009]])
+
+
+def test_c_infinite_spike_time_is_refused(tmp_path):
+    _refused(tmp_path, "inf.nwb", r"\(c\).*not finite", units=[[0.1006, float("inf")], [0.3009]])
+
+
+def test_c_negative_spike_time_is_refused(tmp_path):
+    _refused(tmp_path, "neg.nwb", r"\(c\).*negative \(-0\.4", units=[[-0.4, 0.5004], [0.3009]])

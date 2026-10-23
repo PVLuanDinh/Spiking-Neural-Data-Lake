@@ -16,7 +16,8 @@ GATES. Each is a refusal (`IngestRefused`, reused from `growth/h01_ingest`: it a
 `.readings`, so a refusal arrives with the evidence of every gate) and a refusal yields no artifact.
   (a) LICENSE   the pin's DANDI license passes `ingest_guard.license_ok` (deny-by-default).
   (b) BYTES     streamed sha256 and size equal the pin, BEFORE h5py opens the file.
-  (c) INDEX     `spike_times_index` non-decreasing, last entry == len(spike_times), >= 1 unit.
+  (c) INDEX     `spike_times_index` non-decreasing, last entry == len(spike_times), >= 1 unit; every
+                spike time finite and >= 0 (Amendment A4.8).
   (d) TIME UNITS  of {seconds, milliseconds, samples at 20 kHz} the declared-seconds reading puts the
                 last spike closest to the recording span the file records.
   (e') REPRODUCE THE DEPOSITORS' BINNING (Amendment A1.1 replaced the frozen (e): the papers publish no
@@ -186,7 +187,8 @@ def read_units(h5):
 
 
 def gate_index(spike_times, index):
-    """(c) At least one unit; index non-decreasing; last entry == len(spike_times)."""
+    """(c) At least one unit; index non-decreasing; last entry == len(spike_times); every spike time
+    finite and >= 0."""
     import numpy as np
 
     n = len(index)
@@ -201,6 +203,10 @@ def gate_index(spike_times, index):
             f"(c) last index {int(index[-1])} != len(spike_times) {len(spike_times)} "
             "(truncated or wrapped index)"
         )
+    if not bool(np.all(np.isfinite(spike_times))):
+        raise IngestRefused("(c) a spike time is not finite")
+    if len(spike_times) and float(spike_times.min()) < 0.0:
+        raise IngestRefused(f"(c) a spike time is negative ({float(spike_times.min()):.6g} s)")
     return n
 
 
@@ -474,7 +480,8 @@ def write_fixture_nwb(path, units=None, bins=2000, rate=1000.0, index=None, span
         if span:
             if raster is None:
                 true_idx = np.cumsum([len(u) for u in units]).astype(np.int64)
-                raster = rebuild_raster(flat, true_idx, bins, rate).astype("u1")
+                with np.errstate(invalid="ignore"):  # a NaN fixture time draws no cell
+                    raster = rebuild_raster(flat, true_idx, bins, rate).astype("u1")
             f.create_dataset("processing/curated_binning/t_spk_mat/data", data=raster)
             st = f.create_dataset("processing/curated_binning/t_spk_mat/starting_time", data=0.0)
             st.attrs["rate"] = rate
@@ -541,6 +548,18 @@ def _selfcheck():
             lambda: ingest_file(bad_c, fixture_entry(bad_c), fixture_pin(fixture_entry(bad_c)), td),
             "(c)",
         )
+        # (c) a NaN time, a negative time
+        for label, units in (
+            ("(c nan)", [[0.1006, float("nan")], [0.3009]]),
+            ("(c neg)", [[-0.4, 0.5004], [0.3009]]),
+        ):
+            bad = write_fixture_nwb(td / f"{label[3:6]}.nwb", units=units)
+            e_bad = fixture_entry(bad)
+            must_refuse(
+                label,
+                lambda b=bad, e=e_bad: ingest_file(b, e, fixture_pin(e), td),
+                "(c)",
+            )
         # (d) spike times x 1000
         bad_d = write_fixture_nwb(
             td / "d.nwb", units=[[100.0, 500.0, 1200.0], [300.0, 1900.0], [700.0]]
@@ -605,7 +624,7 @@ def _selfcheck():
             print(f"organoid_ingest self-check FAILED: {f}")
         return 1
     print(
-        "organoid_ingest self-check OK: reds (a)(b)(c)(d)(d-span)(e' x1000, column shift, flip)(pin) "
+        "organoid_ingest self-check OK: reds (a)(b)(c)(c nan, negative)(d)(d-span)(e' x1000, column shift, flip)(pin) "
         "refuse, green control converts, duplicate rule groups"
     )
     return 0
