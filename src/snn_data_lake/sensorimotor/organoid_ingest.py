@@ -19,7 +19,8 @@ GATES. Each is a refusal (`IngestRefused`, reused from `growth/h01_ingest`: it a
   (c) INDEX     `spike_times_index` non-decreasing, last entry == len(spike_times), >= 1 unit; every
                 spike time finite and >= 0 (Amendment A4.8).
   (d) TIME UNITS  of {seconds, milliseconds, samples at 20 kHz} the declared-seconds reading puts the
-                last spike closest to the recording span the file records.
+                last spike closest to the recording span the file records, and no spike lies at or
+                past that span (Amendment A4.8).
   (e') REPRODUCE THE DEPOSITORS' BINNING (Amendment A1.1 replaced the frozen (e): the papers publish no
                 per-recording unit count). The 1 ms raster `t_spk_mat` is rebuilt from the units table,
                 row = floor((t - starting_time) x rate - 0.5) (Amendment A2.1: the depositors' MATLAB 1-based
@@ -229,7 +230,8 @@ def recorded_span(h5):
 
 def gate_time_units(spike_times, duration_s):
     """(d) Of {seconds, milliseconds, samples at 20 kHz}, the declared seconds reading puts the last
-    spike STRICTLY closest to the recorded span. Returns every reading's distance."""
+    spike STRICTLY closest to the recorded span, and no spike lies at or past the span. Returns every
+    reading's distance."""
     if len(spike_times) == 0:
         raise IngestRefused("(d) no spikes: nothing to compare to the recorded span")
     last = float(spike_times.max())
@@ -239,6 +241,10 @@ def gate_time_units(spike_times, duration_s):
         raise IngestRefused(
             f"(d) last spike {last:.6g} fits {best!r}, not seconds, against span {duration_s:.6g} s "
             f"(distances {dist})"
+        )
+    if last >= duration_s:
+        raise IngestRefused(
+            f"(d) last spike {last:.6g} s is at or past the recorded span {duration_s:.6g} s"
         )
     return {"last_spike": last, "distance_s": dist}
 
@@ -569,6 +575,13 @@ def _selfcheck():
             lambda: ingest_file(bad_d, fixture_entry(bad_d), fixture_pin(fixture_entry(bad_d)), td),
             "(d)",
         )
+        # (d) spikes up to 1.9 s in a 1.0 s span
+        late = write_fixture_nwb(td / "late.nwb", units=[[0.1006, 1.9003], [0.3009]], bins=1000)
+        must_refuse(
+            "(d span end)",
+            lambda: ingest_file(late, fixture_entry(late), fixture_pin(fixture_entry(late)), td),
+            "at or past",
+        )
         # (d) no recorded span
         nospan = write_fixture_nwb(td / "n.nwb", span=False)
         must_refuse(
@@ -624,7 +637,7 @@ def _selfcheck():
             print(f"organoid_ingest self-check FAILED: {f}")
         return 1
     print(
-        "organoid_ingest self-check OK: reds (a)(b)(c)(c nan, negative)(d)(d-span)(e' x1000, column shift, flip)(pin) "
+        "organoid_ingest self-check OK: reds (a)(b)(c)(c nan, negative)(d)(d-span)(d past span)(e' x1000, column shift, flip)(pin) "
         "refuse, green control converts, duplicate rule groups"
     )
     return 0

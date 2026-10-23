@@ -298,3 +298,19 @@ def test_c_infinite_spike_time_is_refused(tmp_path):
 
 def test_c_negative_spike_time_is_refused(tmp_path):
     _refused(tmp_path, "neg.nwb", r"\(c\).*negative \(-0\.4", units=[[-0.4, 0.5004], [0.3009]])
+
+
+def test_d_spikes_past_the_recorded_span_are_refused(tmp_path):
+    _refused(
+        tmp_path,
+        "late.nwb",
+        r"\(d\).*at or past the recorded span 1 s",
+        units=[[0.1006, 1.9003], [0.3009]],
+        bins=1000,
+    )
+
+
+def test_d_a_spike_exactly_at_the_span_is_refused_and_just_inside_is_not():
+    with pytest.raises(IngestRefused, match=r"at or past"):
+        oi.gate_time_units(np.array([0.5, 2.0]), 2.0)
+    assert oi.gate_time_units(np.array([0.5, 1.999]), 2.0)["last_spike"] == 1.999
