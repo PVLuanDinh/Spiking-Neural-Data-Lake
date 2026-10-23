@@ -886,3 +886,148 @@ def test_a45_r3_uses_the_real_positions():
     a = og1.r3(ses, 20, 2, n_null=20)
     b = og1.r3(flipped, 20, 2, n_null=20)
     assert a["n_bins"] == b["n_bins"] and a["n_runs"] != b["n_runs"]
+
+
+# ------------------------------------------------------------------------------------------------
+# A4.5 SPIKE-LEVEL synthetic sessions, each with positions. The shapes are lens A's failure shapes,
+# used as a specification: every one runs the full path spikes -> session_states -> succession.
+# ------------------------------------------------------------------------------------------------
+READ_W, READ_G = 20, 2
+
+
+def read_session(ses, g=READ_G, n_null=100, w=READ_W):
+    return og1.succession(og1.session_states(ses, w, g), ses["subject"], n_null, False)
+
+
+def propagation_session(seed, propagate, duration=60.0, n_units=60):
+    """Bursts of 200 ms after a shared onset, 0.5-1.5 s of silence between; every unit fires 5
+    spikes per burst. `propagate`: unit of x-rank r fires inside its own 3.3 ms window (low x
+    first, so the low-x group fires in the first 100 ms and the high-x group in the next).
+    Otherwise the same unit fires at random times over the whole burst: same units, onsets and
+    spike counts, no spatial order."""
+    rng = np.random.default_rng(seed)
+    x = rng.permutation(n_units).astype(np.float64)  # unit index is NOT the spatial order
+    rank = np.argsort(np.argsort(x))
+    times = [[] for _ in range(n_units)]
+    t, width = 0.5, 0.2 / n_units
+    while t < duration - 0.5:
+        for u in range(n_units):
+            lo, span = (t + rank[u] * width, width) if propagate else (t, 0.2)
+            times[u].extend(lo + rng.random(5) * span)
+        t += 0.2 + 0.1 * int(rng.integers(5, 16))
+    return {
+        "subject": f"prop{seed}",
+        "session": "a",
+        "duration_s": duration,
+        "units": [np.sort(np.array(x_)) for x_ in times],
+        "x_pos": x,
+        "y_pos": rng.permutation(n_units).astype(np.float64),
+    }
+
+
+def group_session(seed, epochs, rate=80.0, per=10):
+    """Four groups of `per` units, one per (x, y) quadrant. `epochs` = [(start_s, length_s, groups),
+    ...]; the units of the listed groups fire at `rate` Hz over the epoch, everything else is
+    silent."""
+    rng = np.random.default_rng(seed)
+    duration = max(start + length for start, length, _ in epochs) + 0.1
+    times = [[] for _ in range(4 * per)]
+    for start, length, groups in epochs:
+        for g in groups:
+            for u in range(g * per, (g + 1) * per):
+                n = rng.poisson(rate * length)
+                times[u].extend(start + rng.random(n) * length)
+    g_of = np.repeat(np.arange(4), per)
+    return {
+        "subject": f"grp{seed}",
+        "session": "a",
+        "duration_s": duration,
+        "units": [np.sort(np.minimum(np.array(x), duration - 1e-6)) for x in times],
+        "x_pos": 100.0 * (g_of % 2) + np.tile(np.arange(per), 4),
+        "y_pos": 100.0 * (g_of // 2) + np.tile(np.arange(per), 4),
+    }
+
+
+def back_to_back_epochs(n_epochs, pick, dwell):
+    """`n_epochs` contiguous epochs (lengths in 100 ms ticks); `pick(i, prev)` the groups,
+    `dwell(groups)` the ticks. A pick equal to the previous one is the caller's to exclude, so runs
+    == epochs."""
+    epochs, t, prev = [], 0.0, None
+    for i in range(n_epochs):
+        groups = pick(i, prev)
+        epochs.append((t, 0.1 * dwell(groups), groups))
+        t, prev = t + epochs[-1][1], groups
+    return epochs
+
+
+def test_a45_i_planted_spatial_propagation_passes_after_long_silences():
+    res = [read_session(propagation_session(s, True)) for s in range(4)]
+    assert all(r["passed"] and r["readable"] and r["E"] > 0.5 for r in res), [r["E"] for r in res]
+
+
+def test_a45_ii_the_same_onsets_without_propagation_order_fail():
+    res = [read_session(propagation_session(s, False)) for s in range(4)]
+    assert not any(r["passed"] for r in res), [(r["readable"], r["E"]) for r in res]
+
+
+def test_a45_iii_drift_halves_with_no_succession_fail():
+    """400 back-to-back epochs: the first 200 fire a random non-empty subset of groups {0, 1}
+    (codes 1, 2, 3), the last 200 of {2, 3} (codes 4, 8, 12), random order, no repeat. The
+    change point is a block edge (B = 8). A global null passes this; the block-local null does
+    not."""
+    res = []
+    for s in range(6):
+        rng = random.Random(f"iii:{s}")
+        pools = ([(0,), (1,), (0, 1)], [(2,), (3,), (2, 3)])
+
+        def pick(i, prev, rng=rng, pools=pools):
+            return rng.choice([g for g in pools[i >= 200] if g != prev])
+
+        epochs = back_to_back_epochs(400, pick, lambda g, rng=rng: rng.choice([2, 3, 4]))
+        res.append(read_session(group_session(s, epochs), g=4))
+    assert sum(r["passed"] for r in res) <= 1, [(r["B"], r["n_runs"], r["E"]) for r in res]
+
+
+def test_a45_iv_slow_drift_with_no_succession_fails():
+    """The weights of groups {0, 1} fall from 1.3 to 0.7 over the session while those of {2, 3}
+    rise; one group per epoch, drawn independently of the last (no repeat)."""
+    res = []
+    for s in range(6):
+        rng = random.Random(f"iv:{s}")
+
+        def pick(i, prev, rng=rng):
+            drift = 0.3 * (1 - 2 * i / 500)
+            keys = [g for g in range(4) if (g,) != prev]
+            w = [1 + drift if g < 2 else 1 - drift for g in keys]
+            return (rng.choices(keys, weights=w)[0],)
+
+        epochs = back_to_back_epochs(500, pick, lambda g, rng=rng: rng.choice([2, 3, 4]))
+        res.append(read_session(group_session(s, epochs), g=4))
+    assert sum(r["passed"] for r in res) <= 1, [(r["B"], r["n_runs"], r["E"]) for r in res]
+
+
+def test_a45_v_semi_markov_dwell_with_no_succession_fails():
+    """Group 0 dwells 1-1.5 s, the others 0.2-0.3 s; the next group is drawn independently of the
+    last."""
+    res = []
+    for s in range(6):
+        rng = random.Random(f"v:{s}")
+
+        def pick(i, prev, rng=rng):
+            return (rng.choice([g for g in range(4) if (g,) != prev]),)
+
+        def dwell(groups, rng=rng):
+            return rng.choice([10, 12, 15]) if groups == (0,) else rng.choice([2, 3])
+
+        res.append(read_session(group_session(s, back_to_back_epochs(450, pick, dwell)), g=4))
+    assert sum(r["passed"] for r in res) <= 1, [(r["B"], r["n_runs"], r["E"]) for r in res]
+
+
+def test_a45_vi_pc2_passes_on_a_long_silence_session():
+    rng = random.Random("vi")
+    epochs, t = [], 0.5
+    while t < 58.0:
+        epochs.append((t, 0.2, (rng.randrange(4),)))
+        t += 0.2 + 0.1 * rng.randint(5, 12)
+    s = og1.session_states(group_session(61, epochs), READ_W, 4)
+    assert s.count(0) > 0.6 * len(s) and og1.pc2(s, n_null=100)["passed"]
