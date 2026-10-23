@@ -125,7 +125,6 @@ def firing_rate_hz(n_spikes, n_samples, rate):
 
 
 def canonical_json(value):
-    """Canonical JSON text: sorted keys, no NaN, compact separators."""
     return json.dumps(value, sort_keys=True, allow_nan=False, separators=(",", ":"))
 
 
@@ -152,8 +151,8 @@ def pin_components(params=None, script=HERE, lock=LOCK):
 
 
 def pin_hash(params=None, script=HERE, lock=LOCK):
-    """sha256 over the script, the lock and the canonical-JSON params: sha256 of the three component
-    digests (script, lock, params), each followed by a newline."""
+    """sha256 of the three `pin_components` digests (script, lock, params, in that order), each followed by
+    a newline."""
     c = pin_components(params, script, lock)
     text = "".join(c[k] + "\n" for k in ("script_sha256", "lock_sha256", "params_sha256"))
     return hashlib.sha256(text.encode("ascii")).hexdigest()
@@ -195,7 +194,7 @@ def write_handoff(out, units, per_file):
 
 def read_handoff(out):
     """(units, per_file): units as `write_handoff` took them (arrays), per_file with its FILE_FIELDS plus
-    `units`, the json copy of the per-unit floats. The npz is loaded with allow_pickle=False."""
+    `units`, the json copy of the per-unit floats."""
     out = pathlib.Path(out)
     with np.load(out / "sort.npz", allow_pickle=False) as z:
         arrays = {k: z[k] for k in z.files}
@@ -211,7 +210,7 @@ def read_handoff(out):
     return units, per_file
 
 
-# ------------------------------------------------------------------- plug-in points for og1-0b-ctl
+# ------------------------------------------------------------------- plug-in points (A8 section 5)
 
 
 def control_g3(recording, probe, pin):
@@ -392,14 +391,13 @@ def pre_gates(recording, params):
 
 
 def refuse(out, per_file, refusal):
-    """Write the refused hand-off (no units, `status: refused:<gate>`) and re-raise the refusal."""
     per_file["status"] = f"refused:{refusal.gate}"
     write_handoff(out, empty_units(), per_file)
     raise refusal
 
 
 def _device_used_mib():
-    """The device's used memory in MiB. `mem_get_info` initialises CUDA (and this process's context) first."""
+    """`mem_get_info` initialises CUDA first, so the reading includes this process's context."""
     import torch
 
     free, total = torch.cuda.mem_get_info()

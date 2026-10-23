@@ -30,8 +30,9 @@ Law: Amendment A8 (`specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`
   - `sort.json` holds:
     - `status`: `sorted`, or `refused:<gate>` with gate `pin`, `map` or `g3`;
     - `rate_hz`, `n_samples`, `motion_peak_um`, `g3`, `pin_hash`;
-    - `peak_vram_mib` and `vram_baseline_mib`: **new field**;
-    - `units`: the same floats, written through Python `json` repr, with NaN written as `NaN`.
+    - `peak_vram_mib` (A8 section 4's per-file peak VRAM) and `vram_baseline_mib` (beyond A8: the device's
+      used memory at meter entry; see `VramMeter`);
+    - `units`: `unit_id` plus the same floats, written through Python `json` repr, with NaN written as `NaN`.
   - **A refused hand-off has no units, NaN for the numeric per-file values it never computed, and `g3: null`
     when G3 never ran. `refused:pin` and `refused:map` happen before any CUDA call, so their VRAM fields are
     NaN too. Readers check `status` first.**
@@ -42,13 +43,19 @@ Law: Amendment A8 (`specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`
   - `vram_baseline_mib` = the device's used memory at entry. The first `mem_get_info` call initialises CUDA,
     so this process's context is included.
   - `peak_vram_mib` = the maximum device used memory, polled with `torch.cuda.mem_get_info` every 0.1 s during
-    G3 + KS4 + motion + analyzer, and read once more at exit.
-  - **Why a poller (iteration-2 review, verified):** Kilosort 4.1.7 calls `torch.cuda.reset_peak_memory_stats()`
+    G3 + KS4 + motion + analyzer, and read once more at a clean exit (skipped after an exception, so a sticky
+    CUDA error cannot mask the real crash). The sort venv has no NVML.
+  - `peak_vram_mib` is absolute device-wide used memory: it counts other processes and this process's CUDA
+    context. C0's batch rule (card total - 1 GB) compares against it, with the card otherwise idle under
+    `resource:gpu`. `peak - baseline` excludes the context, so it is not comparable with the smoke's nvidia-smi
+    delta below, which included it.
+  - **Why a poller:** Kilosort 4.1.7 calls `torch.cuda.reset_peak_memory_stats()`
     after every stage (`kilosort/utils.py:266`, through `log_performance(reset=True)`). So torch's
     `max_memory_reserved()` at the end covers only the last stage. Torch's counters also miss the CUDA context
     and any memory allocated outside torch.
-  - **Known ceiling:** a spike shorter than 0.1 s, between two polls, is missed. This is noted in the code.
-  - **Measured on the GPU** (polish iteration 3 smoke, under `resource:timing` #4824 and `resource:gpu` #4825):
+  - **Known ceiling:** a spike shorter than 0.1 s, between two polls, is missed. If C0's batch rule ever sits
+    within one poll's growth of the limit, the upgrade is an allocator callback.
+  - **Measured on the GPU** (a `VramMeter`-only check with no KS4 call, under `resource:timing` #4824 and `resource:gpu` #4825):
     - inside a `VramMeter` block, a 1 GiB torch tensor was allocated, freed, and then
       `reset_peak_memory_stats()` was called, mimicking KS4;
     - `baseline` = 1,165.4 MiB, `peak` = 2,227.4 MiB, so +1,062 MiB was caught;
@@ -58,28 +65,28 @@ Law: Amendment A8 (`specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`
   - `create_sorting_analyzer(seed=)`: sparsity's main channel;
   - `random_spikes`;
   - `noise_levels(random_slices_kwargs)`: the SNR denominator;
-  - the motion noise estimate, through SI's per-recording `noise_level_mad_raw` cache. `compute_motion` has no
-    seed argument (`preprocessing/motion.py:361`).
+  - the motion noise estimate, through SI's per-recording `noise_level_mad_raw` cache. `compute_motion` takes
+    no seed; it reads the cached property back (`preprocessing/motion.py:361`, `core/recording_tools.py:546`).
 
   Measured: two CPU runs of `preprocess` + `motion_peak_um` + `unit_table` on the same toy GT gave bit-identical
   `motion_peak_um`, `snr`, `x_um` and `amplitude_cutoff`. **Kilosort4's own GPU determinism is NOT claimed.** The SI
   wrapper seeds numpy and torch, but GPU kernels may still differ between runs; A8 (m)'s "first completed verdict
   binds" does not rely on it.
-- Plug-in points for og1-0b-ctl raise `NotImplementedError` today: `control_g3(recording, probe, pin)`,
-  `run_c0(out, pin)` and `run_control(out, pin)`. Each docstring states the contract, and now also NAMES the helpers
-  ctl must call, so that C0 and the control measure the instrument `sort` runs:
-  - `run_kilosort4`;
-  - `preprocess` + `motion_peak_um`;
-  - `unit_table`;
-  - the VRAM measure;
-  - plus the save-first rule for synthetic recordings, stated once in `run_kilosort4`'s docstring.
+- Plug-in points for og1-0b-ctl raise `NotImplementedError`: `control_g3(recording, probe, pin)`, `run_c0(out, pin)`
+  and `run_control(out, pin)`. Each docstring states the contract and names the helpers to call, so that C0 and the
+  control measure the instrument `sort` runs:
+  - `control_g3` sorts through `run_kilosort4` (in its own `tempfile` dir);
+  - `run_c0` uses `preprocess` + `motion_peak_um`, `run_kilosort4` with `dict(PARAMS, batch_seconds=<candidate>)`,
+    and `VramMeter`;
+  - `run_control` uses `run_kilosort4`, `unit_table`, `motion_peak_um` and `VramMeter`.
+
+  The save-first rule for synthetic recordings is stated once, in `run_kilosort4`'s docstring.
 - **The `sort` pipeline:**
   1. NWB: SpikeInterface `read_nwb_recording`, with `hdf5plugin` imported first.
   2. Pinned batch check (`pre_gates`, before any CUDA call): `refused:pin` while `batch_seconds` is None.
   3. Electrode map `channel_map()`: `recording.get_channel_locations()`, which SI builds from the electrodes
      table's `rel_x`/`rel_y` ONLY (`nwbextractors.py:885-891`). With no probe, or with `rel_z` present
-     (`has_3d_probe()`; SI would silently drop z), the file is `refused:map`. **So og1-0b-ing's (l) should require `rel_x`/`rel_y`**: x/y-only files would
-     otherwise pass (l) and be refused here.
+     (`has_3d_probe()`; SI would silently drop z), the file is `refused:map` (see hazard 4).
   4. Inside `VramMeter`: G3 (`control_g3`); a fail gives `refused:g3`.
   5. `run_sorter("kilosort4")`.
   6. Bandpass 300-4000 Hz + global median reference.
@@ -93,18 +100,16 @@ Law: Amendment A8 (`specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`
       deprecated `spike_amplitudes` fallback, which goes away in 0.106.0.
   11. ISI and FR from the pinned functions.
   12. Hand-off.
-- **Drift correction OFF**, verified in the installed sources:
-  - KS4 4.1.7 `kilosort/datashift.py:194` logs "nblocks = 0, skipping drift correction";
-  - SI 0.105.3 `sorters/external/kilosort4.py:380` sets `ops["nblocks"] = 0` when `do_correction` is False.
-
-  Both `nblocks=0` and `do_correction=False` are pinned.
+- **Drift correction OFF:** `nblocks=0` (KS4 4.1.7's switch, `kilosort/datashift.py:194`) and `do_correction=False`
+  (SI 0.105.3's wrapper, `sorters/external/kilosort4.py:380`) are both pinned, so neither layer can turn it back on.
+  The GPU smoke's KS4 log confirms it.
 - **`PARAMS["batch_seconds"]` is `None`** until the C0 addendum pins it (A8 section 5's rule over {4, 2, 1} s).
   `sort` refuses (`refused:pin`, exit 3) while it is None, so no real file can be sorted before C0.
 - **`amplitude_cutoff` on short units:** on a 20 s toy it read NaN for all 5 units, and on 60 s it read 0.0. SI
   needs enough spikes for its amplitude histogram. A NaN fails that unit only, under (i) (A8). It is disclosed so
   C0's presence-ratio and quality counts are read with it in mind.
 - **Spikes past the recording end:** `create_sorting_analyzer` wraps such a sorting in `RemoveExcessSpikesSorting`,
-  but the hand-off trains come from KS4's sorting unchanged. (d) on the main-venv side refuses them; they are not
+  but the hand-off trains come from KS4's sorting with no excess-spike removal (only sorted ascending). (d) on the main-venv side refuses them; they are not
   dropped silently here.
 
 ## The sort venv and the lock
@@ -149,16 +154,15 @@ the smoke only).
 - **Result:** exit 0. torch 2.14.1+cu130 on an RTX 5070, capability (12, 0) = sm_120. KS4 ran in 235.8 s and returned
   282 units. The KS4 log shows `kilosort.datashift INFO nblocks = 0, skipping drift correction`.
 - **Peak VRAM:**
-  - torch `max_memory_reserved` = **4,838 MiB**;
+  - torch `max_memory_reserved` = 4,838 MiB. **CORRECTION (iteration-2 review): this is NOT KS4's peak.** It covers
+    only the last stage, because KS4 resets torch's peak counters after every stage (see `VramMeter` above);
   - nvidia-smi 1 Hz peak = 6,754 MiB device-wide, against a 1,525 MiB idle baseline: **+5,229 MiB**, which
     includes the CUDA context;
   - torch `max_memory_allocated` read 41.3 MiB, which does not credibly cover KS4's peak, so it is not used.
-  - **CORRECTION (iteration-2 review):** the 4,838 MiB torch figure is NOT KS4's peak. KS4 resets torch's peak
-    counters after every stage (`kilosort/utils.py:266`), so that number covers only the last stage.
   - **The honest peak for this smoke is nvidia-smi's: 6,754 MiB device-wide, +5,229 MiB over the idle
-    baseline.** `sort_file` now measures the device-wide value directly with `VramMeter`.
-  - The smoke ran on the skeleton's script. The fold changed neither the KS4 call path nor its params, but it
-    moved the pin.
+    baseline.** `sort` records the device-wide figure through `VramMeter`.
+  - The smoke ran on the skeleton's script. Later commits changed neither the KS4 call path nor its params, but
+    they moved the pin, so the smoke is a toolchain and VRAM check, not a run under the shipped `pin_hash`.
 - **Finding:** `run_sorter("kilosort4", rec)` on an in-memory GT recording REFUSES ("This recording is not
   serializable and so can not be sorted", `basesorter.py:153`). `rec.save(format="binary")` (39.1 s here) fixes it.
   A raw NWB recording is file-backed, so `sort` is unaffected; C0 and the control are (told to og1-0b-ctl, #4799).
@@ -169,20 +173,26 @@ the smoke only).
 - **D6, P4c:** `tools/p4c_ungoverned_baseline.json` +1 for `tools/og1_sort.py` (`zones.tools` +1, `total` +1, path
   inserted in sorted order into `paths.tools`). `p4c_ratchet --assert` reds in this worktree until then (expected).
 - No `run_selfchecks.py` or `__init__.py` row from this lane: gate (f) and its reds are og1-0b-ing's.
+- **CHANGELOG (proposed Unreleased line, for the push commit; this lane does not edit CHANGELOG.md):**
+  "Add `tools/og1_sort.py`, the Stage 0b sorter: Kilosort4 4.1.7 with drift correction off, run in its own hashed
+  CPython 3.12 env (`tools/og1_sort.lock`). It writes a pinned hand-off (`sort.npz` + `sort.json`), refuses a file
+  without a pinned batch size, a 2-D map or a passing G3, and records device-wide peak VRAM."
 
 ## Hazards found (for og1-0b-ing and the integrator)
 
 1. **CRLF changes the pin. RESOLVED** by integrator ruling (2), #4789. Git warned "LF will be replaced by CRLF the
    next time Git touches it" for `tools/og1_sort.py` and `tools/og1_sort.lock`. `pin_components()` now hashes both
-   files with `b"\r\n"` replaced by `b"\n"` (`_lf_bytes`), and the self-check plants a CRLF copy and asserts an
-   equal pin. The ingest-side recompute must do the same.
-2. **The brief's env recipe imports main's package. RESOLVED** by integrator ruling (1), #4789: use
-   `PYTHONPATH=<wt>/src` with `WSLENV=...PYTHONPATH/l`. With `PYTHONPATH=$(wslpath -w <wt>/src)` and
-   `WSLENV=...PYTHONPATH/l`, `snn_data_lake` resolved to `D:\AI-project\spiking-neural-data-lake\src` (the `/l`
-   flag re-translates an already-Windows path). `PYTHONPATH=<wt>/src` with `WSLENV=PYTHONUTF8:PYTHONPATH/p`
-   resolved to the worktree. Checked with `snn_data_lake.__file__`.
+   files with `b"\r\n"` replaced by `b"\n"` (`_lf_bytes`), and the self-check plants CRLF copies of the script and
+   the lock and asserts an equal pin for each. The ingest-side recompute must do the same.
+2. **The brief's env recipe imports main's package. RESOLVED** by integrator ruling (1), #4789. With
+   `PYTHONPATH=$(wslpath -w <wt>/src)` and `WSLENV=...PYTHONPATH/l`, `snn_data_lake` resolved to
+   `D:\AI-project\spiking-neural-data-lake\src`: the `/l` flag re-translates an already-Windows path. Both
+   `PYTHONPATH=<wt>/src` with `/p` and the ruling's `PYTHONPATH=<wt>/src` with `/l` resolved to the worktree
+   (checked with `snn_data_lake.__file__`; the scored verify below used the ruling's form).
 3. **ctl changes the pin.** Any edit to `og1_sort.py` (ctl's c0/control included) moves `pin_hash()`. The control
    artifact must be produced by the final composed script.
+4. **og1-0b-ing's (l) should require `rel_x`/`rel_y`.** SI builds the map from those columns only
+   (`nwbextractors.py:885-891`), so an x/y-only file would pass (l) and then be `refused:map` by `sort`.
 
 ## Scored verify (OG1-0B-DRV)
 
