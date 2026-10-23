@@ -755,6 +755,30 @@ EXEMPT = {
     # otherwise read as work: the single import in engine/brain.py flips this region to CHARGED on
     # its own, consumer or no consumer. The import is the cheap half; the charge is the measured
     # one, and only the second is evidence.
+    "organoid_ingest": (
+        "wire",
+        "specs/022 OG1 (T118) Stage 0, DATED 2026-10-23: the DANDI 001603 organoid NWB ingest -- "
+        "five refusal gates (licence, streamed bytes, index, time units, exact depositor raster), "
+        "each with its constructed red in its own self-check (run_selfchecks), no download in CI. "
+        "NEVER on a tick: its npz artifacts are read by the Stage 1 census instrument "
+        "(instruments/og1_succession, which imports only its stream_sha256 digest helper). THE NAMED "
+        "LIVE CONSUMER IS OG1 Stage 2 -- the organoid stream entering through "
+        "sensorimotor/afferent_boundary as a declared modality row -- which opens only on a Stage 1 "
+        "PASS (evidence/og1-organoid-stream.md section 4). A wire, not 'permanent': on a Stage 1 "
+        "null the pre-registered disposition DELETES this module (P8 item 5) rather than keeping it "
+        "exempt, and on a PASS this row retires when Stage 2's afferent row reaches it.",
+    ),
+    "og1_succession": (
+        "permanent",
+        "specs/022 OG1 (T118) Stage 1 instrument, DATED 2026-10-23: the succession census -- "
+        "DP-means states, next-state mi_bits against the q95 of 200 run-length-preserving null "
+        "surrogates, transition-counted readability, the dev grid, the held-out 3-of-4 verdict, "
+        "PC1/PC2 and reds R1-R3 with the vacuous-red and union-guard rules (Amendments A2, A3). A "
+        "CI/run_selfchecks self-check on SYNTHETIC streams and a once-only --campaign on a pushed "
+        "head; it constructs no Brain and is never constructed by one, the same disposition as "
+        "attention_schema's. If Stage 2 imports its state encoding onto a live path this row goes "
+        "stale and the gate says so.",
+    ),
     "h01_ingest": (
         "wire",
         "specs/022 T062, DATED 2026-09-09: the H01 c3 synapse-graph ingest and the population it "

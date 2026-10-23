@@ -329,6 +329,8 @@ REGIONS = {
         "neuro_chip",
         "neuro_chip_stream",
         "neuronal_avalanches",
+        # specs/022 OG1 (T118) Stage 1: the succession census -- next-state mi_bits vs a run-length-preserving null, PC1/PC2, reds R1-R3; synthetic self-check, campaign once on a pushed head
+        "og1_succession",
         # the plan's seed-paired t + exact sign-flip FPR (lifted from the T063 harness, T077 2.10)
         "paired_contrast",
         # specs/022 G7 (T115) P4: T1 / T4 decision instrument (verdict rules, guard, exact-M sampler, modularity)
@@ -384,6 +386,8 @@ REGIONS = {
         "make_sensor_dataset",
         "multimodal_encoder",
         "nl_interface",
+        # specs/022 OG1 (T118) Stage 0: pinned DANDI 001603 organoid NWB -> npz behind five refusal gates (licence, bytes, index, time units, exact depositor raster); offline, never the lake
+        "organoid_ingest",
         # torch-trained tiers with a zero-dep serve/integration path (import cleanly without torch)
         "pc_cortex_serve",
         "population_encoding",
