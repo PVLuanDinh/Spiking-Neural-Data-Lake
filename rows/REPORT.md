@@ -34,14 +34,22 @@ Law: Amendment A8 (`specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`
   - **`pin_c0` never reads the sidecar** (`pin_components(c0=None)` adds no sidecar digest), so C0 runs whatever
     state the sidecar is in. For the `c0` subcommand, `main` hands `run_c0` only `params` and `pin_c0`. For
     `sort` and `control`, it reads the sidecar ONCE and computes `pin_final` from those same values.
+    `pin_final(c0=...)` takes loaded values only, and calls `load_c0()` when given none.
   - `load_c0()` raises ValueError on a malformed sidecar (keys other than exactly `C0_KEYS`), which is a crash.
     `require_c0()` refuses `c0` unless both values are floats from A8's sets:
     - `batch_seconds` in {4.0, 2.0, 1.0};
     - `drift_bound_um` in {5.0, 10.0, 20.0, 40.0}, which is `PARAMS["drift_bound_choices_um"]`. A8.5's doses are
       {0, 2.5, 5, 10, 20}, plus 40 only if all up to 20 pass, and bound - 2.5 <= 0 is CONTROL FAIL.
 
-    A JSON `true` (== 1.0), an int, a string, inf and NaN are all refused. The float-only rule also keeps one
-    spelling, so `pin_final` cannot depend on how the integrator typed the number.
+    A JSON `true` (== 1.0), an int or a string in a well-formed sidecar is `refused:c0`. A sidecar FILE that
+    is malformed (wrong keys) or carries NaN/inf is a crash: `load_c0` or `pin_final`'s canonical JSON
+    raises, which A8 section 11 counts as INSTRUMENT REFUSAL. For `sort`, `main` clears the earlier hand-off
+    BEFORE it reads the sidecar, so even that crash leaves no stale verdict. The float-only rule also keeps
+    one spelling, so `pin_final` cannot depend on how the integrator typed the number.
+  - **Self-check never compares against the live sidecar.** Every pin red is built from explicit null or
+    set values. Measured: the self-check is green with the shipped null sidecar, with `{2.0, 10.0}` and with
+    `{4.0, 40.0}` written into a copy. So writing the approved addendum cannot turn the hashed script's own
+    check red.
   - `PARAMS` stays a pure literal dict, because og1-0b-ing reads it with `ast.literal_eval`.
 - **Hand-off (A8 section 4).**
   - `sort.npz` holds:
@@ -102,9 +110,11 @@ Law: Amendment A8 (`specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`
   control measure the instrument `sort` runs:
   - `control_g3` sorts through `run_kilosort4` (in its own `tempfile` dir);
   - `run_c0` records `pin_c0` and uses `preprocess` + `motion_peak_um`,
-    `run_kilosort4(recording, folder, PARAMS, <candidate batch_seconds>)` and `VramMeter`;
+    `run_kilosort4(recording, folder, PARAMS, <candidate batch_seconds>)` and `VramMeter`. It returns
+    `vram_poll_error` with its peak: a non-null one makes the peak a lower bound, so it cannot clear a batch;
   - `run_control` records `pin_final`, refuses through `require_c0` first, and uses `run_kilosort4` with the
-    sidecar's `batch_seconds`, `unit_table`, `motion_peak_um` and `VramMeter`.
+    sidecar's `batch_seconds`, `unit_table`, `motion_peak_um` and `VramMeter` (peak VRAM with its
+    `vram_poll_error`).
 
   The save-first rule for synthetic recordings is stated once, in `run_kilosort4`'s docstring.
 - **The `sort` pipeline:**
