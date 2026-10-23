@@ -54,7 +54,7 @@ import statistics
 import sys
 import time
 from collections import Counter
-from itertools import accumulate
+from itertools import accumulate, pairwise
 from pathlib import Path
 
 import numpy as np
@@ -69,6 +69,8 @@ W_GRID_MS = (5, 10, 20, 50)  # frozen 3
 G_GRID = (2, 4)  # spatial groups per session (A4.1): x median split, then x crossed with y
 DEV = ("HO1", "HO2", "HO3", "HO4")
 HELD_OUT = ("HO5", "HO6", "HO7", "HO8")
+MAX_BLOCKS = 10  # blocks behind the block-local null (A4.4)
+RUNS_PER_BLOCK = 50
 PASS_MIN = 3  # held-out subjects (of 4, VOID ones counting against) with E > 0 for PASS
 GUARD_MAX = 1  # non-informative (VOID or unreadable) held-out subjects tolerated; more is a REFUSAL
 PC1_RUNS = 400
@@ -161,23 +163,33 @@ def runs_of(s):
     return states, lens
 
 
+def block_bounds(n_runs):
+    """A4.4: B = max(1, min(10, floor(R / 50))) contiguous blocks of near-equal run count, as the B + 1
+    boundaries of `range(R)`."""
+    b = max(1, min(MAX_BLOCKS, n_runs // RUNS_PER_BLOCK))
+    return [n_runs * i // b for i in range(b + 1)]
+
+
 # distinct-from: gesture_recognition.py, deep_stdp.py, executive_control.py -- none redraws the
 #   states of a run-state sequence under a no-self-merge constraint.
-def run_null(states, rng):
-    """C2: one surrogate run-state sequence. Each run's state is drawn from the empirical run-state
-    distribution with the previous run's state excluded (renormalized)."""
-    pop = Counter(states)
+def run_null(states, rng, bounds=None):
+    """C2 + A4.4: one surrogate run-state sequence. Each run's state is drawn from the run-state distribution
+    of its OWN block (`bounds`, default one block) with the previous surrogate run's state excluded
+    (renormalized), also across a block boundary."""
+    bounds = bounds or [0, len(states)]
     by_prev = {}
     out, prev = [], None
-    for _ in states:
-        if prev not in by_prev:
-            keys = [k for k in sorted(pop) if k != prev]
-            if not keys:
-                raise ValueError("run null needs at least two distinct run states")
-            by_prev[prev] = (keys, list(accumulate(pop[k] for k in keys)))
-        keys, cum = by_prev[prev]
-        prev = rng.choices(keys, cum_weights=cum)[0]
-        out.append(prev)
+    for blk, (a, b) in enumerate(pairwise(bounds)):
+        pop = Counter(states[a:b])
+        for _ in range(b - a):
+            if (blk, prev) not in by_prev:
+                keys = [k for k in sorted(pop) if k != prev]
+                if not keys:
+                    raise ValueError("run null needs at least two distinct run states")
+                by_prev[blk, prev] = (keys, list(accumulate(pop[k] for k in keys)))
+            keys, cum = by_prev[blk, prev]
+            prev = rng.choices(keys, cum_weights=cum)[0]
+            out.append(prev)
     return out
 
 
@@ -188,14 +200,18 @@ def _mi(s):
 def succession(s, subject, n_null=N_NULL, disclose_shuffle=True):
     """C3 + C4 on one bin-state sequence. A4.3: `E` is read on the RUN-state sequence r (consecutive equal bin
     states collapsed, so r has no self-transition and persistence is excluded by construction):
-    E = mi_bits(r[:-1], r[1:]) minus the q95 of `n_null` run-null surrogates. `E` is NOT gated by readability:
+    E = mi_bits(r[:-1], r[1:]) minus the q95 of `n_null` block-local run-null surrogates (A4.4: B blocks,
+    recorded as `B`; B = 1 leaves drift uncontrolled and is flagged `drift_uncontrolled`). `E` is NOT gated by readability:
     any consumer must test `readable` first, as `passed` does."""
     s = list(s)
     states, _ = runs_of(s)
+    bounds = block_bounds(len(states))
     pairs = len(set(zip(states[:-1], states[1:], strict=True)))
     out = {
         "n_bins": len(s),
         "n_runs": len(states),
+        "B": len(bounds) - 1,
+        "drift_uncontrolled": len(bounds) == 2,
         "n_states": len(set(s)),
         "n_pairs": pairs,
         "n_null": n_null,
@@ -210,7 +226,10 @@ def succession(s, subject, n_null=N_NULL, disclose_shuffle=True):
             "passed": False,
         }
     mi = _mi(states)
-    draws = [_mi(run_null(states, random.Random(f"og1.null:{subject}:{k}"))) for k in range(n_null)]
+    draws = [
+        _mi(run_null(states, random.Random(f"og1.null:{subject}:{k}"), bounds))
+        for k in range(n_null)
+    ]
     floor = q95(draws)
     readable = out["n_runs"] >= out["min_runs"]
     out.update(
@@ -335,7 +354,10 @@ def r1(streams, n_null=N_NULL):
 
 def r2(s, subject, n_null=N_NULL):
     """Reachable red 2: ONE extra run-null draw (index `n_null`, set aside from the q95's 200) must FAIL."""
-    draw = run_null(runs_of(s)[0], random.Random(f"og1.null:{subject}:{n_null}"))
+    states = runs_of(s)[0]
+    draw = run_null(
+        states, random.Random(f"og1.null:{subject}:{n_null}"), block_bounds(len(states))
+    )
     return _red(succession(draw, subject, n_null))
 
 

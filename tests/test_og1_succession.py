@@ -9,6 +9,7 @@ import json
 import random
 import shutil
 from collections import Counter
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -338,7 +339,7 @@ def test_r2_fails_on_a_strongly_ordered_stream_where_the_stream_itself_passes():
         # a mutant r2 that scored `s` itself would not fail: the stream passes on its own
         assert og1.succession(s, sub, 50, disclose_shuffle=False)["passed"]
         res = og1.r2(s, sub, 50)
-        draw = og1.run_null(st, random.Random(f"og1.null:{sub}:50"))
+        draw = og1.run_null(st, random.Random(f"og1.null:{sub}:50"), og1.block_bounds(len(st)))
         assert res["mi"] == pytest.approx(og1._mi(draw))
         failed += res["failed"]
         for k in range(50):  # the set-aside index is not one of the draws behind the q95
@@ -707,7 +708,10 @@ def test_a43_e_is_read_on_run_transitions_minus_the_q95_of_run_null_surrogates()
     r, _ = og1.runs_of(s)
     res = og1.succession(s, "a43", 40, disclose_shuffle=False)
     draws = [
-        mi_of_transitions(og1.run_null(r, random.Random(f"og1.null:a43:{k}"))) for k in range(40)
+        mi_of_transitions(
+            og1.run_null(r, random.Random(f"og1.null:a43:{k}"), og1.block_bounds(len(r)))
+        )
+        for k in range(40)
     ]
     assert res["mi"] == pytest.approx(mi_of_transitions(r))
     assert res["null_q95"] == pytest.approx(q95(draws))
@@ -744,3 +748,71 @@ def test_a43_a_burst_cycle_between_long_silences_passes_at_run_level():
         for i in range(10)
     ]
     assert all(passed), passed
+
+
+@pytest.mark.parametrize(
+    "n_runs, blocks",
+    [(0, 1), (49, 1), (99, 1), (100, 2), (149, 2), (500, 10), (5000, 10), (123456, 10)],
+)
+def test_a44_the_block_count_is_floor_r_over_50_between_1_and_10(n_runs, blocks):
+    bounds = og1.block_bounds(n_runs)
+    assert len(bounds) - 1 == blocks and bounds[0] == 0 and bounds[-1] == n_runs
+
+
+def test_a44_blocks_are_contiguous_and_of_near_equal_run_count():
+    for n_runs in (100, 237, 499, 777):
+        bounds = og1.block_bounds(n_runs)
+        sizes = [b - a for a, b in pairwise(bounds)]
+        assert sum(sizes) == n_runs and max(sizes) - min(sizes) <= 1 and min(sizes) >= 50
+
+
+def halves_stream(rng, n_runs=800):
+    """Lens A's drift: the first half draws run states from {0..3}, the second from {4..7}."""
+    s, prev = [], None
+    for i in range(n_runs):
+        pool = range(4) if i < n_runs // 2 else range(4, 8)
+        prev = rng.choice([k for k in pool if k != prev])
+        s += [prev] * rng.choice([3, 5, 8])
+    return s
+
+
+def test_a44_each_surrogate_run_is_drawn_from_its_own_blocks_run_state_distribution():
+    st, _ = og1.runs_of(halves_stream(random.Random(31)))
+    bounds = og1.block_bounds(len(st))
+    assert len(bounds) - 1 == 10
+    for k in range(10):
+        sur = og1.run_null(st, random.Random(f"a44:{k}"), bounds)
+        assert run_null_invariants(st, sur)
+        for a, b in pairwise(bounds):
+            assert set(sur[a:b]) <= set(st[a:b])
+        assert not set(sur[:400]) & {4, 5, 6, 7} and not set(sur[400:]) & {0, 1, 2, 3}
+    one = og1.run_null(
+        st, random.Random("a44:global")
+    )  # the red: one global block mixes the halves
+    assert set(one[:400]) & {4, 5, 6, 7} and set(one[400:]) & {0, 1, 2, 3}
+
+
+def test_a44_the_previous_state_is_excluded_across_a_block_boundary():
+    st = [0, 1] * 25 + [1, 0] * 25  # two blocks over the same two states: the boundary is 1 | 1
+    bounds = og1.block_bounds(len(st))
+    assert len(bounds) - 1 == 2
+    for k in range(40):
+        sur = og1.run_null(st, random.Random(f"a44b:{k}"), bounds)
+        assert all(a != b for a, b in zip(sur[:-1], sur[1:], strict=True))
+
+
+def test_a44_drift_halves_with_no_succession_fail_the_block_local_null():
+    """A global null passes this stream 20 of 20 (lens A); each half's own distribution does not."""
+    passed = [
+        og1.succession(halves_stream(random.Random(f"a44h:{i}")), f"a44h:{i}", 100, False)["passed"]
+        for i in range(10)
+    ]
+    assert sum(passed) <= 2, passed
+
+
+def test_a44_b_is_recorded_per_session_and_b_equal_1_is_flagged():
+    short = og1.succession(markov_runs(random.Random(41), n_runs=60, n_states=3), "a44s", 20)
+    long_ = og1.succession(markov_runs(random.Random(42), n_runs=600, n_states=3), "a44l", 20)
+    assert short["B"] == 1 and short["drift_uncontrolled"] is True
+    assert long_["B"] == 10 and long_["drift_uncontrolled"] is False
+    assert long_["n_runs"] == 600
