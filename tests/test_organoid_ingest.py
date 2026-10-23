@@ -257,7 +257,10 @@ def test_duplicates_identical_arrays_keep_the_lexicographically_first(tmp_path):
         ("20250101T000009", "20250101T000001"),
     ]
     saved = json.loads((tmp_path / "o" / "og1_sessions.json").read_text(encoding="utf-8"))
-    keys = "npz subject session split source_sha256 units duration_s duplicate_of".split()
+    keys = (
+        "npz subject session split source_sha256 units duration_s duplicate_of "
+        "dup_timestamps out_of_order"
+    ).split()
     assert set(saved[0]) == set(keys)
     assert saved[0]["split"] == "dev" and saved[0]["units"] == 3
 
@@ -365,3 +368,20 @@ def test_positions_are_the_units_table_values_in_nwb_order(tmp_path):
     oi.ingest_file(p, e, oi.fixture_pin(e), tmp_path / "out")
     with np.load(tmp_path / "out" / oi.artifact_name(e), allow_pickle=False) as z:
         assert list(z["x_pos"]) == [700.5, 122.0, 3798.0] and list(z["y_pos"]) == [0.0, 50.0, 100.0]
+
+
+def test_order_counts_skip_the_unit_boundary():
+    st = np.array([1.0, 1.0, 0.5, 2.0, 0.1])  # unit 0 = first four, unit 1 = [0.1]
+    assert oi.order_counts(st, np.array([4, 5])) == (1, 1)
+    assert oi.order_counts(np.array([5.0, 1.0]), np.array([1, 2])) == (0, 0)
+    assert oi.order_counts(np.array([1.0]), np.array([1])) == (0, 0)
+
+
+def test_manifest_records_planted_duplicates_and_out_of_order(tmp_path):
+    planted = [[0.1006, 0.1006, 0.7002, 0.5004], [0.3009, 1.9003]]
+    clean = oi._FIXTURE_UNITS
+    rows = _rows(tmp_path, [("20250101T000001", planted), ("20250101T000002", clean)])
+    man = oi.session_manifest(tmp_path / "o", rows, PIN)
+    assert [(m["dup_timestamps"], m["out_of_order"]) for m in man] == [(1, 1), (0, 0)]
+    saved = json.loads((tmp_path / "o" / "og1_sessions.json").read_text(encoding="utf-8"))
+    assert [(m["dup_timestamps"], m["out_of_order"]) for m in saved] == [(1, 1), (0, 0)]

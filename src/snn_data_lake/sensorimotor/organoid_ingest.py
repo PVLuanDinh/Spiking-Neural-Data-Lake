@@ -31,7 +31,9 @@ GATES. Each is a refusal (`IngestRefused`, reused from `growth/h01_ingest`: it a
                 is tuned.
 DUPLICATES (A1.2). Within a subject, files whose decoded `spike_times` and `spike_times_index` are exactly
 equal are duplicates; the lexicographically first session id is kept. `session_manifest` writes
-`og1_sessions.json` (npz, subject, session, split, source_sha256, units, duration_s, duplicate_of).
+`og1_sessions.json` (npz, subject, session, split, source_sha256, units, duration_s, duplicate_of,
+dup_timestamps, out_of_order); the last two count, per file, the within-unit equal-timestamp pairs and
+the within-unit decreasing steps (disclosed, never a refusal).
 
 THE RECORDED SPAN. These files carry no `obs_intervals` and no devices. What they record is a binned
 raster, `processing/curated_binning/t_spk_mat` (time_bins x units, `starting_time.rate` = 1000 Hz);
@@ -205,6 +207,20 @@ def read_positions(h5, n_units):
             raise IngestRefused(f"(c) {key} holds a non-finite value")
         out.append(v)
     return out[0], out[1]
+
+
+def order_counts(spike_times, index):
+    """`(dup_timestamps, out_of_order)`: within-unit consecutive equal steps and decreasing steps. The
+    step across a unit boundary is not a within-unit step."""
+    import numpy as np
+
+    if len(spike_times) < 2:
+        return 0, 0
+    d = np.diff(spike_times)
+    keep = np.ones(len(d), dtype=bool)
+    edges = np.asarray(index[:-1], dtype=np.int64)
+    keep[edges[(edges > 0) & (edges < len(spike_times))] - 1] = False
+    return int(np.count_nonzero((d == 0) & keep)), int(np.count_nonzero((d < 0) & keep))
 
 
 def gate_index(spike_times, index):
@@ -459,6 +475,7 @@ def session_manifest(out_dir, rows, pin=None):
         with np.load(out_dir / r["artifact"], allow_pickle=False) as z:
             st, ix = z["spike_times"], z["spike_times_index"]
             session = str(z["session"])
+        dups, ooo = order_counts(st, ix)
         dup = None
         for k_session, k_st, k_ix in kept.setdefault(r["subject"], []):
             if np.array_equal(st, k_st) and np.array_equal(ix, k_ix):
@@ -476,6 +493,8 @@ def session_manifest(out_dir, rows, pin=None):
                 "units": r["n_units"],
                 "duration_s": r["duration_s"],
                 "duplicate_of": dup,
+                "dup_timestamps": dups,
+                "out_of_order": ooo,
             }
         )
     (out_dir / "og1_sessions.json").write_text(
@@ -669,6 +688,8 @@ def _selfcheck():
         )
         if [m["duplicate_of"] for m in man] != [None, "20250101T000001", None]:
             failures.append(f"duplicates: wrong grouping {[m['duplicate_of'] for m in man]}")
+        if order_counts(np.array([1.0, 1.0, 0.5, 2.0, 0.1]), np.array([4, 5])) != (1, 1):
+            failures.append("order_counts: wrong count on a planted unit")
         # pin != freeze
         freeze = [{"path": entry["path"], "MB": entry["size"] / 1e6, "sha": "0" * 64}]
         must_refuse("pin", lambda: check_pin_against_freeze(pin, freeze), "pin != freeze")
