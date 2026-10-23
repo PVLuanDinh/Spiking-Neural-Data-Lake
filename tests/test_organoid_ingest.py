@@ -32,7 +32,7 @@ def test_green_control_converts_and_round_trips(good, tmp_path):
         assert float(z["duration_s"]) == 2.0 and z["duration_s"].ndim == 0
         assert str(z["subject"]) == "HO1" and str(z["session"]) == "20250101T000000"
         assert str(z["source_sha256"]) == e["sha256"]
-    assert r["devices"] == "none recorded in the file" and r["gate_e"] == oi.GATE_E
+    assert r["devices"] == "none recorded in the file" and r["e_reproduce"]["mismatch_cells"] == 0
 
 
 def test_a_license_empty_is_refused():
@@ -159,3 +159,107 @@ def test_pin_equals_the_real_freeze_census():
 
 def test_selfcheck_passes():
     assert oi._selfcheck() == 0
+
+
+def _true(units=oi._FIXTURE_UNITS, bins=2000):
+    fl = np.array([t for u in units for t in u])
+    ix = np.cumsum([len(u) for u in units])
+    return fl, ix, oi.rebuild_raster(fl, ix, bins, 1000.0).astype("u1")
+
+
+def test_e_exact_reproduction_and_extremum_agreements():
+    fl, ix, r = _true()
+    out = oi.gate_reproduce(fl, ix, r, 0.0, 1000.0)
+    a = out["agreement"]
+    assert a["floor"] == 1.0 and out["mismatch_cells"] == 0
+    assert a["round"] < 1.0 and a["shift_plus1"] < 1.0 and a["shift_minus1"] < 1.0
+
+
+def test_e_times_x1000_is_refused():
+    fl, ix, r = _true()
+    with pytest.raises(IngestRefused, match=r"\(e'\) rebuilt raster != stored"):
+        oi.gate_reproduce(fl * 1000, ix, r, 0.0, 1000.0)
+
+
+def test_e_unit_index_off_by_one_is_refused():
+    fl, ix, r = _true()
+    with pytest.raises(IngestRefused, match=r"\(e'\)"):
+        oi.gate_reproduce(fl, ix, np.roll(r, 1, axis=1), 0.0, 1000.0)
+
+
+def test_e_single_bin_flip_is_refused_and_reports_the_cell():
+    fl, ix, r = _true()
+    r[777, 1] ^= 1
+    with pytest.raises(IngestRefused, match=r"\(777, 1\)") as ei:
+        oi.gate_reproduce(fl, ix, r, 0.0, 1000.0)
+    assert ei.value.readings["mismatch_cells"] == 1 and ei.value.readings["mismatch_fraction"] > 0
+
+
+def test_e_round_convention_stored_raster_is_refused():
+    fl, ix, _ = _true()
+    rnd = oi.rebuild_raster(fl, ix, 2000, 1000.0, 0.0, "round").astype("u1")
+    with pytest.raises(IngestRefused, match=r"\(e'\)"):
+        oi.gate_reproduce(fl, ix, rnd, 0.0, 1000.0)
+
+
+def test_e_extremum_rule_refuses_when_the_data_cannot_tell_floor_from_round():
+    ints = [[0.100, 0.500], [0.300], [0.700]]  # exact ms values: floor == round
+    fl, ix, r = _true(ints)
+    with pytest.raises(IngestRefused, match=r"not decided by the data"):
+        oi.gate_reproduce(fl, ix, r, 0.0, 1000.0)
+
+
+def test_e_through_ingest_file_refuses_a_flipped_stored_raster(tmp_path):
+    _, _, r = _true()
+    r[1, 0] ^= 1
+    p = oi.write_fixture_nwb(tmp_path / "f.nwb", raster=r)
+    e = oi.fixture_entry(p)
+    with pytest.raises(IngestRefused, match=r"\(e'\)") as ei:
+        oi.ingest_file(p, e, oi.fixture_pin(e), tmp_path / "out")
+    assert not (tmp_path / "out").exists() and ei.value.readings["n_units"] == 3
+
+
+def _rows(tmp_path, specs):
+    rows = []
+    for sess, units in specs:
+        q = oi.write_fixture_nwb(tmp_path / f"{sess}.nwb", units=units)
+        e = oi.fixture_entry(q, name=f"sub-HO1/sub-HO1_ses-{sess}.nwb")
+        rows.append({"outcome": "ok", **oi.ingest_file(q, e, oi.fixture_pin(e), tmp_path / "o")})
+    return rows
+
+
+PIN = {"assets": [{"subject": "HO1", "split": "dev"}]}
+
+
+def test_duplicates_identical_arrays_keep_the_lexicographically_first(tmp_path):
+    u = oi._FIXTURE_UNITS
+    rows = _rows(tmp_path, [("20250101T000009", u), ("20250101T000001", u)])
+    man = oi.session_manifest(tmp_path / "o", rows, PIN)
+    assert [(m["session"], m["duplicate_of"]) for m in man] == [
+        ("20250101T000001", None),
+        ("20250101T000009", "20250101T000001"),
+    ]
+    saved = json.loads((tmp_path / "o" / "og1_sessions.json").read_text(encoding="utf-8"))
+    keys = "npz subject session split source_sha256 units duration_s duplicate_of".split()
+    assert set(saved[0]) == set(keys)
+    assert saved[0]["split"] == "dev" and saved[0]["units"] == 3
+
+
+def test_one_spike_moved_by_1e9_is_not_a_duplicate(tmp_path):
+    u = oi._FIXTURE_UNITS
+    moved = [
+        [t + (1e-9 if (i, j) == (0, 0) else 0.0) for j, t in enumerate(v)] for i, v in enumerate(u)
+    ]
+    man = oi.session_manifest(
+        tmp_path / "o", _rows(tmp_path, [("20250101T000001", u), ("20250101T000002", moved)]), PIN
+    )
+    assert [m["duplicate_of"] for m in man] == [None, None]
+
+
+def test_equal_counts_but_different_spikes_are_not_duplicates(tmp_path):
+    a = [[0.1006, 0.5004], [0.3009]]
+    b = [[0.2006, 0.6004], [0.4009]]
+    man = oi.session_manifest(
+        tmp_path / "o", _rows(tmp_path, [("20250101T000001", a), ("20250101T000002", b)]), PIN
+    )
+    assert [m["duplicate_of"] for m in man] == [None, None]

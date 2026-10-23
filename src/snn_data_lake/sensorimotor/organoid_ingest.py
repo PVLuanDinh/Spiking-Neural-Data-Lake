@@ -19,9 +19,15 @@ GATES. Each is a refusal (`IngestRefused`, reused from `growth/h01_ingest`: it a
   (c) INDEX     `spike_times_index` non-decreasing, last entry == len(spike_times), >= 1 unit.
   (d) TIME UNITS  of {seconds, milliseconds, samples at 20 kHz} the declared-seconds reading puts the
                 last spike closest to the recording span the file records.
-  (e) REPRODUCE  NOT BUILT. The papers publish no per-recording unit count (see rows/og1-ingest-REPORT.md),
-                so the frozen amendment rule applies: a dated pre-data amendment replaces (e). It is
-                reported as `GATE_E`, never silently skipped.
+  (e') REPRODUCE THE DEPOSITORS' BINNING (Amendment A1.1 replaced the frozen (e): the papers publish no
+                per-recording unit count). The 1 ms raster `t_spk_mat` is rebuilt from the units table,
+                bin = floor((t - starting_time) x rate), columns in units-table order, and must equal the
+                stored one cell for cell. Extremum rule: the round convention and a one-column unit-order
+                shift must agree strictly less. A mismatch is refused with its fraction and cells; nothing
+                is tuned.
+DUPLICATES (A1.2). Within a subject, files whose decoded `spike_times` and `spike_times_index` are exactly
+equal are duplicates; the lexicographically first session id is kept. `session_manifest` writes
+`og1_sessions.json` (npz, subject, session, split, source_sha256, units, duration_s, duplicate_of).
 
 THE RECORDED SPAN. These files carry no `obs_intervals` and no devices. What they record is a binned
 raster, `processing/curated_binning/t_spk_mat` (time_bins x units, `starting_time.rate` = 1000 Hz);
@@ -32,7 +38,8 @@ with `allow_pickle=False`: spike_times f8 (seconds, all units in NWB order), spi
 cumulative END index), duration_s f8 0-d, subject / session / source_sha256 0-d unicode.
 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.sensorimotor.organoid_ingest            # self-check
-  ... organoid_ingest --convert <data dir>   # gates + npz for the 24 pinned files (data dir/nwb -> data dir)
+  ... organoid_ingest --convert <data dir>   # gates + npz for the 24 pinned files (data dir/nwb -> data
+                                           # dir) + og1_sessions.json (duplicate grouping)
 """
 
 from __future__ import annotations
@@ -55,9 +62,6 @@ ATTRIBUTION = (
     "doi:10.1038/s42003-025-08632-5 (HO5-HO8); analysis paper van der Molen et al. 2025 Nat "
     "Neurosci doi:10.1038/s41593-025-02111-0."
 )
-
-#: Gate (e) is not built; the record says so instead of omitting the key.
-GATE_E = "NOT BUILT: no published per-recording unit count; awaits the dated pre-data amendment"
 
 #: The three readings of a spike-time unit gate (d) tells apart: multiplier to seconds.
 TIME_READINGS = {"seconds": 1.0, "milliseconds": 1e-3, "samples_20khz": 1.0 / 20000.0}
@@ -232,6 +236,67 @@ def gate_time_units(spike_times, duration_s):
     return {"last_spike": last, "distance_s": dist}
 
 
+def rebuild_raster(spikes, index, n_bins, rate, t0=0.0, mode="floor"):
+    """The depositors' binary raster rebuilt from the units table: bool (n_bins, n_units), cell 1 iff
+    the unit has >= 1 spike in the bin. `mode` "floor" is the declared convention
+    (bin = floor((t - t0) x rate)); "round" is the alternative the extremum rule tests against.
+    Spikes that land outside [0, n_bins) are not drawn."""
+    import numpy as np
+
+    n_units = len(index)
+    unit = np.repeat(np.arange(n_units), np.diff(np.concatenate([[0], index])))
+    x = (spikes - t0) * rate
+    b = (np.floor(x) if mode == "floor" else np.rint(x)).astype(np.int64)
+    keep = (b >= 0) & (b < n_bins)
+    out = np.zeros((n_bins, n_units), dtype=bool)
+    out[b[keep], unit[keep]] = True
+    return out
+
+
+def gate_reproduce(spikes, index, stored, t0, rate, max_cells=10):
+    """(e') The stored raster equals the rebuilt one EXACTLY, and the round convention and a one-column
+    unit-order shift (either way) agree strictly less. Returns every agreement; refuses otherwise."""
+    import numpy as np
+
+    n_bins, n_cols = stored.shape
+    if n_cols != len(index):
+        raise IngestRefused(
+            f"(e') raster has {n_cols} columns but the units table has {len(index)}"
+        )
+    stored = stored != 0
+    declared = rebuild_raster(spikes, index, n_bins, rate, t0, "floor")
+
+    def frac(a):
+        return 1.0 - float(np.count_nonzero(a != stored)) / stored.size
+
+    bad = np.argwhere(declared != stored)
+    agree = {
+        "floor": frac(declared),
+        "round": frac(rebuild_raster(spikes, index, n_bins, rate, t0, "round")),
+        "shift_plus1": frac(np.roll(declared, 1, axis=1)),
+        "shift_minus1": frac(np.roll(declared, -1, axis=1)),
+    }
+    readings = {
+        "agreement": agree,
+        "mismatch_cells": int(len(bad)),
+        "mismatch_fraction": 1.0 - agree["floor"],
+    }
+    if len(bad):
+        raise IngestRefused(
+            f"(e') rebuilt raster != stored in {len(bad)} of {stored.size} cells "
+            f"(fraction {readings['mismatch_fraction']:.3g}); first (bin, col): "
+            f"{[tuple(int(v) for v in c) for c in bad[:max_cells]]}",
+            readings,
+        )
+    worse = [k for k in ("round", "shift_plus1", "shift_minus1") if not agree[k] < agree["floor"]]
+    if worse:
+        raise IngestRefused(
+            f"(e') the convention is not decided by the data: {worse} agree as well as floor ({agree})",
+            readings,
+        )
+    return readings
+
+
 def device_strings(h5):
     """Every device-like string the file carries (`general/devices`, `general/extracellular_ephys`).
     The freeze records the HO5-HO8 device as 'MaxTwo, secondhand'; a mismatch is disclosed here,
@@ -253,7 +318,7 @@ def ingest_file(path, entry, pin, out_dir=None):
     A refusal raises `IngestRefused` carrying the readings gathered so far; nothing is written."""
     import numpy as np
 
-    readings = {"file": entry["path"], "subject": entry["subject"], "gate_e": GATE_E}
+    readings = {"file": entry["path"], "subject": entry["subject"]}
     try:
         readings["a_license"] = gate_license(pin)
         readings["source_sha256"] = gate_bytes(path, entry)
@@ -264,6 +329,9 @@ def ingest_file(path, entry, pin, out_dir=None):
             dur, where, t0, rate = recorded_span(h5)
             readings.update(duration_s=dur, span_from=where, span_start_s=t0, span_rate_hz=rate)
             readings["d_time_units"] = gate_time_units(spikes, dur)
+            readings["e_reproduce"] = gate_reproduce(
+                spikes, index, np.asarray(h5[where + "/data"][()]), t0, rate
+            )
             readings["devices"] = device_strings(h5) or "none recorded in the file"
             readings["institution"] = _text(h5, "general/institution")
         finally:
@@ -314,15 +382,63 @@ def convert_all(data_dir, pin=None, only=None):
     return rows
 
 
+def session_manifest(out_dir, rows, pin=None):
+    """A1.2: `og1_sessions.json` beside the npz. Per subject, sessions sorted by id; a file whose
+    decoded arrays equal a kept file's is a duplicate of it (`duplicate_of` = that kept session id).
+    Counts that agree with different arrays stay DISTINCT. Only files that converted are listed."""
+    import numpy as np
+
+    pin = pin or load_pin()
+    split = {a["subject"]: a["split"] for a in pin["assets"]}
+    out_dir = Path(out_dir)
+    ok = sorted(
+        (r for r in rows if r["outcome"] == "ok"), key=lambda r: (r["subject"], r["artifact"])
+    )
+    kept = {}
+    manifest = []
+    for r in ok:
+        with np.load(out_dir / r["artifact"], allow_pickle=False) as z:
+            st, ix = z["spike_times"], z["spike_times_index"]
+            session = str(z["session"])
+        dup = None
+        for k_session, k_st, k_ix in kept.setdefault(r["subject"], []):
+            if np.array_equal(st, k_st) and np.array_equal(ix, k_ix):
+                dup = k_session
+                break
+        if dup is None:
+            kept[r["subject"]].append((session, st, ix))
+        manifest.append(
+            {
+                "npz": r["artifact"],
+                "subject": r["subject"],
+                "session": session,
+                "split": split[r["subject"]],
+                "source_sha256": r["source_sha256"],
+                "units": r["n_units"],
+                "duration_s": r["duration_s"],
+                "duplicate_of": dup,
+            }
+        )
+    (out_dir / "og1_sessions.json").write_text(
+        json.dumps(manifest, indent=1) + "\n", encoding="utf-8"
+    )
+    return manifest
+
+
 # =============================================================================================
 # Synthetic fixtures (shared with tests/test_organoid_ingest.py) and the self-check
 # =============================================================================================
-def write_fixture_nwb(path, units=None, bins=2000, rate=1000.0, index=None, span=True):
-    """A small NWB-shaped HDF5 file. `units` = list of per-unit spike-time lists (seconds)."""
+#: The default fixture units: sub-ms fractions so floor and round bins differ.
+_FIXTURE_UNITS = [[0.1006, 0.5004, 1.2007], [0.3009, 1.9003], [0.7002]]
+
+
+def write_fixture_nwb(path, units=None, bins=2000, rate=1000.0, index=None, span=True, raster=None):
+    """A small NWB-shaped HDF5 file. `units` = list of per-unit spike-time lists (seconds). The stored
+    raster is the declared-convention rebuild of the TRUE units unless `raster` is given."""
     import h5py
     import numpy as np
 
-    units = units if units is not None else [[0.1, 0.5, 1.2], [0.3, 1.9], [0.7]]
+    units = units if units is not None else _FIXTURE_UNITS
     flat = np.array([t for u in units for t in u], dtype=np.float64)
     idx = (
         np.cumsum([len(u) for u in units]).astype(np.int64) if index is None else np.asarray(index)
@@ -332,9 +448,10 @@ def write_fixture_nwb(path, units=None, bins=2000, rate=1000.0, index=None, span
         f.create_dataset("units/spike_times_index", data=idx)
         f.create_dataset("general/institution", data=np.bytes_("Fixture University"))
         if span:
-            f.create_dataset(
-                "processing/curated_binning/t_spk_mat/data", data=np.zeros((bins, len(idx)), "u1")
-            )
+            if raster is None:
+                true_idx = np.cumsum([len(u) for u in units]).astype(np.int64)
+                raster = rebuild_raster(flat, true_idx, bins, rate).astype("u1")
+            f.create_dataset("processing/curated_binning/t_spk_mat/data", data=raster)
             st = f.create_dataset("processing/curated_binning/t_spk_mat/starting_time", data=0.0)
             st.attrs["rate"] = rate
     return Path(path)
@@ -418,6 +535,42 @@ def _selfcheck():
             ),
             "(d)",
         )
+        # (e') times x 1000 against the true raster; unit-index off-by-one; one planted bin flip
+        fl = np.array([t for u in _FIXTURE_UNITS for t in u])
+        ix = np.cumsum([len(u) for u in _FIXTURE_UNITS])
+        true_r = rebuild_raster(fl, ix, 2000, 1000.0).astype("u1")
+        must_refuse(
+            "(e' x1000)", lambda: gate_reproduce(fl * 1000, ix, true_r, 0.0, 1000.0), "(e')"
+        )
+        must_refuse(
+            "(e' col)",
+            lambda: gate_reproduce(fl, ix, np.roll(true_r, 1, axis=1), 0.0, 1000.0),
+            "(e')",
+        )
+        flip = true_r.copy()
+        flip[777, 1] ^= 1
+        must_refuse("(e' flip)", lambda: gate_reproduce(fl, ix, flip, 0.0, 1000.0), "(777, 1)")
+        # duplicates: identical arrays -> duplicate; one spike moved by 1e-9 -> distinct
+        dup_rows = []
+        for sess, units in (
+            ("20250101T000001", _FIXTURE_UNITS),
+            ("20250101T000002", _FIXTURE_UNITS),
+            (
+                "20250101T000003",
+                [
+                    [t + 1e-9 if (i, j) == (0, 0) else t for j, t in enumerate(u)]
+                    for i, u in enumerate(_FIXTURE_UNITS)
+                ],
+            ),
+        ):
+            q = write_fixture_nwb(td / f"{sess}.nwb", units=units)
+            e2 = fixture_entry(q, name=f"sub-HO1/sub-HO1_ses-{sess}.nwb")
+            dup_rows.append({"outcome": "ok", **ingest_file(q, e2, fixture_pin(e2), td / "dup")})
+        man = session_manifest(
+            td / "dup", dup_rows, {"assets": [{"subject": "HO1", "split": "dev"}]}
+        )
+        if [m["duplicate_of"] for m in man] != [None, "20250101T000001", None]:
+            failures.append(f"duplicates: wrong grouping {[m['duplicate_of'] for m in man]}")
         # pin != freeze
         freeze = [{"path": entry["path"], "MB": entry["size"] / 1e6, "sha": "0" * 64}]
         must_refuse("pin", lambda: check_pin_against_freeze(pin, freeze), "pin != freeze")
@@ -428,8 +581,8 @@ def _selfcheck():
             print(f"organoid_ingest self-check FAILED: {f}")
         return 1
     print(
-        "organoid_ingest self-check OK: reds (a)(b)(c)(d)(d-span)(pin) refuse, green control converts; (e) "
-        + GATE_E
+        "organoid_ingest self-check OK: reds (a)(b)(c)(d)(d-span)(e' x1000, column shift, flip)(pin) "
+        "refuse, green control converts, duplicate rule groups"
     )
     return 0
 
@@ -438,6 +591,7 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["--convert"] and len(argv) == 2:
         rows = convert_all(argv[1])
+        session_manifest(argv[1], rows)
         print(json.dumps(rows, indent=1, default=str))
         return 0 if all(r["outcome"] == "ok" for r in rows) else 1
     return _selfcheck()

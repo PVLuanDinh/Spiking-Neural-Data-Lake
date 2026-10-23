@@ -148,3 +148,64 @@ control on synthetic HDF5, no download: rc 0. `--convert <data dir>` is the real
 - CHANGELOG paragraph: "Added `sensorimotor/organoid_ingest` (OG1 Stage 0): pinned DANDI 001603 spike-sorted
   NWB files (`tools/og1_dandi_pin.json`, 24 files, CC-BY-4.0) pass licence, byte, index and time-unit refusal
   gates before an npz is written; gate (e) awaits a pre-data amendment."
+
+---
+# ROUND 2 (Amendment A1, 5816663c) -- result: (e') FAILS ON ALL 24 REAL FILES; STOP, request to og1-int
+
+Hold lifted (`ended.txt` present 02:28). My real-file conversion at ~01:35-01:38 ran inside the hold
+(I had not re-read the board after claiming); disclosed on the board (#4433), as the integrator did (#4429).
+
+## R2.1 Gate (e') -- built exactly as A1.1, reds green, real files red
+Code: `rebuild_raster`, `gate_reproduce` (floor convention, exact equality, extremum rule against round and
+a one-column shift either way, refusal reports fraction + first 10 (bin, col) cells and every agreement).
+Reds (tests, mutation-free): times x1000, unit-index off-by-one (`np.roll` of columns), planted single-bin
+flip at (777, 1) -> refusal names `(777, 1)`; plus a round-convention raster, a data set where floor ==
+round (extremum rule refuses: "not decided by the data"), and an `ingest_file` refusal that writes nothing.
+Tests: `pytest tests/test_organoid_ingest.py` 25 passed rc 0; self-check rc 0.
+
+**Real files, `--convert` (gates a-d pass, (e') refuses ALL 24):**
+mismatch fraction 0.0004-0.0008 of cells (HO1 31940 / 23,580,000 = 0.00135; HO2 0.00050-0.00081; HO3
+0.00042-0.00071; HO4 0.00057; HO5 85293 / 184,805,544 = 0.00046; HO6 0.00070; HO7 0.00081; HO8 0.00081).
+Nothing was adjusted. Diagnostics (read-only, not used to change the gate):
+- Stored and rebuilt rasters have almost the same number of ones (HO1 31752 vs 31752 of 31756 spikes; HO5
+  84998 vs 84999 of 85100) but the mismatches split equally into stored-only / rebuilt-only cells
+  (HO1 15970 / 15970; HO4 6273 / 6270; HO5 42646 / 42647; HO7 7295 / 7295): about half of all ones sit in a
+  different bin than floor((t - 0) x 1000) puts them in (HO1: 15970 of 31752).
+- Cell mismatch counts under other conventions on HO1 / HO5: floor 31940 / 85293, round 62006 / 161482,
+  ceil 63470 / 169888, floor-1 31556 / 84620, floor+1 63466 / 169885. No tested convention is exact; the
+  floor family is best, and the fraction of spikes with a sub-ms remainder is 0.47 / 0.45.
+- First mismatched cells come in adjacent-bin pairs (e.g. HO1 (807, 48), (808, 48)).
+Reading: the stored raster is not a floor/round binning of `units/spike_times` at starting_time 0 and 1000 Hz;
+the depositors' raster and the spike times appear to come from slightly different time bases or
+sample-to-time conversions. Per A1.1 this is a REFUSAL; the convention is not tuned. The old npz in
+`og1-data` (written BEFORE (e') existed, gates a-d only) remain on disk but are stale: they did not pass the
+current gates. `ingest_record.json` now holds the refused run. I removed the empty `og1_sessions.json`
+that the run wrote (no file converted, so the manifest was `[]`).
+
+## R2.2 Duplicates (A1.2) -- built, tested, preliminary groups on the stale npz
+`session_manifest` writes `og1_sessions.json` with the 8 fields; reds: identical arrays -> duplicate
+(lexicographically first kept); one spike moved 1e-9 s -> not; equal counts with different spikes -> not.
+Real-file groups (exact `array_equal` of the decoded arrays, from the a-d-passing npz; NOT a manifest since
+(e') refused everything):
+- HO2: 9 files -> 4 distinct recordings. 173-unit: {20250916T190927_obj-1s1jcwl (kept), 20250924T002113,
+  20250929T123754}; 90-unit A: {20250916T190927_obj-vm83mt (kept), 20250929T123538}; 90-unit B:
+  {20250916T190928_obj-86y47o (kept), 20250926T121745} (the two 90-unit groups have different arrays, so
+  they are distinct); 74-unit: {20250916T190936 (kept), 20250926T121741}.
+- HO3: 9 files -> 4 distinct. 117: {20250916T190928 (kept), 20250929T121914}; 80: {20250916T190930_obj-2sqh9d
+  (kept), 20250924T002116, 20250926T121744}; 116: {20250916T190930_obj-ikzmsj (kept), 20250926T121741};
+  49: {20250916T190937 (kept), 20250926T121746}.
+- HO1, HO4-HO8: one file each, no duplicates.
+So every count-group is a true array-equal group (no count-equal, array-different pair inside a group), and
+the distinct recordings are HO1 1, HO2 4, HO3 4, HO4 1, HO5-HO8 1 each = 14.
+
+## graph-exists (Round 2)
+"rebuild binned spike raster from spike times": `faculties/quality_diversity.py`, `readout/snn_classifier.py`,
+`reasoning/burst_multiplexing.py` -- distinct (a rollout descriptor, a classifier loop, event grouping by
+burst); none rebuilds a depositor's raster from NWB units. "group duplicate recordings by exact array
+equality": no match. "session manifest json": `engine/learn_daemon.py`, `reasoning/gf.py::Library`,
+`policy_manifest`, `infra/brain_bundle.py` -- distinct (telemetry path, a program library, policy and
+bundle manifests).
+
+## Final verify (Round 2): pytest 25 passed rc 0; module self-check rc 0; ruff check . rc 0; ruff format
+--check . rc 0; dependency_ledger --assert rc 0; citation_guard rc 0; doc_command_guard --assert rc 0.
+The real-file (e') run is the failing item; no PASS result is claimed for Round 2.
