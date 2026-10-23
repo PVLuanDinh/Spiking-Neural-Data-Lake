@@ -9,6 +9,31 @@ All notable changes to the Spiking Neural Data Lake. Format loosely follows
 > of them is in `git show <tag>`. A changelog that silently stops is its own kind of silent degradation:
 > nothing failed, and the record simply stopped being true.
 
+## [Unreleased] -- OG1 Arc 1: the organoid succession stream, Stages 0 and 1 (2026-10-23)
+
+OG1 / T118 (owner 2026-10-23; pre-registration `specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`, with
+Amendments A1-A3, all pre-data).
+
+**Added `sensorimotor/organoid_ingest` (Stage 0).**
+- Pinned DANDI 001603 spike-sorted human-organoid NWB files (`tools/og1_dandi_pin.json`: 24 files, CC-BY-4.0, van
+  der Molen et al. 2025) pass five refusal gates before any npz is written: licence (`ingest_guard.license_ok`),
+  streamed bytes, index, time units, and an EXACT rebuild of the depositors' own 1 ms raster.
+- The raster rebuild uses MATLAB 1-based round, row = floor(t*rate - 0.5). It reproduces 24 of 24 files with 0
+  mismatched cells.
+- Duplicate session files collapse to 14 distinct recordings.
+- Offline, never the lake.
+
+**Added `instruments/og1_succession` (Stage 1)**, the succession census:
+- DP-means states;
+- next-state `mi_bits` against a run-length-preserving null, so persistence alone cannot pass;
+- transition-counted readability;
+- the dev grid;
+- a held-out 3-of-4 verdict with one refusal guard on VOID or unreadable subjects;
+- PC1/PC2 and reds R1-R3, with vacuous-red disclosure;
+- a manifest-driven one-record campaign.
+
+Its tests are synthetic only. The census runs once, on the pushed head.
+
 ## [Unreleased] -- B4 fold, lane b4c: the carryfix closing-review folds (2026-10-20)
 
 selfcheck_cache (lane b4c; integrator r02-lead). The carryfix pytest reds now list the tree surface directly, so on the
