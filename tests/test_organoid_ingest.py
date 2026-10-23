@@ -32,6 +32,8 @@ def test_green_control_converts_and_round_trips(good, tmp_path):
         assert float(z["duration_s"]) == 2.0 and z["duration_s"].ndim == 0
         assert str(z["subject"]) == "HO1" and str(z["session"]) == "20250101T000000"
         assert str(z["source_sha256"]) == e["sha256"]
+        assert z["x_pos"].dtype == np.float64 and list(z["x_pos"]) == [0.0, 100.0, 200.0]
+        assert z["y_pos"].dtype == np.float64 and list(z["y_pos"]) == [0.0, 50.0, 100.0]
     assert r["devices"] == "none recorded in the file" and r["e_reproduce"]["mismatch_cells"] == 0
 
 
@@ -314,3 +316,52 @@ def test_d_a_spike_exactly_at_the_span_is_refused_and_just_inside_is_not():
     with pytest.raises(IngestRefused, match=r"at or past"):
         oi.gate_time_units(np.array([0.5, 2.0]), 2.0)
     assert oi.gate_time_units(np.array([0.5, 1.999]), 2.0)["last_spike"] == 1.999
+
+
+def _drop(path, key):
+    import h5py
+
+    with h5py.File(str(path), "a") as f:
+        del f["units/" + key]
+
+
+@pytest.mark.parametrize("key", ["x_pos", "y_pos"])
+def test_c_units_table_without_positions_is_refused(tmp_path, key):
+    p = oi.write_fixture_nwb(tmp_path / "np.nwb")
+    _drop(p, key)
+    e = oi.fixture_entry(p)
+    with pytest.raises(IngestRefused, match=rf"\(c\).*no {key}"):
+        oi.ingest_file(p, e, oi.fixture_pin(e), tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
+def test_c_positions_wrong_length_or_nan_are_refused(tmp_path):
+    import h5py
+
+    p = oi.write_fixture_nwb(tmp_path / "short.nwb")
+    _drop(p, "x_pos")
+    with h5py.File(str(p), "a") as f:
+        f.create_dataset("units/x_pos", data=np.array([1.0, 2.0]))
+    e = oi.fixture_entry(p)
+    with pytest.raises(IngestRefused, match=r"x_pos has shape"):
+        oi.ingest_file(p, e, oi.fixture_pin(e), tmp_path / "out")
+    q = oi.write_fixture_nwb(tmp_path / "nanpos.nwb")
+    _drop(q, "y_pos")
+    with h5py.File(str(q), "a") as f:
+        f.create_dataset("units/y_pos", data=np.array([1.0, np.nan, 3.0]))
+    e = oi.fixture_entry(q)
+    with pytest.raises(IngestRefused, match=r"y_pos holds a non-finite"):
+        oi.ingest_file(q, e, oi.fixture_pin(e), tmp_path / "out")
+
+
+def test_positions_are_the_units_table_values_in_nwb_order(tmp_path):
+    import h5py
+
+    p = oi.write_fixture_nwb(tmp_path / "pos.nwb")
+    _drop(p, "x_pos")
+    with h5py.File(str(p), "a") as f:
+        f.create_dataset("units/x_pos", data=np.array([700.5, 122.0, 3798.0]))
+    e = oi.fixture_entry(p)
+    oi.ingest_file(p, e, oi.fixture_pin(e), tmp_path / "out")
+    with np.load(tmp_path / "out" / oi.artifact_name(e), allow_pickle=False) as z:
+        assert list(z["x_pos"]) == [700.5, 122.0, 3798.0] and list(z["y_pos"]) == [0.0, 50.0, 100.0]

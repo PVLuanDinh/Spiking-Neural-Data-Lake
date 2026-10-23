@@ -17,7 +17,8 @@ GATES. Each is a refusal (`IngestRefused`, reused from `growth/h01_ingest`: it a
   (a) LICENSE   the pin's DANDI license passes `ingest_guard.license_ok` (deny-by-default).
   (b) BYTES     streamed sha256 and size equal the pin, BEFORE h5py opens the file.
   (c) INDEX     `spike_times_index` non-decreasing, last entry == len(spike_times), >= 1 unit; every
-                spike time finite and >= 0 (Amendment A4.8).
+                spike time finite and >= 0 (Amendment A4.8); the units table carries one finite
+                `x_pos` and `y_pos` per unit (a file without them is refused).
   (d) TIME UNITS  of {seconds, milliseconds, samples at 20 kHz} the declared-seconds reading puts the
                 last spike closest to the recording span the file records, and no spike lies at or
                 past that span (Amendment A4.8).
@@ -38,7 +39,8 @@ gate (d)'s duration is `time_bins / rate`. It is the depositors' own span, store
 
 ARTIFACT (interface contract of the OG1 brief): `og1_<subject>_<session-id>.npz`, `np.savez`, loadable
 with `allow_pickle=False`: spike_times f8 (seconds, all units in NWB order), spike_times_index i8 (NWB
-cumulative END index), duration_s f8 0-d, subject / session / source_sha256 0-d unicode.
+cumulative END index), x_pos / y_pos f8 (one per unit, NWB order; Amendment A4.8), duration_s f8 0-d,
+subject / session / source_sha256 0-d unicode.
 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.sensorimotor.organoid_ingest            # self-check
   ... organoid_ingest --convert <data dir>   # gates + npz for the 24 pinned files (data dir/nwb -> data
@@ -185,6 +187,24 @@ def read_units(h5):
         np.asarray(h5["units/spike_times"][()], dtype=np.float64),
         np.asarray(h5["units/spike_times_index"][()], dtype=np.int64),
     )
+
+
+def read_positions(h5, n_units):
+    """(c) The units table's `x_pos` / `y_pos` as float64, one finite value per unit in table order.
+    A file whose units table lacks either column is refused (Amendment A4.8)."""
+    import numpy as np
+
+    out = []
+    for key in ("x_pos", "y_pos"):
+        if "units" not in h5 or key not in h5["units"]:
+            raise IngestRefused(f"(c) the units table has no {key}: the census needs positions")
+        v = np.asarray(h5["units"][key][()], dtype=np.float64)
+        if v.shape != (n_units,):
+            raise IngestRefused(f"(c) {key} has shape {v.shape}, expected ({n_units},)")
+        if not bool(np.all(np.isfinite(v))):
+            raise IngestRefused(f"(c) {key} holds a non-finite value")
+        out.append(v)
+    return out[0], out[1]
 
 
 def gate_index(spike_times, index):
@@ -362,6 +382,7 @@ def ingest_file(path, entry, pin, out_dir=None):
         try:
             spikes, index = read_units(h5)
             readings["n_units"] = gate_index(spikes, index)
+            x_pos, y_pos = read_positions(h5, readings["n_units"])
             dur, where, t0, rate = recorded_span(h5)
             readings.update(duration_s=dur, span_from=where, span_start_s=t0, span_rate_hz=rate)
             readings["d_time_units"] = gate_time_units(spikes, dur)
@@ -380,6 +401,8 @@ def ingest_file(path, entry, pin, out_dir=None):
         out,
         spike_times=spikes,
         spike_times_index=index,
+        x_pos=x_pos,
+        y_pos=y_pos,
         duration_s=np.float64(readings["duration_s"]),
         subject=np.array(entry["subject"]),
         session=np.array(session_id(entry["path"])),
@@ -468,9 +491,12 @@ def session_manifest(out_dir, rows, pin=None):
 _FIXTURE_UNITS = [[0.1006, 0.5004, 1.2007], [0.3009, 1.9003], [0.7002]]
 
 
-def write_fixture_nwb(path, units=None, bins=2000, rate=1000.0, index=None, span=True, raster=None):
+def write_fixture_nwb(
+    path, units=None, bins=2000, rate=1000.0, index=None, span=True, raster=None, positions=True
+):
     """A small NWB-shaped HDF5 file. `units` = list of per-unit spike-time lists (seconds). The stored
-    raster is the declared-convention rebuild of the TRUE units unless `raster` is given."""
+    raster is the declared-convention rebuild of the TRUE units unless `raster` is given. `positions`
+    writes the units table's x_pos / y_pos (unit i at (100 i, 50 i)); False leaves them out."""
     import h5py
     import numpy as np
 
@@ -483,6 +509,9 @@ def write_fixture_nwb(path, units=None, bins=2000, rate=1000.0, index=None, span
         f.create_dataset("units/spike_times", data=flat)
         f.create_dataset("units/spike_times_index", data=idx)
         f.create_dataset("general/institution", data=np.bytes_("Fixture University"))
+        if positions:
+            f.create_dataset("units/x_pos", data=100.0 * np.arange(len(units)))
+            f.create_dataset("units/y_pos", data=50.0 * np.arange(len(units)))
         if span:
             if raster is None:
                 true_idx = np.cumsum([len(u) for u in units]).astype(np.int64)
@@ -533,6 +562,12 @@ def _selfcheck():
                 and float(z["duration_s"]) == 2.0
             ):
                 failures.append("green control: artifact does not round-trip")
+            if not (
+                list(z["x_pos"]) == [0.0, 100.0, 200.0]
+                and list(z["y_pos"]) == [0.0, 50.0, 100.0]
+                and z["x_pos"].dtype == np.float64
+            ):
+                failures.append("green control: positions do not round-trip")
         if (
             rows["d_time_units"]["distance_s"]["seconds"]
             >= rows["d_time_units"]["distance_s"]["milliseconds"]
@@ -566,6 +601,13 @@ def _selfcheck():
                 lambda b=bad, e=e_bad: ingest_file(b, e, fixture_pin(e), td),
                 "(c)",
             )
+        # (c) a units table without positions
+        nopos = write_fixture_nwb(td / "nopos.nwb", positions=False)
+        must_refuse(
+            "(c pos)",
+            lambda: ingest_file(nopos, fixture_entry(nopos), fixture_pin(fixture_entry(nopos)), td),
+            "no x_pos",
+        )
         # (d) spike times x 1000
         bad_d = write_fixture_nwb(
             td / "d.nwb", units=[[100.0, 500.0, 1200.0], [300.0, 1900.0], [700.0]]
@@ -637,7 +679,7 @@ def _selfcheck():
             print(f"organoid_ingest self-check FAILED: {f}")
         return 1
     print(
-        "organoid_ingest self-check OK: reds (a)(b)(c)(c nan, negative)(d)(d-span)(d past span)(e' x1000, column shift, flip)(pin) "
+        "organoid_ingest self-check OK: reds (a)(b)(c)(c nan, negative, no positions)(d)(d-span)(d past span)(e' x1000, column shift, flip)(pin) "
         "refuse, green control converts, duplicate rule groups"
     )
     return 0
