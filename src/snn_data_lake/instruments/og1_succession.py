@@ -35,7 +35,7 @@ WHAT IS HERE:
   A4.6 `verdict` `void_subjects` `subject_census`   the held-out verdict, the union guard and the
        multi-session rule. A VOID subject is read for readability only: its `E` is None, none is computed.
   A4.7 `campaign_preflight` `campaign` `run_campaign` `main`   the one-shot campaign entry and its record.
-  `selfcheck` (what `python -m snn_data_lake.instruments.og1_succession` runs) proves the guards on
+  `_selfcheck` (what `python -m snn_data_lake.instruments.og1_succession` runs) proves the guards on
   synthetic streams.
 
 WHAT IT REUSES rather than rebuilds (P2; graph-exists 2026-10-23):
@@ -43,6 +43,10 @@ WHAT IT REUSES rather than rebuilds (P2; graph-exists 2026-10-23):
     `mi_read` is DISTINCT: its floor is a whole-sequence permutation and its denominator is bins, which is
     exactly the pair of choices the run-level statistic replaces.
   * `infra/_mathutils.q95`; Stage 0's `organoid_ingest.stream_sha256`, `pin_assets` and `artifact_name`.
+  * `h01_distance_kernel.safe_output` and `write_exclusive` -- the tree's run-once output guard (refuses the live
+    lake, an existing path, a missing parent; creates with O_EXCL). That module is frozen by the T3 campaign pin,
+    so the pair was imported rather than moved to `infra/`; the import joins `h01_distance_kernel` and
+    `paired_contrast` to this module's import closure (P2 debt: move the pair to `infra/` and re-export).
 
 DECLARED, NOT READ FROM DATA (A4.6 lists them; these are the ones the code leans on):
   * R2's set-aside draw is null index `n_null` (the 201st), disjoint from the 200 behind the q95.
@@ -64,8 +68,9 @@ KNOWN LIMITS, measured on SYNTHETIC streams (none is a claim about organoid data
   * silence alternating with bursts of RANDOM content reads E > 0 by the silence alternation alone: +0.57
     bits, 10 of 10 passing, at R = 800 (the null does not keep "a burst is always followed by silence").
 
-Input is the Stage 0 npz contract (spike_times, spike_times_index, x_pos, y_pos, duration_s, subject, session)
-and the `og1_sessions.json` manifest. Tests are SYNTHETIC ONLY. The campaign runs once, on the pushed head, by
+Input is the Stage 0 npz contract (spike_times, spike_times_index, x_pos, y_pos, duration_s, subject, session;
+the positions are written by the A4.8 Stage 0 change, which must land with this reader) and the
+`og1_sessions.json` manifest. Tests are SYNTHETIC ONLY. The campaign runs once, on the pushed head, by
 the integrator; every record carries its `wall_time_s`.
 """
 
@@ -80,12 +85,18 @@ import sys
 import time
 from collections import Counter
 from itertools import accumulate, pairwise
+from operator import itemgetter
 from pathlib import Path
 
 import numpy as np
 
 from snn_data_lake.infra._mathutils import q95
 from snn_data_lake.instruments.attention_schema import N_MIN_PER_CELL, mi_bits
+from snn_data_lake.instruments.h01_distance_kernel import (
+    OutputRefused,
+    safe_output,
+    write_exclusive,
+)
 from snn_data_lake.sensorimotor.organoid_ingest import artifact_name, pin_assets, stream_sha256
 
 REPO = Path(__file__).resolve().parents[3]
@@ -105,6 +116,7 @@ DEV = ("HO1", "HO2", "HO3", "HO4")
 HELD_OUT = ("HO5", "HO6", "HO7", "HO8")
 MAX_BLOCKS = 10  # blocks behind the block-local null (A4.4)
 RUNS_PER_BLOCK = 50
+CONTROL_FAIL_MIN = 3  # frozen (A4.6.3): R2 and R3 each FAIL on at least 3 of 4 held-out subjects
 PASS_MIN = 3  # held-out subjects (of 4, VOID ones counting against) with E > 0 for PASS
 GUARD_MAX = 1  # non-informative (VOID or unreadable) held-out subjects tolerated; more is a REFUSAL
 PC1_RUNS = 400
@@ -128,19 +140,27 @@ def _sha256(path):
 
 
 def load_session(path):
-    z = np.load(path, allow_pickle=False)
-    if "x_pos" not in z.files or "y_pos" not in z.files:
+    with np.load(path, allow_pickle=False) as z:
+        if "x_pos" not in z.files or "y_pos" not in z.files:
+            raise ValueError(
+                f"REFUSED: {Path(path).name} carries no x_pos / y_pos (A4.1 needs positions)"
+            )
+        units = np.split(z["spike_times"], z["spike_times_index"][:-1].astype(np.int64))
+        x, y = z["x_pos"], z["y_pos"]
+        ses = {
+            "subject": str(z["subject"]),
+            "session": str(z["session"]),
+            "duration_s": float(z["duration_s"]),
+            "units": units,
+            "x_pos": x,
+            "y_pos": y,
+        }
+    if not (len(x) == len(y) == len(units) and np.isfinite(x).all() and np.isfinite(y).all()):
         raise ValueError(
-            f"REFUSED: {Path(path).name} carries no x_pos / y_pos (A4.1 needs positions)"
+            f"REFUSED: {Path(path).name} needs one finite x_pos and y_pos per unit "
+            f"({len(units)} units, {len(x)} x, {len(y)} y)"
         )
-    return {
-        "subject": str(z["subject"]),
-        "session": str(z["session"]),
-        "duration_s": float(z["duration_s"]),
-        "units": np.split(z["spike_times"], z["spike_times_index"][:-1].astype(np.int64)),
-        "x_pos": z["x_pos"],
-        "y_pos": z["y_pos"],
-    }
+    return ses
 
 
 # distinct-from: prior_drift_harness.py, h01_partb_tangential.py, memory_diagnostic.py,
@@ -177,9 +197,7 @@ def spatial_groups(x, y, g):
 #   the bit code of which spatial groups fired in a bin.
 def encode_states(counts, groups, g):
     """A4.1: a bin's state is the bit code of the groups holding at least 1 spike in it; 0 is silent. So G = 2
-    gives at most 4 states and G = 4 at most 16. This replaces the frozen L2-normalised population vector
-    clustered by `_dpmeans`, which the integrator measured to open about one state per unit on sparse bins
-    (every distance is at most sqrt(2)); no clustering mechanism is added in its place."""
+    gives at most 4 states and G = 4 at most 16."""
     member = np.zeros((counts.shape[1], g), dtype=np.float32)
     member[np.arange(len(groups)), groups] = 1.0
     fired = (counts @ member) > 0
@@ -231,13 +249,14 @@ def _mi(s):
     return mi_bits(s[:-1], s[1:])
 
 
-def succession(s, subject, n_null=N_NULL, disclose_shuffle=True, read_only=False):
+def succession(s, subject, n_null=N_NULL, disclose_shuffle=False, read_only=False):
     """C3 + C4 on one bin-state sequence. A4.3: `E` is read on the RUN-state sequence r (consecutive equal bin
     states collapsed, so r has no self-transition and persistence is excluded by construction):
     E = mi_bits(r[:-1], r[1:]) minus the q95 of `n_null` block-local run-null surrogates (A4.4: B blocks,
     recorded as `B`; B = 1 leaves drift uncontrolled and is flagged `drift_uncontrolled`). `E` is NOT gated
     by readability: any consumer must test `readable` first, as `passed` does. `read_only` (A4.6.10, the
-    VOID subjects) reports readability and draws no surrogate: `E` is None."""
+    VOID subjects) reports readability and draws no surrogate: `E` is None. `disclose_shuffle` adds W2's
+    whole-sequence shuffle line (`shuffle_E`, over the BIN sequence) and is for final readings only (A4.6.9)."""
     s = list(s)
     states, _ = runs_of(s)
     bounds = block_bounds(len(states))
@@ -344,10 +363,22 @@ def verdict(held, void=()):
     their readability is known); `void` the VOID subjects (A2.2). A subject is NON-INFORMATIVE if it is VOID or
     unreadable at the frozen (W, lam); 2 or more of them are an INSTRUMENT REFUSAL (one guard, the union).
     Otherwise PASS needs E > 0 on at least 3 subjects and a non-informative one counts as not passing. No E of
-    a VOID subject is read."""
+    a VOID subject is read. `drift_uncontrolled` lists the held-out sessions read at B = 1 (A4.4: drift is
+    uncontrolled there, and the verdict says so)."""
     unreadable = [s for s, r in held.items() if not r["readable"]]
     non_informative = sorted(set(unreadable) | set(void))
-    out = {"unreadable": unreadable, "void": list(void), "non_informative": non_informative}
+    drift = sorted(
+        f"{sub}:{row['session']}"
+        for sub, r in held.items()
+        for row in r.get("sessions", ())
+        if row.get("drift_uncontrolled")
+    )
+    out = {
+        "unreadable": unreadable,
+        "void": list(void),
+        "non_informative": non_informative,
+        "drift_uncontrolled": drift,
+    }
     if len(non_informative) > GUARD_MAX:
         return {"outcome": "INSTRUMENT_REFUSAL", "n_positive": None, **out}
     pos = [s for s, r in held.items() if s not in void and r["readable"] and r["E"] > 0]
@@ -394,7 +425,8 @@ def pack_label_streams(root=REPO):
         path = root / "models" / f"{name}_pack.npz"
         if not _sha256(path).startswith(prefix):
             raise ValueError(f"REFUSED: pack digest mismatch for {path.name}")
-        out[name] = [int(x) for x in np.load(path, allow_pickle=False)["labels"]]
+        with np.load(path, allow_pickle=False) as z:
+            out[name] = [int(x) for x in z["labels"]]
     return out
 
 
@@ -452,7 +484,8 @@ def load_manifest(data_dir):
     return kept, dropped, digests
 
 
-# distinct-from: agency_monitor.py, recursive_tom.py, learn_daemon.py, h01_partb_tangential.provenance,
+# distinct-from: agency_monitor.py, recursive_tom.py, learn_daemon.py, prior_drift_harness._git_head,
+#   h01_partb_tangential.provenance,
 #   docs_only_battery._git, move_gate._git -- each runs a bare `git rev-parse HEAD` inline (or a private git
 #   wrapper) and lets a failure raise; none is a shared helper, and none returns the 40-hex-or-"REFUSED"
 #   contract this record needs from the Windows `git.exe`. P2 debt: a shared helper could replace all of them.
@@ -516,24 +549,49 @@ def _header(data_dir, invocation):
 
 
 def _write_record(path, record):
-    Path(path).write_text(json.dumps(record, indent=1, default=float), encoding="utf-8")
+    write_exclusive(path, json.dumps(record, indent=1, default=float))  # never truncates (run once)
 
 
 def campaign(data_dir, record_path, pin=None, n_null=N_NULL):
-    """A4.7: preflight, then `run_campaign`. A preflight refusal is itself WRITTEN as the record and returns 2.
-    An existing record path is refused by `main` before this (run once)."""
-    invocation = {"data_dir": str(data_dir), "record_path": str(record_path)}
+    """A4.7: refuse a `/mnt/` path (the venv is a Windows interpreter: it would silently resolve to
+    D:\\mnt\\...) and an existing record path (run once; `safe_output`, then an exclusive write), then
+    preflight, then `run_campaign`. A preflight refusal, or a `REFUSED` data-contract error raised while the
+    sessions load, is itself WRITTEN as the record and returns 2."""
+    if any(str(p).replace("\\", "/").startswith("/mnt/") for p in (data_dir, record_path)):
+        print(
+            "REFUSED: pass Windows-form paths (a /mnt/ path resolves to D:\\mnt\\...)",
+            file=sys.stderr,
+        )
+        return 2
     try:
-        campaign_preflight(data_dir, pin)
-    except ValueError as e:
+        safe_output(record_path)
+    except OutputRefused as e:
+        print(f"REFUSED: {e}", file=sys.stderr)
+        return 2
+    invocation = {"data_dir": str(data_dir), "record_path": str(record_path)}
+
+    def refuse(e):
+        why = str(e) if str(e).startswith("REFUSED") else f"REFUSED: {type(e).__name__}: {e}"
         record = {
             **_header(data_dir, invocation),
-            "verdict": {"outcome": "CAMPAIGN_REFUSED", "why": str(e)},
+            "verdict": {"outcome": "CAMPAIGN_REFUSED", "why": why},
         }
         _write_record(record_path, record)
-        print(e, file=sys.stderr)
+        print(why, file=sys.stderr)
         return 2
-    run_campaign(data_dir, record_path, n_null, invocation)
+
+    try:
+        campaign_preflight(data_dir, pin)
+    except (ValueError, OSError, KeyError, TypeError) as e:
+        return refuse(e)
+    try:
+        run_campaign(data_dir, record_path, n_null, invocation)
+    except (
+        ValueError
+    ) as e:  # a data-contract refusal raised while loading (load_session, load_manifest)
+        if not str(e).startswith("REFUSED"):
+            raise
+        return refuse(e)
     return 0
 
 
@@ -568,27 +626,27 @@ def run_campaign(data_dir, out_path, n_null=N_NULL, invocation=None):
     else:
         w, g = cell["w_ms"], cell["g"]
         record["chosen"] = {"w_ms": w, "g": g, "dev_median_E": cell["dev_median_E"]}
-        best = (0, None)
-        for sub, ses in dev.items():
-            for x, row in zip(ses, cell["subjects"][sub]["sessions"], strict=True):
-                s = session_states(x, w, g)
-                n_runs = len(runs_of(s)[0])
-                if row["readable"] and n_runs > best[0]:
-                    best = (n_runs, s)
+        readable_dev = [
+            (row["n_runs"], x)
+            for sub, ses in dev.items()
+            for x, row in zip(ses, cell["subjects"][sub]["sessions"], strict=True)
+            if row["readable"]
+        ]
+        pc2_session = max(readable_dev, key=itemgetter(0))[1]
         ctl = {"r2": {}, "r3": {}}
         for sub, ses in held_sessions.items():
             s = session_states(ses[0], w, g)
             ctl["r2"][sub] = r2(s, sub, n_null)
             ctl["r3"][sub] = r3(ses[0], w, g, n_null)
         ctl["pc1"] = pc1(n_null=n_null)
-        ctl["pc2"] = pc2(best[1], n_null=n_null)
+        ctl["pc2"] = pc2(session_states(pc2_session, w, g), n_null=n_null)
         ctl["r1"] = r1(streams, n_null)
         blind = (
             not ctl["pc1"]["passed"]
             or not ctl["pc2"]["passed"]
             or any(not v["vacuous"] and not v["failed"] for v in ctl["r1"].values())
-            or sum(v["failed"] for v in ctl["r2"].values()) < PASS_MIN
-            or sum(v["failed"] for v in ctl["r3"].values()) < PASS_MIN
+            or sum(v["failed"] for v in ctl["r2"].values()) < CONTROL_FAIL_MIN
+            or sum(v["failed"] for v in ctl["r3"].values()) < CONTROL_FAIL_MIN
             or not any(v["failed"] and not v["vacuous"] for v in ctl["r3"].values())
         )
         void = void_subjects(ctl["r2"], ctl["r3"])
@@ -630,7 +688,7 @@ def persistence_only(rng, n_runs=60, n_states=8, lens=(6, 9, 12, 16, 20)):
     return s
 
 
-def selfcheck():
+def _selfcheck():
     """Constructed reds on SYNTHETIC streams only; needs no download and no Brain (B8, C9). A persistence-only
     stream (the run null's own process: states drawn independently, no repeat, long dwells) must FAIL the
     run-level null while the whole-sequence shuffle is fooled by it; PC1 must PASS; the readability refusal,
@@ -640,7 +698,7 @@ def selfcheck():
     p1 = pc1(n_runs=120, n_null=40)
     assert p1["passed"], f"PC1 must PASS: {p1}"
     stream = persistence_only(random.Random("og1.selfcheck"), n_runs=300, n_states=4)
-    res = succession(stream, "selfcheck", 40)
+    res = succession(stream, "selfcheck", 40, disclose_shuffle=True)
     print(f"persistence-only: E={res['E']:.4f} shuffle_E={res['shuffle_E']:.4f}")
     assert res["readable"] and not res["passed"], f"persistence alone must FAIL the run null: {res}"
     assert res["shuffle_E"] > 0, (
@@ -672,25 +730,15 @@ USAGE = (
 
 
 def main(argv=None):
-    """No argument: the self-check. `--campaign <data_dir> <record_path>`: the one-shot campaign (A4.7). Any
-    other argv is refused (rc 2), as is a `/mnt/` path (the venv is a Windows interpreter: such a path would
-    silently resolve to D:\\mnt\\...) and an existing record path (run once)."""
+    """No argument: the self-check. `--campaign <data_dir> <record_path>`: the one-shot campaign (A4.7), whose
+    path and run-once refusals live in `campaign`. Any other argv is refused (rc 2)."""
     argv = sys.argv[1:] if argv is None else list(argv)
     if not argv:
-        return selfcheck()
+        return _selfcheck()
     if len(argv) != 3 or argv[0] != "--campaign":
         print(USAGE, file=sys.stderr)
         return 2
     data_dir, record_path = argv[1], argv[2]
-    if any(str(p).replace("\\", "/").startswith("/mnt/") for p in (data_dir, record_path)):
-        print(
-            "REFUSED: pass Windows-form paths (a /mnt/ path resolves to D:\\mnt\\...)",
-            file=sys.stderr,
-        )
-        return 2
-    if Path(record_path).exists():
-        print(f"REFUSED: {record_path} already exists (the campaign runs once)", file=sys.stderr)
-        return 2
     return campaign(data_dir, record_path)
 
 

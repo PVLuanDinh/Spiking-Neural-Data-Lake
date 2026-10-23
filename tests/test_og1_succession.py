@@ -7,6 +7,7 @@ asserted beside the input that makes it pass (P8: no reachable red, no criterion
 import ast
 import hashlib
 import json
+import math
 import random
 import re
 import shutil
@@ -85,7 +86,7 @@ def test_t4_persistence_only_fools_the_shuffle_not_the_run_null(capsys):
     rows = []
     for seed in range(10):
         s = og1.persistence_only(random.Random(f"t4:{seed}"), n_runs=60, lens=(8, 12, 16, 20, 24))
-        res = og1.succession(s, f"t4:{seed}")
+        res = og1.succession(s, f"t4:{seed}", disclose_shuffle=True)
         shuffle_pass += res["shuffle_E"] > 0
         run_pass += res["E"] > 0
         rows.append((round(res["shuffle_E"], 3), round(res["E"], 3)))
@@ -373,7 +374,10 @@ def test_r2_fails_on_a_strongly_ordered_stream_where_the_stream_itself_passes():
         assert res["mi"] == pytest.approx(og1._mi(draw))
         failed += res["failed"]
         for k in range(50):  # the set-aside index is not one of the draws behind the q95
-            assert og1.run_null(st, random.Random(f"og1.null:{sub}:{k}")) != draw
+            q95_draw = og1.run_null(
+                st, random.Random(f"og1.null:{sub}:{k}"), og1.block_bounds(len(st))
+            )
+            assert q95_draw != draw
     assert failed >= 16, (
         failed
     )  # one draw fails ~93% of the time; 16/20 leaves slack below that rate
@@ -471,7 +475,7 @@ def campaign_dir(tmp_path, monkeypatch):
             "duplicate_of": "s1",
         }
     )
-    (tmp_path / "og1_sessions.json").write_text(json.dumps(entries), encoding="utf-8")
+    write_manifest(tmp_path, entries)
     return tmp_path
 
 
@@ -651,31 +655,32 @@ def test_reds_are_vacuous_exactly_when_unreadable(monkeypatch):
     assert not res["failed"] and not res["vacuous"]
 
 
-def test_pc2_is_built_from_a_readable_dev_session(campaign_dir, monkeypatch):
+def pc2_input(campaign_dir, monkeypatch, s3_row):
+    """Run the campaign with mocked states / census rows; return the stream pc2 was handed.
+    HO1 has two kept sessions, s1 (5 runs, readable) and s3 (`s3_row`); the rest are readable."""
     green_controls(monkeypatch)
-    extra = synthetic_session("HO1", "s3", 99, duration=30.0)
-    save_session(extra, campaign_dir / "og1_HO1_s3.npz")
-    manifest = json.loads((campaign_dir / "og1_sessions.json").read_text(encoding="utf-8"))
+    save_session(synthetic_session("HO1", "s3", 99, duration=30.0), campaign_dir / "og1_HO1_s3.npz")
+    manifest = read_manifest(campaign_dir)
     manifest.append(
         {"npz": "og1_HO1_s3.npz", "subject": "HO1", "session": "s3", "duplicate_of": None}
     )
-    (campaign_dir / "og1_sessions.json").write_text(json.dumps(manifest), encoding="utf-8")
+    write_manifest(campaign_dir, manifest)
     short = [0] * 5 + [1] * 5 + [0] * 5 + [1] * 5 + [0] * 5
-    longer = [0, 1] * 40
-    states = {"s1": short, "s3": longer}
+    states = {"s1": short, "s3": [0, 1] * 40}
     monkeypatch.setattr(
         og1, "session_states", lambda ses, w, g: states.get(ses["session"], [0, 1] * 2)
     )
 
-    def sessions(sub):
-        row = {"session": "s", "B": 1, "n_runs": 80}
-        return [{"readable": True, **row}] + ([{"readable": False, **row}] if sub == "HO1" else [])
+    def rows(sub):
+        row = {"session": "s", "B": 1, "readable": True}
+        mine = [{**row, "n_runs": 5}]
+        return mine + ([{**row, **s3_row}] if sub == "HO1" else [])
 
     cell = {
         "w_ms": 20,
         "g": 4,
         "dev_median_E": 0.1,
-        "subjects": {s: {"sessions": sessions(s)} for s in og1.DEV},
+        "subjects": {s: {"sessions": rows(s)} for s in og1.DEV},
     }
     monkeypatch.setattr(og1, "select_params", lambda dev, n: ([], cell))
     monkeypatch.setattr(
@@ -684,9 +689,17 @@ def test_pc2_is_built_from_a_readable_dev_session(campaign_dir, monkeypatch):
     seen = {}
     monkeypatch.setattr(og1, "pc2", lambda s, **k: seen.setdefault("s", s) and {"passed": True})
     og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=40)
-    assert (
-        seen["s"] == short
-    )  # the 80-run session is unreadable at the chosen cell, so it is not used
+    return seen["s"], short, states["s3"]
+
+
+def test_pc2_is_built_from_a_readable_dev_session(campaign_dir, monkeypatch):
+    got, short, _ = pc2_input(campaign_dir, monkeypatch, {"readable": False, "n_runs": 80})
+    assert got == short  # the 80-run session is unreadable at the chosen cell, so it is not used
+
+
+def test_a45_pc2_takes_the_readable_dev_session_with_the_most_runs(campaign_dir, monkeypatch):
+    got, short, longer = pc2_input(campaign_dir, monkeypatch, {"readable": True, "n_runs": 40})
+    assert got == longer and got != short
 
 
 def test_the_record_carries_wall_time_and_checks_the_pack_digests_before_any_compute(
@@ -704,18 +717,16 @@ def test_the_record_carries_wall_time_and_checks_the_pack_digests_before_any_com
 
 
 def test_manifest_refuses_a_subject_that_disagrees_with_the_file(campaign_dir):
-    manifest = json.loads((campaign_dir / "og1_sessions.json").read_text(encoding="utf-8"))
+    manifest = read_manifest(campaign_dir)
     manifest[0]["subject"] = "HO5"  # a dev file claimed as held-out
-    (campaign_dir / "og1_sessions.json").write_text(json.dumps(manifest), encoding="utf-8")
+    write_manifest(campaign_dir, manifest)
     with pytest.raises(ValueError, match="REFUSED"):
         og1.load_manifest(campaign_dir)
 
 
 def test_manifest_refuses_a_file_listed_twice(campaign_dir):
-    manifest = json.loads((campaign_dir / "og1_sessions.json").read_text(encoding="utf-8"))
-    (campaign_dir / "og1_sessions.json").write_text(
-        json.dumps(manifest + manifest[:1]), encoding="utf-8"
-    )
+    manifest = read_manifest(campaign_dir)
+    write_manifest(campaign_dir, manifest + manifest[:1])
     with pytest.raises(ValueError, match="twice"):
         og1.load_manifest(campaign_dir)
 
@@ -739,25 +750,21 @@ def test_run_null_keeps_length_and_only_uses_observed_states():
     assert len(sur) == len(st) and set(Counter(sur)) <= set(st)
 
 
-def mi_of_transitions(r):
-    from snn_data_lake.instruments.attention_schema import mi_bits
-
-    return mi_bits(r[:-1], r[1:])
-
-
 def test_a43_e_is_read_on_run_transitions_minus_the_q95_of_run_null_surrogates():
     from snn_data_lake.infra._mathutils import q95
+    from snn_data_lake.instruments.attention_schema import mi_bits  # the independent oracle
 
     s = successor_stream(random.Random(21), og1.SUCCESSOR_3BIT.__getitem__, n_runs=200)
     r, _ = og1.runs_of(s)
     res = og1.succession(s, "a43", 40, disclose_shuffle=False)
     draws = [
-        mi_of_transitions(
+        mi_bits(sur[:-1], sur[1:])
+        for sur in (
             og1.run_null(r, random.Random(f"og1.null:a43:{k}"), og1.block_bounds(len(r)))
+            for k in range(40)
         )
-        for k in range(40)
     ]
-    assert res["mi"] == pytest.approx(mi_of_transitions(r))
+    assert res["mi"] == pytest.approx(mi_bits(r[:-1], r[1:]))
     assert res["null_q95"] == pytest.approx(q95(draws))
     assert res["E"] == pytest.approx(res["mi"] - res["null_q95"])
     assert not any(k.startswith("marginal_dev") for k in res)  # A4.3: no bin marginal to distort
@@ -869,21 +876,14 @@ def test_a45_pc2_keeps_the_silent_runs_and_cycles_the_non_silent_codes_in_order(
 
 
 def test_a45_pc2_keeps_each_runs_length_and_the_silence_coupling():
-    rng = random.Random(51)
-    s = []
-    for _ in range(80):
-        s += [0] * rng.choice([20, 30, 40]) + [rng.randrange(1, 8)] * rng.choice([2, 3, 4])
+    s = long_silence_random(random.Random(51), n=80)
     (st, ln), (st2, ln2) = og1.runs_of(s), og1.runs_of(og1.pc2_stream(s))
     assert ln2 == ln and [x == 0 for x in st2] == [x == 0 for x in st]
     assert all(a != b for a, b in zip(st2[:-1], st2[1:], strict=True))
 
 
 def test_a45_pc2_passes_on_a_long_silence_session():
-    rng = random.Random(52)
-    s = []
-    for _ in range(300):
-        s += [0] * rng.choice([20, 30, 40]) + [rng.randrange(1, 8)] * rng.choice([2, 3, 4])
-    assert og1.pc2(s)["passed"]
+    assert og1.pc2(long_silence_random(random.Random(52), n=300))["passed"]
 
 
 def test_a45_a_run_with_no_non_vacuous_failing_r3_is_blind(campaign_dir, monkeypatch):
@@ -1081,7 +1081,7 @@ def test_a46_10_a_void_subject_is_censused_for_readability_with_no_e(campaign_di
     assert all(held[s]["E"] is not None for s in ("HO6", "HO7", "HO8"))
     assert [ro for sub, ro in seen if sub == "HO5"] == [True]
     assert [ro for sub, ro in seen if sub == "HO6"] == [False]
-    assert rec["verdict"]["n_positive"] <= 3
+    assert rec["verdict"]["n_positive"] + len(rec["verdict"]["non_informative"]) <= 4
 
 
 def test_a46_declared_choices_in_the_tracked_text():
@@ -1145,7 +1145,7 @@ FREEZE = "a3a15806 (= ccf6a45b by patch-id 968e796794d13546f2a57cb123d64ea0a2c90
 
 def synthetic_pin(data_dir):
     """A pin whose assets are exactly the fixture manifest's files (for real: the pinned 24)."""
-    entries = json.loads((data_dir / "og1_sessions.json").read_text(encoding="utf-8"))
+    entries = read_manifest(data_dir)
     return {
         "assets": [
             {
@@ -1352,7 +1352,7 @@ def test_selfcheck_reds_when_the_null_is_a_whole_sequence_shuffle(monkeypatch):
     """B8: a mutant that swaps the run null for a whole-sequence shuffle lets persistence PASS."""
     monkeypatch.setattr(og1, "run_null", shuffle_the_whole_sequence)
     with pytest.raises(AssertionError, match="persistence"):
-        og1.selfcheck()
+        og1._selfcheck()
     s = og1.persistence_only(random.Random("og1.selfcheck"), n_runs=300, n_states=4)
     assert og1.succession(s, "selfcheck", 40, False)["passed"]  # what the mutant does to the stream
 
@@ -1360,19 +1360,19 @@ def test_selfcheck_reds_when_the_null_is_a_whole_sequence_shuffle(monkeypatch):
 def test_selfcheck_reds_when_pc1_fails(monkeypatch):
     monkeypatch.setattr(og1, "pc1", lambda **k: {"passed": False})
     with pytest.raises(AssertionError, match="PC1"):
-        og1.selfcheck()
+        og1._selfcheck()
 
 
 def test_selfcheck_reds_when_readability_never_refuses(monkeypatch):
     monkeypatch.setattr(og1, "N_MIN_PER_CELL", 0)
     with pytest.raises(AssertionError, match="readability"):
-        og1.selfcheck()
+        og1._selfcheck()
 
 
 def test_selfcheck_reds_when_the_transfer_guard_is_loosened(monkeypatch):
     monkeypatch.setattr(og1, "GUARD_MAX", 2)
     with pytest.raises(AssertionError, match="transfer guard"):
-        og1.selfcheck()
+        og1._selfcheck()
 
 
 def test_selfcheck_reds_when_void_subjects_are_dropped_before_the_guard(monkeypatch):
@@ -1384,7 +1384,7 @@ def test_selfcheck_reds_when_void_subjects_are_dropped_before_the_guard(monkeypa
         lambda held, void=(): real({s: r for s, r in held.items() if s not in void}, ()),
     )
     with pytest.raises(AssertionError, match="VOID"):
-        og1.selfcheck()
+        og1._selfcheck()
 
 
 def test_selfcheck_reds_when_the_union_is_counted_as_two_separate_guards(monkeypatch):
@@ -1397,7 +1397,7 @@ def test_selfcheck_reds_when_the_union_is_counted_as_two_separate_guards(monkeyp
 
     monkeypatch.setattr(og1, "verdict", separate)
     with pytest.raises(AssertionError, match="union"):
-        og1.selfcheck()
+        og1._selfcheck()
 
 
 # ------------------------------------------------------------------------------------------------
@@ -1522,3 +1522,268 @@ def test_item11_limit_a_change_point_inside_a_block_leaks_and_on_the_edge_does_n
     on = og1.succession(halves(edge), "leak", 100, False)
     inside = og1.succession(halves(edge - 25), "leak", 100, False)
     assert on["E"] < 0.03 < 0.08 < inside["E"], (on["E"], inside["E"])
+
+
+# ------------------------------------------------------------------------------------------------
+# Review round: the rules and branches the first review found without a red
+# ------------------------------------------------------------------------------------------------
+def test_a42_select_params_rules_each_have_a_red(monkeypatch):
+    """Cells: R (5, 2) readable on 3 of 4 dev subjects with a huge E; Q (20, 4) with median 0.2,
+    mean 0.475 and max 2.0; P (10, 4) all 0.3. Only 'readable on EVERY subject', 'best median E
+    first, W only after' and the median itself choose P."""
+    table = {
+        (5, 2): [9.0, 9.0, 9.0, None],
+        (20, 4): [2.0, 0.2, 0.2, -0.5],
+        (10, 4): [0.3, 0.3, 0.3, 0.3],
+    }
+
+    def fake(sessions, w, g, n_null):
+        e = table.get((w, g), [None] * 4)[og1.DEV.index(sessions[0])]
+        return {"readable": e is not None, "E": e}
+
+    monkeypatch.setattr(og1, "subject_census", fake)
+    _, chosen = og1.select_params({s: [s] for s in og1.DEV})
+    assert (chosen["w_ms"], chosen["g"]) == (10, 4)
+    assert chosen["dev_median_E"] == pytest.approx(0.3)
+
+
+def test_a46_7_r2_and_r3_read_each_held_out_subjects_first_kept_session(campaign_dir, monkeypatch):
+    save_session(
+        three_phase_session("HO5", "s2", 777, duration=10.0), campaign_dir / "og1_HO5_s2.npz"
+    )
+    manifest = read_manifest(campaign_dir)
+    manifest.append(
+        {
+            "npz": "og1_HO5_s2.npz",
+            "subject": "HO5",
+            "session": "s2",
+            "split": "held-out",
+            "duplicate_of": None,
+        }
+    )
+    write_manifest(campaign_dir, manifest)
+    green_controls(monkeypatch)
+    r2_states, r3_sessions = {}, {}
+    monkeypatch.setattr(og1, "r2", lambda s, sub, n: r2_states.setdefault(sub, s) and red())
+    monkeypatch.setattr(
+        og1,
+        "r3",
+        lambda ses, w, g, n: r3_sessions.setdefault(ses["subject"], ses["session"]) and red(),
+    )
+    og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=20)
+    assert r3_sessions["HO5"] == "s1"
+    first = og1.load_session(campaign_dir / "og1_HO5_s1.npz")
+    assert r2_states["HO5"] == og1.session_states(first, 20, 2)
+
+
+def test_a47_git_head_returns_the_sha_and_refuses_on_a_nonzero_rc_or_a_timeout(monkeypatch):
+    sha = "0123456789abcdef0123456789abcdef01234567"
+
+    def answer(rc, out):
+        return lambda *a, **k: subprocess.CompletedProcess(a, rc, stdout=out, stderr="")
+
+    monkeypatch.setattr(subprocess, "run", answer(0, sha + "\n"))
+    assert og1.git_head() == sha
+    monkeypatch.setattr(subprocess, "run", answer(1, sha + "\n"))
+    assert og1.git_head() == "REFUSED"
+
+    def slow(*a, **k):
+        raise subprocess.TimeoutExpired("git.exe", 30)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    assert og1.git_head() == "REFUSED"
+
+
+def test_a47_main_hands_a_well_formed_campaign_argv_to_campaign(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(og1, "campaign", lambda d, r: seen.append((d, r)) or 7)
+    rec = str(tmp_path / "rec.json")
+    assert og1.main(["--campaign", str(tmp_path), rec]) == 7
+    assert seen == [(str(tmp_path), rec)]
+
+
+def test_a47_a_backslash_mnt_path_is_refused_too(tmp_path):
+    assert og1.campaign("\\mnt\\d\\x", str(tmp_path / "rec.json")) == 2
+    assert not (tmp_path / "rec.json").exists()
+
+
+def test_a47_campaign_itself_refuses_an_existing_record_and_never_truncates(campaign_dir):
+    rec = campaign_dir / "rec.json"
+    rec.write_text("PRIOR", encoding="utf-8")
+    assert og1.campaign(campaign_dir, rec, pin=synthetic_pin(campaign_dir)) == 2
+    assert rec.read_text(encoding="utf-8") == "PRIOR"
+    with pytest.raises(FileExistsError):
+        og1._write_record(rec, {"x": 1})
+    assert rec.read_text(encoding="utf-8") == "PRIOR"
+
+
+def test_a47_a_missing_pack_file_or_a_manifest_entry_without_keys_is_a_written_refusal(
+    campaign_dir, monkeypatch
+):
+    def no_pack(*a, **k):
+        raise FileNotFoundError("shd_pack.npz")
+
+    pin = synthetic_pin(campaign_dir)
+    with monkeypatch.context() as m:
+        m.setattr(og1, "pack_label_streams", no_pack)
+        assert og1.campaign(campaign_dir, campaign_dir / "a.json", pin=pin) == 2
+    assert "FileNotFoundError" in refused_record(campaign_dir / "a.json")["verdict"]["why"]
+    broken = [{k: v for k, v in e.items() if k != "subject"} for e in read_manifest(campaign_dir)]
+    write_manifest(campaign_dir, broken)
+    assert og1.campaign(campaign_dir, campaign_dir / "b.json", pin=pin) == 2
+    assert "KeyError" in refused_record(campaign_dir / "b.json")["verdict"]["why"]
+
+
+def test_a47_an_unreadable_manifest_is_a_written_refusal(tmp_path):
+    assert og1.campaign(tmp_path, tmp_path / "rec.json", pin={"assets": []}) == 2
+    assert "cannot read" in refused_record(tmp_path / "rec.json")["verdict"]["why"]
+
+
+def test_a47_the_record_header_and_the_per_session_runs_match_the_readings(
+    campaign_dir, monkeypatch
+):
+    green_controls(monkeypatch)
+    rec_path = campaign_dir / "rec.json"
+    assert og1.campaign(campaign_dir, rec_path, pin=synthetic_pin(campaign_dir), n_null=40) == 0
+    rec = json.loads(rec_path.read_text(encoding="utf-8"))
+    assert rec["amendments"] == og1.AMENDMENTS and rec["n_null"] == 40
+    assert rec["data_dir"] == str(campaign_dir) == rec["invocation"]["data_dir"]
+    assert rec["invocation"]["record_path"] == str(rec_path)
+    cell = rec["grid"][0]
+    assert rec["chosen"]["dev_median_E"] == cell["dev_median_E"]
+    for sub in og1.DEV:
+        want = [
+            {"session": r["session"], "B": r["B"], "n_runs": r["n_runs"]}
+            for r in cell["subjects"][sub]["sessions"]
+        ]
+        assert rec["B_R"][sub] == want
+    for sub in og1.HELD_OUT:
+        want = [
+            {"session": r["session"], "B": r["B"], "n_runs": r["n_runs"]}
+            for r in rec["heldout"][sub]["sessions"]
+        ]
+        assert rec["B_R"][sub] == want
+
+
+def test_item10_no_control_row_carries_the_shuffle_disclosure(campaign_dir):
+    rec = og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=20)
+    ctl = rec["controls"]
+    rows = [ctl["pc1"], ctl["pc2"], *ctl["r2"].values(), *ctl["r3"].values(), *ctl["r1"].values()]
+    assert rows and not any("shuffle_E" in r for r in rows)
+
+
+def test_item10_the_cache_notices_replaced_units_alone():
+    ses = three_phase_session("C", "a", 5)
+    before = og1.session_states(ses, 20, 2)
+    thinner = {**ses, "units": [u[: len(u) // 3] for u in ses["units"]]}
+    assert og1.session_states(thinner, 20, 2) != before
+
+
+def test_a46_passed_requires_readable_even_when_e_is_positive(monkeypatch):
+    monkeypatch.setattr(og1, "N_MIN_PER_CELL", 10**6)
+    res = og1.pc1(n_runs=120, n_null=40)
+    assert res["E"] > 0.05 and not res["readable"] and res["passed"] is False
+
+
+def test_a44_run_null_draws_in_proportion_to_the_block_counts():
+    states = [0] * 60 + [1] * 30 + [2] * 10  # 3 states; after a 0 the next is 1 or 2 at 30 : 10
+    after_zero = Counter()
+    for k in range(300):
+        sur = og1.run_null(states, random.Random(f"w:{k}"))
+        after_zero.update(b for a, b in zip(sur, sur[1:], strict=False) if a == 0)
+    assert after_zero[1] / (after_zero[1] + after_zero[2]) == pytest.approx(0.75, abs=0.03)
+
+
+def test_a41_load_session_refuses_positions_that_do_not_match_the_units(tmp_path):
+    ses = three_phase_session("C", "a", 6)
+    for name, bad in {
+        "short": {"x_pos": ses["x_pos"][:-1]},
+        "nan": {"x_pos": np.where(np.arange(30) == 3, np.nan, ses["x_pos"])},
+        "short_y": {"y_pos": ses["y_pos"][:-1]},
+        "inf_y": {"y_pos": np.where(np.arange(30) == 3, np.inf, ses["y_pos"])},
+    }.items():
+        save_session({**ses, **bad}, tmp_path / f"{name}.npz")
+        with pytest.raises(ValueError, match="REFUSED.*per unit"):
+            og1.load_session(tmp_path / f"{name}.npz")
+
+
+def test_a44_the_verdict_discloses_the_held_out_sessions_read_at_b_equal_1():
+    row = {"session": "s1", "drift_uncontrolled": True}
+    ok = {"readable": True, "E": 1.0, "sessions": [row]}
+    held = {
+        "a": ok,
+        "b": {**ok, "sessions": [{"session": "s2", "drift_uncontrolled": False}]},
+        "c": ok,
+        "d": ok,
+    }
+    assert og1.verdict(held)["drift_uncontrolled"] == ["a:s1", "c:s1", "d:s1"]
+    assert og1.verdict({"a": cell(True, 1.0)})["drift_uncontrolled"] == []
+
+
+def test_a44_a_campaign_verdict_names_the_b_equal_1_sessions(campaign_dir, monkeypatch):
+    green_controls(monkeypatch)
+    monkeypatch.setattr(og1, "RUNS_PER_BLOCK", 10**6)  # every session now reads at B = 1
+    rec = og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=20)
+    flagged = {
+        f"{sub}:{r['session']}"
+        for sub, c in rec["heldout"].items()
+        for r in c["sessions"]
+        if r["B"] == 1
+    }
+    assert flagged and set(rec["verdict"]["drift_uncontrolled"]) == flagged
+
+
+def test_a47_a_non_json_manifest_and_a_non_dict_entry_are_written_refusals(tmp_path):
+    (tmp_path / "og1_sessions.json").write_text("{not json", encoding="utf-8")
+    assert og1.campaign(tmp_path, tmp_path / "a.json", pin={"assets": []}) == 2
+    assert "REFUSED" in refused_record(tmp_path / "a.json")["verdict"]["why"]
+    write_manifest(tmp_path, [1, 2])
+    assert og1.campaign(tmp_path, tmp_path / "b.json", pin={"assets": []}) == 2
+    assert "TypeError" in refused_record(tmp_path / "b.json")["verdict"]["why"]
+
+
+def test_a47_a_data_contract_refusal_while_loading_is_a_written_refusal(campaign_dir):
+    """The preflight opens no npz: a file without positions is refused by load_session, later."""
+    np.savez(
+        campaign_dir / "og1_HO3_s1.npz",
+        spike_times=np.array([0.1]),
+        spike_times_index=np.array([1], dtype=np.int64),
+        duration_s=np.float64(1.0),
+        subject=np.array("HO3"),
+        session=np.array("s1"),
+    )
+    rec_path = campaign_dir / "rec.json"
+    assert og1.campaign(campaign_dir, rec_path, pin=synthetic_pin(campaign_dir), n_null=20) == 2
+    assert "x_pos" in refused_record(rec_path)["verdict"]["why"]
+
+
+def test_a47_a_name_listed_twice_is_a_written_refusal(campaign_dir):
+    manifest = read_manifest(campaign_dir)
+    write_manifest(campaign_dir, manifest + manifest[:1])
+    rec_path = campaign_dir / "rec.json"
+    assert og1.campaign(campaign_dir, rec_path, pin=synthetic_pin(campaign_dir), n_null=20) == 2
+    assert "twice" in refused_record(rec_path)["verdict"]["why"]
+
+
+def test_a43_the_statistic_is_the_plug_in_mi_in_bits_of_consecutive_run_states():
+    """A deterministic 3-cycle carries log2(3) bits between neighbours; the wrapper adds nothing."""
+    assert og1._mi([0, 1, 2] * 40) == pytest.approx(math.log2(3), abs=0.01)
+    assert og1._mi([0, 1] * 40) == pytest.approx(1.0, abs=0.01)
+    assert og1._mi([0, 1, 2, 3] * 40) == pytest.approx(2.0, abs=0.02)
+    assert og1._mi([0, 1, 0, 2] * 40) == pytest.approx(1.0, abs=0.02)  # 0 is followed by 1 or 2
+
+
+def test_a44_overlapping_blocks_each_use_their_own_frequencies_not_the_sessions():
+    """Both blocks hold the states {0, 1, 2}; after a 1, block one favours 0 (40 : 5) and block two
+    favours 2 (5 : 40). A session-wide pool would give both blocks the same split."""
+    states = [0] * 40 + [1] * 5 + [2] * 5 + [0] * 5 + [1] * 5 + [2] * 40
+    bounds = [0, 50, 100]
+    after_one = {0: Counter(), 1: Counter()}
+    for k in range(600):
+        sur = og1.run_null(states, random.Random(f"ov:{k}"), bounds)
+        for i in range(1, 100):
+            if i not in (50,) and sur[i - 1] == 1:
+                after_one[i // 50][sur[i]] += 1
+    first, second = after_one[0], after_one[1]
+    assert first[0] / (first[0] + first[2]) == pytest.approx(40 / 45, abs=0.03)
+    assert second[2] / (second[0] + second[2]) == pytest.approx(40 / 45, abs=0.03)
