@@ -1,49 +1,72 @@
-r"""OG1 Stage 1 -- the succession census instrument. NO NUMBER IN THIS FILE IS A READING.
+r"""OG1 Stage 1 -- the succession census, a permanent measurement instrument. NO NUMBER IN THIS FILE IS A READING.
 
-The pre-registration this file implements is `specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`
-section 3, FROZEN at commit ccf6a45b BEFORE a line of this module existed, plus Amendments A1.2 (duplicate
-recordings are dropped before the per-subject median) and A2.2 (what a control red must do). Question: can SNDL's state encoding read succession
-in organoid spike recordings that PERSISTENCE does not explain? The paper (van der Molen 2025) already
-claims sequences in these bytes, so this instrument's null is first a claim about the instrument.
+The pre-registration this file implements is `specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`:
+section 3, FROZEN at a3a15806 (= ccf6a45b by patch-id 968e796794d13546f2a57cb123d64ea0a2c900c3), plus its
+Amendments A1.2, A2.2, A3 and A4. A4 replaced section 3's encoding, statistic and null; where this file and
+the frozen text differ, A4 is what is implemented. Its declared choices are A4.6 of that file. Question: can
+SNDL's state encoding read succession in organoid spike recordings that PERSISTENCE does not explain? The
+paper (van der Molen 2025) already claims sequences in these bytes, so this instrument's null is first a
+claim about the instrument.
 
-WHAT IS HERE (frozen 3, C1-C7):
-  C1 `encode_states`   bins of W ms -> L2-normalized population vector, an all-zero bin is its own
-                       "silent" state, `_dpmeans` on the bins in a SEEDED RANDOM ORDER, labels in time order.
-  C2 `run_null`        the RUN NULL: run lengths kept exactly, each run's state redrawn from the empirical
-                       run-state distribution excluding the previous run's state; per-surrogate marginal
-                       deviation reported.
-  C3 `succession`      E = mi_bits(s[:-1], s[1:]) minus the q95 of 200 run-null surrogates.
-  C4 `succession`      readability counted on run TRANSITIONS: R >= 10 x distinct (state, next) pairs.
-  C5 `select_params`   the DEV grid, W x lam-quantile, max dev-median E among cells readable on all dev subjects.
-  C6 `verdict`         held-out verdict, transfer guard, and the multi-session rule (`subject_census`).
-  C7 `pc1` `pc2` `r1` `r2` `r3` and `run_campaign`, which reads the session manifest and writes ONE record JSON.
+SCOPE (A4). The census reads SPATIALLY ORGANISED succession at the grain of electrode-position groups. A
+sequence whose unit order is spatially interleaved within a group is invisible to it. Neither verdict is
+about "the published preconfigured sequences" in general.
+
+WHAT IS HERE:
+  A4.1 `spatial_groups` `encode_states`   per SESSION, each unit goes to one of G spatial groups by a median
+       split of the Units-table x (G = 2) or of x crossed with y (G = 4); a unit at the median goes to the
+       lower group. A bin's state is the bit code of the groups holding at least 1 spike; 0 is silent.
+       This replaced the L2-normalised population vector clustered by `_dpmeans`: every pairwise distance
+       is at most sqrt(2), so on sparse bins DP-means opened about one state per unit. `_dpmeans`, `lam_at`,
+       `LAM_SAMPLE` and `_marginal_dev` left this module with it; nothing clusters here.
+  A4.2 `select_params`   the DEV grid W {5,10,20,50} ms x G {2,4}: the best dev-median E among cells readable
+       on every dev subject; ties go to the larger W, then the smaller G; an empty readable set is an
+       INSTRUMENT REFUSAL.
+  A4.3 `succession`   E = mi_bits(r[:-1], r[1:]) minus the q95 of 200 null surrogates, where r is the
+       run-state sequence (consecutive equal bin states collapsed, so persistence is excluded by
+       construction). Readability is counted on run transitions: R >= 10 x distinct (state, next) pairs.
+  A4.4 `block_bounds` `run_null`   the null is BLOCK-LOCAL: B = max(1, min(10, floor(R / 50))) contiguous
+       blocks; each surrogate run's state is drawn from its own block's run-state distribution, the previous
+       surrogate state excluded. B is recorded per session; B = 1 is flagged `drift_uncontrolled`.
+  A4.5 `pc1` `pc2` `r1` `r2` `r3`   the controls (PC1 the 3-bit successor map at run level; PC2 the dev
+       session with the most readable runs, silent runs kept, non-silent codes cycled; R1 SNDL's own packs,
+       VACUOUS by construction; R2 one set-aside block-null draw; R3 per-unit Poisson with the real
+       positions). The harness is BLIND unless some held-out subject carries a non-vacuous R3.
+  A4.6 `verdict` `void_subjects` `subject_census`   the held-out verdict, the union guard and the
+       multi-session rule. A VOID subject is read for readability only: its `E` is None, none is computed.
+  A4.7 `campaign_preflight` `campaign` `run_campaign` `main`   the one-shot campaign entry and its record.
+  `selfcheck` (what `python -m snn_data_lake.instruments.og1_succession` runs) proves the guards on
+  synthetic streams.
 
 WHAT IT REUSES rather than rebuilds (P2; graph-exists 2026-10-23):
   * `attention_schema.mi_bits` and `N_MIN_PER_CELL` -- the tree's one MI estimator and its per-cell constant.
-    That module is dormancy-EXEMPT; this one is therefore EXEMPT too until Stage 2 wires it.
     `mi_read` is DISTINCT: its floor is a whole-sequence permutation and its denominator is bins, which is
-    exactly the pair of choices section 3 replaces.
-  * `infra/_mathutils.q95` and `faculties/open_world_loop._dpmeans`, unchanged.
+    exactly the pair of choices the run-level statistic replaces.
+  * `infra/_mathutils.q95`; Stage 0's `organoid_ingest.stream_sha256`, `pin_assets` and `artifact_name`.
 
-DECLARED, NOT READ FROM DATA (each disclosed in rows/og1-census-REPORT.md):
-  * the lam quantile is taken over a deterministic stride subsample of at most `LAM_SAMPLE` non-silent bins
-    (the full pairwise matrix does not fit); no extra seed is introduced.
-  * R2's set-aside draw is run-null index `n_null` (the 201st), disjoint from the 200 that form the q95.
+DECLARED, NOT READ FROM DATA (A4.6 lists them; these are the ones the code leans on):
+  * R2's set-aside draw is null index `n_null` (the 201st), disjoint from the 200 behind the q95.
   * A2.2: a control red FAILS iff it does not PASS the verdict's test (readable AND E > 0). An UNREADABLE red
     is VACUOUS (`vacuous: true`): reported, no evidential weight. A held-out subject with no NON-vacuous
     failing red among R2/R3 is VOID and counts against PASS. A3: a subject that is VOID or unreadable is
     NON-INFORMATIVE and 2 or more of them are an INSTRUMENT REFUSAL (the union of the two guards). A readable
     PASSING R1 is BLIND.
-  * the frozen "R2 and R3 must each FAIL on at least 3 of 4" bar is KEPT beside the per-subject rule (A2.3
-    says "bar unchanged"), counting `failed` (vacuous fails included, the F3 reading A2 adopted); missing it
-    is BLIND. The amendment does not say whether it also stands; a mutant that drops it turns a test red.
-  * the grid tie-break after "larger W" is the first cell in grid order (lowest lam quantile).
-  * clusters and lam are fit per SESSION (units differ between sorted sessions); the seed names the subject.
-  * `_dpmeans` is O(bins x clusters) in Python; the campaign's wall time on real bins is UNMEASURED here.
+  * the frozen "R2 and R3 must each FAIL on at least 3 of 4" bar stands beside the per-subject rule (A4.6.3),
+    counting `failed` (vacuous fails included); missing it is BLIND.
 
-Input is the Stage 0 npz contract (spike_times, spike_times_index, duration_s, subject, session) and the
-`og1_sessions.json` manifest. Tests are SYNTHETIC ONLY. The campaign runs once, on the pushed head, by the
-integrator.
+KNOWN LIMITS, measured on SYNTHETIC streams (none is a claim about organoid data):
+  * the null redraws run states from the pool it estimates on the very stream it tests, excluding only the
+    previous state. Bins drawn independently from a skewed state distribution (no succession at all) read
+    E > 0 once R is large: +0.03 to +0.33 bits at R of about 800 to 2800 for skews 0.4:0.3:0.2:0.1 to
+    0.9:0.05:0.03:0.02 (near-uniform pools read about -0.002). R2's own draw shows the same bias, so a READABLE R2 or R3 can PASS and blind the run.
+  * a drift change point INSIDE a block leaks (about 0.1 bit at R = 330); the block-local null controls drift
+    only where the change sits on a block edge, and strong slow drift still passes.
+  * silence alternating with bursts of RANDOM content reads E > 0 by the silence alternation alone: +0.57
+    bits, 10 of 10 passing, at R = 800 (the null does not keep "a burst is always followed by silence").
+
+Input is the Stage 0 npz contract (spike_times, spike_times_index, x_pos, y_pos, duration_s, subject, session)
+and the `og1_sessions.json` manifest. Tests are SYNTHETIC ONLY. The campaign runs once, on the pushed head, by
+the integrator; every record carries its `wall_time_s`.
 """
 
 import hashlib

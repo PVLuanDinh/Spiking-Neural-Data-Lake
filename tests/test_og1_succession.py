@@ -1455,3 +1455,70 @@ def test_item10_a_void_subjects_final_reading_has_no_shuffle_either(campaign_dir
     rec = og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=20)
     assert not any("shuffle_E" in r for r in rec["heldout"]["HO5"]["sessions"])
     assert all("shuffle_E" in r for r in rec["heldout"]["HO6"]["sessions"])
+
+
+# ------------------------------------------------------------------------------------------------
+# The module docstring's claims (item 11). The KNOWN LIMITS are measured behaviour of the instrument
+# as A4 specifies it: if one turns red the limit was fixed, and the docstring must change with it.
+# ------------------------------------------------------------------------------------------------
+def test_item11_the_docstring_names_the_freeze_the_amendment_and_the_kind_of_module():
+    doc = og1.__doc__
+    assert "permanent measurement instrument" in doc
+    assert "a3a15806 (= ccf6a45b by patch-id 968e796794d13546f2a57cb123d64ea0a2c900c3)" in doc
+    assert "A4.6 of that file" in doc and "og1-organoid-stream.md" in doc
+    assert "rows/" not in doc  # the declared choices live in the tracked evidence file
+    assert "VOID subject is read for readability only" in doc and "`E` is None" in doc
+
+
+def test_item11_the_docstring_does_not_describe_the_retired_mechanisms_as_present():
+    doc = og1.__doc__
+    assert "left this module with it" in doc and "nothing clusters here" in doc
+    for gone in ("LAM_SAMPLE", "lam_at", "_marginal_dev", "_dpmeans"):
+        assert not hasattr(og1, gone)
+
+
+def test_item11_limit_bursts_of_random_content_between_silences_pass_by_alternation():
+    res = [
+        og1.succession(long_silence_random(random.Random(f"lim:{i}")), f"lim:{i}", 60, False)
+        for i in range(4)
+    ]
+    assert all(r["passed"] and r["E"] > 0.3 for r in res), [r["E"] for r in res]
+
+
+def long_silence_random(rng, n=400):
+    s = []
+    for _ in range(n):
+        s += [0] * rng.choice([20, 30, 40]) + [rng.randrange(1, 8)] * rng.choice([2, 3, 4])
+    return s
+
+
+def iid_bins(rng, p, n_bins=3000):
+    return rng.choices(range(len(p)), weights=p, k=n_bins)
+
+
+def test_item11_limit_a_skewed_iid_stream_reads_positive_and_a_uniform_one_does_not():
+    skew = [
+        og1.succession(
+            iid_bins(random.Random(f"sk:{i}"), [0.6, 0.2, 0.1, 0.1]), f"sk:{i}", 60, False
+        )
+        for i in range(4)
+    ]
+    flat = og1.succession(iid_bins(random.Random("flat"), [0.25] * 4), "flat", 60, False)
+    assert all(r["passed"] and r["E"] > 0.05 for r in skew), [r["E"] for r in skew]
+    assert not flat["passed"]
+
+
+def test_item11_limit_a_change_point_inside_a_block_leaks_and_on_the_edge_does_not():
+    def halves(split):
+        rng, out, prev = random.Random("leak"), [], None
+        for i in range(330):
+            pool = (1, 2, 3) if i < split else (4, 8, 12)
+            prev = rng.choice([k for k in pool if k != prev])
+            out.append(prev)
+        return out
+
+    bounds = og1.block_bounds(330)
+    edge = next(b for b in bounds if 150 <= b <= 180)
+    on = og1.succession(halves(edge), "leak", 100, False)
+    inside = og1.succession(halves(edge - 25), "leak", 100, False)
+    assert on["E"] < 0.03 < 0.08 < inside["E"], (on["E"], inside["E"])
