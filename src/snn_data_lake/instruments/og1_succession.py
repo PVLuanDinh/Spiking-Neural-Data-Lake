@@ -62,6 +62,7 @@ import numpy as np
 from snn_data_lake.faculties.open_world_loop import _dpmeans
 from snn_data_lake.infra._mathutils import q95
 from snn_data_lake.instruments.attention_schema import N_MIN_PER_CELL, mi_bits
+from snn_data_lake.sensorimotor.organoid_ingest import stream_sha256
 
 REPO = Path(__file__).resolve().parents[3]
 N_NULL = 200  # run-null surrogates behind every q95 (frozen 3)
@@ -87,7 +88,9 @@ def _seed(label):
 
 
 def _sha256(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    # P2 fold (OG1 promotion): the digest is Stage 0's streamed helper, organoid_ingest.stream_sha256,
+    #   not a second read_bytes copy beside growth/h01_ingest._sha256_of.
+    return stream_sha256(path)[0]
 
 
 def load_session(path):
