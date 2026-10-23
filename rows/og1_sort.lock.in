@@ -1,0 +1,6 @@
+spikeinterface[preprocessing,postprocessing,metrics,comparison,generation,sortingcomponents,tridesclous2]==0.105.3
+kilosort==4.1.7
+torch==2.14.1+cu130
+hdf5plugin
+pynwb
+h5py
