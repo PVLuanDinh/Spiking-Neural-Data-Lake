@@ -105,3 +105,12 @@ folder; no `src/`, `tests/` or `tools/` change. If an arm cannot be built from t
 - The fork tolerance (1e-3 on 100 of the last 200 ticks) is set before data from Stage 0's divergences (0.3-0.9 after a fork,
   below 1e-6 when positions came back).
 - Unmeasured: cpu; chat-driven runs; ticks beyond 1000; seeds beyond 100-119.
+
+## 3a. Clarification before any arm (lead, 2026-10-23, committed before the first arm ran)
+
+The sham's formula `live_thr(t) + s(t) * |thr_const-r(t) - thr_live(t)|` is ambiguous in its first term. It means the SHAM
+ARM'S OWN threshold law value at tick t (the value the workspace's threshold writer is handed in the sham run; `live_thr` is the
+per-arm column name), plus the scrambled nudge. The magnitude `|thr_const-r(t) - thr_live(t)|` uses the live and const-r arms'
+recorded law traces. Reason: the sham is "live, plus a nudge"; substituting the live arm's recorded trace for the sham's own law
+would pin its threshold to another run's trajectory after any divergence, a larger perturbation than the nudge. Found by the
+lead reading the lane's harness before any arm ran (board #4404).
