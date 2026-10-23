@@ -1,0 +1,110 @@
+D1  ablation of x6 (QI = the round-6 statistic; perm = within-burst permutation null), 5 ms G4, 10 seeds
+step                                                                                                 QI pass  QI medE perm pass perm medE   medT   K bursts
+0 iid codes (15, lognormal weights), bursts of 20 bins, no units                                           0  -0.0210         0   -0.0312    574  15     36
+1 + per-unit Poisson spikes at one fixed rate, 131 units in 4 fixed groups, 180 s                          0  -0.0373         0   -0.0798    236  10     36
+2 + lognormal unit rates                                                                                   0  -0.0302         0   -0.0710    252  11     36
+3 + variable burst length (10-40 bins)                                                                     0  -0.0307         0   -0.0792    338  10     36
+4 + quadrant geometry (median split of uniform positions)                                                  0  -0.0294         0   -0.0767    318  11     36
+5 + 308 units                                                                                              0  -0.0000         0   +0.0000     11   3     36
+6 + 600 s span                                                                                             0  -0.0000         0   -0.0000     26   5    120
+7 + 20 % uniform background spikes                                                                        10  +0.0679        10   +0.0053   2316  15  15664
+8 = row x6 itself (bursts alike, held shape: fixed 100 ms bursts, per-burst Poisson counts, 20 % background)      10  +0.0781         7   +0.0018   1666  15  13645
+7L step 7 read on stretches of >= 10 bins only (the 100 ms bursts)                                         0  -0.0471         0   -0.0903     81  11    120
+7S step 7 read on stretches of < 10 bins only (background chains)                                          3  -0.0057         2   -0.0044   2233  14  15544
+8L row x6 read on stretches of >= 10 bins only                                                             0  -0.0644         0   -0.1748     68  10    120
+8S row x6 read on stretches of < 10 bins only                                                              0  -0.0076         0   -0.0062   1592  13  13525
+first step with QI pass >= half the seeds: 7   (D1 took 174 s)
+
+D3  PASS count /10 and median E per row; real | twin (bins permuted inside each burst); columns = QI, permutation, QI on popcount, permutation on popcount
+row                                          kind                    QI                 perm          QI popcount        perm popcount   medT   K bursts b>=2runs
+a1 real-shape dev   (131u/180s) NO sequence  real          6    +0.0041         0    -0.0151         8    +0.0470         4    -0.0033    730  14   4856      628
+a1 real-shape dev   (131u/180s) NO sequence  twin          2    -0.0070         1    -0.0145         8    +0.0282         1    -0.0030    743  14   4856      628
+
+a2 real-shape held  (308u/600s) NO sequence  real         10    +0.0525         4    -0.0010        10    +0.3039         9    +0.0097   1647  14  13668     1456
+a2 real-shape held  (308u/600s) NO sequence  twin         10    +0.0505         2    -0.0041        10    +0.2284         0    -0.0171   1684  14  13668     1456
+
+a1-R3 Poisson, dev shape                     real          1    -0.0012         0    -0.0015         0    -0.0007         0    -0.0009  10664  15   8748     4785
+a1-R3 Poisson, dev shape                     twin          0    -0.0024         0    -0.0025         0    -0.0007         1    -0.0008  10679  15   8748     4785
+
+a2-R3 Poisson, held shape                    real          1    -0.0007         1    -0.0005         0    -0.0003         0    -0.0003  26151  15  30040    13926
+a2-R3 Poisson, held shape                    twin          0    -0.0010         1    -0.0009         1    -0.0004         1    -0.0004  26136  15  30040    13926
+
+b  planted spatial propagation               real          0    +0.0000         0    +0.0000         0       +nan         0       +nan     49   2     49       49
+b  planted spatial propagation               twin          0    +0.0000         0    +0.0000         0       +nan         0       +nan    244   2     49       49
+
+c  same onsets, no order                     real          0       +nan         0       +nan         0       +nan         0       +nan      0   0     49        0
+c  same onsets, no order                     twin          0       +nan         0       +nan         0       +nan         0       +nan      0   0     49        0
+
+d  drift halves, no succession               real         10    +0.0812        10    +0.0608         0    +0.0000         0    +0.0000    399   6      1        1
+d  drift halves, no succession               twin          0    -0.0020         0    -0.0028         0    +0.0000         0    +0.0000   5034   6      1        1
+
+e  slow drift, no succession                 real          1    -0.0085         0    -0.0159         0       +nan         0       +nan    499   4      1        1
+e  slow drift, no succession                 twin          1    -0.0007         1    -0.0012         0       +nan         0       +nan   5629   4      1        1
+
+f  semi-Markov dwell, no succession          real          0    -0.0090         0    -0.0160         0       +nan         0       +nan    449   4      1        1
+f  semi-Markov dwell, no succession          twin          1    -0.0006         0    -0.0012         0       +nan         0       +nan   6324   4      1        1
+
+g  silence alternating w/ random bursts      real          0    -0.0274         0    -0.0254         0       +nan         0       +nan    140   4    140       94
+g  silence alternating w/ random bursts      twin          3    -0.0062         0    -0.0051         0       +nan         0       +nan    639   4    140       94
+
+h  skewed iid bins, R large                  real          0    -0.0004         0    -0.0006         0    +0.0000         0    +0.0000   4026   3   9606     2829
+h  skewed iid bins, R large                  twin          0    -0.0005         0    -0.0006         0    +0.0000         0    +0.0000   4032   3   9606     2829
+
+i  coupling-preserving PC2 (dev shape)       real         10    +3.3663        10    +1.2609        10    +0.5661        10    +0.3816    730  15   4856      628
+i  coupling-preserving PC2 (dev shape)       twin         10    +2.0475         0    -0.0643        10    +0.1795         0    -0.0175    770  15   4856      628
+
+j  R3 Poisson (three-phase fixture)          real          0    -0.0120         0    -0.0138         0    +0.0000         0    +0.0000    186   3     94       63
+j  R3 Poisson (three-phase fixture)          twin          0    -0.0121         0    -0.0139         0    +0.0000         0    +0.0000    191   3     94       63
+
+k  3-bit successor map inside bursts         real         10    +2.7312        10    +1.5700         0    -0.0004         0    -0.0017   1998   8    400      400
+k  3-bit successor map inside bursts         twin         10    +1.1607         0    -0.0081         0    -0.0006         0    -0.0008   3431   8    400      400
+
+x1 [extra] three-phase ordered cycle         real          2    -0.0254         2    -0.0248         0    +0.0000         0    +0.0000     72   3     92       30
+x1 [extra] three-phase ordered cycle         twin          0    -0.0263         0    -0.0238         0    +0.0000         0    +0.0000     82   3     92       30
+
+x2 [extra] three-phase random order          real          0    -0.0330         0    -0.0340         0    +0.0000         0    +0.0000     72   3     94       32
+x2 [extra] three-phase random order          twin          0    -0.0223         0    -0.0250         0    +0.0000         0    +0.0000     94   3     94       32
+
+x3 [extra] dense 4-assembly ordered cycle    real         10    +1.5079        10    +1.4829         0    +0.0000         0    +0.0000    114   4      1        1
+x3 [extra] dense 4-assembly ordered cycle    twin          1    -0.0033         1    -0.0061         0    +0.0000         0    +0.0000   1501   4      1        1
+
+x4 [extra] dense 4-assembly random order     real          0    -0.0574         0    -0.0860         0    +0.0000         0    +0.0000    112   4      1        1
+x4 [extra] dense 4-assembly random order     twin          1    -0.0026         0    -0.0047         0    +0.0000         0    +0.0000   1493   4      1        1
+
+x5 [diag] dev shape, bursts alike (no seq)   real          2    -0.0063         2    -0.0132         4    -0.0000         2    -0.0055    738  14   4845      641
+x5 [diag] dev shape, bursts alike (no seq)   twin          2    -0.0143         0    -0.0149         4    -0.0000         2    -0.0012    752  14   4845      641
+
+x6 [diag] held shape, bursts alike (no seq)  real         10    +0.0788         7    +0.0025        10    +0.3982         9    +0.0140   1666  15  13645     1470
+x6 [diag] held shape, bursts alike (no seq)  twin         10    +0.0623         0    -0.0072        10    +0.2777         2    -0.0108   1703  15  13645     1470
+
+b4 [D4] 4-quadrant propagation, 4 codes      real         10    +1.1145        10    +1.0724         0       +nan         0       +nan    135   4     45       45
+b4 [D4] 4-quadrant propagation, 4 codes      twin          1    -0.0085         1    -0.0121         0       +nan         0       +nan    544   4     45       45
+
+c4 [D4] same units/onsets, no order          real          0    -0.0164         0    -0.0852         0    +0.0000         0    +0.0000     42   6     45       18
+c4 [D4] same units/onsets, no order          twin          0    -0.0140         0    -0.0518         0    +0.0000         0    +0.0000     40   6     45       18
+
+D2  within-burst law of each generator
+  a1     EXCHANGEABLE given burst: uniform-in-window spikes (100 ms, fixed 5 s grid) at fixed per-unit rates; but each burst has its OWN random unit composition (each spike picks a random burst), so bursts are a mixture; 20 % uniform background
+  a2     as a1 (308 units, 600 s)
+  a1-R3  EXCHANGEABLE: i.i.d. bins (per-unit Poisson at the unit's mean rate, no bursts of its own)
+  a2-R3  as a1-R3
+  b      NOT exchangeable: onset-locked x-rank windows (3.3 ms each), deterministic low-x then high-x order; but only 2 codes (one transition type)
+  c      EXCHANGEABLE given burst: 5 uniform-in-window spikes per unit over 200 ms; every bin holds both groups (one code)
+  d      NOT exchangeable: persistent 100 ms epochs, i.i.d. no-repeat order within each half, change point at epoch 200 (non-stationary); no silence = ONE burst
+  e      NOT exchangeable: persistent epochs, i.i.d. no-repeat order with a slowly drifting law; ONE burst
+  f      run order is i.i.d. with no-repeat (exactly the quasi-independence law); dwell depends on the state (not exchangeable bins, but the run table is QI); ONE burst
+  g      run order i.i.d. with no-repeat inside bursts of 1-3 epochs: the QI law by construction; silence between bursts
+  h      EXCHANGEABLE: i.i.d. bins from one skewed distribution (silent code included)
+  i      NOT exchangeable: PC2, a deterministic cycle over the non-silent run codes (planted succession)
+  j      EXCHANGEABLE: i.i.d. Poisson bins (three-phase fixture rates), no bursts of its own
+  k      NOT exchangeable: planted deterministic successor map c -> (3(c-1)+1)%8+1 inside bursts
+  x1     NOT exchangeable: planted A -> B -> C cycle of persistent epochs (flickering at 7 Hz); ONE burst (silent bins split it)
+  x2     run order i.i.d. no-repeat over the three assemblies (QI law); flicker
+  x3     NOT exchangeable: planted dense 4-assembly cycle, persistent epochs
+  x4     run order i.i.d. no-repeat (QI law), persistent epochs
+  x5     EXCHANGEABLE given burst: fixed 100 ms windows, uniform-in-window spikes, the SAME expected per-unit count in every burst (Poisson noise only), 20 % background
+  x6     as x5 (308 units, 600 s)
+  b4     NOT exchangeable: four quadrants fire in fixed 80 ms windows in the order 0,1,3,2 (codes 1,2,8,4)
+  c4     EXCHANGEABLE given burst: the same units and onsets, 5 uniform spikes over the whole 320 ms (every bin has all four groups)
+
+total runtime 887 s; seeds 10; N_NULL 200; PASS = readable and E > 0
