@@ -258,3 +258,10 @@ with bracketed pointers to the items here.
   paths exist (items 2 and 6).
 - Removal's sustained effect is a darker workspace on some seeds (item 4); attribution between the threshold term and the bus
   drain is owed (item 10).
+
+## 6. Owner rulings (2026-10-23, in chat)
+
+- **The ctl-e1 re-run is ratified** (section 5, item 8). The owner chose "Ratify" over re-running the controls, so the census's
+  E1 control is the tick-502 plant, and the reading REACHES stands.
+- **Stage 1 routing:** the owner chose "Sham-controlled 0b first" over routing to G9 attribution and over section 2's literal
+  E2-to-G2 branch. Stage 0b is pre-registered in `insula-p8-sham-0b.md`, committed before any of its arms.
