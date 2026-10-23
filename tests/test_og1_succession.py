@@ -409,14 +409,16 @@ def test_multisession_rule_drops_unreadable_and_counts(monkeypatch):
         [{"readable": True, "E": 0.4}, {"readable": False, "E": 0.9}, {"readable": True, "E": 0.2}]
     )
     monkeypatch.setattr(og1, "session_states", lambda ses, w, g: [0])
-    monkeypatch.setattr(og1, "succession", lambda s, subject, n: next(answers))
+    monkeypatch.setattr(og1, "succession", lambda s, subject, n, **kw: next(answers))
     out = og1.subject_census([{"session": str(i), "subject": "X"} for i in range(3)], 10, 2)
     assert out["n_dropped"] == 1 and out["n_sessions"] == 3 and out["E"] == pytest.approx(0.3)
 
 
 def test_a_subject_with_no_readable_session_is_unreadable(monkeypatch):
     monkeypatch.setattr(og1, "session_states", lambda ses, w, g: [0])
-    monkeypatch.setattr(og1, "succession", lambda s, subject, n: {"readable": False, "E": None})
+    monkeypatch.setattr(
+        og1, "succession", lambda s, subject, n, **kw: {"readable": False, "E": None}
+    )
     out = og1.subject_census([{"session": str(i), "subject": "X"} for i in range(2)], 10, 2)
     assert not out["readable"] and out["E"] is None and out["n_dropped"] == 2
 
@@ -1031,3 +1033,90 @@ def test_a45_vi_pc2_passes_on_a_long_silence_session():
         t += 0.2 + 0.1 * rng.randint(5, 12)
     s = og1.session_states(group_session(61, epochs), READ_W, 4)
     assert s.count(0) > 0.6 * len(s) and og1.pc2(s, n_null=100)["passed"]
+
+
+def test_a46_10_read_only_reports_readability_and_draws_no_null(monkeypatch):
+    def no_null(*a, **k):
+        raise AssertionError("a read-only reading drew a null surrogate")
+
+    s = markov_runs(random.Random(71), n_runs=120, n_states=3)
+    full = og1.succession(s, "a46", 20, False)
+    monkeypatch.setattr(og1, "run_null", no_null)
+    got = og1.succession(s, "a46", 20, False, read_only=True)
+    assert got["readable"] == full["readable"] and got["n_runs"] == full["n_runs"]
+    assert got["E"] is None and got["passed"] is False and "null_q95" not in got
+    assert og1.succession([0] * 30, "a46", 20, read_only=True)["readable"] is False
+
+
+def test_a46_10_a_void_subject_is_censused_for_readability_with_no_e(campaign_dir, monkeypatch):
+    both = {"HO5": red(True, True)}
+    green_controls(monkeypatch, r2=both, r3=both)
+    real, seen = og1.succession, []
+
+    def spy(s, subject, *a, **k):
+        seen.append((subject, k.get("read_only", False)))
+        return real(s, subject, *a, **k)
+
+    monkeypatch.setattr(og1, "succession", spy)
+    rec = og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=40)
+    held = rec["heldout"]
+    assert rec["void_subjects"] == ["HO5"] and set(held) == set(og1.HELD_OUT)
+    assert held["HO5"]["E"] is None and isinstance(held["HO5"]["readable"], bool)
+    assert all(row["E"] is None for row in held["HO5"]["sessions"])
+    assert all(held[s]["E"] is not None for s in ("HO6", "HO7", "HO8"))
+    assert [ro for sub, ro in seen if sub == "HO5"] == [True]
+    assert [ro for sub, ro in seen if sub == "HO6"] == [False]
+    assert rec["verdict"]["n_positive"] <= 3
+
+
+def test_a46_declared_choices_in_the_tracked_text():
+    assert og1.PC1_RUNS == 400 and og1.pc1(n_null=20)["n_runs"] == 400  # 2.
+    assert (og1.PASS_MIN, og1.GUARD_MAX) == (3, 1)  # 3.
+    assert og1.DEV == ("HO1", "HO2", "HO3", "HO4")
+    assert og1.HELD_OUT == ("HO5", "HO6", "HO7", "HO8")
+
+
+def test_a46_6_r3_is_seeded_og1_poisson_subject_session():
+    ses = three_phase_session("HO5", "ses9", 5)
+    counts = og1.bin_counts(ses["units"], ses["duration_s"], 20)
+    rng = np.random.default_rng(og1._seed("og1.poisson:HO5:ses9"))
+    fake = rng.poisson(np.broadcast_to(counts.mean(axis=0), counts.shape)).astype(np.float32)
+    want = og1.succession(
+        og1.encode_states(fake, og1.spatial_groups(ses["x_pos"], ses["y_pos"], 2), 2), "HO5", 30
+    )
+    got = og1.r3(ses, 20, 2, n_null=30)
+    assert (got["mi"], got["E"], got["n_runs"]) == (want["mi"], want["E"], want["n_runs"])
+    other = og1.r3({**ses, "session": "ses10"}, 20, 2, n_null=30)
+    assert other["n_runs"] != got["n_runs"] or other["mi"] != got["mi"]
+
+
+def test_a46_7_8_stage_order_and_first_kept_session_for_r2_and_r3(campaign_dir, monkeypatch):
+    log = []
+
+    def wrap(name, fn):
+        def inner(*a, **k):
+            log.append((name, a[0] if name in ("r2", "r3") else None))
+            return fn(*a, **k)
+
+        monkeypatch.setattr(og1, name, inner)
+
+    green_controls(monkeypatch)
+    for name in ("select_params", "pc1", "pc2", "r1"):
+        wrap(name, getattr(og1, name))
+    r2s, r3s = og1.r2, og1.r3
+    monkeypatch.setattr(og1, "r2", lambda s, sub, n: log.append(("r2", sub)) or r2s(s, sub, n))
+    monkeypatch.setattr(
+        og1, "r3", lambda ses, w, g, n: log.append(("r3", ses["session"])) or r3s(ses, w, g, n)
+    )
+    census = og1.subject_census
+    monkeypatch.setattr(
+        og1,
+        "subject_census",
+        lambda sess, *a, **k: log.append(("census", sess[0]["subject"])) or census(sess, *a, **k),
+    )
+    og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=40)
+    names = [n for n, _ in log]
+    ctl_idx = [i for i, n in enumerate(names) if n in ("r2", "r3", "pc1", "pc2", "r1")]
+    held_idx = [i for i, (n, sub) in enumerate(log) if n == "census" and sub in og1.HELD_OUT]
+    assert names.index("select_params") < min(ctl_idx) <= max(ctl_idx) < min(held_idx)
+    assert {s for n, s in log if n == "r3"} == {"s1"}  # each held-out subject's first kept session

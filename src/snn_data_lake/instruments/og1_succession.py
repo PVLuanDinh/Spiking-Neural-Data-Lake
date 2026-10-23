@@ -197,12 +197,13 @@ def _mi(s):
     return mi_bits(s[:-1], s[1:])
 
 
-def succession(s, subject, n_null=N_NULL, disclose_shuffle=True):
+def succession(s, subject, n_null=N_NULL, disclose_shuffle=True, read_only=False):
     """C3 + C4 on one bin-state sequence. A4.3: `E` is read on the RUN-state sequence r (consecutive equal bin
     states collapsed, so r has no self-transition and persistence is excluded by construction):
     E = mi_bits(r[:-1], r[1:]) minus the q95 of `n_null` block-local run-null surrogates (A4.4: B blocks,
-    recorded as `B`; B = 1 leaves drift uncontrolled and is flagged `drift_uncontrolled`). `E` is NOT gated by readability:
-    any consumer must test `readable` first, as `passed` does."""
+    recorded as `B`; B = 1 leaves drift uncontrolled and is flagged `drift_uncontrolled`). `E` is NOT gated
+    by readability: any consumer must test `readable` first, as `passed` does. `read_only` (A4.6.10, the
+    VOID subjects) reports readability and draws no surrogate: `E` is None."""
     s = list(s)
     states, _ = runs_of(s)
     bounds = block_bounds(len(states))
@@ -225,20 +226,17 @@ def succession(s, subject, n_null=N_NULL, disclose_shuffle=True):
             "E": None,
             "passed": False,
         }
+    readable = out["n_runs"] >= out["min_runs"]
+    refusal = None if readable else f"R={out['n_runs']} < {N_MIN_PER_CELL} x {pairs} pairs"
+    if read_only:
+        return {**out, "readable": readable, "refusal": refusal, "E": None, "passed": False}
     mi = _mi(states)
     draws = [
         _mi(run_null(states, random.Random(f"og1.null:{subject}:{k}"), bounds))
         for k in range(n_null)
     ]
     floor = q95(draws)
-    readable = out["n_runs"] >= out["min_runs"]
-    out.update(
-        mi=mi,
-        null_q95=floor,
-        E=mi - floor,
-        readable=readable,
-        refusal=None if readable else f"R={out['n_runs']} < {N_MIN_PER_CELL} x {pairs} pairs",
-    )
+    out.update(mi=mi, null_q95=floor, E=mi - floor, readable=readable, refusal=refusal)
     out["passed"] = readable and out["E"] > 0
     if disclose_shuffle:
         rng = random.Random(f"og1.shuffle:{subject}")
@@ -258,19 +256,21 @@ def session_states(session, w_ms, g):
     return encode_states(counts, groups, g)
 
 
-def subject_census(sessions, w_ms, g, n_null=N_NULL):
+def subject_census(sessions, w_ms, g, n_null=N_NULL, read_only=False):
     """C6's multi-session rule: E per session, the subject's E = median over readable sessions,
-    unreadable sessions dropped and counted. No readable session = the subject is unreadable."""
+    unreadable sessions dropped and counted. No readable session = the subject is unreadable.
+    `read_only` (a VOID subject, A4.6.10) reads readability only: no E is computed, the subject's `E` is None."""
     rows = []
     for ses in sessions:
         s = session_states(ses, w_ms, g)
-        rows.append({"session": ses["session"], **succession(s, ses["subject"], n_null)})
-    es = [r["E"] for r in rows if r["readable"]]
+        row = succession(s, ses["subject"], n_null, read_only=read_only)
+        rows.append({"session": ses["session"], **row})
+    readable = [r for r in rows if r["readable"]]
     return {
-        "readable": bool(es),
-        "E": statistics.median(es) if es else None,
+        "readable": bool(readable),
+        "E": None if read_only or not readable else statistics.median(r["E"] for r in readable),
         "n_sessions": len(rows),
-        "n_dropped": len(rows) - len(es),
+        "n_dropped": len(rows) - len(readable),
         "sessions": rows,
     }
 
@@ -472,7 +472,8 @@ def run_campaign(data_dir, out_path, n_null=N_NULL):
             record["verdict"] = verdict({}, void)
         else:
             record["heldout"] = {
-                s: subject_census(x, w, g, n_null) for s, x in held_sessions.items()
+                s: subject_census(x, w, g, n_null, read_only=s in void)
+                for s, x in held_sessions.items()
             }
             record["verdict"] = verdict(record["heldout"], void)
     record["wall_time_s"] = time.monotonic() - start
