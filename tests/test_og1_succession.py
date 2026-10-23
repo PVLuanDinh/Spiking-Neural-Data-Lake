@@ -1333,3 +1333,68 @@ def test_a47_pack_sha256_equals_the_memory_diagnostic_assets_literal():
     assert og1.PACK_SHA256 == {
         name[: -len("_pack.npz")]: sha for name, sha in assets.items() if name.endswith("_pack.npz")
     }
+
+
+# ------------------------------------------------------------------------------------------------
+# main() self-check (B8, C9): every assertion has a mutant that turns it red
+# ------------------------------------------------------------------------------------------------
+def test_selfcheck_passes_and_names_what_it_proved(capsys):
+    assert og1.main([]) == 0
+    out = capsys.readouterr().out
+    assert "persistence-only" in out and "self-check" in out
+
+
+def shuffle_the_whole_sequence(states, rng, bounds=None):
+    return rng.sample(states, len(states))
+
+
+def test_selfcheck_reds_when_the_null_is_a_whole_sequence_shuffle(monkeypatch):
+    """B8: a mutant that swaps the run null for a whole-sequence shuffle lets persistence PASS."""
+    monkeypatch.setattr(og1, "run_null", shuffle_the_whole_sequence)
+    with pytest.raises(AssertionError, match="persistence"):
+        og1.selfcheck()
+    s = og1.persistence_only(random.Random("og1.selfcheck"), n_runs=300, n_states=4)
+    assert og1.succession(s, "selfcheck", 40, False)["passed"]  # what the mutant does to the stream
+
+
+def test_selfcheck_reds_when_pc1_fails(monkeypatch):
+    monkeypatch.setattr(og1, "pc1", lambda **k: {"passed": False})
+    with pytest.raises(AssertionError, match="PC1"):
+        og1.selfcheck()
+
+
+def test_selfcheck_reds_when_readability_never_refuses(monkeypatch):
+    monkeypatch.setattr(og1, "N_MIN_PER_CELL", 0)
+    with pytest.raises(AssertionError, match="readability"):
+        og1.selfcheck()
+
+
+def test_selfcheck_reds_when_the_transfer_guard_is_loosened(monkeypatch):
+    monkeypatch.setattr(og1, "GUARD_MAX", 2)
+    with pytest.raises(AssertionError, match="transfer guard"):
+        og1.selfcheck()
+
+
+def test_selfcheck_reds_when_void_subjects_are_dropped_before_the_guard(monkeypatch):
+    """The pre-A3 behaviour: VOID subjects leave `held` before the guard counts them."""
+    real = og1.verdict
+    monkeypatch.setattr(
+        og1,
+        "verdict",
+        lambda held, void=(): real({s: r for s, r in held.items() if s not in void}, ()),
+    )
+    with pytest.raises(AssertionError, match="VOID"):
+        og1.selfcheck()
+
+
+def test_selfcheck_reds_when_the_union_is_counted_as_two_separate_guards(monkeypatch):
+    real = og1.verdict
+
+    def separate(held, void=()):
+        if len(void) <= og1.GUARD_MAX:
+            held = {s: r for s, r in held.items() if s not in void}
+        return real(held, void if len(void) > og1.GUARD_MAX else ())
+
+    monkeypatch.setattr(og1, "verdict", separate)
+    with pytest.raises(AssertionError, match="union"):
+        og1.selfcheck()

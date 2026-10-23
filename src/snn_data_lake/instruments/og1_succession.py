@@ -589,11 +589,18 @@ def persistence_only(rng, n_runs=60, n_states=8, lens=(6, 9, 12, 16, 20)):
 
 
 def selfcheck():
-    """Constructed reds on SYNTHETIC streams only; needs no download and no Brain."""
+    """Constructed reds on SYNTHETIC streams only; needs no download and no Brain (B8, C9). A persistence-only
+    stream (the run null's own process: states drawn independently, no repeat, long dwells) must FAIL the
+    run-level null while the whole-sequence shuffle is fooled by it; PC1 must PASS; the readability refusal,
+    the transfer guard and the A3 union guard (one case with two VOID subjects, one with a VOID plus an
+    unreadable subject) must each fire. A mutant that swaps the null for a whole-sequence shuffle lets the
+    persistence-only stream PASS and reds the first of these."""
     p1 = pc1(n_runs=120, n_null=40)
     assert p1["passed"], f"PC1 must PASS: {p1}"
-    res = succession(persistence_only(random.Random("og1.selfcheck")), "selfcheck", 40)
+    stream = persistence_only(random.Random("og1.selfcheck"), n_runs=300, n_states=4)
+    res = succession(stream, "selfcheck", 40)
     print(f"persistence-only: E={res['E']:.4f} shuffle_E={res['shuffle_E']:.4f}")
+    assert res["readable"] and not res["passed"], f"persistence alone must FAIL the run null: {res}"
     assert res["shuffle_E"] > 0, (
         "the shuffle null must be fooled by persistence (that is the point)"
     )
@@ -603,7 +610,16 @@ def selfcheck():
     ok = {"readable": True, "E": 1.0}
     got = verdict({"a": cell, "b": cell, "c": ok, "d": ok})
     assert got["outcome"] == "INSTRUMENT_REFUSAL", "the transfer guard must fire"
-    print("og1_succession self-check: PC1 pass, readability refuse, transfer guard fire")
+    got = verdict({"a": ok, "b": ok, "c": ok, "d": ok}, void=["a", "b"])
+    assert got["outcome"] == "INSTRUMENT_REFUSAL", "two VOID subjects must refuse"
+    got = verdict({"a": ok, "b": cell, "c": ok, "d": ok}, void=["a"])
+    assert got["outcome"] == "INSTRUMENT_REFUSAL", (
+        "a VOID and an unreadable subject (the union) must refuse"
+    )
+    print(
+        "og1_succession self-check: persistence-only FAIL, PC1 pass, readability refuse, "
+        "transfer guard fire, VOID refuse, union refuse"
+    )
     return 0
 
 
