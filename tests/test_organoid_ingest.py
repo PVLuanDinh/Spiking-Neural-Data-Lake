@@ -171,8 +171,23 @@ def test_e_exact_reproduction_and_extremum_agreements():
     fl, ix, r = _true()
     out = oi.gate_reproduce(fl, ix, r, 0.0, 1000.0)
     a = out["agreement"]
-    assert a["floor"] == 1.0 and out["mismatch_cells"] == 0
-    assert a["round"] < 1.0 and a["shift_plus1"] < 1.0 and a["shift_minus1"] < 1.0
+    assert a["declared"] == 1.0 and out["mismatch_cells"] == 0
+    for k in ("floor", "round", "floor_plus_half", "shift_plus1", "shift_minus1"):
+        assert a[k] < 1.0, k
+
+
+def test_e_plain_floor_raster_is_refused():
+    """A1.1's old declaration: a raster built with plain floor no longer reproduces."""
+    fl, ix, _ = _true()
+    plain = oi.rebuild_raster(fl, ix, 2000, 1000.0, 0.0, "floor").astype("u1")
+    with pytest.raises(IngestRefused, match=r"\(e'\) rebuilt raster != stored"):
+        oi.gate_reproduce(fl, ix, plain, 0.0, 1000.0)
+
+
+def test_e_rows_below_zero_are_dropped_and_row_zero_is_kept():
+    spikes = np.array([0.0004, 0.0006])  # x = 0.4 -> row -1 (dropped); x = 0.6 -> row 0
+    r = oi.rebuild_raster(spikes, np.array([1, 2]), 5, 1000.0)
+    assert r.sum() == 1 and r[0, 1] and not r[:, 0].any()
 
 
 def test_e_times_x1000_is_refused():
@@ -202,9 +217,9 @@ def test_e_round_convention_stored_raster_is_refused():
         oi.gate_reproduce(fl, ix, rnd, 0.0, 1000.0)
 
 
-def test_e_extremum_rule_refuses_when_the_data_cannot_tell_floor_from_round():
-    ints = [[0.100, 0.500], [0.300], [0.700]]  # exact ms values: floor == round
-    fl, ix, r = _true(ints)
+def test_e_extremum_rule_refuses_when_the_data_cannot_tell_floor_from_declared():
+    same = [[0.1006], [0.3006], [0.7006]]  # every remainder >= 0.5: floor == declared
+    fl, ix, r = _true(same)
     with pytest.raises(IngestRefused, match=r"not decided by the data"):
         oi.gate_reproduce(fl, ix, r, 0.0, 1000.0)
 

@@ -209,3 +209,53 @@ bundle manifests).
 ## Final verify (Round 2): pytest 25 passed rc 0; module self-check rc 0; ruff check . rc 0; ruff format
 --check . rc 0; dependency_ledger --assert rc 0; citation_guard rc 0; doc_command_guard --assert rc 0.
 The real-file (e') run is the failing item; no PASS result is claimed for Round 2.
+
+---
+# ROUND 3 (Amendment A2, b6e3fc9e) -- RESULT: all 24 real files pass (a)-(d) and (e'), 0 mismatched cells
+
+## R3.1 (e') convention replaced (A2.1)
+Declared row = floor((t - starting_time) x rate - 0.5); rows below 0 are dropped (the stored raster drops
+them). `rebuild_raster(..., mode="declared")` is the default; `ROW_RULES` = declared, floor, round
+(half-even `np.rint`), floor_plus_half. `gate_reproduce` requires exact equality of the declared rebuild
+and that floor, round, floor(x+0.5), shift +1 and shift -1 are each STRICTLY worse (all five listed in the
+readings). Reds (tests): plain-floor raster -> `(e') rebuilt raster != stored` (the NEW red: A1.1's old
+declaration is now refused); times x1000, unit-index off-by-one (columns rolled), planted flip at (777, 1)
+(unchanged); data whose remainders are all >= 0.5 ms (floor == declared) -> `not decided by the data`;
+rows below 0 dropped / row 0 kept (spike at 0.4 ms dropped, 0.6 ms kept). Mutant: declared rule set to plain
+floor -> 8 tests fail (green control, plain-floor red, extremum, rows-below-0, 3 duplicate tests, self-check);
+restored, diff clean.
+
+## R3.2 Real files (`--convert D:\AI-project\lanes\og1-data`)
+24 of 24 pass (a)-(d) and (e'): `mismatch_cells` = 0 on every file. Strict margins, per-file mismatch
+FRACTION of the best alternative (agreement of plain floor, e.g.): HO1 floor 0.998645, round 0.997370; HO5
+floor 0.999538, round 0.999126; HO7 floor 0.999189, round 0.998476; every alternative < 1.0 on every file
+(per-file values in `og1-data/ingest_record.json`, key `e_reproduce.agreement`). The integrator's measured
+total of 0 mismatched cells is reproduced independently by the lane's own code path. The npz were all
+re-written (stale ones from before (e') replaced); `ingest_record.json` updated.
+
+## R3.2 `og1_sessions.json` (A1.2) -- 24 entries, 14 distinct, 10 duplicates
+Written from the decoded arrays (`np.array_equal` on spike_times f8 and spike_times_index i8). Groups, with
+the kept (lexicographically first) session first:
+- HO2 (9 files -> 4): 173 units {20250916T190927_obj-1s1jcwl, 20250924T002113, 20250929T123754}; 90 units A
+  {20250916T190927_obj-vm83mt, 20250929T123538}; 90 units B {20250916T190928_obj-86y47o, 20250926T121745}
+  (A and B have equal counts and different arrays, so they are DISTINCT, as the rule says); 74 units
+  {20250916T190936, 20250926T121741}.
+- HO3 (9 -> 4): 117 {20250916T190928, 20250929T121914}; 80 {20250916T190930_obj-2sqh9d, 20250924T002116,
+  20250926T121744}; 116 {20250916T190930_obj-ikzmsj, 20250926T121741}; 49 {20250916T190937, 20250926T121746}.
+- HO1, HO4, HO5, HO6, HO7, HO8: one file each, `duplicate_of` null. Splits: 20 dev entries (HO1-HO4), 4
+  held-out. Distinct recordings: HO1 1, HO2 4, HO3 4, HO4 1, HO5-HO8 1 each = 14.
+These groups equal the preliminary ones in Round 2 (taken from the pre-(e') npz).
+
+## Final verify (Round 3), rc
+pytest tests/test_organoid_ingest.py (27 passed) 0; `python -m snn_data_lake.sensorimotor.organoid_ingest`
+0; ruff check . 0; ruff format --check . 0; dependency_ledger --assert 0; citation_guard 0;
+doc_command_guard --assert 0.
+
+## graph-exists (Round 3)
+"MATLAB 1-based round raster rows from spike times": NO LEXICAL MATCH; round-2 dispositions for the raster
+and manifest queries stand (this round changes a row rule inside the one `rebuild_raster`, no new mechanism).
+
+## Superseded / still open
+The Round 2 STOP is resolved by A2.1. Still disclosed from earlier rounds: no device group in any file,
+UCSB not UCSC for HO1-HO4, pin size match at 0.1 MB precision, session duplicates (now grouped), and my
+~01:35 conversion inside the insula hold. The registry rows listed above are unchanged.

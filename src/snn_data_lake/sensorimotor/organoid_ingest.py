@@ -21,9 +21,10 @@ GATES. Each is a refusal (`IngestRefused`, reused from `growth/h01_ingest`: it a
                 last spike closest to the recording span the file records.
   (e') REPRODUCE THE DEPOSITORS' BINNING (Amendment A1.1 replaced the frozen (e): the papers publish no
                 per-recording unit count). The 1 ms raster `t_spk_mat` is rebuilt from the units table,
-                bin = floor((t - starting_time) x rate), columns in units-table order, and must equal the
-                stored one cell for cell. Extremum rule: the round convention and a one-column unit-order
-                shift must agree strictly less. A mismatch is refused with its fraction and cells; nothing
+                row = floor((t - starting_time) x rate - 0.5) (Amendment A2.1: the depositors' MATLAB 1-based
+                round; A1.1's plain floor was the instrument's defect), columns in units-table order, and
+                must equal the stored one cell for cell. Extremum rule: plain floor, round-half-even,
+                floor(x + 0.5) and a one-column unit-order shift must each agree strictly less. A mismatch is refused with its fraction and cells; nothing
                 is tuned.
 DUPLICATES (A1.2). Within a subject, files whose decoded `spike_times` and `spike_times_index` are exactly
 equal are duplicates; the lexicographically first session id is kept. `session_manifest` writes
@@ -236,17 +237,36 @@ def gate_time_units(spike_times, duration_s):
     return {"last_spike": last, "distance_s": dist}
 
 
-def rebuild_raster(spikes, index, n_bins, rate, t0=0.0, mode="floor"):
+#: The row a spike lands in, from x = (t - starting_time) x rate. "declared" is Amendment A2.1: the
+#: depositors' MATLAB `raster(round(t x rate), u) = 1` with 1-based rows, i.e. floor(x - 0.5); the
+#: other three are the alternatives the extremum rule must find strictly worse.
+ROW_RULES = ("declared", "floor", "round", "floor_plus_half")
+
+
+def _rows(x, mode):
+    import numpy as np
+
+    if mode not in ROW_RULES:
+        raise ValueError(f"unknown row rule {mode!r}")
+    return {
+        "declared": lambda: np.floor(x - 0.5),
+        "floor": lambda: np.floor(x),
+        "round": lambda: np.rint(x),
+        "floor_plus_half": lambda: np.floor(x + 0.5),
+    }[mode]()
+
+
+def rebuild_raster(spikes, index, n_bins, rate, t0=0.0, mode="declared"):
     """The depositors' binary raster rebuilt from the units table: bool (n_bins, n_units), cell 1 iff
-    the unit has >= 1 spike in the bin. `mode` "floor" is the declared convention
-    (bin = floor((t - t0) x rate)); "round" is the alternative the extremum rule tests against.
-    Spikes that land outside [0, n_bins) are not drawn."""
+    the unit has >= 1 spike in the row. `mode` picks the row rule from `ROW_RULES`; the declared one is
+    floor((t - t0) x rate - 0.5). Spikes whose row falls outside [0, n_bins) (a row below 0 is a spike
+    before 0.5 ms) are not drawn, as the stored raster does not draw them."""
     import numpy as np
 
     n_units = len(index)
     unit = np.repeat(np.arange(n_units), np.diff(np.concatenate([[0], index])))
     x = (spikes - t0) * rate
-    b = (np.floor(x) if mode == "floor" else np.rint(x)).astype(np.int64)
+    b = _rows(x, mode).astype(np.int64)
     keep = (b >= 0) & (b < n_bins)
     out = np.zeros((n_bins, n_units), dtype=bool)
     out[b[keep], unit[keep]] = True
@@ -254,8 +274,9 @@ def rebuild_raster(spikes, index, n_bins, rate, t0=0.0, mode="floor"):
 
 
 def gate_reproduce(spikes, index, stored, t0, rate, max_cells=10):
-    """(e') The stored raster equals the rebuilt one EXACTLY, and the round convention and a one-column
-    unit-order shift (either way) agree strictly less. Returns every agreement; refuses otherwise."""
+    """(e') The stored raster equals the declared rebuild EXACTLY, and plain floor, round-half-even,
+    floor(x + 0.5) and a one-column unit-order shift (either way) each agree strictly less. Returns
+    every agreement; refuses otherwise."""
     import numpy as np
 
     n_bins, n_cols = stored.shape
@@ -264,22 +285,24 @@ def gate_reproduce(spikes, index, stored, t0, rate, max_cells=10):
             f"(e') raster has {n_cols} columns but the units table has {len(index)}"
         )
     stored = stored != 0
-    declared = rebuild_raster(spikes, index, n_bins, rate, t0, "floor")
+    declared = rebuild_raster(spikes, index, n_bins, rate, t0, "declared")
 
     def frac(a):
         return 1.0 - float(np.count_nonzero(a != stored)) / stored.size
 
     bad = np.argwhere(declared != stored)
     agree = {
-        "floor": frac(declared),
+        "declared": frac(declared),
+        "floor": frac(rebuild_raster(spikes, index, n_bins, rate, t0, "floor")),
         "round": frac(rebuild_raster(spikes, index, n_bins, rate, t0, "round")),
+        "floor_plus_half": frac(rebuild_raster(spikes, index, n_bins, rate, t0, "floor_plus_half")),
         "shift_plus1": frac(np.roll(declared, 1, axis=1)),
         "shift_minus1": frac(np.roll(declared, -1, axis=1)),
     }
     readings = {
         "agreement": agree,
         "mismatch_cells": int(len(bad)),
-        "mismatch_fraction": 1.0 - agree["floor"],
+        "mismatch_fraction": 1.0 - agree["declared"],
     }
     if len(bad):
         raise IngestRefused(
@@ -288,10 +311,11 @@ def gate_reproduce(spikes, index, stored, t0, rate, max_cells=10):
             f"{[tuple(int(v) for v in c) for c in bad[:max_cells]]}",
             readings,
         )
-    worse = [k for k in ("round", "shift_plus1", "shift_minus1") if not agree[k] < agree["floor"]]
+    rivals = ("floor", "round", "floor_plus_half", "shift_plus1", "shift_minus1")
+    worse = [k for k in rivals if not agree[k] < agree["declared"]]
     if worse:
         raise IngestRefused(
-            f"(e') the convention is not decided by the data: {worse} agree as well as floor ({agree})",
+            f"(e') the convention is not decided by the data: {worse} agree as well as the declared rule ({agree})",
             readings,
         )
     return readings
