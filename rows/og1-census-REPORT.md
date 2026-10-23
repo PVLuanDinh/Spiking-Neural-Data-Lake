@@ -4,17 +4,25 @@ Branch `claude/og1-census-1023` off int3 ccf6a45b. Commits: f422d2fe (instrument
 Round 2 commit. Frozen file read in full (sections 0-3, 7) plus Amendment A1 (A1.2 read from the path ROUND 2 names).
 No real organoid byte was read. Perception tier: not applicable (no Brain constructed, no brain outcome number).
 
+## Round 4 (ruling on challenge C-1, board #4529/#4534; Amendment A3 text lands in the promotion stack)
+- A held-out subject is NON-INFORMATIVE if it is VOID (A2.2) or unreadable at the frozen (W, lam). `verdict(held, void)` has ONE guard on the union: 2 or more non-informative give INSTRUMENT_REFUSAL; otherwise PASS iff E > 0 on at least 3, a non-informative subject counting as not passing. The E of a VOID subject is never read.
+- `run_campaign` censuses VOID subjects too, so their readability is known (the early refusal at 2 or more VOID subjects still skips the census). `heldout` therefore lists all four subjects; `verdict` carries `unreadable`, `void` and `non_informative`.
+- R4.2 tests, each red against the Round 3 module (`git show ba97232c`): rv-a's case ({VOID, unreadable, 2 positives}) is a REFUSAL, both for a VOID-and-readable and a VOID-and-unreadable first subject (old code: PASS/FAIL, `KeyError: 'non_informative'`); one non-informative plus three positives is PASS (`PASS and 4 == 3` in the old code, which counted the VOID subject's E); one non-informative plus two positives and a negative is FAIL (`assert 3 == 2`). Mutant "E of a VOID subject read" -> `assert 3 == 2`.
+- R4.3: the pack digests are checked before any compute (`pack_label_streams()` is called first in `run_campaign`; test: a raising loader stops the run before `select_params`; mutant "digests after compute" -> `grid ran first`). The record carries `wall_time_s`. R2/R3 using each held-out subject's first kept session is stated in the `run_campaign` docstring.
+- Consequence for F2/F3 text below: FAIL (which opens the arbiter and deletion path) now needs at least 3 informative subjects.
+- No `BATTERY START` post on P8-NULLSCALE existed when I ran pytest (checked via `view.py brief` immediately before the final run); the earlier text on that thread is a request to post one.
+
 ## Round 3 (Amendment A2.2, R3.4-R3.5)
 Implemented as written:
 - A red FAILS iff it does not PASS (readable and E > 0). An unreadable red is VACUOUS (`vacuous: true` in the record); R1 is vacuous whenever unreadable. A readable PASSING R1 is BLIND.
 - Per held-out subject, a non-vacuous failing red among R2/R3 is required, else the subject is VOID: not censused, in `void_subjects`, counted against PASS. 2 or more VOID subjects give INSTRUMENT_REFUSAL before any census (the record's verdict comes from `verdict({}, void)`).
-- `verdict(held, void)` keeps two SEPARATE guards (2 or more unreadable, or 2 or more VOID); one of each gives FAIL because 2 positives cannot reach 3. A review caught my first version summing them, which relabelled a pre-registered FAIL as a refusal.
+- `verdict(held, void)` first kept two SEPARATE guards (one of each gave FAIL); Round 4 replaced them with the union.
 - R3.5 tests, each with its red: one subject with vacuous R2 and R3 is VOID and not censused; two are an INSTRUMENT_REFUSAL with no `heldout`; a readable failing R2 keeps the subject out of VOID.
 - **Judgement call, integrator to confirm:** I KEPT the frozen "R2 and R3 must each FAIL on at least 3 of 4" bar beside the per-subject rule (A2.3 says "bar unchanged"), counting `failed` with vacuous fails included (the F3 reading A2 adopted). Missing it is BLIND. A2.2 does not say whether it still stands; two independent reviewers read it as standing. If it was withdrawn, delete the two `sum(...) < PASS_MIN` lines in `run_campaign`.
 - A readable passing R2/R3 beside a non-vacuous failing sibling does NOT void the subject (A2.2 asks for at least one failing); it is recorded.
 
 ## What changed
-- `src/snn_data_lake/instruments/og1_succession.py` -- C1-C7 and R2.3. `tests/test_og1_succession.py` -- 57 tests.
+- `src/snn_data_lake/instruments/og1_succession.py` -- C1-C7 and R2.3. `tests/test_og1_succession.py` -- 63 tests.
 - Reuse: `attention_schema.mi_bits` + `N_MIN_PER_CELL`, `_mathutils.q95`, `open_world_loop._dpmeans`. All fit; no second MI or clustering mechanism.
 - **R2.3:** `run_campaign` reads `<data_dir>/og1_sessions.json`, runs only entries with `duplicate_of` null (npz looked up by basename in `data_dir`), and writes `dropped_duplicates` plus `n_dropped_duplicates` into the record. The multi-session median therefore runs over distinct recordings. Test: `test_campaign_runs_distinct_recordings_only_and_lists_the_dropped`.
 - Controls run before the held-out census, which is withheld if the harness is BLIND (PC1/PC2/R1/the 3-of-4 bar) and for VOID subjects; a control red FAILS unless it is readable AND E > 0 (F3, adopted in A2.2); negative spike times are REFUSED; both tracked packs are digest-pinned; the record carries module and input sha256; PC2 uses a readable session.
@@ -22,7 +30,7 @@ Implemented as written:
 ## Tests run (rc)
 | command | rc |
 |---|---|
-| `pytest tests/test_og1_succession.py -p no:cacheprovider --no-cov -o addopts=` (57 passed, ~70 s) | 0 |
+| `pytest tests/test_og1_succession.py -p no:cacheprovider --no-cov -o addopts=` (63 passed, ~65 s) | 0 |
 | `python -m snn_data_lake.instruments.og1_succession` | 0 |
 | `ruff check .` / `ruff format --check .` (whole repo) | 0 / 0 |
 | `tools/red_reachability.py --assert` | 0 |

@@ -474,8 +474,8 @@ def test_t5_one_subject_with_vacuous_r2_and_r3_is_void_and_not_censused(campaign
     green_controls(monkeypatch, r2=both, r3=both)
     rec = og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=40)
     assert rec["void_subjects"] == ["HO5"]
-    assert set(rec["heldout"]) == set(og1.HELD_OUT) - {"HO5"}
-    assert rec["verdict"]["void"] == ["HO5"]
+    assert set(rec["heldout"]) == set(og1.HELD_OUT)  # censused for readability (A3)
+    assert rec["verdict"]["void"] == ["HO5"] and "HO5" in rec["verdict"]["non_informative"]
     assert rec["verdict"]["outcome"] in {"PASS", "FAIL"}
 
 
@@ -502,14 +502,44 @@ def test_a_readable_passing_red_does_not_count_as_the_one_failing_red(campaign_d
 
 def test_a_void_subject_counts_against_pass():
     ok, bad = cell(True, 1.0), cell(True, -0.1)
-    assert og1.verdict({"a": ok, "b": ok, "c": ok}, void=["d"])["outcome"] == "PASS"
-    assert og1.verdict({"a": ok, "b": ok, "c": bad}, void=["d"])["outcome"] == "FAIL"
-    assert og1.verdict({"a": ok, "b": ok}, void=["c", "d"])["outcome"] == "INSTRUMENT_REFUSAL"
-    unreadable = cell(False)
-    one_each = og1.verdict({"a": ok, "b": ok, "c": unreadable}, void=["d"])
+    held = {"a": ok, "b": ok, "c": ok, "d": ok}
+    assert og1.verdict(held, void=["d"])["outcome"] == "PASS"  # 3 informative positives
     assert (
-        one_each["outcome"] == "FAIL"
-    )  # two separate guards; neither trips, and 2 positives cannot PASS
+        og1.verdict({**held, "c": bad}, void=["d"])["outcome"] == "FAIL"
+    )  # the VOID one cannot make up 3
+
+
+@pytest.mark.parametrize("a_readable", [True, False])
+def test_r42_a_void_and_an_unreadable_subject_are_an_instrument_refusal(a_readable):
+    """rv-a's case C-1: the old code skipped the VOID subject before the guard and said FAIL."""
+    ok = cell(True, 1.0)
+    held = {"a": cell(a_readable, 5.0 if a_readable else None), "b": cell(False), "c": ok, "d": ok}
+    got = og1.verdict(held, void=["a"])
+    assert got["outcome"] == "INSTRUMENT_REFUSAL"
+    assert got["non_informative"] == ["a", "b"]
+
+
+def test_r42_one_non_informative_subject_still_lets_the_other_three_pass():
+    ok = cell(True, 1.0)
+    for held, void in [
+        ({"a": cell(True, 9.0), "b": ok, "c": ok, "d": ok}, ["a"]),  # VOID but readable
+        ({"a": cell(False), "b": ok, "c": ok, "d": ok}, []),  # unreadable
+    ]:
+        got = og1.verdict(held, void)
+        assert got["outcome"] == "PASS" and got["n_positive"] == 3
+
+
+def test_r42_one_non_informative_subject_and_a_negative_is_a_fail():
+    ok, bad = cell(True, 1.0), cell(True, -0.1)
+    held = {"a": cell(True, 9.0), "b": ok, "c": ok, "d": bad}
+    got = og1.verdict(held, void=["a"])
+    assert got["outcome"] == "FAIL" and got["n_positive"] == 2
+
+
+def test_the_e_of_a_void_subject_is_never_read():
+    ok = cell(True, 1.0)
+    held = {"a": cell(True, 99.0), "b": ok, "c": ok, "d": cell(True, -1.0)}
+    assert og1.verdict(held, void=["a"])["n_positive"] == 2
 
 
 def test_void_subjects_needs_a_nonvacuous_failing_red():
@@ -567,6 +597,20 @@ def test_pc2_is_built_from_a_readable_dev_session(campaign_dir, monkeypatch):
     assert (
         seen["s"] == short
     )  # the 80-run session is unreadable at the chosen cell, so it is not used
+
+
+def test_the_record_carries_wall_time_and_checks_the_pack_digests_before_any_compute(
+    campaign_dir, monkeypatch
+):
+    green_controls(monkeypatch)
+    rec = og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=40)
+    assert rec["wall_time_s"] > 0
+    monkeypatch.setattr(
+        og1, "pack_label_streams", lambda: (_ for _ in ()).throw(ValueError("REFUSED"))
+    )
+    monkeypatch.setattr(og1, "select_params", lambda dev, n: pytest.fail("grid ran first"))
+    with pytest.raises(ValueError, match="REFUSED"):
+        og1.run_campaign(campaign_dir, campaign_dir / "record2.json", n_null=40)
 
 
 def test_manifest_refuses_a_subject_that_disagrees_with_the_file(campaign_dir):

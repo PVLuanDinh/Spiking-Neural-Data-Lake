@@ -31,8 +31,9 @@ DECLARED, NOT READ FROM DATA (each disclosed in rows/og1-census-REPORT.md):
   * R2's set-aside draw is run-null index `n_null` (the 201st), disjoint from the 200 that form the q95.
   * A2.2: a control red FAILS iff it does not PASS the verdict's test (readable AND E > 0). An UNREADABLE red
     is VACUOUS (`vacuous: true`): reported, no evidential weight. A held-out subject with no NON-vacuous
-    failing red among R2/R3 is VOID, is not censused and counts against PASS; 2 or more VOID subjects are an
-    INSTRUMENT REFUSAL. A readable PASSING R1 is BLIND.
+    failing red among R2/R3 is VOID and counts against PASS. A3: a subject that is VOID or unreadable is
+    NON-INFORMATIVE and 2 or more of them are an INSTRUMENT REFUSAL (the union of the two guards). A readable
+    PASSING R1 is BLIND.
   * the frozen "R2 and R3 must each FAIL on at least 3 of 4" bar is KEPT beside the per-subject rule (A2.3
     says "bar unchanged"), counting `failed` (vacuous fails included, the F3 reading A2 adopted); missing it
     is BLIND. The amendment does not say whether it also stands; a mutant that drops it turns a test red.
@@ -51,6 +52,7 @@ import math
 import random
 import statistics
 import sys
+import time
 from collections import Counter
 from itertools import accumulate
 from pathlib import Path
@@ -68,7 +70,7 @@ LAM_QUANTILES = (0.25, 0.5, 0.75)  # of each subject's pairwise bin distances
 DEV = ("HO1", "HO2", "HO3", "HO4")
 HELD_OUT = ("HO5", "HO6", "HO7", "HO8")
 PASS_MIN = 3  # held-out subjects (of 4, VOID ones counting against) with E > 0 for PASS
-GUARD_MAX = 1  # unreadable held-out subjects tolerated, and separately VOID ones; more is a REFUSAL
+GUARD_MAX = 1  # non-informative (VOID or unreadable) held-out subjects tolerated; more is a REFUSAL
 LAM_SAMPLE = 1500
 PC1_RUNS = 400
 SUCCESSOR_3BIT = {
@@ -284,23 +286,18 @@ def select_params(dev_sessions, n_null=N_NULL):
 
 
 def verdict(held, void=()):
-    """C6: `held` is {subject: subject_census result} for the censused subjects, `void` the VOID ones (A2.2).
-    The transfer guard (unreadable) and the VOID guard are separate; a VOID subject counts as not passing."""
+    """C6 + A3: `held` is {subject: subject_census result} for EVERY held-out subject (VOID ones included, so
+    their readability is known); `void` the VOID subjects (A2.2). A subject is NON-INFORMATIVE if it is VOID or
+    unreadable at the frozen (W, lam); 2 or more of them are an INSTRUMENT REFUSAL (one guard, the union).
+    Otherwise PASS needs E > 0 on at least 3 subjects and a non-informative one counts as not passing. No E of
+    a VOID subject is read."""
     unreadable = [s for s, r in held.items() if not r["readable"]]
-    if len(unreadable) > GUARD_MAX or len(void) > GUARD_MAX:
-        return {
-            "outcome": "INSTRUMENT_REFUSAL",
-            "n_positive": None,
-            "unreadable": unreadable,
-            "void": list(void),
-        }
-    pos = [s for s, r in held.items() if r["readable"] and r["E"] > 0]
-    return {
-        "outcome": "PASS" if len(pos) >= PASS_MIN else "FAIL",
-        "n_positive": len(pos),
-        "unreadable": unreadable,
-        "void": list(void),
-    }
+    non_informative = sorted(set(unreadable) | set(void))
+    out = {"unreadable": unreadable, "void": list(void), "non_informative": non_informative}
+    if len(non_informative) > GUARD_MAX:
+        return {"outcome": "INSTRUMENT_REFUSAL", "n_positive": None, **out}
+    pos = [s for s, r in held.items() if s not in void and r["readable"] and r["E"] > 0]
+    return {"outcome": "PASS" if len(pos) >= PASS_MIN else "FAIL", "n_positive": len(pos), **out}
 
 
 def void_subjects(r2s, r3s):
@@ -390,15 +387,19 @@ def load_manifest(data_dir):
 
 def run_campaign(data_dir, out_path, n_null=N_NULL):
     """C7: ONE record JSON. Order: dev grid -> chosen cell -> controls -> held-out census. The held-out
-    census is NOT run when the harness is BLIND (PC1/PC2/R1 or the R2/R3 3-of-4 bar fails), and VOID
-    subjects (A2.2) are skipped; 2 or more of them refuse the run. Only manifest entries with
-    `duplicate_of` null are run (A1.2). NEVER call this on real data from a lane."""
+    census is NOT run when the harness is BLIND (PC1/PC2/R1 or the R2/R3 3-of-4 bar fails) or when 2 or
+    more subjects are VOID (A2.2); VOID subjects are censused only for readability (A3), never for E. Only
+    manifest entries with `duplicate_of` null are run (A1.2). R2/R3 use each held-out subject's first kept
+    session. The pack digests are checked before any compute; `wall_time_s` is recorded.
+    NEVER call this on real data from a lane."""
+    start = time.monotonic()
     sessions, dropped, digests = load_manifest(data_dir)
+    streams = pack_label_streams()
     dev = {s: sessions[s] for s in DEV}
     held_sessions = {s: sessions[s] for s in HELD_OUT}
     table, cell = select_params(dev, n_null)
     record = {
-        "frozen": "og1-organoid-stream.md ccf6a45b + A1.2 + A2.2",
+        "frozen": "og1-organoid-stream.md ccf6a45b + A1.2 + A2.2 + A3",
         "n_null": n_null,
         "dropped_duplicates": [
             {k: e[k] for k in ("npz", "subject", "session", "duplicate_of")} for e in dropped
@@ -433,7 +434,7 @@ def run_campaign(data_dir, out_path, n_null=N_NULL):
             ctl["r3"][sub] = r3(ses[0], w, lam, n_null)
         ctl["pc1"] = pc1(dev_runs, n_null=n_null)
         ctl["pc2"] = pc2(best[1], n_null=n_null)
-        ctl["r1"] = r1(pack_label_streams(), n_null)
+        ctl["r1"] = r1(streams, n_null)
         blind = (
             not ctl["pc1"]["passed"]
             or not ctl["pc2"]["passed"]
@@ -449,11 +450,10 @@ def run_campaign(data_dir, out_path, n_null=N_NULL):
             record["verdict"] = verdict({}, void)
         else:
             record["heldout"] = {
-                s: subject_census(x, w, q, n_null)
-                for s, x in held_sessions.items()
-                if s not in void
+                s: subject_census(x, w, q, n_null) for s, x in held_sessions.items()
             }
             record["verdict"] = verdict(record["heldout"], void)
+    record["wall_time_s"] = time.monotonic() - start
     Path(out_path).write_text(json.dumps(record, indent=1, default=float), encoding="utf-8")
     return record
 
