@@ -767,16 +767,21 @@ EXEMPT = {
         "(instruments/og1_succession, which imports only its stream_sha256 digest helper). THE NAMED "
         "LIVE CONSUMER IS OG1 Stage 2 -- the organoid stream entering through "
         "sensorimotor/afferent_boundary as a declared modality row -- which opens only on a Stage 1 "
-        "PASS (evidence/og1-organoid-stream.md section 4). A wire, not 'permanent': on a Stage 1 "
-        "null the pre-registered disposition DELETES this module (P8 item 5) rather than keeping it "
-        "exempt, and on a PASS this row retires when Stage 2's afferent row reaches it.",
+        "PASS (evidence/og1-organoid-stream.md section 4). A wire, not 'permanent'. One disposition "
+        "per Stage 1 outcome (Amendments A4.9 and the P8 amendment, DATED 2026-10-23): PASS -- this "
+        "row retires when Stage 2's afferent modality row reaches the module; INSTRUMENT REFUSAL or "
+        "BLIND -- the row stands, its consumer being the census re-run a dated amendment owes; FAIL "
+        "-- the outcome halts until the arbiter is pinned before it reads a byte and a NULL-RECORD "
+        "is written, then this row takes the 'scale-retest' disposition naming that record (P8 "
+        "amendment item 3: no deletion before ONE 10x re-test on the data axis).",
     ),
     "og1_succession": (
         "permanent",
-        "specs/022 OG1 (T118) Stage 1 instrument, DATED 2026-10-23: the succession census -- "
-        "DP-means states, next-state mi_bits against the q95 of 200 run-length-preserving null "
-        "surrogates, transition-counted readability, the dev grid, the held-out 3-of-4 verdict, "
-        "PC1/PC2 and reds R1-R3 with the vacuous-red and union-guard rules (Amendments A2, A3). A "
+        "specs/022 OG1 (T118) Stage 1 permanent measurement instrument, DATED 2026-10-23: the "
+        "succession census -- spatial-group states from unit positions, run-transition mi_bits "
+        "against the q95 of 200 block-local null surrogates, transition-counted readability, the "
+        "W x G dev grid, the held-out 3-of-4 verdict, PC1/PC2 and reds R1-R3 with the vacuous-red "
+        "and union-guard rules (Amendments A2-A4). A "
         "CI/run_selfchecks self-check on SYNTHETIC streams and a once-only --campaign on a pushed "
         "head; it constructs no Brain and is never constructed by one, the same disposition as "
         "attention_schema's. If Stage 2 imports its state encoding onto a live path this row goes "
