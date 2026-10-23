@@ -1,8 +1,8 @@
 r"""OG1 Stage 1 -- the succession census instrument. NO NUMBER IN THIS FILE IS A READING.
 
 The pre-registration this file implements is `specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`
-section 3, FROZEN at commit ccf6a45b BEFORE a line of this module existed, plus Amendment A1.2 (duplicate
-recordings are dropped before the per-subject median). Question: can SNDL's state encoding read succession
+section 3, FROZEN at commit ccf6a45b BEFORE a line of this module existed, plus Amendments A1.2 (duplicate
+recordings are dropped before the per-subject median) and A2.2 (what a control red must do). Question: can SNDL's state encoding read succession
 in organoid spike recordings that PERSISTENCE does not explain? The paper (van der Molen 2025) already
 claims sequences in these bytes, so this instrument's null is first a claim about the instrument.
 
@@ -29,8 +29,13 @@ DECLARED, NOT READ FROM DATA (each disclosed in rows/og1-census-REPORT.md):
   * the lam quantile is taken over a deterministic stride subsample of at most `LAM_SAMPLE` non-silent bins
     (the full pairwise matrix does not fit); no extra seed is introduced.
   * R2's set-aside draw is run-null index `n_null` (the 201st), disjoint from the 200 that form the q95.
-  * a control red "FAILS" when it does not PASS, i.e. unless it is readable AND E > 0 (the verdict's own PASS
-    test); an unreadable surrogate is a refusal, not a pass. `readable` is recorded beside it.
+  * A2.2: a control red FAILS iff it does not PASS the verdict's test (readable AND E > 0). An UNREADABLE red
+    is VACUOUS (`vacuous: true`): reported, no evidential weight. A held-out subject with no NON-vacuous
+    failing red among R2/R3 is VOID, is not censused and counts against PASS; 2 or more VOID subjects are an
+    INSTRUMENT REFUSAL. A readable PASSING R1 is BLIND.
+  * the frozen "R2 and R3 must each FAIL on at least 3 of 4" bar is KEPT beside the per-subject rule (A2.3
+    says "bar unchanged"), counting `failed` (vacuous fails included, the F3 reading A2 adopted); missing it
+    is BLIND. The amendment does not say whether it also stands; a mutant that drops it turns a test red.
   * the grid tie-break after "larger W" is the first cell in grid order (lowest lam quantile).
   * clusters and lam are fit per SESSION (units differ between sorted sessions); the seed names the subject.
   * `_dpmeans` is O(bins x clusters) in Python; the campaign's wall time on real bins is UNMEASURED here.
@@ -62,8 +67,8 @@ W_GRID_MS = (5, 10, 20, 50)  # frozen 3
 LAM_QUANTILES = (0.25, 0.5, 0.75)  # of each subject's pairwise bin distances
 DEV = ("HO1", "HO2", "HO3", "HO4")
 HELD_OUT = ("HO5", "HO6", "HO7", "HO8")
-PASS_MIN = 3  # held-out subjects with E > 0 (of 4) for PASS; also the R2/R3 FAIL floor
-GUARD_MAX = 1  # unreadable held-out subjects tolerated; 2 or more is an INSTRUMENT REFUSAL
+PASS_MIN = 3  # held-out subjects (of 4, VOID ones counting against) with E > 0 for PASS
+GUARD_MAX = 1  # unreadable held-out subjects tolerated, and separately VOID ones; more is a REFUSAL
 LAM_SAMPLE = 1500
 PC1_RUNS = 400
 SUCCESSOR_3BIT = {
@@ -278,17 +283,29 @@ def select_params(dev_sessions, n_null=N_NULL):
     return table, chosen
 
 
-def verdict(held):
-    """C6: `held` is {subject: subject_census result}. The transfer guard comes first."""
+def verdict(held, void=()):
+    """C6: `held` is {subject: subject_census result} for the censused subjects, `void` the VOID ones (A2.2).
+    The transfer guard (unreadable) and the VOID guard are separate; a VOID subject counts as not passing."""
     unreadable = [s for s, r in held.items() if not r["readable"]]
-    if len(unreadable) > GUARD_MAX:
-        return {"outcome": "INSTRUMENT_REFUSAL", "n_positive": None, "unreadable": unreadable}
+    if len(unreadable) > GUARD_MAX or len(void) > GUARD_MAX:
+        return {
+            "outcome": "INSTRUMENT_REFUSAL",
+            "n_positive": None,
+            "unreadable": unreadable,
+            "void": list(void),
+        }
     pos = [s for s, r in held.items() if r["readable"] and r["E"] > 0]
     return {
         "outcome": "PASS" if len(pos) >= PASS_MIN else "FAIL",
         "n_positive": len(pos),
         "unreadable": unreadable,
+        "void": list(void),
     }
+
+
+def void_subjects(r2s, r3s):
+    """A2.2: the held-out subjects with no NON-vacuous failing red among their R2/R3."""
+    return [s for s in r2s if not any(c[s]["failed"] and not c[s]["vacuous"] for c in (r2s, r3s))]
 
 
 def pc1(run_lengths, n_runs=PC1_RUNS, n_null=N_NULL, seed="og1.pc1"):
@@ -321,8 +338,8 @@ def pack_label_streams(root=REPO):
 
 
 def _red(res):
-    """An unreadable red counts as FAILED: a refusal is not a pass (see DECLARED)."""
-    return {**res, "failed": not res["passed"]}
+    """A2.2: a red FAILS iff it does not PASS; an unreadable red is also VACUOUS."""
+    return {**res, "failed": not res["passed"], "vacuous": not res["readable"]}
 
 
 def r1(streams, n_null=N_NULL):
@@ -373,15 +390,15 @@ def load_manifest(data_dir):
 
 def run_campaign(data_dir, out_path, n_null=N_NULL):
     """C7: ONE record JSON. Order: dev grid -> chosen cell -> controls -> held-out census. The held-out
-    census is NOT run when a control fails: the harness is BLIND and no verdict is read. Only manifest
-    entries with `duplicate_of` null are run (A1.2).
-    NEVER call this on real data from a lane."""
+    census is NOT run when the harness is BLIND (PC1/PC2/R1 or the R2/R3 3-of-4 bar fails), and VOID
+    subjects (A2.2) are skipped; 2 or more of them refuse the run. Only manifest entries with
+    `duplicate_of` null are run (A1.2). NEVER call this on real data from a lane."""
     sessions, dropped, digests = load_manifest(data_dir)
     dev = {s: sessions[s] for s in DEV}
     held_sessions = {s: sessions[s] for s in HELD_OUT}
     table, cell = select_params(dev, n_null)
     record = {
-        "frozen": "og1-organoid-stream.md ccf6a45b + A1.2",
+        "frozen": "og1-organoid-stream.md ccf6a45b + A1.2 + A2.2",
         "n_null": n_null,
         "dropped_duplicates": [
             {k: e[k] for k in ("npz", "subject", "session", "duplicate_of")} for e in dropped
@@ -417,21 +434,26 @@ def run_campaign(data_dir, out_path, n_null=N_NULL):
         ctl["pc1"] = pc1(dev_runs, n_null=n_null)
         ctl["pc2"] = pc2(best[1], n_null=n_null)
         ctl["r1"] = r1(pack_label_streams(), n_null)
-        green = (
-            ctl["pc1"]["passed"]
-            and ctl["pc2"]["passed"]
-            and all(v["failed"] for v in ctl["r1"].values())
-            and sum(v["failed"] for v in ctl["r2"].values()) >= PASS_MIN
-            and sum(v["failed"] for v in ctl["r3"].values()) >= PASS_MIN
+        blind = (
+            not ctl["pc1"]["passed"]
+            or not ctl["pc2"]["passed"]
+            or any(not v["vacuous"] and not v["failed"] for v in ctl["r1"].values())
+            or sum(v["failed"] for v in ctl["r2"].values()) < PASS_MIN
+            or sum(v["failed"] for v in ctl["r3"].values()) < PASS_MIN
         )
-        record.update(controls=ctl, controls_green=green)
-        if green:
-            record["heldout"] = {
-                s: subject_census(x, w, q, n_null) for s, x in held_sessions.items()
-            }
-            record["verdict"] = verdict(record["heldout"])
-        else:
+        void = void_subjects(ctl["r2"], ctl["r3"])
+        record.update(controls=ctl, controls_green=not blind, void_subjects=void)
+        if blind:
             record["verdict"] = {"outcome": "VOID_BLIND"}
+        elif len(void) > GUARD_MAX:
+            record["verdict"] = verdict({}, void)
+        else:
+            record["heldout"] = {
+                s: subject_census(x, w, q, n_null)
+                for s, x in held_sessions.items()
+                if s not in void
+            }
+            record["verdict"] = verdict(record["heldout"], void)
     Path(out_path).write_text(json.dumps(record, indent=1, default=float), encoding="utf-8")
     return record
 

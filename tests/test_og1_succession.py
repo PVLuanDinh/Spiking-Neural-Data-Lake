@@ -162,13 +162,13 @@ def test_t7_r1_live_pack_label_streams_fail(capsys):
                 for k, v in res.items()
             )
         )
-    assert all(v["failed"] for v in res.values())
+    assert all(v["failed"] and v["vacuous"] for v in res.values())  # A2.2: R1 is vacuous here
 
 
 def test_r1_red_a_planted_succession_in_the_same_alphabet_does_not_fail():
     planted = [(3 * i + 1) % 10 for i in range(256)]
     res = og1.r1({"planted": planted})["planted"]
-    assert res["readable"] and res["passed"] and not res["failed"]
+    assert res["readable"] and res["passed"] and not res["failed"] and not res["vacuous"]
 
 
 def test_pack_with_a_wrong_digest_is_refused(tmp_path):
@@ -323,7 +323,7 @@ def test_r2_counts_an_unreadable_surrogate_as_a_refusal_not_a_pass():
     s = successor_stream(random.Random(8), lambda state: (state + 1) % 12)
     assert og1.succession(s, "r2u", 100)["readable"]
     res = og1.r2(s, "r2u", 100)
-    assert not res["readable"] and res["failed"]
+    assert not res["readable"] and res["failed"] and res["vacuous"]
 
 
 UNREADABLE_POSITIVE = {"readable": False, "E": 0.1, "passed": False}
@@ -335,7 +335,7 @@ def test_an_unreadable_surrogate_with_positive_e_still_counts_as_a_failed_red(mo
     ses = synthetic_session("U", "a", 4, duration=5.0)
     assert og1.r1({"x": [0, 1, 0, 1]})["x"]["failed"]
     assert og1.r2([0, 1, 2, 0, 1, 2], "u", 10)["failed"]
-    assert og1.r3(ses, 20, 0.5, 10)["failed"]
+    assert og1.r3(ses, 20, 0.5, 10)["failed"] and og1.r3(ses, 20, 0.5, 10)["vacuous"]
 
 
 def test_multisession_rule_drops_unreadable_and_counts(monkeypatch):
@@ -410,19 +410,25 @@ def test_campaign_runs_distinct_recordings_only_and_lists_the_dropped(campaign_d
     assert rec["verdict"]["outcome"] == "PASS"
 
 
-def green_controls(monkeypatch, r2_fail=og1.HELD_OUT, r3_fail=og1.HELD_OUT, **override):
-    """Every control green; `override` replaces one, `r2_fail`/`r3_fail` pick the failing reds."""
+def red(failed=True, vacuous=False):
+    return {"failed": failed, "vacuous": vacuous}
+
+
+def green_controls(monkeypatch, r2=None, r3=None, **override):
+    """Every control green; `override` replaces pc1/pc2/r1, `r2`/`r3` map subject -> red result."""
+    r2, r3 = r2 or {}, r3 or {}
     monkeypatch.setattr(og1, "pc1", override.get("pc1", lambda *a, **k: {"passed": True}))
     monkeypatch.setattr(og1, "pc2", override.get("pc2", lambda *a, **k: {"passed": True}))
-    monkeypatch.setattr(og1, "r1", override.get("r1", lambda *a, **k: {"x": {"failed": True}}))
-    monkeypatch.setattr(og1, "r2", lambda s, sub, n: {"failed": sub in r2_fail})
-    monkeypatch.setattr(og1, "r3", lambda ses, w, lam, n: {"failed": ses["subject"] in r3_fail})
+    monkeypatch.setattr(og1, "r1", override.get("r1", lambda *a, **k: {"x": red(True, True)}))
+    monkeypatch.setattr(og1, "r2", lambda s, sub, n: r2.get(sub, red()))
+    monkeypatch.setattr(og1, "r3", lambda ses, w, lam, n: r3.get(ses["subject"], red()))
 
 
 def test_baseline_with_every_control_passing_reads_the_heldout_set(campaign_dir, monkeypatch):
     green_controls(monkeypatch)
     rec = og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=40)
     assert rec["controls_green"] and set(rec["heldout"]) == set(og1.HELD_OUT)
+    assert rec["void_subjects"] == []
     assert rec["verdict"]["outcome"] in {"PASS", "FAIL", "INSTRUMENT_REFUSAL"}
 
 
@@ -431,7 +437,7 @@ def test_baseline_with_every_control_passing_reads_the_heldout_set(campaign_dir,
     [
         {"pc1": lambda *a, **k: {"passed": False}},
         {"pc2": lambda *a, **k: {"passed": False}},
-        {"r1": lambda *a, **k: {"nmnist": {"failed": False}, "shd": {"failed": True}}},
+        {"r1": lambda *a, **k: {"nmnist": red(True), "shd": red(False)}},  # a readable pack PASSES
     ],
 )
 def test_a_failed_control_voids_the_run_and_withholds_the_heldout_reading(
@@ -443,13 +449,89 @@ def test_a_failed_control_voids_the_run_and_withholds_the_heldout_reading(
     assert "heldout" not in rec
 
 
-@pytest.mark.parametrize("which", ["r2_fail", "r3_fail"])
-@pytest.mark.parametrize("n_fail, void", [(4, False), (3, False), (2, True), (0, True)])
-def test_r2_and_r3_gate_is_exactly_three_of_four(campaign_dir, monkeypatch, which, n_fail, void):
-    green_controls(monkeypatch, **{which: og1.HELD_OUT[:n_fail]})
+def test_an_unreadable_r1_is_vacuous_and_never_blinds_the_run(campaign_dir, monkeypatch):
+    green_controls(
+        monkeypatch, r1=lambda *a, **k: {"nmnist": red(True, True), "shd": red(False, True)}
+    )
     rec = og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=40)
-    assert (rec["verdict"] == {"outcome": "VOID_BLIND"}) is void
-    assert ("heldout" not in rec) is void
+    assert rec["controls_green"] and "heldout" in rec
+
+
+@pytest.mark.parametrize("which", ["r2", "r3"])
+@pytest.mark.parametrize("n_fail, blind", [(4, False), (3, False), (2, True), (0, True)])
+def test_r2_and_r3_must_each_fail_on_at_least_three_of_four(
+    campaign_dir, monkeypatch, which, n_fail, blind
+):
+    reds = {s: red(s in og1.HELD_OUT[:n_fail], False) for s in og1.HELD_OUT}
+    green_controls(monkeypatch, **{which: reds})
+    rec = og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=40)
+    assert (rec["verdict"] == {"outcome": "VOID_BLIND"}) is blind
+    assert ("heldout" not in rec) is blind
+
+
+def test_t5_one_subject_with_vacuous_r2_and_r3_is_void_and_not_censused(campaign_dir, monkeypatch):
+    both = {"HO5": red(True, True)}
+    green_controls(monkeypatch, r2=both, r3=both)
+    rec = og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=40)
+    assert rec["void_subjects"] == ["HO5"]
+    assert set(rec["heldout"]) == set(og1.HELD_OUT) - {"HO5"}
+    assert rec["verdict"]["void"] == ["HO5"]
+    assert rec["verdict"]["outcome"] in {"PASS", "FAIL"}
+
+
+def test_t5_two_void_subjects_are_an_instrument_refusal(campaign_dir, monkeypatch):
+    both = {"HO5": red(True, True), "HO6": red(True, True)}
+    green_controls(monkeypatch, r2=both, r3=both)
+    rec = og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=40)
+    assert rec["verdict"]["outcome"] == "INSTRUMENT_REFUSAL"
+    assert rec["verdict"]["void"] == ["HO5", "HO6"]
+    assert "heldout" not in rec
+
+
+def test_t5_a_readable_failing_r2_keeps_the_subject_out_of_void(campaign_dir, monkeypatch):
+    green_controls(monkeypatch, r2={"HO5": red(True, False)}, r3={"HO5": red(True, True)})
+    rec = og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=40)
+    assert rec["void_subjects"] == [] and "HO5" in rec["heldout"]
+
+
+def test_a_readable_passing_red_does_not_count_as_the_one_failing_red(campaign_dir, monkeypatch):
+    green_controls(monkeypatch, r2={"HO5": red(False, False)}, r3={"HO5": red(True, True)})
+    rec = og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=40)
+    assert rec["void_subjects"] == ["HO5"]
+
+
+def test_a_void_subject_counts_against_pass():
+    ok, bad = cell(True, 1.0), cell(True, -0.1)
+    assert og1.verdict({"a": ok, "b": ok, "c": ok}, void=["d"])["outcome"] == "PASS"
+    assert og1.verdict({"a": ok, "b": ok, "c": bad}, void=["d"])["outcome"] == "FAIL"
+    assert og1.verdict({"a": ok, "b": ok}, void=["c", "d"])["outcome"] == "INSTRUMENT_REFUSAL"
+    unreadable = cell(False)
+    one_each = og1.verdict({"a": ok, "b": ok, "c": unreadable}, void=["d"])
+    assert (
+        one_each["outcome"] == "FAIL"
+    )  # two separate guards; neither trips, and 2 positives cannot PASS
+
+
+def test_void_subjects_needs_a_nonvacuous_failing_red():
+    r2s = {
+        "a": red(True, False),
+        "b": red(True, True),
+        "c": red(False, False),
+        "d": red(True, True),
+    }
+    r3s = {"a": red(True, True), "b": red(True, True), "c": red(True, True), "d": red(True, False)}
+    assert og1.void_subjects(r2s, r3s) == ["b", "c"]
+
+
+def test_reds_are_vacuous_exactly_when_unreadable(monkeypatch):
+    monkeypatch.setattr(og1, "succession", lambda *a, **k: dict(UNREADABLE_POSITIVE))
+    res = og1.r1({"x": [0, 1]})["x"]
+    assert res["failed"] and res["vacuous"]
+    monkeypatch.setattr(
+        og1, "succession", lambda *a, **k: {"readable": True, "E": 0.1, "passed": True}
+    )
+    res = og1.r1({"x": [0, 1]})["x"]
+    assert not res["failed"] and not res["vacuous"]
 
 
 def test_pc2_is_built_from_a_readable_dev_session(campaign_dir, monkeypatch):

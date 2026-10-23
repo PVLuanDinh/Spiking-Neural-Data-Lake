@@ -4,16 +4,25 @@ Branch `claude/og1-census-1023` off int3 ccf6a45b. Commits: f422d2fe (instrument
 Round 2 commit. Frozen file read in full (sections 0-3, 7) plus Amendment A1 (A1.2 read from the path ROUND 2 names).
 No real organoid byte was read. Perception tier: not applicable (no Brain constructed, no brain outcome number).
 
+## Round 3 (Amendment A2.2, R3.4-R3.5)
+Implemented as written:
+- A red FAILS iff it does not PASS (readable and E > 0). An unreadable red is VACUOUS (`vacuous: true` in the record); R1 is vacuous whenever unreadable. A readable PASSING R1 is BLIND.
+- Per held-out subject, a non-vacuous failing red among R2/R3 is required, else the subject is VOID: not censused, in `void_subjects`, counted against PASS. 2 or more VOID subjects give INSTRUMENT_REFUSAL before any census (the record's verdict comes from `verdict({}, void)`).
+- `verdict(held, void)` keeps two SEPARATE guards (2 or more unreadable, or 2 or more VOID); one of each gives FAIL because 2 positives cannot reach 3. A review caught my first version summing them, which relabelled a pre-registered FAIL as a refusal.
+- R3.5 tests, each with its red: one subject with vacuous R2 and R3 is VOID and not censused; two are an INSTRUMENT_REFUSAL with no `heldout`; a readable failing R2 keeps the subject out of VOID.
+- **Judgement call, integrator to confirm:** I KEPT the frozen "R2 and R3 must each FAIL on at least 3 of 4" bar beside the per-subject rule (A2.3 says "bar unchanged"), counting `failed` with vacuous fails included (the F3 reading A2 adopted). Missing it is BLIND. A2.2 does not say whether it still stands; two independent reviewers read it as standing. If it was withdrawn, delete the two `sum(...) < PASS_MIN` lines in `run_campaign`.
+- A readable passing R2/R3 beside a non-vacuous failing sibling does NOT void the subject (A2.2 asks for at least one failing); it is recorded.
+
 ## What changed
-- `src/snn_data_lake/instruments/og1_succession.py` -- C1-C7 and R2.3. `tests/test_og1_succession.py` -- 49 tests.
+- `src/snn_data_lake/instruments/og1_succession.py` -- C1-C7 and R2.3. `tests/test_og1_succession.py` -- 57 tests.
 - Reuse: `attention_schema.mi_bits` + `N_MIN_PER_CELL`, `_mathutils.q95`, `open_world_loop._dpmeans`. All fit; no second MI or clustering mechanism.
 - **R2.3:** `run_campaign` reads `<data_dir>/og1_sessions.json`, runs only entries with `duplicate_of` null (npz looked up by basename in `data_dir`), and writes `dropped_duplicates` plus `n_dropped_duplicates` into the record. The multi-session median therefore runs over distinct recordings. Test: `test_campaign_runs_distinct_recordings_only_and_lists_the_dropped`.
-- Controls run before the held-out census, which is withheld if any control fails; a control red FAILS unless it is readable AND E > 0 (F3); negative spike times are REFUSED; both tracked packs are digest-pinned; the record carries module and input sha256; PC2 uses a readable session.
+- Controls run before the held-out census, which is withheld if the harness is BLIND (PC1/PC2/R1/the 3-of-4 bar) and for VOID subjects; a control red FAILS unless it is readable AND E > 0 (F3, adopted in A2.2); negative spike times are REFUSED; both tracked packs are digest-pinned; the record carries module and input sha256; PC2 uses a readable session.
 
 ## Tests run (rc)
 | command | rc |
 |---|---|
-| `pytest tests/test_og1_succession.py -p no:cacheprovider --no-cov -o addopts=` (49 passed, ~70 s) | 0 |
+| `pytest tests/test_og1_succession.py -p no:cacheprovider --no-cov -o addopts=` (57 passed, ~70 s) | 0 |
 | `python -m snn_data_lake.instruments.og1_succession` | 0 |
 | `ruff check .` / `ruff format --check .` (whole repo) | 0 / 0 |
 | `tools/red_reachability.py --assert` | 0 |
@@ -46,6 +55,13 @@ I did not read `view.py brief` before #4417 landed. Between about 01:31 and 01:4
 | PC2 source | readability filter dropped | PC2 built from the unreadable 80-run session |
 | manifest | subject mismatch unchecked | `DID NOT RAISE ValueError` |
 | empty unit | `t.size and` guard removed | `zero-size array to reduction operation minimum` |
+| A2.2 | void subject still censused | `{'HO5','HO6','HO7','HO8'} == {'HO6','HO7','HO8'}` |
+| A2.2 | two VOID subjects not refused | refusal assertion fails |
+| A2.2 | vacuous reds count as evidence | `[] == ['HO5']` (subject not void) |
+| A2.2 | readable passing R1 ignored | `VOID_BLIND` not reached |
+| A2.2 | `vacuous` never set | `all(failed and vacuous)` False on the real packs |
+| A2.2 | verdict guards summed | `'INSTRUMENT_REFUSAL' == 'FAIL'` |
+| 3-of-4 bar | R2 bar dropped | 2-of-4 case reaches a verdict instead of VOID_BLIND |
 | M7 | run_null draws one constant state | NO RED on PC1 (stays green). Not run against t1/t3/t4, so whether they catch it is UNVERIFIED. |
 
 ## Numbers the tests print (synthetic or tracked pack, not organoid)
@@ -64,7 +80,7 @@ I did not read `view.py brief` before #4417 landed. Between about 01:31 and 01:4
 
 **F2. The R2 control has a built-in void rate of about 3%, and R3 likely the same.** One run-null draw fails (does not pass) about 93% of the time on a strongly ordered stream (56/60 draws). The frozen bar "FAIL on at least 3 of 4" therefore falsely voids a harness with probability about 3% per control even when it is sound. The test uses 20 draws and a >= 16 bar for that reason.
 
-**F3. Ruling taken on "must FAIL" for R1-R3 (integrator may overturn).** A review found that counting a red as FAILED only when it is readable AND E <= 0 voids the campaign exactly where the census should work: a structured held-out stream over 12 or more states is readable (few pairs) but its run-null draw or Poisson surrogate has many pairs and is unreadable, so the strict reading gives VOID_BLIND (simulated: K=12 real 24 pairs readable, draw 132 pairs unreadable; K=20 real 40, draw 302). I defined a red as FAILING unless it is readable AND E > 0, i.e. unless it would have PASSED under the verdict's own test. An unreadable surrogate is then a refusal, not a pass. `readable` is recorded beside `failed`. If the integrator wants the strict reading, change `_red` to `failed = res["readable"] and res["E"] <= 0`.
+**F3 (ADOPTED by Amendment A2.2). Ruling taken on "must FAIL" for R1-R3 (integrator may overturn).** A review found that counting a red as FAILED only when it is readable AND E <= 0 voids the campaign exactly where the census should work: a structured held-out stream over 12 or more states is readable (few pairs) but its run-null draw or Poisson surrogate has many pairs and is unreadable, so the strict reading gives VOID_BLIND (simulated: K=12 real 24 pairs readable, draw 132 pairs unreadable; K=20 real 40, draw 302). I defined a red as FAILING unless it is readable AND E > 0, i.e. unless it would have PASSED under the verdict's own test. An unreadable surrogate is then a refusal, not a pass. `readable` is recorded beside `failed`. If the integrator wants the strict reading, change `_red` to `failed = res["readable"] and res["E"] <= 0`.
 
 **F4. R1 on the real packs is vacuous for readability** (both unreadable). If an R1 that must be readable is wanted, a pre-data amendment is needed; the packs have 256 frames and cannot meet the bar.
 
@@ -89,6 +105,7 @@ I did not read `view.py brief` before #4417 landed. Between about 01:31 and 01:4
 - Skipped review finding: `run_campaign` re-encodes dev sessions (R2) and held-out sessions that `select_params`/`subject_census` already encoded (about +10% on top of the grid). Not worth carrying states through the table (memory).
 - `np.load` handles are not closed (reclaimed on refcount drop).
 - Late board claim: files were written before claims #4418-#4420.
+- **Round 3 review:** correctness, coverage and simplicity ran on the A2.2 diff (single-concern mode, no peer review: Codex is not used here); their findings (restore the 3-of-4 bar, separate guards, single refusal shape, vacuous assertions on r2/r3, header and docstring wording) were applied. API usage, security and consistency were not re-run for this small delta.
 - **Second review round (after the fixes):** correctness, security, API usage, simplicity and coverage ran again and their findings were applied (manifest subject/duplicate-name checks, digests taken before any compute, `_red` helper, PC2/gate/R-red tests). The CONSISTENCY re-review agent was denied by the permission classifier and did not run; round-1 consistency findings were applied.
 - **Skipped from round 2:** importing `memory_diagnostic.ASSETS` for the pack pins (module-level torch import; see choice 13).
 - **Not applicable in this lane (finalize/ship steps):** `/update-changelog` (CHANGELOG.md is a shared registry; the paragraph is below for the integrator), `/ship` push or PR (lane rule: commit only, never push). The third polish iteration was not run: the hard cap asks the user; unattended, the safest option (stop and accept) was taken.
