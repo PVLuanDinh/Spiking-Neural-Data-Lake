@@ -102,7 +102,10 @@ Each commit message quotes its red. "Red" = the new tests run on the PREVIOUS co
 | 10 | `1e5dfca9` | states cached per (session, W, G); W2 shuffle only on final readings | 4 failed (`assert 16 == 8` encodes; grid rows carried `shuffle_E`) | 127 |
 | 11 | `f666f0c4` | docstring: "permanent measurement instrument", `a3a15806 (= ccf6a45b by patch-id ...)`, declared choices -> A4.6, no `rows/`, retired mechanisms said gone, KNOWN LIMITS | docstring phrases absent / `rows/` present on the previous docstring | 132 |
 | - | `530f5fb0` | `distinct-from` comments for `git_head`, `_provenance` | comments only | 132 |
-| 12 | `40d69943` (+ `f4e6172e` comments) | review fixes (section 2) | quoted in its message | 154 |
+| 12 | `40d69943` | review round 1+2 fixes (section 2): controls skip the W2 shuffle, written refusals, run-once at the entry, 22 new tests | 17 failed on `530f5fb0`; two mutants red on the head | 154 |
+| - | `f4e6172e` | `/simplify-docs` pass: comments and docstrings only | none (no behaviour change) | 154 |
+| - | `3d0fb344` | this report | none | 154 |
+| 12 | `b1b963f0` | review round 3 fix: every data-contract refusal is a written record; `drift_uncontrolled` is None when nothing was read | 3 failed on `f4e6172e` (absent npz / missing `duplicate_of`, wrong-rank positions, drift None) | 158 |
 
 Items 1 and 3 were committed together on purpose: each alone leaves the controls unsound (bin-level E reads
 -0.37..-0.65 bit on the new codes; the run-level statistic on the old DP-means codes let R3 pass 4 of 4). That is
@@ -128,8 +131,8 @@ campaign fixture manifest carries `split`; `t4` asks for `disclose_shuffle=True`
 
 ## 2. The /finalize chain (polish-code, two rounds)
 
-`/review-code` ran as six internal reviewers + a Codex peer review (`/peer-review`), twice. Round 1 (seven
-reports): security clean; correctness no P0/P1. Round-1 findings applied (commit `40d69943` (+ `f4e6172e` comments)): the W2 shuffle
+`/review-code` ran as six internal reviewers + a Codex peer review (`/peer-review`) in rounds 1 and 2, and as internal reviewers only in round 3 (the Codex launch of round 3 was denied by the auto-mode classifier and not retried). Round 1 (seven
+reports): security clean; correctness no P0/P1. Round-1 findings applied (commits `40d69943`, `f4e6172e`, `b1b963f0`): the W2 shuffle
 default (controls paid 200 bin-level shuffles each, which also inflated the wall time quoted in the first draft of
 0.3); preflight `OSError` / `KeyError` and, in round 2, loading-time `REFUSED` errors are written refusal records;
 `load_session` checks one finite position per unit and closes the npz; the run-once guard is `safe_output` +
@@ -144,24 +147,30 @@ docstring prose (deliberate pre-registration pins), the `_counts`-style predicat
 hashing (spec-mandated, ~0.1 s), `verdict` `.get` vs subscripts (would force a change to the shared `cell()` test
 helper), npz writer duplication and test-name prefixes (other lane's file / cosmetic).
 
+Round 3 (scoped to the round-2 edits; correctness, coverage, simplicity, consistency, security, API): one P2 (a manifest
+listing an absent npz, or an entry without `duplicate_of`, still crashed without a record) fixed in `b1b963f0` with the
+refusal try now around the manifest load; coverage and consistency items applied; left: the broad preflight
+`except` tuple (it can record a KeyError/TypeError bug inside the preflight as a refusal; the type name is kept in
+`why`). Polish iteration 3 changed code, so the skill's hard cap applies: stopped there, the unattended default.
+
 Steps of the chain that could not apply as written, named: `TaskCreate` / `TaskList` absent (steps tracked in notes);
 `/update-changelog` (CHANGELOG.md is integrator-owned: content in section 4); `/ship` and `git push` (a lane never
 pushes; commits are on the branch); `/preview` (no user-facing surface); `/smoke-test` (see section 3).
 
 ## 3. Final verify (item 12)
 
-Run after `BATTERY DONE` (#4649, battery 2 green) on head `f4e6172e`:
+Run after `BATTERY DONE` (#4649, battery 2 green) on code head `b1b963f0` (this report is the one commit after it):
 
 | command | rc | result |
 |---|---|---|
-| `pytest tests/test_og1_succession.py` | 0 | **154 passed** |
+| `pytest tests/test_og1_succession.py` | 0 | **158 passed** |
 | `python -m snn_data_lake.instruments.og1_succession` | 0 | self-check: persistence-only FAIL (E -0.0131), PC1 pass, readability refuse, transfer guard, VOID refuse, union refuse |
 | `ruff check .` | 0 | All checks passed |
 | `ruff format --check .` | 0 | 665 files already formatted |
 | `tools/red_reachability.py --assert` | 0 | gate OK |
 | `tools/citation_guard.py` | 0 | STRICT 0 unexempted |
 | `tools/p4c_ratchet.py --assert` | 0 | 126 ungoverned builds = baseline |
-| CLI smoke: `python -m ... --campaign <24-file synthetic dir> <record>` | 0 | record written: `VOID_BLIND`, `git_head` = the HEAD sha, `frozen` = the freeze string, wall 182.9 s |
+| CLI smoke on `f4e6172e` (code since then changed only the refusal paths): `python -m ... --campaign <24-file synthetic dir> <record>` | 0 | record written: `VOID_BLIND`, `git_head` = the HEAD sha, `frozen` = the freeze string, wall 182.9 s |
 
 Mutants run on this head: `disclose_shuffle` default True turns `test_item10_no_control_row_*` red; PC2 taking the
 first readable session turns `test_a45_pc2_takes_..._most_runs` red. `/smoke-test` (polish step 6) was done as that
