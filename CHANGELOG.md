@@ -11,8 +11,11 @@ All notable changes to the Spiking Neural Data Lake. Format loosely follows
 
 ## [Unreleased] -- OG1 Arc 1: the organoid succession stream, Stages 0 and 1 (2026-10-23)
 
-OG1 / T118 (owner 2026-10-23; pre-registration `specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`, with
-Amendments A1-A3, all pre-data).
+OG1 / T118 (owner 2026-10-23). Pre-registration: `specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`,
+with Amendments A1-A5.
+- All five are pre-data for Stage 1. A1 and A2 were written after Stage 0 reads, and A2.1 after its gate refused all 24
+  files under the first convention; all are disclosed there.
+- A4 folds a three-lens panel that BLOCKED the first census design.
 
 **Added `sensorimotor/organoid_ingest` (Stage 0).**
 - Pinned DANDI 001603 spike-sorted human-organoid NWB files (`tools/og1_dandi_pin.json`: 24 files, CC-BY-4.0, van
@@ -20,17 +23,23 @@ Amendments A1-A3, all pre-data).
   streamed bytes, index, time units, and an EXACT rebuild of the depositors' own 1 ms raster.
 - The raster rebuild uses MATLAB 1-based round, row = floor(t*rate - 0.5). It reproduces 24 of 24 files with 0
   mismatched cells.
-- Duplicate session files collapse to 14 distinct recordings.
+- It also refuses non-finite, negative and out-of-span spike times, where the span is the raster's own edge
+  (n_rows + 0.5)/rate.
+- The npz carries unit positions.
+- Duplicate session files collapse to 14 distinct recordings, and duplicate timestamps are counted per file.
 - Offline, never the lake.
 
 **Added `instruments/og1_succession` (Stage 1)**, the succession census:
-- DP-means states;
-- next-state `mi_bits` against a run-length-preserving null, so persistence alone cannot pass;
+- states are the bit code of spatial unit groups (median splits on positions, G in {2,4}), replacing DP-means,
+  which was measured degenerate on sparse bins (about one state per unit);
+- `mi_bits` on RUN transitions against a block-local null, so persistence and slow drift are not succession. On
+  null-generated streams it still passes 6-9% per subject, disclosed;
 - transition-counted readability;
-- the dev grid;
+- a W x G dev grid, where an empty readable set is a refusal;
 - a held-out 3-of-4 verdict with one refusal guard on VOID or unreadable subjects;
-- PC1/PC2 and reds R1-R3, with vacuous-red disclosure;
-- a manifest-driven one-record campaign.
+- PC1 and a shape-preserving PC2; reds R1-R3, with vacuous-red disclosure;
+- a once-only `--campaign` entry that refuses incomplete inputs and records git HEAD and the freeze;
+- a FAIL halts under the P8 null-scale amendment (no deletion before a 10x data re-test).
 
 Its tests are synthetic only. The census runs once, on the pushed head.
 
