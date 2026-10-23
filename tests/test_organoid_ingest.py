@@ -29,7 +29,7 @@ def test_green_control_converts_and_round_trips(good, tmp_path):
             5,
             6,
         ]
-        assert float(z["duration_s"]) == 2.0 and z["duration_s"].ndim == 0
+        assert float(z["duration_s"]) == 2.0005 and z["duration_s"].ndim == 0
         assert str(z["subject"]) == "HO1" and str(z["session"]) == "20250101T000000"
         assert str(z["source_sha256"]) == e["sha256"]
         assert z["x_pos"].dtype == np.float64 and list(z["x_pos"]) == [0.0, 100.0, 200.0]
@@ -309,7 +309,7 @@ def test_d_spikes_past_the_recorded_span_are_refused(tmp_path):
     _refused(
         tmp_path,
         "late.nwb",
-        r"\(d\).*at or past the recorded span 1 s",
+        r"\(d\).*at or past the recorded span 1\.0005 s",
         units=[[0.1006, 1.9003], [0.3009]],
         bins=1000,
     )
@@ -385,3 +385,28 @@ def test_manifest_records_planted_duplicates_and_out_of_order(tmp_path):
     assert [(m["dup_timestamps"], m["out_of_order"]) for m in man] == [(1, 1), (0, 0)]
     saved = json.loads((tmp_path / "o" / "og1_sessions.json").read_text(encoding="utf-8"))
     assert [(m["dup_timestamps"], m["out_of_order"]) for m in saved] == [(1, 1), (0, 0)]
+
+
+def test_d_span_is_the_a21_raster_edge_n_rows_plus_half_over_rate(tmp_path):
+    p = oi.write_fixture_nwb(tmp_path / "s.nwb", bins=1000)
+    import h5py
+
+    with h5py.File(str(p), "r") as f:
+        assert oi.recorded_span(f)[0] == 1.0005
+
+
+def test_d_spike_at_exactly_the_raster_edge_is_refused(tmp_path):
+    _refused(
+        tmp_path,
+        "edge.nwb",
+        r"\(d\).*at or past the recorded span 1\.0005 s",
+        units=[[0.1006, 1.0005], [0.3009]],
+        bins=1000,
+    )
+
+
+def test_d_spike_just_below_the_raster_edge_is_accepted(tmp_path):
+    p = oi.write_fixture_nwb(tmp_path / "in.nwb", units=[[0.1006, 1.0004], [0.3009]], bins=1000)
+    e = oi.fixture_entry(p)
+    r = oi.ingest_file(p, e, oi.fixture_pin(e), tmp_path / "out")
+    assert r["duration_s"] == 1.0005 and r["d_time_units"]["last_spike"] == 1.0004

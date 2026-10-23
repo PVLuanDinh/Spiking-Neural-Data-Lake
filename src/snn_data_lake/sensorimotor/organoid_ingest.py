@@ -37,7 +37,9 @@ the within-unit decreasing steps (disclosed, never a refusal).
 
 THE RECORDED SPAN. These files carry no `obs_intervals` and no devices. What they record is a binned
 raster, `processing/curated_binning/t_spk_mat` (time_bins x units, `starting_time.rate` = 1000 Hz);
-gate (d)'s duration is `time_bins / rate`. It is the depositors' own span, stored beside the spikes.
+gate (d)'s duration is `(time_bins + 0.5) / rate` (Amendment A5.1): the upper edge of the raster under
+the A2.1 row rule, row = floor(t x rate - 0.5), so a spike is out of span iff its row is >= time_bins. It is
+the depositors' own span, stored beside the spikes.
 
 ARTIFACT (interface contract of the OG1 brief): `og1_<subject>_<session-id>.npz`, `np.savez`, loadable
 with `allow_pickle=False`: spike_times f8 (seconds, all units in NWB order), spike_times_index i8 (NWB
@@ -248,7 +250,7 @@ def gate_index(spike_times, index):
 
 
 def recorded_span(h5):
-    """`(duration_s, where)` from the file's own time series: bins / rate of the first
+    """`(duration_s, where)` from the file's own time series: (bins + 0.5) / rate of the first
     `processing/*/*` series that has a `data` and a `starting_time.rate`. Refuses when none."""
     root = h5.get(_SPAN_ROOT)
     if root is not None:
@@ -260,7 +262,12 @@ def recorded_span(h5):
                     if rate:
                         n = int(grp["data"].shape[0])
                         t0 = float(grp["starting_time"][()])
-                        return n / float(rate), f"{_SPAN_ROOT}/{mod}/{name}", t0, float(rate)
+                        return (
+                            (n + 0.5) / float(rate),
+                            f"{_SPAN_ROOT}/{mod}/{name}",
+                            t0,
+                            float(rate),
+                        )
     raise IngestRefused("(d) the file records no recording span to compare against")
 
 
@@ -578,7 +585,7 @@ def _selfcheck():
             if not (
                 z["spike_times"].size == 6
                 and int(z["spike_times_index"][-1]) == 6
-                and float(z["duration_s"]) == 2.0
+                and float(z["duration_s"]) == 2.0005
             ):
                 failures.append("green control: artifact does not round-trip")
             if not (
