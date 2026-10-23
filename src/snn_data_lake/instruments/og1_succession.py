@@ -452,6 +452,10 @@ def load_manifest(data_dir):
     return kept, dropped, digests
 
 
+# distinct-from: agency_monitor.py, recursive_tom.py, learn_daemon.py, h01_partb_tangential.provenance,
+#   docs_only_battery._git, move_gate._git -- each runs a bare `git rev-parse HEAD` inline (or a private git
+#   wrapper) and lets a failure raise; none is a shared helper, and none returns the 40-hex-or-"REFUSED"
+#   contract this record needs from the Windows `git.exe`. P2 debt: a shared helper could replace all of them.
 def git_head(root=REPO):
     """The checkout's HEAD sha via `git.exe rev-parse HEAD` (the Windows git the lanes use), or "REFUSED" when
     git is unavailable or answers anything but a 40-hex sha."""
@@ -490,6 +494,8 @@ def campaign_preflight(data_dir, pin=None):
     pack_label_streams()
 
 
+# distinct-from: h01_partb_tangential.provenance -- that hashes LF-normalised harness files for the H01
+#   ledger; this hashes the four named modules, the manifest and every npz byte-for-byte (A4.7).
 def _provenance(data_dir, digests=None):
     return {
         "module_sha256": _sha256(__file__),
