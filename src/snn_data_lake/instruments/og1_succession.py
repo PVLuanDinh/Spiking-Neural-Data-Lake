@@ -1,0 +1,430 @@
+r"""OG1 Stage 1 -- the succession census instrument. NO NUMBER IN THIS FILE IS A READING.
+
+The pre-registration this file implements is `specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`
+section 3, FROZEN at commit ccf6a45b BEFORE a line of this module existed. Question: can SNDL's state
+encoding read succession in organoid spike recordings that PERSISTENCE does not explain? The paper
+(van der Molen 2025) already claims sequences in these bytes, so this instrument's null is first a
+claim about the instrument.
+
+WHAT IS HERE (frozen 3, C1-C7):
+  C1 `encode_states`   bins of W ms -> L2-normalized population vector, an all-zero bin is its own
+                       "silent" state, `_dpmeans` on the bins in a SEEDED RANDOM ORDER, labels in time order.
+  C2 `run_null`        the RUN NULL: run lengths kept exactly, each run's state redrawn from the empirical
+                       run-state distribution excluding the previous run's state; per-surrogate marginal
+                       deviation reported.
+  C3 `succession`      E = mi_bits(s[:-1], s[1:]) minus the q95 of 200 run-null surrogates.
+  C4 `succession`      readability counted on run TRANSITIONS: R >= 10 x distinct (state, next) pairs.
+  C5 `select_params`   the DEV grid, W x lam-quantile, max dev-median E among cells readable on all dev subjects.
+  C6 `verdict`         held-out verdict, transfer guard, and the multi-session rule (`subject_census`).
+  C7 `pc1` `pc2` `r1` `r2` `r3` and `run_campaign`, which writes ONE record JSON.
+
+WHAT IT REUSES rather than rebuilds (P2; graph-exists 2026-10-23):
+  * `attention_schema.mi_bits` and `N_MIN_PER_CELL` -- the tree's one MI estimator and its per-cell constant.
+    That module is dormancy-EXEMPT; this one is therefore EXEMPT too until Stage 2 wires it.
+    `mi_read` is DISTINCT: its floor is a whole-sequence permutation and its denominator is bins, which is
+    exactly the pair of choices section 3 replaces.
+  * `infra/_mathutils.q95` and `faculties/open_world_loop._dpmeans`, unchanged.
+  graph-exists "run-length null surrogate" returned NO LEXICAL MATCH (UNKNOWN, not absence); `gesture_recognition`,
+  `deep_stdp._mechanics_check` and `executive_control.plan_sequence` surfaced for "collapse to runs" and none
+  collapses a label stream to (state, length) -- distinct. The Poisson surrogate (R3) draws per-bin counts on
+  the instrument's own bin grid; `spike_preprocessing.encode_poisson` encodes features, not spike trains -- distinct.
+
+DECLARED, NOT READ FROM DATA (each disclosed in rows/og1-census-REPORT.md):
+  * the lam quantile is taken over a deterministic stride subsample of at most `LAM_SAMPLE` non-silent bins
+    (the full pairwise matrix does not fit); no extra seed is introduced.
+  * R2's set-aside draw is run-null index `n_null` (the 201st), disjoint from the 200 that form the q95.
+  * the grid tie-break after "larger W" is the first cell in grid order (lowest lam quantile).
+  * `_dpmeans` is O(bins x clusters) in Python; the campaign's wall time on real bins is UNMEASURED here.
+
+Input is the Stage 0 npz contract: spike_times, spike_times_index, duration_s, subject, session.
+Tests are SYNTHETIC ONLY. The campaign runs once, on the pushed head, by the integrator.
+"""
+
+import hashlib
+import json
+import math
+import random
+import statistics
+import sys
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+
+from snn_data_lake.faculties.open_world_loop import _dpmeans
+from snn_data_lake.infra._mathutils import q95
+from snn_data_lake.instruments.attention_schema import N_MIN_PER_CELL, mi_bits
+
+ROOT = Path(__file__).resolve().parents[3]
+N_NULL = 200  # run-null surrogates behind every q95 (frozen 3)
+W_GRID_MS = (5, 10, 20, 50)  # frozen 3
+LAM_QUANTILES = (0.25, 0.5, 0.75)  # of each subject's pairwise bin distances
+DEV = ("HO1", "HO2", "HO3", "HO4")
+HELD_OUT = ("HO5", "HO6", "HO7", "HO8")
+PASS_MIN = 3  # held-out subjects with E > 0 (of 4) for PASS; also the R2/R3 FAIL floor
+GUARD_MAX = 1  # unreadable held-out subjects tolerated; 2 or more is an INSTRUMENT REFUSAL
+LAM_SAMPLE = 1500
+PC1_RUNS = 400
+SUCCESSOR_3BIT = {
+    s: (3 * s + 1) % 8 for s in range(8)
+}  # W2 stage -1(b): deterministic, no fixed point
+
+
+def _seed(label):
+    return int.from_bytes(hashlib.sha256(label.encode()).digest()[:8], "big")
+
+
+def load_session(path):
+    z = np.load(path, allow_pickle=False)
+    t, idx = z["spike_times"], z["spike_times_index"]
+    ends = [int(e) for e in idx]
+    starts = [0] + ends[:-1]
+    return {
+        "subject": str(z["subject"]),
+        "session": str(z["session"]),
+        "duration_s": float(z["duration_s"]),
+        "units": [t[a:b] for a, b in zip(starts, ends, strict=True)],
+    }
+
+
+# distinct-from: prior_drift_harness.py, h01_partb_tangential.py, memory_diagnostic.py,
+#   sleep_pruner_census.py, eligible_circuit_census.py -- those project or count brain units / fit
+#   cell profiles; none bins recorded spike TIMES (seconds) onto a W-ms grid.
+def bin_counts(units, duration_s, w_ms):
+    """(n_bins, n_units) spike counts on a grid of `w_ms` bins covering [0, duration_s]."""
+    n_bins = max(1, math.ceil(duration_s * 1000.0 / w_ms))
+    out = np.zeros((n_bins, len(units)), dtype=np.float32)
+    for u, t in enumerate(units):
+        idx = np.minimum((np.asarray(t) * 1000.0 / w_ms).astype(np.int64), n_bins - 1)
+        out[:, u] = np.bincount(idx, minlength=n_bins)
+    return out
+
+
+def _unit_rows(counts):
+    norm = np.linalg.norm(counts, axis=1)
+    live = norm > 0
+    vecs = np.zeros_like(counts)
+    vecs[live] = counts[live] / norm[live, None]
+    return vecs, live
+
+
+def lam_at(vecs, q):
+    """The `q` quantile of pairwise L2 distances among (a stride subsample of) the unit vectors."""
+    step = max(1, math.ceil(len(vecs) / LAM_SAMPLE))
+    v = vecs[::step]
+    if len(v) < 2:
+        return 0.0
+    gram = v @ v.T
+    d = np.sqrt(np.maximum(2.0 - 2.0 * gram, 0.0))
+    return float(np.quantile(d[np.triu_indices(len(v), 1)], q))
+
+
+def encode_states(counts, lam, subject):
+    """C1: the state sequence s of a count matrix. Silent bins take the last state id; the non-silent
+    bins are clustered in a seeded random order so ids cannot encode recording time."""
+    vecs, live = _unit_rows(counts)
+    at = np.flatnonzero(live)
+    order = list(range(len(at)))
+    random.Random(f"og1.fit:{subject}").shuffle(order)
+    sigs = [vecs[at[j]] for j in order]
+    assign, k = _dpmeans(sigs, lam) if sigs else ([], 0)
+    s = np.full(len(counts), k, dtype=np.int64)
+    for pos, j in enumerate(order):
+        s[at[j]] = assign[pos]
+    return [int(x) for x in s]
+
+
+def runs_of(s):
+    states, lens = [], []
+    for x in s:
+        if states and states[-1] == x:
+            lens[-1] += 1
+        else:
+            states.append(x)
+            lens.append(1)
+    return states, lens
+
+
+# distinct-from: gesture_recognition.py, deep_stdp.py, executive_control.py -- none redraws the
+#   states of a run-length-encoded label stream under a no-self-merge constraint.
+def run_null(states, lens, rng):
+    """C2: one surrogate. Run lengths unchanged; each run's state is drawn from the empirical run-state
+    distribution with the previous run's state excluded (renormalized)."""
+    pop = Counter(states)
+    by_prev = {}
+    out, prev = [], None
+    for n in lens:
+        if prev not in by_prev:
+            keys = [k for k in sorted(pop) if k != prev]
+            if not keys:
+                raise ValueError("run null needs at least two distinct run states")
+            cum, acc = [], 0
+            for k in keys:
+                acc += pop[k]
+                cum.append(acc)
+            by_prev[prev] = (keys, cum)
+        keys, cum = by_prev[prev]
+        prev = rng.choices(keys, cum_weights=cum)[0]
+        out.extend([prev] * n)
+    return out
+
+
+def _marginal_dev(a, b):
+    ca, cb = Counter(a), Counter(b)
+    return 0.5 * sum(abs(ca[k] - cb[k]) for k in set(ca) | set(cb)) / len(a)
+
+
+def _mi(s):
+    return mi_bits(s[:-1], s[1:])
+
+
+def succession(s, subject, n_null=N_NULL, disclose_shuffle=True):
+    """C3 + C4 on one state sequence. E is computed whenever two states exist; `readable` says whether
+    it may be read (C4). An unreadable sequence is REFUSED by every consumer."""
+    s = list(s)
+    states, lens = runs_of(s)
+    pairs = len(set(zip(states[:-1], states[1:], strict=True)))
+    out = {
+        "n_bins": len(s),
+        "n_runs": len(states),
+        "n_states": len(set(s)),
+        "n_pairs": pairs,
+        "n_null": n_null,
+        "min_runs": N_MIN_PER_CELL * pairs,
+    }
+    if out["n_states"] < 2 or len(states) < 3:
+        return {
+            **out,
+            "readable": False,
+            "refusal": "fewer than two states or three runs",
+            "E": None,
+        }
+    mi = _mi(s)
+    draws, devs = [], []
+    for k in range(n_null):
+        sur = run_null(states, lens, random.Random(f"og1.null:{subject}:{k}"))
+        draws.append(_mi(sur))
+        devs.append(_marginal_dev(s, sur))
+    floor = q95(draws)
+    readable = out["n_runs"] >= out["min_runs"]
+    out.update(
+        mi=mi,
+        null_q95=floor,
+        E=mi - floor,
+        marginal_dev_mean=statistics.fmean(devs),
+        marginal_dev_max=max(devs),
+        readable=readable,
+        refusal=None if readable else f"R={out['n_runs']} < {N_MIN_PER_CELL} x {pairs} pairs",
+    )
+    if disclose_shuffle:
+        rng = random.Random(f"og1.shuffle:{subject}")
+        sh = []
+        for _ in range(n_null):
+            t = s[:]
+            rng.shuffle(t)
+            sh.append(_mi(t))
+        out["shuffle_q95"] = q95(sh)
+        out["shuffle_E"] = mi - out["shuffle_q95"]
+    return out
+
+
+def session_states(session, w_ms, q, lam=None):
+    counts = bin_counts(session["units"], session["duration_s"], w_ms)
+    if lam is None:
+        vecs, live = _unit_rows(counts)
+        lam = lam_at(vecs[live], q)
+    return encode_states(counts, lam, session["subject"]), lam
+
+
+def subject_census(sessions, w_ms, q, n_null=N_NULL):
+    """C6's multi-session rule: E per session, the subject's E = median over readable sessions,
+    unreadable sessions dropped and counted. No readable session = the subject is unreadable."""
+    rows = []
+    for ses in sessions:
+        s, lam = session_states(ses, w_ms, q)
+        rows.append(
+            {"session": ses["session"], "lam": lam, **succession(s, ses["subject"], n_null)}
+        )
+    es = [r["E"] for r in rows if r["readable"]]
+    return {
+        "readable": bool(es),
+        "E": statistics.median(es) if es else None,
+        "n_sessions": len(rows),
+        "n_dropped": len(rows) - len(es),
+        "sessions": rows,
+    }
+
+
+def select_params(dev_sessions, n_null=N_NULL):
+    """C5: `dev_sessions` is {subject: [session, ...]}. Returns the cell table and the chosen cell, or
+    chosen None (an INSTRUMENT REFUSAL) when no cell is readable on every dev subject."""
+    table = []
+    for w in W_GRID_MS:
+        for q in LAM_QUANTILES:
+            per = {sub: subject_census(ses, w, q, n_null) for sub, ses in dev_sessions.items()}
+            ok = all(p["readable"] for p in per.values())
+            med = statistics.median(p["E"] for p in per.values()) if ok else None
+            table.append(
+                {"w_ms": w, "q": q, "all_readable": ok, "dev_median_E": med, "subjects": per}
+            )
+    cells = [c for c in table if c["all_readable"]]
+    chosen = max(cells, key=lambda c: (c["dev_median_E"], c["w_ms"])) if cells else None
+    return table, chosen
+
+
+def verdict(held):
+    """C6: `held` is {subject: subject_census result}. The transfer guard comes first."""
+    unreadable = [s for s, r in held.items() if not r["readable"]]
+    if len(unreadable) > GUARD_MAX:
+        return {"outcome": "INSTRUMENT_REFUSAL", "n_positive": None, "unreadable": unreadable}
+    pos = [s for s, r in held.items() if r["readable"] and r["E"] > 0]
+    return {
+        "outcome": "PASS" if len(pos) >= PASS_MIN else "FAIL",
+        "n_positive": len(pos),
+        "unreadable": unreadable,
+    }
+
+
+def pc1(run_lengths, n_runs=PC1_RUNS, n_null=N_NULL, seed="og1.pc1"):
+    """Positive control 1: W2's deterministic 3-bit successor stream re-expanded at `run_lengths`."""
+    rng = random.Random(seed)
+    s, state = [], 0
+    for _ in range(n_runs):
+        s.extend([state] * rng.choice(run_lengths))
+        state = SUCCESSOR_3BIT[state]
+    res = succession(s, seed, n_null)
+    return {**res, "passed": bool(res["readable"] and res["E"] > 0)}
+
+
+def pc2(s, n_null=N_NULL, seed="og1.pc2"):
+    """Positive control 2: `s` with its run-state order replaced by a fixed cycle at the real run lengths."""
+    states, lens = runs_of(s)
+    cycle = sorted(set(states))
+    t = [x for i, n in enumerate(lens) for x in [cycle[i % len(cycle)]] * n]
+    res = succession(t, seed, n_null)
+    return {**res, "passed": bool(res["readable"] and res["E"] > 0)}
+
+
+def pack_label_streams(root=ROOT):
+    """The W2 3.1c live-pack label streams: the tracked packs' labels in frame order (no Brain)."""
+    return {
+        name: [
+            int(x)
+            for x in np.load(root / "models" / f"{name}_pack.npz", allow_pickle=False)["labels"]
+        ]
+        for name in ("nmnist", "shd")
+    }
+
+
+def r1(streams, n_null=N_NULL):
+    """Reachable red 1: SNDL's own packs must FAIL (E <= 0). Readability is reported, not required."""
+    out = {}
+    for name, labels in streams.items():
+        res = succession(labels, f"og1.r1:{name}", n_null)
+        out[name] = {**res, "failed": bool(res["E"] is not None and res["E"] <= 0)}
+    return out
+
+
+def r2(s, subject, n_null=N_NULL):
+    """Reachable red 2: ONE extra run-null draw (index `n_null`, set aside from the q95's 200) must FAIL."""
+    states, lens = runs_of(s)
+    draw = run_null(states, lens, random.Random(f"og1.null:{subject}:{n_null}"))
+    res = succession(draw, subject, n_null)
+    return {**res, "failed": bool(res["readable"] and res["E"] <= 0)}
+
+
+def r3(session, w_ms, lam, n_null=N_NULL):
+    """Reachable red 3: a rate-matched Poisson surrogate on the same bin grid, the real (W, lam), must FAIL."""
+    counts = bin_counts(session["units"], session["duration_s"], w_ms)
+    rate = counts.mean(axis=0)
+    rng = np.random.default_rng(_seed(f"og1.poisson:{session['subject']}:{session['session']}"))
+    fake = rng.poisson(np.broadcast_to(rate, counts.shape)).astype(np.float32)
+    s = encode_states(fake, lam, session["subject"])
+    res = succession(s, session["subject"], n_null)
+    return {**res, "failed": bool(res["readable"] and res["E"] <= 0)}
+
+
+def _by_subject(paths):
+    out = {}
+    for p in sorted(paths):
+        ses = load_session(p)
+        out.setdefault(ses["subject"], []).append(ses)
+    return out
+
+
+def run_campaign(data_dir, out_path, n_null=N_NULL):
+    """C7: ONE record JSON. Order: dev grid -> chosen cell -> controls -> held-out. Controls that fail
+    mean the harness is BLIND and the verdict is VOID. NEVER call this on real data from a lane."""
+    sessions = _by_subject(Path(data_dir).glob("og1_*.npz"))
+    dev = {s: sessions[s] for s in DEV}
+    held_sessions = {s: sessions[s] for s in HELD_OUT}
+    table, cell = select_params(dev, n_null)
+    record = {"frozen": "og1-organoid-stream.md ccf6a45b", "n_null": n_null, "grid": table}
+    if cell is None:
+        record["verdict"] = {
+            "outcome": "INSTRUMENT_REFUSAL",
+            "why": "no cell readable on all dev subjects",
+        }
+    else:
+        w, q = cell["w_ms"], cell["q"]
+        record["chosen"] = {"w_ms": w, "q": q, "dev_median_E": cell["dev_median_E"]}
+        dev_runs, best = [], (0, None)
+        for ses in dev.values():
+            for x in ses:
+                s, _ = session_states(x, w, q)
+                lens = runs_of(s)[1]
+                dev_runs += lens
+                if len(lens) > best[0]:
+                    best = (len(lens), s)
+        held, ctl = {}, {"r2": {}, "r3": {}}
+        for sub, ses in held_sessions.items():
+            held[sub] = subject_census(ses, w, q, n_null)
+            s, lam = session_states(ses[0], w, q)
+            ctl["r2"][sub] = r2(s, sub, n_null)
+            ctl["r3"][sub] = r3(ses[0], w, lam, n_null)
+        ctl["pc1"] = pc1(dev_runs, n_null=n_null)
+        ctl["pc2"] = pc2(best[1], n_null=n_null)
+        ctl["r1"] = r1(pack_label_streams(), n_null)
+        green = (
+            ctl["pc1"]["passed"]
+            and ctl["pc2"]["passed"]
+            and all(v["failed"] for v in ctl["r1"].values())
+            and sum(v["failed"] for v in ctl["r2"].values()) >= PASS_MIN
+            and sum(v["failed"] for v in ctl["r3"].values()) >= PASS_MIN
+        )
+        record.update(heldout=held, controls=ctl, controls_green=green)
+        record["verdict"] = verdict(held) if green else {"outcome": "VOID_BLIND"}
+    Path(out_path).write_text(json.dumps(record, indent=1, default=float), encoding="utf-8")
+    return record
+
+
+def persistence_only(rng, n_runs=60, n_states=8, mean_len=12):
+    """Long runs, the next run's state random: persistence with no succession (t4's stream)."""
+    s, prev = [], None
+    for _ in range(n_runs):
+        prev = rng.choice([k for k in range(n_states) if k != prev])
+        s.extend([prev] * rng.randint(mean_len // 2, mean_len * 3 // 2))
+    return s
+
+
+def main():
+    """Constructed reds on SYNTHETIC streams only; needs no download and no Brain."""
+    p1 = pc1([8, 12, 20, 33], n_runs=120, n_null=40)
+    assert p1["passed"], f"PC1 must PASS: {p1}"
+    res = succession(persistence_only(random.Random("og1.selfcheck")), "selfcheck", 40)
+    print(f"persistence-only: E={res['E']:.4f} shuffle_E={res['shuffle_E']:.4f}")
+    assert res["shuffle_E"] > 0, (
+        "the shuffle null must be fooled by persistence (that is the point)"
+    )
+    few = succession([0] * 5 + [1] * 5 + [2] * 5 + [0] * 5 + [2] * 5 + [1] * 5, "selfcheck", 40)
+    assert not few["readable"], "readability must refuse below the bar"
+    cell = {"readable": False, "E": None}
+    ok = {"readable": True, "E": 1.0}
+    got = verdict({"a": cell, "b": cell, "c": ok, "d": ok})
+    assert got["outcome"] == "INSTRUMENT_REFUSAL", "the transfer guard must fire"
+    print("og1_succession self-check: PC1 pass, readability refuse, transfer guard fire")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
