@@ -220,6 +220,33 @@ def assembly_positions(n_assemblies, per=10):
     return {"x_pos": 100.0 * (a % 2) + jitter, "y_pos": 100.0 * (a // 2) + jitter}
 
 
+def three_phase_session(subject, session, seed, duration=10.0, rate=7.0, ordered=True):
+    """Assemblies A (x low), B (x high), C (half low, half high) of 10 units fire in 100 ms
+    epochs in the cycle A -> B -> C (ordered) or at random. At G = 2 the cycle reads as the codes
+    1 -> 2 -> 3. At a mean rate near 7 Hz a rate-matched Poisson surrogate fills the four codes
+    about evenly, so it has no run-level structure and R3 can be READABLE and FAIL."""
+    rng = np.random.default_rng(seed)
+    times = [[] for _ in range(30)]
+    t, phase = 0.0, -1
+    while t < duration:
+        run = int(rng.integers(2, 6))
+        phase = (phase + 1) % 3 if ordered else int(rng.choice([a for a in range(3) if a != phase]))
+        for u in range(phase * 10, phase * 10 + 10):
+            n = rng.poisson(rate * 0.1 * run)
+            times[u].extend(t + rng.random(n) * 0.1 * run)
+        t += 0.1 * run
+    j = np.arange(30) % 10
+    high = np.where(np.arange(30) < 20, np.arange(30) >= 10, j >= 5)
+    return {
+        "subject": subject,
+        "session": session,
+        "duration_s": duration,
+        "units": [np.sort(np.minimum(np.array(x), duration - 1e-6)) for x in times],
+        "x_pos": 100.0 * high + j,
+        "y_pos": np.arange(30, dtype=np.float64),
+    }
+
+
 def save_session(ses, path, index_dtype=np.int64):
     ends = np.cumsum([len(u) for u in ses["units"]]).astype(index_dtype)
     np.savez(
@@ -419,10 +446,10 @@ def test_the_grid_is_w_by_g_and_the_old_lam_grid_is_gone():
 def campaign_dir(tmp_path, monkeypatch):
     """Eight synthetic subjects, a one-cell grid, and a manifest with one duplicate of HO1."""
     monkeypatch.setattr(og1, "W_GRID_MS", (20,))
-    monkeypatch.setattr(og1, "G_GRID", (4,))
+    monkeypatch.setattr(og1, "G_GRID", (2,))
     entries = []
     for i, sub in enumerate(og1.DEV + og1.HELD_OUT):
-        ses = synthetic_session(sub, "s1", 20 + i, duration=50.0, rate=15)
+        ses = three_phase_session(sub, "s1", 60 + i, duration=10.0)
         name = f"og1_{sub}_s1.npz"
         save_session(ses, tmp_path / name)
         entries.append({"npz": name, "subject": sub, "session": "s1", "duplicate_of": None})
@@ -816,3 +843,46 @@ def test_a44_b_is_recorded_per_session_and_b_equal_1_is_flagged():
     assert short["B"] == 1 and short["drift_uncontrolled"] is True
     assert long_["B"] == 10 and long_["drift_uncontrolled"] is False
     assert long_["n_runs"] == 600
+
+
+def test_a45_pc2_keeps_the_silent_runs_and_cycles_the_non_silent_codes_in_order():
+    s = [0] * 30 + [5] * 3 + [0] * 25 + [7] * 2 + [3] * 4 + [0] * 20 + [5] * 3
+    want = [0] * 30 + [3] * 3 + [0] * 25 + [5] * 2 + [7] * 4 + [0] * 20 + [3] * 3
+    assert og1.pc2_stream(s) == want  # cycle = sorted non-silent codes {3, 5, 7}
+
+
+def test_a45_pc2_keeps_each_runs_length_and_the_silence_coupling():
+    rng = random.Random(51)
+    s = []
+    for _ in range(80):
+        s += [0] * rng.choice([20, 30, 40]) + [rng.randrange(1, 8)] * rng.choice([2, 3, 4])
+    (st, ln), (st2, ln2) = og1.runs_of(s), og1.runs_of(og1.pc2_stream(s))
+    assert ln2 == ln and [x == 0 for x in st2] == [x == 0 for x in st]
+    assert all(a != b for a, b in zip(st2[:-1], st2[1:], strict=True))
+
+
+def test_a45_pc2_passes_on_a_long_silence_session():
+    rng = random.Random(52)
+    s = []
+    for _ in range(300):
+        s += [0] * rng.choice([20, 30, 40]) + [rng.randrange(1, 8)] * rng.choice([2, 3, 4])
+    assert og1.pc2(s)["passed"]
+
+
+def test_a45_a_run_with_no_non_vacuous_failing_r3_is_blind(campaign_dir, monkeypatch):
+    all_vacuous = {s: red(True, True) for s in og1.HELD_OUT}
+    green_controls(monkeypatch, r3=all_vacuous)
+    rec = og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=40)
+    assert rec["verdict"] == {"outcome": "VOID_BLIND"} and not rec["controls_green"]
+    assert "heldout" not in rec
+    green_controls(monkeypatch, r3={**all_vacuous, "HO6": red(True, False)})
+    rec = og1.run_campaign(campaign_dir, campaign_dir / "record2.json", n_null=40)
+    assert rec["controls_green"] and "heldout" in rec
+
+
+def test_a45_r3_uses_the_real_positions():
+    ses = three_phase_session("P", "a", 3, duration=10.0)
+    flipped = {**ses, "x_pos": ses["x_pos"][::-1].copy()}
+    a = og1.r3(ses, 20, 2, n_null=20)
+    b = og1.r3(flipped, 20, 2, n_null=20)
+    assert a["n_bins"] == b["n_bins"] and a["n_runs"] != b["n_runs"]

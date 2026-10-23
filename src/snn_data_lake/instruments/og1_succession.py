@@ -323,12 +323,23 @@ def pc1(n_runs=PC1_RUNS, n_null=N_NULL, seed="og1.pc1"):
     return succession(s, seed, n_null)
 
 
-def pc2(s, n_null=N_NULL, seed="og1.pc2"):
-    """Positive control 2: `s` with its run-state order replaced by a fixed cycle at the real run lengths."""
+def pc2_stream(s):
+    """A4.5: `s` with the real (state, length) coupling kept -- every run keeps its length and every SILENT run
+    (code 0) stays in place -- and its non-silent run codes replaced, in order, by a deterministic cycle
+    over the non-silent codes `s` actually shows (sorted)."""
     states, lens = runs_of(s)
-    cycle = sorted(set(states))
-    t = [x for i, n in enumerate(lens) for x in [cycle[i % len(cycle)]] * n]
-    return succession(t, seed, n_null)
+    cycle = sorted(set(states) - {0})
+    out, j = [], 0
+    for x, n in zip(states, lens, strict=True):
+        if x:
+            x, j = cycle[j % len(cycle)], j + 1
+        out.extend([x] * n)
+    return out
+
+
+def pc2(s, n_null=N_NULL, seed="og1.pc2"):
+    """Positive control 2: `pc2_stream(s)` must PASS."""
+    return succession(pc2_stream(s), seed, n_null)
 
 
 def pack_label_streams(root=REPO):
@@ -451,6 +462,7 @@ def run_campaign(data_dir, out_path, n_null=N_NULL):
             or any(not v["vacuous"] and not v["failed"] for v in ctl["r1"].values())
             or sum(v["failed"] for v in ctl["r2"].values()) < PASS_MIN
             or sum(v["failed"] for v in ctl["r3"].values()) < PASS_MIN
+            or not any(v["failed"] and not v["vacuous"] for v in ctl["r3"].values())
         )
         void = void_subjects(ctl["r2"], ctl["r3"])
         record.update(controls=ctl, controls_green=not blind, void_subjects=void)
