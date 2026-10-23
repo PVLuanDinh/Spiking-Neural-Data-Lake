@@ -23,33 +23,38 @@ def markov_runs(rng, n_runs=80, n_states=8, lens=LENS):
     return og1.persistence_only(rng, n_runs=n_runs, n_states=n_states, lens=lens)
 
 
-def run_null_invariants(s, sur):
-    (_, ln), (st2, ln2) = og1.runs_of(s), og1.runs_of(sur)
-    return ln == ln2 and all(a != b for a, b in zip(st2[:-1], st2[1:], strict=True))
+def run_null_invariants(st, sur):
+    """A run-state surrogate: same length, no self-transition, only observed states."""
+    return (
+        len(sur) == len(st)
+        and all(a != b for a, b in zip(sur[:-1], sur[1:], strict=True))
+        and set(sur) <= set(st)
+    )
 
 
 def test_t1_run_null_invariants_and_red():
     rng = random.Random(1)
     s = markov_runs(rng)
-    st, ln = og1.runs_of(s)
+    st, _ = og1.runs_of(s)
     for k in range(20):
-        sur = og1.run_null(st, ln, random.Random(f"t1:{k}"))
-        assert run_null_invariants(s, sur)
-    bad = s[:]
-    random.Random(2).shuffle(bad)  # the red: a whole-sequence shuffle breaks the run structure
-    assert not run_null_invariants(s, bad)
+        sur = og1.run_null(st, random.Random(f"t1:{k}"))
+        assert run_null_invariants(st, sur)
+    bad = st[:]
+    random.Random(2).shuffle(bad)  # the red: a whole-sequence shuffle breaks the no-self-merge rule
+    assert not run_null_invariants(st, bad)
     with pytest.raises(ValueError):
-        og1.run_null([3, 3], [4, 4], random.Random(0))
+        og1.run_null([3, 3], random.Random(0))
 
 
-def test_t2_pc1_passes_at_realistic_run_lengths():
-    res = og1.pc1([5, 8, 13, 21, 34], n_runs=200)
+def test_t2_pc1_passes_at_run_level():
+    res = og1.pc1(n_runs=200)
     assert res["passed"] and res["readable"], res
     assert res["E"] > 0.05
+    assert og1.pc1()["passed"]  # the default PC1_RUNS = 400
 
 
 def test_pc1_reports_not_passed_when_unreadable():
-    res = og1.pc1([5, 8], n_runs=10)
+    res = og1.pc1(n_runs=10)
     assert not res["readable"] and not res["passed"]
 
 
@@ -57,8 +62,8 @@ def test_pc2_cycle_passes_and_red_scrambled_cycle_does_not():
     rng = random.Random(3)
     s = markov_runs(rng, n_runs=200, n_states=6)
     assert og1.pc2(s)["passed"]
-    st, ln = og1.runs_of(s)
-    scrambled = og1.run_null(st, ln, random.Random(4))
+    st, _ = og1.runs_of(s)
+    scrambled = og1.run_null(st, random.Random(4))
     assert og1.succession(scrambled, "t-pc2", 200)["E"] <= 0.05
 
 
@@ -182,12 +187,12 @@ def test_pack_with_a_wrong_digest_is_refused(tmp_path):
         og1.pack_label_streams(tmp_path)
 
 
-def synthetic_session(subject, session, seed, duration=40.0, n_assemblies=4, ordered=True):
-    """Assemblies of 10 units fire in 150 ms epochs, in a fixed cycle (ordered) or random order."""
+def synthetic_session(subject, session, seed, duration=40.0, n_assemblies=4, ordered=True, rate=25):
+    """Assemblies of 10 units fire in 100 ms epochs (on every W grid), in a cycle or at random."""
     rng = np.random.default_rng(seed)
     n_units = n_assemblies * 10
     times = [[] for _ in range(n_units)]
-    epoch, prev, t = 0.15, None, 0.0
+    epoch, prev, t = 0.1, None, 0.0
     while t < duration:
         run = int(rng.integers(2, 6))
         if ordered:
@@ -195,7 +200,7 @@ def synthetic_session(subject, session, seed, duration=40.0, n_assemblies=4, ord
         else:
             prev = int(rng.choice([a for a in range(n_assemblies) if a != prev]))
         for u in range(prev * 10, prev * 10 + 10):
-            n = rng.poisson(60 * epoch * run)
+            n = rng.poisson(rate * epoch * run)
             times[u].extend(t + rng.random(n) * epoch * run)
         t += epoch * run
     return {
@@ -203,7 +208,15 @@ def synthetic_session(subject, session, seed, duration=40.0, n_assemblies=4, ord
         "session": session,
         "duration_s": duration,
         "units": [np.sort(np.minimum(np.array(x), duration - 1e-6)) for x in times],
+        **assembly_positions(n_assemblies),
     }
+
+
+def assembly_positions(n_assemblies, per=10):
+    """Assembly a: x = 100 * (a % 2), y = 100 * (a // 2): its own cell at G = 4."""
+    a = np.repeat(np.arange(n_assemblies), per)
+    jitter = np.tile(np.arange(per, dtype=np.float64), n_assemblies)
+    return {"x_pos": 100.0 * (a % 2) + jitter, "y_pos": 100.0 * (a // 2) + jitter}
 
 
 def save_session(ses, path, index_dtype=np.int64):
@@ -212,6 +225,8 @@ def save_session(ses, path, index_dtype=np.int64):
         path,
         spike_times=np.concatenate(ses["units"]).astype(np.float64),
         spike_times_index=ends,
+        x_pos=np.asarray(ses["x_pos"], dtype=np.float64),
+        y_pos=np.asarray(ses["y_pos"], dtype=np.float64),
         duration_s=np.float64(ses["duration_s"]),
         subject=np.array(ses["subject"]),
         session=np.array(ses["session"]),
@@ -226,13 +241,28 @@ def test_load_session_splits_units_on_cumulative_end_indices(tmp_path, index_dty
         np.array([1.0, 2.0, 3.0, 4.0, 5.0]),
         np.array([9.0, 9.5]),
     ]
-    ses = {"subject": "HO1", "session": "s9", "duration_s": 10.0, "units": units}
+    pos = {"x_pos": [5.0, 1.0, 9.0, 3.0], "y_pos": [2.0, 4.0, 6.0, 8.0]}
+    ses = {"subject": "HO1", "session": "s9", "duration_s": 10.0, "units": units, **pos}
     save_session(ses, tmp_path / "a.npz", index_dtype)
     got = og1.load_session(tmp_path / "a.npz")
     assert (got["subject"], got["session"], got["duration_s"]) == ("HO1", "s9", 10.0)
     assert len(got["units"]) == 4
     for a, b in zip(got["units"], units, strict=True):
         assert np.array_equal(a, b)
+    assert got["x_pos"].tolist() == pos["x_pos"] and got["y_pos"].tolist() == pos["y_pos"]
+
+
+def test_load_session_refuses_a_file_without_positions(tmp_path):
+    np.savez(
+        tmp_path / "nopos.npz",
+        spike_times=np.array([0.1, 0.2]),
+        spike_times_index=np.array([1, 2], dtype=np.int64),
+        duration_s=np.float64(1.0),
+        subject=np.array("HO1"),
+        session=np.array("s"),
+    )
+    with pytest.raises(ValueError, match="REFUSED.*x_pos"):
+        og1.load_session(tmp_path / "nopos.npz")
 
 
 def test_bin_counts_refuses_negative_spike_times_and_clips_the_tail():
@@ -243,47 +273,55 @@ def test_bin_counts_refuses_negative_spike_times_and_clips_the_tail():
     assert not got[:, 1].any()
 
 
-def test_encode_states_silent_state_is_one_unused_id():
-    counts = np.zeros((40, 4), dtype=np.float32)
-    counts[0:10, 0] = 3
-    counts[20:30, 2] = 5
-    counts[30:40, 0] = 4
-    s = og1.encode_states(counts, 0.5, "S")
-    silent = {s[i] for i in range(10, 20)}
-    live = {s[i] for i in list(range(10)) + list(range(20, 40))}
-    assert len(silent) == 1 and not silent & live
-    assert len(set(s[0:10])) == 1 and s[0] == s[30] and s[0] != s[20]
+def test_spatial_groups_split_at_the_session_median_and_the_median_goes_low():
+    x = np.array([1.0, 2.0, 3.0, 4.0, 5.0])  # median 3.0: the unit AT it is in the lower group
+    y = np.array([50.0, 10.0, 40.0, 20.0, 30.0])  # median 30.0
+    assert og1.spatial_groups(x, y, 2).tolist() == [0, 0, 0, 1, 1]
+    assert og1.spatial_groups(x, y, 4).tolist() == [2, 0, 2, 1, 1]  # x bit + 2 * y bit
+    with pytest.raises(ValueError, match="G must be"):
+        og1.spatial_groups(x, y, 3)
 
 
-def test_encode_states_fits_in_the_seeded_random_order_not_time_order(monkeypatch):
-    seen = {}
+def test_spatial_groups_are_blind_to_spikes_and_follow_the_positions_only():
+    x = np.array([9.0, 1.0, 5.0, 3.0])
+    y = np.array([1.0, 1.0, 2.0, 2.0])
+    assert og1.spatial_groups(x, y, 2).tolist() == [1, 0, 1, 0]
+    assert og1.spatial_groups(x[::-1], y[::-1], 2).tolist() == [0, 1, 0, 1]
 
-    def spy(sigs, lam, **kw):
-        seen["sigs"] = [x.copy() for x in sigs]
-        return [0] * len(sigs), 1
 
-    monkeypatch.setattr(og1, "_dpmeans", spy)
-    counts = np.eye(30, dtype=np.float32) + 1.0
-    og1.encode_states(counts, 0.5, "S")
-    order = list(range(30))
-    random.Random("og1.fit:S").shuffle(order)
-    vecs, _ = og1._unit_rows(counts)
-    assert order != list(range(30))
-    assert all(np.array_equal(a, vecs[j]) for a, j in zip(seen["sigs"], order, strict=True))
+def test_encode_states_is_the_bit_code_of_the_groups_with_a_spike_and_zero_is_silent():
+    counts = np.zeros((6, 4), dtype=np.float32)
+    counts[1, 0] = 3  # group 0
+    counts[2, 3] = 1  # group 1
+    counts[3, [0, 3]] = 2  # both groups
+    counts[4, 1] = 1  # group 0 (a second unit of it)
+    groups = np.array([0, 0, 1, 1])
+    assert og1.encode_states(counts, groups, 2) == [0, 1, 2, 3, 1, 0]
+    groups4 = np.array([0, 1, 2, 3])
+    assert og1.encode_states(counts, groups4, 4) == [0, 1, 8, 9, 2, 0]
+
+
+def test_encode_states_has_at_most_2_to_the_g_states_whatever_the_unit_count():
+    rng = np.random.default_rng(0)
+    counts = rng.poisson(0.02, size=(500, 60)).astype(np.float32)
+    x, y = rng.random(60), rng.random(60)
+    for g in (2, 4):
+        s = og1.encode_states(counts, og1.spatial_groups(x, y, g), g)
+        assert set(s) <= set(range(2**g)) and len(set(s)) >= 2
 
 
 def test_ordered_assemblies_read_and_random_assemblies_do_not():
-    ord_ = og1.subject_census([synthetic_session("O", "a", 1)], 20, 0.5, n_null=100)
-    rnd = og1.subject_census([synthetic_session("R", "a", 2, ordered=False)], 20, 0.5, n_null=100)
+    ord_ = og1.subject_census([synthetic_session("O", "a", 1)], 20, 4, n_null=100)
+    rnd = og1.subject_census([synthetic_session("R", "a", 2, ordered=False)], 20, 4, n_null=100)
     assert ord_["readable"] and ord_["E"] > 0.02, ord_["E"]
     assert not rnd["readable"] or rnd["E"] < ord_["E"] / 2
 
 
 def test_r3_poisson_surrogate_fails_on_ordered_data(capsys):
     ses = synthetic_session("P", "a", 3)
-    s, lam = og1.session_states(ses, 20, 0.5)
+    s = og1.session_states(ses, 20, 4)
     real = og1.succession(s, "P", 100)
-    fake = og1.r3(ses, 20, lam, n_null=100)
+    fake = og1.r3(ses, 20, 4, n_null=100)
     with capsys.disabled():
         print(
             f"\nR3: real E={real['E']:.3f}, Poisson E={fake['E']:.3f} readable={fake['readable']}"
@@ -293,18 +331,18 @@ def test_r3_poisson_surrogate_fails_on_ordered_data(capsys):
 
 def test_r2_fails_on_a_strongly_ordered_stream_where_the_stream_itself_passes():
     s = successor_stream(random.Random(7), og1.SUCCESSOR_3BIT.__getitem__)
-    st, ln = og1.runs_of(s)
+    st, _ = og1.runs_of(s)
     failed = 0
     names = [f"r2.{i}" for i in range(20)]
     for sub in names:
         # a mutant r2 that scored `s` itself would not fail: the stream passes on its own
         assert og1.succession(s, sub, 50, disclose_shuffle=False)["passed"]
         res = og1.r2(s, sub, 50)
-        draw = og1.run_null(st, ln, random.Random(f"og1.null:{sub}:50"))
+        draw = og1.run_null(st, random.Random(f"og1.null:{sub}:50"))
         assert res["mi"] == pytest.approx(og1._mi(draw))
         failed += res["failed"]
         for k in range(50):  # the set-aside index is not one of the draws behind the q95
-            assert og1.run_null(st, ln, random.Random(f"og1.null:{sub}:{k}")) != draw
+            assert og1.run_null(st, random.Random(f"og1.null:{sub}:{k}")) != draw
     assert failed >= 16, (
         failed
     )  # one draw fails ~93% of the time; 16/20 leaves slack below that rate
@@ -335,48 +373,55 @@ def test_an_unreadable_surrogate_with_positive_e_still_counts_as_a_failed_red(mo
     ses = synthetic_session("U", "a", 4, duration=5.0)
     assert og1.r1({"x": [0, 1, 0, 1]})["x"]["failed"]
     assert og1.r2([0, 1, 2, 0, 1, 2], "u", 10)["failed"]
-    assert og1.r3(ses, 20, 0.5, 10)["failed"] and og1.r3(ses, 20, 0.5, 10)["vacuous"]
+    assert og1.r3(ses, 20, 4, 10)["failed"] and og1.r3(ses, 20, 4, 10)["vacuous"]
 
 
 def test_multisession_rule_drops_unreadable_and_counts(monkeypatch):
     answers = iter(
         [{"readable": True, "E": 0.4}, {"readable": False, "E": 0.9}, {"readable": True, "E": 0.2}]
     )
-    monkeypatch.setattr(og1, "session_states", lambda ses, w, q: ([0], 1.0))
+    monkeypatch.setattr(og1, "session_states", lambda ses, w, g: [0])
     monkeypatch.setattr(og1, "succession", lambda s, subject, n: next(answers))
-    out = og1.subject_census([{"session": str(i), "subject": "X"} for i in range(3)], 10, 0.5)
+    out = og1.subject_census([{"session": str(i), "subject": "X"} for i in range(3)], 10, 2)
     assert out["n_dropped"] == 1 and out["n_sessions"] == 3 and out["E"] == pytest.approx(0.3)
 
 
 def test_a_subject_with_no_readable_session_is_unreadable(monkeypatch):
-    monkeypatch.setattr(og1, "session_states", lambda ses, w, q: ([0], 1.0))
+    monkeypatch.setattr(og1, "session_states", lambda ses, w, g: [0])
     monkeypatch.setattr(og1, "succession", lambda s, subject, n: {"readable": False, "E": None})
-    out = og1.subject_census([{"session": str(i), "subject": "X"} for i in range(2)], 10, 0.5)
+    out = og1.subject_census([{"session": str(i), "subject": "X"} for i in range(2)], 10, 2)
     assert not out["readable"] and out["E"] is None and out["n_dropped"] == 2
 
 
-def test_select_params_ties_go_to_the_larger_w_and_unreadable_cells_are_excluded(monkeypatch):
-    def fake(sessions, w, q, n_null):
+def test_select_params_ties_go_to_the_larger_w_then_the_smaller_g_and_skip_unreadable(monkeypatch):
+    def fake(sessions, w, g, n_null):
         if w == 50:
             return {"readable": False, "E": None}
-        return {"readable": True, "E": 0.5 if (w, q) in ((10, 0.5), (20, 0.5)) else 0.1}
+        return {"readable": True, "E": 0.5 if (w, g) in ((10, 2), (20, 2), (20, 4)) else 0.1}
 
     monkeypatch.setattr(og1, "subject_census", fake)
     table, chosen = og1.select_params({s: [] for s in og1.DEV})
-    assert (chosen["w_ms"], chosen["q"]) == (20, 0.5)
-    assert len(table) == 12 and sum(c["all_readable"] for c in table) == 9
+    assert (chosen["w_ms"], chosen["g"]) == (20, 2)
+    assert len(table) == 8 and sum(c["all_readable"] for c in table) == 6
+    assert {(c["w_ms"], c["g"]) for c in table} == {(w, g) for w in (5, 10, 20, 50) for g in (2, 4)}
     monkeypatch.setattr(og1, "subject_census", lambda *a: {"readable": False, "E": None})
     assert og1.select_params({s: [] for s in og1.DEV})[1] is None
+
+
+def test_the_grid_is_w_by_g_and_the_old_lam_grid_is_gone():
+    assert og1.W_GRID_MS == (5, 10, 20, 50) and og1.G_GRID == (2, 4)
+    for gone in ("LAM_QUANTILES", "LAM_SAMPLE", "lam_at", "_dpmeans", "_unit_rows"):
+        assert not hasattr(og1, gone), gone
 
 
 @pytest.fixture
 def campaign_dir(tmp_path, monkeypatch):
     """Eight synthetic subjects, a one-cell grid, and a manifest with one duplicate of HO1."""
     monkeypatch.setattr(og1, "W_GRID_MS", (20,))
-    monkeypatch.setattr(og1, "LAM_QUANTILES", (0.5,))
+    monkeypatch.setattr(og1, "G_GRID", (4,))
     entries = []
     for i, sub in enumerate(og1.DEV + og1.HELD_OUT):
-        ses = synthetic_session(sub, "s1", 10 + i, duration=30.0)
+        ses = synthetic_session(sub, "s1", 20 + i, duration=50.0, rate=15)
         name = f"og1_{sub}_s1.npz"
         save_session(ses, tmp_path / name)
         entries.append({"npz": name, "subject": sub, "session": "s1", "duplicate_of": None})
@@ -421,7 +466,7 @@ def green_controls(monkeypatch, r2=None, r3=None, **override):
     monkeypatch.setattr(og1, "pc2", override.get("pc2", lambda *a, **k: {"passed": True}))
     monkeypatch.setattr(og1, "r1", override.get("r1", lambda *a, **k: {"x": red(True, True)}))
     monkeypatch.setattr(og1, "r2", lambda s, sub, n: r2.get(sub, red()))
-    monkeypatch.setattr(og1, "r3", lambda ses, w, lam, n: r3.get(ses["subject"], red()))
+    monkeypatch.setattr(og1, "r3", lambda ses, w, g, n: r3.get(ses["subject"], red()))
 
 
 def test_baseline_with_every_control_passing_reads_the_heldout_set(campaign_dir, monkeypatch):
@@ -577,7 +622,7 @@ def test_pc2_is_built_from_a_readable_dev_session(campaign_dir, monkeypatch):
     longer = [0, 1] * 40
     states = {"s1": short, "s3": longer}
     monkeypatch.setattr(
-        og1, "session_states", lambda ses, w, q: (states.get(ses["session"], [0, 1] * 2), 1.0)
+        og1, "session_states", lambda ses, w, g: states.get(ses["session"], [0, 1] * 2)
     )
 
     def sessions(sub):
@@ -585,7 +630,7 @@ def test_pc2_is_built_from_a_readable_dev_session(campaign_dir, monkeypatch):
 
     cell = {
         "w_ms": 20,
-        "q": 0.5,
+        "g": 4,
         "dev_median_E": 0.1,
         "subjects": {s: {"sessions": sessions(s)} for s in og1.DEV},
     }
@@ -643,13 +688,59 @@ def test_no_cell_readable_on_the_dev_set_is_an_instrument_refusal(campaign_dir, 
     assert rec["verdict"]["outcome"] == "INSTRUMENT_REFUSAL" and "controls" not in rec
 
 
-def test_marginal_deviation_is_reported_and_small_for_balanced_runs():
-    s = markov_runs(random.Random(11), n_runs=200)
-    res = og1.succession(s, "dev", 50, disclose_shuffle=False)
-    assert 0 <= res["marginal_dev_mean"] <= res["marginal_dev_max"] < 0.25
-
-
 def test_run_null_keeps_length_and_only_uses_observed_states():
-    st, ln = og1.runs_of(markov_runs(random.Random(12), n_runs=400))
-    sur = og1.run_null(st, ln, random.Random(13))
-    assert len(sur) == sum(ln) and set(Counter(sur)) <= set(st)
+    st, _ = og1.runs_of(markov_runs(random.Random(12), n_runs=400))
+    sur = og1.run_null(st, random.Random(13))
+    assert len(sur) == len(st) and set(Counter(sur)) <= set(st)
+
+
+def mi_of_transitions(r):
+    from snn_data_lake.instruments.attention_schema import mi_bits
+
+    return mi_bits(r[:-1], r[1:])
+
+
+def test_a43_e_is_read_on_run_transitions_minus_the_q95_of_run_null_surrogates():
+    from snn_data_lake.infra._mathutils import q95
+
+    s = successor_stream(random.Random(21), og1.SUCCESSOR_3BIT.__getitem__, n_runs=200)
+    r, _ = og1.runs_of(s)
+    res = og1.succession(s, "a43", 40, disclose_shuffle=False)
+    draws = [
+        mi_of_transitions(og1.run_null(r, random.Random(f"og1.null:a43:{k}"))) for k in range(40)
+    ]
+    assert res["mi"] == pytest.approx(mi_of_transitions(r))
+    assert res["null_q95"] == pytest.approx(q95(draws))
+    assert res["E"] == pytest.approx(res["mi"] - res["null_q95"])
+    assert not any(k.startswith("marginal_dev") for k in res)  # A4.3: no bin marginal to distort
+    assert not hasattr(og1, "_marginal_dev")
+
+
+def test_a43_the_run_statistic_ignores_how_long_each_run_lasts():
+    r = [(3 * i + 1) % 8 for i in range(120)]
+    short = [x for x in r for _ in range(1)]
+    stretched = [x for i, x in enumerate(r) for _ in range(2 + (i * 7) % 30)]
+    a = og1.succession(short, "a43len", 40, disclose_shuffle=False)
+    b = og1.succession(stretched, "a43len", 40, disclose_shuffle=False)
+    assert (a["mi"], a["null_q95"], a["E"]) == (b["mi"], b["null_q95"], b["E"])
+
+
+def long_silence_cycle(rng, n=400):
+    """Lens A's shape: 20-40 silent bins between bursts of 2-4 bins whose states cycle 1..7."""
+    s, b = [], 1
+    for _ in range(n):
+        s += [0] * rng.choice([20, 30, 40])
+        s += [b] * rng.choice([2, 3, 4])
+        b = b % 7 + 1
+    return s
+
+
+def test_a43_a_burst_cycle_between_long_silences_passes_at_run_level():
+    """The bin-level statistic read E of about -2 bits here (pass 0 of 10); run level passes."""
+    passed = [
+        og1.succession(long_silence_cycle(random.Random(f"a43:{i}")), f"a43:{i}", 100, False)[
+            "passed"
+        ]
+        for i in range(10)
+    ]
+    assert all(passed), passed

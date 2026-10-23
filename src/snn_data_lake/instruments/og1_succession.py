@@ -59,7 +59,6 @@ from pathlib import Path
 
 import numpy as np
 
-from snn_data_lake.faculties.open_world_loop import _dpmeans
 from snn_data_lake.infra._mathutils import q95
 from snn_data_lake.instruments.attention_schema import N_MIN_PER_CELL, mi_bits
 from snn_data_lake.sensorimotor.organoid_ingest import stream_sha256
@@ -67,12 +66,11 @@ from snn_data_lake.sensorimotor.organoid_ingest import stream_sha256
 REPO = Path(__file__).resolve().parents[3]
 N_NULL = 200  # run-null surrogates behind every q95 (frozen 3)
 W_GRID_MS = (5, 10, 20, 50)  # frozen 3
-LAM_QUANTILES = (0.25, 0.5, 0.75)  # of each subject's pairwise bin distances
+G_GRID = (2, 4)  # spatial groups per session (A4.1): x median split, then x crossed with y
 DEV = ("HO1", "HO2", "HO3", "HO4")
 HELD_OUT = ("HO5", "HO6", "HO7", "HO8")
 PASS_MIN = 3  # held-out subjects (of 4, VOID ones counting against) with E > 0 for PASS
 GUARD_MAX = 1  # non-informative (VOID or unreadable) held-out subjects tolerated; more is a REFUSAL
-LAM_SAMPLE = 1500
 PC1_RUNS = 400
 SUCCESSOR_3BIT = {
     s: (3 * s + 1) % 8 for s in range(8)
@@ -95,11 +93,17 @@ def _sha256(path):
 
 def load_session(path):
     z = np.load(path, allow_pickle=False)
+    if "x_pos" not in z.files or "y_pos" not in z.files:
+        raise ValueError(
+            f"REFUSED: {Path(path).name} carries no x_pos / y_pos (A4.1 needs positions)"
+        )
     return {
         "subject": str(z["subject"]),
         "session": str(z["session"]),
         "duration_s": float(z["duration_s"]),
         "units": np.split(z["spike_times"], z["spike_times_index"][:-1].astype(np.int64)),
+        "x_pos": z["x_pos"],
+        "y_pos": z["y_pos"],
     }
 
 
@@ -119,38 +123,31 @@ def bin_counts(units, duration_s, w_ms):
     return out
 
 
-def _unit_rows(counts):
-    norm = np.linalg.norm(counts, axis=1)
-    live = norm > 0
-    vecs = np.zeros_like(counts)
-    vecs[live] = counts[live] / norm[live, None]
-    return vecs, live
+def spatial_groups(x, y, g):
+    """A4.1: each unit's spatial group from the session's Units-table positions (metadata, blind to activity).
+    G = 2: x above the session median -> 1, else (the median included) 0. G = 4: that bit plus 2 x the same
+    split on y."""
+    if g not in G_GRID:
+        raise ValueError(f"G must be one of {G_GRID}, got {g}")
+    x, y = np.asarray(x, dtype=np.float64), np.asarray(y, dtype=np.float64)
+    group = (x > np.median(x)).astype(np.int64)
+    if g == 4:
+        group += 2 * (y > np.median(y))
+    return group
 
 
-def lam_at(vecs, q):
-    """The `q` quantile of pairwise L2 distances among (a stride subsample of) the unit vectors."""
-    step = max(1, math.ceil(len(vecs) / LAM_SAMPLE))
-    v = vecs[::step]
-    if len(v) < 2:
-        return 0.0
-    gram = v @ v.T
-    d = np.sqrt(np.maximum(2.0 - 2.0 * gram, 0.0))
-    return float(np.quantile(d[np.triu_indices(len(v), 1)], q))
-
-
-def encode_states(counts, lam, subject):
-    """C1: the state sequence s of a count matrix. Silent bins take the last state id; the non-silent
-    bins are clustered in a seeded random order so ids cannot encode recording time."""
-    vecs, live = _unit_rows(counts)
-    at = np.flatnonzero(live)
-    order = list(range(len(at)))
-    random.Random(f"og1.fit:{subject}").shuffle(order)
-    sigs = [vecs[at[j]] for j in order]
-    assign, k = _dpmeans(sigs, lam) if sigs else ([], 0)
-    s = np.full(len(counts), k, dtype=np.int64)
-    for pos, j in enumerate(order):
-        s[at[j]] = assign[pos]
-    return [int(x) for x in s]
+# distinct-from: polychronization.py, percept_surprise.py, affective_appraisal.py, tempotron.py -- those
+#   encode a feature vector or a brain spike train by latency or rate; none maps recorded spike counts to
+#   the bit code of which spatial groups fired in a bin.
+def encode_states(counts, groups, g):
+    """A4.1: a bin's state is the bit code of the groups holding at least 1 spike in it; 0 is silent. So G = 2
+    gives at most 4 states and G = 4 at most 16. This replaces the frozen L2-normalised population vector
+    clustered by `_dpmeans`, which the integrator measured to open about one state per unit on sparse bins
+    (every distance is at most sqrt(2)); no clustering mechanism is added in its place."""
+    member = np.zeros((counts.shape[1], g), dtype=np.float32)
+    member[np.arange(len(groups)), groups] = 1.0
+    fired = (counts @ member) > 0
+    return (fired * (1 << np.arange(g))).sum(axis=1).tolist()
 
 
 def runs_of(s):
@@ -165,14 +162,14 @@ def runs_of(s):
 
 
 # distinct-from: gesture_recognition.py, deep_stdp.py, executive_control.py -- none redraws the
-#   states of a run-length-encoded label stream under a no-self-merge constraint.
-def run_null(states, lens, rng):
-    """C2: one surrogate. Run lengths unchanged; each run's state is drawn from the empirical run-state
+#   states of a run-state sequence under a no-self-merge constraint.
+def run_null(states, rng):
+    """C2: one surrogate run-state sequence. Each run's state is drawn from the empirical run-state
     distribution with the previous run's state excluded (renormalized)."""
     pop = Counter(states)
     by_prev = {}
     out, prev = [], None
-    for n in lens:
+    for _ in states:
         if prev not in by_prev:
             keys = [k for k in sorted(pop) if k != prev]
             if not keys:
@@ -180,13 +177,8 @@ def run_null(states, lens, rng):
             by_prev[prev] = (keys, list(accumulate(pop[k] for k in keys)))
         keys, cum = by_prev[prev]
         prev = rng.choices(keys, cum_weights=cum)[0]
-        out.extend([prev] * n)
+        out.append(prev)
     return out
-
-
-def _marginal_dev(a, b):
-    ca, cb = Counter(a), Counter(b)
-    return 0.5 * sum(abs(ca[k] - cb[k]) for k in set(ca) | set(cb)) / len(a)
 
 
 def _mi(s):
@@ -194,10 +186,12 @@ def _mi(s):
 
 
 def succession(s, subject, n_null=N_NULL, disclose_shuffle=True):
-    """C3 + C4 on one state sequence. `E` is NOT gated by readability: any consumer must test `readable`
-    first, as `passed` does."""
+    """C3 + C4 on one bin-state sequence. A4.3: `E` is read on the RUN-state sequence r (consecutive equal bin
+    states collapsed, so r has no self-transition and persistence is excluded by construction):
+    E = mi_bits(r[:-1], r[1:]) minus the q95 of `n_null` run-null surrogates. `E` is NOT gated by readability:
+    any consumer must test `readable` first, as `passed` does."""
     s = list(s)
-    states, lens = runs_of(s)
+    states, _ = runs_of(s)
     pairs = len(set(zip(states[:-1], states[1:], strict=True)))
     out = {
         "n_bins": len(s),
@@ -215,20 +209,14 @@ def succession(s, subject, n_null=N_NULL, disclose_shuffle=True):
             "E": None,
             "passed": False,
         }
-    mi = _mi(s)
-    draws, devs = [], []
-    for k in range(n_null):
-        sur = run_null(states, lens, random.Random(f"og1.null:{subject}:{k}"))
-        draws.append(_mi(sur))
-        devs.append(_marginal_dev(s, sur))
+    mi = _mi(states)
+    draws = [_mi(run_null(states, random.Random(f"og1.null:{subject}:{k}"))) for k in range(n_null)]
     floor = q95(draws)
     readable = out["n_runs"] >= out["min_runs"]
     out.update(
         mi=mi,
         null_q95=floor,
         E=mi - floor,
-        marginal_dev_mean=statistics.fmean(devs),
-        marginal_dev_max=max(devs),
         readable=readable,
         refusal=None if readable else f"R={out['n_runs']} < {N_MIN_PER_CELL} x {pairs} pairs",
     )
@@ -241,26 +229,23 @@ def succession(s, subject, n_null=N_NULL, disclose_shuffle=True):
             rng.shuffle(t)
             sh.append(_mi(t))
         out["shuffle_q95"] = q95(sh)
-        out["shuffle_E"] = mi - out["shuffle_q95"]
+        out["shuffle_E"] = _mi(s) - out["shuffle_q95"]
     return out
 
 
-def session_states(session, w_ms, q):
+def session_states(session, w_ms, g):
     counts = bin_counts(session["units"], session["duration_s"], w_ms)
-    vecs, live = _unit_rows(counts)
-    lam = lam_at(vecs[live], q)
-    return encode_states(counts, lam, session["subject"]), lam
+    groups = spatial_groups(session["x_pos"], session["y_pos"], g)
+    return encode_states(counts, groups, g)
 
 
-def subject_census(sessions, w_ms, q, n_null=N_NULL):
+def subject_census(sessions, w_ms, g, n_null=N_NULL):
     """C6's multi-session rule: E per session, the subject's E = median over readable sessions,
     unreadable sessions dropped and counted. No readable session = the subject is unreadable."""
     rows = []
     for ses in sessions:
-        s, lam = session_states(ses, w_ms, q)
-        rows.append(
-            {"session": ses["session"], "lam": lam, **succession(s, ses["subject"], n_null)}
-        )
+        s = session_states(ses, w_ms, g)
+        rows.append({"session": ses["session"], **succession(s, ses["subject"], n_null)})
     es = [r["E"] for r in rows if r["readable"]]
     return {
         "readable": bool(es),
@@ -272,19 +257,21 @@ def subject_census(sessions, w_ms, q, n_null=N_NULL):
 
 
 def select_params(dev_sessions, n_null=N_NULL):
-    """C5: `dev_sessions` is {subject: [session, ...]}. Returns the cell table and the chosen cell, or
-    chosen None (an INSTRUMENT REFUSAL) when no cell is readable on every dev subject."""
+    """C5 + A4.2: `dev_sessions` is {subject: [session, ...]}. Returns the cell table and the chosen cell:
+    the best dev-median E among cells readable on every dev subject, ties to the larger W then the smaller G.
+    Chosen None (an INSTRUMENT REFUSAL, never a silent fallback) when no cell is readable on every dev
+    subject."""
     table = []
     for w in W_GRID_MS:
-        for q in LAM_QUANTILES:
-            per = {sub: subject_census(ses, w, q, n_null) for sub, ses in dev_sessions.items()}
+        for g in G_GRID:
+            per = {sub: subject_census(ses, w, g, n_null) for sub, ses in dev_sessions.items()}
             ok = all(p["readable"] for p in per.values())
             med = statistics.median(p["E"] for p in per.values()) if ok else None
             table.append(
-                {"w_ms": w, "q": q, "all_readable": ok, "dev_median_E": med, "subjects": per}
+                {"w_ms": w, "g": g, "all_readable": ok, "dev_median_E": med, "subjects": per}
             )
     cells = [c for c in table if c["all_readable"]]
-    chosen = max(cells, key=lambda c: (c["dev_median_E"], c["w_ms"])) if cells else None
+    chosen = max(cells, key=lambda c: (c["dev_median_E"], c["w_ms"], -c["g"])) if cells else None
     return table, chosen
 
 
@@ -308,12 +295,11 @@ def void_subjects(r2s, r3s):
     return [s for s in r2s if not any(c[s]["failed"] and not c[s]["vacuous"] for c in (r2s, r3s))]
 
 
-def pc1(run_lengths, n_runs=PC1_RUNS, n_null=N_NULL, seed="og1.pc1"):
-    """Positive control 1: W2's deterministic 3-bit successor stream re-expanded at `run_lengths`."""
-    rng = random.Random(seed)
+def pc1(n_runs=PC1_RUNS, n_null=N_NULL, seed="og1.pc1"):
+    """Positive control 1 (A4.5): W2's deterministic 3-bit successor map read at run level, `n_runs` runs."""
     s, state = [], 0
     for _ in range(n_runs):
-        s.extend([state] * rng.choice(run_lengths))
+        s.append(state)
         state = SUCCESSOR_3BIT[state]
     return succession(s, seed, n_null)
 
@@ -349,18 +335,18 @@ def r1(streams, n_null=N_NULL):
 
 def r2(s, subject, n_null=N_NULL):
     """Reachable red 2: ONE extra run-null draw (index `n_null`, set aside from the q95's 200) must FAIL."""
-    states, lens = runs_of(s)
-    draw = run_null(states, lens, random.Random(f"og1.null:{subject}:{n_null}"))
+    draw = run_null(runs_of(s)[0], random.Random(f"og1.null:{subject}:{n_null}"))
     return _red(succession(draw, subject, n_null))
 
 
-def r3(session, w_ms, lam, n_null=N_NULL):
-    """Reachable red 3: a rate-matched Poisson surrogate on the same bin grid, the real (W, lam), must FAIL."""
+def r3(session, w_ms, g, n_null=N_NULL):
+    """Reachable red 3: a per-unit Poisson surrogate at each unit's mean rate on the real bin grid, with the
+    units' real positions and the real (W, G), must FAIL."""
     counts = bin_counts(session["units"], session["duration_s"], w_ms)
     rate = counts.mean(axis=0)
     rng = np.random.default_rng(_seed(f"og1.poisson:{session['subject']}:{session['session']}"))
     fake = rng.poisson(np.broadcast_to(rate, counts.shape)).astype(np.float32)
-    s = encode_states(fake, lam, session["subject"])
+    s = encode_states(fake, spatial_groups(session["x_pos"], session["y_pos"], g), g)
     return _red(succession(s, session["subject"], n_null))
 
 
@@ -420,22 +406,21 @@ def run_campaign(data_dir, out_path, n_null=N_NULL):
             "why": "no cell readable on all dev subjects",
         }
     else:
-        w, q = cell["w_ms"], cell["q"]
-        record["chosen"] = {"w_ms": w, "q": q, "dev_median_E": cell["dev_median_E"]}
-        dev_runs, best = [], (0, None)
+        w, g = cell["w_ms"], cell["g"]
+        record["chosen"] = {"w_ms": w, "g": g, "dev_median_E": cell["dev_median_E"]}
+        best = (0, None)
         for sub, ses in dev.items():
             for x, row in zip(ses, cell["subjects"][sub]["sessions"], strict=True):
-                s, _ = session_states(x, w, q)
-                lens = runs_of(s)[1]
-                dev_runs += lens
-                if row["readable"] and len(lens) > best[0]:
-                    best = (len(lens), s)
+                s = session_states(x, w, g)
+                n_runs = len(runs_of(s)[0])
+                if row["readable"] and n_runs > best[0]:
+                    best = (n_runs, s)
         ctl = {"r2": {}, "r3": {}}
         for sub, ses in held_sessions.items():
-            s, lam = session_states(ses[0], w, q)
+            s = session_states(ses[0], w, g)
             ctl["r2"][sub] = r2(s, sub, n_null)
-            ctl["r3"][sub] = r3(ses[0], w, lam, n_null)
-        ctl["pc1"] = pc1(dev_runs, n_null=n_null)
+            ctl["r3"][sub] = r3(ses[0], w, g, n_null)
+        ctl["pc1"] = pc1(n_null=n_null)
         ctl["pc2"] = pc2(best[1], n_null=n_null)
         ctl["r1"] = r1(streams, n_null)
         blind = (
@@ -453,7 +438,7 @@ def run_campaign(data_dir, out_path, n_null=N_NULL):
             record["verdict"] = verdict({}, void)
         else:
             record["heldout"] = {
-                s: subject_census(x, w, q, n_null) for s, x in held_sessions.items()
+                s: subject_census(x, w, g, n_null) for s, x in held_sessions.items()
             }
             record["verdict"] = verdict(record["heldout"], void)
     record["wall_time_s"] = time.monotonic() - start
@@ -473,7 +458,7 @@ def persistence_only(rng, n_runs=60, n_states=8, lens=(6, 9, 12, 16, 20)):
 
 def main():
     """Constructed reds on SYNTHETIC streams only; needs no download and no Brain."""
-    p1 = pc1([8, 12, 20, 33], n_runs=120, n_null=40)
+    p1 = pc1(n_runs=120, n_null=40)
     assert p1["passed"], f"PC1 must PASS: {p1}"
     res = succession(persistence_only(random.Random("og1.selfcheck")), "selfcheck", 40)
     print(f"persistence-only: E={res['E']:.4f} shuffle_E={res['shuffle_E']:.4f}")
