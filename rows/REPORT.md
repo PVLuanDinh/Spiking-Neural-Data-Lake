@@ -12,7 +12,10 @@ Law: Amendment A8 (`specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`
 | 47db2598 | polish iteration 2: `VramMeter` (device-polled), GPU-free pre-gates, `rel_z` refusal |
 | d8d64cf1 | polish iteration 3: `VramMeter` seam, CPU reds for `sort_file`'s refusal half |
 | 08d75098 | comment and REPORT simplification; proposed CHANGELOG line |
-| (last) | `rows/PATCH.diff` (`git diff 52ede17e 08d75098`; it cannot contain itself) and this results section |
+| 27c90b7b | round-1 RESULT (#4833): REPORT results + PATCH.diff |
+| 68f6f832 | ROUND 2 (ruling #4848): C0 sidecar `tools/og1_sort_c0.json`, `pin_c0`/`pin_final`, `refused:c0`/`gpu`, `vram_poll_error` (N1), `tools/og1_sort.lock.in` shipped (N2) |
+| 5838fbbc | round-2 review fold: self-check independent of the live sidecar; `main` pin-dict reds |
+| (last) | `rows/PATCH.diff` (`git diff 52ede17e 5838fbbc`; it cannot contain itself) and the results below |
 
 `tools/og1_sort.py`:
 - argparse subcommands `self-check`, `sort <raw> <out>`, `c0 <out>`, `control <out>`. Exit 0 = done,
@@ -247,19 +250,55 @@ Commands (worktree root):
     .venv-lake\Scripts\python.exe -c "import ast; ast.parse(open('tools/og1_sort.py', encoding='utf-8').read())"
     D:\AI-project\.venv-sort\Scripts\python.exe tools/og1_sort.py self-check
 
-Results at 08d75098 (the last commit after it touches `rows/` only, so the pin is unchanged):
-- Env: the integrator's recipe, `PYTHONPATH=<wt>/src` with `WSLENV=PYTHONUTF8:PYTHONPATH/l:OG1_SORT_VENV/p`.
+Results at 5838fbbc (round 2; the last commit after it touches `rows/` only, so the pins are unchanged):
+- Env: the integrator's recipe, `PYTHONPATH=<wt>/src` with `WSLENV=PYTHONUTF8:PYTHONPATH/l`;
   `snn_data_lake.__file__` = `D:\AI-project\lanes\sndl-og1-0b-drv-1023\src\snn_data_lake\__init__.py`.
-- `ruff check`: "All checks passed!", rc 0.
-- `ruff format --check`: "1 file already formatted", rc 0.
-- 3.14t `ast.parse`: "ast ok 3.14.6 gil False", rc 0.
-- `self-check` in the sort venv: "og1_sort self-check: green; pin_hash
-  1e61ae4da4c2ca50a780e58138076dd9ecc019bce22d4a572f84459c0c8a3b64", rc 0. The check imports neither
-  SpikeInterface nor torch (verified through `sys.modules`).
-- Also run:
-  - `tools/instrument_guard.py`: "gate OK", self-check 15 of 15 reds, 9 of 9 rule tags.
-  - Gate (f)'s freeze == lock, through `importlib.metadata` in the sort venv: 67 == 67, sets equal.
+- `ruff check`: "All checks passed!".
+- `ruff format --check`: "1 file already formatted".
+- 3.14t `ast.parse`: "ast ok 3.14.6".
+- `self-check` in the sort venv: "og1_sort self-check: green; pin_c0
+  d484ee8fa29637a991a6082143c5bb7b76e1558ab10832c50a7a0f85a5d458a4; pin_final
+  15b6b2f024bbc0d60c8ea8d04fef3646052d315e0073b7232766fa1ae88639c7" (shipped null sidecar), rc 0. It imports neither
+  SpikeInterface nor torch.
+- `tools/instrument_guard.py`: "gate OK", 15 of 15 reds, 9 of 9 rule tags.
+- Mutation checks on copies of the tool, every planted defect killed:
+  - round-2 iteration 1: 7 + 3, covering the vacuous `pin_c0` red, bool acceptance, gpu, c0-after-read and
+    `pin_final` ignoring c0;
+  - iteration 2: 6, covering `pin_final` = `pin_c0` in `main`, values that differ from the hashed ones, a sidecar
+    re-read, c0 reading the sidecar, `pin_c0` reading the file directly, and no stale-clear in `main`.
+- Self-check green with the live sidecar set to `{2.0, 10.0}` and to `{4.0, 40.0}` (copies).
+- Round-1 numbers (08d75098) are superseded: `pin_hash` 1e61ae4d... no longer exists.
 - **Dropped from the gate list, per the brief:** `p4c_ratchet --assert`, which reds here until D6's baseline +1.
+
+## Round 2 process (ruling #4848, review #4846, ctl note #4847)
+
+- **KILL SWITCH FIRED during round 2:** og1-acc posted OG1-STAGE1 RESULT overall FAIL (#4854, 17:01), seen at
+  the iteration-2 smoke's claim check. Per the brief (STOP: commit, post state, wait):
+  - the `resource:gpu`/`resource:timing` claims taken for that smoke (#4861/#4862) were released at once
+    (#4863/#4864), with no GPU work run under them;
+  - nothing after that point touched a GPU.
+- **Steps not run, and why:**
+  - polish-code iteration 2's smoke delegation: denied by the permission classifier after the kill switch;
+  - polish iteration 3 and finalize phases 2-5 (simplify-docs, update-changelog, self-improve, ship): stopped
+    by the kill switch.
+
+  The code is complete against #4848 (1)-(3) and the owners list. The last CPU verify above is green, and the
+  iteration-1 smoke was 4/4.
+- **Round-2 review:** two polish iterations, each with 6 internal reviewers (no Codex). Iteration 1 found and
+  fixed:
+  - the vacuous "sidecar edit leaves pin_c0" red;
+  - `pin_c0` reading the sidecar;
+  - bool/int/off-list sidecar values accepted;
+  - c0 refusing only after the raw file was opened.
+
+  Iteration 2 found and fixed:
+  - the self-check depending on the LIVE sidecar (a P1: an addendum writing `{2.0, 10.0}` would have turned it
+    red and forced a C0 re-run);
+  - `main`'s pin dict being untested;
+  - a stale hand-off surviving a bad-sidecar crash;
+  - `poll_error` missing from the ctl docstrings.
+- **Relays:** contract to og1-0b-ing #4858; to og1-0b-ctl #4859, corrected by #4860 (`pin_final` takes loaded
+  values only).
 
 ## Process disclosures
 
