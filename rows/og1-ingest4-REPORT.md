@@ -1,6 +1,10 @@
 # og1-ingest4 REPORT (task OG1-INGEST-R4, branch claude/og1-ingest4-1023, base claude/og1-arc1-1023 @ 1a8883f2)
 
-**Result: FAIL at item 5 (STOP rule).** Items 1-4 and 6 are done and green. Gate (d) as A4.8 words it refuses
+**ROUND 1 result: FAIL at item 5 (STOP rule). ROUND 2 (A5) below supersedes it: all 24 convert, result pass.**
+
+Round 1 text, kept for the record:
+
+ Items 1-4 and 6 are done and green. Gate (d) as A4.8 words it refuses
 5 of the 24 real files. I did not weaken the gate; the request is board #4570 to og1-int.
 
 Route: `fix/few-files -> implement (context: SNDL)`. Perception tier: not applicable (Stage 0 ingest; no Brain, no
@@ -105,3 +109,54 @@ The convert run read only gate readings, counts and positions; no Stage 1 statis
 - Registry rows for the integrator: none new. The module docstring and self-check text changed; no REGIONS,
   run_selfchecks or EXEMPT line changes.
 - Tests were not run while a P8 battery was open: the board digest showed no `BATTERY START` without a `DONE`.
+
+
+## ROUND 2 (Amendment A5, commit 7c8e0f91 on claude/og1-arc1-1023; brief section "ROUND 2 for og1-ingest4")
+
+**R2.1 change** (commit aa241dae): `recorded_span` returns `(n_rows + 0.5) / rate`, the upper edge of the A2.1 raster
+(row = floor(t x rate - 0.5)); gate (d)'s refusal `t >= duration_s` is therefore exactly "A2.1 row >= n_rows" (all 24
+files have `starting_time` 0). No tolerance added. Module docstring and `recorded_span` docstring updated.
+- Red shown against the previous commit 09373b2f: 5 failed / 36 passed; 41 passed after.
+  - `test_d_span_is_the_a21_raster_edge_n_rows_plus_half_over_rate` (span 1.0, wanted 1.0005)
+  - `test_d_spike_just_below_the_raster_edge_is_accepted` (spike at 1.0004 in 1000 rows was refused)
+  - `test_d_spike_at_exactly_the_raster_edge_is_refused` (spike at 1.0005; refused with the old "span 1 s" text)
+  - `test_d_spikes_past_the_recorded_span_are_refused` and the green control (span 2.0005).
+- Reds kept: the 1.0 s raster with spikes to 1.9 s is refused; a spike at exactly (n_rows + 0.5) / rate is refused.
+- graph-exists: no new def or class (one expression and docstrings changed); nothing to dispose.
+
+**R2.2 re-convert:** `--convert D:\AI-project\lanes\og1-data` rc 0, **24 of 24 ok** (gates a, b, c, d, e' all pass,
+including the 5 formerly refused). Every npz was rewritten this run (all 24 carry `x_pos`/`y_pos`, none older than
+the run); manifest rewritten with 24 entries, 10 marked `duplicate_of`. No Stage 1 statistic computed.
+
+| subject | session | units | duration_s | duplicate_of | dup_timestamps | out_of_order |
+|---|---|---|---|---|---|---|
+| HO1 | 20250924T002125 | 131 | 180.0005 | - | 0 | 0 |
+| HO2 | 20250916T190927_obj-1s1jcwl | 173 | 180.0005 | - | 0 | 0 |
+| HO2 | 20250916T190927_obj-vm83mt | 90 | 180.0005 | - | 0 | 0 |
+| HO2 | 20250916T190928_obj-86y47o | 90 | 180.0005 | - | 0 | 0 |
+| HO2 | 20250916T190936 | 74 | 180.0005 | - | 2 | 0 |
+| HO2 | 20250924T002113 | 173 | 180.0005 | 20250916T190927_obj-1s1jcwl | 0 | 0 |
+| HO2 | 20250926T121741 | 74 | 180.0005 | 20250916T190936 | 2 | 0 |
+| HO2 | 20250926T121745 | 90 | 180.0005 | 20250916T190928_obj-86y47o | 0 | 0 |
+| HO2 | 20250929T123538 | 90 | 180.0005 | 20250916T190927_obj-vm83mt | 0 | 0 |
+| HO2 | 20250929T123754 | 173 | 180.0005 | 20250916T190927_obj-1s1jcwl | 0 | 0 |
+| HO3 | 20250916T190928 | 117 | 180.1495 | - | 0 | 0 |
+| HO3 | 20250916T190930_obj-2sqh9d | 80 | 180.0005 | - | 0 | 0 |
+| HO3 | 20250916T190930_obj-ikzmsj | 116 | 180.0005 | - | 0 | 0 |
+| HO3 | 20250916T190937 | 49 | 180.0005 | - | 1 | 0 |
+| HO3 | 20250924T002116 | 80 | 180.0005 | 20250916T190930_obj-2sqh9d | 0 | 0 |
+| HO3 | 20250926T121741 | 116 | 180.0005 | 20250916T190930_obj-ikzmsj | 0 | 0 |
+| HO3 | 20250926T121744 | 80 | 180.0005 | 20250916T190930_obj-2sqh9d | 0 | 0 |
+| HO3 | 20250926T121746 | 49 | 180.0005 | 20250916T190937 | 1 | 0 |
+| HO3 | 20250929T121914 | 117 | 180.1495 | 20250916T190928 | 0 | 0 |
+| HO4 | 20250924T002126 | 123 | 180.0005 | - | 0 | 0 |
+| HO5 | 20250924T002125 | 308 | 600.0185 | - | 63 | 7 |
+| HO6 | 20250924T002106 | 50 | 600.0125 | - | 12 | 0 |
+| HO7 | 20250924T002328 | 30 | 599.9405 | - | 14 | 0 |
+| HO8 | 20250924T002134 | 35 | 599.9705 | - | 10 | 1 |
+
+**R2.3 final verify (head aa241dae + this report):**
+- `pytest tests/test_organoid_ingest.py`: 41 passed, rc 0
+- `python -m snn_data_lake.sensorimotor.organoid_ingest`: self-check OK, rc 0
+- `ruff check .` clean; `ruff format --check .` clean
+- `tools/dependency_ledger.py --assert`: gate OK, rc 0
