@@ -8,8 +8,8 @@ and the module itself imports only the stdlib and numpy.
 Subcommands (A8 section 4 and 5):
 
     self-check                  CPU only, no GPU, no data: every pinned definition and gate, with its red
-    sort <raw.nwb> <out>        COMPUTE half of one file: pin + map gates -> G3 -> Kilosort4 -> motion
-                                -> metrics -> hand-off
+    sort <raw.nwb> <out>        COMPUTE half of one file: c0 + map + gpu gates -> G3 -> Kilosort4
+                                -> motion -> metrics -> hand-off
     c0 <out>                    C0 synthetic calibration (A8 section 5; implemented by og1-0b-ctl)
     control <out>               the sorter control and its reds (A8 section 5; implemented by og1-0b-ctl)
 
@@ -17,6 +17,13 @@ Exit codes: 0 done; EXIT_REFUSED (3) refused: a gate or a pin said no, and `sort
 `sort.json` whose `status` is `refused:<gate>` (reason also on stderr). Any other code is a crash, which
 A8 section 11 treats as INSTRUMENT REFUSAL. A refused hand-off carries NaN for the numeric per-file values
 it never computed and `g3: null` when G3 never ran, so a reader checks `status` BEFORE any finiteness check.
+
+The pin is two hashes (integrator ruling, board #4848). `pin_c0` covers this script, the lock and PARAMS;
+`pin_final` adds `tools/og1_sort_c0.json`, the tracked sidecar holding the values C0 sets (`C0_KEYS`, all
+null until the integrator's addendum commit writes them after panel and owner approval). C0 records
+`pin_c0`; the control, the bridge and `sort` record `pin_final`. So writing the approved values moves only
+`pin_final`, and any script or lock byte change still moves both and re-runs C0. `pin_c0` never reads the
+sidecar, so C0 runs whatever state it is in.
 
 instrument_guard (A8 D3): no module-scope seeding (seeds are pinned in PARAMS and passed inside
 functions), no relative `sys.path`, no module-scope `chdir`; CUDA is touched only inside functions.
@@ -35,11 +42,14 @@ import numpy as np
 EXIT_REFUSED = 3
 HERE = pathlib.Path(__file__).resolve()
 LOCK = HERE.with_name("og1_sort.lock")
+C0_FILE = HERE.with_name("og1_sort_c0.json")
+#: The values C0 measures and the addendum pins: never PARAMS keys, so writing them leaves `pin_c0` alone.
+C0_KEYS = ("batch_seconds", "drift_bound_um")
 
 #: ISI threshold of the pinned `isi_violation_fraction` (JHU's criterion, NOT SpikeInterface's ratio).
 ISI_THRESHOLD_S = 0.0015
 
-#: The pinned parameters. Every key enters `pin_hash()`, so changing ANY of them is a pin change (A8
+#: The pinned parameters. Every key enters both pins, so changing ANY of them is a pin change (A8
 #: section 3: C0, the control and the bridge re-run, then the whole processed prefix).
 PARAMS = {
     "sorter": "kilosort4",
@@ -51,10 +61,13 @@ PARAMS = {
     # Every random draw SpikeInterface makes AFTER the sorter (noise levels for motion and SNR, sparsity's
     # main channel, random spikes) takes this seed. Kilosort4's own GPU determinism is not claimed.
     "seed": 20261023,
-    # A8 section 5: the largest of {4, 2, 1} s whose peak VRAM fits (card - 1 GB). C0 MEASURES it; None
-    # until the C0 addendum is approved, and `sort` refuses while it is None.
-    "batch_seconds": None,
+    # A8 section 5: C0 picks the largest of these whose peak VRAM fits (card - 1 GB); the pick lives in
+    # the C0 sidecar, never here.
     "batch_seconds_choices": [4.0, 2.0, 1.0],
+    # A8 section 5: the bound is the largest dose of {0, 2.5, 5, 10, 20} (40 only if all up to 20 pass) such
+    # that every dose up to it passes, and bound - 2.5 <= 0 is CONTROL FAIL, so these are the only values an
+    # approved addendum can write.
+    "drift_bound_choices_um": [5.0, 10.0, 20.0, 40.0],
     # Preprocessing for the motion estimate and the analyzer (KS4 filters on its own). 4 kHz keeps the
     # band under Nyquist at 10 kHz, so one value serves both rates.
     "bandpass_hz": [300.0, 4000.0],
@@ -76,16 +89,18 @@ UNIT_FLOATS = (
     "amplitude_cutoff",
     "presence_ratio",
 )
-#: Per-file fields of `sort.json`. `peak_vram_mib` and `vram_baseline_mib`: see `VramMeter`.
+#: Per-file fields of `sort.json`. `peak_vram_mib`, `vram_baseline_mib` and `vram_poll_error`: see
+#: `VramMeter`.
 FILE_FIELDS = (
     "status",
     "rate_hz",
     "n_samples",
     "motion_peak_um",
     "g3",
-    "pin_hash",
+    "pin_final",
     "peak_vram_mib",
     "vram_baseline_mib",
+    "vram_poll_error",
 )
 
 
@@ -132,30 +147,77 @@ def _lf_bytes(path):
     return pathlib.Path(path).read_bytes().replace(b"\r\n", b"\n")
 
 
+def load_c0(path=C0_FILE):
+    """The C0 sidecar's values. A malformed sidecar (keys other than exactly `C0_KEYS`) raises ValueError:
+    it is written by the integrator's addendum commit only, so a wrong shape is a crash, never a verdict."""
+    return _c0_shape(json.loads(pathlib.Path(path).read_text(encoding="utf-8")), path)
+
+
+def _c0_shape(values, origin):
+    if not isinstance(values, dict) or set(values) != set(C0_KEYS):
+        raise ValueError(f"{origin}: keys must be exactly {C0_KEYS}")
+    return values
+
+
+def require_c0(c0):
+    """Refuses `c0` until the addendum has set every value, and refuses a value A8's rule cannot produce."""
+    missing = [k for k in C0_KEYS if c0[k] is None]
+    if missing:
+        raise Refused(
+            "c0", f"{missing} not set yet (the approved C0 addendum writes tools/og1_sort_c0.json)"
+        )
+    for key, choices in (
+        ("batch_seconds", PARAMS["batch_seconds_choices"]),
+        ("drift_bound_um", PARAMS["drift_bound_choices_um"]),
+    ):
+        # `type is float`: a JSON true (== 1.0) or an int must not pass, and one spelling keeps pin_final stable
+        if type(c0[key]) is not float or c0[key] not in choices:
+            raise Refused("c0", f"{key} {c0[key]!r} is not one of A8's {choices} (as a float)")
+
+
 # distinct-from: instruments/carried_state_report.py::digest_of -- same canonical-JSON idea, but this
 # tool runs in the 3.12 sort venv and must not import src/ (A8 D3), so it cannot reuse it.
-def pin_components(params=None, script=HERE, lock=LOCK):
-    """The three sha256 hex digests the pin is made of: this script's bytes, the lock's bytes, and the
-    canonical JSON of the params. Gate (f) compares each one separately.
+def pin_components(params=None, script=HERE, lock=LOCK, c0=None):
+    """The sha256 hex digests the pins are made of: this script's bytes, the lock's bytes, the canonical
+    JSON of PARAMS, and (only when `c0` is given: a sidecar path or its loaded values) the canonical JSON of
+    the C0 sidecar's values. Gate (f) compares each.
 
     The file bytes are hashed with CRLF normalised to LF (integrator ruling, board #4789): git's autocrlf
-    rewrites both files on a Windows checkout, and the pin must not depend on which checkout ran it.
+    rewrites both files on a Windows checkout, and the pin must not depend on which checkout ran it. The
+    sidecar is hashed as canonical JSON, so its formatting does not move `pin_final`.
     """
-    return {
+    components = {
         "script_sha256": hashlib.sha256(_lf_bytes(script)).hexdigest(),
         "lock_sha256": hashlib.sha256(_lf_bytes(lock)).hexdigest(),
         "params_sha256": hashlib.sha256(
             canonical_json(PARAMS if params is None else params).encode("ascii")
         ).hexdigest(),
     }
+    if c0 is not None:
+        values = _c0_shape(c0, "c0 values") if isinstance(c0, dict) else load_c0(c0)
+        components["c0_sha256"] = hashlib.sha256(canonical_json(values).encode("ascii")).hexdigest()
+    return components
 
 
-def pin_hash(params=None, script=HERE, lock=LOCK):
-    """sha256 of the three `pin_components` digests (script, lock, params, in that order), each followed by
-    a newline."""
-    c = pin_components(params, script, lock)
-    text = "".join(c[k] + "\n" for k in ("script_sha256", "lock_sha256", "params_sha256"))
-    return hashlib.sha256(text.encode("ascii")).hexdigest()
+PIN_C0_KEYS = ("script_sha256", "lock_sha256", "params_sha256")
+PIN_FINAL_KEYS = (*PIN_C0_KEYS, "c0_sha256")
+
+
+def _digest(components, keys):
+    return hashlib.sha256("".join(components[k] + "\n" for k in keys).encode("ascii")).hexdigest()
+
+
+def pin_c0(params=None, script=HERE, lock=LOCK):
+    """sha256 of the script, lock and params digests (in that order), each followed by a newline. C0
+    records it; it never reads the sidecar."""
+    return _digest(pin_components(params, script, lock), PIN_C0_KEYS)
+
+
+def pin_final(params=None, script=HERE, lock=LOCK, c0=C0_FILE):
+    """`pin_c0`'s three digests plus the sidecar's, same format; `c0` is the sidecar's path or its already
+    loaded values (one read for both the values used and the values hashed). The control, the bridge and
+    `sort` record it."""
+    return _digest(pin_components(params, script, lock, c0), PIN_FINAL_KEYS)
 
 
 # ------------------------------------------------------------------------------------------- hand-off
@@ -222,13 +284,13 @@ def control_g3(recording, probe, pin):
     probe:     (n_channels, 2) float array of electrode positions in um: `recording.get_channel_locations()`,
                which SpikeInterface 0.105.3 builds from the electrodes table's `rel_x`/`rel_y` ONLY
                (`extractors/nwbextractors.py:885-891`); `sort` refuses `refused:map` without them.
-    pin:       {"params": PARAMS, "pin_hash": str}.
+    pin:       {"params": PARAMS, "c0": the sidecar's values, "pin_c0": str, "pin_final": str}.
     A G3 arm sorts with `run_kilosort4` and the pinned PARAMS, never its own KS4 call, so G3 controls the
     instrument `sort` runs (see `run_kilosort4` for the save-first rule; G3 saves into a `tempfile` dir of
     its own, since `sort` passes it no folder).
     Returns a JSON-safe dict with at least `{"pass": bool, "bars": {...}, "reason": str}`; bars 1-5 are
     evaluated (3b excluded). `sort` writes it into sort.json as `g3` and refuses the file when
-    `pass` is false (gate (h) re-checks it on the main-venv side).
+    `pass` is false (gate (h) re-checks it on the main-venv side). `sort` has already run `require_c0`.
     """
     raise NotImplementedError("control_g3 is og1-0b-ctl's (A8 section 5)")
 
@@ -240,10 +302,11 @@ def run_c0(out, pin):
     dict with at least `{"pass": bool, "batch_seconds": float | None, "drift_bound_um": float | None}`.
     It measures values but chooses none: the rules are A8's.
 
-    It must measure the instrument `sort` runs: drift through `preprocess` + `motion_peak_um` (the
-    estimator gate (j) compares against), sorting through `run_kilosort4` with
-    `dict(PARAMS, batch_seconds=<candidate>)` per batch arm (the shipped PARAMS refuse until C0 is
-    approved; save-first rule in `run_kilosort4`), and peak VRAM for the batch_size rule through
+    It records `pin["pin_c0"]`; for `c0` the `pin` dict carries only `params` and `pin_c0`, because the
+    sidecar is what C0 produces. It must measure the
+    instrument `sort` runs: drift through `preprocess` + `motion_peak_um` (the estimator gate (j) compares
+    against), sorting through `run_kilosort4(recording, folder, PARAMS, <candidate batch_seconds>)` per
+    batch arm (save-first rule in `run_kilosort4`), and peak VRAM for the batch_size rule through
     `VramMeter`, the meter `sort` records."""
     raise NotImplementedError("run_c0 is og1-0b-ctl's (A8 section 5)")
 
@@ -252,8 +315,9 @@ def run_control(out, pin):
     """The sorter control (A8 section 5): G1/G2 (and G3 through `control_g3`), bars 1-6 with
     `exhaustive_gt=True`, reds R1-R6 plus (j)'s 2x-bound red, anti-vacuity, and the Tridesclous2
     cross-check. Returns the JSON-safe dict written to `tools/og1_sort_control.json` (per-arm metrics,
-    every red's outcome, the pin hash and peak VRAM), with at least `{"pass": bool, "pin_hash": str}`.
-    Arms sort through `run_kilosort4` and measure through `unit_table` and `motion_peak_um`, with peak VRAM
+    every red's outcome, `pin_final` and peak VRAM), with at least `{"pass": bool, "pin_final": str}`.
+    It refuses through `require_c0(pin["c0"])` first, as `sort` does. Arms sort through `run_kilosort4`
+    with `pin["c0"]["batch_seconds"]` and measure through `unit_table` and `motion_peak_um`, with peak VRAM
     from `VramMeter` (save-first rule in `run_kilosort4`)."""
     raise NotImplementedError("run_control is og1-0b-ctl's (A8 section 5)")
 
@@ -261,11 +325,9 @@ def run_control(out, pin):
 # ----------------------------------------------------------------------------------------------- sort
 
 
-def batch_samples(params, rate):
-    """KS4 `batch_size` in samples from the pinned seconds; refuses until C0 has pinned it."""
-    if params["batch_seconds"] is None:
-        raise Refused("pin", "batch_seconds is not pinned yet (set by the approved C0 addendum)")
-    return int(round(params["batch_seconds"] * rate))
+def batch_samples(batch_seconds, rate):
+    """KS4 `batch_size` in samples."""
+    return int(round(batch_seconds * rate))
 
 
 def read_nwb(raw):
@@ -285,7 +347,7 @@ def preprocess(recording, params):
     return spre.common_reference(rec, **params["common_reference"])
 
 
-def run_kilosort4(recording, folder, params):
+def run_kilosort4(recording, folder, params, batch_seconds):
     """Kilosort4 through `run_sorter` with the pinned params; returns the sorting.
 
     `recording` must be serializable: `run_sorter` refuses an in-memory one (measured, board #4799), so a
@@ -293,7 +355,8 @@ def run_kilosort4(recording, folder, params):
     import spikeinterface.sorters as ss
 
     ks = dict(
-        params["kilosort4"], batch_size=batch_samples(params, recording.get_sampling_frequency())
+        params["kilosort4"],
+        batch_size=batch_samples(batch_seconds, recording.get_sampling_frequency()),
     )
     return ss.run_sorter(
         params["sorter"],
@@ -384,10 +447,11 @@ def channel_map(recording):
     return np.asarray(recording.get_channel_locations(), dtype=float)
 
 
-def pre_gates(recording, params):
-    """The refusals that need no GPU, before any CUDA call: the pinned batch size, then the map."""
-    batch_samples(params, recording.get_sampling_frequency())
-    return channel_map(recording)
+def cuda_ready():
+    """`is_available` asks the driver for a device count; it opens no context."""
+    import torch
+
+    return torch.cuda.is_available()
 
 
 def refuse(out, per_file, refusal):
@@ -407,7 +471,8 @@ def _device_used_mib():
 class VramMeter:
     """Device-wide VRAM in MiB over a `with` block: `baseline` is the device's used memory at entry, right
     after CUDA init (other processes and this one's context included); `peak` is the largest used memory
-    polled every `interval_s` during the block and once at exit.
+    polled every `interval_s` during the block and once at a clean exit. `poll_error` is None, or the
+    error that stopped the poller: then `peak` is a lower bound (review N1, board #4846).
 
     Polled device-wide (`torch.cuda.mem_get_info`), never torch's peak counters: Kilosort 4.1.7 calls
     `torch.cuda.reset_peak_memory_stats()` after each stage (`kilosort/utils.py:266`), and those counters
@@ -422,12 +487,17 @@ class VramMeter:
 
     def _poll(self):
         while not self._stop.wait(self.interval_s):
-            self.peak = max(self.peak, self._read())
+            try:
+                self.peak = max(self.peak, self._read())
+            except Exception as e:  # recorded, never raised from a daemon thread
+                self.poll_error = f"{type(e).__name__}: {e}"
+                return
 
     def __enter__(self):
         import threading
 
         self.baseline = self.peak = self._read()
+        self.poll_error = None
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._poll, daemon=True)
         self._thread.start()
@@ -444,38 +514,48 @@ class VramMeter:
 def sort_file(raw, out, pin):
     """A8 section 4 COMPUTE for one raw NWB file; writes the hand-off into `out`.
 
-    Any earlier hand-off in `out` is removed first, so a crash never leaves a stale verdict behind. The
-    GPU-free refusals (pin, map) run before any CUDA call. A refusal writes `status: refused:<gate>` with
-    the per-file values known so far (see the module docstring) and no units, then raises Refused.
+    Any earlier hand-off in `out` is removed first, so a crash never leaves a stale verdict behind. `c0`
+    refuses before the raw file is opened (A8 section 5: no raw byte before the C0 addendum), `map` before
+    any CUDA call, then `gpu` when torch sees no device (a clean refusal, not a crash; ctl note, #4847). A refusal writes `status: refused:<gate>` with the
+    per-file values known so far (see the module docstring) and no units, then raises Refused.
     """
     params = pin["params"]
     out = pathlib.Path(out)
     for name in ("sort.json", "sort.npz"):
         (out / name).unlink(missing_ok=True)
-    recording = read_nwb(raw)
-    rate = float(recording.get_sampling_frequency())
     per_file = {
         "status": "sorted",
-        "rate_hz": rate,
-        "n_samples": int(recording.get_num_samples()),
+        "rate_hz": math.nan,
+        "n_samples": math.nan,
         "motion_peak_um": math.nan,
         "g3": None,
-        "pin_hash": pin["pin_hash"],
+        "pin_final": pin["pin_final"],
         "peak_vram_mib": math.nan,
         "vram_baseline_mib": math.nan,
+        "vram_poll_error": None,
     }
     try:
-        locs = pre_gates(recording, params)
+        require_c0(pin["c0"])
+    except Refused as e:
+        refuse(out, per_file, e)
+    recording = read_nwb(raw)
+    rate = per_file["rate_hz"] = float(recording.get_sampling_frequency())
+    per_file["n_samples"] = int(recording.get_num_samples())
+    try:
+        locs = channel_map(recording)
+        if not cuda_ready():
+            raise Refused("gpu", "torch sees no CUDA device")
     except Refused as e:
         refuse(out, per_file, e)
     with VramMeter() as vram:
         per_file["g3"] = control_g3(recording, locs, pin)
         if per_file["g3"]["pass"]:
-            sorting = run_kilosort4(recording, out / "ks4", params)
+            sorting = run_kilosort4(recording, out / "ks4", params, pin["c0"]["batch_seconds"])
             pre = preprocess(recording, params)
             per_file["motion_peak_um"] = motion_peak_um(pre, out / "motion", params)
             units = unit_table(sorting, pre, out / "analyzer", params, per_file["n_samples"], rate)
     per_file["vram_baseline_mib"], per_file["peak_vram_mib"] = vram.baseline, vram.peak
+    per_file["vram_poll_error"] = vram.poll_error
     if not per_file["g3"]["pass"]:
         refuse(out, per_file, Refused("g3", per_file["g3"].get("reason", "")))
     write_handoff(out, units, per_file)
@@ -510,6 +590,22 @@ def self_check():
     def same(a, b):
         return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)  # NaN-equal
 
+    @contextlib.contextmanager
+    def planted(name, fake):
+        real = globals()[name]
+        globals()[name] = fake
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                yield
+        finally:
+            globals()[name] = real
+
+    def raising(exc):
+        def fake(*args):
+            raise exc
+
+        return fake
+
     p = build_parser()
     for argv, cmd in (
         (["self-check"], "self-check"),
@@ -521,31 +617,79 @@ def self_check():
     with contextlib.redirect_stderr(io.StringIO()):
         raises(SystemExit, p.parse_args, ["sort", "a.nwb"])
 
-    h = pin_hash()
-    assert h == pin_hash() and len(h) == 64
+    c0_set = {"batch_seconds": 2.0, "drift_bound_um": 10.0}
+    h0, hf = pin_c0(), pin_final()
+    assert (h0, hf) == (pin_c0(), pin_final()) and len(h0) == len(hf) == 64 and h0 != hf
     changed = json.loads(json.dumps(PARAMS))
     changed["kilosort4"]["nblocks"] = 1
-    assert pin_hash(changed) != h, "a params change did not move the pin"
+    assert pin_c0(changed) != h0 and pin_final(changed) != hf, (
+        "a PARAMS edit did not move both pins"
+    )
     with tempfile.TemporaryDirectory() as t:
-        alt = pathlib.Path(t) / "lock"
+        t = pathlib.Path(t)
+        alt = t / "lock"
         alt.write_bytes(LOCK.read_bytes() + b"\n")
-        assert pin_hash(lock=alt) != h, "a lock change did not move the pin"
-        crlf = pathlib.Path(t) / "og1_sort.py"
+        assert pin_c0(lock=alt) != h0 and pin_final(lock=alt) != hf, "a lock edit did not move both"
+        crlf = t / "og1_sort.py"
         crlf.write_bytes(_lf_bytes(HERE).replace(b"\n", b"\r\n"))
-        assert pin_hash(script=crlf) == h, "a CRLF checkout moved the pin"
-        crlf_lock = pathlib.Path(t) / "lock_crlf"
+        assert (pin_c0(script=crlf), pin_final(script=crlf)) == (h0, hf), "CRLF moved a pin"
+        crlf_lock = t / "lock_crlf"
         crlf_lock.write_bytes(_lf_bytes(LOCK).replace(b"\n", b"\r\n"))
-        assert pin_hash(lock=crlf_lock) == h, "a CRLF lock moved the pin"
-        edited = pathlib.Path(t) / "edited.py"
+        assert (pin_c0(lock=crlf_lock), pin_final(lock=crlf_lock)) == (h0, hf), (
+            "CRLF lock moved a pin"
+        )
+        edited = t / "edited.py"
         edited.write_bytes(_lf_bytes(HERE) + b"#")
-        assert pin_hash(script=edited) != h, "a script edit did not move the pin"
-        c, ce = pin_components(), pin_components(script=edited)
+        assert pin_c0(script=edited) != h0 and pin_final(script=edited) != hf, (
+            "a script edit did not move both"
+        )
+        c, ce = pin_components(c0=C0_FILE), pin_components(script=edited, c0=C0_FILE)
         assert c["script_sha256"] != ce["script_sha256"]
-        assert (c["lock_sha256"], c["params_sha256"]) == (ce["lock_sha256"], ce["params_sha256"])
+        rest = [k for k in PIN_FINAL_KEYS if k != "script_sha256"]
+        assert [c[k] for k in rest] == [ce[k] for k in rest]
+        set_c0 = t / "c0.json"
+        set_c0.write_text(json.dumps(c0_set))
+        assert pin_final(c0=set_c0) != hf, "a sidecar edit did not move pin_final"
+        assert pin_final(c0=c0_set) == pin_final(c0=set_c0), "loaded values and their file differ"
+        with planted("load_c0", lambda path=None: c0_set):
+            assert pin_c0() == h0 and pin_final() != hf, "a sidecar edit moved pin_c0"
+        with planted("load_c0", raising(ValueError("unreadable sidecar"))):
+            assert pin_c0() == h0, "pin_c0 read the sidecar"
+        assert "c0_sha256" not in PIN_C0_KEYS and "c0_sha256" not in pin_components()
+        c3 = ("script_sha256", "lock_sha256", "params_sha256")
+        assert h0 == hashlib.sha256("".join(c[k] + "\n" for k in c3).encode("ascii")).hexdigest()
+        reformatted = t / "c0_fmt.json"
+        reformatted.write_text(json.dumps(dict(reversed(c0_set.items())), indent=4))
+        assert pin_final(c0=reformatted) == pin_final(c0=set_c0), (
+            "sidecar formatting moved pin_final"
+        )
+        for bad in ({"batch_seconds": None}, {**dict.fromkeys(C0_KEYS), "extra": 1}, [None, None]):
+            (t / "bad.json").write_text(json.dumps(bad))
+            raises(ValueError, load_c0, t / "bad.json")
+            raises(ValueError, pin_final, None, HERE, LOCK, t / "bad.json")
+        (t / "nan.json").write_text('{"batch_seconds": NaN, "drift_bound_um": 1.0}')
+        raises(ValueError, pin_final, None, HERE, LOCK, t / "nan.json")
     reordered = {k: PARAMS[k] for k in reversed(PARAMS)}
     reordered["kilosort4"] = {k: PARAMS["kilosort4"][k] for k in reversed(PARAMS["kilosort4"])}
-    assert pin_hash(reordered) == h, "key order moved the pin"
-    raises(ValueError, pin_hash, dict(PARAMS, batch_seconds=math.nan))
+    assert pin_c0(reordered) == h0, "key order moved the pin"
+    raises(ValueError, pin_c0, dict(PARAMS, seed=math.nan))
+    assert not set(C0_KEYS) & set(PARAMS), (
+        "a C0-set key is in PARAMS, so writing it would move pin_c0"
+    )
+    require_c0(c0_set)
+    for bad in (
+        dict.fromkeys(C0_KEYS),
+        dict(c0_set, drift_bound_um=None),
+        dict(c0_set, batch_seconds=3.0),
+        dict(c0_set, batch_seconds=2),
+        dict(c0_set, batch_seconds=True),
+        dict(c0_set, drift_bound_um=2.5),
+        dict(c0_set, drift_bound_um=0.0),
+        dict(c0_set, drift_bound_um="10"),
+        dict(c0_set, drift_bound_um=math.inf),
+        dict(c0_set, drift_bound_um=math.nan),
+    ):
+        assert raises(Refused, require_c0, bad).gate == "c0", bad
     assert set(PARAMS["quality_metrics"]) <= set(UNIT_FLOATS), "a pinned metric has no column"
 
     rate = 10_000.0  # threshold round(15.0) = 15 samples
@@ -586,9 +730,10 @@ def self_check():
         "n_samples": 6_000_001,
         "motion_peak_um": 1.25,
         "g3": {"pass": True, "bars": {}, "reason": ""},
-        "pin_hash": h,
+        "pin_final": hf,
         "peak_vram_mib": 812.5,
         "vram_baseline_mib": 1525.0,
+        "vram_poll_error": None,
     }
     with tempfile.TemporaryDirectory() as t:
         write_handoff(t, units, per_file)
@@ -646,12 +791,11 @@ def self_check():
         def get_num_samples(self):
             return 600_000
 
-    pinned = dict(PARAMS, batch_seconds=2.0)
-    assert pre_gates(Stub(), pinned).tolist() == [[0.0, 0.0], [17.5, 0.0]]
-    assert raises(Refused, pre_gates, Stub(), PARAMS).gate == "pin"
-    assert raises(Refused, pre_gates, Stub(probe=False), pinned).gate == "map"
-    assert raises(Refused, pre_gates, Stub(z=True), pinned).gate == "map"
-    assert batch_samples(pinned, rate) == 20_000
+    null_c0 = dict.fromkeys(C0_KEYS)
+    assert channel_map(Stub()).tolist() == [[0.0, 0.0], [17.5, 0.0]]
+    assert raises(Refused, channel_map, Stub(probe=False)).gate == "map"
+    assert raises(Refused, channel_map, Stub(z=True)).gate == "map"
+    assert batch_samples(2.0, rate) == 20_000
 
     readings = iter([100.0, 900.0, 4000.0, 250.0, 300.0])
     with VramMeter(interval_s=0.001, used=lambda: next(readings, 300.0)) as vram:
@@ -663,29 +807,27 @@ def self_check():
     with VramMeter(interval_s=3600.0, used=lambda: next(readings)) as vram:
         pass
     assert (vram.baseline, vram.peak) == (100.0, 700.0), "the exit read was skipped"
+    assert vram.poll_error is None
+    calls = iter([100.0, RuntimeError("driver gone")])
 
-    @contextlib.contextmanager
-    def planted(name, fake):
-        real = globals()[name]
-        globals()[name] = fake
-        try:
-            with contextlib.redirect_stderr(io.StringIO()):
-                yield
-        finally:
-            globals()[name] = real
+    def flaky():
+        value = next(calls, 150.0)
+        if isinstance(value, Exception):
+            raise value
+        return value
 
-    def raising(exc):
-        def fake(*args):
-            raise exc
+    with VramMeter(interval_s=0.001, used=flaky) as vram:
+        deadline = time.monotonic() + 5.0
+        while vram.poll_error is None and time.monotonic() < deadline:
+            time.sleep(0.001)
+    assert vram.poll_error == "RuntimeError: driver gone", vram.poll_error
 
-        return fake
-
-    with planted("sort_file", raising(Refused("pin", "planted"))):
+    with planted("sort_file", raising(Refused("c0", "planted"))):
         assert main(["sort", "a.nwb", "o"]) == EXIT_REFUSED
     with planted("sort_file", raising(RuntimeError("planted crash"))):
         raises(RuntimeError, main, ["sort", "a.nwb", "o"])
 
-    pin = {"params": pinned, "pin_hash": h}
+    pin = {"params": PARAMS, "c0": c0_set, "pin_c0": h0, "pin_final": hf}
     with tempfile.TemporaryDirectory() as t:
         out = pathlib.Path(t)
         (out / "sort.json").write_text("stale")
@@ -695,12 +837,24 @@ def self_check():
         assert not (out / "sort.json").exists() and not (out / "sort.npz").exists(), (
             "stale hand-off"
         )
-        for stub, params, gate in ((Stub(), PARAMS, "pin"), (Stub(z=True), pinned, "map")):
-            with planted("read_nwb", lambda raw, stub=stub: stub):
-                e = raises(Refused, sort_file, "a.nwb", out, dict(pin, params=params))
+        reached = AssertionError("reached CUDA or G3")
+        for opener, c0, gate in (
+            (raising(AssertionError("opened the raw file")), null_c0, "c0"),
+            (lambda raw: Stub(z=True), c0_set, "map"),
+            (lambda raw: Stub(), c0_set, "gpu"),
+        ):
+            with (
+                planted("read_nwb", opener),
+                planted("cuda_ready", lambda: False),
+                planted("VramMeter", raising(reached)),
+                planted("control_g3", raising(reached)),
+            ):
+                e = raises(Refused, sort_file, "a.nwb", out, dict(pin, c0=c0))
             got, got_file = read_handoff(out)
             assert e.gate == gate and got_file["status"] == f"refused:{gate}", got_file["status"]
+            assert math.isnan(got_file["rate_hz"]) == (gate == "c0"), got_file["rate_hz"]
             assert got_file["g3"] is None and got["unit_id"].size == 0
+            assert got_file["pin_final"] == hf and got_file["vram_poll_error"] is None
             assert all(math.isnan(got_file[k]) for k in ("peak_vram_mib", "vram_baseline_mib"))
 
 
@@ -724,9 +878,12 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     if args.cmd == "self-check":
         self_check()
-        print(f"og1_sort self-check: green; pin_hash {pin_hash()}")
+        print(f"og1_sort self-check: green; pin_c0 {pin_c0()}; pin_final {pin_final()}")
         return 0
-    pin = {"params": PARAMS, "pin_hash": pin_hash()}
+    pin = {"params": PARAMS, "pin_c0": pin_c0()}
+    if args.cmd != "c0":
+        pin["c0"] = load_c0()
+        pin["pin_final"] = pin_final(c0=pin["c0"])
     try:
         if args.cmd == "sort":
             result = sort_file(args.raw, args.out, pin)
@@ -741,7 +898,8 @@ def main(argv=None):
         json.dumps(
             {
                 "cmd": args.cmd,
-                "pin_hash": pin["pin_hash"],
+                "pin_c0": pin["pin_c0"],
+                "pin_final": pin.get("pin_final"),
                 "status": result.get("status", result.get("pass")),
             },
             default=str,
