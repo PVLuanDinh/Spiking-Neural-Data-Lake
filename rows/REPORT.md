@@ -39,7 +39,8 @@ Law: Amendment A8 (`specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`
     stale verdict.
 - **Peak VRAM, one definition: `VramMeter`.** This is a module-level context manager, so `sort` and ctl's C0
   and control all use the same meter.
-  - `vram_baseline_mib` = the device's used memory at entry, right after `torch.cuda.init()`.
+  - `vram_baseline_mib` = the device's used memory at entry. The first `mem_get_info` call initialises CUDA,
+    so this process's context is included.
   - `peak_vram_mib` = the maximum device used memory, polled with `torch.cuda.mem_get_info` every 0.1 s during
     G3 + KS4 + motion + analyzer, and read once more at exit.
   - **Why a poller (iteration-2 review, verified):** Kilosort 4.1.7 calls `torch.cuda.reset_peak_memory_stats()`
@@ -47,6 +48,11 @@ Law: Amendment A8 (`specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`
     `max_memory_reserved()` at the end covers only the last stage. Torch's counters also miss the CUDA context
     and any memory allocated outside torch.
   - **Known ceiling:** a spike shorter than 0.1 s, between two polls, is missed. This is noted in the code.
+  - **Measured on the GPU** (polish iteration 3 smoke, under `resource:timing` #4824 and `resource:gpu` #4825):
+    - inside a `VramMeter` block, a 1 GiB torch tensor was allocated, freed, and then
+      `reset_peak_memory_stats()` was called, mimicking KS4;
+    - `baseline` = 1,165.4 MiB, `peak` = 2,227.4 MiB, so +1,062 MiB was caught;
+    - torch's `max_memory_reserved()` read 0.0 MiB afterwards.
 - **SpikeInterface post-processing is reproducible under one pin.** `PARAMS["seed"]` (20261023) reaches every
   random draw SpikeInterface makes AFTER the sorter:
   - `create_sorting_analyzer(seed=)`: sparsity's main channel;
@@ -66,7 +72,7 @@ Law: Amendment A8 (`specs/022-unified-brain-arc/evidence/og1-organoid-stream.md`
   - `preprocess` + `motion_peak_um`;
   - `unit_table`;
   - the VRAM measure;
-  - plus `.save(format="binary")` for synthetic recordings.
+  - plus the save-first rule for synthetic recordings, stated once in `run_kilosort4`'s docstring.
 - **The `sort` pipeline:**
   1. NWB: SpikeInterface `read_nwb_recording`, with `hdf5plugin` imported first.
   2. Pinned batch check (`pre_gates`, before any CUDA call): `refused:pin` while `batch_seconds` is None.

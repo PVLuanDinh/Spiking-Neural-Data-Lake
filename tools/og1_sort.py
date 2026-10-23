@@ -7,8 +7,9 @@ and the module itself imports only the stdlib and numpy.
 
 Subcommands (A8 section 4 and 5):
 
-    self-check                  CPU only, no GPU, no data: parsing, pin hash, ISI/FR, hand-off round-trip
-    sort <raw.nwb> <out>        COMPUTE half of one file: G3 -> Kilosort4 -> motion -> metrics -> hand-off
+    self-check                  CPU only, no GPU, no data: every pinned definition and gate, with its red
+    sort <raw.nwb> <out>        COMPUTE half of one file: pin + map gates -> G3 -> Kilosort4 -> motion
+                                -> metrics -> hand-off
     c0 <out>                    C0 synthetic calibration (A8 section 5; implemented by og1-0b-ctl)
     control <out>               the sorter control and its reds (A8 section 5; implemented by og1-0b-ctl)
 
@@ -224,8 +225,8 @@ def control_g3(recording, probe, pin):
                (`extractors/nwbextractors.py:885-891`); `sort` refuses `refused:map` without them.
     pin:       {"params": PARAMS, "pin_hash": str}.
     A G3 arm sorts with `run_kilosort4` and the pinned PARAMS, never its own KS4 call, so G3 controls the
-    instrument `sort` runs. Its synthetic recording must be `.save(format="binary")`d first (into a
-    `tempfile` dir of its own: `run_sorter` refuses a non-serializable recording, board #4799).
+    instrument `sort` runs (see `run_kilosort4` for the save-first rule; G3 saves into a `tempfile` dir of
+    its own, since `sort` passes it no folder).
     Returns a JSON-safe dict with at least `{"pass": bool, "bars": {...}, "reason": str}`; bars 1-5 are
     evaluated (3b excluded). `sort` writes it into sort.json as `g3` and refuses the file when
     `pass` is false (gate (h) re-checks it on the main-venv side).
@@ -243,8 +244,8 @@ def run_c0(out, pin):
     It must measure the instrument `sort` runs: drift through `preprocess` + `motion_peak_um` (the
     estimator gate (j) compares against), sorting through `run_kilosort4` with
     `dict(PARAMS, batch_seconds=<candidate>)` per batch arm (the shipped PARAMS refuse until C0 is
-    approved), synthetic recordings `.save(format="binary")`d first, and peak VRAM for the batch_size rule
-    through `VramMeter`, the meter `sort` records."""
+    approved; save-first rule in `run_kilosort4`), and peak VRAM for the batch_size rule through
+    `VramMeter`, the meter `sort` records."""
     raise NotImplementedError("run_c0 is og1-0b-ctl's (A8 section 5)")
 
 
@@ -254,8 +255,7 @@ def run_control(out, pin):
     cross-check. Returns the JSON-safe dict written to `tools/og1_sort_control.json` (per-arm metrics,
     every red's outcome, the pin hash and peak VRAM), with at least `{"pass": bool, "pin_hash": str}`.
     Arms sort through `run_kilosort4` and measure through `unit_table` and `motion_peak_um`, with peak VRAM
-    from `VramMeter`. A synthetic recording must be `.save(format="binary")`d first: `run_sorter`
-    refuses a non-serializable recording (measured, board #4799)."""
+    from `VramMeter` (save-first rule in `run_kilosort4`)."""
     raise NotImplementedError("run_control is og1-0b-ctl's (A8 section 5)")
 
 
@@ -287,7 +287,10 @@ def preprocess(recording, params):
 
 
 def run_kilosort4(recording, folder, params):
-    """Kilosort4 through `run_sorter` with the pinned params; returns the sorting."""
+    """Kilosort4 through `run_sorter` with the pinned params; returns the sorting.
+
+    `recording` must be serializable: `run_sorter` refuses an in-memory one (measured, board #4799), so a
+    synthetic recording is `.save(format="binary")`d into a folder first. A file-backed NWB needs nothing."""
     import spikeinterface.sorters as ss
 
     ks = dict(
@@ -395,6 +398,14 @@ def refuse(out, per_file, refusal):
     raise refusal
 
 
+def _device_used_mib():
+    """The device's used memory in MiB. `mem_get_info` initialises CUDA (and this process's context) first."""
+    import torch
+
+    free, total = torch.cuda.mem_get_info()
+    return (total - free) / 2**20
+
+
 class VramMeter:
     """Device-wide VRAM in MiB over a `with` block: `baseline` is the device's used memory at entry, right
     after CUDA init (other processes and this one's context included); `peak` is the largest used memory
@@ -405,19 +416,11 @@ class VramMeter:
     also miss the CUDA context and non-torch allocations. The venv has no NVML.
     ponytail: a spike shorter than `interval_s` between two polls is missed; a callback hook on the
     allocator is the upgrade if C0's batch rule ever sits within one poll's growth of the limit.
-    `used` replaces the torch reading (self-check only).
+    `used` replaces the device reading (self-check only).
     """
 
     def __init__(self, interval_s=0.1, used=None):
-        self.interval_s, self._used = interval_s, used
-
-    def _read(self):
-        if self._used is not None:
-            return self._used()
-        import torch
-
-        free, total = torch.cuda.mem_get_info()
-        return (total - free) / 2**20
+        self.interval_s, self._read = interval_s, used or _device_used_mib
 
     def _poll(self):
         while not self._stop.wait(self.interval_s):
@@ -426,20 +429,17 @@ class VramMeter:
     def __enter__(self):
         import threading
 
-        if self._used is None:
-            import torch
-
-            torch.cuda.init()
         self.baseline = self.peak = self._read()
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._poll, daemon=True)
         self._thread.start()
         return self
 
-    def __exit__(self, *exc):
+    def __exit__(self, exc_type, exc, tb):
         self._stop.set()
         self._thread.join()
-        self.peak = max(self.peak, self._read())
+        if exc_type is None:  # after a sticky CUDA error this read would replace the real crash
+            self.peak = max(self.peak, self._read())
         return False
 
 
@@ -488,7 +488,8 @@ def sort_file(raw, out, pin):
 
 
 def self_check():
-    """CPU only, no GPU, no data, no SpikeInterface or torch import. Each block constructs its red."""
+    """CPU only, no GPU, no data. Each block constructs its red. The blocks below import neither
+    SpikeInterface nor torch; og1-0b-ctl's CPU dry runs (brief, og1-0b-ctl item 3) may."""
     import contextlib
     import io
     import tempfile
@@ -505,6 +506,8 @@ def self_check():
         except exc as e:
             return e
         raise AssertionError(f"{getattr(fn, '__name__', fn)}{args} did not raise {exc.__name__}")
+
+    raises(AssertionError, raises, ValueError, lambda: None)
 
     def same(a, b):
         return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)  # NaN-equal
@@ -642,6 +645,9 @@ def self_check():
         def get_sampling_frequency(self):
             return rate
 
+        def get_num_samples(self):
+            return 600_000
+
     pinned = dict(PARAMS, batch_seconds=2.0)
     assert pre_gates(Stub(), pinned).tolist() == [[0.0, 0.0], [17.5, 0.0]]
     assert raises(Refused, pre_gates, Stub(), PARAMS).gate == "pin"
@@ -655,22 +661,49 @@ def self_check():
         while vram.peak < 4000.0 and time.monotonic() < deadline:
             time.sleep(0.001)
     assert vram.baseline == 100.0 and vram.peak == 4000.0, (vram.baseline, vram.peak)
+    readings = iter([100.0, 700.0])
+    with VramMeter(interval_s=3600.0, used=lambda: next(readings)) as vram:
+        pass
+    assert (vram.baseline, vram.peak) == (100.0, 700.0), "the exit read was skipped"
 
-    real_sort_file = globals()["sort_file"]
-    for planted, check in (
-        (Refused("pin", "planted"), lambda: main(["sort", "a.nwb", "o"]) == EXIT_REFUSED),
-        (RuntimeError("planted crash"), lambda: raises(RuntimeError, main, ["sort", "a.nwb", "o"])),
-    ):
-
-        def planted_sort(raw, out, pin, planted=planted):
-            raise planted
-
-        globals()["sort_file"] = planted_sort
+    @contextlib.contextmanager
+    def planted(name, fake):
+        real = globals()[name]
+        globals()[name] = fake
         try:
             with contextlib.redirect_stderr(io.StringIO()):
-                assert check(), planted
+                yield
         finally:
-            globals()["sort_file"] = real_sort_file
+            globals()[name] = real
+
+    def raising(exc):
+        def fake(*args):
+            raise exc
+
+        return fake
+
+    with planted("sort_file", raising(Refused("pin", "planted"))):
+        assert main(["sort", "a.nwb", "o"]) == EXIT_REFUSED
+    with planted("sort_file", raising(RuntimeError("planted crash"))):
+        raises(RuntimeError, main, ["sort", "a.nwb", "o"])
+
+    pin = {"params": pinned, "pin_hash": h}
+    with tempfile.TemporaryDirectory() as t:
+        out = pathlib.Path(t)
+        (out / "sort.json").write_text("stale")
+        (out / "sort.npz").write_bytes(b"stale")
+        with planted("read_nwb", raising(RuntimeError("unreadable"))):
+            raises(RuntimeError, sort_file, "a.nwb", out, pin)
+        assert not (out / "sort.json").exists() and not (out / "sort.npz").exists(), (
+            "stale hand-off"
+        )
+        for stub, params, gate in ((Stub(), PARAMS, "pin"), (Stub(z=True), pinned, "map")):
+            with planted("read_nwb", lambda raw, stub=stub: stub):
+                e = raises(Refused, sort_file, "a.nwb", out, dict(pin, params=params))
+            got, got_file = read_handoff(out)
+            assert e.gate == gate and got_file["status"] == f"refused:{gate}", got_file["status"]
+            assert got_file["g3"] is None and got["unit_id"].size == 0
+            assert all(math.isnan(got_file[k]) for k in ("peak_vram_mib", "vram_baseline_mib"))
 
 
 # ----------------------------------------------------------------------------------------------- main
@@ -679,7 +712,7 @@ def self_check():
 def build_parser():
     p = argparse.ArgumentParser(prog="og1_sort", description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("self-check", help="CPU only: parsing, pin hash, ISI/FR, hand-off round-trip")
+    sub.add_parser("self-check", help="CPU only: every pinned definition and gate, with its red")
     s = sub.add_parser("sort", help="sort one raw NWB file into <out>/sort.npz + sort.json")
     s.add_argument("raw", type=pathlib.Path)
     s.add_argument("out", type=pathlib.Path)
