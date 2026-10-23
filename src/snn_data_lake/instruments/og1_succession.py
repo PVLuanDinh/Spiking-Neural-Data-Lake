@@ -50,7 +50,9 @@ import hashlib
 import json
 import math
 import random
+import re
 import statistics
+import subprocess
 import sys
 import time
 from collections import Counter
@@ -61,9 +63,18 @@ import numpy as np
 
 from snn_data_lake.infra._mathutils import q95
 from snn_data_lake.instruments.attention_schema import N_MIN_PER_CELL, mi_bits
-from snn_data_lake.sensorimotor.organoid_ingest import stream_sha256
+from snn_data_lake.sensorimotor.organoid_ingest import artifact_name, pin_assets, stream_sha256
 
 REPO = Path(__file__).resolve().parents[3]
+SRC = Path(__file__).resolve().parents[1]
+FREEZE = "a3a15806 (= ccf6a45b by patch-id 968e796794d13546f2a57cb123d64ea0a2c900c3)"
+AMENDMENTS = "A1.2 + A2.2 + A3 + A4"
+MODULES = (  # hashed into every record (A4.7), relative to src/snn_data_lake
+    "instruments/og1_succession.py",
+    "instruments/attention_schema.py",
+    "infra/_mathutils.py",
+    "sensorimotor/organoid_ingest.py",
+)
 N_NULL = 200  # run-null surrogates behind every q95 (frozen 3)
 W_GRID_MS = (5, 10, 20, 50)  # frozen 3
 G_GRID = (2, 4)  # spatial groups per session (A4.1): x median split, then x crossed with y
@@ -407,7 +418,86 @@ def load_manifest(data_dir):
     return kept, dropped, digests
 
 
-def run_campaign(data_dir, out_path, n_null=N_NULL):
+def git_head(root=REPO):
+    """The checkout's HEAD sha via `git.exe rev-parse HEAD` (the Windows git the lanes use), or "REFUSED" when
+    git is unavailable or answers anything but a 40-hex sha."""
+    try:
+        got = subprocess.run(
+            ["git.exe", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, timeout=30
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "REFUSED"
+    head = got.stdout.strip()
+    return head if got.returncode == 0 and re.fullmatch("[0-9a-f]{40}", head) else "REFUSED"
+
+
+def campaign_preflight(data_dir, pin=None):
+    """A4.7, before any compute: the session manifest covers every pinned asset (24 for real: the pin is
+    `tools/og1_dandi_pin.json`) and every DEV and HELD_OUT subject, its splits equal this instrument's DEV
+    and HELD_OUT, and the pack digests verify. A failure raises ValueError("REFUSED: ...")."""
+    try:
+        entries = json.loads((Path(data_dir) / "og1_sessions.json").read_text(encoding="utf-8"))
+    except OSError as e:
+        raise ValueError(f"REFUSED: cannot read og1_sessions.json under {data_dir}: {e}") from None
+    pinned = [artifact_name(a) for a in pin_assets(pin)]
+    listed = {Path(e["npz"]).name for e in entries}
+    if missing := sorted(set(pinned) - listed):
+        raise ValueError(
+            f"REFUSED: the manifest lacks {len(missing)} of {len(pinned)} pinned assets: {missing[:3]}"
+        )
+    subjects = {e["subject"] for e in entries}
+    if absent := sorted((set(DEV) | set(HELD_OUT)) - subjects):
+        raise ValueError(f"REFUSED: the manifest covers no session of {absent}")
+    split = {}
+    for e in entries:
+        split.setdefault(e.get("split"), set()).add(e["subject"])
+    if split != {"dev": set(DEV), "held-out": set(HELD_OUT)}:
+        raise ValueError(f"REFUSED: manifest splits {split} differ from DEV / HELD_OUT")
+    pack_label_streams()
+
+
+def _provenance(data_dir, digests=None):
+    return {
+        "module_sha256": _sha256(__file__),
+        "modules": {m: _sha256(SRC / m) for m in MODULES},
+        "manifest_sha256": _sha256(Path(data_dir) / "og1_sessions.json"),
+        **({"inputs": digests} if digests is not None else {}),
+    }
+
+
+def _header(data_dir, invocation):
+    return {
+        "frozen": FREEZE,
+        "amendments": AMENDMENTS,
+        "git_head": git_head(),
+        "data_dir": str(data_dir),
+        "invocation": invocation,
+    }
+
+
+def _write_record(path, record):
+    Path(path).write_text(json.dumps(record, indent=1, default=float), encoding="utf-8")
+
+
+def campaign(data_dir, record_path, pin=None, n_null=N_NULL):
+    """A4.7: preflight, then `run_campaign`. A preflight refusal is itself WRITTEN as the record and returns 2.
+    An existing record path is refused by `main` before this (run once)."""
+    invocation = {"data_dir": str(data_dir), "record_path": str(record_path)}
+    try:
+        campaign_preflight(data_dir, pin)
+    except ValueError as e:
+        record = {
+            **_header(data_dir, invocation),
+            "verdict": {"outcome": "CAMPAIGN_REFUSED", "why": str(e)},
+        }
+        _write_record(record_path, record)
+        print(e, file=sys.stderr)
+        return 2
+    run_campaign(data_dir, record_path, n_null, invocation)
+    return 0
+
+
+def run_campaign(data_dir, out_path, n_null=N_NULL, invocation=None):
     """C7: ONE record JSON. Order: dev grid -> chosen cell -> controls -> held-out census. The held-out
     census is NOT run when the harness is BLIND (PC1/PC2/R1 or the R2/R3 3-of-4 bar fails) or when 2 or
     more subjects are VOID (A2.2); VOID subjects are censused only for readability (A3), never for E. Only
@@ -421,16 +511,13 @@ def run_campaign(data_dir, out_path, n_null=N_NULL):
     held_sessions = {s: sessions[s] for s in HELD_OUT}
     table, cell = select_params(dev, n_null)
     record = {
-        "frozen": "og1-organoid-stream.md ccf6a45b + A1.2 + A2.2 + A3",
+        **_header(data_dir, invocation),
         "n_null": n_null,
         "dropped_duplicates": [
             {k: e[k] for k in ("npz", "subject", "session", "duplicate_of")} for e in dropped
         ],
         "n_dropped_duplicates": len(dropped),
-        "provenance": {
-            "module_sha256": _sha256(__file__),
-            "inputs": digests,
-        },
+        "provenance": _provenance(data_dir, digests),
         "grid": table,
     }
     if cell is None:
@@ -476,9 +563,19 @@ def run_campaign(data_dir, out_path, n_null=N_NULL):
                 for s, x in held_sessions.items()
             }
             record["verdict"] = verdict(record["heldout"], void)
+    record["B_R"] = _runs_per_session(cell, record.get("heldout"))
     record["wall_time_s"] = time.monotonic() - start
-    Path(out_path).write_text(json.dumps(record, indent=1, default=float), encoding="utf-8")
+    _write_record(out_path, record)
     return record
+
+
+def _runs_per_session(cell, heldout):
+    """B and the run count R of every session the census read, at the chosen cell (A4.7)."""
+    subjects = {**(cell["subjects"] if cell else {}), **(heldout or {})}
+    return {
+        sub: [{"session": r["session"], "B": r["B"], "n_runs": r["n_runs"]} for r in c["sessions"]]
+        for sub, c in subjects.items()
+    }
 
 
 def persistence_only(rng, n_runs=60, n_states=8, lens=(6, 9, 12, 16, 20)):
@@ -491,7 +588,7 @@ def persistence_only(rng, n_runs=60, n_states=8, lens=(6, 9, 12, 16, 20)):
     return s
 
 
-def main():
+def selfcheck():
     """Constructed reds on SYNTHETIC streams only; needs no download and no Brain."""
     p1 = pc1(n_runs=120, n_null=40)
     assert p1["passed"], f"PC1 must PASS: {p1}"
@@ -508,6 +605,35 @@ def main():
     assert got["outcome"] == "INSTRUMENT_REFUSAL", "the transfer guard must fire"
     print("og1_succession self-check: PC1 pass, readability refuse, transfer guard fire")
     return 0
+
+
+USAGE = (
+    "usage: python -m snn_data_lake.instruments.og1_succession"
+    "  (self-check)  |  --campaign <data_dir> <record_path>"
+)
+
+
+def main(argv=None):
+    """No argument: the self-check. `--campaign <data_dir> <record_path>`: the one-shot campaign (A4.7). Any
+    other argv is refused (rc 2), as is a `/mnt/` path (the venv is a Windows interpreter: such a path would
+    silently resolve to D:\\mnt\\...) and an existing record path (run once)."""
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if not argv:
+        return selfcheck()
+    if len(argv) != 3 or argv[0] != "--campaign":
+        print(USAGE, file=sys.stderr)
+        return 2
+    data_dir, record_path = argv[1], argv[2]
+    if any(str(p).replace("\\", "/").startswith("/mnt/") for p in (data_dir, record_path)):
+        print(
+            "REFUSED: pass Windows-form paths (a /mnt/ path resolves to D:\\mnt\\...)",
+            file=sys.stderr,
+        )
+        return 2
+    if Path(record_path).exists():
+        print(f"REFUSED: {record_path} already exists (the campaign runs once)", file=sys.stderr)
+        return 2
+    return campaign(data_dir, record_path)
 
 
 if __name__ == "__main__":

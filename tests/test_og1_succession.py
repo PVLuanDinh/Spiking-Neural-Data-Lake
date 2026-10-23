@@ -4,10 +4,13 @@ t1-t7 are the brief's tests. Each gate has a constructed input that makes it ref
 asserted beside the input that makes it pass (P8: no reachable red, no criterion).
 """
 
+import ast
 import hashlib
 import json
 import random
+import re
 import shutil
+import subprocess
 from collections import Counter
 from itertools import pairwise
 from pathlib import Path
@@ -454,10 +457,19 @@ def campaign_dir(tmp_path, monkeypatch):
         ses = three_phase_session(sub, "s1", 60 + i, duration=10.0)
         name = f"og1_{sub}_s1.npz"
         save_session(ses, tmp_path / name)
-        entries.append({"npz": name, "subject": sub, "session": "s1", "duplicate_of": None})
+        split = "dev" if sub in og1.DEV else "held-out"
+        entries.append(
+            {"npz": name, "subject": sub, "session": "s1", "split": split, "duplicate_of": None}
+        )
     shutil.copy(tmp_path / "og1_HO1_s1.npz", tmp_path / "og1_HO1_s2.npz")
     entries.append(
-        {"npz": "og1_HO1_s2.npz", "subject": "HO1", "session": "s2", "duplicate_of": "s1"}
+        {
+            "npz": "og1_HO1_s2.npz",
+            "subject": "HO1",
+            "session": "s2",
+            "split": "dev",
+            "duplicate_of": "s1",
+        }
     )
     (tmp_path / "og1_sessions.json").write_text(json.dumps(entries), encoding="utf-8")
     return tmp_path
@@ -656,7 +668,8 @@ def test_pc2_is_built_from_a_readable_dev_session(campaign_dir, monkeypatch):
     )
 
     def sessions(sub):
-        return [{"readable": True}] + ([{"readable": False}] if sub == "HO1" else [])
+        row = {"session": "s", "B": 1, "n_runs": 80}
+        return [{"readable": True, **row}] + ([{"readable": False, **row}] if sub == "HO1" else [])
 
     cell = {
         "w_ms": 20,
@@ -665,7 +678,9 @@ def test_pc2_is_built_from_a_readable_dev_session(campaign_dir, monkeypatch):
         "subjects": {s: {"sessions": sessions(s)} for s in og1.DEV},
     }
     monkeypatch.setattr(og1, "select_params", lambda dev, n: ([], cell))
-    monkeypatch.setattr(og1, "subject_census", lambda *a, **k: {"readable": True, "E": 1.0})
+    monkeypatch.setattr(
+        og1, "subject_census", lambda *a, **k: {"readable": True, "E": 1.0, "sessions": []}
+    )
     seen = {}
     monkeypatch.setattr(og1, "pc2", lambda s, **k: seen.setdefault("s", s) and {"passed": True})
     og1.run_campaign(campaign_dir, campaign_dir / "record.json", n_null=40)
@@ -1120,3 +1135,201 @@ def test_a46_7_8_stage_order_and_first_kept_session_for_r2_and_r3(campaign_dir, 
     held_idx = [i for i, (n, sub) in enumerate(log) if n == "census" and sub in og1.HELD_OUT]
     assert names.index("select_params") < min(ctl_idx) <= max(ctl_idx) < min(held_idx)
     assert {s for n, s in log if n == "r3"} == {"s1"}  # each held-out subject's first kept session
+
+
+# ------------------------------------------------------------------------------------------------
+# A4.7 campaign entry and provenance
+# ------------------------------------------------------------------------------------------------
+FREEZE = "a3a15806 (= ccf6a45b by patch-id 968e796794d13546f2a57cb123d64ea0a2c900c3)"
+
+
+def synthetic_pin(data_dir):
+    """A pin whose assets are exactly the fixture manifest's files (for real: the pinned 24)."""
+    entries = json.loads((data_dir / "og1_sessions.json").read_text(encoding="utf-8"))
+    return {
+        "assets": [
+            {
+                "path": f"sub-{e['subject']}/sub-{e['subject']}_ses-{e['session']}.nwb",
+                "subject": e["subject"],
+                "split": e["split"],
+            }
+            for e in entries
+        ]
+    }
+
+
+def write_manifest(data_dir, entries):
+    (data_dir / "og1_sessions.json").write_text(json.dumps(entries), encoding="utf-8")
+
+
+def read_manifest(data_dir):
+    return json.loads((data_dir / "og1_sessions.json").read_text(encoding="utf-8"))
+
+
+def refused_record(path):
+    rec = json.loads(path.read_text(encoding="utf-8"))
+    assert rec["verdict"]["outcome"] == "CAMPAIGN_REFUSED", rec["verdict"]
+    return rec
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--bogus"],
+        ["--campaign"],
+        ["--campaign", "only-a-dir"],
+        ["--campaign", "a", "b", "c"],
+        ["a", "b"],
+        ["--selfcheck"],
+    ],
+)
+def test_a47_any_other_argv_is_refused(argv, capsys):
+    assert og1.main(argv) != 0
+    assert "usage" in capsys.readouterr().err.lower()
+
+
+def test_a47_an_existing_record_path_is_refused_and_left_untouched(campaign_dir, tmp_path):
+    rec = tmp_path / "already.json"
+    rec.write_text("PRIOR RECORD", encoding="utf-8")
+    assert og1.main(["--campaign", str(campaign_dir), str(rec)]) != 0
+    assert rec.read_text(encoding="utf-8") == "PRIOR RECORD"
+
+
+@pytest.mark.parametrize("which", ["data", "record"])
+def test_a47_a_mnt_path_is_refused_and_nothing_is_written(which, campaign_dir, tmp_path, capsys):
+    data, rec = str(campaign_dir), str(tmp_path / "rec.json")
+    if which == "data":
+        data = "/mnt/d/AI-project/data/organoid"
+    else:
+        rec = "/mnt/d/AI-project/rec.json"
+    assert og1.main(["--campaign", data, rec]) != 0
+    assert "/mnt/" in capsys.readouterr().err and not Path(rec).exists()
+
+
+def test_a47_a_manifest_missing_a_pinned_asset_is_refused_and_written_as_the_record(
+    campaign_dir, monkeypatch
+):
+    pin = synthetic_pin(campaign_dir)
+    pin["assets"].append(
+        {"path": "sub-HO8/sub-HO8_ses-zz.nwb", "subject": "HO8", "split": "held-out"}
+    )
+    monkeypatch.setattr(og1, "select_params", lambda *a: pytest.fail("compute ran first"))
+    rc = og1.campaign(campaign_dir, campaign_dir / "rec.json", pin=pin)
+    rec = refused_record(campaign_dir / "rec.json")
+    assert (
+        rc != 0 and "pinned" in rec["verdict"]["why"] and "og1_HO8_zz.npz" in rec["verdict"]["why"]
+    )
+    assert rec["frozen"] == FREEZE and re.fullmatch("[0-9a-f]{40}|REFUSED", rec["git_head"])
+
+
+def test_a47_the_real_pin_has_24_assets_so_the_8_subject_fixture_is_refused(campaign_dir):
+    assert len(og1.pin_assets()) == 24
+    rc = og1.campaign(campaign_dir, campaign_dir / "rec.json")
+    assert rc != 0 and "24" in refused_record(campaign_dir / "rec.json")["verdict"]["why"]
+
+
+def test_a47_a_manifest_that_does_not_cover_all_eight_subjects_is_refused(campaign_dir):
+    kept = [e for e in read_manifest(campaign_dir) if e["subject"] != "HO8"]
+    write_manifest(campaign_dir, kept)
+    assert (
+        og1.campaign(campaign_dir, campaign_dir / "rec.json", pin=synthetic_pin(campaign_dir)) != 0
+    )
+    assert "HO8" in refused_record(campaign_dir / "rec.json")["verdict"]["why"]
+
+
+def test_a47_splits_that_differ_from_dev_and_held_out_are_refused(campaign_dir):
+    swapped = [
+        {**e, "split": "held-out"} if e["subject"] == "HO4" else e
+        for e in read_manifest(campaign_dir)
+    ]
+    write_manifest(campaign_dir, swapped)
+    assert (
+        og1.campaign(campaign_dir, campaign_dir / "rec.json", pin=synthetic_pin(campaign_dir)) != 0
+    )
+    assert "split" in refused_record(campaign_dir / "rec.json")["verdict"]["why"]
+
+
+def test_a47_a_failed_pack_digest_is_refused_before_any_compute(campaign_dir, monkeypatch):
+    def bad_pack(*a, **k):
+        raise ValueError("REFUSED: pack digest mismatch for shd_pack.npz")
+
+    monkeypatch.setattr(og1, "pack_label_streams", bad_pack)
+    monkeypatch.setattr(og1, "select_params", lambda *a: pytest.fail("compute ran first"))
+    assert (
+        og1.campaign(campaign_dir, campaign_dir / "rec.json", pin=synthetic_pin(campaign_dir)) != 0
+    )
+    assert "pack digest" in refused_record(campaign_dir / "rec.json")["verdict"]["why"]
+
+
+def test_a47_the_record_carries_the_provenance(campaign_dir, monkeypatch):
+    green_controls(monkeypatch)
+    rec_path = campaign_dir / "rec.json"
+    rc = og1.campaign(campaign_dir, rec_path, pin=synthetic_pin(campaign_dir), n_null=40)
+    rec = json.loads(rec_path.read_text(encoding="utf-8"))
+    assert rc == 0 and rec["frozen"] == FREEZE
+    assert re.fullmatch("[0-9a-f]{40}|REFUSED", rec["git_head"])
+    src = Path(og1.__file__).parents[1]
+    want = {
+        m: hashlib.sha256((src / m).read_bytes()).hexdigest()
+        for m in (
+            "instruments/og1_succession.py",
+            "instruments/attention_schema.py",
+            "infra/_mathutils.py",
+            "sensorimotor/organoid_ingest.py",
+        )
+    }
+    prov = rec["provenance"]
+    assert (
+        prov["modules"] == want and prov["module_sha256"] == want["instruments/og1_succession.py"]
+    )
+    manifest = campaign_dir / "og1_sessions.json"
+    assert prov["manifest_sha256"] == hashlib.sha256(manifest.read_bytes()).hexdigest()
+    assert set(prov["inputs"]) == {e["npz"] for e in read_manifest(campaign_dir)}
+    assert all(
+        prov["inputs"][n] == hashlib.sha256((campaign_dir / n).read_bytes()).hexdigest()
+        for n in prov["inputs"]
+    )
+    assert rec["invocation"]["data_dir"] == str(campaign_dir) and rec["wall_time_s"] > 0
+    runs = rec["B_R"]
+    assert set(runs) >= set(og1.DEV) | set(og1.HELD_OUT)
+    assert all(
+        {"session", "B", "n_runs"} <= set(row) and row["n_runs"] > 0
+        for rows in runs.values()
+        for row in rows
+    )
+
+
+def test_a47_git_head_is_refused_when_git_is_unavailable_and_is_the_40_hex_otherwise(monkeypatch):
+    real = subprocess.run
+
+    def missing(*a, **k):
+        raise FileNotFoundError("git.exe")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    assert og1.git_head() == "REFUSED"
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout="not a sha\n", stderr=""),
+    )
+    assert og1.git_head() == "REFUSED"
+    monkeypatch.setattr(subprocess, "run", real)
+    assert re.fullmatch("[0-9a-f]{40}|REFUSED", og1.git_head())
+
+
+def literal_assignment(path, name):
+    for node in ast.parse(Path(path).read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(x, ast.Name) and x.id == name for x in node.targets
+        ):
+            return ast.literal_eval(node.value)
+    raise AssertionError(f"no literal {name} in {path}")
+
+
+def test_a47_pack_sha256_equals_the_memory_diagnostic_assets_literal():
+    from snn_data_lake.instruments import memory_diagnostic
+
+    assets = literal_assignment(memory_diagnostic.__file__, "ASSETS")
+    assert og1.PACK_SHA256 == {
+        name[: -len("_pack.npz")]: sha for name, sha in assets.items() if name.endswith("_pack.npz")
+    }
