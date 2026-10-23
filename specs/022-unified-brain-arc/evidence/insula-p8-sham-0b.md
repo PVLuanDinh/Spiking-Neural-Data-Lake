@@ -128,10 +128,10 @@ Lane `insula-sham`, worktree `lanes/insula-sham-1023` (HEAD c15cd3b3 when the ar
 ### Controls
 1. **Repeat pair: FAIL.** live2 equals live on every column on 19 of 20 seeds. Seed 104: positions, winner, thresholds, drive,
    reroute, use, E3, E4 and every other per-tick column are identical, but E2 differs at checkpoints 700-1000: the `08`
-   (`_T_GROWTH_DELTA`) record payloads differ (by sha256) at 2 records at 700, 5-10 at 800-1000, among 38 `08` records; the `0a`,
+   (`_T_GROWTH_DELTA`) record payloads differ (by sha256) at 2 records at 700, 5-10 at 800-1000 [corrected: section 5, item 2], among 38 `08` records; the `0a`,
    `04`, `07` records and all record counts are equal. A source of non-determinism in growth-delta payloads exists under
-   `persist=True` (live and live2 ran as a concurrent pair). Cause not investigated.
-2. **Sham registers and is consumed: PASS.** Consumed threshold differs from live on >= 0.98 of the 1000 ticks on all 20 seeds
+   `persist=True` (live and live2 ran as a concurrent pair). Cause not investigated. [narrowed: section 5, item 1]
+2. **Sham registers and is consumed: PASS.** Consumed threshold differs from live on >= 0.98 of the 1000 ticks [column named: section 5, item 10] on all 20 seeds
    (>= 0.99 on the ticks the writer fired); the sham changes the workspace winner on >= 1 tick on 15 of 20 seeds (0 ticks on
    seeds 108, 110, 111, 112, 114: exactly the 15 minimum).
 3. **Ramp: PASS** on all 40 const-r and shuf-r arms: 0.0 consumed on live's first two consulted ticks (live's own are 0.0); const-r
@@ -155,7 +155,7 @@ One-sided Fisher (`math.comb`): const-r vs sham p = 0.8846; shuf-r vs sham p = 0
 
 ### Removal (reported whatever the reading)
 x0 equals neutered on every seed on fork, dark ticks, winner/ignition differences and E2 checkpoints: the threshold term carries
-removal's effect on these columns, the bus drain none. Dark ticks (not ignited and winner None) per seed, neutered = x0: 224, 491,
+removal's effect on these columns, the bus drain none. [qualified: section 5, item 8] Dark ticks (not ignited and winner None) per seed, neutered = x0: 224, 491,
 161, 2, 31, 388, 424, 24, 444, 12, 1, 361, 219, 2, 143, 102, 551, 121, 561, 619 (seeds 100-119); live: 0, 10, 0, 0, 0, 2, 6, 0, 0, 0,
 1, 3, 13, 0, 0, 2, 3, 0, 6, 1. Neutered/x0 differ from live in winner/ignition on 20 of 20 seeds; const-r on 11, shuf-r on 13, sham on 15.
 
@@ -163,13 +163,74 @@ removal's effect on these columns, the bus drain none. Dark ticks (not ignited a
 Lake tags written by every arm: `04` (episodes), `07` (state), `08` (growth delta), `0a` (coalition journal). Births (E3): 0 in
 every arm and seed. E4 learner digest: 10 distinct values over the ten checkpoints in every arm (it moves over time under
 persist=True), identical to live at every checkpoint in every arm and seed; tick-1000 `route_text` answers identical to live in
-every arm. So E3 is NOT ELIGIBLE (live never births); E4 moves in time but no arm moves it relative to live.
+every arm. So E3 is NOT ELIGIBLE (live never births); E4 moves in time but no arm moves it relative to live. [no positive control: section 5, item 9]
 
 ### Surprised me
 - The only repeat-pair failure is not in the arm's trajectory but in `08` growth-delta payloads on seed 104.
 - Sham (2) is no smaller than the insula-derived arms (1, 1) and its two forks include the one both const-r and shuf-r share
-  (seed 102).
+  (seed 102). [one event: section 5, item 4]
 - Removal forks 7 of 20 and darkens the workspace on 19 of 20 seeds (seed 110: 1 dark tick, as live), while the injected arms rarely fork.
 
 ### Unverified
-Cause of the seed-104 `08` mismatch; whether it recurs; E2 counts in other arms vs live may include such payload noise.
+Cause of the seed-104 `08` mismatch; whether it recurs; E2 counts in other arms vs live may include such payload noise. [answered: section 5, items 1 and 3]
+
+## 5. Closing review and corrections (2026-10-23)
+
+Opus closing review (read-only and independent; it re-derived every section 4 number from the raw JSON): **APPROVE-WITH-FOLDS**.
+The literal reading **INVALID stands**: control 1 covers every column, and E2 is one. The lead re-derived items 1, 3, 4, 5, 7, 8 and
+10 from the raw JSON and the source with its own code; items 6, 11 and 13 are the reviewer's measurements and are not re-derived by
+the lead; item 12's hashes were re-taken by the lead. This section is the fold, and it is not re-reviewed.
+
+1. **MAJOR. The seed-104 mismatch is one divergence in LIVE, not scattered noise.** On seed 104 the `08` lists of live2, const-r,
+   shuf-r, sham, neutered and x0 are byte-identical to each other (38 records each); only live departs, from its 25th `08` record
+   (index 24) to the end. The plant departs at index 21, after its own fork at tick 500. Each delta record carries a manifest of
+   every member, so the 14 differing records at tick 1000 follow from one refit that diverged between ticks 601 and 700.
+   **Likely source, read from the code and not proven:** the growth refit's device is chosen per process at run time.
+   `growth/neurogenesis_engine.py` calls `select("neurogenesis_refit", ..., explicit=pin)` with `pin = None` unless the brain's
+   device is "cpu" (it is "cuda"), and `infra/device.py` sets its CPU/GPU crossover once per process from a `time.perf_counter`
+   benchmark (`_CROSSOVER`). A benchmark slowed by load (two concurrent arms, OMP_NUM_THREADS=4 each) can send that process's later
+   refits to CUDA, where the float results differ. No arm recorded `device.decisions()` or the crossover, so this is not confirmed,
+   and a rare non-deterministic CUDA kernel is not excluded. **Consequences:** (a) section 1's sentence "Concurrency cannot change
+   an arm's numbers" is refuted by its own check; (b) a P4d exposure: P4d keeps "determinism for every network's tick", and here
+   the saved growth bytes are not a function of the seed alone; (c) the 200-tick orientation pilot could not have seen this (the
+   divergence starts after tick 600), so its determinism claim covered only the first 200 ticks, a precondition this file should
+   have named (P8 item 4).
+2. **MINOR.** The differing `08` counts are 2 of 26 at tick 700, 6 of 30 at 800, 10 of 34 at 900 and 14 of 38 at 1000, not
+   "5-10 at 800-1000".
+3. **MINOR.** The "Unverified" E2 item can be answered. On seed 104 every arm differs from live in E2 only in those same `08`
+   records (that divergence, not the arm). On the other 19 seeds E2 differs only where the trajectory differs. Real E2 differences
+   from live: const-r on 102; shuf-r on 102; sham on 102 and 116; neutered and x0 on 11 seeds (100, 101, 106, 108, 109, 111, 112,
+   115, 116, 118, 119).
+4. **MINOR. The seed-102 forks are ONE event.** const-r, shuf-r and sham have identical positions on all 1000 ticks of seed 102:
+   they leave live's path at tick 471 and take the same alternative branch. Neutered, the largest perturbation, leaves position
+   unchanged on 102. The sham's other fork (seed 116) is on a seed where removal also forks.
+5. **MINOR.** The injected arms (const-r, shuf-r, sham) change workspace ignition on 0 ticks over all 60 arm-seeds; they change only
+   which coalition wins. Removal changes ignition on 19 of 20 seeds.
+6. **MINOR (reviewer's measurement).** Realized perturbation size on the threshold writer's ticks up to t = 470, as the median over
+   seeds of the per-seed mean |consumed - live|: const-r 1.78e-2, shuf-r 2.50e-2, sham 2.39e-2, x0 9.28e-2. The sham is about 1.35x
+   const-r and 0.96x shuf-r (its own law also drifts from live); removal is 4-5x larger, so its 7 forks are not size-comparable to
+   the injected arms'.
+7. **MINOR.** Removal moves position on 11 of 20 seeds; 7 cross the fork bar and 4 stay under it (reviewer's counts: seeds 100, 109,
+   112, 115 at 34, 20, 78 and 84 of the last 200 ticks). Seed 111 forks at exactly 100 of 200. Removal's real E2 differences fall
+   on exactly those 11 seeds.
+8. **MINOR.** "The bus drain none" holds for position, winner, ignition, dark ticks and E2 only: x0 and neutered differ on all 20
+   seeds in the drain's own output (`use_max`, `final_report_use`). The removal attribution, like every table here, is reported
+   unread under INVALID.
+9. **MINOR.** The E4 null has no positive control among the census arms: the plant forks position on 5 of 5 seeds yet leaves E4
+   identical to live, as do removal's 7 forks. So "no arm moves E4" says E4 does not respond to the trajectory over 1000 ticks, not
+   that the insula specifically fails to reach it.
+10. **MINOR.** Control 2's ">= 0.98" was computed on the held `live_thr` column (minimum 0.985 over 1000 ticks). On `thr_consumed`
+    the minimum over 1000 ticks is 0.488, because the writer fires on about half the ticks (0.996 on writer ticks). The winner
+    criterion passed at exactly its minimum (15 of 20).
+11. **NIT.** A 20-tick live smoke (06:20 UTC) predates section 3a, and const-r and sham smokes on the old formula ran before ROUND 2
+    and were overwritten. None is data; section 3a precedes every data arm (the first finished at 12:12 UTC).
+12. **NIT.** Harness pins (sha256 prefixes): `arm.py` 823b80bd54ac56bd, `driver.py` 7571ed76083df69b, `analyze.py` f3645790bc9575be.
+13. **NIT.** The driver ran in waves across seeds, not "order per seed" as section 1 says; the dependency (live and const-r before
+    sham) held.
+
+**What this leaves for the owner** (decisions, not readings):
+- The census reads INVALID. E1, the deciding column, repeated on all 20 seeds. The would-be tables say the injected arms forked
+  on one shared branch (seed 102) plus the sham on 116, and removal forked on 7 seeds.
+- A clean rerun needs a new pre-registration that pins the refit device (or records `device.decisions()` and the crossover in
+  every arm); the rule is no retuning after data.
+- The refit device routing is a P4d determinism defect in the engine: separate engine work, not this docs arc.
