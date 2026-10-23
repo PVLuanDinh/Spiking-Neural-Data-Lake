@@ -791,7 +791,7 @@ def long_silence_cycle(rng, n=400):
 
 
 def test_a43_a_burst_cycle_between_long_silences_passes_at_run_level():
-    """The bin-level statistic read E of about -2 bits here (pass 0 of 10); run level passes."""
+    """Run level passes this stream; a bin-level statistic reads about -2 bits (0 of 10 pass)."""
     passed = [
         og1.succession(long_silence_cycle(random.Random(f"a43:{i}")), f"a43:{i}", 100, False)[
             "passed"
@@ -1085,8 +1085,8 @@ def test_a46_10_a_void_subject_is_censused_for_readability_with_no_e(campaign_di
 
 
 def test_a46_declared_choices_in_the_tracked_text():
-    assert og1.PC1_RUNS == 400 and og1.pc1(n_null=20)["n_runs"] == 400  # 2.
-    assert (og1.PASS_MIN, og1.GUARD_MAX) == (3, 1)  # 3.
+    assert og1.PC1_RUNS == 400 and og1.pc1(n_null=20)["n_runs"] == 400  # A4.6.2
+    assert (og1.PASS_MIN, og1.GUARD_MAX) == (3, 1)  # A4.6.3
     assert og1.DEV == ("HO1", "HO2", "HO3", "HO4")
     assert og1.HELD_OUT == ("HO5", "HO6", "HO7", "HO8")
 
@@ -1525,7 +1525,7 @@ def test_item11_limit_a_change_point_inside_a_block_leaks_and_on_the_edge_does_n
 
 
 # ------------------------------------------------------------------------------------------------
-# Review round: the rules and branches the first review found without a red
+# Rules and branches with no red elsewhere in this file
 # ------------------------------------------------------------------------------------------------
 def test_a42_select_params_rules_each_have_a_red(monkeypatch):
     """Cells: R (5, 2) readable on 3 of 4 dev subjects with a huge E; Q (20, 4) with median 0.2,

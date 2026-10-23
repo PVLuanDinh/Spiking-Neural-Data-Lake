@@ -180,9 +180,8 @@ def bin_counts(units, duration_s, w_ms):
 
 
 def spatial_groups(x, y, g):
-    """A4.1: each unit's spatial group from the session's Units-table positions (metadata, blind to activity).
-    G = 2: x above the session median -> 1, else (the median included) 0. G = 4: that bit plus 2 x the same
-    split on y."""
+    """A4.1: each unit's spatial group from the session's Units-table positions (metadata, blind to
+    activity); a unit at the median goes to the lower group."""
     if g not in G_GRID:
         raise ValueError(f"G must be one of {G_GRID}, got {g}")
     x, y = np.asarray(x, dtype=np.float64), np.asarray(y, dtype=np.float64)
@@ -252,8 +251,7 @@ def _mi(s):
 def succession(s, subject, n_null=N_NULL, disclose_shuffle=False, read_only=False):
     """C3 + C4 on one bin-state sequence. A4.3: `E` is read on the RUN-state sequence r (consecutive equal bin
     states collapsed, so r has no self-transition and persistence is excluded by construction):
-    E = mi_bits(r[:-1], r[1:]) minus the q95 of `n_null` block-local run-null surrogates (A4.4: B blocks,
-    recorded as `B`; B = 1 leaves drift uncontrolled and is flagged `drift_uncontrolled`). `E` is NOT gated
+    E = mi_bits(r[:-1], r[1:]) minus the q95 of `n_null` block-local run-null surrogates (A4.4). `E` is NOT gated
     by readability: any consumer must test `readable` first, as `passed` does. `read_only` (A4.6.10, the
     VOID subjects) reports readability and draws no surrogate: `E` is None. `disclose_shuffle` adds W2's
     whole-sequence shuffle line (`shuffle_E`, over the BIN sequence) and is for final readings only (A4.6.9)."""
@@ -304,9 +302,9 @@ def succession(s, subject, n_null=N_NULL, disclose_shuffle=False, read_only=Fals
 
 
 def session_states(session, w_ms, g):
-    """The session's state sequence at (W, G), cached on the session dict: the dev grid, the chosen cell and the
-    controls each ask for the same (session, W, G). An entry is reused only while the session still holds the
-    very same units list and position arrays it was made from (replace them, never edit them in place)."""
+    """The session's state sequence at (W, G), cached on the session dict. An entry is reused only while the
+    session still holds the very same units list and position arrays it was made from (replace them, never
+    edit them in place)."""
     x, y, key = session["x_pos"], session["y_pos"], (w_ms, g)
     hit = session.get("_states", {}).get(key)
     if hit and hit[0] is session["units"] and hit[1] is x and hit[2] is y:
@@ -361,7 +359,7 @@ def select_params(dev_sessions, n_null=N_NULL):
 def verdict(held, void=()):
     """C6 + A3: `held` is {subject: subject_census result} for EVERY held-out subject (VOID ones included, so
     their readability is known); `void` the VOID subjects (A2.2). A subject is NON-INFORMATIVE if it is VOID or
-    unreadable at the frozen (W, lam); 2 or more of them are an INSTRUMENT REFUSAL (one guard, the union).
+    unreadable at the chosen (W, G); 2 or more of them are an INSTRUMENT REFUSAL (one guard, the union).
     Otherwise PASS needs E > 0 on at least 3 subjects and a non-informative one counts as not passing. No E of
     a VOID subject is read. `drift_uncontrolled` lists the held-out sessions read at B = 1 (A4.4: drift is
     uncontrolled there, and the verdict says so)."""
@@ -485,8 +483,7 @@ def load_manifest(data_dir):
 
 
 # distinct-from: agency_monitor.py, recursive_tom.py, learn_daemon.py, prior_drift_harness._git_head,
-#   h01_partb_tangential.provenance,
-#   docs_only_battery._git, move_gate._git -- each runs a bare `git rev-parse HEAD` inline (or a private git
+#   h01_partb_tangential.provenance, docs_only_battery._git, move_gate._git -- each runs a bare `git rev-parse HEAD` inline (or a private git
 #   wrapper) and lets a failure raise; none is a shared helper, and none returns the 40-hex-or-"REFUSED"
 #   contract this record needs from the Windows `git.exe`. P2 debt: a shared helper could replace all of them.
 def git_head(root=REPO):
@@ -549,12 +546,12 @@ def _header(data_dir, invocation):
 
 
 def _write_record(path, record):
-    write_exclusive(path, json.dumps(record, indent=1, default=float))  # never truncates (run once)
+    write_exclusive(path, json.dumps(record, indent=1, default=float))
 
 
 def campaign(data_dir, record_path, pin=None, n_null=N_NULL):
     """A4.7: refuse a `/mnt/` path (the venv is a Windows interpreter: it would silently resolve to
-    D:\\mnt\\...) and an existing record path (run once; `safe_output`, then an exclusive write), then
+    D:\\mnt\\...) and an existing record path (run once), then
     preflight, then `run_campaign`. A preflight refusal, or a `REFUSED` data-contract error raised while the
     sessions load, is itself WRITTEN as the record and returns 2."""
     if any(str(p).replace("\\", "/").startswith("/mnt/") for p in (data_dir, record_path)):
@@ -586,9 +583,7 @@ def campaign(data_dir, record_path, pin=None, n_null=N_NULL):
         return refuse(e)
     try:
         run_campaign(data_dir, record_path, n_null, invocation)
-    except (
-        ValueError
-    ) as e:  # a data-contract refusal raised while loading (load_session, load_manifest)
+    except ValueError as e:
         if not str(e).startswith("REFUSED"):
             raise
         return refuse(e)
@@ -730,8 +725,8 @@ USAGE = (
 
 
 def main(argv=None):
-    """No argument: the self-check. `--campaign <data_dir> <record_path>`: the one-shot campaign (A4.7), whose
-    path and run-once refusals live in `campaign`. Any other argv is refused (rc 2)."""
+    """No argument: the self-check. `--campaign <data_dir> <record_path>`: the one-shot campaign (A4.7). Any other
+    argv is refused (rc 2)."""
     argv = sys.argv[1:] if argv is None else list(argv)
     if not argv:
         return _selfcheck()
