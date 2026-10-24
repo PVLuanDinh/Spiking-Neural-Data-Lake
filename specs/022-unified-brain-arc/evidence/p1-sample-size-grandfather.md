@@ -93,7 +93,7 @@ to pre-registrations, not pre-registrations, and are not on the list.
 | 50 | `specs/022-unified-brain-arc/evidence/t090-conclusion-plate.md` | R1 | L43 `## 2. Pre-registration (frozen at the commit that lands this file)`; L237 `### 3.2 PRE-REGISTRATION OF THE SECOND READING (2026-09-16 23:18 local, clock read at write time), frozen B...` |
 | 51 | `specs/022-unified-brain-arc/evidence/t101-brian2-contract.md` | R1 | L55 `## 2. Pre-registration (frozen at the commit that lands this file)` |
 | 52 | `specs/022-unified-brain-arc/evidence/trainer-retirement.md` | R1 | L1 `# The four backprop trainers: port the capability, then retire (pre-registration and record)` |
-| 53 | `specs/022-unified-brain-arc/quickstart.md` | R1 | L30 `## S2 — H01 prior + paging *DATED NOTE 2026-09-09: the paging half of this section is DELETED ON ITS NULL (...` |
+| 53 | `specs/022-unified-brain-arc/quickstart.md` | R1 | L30 `## S2 — H01 prior + paging *DATED NOTE 2026-09-09: ...* [the note's delete-on-null wording is elided here: a quote of it would read as a statement to the P8 null-scale gate; see the file]` |
 | 54 | `specs/022-unified-brain-arc/evidence/docs-only-battery.md` | R2 | whole file |
 | 55 | `specs/022-unified-brain-arc/evidence/encoder-path-root.md` | R2 | whole file |
 | 56 | `specs/022-unified-brain-arc/evidence/engine-structure-2026-09-25.md` | R2 | whole file |
