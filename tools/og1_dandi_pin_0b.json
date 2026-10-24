@@ -1,0 +1,1241 @@
+{
+ "stage": "0b",
+ "sources": {
+  "001872": {
+   "version": "0.260630.1038",
+   "license": "spdx:CC-BY-4.0",
+   "doi": "10.48324/dandi.001872/0.260630.1038",
+   "citation": "Pignatelli, Alessio; Alam El Din, Dowlette-Mary (2026) The Statistical Analysis of Brain Organoid MEA Data (Version 0.260630.1038) [Data set]. DANDI Archive. https://doi.org/10.48324/dandi.001872/0.260630.1038"
+  },
+  "001603": {
+   "version": "0.260923.0623",
+   "license": "spdx:CC-BY-4.0",
+   "doi": "10.48324/dandi.001603/0.260923.0623",
+   "citation": "van der Molen, Tjitse; Spaeth, Alex; Chini, Mattia; Hernandez, Sebastian; Kaurala, Gregory; Schweiger, Hunter; Duncan, Cole; McKenna, Sawyer; Geng, Jinghui; Lim, Max; Bartram, Julian; Dendukuri, Aditya; Zhang, Zongren; Gonzalez-Ferrer, Jesus; Bhaskaran-Nair, Kiran; Morson, Aidan; Harder, Cole; Petzold, Linda; Alam El Din, Dowlette; Laird, Jason; Schenke, Maren; Smirnova, Lena; Colquitt, Bradley; Mostajo-Radji, Mohammed; Hansma, Paul; Teodorescu, Mircea; Hierlemann, Andreas; Hengen, Keith; Hanganu-Opatz, Ileana; Kosik, Kenneth; Sharf, Tal (2026) Preconfigured neuronal firing sequences in human brain organoids (Version 0.260923.0623) [Data set]. DANDI Archive. https://doi.org/10.48324/dandi.001603/0.260923.0623"
+  }
+ },
+ "assets": [
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well000/sub-sample-well000_ses-20260622T175109_ecephys.nwb",
+   "asset_id": "e2cfec40-75f5-4d58-82d1-256a4d8de8ad",
+   "size": 4273960097,
+   "sha256": "0034c1270a021805e4f32d877f59cac59cad639571cdb5616f5f1903d5a5cdb0",
+   "subject": "sample-well000",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well000/sub-sample-well000_ses-20260622T195034_ecephys.nwb",
+   "asset_id": "252ca0c6-8e8b-49e4-8a32-acfdf3d2b6d6",
+   "size": 4289985977,
+   "sha256": "32dce5041b486b9ed258d83c38e6f70890fd02c3722f81a06bb7cf434cf92b65",
+   "subject": "sample-well000",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well000/sub-sample-well000_ses-20260622T215252_ecephys.nwb",
+   "asset_id": "0643992e-82b2-4bdb-9102-bd0fd017b8a9",
+   "size": 2260072693,
+   "sha256": "9c36971cb06cae63fca063d9d217d567346015aab5e6e84048ec945f93639c2a",
+   "subject": "sample-well000",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well000/sub-sample-well000_ses-20260622T233922_ecephys.nwb",
+   "asset_id": "48c53868-5b7e-4bde-bd2e-7c1e7a422f3e",
+   "size": 1579063527,
+   "sha256": "832b425357754cc2981fd8e71f3c77fc726c3a8514d2a808262e98f9a1f61cd2",
+   "subject": "sample-well000",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well001/sub-sample-well001_ses-20260622T175109_ecephys.nwb",
+   "asset_id": "83b13e39-8ab9-4905-b6b7-f48891fa76b8",
+   "size": 4220341132,
+   "sha256": "ab379033220e1191bca0571835147b5e8d22f551af5efe77629ff84d08862f92",
+   "subject": "sample-well001",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well001/sub-sample-well001_ses-20260622T195034_ecephys.nwb",
+   "asset_id": "4a81a85c-ef8c-43f1-91d1-437a35383292",
+   "size": 4208584681,
+   "sha256": "c12c2e09b1ff418fde44de1e5efec516b2c760ec76b2abff07389230ee38794b",
+   "subject": "sample-well001",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well001/sub-sample-well001_ses-20260622T215252_ecephys.nwb",
+   "asset_id": "8c185202-f0ef-4e4a-becf-c21c5c335623",
+   "size": 4119769608,
+   "sha256": "113925adc4e5b11ddefb2b2706736cc7812a1d4f4d022cbc11c30270997cb593",
+   "subject": "sample-well001",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well001/sub-sample-well001_ses-20260622T233922_ecephys.nwb",
+   "asset_id": "a6bfdf5a-28f2-4714-bfc1-408a39ad7a29",
+   "size": 4250892773,
+   "sha256": "95c67ac5d695e6ecaca55206e6285be628ccf0b7a6d7b07ea61d895c4b0aecb1",
+   "subject": "sample-well001",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well002/sub-sample-well002_ses-20260622T175109_ecephys.nwb",
+   "asset_id": "5ba1800e-7342-4ba0-81f9-5a0828a32f2a",
+   "size": 4252730417,
+   "sha256": "3aef8c51d6dea5846ce51322fd4eafa3f4e264518c56f5f5764fd8269c9c11ab",
+   "subject": "sample-well002",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well002/sub-sample-well002_ses-20260622T195034_ecephys.nwb",
+   "asset_id": "3186fe73-4a53-406f-bd1b-857068faaebd",
+   "size": 4246190002,
+   "sha256": "ff07a161d9fb0670d1f1a769c47606ac6080956d1e3a72f4abc79ce41fb49e1b",
+   "subject": "sample-well002",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well002/sub-sample-well002_ses-20260622T215252_ecephys.nwb",
+   "asset_id": "d637c5f8-f674-458e-8283-643a1a3508b0",
+   "size": 4241927012,
+   "sha256": "6f452d47564ceab10476bdde71ed72ea05418529f98ca3c1d6cc81031c8104bb",
+   "subject": "sample-well002",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well002/sub-sample-well002_ses-20260622T233922_ecephys.nwb",
+   "asset_id": "bd3fff3c-8bad-49c0-ad38-b9456ee62097",
+   "size": 4259509192,
+   "sha256": "91d138605c6709ebf6754909ba65245e1e380b58705c35fb62776942ee3ec0bd",
+   "subject": "sample-well002",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well003/sub-sample-well003_ses-20260622T175109_ecephys.nwb",
+   "asset_id": "9d08bfa9-fcc0-4978-a586-cb934b5224bf",
+   "size": 794031296,
+   "sha256": "4338c01a54e930d1ce0629038fb90d3ed39b9a0cdda310ec2f578ea48f8b8be4",
+   "subject": "sample-well003",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well003/sub-sample-well003_ses-20260622T195034_ecephys.nwb",
+   "asset_id": "b3b4b3c0-5697-44d6-b4a3-7c159569ee9d",
+   "size": 1138915368,
+   "sha256": "d493b79b090ed5372366d1f69f0e9a10372a1eafd3077e500fd36a04b8216d35",
+   "subject": "sample-well003",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well003/sub-sample-well003_ses-20260622T215252_ecephys.nwb",
+   "asset_id": "3becd369-e29d-432d-8fc4-24ae7572c786",
+   "size": 785471387,
+   "sha256": "4c1aae597da0709dc9215b61302e572faeeb87ac725c184f74ed9e6750bc3fa8",
+   "subject": "sample-well003",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well003/sub-sample-well003_ses-20260622T233922_ecephys.nwb",
+   "asset_id": "896b0728-679c-4e08-aba3-96f215795d6a",
+   "size": 558751123,
+   "sha256": "dd8901466d6c0c3100bfd9f58cd761b8b4e936cadf73eb853faa142b85bb8e71",
+   "subject": "sample-well003",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well004/sub-sample-well004_ses-20260622T175109_ecephys.nwb",
+   "asset_id": "6cbeb8a5-0565-434b-99a7-5695fca619d5",
+   "size": 675562903,
+   "sha256": "df532ab92c040c204335e4b84fdb162f3c372d9cd031a33a595a2a58d35d91c9",
+   "subject": "sample-well004",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well004/sub-sample-well004_ses-20260622T195034_ecephys.nwb",
+   "asset_id": "a9f9f00f-5fc9-4c94-ac9f-636abf6323b4",
+   "size": 776865289,
+   "sha256": "c87fde58d21ed0f6e55ac15003dbb9dfc12e874733d6e1c446a8749daa5acfbc",
+   "subject": "sample-well004",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well004/sub-sample-well004_ses-20260622T215252_ecephys.nwb",
+   "asset_id": "07cb6b7b-012e-4072-8ffd-b1365eac696c",
+   "size": 644803305,
+   "sha256": "369f7047fd0c5b738049e53ed6cd2c7777bb6720ec876cbe60ad68e94b40e3ca",
+   "subject": "sample-well004",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well004/sub-sample-well004_ses-20260622T233922_ecephys.nwb",
+   "asset_id": "73520909-6cbf-4880-a9c1-bfeeb1512718",
+   "size": 684152906,
+   "sha256": "acd769b8c8768c242e27140443135ace32d9ea0d6ffc813d3b2c139b5838f308",
+   "subject": "sample-well004",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well005/sub-sample-well005_ses-20260622T175109_ecephys.nwb",
+   "asset_id": "fda38a41-5e5b-4e14-8646-550eaa9234d8",
+   "size": 4243946489,
+   "sha256": "7e31734b70e69162d9069e6f01146b0971d0594349ac55bf5a03cd343c6d9a84",
+   "subject": "sample-well005",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well005/sub-sample-well005_ses-20260622T195034_ecephys.nwb",
+   "asset_id": "fc784ea2-92bb-4ed4-990c-c8dab9f619a8",
+   "size": 4270591986,
+   "sha256": "fb22e2f569ead9430864deb3798c7722c021af98207f7352bcb6299f2cc756f7",
+   "subject": "sample-well005",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well005/sub-sample-well005_ses-20260622T215252_ecephys.nwb",
+   "asset_id": "2fa626a3-e697-41ef-ae05-ff1c6cb18877",
+   "size": 4232516135,
+   "sha256": "c4dcf255b2948e0df08b8175331af75b5724f6816f864af8ce335057c9ad78cb",
+   "subject": "sample-well005",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well005/sub-sample-well005_ses-20260622T233922_ecephys.nwb",
+   "asset_id": "c59fc568-da43-4b1e-8a9d-4cc795d9eb39",
+   "size": 2112048861,
+   "sha256": "fc4bd3c1361b2563db13cb22c1b5a437a4500b2f418bdc8ec31234348c89c06c",
+   "subject": "sample-well005",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well006/sub-sample-well006_ses-20260622T182607_ecephys.nwb",
+   "asset_id": "4a63336c-96ce-45c4-8851-3a3705dcd953",
+   "size": 2749288657,
+   "sha256": "c7657fa56fd426351f376881eb0d0e1c4cd42c1ffc6cdf722968d68e465b1ec1",
+   "subject": "sample-well006",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well006/sub-sample-well006_ses-20260622T202514_ecephys.nwb",
+   "asset_id": "269c330a-2b12-4d04-8b12-0580e2457555",
+   "size": 3352802256,
+   "sha256": "876a64fa093e1dc678aa0cc9a73ce92b3264181bfe55a5ba62d7d2e6a3adf5eb",
+   "subject": "sample-well006",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well006/sub-sample-well006_ses-20260622T222259_ecephys.nwb",
+   "asset_id": "51d4e9d4-8d59-4a5a-87aa-f7e3d982c555",
+   "size": 3364365877,
+   "sha256": "2747f884630f6f1784d845a2b9e9240619c292ff0dbb165c21acfb6633be5472",
+   "subject": "sample-well006",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well006/sub-sample-well006_ses-20260623T000326_ecephys.nwb",
+   "asset_id": "dac99679-8cf1-4e7c-8785-99bd17cf6113",
+   "size": 3510329173,
+   "sha256": "4bfd0672e2f901909e455c393b68ff2081ddbc2640a407727db32bdeae829629",
+   "subject": "sample-well006",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well007/sub-sample-well007_ses-20260622T182607_ecephys.nwb",
+   "asset_id": "70707650-a660-48e4-9d2b-60081493353c",
+   "size": 4194286990,
+   "sha256": "e6ef8b54bfe231da74af229cf4e12b474087ca5c9e7f4cbcda7b2b75a6e22d84",
+   "subject": "sample-well007",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well007/sub-sample-well007_ses-20260622T202514_ecephys.nwb",
+   "asset_id": "7ee8ef0a-07eb-4332-8b65-a49719b283bd",
+   "size": 4184727406,
+   "sha256": "ca02ea845d8c57c895298cbf6d24de014763f6d636916ae0f9df257ad11d2191",
+   "subject": "sample-well007",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well007/sub-sample-well007_ses-20260622T222259_ecephys.nwb",
+   "asset_id": "99c95dcf-aad1-4788-a725-cec954fa1126",
+   "size": 3558733816,
+   "sha256": "a22487c17002776ccb82364d5941d86faff21261456ec13143fbcf3560614c43",
+   "subject": "sample-well007",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well007/sub-sample-well007_ses-20260623T000326_ecephys.nwb",
+   "asset_id": "02bb140c-f694-427e-a34f-17e7a6eaef6c",
+   "size": 3258666923,
+   "sha256": "180c7b0ea8753b0b8ebcdf4345d64d2e6affe8ac8923a59e26f622b3398deac3",
+   "subject": "sample-well007",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well008/sub-sample-well008_ses-20260622T182607_ecephys.nwb",
+   "asset_id": "6f527752-5b07-4a4c-b460-58b41c82e3e3",
+   "size": 2505949621,
+   "sha256": "9c722b8be566322fd7f2b5113e8fe34b8c9867971692f17ef3dc13a3ed74c7f2",
+   "subject": "sample-well008",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well008/sub-sample-well008_ses-20260622T202514_ecephys.nwb",
+   "asset_id": "f269b836-5da5-4a91-9a1b-17dbc8ba843c",
+   "size": 2826118258,
+   "sha256": "0edb68458e716a72a668457fa9391139b0e0f60e329409e714ed497811b2e316",
+   "subject": "sample-well008",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well008/sub-sample-well008_ses-20260622T222259_ecephys.nwb",
+   "asset_id": "04f65df5-8113-4442-a2a8-5f698a786113",
+   "size": 2397857267,
+   "sha256": "68acdde73dea9b72be21647a01574d912993e1597363fdc0e0a46a3137124c21",
+   "subject": "sample-well008",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well008/sub-sample-well008_ses-20260623T000326_ecephys.nwb",
+   "asset_id": "544dc4c1-896c-49ef-bfc7-dfd1f0e39889",
+   "size": 3286745102,
+   "sha256": "108ede93c598198913ad42191470c1bec031b7f9e24fb9842c1c686a7b23bb41",
+   "subject": "sample-well008",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well009/sub-sample-well009_ses-20260622T182607_ecephys.nwb",
+   "asset_id": "0589745f-034d-43d3-8035-e26e69dc0940",
+   "size": 3557900642,
+   "sha256": "807b4c2dc751dd203ca08cf6d245fbaa20c1ecd1196f25f32ec79dd4682c7958",
+   "subject": "sample-well009",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well009/sub-sample-well009_ses-20260622T202514_ecephys.nwb",
+   "asset_id": "b91591f3-258b-4c15-8437-40439ddfc0bc",
+   "size": 3104324437,
+   "sha256": "9c64c0166467e99f469b19997c609f74345877454d3404fc8f84f57a678613c1",
+   "subject": "sample-well009",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well009/sub-sample-well009_ses-20260622T222259_ecephys.nwb",
+   "asset_id": "553055b2-8e04-4357-8040-5a281c86aa98",
+   "size": 1374809386,
+   "sha256": "8bc9cf4bf6314959791779d968fd4249603033fdd82f679f3171c8929274fb03",
+   "subject": "sample-well009",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well009/sub-sample-well009_ses-20260623T000326_ecephys.nwb",
+   "asset_id": "ef411029-4417-457c-952f-e27f312fb475",
+   "size": 1047890339,
+   "sha256": "a9cf277f86565c766dae3087c70b6079d65c47e747c91b9c9f19cd32487e4813",
+   "subject": "sample-well009",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well010/sub-sample-well010_ses-20260622T182607_ecephys.nwb",
+   "asset_id": "aa407e85-6fdb-44dc-b039-a9a800af5fee",
+   "size": 2874331458,
+   "sha256": "c44ea68f2abfd3d30038debff3b7965128d35ad21abc211ad03cd86b815703f2",
+   "subject": "sample-well010",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well010/sub-sample-well010_ses-20260622T202514_ecephys.nwb",
+   "asset_id": "69e8f373-84b2-466d-ba65-bd3003ece67a",
+   "size": 3812896810,
+   "sha256": "0114cf50d0f2a8a81e772c992679411899c8318b2062447ff9460bb8e912d6d2",
+   "subject": "sample-well010",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well010/sub-sample-well010_ses-20260622T222259_ecephys.nwb",
+   "asset_id": "6efb5d49-dd24-4b1a-83ce-1f5c00b95719",
+   "size": 4183289618,
+   "sha256": "b5a42d96c60bdaa4a1b45de253b262862b4a7f4ae0161256af8f2b30fdb82f20",
+   "subject": "sample-well010",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well010/sub-sample-well010_ses-20260623T000326_ecephys.nwb",
+   "asset_id": "3deb49ae-6361-46e8-84a7-aa69e6eb11a0",
+   "size": 4198357238,
+   "sha256": "952c77df6921c74b59395eee32710ec3bc1f6d7113fcb82df0d9c1ea0581350f",
+   "subject": "sample-well010",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well011/sub-sample-well011_ses-20260622T182607_ecephys.nwb",
+   "asset_id": "f1cc594c-798f-473b-9f2b-fcc6f3bf2536",
+   "size": 2656797271,
+   "sha256": "e921aae68a0c21e6c6e0991684258596c590405d41179201fc807fb28a8e96a5",
+   "subject": "sample-well011",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well011/sub-sample-well011_ses-20260622T202514_ecephys.nwb",
+   "asset_id": "ab50f80d-95e6-4603-8e6d-101d11ff98ef",
+   "size": 2812962978,
+   "sha256": "3650688e25af446fa571f5152cf6f19c9377bb77b4dd6f1d7bb2669630a85e97",
+   "subject": "sample-well011",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well011/sub-sample-well011_ses-20260622T222259_ecephys.nwb",
+   "asset_id": "19fb4c62-3645-4cbe-9ba0-753c5efcaa45",
+   "size": 3176474999,
+   "sha256": "a536f2c25b82adbefbec51a9a36163edcf8f8b2dcf4363b554e93d4ef5336543",
+   "subject": "sample-well011",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well011/sub-sample-well011_ses-20260623T000326_ecephys.nwb",
+   "asset_id": "ce25529c-57de-40bc-b06a-bbda4ddfb08c",
+   "size": 3537384986,
+   "sha256": "7b119a0bdd824cc0c9d18f0c0873dbde43fcfa4a8a362c79a3a558755d2be5b4",
+   "subject": "sample-well011",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well012/sub-sample-well012_ses-20260622T185903_ecephys.nwb",
+   "asset_id": "1021c755-3319-4b50-811a-9fb557efc2e9",
+   "size": 3766641104,
+   "sha256": "99391a0fbc6cbd2a0e7e648cce28dd42e83cad26d1ce8c99a5538e50949c267d",
+   "subject": "sample-well012",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well012/sub-sample-well012_ses-20260622T210111_ecephys.nwb",
+   "asset_id": "6bebe69c-5c9e-4ea9-94b9-9cd230e66bb0",
+   "size": 4121980971,
+   "sha256": "d7e24defe6d683f303802d5526258c40feae519fcc6831d362bc876804f6c703",
+   "subject": "sample-well012",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well012/sub-sample-well012_ses-20260622T225444_ecephys.nwb",
+   "asset_id": "8f052a60-e66e-42d2-8042-ac9e275dd95b",
+   "size": 4178448118,
+   "sha256": "b5df7a5b188643ea4518f3eeb8b0bb4adade446732abfe0c8a1011527a738428",
+   "subject": "sample-well012",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well012/sub-sample-well012_ses-20260623T003647_ecephys.nwb",
+   "asset_id": "7b8fef90-9270-49e2-aad4-ee6ac1c6a93a",
+   "size": 4188746772,
+   "sha256": "9c3aa8e9f1fe7178df8409f3013cd7967ebd7da424df34546785ef2ce8631446",
+   "subject": "sample-well012",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well013/sub-sample-well013_ses-20260622T185903_ecephys.nwb",
+   "asset_id": "3e813947-0f8c-4c05-945b-8a91576bdccb",
+   "size": 663977447,
+   "sha256": "f040af4d4bfc25d4b6274ac05d287fc29acb458505c85189acbd78d485def038",
+   "subject": "sample-well013",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well013/sub-sample-well013_ses-20260622T210111_ecephys.nwb",
+   "asset_id": "089af1f1-584f-4060-8c1d-a06885c03763",
+   "size": 583355668,
+   "sha256": "a783bb4b44ef69895cc44d8a637beb4ee60c0d774b58f3dd7d2806c53433b4a8",
+   "subject": "sample-well013",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well013/sub-sample-well013_ses-20260622T225444_ecephys.nwb",
+   "asset_id": "073c228f-0f3b-45de-ab68-c5093a6a9e18",
+   "size": 443574247,
+   "sha256": "116eb006973160b7e943d2634cb6bfb4999dccb620ff8be02be750d7ab9ef359",
+   "subject": "sample-well013",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well013/sub-sample-well013_ses-20260623T003647_ecephys.nwb",
+   "asset_id": "bf200f01-9e4e-4089-92da-d6cb0a936536",
+   "size": 665960136,
+   "sha256": "0a3992042e08e1879a27fde58f30cdcb146428a78b4a6a506fe47d0ab3d16bea",
+   "subject": "sample-well013",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well014/sub-sample-well014_ses-20260622T185903_ecephys.nwb",
+   "asset_id": "aa57e968-97e9-445e-90fc-e37cca69a629",
+   "size": 870730502,
+   "sha256": "25eda505bc38f84046a4003c9982fc63fe3a7469fd0264e83cbd979c00cdd389",
+   "subject": "sample-well014",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well014/sub-sample-well014_ses-20260622T210111_ecephys.nwb",
+   "asset_id": "d34653cf-98b6-43a2-9a33-e5144fc01909",
+   "size": 1052537836,
+   "sha256": "b922eac769ba0c5bb8c6fbbf350b3b0158b43de1de71fe126cc37e05d8984810",
+   "subject": "sample-well014",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well014/sub-sample-well014_ses-20260622T225444_ecephys.nwb",
+   "asset_id": "3e278da6-a6b9-40fb-9f3a-66943226e0bd",
+   "size": 1054652759,
+   "sha256": "3656835c04b3c61b484f041a153060c1d75d1ed5fd22453e6fb37e3dc49cde08",
+   "subject": "sample-well014",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well014/sub-sample-well014_ses-20260623T003647_ecephys.nwb",
+   "asset_id": "aa34fd46-a724-43b4-9e72-5f13a6b58116",
+   "size": 1114060032,
+   "sha256": "5d124aa14df73329eb6f3014b3a2c1f778b0a4798f06c3db6705b86a9148a4f7",
+   "subject": "sample-well014",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well015/sub-sample-well015_ses-20260622T185903_ecephys.nwb",
+   "asset_id": "814445c6-b4e9-458a-a7ef-1ad71d70d551",
+   "size": 1622163357,
+   "sha256": "481ab300bbeb3e80b707e17e86919599ee13c81032f4dda7a0704d19b37154e5",
+   "subject": "sample-well015",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well015/sub-sample-well015_ses-20260622T210111_ecephys.nwb",
+   "asset_id": "620d2e82-db82-4e8a-ae96-cb207dc80eb7",
+   "size": 1457152031,
+   "sha256": "45d6b3f965a573b953c87c02b708387c3c05eafc1b2f95f641d9e95ace85eb48",
+   "subject": "sample-well015",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well015/sub-sample-well015_ses-20260622T225444_ecephys.nwb",
+   "asset_id": "3b679ef2-86dd-43a9-8937-93513be67f56",
+   "size": 930914035,
+   "sha256": "9f31625aa40f51a515ac45ca2ed051cd51bb79e3cf69ae37605a3084ce0524a7",
+   "subject": "sample-well015",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well015/sub-sample-well015_ses-20260623T003647_ecephys.nwb",
+   "asset_id": "afef3fdd-87e4-4d2d-9512-7d2d0eb64ea6",
+   "size": 1027638263,
+   "sha256": "e6dc0499db995d584d23ecdaabc5b00568b6d057f70e8faa50a9d358d73db211",
+   "subject": "sample-well015",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well016/sub-sample-well016_ses-20260622T185903_ecephys.nwb",
+   "asset_id": "e4c30dfe-7e4d-4fb5-808e-ca02eab287f9",
+   "size": 2591236967,
+   "sha256": "29ec6547ddec7f21aa7cde32ec022ce090797ace0c04f476564f3de589c49703",
+   "subject": "sample-well016",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well016/sub-sample-well016_ses-20260622T210111_ecephys.nwb",
+   "asset_id": "32ae5222-84d6-428f-aea5-5298ae2f1224",
+   "size": 2982148667,
+   "sha256": "310fba2681e174a7c4ff3fe720fb519115d5cd0b42f910cd796ce1370762a99a",
+   "subject": "sample-well016",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well016/sub-sample-well016_ses-20260622T225444_ecephys.nwb",
+   "asset_id": "70e6ce16-491f-4f73-9a3a-fbe8e023732b",
+   "size": 1846758529,
+   "sha256": "d5c8ece144ff27b42e065b414a78b617a66c4e8a275898cbb19e62e967020b8e",
+   "subject": "sample-well016",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well016/sub-sample-well016_ses-20260623T003647_ecephys.nwb",
+   "asset_id": "d5b30d0d-47c3-43bc-9885-64449851dfc0",
+   "size": 1632069779,
+   "sha256": "1542e2ddb25986925231a8af53add43fdcc67ae51a2bc4ca27f7cf2107aac6e4",
+   "subject": "sample-well016",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well017/sub-sample-well017_ses-20260622T185903_ecephys.nwb",
+   "asset_id": "3b34ccf3-10bb-47fb-9735-16488388bda9",
+   "size": 667318078,
+   "sha256": "5d9c57c706d2f64e009e71b65c018792728aefa7a6f83c31d279a37b8e63293f",
+   "subject": "sample-well017",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well017/sub-sample-well017_ses-20260622T210111_ecephys.nwb",
+   "asset_id": "22227e9a-61f5-408a-9ad7-c6875ea943ad",
+   "size": 658623373,
+   "sha256": "6c19ee77267c6957103d37e98a580ace195cb7342d554e6095033a2d0ee68edd",
+   "subject": "sample-well017",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well017/sub-sample-well017_ses-20260622T225444_ecephys.nwb",
+   "asset_id": "c0c4e449-7dba-4642-b285-dd226c287034",
+   "size": 716646711,
+   "sha256": "b29df44bb32a3c69cd9d8e5446073439bd1c5e0fdc187b0940521edd7567fc71",
+   "subject": "sample-well017",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well017/sub-sample-well017_ses-20260623T003647_ecephys.nwb",
+   "asset_id": "4bc4d11e-1e87-4efe-98aa-bd8ea8322cea",
+   "size": 671189776,
+   "sha256": "5e15a702c81d961259d8720972e5492dfdc995ad7062d7de0da0f411244b6cd9",
+   "subject": "sample-well017",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well018/sub-sample-well018_ses-20260622T191721_ecephys.nwb",
+   "asset_id": "e104f84c-a5d7-4b9b-a42a-e55d43d61042",
+   "size": 4214065292,
+   "sha256": "4a7317e163c522ffdbcf934728ce1e30c6e161fc819274db1822990933320649",
+   "subject": "sample-well018",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well018/sub-sample-well018_ses-20260622T212029_ecephys.nwb",
+   "asset_id": "3403abf4-e050-4769-bb71-fb262a65a1dc",
+   "size": 4186459075,
+   "sha256": "1278e08a421ef44f216934443a19577c6d4d419abdddf422833e4f80da326698",
+   "subject": "sample-well018",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well018/sub-sample-well018_ses-20260622T231116_ecephys.nwb",
+   "asset_id": "81846199-70dd-4dcb-961d-a5698398b994",
+   "size": 4189440277,
+   "sha256": "acf0cbbc8385b00fbdf774f636afe2fec844842d7833b0909f548258b677259b",
+   "subject": "sample-well018",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well018/sub-sample-well018_ses-20260623T005311_ecephys.nwb",
+   "asset_id": "a5343a19-e610-4438-ba6a-fc307a6609a6",
+   "size": 4183027734,
+   "sha256": "c07abccf17c777f6f590e844f4d094bf3eccadaa8ca615de32b883c1ce1f3630",
+   "subject": "sample-well018",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well019/sub-sample-well019_ses-20260622T191721_ecephys.nwb",
+   "asset_id": "40505e17-3ee4-436a-a031-0f36cc2758aa",
+   "size": 4117485957,
+   "sha256": "d40f13b69edb9477eafd234648439792a11d00b90ea5af9c8ff93c84041c426b",
+   "subject": "sample-well019",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well019/sub-sample-well019_ses-20260622T212029_ecephys.nwb",
+   "asset_id": "35a57029-7b5a-4fb9-b885-9387dd50cdd7",
+   "size": 4119589010,
+   "sha256": "d7c256f5b8f918c958adf4ada985f5b9ded81cd0d3beaf725c8afbe577955949",
+   "subject": "sample-well019",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well019/sub-sample-well019_ses-20260622T231116_ecephys.nwb",
+   "asset_id": "e115865e-669f-44ad-a0e0-95888983fecb",
+   "size": 3922566659,
+   "sha256": "a0fed19a40bd82bfa8db88ad78403ca132929654c39403f20f1e06586b728ed6",
+   "subject": "sample-well019",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well019/sub-sample-well019_ses-20260623T005311_ecephys.nwb",
+   "asset_id": "39ca3e62-ba5e-41b8-b618-476a8bbd0855",
+   "size": 3866274667,
+   "sha256": "ef4eb896cab538bb569230cebfcd637c6f1f0808ee39f0f207726d503c168976",
+   "subject": "sample-well019",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well020/sub-sample-well020_ses-20260622T191721_ecephys.nwb",
+   "asset_id": "a9ccbc9a-909f-4c4f-8e57-29ae6bf2e1e1",
+   "size": 4043154740,
+   "sha256": "975a0421b7ca779858f11c12da40c80b36ab65288b631d280260e2f449737991",
+   "subject": "sample-well020",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well020/sub-sample-well020_ses-20260622T212029_ecephys.nwb",
+   "asset_id": "e1b2ce29-a271-45dc-8385-71c1b2105e3b",
+   "size": 4073044758,
+   "sha256": "966564af7c1c83c2e36fc4df8dd0464071f90b181759e947046bccd00f811d3b",
+   "subject": "sample-well020",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well020/sub-sample-well020_ses-20260622T231116_ecephys.nwb",
+   "asset_id": "e858a108-057e-4c54-a2f9-825b9cbc10ee",
+   "size": 4036712916,
+   "sha256": "11ca76eb1dd021ad011876a2eee21d7e26e0af00042b158ab1c51bd4a817936a",
+   "subject": "sample-well020",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well020/sub-sample-well020_ses-20260623T005311_ecephys.nwb",
+   "asset_id": "e50cfab1-7954-4f2d-a2f7-d12d801a6eb2",
+   "size": 4038404406,
+   "sha256": "7b3f9b363b5e72858760c06c9169ca7f76e31c6faa032f9e1e6ef23e7179c223",
+   "subject": "sample-well020",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well021/sub-sample-well021_ses-20260622T191721_ecephys.nwb",
+   "asset_id": "73afadab-d191-489c-ac63-e853fc66c353",
+   "size": 2232759444,
+   "sha256": "87f29b82ea4ae7f33adf38b8ff549cabbca7357d88ad5a64162d74d260ffb9f4",
+   "subject": "sample-well021",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well021/sub-sample-well021_ses-20260622T212029_ecephys.nwb",
+   "asset_id": "918d961d-bf8e-4939-afba-f118812395fa",
+   "size": 1597262765,
+   "sha256": "a50f242283c2f1d2d1d79a5a5a1b0ce8017b498afd5738b2fbac1cb257bbbb34",
+   "subject": "sample-well021",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well021/sub-sample-well021_ses-20260622T231116_ecephys.nwb",
+   "asset_id": "8356a359-89b5-4803-a10b-fb0b7aaf5c53",
+   "size": 1158756453,
+   "sha256": "bc94bf2eb2eaffa910d9d00a21170f344c580d294203e1545afa8551aba9760f",
+   "subject": "sample-well021",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well021/sub-sample-well021_ses-20260623T005311_ecephys.nwb",
+   "asset_id": "f0311911-0b4a-4d6f-ba52-ce485d43d0c3",
+   "size": 1231846297,
+   "sha256": "80b0d497b651848e0d140271509ae335f9395e110957d35b0070c9498915c731",
+   "subject": "sample-well021",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well022/sub-sample-well022_ses-20260622T191721_ecephys.nwb",
+   "asset_id": "f7f6f5a9-00fe-4525-bfc8-3b32faab872b",
+   "size": 2939064250,
+   "sha256": "5b6abe347768c22cb349e1daec07afbfa9cc6542bec094e52d858b7a26e091b9",
+   "subject": "sample-well022",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well022/sub-sample-well022_ses-20260622T212029_ecephys.nwb",
+   "asset_id": "c6373807-ee63-4267-8540-671a0e772a56",
+   "size": 2976799369,
+   "sha256": "1fbd4da3d45456d5e93d816f9a60c81ca7e3d72b6f2bdb0f5ced263db01d3ec9",
+   "subject": "sample-well022",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well022/sub-sample-well022_ses-20260622T231116_ecephys.nwb",
+   "asset_id": "de518e55-ea2a-4bae-af78-60c004055ca1",
+   "size": 1515755300,
+   "sha256": "ac4061f98313aa8d88772111ef95425502210cca2ded9123a97a49bdbb1dceea",
+   "subject": "sample-well022",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well022/sub-sample-well022_ses-20260623T005311_ecephys.nwb",
+   "asset_id": "14d132fd-c3a0-44c2-a35b-3a8a3aa2b6cb",
+   "size": 1367746931,
+   "sha256": "39b42719839996db0a8c05b7f285d874bd3fa35c90190d49c32456d6162f17c0",
+   "subject": "sample-well022",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well023/sub-sample-well023_ses-20260622T191721_ecephys.nwb",
+   "asset_id": "c9e9de69-1498-4b4c-bbaf-a5261da06780",
+   "size": 721197974,
+   "sha256": "8988017a8d0f5d44d75428d00c8adfd8b37b4ae311afa0b776a57aa2456c94bb",
+   "subject": "sample-well023",
+   "age": "P52D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well023/sub-sample-well023_ses-20260622T212029_ecephys.nwb",
+   "asset_id": "9b8c9cfe-12aa-4a17-84b3-c6c3f7075e0e",
+   "size": 738820518,
+   "sha256": "99f7682b6e86ae961c2a32c889734319c011f0908bed7a4f1c07de34346ef4f1",
+   "subject": "sample-well023",
+   "age": "P57D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well023/sub-sample-well023_ses-20260622T231116_ecephys.nwb",
+   "asset_id": "342dfec7-d6aa-4ae2-88d0-06adbfe131d2",
+   "size": 674041544,
+   "sha256": "47c294ad28d43f727b0bd26859ca6b8fcfe465329330252cc255bd548844138f",
+   "subject": "sample-well023",
+   "age": "P71D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample-well023/sub-sample-well023_ses-20260623T005311_ecephys.nwb",
+   "asset_id": "af76d0ec-efc0-406a-9946-92f877546da6",
+   "size": 737666441,
+   "sha256": "36c4a0807eaa75159410933a4aaad3adb87f9f75d6d4a20d7b238e301ddda59c",
+   "subject": "sample-well023",
+   "age": "P75D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well000/sub-sample2-well000_ses-20260623T155950_ecephys.nwb",
+   "asset_id": "413c7519-9a83-43ba-85ad-9da03874e933",
+   "size": 522895327,
+   "sha256": "8019bd76ce89b3e719344fb3783bbdeb77f8520bbcdd19ff1d0a99a5208e06b8",
+   "subject": "sample2-well000",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well001/sub-sample2-well001_ses-20260623T155950_ecephys.nwb",
+   "asset_id": "f669f29a-23a0-4efb-a5e7-5433536427c4",
+   "size": 533731145,
+   "sha256": "7778440abb0613807fe68946862bd8fd756125d9d7f06d3c765f1f60e342ebd1",
+   "subject": "sample2-well001",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well002/sub-sample2-well002_ses-20260623T155950_ecephys.nwb",
+   "asset_id": "3f1810a4-fc84-4421-92de-ae46e08fc92b",
+   "size": 285790272,
+   "sha256": "e67be3d3ffba8de5012ec964bc2db5e30b79e1fa0dd687bf65c42cb6ef4479ba",
+   "subject": "sample2-well002",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well003/sub-sample2-well003_ses-20260623T155950_ecephys.nwb",
+   "asset_id": "2052bbfc-c74c-4a64-a145-7417b7547eda",
+   "size": 315703962,
+   "sha256": "66fa9acc2e5c5d27547b45ac131a2129ea91e386a80582a6fcaed4631168b478",
+   "subject": "sample2-well003",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well004/sub-sample2-well004_ses-20260623T155950_ecephys.nwb",
+   "asset_id": "f5fa5058-5c8e-4807-b4c8-f9a4ee9b1651",
+   "size": 402476535,
+   "sha256": "844704df671b25a0473f46861dc0576dff19aa922f975bce746807b5b095d9b5",
+   "subject": "sample2-well004",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well005/sub-sample2-well005_ses-20260623T155950_ecephys.nwb",
+   "asset_id": "cd2fb21d-43ad-44bf-aa61-3adf082666c2",
+   "size": 245441564,
+   "sha256": "14d04b4ff728f516a1cd4eb1b0a08e86be163455266d229be45d32540d326bbd",
+   "subject": "sample2-well005",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well006/sub-sample2-well006_ses-20260623T183144_ecephys.nwb",
+   "asset_id": "4c641f00-5342-4a47-a7cb-b1934c25f8ea",
+   "size": 288762206,
+   "sha256": "ea2d0f3342cbac8f9c8e8c1804e1945a53439b5b8d3eef4bcfec6790ad518c87",
+   "subject": "sample2-well006",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well007/sub-sample2-well007_ses-20260623T183144_ecephys.nwb",
+   "asset_id": "2a99b66f-332c-4436-8206-26dd808bf507",
+   "size": 708186722,
+   "sha256": "bd76f10f90268a805ec7d34bf8b1750afc2e6154c41b713edae274b1f13155a1",
+   "subject": "sample2-well007",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well008/sub-sample2-well008_ses-20260623T183144_ecephys.nwb",
+   "asset_id": "91899ab6-6b35-4e16-aeac-24d6a1def9d3",
+   "size": 294344572,
+   "sha256": "2bc429878b77ff30275f4423711da0e4987af837306da8d272cc078cf6ba138b",
+   "subject": "sample2-well008",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well009/sub-sample2-well009_ses-20260623T183144_ecephys.nwb",
+   "asset_id": "37f5fb1f-694b-4b63-aed8-fa4d607dcd6e",
+   "size": 1262860132,
+   "sha256": "c6bba8024122de59b1e009f441a70239786b7f9a7304052354c9e0a8b3b5df67",
+   "subject": "sample2-well009",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well010/sub-sample2-well010_ses-20260623T183144_ecephys.nwb",
+   "asset_id": "37c07bc1-f1ab-4043-a7d0-9637f5b727fa",
+   "size": 1074344308,
+   "sha256": "0c7fad33c834a99f34aa2d5d0bee27690b764897bd087f51e5cd9aa2d2b4ec96",
+   "subject": "sample2-well010",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well011/sub-sample2-well011_ses-20260623T183144_ecephys.nwb",
+   "asset_id": "94ffe76d-9849-4118-a06a-0821beff33b5",
+   "size": 570647708,
+   "sha256": "4053ccb68b3e4b16ff0ef4436712af7b9a74cda61cbf9de8b233113e84f17970",
+   "subject": "sample2-well011",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well012/sub-sample2-well012_ses-20260623T183945_ecephys.nwb",
+   "asset_id": "2e08c6c8-53c3-40da-8e5a-436978819eae",
+   "size": 303191300,
+   "sha256": "cefe30871e0d6139c91949d610c1144874e5bf1b09397ec35b82422fd09a8f83",
+   "subject": "sample2-well012",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well013/sub-sample2-well013_ses-20260623T183945_ecephys.nwb",
+   "asset_id": "508d7310-3608-4b4d-a2df-f5534cf9f8bd",
+   "size": 334870163,
+   "sha256": "b4afc85a30dd6fd05d9778c3d9901bb86413bf3ded76e876850ad5d6c78685c9",
+   "subject": "sample2-well013",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well014/sub-sample2-well014_ses-20260623T183945_ecephys.nwb",
+   "asset_id": "05d20eab-fa9c-4ac0-980a-5b41872b3ea5",
+   "size": 392448824,
+   "sha256": "e067ff869ea76e95183628704c08a9a4ffe3e1de6c98ef3218e31bd7f91c00a3",
+   "subject": "sample2-well014",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well015/sub-sample2-well015_ses-20260623T183945_ecephys.nwb",
+   "asset_id": "dcde7b72-9438-4cff-aa32-952e7e2e52ee",
+   "size": 323347201,
+   "sha256": "517fc8d2e65c1055145d66f9583a942a71389d2cbdde00cfe547fc65cf3dd860",
+   "subject": "sample2-well015",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well016/sub-sample2-well016_ses-20260623T183945_ecephys.nwb",
+   "asset_id": "bfb8bb5d-d143-41fd-a556-d055c6e77b01",
+   "size": 261369507,
+   "sha256": "c9301a5df584918969fe84ff8bd26b488c2b1981e57b454994c8db6cec2961c7",
+   "subject": "sample2-well016",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well017/sub-sample2-well017_ses-20260623T183945_ecephys.nwb",
+   "asset_id": "b4697e10-85ad-4130-96bb-26af286bb914",
+   "size": 416174862,
+   "sha256": "1720d418c301a5f56a0759d54e7f2ddb98291b22716c5504b7b63d7e4a8241d7",
+   "subject": "sample2-well017",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well018/sub-sample2-well018_ses-20260623T184330_ecephys.nwb",
+   "asset_id": "6e3b7717-61b4-4019-9bc2-b2a4f3bd0ea9",
+   "size": 231694125,
+   "sha256": "3513f5f758a2478d704dce03f9d021a805bc048d757c12674c2bff2340a96da3",
+   "subject": "sample2-well018",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well019/sub-sample2-well019_ses-20260623T184330_ecephys.nwb",
+   "asset_id": "d4fa45fb-1e4e-4dec-8d2a-b9f0e4edca17",
+   "size": 1993980633,
+   "sha256": "e922aac8724211353be022f11620084983f40089ce5ba61047fbc4612dd769cd",
+   "subject": "sample2-well019",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well020/sub-sample2-well020_ses-20260623T184330_ecephys.nwb",
+   "asset_id": "67e01dc1-5f7c-424f-b7b8-254fa678fa2e",
+   "size": 323878603,
+   "sha256": "686d04f9da08088428908e158f44568a89592b21a04afbce74f0bbe3c244638b",
+   "subject": "sample2-well020",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well021/sub-sample2-well021_ses-20260623T184330_ecephys.nwb",
+   "asset_id": "1e53fe58-0ba6-4b1c-8802-b7bc18f4b6ec",
+   "size": 376972200,
+   "sha256": "6c66ca5ecb4328d47763250dc4885ca9ade6ed53d8107f198f45184b7185c05f",
+   "subject": "sample2-well021",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well022/sub-sample2-well022_ses-20260623T184330_ecephys.nwb",
+   "asset_id": "96d06a54-a7ec-4350-9d12-0c66e0c433d5",
+   "size": 320321668,
+   "sha256": "9b5f5eb0a8ce90b8eeb2f431e32efe3ac4cb7621f1892f8de3214fb290faece8",
+   "subject": "sample2-well022",
+   "age": "P41D"
+  },
+  {
+   "role": "retest",
+   "dandiset": "001872",
+   "path": "sub-sample2-well023/sub-sample2-well023_ses-20260623T184330_ecephys.nwb",
+   "asset_id": "1c999fe0-9a20-480b-ac90-a721ec060d39",
+   "size": 410485125,
+   "sha256": "17705545798a8e038974e4b5f5706ec0b1d6e8e0c3d51da02649b1db7c7bbdd6",
+   "subject": "sample2-well023",
+   "age": "P41D"
+  },
+  {
+   "role": "bridge",
+   "dandiset": "001603",
+   "path": "sub-HO1/sub-HO1_ses-20250924T011900_ecephys.nwb",
+   "asset_id": "ca0fba55-391e-48c0-ba5a-e7bddba9f987",
+   "size": 2149923599,
+   "sha256": "90b7e2d284aee5eb9f98ae7111e5066b6cac2b09a03b5812fe9d96e190a1381a",
+   "subject": "HO1",
+   "age": "P7M",
+   "paired_sorted_asset_id": "27acb682-482e-485f-9546-72705b4ceead"
+  },
+  {
+   "role": "bridge",
+   "dandiset": "001603",
+   "path": "sub-HO4/sub-HO4_ses-20250924T011900_ecephys.nwb",
+   "asset_id": "95c70f1e-ebad-4ab7-8f4d-392f55d4ef24",
+   "size": 2178130991,
+   "sha256": "07b63ef655b01a8f2b0206f69af08078342c259391d8f49192cfdbfabf28ab1e",
+   "subject": "HO4",
+   "age": "P7M",
+   "paired_sorted_asset_id": "0ca461d3-eaa0-4b9d-b85c-c730a74e55e6"
+  }
+ ]
+}

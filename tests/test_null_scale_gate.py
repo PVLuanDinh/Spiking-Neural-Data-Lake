@@ -908,8 +908,13 @@ def test_real_history_a_triage_candidate_switched_to_pending_later_is_green(real
 
 
 def test_real_history_an_exempt_row_switched_to_scale_retest_is_green(real_history):
+    # Judged at the P8 arc's own closing record, not at HEAD: at HEAD the verdict expires as soon
+    # as any commit lands on top of 20e1e742 (measured 2026-10-23 on the OG1 stack), so a
+    # live-HEAD form reds every later arc.
     cb = "cb294e571e7a48b5fc66c26b3b39de84c2725fa0"
-    assert ng.expiry_problem(cb, ng.git_history, module="feed_readout") is None
+    close = "20e1e742f6d1d9deb19dee0b443e6737592a1200"
+    at_close = functools.partial(ng.git_history, head=close)
+    assert ng.expiry_problem(cb, at_close, module="feed_readout") is None
 
 
 # ---------------------------------------- G3: block quotes, G6: emphasis
@@ -1236,3 +1241,89 @@ def test_assert_exits_1_on_a_red(tmp_path, capsys):
     root = tree(tmp_path, {EV + "a.md": f"# t\n{STATEMENT}\n"})
     assert ng.main(["--assert"], root=root) == 1
     assert "R-UNRECORDED" in capsys.readouterr().out
+
+
+# ------------------------------- nulls_for / retests_for and the two git reads (OG1 A8 section 8)
+
+
+def test_nulls_for_reads_only_its_own_file(tmp_path):
+    root = tree(
+        tmp_path,
+        {
+            EV + "a.md": f"# t\n{rec(method='og1_w5ms')}\n{rec(method='other')}\n",
+            OTHER: f"# o\n{rec(method='og1_w9ms')}\n",
+        },
+    )
+    assert [n.method for n in ng.nulls_for(EV + "a.md", r"og1_w\d+ms", root)] == ["og1_w5ms"]
+    assert ng.nulls_for(EV + "a.md", "og1_w9ms", root) == []
+    assert [n.method for n in ng.nulls_for(OTHER, "og1_w9ms", root)] == ["og1_w9ms"]
+
+
+def test_nulls_for_skips_fenced_examples_malformed_lines_and_partial_matches(tmp_path):
+    fenced = f"```\n{rec(method='og1_w5ms')}\n```"
+    malformed = "NULL-RECORD: og1_w5ms | units=4"
+    root = tree(tmp_path, {EV + "a.md": f"# t\n{fenced}\n{malformed}\n{rec(method='og1_w5msX')}\n"})
+    assert ng.nulls_for(EV + "a.md", r"og1_w\d+ms", root) == []
+
+
+def test_retests_for_reads_only_its_own_file(tmp_path):
+    root = tree(
+        tmp_path,
+        {EV + "b.md": f"# r\n{retest_rec(method='og1_w5ms')}\n", OTHER: f"# o\n{retest_rec()}\n"},
+    )
+    assert [r.method for r in ng.retests_for(EV + "b.md", "og1_w5ms", root)] == ["og1_w5ms"]
+    assert ng.retests_for(EV + "b.md", "m", root) == []
+
+
+def test_git_ancestry_and_git_introduced_on_a_real_repo(tmp_path):
+    repo = Repo(tmp_path)
+    first = repo.commit("one", {EV + "a.md": "# t\n"})
+    second = repo.commit("two", {EV + "a.md": "# t\n## Amendment X, today\n"})
+    third = repo.commit("three", {EV + "a.md": "# t\n## Amendment X, today\nmore\n"})
+    assert ng.git_introduced("## Amendment X,", EV + "a.md", tmp_path) == second
+    assert ng.git_introduced("never written", EV + "a.md", tmp_path) is None
+    assert ng.git_ancestry(second, third, tmp_path) is True
+    assert ng.git_ancestry(second, second, tmp_path) is True
+    assert ng.git_ancestry(third, first, tmp_path) is False
+    assert ng.git_ancestry("b" * 40, third, tmp_path) is None
+
+
+def test_the_git_reads_fail_closed_without_a_repo(tmp_path):
+    assert ng.git_introduced("x", EV + "a.md", tmp_path) is None
+    assert ng.git_ancestry("a" * 40, "HEAD", tmp_path) is None
+
+
+def test_git_introduced_is_the_oldest_adding_commit_even_after_a_copy_and_a_removal(tmp_path):
+    repo = Repo(tmp_path)
+    repo.commit("elsewhere", {OTHER: "# o\n## Amendment X, today\n"})
+    first = repo.commit("add", {EV + "a.md": "# t\n## Amendment X, today\n"})
+    repo.commit("copy", {EV + "a.md": "# t\n## Amendment X, today\n## Amendment X, again\n"})
+    repo.commit("remove the copy", {EV + "a.md": "# t\n## Amendment X, today\n"})
+    assert ng.git_introduced("## Amendment X,", EV + "a.md", tmp_path) == first
+
+
+def test_the_git_reads_return_none_when_git_is_missing(tmp_path, monkeypatch):
+    def missing(*a, **k):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(ng.subprocess, "run", missing)
+    assert ng.git_introduced("x", EV + "a.md", tmp_path) is None
+    assert ng.git_ancestry("a" * 40, "HEAD", tmp_path) is None
+
+
+@pytest.mark.parametrize(
+    "retest",
+    [
+        "PENDING since " + "a" * 39,
+        "PENDING since " + "A" * 40,
+        "REF:x#",
+        "REF:#m",
+        "REF:a b#m",
+    ],
+)
+def test_the_shared_retest_patterns_reject_short_shas_uppercase_and_empty_parts(retest):
+    assert isinstance(ng.parse_null("p", 1, rec(retest=retest)[len("NULL-RECORD: ") :]), str)
+
+
+def test_the_shared_ref_pattern_keeps_the_hash_out_of_the_path():
+    assert ng.REF_RE.fullmatch("REF:a#b#c").groups() == ("a", "b#c")

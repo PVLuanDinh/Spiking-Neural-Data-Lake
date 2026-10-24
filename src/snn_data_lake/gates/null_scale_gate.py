@@ -18,6 +18,10 @@ Records (specs/**/evidence/*.md and docs/*.md; lines inside a fenced code block 
 What it reds: R-FIELD, R-UNRECORDED, R-RETEST-REF, R-RETEST-SCALE, R-RETEST-CHARGED, R-EXPIRED,
 R-STALE-GRANDFATHER here; R-EXEMPT through `exempt_problems`, the ONE check `dormancy_gate` imports for its
 "scale-retest" disposition.
+Public reads for other modules: `exempt_problems`, `git_history` and `REPO` (dormancy_gate's "scale-retest"
+check), and `nulls_for`,
+`retests_for`, `git_ancestry`, `git_introduced`, `REF_RE`, `PENDING_RE` (OG1 A8 section 8's seal, in
+`organoid_ingest`).
 What it cannot do, and says so on every run: judge a STRUCTURAL argument (the reason is printed for review),
 or decide whether a method's null was measured on the RIGHT axis (the pre-registration author decides).
 
@@ -30,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import functools
 import hashlib
 import re
 import subprocess
@@ -70,6 +75,9 @@ CLOSING_RE = re.compile(
 _INT = r"[1-9][0-9]*"
 _NUM = r"[0-9]+(?:\.[0-9]+)?(?:[eE]-?[0-9]+)?"
 _SHA = r"[0-9a-f]{40}"
+#: The two retest= forms with a target; this gate's parsers and `organoid_ingest.unseal_problem` both use them.
+REF_RE = re.compile(r"REF:([^\s#]+)#(.+)")
+PENDING_RE = re.compile(rf"PENDING since ({_SHA})")
 _HARM_KINDS = "harm|at-scale|restatement"
 
 # One entry per delete-on-null statement that existed before the rule: (repo path, first 12 hex of the sha256 of
@@ -181,12 +189,24 @@ class History(NamedTuple):
     passed_dormancy: str = ""
 
 
+def _git(repo: Path, *argv: str) -> subprocess.CompletedProcess:
+    """Every git read of this module goes through here; callers catch OSError / SubprocessError."""
+    return subprocess.run(
+        ["git", *argv],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+    )
+
+
 def git_history(sha: str, repo: Path = REPO, head: str = "HEAD") -> History | None:
     """The History of `sha`, judged at `head`. None when the history cannot answer: unknown sha, `sha` not an
-    ancestor of `head`, shallow clone, git missing. The one place git is read."""
+    ancestor of `head`, shallow clone, git missing."""
 
-    def git(*argv: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["git", *argv], cwd=repo, capture_output=True, text=True, timeout=60)
+    git = functools.partial(_git, repo)
 
     try:
         if git("rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}").returncode:
@@ -337,12 +357,33 @@ def _keyed(parts: list[str], required: tuple[str, ...], optional: tuple[str, ...
     return (None, f"missing field(s) {missing}") if missing else (got, None)
 
 
+def git_ancestry(older: str, newer: str, repo: Path = REPO) -> bool | None:
+    """True iff commit `older` is `newer` or an ancestor of it; None when git cannot answer (no history,
+    unknown sha, git missing), so a caller fails closed."""
+    try:
+        run = _git(repo, "merge-base", "--is-ancestor", older, newer)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return {0: True, 1: False}.get(run.returncode)
+
+
+def git_introduced(text: str, path: str, repo: Path = REPO) -> str | None:
+    """The oldest commit on HEAD's history whose diff of `path` adds `text` (`git log -S`), or None. A rebase
+    moves the sha, never the answer: it is re-derived from the text each time."""
+    try:
+        run = _git(repo, "log", "--reverse", "--format=%H", f"-S{text}", "HEAD", "--", path)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    shas = run.stdout.split()
+    return shas[0] if not run.returncode and shas else None
+
+
 def _count_ok(value: str, extra: tuple[str, ...]) -> bool:
     return re.fullmatch(_INT, value) is not None or value in extra
 
 
 def _retest_ok(value: str, triage: bool) -> bool:
-    if re.fullmatch(r"REF:[^\s#]+#.+", value) or re.fullmatch(rf"PENDING since {_SHA}", value):
+    if REF_RE.fullmatch(value) or PENDING_RE.fullmatch(value):
         return True
     # A reason may not carry the field separator: "STRUCTURAL: ... | note=x" would hide an unknown key (review #4483 m2).
     if value.startswith("STRUCTURAL:"):
@@ -477,27 +518,56 @@ class _Scan:
     reds: list[Red] = field(default_factory=list)
 
 
+def _records(rel: str, lines: list[Line]) -> tuple[list[NullRecord], list[RetestRecord], list[Red]]:
+    """One file's NULL-RECORDs, RETEST-RECORDs and R-FIELD reds; fenced lines are examples, never records."""
+    nulls, retests, reds = [], [], []
+    for ln in lines:
+        m = None if ln.fenced else RECORD_RE.match(ln.text)
+        if not m:
+            continue
+        kind, body = m.groups()
+        if kind == "NULL-RECORD":
+            rec = parse_null(rel, ln.no, body, triage=rel == TRIAGE)
+        else:
+            rec = parse_retest(rel, ln.no, body)
+        if isinstance(rec, str):
+            reds.append(Red("R-FIELD", f"{rel}:{ln.no}", f"{kind}: {rec}"))
+        elif isinstance(rec, NullRecord):
+            nulls.append(rec)
+        else:
+            retests.append(rec)
+    return nulls, retests, reds
+
+
 def _scan(root: Path) -> _Scan:
     evidence = _rels(root, EVIDENCE_GLOB)
     scan = _Scan(root, evidence)
     for rel in sorted(set(evidence) | set(_rels(root, DOCS_GLOB))):
         scan.lines[rel] = lines = _lines(root, rel)
-        for ln in lines:
-            m = None if ln.fenced else RECORD_RE.match(ln.text)
-            if not m:
-                continue
-            kind, body = m.groups()
-            if kind == "NULL-RECORD":
-                rec = parse_null(rel, ln.no, body, triage=rel == TRIAGE)
-            else:
-                rec = parse_retest(rel, ln.no, body)
-            if isinstance(rec, str):
-                scan.reds.append(Red("R-FIELD", f"{rel}:{ln.no}", f"{kind}: {rec}"))
-            elif isinstance(rec, NullRecord):
-                scan.nulls.setdefault(rel, []).append(rec)
-            else:
-                scan.retests.setdefault(rel, []).append(rec)
+        nulls, retests, reds = _records(rel, lines)
+        scan.reds += reds
+        if nulls:
+            scan.nulls[rel] = nulls
+        if retests:
+            scan.retests[rel] = retests
     return scan
+
+
+def nulls_for(path: str, method_re: str, root: Path = REPO) -> list[NullRecord]:
+    """The well-formed NULL-RECORDs of the ONE file `path` (repo-relative) whose method fully matches
+    `method_re`. No other file is read, so a caller that pins `path` cannot be unsealed by a record elsewhere."""
+    return _for(path, method_re, root)[0]
+
+
+def retests_for(path: str, method_re: str, root: Path = REPO) -> list[RetestRecord]:
+    """`nulls_for`'s twin for the RETEST-RECORDs of the one file `path`."""
+    return _for(path, method_re, root)[1]
+
+
+def _for(path: str, method_re: str, root: Path):
+    nulls, retests, _ = _records(path, _lines(root, path))
+    keep = lambda recs: [r for r in recs if re.fullmatch(method_re, r.method)]  # noqa: E731
+    return keep(nulls), keep(retests)
 
 
 def _paragraphs(lines: list[Line]) -> list[Line]:
@@ -595,7 +665,7 @@ def _check_retest_ref(scan: _Scan) -> list[Red]:
     reds = []
     for recs in scan.nulls.values():
         for n in recs:
-            ref = re.fullmatch(r"REF:([^\s#]+)#(.+)", n.retest)
+            ref = REF_RE.fullmatch(n.retest)
             if not ref:
                 continue
             target, method = ref.groups()
@@ -668,7 +738,7 @@ def _check_expired(scan: _Scan, history) -> list[Red]:
     reds = []
     for recs in scan.nulls.values():
         for n in recs:
-            pending = re.fullmatch(rf"PENDING since ({_SHA})", n.retest)
+            pending = PENDING_RE.fullmatch(n.retest)
             if pending and (problem := expiry_problem(pending.group(1), history, n.method)):
                 reds.append(Red("R-EXPIRED", f"{n.path}:{n.no}", problem))
     return reds
@@ -804,10 +874,24 @@ def self_check() -> int:
             "m", entry.replace("a.md", "gone.md", 1), history=history, root=Path(tmp)
         ):
             failures.append("planted R-EXEMPT phantom NULL-RECORD path did not red")
+    with tempfile.TemporaryDirectory() as tmp:
+        for rel, text in {
+            f"{_EV}a.md": f"# t\n{_REC.replace('m |', 'og1_w5ms |')}PENDING since {'a' * 40}\n",
+            f"{_EV}b.md": f"# t\n{_REC.replace('m |', 'og1_w9ms |')}PENDING since {'a' * 40}\n",
+        }.items():
+            (Path(tmp) / rel).parent.mkdir(parents=True, exist_ok=True)
+            (Path(tmp) / rel).write_text(text, encoding="utf-8")
+        if [n.method for n in nulls_for(f"{_EV}a.md", r"og1_w\d+ms", Path(tmp))] != ["og1_w5ms"]:
+            failures.append("nulls_for did not return exactly its own file's record")
+        if nulls_for(f"{_EV}a.md", r"og1_w9ms", Path(tmp)):
+            failures.append("planted nulls_for: a record in ANOTHER file was returned")
     for failure in failures:
         print(f"null_scale_gate self-check FAILED: {failure}")
     if not failures:
-        print("null_scale_gate self-check OK: every planted red fired, the clean tree stayed green")
+        print(
+            "null_scale_gate self-check OK: every planted red fired, the clean tree stayed green, "
+            "nulls_for read only its own file"
+        )
     return 1 if failures else 0
 
 
