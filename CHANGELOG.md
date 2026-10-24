@@ -23,6 +23,7 @@ All notable changes to the Spiking Neural Data Lake. Format loosely follows
   one block for power .8155) with shape-calibrated boundaries (type I .0510 under that shape), since
   the plain t boundaries kept type I .2185 under that shape (R-S1b); the E-* endpoints read the look-1 block at every look;
   replay rows are bound to their run by tree sha + series digest; no decision while a check is pending.
+- **Addendum 5** (P1 item 2, the H-V1 ruling applied to H-P1): H-P1's cap is 184 seeds, 23 looks (shape power .8036; no one-look target exists because the sign gate's 5/8 equals the shifted shape's P(d > 0)), normal-model boundaries (type I .0071 under the shape), futility at looks 9-22; worst case 806 runs (+368).
 
 ## [Unreleased] -- Engine arc 1: G3 T0 baseline, G3 T1 Grower, the P1 sample-size amendment (2026-10-23)
 
