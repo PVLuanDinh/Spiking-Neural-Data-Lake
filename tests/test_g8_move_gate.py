@@ -205,11 +205,14 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # row); nothing removed; LEGACY_REGIONS and the claustrum shadow unchanged.
     # 2026-10-23/engine arc 1 union (integrator): G3-T1's grower and OG1's organoid_ingest
     # are disjoint additions, so the stacked tree holds both: 325 + 1 + 1 = 327 (measured).
+    # 2026-10-23/E1b-harness: diffing sorted(S._MOVED) between the E1b lane's base (326, G3-T1's
+    # grower included; a lane-branch commit, not on this tree) and the harness tree (327): added
+    # exactly instruments.rpe_charge (its REGIONS row only, never LEGACY_REGIONS); nothing removed.
+    # 2026-10-24/engine arc 2 (E1b on top of engine arc 1, 93a7963a): diffing sorted(S._MOVED)
+    # between 93a7963a (327) and this tree (328): added exactly instruments.rpe_charge; so
+    # 325 + grower + organoid_ingest + rpe_charge = 328 (measured).
     assert len(S._MOVED) == 328 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "rpe_charge"} <= set(S._MOVED)  # A-m2
-    # 2026-10-23/E1b-harness: diffing sorted(S._MOVED) between ae95833b (326, G3-T1's grower
-    # included) and the harness tree (327): added exactly instruments.rpe_charge (its REGIONS
-    # row only, never LEGACY_REGIONS); nothing removed.
 
 
 @pytest.fixture
