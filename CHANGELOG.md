@@ -9,6 +9,21 @@ All notable changes to the Spiking Neural Data Lake. Format loosely follows
 > of them is in `git show <tag>`. A changelog that silently stops is its own kind of silent degradation:
 > nothing failed, and the record simply stopped being true.
 
+## [Unreleased] -- Engine arc 2: the E1b harm harness (2026-10-24)
+
+- **E1b harness `instruments/rpe_charge.py`** (learning-rules evidence, no brain run yet; the learning-rules ledger points at
+  `specs/022-unified-brain-arc/evidence/e1b-rpe-harm.md` and its pre-data addenda 2-4): the pre-registered harm test of the
+  `_plan_w` and ValenceLearner updates on both perception tiers, as a sequential design under the P1 amendment (Lan-DeMets
+  O'Brien-Fleming looks in 8-seed blocks; H-P1 cap 32; reds R-S1..R-S5 by simulation). Owner ruling #4616 (verbatim:
+  "production tier decides"): the production tier alone decides a deletion; the no-encoder tier is reported beside it, and a
+  VOID production tier is REFUSED. Futility is non-binding and is taken only at a look whose mde from the pre-registered SD
+  is at or below the claimed effect; a futility or cap stop is INCONCLUSIVE unless powered (P8 item 4).
+- **Addendum 4** (owner 2026-10-24, verbatim: "Raise its cap to its power target"): H-V1's cap is 152 seeds, 19 looks (its
+  power target under E1's measured per-seed shape, 134, x the LD-OBF inflation factor 1.0624, rounded up to a look block, plus
+  one block for power .8155) with shape-calibrated boundaries (type I .0510 under that shape), since
+  the plain t boundaries kept type I .2185 under that shape (R-S1b); the E-* endpoints read the look-1 block at every look;
+  replay rows are bound to their run by tree sha + series digest; no decision while a check is pending.
+
 ## [Unreleased] -- Engine arc 1: G3 T0 baseline, G3 T1 Grower, the P1 sample-size amendment (2026-10-23)
 
 Owner 2026-10-23: "Make sure the engine is built first to accurately address the throttle gaps." Engine row G3 (ONE grower,
@@ -23,10 +38,6 @@ owner #3403; design research-1016 `design/DESIGN.md` T0-T13), steps T0 and T1 of
   designs (looks, alpha spending, non-binding futility, an inflated cap); a futility stop is not a null (P8 item 4 reads its
   mde). Review-enforced, PROVISIONAL; its gate (a "Sample size (P1)" field check) is specified, not built.
 - The P8 real-history scale-retest test is judged at its closing record, not live HEAD.
-- **E1b harness `instruments/rpe_charge.py`** (learning-rules evidence, no brain run yet): the pre-registered harm test of the
-  `_plan_w` and ValenceLearner updates on both perception tiers, as a sequential design under the P1 amendment (looks at
-  8/16/24/32 seeds, cap 32, Lan-DeMets O'Brien-Fleming, futility; reds R-S1..R-S5 by simulation). Owner ruling #4616
-  (verbatim: "production tier decides"): the production tier alone decides a deletion; the no-encoder tier is reported beside it.
 
 ## [Unreleased] -- OG1 Stage 0: the organoid ingest, pushed without Stage 1 (2026-10-23)
 
