@@ -198,7 +198,10 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-10-23/P8: diffing _MOVED between int3 b6e3fc9e (324) and the P8 gate commit (325):
     # added exactly gates.null_scale_gate (its REGIONS row); nothing removed; LEGACY_REGIONS
     # unchanged (G8 froze it).
-    assert len(S._MOVED) == 325 and "claustrum" not in S._MOVED
+    # 2026-10-24/P5b: diffing _MOVED between the lane base 992b0b6f (325) and the P5b gate
+    # commit (326): added exactly gates.p5b_gate (its REGIONS row); nothing removed;
+    # LEGACY_REGIONS unchanged.
+    assert len(S._MOVED) == 326 and "claustrum" not in S._MOVED
 
 
 @pytest.fixture

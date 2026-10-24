@@ -91,9 +91,17 @@
       "title": "One brain / no replication"
     },
     {
-      "commands": [],
+      "commands": [
+        {
+          "argv": [
+            "-m",
+            "snn_data_lake.gates.p5b_gate"
+          ],
+          "source": "gates/p5b_gate.py"
+        }
+      ],
       "id": "P5",
-      "kind": "review-only",
+      "kind": "absolute",
       "subclause_of": null,
       "table_only": false,
       "title": "Use the GPU for everything it actually speeds up"
