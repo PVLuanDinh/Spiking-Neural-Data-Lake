@@ -38,7 +38,7 @@ compressed clause.
 | P2 adopt-or-merge | — | yes |
 | P3 no dormancy | `gates/dormancy_gate.py` (per-MODULE), `gates/method_dormancy_gate.py` (per-METHOD), `gates/import_manifest.py` (cross-tier) | the charge tier |
 | P4 one brain (+ P4b partial; P4d provisional) | `gates/replication_guard.py`; `gates/lake_rebuild_gate.py` mechanizes P4b's index-is-derived clause (delete → rebuild from a lake scan → logical-dump equality, planted-divergence red + lake-tracking control); `gates/unit_label_gate.py` mechanizes P4d's provenance check (owner decision 16) | P4b's remaining prose (one-lake, restart-is-not-amnesia); P4d in full (provisional; its gate is specified in P4d) |
-| P5 use the GPU where it helps (+ P5b provisional) | `gates/p5b_gate.py` (`--assert`, `--self-check`) | yes (P5b: the six-criterion record in each Rust build's pre-registration) |
+| P5 use the GPU where it helps (+ P5b provisional) | — | yes (P5b: the six-criterion record in each Rust build's pre-registration) |
 | **P6 mutual reach + use** | **BUILT AND ASSERTING** — `tools/p6_gate.py --assert` and `--self-check` (lint CI job; the connectome-diff half is built). Ships as a **RATCHET**: baselines assert the structure never gets WORSE. Re-derive every count from the gate; never edit this row from memory | yes (provisional; a ratchet says the count did not worsen, never that P6 is satisfied) |
 | **P7 any dependency that helps** | **BUILT AND ASSERTING** — `tools/dependency_ledger.py --assert` and `--self-check` (lint CI job) | yes (the judgement half; see P7 guard (b)) |
 | **P8 invent the method** | **BUILT AND ASSERTING** — `tools/red_reachability.py --assert` (lint CI job); the null-scale amendment (2026-10-23): `gates/null_scale_gate.py` (`--assert` + `--self-check`, lint CI job) | yes (whether a criterion measures the RIGHT thing; whether a STRUCTURAL null's argument holds and the named scaling axis is the right one) |
@@ -64,6 +64,7 @@ here, and the corrections that earned this rule, are relocated to `docs/POLICIES
 | `tools/doc_command_guard.py --assert` | re-run it; scans tracked docs for `python -m` commands that do not run | `run_selfchecks`'s tools stage; re-derive from `policy_manifest`'s census, which counts that stage |
 | `tools/p6_gate.py` | re-run it; a RATCHET — green means "no worse", never "P6 satisfied" | yes; and `run_selfchecks`'s tools stage |
 | `tools/p4c_ratchet.py` | re-run it with `--assert`; per-ZONE ratchet, machine-generated baseline that refuses to write a rise | yes, and locally in `run_selfchecks`'s tools stage |
+| `gates/p5b_gate.py --assert` | re-run it | yes, `lint` |
 
 ---
 
