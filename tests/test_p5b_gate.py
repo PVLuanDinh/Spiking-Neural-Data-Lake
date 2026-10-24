@@ -421,14 +421,14 @@ def test_self_check_passes():
     assert pg.self_check() == 0
 
 
-def test_real_tree_counts_eleven_grandfathered_and_no_reds():
+def test_real_tree_counts_five_grandfathered_two_cited_and_no_reds():
     report = pg.check(Path(pg.REPO))
     assert report.counts == {
-        "modules": 11,
-        "cited": 0,
-        "grandfathered": 11,
+        "modules": 7,
+        "cited": 2,
+        "grandfathered": 5,
         "test files": 1,
         "reds": 0,
     }, pg.render(report)
     assert report.reds == []
-    assert len(pg.GRANDFATHERED) == 11
+    assert len(pg.GRANDFATHERED) == 5
