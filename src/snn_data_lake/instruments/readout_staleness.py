@@ -8,8 +8,8 @@ This module is torch-free at import: every reading takes a model that offers `_r
 NGSNN in a child process. The SHADOW is a scoring-only reading: nothing reads it back (R2).
 
 GRADIENT_CLAIM (below): `oja_step`, `RandStep.__call__` = LOCAL (instrument-only, scratch homes);
-`shadow_reading`, `calibration_reading`, drift and null-split readings = NOT_A_RULE; the re-solve itself
-is the model's own DIRECT_SOLVE (`_solve_beta`).
+`shadow_reading`, `calibration_reading`, drift and null-split readings = NOT_A_RULE; the re-solve
+itself is the model's own DIRECT_SOLVE (`_solve_beta`).
 
 distinct-from: plasticity/oja_pca.py -- one neuron's principal component, not a per-row norm-preserving step on an
   engine's grown input rows. growth/neurogenesis_engine.py::growth_fingerprint -- takes an engine's grown model and

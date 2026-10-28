@@ -124,7 +124,8 @@ class FakeEngine:
         tr, va = split(y, h)
         m = self._model
         if m is not None:  # closed gate
-            beta = self._batch_beta if self._batch_beta is not None else m.beta  # _refit's own lines
+            # _refit's own two lines, not rs.reader_for
+            beta = self._batch_beta if self._batch_beta is not None else m.beta
             reader = m.beta if int(beta.shape[0]) != int(m.W.shape[0]) else beta
             acc = float(np.mean(m.decide(m._rates(X[va], m.W, m.b), reader) == y[va]))
             self.trajectory.append((self.ticks, 8, acc))
@@ -325,7 +326,8 @@ def test_m1_shadow_restores_both_abstention_counters():
 
 
 def test_m1_r2_second_leak_that_cannot_change_any_accuracy_still_moves_the_hash():
-    # the shadow written into `_batch_beta` as a one-ulp copy of the reader: same argmax, same accuracy
+    # the shadow written into `_batch_beta` as a one-ulp copy of the reader:
+    # same argmax, same accuracy
     real = rs.shadow_reading
 
     def leaky(*a, **k):
@@ -365,7 +367,7 @@ def test_m2_r5_projector_is_the_column_space_and_the_drift_is_planted_independen
     assert np.allclose(P2, Q @ Q.T)
 
 
-# ---- round 3 (#5728 M3): the reader the endpoint measures is the last OPEN solve's ----------------
+# ---- round 3 (#5728 M3): the reader the endpoint measures is the last OPEN solve's --------
 def test_m3_reader_for_mirrors_the_refit_fallback():
     X, y, tr, va = fixture()
     m = model_for(X, y, solve_rows=tr)
@@ -398,7 +400,7 @@ def test_m3_pre_refit_reading_scores_batch_beta_not_the_moved_live_beta():
     assert log["rows"][-1]["acc_reader"] == want
 
 
-# ---- round 3 (#5728 M4): A0e's RNG before/after probes (same process) -----------------------------
+# ---- round 3 (#5728 M4): A0e's RNG before/after probes (same process) ---------------------
 def _rng_state():
     import random
 
@@ -435,7 +437,7 @@ def test_m4_torch_global_and_model_generator_unmoved_gate_only():
     assert torch.equal(g.get_state(), g0)
 
 
-# ---- round 3 (#5728 M5): the per-row advance check, and a raise in `_refit` never vanishes --------
+# ---- round 3 (#5728 M5): the per-row advance check; a raise in `_refit` never vanishes ----
 def _engine_with(refit_variant):
     X, y = stream(n=240)
     e = FakeEngine()
@@ -466,7 +468,7 @@ def test_m5_a_skipped_refit_after_a_passing_split_check_is_counted():
 
 def test_m5_a_legitimate_early_return_is_not_a_fault():
     e, log = _engine_with(lambda e, real: real())
-    e._buf_x, e._buf_y = e._buf_x[:4], e._buf_y[:4]  # too few rows: the instrument and _refit both skip
+    e._buf_x, e._buf_y = e._buf_x[:4], e._buf_y[:4]  # too few rows: both skip
     e._refit()
     assert log["faults"] == 0 and log["refit_raised"] == 0
 
@@ -504,9 +506,10 @@ def test_m3_post_i_is_s_i_zero_rows_are_bit_unchanged_and_all_zero_is_inert():
     assert inert and moved == 0.0
 
 
-# ---- round 3 (#5728 m6, m7) -----------------------------------------------------------------------
+# ---- round 3 (#5728 m6, m7) ----------------------------------------------------------------
 def test_m6_gradient_claim_keys_name_real_symbols_with_known_dispositions():
-    ok = {"LOCAL", "NOT_A_RULE", "DIRECT_SOLVE", "CONTROL", "APPROXIMATES_GRADIENT", "EXACT_GRADIENT"}
+    ok = {"LOCAL", "NOT_A_RULE", "DIRECT_SOLVE", "CONTROL"}
+    ok |= {"APPROXIMATES_GRADIENT", "EXACT_GRADIENT"}
     assert {"oja_step", "RandStep.__call__"} <= set(rs.GRADIENT_CLAIM)
     for key, (disposition, reason) in rs.GRADIENT_CLAIM.items():
         obj = rs
@@ -517,5 +520,5 @@ def test_m6_gradient_claim_keys_name_real_symbols_with_known_dispositions():
 
 
 def test_m7_survivor_pairs_a_fit_row_at_n_prev_is_new_not_inherited():
-    p, c = rs.survivor_pairs(3, [0, 3, 2], 3)  # fit rows 0..2 inherited; row 3 is the first new unit
+    p, c = rs.survivor_pairs(3, [0, 3, 2], 3)  # fit rows 0..2 inherited; row 3 is new
     assert list(p) == [0, 2] and list(c) == [0, 2]

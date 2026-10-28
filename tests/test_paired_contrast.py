@@ -644,7 +644,8 @@ def test_h_mc_keeps_the_exact_path_refusal_and_the_bar_refusal():
 # ---- (h2) round 3 (#5728 m1, m7): equal-magnitude samples and the p = 0 SE floor
 @pytest.mark.parametrize("d", ([0.01, -0.01, 0.01, 0.01], [0.01] * 6, [0.02, -0.02] * 4))
 def test_h_mc_agrees_with_exact_on_equal_magnitude_samples(d):
-    # every flip of an equal-|d| sample is decided by paired_t (zero variance reads 0.0), as exact does
+    # every flip of an equal-|d| sample is decided by paired_t (zero variance reads 0.0),
+    # as the exact path does
     for bar in BARS:
         exact = permutation_fpr(d, bar)
         fpr, se = pc.permutation_fpr_mc(d, bar, row="LS-R1", look=1)
