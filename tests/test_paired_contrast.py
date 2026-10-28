@@ -589,7 +589,8 @@ def test_g9_constructed_real_requests_refused_before_records_or_fake_approvals(p
     assert {"resource", "reset", "control", "retention"} <= set(report["unresolved_runtime"])
 
 
-# ---- (h) the seeded Monte-Carlo FPR past MITM_MAX_N (A0d): beside the exact path, never in place of it
+# ---- (h) the seeded Monte-Carlo FPR past MITM_MAX_N (A0d): beside the exact path, never in place
+# of it
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_h_mc_agrees_with_the_exact_fpr_within_3_se_at_n_le_40(seed):
     rng = random.Random(20261028 + seed)
@@ -609,8 +610,10 @@ def test_h_mc_se_is_the_binomial_se_and_at_most_half_a_thousandth_at_five_percen
 
 
 def test_h_mc_planted_shift_is_rejected_at_a_small_fpr_and_a_leaking_draw_reads_one(monkeypatch):
-    # the FPR of a sign-flip test is its level on THIS sample: a planted shift clears the bar AND the rate reads
-    # at or under alpha; a red mutant whose draws never flip (all +1) must read 1.0, so the count can say "hit"
+    # the FPR of a sign-flip test is its level on THIS sample: a planted shift clears the bar
+    # AND the rate reads
+    # at or under alpha; a red mutant whose draws never flip (all +1) must read 1.0, so the
+    # count can say "hit"
     rng = random.Random(7)
     shifted = [0.3 + rng.gauss(0, 0.05) for _ in range(60)]
     assert paired_t(shifted) > T_BAR
