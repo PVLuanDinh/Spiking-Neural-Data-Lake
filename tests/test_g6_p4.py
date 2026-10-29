@@ -263,6 +263,7 @@ def test_d21_the_learner_events_check_is_the_one_check_ruling_33_names():
         "state_digest": "ab" * 32,
     }
     ev = {"applied_mask_digest": prepared["mask_digest"], "sleep_id": SLEEP_ID, "tick": TICK}
+    assert learner_events.check_applied_mask is sma.check_applied_mask
     assert learner_events.check_applied_mask(ev, [prepared, commit]) is None
     assert learner_events.check_applied_mask(ev, [prepared]) == sma.APPLIED_UNCOMMITTED
 
