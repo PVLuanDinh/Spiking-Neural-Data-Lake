@@ -499,3 +499,30 @@ def test_a12_a_prepared_row_edited_after_prepare_is_refused_before_any_row_lands
     with pytest.raises(ValueError):
         sma.apply_transaction(ledger, net, prepared, verdicts_for(prepared), store=store)
     assert ledger.events() == [] and net.state() == ToyNet().state()
+
+
+def _flip(verdicts):
+    return [{**v, "verdict": "kept"} if v["unit_id"] == "u2" else v for v in verdicts]
+
+
+VERDICT_SETS = {
+    "wrong_side": _flip,
+    "missing_unit": lambda vs: vs[:2],
+    "extra_unit": lambda vs: [*vs, {**vs[0], "unit_id": "u9"}],
+    "no_unit_id": lambda vs: [*vs[:2], {k: v for k, v in vs[2].items() if k != "unit_id"}],
+    "empty": lambda vs: [],
+}
+
+
+@pytest.mark.parametrize("crash_at", [None, 2], ids=["no_crash", "crash_inside_2"])
+@pytest.mark.parametrize("shape", sorted(VERDICT_SETS))
+def test_a12_verdicts_must_cover_the_mask_each_on_its_side(tmp_path, shape, crash_at):
+    # panel-g6-a MAJOR-3, lens C MAJOR-3 + MINOR m3, enforcer MAJOR-4: A12 step 2 is EVERY domain
+    # unit's verdict; the unit set must equal kept + pruned and each verdict must match its side,
+    # refused before boundary 0 (so crash_at=2 never fires on an empty list)
+    net, store, ledger = fresh(tmp_path)
+    prepared = prepared_row()
+    verdicts = VERDICT_SETS[shape](verdicts_for(prepared))
+    with pytest.raises(ValueError):
+        sma.apply_transaction(ledger, net, prepared, verdicts, store=store, crash_at=crash_at)
+    assert ledger.events() == [] and net.state() == ToyNet().state()
