@@ -237,6 +237,21 @@ def restore_mask(rows, store):
     return restored, written
 
 
+# distinct-from: reservoir/recurrent_pool.py::check_r_b3_hosted_red -- a float-accumulation red on one witness,
+#   not a restored-state comparison. Site read.
+def check_restored(restored, reference):
+    """C18 (replaced): the COMPLETE restored state against the registered reference for its crash
+    boundary -- every state field (membership, labels, synapse families, weights digest) and the folded
+    verdicts, never a digest lookup alone. Returns the first differing field's refusal reason, or None."""
+    fields = sorted({*restored["state"], *reference["state"]})
+    for key in fields:
+        if restored["state"].get(key) != reference["state"].get(key):
+            return f"restored state {key} differs from the reference"
+    if restored["folded"] != reference["folded"]:
+        return "restored folded verdicts differ from the reference"
+    return None
+
+
 # distinct-from: growth/growth_loop.py::Ledger.record_sleep_save -- the row WRITER this calls;
 #   gates/unit_label_gate.py::check_saved -- the saved record's VALIDATOR, which reads no sleep rows. This
 #   decides WHICH verdicts become saved records; engine/brain.py::Brain._flush_growth flushes the grown
