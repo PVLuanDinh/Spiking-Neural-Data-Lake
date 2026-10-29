@@ -449,3 +449,17 @@ def test_fold_keeps_the_later_of_two_committed_nights_and_matches_both_fields(tm
     p2 = sma.prepare("s1-n4", 60, kept=["u1"], pruned=["u3"])
     sma.apply_transaction(ledger, net, p2, verdicts_of(p2), store=store)
     assert sma.fold_verdicts(ledger.events()) == {"u1": "kept", "u3": "pruned", "u2": "pruned"}
+
+
+def compact_digest(state):
+    return hashlib.sha256(
+        json.dumps(state, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+def test_restore_completing_from_the_checkpoint_pins_the_post_apply_state_digest(tmp_path):
+    # panel-g6-a red (f): a completion whose commit carries "none" (M6) or a pre-apply digest reds
+    prepared, store, ledger = crashed_run(tmp_path, 5)
+    _, written = sma.restore_mask(ledger.events(), store)
+    assert written[0]["state_digest"] == compact_digest(reference(post=True)["state"])
+    assert written[0]["state_digest"] == compact_digest(store["checkpoint"]["state"])
