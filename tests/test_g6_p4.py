@@ -105,7 +105,8 @@ def verdicts_for(prepared):
 def fresh(tmp_path):
     net = ToyNet()
     store = {"checkpoint": net.checkpoint()}  # pre-night: applied == "none"
-    ledger = Ledger(tmp_path / "lake.bin", VALUES)
+    # brain_lake.bin: the name the D20 reader mask_committed(home) opens (sleep_mask_apply.py:110)
+    ledger = Ledger(tmp_path / "brain_lake.bin", VALUES)
     return net, store, ledger
 
 
