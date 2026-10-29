@@ -355,7 +355,6 @@ def reference(post):
     return {"state": net.state(), "folded": folded}
 
 
-@RED
 @pytest.mark.parametrize("position", range(7), ids=BOUNDARIES)
 def test_c18_restored_state_equals_the_registered_reference_at_each_boundary(tmp_path, position):
     prepared, store, ledger = crashed_run(tmp_path, position)
@@ -367,7 +366,6 @@ def test_c18_restored_state_equals_the_registered_reference_at_each_boundary(tmp
     assert ("sleep_mask_commit" in kinds) == (position == 6)
 
 
-@RED
 @pytest.mark.parametrize("position", range(2, 5), ids=BOUNDARIES[2:5])
 def test_c18_a_planted_restore_that_folds_uncommitted_verdicts_reds(tmp_path, position):
     prepared, store, ledger = crashed_run(tmp_path, position)
