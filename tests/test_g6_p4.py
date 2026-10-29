@@ -376,3 +376,26 @@ def test_c18_a_planted_restore_that_folds_uncommitted_verdicts_reds(tmp_path, po
         "folded": {r["unit_id"]: r["verdict"] for r in verdict_rows},
     }
     assert sma.check_restored(planted, reference(post=False)) is not None
+
+
+LAKE_AT = (
+    [],
+    ["sleep_mask_prepared"],
+    ["sleep_mask_prepared", "sleep_verdict"],
+    ["sleep_mask_prepared"] + ["sleep_verdict"] * 3,
+    ["sleep_mask_prepared"] + ["sleep_verdict"] * 3,
+    ["sleep_mask_prepared"] + ["sleep_verdict"] * 3,
+    ["sleep_mask_prepared"] + ["sleep_verdict"] * 3 + ["sleep_mask_commit"],
+)
+
+
+@pytest.mark.parametrize("position", range(7), ids=BOUNDARIES)
+def test_c18_each_boundary_leaves_its_exact_lake_and_restore_writes_only_after_4(
+    tmp_path, position
+):
+    # panel-g6-a red (a)+(b): a boundary placed one step early or late changes the lake's kinds,
+    # and a restore that completes a mask nothing checkpointed writes a row before boundary 5
+    prepared, store, ledger = crashed_run(tmp_path, position)
+    assert [r["kind"] for r in ledger.events()] == LAKE_AT[position]
+    _, written = sma.restore_mask(ledger.events(), store)
+    assert [r["kind"] for r in written] == (["sleep_mask_commit"] if position == 5 else [])
