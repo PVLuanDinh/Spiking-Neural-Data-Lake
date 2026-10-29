@@ -594,3 +594,14 @@ def test_a_checkpoint_holding_the_mask_wins_over_a_sentinel_event(tmp_path):
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]
     assert written[0]["state_digest"] == compact_digest(reference(post=True)["state"])
     assert result == reference(post=True)
+
+
+def test_an_event_naming_the_mask_wins_over_a_checkpoint_naming_another(tmp_path):
+    # lens C PARTIAL 4: the event is later than the checkpoint (D21), so a checkpoint-first restore
+    # that trusts any non-sentinel checkpoint digest reds here
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    store["checkpoint"] = {**store["checkpoint"], "applied_mask_digest": "f" * 64}
+    event = sleep_event(prepared, prepared["mask_digest"])
+    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+    assert [r["kind"] for r in written] == ["sleep_mask_commit"]
+    assert result == reference(post=True)
