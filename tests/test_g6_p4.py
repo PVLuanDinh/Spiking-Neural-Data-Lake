@@ -399,3 +399,23 @@ def test_c18_each_boundary_leaves_its_exact_lake_and_restore_writes_only_after_4
     assert [r["kind"] for r in ledger.events()] == LAKE_AT[position]
     _, written = sma.restore_mask(ledger.events(), store)
     assert [r["kind"] for r in written] == (["sleep_mask_commit"] if position == 5 else [])
+
+
+STATE_PLANTS = {
+    "members": lambda s: {**s, "members": sorted({*s["members"], "u4"})},
+    "labels": lambda s: {**s, "labels": {**s["labels"], "u1": "Z"}},
+    "return_family": lambda s: {**s, "synapses": [*s["synapses"], ["return", "2", "0", 1]]},
+    "weights": lambda s: {**s, "weights_digest": "0" * 64},
+}
+
+
+@pytest.mark.parametrize("field", sorted(STATE_PLANTS))
+@pytest.mark.parametrize("post", [False, True])
+def test_c18_a_planted_restore_with_the_right_fold_but_one_state_field_wrong_reds(field, post):
+    # panel-g6-a red (c), lens C PARTIAL 1: a check_restored that compares the fold alone passes
+    # every other C18 test; each named state field (membership, labels, a return-family synapse,
+    # the weights digest) moved alone must red
+    ref = reference(post=post)
+    planted = {"state": STATE_PLANTS[field](ref["state"]), "folded": dict(ref["folded"])}
+    assert planted["state"] != ref["state"]
+    assert sma.check_restored(planted, ref) is not None
