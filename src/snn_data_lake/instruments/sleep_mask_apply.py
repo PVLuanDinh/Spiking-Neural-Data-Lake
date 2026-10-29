@@ -183,18 +183,36 @@ def fold_verdicts(rows):
     return folded
 
 
-def _applied_digest(rows, prepared, store):
-    """The applied_mask_digest restore resolves a commit-less prepared row by: the restored checkpoint's."""
-    return str(store["checkpoint"].get("applied_mask_digest", SENTINEL))
+def _applied_digest(rows, prepared, checkpoint):
+    """D21: the applied_mask_digest restore resolves a commit-less prepared row by -- the latest `sleep`
+    progress event at the row's (sleep_id, tick), else the restored checkpoint's. An event naming a
+    digest that is neither the sentinel nor the prepared row's is refused visibly, never rolled back."""
+    events = [
+        e
+        for e in rows
+        if e.get("kind") == "sleep"
+        and str(e.get("sleep_id")) == str(prepared["sleep_id"])
+        and int(e.get("tick")) == int(prepared["tick"])
+    ]
+    if not events:
+        return str(checkpoint.get("applied_mask_digest", SENTINEL))
+    applied = str(events[-1].get("applied_mask_digest", SENTINEL))
+    if applied not in (SENTINEL, prepared["mask_digest"]):
+        raise ValueError(
+            f"sleep event at ({prepared['sleep_id']}, {prepared['tick']}) claims mask {applied}, "
+            f"prepared {prepared['mask_digest']}"
+        )
+    return applied
 
 
 def restore_mask(rows, store):
-    """A12's restore rule over the lake rows and the restored checkpoint; returns
+    """A12's restore rule (D21-amended) over the lake rows and the restored checkpoint; returns
     ({"state", "folded"}, rows to write). A prepared mask WITH a commit is applied state. One WITHOUT a
     commit is COMPLETED when the applied digest equals its own (its missing commit row is returned to
     write; a second restore over the written row returns none), else ROLLED BACK: nothing is written,
-    no row is deleted (P4b), and its verdicts stay out of the fold. The active state is the
-    checkpoint's either way: a rolled-back mask was never checkpointed."""
+    no row is deleted (P4b), and its verdicts stay out of the fold. The returned state is the
+    checkpoint's: a rolled-back mask was never checkpointed, and a completion only a progress event
+    proves (D21) still owes R2's redo of the tick before that state is post-apply."""
     checkpoint = store["checkpoint"]
     written = []
     for r in rows:
@@ -202,13 +220,17 @@ def restore_mask(rows, store):
             rows, r["sleep_id"], r["mask_digest"]
         ):
             continue
-        if _applied_digest(rows, r, store) == r["mask_digest"]:
+        applied = _applied_digest(rows, r, checkpoint)
+        if applied == r["mask_digest"]:
+            # a completion the progress event proves but the checkpoint predates: R2's redo re-applies the
+            # mask from this row, so the post-apply state digest is the redo's to supply (OWED, REPORT.md)
+            checkpointed = str(checkpoint.get("applied_mask_digest", SENTINEL)) == applied
             written.append(
                 {
                     "kind": "sleep_mask_commit",
                     "sleep_id": r["sleep_id"],
                     "mask_digest": r["mask_digest"],
-                    "state_digest": state_digest(checkpoint["state"]),
+                    "state_digest": state_digest(checkpoint["state"]) if checkpointed else SENTINEL,
                 }
             )
     restored = {"state": checkpoint["state"], "folded": fold_verdicts([*rows, *written])}
