@@ -620,3 +620,12 @@ def test_a_committed_sibling_mask_at_the_same_key_rolls_the_other_back_never_rai
     result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
     assert written == []
     assert result == {"state": net.state(), "folded": {"u1": "kept", "u2": "kept", "u3": "pruned"}}
+
+
+def test_an_event_at_another_tick_does_not_resolve_the_mask(tmp_path):
+    # ruling #6977 O3 keying (D21 item 2's redo key): a later tick's event cannot complete this
+    # tick's mask; a restore keyed on sleep_id alone completes it here
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    event = {**sleep_event(prepared, prepared["mask_digest"]), "tick": str(TICK + 1)}
+    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+    assert written == [] and result == reference(post=False)
