@@ -419,3 +419,33 @@ def test_c18_a_planted_restore_with_the_right_fold_but_one_state_field_wrong_red
     planted = {"state": STATE_PLANTS[field](ref["state"]), "folded": dict(ref["folded"])}
     assert planted["state"] != ref["state"]
     assert sma.check_restored(planted, ref) is not None
+
+
+def verdicts_of(prepared):
+    """One verdict per unit of the mask, each matching its side (A12 step 2)."""
+    return [
+        {
+            "kind": "sleep_verdict",
+            "sleep_id": prepared["sleep_id"],
+            "unit_id": u,
+            "verdict": side,
+            "mask_digest": prepared["mask_digest"],
+        }
+        for side in ("kept", "pruned")
+        for u in prepared[side]
+    ]
+
+
+def test_fold_keeps_the_later_of_two_committed_nights_and_matches_both_fields(tmp_path):
+    # panel-g6-a red (d): a fold keeping the FIRST committed verdict (M2) reds on u3; a fold that
+    # counts a verdict committed when any commit carries its sleep_id (M3) reds on u1
+    net, store, ledger = fresh(tmp_path)
+    p1 = prepared_row()
+    sma.apply_transaction(ledger, net, p1, verdicts_of(p1), store=store)
+    sibling = sma.prepare(SLEEP_ID, TICK + 1, kept=["u3"], pruned=["u1"])
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(ledger, net, sibling, verdicts_of(sibling), store=store, crash_at=3)
+    assert sma.fold_verdicts(ledger.events()) == {"u1": "kept", "u3": "kept", "u2": "pruned"}
+    p2 = sma.prepare("s1-n4", 60, kept=["u1"], pruned=["u3"])
+    sma.apply_transaction(ledger, net, p2, verdicts_of(p2), store=store)
+    assert sma.fold_verdicts(ledger.events()) == {"u1": "kept", "u3": "pruned", "u2": "pruned"}
