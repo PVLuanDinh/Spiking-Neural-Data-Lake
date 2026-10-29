@@ -175,6 +175,8 @@ def test_restore_prepared_with_commit_is_applied_state_and_writes_nothing(tmp_pa
     result, written = sma.restore_mask(before, store)
     assert written == [] and ledger.events() == before
     assert result["state"] == net.state()
+    # lens C PARTIAL 3: a restore that drops or re-derives the committed fold reds here
+    assert result["folded"] == reference(post=True)["folded"]
 
 
 def test_restore_prepared_without_commit_and_matching_checkpoint_completes_idempotently(tmp_path):
