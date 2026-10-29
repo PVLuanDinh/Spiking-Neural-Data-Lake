@@ -582,3 +582,15 @@ def test_the_latest_progress_event_at_the_key_decides(tmp_path, last):
     result, written = sma.restore_mask(ledger.events(), store, events=events, redo=redo)
     assert len(written) == (1 if last == "mask" else 0)
     assert result == reference(post=last == "mask")
+
+
+def test_a_checkpoint_holding_the_mask_wins_over_a_sentinel_event(tmp_path):
+    # enforcer MAJOR-2, lens C PARTIAL 4: R2 emits "none" on every learner-affecting sleep tick; at
+    # crash 5 the checkpoint already holds the post-mask state, so a "none" event must not roll the
+    # mask back under a post-mask state (no redo is needed: the checkpoint is post-apply)
+    prepared, store, ledger = crashed_run(tmp_path, 5)
+    event = sleep_event(prepared, sma.SENTINEL)
+    result, written = sma.restore_mask(ledger.events(), store, events=[event])
+    assert [r["kind"] for r in written] == ["sleep_mask_commit"]
+    assert written[0]["state_digest"] == compact_digest(reference(post=True)["state"])
+    assert result == reference(post=True)
