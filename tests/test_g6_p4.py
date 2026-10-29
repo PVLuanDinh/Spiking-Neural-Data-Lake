@@ -167,7 +167,6 @@ def crashed_run(tmp_path, position):
     return prepared, store, ledger
 
 
-@RED
 def test_restore_prepared_with_commit_is_applied_state_and_writes_nothing(tmp_path):
     net, store, ledger = fresh(tmp_path)
     prepared = prepared_row()
@@ -178,7 +177,6 @@ def test_restore_prepared_with_commit_is_applied_state_and_writes_nothing(tmp_pa
     assert result["state"] == net.state()
 
 
-@RED
 def test_restore_prepared_without_commit_and_matching_checkpoint_completes_idempotently(tmp_path):
     prepared, store, ledger = crashed_run(
         tmp_path, 5
@@ -196,7 +194,6 @@ def test_restore_prepared_without_commit_and_matching_checkpoint_completes_idemp
     assert written_again == [] and again == result  # idempotent: the second restore writes nothing
 
 
-@RED
 def test_restore_prepared_without_commit_and_other_checkpoint_rolls_back_keeping_every_row(
     tmp_path,
 ):
@@ -212,7 +209,6 @@ def test_restore_prepared_without_commit_and_other_checkpoint_rolls_back_keeping
     assert [r["kind"] for r in rows if r["kind"] == "sleep_mask_prepared"]
 
 
-@RED
 def test_fold_is_the_latest_committed_verdict_per_unit_an_uncommitted_one_changes_nothing(tmp_path):
     net, store, ledger = fresh(tmp_path)
     p1 = prepared_row()
