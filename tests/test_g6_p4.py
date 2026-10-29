@@ -143,3 +143,90 @@ def test_a12_a_verdict_without_the_prepared_digest_is_refused_before_any_row_lan
     with pytest.raises(ValueError):
         sma.apply_transaction(ledger, net, prepared, bad, store=store)
     assert ledger.events() == [] and net.state() == ToyNet().state()
+
+
+# ------------------------------------------------------------
+# group 2: A12 restore rule -- prepared WITH commit = applied; WITHOUT commit is resolved by the
+# restored checkpoint's applied_mask_digest: equal -> COMPLETED (commit written, idempotent),
+# else ROLLED BACK (rows stay in the lake, never deleted, P4b; folded as `uncommitted`).
+# ------------------------------------------------------------
+def crashed_run(tmp_path, position):
+    net, store, ledger = fresh(tmp_path)
+    prepared = prepared_row()
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(
+            ledger, net, prepared, verdicts_for(prepared), store=store, crash_at=position
+        )
+    return prepared, store, ledger
+
+
+@RED
+def test_restore_prepared_with_commit_is_applied_state_and_writes_nothing(tmp_path):
+    net, store, ledger = fresh(tmp_path)
+    prepared = prepared_row()
+    sma.apply_transaction(ledger, net, prepared, verdicts_for(prepared), store=store)
+    before = ledger.events()
+    result, written = sma.restore_mask(before, store)
+    assert written == [] and ledger.events() == before
+    assert result["state"] == net.state()
+
+
+@RED
+def test_restore_prepared_without_commit_and_matching_checkpoint_completes_idempotently(tmp_path):
+    prepared, store, ledger = crashed_run(
+        tmp_path, 5
+    )  # between 4 and 5: checkpoint holds the digest
+    assert store["checkpoint"]["applied_mask_digest"] == prepared["mask_digest"]
+    result, written = sma.restore_mask(ledger.events(), store)
+    assert [r["kind"] for r in written] == ["sleep_mask_commit"]
+    assert (
+        written[0]["sleep_id"] == SLEEP_ID and written[0]["mask_digest"] == prepared["mask_digest"]
+    )
+    assert result["state"] == store["checkpoint"]["state"]
+    for row in written:
+        ledger.record_event(row)
+    again, written_again = sma.restore_mask(ledger.events(), store)
+    assert written_again == [] and again == result  # idempotent: the second restore writes nothing
+
+
+@RED
+def test_restore_prepared_without_commit_and_other_checkpoint_rolls_back_keeping_every_row(
+    tmp_path,
+):
+    prepared, store, ledger = crashed_run(tmp_path, 4)  # between 3 and 4: applied in memory only
+    rows = ledger.events()
+    assert store["checkpoint"]["applied_mask_digest"] == sma.SENTINEL
+    result, written = sma.restore_mask(rows, store)
+    assert written == []  # no commit row is invented for a rolled-back mask
+    assert (
+        result["state"] == ToyNet().state()
+    )  # the active network is the checkpoint's pre-mask state
+    assert ledger.events() == rows  # prepared row and its verdict rows stay in the lake (P4b)
+    assert [r["kind"] for r in rows if r["kind"] == "sleep_mask_prepared"]
+
+
+@RED
+def test_fold_is_the_latest_committed_verdict_per_unit_an_uncommitted_one_changes_nothing(tmp_path):
+    net, store, ledger = fresh(tmp_path)
+    p1 = prepared_row()
+    sma.apply_transaction(ledger, net, p1, verdicts_for(p1), store=store)
+    # a later night prepares a different mask and writes verdicts, then crashes before step 3
+    p2 = sma.prepare(SLEEP_ID + "b", 50, kept=["u1"], pruned=["u3"])
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(
+            ledger,
+            net,
+            p2,
+            [
+                {
+                    "kind": "sleep_verdict",
+                    "sleep_id": SLEEP_ID + "b",
+                    "unit_id": "u3",
+                    "verdict": "pruned",
+                    "mask_digest": p2["mask_digest"],
+                }
+            ],
+            store=store,
+            crash_at=3,
+        )
+    assert sma.fold_verdicts(ledger.events()) == {"u1": "kept", "u3": "kept", "u2": "pruned"}
