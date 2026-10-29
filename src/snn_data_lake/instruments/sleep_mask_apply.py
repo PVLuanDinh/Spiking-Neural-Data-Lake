@@ -157,12 +157,27 @@ def apply_transaction(ledger, net, prepared, verdicts, *, store, crash_at=None):
     return commit
 
 
-def _committed_digests(rows, sleep_id):
+# distinct-from: growth/capacity_certificate.py -- lift_keys builds synapse/rank pairs; growth/h01_ingest.py
+#   (propagation), growth/arealization.py (wiring census), instruments/sleep_pressure.py (learner rows),
+#   substrate/learner_events.py (the sleep event's digest keys): none reads commit rows or a (sleep_id,
+#   tick) key. Both helpers replace inline copies in THIS file. Sites read.
+def _commits(rows):
+    """Every committed (sleep_id, mask_digest) pair, as strings: the ONE pass over commit rows."""
     return {
-        str(r["mask_digest"])
+        (str(r.get("sleep_id")), str(r["mask_digest"]))
         for r in rows
-        if r.get("kind") == "sleep_mask_commit" and str(r.get("sleep_id")) == str(sleep_id)
+        if r.get("kind") == "sleep_mask_commit"
     }
+
+
+def _committed_digests(rows, sleep_id):
+    return {d for s, d in _commits(rows) if s == str(sleep_id)}
+
+
+def _at_key(row, sleep_id, tick):
+    """True when `row` sits at (sleep_id, tick): the redo key D21 item 2 names, with int tick coercion
+    (R2's event carries the tick as a string)."""
+    return str(row.get("sleep_id")) == str(sleep_id) and int(row.get("tick")) == int(tick)
 
 
 def mask_committed(rows_or_home, sleep_id, mask_digest) -> bool:
@@ -194,57 +209,76 @@ def fold_verdicts(rows):
     return folded
 
 
-def _applied_digest(rows, prepared, checkpoint):
-    """D21: the applied_mask_digest restore resolves a commit-less prepared row by -- the latest `sleep`
-    progress event at the row's (sleep_id, tick), else the restored checkpoint's. An event naming a
-    digest that is neither the sentinel nor the prepared row's is refused visibly, never rolled back."""
-    events = [
-        e
-        for e in rows
-        if e.get("kind") == "sleep"
-        and str(e.get("sleep_id")) == str(prepared["sleep_id"])
-        and int(e.get("tick")) == int(prepared["tick"])
-    ]
-    if not events:
-        return str(checkpoint.get("applied_mask_digest", SENTINEL))
-    applied = str(events[-1].get("applied_mask_digest", SENTINEL))
-    if applied not in (SENTINEL, prepared["mask_digest"]):
-        raise ValueError(
-            f"sleep event at ({prepared['sleep_id']}, {prepared['tick']}) claims mask {applied}, "
-            f"prepared {prepared['mask_digest']}"
-        )
-    return applied
+# distinct-from: growth/learning_progress.py -- GoalStore.append_event writes a row, resolves nothing;
+#   sleep/structural_rewiring.py (topology pass), growth/growth_stop.py (feed cursor),
+#   instruments/memory_diagnostic.py and instruments/world_red_probe.py (row statistics): none resolves a
+#   commit-less mask. This replaces this file's own _applied_digest. Sites read.
+def _resolve(prepared, events, checkpoint, commits):
+    """D21 + ruling #6977 O3: how restore resolves a commit-less prepared row -- "event" (the LATEST
+    progress event at its (sleep_id, tick) names it), "checkpoint" (the checkpoint names it and the
+    event, if any, says the sentinel), or "rolled_back" (the sentinel, no event, or a mask COMMITTED at
+    that key). An event naming any other digest is refused visibly, never rolled back."""
+    own = str(prepared["mask_digest"])
+    at_key = [e for e in events if _at_key(e, prepared["sleep_id"], prepared["tick"])]
+    event = str(at_key[-1].get("applied_mask_digest", SENTINEL)) if at_key else SENTINEL
+    if event == own:
+        return "event"
+    if event == SENTINEL:
+        checkpointed = str(checkpoint.get("applied_mask_digest", SENTINEL)) == own
+        return "checkpoint" if checkpointed else "rolled_back"
+    if (str(prepared["sleep_id"]), event) in commits:
+        return "rolled_back"
+    raise ValueError(
+        f"sleep event at ({prepared['sleep_id']}, {prepared['tick']}) claims mask {event}, "
+        f"prepared {own}"
+    )
 
 
-def restore_mask(rows, store):
-    """A12's restore rule (D21-amended) over the lake rows and the restored checkpoint; returns
-    ({"state", "folded"}, rows to write). A prepared mask WITH a commit is applied state. One WITHOUT a
-    commit is COMPLETED when the applied digest equals its own (its missing commit row is returned to
-    write; a second restore over the written row returns none), else ROLLED BACK: nothing is written,
-    no row is deleted (P4b), and its verdicts stay out of the fold. The returned state is the
-    checkpoint's: a rolled-back mask was never checkpointed, and a completion only a progress event
-    proves (D21) still owes R2's redo of the tick before that state is post-apply."""
+def restore_mask(rows, store, *, events=(), redo=None):
+    """A12's restore rule (D21-amended, ruling #6977) over G6's lake rows, R2's `sleep` progress
+    `events` (their OWN argument: a `sleep` row inside `rows` is never read) and the restored checkpoint;
+    returns ({"state", "folded"[, "pending_redo"]}, rows to write). A prepared mask WITH a commit is
+    applied state. One WITHOUT a commit resolves (`_resolve`) to:
+      - checkpoint: the checkpoint is post-apply, so its state digest goes on the returned commit row;
+      - event: the event proves the apply the checkpoint predates. `redo(prepared, state)` (R2's redo)
+        returns the post-apply state, whose digest goes on the commit row. With no hook nothing is
+        written: the row is listed under "pending_redo" and its verdicts stay out of the fold;
+      - rolled back: nothing is written, no row is deleted (P4b), its verdicts stay out of the fold.
+    A second restore over the written rows writes none. A checkpoint without "state" (R2's r2.v1
+    carries none) is refused by name."""
     checkpoint = store["checkpoint"]
-    written = []
+    if "state" not in checkpoint:
+        raise ValueError(
+            "restore_mask needs the checkpoint's 'state'; this checkpoint carries none "
+            f"(keys {sorted(checkpoint)}: R2's r2.v1 shape, OWED to D21/O1)"
+        )
+    state = checkpoint["state"]
+    commits = _commits(rows)
+    written, pending = [], []
     for r in rows:
-        if r.get("kind") != "sleep_mask_prepared" or mask_committed(
-            rows, r["sleep_id"], r["mask_digest"]
-        ):
+        key = (str(r.get("sleep_id")), str(r.get("mask_digest")))
+        if r.get("kind") != "sleep_mask_prepared" or key in commits:
             continue
-        applied = _applied_digest(rows, r, checkpoint)
-        if applied == r["mask_digest"]:
-            # a completion the progress event proves but the checkpoint predates: R2's redo re-applies the
-            # mask from this row, so the post-apply state digest is the redo's to supply (OWED, REPORT.md)
-            checkpointed = str(checkpoint.get("applied_mask_digest", SENTINEL)) == applied
-            written.append(
-                {
-                    "kind": "sleep_mask_commit",
-                    "sleep_id": r["sleep_id"],
-                    "mask_digest": r["mask_digest"],
-                    "state_digest": state_digest(checkpoint["state"]) if checkpointed else SENTINEL,
-                }
-            )
-    restored = {"state": checkpoint["state"], "folded": fold_verdicts([*rows, *written])}
+        how = _resolve(r, events, checkpoint, commits)
+        if how == "rolled_back":
+            continue
+        if how == "event":
+            if redo is None:
+                pending.append(r)
+                continue
+            state = redo(r, state)
+        written.append(
+            {
+                "kind": "sleep_mask_commit",
+                "sleep_id": r["sleep_id"],
+                "mask_digest": r["mask_digest"],
+                "state_digest": state_digest(state),
+            }
+        )
+        commits.add(key)
+    restored = {"state": state, "folded": fold_verdicts([*rows, *written])}
+    if pending:
+        restored["pending_redo"] = pending
     return restored, written
 
 
