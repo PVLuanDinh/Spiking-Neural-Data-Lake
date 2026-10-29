@@ -237,6 +237,49 @@ def restore_mask(rows, store):
     return restored, written
 
 
+# distinct-from: growth/growth_loop.py::Ledger.record_sleep_save -- the row WRITER this calls;
+#   gates/unit_label_gate.py::check_saved -- the saved record's VALIDATOR, which reads no sleep rows. This
+#   decides WHICH verdicts become saved records; engine/brain.py::Brain._flush_growth flushes the grown
+#   substrate, not verdicts. Sites read.
+def save_unit_records(ledger):
+    """D20's saved-record orchestration: one `sleep_save` row {unit_id, sleep_id, mask_digest, verdict} per
+    COMMITTED verdict, through `Ledger.record_sleep_save`; a verdict of an uncommitted mask saves nothing,
+    and a (unit_id, sleep_id, mask_digest) already saved is not written again. Returns the rows written."""
+    rows = ledger.events()
+    saved = {
+        (r.get("unit_id"), r.get("sleep_id"), r.get("mask_digest"))
+        for r in rows
+        if r.get("kind") == "sleep_save"
+    }
+    written = []
+    for r in rows:
+        key = (r.get("unit_id"), r.get("sleep_id"), r.get("mask_digest"))
+        if r.get("kind") != "sleep_verdict" or key in saved:
+            continue
+        if not mask_committed(rows, r["sleep_id"], r["mask_digest"]):
+            continue
+        payload = {
+            "unit_id": r["unit_id"],
+            "sleep_id": r["sleep_id"],
+            "mask_digest": r["mask_digest"],
+            "verdict": r["verdict"],
+        }
+        ledger.record_sleep_save(payload)
+        saved.add(key)
+        written.append({"kind": "sleep_save", **payload})
+    return written
+
+
+def saved_record_resolver(home):
+    """D20: the `resolve_committed(sleep_id, mask_digest) -> bool` G7's `check_saved` calls, reading the
+    lake at `home` through `mask_committed` (the ONE reader of sleep rows for "committed") on every call."""
+
+    def resolve_committed(sleep_id, mask_digest):
+        return mask_committed(home, sleep_id, mask_digest)
+
+    return resolve_committed
+
+
 def expected_mask(rows, sleep_id, tick):
     """A12 step 4's value: the `applied_mask_digest` the sleep event at (sleep_id, tick) must carry --
     the digest of the mask committed for that tick, or the SENTINEL when nothing was committed for it
