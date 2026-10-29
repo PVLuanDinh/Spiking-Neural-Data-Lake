@@ -15,6 +15,7 @@ Proposed surface (all absent at c4c10b28):
   sma.apply_transaction(ledger, net, prepared, verdicts, *, store, crash_at=None) -> commit row
       runs A12 steps 1-5 in order; `crash_at` = 0..6 raises sma.InjectedCrash at C18's boundary i
   sma.restore_mask(rows, store) -> (state, written_rows): the restore rule over lake + checkpoint
+  sma.check_restored(restored, reference) -> refusal reason or None (complete-state equality)
   sma.fold_verdicts(rows) -> {unit_id: verdict}: latest COMMITTED verdict per unit
   sma.saved_record_resolver(home) -> resolve_committed(sleep_id, mask_digest) for check_saved
   sma.save_unit_records(ledger, ...) -> saved-record orchestration (verdicts -> record_sleep_save)
@@ -341,3 +342,43 @@ def test_the_resolver_check_saved_calls_follows_the_lake(tmp_path, committed):
             )
     resolve = sma.saved_record_resolver(tmp_path)
     assert resolve(SLEEP_ID, prepared["mask_digest"]) is committed
+
+
+# ------------------------------------------------------------
+# group 5: C18 (replaced) -- a crash at each of the seven boundaries; the COMPLETE restored state
+# (membership, labels, feed/readout/return synapses, folded verdicts, weights digest) equals the
+# registered reference: pre-mask for boundaries 0-4, post-mask for 5-6. A planted restore that folds
+# uncommitted verdicts must red.
+# ------------------------------------------------------------
+def reference(post):
+    net = ToyNet()
+    folded = {}
+    if post:
+        net.apply_mask(prepared_row())
+        folded = {v["unit_id"]: v["verdict"] for v in verdicts_for(prepared_row())}
+    return {"state": net.state(), "folded": folded}
+
+
+@RED
+@pytest.mark.parametrize("position", range(7), ids=BOUNDARIES)
+def test_c18_restored_state_equals_the_registered_reference_at_each_boundary(tmp_path, position):
+    prepared, store, ledger = crashed_run(tmp_path, position)
+    restored, written = sma.restore_mask(ledger.events(), store)
+    assert restored == reference(post=position >= 5)
+    assert sma.check_restored(restored, reference(post=position >= 5)) is None
+    # a restore never deletes; only a crash after step 5 left a commit row in the lake
+    kinds = [r["kind"] for r in ledger.events()]
+    assert ("sleep_mask_commit" in kinds) == (position == 6)
+
+
+@RED
+@pytest.mark.parametrize("position", range(2, 5), ids=BOUNDARIES[2:5])
+def test_c18_a_planted_restore_that_folds_uncommitted_verdicts_reds(tmp_path, position):
+    prepared, store, ledger = crashed_run(tmp_path, position)
+    verdict_rows = [r for r in ledger.events() if r["kind"] == "sleep_verdict"]
+    assert verdict_rows  # boundary 2 onward wrote at least one verdict row before the crash
+    planted = {
+        "state": ToyNet().state(),
+        "folded": {r["unit_id"]: r["verdict"] for r in verdict_rows},
+    }
+    assert sma.check_restored(planted, reference(post=False)) is not None
