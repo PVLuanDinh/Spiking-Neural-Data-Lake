@@ -475,3 +475,17 @@ def test_the_resolver_built_before_the_apply_reads_the_lake_on_every_call(tmp_pa
     assert resolve(SLEEP_ID, prepared["mask_digest"]) is False
     sma.apply_transaction(ledger, net, prepared, verdicts_for(prepared), store=store)
     assert resolve(SLEEP_ID, prepared["mask_digest"]) is True
+
+
+@pytest.mark.parametrize(
+    "bad", [{"mask_digest": "0" * 64}, {"sleep_id": SLEEP_ID + "x"}], ids=["digest", "sleep_id"]
+)
+def test_a12_a_verdict_naming_another_mask_or_night_is_refused_before_any_row_lands(tmp_path, bad):
+    # lens C PARTIAL 5: the refusal must read the VALUES, not only the key's presence
+    net, store, ledger = fresh(tmp_path)
+    prepared = prepared_row()
+    verdicts = verdicts_for(prepared)
+    verdicts[1] = {**verdicts[1], **bad}
+    with pytest.raises(ValueError):
+        sma.apply_transaction(ledger, net, prepared, verdicts, store=store)
+    assert ledger.events() == [] and net.state() == ToyNet().state()
