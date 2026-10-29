@@ -463,3 +463,13 @@ def test_restore_completing_from_the_checkpoint_pins_the_post_apply_state_digest
     _, written = sma.restore_mask(ledger.events(), store)
     assert written[0]["state_digest"] == compact_digest(reference(post=True)["state"])
     assert written[0]["state_digest"] == compact_digest(store["checkpoint"]["state"])
+
+
+def test_the_resolver_built_before_the_apply_reads_the_lake_on_every_call(tmp_path):
+    # panel-g6-a red (g): a resolver that snapshots the lake when built (M5) stays False
+    net, store, ledger = fresh(tmp_path)
+    prepared = prepared_row()
+    resolve = sma.saved_record_resolver(tmp_path)
+    assert resolve(SLEEP_ID, prepared["mask_digest"]) is False
+    sma.apply_transaction(ledger, net, prepared, verdicts_for(prepared), store=store)
+    assert resolve(SLEEP_ID, prepared["mask_digest"]) is True
