@@ -230,3 +230,59 @@ def test_fold_is_the_latest_committed_verdict_per_unit_an_uncommitted_one_change
             crash_at=3,
         )
     assert sma.fold_verdicts(ledger.events()) == {"u1": "kept", "u3": "kept", "u2": "pruned"}
+
+
+# ------------------------------------------------------------
+# group 3: D21 -- R2's `sleep` progress event records applied_mask_digest (mid-night applies); the
+# r2.v1 checkpoint carries the same field; restore reads the interrupted night's latest progress
+# event, else the checkpoint; a mismatch against the prepared digest is refused visibly.
+# Building this changes R2's registered sleep event (engine/brain.py:6070 emits "none";
+# interaction_learning.py:915 refuses a non-"none" slot): the build waits for an arc amending R2.
+# ------------------------------------------------------------
+def sleep_event(prepared, digest):
+    return {
+        "kind": "sleep",
+        "sleep_id": prepared["sleep_id"],
+        "tick": str(prepared["tick"]),
+        "applied_mask_digest": digest,
+    }
+
+
+@RED
+def test_d21_the_learner_events_check_is_the_one_check_ruling_33_names():
+    from snn_data_lake.substrate import learner_events
+
+    prepared = prepared_row()
+    commit = {
+        "kind": "sleep_mask_commit",
+        "sleep_id": SLEEP_ID,
+        "mask_digest": prepared["mask_digest"],
+        "state_digest": "ab" * 32,
+    }
+    ev = {"applied_mask_digest": prepared["mask_digest"], "sleep_id": SLEEP_ID, "tick": TICK}
+    assert learner_events.check_applied_mask(ev, [prepared, commit]) is None
+    assert learner_events.check_applied_mask(ev, [prepared]) == sma.APPLIED_UNCOMMITTED
+
+
+@RED
+def test_d21_restore_reads_the_interrupted_nights_latest_progress_event_before_the_checkpoint(
+    tmp_path,
+):
+    prepared, store, ledger = crashed_run(tmp_path, 4)  # checkpoint still says none
+    ledger.record_event(
+        sleep_event(prepared, prepared["mask_digest"])
+    )  # the progress event proves it
+    result, written = sma.restore_mask(ledger.events(), store)
+    assert [r["kind"] for r in written] == ["sleep_mask_commit"]  # COMPLETED via the event
+
+
+@RED
+def test_d21_a_progress_event_digest_that_differs_from_the_prepared_row_is_refused_visibly(
+    tmp_path,
+):
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    ledger.record_event(sleep_event(prepared, "0" * 64))
+    rows = ledger.events()
+    with pytest.raises(ValueError):
+        sma.restore_mask(rows, store)
+    assert ledger.events() == rows  # refused, nothing written
