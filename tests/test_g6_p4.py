@@ -546,3 +546,16 @@ def test_restore_refuses_a_checkpoint_without_state_by_name_not_keyerror(tmp_pat
     store = {"checkpoint": {"schema": "r2.v1", "tree": {}}}
     with pytest.raises(ValueError, match="state"):
         sma.restore_mask(ledger.events(), store)
+
+
+def test_an_event_only_completion_without_a_redo_hook_is_pending_and_writes_nothing(tmp_path):
+    # BLOCK (#6943 BLOCK-2, #6946 BLOCK-1, enforcer MAJOR-1), ruling #6977: crash 4 plus a progress
+    # event naming the mask, and no redo hook: no permanent commit (never state_digest "none"), the
+    # result says pending_redo, and the mask's verdicts stay out of the fold and the saved records
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    event = sleep_event(prepared, prepared["mask_digest"])
+    result, written = sma.restore_mask(ledger.events(), store, events=[event])
+    assert written == []
+    assert result["pending_redo"] == [prepared]
+    assert result["state"] == ToyNet().state() and result["folded"] == {}
+    assert sma.save_unit_records(ledger) == []  # u2 is never saved 'pruned' while still a member
