@@ -218,22 +218,8 @@ def test_fold_is_the_latest_committed_verdict_per_unit_an_uncommitted_one_change
     # a later night prepares a different mask and writes verdicts, then crashes before step 3
     p2 = sma.prepare(SLEEP_ID + "b", 50, kept=["u1"], pruned=["u3"])
     with pytest.raises(sma.InjectedCrash):
-        sma.apply_transaction(
-            ledger,
-            net,
-            p2,
-            [
-                {
-                    "kind": "sleep_verdict",
-                    "sleep_id": SLEEP_ID + "b",
-                    "unit_id": "u3",
-                    "verdict": "pruned",
-                    "mask_digest": p2["mask_digest"],
-                }
-            ],
-            store=store,
-            crash_at=3,
-        )
+        # A12 step 2: every unit of the mask carries a verdict (round 2 refuses a partial set)
+        sma.apply_transaction(ledger, net, p2, verdicts_of(p2), store=store, crash_at=3)
     assert sma.fold_verdicts(ledger.events()) == {"u1": "kept", "u3": "kept", "u2": "pruned"}
 
 
