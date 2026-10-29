@@ -32,7 +32,9 @@ import pytest
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
 from snn_data_lake.instruments import sleep_mask_apply as sma
 
-RED = pytest.mark.xfail(strict=True, reason="G6 P4 unbuilt (red-first, 2026-10-29)")
+RED = pytest.mark.xfail(
+    strict=True, raises=AttributeError, reason="G6 P4 unbuilt (red-first, 2026-10-29)"
+)
 VALUES = BudgetValues(first=52, beta=1.5, k_max=3)
 SLEEP_ID = "s1-n3"
 TICK = 41
