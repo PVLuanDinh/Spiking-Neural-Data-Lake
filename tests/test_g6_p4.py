@@ -1,11 +1,12 @@
-"""G6 / T114 P4 reds (TEST-FIRST, 2026-10-29): the transactional mask application that is NOT built.
+"""G6 / T114 P4 (TEST-FIRST, 2026-10-29): the transactional mask application.
 
 Spec: specs/022-unified-brain-arc/evidence/g6-sleep-durable-memory.md -- A12 (:647-662), the D21
 amendment (:~690-701), D20 (:~793-801), the dated status note (:~930-945). Clause table:
 lanes/engine-1024/g6-p4reds-row/CLAUSES.md.
 
-EVERY test here is expected RED on c4c10b28 and is marked xfail(strict=True): the battery stays
-green while the build is owed, and an accidental pass reds the run. The API is the one the evidence
+The first 25 cases were RED on c4c10b28 (xfail(strict=True) at claude/g6-p4reds-1029@7f26853d; the
+build removed each marker with its clause); the round-2 cases (panel-g6-a, lens C, enforcer #6989,
+rulings #6977) follow them, each committed before the code it needs. The API is the one the evidence
 names, placed beside the existing step-1/step-5 writers in `instruments/sleep_mask_apply.py`; a name
 the build picks differently is the build's to reconcile with this file (the observables -- lake row
 kinds and fields, refusals, restored-state equality, post-crash state -- are the contract, the
@@ -16,7 +17,8 @@ sort_keys=True, separators=(",", ":")), the repo's canonical compact spelling
 Proposed surface (all absent at c4c10b28):
   sma.apply_transaction(ledger, net, prepared, verdicts, *, store, crash_at=None) -> commit row
       runs A12 steps 1-5 in order; `crash_at` = 0..6 raises sma.InjectedCrash at C18's boundary i
-  sma.restore_mask(rows, store) -> (state, written_rows): the restore rule over lake + checkpoint
+  sma.restore_mask(rows, store, *, events=(), redo=None) -> (restored, written_rows): the restore
+      rule over G6's rows, R2's progress events (own argument) and the checkpoint
   sma.check_restored(restored, reference) -> refusal reason or None (complete-state equality)
   sma.fold_verdicts(rows) -> {unit_id: verdict}: latest COMMITTED verdict per unit
   sma.saved_record_resolver(home) -> resolve_committed(sleep_id, mask_digest) for check_saved
@@ -34,9 +36,6 @@ import pytest
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
 from snn_data_lake.instruments import sleep_mask_apply as sma
 
-RED = pytest.mark.xfail(
-    strict=True, raises=AttributeError, reason="G6 P4 unbuilt (red-first, 2026-10-29)"
-)
 VALUES = BudgetValues(first=52, beta=1.5, k_max=3)
 SLEEP_ID = "s1-n3"
 TICK = 41
