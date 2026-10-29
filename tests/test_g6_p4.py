@@ -255,25 +255,38 @@ def test_d21_the_learner_events_check_is_the_one_check_ruling_33_names():
     assert learner_events.check_applied_mask(ev, [prepared]) == sma.APPLIED_UNCOMMITTED
 
 
+def redo(prepared, checkpoint_state):
+    """R2's redo stand-in (O2(b) hook): re-applies the prepared mask to the checkpoint's state."""
+    net = ToyNet()
+    assert checkpoint_state == net.state()  # the hook is handed the checkpoint's (pre-mask) state
+    net.apply_mask(prepared)
+    return net.state()
+
+
 def test_d21_restore_reads_the_interrupted_nights_latest_progress_event_before_the_checkpoint(
     tmp_path,
 ):
+    # round 2 (O2(b), O3): R2's events reach restore as their OWN argument, and a completion the
+    # event proves takes its post-apply state from the redo hook
     prepared, store, ledger = crashed_run(tmp_path, 4)  # checkpoint still says none
-    ledger.record_event(
-        sleep_event(prepared, prepared["mask_digest"])
-    )  # the progress event proves it
-    result, written = sma.restore_mask(ledger.events(), store)
+    rows = ledger.events()
+    event = sleep_event(prepared, prepared["mask_digest"])  # the progress event proves it
+    result, written = sma.restore_mask(rows, store, events=[event], redo=redo)
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]  # COMPLETED via the event
+    assert written[0]["state_digest"] == compact_digest(reference(post=True)["state"])
+    assert result == reference(post=True)
+    for row in written:
+        ledger.record_event(row)
+    assert ledger.events()[: len(rows)] == rows  # P4b where a row IS written (enforcer MINOR-1)
 
 
 def test_d21_a_progress_event_digest_that_differs_from_the_prepared_row_is_refused_visibly(
     tmp_path,
 ):
     prepared, store, ledger = crashed_run(tmp_path, 4)
-    ledger.record_event(sleep_event(prepared, "0" * 64))
     rows = ledger.events()
     with pytest.raises(ValueError):
-        sma.restore_mask(rows, store)
+        sma.restore_mask(rows, store, events=[sleep_event(prepared, "0" * 64)], redo=redo)
     assert ledger.events() == rows  # refused, nothing written
 
 
