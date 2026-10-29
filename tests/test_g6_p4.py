@@ -526,3 +526,15 @@ def test_a12_verdicts_must_cover_the_mask_each_on_its_side(tmp_path, shape, cras
     with pytest.raises(ValueError):
         sma.apply_transaction(ledger, net, prepared, verdicts, store=store, crash_at=crash_at)
     assert ledger.events() == [] and net.state() == ToyNet().state()
+
+
+@pytest.mark.parametrize("crash_at", [-1, 7, "2"])
+def test_a12_a_crash_position_outside_0_to_6_is_refused_not_silently_committed(tmp_path, crash_at):
+    # enforcer MINOR-4: an out-of-range crash_at would run the whole transaction and commit
+    net, store, ledger = fresh(tmp_path)
+    prepared = prepared_row()
+    with pytest.raises(ValueError):
+        sma.apply_transaction(
+            ledger, net, prepared, verdicts_for(prepared), store=store, crash_at=crash_at
+        )
+    assert ledger.events() == []
