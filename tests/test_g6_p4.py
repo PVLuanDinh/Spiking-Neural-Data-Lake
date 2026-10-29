@@ -493,9 +493,10 @@ def test_a12_a_prepared_row_edited_after_prepare_is_refused_before_any_row_lands
     # panel-g6-a MAJOR-2: the transaction recomputes mask_digest(prepared); applying an edited row
     # under its old digest would commit a digest whose mask it did not apply
     net, store, ledger = fresh(tmp_path)
-    prepared = {**prepared_row(), "pruned": ["u2", "u3"]}
-    with pytest.raises(ValueError):
-        sma.apply_transaction(ledger, net, prepared, verdicts_for(prepared), store=store)
+    # the edited body's verdicts are each on their side, so ONLY the digest recompute can refuse it
+    prepared = {**prepared_row(), "kept": ["u1"], "pruned": ["u2", "u3"]}
+    with pytest.raises(ValueError, match="digest"):
+        sma.apply_transaction(ledger, net, prepared, verdicts_of(prepared), store=store)
     assert ledger.events() == [] and net.state() == ToyNet().state()
 
 
