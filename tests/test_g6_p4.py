@@ -605,3 +605,18 @@ def test_an_event_naming_the_mask_wins_over_a_checkpoint_naming_another(tmp_path
     result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]
     assert result == reference(post=True)
+
+
+def test_a_committed_sibling_mask_at_the_same_key_rolls_the_other_back_never_raises(tmp_path):
+    # ruling #6977 O3(ii), panel-g6-a MAJOR-1, lens C MAJOR-4, enforcer MAJOR-3: mask A crashed
+    # before step 3; mask B, prepared AND committed at the same (sleep_id, tick), is what the event
+    # names. A resolves ROLLED BACK on every restore instead of wedging the lake with a ValueError
+    prepared, store, ledger = crashed_run(tmp_path, 3)
+    sibling = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"], pruned=["u3"])
+    net = ToyNet()
+    sma.apply_transaction(ledger, net, sibling, verdicts_of(sibling), store=store)
+    event = sleep_event(sibling, sibling["mask_digest"])
+    assert sma.check_applied_mask({**event, "tick": TICK}, ledger.events()) is None
+    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+    assert written == []
+    assert result == {"state": net.state(), "folded": {"u1": "kept", "u2": "kept", "u3": "pruned"}}
