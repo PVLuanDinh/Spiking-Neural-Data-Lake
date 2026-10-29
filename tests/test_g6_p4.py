@@ -115,7 +115,6 @@ def fresh(tmp_path):
 # ------------------------------------------------------------
 # group 1: A12 -- prepared/commit transaction (steps 1-5, in order, digest on every verdict)
 # ------------------------------------------------------------
-@RED
 def test_a12_transaction_writes_prepared_then_verdicts_then_commit_in_order(tmp_path):
     net, store, ledger = fresh(tmp_path)
     prepared = prepared_row()
@@ -127,7 +126,6 @@ def test_a12_transaction_writes_prepared_then_verdicts_then_commit_in_order(tmp_
     assert all(r["mask_digest"] == prepared["mask_digest"] for r in verdict_rows)
 
 
-@RED
 def test_a12_commit_state_digest_is_post_apply_and_checkpoint_records_mask(tmp_path):
     net, store, ledger = fresh(tmp_path)
     prepared = prepared_row()
@@ -144,7 +142,6 @@ def test_a12_commit_state_digest_is_post_apply_and_checkpoint_records_mask(tmp_p
     assert commit["state_digest"] == post and post != prepared["mask_digest"]
 
 
-@RED
 def test_a12_a_verdict_without_the_prepared_digest_is_refused_before_any_row_lands(tmp_path):
     net, store, ledger = fresh(tmp_path)
     prepared = prepared_row()
