@@ -559,3 +559,12 @@ def test_an_event_only_completion_without_a_redo_hook_is_pending_and_writes_noth
     assert result["pending_redo"] == [prepared]
     assert result["state"] == ToyNet().state() and result["folded"] == {}
     assert sma.save_unit_records(ledger) == []  # u2 is never saved 'pruned' while still a member
+
+
+def test_a_sleep_row_planted_in_the_g6_rows_is_not_read_as_a_progress_event(tmp_path):
+    # lens C MAJOR-1: R2's events live on the episode lake, not in G6's rows; a `sleep` row inside
+    # `rows` is no carrier, so restore resolves the mask from the checkpoint alone (rolled back)
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    ledger.record_event(sleep_event(prepared, prepared["mask_digest"]))
+    result, written = sma.restore_mask(ledger.events(), store, redo=redo)
+    assert written == [] and result == reference(post=False)
