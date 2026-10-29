@@ -24,12 +24,15 @@ network: the apply itself is the masked arm's, and the structural arm runs insid
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.sleep_mask_apply   (self-check, lake-free)
 """
 
-import hashlib
-import json
 from os import PathLike
 from pathlib import Path
 
 from snn_data_lake.instruments.joint_mask_search import mask_digest
+
+# A12 step 5's post-apply state digest: sha256 hex of the canonical compact JSON (sorted keys,
+# separators (",", ":")), the spelling joint_mask_search.mask_digest uses. P2 (enforcer #6989 MINOR-2):
+# R3's byte-identical helper, imported, never a second copy.
+from snn_data_lake.instruments.sleep_plasticity_ab import _digest as state_digest
 
 #: The value a `sleep` event / checkpoint carries when NO mask was applied: R2's sentinel (ruling 33).
 #: distinct-from: substrate/learner_events.py::NONE_SLOT (R2's own copy, on R2's branch) -- the same
@@ -99,16 +102,6 @@ class InjectedCrash(RuntimeError):
     """C18's planted crash: `apply_transaction(..., crash_at=i)` raises it at boundary i, in A12 order
     0 before 1; 1 between 1 and 2; 2 inside 2 (after the first verdict); 3 between 2 and 3; 4 between 3
     and 4; 5 between 4 and 5; 6 after 5."""
-
-
-# distinct-from: instruments/carried_state_report.py::digest_of -- default separators (", ", ": "), so its
-#   hex differs from the compact spelling pinned here; instruments/joint_mask_search.py::mask_digest digests
-#   the fixed MASK body, never a network state. Both sites read.
-def state_digest(state):
-    """A12 step 5's post-apply state digest: sha256 hex of the canonical compact JSON (sorted keys,
-    separators (",", ":")), the spelling `joint_mask_search.mask_digest` uses."""
-    text = json.dumps(state, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def apply_transaction(ledger, net, prepared, verdicts, *, store, crash_at=None):
@@ -190,7 +183,7 @@ def mask_committed(rows_or_home, sleep_id, mask_digest) -> bool:
         from snn_data_lake.growth.learning_progress import GoalStore
 
         rows_or_home = GoalStore(str(Path(rows_or_home) / "brain_lake.bin")).events()
-    return str(mask_digest) in _committed_digests(rows_or_home, sleep_id)
+    return (str(sleep_id), str(mask_digest)) in _commits(rows_or_home)
 
 
 # distinct-from: growth/growth_loop.py::Ledger -- folds "problem"/"unit" rows, passes sleep rows through;
@@ -200,11 +193,11 @@ def mask_committed(rows_or_home, sleep_id, mask_digest) -> bool:
 def fold_verdicts(rows):
     """A12's fold: {unit_id: verdict}, the latest COMMITTED verdict per unit in lake order. A verdict
     whose (sleep_id, mask_digest) no commit row carries changes nothing."""
+    commits = _commits(rows)
     folded = {}
     for r in rows:
-        if r.get("kind") == "sleep_verdict" and mask_committed(
-            rows, r.get("sleep_id"), r.get("mask_digest")
-        ):
+        key = (str(r.get("sleep_id")), str(r.get("mask_digest")))
+        if r.get("kind") == "sleep_verdict" and key in commits:
             folded[str(r["unit_id"])] = r["verdict"]
     return folded
 
@@ -306,6 +299,7 @@ def save_unit_records(ledger):
     COMMITTED verdict, through `Ledger.record_sleep_save`; a verdict of an uncommitted mask saves nothing,
     and a (unit_id, sleep_id, mask_digest) already saved is not written again. Returns the rows written."""
     rows = ledger.events()
+    commits = _commits(rows)
     saved = {
         (r.get("unit_id"), r.get("sleep_id"), r.get("mask_digest"))
         for r in rows
@@ -316,7 +310,7 @@ def save_unit_records(ledger):
         key = (r.get("unit_id"), r.get("sleep_id"), r.get("mask_digest"))
         if r.get("kind") != "sleep_verdict" or key in saved:
             continue
-        if not mask_committed(rows, r["sleep_id"], r["mask_digest"]):
+        if (str(r["sleep_id"]), str(r["mask_digest"])) not in commits:
             continue
         payload = {
             "unit_id": r["unit_id"],
@@ -347,11 +341,7 @@ def expected_mask(rows, sleep_id, tick):
     committed = _committed_digests(rows, sleep_id)
     found = SENTINEL
     for r in rows:
-        if (
-            r.get("kind") == "sleep_mask_prepared"
-            and str(r.get("sleep_id")) == str(sleep_id)
-            and int(r.get("tick")) == int(tick)
-        ):
+        if r.get("kind") == "sleep_mask_prepared" and _at_key(r, sleep_id, tick):
             # lake order: the latest committed row for this tick wins, matching "fold = latest committed"
             found = str(r["mask_digest"]) if str(r.get("mask_digest")) in committed else SENTINEL
     return found
@@ -386,8 +376,7 @@ def check_applied_mask(event, rows):
         return APPLIED_NOT_PREPARED
     if any(
         r.get("kind") == "sleep_mask_prepared"
-        and str(r.get("sleep_id")) == str(sleep_id)
-        and int(r.get("tick")) == int(tick)
+        and _at_key(r, sleep_id, tick)
         and str(r.get("mask_digest")) == applied
         and _is_empty_mask_row(r)
         for r in rows
