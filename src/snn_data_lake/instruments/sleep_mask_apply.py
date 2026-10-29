@@ -24,6 +24,8 @@ network: the apply itself is the masked arm's, and the structural arm runs insid
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.sleep_mask_apply   (self-check, lake-free)
 """
 
+import hashlib
+import json
 from os import PathLike
 from pathlib import Path
 
@@ -91,6 +93,57 @@ def write_commit(ledger, prepared, state_digest):
     }
     ledger.record_event(dict(row))
     return row
+
+
+class InjectedCrash(RuntimeError):
+    """C18's planted crash: `apply_transaction(..., crash_at=i)` raises it at boundary i, in A12 order
+    0 before 1; 1 between 1 and 2; 2 inside 2 (after the first verdict); 3 between 2 and 3; 4 between 3
+    and 4; 5 between 4 and 5; 6 after 5."""
+
+
+# distinct-from: instruments/carried_state_report.py::digest_of -- default separators (", ", ": "), so its
+#   hex differs from the compact spelling pinned here; instruments/joint_mask_search.py::mask_digest digests
+#   the fixed MASK body, never a network state. Both sites read.
+def state_digest(state):
+    """A12 step 5's post-apply state digest: sha256 hex of the canonical compact JSON (sorted keys,
+    separators (",", ":")), the spelling `joint_mask_search.mask_digest` uses."""
+    text = json.dumps(state, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def apply_transaction(ledger, net, prepared, verdicts, *, store, crash_at=None):
+    """A12 steps 1-5 as one transaction; returns the commit row. `net` is the active network (it owns
+    `apply_mask(prepared)`, `checkpoint()` and `state()`); `store["checkpoint"]` is the learner
+    checkpoint step 4 replaces. Every verdict must name the prepared row's sleep_id and mask_digest:
+    one that does not is refused before any row lands or the network moves."""
+    digest = prepared["mask_digest"]
+    for v in verdicts:
+        if (
+            v.get("kind") != "sleep_verdict"
+            or v.get("sleep_id") != prepared["sleep_id"]
+            or v.get("mask_digest") != digest
+        ):
+            raise ValueError(f"verdict does not carry the prepared mask {digest}: {v!r}")
+
+    def boundary(i):
+        if crash_at == i:
+            raise InjectedCrash(i)
+
+    boundary(0)
+    write_prepared(ledger, prepared)
+    boundary(1)
+    for i, v in enumerate(verdicts):
+        ledger.record_event(dict(v))
+        if i == 0:
+            boundary(2)
+    boundary(3)
+    net.apply_mask(prepared)
+    boundary(4)
+    store["checkpoint"] = net.checkpoint()
+    boundary(5)
+    commit = write_commit(ledger, prepared, state_digest(net.state()))
+    boundary(6)
+    return commit
 
 
 def _committed_digests(rows, sleep_id):
