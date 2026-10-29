@@ -118,6 +118,16 @@ _SHA256_HEX = re.compile(r"[0-9a-f]{64}")
 NONE_SLOT = "none"
 
 
+def __getattr__(name):
+    """Ruling 33 / D21: `check_applied_mask` is G6's ONE check, re-exported (never copied), resolved on
+    first use so importing this stdlib-only module does not pull sleep_mask_apply's torch chain."""
+    if name == "check_applied_mask":
+        from snn_data_lake.instruments.sleep_mask_apply import check_applied_mask
+
+        return check_applied_mask
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 def advance_prefix_digest(digest, event):
     """Round 5 (#2112): bind ordered content using the existing canonical episode codec."""
     from snn_data_lake.substrate.binlog import pack_episode

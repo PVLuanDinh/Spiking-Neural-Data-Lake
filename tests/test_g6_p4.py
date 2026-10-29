@@ -251,7 +251,6 @@ def sleep_event(prepared, digest):
     }
 
 
-@RED
 def test_d21_the_learner_events_check_is_the_one_check_ruling_33_names():
     from snn_data_lake.substrate import learner_events
 
@@ -268,7 +267,6 @@ def test_d21_the_learner_events_check_is_the_one_check_ruling_33_names():
     assert learner_events.check_applied_mask(ev, [prepared]) == sma.APPLIED_UNCOMMITTED
 
 
-@RED
 def test_d21_restore_reads_the_interrupted_nights_latest_progress_event_before_the_checkpoint(
     tmp_path,
 ):
@@ -280,7 +278,6 @@ def test_d21_restore_reads_the_interrupted_nights_latest_progress_event_before_t
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]  # COMPLETED via the event
 
 
-@RED
 def test_d21_a_progress_event_digest_that_differs_from_the_prepared_row_is_refused_visibly(
     tmp_path,
 ):
