@@ -629,3 +629,15 @@ def test_an_event_at_another_tick_does_not_resolve_the_mask(tmp_path):
     event = {**sleep_event(prepared, prepared["mask_digest"]), "tick": str(TICK + 1)}
     result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
     assert written == [] and result == reference(post=False)
+
+
+def test_two_commit_less_prepared_rows_with_one_digest_get_one_commit(tmp_path):
+    # enforcer MINOR-3: the same mask prepared twice (a retried night that crashed twice at 5) is
+    # ONE mask; restore must count the commit it is about to write, not only the lake's
+    prepared, store, ledger = crashed_run(tmp_path, 5)
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(
+            ledger, ToyNet(), prepared, verdicts_for(prepared), store=store, crash_at=5
+        )
+    _, written = sma.restore_mask(ledger.events(), store)
+    assert [r["kind"] for r in written] == ["sleep_mask_commit"]
