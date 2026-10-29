@@ -167,6 +167,54 @@ def mask_committed(rows_or_home, sleep_id, mask_digest) -> bool:
     return str(mask_digest) in _committed_digests(rows_or_home, sleep_id)
 
 
+# distinct-from: growth/growth_loop.py::Ledger -- folds "problem"/"unit" rows, passes sleep rows through;
+#   gates/unit_label_gate.py::engine_rows, instruments/report_order_probe.py::t081_read,
+#   growth/neurogenesis_engine.py::placement, growth/candidate_lifecycle.py::contribution -- census rows,
+#   per-seed fractions, unit placement, a residual score. None folds sleep verdicts. Sites read.
+def fold_verdicts(rows):
+    """A12's fold: {unit_id: verdict}, the latest COMMITTED verdict per unit in lake order. A verdict
+    whose (sleep_id, mask_digest) no commit row carries changes nothing."""
+    folded = {}
+    for r in rows:
+        if r.get("kind") == "sleep_verdict" and mask_committed(
+            rows, r.get("sleep_id"), r.get("mask_digest")
+        ):
+            folded[str(r["unit_id"])] = r["verdict"]
+    return folded
+
+
+def _applied_digest(rows, prepared, store):
+    """The applied_mask_digest restore resolves a commit-less prepared row by: the restored checkpoint's."""
+    return str(store["checkpoint"].get("applied_mask_digest", SENTINEL))
+
+
+def restore_mask(rows, store):
+    """A12's restore rule over the lake rows and the restored checkpoint; returns
+    ({"state", "folded"}, rows to write). A prepared mask WITH a commit is applied state. One WITHOUT a
+    commit is COMPLETED when the applied digest equals its own (its missing commit row is returned to
+    write; a second restore over the written row returns none), else ROLLED BACK: nothing is written,
+    no row is deleted (P4b), and its verdicts stay out of the fold. The active state is the
+    checkpoint's either way: a rolled-back mask was never checkpointed."""
+    checkpoint = store["checkpoint"]
+    written = []
+    for r in rows:
+        if r.get("kind") != "sleep_mask_prepared" or mask_committed(
+            rows, r["sleep_id"], r["mask_digest"]
+        ):
+            continue
+        if _applied_digest(rows, r, store) == r["mask_digest"]:
+            written.append(
+                {
+                    "kind": "sleep_mask_commit",
+                    "sleep_id": r["sleep_id"],
+                    "mask_digest": r["mask_digest"],
+                    "state_digest": state_digest(checkpoint["state"]),
+                }
+            )
+    restored = {"state": checkpoint["state"], "folded": fold_verdicts([*rows, *written])}
+    return restored, written
+
+
 def expected_mask(rows, sleep_id, tick):
     """A12 step 4's value: the `applied_mask_digest` the sleep event at (sleep_id, tick) must carry --
     the digest of the mask committed for that tick, or the SENTINEL when nothing was committed for it
