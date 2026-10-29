@@ -524,3 +524,12 @@ def test_a12_a_crash_position_outside_0_to_6_is_refused_not_silently_committed(t
             ledger, net, prepared, verdicts_for(prepared), store=store, crash_at=crash_at
         )
     assert ledger.events() == []
+
+
+def test_restore_refuses_a_checkpoint_without_state_by_name_not_keyerror(tmp_path):
+    # lens C MAJOR-2: R2's r2.v1 checkpoint is {"schema", "tree"}; restore must refuse it with a
+    # named reason (ValueError), never index a missing "state" (KeyError)
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    store = {"checkpoint": {"schema": "r2.v1", "tree": {}}}
+    with pytest.raises(ValueError, match="state"):
+        sma.restore_mask(ledger.events(), store)
