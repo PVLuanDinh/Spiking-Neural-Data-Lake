@@ -294,7 +294,6 @@ def test_d21_a_progress_event_digest_that_differs_from_the_prepared_row_is_refus
 # Ledger.record_sleep_save) carrying the (sleep_id, mask_digest, verdict) triple that G7's
 # check_saved reads; D20's resolver is the ONE reader of sleep rows for "committed".
 # ------------------------------------------------------------
-@RED
 def test_saved_records_are_written_for_committed_verdicts_only(tmp_path):
     net, store, ledger = fresh(tmp_path)
     prepared = prepared_row()
@@ -311,14 +310,12 @@ def test_saved_records_are_written_for_committed_verdicts_only(tmp_path):
     assert [r["kind"] for r in ledger.events()].count("sleep_save") == 3
 
 
-@RED
 def test_no_saved_record_is_written_for_an_uncommitted_mask(tmp_path):
     prepared, store, ledger = crashed_run(tmp_path, 4)
     assert sma.save_unit_records(ledger) == []
     assert "sleep_save" not in [r["kind"] for r in ledger.events()]
 
 
-@RED
 def test_saving_twice_writes_each_record_once(tmp_path):
     net, store, ledger = fresh(tmp_path)
     prepared = prepared_row()
@@ -328,7 +325,6 @@ def test_saving_twice_writes_each_record_once(tmp_path):
     assert [r["kind"] for r in ledger.events()].count("sleep_save") == 3
 
 
-@RED
 @pytest.mark.parametrize("committed", [False, True])
 def test_the_resolver_check_saved_calls_follows_the_lake(tmp_path, committed):
     net, store, ledger = fresh(tmp_path)
