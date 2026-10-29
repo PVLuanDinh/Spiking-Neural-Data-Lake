@@ -568,3 +568,17 @@ def test_a_sleep_row_planted_in_the_g6_rows_is_not_read_as_a_progress_event(tmp_
     ledger.record_event(sleep_event(prepared, prepared["mask_digest"]))
     result, written = sma.restore_mask(ledger.events(), store, redo=redo)
     assert written == [] and result == reference(post=False)
+
+
+@pytest.mark.parametrize("last", ["mask", "none"])
+def test_the_latest_progress_event_at_the_key_decides(tmp_path, last):
+    # panel-g6-a red (e), ruling #6977 O3(i): two events at one (sleep_id, tick); a restore that
+    # reads the FIRST event (M4) completes the wrong one
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    digests = [sma.SENTINEL, prepared["mask_digest"]]
+    if last == "none":
+        digests.reverse()
+    events = [sleep_event(prepared, d) for d in digests]
+    result, written = sma.restore_mask(ledger.events(), store, events=events, redo=redo)
+    assert len(written) == (1 if last == "mask" else 0)
+    assert result == reference(post=last == "mask")
