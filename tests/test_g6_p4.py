@@ -286,3 +286,58 @@ def test_d21_a_progress_event_digest_that_differs_from_the_prepared_row_is_refus
     with pytest.raises(ValueError):
         sma.restore_mask(rows, store)
     assert ledger.events() == rows  # refused, nothing written
+
+
+# ------------------------------------------------------------
+# group 4: saved-record orchestration -- committed verdicts become `sleep_save` rows (growth_loop
+# Ledger.record_sleep_save) carrying the (sleep_id, mask_digest, verdict) triple that G7's
+# check_saved reads; D20's resolver is the ONE reader of sleep rows for "committed".
+# ------------------------------------------------------------
+@RED
+def test_saved_records_are_written_for_committed_verdicts_only(tmp_path):
+    net, store, ledger = fresh(tmp_path)
+    prepared = prepared_row()
+    sma.apply_transaction(ledger, net, prepared, verdicts_for(prepared), store=store)
+    saved = sma.save_unit_records(ledger)
+    assert sorted((r["unit_id"], r["verdict"]) for r in saved) == [
+        ("u1", "kept"),
+        ("u2", "pruned"),
+        ("u3", "kept"),
+    ]
+    for r in saved:
+        assert r["kind"] == "sleep_save" and r["sleep_id"] == SLEEP_ID
+        assert r["mask_digest"] == prepared["mask_digest"]
+    assert [r["kind"] for r in ledger.events()].count("sleep_save") == 3
+
+
+@RED
+def test_no_saved_record_is_written_for_an_uncommitted_mask(tmp_path):
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    assert sma.save_unit_records(ledger) == []
+    assert "sleep_save" not in [r["kind"] for r in ledger.events()]
+
+
+@RED
+def test_saving_twice_writes_each_record_once(tmp_path):
+    net, store, ledger = fresh(tmp_path)
+    prepared = prepared_row()
+    sma.apply_transaction(ledger, net, prepared, verdicts_for(prepared), store=store)
+    sma.save_unit_records(ledger)
+    assert sma.save_unit_records(ledger) == []
+    assert [r["kind"] for r in ledger.events()].count("sleep_save") == 3
+
+
+@RED
+@pytest.mark.parametrize("committed", [False, True])
+def test_the_resolver_check_saved_calls_follows_the_lake(tmp_path, committed):
+    net, store, ledger = fresh(tmp_path)
+    prepared = prepared_row()
+    if committed:
+        sma.apply_transaction(ledger, net, prepared, verdicts_for(prepared), store=store)
+    else:
+        with pytest.raises(sma.InjectedCrash):
+            sma.apply_transaction(
+                ledger, net, prepared, verdicts_for(prepared), store=store, crash_at=5
+            )
+    resolve = sma.saved_record_resolver(tmp_path)
+    assert resolve(SLEEP_ID, prepared["mask_digest"]) is committed
