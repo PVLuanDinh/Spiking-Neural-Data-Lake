@@ -489,3 +489,13 @@ def test_a12_a_verdict_naming_another_mask_or_night_is_refused_before_any_row_la
     with pytest.raises(ValueError):
         sma.apply_transaction(ledger, net, prepared, verdicts, store=store)
     assert ledger.events() == [] and net.state() == ToyNet().state()
+
+
+def test_a12_a_prepared_row_edited_after_prepare_is_refused_before_any_row_lands(tmp_path):
+    # panel-g6-a MAJOR-2: the transaction recomputes mask_digest(prepared); applying an edited row
+    # under its old digest would commit a digest whose mask it did not apply
+    net, store, ledger = fresh(tmp_path)
+    prepared = {**prepared_row(), "pruned": ["u2", "u3"]}
+    with pytest.raises(ValueError):
+        sma.apply_transaction(ledger, net, prepared, verdicts_for(prepared), store=store)
+    assert ledger.events() == [] and net.state() == ToyNet().state()
