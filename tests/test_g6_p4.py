@@ -1,0 +1,145 @@
+"""G6 / T114 P4 reds (TEST-FIRST, 2026-10-29): the transactional mask application that is NOT built.
+
+Spec: specs/022-unified-brain-arc/evidence/g6-sleep-durable-memory.md -- A12 (:647-662), the D21
+amendment (:~690-701), D20 (:~793-801), the dated status note (:~930-945). Clause table:
+lanes/engine-1024/g6-p4reds-row/CLAUSES.md.
+
+EVERY test here is expected RED on c4c10b28 and is marked xfail(strict=True): the battery stays
+green while the build is owed, and an accidental pass reds the run. The API is the one the evidence
+names, placed beside the existing step-1/step-5 writers in `instruments/sleep_mask_apply.py`; a name
+the build picks differently is the build's to reconcile with this file (the observables -- lake row
+kinds and fields, refusals, restored-state equality, post-crash state -- are the contract, the
+spelling is not).
+
+Proposed surface (all absent at c4c10b28):
+  sma.apply_transaction(ledger, net, prepared, verdicts, *, store, crash_at=None) -> commit row
+      runs A12 steps 1-5 in order; `crash_at` = 0..6 raises sma.InjectedCrash at C18's boundary i
+  sma.restore_mask(rows, store) -> (state, written_rows): the restore rule over lake + checkpoint
+  sma.fold_verdicts(rows) -> {unit_id: verdict}: latest COMMITTED verdict per unit
+  sma.saved_record_resolver(home) -> resolve_committed(sleep_id, mask_digest) for check_saved
+  sma.save_unit_records(ledger, ...) -> saved-record orchestration (verdicts -> record_sleep_save)
+  learner_events.check_applied_mask(event, rows)  (ruling 33 / D21 integration point)
+The nets are pure-python toys (tmp_path lakes only, never a Brain, never the live lake).
+"""
+
+import copy
+import hashlib
+import json
+
+import pytest
+
+from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
+from snn_data_lake.instruments import sleep_mask_apply as sma
+
+RED = pytest.mark.xfail(strict=True, reason="G6 P4 unbuilt (red-first, 2026-10-29)")
+VALUES = BudgetValues(first=52, beta=1.5, k_max=3)
+SLEEP_ID = "s1-n3"
+TICK = 41
+BOUNDARIES = (
+    "before_1",
+    "between_1_2",
+    "inside_2",
+    "between_2_3",
+    "between_3_4",
+    "between_4_5",
+    "after_5",
+)
+
+
+class ToyNet:
+    """Active network stand-in: membership, labels, synapse bits, weights digest (C18 state)."""
+
+    def __init__(self):
+        self.members = {"u1", "u2", "u3"}
+        self.labels = {"u1": "A", "u2": "B", "u3": "C"}
+        self.synapses = {("feed", "0", "1"): 1, ("readout", "1", "2"): 1}
+        self.weights = [0.5, -0.25, 0.125]
+        self.applied = sma.SENTINEL
+
+    def state(self):
+        w = hashlib.sha256(json.dumps(self.weights).encode()).hexdigest()
+        return {
+            "members": sorted(self.members),
+            "labels": dict(sorted(self.labels.items())),
+            "synapses": sorted([*k, v] for k, v in self.synapses.items()),
+            "weights_digest": w,
+        }
+
+    def apply_mask(self, prepared):
+        self.members -= set(prepared["pruned"])
+        for kind, pre, post, bit in prepared["synapses"]:
+            self.synapses[(kind, pre, post)] = bit
+        self.applied = prepared["mask_digest"]
+
+    def checkpoint(self):
+        return {"applied_mask_digest": self.applied, "state": copy.deepcopy(self.state())}
+
+
+def prepared_row():
+    return sma.prepare(
+        SLEEP_ID,
+        TICK,
+        kept=["u1", "u3"],
+        pruned=["u2"],
+        synapses=[("feed", "0", "1", 0)],
+    )
+
+
+def verdicts_for(prepared):
+    d = prepared["mask_digest"]
+    return [
+        {
+            "kind": "sleep_verdict",
+            "sleep_id": SLEEP_ID,
+            "unit_id": u,
+            "verdict": v,
+            "mask_digest": d,
+        }
+        for u, v in (("u1", "kept"), ("u3", "kept"), ("u2", "pruned"))
+    ]
+
+
+def fresh(tmp_path):
+    net = ToyNet()
+    store = {"checkpoint": net.checkpoint()}  # pre-night: applied == "none"
+    ledger = Ledger(tmp_path / "lake.bin", VALUES)
+    return net, store, ledger
+
+
+# ------------------------------------------------------------
+# group 1: A12 -- prepared/commit transaction (steps 1-5, in order, digest on every verdict)
+# ------------------------------------------------------------
+@RED
+def test_a12_transaction_writes_prepared_then_verdicts_then_commit_in_order(tmp_path):
+    net, store, ledger = fresh(tmp_path)
+    prepared = prepared_row()
+    commit = sma.apply_transaction(ledger, net, prepared, verdicts_for(prepared), store=store)
+    kinds = [r["kind"] for r in ledger.events()]
+    assert kinds == ["sleep_mask_prepared"] + ["sleep_verdict"] * 3 + ["sleep_mask_commit"]
+    assert commit["mask_digest"] == prepared["mask_digest"] and commit["sleep_id"] == SLEEP_ID
+    verdict_rows = [r for r in ledger.events() if r["kind"] == "sleep_verdict"]
+    assert all(r["mask_digest"] == prepared["mask_digest"] for r in verdict_rows)
+
+
+@RED
+def test_a12_commit_state_digest_is_post_apply_and_checkpoint_records_mask(tmp_path):
+    net, store, ledger = fresh(tmp_path)
+    prepared = prepared_row()
+    commit = sma.apply_transaction(ledger, net, prepared, verdicts_for(prepared), store=store)
+    assert "u2" not in net.members and net.synapses[("feed", "0", "1")] == 0
+    # step 4: the checkpoint records applied_mask_digest = the MASK digest, not a state digest
+    assert store["checkpoint"]["applied_mask_digest"] == prepared["mask_digest"]
+    # step 5: the commit's state digest is the post-apply state's digest
+    post = hashlib.sha256(json.dumps(net.state(), sort_keys=True).encode()).hexdigest()
+    assert commit["state_digest"] == post and post != prepared["mask_digest"]
+
+
+@RED
+def test_a12_a_verdict_without_the_prepared_digest_is_refused_before_any_row_lands(tmp_path):
+    net, store, ledger = fresh(tmp_path)
+    prepared = prepared_row()
+    bad = verdicts_for(prepared)
+    bad[1] = {k: v for k, v in bad[1].items() if k != "mask_digest"}
+    with pytest.raises(ValueError):
+        sma.apply_transaction(ledger, net, prepared, bad, store=store)
+    assert ledger.events() == [] and net.state() == ToyNet().state()
