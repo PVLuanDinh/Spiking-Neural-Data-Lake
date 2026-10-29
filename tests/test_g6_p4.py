@@ -10,7 +10,8 @@ names, placed beside the existing step-1/step-5 writers in `instruments/sleep_ma
 the build picks differently is the build's to reconcile with this file (the observables -- lake row
 kinds and fields, refusals, restored-state equality, post-crash state -- are the contract, the
 spelling is not). One exception: the state-digest spelling, sha256 of json.dumps(state,
-sort_keys=True) with default separators, is pinned as the contract in the A12 step-5 test.
+sort_keys=True, separators=(",", ":")), the repo's canonical compact spelling
+(joint_mask_search.mask_digest), is pinned as the contract in the A12 step-5 test.
 
 Proposed surface (all absent at c4c10b28):
   sma.apply_transaction(ledger, net, prepared, verdicts, *, store, crash_at=None) -> commit row
@@ -135,8 +136,11 @@ def test_a12_commit_state_digest_is_post_apply_and_checkpoint_records_mask(tmp_p
     # step 4: the checkpoint records applied_mask_digest = the MASK digest, not a state digest
     assert store["checkpoint"]["applied_mask_digest"] == prepared["mask_digest"]
     # step 5: the commit's state digest is the post-apply state's digest. The digest SPELLING is
-    # this test's contract (sha256 of json.dumps(state, sort_keys=True), default separators).
-    post = hashlib.sha256(json.dumps(net.state(), sort_keys=True).encode()).hexdigest()
+    # this test's contract: sha256 of json.dumps(state, sort_keys=True, separators=(",", ":")),
+    # the repo's canonical compact spelling (joint_mask_search.mask_digest).
+    post = hashlib.sha256(
+        json.dumps(net.state(), sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
     assert commit["state_digest"] == post and post != prepared["mask_digest"]
 
 
