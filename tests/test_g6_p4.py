@@ -579,6 +579,17 @@ def test_a_mask_that_keeps_and_prunes_one_unit_is_refused(tmp_path):
     assert ledger.events() == [] and net.state() == ToyNet().state()
 
 
+@pytest.mark.parametrize("crash_at", [None, 2], ids=["no_crash", "crash_inside_2"])
+def test_a_synapse_only_mask_with_no_verdict_is_refused_not_silently_committed(tmp_path, crash_at):
+    # round 3, enforcer #7133 MINOR-4: a mask with no kept or pruned unit has an empty verdict set,
+    # so boundary 2 can never fire and crash_at=2 commits silently; the empty set is refused
+    net, store, ledger = fresh(tmp_path)
+    prepared = sma.prepare(SLEEP_ID, TICK, synapses=[("feed", "0", "1", 0)])
+    with pytest.raises(ValueError):
+        sma.apply_transaction(ledger, net, prepared, [], store=store, crash_at=crash_at)
+    assert ledger.events() == [] and net.state() == ToyNet().state()
+
+
 def test_restore_refuses_a_checkpoint_without_state_by_name_not_keyerror(tmp_path):
     # lens C MAJOR-2: R2's r2.v1 checkpoint is {"schema", "tree"}; restore must refuse it with a
     # named reason (ValueError), never index a missing "state" (KeyError)
