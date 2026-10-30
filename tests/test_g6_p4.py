@@ -1685,3 +1685,19 @@ def test_a_sleep_event_without_r2_identity_is_refused_by_name_beside_a_cursor(tm
     events = [{**sleep_event(prepared, prepared["mask_digest"]), "event_id": "1-5"}, later]
     with pytest.raises(ValueError, match="event identity"):
         sma.restore_mask(ledger.events(), store, events=events, redo=prune)
+
+
+def test_a_checkpoint_named_retry_beside_a_committed_mask_its_event_names_is_refused(tmp_path):
+    # round 6 polish PIN (coverage, O13): A committed at the key and the event names A; the
+    # checkpoint names a retry Z there. A has later evidence (Z's row) and Z's state does not prove
+    # it, but A is COMMITTED: the O13 completion never makes a second commit at the key
+    net, store, ledger = fresh(tmp_path)
+    first = prepared_row()
+    sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store)
+    retry = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"], pruned=["u3"])
+    by_hand(ledger, retry)
+    rows = ledger.events()
+    store = {"checkpoint": {"applied_mask_digest": retry["mask_digest"], "state": applied(retry)}}
+    event = sleep_event(first, first["mask_digest"])
+    with pytest.raises(ValueError, match=both_named(first["mask_digest"], retry["mask_digest"])):
+        sma.restore_mask(rows, store, events=[event], redo=prune)
