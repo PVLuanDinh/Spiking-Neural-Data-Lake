@@ -1652,3 +1652,18 @@ def test_a_redo_proof_spelling_the_synapse_bit_another_way_is_accepted(tmp_path,
         ledger.events(), store, events=[event], redo=proved_with(synapses=synapses)
     )
     assert [r["mask_digest"] for r in written] == [prepared["mask_digest"]]
+
+
+def test_check_restored_tells_an_absent_state_field_from_one_that_is_none():
+    # round 6, panel-g6-a NIT-1 (open since round 4), ruling #7551 (5): .get() read an absent
+    # field as None, so a restored state carrying an extra None field matched the reference
+    ref = reference(post=False)
+    planted = {"state": {**ref["state"], "extra": None}, "folded": dict(ref["folded"])}
+    assert sma.check_restored(planted, ref) is not None
+
+
+def test_check_restored_compares_the_pending_redo_list():
+    # round 6, panel-g6-a NIT-1, ruling #7551 (5): a restore that left a mask pending is not the
+    # reference that has none; check_restored ignored pending_redo
+    ref = reference(post=False)
+    assert sma.check_restored({**ref, "pending_redo": [prepared_row()]}, ref) is not None
