@@ -271,7 +271,7 @@ def redo(prepared, checkpoint_state):
 
 
 def prune(prepared, state):
-    """A redo stand-in that applies the mask (its prune and, round 5, its synapse bits) to WHATEVER
+    """A redo stand-in that applies the mask (its prune and its synapse bits) to WHATEVER
     state it is handed (round 4: a restore that redoes onto a moved state is visible in the
     members)."""
     members = sorted(set(state["members"]) - set(prepared["pruned"]))
@@ -903,7 +903,7 @@ def test_an_event_completion_beside_a_committed_mask_at_the_same_key_is_refused(
     first = prepared_row()
     sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store)
     retry = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"], pruned=["u3"])
-    by_hand(ledger, retry)  # round 5: apply_transaction refuses a committed key (A m5)
+    by_hand(ledger, retry)
     rows = ledger.events()
     store = {"checkpoint": ToyNet().checkpoint()}
     event = sleep_event(retry, retry["mask_digest"])
@@ -1121,7 +1121,7 @@ def test_expected_mask_is_the_latest_committed_mask_at_the_key(tmp_path):
     first = prepared_row()
     sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store)
     second = sma.prepare(SLEEP_ID, TICK, kept=["u1"], pruned=["u3"])
-    by_hand(ledger, second, committed=True)  # round 5: apply_transaction refuses it (A m5)
+    by_hand(ledger, second, committed=True)
     assert sma.expected_mask(ledger.events(), SLEEP_ID, TICK) == second["mask_digest"]
 
 
@@ -1266,7 +1266,7 @@ def test_saved_records_key_the_unit_and_the_mask_by_str(tmp_path):
     ledger.record_sleep_save({**payload, "verdict": "kept"})
     assert [r["unit_id"] for r in sma.save_unit_records(ledger)] == ["u2"]
     second = sma.prepare(SLEEP_ID, TICK, kept=["u2"], pruned=["u3"])  # u2 already saved once
-    by_hand(ledger, second, committed=True)  # round 5: apply_transaction refuses it (A m5)
+    by_hand(ledger, second, committed=True)
     saved = sma.save_unit_records(ledger)
     assert sorted((r["unit_id"], r["mask_digest"]) for r in saved) == [
         ("u2", second["mask_digest"]),
