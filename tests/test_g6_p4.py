@@ -274,6 +274,11 @@ def prune(prepared, state):
     return {"applied_mask_digest": prepared["mask_digest"], "state": {**state, "members": members}}
 
 
+def both_named(a, b):
+    """A refusal message naming both masks, in either order."""
+    return f"({a}.*{b}|{b}.*{a})"
+
+
 def test_d21_restore_reads_the_interrupted_nights_latest_progress_event_before_the_checkpoint(
     tmp_path,
 ):
@@ -847,10 +852,6 @@ def test_a_redo_hook_that_does_not_prove_the_apply_is_refused_and_writes_nothing
     assert ledger.events() == rows
 
 
-def both_named(a, b):
-    return f"({a}.*{b}|{b}.*{a})"
-
-
 def test_a_checkpoint_naming_one_mask_and_an_event_naming_its_retry_is_refused(tmp_path):
     # round 4, enforcer #7254 MINOR-1, panel-g6-a MAJOR-2 (Q2), lens C MAJOR-1: A crashed at 5 (the
     # checkpoint names A), retry B at the SAME (sleep_id, tick) crashed at 4 and the event names B.
@@ -1129,3 +1130,75 @@ def test_prepare_refuses_a_tick_the_readers_refuse(tick):
     # for 41.9, which every reader of the key now refuses; the writer shares the readers' rule
     with pytest.raises(ValueError, match="tick"):
         sma.prepare(SLEEP_ID, tick, kept=["u1"], pruned=["u2"])
+
+
+def test_an_earlier_pending_mask_is_refused_over_a_later_committed_night_the_checkpoint_left(
+    tmp_path,
+):
+    # round 4 self-review PIN (coverage L3): the later night is committed but the checkpoint no
+    # longer names it (D21's pre-night checkpoint); the commit alone refuses the redo
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    night_b = sma.prepare("s1-n4", 90, kept=["u1", "u2"], pruned=["u3"])
+    sma.apply_transaction(ledger, ToyNet(), night_b, verdicts_of(night_b), store=store)
+    store = {"checkpoint": ToyNet().checkpoint()}
+    event = sleep_event(prepared, prepared["mask_digest"])
+    named = both_named(prepared["mask_digest"], night_b["mask_digest"])
+    with pytest.raises(ValueError, match=named):
+        sma.restore_mask(ledger.events(), store, events=[event], redo=prune)
+
+
+def test_a_redo_proof_naming_another_mask_is_refused_even_with_a_pruned_state(tmp_path):
+    # round 4 self-review PIN (coverage U2): the proof's state is correctly pruned but it names
+    # another mask; only the digest clause refuses it
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+
+    def other_mask(p, s):
+        return {**prune(p, s), "applied_mask_digest": "ab" * 32}
+
+    event = sleep_event(prepared, prepared["mask_digest"])
+    with pytest.raises(ValueError, match="redo did not prove"):
+        sma.restore_mask(ledger.events(), store, events=[event], redo=other_mask)
+
+
+def test_a_redo_proof_that_prunes_only_part_of_the_mask_is_refused(tmp_path):
+    # round 4 self-review PIN (coverage U6): ANY pruned unit still a member refuses the proof, not
+    # only all of them
+    net, store, ledger = fresh(tmp_path)
+    mask = sma.prepare(SLEEP_ID, TICK, kept=["u1"], pruned=["u2", "u3"])
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(ledger, net, mask, verdicts_of(mask), store=store, crash_at=4)
+
+    def half(p, s):
+        return {"applied_mask_digest": p["mask_digest"], "state": {**s, "members": ["u1", "u3"]}}
+
+    event = sleep_event(mask, mask["mask_digest"])
+    with pytest.raises(ValueError, match="redo did not prove"):
+        sma.restore_mask(ledger.events(), store, events=[event], redo=half)
+
+
+@pytest.mark.parametrize("tick", ["٤١", "½"], ids=["arabic_indic", "vulgar_half"])
+def test_a_non_ascii_digit_tick_is_refused_by_name(tmp_path, tick):
+    # round 4 self-review PIN (coverage T3/T4): int() reads Arabic-Indic "41" as 41, and isnumeric()
+    # admits a fraction int() then rejects unnamed; only an ASCII digit string is a tick
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    event = {**sleep_event(prepared, prepared["mask_digest"]), "tick": tick}
+    with pytest.raises(ValueError, match="tick"):
+        sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+
+
+def test_saved_records_key_the_unit_and_the_mask_by_str(tmp_path):
+    # round 4 self-review PIN (coverage S2, S4): a saved record for unit 1 under "1" is the same
+    # record, and two masks committed at one key each get their own saved records
+    net, store, ledger = fresh(tmp_path)
+    forged = forged_mixed()
+    sma.apply_transaction(ledger, net, forged, verdicts_of(forged), store=store)
+    payload = {"unit_id": "1", "sleep_id": SLEEP_ID, "mask_digest": forged["mask_digest"]}
+    ledger.record_sleep_save({**payload, "verdict": "kept"})
+    assert [r["unit_id"] for r in sma.save_unit_records(ledger)] == ["u2"]
+    second = sma.prepare(SLEEP_ID, TICK, kept=["u2"], pruned=["u3"])  # u2 already saved once
+    sma.apply_transaction(ledger, net, second, verdicts_of(second), store=store)
+    saved = sma.save_unit_records(ledger)
+    assert sorted((r["unit_id"], r["mask_digest"]) for r in saved) == [
+        ("u2", second["mask_digest"]),
+        ("u3", second["mask_digest"]),
+    ]
