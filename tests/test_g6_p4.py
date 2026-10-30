@@ -737,6 +737,19 @@ def test_an_event_at_another_tick_does_not_resolve_the_mask(tmp_path):
     assert written == [] and result == reference(post=False)
 
 
+def test_a_non_sleep_row_at_the_key_is_not_read_as_the_latest_progress_event(tmp_path):
+    # round 3, panel-g6-a MINOR-5 (P7), lens C m1, enforcer #7133 MINOR-2: only R2's `sleep` kind is
+    # a progress event; another kind at the same (sleep_id, tick), later in the list, must not read
+    # as the sentinel and roll back the completion the sleep event proves
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    other = {**sleep_event(prepared, prepared["mask_digest"]), "kind": "episode"}
+    del other["applied_mask_digest"]
+    events = [sleep_event(prepared, prepared["mask_digest"]), other]
+    result, written = sma.restore_mask(ledger.events(), store, events=events, redo=redo)
+    assert [r["kind"] for r in written] == ["sleep_mask_commit"]
+    assert result == reference(post=True)
+
+
 @pytest.mark.parametrize("tick", [None, "4l"], ids=["no_tick", "not_an_int"])
 def test_a_progress_event_whose_tick_is_not_an_integer_is_refused_by_name(tmp_path, tick):
     # round 3, panel-g6-a mutant N17 + MINOR-5, enforcer #7133 MINOR-2: the key compares ticks as
