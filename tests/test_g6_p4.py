@@ -1388,3 +1388,63 @@ def test_an_event_proved_retry_beside_a_committed_mask_rolls_back_under_a_later_
         "state": applied(night),
         "folded": {"u1": "kept", "u2": "kept", "u3": "pruned"},
     }
+
+
+def test_a_checkpoint_at_the_masks_own_tick_is_no_later_evidence(tmp_path):
+    # round 5 self-review PIN (coverage: '>=' for '>'): the event path's checkpoint is pre-apply;
+    # stamped with the mask's own tick it has not moved past it, so the mask is redone
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    store["checkpoint"]["tick"] = TICK
+    event = sleep_event(prepared, prepared["mask_digest"])
+    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+    assert [r["kind"] for r in written] == ["sleep_mask_commit"]
+    assert result == reference(post=True)
+
+
+def test_a_later_sleep_event_of_the_same_night_at_another_tick_is_later_evidence(tmp_path):
+    # round 5 self-review PIN (coverage: 'another sleep_id' for 'another key'): R2 writes a sleep
+    # event every learner-affecting tick, so a later tick of the same night ran without the mask
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    later = {**sleep_event(prepared, sma.SENTINEL), "tick": str(TICK + 1)}
+    events = [sleep_event(prepared, prepared["mask_digest"]), later]
+    result, written = sma.restore_mask(ledger.events(), store, events=events, redo=redo)
+    assert written == [] and result == reference(post=False)
+
+
+OWN_REASONS = {
+    "members_none": "list of members",
+    "members_str": "list of members",
+    "kept_dropped": "dropped a kept unit",
+    "kept_half": "dropped a kept unit",
+}
+
+
+@pytest.mark.parametrize("shape", sorted(OWN_REASONS))
+def test_a_redo_proof_is_refused_for_its_own_reason(tmp_path, shape):
+    # round 5 self-review PINS (coverage): the members type guard and the kept-subset check each
+    # fire on their own case ("u1u3" also fails the kept check; one of two kept units dropped)
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    hooks = {**BAD_PROOFS, "kept_half": proved_with(members=["u1"])}
+    event = sleep_event(prepared, prepared["mask_digest"])
+    with pytest.raises(ValueError, match=OWN_REASONS[shape]):
+        sma.restore_mask(ledger.events(), store, events=[event], redo=hooks[shape])
+
+
+def test_tick_zero_is_a_tick():
+    # round 5 self-review PIN (coverage: '> 0' for '>= 0'): R2's counter starts at 0
+    row = sma.prepare(SLEEP_ID, 0, kept=["u1"], pruned=["u2"])
+    commit = {"kind": "sleep_mask_commit", "sleep_id": SLEEP_ID, "mask_digest": row["mask_digest"]}
+    event = {"applied_mask_digest": row["mask_digest"], "sleep_id": SLEEP_ID, "tick": "0"}
+    assert sma.check_applied_mask(event, [row, commit]) is None
+
+
+def test_expected_mask_reads_commits_of_its_own_sleep_id_only():
+    # round 5 self-review PIN (coverage): a commit row forged at ANOTHER sleep_id carrying this
+    # mask's digest commits nothing here
+    row = prepared_row()
+    forged_commit = {
+        "kind": "sleep_mask_commit",
+        "sleep_id": "s1-n4",
+        "mask_digest": row["mask_digest"],
+    }
+    assert sma.expected_mask([row, forged_commit], SLEEP_ID, TICK) == sma.SENTINEL
