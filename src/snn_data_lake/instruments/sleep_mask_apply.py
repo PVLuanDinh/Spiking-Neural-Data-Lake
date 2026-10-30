@@ -69,7 +69,7 @@ def prepare(sleep_id, tick, *, kept=(), pruned=(), synapses=()):
     row = {
         "kind": "sleep_mask_prepared",
         "sleep_id": sleep_id,
-        "tick": int(tick),
+        "tick": _tick(tick, sleep_id),
         "kept": sorted(str(u) for u in kept),
         "pruned": sorted(str(u) for u in pruned),
         "synapses": [
@@ -125,7 +125,7 @@ def apply_transaction(ledger, net, prepared, verdicts, *, store, crash_at=None):
         raise ValueError(f"mask {digest} keeps and prunes one unit")
     if not verdicts:
         raise ValueError(f"mask {digest}: an empty verdict set is refused (A12 step 2)")
-    sides = {u: side for side in ("kept", "pruned") for u in prepared[side]}
+    sides = {str(u): side for side in ("kept", "pruned") for u in prepared[side]}
     for v in verdicts:
         if (
             v.get("kind") != "sleep_verdict"
@@ -133,9 +133,9 @@ def apply_transaction(ledger, net, prepared, verdicts, *, store, crash_at=None):
             or str(v.get("mask_digest")) != str(digest)
         ):
             raise ValueError(f"verdict does not carry the prepared mask {digest}: {v!r}")
-        if v.get("unit_id") not in sides or sides[v["unit_id"]] != v.get("verdict"):
+        if "unit_id" not in v or sides.get(str(v["unit_id"])) != v.get("verdict"):
             raise ValueError(f"verdict does not match its unit's side of the mask: {v!r}")
-    if sorted((v["unit_id"] for v in verdicts), key=str) != sorted(sides, key=str):
+    if sorted(str(v["unit_id"]) for v in verdicts) != sorted(sides):
         raise ValueError(f"verdicts must name every unit of the mask once: {sorted(sides)}")
 
     def boundary(i):
@@ -194,7 +194,7 @@ def _at_key(row, sleep_id, tick):
 def _tick(value, sleep_id):
     if type(value) is int or (isinstance(value, str) and value.isascii() and value.isdigit()):
         return int(value)
-    raise ValueError(f"row at sleep_id {sleep_id} carries no integer tick: {value!r}")
+    raise ValueError(f"no integer tick at sleep_id {sleep_id}: {value!r}")
 
 
 def mask_committed(rows_or_home, sleep_id, mask_digest) -> bool:
@@ -248,21 +248,21 @@ def _resolve(prepared, events, checkpoint, rows):
         for r in rows
         if r.get("kind") == "sleep_mask_prepared" and _at_key(r, sleep_id, tick)
     } - {own}
-    if own in (ckpt, event):
-        other = event if ckpt == own else ckpt
-        if other in (own, SENTINEL) or (ckpt != own and other not in siblings):
-            other = min(siblings & _committed_digests(rows, sleep_id), default=None)
-        if other is not None:
-            raise ValueError(
-                f"masks {own} and {other} both claim ({sleep_id}, {tick}); one key commits one mask"
-            )
-        return "checkpoint" if ckpt == own else "event"
-    if event in (SENTINEL, *siblings):
-        return "rolled_back"
-    raise ValueError(
-        f"sleep event at ({prepared['sleep_id']}, {prepared['tick']}) claims mask {event}, "
-        f"prepared {own}"
-    )
+    if own not in (ckpt, event):
+        if event in (SENTINEL, *siblings):
+            return "rolled_back"
+        raise ValueError(f"sleep event at ({sleep_id}, {tick}) claims mask {event}, prepared {own}")
+    if ckpt == own and event not in (own, SENTINEL):
+        rival = event
+    elif ckpt != own and ckpt in siblings:
+        rival = ckpt
+    else:
+        rival = min(siblings & _committed_digests(rows, sleep_id), default=None)
+    if rival is not None:
+        raise ValueError(
+            f"masks {own} and {rival} both claim ({sleep_id}, {tick}); one key commits one mask"
+        )
+    return "checkpoint" if ckpt == own else "event"
 
 
 # distinct-from: substrate/learner_events.py -- sleep_digests are what R2's own redo compares
@@ -281,7 +281,7 @@ def _unproved(prepared, proof):
     state = proof.get("state")
     if not isinstance(state, Mapping) or "members" not in state:
         return "its proof carries no state with members"
-    if set(prepared["pruned"]) & {str(u) for u in state["members"]}:
+    if {str(u) for u in prepared["pruned"]} & {str(u) for u in state["members"]}:
         return "its state still holds a pruned unit"
     return None
 
@@ -291,15 +291,15 @@ def restore_mask(rows, store, *, events=(), redo=None):
     `events` (their OWN argument: a `sleep` row inside `rows` is never read) and the restored checkpoint;
     returns ({"state", "folded"[, "pending_redo"]}, rows to write). A prepared mask WITH a commit is
     applied state. One WITHOUT a commit resolves (`_resolve`) to:
-      - checkpoint: the checkpoint is post-apply, so ITS state's digest goes on the commit row (never
-        a state an earlier redo in the same restore moved);
+      - checkpoint: the checkpoint is post-apply, so ITS state's digest goes on the commit row;
       - event: the event proves the apply the checkpoint predates. `redo(prepared, state)` (R2's redo)
         returns a checkpoint-shaped proof {applied_mask_digest, state}; one `_unproved` rejects (no
         Mapping, another mask, no members, a pruned unit still a member) is refused, else its
-        state's digest goes on the commit row. With no hook nothing is
-        written: the row is listed under "pending_redo" and its verdicts stay out of the fold. Once a
-        LATER prepared row is committed or named by the checkpoint, the event-proved row is refused,
-        hook or not (a later night ran on a network that never held it);
+        state's digest goes on the commit row. With no hook nothing is written: the row is listed
+        under "pending_redo" and its verdicts stay out of the fold. Once a LATER prepared row is
+        committed, named by the checkpoint, or event-proved at another sleep_id (a later night), the
+        event-proved row is refused, hook or not (the later night ran on a network that never held
+        it);
       - rolled back: nothing is written, no row is deleted (P4b), its verdicts stay out of the fold.
     A second restore over the written rows writes none. A checkpoint without "state" (R2's r2.v1
     carries none) is refused by name."""
@@ -328,7 +328,12 @@ def restore_mask(rows, store, *, events=(), redo=None):
                     if p.get("kind") == "sleep_mask_prepared"
                     and (
                         (str(p.get("sleep_id")), str(p.get("mask_digest"))) in commits
-                        or str(p.get("mask_digest")) == str(checkpoint.get("applied_mask_digest"))
+                        or str(p.get("mask_digest"))
+                        == str(checkpoint.get("applied_mask_digest", SENTINEL))
+                        or (
+                            str(p.get("sleep_id")) != key[0]
+                            and _resolve(p, events, checkpoint, rows) == "event"
+                        )
                     )
                 ),
                 None,
@@ -338,7 +343,7 @@ def restore_mask(rows, store, *, events=(), redo=None):
                 # keeps a mask the later night overruled (panel-g6-a MAJOR-1)
                 raise ValueError(
                     f"mask {r['mask_digest']} is event-proved but the later mask "
-                    f"{later['mask_digest']} is committed or checkpointed; it is never redone over it"
+                    f"{later['mask_digest']} is applied after it; it is never redone over it"
                 )
             if redo is None:
                 pending[key] = r
@@ -446,7 +451,8 @@ def _is_empty_mask_row(row):
 
 def check_applied_mask(event, rows):
     """Ruling 33's check (`learner_events.check_applied_mask` at integration): the applied-mask claim on
-    one sleep progress event against the lake's mask rows. Returns the refusal reason, or None.
+    one sleep progress event against the lake's mask rows. Returns the refusal reason, or None; an
+    event whose tick is no integer, at a sleep_id with mask rows, raises ValueError (`_at_key`).
 
     `event` is any mapping carrying `applied_mask_digest`, `sleep_id` and `tick`; `rows` are the
     `sleep_mask_prepared` / `sleep_mask_commit` rows of the same lake. A planted inconsistency in any of
