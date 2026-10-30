@@ -1673,3 +1673,15 @@ def test_check_restored_compares_the_pending_redo_list():
     # reference that has none; check_restored ignored pending_redo
     ref = reference(post=False)
     assert sma.check_restored({**ref, "pending_redo": [prepared_row()]}, ref) is not None
+
+
+def test_a_sleep_event_without_r2_identity_is_refused_by_name_beside_a_cursor(tmp_path):
+    # round 6 polish (correctness, the panel-g6-a MINOR-2 class): with a checkpoint cursor, every
+    # sleep event's R2 order is read once at restore entry; an event without its event_id was
+    # refused only when no other later evidence had already decided the mask
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    store["checkpoint"]["cursor"] = [1, 4]
+    later = {"kind": "sleep", "sleep_id": "s1-n4", "tick": "0", "applied_mask_digest": "none"}
+    events = [{**sleep_event(prepared, prepared["mask_digest"]), "event_id": "1-5"}, later]
+    with pytest.raises(ValueError, match="event identity"):
+        sma.restore_mask(ledger.events(), store, events=events, redo=prune)
