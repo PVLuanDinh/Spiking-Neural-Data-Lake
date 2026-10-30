@@ -1539,3 +1539,36 @@ def test_a_malformed_checkpoint_cursor_is_refused_by_name_at_entry(tmp_path, cur
     store["checkpoint"]["cursor"] = cursor
     with pytest.raises(ValueError, match="checkpoint cursor"):
         sma.restore_mask(ledger.events(), store)
+
+
+@pytest.mark.parametrize("hooked", [False, True], ids=["no_hook", "hook"])
+def test_a_later_checkpoint_whose_state_proves_the_mask_completes_it(tmp_path, hooked):
+    # round 6, panel-g6-a MAJOR-1 (Q1 lake), ruling #7551 (2): A crashed at 4; boot 2 redid A, but
+    # the brain ran on into the maskless night s1-n4 before A's commit landed, so boot 3's
+    # checkpoint carries A's state (u2 gone, A's synapse bit) under a sentinel digest. Later
+    # evidence alone rolled A back while the restored network held it. The checkpoint state proves
+    # A: ONE commit for A from that state. Control: the maskless-night case above (state lacks A)
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    events = [
+        {**sleep_event(prepared, prepared["mask_digest"]), "event_id": "1-5"},
+        {
+            "kind": "sleep",
+            "sleep_id": "s1-n4",
+            "tick": "90",
+            "applied_mask_digest": "none",
+            "event_id": "2-3",
+        },
+    ]
+    checkpoint = {"applied_mask_digest": "none", "state": applied(prepared), "cursor": [2, 3]}
+    result, written = sma.restore_mask(
+        ledger.events(), {"checkpoint": checkpoint}, events=events, redo=prune if hooked else None
+    )
+    assert written == [
+        {
+            "kind": "sleep_mask_commit",
+            "sleep_id": SLEEP_ID,
+            "mask_digest": prepared["mask_digest"],
+            "state_digest": compact_digest(applied(prepared)),
+        }
+    ]
+    assert result == reference(post=True)
