@@ -199,9 +199,11 @@ def _at_key(row, sleep_id, tick):
 
 
 def _tick(value, sleep_id):
-    """`value` as an int: an int (never a bool) or an ASCII digit string; anything else is refused
-    by name."""
-    if type(value) is int or (isinstance(value, str) and value.isascii() and value.isdigit()):
+    """`value` as an int >= 0 (R2's sleep-tick counter): a non-negative int (never a bool) or an
+    ASCII digit string; anything else is refused by name."""
+    if (type(value) is int and value >= 0) or (
+        isinstance(value, str) and value.isascii() and value.isdigit()
+    ):
         return int(value)
     raise ValueError(f"no integer tick at sleep_id {sleep_id}: {value!r}")
 
