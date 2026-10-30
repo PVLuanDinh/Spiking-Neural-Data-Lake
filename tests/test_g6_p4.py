@@ -530,6 +530,10 @@ VERDICT_SETS = {
     "extra_unit": lambda vs: [*vs, {**vs[0], "unit_id": "u9"}],
     "no_unit_id": lambda vs: [*vs[:2], {k: v for k, v in vs[2].items() if k != "unit_id"}],
     "empty": lambda vs: [],
+    "no_unit_id_no_verdict": lambda vs: [
+        *vs[:2],
+        {k: v for k, v in vs[2].items() if k not in ("unit_id", "verdict")},
+    ],
 }
 
 
