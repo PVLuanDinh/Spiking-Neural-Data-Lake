@@ -1446,6 +1446,8 @@ def test_a_later_sleep_event_of_the_same_night_at_another_tick_is_later_evidence
 OWN_REASONS = {
     "members_none": "list of members",
     "members_str": "list of members",
+    # round 6 PIN, lens C n1 (u16, the guard as 'is None'): a set is no ordered member list
+    "members_set": "list of members",
     "kept_dropped": "dropped a kept unit",
     "kept_half": "dropped a kept unit",
     # round 6, lens C m2 = panel-g6-a MINOR-1: a synapse entry that is no [kind, pre, post, bit]
@@ -1461,6 +1463,7 @@ def test_a_redo_proof_is_refused_for_its_own_reason(tmp_path, shape):
     hooks = {
         **BAD_PROOFS,
         "kept_half": proved_with(members=["u1"]),
+        "members_set": proved_with(members={"u1", "u3"}),
         "synapse_short": proved_with(synapses=[["feed", "0"]]),
     }
     event = sleep_event(prepared, prepared["mask_digest"])
