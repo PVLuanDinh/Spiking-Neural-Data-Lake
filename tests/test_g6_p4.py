@@ -551,9 +551,10 @@ def test_a12_verdicts_must_cover_the_mask_each_on_its_side(tmp_path, shape, cras
     assert ledger.events() == [] and net.state() == ToyNet().state()
 
 
-@pytest.mark.parametrize("crash_at", [-1, 7, "2"])
+@pytest.mark.parametrize("crash_at", [-1, 7, "2", True])
 def test_a12_a_crash_position_outside_0_to_6_is_refused_not_silently_committed(tmp_path, crash_at):
-    # enforcer MINOR-4: an out-of-range crash_at would run the whole transaction and commit
+    # enforcer MINOR-4: an out-of-range crash_at would run the whole transaction and commit; round 3
+    # (lens C m4, enforcer #7133 MINOR-4): True is no boundary, though `True in range(7)` holds
     net, store, ledger = fresh(tmp_path)
     prepared = prepared_row()
     with pytest.raises(ValueError):
