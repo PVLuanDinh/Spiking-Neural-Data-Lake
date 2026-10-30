@@ -539,6 +539,10 @@ VERDICT_SETS = {
     "extra_unit": lambda vs: [*vs, {**vs[0], "unit_id": "u9"}],
     "no_unit_id": lambda vs: [*vs[:2], {k: v for k, v in vs[2].items() if k != "unit_id"}],
     "empty": lambda vs: [],
+    "duplicate_unit": lambda vs: [
+        *vs,
+        vs[0],
+    ],  # round 4, lens C m5 (s26): a PIN, green on its parent
     "no_unit_id_no_verdict": lambda vs: [
         *vs[:2],
         {k: v for k, v in vs[2].items() if k not in ("unit_id", "verdict")},
@@ -1010,3 +1014,38 @@ def test_the_applied_mask_check_refuses_an_event_without_a_tick_by_name():
     event = {"applied_mask_digest": prepared["mask_digest"], "sleep_id": SLEEP_ID, "tick": None}
     with pytest.raises(ValueError, match="tick"):
         sma.check_applied_mask(event, [prepared, commit])
+
+
+def test_a12_an_iterator_of_verdicts_transacts_like_the_list(tmp_path):
+    # round 4, panel-g6-a MINOR-5 (Q7c): validation consumed an iterator, then refused the valid set
+    net, store, ledger = fresh(tmp_path)
+    prepared = prepared_row()
+    sma.apply_transaction(ledger, net, prepared, iter(verdicts_for(prepared)), store=store)
+    kinds = [r["kind"] for r in ledger.events()]
+    assert kinds == ["sleep_mask_prepared"] + ["sleep_verdict"] * 3 + ["sleep_mask_commit"]
+
+
+def test_a12_one_night_keys_by_str_in_the_verdict_check_and_the_saved_records(tmp_path):
+    # round 4, lens C m6 [cr]: _commits, _at_key, the fold and mask_committed key by str(), but the
+    # verdict check and save_unit_records compared raw values, so a night whose sleep_id is 7 in one
+    # row and "7" in another was refused (an honest verdict) or saved twice
+    net, store, ledger = fresh(tmp_path)
+    prepared = sma.prepare(7, TICK, kept=["u1", "u3"], pruned=["u2"])
+    verdicts = [{**v, "sleep_id": "7"} for v in verdicts_of(prepared)]
+    sma.apply_transaction(ledger, net, prepared, verdicts, store=store)
+    payload = {"unit_id": "u1", "sleep_id": 7, "mask_digest": prepared["mask_digest"]}
+    ledger.record_sleep_save({**payload, "verdict": "kept"})
+    assert sorted(r["unit_id"] for r in sma.save_unit_records(ledger)) == ["u2", "u3"]
+
+
+def test_a12_a_forged_mask_keeping_1_and_pruning_1_is_refused_by_name(tmp_path):
+    # round 4, lens C n1 [cr]: the raw overlap check passed kept=[1], pruned=["1"] and sorted()
+    # raised a bare TypeError; the overlap is read through str(), as prepare reads it
+    net, store, ledger = fresh(tmp_path)
+    forged = {"kind": "sleep_mask_prepared", "sleep_id": SLEEP_ID, "tick": TICK}
+    forged.update(kept=[1], pruned=["1"], synapses=[])
+    forged["mask_digest"] = mask_digest(forged)
+    verdicts = verdicts_of(forged)
+    with pytest.raises(ValueError, match="keeps and prunes"):
+        sma.apply_transaction(ledger, net, forged, verdicts, store=store)
+    assert ledger.events() == []
