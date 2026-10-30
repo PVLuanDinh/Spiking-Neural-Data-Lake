@@ -191,8 +191,8 @@ def _committed_digests(rows, sleep_id):
 # distinct-from: growth/heterogeneous_microcircuit.py -- run_circuit drives ticks. Site read.
 def _at_key(row, sleep_id, tick):
     """True when `row` sits at (sleep_id, tick), the redo key D21 item 2 names; ticks compare as
-    integers (R2's event spells the tick str(int), brain.py:6064). The sleep_id is read first, so
-    only a row at this sleep_id can refuse."""
+    integers (R2's event spells the tick str(int), Brain._r2_sleep_learning). The sleep_id is read
+    first, so only a row at this sleep_id can refuse."""
     if str(row.get("sleep_id")) != str(sleep_id):
         return False
     return _tick(row.get("tick"), sleep_id) == _tick(tick, sleep_id)
@@ -277,7 +277,8 @@ def _resolve(prepared, events, checkpoint, rows):
 
 
 # distinct-from: substrate/learner_events.py -- sleep_digests are what R2's own redo compares
-#   (interaction_learning.py:914-940), the stronger proof O1 binds; this is the hook's stub check.
+#   (readout/interaction_learning.py::SpikingInteractionLearner.hydrate), the stronger proof O1
+#   binds; this is the hook's stub check.
 # distinct-from: gates/move_gate.py -- census-mode pair refusal, not a redo proof. Site read.
 # distinct-from: gates/dormancy_gate.py -- the phantom-import red, not a redo proof. Site read.
 # distinct-from: growth/cortical_prior.py -- e_fraction, a measured constant lookup. Site read.
