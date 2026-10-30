@@ -268,10 +268,14 @@ def redo(prepared, checkpoint_state):
 
 
 def prune(prepared, state):
-    """A redo stand-in that applies the mask's prune to WHATEVER state it is handed (round 4: a
-    restore that redoes onto a moved state is visible in the members)."""
+    """A redo stand-in that applies the mask (its prune and, round 5, its synapse bits) to WHATEVER
+    state it is handed (round 4: a restore that redoes onto a moved state is visible in the
+    members)."""
     members = sorted(set(state["members"]) - set(prepared["pruned"]))
-    return {"applied_mask_digest": prepared["mask_digest"], "state": {**state, "members": members}}
+    bits = {tuple(s[:3]): s[3] for s in [*state["synapses"], *prepared["synapses"]]}
+    synapses = sorted([*k, v] for k, v in bits.items())
+    proved = {**state, "members": members, "synapses": synapses}
+    return {"applied_mask_digest": prepared["mask_digest"], "state": proved}
 
 
 def both_named(a, b):
@@ -973,6 +977,16 @@ def test_an_earlier_pending_mask_rolls_back_under_a_later_maskless_night(tmp_pat
     assert written == [] and result == {"state": net.state(), "folded": {}}
 
 
+def proved_with(**fields):
+    """A redo that applies the mask, then overrides the named fields of its proof's state."""
+
+    def hook(prepared, state):
+        proof = prune(prepared, state)
+        return {**proof, "state": {**proof["state"], **fields}}
+
+    return hook
+
+
 BAD_PROOFS = {
     "none": lambda p, s: None,
     "tuple": lambda p, s: (p["mask_digest"], s),
@@ -982,6 +996,12 @@ BAD_PROOFS = {
         "state": {k: v for k, v in s.items() if k != "members"},
     },
     "identity": lambda p, s: {"applied_mask_digest": p["mask_digest"], "state": s},
+    # round 5, panel-g6-a MINOR-2 (P5a/P5b/P8a/P8b) = lens C m2: members that are no list or tuple,
+    # a kept unit dropped, or the mask's synapse bit left unapplied
+    "members_none": proved_with(members=None),
+    "members_str": proved_with(members="u1u3"),
+    "kept_dropped": proved_with(members=[]),
+    "synapse_unapplied": proved_with(synapses=ToyNet().state()["synapses"]),
 }
 
 
