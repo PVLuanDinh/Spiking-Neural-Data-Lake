@@ -254,7 +254,9 @@ def _resolve(i, rows, sleeps, checkpoint, cursor, last_prepared):
     R2's tick restarts every boot, so a raw tick orders nothing across boots) -- a prepared row
     after it in the lake (`last_prepared`), a sleep event after the latest one at its key, or a
     checkpoint `cursor` past that event's R2 order -- resolves rolled back, never refused: a later
-    boot or night already ran without it. Otherwise one key commits one mask, refused naming both:
+    boot or night already ran without it. Unless the checkpoint's state proves it (`_unproved`,
+    ruling #7551): a later run then carried it, so it completes from that state ("checkpoint").
+    Otherwise one key commits one mask, refused naming both:
     a checkpoint naming this mask beside a latest event naming another mask at the key; either
     beside a sibling already committed at the key. An event naming a digest no mask prepared at the
     key carries is refused visibly, as `check_applied_mask` refuses it. Cost O(E + R): `sleeps` is
@@ -265,11 +267,15 @@ def _resolve(i, rows, sleeps, checkpoint, cursor, last_prepared):
     ckpt = str(checkpoint.get("applied_mask_digest", SENTINEL))
     at_key = [j for j, e in enumerate(sleeps) if _at_key(e, sleep_id, tick)]
     event = str(sleeps[at_key[-1]].get("applied_mask_digest", SENTINEL)) if at_key else SENTINEL
-    if event == own != ckpt and (
+    later = event == own != ckpt and (
         i < last_prepared
         or at_key[-1] < len(sleeps) - 1
         or (cursor is not None and cursor > _event_order(sleeps[at_key[-1]].get("event_id")))
-    ):
+    )
+    proved = later and not _unproved(
+        prepared, {"applied_mask_digest": own, "state": checkpoint["state"]}
+    )
+    if later and not proved:
         return "rolled_back"
     siblings = {
         str(r.get("mask_digest"))
@@ -288,7 +294,7 @@ def _resolve(i, rows, sleeps, checkpoint, cursor, last_prepared):
         raise ValueError(
             f"masks {own} and {rival} both claim ({sleep_id}, {tick}); one key commits one mask"
         )
-    return "checkpoint" if ckpt == own else "event"
+    return "checkpoint" if ckpt == own or proved else "event"
 
 
 # distinct-from: substrate/learner_events.py -- sleep_digests are what R2's own redo compares
