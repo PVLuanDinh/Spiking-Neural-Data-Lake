@@ -1267,3 +1267,28 @@ def test_an_event_proved_mask_rolls_back_once_a_later_night_is_named_by_the_chec
     result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=prune)
     assert [r["mask_digest"] for r in written] == [later["mask_digest"]]
     assert result == {"state": applied(later), "folded": {"u1": "kept", "u3": "pruned"}}
+
+
+def by_hand(ledger, mask, *, committed=False):
+    """A mask's prepared and verdict rows written straight to the lake (an apply_transaction
+    that crashed at 3), plus its commit row when `committed`: lakes apply_transaction refuses."""
+    for row in [mask, *verdicts_of(mask)]:
+        ledger.record_event(row)
+    if committed:
+        sma.write_commit(ledger, mask, "ab" * 32)
+
+
+def test_expected_mask_keeps_the_committed_mask_under_a_later_uncommitted_retry(tmp_path):
+    # round 5, panel-g6-a MAJOR-2 (P4 lake, mutant E2): A committed at the key; a retry B at the
+    # same key crashed at 3. Restore keeps A applied, but the slot reset to the sentinel on B:
+    # the honest event naming A read applied_mask_not_prepared and a "none" event passed
+    net, store, ledger = fresh(tmp_path)
+    first = prepared_row()
+    sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store)
+    by_hand(ledger, sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"], pruned=["u3"]))
+    rows = ledger.events()
+    event = {"applied_mask_digest": first["mask_digest"], "sleep_id": SLEEP_ID, "tick": TICK}
+    assert sma.expected_mask(rows, SLEEP_ID, TICK) == first["mask_digest"]
+    assert sma.check_applied_mask(event, rows) is None
+    none = {**event, "applied_mask_digest": sma.SENTINEL}
+    assert sma.check_applied_mask(none, rows) == sma.APPLIED_MISSING
