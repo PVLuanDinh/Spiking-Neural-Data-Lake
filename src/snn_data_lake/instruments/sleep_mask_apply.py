@@ -319,7 +319,7 @@ def _resolve(i, rows, sleeps, checkpoint, cursor, last_prepared):
 def _unproved(prepared, proof):
     """Why a redo proof does not prove `prepared` applied, or None: it must be a Mapping naming the
     mask, with a state whose members (a list or tuple) hold every kept unit and none of the pruned,
-    and whose synapses carry each of the mask's synapse bits."""
+    and whose synapses, [kind, pre, post, bit] entries, carry each of the mask's synapse bits."""
     if not isinstance(proof, Mapping):
         return f"it returned a {type(proof).__name__}, not a checkpoint-shaped proof"
     if str(proof.get("applied_mask_digest")) != str(prepared["mask_digest"]):
@@ -332,9 +332,14 @@ def _unproved(prepared, proof):
         return "its state still holds a pruned unit"
     if not {str(u) for u in prepared["kept"]} <= members:
         return "its state dropped a kept unit"
-    synapses = state.get("synapses")
-    held = {tuple(map(str, s)) for s in synapses} if isinstance(synapses, (list, tuple)) else set()
-    if not {tuple(map(str, s)) for s in prepared["synapses"]} <= held:
+    synapses = state.get("synapses", ())
+    if not isinstance(synapses, (list, tuple)) or any(
+        not isinstance(s, (list, tuple)) or len(s) != 4 for s in synapses
+    ):
+        return "its state's synapses are not [kind, pre, post, bit] entries"
+    # prepare's (and mask_digest's) spelling: int(bool(bit)); a synapse the state lacks is bit 0
+    bits = {(str(k), str(pre), str(post)): int(bool(b)) for k, pre, post, b in synapses}
+    if any(bits.get((k, pre, post), 0) != b for k, pre, post, b in prepared["synapses"]):
         return "its state does not carry the mask's synapse bits"
     return None
 
