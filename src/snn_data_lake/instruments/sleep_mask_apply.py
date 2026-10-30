@@ -224,7 +224,11 @@ def _resolve(prepared, events, checkpoint, rows):
     own = str(prepared["mask_digest"])
     if str(checkpoint.get("applied_mask_digest", SENTINEL)) == own:
         return "checkpoint"
-    at_key = [e for e in events if _at_key(e, prepared["sleep_id"], prepared["tick"])]
+    at_key = [
+        e
+        for e in events
+        if e.get("kind") == "sleep" and _at_key(e, prepared["sleep_id"], prepared["tick"])
+    ]
     event = str(at_key[-1].get("applied_mask_digest", SENTINEL)) if at_key else SENTINEL
     if event == own:
         return "event"
