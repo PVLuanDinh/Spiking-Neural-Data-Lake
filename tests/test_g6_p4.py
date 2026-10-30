@@ -881,18 +881,25 @@ def test_a_checkpoint_naming_one_mask_and_an_event_naming_its_retry_is_refused(t
     assert ledger.events() == rows
 
 
-def test_a_stale_event_naming_one_mask_and_a_checkpoint_naming_its_retry_is_refused(tmp_path):
+def test_a_stale_event_naming_one_mask_and_a_checkpoint_naming_its_retry_completes_the_retry(
+    tmp_path,
+):
     # round 4, lens C MAJOR-1 (cr1, the converse order): the event names Y, the retry Z at the same
-    # key crashed at 5 so the checkpoint names Z. Event-first redid Y over post-Z and committed both
+    # key crashed at 5 so the checkpoint names Z. Event-first redid Y over post-Z, both committed
+    # RE-POINTED round 6 (O13 = COMPLETE, scoped, ruling #7551 (3)): Y has later evidence (Z's
+    # row) and Z's state does not prove it, so Y resolves rolled back and is no rival; Z completes
+    # from the checkpoint, ONE commit at the key (round 4 refused on every boot: the AZ wedge)
     prepared, store, ledger = crashed_run(tmp_path, 4)
     retry = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"], pruned=["u3"])
     with pytest.raises(sma.InjectedCrash):
         sma.apply_transaction(ledger, ToyNet(), retry, verdicts_of(retry), store=store, crash_at=5)
-    rows = ledger.events()
     event = sleep_event(prepared, prepared["mask_digest"])
-    with pytest.raises(ValueError, match=both_named(prepared["mask_digest"], retry["mask_digest"])):
-        sma.restore_mask(rows, store, events=[event], redo=prune)
-    assert ledger.events() == rows
+    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=prune)
+    assert [r["mask_digest"] for r in written] == [retry["mask_digest"]]
+    assert result == {
+        "state": applied(retry),
+        "folded": {"u1": "kept", "u2": "kept", "u3": "pruned"},
+    }
 
 
 def test_an_event_completion_beside_a_committed_mask_at_the_same_key_is_refused(tmp_path):
@@ -1593,3 +1600,31 @@ def test_a_later_checkpoint_whose_state_proves_the_mask_completes_it(tmp_path, h
         }
     ]
     assert result == reference(post=True)
+
+
+def test_a_checkpoint_named_mask_completes_once_its_live_retrys_event_gets_later_evidence(
+    tmp_path,
+):
+    # round 6, O13 = COMPLETE, scoped (ruling #7551 (3), panel-g6-a ZA at boot 2, lens C O13b; a
+    # hand-built lake, lens C m3: R2 never re-emits a key): Z crashed at 5 (the checkpoint names
+    # Z), then A at Z's key crashed at 4 and its event names A. With no later evidence A is live
+    # and Z is refused (the round-4 pin above). A later night's event then rolls A back (Z's state
+    # does not prove A), so Z completes from the checkpoint: one commit at the key, never two
+    net, store, ledger = fresh(tmp_path)
+    first = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"], pruned=["u3"])
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store, crash_at=5)
+    live = prepared_row()
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(ledger, ToyNet(), live, verdicts_of(live), store=store, crash_at=4)
+    rows = ledger.events()
+    events = [sleep_event(live, live["mask_digest"])]
+    with pytest.raises(ValueError, match=both_named(first["mask_digest"], live["mask_digest"])):
+        sma.restore_mask(rows, store, events=events, redo=prune)
+    later_night = {"kind": "sleep", "sleep_id": "s1-n4", "tick": "0", "applied_mask_digest": "none"}
+    result, written = sma.restore_mask(rows, store, events=[*events, later_night], redo=prune)
+    assert [r["mask_digest"] for r in written] == [first["mask_digest"]]
+    assert result == {
+        "state": applied(first),
+        "folded": {"u1": "kept", "u2": "kept", "u3": "pruned"},
+    }
