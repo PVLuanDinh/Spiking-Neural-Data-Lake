@@ -366,6 +366,25 @@ def test_c18_restored_state_equals_the_registered_reference_at_each_boundary(tmp
     assert ("sleep_mask_commit" in kinds) == (position == 6)
 
 
+@pytest.mark.parametrize("hooked", [False, True], ids=["no_hook", "hook"])
+def test_c18_between_4_and_5_in_d21s_shape_the_event_and_redo_restore_the_mask(tmp_path, hooked):
+    # round 3, lens C MAJOR-4 (D21's C18 note): R2 writes no per-tick checkpoint, so position 5 is
+    # driven by the pre-night checkpoint plus the event naming the mask: with R2's redo it reaches
+    # the post-mask reference with one commit; without a hook it is pending and nothing is written
+    prepared, store, ledger = crashed_run(tmp_path, 5)
+    store = {"checkpoint": ToyNet().checkpoint()}
+    event = sleep_event(prepared, prepared["mask_digest"])
+    restored, written = sma.restore_mask(
+        ledger.events(), store, events=[event], redo=redo if hooked else None
+    )
+    if hooked:
+        assert [r["kind"] for r in written] == ["sleep_mask_commit"]
+        assert restored == reference(post=True)
+    else:
+        assert written == [] and restored.pop("pending_redo") == [prepared]
+        assert restored == reference(post=False)
+
+
 @pytest.mark.parametrize("position", range(2, 5), ids=BOUNDARIES[2:5])
 def test_c18_a_planted_restore_that_folds_uncommitted_verdicts_reds(tmp_path, position):
     prepared, store, ledger = crashed_run(tmp_path, position)
