@@ -111,7 +111,8 @@ def apply_transaction(ledger, net, prepared, verdicts, *, store, crash_at=None):
     """A12 steps 1-5 as one transaction; returns the commit row. `net` is the active network (it owns
     `apply_mask(prepared)`, `checkpoint()` and `state()`); `store["checkpoint"]` is the learner
     checkpoint step 4 replaces. Refused before any row lands or the network moves: a prepared row whose
-    body no longer digests to its mask_digest; a verdict that does not name the prepared row's sleep_id
+    body no longer digests to its mask_digest; a (sleep_id, tick) the lake already commits a mask
+    at (one key commits one mask); a verdict that does not name the prepared row's sleep_id
     and mask_digest; a unit both kept and pruned; a verdict set whose units are not exactly kept +
     pruned, each on its own side (step 2: EVERY domain unit's verdict, so an empty set is refused,
     and a synapse-only mask cannot transact); a crash_at that is not an int in 0..6."""
@@ -119,6 +120,12 @@ def apply_transaction(ledger, net, prepared, verdicts, *, store, crash_at=None):
     digest = prepared["mask_digest"]
     if mask_digest(prepared) != digest:
         raise ValueError(f"prepared row no longer digests to its mask_digest {digest}")
+    sleep_id, tick = prepared["sleep_id"], prepared["tick"]
+    held = expected_mask(ledger.events(), sleep_id, tick)
+    if held != SENTINEL:
+        raise ValueError(
+            f"({sleep_id}, {tick}) already has committed mask {held}; one key commits one mask"
+        )
     if crash_at is not None and (type(crash_at) is not int or crash_at not in range(7)):
         raise ValueError(f"crash_at must be one of C18's boundaries 0..6, got {crash_at!r}")
     if {str(u) for u in prepared["kept"]} & {str(u) for u in prepared["pruned"]}:
