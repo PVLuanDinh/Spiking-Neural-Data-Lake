@@ -1305,3 +1305,18 @@ def test_a12_a_second_transaction_at_a_committed_key_is_refused_before_any_row_l
         with pytest.raises(ValueError, match="committed"):
             sma.apply_transaction(ledger, net, mask, verdicts_of(mask), store=store)
         assert ledger.events() == rows and net.state() == before
+
+
+def test_a12_a_forged_prepared_row_with_a_non_integer_tick_is_refused_before_any_row_lands(
+    tmp_path,
+):
+    # round 5, panel-g6-a MINOR-3 (P7): mask_digest int()s the tick, so a forged row at tick 41.9
+    # carries a valid digest; apply_transaction committed it, and every later restore at its
+    # sleep_id then raised on the tick. The transaction reads the tick through the readers' rule
+    net, store, ledger = fresh(tmp_path)
+    row = {"kind": "sleep_mask_prepared", "sleep_id": SLEEP_ID, "tick": 41.9}
+    row.update(kept=["u1", "u3"], pruned=["u2"], synapses=[])
+    row["mask_digest"] = mask_digest(row)
+    with pytest.raises(ValueError, match="tick"):
+        sma.apply_transaction(ledger, net, row, verdicts_of(row), store=store)
+    assert ledger.events() == [] and net.state() == ToyNet().state()
