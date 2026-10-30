@@ -257,8 +257,9 @@ def _resolve(i, rows, sleeps, checkpoint, past, last_prepared):
     R2's tick restarts every boot, so a raw tick orders nothing across boots) -- a prepared row
     after it in the lake (`last_prepared`), a sleep event after the latest one at its key, or a
     checkpoint cursor past that event's R2 order (`past[j]` for sleep event j) -- resolves rolled
-    back, never refused: a later boot or night already ran without it. Unless the checkpoint's state proves it (`_unproved`,
-    ruling #7551): a later run then carried it, so it completes from that state ("checkpoint").
+    back, never refused: a later boot or night already ran without it. Unless the checkpoint's
+    state proves it (`_unproved`, ruling #7551): a later run then carried it, so it completes from
+    that state ("checkpoint").
     Otherwise one key commits one mask, refused naming both: a checkpoint naming this mask beside a
     latest event naming another mask at the key, unless that mask itself resolves rolled back here
     (O13, ruling #7551: a stale event of a rolled-back try is no rival); either beside a sibling
@@ -360,7 +361,8 @@ def restore_mask(rows, store, *, events=(), redo=None):
         so only the lake's last prepared row can be redone or pending;
       - rolled back: nothing is written, no row is deleted (P4b), its verdicts stay out of the fold.
     A second restore over the written rows writes none. A checkpoint without "state" (R2's r2.v1
-    carries none), or with a "cursor" that is no R2 (session, seq) pair, is refused by name.
+    carries none), or with a "cursor" that is no R2 (session, seq) pair, is refused by name; beside a
+    cursor, so is a sleep event without its R2 identity (event_id).
     CALLER PRECONDITION (owed to O1, lens C m1): the written rows land in the lake before the brain
     runs on; a night run before they land is later evidence that can roll back a mask the network
     carries, unless the checkpoint's state proves it. Cost: each commit-less row is resolved once,
