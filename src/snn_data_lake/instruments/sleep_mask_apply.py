@@ -229,7 +229,7 @@ def fold_verdicts(rows):
 # distinct-from: growth/learning_progress.py -- GoalStore.append_event writes a row, resolves nothing;
 #   sleep/structural_rewiring.py (topology pass), growth/growth_stop.py (feed cursor),
 #   instruments/memory_diagnostic.py and instruments/world_red_probe.py (row statistics): none resolves a
-#   commit-less mask. This replaces this file's own _applied_digest. Sites read.
+#   commit-less mask. Sites read.
 def _resolve(prepared, events, checkpoint, rows):
     """D21 + ruling #6977 O3: how restore resolves a commit-less prepared row -- "checkpoint" (the
     checkpoint names it: it is post-apply, so redo never runs on it), "event" (the LATEST progress
