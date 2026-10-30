@@ -1450,3 +1450,42 @@ def test_expected_mask_reads_commits_of_its_own_sleep_id_only():
         "mask_digest": row["mask_digest"],
     }
     assert sma.expected_mask([row, forged_commit], SLEEP_ID, TICK) == sma.SENTINEL
+
+
+def test_a_mask_the_checkpoint_names_completes_from_it_despite_later_evidence(tmp_path):
+    # round 5 iteration-2 PIN (coverage: the one rule without its '!= checkpoint'): the checkpoint
+    # and the event both name the mask, so the checkpoint is post-apply; a later night's event does
+    # not roll it back
+    prepared, store, ledger = crashed_run(tmp_path, 5)
+    later_night = {
+        "kind": "sleep",
+        "sleep_id": "s1-n4",
+        "tick": "90",
+        "applied_mask_digest": "none",
+    }
+    events = [sleep_event(prepared, prepared["mask_digest"]), later_night]
+    result, written = sma.restore_mask(ledger.events(), store, events=events, redo=prune)
+    assert [r["mask_digest"] for r in written] == [prepared["mask_digest"]]
+    assert result == reference(post=True)
+
+
+def test_a_checkpoint_before_the_masks_tick_is_no_later_evidence(tmp_path):
+    # round 5 iteration-2 PIN (coverage: '!=' for '>'): D21's checkpoint is written before the
+    # apply, so an earlier tick on it leaves the event-proved mask to be redone
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    store["checkpoint"]["tick"] = TICK - 1
+    event = sleep_event(prepared, prepared["mask_digest"])
+    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+    assert [r["kind"] for r in written] == ["sleep_mask_commit"]
+    assert result == reference(post=True)
+
+
+def test_later_evidence_is_counted_after_the_latest_event_at_the_masks_key(tmp_path):
+    # round 5 iteration-2 PIN (coverage: at_key[0] for at_key[-1]): an event at another key that
+    # sits between two events at the mask's key is not after the latest one, so it is no evidence
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    own = sleep_event(prepared, prepared["mask_digest"])
+    other = {**sleep_event(prepared, sma.SENTINEL), "tick": str(TICK - 1)}
+    result, written = sma.restore_mask(ledger.events(), store, events=[own, other, own], redo=redo)
+    assert [r["kind"] for r in written] == ["sleep_mask_commit"]
+    assert result == reference(post=True)
