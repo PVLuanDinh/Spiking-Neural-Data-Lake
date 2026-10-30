@@ -1048,6 +1048,10 @@ def test_the_applied_mask_check_refuses_an_event_without_a_tick_by_name():
     event = {"applied_mask_digest": prepared["mask_digest"], "sleep_id": SLEEP_ID, "tick": None}
     with pytest.raises(ValueError, match="tick"):
         sma.check_applied_mask(event, [prepared, commit])
+    # round 5, lens C m4: the uncommitted digest returned APPLIED_UNCOMMITTED before the tick was
+    # read; one malformed event gets one outcome whatever digest it names
+    with pytest.raises(ValueError, match="tick"):
+        sma.check_applied_mask(event, [prepared])
 
 
 def test_a12_an_iterator_of_verdicts_transacts_like_the_list(tmp_path):
