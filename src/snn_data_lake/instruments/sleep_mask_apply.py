@@ -182,16 +182,17 @@ def _committed_digests(rows, sleep_id):
 # distinct-from: gates/eprop_transport_gate.py -- a declaration lookup. Site read.
 # distinct-from: growth/heterogeneous_microcircuit.py -- run_circuit drives ticks. Site read.
 def _at_key(row, sleep_id, tick):
-    """True when `row` sits at (sleep_id, tick): the redo key D21 item 2 names, ticks compared as
-    integers (R2's event spells the tick str(int), brain.py:6064). The sleep_id is read first, so only
-    a row at this sleep_id can refuse; a tick on either side that is no int (a bool is none) or
-    ASCII digit string is refused by name."""
+    """True when `row` sits at (sleep_id, tick), the redo key D21 item 2 names; ticks compare as
+    integers (R2's event spells the tick str(int), brain.py:6064). The sleep_id is read first, so
+    only a row at this sleep_id can refuse."""
     if str(row.get("sleep_id")) != str(sleep_id):
         return False
     return _tick(row.get("tick"), sleep_id) == _tick(tick, sleep_id)
 
 
 def _tick(value, sleep_id):
+    """`value` as an int: an int (never a bool) or an ASCII digit string; anything else is refused
+    by name."""
     if type(value) is int or (isinstance(value, str) and value.isascii() and value.isdigit()):
         return int(value)
     raise ValueError(f"no integer tick at sleep_id {sleep_id}: {value!r}")
@@ -295,12 +296,11 @@ def restore_mask(rows, store, *, events=(), redo=None):
     applied state. One WITHOUT a commit resolves (`_resolve`) to:
       - checkpoint: the checkpoint is post-apply, so ITS state's digest goes on the commit row;
       - event: the event proves the apply the checkpoint predates. `redo(prepared, state)` (R2's redo)
-        returns a checkpoint-shaped proof {applied_mask_digest, state}; one `_unproved` rejects (no
-        Mapping, another mask, no members, a pruned unit still a member) is refused, else its
-        state's digest goes on the commit row. With no hook nothing is written: the row is listed
-        under "pending_redo" and its verdicts stay out of the fold. Once a LATER prepared row is
-        committed or named by the checkpoint (it ran on a network that never held this one), or is
-        event-proved at another sleep_id (a later night: brain mints one sleep_id per night), the
+        returns a checkpoint-shaped proof {applied_mask_digest, state}; one `_unproved` rejects is
+        refused, else its state's digest goes on the commit row. With no hook nothing is written:
+        the row is listed under "pending_redo" and its verdicts stay out of the fold. Once a LATER
+        prepared row is committed or named by the checkpoint, or is event-proved at another
+        sleep_id (a later night: brain mints one sleep_id per night), the
         event-proved row is refused, hook or not. Two event-proved rows of ONE sleep_id are redone
         in lake order, each onto the state the previous redo produced;
       - rolled back: nothing is written, no row is deleted (P4b), its verdicts stay out of the fold.
@@ -454,9 +454,9 @@ def _is_empty_mask_row(row):
 
 def check_applied_mask(event, rows):
     """Ruling 33's check (`learner_events.check_applied_mask` at integration): the applied-mask claim on
-    one sleep progress event against the lake's mask rows. Returns the refusal reason, or None; an
-    event whose tick is no integer raises ValueError (`_at_key`) wherever the tick is compared
-    against a prepared row at its sleep_id (the sentinel path, or a committed claim).
+    one sleep progress event against the lake's mask rows. Returns the refusal reason, or None;
+    raises ValueError for a non-integer tick wherever it is compared against a prepared row at its
+    sleep_id.
 
     `event` is any mapping carrying `applied_mask_digest`, `sleep_id` and `tick`; `rows` are the
     `sleep_mask_prepared` / `sleep_mask_commit` rows of the same lake. A planted inconsistency in any of
