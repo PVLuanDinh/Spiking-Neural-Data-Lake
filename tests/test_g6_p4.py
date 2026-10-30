@@ -1376,7 +1376,30 @@ def test_an_event_proved_mask_rolls_back_under_a_later_retry_committed_at_its_ke
 def test_an_event_proved_retry_beside_a_committed_mask_rolls_back_under_a_later_night(tmp_path):
     # round 5 self-review (consistency P1): A committed at the key, retry B there event-proved
     # (no later evidence: refused, as pinned above); a later night then committed. B now has later
-    # evidence, so it rolls back instead of refusing every boot
+    # evidence, so it rolls back instead of refusing every boot. Round 6: the night's state must
+    # not prove B (it keeps u3, which B prunes), else ruling #7551 (2) completes B, and the
+    # committed sibling refuses that (the case below)
+    net, store, ledger = fresh(tmp_path)
+    first = prepared_row()
+    sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store)
+    retry = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"], pruned=["u3"])
+    by_hand(ledger, retry)
+    night = sma.prepare("s1-n4", 90, kept=["u1", "u3"], pruned=["u2"])
+    sma.apply_transaction(ledger, ToyNet(), night, verdicts_of(night), store=store)
+    event = sleep_event(retry, retry["mask_digest"])
+    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=prune)
+    assert written == []
+    assert result == {
+        "state": applied(night),
+        "folded": {"u1": "kept", "u2": "pruned", "u3": "kept"},
+    }
+
+
+def test_a_retry_the_later_state_proves_beside_a_committed_mask_at_its_key_is_refused(tmp_path):
+    # round 6, ruling #7551 (2) "keep the committed-sibling refusal": A committed at the key, retry
+    # B there event-proved; a later night left a state that proves B (it prunes u3 as B does). The
+    # proof completes B, but one key commits one mask, so B is refused naming both; never a second
+    # commit at the key. OWED O14: this refusal recurs every boot (the lake is append-only)
     net, store, ledger = fresh(tmp_path)
     first = prepared_row()
     sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store)
@@ -1384,13 +1407,11 @@ def test_an_event_proved_retry_beside_a_committed_mask_rolls_back_under_a_later_
     by_hand(ledger, retry)
     night = sma.prepare("s1-n4", 90, kept=["u1", "u2"], pruned=["u3"])
     sma.apply_transaction(ledger, ToyNet(), night, verdicts_of(night), store=store)
+    rows = ledger.events()
     event = sleep_event(retry, retry["mask_digest"])
-    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=prune)
-    assert written == []
-    assert result == {
-        "state": applied(night),
-        "folded": {"u1": "kept", "u2": "kept", "u3": "pruned"},
-    }
+    with pytest.raises(ValueError, match=both_named(first["mask_digest"], retry["mask_digest"])):
+        sma.restore_mask(rows, store, events=[event], redo=prune)
+    assert ledger.events() == rows
 
 
 def test_a_checkpoint_at_the_masks_own_event_is_no_later_evidence(tmp_path):
