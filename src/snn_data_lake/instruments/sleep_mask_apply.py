@@ -236,9 +236,8 @@ def _resolve(prepared, events, checkpoint, rows):
     checkpoint names it: it is post-apply, so redo never runs on it), "event" (the LATEST progress
     event at its (sleep_id, tick) names it), or "rolled_back" (the sentinel, no event, or a sibling: a
     mask prepared at that key, committed or not). One key commits one mask, refused naming both: a
-    checkpoint naming this mask beside a latest event naming ANY other digest; an event naming it
-    beside a checkpoint naming a sibling at the key (a checkpoint naming a mask elsewhere is not
-    this key's evidence); either beside a sibling already committed at the key. When neither names
+    checkpoint naming this mask beside a latest event naming ANY other digest; either beside a
+    sibling already committed at the key. When neither names
     it, an event naming a digest no mask prepared at the key carries is refused visibly, as
     `check_applied_mask` refuses it."""
     sleep_id, tick = prepared["sleep_id"], prepared["tick"]
@@ -257,8 +256,6 @@ def _resolve(prepared, events, checkpoint, rows):
         raise ValueError(f"sleep event at ({sleep_id}, {tick}) claims mask {event}, prepared {own}")
     if ckpt == own and event not in (own, SENTINEL):
         rival = event
-    elif ckpt != own and ckpt in siblings:
-        rival = ckpt
     else:
         rival = min(siblings & _committed_digests(rows, sleep_id), default=None)
     if rival is not None:
@@ -298,16 +295,16 @@ def restore_mask(rows, store, *, events=(), redo=None):
       - event: the event proves the apply the checkpoint predates. `redo(prepared, state)` (R2's redo)
         returns a checkpoint-shaped proof {applied_mask_digest, state}; one `_unproved` rejects is
         refused, else its state's digest goes on the commit row. With no hook nothing is written:
-        the row is listed under "pending_redo" and its verdicts stay out of the fold. Once a LATER
-        prepared row is committed or named by the checkpoint, or is event-proved at another
-        sleep_id (a later night: brain mints one sleep_id per night), the
-        event-proved row is refused, hook or not. Two event-proved rows of ONE sleep_id are redone
-        in lake order, each onto the state the previous redo produced;
+        the row is listed under "pending_redo" and its verdicts stay out of the fold. ONE rule,
+        every sleep_id (ruling #7453): with ANY later evidence -- a later prepared row, a later
+        sleep event at another key, or a checkpoint whose tick is past the row's -- a later boot or
+        night already ran without the mask, so it resolves rolled back: never redone, never
+        refused. Only the lake's last prepared row can therefore be redone;
       - rolled back: nothing is written, no row is deleted (P4b), its verdicts stay out of the fold.
     A second restore over the written rows writes none. A checkpoint without "state" (R2's r2.v1
-    carries none) is refused by name."""
+    carries none) is refused by name. Cost: each commit-less row is resolved once, O(E + R), so a
+    restore is O(P * (E + R)) for P prepared rows, E events and R rows."""
     checkpoint = store["checkpoint"]
-    ckpt = str(checkpoint.get("applied_mask_digest", SENTINEL))
     if "state" not in checkpoint:
         raise ValueError(
             "restore_mask needs the checkpoint's 'state'; this checkpoint carries none "
@@ -315,6 +312,10 @@ def restore_mask(rows, store, *, events=(), redo=None):
         )
     state = checkpoint["state"]
     commits = _commits(rows)
+    last_prepared = max(
+        (i for i, r in enumerate(rows) if r.get("kind") == "sleep_mask_prepared"), default=-1
+    )
+    sleeps = [e for e in events if e.get("kind") == "sleep"]
     written, pending = [], {}
     for i, r in enumerate(rows):
         key = (str(r.get("sleep_id")), str(r.get("mask_digest")))
@@ -325,29 +326,18 @@ def restore_mask(rows, store, *, events=(), redo=None):
             continue
         applied = checkpoint["state"]
         if how == "event":
-            later = next(
-                (
-                    p
-                    for p in rows[i + 1 :]
-                    if p.get("kind") == "sleep_mask_prepared"
-                    and (
-                        (str(p.get("sleep_id")), str(p.get("mask_digest"))) in commits
-                        or str(p.get("mask_digest")) == ckpt
-                        or (
-                            str(p.get("sleep_id")) != key[0]
-                            and _resolve(p, events, checkpoint, rows) == "event"
-                        )
-                    )
-                ),
-                None,
-            )
-            if later is not None:
-                # the later mask ran on a network that never held this one: redoing it there
-                # keeps a mask the later night overruled (panel-g6-a MAJOR-1)
-                raise ValueError(
-                    f"mask {r['mask_digest']} is event-proved but the later mask "
-                    f"{later['mask_digest']} is applied after it; it is never redone over it"
+            sleep_id, tick = r["sleep_id"], r["tick"]
+            own = max(j for j, e in enumerate(sleeps) if _at_key(e, sleep_id, tick))
+            if (
+                i < last_prepared
+                or any(not _at_key(e, sleep_id, tick) for e in sleeps[own + 1 :])
+                or (
+                    "tick" in checkpoint
+                    and _tick(checkpoint["tick"], checkpoint.get("sleep_id"))
+                    > _tick(tick, sleep_id)
                 )
+            ):
+                continue
             if redo is None:
                 pending[key] = r
                 continue
