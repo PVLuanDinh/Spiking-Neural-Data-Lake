@@ -418,13 +418,18 @@ def restore_mask(rows, store, *, events=(), redo=None):
 def check_restored(restored, reference):
     """C18 (replaced): the COMPLETE restored state against the registered reference for its crash
     boundary -- every state field (membership, labels, synapse families, weights digest) and the folded
-    verdicts, never a digest lookup alone. Returns the first differing field's refusal reason, or None."""
+    verdicts and the pending redo list, never a digest lookup alone; a field one side lacks differs.
+    Returns the first differing field's refusal reason, or None."""
     fields = sorted({*restored["state"], *reference["state"]})
     for key in fields:
-        if restored["state"].get(key) != reference["state"].get(key):
+        if key not in restored["state"] or key not in reference["state"]:
+            return f"restored state {key} is on one side only"
+        if restored["state"][key] != reference["state"][key]:
             return f"restored state {key} differs from the reference"
     if restored["folded"] != reference["folded"]:
         return "restored folded verdicts differ from the reference"
+    if restored.get("pending_redo", []) != reference.get("pending_redo", []):
+        return "restored pending_redo differs from the reference"
     return None
 
 
