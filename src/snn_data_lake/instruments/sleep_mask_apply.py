@@ -115,12 +115,13 @@ def apply_transaction(ledger, net, prepared, verdicts, *, store, crash_at=None):
     and mask_digest; a unit both kept and pruned; a verdict set whose units are not exactly kept +
     pruned, each on its own side (step 2: EVERY domain unit's verdict, so an empty set is refused,
     and a synapse-only mask cannot transact); a crash_at that is not an int in 0..6."""
+    verdicts = list(verdicts)
     digest = prepared["mask_digest"]
     if mask_digest(prepared) != digest:
         raise ValueError(f"prepared row no longer digests to its mask_digest {digest}")
     if crash_at is not None and (type(crash_at) is not int or crash_at not in range(7)):
         raise ValueError(f"crash_at must be one of C18's boundaries 0..6, got {crash_at!r}")
-    if set(prepared["kept"]) & set(prepared["pruned"]):
+    if {str(u) for u in prepared["kept"]} & {str(u) for u in prepared["pruned"]}:
         raise ValueError(f"mask {digest} keeps and prunes one unit")
     if not verdicts:
         raise ValueError(f"mask {digest}: an empty verdict set is refused (A12 step 2)")
@@ -128,13 +129,13 @@ def apply_transaction(ledger, net, prepared, verdicts, *, store, crash_at=None):
     for v in verdicts:
         if (
             v.get("kind") != "sleep_verdict"
-            or v.get("sleep_id") != prepared["sleep_id"]
-            or v.get("mask_digest") != digest
+            or str(v.get("sleep_id")) != str(prepared["sleep_id"])
+            or str(v.get("mask_digest")) != str(digest)
         ):
             raise ValueError(f"verdict does not carry the prepared mask {digest}: {v!r}")
         if v.get("unit_id") not in sides or sides[v["unit_id"]] != v.get("verdict"):
             raise ValueError(f"verdict does not match its unit's side of the mask: {v!r}")
-    if sorted(v["unit_id"] for v in verdicts) != sorted(sides):
+    if sorted((v["unit_id"] for v in verdicts), key=str) != sorted(sides, key=str):
         raise ValueError(f"verdicts must name every unit of the mask once: {sorted(sides)}")
 
     def boundary(i):
@@ -377,6 +378,13 @@ def check_restored(restored, reference):
     return None
 
 
+# distinct-from: growth/placement.py -- labels_by indexes unit ids by label. Site read.
+# distinct-from: sleep/episode_consolidation.py -- _pattern_key is an assembly crc32. Site read.
+def _save_key(row):
+    """One saved record's identity, keyed by str() like `_commits` (lens C m6)."""
+    return (str(row.get("unit_id")), str(row.get("sleep_id")), str(row.get("mask_digest")))
+
+
 # distinct-from: growth/growth_loop.py::Ledger.record_sleep_save -- the row WRITER this calls;
 #   gates/unit_label_gate.py::check_saved -- the saved record's VALIDATOR, which reads no sleep rows. This
 #   decides WHICH verdicts become saved records; engine/brain.py::Brain._flush_growth flushes the grown
@@ -387,14 +395,10 @@ def save_unit_records(ledger):
     and a (unit_id, sleep_id, mask_digest) already saved is not written again. Returns the rows written."""
     rows = ledger.events()
     commits = _commits(rows)
-    saved = {
-        (r.get("unit_id"), r.get("sleep_id"), r.get("mask_digest"))
-        for r in rows
-        if r.get("kind") == "sleep_save"
-    }
+    saved = {_save_key(r) for r in rows if r.get("kind") == "sleep_save"}
     written = []
     for r in rows:
-        key = (r.get("unit_id"), r.get("sleep_id"), r.get("mask_digest"))
+        key = _save_key(r)
         if r.get("kind") != "sleep_verdict" or key in saved:
             continue
         if (str(r["sleep_id"]), str(r["mask_digest"])) not in commits:
