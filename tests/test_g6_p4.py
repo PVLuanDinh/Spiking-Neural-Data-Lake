@@ -656,6 +656,17 @@ def test_an_event_at_another_tick_does_not_resolve_the_mask(tmp_path):
     assert written == [] and result == reference(post=False)
 
 
+@pytest.mark.parametrize("tick", [None, "4l"], ids=["no_tick", "not_an_int"])
+def test_a_progress_event_whose_tick_is_not_an_integer_is_refused_by_name(tmp_path, tick):
+    # round 3, panel-g6-a mutant N17 + MINOR-5, enforcer #7133 MINOR-2: the key compares ticks as
+    # integers (R2 emits a string); a tick that is no integer is refused naming the tick, never a
+    # bare TypeError and never a silent non-match (a str-compare key skips it and rolls back)
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    event = {**sleep_event(prepared, prepared["mask_digest"]), "tick": tick}
+    with pytest.raises(ValueError, match="tick"):
+        sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+
+
 def test_two_commit_less_prepared_rows_with_one_digest_get_one_commit(tmp_path):
     # enforcer MINOR-3: the same mask prepared twice (a retried night that crashed twice at 5) is
     # ONE mask; restore must count the commit it is about to write, not only the lake's
