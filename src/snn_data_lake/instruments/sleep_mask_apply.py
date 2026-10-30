@@ -256,11 +256,14 @@ def _resolve(i, rows, sleeps, checkpoint, cursor, last_prepared):
     checkpoint `cursor` past that event's R2 order -- resolves rolled back, never refused: a later
     boot or night already ran without it. Unless the checkpoint's state proves it (`_unproved`,
     ruling #7551): a later run then carried it, so it completes from that state ("checkpoint").
-    Otherwise one key commits one mask, refused naming both:
-    a checkpoint naming this mask beside a latest event naming another mask at the key; either
-    beside a sibling already committed at the key. An event naming a digest no mask prepared at the
-    key carries is refused visibly, as `check_applied_mask` refuses it. Cost O(E + R): `sleeps` is
-    built once per restore, the siblings and commits once per call."""
+    Otherwise one key commits one mask, refused naming both: a checkpoint naming this mask beside a
+    latest event naming another mask at the key, unless that mask itself resolves rolled back here
+    (O13, ruling #7551: a stale event of a rolled-back try is no rival); either beside a sibling
+    already committed at the key. An event naming a digest no mask prepared at the key carries is
+    refused visibly, as `check_applied_mask` refuses it. Cost O(E + R) per call: `sleeps` is built
+    once per restore, the key's prepared rows and commits are rebuilt per call, and the O13 case
+    resolves the event's mask once more (that inner call never recurses: the checkpoint does not
+    name its mask)."""
     prepared = rows[i]
     sleep_id, tick = prepared["sleep_id"], prepared["tick"]
     own = str(prepared["mask_digest"])
@@ -277,16 +280,25 @@ def _resolve(i, rows, sleeps, checkpoint, cursor, last_prepared):
     )
     if later and not proved:
         return "rolled_back"
-    siblings = {
-        str(r.get("mask_digest"))
-        for r in rows
+    keyed = [
+        j
+        for j, r in enumerate(rows)
         if r.get("kind") == "sleep_mask_prepared" and _at_key(r, sleep_id, tick)
-    } - {own}
+    ]
+    siblings = {str(rows[j]["mask_digest"]) for j in keyed} - {own}
     if own not in (ckpt, event) and event in (SENTINEL, *siblings):
         return "rolled_back"
     if event not in (own, SENTINEL, *siblings):
         raise ValueError(f"sleep event at ({sleep_id}, {tick}) claims mask {event}, prepared {own}")
-    if ckpt == own and event not in (own, SENTINEL):
+    if (
+        ckpt == own
+        and event not in (own, SENTINEL)
+        and not all(
+            _resolve(j, rows, sleeps, checkpoint, cursor, last_prepared) == "rolled_back"
+            for j in keyed
+            if str(rows[j]["mask_digest"]) == event
+        )
+    ):
         rival = event
     else:
         rival = min(siblings & _committed_digests(rows, sleep_id), default=None)
