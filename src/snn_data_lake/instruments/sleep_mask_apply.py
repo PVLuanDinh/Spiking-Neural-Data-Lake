@@ -24,6 +24,7 @@ network: the apply itself is the masked arm's, and the structural arm runs insid
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.sleep_mask_apply   (self-check, lake-free)
 """
 
+from collections.abc import Mapping
 from os import PathLike
 from pathlib import Path
 
@@ -257,6 +258,27 @@ def _resolve(prepared, events, checkpoint, rows):
     )
 
 
+# distinct-from: substrate/learner_events.py -- sleep_digests are what R2's own redo compares
+#   (interaction_learning.py:914-940), the stronger proof O1 binds; this is the hook's stub check.
+# distinct-from: gates/move_gate.py -- census-mode pair refusal, not a redo proof. Site read.
+# distinct-from: gates/dormancy_gate.py -- the phantom-import red, not a redo proof. Site read.
+# distinct-from: growth/cortical_prior.py -- e_fraction, a measured constant lookup. Site read.
+# distinct-from: instruments/inseparable_mapping.py -- _decode, a code lookup. Site read.
+def _unproved(prepared, proof):
+    """Why a redo proof does not prove `prepared` applied, or None: it must be a Mapping naming the
+    mask, with a state whose members hold none of the mask's pruned units."""
+    if not isinstance(proof, Mapping):
+        return f"it returned a {type(proof).__name__}, not a checkpoint-shaped proof"
+    if str(proof.get("applied_mask_digest")) != str(prepared["mask_digest"]):
+        return f"it returned applied_mask_digest {proof.get('applied_mask_digest')!r}"
+    state = proof.get("state")
+    if not isinstance(state, Mapping) or "members" not in state:
+        return "its proof carries no state with members"
+    if set(prepared["pruned"]) & {str(u) for u in state["members"]}:
+        return "its state still holds a pruned unit"
+    return None
+
+
 def restore_mask(rows, store, *, events=(), redo=None):
     """A12's restore rule (D21-amended, ruling #6977) over G6's lake rows, R2's `sleep` progress
     `events` (their OWN argument: a `sleep` row inside `rows` is never read) and the restored checkpoint;
@@ -265,8 +287,9 @@ def restore_mask(rows, store, *, events=(), redo=None):
       - checkpoint: the checkpoint is post-apply, so ITS state's digest goes on the commit row (never
         a state an earlier redo in the same restore moved);
       - event: the event proves the apply the checkpoint predates. `redo(prepared, state)` (R2's redo)
-        returns a checkpoint-shaped proof {applied_mask_digest, state}; one that does not name the
-        mask is refused, else its state's digest goes on the commit row. With no hook nothing is
+        returns a checkpoint-shaped proof {applied_mask_digest, state}; one `_unproved` rejects (no
+        Mapping, another mask, no members, a pruned unit still a member) is refused, else its
+        state's digest goes on the commit row. With no hook nothing is
         written: the row is listed under "pending_redo" and its verdicts stay out of the fold. Once a
         LATER prepared row is committed or named by the checkpoint, the event-proved row is refused,
         hook or not (a later night ran on a network that never held it);
@@ -314,14 +337,9 @@ def restore_mask(rows, store, *, events=(), redo=None):
                 pending[key] = r
                 continue
             proof = redo(r, state)
-            if (
-                str(proof.get("applied_mask_digest")) != str(r["mask_digest"])
-                or "state" not in proof
-            ):
-                raise ValueError(
-                    f"redo did not prove mask {r['mask_digest']}: it returned "
-                    f"applied_mask_digest {proof.get('applied_mask_digest')!r}"
-                )
+            reason = _unproved(r, proof)
+            if reason:
+                raise ValueError(f"redo did not prove mask {r['mask_digest']}: {reason}")
             state = applied = proof["state"]
         written.append(
             {
