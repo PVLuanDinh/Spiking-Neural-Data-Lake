@@ -6,9 +6,11 @@ lanes/engine-1024/g6-p4reds-row/CLAUSES.md.
 
 The first 25 cases were RED on c4c10b28 (xfail(strict=True) at claude/g6-p4reds-1029@7f26853d; the
 build removed each marker with its clause); the round-2 cases (panel-g6-a, lens C, enforcer #6989,
-rulings #6977) and the round-3 cases (#7102, #7104, #7133) follow them, each committed before the
-code it needs. The redo hook returns a checkpoint-shaped proof {applied_mask_digest, state}. The API
-is the one the evidence names, placed beside the existing step-1/step-5 writers in
+rulings #6977), the round-3 cases (#7102, #7104, #7133) and the round-4 cases (#7254, #7315,
+#7326: one key commits one mask, no redo over a later night, the proof's shape, tick and str keying)
+follow them, each committed before the code it needs; a PIN is green on its parent and named so.
+The redo hook returns a checkpoint-shaped proof {applied_mask_digest, state}. The API is the one
+the evidence names, placed beside the existing step-1/step-5 writers in
 `instruments/sleep_mask_apply.py`; a name the build picks differently is the build's to reconcile
 with this file (the observables -- lake row kinds and fields, refusals, restored-state equality,
 post-crash state -- are the contract, the spelling is not). One exception: the state-digest
