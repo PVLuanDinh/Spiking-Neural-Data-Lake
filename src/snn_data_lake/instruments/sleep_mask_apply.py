@@ -63,6 +63,8 @@ def prepare(sleep_id, tick, *, kept=(), pruned=(), synapses=()):
         raise ValueError(
             "prepare refuses the fully-empty mask: kept, pruned and synapses all empty"
         )
+    if {str(u) for u in kept} & {str(u) for u in pruned}:
+        raise ValueError("prepare refuses a unit both kept and pruned")
     row = {
         "kind": "sleep_mask_prepared",
         "sleep_id": sleep_id,
@@ -109,13 +111,18 @@ def apply_transaction(ledger, net, prepared, verdicts, *, store, crash_at=None):
     `apply_mask(prepared)`, `checkpoint()` and `state()`); `store["checkpoint"]` is the learner
     checkpoint step 4 replaces. Refused before any row lands or the network moves: a prepared row whose
     body no longer digests to its mask_digest; a verdict that does not name the prepared row's sleep_id
-    and mask_digest; a verdict set whose units are not exactly kept + pruned, each on its own side
-    (step 2: EVERY domain unit's verdict, so an empty set is refused); a crash_at outside 0..6."""
+    and mask_digest; a unit both kept and pruned; a verdict set whose units are not exactly kept +
+    pruned, each on its own side (step 2: EVERY domain unit's verdict, so an empty set is refused,
+    and a synapse-only mask cannot transact); a crash_at that is not an int in 0..6."""
     digest = prepared["mask_digest"]
     if mask_digest(prepared) != digest:
         raise ValueError(f"prepared row no longer digests to its mask_digest {digest}")
-    if crash_at is not None and crash_at not in range(7):
+    if crash_at is not None and (type(crash_at) is not int or crash_at not in range(7)):
         raise ValueError(f"crash_at must be one of C18's boundaries 0..6, got {crash_at!r}")
+    if set(prepared["kept"]) & set(prepared["pruned"]):
+        raise ValueError(f"mask {digest} keeps and prunes one unit")
+    if not verdicts:
+        raise ValueError(f"mask {digest}: an empty verdict set is refused (A12 step 2)")
     sides = {u: side for side in ("kept", "pruned") for u in prepared[side]}
     for v in verdicts:
         if (
@@ -124,7 +131,7 @@ def apply_transaction(ledger, net, prepared, verdicts, *, store, crash_at=None):
             or v.get("mask_digest") != digest
         ):
             raise ValueError(f"verdict does not carry the prepared mask {digest}: {v!r}")
-        if sides.get(v.get("unit_id")) != v.get("verdict"):
+        if v.get("unit_id") not in sides or sides[v["unit_id"]] != v.get("verdict"):
             raise ValueError(f"verdict does not match its unit's side of the mask: {v!r}")
     if sorted(v["unit_id"] for v in verdicts) != sorted(sides):
         raise ValueError(f"verdicts must name every unit of the mask once: {sorted(sides)}")
