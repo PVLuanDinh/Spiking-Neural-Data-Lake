@@ -1049,3 +1049,15 @@ def test_a12_a_forged_mask_keeping_1_and_pruning_1_is_refused_by_name(tmp_path):
     with pytest.raises(ValueError, match="keeps and prunes"):
         sma.apply_transaction(ledger, net, forged, verdicts, store=store)
     assert ledger.events() == []
+
+
+def test_expected_mask_is_the_latest_committed_mask_at_the_key(tmp_path):
+    # round 4, lens C s30: two masks transacted and committed at one (sleep_id, tick) (restore never
+    # writes this, but apply_transaction does not refuse it); the slot must carry the LATER one, as
+    # the fold keeps the later verdicts. A PIN (green on its parent): it kills first-committed-wins
+    net, store, ledger = fresh(tmp_path)
+    first = prepared_row()
+    sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store)
+    second = sma.prepare(SLEEP_ID, TICK, kept=["u1"], pruned=["u3"])
+    sma.apply_transaction(ledger, net, second, verdicts_of(second), store=store)
+    assert sma.expected_mask(ledger.events(), SLEEP_ID, TICK) == second["mask_digest"]
