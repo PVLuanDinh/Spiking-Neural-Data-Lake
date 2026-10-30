@@ -1166,17 +1166,20 @@ def test_a12_unit_ids_key_by_str_in_the_verdict_check(tmp_path):
 
 def test_a_redo_proof_is_read_against_the_pruned_ids_by_str(tmp_path):
     # round 4 self-review (api-usage P1): _unproved str()ed the members but not the pruned ids, so
-    # a forged mask pruning unit 2 accepted a proof whose members still held 2
+    # a mask pruning unit 2 accepted a proof whose members still held 2. Round 5, panel-g6-a MINOR-1
+    # (U5): the round-4 forge pruned an INT 2 beside int members, so a raw compare passed it too;
+    # prepare stores the pruned id as "2", and the hook hands back the int members [1, 2]
     net, store, ledger = fresh(tmp_path)
-    mask = forged(["u1"], [2])
+    mask = sma.prepare(SLEEP_ID, TICK, kept=[1], pruned=[2])
+    assert mask["pruned"] == ["2"]
     ledger.record_event(mask)
     rows = ledger.events()
 
     def holds_two(p, s):
-        return {"applied_mask_digest": p["mask_digest"], "state": {**s, "members": ["u1", 2]}}
+        return {"applied_mask_digest": p["mask_digest"], "state": {**s, "members": [1, 2]}}
 
     event = sleep_event(mask, mask["mask_digest"])
-    with pytest.raises(ValueError, match="redo did not prove"):
+    with pytest.raises(ValueError, match="redo did not prove .*pruned unit"):
         sma.restore_mask(rows, store, events=[event], redo=holds_two)
 
 
