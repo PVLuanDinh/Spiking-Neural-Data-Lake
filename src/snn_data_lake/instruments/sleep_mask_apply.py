@@ -207,18 +207,19 @@ def fold_verdicts(rows):
 #   instruments/memory_diagnostic.py and instruments/world_red_probe.py (row statistics): none resolves a
 #   commit-less mask. This replaces this file's own _applied_digest. Sites read.
 def _resolve(prepared, events, checkpoint, commits):
-    """D21 + ruling #6977 O3: how restore resolves a commit-less prepared row -- "event" (the LATEST
-    progress event at its (sleep_id, tick) names it), "checkpoint" (the checkpoint names it and the
-    event, if any, says the sentinel), or "rolled_back" (the sentinel, no event, or a mask COMMITTED at
-    that key). An event naming any other digest is refused visibly, never rolled back."""
+    """D21 + ruling #6977 O3: how restore resolves a commit-less prepared row -- "checkpoint" (the
+    checkpoint names it: it is post-apply, whatever the event says, so redo never runs on it), "event"
+    (the LATEST progress event at its (sleep_id, tick) names it), or "rolled_back" (the sentinel, no
+    event, or a mask COMMITTED at that key). An event naming any other digest is refused visibly."""
     own = str(prepared["mask_digest"])
+    if str(checkpoint.get("applied_mask_digest", SENTINEL)) == own:
+        return "checkpoint"
     at_key = [e for e in events if _at_key(e, prepared["sleep_id"], prepared["tick"])]
     event = str(at_key[-1].get("applied_mask_digest", SENTINEL)) if at_key else SENTINEL
     if event == own:
         return "event"
     if event == SENTINEL:
-        checkpointed = str(checkpoint.get("applied_mask_digest", SENTINEL)) == own
-        return "checkpoint" if checkpointed else "rolled_back"
+        return "rolled_back"
     if (str(prepared["sleep_id"]), event) in commits:
         return "rolled_back"
     raise ValueError(
