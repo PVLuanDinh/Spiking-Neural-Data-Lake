@@ -957,15 +957,16 @@ def test_a_pending_mask_is_not_redone_under_a_later_mask_of_the_same_night(tmp_p
     }
 
 
-@pytest.mark.parametrize("evidence", ["later_night_event", "checkpoint_tick"])
+@pytest.mark.parametrize("evidence", ["later_night_event", "checkpoint_cursor"])
 def test_an_earlier_pending_mask_rolls_back_under_a_later_maskless_night(tmp_path, evidence):
     # round 5, panel-g6-a MAJOR-1 (P3 lake), ruling #7453: night A crashed at 4 and boot 1 left it
     # pending; night s1-n4 applied NO mask (no prepared row, its event carries the sentinel) and
     # moved the checkpoint (u2 relearned). Either the later night's event or a checkpoint whose
-    # tick is past A's is later evidence: A resolves rolled back on the moved checkpoint, nothing
+    # cursor is past A's event (round 6, ruling #7551 (1): lake order; the raw-tick case was a lake
+    # R2 cannot produce) is later evidence: A resolves rolled back on the moved checkpoint, nothing
     # is written, never redone over the night that relearned u2
     prepared, store, ledger = crashed_run(tmp_path, 4)
-    event = sleep_event(prepared, prepared["mask_digest"])
+    event = {**sleep_event(prepared, prepared["mask_digest"]), "event_id": "1-5"}
     net = ToyNet()
     net.labels["u2"] = "B-relearned"
     store = {"checkpoint": net.checkpoint()}
@@ -975,7 +976,7 @@ def test_an_earlier_pending_mask_rolls_back_under_a_later_maskless_night(tmp_pat
             {"kind": "sleep", "sleep_id": "s1-n4", "tick": "90", "applied_mask_digest": "none"}
         )
     else:
-        store["checkpoint"]["tick"] = 90
+        store["checkpoint"]["cursor"] = [1, 6]
     result, written = sma.restore_mask(ledger.events(), store, events=events, redo=prune)
     assert written == [] and result == {"state": net.state(), "folded": {}}
 
@@ -1392,12 +1393,13 @@ def test_an_event_proved_retry_beside_a_committed_mask_rolls_back_under_a_later_
     }
 
 
-def test_a_checkpoint_at_the_masks_own_tick_is_no_later_evidence(tmp_path):
-    # round 5 self-review PIN (coverage: '>=' for '>'): the event path's checkpoint is pre-apply;
-    # stamped with the mask's own tick it has not moved past it, so the mask is redone
+def test_a_checkpoint_at_the_masks_own_event_is_no_later_evidence(tmp_path):
+    # round 5 self-review PIN (coverage: '>=' for '>'); RE-POINTED round 6 (ruling #7551 (1): lake
+    # order, R2's cursor, never a raw tick): a checkpoint whose cursor is the mask's own event has
+    # not moved past it, so the mask is redone
     prepared, store, ledger = crashed_run(tmp_path, 4)
-    store["checkpoint"]["tick"] = TICK
-    event = sleep_event(prepared, prepared["mask_digest"])
+    store["checkpoint"]["cursor"] = [1, 5]
+    event = {**sleep_event(prepared, prepared["mask_digest"]), "event_id": "1-5"}
     result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]
     assert result == reference(post=True)
@@ -1469,12 +1471,13 @@ def test_a_mask_the_checkpoint_names_completes_from_it_despite_later_evidence(tm
     assert result == reference(post=True)
 
 
-def test_a_checkpoint_before_the_masks_tick_is_no_later_evidence(tmp_path):
-    # round 5 iteration-2 PIN (coverage: '!=' for '>'): D21's checkpoint is written before the
-    # apply, so an earlier tick on it leaves the event-proved mask to be redone
+def test_a_checkpoint_before_the_masks_event_is_no_later_evidence(tmp_path):
+    # round 5 iteration-2 PIN (coverage: '!=' for '>'); RE-POINTED round 6 (ruling #7551 (1)):
+    # D21's checkpoint is written before the apply, so a cursor before the mask's event leaves the
+    # event-proved mask to be redone
     prepared, store, ledger = crashed_run(tmp_path, 4)
-    store["checkpoint"]["tick"] = TICK - 1
-    event = sleep_event(prepared, prepared["mask_digest"])
+    store["checkpoint"]["cursor"] = [1, 4]
+    event = {**sleep_event(prepared, prepared["mask_digest"]), "event_id": "1-5"}
     result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]
     assert result == reference(post=True)
@@ -1489,3 +1492,50 @@ def test_later_evidence_is_counted_after_the_latest_event_at_the_masks_key(tmp_p
     result, written = sma.restore_mask(ledger.events(), store, events=[own, other, own], redo=redo)
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]
     assert result == reference(post=True)
+
+
+def test_an_older_boots_checkpoint_with_a_larger_tick_is_no_later_evidence(tmp_path):
+    # round 6, lens C MAJOR-1 (F1) = panel-g6-a MAJOR-2 (Q3a), ruling #7551 (1): R2's tick restarts
+    # at 0 every boot (Brain.__init__ sets _sleep_ticks), so a checkpoint an OLDER boot left at tick
+    # 300 is not past A's tick 41. Its cursor (R2's lake order) is before A's event: A is redone,
+    # where the raw tick (300 > 41) rolled it back on its first restore
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    store["checkpoint"].update(sleep_id="s0-n7", tick=300, cursor=[0, 9])
+    event = {**sleep_event(prepared, prepared["mask_digest"]), "event_id": "1-5"}
+    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+    assert [r["kind"] for r in written] == ["sleep_mask_commit"]
+    assert result == reference(post=True)
+
+
+def test_a_later_boots_checkpoint_with_a_smaller_tick_is_later_evidence(tmp_path):
+    # round 6, lens C MAJOR-1 (F2) = panel-g6-a MAJOR-2 (Q3b), ruling #7551 (1): A was left pending
+    # at tick 300 of boot 1; boot 2 ran on the pre-A network, learned u9 and moved the checkpoint at
+    # its own tick 5 with no sleep event. Its cursor is past A's event, so A rolls back; the raw
+    # ticks (5 < 300) redid A over the boot that ran without it
+    net, store, ledger = fresh(tmp_path)
+    mask = sma.prepare(
+        SLEEP_ID, 300, kept=["u1", "u3"], pruned=["u2"], synapses=[("feed", "0", "1", 0)]
+    )
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(ledger, net, mask, verdicts_of(mask), store=store, crash_at=4)
+    moved = ToyNet()
+    moved.members.add("u9")
+    checkpoint = {**moved.checkpoint(), "sleep_id": "s2-n0", "tick": 5, "cursor": [2, 3]}
+    event = {**sleep_event(mask, mask["mask_digest"]), "event_id": "1-40"}
+    result, written = sma.restore_mask(
+        ledger.events(), {"checkpoint": checkpoint}, events=[event], redo=prune
+    )
+    assert written == [] and result == {"state": moved.state(), "folded": {}}
+
+
+@pytest.mark.parametrize(
+    "cursor", ["1-5", [1], [1, -1], [True, 2]], ids=["str", "short", "negative", "bool"]
+)
+def test_a_malformed_checkpoint_cursor_is_refused_by_name_at_entry(tmp_path, cursor):
+    # round 6, panel-g6-a MINOR-2, ruling #7551 (4): the checkpoint's lake position is read ONCE at
+    # restore entry; a cursor that is no pair of non-negative ints (R2's (session, seq), the shape
+    # SpikingInteractionLearner.hydrate accepts) is refused naming it, even when no row reads it
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    store["checkpoint"]["cursor"] = cursor
+    with pytest.raises(ValueError, match="checkpoint cursor"):
+        sma.restore_mask(ledger.events(), store)
