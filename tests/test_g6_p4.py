@@ -961,3 +961,52 @@ def test_a_redo_proof_that_is_no_mapping_or_still_holds_a_pruned_unit_is_refused
     with pytest.raises(ValueError, match="redo did not prove"):
         sma.restore_mask(rows, store, events=[event], redo=BAD_PROOFS[shape])
     assert ledger.events() == rows
+
+
+def test_a_malformed_tick_at_another_sleep_id_does_not_refuse_this_key(tmp_path):
+    # round 4, lens C m3 (s11): _at_key reads the sleep_id before the tick, so an event at ANOTHER
+    # night with no tick is no row at this key; reading the tick first refuses it. A PIN (green on
+    # its parent)
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    own = sleep_event(prepared, prepared["mask_digest"])
+    stray = {**own, "sleep_id": "s9-n1", "tick": None}
+    result, written = sma.restore_mask(ledger.events(), store, events=[stray, own], redo=redo)
+    assert [r["kind"] for r in written] == ["sleep_mask_commit"]
+    assert result == reference(post=True)
+
+
+def test_r2s_zero_padded_tick_spelling_names_the_same_key(tmp_path):
+    # round 4, panel-g6-a MINOR-6 (N17 residual), lens C s09: the key compares ticks as integers, so
+    # "041" is tick 41; a str compare kept after the refusal writes nothing here. A PIN (green on
+    # its parent)
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    event = {**sleep_event(prepared, prepared["mask_digest"]), "tick": "041"}
+    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+    assert [r["kind"] for r in written] == ["sleep_mask_commit"]
+    assert result == reference(post=True)
+
+
+@pytest.mark.parametrize("tick", [True, 41.9, " 41"], ids=["bool", "float", "padded"])
+def test_a_tick_that_is_no_int_or_digit_string_is_refused_by_name(tmp_path, tick):
+    # round 4, lens C m6 [cr]: int() admitted True (tick 1, a silent non-match), 41.9 and " 41"
+    # (both completed tick 41). R2 spells the tick str(int) (brain.py:6064); anything but an int or
+    # an ASCII digit string is refused naming the tick
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    event = {**sleep_event(prepared, prepared["mask_digest"]), "tick": tick}
+    with pytest.raises(ValueError, match="tick"):
+        sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+
+
+def test_the_applied_mask_check_refuses_an_event_without_a_tick_by_name():
+    # round 4, lens C m4 (Q3): the re-exported check (ruling 33) raised a raw TypeError on the KEY
+    # side's int(None) while restore refuses the same event by name; both readers now agree
+    prepared = prepared_row()
+    commit = {
+        "kind": "sleep_mask_commit",
+        "sleep_id": SLEEP_ID,
+        "mask_digest": prepared["mask_digest"],
+        "state_digest": "ab" * 32,
+    }
+    event = {"applied_mask_digest": prepared["mask_digest"], "sleep_id": SLEEP_ID, "tick": None}
+    with pytest.raises(ValueError, match="tick"):
+        sma.check_applied_mask(event, [prepared, commit])
