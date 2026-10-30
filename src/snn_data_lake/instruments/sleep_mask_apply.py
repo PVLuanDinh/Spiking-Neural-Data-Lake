@@ -283,16 +283,24 @@ def _resolve(prepared, events, checkpoint, rows):
 # distinct-from: instruments/inseparable_mapping.py -- _decode, a code lookup. Site read.
 def _unproved(prepared, proof):
     """Why a redo proof does not prove `prepared` applied, or None: it must be a Mapping naming the
-    mask, with a state whose members hold none of the mask's pruned units."""
+    mask, with a state whose members (a list or tuple) hold every kept unit and none of the pruned,
+    and whose synapses carry each of the mask's synapse bits."""
     if not isinstance(proof, Mapping):
         return f"it returned a {type(proof).__name__}, not a checkpoint-shaped proof"
     if str(proof.get("applied_mask_digest")) != str(prepared["mask_digest"]):
         return f"it returned applied_mask_digest {proof.get('applied_mask_digest')!r}"
     state = proof.get("state")
-    if not isinstance(state, Mapping) or "members" not in state:
-        return "its proof carries no state with members"
-    if {str(u) for u in prepared["pruned"]} & {str(u) for u in state["members"]}:
+    if not isinstance(state, Mapping) or not isinstance(state.get("members"), (list, tuple)):
+        return "its proof carries no state with a list of members"
+    members = {str(u) for u in state["members"]}
+    if {str(u) for u in prepared["pruned"]} & members:
         return "its state still holds a pruned unit"
+    if not {str(u) for u in prepared["kept"]} <= members:
+        return "its state dropped a kept unit"
+    synapses = state.get("synapses")
+    held = {tuple(map(str, s)) for s in synapses} if isinstance(synapses, (list, tuple)) else set()
+    if not {tuple(map(str, s)) for s in prepared["synapses"]} <= held:
+        return "its state does not carry the mask's synapse bits"
     return None
 
 
