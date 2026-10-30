@@ -621,6 +621,24 @@ def test_a_checkpoint_naming_the_mask_completes_it_even_when_the_event_names_it_
     assert result == reference(post=True)
 
 
+def test_a_checkpoint_completion_digests_the_checkpoint_state_not_a_state_redo_moved(tmp_path):
+    # round 3, lens C MAJOR-1 (probe Q3): mask A is event-proved and redone; mask B, later in the
+    # lake, completes from the checkpoint. B's commit carries the CHECKPOINT state's digest, not the
+    # digest of the state the earlier redo threaded through the loop
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    later = sma.prepare(SLEEP_ID, TICK + 1, kept=["u1"], pruned=["u3"])
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(ledger, ToyNet(), later, verdicts_of(later), store=store, crash_at=5)
+
+    def prune(prepared, state):
+        return {**state, "members": sorted(set(state["members"]) - set(prepared["pruned"]))}
+
+    event = sleep_event(prepared, prepared["mask_digest"])
+    _, written = sma.restore_mask(ledger.events(), store, events=[event], redo=prune)
+    by_mask = {r["mask_digest"]: r["state_digest"] for r in written}
+    assert by_mask[later["mask_digest"]] == compact_digest(store["checkpoint"]["state"])
+
+
 def test_an_event_naming_the_mask_wins_over_a_checkpoint_naming_another(tmp_path):
     # lens C PARTIAL 4: the event is later than the checkpoint (D21), so a checkpoint-first restore
     # that trusts any non-sentinel checkpoint digest reds here
