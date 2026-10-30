@@ -803,3 +803,16 @@ def test_two_commit_less_prepared_rows_with_one_digest_get_one_commit(tmp_path):
         )
     _, written = sma.restore_mask(ledger.events(), store)
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]
+
+
+def test_one_mask_prepared_twice_and_crashed_at_4_twice_is_pending_once(tmp_path):
+    # round 3, panel-g6-a MINOR-6: pending_redo is keyed like the commits, so a caller that redoes
+    # each entry never applies one mask twice
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(
+            ledger, ToyNet(), prepared, verdicts_for(prepared), store=store, crash_at=4
+        )
+    event = sleep_event(prepared, prepared["mask_digest"])
+    result, written = sma.restore_mask(ledger.events(), store, events=[event])
+    assert written == [] and result["pending_redo"] == [prepared]
