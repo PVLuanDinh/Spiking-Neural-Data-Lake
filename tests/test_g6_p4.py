@@ -1115,7 +1115,8 @@ def test_a12_a_forged_mask_keeping_1_and_pruning_1_is_refused_by_name(tmp_path):
 def test_expected_mask_is_the_latest_committed_mask_at_the_key(tmp_path):
     # round 4, lens C s30: two masks committed at one (sleep_id, tick), which only a hand-written
     # or forged lake holds (round 5: apply_transaction refuses it); the slot carries the LATER one,
-    # as the fold keeps the later verdicts. A PIN (green on its parent): it kills first-committed-wins
+    # as the fold keeps the later verdicts. A PIN (green on its parent): it kills
+    # first-committed-wins
     net, store, ledger = fresh(tmp_path)
     first = prepared_row()
     sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store)
