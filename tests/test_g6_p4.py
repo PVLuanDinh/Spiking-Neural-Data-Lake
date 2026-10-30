@@ -35,6 +35,7 @@ import pytest
 
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
 from snn_data_lake.instruments import sleep_mask_apply as sma
+from snn_data_lake.instruments.joint_mask_search import mask_digest
 
 VALUES = BudgetValues(first=52, beta=1.5, k_max=3)
 SLEEP_ID = "s1-n3"
@@ -556,6 +557,21 @@ def test_a12_a_crash_position_outside_0_to_6_is_refused_not_silently_committed(t
             ledger, net, prepared, verdicts_for(prepared), store=store, crash_at=crash_at
         )
     assert ledger.events() == []
+
+
+def test_a_mask_that_keeps_and_prunes_one_unit_is_refused(tmp_path):
+    # round 3, panel-g6-a MINOR-4, lens C m2: a unit on both sides collapses to one side, so one
+    # verdict commits it; prepare refuses the overlap, and the transaction refuses a forged row
+    with pytest.raises(ValueError):
+        sma.prepare(SLEEP_ID, TICK, kept=["u1"], pruned=["u1"])
+    net, store, ledger = fresh(tmp_path)
+    forged = {"kind": "sleep_mask_prepared", "sleep_id": SLEEP_ID, "tick": TICK}
+    forged.update(kept=["u1"], pruned=["u1"], synapses=[])
+    forged["mask_digest"] = mask_digest(forged)
+    verdict = {**verdicts_of(forged)[1]}
+    with pytest.raises(ValueError):
+        sma.apply_transaction(ledger, net, forged, [verdict], store=store)
+    assert ledger.events() == [] and net.state() == ToyNet().state()
 
 
 def test_restore_refuses_a_checkpoint_without_state_by_name_not_keyerror(tmp_path):
