@@ -175,19 +175,25 @@ def _committed_digests(rows, sleep_id):
     return {d for s, d in _commits(rows) if s == str(sleep_id)}
 
 
+# distinct-from: growth/neurogenesis_engine.py -- _run drives ticks. Site read.
+# distinct-from: instruments/sleep_pressure.py -- ends lists oracle request ticks. Site read.
+# distinct-from: gates/unit_label_gate.py -- consumed is a ticket flag. Site read.
+# distinct-from: gates/eprop_transport_gate.py -- a declaration lookup. Site read.
+# distinct-from: growth/heterogeneous_microcircuit.py -- run_circuit drives ticks. Site read.
 def _at_key(row, sleep_id, tick):
-    """True when `row` sits at (sleep_id, tick): the redo key D21 item 2 names, with int tick coercion
-    (R2's event carries the tick as a string). A row at the sleep_id whose tick is no integer is
-    refused by name."""
+    """True when `row` sits at (sleep_id, tick): the redo key D21 item 2 names, ticks compared as
+    integers (R2's event spells the tick str(int), brain.py:6064). The sleep_id is read first, so only
+    a row at this sleep_id can refuse; a tick on either side that is no int (a bool is none) or
+    ASCII digit string is refused by name."""
     if str(row.get("sleep_id")) != str(sleep_id):
         return False
-    try:
-        row_tick = int(row.get("tick"))
-    except (TypeError, ValueError):
-        raise ValueError(
-            f"row at sleep_id {sleep_id} carries no integer tick: {row.get('tick')!r}"
-        ) from None
-    return row_tick == int(tick)
+    return _tick(row.get("tick"), sleep_id) == _tick(tick, sleep_id)
+
+
+def _tick(value, sleep_id):
+    if type(value) is int or (isinstance(value, str) and value.isascii() and value.isdigit()):
+        return int(value)
+    raise ValueError(f"row at sleep_id {sleep_id} carries no integer tick: {value!r}")
 
 
 def mask_committed(rows_or_home, sleep_id, mask_digest) -> bool:
