@@ -1156,10 +1156,13 @@ def test_a_redo_proof_is_read_against_the_pruned_ids_by_str(tmp_path):
         sma.restore_mask(rows, store, events=[event], redo=holds_two)
 
 
-@pytest.mark.parametrize("tick", [True, 41.9, " 41"], ids=["bool", "float", "padded"])
+@pytest.mark.parametrize(
+    "tick", [True, 41.9, " 41", -1], ids=["bool", "float", "padded", "negative"]
+)
 def test_prepare_refuses_a_tick_the_readers_refuse(tick):
     # round 4 self-review (consistency P3): prepare accepted ticks the readers refuse, storing them
-    # under a coerced key (True as 1, 41.9 as 41); the writer shares the readers' rule
+    # under a coerced key (True as 1, 41.9 as 41); the writer shares the readers' rule. Round 5,
+    # lens C m3: int -1 was accepted while R2's own spelling "-1" was refused; R2's counter is >= 0
     with pytest.raises(ValueError, match="tick"):
         sma.prepare(SLEEP_ID, tick, kept=["u1"], pruned=["u2"])
 
