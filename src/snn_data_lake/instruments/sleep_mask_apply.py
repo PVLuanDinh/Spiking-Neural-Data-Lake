@@ -234,10 +234,12 @@ def _resolve(prepared, events, checkpoint, rows):
     """D21 + ruling #6977 O3: how restore resolves a commit-less prepared row -- "checkpoint" (the
     checkpoint names it: it is post-apply, so redo never runs on it), "event" (the LATEST progress
     event at its (sleep_id, tick) names it), or "rolled_back" (the sentinel, no event, or a sibling: a
-    mask prepared at that key, committed or not). One key commits one mask: a completion whose
-    checkpoint and event name two different masks (either order), or beside a sibling already
-    committed at the key, is refused naming both. An event naming a digest no mask prepared at the
-    key carries is refused visibly, as `check_applied_mask` refuses it."""
+    mask prepared at that key, committed or not). One key commits one mask, refused naming both: a
+    checkpoint naming this mask beside a latest event naming ANY other digest; an event naming it
+    beside a checkpoint naming a sibling at the key (a checkpoint naming a mask elsewhere is not
+    this key's evidence); either beside a sibling already committed at the key. When neither names
+    it, an event naming a digest no mask prepared at the key carries is refused visibly, as
+    `check_applied_mask` refuses it."""
     sleep_id, tick = prepared["sleep_id"], prepared["tick"]
     own = str(prepared["mask_digest"])
     ckpt = str(checkpoint.get("applied_mask_digest", SENTINEL))
@@ -297,13 +299,15 @@ def restore_mask(rows, store, *, events=(), redo=None):
         Mapping, another mask, no members, a pruned unit still a member) is refused, else its
         state's digest goes on the commit row. With no hook nothing is written: the row is listed
         under "pending_redo" and its verdicts stay out of the fold. Once a LATER prepared row is
-        committed, named by the checkpoint, or event-proved at another sleep_id (a later night), the
-        event-proved row is refused, hook or not (the later night ran on a network that never held
-        it);
+        committed or named by the checkpoint (it ran on a network that never held this one), or is
+        event-proved at another sleep_id (a later night: brain mints one sleep_id per night), the
+        event-proved row is refused, hook or not. Two event-proved rows of ONE sleep_id are redone
+        in lake order, each onto the state the previous redo produced;
       - rolled back: nothing is written, no row is deleted (P4b), its verdicts stay out of the fold.
     A second restore over the written rows writes none. A checkpoint without "state" (R2's r2.v1
     carries none) is refused by name."""
     checkpoint = store["checkpoint"]
+    ckpt = str(checkpoint.get("applied_mask_digest", SENTINEL))
     if "state" not in checkpoint:
         raise ValueError(
             "restore_mask needs the checkpoint's 'state'; this checkpoint carries none "
@@ -328,8 +332,7 @@ def restore_mask(rows, store, *, events=(), redo=None):
                     if p.get("kind") == "sleep_mask_prepared"
                     and (
                         (str(p.get("sleep_id")), str(p.get("mask_digest"))) in commits
-                        or str(p.get("mask_digest"))
-                        == str(checkpoint.get("applied_mask_digest", SENTINEL))
+                        or str(p.get("mask_digest")) == ckpt
                         or (
                             str(p.get("sleep_id")) != key[0]
                             and _resolve(p, events, checkpoint, rows) == "event"
@@ -452,7 +455,8 @@ def _is_empty_mask_row(row):
 def check_applied_mask(event, rows):
     """Ruling 33's check (`learner_events.check_applied_mask` at integration): the applied-mask claim on
     one sleep progress event against the lake's mask rows. Returns the refusal reason, or None; an
-    event whose tick is no integer, at a sleep_id with mask rows, raises ValueError (`_at_key`).
+    event whose tick is no integer raises ValueError (`_at_key`) wherever the tick is compared
+    against a prepared row at its sleep_id (the sentinel path, or a committed claim).
 
     `event` is any mapping carrying `applied_mask_digest`, `sleep_id` and `tick`; `rows` are the
     `sleep_mask_prepared` / `sleep_mask_commit` rows of the same lake. A planted inconsistency in any of
