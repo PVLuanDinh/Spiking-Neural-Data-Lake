@@ -8,6 +8,8 @@ The first 25 cases were RED on c4c10b28 (xfail(strict=True) at claude/g6-p4reds-
 build removed each marker with its clause); the round-2 cases (panel-g6-a, lens C, enforcer #6989,
 rulings #6977), the round-3 cases (#7102, #7104, #7133) and the round-4 cases (#7254, #7315,
 #7326: one key commits one mask, no redo over a later night, the proof's shape, tick and str keying)
+and the round-5 cases (#7435, #7437, ruling #7453: a commit-less event-proved mask with any later
+evidence rolls back; one commit per key at entry; the proof's members, kept units and synapse bits)
 follow them, each committed before the code it needs; a PIN is green on its parent and named so.
 The redo hook returns a checkpoint-shaped proof {applied_mask_digest, state}. The API is the one
 the evidence names, placed beside the existing step-1/step-5 writers in
