@@ -1214,3 +1214,17 @@ def test_a_checkpoint_naming_the_mask_beside_an_event_naming_an_unprepared_diges
     with pytest.raises(ValueError, match=both_named(prepared["mask_digest"], "ab" * 32)):
         sma.restore_mask(rows, store, events=[event])
     assert ledger.events() == rows
+
+
+def test_an_event_proved_mask_is_refused_once_a_later_night_is_named_by_the_checkpoint(tmp_path):
+    # round 4 self-review PIN (coverage, iteration 3): the later mask the checkpoint names sits at
+    # ANOTHER sleep_id (a later night); it resolves "checkpoint", not "event", so only the
+    # checkpoint clause refuses redoing the earlier mask over it
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    later = sma.prepare("s1-n4", TICK, kept=["u1"], pruned=["u3"])
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(ledger, ToyNet(), later, verdicts_of(later), store=store, crash_at=5)
+    event = sleep_event(prepared, prepared["mask_digest"])
+    named = both_named(prepared["mask_digest"], later["mask_digest"])
+    with pytest.raises(ValueError, match=named):
+        sma.restore_mask(ledger.events(), store, events=[event], redo=prune)
