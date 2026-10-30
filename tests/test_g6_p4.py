@@ -933,3 +933,31 @@ def test_two_event_completions_in_one_restore_redo_onto_the_threaded_state(tmp_p
     }
     assert result["state"] == {**base, "members": ["u1"]}
     assert result["folded"] == {"u1": "kept", "u2": "pruned", "u3": "pruned"}
+
+
+BAD_PROOFS = {
+    "none": lambda p, s: None,
+    "tuple": lambda p, s: (p["mask_digest"], s),
+    "no_state": lambda p, s: {"applied_mask_digest": p["mask_digest"]},
+    "no_members": lambda p, s: {
+        "applied_mask_digest": p["mask_digest"],
+        "state": {k: v for k, v in s.items() if k != "members"},
+    },
+    "identity": lambda p, s: {"applied_mask_digest": p["mask_digest"], "state": s},
+}
+
+
+@pytest.mark.parametrize("shape", sorted(BAD_PROOFS))
+def test_a_redo_proof_that_is_no_mapping_or_still_holds_a_pruned_unit_is_refused_by_name(
+    tmp_path, shape
+):
+    # round 4, enforcer #7254 NIT-1, panel-g6-a MINOR-3 (R8) + MINOR-2 (Q5), lens C m2 (s13) and
+    # MAJOR-2: a hook on the old contract (None, a tuple) raised AttributeError; a proof without
+    # state raised KeyError under s13; a hook that names the mask but hands back its input state
+    # committed a mask never applied. Each reads as the named 'redo did not prove' refusal
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    rows = ledger.events()
+    event = sleep_event(prepared, prepared["mask_digest"])
+    with pytest.raises(ValueError, match="redo did not prove"):
+        sma.restore_mask(rows, store, events=[event], redo=BAD_PROOFS[shape])
+    assert ledger.events() == rows
