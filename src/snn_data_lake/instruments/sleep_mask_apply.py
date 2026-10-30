@@ -14,9 +14,8 @@ A12's protocol, per sleep that applies a mask:
   3. apply the mask to the active network                                                  (the consumer's)
   4. the learner checkpoint / `sleep` progress event records `applied_mask_digest`           (`expected_mask`)
   5. write `sleep_mask_commit` {sleep_id, mask_digest, post-apply state digest}             (`write_commit`)
-A prepared mask is applied only once a commit row carries it (`restore_mask` may write that row after
-a crash, or resolve the mask rolled back), so an applied digest is only ever honest when a commit row
-carries it -- which is what `check_applied_mask` enforces.
+A prepared mask counts as applied only once a commit row carries it; after a crash `restore_mask`
+writes that row or resolves the mask rolled back.
 
 This module writes rows through G3's ONE lake writer (`Ledger.record_event`) and reads no active
 network: the apply itself is the masked arm's, and the structural arm runs inside R3's owned campaign
@@ -277,7 +276,6 @@ def _resolve(prepared, events, checkpoint, rows, *, later_row=False):
     if own not in (ckpt, event) and event in (SENTINEL, *siblings):
         return "rolled_back"
     if event not in (own, SENTINEL, *siblings):
-        # a digest no mask prepared at the key carries is no rival mask (lens C n3)
         raise ValueError(f"sleep event at ({sleep_id}, {tick}) claims mask {event}, prepared {own}")
     if ckpt == own and event not in (own, SENTINEL):
         rival = event
@@ -448,8 +446,7 @@ def expected_mask(rows, sleep_id, tick):
     committed = _committed_digests(rows, sleep_id)
     found = SENTINEL
     for r in rows:
-        # lake order: the latest COMMITTED row for this tick wins, matching "fold = latest committed";
-        # a later uncommitted retry is not applied, so it never resets the slot (panel-g6-a MAJOR-2)
+        # an uncommitted retry is not applied, so it never resets the slot (panel-g6-a MAJOR-2)
         if (
             r.get("kind") == "sleep_mask_prepared"
             and _at_key(r, sleep_id, tick)
@@ -468,7 +465,7 @@ def _is_empty_mask_row(row):
 def check_applied_mask(event, rows):
     """Ruling 33's check (`learner_events.check_applied_mask` at integration): the applied-mask claim on
     one sleep progress event against the lake's mask rows. Returns the refusal reason, or None;
-    raises ValueError for an event tick `_tick` refuses, read once at entry (lens C m4).
+    raises ValueError for an event tick `_tick` refuses, whatever digest it names.
 
     `event` is any mapping carrying `applied_mask_digest`, `sleep_id` and `tick`; `rows` are the
     `sleep_mask_prepared` / `sleep_mask_commit` rows of the same lake. A planted inconsistency in any of
