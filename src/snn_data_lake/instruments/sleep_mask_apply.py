@@ -215,11 +215,12 @@ def fold_verdicts(rows):
 #   sleep/structural_rewiring.py (topology pass), growth/growth_stop.py (feed cursor),
 #   instruments/memory_diagnostic.py and instruments/world_red_probe.py (row statistics): none resolves a
 #   commit-less mask. This replaces this file's own _applied_digest. Sites read.
-def _resolve(prepared, events, checkpoint, commits):
+def _resolve(prepared, events, checkpoint, rows):
     """D21 + ruling #6977 O3: how restore resolves a commit-less prepared row -- "checkpoint" (the
     checkpoint names it: it is post-apply, whatever the event says, so redo never runs on it), "event"
     (the LATEST progress event at its (sleep_id, tick) names it), or "rolled_back" (the sentinel, no
-    event, or a mask COMMITTED at that key). An event naming any other digest is refused visibly."""
+    event, or a sibling: a mask prepared at that key, committed or not). An event naming a digest no
+    mask prepared at the key carries is refused visibly, as `check_applied_mask` refuses it."""
     own = str(prepared["mask_digest"])
     if str(checkpoint.get("applied_mask_digest", SENTINEL)) == own:
         return "checkpoint"
@@ -229,7 +230,12 @@ def _resolve(prepared, events, checkpoint, commits):
         return "event"
     if event == SENTINEL:
         return "rolled_back"
-    if (str(prepared["sleep_id"]), event) in commits:
+    if any(
+        r.get("kind") == "sleep_mask_prepared"
+        and str(r.get("mask_digest")) == event
+        and _at_key(r, prepared["sleep_id"], prepared["tick"])
+        for r in rows
+    ):
         return "rolled_back"
     raise ValueError(
         f"sleep event at ({prepared['sleep_id']}, {prepared['tick']}) claims mask {event}, "
@@ -262,7 +268,7 @@ def restore_mask(rows, store, *, events=(), redo=None):
         key = (str(r.get("sleep_id")), str(r.get("mask_digest")))
         if r.get("kind") != "sleep_mask_prepared" or key in commits:
             continue
-        how = _resolve(r, events, checkpoint, commits)
+        how = _resolve(r, events, checkpoint, rows)
         if how == "rolled_back":
             continue
         if how == "event":
