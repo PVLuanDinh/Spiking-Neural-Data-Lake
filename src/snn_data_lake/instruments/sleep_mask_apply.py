@@ -248,7 +248,7 @@ def fold_verdicts(rows):
 #   sleep/structural_rewiring.py (topology pass), growth/growth_stop.py (feed cursor),
 #   instruments/memory_diagnostic.py and instruments/world_red_probe.py (row statistics): none resolves a
 #   commit-less mask. Sites read.
-def _resolve(i, rows, sleeps, checkpoint, cursor, last_prepared):
+def _resolve(i, rows, sleeps, checkpoint, past, last_prepared):
     """D21 + ruling #6977 O3: how restore resolves the commit-less prepared row `rows[i]` --
     "checkpoint" (the checkpoint names it: it is post-apply, so redo never runs on it), "event" (the
     LATEST of R2's `sleeps` at its (sleep_id, tick) names it), or "rolled_back" (the sentinel, no
@@ -256,8 +256,8 @@ def _resolve(i, rows, sleeps, checkpoint, cursor, last_prepared):
     comes first: a row only the event names, with ANY later evidence in LAKE ORDER (ruling #7551:
     R2's tick restarts every boot, so a raw tick orders nothing across boots) -- a prepared row
     after it in the lake (`last_prepared`), a sleep event after the latest one at its key, or a
-    checkpoint `cursor` past that event's R2 order -- resolves rolled back, never refused: a later
-    boot or night already ran without it. Unless the checkpoint's state proves it (`_unproved`,
+    checkpoint cursor past that event's R2 order (`past[j]` for sleep event j) -- resolves rolled
+    back, never refused: a later boot or night already ran without it. Unless the checkpoint's state proves it (`_unproved`,
     ruling #7551): a later run then carried it, so it completes from that state ("checkpoint").
     Otherwise one key commits one mask, refused naming both: a checkpoint naming this mask beside a
     latest event naming another mask at the key, unless that mask itself resolves rolled back here
@@ -274,9 +274,7 @@ def _resolve(i, rows, sleeps, checkpoint, cursor, last_prepared):
     at_key = [j for j, e in enumerate(sleeps) if _at_key(e, sleep_id, tick)]
     event = str(sleeps[at_key[-1]].get("applied_mask_digest", SENTINEL)) if at_key else SENTINEL
     later = event == own != ckpt and (
-        i < last_prepared
-        or at_key[-1] < len(sleeps) - 1
-        or (cursor is not None and cursor > _event_order(sleeps[at_key[-1]].get("event_id")))
+        i < last_prepared or at_key[-1] < len(sleeps) - 1 or past[at_key[-1]]
     )
     proved = later and not _unproved(
         prepared, {"applied_mask_digest": own, "state": checkpoint["state"]}
@@ -297,7 +295,7 @@ def _resolve(i, rows, sleeps, checkpoint, cursor, last_prepared):
         ckpt == own
         and event not in (own, SENTINEL)
         and not all(
-            _resolve(j, rows, sleeps, checkpoint, cursor, last_prepared) == "rolled_back"
+            _resolve(j, rows, sleeps, checkpoint, past, last_prepared) == "rolled_back"
             for j in keyed
             if str(rows[j]["mask_digest"]) == event
         )
@@ -385,6 +383,8 @@ def restore_mask(rows, store, *, events=(), redo=None):
         cursor = tuple(cursor)
     state = checkpoint["state"]
     sleeps = [e for e in events if e.get("kind") == "sleep"]
+    # read once: every sleep event's R2 order is parsed (refused by name) whenever a cursor exists
+    past = [cursor is not None and cursor > _event_order(e.get("event_id")) for e in sleeps]
     commits = _commits(rows)
     last_prepared = max(
         (i for i, r in enumerate(rows) if r.get("kind") == "sleep_mask_prepared"), default=-1
@@ -394,7 +394,7 @@ def restore_mask(rows, store, *, events=(), redo=None):
         key = (str(r.get("sleep_id")), str(r.get("mask_digest")))
         if r.get("kind") != "sleep_mask_prepared" or key in commits:
             continue
-        how = _resolve(i, rows, sleeps, checkpoint, cursor, last_prepared)
+        how = _resolve(i, rows, sleeps, checkpoint, past, last_prepared)
         if how == "rolled_back":
             continue
         if how == "event":
