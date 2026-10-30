@@ -896,8 +896,7 @@ def test_an_event_completion_beside_a_committed_mask_at_the_same_key_is_refused(
     first = prepared_row()
     sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store)
     retry = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"], pruned=["u3"])
-    with pytest.raises(sma.InjectedCrash):
-        sma.apply_transaction(ledger, ToyNet(), retry, verdicts_of(retry), store=store, crash_at=4)
+    by_hand(ledger, retry)  # round 5: apply_transaction refuses a committed key (A m5)
     rows = ledger.events()
     store = {"checkpoint": ToyNet().checkpoint()}
     event = sleep_event(retry, retry["mask_digest"])
@@ -1094,7 +1093,7 @@ def test_expected_mask_is_the_latest_committed_mask_at_the_key(tmp_path):
     first = prepared_row()
     sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store)
     second = sma.prepare(SLEEP_ID, TICK, kept=["u1"], pruned=["u3"])
-    sma.apply_transaction(ledger, net, second, verdicts_of(second), store=store)
+    by_hand(ledger, second, committed=True)  # round 5: apply_transaction refuses it (A m5)
     assert sma.expected_mask(ledger.events(), SLEEP_ID, TICK) == second["mask_digest"]
 
 
@@ -1233,7 +1232,7 @@ def test_saved_records_key_the_unit_and_the_mask_by_str(tmp_path):
     ledger.record_sleep_save({**payload, "verdict": "kept"})
     assert [r["unit_id"] for r in sma.save_unit_records(ledger)] == ["u2"]
     second = sma.prepare(SLEEP_ID, TICK, kept=["u2"], pruned=["u3"])  # u2 already saved once
-    sma.apply_transaction(ledger, net, second, verdicts_of(second), store=store)
+    by_hand(ledger, second, committed=True)  # round 5: apply_transaction refuses it (A m5)
     saved = sma.save_unit_records(ledger)
     assert sorted((r["unit_id"], r["mask_digest"]) for r in saved) == [
         ("u2", second["mask_digest"]),
@@ -1292,3 +1291,17 @@ def test_expected_mask_keeps_the_committed_mask_under_a_later_uncommitted_retry(
     assert sma.check_applied_mask(event, rows) is None
     none = {**event, "applied_mask_digest": sma.SENTINEL}
     assert sma.check_applied_mask(none, rows) == sma.APPLIED_MISSING
+
+
+def test_a12_a_second_transaction_at_a_committed_key_is_refused_before_any_row_lands(tmp_path):
+    # round 5, panel-g6-a MINOR-5: apply_transaction read nothing from the lake, so the same mask
+    # or a sibling at a committed (sleep_id, tick) wrote a second commit row there; refused at
+    # entry, before any row lands or the network moves
+    net, store, ledger = fresh(tmp_path)
+    first = prepared_row()
+    sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store)
+    rows, before = ledger.events(), net.state()
+    for mask in (first, sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"], pruned=["u3"])):
+        with pytest.raises(ValueError, match="committed"):
+            sma.apply_transaction(ledger, net, mask, verdicts_of(mask), store=store)
+        assert ledger.events() == rows and net.state() == before
