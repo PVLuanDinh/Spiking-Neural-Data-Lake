@@ -169,8 +169,17 @@ def _committed_digests(rows, sleep_id):
 
 def _at_key(row, sleep_id, tick):
     """True when `row` sits at (sleep_id, tick): the redo key D21 item 2 names, with int tick coercion
-    (R2's event carries the tick as a string)."""
-    return str(row.get("sleep_id")) == str(sleep_id) and int(row.get("tick")) == int(tick)
+    (R2's event carries the tick as a string). A row at the sleep_id whose tick is no integer is
+    refused by name."""
+    if str(row.get("sleep_id")) != str(sleep_id):
+        return False
+    try:
+        row_tick = int(row.get("tick"))
+    except (TypeError, ValueError):
+        raise ValueError(
+            f"row at sleep_id {sleep_id} carries no integer tick: {row.get('tick')!r}"
+        ) from None
+    return row_tick == int(tick)
 
 
 def mask_committed(rows_or_home, sleep_id, mask_digest) -> bool:
