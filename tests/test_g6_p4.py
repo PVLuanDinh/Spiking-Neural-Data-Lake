@@ -647,6 +647,35 @@ def test_a_committed_sibling_mask_at_the_same_key_rolls_the_other_back_never_rai
     assert result == {"state": net.state(), "folded": {"u1": "kept", "u2": "kept", "u3": "pruned"}}
 
 
+@pytest.mark.parametrize("hooked", [False, True], ids=["no_hook", "hook"])
+def test_an_uncommitted_retry_named_by_the_event_rolls_the_first_try_back_never_raises(
+    tmp_path, hooked
+):
+    # round 3, panel-g6-a MAJOR-1, lens C MAJOR-2(b), enforcer #7133 MAJOR-2: A crashed at 3 and was
+    # rolled back; retry B, prepared at the SAME (sleep_id, tick), crashed at 4 and the event names
+    # B. A must resolve rolled back (else every boot raises on it: P4b keeps both rows), and B is
+    # pending without a hook or completed with one
+    prepared, store, ledger = crashed_run(tmp_path, 3)
+    retry = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"], pruned=["u3"])
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(ledger, ToyNet(), retry, verdicts_of(retry), store=store, crash_at=4)
+    event = sleep_event(retry, retry["mask_digest"])
+    result, written = sma.restore_mask(
+        ledger.events(), store, events=[event], redo=redo if hooked else None
+    )
+    if hooked:
+        net = ToyNet()
+        net.apply_mask(retry)
+        assert [r["mask_digest"] for r in written] == [retry["mask_digest"]]
+        assert result == {
+            "state": net.state(),
+            "folded": {"u1": "kept", "u2": "kept", "u3": "pruned"},
+        }
+    else:
+        assert written == [] and result["pending_redo"] == [retry]
+        assert result["state"] == ToyNet().state() and result["folded"] == {}
+
+
 def test_an_event_at_another_tick_does_not_resolve_the_mask(tmp_path):
     # ruling #6977 O3 keying (D21 item 2's redo key): a later tick's event cannot complete this
     # tick's mask; a restore keyed on sleep_id alone completes it here
