@@ -262,8 +262,7 @@ def restore_mask(rows, store, *, events=(), redo=None):
       - checkpoint: the checkpoint is post-apply, so ITS state's digest goes on the commit row (never
         a state an earlier redo in the same restore moved);
       - event: the event proves the apply the checkpoint predates. `redo(prepared, state)` (R2's redo)
-        returns a checkpoint-shaped proof {applied_mask_digest, state}; one that does not name the
-        mask is refused, else its state's digest goes on the commit row. With no hook nothing is
+        returns the post-apply state, whose digest goes on the commit row. With no hook nothing is
         written: the row is listed under "pending_redo" and its verdicts stay out of the fold;
       - rolled back: nothing is written, no row is deleted (P4b), its verdicts stay out of the fold.
     A second restore over the written rows writes none. A checkpoint without "state" (R2's r2.v1
@@ -289,16 +288,7 @@ def restore_mask(rows, store, *, events=(), redo=None):
             if redo is None:
                 pending[key] = r
                 continue
-            proof = redo(r, state)
-            if (
-                str(proof.get("applied_mask_digest")) != str(r["mask_digest"])
-                or "state" not in proof
-            ):
-                raise ValueError(
-                    f"redo did not prove mask {r['mask_digest']}: it returned "
-                    f"applied_mask_digest {proof.get('applied_mask_digest')!r}"
-                )
-            state = applied = proof["state"]
+            state = applied = redo(r, state)
         written.append(
             {
                 "kind": "sleep_mask_commit",
