@@ -275,10 +275,10 @@ def restore_mask(rows, store, *, events=(), redo=None):
         )
     state = checkpoint["state"]
     commits = _commits(rows)
-    written, pending = [], []
+    written, pending = [], {}
     for r in rows:
         key = (str(r.get("sleep_id")), str(r.get("mask_digest")))
-        if r.get("kind") != "sleep_mask_prepared" or key in commits:
+        if r.get("kind") != "sleep_mask_prepared" or key in commits or key in pending:
             continue
         how = _resolve(r, events, checkpoint, rows)
         if how == "rolled_back":
@@ -286,7 +286,7 @@ def restore_mask(rows, store, *, events=(), redo=None):
         applied = checkpoint["state"]
         if how == "event":
             if redo is None:
-                pending.append(r)
+                pending[key] = r
                 continue
             state = applied = redo(r, state)
         written.append(
@@ -300,7 +300,7 @@ def restore_mask(rows, store, *, events=(), redo=None):
         commits.add(key)
     restored = {"state": state, "folded": fold_verdicts([*rows, *written])}
     if pending:
-        restored["pending_redo"] = pending
+        restored["pending_redo"] = list(pending.values())
     return restored, written
 
 
