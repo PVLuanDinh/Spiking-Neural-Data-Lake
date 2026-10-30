@@ -260,9 +260,10 @@ def _resolve(prepared, events, checkpoint, rows):
         for r in rows
         if r.get("kind") == "sleep_mask_prepared" and _at_key(r, sleep_id, tick)
     } - {own}
-    if own not in (ckpt, event):
-        if event in (SENTINEL, *siblings):
-            return "rolled_back"
+    if own not in (ckpt, event) and event in (SENTINEL, *siblings):
+        return "rolled_back"
+    if event not in (own, SENTINEL, *siblings):
+        # a digest no mask prepared at the key carries is no rival mask (lens C n3)
         raise ValueError(f"sleep event at ({sleep_id}, {tick}) claims mask {event}, prepared {own}")
     if ckpt == own and event not in (own, SENTINEL):
         rival = event
