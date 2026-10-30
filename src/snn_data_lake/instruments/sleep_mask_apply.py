@@ -460,8 +460,7 @@ def _is_empty_mask_row(row):
 def check_applied_mask(event, rows):
     """Ruling 33's check (`learner_events.check_applied_mask` at integration): the applied-mask claim on
     one sleep progress event against the lake's mask rows. Returns the refusal reason, or None;
-    raises ValueError for a non-integer tick wherever it is compared against a prepared row at its
-    sleep_id.
+    raises ValueError for an event tick `_tick` refuses, read once at entry (lens C m4).
 
     `event` is any mapping carrying `applied_mask_digest`, `sleep_id` and `tick`; `rows` are the
     `sleep_mask_prepared` / `sleep_mask_commit` rows of the same lake. A planted inconsistency in any of
@@ -471,7 +470,8 @@ def check_applied_mask(event, rows):
     below sits only in the path where a digest is actually claimed. Run first, it would override the
     pinned APPLIED_MISSING outcome for a "none"/absent-key event on the very row it refuses."""
     applied = str(event.get("applied_mask_digest", SENTINEL))
-    sleep_id, tick = event.get("sleep_id"), event.get("tick")
+    sleep_id = event.get("sleep_id")
+    tick = _tick(event.get("tick"), sleep_id)
     if applied == SENTINEL:
         if expected_mask(rows, sleep_id, tick) != SENTINEL:
             return APPLIED_MISSING
