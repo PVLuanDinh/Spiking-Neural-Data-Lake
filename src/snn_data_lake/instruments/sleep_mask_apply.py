@@ -224,29 +224,32 @@ def fold_verdicts(rows):
 #   commit-less mask. This replaces this file's own _applied_digest. Sites read.
 def _resolve(prepared, events, checkpoint, rows):
     """D21 + ruling #6977 O3: how restore resolves a commit-less prepared row -- "checkpoint" (the
-    checkpoint names it: it is post-apply, whatever the event says, so redo never runs on it), "event"
-    (the LATEST progress event at its (sleep_id, tick) names it), or "rolled_back" (the sentinel, no
-    event, or a sibling: a mask prepared at that key, committed or not). An event naming a digest no
-    mask prepared at the key carries is refused visibly, as `check_applied_mask` refuses it."""
+    checkpoint names it: it is post-apply, so redo never runs on it), "event" (the LATEST progress
+    event at its (sleep_id, tick) names it), or "rolled_back" (the sentinel, no event, or a sibling: a
+    mask prepared at that key, committed or not). One key commits one mask: a completion whose
+    checkpoint and event name two different masks (either order), or beside a sibling already
+    committed at the key, is refused naming both. An event naming a digest no mask prepared at the
+    key carries is refused visibly, as `check_applied_mask` refuses it."""
+    sleep_id, tick = prepared["sleep_id"], prepared["tick"]
     own = str(prepared["mask_digest"])
-    if str(checkpoint.get("applied_mask_digest", SENTINEL)) == own:
-        return "checkpoint"
-    at_key = [
-        e
-        for e in events
-        if e.get("kind") == "sleep" and _at_key(e, prepared["sleep_id"], prepared["tick"])
-    ]
+    ckpt = str(checkpoint.get("applied_mask_digest", SENTINEL))
+    at_key = [e for e in events if e.get("kind") == "sleep" and _at_key(e, sleep_id, tick)]
     event = str(at_key[-1].get("applied_mask_digest", SENTINEL)) if at_key else SENTINEL
-    if event == own:
-        return "event"
-    if event == SENTINEL:
-        return "rolled_back"
-    if any(
-        r.get("kind") == "sleep_mask_prepared"
-        and str(r.get("mask_digest")) == event
-        and _at_key(r, prepared["sleep_id"], prepared["tick"])
+    siblings = {
+        str(r.get("mask_digest"))
         for r in rows
-    ):
+        if r.get("kind") == "sleep_mask_prepared" and _at_key(r, sleep_id, tick)
+    } - {own}
+    if own in (ckpt, event):
+        other = event if ckpt == own else ckpt
+        if other in (own, SENTINEL) or (ckpt != own and other not in siblings):
+            other = min(siblings & _committed_digests(rows, sleep_id), default=None)
+        if other is not None:
+            raise ValueError(
+                f"masks {own} and {other} both claim ({sleep_id}, {tick}); one key commits one mask"
+            )
+        return "checkpoint" if ckpt == own else "event"
+    if event in (SENTINEL, *siblings):
         return "rolled_back"
     raise ValueError(
         f"sleep event at ({prepared['sleep_id']}, {prepared['tick']}) claims mask {event}, "
