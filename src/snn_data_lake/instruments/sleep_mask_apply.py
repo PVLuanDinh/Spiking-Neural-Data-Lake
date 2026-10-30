@@ -267,7 +267,9 @@ def restore_mask(rows, store, *, events=(), redo=None):
       - event: the event proves the apply the checkpoint predates. `redo(prepared, state)` (R2's redo)
         returns a checkpoint-shaped proof {applied_mask_digest, state}; one that does not name the
         mask is refused, else its state's digest goes on the commit row. With no hook nothing is
-        written: the row is listed under "pending_redo" and its verdicts stay out of the fold;
+        written: the row is listed under "pending_redo" and its verdicts stay out of the fold. Once a
+        LATER prepared row is committed or named by the checkpoint, the event-proved row is refused,
+        hook or not (a later night ran on a network that never held it);
       - rolled back: nothing is written, no row is deleted (P4b), its verdicts stay out of the fold.
     A second restore over the written rows writes none. A checkpoint without "state" (R2's r2.v1
     carries none) is refused by name."""
@@ -280,15 +282,34 @@ def restore_mask(rows, store, *, events=(), redo=None):
     state = checkpoint["state"]
     commits = _commits(rows)
     written, pending = [], {}
-    for r in rows:
+    for i, r in enumerate(rows):
         key = (str(r.get("sleep_id")), str(r.get("mask_digest")))
-        if r.get("kind") != "sleep_mask_prepared" or key in commits or key in pending:
+        if r.get("kind") != "sleep_mask_prepared" or key in commits:
             continue
         how = _resolve(r, events, checkpoint, rows)
         if how == "rolled_back":
             continue
         applied = checkpoint["state"]
         if how == "event":
+            later = next(
+                (
+                    p
+                    for p in rows[i + 1 :]
+                    if p.get("kind") == "sleep_mask_prepared"
+                    and (
+                        (str(p.get("sleep_id")), str(p.get("mask_digest"))) in commits
+                        or str(p.get("mask_digest")) == str(checkpoint.get("applied_mask_digest"))
+                    )
+                ),
+                None,
+            )
+            if later is not None:
+                # the later mask ran on a network that never held this one: redoing it there
+                # keeps a mask the later night overruled (panel-g6-a MAJOR-1)
+                raise ValueError(
+                    f"mask {r['mask_digest']} is event-proved but the later mask "
+                    f"{later['mask_digest']} is committed or checkpointed; it is never redone over it"
+                )
             if redo is None:
                 pending[key] = r
                 continue
