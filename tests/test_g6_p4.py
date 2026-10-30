@@ -676,6 +676,21 @@ def test_an_uncommitted_retry_named_by_the_event_rolls_the_first_try_back_never_
         assert result["state"] == ToyNet().state() and result["folded"] == {}
 
 
+def test_an_event_naming_a_mask_committed_at_another_tick_is_refused_visibly(tmp_path):
+    # round 3, panel-g6-a MAJOR-2, lens C MAJOR-2(a), enforcer #7133 MINOR-1: a sibling is a mask
+    # prepared at THIS (sleep_id, tick); a digest committed at another tick of the night is what
+    # check_applied_mask refuses (applied_mask_not_prepared), so restore refuses it too (P2)
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    other = sma.prepare(SLEEP_ID, TICK + 3, kept=["u1"], pruned=["u3"])
+    other_store = {"checkpoint": ToyNet().checkpoint()}
+    sma.apply_transaction(ledger, ToyNet(), other, verdicts_of(other), store=other_store)
+    event = {**sleep_event(other, other["mask_digest"]), "tick": str(TICK)}
+    rows = ledger.events()
+    assert sma.check_applied_mask({**event, "tick": TICK}, rows) == sma.APPLIED_NOT_PREPARED
+    with pytest.raises(ValueError):
+        sma.restore_mask(rows, store, events=[event], redo=redo)
+
+
 def test_an_event_at_another_tick_does_not_resolve_the_mask(tmp_path):
     # ruling #6977 O3 keying (D21 item 2's redo key): a later tick's event cannot complete this
     # tick's mask; a restore keyed on sleep_id alone completes it here
