@@ -1352,3 +1352,39 @@ def test_a12_a_forged_prepared_row_with_a_non_integer_tick_is_refused_before_any
     with pytest.raises(ValueError, match="tick"):
         sma.apply_transaction(ledger, net, row, verdicts_of(row), store=store)
     assert ledger.events() == [] and net.state() == ToyNet().state()
+
+
+def test_an_event_proved_mask_rolls_back_under_a_later_retry_committed_at_its_key(tmp_path):
+    # round 5 self-review (correctness P1): A crashed at 4 (the event names A); retry B at the SAME
+    # (sleep_id, tick) then committed. B is later evidence, so A rolls back; the committed-sibling
+    # refusal ran first and refused A on every boot (the wedge ruling #7453 removes)
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    retry = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"], pruned=["u3"])
+    sma.apply_transaction(ledger, ToyNet(), retry, verdicts_of(retry), store=store)
+    event = sleep_event(prepared, prepared["mask_digest"])
+    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=prune)
+    assert written == []
+    assert result == {
+        "state": applied(retry),
+        "folded": {"u1": "kept", "u2": "kept", "u3": "pruned"},
+    }
+
+
+def test_an_event_proved_retry_beside_a_committed_mask_rolls_back_under_a_later_night(tmp_path):
+    # round 5 self-review (consistency P1): A committed at the key, retry B there event-proved
+    # (no later evidence: refused, as pinned above); a later night then committed. B now has later
+    # evidence, so it rolls back instead of refusing every boot
+    net, store, ledger = fresh(tmp_path)
+    first = prepared_row()
+    sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store)
+    retry = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"], pruned=["u3"])
+    by_hand(ledger, retry)
+    night = sma.prepare("s1-n4", 90, kept=["u1", "u2"], pruned=["u3"])
+    sma.apply_transaction(ledger, ToyNet(), night, verdicts_of(night), store=store)
+    event = sleep_event(retry, retry["mask_digest"])
+    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=prune)
+    assert written == []
+    assert result == {
+        "state": applied(night),
+        "folded": {"u1": "kept", "u2": "kept", "u3": "pruned"},
+    }
