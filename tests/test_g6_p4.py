@@ -256,11 +256,12 @@ def test_d21_the_learner_events_check_is_the_one_check_ruling_33_names():
 
 
 def redo(prepared, checkpoint_state):
-    """R2's redo stand-in (O2(b) hook): re-applies the prepared mask to the checkpoint's state."""
+    """R2's redo stand-in (O2(b) hook): re-applies the prepared mask to the checkpoint's state and
+    returns a checkpoint-shaped proof {applied_mask_digest, state} (round 3, panel-g6-a MINOR-3)."""
     net = ToyNet()
     assert checkpoint_state == net.state()  # the hook is handed the checkpoint's (pre-mask) state
     net.apply_mask(prepared)
-    return net.state()
+    return net.checkpoint()
 
 
 def test_d21_restore_reads_the_interrupted_nights_latest_progress_event_before_the_checkpoint(
@@ -682,7 +683,11 @@ def test_a_checkpoint_completion_digests_the_checkpoint_state_not_a_state_redo_m
         sma.apply_transaction(ledger, ToyNet(), later, verdicts_of(later), store=store, crash_at=5)
 
     def prune(prepared, state):
-        return {**state, "members": sorted(set(state["members"]) - set(prepared["pruned"]))}
+        members = sorted(set(state["members"]) - set(prepared["pruned"]))
+        return {
+            "applied_mask_digest": prepared["mask_digest"],
+            "state": {**state, "members": members},
+        }
 
     event = sleep_event(prepared, prepared["mask_digest"])
     _, written = sma.restore_mask(ledger.events(), store, events=[event], redo=prune)
@@ -816,3 +821,19 @@ def test_one_mask_prepared_twice_and_crashed_at_4_twice_is_pending_once(tmp_path
     event = sleep_event(prepared, prepared["mask_digest"])
     result, written = sma.restore_mask(ledger.events(), store, events=[event])
     assert written == [] and result["pending_redo"] == [prepared]
+
+
+def test_a_redo_hook_that_does_not_prove_the_apply_is_refused_and_writes_nothing(tmp_path):
+    # round 3, panel-g6-a MINOR-3: restore trusted redo's output blindly, so a no-op hook got a
+    # commit and the folded verdicts over a pre-mask state. The hook returns the checkpoint-shaped
+    # proof the checkpoint path reads; one that does not name the mask is refused, nothing written
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    rows = ledger.events()
+
+    def noop(prepared, state):
+        return {"applied_mask_digest": sma.SENTINEL, "state": state}
+
+    event = sleep_event(prepared, prepared["mask_digest"])
+    with pytest.raises(ValueError, match="redo"):
+        sma.restore_mask(rows, store, events=[event], redo=noop)
+    assert ledger.events() == rows
