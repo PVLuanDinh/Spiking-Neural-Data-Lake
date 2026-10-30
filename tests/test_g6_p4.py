@@ -1448,6 +1448,8 @@ OWN_REASONS = {
     "members_str": "list of members",
     "kept_dropped": "dropped a kept unit",
     "kept_half": "dropped a kept unit",
+    # round 6, lens C m2 = panel-g6-a MINOR-1: a synapse entry that is no [kind, pre, post, bit]
+    "synapse_short": "not \\[kind, pre, post, bit\\] entries",
 }
 
 
@@ -1456,7 +1458,11 @@ def test_a_redo_proof_is_refused_for_its_own_reason(tmp_path, shape):
     # round 5 self-review PINS (coverage): the members type guard and the kept-subset check each
     # fire on their own case ("u1u3" also fails the kept check; one of two kept units dropped)
     prepared, store, ledger = crashed_run(tmp_path, 4)
-    hooks = {**BAD_PROOFS, "kept_half": proved_with(members=["u1"])}
+    hooks = {
+        **BAD_PROOFS,
+        "kept_half": proved_with(members=["u1"]),
+        "synapse_short": proved_with(synapses=[["feed", "0"]]),
+    }
     event = sleep_event(prepared, prepared["mask_digest"])
     with pytest.raises(ValueError, match=OWN_REASONS[shape]):
         sma.restore_mask(ledger.events(), store, events=[event], redo=hooks[shape])
@@ -1628,3 +1634,21 @@ def test_a_checkpoint_named_mask_completes_once_its_live_retrys_event_gets_later
         "state": applied(first),
         "folded": {"u1": "kept", "u2": "kept", "u3": "pruned"},
     }
+
+
+@pytest.mark.parametrize(
+    "synapses",
+    [[["readout", "1", "2", 1]], [["feed", "0", "1", False], ["readout", "1", "2", True]]],
+    ids=["bit_0_absent", "bool_bits"],
+)
+def test_a_redo_proof_spelling_the_synapse_bit_another_way_is_accepted(tmp_path, synapses):
+    # round 6, lens C m2 = panel-g6-a MINOR-1, ruling #7551 (4): the proof's synapse bit is read
+    # as prepare spells it ((kind, pre, post) -> int(bool(bit)), the mask_digest spelling), and an
+    # absent synapse is bit 0. A state that drops the removed feed synapse, or spells bits as
+    # bools, was refused on every boot
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    event = sleep_event(prepared, prepared["mask_digest"])
+    _, written = sma.restore_mask(
+        ledger.events(), store, events=[event], redo=proved_with(synapses=synapses)
+    )
+    assert [r["mask_digest"] for r in written] == [prepared["mask_digest"]]
