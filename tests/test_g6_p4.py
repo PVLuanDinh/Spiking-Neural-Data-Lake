@@ -112,7 +112,7 @@ def verdicts_for(prepared):
 def fresh(tmp_path):
     net = ToyNet()
     store = {"checkpoint": net.checkpoint()}  # pre-night: applied == "none"
-    # brain_lake.bin: the name the D20 reader mask_committed(home) opens (sleep_mask_apply.py:110)
+    # brain_lake.bin: the name the D20 reader mask_committed(home) opens (sma.mask_committed)
     ledger = Ledger(tmp_path / "brain_lake.bin", VALUES)
     return net, store, ledger
 
@@ -232,8 +232,9 @@ def test_fold_is_the_latest_committed_verdict_per_unit_an_uncommitted_one_change
 # group 3: D21 -- R2's `sleep` progress event records applied_mask_digest (mid-night applies); the
 # r2.v1 checkpoint carries the same field; restore reads the interrupted night's latest progress
 # event, else the checkpoint; a mismatch against the prepared digest is refused visibly.
-# Building this changes R2's registered sleep event (engine/brain.py:6070 emits "none";
-# interaction_learning.py:915 refuses a non-"none" slot): the build waits for an arc amending R2.
+# Building this changes R2's registered sleep event (Brain._r2_sleep_learning emits "none";
+# SpikingInteractionLearner.hydrate refuses a non-"none" slot): the build waits for an arc amending
+# R2.
 # ------------------------------------------------------------
 def sleep_event(prepared, digest):
     return {
@@ -1049,8 +1050,8 @@ def test_r2s_zero_padded_tick_spelling_names_the_same_key(tmp_path):
 @pytest.mark.parametrize("tick", [True, 41.9, " 41"], ids=["bool", "float", "padded"])
 def test_a_tick_that_is_no_int_or_digit_string_is_refused_by_name(tmp_path, tick):
     # round 4, lens C m6 [cr]: int() admitted True (tick 1, a silent non-match), 41.9 and " 41"
-    # (both completed tick 41). R2 spells the tick str(int) (brain.py:6064); anything but an int or
-    # an ASCII digit string is refused naming the tick
+    # (both completed tick 41). R2 spells the tick str(int) (Brain._r2_sleep_learning); anything
+    # but an int or an ASCII digit string is refused naming the tick
     prepared, store, ledger = crashed_run(tmp_path, 4)
     event = {**sleep_event(prepared, prepared["mask_digest"]), "tick": tick}
     with pytest.raises(ValueError, match="tick"):
@@ -1112,9 +1113,10 @@ def test_a12_a_forged_mask_keeping_1_and_pruning_1_is_refused_by_name(tmp_path):
 
 
 def test_expected_mask_is_the_latest_committed_mask_at_the_key(tmp_path):
-    # round 4, lens C s30: two masks transacted and committed at one (sleep_id, tick) (restore never
-    # writes this, but apply_transaction does not refuse it); the slot must carry the LATER one, as
-    # the fold keeps the later verdicts. A PIN (green on its parent): it kills first-committed-wins
+    # round 4, lens C s30: two masks committed at one (sleep_id, tick), which only a hand-written
+    # or forged lake holds (round 5: apply_transaction refuses it); the slot carries the LATER one,
+    # as the fold keeps the later verdicts. A PIN (green on its parent): it kills
+    # first-committed-wins
     net, store, ledger = fresh(tmp_path)
     first = prepared_row()
     sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store)
