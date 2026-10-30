@@ -430,9 +430,14 @@ def expected_mask(rows, sleep_id, tick):
     committed = _committed_digests(rows, sleep_id)
     found = SENTINEL
     for r in rows:
-        if r.get("kind") == "sleep_mask_prepared" and _at_key(r, sleep_id, tick):
-            # lake order: the latest committed row for this tick wins, matching "fold = latest committed"
-            found = str(r["mask_digest"]) if str(r.get("mask_digest")) in committed else SENTINEL
+        # lake order: the latest COMMITTED row for this tick wins, matching "fold = latest committed";
+        # a later uncommitted retry is rolled back, so it never resets the slot (panel-g6-a MAJOR-2)
+        if (
+            r.get("kind") == "sleep_mask_prepared"
+            and _at_key(r, sleep_id, tick)
+            and str(r.get("mask_digest")) in committed
+        ):
+            found = str(r["mask_digest"])
     return found
 
 
