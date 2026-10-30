@@ -1084,12 +1084,12 @@ def test_an_earlier_nights_pending_mask_is_never_redone_before_a_later_event_pro
         sma.restore_mask(rows, store, events=events, redo=prune)
 
 
-def forged_mixed():
-    """A hand-built mask mixing int and str unit ids (prepare str()s them; a forge need not)."""
-    forged = {"kind": "sleep_mask_prepared", "sleep_id": SLEEP_ID, "tick": TICK}
-    forged.update(kept=[1], pruned=["u2"], synapses=[])
-    forged["mask_digest"] = mask_digest(forged)
-    return forged
+def forged(kept, pruned):
+    """A hand-built prepared row at (SLEEP_ID, TICK); prepare str()s unit ids, a forge need not."""
+    row = {"kind": "sleep_mask_prepared", "sleep_id": SLEEP_ID, "tick": TICK}
+    row.update(kept=kept, pruned=pruned, synapses=[])
+    row["mask_digest"] = mask_digest(row)
+    return row
 
 
 def test_a12_unit_ids_key_by_str_in_the_verdict_check(tmp_path):
@@ -1097,12 +1097,12 @@ def test_a12_unit_ids_key_by_str_in_the_verdict_check(tmp_path):
     # while the fold and the saved records key them by str(); a forged row's unit 1 with its
     # verdict on "1" transacts, and a set missing a unit is refused by name, never a TypeError
     net, store, ledger = fresh(tmp_path)
-    forged = forged_mixed()
-    verdicts = [{**v, "unit_id": str(v["unit_id"])} for v in verdicts_of(forged)]
+    mask = forged([1], ["u2"])
+    verdicts = [{**v, "unit_id": str(v["unit_id"])} for v in verdicts_of(mask)]
     with pytest.raises(ValueError, match="every unit"):
-        sma.apply_transaction(ledger, net, forged, verdicts[1:], store=store)
+        sma.apply_transaction(ledger, net, mask, verdicts[1:], store=store)
     assert ledger.events() == []
-    sma.apply_transaction(ledger, net, forged, verdicts, store=store)
+    sma.apply_transaction(ledger, net, mask, verdicts, store=store)
     assert sma.fold_verdicts(ledger.events()) == {"1": "kept", "u2": "pruned"}
 
 
@@ -1110,24 +1110,22 @@ def test_a_redo_proof_is_read_against_the_pruned_ids_by_str(tmp_path):
     # round 4 self-review (api-usage P1): _unproved str()ed the members but not the pruned ids, so
     # a forged mask pruning unit 2 accepted a proof whose members still held 2
     net, store, ledger = fresh(tmp_path)
-    forged = {"kind": "sleep_mask_prepared", "sleep_id": SLEEP_ID, "tick": TICK}
-    forged.update(kept=["u1"], pruned=[2], synapses=[])
-    forged["mask_digest"] = mask_digest(forged)
-    ledger.record_event(forged)
+    mask = forged(["u1"], [2])
+    ledger.record_event(mask)
     rows = ledger.events()
 
     def holds_two(p, s):
         return {"applied_mask_digest": p["mask_digest"], "state": {**s, "members": ["u1", 2]}}
 
-    event = sleep_event(forged, forged["mask_digest"])
+    event = sleep_event(mask, mask["mask_digest"])
     with pytest.raises(ValueError, match="redo did not prove"):
         sma.restore_mask(rows, store, events=[event], redo=holds_two)
 
 
 @pytest.mark.parametrize("tick", [True, 41.9, " 41"], ids=["bool", "float", "padded"])
 def test_prepare_refuses_a_tick_the_readers_refuse(tick):
-    # round 4 self-review (consistency P3): prepare stored int(tick), writing tick 1 for True and 41
-    # for 41.9, which every reader of the key now refuses; the writer shares the readers' rule
+    # round 4 self-review (consistency P3): prepare accepted ticks the readers refuse, storing them
+    # under a coerced key (True as 1, 41.9 as 41); the writer shares the readers' rule
     with pytest.raises(ValueError, match="tick"):
         sma.prepare(SLEEP_ID, tick, kept=["u1"], pruned=["u2"])
 
@@ -1190,9 +1188,9 @@ def test_saved_records_key_the_unit_and_the_mask_by_str(tmp_path):
     # round 4 self-review PIN (coverage S2, S4): a saved record for unit 1 under "1" is the same
     # record, and two masks committed at one key each get their own saved records
     net, store, ledger = fresh(tmp_path)
-    forged = forged_mixed()
-    sma.apply_transaction(ledger, net, forged, verdicts_of(forged), store=store)
-    payload = {"unit_id": "1", "sleep_id": SLEEP_ID, "mask_digest": forged["mask_digest"]}
+    mask = forged([1], ["u2"])
+    sma.apply_transaction(ledger, net, mask, verdicts_of(mask), store=store)
+    payload = {"unit_id": "1", "sleep_id": SLEEP_ID, "mask_digest": mask["mask_digest"]}
     ledger.record_sleep_save({**payload, "verdict": "kept"})
     assert [r["unit_id"] for r in sma.save_unit_records(ledger)] == ["u2"]
     second = sma.prepare(SLEEP_ID, TICK, kept=["u2"], pruned=["u3"])  # u2 already saved once
@@ -1202,3 +1200,17 @@ def test_saved_records_key_the_unit_and_the_mask_by_str(tmp_path):
         ("u2", second["mask_digest"]),
         ("u3", second["mask_digest"]),
     ]
+
+
+def test_a_checkpoint_naming_the_mask_beside_an_event_naming_an_unprepared_digest_is_refused(
+    tmp_path,
+):
+    # round 4 self-review PIN (coverage, iteration 2): the checkpoint names the mask and the latest
+    # event at its key names a digest no row prepared; nothing else refuses the pair, so a restore
+    # that skips the event check when the checkpoint names the mask commits it silently
+    prepared, store, ledger = crashed_run(tmp_path, 5)
+    rows = ledger.events()
+    event = sleep_event(prepared, "ab" * 32)
+    with pytest.raises(ValueError, match=both_named(prepared["mask_digest"], "ab" * 32)):
+        sma.restore_mask(rows, store, events=[event])
+    assert ledger.events() == rows
