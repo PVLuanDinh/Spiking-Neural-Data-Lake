@@ -265,6 +265,13 @@ def redo(prepared, checkpoint_state):
     return net.checkpoint()
 
 
+def prune(prepared, state):
+    """A redo stand-in that applies the mask's prune to WHATEVER state it is handed (round 4: a
+    restore that redoes onto a moved state is visible in the members)."""
+    members = sorted(set(state["members"]) - set(prepared["pruned"]))
+    return {"applied_mask_digest": prepared["mask_digest"], "state": {**state, "members": members}}
+
+
 def test_d21_restore_reads_the_interrupted_nights_latest_progress_event_before_the_checkpoint(
     tmp_path,
 ):
@@ -838,3 +845,53 @@ def test_a_redo_hook_that_does_not_prove_the_apply_is_refused_and_writes_nothing
     with pytest.raises(ValueError, match="redo"):
         sma.restore_mask(rows, store, events=[event], redo=noop)
     assert ledger.events() == rows
+
+
+def both_named(a, b):
+    return f"({a}.*{b}|{b}.*{a})"
+
+
+def test_a_checkpoint_naming_one_mask_and_an_event_naming_its_retry_is_refused(tmp_path):
+    # round 4, enforcer #7254 MINOR-1, panel-g6-a MAJOR-2 (Q2), lens C MAJOR-1: A crashed at 5 (the
+    # checkpoint names A), retry B at the SAME (sleep_id, tick) crashed at 4 and the event names B.
+    # Checkpoint-first committed A, then redid B over post-A: two commits at one key. Refused
+    prepared, store, ledger = crashed_run(tmp_path, 5)
+    retry = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"], pruned=["u3"])
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(ledger, ToyNet(), retry, verdicts_of(retry), store=store, crash_at=4)
+    rows = ledger.events()
+    event = sleep_event(retry, retry["mask_digest"])
+    with pytest.raises(ValueError, match=both_named(prepared["mask_digest"], retry["mask_digest"])):
+        sma.restore_mask(rows, store, events=[event], redo=prune)
+    assert ledger.events() == rows
+
+
+def test_a_stale_event_naming_one_mask_and_a_checkpoint_naming_its_retry_is_refused(tmp_path):
+    # round 4, lens C MAJOR-1 (cr1, the converse order): the event names Y, the retry Z at the same
+    # key crashed at 5 so the checkpoint names Z. Event-first redid Y over post-Z and committed both
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    retry = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"], pruned=["u3"])
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(ledger, ToyNet(), retry, verdicts_of(retry), store=store, crash_at=5)
+    rows = ledger.events()
+    event = sleep_event(prepared, prepared["mask_digest"])
+    with pytest.raises(ValueError, match=both_named(prepared["mask_digest"], retry["mask_digest"])):
+        sma.restore_mask(rows, store, events=[event], redo=prune)
+    assert ledger.events() == rows
+
+
+def test_an_event_completion_beside_a_committed_mask_at_the_same_key_is_refused(tmp_path):
+    # round 4, brief item 1 ("one key never ends with two committed masks"): A committed at the key;
+    # retry B at the same key crashed at 4 and the event names B. In D21's shape (no per-tick
+    # checkpoint) the checkpoint is pre-night, so nothing but the committed sibling can refuse B
+    net, store, ledger = fresh(tmp_path)
+    first = prepared_row()
+    sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store)
+    retry = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"], pruned=["u3"])
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(ledger, ToyNet(), retry, verdicts_of(retry), store=store, crash_at=4)
+    rows = ledger.events()
+    store = {"checkpoint": ToyNet().checkpoint()}
+    event = sleep_event(retry, retry["mask_digest"])
+    with pytest.raises(ValueError, match=both_named(first["mask_digest"], retry["mask_digest"])):
+        sma.restore_mask(rows, store, events=[event], redo=prune)
