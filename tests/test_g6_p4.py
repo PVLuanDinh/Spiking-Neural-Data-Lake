@@ -10,6 +10,9 @@ rulings #6977), the round-3 cases (#7102, #7104, #7133) and the round-4 cases (#
 #7326: one key commits one mask, no redo over a later night, the proof's shape, tick and str keying)
 and the round-5 cases (#7435, #7437, ruling #7453: a commit-less event-proved mask with any later
 evidence rolls back; one commit per key at entry; the proof's members, kept units and synapse bits)
+and the round-6 cases (#7534, #7535, ruling #7551: later evidence is lake order, R2's checkpoint
+cursor; a checkpoint state that proves the mask completes it; O13 complete, scoped; the synapse
+bit's spelling; check_restored's absent fields and pending_redo)
 follow them, each committed before the code it needs; a PIN is green on its parent and named so.
 The redo hook returns a checkpoint-shaped proof {applied_mask_digest, state}. The API is the one
 the evidence names, placed beside the existing step-1/step-5 writers in

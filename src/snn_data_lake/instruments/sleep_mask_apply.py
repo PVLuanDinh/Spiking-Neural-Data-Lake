@@ -119,7 +119,9 @@ def apply_transaction(ledger, net, prepared, verdicts, *, store, crash_at=None):
     already commits a mask at (one key commits one mask); a verdict that does not name the prepared
     row's sleep_id and mask_digest; a unit both kept and pruned; a verdict set whose units are not exactly kept +
     pruned, each on its own side (step 2: EVERY domain unit's verdict, so an empty set is refused,
-    and a synapse-only mask cannot transact); a crash_at that is not an int in 0..6."""
+    and a synapse-only mask cannot transact); a crash_at that is not an int in 0..6. CALLER
+    PRECONDITION (owed to O1, lens C m1): an exception after step 3 is fatal to the process; caught
+    and continued, the network carries a mask whose commit never lands."""
     verdicts = list(verdicts)
     digest = prepared["mask_digest"]
     if mask_digest(prepared) != digest:
@@ -203,8 +205,9 @@ def _at_key(row, sleep_id, tick):
 
 
 def _tick(value, sleep_id):
-    """`value` as an int >= 0 (R2's sleep-tick counter): a non-negative int (never a bool) or an
-    ASCII digit string; anything else is refused by name."""
+    """`value` as an int >= 0 (R2's sleep-tick counter): a non-negative int (never a bool, and never
+    a float or numpy integer such as 41.0 or np.int64(41)) or an ASCII digit string; anything else
+    is refused by name. A tick orders events within one boot only: R2 restarts it every boot."""
     if (type(value) is int and value >= 0) or (
         isinstance(value, str) and value.isascii() and value.isdigit()
     ):
@@ -354,12 +357,17 @@ def restore_mask(rows, store, *, events=(), redo=None):
         returns a checkpoint-shaped proof {applied_mask_digest, state}; one `_unproved` rejects is
         refused, else its state's digest goes on the commit row. With no hook nothing is written:
         the row is listed under "pending_redo" and its verdicts stay out of the fold. With ANY later
-        evidence (ruling #7453, in `_resolve`) the row is rolled back instead, never redone and
-        never refused, so only the lake's last prepared row can be redone or pending;
+        evidence in lake order (rulings #7453, #7551, in `_resolve`) the row is never redone: it
+        completes from the checkpoint when the checkpoint's state proves it, else it rolls back,
+        so only the lake's last prepared row can be redone or pending;
       - rolled back: nothing is written, no row is deleted (P4b), its verdicts stay out of the fold.
     A second restore over the written rows writes none. A checkpoint without "state" (R2's r2.v1
-    carries none) is refused by name. Cost: each commit-less row is resolved once, O(E + R), so a
-    restore is O(P * (E + R)) for P prepared rows, E events and R rows."""
+    carries none), or with a "cursor" that is no R2 (session, seq) pair, is refused by name.
+    CALLER PRECONDITION (owed to O1, lens C m1): the written rows land in the lake before the brain
+    runs on; a night run before they land is later evidence that can roll back a mask the network
+    carries, unless the checkpoint's state proves it. Cost: each commit-less row is resolved once,
+    O(E + R) (twice in the O13 case), so a restore is O(P * (E + R)) for P prepared rows, E events
+    and R rows."""
     checkpoint = store["checkpoint"]
     if "state" not in checkpoint:
         raise ValueError(
