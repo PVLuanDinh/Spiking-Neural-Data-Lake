@@ -909,3 +909,27 @@ def test_an_earlier_nights_pending_mask_is_never_redone_over_a_later_committed_n
     with pytest.raises(ValueError, match=named):
         sma.restore_mask(rows, store, events=[event], redo=prune if hooked else None)
     assert ledger.events() == rows
+
+
+def test_two_event_completions_in_one_restore_redo_onto_the_threaded_state(tmp_path):
+    # round 4, panel-g6-a MINOR-1 (R16), lens C m1 (s17): masks A (tick 41) and C (tick 50) both
+    # crashed at 4 and both events prove them. C's redo is handed the state A's redo produced, not
+    # the checkpoint's, and each commit digests its own redo's output
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    second = sma.prepare(SLEEP_ID, 50, kept=["u1"], pruned=["u3"])
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(
+            ledger, ToyNet(), second, verdicts_of(second), store=store, crash_at=4
+        )
+    events = [
+        sleep_event(prepared, prepared["mask_digest"]),
+        sleep_event(second, second["mask_digest"]),
+    ]
+    result, written = sma.restore_mask(ledger.events(), store, events=events, redo=prune)
+    base = ToyNet().state()
+    assert {r["mask_digest"]: r["state_digest"] for r in written} == {
+        prepared["mask_digest"]: compact_digest({**base, "members": ["u1", "u3"]}),
+        second["mask_digest"]: compact_digest({**base, "members": ["u1"]}),
+    }
+    assert result["state"] == {**base, "members": ["u1"]}
+    assert result["folded"] == {"u1": "kept", "u2": "pruned", "u3": "pruned"}
