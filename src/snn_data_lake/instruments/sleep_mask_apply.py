@@ -14,8 +14,9 @@ A12's protocol, per sleep that applies a mask:
   3. apply the mask to the active network                                                  (the consumer's)
   4. the learner checkpoint / `sleep` progress event records `applied_mask_digest`           (`expected_mask`)
   5. write `sleep_mask_commit` {sleep_id, mask_digest, post-apply state digest}             (`write_commit`)
-Restore resolves a prepared mask WITHOUT a commit as ROLLED BACK, so an applied digest is only ever
-honest when a commit row carries it -- which is what `check_applied_mask` enforces.
+A prepared mask is applied only once a commit row carries it (`restore_mask` may write that row after
+a crash, or resolve the mask rolled back), so an applied digest is only ever honest when a commit row
+carries it -- which is what `check_applied_mask` enforces.
 
 This module writes rows through G3's ONE lake writer (`Ledger.record_event`) and reads no active
 network: the apply itself is the masked arm's, and the structural arm runs inside R3's owned campaign
@@ -90,7 +91,7 @@ def write_prepared(ledger, row):
 
 def write_commit(ledger, prepared, state_digest):
     """A12 step 5: the commit row {kind, sleep_id, mask_digest, state_digest}. Only a COMMITTED mask is
-    applied state; a prepared row without one is rolled back on restore."""
+    applied state; a prepared row without one is resolved by `restore_mask`."""
     row = {
         "kind": "sleep_mask_commit",
         "sleep_id": prepared["sleep_id"],
@@ -443,7 +444,7 @@ def saved_record_resolver(home):
 def expected_mask(rows, sleep_id, tick):
     """A12 step 4's value: the `applied_mask_digest` the sleep event at (sleep_id, tick) must carry --
     the digest of the mask committed for that tick, or the SENTINEL when nothing was committed for it
-    (a prepared-but-uncommitted mask is rolled back, so it must never be claimed as applied)."""
+    (a prepared-but-uncommitted mask is not applied, so it must never be claimed as applied)."""
     committed = _committed_digests(rows, sleep_id)
     found = SENTINEL
     for r in rows:
