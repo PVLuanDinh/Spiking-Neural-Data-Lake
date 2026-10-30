@@ -241,20 +241,33 @@ def fold_verdicts(rows):
 #   sleep/structural_rewiring.py (topology pass), growth/growth_stop.py (feed cursor),
 #   instruments/memory_diagnostic.py and instruments/world_red_probe.py (row statistics): none resolves a
 #   commit-less mask. Sites read.
-def _resolve(prepared, events, checkpoint, rows):
+def _resolve(prepared, events, checkpoint, rows, *, later_row=False):
     """D21 + ruling #6977 O3: how restore resolves a commit-less prepared row -- "checkpoint" (the
     checkpoint names it: it is post-apply, so redo never runs on it), "event" (the LATEST progress
     event at its (sleep_id, tick) names it), or "rolled_back" (the sentinel, no event, or a sibling: a
-    mask prepared at that key, committed or not). One key commits one mask, refused naming both: a
-    checkpoint naming this mask beside a latest event naming ANY other digest; either beside a
-    sibling already committed at the key. When neither names
-    it, an event naming a digest no mask prepared at the key carries is refused visibly, as
-    `check_applied_mask` refuses it."""
+    mask prepared at that key, committed or not). Ruling #7453's one rule comes first: a row only
+    the event names, with ANY later evidence -- `later_row` (a prepared row after it in the lake), a
+    sleep event at another key after its own, or a checkpoint whose tick is past its tick -- resolves
+    rolled back, never refused: a later boot or night already ran without it. Otherwise one key
+    commits one mask, refused naming both: a checkpoint naming this mask beside a latest event
+    naming another mask at the key; either beside a sibling already committed at the key. An event
+    naming a digest no mask prepared at the key carries is refused visibly, as `check_applied_mask`
+    refuses it."""
     sleep_id, tick = prepared["sleep_id"], prepared["tick"]
     own = str(prepared["mask_digest"])
     ckpt = str(checkpoint.get("applied_mask_digest", SENTINEL))
-    at_key = [e for e in events if e.get("kind") == "sleep" and _at_key(e, sleep_id, tick)]
-    event = str(at_key[-1].get("applied_mask_digest", SENTINEL)) if at_key else SENTINEL
+    sleeps = [e for e in events if e.get("kind") == "sleep"]
+    at_key = [j for j, e in enumerate(sleeps) if _at_key(e, sleep_id, tick)]
+    event = str(sleeps[at_key[-1]].get("applied_mask_digest", SENTINEL)) if at_key else SENTINEL
+    if event == own != ckpt and (
+        later_row
+        or any(not _at_key(e, sleep_id, tick) for e in sleeps[at_key[-1] + 1 :])
+        or (
+            "tick" in checkpoint
+            and _tick(checkpoint["tick"], checkpoint.get("sleep_id")) > _tick(tick, sleep_id)
+        )
+    ):
+        return "rolled_back"
     siblings = {
         str(r.get("mask_digest"))
         for r in rows
@@ -315,11 +328,9 @@ def restore_mask(rows, store, *, events=(), redo=None):
       - event: the event proves the apply the checkpoint predates. `redo(prepared, state)` (R2's redo)
         returns a checkpoint-shaped proof {applied_mask_digest, state}; one `_unproved` rejects is
         refused, else its state's digest goes on the commit row. With no hook nothing is written:
-        the row is listed under "pending_redo" and its verdicts stay out of the fold. ONE rule,
-        every sleep_id (ruling #7453): with ANY later evidence -- a later prepared row, a later
-        sleep event at another key, or a checkpoint whose tick is past the row's -- a later boot or
-        night already ran without the mask, so it resolves rolled back: never redone, never
-        refused. Only the lake's last prepared row can therefore be redone;
+        the row is listed under "pending_redo" and its verdicts stay out of the fold. With ANY later
+        evidence (ruling #7453, in `_resolve`) the row is rolled back instead, never redone and
+        never refused, so only the lake's last prepared row can be redone or pending;
       - rolled back: nothing is written, no row is deleted (P4b), its verdicts stay out of the fold.
     A second restore over the written rows writes none. A checkpoint without "state" (R2's r2.v1
     carries none) is refused by name. Cost: each commit-less row is resolved once, O(E + R), so a
@@ -335,49 +346,35 @@ def restore_mask(rows, store, *, events=(), redo=None):
     last_prepared = max(
         (i for i, r in enumerate(rows) if r.get("kind") == "sleep_mask_prepared"), default=-1
     )
-    sleeps = [e for e in events if e.get("kind") == "sleep"]
-    written, pending = [], {}
+    written, pending = [], []
     for i, r in enumerate(rows):
         key = (str(r.get("sleep_id")), str(r.get("mask_digest")))
         if r.get("kind") != "sleep_mask_prepared" or key in commits:
             continue
-        how = _resolve(r, events, checkpoint, rows)
+        how = _resolve(r, events, checkpoint, rows, later_row=i < last_prepared)
         if how == "rolled_back":
             continue
-        applied = checkpoint["state"]
         if how == "event":
-            sleep_id, tick = r["sleep_id"], r["tick"]
-            own = max(j for j, e in enumerate(sleeps) if _at_key(e, sleep_id, tick))
-            if (
-                i < last_prepared
-                or any(not _at_key(e, sleep_id, tick) for e in sleeps[own + 1 :])
-                or (
-                    "tick" in checkpoint
-                    and _tick(checkpoint["tick"], checkpoint.get("sleep_id"))
-                    > _tick(tick, sleep_id)
-                )
-            ):
-                continue
             if redo is None:
-                pending[key] = r
+                pending.append(r)
                 continue
             proof = redo(r, state)
             reason = _unproved(r, proof)
             if reason:
                 raise ValueError(f"redo did not prove mask {r['mask_digest']}: {reason}")
-            state = applied = proof["state"]
+            state = proof["state"]
         written.append(
             {
                 "kind": "sleep_mask_commit",
                 "sleep_id": r["sleep_id"],
                 "mask_digest": r["mask_digest"],
-                "state_digest": state_digest(applied),
+                "state_digest": state_digest(state),
             }
         )
         commits.add(key)
     restored = {"state": state, "folded": fold_verdicts([*rows, *written])}
     if pending:
-        restored["pending_redo"] = list(pending.values())
+        restored["pending_redo"] = pending
     return restored, written
 
 
