@@ -2000,3 +2000,65 @@ def test_a_checkpoint_naming_another_mask_proves_no_mask_but_its_own(tmp_path):
     result, written = restore(ledger.events(), store, events=events, redo=prune)
     assert [r["mask_digest"] for r in written] == [mask_x["mask_digest"]]
     assert result == {"state": net.state(), "folded": {"u1": "kept", "u3": "pruned"}}
+
+
+def test_a_synapse_bit_alone_is_a_witness_the_state_can_prove(tmp_path):
+    # round 7 PIN (review-code coverage, mutant V1), ruling #7706 (2)(ii): a witness is a pruned
+    # unit OR a synapse bit. S keeps u1 and clears the feed synapse, crashed at 4, and a later night
+    # follows; the sentinel checkpoint's state carries the cleared bit, so S completes from it
+    net, store, ledger = fresh(tmp_path)
+    mask = sma.prepare(SLEEP_ID, TICK, kept=["u1"], synapses=[("feed", "0", "1", 0)])
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(ledger, net, mask, verdicts_of(mask), store=store, crash_at=4)
+    later_night = {"kind": "sleep", "sleep_id": "s1-n4", "tick": "0", "applied_mask_digest": "none"}
+    events = [sleep_event(mask, mask["mask_digest"]), later_night]
+    store = {"checkpoint": {"applied_mask_digest": sma.SENTINEL, "state": applied(mask)}}
+    result, written = restore(ledger.events(), store, events=events)
+    assert [r["mask_digest"] for r in written] == [mask["mask_digest"]]
+    assert result == {"state": applied(mask), "folded": {"u1": "kept"}}
+
+
+def test_a_later_mask_keeping_the_pruned_unit_leaves_no_witness(tmp_path):
+    # round 7 PIN (review-code coverage, mutant V2), ruling #7706 (2)(ii): 'names' is the later
+    # mask's whole domain. A prunes u2 and crashed at 4; night B KEPT u2 (it ran on a network that
+    # still held it) and committed; u2 later left by a non-mask change. The state lacks u2, but
+    # B's domain names it, so A has no witness and rolls back
+    net, store, ledger = fresh(tmp_path)
+    mask_a = sma.prepare(SLEEP_ID, TICK, kept=["u1"], pruned=["u2"])
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(ledger, net, mask_a, verdicts_of(mask_a), store=store, crash_at=4)
+    night = ToyNet()
+    mask_b = sma.prepare("s1-n4", 90, kept=["u1", "u2"], pruned=["u3"])
+    sma.apply_transaction(ledger, night, mask_b, verdicts_of(mask_b), store={"checkpoint": {}})
+    night.members.discard("u2")
+    events = [
+        sleep_event(mask_a, mask_a["mask_digest"]),
+        sleep_event(mask_b, mask_b["mask_digest"]),
+    ]
+    store = {"checkpoint": {"applied_mask_digest": sma.SENTINEL, "state": night.state()}}
+    result, written = restore(ledger.events(), store, events=events)
+    assert written == []
+    assert result == {
+        "state": night.state(),
+        "folded": {"u1": "kept", "u2": "kept", "u3": "pruned"},
+    }
+
+
+def test_a_later_mask_setting_the_same_synapse_leaves_no_witness(tmp_path):
+    # round 7 PIN (review-code coverage, mutant V3), ruling #7706 (2)(ii): A keeps u1 and clears
+    # the readout synapse, crashed at 4; night B cleared the same synapse and committed. The state
+    # carries the cleared bit, but B names that synapse, so A has no witness and rolls back
+    net, store, ledger = fresh(tmp_path)
+    mask_a = sma.prepare(SLEEP_ID, TICK, kept=["u1"], synapses=[("readout", "1", "2", 0)])
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(ledger, net, mask_a, verdicts_of(mask_a), store=store, crash_at=4)
+    night = ToyNet()
+    mask_b = sma.prepare("s1-n4", 90, kept=["u1"], synapses=[("readout", "1", "2", 0)])
+    sma.apply_transaction(ledger, night, mask_b, verdicts_of(mask_b), store={"checkpoint": {}})
+    events = [
+        sleep_event(mask_a, mask_a["mask_digest"]),
+        sleep_event(mask_b, mask_b["mask_digest"]),
+    ]
+    store = {"checkpoint": {"applied_mask_digest": sma.SENTINEL, "state": night.state()}}
+    result, written = restore(ledger.events(), store, events=events)
+    assert written == [] and result == {"state": night.state(), "folded": {"u1": "kept"}}
