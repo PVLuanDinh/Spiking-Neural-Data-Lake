@@ -1845,3 +1845,42 @@ def test_a_retry_covered_by_the_committed_mask_at_its_key_rolls_back_on_every_bo
     boot_3 = restore(rows, store, events=events, redo=prune)
     assert boot_3 == (reference(post=True), [])
     assert restore(rows, store, events=events, redo=prune) == boot_3
+
+
+@pytest.mark.parametrize("with_events", [False, True], ids=["no_events", "events"])
+def test_a_checkpoint_without_a_cursor_key_is_refused_by_name(tmp_path, with_events):
+    # round 7, panel-g6-a MINOR-1 = lens C m2, ruling #7706 (3): a checkpoint with 'state' but no
+    # 'cursor' read as 'no later evidence', so a later boot's checkpoint got D redone onto it (P2,
+    # Q3b again). 'cursor' is required beside 'state', refused by name as 'state' is
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    events = [{**sleep_event(prepared, prepared["mask_digest"]), "event_id": "1-5"}]
+    with pytest.raises(ValueError, match="'cursor'"):
+        sma.restore_mask(ledger.events(), store, events=events if with_events else ())
+
+
+def test_a_none_cursor_beside_learner_events_is_refused_by_name(tmp_path):
+    # round 7, panel-g6-a MINOR-1, ruling #7706 (3): R2 sets the cursor at every learner event, so
+    # a None cursor beside events is a writer that forgot it (P2's lake redid D). With no event at
+    # all, None is the only cursor there is (hydrate accepts it): that restore still runs
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    store["checkpoint"]["cursor"] = None
+    events = [{**sleep_event(prepared, prepared["mask_digest"]), "event_id": "1-5"}]
+    with pytest.raises(ValueError, match="cursor"):
+        sma.restore_mask(ledger.events(), store, events=events, redo=prune)
+    assert sma.restore_mask(ledger.events(), store) == (reference(post=False), [])
+
+
+@pytest.mark.parametrize("cursor", [[9, 9], [1, 6]], ids=["past_the_lake", "between_events"])
+def test_a_cursor_no_event_carries_is_refused_as_hydrate_refuses_it(tmp_path, cursor):
+    # round 7, lens C m1 (C1) = panel-g6-a MINOR-1, ruling #7706 (3) + (5) (O10, one shared check):
+    # restore accepted a cursor [9, 9] past a lake ending at 1-7 (A rolled back) where
+    # SpikingInteractionLearner.hydrate refuses that checkpoint; both now read
+    # interaction_learning.check_cursor, so a cursor no event carries is refused by its reason
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    store["checkpoint"]["cursor"] = cursor
+    events = [
+        {**sleep_event(prepared, prepared["mask_digest"]), "event_id": "1-5"},
+        {"kind": "turn", "event_id": "1-7"},
+    ]
+    with pytest.raises(ValueError, match="not in the eligible prefix"):
+        sma.restore_mask(ledger.events(), store, events=events, redo=prune)
