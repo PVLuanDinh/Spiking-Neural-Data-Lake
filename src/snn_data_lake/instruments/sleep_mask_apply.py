@@ -259,8 +259,10 @@ def _resolve(i, rows, events, checkpoint, past, last_prepared):
     (ruling #7706 (1): a boot that learned from turns and died before R2 flushed ran without it),
     or a checkpoint cursor past that event's R2 order (`past[j]` for event j) -- resolves rolled
     back, never refused: a later boot or night already ran without it. Unless the checkpoint's
-    state proves it (`_unproved`, ruling #7551): a later run then carried it, so it completes from
-    that state ("checkpoint").
+    state proves it (ruling #7551, limited by ruling #7706 (2)): the checkpoint names no mask (the
+    sentinel; a checkpoint naming another mask holds THAT mask's state), the row has a witness
+    (`_witnessed`), the state carries the mask (`_unproved`), and no sibling is committed at the
+    key (above). A later run then carried it, so it completes from that state ("checkpoint").
     Otherwise one key commits one mask: a checkpoint naming this mask beside a latest event naming
     another mask at the key is refused naming both, unless that mask itself resolves rolled back
     here (O13, ruling #7551: a stale event of a rolled-back try is no rival). A sibling already
@@ -306,8 +308,11 @@ def _resolve(i, rows, events, checkpoint, past, last_prepared):
     later = event == own != ckpt and (
         i < last_prepared or at_key[-1] < len(events) - 1 or past[at_key[-1]]
     )
-    proved = later and not _unproved(
-        prepared, {"applied_mask_digest": own, "state": checkpoint["state"]}
+    proved = (
+        later
+        and ckpt == SENTINEL
+        and _witnessed(i, rows)
+        and not _unproved(prepared, {"applied_mask_digest": own, "state": checkpoint["state"]})
     )
     if later and not proved:
         return "rolled_back"
@@ -326,6 +331,30 @@ def _resolve(i, rows, events, checkpoint, past, last_prepared):
             f"masks {own} and {event} both claim ({sleep_id}, {tick}); one key commits one mask"
         )
     return "checkpoint" if ckpt == own or proved else "event"
+
+
+# distinct-from: _is_empty_mask_row (below) -- one row's all-empty shape, not a comparison across masks.
+def _witnessed(i, rows):
+    """Ruling #7706 (2)(ii): True when the prepared row `rows[i]` has a WITNESS, a pruned unit or a
+    synapse (kind, pre, post) that no other mask prepared at its (sleep_id, tick), and no mask
+    prepared after it in the lake, names (kept, pruned or synapse). Without one, a state that
+    carries the mask cannot tell a run that carried it from a sibling or later mask that made the
+    same change itself (P1, P6), or from no change at all (a kept-only mask, cr2)."""
+    prepared = rows[i]
+    own, sleep_id, tick = str(prepared["mask_digest"]), prepared["sleep_id"], prepared["tick"]
+    others = [
+        r
+        for j, r in enumerate(rows)
+        if r.get("kind") == "sleep_mask_prepared"
+        and str(r["mask_digest"]) != own
+        and (j > i or _at_key(r, sleep_id, tick))
+    ]
+    units = {str(u) for r in others for side in ("kept", "pruned") for u in r[side]}
+    synapses = {tuple(map(str, s[:3])) for r in others for s in r["synapses"]}
+    return bool(
+        {str(u) for u in prepared["pruned"]} - units
+        or {tuple(map(str, s[:3])) for s in prepared["synapses"]} - synapses
+    )
 
 
 # distinct-from: substrate/learner_events.py -- sleep_digests are what R2's own redo compares
