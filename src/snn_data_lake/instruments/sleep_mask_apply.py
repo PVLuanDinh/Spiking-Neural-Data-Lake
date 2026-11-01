@@ -17,6 +17,23 @@ A12's protocol, per sleep that applies a mask:
 A prepared mask counts as applied only once a commit row carries it; after a crash `restore_mask`
 writes that row or resolves the mask rolled back.
 
+Restore's rule (D21; integrator rulings #7453, #7551, #7706): a commit-less row only R2's event
+names resolves ROLLED BACK once any later evidence exists in lake order -- a later prepared row,
+ANY R2 event after the latest sleep event at its key, or a checkpoint cursor past that event --
+unless the checkpoint state PROVES it, which takes all four limits of ruling #7706 (2):
+  (i)   the checkpoint names no mask (the sentinel);
+  (ii)  the row has a WITNESS: a pruned unit or synapse that no sibling at its (sleep_id, tick)
+        and no later prepared mask names;
+  (iii) the checkpoint state carries the mask, its witness included;
+  (iv)  no sibling is committed at its key.
+Rolled back is state-equivalent on the mask's own effects. A sibling COMMITTED at the key rolls
+the row back; restore refuses only a checkpoint state that contradicts that committed mask (it
+still holds a unit the mask pruned; O14). The checkpoint carries 'cursor' beside 'state', checked
+by R2's own `check_cursor`. Not closed here, OWED to O1: a non-mask change (R2's rewirer, read
+through 'an absent synapse is bit 0') can still carry a witness (lens A P1c; O11 (a): no
+checkpoint mask field now), and no producer writes checkpoint['cursor'] yet (Brain sets
+ixn._cursor only), so this lake order is not in force until O1 wires it.
+
 This module writes rows through G3's ONE lake writer (`Ledger.record_event`) and reads no active
 network: the apply itself is the masked arm's, and the structural arm runs inside R3's owned campaign
 (ruling 3), so nothing here runs a seed.
