@@ -2085,3 +2085,56 @@ def test_a_checkpoint_naming_a_retry_beside_a_committed_mask_is_refused_naming_b
     with pytest.raises(ValueError, match=named):
         restore(rows, store, events=[event], redo=prune)
     assert ledger.events() == rows
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        {"members": {"u1", "u3"}},
+        {"synapses": [["feed", "0", "1"]]},
+        {"synapses": [["feed", "0", "1", 1.0]]},
+    ],
+    ids=["members_set", "synapse_three_entries", "bit_1_float"],
+)
+def test_a_malformed_checkpoint_state_beside_a_committed_mask_is_refused_as_malformed(
+    tmp_path, damage
+):
+    # round 8b, enforcer #7764 MINOR-2: the contradiction test ran the full state proof on a view,
+    # so any SHAPE fault in the state (members not a list, a synapse of 3 entries, a bit _bit
+    # refuses) raised 'contradicts committed mask' on every boot, a misnamed wedge. A malformed
+    # state is refused by its own name; the contradiction is only 'the state holds a pruned unit'
+    net, store, ledger = fresh(tmp_path)
+    first = prepared_row()
+    sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store)
+    retry = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"], pruned=["u3"])
+    by_hand(ledger, retry)
+    rows = ledger.events()
+    state = {**applied(first), **damage}
+    store = {"checkpoint": {"applied_mask_digest": sma.SENTINEL, "state": state}}
+    event = sleep_event(retry, retry["mask_digest"])
+    with pytest.raises(ValueError, match="checkpoint state malformed"):
+        restore(rows, store, events=[event], redo=prune)
+    assert ledger.events() == rows
+
+
+def test_prepare_reads_a_generator_of_synapses_once():
+    # round 8b, enforcer #7764 NIT-2: the bit check consumed the generator, so the row was built
+    # from nothing and digested over the wrong domain
+    spec = [("feed", "0", "1", 0), ("readout", "1", "2", 1)]
+    row = sma.prepare(SLEEP_ID, TICK, kept=["u1"], synapses=(s for s in spec))
+    assert row["synapses"] == [list(s) for s in spec]
+    assert row == sma.prepare(SLEEP_ID, TICK, kept=["u1"], synapses=spec)
+
+
+def test_a_checkpoint_state_that_is_no_mapping_is_refused_by_name(tmp_path):
+    # round 8b, enforcer #7764 NIT-3: restore_mask called state.get on a state that is no Mapping
+    # (AttributeError, not a named refusal) on the event + redo path
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    store["checkpoint"]["state"] = "not a state"
+    event = sleep_event(prepared, prepared["mask_digest"])
+
+    def hook(mask, state):
+        return {"applied_mask_digest": mask["mask_digest"], "state": {"members": ["u1", "u3"]}}
+
+    with pytest.raises(ValueError, match="checkpoint state malformed"):
+        restore(ledger.events(), store, events=[event], redo=hook)
