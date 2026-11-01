@@ -259,7 +259,7 @@ def fold_verdicts(rows):
 #   sleep/structural_rewiring.py (topology pass), growth/growth_stop.py (feed cursor),
 #   instruments/memory_diagnostic.py and instruments/world_red_probe.py (row statistics): none resolves a
 #   commit-less mask. Sites read.
-def _resolve(i, rows, events, checkpoint, past, last_prepared):
+def _resolve_once(i, rows, events, checkpoint, past, last_prepared, memo):
     """D21 + ruling #6977 O3: how restore resolves the commit-less prepared row `rows[i]` --
     "checkpoint" (the checkpoint names it: it is post-apply, so redo never runs on it), "event" (the
     LATEST of R2's sleep events at its (sleep_id, tick) names it), or "rolled_back" (the sentinel, no
@@ -282,10 +282,10 @@ def _resolve(i, rows, events, checkpoint, past, last_prepared):
     holds a unit that mask pruned (a pruned unit never returns; kept units and synapse bits move on
     in later nights, so only this is a contradiction) -- an integrity fault refused by name. An
     event naming a digest no mask prepared at the key carries is refused visibly, as
-    `check_applied_mask` refuses it. Cost O(E + R) per call: `past` is built once per restore,
-    the key's prepared rows and commits are rebuilt per call, and the O13 case resolves the
-    event's mask once more (that inner call never recurses: the checkpoint does not name its
-    mask)."""
+    `check_applied_mask` refuses it. Cost O(E + R) per row: `past` is built once per restore, the
+    key's prepared rows and commits are rebuilt per row, and every row is resolved ONCE per
+    restore (`_resolve` memoises; the O13 case reads the event's mask through it, and that inner
+    call never recurses: the checkpoint does not name its mask)."""
     prepared = rows[i]
     sleep_id, tick = prepared["sleep_id"], prepared["tick"]
     own = str(prepared["mask_digest"])
@@ -333,7 +333,7 @@ def _resolve(i, rows, events, checkpoint, past, last_prepared):
         ckpt == own
         and event not in (own, SENTINEL)
         and not all(
-            _resolve(j, rows, events, checkpoint, past, last_prepared) == "rolled_back"
+            _resolve(j, rows, events, checkpoint, past, last_prepared, memo) == "rolled_back"
             for j in keyed
             if str(rows[j]["mask_digest"]) == event
         )
@@ -342,6 +342,13 @@ def _resolve(i, rows, events, checkpoint, past, last_prepared):
             f"masks {own} and {event} both claim ({sleep_id}, {tick}); one key commits one mask"
         )
     return "checkpoint" if ckpt == own or proved else "event"
+
+
+def _resolve(i, rows, events, checkpoint, past, last_prepared, memo):
+    """`_resolve_once`, memoised per restore in `memo` {row index: resolution} (lens C n6)."""
+    if i not in memo:
+        memo[i] = _resolve_once(i, rows, events, checkpoint, past, last_prepared, memo)
+    return memo[i]
 
 
 # distinct-from: _is_empty_mask_row (below) -- one row's all-empty shape, not a comparison across masks.
@@ -434,8 +441,8 @@ def restore_mask(rows, store, *, events=(), redo=None):
     CALLER PRECONDITION (owed to O1, lens C m1): the written rows land in the lake before the brain
     runs on; a night run before they land is later evidence that can roll back a mask the network
     carries, unless the checkpoint's state proves it. Cost: each commit-less row is resolved once,
-    O(E + R) (twice in the O13 case), so a restore is O(P * (E + R)) for P prepared rows, E events
-    and R rows."""
+    O(E + R) (memoised, the O13 case included), so a restore is O(P * (E + R)) for P prepared rows,
+    E events and R rows."""
     checkpoint = store["checkpoint"]
     if "state" not in checkpoint:
         raise ValueError(
@@ -465,12 +472,12 @@ def restore_mask(rows, store, *, events=(), redo=None):
     last_prepared = max(
         (i for i, r in enumerate(rows) if r.get("kind") == "sleep_mask_prepared"), default=-1
     )
-    written, pending = [], []
+    written, pending, memo = [], [], {}
     for i, r in enumerate(rows):
         key = (str(r.get("sleep_id")), str(r.get("mask_digest")))
         if r.get("kind") != "sleep_mask_prepared" or key in commits:
             continue
-        how = _resolve(i, rows, events, checkpoint, past, last_prepared)
+        how = _resolve(i, rows, events, checkpoint, past, last_prepared, memo)
         if how == "rolled_back":
             continue
         if how == "event":
