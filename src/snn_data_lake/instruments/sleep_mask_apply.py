@@ -37,7 +37,7 @@ from snn_data_lake.instruments.sleep_plasticity_ab import canonical_digest as st
 
 # R2's event order, the parser that writes the learner checkpoint's cursor (Brain._r2_sleep_learning:
 # `ixn._cursor = _event_order(eid)`): restore orders a sleep event against the checkpoint with it (P2).
-from snn_data_lake.readout.interaction_learning import event_order
+from snn_data_lake.readout.interaction_learning import check_cursor, event_order
 
 #: The value a `sleep` event / checkpoint carries when NO mask was applied: R2's sentinel (ruling 33).
 #: distinct-from: substrate/learner_events.py::NONE_SLOT (R2's own copy, on R2's branch) -- the same
@@ -407,8 +407,10 @@ def restore_mask(rows, store, *, events=(), redo=None):
         so only the lake's last prepared row can be redone or pending;
       - rolled back: nothing is written, no row is deleted (P4b), its verdicts stay out of the fold.
     A second restore over the written rows writes none. A checkpoint without "state" (R2's r2.v1
-    carries none), or with a "cursor" that is no R2 (session, seq) pair, is refused by name; beside a
-    cursor, so is a sleep event without its R2 identity (event_id).
+    carries none) or without "cursor" is refused by name (ruling #7706 (3)); so is a None cursor
+    beside any event, a cursor `interaction_learning.check_cursor` refuses (no (session, seq) pair
+    of ints, or the order of no event in `events`, as hydrate refuses it), and an event without
+    its R2 identity (event_id). With no event at all, a None cursor is the only one there is.
     CALLER PRECONDITION (owed to O1, lens C m1): the written rows land in the lake before the brain
     runs on; a night run before they land is later evidence that can roll back a mask the network
     carries, unless the checkpoint's state proves it. Cost: each commit-less row is resolved once,
@@ -420,22 +422,20 @@ def restore_mask(rows, store, *, events=(), redo=None):
             "restore_mask needs the checkpoint's 'state'; this checkpoint carries none "
             f"(keys {sorted(checkpoint)}: R2's r2.v1 shape, OWED to D21/O1)"
         )
-    cursor = checkpoint.get("cursor")
-    if cursor is not None:
-        if (
-            not isinstance(cursor, (list, tuple))
-            or len(cursor) != 2
-            or any(type(n) is not int or n < 0 for n in cursor)
-        ):
-            raise ValueError(f"checkpoint cursor is no R2 (session, seq) pair of ints: {cursor!r}")
-        cursor = tuple(cursor)
+    if "cursor" not in checkpoint:
+        raise ValueError(
+            "restore_mask needs the checkpoint's 'cursor' beside its 'state' (R2's order of the "
+            "last event it saw; OWED to D21/O1)"
+        )
+    cursor = checkpoint["cursor"]
     state = checkpoint["state"]
     events = list(events)
-    # read once: every sleep event's R2 order is parsed (refused by name) whenever a cursor exists
-    past = [
-        cursor is not None and e.get("kind") == "sleep" and cursor > event_order(e.get("event_id"))
-        for e in events
-    ]
+    if cursor is None and events:
+        raise ValueError("checkpoint cursor is None beside R2 events; R2 sets it at every event")
+    # read once: every event's R2 order; the cursor must be one of them (hydrate's own check)
+    orders = [event_order(e.get("event_id")) for e in events]
+    cursor = check_cursor(tuple(cursor) if type(cursor) is list else cursor, orders)
+    past = [cursor is not None and cursor > order for order in orders]
     commits = _commits(rows)
     last_prepared = max(
         (i for i, r in enumerate(rows) if r.get("kind") == "sleep_mask_prepared"), default=-1
