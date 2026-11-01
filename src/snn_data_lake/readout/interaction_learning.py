@@ -318,13 +318,40 @@ def _merge_state(target, saved):
     return result
 
 
-def _event_order(event_id):
+def event_order(event_id):
     if type(event_id) is not str:
         raise ValueError("R2 event identity must be a string")
     parts = event_id.split("-")
     if len(parts) != 2 or any(not p.isascii() or not p.isdigit() for p in parts):
         raise ValueError("R2 event identity must contain two ASCII decimals")
     return tuple(map(int, parts))
+
+
+# ponytail: the private name stays for engine/brain.py's four import sites and replay_hydration
+# (ruling #7706 O10 (a): no brain.py import edit while D-80 serializes it); drop it once they move.
+_event_order = event_order
+
+
+# consolidates: SpikingInteractionLearner.hydrate's inline cursor checks and
+#   instruments/sleep_mask_apply.py::restore_mask's cursor shape check (two copies that disagreed on a
+#   cursor past the lake, lens C m1) into ONE.
+# distinct-from: substrate/learner_events.py::prefix_digest -- digests the prefix a cursor covers;
+#   instruments/replay_hydration.py -- reads ixn._cursor for a wake instrument. Sites read.
+def check_cursor(cursor, orders):
+    """The ONE check of an R2 checkpoint cursor (hydrate's and G6's restore_mask, ruling #7706 O10):
+    None, or a (session, seq) tuple of non-negative ints that is the order of an event in `orders`
+    (the eligible prefix); anything else is refused by name. Returns the cursor."""
+    if cursor is None:
+        return None
+    if (
+        type(cursor) is not tuple
+        or len(cursor) != 2
+        or any(type(n) is not int or n < 0 for n in cursor)
+    ):
+        raise ValueError("R2 malformed checkpoint cursor")
+    if cursor not in orders:
+        raise ValueError("R2 checkpoint cursor is not in the eligible prefix")
+    return cursor
 
 
 def _utterance_key(utterance):
@@ -741,7 +768,7 @@ class SpikingInteractionLearner:
         finally:
             self._effect_depth -= 1
         if event_id is not None:
-            self._cursor = _event_order(event_id)
+            self._cursor = event_order(event_id)
         return given
 
     def learn_turn(self, utterance, firewall_intent, feedback=None):
@@ -820,7 +847,7 @@ class SpikingInteractionLearner:
                 raise ValueError("R2 ring width differs from the actual learner")
         for eid in ids:
             if eid is not None:
-                _event_order(eid)
+                event_order(eid)
         self.load_state_dict(snap["state"])
         self._replay[:] = ring
         self._replay_ids[:] = ids
@@ -847,16 +874,8 @@ class SpikingInteractionLearner:
         ids = [e["event_id"] for e in events]
         if not proof.get("complete") or proof.get("eligible_ids") != ids:
             raise ValueError("R2 incomplete or mismatched same-pass receipt")
-        orders = [_event_order(eid) for eid in ids]
-        saved_cursor = self._cursor
-        if saved_cursor is not None and (
-            type(saved_cursor) is not tuple
-            or len(saved_cursor) != 2
-            or any(type(n) is not int or n < 0 for n in saved_cursor)
-        ):
-            raise ValueError("R2 malformed checkpoint cursor")
-        if saved_cursor is not None and saved_cursor not in orders:
-            raise ValueError("R2 checkpoint cursor is not in the eligible prefix")
+        orders = [event_order(eid) for eid in ids]
+        saved_cursor = check_cursor(self._cursor, orders)
         if saved_cursor is not None and checkpoint_prefix_digest is None:
             raise ValueError("R2 checkpoint canonical prefix binding missing")
         # Round 5, 2026-10-13 (#2112): verify covered content BEFORE rebuilding caches,

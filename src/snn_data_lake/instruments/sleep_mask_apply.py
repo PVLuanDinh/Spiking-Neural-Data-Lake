@@ -33,11 +33,11 @@ from snn_data_lake.instruments.joint_mask_search import mask_digest
 # A12 step 5's post-apply state digest: sha256 hex of the canonical compact JSON (sorted keys,
 # separators (",", ":")), the spelling joint_mask_search.mask_digest uses. P2 (enforcer #6989 MINOR-2):
 # R3's byte-identical helper, imported, never a second copy.
-from snn_data_lake.instruments.sleep_plasticity_ab import _digest as state_digest
+from snn_data_lake.instruments.sleep_plasticity_ab import canonical_digest as state_digest
 
 # R2's event order, the parser that writes the learner checkpoint's cursor (Brain._r2_sleep_learning:
 # `ixn._cursor = _event_order(eid)`): restore orders a sleep event against the checkpoint with it (P2).
-from snn_data_lake.readout.interaction_learning import _event_order
+from snn_data_lake.readout.interaction_learning import event_order
 
 #: The value a `sleep` event / checkpoint carries when NO mask was applied: R2's sentinel (ruling 33).
 #: distinct-from: substrate/learner_events.py::NONE_SLOT (R2's own copy, on R2's branch) -- the same
@@ -386,7 +386,7 @@ def restore_mask(rows, store, *, events=(), redo=None):
     state = checkpoint["state"]
     sleeps = [e for e in events if e.get("kind") == "sleep"]
     # read once: every sleep event's R2 order is parsed (refused by name) whenever a cursor exists
-    past = [cursor is not None and cursor > _event_order(e.get("event_id")) for e in sleeps]
+    past = [cursor is not None and cursor > event_order(e.get("event_id")) for e in sleeps]
     commits = _commits(rows)
     last_prepared = max(
         (i for i, r in enumerate(rows) if r.get("kind") == "sleep_mask_prepared"), default=-1
