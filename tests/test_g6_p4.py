@@ -1729,3 +1729,74 @@ def test_a_later_boots_learner_events_without_a_sleep_event_are_later_evidence(t
         ledger.events(), {"checkpoint": checkpoint}, events=events, redo=prune
     )
     assert written == [] and result == reference(post=False)
+
+
+@pytest.mark.parametrize("named", [True, False], ids=["checkpoint_names_b", "sentinel"])
+def test_a_later_mask_pruning_the_same_unit_is_no_proof_of_the_earlier_mask(tmp_path, named):
+    # round 7, panel-g6-a MAJOR-1 (P1) = lens C MAJOR-2 (P1), ruling #7706 (2): A prunes u2 and
+    # crashed at 4; boot 2 left it pending and ran on the pre-A network, where night B (another
+    # key) pruned the same weak u2 and committed. The state lacks u2 and holds u1, u3, so it
+    # 'proved' A: a commit for a mask that never ran, its verdicts folded (u3 'kept' is A's only).
+    # A proof counts only on a sentinel checkpoint (i) and a WITNESS no later mask names (ii): B's
+    # domain names u2, so A rolls back under either checkpoint
+    net, store, ledger = fresh(tmp_path)
+    mask_a = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u3"], pruned=["u2"])
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(ledger, net, mask_a, verdicts_of(mask_a), store=store, crash_at=4)
+    event_a = {**sleep_event(mask_a, mask_a["mask_digest"]), "event_id": "1-5"}
+    night = ToyNet()
+    store_2 = {"checkpoint": night.checkpoint()}
+    mask_b = sma.prepare("s2-n1", 3, kept=["u1"], pruned=["u2"])
+    sma.apply_transaction(ledger, night, mask_b, verdicts_of(mask_b), store=store_2)
+    events = [event_a, {**sleep_event(mask_b, mask_b["mask_digest"]), "event_id": "2-4"}]
+    checkpoint = {**store_2["checkpoint"], "cursor": [2, 4]}
+    if not named:
+        events.append({"kind": "turn", "event_id": "2-5"})
+        checkpoint.update(applied_mask_digest=sma.SENTINEL, cursor=[2, 5])
+    rows = ledger.events()
+    result, written = sma.restore_mask(rows, {"checkpoint": checkpoint}, events=events)
+    assert written == []
+    assert sma.check_applied_mask(event_a, rows) == sma.APPLIED_UNCOMMITTED
+    assert result == {"state": night.state(), "folded": {"u1": "kept", "u2": "pruned"}}
+
+
+def test_a_checkpoint_named_mask_completes_once_over_its_covered_retry_and_its_repeat(tmp_path):
+    # round 7, panel-g6-a MAJOR-1 (P6), ruling #7706 (2): at one key A crashed at 5 (checkpoint and
+    # event name A), retry B (A covers it: kept u1, pruned u2) crashed at 4 (event names B), then A
+    # was prepared again and crashed at 1. A's post-apply state 'proved' B, so B was A's rival and
+    # every boot refused (append-only lake). A checkpoint naming A is no proof of B (i), and B has
+    # no witness outside A (ii): B rolls back and A gets exactly one commit
+    net, store, ledger = fresh(tmp_path)
+    mask_a = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u3"], pruned=["u2"])
+    mask_b = sma.prepare(SLEEP_ID, TICK, kept=["u1"], pruned=["u2"])
+    events = []
+    for n, (mask, crash_at) in enumerate(((mask_a, 5), (mask_b, 4), (mask_a, 1)), 1):
+        with pytest.raises(sma.InjectedCrash):
+            sma.apply_transaction(
+                ledger, net, mask, verdicts_of(mask), store=store, crash_at=crash_at
+            )
+        if crash_at >= 4:
+            events.append({**sleep_event(mask, mask["mask_digest"]), "event_id": f"1-{n}"})
+    result, written = sma.restore_mask(ledger.events(), store, events=events, redo=prune)
+    assert [r["mask_digest"] for r in written] == [mask_a["mask_digest"]]
+    assert result == {
+        "state": applied(mask_a),
+        "folded": {"u1": "kept", "u3": "kept", "u2": "pruned"},
+    }
+
+
+def test_a_kept_only_mask_has_no_witness_and_rolls_back_under_later_evidence(tmp_path):
+    # round 7, lens C MAJOR-2 (cr2) = enforcer #7685 MINOR-1, ruling #7706 (2)(ii): a mask that
+    # prunes nothing and sets no synapse bit is carried by every state, the pre-mask one included.
+    # Under later evidence the pre-K state 'proved' K, so it was committed and its verdicts folded
+    # though no later run is shown to have carried it. With no witness it rolls back
+    net, store, ledger = fresh(tmp_path)
+    kept_only = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"])
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(
+            ledger, net, kept_only, verdicts_of(kept_only), store=store, crash_at=4
+        )
+    later_night = {"kind": "sleep", "sleep_id": "s1-n4", "tick": "0", "applied_mask_digest": "none"}
+    events = [sleep_event(kept_only, kept_only["mask_digest"]), later_night]
+    result, written = sma.restore_mask(ledger.events(), store, events=events, redo=prune)
+    assert written == [] and result == {"state": ToyNet().state(), "folded": {}}
