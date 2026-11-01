@@ -1977,3 +1977,26 @@ def test_an_event_without_r2_identity_is_named_in_its_refusal(tmp_path):
     ]
     with pytest.raises(ValueError, match="R2 event 1 \\(kind 'turn'\\).*identity"):
         sma.restore_mask(ledger.events(), store, events=events, redo=prune)
+
+
+def test_a_checkpoint_naming_another_mask_proves_no_mask_but_its_own(tmp_path):
+    # round 7 PIN, ruling #7706 (2)(i) (lens C cr1: a checkpoint naming Z holds Z's post-apply
+    # state): X (night s1-n2) crashed at 5, so the checkpoint names X; u2 had left the network by
+    # a non-mask change. A (a later key) prunes u2, crashed at 4, and a turn follows. A has a
+    # witness (u2) and the state carries it, but a checkpoint naming X proves only X: X completes,
+    # A rolls back. Without limit (i), A was committed from X's state
+    net, store, ledger = fresh(tmp_path)
+    net.members.discard("u2")
+    store = {"checkpoint": net.checkpoint()}
+    mask_x = sma.prepare("s1-n2", 7, kept=["u1"], pruned=["u3"])
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(ledger, net, mask_x, verdicts_of(mask_x), store=store, crash_at=5)
+    mask_a = sma.prepare(SLEEP_ID, TICK, kept=["u1"], pruned=["u2"])
+    with pytest.raises(sma.InjectedCrash):
+        sma.apply_transaction(
+            ledger, ToyNet(), mask_a, verdicts_of(mask_a), store=store, crash_at=4
+        )
+    events = [sleep_event(mask_a, mask_a["mask_digest"]), {"kind": "turn"}]
+    result, written = restore(ledger.events(), store, events=events, redo=prune)
+    assert [r["mask_digest"] for r in written] == [mask_x["mask_digest"]]
+    assert result == {"state": net.state(), "folded": {"u1": "kept", "u3": "pruned"}}
