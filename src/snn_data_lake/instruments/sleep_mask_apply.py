@@ -31,7 +31,9 @@ the row back; restore refuses only a checkpoint state that contradicts that comm
 still holds a unit the mask pruned; O14). The checkpoint carries 'cursor' beside 'state', checked
 by R2's own `check_cursor`. Not closed here, OWED to O1: a non-mask change (R2's rewirer, read
 through 'an absent synapse is bit 0') can still carry a witness (lens A P1c; O11 (a): no
-checkpoint mask field now), and no producer writes checkpoint['cursor'] yet (Brain sets
+checkpoint mask field now); a bit-0 synapse the state never held is an effect-free witness
+carried by absence (an absent synapse is bit 0), an untested null, owed to O1 as well (enforcer
+#7763 NIT-1); and no producer writes checkpoint['cursor'] yet (Brain sets
 ixn._cursor only), so this lake order is not in force until O1 wires it.
 
 This module writes rows through G3's ONE lake writer (`Ledger.record_event`) and reads no active
@@ -295,10 +297,13 @@ def _resolve_once(i, rows, events, checkpoint, past, last_prepared, memo):
     Otherwise one key commits one mask: a checkpoint naming this mask beside a latest event naming
     another mask at the key is refused naming both, unless that mask itself resolves rolled back
     here (O13, ruling #7551: a stale event of a rolled-back try is no rival). A sibling already
-    COMMITTED at the key decides first (O14, ruling #7706 (4)): this row resolves rolled back,
-    never refused for itself, unless the checkpoint state CONTRADICTS the committed mask -- it still
-    holds a unit that mask pruned (a pruned unit never returns; kept units and synapse bits move on
-    in later nights, so only this is a contradiction) -- an integrity fault refused by name. An
+    COMMITTED at the key decides first (O14, ruling #7706 (4); ruling #7765): this row resolves
+    rolled back, never refused for itself, unless the checkpoint CONTRADICTS the committed mask,
+    an integrity fault refused by name: it names a mask prepared at this key that is not the
+    committed one (the network carries a mask the lake says never happened; a checkpoint naming a
+    later night's mask at another key is no contradiction), or its state still holds a unit that
+    mask pruned (a pruned unit never returns; kept units and synapse bits move on in later
+    nights). A malformed state is refused as malformed (`_state_malformed`), never as either. An
     event naming a digest no mask prepared at the key carries is refused visibly, as
     `check_applied_mask` refuses it. Cost O(E + R) per row: `past` is built once per restore, the
     key's prepared rows and commits are rebuilt per row, and every row is resolved ONCE per
