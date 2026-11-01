@@ -272,7 +272,7 @@ def _resolve(i, rows, events, checkpoint, past, last_prepared):
     back, never refused: a later boot or night already ran without it. Unless the checkpoint's
     state proves it (ruling #7551, limited by ruling #7706 (2)): the checkpoint names no mask (the
     sentinel; a checkpoint naming another mask holds THAT mask's state), the row has a witness
-    (`_witnessed`), the state carries the mask (`_unproved`), and no sibling is committed at the
+    (`_witnessed`), the state carries the mask (`_state_unproved`), and no sibling is committed at the
     key (above). A later run then carried it, so it completes from that state ("checkpoint").
     Otherwise one key commits one mask: a checkpoint naming this mask beside a latest event naming
     another mask at the key is refused naming both, unless that mask itself resolves rolled back
@@ -307,8 +307,8 @@ def _resolve(i, rows, events, checkpoint, past, last_prepared):
         pruned = [
             u for j in keyed if str(rows[j]["mask_digest"]) == held for u in rows[j]["pruned"]
         ]
-        view = {"mask_digest": held, "kept": [], "pruned": pruned, "synapses": []}
-        reason = _unproved(view, {"applied_mask_digest": held, "state": checkpoint["state"]})
+        view = {"kept": [], "pruned": pruned, "synapses": []}
+        reason = _state_unproved(view, checkpoint["state"])
         if reason:
             raise ValueError(
                 f"checkpoint state contradicts committed mask {held} at ({sleep_id}, {tick}): "
@@ -323,7 +323,7 @@ def _resolve(i, rows, events, checkpoint, past, last_prepared):
         later
         and ckpt == SENTINEL
         and _witnessed(i, rows)
-        and not _unproved(prepared, {"applied_mask_digest": own, "state": checkpoint["state"]})
+        and not _state_unproved(prepared, checkpoint["state"])
     )
     if later and not proved:
         return "rolled_back"
@@ -377,13 +377,19 @@ def _witnessed(i, rows):
 # distinct-from: instruments/inseparable_mapping.py -- _decode, a code lookup. Site read.
 def _unproved(prepared, proof):
     """Why a redo proof does not prove `prepared` applied, or None: it must be a Mapping naming the
-    mask, with a state whose members (a list or tuple) hold every kept unit and none of the pruned,
-    and whose synapses, [kind, pre, post, bit] entries, carry each of the mask's synapse bits."""
+    mask, with a state `_state_unproved` accepts."""
     if not isinstance(proof, Mapping):
         return f"it returned a {type(proof).__name__}, not a checkpoint-shaped proof"
     if str(proof.get("applied_mask_digest")) != str(prepared["mask_digest"]):
         return f"it returned applied_mask_digest {proof.get('applied_mask_digest')!r}"
-    state = proof.get("state")
+    return _state_unproved(prepared, proof.get("state"))
+
+
+def _state_unproved(prepared, state):
+    """Why `state` does not carry `prepared`, or None: its members (a list or tuple) hold every kept
+    unit and none of the pruned, and its synapses, [kind, pre, post, bit] entries, carry each of
+    the mask's synapse bits. The checkpoint-state proof and the committed-mask contradiction read a
+    state alone, never a proof dict built to pass `_unproved`'s digest check (lens C n4)."""
     if not isinstance(state, Mapping) or not isinstance(state.get("members"), (list, tuple)):
         return "its proof carries no state with a list of members"
     members = {str(u) for u in state["members"]}
