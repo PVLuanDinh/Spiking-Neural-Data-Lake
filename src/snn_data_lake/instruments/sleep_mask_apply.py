@@ -326,17 +326,23 @@ def _resolve_once(i, rows, events, checkpoint, past, last_prepared, memo):
             f"checkpoint names mask {ckpt}, which contradicts committed mask {', '.join(committed)} "
             f"at ({sleep_id}, {tick}); mask {own} is also prepared there"
         )
-    for held in committed:
-        pruned = [
-            u for j in keyed if str(rows[j]["mask_digest"]) == held for u in rows[j]["pruned"]
-        ]
-        view = {"kept": [], "pruned": pruned, "synapses": []}
-        reason = _state_unproved(view, checkpoint["state"])
-        if reason:
-            raise ValueError(
-                f"checkpoint state contradicts committed mask {held} at ({sleep_id}, {tick}): "
-                f"{reason}; mask {own} is also prepared there"
-            )
+    if committed:
+        malformed = _state_malformed(checkpoint["state"])
+        if malformed:
+            raise ValueError(f"checkpoint state malformed: {malformed}")
+        members = {str(u) for u in checkpoint["state"]["members"]}
+        for held in committed:
+            held_pruned = {
+                str(u)
+                for j in keyed
+                if str(rows[j]["mask_digest"]) == held
+                for u in rows[j]["pruned"]
+            }
+            if held_pruned & members:
+                raise ValueError(
+                    f"checkpoint state contradicts committed mask {held} at ({sleep_id}, {tick}): "
+                    f"it still holds a pruned unit; mask {own} is also prepared there"
+                )
     if committed:
         return "rolled_back"
     later = event == own != ckpt and (
@@ -415,28 +421,38 @@ def _unproved(prepared, proof):
     return _state_unproved(prepared, proof.get("state"))
 
 
+def _state_malformed(state):
+    """Why `state` has no checkpoint-state shape, or None: a Mapping whose members are a list or
+    tuple and whose synapses are [kind, pre, post, bit] entries with bits `_bit` reads. Shape
+    only: a malformed state is refused by this name, never read as a contradiction or a proof."""
+    if not isinstance(state, Mapping) or not isinstance(state.get("members"), (list, tuple)):
+        return "state has no list of members"
+    synapses = state.get("synapses", ())
+    if not isinstance(synapses, (list, tuple)) or any(
+        not isinstance(s, (list, tuple)) or len(s) != 4 for s in synapses
+    ):
+        return "state's synapses are not [kind, pre, post, bit] entries"
+    bad = [b for *_, b in synapses if _bit(b) is None]
+    if bad:
+        return f"state's synapse bit {bad[0]!r} is no 0/1 int or bool"
+    return None
+
+
 def _state_unproved(prepared, state):
     """Why `state` does not carry `prepared`, or None: its members (a list or tuple) hold every kept
     unit and none of the pruned, and its synapses, [kind, pre, post, bit] entries, carry each of
     the mask's synapse bits. The checkpoint-state proof and the committed-mask contradiction read a
     state alone, never a proof dict built to pass `_unproved`'s digest check (lens C n4)."""
-    if not isinstance(state, Mapping) or not isinstance(state.get("members"), (list, tuple)):
-        return "its proof carries no state with a list of members"
+    malformed = _state_malformed(state)
+    if malformed:
+        return f"its {malformed}"
     members = {str(u) for u in state["members"]}
     if {str(u) for u in prepared["pruned"]} & members:
         return "its state still holds a pruned unit"
     if not {str(u) for u in prepared["kept"]} <= members:
         return "its state dropped a kept unit"
-    synapses = state.get("synapses", ())
-    if not isinstance(synapses, (list, tuple)) or any(
-        not isinstance(s, (list, tuple)) or len(s) != 4 for s in synapses
-    ):
-        return "its state's synapses are not [kind, pre, post, bit] entries"
-    bad = [b for *_, b in synapses if _bit(b) is None]
-    if bad:
-        return f"its state's synapse bit {bad[0]!r} is no 0/1 int or bool"
     # prepare's spelling (`_bit`); a synapse the state lacks is bit 0
-    bits = {(str(k), str(pre), str(post)): _bit(b) for k, pre, post, b in synapses}
+    bits = {(str(k), str(pre), str(post)): _bit(b) for k, pre, post, b in state.get("synapses", ())}
     if any(bits.get((k, pre, post), 0) != b for k, pre, post, b in prepared["synapses"]):
         return "its state does not carry the mask's synapse bits"
     return None
@@ -479,6 +495,10 @@ def restore_mask(rows, store, *, events=(), redo=None):
         )
     cursor = checkpoint["cursor"]
     state = checkpoint["state"]
+    if not isinstance(state, Mapping):
+        raise ValueError(
+            f"checkpoint state malformed: it is a {type(state).__name__}, not a mapping"
+        )
     events = list(events)
     if cursor is None and events:
         raise ValueError("checkpoint cursor is None beside R2 events; R2 sets it at every event")
