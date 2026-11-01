@@ -321,6 +321,11 @@ def _resolve_once(i, rows, events, checkpoint, past, last_prepared, memo):
     if event not in (own, SENTINEL, *siblings):
         raise ValueError(f"sleep event at ({sleep_id}, {tick}) claims mask {event}, prepared {own}")
     committed = sorted(siblings & _committed_digests(rows, sleep_id))
+    if committed and ckpt in {own, *siblings} - set(committed):
+        raise ValueError(
+            f"checkpoint names mask {ckpt}, which contradicts committed mask {', '.join(committed)} "
+            f"at ({sleep_id}, {tick}); mask {own} is also prepared there"
+        )
     for held in committed:
         pruned = [
             u for j in keyed if str(rows[j]["mask_digest"]) == held for u in rows[j]["pruned"]
