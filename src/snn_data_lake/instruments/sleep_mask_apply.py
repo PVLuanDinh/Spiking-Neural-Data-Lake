@@ -447,7 +447,12 @@ def restore_mask(rows, store, *, events=(), redo=None):
     if cursor is None and events:
         raise ValueError("checkpoint cursor is None beside R2 events; R2 sets it at every event")
     # read once: every event's R2 order; the cursor must be one of them (hydrate's own check)
-    orders = [event_order(e.get("event_id")) for e in events]
+    orders = []
+    for j, e in enumerate(events):
+        try:
+            orders.append(event_order(e.get("event_id")))
+        except ValueError as refusal:
+            raise ValueError(f"R2 event {j} (kind {e.get('kind')!r}): {refusal}") from refusal
     cursor = check_cursor(tuple(cursor) if type(cursor) is list else cursor, orders)
     past = [cursor is not None and cursor > order for order in orders]
     commits = _commits(rows)
