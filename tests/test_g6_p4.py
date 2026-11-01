@@ -1961,3 +1961,16 @@ def test_a_redo_proof_that_adds_a_unit_is_refused_by_name(tmp_path):
     hook = proved_with(members=["u1", "u3", "u9"])
     with pytest.raises(ValueError, match="members"):
         restore(ledger.events(), store, events=[event], redo=hook)
+
+
+def test_an_event_without_r2_identity_is_named_in_its_refusal(tmp_path):
+    # round 7, lens C n5 (cr3), ruling #7706 (7): one event without its event_id refused the whole
+    # restore with R2's bare reason, naming no event. The refusal names the event's place and kind
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    store["checkpoint"]["cursor"] = [1, 5]
+    events = [
+        {**sleep_event(prepared, prepared["mask_digest"]), "event_id": "1-5"},
+        {"kind": "turn"},
+    ]
+    with pytest.raises(ValueError, match="R2 event 1 \\(kind 'turn'\\).*identity"):
+        sma.restore_mask(ledger.events(), store, events=events, redo=prune)
