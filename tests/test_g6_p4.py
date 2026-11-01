@@ -2062,3 +2062,26 @@ def test_a_later_mask_setting_the_same_synapse_leaves_no_witness(tmp_path):
     store = {"checkpoint": {"applied_mask_digest": sma.SENTINEL, "state": night.state()}}
     result, written = restore(ledger.events(), store, events=events)
     assert written == [] and result == {"state": night.state(), "folded": {"u1": "kept"}}
+
+
+# ------------------------------------------------------------
+# round 8 (enforcer #7763 MAJOR-1, addendum #7764; integrator ruling #7765)
+# ------------------------------------------------------------
+def test_a_checkpoint_naming_a_retry_beside_a_committed_mask_is_refused_naming_both(tmp_path):
+    # round 8, enforcer #7763 MAJOR-1, ruling #7765: A committed at the key (prunes u2); the retry
+    # Z there prunes u2 AND u3, the checkpoint names Z and its state is Z's, the event names A. The
+    # state holds no unit A pruned, so the state reading found no contradiction and Z rolled back
+    # silently while the network carried Z's prune of u3 that the lake says never happened. A
+    # checkpoint naming a mask other than the one committed at the key contradicts that row BY NAME
+    net, store, ledger = fresh(tmp_path)
+    first = prepared_row()
+    sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store)
+    mask_z = sma.prepare(SLEEP_ID, TICK, kept=["u1"], pruned=["u2", "u3"])
+    by_hand(ledger, mask_z)
+    rows = ledger.events()
+    store = {"checkpoint": {"applied_mask_digest": mask_z["mask_digest"], "state": applied(mask_z)}}
+    event = sleep_event(first, first["mask_digest"])
+    named = both_named(first["mask_digest"], mask_z["mask_digest"])
+    with pytest.raises(ValueError, match=named):
+        restore(rows, store, events=[event], redo=prune)
+    assert ledger.events() == rows
