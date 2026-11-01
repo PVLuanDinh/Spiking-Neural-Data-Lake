@@ -1884,3 +1884,51 @@ def test_a_cursor_no_event_carries_is_refused_as_hydrate_refuses_it(tmp_path, cu
     ]
     with pytest.raises(ValueError, match="not in the eligible prefix"):
         sma.restore_mask(ledger.events(), store, events=events, redo=prune)
+
+
+def test_the_cursor_is_read_against_the_latest_event_at_the_masks_key(tmp_path):
+    # round 7 PIN, panel-g6-a MINOR-2 (O7 survived every test), ruling #7706 (7): two sleep events
+    # at A's key, 1-4 (the sentinel) and 1-6 (A), with the checkpoint cursor 1-5 between them. The
+    # checkpoint predates A's event, so A is redone; read at the FIRST at-key event, the cursor
+    # looks past it and A rolls back falsely
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    store["checkpoint"]["cursor"] = [1, 5]
+    events = [
+        {**sleep_event(prepared, sma.SENTINEL), "event_id": "1-4"},
+        {"kind": "turn", "event_id": "1-5"},
+        {**sleep_event(prepared, prepared["mask_digest"]), "event_id": "1-6"},
+    ]
+    result, written = restore(ledger.events(), store, events=events, redo=redo)
+    assert [r["kind"] for r in written] == ["sleep_mask_commit"]
+    assert result == reference(post=True)
+
+
+def test_a_checkpoint_named_mask_beside_a_mask_prepared_twice_is_refused_naming_both(tmp_path):
+    # round 7 PIN, panel-g6-a NIT-1 (C3: the O13 inner `all` as `any`), ruling #7706 (7): lake A,
+    # Z, A at one key (hand-built), the checkpoint names Z and the latest event names A. The first
+    # A rolls back (a row after it), the second is live, so Z is refused naming both. With `any`,
+    # Z completed and the live A was then redone over Z's state
+    mask_a = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u3"], pruned=["u2"])
+    mask_z = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"], pruned=["u3"])
+    ledger = Ledger(tmp_path / "brain_lake.bin", VALUES)
+    for mask in (mask_a, mask_z, mask_a):
+        by_hand(ledger, mask)
+    net = ToyNet()
+    net.apply_mask(mask_z)
+    event = sleep_event(mask_a, mask_a["mask_digest"])
+    with pytest.raises(ValueError, match=both_named(mask_a["mask_digest"], mask_z["mask_digest"])):
+        restore(ledger.events(), {"checkpoint": net.checkpoint()}, events=[event], redo=prune)
+
+
+def test_a_state_carrying_the_mask_without_later_evidence_leaves_it_pending(tmp_path):
+    # round 7 PIN, panel-g6-a NIT-2 (S5: the state proof without later evidence, P5), ruling #7706
+    # (7): the pre-apply checkpoint already lacks A's pruned u2 and nothing follows A's event. With
+    # no later evidence the state proves nothing: A stays pending (no hook), never committed
+    pre = ToyNet()
+    pre.members.discard("u2")
+    ledger = Ledger(tmp_path / "brain_lake.bin", VALUES)
+    mask = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u3"], pruned=["u2"])
+    by_hand(ledger, mask)
+    event = sleep_event(mask, mask["mask_digest"])
+    result, written = restore(ledger.events(), {"checkpoint": pre.checkpoint()}, events=[event])
+    assert written == [] and result["pending_redo"] == [mask]
