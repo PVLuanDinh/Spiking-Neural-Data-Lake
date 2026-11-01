@@ -25,7 +25,7 @@ compact spelling (joint_mask_search.mask_digest), is pinned as the contract in t
 Proposed surface (all absent at c4c10b28):
   sma.apply_transaction(ledger, net, prepared, verdicts, *, store, crash_at=None) -> commit row
       runs A12 steps 1-5 in order; `crash_at` = 0..6 raises sma.InjectedCrash at C18's boundary i
-  sma.restore_mask(rows, store, *, events=(), redo=None) -> (restored, written_rows): the restore
+  restore(rows, store, *, events=(), redo=None) -> (restored, written_rows): the restore
       rule over G6's rows, R2's progress events (own argument) and the checkpoint
   sma.check_restored(restored, reference) -> refusal reason or None (complete-state equality)
   sma.fold_verdicts(rows) -> {unit_id: verdict}: latest COMMITTED verdict per unit
@@ -180,7 +180,7 @@ def test_restore_prepared_with_commit_is_applied_state_and_writes_nothing(tmp_pa
     prepared = prepared_row()
     sma.apply_transaction(ledger, net, prepared, verdicts_for(prepared), store=store)
     before = ledger.events()
-    result, written = sma.restore_mask(before, store)
+    result, written = restore(before, store)
     assert written == [] and ledger.events() == before
     assert result["state"] == net.state()
     # lens C PARTIAL 3: a restore that drops or re-derives the committed fold reds here
@@ -192,7 +192,7 @@ def test_restore_prepared_without_commit_and_matching_checkpoint_completes_idemp
         tmp_path, 5
     )  # between 4 and 5: checkpoint holds the digest
     assert store["checkpoint"]["applied_mask_digest"] == prepared["mask_digest"]
-    result, written = sma.restore_mask(ledger.events(), store)
+    result, written = restore(ledger.events(), store)
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]
     assert (
         written[0]["sleep_id"] == SLEEP_ID and written[0]["mask_digest"] == prepared["mask_digest"]
@@ -200,7 +200,7 @@ def test_restore_prepared_without_commit_and_matching_checkpoint_completes_idemp
     assert result["state"] == store["checkpoint"]["state"]
     for row in written:
         ledger.record_event(row)
-    again, written_again = sma.restore_mask(ledger.events(), store)
+    again, written_again = restore(ledger.events(), store)
     assert written_again == [] and again == result  # idempotent: the second restore writes nothing
 
 
@@ -210,7 +210,7 @@ def test_restore_prepared_without_commit_and_other_checkpoint_rolls_back_keeping
     prepared, store, ledger = crashed_run(tmp_path, 4)  # between 3 and 4: applied in memory only
     rows = ledger.events()
     assert store["checkpoint"]["applied_mask_digest"] == sma.SENTINEL
-    result, written = sma.restore_mask(rows, store)
+    result, written = restore(rows, store)
     assert written == []  # no commit row is invented for a rolled-back mask
     assert (
         result["state"] == ToyNet().state()
@@ -289,6 +289,23 @@ def both_named(a, b):
     return f"({a}.*{b}|{b}.*{a})"
 
 
+def restore(rows, store, *, events=(), redo=None):
+    """sma.restore_mask over an R2-shaped input (round 7, ruling #7706 (3): the checkpoint 'cursor'
+    is required, and beside any event it is one event's R2 order): an event without an event_id
+    gets the next order after the event before it, and a checkpoint without a cursor gets a boot
+    event 1-0 before every other event as its cursor, so it predates them all (the reading an
+    absent cursor had before round 7). Inputs are copied, never mutated."""
+    checkpoint, events = dict(store["checkpoint"]), [dict(e) for e in events]
+    if "cursor" not in checkpoint:
+        checkpoint["cursor"] = [1, 0] if events else None
+        events = [{"kind": "turn", "event_id": "1-0"}, *events] if events else events
+    session, seq = 1, 0
+    for e in events:
+        e.setdefault("event_id", f"{session}-{seq + 1}")
+        session, seq = map(int, e["event_id"].split("-"))
+    return sma.restore_mask(rows, {**store, "checkpoint": checkpoint}, events=events, redo=redo)
+
+
 def test_d21_restore_reads_the_interrupted_nights_latest_progress_event_before_the_checkpoint(
     tmp_path,
 ):
@@ -297,7 +314,7 @@ def test_d21_restore_reads_the_interrupted_nights_latest_progress_event_before_t
     prepared, store, ledger = crashed_run(tmp_path, 4)  # checkpoint still says none
     rows = ledger.events()
     event = sleep_event(prepared, prepared["mask_digest"])  # the progress event proves it
-    result, written = sma.restore_mask(rows, store, events=[event], redo=redo)
+    result, written = restore(rows, store, events=[event], redo=redo)
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]  # COMPLETED via the event
     assert written[0]["state_digest"] == compact_digest(reference(post=True)["state"])
     assert result == reference(post=True)
@@ -312,7 +329,7 @@ def test_d21_a_progress_event_digest_that_differs_from_the_prepared_row_is_refus
     prepared, store, ledger = crashed_run(tmp_path, 4)
     rows = ledger.events()
     with pytest.raises(ValueError):
-        sma.restore_mask(rows, store, events=[sleep_event(prepared, "0" * 64)], redo=redo)
+        restore(rows, store, events=[sleep_event(prepared, "0" * 64)], redo=redo)
     assert ledger.events() == rows  # refused, nothing written
 
 
@@ -385,7 +402,7 @@ def reference(post):
 @pytest.mark.parametrize("position", range(7), ids=BOUNDARIES)
 def test_c18_restored_state_equals_the_registered_reference_at_each_boundary(tmp_path, position):
     prepared, store, ledger = crashed_run(tmp_path, position)
-    restored, written = sma.restore_mask(ledger.events(), store)
+    restored, written = restore(ledger.events(), store)
     assert restored == reference(post=position >= 5)
     assert sma.check_restored(restored, reference(post=position >= 5)) is None
     # a restore never deletes; only a crash after step 5 left a commit row in the lake
@@ -401,7 +418,7 @@ def test_c18_between_4_and_5_in_d21s_shape_the_event_and_redo_restore_the_mask(t
     prepared, store, ledger = crashed_run(tmp_path, 5)
     store = {"checkpoint": ToyNet().checkpoint()}
     event = sleep_event(prepared, prepared["mask_digest"])
-    restored, written = sma.restore_mask(
+    restored, written = restore(
         ledger.events(), store, events=[event], redo=redo if hooked else None
     )
     if hooked:
@@ -443,7 +460,7 @@ def test_c18_each_boundary_leaves_its_exact_lake_and_restore_writes_only_after_4
     # and a restore that completes a mask nothing checkpointed writes a row before boundary 5
     prepared, store, ledger = crashed_run(tmp_path, position)
     assert [r["kind"] for r in ledger.events()] == LAKE_AT[position]
-    _, written = sma.restore_mask(ledger.events(), store)
+    _, written = restore(ledger.events(), store)
     assert [r["kind"] for r in written] == (["sleep_mask_commit"] if position == 5 else [])
 
 
@@ -506,7 +523,7 @@ def compact_digest(state):
 def test_restore_completing_from_the_checkpoint_pins_the_post_apply_state_digest(tmp_path):
     # panel-g6-a red (f): a completion whose commit carries "none" (M6) or a pre-apply digest reds
     prepared, store, ledger = crashed_run(tmp_path, 5)
-    _, written = sma.restore_mask(ledger.events(), store)
+    _, written = restore(ledger.events(), store)
     assert written[0]["state_digest"] == compact_digest(reference(post=True)["state"])
     assert written[0]["state_digest"] == compact_digest(store["checkpoint"]["state"])
 
@@ -626,7 +643,7 @@ def test_restore_refuses_a_checkpoint_without_state_by_name_not_keyerror(tmp_pat
     prepared, store, ledger = crashed_run(tmp_path, 4)
     store = {"checkpoint": {"schema": "r2.v1", "tree": {}}}
     with pytest.raises(ValueError, match="state"):
-        sma.restore_mask(ledger.events(), store)
+        restore(ledger.events(), store)
 
 
 def test_an_event_only_completion_without_a_redo_hook_is_pending_and_writes_nothing(tmp_path):
@@ -635,7 +652,7 @@ def test_an_event_only_completion_without_a_redo_hook_is_pending_and_writes_noth
     # result says pending_redo, and the mask's verdicts stay out of the fold and the saved records
     prepared, store, ledger = crashed_run(tmp_path, 4)
     event = sleep_event(prepared, prepared["mask_digest"])
-    result, written = sma.restore_mask(ledger.events(), store, events=[event])
+    result, written = restore(ledger.events(), store, events=[event])
     assert written == []
     assert result["pending_redo"] == [prepared]
     assert result["state"] == ToyNet().state() and result["folded"] == {}
@@ -647,7 +664,7 @@ def test_a_sleep_row_planted_in_the_g6_rows_is_not_read_as_a_progress_event(tmp_
     # `rows` is no carrier, so restore resolves the mask from the checkpoint alone (rolled back)
     prepared, store, ledger = crashed_run(tmp_path, 4)
     ledger.record_event(sleep_event(prepared, prepared["mask_digest"]))
-    result, written = sma.restore_mask(ledger.events(), store, redo=redo)
+    result, written = restore(ledger.events(), store, redo=redo)
     assert written == [] and result == reference(post=False)
 
 
@@ -660,7 +677,7 @@ def test_the_latest_progress_event_at_the_key_decides(tmp_path, last):
     if last == "none":
         digests.reverse()
     events = [sleep_event(prepared, d) for d in digests]
-    result, written = sma.restore_mask(ledger.events(), store, events=events, redo=redo)
+    result, written = restore(ledger.events(), store, events=events, redo=redo)
     assert len(written) == (1 if last == "mask" else 0)
     assert result == reference(post=last == "mask")
 
@@ -671,7 +688,7 @@ def test_a_checkpoint_holding_the_mask_wins_over_a_sentinel_event(tmp_path):
     # mask back under a post-mask state (no redo is needed: the checkpoint is post-apply)
     prepared, store, ledger = crashed_run(tmp_path, 5)
     event = sleep_event(prepared, sma.SENTINEL)
-    result, written = sma.restore_mask(ledger.events(), store, events=[event])
+    result, written = restore(ledger.events(), store, events=[event])
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]
     assert written[0]["state_digest"] == compact_digest(reference(post=True)["state"])
     assert result == reference(post=True)
@@ -693,7 +710,7 @@ def test_a_checkpoint_naming_the_mask_completes_it_even_when_the_event_names_it_
         return redo(prepared, state)
 
     event = sleep_event(prepared, prepared["mask_digest"])
-    result, written = sma.restore_mask(
+    result, written = restore(
         ledger.events(), store, events=[event], redo=recording if hooked else None
     )
     assert calls == []
@@ -720,7 +737,7 @@ def test_an_event_proved_mask_rolls_back_once_a_later_mask_is_named_by_the_check
     with pytest.raises(sma.InjectedCrash):
         sma.apply_transaction(ledger, ToyNet(), later, verdicts_of(later), store=store, crash_at=5)
     event = sleep_event(prepared, prepared["mask_digest"])
-    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=prune)
+    result, written = restore(ledger.events(), store, events=[event], redo=prune)
     assert [r["mask_digest"] for r in written] == [later["mask_digest"]]
     assert result == {"state": applied(later), "folded": {"u1": "kept", "u3": "pruned"}}
 
@@ -731,7 +748,7 @@ def test_an_event_naming_the_mask_wins_over_a_checkpoint_naming_another(tmp_path
     prepared, store, ledger = crashed_run(tmp_path, 4)
     store["checkpoint"] = {**store["checkpoint"], "applied_mask_digest": "f" * 64}
     event = sleep_event(prepared, prepared["mask_digest"])
-    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+    result, written = restore(ledger.events(), store, events=[event], redo=redo)
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]
     assert result == reference(post=True)
 
@@ -746,7 +763,7 @@ def test_a_committed_sibling_mask_at_the_same_key_rolls_the_other_back_never_rai
     sma.apply_transaction(ledger, net, sibling, verdicts_of(sibling), store=store)
     event = sleep_event(sibling, sibling["mask_digest"])
     assert sma.check_applied_mask({**event, "tick": TICK}, ledger.events()) is None
-    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+    result, written = restore(ledger.events(), store, events=[event], redo=redo)
     assert written == []
     assert result == {"state": net.state(), "folded": {"u1": "kept", "u2": "kept", "u3": "pruned"}}
 
@@ -764,9 +781,7 @@ def test_an_uncommitted_retry_named_by_the_event_rolls_the_first_try_back_never_
     with pytest.raises(sma.InjectedCrash):
         sma.apply_transaction(ledger, ToyNet(), retry, verdicts_of(retry), store=store, crash_at=4)
     event = sleep_event(retry, retry["mask_digest"])
-    result, written = sma.restore_mask(
-        ledger.events(), store, events=[event], redo=redo if hooked else None
-    )
+    result, written = restore(ledger.events(), store, events=[event], redo=redo if hooked else None)
     if hooked:
         net = ToyNet()
         net.apply_mask(retry)
@@ -792,7 +807,7 @@ def test_an_event_naming_a_mask_committed_at_another_tick_is_refused_visibly(tmp
     rows = ledger.events()
     assert sma.check_applied_mask({**event, "tick": TICK}, rows) == sma.APPLIED_NOT_PREPARED
     with pytest.raises(ValueError):
-        sma.restore_mask(rows, store, events=[event], redo=redo)
+        restore(rows, store, events=[event], redo=redo)
 
 
 def test_an_event_at_another_tick_does_not_resolve_the_mask(tmp_path):
@@ -800,7 +815,7 @@ def test_an_event_at_another_tick_does_not_resolve_the_mask(tmp_path):
     # tick's mask; a restore keyed on sleep_id alone completes it here
     prepared, store, ledger = crashed_run(tmp_path, 4)
     event = {**sleep_event(prepared, prepared["mask_digest"]), "tick": str(TICK + 1)}
-    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+    result, written = restore(ledger.events(), store, events=[event], redo=redo)
     assert written == [] and result == reference(post=False)
 
 
@@ -817,7 +832,7 @@ def test_a_non_sleep_row_at_the_key_is_not_read_as_the_latest_progress_event(tmp
     del other["applied_mask_digest"]
     events = [sleep_event(prepared, prepared["mask_digest"]), other]
     store = {"checkpoint": {"applied_mask_digest": sma.SENTINEL, "state": applied(prepared)}}
-    result, written = sma.restore_mask(ledger.events(), store, events=events)
+    result, written = restore(ledger.events(), store, events=events)
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]
     assert result == reference(post=True)
 
@@ -830,7 +845,7 @@ def test_a_progress_event_whose_tick_is_not_an_integer_is_refused_by_name(tmp_pa
     prepared, store, ledger = crashed_run(tmp_path, 4)
     event = {**sleep_event(prepared, prepared["mask_digest"]), "tick": tick}
     with pytest.raises(ValueError, match="tick"):
-        sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+        restore(ledger.events(), store, events=[event], redo=redo)
 
 
 def test_two_commit_less_prepared_rows_with_one_digest_get_one_commit(tmp_path):
@@ -841,7 +856,7 @@ def test_two_commit_less_prepared_rows_with_one_digest_get_one_commit(tmp_path):
         sma.apply_transaction(
             ledger, ToyNet(), prepared, verdicts_for(prepared), store=store, crash_at=5
         )
-    _, written = sma.restore_mask(ledger.events(), store)
+    _, written = restore(ledger.events(), store)
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]
 
 
@@ -854,7 +869,7 @@ def test_one_mask_prepared_twice_and_crashed_at_4_twice_is_pending_once(tmp_path
             ledger, ToyNet(), prepared, verdicts_for(prepared), store=store, crash_at=4
         )
     event = sleep_event(prepared, prepared["mask_digest"])
-    result, written = sma.restore_mask(ledger.events(), store, events=[event])
+    result, written = restore(ledger.events(), store, events=[event])
     assert written == [] and result["pending_redo"] == [prepared]
 
 
@@ -870,7 +885,7 @@ def test_a_redo_hook_that_does_not_prove_the_apply_is_refused_and_writes_nothing
 
     event = sleep_event(prepared, prepared["mask_digest"])
     with pytest.raises(ValueError, match="redo"):
-        sma.restore_mask(rows, store, events=[event], redo=noop)
+        restore(rows, store, events=[event], redo=noop)
     assert ledger.events() == rows
 
 
@@ -885,7 +900,7 @@ def test_a_checkpoint_naming_one_mask_and_an_event_naming_its_retry_is_refused(t
     rows = ledger.events()
     event = sleep_event(retry, retry["mask_digest"])
     with pytest.raises(ValueError, match=both_named(prepared["mask_digest"], retry["mask_digest"])):
-        sma.restore_mask(rows, store, events=[event], redo=prune)
+        restore(rows, store, events=[event], redo=prune)
     assert ledger.events() == rows
 
 
@@ -902,7 +917,7 @@ def test_a_stale_event_naming_one_mask_and_a_checkpoint_naming_its_retry_complet
     with pytest.raises(sma.InjectedCrash):
         sma.apply_transaction(ledger, ToyNet(), retry, verdicts_of(retry), store=store, crash_at=5)
     event = sleep_event(prepared, prepared["mask_digest"])
-    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=prune)
+    result, written = restore(ledger.events(), store, events=[event], redo=prune)
     assert [r["mask_digest"] for r in written] == [retry["mask_digest"]]
     assert result == {
         "state": applied(retry),
@@ -923,7 +938,7 @@ def test_an_event_completion_beside_a_committed_mask_at_the_same_key_is_refused(
     store = {"checkpoint": ToyNet().checkpoint()}
     event = sleep_event(retry, retry["mask_digest"])
     with pytest.raises(ValueError, match=both_named(first["mask_digest"], retry["mask_digest"])):
-        sma.restore_mask(rows, store, events=[event], redo=prune)
+        restore(rows, store, events=[event], redo=prune)
 
 
 @pytest.mark.parametrize("hooked", [False, True], ids=["no_hook", "hook"])
@@ -935,18 +950,18 @@ def test_an_earlier_nights_pending_mask_rolls_back_under_a_later_committed_night
     # 2, hook or not; nothing is written and boot 3 equals boot 2
     prepared, store, ledger = crashed_run(tmp_path, 4)
     event = sleep_event(prepared, prepared["mask_digest"])
-    first, _ = sma.restore_mask(ledger.events(), store, events=[event])
+    first, _ = restore(ledger.events(), store, events=[event])
     assert first["pending_redo"] == [prepared]
     night_b = sma.prepare("s1-n4", 90, kept=["u1", "u2"], pruned=["u3"])
     sma.apply_transaction(ledger, ToyNet(), night_b, verdicts_of(night_b), store=store)
     rows = ledger.events()
     hook = prune if hooked else None
-    boot_2 = sma.restore_mask(rows, store, events=[event], redo=hook)
+    boot_2 = restore(rows, store, events=[event], redo=hook)
     assert boot_2 == (
         {"state": applied(night_b), "folded": {"u1": "kept", "u2": "kept", "u3": "pruned"}},
         [],
     )
-    assert sma.restore_mask(rows, store, events=[event], redo=hook) == boot_2
+    assert restore(rows, store, events=[event], redo=hook) == boot_2
 
 
 def test_a_pending_mask_is_not_redone_under_a_later_mask_of_the_same_night(tmp_path):
@@ -962,7 +977,7 @@ def test_a_pending_mask_is_not_redone_under_a_later_mask_of_the_same_night(tmp_p
         sleep_event(prepared, prepared["mask_digest"]),
         sleep_event(later, later["mask_digest"]),
     ]
-    result, written = sma.restore_mask(ledger.events(), store, events=events, redo=prune)
+    result, written = restore(ledger.events(), store, events=events, redo=prune)
     assert {r["mask_digest"]: r["state_digest"] for r in written} == {
         later["mask_digest"]: compact_digest(applied(later)),
     }
@@ -991,8 +1006,10 @@ def test_an_earlier_pending_mask_rolls_back_under_a_later_maskless_night(tmp_pat
             {"kind": "sleep", "sleep_id": "s1-n4", "tick": "90", "applied_mask_digest": "none"}
         )
     else:
+        # round 7: a cursor is one event's R2 order (ruling #7706 (3)), so event 1-6 exists
+        events.append({"kind": "turn", "event_id": "1-6"})
         store["checkpoint"]["cursor"] = [1, 6]
-    result, written = sma.restore_mask(ledger.events(), store, events=events, redo=prune)
+    result, written = restore(ledger.events(), store, events=events, redo=prune)
     assert written == [] and result == {"state": net.state(), "folded": {}}
 
 
@@ -1036,7 +1053,7 @@ def test_a_redo_proof_that_is_no_mapping_or_still_holds_a_pruned_unit_is_refused
     rows = ledger.events()
     event = sleep_event(prepared, prepared["mask_digest"])
     with pytest.raises(ValueError, match="redo did not prove"):
-        sma.restore_mask(rows, store, events=[event], redo=BAD_PROOFS[shape])
+        restore(rows, store, events=[event], redo=BAD_PROOFS[shape])
     assert ledger.events() == rows
 
 
@@ -1047,7 +1064,7 @@ def test_a_malformed_tick_at_another_sleep_id_does_not_refuse_this_key(tmp_path)
     prepared, store, ledger = crashed_run(tmp_path, 4)
     own = sleep_event(prepared, prepared["mask_digest"])
     stray = {**own, "sleep_id": "s9-n1", "tick": None}
-    result, written = sma.restore_mask(ledger.events(), store, events=[stray, own], redo=redo)
+    result, written = restore(ledger.events(), store, events=[stray, own], redo=redo)
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]
     assert result == reference(post=True)
 
@@ -1058,7 +1075,7 @@ def test_r2s_zero_padded_tick_spelling_names_the_same_key(tmp_path):
     # its parent)
     prepared, store, ledger = crashed_run(tmp_path, 4)
     event = {**sleep_event(prepared, prepared["mask_digest"]), "tick": "041"}
-    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+    result, written = restore(ledger.events(), store, events=[event], redo=redo)
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]
     assert result == reference(post=True)
 
@@ -1071,7 +1088,7 @@ def test_a_tick_that_is_no_int_or_digit_string_is_refused_by_name(tmp_path, tick
     prepared, store, ledger = crashed_run(tmp_path, 4)
     event = {**sleep_event(prepared, prepared["mask_digest"]), "tick": tick}
     with pytest.raises(ValueError, match="tick"):
-        sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+        restore(ledger.events(), store, events=[event], redo=redo)
 
 
 def test_the_applied_mask_check_refuses_an_event_without_a_tick_by_name():
@@ -1154,7 +1171,7 @@ def test_an_earlier_nights_pending_mask_rolls_back_before_a_later_event_proved_n
             ledger, ToyNet(), night_b, verdicts_of(night_b), store=store, crash_at=4
         )
     events = [event, sleep_event(night_b, night_b["mask_digest"])]
-    result, written = sma.restore_mask(ledger.events(), store, events=events, redo=prune)
+    result, written = restore(ledger.events(), store, events=events, redo=prune)
     assert [r["mask_digest"] for r in written] == [night_b["mask_digest"]]
     assert result == {
         "state": applied(night_b),
@@ -1200,7 +1217,7 @@ def test_a_redo_proof_is_read_against_the_pruned_ids_by_str(tmp_path):
 
     event = sleep_event(mask, mask["mask_digest"])
     with pytest.raises(ValueError, match="redo did not prove .*pruned unit"):
-        sma.restore_mask(rows, store, events=[event], redo=holds_two)
+        restore(rows, store, events=[event], redo=holds_two)
 
 
 @pytest.mark.parametrize(
@@ -1225,7 +1242,7 @@ def test_an_earlier_pending_mask_rolls_back_under_a_later_committed_night_the_ch
     sma.apply_transaction(ledger, ToyNet(), night_b, verdicts_of(night_b), store=store)
     store = {"checkpoint": ToyNet().checkpoint()}
     event = sleep_event(prepared, prepared["mask_digest"])
-    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=prune)
+    result, written = restore(ledger.events(), store, events=[event], redo=prune)
     assert written == []
     assert result == {
         "state": ToyNet().state(),
@@ -1243,7 +1260,7 @@ def test_a_redo_proof_naming_another_mask_is_refused_even_with_a_pruned_state(tm
 
     event = sleep_event(prepared, prepared["mask_digest"])
     with pytest.raises(ValueError, match="redo did not prove"):
-        sma.restore_mask(ledger.events(), store, events=[event], redo=other_mask)
+        restore(ledger.events(), store, events=[event], redo=other_mask)
 
 
 def test_a_redo_proof_that_prunes_only_part_of_the_mask_is_refused(tmp_path):
@@ -1259,7 +1276,7 @@ def test_a_redo_proof_that_prunes_only_part_of_the_mask_is_refused(tmp_path):
 
     event = sleep_event(mask, mask["mask_digest"])
     with pytest.raises(ValueError, match="redo did not prove"):
-        sma.restore_mask(ledger.events(), store, events=[event], redo=half)
+        restore(ledger.events(), store, events=[event], redo=half)
 
 
 @pytest.mark.parametrize("tick", ["٤١", "½"], ids=["arabic_indic", "vulgar_half"])
@@ -1269,7 +1286,7 @@ def test_a_non_ascii_digit_tick_is_refused_by_name(tmp_path, tick):
     prepared, store, ledger = crashed_run(tmp_path, 4)
     event = {**sleep_event(prepared, prepared["mask_digest"]), "tick": tick}
     with pytest.raises(ValueError, match="tick"):
-        sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+        restore(ledger.events(), store, events=[event], redo=redo)
 
 
 def test_saved_records_key_the_unit_and_the_mask_by_str(tmp_path):
@@ -1300,7 +1317,7 @@ def test_a_checkpoint_naming_the_mask_beside_an_event_naming_an_unprepared_diges
     rows = ledger.events()
     event = sleep_event(prepared, "ab" * 32)
     with pytest.raises(ValueError, match=both_named(prepared["mask_digest"], "ab" * 32)):
-        sma.restore_mask(rows, store, events=[event])
+        restore(rows, store, events=[event])
     assert ledger.events() == rows
 
 
@@ -1313,7 +1330,7 @@ def test_an_event_proved_mask_rolls_back_once_a_later_night_is_named_by_the_chec
     with pytest.raises(sma.InjectedCrash):
         sma.apply_transaction(ledger, ToyNet(), later, verdicts_of(later), store=store, crash_at=5)
     event = sleep_event(prepared, prepared["mask_digest"])
-    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=prune)
+    result, written = restore(ledger.events(), store, events=[event], redo=prune)
     assert [r["mask_digest"] for r in written] == [later["mask_digest"]]
     assert result == {"state": applied(later), "folded": {"u1": "kept", "u3": "pruned"}}
 
@@ -1380,7 +1397,7 @@ def test_an_event_proved_mask_rolls_back_under_a_later_retry_committed_at_its_ke
     retry = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u2"], pruned=["u3"])
     sma.apply_transaction(ledger, ToyNet(), retry, verdicts_of(retry), store=store)
     event = sleep_event(prepared, prepared["mask_digest"])
-    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=prune)
+    result, written = restore(ledger.events(), store, events=[event], redo=prune)
     assert written == []
     assert result == {
         "state": applied(retry),
@@ -1402,7 +1419,7 @@ def test_an_event_proved_retry_beside_a_committed_mask_rolls_back_under_a_later_
     night = sma.prepare("s1-n4", 90, kept=["u1", "u3"], pruned=["u2"])
     sma.apply_transaction(ledger, ToyNet(), night, verdicts_of(night), store=store)
     event = sleep_event(retry, retry["mask_digest"])
-    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=prune)
+    result, written = restore(ledger.events(), store, events=[event], redo=prune)
     assert written == []
     assert result == {
         "state": applied(night),
@@ -1430,7 +1447,7 @@ def test_a_retry_the_later_state_proves_beside_a_committed_mask_at_its_key_is_re
     event = sleep_event(retry, retry["mask_digest"])
     named = f"contradicts committed mask {first['mask_digest']}.*{retry['mask_digest']}"
     with pytest.raises(ValueError, match=named):
-        sma.restore_mask(rows, store, events=[event], redo=prune)
+        restore(rows, store, events=[event], redo=prune)
     assert ledger.events() == rows
 
 
@@ -1441,7 +1458,7 @@ def test_a_checkpoint_at_the_masks_own_event_is_no_later_evidence(tmp_path):
     prepared, store, ledger = crashed_run(tmp_path, 4)
     store["checkpoint"]["cursor"] = [1, 5]
     event = {**sleep_event(prepared, prepared["mask_digest"]), "event_id": "1-5"}
-    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+    result, written = restore(ledger.events(), store, events=[event], redo=redo)
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]
     assert result == reference(post=True)
 
@@ -1452,7 +1469,7 @@ def test_a_later_sleep_event_of_the_same_night_at_another_tick_is_later_evidence
     prepared, store, ledger = crashed_run(tmp_path, 4)
     later = {**sleep_event(prepared, sma.SENTINEL), "tick": str(TICK + 1)}
     events = [sleep_event(prepared, prepared["mask_digest"]), later]
-    result, written = sma.restore_mask(ledger.events(), store, events=events, redo=redo)
+    result, written = restore(ledger.events(), store, events=events, redo=redo)
     assert written == [] and result == reference(post=False)
 
 
@@ -1481,7 +1498,7 @@ def test_a_redo_proof_is_refused_for_its_own_reason(tmp_path, shape):
     }
     event = sleep_event(prepared, prepared["mask_digest"])
     with pytest.raises(ValueError, match=OWN_REASONS[shape]):
-        sma.restore_mask(ledger.events(), store, events=[event], redo=hooks[shape])
+        restore(ledger.events(), store, events=[event], redo=hooks[shape])
 
 
 def test_tick_zero_is_a_tick():
@@ -1516,7 +1533,7 @@ def test_a_mask_the_checkpoint_names_completes_from_it_despite_later_evidence(tm
         "applied_mask_digest": "none",
     }
     events = [sleep_event(prepared, prepared["mask_digest"]), later_night]
-    result, written = sma.restore_mask(ledger.events(), store, events=events, redo=prune)
+    result, written = restore(ledger.events(), store, events=events, redo=prune)
     assert [r["mask_digest"] for r in written] == [prepared["mask_digest"]]
     assert result == reference(post=True)
 
@@ -1528,7 +1545,8 @@ def test_a_checkpoint_before_the_masks_event_is_no_later_evidence(tmp_path):
     prepared, store, ledger = crashed_run(tmp_path, 4)
     store["checkpoint"]["cursor"] = [1, 4]
     event = {**sleep_event(prepared, prepared["mask_digest"]), "event_id": "1-5"}
-    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+    events = [{"kind": "turn", "event_id": "1-4"}, event]  # round 7: the cursor's own event
+    result, written = restore(ledger.events(), store, events=events, redo=redo)
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]
     assert result == reference(post=True)
 
@@ -1539,7 +1557,7 @@ def test_later_evidence_is_counted_after_the_latest_event_at_the_masks_key(tmp_p
     prepared, store, ledger = crashed_run(tmp_path, 4)
     own = sleep_event(prepared, prepared["mask_digest"])
     other = {**sleep_event(prepared, sma.SENTINEL), "tick": str(TICK - 1)}
-    result, written = sma.restore_mask(ledger.events(), store, events=[own, other, own], redo=redo)
+    result, written = restore(ledger.events(), store, events=[own, other, own], redo=redo)
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]
     assert result == reference(post=True)
 
@@ -1552,7 +1570,8 @@ def test_an_older_boots_checkpoint_with_a_larger_tick_is_no_later_evidence(tmp_p
     prepared, store, ledger = crashed_run(tmp_path, 4)
     store["checkpoint"].update(sleep_id="s0-n7", tick=300, cursor=[0, 9])
     event = {**sleep_event(prepared, prepared["mask_digest"]), "event_id": "1-5"}
-    result, written = sma.restore_mask(ledger.events(), store, events=[event], redo=redo)
+    events = [{"kind": "turn", "event_id": "0-9"}, event]  # round 7: the cursor's own event
+    result, written = restore(ledger.events(), store, events=events, redo=redo)
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]
     assert result == reference(post=True)
 
@@ -1572,8 +1591,9 @@ def test_a_later_boots_checkpoint_with_a_smaller_tick_is_later_evidence(tmp_path
     moved.members.add("u9")
     checkpoint = {**moved.checkpoint(), "sleep_id": "s2-n0", "tick": 5, "cursor": [2, 3]}
     event = {**sleep_event(mask, mask["mask_digest"]), "event_id": "1-40"}
-    result, written = sma.restore_mask(
-        ledger.events(), {"checkpoint": checkpoint}, events=[event], redo=prune
+    events = [event, {"kind": "turn", "event_id": "2-3"}]  # round 7: the cursor's own event
+    result, written = restore(
+        ledger.events(), {"checkpoint": checkpoint}, events=events, redo=prune
     )
     assert written == [] and result == {"state": moved.state(), "folded": {}}
 
@@ -1588,7 +1608,7 @@ def test_a_malformed_checkpoint_cursor_is_refused_by_name_at_entry(tmp_path, cur
     prepared, store, ledger = crashed_run(tmp_path, 4)
     store["checkpoint"]["cursor"] = cursor
     with pytest.raises(ValueError, match="checkpoint cursor"):
-        sma.restore_mask(ledger.events(), store)
+        restore(ledger.events(), store)
 
 
 @pytest.mark.parametrize("hooked", [False, True], ids=["no_hook", "hook"])
@@ -1610,7 +1630,7 @@ def test_a_later_checkpoint_whose_state_proves_the_mask_completes_it(tmp_path, h
         },
     ]
     checkpoint = {"applied_mask_digest": "none", "state": applied(prepared), "cursor": [2, 3]}
-    result, written = sma.restore_mask(
+    result, written = restore(
         ledger.events(), {"checkpoint": checkpoint}, events=events, redo=prune if hooked else None
     )
     assert written == [
@@ -1642,9 +1662,9 @@ def test_a_checkpoint_named_mask_completes_once_its_live_retrys_event_gets_later
     rows = ledger.events()
     events = [sleep_event(live, live["mask_digest"])]
     with pytest.raises(ValueError, match=both_named(first["mask_digest"], live["mask_digest"])):
-        sma.restore_mask(rows, store, events=events, redo=prune)
+        restore(rows, store, events=events, redo=prune)
     later_night = {"kind": "sleep", "sleep_id": "s1-n4", "tick": "0", "applied_mask_digest": "none"}
-    result, written = sma.restore_mask(rows, store, events=[*events, later_night], redo=prune)
+    result, written = restore(rows, store, events=[*events, later_night], redo=prune)
     assert [r["mask_digest"] for r in written] == [first["mask_digest"]]
     assert result == {
         "state": applied(first),
@@ -1664,7 +1684,7 @@ def test_a_redo_proof_spelling_the_synapse_bit_another_way_is_accepted(tmp_path,
     # bools, was refused on every boot
     prepared, store, ledger = crashed_run(tmp_path, 4)
     event = sleep_event(prepared, prepared["mask_digest"])
-    _, written = sma.restore_mask(
+    _, written = restore(
         ledger.events(), store, events=[event], redo=proved_with(synapses=synapses)
     )
     assert [r["mask_digest"] for r in written] == [prepared["mask_digest"]]
@@ -1710,7 +1730,7 @@ def test_a_checkpoint_named_retry_beside_a_committed_mask_its_event_names_is_ref
     store = {"checkpoint": {"applied_mask_digest": retry["mask_digest"], "state": applied(retry)}}
     event = sleep_event(first, first["mask_digest"])
     with pytest.raises(ValueError, match=both_named(first["mask_digest"], retry["mask_digest"])):
-        sma.restore_mask(rows, store, events=[event], redo=prune)
+        restore(rows, store, events=[event], redo=prune)
 
 
 # ------------------------------------------------------------
@@ -1727,10 +1747,10 @@ def test_a_later_boots_learner_events_without_a_sleep_event_are_later_evidence(t
         {"kind": "turn", "event_id": "1-4"},
         {**sleep_event(prepared, prepared["mask_digest"]), "event_id": "1-5"},
     ]
-    boot_2, _ = sma.restore_mask(ledger.events(), {"checkpoint": checkpoint}, events=events)
+    boot_2, _ = restore(ledger.events(), {"checkpoint": checkpoint}, events=events)
     assert boot_2["pending_redo"] == [prepared]
     events += [{"kind": "turn", "event_id": f"2-{n}"} for n in (1, 2, 3)]
-    result, written = sma.restore_mask(
+    result, written = restore(
         ledger.events(), {"checkpoint": checkpoint}, events=events, redo=prune
     )
     assert written == [] and result == reference(post=False)
@@ -1759,7 +1779,7 @@ def test_a_later_mask_pruning_the_same_unit_is_no_proof_of_the_earlier_mask(tmp_
         events.append({"kind": "turn", "event_id": "2-5"})
         checkpoint.update(applied_mask_digest=sma.SENTINEL, cursor=[2, 5])
     rows = ledger.events()
-    result, written = sma.restore_mask(rows, {"checkpoint": checkpoint}, events=events)
+    result, written = restore(rows, {"checkpoint": checkpoint}, events=events)
     assert written == []
     assert sma.check_applied_mask(event_a, rows) == sma.APPLIED_UNCOMMITTED
     assert result == {"state": night.state(), "folded": {"u1": "kept", "u2": "pruned"}}
@@ -1782,7 +1802,7 @@ def test_a_checkpoint_named_mask_completes_once_over_its_covered_retry_and_its_r
             )
         if crash_at >= 4:
             events.append({**sleep_event(mask, mask["mask_digest"]), "event_id": f"1-{n}"})
-    result, written = sma.restore_mask(ledger.events(), store, events=events, redo=prune)
+    result, written = restore(ledger.events(), store, events=events, redo=prune)
     assert [r["mask_digest"] for r in written] == [mask_a["mask_digest"]]
     assert result == {
         "state": applied(mask_a),
@@ -1803,7 +1823,7 @@ def test_a_kept_only_mask_has_no_witness_and_rolls_back_under_later_evidence(tmp
         )
     later_night = {"kind": "sleep", "sleep_id": "s1-n4", "tick": "0", "applied_mask_digest": "none"}
     events = [sleep_event(kept_only, kept_only["mask_digest"]), later_night]
-    result, written = sma.restore_mask(ledger.events(), store, events=events, redo=prune)
+    result, written = restore(ledger.events(), store, events=events, redo=prune)
     assert written == [] and result == {"state": ToyNet().state(), "folded": {}}
 
 
@@ -1822,6 +1842,6 @@ def test_a_retry_covered_by_the_committed_mask_at_its_key_rolls_back_on_every_bo
     events = [sleep_event(retry, retry["mask_digest"]), later_night]
     store = {"checkpoint": {"applied_mask_digest": sma.SENTINEL, "state": applied(committed)}}
     rows = ledger.events()
-    boot_3 = sma.restore_mask(rows, store, events=events, redo=prune)
+    boot_3 = restore(rows, store, events=events, redo=prune)
     assert boot_3 == (reference(post=True), [])
-    assert sma.restore_mask(rows, store, events=events, redo=prune) == boot_3
+    assert restore(rows, store, events=events, redo=prune) == boot_3
