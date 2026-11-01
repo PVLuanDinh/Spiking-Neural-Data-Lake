@@ -1932,3 +1932,21 @@ def test_a_state_carrying_the_mask_without_later_evidence_leaves_it_pending(tmp_
     event = sleep_event(mask, mask["mask_digest"])
     result, written = restore(ledger.events(), {"checkpoint": pre.checkpoint()}, events=[event])
     assert written == [] and result["pending_redo"] == [mask]
+
+
+@pytest.mark.parametrize("bit", ["0", "1", 2, None], ids=["str_0", "str_1", "int_2", "none"])
+def test_prepare_refuses_a_synapse_bit_that_is_no_0_1_int_or_bool(bit):
+    # round 7, panel-g6-a NIT-3 = lens C n1 (v16), ruling #7706 (7): int(bool(bit)) read the string
+    # '0' as 1, so a mask spelling a removed synapse '0' was digested as setting it
+    with pytest.raises(ValueError, match="no 0/1 int or bool"):
+        sma.prepare(SLEEP_ID, TICK, kept=["u1"], pruned=["u2"], synapses=[("feed", "0", "1", bit)])
+
+
+def test_a_proof_spelling_a_synapse_bit_as_a_string_is_refused_by_name(tmp_path):
+    # round 7, panel-g6-a NIT-3 (P7) = lens C n1: a state carrying the bit '0' read as 1 (and '1'
+    # as 1 by accident), so the spelling, not the network, decided the proof
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    event = sleep_event(prepared, prepared["mask_digest"])
+    hook = proved_with(synapses=[["feed", "0", "1", "0"], ["readout", "1", "2", 1]])
+    with pytest.raises(ValueError, match="no 0/1 int or bool"):
+        restore(ledger.events(), store, events=[event], redo=hook)
