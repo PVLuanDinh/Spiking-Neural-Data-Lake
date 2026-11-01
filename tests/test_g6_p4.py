@@ -1415,6 +1415,10 @@ def test_a_retry_the_later_state_proves_beside_a_committed_mask_at_its_key_is_re
     # B there event-proved; a later night left a state that proves B (it prunes u3 as B does). The
     # proof completes B, but one key commits one mask, so B is refused naming both; never a second
     # commit at the key. OWED O14: this refusal recurs every boot (the lake is append-only)
+    # RE-POINTED round 7 (O14 RULED, ruling #7706 (4)): an uncommitted retry beside a committed
+    # mask never refuses for itself; the refusal is the integrity fault that the checkpoint state
+    # CONTRADICTS committed A (it still holds u2, which A pruned), named as such (lens A's
+    # 269045bb lake)
     net, store, ledger = fresh(tmp_path)
     first = prepared_row()
     sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store)
@@ -1424,7 +1428,8 @@ def test_a_retry_the_later_state_proves_beside_a_committed_mask_at_its_key_is_re
     sma.apply_transaction(ledger, ToyNet(), night, verdicts_of(night), store=store)
     rows = ledger.events()
     event = sleep_event(retry, retry["mask_digest"])
-    with pytest.raises(ValueError, match=both_named(first["mask_digest"], retry["mask_digest"])):
+    named = f"contradicts committed mask {first['mask_digest']}.*{retry['mask_digest']}"
+    with pytest.raises(ValueError, match=named):
         sma.restore_mask(rows, store, events=[event], redo=prune)
     assert ledger.events() == rows
 
@@ -1800,3 +1805,23 @@ def test_a_kept_only_mask_has_no_witness_and_rolls_back_under_later_evidence(tmp
     events = [sleep_event(kept_only, kept_only["mask_digest"]), later_night]
     result, written = sma.restore_mask(ledger.events(), store, events=events, redo=prune)
     assert written == [] and result == {"state": ToyNet().state(), "folded": {}}
+
+
+def test_a_retry_covered_by_the_committed_mask_at_its_key_rolls_back_on_every_boot(tmp_path):
+    # round 7, lens C O14 probe, ruling #7706 (4) (O14 RULED) and (2)(iv): Z committed at the key;
+    # retry A there (Z covers it: A prunes u2, as Z does) is event-proved, and a later night
+    # follows. The state carries Z, so it 'proved' A, and A was refused beside committed Z on
+    # boot 3 and again on boot 4 (an append-only wedge). The state does not contradict Z, and a
+    # committed sibling leaves A no proof: A rolls back, the same on every boot
+    net, store, ledger = fresh(tmp_path)
+    committed = prepared_row()
+    sma.apply_transaction(ledger, net, committed, verdicts_of(committed), store=store)
+    retry = sma.prepare(SLEEP_ID, TICK, kept=["u1", "u3"], pruned=["u2"])
+    by_hand(ledger, retry)
+    later_night = {"kind": "sleep", "sleep_id": "s1-n4", "tick": "0", "applied_mask_digest": "none"}
+    events = [sleep_event(retry, retry["mask_digest"]), later_night]
+    store = {"checkpoint": {"applied_mask_digest": sma.SENTINEL, "state": applied(committed)}}
+    rows = ledger.events()
+    boot_3 = sma.restore_mask(rows, store, events=events, redo=prune)
+    assert boot_3 == (reference(post=True), [])
+    assert sma.restore_mask(rows, store, events=events, redo=prune) == boot_3
