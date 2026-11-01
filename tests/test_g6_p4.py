@@ -808,11 +808,16 @@ def test_a_non_sleep_row_at_the_key_is_not_read_as_the_latest_progress_event(tmp
     # round 3, panel-g6-a MINOR-5 (P7), lens C m1, enforcer #7133 MINOR-2: only R2's `sleep` kind is
     # a progress event; another kind at the same (sleep_id, tick), later in the list, must not read
     # as the sentinel and roll back the completion the sleep event proves
+    # RE-POINTED round 7 (ruling #7706 (1)): ANY R2 event after the latest at-key event is later
+    # evidence, so the later row now sends A to the state proof; the checkpoint state carries A
+    # (sentinel digest, A's witness u2 gone), so A completes from it. Read as the sentinel, the
+    # row would roll A back
     prepared, store, ledger = crashed_run(tmp_path, 4)
     other = {**sleep_event(prepared, prepared["mask_digest"]), "kind": "episode"}
     del other["applied_mask_digest"]
     events = [sleep_event(prepared, prepared["mask_digest"]), other]
-    result, written = sma.restore_mask(ledger.events(), store, events=events, redo=redo)
+    store = {"checkpoint": {"applied_mask_digest": sma.SENTINEL, "state": applied(prepared)}}
+    result, written = sma.restore_mask(ledger.events(), store, events=events)
     assert [r["kind"] for r in written] == ["sleep_mask_commit"]
     assert result == reference(post=True)
 
@@ -1701,3 +1706,26 @@ def test_a_checkpoint_named_retry_beside_a_committed_mask_its_event_names_is_ref
     event = sleep_event(first, first["mask_digest"])
     with pytest.raises(ValueError, match=both_named(first["mask_digest"], retry["mask_digest"])):
         sma.restore_mask(rows, store, events=[event], redo=prune)
+
+
+# ------------------------------------------------------------
+# round 7 (enforcer #7685, lens C #7695, lens A #7700; integrator ruling #7706)
+# ------------------------------------------------------------
+def test_a_later_boots_learner_events_without_a_sleep_event_are_later_evidence(tmp_path):
+    # round 7, lens C MAJOR-1 (F4), ruling #7706 (1): A crashed at 4 (event 1-5) and boot 2, with
+    # no hook, left it pending; boot 2 then learned from turns 2-1..2-3 on the pre-A network and
+    # died before R2 flushed a checkpoint, so the cursor stays at 1-4. Reading only sleep events,
+    # boot 3 redid A over a boot that ran without it. Any R2 event after A's is later evidence
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    checkpoint = {**store["checkpoint"], "cursor": [1, 4]}
+    events = [
+        {"kind": "turn", "event_id": "1-4"},
+        {**sleep_event(prepared, prepared["mask_digest"]), "event_id": "1-5"},
+    ]
+    boot_2, _ = sma.restore_mask(ledger.events(), {"checkpoint": checkpoint}, events=events)
+    assert boot_2["pending_redo"] == [prepared]
+    events += [{"kind": "turn", "event_id": f"2-{n}"} for n in (1, 2, 3)]
+    result, written = sma.restore_mask(
+        ledger.events(), {"checkpoint": checkpoint}, events=events, redo=prune
+    )
+    assert written == [] and result == reference(post=False)
