@@ -261,14 +261,18 @@ def _resolve(i, rows, events, checkpoint, past, last_prepared):
     back, never refused: a later boot or night already ran without it. Unless the checkpoint's
     state proves it (`_unproved`, ruling #7551): a later run then carried it, so it completes from
     that state ("checkpoint").
-    Otherwise one key commits one mask, refused naming both: a checkpoint naming this mask beside a
-    latest event naming another mask at the key, unless that mask itself resolves rolled back here
-    (O13, ruling #7551: a stale event of a rolled-back try is no rival); either beside a sibling
-    already committed at the key. An event naming a digest no mask prepared at the key carries is
-    refused visibly, as `check_applied_mask` refuses it. Cost O(E + R) per call: `past` is built
-    once per restore, the key's prepared rows and commits are rebuilt per call, and the O13 case
-    resolves the event's mask once more (that inner call never recurses: the checkpoint does not
-    name its mask)."""
+    Otherwise one key commits one mask: a checkpoint naming this mask beside a latest event naming
+    another mask at the key is refused naming both, unless that mask itself resolves rolled back
+    here (O13, ruling #7551: a stale event of a rolled-back try is no rival). A sibling already
+    COMMITTED at the key decides first (O14, ruling #7706 (4)): this row resolves rolled back,
+    never refused for itself, unless the checkpoint state CONTRADICTS the committed mask -- it still
+    holds a unit that mask pruned (a pruned unit never returns; kept units and synapse bits move on
+    in later nights, so only this is a contradiction) -- an integrity fault refused by name. An
+    event naming a digest no mask prepared at the key carries is refused visibly, as
+    `check_applied_mask` refuses it. Cost O(E + R) per call: `past` is built once per restore,
+    the key's prepared rows and commits are rebuilt per call, and the O13 case resolves the
+    event's mask once more (that inner call never recurses: the checkpoint does not name its
+    mask)."""
     prepared = rows[i]
     sleep_id, tick = prepared["sleep_id"], prepared["tick"]
     own = str(prepared["mask_digest"])
@@ -277,6 +281,28 @@ def _resolve(i, rows, events, checkpoint, past, last_prepared):
         j for j, e in enumerate(events) if e.get("kind") == "sleep" and _at_key(e, sleep_id, tick)
     ]
     event = str(events[at_key[-1]].get("applied_mask_digest", SENTINEL)) if at_key else SENTINEL
+    keyed = [
+        j
+        for j, r in enumerate(rows)
+        if r.get("kind") == "sleep_mask_prepared" and _at_key(r, sleep_id, tick)
+    ]
+    siblings = {str(rows[j]["mask_digest"]) for j in keyed} - {own}
+    if event not in (own, SENTINEL, *siblings):
+        raise ValueError(f"sleep event at ({sleep_id}, {tick}) claims mask {event}, prepared {own}")
+    committed = sorted(siblings & _committed_digests(rows, sleep_id))
+    for held in committed:
+        pruned = [
+            u for j in keyed if str(rows[j]["mask_digest"]) == held for u in rows[j]["pruned"]
+        ]
+        view = {"mask_digest": held, "kept": [], "pruned": pruned, "synapses": []}
+        reason = _unproved(view, {"applied_mask_digest": held, "state": checkpoint["state"]})
+        if reason:
+            raise ValueError(
+                f"checkpoint state contradicts committed mask {held} at ({sleep_id}, {tick}): "
+                f"{reason}; mask {own} is also prepared there"
+            )
+    if committed:
+        return "rolled_back"
     later = event == own != ckpt and (
         i < last_prepared or at_key[-1] < len(events) - 1 or past[at_key[-1]]
     )
@@ -285,16 +311,8 @@ def _resolve(i, rows, events, checkpoint, past, last_prepared):
     )
     if later and not proved:
         return "rolled_back"
-    keyed = [
-        j
-        for j, r in enumerate(rows)
-        if r.get("kind") == "sleep_mask_prepared" and _at_key(r, sleep_id, tick)
-    ]
-    siblings = {str(rows[j]["mask_digest"]) for j in keyed} - {own}
     if own not in (ckpt, event) and event in (SENTINEL, *siblings):
         return "rolled_back"
-    if event not in (own, SENTINEL, *siblings):
-        raise ValueError(f"sleep event at ({sleep_id}, {tick}) claims mask {event}, prepared {own}")
     if (
         ckpt == own
         and event not in (own, SENTINEL)
@@ -304,12 +322,8 @@ def _resolve(i, rows, events, checkpoint, past, last_prepared):
             if str(rows[j]["mask_digest"]) == event
         )
     ):
-        rival = event
-    else:
-        rival = min(siblings & _committed_digests(rows, sleep_id), default=None)
-    if rival is not None:
         raise ValueError(
-            f"masks {own} and {rival} both claim ({sleep_id}, {tick}); one key commits one mask"
+            f"masks {own} and {event} both claim ({sleep_id}, {tick}); one key commits one mask"
         )
     return "checkpoint" if ckpt == own or proved else "event"
 
