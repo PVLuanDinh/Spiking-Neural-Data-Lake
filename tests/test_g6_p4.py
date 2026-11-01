@@ -1724,6 +1724,8 @@ def test_a_checkpoint_named_retry_beside_a_committed_mask_its_event_names_is_ref
     # round 6 polish PIN (coverage, O13): A committed at the key and the event names A; the
     # checkpoint names a retry Z there. A has later evidence (Z's row) and Z's state does not prove
     # it, but A is COMMITTED: the O13 completion never makes a second commit at the key
+    # ROUND 8 (ruling #7765): the refusal is the checkpoint naming a mask other than the committed
+    # one (not the state still holding u2, which this retry keeps), named by both digests
     net, store, ledger = fresh(tmp_path)
     first = prepared_row()
     sma.apply_transaction(ledger, net, first, verdicts_of(first), store=store)
@@ -1732,7 +1734,8 @@ def test_a_checkpoint_named_retry_beside_a_committed_mask_its_event_names_is_ref
     rows = ledger.events()
     store = {"checkpoint": {"applied_mask_digest": retry["mask_digest"], "state": applied(retry)}}
     event = sleep_event(first, first["mask_digest"])
-    with pytest.raises(ValueError, match=both_named(first["mask_digest"], retry["mask_digest"])):
+    named = f"checkpoint names mask {retry['mask_digest']}.*committed mask {first['mask_digest']}"
+    with pytest.raises(ValueError, match=named):
         restore(rows, store, events=[event], redo=prune)
 
 
