@@ -1950,3 +1950,14 @@ def test_a_proof_spelling_a_synapse_bit_as_a_string_is_refused_by_name(tmp_path)
     hook = proved_with(synapses=[["feed", "0", "1", "0"], ["readout", "1", "2", 1]])
     with pytest.raises(ValueError, match="no 0/1 int or bool"):
         restore(ledger.events(), store, events=[event], redo=hook)
+
+
+def test_a_redo_proof_that_adds_a_unit_is_refused_by_name(tmp_path):
+    # round 7, panel-g6-a NIT-2 of round 5 (P10, open since), ruling #7706 (7): a redo proof whose
+    # members [u1, u3, u9] hold every kept unit and none pruned was committed; the redo applies the
+    # mask, so its members must EQUAL the handed state's minus the pruned units
+    prepared, store, ledger = crashed_run(tmp_path, 4)
+    event = sleep_event(prepared, prepared["mask_digest"])
+    hook = proved_with(members=["u1", "u3", "u9"])
+    with pytest.raises(ValueError, match="members"):
+        restore(ledger.events(), store, events=[event], redo=hook)
