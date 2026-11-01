@@ -80,6 +80,7 @@ def prepare(sleep_id, tick, *, kept=(), pruned=(), synapses=()):
     """A12 step 1's row: {kind, sleep_id, tick, kept, pruned, synapses, mask_digest}. The digest is
     `joint_mask_search.mask_digest` over THIS row (ruling 17a: one function, imported, never rewritten),
     so the row is self-identifying and the digest is order-invariant by construction."""
+    synapses = list(synapses)
     if not kept and not pruned and not synapses:
         # EXACTLY the fully-empty shape (P2); a kept-only mask is NOT refused here
         raise ValueError(
