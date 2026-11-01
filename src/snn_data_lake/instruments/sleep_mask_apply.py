@@ -70,6 +70,9 @@ def prepare(sleep_id, tick, *, kept=(), pruned=(), synapses=()):
         )
     if {str(u) for u in kept} & {str(u) for u in pruned}:
         raise ValueError("prepare refuses a unit both kept and pruned")
+    bad = [bit for *_, bit in synapses if _bit(bit) is None]
+    if bad:
+        raise ValueError(f"prepare refuses synapse bit {bad[0]!r}: no 0/1 int or bool")
     row = {
         "kind": "sleep_mask_prepared",
         "sleep_id": sleep_id,
@@ -77,11 +80,19 @@ def prepare(sleep_id, tick, *, kept=(), pruned=(), synapses=()):
         "kept": sorted(str(u) for u in kept),
         "pruned": sorted(str(u) for u in pruned),
         "synapses": [
-            [str(kind), str(pre), str(post), int(bool(bit))] for kind, pre, post, bit in synapses
+            [str(kind), str(pre), str(post), _bit(bit)] for kind, pre, post, bit in synapses
         ],
     }
     row["mask_digest"] = mask_digest(row)
     return row
+
+
+# distinct-from: instruments/joint_mask_search.py::mask_digest -- digests int(bool(bit)) of ANY value;
+#   this admits only 0/1 ints and bools, so the digest never decides a spelling. Site read.
+def _bit(value):
+    """A synapse bit as 0 or 1, from a 0/1 int or a bool (mask_digest's int(bool(bit)) on the values
+    it agrees on); None for any other value ('0', '1', 2, None), which every reader refuses by name."""
+    return int(value) if type(value) in (int, bool) and value in (0, 1) else None
 
 
 def write_prepared(ledger, row):
@@ -385,8 +396,11 @@ def _unproved(prepared, proof):
         not isinstance(s, (list, tuple)) or len(s) != 4 for s in synapses
     ):
         return "its state's synapses are not [kind, pre, post, bit] entries"
-    # prepare's (and mask_digest's) spelling: int(bool(bit)); a synapse the state lacks is bit 0
-    bits = {(str(k), str(pre), str(post)): int(bool(b)) for k, pre, post, b in synapses}
+    bad = [b for *_, b in synapses if _bit(b) is None]
+    if bad:
+        return f"its state's synapse bit {bad[0]!r} is no 0/1 int or bool"
+    # prepare's spelling (`_bit`); a synapse the state lacks is bit 0
+    bits = {(str(k), str(pre), str(post)): _bit(b) for k, pre, post, b in synapses}
     if any(bits.get((k, pre, post), 0) != b for k, pre, post, b in prepared["synapses"]):
         return "its state does not carry the mask's synapse bits"
     return None
