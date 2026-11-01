@@ -413,9 +413,9 @@ def restore_mask(rows, store, *, events=(), redo=None):
     applied state. One WITHOUT a commit resolves (`_resolve`) to:
       - checkpoint: the checkpoint is post-apply, so ITS state's digest goes on the commit row;
       - event: the event proves the apply the checkpoint predates. `redo(prepared, state)` (R2's redo)
-        returns a checkpoint-shaped proof {applied_mask_digest, state}; one `_unproved` rejects is
-        refused, else its state's digest goes on the commit row. With no hook nothing is written:
-        the row is listed under "pending_redo" and its verdicts stay out of the fold. With ANY later
+        returns a checkpoint-shaped proof {applied_mask_digest, state}; one `_unproved` rejects, or
+        whose members are not the handed state's minus the pruned units, is refused, else its
+        state's digest goes on the commit row. With no hook nothing is written: the row is listed under "pending_redo" and its verdicts stay out of the fold. With ANY later
         evidence in lake order (rulings #7453, #7551, in `_resolve`) the row is never redone: it
         completes from the checkpoint when the checkpoint's state proves it, else it rolls back,
         so only the lake's last prepared row can be redone or pending;
@@ -468,6 +468,15 @@ def restore_mask(rows, store, *, events=(), redo=None):
                 continue
             proof = redo(r, state)
             reason = _unproved(r, proof)
+            pruned = {str(u) for u in r["pruned"]}
+            if (
+                not reason
+                and {str(u) for u in proof["state"]["members"]}
+                != {str(u) for u in state.get("members", ())} - pruned
+            ):
+                # the redo applies THIS mask: members other than the handed ones minus its pruned
+                # units are a change the mask did not make (panel-g6-a NIT-2, P10)
+                reason = "its state's members are not the handed state's minus the pruned units"
             if reason:
                 raise ValueError(f"redo did not prove mask {r['mask_digest']}: {reason}")
             state = proof["state"]
