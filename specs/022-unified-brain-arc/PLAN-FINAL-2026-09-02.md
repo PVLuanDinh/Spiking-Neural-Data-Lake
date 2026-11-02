@@ -87,23 +87,19 @@ on its grown neurons, placed on an anatomical map (G7), and G8 reorganizes the p
 - **Never write to the live lake** (`C:\Users\vinhl\.snn_data_lake\brain_lake.bin`) from a test or a probe:
   build brains under `substrate.home.throwaway_home()` with `make_brain(seed, persist=False)`, or under an
   isolated `NORD_HOME` temp dir for restart proofs. Never stand up a second brain against the live lake.
-- **MODELS: THE NEWEST, THE CHEAPEST PRACTICAL PER TASK** (owner 2026-09-24, verbatim: "use the newest models,
-  GPT-6 Astra, GPT-6 Sol, GPT-6 Luna, and Claude Opus 5.5 for whatever task is practical to save token usage";
-  it supersedes the 2026-09-08 "Fable 5.1 orchestrates, Opus 5 executes" rule and the 2026-09-22
-  `gpt-6-astra`/`high` executor pin). Claude Opus 5.5 orchestrates: routing, planning, folding a panel, the
-  record, every commit, the push, and the final verification that never delegates; the OWNER sets that model,
-  since Claude cannot flip its own main model mid-session. Codex executes a bounded brief (files, acceptance,
-  validation; one writer at a time; envelope work never delegated) and writes the read-only closing report:
-  `gpt-6-luna` for mechanical edits and checks, `gpt-6-sol` for builds and folds, `gpt-6-astra` for design
-  reads and debates; *(2026-09-30, owner: "use Codex 6.1 sol for review")* every review read -- panel lenses,
-  refuters and the closing report -- runs on `gpt-6.1-sol`. A spawned Claude worker passes **`model: 'sonnet'`**
-  where Sonnet is adequate (owner 2026-09-28: "Use Sonnet 5.5 for appropriate work to save on tokens") and
-  `'opus'` only for judgment reads (a session reading; omitting `model:` inherits). Codex runs on the Codex desktop app's engine, on the ChatGPT
-  subscription only (owner 2026-09-24: "Use octopus to use the codex app on my desktop with the monthly
-  subscription only"), dispatched through claude-octopus. Measured 2026-09-24 on one account within one
-  minute: that engine runs all three GPT-6 models on the subscription, while the older npm Codex CLI returned
-  HTTP 400 for Sol and Luna -- the gate is the client version, not the account. The machine-local launchers
-  are named in the operator's protocol.
+- **MODELS: CLAUDE ONLY, THE CHEAPEST ADEQUATE TIER PER TASK** (owner 2026-10-20, verbatim: "Never use Codex
+  again"; it supersedes this bullet's 2026-09-24 Codex executor routing, the 2026-09-30 "use Codex 6.1 sol for
+  review" rule and the claude-octopus dispatch; the earlier wording is in this file's git history). Claude Opus
+  5.5 orchestrates: routing, planning, folding a panel, the record, every commit, the push, and the final
+  verification that never delegates; the OWNER sets that model, since Claude cannot flip its own main model
+  mid-session. Claude also executes. A spawned worker passes **`model: 'sonnet'`** for builds, folds and
+  mechanical edits from a bounded brief (files, acceptance, validation; one writer at a time; envelope work
+  never delegated; owner 2026-09-28: "Use Sonnet 5.5 for appropriate work to save on tokens"), `'haiku'` for
+  mechanical re-verification (owner 2026-10-13: "Incorporate Haiku on appropriate tasks too"), and `'opus'` for
+  judgment reads: panel lenses, refuters, design reads and the read-only closing review (owner 2026-10-19: "I
+  accept Opus as the closing reviewer from now on"). The orchestrator re-runs every number a worker reports
+  before writing it. No Codex engine, GPT model, octo-codex wrapper, claude-octopus worker or `codex:*` skill
+  is used; the operator's machine blocks them with a hook.
 - **ADVISOR AND VERIFY LOOP** (owner 2026-10-01: "save the advisor fable command and the VERIFY.md to SNDL
   protocol"). The owner may type `/advisor fable`, which gives the session an advisor backed by Fable 5.1;
   when present, the orchestrator consults it after orienting and before declaring done, reproduces any number

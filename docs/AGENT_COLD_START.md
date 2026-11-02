@@ -183,7 +183,7 @@ second-model review, the battery cadence), §6 says so.
 | gitignored runtime assets: `models/*.pt` checkpoints, `data/` caches, `brain_data/`, pins under `tests/pin/`, `vendor/` | local | no | the perception tier degrades to a stdlib tier; tests that need these assets skip, fail or HANG (§4 rule 9) |
 | the live lake, the daemon, the cockpit at `127.0.0.1:8137`, the E-STOP latch, the arm | local | no | never simulate, poll or claim them; the daemon poll and the chat test are the operator's |
 | the battery (plan A.4 step 5), the pre-push hook, the execution record | local | scripts yes, instrument no | run single gates as pre-checks; the battery of record, the record commit and the push are the operator's |
-| the second-model reviewer (Codex: closing reports; since 2026-09-22 also the executor) | local | no | when asked, fill the reviewer role yourself (§6.2) |
+| the closing reviewer (a read-only Claude Opus subagent since 2026-10-19; Codex, the earlier reviewer and executor, is retired since 2026-10-20) | local | no | when asked, fill the reviewer role yourself (§6.2) |
 | GitHub Actions CI | configured in `.github/workflows/ci.yml` | dark per plan Part B (2026-09-02) | re-check with `gh run list` if you can. A status badge is not a result: CI counts only when it demonstrably EXECUTED (duration and job count, POLICIES "Gated + reversible") |
 
 **Open defects a fresh clone meets first.** Each looks exactly like a regression. Check whether each
@@ -369,10 +369,11 @@ The project lands work in ARCS. The operator's rhythm (plan A.4, with the owner'
 
 A red on the stacked head is attributed per STAGE per commit, never by whole re-runs; an unattributable
 red does not push. No brains, renders or lake writers run while a battery runs: a frozen tree is not a
-frozen machine. Since 2026-09-22 Codex executes bounded briefs for the operator (recorded in the C0 and
-T101 records), and the operator's record adds a cheapest-adequate-model rule (plan A.3; reviews on
-`gpt-6.1-sol` since 2026-09-30) and, since 2026-10-01, a machine-local verify loop and an owner-enabled
-advisor (plan A.3). None of this changes your part; the loop's docs half is §6.3's doc gates.
+frozen machine. Codex executed bounded briefs for the operator from 2026-09-22 (the C0 and T101 records)
+until the owner retired it on 2026-10-20 ("Never use Codex again"); Claude workers now execute and Claude
+Opus reviews, under the cheapest-adequate-model rule (plan A.3). Since 2026-10-01 the operator's record also
+adds a machine-local verify loop and an owner-enabled advisor (plan A.3). None of this changes your part;
+the loop's docs half is §6.3's doc gates.
 
 **Your part:** steps 1 to 5, on a branch (Mode S) or in writing (Mode R). Steps 6 and 7 are the
 operator's.
