@@ -327,7 +327,7 @@ def test_d_r0_ingest_reads_an_entry_whose_split_matches(tmp_path):
 T_FR, P_FR = 5, 4  # NatMov / PDG frames (the real files have 300 / 720)
 
 
-def _write_field(d, n, sessions, t=3, plant=None, flags=None, pdg_s=None, pdg_t=8):
+def _write_field(d, n, sessions, t=8, plant=None, flags=None, pdg_s=None, pdg_t=8):
     from scipy.io import savemat
 
     d.mkdir(parents=True, exist_ok=True)
@@ -404,7 +404,7 @@ def test_d_r0_read_field_transposes_to_neurons_trials_frames(tmp_path):
     pin = _field_pin(tmp_path / "data", {(10, None): "dev"})
     (f,) = _read(tmp_path, 10, "dev", pin)
     assert f.mov[6][4, 2, 3] == 99.0
-    assert f.mov1.shape == (6, 3, T_FR) and f.pdg1.shape == (6, 8, P_FR)
+    assert f.mov1.shape == (6, 8, T_FR) and f.pdg1.shape == (6, 8, P_FR)
     assert np.array_equal(f.pdg1[1], pdg[:, :, 1, 0])
 
 
@@ -558,3 +558,9 @@ def test_d_r0_read_field_refuses_an_empty_trial_axis(tmp_path, monkeypatch):
         pin = {"assets": [{"path": "Main experiments/Mouse 10/RespData.mat"}]}
         with pytest.raises(ValueError):
             partA.read_field(10, "dev", tmp_path, pin)
+
+
+def test_d_r0_read_field_refuses_fewer_than_8_mov_trials(tmp_path):
+    with pytest.raises(ValueError, match=r"amendment 9: T=7 < 8 MOV trials"):
+        _shape_case(tmp_path, t=7)
+    assert _shape_case(tmp_path / "ok", t=8)[0].mov1.shape[1] == 8

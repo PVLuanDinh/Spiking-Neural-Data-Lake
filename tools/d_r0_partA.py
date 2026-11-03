@@ -113,6 +113,8 @@ def _read_one(mouse, folder, split, data_dir, pin, **kw):
         raise ValueError(
             f"mouse {mouse}: PDG trials {pdg.shape[0]} (want 8), MOV trials {mov.shape[0]}"
         )
+    if mov.shape[0] < 8:
+        raise ValueError(f"mouse {mouse}: amendment 9: T={mov.shape[0]} < 8 MOV trials")
     weeks = _weeks(mouse, n_s)
 
     def take(a, s):
