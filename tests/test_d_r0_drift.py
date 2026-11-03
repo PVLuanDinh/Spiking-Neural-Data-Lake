@@ -2,6 +2,7 @@
 
 import importlib.util
 import random
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -85,20 +86,30 @@ def test_d_r0_driver_field_d_is_none_with_no_present_neuron():
     assert partA.field_d(empty) is None
 
 
-def _OK(repo):  # noqa: N802
-    return repo / "tools" / "d_r0_partA.py"
+@pytest.fixture(autouse=True)
+def _main_file_restored():
+    main = sys.modules["__main__"]
+    had, saved = hasattr(main, "__file__"), getattr(main, "__file__", None)
+    yield
+    if had:
+        main.__file__ = saved
 
 
 def _repo(tmp_path):
     (tmp_path / "src").mkdir()
     (tmp_path / "tools").mkdir()
     (tmp_path / "src" / "a.py").write_text("x = 1\n", encoding="utf-8")
+    for tool in ophys_ingest.ALLOWED_CALLERS:  # the logged calling script must exist
+        (tmp_path / tool).write_text("# tool\n", encoding="utf-8")
     for cmd in (
         ["init", "-q"],
         ["add", "."],
         ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "i"],
     ):
         ophys_ingest._git(tmp_path, *cmd)
+    sys.modules["__main__"].__file__ = str(
+        tmp_path / "tools" / "d_r0_partA.py"
+    )  # the allowed caller
     return tmp_path
 
 
@@ -119,7 +130,7 @@ def test_d_r0_ingest_refuses_a_file_absent_from_the_pin(tmp_path):
     pin = {"license": "spdx:CC0-1.0", "assets": []}
     with pytest.raises(ophys_ingest.IngestRefused):
         ophys_ingest.read_response(
-            mat, pin, "dev", tmp_path, repo, repo / "tools" / "d_r0_dev_log.jsonl", caller=_OK(repo)
+            mat, pin, "dev", tmp_path, repo, repo / "tools" / "d_r0_dev_log.jsonl"
         )
 
 
@@ -133,7 +144,7 @@ def test_d_r0_ingest_refuses_a_read_from_an_interactive_main(tmp_path, monkeypat
     log = repo / "tools" / "d_r0_dev_log.jsonl"
     monkeypatch.setitem(sys.modules, "__main__", types.ModuleType("__main__"))
     with pytest.raises(ophys_ingest.IngestRefused, match="interactive"):
-        ophys_ingest.read_response(mat, pin, "dev", tmp_path, repo, log, caller=_OK(repo))
+        ophys_ingest.read_response(mat, pin, "dev", tmp_path, repo, log)
     assert not log.exists()
 
 
@@ -297,7 +308,7 @@ def _read_with_split(tmp_path, pin_split, call_split):
     pin = {"license": "spdx:CC0-1.0", "assets": [entry]}
     log = repo / "tools" / "d_r0_dev_log.jsonl"
     return ophys_ingest.read_response(
-        mat, pin, split=call_split, data_dir=tmp_path, root=repo, log_path=log, caller=_OK(repo)
+        mat, pin, split=call_split, data_dir=tmp_path, root=repo, log_path=log
     ), log
 
 
@@ -394,7 +405,6 @@ def _read(tmp_path, mouse, split, pin):
         pin,
         root=repo,
         log_path=repo / "tools" / "d_r0_dev_log.jsonl",
-        caller=_OK(repo),
     )
 
 
@@ -600,9 +610,9 @@ def _caller_case(tmp_path):
     return repo, mat, pin, repo / "tools" / "d_r0_dev_log.jsonl"
 
 
-def test_d_r0_ingest_refuses_the_running_script_when_it_is_not_allow_listed(tmp_path):
+def test_d_r0_ingest_refuses_a_third_script_as_main(tmp_path):
     repo, mat, pin, log = _caller_case(tmp_path)
-    # pytest's own __main__ is a third script: no allow-listed caller, no read
+    sys.modules["__main__"].__file__ = str(repo / "tools" / "other.py")
     with pytest.raises(ophys_ingest.IngestRefused, match=r"\(caller\)"):
         ophys_ingest.read_response(mat, pin, "dev", tmp_path, repo, log)
     assert not log.exists()
@@ -610,7 +620,8 @@ def test_d_r0_ingest_refuses_the_running_script_when_it_is_not_allow_listed(tmp_
 
 def _call_as(sub, name):
     repo, mat, pin, log = _caller_case(sub)
-    return ophys_ingest.read_response(mat, pin, "dev", sub, repo, log, caller=repo / "tools" / name)
+    sys.modules["__main__"].__file__ = str(repo / "tools" / name)
+    return ophys_ingest.read_response(mat, pin, "dev", sub, repo, log)
 
 
 def test_d_r0_ingest_allow_list_passes_exactly_the_two_tools(tmp_path):
@@ -635,3 +646,12 @@ def test_d_r0_read_field_refuses_neuron_axes_that_disagree(tmp_path):
         sub = tmp_path / name
         with pytest.raises(ValueError, match="neurons"):
             _shape_case(sub, **kw)
+
+
+def test_d_r0_ingest_has_no_caller_kwarg(tmp_path):
+    repo, mat, pin, log = _caller_case(tmp_path)
+    with pytest.raises(TypeError):
+        ophys_ingest.read_response(
+            mat, pin, "dev", tmp_path, repo, log, caller=repo / "tools" / "d_r0_partA.py"
+        )
+    assert not log.exists()

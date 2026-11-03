@@ -21,6 +21,7 @@ Nothing here writes the lake (P4b): the log append first passes `assert_not_live
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import subprocess
@@ -97,15 +98,16 @@ ALLOWED_CALLERS = ("tools/d_r0_partA.py", "tools/d_r0_layout.py")  # pre-reg ame
 
 
 def read_response(
-    path, pin, split, data_dir=DATA_DIR, root=ROOT, log_path=LOG_PATH, live_home=None, caller=None
+    path, pin, split, data_dir=DATA_DIR, root=ROOT, log_path=LOG_PATH, live_home=None
 ):
-    """`caller` is a test seam: the script path to check in place of `__main__.__file__`. Real runs never pass it
-    (their `__main__` must be `<root>/tools/d_r0_partA.py` or `<root>/tools/d_r0_layout.py`)."""
+    """The calling script is always the running `__main__`: it must be `<root>/tools/d_r0_partA.py` or
+    `<root>/tools/d_r0_layout.py` (ALLOWED_CALLERS). There is no argument to name a caller; tests and the
+    self-check set `sys.modules["__main__"].__file__` for the duration of a call (`_main_as`)."""
     if not getattr(sys.modules.get("__main__"), "__file__", None):
         raise IngestRefused(
             "interactive session (no __main__ file): the calling tool cannot be hashed"
         )
-    script = Path(caller or sys.modules["__main__"].__file__).resolve()
+    script = Path(sys.modules["__main__"].__file__).resolve()
     if script not in {(Path(root) / c).resolve() for c in ALLOWED_CALLERS}:
         raise IngestRefused(f"(caller) {script.name} is not one of {ALLOWED_CALLERS}")
     gate_license(pin)
@@ -135,6 +137,26 @@ def read_response(
     return loadmat(str(path), squeeze_me=True, struct_as_record=False)
 
 
+@contextlib.contextmanager
+def _main_file(path):
+    """Set `__main__.__file__` to `path` for the block (self-check and tests only), then restore it."""
+    main = sys.modules["__main__"]
+    had, saved = hasattr(main, "__file__"), getattr(main, "__file__", None)
+    main.__file__ = str(path)
+    try:
+        yield
+    finally:
+        if had:
+            main.__file__ = saved
+        else:
+            del main.__file__
+
+
+def _as_main(path, fn, *a, **kw):
+    with _main_file(path):
+        return fn(*a, **kw)
+
+
 def _selfcheck():
     """Every refusal's constructed red, then a green control, on a synthetic .mat in a temp git repo."""
     import numpy as np
@@ -154,11 +176,13 @@ def _selfcheck():
             return
         failures.append(f"{label}: accepted the constructed red")
 
-    with tempfile.TemporaryDirectory() as td:
+    with tempfile.TemporaryDirectory() as td, contextlib.ExitStack() as stack:
         td = Path(td)
         (td / "src").mkdir()
         (td / "tools").mkdir()
         (td / "src" / "a.py").write_text("x = 1\n", encoding="utf-8")
+        for tool in ALLOWED_CALLERS:  # the logged calling script must exist
+            (td / tool).write_text("# tool\n", encoding="utf-8")
         log = td / "tools" / "d_r0_dev_log.jsonl"
         for cmd in (
             ["init", "-q"],
@@ -171,19 +195,21 @@ def _selfcheck():
         sha, size = stream_sha256(mat)
         entry = {"path": "resp.mat", "size": size, "sha256": sha, "split": "dev"}
         pin = {"license": "spdx:CC0-1.0", "assets": [entry]}
-        ok = td / "tools" / "d_r0_partA.py"
-        rd = lambda p=mat, d=td, pn=pin: read_response(p, pn, "dev", d, td, log, caller=ok)  # noqa: E731
+        stack.enter_context(_main_file(td / "tools" / "d_r0_partA.py"))
+        rd = lambda p=mat, d=td, pn=pin: read_response(p, pn, "dev", d, td, log)  # noqa: E731
 
         must_refuse(
             "third script as caller",
-            lambda: read_response(mat, pin, "dev", td, td, log, caller=td / "tools" / "other.py"),
+            lambda: _as_main(
+                td / "tools" / "other.py", read_response, mat, pin, "dev", td, td, log
+            ),
             needle="(caller)",
         )
-        read_response(mat, pin, "dev", td, td, log, caller=td / "tools" / "d_r0_layout.py")
+        _as_main(td / "tools" / "d_r0_layout.py", read_response, mat, pin, "dev", td, td, log)
         log.unlink()
         must_refuse(
             "licence empty",
-            lambda: read_response(mat, {**pin, "license": ""}, "dev", td, td, log, caller=ok),
+            lambda: read_response(mat, {**pin, "license": ""}, "dev", td, td, log),
             needle="(a)",
         )
         flipped = bytearray(mat.read_bytes())
@@ -203,7 +229,7 @@ def _selfcheck():
             bad = {**pin, "assets": [{**entry, "split": sp}]}
             must_refuse(
                 label,
-                lambda b=bad, c=call: read_response(mat, b, c, td, td, log, caller=ok),
+                lambda b=bad, c=call: read_response(mat, b, c, td, td, log),
                 needle="(split)",
             )
         (td / "extra.mat").write_bytes(mat.read_bytes())
