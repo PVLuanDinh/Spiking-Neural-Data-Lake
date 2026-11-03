@@ -532,9 +532,15 @@ def test_d_r0_read_field_refuses_presence_columns_not_equal_to_sessions(tmp_path
         _shape_case(tmp_path, flags={"pres": np.ones((6, 8), np.uint8)})
 
 
-def test_d_r0_read_field_refuses_pdg_trials_other_than_8(tmp_path):
-    with pytest.raises(ValueError, match="PDG trials"):
-        _shape_case(tmp_path, pdg_t=6)
+def test_d_r0_read_field_refuses_a_pdg_axis_that_cannot_be_half_split(tmp_path):
+    with pytest.raises(ValueError, match=r"1\.4"):
+        _shape_case(tmp_path, pdg_t=1)
+
+
+def test_d_r0_read_field_loads_more_than_8_pdg_trials(tmp_path):
+    # pre-reg 1.4: 50 iterations at 8 trials, 100 if more - no exclusion for a longer PDG axis
+    assert _shape_case(tmp_path, pdg_t=10)[0].pdg1.shape[1] == 10
+    assert _shape_case(tmp_path / "six", pdg_t=6)[0].pdg1.shape[1] == 6
 
 
 def test_d_r0_read_field_refuses_an_empty_trial_axis(tmp_path, monkeypatch):

@@ -102,6 +102,11 @@ def _read_one(mouse, folder, split, data_dir, pin, **kw):
         resp.PDG.RespMat_Full,
         resp.NatMov.RespMat_onTime,
     )  # (trials, frames, neurons, sessions)
+    if pdg.ndim != 4 or mov.ndim != 4:
+        raise ValueError(
+            f"mouse {mouse}: PDG {pdg.shape} / MOV {mov.shape} are not (trials, frames, neurons, "
+            "sessions); a squeezed singleton axis (1 trial cannot be half-split, pre-reg 1.4) lands here"
+        )
     n_s = mov.shape[3]
     if pdg.shape[3] != n_s:
         raise ValueError(f"mouse {mouse}: PDG has {pdg.shape[3]} sessions, MOV {n_s}")
@@ -109,9 +114,10 @@ def _read_one(mouse, folder, split, data_dir, pin, **kw):
         raise ValueError(
             f"mouse {mouse}: presence has {roi.presence.shape[1]} columns, {n_s} sessions"
         )
-    if pdg.shape[0] != 8 or mov.shape[0] == 0:
+    if pdg.shape[0] < 2 or mov.shape[0] < 2:
         raise ValueError(
-            f"mouse {mouse}: PDG trials {pdg.shape[0]} (want 8), MOV trials {mov.shape[0]}"
+            f"mouse {mouse}: PDG trials {pdg.shape[0]}, MOV trials {mov.shape[0]}: "
+            "pre-reg 1.4 half-splits the trials, so each axis needs >= 2"
         )
     if mov.shape[0] < 8:
         raise ValueError(f"mouse {mouse}: amendment 9: T={mov.shape[0]} < 8 MOV trials")
