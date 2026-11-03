@@ -331,13 +331,13 @@ def test_d_r0_ingest_reads_an_entry_whose_split_matches(tmp_path):
 T_FR, P_FR = 5, 4  # NatMov / PDG frames (the real files have 300 / 720)
 
 
-def _write_field(d, n, sessions, t=8, plant=None, flags=None, pdg_s=None, pdg_t=8):
+def _write_field(d, n, sessions, t=8, plant=None, flags=None, pdg_s=None, pdg_t=8, pdg_n=None):
     from scipy.io import savemat
 
     d.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(0)
     mov = rng.random((t, T_FR, n, sessions))
-    pdg = rng.random((pdg_t, P_FR, n, pdg_s or sessions))
+    pdg = rng.random((pdg_t, P_FR, pdg_n or n, pdg_s or sessions))
     if plant:
         mov[plant[0]] = plant[1]
     f = {
@@ -623,3 +623,15 @@ def test_d_r0_ingest_allow_list_passes_exactly_the_two_tools(tmp_path):
     with pytest.raises(ophys_ingest.IngestRefused, match=r"\(caller\)"):
         _call_as(sub, "d_r0_other.py")
     assert ophys_ingest.ALLOWED_CALLERS == ("tools/d_r0_partA.py", "tools/d_r0_layout.py")
+
+
+def test_d_r0_read_field_refuses_neuron_axes_that_disagree(tmp_path):
+    cases = {
+        "pdg": {"pdg_n": 7},
+        "quality": {"flags": {"quality": np.full(7, 4, np.uint8)}},
+        "presence": {"flags": {"pres": np.ones((7, 7), np.uint8)}},
+    }
+    for name, kw in cases.items():
+        sub = tmp_path / name
+        with pytest.raises(ValueError, match="neurons"):
+            _shape_case(sub, **kw)

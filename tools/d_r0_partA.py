@@ -92,12 +92,6 @@ def _read_one(mouse, folder, split, data_dir, pin, **kw):
         return read_response(Path(data_dir) / folder / name, pin, split, data_dir=data_dir, **kw)
 
     roi, resp = mat("RoiINFO.mat")["RoiINFO"], mat("RespData.mat")["RespData"]
-    elig = (
-        (roi.PDG_Responsive_thresh > 0)
-        & (roi.NatMov_Responsive_thresh > 0)
-        & (roi.quality >= 3)
-        & (roi.presence[:, 0] > 0)
-    )
     pdg, mov = (
         resp.PDG.RespMat_Full,
         resp.NatMov.RespMat_onTime,
@@ -121,7 +115,21 @@ def _read_one(mouse, folder, split, data_dir, pin, **kw):
         )
     if mov.shape[0] < 8:
         raise ValueError(f"mouse {mouse}: amendment 9: T={mov.shape[0]} < 8 MOV trials")
+    n_n = {
+        "PDG": pdg.shape[2],
+        "MOV": mov.shape[2],
+        "quality": len(roi.quality),
+        "presence": roi.presence.shape[0],
+    }
+    if len(set(n_n.values())) != 1:
+        raise ValueError(f"mouse {mouse}: neurons disagree across arrays: {n_n}")
     weeks = _weeks(mouse, n_s)
+    elig = (
+        (roi.PDG_Responsive_thresh > 0)
+        & (roi.NatMov_Responsive_thresh > 0)
+        & (roi.quality >= 3)
+        & (roi.presence[:, 0] > 0)
+    )
 
     def take(a, s):
         return np.transpose(a[:, :, elig, s], (2, 0, 1))
