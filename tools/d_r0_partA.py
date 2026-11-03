@@ -41,6 +41,7 @@ from snn_data_lake.instruments.representational_drift import (  # noqa: E402
     mov_index,
     stability_index,
 )
+from snn_data_lake.sensorimotor.ophys_ingest import DATA_DIR, read_response  # noqa: E402
 
 EVIDENCE = (
     ROOT
@@ -75,10 +76,61 @@ class FieldData(NamedTuple):
     present: dict
 
 
-def read_field(mouse):
-    raise NotImplementedError(
-        "read_field: the deposit layout was not read in round 1; supply it via ophys_ingest.read_response"
+ODD_WEEKS = {
+    7: (1, 2, 3, 5, 6, 7),
+    8: (1, 2, 4, 5, 6),
+}  # pre-reg 1.3; every other mouse: week = session + 1
+
+
+def _weeks(mouse, n_sessions):
+    weeks = ODD_WEEKS.get(mouse, tuple(range(1, n_sessions + 1)))
+    if len(weeks) != n_sessions:
+        raise ValueError(f"mouse {mouse}: file has {n_sessions} sessions, listed weeks {weeks}")
+    return weeks
+
+
+def _read_one(mouse, folder, split, data_dir, pin, **kw):
+    def mat(name):
+        return read_response(Path(data_dir) / folder / name, pin, split, data_dir=data_dir, **kw)
+
+    roi, resp = mat("RoiINFO.mat")["RoiINFO"], mat("RespData.mat")["RespData"]
+    elig = (
+        (roi.PDG_Responsive_thresh > 0)
+        & (roi.NatMov_Responsive_thresh > 0)
+        & (roi.quality >= 3)
+        & (roi.presence[:, 0] > 0)
     )
+    pdg, mov = (
+        resp.PDG.RespMat_Full,
+        resp.NatMov.RespMat_onTime,
+    )  # (trials, frames, neurons, sessions)
+    weeks = _weeks(mouse, mov.shape[3])
+
+    def take(a, s):
+        return np.transpose(a[:, :, elig, s], (2, 0, 1))
+
+    sessions = list(enumerate(weeks))[1:]
+    return FieldData(
+        take(mov, 0),
+        take(pdg, 0),
+        {w: take(mov, s) for s, w in sessions},
+        {w: take(pdg, s) for s, w in sessions},
+        {w: roi.presence[elig, s] > 0 for s, w in sessions},
+    )
+
+
+def read_field(mouse, split, data_dir=DATA_DIR, pin=None, **kw):
+    """One FieldData per field of `mouse` (Mouse 2 has Window 1/2); every file via ophys_ingest.read_response."""
+    pin = json.loads(PIN_PATH.read_text(encoding="utf-8")) if pin is None else pin
+    prefix = f"Main experiments/Mouse {mouse}/"
+    folders = sorted(
+        a["path"].rsplit("/", 1)[0]
+        for a in pin["assets"]
+        if a["path"].startswith(prefix) and a["path"].endswith("/RespData.mat")
+    )
+    if not folders:
+        raise ValueError(f"no RespData.mat pinned for mouse {mouse}")
+    return [_read_one(mouse, f, split, data_dir, pin, **kw) for f in folders]
 
 
 def _porcelain(root, path):

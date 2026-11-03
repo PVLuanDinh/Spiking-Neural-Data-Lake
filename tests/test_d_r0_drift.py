@@ -85,11 +85,6 @@ def test_d_r0_driver_field_d_is_none_with_no_present_neuron():
     assert partA.field_d(empty) is None
 
 
-def test_d_r0_driver_read_field_is_not_guessed():
-    with pytest.raises(NotImplementedError):
-        partA.read_field(1)
-
-
 def _repo(tmp_path):
     (tmp_path / "src").mkdir()
     (tmp_path / "tools").mkdir()
@@ -326,3 +321,158 @@ def test_d_r0_ingest_reads_an_entry_whose_split_matches(tmp_path):
         sub.mkdir()
         data, _ = _read_with_split(sub, pin_split, call)
         assert "RespMat" in data
+
+
+# --- read_field: synthetic .mat files in the deposit's layout (no real data) ---
+T_FR, P_FR = 5, 4  # NatMov / PDG frames (the real files have 300 / 720)
+
+
+def _write_field(d, n, sessions, t=3, plant=None, flags=None):
+    from scipy.io import savemat
+
+    d.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(0)
+    mov = rng.random((t, T_FR, n, sessions))
+    pdg = rng.random((8, P_FR, n, sessions))
+    if plant:
+        mov[plant[0]] = plant[1]
+    f = {
+        "pdg": np.ones(n, np.uint8),
+        "mov": np.ones(n, np.uint8),
+        "quality": np.full(n, 4, np.uint8),
+        "pres": np.ones((n, sessions), np.uint8),
+    }
+    for k, v in (flags or {}).items():
+        f[k] = v
+    savemat(
+        d / "RespData.mat",
+        {
+            "RespData": {
+                "PDG": {"RespMat_Full": pdg},
+                "NatMov": {"RespMat_onTime": mov, "RespMat_Full": mov},
+            }
+        },
+    )
+    savemat(
+        d / "RoiINFO.mat",
+        {
+            "RoiINFO": {
+                "PDG_Responsive_thresh": f["pdg"],
+                "NatMov_Responsive_thresh": f["mov"],
+                "quality": f["quality"],
+                "presence": f["pres"],
+            }
+        },
+    )
+    return mov, pdg
+
+
+def _field_pin(root, fields):
+    """fields: {(mouse, window_or_None): split}; pins the .mat files _write_field wrote."""
+    from snn_data_lake.sensorimotor.organoid_ingest import stream_sha256
+
+    assets = []
+    for (mouse, win), sp in fields.items():
+        sub = f"Main experiments/Mouse {mouse}" + (f"/Window {win}" if win else "")
+        for name in ("RespData.mat", "RoiINFO.mat"):
+            sha, size = stream_sha256(root / sub / name)
+            assets.append({"path": f"{sub}/{name}", "size": size, "sha256": sha, "split": sp})
+    return {"license": "spdx:CC0-1.0", "assets": assets}
+
+
+def _read(tmp_path, mouse, split, pin):
+    (tmp_path / "repo").mkdir(parents=True, exist_ok=True)
+    repo = _repo(tmp_path / "repo")
+    return partA.read_field(
+        mouse,
+        split,
+        tmp_path / "data",
+        pin,
+        root=repo,
+        log_path=repo / "tools" / "d_r0_dev_log.jsonl",
+    )
+
+
+def _dirs(tmp_path, mouse, win=None):
+    sub = f"Main experiments/Mouse {mouse}" + (f"/Window {win}" if win else "")
+    return tmp_path / "data" / sub
+
+
+def test_d_r0_read_field_transposes_to_neurons_trials_frames(tmp_path):
+    mov, pdg = _write_field(_dirs(tmp_path, 10), 6, 7, plant=((2, 3, 4, 5), 99.0))
+    # plant at (trial 2, frame 3, neuron 4, session 5); neuron 4 is the 5th eligible
+    pin = _field_pin(tmp_path / "data", {(10, None): "dev"})
+    (f,) = _read(tmp_path, 10, "dev", pin)
+    assert f.mov[6][4, 2, 3] == 99.0
+    assert f.mov1.shape == (6, 3, T_FR) and f.pdg1.shape == (6, 8, P_FR)
+    assert np.array_equal(f.pdg1[1], pdg[:, :, 1, 0])
+
+
+def test_d_r0_read_field_excludes_a_neuron_failing_any_one_condition(tmp_path):
+    n = 8
+    z = np.ones(n, np.uint8)
+    cases = {
+        "pdg": {"pdg": np.where(np.arange(n) == 1, 0, z).astype(np.uint8)},
+        "mov": {"mov": np.where(np.arange(n) == 2, 0, z).astype(np.uint8)},
+        "quality": {"quality": np.where(np.arange(n) == 3, 2, 4).astype(np.uint8)},
+        "presence": {
+            "pres": np.where(np.arange(n)[:, None] == 4, 0, np.ones((n, 7))).astype(np.uint8)
+        },
+    }
+    for name, flags in cases.items():
+        sub = tmp_path / name
+        _write_field(_dirs(sub, 10), n, 7, flags=flags)
+        pin = _field_pin(sub / "data", {(10, None): "dev"})
+        (f,) = _read(sub, 10, "dev", pin)
+        assert f.mov1.shape[0] == n - 1, name
+    # a neuron at the boundary: quality exactly 3 stays
+    _write_field(_dirs(tmp_path / "q3", 10), n, 7, flags={"quality": np.full(n, 3, np.uint8)})
+    pin = _field_pin(tmp_path / "q3" / "data", {(10, None): "dev"})
+    assert _read(tmp_path / "q3", 10, "dev", pin)[0].mov1.shape[0] == n
+
+
+def test_d_r0_read_field_present_is_the_week_presence_of_the_eligible(tmp_path):
+    pres = np.ones((6, 7), np.uint8)
+    pres[2, 3] = 0
+    _write_field(_dirs(tmp_path, 10), 6, 7, flags={"pres": pres})
+    pin = _field_pin(tmp_path / "data", {(10, None): "dev"})
+    (f,) = _read(tmp_path, 10, "dev", pin)
+    assert list(f.present) == [2, 3, 4, 5, 6, 7]  # week = session + 1
+    assert not f.present[4][2] and f.present[4][1]
+
+
+def test_d_r0_read_field_mouse_7_week_map_and_a_wrong_session_count(tmp_path):
+    for mouse, weeks in ((7, [2, 3, 5, 6, 7]), (8, [2, 4, 5, 6])):
+        sub = tmp_path / str(mouse)
+        _write_field(_dirs(sub, mouse), 6, len(weeks) + 1)
+        pin = _field_pin(sub / "data", {(mouse, None): "held-out"})
+        (f,) = _read(sub, mouse, "heldout", pin)
+        assert list(f.mov) == weeks, mouse
+    sub = tmp_path / "bad"
+    _write_field(_dirs(sub, 7), 6, 5)  # S=5 but weeks 1,2,3,5,6,7 listed
+    pin = _field_pin(sub / "data", {(7, None): "held-out"})
+    with pytest.raises(ValueError, match="sessions"):
+        _read(sub, 7, "heldout", pin)
+
+
+def test_d_r0_read_field_mouse_2_gives_two_fields(tmp_path):
+    _write_field(_dirs(tmp_path, 2, 1), 6, 7)
+    _write_field(_dirs(tmp_path, 2, 2), 9, 7)
+    pin = _field_pin(tmp_path / "data", {(2, 1): "dev", (2, 2): "dev"})
+    fields = _read(tmp_path, 2, "dev", pin)
+    assert [f.mov1.shape[0] for f in fields] == [6, 9]
+
+
+def test_d_r0_read_field_refuses_a_held_out_mouse_in_the_dev_split(tmp_path):
+    _write_field(_dirs(tmp_path, 7), 6, 6)
+    pin = _field_pin(tmp_path / "data", {(7, None): "held-out"})
+    with pytest.raises(ophys_ingest.IngestRefused, match="split"):
+        _read(tmp_path, 7, "dev", pin)
+
+
+def test_d_r0_read_field_loads_t20_and_t30(tmp_path):
+    for t in (20, 30):
+        sub = tmp_path / str(t)
+        _write_field(_dirs(sub, 10), 6, 7, t=t)
+        pin = _field_pin(sub / "data", {(10, None): "dev"})
+        assert _read(sub, 10, "dev", pin)[0].mov1.shape[1] == t
