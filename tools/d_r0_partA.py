@@ -2,11 +2,9 @@ r"""D-R0 Part A driver (pre-registration specs/022-unified-brain-arc/evidence/d-
 instrument.md 2.3, 2.4): per mouse, E1 = D = mean over weeks {2,3,4,5} present of the mean over neurons present
 that week of (RDI_MOV - RDI_PDG); then the paired contrast over mice.
 
-WRITTEN IN ROUND 1, NEVER RUN ON DATA. Two things are deliberately not here yet:
-  * `read_field` (the deposit's file layout and variable names -- RespMat_Full, RespMat_onTime, the RoiINFO flags
-    -- were not read in round 1: no mouse data). It raises until the launcher supplies it, as a logged revision,
-    through `ophys_ingest.read_response` (the only reader allowed to touch response bytes).
-  * any DEV agreement step (`author_agreement_verdict` real half): a separate launcher step.
+NEVER RUN ON DATA YET. `read_field` (round 5) reads each field through `ophys_ingest.read_response` (the only reader
+allowed to touch response bytes), with the run's own split. Not here: any DEV agreement step
+(`author_agreement_verdict` real half), a separate launcher step.
 
 HELD-OUT is refused unless ALL hold: the evidence file carries a dated amendment line
     FROZEN-SHA <YYYY-MM-DD> <40 hex>
@@ -17,7 +15,7 @@ the dev log holds no HELD-OUT file read yet (read ONCE); both module self-checks
 `tools/d_r0_dev_log.jsonl` is tracked and clean in git at that sha. DEV needs none of these.
 The driver refuses to start while `tools/d_r0_partA.json` is dirty: COMMIT THE RESULT FILE AFTER EACH RUN.
 
-  python tools/d_r0_partA.py --split dev|heldout
+  python tools/d_r0_partA.py --split dev|heldout [--data-dir DIR]
 """
 
 from __future__ import annotations
@@ -244,17 +242,18 @@ def field_d(f, seed=0, weeks=WEEKS):
     return float(np.mean(per_week)) if per_week else None
 
 
-def run(split, reader=read_field, seed=0):
+def run(split, reader=None, seed=0, data_dir=DATA_DIR):
     if result_file_dirty():
         raise RuntimeError(
             f"{OUT.name} is dirty: commit the result file after each run, then start again"
         )
+    reader = reader or (lambda m, sp: read_field(m, sp, data_dir))
     mice = DEV if split == "dev" else HELD_OUT
     if split == "heldout":
         refuse_held_out_unless_frozen()
     d, n_neurons = {}, {}
     for m in mice:
-        fields = reader(m)
+        fields = reader(m, split)
         vals = [field_d(f, seed) for f in fields]
         d[m] = None if any(v is None for v in vals) else float(np.mean(vals))
         n_neurons[m] = [int(f.mov1.shape[0]) for f in fields]
@@ -269,7 +268,9 @@ def run(split, reader=read_field, seed=0):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", choices=("dev", "heldout"), required=True)
-    out = run(ap.parse_args(argv).split)
+    ap.add_argument("--data-dir", type=Path, default=DATA_DIR)
+    a = ap.parse_args(argv)
+    out = run(a.split, data_dir=a.data_dir)
     OUT.write_text(json.dumps(out, indent=1, default=str) + "\n", encoding="utf-8")
     print(json.dumps(out, default=str))
     print(f"{OUT.name} written: commit the result file after each run")

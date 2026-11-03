@@ -476,3 +476,35 @@ def test_d_r0_read_field_loads_t20_and_t30(tmp_path):
         _write_field(_dirs(sub, 10), 6, 7, t=t)
         pin = _field_pin(sub / "data", {(10, None): "dev"})
         assert _read(sub, 10, "dev", pin)[0].mov1.shape[1] == t
+
+
+def test_d_r0_run_passes_the_split_to_the_reader():
+    calls = []
+
+    def reader(mouse, split):
+        calls.append((mouse, split))
+        return [_field(0.5, 0.5)]
+
+    out = partA.run("dev", reader=reader)
+    assert calls == [(m, "dev") for m in partA.DEV]
+    assert set(out["D"]) == set(partA.DEV)
+
+
+def test_d_r0_run_hands_data_dir_to_read_field(monkeypatch, tmp_path):
+    seen = []
+
+    def fake(mouse, split, data_dir):
+        seen.append((mouse, split, data_dir))
+        return [_field(0.5, 0.5)]
+
+    monkeypatch.setattr(partA, "read_field", fake)
+    partA.run("dev", data_dir=tmp_path)
+    assert {s[2] for s in seen} == {tmp_path} and len(seen) == 4
+
+
+def test_d_r0_main_has_a_data_dir_flag(monkeypatch, tmp_path):
+    seen = {}
+    monkeypatch.setattr(partA, "run", lambda split, **kw: seen.update(split=split, **kw) or {})
+    monkeypatch.setattr(partA, "OUT", tmp_path / "out.json")
+    partA.main(["--split", "dev", "--data-dir", str(tmp_path)])
+    assert seen == {"split": "dev", "data_dir": tmp_path}
