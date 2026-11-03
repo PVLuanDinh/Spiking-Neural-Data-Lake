@@ -102,7 +102,18 @@ def _read_one(mouse, folder, split, data_dir, pin, **kw):
         resp.PDG.RespMat_Full,
         resp.NatMov.RespMat_onTime,
     )  # (trials, frames, neurons, sessions)
-    weeks = _weeks(mouse, mov.shape[3])
+    n_s = mov.shape[3]
+    if pdg.shape[3] != n_s:
+        raise ValueError(f"mouse {mouse}: PDG has {pdg.shape[3]} sessions, MOV {n_s}")
+    if roi.presence.shape[1] != n_s:
+        raise ValueError(
+            f"mouse {mouse}: presence has {roi.presence.shape[1]} columns, {n_s} sessions"
+        )
+    if pdg.shape[0] != 8 or mov.shape[0] == 0:
+        raise ValueError(
+            f"mouse {mouse}: PDG trials {pdg.shape[0]} (want 8), MOV trials {mov.shape[0]}"
+        )
+    weeks = _weeks(mouse, n_s)
 
     def take(a, s):
         return np.transpose(a[:, :, elig, s], (2, 0, 1))

@@ -327,13 +327,13 @@ def test_d_r0_ingest_reads_an_entry_whose_split_matches(tmp_path):
 T_FR, P_FR = 5, 4  # NatMov / PDG frames (the real files have 300 / 720)
 
 
-def _write_field(d, n, sessions, t=3, plant=None, flags=None):
+def _write_field(d, n, sessions, t=3, plant=None, flags=None, pdg_s=None, pdg_t=8):
     from scipy.io import savemat
 
     d.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(0)
     mov = rng.random((t, T_FR, n, sessions))
-    pdg = rng.random((8, P_FR, n, sessions))
+    pdg = rng.random((pdg_t, P_FR, n, pdg_s or sessions))
     if plant:
         mov[plant[0]] = plant[1]
     f = {
@@ -508,3 +508,53 @@ def test_d_r0_main_has_a_data_dir_flag(monkeypatch, tmp_path):
     monkeypatch.setattr(partA, "OUT", tmp_path / "out.json")
     partA.main(["--split", "dev", "--data-dir", str(tmp_path)])
     assert seen == {"split": "dev", "data_dir": tmp_path}
+
+
+def _shape_case(tmp_path, **kw):
+    n = 6
+    _write_field(_dirs(tmp_path, 10), n, 7, **kw)
+    pin = _field_pin(tmp_path / "data", {(10, None): "dev"})
+    return _read(tmp_path, 10, "dev", pin)
+
+
+def test_d_r0_read_field_refuses_pdg_sessions_not_equal_to_mov_sessions(tmp_path):
+    with pytest.raises(ValueError, match="sessions"):
+        _shape_case(tmp_path, pdg_s=8)
+
+
+def test_d_r0_read_field_refuses_presence_columns_not_equal_to_sessions(tmp_path):
+    with pytest.raises(ValueError, match="presence"):
+        _shape_case(tmp_path, flags={"pres": np.ones((6, 8), np.uint8)})
+
+
+def test_d_r0_read_field_refuses_pdg_trials_other_than_8(tmp_path):
+    with pytest.raises(ValueError, match="PDG trials"):
+        _shape_case(tmp_path, pdg_t=6)
+
+
+def test_d_r0_read_field_refuses_an_empty_trial_axis(tmp_path, monkeypatch):
+    from types import SimpleNamespace as NS
+
+    for t_mov, t_pdg in ((0, 8), (8, 0)):
+
+        def fake(path, pin, split, t_mov=t_mov, t_pdg=t_pdg, **kw):
+            n, s = 4, 7
+            if path.name == "RoiINFO.mat":
+                one = np.ones(n, np.uint8)
+                roi = NS(
+                    PDG_Responsive_thresh=one,
+                    NatMov_Responsive_thresh=one,
+                    quality=one * 4,
+                    presence=np.ones((n, s), np.uint8),
+                )
+                return {"RoiINFO": roi}
+            resp = NS(
+                PDG=NS(RespMat_Full=np.zeros((t_pdg, P_FR, n, s))),
+                NatMov=NS(RespMat_onTime=np.zeros((t_mov, T_FR, n, s))),
+            )
+            return {"RespData": resp}
+
+        monkeypatch.setattr(partA, "read_response", fake)
+        pin = {"assets": [{"path": "Main experiments/Mouse 10/RespData.mat"}]}
+        with pytest.raises(ValueError):
+            partA.read_field(10, "dev", tmp_path, pin)
