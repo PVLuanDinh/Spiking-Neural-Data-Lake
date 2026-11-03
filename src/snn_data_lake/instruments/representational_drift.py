@@ -165,11 +165,11 @@ def planted_drift_dose_verdict(fn, ref, n=200):
     return bool(all(within) and all(np.diff(means) > 0)), means
 
 
-def mov_vs_mov_control_verdict(n, drift_a=0.0, seed=SEED):
+def mov_vs_mov_control_verdict(n, drift_a=0.0, seed=SEED, trials=15):
     """MET iff |D_null| <= max(0.05, 3 x neuron-bootstrap SE) with the bar <= 0.10. Arm A may carry planted drift."""
     rng = np.random.default_rng(seed)
     p1, p2 = _patterns(rng, n), _patterns(rng, n)
-    arms = [_sessions(rng, p1, p2, d, 15) for d in (drift_a, 0.0)]
+    arms = [_sessions(rng, p1, p2, d, trials) for d in (drift_a, 0.0)]
     rdi = [population_rdi(*a, mov_index, [seed, 2, k]) for k, a in enumerate(arms)]
     diff = rdi[0] - rdi[1]
     boot = np.random.default_rng(SEED_BOOT)

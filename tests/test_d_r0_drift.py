@@ -564,3 +564,19 @@ def test_d_r0_read_field_refuses_fewer_than_8_mov_trials(tmp_path):
     with pytest.raises(ValueError, match=r"amendment 9: T=7 < 8 MOV trials"):
         _shape_case(tmp_path, t=7)
     assert _shape_case(tmp_path / "ok", t=8)[0].mov1.shape[1] == 8
+
+
+def test_d_r0_mov_control_takes_the_trials_per_arm(monkeypatch):
+    seen = []
+    real = rd.population_rdi
+
+    def spy(s1, s2, fn, seed):
+        seen.append(s1.shape[1])
+        return real(s1, s2, fn, seed)
+
+    monkeypatch.setattr(rd, "population_rdi", spy)
+    rd.mov_vs_mov_control_verdict(20, trials=10)
+    assert seen == [10, 10]
+    seen.clear()
+    rd.mov_vs_mov_control_verdict(20)
+    assert seen == [15, 15]
