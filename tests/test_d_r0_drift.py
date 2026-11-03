@@ -85,6 +85,10 @@ def test_d_r0_driver_field_d_is_none_with_no_present_neuron():
     assert partA.field_d(empty) is None
 
 
+def _OK(repo):  # noqa: N802
+    return repo / "tools" / "d_r0_partA.py"
+
+
 def _repo(tmp_path):
     (tmp_path / "src").mkdir()
     (tmp_path / "tools").mkdir()
@@ -115,7 +119,7 @@ def test_d_r0_ingest_refuses_a_file_absent_from_the_pin(tmp_path):
     pin = {"license": "spdx:CC0-1.0", "assets": []}
     with pytest.raises(ophys_ingest.IngestRefused):
         ophys_ingest.read_response(
-            mat, pin, "dev", tmp_path, repo, repo / "tools" / "d_r0_dev_log.jsonl"
+            mat, pin, "dev", tmp_path, repo, repo / "tools" / "d_r0_dev_log.jsonl", caller=_OK(repo)
         )
 
 
@@ -129,7 +133,7 @@ def test_d_r0_ingest_refuses_a_read_from_an_interactive_main(tmp_path, monkeypat
     log = repo / "tools" / "d_r0_dev_log.jsonl"
     monkeypatch.setitem(sys.modules, "__main__", types.ModuleType("__main__"))
     with pytest.raises(ophys_ingest.IngestRefused, match="interactive"):
-        ophys_ingest.read_response(mat, pin, "dev", tmp_path, repo, log)
+        ophys_ingest.read_response(mat, pin, "dev", tmp_path, repo, log, caller=_OK(repo))
     assert not log.exists()
 
 
@@ -293,7 +297,7 @@ def _read_with_split(tmp_path, pin_split, call_split):
     pin = {"license": "spdx:CC0-1.0", "assets": [entry]}
     log = repo / "tools" / "d_r0_dev_log.jsonl"
     return ophys_ingest.read_response(
-        mat, pin, split=call_split, data_dir=tmp_path, root=repo, log_path=log
+        mat, pin, split=call_split, data_dir=tmp_path, root=repo, log_path=log, caller=_OK(repo)
     ), log
 
 
@@ -390,6 +394,7 @@ def _read(tmp_path, mouse, split, pin):
         pin,
         root=repo,
         log_path=repo / "tools" / "d_r0_dev_log.jsonl",
+        caller=_OK(repo),
     )
 
 
@@ -580,3 +585,35 @@ def test_d_r0_mov_control_takes_the_trials_per_arm(monkeypatch):
     seen.clear()
     rd.mov_vs_mov_control_verdict(20)
     assert seen == [15, 15]
+
+
+def _caller_case(tmp_path):
+    repo = _repo(tmp_path)
+    mat, entry = _mat(tmp_path)
+    pin = {"license": "spdx:CC0-1.0", "assets": [entry]}
+    return repo, mat, pin, repo / "tools" / "d_r0_dev_log.jsonl"
+
+
+def test_d_r0_ingest_refuses_the_running_script_when_it_is_not_allow_listed(tmp_path):
+    repo, mat, pin, log = _caller_case(tmp_path)
+    # pytest's own __main__ is a third script: no allow-listed caller, no read
+    with pytest.raises(ophys_ingest.IngestRefused, match=r"\(caller\)"):
+        ophys_ingest.read_response(mat, pin, "dev", tmp_path, repo, log)
+    assert not log.exists()
+
+
+def _call_as(sub, name):
+    repo, mat, pin, log = _caller_case(sub)
+    return ophys_ingest.read_response(mat, pin, "dev", sub, repo, log, caller=repo / "tools" / name)
+
+
+def test_d_r0_ingest_allow_list_passes_exactly_the_two_tools(tmp_path):
+    for name in ("d_r0_partA.py", "d_r0_layout.py"):
+        sub = tmp_path / name
+        sub.mkdir()
+        assert "RespMat" in _call_as(sub, name)
+    sub = tmp_path / "other"
+    sub.mkdir()
+    with pytest.raises(ophys_ingest.IngestRefused, match=r"\(caller\)"):
+        _call_as(sub, "d_r0_other.py")
+    assert ophys_ingest.ALLOWED_CALLERS == ("tools/d_r0_partA.py", "tools/d_r0_layout.py")

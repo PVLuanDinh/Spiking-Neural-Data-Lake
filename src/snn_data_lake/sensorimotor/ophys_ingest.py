@@ -4,7 +4,7 @@ ONLY the `.mat` reading is new. Licence, pin and byte refusal are `organoid_inge
 assert_not_live_home` (pre-registration specs/022-unified-brain-arc/evidence/d-r0-representational-drift-
 instrument.md 2.1, 2.4).
 
-  read_response(path, pin, split) -- licence, the pin's own entry for the file (absent -> refused), its pin
+  read_response(path, pin, split) -- caller must be tools/d_r0_partA.py or d_r0_layout.py (ALLOWED_CALLERS), licence, the pin's own entry for the file (absent -> refused), its pin
                                      `split` must equal the requested one (dev|heldout; "none" never), streamed bytes, then a clean src/ and tools/ tree,
                                      then ONE line appended to `tools/d_r0_dev_log.jsonl` (commit sha,
                                      timestamp, files, sha256 of every snn_data_lake module loaded and of
@@ -93,13 +93,21 @@ def pinned_entry(path, pin, data_dir=DATA_DIR):
 PIN_SPLIT = {"dev": "dev", "heldout": "held-out"}
 
 
+ALLOWED_CALLERS = ("tools/d_r0_partA.py", "tools/d_r0_layout.py")  # pre-reg amendment 10
+
+
 def read_response(
-    path, pin, split, data_dir=DATA_DIR, root=ROOT, log_path=LOG_PATH, live_home=None
+    path, pin, split, data_dir=DATA_DIR, root=ROOT, log_path=LOG_PATH, live_home=None, caller=None
 ):
+    """`caller` is a test seam: the script path to check in place of `__main__.__file__`. Real runs never pass it
+    (their `__main__` must be `<root>/tools/d_r0_partA.py` or `<root>/tools/d_r0_layout.py`)."""
     if not getattr(sys.modules.get("__main__"), "__file__", None):
         raise IngestRefused(
             "interactive session (no __main__ file): the calling tool cannot be hashed"
         )
+    script = Path(caller or sys.modules["__main__"].__file__).resolve()
+    if script not in {(Path(root) / c).resolve() for c in ALLOWED_CALLERS}:
+        raise IngestRefused(f"(caller) {script.name} is not one of {ALLOWED_CALLERS}")
     gate_license(pin)
     entry = pinned_entry(path, pin, data_dir)
     if split not in PIN_SPLIT:
@@ -163,11 +171,19 @@ def _selfcheck():
         sha, size = stream_sha256(mat)
         entry = {"path": "resp.mat", "size": size, "sha256": sha, "split": "dev"}
         pin = {"license": "spdx:CC0-1.0", "assets": [entry]}
-        rd = lambda p=mat, d=td, pn=pin: read_response(p, pn, "dev", d, td, log)  # noqa: E731
+        ok = td / "tools" / "d_r0_partA.py"
+        rd = lambda p=mat, d=td, pn=pin: read_response(p, pn, "dev", d, td, log, caller=ok)  # noqa: E731
 
         must_refuse(
+            "third script as caller",
+            lambda: read_response(mat, pin, "dev", td, td, log, caller=td / "tools" / "other.py"),
+            needle="(caller)",
+        )
+        read_response(mat, pin, "dev", td, td, log, caller=td / "tools" / "d_r0_layout.py")
+        log.unlink()
+        must_refuse(
             "licence empty",
-            lambda: read_response(mat, {**pin, "license": ""}, "dev", td, td, log),
+            lambda: read_response(mat, {**pin, "license": ""}, "dev", td, td, log, caller=ok),
             needle="(a)",
         )
         flipped = bytearray(mat.read_bytes())
@@ -186,7 +202,9 @@ def _selfcheck():
         ):
             bad = {**pin, "assets": [{**entry, "split": sp}]}
             must_refuse(
-                label, lambda b=bad, c=call: read_response(mat, b, c, td, td, log), needle="(split)"
+                label,
+                lambda b=bad, c=call: read_response(mat, b, c, td, td, log, caller=ok),
+                needle="(split)",
             )
         (td / "extra.mat").write_bytes(mat.read_bytes())
         must_refuse(
@@ -244,7 +262,7 @@ def _selfcheck():
     if failures:
         return 1
     print(
-        "ophys_ingest self-check OK: reds (licence, bytes, split mismatch, dirty untracked, dirty modified, lake write) refuse, "
+        "ophys_ingest self-check OK: reds (caller, licence, bytes, split mismatch, dirty untracked, dirty modified, lake write) refuse, "
         "green control loads a struct and a matrix, two reads log two lines, the log never dirties the tree"
     )
     return 0
