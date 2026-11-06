@@ -5,6 +5,23 @@
 
 **A research platform for locally adaptive spiking agents, persistent event memory, and robot control.**
 
+> **The SNDL engine is the entire project.** Owner directive, 2026-11-06, verbatim: *"SNDL engine
+> is the entire project"*. Every part of this repository is either part of the engine or retired.
+> That includes the brain, the reservoir, the readouts, growth, sleep, the durable lake, the daemon,
+> the cockpit, the arm body, the instruments and the gates. No separate product or side project
+> lives here. The engine's design and rules are in [docs/POLICIES.md](docs/POLICIES.md), section
+> **P4d**:
+>
+> - the **brain** is one network inside the one durable lake;
+> - it **grows new neurons** while a problem is unsolved, and pauses at a budget;
+> - it **feeds them into a separate spiking liquid reservoir**;
+> - **readout neurons**, tuned by a local learning rule (e-prop, not backprop), **return to the
+>   brain**;
+> - **sleep** prunes and saves.
+>
+> P4c ("every build is part of the brain") is the same rule applied to files. A build that has not
+> reached `main` is not a build the project can claim.
+
 Spiking Neural Data Lake (SNDL) explores a practical question: can an agent learn from local
 experience, retain what it learns, and add useful capacity while staying within an affordable
 computer's memory, latency, and energy budgets?
