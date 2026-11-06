@@ -39,7 +39,10 @@ def _order_task():
 
 def _coincidence_net():
     net = EpropDelayAudioNet(channels=2, num_classes=2, hidden=1, alpha=0.1, v_th=1.0, gamma=1.0, damp=0.3,
-                             kappa=1.0, seed=0, max_delay=8, sigma=2.0)
+                             kappa=1.0, seed=0, max_delay=GAP + 1, sigma=2.0)
+    # max_delay = GAP + 1: class-0 samples keep pushing ch0's delay UP (more separation is always fine for them), so
+    # with a larger range the delay hovers at the GAP + 0.5 rounding boundary; at the clamp the solution is stable.
+    # The sign-flipped red still shows the direction comes from the gradient, not from the clamp.
     with torch.no_grad():
         net.W_in.fill_(0.6)  # one input alone: 0.6 < v_th; two coincident: 1.2 >= v_th
         net.W_out.copy_(torch.tensor([[-2.0], [2.0]]))
