@@ -133,6 +133,7 @@ def delay_eprop_grads(net, x, y):
     w_rec = net.W_rec * mask
     drive = _delayed_drive(x, net.W_in, taps)
     xp = _pad_front(x, m)
+    up = _pad_front(_gauss_deriv_series(x, net.sigma), m)
 
     v = torch.zeros(b, h, device=dev)
     z = torch.zeros(b, h, device=dev)
@@ -146,7 +147,9 @@ def delay_eprop_grads(net, x, y):
     dW_rec = torch.zeros(h, h, device=dev)
     dW_out = torch.zeros(k, h, device=dev)
     db_out = torch.zeros(k, device=dev)
-    dD = torch.zeros(h, n_in, device=dev)  # STUB: no delay eligibility yet (the pre-change learner)
+    eps_d = torch.zeros(b, h, n_in, device=dev)  # alpha-filtered dv/dD
+    ebar_d = torch.zeros(b, h, n_in, device=dev)
+    dD = torch.zeros(h, n_in, device=dev)
     loss_sum = torch.zeros((), device=dev)
     spikes = torch.zeros((), device=dev)
 
@@ -166,8 +169,11 @@ def delay_eprop_grads(net, x, y):
         eps_rec = net.alpha * eps_rec + z_prev
         ebar_in = net.kappa * ebar_in + pj.unsqueeze(2) * eps_in
         ebar_rec = net.kappa * ebar_rec + pj.unsqueeze(2) * eps_rec.unsqueeze(1)
+        eps_d = net.alpha * eps_d + net.W_in * _gather(up, taps, step, m)  # dv_j/dD_ji = W_ji u_i(t - d_ji)
+        ebar_d = net.kappa * ebar_d + pj.unsqueeze(2) * eps_d
         lsig = err @ net.W_out
         dW_in += torch.einsum("bj,bji->ji", lsig, ebar_in)
+        dD += torch.einsum("bj,bji->ji", lsig, ebar_d)
         dW_rec += torch.einsum("bj,bjk->jk", lsig, ebar_rec)
         zbar = net.kappa * zbar + z
         dW_out += torch.einsum("bk,bj->kj", err, zbar)
