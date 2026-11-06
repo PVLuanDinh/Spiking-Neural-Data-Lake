@@ -185,8 +185,17 @@ class EpropAudioNet(EpropLIFBase):
         g_in=4.0,
         g_rec=0.6,
         g_out=0.6,
+        c_reg=0.0,
+        f_target=0.0,
     ):
         super().__init__()
+        # D-304 option, OFF by default (c_reg = 0 -> the exact LIF code path, bit-identical):
+        #  * firing-rate regularization: loss += 0.5 * c_reg * B * T * sum_j (f_j - f_target)^2, f_j = the batch's
+        #    mean spike rate of unit j; its gradient is LOCAL (c_reg * (f_j - f_target) * sum_t e_ji(t)).
+        # P1 disposition: model hyperparameters like a width (section (i) above), constructor arguments, never typed
+        # into the loop; an experiment picks them in its pre-registration.
+        self.c_reg = float(c_reg)
+        self.f_target = float(f_target)
         self.channels = int(channels)
         self.num_classes = int(num_classes)
         self.hidden = int(hidden)
@@ -212,7 +221,7 @@ class EpropAudioNet(EpropLIFBase):
     #    re-run these equations in their own loop, sharing constants but not gradient logic) --
 
     def config(self):
-        return dict(
+        cfg = dict(
             channels=self.channels,
             num_classes=self.num_classes,
             hidden=self.hidden,
@@ -222,6 +231,9 @@ class EpropAudioNet(EpropLIFBase):
             damp=self.damp,
             kappa=self.kappa,
         )
+        if self.c_reg:  # default nets keep their old config dict (checkpoint format unchanged)
+            cfg.update(c_reg=self.c_reg, f_target=self.f_target)
+        return cfg
 
 
 # ----------------------------------------------------------------------------
@@ -290,6 +302,13 @@ def eprop_grads(net, x, y):
     loss_sum = torch.zeros((), device=dev)  # on-device: no per-step host sync (P5)
     spikes = torch.zeros((), device=dev)
 
+    # D-304 option; OFF (c_reg == 0) runs the exact LIF ops below, bit-identical to before.
+    reg = bool(net.c_reg)
+    if reg:
+        s_in = torch.zeros(h, n_in, device=dev)  # sum_{t,b} e_ji(t): the rate loss's local eligibility
+        s_rec = torch.zeros(h, h, device=dev)
+        zsum = torch.zeros(h, device=dev)
+
     for step in range(t):
         z_prev = z
         xt = x[:, step]
@@ -307,8 +326,14 @@ def eprop_grads(net, x, y):
         # eligibility: eps = ALPHA*eps + pre ; ebar = KAPPA*ebar + psi_post * eps  (mirrors eprop.py)
         eps_in = net.alpha * eps_in + xt
         eps_rec = net.alpha * eps_rec + z_prev
-        ebar_in = net.kappa * ebar_in + pj.unsqueeze(2) * eps_in.unsqueeze(1)  # [B, H, n_in]
-        ebar_rec = net.kappa * ebar_rec + pj.unsqueeze(2) * eps_rec.unsqueeze(1)  # [B, H, H]
+        e_in = pj.unsqueeze(2) * eps_in.unsqueeze(1)  # [B, H, n_in]
+        e_rec = pj.unsqueeze(2) * eps_rec.unsqueeze(1)  # [B, H, H]
+        ebar_in = net.kappa * ebar_in + e_in
+        ebar_rec = net.kappa * ebar_rec + e_rec
+        if reg:
+            s_in += e_in.sum(0)
+            s_rec += e_rec.sum(0)
+            zsum += z.sum(0)
 
         lsig = err @ net.W_out  # broadcast learning signal L_j(t) = [B, H]
         dW_in += torch.einsum("bj,bji->ji", lsig, ebar_in)
@@ -318,6 +343,10 @@ def eprop_grads(net, x, y):
         dW_out += torch.einsum("bk,bj->kj", err, zbar)
         db_out += err.sum(0)
 
+    if reg:  # d/dW of 0.5 * c_reg * B * T * sum_j (f_j - f_target)^2, f_j = zsum_j / (B * T): local per unit j
+        g_reg = (net.c_reg * (zsum / (b * t) - net.f_target)).unsqueeze(1)
+        dW_in = dW_in + g_reg * s_in
+        dW_rec = dW_rec + g_reg * s_rec
     dW_rec = dW_rec * mask  # no self-loop gradient
     grads = {"W_in": dW_in, "W_rec": dW_rec, "W_out": dW_out, "b_out": db_out}
     # the ONLY host-device sync in this function, and it is outside the loop.
