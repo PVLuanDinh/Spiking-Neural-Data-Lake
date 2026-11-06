@@ -97,10 +97,13 @@ def test_alif_eprop_tracks_bptt_and_adapts():
     cos = _cosine(_hidden(ge, net), _hidden(gb, net))
     assert cos > EPROP_BPTT_COSINE_FLOOR, cos  # e-prop with the adaptive eligibility term follows true ALIF BPTT
     # The Bellec eps_a term itself, isolated (as the rate-reg test isolates its term): vs the test-local rule without it,
-    # it must point TOWARD true BPTT and remove >= 5 % of the residual. Dropping eps_a gives a zero difference -> red.
+    # it must point TOWARD true BPTT and remove >= 5 % of the residual. Dropping eps_a leaves only float noise vs this
+    # rule, so the residual-ratio assert catches it (ratio ~1); the norm assert guards the exactly-zero case only.
     # Fixture = the commit-2 fixture (T 8, beta 0.5, rho 0.9), kept, not searched: over the whole probed grid
     # T {8,32,64} x beta {0.5,1,2} x rho {0.9,0.97} the term's cos ranged +0.984..+0.9997 and the residual ratio
     # 0.07..0.66; this fixture is the grid's WEAKEST cell (cos +0.985, ratio 0.660), so no cell was cherry-picked.
+    # The test-local neutered rule matched the eps_a-dropped mutant (allclose rtol 1e-5) in 16/18 cells; the 2 misses
+    # (T32 b2 r.97, T64 b2 r.9) are float-tolerance only at the largest drives, off this fixture.
     hf, hb, hn = _hidden(ge, net), _hidden(gb, net), _hidden(_eprop_alif_without_eps_a(net, x, y), net)
     assert float((hf - hn).norm()) > 0.0, "Bellec eps_a term has no effect on the e-prop gradient"
     cos_term = _cosine(hf - hn, hb - hn)
