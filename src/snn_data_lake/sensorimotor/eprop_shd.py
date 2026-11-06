@@ -185,15 +185,20 @@ class EpropAudioNet(EpropLIFBase):
         g_in=4.0,
         g_rec=0.6,
         g_out=0.6,
+        beta=0.0,
+        adapt_decay=0.95,
         c_reg=0.0,
         f_target=0.0,
     ):
         super().__init__()
-        # D-304 option, OFF by default (c_reg = 0 -> the exact LIF code path, bit-identical):
+        # D-304 options, all OFF by default (beta = 0, c_reg = 0 -> the exact LIF code path, bit-identical):
+        #  * ALIF (Bellec 2018/2020): threshold A_t = v_th * (1 + beta * a_t), a_{t+1} = adapt_decay * a_t + z_t.
         #  * firing-rate regularization: loss += 0.5 * c_reg * B * T * sum_j (f_j - f_target)^2, f_j = the batch's
         #    mean spike rate of unit j; its gradient is LOCAL (c_reg * (f_j - f_target) * sum_t e_ji(t)).
         # P1 disposition: model hyperparameters like a width (section (i) above), constructor arguments, never typed
         # into the loop; an experiment picks them in its pre-registration.
+        self.beta = float(beta)
+        self.adapt_decay = float(adapt_decay)
         self.c_reg = float(c_reg)
         self.f_target = float(f_target)
         self.channels = int(channels)
@@ -231,9 +236,44 @@ class EpropAudioNet(EpropLIFBase):
             damp=self.damp,
             kappa=self.kappa,
         )
-        if self.c_reg:  # default nets keep their old config dict (checkpoint format unchanged)
-            cfg.update(c_reg=self.c_reg, f_target=self.f_target)
+        if self.beta or self.c_reg:  # default nets keep their old config dict (checkpoint format unchanged)
+            cfg.update(beta=self.beta, adapt_decay=self.adapt_decay, c_reg=self.c_reg, f_target=self.f_target)
         return cfg
+
+    # distinct-from: plasticity/eprop_kernel.py -- EpropLIFBase.forward serves a FIXED-threshold LIF; this serves the
+    # ALIF adaptive threshold and is used ONLY when beta != 0 (beta == 0 delegates to the kernel's forward unchanged).
+    @torch.no_grad()
+    def readouts(self, x):
+        """Serve with ALIF -> (logits_sum [B,K], latent_sum [B,H], final-step logits [B,K]). Rate regularization is
+        training-only and does not enter serving. This loop always runs its own recurrence (at beta == 0 it computes
+        the plain LIF, the same ops as shd_frames.readouts); it is forward() that delegates to the kernel at beta == 0."""
+        x = self.flatten_frames(x.float())
+        b, t = x.shape[0], x.shape[1]
+        dev = x.device
+        v = torch.zeros(b, self.hidden, device=dev)
+        z = torch.zeros(b, self.hidden, device=dev)
+        a = torch.zeros(b, self.hidden, device=dev)
+        y = torch.zeros(b, self.num_classes, device=dev)
+        s_sum = torch.zeros(b, self.num_classes, device=dev)
+        latent = torch.zeros(b, self.hidden, device=dev)
+        w_rec_t = (self.W_rec * self.offdiag_mask(dev)).t()
+        w_out_t = self.W_out.t()
+        x_proj = x @ self.W_in.t()
+        for step in range(t):
+            cur = x_proj[:, step] + z @ w_rec_t
+            v = self.alpha * v - self.v_th * z + cur
+            z = (v - self.v_th * self.beta * a >= self.v_th).float()
+            a = self.adapt_decay * a + z
+            y = self.kappa * y + z @ w_out_t
+            s_sum = s_sum + (y + self.b_out)
+            latent = latent + z
+        return s_sum, latent, y + self.b_out
+
+    def forward(self, x):
+        if not self.beta:
+            return super().forward(x)  # exact LIF serving path, unchanged
+        s_sum, latent, _ = self.readouts(x)
+        return s_sum, latent
 
 
 # ----------------------------------------------------------------------------
@@ -302,8 +342,13 @@ def eprop_grads(net, x, y):
     loss_sum = torch.zeros((), device=dev)  # on-device: no per-step host sync (P5)
     spikes = torch.zeros((), device=dev)
 
-    # D-304 option; OFF (c_reg == 0) runs the exact LIF ops below, bit-identical to before.
-    reg = bool(net.c_reg)
+    # D-304 options; OFF (beta == 0, c_reg == 0) runs the exact LIF ops below, bit-identical to before.
+    alif, reg = bool(net.beta), bool(net.c_reg)
+    beff = net.v_th * net.beta  # dA/da: threshold A = v_th + beff * a
+    if alif:
+        a = torch.zeros(b, h, device=dev)  # adaptation state
+        epsa_in = torch.zeros(b, h, n_in, device=dev)  # Bellec 2020 adaptive eligibility eps_a [B, post, pre]
+        epsa_rec = torch.zeros(b, h, h, device=dev)
     if reg:
         s_in = torch.zeros(h, n_in, device=dev)  # sum_{t,b} e_ji(t): the rate loss's local eligibility
         s_rec = torch.zeros(h, h, device=dev)
@@ -314,8 +359,13 @@ def eprop_grads(net, x, y):
         xt = x[:, step]
         cur = xt @ net.W_in.t() + z_prev @ w_rec.t()
         v = net.alpha * v - net.v_th * z_prev + cur
-        z = (v >= net.v_th).float()
-        pj = net.psi(v)  # [B, H]
+        if alif:
+            vs = v - beff * a  # spike when v >= v_th + beff * a
+            z = (vs >= net.v_th).float()
+            pj = net.psi(vs)
+        else:
+            z = (v >= net.v_th).float()
+            pj = net.psi(v)  # [B, H]
         spikes = spikes + z.mean()
 
         yint = net.kappa * yint + z @ net.W_out.t()
@@ -326,8 +376,18 @@ def eprop_grads(net, x, y):
         # eligibility: eps = ALPHA*eps + pre ; ebar = KAPPA*ebar + psi_post * eps  (mirrors eprop.py)
         eps_in = net.alpha * eps_in + xt
         eps_rec = net.alpha * eps_rec + z_prev
-        e_in = pj.unsqueeze(2) * eps_in.unsqueeze(1)  # [B, H, n_in]
-        e_rec = pj.unsqueeze(2) * eps_rec.unsqueeze(1)  # [B, H, H]
+        if alif:
+            # e = psi * (eps_v - beff * eps_a);  eps_a <- psi * eps_v + (rho - psi * beff) * eps_a  (Bellec 2020, ALIF)
+            pj3 = pj.unsqueeze(2)
+            e_in = pj3 * (eps_in.unsqueeze(1) - beff * epsa_in)
+            e_rec = pj3 * (eps_rec.unsqueeze(1) - beff * epsa_rec)
+            decay = (net.adapt_decay - beff * pj).unsqueeze(2)
+            epsa_in = pj3 * eps_in.unsqueeze(1) + decay * epsa_in
+            epsa_rec = pj3 * eps_rec.unsqueeze(1) + decay * epsa_rec
+            a = net.adapt_decay * a + z
+        else:
+            e_in = pj.unsqueeze(2) * eps_in.unsqueeze(1)  # [B, H, n_in]
+            e_rec = pj.unsqueeze(2) * eps_rec.unsqueeze(1)  # [B, H, H]
         ebar_in = net.kappa * ebar_in + e_in
         ebar_rec = net.kappa * ebar_rec + e_rec
         if reg:

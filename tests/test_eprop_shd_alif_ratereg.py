@@ -55,6 +55,20 @@ def _hidden(g, net):
     return torch.cat([g["W_in"].reshape(-1), g["W_rec"][m].reshape(-1)])
 
 
+def test_alif_eprop_tracks_bptt_and_adapts():
+    x, y = _data()
+    net, net0 = _net(beta=0.5, adapt_decay=0.9), _net()
+    ge, _, rate = eprop_grads(net, x, y)
+    gb, s_ref = _bptt(net, x, y)
+    ge0, _, rate0 = eprop_grads(net0, x, y)
+    cos = _cosine(_hidden(ge, net), _hidden(gb, net))
+    assert cos > EPROP_BPTT_COSINE_FLOOR, cos  # e-prop with the adaptive eligibility term follows true ALIF BPTT
+    assert rate < rate0, (rate, rate0)  # adaptation acts: a raised threshold lowers the spike rate
+    assert not torch.equal(ge["W_in"], ge0["W_in"])  # the mechanism reaches the gradient
+    s_sum, _, _ = net.readouts(x)
+    assert torch.allclose(s_sum, s_ref, atol=1e-4)  # the scorer serves the same ALIF recurrence it trains
+
+
 def test_rate_reg_term_tracks_bptt():
     x, y = _data()
     net, net0 = _net(c_reg=50.0, f_target=0.0), _net()
