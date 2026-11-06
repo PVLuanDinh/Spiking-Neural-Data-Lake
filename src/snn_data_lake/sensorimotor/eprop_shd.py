@@ -95,6 +95,7 @@ from snn_data_lake.plasticity.eprop_kernel import (  # the ONE e-prop engine (sp
     _cosine,
     bptt_grads,
     evaluate,
+    refuse_delayed,
 )
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
@@ -185,6 +186,7 @@ class EpropAudioNet(EpropLIFBase):
         g_in=4.0,
         g_rec=0.6,
         g_out=0.6,
+        max_delay=0,
     ):
         super().__init__()
         self.channels = int(channels)
@@ -207,6 +209,20 @@ class EpropAudioNet(EpropLIFBase):
         self.W_rec = nn.Parameter(w_rec)
         self.W_out = nn.Parameter(w_out)
         self.b_out = nn.Parameter(torch.zeros(k))
+        # Learned per-connection INPUT delays (E2-PORT D-344): served only; created after the weight draws so the
+        # weights equal an undelayed net's at the same seed. D_in = 0 serves the undelayed forward exactly.
+        self.max_delay = int(max_delay)
+        if self.max_delay > 0:
+            self.D_in = nn.Parameter(torch.zeros(h, n_in))
+
+    def delay_taps(self):
+        """Served integer taps: round(D_in) clamped to [0, max_delay - 1]."""
+        return self.D_in.detach().round().clamp(0, self.max_delay - 1).long()
+
+    def input_drive(self, x):
+        if self.max_delay == 0:
+            return super().input_drive(x)
+        return _delayed_drive(x, self.W_in, self.delay_taps().to(x.device))
 
     # -- shared helpers (the ONE forward math; the three code paths -- serving, e-prop, BPTT -- each
     #    re-run these equations in their own loop, sharing constants but not gradient logic) --
@@ -221,7 +237,21 @@ class EpropAudioNet(EpropLIFBase):
             gamma=self.gamma,
             damp=self.damp,
             kappa=self.kappa,
+            **({"max_delay": self.max_delay} if self.max_delay else {}),
         )
+
+
+# distinct-from: reservoir/recurrent_pool.py -- its synapse table has a FIXED delay of 1; nothing there is learned
+# (rsnn_encoder.py serves BPTT-trained DCLS delays: P2 row E2-P2, D-345)
+def _delayed_drive(x, w, taps):
+    """sum_i W_ji x_i(t - d_ji) for all t at once: [B, T, n_in] -> [B, T, H]; x before t = 0 is 0. One matmul per
+    distinct tap value. Verbatim from claude/b2-delays-1106 eprop_shd_delays.py (dmech pin 6449739b9828), where it was
+    pinned torch.equal to the undelayed forward at D = 0 (tests/test_eprop_shd_delays.py:91)."""
+    out = torch.zeros(x.shape[0], x.shape[1], w.shape[0], device=x.device)
+    for k in taps.unique().tolist():
+        xk = x if k == 0 else F.pad(x, (0, 0, k, 0))[:, : x.shape[1]]
+        out = out + xk @ (w * (taps == k)).t()
+    return out
 
 
 # ----------------------------------------------------------------------------
@@ -266,6 +296,7 @@ def eprop_grads(net, x, y):
     is not re-derivable. On the stated fixture above the same effect measures
     207.7863456726074 -> 207.78634765625. Nothing consumes either value except a print and the
     smoke's own loss-must-fall assert, whose margin is four orders of magnitude larger."""
+    refuse_delayed(net, "eprop_grads")  # x @ W_in.t() below would silently ignore D_in (GO #8473 req. a)
     x = net.flatten_frames(x.float())  # [B, T, n_in]
     b, t = x.shape[0], x.shape[1]
     dev = x.device

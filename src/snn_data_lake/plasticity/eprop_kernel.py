@@ -149,6 +149,12 @@ class EpropLIFBase(nn.Module):
     def offdiag_mask(self, device):
         return 1.0 - torch.eye(self.hidden, device=device)
 
+    # distinct-from: reasoning/eprop.py -- its Net is a stdlib-list 2-input toy with no overridable drive and no delays
+    def input_drive(self, x):
+        """[B, T, n_in] -> [B, T, hidden] input current. EpropAudioNet overrides it to serve learned input delays;
+        the weight-gradient paths compute `x @ W_in.t()` themselves and call `refuse_delayed` first."""
+        return x @ self.W_in.t()
+
     @torch.no_grad()
     def forward(self, x):
         """Serve: x -> (logits_sum [B, num_classes], latent_sum [B, hidden]).
@@ -169,7 +175,7 @@ class EpropLIFBase(nn.Module):
         latent_sum = torch.zeros(b, self.hidden, device=dev)
         w_rec_t = (self.W_rec * self.offdiag_mask(dev)).t()
         w_out_t = self.W_out.t()
-        x_proj = x @ self.W_in.t()  # [B, T, hidden]; input drive has no recurrence
+        x_proj = self.input_drive(x)  # [B, T, hidden]; input drive has no recurrence
         # The readout `z @ W_out.t()` stays per-step: one batched matmul over all T spike vectors
         # is NOT bit-identical to the per-step ones (measured 15/45 equal at SHD width).
         for step in range(t):
@@ -190,10 +196,19 @@ class EpropEncoderBase:
         self.device = device
 
 
+# distinct-from: reasoning/eprop.py -- grad_bptt there is a stdlib toy's reference; nothing there refuses delays
+def refuse_delayed(net, what):
+    """Raise on a net that serves learned input delays: the weight-gradient paths compute `x @ W_in.t()` and would
+    silently ignore D_in. The delay trainer is not ported (E2-PORT D-344; it stays on claude/b2-delays-1106)."""
+    if getattr(net, "max_delay", 0) > 0:
+        raise ValueError(f"{what}: net has learned input delays (max_delay {net.max_delay}); no delay trainer here")
+
+
 def bptt_grads(net, x, y):
     """True reverse-mode BPTT of the SAME summed-per-timestep softmax-CE loss through a differentiable
     rebuild of the SAME unrolled net, via autograd. Returns a dict of grads for W_in, W_rec, W_out,
     b_out. Does NOT touch net.*.grad (uses torch.autograd.grad)."""
+    refuse_delayed(net, "bptt_grads")
     x = net.flatten_frames(x.float())
     b, t = x.shape[0], x.shape[1]
     dev = x.device
@@ -283,6 +298,7 @@ def _fwd_bwd(net, x, y, spike_fn):
     "no gradient" as a MEASUREMENT, not as an exception. (This reasoning is inherited verbatim from
     surrogate_snn._fwd_bwd, which is the file this control came from.)
     """
+    refuse_delayed(net, "_fwd_bwd")
     net.zero_grad(set_to_none=True)
     xf = net.flatten_frames(x.float())
     b, t = xf.shape[0], xf.shape[1]
