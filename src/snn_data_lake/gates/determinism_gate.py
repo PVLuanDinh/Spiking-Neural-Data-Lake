@@ -78,7 +78,7 @@ def _run_kernel(net, threads, frac_bits, ticks=40):
     """One bench run -> (train_bytes, final_v copy, total_spikes)."""
     import numpy as np
 
-    from snn_data_lake.reservoir.kernel_state import KernelState
+    from snn_data_lake.reservoir.kernel_state import KernelState, TickTrace
     from snn_data_lake.reservoir.kernel_tick import KernelTick, Synapses
 
     state = KernelState([("bench", net["n"])])
@@ -89,12 +89,20 @@ def _run_kernel(net, threads, frac_bits, ticks=40):
     kt = KernelTick(state, syn, decay=0.8, v_reset=0.0, refrac_ticks=2, threads=threads)
     ext = np.zeros(net["n"], dtype=np.int64)
     ext[net["drive_ix"]] = int(1.5 * (1 << frac_bits))
-    total, blobs = 0, []
-    for t in range(ticks):
-        fired = kt.tick(ext if t % 7 == 0 else None)  # periodic re-drive keeps activity alive
-        total += len(fired)
-        blobs.append(fired.tobytes())
-    return b"".join(blobs), state.arrays["v"].copy(), total
+    tr = TickTrace()  # D11's ONE recording flag; the gate keeps no train collector of its own
+    state.observer = tr
+    total = 0
+    try:
+        for t in range(ticks):
+            fired = kt.tick(ext if t % 7 == 0 else None)  # periodic re-drive keeps activity alive
+            total += len(fired)
+    finally:
+        state.observer = None
+    rows = tr.rows
+    # a lost or doubled call is a refusal, never a shorter train
+    if [i for i, _ in rows] != list(range(ticks)):
+        raise RuntimeError(f"determinism bench recorded {len(rows)} rows for {ticks} ticks")
+    return b"".join(blob for _, blob in rows), state.arrays["v"].copy(), total
 
 
 def _run_fp64_reference(net, ticks=40):
