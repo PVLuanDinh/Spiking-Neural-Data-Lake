@@ -471,10 +471,9 @@ class _Pool:
         return total / self.t_in
 
     def _tick(self, u):
-        activity = self.step(u)
-        if self.observer is not None:
-            self.observer(self, activity)
-        return activity
+        # D11: the observer call that stood here is RETIRED (P2 merge); KernelTick.tick reads the one
+        # recording flag on KernelState and KernelLsmPool._adapter keeps the (pool, activity) contract.
+        return self.step(u)
 
     def _at_boundary(self):
         self.boundary = self.params_fingerprint()
@@ -598,6 +597,7 @@ class KernelLsmPool(LsmPool):
         self._kt = None
         self._s = None
         self._signs = None  # every born unit is unsigned; join() writes each joined unit's sign
+        self._observer = None  # the pool-level (pool, activity) callback; see the observer property
         super().__init__(pre, w, config, form, w_in, **kwargs)
 
     # -- the host's tables -------------------------------------------------------------------------
@@ -622,10 +622,22 @@ class KernelLsmPool(LsmPool):
         return np.rint(drive_vector * 2**self.frac_bits).astype(np.int64)
 
     def _start(self):
+        # D11 (PREREG A3 B2): the recording flag rides every rebuilt state, like the signs below. A
+        # pool-level callback re-binds the adapter; a state-level recorder is carried unchanged (reset,
+        # join); a state-level recorder that overwrote the pool's adapter is REFUSED, never dropped.
+        kt = getattr(self, "_kt", None)  # absent on a __deepcopy__ dup until this builds it
+        old = None if kt is None else kt.state.observer
+        if self._observer is not None:
+            if old is not None and old != self._adapter:
+                raise ValueError("REFUSED: a state-level recorder overwrote the pool observer")
+            carry = self._adapter
+        else:
+            carry = None if old == self._adapter else old
         state = KernelState([("pool", self.n)])
         state.arrays["thr"][:] = self.THR
         if self._signs is not None:  # the network's write-once signs, never a carrier a reset wipes
             state.arrays["sign"][:] = self._signs
+        state.observer = carry
         self._kt = KernelTick(
             state,
             self._syn,
@@ -678,6 +690,46 @@ class KernelLsmPool(LsmPool):
         for part, members in enumerate(self._kt._members):
             self._kt._acc[part][:] = 0
             self._kt._acc[part][members] = value[members]
+
+    # -- the recording flag (D11): one install point per pool --------------------------------------
+    # distinct-from: substrate/home.py::set_append_observer -- the process-wide LAKE append observer;
+    #   this is a reservoir pool's view of the per-kernel recording flag on KernelState.
+    # distinct-from: faculties/task_set.py::step -- ticks a working-memory LIF pool; no recorder.
+    # distinct-from: engine/brain.py::_regions_for -- names the regions with live output this tick.
+    # distinct-from: instruments/carried_state_campaign.py::_pool_invariance,
+    #   instruments/carried_state_controls.py::_pool_control, instruments/carried_state_stages.py::
+    #   stage_causality -- pool REPLAY controls over recorded streams; none installs a tick hook.
+    #   All five sites read 2026-11-06.
+
+    @property
+    def observer(self):
+        """The pool-level (pool, activity) callback if set, else a state-level recorder installed on
+        the live KernelState, else None (so a carrier guard sees either kind)."""
+        if self._observer is not None:
+            return self._observer
+        kt = getattr(self, "_kt", None)
+        return None if kt is None else kt.state.observer
+
+    @observer.setter
+    def observer(self, fn):
+        kt = getattr(self, "_kt", None)
+        current = None if kt is None else kt.state.observer
+        foreign = current is not None and current != self._adapter
+        if fn is not None and foreign:
+            raise ValueError(
+                "REFUSED: one install point per pool: a state-level recorder is present"
+            )
+        self._observer = fn
+        if kt is not None and not foreign:
+            kt.state.observer = self._adapter if fn is not None else None
+
+    def _adapter(self, kt, fired):
+        """The state-level hook a pool-level callback rides: this tick's mask as the pool's float64
+        activity, `s` set first so the callback sees THIS tick's spikes (step re-sets it identically)."""
+        s = np.zeros(self.n, dtype=bool)
+        s[fired] = True
+        self._s = s
+        self._observer(self, s.astype(np.float64))
 
     def reset_carriers(self):
         if self._syn is None:
@@ -897,6 +949,11 @@ class KernelLsmPool(LsmPool):
         serialization of a kernel's runtime."""
         from snn_data_lake.gates.replay_gate import capture, restore
 
+        held = self._kt.state.observer
+        if held is not None and held != self._adapter:  # D11 A3 B2: never share or drop a recorder
+            raise ValueError(
+                "REFUSED: deepcopy of a pool with a state-level recorder; remove it or record each copy"
+            )
         dup = self.__class__.__new__(self.__class__)
         memo[id(self)] = dup
         host = ("_kt", "_syn", "_s")
@@ -1181,6 +1238,10 @@ class _FloatTwin(KernelLsmPool):
         self.v = np.where(fired, np.float32(self.V_RESET), v)
         self._s = fired
         self._kt.tick_index += 1
+        # D11: this twin re-implements the tick, so it reads the one recording flag too
+        obs = self._kt.state.observer
+        if obs is not None:
+            obs(self._kt, np.flatnonzero(fired))
         return fired.astype(np.float64)
 
 
