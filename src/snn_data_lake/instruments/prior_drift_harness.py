@@ -968,10 +968,10 @@ def edge_table(syn):
     scale = float(1 << int(syn.frac_bits))
     pre, post, qs = [], [], []
     for key in sorted(syn.bundles):
-        p, q = syn.bundles[key]
+        p = syn.bundles[key][0]
         pre.extend([key[0]] * len(p))
         post.extend(p.tolist())
-        qs.append(q)
+        qs.append(syn.delivered(key))
     flat = np.concatenate(qs).astype(np.int64) if qs else np.zeros(0, dtype=np.int64)
     return (
         np.asarray(pre, dtype=np.int64),

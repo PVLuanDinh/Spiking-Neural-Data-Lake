@@ -1501,7 +1501,8 @@ def drive_indices(kt, frac=0.01):
     nothing. What it does buy is determinism, and a richer 220-spike train for gate (f)'s
     byte-equality comparison than a ~155-spike one. See T062 3.1 and 3.5(8)."""
     deg = {}
-    for (pre, _part, _delay), (posts, _q) in kt.syn.bundles.items():
+    for (pre, _part, _delay), bundle in kt.syn.bundles.items():
+        posts = bundle[0]  # indexed, never unpacked by arity (D6 A2.c)
         deg[pre] = deg.get(pre, 0) + len(posts)
     k = max(1, int(kt.state.n_units * frac))
     return sorted(deg, key=lambda u: (-deg[u], u))[:k]

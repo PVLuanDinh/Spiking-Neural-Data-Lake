@@ -69,7 +69,7 @@ import numpy as np
 
 from snn_data_lake.growth.growable import grow_rows, grow_vector
 from snn_data_lake.reservoir.kernel_state import KernelState
-from snn_data_lake.reservoir.kernel_tick import KernelTick, Synapses
+from snn_data_lake.reservoir.kernel_tick import KernelTick, Synapses, check_acc, store_acc
 
 #: gradient_claim_gate declarations (module scope, literal, never imported). The census enumerates
 #: `_adapter` on the "adapt" learn verb in its NAME; it updates no weight and computes no gradient.
@@ -669,7 +669,7 @@ class KernelLsmPool(LsmPool):
             return {"edge_post": empty, "edge_pre": empty, "edge_q": empty}
         posts = np.concatenate([syn.bundles[key][0] for key in keys])
         pres = np.concatenate([np.full(len(syn.bundles[key][0]), key[0], np.int64) for key in keys])
-        qs = np.concatenate([syn.bundles[key][1] for key in keys])
+        qs = np.concatenate([syn.delivered(key) for key in keys])  # int64 whatever the storage
         order = np.lexsort((qs, pres, posts))
         return {"edge_post": posts[order], "edge_pre": pres[order], "edge_q": qs[order]}
 
@@ -693,14 +693,16 @@ class KernelLsmPool(LsmPool):
 
     @property
     def acc(self):
-        return np.sum(np.stack(self._kt._acc), axis=0)
+        return np.sum(np.stack(self._kt._acc), axis=0).astype(np.int64)
 
     @acc.setter
     def acc(self, value):
         value = np.asarray(value, dtype=np.int64)
         for part, members in enumerate(self._kt._members):
+            check_acc(value[members], self._kt._acc[part].dtype, "KernelLsmPool.acc setter")
+        for part, members in enumerate(self._kt._members):
             self._kt._acc[part][:] = 0
-            self._kt._acc[part][members] = value[members]
+            store_acc(self._kt._acc[part], value[members], "KernelLsmPool.acc setter", members)
 
     # -- the recording flag (D11): one install point per pool --------------------------------------
     # distinct-from: substrate/home.py::set_append_observer -- the process-wide LAKE append observer;
@@ -888,6 +890,9 @@ class KernelLsmPool(LsmPool):
             raise ValueError("REFUSED: the join makes other params than its journaled fingerprint")
         if dry:
             return staged
+        carried = [grow_vector(self._kt._acc[part].tolist(), n + 1) for part in range(self.p_parts)]
+        for acc in carried:  # D6 A6.B1: refused BEFORE any state is replaced
+            check_acc(acc, syn.acc_dtype, "KernelLsmPool join carry")
         old_kt, old_s = self._kt, self._s
         self.pre, self.w, self.n, self._signs = pre, weights, n + 1, signs
         if row is not None:
@@ -899,7 +904,7 @@ class KernelLsmPool(LsmPool):
             fresh = self._kt.state.arrays[key]
             fresh[:] = grow_vector(old.tolist(), n + 1, fill=fresh[n].item())
         for part in range(self.p_parts):
-            self._kt._acc[part][:] = grow_vector(old_kt._acc[part].tolist(), n + 1)
+            store_acc(self._kt._acc[part], carried[part], "KernelLsmPool join carry")
         self._kt.tick_index = old_kt.tick_index
         self._s = np.array(grow_vector(old_s.tolist(), n + 1, fill=False), dtype=bool)
         if self.boundary is not None:
@@ -1178,6 +1183,7 @@ def _write_live_after_boundary(pool):
     def _at_boundary(self):
         base._at_boundary(self)
         quantized = self._syn.bundles[sorted(self._syn.bundles)[0]][1]
+        assert int(quantized[0]) < np.iinfo(quantized.dtype).max  # D6 A3 n7: the fault never wraps
         quantized[0] = quantized[0] + 1
 
     return _fault(pool, "write_live_after_boundary", _at_boundary=_at_boundary)
