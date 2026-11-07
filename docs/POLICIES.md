@@ -43,6 +43,7 @@ compressed clause.
 | **P7 any dependency that helps** | **BUILT AND ASSERTING** — `tools/dependency_ledger.py --assert` and `--self-check` (lint CI job) | yes (the judgement half; see P7 guard (b)) |
 | **P8 invent the method** | **BUILT AND ASSERTING** — `tools/red_reachability.py --assert` (lint CI job); the null-scale amendment (2026-10-23): `gates/null_scale_gate.py` (`--assert` + `--self-check`, lint CI job) | yes (whether a criterion measures the RIGHT thing; whether a STRUCTURAL null's argument holds and the named scaling axis is the right one) |
 | e-prop not backprop | **PARTIALLY — TWO gates: `gates/eprop_transport_gate.py`** (CORE) asserts no GOVERNED module reads a weight transposed into a weight update, and reports the ungoverned tier without asserting on it — it is NOT a `.backward()` tripwire, and `mlp_q`'s single-row-indexing spelling evades both its rules, printed on every run; **and `gates/gradient_claim_gate.py`** (scope/census) asserts every governed learning rule is classified as owing a cosine or not, ratcheting MISSING_DECLARATION and UNDETERMINABLE, plus the ALL-scope PHANTOM_DECLARATION bound (`--assert` + `--self-check`, lint CI job) | yes (everything the static rule cannot reach: whether a second matrix is transported or independently maintained is semantic, and the cosine bar itself) |
+| *(cross-cutting, owner 2026-11-07, D-434)* push per part (provisional) | — | yes: items (1)-(5) of the per-part push amendment in the cross-cutting invariants; the change-scoped selector is UNBUILT (its gate spec is in that amendment), so item (3)'s selection is made by hand |
 | *(not a policy — the safety envelope's own gate)* ONE envelope definition, five brainstem files | `gates/safety_envelope.py` (bare = assert, in run_selfchecks; envelope EDITS stay approval-gated) | — |
 | *(not a policy — repo hygiene)* standing docs keep their word ceilings | `gates/doc_budget_gate.py` (bare = assert, in run_selfchecks) | — |
 | *(not a policy — repo hygiene)* outside data passes license + injection gates before the brain keeps it | `sensorimotor/ingest_guard.py` (bare = assert, in run_selfchecks) | — |
@@ -1296,6 +1297,34 @@ The counted landing output is in `docs/POLICIES_EVIDENCE.md`.
   diff or a map not measured on this code, runs every other stage in full, and runs pytest only on the files
   the map shows reading the changed docs. Every full battery rebuilds the map. The gate and its count:
   `specs/022-unified-brain-arc/evidence/docs-only-battery.md`.
+  **AMENDED 2026-11-07, owner: PUSH PER PART, NOT PER ARC — PROVISIONAL** (D-434), verbatim: "push build upon
+  positive testing and integration of parts to the main build to avoid long wait time for batteries".
+  Incident: in ARC6 and ARC7 every row waited hours for one arc battery before anything reached `main`; ARC7
+  composed and gated ROUTES, D7 c1 and D9 by 2026-11-07 16:15 with nothing pushed since 847706a7.
+  It narrows the 2026-09-02 per-arc rule above: a PART (one composed row, or a stack of rows composed together
+  onto the integration branch) may push to `main` on its own, without waiting for the arc's full battery,
+  when ALL of the following hold on the exact head to be pushed:
+  (1) its compose gate is GREEN on a detached worktree of that head, with the log sha cited;
+  (2) the row's code AGREE(s) and the enforcer's AGREE on that gate log are on the board, cited;
+  (3) a CHANGE-SCOPED shard run is green with skips reported: every test file whose static import closure
+      reaches a file changed by the diff against `origin/main`, plus the rows' own test files, run in full. The
+      selection is posted with its DERIVATION (the changed-file list, each selected file and the changed module
+      its closure hits) and a KNOWN POSITIVE (a test that imports a changed module directly is selected);
+  (4) `policy_manifest --certify` writes the execution record for that head, `--assert` accepts it on that
+      head, and that record is the part's last commit, pushed with it (the 2026-09-02 record rule is unchanged);
+  (5) after the push, `origin/main` is read back by `git fetch` + `git rev-parse origin/main` and must equal
+      the pushed head, with a negative control (the pre-push origin sha is shown NOT equal to it).
+  **PROVISIONAL until the change-scoped selector is built, reviewed and counted** (gate-before-rule: its own
+  reds, a planted changed file whose readers it must find and a planted unrelated file it must not select,
+  and its selection count, are recorded before this paragraph stops being provisional). Its start is the
+  docs-only battery's runtime reader map (amendment above), extended from `*.md` to source files. Until it
+  exists, (3)'s selection is made by hand and says so; a selection nobody can show is complete does not push.
+  What it does NOT relax: one change per commit; a bad push is undone by a new revert commit, never a
+  force-push; the push go stays the owner's (per push or as a standing go given by the owner in words); lane
+  branches are never pushed, only the integration head; the panel before the arc's close; the arc-end full
+  shard coverage and closing record (D-348); the safety envelope. Disclosed: this rule trades whole-battery
+  coverage per push for earlier integration; a regression outside the changed files' static readers is caught
+  only by the next full coverage run.
 - **A `file.py:NNN` citation is a claim, and it is the least durable claim this project makes.** The
   docs-wide audit that measured it (thousands resolved; the worst misses in this file's own most
   safety-relevant paragraphs; a file whose line numbers moved *between two reads minutes apart*) is
