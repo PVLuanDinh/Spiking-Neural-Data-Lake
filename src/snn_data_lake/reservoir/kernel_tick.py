@@ -110,12 +110,62 @@ IMBALANCE_PROVENANCE = (
 #   posts/qweights inside one kernel.
 # distinct-from: growth/ng_snn.py::decide -- the ONE argmax decision rule over an NG-SNN rate
 #   matrix; a readout, not a delivery table. All five sites read 2026-09-08.
-def compile_bundles(pre, post, weight, delay, n_units, p_parts, frac_bits, max_delay=None):
+_INT32_MAX = (1 << 31) - 1
+
+
+# distinct-from: instruments/g5_part_d_cells.py::_same_rows -- compares probe text/label rows
+#   across modes; distinct-from: instruments/carried_state_campaign.py::check_shuffle_transform --
+#   validates a block shuffle of an event stream; distinct-from: faculties/access_consciousness.py::
+#   _post -- a self-check bus submit site; distinct-from: instruments/pool_selection.py::
+#   mechanism_checks -- R-b0..R-b5 candidate checks; distinct-from: faculties/
+#   evidence_accumulation.py::record_charge -- an A/B attribution writer. None range-checks an
+#   integer accumulator write. All five read 2026-11-07.
+class AccRangeRefused(ValueError):
+    """A carried accumulator value does not fit the kernel's DERIVED accumulator dtype (D6 A6.B1).
+    Raised instead of numpy's silent int64 -> int32 wrap; nothing is clipped."""
+
+
+def check_acc(values, dtype, site):
+    """The range rule for every CARRIED write into a kernel accumulator (D6 A6.B1): the int64
+    `values` must fit `dtype` exactly, else AccRangeRefused naming the site. Returns the int64 copy."""
+    import numpy as np
+
+    v = np.asarray(values, dtype=np.int64)
+    info = np.iinfo(dtype)
+    if v.size and (int(v.min()) < info.min or int(v.max()) > info.max):
+        raise AccRangeRefused(
+            f"{site}: accumulator value max |{int(np.abs(v).max())}| outside the derived "
+            f"{np.dtype(dtype).name} range [{info.min}, {info.max}] -- refused, never wrapped"
+        )
+    return v
+
+
+def store_acc(dst, values, site, index=None):
+    """THE one write path for a carried accumulator (D6 A6.B1): the setter, the join carry and the
+    replay restore all come here. Range-checked against `dst`'s own dtype, then assigned."""
+    v = check_acc(values, dst.dtype, site)
+    if index is None:
+        dst[:] = v
+    else:
+        dst[index] = v
+
+
+def compile_bundles(
+    pre, post, weight, delay, n_units, p_parts, frac_bits, max_delay=None, acc_mult=1
+):
     """THE ONE BUNDLE COMPILER (specs/022 T066, P2). Factored out of `Synapses.__init__` so the
     constructor and the pager's per-block page-in share one compiler rather than two that drift:
     a block compiled on page-in must produce bundles byte-identical to the ones the whole-table
     constructor would have produced, or a paged run could not be byte-identical to a resident
-    twin. Returns `(bundles, by_pre)`; the caller owns where they land.
+    twin. Returns `(bundles, by_pre, acc_dtype)`; the caller owns where they land.
+
+    D6 (PREREG A5.N1, rung 1): the STORAGE dtype of q and the ACCUMULATOR dtype are DERIVED from
+    the table's own data, like `max_delay`. q is the unchanged int64 lattice value W stored in the
+    narrowest of int16/int32/int64 that holds max |W|, so delivered values are byte-identical to
+    the int64 table at every width. The accumulator is int32 iff `acc_mult` x max_u S_u fits
+    int32, S_u being post u's worst one-slot sum of |W| over ALL its in-edges (duplicates counted,
+    summed in int64); else int64. `acc_mult` is the table's worst-case multiplier (1 here; D5's
+    trace term makes it 2, A2.b). Nothing is refused or clipped by either derivation.
 
     Every refusal lives here, so it binds the per-block compile too: parallel arrays, an endpoint
     outside [0, n_units), a delay below 1 (it would deliver inside its own propagate phase), and a
@@ -144,6 +194,13 @@ def compile_bundles(pre, post, weight, delay, n_units, p_parts, frac_bits, max_d
     if len(delay) and delay.max() > md:
         raise ValueError("a delay exceeds max_delay")
     q = np.rint(weight * (1 << int(frac_bits))).astype(np.int64)
+    w_max = int(np.abs(q).max()) if len(q) else 0
+    store = next(t for t in (np.int16, np.int32, np.int64) if w_max <= np.iinfo(t).max)
+    s_u = np.zeros(int(n_units), dtype=np.int64)
+    np.add.at(s_u, post, np.abs(q))
+    s_max = int(s_u.max()) if len(s_u) else 0
+    acc_dtype = np.int32 if int(acc_mult) * s_max <= _INT32_MAX else np.int64
+    q = q.astype(store)
     part = post % int(p_parts)
     #: (pre, partition, delay) -> (post_idx array, qweight array)
     bundles: dict[tuple[int, int, int], tuple] = {}
@@ -160,7 +217,7 @@ def compile_bundles(pre, post, weight, delay, n_units, p_parts, frac_bits, max_d
     by_pre: dict[int, list[tuple[int, int, tuple]]] = {}
     for k in bundles:
         by_pre.setdefault(k[0], []).append((k[1], k[2], k))
-    return bundles, by_pre
+    return bundles, by_pre, acc_dtype
 
 
 class Synapses:
@@ -168,8 +225,9 @@ class Synapses:
 
     A bundle is the unit of routing: when `pre` fires, one (partition, delay) bundle reference
     lands in the target partition's ring -- delivery then walks the bundle's posts/weights with
-    integer adds. Weights are quantized ONCE at `frac_bits` (fixed-point int64), so every later
-    accumulation is exact integer arithmetic. The compile itself is `compile_bundles` above --
+    integer adds. Weights are quantized ONCE at `frac_bits` (the int64 fixed-point lattice, stored
+    in the narrowest dtype that holds it, D6), so every later accumulation is exact integer
+    arithmetic; `delivered(key)` is the int64 value read and `acc_dtype` the derived accumulator. The compile itself is `compile_bundles` above --
     ONE compiler, this constructor and the pager's page-in being its two callers."""
 
     def __init__(self, pre, post, weight, delay, n_units, p_parts, frac_bits, max_delay=None):
@@ -178,9 +236,23 @@ class Synapses:
         d = np.asarray(delay, dtype=np.int64)
         self.n_units, self.p_parts, self.frac_bits = int(n_units), int(p_parts), int(frac_bits)
         self.max_delay = int(max_delay if max_delay is not None else (d.max() if len(d) else 1))
-        self.bundles, self.by_pre = compile_bundles(
+        self.bundles, self.by_pre, self.acc_dtype = compile_bundles(
             pre, post, weight, delay, self.n_units, self.p_parts, self.frac_bits, self.max_delay
         )
+
+    # distinct-from: gates/move_gate.py::_load_rust_facts -- loads a Rust facts reader by file;
+    #   distinct-from: sensorimotor/organoid_ingest.py::read_positions -- an HDF5 units-table
+    #   column read; distinct-from: gates/amdahl_gate.py::red_repeatability_broken_arm -- a padded
+    #   timing red; distinct-from: gates/native_dormancy.py::_is_test -- a test-file classifier;
+    #   distinct-from: readout/predictive_coding.py::_lif -- an ON/OFF LIF step. None reads a
+    #   compiled bundle's weights. All five read 2026-11-07.
+    def delivered(self, key):
+        """THE one value read of a bundle (D6 A2.c): its F-lattice weights as int64, in the
+        bundle's post order, whatever the table's derived storage dtype. Every reader of weight
+        VALUES goes through here."""
+        import numpy as np
+
+        return self.bundles[key][1].astype(np.int64)
 
     @classmethod
     def empty(cls, n_units, p_parts, frac_bits, max_delay):
@@ -319,8 +391,9 @@ class KernelTick:
         self._members = [idx[idx % self.p_parts == p] for p in range(self.p_parts)]
         #: per-partition delay rings: ring[p][slot] = list of bundle keys due that slot
         self._rings = [[[] for _ in range(synapses.max_delay + 1)] for _ in range(self.p_parts)]
-        #: per-partition INTEGER accumulators over the full index space (owner-written only)
-        self._acc = [np.zeros(n, dtype=np.int64) for _ in range(self.p_parts)]
+        #: per-partition INTEGER accumulators over the full index space (owner-written only); the
+        #: dtype is the table's DERIVED one (int32 unless its one-slot bound needs int64, D6 A5.N1)
+        self._acc = [np.zeros(n, dtype=synapses.acc_dtype) for _ in range(self.p_parts)]
         self._np = np
 
     # distinct-from: gates/replay_gate.py -- restore is the CONSUMER that compares this value.
@@ -406,14 +479,14 @@ class KernelTick:
         if len(slot) == 1:
             posts, q = self.syn.bundles[slot[0]]
         elif slot:
-            # one scatter-add for the whole slot, not one per bundle: the sums are int64, so
-            # they are exact and independent of the order the bundles are applied in
+            # one scatter-add for the whole slot, not one per bundle: the sums are integer and
+            # bounded by the table's derived acc dtype, so exact and order-independent
             bundles = [self.syn.bundles[key] for key in slot]
             posts = np.concatenate([b[0] for b in bundles])
             q = np.concatenate([b[1] for b in bundles])
         else:
             return
-        np.add.at(acc, posts, q)
+        np.add.at(acc, posts, q.astype(acc.dtype))
         slot.clear()
 
     def tick(self, ext_q=None):

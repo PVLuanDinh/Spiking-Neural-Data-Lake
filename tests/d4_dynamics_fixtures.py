@@ -212,7 +212,7 @@ def end_state_sha(kt):
     for f in sorted(kt.state.arrays):
         h.update(f.encode() + b"\0" + kt.state.arrays[f].tobytes())
     for acc in kt._acc:
-        h.update(acc.tobytes())
+        h.update(acc.astype(np.int64).tobytes())  # D6: values, not the derived storage dtype
     h.update(json.dumps([[list(map(list, s)) for s in r] for r in kt._rings]).encode())
     h.update(str(int(kt.tick_index)).encode())
     return h.hexdigest()

@@ -74,7 +74,8 @@ def capture(kt, rng_streams):
 
     rings = [[[list(key) for key in slot] for slot in part_rings] for part_rings in kt._rings]
     buf = io.BytesIO()
-    arrays = {f"acc_{p}": kt._acc[p] for p in range(kt.p_parts)}
+    # int64 whatever the kernel's derived acc dtype (D6 A5): snapshot bytes stay one format
+    arrays = {f"acc_{p}": kt._acc[p].astype(np.int64) for p in range(kt.p_parts)}
     # D4 (PREREG A2.N-5): the plug-in's BEHAVIOUR fingerprint is a TOP-LEVEL optional key, written
     # only when it is not the canonical LIF one, so a LIF kernel's snapshot gains no member.
     if kt.model_fp != lif_fingerprint():
@@ -117,7 +118,12 @@ def restore(blob, kt):
     import numpy as np
 
     from snn_data_lake.reservoir.kernel_state import KernelState
-    from snn_data_lake.reservoir.kernel_tick import lif_fingerprint
+    from snn_data_lake.reservoir.kernel_tick import (
+        AccRangeRefused,
+        check_acc,
+        lif_fingerprint,
+        store_acc,
+    )
 
     try:
         with np.load(io.BytesIO(blob), allow_pickle=False) as z:
@@ -165,6 +171,11 @@ def restore(blob, kt):
             f"{kt.model_fp} -- the same state under a different integrate/fire/reset is a "
             "different brain (D4 A1.B5: a same-name plug-in with another reset is caught here)"
         )
+    for p in range(kt.p_parts):  # D6 A6.B2: against the RESTORING kernel's dtype, before any write
+        try:
+            check_acc(acc[p], kt._acc[p].dtype, "replay_gate restore")
+        except AccRangeRefused as exc:
+            raise SnapshotRefused(str(exc)) from exc
     state = KernelState.from_blob(state_blob)
     if state is None:
         raise SnapshotRefused("embedded KernelState frame refused (see kernel_state)")
@@ -172,7 +183,7 @@ def restore(blob, kt):
         kt.state.arrays[field][:] = arr
     kt.tick_index = tick_index
     for p in range(kt.p_parts):
-        kt._acc[p][:] = acc[p]
+        store_acc(kt._acc[p], acc[p], "replay_gate restore")
         for slot_ix, slot in enumerate(rings[p]):
             kt._rings[p][slot_ix] = [tuple(key) for key in slot]
 

@@ -1005,8 +1005,8 @@ def test_kernel_state_and_tick_cannot_be_deep_copied_so_the_pool_rebuilds_its_co
     assert twin._kt is not pool._kt and twin._syn is not pool._syn and twin._kt.syn is twin._syn
     for name, array in pool._kt.state.arrays.items():
         assert not np.shares_memory(twin._kt.state.arrays[name], array), name
-    for key, (posts, qs) in pool._syn.bundles.items():
-        t_posts, t_qs = twin._syn.bundles[key]
+    for key, bundle in pool._syn.bundles.items():  # indexed, never unpacked by arity (D6 A2.c)
+        posts, qs, t_posts, t_qs = bundle[0], bundle[1], *twin._syn.bundles[key][:2]
         assert not np.shares_memory(posts, t_posts) and not np.shares_memory(qs, t_qs)
     # writes to the copy's live bundle, membranes and charge leave the original untouched
     before = pool.fingerprint()
@@ -1247,11 +1247,11 @@ def test_the_hosted_freeze_is_re_based_on_the_live_bundles_and_fails_on_that_for
     pool = rp._write_live_after_boundary(
         rp.make_pool("lsm", WITNESS, rp.DEV_SEED, "carried", window=4)
     )
-    before = {key: q.copy() for key, (_, q) in pool._syn.bundles.items()}
+    before = {key: b[1].copy() for key, b in pool._syn.bundles.items()}
     stored = rp._crc_arrays(pool.params())  # the stored (pre, w) alone
     for x in rp.cycled_fixture(4):
         pool.percept(x)
-    moved = [key for key, (_, q) in pool._syn.bundles.items() if not np.array_equal(q, before[key])]
+    moved = [k for k, b in pool._syn.bundles.items() if not np.array_equal(b[1], before[k])]
     assert len(moved) == 1 and rp._crc_arrays(pool.params()) == stored  # w untouched ...
     assert pool.frozen() is False  # ... and only the live edges' chain in params_fingerprint saw it
     delta = pool._syn.bundles[moved[0]][1] - before[moved[0]]
