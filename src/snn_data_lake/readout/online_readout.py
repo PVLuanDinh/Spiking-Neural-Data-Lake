@@ -57,7 +57,8 @@ GRADIENT_CLAIM = {
         "single-sample update of the grown readout's OWN output synapses from the unit rates and the "
         "category that followed (laminar's L5 delta rule ported onto NGSNN.beta). The error is the output "
         "layer's own; nothing is transposed, no hidden error is formed. A LOCAL rule owes no gradient cosine "
-        "(POLICIES e-prop SCOPE)",
+        "(POLICIES e-prop SCOPE). D8: with k voting heads the same rule runs per head on the head's own "
+        "fan-in, its error formed from the head's own softmax; no error crosses a head",
     ),
 }
 
@@ -102,12 +103,20 @@ class OnlineReadout:
                 self.widen(model, cat + 1)
                 self.widened += 1
                 beta = model.beta
-            lr = self.sign * self.mu / (float(s @ s) + 1.0)
-            p = torch.softmax(s @ beta, dim=0)
-            p[cat] -= 1.0
-            dbeta = -lr * torch.outer(s, p)
-            beta += dbeta
-            d = float(dbeta.abs().sum())
+            # D8: the rule runs PER HEAD on the head's own fan-in (k = model.vote_k; k=1 is the one
+            # head over every unit, the incumbent step exactly). The error is formed inside the head
+            # from its own softmax; nothing crosses heads, remainder units (no synapses) never move.
+            from snn_data_lake.growth.ng_snn import NGSNN
+
+            d = 0.0
+            for sl in NGSNN.head_slices(int(beta.shape[0]), int(getattr(model, "vote_k", 1))):
+                sh = s[sl]
+                lr = self.sign * self.mu / (float(sh @ sh) + 1.0)
+                p = torch.softmax(sh @ beta[sl], dim=0)
+                p[cat] -= 1.0
+                dbeta = -lr * torch.outer(sh, p)
+                beta[sl] += dbeta
+                d += float(dbeta.abs().sum())
         if d > 0.0:
             self.steps += 1
         return d

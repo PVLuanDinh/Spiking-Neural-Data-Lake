@@ -61,7 +61,10 @@ GRADIENT_CLAIM = {
         "nothing for the cosine clause to measure. It IS NON-LOCAL, and that same adjudication says "
         "the policy should record this DISTINCTLY rather than lumping it in -- 'non-local' and "
         "'backprop' are different claims and only the second is forbidden. LOCAL would be the "
-        "lumping-in it warns against; this value exists so the distinction survives in the census",
+        "lumping-in it warns against; this value exists so the distinction survives in the census. "
+        "D8 (k voting heads): the shipped readout is the same closed-form solve applied PER HEAD on "
+        "its own disjoint unit block (k smaller solves in place of one); the locality status is "
+        "unchanged",
     ),
     "refit_holdout": (
         "NOT_A_RULE",
@@ -278,6 +281,10 @@ class NGSNN:
         self.W = None  # (L, d_in) grown hidden input weights
         self.b = None  # (L,)      grown hidden biases
         self.beta = None  # (L, m)    analytical output weights
+        # D8: the readout's k voting heads. Unit i belongs to head i % k (admission order) for the
+        # first k*floor(L/k) units; the L mod k remainder carries no synapses. k is DERIVED at every
+        # fit (`_select_vote_k`); 1 is one head over every unit -- the same code path, a value.
+        self.vote_k = 1
         self.d_in = None
         self.m = None
         # `decide`'s no-evidence answer: the training-majority class, recorded at fit. None until a
@@ -333,6 +340,95 @@ class NGSNN:
         A = S.t() @ S + torch.diag(gamma)  # (L, L)
         return torch.linalg.solve(A, S.t() @ Y)  # (L, m) closed form (Eq. 12)
 
+    # ---- D8: k voting heads over the grown units (PREREG lanes/tickets/DESIGN-ROWS-1106/D8) --------
+    # distinct-from: gates/unit_label_gate.py::require_admissible -- label admission tickets.
+    #   distinct-from: readout/interaction_learning.py::learn_turn -- chat-turn persistence.
+    #   distinct-from: readout/growable_readout.py::_restore_adam -- optimizer-state reseed.
+    #   distinct-from: growth/placement.py::_place_grn -- unit positions. distinct-from:
+    #   instruments/sleep_pruner_census.py::_ey_sabotage -- a pruning control. All five read
+    #   2026-11-07; none partitions a readout's units into voting heads. The readout-shaped
+    #   neighbour, readout/snn_moe_classifier.py (routed experts over raw inputs), is argued in the
+    #   PREREG (A1 B1, A2 C2, A3 C1) as a different job.
+    @staticmethod
+    def heads(L, k):
+        """(L,) head of every unit: i % k for the first k*floor(L/k) units (by admission order, no
+        rng), -1 for the L mod k remainder, which carries no synapses. k=1: every unit in head 0."""
+        L, k = int(L), max(1, int(k))
+        head = torch.arange(L) % k
+        head[k * (L // k) :] = -1
+        return head
+
+    @staticmethod
+    def head_slices(L, k):
+        """`heads` as one strided slice per head (views, never copies). At k=1 the one slice is
+        0:L:1, a view carrying the full matrix's own strides."""
+        L, k = int(L), max(1, int(k))
+        Lk = k * (L // k)
+        return [slice(h, Lk, k) for h in range(k)]
+
+    def _solve_heads(self, S, Y, k):
+        """The shipped readout at k heads: `_solve_beta` per head on its own block S[:, U_h] (k smaller
+        solves in place of one); remainder rows stay zero. One head spanning every unit IS the joint
+        solve, returned as solved (no scatter into a fresh tensor, so its layout is the incumbent's)."""
+        L = int(S.shape[1])
+        sls = self.head_slices(L, k)
+        if len(sls) == 1 and sls[0].stop == L:
+            return self._solve_beta(S[:, sls[0]], Y)
+        beta = torch.zeros(L, int(Y.shape[1]), dtype=S.dtype, device=S.device)
+        for sl in sls:
+            beta[sl] = self._solve_beta(S[:, sl], Y)
+        return beta
+
+    def _select_vote_k(self, S_tr, Y_tr, S_val, y_val):
+        """k* (PREREG section 2 as amended by A1 B3), chosen on rows no selection solve has fit.
+
+        For each k in 2..floor(L/2) (the 2-units-per-head floor, CHOSEN): vote = per-head solves on S_tr,
+        k1 = ONE joint solve on the same k*floor(L/k) units. On S_val, the paired gain
+        G(k) = mean_h [acc_vote(block U_h lesioned) - acc_k1(block U_h lesioned)]; the vote's lesion
+        removes head h's cells, k1's zeroes the same synapses beta[U_h, :]. Adopted iff G > 1 paired SE
+        (sd of the per-row difference / sqrt(n)) AND intact vote >= intact k1 - 1 binomial SE of k1.
+        k* = argmax G over the adopted (ties -> the smaller k), else 1 (the default, G = 0). L < 4 -> 1.
+        The per-k record is `vote_k_trace_`. Deterministic, no rng."""
+        L, n = int(S_tr.shape[1]), int(S_val.shape[0])
+        trace = {}
+        self.vote_k_trace_ = trace
+        if L < 4 or n < 2:
+            return 1
+        y_val = y_val.to(S_val.device)
+        m = int(Y_tr.shape[1])
+        for k in range(2, L // 2 + 1):
+            Lk = k * (L // k)
+            vote = self._solve_heads(S_tr, Y_tr, k)
+            k1 = self._solve_beta(S_tr[:, :Lk], Y_tr)
+            S_k1 = S_val[:, :Lk]
+            cv0 = (self.decide(S_val, vote, k=k) == y_val).float()
+            ck0 = (self.decide(S_k1, k1, k=1) == y_val).float()
+            diff = torch.zeros(n, device=S_val.device)
+            for h, sl in enumerate(self.head_slices(L, k)):
+                removed = torch.zeros(k, m, dtype=torch.bool, device=S_val.device)
+                removed[h] = True
+                cv = (self.decide(S_val, vote, k=k, removed=removed) == y_val).float()
+                k1_les = k1.clone()
+                k1_les[sl] = 0.0
+                ck = (self.decide(S_k1, k1_les, k=1) == y_val).float()
+                diff = diff + (cv - ck)
+            diff = diff / k
+            G = float(diff.mean())
+            se = float(diff.std(unbiased=True)) / n**0.5
+            a_v, a_k = float(cv0.mean()), float(ck0.mean())
+            se_k1 = (a_k * (1.0 - a_k) / n) ** 0.5
+            trace[k] = {
+                "G": G,
+                "se": se,
+                "intact_vote": a_v,
+                "intact_k1": a_k,
+                "adopt": bool(G > se and a_v >= a_k - se_k1),
+            }
+        adopted = [kk for kk, r in trace.items() if r["adopt"]]
+        if not adopted:
+            return 1
+        return max(adopted, key=lambda kk: (trace[kk]["G"], -kk))
+
     def _eta(self, L):
         """Non-negative decreasing sequence eta_L <= 1-r, ->0 (paper leaves the form open); (1-r)/(L+1)."""
         return (1.0 - self.r) / (L + 1)
@@ -386,7 +482,13 @@ class NGSNN:
         self.last_keep = list(keep)
         self.W = self.W[keep]
         self.b = self.b[keep]
-        self.beta = self._solve_beta(S[tr_idx][:, keep], Y[tr_idx])  # re-solve: beta must match W
+        # D8 (A1 "Order vs D7/D9"): heads are a pure function of admission order, recomputed here at the
+        # new L. A k the survivors can no longer hold (L < 2k) falls back to 1 rather than to an
+        # underived smaller k; the next fit re-derives it. The prune's own criterion stays the joint one.
+        if self.vote_k > 1 and len(keep) < 2 * self.vote_k:
+            self.vote_k = 1
+        # re-solve: beta must match W
+        self.beta = self._solve_heads(S[tr_idx][:, keep], Y[tr_idx], self.vote_k)
         return res.n_drop
 
     def fit(self, X, y, delta=1, score_subsample=None, init_W=None, init_b=None):
@@ -584,7 +686,18 @@ class NGSNN:
         if n_val:
             if 0 < best_L < W.shape[0]:
                 W, b, S = W[:best_L], b[:best_L], S[:, :best_L]
-            beta = self._solve_beta(S, Y)
+        # D8 (A1 B3): k is chosen BEFORE the shipped solve, on rows no selection solve fits -- the
+        # withheld val_idx rows when capacity is derived, else an inner marginal split made only for k.
+        yd = y.to(self.device)
+        if n_val:
+            k_tr, k_va = tr_idx, val_idx
+        else:
+            itr, iva = marginal_holdout(_yl, max(8, int(0.2 * N)))
+            k_tr = torch.tensor(itr, dtype=torch.long, device=self.device)
+            k_va = torch.tensor(iva, dtype=torch.long, device=self.device)
+        self.vote_k = int(self._select_vote_k(S[k_tr], Y[k_tr], S[k_va], yd[k_va]))
+        # the SHIPPED readout: per head on every row (k=1: the one joint solve, as before)
+        beta = self._solve_heads(S, Y, self.vote_k)
 
         self.W, self.b, self.beta = W, b, beta
         return self
@@ -599,9 +712,42 @@ class NGSNN:
     #   All five read 2026-09-07; none decides a class over an NG-SNN rate matrix. This method
     #   CONSOLIDATES the two sites that did: this one and the inline argmax in
     #   growth/neurogenesis_engine.py::_refit's closed-gate branch, which now calls it.
-    def decide(self, S, beta=None):
-        """THE ONE decision rule over a rate matrix S (N, L): argmax of S @ beta (o_out, Eq. 13),
-        EXCEPT that a row carrying no evidence answers the training-majority class.
+    # distinct-from: readout/snn_moe_classifier.py::route -- top-k ROUTING with a softmax gate over
+    #   experts that each see ALL inputs; no routing here, every head votes on its own disjoint block.
+    #   distinct-from: growth/candidate_lifecycle.py::heldout_prune -- a prune criterion, no decision.
+    #   distinct-from: substrate/lake_working_memory.py::reopen, instruments/report_order_probe.py::
+    #   t081_constructed_read, instruments/prior_drift_harness.py::band_pair_weight_share -- a WM
+    #   replay, a probe read, a weight-share statistic. All five read 2026-11-07.
+    def scores(self, S, beta=None, k=None, removed=None):
+        """The soft vote (D8 PREREG section 2): score_c = sum_h softmax_c(S[:, U_h] @ beta[U_h]) over
+        the k heads (k defaults to `vote_k`). A head whose units are all silent on a row contributes
+        nothing to it. `removed` (k, m) bool: lesioned cells, REMOVED (logit -inf inside their own
+        head's softmax, A1); a head with every cell removed contributes nothing (no 0/0)."""
+        b = self.beta if beta is None else beta
+        k = self.vote_k if k is None else int(k)
+        out = torch.zeros(int(S.shape[0]), int(b.shape[1]), dtype=b.dtype, device=S.device)
+        for h, sl in enumerate(self.head_slices(int(b.shape[0]), k)):
+            Sh = S[:, sl]
+            z = Sh @ b[sl]
+            if removed is not None:
+                gone = removed[h].to(z.device)
+                if bool(gone.all()):
+                    continue
+                z = z.masked_fill(gone, float("-inf"))
+            p = torch.softmax(z, dim=1)
+            fired = Sh.abs().sum(dim=1, keepdim=True) != 0
+            out = out + torch.where(fired, p, torch.zeros_like(p))
+        return out
+
+    def _decide_with(self, S, beta, k, removed=None):
+        """`decide` at an explicit k (and lesion mask) -- the instrument's entry, the SAME rule."""
+        return self.decide(S, beta, k=k, removed=removed)
+
+    def decide(self, S, beta=None, k=None, removed=None):
+        """THE ONE decision rule over a rate matrix S (N, L): argmax of the soft vote `scores` over the
+        k = `vote_k` heads (D8; at k=1 the one head's softmax of S @ beta, whose argmax is that of
+        S @ beta, o_out Eq. 13), EXCEPT that a row carrying no evidence answers the training-majority
+        class. "No evidence" is read on the units that carry synapses (all of them at k=1).
 
         WHY THE EXCEPTION EXISTS (2026-09-07, opened by SC-012a's panel; the record is
         specs/022-unified-brain-arc/evidence/scoring-path-abstention.md). `_rates` returns cnt / T
@@ -624,11 +770,12 @@ class NGSNN:
         argmax, because an instrument fix that moves a prediction it was not built to change is a
         second defect wearing a repair's clothes."""
         b = self.beta if beta is None else beta
-        pred = (S @ b).argmax(dim=1)
+        k = self.vote_k if k is None else int(k)
+        pred = self.scores(S, b, k, removed).argmax(dim=1)
         # "no evidence" is read on the RATE row, not on the score: a zero SCORE can also arise from
         # a row that fired into a zero beta column, and that IS an answer the readout made --
         # overriding it would be this fix reaching past its own defect.
-        silent = S.abs().sum(dim=1) == 0
+        silent = S[:, : k * (int(b.shape[0]) // k)].abs().sum(dim=1) == 0
         n_silent = int(silent.sum().item())
         # COUNT WHAT WAS ANSWERED FROM THE PRIOR, not what was silent. The first form counted
         # silent rows BEFORE this guard, so on a model with no prior -- an unfitted one, or (until

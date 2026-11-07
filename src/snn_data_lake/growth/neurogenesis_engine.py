@@ -931,6 +931,9 @@ class NeurogenesisSelfImprove:
                 if self._batch_beta is not None
                 else m.beta.detach().cpu().numpy()
             ),
+            # D8: the readout's voting-head count -- OPTIONAL member, same additive contract. The head
+            # partition itself is not stored: it is a pure function of (L, vote_k) (NGSNN.heads).
+            vote_k=np.array(int(getattr(m, "vote_k", 1)), dtype=np.int64),
         )
         return buf.getvalue()
 
@@ -968,6 +971,8 @@ class NeurogenesisSelfImprove:
                 z_bb = z["batch_beta"] if "batch_beta" in z else None  # L1c: OPTIONAL
                 # optional -- absent in every blob written before `decide` had a prior to restore
                 z_pc = z["prior_class"] if "prior_class" in z else None
+                # D8: optional -- absent in every blob written before voting heads; absent -> k = 1
+                vote_k = int(z["vote_k"]) if "vote_k" in z else 1
         except Exception:
             return False
         if W.ndim != 2 or beta.ndim != 2 or b.ndim != 1:
@@ -976,6 +981,8 @@ class NeurogenesisSelfImprove:
             return False  # L must agree across all three
         if W.shape[1] != d_in or beta.shape[1] != m_out:
             return False
+        if vote_k < 1 or (vote_k > 1 and int(W.shape[0]) < 2 * vote_k):
+            return False  # a head count these units cannot hold (>= 2 units per head)
 
         model = NGSNN(
             l_max=self._l_max, eps_tol=self._eps_tol, T=self._T, device=self.device, seed=self.seed
@@ -984,6 +991,7 @@ class NeurogenesisSelfImprove:
         model.b = torch.tensor(b, dtype=torch.float32, device=model.device)
         model.beta = torch.tensor(beta, dtype=torch.float32, device=model.device)
         model.d_in, model.m = d_in, m_out
+        model.vote_k = vote_k
         # `decide`'s no-evidence answer, restored with the substrate (2026-09-07). Without it a
         # restored model has prior_class_ = None and `decide` silently reverts to the bare argmax
         # that answers a class the stream never emits. -1 / absent = no prior was recorded, which
