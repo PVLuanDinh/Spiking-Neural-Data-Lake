@@ -1296,6 +1296,26 @@ The counted landing output is in `docs/POLICIES_EVIDENCE.md`.
   diff or a map not measured on this code, runs every other stage in full, and runs pytest only on the files
   the map shows reading the changed docs. Every full battery rebuilds the map. The gate and its count:
   `specs/022-unified-brain-arc/evidence/docs-only-battery.md`.
+  **AMENDED 2026-11-07, owner: PUSH PER PART, NOT PER ARC — PROVISIONAL** (D-434), verbatim: "push build upon
+  positive testing and integration of parts to the main build to avoid long wait time for batteries". It
+  narrows the 2026-09-02 per-arc rule above: a PART (one composed row, or a stack of rows composed together
+  onto the integration branch) may push to `main` on its own, without waiting for the arc's full battery,
+  when ALL of the following hold on the exact head to be pushed:
+  (1) its compose gate is GREEN on a detached worktree of that head, with the log sha cited;
+  (2) the row's code AGREE(s) and the enforcer's AGREE on that gate log are on the board, cited;
+  (3) a CHANGE-SCOPED shard run is green: the shards holding every test that reads a file changed by the
+  diff against `origin/main`, run in full, with skips reported;
+  (4) `policy_manifest --certify` writes the execution record for that head and that record is the part's last
+  commit, pushed with it (the 2026-09-02 record rule is unchanged).
+  **PROVISIONAL until the change-scoped selector is built, reviewed and counted** (gate-before-rule: the
+  selector's own reds, a planted changed file whose readers it must find and a planted unrelated file it must
+  not select, and its selection count, are recorded before this paragraph stops being provisional). Its start
+  is the docs-only battery's runtime reader map (amendment above), extended from `*.md` to source files. Until
+  it exists, item (3) is met only by the shards a reviewer can show cover the diff's readers, or by the full
+  shard set; a selection nobody can show is complete does not push. Unchanged: one change per commit; the
+  panel before the arc's close; the arc-end full shard coverage and closing record (D-348); the safety
+  envelope; no force-push. Disclosed: this rule trades whole-battery coverage per push for earlier
+  integration; a regression outside the changed files' readers is caught only by the next full coverage run.
 - **A `file.py:NNN` citation is a claim, and it is the least durable claim this project makes.** The
   docs-wide audit that measured it (thousands resolved; the worst misses in this file's own most
   safety-relevant paragraphs; a file whose line numbers moved *between two reads minutes apart*) is
