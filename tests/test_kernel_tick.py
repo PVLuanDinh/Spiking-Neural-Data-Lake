@@ -134,3 +134,35 @@ def test_refusals():
     syn = Synapses([0], [1], [1.0], [1], 2, 1, FRAC)
     with pytest.raises(ValueError):
         KernelTick(state, syn, decay=0.5, v_reset=0.0, refrac_ticks=1)  # unit-count mismatch
+
+
+def test_determinism_bench_reads_trains_through_the_flag():
+    """D6 commit 1: _run_kernel reads trains via D11's TickTrace; bytes equal an own loop."""
+    from snn_data_lake.gates import determinism_gate as dg
+
+    net = dg._bench_net()
+    blob, v, total = dg._run_kernel(net, 1, 12)
+    state = KernelState([("bench", net["n"])])
+    state.arrays["thr"][:] = 1.0
+    syn = Synapses(net["pre"], net["post"], net["weight"], net["delay"], net["n"], dg.GATE_P, 12)
+    kt = KernelTick(state, syn, decay=0.8, v_reset=0.0, refrac_ticks=2, threads=1)
+    ext = np.zeros(net["n"], dtype=np.int64)
+    ext[net["drive_ix"]] = int(1.5 * (1 << 12))
+    rows = [kt.tick(ext if t % 7 == 0 else None).tobytes() for t in range(40)]
+    assert total > 0 and blob == b"".join(rows) and np.array_equal(v, state.arrays["v"])
+
+
+def test_determinism_bench_refuses_a_lost_trace_row(monkeypatch):
+    """The red: a recorder that drops calls must raise, never hand back a shorter train."""
+    from snn_data_lake.gates import determinism_gate as dg
+    from snn_data_lake.reservoir.kernel_state import TickTrace
+
+    orig = TickTrace.__call__
+
+    def lossy(self, kt, fired):
+        if kt.tick_index % 2:
+            orig(self, kt, fired)
+
+    monkeypatch.setattr(TickTrace, "__call__", lossy)
+    with pytest.raises(RuntimeError, match="recorded"):
+        dg._run_kernel(dg._bench_net(), 1, 12)
