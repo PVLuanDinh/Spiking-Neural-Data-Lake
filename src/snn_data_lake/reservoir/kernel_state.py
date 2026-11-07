@@ -98,6 +98,10 @@ class KernelState:
         self.arrays = {f: _aligned_zeros(at, dt) for f, dt in FIELDS}
         assert all(a.ctypes.data % _ALIGN == 0 for a in self.arrays.values())
         self._np = np
+        #: THE ONE RECORDING FLAG (D11, BrainCog set_requires_fp): None = recording OFF;
+        #: a callable obs(kt, fired) is called by KernelTick.tick once per tick. Not a FIELD and
+        #: never persisted: to_blob ignores it and from_blob returns it OFF.
+        self.observer = None
 
     def slice(self, faculty, field):
         """The faculty's contiguous view of one field -- O(1), never a copy."""
@@ -153,6 +157,68 @@ class KernelState:
 
         blob = load_named_state(_FRAME, path)
         return cls.from_blob(blob) if blob else None
+
+
+class TraceRefused(ValueError):
+    """A record TickTrace.compare cannot compare: empty, partial, or not 0..n-1 in order."""
+
+
+# distinct-from: reservoir/recurrent_pool.py::_record -- crc-chains a pool's activity for R-b3 and
+#   returns a dict; this keeps every tick's fired bytes for a parity compare that can REFUSE.
+class TickTrace:
+    """The recorder consumers install on the flag: `state.observer = TickTrace()`.
+
+    Each call appends (ordinal, fired.tobytes()), the ordinal being THIS trace's own call count
+    from 0 -- never kt.tick_index, which restarts on every rebuilt KernelTick (a pool's reset
+    form rebuilds one per percept). A dropped or doubled tick therefore shows as a wrong row count,
+    and `compare` refuses it. `from_rows` is the ONE way to build a trace from rows (a reference that
+    is not a KernelTick); consumers never hand-roll a stand-in."""
+
+    def __init__(self):
+        self._rows = []
+
+    def __call__(self, kt, fired):
+        self._rows.append((len(self._rows), fired.tobytes()))
+
+    @property
+    def rows(self):
+        return tuple(self._rows)
+
+    @classmethod
+    def from_rows(cls, rows):
+        trace = cls()
+        for row in rows:
+            if not (
+                isinstance(row, tuple)
+                and len(row) == 2
+                and type(row[0]) is int
+                and type(row[1]) is bytes
+            ):
+                raise TypeError(f"a trace row is (int ordinal, bytes), got {row!r}")
+            trace._rows.append(row)
+        return trace
+
+    @staticmethod
+    def compare(a, b, *, expect_ticks):
+        """None when both records hold exactly `expect_ticks` byte-equal rows numbered 0..n-1.
+        REFUSES (TraceRefused) before comparing a byte when either record is empty (was the flag
+        ON?), partial, or not numbered 0..n-1 in order; a byte difference is a parity FAILURE
+        (AssertionError naming the first differing ordinal), never a refusal."""
+        if not (isinstance(a, TickTrace) and isinstance(b, TickTrace)):
+            raise TypeError("compare takes TickTrace records (build a reference with from_rows)")
+        ra, rb = a.rows, b.rows
+        if not ra or not rb:
+            raise TraceRefused("REFUSED: empty record: was the flag ON?")
+        if len(ra) != expect_ticks or len(rb) != expect_ticks:
+            raise TraceRefused(
+                f"REFUSED: partial record ({len(ra)} / {len(rb)} rows, expected {expect_ticks})"
+            )
+        for rows in (ra, rb):
+            if [i for i, _ in rows] != list(range(len(rows))):
+                raise TraceRefused("REFUSED: rows are not contiguous ordinals 0..n-1")
+        for (i, x), (_, y) in zip(ra, rb, strict=True):
+            if x != y:
+                raise AssertionError(f"parity failure at ordinal {i}")
 
 
 def main() -> int:
