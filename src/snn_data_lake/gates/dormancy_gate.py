@@ -547,7 +547,11 @@ EXEMPT = {
         "permanent",
         "LIBRARY: a whole competitive LAYER (own LIF neurons + lateral weights), NOT a .pre_gain/.stabilize "
         "wrapper -- contract-incompatible with the learner hook, and neither stack composes it; its one "
-        "plausible consumer (recognizer_bank) is itself not live and the brain already has clustering paths",
+        "plausible consumer (recognizer_bank) does not call it, and the brain already has clustering "
+        "paths. recognizer_bank IS on the default converse path (LiveBrain reasoning=True -> LakeChat "
+        "cortex, enable_recognizer_bank=True): DORM-RB probe (D-366, lanes/tickets/DESIGN-ROWS-1106/"
+        "DORM-RB) on 12 ordinary turns: expert built, score() polled 10x, all 0.0, no answer; one "
+        "'recognize:' turn built the bank and ran 3 recognizers; competitive_learning calls: 0",
     ),
     "developmental_pruning": (
         "permanent",
