@@ -16,7 +16,10 @@ mechanism, P2), the tick runtime (tick_index, per-partition delay-ring slot cont
 per-partition integer accumulators), the kernel parameters (asserted against the caller's
 kernel at restore -- a snapshot applied to a differently-parameterized kernel is a different
 brain wearing the same state), and every registered RNG stream's bit-generator state dict
-(numpy Generator) VERBATIM. Synapse topology is deliberately NOT in the snapshot: the lake
+(numpy Generator) VERBATIM. D4 (PREREG A2.N-5): a kernel whose neuron-model plug-in BEHAVES
+differently from the canonical LIF step adds one top-level `model_fp` member (its behaviour
+fingerprint); a LIF kernel writes none, so its snapshot is unchanged, and restore treats an absent
+key as LIF and refuses a fingerprint that differs from the restoring kernel's. Synapse topology is deliberately NOT in the snapshot: the lake
 owns it (0x09 SynapseDelta at the kernel cutover); the caller supplies the same table and the
 parameter assert catches a mismatch in shape.
 
@@ -67,9 +70,15 @@ def capture(kt, rng_streams):
     ({name: np.random.Generator}). Positions are the bit-generator state dicts, verbatim."""
     import numpy as np
 
+    from snn_data_lake.reservoir.kernel_tick import lif_fingerprint
+
     rings = [[[list(key) for key in slot] for slot in part_rings] for part_rings in kt._rings]
     buf = io.BytesIO()
     arrays = {f"acc_{p}": kt._acc[p] for p in range(kt.p_parts)}
+    # D4 (PREREG A2.N-5): the plug-in's BEHAVIOUR fingerprint is a TOP-LEVEL optional key, written
+    # only when it is not the canonical LIF one, so a LIF kernel's snapshot gains no member.
+    if kt.model_fp != lif_fingerprint():
+        arrays["model_fp"] = np.array(int(kt.model_fp), dtype=np.int64)
     np.savez(
         buf,
         version=np.array(SNAPSHOT_VERSION),
@@ -108,6 +117,7 @@ def restore(blob, kt):
     import numpy as np
 
     from snn_data_lake.reservoir.kernel_state import KernelState
+    from snn_data_lake.reservoir.kernel_tick import lif_fingerprint
 
     try:
         with np.load(io.BytesIO(blob), allow_pickle=False) as z:
@@ -128,6 +138,8 @@ def restore(blob, kt):
             rings = json.loads(str(z["rings"]))
             positions = json.loads(str(z["rng_positions"]))
             acc = {p: z[f"acc_{p}"].copy() for p in range(params["p_parts"])}
+            # absent = a pre-D4 or a LIF kernel's snapshot: the canonical LIF step (A2.N-5)
+            snap_fp = int(z["model_fp"]) if "model_fp" in names else lif_fingerprint()
     except SnapshotRefused:
         raise
     except Exception as exc:
@@ -146,6 +158,12 @@ def restore(blob, kt):
         raise SnapshotRefused(
             f"kernel/snapshot parameter mismatch: snapshot {params} vs kernel {have} -- the "
             "same state on a differently-parameterized kernel is a different brain"
+        )
+    if snap_fp != kt.model_fp:
+        raise SnapshotRefused(
+            f"neuron-model behaviour mismatch: snapshot fingerprint {snap_fp} vs kernel "
+            f"{kt.model_fp} -- the same state under a different integrate/fire/reset is a "
+            "different brain (D4 A1.B5: a same-name plug-in with another reset is caught here)"
         )
     state = KernelState.from_blob(state_blob)
     if state is None:
