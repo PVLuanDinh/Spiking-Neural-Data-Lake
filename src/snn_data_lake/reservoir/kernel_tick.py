@@ -304,6 +304,9 @@ class KernelTick:
             for p in parts:
                 self._deliver_and_rotate(p)
         self.tick_index += 1
+        obs = self.state.observer  # D11: the ONE recording flag, read once per tick
+        if obs is not None:
+            obs(self, fired)
         return fired
 
     def partition_imbalance(self):
