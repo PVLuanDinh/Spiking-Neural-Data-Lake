@@ -37,6 +37,15 @@ G = fx.golden()["arms"]
 KEYS = fx.arm_keys(include_f3=fx.h01_artifact_path() is not None)
 REPLAY_KEYS = [k for k in ("F1/P1/T1/R2", "F1/P8/T4/R2", "F2/9101", "F3") if k in KEYS]
 CAPTURE_AT, CONTINUE = 100, 100
+
+
+def test_f3_cover():
+    """A8.5: REPLAY_KEYS silently dropped F3 when its data is absent (as identity.py's cover assert
+    forbids). Every golden arm must be in KEYS, so an absent F3 artifact REDs here, never skips."""
+    assert sorted(G) == sorted(KEYS), (sorted(set(G) ^ set(KEYS)), "golden arm without data")
+    assert "F3" not in G or "F3" in REPLAY_KEYS
+
+
 #: F1 arms of R2(iii), certified saturated over [CAPTURE_AT, end) by the D-383/D-385 certificate
 SAT_KEYS = ["F1/P1/T1/R2", "F1/P8/T4/R2"]
 
