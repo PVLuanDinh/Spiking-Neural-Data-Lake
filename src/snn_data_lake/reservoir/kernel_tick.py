@@ -235,13 +235,16 @@ def _lif_reset(arrays, fired, v_reset, params):
 #: THE LIF plug-in: HEAD's `_propagate` arithmetic op for op and dtype for dtype (PREREG 1.2)
 LIF = NeuronModel("lif", (), (), _lif_integrate, _lif_fire, _lif_reset)
 
-#: the behaviour probe (PREREG A1.B5). PROBE_V is the PREREG's (x thr); PROBE_CUR, thr 1.0 and
-#: v_reset 0.0 are this build's stated choices: units 3, 5 and 7 have cur >= thr, so >= 3 units fire
-#: on every probe tick from reset, and forger (c) (wrong reset on the highest-index fired unit) is
-#: visible. A probe tick with < 2 fired units is a BLIND probe and raises.
-PROBE_V = (-0.5, 0.2, 0.9, 1.0, 1.5, 3.0, 0.99, 2.0)
-PROBE_CUR = (0.1, 0.6, 0.9, 1.2, 0.3, 2.0, 0.5, 1.5)
-PROBE_THR, PROBE_DECAY, PROBE_V_RESET, PROBE_TICKS = 1.0, 0.5, 0.0, 3
+#: the behaviour probe (PREREG A1.B5, constants WIDENED by A8.1). Tick 0 fires all 8 units (a reset
+#: wrong only above 5 fired is visible), unit 0 lands on v == thr exactly in float32 (0.5*0.5+0.75
+#: == 1.0: fire `>` for `>=` is visible), and v_reset is nonzero (-0.3: a reset that writes a
+#: literal 0.0 is visible). A probe tick with < 2 fired units is a BLIND probe and raises.
+#: Limit (A8.4): a finite probe catches plug-ins that differ ON THE PROBE; one that branches on state
+#: outside it (unit count, value range, tick index) still passes -- the R1/F2/F3 byte compares on real
+#: trains are the second line.
+PROBE_V = (0.5, 2.0, 1.5, 3.0, 2.0, 4.0, 2.5, 6.0)
+PROBE_CUR = (0.75, 0.6, 0.9, 1.2, 0.3, 2.0, 0.5, 1.5)
+PROBE_THR, PROBE_DECAY, PROBE_V_RESET, PROBE_TICKS = 1.0, 0.5, -0.3, 3
 
 
 @functools.cache

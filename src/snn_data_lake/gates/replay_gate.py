@@ -163,7 +163,9 @@ def restore(blob, kt):
         raise SnapshotRefused(
             f"neuron-model behaviour mismatch: snapshot fingerprint {snap_fp} vs kernel "
             f"{kt.model_fp} -- the same state under a different integrate/fire/reset is a "
-            "different brain (D4 A1.B5: a same-name plug-in with another reset is caught here)"
+            "different brain (D4 A1.B5/A8: a same-name plug-in that differs ON THE PROBE is "
+            "caught here; one that branches on state outside the probe is not -- the byte "
+            "compares on real trains are the second line)"
         )
     state = KernelState.from_blob(state_blob)
     if state is None:
