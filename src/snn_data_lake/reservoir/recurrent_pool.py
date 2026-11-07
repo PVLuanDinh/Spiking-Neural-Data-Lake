@@ -704,10 +704,15 @@ class KernelLsmPool(LsmPool):
     @property
     def observer(self):
         """The pool-level (pool, activity) callback if set, else a state-level recorder installed on
-        the live KernelState, else None (so a carrier guard sees either kind)."""
-        if self._observer is not None:
-            return self._observer
+        the live KernelState, else None (so a carrier guard sees either kind). A pool-level callback
+        whose adapter was overwritten at state level is REFUSED, never returned dead (#8831 N1)."""
         kt = getattr(self, "_kt", None)
+        if self._observer is not None:
+            if kt is not None and kt.state.observer != self._adapter:
+                raise ValueError(
+                    "REFUSED: a state-level write overwrote this pool's callback adapter"
+                )
+            return self._observer
         return None if kt is None else kt.state.observer
 
     @observer.setter
