@@ -31,6 +31,24 @@ remains the cited equation owner and its scalar form retires at cutover with a p
 No constant is picked here: decay, thresholds (state.thr), reset and frac_bits are the
 caller's, and frac_bits' binding value is T015's measurement (D6: fractional bits MEASURED
 vs FP64).
+D4 PHASE A (2026-11-06, lanes/tickets/D4-DYNAMICS/PREREG.md sha e28354d7bfcb): that step now lives
+in the LIF neuron-model plug-in `LIF` below (`_lif_integrate`/`_lif_fire`/`_lif_reset`, HEAD's
+arithmetic op for op, byte-identical on the recorded fixtures), and `_propagate` calls it. "One LIF
+mechanism in the KERNEL" is the whole claim (A1.B4): it is NOT the scalar `LIFNeuron.step`, which
+clamps v and integrates nothing while refractory and leaks toward v_rest, where this kernel keeps
+integrating during refraction (only firing is gated); they agree only at refrac_ticks 0, v_rest 0
+(PREREG 1.6, the T013 cutover debt, disclosed, not closed). Two LIF copies are KEPT ON PURPOSE and
+must never be routed through the plug-in: `reservoir/recurrent_pool.py::_FloatTwin.step` (the
+float-accumulation broken twin, which exists to diverge) and
+`gates/determinism_gate.py::_run_fp64_reference` (the independent FP64 oracle); either one through
+the plug-in would make the control the method under test (P8).
+P3 DATED EXEMPTION (A1.B1, A2.N-1): the plug-in function is CALLED on every reservoir tick; the
+`models=` GENERALITY has no second consumer yet. Disposition `wire`; reason "plug-in contract
+awaiting D4 Phase B (non-LIF ports + pilot on the posed path)"; since = the int3 sha this lands on
+(recorded by the landing commit); expiry = the closing record of the next pushed arc after the one
+this lands in. At expiry, unless Phase B's credit-branch landing commit has merged, this is REVERTED
+(the LIF step inlined back into `_propagate`, R1 proving the revert byte-identical). Review-enforced:
+`dormancy_gate.EXEMPT` keys whole modules and this module is reachable.
 
 THE RESIDENCY HOOK IS DELETED (2026-09-09, T068 LOSS). This tick had one residency branch --
 `KernelTick(..., resident=<bool mask>)` gated FIRING and routed a non-resident target's charge into
@@ -49,7 +67,9 @@ remains ONE compiler, used by `Synapses.__init__`.
 #   circuit with its own internal stepping; this is the general SoA substrate tick.
 # distinct-from: engine/signal_ring.py -- transport of lake-bound RECORDS between faculties;
 #   the delay rings here carry spike BUNDLES inside one kernel.
-# distinct-from: growth/neuron_zoo.py -- per-object model population (see T013 disposition).
+# distinct-from: growth/neuron_zoo.py -- per-object model population (see T013 disposition);
+#   D4 Phase A's plug-in record here is the kernel's SoA step, not a zoo adapter (the zoo's
+#   retirement into the SoA registry is D4 Phase B, not landed).
 # distinct-from: plasticity/r_stdp.py -- its _FanOut/Calibration machinery parallelizes its
 #   OWN plasticity math with a measured serial/parallel crossover; a learning-rule execution
 #   detail, never a substrate tick or delivery transport.
@@ -61,9 +81,11 @@ remains ONE compiler, used by `Synapses.__init__`.
 
 from __future__ import annotations
 
+import functools
 import json
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
@@ -176,12 +198,111 @@ class Synapses:
         return cls([], [], [], [], n_units, p_parts, frac_bits, max_delay)
 
 
+@dataclass(frozen=True)
+class NeuronModel:
+    """A neuron-model plug-in (D4 PREREG 1.2): a frozen module-level record, no per-unit state.
+
+    `integrate(arrays, idx, cur, decay, params)` writes `v[idx]` (and the model's own fields);
+    `fire(arrays, idx, params)` returns the crossing mask over idx (refraction is NOT its job);
+    `reset(arrays, fired, v_reset, params)` writes `v[fired]` (and its own fields). Everything else
+    -- draining the accumulator, `cur = inj / scale`, the refractory gate, `refrac`/`last_spike`
+    writes -- stays at the `_propagate` call site. Elementwise only: no reduction across units, no
+    RNG, no clock, no Python per-unit loop."""
+
+    name: str
+    fields: tuple
+    params: tuple
+    integrate: object
+    fire: object
+    reset: object
+
+
+def _lif_integrate(arrays, idx, cur, decay, params):
+    import numpy as np
+
+    v = arrays["v"]
+    v[idx] = (v[idx] * decay + cur).astype(np.float32)
+
+
+def _lif_fire(arrays, idx, params):
+    return arrays["v"][idx] >= arrays["thr"][idx]
+
+
+def _lif_reset(arrays, fired, v_reset, params):
+    arrays["v"][fired] = v_reset
+
+
+#: THE LIF plug-in: HEAD's `_propagate` arithmetic op for op and dtype for dtype (PREREG 1.2)
+LIF = NeuronModel("lif", (), (), _lif_integrate, _lif_fire, _lif_reset)
+
+#: the behaviour probe (PREREG A1.B5). PROBE_V is the PREREG's (x thr); PROBE_CUR, thr 1.0 and
+#: v_reset 0.0 are this build's stated choices: units 3, 5 and 7 have cur >= thr, so >= 3 units fire
+#: on every probe tick from reset, and forger (c) (wrong reset on the highest-index fired unit) is
+#: visible. A probe tick with < 2 fired units is a BLIND probe and raises.
+PROBE_V = (-0.5, 0.2, 0.9, 1.0, 1.5, 3.0, 0.99, 2.0)
+PROBE_CUR = (0.1, 0.6, 0.9, 1.2, 0.3, 2.0, 0.5, 1.5)
+PROBE_THR, PROBE_DECAY, PROBE_V_RESET, PROBE_TICKS = 1.0, 0.5, 0.0, 3
+
+
+@functools.cache
+def behaviour_fingerprint(model):
+    """crc32 of (name, params, probe output): after each of PROBE_TICKS ticks of an 8-unit
+    KernelState, the bytes of `v`, of every model field and of the fired mask (A1.B5). Cached on the
+    frozen record (a pool rebuilds its KernelTick per percept in reset form)."""
+    import zlib
+
+    import numpy as np
+
+    from snn_data_lake.reservoir.kernel_state import KernelState
+
+    st = KernelState([("probe", len(PROBE_V))])
+    a = st.arrays
+    a["thr"][:] = PROBE_THR
+    a["v"][:] = np.asarray(PROBE_V, dtype=np.float64) * PROBE_THR
+    idx = np.arange(len(PROBE_V), dtype=np.int64)
+    cur = np.asarray(PROBE_CUR, dtype=np.float64)
+    crc = zlib.crc32(json.dumps([model.name, [list(p) for p in model.params]]).encode())
+    for t in range(PROBE_TICKS):
+        model.integrate(a, idx, cur, PROBE_DECAY, model.params)
+        can = np.asarray(model.fire(a, idx, model.params), dtype=bool)
+        fired = idx[can]
+        if len(fired) < 2:
+            raise ValueError(
+                f"BLIND probe: {len(fired)} unit(s) fired on probe tick {t} (need >= 2)"
+            )
+        model.reset(a, fired, PROBE_V_RESET, model.params)
+        crc = zlib.crc32(a["v"].tobytes(), crc)
+        for field, _dt in model.fields:
+            crc = zlib.crc32(a[field].tobytes(), crc)
+        crc = zlib.crc32(can.tobytes(), crc)
+    return crc
+
+
+def lif_fingerprint():
+    """The canonical LIF fingerprint: what a snapshot WITHOUT `model_fp` means (A2.N-5)."""
+    return behaviour_fingerprint(LIF)
+
+
+def _phase_a_model(models):
+    """D4 Phase A (A1.S): None (= LIF) or exactly one plug-in named "lif" with no extra fields.
+    The fingerprint, not this check, tells a same-name forger from LIF."""
+    if models is None:
+        return LIF
+    if not isinstance(models, (tuple, list)) or len(models) != 1:
+        raise ValueError(f"Phase A takes exactly one plug-in, got {models!r}")
+    (model,) = models
+    if not isinstance(model, NeuronModel) or model.name != "lif" or model.fields:
+        raise ValueError(f"Phase A accepts only the LIF plug-in (no extra fields), got {model!r}")
+    return model
+
+
 class KernelTick:
     """propagate -> deliver -> rotate over a KernelState. Single mechanism, any thread count."""
 
-    def __init__(self, state, synapses, decay, v_reset, refrac_ticks, threads=1):
+    def __init__(self, state, synapses, decay, v_reset, refrac_ticks, threads=1, models=None):
         import numpy as np
 
+        self._model = _phase_a_model(models)
         if not (0.0 < float(decay) <= 1.0):
             raise ValueError("decay is the caller's per-tick membrane retention in (0, 1]")
         self.state, self.syn = state, synapses
@@ -202,6 +323,17 @@ class KernelTick:
         self._acc = [np.zeros(n, dtype=np.int64) for _ in range(self.p_parts)]
         self._np = np
 
+    # distinct-from: gates/replay_gate.py -- restore is the CONSUMER that compares this value.
+    # distinct-from: readout/posed_problem.py -- state_dict is a learner codec.
+    # distinct-from: gates/gradient_claim_gate.py -- tree_digest digests declarations.
+    # distinct-from: instruments/rpe_charge.py -- a campaign record.
+    # distinct-from: growth/basic_components.py -- a per-object step/reset Protocol, no fingerprint.
+    #   None probes a plug-in's dynamics. All sites read.
+    @property
+    def model_fp(self):
+        """The behaviour fingerprint of the plug-in this kernel runs (A1.B5 / A2.N-5)."""
+        return behaviour_fingerprint(self._model)
+
     # ---- the three phases ------------------------------------------------------------------
     def _propagate(self, p, ext_q):
         """Integrate partition p's units (elementwise, deterministic at any T); return fired.
@@ -212,24 +344,29 @@ class KernelTick:
         member fires when it crosses threshold outside refraction. The LIF step is not duplicated
         into branches -- this module's header names it as the vectorized form it owns, and a second
         copy inside a residency branch was the drift P2 refuses. The determinism and replay gates
-        re-run this path."""
+        re-run this path.
+
+        D4 PHASE A (PREREG A1.S): the membrane update, the crossing predicate and the reset are the
+        plug-in's (`self._model`, the LIF record by default); the accumulator drain, `cur`, the
+        refractory gate and the refrac/last_spike writes stay HERE, common to every model."""
         np = self._np
         m = self._members[p]
+        model = self._model
         scale = float(1 << self.syn.frac_bits)
-        v = self.state.arrays["v"]
-        thr = self.state.arrays["thr"]
-        refrac = self.state.arrays["refrac"]
-        last = self.state.arrays["last_spike"]
+        arrays = self.state.arrays
+        refrac = arrays["refrac"]
+        last = arrays["last_spike"]
         inj = self._acc[p][m]
         if ext_q is not None:
             inj = inj + ext_q[m]
-        v[m] = (v[m] * self.decay + (inj / scale)).astype(np.float32)
+        cur = inj / scale  # float64, exactly HEAD's subexpression (D6 changes this one line)
+        model.integrate(arrays, m, cur, self.decay, model.params)
         self._acc[p][m] = 0
         gated = refrac[m] > 0
         refrac[m] = np.maximum(refrac[m] - 1, 0)
-        can_fire = (v[m] >= thr[m]) & ~gated
+        can_fire = model.fire(arrays, m, model.params) & ~gated
         fired = m[can_fire]
-        v[fired] = self.v_reset
+        model.reset(arrays, fired, self.v_reset, model.params)
         refrac[fired] = self.refrac_ticks
         last[fired] = self.tick_index
         return fired
