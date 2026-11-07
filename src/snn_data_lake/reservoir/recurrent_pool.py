@@ -71,6 +71,17 @@ from snn_data_lake.growth.growable import grow_rows, grow_vector
 from snn_data_lake.reservoir.kernel_state import KernelState
 from snn_data_lake.reservoir.kernel_tick import KernelTick, Synapses
 
+#: gradient_claim_gate declarations (module scope, literal, never imported). The census enumerates
+#: `_adapter` on the "adapt" learn verb in its NAME; it updates no weight and computes no gradient.
+GRADIENT_CLAIM = {
+    "KernelLsmPool._adapter": (
+        "NOT_A_RULE",
+        "D11 recording-flag relay: turns one tick's fired indices into the pool's boolean spike "
+        "mask, sets the pool's current mask _s, and calls the pool-level (pool, activity) "
+        "observer. Reads spikes, writes no weight, no trace and no learning state.",
+    ),
+}
+
 N = 256
 N_IN = 64
 WINDOW = 256
