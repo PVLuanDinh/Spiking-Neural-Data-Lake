@@ -51,6 +51,8 @@ SPLIT_OFFSETS = {"validation": 7_777_777, "future": 8_888_888, "future_d": 9_999
 FIRST_BUDGET = im.N_IN  # 52 grown units: the frozen code's width (2.7, G3's value adopted)
 BETA = None  # [PROJECTION 2]: set from G3's dev seeds by the dated pre-data amendment, never here by hand
 RETRY_K = 3  # fresh budgets per problem lifetime, from new teaching only, never from sleep (2.7)
+# the delayed-cue episode kinds: `delay_turns` FILLER turns drive each episode (D5-PRE commit 1)
+DELAY_KINDS = ("i", "u", "us")
 
 
 class Problem:
@@ -60,7 +62,14 @@ class Problem:
         self.id, self.kind, self.cell, self.family = pid, kind, cell, family
         self.labelling = labelling
         self.intents = dc.LABELS
-        self.delay_turns = int(delay_turns)
+        # D5-PRE commit 1 (D-372; enforcer #8754 'm'): refused, never coerced -- int(True) / int(1.5) read as 1
+        if isinstance(delay_turns, bool) or not isinstance(delay_turns, int):
+            raise ValueError(f"{pid}: delay_turns must be an int, got {delay_turns!r}")
+        if kind in DELAY_KINDS and delay_turns < 1:
+            raise ValueError(
+                f"{pid}: a kind-{kind!r} problem needs delay_turns >= 1, got {delay_turns}"
+            )
+        self.delay_turns = delay_turns
 
     # ---- items and turns --------------------------------------------------------------------------------
     def items(self, seed, split):
@@ -80,8 +89,8 @@ class Problem:
         return im.UV  # (ii) and A_ii
 
     def _episode(self, item, label):
-        if self.kind in ("i", "u", "us"):
-            *context, probe = dc.episode_i(item)
+        if self.kind in DELAY_KINDS:
+            *context, probe = dc.episode_i(item, delay=self.delay_turns)
             return tuple(Turn(t, r, None) for t, r in context) + (Turn(probe[0], "probe", label),)
         if self.kind == "combo":
             return (Turn(dc.combo_text(self.family, item), "probe", label),)

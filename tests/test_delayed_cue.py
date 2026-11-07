@@ -181,6 +181,36 @@ def test_explicit_history_adds_the_cue_only():
     assert unit.weights() == before  # reading teaches nothing
 
 
+# D5-PRE commit 1 (PREREG A1.3, T2): the default episode is today's three turns, byte for byte,
+# on all 8 items
+def test_episode_i_default_is_the_three_turn_episode():
+    for c, p, q in dc.ITEMS_I:
+        probe = (dc.probe_text((c, p, q)), "probe")
+        today = ((dc.CUE[c], "context"), (dc.FILLER, "context"), probe)
+        assert dc.episode_i((c, p, q)) == today
+        assert repr(dc.episode_i((c, p, q))) == repr(today)
+
+
+# D5-PRE commit 1 (T1): `delay` FILLER turns between the cue and the probe; delay=1 is the
+# default episode
+@pytest.mark.parametrize("delay", [1, 2, 3, 8])
+def test_episode_i_emits_delay_fillers(delay):
+    for item in dc.ITEMS_I:
+        turns = dc.episode_i(item, delay=delay)
+        assert len(turns) == delay + 2
+        assert turns[0] == (dc.CUE[item[0]], "context")
+        assert turns[1:-1] == ((dc.FILLER, "context"),) * delay
+        assert turns[-1] == (dc.probe_text(item), "probe")
+    assert dc.episode_i((1, 0, 1), delay=1) == dc.episode_i((1, 0, 1))
+
+
+# D5-PRE commit 1 (T1): a non-int (a bool included) or a delay below 1 is refused, never coerced
+@pytest.mark.parametrize("bad", [0, -1, 1.5, True, False, "2", None])
+def test_episode_i_refuses_bad_delay(bad):
+    with pytest.raises(ValueError, match="delay"):
+        dc.episode_i((0, 0, 0), delay=bad)
+
+
 def test_decoy_units_deterministic_by_callers_seed():
     texts = dc.texts_combo("c1d")
     a = dc.decoy_units(texts, 3, 10418)

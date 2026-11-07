@@ -98,10 +98,14 @@ def probe_text(item):
     return f"{P_WORDS[p]} {Q_WORDS[q]}"
 
 
-def episode_i(item):
-    """The three turns of item (c, p, q): (text, role); the label rides on the probe only."""
+def episode_i(item, delay=1):
+    """The turns of item (c, p, q): (text, role); the cue, `delay` FILLER turns, the probe. The label rides on the
+    probe only. delay=1 is the three-turn episode every registered problem poses (D5-PRE commit 1, D-372); a
+    non-int (a bool included) or a delay below 1 is refused, never coerced."""
+    if isinstance(delay, bool) or not isinstance(delay, int) or delay < 1:
+        raise ValueError(f"episode_i delay must be an int >= 1, got {delay!r}")
     c, _, _ = item
-    return ((CUE[c], "context"), (FILLER, "context"), (probe_text(item), "probe"))
+    return ((CUE[c], "context"),) + ((FILLER, "context"),) * delay + ((probe_text(item), "probe"),)
 
 
 def history_text(item, window=HISTORY_WINDOW):
