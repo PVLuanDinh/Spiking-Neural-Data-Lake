@@ -497,3 +497,22 @@ def test_t12_pool_level_survives_join():
     pool.join(-1, 4100, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N])
     pool.percept(rp.cycled_fixture(2)[1])
     assert seen == [rp.N] * pool.t_in + [rp.N + 1] * pool.t_in
+
+
+def test_t12_getter_refuses_a_pool_callback_overwritten_at_state_level():
+    """#8831 N1: a state-level recorder written over a pool-level adapter silently drops the pool
+    callback. The getter refuses instead of returning the dead callback."""
+    pool = fx.hand_pool("carried")
+    cb = lambda *_: None  # noqa: E731
+    pool.observer = cb
+    assert pool.observer is cb  # control: intact pool-level install reads back
+    pool._kt.state.observer = TickTrace()  # overwrites the adapter behind the pool's back
+    with pytest.raises(ValueError, match="overwrote"):
+        _ = pool.observer
+    cleared = fx.hand_pool("carried")
+    cleared.observer = cb
+    cleared._kt.state.observer = None  # cleared at state level: the callback is dead too
+    with pytest.raises(ValueError, match="overwrote"):
+        _ = cleared.observer
+    bare = fx.hand_pool("carried")
+    assert bare.observer is None  # control: nothing installed, nothing refused
