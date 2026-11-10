@@ -161,7 +161,7 @@ EXEMPT = {
         "which KernelLsmPool cannot carry) and reads the 0.02 / 80% impulse-response rule, so the registered controls can fire "
         "before any CI-IN datum; it adds no learning rule and no tick path and is never reached from a live root. Consumers: "
         "tests/test_pool_ir.py, run_selfchecks (its brain-free self-check) and the G1C-NEW campaign harness "
-        "(the production POOL-IR measurement on KernelLsmPool, built in the following commits). This row is an instrument "
+        "(the production POOL-IR measurement on KernelLsmPool: NOT BUILT yet, it is built in the following commits and does not exist at the commit that adds this row). This row is an instrument "
         "row, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row when "
         "the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the controls.",
     ),
@@ -172,7 +172,7 @@ EXEMPT = {
         "memory_diagnostic.ReferenceReadout (G1B 2.2's online ridge) with the registered rounded argmax and reads category sequences only (never the pool), so the "
         "TAG 202 / 242 / 101 known answers can be reproduced before any CI-IN datum; it adds no learning rule and no tick path and "
         "is never reached from a live root. Consumers: tests/test_ci_in_readout.py, run_selfchecks (its brain-free self-check) and "
-        "the G1C-NEW campaign harness (the production Gate 1 / Gate 2 reads, built in the following commits). An instrument row "
+        "the G1C-NEW campaign harness (the production Gate 1 / Gate 2 reads: NOT BUILT yet, built in the following commits). An instrument row "
         "like pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row "
         "when the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the readout.",
     ),

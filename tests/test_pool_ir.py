@@ -1,8 +1,8 @@
 """POOL-IR delay-line controls (G1C-NEW PREREG-NEW.md section 4, frozen
 aa03d0f7...8663): the harness-built Synapses controls on the origin/main
 f93f94f9 KernelTick, the 0.02 / 80% trace rule and L_IR. Registered for
-(T_in, lambda) = (8, 0.9), N = 256 only; seeds SeedSequence([404|505, case, i])
-as section 1b pins them.
+(T_in, lambda) = (8, 0.9), N = 256 (the cuts scale with N, PREREG 8b); seeds
+SeedSequence([404|505, case, i]) as section 1b pins them.
 
 RED FIRST: this file was written before instruments/pool_ir.py existed and failed on its import."""
 
@@ -93,3 +93,53 @@ def test_no_impulse_twin_reads_zero_everywhere():
 
 def test_measurement_is_deterministic():
     assert pi.measure_case(SINGLE, n_impulses=3) == pi.measure_case(SINGLE, n_impulses=3)
+
+
+# ---- reachable reds for the registered seeds, fraction and counts (reviewer-b #10990) ------
+def test_registered_constants_are_the_frozen_values():
+    assert (pi.CONTROL_DRIVE_TAG, pi.CONTROL_IMPULSE_TAG) == (404, 505)
+    assert (pi.R, pi.RUN_FRACTION, pi.CUT, pi.FRAMES, pi.T_IN) == (20, 0.8, 0.02, 64, 8)
+
+
+def test_the_impulse_and_drive_masks_are_the_registered_draws():
+    # computed here from the literal keys of PREREG section 1b, never from the module's constants
+    for case, i in ((1, 1), (2, 3), (7, 20)):
+        rng = np.random.default_rng(np.random.SeedSequence([505, case, i]))
+        want_impulse = (rng.random(256) < 0.5).astype(float)
+        got = pi._impulse(case, i, "bernoulli", 256)
+        assert np.array_equal(got, want_impulse)
+        rng = np.random.default_rng(np.random.SeedSequence([404, case, i]))
+        want_drive = (rng.random((64, 256)) < 0.25).astype(float)
+        assert np.array_equal(pi._drive(case, i, 256), want_drive)
+    # the key order is [tag, case, i]: swapping case and i is a different draw
+    swapped = np.random.default_rng(np.random.SeedSequence([505, 3, 2])).random(256) < 0.5
+    assert not np.array_equal(pi._impulse(2, 3, "bernoulli", 256), swapped.astype(float))
+
+
+def test_the_sparse_impulses_are_the_registered_exact_count_draws():
+    for kind, count in ((10, 10), (4, 4)):
+        rng = np.random.default_rng(np.random.SeedSequence([505, 5 if kind == 10 else 6, 2]))
+        want = np.zeros(256)
+        want[rng.choice(256, count, replace=False)] = 1.0
+        got = pi._impulse(5 if kind == 10 else 6, 2, kind, 256)
+        assert np.array_equal(got, want) and got.sum() == count
+
+
+def test_the_eighty_percent_rule_at_twenty_impulses():
+    sixteen = [[3]] * 16 + [[]] * 4
+    fifteen = [[3]] * 15 + [[]] * 5
+    assert pi.present_lags(sixteen) == [3]  # 16 / 20 = 0.8 counts
+    assert pi.present_lags(fifteen) == []  # 15 / 20 = 0.75 does not
+
+
+def test_the_no_impulse_twin_reads_zero_in_every_case_and_leg():
+    for case in range(1, 9):
+        for driven in (False, True):
+            assert float(pi.no_impulse_twin_curve(case, driven=driven).max()) == 0.0, (case, driven)
+
+
+def test_the_measured_spread_is_exposed_per_lag():
+    spread = pi.measure_case_spread(SINGLE, n_impulses=4)
+    zero = spread["zero"]
+    assert set(zero) >= {5} and zero[5] == 4  # all four impulses show the lag-5 trace
+    assert all(0 <= count <= 4 for count in zero.values())

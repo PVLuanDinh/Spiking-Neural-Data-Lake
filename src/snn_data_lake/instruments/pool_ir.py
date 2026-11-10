@@ -5,8 +5,8 @@
 G1C-NEW PREREG-NEW.md (frozen, sha256 aa03d0f7...8663) section 4. Two feed-forward banks, A (receives the
 impulse drive) and B (the read bank), joined by identity edges of delay 8..40 ticks through a harness-built
 `Synapses` handed to `KernelTick` directly: KernelLsmPool.DELAY is 1 and other pool code states every delay is 1,
-so the controls never go through the pool. Registered for (T_in, lambda) = (8, 0.9) and N = 256 only; any other
-pin is a new PREREG version.
+so the controls never go through the pool. Registered for (T_in, lambda) = (8, 0.9); N = 256 is the
+registered size and the cuts and sparse counts scale with N (PREREG 8b); any other pin is a new PREREG version.
 
 Quantity: d(L) = fraction of bank-B units whose frame output (mean fired mask over the frame's T_in ticks)
 differs between the IMPULSED and BASE pool at frame lag L. Trace present at lag L iff d(L) >= 0.02 in at least
@@ -138,25 +138,47 @@ def _lags(case: int, i: int, n: int, driven: bool) -> list[int]:
     return trace_lags(d_curve(imp, base))
 
 
-def measure_case(case: int, n_impulses: int = R, n: int = N) -> dict[str, list[int]]:
-    """{'zero': lags, 'driven': lags} for one registered control case (the leg the case does not run is absent)."""
+def _legs(case: int) -> tuple[str, ...]:
     driven = CASES[case][2]
-    legs = ("zero", "driven") if driven == "both" else (("driven",) if driven else ("zero",))
+    return ("zero", "driven") if driven == "both" else (("driven",) if driven else ("zero",))
+
+
+def _per_impulse(case: int, n_impulses: int, n: int) -> dict[str, list[list[int]]]:
     return {
-        leg: present_lags([_lags(case, i, n, leg == "driven") for i in range(1, n_impulses + 1)])
-        for leg in legs
+        leg: [_lags(case, i, n, leg == "driven") for i in range(1, n_impulses + 1)]
+        for leg in _legs(case)
     }
 
 
-def no_impulse_twin_curve(case: int, n: int = N) -> np.ndarray:
-    """An impulse of nothing against the base pool: a determinism check, zero by construction."""
+def measure_case(case: int, n_impulses: int = R, n: int = N) -> dict[str, list[int]]:
+    """{'zero': lags, 'driven': lags} for one registered control case (the leg the case does not run is absent)."""
+    return {leg: present_lags(per) for leg, per in _per_impulse(case, n_impulses, n).items()}
+
+
+def measure_case_spread(case: int, n_impulses: int = R, n: int = N) -> dict[str, dict[int, int]]:
+    """{leg: {lag: number of impulses with trace at that lag}}: the measured spread, so a lag decided by one
+    impulse (the 80% rule's edge) is visible rather than hidden behind the present/absent set."""
+    out: dict[str, dict[int, int]] = {}
+    for leg, per in _per_impulse(case, n_impulses, n).items():
+        counts: dict[int, int] = {}
+        for lags in per:
+            for lag in lags:
+                counts[lag] = counts.get(lag, 0) + 1
+        out[leg] = dict(sorted(counts.items()))
+    return out
+
+
+def no_impulse_twin_curve(case: int, n: int = N, *, driven: bool = False) -> np.ndarray:
+    """An impulse of nothing against the base pool in one reading (zero-drive or driven): a determinism
+    check, zero by construction."""
     delays, self_edges, _, _, weight = CASES[case]
     zero = np.zeros(n)
+    drive = _drive(case, 1, n) if driven else None
     a = frame_outputs(
-        build_control(delays, self_edges=self_edges, weight=weight, n=n), zero, None, n
+        build_control(delays, self_edges=self_edges, weight=weight, n=n), zero, drive, n
     )
     b = frame_outputs(
-        build_control(delays, self_edges=self_edges, weight=weight, n=n), zero, None, n
+        build_control(delays, self_edges=self_edges, weight=weight, n=n), zero, drive, n
     )
     return d_curve(a, b)
 
