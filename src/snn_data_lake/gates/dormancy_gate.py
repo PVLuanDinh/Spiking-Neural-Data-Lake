@@ -190,9 +190,11 @@ EXEMPT = {
         "permanent",
         "G1C-NEW's record-line writers (PREREG-NEW.md section 9, frozen sha256 aa03d0f7...8663): the NULL-RECORD (retest=PENDING "
         "since the arc's base commit), NULL-DETAIL, the 10 x N unit RETEST-RECORD, the PENDING-to-REF rewrite, RUN-RECORD and "
-        "GATE2-DRAW lines in the null_scale_gate's literal form, so no line the gate would refuse can be produced; it adds no learning "
-        "rule and no tick path and is never reached from a live root. Consumers: tests/test_g1c_records.py (which runs every line "
-        "through the real gate parsers), run_selfchecks (its brain-free self-check) and the G1C-NEW campaign harness. An instrument "
+        "GATE2-DRAW lines in the null_scale_gate's literal form (every line is run through the real gate parsers in its tests, and every "
+        "free-text field refuses text that could smuggle a second record); it adds no learning "
+        "rule and no tick path and is never reached from a live root. Consumers: tests/test_g1c_records.py, run_selfchecks (its "
+        "brain-free self-check) and the G1C-NEW campaign harness (NOT BUILT yet: it is built in the following commits and does not "
+        "exist at the commit that adds this row). An instrument "
         "row like pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row "
         "when the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the writers.",
     ),
