@@ -26,11 +26,31 @@ def test_category_is_the_largest_group_lowest_index_on_a_tie():
     assert ro.frame_category(frame) == 3
 
 
-def test_ridge_misses_until_the_first_refit_and_is_fresh_per_call():
+def test_ridge_misses_until_the_first_solve_and_is_fresh_per_call():
     cats = [3] * 100
-    x = np.ones((99, 2))
-    assert ro.prequential_accuracy(x, cats[1:]) == pytest.approx(79 / 99)  # first 20 pairs unfit
-    assert ro.prequential_accuracy(x, cats[1:]) == ro.prequential_accuracy(x, cats[1:])
+    feats = np.ones((100, 1))
+    assert ro.frame_accuracy(feats, cats) == pytest.approx(
+        79 / 99
+    )  # 20 predictions precede the solve
+    assert ro.frame_accuracy(feats, cats) == ro.frame_accuracy(
+        feats, cats
+    )  # a fresh readout each call
+
+
+def test_the_ridge_is_the_existing_reference_readout_not_a_copy():
+    from snn_data_lake.instruments.memory_diagnostic import ReferenceReadout
+
+    assert issubclass(ro.RoundedReadout, ReferenceReadout)  # P2: one mechanism
+    # only predict() is overridden: the schedule, the penalty and the solve are the parent's
+    assert ro.RoundedReadout._solve is ReferenceReadout._solve
+    assert ro.RoundedReadout._penalty is ReferenceReadout._penalty
+    readout = ro.RoundedReadout()
+    readout.observe([1.0, 0.0], 0)  # one pair needs a second event to exist; builds x with the bias
+    readout.observe([0.0, 1.0], 1)
+    assert (
+        readout._penalty()[-1, -1] == 0.0
+    )  # the bias is unpenalized (hand check of the parent's rule)
+    assert readout._penalty()[0, 0] == 1.0
 
 
 def test_argmax_is_over_scores_rounded_to_nine_decimals_lowest_on_a_tie():
