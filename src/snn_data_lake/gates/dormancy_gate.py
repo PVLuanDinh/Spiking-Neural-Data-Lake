@@ -182,7 +182,7 @@ EXEMPT = {
         "the four registered looks and final boundaries, the pilot's single SD_pilot output with its STOP cut, the mde_cap rule at the "
         "cap and the futility mdes, as pure functions so the registered numbers can be asserted before any CI-IN datum; it adds no "
         "learning rule and no tick path and is never reached from a live root. Consumers: tests/test_g1c_sequential.py, run_selfchecks "
-        "(its brain-free self-check) and the G1C-NEW campaign harness (built in the following commits). An instrument row like "
+        "(its brain-free self-check) and the G1C-NEW campaign harness (NOT BUILT yet: it is built in the following commits and does not exist at the commit that adds this row). An instrument row like "
         "pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row when the "
         "G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the rule.",
     ),

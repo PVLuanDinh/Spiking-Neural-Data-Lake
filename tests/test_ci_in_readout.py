@@ -95,3 +95,33 @@ def test_tag202_oracle_control_known_answers_three_decimals():
 def test_gate1_positive_control_known_answer():
     t = ro.gate1_control_t()
     assert round(t, 3) == GATE1_CONTROL and ro.t_met(t, 12)
+
+
+# ---- fold of reviewer-b #11011 B2 and B4 --------------------------------------------------------
+def test_the_rounded_argmax_is_what_predict_uses_not_the_parents_raw_argmax():
+    from snn_data_lake.instruments.memory_diagnostic import ReferenceReadout
+
+    for cls in (ro.RoundedReadout, ReferenceReadout):
+        r = cls()
+        r.x = np.array([1.0, 1.0])
+        r.classes = (4, 9)
+        r.w = np.array([[0.5, 0.5 + 1e-12], [0.0, 0.0]])  # scores .5 and .5 + 1e-12: a tie at 9 dp
+        got = r.predict()
+        assert got == (4 if cls is ro.RoundedReadout else 9)  # the registered change, and only that
+    # a gap of 1e-7 is a real difference at 9 decimals: both pick the larger score
+    r = ro.RoundedReadout()
+    r.x = np.array([1.0, 1.0])
+    r.classes = (4, 9)
+    r.w = np.array([[0.5, 0.5 + 1e-7], [0.0, 0.0]])
+    assert r.predict() == 9
+
+
+def test_paired_t_delegates_to_the_existing_helper_and_keeps_only_the_infinity_rule_local():
+    from snn_data_lake.instruments import paired_contrast as pc
+
+    sample = [0.02, -0.01, 0.03, 0.0, 0.015, 0.011]
+    assert ro.paired_t(sample) == pc.paired_t(sample)
+    # equal values: the helper's variance is float fuzz (1e16 here), the registered rule is +/- inf
+    assert ro.paired_t([0.1, 0.1, 0.1]) == float("inf")
+    assert ro.paired_t([-0.1, -0.1]) == float("-inf")
+    assert ro.paired_t([0.0, 0.0, 0.0]) == 0.0

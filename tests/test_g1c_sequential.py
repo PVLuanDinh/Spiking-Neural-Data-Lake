@@ -113,3 +113,9 @@ def test_registered_t_constants_match_the_t_quantile():
     assert round(ps.t_quantile(0.95, 12), 4) == ro.T_CRIT[12] == 1.7823
     assert round(ps.t_quantile(0.95, 25), 4) == ro.T_CRIT[25] == sq.T_CRIT_25 == 1.7081
     assert round(ps.t_quantile(0.80, 25), 4) == sq.T80_25 == 0.8562
+
+
+def test_pilot_stop_refuses_a_non_finite_sd():
+    for bad in (float("nan"), float("inf"), -0.1):
+        with pytest.raises(ValueError):
+            sq.pilot_stops(bad)

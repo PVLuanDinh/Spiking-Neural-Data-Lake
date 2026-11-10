@@ -1,5 +1,5 @@
 # reuses: instruments/memory_diagnostic.py::ReferenceReadout (G1B 2.2's online ridge; P2: one mechanism) -- this module adds only the registered rounded argmax, Gate 1's pool-free e1/e2 and the oracle known answers
-# distinct-from: instruments/paired_contrast.py -- a seed-paired t with an exact sign-flip FPR; this is the plain one-sided paired t with the registered t_crit and the SD = 0 rule
+# reuses: instruments/paired_contrast.py::paired_t (the plain one-sided paired t, P2: one mechanism) -- only the registered SD = 0 rule (0 for a zero mean, +/- infinity by sign) is local, because the helper returns 0.0 there
 """G1C-NEW reference readout, Gate 1 and the pool-free known answers.
 
 PREREG-NEW.md (frozen, sha256 aa03d0f7...8663) sections 1b, 3 and 5. Pool-free: everything here reads the
@@ -16,6 +16,7 @@ import math
 
 import numpy as np
 
+from snn_data_lake.instruments import paired_contrast
 from snn_data_lake.instruments.memory_diagnostic import ReferenceReadout
 
 CATEGORIES, GROUPS, FRAMES = 21, 20, 100
@@ -95,7 +96,7 @@ def paired_t(diffs) -> float:
     mean = float(diffs.mean())
     if float(np.ptp(diffs)) == 0.0:
         return 0.0 if mean == 0.0 else math.copysign(math.inf, mean)
-    return mean / (float(diffs.std(ddof=1)) / math.sqrt(len(diffs)))
+    return paired_contrast.paired_t([float(d) for d in diffs])
 
 
 def t_met(t: float, n_minus_one: int) -> bool:

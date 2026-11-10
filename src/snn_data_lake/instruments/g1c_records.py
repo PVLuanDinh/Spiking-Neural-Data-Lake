@@ -7,8 +7,9 @@ rewrite is PENDING to `REF:<evidence path>#g1c-new-carried-state`, valid only be
 10 x the null's own units. RUN-RECORD and GATE2-DRAW use prefixes the gate does not read.
 
 What the writers guarantee: the lines they emit parse in the real gate (tests/test_g1c_records.py runs every
-form through parse_null / parse_retest / RECORD_RE / STATEMENT_RE), every FREE-TEXT field refuses a newline,
-backtick, emphasis, quote marker, pipe, the words NULL-RECORD / RETEST-RECORD and any text the gate's
+form through parse_null / parse_retest / RECORD_RE / STATEMENT_RE), every FREE-TEXT field must be ONE printable-ASCII
+line (str.splitlines(), which the gate uses, also splits on U+0085, U+2028, U+2029 and the \x0b-\x1e controls)
+and refuses backtick, emphasis, quote marker, pipe, the words NULL-RECORD / RETEST-RECORD and any text the gate's
 STATEMENT_RE reads, and ALL terminal records go through terminal_record(): a null writes a NULL-RECORD, every
 other outcome one RUN-RECORD. What they do NOT guarantee: that the caller writes only one terminal record per
 run (a run's record count is the campaign harness's to enforce, and the gate's R-UNRECORDED reads the file).
@@ -49,7 +50,9 @@ GATE2_REDS = {
 }
 _SHA40 = re.compile(r"[0-9a-f]{40}")
 _SHA12 = re.compile(r"[0-9a-f]{12}")
-_FORBIDDEN_CHARS = re.compile(r"[\x00-\x1f\x7f`*>|]")
+# one printable ASCII line only: the gate reads files with str.splitlines(), which also splits on
+# U+0085, U+2028, U+2029, \x0b, \x0c and \x1c-\x1e, so anything outside 0x20-0x7e is refused
+_FORBIDDEN_CHARS = re.compile(r"[^\x20-\x7e]|[`*>|]")
 _RECORD_WORDS = re.compile(r"(null|retest|run)-record", re.I)
 _RETEST_LINE = re.compile(
     rf"RETEST-RECORD: {METHOD} \| axis=units \| units=([1-9][0-9]*) \| result=(null|charges) \| of={EVIDENCE_PATH}"
@@ -60,7 +63,11 @@ def _free_text(value: str, name: str) -> str:
     """A free-text field: one line, no markdown or table characters, no record words, no deletion statement."""
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{name} must be a non-empty string")
-    if _FORBIDDEN_CHARS.search(value) or _RECORD_WORDS.search(value):
+    if (
+        _FORBIDDEN_CHARS.search(value)
+        or len(value.splitlines()) != 1
+        or _RECORD_WORDS.search(value)
+    ):
         raise ValueError(
             f"{name} carries a character or record word that could smuggle a record: {value!r}"
         )
@@ -125,9 +132,10 @@ def _detail_fields(
     start_state: str,
     gate1: str,
     harm_fired: bool,
+    min_n: int = 1,
 ) -> str:
-    if not 1 <= n_used <= 26:
-        raise ValueError("recordings used must be 1..26")
+    if not min_n <= n_used <= 26:
+        raise ValueError(f"recordings used must be {min_n}..26")
     if start_state not in START_STATES:
         raise ValueError(f"start_state must be one of {START_STATES}")
     if gate1 not in GATE1_READINGS:
@@ -139,7 +147,7 @@ def _detail_fields(
         raise ValueError("sd_pilot must be a finite non-negative number")
     return (
         f"recordings used = {n_used} (<= 26); planning-SD mde 0.01002; L_IR {l_ir}, "
-        f"L_IR_driven {l_ir_driven}, L_IR_eff {l_ir_eff}; SD_pilot {sd_pilot}; start_state={start_state}; "
+        f"L_IR_driven {l_ir_driven}, L_IR_eff {l_ir_eff}; SD_pilot {sd_pilot:.5f}; start_state={start_state}; "
         f"Gate 1 {gate1}; harm reading {'fired' if harm_fired else 'not fired'}; Carried ticks per "
         f"recording {CARRIED_TICKS}, Settled {SETTLED_TICKS_PER_PERCEPT} ticks per percept x {PERCEPTS} = "
         f"{SETTLED_TICKS_PER_PERCEPT * PERCEPTS:,}"
@@ -160,16 +168,26 @@ def run_record(
 ) -> str:
     """ONE RUN-RECORD for every terminal outcome that is not a null; several conditions at once name all of them.
 
-    The body is the NULL-DETAIL fields (detail=...) or one validated free-text reason, plus the `pool_ir=0`
+    The body is the NULL-DETAIL fields (detail=..., recordings used 0..26: a pilot STOP or a pre-datum
+    refusal may have used none), a validated free-text reason, or both (`; reason=...`), plus the `pool_ir=0`
     slot when POOL-IR measured L_IR_eff = 0 (that is a field of the terminal record, not a record of its own)."""
     names = (dispositions,) if isinstance(dispositions, str) else tuple(dispositions)
     if not names or any(n not in RUN_DISPOSITIONS for n in names):
         raise ValueError(
             f"dispositions must be from {RUN_DISPOSITIONS}, a null writes a NULL-RECORD"
         )
-    if (detail is None) == (reason is None):
-        raise ValueError("give exactly one of detail (the NULL-DETAIL fields) or reason")
-    body = _detail_fields(**detail) if detail is not None else _free_text(reason, "reason")
+    if detail is None and reason is None:
+        raise ValueError("give detail (the NULL-DETAIL fields), a reason, or both")
+    parts = []
+    if detail is not None:
+        parts.append(_detail_fields(**{**detail, "min_n": 0}))
+    if reason is not None:
+        parts.append(
+            _free_text(reason, "reason")
+            if detail is None
+            else "reason=" + _free_text(reason, "reason")
+        )
+    body = "; ".join(parts)
     if pool_ir_zero:
         body += "; pool_ir=0"
     return f"RUN-RECORD: {'+'.join(names)} | {body}"
@@ -182,6 +200,21 @@ def terminal_record(outcome: str, **kwargs) -> str:
     if outcome in RUN_DISPOSITIONS:
         return run_record(outcome, **kwargs)
     raise ValueError(f"outcome must be NULL or one of {RUN_DISPOSITIONS}")
+
+
+class TerminalRecorder:
+    """ONE terminal record per run: the first write() returns it, every later write() is refused. The gate
+    reads RUN-RECORD and NULL-RECORD in one file as separate lines and stays green on two, so the count has
+    to be enforced where the record is made (the campaign harness holds one of these per run)."""
+
+    def __init__(self) -> None:
+        self.written: str | None = None
+
+    def write(self, outcome: str, **kwargs) -> str:
+        if self.written is not None:
+            raise ValueError("this run already wrote its terminal record: one run, one record")
+        self.written = terminal_record(outcome, **kwargs)
+        return self.written
 
 
 def gate2_draw(red: str, *, tag: int, sha12: str, lag: int | None, reading: str, t: float) -> str:

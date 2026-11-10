@@ -47,7 +47,9 @@ def sd_pilot(d) -> dict[str, float]:
 
 
 def pilot_stops(sd: float) -> bool:
-    """STOP iff SD_pilot > 0.019052; a value exactly at the cut runs."""
+    """STOP iff SD_pilot > 0.019052; a value exactly at the cut runs; a non-finite or negative SD is refused."""
+    if not math.isfinite(sd) or sd < 0:
+        raise ValueError(f"SD_pilot must be a finite non-negative number, got {sd!r}")
     return sd > SD_CUT
 
 

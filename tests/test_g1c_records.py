@@ -218,3 +218,60 @@ def test_the_statement_regex_never_matches_what_the_writers_emit():
         ),
     ]
     assert not any(nsg.STATEMENT_RE.search(re.sub(r"[*_`]", "", x)) for x in lines)
+
+
+# ---- fold of t1110-reviewer #11008 and t1110-reviewer-b #11011 ------------------------------
+LINE_BREAKS = ("a b", "a b", "a\u0085b", "a\x0bb", "a\x0cb", "a\x1cb", "a\x1db", "a\x1eb")
+
+
+def test_the_gate_splits_lines_on_more_than_newline():
+    # the reality the writers must match: str.splitlines() is what null_scale_gate._lines uses
+    for text in LINE_BREAKS:
+        assert len(text.splitlines()) == 2, repr(text)
+
+
+@pytest.mark.parametrize("bad", LINE_BREAKS + ("café", "tab\there", "a\nb"))
+def test_free_text_must_be_one_ascii_printable_line(bad):
+    with pytest.raises(ValueError):
+        rec.run_record("VOID", reason=bad)
+
+
+def test_a_line_break_smuggle_cannot_hide_a_pending_null_record():
+    # the demonstrated attack: a fence line behind U+2028 hides the NULL-RECORD below it
+    attack = "first run ~~~"
+    with pytest.raises(ValueError):
+        rec.run_record("INCONCLUSIVE", reason=attack)
+
+
+def test_run_record_carries_the_fields_for_a_pilot_stop_and_a_refusal():
+    stop = rec.run_record("STOP", detail={**DETAIL, "n_used": 0})
+    assert stop.startswith("RUN-RECORD: STOP | ") and "recordings used = 0" in stop
+    assert "SD_pilot 0.01610" in stop
+    both = rec.run_record(
+        "REFUSED", detail={**DETAIL, "n_used": 0}, reason="the pinned converter sha differs"
+    )
+    assert "recordings used = 0" in both and "reason=the pinned converter sha differs" in both
+    with pytest.raises(ValueError):
+        rec.run_record("VOID")  # neither detail nor reason
+    for bad in (-1, 27):
+        with pytest.raises(ValueError):
+            rec.run_record("VOID", detail={**DETAIL, "n_used": bad})
+    with pytest.raises(ValueError):
+        rec.null_detail(**{**DETAIL, "n_used": 0})  # a null used at least one recording
+
+
+def test_sd_pilot_is_printed_to_five_decimals_not_as_a_raw_float():
+    line = rec.null_detail(**{**DETAIL, "sd_pilot": 0.016100000000000003})
+    assert "SD_pilot 0.01610" in line and "0.016100000000000003" not in line
+
+
+def test_one_terminal_record_per_run():
+    r = rec.TerminalRecorder()
+    first = r.write("PASS", reason="crossed at look 2")
+    assert first.startswith("RUN-RECORD: PASS | ") and r.written == first
+    with pytest.raises(ValueError):
+        r.write("VOID", reason="a second record")  # one run, one terminal record
+    n = rec.TerminalRecorder()
+    n.write("NULL", units=256, mde=0.01002, since=SINCE)
+    with pytest.raises(ValueError):
+        n.write("PASS", reason="after a null")
