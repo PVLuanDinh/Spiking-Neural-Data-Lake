@@ -350,6 +350,8 @@ REGIONS = {
         "unit_organization",
         # G1(b) pool-selection campaign: section 2's steps, ordering and taxonomy
         "pool_selection",
+        # G1C-NEW (PREREG-NEW.md section 4): POOL-IR delay-line controls and the 0.02 / 80% trace rule; offline, never a tick
+        "pool_ir",
         # specs/022 T021: pinned-payload neuter + margin surveillance + replay-twice A/B; bare == both controls
         "port_charge_probe",
         # specs/022 T102 (R1): the bounded-recall audit's generator-side oracle, workload generator, I2/I3-I7 probes; brain-free core only

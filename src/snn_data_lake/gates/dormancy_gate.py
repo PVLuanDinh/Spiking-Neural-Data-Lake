@@ -154,6 +154,17 @@ EXEMPT = {
         "disposition deleted the `_plan_w` rule it measured (T125), not this harness. Retire this row when no E1b/E1c/E1d record "
         "still needs a replay on its pinned base (the records are closed, or T126's replacement row supersedes them).",
     ),
+    "pool_ir": (
+        "permanent",
+        "G1C-NEW's POOL-IR delay-line controls and trace rule (PREREG-NEW.md section 4, frozen sha256 aa03d0f7...8663): a governed "
+        "measurement instrument, not a mechanism. It builds two feed-forward banks on a harness-built Synapses (delays 8..40 ticks, "
+        "which KernelLsmPool cannot carry) and reads the 0.02 / 80% impulse-response rule, so the registered controls can fire "
+        "before any CI-IN datum; it adds no learning rule and no tick path and is never reached from a live root. Consumers: "
+        "tests/test_pool_ir.py, run_selfchecks (its brain-free self-check) and the G1C-NEW campaign harness "
+        "(the production POOL-IR measurement on KernelLsmPool, built in the following commits). This row is an instrument "
+        "row, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row when "
+        "the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the controls.",
+    ),
     "g5_part_d_reading": (
         "permanent",
         "G5 / T113 Part D D1's reader (a governed benchmark instrument; record evidence/g5-readout-variants.md D.4 and notes (c)-(f)): "
