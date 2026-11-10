@@ -354,6 +354,8 @@ REGIONS = {
         "pool_ir",
         # G1C-NEW (PREREG-NEW.md sections 1b, 3, 5): the CI-IN reference ridge, Gate 1's e1/e2 and the pool-free known answers; offline
         "ci_in_readout",
+        # G1C-NEW (PREREG-NEW.md section 8): the four-look design with registered boundaries, the SD pilot and the cap null rule; offline
+        "g1c_sequential",
         # specs/022 T021: pinned-payload neuter + margin surveillance + replay-twice A/B; bare == both controls
         "port_charge_probe",
         # specs/022 T102 (R1): the bounded-recall audit's generator-side oracle, workload generator, I2/I3-I7 probes; brain-free core only

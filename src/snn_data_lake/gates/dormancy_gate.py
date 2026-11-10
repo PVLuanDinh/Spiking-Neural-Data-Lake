@@ -176,6 +176,16 @@ EXEMPT = {
         "like pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row "
         "when the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the readout.",
     ),
+    "g1c_sequential": (
+        "permanent",
+        "G1C-NEW's sequential decision rule, SD pilot and cap null rule (PREREG-NEW.md section 8, frozen sha256 aa03d0f7...8663): "
+        "the four registered looks and final boundaries, the pilot's single SD_pilot output with its STOP cut, the mde_cap rule at the "
+        "cap and the futility mdes, as pure functions so the registered numbers can be asserted before any CI-IN datum; it adds no "
+        "learning rule and no tick path and is never reached from a live root. Consumers: tests/test_g1c_sequential.py, run_selfchecks "
+        "(its brain-free self-check) and the G1C-NEW campaign harness (built in the following commits). An instrument row like "
+        "pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row when the "
+        "G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the rule.",
+    ),
     "g5_part_d_reading": (
         "permanent",
         "G5 / T113 Part D D1's reader (a governed benchmark instrument; record evidence/g5-readout-variants.md D.4 and notes (c)-(f)): "
