@@ -165,6 +165,17 @@ EXEMPT = {
         "row, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row when "
         "the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the controls.",
     ),
+    "ci_in_readout": (
+        "permanent",
+        "G1C-NEW's pool-free reference readout, Gate 1's e1 / e2 contrast and the registered known answers (PREREG-NEW.md "
+        "sections 1b, 3 and 5, frozen sha256 aa03d0f7...8663): a governed measurement instrument, not a mechanism. It restates "
+        "G1B 2.2's online ridge with the registered rounded argmax and reads category sequences only (never the pool), so the "
+        "TAG 202 / 242 / 101 known answers can be reproduced before any CI-IN datum; it adds no learning rule and no tick path and "
+        "is never reached from a live root. Consumers: tests/test_ci_in_readout.py, run_selfchecks (its brain-free self-check) and "
+        "the G1C-NEW campaign harness (the production Gate 1 / Gate 2 reads, built in the following commits). An instrument row "
+        "like pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row "
+        "when the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the readout.",
+    ),
     "g5_part_d_reading": (
         "permanent",
         "G5 / T113 Part D D1's reader (a governed benchmark instrument; record evidence/g5-readout-variants.md D.4 and notes (c)-(f)): "

@@ -1,0 +1,77 @@
+"""G1C-NEW reference readout, Gate 1 and the pool-free known answers (PREREG-NEW.md
+sections 1b, 3 and 5, frozen sha256 aa03d0f7...8663).
+
+The known answers are registered to three decimals: the oracle's iid reading on
+the TAG 242 plant at L_plant 2..9, the oracle control on the TAG 202 plant, and
+Gate 1's positive control on TAG 101. A mismatch at three decimals is a harness
+defect even if every reading has the registered MET / NOT MET direction.
+
+RED FIRST: this file was written before instruments/ci_in_readout.py existed."""
+
+import numpy as np
+import pytest
+
+from snn_data_lake.instruments import ci_in_readout as ro
+
+TAG242 = [0.232, 0.139, 0.307, 0.827, 0.000, -0.096, -0.676, -0.269]
+TAG202 = [21.921, 23.400, 28.405, 55.511, 59.903, 56.334, 58.843, 46.968]
+GATE1_CONTROL = 15.167
+
+
+def test_category_is_the_largest_group_lowest_index_on_a_tie():
+    frame = np.zeros(700, dtype=int)
+    assert ro.frame_category(frame) == 20  # an all-zero frame
+    frame[35 * 3 : 35 * 3 + 4] = 1  # group 3 has 4 spikes
+    frame[35 * 7 : 35 * 7 + 4] = 1  # group 7 ties with it
+    assert ro.frame_category(frame) == 3
+
+
+def test_ridge_misses_until_the_first_refit_and_is_fresh_per_call():
+    cats = [3] * 100
+    x = np.ones((99, 2))
+    assert ro.prequential_accuracy(x, cats[1:]) == pytest.approx(79 / 99)  # first 20 pairs unfit
+    assert ro.prequential_accuracy(x, cats[1:]) == ro.prequential_accuracy(x, cats[1:])
+
+
+def test_argmax_is_over_scores_rounded_to_nine_decimals_lowest_on_a_tie():
+    assert ro.argmax_rounded(np.array([0.5, 0.5 + 1e-12, 0.1])) == 0  # sub-1e-9 noise is a tie
+    assert ro.argmax_rounded(np.array([0.1, 0.5, 0.5])) == 1
+    assert ro.argmax_rounded(np.array([0.5, 0.5 + 1e-6])) == 1
+
+
+def test_paired_t_standard_deviation_zero_rule():
+    assert ro.paired_t([0.0, 0.0, 0.0]) == 0.0
+    assert ro.paired_t([0.1, 0.1, 0.1]) == float("inf")
+    assert ro.paired_t([-0.1, -0.1]) == float("-inf")
+    assert ro.paired_t([1.0, 2.0, 3.0]) == pytest.approx(2.0 / (1.0 / np.sqrt(3)))
+
+
+def test_categories_are_drawn_before_anything_else_from_a_three_element_free_key():
+    a = ro.plant_categories(202, 1, 3)
+    b = ro.plant_categories(202, 1, 3)
+    assert a == b and len(a) == 100
+    assert all(a[t] == (a[t - 3] + 1) % 20 for t in range(3, 100))
+    iid = ro.iid_categories(242, 1)
+    assert len(iid) == 100 and iid != a
+
+
+def test_gate1_control_recurrence():
+    c = ro.gate1_control_categories(1)
+    assert len(c) == 100 and all(c[t] == (c[t - 2] + 1) % 20 for t in range(2, 100))
+
+
+def test_tag242_oracle_iid_known_answers_three_decimals():
+    got = [round(ro.oracle_iid_t(L), 3) for L in range(2, 10)]
+    assert got == TAG242
+    assert all(not ro.t_met(t, 25) for t in got)  # every L reads NOT MET
+
+
+def test_tag202_oracle_control_known_answers_three_decimals():
+    got = [round(ro.oracle_control_t(L), 3) for L in range(2, 10)]
+    assert got == TAG202
+    assert all(ro.t_met(t, 25) for t in got)
+
+
+def test_gate1_positive_control_known_answer():
+    t = ro.gate1_control_t()
+    assert round(t, 3) == GATE1_CONTROL and ro.t_met(t, 12)
