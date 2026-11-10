@@ -5,6 +5,7 @@ output field and STOP cut, the mde_cap rule at the cap and the futility mdes.
 RED FIRST: this file was written before instruments/g1c_sequential.py existed."""
 
 import math
+import re
 
 import numpy as np
 import pytest
@@ -78,3 +79,37 @@ def test_sample_size_fields_for_the_evidence_section():
     f = sq.sample_size_fields()
     assert f["n_target"] == 24 and f["hard_cap"] == 26 and f["looks"] == (6, 13, 19, 26)
     assert math.isclose(f["planning_sd"], 0.0191) and f["futility_bound"] == "EMPTY"
+
+
+# ---- F7: the rendered Sample size (P1) section against the REAL sample_size_gate ----------
+def _gate_reds(tmp_path, section: str):
+    from snn_data_lake.gates import sample_size_gate as ssg
+
+    ev = tmp_path / "specs" / "x" / "evidence"
+    ev.mkdir(parents=True)
+    (ev / "g1c-new.md").write_text(
+        "# G1C-NEW pre-registration evidence\n\n" + section, encoding="utf-8"
+    )
+    return ssg.check(
+        root=tmp_path, grandfathered=frozenset(), owes_at_freeze={}, not_prereg=frozenset()
+    ).reds
+
+
+def test_the_rendered_sample_size_section_passes_the_real_gate(tmp_path):
+    assert _gate_reds(tmp_path, sq.sample_size_section()) == []
+
+
+def test_the_sample_size_gate_check_has_a_positive_control(tmp_path):
+    section = re.sub("(?i)futility", "stopping", sq.sample_size_section())
+    reds = _gate_reds(tmp_path, section)
+    assert reds and reds[0].code == "R-FIELD" and "futility" in reds[0].message
+
+
+# ---- F8: the registered t constants against the repo's t quantile ------------------------
+def test_registered_t_constants_match_the_t_quantile():
+    from snn_data_lake.instruments import ci_in_readout as ro
+    from snn_data_lake.instruments import pool_selection as ps
+
+    assert round(ps.t_quantile(0.95, 12), 4) == ro.T_CRIT[12] == 1.7823
+    assert round(ps.t_quantile(0.95, 25), 4) == ro.T_CRIT[25] == sq.T_CRIT_25 == 1.7081
+    assert round(ps.t_quantile(0.80, 25), 4) == sq.T80_25 == 0.8562

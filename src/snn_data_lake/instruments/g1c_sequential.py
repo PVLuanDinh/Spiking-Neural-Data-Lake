@@ -1,4 +1,5 @@
 # distinct-from: instruments/pool_selection.py -- G1(b)'s power rule over its own seed table; this is G1C-NEW's registered four-look Lan-DeMets O'Brien-Fleming design with its pilot and cap rule
+# distinct-from: instruments/rpe_charge.py::seq_boundaries / seq_decision, instruments/aii_o6_design.py::cum_alpha, instruments/readout_staleness.py::look_reading -- those compute analytic z boundaries or other rows' looks; these are the REGISTERED Monte Carlo t boundaries of G1C-NEW (never recomputed here)
 # distinct-from: instruments/ci_in_readout.py -- the readout and the pool-free known answers; this holds only the sequential decision, the SD pilot and the mde_cap null rule
 """G1C-NEW sequential design, SD pilot and null rule (PREREG-NEW.md section 8, frozen sha256 aa03d0f7...8663).
 
@@ -71,7 +72,7 @@ def harm_reading(n: int, t: float) -> bool:
 
 
 def sample_size_fields() -> dict:
-    """The seven field words the evidence file's 'Sample size (P1)' section must carry (section 9)."""
+    """The registered numbers of section 8 by field (keys are Python names, NOT the gate's field words)."""
     return {
         "planning_sd": PLANNING_SD,
         "effect": DELTA,
@@ -81,6 +82,23 @@ def sample_size_fields() -> dict:
         "futility_bound": "EMPTY",
         "hard_cap": HARD_CAP,
     }
+
+
+def sample_size_section() -> str:
+    """The 'Sample size (P1)' section of the evidence file, rendered with the seven field words the real
+    sample_size_gate reads (SD, effect or mde, target, look(s), spending, futility, cap); the tests run it
+    through that gate."""
+    f = sample_size_fields()
+    return (
+        "## Sample size (P1)\n\n"
+        f"- Planning SD of D: {f['planning_sd']} accuracy units (the g1c SD; one pre-registered re-check at look 1).\n"
+        f"- Effect of interest: Delta = {f['effect']:.4f}; mde at the cap from the observed SD (section 8).\n"
+        f"- Fixed-sample target: n = {f['n_target']} at one-sided .05 and power .8.\n"
+        f"- Looks at n = {', '.join(map(str, f['looks']))}; alpha spending: {f['alpha_spending']}; "
+        f"boundaries {', '.join(map(str, BOUNDARIES))} registered final.\n"
+        f"- Futility bound: {f['futility_bound']} (only the cap qualifies).\n"
+        f"- Hard cap: n = {f['hard_cap']}.\n"
+    )
 
 
 def main() -> int:
