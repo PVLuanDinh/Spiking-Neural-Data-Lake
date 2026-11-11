@@ -79,7 +79,11 @@ from snn_data_lake.faculties.set_points import (
 from snn_data_lake.growth.grower import Grower, PerceptProblem
 from snn_data_lake.growth.growing_learner import GrowingLearner
 from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
-from snn_data_lake.reservoir.brain_reservoir import BrainReservoir
+from snn_data_lake.reservoir.brain_reservoir import (
+    BrainReservoir,
+    tag_growth_blob,
+    widen_growth_blob,
+)
 from snn_data_lake.sleep.circadian_clock import CircadianClock, light_cycle
 from snn_data_lake.sleep.experience_replay import ReplayBuffer
 from snn_data_lake.sleep.sleep_replay import AttractorNet
@@ -1602,7 +1606,9 @@ class Brain:
                 try:
                     from snn_data_lake.substrate.home import load_growth
 
-                    eng.restore_growth_state(load_growth())
+                    eng.restore_growth_state(
+                        widen_growth_blob(load_growth())
+                    )  # D14: +256 zero cols
                 except Exception:  # a broken or absent record must never block brain construction
                     pass
             return eng
@@ -2592,16 +2598,20 @@ class Brain:
         # on state() rather than swallowed silently: a feed that dies inside this except would
         # otherwise read as "the brain perceives nothing" forever.
         if self.neuro is not None and res.get("unit") is not None:
+            phi = None  # None = the pool is absent this tick: the features then carry a zero tail
             try:  # D14 C2: one reservoir percept per feed tick; P maps the width d onto 64 inputs
-                self._reservoir.pool.percept(self._reservoir.project(res["percept"]))
+                phi = self._reservoir.pool.percept(self._reservoir.project(res["percept"]))
+                self._reservoir.flush(
+                    self._persist
+                )  # the record is durable before any widened event
             except (
                 ValueError
             ):  # REFUSED (a width change, a non-finite percept): counted, on state()
                 self._reservoir.refuse()
             except Exception:  # a pool or kernel fault: counted APART from a refusal, on state()
                 self._reservoir.fault()
-            try:
-                self.grower.observe(res["percept"], int(res["unit"]))
+            try:  # D14 C3: the grower's features are the percept then phi (width d + 256)
+                self.grower.observe(self._reservoir.features(res["percept"], phi), int(res["unit"]))
             except Exception:
                 self._neuro_feed_refusals += 1
         pcs = float(res.get("pc_surprise", 0.0) or 0.0)  # live generative-percept prediction-error
@@ -5203,7 +5213,7 @@ class Brain:
                 return False
             from snn_data_lake.substrate.home import save_growth
 
-            save_growth(self.neuro.growth_state_bytes())
+            save_growth(tag_growth_blob(self.neuro.growth_state_bytes()))  # D14: carries the tag
             return True
         except Exception:
             return False
@@ -6059,7 +6069,9 @@ class Brain:
             try:
                 held = int(self.brain.arm.learner.n_units)
                 self.neuro.restore_transitions(
-                    events, n_units=held, current_session=int(self._session)
+                    self._reservoir.pad_events(events),  # D14: pre-D14 events + 256 zeros
+                    n_units=held,
+                    current_session=int(self._session),
                 )
                 # D2: the durable prototype count, restored here and advanced only by a landed flush
                 self._r2_proto_boot = self._r2_proto_flushed = held

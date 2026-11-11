@@ -1,0 +1,223 @@
+"""D14 commit (c): the grower consumes the pool (D14 PREREG C3, A1.3, A2.1): the features are
+the percept then phi; a pre-D14 growth blob is widened by 256 zero columns and a pre-D14 percept
+event is padded with 256 zeros, both IN MEMORY, by ONE rule, in the D14 module (no engine edit).
+
+Run: python -I -B -m pytest tests/test_brain_reservoir_features.py -p no:cacheprovider --no-cov"""
+
+import io
+import struct
+
+import numpy as np
+import pytest
+
+from snn_data_lake.engine.brain import make_brain
+from snn_data_lake.growth.grower import Grower
+from snn_data_lake.growth.neurogenesis_engine import (
+    NeurogenesisSelfImprove,
+    pack_percept,
+    unpack_percept,
+)
+from snn_data_lake.reservoir import brain_reservoir as br
+from snn_data_lake.reservoir import recurrent_pool as rp
+
+D, L, M = 7, 5, 3  # a toy grown model: width 7, 5 units, 3 categories
+
+
+def _blob(d=D, seed=0):
+    rng = np.random.default_rng(seed)
+    out = io.BytesIO()
+    np.savez(
+        out,
+        fmt=np.array(NeurogenesisSelfImprove.GROWTH_FORMAT),
+        W=rng.standard_normal((L, d)).astype(np.float32),
+        b=rng.standard_normal(L).astype(np.float32),
+        beta=rng.standard_normal((L, M)).astype(np.float32),
+        d_in=np.array(d),
+        m_out=np.array(M),
+        n_units=np.array(L),
+        acc=np.array(0.5),
+        ticks=np.array(40),
+    )
+    return out.getvalue()
+
+
+def _arrays(blob):
+    with np.load(io.BytesIO(blob), allow_pickle=False) as z:
+        return {k: z[k] for k in z.files}
+
+
+# ---- the features ----------------------------------------------------------------------------
+def test_features_are_the_percept_then_phi_and_a_missing_phi_is_a_zero_tail():
+    percept, phi = np.linspace(0.1, 0.9, 9), np.linspace(0.0, 1.0, br.POOL_COLS)
+    f = br.features(percept, phi)
+    assert len(f) == 9 + br.POOL_COLS and f[:9] == [float(v) for v in percept]
+    assert f[9:] == [float(v) for v in phi] and br.POOL_COLS == 256 == rp.N
+    assert br.features(percept, None)[9:] == [0.0] * br.POOL_COLS  # "pool absent", never starved
+    with pytest.raises(ValueError, match="REFUSED"):
+        br.features(percept, np.zeros(255))
+
+
+# ---- the growth blob: tagged on write, widened by 256 zero columns on read -------------------
+def test_widening_a_pre_d14_blob_adds_256_zero_columns_and_leaves_everything_else():
+    old = _arrays(_blob())
+    new = _arrays(br.widen_growth_blob(_blob()))
+    assert new["W"].shape == (L, D + 256) and new["W"].dtype == old["W"].dtype
+    assert np.array_equal(new["W"][:, :D], old["W"]) and not new["W"][:, D:].any()
+    assert int(new["d_in"]) == D + 256 and int(new[br.GROWTH_TAG]) == 256
+    for key in ("b", "beta", "m_out", "n_units", "acc", "ticks", "fmt"):
+        assert np.array_equal(new[key], old[key]), key
+
+
+def test_a_tagged_blob_is_not_widened_again_and_tagging_keeps_W():
+    once = br.widen_growth_blob(_blob())
+    assert br.widen_growth_blob(once) == once  # idempotent: a post-D14 blob is read as it is
+    tagged = br.tag_growth_blob(_blob())
+    arrays = _arrays(tagged)
+    assert arrays["W"].shape == (L, D) and int(arrays[br.GROWTH_TAG]) == 256
+    assert br.tag_growth_blob(tagged) == tagged and br.widen_growth_blob(tagged) == tagged
+
+
+def test_a_blob_this_rule_cannot_read_is_handed_back_for_the_engine_to_refuse():
+    assert br.widen_growth_blob(None) is None and br.widen_growth_blob(b"") == b""
+    assert br.widen_growth_blob(b"not an npz") == b"not an npz"
+    bad = _arrays(_blob())
+    bad["d_in"] = np.array(D + 1)  # W's width disagrees with d_in
+    out = io.BytesIO()
+    np.savez(out, **bad)
+    assert br.widen_growth_blob(out.getvalue()) == out.getvalue()
+
+
+def _ulps(a, b):
+    ia, ib = a.view(np.int32).astype(np.int64), b.view(np.int32).astype(np.int64)
+    return int(np.max(np.abs(ia - ib)))
+
+
+def test_a_widened_model_predicts_the_same_on_zero_padded_old_inputs():
+    # the real engine restores both blobs; the 10-input max-ulp probe is printed BEFORE the byte
+    # comparison (reviewer-4 advisory): extra zero terms may change a BLAS summation order
+    old_eng, new_eng = NeurogenesisSelfImprove(), NeurogenesisSelfImprove()
+    assert old_eng.restore_growth_state(_blob()) and new_eng.restore_growth_state(
+        br.widen_growth_blob(_blob())
+    )
+    assert new_eng._model.d_in == D + 256 and old_eng._model.d_in == D
+    x = np.random.default_rng(1).random((10, D)).astype(np.float32)
+    x_pad = np.concatenate([x, np.zeros((10, 256), np.float32)], axis=1)
+    import torch
+
+    om, nm = old_eng._model, new_eng._model
+
+    def rates(model, inputs):
+        with torch.no_grad():
+            t = torch.tensor(inputs, device=model.device)
+            return model._rates(t, model.W, model.b).cpu().numpy()
+
+    old_r, new_r = rates(om, x), rates(nm, x_pad)
+    print("max ulp over the 10-input probe:", _ulps(old_r, new_r))
+    assert old_r.shape == new_r.shape and _ulps(old_r, new_r) == 0  # byte-equal on this probe
+    old_d = om.decide(torch.tensor(old_r, device=om.device)).cpu().numpy()
+    new_d = nm.decide(torch.tensor(new_r, device=nm.device)).cpu().numpy()
+    assert np.array_equal(old_d, new_d)
+
+
+# ---- the percept events: pre-D14 events are padded, the lake record is never touched ---------
+def _event(width, kind="percept", encoder=None):
+    x = [0.25] * width
+    return {
+        "kind": kind,
+        "x": pack_percept(x),
+        "encoder": encoder or f"arm.percept gained width={width}",
+        "seq": "1",
+    }
+
+
+def test_pre_d14_percept_events_are_padded_with_256_zeros_and_the_width_they_declare():
+    events = [_event(D), _event(D, kind="teach"), _event(D + 2)]
+    out = br.pad_percept_events(events, D)
+    assert out[0]["encoder"] == f"arm.percept gained width={D + 256}"
+    assert unpack_percept(out[0]["x"]) == [0.25] * D + [0.0] * 256
+    assert out[1] == events[1]  # another kind passes untouched
+    assert out[2] == events[2]  # a stranger width passes untouched: the engine counts it
+    assert events[0]["encoder"] == f"arm.percept gained width={D}"  # the input is not mutated
+    assert br.pad_percept_events([_event(D + 256)], D) == [_event(D + 256)]  # a post-D14 event
+    no_record = br.pad_percept_events([_event(D), _event(D + 2)], None)  # a pre-D14 home: all old
+    assert [unpack_percept(e["x"]).__len__() for e in no_record] == [D + 256, D + 2 + 256]
+
+
+def test_events_this_rule_cannot_read_pass_untouched():
+    bad_x = dict(_event(D), x="%%%not base64%%%")
+    bad_enc = _event(D, encoder="synthetic.stream.k5")
+    lying = dict(_event(D), encoder=f"arm.percept gained width={D + 1}")  # declared != len(x)
+    assert br.pad_percept_events([bad_x, bad_enc, lying], D) == [bad_x, bad_enc, lying]
+    assert struct.calcsize("<d") == 8  # pack_percept's float64 contract the padding relies on
+
+
+# ---- the record is written once, durably, before any widened event ----------------------------
+def _stub_save(monkeypatch):
+    from snn_data_lake.substrate import home
+
+    calls = []
+    monkeypatch.setattr(home, "save_state", lambda name, obj: calls.append((name, obj)) or True)
+    return calls
+
+
+def test_the_record_is_written_when_it_first_exists_and_again_only_when_it_changes(monkeypatch):
+    calls = _stub_save(monkeypatch)
+    res = br.BrainReservoir(0)
+    assert res.flush(True) is False and calls == []  # no P yet: nothing to write
+    res.project(np.full(12, 0.5))
+    assert res.flush(True) is True and len(calls) == 1
+    assert res.flush(True) is False and len(calls) == 1  # unchanged: nothing is written again
+    res.proj = res.proj.copy()
+    res.d = 13  # a changed record is written
+    assert res.flush(True) is True and len(calls) == 2
+
+
+# ---- through the brain: the grower is fed the percept then phi ---------------------------------
+def _ticks_until(brain, condition, limit=240):
+    for _ in range(limit):
+        brain.tick()
+        if condition():
+            return
+    raise AssertionError("VOID: the condition never held inside the tick budget")
+
+
+def test_the_grower_is_fed_the_percept_then_the_pools_phi(monkeypatch):
+    seen = {"features": [], "phi": []}
+    real_observe, real_percept = Grower.observe, rp._Pool.percept
+
+    def observe(self, features, category):
+        seen["features"].append(list(features))
+        return real_observe(self, features, category)
+
+    def percept(self, x):
+        out = real_percept(self, x)
+        seen["phi"].append(list(out))
+        return out
+
+    monkeypatch.setattr(Grower, "observe", observe)
+    monkeypatch.setattr(rp._Pool, "percept", percept)
+    brain = make_brain(seed=0, persist=False)
+    _ticks_until(brain, lambda: len(seen["phi"]) >= 3)
+    d = brain._reservoir.d
+    for features, phi in zip(seen["features"], seen["phi"], strict=False):
+        assert len(features) == d + 256 and features[d:] == phi  # the percept, then phi, in order
+    assert brain.state()["reservoir"]["refusals"] == 0
+    brain.close()
+
+
+def test_a_failing_pool_feeds_the_grower_a_zero_tail_not_nothing(monkeypatch):
+    seen = []
+    real_observe = Grower.observe
+    monkeypatch.setattr(
+        Grower, "observe", lambda self, f, c: seen.append(list(f)) or real_observe(self, f, c)
+    )
+
+    def boom(self, x):
+        raise RuntimeError("kernel fault")
+
+    monkeypatch.setattr(rp._Pool, "percept", boom)
+    brain = make_brain(seed=0, persist=False)
+    _ticks_until(brain, lambda: len(seen) >= 2)
+    assert all(len(f) > 256 and not any(f[-256:]) for f in seen)  # a zero tail: "pool absent"
+    assert brain.state()["reservoir"]["faults"] >= 2 and brain._neuro_feed_refusals == 0
+    brain.close()
