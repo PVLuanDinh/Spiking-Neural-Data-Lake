@@ -131,6 +131,7 @@ else:  # live / neuter: grow on a fresh home, report the consumer's output
     out["w"] = hashlib.sha256(wbytes).hexdigest() if wbytes is not None else None
     out["trajectory"] = [list(map(float, t)) for t in eng.trajectory]
     out["observed"] = int(eng.observed)
+out["device"] = str(eng._model.device) if eng._model is not None else None  # the NAMED device
 b.close()
 print("R4OUT " + json.dumps(out, sort_keys=True))
 """
@@ -151,7 +152,10 @@ def _run(home, mode, *, src=ROOT / "src", seed=7, cuda=False):
     )
     lines = [ln for ln in r.stdout.splitlines() if ln.startswith("R4OUT ")]
     assert r.returncode == 0 and lines, (r.returncode, r.stdout[-600:], r.stderr[-1500:])
-    return json.loads(lines[-1][len("R4OUT ") :])
+    out = json.loads(lines[-1][len("R4OUT ") :])
+    if not cuda:  # reviewer-b #11334 (v): hiding CUDA is asserted on the model, not assumed
+        assert out["device"] in (None, "cpu"), out["device"]
+    return out
 
 
 def _fresh(home, tmp_path):
