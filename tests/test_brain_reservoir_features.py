@@ -224,17 +224,27 @@ def test_a_failing_pool_feeds_the_grower_a_zero_tail_not_nothing(monkeypatch):
 
 
 # ---- (c4): events a D14 brain wrote, the tag guard, the failure counter, the first-feed flush --
-def test_events_a_d14_brain_wrote_get_their_declared_width_fixed_in_memory():
-    d14_event = _event(D + 256, encoder=f"arm.percept gained width={D}")  # what the sink writes
-    out = br.pad_percept_events([d14_event], D)
-    assert out[0]["encoder"] == f"arm.percept gained width={D + 256}"
-    assert out[0]["x"] == d14_event["x"] and len(unpack_percept(out[0]["x"])) == D + 256
-    assert d14_event["encoder"] == f"arm.percept gained width={D}"  # the input is not mutated
-    # without the recorded width the rule cannot tell: such an event passes untouched (counted)
-    assert br.pad_percept_events([d14_event], None) == [d14_event]
-    # a width that is neither d nor d + 256 is never touched
-    odd = _event(D + 100, encoder=f"arm.percept gained width={D}")
-    assert br.pad_percept_events([odd], D) == [odd]
+def test_the_encoder_registry_knows_the_widened_percept_and_nothing_else_new():
+    from snn_data_lake.substrate.learner_events import KIND_SPECS
+
+    encoders = KIND_SPECS["percept"]["encoders"]
+    assert "arm.percept gained width=64" in encoders  # width-64 events still hydrate
+    assert "arm.percept gained width=320" in encoders  # 64 + 256: the percept then phi
+    assert "arm.percept gained width=321" not in encoders and len(encoders) == 2
+
+
+def test_d14_written_events_pass_the_padding_rule_untouched_and_pre_d14_ones_are_padded():
+    d14_event = _event(
+        D + 256, encoder=f"arm.percept gained width={D + 256}"
+    )  # what the sink writes
+    assert br.pad_percept_events([d14_event], D) == [d14_event]  # true width: nothing to do
+    old = _event(D)
+    padded = br.pad_percept_events([old, d14_event], D)
+    assert padded[0]["encoder"] == f"arm.percept gained width={D + 256}" and padded[1] == d14_event
+    # an event whose declared width misstates its x (the shape the (c4) rule used to repair) is no
+    # longer rewritten: the sink cannot write one now, so it passes and the engine counts it
+    liar = _event(D + 256, encoder=f"arm.percept gained width={D}")
+    assert br.pad_percept_events([liar], D) == [liar]
 
 
 def test_the_tag_is_written_only_on_a_feature_wide_model_and_a_failed_widening_is_counted():
@@ -286,13 +296,46 @@ def test_the_record_is_flushed_before_the_grower_journals_even_when_the_pool_fau
     brain.close()
 
 
-def test_the_encoder_registry_knows_the_widened_percept_and_nothing_else_new():
-    from snn_data_lake.substrate.learner_events import KIND_SPECS
+# ---- (c5): no double widening after a base-tree round trip, blocked padding, zero tails -------
+def _stub_record(monkeypatch, d):
+    import json
 
-    encoders = KIND_SPECS["percept"]["encoders"]
-    assert "arm.percept gained width=64" in encoders  # width-64 events still hydrate
-    assert "arm.percept gained width=320" in encoders  # 64 + 256: the percept then phi
-    assert "arm.percept gained width=321" not in encoders and len(encoders) == 2
+    from snn_data_lake.substrate import home
+
+    rec = {"d": d, "crc32": 1, "recording_seed": br.SEED_BASE, "format_version": 1}
+    monkeypatch.setattr(home, "load_named_state", lambda name, path=None: json.dumps(rec).encode())
+
+
+def test_an_untagged_wide_blob_is_not_widened_again_when_the_lake_records_d(monkeypatch):
+    # reviewer-b #11269 N1: a BASE build ignores the tag, restores the wide model, re-saves it
+    # untagged; widening it again would make d + 512
+    _stub_record(monkeypatch, D)
+    wide_untagged = _arrays(br.widen_growth_blob(_blob()))
+    del wide_untagged[br.GROWTH_TAG]
+    out = io.BytesIO()
+    np.savez(out, **wide_untagged)
+    assert br.widen_growth_blob(out.getvalue()) == out.getvalue()  # d_in 263 != the recorded 7
+    assert _arrays(br.widen_growth_blob(_blob()))["W"].shape == (L, D + 256)  # a narrow one widens
+
+
+def test_with_no_record_an_untagged_blob_is_a_pre_d14_model_and_widens(monkeypatch):
+    from snn_data_lake.substrate import home
+
+    monkeypatch.setattr(home, "load_named_state", lambda name, path=None: None)
+    assert _arrays(br.widen_growth_blob(_blob()))["W"].shape == (L, D + 256)
+
+
+def test_a_blocked_brain_pads_nothing_and_counts_the_zero_tails():
+    res = br.BrainReservoir(0)
+    events = [_event(D), _event(D + 256, encoder=f"arm.percept gained width={D}")]
+    res.blocked, res.d = True, D
+    assert res.pad_events(events) == events  # a refused record: the events pass untouched
+    res.blocked = False
+    assert res.pad_events(events) != events  # unblocked with the recorded d: they are fixed
+    assert res.zero_tails == 0
+    res.features([0.1] * 3, None)
+    res.features([0.1] * 3, np.zeros(256))
+    assert res.zero_tails == 1 and res.state()["zero_tails"] == 1  # only the absent phi counts
 
 
 def test_a_d14_brain_journals_its_percepts_under_their_true_width(monkeypatch):

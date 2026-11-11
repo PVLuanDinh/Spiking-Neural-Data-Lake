@@ -28,6 +28,11 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 BASE = Path(os.environ.get("D14_BASE_TREE", r"D:\AI-project\lanes\d14-base-1110"))
 pytestmark = [pytest.mark.slow, pytest.mark.pool]
+# R4's byte-equal check holds ONLY when both arms run on the SAME device: the engine fits a model
+# in-process on the CPU but restores it onto CUDA when one is visible, and CUDA's reciprocal-
+# multiply moves some rates by 1 float32 ulp (reviewer-b #11269). Every child here hides CUDA
+# (CPU on both arms) and the rates must agree to ZERO ulp; the CUDA artefact has its own test.
+MAX_ULP = 0
 
 _CHILD = r"""
 import hashlib, json, os, struct, sys
@@ -131,12 +136,18 @@ print("R4OUT " + json.dumps(out, sort_keys=True))
 """
 
 
-def _run(home, mode, *, src=ROOT / "src", seed=7):
+def _run(home, mode, *, src=ROOT / "src", seed=7, cuda=False):
+    env = dict(os.environ)
+    if not cuda:
+        # "-1" hides every device; an EMPTY value does nothing on Windows (it reads as unset), which
+        # is how an earlier version of this test ran on CUDA while claiming CPU
+        env["CUDA_VISIBLE_DEVICES"] = "-1"
     r = subprocess.run(
         [sys.executable, "-c", _CHILD, str(home), mode, str(src), str(seed)],
         capture_output=True,
         text=True,
         timeout=900,
+        env=env,
     )
     lines = [ln for ln in r.stdout.splitlines() if ln.startswith("R4OUT ")]
     assert r.returncode == 0 and lines, (r.returncode, r.stdout[-600:], r.stderr[-1500:])
@@ -179,7 +190,7 @@ def test_r4_a_base_tree_home_restores_widened_with_equal_predictions_and_no_refu
     # decisions) are the pre-registered byte-equal quantity, and the rates stay within a few ulp
     ulps = _ulps(base["rates"], got["rates"])
     print("max ulp over the 10-input probe (rates):", ulps)
-    assert ulps <= 4, ulps
+    assert ulps <= MAX_ULP, ulps
     assert got["decisions"] == base["decisions"]  # the predictions are byte-equal
     # the same on the engine's OWN hydrated old inputs (not synthetic ones), reviewer #11250 B3
     matched = [k for k in got["real"] if k in base["real"]]
@@ -187,7 +198,7 @@ def test_r4_a_base_tree_home_restores_widened_with_equal_predictions_and_no_refu
     assert all(got["real"][k][1] == base["real"][k][1] for k in matched)  # decisions equal
     worst = max(_ulps(base["real"][k][0], got["real"][k][0]) for k in matched)
     print("real inputs matched:", len(matched), "max ulp:", worst)
-    assert worst <= 4, worst
+    assert worst <= MAX_ULP, worst
     assert got["hydrated"] > 0 and got["transition_refusals"].get("width", 0) == 0
     assert got["feed_refusals"] == 0  # a widened feed meets a widened model and widened buffer
     assert got["reservoir"]["refusals"] == 0 and got["reservoir"]["faults"] == 0
@@ -233,20 +244,29 @@ def test_a_d14_written_home_restarts_with_its_new_transitions_hydrated_and_the_m
     assert again["model_d"] == first["d"]  # the tag stops a second widening (320, not 576)
     # same tree, same width, no widening: only the restart itself. Its rates may still differ in the
     # last bit from the live model's (see the restart-noise test), its decisions never
-    assert _ulps(again["rates"], first["rates"]) <= 4
+    assert _ulps(again["rates"], first["rates"]) <= MAX_ULP
     assert again["decisions"] == first["decisions"]
     assert again["hydrated"] > 0, "the D14-written transitions were not hydrated"
     assert again["transition_refusals"].get("width", 0) == 0
     assert again["feed_refusals"] == 0 and again["reservoir"]["refusals"] == 0
 
 
-def test_the_one_ulp_is_the_restarts_own_noise_not_the_widening(seeded, tmp_path):
-    # A24.3 attributed the 1-ulp difference of R4's rates to the zero columns changing the matmul's
-    # accumulation order. That was not measured. Restore the BASE home with the BASE tree (width 64,
-    # nothing widened) and compare with the base brain's own live model: the figure is the baseline.
+def test_the_one_ulp_is_a_cpu_versus_cuda_artefact_not_the_widening_and_not_the_restart(
+    seeded, tmp_path
+):
+    # A24.3 blamed the zero columns' accumulation order; A26 first blamed "restart noise".
+    # Neither was right (reviewer-b #11269 B2): the engine fits in-process on CPU and restores
+    # onto CUDA when one is visible. Same device (CPU), same tree, no widening: ZERO ulp. CUDA
+    # visible on the restoring arm only: the 1-ulp figure appears, on the BASE tree too.
     home, base = seeded
-    restored = _run(_fresh(home, tmp_path), "restore", src=BASE / "src")
-    assert restored["model_d"] == base["d"]  # the base tree restores it at width 64: no widening
-    noise = _ulps(base["rates"], restored["rates"])
-    print("base live vs base restored (same tree, same width): max ulp", noise)
-    assert restored["decisions"] == base["decisions"] and noise <= 4
+    cpu = _run(_fresh(home, tmp_path / "cpu"), "restore", src=BASE / "src")
+    assert cpu["model_d"] == base["d"] and _ulps(base["rates"], cpu["rates"]) == 0
+    assert cpu["decisions"] == base["decisions"]
+    import torch
+
+    if not torch.cuda.is_available():
+        pytest.skip("no CUDA here: the artefact needs a CUDA device to show")
+    cuda = _run(_fresh(home, tmp_path / "cuda"), "restore", src=BASE / "src", cuda=True)
+    noise = _ulps(base["rates"], cuda["rates"])
+    print("base on CPU vs base restored onto CUDA: max ulp", noise)
+    assert cuda["decisions"] == base["decisions"] and 0 < noise <= 1

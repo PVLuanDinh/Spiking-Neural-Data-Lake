@@ -331,6 +331,7 @@ def test_state_surfaces_the_width_refusals_faults_clips_and_the_restore_note():
         "refusals",
         "faults",
         "flush_failures",
+        "zero_tails",
         "clips",
         "growth_widen_failures",
         "restore",
