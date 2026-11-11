@@ -12,6 +12,7 @@ Run: python -I -B -m pytest tests/test_brain_reservoir_restart.py -p no:cachepro
 (each child is one brain process, 1.5-4.8 GB: run serially, never alongside another brain)."""
 
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -31,11 +32,20 @@ assert snn_data_lake.__file__.lower().startswith(src.lower()), snn_data_lake.__f
 from snn_data_lake.reservoir import brain_reservoir as br
 if mode == "perturb":
     br.SEED_BASE += 1  # planted red 1: a perturbed seed derivation
+if mode == "noblock":  # planted red 3: a flush that ignores `blocked` overwrites a refused record
+    def _flush(self, persist):
+        if not persist or self.proj is None:
+            return False
+        from snn_data_lake.substrate.home import save_state
+        record = self.record()
+        self._flushed = record
+        return bool(save_state(br.STATE_NAME, record))
+    br.BrainReservoir.flush = _flush
 if mode == "skip":
     br.BrainReservoir.restore = lambda self: "skipped"  # planted red 2: the record is never read
 from snn_data_lake.engine.brain import make_brain
 b = make_brain(seed=seed, persist=True)
-if mode == "parent":
+if mode in ("parent", "childtick", "noblock"):  # these FEED, so they have a P to flush
     for _ in range(400):
         b.tick()
         if b._reservoir.d is not None:
@@ -57,6 +67,10 @@ def _run(home, mode, seed=7):
     lines = [ln for ln in r.stdout.splitlines() if ln.startswith("R3OUT ")]
     assert r.returncode == 0 and lines, (r.returncode, r.stdout[-600:], r.stderr[-1200:])
     return json.loads(lines[-1][len("R3OUT ") :])
+
+
+def br_seed(brain_seed):
+    return 1_000_003 + brain_seed  # brain_reservoir.SEED_BASE + the brain's seed
 
 
 def _same(a, b):
@@ -101,6 +115,17 @@ def test_control_a_child_over_an_empty_lake_has_no_record(parent, tmp_path):
 
 def test_a_brain_of_another_seed_refuses_the_record_and_does_not_overwrite_it(parent):
     home, p = parent
-    other = _run(home, "child", seed=8)  # closes: its flush must not touch the lake record
+    # the seed-8 child FEEDS until its own P is drawn, then closes: a flush that ignored `blocked`
+    # would now overwrite the lake record (without the guard this test goes red)
+    other = _run(home, "childtick", seed=8)
     assert other["state"]["restore"].startswith("refused") and other["state"]["blocked"]
+    assert other["rec"] and other["rec"]["recording_seed"] == br_seed(8)  # it really had a P
     assert _same(p, _run(home, "child"))  # the original brain still reads its own record back
+
+
+def test_planted_red_3_a_flush_that_ignores_blocked_overwrites_the_record(parent, tmp_path):
+    home, p = parent
+    copy = tmp_path / "home"
+    shutil.copytree(home, copy)  # the shared home stays pristine for the other tests
+    _run(copy, "noblock", seed=8)  # feeds, then its unguarded flush replaces the seed-7 record
+    assert not _same(p, _run(copy, "child"))  # the original brain no longer reads its record back

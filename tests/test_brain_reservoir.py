@@ -321,9 +321,76 @@ def test_flush_writes_only_a_persisted_unblocked_brain_that_has_a_projection(mon
 def test_state_surfaces_the_width_refusals_faults_clips_and_the_restore_note():
     brain = make_brain(seed=0, persist=False)
     state = brain.state()["reservoir"]
-    assert set(state) == {"d", "refusals", "faults", "clips", "restore", "blocked"}
+    assert set(state) == {
+        "d",
+        "refusals",
+        "faults",
+        "flush_failures",
+        "clips",
+        "restore",
+        "blocked",
+    }
     assert state["d"] is None and state["restore"] == "not restored" and state["blocked"] is False
     brain._reservoir.refuse()
     brain._reservoir.fault()
     assert (brain.state()["reservoir"]["refusals"], brain.state()["reservoir"]["faults"]) == (1, 1)
     brain.close()
+
+
+# ---- D-489: building a Brain needs the two lineage baselines; a missing one REFUSES, by name ---
+@pytest.mark.parametrize(
+    ("module", "attr", "command"),
+    [
+        (
+            "snn_data_lake.gates.determinism_gate",
+            "BASELINE",
+            "python -m snn_data_lake.gates.determinism_gate --measure",
+        ),
+        (
+            "snn_data_lake.reservoir.kernel_tick",
+            "PARTITION_BASELINE",
+            "python -m snn_data_lake.reservoir.kernel_tick --derive-p",
+        ),
+    ],
+)
+def test_make_brain_refuses_without_a_lineage_baseline_naming_the_path_and_the_command(
+    monkeypatch, tmp_path, module, attr, command
+):
+    import importlib
+
+    gone = tmp_path / "absent_baseline.json"
+    monkeypatch.setattr(importlib.import_module(module), attr, gone)
+    with pytest.raises(ValueError, match="REFUSED") as exc:
+        make_brain(seed=0, persist=False)
+    assert str(gone) in str(exc.value) and command in str(exc.value)
+    with pytest.raises(ValueError, match="REFUSED"):
+        br.BrainReservoir(0)  # the module's own constructor refuses the same way
+
+
+def test_a_failed_flush_is_counted_surfaced_and_retried(monkeypatch):
+    from snn_data_lake.substrate import home
+
+    def boom(name, obj):
+        raise OSError("lake full")
+
+    monkeypatch.setattr(home, "save_state", boom)
+    res = br.BrainReservoir(0)
+    res.project(np.full(12, 0.5))
+    assert res.flush(True) is False and res.flush_failures == 1
+    assert res.state()["flush_failures"] == 1
+    assert (
+        res.record() != res._flushed
+    )  # nothing was recorded as written, so the next flush retries
+    calls = []
+    monkeypatch.setattr(home, "save_state", lambda name, obj: calls.append(obj) or True)
+    assert res.flush(True) is True and calls == [res.record()]
+
+
+def test_the_crc_is_little_endian_float64_in_the_writer_and_the_reader():
+    import zlib
+
+    res = br.BrainReservoir(0)
+    res.project(np.full(12, 0.5))
+    expected = zlib.crc32(res.proj.astype("<f8").tobytes())
+    assert res.record()["crc32"] == expected == br._crc(res.proj)
+    assert zlib.crc32(res.proj.astype(">f8").tobytes()) != expected  # the byte order is observable

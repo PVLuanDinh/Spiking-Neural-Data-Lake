@@ -62,6 +62,11 @@ def in_recording_range(seed) -> bool:
     )
 
 
+def _crc(proj) -> int:
+    """crc32 of P's bytes, pinned little-endian float64 in BOTH the writer and the reader."""
+    return zlib.crc32(np.ascontiguousarray(proj, dtype="<f8").tobytes())
+
+
 def draw_projection(seed: int, d: int) -> np.ndarray:
     """P (64 x d): non-negative, rows summing to 1, from the SeedSequence stream of A2.3."""
     if d < 1:
@@ -71,17 +76,40 @@ def draw_projection(seed: int, d: int) -> np.ndarray:
     return raw / raw.sum(axis=1, keepdims=True)
 
 
+# distinct-from: growth/h01_ingest.py::_verified_source -- refuses its OWN pinned data file when
+#   absent or its hash differs (a different file, a different job); this one refuses a Brain whose
+#   two committed lineage baselines are missing. The other matches (amdahl_gate, sleep_pruner_census,
+#   quality_diversity, eligible_circuit_census) each refuse their own inputs; none shares this job.
+def _require_lineage_baselines() -> None:
+    """Refuse a missing baseline file, naming its path and the command that writes it (D-489)."""
+    from snn_data_lake.gates.determinism_gate import BASELINE
+    from snn_data_lake.reservoir.kernel_tick import PARTITION_BASELINE
+
+    needs = (
+        (BASELINE, "python -m snn_data_lake.gates.determinism_gate --measure"),
+        (PARTITION_BASELINE, "python -m snn_data_lake.reservoir.kernel_tick --derive-p"),
+    )
+    missing = [f"{path} (produce it with `{how}`)" for path, how in needs if not path.exists()]
+    if missing:
+        raise ValueError(
+            "REFUSED: a Brain builds its reservoir pool at construction and needs the committed "
+            "lineage baselines; missing: " + "; ".join(missing)
+        )
+
+
 class BrainReservoir:
     """The brain's one pool and its projection. `refusals` counts feeds the pool refused, `clips`
     the entries the [0,1] guard had to clip (expected 0, A1.2)."""
 
     def __init__(self, brain_seed: int):
         self.recording_seed = recording_seed(brain_seed)
+        _require_lineage_baselines()
         self.pool = make_pool("lsm", R_B3_WITNESS["lsm"], self.recording_seed, "carried", window=0)
         self.d: int | None = None
         self.proj: np.ndarray | None = None
         self.refusals = 0  # feeds refused for a REASON (a width change, a non-finite percept)
         self.faults = 0  # feeds the pool or kernel raised on: counted APART from a refusal
+        self.flush_failures = 0  # record writes the lake refused or that raised (never silent)
         self.clips = 0
         self.blocked = False  # a refused lake record is never overwritten by this brain's flush
         self._flushed: dict | None = None  # the record the lake last took from (or gave) this brain
@@ -122,7 +150,7 @@ class BrainReservoir:
             return {}
         return {
             "d": self.d,
-            "crc32": zlib.crc32(np.ascontiguousarray(self.proj, dtype=np.float64).tobytes()),
+            "crc32": _crc(self.proj),
             "recording_seed": self.recording_seed,
             "format_version": FORMAT_VERSION,
         }
@@ -147,7 +175,7 @@ class BrainReservoir:
                 self._refuse("record bound to another seed or format version")
             else:
                 proj = draw_projection(self.recording_seed, rec["d"])
-                if zlib.crc32(np.ascontiguousarray(proj).tobytes()) != rec["crc32"]:
+                if _crc(proj) != rec["crc32"]:
                     self._refuse("crc of the re-derived P differs from the record")
                 else:
                     self.d, self.proj = rec["d"], proj
@@ -183,6 +211,7 @@ class BrainReservoir:
 
             written = bool(save_state(STATE_NAME, record))
         except Exception:
+            self.flush_failures += 1
             return False
         self._flushed = record
         return written
@@ -193,6 +222,7 @@ class BrainReservoir:
             "d": self.d,
             "refusals": self.refusals,
             "faults": self.faults,
+            "flush_failures": self.flush_failures,
             "clips": self.clips,
             "restore": self.restore_note,
             "blocked": self.blocked,

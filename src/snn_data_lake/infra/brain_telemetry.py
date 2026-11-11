@@ -424,6 +424,12 @@ PROVENANCE = {
         "circadian flushes since construction that wrote nothing because they raised or the keep of "
         "a refused record failed (a failed keep is retried every onset); 0 = none (2026-10-29)"
     ),
+    "reservoir": (
+        "D14 brain-owned pool: d is the percept width the projection was drawn at "
+        "(lake-restored from reservoir_projection.json); refusals, faults, flush_failures and clips "
+        "are process-lifetime counters, zeroed at restart; blocked = this process refused the lake "
+        "record and will not overwrite it"
+    ),
 }
 
 
