@@ -68,11 +68,14 @@ if mode in ("neuter", "live"):
 def f32hex(a):
     return np.ascontiguousarray(a, dtype=np.float32).tobytes().hex()
 
+DEVICES = []  # the device of the model AT THE MOMENT each probe computed its rates
+
 def real_probe(eng):
     # rates and decisions on the ENGINE'S OWN buffered old inputs (hydrated or live), keyed by the
     # first 64 values (the original percept) so a base row and its padded twin share a key
     import torch
     m = eng._model
+    DEVICES.append(str(m.device))
     out = {}
     for row in eng._buf_x:
         x = torch.tensor(np.asarray(row, dtype=np.float32)[None, :], device=m.device)
@@ -86,6 +89,7 @@ def real_probe(eng):
 def probe(eng, width):
     import torch
     m = eng._model
+    DEVICES.append(str(m.device))
     x = np.random.default_rng(1).random((10, 64)).astype(np.float32)
     if width > 64:
         x = np.concatenate([x, np.zeros((10, width - 64), np.float32)], axis=1)
@@ -131,7 +135,7 @@ else:  # live / neuter: grow on a fresh home, report the consumer's output
     out["w"] = hashlib.sha256(wbytes).hexdigest() if wbytes is not None else None
     out["trajectory"] = [list(map(float, t)) for t in eng.trajectory]
     out["observed"] = int(eng.observed)
-out["device"] = str(eng._model.device) if eng._model is not None else None  # the NAMED device
+out["probe_devices"] = DEVICES  # one entry per probe, read where the rates were computed
 b.close()
 print("R4OUT " + json.dumps(out, sort_keys=True))
 """
@@ -153,8 +157,10 @@ def _run(home, mode, *, src=ROOT / "src", seed=7, cuda=False):
     lines = [ln for ln in r.stdout.splitlines() if ln.startswith("R4OUT ")]
     assert r.returncode == 0 and lines, (r.returncode, r.stdout[-600:], r.stderr[-1500:])
     out = json.loads(lines[-1][len("R4OUT ") :])
-    if not cuda:  # reviewer-b #11334 (v): hiding CUDA is asserted on the model, not assumed
-        assert out["device"] in (None, "cpu"), out["device"]
+    if not cuda:  # reviewer-b #11334 (v), reviewer #11408: every probe of a CPU run ran on cpu
+        assert set(out["probe_devices"]) <= {"cpu"}, out["probe_devices"]
+        if "rates" in out or "real" in out:  # a run that probed names its device: never empty
+            assert out["probe_devices"], "a probe ran but recorded no device"
     return out
 
 
