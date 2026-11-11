@@ -29,6 +29,9 @@ SEED_BASE = (
 SEED_MAX = 999_999  # Brain._seed is refused outside [0, SEED_MAX]
 P_SPAWN_KEY = 0xD14
 FORMAT_VERSION = 1
+STATE_NAME = "reservoir_projection.json"  # A2.2: ONE named sub-record under the existing _T_STATE
+MAX_D = 65_536  # a record claiming a wider percept is refused, not allocated (64 x d float64)
+_RECORD_KEYS = frozenset({"d", "crc32", "recording_seed", "format_version"})
 
 
 def recording_seed(brain_seed: int) -> int:
@@ -60,6 +63,8 @@ class BrainReservoir:
         self.proj: np.ndarray | None = None
         self.refusals = 0
         self.clips = 0
+        self.blocked = False  # a refused lake record is never overwritten by this brain's flush
+        self.restore_note = "not restored"
 
     def project(self, x) -> np.ndarray:
         """The percept mapped onto the pool's 64 inputs; P is drawn at the first width, never again."""
@@ -88,6 +93,70 @@ class BrainReservoir:
             "crc32": zlib.crc32(np.ascontiguousarray(self.proj, dtype=np.float64).tobytes()),
             "recording_seed": self.recording_seed,
             "format_version": FORMAT_VERSION,
+        }
+
+    def restore(self) -> str:
+        """Read the lake record (A2.2) and adopt it: P is re-derived from the recording seed and the
+        recorded d, and its crc must equal the record's. A record that is malformed, bound to another
+        seed or version, or whose crc differs is REFUSED (never adopted, never overwritten: the
+        flush is blocked) and the note says why. An absent record is a fresh brain: P is drawn at
+        the first percept's width. Never raises."""
+        try:
+            from snn_data_lake.substrate.home import load_state
+
+            rec = load_state(STATE_NAME, default=None)
+            if rec is None:
+                self.restore_note = "absent: P is drawn at the first percept's width"
+            elif not self._valid(rec):
+                self._refuse("malformed record")
+            elif rec["format_version"] != FORMAT_VERSION or (
+                rec["recording_seed"] != self.recording_seed
+            ):
+                self._refuse("record bound to another seed or format version")
+            else:
+                proj = draw_projection(self.recording_seed, rec["d"])
+                if zlib.crc32(np.ascontiguousarray(proj).tobytes()) != rec["crc32"]:
+                    self._refuse("crc of the re-derived P differs from the record")
+                else:
+                    self.d, self.proj = rec["d"], proj
+                    self.restore_note = f"restored: d={self.d}"
+        except Exception as exc:  # a lake read that raises is a refusal, never a dead brain
+            self._refuse(f"restore raised: {type(exc).__name__}")
+        return self.restore_note
+
+    @staticmethod
+    def _valid(rec) -> bool:
+        return (
+            isinstance(rec, dict)
+            and set(rec) == _RECORD_KEYS
+            and all(isinstance(rec[k], int) and not isinstance(rec[k], bool) for k in _RECORD_KEYS)
+            and 1 <= rec["d"] <= MAX_D
+        )
+
+    def _refuse(self, why: str) -> None:
+        self.blocked = True
+        self.restore_note = f"refused: {why}"
+
+    def flush(self, persist: bool) -> bool:
+        """Write the record (unchanged state writes nothing); True if the lake took a new one.
+        Nothing is written for a brain that is not persisted, has no P yet, or refused the record."""
+        if not persist or self.blocked or self.proj is None:
+            return False
+        try:
+            from snn_data_lake.substrate.home import save_state
+
+            return bool(save_state(STATE_NAME, self.record()))
+        except Exception:
+            return False
+
+    def state(self) -> dict:
+        """Surfaced on the brain's state(): the width, the counted refusals and clips, the restore."""
+        return {
+            "d": self.d,
+            "refusals": self.refusals,
+            "clips": self.clips,
+            "restore": self.restore_note,
+            "blocked": self.blocked,
         }
 
 

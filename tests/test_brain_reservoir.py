@@ -180,3 +180,91 @@ def test_a_width_change_refuses_and_never_redraws_p():
 
 def test_the_module_self_check_passes():
     assert br._self_check() == 0
+
+
+# ---- commit (b): the lake record, its restore and flush, surfaced on state() (A2.2, A1.2) ------
+def _stub_home(monkeypatch, stored=None, raise_on_load=False):
+    from snn_data_lake.substrate import home
+
+    calls = {"saved": []}
+
+    def load_state(name, default=None):
+        if raise_on_load:
+            raise OSError("lake unreadable")
+        return default if stored is None else stored
+
+    def save_state(name, obj):
+        calls["saved"].append((name, obj))
+        return True
+
+    monkeypatch.setattr(home, "load_state", load_state)
+    monkeypatch.setattr(home, "save_state", save_state)
+    return calls
+
+
+def _recorded(width=12, seed=0):
+    res = br.BrainReservoir(seed)
+    res.project(np.full(width, 0.5))
+    return res.record()
+
+
+def test_restore_with_no_record_is_a_fresh_brain(monkeypatch):
+    _stub_home(monkeypatch)
+    res = br.BrainReservoir(0)
+    assert res.restore().startswith("absent") and res.proj is None and res.blocked is False
+
+
+def test_restore_adopts_a_valid_record_and_a_width_change_then_refuses(monkeypatch):
+    rec = _recorded(12)
+    _stub_home(monkeypatch, stored=rec)
+    res = br.BrainReservoir(0)
+    assert res.restore() == "restored: d=12" and res.d == 12 and res.record() == rec
+    res.project(np.full(12, 0.2))  # the recorded width is accepted
+    with pytest.raises(ValueError, match="REFUSED"):
+        res.project(np.full(13, 0.2))  # a restored brain refuses another width at its FIRST percept
+
+
+def test_restore_refuses_every_bad_record_and_blocks_the_flush(monkeypatch):
+    good = _recorded(12)
+    bad_records = {
+        "foreign seed": {**good, "recording_seed": good["recording_seed"] + 1},
+        "crc differs": {**good, "crc32": good["crc32"] + 1},
+        "other version": {**good, "format_version": 2},
+        "d zero": {**good, "d": 0},
+        "d too wide": {**good, "d": br.MAX_D + 1},
+        "d a bool": {**good, "d": True},
+        "missing key": {k: v for k, v in good.items() if k != "crc32"},
+        "extra key": {**good, "x": 1},
+        "not a dict": [1, 2, 3],
+    }
+    for label, rec in bad_records.items():
+        calls = _stub_home(monkeypatch, stored=rec)
+        res = br.BrainReservoir(0)
+        note = res.restore()
+        assert note.startswith("refused") and res.blocked and res.proj is None, label
+        res.project(np.full(12, 0.5))  # it can still run: P is drawn at the first percept
+        assert res.flush(True) is False and calls["saved"] == [], label  # never overwritten
+    _stub_home(monkeypatch, raise_on_load=True)
+    res = br.BrainReservoir(0)
+    assert res.restore().startswith("refused: restore raised") and res.blocked
+
+
+def test_flush_writes_only_a_persisted_unblocked_brain_that_has_a_projection(monkeypatch):
+    calls = _stub_home(monkeypatch)
+    res = br.BrainReservoir(0)
+    assert res.flush(True) is False and calls["saved"] == []  # no P yet
+    res.project(np.full(12, 0.5))
+    assert res.flush(False) is False and calls["saved"] == []  # not persisted
+    assert res.flush(True) is True and calls["saved"] == [(br.STATE_NAME, res.record())]
+    res.blocked = True
+    assert res.flush(True) is False and len(calls["saved"]) == 1
+
+
+def test_state_surfaces_the_width_refusals_clips_and_the_restore_note():
+    brain = make_brain(seed=0, persist=False)
+    state = brain.state()["reservoir"]
+    assert set(state) == {"d", "refusals", "clips", "restore", "blocked"}
+    assert state["d"] is None and state["restore"] == "not restored" and state["blocked"] is False
+    brain._reservoir.refuse()
+    assert brain.state()["reservoir"]["refusals"] == 1
+    brain.close()

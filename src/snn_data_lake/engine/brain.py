@@ -679,6 +679,8 @@ class Brain:
         self.grower = Grower(PerceptProblem(eng)) if eng is not None else None
         # D14 C1: the brain's ONE reservoir pool (all of its logic is in reservoir/brain_reservoir.py)
         self._reservoir = BrainReservoir(self._seed)
+        if self._persist:  # A2.2: P is re-derived from the lake's {d, crc32, seed} record
+            self._reservoir.restore()
 
         # ---- language organ (brain-native, LAZY): the brain's CONVERSATION comes from the ACQUIRED
         # organ (faculties/language_acquisition, built lazily in _lm_serve -- spiking predictive coding +
@@ -3842,6 +3844,7 @@ class Brain:
             self._flush_circadian()
             self._flush_growth()
             self._flush_prototypes()  # rank 2b: the prototypes the growth is keyed to
+            self._reservoir.flush(self._persist)  # D14 A2.2: the projection's {d, crc32} record
             self._flush_coverage()  # T038: the coverage ledger rides the same cadence
             try:
                 from snn_data_lake.substrate.home import save_state
@@ -4285,6 +4288,7 @@ class Brain:
             # None = restored; else why a fresh day. Unlike `prototypes_restore`, a non-persist
             # brain is not None here: it says "not persisted" (panel #6911 MINOR-3)
             "circadian_restore": self._circadian_restore_note,
+            "reservoir": self._reservoir.state(),  # D14: width d, refusals, clips, the restore note
             "circadian_restored": self._circadian_restored,  # the record's step + phase, or None
             "circadian_flush_failed": self._circadian_flush_failed,  # raised or keep failed
             "prototype_faults": self._prototype_faults,
@@ -6379,6 +6383,7 @@ class Brain:
         # this method must not be what decides whether the brain keeps what it grew.
         self._flush_growth()
         self._flush_prototypes()  # rank 2b
+        self._reservoir.flush(self._persist)  # D14 A2.2
         # P4b (iii): after growth -- a graceful close finishes every flush, so the night block's
         # clock-first order is not needed here
         self._flush_circadian()
