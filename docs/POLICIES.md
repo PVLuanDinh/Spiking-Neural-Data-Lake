@@ -967,6 +967,13 @@ nulls here were measured on single-digit grown units, 600 ticks and 8 seeds.
    until a RETEST-RECORD (or a checked STRUCTURAL argument) exists. **No deletion without the 10x re-test**
    (owner, 2026-10-23); there is no disclosed-deletion exit. That keeps item 5's "removed, not parked behind a
    flag": the code is off the live path, dated and gated.
+
+   **Owner-granted exception, D14 only** (owner, 2026-11-07, verbatim: "Grant D14 an owner-wait exception"; D-453).
+   If D14 (the reservoir on the default tick) reads null after it lands, it does not leave the live path at once
+   under item 3: switching it off waits for the owner's decision, as D14's pre-registration states. Everything
+   else still binds: the NULL-RECORD line, item 3's expiry (the next pushed arc stays red until the owner rules or
+   a RETEST-RECORD exists), and item 4's rule that owner-drawn P4d parts are never deleted. The exception names
+   D14 alone; no other row may cite it.
 4. **Not covered.** A **measured harm** (past its pre-registered bar in the harm direction) is deleted
    without a re-test. A **structural** null (zero call sites, an empty proposer, a constant input, no
    synapses on the path) is deleted without a re-test; its record states the argument, and the argument owes
