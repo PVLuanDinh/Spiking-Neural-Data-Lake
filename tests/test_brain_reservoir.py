@@ -470,3 +470,28 @@ def test_a_false_save_is_not_a_flush_unless_the_lake_holds_the_record(monkeypatc
     assert other.flush(True) is False and other.flush_failures == 1
     lake["blob"] = b"\xff not json"  # an unreadable record is not this record either
     assert other.flush(True) is False and other.flush_failures == 2
+
+
+def test_a_true_save_marks_the_record_flushed_so_nothing_is_written_twice(monkeypatch):
+    """t1110-reviewer #11388 finding (a): deleting `self._flushed = record` on a True save survived
+    every test (it healed through the read-back one tick later). A True save alone marks the record
+    flushed: the next flush asks the lake for nothing, neither a save nor a read-back."""
+    from snn_data_lake.substrate import home
+
+    saves, loads = [], []
+
+    def save_state(name, obj):
+        saves.append(obj)
+        return True
+
+    def load_named_state(name, path=None):
+        loads.append(name)
+        return None
+
+    monkeypatch.setattr(home, "save_state", save_state)
+    monkeypatch.setattr(home, "load_named_state", load_named_state)
+    res = br.BrainReservoir(0)
+    res.project(np.full(12, 0.5))
+    assert res.flush(True) is True and res._flushed == res.record()
+    assert res.flush(True) is False and len(saves) == 1 and loads == []  # RED under the mutant
+    assert res.flush_failures == 0
