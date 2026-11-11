@@ -5989,7 +5989,7 @@ class Brain:
             raise ValueError("invalid R2 structural report")
         return values
 
-    def _append_learner_event(self, kind, slots):
+    def _append_learner_event(self, kind, slots, percept_width=None):
         """The only R2 learner writer, under the common lock and all-kind latch."""
         from snn_data_lake.substrate.home import save_episode
         from snn_data_lake.substrate.learner_events import (
@@ -6028,7 +6028,7 @@ class Brain:
             "split": "train",
             "encoder": "g5.pool_features n_in=256"
             if kind == "posed_problem"
-            else f"arm.percept gained width={self.brain.arm.learner.dim}"
+            else f"arm.percept gained width={percept_width or self.brain.arm.learner.dim}"
             if kind == "percept"
             else "text_features n_in=52",
             **slots,
@@ -6105,7 +6105,8 @@ class Brain:
                 or "percept" not in KIND_SPECS
             ):
                 return False
-            width = f"arm.percept gained width={self.brain.arm.learner.dim}"
+            percept_width = len(features)  # the vector journaled, so the slot never misstates it
+            width = f"arm.percept gained width={percept_width}"
             if width not in KIND_SPECS["percept"]["encoders"]:
                 return False  # an unregistered width is refused alone, never latched (rv-p3-a c)
             try:
@@ -6120,6 +6121,7 @@ class Brain:
                         "proto_boot": str(self._r2_proto_boot),
                         "proto_flushed": str(self._r2_proto_flushed),
                     },
+                    percept_width=percept_width,
                 )
                 if eid is None:
                     return False

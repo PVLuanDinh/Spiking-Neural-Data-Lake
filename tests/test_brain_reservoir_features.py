@@ -284,3 +284,34 @@ def test_the_record_is_flushed_before_the_grower_journals_even_when_the_pool_fau
     )  # a record exists although the pool faulted
     assert seen[0] >= 1  # and it was durable BEFORE the first widened event was fed
     brain.close()
+
+
+def test_the_encoder_registry_knows_the_widened_percept_and_nothing_else_new():
+    from snn_data_lake.substrate.learner_events import KIND_SPECS
+
+    encoders = KIND_SPECS["percept"]["encoders"]
+    assert "arm.percept gained width=64" in encoders  # width-64 events still hydrate
+    assert "arm.percept gained width=320" in encoders  # 64 + 256: the percept then phi
+    assert "arm.percept gained width=321" not in encoders and len(encoders) == 2
+
+
+def test_a_d14_brain_journals_its_percepts_under_their_true_width(monkeypatch):
+    # reviewer #11250 B1: the slot said 64 while x held 320 floats, so every restart refused them
+    from snn_data_lake.substrate import home
+
+    seen = []
+    real = home.save_episode
+
+    def spy(event):
+        if event.get("kind") == "percept":
+            seen.append(dict(event))
+        return real(event)
+
+    monkeypatch.setattr(home, "save_episode", spy)
+    brain = make_brain(seed=0, persist=True)
+    _ticks_until(brain, lambda: len(seen) >= 3)
+    for event in seen:
+        x = unpack_percept(event["x"])
+        assert event["encoder"] == f"arm.percept gained width={len(x)}"
+        assert len(x) == brain._reservoir.d + 256
+    brain.close()

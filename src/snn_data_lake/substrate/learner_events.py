@@ -92,7 +92,9 @@ KIND_SPECS = {
             "provenance",
             "encoder",
         ),
-        "encoders": frozenset({"arm.percept gained width=64"}),
+        # width 64 = the arm learner's percept; width 320 = 64 + 256, that percept followed by the
+        # reservoir pool's phi (D14 C3): the grower's feature vector, which is what this event stores
+        "encoders": frozenset({"arm.percept gained width=64", "arm.percept gained width=320"}),
     },
     # POST-DATA 2026-10-13, owner2105/2106: one durable aggregate bout, never REM items.
     "sleep_bout": {
