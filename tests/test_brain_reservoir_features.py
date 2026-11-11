@@ -346,10 +346,16 @@ def test_with_no_record_an_untagged_blob_is_a_pre_d14_model_and_widens(monkeypat
     assert _arrays(br.widen_growth_blob(_blob()))["W"].shape == (L, D + 256)
 
 
-def test_a_blocked_brain_pads_nothing_and_counts_the_zero_tails():
+def test_a_blocked_brain_pads_nothing_and_counts_the_zero_tails(monkeypatch):
+    # reviewer-b #11334 (iii): the block comes from a REFUSED lake record, not a flag set by hand
+    from snn_data_lake.substrate import home
+
+    monkeypatch.setattr(home, "load_named_state", lambda name, path=None: b"\xff not a record")
     res = br.BrainReservoir(0)
     events = [_event(D), _event(D + 256, encoder=f"arm.percept gained width={D}")]
-    res.blocked, res.d = True, D
+    assert res.restore().startswith("refused") and res.blocked and res.d is None
+    res.project(np.full(D, 0.5))  # a blocked brain still runs: P is drawn at the first percept
+    assert res.d == D and res.blocked
     assert res.pad_events(events) == events  # a refused record: the events pass untouched
     res.blocked = False
     assert res.pad_events(events) != events  # unblocked with the recorded d: they are fixed
