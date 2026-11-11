@@ -322,16 +322,18 @@ def _rewrite_growth_blob(blob, *, widen, d=None):
 
 def pad_percept_events(events, d):
     """THE ONE HYDRATION RULE for transitions (A1.3), in memory only (the lake is never rewritten): a
-    pre-D14 `percept` event of width d is padded with 256 zeros (its `x`, and the width its `encoder`
-    slot declares), the tail meaning "pool absent when this was recorded". Events a D14 brain wrote
-    already declare their true width (d + 256, registered in learner_events) and pass untouched, as
-    does every other width (the engine counts them). With the recorded projection width `d`, only
-    events of width d are padded; with no record (a pre-D14 home) every percept event is old."""
+    pre-D14 `percept` event of width d is padded with 256 zeros (its `x`, and the width its
+    `encoder` slot declares), the tail meaning "pool absent when this was recorded". Events a
+    D14 brain wrote already declare their true width (d + 256, registered in learner_events) and
+    pass untouched, as does every other width (the engine counts them). With the recorded
+    projection width `d`, only events of width d are padded; with no record, only events whose
+    widened width is a registered percept encoder are padded."""
     from snn_data_lake.growth.neurogenesis_engine import (
         _PERCEPT_WIDTH,
         pack_percept,
         unpack_percept,
     )
+    from snn_data_lake.substrate.learner_events import KIND_SPECS
 
     out = []
     for event in events:
@@ -344,6 +346,12 @@ def pad_percept_events(events, d):
             out.append(event)
             continue
         if d is not None and len(x) != d:  # a D14-written event, or a stranger: untouched
+            out.append(event)
+            continue
+        if (
+            d is None
+            and f"{_PERCEPT_ENCODER}{len(x) + POOL_COLS}" not in KIND_SPECS["percept"]["encoders"]
+        ):
             out.append(event)
             continue
         out.append(

@@ -139,8 +139,29 @@ def test_pre_d14_percept_events_are_padded_with_256_zeros_and_the_width_they_dec
     assert out[2] == events[2]  # a stranger width passes untouched: the engine counts it
     assert events[0]["encoder"] == f"arm.percept gained width={D}"  # the input is not mutated
     assert br.pad_percept_events([_event(D + 256)], D) == [_event(D + 256)]  # a post-D14 event
-    no_record = br.pad_percept_events([_event(D), _event(D + 2)], None)  # a pre-D14 home: all old
-    assert [unpack_percept(e["x"]).__len__() for e in no_record] == [D + 256, D + 2 + 256]
+
+
+def test_with_no_record_only_a_registered_pre_d14_width_is_padded():
+    """t1110-reviewer-b #11334 B1: with no usable projection record (d None) the rule used to pad
+    EVERY percept event, so an event a D14 brain wrote (320 wide) became 576 wide, a width nobody
+    registered, and the engine refused it. With d None an event is padded only when the width it
+    would get is a registered percept encoder (64 -> 320 is; 320 -> 576 and toy widths are not)."""
+    from snn_data_lake.substrate.learner_events import KIND_SPECS
+
+    encoders = KIND_SPECS["percept"]["encoders"]
+    assert (
+        "arm.percept gained width=320" in encoders
+        and "arm.percept gained width=576" not in encoders
+    )
+    d14_written = _event(64 + 256)
+    assert br.pad_percept_events([d14_written], None) == [d14_written]  # RED on c5: padded to 576
+    out = br.pad_percept_events([_event(64)], None)  # a pre-D14 home: the old event still widens
+    assert out[0]["encoder"] == "arm.percept gained width=320"
+    assert unpack_percept(out[0]["x"]) == [0.25] * 64 + [0.0] * 256
+    strangers = [_event(D), _event(D + 2)]  # widths no registered encoder is 256 above
+    assert br.pad_percept_events(strangers, None) == strangers  # RED on c5: both were padded
+    mixed = br.pad_percept_events([_event(64), d14_written, _event(64, kind="teach")], None)
+    assert [e["encoder"][-3:] for e in mixed] == ["320", "320", "=64"]
 
 
 def test_events_this_rule_cannot_read_pass_untouched():
