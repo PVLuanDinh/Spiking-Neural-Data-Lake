@@ -520,6 +520,8 @@ REGIONS = {
         "srm_neuron",
     ],
     "reservoir": [
+        # D14: the brain-owned pool + projection P; ALL of D14's logic (PREREG A8.3), reached from Brain
+        "brain_reservoir",
         "cortical_microcircuit",
         "criticality_regulator",
         # specs/022 T013: SoA substrate state, 128B-aligned, lake-backed; bare == alignment + round-trip + refusal reds

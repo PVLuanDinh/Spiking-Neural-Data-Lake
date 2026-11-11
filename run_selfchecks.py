@@ -502,6 +502,7 @@ CORE = [
     "engine.signal_ring",  # 022 T011: journaller replay A/B + loud-loss overrun red on scratch rings
     "reservoir.kernel_state",  # 022 T013: SoA alignment/contiguity + scratch-lake round-trip + refusal reds
     "reservoir.kernel_tick",  # 022 T014: delay-ring arrival + T=1==T=4 train equality + imbalance + refusals
+    "reservoir.brain_reservoir",  # D14: seed range refusal + P law (rows sum 1, non-negative) + width-change refusal
     "gates.determinism_gate",  # 022 T015: f32-diverges/int64-agrees control arms + a thread pair (full sweep in CI --assert)
     "gates.replay_gate",  # 022 T017: G5 resume byte-identical + omit-positions/mismatch refusals + re-seed divergence control
     "engine.wiring_manifest",  # 022 T018: five checks + constructed reds + NIR-HDF5 round-trip on a scratch manifest

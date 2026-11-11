@@ -1,0 +1,123 @@
+"""D14: the brain-owned reservoir (D14 PREREG C1-C2, A1.1-A1.5, A2.2-A2.3, A8.3).
+
+ALL of D14's logic lives in this one module; engine/brain.py holds call sites only. The pool is the
+existing constructor, no new pool class: `make_pool("lsm", R_B3_WITNESS["lsm"], recording_seed,
+"carried", window=0)`. Its parameters are final at construction (window 0, A1.1), so a restart
+rebuilds the pool cold from the seed; only P's width d and crc are recorded in the lake (A2.2).
+
+P (A1.2) maps a percept of width d onto the pool's 64 inputs: drawn ONCE at the first percept's
+width from `SeedSequence(entropy=recording_seed, spawn_key=(0xD14,))` (A2.3: not an integer offset,
+which would collide with the realization stream), non-negative with rows summing to 1, so a percept
+in [0,1]^d maps into [0,1]^64 and the clip only guards (its count is surfaced). A later width change
+REFUSES and is counted; P is never redrawn.
+
+The brain calls `pool.percept(project(x))` itself, from `_wake_tick`, so the one `percept` call site
+the reach probe counts (REACH-PROBE-PLAN section 3) is the brain's own.
+"""
+
+from __future__ import annotations
+
+import zlib
+
+import numpy as np
+
+from snn_data_lake.reservoir.recurrent_pool import N_IN, R_B3_WITNESS, drive, make_pool
+
+SEED_BASE = (
+    1_000_003  # A1.5: above every seed the tree uses (the disjointness test enumerates them)
+)
+SEED_MAX = 999_999  # Brain._seed is refused outside [0, SEED_MAX]
+P_SPAWN_KEY = 0xD14
+FORMAT_VERSION = 1
+
+
+def recording_seed(brain_seed: int) -> int:
+    """`1_000_003 + Brain._seed`; a seed outside [0, 999_999] is REFUSED (A1.5)."""
+    if isinstance(brain_seed, bool) or not isinstance(brain_seed, (int, np.integer)):
+        raise ValueError(f"REFUSED: the brain seed must be an int, got {brain_seed!r}")
+    if not 0 <= int(brain_seed) <= SEED_MAX:
+        raise ValueError(f"REFUSED: the brain seed {brain_seed} is outside [0, {SEED_MAX}]")
+    return SEED_BASE + int(brain_seed)
+
+
+def draw_projection(seed: int, d: int) -> np.ndarray:
+    """P (64 x d): non-negative, rows summing to 1, from the SeedSequence stream of A2.3."""
+    if d < 1:
+        raise ValueError(f"REFUSED: a percept needs width >= 1, got {d}")
+    rng = np.random.default_rng(np.random.SeedSequence(entropy=seed, spawn_key=(P_SPAWN_KEY,)))
+    raw = rng.random((N_IN, d)) + 1e-9  # strictly positive rows: the sum below never divides by 0
+    return raw / raw.sum(axis=1, keepdims=True)
+
+
+class BrainReservoir:
+    """The brain's one pool and its projection. `refusals` counts feeds the pool refused, `clips`
+    the entries the [0,1] guard had to clip (expected 0, A1.2)."""
+
+    def __init__(self, brain_seed: int):
+        self.recording_seed = recording_seed(brain_seed)
+        self.pool = make_pool("lsm", R_B3_WITNESS["lsm"], self.recording_seed, "carried", window=0)
+        self.d: int | None = None
+        self.proj: np.ndarray | None = None
+        self.refusals = 0
+        self.clips = 0
+
+    def project(self, x) -> np.ndarray:
+        """The percept mapped onto the pool's 64 inputs; P is drawn at the first width, never again."""
+        x = np.asarray(x, dtype=np.float64)
+        if x.ndim != 1 or not np.all(np.isfinite(x)):
+            raise ValueError("REFUSED: the percept must be a finite 1-D vector")
+        if self.proj is None:
+            self.d, self.proj = int(x.shape[0]), draw_projection(self.recording_seed, x.shape[0])
+        elif x.shape[0] != self.d:
+            raise ValueError(f"REFUSED: percept width {x.shape[0]} != the recorded width {self.d}")
+        u = drive(self.proj, x)
+        out = np.clip(u, 0.0, 1.0)
+        self.clips += int(np.count_nonzero(out != u))
+        return out
+
+    def refuse(self) -> None:
+        self.refusals += 1
+
+    def record(self) -> dict:
+        """What the lake keeps (A2.2): d, the crc32 of P's bytes, the recording seed, a version. P
+        itself is re-derived from the seed and d; the crc proves the re-derivation is the same."""
+        if self.proj is None:
+            return {}
+        return {
+            "d": self.d,
+            "crc32": zlib.crc32(np.ascontiguousarray(self.proj, dtype=np.float64).tobytes()),
+            "recording_seed": self.recording_seed,
+            "format_version": FORMAT_VERSION,
+        }
+
+
+def _self_check() -> int:
+    """Brain-free reds: the seed range, P's law, the refusals, and the pool's construction."""
+    assert recording_seed(0) == SEED_BASE and recording_seed(SEED_MAX) == SEED_BASE + SEED_MAX
+    for bad in (-1, SEED_MAX + 1, 1.5, True):
+        try:
+            recording_seed(bad)
+        except ValueError:
+            continue
+        print(f"brain_reservoir self-check FAILED: seed {bad!r} was not refused")
+        return 1
+    p = draw_projection(SEED_BASE, 5)
+    if p.shape != (N_IN, 5) or not np.allclose(p.sum(axis=1), 1.0) or (p < 0).any():
+        print("brain_reservoir self-check FAILED: P is not non-negative with rows summing to 1")
+        return 1
+    res = BrainReservoir(0)
+    u = res.project(np.linspace(0.0, 1.0, 7))
+    if u.shape != (N_IN,) or res.clips != 0 or res.pool.n != 256:
+        print("brain_reservoir self-check FAILED: the projection or the pool has the wrong shape")
+        return 1
+    try:
+        res.project(np.zeros(8))
+    except ValueError:
+        print("brain_reservoir self-check OK")
+        return 0
+    print("brain_reservoir self-check FAILED: a width change was not refused")
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(_self_check())

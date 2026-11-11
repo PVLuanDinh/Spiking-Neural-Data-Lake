@@ -79,6 +79,7 @@ from snn_data_lake.faculties.set_points import (
 from snn_data_lake.growth.grower import Grower, PerceptProblem
 from snn_data_lake.growth.growing_learner import GrowingLearner
 from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
+from snn_data_lake.reservoir.brain_reservoir import BrainReservoir
 from snn_data_lake.sleep.circadian_clock import CircadianClock, light_cycle
 from snn_data_lake.sleep.experience_replay import ReplayBuffer
 from snn_data_lake.sleep.sleep_replay import AttractorNet
@@ -676,6 +677,8 @@ class Brain:
         self._prototype_faults = 0  # rank 2b: percepts the prototype learners could not take
         eng = self._make_neuro(self._seed, device)
         self.grower = Grower(PerceptProblem(eng)) if eng is not None else None
+        # D14 C1: the brain's ONE reservoir pool (all of its logic is in reservoir/brain_reservoir.py)
+        self._reservoir = BrainReservoir(self._seed)
 
         # ---- language organ (brain-native, LAZY): the brain's CONVERSATION comes from the ACQUIRED
         # organ (faculties/language_acquisition, built lazily in _lm_serve -- spiking predictive coding +
@@ -2587,6 +2590,10 @@ class Brain:
         # on state() rather than swallowed silently: a feed that dies inside this except would
         # otherwise read as "the brain perceives nothing" forever.
         if self.neuro is not None and res.get("unit") is not None:
+            try:  # D14 C2: one reservoir percept per feed tick; P maps the width d onto 64 inputs
+                self._reservoir.pool.percept(self._reservoir.project(res["percept"]))
+            except Exception:
+                self._reservoir.refuse()  # counted, never silent (A1.2)
             try:
                 self.grower.observe(res["percept"], int(res["unit"]))
             except Exception:
