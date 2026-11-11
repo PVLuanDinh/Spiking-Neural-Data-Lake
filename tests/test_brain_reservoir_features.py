@@ -221,3 +221,66 @@ def test_a_failing_pool_feeds_the_grower_a_zero_tail_not_nothing(monkeypatch):
     assert all(len(f) > 256 and not any(f[-256:]) for f in seen)  # a zero tail: "pool absent"
     assert brain.state()["reservoir"]["faults"] >= 2 and brain._neuro_feed_refusals == 0
     brain.close()
+
+
+# ---- (c4): events a D14 brain wrote, the tag guard, the failure counter, the first-feed flush --
+def test_events_a_d14_brain_wrote_get_their_declared_width_fixed_in_memory():
+    d14_event = _event(D + 256, encoder=f"arm.percept gained width={D}")  # what the sink writes
+    out = br.pad_percept_events([d14_event], D)
+    assert out[0]["encoder"] == f"arm.percept gained width={D + 256}"
+    assert out[0]["x"] == d14_event["x"] and len(unpack_percept(out[0]["x"])) == D + 256
+    assert d14_event["encoder"] == f"arm.percept gained width={D}"  # the input is not mutated
+    # without the recorded width the rule cannot tell: such an event passes untouched (counted)
+    assert br.pad_percept_events([d14_event], None) == [d14_event]
+    # a width that is neither d nor d + 256 is never touched
+    odd = _event(D + 100, encoder=f"arm.percept gained width={D}")
+    assert br.pad_percept_events([odd], D) == [odd]
+
+
+def test_the_tag_is_written_only_on_a_feature_wide_model_and_a_failed_widening_is_counted():
+    before = br._COUNTERS["growth_widen_failures"]
+    narrow = br.tag_growth_blob(_blob(), D)  # W is d wide: not d + 256, so it is never tagged
+    assert (
+        br.GROWTH_TAG not in _arrays(narrow) and br._COUNTERS["growth_widen_failures"] == before + 1
+    )
+    wide = br.widen_growth_blob(_blob())
+    assert br.tag_growth_blob(wide, D) == wide  # a tagged blob is returned as it is
+    untagged_wide = _arrays(wide)
+    del untagged_wide[br.GROWTH_TAG]
+    out = io.BytesIO()
+    np.savez(out, **untagged_wide)
+    assert br.GROWTH_TAG in _arrays(br.tag_growth_blob(out.getvalue(), D))  # W == d + 256: tagged
+    assert br.GROWTH_TAG in _arrays(br.tag_growth_blob(_blob(), None))  # d unknown: legacy tagging
+    assert br.widen_growth_blob(b"not an npz") == b"not an npz"
+    assert br._COUNTERS["growth_widen_failures"] > before + 1
+    assert (
+        br.BrainReservoir(0).state()["growth_widen_failures"]
+        == br._COUNTERS["growth_widen_failures"]
+    )
+
+
+def test_the_record_is_flushed_before_the_grower_journals_even_when_the_pool_faults(monkeypatch):
+    from snn_data_lake.substrate import home
+
+    saved = []
+    monkeypatch.setattr(home, "save_state", lambda name, obj: saved.append(obj) or True)
+
+    def boom(self, x):
+        raise RuntimeError("kernel fault")
+
+    monkeypatch.setattr(rp._Pool, "percept", boom)
+    brain = make_brain(seed=0, persist=True)  # persisting, so the flush is live (throwaway home)
+    seen = []
+    real_observe = Grower.observe
+
+    def observe(self, features, category):
+        seen.append(len(saved))  # how many records were durable when the grower was fed
+        return real_observe(self, features, category)
+
+    monkeypatch.setattr(Grower, "observe", observe)
+    _ticks_until(brain, lambda: len(seen) >= 2)
+    assert (
+        brain.state()["reservoir"]["faults"] >= 2 and saved
+    )  # a record exists although the pool faulted
+    assert seen[0] >= 1  # and it was durable BEFORE the first widened event was fed
+    brain.close()

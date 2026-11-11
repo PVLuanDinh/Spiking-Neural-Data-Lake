@@ -35,6 +35,9 @@ GROWTH_TAG = (
     "d14_pool_cols"  # an OPTIONAL array a growth blob carries once its W has the pool columns
 )
 _PERCEPT_ENCODER = "arm.percept gained width="  # the `encoder` slot of a lake `percept` event
+# widenings that could not be applied to a growth blob (counted, surfaced on state(); a blob that
+# fails here reaches the engine unwidened and is refused there as before)
+_COUNTERS = {"growth_widen_failures": 0}
 STATE_NAME = "reservoir_projection.json"  # A2.2: ONE named sub-record under the existing _T_STATE
 MAX_D = 65_536  # a record claiming a wider percept is refused, not allocated (64 x d float64)
 _RECORD_KEYS = frozenset({"d", "crc32", "recording_seed", "format_version"})
@@ -115,6 +118,7 @@ class BrainReservoir:
         self.blocked = False  # a refused lake record is never overwritten by this brain's flush
         self._flushed: dict | None = None  # the record the lake last took from (or gave) this brain
         self.restore_note = "not restored"
+        self._crc: int | None = None  # P is fixed once drawn: its crc is computed once
 
     def project(self, x) -> np.ndarray:
         """The percept mapped onto the pool's 64 inputs; P is drawn at the first width, never again."""
@@ -123,6 +127,7 @@ class BrainReservoir:
             raise ValueError("REFUSED: the percept must be a finite 1-D vector")
         if self.proj is None:
             self.d, self.proj = int(x.shape[0]), draw_projection(self.recording_seed, x.shape[0])
+            self._crc = _crc(self.proj)
         elif x.shape[0] != self.d:
             raise ValueError(f"REFUSED: percept width {x.shape[0]} != the recorded width {self.d}")
         u = drive(self.proj, x)
@@ -151,7 +156,7 @@ class BrainReservoir:
             return {}
         return {
             "d": self.d,
-            "crc32": _crc(self.proj),
+            "crc32": self._crc,
             "recording_seed": self.recording_seed,
             "format_version": FORMAT_VERSION,
         }
@@ -186,6 +191,7 @@ class BrainReservoir:
                     self._refuse("crc of the re-derived P differs from the record")
                 else:
                     self.d, self.proj = rec["d"], proj
+                    self._crc = rec["crc32"]
                     self._flushed = self.record()
                     self.restore_note = f"restored: d={self.d}"
         except Exception as exc:  # a lake read that raises is a refusal, never a dead brain
@@ -231,6 +237,7 @@ class BrainReservoir:
             "faults": self.faults,
             "flush_failures": self.flush_failures,
             "clips": self.clips,
+            "growth_widen_failures": _COUNTERS["growth_widen_failures"],
             "restore": self.restore_note,
             "blocked": self.blocked,
         }
@@ -246,10 +253,12 @@ def features(percept, phi) -> list[float]:
     return [float(v) for v in np.asarray(percept, dtype=np.float64)] + [float(v) for v in tail]
 
 
-def tag_growth_blob(blob):
-    """Mark a growth blob (`np.savez` bytes) as carrying the pool columns. The engine ignores an
-    array it does not name, so an older build still reads the blob (the additive contract)."""
-    return _rewrite_growth_blob(blob, widen=False)
+def tag_growth_blob(blob, d=None):
+    """Mark a growth blob (`np.savez` bytes) as carrying the pool columns, but only when its W is
+    d + 256 wide (`d` known): a model whose width is not the feature width is never mislabelled, it
+    stays untagged and is counted. The engine ignores an array it does not name, so an older build
+    still PARSES the blob; it cannot USE a model that is 256 columns wider than its feed."""
+    return _rewrite_growth_blob(blob, widen=False, d=d)
 
 
 def widen_growth_blob(blob):
@@ -260,7 +269,7 @@ def widen_growth_blob(blob):
     return _rewrite_growth_blob(blob, widen=True)
 
 
-def _rewrite_growth_blob(blob, *, widen):
+def _rewrite_growth_blob(blob, *, widen, d=None):
     if not blob:
         return blob
     import io
@@ -270,10 +279,14 @@ def _rewrite_growth_blob(blob, *, widen):
             arrays = {k: z[k] for k in z.files}
         if GROWTH_TAG in arrays:
             return blob
+        weights = arrays["W"]
+        if weights.ndim != 2 or int(arrays["d_in"]) != weights.shape[1]:
+            _COUNTERS["growth_widen_failures"] += 1
+            return blob  # malformed: the engine refuses it exactly as before
+        if not widen and d is not None and weights.shape[1] != d + POOL_COLS:
+            _COUNTERS["growth_widen_failures"] += 1
+            return blob  # not feature-wide: never tagged, so a later restore still widens it
         if widen:
-            weights = arrays["W"]
-            if weights.ndim != 2 or int(arrays["d_in"]) != weights.shape[1]:
-                return blob  # malformed: the engine refuses it exactly as before
             pad = np.zeros((weights.shape[0], POOL_COLS), dtype=weights.dtype)
             arrays["W"] = np.concatenate([weights, pad], axis=1)
             arrays["d_in"] = np.array(int(arrays["d_in"]) + POOL_COLS)
@@ -281,17 +294,25 @@ def _rewrite_growth_blob(blob, *, widen):
         out = io.BytesIO()
         np.savez(out, **arrays)
         return out.getvalue()
-    except Exception:  # not a blob this rule can read: hand it back for the engine to refuse
+    except Exception:  # not a blob this rule can read: counted, handed back for the engine
+        _COUNTERS["growth_widen_failures"] += 1
         return blob
 
 
 def pad_percept_events(events, d):
-    """THE ONE HYDRATION RULE for transitions (A1.3): a pre-D14 `percept` event of width d is padded
-    IN MEMORY with 256 zeros (its `x`, and the width its `encoder` slot declares), the tail meaning
-    "pool absent when this was recorded". The lake record is never rewritten. With the recorded
-    projection width `d`, events of any other width pass untouched (the engine counts them); with
-    no record (a pre-D14 home) every percept event is old and is padded."""
-    from snn_data_lake.growth.neurogenesis_engine import pack_percept, unpack_percept
+    """THE ONE HYDRATION RULE for transitions (A1.3), in memory only (the lake is never rewritten):
+    (1) a pre-D14 `percept` event of width d is padded with 256 zeros (its `x`, and the width its
+    `encoder` slot declares), the tail meaning "pool absent when this was recorded"; (2) an event THIS
+    build wrote (d + 256 floats under an encoder slot that still names the percept's own width d, the
+    only width the registry knows) has its declared width corrected to d + 256 so the engine reads
+    it; every other event passes untouched and the engine counts it. With the recorded projection
+    width `d`, only widths d and d + 256 are touched; with no record (a pre-D14 home) every percept
+    event is old."""
+    from snn_data_lake.growth.neurogenesis_engine import (
+        _PERCEPT_WIDTH,
+        pack_percept,
+        unpack_percept,
+    )
 
     out = []
     for event in events:
@@ -299,21 +320,23 @@ def pad_percept_events(events, d):
             out.append(event)
             continue
         x = unpack_percept(event.get("x", ""))
-        declared = str(event.get("encoder", ""))
-        if x is None or not declared.startswith(_PERCEPT_ENCODER):
+        match = _PERCEPT_WIDTH.fullmatch(str(event.get("encoder", "")))
+        if x is None or match is None:
             out.append(event)
             continue
-        width = declared[len(_PERCEPT_ENCODER) :]
-        if not width.isdigit() or int(width) != len(x) or (d is not None and len(x) != d):
-            out.append(event)
-            continue
-        out.append(
-            dict(
-                event,
-                x=pack_percept(x + [0.0] * POOL_COLS),
-                encoder=f"{_PERCEPT_ENCODER}{len(x) + POOL_COLS}",
+        declared = int(match.group(1))
+        if d is not None and len(x) == d + POOL_COLS and declared == d:  # (2) written by D14
+            out.append(dict(event, encoder=f"{_PERCEPT_ENCODER}{len(x)}"))
+        elif declared == len(x) and (d is None or len(x) == d):  # (1) a pre-D14 event
+            out.append(
+                dict(
+                    event,
+                    x=pack_percept(x + [0.0] * POOL_COLS),
+                    encoder=f"{_PERCEPT_ENCODER}{len(x) + POOL_COLS}",
+                )
             )
-        )
+        else:
+            out.append(event)
     return out
 
 

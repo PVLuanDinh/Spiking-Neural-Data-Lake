@@ -2601,15 +2601,15 @@ class Brain:
             phi = None  # None = the pool is absent this tick: the features then carry a zero tail
             try:  # D14 C2: one reservoir percept per feed tick; P maps the width d onto 64 inputs
                 phi = self._reservoir.pool.percept(self._reservoir.project(res["percept"]))
-                self._reservoir.flush(
-                    self._persist
-                )  # the record is durable before any widened event
             except (
                 ValueError
             ):  # REFUSED (a width change, a non-finite percept): counted, on state()
                 self._reservoir.refuse()
             except Exception:  # a pool or kernel fault: counted APART from a refusal, on state()
                 self._reservoir.fault()
+            # the record is durable before the grower journals a widened event, also when the pool
+            # faulted AFTER P was drawn (P is absent only when the first percept was itself refused)
+            self._reservoir.flush(self._persist)
             try:  # D14 C3: the grower's features are the percept then phi (width d + 256)
                 self.grower.observe(self._reservoir.features(res["percept"], phi), int(res["unit"]))
             except Exception:
@@ -5213,7 +5213,9 @@ class Brain:
                 return False
             from snn_data_lake.substrate.home import save_growth
 
-            save_growth(tag_growth_blob(self.neuro.growth_state_bytes()))  # D14: carries the tag
+            save_growth(  # D14: carries the tag, only when W is feature-wide
+                tag_growth_blob(self.neuro.growth_state_bytes(), self._reservoir.d)
+            )
             return True
         except Exception:
             return False
