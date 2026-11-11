@@ -63,6 +63,7 @@ class OwnedPartDReader:
         from snn_data_lake.instruments import g5_part_d_cells as cells
         from snn_data_lake.instruments import taught_problems as tp
         from snn_data_lake.instruments.g5_readout_cells import PD_POOL_MODES, BrainProducer
+        from snn_data_lake.reservoir.brain_reservoir import in_recording_range
         from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool, LsmPool
 
         _need(tp.PROBLEMS.get(problem.id) is problem, "unknown/custom Problem factory")
@@ -70,6 +71,7 @@ class OwnedPartDReader:
             type(seed) is int and type(arm) is str and arm in cells.LABEL_ARMS,
             "unknown reader seed/arm",
         )
+        _need(not in_recording_range(seed), "reader seed inside the brain's recording-seed range")
         mode = cells.PD_MODES[arm]
         _need(
             mode in PD_POOL_MODES,

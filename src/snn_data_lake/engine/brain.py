@@ -2594,8 +2594,12 @@ class Brain:
         if self.neuro is not None and res.get("unit") is not None:
             try:  # D14 C2: one reservoir percept per feed tick; P maps the width d onto 64 inputs
                 self._reservoir.pool.percept(self._reservoir.project(res["percept"]))
-            except Exception:
-                self._reservoir.refuse()  # counted, never silent (A1.2)
+            except (
+                ValueError
+            ):  # REFUSED (a width change, a non-finite percept): counted, on state()
+                self._reservoir.refuse()
+            except Exception:  # a pool or kernel fault: counted APART from a refusal, on state()
+                self._reservoir.fault()
             try:
                 self.grower.observe(res["percept"], int(res["unit"]))
             except Exception:

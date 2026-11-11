@@ -43,6 +43,20 @@ def recording_seed(brain_seed: int) -> int:
     return SEED_BASE + int(brain_seed)
 
 
+# distinct-from: instruments/carried_state_controls.py, instruments/carried_state_stages.py -- the
+#   matched text is their self_check docstrings ("no live seed"); they test nothing about a range.
+# distinct-from: instruments/g5_part_d_cells.py, instruments/pool_selection.py -- those BUILD pool
+#   walks and recordings for a seed; this only tests a seed against the brain's own range (A1.5).
+def in_recording_range(seed) -> bool:
+    """A seed inside the brain's recording-seed range [SEED_BASE, SEED_BASE + SEED_MAX]. A posed
+    reader constructed on such a seed is REFUSED (A1.5: the two ranges must stay disjoint)."""
+    return (
+        isinstance(seed, (int, np.integer))
+        and not isinstance(seed, bool)
+        and SEED_BASE <= int(seed) <= SEED_BASE + SEED_MAX
+    )
+
+
 def draw_projection(seed: int, d: int) -> np.ndarray:
     """P (64 x d): non-negative, rows summing to 1, from the SeedSequence stream of A2.3."""
     if d < 1:
@@ -61,7 +75,8 @@ class BrainReservoir:
         self.pool = make_pool("lsm", R_B3_WITNESS["lsm"], self.recording_seed, "carried", window=0)
         self.d: int | None = None
         self.proj: np.ndarray | None = None
-        self.refusals = 0
+        self.refusals = 0  # feeds refused for a REASON (a width change, a non-finite percept)
+        self.faults = 0  # feeds the pool or kernel raised on: counted APART from a refusal
         self.clips = 0
         self.blocked = False  # a refused lake record is never overwritten by this brain's flush
         self.restore_note = "not restored"
@@ -82,6 +97,9 @@ class BrainReservoir:
 
     def refuse(self) -> None:
         self.refusals += 1
+
+    def fault(self) -> None:
+        self.faults += 1
 
     def record(self) -> dict:
         """What the lake keeps (A2.2): d, the crc32 of P's bytes, the recording seed, a version. P
@@ -154,6 +172,7 @@ class BrainReservoir:
         return {
             "d": self.d,
             "refusals": self.refusals,
+            "faults": self.faults,
             "clips": self.clips,
             "restore": self.restore_note,
             "blocked": self.blocked,

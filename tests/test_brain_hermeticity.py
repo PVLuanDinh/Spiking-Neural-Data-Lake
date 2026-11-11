@@ -64,6 +64,11 @@ ASSETS = {
     },
     "tools/lake_append_baseline.json": "the committed per-tag append budget "
     "`substrate/lake_engine` checks appends against (a host measurement, not learning)",
+    "tools/determinism_baseline.json": "the committed lineage binding frac_bits `reservoir/"
+    "recurrent_pool._lineage_host` reads when the Brain builds its reservoir pool (D14 C1: a "
+    "recorded host measurement, not learning; every Brain reads it at construction)",
+    "tools/kernel_partition_baseline.json": "the committed lineage partition count P, read by "
+    "the same `_lineage_host` at the same place (D14 C1: a host measurement, not learning)",
     "graphify-out/graph.json": "the generated import graph "
     "`connectome._import_graph_is_untyped` reads as a fair control (gitignored, rebuilt by "
     "graphify, never written by a Brain)",

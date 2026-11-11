@@ -1,29 +1,28 @@
-"""D14 commit (a): the default tick reaches the kernel, carrying the projection P (D14 PREREG R1,
-A1.2, A1.4, A1.5, A2.3; REACH-PROBE-PLAN KP1 in miniature).
+"""D14 commits (a)-(b) and the fold: the brain-owned reservoir, its projection P, its seed
+range, its lake record and its counted refusals (D14 PREREG C1-C2, A1.2, A1.4-A1.6, A2.2, A2.3).
 
-RED FIRST: on the base (f93f94f9) `Brain` has no reservoir, so the R1 reach test reads 0 percept
-calls and 0 `KernelTick.tick` calls and fails; the module's pure tests are green on their own.
+R1 (the default tick reaches the kernel, RED on the base) lives in
+test_default_tick_kernel_reach.py, which imports no D14 module so it can run, and fail, on the
+base tree.
 
 Run: python -I -B -m pytest tests/test_brain_reservoir.py -p no:cacheprovider --no-cov
 (from the worktree root; pyproject's pythonpath puts THIS tree's src first)."""
 
-import sys
+import ast
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 import snn_data_lake
-from snn_data_lake.engine.brain import Brain, make_brain
+from snn_data_lake.engine.brain import make_brain
 from snn_data_lake.growth.grower import Grower
 from snn_data_lake.readout import posed_problem
 from snn_data_lake.reservoir import brain_reservoir as br
-from snn_data_lake.reservoir import kernel_tick
 from snn_data_lake.reservoir import recurrent_pool as rp
 
 ROOT = Path(__file__).resolve().parents[1]
-MAX_TICKS = 240  # a brain with an engine feeds on most awake ticks; the loop stops at WANT_FEEDS
-WANT_FEEDS = 4
+MAX_TICKS = 240  # a brain with an engine feeds on most awake ticks
 
 
 def test_the_tests_run_on_this_trees_src():
@@ -33,58 +32,12 @@ def test_the_tests_run_on_this_trees_src():
     assert Path(br.__file__).resolve().is_relative_to(ROOT / "src")
 
 
-# ---- R1: the default tick reaches the kernel (red on the base) -------------------------------
-def _count_feed_and_kernel(monkeypatch):
-    seen = {"feeds": 0, "percepts": 0, "kernel": 0}
-    real_observe, real_percept, real_tick = (
-        Grower.observe,
-        rp._Pool.percept,
-        kernel_tick.KernelTick.tick,
-    )
-
-    def observe(self, *a, **k):
-        if sys._getframe(1).f_code.co_name == "_wake_tick":  # the brain's own wake-tick feed
-            seen["feeds"] += 1
-        return real_observe(self, *a, **k)
-
-    def percept(self, x):
-        seen["percepts"] += 1
-        return real_percept(self, x)
-
-    def tick(self, *a, **k):
-        seen["kernel"] += 1
-        return real_tick(self, *a, **k)
-
-    monkeypatch.setattr(Grower, "observe", observe)
-    monkeypatch.setattr(rp._Pool, "percept", percept)
-    monkeypatch.setattr(kernel_tick.KernelTick, "tick", tick)
-    return seen
-
-
-def test_r1_the_default_wake_tick_drives_the_pool_through_the_kernel(monkeypatch):
-    brain = make_brain(seed=0, persist=False)
-    assert brain.neuro is not None, "VOID: no engine, so no feed tick can exist on this host"
-    seen = _count_feed_and_kernel(monkeypatch)
-    for _ in range(MAX_TICKS):
+def _ticks_until(brain, condition, limit=MAX_TICKS):
+    for _ in range(limit):
         brain.tick()
-        if seen["feeds"] >= WANT_FEEDS:
-            break
-    assert seen["feeds"] >= WANT_FEEDS, "VOID: the brain made too few feed ticks to read"
-    # exactly one percept per feed tick, eight kernel ticks per percept (T_in = 8): KT == 8 x P
-    assert seen["percepts"] == seen["feeds"]
-    assert seen["kernel"] == 8 * seen["percepts"]
-    brain.close()
-
-
-def test_a_brain_with_no_engine_ticks_no_pool(monkeypatch):
-    monkeypatch.setattr(Brain, "_make_neuro", lambda self, seed, device: None)
-    brain = make_brain(seed=0, persist=False)
-    assert brain.neuro is None and brain.grower is None
-    seen = _count_feed_and_kernel(monkeypatch)
-    for _ in range(60):
-        brain.tick()
-    assert seen["percepts"] == 0 and seen["kernel"] == 0  # A1.4: no engine, no pool tick
-    brain.close()
+        if condition():
+            return
+    raise AssertionError("VOID: the condition never held inside the tick budget")
 
 
 # ---- the pool is the existing constructor, window 0, final at construction --------------------
@@ -100,7 +53,21 @@ def test_the_brain_owns_one_window_0_carried_lsm_pool_on_the_recording_seed():
     brain.close()
 
 
-# ---- the seed derivation (A1.5) ------------------------------------------------------------------
+def test_the_seed_that_reaches_make_pool_is_the_recording_seed_and_the_witness(monkeypatch):
+    seen = {}
+    real = br.make_pool
+
+    def spy(candidate, config, seed, form="carried", **kwargs):
+        seen.update(candidate=candidate, config=config, seed=seed, form=form, kwargs=kwargs)
+        return real(candidate, config, seed, form, **kwargs)
+
+    monkeypatch.setattr(br, "make_pool", spy)
+    br.BrainReservoir(3)
+    assert (seen["candidate"], seen["seed"], seen["form"]) == ("lsm", br.SEED_BASE + 3, "carried")
+    assert seen["config"] == rp.R_B3_WITNESS["lsm"] and seen["kwargs"] == {"window": 0}
+
+
+# ---- the seed derivation and its disjointness (A1.5) ---------------------------------------------
 def test_recording_seed_is_offset_and_refuses_outside_the_range():
     assert br.recording_seed(0) == 1_000_003 and br.recording_seed(999_999) == 2_000_002
     for bad in (-1, 1_000_000, 1.5, "7", None, True):
@@ -108,18 +75,76 @@ def test_recording_seed_is_offset_and_refuses_outside_the_range():
             br.recording_seed(bad)
 
 
-def test_the_recording_seed_range_is_disjoint_from_every_seed_constant_in_the_pool_modules():
+def test_in_recording_range_is_exact_at_both_edges_and_refuses_non_ints():
     lo, hi = br.SEED_BASE, br.SEED_BASE + br.SEED_MAX
-    found = {}
-    for module in (rp, kernel_tick, posed_problem):
-        for name, value in vars(module).items():
-            if "SEED" in name.upper() and isinstance(value, int) and not isinstance(value, bool):
-                found[f"{module.__name__}.{name}"] = value
     assert (
-        rp.DEV_SEED in found.values() and rp.DIAG_SEED in found.values()
-    )  # the enumeration is live
-    print("enumerated seeds:", dict(sorted(found.items())))
+        br.in_recording_range(lo)
+        and br.in_recording_range(hi)
+        and br.in_recording_range(np.int64(lo))
+    )
+    for outside in (lo - 1, hi + 1, rp.DEV_SEED, rp.DIAG_SEED, 0, True, 1.5e6, "1000003", None):
+        assert not br.in_recording_range(outside), outside
+
+
+def _literal_ints(node):
+    try:
+        value = ast.literal_eval(node)
+    except Exception:  # not a literal: nothing to enumerate
+        return []
+    stack, out = [value], []
+    while stack:
+        v = stack.pop()
+        if isinstance(v, bool):
+            continue
+        if isinstance(v, int):
+            out.append(v)
+        elif isinstance(v, (list, tuple, set, frozenset)):
+            stack.extend(v)
+        elif isinstance(v, dict):
+            stack.extend(v.values())
+    return out
+
+
+def _registered_seeds():
+    """Every module-level `*SEED*` name in src whose value is an int literal or a container."""
+    found = {}
+    for path in sorted((ROOT / "src").rglob("*.py")):
+        if path.name == "brain_reservoir.py":  # its constants DEFINE the range
+            continue
+        for node in ast.parse(path.read_text(encoding="utf-8")).body:
+            targets = (
+                node.targets
+                if isinstance(node, ast.Assign)
+                else [node.target]
+                if isinstance(node, ast.AnnAssign) and node.value
+                else []
+            )
+            for target in targets:
+                if isinstance(target, ast.Name) and "SEED" in target.id.upper():
+                    for value in _literal_ints(node.value):
+                        found[
+                            f"{path.relative_to(ROOT / 'src').as_posix()}:{target.id}={value}"
+                        ] = value
+    return found
+
+
+def test_the_recording_seed_range_is_disjoint_from_every_registered_seed_in_src():
+    lo, hi = br.SEED_BASE, br.SEED_BASE + br.SEED_MAX
+    found = _registered_seeds()
+    values = set(found.values())
+    assert rp.DEV_SEED in values and rp.DIAG_SEED in values  # the enumeration is live, not empty
+    print(f"enumerated {len(found)} registered seed constants across src")
     assert not [k for k, v in found.items() if lo <= v <= hi], found
+
+
+def test_a_posed_reader_on_a_seed_in_the_brain_range_is_refused_at_construction():
+    from snn_data_lake.instruments import g5_part_d_cells as cells
+    from snn_data_lake.instruments import taught_problems as tp
+
+    problem, arm = next(iter(tp.PROBLEMS.values())), next(iter(cells.LABEL_ARMS))
+    for seed in (br.SEED_BASE, br.SEED_BASE + 12345, br.SEED_BASE + br.SEED_MAX):
+        with pytest.raises(posed_problem.PosedRefused, match="recording-seed range"):
+            posed_problem.OwnedPartDReader(problem, ["a", "b"], seed, arm)
 
 
 # ---- P (A1.2, A2.3) ----------------------------------------------------------------------------
@@ -146,9 +171,8 @@ def test_p_is_deterministic_and_its_crc_is_pinned():
         "recording_seed": br.SEED_BASE,
         "format_version": 1,
     }
-    assert (
-        res.record()["crc32"] == 895577782
-    )  # regression pin (self-derived: guards drift, not correctness), seed 0, d = 12
+    # regression pin (self-derived: guards drift, not correctness), seed 0, d = 12
+    assert res.record()["crc32"] == 895577782
 
 
 def test_p_stream_differs_from_the_encoder_and_the_realization_streams():
@@ -168,7 +192,7 @@ def test_a_width_change_refuses_and_never_redraws_p():
     res = br.BrainReservoir(0)
     res.project(np.full(7, 0.3))
     before = res.proj.copy()
-    with pytest.raises(ValueError, match="REFUSED"):
+    with pytest.raises(ValueError, match="recorded width"):  # the explicit guard, not drive()'s
         res.project(np.full(8, 0.3))
     assert np.array_equal(res.proj, before) and res.d == 7
     res.refuse()
@@ -180,6 +204,40 @@ def test_a_width_change_refuses_and_never_redraws_p():
 
 def test_the_module_self_check_passes():
     assert br._self_check() == 0
+
+
+# ---- the counted refusals and faults, through the brain's own wake tick (reviewer #11184 B2) ----
+def test_a_width_change_through_the_wake_tick_is_a_counted_refusal_on_state():
+    brain = make_brain(seed=0, persist=False)
+    res = brain._reservoir
+    _ticks_until(brain, lambda: res.d is not None)
+    assert (res.refusals, res.faults) == (0, 0)  # a clean run counts nothing
+    res.d += 1  # the next percept now disagrees with the recorded width
+    _ticks_until(brain, lambda: res.refusals >= 1)
+    state = brain.state()["reservoir"]
+    assert state["refusals"] == res.refusals >= 1 and state["faults"] == 0
+    brain.close()
+
+
+def test_a_raising_pool_is_a_fault_apart_from_a_refusal_and_the_grower_is_still_fed(monkeypatch):
+    brain = make_brain(seed=0, persist=False)
+    res = brain._reservoir
+    fed = {"n": 0}
+    real_observe = Grower.observe
+
+    def observe(self, *a, **k):
+        fed["n"] += 1
+        return real_observe(self, *a, **k)
+
+    def boom(self, x):
+        raise RuntimeError("kernel fault")
+
+    monkeypatch.setattr(Grower, "observe", observe)
+    monkeypatch.setattr(rp._Pool, "percept", boom)
+    _ticks_until(brain, lambda: res.faults >= 2)
+    assert res.refusals == 0 and brain.state()["reservoir"]["faults"] == res.faults
+    assert fed["n"] >= 2  # the pool failing never starves the grower
+    brain.close()
 
 
 # ---- commit (b): the lake record, its restore and flush, surfaced on state() (A2.2, A1.2) ------
@@ -220,7 +278,7 @@ def test_restore_adopts_a_valid_record_and_a_width_change_then_refuses(monkeypat
     res = br.BrainReservoir(0)
     assert res.restore() == "restored: d=12" and res.d == 12 and res.record() == rec
     res.project(np.full(12, 0.2))  # the recorded width is accepted
-    with pytest.raises(ValueError, match="REFUSED"):
+    with pytest.raises(ValueError, match="recorded width"):
         res.project(np.full(13, 0.2))  # a restored brain refuses another width at its FIRST percept
 
 
@@ -260,11 +318,12 @@ def test_flush_writes_only_a_persisted_unblocked_brain_that_has_a_projection(mon
     assert res.flush(True) is False and len(calls["saved"]) == 1
 
 
-def test_state_surfaces_the_width_refusals_clips_and_the_restore_note():
+def test_state_surfaces_the_width_refusals_faults_clips_and_the_restore_note():
     brain = make_brain(seed=0, persist=False)
     state = brain.state()["reservoir"]
-    assert set(state) == {"d", "refusals", "clips", "restore", "blocked"}
+    assert set(state) == {"d", "refusals", "faults", "clips", "restore", "blocked"}
     assert state["d"] is None and state["restore"] == "not restored" and state["blocked"] is False
     brain._reservoir.refuse()
-    assert brain.state()["reservoir"]["refusals"] == 1
+    brain._reservoir.fault()
+    assert (brain.state()["reservoir"]["refusals"], brain.state()["reservoir"]["faults"]) == (1, 1)
     brain.close()
