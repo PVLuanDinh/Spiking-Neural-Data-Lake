@@ -24,6 +24,7 @@ pytestmark = [pytest.mark.slow, pytest.mark.pool]
 
 _CHILD = r"""
 import json, os, sys
+import numpy as np
 home, mode, src, seed = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
 os.environ["NORD_HOME"] = home
 sys.path.insert(0, src)
@@ -41,17 +42,26 @@ if mode == "noblock":  # planted red 3: a flush that ignores `blocked` overwrite
         self._flushed = record
         return bool(save_state(br.STATE_NAME, record))
     br.BrainReservoir.flush = _flush
-if mode == "skip":
+if mode in ("skip", "skipprobe"):
     br.BrainReservoir.restore = lambda self: "skipped"  # planted red 2: the record is never read
 from snn_data_lake.engine.brain import make_brain
 b = make_brain(seed=seed, persist=True)
-if mode in ("parent", "childtick", "noblock"):  # these FEED, so they have a P to flush
+if mode in ("parent", "childtick", "noblock", "crash"):  # these FEED, so they have a P to flush
     for _ in range(400):
         b.tick()
         if b._reservoir.d is not None:
             break
 res = b._reservoir
 out = {"fp": str(res.pool.params_fingerprint()), "rec": res.record(), "state": res.state()}
+if mode in ("widthprobe", "skipprobe"):  # another percept width, BEFORE any tick
+    try:
+        res.project(np.full(65, 0.5))
+        out["width_refused"] = False
+    except ValueError:
+        out["width_refused"] = True
+if mode == "crash":  # no close(): the record must already be durable (write-ahead)
+    print("R3OUT " + json.dumps(out, sort_keys=True), flush=True)
+    os._exit(0)
 b.close()
 print("R3OUT " + json.dumps(out, sort_keys=True))
 """
@@ -82,6 +92,7 @@ def _same(a, b):
 def parent(tmp_path_factory):
     home = tmp_path_factory.mktemp("r3_home")
     out = _run(home, "parent")
+    assert not list(home.glob("reservoir_projection*")), "a sidecar file: P4b forbids it"
     assert out["rec"] and out["rec"]["d"] >= 1, "VOID: the parent never drew P (no feed tick)"
     return home, out
 
@@ -129,3 +140,28 @@ def test_planted_red_3_a_flush_that_ignores_blocked_overwrites_the_record(parent
     shutil.copytree(home, copy)  # the shared home stays pristine for the other tests
     _run(copy, "noblock", seed=8)  # feeds, then its unguarded flush replaces the seed-7 record
     assert not _same(p, _run(copy, "child"))  # the original brain no longer reads its record back
+
+
+def test_the_restored_record_refuses_another_width_across_a_process_a_skipped_read_does_not(
+    parent, tmp_path
+):
+    # reviewer-b #11223 note 4: what the record guarantees across a process is a KNOWN d before the
+    # first percept, so another width is refused; a restart that ignores the record re-draws P
+    home, _ = parent
+    assert _run(home, "widthprobe")["width_refused"] is True
+    copy = tmp_path / "home"
+    shutil.copytree(
+        home, copy
+    )  # the skip child's projection would write a record: not the shared home
+    assert (
+        _run(copy, "skipprobe")["width_refused"] is False
+    )  # planted red 2, sharpened: it re-draws
+
+
+def test_the_record_survives_a_crash_without_close_and_leaves_no_sidecar(tmp_path):
+    # reviewer-b #11223 notes 5 and 6: durability does not depend on close(), and it is the lake
+    home = tmp_path / "crash_home"
+    crashed = _run(home, "crash")
+    assert crashed["rec"] and crashed["state"]["blocked"] is False
+    assert not list(home.glob("reservoir_projection*"))  # no sidecar: the lake holds the record
+    assert _same(crashed, _run(home, "child"))  # a new process reads it back after the kill

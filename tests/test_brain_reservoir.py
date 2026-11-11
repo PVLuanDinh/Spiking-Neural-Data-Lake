@@ -242,20 +242,25 @@ def test_a_raising_pool_is_a_fault_apart_from_a_refusal_and_the_grower_is_still_
 
 # ---- commit (b): the lake record, its restore and flush, surfaced on state() (A2.2, A1.2) ------
 def _stub_home(monkeypatch, stored=None, raise_on_load=False):
+    """A fake lake: `stored` is a JSON-able value, raw bytes (served as is), or None (absent)."""
+    import json
+
     from snn_data_lake.substrate import home
 
     calls = {"saved": []}
 
-    def load_state(name, default=None):
+    def load_named_state(name, path=None):
         if raise_on_load:
             raise OSError("lake unreadable")
-        return default if stored is None else stored
+        if stored is None or isinstance(stored, bytes):
+            return stored
+        return json.dumps(stored).encode("ascii")
 
     def save_state(name, obj):
         calls["saved"].append((name, obj))
         return True
 
-    monkeypatch.setattr(home, "load_state", load_state)
+    monkeypatch.setattr(home, "load_named_state", load_named_state)
     monkeypatch.setattr(home, "save_state", save_state)
     return calls
 
@@ -394,3 +399,36 @@ def test_the_crc_is_little_endian_float64_in_the_writer_and_the_reader():
     expected = zlib.crc32(res.proj.astype("<f8").tobytes())
     assert res.record()["crc32"] == expected == br._crc(res.proj)
     assert zlib.crc32(res.proj.astype(">f8").tobytes()) != expected  # the byte order is observable
+
+
+def test_a_present_record_that_does_not_decode_is_refused_kept_and_never_overwritten(monkeypatch):
+    # reviewer-b #11223 B1: non-JSON bytes and JSON null used to read as ABSENT and be overwritten
+    for label, raw in {
+        "non-JSON bytes": bytes([0xFF, 0xFE]) + b" not json",
+        "non-ascii text": bytes([0x64, 0xC3, 0xA9, 0x6A]),  # "déj" in UTF-8
+        "JSON null": b"null",
+        "JSON string": b'"a string"',
+        "JSON number": b"12",
+        "empty object": b"{}",
+    }.items():
+        calls = _stub_home(monkeypatch, stored=raw)
+        res = br.BrainReservoir(0)
+        note = res.restore()
+        assert note.startswith("refused") and res.blocked and res.proj is None, label
+        res.project(np.full(12, 0.5))
+        assert res.flush(True) is False and calls["saved"] == [], label
+
+
+def test_the_max_d_guard_refuses_before_any_projection_is_drawn(monkeypatch):
+    # reviewer-b #11223 B2: without the guard a wide d reached draw_projection (an allocation)
+    good = _recorded(12)
+    _stub_home(monkeypatch, stored={**good, "d": br.MAX_D + 1})
+
+    def never(*args, **kwargs):
+        raise AssertionError("draw_projection was called for an oversize record")
+
+    monkeypatch.setattr(br, "draw_projection", never)
+    res = br.BrainReservoir(0)
+    assert res.restore() == "refused: malformed record" and res.blocked and res.proj is None
+    _stub_home(monkeypatch, stored={**good, "d": 10**12})
+    assert br.BrainReservoir(0).restore() == "refused: malformed record"

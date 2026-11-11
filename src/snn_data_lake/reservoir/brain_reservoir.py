@@ -17,6 +17,7 @@ the reach probe counts (REACH-PROBE-PLAN section 3) is the brain's own.
 
 from __future__ import annotations
 
+import json
 import zlib
 
 import numpy as np
@@ -162,12 +163,18 @@ class BrainReservoir:
         flush is blocked) and the note says why. An absent record is a fresh brain: P is drawn at
         the first percept's width. Never raises."""
         try:
-            from snn_data_lake.substrate.home import load_state
+            from snn_data_lake.substrate.home import load_named_state
 
-            rec = load_state(STATE_NAME, default=None)
-            if rec is None:
+            blob = load_named_state(STATE_NAME)  # raw bytes: a present blob is never read as absent
+            if blob is None:
                 self.restore_note = "absent: P is drawn at the first percept's width"
-            elif not self._valid(rec):
+                return self.restore_note
+            try:
+                rec = json.loads(blob.decode("ascii"))
+            except Exception:  # non-JSON or non-ascii bytes: refused and kept, never overwritten
+                self._refuse("not a JSON record")
+                return self.restore_note
+            if not self._valid(rec):  # includes JSON null, a string, a wrong shape, d out of range
                 self._refuse("malformed record")
             elif rec["format_version"] != FORMAT_VERSION or (
                 rec["recording_seed"] != self.recording_seed
