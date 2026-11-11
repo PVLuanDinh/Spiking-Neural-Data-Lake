@@ -339,6 +339,21 @@ def test_an_untagged_wide_blob_is_not_widened_again_when_the_lake_records_d(monk
     assert _arrays(br.widen_growth_blob(_blob()))["W"].shape == (L, D + 256)  # a narrow one widens
 
 
+def test_the_skip_of_an_untagged_blob_of_another_width_is_counted(monkeypatch):
+    # reviewer-b #11401: every other refusal on this path is counted; the skip when W's width
+    # differs from the recorded d returned the blob with no counter naming the cause
+    _stub_record(monkeypatch, D)
+    wide_untagged = _arrays(br.widen_growth_blob(_blob()))
+    del wide_untagged[br.GROWTH_TAG]
+    out = io.BytesIO()
+    np.savez(out, **wide_untagged)
+    before = br._COUNTERS["growth_widen_failures"]
+    assert br.widen_growth_blob(out.getvalue()) == out.getvalue()  # still skipped, never widened
+    assert br._COUNTERS["growth_widen_failures"] == before + 1  # RED on 4ca86806: uncounted
+    br.widen_growth_blob(_blob())  # the recorded width: widened, and that is not a failure
+    assert br._COUNTERS["growth_widen_failures"] == before + 1
+
+
 def test_with_no_record_an_untagged_blob_is_a_pre_d14_model_and_widens(monkeypatch):
     from snn_data_lake.substrate import home
 

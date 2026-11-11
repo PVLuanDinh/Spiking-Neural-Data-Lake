@@ -317,7 +317,8 @@ def _rewrite_growth_blob(blob, *, widen, d=None):
         if widen:
             recorded = _recorded_d()
             if recorded is not None and weights.shape[1] != recorded:
-                return blob  # already wide (or another width): widening it again would be wrong
+                _COUNTERS["growth_widen_failures"] += 1
+                return blob  # another width than the recorded d: never widened again, counted
             pad = np.zeros((weights.shape[0], POOL_COLS), dtype=weights.dtype)
             arrays["W"] = np.concatenate([weights, pad], axis=1)
             arrays["d_in"] = np.array(int(arrays["d_in"]) + POOL_COLS)
