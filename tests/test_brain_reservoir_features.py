@@ -361,6 +361,21 @@ def test_with_no_record_an_untagged_blob_is_a_pre_d14_model_and_widens(monkeypat
     assert _arrays(br.widen_growth_blob(_blob()))["W"].shape == (L, D + 256)
 
 
+def test_the_disclosed_no_record_asymmetry_between_the_model_rule_and_the_event_rule(monkeypatch):
+    """t1110-reviewer #11388 finding (b), DISCLOSED in the PREREG and pinned here so it cannot
+    change silently: with NO projection record an untagged model that is already 320 wide is
+    widened again to 576 (the model rule has no registry check), while a 320-wide event passes
+    untouched (the
+    event rule has one). Reached only with no record AND an untagged 320-wide blob, i.e. after a
+    base-build round trip of a D14 home whose record never landed."""
+    from snn_data_lake.substrate import home
+
+    monkeypatch.setattr(home, "load_named_state", lambda name, path=None: None)
+    assert _arrays(br.widen_growth_blob(_blob(d=320)))["W"].shape == (L, 576)
+    event = _event(320)
+    assert br.pad_percept_events([event], None) == [event]
+
+
 def test_a_blocked_brain_pads_nothing_and_counts_the_zero_tails(monkeypatch):
     # reviewer-b #11334 (iii): the block comes from a REFUSED lake record, not a flag set by hand
     from snn_data_lake.substrate import home
