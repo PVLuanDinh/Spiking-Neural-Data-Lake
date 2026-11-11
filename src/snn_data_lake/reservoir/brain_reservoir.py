@@ -215,22 +215,32 @@ class BrainReservoir:
         self.restore_note = f"refused: {why}"
 
     def flush(self, persist: bool) -> bool:
-        """Write the record (unchanged state writes nothing); True if the lake took a new one.
-        Nothing is written for a brain that is not persisted, has no P yet, or refused the record."""
+        """False from save is a flush only when the lake read-back equals this record;
+        otherwise it is a counted failure that is retried."""
         if not persist or self.blocked or self.proj is None:
             return False
         record = self.record()
         if record == self._flushed:
             return False  # unchanged: nothing is written
         try:
-            from snn_data_lake.substrate.home import save_state
+            from snn_data_lake.substrate.home import load_named_state, save_state
 
             written = bool(save_state(STATE_NAME, record))
         except Exception:
             self.flush_failures += 1
             return False
-        self._flushed = record
-        return written
+        if written:
+            self._flushed = record
+            return True
+        try:
+            blob = load_named_state(STATE_NAME)
+            if blob is not None and json.loads(blob.decode("ascii")) == record:
+                self._flushed = record
+                return False
+        except Exception:
+            pass
+        self.flush_failures += 1
+        return False
 
     def state(self) -> dict:
         """Surfaced on the brain's state(): the width, the counted refusals and clips, the restore."""

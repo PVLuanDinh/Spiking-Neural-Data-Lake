@@ -434,3 +434,39 @@ def test_the_max_d_guard_refuses_before_any_projection_is_drawn(monkeypatch):
     assert res.restore() == "refused: malformed record" and res.blocked and res.proj is None
     _stub_home(monkeypatch, stored={**good, "d": 10**12})
     assert br.BrainReservoir(0).restore() == "refused: malformed record"
+
+
+def test_a_false_save_is_not_a_flush_unless_the_lake_holds_the_record(monkeypatch):
+    """t1110-reviewer-b #11334 B2: save_state returns False for an unchanged blob AND when the lake
+    did not take the record. flush used to mark the record flushed on any False, so a record the
+    lake never took was never retried or counted. After a False the lake is read back: only a lake
+    that holds exactly this record is a flush; anything else is a counted failure, retried later."""
+    import json
+
+    from snn_data_lake.substrate import home
+
+    lake = {"blob": None}
+    saves = []
+
+    def save_state(name, obj):
+        saves.append(obj)
+        return False  # the lake did not take a new record
+
+    monkeypatch.setattr(home, "save_state", save_state)
+    monkeypatch.setattr(home, "load_named_state", lambda name, path=None: lake["blob"])
+    res = br.BrainReservoir(0)
+    res.project(np.full(12, 0.5))
+    assert res.flush(True) is False and res.flush_failures == 1  # RED on c5: counted 0
+    assert res.flush(True) is False and len(saves) == 2  # retried. RED on c5: never asked again
+    assert res.flush_failures == 2 and res.state()["flush_failures"] == 2
+    lake["blob"] = json.dumps(res.record()).encode(
+        "ascii"
+    )  # now the lake holds exactly this record
+    assert res.flush(True) is False and len(saves) == 3 and res.flush_failures == 2  # no failure
+    assert res.flush(True) is False and len(saves) == 3  # flushed: nothing more is written
+    other = br.BrainReservoir(0)
+    other.project(np.full(12, 0.5))
+    lake["blob"] = json.dumps({**other.record(), "d": 13}).encode("ascii")  # another record
+    assert other.flush(True) is False and other.flush_failures == 1
+    lake["blob"] = b"\xff not json"  # an unreadable record is not this record either
+    assert other.flush(True) is False and other.flush_failures == 2
