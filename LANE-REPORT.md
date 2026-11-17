@@ -541,3 +541,220 @@ as on base.
   `_effect` body (posed_problem.py `apply` -> `_effect`), not an execution.
 
 
+# Phase E2d: PIECE 4 + THE READINESS FLIP (FINAL; owner decisions D-545 recorded)
+
+Scope as tasked (DESIGN-E2b.md sections 6.4, 6.7-6.8 and section 7's landing order):
+piece 4 (the durable `retention_final` consumption record with the D-545 write-ahead
+order), the readiness flip LAST, the named test amendments, and the D-545 dated
+amendment to the G3 A2 text recorded in DESIGN-E2b.md 6.8 (2026-11-17). The unbound
+`_MISSING` list, the beta rule, the drift/latch refusals, `trace_train`, `RetentionSets`,
+`Meter`, `_grow`/`_attempt`/`run` and every brainstem file are untouched. Nothing here
+was executed: no shell exists in this lane; the orchestrator runs pytest between rounds
+and I claim NO test outcome.
+
+## D.1 What changed, file by file
+
+1. `src/snn_data_lake/growth/growth_loop.py` (read_retention's meter branch) -- the
+   old unconditional `G9_RETENTION_FINAL_UNRECORDED` refusal is DELETED and replaced by
+   the D-545 mechanism: on a frozen `Meter`, the key `(problem_id, tuple(meter.winner))`
+   is looked up in the one lake's fold (a `Ledger` over `home.knowledge_path()`, the
+   same writer reach `_g9_reconcile` and the g9 tests use); PRESENT -> refuse
+   `G9_RETENTION_FINAL_CONSUMED` (the `G9_RETENTION_FINAL` prefix kept, so every
+   existing `match="G9_RETENTION_FINAL"` pin survives); ABSENT -> write the
+   `retention_final` row {problem_id, winner, consumed: true} FIRST through
+   `Ledger.record_event` (the public entry for another owner's row; GoalStore `_T_GOAL`
+   pass-through event rows, exactly how the G6 `sleep_*` kinds and the birth rows ride
+   the one lake -- P4b), THEN perform `sets.read_final(meter, **args)` inside the same
+   `with binding["owner"]._r2_lock` block with the select path's closing/snapshot/
+   restore/read_off discipline, returning the same FLAT `(answer, label)` pairs. The
+   write is deliberately OUTSIDE the R2 lock and BEFORE the read: it is a lake append,
+   not a learner effect, and the write-ahead order is D-545's own clause.
+2. `src/snn_data_lake/growth/growth_loop.py` (the readiness flip, LAST as designed) --
+   the bound branch of `readiness()` returns `()` (the four names were true statements
+   about four UNBUILT pieces; all four are now built: `retention_feasible` (piece 1),
+   `grown_source` (piece 2), `SolvedMaskProblem` (piece 3), the durable final read
+   (piece 4)); `require_ready` raises `G9_A_UNREADY` ONLY when something is missing and
+   returns None otherwise; `_MISSING` (unbound), the beta rule and the
+   `_require_engine` drift/latch refusals are untouched (`readiness()` still validates
+   the binding first, so a drifted or latched "bound" adapter still refuses); the loop
+   ctor gate keeps its UNBOUND `require_ready` call and only its stale comment is
+   updated. `evidence()["missing"]` now derives from `readiness()` instead of the
+   hardcoded `_MISSING`: an unbound adapter's evidence is byte-identical to base (the
+   unbound branch of readiness IS `_MISSING`), and a bound adapter reports `[]` -- the
+   phase-1 red `test_a_fully_bound_adapters_evidence_reports_no_missing_pieces` requires
+   exactly that.
+3. `src/snn_data_lake/instruments/joint_mask_search.py` -- no behaviour change; two
+   statements made true again: `SolvedMaskProblem.judge`'s stale "piece 4 is NOT
+   built" comment (it now records that the adapter's metered read writes the durable
+   row first, keyed to `meter.winner`), and the module docstring's "touches no lake"
+   sentence, which piece 4 makes false for the carrier's judged retention path (the
+   fixtures still touch no lake; the carrier touches the one lake only THROUGH the
+   adapter's consumption row, never in this module itself).
+4. `tests/test_g9_growth_adapter.py` -- five amendments (one-line reasons in D.4):
+   the restart child's readiness pin, the ctor-test readiness pin, the same-brain
+   rebind final test, the fresh-process final test, and the retention-consumer test's
+   metered tail. Every other pin in the file (durable birth, drift, width, latch,
+   reconciler, restore-failure latch, home isolation) is unchanged.
+5. `tests/test_canonical_adapter_ready.py` -- the phase-1 final-read control
+   (`test_a_bound_adapter_still_refuses_the_one_shot_final_read`) is superseded per
+   DESIGN-E2b 6.5 and REPLACED by `test_a_bound_adapter_refuses_a_final_read_the_
+   durable_record_marks_consumed`: a `retention_final` row is planted on a tmp_path
+   lake through the real `Ledger.record_event` writer, `home.knowledge_path` is
+   monkeypatched to it (the adapter imports it at call time inside the meter branch),
+   and the hand-bound adapter's metered read is refused `G9_RETENTION_FINAL_CONSUMED`
+   -- proving the refusal reads the durable row, not memory, on the fixture that has
+   no real home. A dated note is appended to the module docstring; every other test in
+   the file is unchanged.
+6. `DESIGN-E2b.md` -- NEW section 6.8, the DATED AMENDMENT 2026-11-17 citing owner
+   decision D-545 (verbatim "Yes, allow both"): the G3 A2 (2026-10-15) sentence is
+   amended so a metered final read CONSUMES one durable record before the read; the
+   record kind `retention_final` `{problem_id, winner, consumed}` and the write-ahead
+   order (row durably before the read; a crash can spend a judgment unread but never
+   yield two) are both owner-ruled there. The frozen pre-registration file
+   `specs/022-unified-brain-arc/evidence/g3-growth-loop.md` was NOT touched (the task
+   names DESIGN-E2b.md as the amendment's home; see open question 1).
+7. `LANE-REPORT.md` -- this section. The tracked `REPORT.md` was not touched.
+
+## D.2 The exact pytest commands
+
+The three E2 test files (all four pieces' reds plus the gate reds; expected GREEN
+after this phase, a reading of the code, never a claim):
+
+```
+pytest --no-cov -p no:cacheprovider tests/test_fcc_e2b_pieces.py tests/test_fcc_e2_require_ready.py tests/test_canonical_adapter_ready.py -q
+```
+
+The protected suites that must stay green and unchanged outside the named amendments
+(the pool-marked tests spawn brain-child pythons; the deadline env is the suite's own):
+
+```
+pytest --no-cov -p no:cacheprovider tests/test_g9_growth_adapter.py tests/test_g9_first_budget.py tests/test_growth_loop.py -q
+```
+
+The loop-level red (piece 2's end-to-end loop run) turns green through the ctor gate
+now passing; `tests/test_g9_first_budget.py` and `tests/test_growth_loop.py` pin only
+the UNBOUND readiness surface and are untouched by the flip. As a fold sanity check the
+joint-mask and retention-set suites are unchanged by this round, but were not modified
+(`test_joint_mask_search.py`, `test_g9_retention_sets.py`).
+
+## D.3 What each test proves
+
+- RED 4, `test_the_final_judgment_consumes_once_and_the_durable_record_refuses_every_
+  later_read` (test_fcc_e2b_pieces.py) -- now the piece's green pin: the FIRST
+  frozen-meter read returns the untouched final pairs AND the lake bytes change (the
+  consumption is durable -- a fake that only flips the in-memory `RetentionSets._judged`
+  flag cannot pass the lake-bytes assert, and the select reads are separately pinned
+  lake-silent, so the change can only be the consumption row); the second read on the
+  same adapter refuses; a REBOUND adapter with a FRESH frozen Meter is refused too
+  (its in-memory state is fresh by construction, so ONLY the record can refuse it --
+  the key fake-proof pin); controls: the rebound's select reads stay available and an
+  unfrozen Meter still raises `SelectionLeak` before any lake access.
+- `test_final_retention_is_refused_across_same_brain_rebind` -- amended per DESIGN-E2b
+  6.5: the first metered read consumes (returns once, the old actor's state
+  byte-equal), then every later read is refused BY the record, rebind included
+  (`_frozen_meter()` fresh, so the refusal cannot come from the meter or the adapter).
+- `test_final_retention_is_refused_in_a_fresh_process` (pool) -- THE durable-record pin
+  the task requires: the PARENT consumes the judgment before `brain.close()`; a FRESH
+  process (new interpreter, same home) binds the adapter and its FIRST metered read is
+  refused naming `G9_RETENTION_FINAL_CONSUMED` -- the message is only reachable from the
+  lake row, because the fresh process's memory and Meter are new; `UNRECORDED`, the old
+  in-memory-memory refusal, is gone from the code path entirely.
+- `test_a_bound_adapter_refuses_a_final_read_the_durable_record_marks_consumed`
+  (test_canonical_adapter_ready.py, the replacement control) -- the refusal reads the
+  lake: a test-planted row (through the real public writer) refuses the read without
+  any prior consumption in any process; the row is re-read from the lake by the assert
+  after. It does NOT show the positive consuming path (red 4 and the g9 amended tests
+  own that) and does NOT involve a real home (the hand fixture has none -- DESIGN-E2b
+  6.5's own reason the old control was superseded).
+- The readiness flip's pins -- `readiness() == ()` and `require_ready() is None` on a
+  fully bound adapter (test_canonical_adapter_ready, test_fcc_e2_require_ready, the g9
+  restart child and the g9 ctor test), with the UNBOUND controls refusing with every
+  `_MISSING` name (untouched), the beta controls refusing (`sequence=True`, a live
+  baseline), and the drift/latch controls refusing inside `_require_engine` before
+  `readiness()` reports anything. The flip does NOT show anything is calibrated or
+  decided -- only that the four named capabilities exist and the gate no longer claims
+  their absence.
+
+## D.4 The named test amendments, one line of reason each
+
+1. The g9 restart child (`_restart`'s script): the pin asserted `readiness()` returned
+   the four names -- those were statements about four unbuilt pieces, all four now
+   built, so the pin flips to the earned `()` plus `require_ready() is None`.
+2. `test_actual_adapter_admits_only_after_durable_birth_and_survives_restart`: same
+   pinned tuple at the head of the scenario -- the names are now false, the readiness
+   branch is now `()`; the durable-birth/restart body of the test is untouched and
+   keeps its pins.
+3. `test_final_retention_is_refused_across_same_brain_rebind` (DESIGN-E2b 6.5): the
+   old pins expected the UNRECORDED refusal, which piece 4 deletes by design -- the
+   test now pins the consuming first read and the record-backed refusals instead.
+4. `test_final_retention_is_refused_in_a_fresh_process` (DESIGN-E2b 6.5): the old child
+   pinned two UNRECORDED refusals from a clean lake; the task's required result is a
+   SECOND read refused by the durable record in a fresh process, so the parent now
+   consumes first and the child's pin tightens to the CONSUMED message.
+5. `test_retention_consumer_restores_complete_state_and_forbids_early_or_repeat_final`
+   (metered tail only -- NOT among section 7's line numbers, but required by the
+   RESULT clause "test_g9_growth_adapter ... pass"): the tail pinned the old
+   unconditional unreadiness (a frozen-meter read raising UNRECORDED with the lake
+   silent), which is exactly the behaviour piece 4 replaces -- the tail now pins the
+   consuming discipline (final pairs once, old actor byte-equal, the lake changed by
+   the row, the repeat refused). The test's select-read half, its planted-failure
+   rollback pin and its early-final `SelectionLeak` pin are unchanged.
+   The phase-1 docstring of test_canonical_adapter_ready.py carries a dated note for
+   the same reason (section 7 item 4 named this file's changes; its stale one-shot-debt
+   sentence would otherwise contradict the replaced control).
+
+## D.5 Open questions
+
+1. Should the dated A2 amendment ALSO be appended to the frozen
+   `specs/022-unified-brain-arc/evidence/g3-growth-loop.md` itself? The task's
+   DO-NOT clause allows "the dated A2 amendment" as the one exception, but the task's
+   operative sentence names DESIGN-E2b.md as its home, so only 6.8 was written; the
+   integrator can port the same paragraph to the spec's amendment log if the panel
+   prefers the frozen text to carry it.
+2. The `retention_final` kind is a new kind on the one lake's `_T_GOAL` class. The
+   existing folds pass it through untouched (GoalStore's unknown-kind passthrough, the
+   Ledger's `events()`); the R2 boot's strict scanner reads only `_T_EPISODE`
+   learner-event records, so the row cannot trip `scan_learner_events`
+   (strict) -- argued from the reader's code plus the fact that test lakes already
+   carry `unit`/`problem` rows across restarts without refusals. If a lake-tag
+   census/ratchet (`p4c_ratchet`, `red_reachability`, `doc_command_guard`,
+   `policy_manifest`) wants the kind registered anywhere, that is a build-commit
+   follow-up this lane cannot run.
+3. The consumption lookup replays the lake fold per metered read (GoalStore
+   construction per call, the same fixture-scale cost the g9 tests already pay per
+   `Ledger(...)`) -- acceptable at today's sizes, worth a cached view if the daemon
+   ever judges on a live lake (note D-545's row is IMMORTAL-retention by riding
+   `_T_GOAL` 0x0B).
+4. The crash window is now the one D-545 accepts: a crash between the row and the read
+   SPENDS the judgment unread. No reconciler for a spent-but-unread judgment is owed
+   here (it is not a state-loss: the winner's verdict is simply never read twice);
+   disclosed as the accepted trade, not a gap left silent.
+5. `growth_loop.py` is 1202 lines after this phase (1181 at E2c head), still over the
+   lane's 800-line rule (pre-existing breach, disclosed in every earlier phase; the
+   adapter's methods must live on `CanonicalGrowthAdapter` because the protected tests
+   import it from `growth_loop`). `joint_mask_search.py` stays under 800.
+
+## D.6 What I could not do
+
+- Run anything: no shell exists in this lane; pytest, ruff (E/F/I/UP/B and format) and
+  the tools/gates battery are the orchestrator's. Every "expected green" above is a
+  reading of the code against the tests' exact lines -- most importantly the metered
+  reads' end-to-end behaviour (BinLog append visibility inside the same process, the
+  ii.twin future-split probe pairs coming back non-empty) is argued, not executed.
+- A full-tree text search for remaining pins of the four-name tuple or of
+  `G9_RETENTION_FINAL_UNRECORDED`: no Grep tool exists in this session. The sweep was
+  by READING: growth_loop.py, joint_mask_search.py, learner_events.py (the restart
+  boot path -- the new row cannot trip the strict R2 scan because it is a `_T_GOAL`
+  record, like the birth rows already in these lakes), home.py's writer/guard faces,
+  brain.py's g9 lake reach, and the full g9/growth-loop/canonical-ready/first-budget/
+  e2-pieces/joint-mask/retention-sets test suites, plus the two restart-named suites
+  (both are percept-grower tests, not canonical-adapter tests). An unlocated pin
+  elsewhere remains possible.
+- Machine-check style: every edited/added line was kept under 100 columns, double
+  quotes, one-line function docstrings where a docstring was touched, but no linter
+  ran.
+- Verify the %-of-affirmation claims about the remaining gates (`p4c_ratchet`,
+  `red_reachability --assert`, `dependency_ledger`, `p5b_gate`, `sample_size_gate`,
+  `doc_command_guard`): none ran on these edits.
+
+

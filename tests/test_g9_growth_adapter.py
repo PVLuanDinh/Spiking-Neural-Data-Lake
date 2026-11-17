@@ -119,9 +119,8 @@ try:
  a=b._g9_actors['ii.xor'];f=a.factory;c=f['engine_binding']
  s=tuple(tuple(tuple(Turn(*t) for t in episode) for episode in epoch) for epoch in c['schedule'])
  adapter=CanonicalGrowthAdapter.for_brain(b,PROBLEMS['ii.xor'],factory=f,teach_schedule=s,projections=c['projections'])
- assert adapter.readiness()==(
-  'retention_select','actual grown-source/admission binding','G6 deciding mask/progress carrier',
-  'retention final read (G9_RETENTION_FINAL_UNRECORDED) until durable consumption exists')
+ assert adapter.readiness()==()
+ assert adapter.require_ready() is None
  if os.environ['G9_RESUME']=='1': adapter.attempt(1)
  receipt={'actor':a.state_dict(),'births':b._g9_birth_records()}
  print('G9 RESTART '+json.dumps(receipt,sort_keys=True),flush=True)
@@ -149,20 +148,13 @@ print('G9 RESTART CLOSED',flush=True)
 
 @pytest.mark.pool  # D-176: spawns a brain child python (>= 1.5 GB); never beside xdist
 def test_actual_adapter_admits_only_after_durable_birth_and_survives_restart():
-    from snn_data_lake.growth.growth_loop import LedgerError
     from snn_data_lake.readout.posed_problem import PosedRefused
 
     with _owner() as (brain, private):
         adapter = _bind(brain)
         assert adapter.segment == ()
-        assert adapter.readiness() == (
-            "retention_select",
-            "actual grown-source/admission binding",
-            "G6 deciding mask/progress carrier",
-            "retention final read (G9_RETENTION_FINAL_UNRECORDED) until durable consumption exists",
-        )
-        with pytest.raises(LedgerError, match="G6 deciding mask/progress carrier"):
-            adapter.require_ready()
+        assert adapter.readiness() == ()
+        assert adapter.require_ready() is None
         _, units, rows, ticket = _batch(brain, adapter, birth=False)
         with pytest.raises(PosedRefused, match="G9_DURABLE_BIRTH_REQUIRED"):
             adapter.admit(units, rows, ticket)
@@ -238,10 +230,16 @@ def test_retention_consumer_restores_complete_state_and_forbids_early_or_repeat_
         with pytest.raises(SelectionLeak, match="before the winner"):
             adapter.read_retention("ii.twin", meter=meter)
         meter.freeze((True,))
-        with pytest.raises(LedgerError, match="G9_RETENTION_FINAL"):
+        # E2d piece 4 (D-545): the frozen-meter read is the durable one-shot consumption
+        # -- the final pairs come back once, the old actor restores byte-equal, and the
+        # consumption row lands on the lake (no other writer ran: the select reads above
+        # are pinned lake-silent); the NEXT metered read is refused BY THE DURABLE ROW.
+        final = adapter.read_retention("ii.twin", meter=meter)
+        assert final and old.state_dict() == before
+        assert Path(home.knowledge_path()).read_bytes() != lake
+        with pytest.raises(LedgerError, match="G9_RETENTION_FINAL_CONSUMED"):
             adapter.read_retention("ii.twin", meter=meter)
         assert old.state_dict() == before
-        assert Path(home.knowledge_path()).read_bytes() == lake
 
 
 def test_binding_drift_width_and_common_latch_refuse_before_effect():
@@ -440,11 +438,17 @@ def test_final_retention_is_refused_across_same_brain_rebind():
         meter = _frozen_meter()
         old = brain._g9_actors["ii.twin"]
         before = old.state_dict()
-        with pytest.raises(LedgerError, match="G9_RETENTION_FINAL"):
+        # E2d piece 4 (D-545): the first metered read consumes durably -- the pairs come
+        # back once, the old actor restores, and the retention_final row lands on the
+        # lake; every later read below is refused BY THAT DURABLE RECORD.
+        assert adapter.read_retention("ii.twin", meter=meter)
+        assert old.state_dict() == before
+        with pytest.raises(LedgerError, match="G9_RETENTION_FINAL_CONSUMED"):
             adapter.read_retention("ii.twin", meter=meter)
         rebound = _bind(brain, factory=brain._g9_actors["ii.xor"].factory)
-        with pytest.raises(LedgerError, match="G9_RETENTION_FINAL"):
-            rebound.read_retention("ii.twin", meter=meter)
+        with pytest.raises(LedgerError, match="G9_RETENTION_FINAL_CONSUMED"):
+            # only a durable row can refuse a REBOUND adapter's first metered read
+            rebound.read_retention("ii.twin", meter=_frozen_meter())
         # Positive controls: selecting reads stay available; an unfrozen winner keeps its name.
         assert rebound.read_retention("ii.twin")
         with pytest.raises(SelectionLeak, match="before the winner"):
@@ -456,7 +460,10 @@ def test_final_retention_is_refused_across_same_brain_rebind():
 def test_final_retention_is_refused_in_a_fresh_process():
     with _owner() as (brain, private):
         _bind(brain, "ii.twin")
-        _bind(brain)
+        adapter = _bind(brain)
+        # E2d piece 4 (D-545): consume the judgment HERE; the fresh process below must be
+        # refused by the DURABLE row it finds in the lake, never by this process's memory.
+        assert adapter.read_retention("ii.twin", meter=_frozen_meter())
         brain.close()
         brain._r2_draft_closed = True
         remaining = (int(os.environ["SNDL_R2_CHILD_DEADLINE_NS"]) - time.time_ns()) / 1e9
@@ -494,7 +501,9 @@ def test_final_retention_is_refused_in_a_fresh_process():
         assert result.returncode == 0, result.stderr[-400:]
         line = [x for x in result.stdout.splitlines() if x.startswith(b"B1 CHILD ")][0]
         out = json.loads(line[len(b"B1 CHILD ") :])
-        assert len(out) == 2 and all(x.startswith("G9_RETENTION_FINAL") for x in out), out
+        # CONSUMED, not UNRECORDED: the row the parent wrote refuses the child's FIRST
+        # metered read in a fresh process -- the durable record, not memory.
+        assert len(out) == 2 and all(x.startswith("G9_RETENTION_FINAL_CONSUMED") for x in out), out
 
 
 _FAULT_CHILD = """

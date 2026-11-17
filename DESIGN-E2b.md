@@ -439,6 +439,35 @@ unfrozen Meter still raises `SelectionLeak`.
   A14's runtime is frozen, so this needs G6/owner confirmation, recorded as a dated
   amendment to the G3 A2 text if accepted.
 
+### 6.8 DATED AMENDMENT 2026-11-17 (owner decision D-545; pre-data)
+
+OWNER DECISION D-545 answered 6.7's two open questions with the verbatim "Yes, allow
+both". This section is the dated amendment to the G3 A2 text (2026-10-15,
+`specs/022-unified-brain-arc/evidence/g3-growth-loop.md` section A2, whose sentence
+stood: "`CanonicalGrowthAdapter.read_retention` reads old-task selection sets with
+snapshot/restore through `RetentionSets`; a final read with a meter raises
+`G9_RETENTION_FINAL_UNRECORDED` until durable consumption exists. Selection is not
+untouched final judgement."). Amended to read: a final read with a meter CONSUMES one
+durable record before the read. Two clauses, both owner-ruled:
+
+- **The record kind.** A NEW lake record kind `retention_final` with fields
+  `{problem_id, winner, consumed}`, written through `Ledger.record_event` on the ONE
+  lake (docs/POLICIES.md P4b) at the owner's `knowledge_path`, following the writer
+  the G6 `sleep_*` kinds already use (GoalStore `_T_GOAL` pass-through event rows).
+  The key is `(problem_id, the frozen winner the Meter carries)` -- never a
+  self-minted mask. A PRESENT row refuses the read with `G9_RETENTION_FINAL_CONSUMED`
+  (the `G9_RETENTION_FINAL` prefix kept); an ABSENT row permits exactly one read.
+- **The write-ahead order.** The consumption row is written durably BEFORE the final
+  read, so a crash can spend a judgment unread but never yield two. This is the
+  deliberate trade of 6.7, now accepted; "Selection is not untouched final judgement"
+  and all other A14/A2 sentences stand unchanged.
+
+The refusal holds across rebind AND restart: a fresh process reads the row out of the
+lake fold (pinned by a first-read-in-a-fresh-process refusal naming CONSUMED), not out
+of any adapter's memory. Nothing else in A2 is weakened: selection reads stay
+non-final, the Meter/leak guards keep freeze-order and once-per-arm semantics, and the
+untouched `future`/`retention_final` schedules are read only on the frozen winner.
+
 ## 7. The readiness amendment and the test amendments (file by file)
 
 Landing order: capabilities first (pieces 2, 1, 3, 4 with their reds), the readiness
