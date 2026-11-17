@@ -34,6 +34,7 @@ the retention_final row from the lake, not the adapter's memory.
 import copy
 import hashlib
 import json
+import threading
 import types
 
 import pytest
@@ -68,6 +69,11 @@ def _bound_adapter(pid="ii.xor"):
     source = json.dumps(config, sort_keys=True, separators=(",", ":"), allow_nan=False)
     adapter._engine_binding = {
         "owner": types.SimpleNamespace(
+            # E2e round 2: every bound read path (bind_engine, admit, attempt and
+            # read_retention's critical section) holds the real owner's R2 lock
+            # (Brain sets threading.RLock, engine/brain.py:5756, re-entrant); the
+            # fake owner mirrors it because the adapter's bound contract requires it.
+            _r2_lock=threading.RLock(),
             _r2_fault=None,
             brain=types.SimpleNamespace(_ixn=learner),
             _g9_actors={

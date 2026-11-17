@@ -468,6 +468,39 @@ of any adapter's memory. Nothing else in A2 is weakened: selection reads stay
 non-final, the Meter/leak guards keep freeze-order and once-per-arm semantics, and the
 untouched `future`/`retention_final` schedules are read only on the frozen winner.
 
+### 6.9 DATED DISCLOSURE 2026-11-17 (E2e review fix 1): "never yields two" is bounded by the lock's process
+
+The once-only final read is CHECK-THEN-WRITE-THEN-READ, and since E2e all three legs run
+inside the owner's R2 lock -- the engine's existing lock that already guards g9 lake
+appends (`_g9_apply_source` folds and appends inside it; `_append_learner_event` is its
+common writer) -- so two metered reads under one key in ONE process cannot both pass the
+absent-check and both consume. Pinned by
+`tests/test_fcc_e2b_pieces.py::test_two_concurrent_metered_reads_under_one_key_consume_exactly_once`
+(two readers, one a REBOUND adapter with a fresh Meter so no in-memory RetentionSets
+guard can mask the record race; the window is widened by fault injection at `BinLog.append`
+-- the real durable append still runs).
+
+The lake's append path carries NO cross-process exclusion. No existing lock covers it,
+so the limit is disclosed here rather than claimed:
+
+- `GoalStore` is statedly SINGLE-WRITER (growth/learning_progress.py, class docstring:
+  "Exactly ONE GoalStore may write a given lake at a time; concurrent readers are fine")
+  -- a caller precondition, not a lock.
+- The only exclusion under a lake append is `BinLog.append`'s IN-PROCESS
+  `threading.RLock()` (substrate/binlog.py; `home._log`'s per-path cache shares one
+  BinLog per process, which is what makes the R2 lock sufficient in-process). The
+  append itself is ONE fsync'd write, so a second process can never TEAR a frame
+  ("a second process cannot interleave between the length and the payload and tear a
+  frame"), but two processes each hold their own BinLog and both can write.
+
+Therefore D-545's write-ahead clause reads: "never yields two" holds for SERIALIZED
+calls, for CRASHES (one durable row, written ahead), and for IN-PROCESS THREADS (the R2
+lock); NOT for TWO PROCESSES WRITING ONE LAKE AT ONCE -- both can pass the absent-check
+on their own fold and both append consumption rows for the same key. Closing that gap
+means a cross-process lock (or single-writer arbitration) over the lake append; no such
+mechanism exists in the tree today, and inventing one here would be a new mechanism under
+a frozen pre-registration -- an owner decision, not a lane edit.
+
 ## 7. The readiness amendment and the test amendments (file by file)
 
 Landing order: capabilities first (pieces 2, 1, 3, 4 with their reds), the readiness
@@ -483,8 +516,12 @@ flip LAST, in one commit, so no intermediate state lies.
    (5.4) beside the frozen contract it implements.
 3. `tests/test_g9_growth_adapter.py` -- amend `:158-165` and the restart child
    `:122-124` to `readiness() == ()` and `require_ready() is None`; amend `:432-452`
-   and `:455-497` per 6.5. Every other pin in the file (durable birth, drift, latch,
-   reconciler, width, home isolation) is unchanged and must stay green.
+   and `:455-497` per 6.5; amend the retention-consumer test's metered tail
+   (`:233-243`) per 6.5 as well -- the old pin expected the piece-4
+   `G9_RETENTION_FINAL_UNRECORDED` unconditional unreadiness, which the durable
+   consumption path replaces by design (consume once, then refuse by the record).
+   Every other pin in the file (durable birth, drift, latch, reconciler, width, home
+   isolation) is unchanged and must stay green.
 4. `tests/test_canonical_adapter_ready.py` and `tests/test_fcc_e2_require_ready.py`
    (phase 1) -- the gate reds turn green; the final-read control
    (`test_canonical_adapter_ready.py:144-152`) is replaced by the new red 4.

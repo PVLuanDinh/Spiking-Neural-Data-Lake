@@ -847,7 +847,7 @@ class CanonicalGrowthAdapter:
         return tuple(result)
 
     def read_retention(self, problem_id, *, meter=None):
-        """A14 select reads, plus the final read behind a frozen Meter and durable consumption."""
+        """A14 select reads; the metered final read consumes durably, under the R2 lock."""
         binding, _ = self._require_engine()
         if meter is not None:
             from snn_data_lake.instruments.joint_mask_search import Meter, SelectionLeak
@@ -863,29 +863,38 @@ class CanonicalGrowthAdapter:
             # can spend a judgment unread but never yield two; every later read under the
             # same key -- same adapter, rebind or fresh process -- is refused BY THE
             # RECORD, not by this adapter's memory.
-            winner = tuple(meter.winner)
-            lake = Ledger(knowledge_path(), BudgetValues(52, None))
-            if any(
-                row.get("kind") == "retention_final"
-                and row.get("problem_id") == problem_id
-                and tuple(row.get("winner") or ()) == winner
-                for row in lake.events()
-            ):
-                raise LedgerError(
-                    "G9_RETENTION_FINAL_CONSUMED: a durable retention_final row for "
-                    "this old task and the frozen winner already exists; the one-shot "
-                    "final read was consumed"
-                )
-            lake.record_event(
-                {
-                    "kind": "retention_final",
-                    "problem_id": problem_id,
-                    "winner": list(winner),
-                    "consumed": True,
-                }
-            )
+            # E2e review fix 1: the absent-check, the write-ahead append AND the read are
+            # ONE critical section under the owner's R2 lock -- the engine's existing
+            # lock that already guards g9 lake appends (`_g9_apply_source` folds and
+            # appends inside it) -- so two in-process metered reads under one key cannot
+            # both pass the absent-check and both consume (the check-then-write raced
+            # outside any lock; free-threaded children make it reachable). The lock
+            # serializes THIS process only: two processes writing one lake at once
+            # remain a disclosed limit (DESIGN-E2b.md 6.9).
         with binding["owner"]._r2_lock:
             binding, _ = self._require_engine()
+            if meter is not None:
+                winner = tuple(meter.winner)
+                lake = Ledger(knowledge_path(), BudgetValues(52, None))
+                if any(
+                    row.get("kind") == "retention_final"
+                    and row.get("problem_id") == problem_id
+                    and tuple(row.get("winner") or ()) == winner
+                    for row in lake.events()
+                ):
+                    raise LedgerError(
+                        "G9_RETENTION_FINAL_CONSUMED: a durable retention_final row "
+                        "for this old task and the frozen winner already exists; the "
+                        "one-shot final read was consumed"
+                    )
+                lake.record_event(
+                    {
+                        "kind": "retention_final",
+                        "problem_id": problem_id,
+                        "winner": list(winner),
+                        "consumed": True,
+                    }
+                )
             actor = binding["owner"]._g9_actors[problem_id]
             sets = binding["retention"][problem_id]
             owner = binding["owner"]

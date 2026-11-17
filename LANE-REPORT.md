@@ -758,3 +758,226 @@ joint-mask and retention-set suites are unchanged by this round, but were not mo
   `doc_command_guard`): none ran on these edits.
 
 
+# Phase E2e: REVIEW FIXES ON E2d (both reviewers AGREE WITH CONDITIONS)
+
+Scope as tasked: fix exactly the two items. On base fe3e17f2 (the E2d head) the
+once-only final read was CHECK-THEN-WRITE on `lake.events()` OUTSIDE any lock
+(growth_loop.py's meter branch, ~868-884 at E2d head); and DESIGN-E2b.md section 7
+item 3 did not list the retention-consumer metered-tail amendment E2d had made
+(tests/test_g9_growth_adapter.py:233-243). The five brainstem files and the tracked
+REPORT.md were not touched; `test_g9_growth_adapter.py` itself was NOT amended this
+phase; no new dependency, no git, no network. Nothing in this lane was executed --
+no shell exists here; the orchestrator runs pytest between rounds and I claim NO
+test outcome.
+
+## E2e.1 What changed, file by file
+
+1. `tests/test_fcc_e2b_pieces.py` -- ONE new test appended (the RED, written before
+   the fix per the lane rule):
+   `test_two_concurrent_metered_reads_under_one_key_consume_exactly_once`. Two
+   threads released by a barrier race the metered read on ONE key
+   ("ii.twin", (True,)): reader 1 the bound adapter, reader 2 a REBOUND adapter with
+   a FRESH frozen Meter (the rebound red 4 already uses), so the two readers share no
+   in-memory `RetentionSets` and only the durable record can serialize them. The
+   window between each reader's absent-check and its write-ahead append is widened
+   by fault injection: `BinLog.append` is wrapped with a 0.3 s sleep (class-level,
+   inside a `monkeypatch.context()` exited well before the brain tears down); the REAL
+   durable append still runs through the wrapper. Serial-thread joins carry a
+   180 s timeout and assert thread liveness.
+2. `src/snn_data_lake/growth/growth_loop.py` -- `read_retention` restructured
+   (review fix 1): the meter branch's absent-check (the lazy lake fold), the
+   `G9_RETENTION_FINAL_CONSUMED` refusal and the write-ahead `record_event` ALL moved
+   INSIDE the existing `with binding["owner"]._r2_lock:` block, before the read, so
+   check-then-write-then-read is one critical section. The lock found is the engine's
+   own R2 lock -- the one that already guards g9 lake appends: `_g9_apply_source`
+   (engine/brain.py:5612+) holds it across its lake folds (`_g9_reconcile`,
+   `_g9_birth_records`) and its common-writer append (`_append_learner_event`);
+   `bind_engine` and the retention read body already held it. The Meter type/frozen
+   `SelectionLeak` guard stays first and OUTSIDE the lock (before any lake access,
+   exactly red 4's control); the select path (`meter=None`) is byte-identical to
+   E2d; the refusal message and the D-545 write-ahead order are unchanged. A dated
+   E2e comment paragraph was added naming the critical section and the process
+   boundary. File is 1215 lines (1206 at E2d head) -- still over the lane's 800-line
+   rule, the same pre-existing breach disclosed in every earlier phase.
+3. `DESIGN-E2b.md` -- (a) NEW section 6.9, the dated disclosure the task ordered for
+   the cross-process case: the lake append path has NO cross-process exclusion (no
+   lock exists; GoalStore is statedly SINGLE-WRITER as a caller precondition,
+   learning_progress.py's class docstring; the only lock under an append is
+   BinLog.append's IN-PROCESS threading.RLock, substrate/binlog.py; the append is ONE
+   fsync'd write so a second process cannot TEAR a frame but can pass its own
+   absent-check and append its own row). "Never yields two" therefore holds for
+   serialized calls, crashes and in-process threads; NOT for two processes writing
+   one lake at once; closing it is an owner decision, not a lane edit. (b) Section 7
+   item 3 now LISTS the retention-consumer metered-tail amendment
+   (`tests/test_g9_growth_adapter.py:233-243`) with its one-line reason: the old pin
+   expected the piece-4 unconditional unreadiness, which the durable consumption
+   path replaces by design. The test itself was NOT touched.
+4. `LANE-REPORT.md` -- this section. The tracked `REPORT.md` was not touched.
+
+## E2e.2 The exact pytest commands
+
+The E2 file with the new red (expected GREEN now, a reading of the code, never a claim):
+
+```
+pytest --no-cov -p no:cacheprovider tests/test_fcc_e2b_pieces.py -q
+```
+
+The protected suites that must stay green and unchanged (item: "KEEP every E2 test,
+test_g9_growth_adapter, test_g9_first_budget and test_growth_loop green"):
+
+```
+pytest --no-cov -p no:cacheprovider tests/test_fcc_e2_require_ready.py tests/test_canonical_adapter_ready.py tests/test_g9_growth_adapter.py tests/test_g9_first_budget.py tests/test_growth_loop.py -q
+```
+
+## E2e.3 What the new test proves, and why it is red on base for the right reason
+
+- WHY RED ON BASE fe3e17f2: both readers enter the meter branch OUTSIDE any lock, both
+  fold a lake that holds no `retention_final` row for the key, both pass the
+  absent-check, both append a consumption row, and -- the decisive part -- the rebound
+  reader's `RetentionSets` is FRESH, so base's in-memory once-guard cannot refuse it:
+  BOTH readers return the untouched final pairs. The asserts `len(pairs) == 1` and the
+  row count `len(rows) == 1` fail (base: 2 pairs, 2 rows). That is exactly the review's
+  finding: "two concurrent metered reads under one key can both pass the absent-check
+  and both consume". The 0.3 s fault-injection window makes the double-pass
+  deterministic on ANY interpreter (free-threaded or GIL): reader 2's whole fold and
+  check complete milliseconds inside reader 1's widened window.
+- WHAT IT PROVES WHEN GREEN: after the fix, the two readers serialize on the owner's
+  R2 lock; the first consumes (one row written ahead, pairs returned), the second is
+  refused INSIDE the lock BY THE DURABLE RECORD with G9_RETENTION_FINAL_CONSUMED --
+  the exact task-required outcome ("exactly one gets pairs, the other is refused with
+  G9_RETENTION_FINAL_CONSUMED"). The symmetric result/error bookkeeping means WHICH
+  reader wins is schedule-dependent and irrelevant to the pin.
+- CONTROLS (not the method itself): the old task's actor is byte-equal after the race
+  (both readers' snapshot/restore discipline survived the concurrency); and the
+  serialization is PER KEY, not a metered denial -- a third fresh meter frozen to a
+  DIFFERENT winner on a fresh rebound adapter still consumes once under its own key
+  and is then refused by its own row. The select path's availability keeps its pin in
+  red 4 (`rebound.read_retention("ii.twin")`), untouched by this phase.
+- WHAT IT DOES NOT SHOW: the production race's timing distribution (the widened window
+  exists at microsecond width in production; the un-widened interleaving is not
+  measured); the cross-process case (disclosed in DESIGN-E2b.md 6.9, not
+  tested -- deliberately, since two processes cannot be scheduled by one in-process
+  lock and the honest statement is a limit, not a green); and that the loser is any
+  particular adapter (the winner is whichever thread the lock grants first).
+
+## E2e.4 Open questions
+
+1. `_r2_lock`'s DEFINITION site in engine/brain.py was not located (7092 lines, no Grep
+   tool in this lane); the lock is validated BY USE: `_g9_apply_source` holds it
+   around its folds and its common-writer lake append, `bind_engine` and the
+   retention read body hold it, and `SolvedMaskProblem.evaluate` re-enters it through
+   `retention_feasible` -> `read_retention` (select) on the same thread -- the lock
+   is therefore re-entrant in the running build (E2d's green evaluate proves it), so
+   moving the metered legs inside it cannot self-deadlock. If the panel wants the
+   cite, it is one `git grep _r2_lock` away.
+2. The fault-injection widener patches the BinLog CLASS for the race's duration only
+   (exited before teardown, so `brain.close()` writes are never slowed). It is a
+   determinism tool, not part of the mechanism; a panel that prefers a
+   scheduling-only red can delete the `monkeypatch.context()` block, at the cost of a
+   scheduler-dependent reproduction on GIL builds (near-certain on the project's
+   free-threaded runtime, incidental on a GIL build).
+3. The cross-process gap (6.9) is an owner decision: a cross-process lock or
+   single-writer arbitration over the lake append. Nothing here invents one (P2/P8:
+   a new mechanism under a frozen pre-registration is not a lane edit); today the
+   GoalStore single-writer precondition is the operational guard.
+4. Row-count semantics: consumption rows ride the GoalStore `_T_GOAL` pass-through
+   with `dedup=False`, so base genuinely writes TWO rows for the double-consume; if a
+   future change dedupes the kind, the test's row-count assert stays (one row) but its
+   base-discrimination would move entirely to the pairs/error asserts named in E2e.3.
+
+## E2e.5 What I could not do
+
+- Run anything: no shell exists in this lane (the session's shell tool is denied by
+  the approval policy); pytest, ruff (E/F/I/UP/B and format) and the tools/gates
+  battery are the orchestrator's. Every expected outcome above is a reading of the
+  code against the tests' exact lines -- most importantly the two-thread interleave
+  (both readers inside the widened window on base; serialized lock order after the
+  fix) is argued from the code paths, not executed.
+- Machine-check style: every edited/added line was kept under 100 columns, double
+  quotes, one-line function docstrings, but no linter ran.
+- Grep/Glob: no such tool is in this session's set; the evidence sweep was by READING
+  (growth_loop.py's meter branch end to end, joint_mask_search.py's RetentionSets /
+  Meter / evaluate / judge, engine/brain.py's `_g9_apply_source` R2 discipline,
+  substrate/binlog.py's append/replay locking, learning_progress.py's GoalStore
+  docstring, DESIGN-E2b.md, the E2b/g9 test files). An unlocated pin of the old
+  unlocked shape elsewhere remains possible.
+- Verify at runtime that `home._log`'s cache shares one BinLog across the two racing
+  Ledgers in-process (read from home.py's and binlog.py's docstrings: "instances are
+  shared across threads", "home._log's cache makes [views] SHARE a BinLog"); the red
+  does not depend on either caching polarity, only on the widened window and the
+  rebound's fresh RetentionSets.
+- Locate `_r2_lock`'s definition line in engine/brain.py (see E2e.4.1).
+
+
+# Round 2 (E2e)
+
+The orchestrator's round-2 run: the two-thread test and the protected suites pass, but
+`tests/test_canonical_adapter_ready.py::test_a_bound_adapter_refuses_a_final_read_the_durable_
+record_marks_consumed` now fails with `AttributeError: 'types.SimpleNamespace' object has
+no attribute '_r2_lock'` at growth_loop.py:874 -- the E2e critical section's lock. Fixed
+with the FIRST of the two offered options, a TEST-FIXTURE change; the production lock
+acquisition is untouched. The five brainstem files, the tracked REPORT.md and every
+other test are untouched; no git, no network, no new dependency; nothing was executed
+(no shell exists in this lane; the orchestrator runs pytest).
+
+## R2.1 What changed, file by file
+
+1. `tests/test_canonical_adapter_ready.py` (fixture only) -- the `_bound_adapter()`
+   fake owner's `types.SimpleNamespace` now carries `_r2_lock=threading.RLock()`
+   (with a comment naming the contract), and `import threading` joins the stdlib
+   import block (alphabetical: copy/hashlib/json/threading/types). The test bodies --
+   including `test_a_bound_adapter_refuses_a_final_read_the_durable_record_marks_
+   consumed` itself -- are unchanged.
+2. `LANE-REPORT.md` -- this section.
+
+## R2.2 Which option, and why
+
+The fixture change, NOT a production clear-error path, because `binding["owner"]._r2_lock`
+is part of the OWNER CONTRACT a bound adapter already requires everywhere, not an
+optional state:
+
+- `bind_engine` (growth_loop.py:784) takes `with owner._r2_lock:` while INSTALLING the
+  binding -- an owner without the lock cannot finish binding, so no real bound owner is
+  ever lock-less; `admit` (growth_loop.py:1053) and `attempt` (growth_loop.py:1102) hold
+  it too. E2e only extended the same assumption from the read body to the metered
+  critical section; the fake owner was simply incomplete relative to it.
+- The lock is re-entrant in production (`self._r2_lock = threading.RLock()`,
+  engine/brain.py:5756 -- this resolves open question E2e.4.1, located this round by a
+  chunked read of brain.py), and the bound paths nest it (`SolvedMaskProblem.evaluate`
+  re-enters through the select read); the fake therefore gets `threading.RLock()`, not a
+  plain `Lock`, mirroring the class it fakes. A plain `Lock` could deadlock a future
+  nested call even though the one amended test only raises inside the section.
+- A production `raise LedgerError` naming the missing lock would add a branch for a
+  state that cannot occur for a bound adapter (see first bullet), and a silent no-lock
+  fallback is forbidden outright; between ornamenting an impossible branch and
+  completing the fixture, the fixture is the minimal diff.
+
+## R2.3 The exact pytest command
+
+```
+pytest --no-cov -p no:cacheprovider tests/test_canonical_adapter_ready.py -q
+```
+
+plus the round-1 halves, all expected green (readings, not claims):
+
+```
+pytest --no-cov -p no:cacheprovider tests/test_fcc_e2b_pieces.py tests/test_fcc_e2_require_ready.py tests/test_g9_growth_adapter.py tests/test_g9_first_budget.py tests/test_growth_loop.py -q
+```
+
+## R2.4 What the fixture change proves, and what it does NOT
+
+- The amended test now exercises the E2e critical section exactly as it exercised the
+  E2d unlocked branch: monkeypatched lake, planted `retention_final` row, frozen Meter,
+  refusal with G9_RETENTION_FINAL_CONSUMED raised INSIDE the held lock. The lock being
+  a REAL re-entrant lock means the test path still proves the section can be entered
+  and exited, not merely that the attribute exists.
+- It does NOT prove the two-thread race outcome (that is
+  `test_two_concurrent_metered_reads_under_one_key_consume_exactly_once`'s pin), and it
+  does NOT use a real Brain owner (the phase-1 fixture limitation stands: what it does
+  not show is that `bind_engine` produces such an owner on a live Brain).
+- Could not run anything, as ever: the lock's sufficiency on this test is a reading of
+  growth_loop.py:869-940 against the test's exact lines; the orchestrator's round-3 run
+  is the verification.
+
+
+
