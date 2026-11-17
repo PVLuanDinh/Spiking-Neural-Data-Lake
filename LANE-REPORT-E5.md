@@ -285,6 +285,228 @@ Notes, so the runs are read correctly:
 - Shapes remain the birth anatomy (pool n=256, prefix-stable growth); the manifest has no
   growth parameterization -- the disclosed model limit, unchanged by this phase.
 
+# PHASE 3 (build): the atlas annex lands, and with it the feed and return entries
+
+Appended to the phases above. Same base (origin/main f93f94f9), same worktree
+(D:\AI-project\lanes\fcc-e5-1116). Owner ruling D-543, verbatim "Yes, annex them". The five
+protected brainstem files are untouched; the tracked REPORT.md is untouched; the FROZEN LEGACY_*
+tables (region_of's first three tiers) are byte-identical to the phase-2 state. Nothing has been
+executed by me; the orchestrator runs every test between rounds.
+
+## Phase 3.1 -- The region label ruling, stated plainly
+
+The annex names NO new region. The frozen pre-G8 vocabulary has no "growth" label; the live
+"growth" region holds grown_code and grown_feed but is a package of the LIVE layout, which
+region_of never reads. So the annex maps exactly those two modules onto the EXISTING "cortex"
+label -- the region that holds the grown units. File:line evidence:
+
+- src/snn_data_lake/__init__.py:782-809: LEGACY_REGIONS is FROZEN ("NEVER edited after S1a",
+  :785), its keys run cortex ... substrate with no "growth" label anywhere in the table
+  (:787-980). The live map instead holds grown_code at :499 (comment :498) and grown_feed at
+  :501 ("the grown units' projection into the G1 reservoir (connection 2)", :500) under the LIVE
+  region "growth" (:466).
+- growth/placement.py:2 -- "every grown neuron gets a PLACE, a LAYER and an immutable SIGN, from
+  the H01 human prior"; :6-7 -- "This gives each one a coordinate in the H01 cortical geometry,
+  the layer that coordinate falls in, and a Dale sign drawn from that layer's measured
+  excitatory fraction." The grown units are cortical units by the atlas's own placement
+  machinery.
+- The frozen atlas holds that machinery under "cortex" itself: cortical_prior (:803),
+  h01_ingest (:804), arealization (:805), growth_program (:806), placement (:808) and
+  growth_stop (:809) are all LEGACY cortex members.
+
+The annex is therefore {"cortex": ["grown_code", "grown_feed"]} -- the one label the atlas can
+justify, attached to exactly the two modules the ruling unblocks. It is published as its own
+reviewed table in src/snn_data_lake/brain_atlas.py (GROWN_NEURON_ANNEX), a SEPARATE table that
+region_of reads in the same shape as LEGACY_TRAIN_TIER (the tier added to region_of's iteration
+on 2026-08-11), read AFTER the frozen tiers so a frozen answer always wins.
+
+## Phase 3.2 -- What changed, file by file
+
+- **src/snn_data_lake/brain_atlas.py** (202 lines, under the 800 limit): NEW module-level
+  constant `GROWN_NEURON_ANNEX` (with the ruling, the freeze respect, the non-invention, and the
+  placement evidence in its comment) and `region_of` gains the annex as a fourth tier in its
+  iteration, docstring updated. Placement decision, disclosed: the annex lives HERE and not
+  beside the LEGACY tables in `__init__.py`, because (a) the G8 freeze makes `__init__.py`'s
+  label tables literally the wrong place for a post-freeze tier -- it must stay visibly outside
+  them; (b) region_of is the annex's one reader by design; (c) `__init__.py` is 1271 lines and
+  the lane's 800-line rule pushes the only new table into the file that reads it.
+- **src/snn_data_lake/growth/grown_feed.py** (165 lines): NEW `declare_ports` before main() --
+  OUT `feed_drive_out`, shape (recurrent_pool.N,) = (256,) DERIVED lazily (the
+  never-retype precedent), f4, "drive", VEC_DENSE, region "cortex" (the annex's label),
+  declaring_module "grown_feed", all-or-none. This is entry 2's natural source holder.
+- **src/snn_data_lake/growth/grown_code.py** (648 lines): NEW `declare_ports` before main() --
+  OUT `return_out`, shape (len(_IXN_INTENTS),) = (9,) DERIVED lazily from the chat-intent table
+  (readout/__init__.py:4-14), f4, "drive", VEC_DENSE, "cortex", declaring "grown_code",
+  all-or-none. Entry 6's natural source holder. The (9,)-dense disclosure is carried in the
+  comment (the per-unit afferent payload is EVENT-grade detail the shape does not carry).
+- **src/snn_data_lake/reservoir/recurrent_pool.py**: `declare_ports` gains IN `feed_in` --
+  (N,), f4, "drive", VEC_DENSE, cortex, join_policy "sum" (percept_fed literally ADDS the feed
+  to `W_in @ x`; sum is the mechanism, not a choice) -- plus THE edge
+  grown_feed.feed_drive_out -> recurrent_pool.feed_in (the consumer-declares-edge convention).
+  The transport and reservoir halves are untouched.
+- **src/snn_data_lake/readout/interaction_learning.py**: `declare_ports` gains IN
+  `grown_drive_in` -- (len(_IXN_INTENTS),), f4, "drive", VEC_DENSE, cortex, join "sum" -- plus
+  THE edge grown_code.return_out -> interaction_learning.grown_drive_in, plus the lazy
+  _IXN_INTENTS import. features_in / reward_in untouched.
+- **src/snn_data_lake/gates/manifest_gate.py** (285 lines): two new REGISTRANTS rows --
+  `snn_data_lake.growth.grown_feed`, then `snn_data_lake.growth.grown_code` -- appended after
+  the phase-2 rows (declaration order is mechanically irrelevant: declare_edge appends and
+  validate_structure checks order-independently); the phase-2 "deliberately not here" comment
+  is replaced by the D-543 landing note.
+- **tests/test_fcc_e5_engine_ports.py** (rewritten, 165 lines): the strict xfails and their
+  ATLAS_BLOCKED machinery are GONE (all six connection tests must now pass; a would-be
+  regression must RED, not xfail); `test_rebuilt_manifest_is_check_clean_with_the_four_entries`
+  renamed to `..._with_the_six_entries`; NEW
+  `test_an_unannexed_module_still_fires_region_check` (the annex-scope red + control, Phase
+  3.4). The six endpoints and the growth_stop control are unchanged.
+- **tools/wiring_manifest.nir**: NOT regenerated -- it cannot be, in this lane (Phase 3.5).
+- **NOT touched**: all five brainstem files; REPORT.md; the LEGACY_* tables and the live
+  REGIONS/TORCH_TIER/TRAIN_TIER tables in __init__.py; dopamine_nuclei.py (da_out was already
+  declared, T029); DESIGN-E5.md (see the disclosure below); brain_geometry.py, p6_gate.py,
+  region_charge_gate.py -- none of which read brain_atlas.region_of, verified by direct read:
+  brain_geometry self-derives from the LEGACY tables, p6_gate carries its own frozen-label copy
+  ("the gate's own copy of the rule", tools/p6_gate.py:1331-1333), region_charge_gate reads
+  LEGACY_REGIONS and port.region off the committed artifact, and region_wiring's region_of is
+  its own connectome-node rule with coverage() keyed off LEGACY_REGIONS.
+
+**DESIGN divergence, stated:** DESIGN-E5.md sections 3.2/3.6 wrote the two blocked ports'
+region as "growth" PENDING the atlas ruling. The landed ports declare "cortex": the task's
+no-invention rule wins over the design's tentative "the annex names one" wording, exactly as
+phase 1 anticipated ("a region label does not exist in the LEGACY tier, so the annex names
+one" was a suggestion, and the task's ruling is that naming an invented label is refused). The
+design file is left unchanged as the phase-1 record; THIS section is the disposition that
+resolves its "pending".
+
+## Phase 3.3 -- Exact commands for the orchestrator
+
+The lane's test:
+
+```
+PYTHONUTF8=1 PYTHONPATH=src python -m pytest tests/test_fcc_e5_engine_ports.py -v
+```
+
+The neighboring pytest surfaces this lane touches or relies on:
+
+```
+PYTHONUTF8=1 PYTHONPATH=src python -m pytest tests/test_wiring_manifest.py tests/test_grown_feed.py tests/test_grown_code.py tests/test_p6_g8_legacy_labels.py -v
+```
+
+REQUIRED once, at integration, for the artifact-side gates to go green -- regenerate the
+committed artifact (the repo's same-commit rule; until it runs, manifest_gate --assert holds
+the DIVERGENCE red, as in phase 2):
+
+```
+PYTHONUTF8=1 PYTHONPATH=src python -c "from snn_data_lake.gates.manifest_gate import rebuild_from_registrants; rebuild_from_registrants().commit_artifact()"
+```
+
+Every manifest gate, self-check and atlas test that must still pass:
+
+```
+PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.gates.manifest_gate --assert
+PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.gates.manifest_gate --self-check
+PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.engine.wiring_manifest
+PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.brain_atlas
+PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.gates.region_charge_gate --assert
+PYTHONUTF8=1 PYTHONPATH=src python tools/p6_gate.py --assert
+PYTHONUTF8=1 PYTHONPATH=src python run_selfchecks.py
+python -m ruff check .
+python -m ruff format --check src tests tools
+```
+
+`run_selfchecks.py` covers every registered module's self-check (grown_feed and grown_code have
+main() self-checks that run there) plus the seven tools gates; the lint-job gates
+(p4c_ratchet, dependency_ledger, citation_guard, doc_command_guard, native_ratchet,
+growth_coverage_gate, gradient_claim_gate, policy_manifest, null_scale_gate, sample_size_gate,
+p5b_gate -- each --assert plus --self-check per AGENTS.md) are part of the operator's full
+battery. The interpreter must be the free-threaded build (cp314t), as for every run here.
+
+## Phase 3.4 -- What each test proves
+
+- **test_engine_connection_is_a_manifest_entry[feed] and [return]**: the two previously-xfail'd
+  entries exist in the registrant rebuild with their NATURAL holders -- both endpoint ports
+  (OUT with a delivery_policy, IN with a join_policy) AND the edges. With the xfails REMOVED the
+  tests must PASS; deleting or breaking the annex, the declare_ports functions, or either
+  REGISTRANTS row turns them RED on named absences (the same `_absent` itemization phase 1
+  used). WHY THESE WERE RED ON THE BASE FOR THE RIGHT REASON: on the base they failed only on
+  the named absences (missing ports, missing policies, missing edges), with the growth_stop
+  CONTROL proving the identical lookup alive -- the absences were honest, held visible by
+  xfail(strict), and landed only with the annex that ends the atlas blocker.
+- **test_engine_connection_is_a_manifest_entry[posed problem]/[transport]/[reservoir]/
+  [readout]** and **test_rebuilt_manifest_is_check_clean_with_the_six_entries** (renamed):
+  unchanged in method, now covering six entries. The check-clean test is the atlas-green claim
+  through the gate's own verdict path: all_findings() == [] means region_check resolved
+  region_of("grown_feed") and region_of("grown_code") through the annex exactly as it resolves
+  brain, growth_stop, recurrent_pool, interaction_learning and dopamine_nuclei through the
+  frozen tables, plus dtype/unit/shape agreement under each declared join and endpoint sanity
+  for every edge.
+- **test_an_unannexed_module_still_fires_region_check** (NEW red + control): the annex is
+  SCOPED, not an open door. A port declared on readout's posed_problem -- a REAL module of this
+  tree (the actor the posed path executes; the engine drawing's connection 1 is POSED through
+  it), in NEITHER the frozen tables NOR the annex -- must still fire region_check, and
+  region_of("posed_problem") must answer None. The CONTROL arm is not the method: the SAME
+  constructed declaration on the annexed grown_feed must produce NO finding, so the red is
+  attributed to the annex's scope, not to a broken check or a refusing constructor; and the
+  construction reuses the manifest's own Port/region_check, not a reimplementation. ON THE BASE
+  this test's red arm fires but its CONTROL arm reds honestly (region_of("grown_feed") was None)
+  -- the annex is precisely what makes the control green while the red arm keeps firing.
+- **What NONE of this shows**: charge (the measured attribution is port_charge_probe's, T022;
+  P3's "registration alone never greens a region" is untouched -- the two new edges have NO
+  evidence records, so region_charge_gate's charged census does not move); that any of the six
+  connections runs on the default tick (it does not; DESIGN-E5.md section 5, unchanged); or
+  that the committed artifact is in sync (that is manifest_gate's DIVERGENCE red until the
+  Phase 3.3 regeneration runs). No claim is made that any test passes: I cannot run anything.
+
+## Phase 3.5 -- Anything not done
+
+- **tools/wiring_manifest.nir was NOT regenerated** -- same blocker as phase 2.5: it is a
+  ~330KB binary NIR-HDF5 file and regeneration requires execution. Until the Phase 3.3 command
+  runs, `manifest_gate --assert` reports DIVERGENCE -- the ONE named gate that cannot pass at
+  handoff, by design.
+- **The census pin in tests/test_wiring_manifest.py::test_artifact_is_tracked_and_loadable was
+  left untouched, and that must be read together with the regeneration.** The pin asserts the
+  COMMITTED artifact is (38 ports, 20 edges) with an exact 20-edge set -- truthful today,
+  because the committed artifact lags the registrant truth (phase 2's +7/+4 and phase 3's
+  +4/+2 are in the REBUILD, not the binary). The moment the orchestrator regenerates, the
+  census becomes (49, 26) and that premise must be updated IN THE SAME ACT -- its own rule
+  ("a count above the pin means a registrant landed without updating this premise"; the T082
+  precedent recorded in that test) -- adding the six new edges to the pinned set. Updating it
+  now, to a number only the regeneration can produce, would make the test RED against the
+  artifact this tree actually carries; that is why it is disclosed here instead. The
+  no-dangling-port pin over the artifact stays green under regeneration as well (every new OUT
+  port sources an edge).
+- **The 800-line rule**: brain_atlas.py (202), grown_feed.py (165), grown_code.py (648),
+  manifest_gate.py (285) and the test file (165) are all under. recurrent_pool.py (1894) and
+  interaction_learning.py (2895) already exceeded the limit on the base; the additions are
+  the minimal in-place declarations (~35 and ~26 lines) in the registrant convention's forced
+  location -- the same disclosed conflict as phase 2.5, nothing new added to it.
+- **No execution at all**: no test, gate, probe or formatter run (no shell in this lane); all
+  commands in Phase 3.3 are for the orchestrator. Ruff conformance (double quotes, <=100 cols,
+  one-line docstrings, import order) is argued from direct reads, not measured.
+- Shapes remain the birth anatomy ((256,) pool, (9,) intent surface); the manifest has no
+  growth parameterization -- unchanged, disclosed in the design.
+
+## Phase 3.6 -- Open questions
+
+1. **Scope creep watch, now mechanical**: the annex holds exactly grown_feed and grown_code.
+   Every other post-freeze engine module (posed_problem, taught_problems, g5_readout_cells,
+   growth_loop -- DESIGN-E5.md section 6) remains atlas-unknown, and the new red test pins one
+   of them by name. A future manifest entry naming any of them owes its own owner-scoped annex
+   row -- pinned behaviorally, not promised.
+2. **The G7/G4 re-target is still the real vocabulary work.** If it ever introduces a genuine
+   grown-neuron label, the two entries' port regions and the annex row must move together;
+   region_check holds that mechanically (each port's region must equal region_of of its
+   declaring module under the then-current tables).
+3. Phase-2 open questions 1 and 4 are RESOLVED by this phase and closed; 3 stays open as
+   recorded. (1) the atlas ruling is the owner's D-543 "Yes, annex them", carried out exactly as
+   DESIGN-E5.md section 6 disposition 1 proposed, disclosed in Phase 3.1 above; (4)
+   region_charge_gate and p6 need NO new label registration, because the annex names the
+   EXISTING "cortex" -- already in region_charge_gate's LEGACY_REGIONS denominator and p6's own
+   frozen vocabulary; the charged census reads port.region off the committed artifact and no new
+   evidence records exist, so "registration alone never greens" still holds verbatim.
+   Q3's design judgments (the i8 problem-id slot, da_out reuse) are committed anatomy since
+   phase 2 and should be re-reviewed at promotion as recorded there; Q2 (the gap-analysis
+   document) is untouched by this phase.
+
 ---
 
 # [ARCHIVED -- NOT THIS LANE'S CONTENT] Phase 1a report: collapse the full-lake scans in Python (lane rust-p1a, 2026-10-17)

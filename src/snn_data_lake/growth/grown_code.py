@@ -581,6 +581,37 @@ class GrownReturnPort:
         self.reset_count += 1
 
 
+# ---- manifest ------------------------------------------------------------------------------------
+
+
+def declare_ports(manifest):
+    """FCC E5 registrant (phase 3): the return source -- the grown units' drives back to the brain."""
+    from snn_data_lake.engine.wiring_manifest import Port
+    from snn_data_lake.readout import _IXN_INTENTS
+
+    # Owner drawing connection 6 (return): GrownReturnPort -- plastic afferents on ACTUAL born
+    # targets -- read back as one drive per chat intent: the (9,) dense surface the CONSUMER
+    # reads (posed_problem's chat_grown_drives); the per-unit afferent payload is EVENT-grade
+    # detail the dense shape does not carry (DESIGN-E5.md 3.6's disclosure). The consumer
+    # (interaction_learning.declare_ports) declares the sink and THE edge. Shape DERIVED from the
+    # intents table, never retyped. Region "cortex" is this module's GROWN_NEURON_ANNEX label
+    # (brain_atlas, owner D-543): the grown units' cortical placement is what the label records.
+    manifest.declare_port(
+        "grown_code",
+        Port(
+            name="return_out",
+            region="cortex",
+            shape=(len(_IXN_INTENTS),),
+            dtype="f4",
+            unit="drive",
+            encoding="VEC_DENSE",
+            kind="OUT",
+            declaring_module="grown_code",
+            delivery_policy="all-or-none",
+        ),
+    )
+
+
 def main():
     from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner, text_features
 

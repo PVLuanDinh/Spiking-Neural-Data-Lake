@@ -1751,7 +1751,7 @@ def _percepted(pool, drives):
 
 
 def declare_ports(manifest):
-    """FCC E5 registrant: the pool's transport sink (encoder_in + its edge) and activity source."""
+    """FCC E5 registrant: the pool's transport sink (encoder_in + edge), activity source, feed sink."""
     from snn_data_lake.engine.wiring_manifest import Port
 
     # Owner drawing connection 3 (transport): the brain's carried encoder block lands here.
@@ -1790,6 +1790,27 @@ def declare_ports(manifest):
             delivery_policy="all-or-none",
         ),
     )
+    # Owner drawing connection 2 (feed), phase 3: the grown units' drive lands here. percept_fed
+    # ADDS the feed to the encoder drive (`W_in @ x`), so join_policy="sum" is the LITERAL
+    # mechanism, not a choice. The source (grown_feed.feed_drive_out) rides in grown_feed's
+    # REGISTRANTS row; this consumer declares its subscription and THE edge (the registrant
+    # convention). grown_feed's label comes from the annex (brain_atlas.GROWN_NEURON_ANNEX,
+    # owner D-543), so region_check resolves both endpoints without either inventing anatomy.
+    manifest.declare_port(
+        "recurrent_pool",
+        Port(
+            name="feed_in",
+            region="cortex",
+            shape=(N,),
+            dtype="f4",
+            unit="drive",
+            encoding="VEC_DENSE",
+            kind="IN",
+            declaring_module="recurrent_pool",
+            join_policy="sum",
+        ),
+    )
+    manifest.declare_edge("grown_feed", "feed_drive_out", "recurrent_pool", "feed_in")
 
 
 # ---- the self-check ------------------------------------------------------------------------------
