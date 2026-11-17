@@ -103,6 +103,17 @@ REGISTRANTS: tuple = (
     # boundary (autonomous_loop declares action_out; the boundary declares its
     # subscription and feeds the cerebellar forward model)
     ("snn_data_lake.sensorimotor.efferent_boundary", "declare_ports"),
+    # FCC E5 (owner drawing, engine-structure-2026-09-25 section 1): the four atlas-green
+    # engine connections. recurrent_pool declares the transport edge's sink (brain's
+    # carried_encoder_out is declared by the brain row above) and the reservoir
+    # connection's source (activity_out); interaction_learning -- a NEW registrant --
+    # declares BOTH of its IN ports and BOTH edges (the reservoir features and the readout
+    # reward reusing dopamine_nuclei.da_out, T029). The feed and return connections
+    # (grown_feed / grown_code) are DELIBERATELY NOT here: their natural holders are
+    # unknown to the frozen pre-G8 atlas and would RED region_check -- the annex is the
+    # owner's ruling (DESIGN-E5.md section 6), not this lane's to make.
+    ("snn_data_lake.reservoir.recurrent_pool", "declare_ports"),
+    ("snn_data_lake.readout.interaction_learning", "declare_ports"),
 )
 
 

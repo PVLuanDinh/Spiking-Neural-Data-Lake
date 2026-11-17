@@ -1,0 +1,514 @@
+# LANE E5 -- phase 1 report (the six owner-drawn engine connections as manifest entries)
+
+Base: origin/main f93f94f9, worktree D:\AI-project\lanes\fcc-e5-1116. PHASE 1 ONLY: no file
+under src/ or tools/ was touched, and the five protected brainstem files are untouched. Three
+files were written for this lane: DESIGN-E5.md, tests/test_fcc_e5_engine_ports.py, and this
+REPORT.md. Nothing has been executed by me; the orchestrator runs every test between rounds.
+
+NOTE ON THIS FILE: the worktree's REPORT.md as found contained a DIFFERENT lane's report
+("Phase 1a report: collapse the full-lake scans in Python", lane rust-p1a 2026-10-17, worktree
+rust-p1a-1017, base 06744945 -- not this lane, not this base, not this worktree). It is
+preserved UNCHANGED below the ARCHIVED marker; its authoritative copy lives on that lane's
+branch (its own section 9 records it was committed there as claude/rust-p1a-1017's REPORT).
+
+## 1. What changed, file by file
+
+- **DESIGN-E5.md** (new, worktree root) -- the phase-1 design: how the manifest declares a
+  connection and which checker reads it (wiring_manifest.py declare_port/declare_edge, the
+  five checks, manifest_gate REGISTRANTS + the divergence red); the file:line map of where
+  each of the six owner-drawn connections actually happens in code today; the six manifest
+  entries to add (one edge per connection, each with real source and sink symbols and
+  per-entry disclosures); which existing checker verifies them (manifest_gate --assert, then
+  p6_gate T023 and region_charge_gate T022 over the same manifest); the posed-problem-path
+  finding stated plainly; and the frozen-atlas blocker with its two dispositions.
+- **tests/test_fcc_e5_engine_ports.py** (new) -- the RED/CONTROL pair. The RED asserts the six
+  connections exist in the committed wiring-manifest artifact (endpoint ports with OUT/IN
+  kinds and their required delivery/join policies, plus the edges); the CONTROL asserts
+  growth_stop's existing T047 subscription is found by the SAME lookup. The test only loads
+  the committed artifact, exactly as gates/manifest_gate.run loads it (strict=False).
+- **REPORT.md** (this file) -- written as this lane's deliverable per the brief.
+
+## 2. Exact pytest command
+
+```
+PYTHONUTF8=1 PYTHONPATH=src python -m pytest tests/test_fcc_e5_engine_ports.py -v
+```
+
+The package refuses import under a GIL-enabled interpreter (src/snn_data_lake/__init__.py
+`require_free_threaded`; NORD_ALLOW_GIL=1 downgrades that to a warning but is not a supported
+test mode), so the run needs the free-threaded CPython build like every other test in this
+tree. h5py is required to load the artifact, as it already is for tests/test_manifest_gate.py.
+
+## 3. What each test proves
+
+- **test_red_six_engine_connections_are_manifest_entries** (expected RED on the base): none
+  of the six owner-drawn engine connections -- posed problem, feed, transport, reservoir,
+  readout, return (specs/022-unified-brain-arc/evidence/engine-structure-2026-09-25.md
+  section 1) -- is declared in the committed wiring manifest, so "wired and charged"
+  (docs/POLICIES.md P4d) is not checkable for any of them. WHY IT FAILS ON THE BASE FOR THE
+  RIGHT REASON: it fails only on the named absences (missing port, wrong kind, missing
+  policy, missing edge -- each named per connection in the assertion message), and the
+  CONTROL proves the same lookup finds an entry that IS committed, so the failure is the
+  entries' absence, not a broken lookup, an unloadable artifact, or an import fault. A lookup
+  that finds nothing cannot pass.
+- **test_control_growth_stop_entry_found_by_the_same_lookup** (expected GREEN on the base):
+  the growth_stop entry the lane brief named as the control -- the lp_in subscription
+  (learning_progress.lp_out -> growth_stop.lp_in, T047, declared in growth_stop.declare_ports
+  and committed in tools/wiring_manifest.nir) -- is found by the identical lookup: both
+  endpoint ports exist with kinds OUT/IN, the OUT port carries a delivery_policy, the IN port
+  carries a join_policy, and the edge is present. That is the reachable-input proof for the
+  lookup itself; the control is not the method.
+- **What NEITHER test proves** (the honest statement every mechanism owes): charge. A declared
+  port is anatomy, not liveness -- P3's "registration alone never greens a region" -- and the
+  measured charge attribution is instruments/port_charge_probe's to make (T022) after the
+  entries land. The tests also do not prove the six connections run on the default tick (they
+  do not; DESIGN-E5.md section 5 -- a finding, not a failure), and they do not prove the
+  phase-2 entries will type-check (dtype/unit choices are design guidance; the gate's five
+  checks enforce them at landing). No claim is made that any test passes: I cannot run them.
+
+## 4. Open questions
+
+1. **The atlas ruling (the one blocker).** region_check requires region_of(declaring_module)
+   to resolve, and region_of reads the frozen pre-G8 LEGACY tables only
+   (brain_atlas.py:37-45). Four entries (posed problem, transport, reservoir, readout) land
+   atlas-green with their natural holders (brain, growth_stop, recurrent_pool,
+   interaction_learning, dopamine_nuclei); the feed and return entries' natural SOURCE
+   holders (grown_feed, grown_code) are unknown to the atlas (region_of -> None), so as
+   naturally declared they would red region_check. DESIGN-E5.md section 6 recommends a region
+   annex (the LEGACY_TRAIN_TIER precedent) scoped to exactly grown_feed + grown_code, or
+   waiting for the G7/G4 re-target the atlas docstring itself anticipates. The test pins only
+   the edges and endpoint port names, so the ruling stays free. REFUSED as dishonest:
+   declaring the ports on an atlas-known module that does not hold the mechanism, or
+   region=None (which passes only because None == None).
+2. **The orchestrator's gap-analysis document** (the lane brief cites "gap-analysis 2.3 item
+   5") was not found in the repo at the paths I could guess
+   (specs/022-unified-brain-arc/evidence/gap-analysis.md, PLAN-FINAL*.md, a root
+   GAP-ANALYSIS.md). The six connections were taken from the owner-drawn drawing itself
+   (engine-structure-2026-09-25.md section 1), which the brief identifies as their source; if
+   the gap-analysis text adds requirements beyond those six, phase 2 should see them.
+3. **The PosedActor "owner" is now identified**: engine/brain.py. The Brain class holds
+   _g9_actors/_g9_apply_receipt (brain.py:5764-5765, in _r2_boot), wires the chat learner's
+   teach_sink/event_sink (5766-5767), and poses the problems (bind/learn/read_part_d_episode,
+   5716-5750); PosedActor.apply's owner contract is posed_problem.py:575-590. This resolves
+   the open question from the evidence round and is what makes the brain.problem_out source
+   port honest rather than invented.
+4. **Region labels and the charge gates**: a "growth" label does not exist in the LEGACY
+   tier, so the annex names one; whether region_charge_gate (T022) and p6_gate (T023) need
+   the new label registered anywhere is phase-2 homework.
+5. **Small design judgments flagged for phase-2 review**: the posed-problem port's dtype
+   (i8 EVENT id slot vs the live string problem key); reusing the existing
+   dopamine_nuclei.da_out for the readout edge (one broadcast, two consumers: r_stdp's
+   eligibility gate and the readout learner's reward) versus a second, modulated port naming
+   the competence_executive.DopamineModulator hop; the return port's dense (9,) consumer
+   surface versus its EVENT-grade afferent payload.
+
+## 5. Anything not done
+
+- No edits under src/ or tools/ (the phase-1 constraint): no declare_ports written, no
+  REGISTRANTS row added, the artifact NOT regenerated. All landing work is phase 2.
+- No charge measurement (port_charge_probe not run; P3 forbids treating registration as
+  charge), no gate run, no test run -- nothing in this tree has been executed by me; the
+  orchestrator runs every test between rounds.
+- The transport connection's live exercise remains the G1(c) campaign only; wiring it into
+  the default tick is engine work outside this lane's phase 1.
+- Shapes in the design are the birth anatomy (pool n=256 at birth, prefix-stable growth,
+  recurrent_pool.py:141-145); the manifest has no growth parameterization, which is a
+  disclosed model limit, not something this phase fixed.
+
+---
+
+# PHASE 2 (build): the four atlas-green entries land
+
+Appended to the phase-1 report above. Same base (origin/main f93f94f9), same worktree
+(D:\AI-project\lanes\fcc-e5-1116). The five protected brainstem files are untouched; the
+atlas (brain_atlas.py, REGIONS/LEGACY tables in __init__.py) is untouched; the tracked
+REPORT.md is untouched (this lane's report file is LANE-REPORT-E5.md; the ARCHIVED content
+below stays as found). Nothing has been executed by me; the orchestrator runs every test
+between rounds.
+
+## Phase 2.1 -- What changed, file by file
+
+- **src/snn_data_lake/engine/brain.py** (declare_ports, appended after the audition_in edge,
+  now ~:7084-7124): two NEW OUT ports, both edge-declared by their consumers (the registrant
+  convention). `problem_out` -- (1,), i8, "problem_id", EVENT, cortex, all-or-none: the G9
+  apply source's posed-problem id slot (bind/learn/read_part_d_episode, all keyed by
+  problem_id); the live id is a string key, the port declares the SLOT (DESIGN-E5.md 3.1's
+  disclosure, repeated in the comment). `carried_encoder_out` -- (N, N_IN) = (256, 64)
+  DERIVED by importing recurrent_pool's pinned birth constants (the vision/audition
+  never-retype precedent), f4, "weight", VEC_DENSE, cortex, all-or-none.
+- **src/snn_data_lake/growth/growth_stop.py** (declare_ports, appended after the lp edge,
+  now ~:452-470): NEW IN port `problem_in` -- (1,), i8, "problem_id", EVENT, cortex,
+  join_policy="arbitrate" (one posed problem at a time; the gate's verdict is problem-keyed,
+  observe_problem/should_grow_problem) -- plus THE edge
+  brain.problem_out -> growth_stop.problem_in. The existing lp_in port/edge are untouched.
+- **src/snn_data_lake/reservoir/recurrent_pool.py** (NEW `declare_ports`, ~:1750-1792, in a
+  new manifest section before the self-check): IN port `encoder_in` -- (N, N_IN), f4,
+  "weight", VEC_DENSE, cortex, join_policy="arbitrate" (replace_encoder swaps W_in
+  wholesale; two encoders cannot sum) -- plus THE edge
+  brain.carried_encoder_out -> recurrent_pool.encoder_in; and OUT port `activity_out` --
+  (N,), f4, "activity", VEC_DENSE, cortex, all-or-none (percept_drive's mean per-unit
+  activity; its consumer declares that edge). Shapes derive from THIS module's N/N_IN.
+- **src/snn_data_lake/readout/interaction_learning.py** (NEW `declare_ports`, ~:2753-2800,
+  in a new manifest section before main()): IN port `features_in` -- (N,) derived from
+  recurrent_pool.N, f4, "activity", VEC_DENSE, cortex, join_policy="sum" -- plus THE edge
+  recurrent_pool.activity_out -> interaction_learning.features_in; and IN port `reward_in`
+  -- (1,), f4, "level01", SCALAR_DENSE, cortex, join_policy="sum" -- plus THE edge
+  dopamine_nuclei.da_out -> interaction_learning.reward_in (da_out is ALREADY declared,
+  T029; only the sink and edge land, exactly as DESIGN-E5.md 3.5 says). No existing
+  function touched.
+- **src/snn_data_lake/gates/manifest_gate.py** (REGISTRANTS, two new rows at the end,
+  ~:106-116): `snn_data_lake.reservoir.recurrent_pool` then
+  `snn_data_lake.readout.interaction_learning` (producer before consumer for READING order;
+  both sit after every row whose ports their edges need). Feed and return are DELIBERATELY
+  NOT registered -- the comment in the tuple says why.
+- **tests/test_fcc_e5_engine_ports.py**: the phase-1 single red test SPLIT into one
+  parametrized test per connection (six tests); feed and return carry
+  `pytest.mark.xfail(strict=True, reason="atlas annex pending: grown_feed/grown_code
+  unknown to the frozen pre-G8 atlas")`; the growth_stop CONTROL is UNCHANGED (still reads
+  the committed artifact); ONE added test, `test_rebuilt_manifest_is_check_clean_with_the_
+  four_entries`. The per-connection tests read the REGISTRANT REBUILD, not the artifact --
+  the reason is in Phase 2.3 and the artifact consequence in Phase 2.5.
+- **NOT touched**: brain_atlas.py; src/snn_data_lake/__init__.py (REGIONS and the frozen
+  LEGACY tables); dopamine_nuclei.py (da_out reused as declared); grown_feed.py /
+  grown_code.py (the blocked entries' holders -- not declared, per the brief);
+  tools/wiring_manifest.nir (cannot be regenerated without execution -- Phase 2.5).
+
+## Phase 2.2 -- Exact commands for the orchestrator
+
+The lane's test:
+
+```
+PYTHONUTF8=1 PYTHONPATH=src python -m pytest tests/test_fcc_e5_engine_ports.py -v
+```
+
+REQUIRED for the artifact-side gates to go green -- regenerate the committed artifact (the
+repo's same-commit rule, "any landing edits a declare_ports, adds the REGISTRANTS row, and
+regenerates the artifact in the same commit"):
+
+```
+PYTHONUTF8=1 PYTHONPATH=src python -c "from snn_data_lake.gates.manifest_gate import rebuild_from_registrants; rebuild_from_registrants().commit_artifact()"
+```
+
+Every existing manifest gate and self-check that consumes the manifest (each must pass once
+the artifact is regenerated; all are in run_selfchecks.py's CORE/TOOLS_GATES lists):
+
+```
+PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.gates.manifest_gate --assert
+PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.gates.manifest_gate --self-check
+PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.engine.wiring_manifest
+PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.gates.region_charge_gate --assert
+PYTHONUTF8=1 PYTHONPATH=src python tools/p6_gate.py --assert
+PYTHONUTF8=1 PYTHONPATH=src python run_selfchecks.py
+```
+
+Notes, so the runs are read correctly:
+
+- manifest_gate bare mode (what run_selfchecks CORE runs) = --assert + --self-check together.
+- region_charge_gate: the four new edges have NO MEASURED evidence records in
+  tools/region_charge_evidence.json, so the charged census is UNCHANGED by this lane
+  ("registration alone never greens", P3) and the gate must read exactly as on the base.
+- p6_gate is a static workspace write:read + connectome-diff walk; it does NOT read the
+  wiring-manifest artifact, so these entries cannot move it either way.
+- The interpreter must be the free-threaded build (cp314t), as for every test in this tree.
+
+## Phase 2.3 -- What each test proves
+
+- **test_engine_connection_is_a_manifest_entry[posed problem] / [transport] / [reservoir] /
+  [readout]**: each landed connection exists in the manifest the tree WOULD produce -- both
+  endpoint ports (OUT with a delivery_policy, IN with a join_policy) AND the edge. Reading
+  the REBUILD (manifest_gate.rebuild_from_registrants()), not the artifact, is deliberate
+  and is the STRONGER lookup for this change: the rebuild imports exactly the REGISTRANTS
+  modules, so the test reds if a declare_ports function is wrong OR if its REGISTRANTS row
+  was forgotten (the exact failure the forbidden import-scan would hide, T016). It also
+  means the four pass as soon as the CODE lands, independent of the binary artifact this
+  lane cannot regenerate; the artifact side is separately enforced by manifest_gate's
+  DIVERGENCE red.
+- **test_engine_connection_is_a_manifest_entry[feed] and [return]**: xfail(strict=True) --
+  each FAILS today because its entry is honestly absent (the natural holders grown_feed /
+  grown_code are unknown to the frozen pre-G8 atlas; declaring them would RED region_check,
+  "the manifest cannot invent anatomy the atlas does not hold"), and FAILS LOUDLY (XPASS is
+  an error under strict) the day anyone lands either entry without the atlas ruling that
+  lets region_check pass. The tests still run and still assert the full entry -- the honest
+  state made mechanical, not a skip.
+- **test_rebuilt_manifest_is_check_clean_with_the_four_entries** (ADDED, beyond the brief's
+  split): the rebuild WITH the four entries passes ALL FIVE checks through the gate's own
+  verdict path (all_findings() == []). This is the atlas-green claim made mechanical --
+  every new port's region equals brain_atlas.region_of(declaring_module) -- plus
+  dtype/unit/shape agreement across each new edge under its declared join, and
+  endpoint/direction sanity for every new edge.
+- **test_control_growth_stop_entry_found_by_the_same_lookup** (UNCHANGED from phase 1, still
+  reads the COMMITTED artifact): the same lookup finds growth_stop's committed T047
+  subscription, so the lookup itself is proven on an entry that IS committed; the control
+  is not the method.
+- **What NONE of this shows**: charge (the measured attribution is port_charge_probe's,
+  T022; P3 forbids treating registration as charge); that the four connections run on the
+  default tick (they do not -- DESIGN-E5.md section 5, unchanged); or that the committed
+  artifact is in sync (that is manifest_gate's DIVERGENCE red, Phase 2.5). No claim is made
+  that any test passes: I cannot run anything.
+
+## Phase 2.4 -- Open questions
+
+1. The atlas ruling for feed and return (DESIGN-E5.md section 6) is unchanged and remains the
+   owner's: a region annex scoped to exactly grown_feed + grown_code (the LEGACY_TRAIN_TIER
+   precedent), or waiting for the G7/G4 re-target. The strict xfails are what make waiting
+   loud instead of silent; whoever lands the annex must also remove the xfail marks, and the
+   strict mode forces exactly that confrontation.
+2. Whether region_charge_gate (T022) or p6 (T023) need a "growth" region label registered
+   anywhere once the annex lands (phase-1 question 4, still open).
+3. The phase-1 design judgments landed as designed and should be re-reviewed at promotion:
+   problem_id declared as an i8 EVENT slot while the live id is a string key; da_out REUSED
+   for the readout edge (one broadcast, two consumers: r_stdp's eligibility gate and the
+   readout learner's reward) rather than a second, modulated port naming the
+   competence_executive.DopamineModulator hop.
+
+## Phase 2.5 -- Anything not done
+
+- **tools/wiring_manifest.nir was NOT regenerated -- it cannot be, in this lane.** The
+  artifact is a ~320KB binary NIR-HDF5 file; regenerating it requires EXECUTING
+  `rebuild_from_registrants().commit_artifact()`, and this lane has no shell (the
+  orchestrator runs everything between rounds). Until the Phase 2.2 regeneration command
+  runs, `manifest_gate --assert` reports DIVERGENCE (committed artifact != registrant
+  rebuild) -- the repo's own same-commit rule holding the gap visible; that is the gate's
+  designed behavior, not a silent failure, and it is the ONE named gate that cannot pass at
+  handoff. Everything else in Phase 2.2 is unaffected by the artifact's state.
+- **The 800-line rule conflict, disclosed rather than smoothed**: the registrant convention
+  requires declare_ports to live in the mechanism-holding module, and four of the five
+  touched src/ files already exceed 800 lines on the base (brain.py ~7093,
+  interaction_learning.py ~2826, recurrent_pool.py ~1829, growth_stop.py ~813). The
+  additions are the minimal in-place declarations (~40 lines each); no new module was
+  created, because a declare_ports anywhere else would be the substitute-holder anatomy the
+  brief forbids.
+- No charge measurement (port_charge_probe not run), no live-wiring work: transport's live
+  exercise remains the G1(c) campaign only, and the default tick still reaches none of the
+  six connections (DESIGN-E5.md section 5). Wiring the default tick is engine work outside
+  this lane.
+- Shapes remain the birth anatomy (pool n=256, prefix-stable growth); the manifest has no
+  growth parameterization -- the disclosed model limit, unchanged by this phase.
+
+---
+
+# [ARCHIVED -- NOT THIS LANE'S CONTENT] Phase 1a report: collapse the full-lake scans in Python (lane rust-p1a, 2026-10-17)
+
+Branch `claude/rust-p1a-1017` at base `06744945` (= origin/main). Worktree `D:\AI-project\lanes\rust-p1a-1017`.
+Pre-registered criteria: `D:\AI-project\sndl-rust-port-phase0-report-2026-10-17.md` section 4 "Phase 1a", quoted
+verbatim in section 3 below. Nothing was loosened. Lake snapshot: live `~/.snn_data_lake` copied once (minus
+`telemetry*`, `*.bak*`, `*.retired`, `*.lock`, `selfcheck_cache*`) to `D:\AI-project\lanes\rust-p1a-1017-data\home_src`,
+sha256 `695d01cfd0f3ae2c8cfe98ce44be4e78ec0da09e827c23f9e8d643350b84af8c`, 3,456,242,033 B (the Phase 0 snapshot,
+unchanged: live mtime 2026-10-15 15:17:30). Every run used a fresh copy of it, the daemon stayed down, the live lake
+was only ever read by the copy. All copies are deleted at the end (section 9).
+
+## 0. Verdict in one line
+
+Boot 7 -> 2 disk passes, night 9.02 -> 0.015 lake-reads, consolidation tick 7 passes -> 0 disk passes + the rewrite,
+lake byte-identical in 7/7 runs, red fires, per-consumer loads equal; criterion (c) (tick median <= 13 s) is a
+MISS as pre-registered (median 19.5 s against 27.3 s baseline) with the variance located in the 3.47 GB rewrite's
+I/O, not in the scans (section 5).
+
+## 1. The change (3 files, one mechanism, no flag, no dual path)
+
+1. `src/snn_data_lake/substrate/binlog.py` (claimed #3633). `BinLog.__init__` already materialises
+   `payloads = list(self.replay())` and keeps every payload in `_seen` (dedup). It now keeps that same list, in
+   append order, as `self._payloads` (one pointer per record: 64 MB on 8.0M records; `None` for `dedup=False`, where
+   keeping it would add 3.46 GB). `append`/`extend` append written payloads to it, `rewrite` replaces it with the
+   survivors. `replay()` yields the resident list when `stale()` is False (the same stat `home._log` already trusts
+   to hand out the cached instance) and falls through to the unchanged disk scan otherwise (stale instance,
+   `dedup=False`, bare `BinLog.__new__`). Construction's two passes (`_repair_torn_tail` + replay) are untouched.
+2. `src/snn_data_lake/substrate/home.py` (HELD by claude-homecensus-1017: worktree copy edited, exact patch at
+   `patches/home.py.patch` against 06744945, NOT committed). `KnowledgeLog.consolidate` makes ONE pass over the
+   lake: FACT records are decoded for the immortal guard exactly as `replay()` decodes them, every other tag is
+   collected raw for the pass-through. Same `lost`, same `foreign`, same `ImmortalRefusal`; the `_prune_state_history`
+   call and the `_snn_state_index` pop are unchanged. `BinLog.rewrite` semantics untouched.
+3. `src/snn_data_lake/engine/brain.py` (claimed #3634). `_enter_sleep` builds ONE `KnowledgeLog` and ONE
+   `records = list(klog.replay())` for both the nights%4 schema block and the nights%8 lake block (each used to build
+   its own KnowledgeLog, a fact-count pass, and replay the facts again). `records` stays exactly what the lake block's
+   own replay would have yielded: a schema-induction row that actually lands (`log.append` returned True) is appended
+   as `unpack_fact(pack_fact(rec))`, the dict a replay returns. Gating is equivalent (`records is not None` <=>
+   persist and nights%4==0 and the KnowledgeLog built).
+4. `tests/test_binlog_resident_replay.py` (claimed #3636): the one runnable check -- resident replay equals a
+   `dedup=False` disk read, reads nothing (`open` monkeypatched to raise), follows `rewrite`, and an external
+   writer / truncation makes the same instance read the disk again.
+
+`sleep/lake_consolidation.py` (held) was not changed. No new def/class under `src/`: `graph-exists.js` was run with
+`--root` for the three capabilities ("resident payload list in BinLog", "consolidate single pass", "shared sleep
+read"); the exact hits were `BinLog` and `KnowledgeLog`, which were edited in place (reuse), the rest were
+distinct-from (other stores: `lake_memory`, `self_model` spike-lake trace, `lake_bridge` raw iteration).
+
+## 2. Instruments
+
+`D:\AI-project\lanes\rust-p1a-1017-tools\` (outside the worktree; results in `results\`):
+
+- `run1a.ps1`: one brain run on a fresh copy; env set INSIDE Windows (`PYTHONPATH=<repo>\src`, `NORD_HOME=<copy>`,
+  `NORD_GPU=1`, `PYTHONDONTWRITEBYTECODE=1`), Phase 0 `cpucheck.py --wait` quiet gate (system CPU < 12% on two
+  consecutive 3 s samples; the post-gate sample is logged per run), sha256 of the lake after. Both arms run with
+  cwd = `D:\AI-project\spiking-neural-data-lake` (section 7, finding 2). Every script prints
+  `snn_data_lake.__file__` and asserts it is under `--repo`.
+- `prof1a.py`: Phase 0 `prof_tick.py` mode=time with `--repo` and the `__file__` assert (220 ticks, warm 10).
+- `scan1a.py`: Phase 0 `scan_count.py` minus cProfile/PFC fixture, plus: per-`replay()` read-byte delta (a full
+  replay is a DISK pass when the process read counter moved >= 0.5 lake sizes during it, else resident), the
+  per-consumer boot loads of criterion (f), and a tag census. Positive controls run first and passed in both arms:
+  scratch-log construct = {construct 1, repair 1, replay 1}, explicit full / early-close partial, and one explicit
+  RAW replay of the copy moved the read counter by exactly 3,456,242,033 B (ratio **1.000** in CNT_B and CNT_A: the
+  control re-run the brief asked for).
+- `red1a.py`: Phase 0 `red_1a.py` with `--repo` (consolidation's foreign pass-through silently drops `_T_SELFBUILD`).
+- Timed arms interleaved baseline/after: B1 (after CNT_B), then A1 B2 A2 B3 A3 (after CNT_A), then RED.
+
+Baseline = main checkout `D:\AI-project\spiking-neural-data-lake` at 06744945 (its `src/` is clean; only
+`.gitattributes`/`AGENTS.md` are locally modified). After = the worktree.
+
+## 3. Pre-registered criteria, baseline vs after
+
+| criterion (Phase 0 section 4, verbatim) | baseline (this lane) | after | verdict |
+|---|---|---|---|
+| (a) consolidation tick <= 1 full pass + the rewrite; counter view AND read-byte view <= 1.1 lake sizes excl. the rewrite's write | 7 disk passes + rewrite; read-byte 7.005 | **0 disk passes** + rewrite; read-byte **0.000**; `replay()` was called 4 times on the tick, all served resident (0 bytes) | PASS (see disclosure D1) |
+| (b) night total <= 2.1 lake-reads | 9.021 (9 disk passes) | **0.015** (0 disk passes; the 0.015 is tick 15's `language_acq.npz`-class reads, identical in baseline) | PASS |
+| (c) consolidation tick median of 3 quiet-gated runs <= 13 s | 24.50 / 29.06 / 27.28 -> median 27.28 s | 19.53 / 20.23 / 8.42 -> **median 19.53 s** | **MISS** (section 5) |
+| (d) post-220-tick lake sha256 == 6c9375e0...bbca8 (3,455,394,651 B) | 6c9375e0 in CNT_B, B1, B2, B3 | 6c9375e0 in CNT_A, A1, A2, A3 (3,455,394,651 B) | PASS, 7/7 |
+| (e) wake mean within 112.45-113.38 ms +/- 5% (106.83-119.05) | 108.70 / 129.42 / 112.11, mean of means 116.74 | 106.88 / 114.74 / 134.88, mean of means **118.83** | PASS on the mean of means (by 0.2 ms); single runs on BOTH arms left the band today (B2 129.4, A3 134.9): day noise, section 5 |
+| (f) per-consumer boot loads equal baseline | table below | identical | PASS |
+| boot passes 7 -> <= 3 (construction's two untouched) | 7 disk passes, read-byte 7.02 | **2 disk passes** (repair + construction replay), read-byte **2.02**; `replay()` called 6 times, 5 resident | PASS |
+| unprofiled construction <= 106.45 s | 99.10 / 98.59 / 89.27 | 84.07 / 81.09 / **101.57** (max) | PASS |
+| RED `red_1a.py` must change the lake hash | Phase 0: 42a9879b | **42a9879b5f1b40f474942287297617bea4d13c7ab66bb3df9343aa92468b21b7**, 3,447,033,966 B, `prune_calls=1 selfbuild_dropped=53666 errs=0` | FIRES |
+| control: read-byte counter calibrated 1.000 on one explicit replay | 1.000 (CNT_B) | 1.000 (CNT_A) | re-run, holds |
+
+### (f) per-consumer boot loads (scan1a.py wrappers; recorded in the baseline run BEFORE the change)
+
+| consumer | baseline CNT_B | after CNT_A |
+|---|---|---|
+| `_restore_episodes` -> `load_episodes(limit=64)` | 64 episodes, sha c839742401ecca99 | 64, c839742401ecca99 |
+| `_r2_boot` -> `scan_learner_events` (strict all-kinds `load_episodes`) | 784,868 episodes (sha 22d7c8c28fb32a08); 123,338 events, 0 refusals, session 2 | identical |
+| `load_growth` (`_make_neuro`) | 5,715 B blob, sha e773171b53d8c7d4 | identical |
+| named states (`_state_index` at boot) | 8 names (coverage_cells, growing_learners.json, interaction_learner.json, nightly_skills.json, reasoning_curriculum.json, recall_trace.json, signal_calib.json, time_cells.json), index sha b62c301c10ae8b0a; rebuilt after consolidate: 8, 8280e2c1dbf030ec | identical |
+| coalition ring `base_ordinal` | 6,606,150 | 6,606,150 |
+| `KnowledgeLog()` fact count (t91, t189) | 30,452 | 30,452 (one construction per tick instead of two at t189) |
+| end of run: `_lake_kept/_lake_pruned/_lake_night/_lake_refused/_schemas/_nights` | 30452 / 0 / 8 / 0 / 0 / 9 | identical |
+| lake tag census (records) | 01:30,452 03:86,095 04:784,868 05:53,666 07:25 08:437,729 0a:6,606,150 (7,998,985) | same snapshot |
+
+The only differing number is the R2 receipt sha (f5f2ba05 vs 9eff1ce7): the receipt embeds the lake file's
+`mtime_ns`/inode stat records, which differ per fresh copy; its counts (events, refusals, session) and the final
+lake hash are identical.
+
+## 4. Timed runs (n=3 per arm, interleaved, quiet-gated; `results\<tag>.json`)
+
+| run | order | arm | post-gate CPU % (wait s) | construct s | wake mean ms | wake median | wake p90 | tick 189 s | lake sha |
+|---|---|---|---|---|---|---|---|---|---|
+| B1 | 1 | baseline | 17.2 (6) | 99.10 | 108.70 | 114.63 | 128.02 | 24.50 | 6c9375e0 |
+| A1 | 2 | after | 5.8 (6) | 84.07 | 106.88 | 114.21 | 124.83 | 19.53 | 6c9375e0 |
+| B2 | 3 | baseline | 6.0 (18) | 98.59 | 129.42 | 135.68 | 150.99 | 29.06 | 6c9375e0 |
+| A2 | 4 | after | 10.7 (6) | 81.09 | 114.74 | 121.55 | 134.23 | 20.23 | 6c9375e0 |
+| B3 | 5 | baseline | 5.6 (6) | 89.27 | 112.11 | 116.72 | 129.86 | 27.28 | 6c9375e0 |
+| A3 | 6 | after | 51.6 (9) | 101.57 | 134.88 | 133.05 | 174.65 | 8.42 | 6c9375e0 |
+
+Post-gate CPU: B1's 17.2% was a Claude-side `python.exe` (pid 48192); A3's 51.6% was `vmmemWSL` at 665% (the WSL
+VM, my own side) -- A3 is the FAST after run, so the co-tenant rule does not rescue (c): A1 (5.8%) and A2 (10.7%)
+were quiet and both exceed 13 s.
+
+Instrumented runs (not timing arms): CNT_B tick 189 = 29.66 s (7 disk replays 3.5-6.2 s each, rewrite 5.37 s,
+`_state_index` rebuild 2.65 s); CNT_A tick 189 = **7.72 s** (4 resident replays 0.53 + 0.59 + 0.82 + 0.41 s,
+rewrite 3.47 s). Boot (instrumented): CNT_B 139.6 s, CNT_A 97.4 s; resident passes at boot: coalition count 0.73 s,
+`_state_index` 0.89 s, `load_growth` 6.51 s (growth-chain hashing), `_restore_episodes` 3.27 s, strict
+`scan_learner_events` 22.35 s (per-episode sha256 -- the consumer, not the scan, as Phase 0 said).
+
+## 5. The (c) miss, located
+
+The after tick is 8.4 s (A3), 7.7 s (CNT_A) when it is fast and ~20 s (A1, A2) when it is slow; the resident
+scans are 2.3 s in every run, so the swing is in the 3.47 GB `BinLog.rewrite` (write + fsync + `os.replace`) and
+whatever the OS is doing to the disk when it lands -- each timed run starts with a fresh 3.4 GB `Copy-Item` of the
+lake, whose write-back is still draining when tick 189 fires ~4 min later on a fast boot. That is the rewrite the
+brief says is NOT this lane's to change (compaction semantics, owner decision), and the "<= 5 s" target was already
+recorded as unreachable without it. ATTRIBUTION BATCH (not the pre-registered n=3, run afterwards with a
+disk-write-quiet gate added to the CPU gate and the rewrite timed inside the tick): see section 5a.
+
+## 5a. Attribution batch (A4 A5 B4 A6: CPU gate + disk-write gate; `rewrite_s` recorded)
+
+Same harness plus `cpucheck.py --disk` (system disk writes < 20 MB/s on two consecutive 3 s samples, after the CPU
+gate) and a one-line wrapper timing `BinLog.rewrite` inside the tick (both arms). NOT the pre-registered n=3; it
+does not replace section 4's verdict.
+
+| run | arm | gate wait s (CPU post-gate %) | construct s | wake mean ms | tick 189 s | rewrite s | tick minus rewrite s | lake sha |
+|---|---|---|---|---|---|---|---|---|
+| A4 | after | 135.3 (15.7) | 109.54 | 132.23 | 8.55 | 4.00 | 4.55 | 6c9375e0 |
+| A5 | after | 72.0 (20.9) | 89.73 | 165.63 | 37.11 | **33.15** | 3.96 | 6c9375e0 |
+| B4 | baseline | 123.0 (8.0) | 100.06 | 118.78 | 28.92 | 9.17 | 19.75 | 6c9375e0 |
+| A6 | after | 18.0 (7.7) | 82.68 | 107.74 | 7.15 | 3.52 | 3.63 | 6c9375e0 |
+
+Read it this way: the part of the consolidation tick that this change owns (everything but the rewrite) is
+**3.6-4.6 s after** against **19.8 s baseline** (B4) -- inside the ~4.5 s the Phase 0 criterion allotted for "one pass
++ other". The rewrite itself swung 3.5 / 4.0 / 9.2 / **33.1 s** across four back-to-back runs on this box today (Phase 0
+measured 7.7 s), and the disk-write gate did not remove the swing (A5 had waited 72 s for a quiet disk). So (c) is a
+MISS on the pre-registered median because the 3.47 GB rewrite's I/O time is not reproducible on this machine today,
+not because the scans were not collapsed; whether the rewrite goes incremental is the owner's compaction decision
+the Phase 0 report already names. Lake hash identical in all four (11/11 overall).
+
+Timing token: `resource:timing` was held by this lane from 10:36 through every run; the lease renewed at 11:52
+(#3657, 2 h) expired at 13:52 and `r02-reader` took it over at 13:53 (#3670/#3671), after this lane's last brain run
+exited at 12:08 -- no overlap. Lake copies deleted at 15:25.
+
+## 6. Tests (worktree code, cwd = main, rc captured directly)
+
+- `python -m snn_data_lake.substrate.binlog` rc=0; `python -m snn_data_lake.substrate.home` rc=0;
+  `python -m snn_data_lake.sleep.lake_consolidation` rc=0 (`results\tests1a.log`).
+- `pytest --no-cov -p no:cacheprovider` on tests/test_binlog_resident_replay.py test_home_guard.py
+  test_home_pytest_tripwire.py test_episode_consolidation.py test_g9_live_home_boot.py
+  test_learn_daemon_telemetry_home.py test_lake_bridge.py test_lake_engine_recovery.py test_lake_recall.py
+  test_episode_durability.py test_growth_delta_chain.py test_brain_growth_restart.py test_g0c_learner_persists.py
+  test_r2_sleep_bout.py test_selfchecks.py -k "not test_selfchecks or home or binlog or lake_consolidation":
+  **150 passed, rc=0**. (The first pass, with cwd = worktree and the repo's 70% coverage threshold on a subset,
+  reported rc=1: one real red, finding 2 below, and the coverage threshold; both resolved as stated.)
+- `ruff check` and `ruff format --check` clean on the three files.
+
+## 7. Findings and disclosures
+
+1. **D1, the counter view after the change.** The Phase 0 counter wrapped `BinLog.replay()` and called an
+   exhausted call a full pass; after this change a cached instance's `replay()` exhausts without touching the
+   disk. `scan1a.py` therefore records, per call, whether the process read counter moved (the calibrated control),
+   and reports both: on tick 189 `replay()` is called 4 times (ctor count, records, consolidate's one pass,
+   `_state_index` rebuild), 0 of them disk; at boot 6 times, 1 disk. The read-byte view (the independent control the
+   criterion names) is what shows the collapse is real; the raw call count is reported so nobody has to trust the
+   classifier.
+2. **cwd-relative untracked data in the main checkout changes the brain's trajectory.** The first pytest pass
+   reddened `test_episode_durability::test_recall_reaches_past_working_memory` on the worktree only. Probe
+   (`rust-p1a-1017-tools\probe_recall.py`, 1600 fresh-lake ticks, deterministic in 2/2 repeats per arm): main cwd ->
+   2,904 lake records, first episode `where='6'`, test passes; worktree cwd (same main code or worktree code) ->
+   2,865 records, `where='None'`, window-tier recall returns a 0.6-confidence wrong episode; **worktree code with
+   cwd = main -> 2,904, `where='6'`, passes.** Cause: `Brain._place_here` (grid-place binding) depends on something
+   read relative to cwd that exists untracked under main (`0/`, `docs/knowledge/`, `.claude/`, ...) and not in a
+   clean worktree. Not this lane's defect; a determinism hazard for the lead: a fresh clone or a worktree is not the
+   same brain as the operator's checkout. All measurement here runs both arms with cwd = main.
+3. The after boot is 15-18 s faster unprofiled (84/81 s vs 99/99 s on the first two pairs) and A3 101.6 s: all under
+   the 106.45 s bar; not a claim, n=3 and the day was noisy.
+4. Wake-mean noise today was ~25 ms peak-to-peak on BOTH arms (Phase 0 saw 1%); the paired delta after - baseline is
+   +2.1 ms (+1.8%) on means of means; no wake-path code changed except one `list.append` per lake append.
+5. Memory: +64 MB resident for the dedup instance (pointers only; the bytes were already in `_seen`);
+   `dedup=False` instances unchanged. Concurrency note: a resident reader holds no file handle, so on Windows a
+   concurrent `rewrite()`'s `os.replace` can no longer collide with a reader's open handle (that collision raised
+   before); a reader mid-iteration keeps the old list, the same "whole old or whole new" the docstring promises.
+6. The resident list is a CACHE over the disk (P4b wording): validity is `stale()`, the one stat `_log()` already
+   trusts; a same-size external rewrite is invisible to it exactly as it was invisible to `_seen`/`_count` before.
+
+## 8. Protocol steps that could not apply (named per the no-skip rule)
+
+- Reload item 0 `i-have-adhd`: not installed in this lane's skill set (checked `~/.claude/skills`); output shape
+  rules followed from the brief's own text.
+- agent-fleet "open the TUI tab" (Desktop rule): terminal lane, no Desktop terminal tool; `fleet.py` not used (the
+  lane rule forbids listing/spawning sessions).
+- `graphify update .`: the graph is main's commit and `graphify-out/` lives only in the main checkout; the worktree
+  change is folded by the integrator, who runs the update after promotion. `graph-exists.js --root <worktree>` was run
+  before every edit (three queries; hits disposed in section 1).
+- Reload item 9 advisor tool: not present in this session. The repo `verify` skill (`.claude/skills/verify`) targets the
+  cockpit/daemon, which the brief orders DOWN; the equivalent proof here is the 220-tick lake byte-identity x7 and
+  the selfchecks.
+- Per-arc rhythm panel / battery / push / daemon poll: reserved to the integrator by the brief ("never push, promote
+  or battery"); the branch is delivered for review.
+- No AskUserQuestion/TaskCreate was needed; no step took a documented default in place of an answer.
+
+## 9. Deliverables, claims, cleanup
+
+- Commits on `claude/rust-p1a-1017`: `f2534a94` perf(lake): the change (binlog.py, brain.py, the test, the home.py
+  patch); the next commit adds this REPORT.md. Nothing pushed, promoted or batteried (lane rule).
+- Memory handoff: claude-mem #17476 (project `spiking-neural-data-lake/rust-p1a-1017`); the lane hook refuses writes
+  under `.claude`, so no memory FILE was written -- the lead folds this report into the SNDL memory store.
+- Patches for held paths: `patches/home.py.patch` (against 06744945). `lake_consolidation.py`: no patch needed.
+- Board: thread RUST-P1A, status #3638; result + request to lead posted at the end.
+- Claims to release: binlog.py #3633, brain.py #3634, tests/test_binlog_resident_replay.py #3636, resource:timing.
+- Lake copies under `D:\AI-project\lanes\rust-p1a-1017-data\` deleted after the last run (`home_src`, `home_run`).
+- Scripts and results: `D:\AI-project\lanes\rust-p1a-1017-tools\` (kept; not part of the repo).

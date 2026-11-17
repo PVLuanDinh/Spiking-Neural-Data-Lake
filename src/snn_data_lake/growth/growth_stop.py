@@ -449,6 +449,25 @@ def declare_ports(manifest):
         ),
     )
     manifest.declare_edge("learning_progress", "lp_out", "growth_stop", "lp_in")
+    # FCC E5 (owner drawing connection 1, posed problem): the growth gate consumes the
+    # brain's posed problem problem-KEYED (observe_problem / should_grow_problem above);
+    # the consumer declares its subscription and THE edge. arbitrate: one posed problem at
+    # a time -- the gate's verdict is problem-keyed, so a second carrier must win, not add.
+    manifest.declare_port(
+        "growth_stop",
+        Port(
+            name="problem_in",
+            region="cortex",
+            shape=(1,),
+            dtype="i8",
+            unit="problem_id",
+            encoding="EVENT",
+            kind="IN",
+            declaring_module="growth_stop",
+            join_policy="arbitrate",
+        ),
+    )
+    manifest.declare_edge("brain", "problem_out", "growth_stop", "problem_in")
 
 
 # ---- self-check ----------------------------------------------------------------------------

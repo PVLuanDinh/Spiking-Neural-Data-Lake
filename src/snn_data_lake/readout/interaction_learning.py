@@ -2750,6 +2750,55 @@ def _conversation_generalization_selfcheck():
     return base_fw_acc, before, ss_acc, fb_acc, ctl_acc, blind_ss, blind_fb
 
 
+# ---- manifest ------------------------------------------------------------------------------------
+
+
+def declare_ports(manifest):
+    """FCC E5 registrant: the readout's two IN ports (features_in, reward_in) and their edges."""
+    from snn_data_lake.engine.wiring_manifest import Port
+    from snn_data_lake.reservoir.recurrent_pool import N as _pool_units
+
+    # Owner drawing connection 4 (reservoir): the pool's 256-vector mean activity is the
+    # feature vector `respond(features)` consumes (shaped per turn by g5_readout_cells'
+    # pool_features on the posed path). Shape DERIVED from the pool's pinned birth constant,
+    # never retyped. sum: features are one pool's mean activity, added across carriers.
+    manifest.declare_port(
+        "interaction_learning",
+        Port(
+            name="features_in",
+            region="cortex",
+            shape=(_pool_units,),
+            dtype="f4",
+            unit="activity",
+            encoding="VEC_DENSE",
+            kind="IN",
+            declaring_module="interaction_learning",
+            join_policy="sum",
+        ),
+    )
+    manifest.declare_edge("recurrent_pool", "activity_out", "interaction_learning", "features_in")
+    # Owner drawing connection 5 (readout): the RPE third factor gating this learner's
+    # R-STDP (the reward that tunes the readout; dopamine_nuclei.da_out is ALREADY declared,
+    # T029). The consumer declares its subscription and THE edge -- the registrant
+    # convention. The modulator hop (competence_executive.DopamineModulator) is disclosed in
+    # DESIGN-E5.md section 3.5 and is NOT a manifest hop.
+    manifest.declare_port(
+        "interaction_learning",
+        Port(
+            name="reward_in",
+            region="cortex",
+            shape=(1,),
+            dtype="f4",
+            unit="level01",
+            encoding="SCALAR_DENSE",
+            kind="IN",
+            declaring_module="interaction_learning",
+            join_policy="sum",
+        ),
+    )
+    manifest.declare_edge("dopamine_nuclei", "da_out", "interaction_learning", "reward_in")
+
+
 def main():
     import json
     import sys
