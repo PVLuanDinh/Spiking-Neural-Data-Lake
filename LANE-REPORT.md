@@ -980,4 +980,243 @@ pytest --no-cov -p no:cacheprovider tests/test_fcc_e2b_pieces.py tests/test_fcc_
   is the verification.
 
 
+# Phase E2f (round 3: the live-home defect + the two reviewers' R2-lock owner-scope reword)
+
+The lane ordered two changes. **Change 1 (the live-home fix) was STOPPED under the
+lane's own escape clause**: after reading the mandated writer family, the engine's
+live-lake writer cannot carry the D-545 `retention_final` row kind, and the only route
+that can carry it is the second goal-stream writer P2 forbids. No src behaviour change,
+no red test landed (the ready red is below). **Change 2 landed in full** (docs and
+comments only, zero behaviour): the owner-scope rewording of the R2-lock comment and
+of DESIGN-E2b.md 6.9, plus the new dated section 6.10 recording the E2f disposition.
+
+## E2f.1 Commit material split
+
+- Change 1 (commit 1 material): **nothing landed.** The STOP clause ("change no src")
+  fired; the red that would redden on 25de1934 is fully specified in E2f.5/E2f.6 and is
+  ready to land with the owner's routing decision (DESIGN-E2b.md 6.10 lists the two
+  routings). Landing it now would add a permanently red test to the battery.
+- Change 2 (commit 2 material, landed): `src/snn_data_lake/growth/growth_loop.py`
+  (comment block only), `DESIGN-E2b.md` (6.9 reword + new 6.10), `LANE-REPORT.md`
+  (this section). No test file, no src behaviour, no fixture edit.
+
+## E2f.2 What changed, file by file
+
+1. `src/snn_data_lake/growth/growth_loop.py` -- the comment block immediately above
+   `with binding["owner"]._r2_lock:` in `read_retention`. The sentence "The lock
+   serializes THIS process only: two processes writing one lake at once remain a
+   disclosed limit (DESIGN-E2b.md 6.9)." is replaced by the owner-scope wording both
+   reviewers mandated: the lock is PER OWNER INSTANCE (Brain sets `threading.RLock`,
+   engine/brain.py), not per process; it serializes readers bound to THIS owner; the
+   residual is TWO WRITERS OF ONE LAKE -- two processes, or two Brains in one process
+   (POLICIES P4; GoalStore's single-writer precondition, growth/learning_progress.py).
+   Every line below the comment (the meter branch itself) is byte-identical; nothing
+   under the five brainstem files, under home.py, `_refuse_path`, or `Ledger.__init__`.
+   NOTE: this file was 1215 lines on base and is now 1219 -- the lane's 800-line cap
+   is unreachable for a file this lane ITSELF orders a comment edit into; the net add
+   is 4 comment lines.
+2. `DESIGN-E2b.md` section 6.9 -- three rewords: (a) the opening paragraph now states
+   the lock is PER OWNER INSTANCE (engine/brain.py:5756), serializes readers bound to
+   THIS owner, and that the two-thread pin covers only the same-owner half; (b) the
+   BinLog bullet's parenthetical claiming the shared BinLog lock "makes the R2 lock
+   sufficient in-process" is DELETED and replaced with the correction (it serializes a
+   single append, NOT a fold-check-append triad, so a second Brain in one process can
+   interleave); (c) the closing paragraph's residual is now "TWO WRITERS OF ONE LAKE --
+   two processes, or two Brains in one process", with GoalStore's SINGLE-WRITER
+   precondition (growth/learning_progress.py) cited as the stated guard for BOTH cases.
+3. `DESIGN-E2b.md` new dated section 6.10 "E2f" -- the live-home defect, the mandated
+   routing, the measured refusal, the STOP disposition, and what the not-yet-landed test
+   does NOT show (it declares a temp home live; it never runs on the real daemon home).
+4. `LANE-REPORT.md` -- this section. The tracked `REPORT.md` is untouched (the lane
+   rules' "say in REPORT.md" is honoured here, in the worktree's untracked report, per
+   the closing instruction).
+
+## E2f.3 The exact pytest command
+
+Change 2 is comments/markdown only; nothing can change behaviour, and no new test
+lands. The battery that must confirm it:
+
+```
+pytest --no-cov -p no:cacheprovider tests/test_fcc_e2b_pieces.py tests/test_g9_growth_adapter.py tests/test_g9_first_budget.py tests/test_growth_loop.py tests/test_canonical_adapter_ready.py -q
+python -m ruff check .
+python -m ruff format --check src tests tools
+```
+
+The command for the red the day the owner routes the writer (the file is specified in
+E2f.6; `tests/test_fcc_e2b_pieces.py` is 486 lines, so appending there also fits the
+lane's 800-line cap):
+
+```
+pytest --no-cov -p no:cacheprovider tests/test_fcc_e2b_pieces.py::test_the_metered_final_read_consumes_once_when_its_own_home_is_declared_live -q
+```
+
+## E2f.4 Why the red is red on 25de1934 (the right reason)
+
+The defect chain, read line by line on base: `read_retention(problem_id, meter=meter)`
+enters the critical section (`growth_loop.py:874`), reaches `lake = Ledger(
+knowledge_path(), BudgetValues(52, None))` (the meter branch), `Ledger.__init__` calls
+`_refuse_path`, and `_refuse_path` ALWAYS calls
+`substrate.home.assert_not_live_home` -- resolved strictly, against
+`assert_not_live_home`'s live-home default `_default_live_home()`. The test makes the
+guard's OWN live-home source name the throwaway home (monkeypatch of
+`home._default_live_home` -- the exact input the growth_loop self-check itself patches
+for its decoy-live red), disarms the pytest/`SNDL_LIVE_HOME_GUARD` tripwire for the
+metered call so `home()` behaves as the unarmed daemon does (on the daemon, `home()`
+is its own live home and does not refuse it), and asserts the precondition
+(`assert_not_live_home(<temp home>)` raising `LiveHomeRefused`) so it cannot pass
+vacuously. On base the metered read then raises `LiveHomeRefused` (contained/equal
+before the absent-check, the write-ahead row and the read): the once-only durable read
+works only in throwaway homes -- the reviewer's confirmed BLOCKER. It never touches the
+real `~/.snn_data_lake`.
+
+## E2f.5 Why the mandated writer cannot carry the row (the STOP clause; functions read)
+
+Per the lane: "If the existing live-lake writer cannot carry this row kind or cannot be
+folded for the absent-check, STOP, change no src, and say exactly why." It cannot.
+The functions, read end to end:
+
+- `Brain._append_learner_event(kind, slots)` (engine/brain.py:5964) is the writer the
+  lane names (used inside `_r2_lock` by `_g9_apply_source` for pose events). It
+  refuses any kind not in `KIND_SPECS` (substrate/learner_events.py has no
+  `retention_final` spec), requires `set(slots) ==` the spec's slots, and requires
+  EVERY value to be `str` (`any(type(v) is not str for v in event.values())` ->
+  ValueError). The D-545 row is `{kind: retention_final, problem_id, winner, consumed:
+  true}` with winner the frozen Meter's TUPLE and consumed a BOOL; it cannot ride in
+  the mandated shape.
+- Any new episode-stream kind would be bound into R2 restart:
+  `SpikingInteractionLearner.hydrate` (readout/interaction_learning.py:829) raises
+  `ValueError("R2 unbound effect: <kind>")` for every kind outside
+  teach/turn/sleep/sleep_bout/sleep/posed_problem/percept, so a Brain restart in a home
+  holding such a row would close the R2 latch until a SECOND src file
+  (interaction_learning.py) grew a new hydrate branch -- a new mechanism, not a reuse.
+- `home.LEARNER_EVENT_KINDS` (substrate/home.py:1499) is a frozenset this lane may not
+  edit (home.py is off-limits), and `is_autobiographical_episode` classifies every kind
+  outside it as AUTOBIOGRAPHICAL; a retention row in the episode stream would pollute
+  the daemon's autobiographical replay, uncorrectably inside this lane's boundaries.
+- The two green pins bind the row to the OTHER stream. The E2e two-thread pin reads the
+  consumption row back through `Ledger(...).events()` (a GoalStore `_T_GOAL`
+  pass-through fold, `tuple(row.get("winner") or ()) == (True,)`, exactly one row),
+  and the canonical-adapter control plants the row via `Ledger.record_event` and
+  re-reads it via a fresh `Ledger`. Both stay green only if the row remains a `_T_GOAL`
+  pass-through event row -- the record kind D-545 itself pinned ("following the writer
+  the G6 `sleep_*` kinds already use: GoalStore `_T_GOAL` pass-through event rows").
+- No engine writer exists for that stream. `Brain._g9_birth_records` (brain.py:5475)
+  READS `GoalStore(knowledge_path()).events()` -- the engine's g9 lake fold, which runs
+  no live-home guard and is the model for the absent-check -- but nothing in engine/
+  appends `_T_GOAL` rows. `_g9_reconcile`'s `Ledger(knowledge_path(), ...)` (brain.py)
+  is the guard-refused one. The only sanctioned entry for another owner's rows is
+  `Ledger.record_event` (growth_loop.py: "one writer per lake (P2), no private call and
+  no second GoalStore"), whose constructor is exactly what raises. Writing
+  `GoalStore(knowledge_path()).append_event(...)` directly from the meter branch would
+  mint the second goal-stream writer that P2 and that entry's own docstring forbid.
+
+Honest disclosure that goes WITH the blocker: the metered read is not even the FIRST
+live-home refusal a daemonic adapter path meets -- `Brain._g9_apply_source` calls
+`require_isolated_home()` (engine/brain.py:5620) at every pose append, and that refuses
+an unset or live-home `NORD_HOME` before any retention leg. The reviewer's defect is
+real at its call site; the routing decision that fixes it must answer the earlier
+refusals too, which is exactly an owner decision.
+
+## E2f.6 The ready-to-land red (code, NOT landed)
+
+```python
+# The lane's first-choice home is tests/test_fcc_e2b_pieces.py (486 lines there,
+# ~55 more stays under the 800-line cap); a separate tests/test_fcc_e2f_live_home.py
+# is equally valid -- duplicate _owner/_bind/_batch there if so.
+
+
+def test_the_metered_final_read_consumes_once_when_its_own_home_is_declared_live(monkeypatch):
+    """E2f red on base 25de1934: the guard refuses the meter branch's own lake writer."""
+    from snn_data_lake.growth.growth_loop import LedgerError
+    from snn_data_lake.growth.learning_progress import GoalStore
+    from snn_data_lake.instruments.joint_mask_search import Meter
+    from snn_data_lake.substrate import home
+    from snn_data_lake.substrate.home import LiveHomeRefused
+
+    with _owner() as (brain, private):
+        _bind(brain, "ii.twin")
+        adapter = _bind(brain)
+        meter = Meter(object())
+        meter.freeze((True,))
+        # make the guard's OWN live-home source name the throwaway home: the shared
+        # guard now refuses THIS home exactly as it refuses the daemon's real one
+        monkeypatch.setattr(home, "_default_live_home", lambda: private)
+        # the unarmed daemon condition: home() is its own live home and serves it
+        monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+        monkeypatch.delenv("SNDL_LIVE_HOME_GUARD", raising=False)
+        # the precondition, asserted, so the test cannot pass vacuously
+        with pytest.raises(LiveHomeRefused):
+            home.assert_not_live_home(str(private))
+        assert home.home() == private
+        # RED on 25de1934: LiveHomeRefused out of the meter branch, BEFORE the
+        # absent-check, the write-ahead row and the read (growth_loop.py:875-883 ->
+        # _refuse_path -> assert_not_live_home)
+        first = adapter.read_retention("ii.twin", meter=meter)
+        assert first
+        # control, not the method itself: a FRESH from-disk fold (cache cleared, per
+        # learning_progress's own process-boundary red) holds EXACTLY ONE durable row
+        home._LOG_CACHE.clear()
+        rows = [
+            r
+            for r in GoalStore(home.knowledge_path()).events()
+            if r.get("kind") == "retention_final"
+            and r.get("problem_id") == "ii.twin"
+            and tuple(r.get("winner") or ()) == (True,)
+            and r.get("consumed") is True
+        ]
+        assert len(rows) == 1
+        # a later read under the same key is refused BY THE RECORD, by a fresh meter
+        fresh = Meter(object())
+        fresh.freeze((True,))
+        with pytest.raises(LedgerError, match="G9_RETENTION_FINAL_CONSUMED"):
+            adapter.read_retention("ii.twin", meter=fresh)
+```
+
+What it proves the day it lands: the metered read, its absent-check and its write-ahead
+row work when the adapter's own home IS the guard's live home (the daemon's standing
+condition), the row is durable in the one lake before the read, and the second read is
+refused by the record, not memory. What it does NOT show: that the row's writer is the
+engine's (that is the routing the owner must choose, E2f.5); that the metered read is
+reachable on the daemon today (the `require_isolated_home()` gate in
+`_g9_apply_source` refuses earlier); and anything about the real `~/.snn_data_lake`,
+which it never touches.
+
+## E2f.7 Open questions
+
+1. The routing decision (owner): (a) a sanctioned live-home entry for `_T_GOAL` owner
+   rows -- the absent-check folding exactly as `Brain._g9_birth_records` does, the one
+   writer behind the owner's R2 lock -- or (b) the full episode-kind retrofit
+   (learner_events.py + interaction_learning.py + a home.py classification this lane
+   could not edit), with the two green pins amended to match. DESIGN-E2b.md 6.10
+   records the fork; E2f.5 lists why (b) is invasive on this tree's invariants.
+2. Whether `require_isolated_home()` inside `_g9_apply_source` should ever admit the
+   daemon home (it refuses earlier than the metered leg); the reviewers' BLOCKER is
+   only reachable on the daemon if some owner decision opens that gate too.
+3. Whether the two-Brains-in-one-process residual needs its own pin (6.9 now
+   discloses it; the two-thread pin covers only the same-owner half).
+
+## E2f.8 What I could not do
+
+- Land the fix: the mandated routing cannot carry the mandated row (E2f.5); the lane's
+  STOP clause fired. No src behaviour changed.
+- Land the red: it would fail on base BY DESIGN and cannot go green under the mandated
+  routing; committing it would break the battery. It is fully specified instead.
+- Run anything: no shell exists in this lane (the session's shell tool is denied by the
+  approval policy); pytest/ruff and the gates battery are the orchestrator's. Every
+  outcome above is a reading of the code.
+- Keep growth_loop.py under 800 lines: it was 1215 lines on base and the lane itself
+  orders a comment edit into it (item 4); net add 4 comment lines.
+- Verify the E2f test's runtime behaviour (it is unverified guessing until the
+  routing lands; e.g. `home.home() == private` assumes the unarmed `home()` path serves
+  a `NORD_HOME` that IS the live home, which is exactly what the daemon does nightly).
+- Use a real Grep: no Grep/Glob tool is in this session's kit. The code evidence was
+  gathered by READING the files (growth_loop.py's meter branch end to end, brain.py's
+  g9/R2 region: `_g9_apply_source`, `_append_learner_event`, `_g9_birth_records`,
+  `_g9_reconcile`, `_r2_boot`, `hydrate`, learner_events.py's KIND_SPECS and
+  `scan_learner_events`, interaction_learning.py's hydrate, home.py's guard family,
+  learning_progress.py's GoalStore, joint_mask_search.py's Meter/RetentionSets, the
+  E2b/g9 test files, DESIGN-E2b.md), with the bulk searches done through this
+  session's sandbox file-reader (pure file reads, no shell, no git, no network).
+
+
 
