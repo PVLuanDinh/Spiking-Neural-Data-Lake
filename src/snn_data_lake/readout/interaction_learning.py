@@ -2754,8 +2754,9 @@ def _conversation_generalization_selfcheck():
 
 
 def declare_ports(manifest):
-    """FCC E5 registrant: the readout's two IN ports (features_in, reward_in) and their edges."""
+    """FCC E5 registrant: the readout's three IN ports (features_in, reward_in, grown_drive_in)."""
     from snn_data_lake.engine.wiring_manifest import Port
+    from snn_data_lake.readout import _IXN_INTENTS
     from snn_data_lake.reservoir.recurrent_pool import N as _pool_units
 
     # Owner drawing connection 4 (reservoir): the pool's 256-vector mean activity is the
@@ -2797,6 +2798,26 @@ def declare_ports(manifest):
         ),
     )
     manifest.declare_edge("dopamine_nuclei", "da_out", "interaction_learning", "reward_in")
+    # Owner drawing connection 6 (return), phase 3: the grown units' drives back into the brain's
+    # own learner (the G9 context: chat_grown_drives computes one drive per chat intent). sum:
+    # one accumulated drive per intent slot. grown_code's label comes from the annex
+    # (brain_atlas.GROWN_NEURON_ANNEX, owner D-543); this consumer declares its subscription and
+    # THE edge (the registrant convention). Shape DERIVED from the intents table, never retyped.
+    manifest.declare_port(
+        "interaction_learning",
+        Port(
+            name="grown_drive_in",
+            region="cortex",
+            shape=(len(_IXN_INTENTS),),
+            dtype="f4",
+            unit="drive",
+            encoding="VEC_DENSE",
+            kind="IN",
+            declaring_module="interaction_learning",
+            join_policy="sum",
+        ),
+    )
+    manifest.declare_edge("grown_code", "return_out", "interaction_learning", "grown_drive_in")
 
 
 def main():

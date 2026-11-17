@@ -4,7 +4,7 @@ The owner's engine drawing (specs/022-unified-brain-arc/evidence/engine-structur
 section 1) names six connections -- posed problem, feed, transport, reservoir, readout,
 return -- and NONE was declared in the wiring manifest at lane start, so "wired and charged"
 (docs/POLICIES.md P4d) could not be checked for any of them. DESIGN-E5.md (worktree root) is
-the design; this phase-2 test is ONE TEST PER CONNECTION (parametrized).
+the design; this test is ONE TEST PER CONNECTION (parametrized).
 
 LOOKED UP WHERE: each connection is asserted against the REGISTRANT REBUILD
 (manifest_gate.rebuild_from_registrants()) -- the manifest the tree WOULD produce. That
@@ -14,12 +14,21 @@ forbidden import-scan (T016) would hide. The COMMITTED artifact (tools/wiring_ma
 is held to the rebuild by manifest_gate's own DIVERGENCE red -- regenerating the artifact in
 the same commit is the repo's rule, and the exact command is in LANE-REPORT-E5.md.
 
-ATLAS BLOCKER (DESIGN-E5.md section 6): feed and return have natural holders (grown_feed,
-grown_code) the FROZEN pre-G8 atlas does not know (brain_atlas.region_of -> None), so
-declaring them would RED region_check ("the manifest cannot invent anatomy the atlas does
-not hold"). They are pytest.mark.xfail(strict=True): each FAILS while its entry is honestly
-absent, and FAILS LOUDLY (XPASS) the day anyone lands it without the atlas ruling that lets
-region_check pass -- the ruling, not a workaround, is what clears the xfail.
+PHASE 3 (owner ruling D-543, "Yes, annex them"): the atlas blocker that kept feed and return
+xfail(strict) is DISCHARGED the way DESIGN-E5.md section 6 disposition 1 proposed -- a SCOPED
+region annex (brain_atlas.GROWN_NEURON_ANNEX: exactly grown_feed + grown_code -> "cortex",
+the EXISTING region that holds the grown units; NO invented "growth" label), a separate table
+region_of reads in the same shape as LEGACY_TRAIN_TIER, editing no frozen LEGACY table. So
+all six connection tests now assert green with the entries' NATURAL holders, and the xfails
+are removed: an XPASS-tolerant leftover would hide a regression, and an entry that cannot
+pass with its natural holder must red, not xfail.
+
+THE NEW RED THIS PHASE OWES (test_an_unannexed_module_still_fires_region_check): the annex is
+SCOPED, not an open door. A port declared by a module that is in NEITHER the frozen tables NOR
+the annex (readout's posed_problem -- a real module the posed path executes, never annexed)
+must STILL fire region_check; the control arm declares the same port shape on the annexed
+grown_feed and must produce no finding, so the red is attributed to the annex's scope, not to
+a broken check.
 
 CONTROL -- test_control_growth_stop_entry_found_by_the_same_lookup (UNCHANGED from phase 1):
 growth_stop's committed T047 subscription is found by the SAME lookup in the COMMITTED
@@ -33,13 +42,14 @@ the orchestrator runs everything between rounds.
 
 import pytest
 
-from snn_data_lake.engine.wiring_manifest import WiringManifest
+from snn_data_lake.brain_atlas import region_of
+from snn_data_lake.engine.wiring_manifest import Port, WiringManifest
 from snn_data_lake.gates.manifest_gate import rebuild_from_registrants
 
 #: One row per owner-drawn connection: (name, src_faculty, src_port, dst_faculty, dst_port).
-#: The endpoint names are DESIGN-E5.md section 3, pinned so phase 2 cannot land a different
-#: anatomy than the one designed; declaring_module/region are deliberately NOT pinned (the
-#: frozen-atlas ruling of DESIGN-E5.md section 6 stays free).
+#: The endpoint names are DESIGN-E5.md section 3, pinned so phase 3 cannot land a different
+#: anatomy than the one designed; the region labels are deliberately NOT pinned here (the
+#: annex's ruling is pinned in test_an_unannexed_module_still_fires_region_check instead).
 ENGINE_CONNECTIONS = (
     # 1. Brain -> New neuron(s): the brain's G9 apply source (engine/brain.py:5716-5750)
     #    poses; the growth gate consumes problem-keyed (growth/growth_stop.py:188-202).
@@ -65,16 +75,6 @@ ENGINE_CONNECTIONS = (
 
 #: The CONTROL connection: growth_stop's committed T047 subscription, green on the base.
 CONTROL_CONNECTION = ("growth_stop lp_in", "learning_progress", "lp_out", "growth_stop", "lp_in")
-
-#: The connections whose natural source holders the frozen atlas does not know
-#: (DESIGN-E5.md section 6): honestly absent today; xfail(strict) so landing them without
-#: the atlas annex is LOUD, not silent.
-ATLAS_BLOCKED = frozenset({"feed", "return"})
-
-#: The lane's own wording for what feed and return wait on.
-ATLAS_PENDING_REASON = (
-    "atlas annex pending: grown_feed/grown_code unknown to the frozen pre-G8 atlas"
-)
 
 
 def _committed():
@@ -114,19 +114,7 @@ def test_control_growth_stop_entry_found_by_the_same_lookup():
 
 @pytest.mark.parametrize(
     "name,src_f,src_p,dst_f,dst_p",
-    [
-        pytest.param(
-            name,
-            src_f,
-            src_p,
-            dst_f,
-            dst_p,
-            marks=pytest.mark.xfail(strict=True, reason=ATLAS_PENDING_REASON),
-        )
-        if name in ATLAS_BLOCKED
-        else (name, src_f, src_p, dst_f, dst_p)
-        for name, src_f, src_p, dst_f, dst_p in ENGINE_CONNECTIONS
-    ],
+    ENGINE_CONNECTIONS,
 )
 def test_engine_connection_is_a_manifest_entry(name, src_f, src_p, dst_f, dst_p):
     """One owner-drawn connection per test: its ports and edge are in the registrant rebuild."""
@@ -136,7 +124,42 @@ def test_engine_connection_is_a_manifest_entry(name, src_f, src_p, dst_f, dst_p)
     )
 
 
-def test_rebuilt_manifest_is_check_clean_with_the_four_entries():
-    """The four landed entries are atlas-green: the rebuild passes all five manifest checks."""
+def test_rebuilt_manifest_is_check_clean_with_the_six_entries():
+    """The six declared entries are atlas-green: the rebuild passes all five manifest checks."""
     findings = _rebuilt().all_findings()
     assert findings == [], "the rebuilt manifest has red findings: " + "; ".join(findings)
+
+
+def test_an_unannexed_module_still_fires_region_check():
+    """RED phase 3: an unannexed module's port still fires region_check; the control does not."""
+    assert region_of("posed_problem") is None, (
+        "posed_problem is neither a frozen-label nor an annexed module; if region_of now "
+        "resolves it, the atlas vocabulary grew and this pin must be re-read, not deleted"
+    )
+
+    def probe(declaring_module):
+        """One OUT port declared on `declaring_module`, claiming the annex label it lacks."""
+        manifest = WiringManifest()
+        manifest.declare_port(
+            declaring_module,
+            Port(
+                name="probe_out",
+                region="cortex",
+                shape=(1,),
+                dtype="f4",
+                unit="drive",
+                encoding="VEC_DENSE",
+                kind="OUT",
+                declaring_module=declaring_module,
+                delivery_policy="all-or-none",
+            ),
+        )
+        return manifest
+
+    red = probe("posed_problem").region_check()
+    assert red, "region_check went deaf: a port on an unannexed module must still fire it"
+    assert all("posed_problem" in f for f in red), red
+    assert probe("grown_feed").region_check() == [], (
+        "the CONTROL arm reds: the annexed module's label no longer matches -- the annex and "
+        "its port declaration have diverged"
+    )
