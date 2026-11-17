@@ -14,8 +14,9 @@ THE CONTRACT. A mask problem exposes `n` mask elements and four reads:
                          allowed ONCE per arm and ONLY after the winner is frozen (C26 refuses earlier).
   work_per_tick(mask) -> per-tick compute of the masked network (net savings, 2.4)
 The arms never see more than this, so a planted fixture and G3's grown populations run through the same
-code. This module builds NO brain and touches no lake; the deciding run supplies a problem built from
-G3's solved `ProblemRecord` (waits: 2.10).
+code. This module builds NO brain; its fixtures touch no lake -- the deciding carrier (SolvedMaskProblem, landed with
+this module's E2c/E2d extension) touches the one lake only THROUGH the adapter's durable final-read consumption row
+(piece 4, D-545), never here itself. The deciding run supplies a problem built from G3's solved `ProblemRecord` (waits: 2.10).
 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.joint_mask_search   (self-check)
 """
@@ -349,10 +350,10 @@ class SolvedMaskProblem:
                 self._closing(owner, actor.rollback)(state)
         old_ok = True
         for pid in self._old_tasks():
-            # Piece 4 (the durable consumption record) is NOT built: this route still
-            # refuses by name (G9_RETENTION_FINAL_UNRECORDED) until it is; when it is,
-            # the record keys on THE winner the search froze (meter.winner), never a
-            # mask this carrier minted for itself.
+            # Piece 4 (built, D-545, dated amendment 2026-11-17 to G3 A2): the adapter's
+            # metered read writes its durable retention_final row FIRST and then reads; the
+            # record keys on THE winner the search froze (meter.winner), never a mask this
+            # carrier minted for itself.
             pairs = self.adapter.read_retention(pid, meter=meter)
             after = sum(answer == label for answer, label in pairs)
             old_ok = old_ok and retention_ok(self._baseline(pid), after, 0)

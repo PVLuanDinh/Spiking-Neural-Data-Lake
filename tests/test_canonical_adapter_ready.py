@@ -23,6 +23,12 @@ tests. _require_engine revalidates the binding (owner, latch, sha256, actor
 factory) on every read, so the fixture cannot smuggle a drifted binding past
 the gate; what it does NOT show is that bind_engine itself produces such a
 binding on a real Brain, or that the loop then runs end to end.
+
+E2d (2026-11-17, DESIGN-E2b sections 6-7): all four readiness pieces are BUILT,
+so the gate reds below are now pins of the built state; the phase-1 one-shot
+final-read control was superseded per DESIGN-E2b 6.5 (this hand-bound fixture
+has no lake) and is replaced by the durable-record control: the refusal reads
+the retention_final row from the lake, not the adapter's memory.
 """
 
 import copy
@@ -141,15 +147,25 @@ def test_a_bound_adapter_with_a_positive_spend_baseline_still_requires_beta(tmp_
         adapter.require_ready(ledger=ledger)
 
 
-def test_a_bound_adapter_still_refuses_the_one_shot_final_read():
-    """Control: the debt dropped from readiness is enforced at its own call site."""
+def test_a_bound_adapter_refuses_a_final_read_the_durable_record_marks_consumed(
+    tmp_path, monkeypatch
+):
+    """Control: piece 4's refusal reads the durable lake row, never the adapter's memory."""
     from snn_data_lake.instruments.joint_mask_search import Meter
+    from snn_data_lake.substrate import home
 
+    meter = Meter(None)  # never consulted past its frozen flag and winner
+    meter.freeze((True,))
+    lake = tmp_path / "lake.bin"
+    Ledger(lake, BudgetValues(first=52, beta=1.5)).record_event(
+        {"kind": "retention_final", "problem_id": "ii.xor", "winner": [True], "consumed": True}
+    )
+    monkeypatch.setattr(home, "knowledge_path", lambda: str(lake))
     adapter = _bound_adapter()
-    meter = Meter(None)  # never consulted past its frozen flag: the refusal fires first
-    meter.freeze(())
-    with pytest.raises(LedgerError, match="G9_RETENTION_FINAL_UNRECORDED"):
+    with pytest.raises(LedgerError, match="G9_RETENTION_FINAL_CONSUMED"):
         adapter.read_retention(adapter.problem.id, meter=meter)
+    # the row stays the one durable fact: a fresh view over the same lake row refuses again
+    assert Ledger(lake, BudgetValues(first=52, beta=1.5)).events()[-1]["kind"] == "retention_final"
 
 
 def test_an_unfrozen_meter_cannot_reach_the_final_read_either():

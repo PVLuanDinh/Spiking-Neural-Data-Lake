@@ -464,9 +464,10 @@ class GrowthLoop:
     ):
         # The refusal stays an UNBOUND call: a subclass override of require_ready cannot
         # license a loop (tests/test_growth_loop.py pins it). Exactly the base gate: every
-        # canonical adapter -- bound or not -- goes through require_ready, which stays a
-        # wall until the readiness flip lands together with piece 4 (round 2, review fix 3
-        # reverted the round-1 bound/grown_source bypass here).
+        # canonical adapter -- bound or not -- goes through require_ready; since the E2d
+        # readiness flip (2026-11-17, landed together with piece 4, per DESIGN-E2b section 7)
+        # require_ready raises only when something is actually missing, so a fully bound
+        # and validated adapter now passes the loop gate.
         if isinstance(learner, CanonicalGrowthAdapter):
             CanonicalGrowthAdapter.require_ready(learner)
         self.learner, self.problem_id, self.ledger = learner, problem_id, ledger
@@ -634,8 +635,12 @@ class GrowthLoop:
 class CanonicalGrowthAdapter:
     """Canonical diagnosis plus explicitly bound, same-writer posed operations.
 
-    G3 2.6 admission and A14 retention are ordinary APIs. The deciding loop
-    remains closed until the independent G6 mask/progress consumer is built.
+    G3 2.6 admission and A14 retention are ordinary APIs. Since E2d (2026-11-17)
+    the deciding carry is open: all four readiness pieces are built (the grown
+    source, the select verdict, the G6 mask/progress carrier in
+    instruments/joint_mask_search and the durable final read, D-545), the bound
+    loop passes require_ready, and the judging consumer routes its metered final
+    reads through the durable retention_final row.
     """
 
     _MISSING = (
@@ -842,20 +847,42 @@ class CanonicalGrowthAdapter:
         return tuple(result)
 
     def read_retention(self, problem_id, *, meter=None):
-        """A14 select reads only; the one-shot final read is refused until its consumption is durable."""
+        """A14 select reads, plus the final read behind a frozen Meter and durable consumption."""
         binding, _ = self._require_engine()
         if meter is not None:
             from snn_data_lake.instruments.joint_mask_search import Meter, SelectionLeak
+            from snn_data_lake.substrate.home import knowledge_path
 
             if type(meter) is not Meter or not meter.frozen:
                 raise SelectionLeak("retention_final read before the winner was frozen")
-            # The consumed-once flag lives only in this adapter's RetentionSets, which a
-            # rebind or restart recreates; no durable record of consumption (keyed to the
-            # frozen experiment/winner and old task) exists in the carrier/journal yet.
-            # Until it does, the untouched final judgment is not callable from a Brain.
-            raise LedgerError(
-                "G9_RETENTION_FINAL_UNRECORDED: durable consumption record not built; "
-                "the one-shot final read is refused on the Brain-bound adapter"
+            # Piece 4 / D-545, dated amendment 2026-11-17 to G3 A2: the one-shot final
+            # read consumes ONE durable `retention_final` row {problem_id, winner,
+            # consumed} on the one lake (P4b), keyed to THIS old task and the winner the
+            # frozen Meter carries (the search's frozen winner, never a mask this adapter
+            # mints). WRITE-AHEAD: the row is durably written BEFORE the read, so a crash
+            # can spend a judgment unread but never yield two; every later read under the
+            # same key -- same adapter, rebind or fresh process -- is refused BY THE
+            # RECORD, not by this adapter's memory.
+            winner = tuple(meter.winner)
+            lake = Ledger(knowledge_path(), BudgetValues(52, None))
+            if any(
+                row.get("kind") == "retention_final"
+                and row.get("problem_id") == problem_id
+                and tuple(row.get("winner") or ()) == winner
+                for row in lake.events()
+            ):
+                raise LedgerError(
+                    "G9_RETENTION_FINAL_CONSUMED: a durable retention_final row for "
+                    "this old task and the frozen winner already exists; the one-shot "
+                    "final read was consumed"
+                )
+            lake.record_event(
+                {
+                    "kind": "retention_final",
+                    "problem_id": problem_id,
+                    "winner": list(winner),
+                    "consumed": True,
+                }
             )
         with binding["owner"]._r2_lock:
             binding, _ = self._require_engine()
@@ -881,11 +908,13 @@ class CanonicalGrowthAdapter:
                 "restore": closing(actor.rollback),
                 "read_off": lambda episode: self._retention_read(problem_id, episode),
             }
-            select = sets.read_select(**args)
+            read = (
+                sets.read_select(**args) if meter is None else sets.read_final(meter, **args)
+            )
             # Flat (answer, label) pairs: the A14 verdict consumer (retention_feasible below,
             # and the E2c G6 carrier) counts correct old-task reads; the per-episode grouping
             # of RetentionSets._read carries no verdict, and no existing pin nests it.
-            return tuple(pair for episode in select for pair in episode)
+            return tuple(pair for episode in read for pair in episode)
 
     def retention_feasible(self, problem_id, *, before, f_bound=0):
         """A14/C11: the old task's select read consumed as one retention_ok verdict."""
@@ -966,15 +995,17 @@ class CanonicalGrowthAdapter:
             "witness": witness,
             "separator": separator,
             "scope": "canonical-frozen-code-only",
-            "missing": list(CanonicalGrowthAdapter._MISSING),
+            "missing": list(CanonicalGrowthAdapter.readiness(self)),
         }
 
     def readiness(self, *, ledger=None, sequence=False):
         """G3 2.6/2.8: first-problem budget is ready; SEQUENCE requires beta.
 
-        Independent grown/retention/restore debts continue to refuse effects.
-        An actual positive-spend baseline also requires beta, even when a caller
-        omits the sequence-family flag.
+        E2d (2026-11-17): the four readiness pieces are BUILT (retention_select's
+        verdict, the grown-source/admission binding, the G6 carrier, the durable
+        final read), so a bound and validated adapter reports NOTHING missing; an
+        unbound adapter still names every missing piece, and a positive-spend
+        baseline still requires beta even when a caller omits the sequence flag.
         """
         from snn_data_lake.instruments import taught_problems as tp
 
@@ -983,20 +1014,20 @@ class CanonicalGrowthAdapter:
         missing = CanonicalGrowthAdapter._MISSING
         if hasattr(self, "_engine_binding"):
             self._require_engine()
-            # Ordinary ports are bound; the automatic search/source and its
-            # retention feasibility/mask consumer are the next deciding slice.
-            missing = (
-                "retention_select",
-                "actual grown-source/admission binding",
-                "G6 deciding mask/progress carrier",
-                "retention final read (G9_RETENTION_FINAL_UNRECORDED) until durable consumption exists",
-            )
+            # The refusal surface stays where it was: a drifted binding or a closed
+            # latch is refused inside _require_engine (this call), and every remaining
+            # debt (beta below, the record-backed final read at its own site) fires
+            # at its own site -- never a false readiness claim.
+            missing = ()
         if needs_beta and beta is None:
             missing += ("source-owned BETA baseline",)
         return missing
 
     def require_ready(self, *, ledger=None, sequence=False):
+        """Raise G9_A_UNREADY naming exactly what is missing; pass an adapter missing nothing."""
         missing = CanonicalGrowthAdapter.readiness(self, ledger=ledger, sequence=sequence)
+        if not missing:
+            return None
         raise LedgerError("G9_A_UNREADY: " + ", ".join(missing))
 
     @property
