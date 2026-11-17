@@ -7081,6 +7081,48 @@ def declare_ports(manifest):
         ),
     )
     manifest.declare_edge("afferent_boundary", "audition_out", "brain", "audition_in")
+    # FCC E5 (owner drawing connection 1, posed problem): the brain POSES the problems in code
+    # -- the G9 apply source above (bind_part_d_reader / learn_part_d_episode /
+    # read_part_d_episode, all keyed by problem_id) is the producer surface this OUT port
+    # names. The CONSUMER (growth_stop.declare_ports) declares the edge -- the registrant
+    # convention. The port declares the id SLOT as an integer event tag; the live id is a
+    # string key into taught_problems.PROBLEMS (DESIGN-E5.md section 3.1's disclosure).
+    manifest.declare_port(
+        "brain",
+        Port(
+            name="problem_out",
+            region="cortex",
+            shape=(1,),
+            dtype="i8",
+            unit="problem_id",
+            encoding="EVENT",
+            kind="OUT",
+            declaring_module="brain",
+            delivery_policy="all-or-none",
+        ),
+    )
+    # FCC E5 (connection 3, transport): the carried encoder block the drawing transports
+    # into the pool ("WEIGHTS TRANSPORTED BY THE BRAIN"; installed by the pool's
+    # replace_encoder, whose swap is wholesale). Shape DERIVED from the pool's pinned birth
+    # constants, never retyped (the vision/audition precedent above). The CONSUMER
+    # (recurrent_pool.declare_ports) declares the edge.
+    from snn_data_lake.reservoir.recurrent_pool import N_IN as _pool_inputs
+    from snn_data_lake.reservoir.recurrent_pool import N as _pool_units
+
+    manifest.declare_port(
+        "brain",
+        Port(
+            name="carried_encoder_out",
+            region="cortex",
+            shape=(_pool_units, _pool_inputs),
+            dtype="f4",
+            unit="weight",
+            encoding="VEC_DENSE",
+            kind="OUT",
+            declaring_module="brain",
+            delivery_policy="all-or-none",
+        ),
+    )
 
 
 if __name__ == "__main__":
