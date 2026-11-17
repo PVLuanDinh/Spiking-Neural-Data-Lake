@@ -394,3 +394,93 @@ def test_the_final_judgment_consumes_once_and_the_durable_record_refuses_every_l
         assert rebound.read_retention("ii.twin")
         with pytest.raises(SelectionLeak, match="before the winner"):
             rebound.read_retention("ii.twin", meter=Meter(object()))
+
+
+# ---- piece 4, E2e review fix 1: the once-only final read is serialized in-process ------------
+
+
+def test_two_concurrent_metered_reads_under_one_key_consume_exactly_once(monkeypatch):
+    """E2e review fix 1: the R2 lock spans the absent-check, the append and the read."""
+    # Red on the E2d base (fe3e17f2): the meter branch's absent-check and write-ahead
+    # append ran OUTSIDE any lock, so two concurrent metered reads under one key both
+    # pass the check, both append consumption rows and BOTH return final pairs (the
+    # durable record then claims the judgment was consumed twice). The second reader is
+    # a REBOUND adapter with a fresh Meter: it shares no in-memory RetentionSets with
+    # the first reader -- a one-adapter race lets the in-memory once-guard hide the
+    # record race behind a SelectionLeak -- so only serialization can stop it. The
+    # 0.3 s wrapper around BinLog.append is FAULT INJECTION, not a fake: the REAL
+    # durable append still runs; the sleep only widens the window between each reader's
+    # absent-check and its own write-ahead row far beyond a whole lake fold, so both
+    # checks land inside it on any interpreter (free-threaded or GIL). It does NOT
+    # show the production race's timing distribution: the window exists at
+    # microsecond width in production, and the un-widened interleaving is not measured.
+    import threading
+    import time as _time
+
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, LedgerError
+    from snn_data_lake.instruments.joint_mask_search import Meter
+    from snn_data_lake.substrate import home
+    from snn_data_lake.substrate.binlog import BinLog
+
+    real_append = BinLog.append
+
+    def widened(self, payload):
+        _time.sleep(0.3)
+        return real_append(self, payload)
+
+    with _owner() as (brain, _):
+        _bind(brain, "ii.twin")
+        adapter = _bind(brain)
+        rebound = _bind(brain, factory=brain._g9_actors["ii.xor"].factory)
+        old = brain._g9_actors["ii.twin"]
+        before = old.state_dict()
+        meter = Meter(object())
+        meter.freeze((True,))
+        fresh = Meter(object())
+        fresh.freeze((True,))
+        pairs, errors = [], []
+        gate = threading.Barrier(2)
+
+        def reader(target, its):
+            gate.wait()
+            try:
+                pairs.append(target.read_retention("ii.twin", meter=its))
+            except BaseException as exc:
+                errors.append(exc)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(BinLog, "append", widened)
+            reads = ((adapter, meter), (rebound, fresh))
+            threads = [threading.Thread(target=reader, args=pair) for pair in reads]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(timeout=180.0)
+                assert not thread.is_alive(), "a concurrent metered reader did not finish"
+        # exactly one gets the untouched final pairs; the loser is refused BY THE RECORD
+        assert len(pairs) == 1 and pairs[0]
+        assert len(errors) == 1
+        assert isinstance(errors[0], LedgerError)
+        assert "G9_RETENTION_FINAL_CONSUMED" in str(errors[0])
+        # the lake holds EXACTLY ONE durable consumption row for this key (base: two)
+        rows = [
+            row
+            for row in Ledger(home.knowledge_path(), BudgetValues(52, None)).events()
+            if row.get("kind") == "retention_final"
+            and row.get("problem_id") == "ii.twin"
+            and tuple(row.get("winner") or ()) == (True,)
+        ]
+        assert len(rows) == 1
+        # controls, not the method: the old task is restored byte-equal through the
+        # race (both readers' snapshot/restore discipline survived the concurrency)...
+        assert old.state_dict() == before
+        # ... the serialization is PER KEY, not a metered denial: a third fresh meter
+        # under a different winner still consumes once on its own key and is refused
+        # by its own row afterwards
+        control = _bind(brain, factory=brain._g9_actors["ii.xor"].factory)
+        other = Meter(object())
+        other.freeze((True, False))
+        assert control.read_retention("ii.twin", meter=other)
+        with pytest.raises(LedgerError, match="G9_RETENTION_FINAL_CONSUMED"):
+            control.read_retention("ii.twin", meter=other)
+        assert old.state_dict() == before
