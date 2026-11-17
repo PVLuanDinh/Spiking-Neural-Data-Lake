@@ -505,7 +505,256 @@ battery. The interpreter must be the free-threaded build (cp314t), as for every 
    evidence records exist, so "registration alone never greens" still holds verbatim.
    Q3's design judgments (the i8 problem-id slot, da_out reuse) are committed anatomy since
    phase 2 and should be re-reviewed at promotion as recorded there; Q2 (the gap-analysis
-   document) is untouched by this phase.
+   document) is untouched by this phase. PHASE 4 AMENDMENT: Q3's first named judgment -- the
+   i8 problem-id slot -- is exactly reviewer condition 1, now fixed (Phase 4.1); the da_out
+   reuse judgment is reviewer condition 2, now disclosed (Phase 4.0, fix 2).
+
+---
+
+# PHASE 4 (review fixes): the posed-problem dtype and the reward_in unit
+
+Appended to the phases above. Same worktree (D:\AI-project\lanes\fcc-e5-1116), branch
+claude/fcc-e5-1116, head ede39e4f (phases 1-3 built). The two reviewers agreed with
+conditions (**boards #13015 reviewer-b / #13019 reviewer**); EXACTLY those two were fixed and
+nothing else: the atlas and GROWN_NEURON_ANNEX are untouched, carried_encoder_out stays the
+visible P3 debt it was, the five brainstem files are untouched, and tools/wiring_manifest.nir
+is NOT regenerated (the orchestrator owns that act). Nothing has been executed by me; the
+orchestrator runs every test between rounds.
+
+## Phase 4.0 What the reviews asked, and what was measured before editing
+
+**Fix 1 -- problem_out / problem_in dtype ("i8", EVENT).** The live problem id is a STRING
+key into instruments/taught_problems.py `PROBLEMS` (:163-172 -- "i.S0C1".. "ii.twin", "c1d",
+"ac1d", "U", "U_S"), consumed problem-keyed by growth_stop (observe_problem /
+should_grow_problem) and posed string-keyed by the brain's G9 apply source (bind/learn/
+read_part_d_episode, engine/brain.py, all keyed by `problem_id`). What the manifest actually
+constrains, read from engine/wiring_manifest.py: `ENCODINGS` is the only closed vocabulary
+(:60); `Port.__post_init__` (:83-113) validates encoding, kind and the join/delivery
+policies and NEVER dtype or unit -- the dtype field (:74) is an unvalidated free string.
+There is no "allowed dtypes" list in the model at all. THE CENSUS, closed by direct read plus
+the check's own transitivity: every registrant's declare_ports was read directly this round
+(raphe_serotonin, evidence_accumulation, interoceptive_arousal, homeostatic_drives,
+interoceptive_relay, interoceptive_integration, astrocyte_modulation, percept_surprise,
+task_set, region_coherence, global_workspace, report_channel,
+brain, dopamine_nuclei, r_stdp, interaction_learning, growth_stop, the afferent/efferent
+boundaries, learning_progress, grown_feed) -- every port read declares f4; every port NOT read
+(recursive_tom.belief_out, reentrant_workspace.reroute_out, autonomous_loop.coalition_out /
+action_out, grown_code.return_out, recurrent_pool.activity_out / encoder_in / feed_in, the
+afferent vision/audition rows) is joined by an edge to a directly-read f4 endpoint, and
+check_types' dtype equality in a green manifest forces it f4 too. **The two problem ports were
+the ONLY i8 rows in the manifest**, and no string or key dtype exists anywhere.
+`check_types` (:202-223) compares dtype (:211) and unit (:214) by STRING EQUALITY along each
+edge -- that is the whole of the type comparison, so any dtype change must land on BOTH
+endpoints of the edge. p6_gate does not read the manifest artifact (its halves are the
+workspace write:read walk and the connectome diff; verified by direct read in phase 3), so no
+second gate holds a dtype vocabulary; the only other machinery is manifest_gate's DIVERGENCE
+red, which holds the artifact to the rebuild and is why the regeneration command below is
+REQUIRED.
+
+**The manifest has NO string or key dtype.** Per the reviewer's rule, the closest supported
+declaration that does not claim an integer payload is the repo's own symbolic-token row:
+**f4 + EVENT**, and the tree carries TWO standing precedents for exactly this shape.
+(1) the T030/T031 "TYPE HONESTY" precedent (faculties/global_workspace.py, declare_ports):
+`broadcast_out` carries a string token (the winning content, e.g. 'threat') declared (1,)
+f4 unit "workspace_content" encoding EVENT, with the note that "the manifest's type row
+still cannot carry symbolic structure", the f4 row describes the numeric field only, and the
+EVENT encoding marks the content symbolic. (2) the efferent lane's `action_out`
+(sensorimotor/efferent_boundary.py, declare_ports): "its chosen action token -- symbolic,
+EVENT-encoded per the TYPE HONESTY discipline", declared (1,) f4 unit "action_token" -- a
+STRING carried by the f4+EVENT row this very manifest already uses as its house form for
+symbolic tokens. Exactly why f4+EVENT and not the neighbours: (i) keeping i8 re-claims the
+integer event-tag payload the reviewer struck (DESIGN-E5.md 3.1 said it outright: "the id
+SLOT as an integer event tag"); (ii) writing a "key"/"str" token would ADD a new dtype to
+the manifest vocabulary -- refused this round, recorded as the finding below; (iii) every
+dense/sparse encoding claims a numeric tensor payload. EVENT is the only vocabulary entry
+asserting a discrete/symbolic event rather than a numeric tensor, and f4 is the only in-use
+dtype that does not claim an integer payload. HONEST LIMIT, stated: unlike
+report_channel's report_out (whose f4 describes an `as_vector` numeric projection BUILT BY
+CODE), and unlike broadcast_out's coalition bidding field, the problem-key row has NO
+numeric field at all -- the f4 names nothing and says so. **FINDING (manifest model): a
+string/key dtype is NEEDED.**
+
+**Fix 2 -- reward_in unit ("level01").** da_out is TRULY [0,1]:
+faculties/dopamine_nuclei.py `da_level` rectifies and clips (:126-129, "Dopamine LEVEL in
+[0, 1]... rectified and clipped"), and its T029 declaration already says "the phasic dopamine
+population rate in [0,1]". The SIGN is added by the modulator hop, off the wire: the
+posed-path producer is instruments/g5_readout_cells.py `BrainProducer` (DopamineNuclei
+behind competence_executive.DopamineModulator), whose `to_signed`
+(instruments/g5_readout_cells.py:619-623) is documented as "the single unit conversion (the
+modulator's output is an unsigned learning-rate multiplier; interact's scalar branch needs a
+signed reward)... m is in [-1, +1]", applied in `factor` (:639); the scalar then feeds
+interact's scalar arm (readout/posed_problem.py:666-688). The reviewer's -1.0 arises TWO
+ways: in that producer conversion, and in `SpikingInteractionLearner.interact`'s TEACHING
+branch itself (readout/interaction_learning.py:643-652 in THIS tree; the review cited
+:651-654 -- the same branch, shifted by the module's later line additions), which deposits
+d=-1 directly. The OTHER da_out consumer (plasticity/r_stdp.dopamine_in, T029) signs the same
+way off-wire (d = rate - tonic, in `consume_dopamine`). So: keep level01 on da_out (true of
+the source and of the wire) -- and check_types does NOT allow a different unit on reward_in
+alone: unit equality (:214-215) reds the edge the moment the two ends differ (the new test's
+constructed control proves this red fires). No signed unit exists anywhere in the manifest
+vocabulary and inventing one is refused. THEREFORE, per the reviewer's otherwise-clause:
+level01 stays on BOTH ends, and the MISMATCH -- the declared unit is true of the wire's [0,1]
+payload while the deposit's third factor is signed [-1,+1] -- is disclosed in the port
+comment and here as a **FINDING**, without inventing a unit.
+
+## Phase 4.1 What changed, file by file
+
+- **src/snn_data_lake/engine/brain.py** (declare_ports, ~:7084-7107): `problem_out` dtype
+  i8 -> f4; the "id SLOT as an integer event tag" sentence is REPLACED by the phase-4
+  comment (the string-key evidence with file:line, the no-string-dtype fact, the
+  broadcast_out TYPE HONESTY precedent, and the key-dtype finding). Kind/shape/unit/
+  encoding/delivery_policy and the edge declaration are unchanged.
+- **src/snn_data_lake/growth/growth_stop.py** (declare_ports, ~:452-470): `problem_in`
+  dtype i8 -> f4, with the matching phase-4 comment; moved in the SAME act as the brain's
+  endpoint because check_types compares dtype by equality along the edge. lp_in untouched.
+- **src/snn_data_lake/readout/interaction_learning.py** (declare_ports, ~:2776-2797): NO
+  declaration value changed -- reward_in keeps (1,) f4 "level01" SCALAR_DENSE sum, exactly as
+  the reviewer's conditional requires; the port comment GAINS the phase-4 UNIT disclosure
+  with file:line (da_out [0,1], the to_signed hop, interact's teaching branch, the unit-
+  equality red, and the finding). features_in / grown_drive_in are untouched.
+- **tests/test_fcc_e5_engine_ports.py** (now 263 lines): a PHASE 4 paragraph in the module
+  docstring; a `_port` helper (re-declares a rebuilt port through Port's own to_dict shape);
+  and the two new tests detailed in Phase 4.3. All phase-1/2/3 tests are intact and
+  unmodified.
+- **NOT touched**: tools/wiring_manifest.nir (the orchestrator regenerates it -- Phase 4.2);
+  the atlas and GROWN_NEURON_ANNEX; the five brainstem files; carried_encoder_out
+  (untouched, still the declared-ahead P3 debt named in DESIGN-E5.md 3.3); REPORT.md;
+  DESIGN-E5.md (left as the phase-1 record, the phase-3 precedent -- its section 3.1 "i8"
+  and 3.5 wording are superseded by THIS section, the same way phase 3 superseded its
+  "growth" region label); any schema/model file (NO new dtype was added to the manifest
+  model, per the brief).
+- The 800-line rule: brain.py (~7142), interaction_learning.py (~2908) and growth_stop.py
+  (~836) all already exceeded the limit on the base; the additions are net +8 / +13 / +5
+  lines (measured against the phase-3 head) inside the registrant convention's forced
+  in-place location -- the same disclosed conflict as phases 2.5/3.5, nothing new added to
+  it. All edited comment lines are under 100 columns, double-quoted, no code-format issues
+  argued from the direct reads.
+
+## Phase 4.2 Exact commands for the orchestrator
+
+The lane's test (both new tests included):
+
+```
+PYTHONUTF8=1 PYTHONPATH=src python -m pytest tests/test_fcc_e5_engine_ports.py -v
+```
+
+REQUIRED once, at integration -- regenerate the committed artifact (the repo's
+same-commit rule; until it runs, `manifest_gate --assert` reports DIVERGENCE, the same
+held-visible state as phases 2.5/3.5, because the two dtype edits make the registrant
+rebuild differ from the committed binary):
+
+```
+PYTHONUTF8=1 PYTHONPATH=src python -c "from snn_data_lake.gates.manifest_gate import rebuild_from_registrants; rebuild_from_registrants().commit_artifact()"
+```
+
+The gates that must accompany the regeneration (each was green at phase-3 handoff; the
+census is UNCHANGED by this phase -- no port or edge was added or removed, so the
+(49, 26) premise from Phase 3.5's note still holds after regeneration):
+
+```
+PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.gates.manifest_gate --assert
+PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.gates.manifest_gate --self-check
+PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.engine.wiring_manifest
+PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.brain_atlas
+PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.growth.growth_stop
+PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.readout.interaction_learning
+PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.faculties.dopamine_nuclei
+PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.gates.region_charge_gate --assert
+PYTHONUTF8=1 PYTHONPATH=src python tools/p6_gate.py --assert
+PYTHONUTF8=1 PYTHONPATH=src python run_selfchecks.py
+python -m ruff check .
+python -m ruff format --check src tests tools
+```
+
+Note the two module self-checks that the comments touch (growth_stop, interaction_learning):
+their __main__ arms are unchanged by comment/dtype edits inside declare_ports, and
+declare_ports is not on any self-check path; growth_stop's self-check constructs no
+manifest (its declare_ports imports Port lazily inside the function). The interpreter must
+be the free-threaded build (cp314t), as for every run in this tree.
+
+## Phase 4.3 What each test proves
+
+- **test_problem_ports_do_not_claim_an_integer_payload** (NEW, FIX 1): the registrant
+  rebuild's two posed-problem ports declare encoding EVENT, dtype f4 and unit "problem_id".
+  RED ON THE BASE for the right reason: on the base (ede39e4f) both endpoints declare dtype
+  "i8" -- the exact wrong declaration this phase removes -- and nothing else about the
+  ports changed, so the red is attributable to the dtype claim alone; a HALVED fix (one
+  endpoint reverted) is also caught twice, by this pin and by check_types' dtype-equality
+  red (held by test_rebuilt_manifest_is_check_clean_with_the_six_entries). If a real
+  string/key dtype lands in the manifest model later, the test's own message says to
+  RE-READ the pin, never delete it. What it does NOT show: that the string key is carried
+  correctly at runtime -- declared anatomy only; nothing about charge or liveness (P3).
+- **test_reward_in_names_the_wire_and_the_sign_stays_off_wire** (NEW, FIX 2): four arms.
+  (1) the equality pin: da_out and reward_in both declare unit "level01" and the edge is
+  present in the rebuild -- any re-declaration on either end reds. (2) FACT 1 of the
+  disclosure, on the REAL source: `DopamineNuclei.da_level` saturates at both ends
+  (da_level(+1e6) == 1.0, da_level(-1e6) == 0.0) -- the wire's [0,1] claim is true of the
+  mechanism, so "level01" is not a guess. (3) FACT 2, on the REAL consumer, a reachable
+  input: a scalar feedback of -1.0 through `SpikingInteractionLearner.interact` (the same
+  arm the posed path's `producer.factor` feeds) reaches the R-STDP gate unchanged
+  (learner._last[3] == -1.0) -- the deposit's third factor is signed while level01 cannot
+  be; this arm is what holds the disclosure in place against "fixing" the mismatch by
+  clipping the mechanism instead of declaring it. (4) the CONTROL, not the method: a
+  constructed copy of the two ports with reward_in re-united to a hypothetical "signed01"
+  reds check_types on the edge -- the honest-signed-unit path is CLOSED by the manifest's
+  own check, which is exactly why the disposition is a disclosed finding rather than a
+  re-declaration; the round-trip assert closes the helper itself. GREEN ON THE BASE BY
+  DESIGN, stated plainly: fix 2's defect was an UNDISCLOSED mismatch, not a wrong manifest
+  value -- the value stays "level01" on both ends (the reviewer's conditional), a comment
+  cannot be pytest-pinned, so this test makes the disclosed FACTS mechanical instead, and
+  reds any attempt to bring the mismatch back either as a silent re-declaration (arm 1/4)
+  or as a mechanism edit (arms 2/3). What it does NOT show: that reward_in as a port ever
+  carries a live frame (nothing does -- charge is port_charge_probe's, T022; the posed path
+  routes through the producer's own nucleus), nor anything the five checks could not
+  themselves falsify (checks compare declarations to declarations).
+- **All pre-existing tests in the file are unchanged** and keep proving what phases 1-3
+  recorded: the six connections exist in the registrant rebuild with OUT/IN kinds and
+  policies; the growth_stop control (committed artifact) keeps the lookup honest; the
+  annex-scope red and its control are untouched.
+
+## Phase 4.4 Open questions
+
+1. **The key dtype (manifest-model finding, fix 1).** The honest form of the problem-key row
+   is a string/key dtype (or a numeric projection built by code, the report_channel
+   discipline); landing one is a manifest-model change: it needs an owner decision on the
+   vocabulary (a closed DTYPE set with validation, or a documented convention), a
+   serialization note (the JSON payload carries dtype as a string -- no breakage), and the
+   same re-read of this phase's pin. NOT invented in this round, per the brief.
+2. **The hop visibility (fix 2, the older phase-2 question 3 half).** The signed conversion
+   lives at a hop the manifest cannot name (a faculty-port edge has exactly two endpoints).
+   If the owner ever wants the modulator hop on the anatomy, it would be an explicit
+   producer port (a second dopamine surface, SEMANTICALLY [-1,+1]) with its own dtype/unit --
+   which is precisely what the missing signed-unit vocabulary blocks today; the two
+   findings compound.
+3. **Citation drift on one old line reference.** competence_executive.py's docstring still
+   cites "clipped to [0, 1] at faculties/dopamine_nuclei.py:96" but the clip is now at
+   :126-129 -- one of the stale re-citations that file itself warns about ("re-cited
+   2026-08-12: this session's own +7 line insertion shifted it"). Not fixed here (outside
+   the two reviewer conditions), recorded so nobody re-derives from the stale cite.
+
+## Phase 4.5 Anything not done
+
+- **No command was run**: no test, gate, formatter or self-check (no shell in this lane).
+  Every claim above is argued from direct reads; the orchestrator's runs are the
+  verification. No claim is made that any test passes.
+- **tools/wiring_manifest.nir is NOT regenerated** -- same blocker as phases 2.5/3.5: it is
+  a binary NIR-HDF5 artifact and regeneration requires execution, which the brief reserves
+  to the orchestrator ("the orchestrator regenerates it"). Until the Phase 4.2 command
+  runs, `manifest_gate --assert` reports DIVERGENCE -- the designed held-visible state, the
+  one named gate that cannot pass at handoff. The divergence here is exactly the two dtype
+  values in the problem-port rows.
+- **No value change on reward_in** -- by design, per the reviewer's conditional: check_types
+  allows only unit equality along the edge, so the honest disposition available is the
+  disclosure + finding, and inventing a signed unit was refused. The unit mismatch itself
+  REMAINS (disclosed, at the port comment and here) and is open owner work once a signed
+  unit vocabulary exists.
+- **DESIGN-E5.md left as the phase-1 record** (no edit): its 3.1 "i8" and its 7 "the
+  posed-problem port declares the id slot (i8 EVENT)" are superseded by this phase, the
+  same disposition phase 3 took for the design's "growth" region label.
+- The census/edge set of the manifest is byte-count identical to phase 3 (only two dtype
+  strings changed), so the (38, 20) pin in tests/test_wiring_manifest.py is unaffected by
+  THIS phase in either state; the Phase 3.5 premise note about regenerating remains the
+  orchestrator's act as recorded there.
 
 ---
 
