@@ -197,6 +197,20 @@ def test_the_loop_grows_trace_trained_candidates_through_the_bound_adapter():
         assert len(adapter.segment) == rec.spend_units
 
 
+def test_a_single_candidate_draw_marks_its_one_unit_inhibitory_the_last():
+    """Round 2 (review fix 1): count == 1 draws ONE inhibitory unit, the LAST of one (3.4)."""
+    with _owner() as (brain, _):
+        adapter = _bind(brain)
+        units, evals = adapter.grown_source()(1)
+        assert len(units) == 1
+        # the pre-registered batch shape holds for EVERY count >= 1: a single-unit
+        # batch is its own last unit, so it is the one inhibitory unit (DESIGN-E2b 3.4).
+        # Round 1's `max(1, count - 1)` made this draw all-excitatory; this reds there.
+        assert units[0].sign == -1
+        assert tuple(units[0].w_in) == _trace_row(adapter, 0)
+        assert evals == 20 * len(adapter._texts)  # candidates x items x epochs
+
+
 # ---- piece "retention_select" (RED on base) -------------------------------------------------
 
 
@@ -215,6 +229,33 @@ def test_an_old_tasks_select_read_decides_retention_feasibility():
         assert not adapter.retention_feasible("ii.twin", before=observed + 1)
         assert adapter.retention_feasible("ii.twin", before=observed + 1, f_bound=1)
         assert old.state_dict() == before
+
+
+def test_read_retention_returns_flat_answer_label_pairs():
+    """Round 2 (review fix 4): the select read's DELIBERATE flat (answer, label) shape, pinned."""
+    # Base returned RetentionSets._read's per-episode grouping (one entry per frozen
+    # select episode); pieces 1-3 consume flat pairs. Reds on BASE f93f94f9 at the
+    # shape itself: every select episode of an (ii) problem carries exactly one probe
+    # turn, so each base entry is a length-1 tuple CONTAINING a pair -- the len == 2
+    # assert fails there. DESIGN-E2b.md 4.8 names the change.
+    from snn_data_lake.instruments import taught_problems as tp
+
+    with _owner() as (brain, _):
+        _bind(brain, "ii.twin")
+        adapter = _bind(brain)
+        pairs = adapter.read_retention("ii.twin")
+        assert type(pairs) is tuple and pairs
+        assert all(type(p) is tuple and len(p) == 2 for p in pairs)
+        assert all(isinstance(p[0], str) and isinstance(p[1], str) for p in pairs)
+        # the count equals the frozen validation schedule's probe turns, recomputed
+        # from the Problem record alone -- independent of RetentionSets._read
+        probes = sum(
+            1
+            for episode in tp.PROBLEMS["ii.twin"].episodes(SEED, "validation")
+            for turn in episode
+            if turn.role == "probe"
+        )
+        assert len(pairs) == probes
 
 
 # ---- piece "G6 deciding mask/progress carrier" (RED on base) ---------------------------------
@@ -246,12 +287,82 @@ def test_a_record_builds_the_real_mask_problem_over_the_admitted_population():
         assert problem.n == len(adapter.segment)
         assert problem.cost(full) == expected
         assert problem.cost([0] * problem.n) == 0
+        # Round 2 (review fix 5): the feasibility pair is pinned against an INDEPENDENTLY
+        # COMPUTED value, not a type check. The same full-schedule refit and validation
+        # read are replayed by hand through the owner's DURABLE teach/read route (the
+        # route adapter.attempt drives: a different code path from the carrier's
+        # transient effects, applying the same _effect body), and the raw (answer,
+        # label) pairs are counted by the test -- a fake evaluate cannot agree with it.
+        from snn_data_lake.instruments import taught_problems as tp
+
+        schedule = adapter._engine_binding["schedule"]
+        n_mask = [True] * len(actor.reader.learner.neurons)
+        r_mask = [True] * (0 if actor.port is None else len(actor.port.rows))
+        with brain._r2_lock:
+            state = actor.snapshot()
+            try:
+                for epoch in schedule:
+                    for episode in epoch:
+                        brain.learn_part_d_episode(
+                            adapter.problem.id,
+                            episode,
+                            neuron_mask=n_mask,
+                            return_mask=r_mask,
+                            return_neutered=False,
+                        )
+                reads = tp.read_split(
+                    adapter.problem,
+                    SEED,
+                    "validation",
+                    lambda episode: brain.read_part_d_episode(
+                        adapter.problem.id,
+                        episode,
+                        neuron_mask=n_mask,
+                        return_mask=r_mask,
+                        return_neutered=False,
+                    ),
+                )
+            finally:
+                actor.rollback(state)
+        expected_score = sum(answer == label for answer, label in reads)
         feasible, score = problem.evaluate(full)
-        assert type(feasible) is bool and type(score) in (int, float)
+        assert type(feasible) is bool and type(score) is int
+        assert score == expected_score
+        total = adapter.problem.presentations(SEED, "validation")
+        # feasibility IS the solved predicate over the same refit (no old tasks in this
+        # red's shape): every one of the presentation count's probes answered correctly
+        assert feasible == (expected_score == total)
         assert problem.work_per_tick([0] * problem.n) < problem.work_per_tick(full)
         meter = Meter(problem)
         with pytest.raises(SelectionLeak, match="before the winner"):
             meter.judge(full)
+
+
+def test_judge_judges_only_the_winner_the_search_froze_and_refuses_any_other_mask():
+    """Round 2 (review fix 2): the carrier judges only the winner its search froze."""
+    # Red on the round-1 code: `SolvedMaskProblem.judge(mask)` took no meter (TypeError)
+    # and minted its own, freezing whatever it was handed -- a non-winner mask sailed
+    # through. Every control is a refusal at the guard, BEFORE any engine effect runs.
+    from snn_data_lake.instruments.joint_mask_search import Meter, SelectionLeak, SolvedMaskProblem
+
+    with _owner() as (brain, _):
+        adapter = _bind(brain)
+        ledger, units, rows, ticket = _batch(brain, adapter)
+        adapter.admit(units, rows, ticket)
+        ledger.record_attempt(adapter.problem.id, adapter.attempt(1))
+        problem = SolvedMaskProblem(adapter, ledger.ledger(adapter.problem.id))
+        winner = tuple([1] * problem.n)
+        meter = Meter(problem)
+        with pytest.raises(SelectionLeak, match="frozen to the winner"):
+            problem.judge(winner, meter=meter)  # the search has not frozen ANY winner yet
+        meter.freeze(winner)
+        with pytest.raises(SelectionLeak, match="not the frozen winner"):
+            problem.judge(tuple([0] * problem.n), meter=meter)  # a different mask
+        stranger = Meter(object())
+        stranger.freeze(winner)
+        with pytest.raises(ValueError, match="different problem"):
+            problem.judge(winner, meter=stranger)  # a meter frozen over another problem
+        assert not problem._judged  # a guard refusal is no consumed judgment
 
 
 # ---- piece "retention final read ... until durable consumption exists" (RED on base) --------

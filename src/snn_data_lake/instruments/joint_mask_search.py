@@ -172,6 +172,10 @@ class Meter:
         if self.judged:
             raise SelectionLeak("judge() read twice: the untouched sets are read once")
         self.judged += 1
+        # The deciding carrier strictly routes THIS meter (with the winner its search
+        # froze) through; it must never mint its own or accept another mask (E2c r2).
+        if isinstance(self.p, SolvedMaskProblem):
+            return self.p.judge(tuple(mask), meter=self)
         return self.p.judge(tuple(mask))
 
 
@@ -308,13 +312,23 @@ class SolvedMaskProblem:
             finally:
                 self._closing(owner, actor.rollback)(state)
 
-    def judge(self, mask):
-        """The winner's ONE judgment: the untouched future plus each old task's retention final."""
+    def judge(self, mask, *, meter):
+        """The winner's ONE judgment, routed through the search's own frozen Meter."""
         from snn_data_lake.growth.growth_loop import retention_ok
         from snn_data_lake.instruments import taught_problems as tp
 
+        # `meter` is the meter the search froze (run_instance freezes each arm's winner
+        # into its own Meter before judging); the asked mask must BE that meter's frozen
+        # winner and the meter's problem this problem. Piece 4 keys the durable
+        # consumption record on the same frozen winner (meter.winner).
         if self._judged:
             raise SelectionLeak("judge read twice: the untouched sets are read once")
+        if type(meter) is not Meter or not meter.frozen:
+            raise SelectionLeak("judge needs its search's meter, frozen to the winner")
+        if meter.p is not self:
+            raise ValueError("judge's meter was frozen for a different problem")
+        if tuple(mask) != tuple(meter.winner):
+            raise SelectionLeak("judge was asked about a mask that is not the frozen winner")
         self._judged = True  # a partial judgment cannot become a fresh read (A14)
         bits, _ = self._bits(mask)
         binding, actor = self._engine()
@@ -333,12 +347,12 @@ class SolvedMaskProblem:
                 future_ok = tp.solved(self.adapter.problem, self.adapter.seed, "future", reads)
             finally:
                 self._closing(owner, actor.rollback)(state)
-        meter = Meter(self)
-        meter.freeze(tuple(bits))  # the winner this judgment was asked about
         old_ok = True
         for pid in self._old_tasks():
             # Piece 4 (the durable consumption record) is NOT built: this route still
-            # refuses by name (G9_RETENTION_FINAL_UNRECORDED) until it is.
+            # refuses by name (G9_RETENTION_FINAL_UNRECORDED) until it is; when it is,
+            # the record keys on THE winner the search froze (meter.winner), never a
+            # mask this carrier minted for itself.
             pairs = self.adapter.read_retention(pid, meter=meter)
             after = sum(answer == label for answer, label in pairs)
             old_ok = old_ok and retention_ok(self._baseline(pid), after, 0)
