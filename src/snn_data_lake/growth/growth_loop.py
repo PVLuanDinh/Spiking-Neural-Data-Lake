@@ -570,9 +570,28 @@ class GrowthLoop:
             self.ledger.record_spend(self.problem_id, 0, evals=evals)
 
     def _attempt(self):
+        """One attempt; a solve durably saves (P4d) before the optional sink is told."""
         solved = bool(self.learner.attempt(self.epochs))
         self._mark_run()
         self.ledger.record_attempt(self.problem_id, solved, self.epochs)
+        if solved:
+            # P4d save-on-solve, durable BEFORE the sink is told (a sleep that runs finds its save
+            # row in the lake whatever the optional, default-None scheduler gate does). unit_ids are
+            # IDs ONLY -- the IMMORTAL birth rows carry the weights (P4b: no second store); the fold
+            # supplies the accounting sleep's prune/save decision reads.
+            rec = self.ledger.ledger(self.problem_id)
+            self.ledger.record_sleep_save(
+                {
+                    "problem_id": self.problem_id,
+                    "unit_ids": [
+                        r["unit_id"]
+                        for r in self.ledger.units()
+                        if r["problem_id"] == self.problem_id
+                    ],
+                    "spend_units": rec.spend_units,
+                    "attempts": rec.attempts,
+                }
+            )
         if solved and self.solved_sink is not None:
             self.solved_sink(self.ledger.ledger(self.problem_id))
         return solved
