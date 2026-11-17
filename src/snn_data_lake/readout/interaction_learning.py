@@ -2783,6 +2783,19 @@ def declare_ports(manifest):
     # T029). The consumer declares its subscription and THE edge -- the registrant
     # convention. The modulator hop (competence_executive.DopamineModulator) is disclosed in
     # DESIGN-E5.md section 3.5 and is NOT a manifest hop.
+    # PHASE 4 (reviewer condition) -- THE UNIT, stated with file:line, not smoothed: da_out
+    # is the [0,1] phasic DA level (da_level rectifies and clips,
+    # faculties/dopamine_nuclei.py:126-129), so "level01" is TRUE OF THE WIRE at both ends,
+    # and check_types enforces unit EQUALITY along the edge (engine/wiring_manifest.py:
+    # 202-223) -- a consumer-only "signed" unit reds the edge, and inventing a unit is
+    # refused. OFF the wire, the deposit's third factor is SIGNED: the posed-path producer
+    # converts the modulator's output in BrainProducer.to_signed
+    # (instruments/g5_readout_cells.py:619-623, applied at :639) to [-1,+1], and this
+    # module's own interact TEACHING branch (the method above) deposits -1.0 directly --
+    # values level01 cannot carry. The manifest has no signed unit and no way to name a
+    # hop, so the MISMATCH stays disclosed (here and in LANE-REPORT-E5.md) as a FINDING:
+    # this row names the WIRE's payload; the sign is added beyond the port, off the
+    # manifest.
     manifest.declare_port(
         "interaction_learning",
         Port(

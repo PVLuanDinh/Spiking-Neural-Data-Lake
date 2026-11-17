@@ -7085,15 +7085,23 @@ def declare_ports(manifest):
     # -- the G9 apply source above (bind_part_d_reader / learn_part_d_episode /
     # read_part_d_episode, all keyed by problem_id) is the producer surface this OUT port
     # names. The CONSUMER (growth_stop.declare_ports) declares the edge -- the registrant
-    # convention. The port declares the id SLOT as an integer event tag; the live id is a
-    # string key into taught_problems.PROBLEMS (DESIGN-E5.md section 3.1's disclosure).
+    # convention. PHASE 4 (reviewer condition): the live id is a STRING key into
+    # taught_problems.PROBLEMS (instruments/taught_problems.py:163-172; e.g. "i.3", "c1d"),
+    # and the manifest has NO string or key dtype -- Port validates only encoding and kind,
+    # never dtype (engine/wiring_manifest.py:60, :83), and f4 is the only dtype otherwise
+    # in use. The old row (i8 + EVENT) claimed an INTEGER event-tag payload nothing
+    # carries. The honest declaration in the supported vocabulary is the repo's
+    # symbolic-token row, the broadcast_out TYPE HONESTY precedent (global_workspace's
+    # declare_ports): f4 + EVENT, where EVENT marks the payload symbolic and the f4 names
+    # NO numeric field here (nothing builds one; disclosed). A key dtype is OWED as a
+    # manifest-model finding -- not invented in this round.
     manifest.declare_port(
         "brain",
         Port(
             name="problem_out",
             region="cortex",
             shape=(1,),
-            dtype="i8",
+            dtype="f4",
             unit="problem_id",
             encoding="EVENT",
             kind="OUT",

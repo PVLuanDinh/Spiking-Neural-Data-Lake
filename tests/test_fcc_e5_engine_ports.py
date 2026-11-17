@@ -30,6 +30,18 @@ must STILL fire region_check; the control arm declares the same port shape on th
 grown_feed and must produce no finding, so the red is attributed to the annex's scope, not to
 a broken check.
 
+PHASE 4 (review fixes, boards #13015 reviewer-b / #13019 reviewer): two reviewer conditions
+land as declaration honesty fixes plus ONE TEST PER FIX. (1) the posed-problem ports: every
+live problem_id is a STRING (taught_problems.PROBLEMS, "i.3", "c1d"), so the phase-2 dtype
+"i8" claimed an integer event-tag payload nothing carries; the manifest has no string or key
+dtype, so the honest supported declaration is the repo's symbolic-token row (f4 + EVENT, the
+broadcast_out TYPE HONESTY precedent) and a key dtype is recorded as a model finding.
+(2) reward_in's unit: da_out is truly the [0,1] DA level and the SIGN is added off-wire
+(BrainProducer.to_signed), while check_types allows only unit EQUALITY along an edge -- so
+level01 stays, the signed-consumer mismatch is disclosed as a finding, and no unit is
+invented. Both tests below pin the new declarations; each reds if its old wrong declaration
+comes back.
+
 CONTROL -- test_control_growth_stop_entry_found_by_the_same_lookup (UNCHANGED from phase 1):
 growth_stop's committed T047 subscription is found by the SAME lookup in the COMMITTED
 artifact, so the lookup itself is proven on an entry that IS committed.
@@ -163,3 +175,89 @@ def test_an_unannexed_module_still_fires_region_check():
         "the CONTROL arm reds: the annexed module's label no longer matches -- the annex and "
         "its port declaration have diverged"
     )
+
+
+def _port(port, **overrides):
+    """Re-declare a rebuilt port as a constructed Port (Port's own to_dict round-trip shape)."""
+    d = port.to_dict()
+    d["shape"] = tuple(d["shape"])
+    d.update(overrides)
+    return Port(**d)
+
+
+def test_problem_ports_do_not_claim_an_integer_payload():
+    """FIX 1: the posed-problem ports declare the STRING problem key, not an int event tag.
+
+    Every live problem_id is a string key into taught_problems.PROBLEMS ("i.3", "c1d",
+    instruments/taught_problems.py:163-172), so the phase-2 dtype "i8" claimed an integer
+    event-tag payload nothing carries -- the reviewer condition this fix discharges. Port
+    validates only encoding and kind, never dtype (engine/wiring_manifest.py:60, :83), and
+    no string or key dtype exists; the honest declaration in the supported vocabulary is
+    the repo's symbolic-token row (broadcast_out's TYPE HONESTY precedent): f4 + EVENT.
+    RED ON THE BASE for the right reason: both endpoints still declare the old i8 row, and
+    halving the fix (one endpoint only) reds check_types as a dtype mismatch the existing
+    check-clean test already holds visible."""
+    rebuilt = _rebuilt()
+    for key in (("brain", "problem_out"), ("growth_stop", "problem_in")):
+        port = rebuilt.ports[key]
+        assert port.encoding == "EVENT", (
+            f"{key}: the posed-problem payload is a symbolic token; losing EVENT drops the "
+            "one marker the manifest has for it"
+        )
+        assert port.dtype == "f4", (
+            f"{key}: dtype {port.dtype!r} -- the pose is the STRING taught_problems key; "
+            "i8 re-claims the integer event tag the reviewer struck. If a real key dtype "
+            "lands in the manifest model, RE-READ this pin, never delete it"
+        )
+        assert port.unit == "problem_id"
+
+
+def test_reward_in_names_the_wire_and_the_sign_stays_off_wire():
+    """FIX 2: reward_in's unit stays the WIRE's ([0,1] DA level); the signed factor is off-wire.
+
+    da_out is the [0,1] phasic DA level (da_level rectifies and clips,
+    faculties/dopamine_nuclei.py:126-129) and the -1.0 deposit factor is added beyond the
+    port (BrainProducer.to_signed, instruments/g5_readout_cells.py:619-623); check_types
+    allows only unit EQUALITY along an edge, so level01 is the only unit reward_in may
+    carry while da_out keeps it, and inventing a signed unit is refused. This pin holds
+    the disclosure's facts mechanically so the old silent mismatch cannot come back as
+    EITHER a re-declared unit (reds the equality arm) or a mechanism finally matching the
+    [0,1] claim (reds the deposit arm: a reachable scalar feedback of -1.0 must reach the
+    R-STDP gate unchanged)."""
+    rebuilt = _rebuilt()
+    da_out = rebuilt.ports[("dopamine_nuclei", "da_out")]
+    reward_in = rebuilt.ports[("interaction_learning", "reward_in")]
+    assert da_out.unit == reward_in.unit == "level01", (
+        "the wire's unit must stay level01 at BOTH ends -- any other pair either reds "
+        "check_types (the constructed control below) or re-opens the mismatch silently"
+    )
+    assert ("dopamine_nuclei", "da_out", "interaction_learning", "reward_in") in rebuilt.edges
+
+    from snn_data_lake.faculties.dopamine_nuclei import DopamineNuclei
+
+    nucleus = DopamineNuclei(seed=0)
+    assert nucleus.da_level(1e6) == 1.0 and nucleus.da_level(-1e6) == 0.0, (
+        "da_level must rectify and clip -- a source that could go negative would make the "
+        "declared level01 false of the wire"
+    )
+
+    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+    learner = SpikingInteractionLearner(["a", "b"], n_in=8, seed=0)
+    learner.interact([float(i) for i in range(8)], -1.0)
+    assert learner._last[3] == -1.0, (
+        "the deposit's third factor must stay SIGNED: clipping it to [0,1] would make the "
+        "declared level01 true by editing the mechanism -- the exact disclosure this test "
+        "holds in place instead"
+    )
+
+    fresh = WiringManifest()
+    fresh.declare_port("dopamine_nuclei", _port(da_out))
+    fresh.declare_port("interaction_learning", _port(reward_in, unit="signed01"))
+    fresh.declare_edge("dopamine_nuclei", "da_out", "interaction_learning", "reward_in")
+    unit_reds = [f for f in fresh.check_types() if "unit" in f]
+    assert unit_reds, (
+        "the CONTROL: a consumer-only honest signed unit must red under the manifest's "
+        "own check -- the disclosed finding is the only disposition available"
+    )
+    assert _port(reward_in).unit == "level01", "the unmodified declaration must round-trip"
