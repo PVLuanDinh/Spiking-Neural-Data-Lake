@@ -940,9 +940,7 @@ class CanonicalGrowthAdapter:
                 "restore": closing(actor.rollback),
                 "read_off": lambda episode: self._retention_read(problem_id, episode),
             }
-            read = (
-                sets.read_select(**args) if meter is None else sets.read_final(meter, **args)
-            )
+            read = sets.read_select(**args) if meter is None else sets.read_final(meter, **args)
             # Flat (answer, label) pairs: the A14 verdict consumer (retention_feasible below,
             # and the E2c G6 carrier) counts correct old-task reads; the per-episode grouping
             # of RetentionSets._read carries no verdict, and no existing pin nests it.

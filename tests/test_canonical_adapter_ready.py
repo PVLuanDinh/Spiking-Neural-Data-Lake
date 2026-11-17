@@ -77,9 +77,7 @@ def _bound_adapter(pid="ii.xor"):
             _r2_fault=None,
             brain=types.SimpleNamespace(_ixn=learner),
             _g9_actors={
-                problem.id: types.SimpleNamespace(
-                    factory={"engine_binding": copy.deepcopy(config)}
-                )
+                problem.id: types.SimpleNamespace(factory={"engine_binding": copy.deepcopy(config)})
             },
         ),
         "schedule": (tuple(tuple(episode) for episode in epoch),),

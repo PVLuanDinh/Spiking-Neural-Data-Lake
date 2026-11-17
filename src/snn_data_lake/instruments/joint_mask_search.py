@@ -189,9 +189,8 @@ class SolvedMaskProblem:
     def __init__(self, adapter, record):
         from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
 
-        if (
-            not isinstance(adapter, CanonicalGrowthAdapter)
-            or not hasattr(adapter, "_engine_binding")
+        if not isinstance(adapter, CanonicalGrowthAdapter) or not hasattr(
+            adapter, "_engine_binding"
         ):
             raise ValueError("the mask carrier needs a bound canonical adapter")
         if getattr(record, "problem_id", None) != adapter.problem.id:
@@ -228,7 +227,9 @@ class SolvedMaskProblem:
 
     def _masked(self, actor, bits):
         """Silence masked units in place: the active flag is grown_code's physical skip (C25)."""
-        actor.units = tuple(u if b else u.silenced() for u, b in zip(actor.units, bits, strict=True))
+        actor.units = tuple(
+            u if b else u.silenced() for u, b in zip(actor.units, bits, strict=True)
+        )
 
     def _closing(self, owner, fn):
         """A restore failure closes the same R2 latch and propagates (the A14 discipline)."""
