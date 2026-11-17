@@ -1,0 +1,285 @@
+"""LANE E2b (gap-analysis 2.3 item 2, the honest phase 2): one red per readiness piece.
+
+The orchestrator's finding is binding: e2-round1-src.patch relaxes require_ready and
+BREAKS the two restart tests that pin readiness() to the four pieces that are still
+UNBUILT (tests/test_g9_growth_adapter.py:158-165, and the restart child at :122-124).
+Relaxing the gate would declare readiness for capabilities that do not exist
+(docs/POLICIES.md P3/P8), so phase 2 BUILDS the four pieces; DESIGN-E2b.md (worktree
+root) is that build design, and this file pins each piece with a red that fails on the
+base BECAUSE THE CAPABILITY IS ABSENT at its own API -- an AttributeError, an
+ImportError, or the piece's own named refusal -- never because a gate was relaxed.
+The round-1 patch creates none of the four capabilities, so it cannot make these
+reds green; a stub cannot either, because every red carries its own control polarity
+(both feasibility directions, an independently computed cost, a durable lake change).
+
+Dependency order (DESIGN-E2b.md section 2): the grown-source binding feeds the loop;
+the select-read verdict feeds the carrier; the carrier freezes the winner whose
+identity keys the durable final-read record.
+
+What this file does NOT show: that anything here passes (this lane cannot run tests);
+that readiness()'s four-name tuple is amended (that belongs to the build commit, with
+the two restart tests' pins updated in the same change); or that G6's frozen campaign
+(seeds 12111-12118, A3's decide_b) ever runs -- that is G6's P4 and an owner decision.
+"""
+
+import gc
+from contextlib import contextmanager
+from pathlib import Path
+
+import pytest
+
+from snn_data_lake.growth import growth_loop
+
+SEED = 9900
+
+
+@contextmanager
+def _owner():
+    """A real Brain in a throwaway home (mirrors tests/test_g9_growth_adapter.py)."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home() as private:
+        brain = make_brain(seed=SEED, persist=True)
+        try:
+            assert brain._r2_fault is None
+            yield brain, private
+        finally:
+            if not getattr(brain, "_r2_draft_closed", False):
+                brain.close()
+            del brain
+            gc.collect()
+
+
+def _factory(brain, pid):
+    """The born-population factory shape the engine tests bind (from the g9 suite)."""
+    return {
+        "problem_id": pid,
+        "labels": list(brain.brain._ixn.responses),
+        "seed": SEED,
+        "arm": "RSTDP_BRAIN",
+        "population_origin": "born",
+        "units": [],
+        "birth_rows": [],
+        "w_feed": [[] for _ in range(256)],
+        "t_post_g": 15.0,
+        "source_signs": {label: 1 for label in brain.brain._ixn.responses},
+        "attachments": [],
+        "out_eligible": [],
+    }
+
+
+def _bind(brain, pid="ii.xor", factory=None, projections=None, *, epochs=3, population=1):
+    """The bound adapter, a schedule long enough for the loop, projections for every id."""
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
+    from snn_data_lake.instruments.taught_problems import PROBLEMS
+
+    problem = PROBLEMS[pid]
+    schedule = tuple(
+        tuple(tuple(episode) for episode in epoch) for epoch in problem.teach_epochs(SEED, epochs)
+    )
+    if projections is None:
+        projections = {
+            str(i): {
+                "feed": [0.0] * 256,
+                "return": [
+                    {"source": label, "sign": 1, "weight": 0.2, "delay": 0}
+                    for label in brain.brain._ixn.responses
+                ],
+            }
+            for i in range(population)
+        }
+    return CanonicalGrowthAdapter.for_brain(
+        brain,
+        problem,
+        factory=_factory(brain, pid) if factory is None else factory,
+        teach_schedule=schedule,
+        projections=projections,
+    )
+
+
+def _batch(brain, adapter, *, birth=True):
+    """One durable-born unit-0 batch through the real ledger (mirrors the g9 suite)."""
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
+    from snn_data_lake.substrate import home
+
+    ledger = Ledger(home.knowledge_path(), BudgetValues(52, None))
+    pid = adapter.problem.id
+    ledger.open_problem(pid, adapter.problem.n_teach_codes(SEED))
+    unit = GrownUnit(0, (0.1,) * 52, 0.5, 12, 1, (0.0,) * len(brain.brain._ixn.responses))
+    admission = make_admission(
+        site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=SEED
+    )
+    rows, ticket = admission(
+        (unit,),
+        pid,
+        ledger.next_batch_id(),
+        resolve_problem=lambda p: p == pid,
+        known_unit=ledger.known_unit,
+    )
+    if birth:
+        ledger.record_units((unit,), rows, pid, ledger.next_batch_id())
+        ledger.record_spend(pid, 1, 3)
+    return ledger, (unit,), rows, ticket
+
+
+def _frozen_items(adapter):
+    """The trace rule's items from the adapter's frozen construction pairs (2.5's shape)."""
+    from snn_data_lake.readout.interaction_learning import text_features
+
+    learner = adapter.learner
+    items = []
+    for text, label in zip(adapter._texts, adapter._labels, strict=True):
+        ranks = tuple(learner.encode(text_features(text, learner.n_in)))
+        drives = [learner._drive(n, list(ranks)) for n in learner.neurons]
+        onehot = [1.0 if c == label else 0.0 for c in learner.responses]
+        items.append((ranks, onehot, growth_loop.label_probabilities(drives)))
+    return items
+
+
+def _trace_row(adapter, index):
+    """The pre-registered candidate row: trace_train on the frozen items (DESIGN-E2b 3.4)."""
+    return growth_loop.trace_train(
+        [0.1] * adapter.learner.n_in,
+        1.0,
+        12,
+        8.0,
+        _frozen_items(adapter),
+        0.05,
+        20,
+        seed=adapter.seed + index,
+    )
+
+
+# ---- piece "actual grown-source/admission binding" (RED on base) ----------------------------
+
+
+def test_the_loop_grows_trace_trained_candidates_through_the_bound_adapter():
+    """Red on base: the grown-source binding does not exist (AttributeError: grown_source)."""
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
+    from snn_data_lake.substrate import home
+
+    with _owner() as (brain, _):
+        adapter = _bind(brain, epochs=8, population=45)
+        units, evals = adapter.grown_source()(2)
+        assert len(units) == 2 and evals > 0
+        assert tuple(units[0].w_in) == _trace_row(adapter, 0)
+        assert tuple(units[1].w_in) == _trace_row(adapter, 1)
+        assert units[0].w_in != units[1].w_in and units[0].w_in != (0.1,) * 52
+        assert [u.sign for u in units] == [1, -1]
+        ledger = Ledger(home.knowledge_path(), BudgetValues(52, None))
+        loop = growth_loop.GrowthLoop(
+            adapter,
+            adapter.problem.id,
+            ledger,
+            adapter.grown_source(),
+            9,
+            # diagnosis=False: the chat learner's certificate is orthogonal to the engine
+            # path (actor teaching never touches it), and a fresh learner's kind is not
+            # readable without running; the loop then grows until the budget pauses.
+            diagnosis=False,
+            epochs=1,
+            n_codes=adapter.problem.n_teach_codes(SEED),
+            admission=make_admission(
+                site=(0.5 / 14, 1.5 / 4),
+                centre_um=(0.0, 0.0),
+                density_per_mm2=2.7e4,
+                seed=SEED,
+            ),
+            resolve_problem=lambda p: p == adapter.problem.id,
+        )
+        rec = loop.run()
+        assert rec.state in ("SOLVED", "UNSOLVED")
+        assert 9 <= rec.spend_units <= rec.budget
+        born = [r for r in ledger.units() if r["problem_id"] == adapter.problem.id]
+        assert len(born) == rec.spend_units
+        assert len(adapter.segment) == rec.spend_units
+
+
+# ---- piece "retention_select" (RED on base) -------------------------------------------------
+
+
+def test_an_old_tasks_select_read_decides_retention_feasibility():
+    """Red on base: the select-read verdict does not exist (AttributeError: retention_feasible)."""
+    with _owner() as (brain, _):
+        old_adapter = _bind(brain, "ii.twin")
+        _, units, rows, ticket = _batch(brain, old_adapter)
+        old_adapter.admit(units, rows, ticket)
+        old_adapter.attempt(1)
+        adapter = _bind(brain)
+        old = brain._g9_actors["ii.twin"]
+        before = old.state_dict()
+        observed = sum(answer == label for answer, label in adapter.read_retention("ii.twin"))
+        assert adapter.retention_feasible("ii.twin", before=observed)
+        assert not adapter.retention_feasible("ii.twin", before=observed + 1)
+        assert adapter.retention_feasible("ii.twin", before=observed + 1, f_bound=1)
+        assert old.state_dict() == before
+
+
+# ---- piece "G6 deciding mask/progress carrier" (RED on base) ---------------------------------
+
+
+def test_a_record_builds_the_real_mask_problem_over_the_admitted_population():
+    """Red on base: the G6 deciding carrier does not exist (ImportError: SolvedMaskProblem)."""
+    from snn_data_lake.instruments.joint_mask_search import (
+        Meter,
+        SelectionLeak,
+        SolvedMaskProblem,
+    )
+
+    with _owner() as (brain, _):
+        adapter = _bind(brain)
+        ledger, units, rows, ticket = _batch(brain, adapter)
+        adapter.admit(units, rows, ticket)
+        # the record is whatever the real writer produced (SOLVED or still OPEN with the
+        # attempt row): the carrier takes it as provenance and re-derives solved itself.
+        ledger.record_attempt(adapter.problem.id, adapter.attempt(1))
+        record = ledger.ledger(adapter.problem.id)
+        problem = SolvedMaskProblem(adapter, record)
+        full = [1] * problem.n
+        actor = brain._g9_actors[adapter.problem.id]
+        expected = len(adapter.segment)
+        expected += sum(len(u.w_in) + len(u.out) for u in adapter.segment)
+        expected += sum(len(row) for row in actor.feed)
+        expected += len(actor.port.rows)
+        assert problem.n == len(adapter.segment)
+        assert problem.cost(full) == expected
+        assert problem.cost([0] * problem.n) == 0
+        feasible, score = problem.evaluate(full)
+        assert type(feasible) is bool and type(score) in (int, float)
+        assert problem.work_per_tick([0] * problem.n) < problem.work_per_tick(full)
+        meter = Meter(problem)
+        with pytest.raises(SelectionLeak, match="before the winner"):
+            meter.judge(full)
+
+
+# ---- piece "retention final read ... until durable consumption exists" (RED on base) --------
+
+
+def test_the_final_judgment_consumes_once_and_the_durable_record_refuses_every_later_read():
+    """Red on base: the final read still raises G9_RETENTION_FINAL_UNRECORDED (no record)."""
+    from snn_data_lake.growth.growth_loop import LedgerError
+    from snn_data_lake.instruments.joint_mask_search import Meter, SelectionLeak
+    from snn_data_lake.substrate import home
+
+    with _owner() as (brain, _):
+        _bind(brain, "ii.twin")
+        adapter = _bind(brain)
+        meter = Meter(object())
+        meter.freeze((True,))
+        lake = Path(home.knowledge_path()).read_bytes()
+        first = adapter.read_retention("ii.twin", meter=meter)
+        assert first
+        assert Path(home.knowledge_path()).read_bytes() != lake
+        with pytest.raises(LedgerError, match="G9_RETENTION_FINAL"):
+            adapter.read_retention("ii.twin", meter=meter)
+        rebound = _bind(brain, factory=brain._g9_actors["ii.xor"].factory)
+        fresh = Meter(object())
+        fresh.freeze((True,))
+        with pytest.raises(LedgerError, match="G9_RETENTION_FINAL"):
+            # a fresh adapter's in-memory flag cannot refuse this: ONLY the record can
+            rebound.read_retention("ii.twin", meter=fresh)
+        assert rebound.read_retention("ii.twin")
+        with pytest.raises(SelectionLeak, match="before the winner"):
+            rebound.read_retention("ii.twin", meter=Meter(object()))

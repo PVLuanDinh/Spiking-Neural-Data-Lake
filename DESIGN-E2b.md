@@ -1,0 +1,452 @@
+# LANE E2b -- BUILDING the four readiness pieces (DESIGN, the honest phase 2)
+
+Worktree `fcc-e2-1116`, base origin/main f93f94f9. Design round: `src/` is untouched;
+this document plus `tests/test_fcc_e2b_pieces.py` are the deliverables. It supersedes
+`DESIGN-E2.md` (phase 1), whose verdict -- relax `require_ready` -- is REJECTED.
+
+## 0. The binding finding, and what "honest phase 2" means
+
+The orchestrator ran `e2-round1-src.patch`: it makes the phase-1 reds pass by making
+`CanonicalGrowthAdapter.require_ready` stop raising, but it BREAKS two tests that pass
+on base:
+
+- `tests/test_g9_growth_adapter.py::test_actual_adapter_admits_only_after_durable_birth_and_survives_restart`
+  (lines 158-165): pins `adapter.readiness()` to the four-name tuple and
+  `adapter.require_ready()` to raising with "G6 deciding mask/progress carrier" in the
+  message; the restart child (lines 122-124) pins the same tuple in a fresh process.
+- `tests/test_g9_growth_adapter.py::test_attempt_uses_actual_writer_and_resumes_schedule_in_fresh_process`
+  (lines 184-204): the same readiness pin at the head of the attempt/resume scenario.
+
+Those pins are TRUE statements about the base: the four named pieces do not exist.
+Relaxing the gate would declare readiness for capabilities that are not there
+(`docs/POLICIES.md` P3 no-dormancy, P8 invention burden: a green that over-reads).
+So phase 2 is the opposite move: BUILD the four pieces, and only then let `readiness()`
+say `()` -- because it has become true. The two restart tests' pins are amended in the
+SAME commit as the capabilities, with `tests/test_fcc_e2b_pieces.py` (one red per piece,
+each failing on base because the capability itself is absent) as the evidence that `()`
+is earned. The round-1 patch cannot make those reds green: it creates none of the four
+capabilities.
+
+## 1. Where the four names live (the contract being truthed)
+
+- `src/snn_data_lake/growth/growth_loop.py:921-945` -- `readiness()`. The bound branch
+  (937-942) hardcodes the four names; the unbound branch returns `_MISSING` (636-641);
+  the beta rule (930, 943-944) is separate and stays.
+- `growth_loop.py:947-949` -- `require_ready()` raises `G9_A_UNREADY` unconditionally.
+- `growth_loop.py:465-466` -- `GrowthLoop.__init__` calls `require_ready` on a canonical
+  adapter (the loop gate); `growth_loop.py:797-809` `_require_engine` revalidates the
+  binding (owner identity, latch, sha256, actor factory) on every read.
+- Pins on base: `tests/test_g9_growth_adapter.py:158-165` and `:122-124` (the four-tuple,
+  bound); `tests/test_growth_loop.py:866-900` `_canonical_missing()` and `:1084-1125`
+  (the unbound `_MISSING` list and its refusals). The UNBOUND list is a different, also
+  true statement (an unbound adapter lacks even the ports) and is NOT amended here.
+
+The four names, with their definitions' homes:
+
+1. `retention_select`
+2. `actual grown-source/admission binding`
+3. `G6 deciding mask/progress carrier`
+4. `retention final read (G9_RETENTION_FINAL_UNRECORDED) until durable consumption exists`
+
+## 2. Dependency order
+
+Build order 2 -> 1 -> 3 -> 4 (names above), then the readiness amendment (section 7):
+
+- **Piece 2 (grown-source/admission binding) first**: nothing deciding can run until
+  the loop can grow through the adapter at all -- the loop produces the solved record
+  every later piece consumes, and its gate opens only at the end anyway.
+- **Piece 1 (retention_select) second**: the select read exists mechanically; the
+  missing half is the verdict (`retention_ok`) that the carrier's evaluate consumes.
+- **Piece 3 (the G6 carrier) third**: it consumes pieces 2 and 1 (a solved record, real
+  feasibility) and produces the frozen winner whose digest keys piece 4's record.
+- **Piece 4 (durable final read) last**: it is keyed to piece 3's frozen winner and is
+  refused today at its own site (`growth_loop.py:842-854`).
+
+## 3. Piece 2 of the build -- "actual grown-source/admission binding"
+
+### 3.1 What it must do (spec and ticket evidence)
+
+- G3 pre-registration `specs/022-unified-brain-arc/evidence/g3-growth-loop.md` 2.5: THE
+  TRACE-TRAINED CANDIDATE SOURCE -- one capacity candidate's input row trained on the
+  multiclass residual with an eligibility trace and a FIXED RANDOM feedback vector,
+  never a transposed forward weight (2.9 C7). Implemented at
+  `growth_loop.py:367-399` (`trace_train`) with `label_probabilities` at 402-406.
+- 2.6: the loop grows in column-sized batches through the one source; write-ahead
+  births; the ticket consumed by the single append (`grown_code.admit_rows`,
+  `growth/grown_code.py:210-228`).
+- `specs/022-unified-brain-arc/tasks.md` T111 [G3] (line 250): the grow-attempt loop,
+  growth in column-sized batches, each neuron carrying G7's label. T117 [G9] (line
+  257): "attempt; grow and feed (T111)" -- the engine end to end.
+
+### 3.2 What exists already (P2: reuse first)
+
+- `trace_train` is BUILT and pinned: deterministic per seed, moves the row, zero
+  learning rate leaves it fixed (`tests/test_growth_loop.py:822-834`), and the transport
+  gate finds no weight transport in the module (`:846-849`; the transposed-readout red
+  at `:852-863`).
+- The admission half is BUILT: `adapter.admit` (`growth_loop.py:956-1004`) requires
+  durable births (`G9_DURABLE_BIRTH_REQUIRED`, 973-977) and source-owned projection
+  columns (`G9_PROJECTION_REQUIRED`, 986-987), installs through
+  `owner._g9_apply_source` (`engine/brain.py:5612-5714`), and is pinned end to end by
+  `tests/test_g9_growth_adapter.py:150-181` (admit refuses without durable birth;
+  restart restores the actor byte-equal).
+- The loop's mechanics are BUILT and pinned against a scripted learner
+  (`tests/test_growth_loop.py`): `_grow` (growth_loop.py:496-558, write-ahead births at
+  529, spend before admit at 537, the segment check at 549-557), `_attempt` (572-578,
+  the solved_sink emit at 576-577), `run` (580-626, the budget pause).
+
+### 3.3 What is missing
+
+No source is bound to the adapter's frozen construction items, so the loop has never
+run with the canonical adapter: nothing draws trace-trained candidates from
+`adapter._texts`/`adapter._labels` (frozen at `__init__`, growth_loop.py:672-687), and
+`readiness()` names the piece because the loop-level binding
+(draw -> G7 admission -> `adapter.admit` -> durable install -> `attempt` resumes the
+schedule) has never executed. The loop's fuel does not exist as an engine capability.
+
+### 3.4 Smallest real implementation
+
+One method on `CanonicalGrowthAdapter` (growth_loop.py; the class spans 629-1044):
+
+```
+def grown_source(self):
+    """A fresh independent draw of trace-trained candidates from the frozen items."""
+    # items frozen NOW from adapter._texts/_labels and adapter.learner's current
+    # drives (the 2.5 item shape: (ranks, onehot, label_probabilities(drives)));
+    # per-candidate seed = self.seed + index (SEED_BLOCK 9000-10000,
+    # growth_loop.py:410; refuse a draw that would leave the block, mirroring the
+    # batch-seed block test);
+    # frozen parameters = the tested trace_train calls (tests/test_growth_loop.py:824):
+    # w0=(0.1,)*learner.n_in, threshold=1.0, window=12, tau=8.0, eta=0.05, epochs=20;
+    # unit ids: per-source counter from 0; out=(0.0,)*len(responses) (sign-safe,
+    # both signs);
+    # batch shape: exactly one inhibitory unit, the LAST (the loop's pre-registered
+    # shape, tests/test_growth_loop.py:676-677);
+    # returns (units, evaluations), evaluations = epochs * len(items) * n -- the
+    # matched-search-budget currency the loop already journals (growth_loop.py:505-507).
+```
+
+Each `grown_source()` call returns an INDEPENDENT draw (fresh counter); the loop is the
+only journaling consumer in this slice, and a colliding second journaling source is
+refused by the ledger's `known_unit` (named, honest). Changing any frozen parameter is
+a pre-registration change and must change the red in the same commit.
+
+### 3.5 Existing tests
+
+- `tests/test_canonical_adapter_ready.py::test_the_growth_loop_accepts_a_fully_bound_canonical_adapter`
+  (98-110) turns green when the gate opens -- but it does NOT discriminate the fake
+  (the round-1 patch also turns it green). The discriminator is the new red below.
+- `tests/test_g9_growth_adapter.py:150-181, 184-204` keep their admit/attempt/restart
+  pins unchanged (they pass on base and test the admission half, which is built).
+
+### 3.6 New red (a fake cannot pass)
+
+`tests/test_fcc_e2b_pieces.py::test_the_loop_grows_trace_trained_candidates_through_the_bound_adapter`
+-- fails on base with `AttributeError` at `adapter.grown_source()` (the capability's own
+API does not exist), then pins: the drawn rows EQUAL an independent `trace_train`
+computation on the adapter's frozen items (a placeholder or random source fails); the
+one-inhibitory batch shape; and the loop run -- durable births == charged spend ==
+`adapter.segment` (a gate relaxation alone leaves nothing to run, and a stub source
+produces rows the provenance check refuses). Controls: `9 <= rec.spend_units <=
+rec.budget` (the budget pause still binds the real source) and the terminal state is
+SOLVED or UNSOLVED, never a crash. The loop is constructed with `diagnosis=False` and
+`epochs=1`: the chat learner's certificate is orthogonal to the engine path (actor
+teaching never touches the chat learner, so its kind is neither readable without
+running nor relevant to growth provenance), and with the certificate off the loop is
+deterministic -- it grows whole batches until the budget pauses (45 of 52) or an
+attempt solves, whichever comes first, and both terminals are asserted.
+
+### 3.7 Owner decisions / frozen pre-registrations
+
+None new: 2.5/C7 pre-registered the rule; the parameters above are the already-tested
+`trace_train` calls. The choice of WHICH learner's drives freeze the items (the bound
+chat learner, `adapter.learner`, the same learner the certificate diagnoses) is a
+design call consistent with the adapter's existing binding, disclosed here for the
+panel.
+
+## 4. Piece 1 of the build -- "retention_select"
+
+### 4.1 What it must do (spec evidence)
+
+- G6 A14 (`specs/022-unified-brain-arc/evidence/g6-sleep-durable-memory.md:679-690`):
+  for every old task the retention bound reads, `retention_select` is frozen before any
+  search and is "read by `retention_ok` inside the search to reject masks". C26: a
+  planted search that reads `retention_final` or `future` during selection must red.
+- G3 2.6: `growth_loop.retention_ok` is the planned name (fixed at P3); it is C11's
+  factual check, `growth_loop.py:101-103`: `(before - after) <= f_bound`, learning OFF.
+- T114 [G6] (tasks.md line 254): the mask search's feasibility is the solved predicate
+  plus old-task retention.
+
+### 4.2 What exists already
+
+- `RetentionSets.for_problem` freezes validation->select, future->final
+  (`instruments/joint_mask_search.py:98-103`); `read_select` (128-129) with the
+  snapshot/restore/reset boundary (111-126).
+- The Brain-bound select read is BUILT: `adapter.read_retention(problem_id)`
+  (growth_loop.py:855-879) reads real old-task actors learning-OFF
+  (`_retention_read`, 811-837), R2-latch-closed on restore failure, no lake writes;
+  pinned by `tests/test_g9_growth_adapter.py:206-244` (state restored byte-equal, no
+  lake bytes, early/repeat final refused).
+- `bind_engine` freezes the sets per OLD task at bind (growth_loop.py:776-781).
+
+### 4.3 What is missing
+
+The CONSUMPTION: nothing turns a select read into a `retention_ok` verdict that can
+reject anything. `read_retention` returns raw (answer, label) pairs; no caller counts
+the correct answers, applies the factual bound, or refuses a mask/batch on it. The
+name in readiness is true: the select half of A14 exists as a read, not as a decision.
+
+### 4.4 Smallest real implementation
+
+One method on the adapter (~10 lines), reusing both existing halves (P2: no new read
+path, no new writer, no second recording mechanism):
+
+```
+def retention_feasible(self, problem_id, *, before, f_bound=0):
+    """A14/C11: the old task's select read consumed as a retention_ok verdict."""
+    after = sum(answer == label for answer, label in self.read_retention(problem_id))
+    return retention_ok(before, after, f_bound)
+```
+
+`before` is supplied by the CALLER (the carrier, piece 3, reads it from the old task's
+own record) -- the adapter does not invent a durable baseline store in this slice.
+
+### 4.5 Existing tests
+
+None turns green only when this piece exists: the select-read mechanics are already
+pinned green (`tests/test_g9_growth_adapter.py:206-244`), and the readiness pin
+(`:158-163`) asserts its absence from the ready list. The new red below is the piece's
+first green-when-built evidence.
+
+### 4.6 New red (a fake cannot pass)
+
+`tests/test_fcc_e2b_pieces.py::test_an_old_tasks_select_read_decides_retention_feasibility`
+-- fails on base with `AttributeError` at `adapter.retention_feasible(...)`, then pins
+BOTH polarities over a real old task: `before=observed` is feasible (control: an old
+task that retains everything it reads does not reject), `before=observed + 1` with
+`f_bound=0` is NOT (a lost old-task read rejects), and `f_bound=1` forgives exactly
+it. A constant-True stub fails the rejection; a constant-False stub fails the control;
+a stub that never reads cannot match `observed` (computed independently from the raw
+`read_retention` pairs). Control: the old actor's state is byte-equal after the
+verdicts.
+
+### 4.7 Owner decisions / frozen pre-registrations
+
+None new: A14/C11 are frozen and this consumes them exactly. The `before` provenance
+(the old task's recorded correct count at its own solve) is the carrier's duty (5.4),
+disclosed as an open seam: until the carrier records it, callers pass the factual
+reading they hold.
+
+## 5. Piece 3 of the build -- "G6 deciding mask/progress carrier"
+
+### 5.1 What it must do (spec and ticket evidence)
+
+- `instruments/joint_mask_search.py:9-18` (the frozen contract): a mask problem
+  exposes `n` mask elements and four reads -- `cost` (the masked network's parameter
+  count), `evaluate` (refit on teach, the solved predicate and `retention_select` on
+  validation; one call = one evaluation, A13), `judge` (the untouched `future` and
+  `retention_final`, once, only after freeze, C26), `work_per_tick` -- and "the
+  deciding run supplies a problem built from G3's solved ProblemRecord (waits: 2.10)".
+- G6 2.5: the solve-trigger subscribes to `GrowthLoop(solved_sink=...)` -- the loop's
+  hook is BUILT (`growth_loop.py:478-480`, emit at 576-577; pinned at
+  `tests/test_growth_loop.py:164-170`).
+- T114 [G6] (tasks.md line 254): "a solve-triggered sleep arm, the solve requesting
+  sleep from the one scheduler; the mask ranges over the solved problem's neurons and
+  their feed, readout and return synapses, the solved predicate a hard constraint".
+- T117 [G9] (tasks.md line 257): "sleep, prune and save (T114)" inside the engine arc.
+
+### 5.2 What exists already
+
+The entire fixture-grade search: the arms at equal budget B, `decide_b` (A3), the
+Meter and RetentionSets guards, `mask_digest` (the one function, R2 imports it), the
+CoverFixture; the lake writer for G6's kinds (`Ledger.record_event` /
+`record_sleep_save`, growth_loop.py:345-356, pinned at
+`tests/test_growth_loop.py:782-800`); the adapter's select read (piece 1); the actor's
+real masks (`neuron_mask`/`return_mask` through `_g9_apply_source`,
+`engine/brain.py:5722-5750`); the return port's G6-facing eligibility
+(`grown_code.py:562-573`).
+
+### 5.3 What is missing
+
+The carrier: nothing builds a mask problem from a solved record over the REAL
+admitted population; nothing subscribes to `solved_sink`; the search has never run on
+real tissue (the module docstring says so: "This module builds NO brain and touches no
+lake"). This is the piece the adapter's own docstring names
+(growth_loop.py:632-634: "The deciding loop remains closed until the independent G6
+mask/progress consumer is built").
+
+### 5.4 Smallest real implementation
+
+`SolvedMaskProblem(adapter, record)` in `instruments/joint_mask_search.py` (the
+contract's home; 588 lines today, the class adds ~110 -> ~700, under the 800-line
+rule):
+
+- `n = len(adapter.segment)` -- the mask elements are the grown units (T114's range;
+  their feed columns, out rows and return rows are masked with them).
+- `cost(mask)` = the maskable surface only: per active unit
+  `1 + len(w_in) + len(out) + its feed column + its return rows`. The reader/pool are
+  the unmasked front-end (disclosed; the fixture contract's "active synapses of the
+  masked network" is read as the maskable synapses).
+- `evaluate(mask)`: restore the construction snapshot; teach the frozen schedule
+  through `owner.learn_part_d_episode` with the unit-derived
+  `neuron_mask`/`return_mask`; read validation through `owner.read_part_d_episode` +
+  `tp.solved`; retention through `adapter.retention_feasible(old_pid, before=...)` per
+  old task (piece 1); return `(solved_and_retention, validation_score)`. ONE call =
+  ONE evaluation (A13).
+- `judge(mask)`: the untouched `future` read and `retention_final` through the adapter
+  (piece 4's durable path); once, on the frozen winner (A14/C26 -- the Meter and
+  RetentionSets guards already enforce this; the carrier must route through them).
+- `work_per_tick(mask)`: the executed-work counter (A11): the per-tick count of
+  unit/synapse operations the masked network actually performs, masked units SKIPPED
+  (C25's "skips pruned units reads W_live < W_neutered").
+- The record is provenance (which problem/population); the search's feasibility
+  re-derives solved itself (T114: "the solved predicate a hard constraint") -- a
+  record claiming SOLVED is never trusted unchecked.
+- The solve trigger: the carrier is handed to `GrowthLoop(solved_sink=...)` (the
+  existing hook); the carrier asks the one scheduler for sleep. THE SCHEDULER (sleep
+  timing/pressure, A7) and the CAMPAIGN (arms at budget, `decide_b`, seeds 12111-12118)
+  are G6's P4 -- NOT this slice.
+
+### 5.5 Existing tests
+
+None: the breaking tests pin this piece's absence (`:158-165` names it in the required
+refusal message). The new red below is its first evidence.
+
+### 5.6 New red (a fake cannot pass)
+
+`tests/test_fcc_e2b_pieces.py::test_a_record_builds_the_real_mask_problem_over_the_admitted_population`
+-- fails on base with `ImportError` at the class import (inside the test function, so
+the module still collects), then pins the contract over REAL tissue: `n` equals the
+admitted segment; `cost` equals an INDEPENDENT count from the actor's public surfaces
+(`adapter.segment`, `actor.feed`, `actor.port.rows` -- control: not self-reported) and
+`cost(all-off) == 0`; `evaluate` returns the feasibility pair; `work_per_tick` drops
+when the last unit is masked (A11/C25: the carrier must actually skip masked work);
+and the C26 guard through a real `Meter`: `judge` before freeze raises `SelectionLeak`.
+
+### 5.7 Owner decisions / frozen pre-registrations (a finding, not a failure)
+
+- FROZEN and governing: A3 (`decide_b`), A12 (transactional apply), A13 (budget), A14
+  (sets), C26, the confirmatory seeds 12111-12118 (A5). The carrier must not invent
+  arms or rules (P2: `run_instance` and the arms are reused as-is).
+- OWNER DECISION: when G6's P4 campaign runs. The engine slice ships the carrier and
+  the trigger seam; the campaign is G6's, and 2.10's wait (b) also names G5's
+  readout/return synapses -- T113 [G5] is OPEN (tasks.md line 253). The return port
+  exists (`grown_code.py:236-573`), so the carrier masks what exists; G5's variants
+  are not owed here.
+
+## 6. Piece 4 of the build -- "retention final read (G9_RETENTION_FINAL_UNRECORDED) until durable consumption exists"
+
+### 6.1 What it must do (spec evidence)
+
+- G3 amendment A2 (2026-10-15): "a final read with a meter raises
+  G9_RETENTION_FINAL_UNRECORDED until durable consumption exists. Selection is not
+  untouched final judgement." A5 C11: "the real once-only final reader remain owed
+  before a retention verdict".
+- G6 A14 (g6-sleep-durable-memory.md:682-683): `retention_final` is "read ONCE, on
+  the frozen winner"; A3 step 2 (ii) makes passing it an eligibility condition.
+- The debt's own statement, `growth_loop.py:847-850`: "The consumed-once flag lives
+  only in this adapter's RetentionSets, which a rebind or restart recreates; no
+  durable record of consumption (keyed to the frozen experiment/winner and old task)
+  exists in the carrier/journal yet."
+
+### 6.2 What exists already
+
+`RetentionSets.read_final` (joint_mask_search.py:131-137) with the once-only flag and
+both `SelectionLeak` guards; the refusal site (growth_loop.py:842-854) with the frozen
+Meter check; the refusal pinned across rebind and fresh process
+(`tests/test_g9_growth_adapter.py:432-452, 455-497`).
+
+### 6.3 What is missing
+
+The durable consumption record: a lake row keyed to the old task and the frozen
+winner that (a) permits exactly one final read, (b) survives rebind and restart so a
+second read is refused BY THE RECORD, not by process memory.
+
+### 6.4 Smallest real implementation
+
+Extend `read_retention`'s meter branch (growth_loop.py:842-854):
+
+- On a frozen `Meter`, derive the key `(problem_id, tuple(meter.winner))`; look the
+  consumption row up in the lake fold (the owner's `knowledge_path`, reached through
+  `_require_engine`'s owner).
+- PRESENT -> refuse `G9_RETENTION_FINAL_CONSUMED` (the message keeps the
+  `G9_RETENTION_FINAL` prefix so the existing regex pins survive amendment).
+- ABSENT -> write the consumption row FIRST (write-ahead, mirroring A12's
+  verdict-before-apply: a crash can never yield two judgments; a crash between the
+  row and the read spends the judgment without reading it -- disclosed), THEN
+  perform `sets.read_final(**args)` with the same snapshot/restore/read_off
+  discipline as the select path, and return the pairs.
+- Written through `Ledger.record_event` (growth_loop.py:345-352), the public entry
+  for another owner's row (it refuses only the ledger's own kinds).
+- Keying upgrade: when piece 3's A12 prepared rows exist, the row carries
+  `mask_digest(prepared_row)` (joint_mask_search.py:56-71); the minimal slice keys
+  on (old task, winner).
+
+### 6.5 Existing tests
+
+`tests/test_g9_growth_adapter.py::test_final_retention_is_refused_across_same_brain_rebind`
+(432-452) and `::test_final_retention_is_refused_in_a_fresh_process` (455-497) PASS on
+base pinning the debt; at the build they are AMENDED: the first read consumes and
+writes the row; every later read -- same adapter, rebound adapter, fresh process --
+is refused BY THE DURABLE RECORD. My phase-1 control
+(`tests/test_canonical_adapter_ready.py:144-152`) is superseded (its hand-bound fixture
+has no lake) and is replaced by the new red.
+
+### 6.6 New red (a fake cannot pass)
+
+`tests/test_fcc_e2b_pieces.py::test_the_final_judgment_consumes_once_and_the_durable_record_refuses_every_later_read`
+-- fails on base at the FIRST frozen-meter read (`G9_RETENTION_FINAL_UNRECORDED` --
+the piece's own named refusal), then pins: the first read returns the untouched
+judgment AND the lake bytes change (the consumption is durable -- a fake that only
+flips the in-memory flag cannot pass this); the second read is refused; a REBOUND
+adapter with a fresh frozen Meter is refused too (only the durable record can refuse
+a fresh adapter's first read); controls: select reads stay available and the
+unfrozen Meter still raises `SelectionLeak`.
+
+### 6.7 Owner decisions (a finding, not a failure)
+
+- The row KIND is not among G6's frozen kinds (A8/A12: `sleep_verdict`, `sleep_save`,
+  `sleep_bout`, `sleep_mask_prepared`, `sleep_mask_commit`); a NEW kind on the one
+  lake (P4b) is an owner decision. Proposal: `retention_final` with
+  `{problem_id, winner, consumed: true}`.
+- The write-ahead order is the design's recommendation (A14 forbids a crash-window
+  double read; write-ahead trades that for a crash-window spent-but-unread judgment).
+  A14's runtime is frozen, so this needs G6/owner confirmation, recorded as a dated
+  amendment to the G3 A2 text if accepted.
+
+## 7. The readiness amendment and the test amendments (file by file)
+
+Landing order: capabilities first (pieces 2, 1, 3, 4 with their reds), the readiness
+flip LAST, in one commit, so no intermediate state lies.
+
+1. `src/snn_data_lake/growth/growth_loop.py` -- add `grown_source` (3.4) and
+   `retention_feasible` (4.4); extend `read_retention`'s meter branch (6.4); the bound
+   branch of `readiness()` (937-942) returns `()` -- the four names now false -- with
+   the beta rule (930, 943-944) and the `_require_engine` drift/latch refusals
+   (797-809) unchanged; `require_ready` (947-949) raises only when something is
+   missing. The unbound `_MISSING` list (636-641) and its pins are untouched.
+2. `src/snn_data_lake/instruments/joint_mask_search.py` -- add `SolvedMaskProblem`
+   (5.4) beside the frozen contract it implements.
+3. `tests/test_g9_growth_adapter.py` -- amend `:158-165` and the restart child
+   `:122-124` to `readiness() == ()` and `require_ready() is None`; amend `:432-452`
+   and `:455-497` per 6.5. Every other pin in the file (durable birth, drift, latch,
+   reconciler, width, home isolation) is unchanged and must stay green.
+4. `tests/test_canonical_adapter_ready.py` and `tests/test_fcc_e2_require_ready.py`
+   (phase 1) -- the gate reds turn green; the final-read control
+   (`test_canonical_adapter_ready.py:144-152`) is replaced by the new red 4.
+5. `tests/test_fcc_e2b_pieces.py` -- the four reds turn green, each only when its
+   capability truly exists.
+
+## 8. What this design does NOT show
+
+- Nothing here has run: this lane cannot execute tests; every "fails on base" claim
+  is a reading of the code, and the build commit re-verifies.
+- The carrier's evaluate/judge do real teaching per call; the campaign's runtime and
+  budget are G6's P4 concern, not specified here.
+- G5 (T113) is OPEN: the carrier masks the return port that exists; G5's readout
+  variants are not owed and not claimed.
+- T117a (the reservoir join, tasks.md line 258) and T111a (the one-grower merge, line
+  251) touch the same seam and are NOT discharged by this design.
+- The gap-analysis document referenced by the lane title was not located in the tree
+  (see LANE-REPORT.md); the four names' authoritative contract is `readiness()` itself
+  and the two breaking tests, which is what this design builds against.

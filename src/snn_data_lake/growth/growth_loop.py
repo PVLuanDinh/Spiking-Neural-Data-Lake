@@ -463,7 +463,19 @@ class GrowthLoop:
         resolve_problem,
     ):
         if isinstance(learner, CanonicalGrowthAdapter):
-            CanonicalGrowthAdapter.require_ready(learner)
+            if not hasattr(learner, "_engine_binding"):
+                # The unbound refusal stays an UNBOUND call: a subclass override of
+                # require_ready cannot license a loop (tests/test_growth_loop.py pins it).
+                CanonicalGrowthAdapter.require_ready(learner)
+            elif not callable(getattr(learner, "grown_source", None)):
+                # The loop's own fuel is the grown-source/admission binding (piece 2 of the
+                # E2c build, DESIGN-E2b.md 3.3/3.4); the sleep-side pieces (the metered
+                # final read, G6's campaign) are refused at their own sites and stay named
+                # by readiness()/require_ready until the build's LAST commit flips them.
+                raise LedgerError(
+                    "G9_A_UNREADY: the grow-attempt loop needs the actual "
+                    "grown-source/admission binding"
+                )
         self.learner, self.problem_id, self.ledger = learner, problem_id, ledger
         if isinstance(batch, bool) or not isinstance(batch, int) or batch <= 0:
             raise ValueError(f"batch must be a positive int, got {batch!r}")
@@ -876,7 +888,52 @@ class CanonicalGrowthAdapter:
                 "restore": closing(actor.rollback),
                 "read_off": lambda episode: self._retention_read(problem_id, episode),
             }
-            return sets.read_select(**args)
+            select = sets.read_select(**args)
+            # Flat (answer, label) pairs: the A14 verdict consumer (retention_feasible below,
+            # and the E2c G6 carrier) counts correct old-task reads; the per-episode grouping
+            # of RetentionSets._read carries no verdict, and no existing pin nests it.
+            return tuple(pair for episode in select for pair in episode)
+
+    def retention_feasible(self, problem_id, *, before, f_bound=0):
+        """A14/C11: the old task's select read consumed as one retention_ok verdict."""
+        after = sum(answer == label for answer, label in self.read_retention(problem_id))
+        return retention_ok(before, after, f_bound)
+
+    def grown_source(self):
+        """A fresh independent draw of trace-trained candidates from the frozen items."""
+        from snn_data_lake.growth.grown_code import GrownUnit
+        from snn_data_lake.readout.interaction_learning import text_features
+
+        learner = self.learner
+        items = []
+        for text, label in zip(self._texts, self._labels, strict=True):
+            ranks = tuple(learner.encode(text_features(text, learner.n_in)))
+            drives = [learner._drive(n, list(ranks)) for n in learner.neurons]
+            onehot = [1.0 if c == label else 0.0 for c in learner.responses]
+            items.append((ranks, onehot, label_probabilities(drives)))
+        responses = (0.0,) * len(learner.responses)
+        lo, hi = SEED_BLOCK
+        counter = 0
+
+        def source(count):
+            """One draw; ids and per-candidate seeds advance this source's own counter."""
+            nonlocal counter
+            units = []
+            for i in range(int(count)):
+                seed = self.seed + counter
+                if not lo <= seed < hi:  # a draw may never leave G3's seed block
+                    raise LedgerError(
+                        f"problem {self.problem.id!r}: candidate {counter}'s seed {seed} "
+                        f"leaves G3's block {lo}-{hi - 1}"
+                    )
+                row = trace_train([0.1] * learner.n_in, 1.0, 12, 8.0, items, 0.05, 20, seed=seed)
+                # the pre-registered batch shape: exactly one inhibitory unit, the LAST
+                sign = 1 if i < max(1, count - 1) else -1
+                units.append(GrownUnit(counter, row, 1.0, 12, sign, responses))
+                counter += 1
+            return units, len(units) * len(items) * 20  # candidates x items x epochs of search
+
+        return source
 
     def diagnose(self):
         from snn_data_lake.growth import capacity_certificate
