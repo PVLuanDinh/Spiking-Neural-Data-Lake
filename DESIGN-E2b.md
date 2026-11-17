@@ -237,6 +237,31 @@ None new: A14/C11 are frozen and this consumes them exactly. The `before` proven
 disclosed as an open seam: until the carrier records it, callers pass the factual
 reading they hold.
 
+### 4.8 Round 2 amendment (E2c review fix 4): the select read's FLATTENED return shape
+
+`read_retention`'s no-meter return is a FLAT tuple of `(answer, label)` pairs
+(`growth_loop.py`: `tuple(pair for episode in select for pair in episode)`). This is a
+deliberate change to an existing method's return shape, named here. The BASE it
+replaces: base `read_retention` (`growth_loop.py:855-879`, cited in 4.2) returned
+`sets.read_select(**args)` directly -- `RetentionSets._read`'s per-episode grouping
+(`joint_mask_search.py:85-137`), a tuple with one entry per frozen select episode, each
+entry the per-episode tuple of that episode's `(answer, label)` probe pairs
+(`joint_mask_search.py:111-126`, `_read`).
+
+Pieces 1-3 need it flat: 4.4's verdict sketch consumes `sum(answer == label for
+answer, label in self.read_retention(...))`; piece 3's per-old-task baseline
+(`SolvedMaskProblem._baseline`, 5.4) counts the same flat pairs; and the 4.6 red
+computes its `observed` control independently from them. No protected pin nests the
+base grouping: the g9 retention pins assert truthiness, immutability and lake-silence
+only (`tests/test_g9_growth_adapter.py:206-244`), all of which a flat tuple keeps true.
+
+Pinned by `tests/test_fcc_e2b_pieces.py::test_read_retention_returns_flat_answer_label_pairs`:
+each element is a length-2 tuple of strings, and the length equals the frozen
+validation schedule's probe turn count, recomputed from the Problem record alone. On
+BASE f93f94f9 it reds at the shape itself: an (ii) problem's select episodes carry
+exactly one probe turn each, so each base entry is a length-1 tuple CONTAINING a pair
+-- the length-2 assert fails there.
+
 ## 5. Piece 3 of the build -- "G6 deciding mask/progress carrier"
 
 ### 5.1 What it must do (spec and ticket evidence)

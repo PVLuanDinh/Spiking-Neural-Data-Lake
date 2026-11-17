@@ -462,20 +462,13 @@ class GrowthLoop:
         admission,
         resolve_problem,
     ):
+        # The refusal stays an UNBOUND call: a subclass override of require_ready cannot
+        # license a loop (tests/test_growth_loop.py pins it). Exactly the base gate: every
+        # canonical adapter -- bound or not -- goes through require_ready, which stays a
+        # wall until the readiness flip lands together with piece 4 (round 2, review fix 3
+        # reverted the round-1 bound/grown_source bypass here).
         if isinstance(learner, CanonicalGrowthAdapter):
-            if not hasattr(learner, "_engine_binding"):
-                # The unbound refusal stays an UNBOUND call: a subclass override of
-                # require_ready cannot license a loop (tests/test_growth_loop.py pins it).
-                CanonicalGrowthAdapter.require_ready(learner)
-            elif not callable(getattr(learner, "grown_source", None)):
-                # The loop's own fuel is the grown-source/admission binding (piece 2 of the
-                # E2c build, DESIGN-E2b.md 3.3/3.4); the sleep-side pieces (the metered
-                # final read, G6's campaign) are refused at their own sites and stay named
-                # by readiness()/require_ready until the build's LAST commit flips them.
-                raise LedgerError(
-                    "G9_A_UNREADY: the grow-attempt loop needs the actual "
-                    "grown-source/admission binding"
-                )
+            CanonicalGrowthAdapter.require_ready(learner)
         self.learner, self.problem_id, self.ledger = learner, problem_id, ledger
         if isinstance(batch, bool) or not isinstance(batch, int) or batch <= 0:
             raise ValueError(f"batch must be a positive int, got {batch!r}")
@@ -946,8 +939,9 @@ class CanonicalGrowthAdapter:
                         f"leaves G3's block {lo}-{hi - 1}"
                     )
                 row = trace_train([0.1] * learner.n_in, 1.0, 12, 8.0, items, 0.05, 20, seed=seed)
-                # the pre-registered batch shape: exactly one inhibitory unit, the LAST
-                sign = 1 if i < max(1, count - 1) else -1
+                # the pre-registered batch shape: exactly one inhibitory unit, the LAST,
+                # for EVERY count >= 1 -- a single-unit draw is its own last unit (3.4)
+                sign = 1 if i < count - 1 else -1
                 units.append(GrownUnit(counter, row, 1.0, 12, sign, responses))
                 counter += 1
             return units, len(units) * len(items) * 20  # candidates x items x epochs of search

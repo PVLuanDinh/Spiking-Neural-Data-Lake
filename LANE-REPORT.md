@@ -376,3 +376,168 @@ sibling-module extraction would break them; flagged again for the panel.
   canonical item set was never run. If the residual L*e happens to vanish there, red 1
   stays honestly red and the parameter provenance (not the pin) must be revisited.
 
+# Round 2 (E2c): REVIEW FIXES
+
+Both reviewers gave AGREE WITH CONDITIONS (board #13036 reviewer-b, #13038 reviewer). This
+round fixes EXACTLY review items 1-5; nothing else changed. The fixed five: `readiness()`,
+`require_ready`, `_MISSING` and the meter-branch refusal (growth_loop.py:837-852 at round
+1) are untouched; red 4 stays red; `test_g9_growth_adapter`, `test_g9_first_budget`,
+`test_growth_loop` must stay green; the five brainstem files untouched; no git, no
+network, no new dependency. Nothing was executed; the orchestrator runs pytest.
+
+## R1. What changed, file by file
+
+1. `src/snn_data_lake/growth/growth_loop.py` (item 1) -- `grown_source`'s sign line:
+   `max(1, count - 1)` -> `count - 1` (round-1 line 929). A count == 1 draw now marks its
+   one unit inhibitory: it IS the LAST unit (DESIGN-E2b 3.4 "exactly one inhibitory unit,
+   the LAST", the pre-registered batch shape also pinned by
+   `tests/test_growth_loop.py:663-665/673-677` -- every journaled batch has exactly one
+   inhibitory unit, so a single-unit batch can only be inhibitory). Count == 1 is NOT
+   invalid: nothing in 3.4 refuses it, and refusing it would have needed a pre-registration
+   that says so. Behavior for every count >= 2 is bit-identical.
+2. `src/snn_data_lake/growth/growth_loop.py` (item 3) -- `GrowthLoop.__init__`'s gate
+   REVERTED to base: `if isinstance(learner, CanonicalGrowthAdapter):
+   CanonicalGrowthAdapter.require_ready(learner)` -- the class-qualified call only, no
+   bound/unbound split, no `grown_source` hasattr bypass. The round-1 elif escape (which
+   turned the phase-1 red `test_the_growth_loop_accepts_a_fully_bound_canonical_adapter`
+   green early) is deleted. The gate's BEHAVIOR is base exactly (bound adapters included:
+   base `require_ready` raises unconditionally, per DESIGN-E2.md section 1's description
+   of base growth_loop.py:465-466 and the phase-1 red's own "Red on base: ... raised
+   G9_A_UNREADY unconditionally"). One disclosure: with no shell/git in this lane I could
+   not recover base's COMMENT bytes; the comment above the gate is mine and marks the
+   revert. Consequence (intended, and it is the design rule the reviewers restored): this
+   lane's red 1 (`test_the_loop_grows_trace_trained_candidates_through_the_bound_adapter`)
+   is RED again -- it passes its grown_source capability pins (draw, rows, batch shape)
+   and then fails at the loop CONSTRUCTOR, `G9_A_UNREADY`, because `require_ready` still
+   names the four pieces until the readiness flip lands together with piece 4.
+3. `src/snn_data_lake/instruments/joint_mask_search.py` (item 2) -- route the frozen
+   winner:
+   - `Meter.judge` now dispatches: a `SolvedMaskProblem` is judged ONLY with the meter
+     the search froze (`self.p.judge(tuple(mask), meter=self)`); every other problem keeps
+     `self.p.judge(tuple(mask))` unchanged (CoverFixture, the fixtures of
+     `tests/test_joint_mask_search.py`, `run_instance`'s flow).
+   - `SolvedMaskProblem.judge(self, mask, *, meter)`: refuses (SelectionLeak) a meter
+     that is not a frozen Meter, refuses (ValueError) a meter whose problem is not this
+     problem, refuses (SelectionLeak) any mask != `meter.winner`. The guards run BEFORE
+     the once-flag is consumed and BEFORE `_engine()`: a refused ask is no judgment and
+     no engine effect. The minted `Meter(self); meter.freeze(tuple(bits))` (round-1 lines
+     340-341) is DELETED; the search's meter is routed into
+     `adapter.read_retention(pid, meter=meter)`, and the comment names that piece 4 keys
+     the durable record on `meter.winner` -- the winner the SEARCH froze.
+4. `tests/test_fcc_e2b_pieces.py` -- four changes (items 1, 2, 4, 5):
+   - NEW `test_a_single_candidate_draw_marks_its_one_unit_inhibitory_the_last` (item 1).
+   - NEW `test_read_retention_returns_flat_answer_label_pairs` (item 4's shape pin).
+   - Red 3's evaluate pin STRENGTHENED (item 5; see R3 below).
+   - NEW `test_judge_judges_only_the_winner_the_search_froze_and_refuses_any_other_mask`
+     (item 2).
+5. `DESIGN-E2b.md` -- NEW 4.8 (item 4): the flattened `read_retention` return named as a
+   deliberate change, with the base shape it replaces and its lines (base
+   growth_loop.py:855-879 returning `sets.read_select(**args)` -- `RetentionSets._read`'s
+   per-episode grouping, `joint_mask_search.py:85-137` with `_read` at 111-126), why
+   pieces 1-3 need it flat (4.4's sketch, `SolvedMaskProblem._baseline`, the 4.6 red's
+   `observed`), why no protected pin nests the base grouping, and the new shape pin.
+6. `LANE-REPORT.md` -- this section.
+
+## R2. The exact pytest command
+
+```
+pytest --no-cov -p no:cacheprovider tests/test_fcc_e2b_pieces.py -q
+```
+
+Expected outcome of THIS file after the fixes (a reading of the code, not a claim):
+`test_the_loop_grows_trace_trained_candidates_through_the_bound_adapter` (red 1) RED at
+the GrowthLoop constructor (`G9_A_UNREADY` -- the restored base gate; the phase-1-keep
+rule: the readiness flip lands LAST, with piece 4); reds 2 and 3 GREEN;
+`test_the_final_judgment_consumes_once_and_the_durable_record_refuses_every_later_read`
+(red 4) RED at the first frozen-meter read (`G9_RETENTION_FINAL_UNRECORDED`, untouched);
+the four new/strengthened tests GREEN. Regression halves that must stay exactly as on
+base:
+
+```
+pytest --no-cov -p no:cacheprovider tests/test_g9_growth_adapter.py tests/test_g9_first_budget.py tests/test_growth_loop.py tests/test_joint_mask_search.py tests/test_canonical_adapter_ready.py tests/test_fcc_e2_require_ready.py -q
+```
+
+with `tests/test_canonical_adapter_ready.py::test_the_growth_loop_accepts_a_fully_bound_canonical_adapter`
+RED again (the early-green the reviewers struck down) and every other test in those files
+as on base.
+
+## R3. What each test proves (and the red's right reason)
+
+- `test_a_single_candidate_draw_marks_its_one_unit_inhibitory_the_last` (item 1) -- red on
+  the ROUND-1 code for the RIGHT reason: the draw itself is wrong there
+  (`max(1, count - 1)` gives sign == +1 for count == 1, so the assertion
+  `units[0].sign == -1` fails on the mechanism, not on an import or a gate). The control
+  is not the sign: the drawn row still EQUALS the independent `_trace_row(adapter, 0)`
+  recomputation (the fix must not have perturbed the trace training), and `evals` is the
+  matched-budget currency. It does NOT show that a one-unit batch is ever DRAWN by the
+  loop (the loop grows in batches of `batch`, all >= 1 valid); it pins the rule for
+  every count >= 1.
+- `test_judge_judges_only_the_winner_the_search_froze_and_refuses_any_other_mask`
+  (item 2) -- red on the round-1 code with TypeError at the `meter=` keyword: the routing
+  mechanism ABSENT (judge took only `mask`, minted its own Meter and froze whatever it was
+  handed -- any mask was acceptable). When built, it proves a pre-freeze meter refuses,
+  a frozen winner with a DIFFERENT mask refuses, a meter frozen over another problem
+  refuses (ValueError), and -- the control -- that none of these guard refusals consumed
+  the one judgment (`not problem._judged`), so the search can still judge its own winner
+  afterwards. It does NOT show a completed judgment: no valid `judge` is run (the future
+  read is the carrier's already-built transient route; a full end-to-end judgment waits
+  on piece 4 for its retention half).
+- `test_read_retention_returns_flat_answer_label_pairs` (item 4) -- red on BASE f93f94f9
+  at the SHAPE itself: every element must be a length-2 tuple of strings and the length
+  must equal the frozen validation schedule's probe count, recomputed from the Problem
+  record alone (independent of `RetentionSets._read`). Base's per-episode grouping gives
+  length-1 entries CONTAINING a pair, so the pin reds there; the flatten is what pieces
+  1-3 consume (DESIGN-E2b 4.8 names it, with the base lines). It does NOT show the
+  flattened shape is the only possible consumption shape -- it pins the contract this
+  build froze.
+- Red 3, strengthened (item 5) -- the round-1 pin was type-only, so a fake `evaluate`
+  (e.g. `(True, 0.0)`) passed it. The pin now computes the score INDEPENDENTLY: the same
+  full-schedule refit and validation read are replayed BY HAND through the owner's
+  DURABLE `learn_part_d_episode`/`read_part_d_episode` route (the route `adapter.attempt`
+  drives -- a different code path than the carrier's transient `_effect`s, applying the
+  same effect body, verified: `_g9_apply_source` -> `PosedActor.apply` -> `_effect`), the
+  raw pairs are counted by the test, `score == expected_score` is required, and
+  `feasible == (expected_score == presentations(SEED, "validation"))` ties feasibility
+  to the solved predicate over the same refit (no old tasks in this red's shape). A fake
+  evaluate cannot agree with an independently executed refit; a fake that returns
+  feasible will not satisfy the presentation count. It does NOT show that the transient
+  and durable routes MUST agree -- it pins that they DO for this scenario (a real
+  cross-path control; if the engine ever diverges, this red says so loudly); the bracket
+  is snapshot/rollback, so the durable rows it appends are the only side effect.
+- Red 1 -- red on the round-2 code AT THE CONSTRUCTOR, by design (review fix 3): its
+  capability pins (draw, independent rows, batch shape) execute and pass first; the loop
+  run cannot start until piece 4 and the readiness flip. This is the honest ordering
+  the reviewers restored: no intermediate state may lie.
+- Red 4 -- unchanged, untouched, still red at its own named refusal.
+
+## R4. Open questions
+
+1. Constructor comment bytes: the revert restores base's gate BEHAVIOR exactly (see
+   R1.2 and DESIGN-E2.md's description of base growth_loop.py:465-466); whether base
+   carried a comment word-for-word like mine cannot be checked without git. If the
+   orchestrator diffs against base, only the comment may differ.
+2. Judge guard refusals no longer consume the once-flag (round 1 consumed it before the
+   engine work). This matches `Meter.judge`'s own discipline (guards precede the
+   increment); flagged in case a piece-4 design assumed the round-1 ordering.
+3. The strengthened red 3 brackets a DURABLE replay inside `actor.snapshot()`/`rollback`
+   under the owner lock; its lake rows remain (immortal by design). Harmless in a
+   throwaway home, but if the panel prefers a lake-silent replay, the transient route
+   (which the reviewer's fake-proof standard does not require choosing) is the
+   alternative -- note that would make the "independence" weaker (same code path as
+   evaluate).
+
+## R5. What I could not do
+
+- Run anything: no shell in this lane; pytest, ruff and the tool gates are the
+  orchestrator's. Every expected-outcome claim above is a reading of the code.
+- Recover base's exact ctor comment bytes (only the base gate description in
+  DESIGN-E2.md/phase-1 tests was available); see R4.1.
+- Machine-check ruff/format on the edited files (written to the ruleset: <=100 columns,
+  double quotes, one-line function docstrings; joint_mask_search.py is 784 lines,
+  test_fcc_e2b_pieces.py 396).
+- Verify at runtime that the durable and transient refits agree byte-for-byte: the
+  strengthened red 3 asserts equality across `PosedActor.apply`-driven and
+  `PosedActor._effect`-driven teaching of identical values; the evidence is the shared
+  `_effect` body (posed_problem.py `apply` -> `_effect`), not an execution.
+
+
