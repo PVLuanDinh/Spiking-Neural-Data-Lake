@@ -473,8 +473,13 @@ untouched `future`/`retention_final` schedules are read only on the frozen winne
 The once-only final read is CHECK-THEN-WRITE-THEN-READ, and since E2e all three legs run
 inside the owner's R2 lock -- the engine's existing lock that already guards g9 lake
 appends (`_g9_apply_source` folds and appends inside it; `_append_learner_event` is its
-common writer) -- so two metered reads under one key in ONE process cannot both pass the
-absent-check and both consume. Pinned by
+common writer) -- so two metered reads under one key issued to readers bound to ONE
+owner cannot both pass the absent-check and both consume. E2f, both reviewers: the lock
+is PER OWNER INSTANCE (Brain sets `self._r2_lock = threading.RLock()`,
+engine/brain.py:5756), not per process -- it serializes readers bound to THIS owner;
+POLICIES P4 (one brain is not a process-wide singleton) makes the residual TWO WRITERS
+OF ONE LAKE: two processes, or two Brains in one process. The two-thread pin covers the
+same-owner half; the two-Brains-in-one-process half has no pin. Pinned by
 `tests/test_fcc_e2b_pieces.py::test_two_concurrent_metered_reads_under_one_key_consume_exactly_once`
 (two readers, one a REBOUND adapter with a fresh Meter so no in-memory RetentionSets
 guard can mask the record race; the window is widened by fault injection at `BinLog.append`
@@ -488,18 +493,92 @@ so the limit is disclosed here rather than claimed:
   -- a caller precondition, not a lock.
 - The only exclusion under a lake append is `BinLog.append`'s IN-PROCESS
   `threading.RLock()` (substrate/binlog.py; `home._log`'s per-path cache shares one
-  BinLog per process, which is what makes the R2 lock sufficient in-process). The
-  append itself is ONE fsync'd write, so a second process can never TEAR a frame
+  BinLog per process). E2f, both reviewers: that lock serializes a single append, NOT
+  a fold-check-append triad, so the shared BinLog does NOT make the R2 lock sufficient
+  even in-process -- a second Brain instance in ONE process holds its own `_r2_lock`
+  and can interleave its absent-check and write-ahead append between this owner's legs.
+  The append itself is ONE fsync'd write, so a second WRITER can never TEAR a frame
   ("a second process cannot interleave between the length and the payload and tear a
-  frame"), but two processes each hold their own BinLog and both can write.
+  frame"), but two writers each hold their own lock and both can write.
 
 Therefore D-545's write-ahead clause reads: "never yields two" holds for SERIALIZED
-calls, for CRASHES (one durable row, written ahead), and for IN-PROCESS THREADS (the R2
-lock); NOT for TWO PROCESSES WRITING ONE LAKE AT ONCE -- both can pass the absent-check
-on their own fold and both append consumption rows for the same key. Closing that gap
-means a cross-process lock (or single-writer arbitration) over the lake append; no such
+calls, for CRASHES (one durable row, written ahead), and for READERS BOUND TO ONE OWNER
+(that owner's R2 lock, which covers its threads); NOT for TWO WRITERS OF ONE LAKE --
+two processes, or two Brains in one process: both pass the absent-check on their own
+fold and both append consumption rows for the same key. GoalStore's SINGLE-WRITER
+precondition (growth/learning_progress.py, class docstring: "Exactly ONE GoalStore may
+write a given lake at a time; concurrent readers are fine") is the stated guard for
+BOTH residual writer cases -- a caller precondition, not a lock. Closing the gap by
+construction means owner-scoped single-writer arbitration over the lake append; no such
 mechanism exists in the tree today, and inventing one here would be a new mechanism under
 a frozen pre-registration -- an owner decision, not a lane edit.
+
+### 6.10 DATED SECTION E2f (2026-11-17): the live-home defect, the STOP, and what the new test does NOT show
+
+THE DEFECT (final-round reviewer BLOCKER, confirmed by the orchestrator at runtime):
+the metered branch of `CanonicalGrowthAdapter.read_retention` (growth_loop.py, the
+`with binding["owner"]._r2_lock:` section) builds `Ledger(knowledge_path(),
+BudgetValues(52, None))` for the absent-check and the write-ahead row. `Ledger.__init__`
+calls `_refuse_path`, and `_refuse_path` ALWAYS calls `substrate.home.assert_not_live_home`
+-- THE shared live-home guard. On the daemon's real home (the live home) that raises
+`LiveHomeRefused` BEFORE the absent-check, before the write-ahead row and before the
+read, so the once-only durable final read works only in throwaway homes; on the live
+brain it always raises. Every existing test passes because every existing test uses a
+throwaway home.
+
+THE MANDATED ROUTING (owner D-556, "Live-lake writer") AND THE STOP IT CAUSED. The lane
+ordered the absent-check and the write-ahead row routed through "the engine's EXISTING
+live-lake writer, the one the owner Brain already uses for its g9 lake appends inside
+`_r2_lock`", naming `_g9_apply_source` and the `_append_learner_event` family, with one
+explicit escape: if that writer cannot carry this row kind, STOP, change no src, and say
+exactly why. It cannot; the escape fired, with the measurements that closed it:
+
+- `Brain._append_learner_event(kind, slots)` (engine/brain.py) refuses any kind not in
+  `KIND_SPECS` (substrate/learner_events.py has no `retention_final` kind) and requires
+  every slot value to be a `str`. The D-545 record-kind clause (6.8) pinned the row as
+  `{kind: retention_final, problem_id, winner, consumed: true}` -- winner the frozen
+  Meter's tuple, consumed a bool -- following "the writer the G6 `sleep_*` kinds already
+  use (GoalStore `_T_GOAL` pass-through event rows)". The episode writer cannot carry
+  that row in that shape.
+- Any new episode-stream kind is bound into R2 restart: `SpikingInteractionLearner.hydrate`
+  (readout/interaction_learning.py) raises `ValueError("R2 unbound effect: ...")` for
+  every kind outside teach/turn/sleep/sleep_bout/sleep/posed_problem/percept, so a Brain
+  restart in a home that holds such a row would close the R2 latch until a second src
+  file grew a new hydrate branch -- a new mechanism, not a reuse of one.
+- `home.LEARNER_EVENT_KINDS` (substrate/home.py; this lane may not edit that file)
+  classifies every kind outside it as an AUTOBIOGRAPHICAL episode
+  (`is_autobiographical_episode`), so a retention row in the episode stream would
+  pollute the live daemon's autobiographical replay uncorrectably inside this lane's
+  file boundaries.
+- The two green pins bind the row to the OTHER stream:
+  `tests/test_fcc_e2b_pieces.py::test_two_concurrent_metered_reads_under_one_key_consume_exactly_once`
+  reads the consumption row back through `Ledger(...).events()` (a GoalStore `_T_GOAL`
+  pass-through fold, winner `(True,)`, exactly one row), and
+  `tests/test_canonical_adapter_ready.py::test_a_bound_adapter_refuses_a_final_read_the_durable_record_marks_consumed`
+  plants it via `Ledger.record_event`. Both stay green only if the row remains a
+  `_T_GOAL` pass-through event row.
+- No engine writer exists for that stream. `Brain._g9_birth_records` READS
+  `GoalStore(knowledge_path()).events()` (the engine's g9 lake fold; it runs no
+  live-home guard, which is why it works on the daemon), but nothing in engine/ writes
+  `_T_GOAL` rows; the only sanctioned entry for another owner's rows is
+  `Ledger.record_event` ("one writer per lake (P2), no private call and no second
+  GoalStore"), and its constructor is exactly the guard-refused one. Writing
+  `GoalStore(knowledge_path()).append_event(...)` directly from the meter branch would
+  mint the second goal-stream writer that P2 and the entry's own docstring forbid.
+
+DISPOSITION: no src change, no red test landed. A test that reds on 25de1934 for this
+defect cannot go green under the mandated routing, and landing a permanently red test
+would break the battery. What the not-yet-landed test does NOT show: it declares a TEMP
+home live through the guard's own input (`home._default_live_home` monkeypatched to the
+throwaway home, and the pytest/`SNDL_LIVE_HOME_GUARD` tripwire disarmed for the metered
+call so `home()` behaves as the unarmed daemon does); it NEVER touches or runs on the
+real `~/.snn_data_lake`, and the in-test precondition -- `assert_not_live_home(<the temp
+home>)` raising `LiveHomeRefused` -- keeps it from passing vacuously. The routing itself
+is an owner decision between (a) a sanctioned live-home entry for `_T_GOAL` owner rows
+(the GoalStore single-writer precondition then held by the owner behind the lock), or
+(b) the episode-kind retrofit (learner_events.py + interaction_learning.py + a
+home.py classification this lane could not edit), with the two green pins amended to
+match. No choice was made here.
 
 ## 7. The readiness amendment and the test amendments (file by file)
 

@@ -887,9 +887,13 @@ class CanonicalGrowthAdapter:
             # lock that already guards g9 lake appends (`_g9_apply_source` folds and
             # appends inside it) -- so two in-process metered reads under one key cannot
             # both pass the absent-check and both consume (the check-then-write raced
-            # outside any lock; free-threaded children make it reachable). The lock
-            # serializes THIS process only: two processes writing one lake at once
-            # remain a disclosed limit (DESIGN-E2b.md 6.9).
+            # outside any lock; free-threaded children make it reachable). E2f, both
+            # reviewers: the lock is PER OWNER INSTANCE (Brain sets threading.RLock,
+            # engine/brain.py), not per process -- it serializes readers bound to THIS
+            # owner; the residual is TWO WRITERS OF ONE LAKE: two processes, or two
+            # Brains in one process (POLICIES P4: one brain is not a process-wide
+            # singleton; DESIGN-E2b.md 6.9 and GoalStore's single-writer precondition,
+            # growth/learning_progress.py).
         with binding["owner"]._r2_lock:
             binding, _ = self._require_engine()
             if meter is not None:
