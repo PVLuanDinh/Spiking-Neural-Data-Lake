@@ -513,18 +513,58 @@ construction means owner-scoped single-writer arbitration over the lake append; 
 mechanism exists in the tree today, and inventing one here would be a new mechanism under
 a frozen pre-registration -- an owner decision, not a lane edit.
 
-### 6.10 DATED SECTION E2f (2026-11-17): the live-home defect, the STOP, and what the new test does NOT show
+### 6.10 DATED SECTION E2f (2026-11-17; E2g reword, final-round FC2): the G9 isolated-home scope, the STOP, and what the not-landed test does NOT show
 
-THE DEFECT (final-round reviewer BLOCKER, confirmed by the orchestrator at runtime):
-the metered branch of `CanonicalGrowthAdapter.read_retention` (growth_loop.py, the
+THE SCOPE, STATED FIRST (both reviewers, final round FC2, 2026-11-17): the FC BLOCKER
+is withdrawn for this branch on this reading. On origin/main f93f94f9 the WHOLE G9
+engine path already refuses the daemon's live home at every entry, at three gates,
+each read on this tree, cited by symbol and not by line number:
+
+- `Brain._g9_birth_records` calls `require_isolated_home()` before
+  `GoalStore(knowledge_path()).events()` -- the engine's g9 lake fold reads only
+  behind that gate.
+- `Brain._g9_reconcile` calls `require_isolated_home()` (its empty-population early
+  return aside) and then builds `Ledger(knowledge_path(), BudgetValues(52, None))` --
+  the SAME constructor call the metered read uses for its absent-check, already
+  live-home-guarded on main.
+- `Brain._g9_apply_source`, inside `self._r2_lock`, calls `require_isolated_home()`
+  before any fold or append.
+
+Therefore the metered read's `Ledger(knowledge_path(), ...)` refusal on the live home
+is the EXISTING isolated-home scope of the whole G9 path -- growth_loop.py's
+"ISOLATION (2.12a)" rule ("the ledger takes an EXPLICIT lake path and refuses the
+live home") and its `_refuse_path` -- NOT a restriction E2d or E2e introduced. On the
+daemon the metered branch is unreachable before its own Ledger: every bind, admission
+and effect reaches the lake through `_g9_apply_source`, and that gate refuses first.
+Both reviewers withdrew the FC BLOCKER for this branch on that reading (final round
+FC2, 2026-11-17); this section's earlier framing of the live-home refusal as THE
+DEFECT of this branch is retracted accordingly.
+
+THE STANDING FACT, REFRAMED (the old "THE DEFECT" paragraph, facts kept): the metered
+branch of `CanonicalGrowthAdapter.read_retention` (growth_loop.py, the
 `with binding["owner"]._r2_lock:` section) builds `Ledger(knowledge_path(),
 BudgetValues(52, None))` for the absent-check and the write-ahead row. `Ledger.__init__`
 calls `_refuse_path`, and `_refuse_path` ALWAYS calls `substrate.home.assert_not_live_home`
 -- THE shared live-home guard. On the daemon's real home (the live home) that raises
 `LiveHomeRefused` BEFORE the absent-check, before the write-ahead row and before the
-read, so the once-only durable final read works only in throwaway homes; on the live
-brain it always raises. Every existing test passes because every existing test uses a
-throwaway home.
+read -- the same refusal every other G9 lake touch on main raises there. So the
+once-only durable final read works in isolated homes, like the rest of the G9 path;
+every existing test passes because every existing test uses a throwaway home, like
+every existing G9 engine test. This is the scope E2 is offered under, not a defect
+of this branch.
+
+SCOPE STATED: E2 (require_ready, retention_final, the once-only read) is offered for
+integration under the isolated-home scope G9 has on main. Opening the G9 path to the
+daemon's live home is an OPEN OWNER DECISION and its own engine row; it is not part
+of E2. The routing material below is therefore NOT a defect of this branch: it is
+what a future live-home routing would have to solve, recorded so that decision
+inherits the measurements already made.
+
+OWNER DECISION D-558 (2026-11-17, in the orchestrator's chat, verbatim: "Open G9 to live
+home"; recorded by the orchestrator, it REPLACES D-556 and the "offered" sentence
+above): opening the G9 path (pose appends, reconcile, the retention read) to the
+daemon's live home is a NEW engine row with its own design and review. E2 WAITS for
+that row: this branch is NOT offered for integration before it.
 
 THE MANDATED ROUTING (owner D-556, "Live-lake writer") AND THE STOP IT CAUSED. The lane
 ordered the absent-check and the write-ahead row routed through "the engine's EXISTING
@@ -558,27 +598,31 @@ exactly why. It cannot; the escape fired, with the measurements that closed it:
   plants it via `Ledger.record_event`. Both stay green only if the row remains a
   `_T_GOAL` pass-through event row.
 - No engine writer exists for that stream. `Brain._g9_birth_records` READS
-  `GoalStore(knowledge_path()).events()` (the engine's g9 lake fold; it runs no
-  live-home guard, which is why it works on the daemon), but nothing in engine/ writes
-  `_T_GOAL` rows; the only sanctioned entry for another owner's rows is
-  `Ledger.record_event` ("one writer per lake (P2), no private call and no second
-  GoalStore"), and its constructor is exactly the guard-refused one. Writing
-  `GoalStore(knowledge_path()).append_event(...)` directly from the meter branch would
-  mint the second goal-stream writer that P2 and the entry's own docstring forbid.
+  `GoalStore(knowledge_path()).events()` behind its own `require_isolated_home()` gate
+  -- the model for the absent-check's read SHAPE, under the same isolated-home scope
+  -- but nothing in engine/ writes `_T_GOAL` rows; the only sanctioned entry for
+  another owner's rows is `Ledger.record_event` ("one writer per lake (P2), no private
+  call and no second GoalStore"), and its constructor is exactly the live-home-guarded
+  one. Writing `GoalStore(knowledge_path()).append_event(...)` directly from the meter
+  branch would mint the second goal-stream writer that P2 and the entry's own
+  docstring forbid.
 
-DISPOSITION: no src change, no red test landed. A test that reds on 25de1934 for this
-defect cannot go green under the mandated routing, and landing a permanently red test
-would break the battery. What the not-yet-landed test does NOT show: it declares a TEMP
-home live through the guard's own input (`home._default_live_home` monkeypatched to the
-throwaway home, and the pytest/`SNDL_LIVE_HOME_GUARD` tripwire disarmed for the metered
-call so `home()` behaves as the unarmed daemon does); it NEVER touches or runs on the
-real `~/.snn_data_lake`, and the in-test precondition -- `assert_not_live_home(<the temp
-home>)` raising `LiveHomeRefused` -- keeps it from passing vacuously. The routing itself
-is an owner decision between (a) a sanctioned live-home entry for `_T_GOAL` owner rows
-(the GoalStore single-writer precondition then held by the owner behind the lock), or
-(b) the episode-kind retrofit (learner_events.py + interaction_learning.py + a
-home.py classification this lane could not edit), with the two green pins amended to
-match. No choice was made here.
+DISPOSITION: no src change, no red test landed. A test that reds on 25de1934 under a
+declared-live home cannot go green until the owner routes a sanctioned writer, and
+landing a permanently red test would break the battery. What the not-landed test does
+NOT show: it declares a TEMP home live through the guard's own input
+(`home._default_live_home` monkeypatched to the throwaway home, and the
+pytest/`SNDL_LIVE_HOME_GUARD` tripwire disarmed for the metered call so `home()` behaves
+as the unarmed daemon does); it NEVER touches or runs on the real `~/.snn_data_lake`, and
+the in-test precondition -- `assert_not_live_home(<the temp home>)` raising
+`LiveHomeRefused` -- keeps it from passing vacuously; and it does NOT show the metered
+read is reachable on the daemon today -- `_g9_apply_source` refuses the live home before
+the meter branch's own Ledger can. The routing itself is an owner decision between (a) a
+sanctioned live-home entry for `_T_GOAL` owner rows (the GoalStore single-writer
+precondition then held by the owner behind the lock), or (b) the episode-kind retrofit
+(learner_events.py + interaction_learning.py + a home.py classification this lane could
+not edit), with the two green pins amended to match. No choice was made here; until one
+is, E2 stands offered under the isolated-home scope above.
 
 ## 7. The readiness amendment and the test amendments (file by file)
 
