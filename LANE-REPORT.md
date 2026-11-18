@@ -1219,4 +1219,75 @@ which it never touches.
   session's sandbox file-reader (pure file reads, no shell, no git, no network).
 
 
+# Phase E2g: DOC-ONLY REWORD OF DESIGN-E2b.md 6.10 (both reviewers' final-round FC2
+condition; the withdrawn live-home BLOCKER)
+
+Doc-only round, per the lane: DESIGN-E2b.md section 6.10 (the dated "E2f" section)
+is reworded; NOTHING else -- no src file, no test file, no other section of the
+design doc, no tracked REPORT.md, no git, no network, no new dependency. The three
+engine gates were READ (not quoted from the brief) before writing: `Brain._g9_birth_
+records`, `Brain._g9_reconcile`, `Brain._g9_apply_source` in src/snn_data_lake/engine/
+brain.py, plus growth_loop.py's ISOLATION (2.12a) docstring line, `_refuse_path`,
+`Ledger.__init__` and `read_retention`'s meter branch. Nothing was executed (no shell
+exists in this lane; the orchestrator runs every test between rounds); a doc-only edit
+has no test surface.
+
+## E2g.1 Which lines of 6.10 changed (pre-round line numbers; the section was 516-581)
+
+1. Line 516 (the heading): "the live-home defect" is retracted from the title; the
+   section is now "the G9 isolated-home scope, ...", marked "E2g reword, final-round
+   FC2" and kept a single markdown line.
+2. Lines 518-527 (the old "THE DEFECT" paragraph): REPLACED by four blocks:
+   (a) THE SCOPE, STATED FIRST -- the FC BLOCKER withdrawn for this branch, and the
+   three gates named by symbol only, each read on this tree:
+   `Brain._g9_birth_records` (calls `require_isolated_home()` before
+   `GoalStore(knowledge_path()).events()`), `Brain._g9_reconcile` (calls
+   `require_isolated_home()`, then builds `Ledger(knowledge_path(),
+   BudgetValues(52, None))` -- the same call the metered read uses, with its
+   empty-population early return disclosed), `Brain._g9_apply_source` (calls
+   `require_isolated_home()` inside `self._r2_lock` before any fold or append);
+   (b) the THEREFORE paragraph -- the metered read's live-home refusal is the
+   EXISTING isolated-home scope of the whole G9 path (the ISOLATION (2.12a) rule and
+   `_refuse_path`), NOT a restriction E2d or E2e introduced; on the daemon the metered
+   branch is unreachable before its own Ledger because `_g9_apply_source` refuses
+   first; both reviewers withdrew the FC BLOCKER on that reading (final round FC2,
+   2026-11-17), and the old "THE DEFECT" framing is retracted;
+   (c) THE STANDING FACT, REFRAMED -- the old paragraph's facts kept (Ledger ->
+   `_refuse_path` -> `assert_not_live_home`; LiveHomeRefused before the absent-check,
+   the write-ahead row and the read; every existing test uses a throwaway home), now
+   stated as the same refusal every G9 lake touch raises on a live home, not a defect
+   of this branch;
+   (d) SCOPE STATED -- E2 (require_ready, retention_final, the once-only read) is
+   offered under the isolated-home scope G9 has on main; opening the live home is an
+   OPEN OWNER DECISION and its own engine row, not part of E2; the routing material
+   below is what a future live-home routing would have to solve.
+3. Lines 529-567 (THE MANDATED ROUTING and its five bullets): kept as they stood,
+   save the FIFTH bullet (old lines 560-567), which was CORRECTED: it claimed
+   `Brain._g9_birth_records` "runs no live-home guard, which is why it works on the
+   daemon"; the function as read calls `require_isolated_home()` before its fold, so
+   the bullet now cites it as the model for the absent-check's read shape behind the
+   same isolated-home gate ("live-home-guarded one" replaces "guard-refused one" for
+   `Ledger.record_event`'s constructor). The four STOP measurements are unchanged.
+4. Lines 569-581 (DISPOSITION): reworded only where it framed the not-landed red as
+   "for this defect". Every fact kept: no src change, no red landed, a permanently
+   red test would break the battery, the TEMP-home declaration through the guard's
+   own input, the never-touched `~/.snn_data_lake`, the anti-vacuous precondition, the
+   (a)/(b) routing fork, no choice made. One not-shown statement ADDED: the
+   not-landed test does NOT show the metered read is reachable on the daemon today
+   (`_g9_apply_source` refuses first). New closing clause: E2 stands offered under
+   the isolated-home scope above. Post-round the section is lines 516-620 of
+   DESIGN-E2b.md (file 660 lines).
+
+## E2g.2 What this round does NOT show or do
+
+- NOT verified against origin/main f93f94f9 by diff (no git in this lane): the three
+  gates were read on THIS worktree (head ba9c5be7); the reviewers' reading of main is
+  the authority for the f93f94f9 claim, and the worktree's engine file is consistent
+  with it.
+- No test written or changed, so no red is owed this round: the mechanism set is
+  unchanged; a doc reword has no reachable input of its own.
+- No markdown linter ran (plain ASCII, headings kept single-line, body wrap matched
+  the file's existing ~78-column style).
+
+
 
