@@ -62,9 +62,7 @@ class ScriptedLearner:
         """One attempt: solved iff enough units were admitted (the scripted predicate)."""
         self.attempts += 1
         assert self.attempts <= self.MAX_ATTEMPTS, "unbounded attempts: the cap was lost"
-        return (
-            self.solve_after_units is not None and len(self.units) >= self.solve_after_units
-        )
+        return self.solve_after_units is not None and len(self.units) >= self.solve_after_units
 
 
 def _source(batch):

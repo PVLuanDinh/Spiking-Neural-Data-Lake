@@ -131,9 +131,7 @@ def test_control_growth_stop_entry_found_by_the_same_lookup():
 def test_engine_connection_is_a_manifest_entry(name, src_f, src_p, dst_f, dst_p):
     """One owner-drawn connection per test: its ports and edge are in the registrant rebuild."""
     missing = _absent(_rebuilt(), ((name, src_f, src_p, dst_f, dst_p),))
-    assert missing == [], (
-        f"engine connection {name!r} missing from the wiring manifest: {missing}"
-    )
+    assert missing == [], f"engine connection {name!r} missing from the wiring manifest: {missing}"
 
 
 def test_rebuilt_manifest_is_check_clean_with_the_six_entries():
