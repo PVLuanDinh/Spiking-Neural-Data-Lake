@@ -7,11 +7,11 @@ The real `~/.snn_data_lake` is only STAMPED (session fixture in conftest.py), ch
 Later G9LIVE steps extend this file; this step lands the fixture and RED 5 only.
 """
 
-import contextlib
 import os
 import socket
 
 import pytest
+from g9live_support import _journal_rows, _lake, _live_brain, unarmed
 
 from snn_data_lake.growth import growth_loop
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
@@ -23,7 +23,6 @@ from snn_data_lake.substrate.home import (
     require_isolated_home,
 )
 
-GUARD_VARS = ("PYTEST_CURRENT_TEST", "SNDL_LIVE_HOME_GUARD")
 VALUES = BudgetValues(52, None)
 
 
@@ -31,42 +30,6 @@ VALUES = BudgetValues(52, None)
 def _stamp_the_real_home_first(real_home_stamp):
     """Force the session stamp (tests/conftest.py) to be taken before any test here runs."""
     return real_home_stamp
-
-
-@contextlib.contextmanager
-def unarmed():
-    """Disarm the guard for one call: pop both arming variables, restore both in finally."""
-    saved = {k: os.environ.pop(k) for k in GUARD_VARS if k in os.environ}
-    try:
-        yield
-    finally:
-        os.environ.update(saved)
-
-
-@pytest.fixture
-def live_x(tmp_path, monkeypatch):
-    """X, a temp dir declared the live home; NORD_HOME pinned to X outside monkeypatch."""
-    x = tmp_path / "declared_live_home"
-    x.mkdir()
-    monkeypatch.setattr(home, "_default_live_home", lambda: str(x))
-    prev = os.environ.get("NORD_HOME")
-    os.environ["NORD_HOME"] = str(x)
-    try:
-        assert home._guard_armed()
-        with pytest.raises(LiveHomeRefused, match="equal"):
-            assert_not_live_home(str(x))
-        with unarmed():
-            assert not home._guard_armed()
-        yield str(x)
-    finally:
-        if prev is None:
-            os.environ.pop("NORD_HOME", None)
-        else:
-            os.environ["NORD_HOME"] = prev
-
-
-def _lake(x):
-    return os.path.join(x, "brain_lake.bin")
 
 
 def test_the_fixture_declares_the_temp_home_live(live_x):
@@ -122,25 +85,6 @@ def test_patching_the_wrong_binding_leaves_the_refusal_in_place(live_x, monkeypa
 
 
 BORN = {"kind": "unit", "origin": "born", "unit_id": 7, "problem_id": "p"}
-
-
-@contextlib.contextmanager
-def _live_brain():
-    """A persist Brain built on the declared-live home INSIDE unarmed() (its owner store is
-    folded in the unarmed region); closed on exit. Each test builds its own: no test depends on
-    another having run."""
-    import gc
-
-    from snn_data_lake.engine.brain import make_brain
-
-    with unarmed():
-        brain = make_brain(seed=0, persist=True)
-    try:
-        yield brain
-    finally:
-        brain.close()
-        del brain
-        gc.collect()
 
 
 def test_birth_records_fold_on_a_declared_live_home(live_x, monkeypatch):

@@ -83,6 +83,35 @@ def real_home_stamp():
     return changed
 
 
+@pytest.fixture
+def live_x(tmp_path, monkeypatch):
+    """G9LIVE: X, a LEAF temp dir declared the live home through the guard's own input
+    (substrate.home._default_live_home); NORD_HOME pinned to X OUTSIDE monkeypatch and restored
+    in finally. Build isolated lakes in a SIBLING of X, never in tmp_path itself (it contains X)."""
+    from g9live_support import unarmed
+
+    from snn_data_lake.substrate import home
+    from snn_data_lake.substrate.home import LiveHomeRefused, assert_not_live_home
+
+    x = tmp_path / "declared_live_home"
+    x.mkdir()
+    monkeypatch.setattr(home, "_default_live_home", lambda: str(x))
+    prev = os.environ.get("NORD_HOME")
+    os.environ["NORD_HOME"] = str(x)
+    try:
+        assert home._guard_armed()
+        with pytest.raises(LiveHomeRefused, match="equal"):
+            assert_not_live_home(str(x))
+        with unarmed():
+            assert not home._guard_armed()
+        yield str(x)
+    finally:
+        if prev is None:
+            os.environ.pop("NORD_HOME", None)
+        else:
+            os.environ["NORD_HOME"] = prev
+
+
 @pytest.fixture(scope="module", autouse=True)
 def _hermetic_module_home(tmp_path_factory):
     """A module's OWN NORD_HOME for module-scoped fixtures, set up BEFORE the function-scoped
