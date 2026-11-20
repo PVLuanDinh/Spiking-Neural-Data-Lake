@@ -699,6 +699,7 @@ IMPLEMENTATION = (
     "src/snn_data_lake/instruments/h01_partb_tangential.py",
     "src/snn_data_lake/instruments/h01_distance_kernel.py",
     "src/snn_data_lake/instruments/paired_contrast.py",
+    "src/snn_data_lake/infra/paired_statistic.py",
 )
 
 
@@ -1056,6 +1057,7 @@ HARNESS = (
     "src/snn_data_lake/instruments/h01_partb_tangential.py",
     "src/snn_data_lake/instruments/h01_distance_kernel.py",
     "src/snn_data_lake/instruments/paired_contrast.py",
+    "src/snn_data_lake/infra/paired_statistic.py",
     "src/snn_data_lake/growth/wiring_prior.py",
     "tests/test_h01_partb_tangential.py",
     "tests/test_wiring_prior.py",

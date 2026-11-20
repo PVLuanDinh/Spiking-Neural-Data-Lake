@@ -419,6 +419,7 @@ CORE = [
     # substrate â€” the spiking data-lake, telemetry, and infra (not a brain region)
     "infra._mathutils",
     "instruments.paired_contrast",  # T077 2.10: the seed-paired t + exact FPR, lifted from the T063 harness
+    "infra.paired_statistic",  # GAP7 c2: the statistic moved out of paired_contrast; NO __main__ -- import smoke only; the instrument's self-check above and tests/test_paired_contrast.py pin it
     "instruments.representational_drift",  # D-R0 2.1/2.2: stability_index + aa / dose / mov_vs_mov / agreement, each green with its constructed red; synthetic, ~10 s, no data
     "instruments.d_r0_part_a",  # D-R0 2.3/2.4 Part A driver: seven held-out freeze reds + green control, read-once fail-closed, E1 sign; synthetic, no data
     "instruments.unit_organization",  # G7 T115 P4: six instrument reds (verdict rules, guard, sampler, beta live)

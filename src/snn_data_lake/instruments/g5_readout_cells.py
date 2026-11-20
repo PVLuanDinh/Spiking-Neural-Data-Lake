@@ -14,7 +14,7 @@ brain-free engine runner `run_planted` under the closing growth gate L1c's reds 
 2.4), and the in-brain cell machinery (`run_cells`, `brain_cell`, `same_rows`, the shift's positive control
 PA3, PA4/PA8/PA10) that Part D reuses.
 
-THE STATISTIC (record 2.4): `paired_contrast.contrast` at T_BAR; MET iff non-degenerate (ruling 9: a
+THE STATISTIC (record 2.4): `paired_statistic.contrast` at T_BAR; MET iff non-degenerate (ruling 9: a
 zero-variance contrast reads NOT MET) AND t > T_BAR AND >= 5 seeds non-tied (|d| > 1e-6, a separate named
 restriction). The exact FPR is a DIAGNOSTIC, printed, gating nothing (Codex #9).
 

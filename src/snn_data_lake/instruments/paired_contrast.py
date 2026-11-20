@@ -46,6 +46,11 @@ from snn_data_lake.infra.paired_statistic import (
     permutation_fpr_detail,
 )
 
+# GAP7 commit 2 (2026-11-19): the names imported above are for THIS module's own use and are NOT a
+# re-export (the statistic's home is infra/paired_statistic; import it from there). The public
+# surface here is exactly the Monte-Carlo mode and the g9 constructed-record half.
+__all__ = ["MC_DRAWS", "evaluate_g9_primary_records", "main", "mc_label", "permutation_fpr_mc"]
+
 # the Monte-Carlo FPR beyond MITM_MAX_N (A0d): 200,000 draws bound the printed SE at .0005 at p = .05
 MC_DRAWS = 200_000
 

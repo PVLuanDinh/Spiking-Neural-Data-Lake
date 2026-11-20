@@ -19,7 +19,7 @@ THE READING (A2-A3) is a pure function of tri-state contrasts (+1 / 0 / -1 again
 the kernel K is selected first and verdict-independently, then the rows are read top to bottom:
 REFUSED, NOT_READ_REGION_INVALID, RED_FLAT, NOT_READ_BOUNDARY, NOT_READ_DISAGREE, RED_FLAT_REGION,
 RED_EXP, PASS_* . A degenerate (zero-variance) contrast is NOT MET (ruling 9, disclosed as stricter
-than `paired_contrast.contrast`); band B sits on top of the paired t.
+than `paired_statistic.contrast`); band B sits on top of the paired t.
 
 THE ORDER IS ENFORCED, NOT ADVISED (A5, A6, A8). `run_planted_stage` reads POSITIONS, layer bands
 and degree MARGINALS only: the flat CALIBRATION set defines the bands, they are locked (sha256),

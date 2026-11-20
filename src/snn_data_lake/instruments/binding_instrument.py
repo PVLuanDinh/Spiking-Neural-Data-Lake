@@ -591,7 +591,7 @@ def _t080_band(entry):
 
 
 def t080_contrasts(per_seed, score=None, band=None, g0=None, bar=T080_BAR):
-    """2.3's conjuncts, each decided by `instruments/paired_contrast.contrast` (the ONE
+    """2.3's conjuncts, each decided by `infra/paired_statistic.contrast` (the ONE
     statistic; nothing is re-spelled here).
 
       (g0) t over seeds of (congruent fraction ALIGNED - congruent fraction NULL), the

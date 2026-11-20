@@ -705,7 +705,7 @@ class Verdict(NamedTuple):
     degenerate: bool
     t: float
     fpr: float  # operative: 2^8 flips under the ACTUAL verdict rule
-    ref_fpr: float  # reference: paired_contrast.contrast's own rate (the incumbent t-test rule)
+    ref_fpr: float  # reference: paired_statistic.contrast's own rate (the incumbent t-test rule)
     mean: float
     sd: float
     lower95: float

@@ -51,8 +51,8 @@ from typing import NamedTuple
 T_BAR = 1.895  # paired one-sided t, 7 d.f., alpha = 0.05 (PLAN-FINAL Part F preamble)
 # paired one-sided t, 30 d.f. (S = 31), alpha = 0.05: pool_selection.t_quantile(0.95, 30) = 1.6972609 rounded UP
 # at the fourth place (3.9e-5 stricter), as T_BAR = 1.895 rounds 1.8945786 up at the third. This module does
-# NOT import pool_selection (a live module importing an EXEMPT instrument makes dormancy_gate name EXEMPT
-# rows stale -- see the docstring); the tie between the two lives in tests/test_pool_selection.py.
+# NOT import pool_selection (an instrument: engine-side and shared code never import one, and a live module
+# importing an EXEMPT instrument makes dormancy_gate name EXEMPT rows stale); the tie between the two lives in tests/test_pool_selection.py.
 T_BAR_S31 = 1.6973
 
 # above MITM_MAX_N the 2^(n/2) half-enumerations are refused, never approximated; more than MITM_MAX_BAND flips

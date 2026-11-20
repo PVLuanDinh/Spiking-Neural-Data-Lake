@@ -1146,7 +1146,7 @@ def _line(c):
     return f"{c.name}: {verdict}{deg} t={c.t:.4f} FPR={c.fpr}"
 
 
-# distinct-from: instruments/paired_contrast.py::contrast -- decides MET/degenerate over a list of
+# distinct-from: infra/paired_statistic.py::contrast -- decides MET/degenerate over a list of
 #   differences it is HANDED, and is the function this one calls. It has no notion of a reading, a
 #   readability or a refusal, and cannot: by the time diffs reach it the fabrication has happened.
 #   This is the guard in front of it -- whether a contrast may be BUILT at all. Read, imported,

@@ -358,7 +358,7 @@ class AgencyMonitor:
 # distinct-from: instruments/prior_drift_harness.py -- a scratch-POPULATION drift harness whose
 #   "reading" is a host-settling measurement with its subject PID beside it. Different
 #   subject, different quantity; its paired statistic is the one this module IMPORTS from
-#   `instruments/paired_contrast` rather than re-spelling. Read.
+#   `infra/paired_statistic` rather than re-spelling. Read.
 # distinct-from: gates/amdahl_gate.py -- a live/neuter/sham paired reading over tick
 #   COST on three scratch brains. This pairs INTACT against SHOVED on the per-joint
 #   command-to-outcome coupling; no timing quantity is read at all. Read.
@@ -744,7 +744,7 @@ def _t079_score(entry, joint, arm):
 
 
 def t079_contrasts(intact, shoved, deadband=T079_DEADBAND, score=_t079_score, bar=T079_BAR):
-    """2.3's conjuncts, each decided by `instruments/paired_contrast.contrast` (the ONE
+    """2.3's conjuncts, each decided by `infra/paired_statistic.contrast` (the ONE
     statistic; nothing is re-spelled here).
 
     `intact` and `shoved` are per-seed lists of `{"read": t079_read(...), "floor":
@@ -1380,7 +1380,7 @@ def _t079_refusals(read, seed, arm):
 # distinct-from: instruments/attention_schema.py::run_t078_campaign and
 #   faculties/metacognitive_monitor.py's campaign -- the PATTERN this follows (2.1 names them as
 #   the thing to reuse), over a different instrument, different arms and a different pin.
-#   Read; no state, no pin and no statistic is shared beyond `instruments/paired_contrast`,
+#   Read; no state, no pin and no statistic is shared beyond `infra/paired_statistic`,
 #   which all three IMPORT.
 def run_t079_campaign(seeds=T079_SEEDS, n_ticks=T079_N_TICKS, pin=T079_PIN):
     """The campaign (2.2-2.3): record, read, floor, contrast, pin ONCE. Returns an exit code.

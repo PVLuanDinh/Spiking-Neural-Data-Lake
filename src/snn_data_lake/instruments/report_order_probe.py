@@ -448,7 +448,7 @@ def t081_read(rows):
     return out
 
 
-# distinct-from: instruments/paired_contrast.py::contrast -- THE statistic, imported and called
+# distinct-from: infra/paired_statistic.py::contrast -- THE statistic, imported and called
 #   here, never re-spelled. The three readers below compute a per-seed NUMBER for it to test (or,
 #   for (g0) and (c2), a per-seed COUNT that 2.3 bars exactly and hands to no test at all). Read.
 def _t081_c1(entry):
@@ -515,13 +515,13 @@ def t081_contrasts(per_seed, score=None, c2=None, bar=T081_BAR):
          maps to REFUSED, never to a STOP.
     (c1) NAMED > SCRAMBLED AT THE LESION -- the licensed sentence, and THE ONLY BARRED CLAIM: the
          paired one-sided t over the seeds of (f_named(1.0) - f_scr(1.0)) against `T081_BAR`,
-         decided by `instruments/paired_contrast.contrast` with its exact sign-flip FPR beside it.
+         decided by `infra/paired_statistic.contrast` with its exact sign-flip FPR beside it.
     (c2) THE SCRAMBLED INTERMEDIATE LEAVES THE REPORT UNCHANGED -- the C5 row's own dissociation
          input. AN EXACT COUNT per 2.3: zero on every seed, with the offending seed and its ticks
          NAMED. Never a bar to raise.
 
     DISCLOSED READING of the builder brief, which paraphrased all three as going "through
-    `instruments.paired_contrast.contrast`": 2.3, which is frozen and outranks the paraphrase,
+    `infra/paired_statistic.contrast`": 2.3, which is frozen and outranks the paraphrase,
     makes only (c1) a t -- (g0) is "on every seed at least 2 distinct reported contents" and (c2)
     is "a count, exact". They are implemented as 2.3 words them.
 

@@ -960,7 +960,12 @@ EXEMPT = {
         "readout_staleness (the MC mode; itself a permanent instrument) and "
         "tests/test_paired_contrast.py. Before the move this module was reachable only because "
         "it HELD the statistic the faculties import; that reachability was never a charge of the "
-        "campaign half, and the row says so rather than claiming a wire",
+        "campaign half, and the row says so rather than claiming a wire. The g9 constructed-record "
+        "half (evaluate_g9_primary_records and its _g9_* fixtures) has no consumer outside "
+        "tests/test_paired_contrast.py and refuses every deciding purpose. RETIRE CONDITION: delete "
+        "that half (P2/P3 deletion) once the G9 campaign's own record reader supersedes it or it "
+        "has no test left that needs it, and drop this row when the module is the MC mode alone and "
+        "readout_staleness reaches a live path, or when the module is deleted",
     ),
     "attention_schema": (
         "permanent",

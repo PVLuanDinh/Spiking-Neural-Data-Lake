@@ -20,7 +20,7 @@ import numpy as np
 
 from snn_data_lake.faculties.crossmodal_binder import CrossModalBinder
 from snn_data_lake.infra._mathutils import q95
-from snn_data_lake.instruments.paired_contrast import contrast
+from snn_data_lake.infra.paired_statistic import contrast
 
 REPO = Path(__file__).resolve().parents[2]
 PIN = REPO / "tools" / "t080_temporal_binding.json"
