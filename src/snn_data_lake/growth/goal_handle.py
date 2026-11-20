@@ -11,6 +11,8 @@ import tempfile
 import threading
 from pathlib import Path
 
+from snn_data_lake.growth.learning_progress import fold_view
+
 #: SIX kinds, a closed allow-list. "sleep_save" is reachable only through `record_sleep_save`.
 HANDLE_KINDS = frozenset(
     {
@@ -37,7 +39,7 @@ class GoalHandle:
 
     def record_event(self, row):
         """Append one row of the five non-"sleep_save" handle kinds; any other kind is refused."""
-        row = dict(row) if isinstance(row, dict) else None  # SNAPSHOT: check and write one copy
+        row = fold_view(dict(row)) if isinstance(row, dict) else None  # SNAPSHOT, as the fold sees
         kind = row.get("kind") if row is not None else None
         if not isinstance(kind, str) or kind not in _EVENT_KINDS:
             raise ValueError(

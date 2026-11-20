@@ -9,7 +9,7 @@ import os
 import sys
 
 import pytest
-from g9live_support import _journal_rows, _lake, _live_brain, unarmed
+from g9live_support import NeverEqualStr, _journal_rows, _lake, _live_brain, unarmed
 
 from snn_data_lake.growth import goal_handle
 from snn_data_lake.growth.goal_handle import HANDLE_KINDS
@@ -88,9 +88,11 @@ def test_problem_and_unit_are_refused_by_name_through_the_handle(live_x, tmp_pat
     Ledger's own kind refusal from step 1, RED 0); lake bytes unchanged in all four. Also the two
     check-then-copy inputs (review defects A and B): a list-of-pairs payload on record_sleep_save
     and a dict whose get() lies on record_event; a from-disk read-back shows NO problem or unit
-    row was written. CONTROL: a caller-built Ledger on an ISOLATED home writes a problem row and
-    a unit row (its own open_problem / record_units) and reads them back, so the kinds are
-    writable by their proper owner and refused only at the handle."""
+    row was written. NOTE: the list-of-pairs leg stays green without the handle's own code (the
+    Ledger below refuses it): it is a CONTROL of that layer; the lying-dict leg is the handle's.
+    CONTROL: a caller-built Ledger on an ISOLATED home writes a problem row and a unit row (its
+    own open_problem / record_units) and reads them back, so the kinds are writable by their
+    proper owner and refused only at the handle."""
     from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
 
     with _live_brain() as brain:
@@ -106,6 +108,11 @@ def test_problem_and_unit_are_refused_by_name_through_the_handle(live_x, tmp_pat
             handle.record_sleep_save([("kind", "unit"), ("unit_id", 1)])
         with pytest.raises(ValueError, match="record_event takes kinds"):
             handle.record_event(_LyingDict(kind="problem", problem_id="p"))
+        # DEFECT C1: a key that never equals "kind" beside the real one (a wire duplicate)
+        with pytest.raises(ValueError, match="collide"):
+            handle.record_event({"kind": "sleep_bout", NeverEqualStr("kind"): "unit"})
+        with pytest.raises(ValueError, match="collide"):
+            handle.record_sleep_save({NeverEqualStr("kind"): "problem"})
         assert os.path.getsize(_lake(live_x)) == size
         kinds = _disk_kinds(live_x, monkeypatch)
         assert "problem" not in kinds and "unit" not in kinds

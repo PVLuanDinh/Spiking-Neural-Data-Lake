@@ -123,6 +123,20 @@ class LearningProgress:
         return self._n.get(region, 0)
 
 
+# distinct-from: instruments/sleep_pruner_census.py, instruments/attention_schema.py -- those
+#   "fold" per-seed statistics; this one encodes and decodes a single lake ROW to judge it as the
+#   GoalStore fold will see it (the kind-lock's one view). Sites read by description.
+def fold_view(row):
+    """The row as the lake fold will decode it: one encode, one decode (plain dict, plain str).
+    A row whose keys collide when encoded (a str subclass that never equals "kind" beside
+    "kind") is refused by name: the wire would carry a duplicate key and the fold keeps the
+    last. NaN and non-JSON values raise as before."""
+    decoded = json.loads(json.dumps(row, allow_nan=False, sort_keys=True))
+    if not isinstance(decoded, dict) or len(decoded) != len(row):
+        raise ValueError("row keys collide when encoded: the fold would see a different row")
+    return decoded
+
+
 class GoalStore:
     """Goal records in THE ONE LAKE (_T_GOAL), with a derived cosine index (a CACHE).
 
@@ -325,7 +339,7 @@ class GoalStore:
         have their own validated API above."""
         if not isinstance(row, dict):
             raise ValueError(f"append_event takes a non-goal event row, got {row!r}")
-        row = dict(row)  # SNAPSHOT first: check and write the same plain copy (a subclass can lie)
+        row = fold_view(dict(row))  # SNAPSHOT, judged as the fold will see it (plain copy)
         if row.get("kind") in (None, "create", "lp", "outcome"):
             raise ValueError(f"append_event takes a non-goal event row, got {row!r}")
         json.dumps(row, allow_nan=False)  # a NaN would write invalid JSON into an IMMORTAL row

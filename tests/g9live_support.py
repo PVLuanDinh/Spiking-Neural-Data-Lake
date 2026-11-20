@@ -21,6 +21,17 @@ def unarmed():
         os.environ.update(saved)
 
 
+class NeverEqualStr(str):
+    """A str subclass that never equals anything (not even a same-text str) but hashes as plain
+    text: as a dict key beside "kind" it survives a snapshot as a SECOND key that json.dumps
+    writes under the same text (a duplicate "kind" key, last one wins on decode)."""
+
+    __hash__ = str.__hash__
+
+    def __eq__(self, other):
+        return False
+
+
 def _lake(x):
     """The brain lake path inside the declared-live home X."""
     return os.path.join(x, "brain_lake.bin")

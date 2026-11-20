@@ -107,6 +107,41 @@ def test_goal_store_append_event_checks_the_copy_it_writes(tmp_path):
     assert os.path.getsize(lake) == before
 
 
+def test_a_key_that_never_equals_kind_cannot_write_a_second_kind_key(tmp_path):
+    """DEFECT C1 (Opus review of steps 7-8). A str-subclass key that never equals "kind" survives
+    every snapshot beside the real "kind"; json.dumps writes BOTH under one text and the fold's
+    json.loads keeps the last: {"kind": "sleep_bout", K("kind"): "unit"} became a "unit" row. Judged
+    AS THE FOLD SEES IT (encode, decode), the row is refused by name at every door and nothing is
+    written. RED before the fix: no door refused it and the lake held a unit row."""
+    from g9live_support import NeverEqualStr
+
+    lake = tmp_path / "lake.bin"
+    ledger = Ledger(lake, VALUES)
+    before = os.path.getsize(lake)
+    sneaky = {"kind": "sleep_bout", NeverEqualStr("kind"): "unit"}
+    with pytest.raises(ValueError, match="collide"):
+        ledger.record_event(dict(sneaky))
+    with pytest.raises(ValueError, match="collide"):
+        ledger.record_sleep_save({NeverEqualStr("kind"): "problem"})
+    with pytest.raises(ValueError, match="collide"):
+        GoalStore(str(lake)).append_event(dict(sneaky))
+    assert os.path.getsize(lake) == before and _kinds(lake) == []
+
+
+def test_a_kind_value_whose_text_is_a_goal_kind_is_judged_as_decoded(tmp_path):
+    """DEFECT C1, the value half: a str subclass that never equals "create" but encodes as it
+    passed the goal-kind refusal (`in` uses ==) and was written as a create row. The refusal now
+    reads the DECODED kind."""
+    from g9live_support import NeverEqualStr
+
+    lake = tmp_path / "lake.bin"
+    store = GoalStore(str(lake))
+    before = os.path.getsize(lake)
+    with pytest.raises(ValueError, match="non-goal event row"):
+        store.append_event({"kind": NeverEqualStr("create"), "goal_id": 0})
+    assert os.path.getsize(lake) == before
+
+
 def test_record_sleep_save_refusal_names_the_kind(tmp_path):
     """RED on base (nothing raises). The message carries the offending kind's repr."""
     ledger = Ledger(tmp_path / "lake.bin", VALUES)

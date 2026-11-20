@@ -10,7 +10,7 @@ import os
 
 import pytest
 from g9live_support import _lake, _live_brain, unarmed
-from test_fcc_e2b_pieces import SEED, _bind, _factory
+from test_fcc_e2b_pieces import SEED, _bind, _factory  # COUPLING: helpers of test_fcc_e2b_pieces
 
 from snn_data_lake.growth.growth_loop import LedgerError
 from snn_data_lake.growth.learning_progress import GoalStore

@@ -10,7 +10,7 @@ import os
 
 import pytest
 from test_canonical_adapter_ready import _bound_adapter
-from test_fcc_e2b_pieces import _bind, _owner
+from test_fcc_e2b_pieces import _batch, _bind, _owner  # COUPLING: helpers of test_fcc_e2b_pieces
 
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, LedgerError
 from snn_data_lake.growth.learning_progress import GoalStore
@@ -64,9 +64,10 @@ def _adapter_with(handle):
 
 def test_a_torn_frame_refusal_propagates_under_its_own_name_and_reads_nothing():
     """RED ON BASE (no handle path). G9_OWNER_STORE_TORN (a foreign in-flight frame) is a plain
-    RuntimeError, NOT a LedgerError: the meter branch lets it propagate unchanged. It is retryable
-    BY THE CALLER: the write-ahead was refused, so nothing was appended and the read never ran
-    (the stub owner has no retention sets, so a read would have ended in a KeyError instead)."""
+    RuntimeError, NOT a LedgerError: the meter branch lets it propagate unchanged. For THIS task
+    it reads nothing and appends nothing (the write-ahead was refused; the stub owner has no
+    retention sets, so a read would have ended in a KeyError instead). It is NOT a promise that a
+    caller can simply retry: see test_a_torn_refusal_inside_judge_spends_the_judgment."""
     torn = RuntimeError("G9_OWNER_STORE_TORN: a torn frame sits at the cursor")
     handle = _Handle(torn)
     adapter = _adapter_with(handle)
@@ -94,12 +95,56 @@ def test_the_handle_branch_writes_one_write_ahead_row_before_the_read():
     ]
 
 
-def test_the_detection_rule_is_the_missing_attribute():
-    """The E2b pin's owner has NO lend_goal_handle (the no-handle branch); a stub that adds one
-    takes the handle branch."""
-    assert getattr(_bound_adapter()._engine_binding["owner"], "lend_goal_handle", None) is None
-    owner = _adapter_with(_Handle())._engine_binding["owner"]
-    assert getattr(owner, "lend_goal_handle", None) is not None
+def test_an_owner_whose_lend_goal_handle_is_none_takes_the_no_handle_branch(tmp_path, monkeypatch):
+    """DRIVES THE PRODUCTION BRANCH (replaces a vacuous attribute check). The detection rule is
+    `getattr(owner, "lend_goal_handle", None) is None`, so an attribute that EXISTS but is None is
+    the no-handle branch too: read-only, refusing the append with G9_NO_GOAL_HANDLE and writing
+    nothing. The other two cases are pinned by name elsewhere in this file: an owner WITHOUT the
+    attribute by test_a_no_handle_metered_read_appends_nothing, an owner WITH a handle by
+    test_the_handle_branch_writes_one_write_ahead_row."""
+    lake = tmp_path / "lake.bin"
+    Ledger(lake, BudgetValues(first=52, beta=1.5))
+    size = os.path.getsize(lake)
+    monkeypatch.setattr(home, "knowledge_path", lambda: str(lake))
+    adapter = _bound_adapter()
+    adapter._engine_binding["owner"].lend_goal_handle = None
+    with pytest.raises(LedgerError, match="G9_NO_GOAL_HANDLE"):
+        adapter.read_retention(adapter.problem.id, meter=_frozen())
+    assert os.path.getsize(lake) == size
+
+
+def test_a_torn_refusal_inside_judge_spends_the_judgment(monkeypatch):
+    """DISCLOSED COST (Opus review, C2). JointMaskSearch's judge (SolvedMaskProblem.judge) sets
+    `_judged = True` BEFORE its old-task loop. A G9_OWNER_STORE_TORN from the meter branch inside
+    that loop therefore spends the judgment: nothing was consumed for the refused task, but a
+    retry raises SelectionLeak ("judge read twice"), and with two old tasks the earlier task's
+    row would already be consumed. Fail-closed (never two reads); no retry loop was added; the
+    cross-process arbitration row is the fix. Pinned here with ONE old task (the only other
+    registered problem is the twin): the torn refusal consumed no row, the retry is refused."""
+    from snn_data_lake.instruments.joint_mask_search import SelectionLeak, SolvedMaskProblem
+
+    with _owner() as (brain, _):
+        _bind(brain, "ii.twin")
+        adapter = _bind(brain)
+        ledger, units, rows, ticket = _batch(brain, adapter)
+        adapter.admit(units, rows, ticket)
+        ledger.record_attempt(adapter.problem.id, adapter.attempt(1))
+        problem = SolvedMaskProblem(adapter, ledger.ledger(adapter.problem.id))
+        winner = tuple([1] * problem.n)
+        meter = Meter(problem)
+        meter.freeze(winner)
+        handle = brain.lend_goal_handle()
+
+        def torn(row):
+            raise RuntimeError("G9_OWNER_STORE_TORN: a torn frame sits at the cursor")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(handle, "record_event", torn)
+            with pytest.raises(RuntimeError, match="G9_OWNER_STORE_TORN"):
+                problem.judge(winner, meter=meter)
+        assert [r for r in handle.events() if r["kind"] == "retention_final"] == []
+        with pytest.raises(SelectionLeak, match="twice"):
+            problem.judge(winner, meter=meter)
 
 
 def test_a_foreign_append_between_two_metered_reads_is_seen_by_the_second(monkeypatch):

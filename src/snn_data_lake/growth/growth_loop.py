@@ -39,7 +39,7 @@ from pathlib import Path
 from snn_data_lake.gates.unit_label_gate import LABEL_FIELDS, require_admissible
 from snn_data_lake.growth.grown_code import apply_unit_row
 from snn_data_lake.growth.growth_stop import GrowthStop
-from snn_data_lake.growth.learning_progress import GoalStore
+from snn_data_lake.growth.learning_progress import GoalStore, fold_view
 from snn_data_lake.growth.placement import place_labeled
 from snn_data_lake.substrate.home import LiveHomeRefused, assert_not_live_home
 
@@ -366,7 +366,7 @@ class Ledger:
         their own API -- and GoalStore.append_event refuses goal kinds and NaN."""
         if not isinstance(row, dict):
             raise ValueError(f"record_event takes another owner's row, got {row!r}")
-        row = dict(row)  # SNAPSHOT first: check and write the same plain copy (a subclass can lie)
+        row = fold_view(dict(row))  # SNAPSHOT, judged as the fold will see it (a subclass can lie)
         if row.get("kind") in ("problem", "unit"):
             raise ValueError(f"record_event takes another owner's row, got {row!r}")
         self._append_raw(row)
@@ -378,7 +378,7 @@ class Ledger:
             raise ValueError(
                 f"record_sleep_save takes a payload without 'kind', got {payload['kind']!r}"
             )
-        self._append_raw({"kind": "sleep_save", **payload})
+        self._append_raw(fold_view({"kind": "sleep_save", **payload}))
 
 
 # distinct-from: growth/function_preserving_growth.py -- its `_eligibility_seed` points a Net2Net/GradMax unit at
@@ -950,9 +950,11 @@ class CanonicalGrowthAdapter:
                         "retention_final row cannot be written"
                     )
                 # A RuntimeError("G9_OWNER_STORE_TORN ...") (a foreign writer's in-flight frame)
-                # PROPAGATES under its own name, not as a LedgerError: the write-ahead was refused,
-                # so nothing was appended and nothing was read; the CALLER may retry the whole
-                # read_retention (no silent retry loop here).
+                # PROPAGATES under its own name, not as a LedgerError. For THIS task the write-ahead
+                # was refused: nothing appended, nothing read. It is NOT a promise of a safe retry:
+                # JointMaskSearch's judge sets _judged before its old-task loop, so a retry raises
+                # SelectionLeak and an earlier task's row is already consumed (the judgment is
+                # spent; fail-closed). No retry loop here; the arbitration row is the fix.
                 handle.record_event(
                     {
                         "kind": "retention_final",
