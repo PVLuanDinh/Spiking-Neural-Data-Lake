@@ -191,6 +191,17 @@ _RECLASSIFIED_REACHABLE_TO_EXEMPT = {
 }
 
 
+# Declared DELETIONS of OLD reachable modules (present and reachable at T0, merged into another
+# module and deleted since). {dotted name: reason}; applied only while the name is really gone from
+# the live brain-module set, so a stale row derives nothing and a resurrected file reds.
+_DELETED_REACHABLE = {
+    "snn_data_lake.instruments.neuronal_avalanches": (
+        "GAP7 commit 10 (2026-11-19): merged into reservoir.criticality_regulator (Branching"
+        "Network and its statistics), its only live importer; the file and its REGIONS row are gone"
+    ),
+}
+
+
 def _census_delta(base):
     """How far the module census ("structural census of modules on disk") must move from T0's
     capture: each brain module ADDED since `base` (git), classified as live_coverage() classifies
@@ -215,9 +226,10 @@ def _census_delta(base):
         for m in _RECLASSIFIED_REACHABLE_TO_EXEMPT
         if m in dg._CANON and dg._CANON[m] in exempt and dg._CANON[m] not in reach
     } - added
+    gone = {m for m in _DELETED_REACHABLE if m not in dg.BRAIN_MODULES}
     return {
-        "total": len(added),
-        "reachable": len(added & reach) - len(flipped),
+        "total": len(added) - len(gone),
+        "reachable": len(added & reach) - len(flipped) - len(gone),
         "exempt": len(added & exempt) + len(flipped),
         "dormant": len(added - reach - exempt),
     }

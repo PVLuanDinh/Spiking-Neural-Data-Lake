@@ -125,11 +125,14 @@ def test_allowlist_is_exact_and_pins_the_design_inventory():
     # instruments.report_order_probe pair: now 23 statements in 5 files across 12 pairs
     # reaching 8 instruments modules. COMMIT 4 (staged_sleep_bout moved to engine/) retired both its
     # pairs (engine.brain, readout.interaction_learning): now 21 statements in 4 files across 10
-    # pairs reaching 7 instruments modules.
+    # pairs reaching 7 instruments modules. COMMIT 10 (neuronal_avalanches merged into
+    # reservoir/criticality_regulator) retired reservoir.criticality_regulator ->
+    # instruments.neuronal_avalanches: now 20 statements in 3 files across 9 pairs reaching 6
+    # instruments modules.
     assert {k: len(v) for k, v in sites.items()} == allow, sorted(set(sites) ^ set(allow))
-    assert sum(allow.values()) == 21
-    assert len({k[0] for k in allow}) == 4
-    assert len({k[1] for k in allow}) == 7
+    assert sum(allow.values()) == 20
+    assert len({k[0] for k in allow}) == 3
+    assert len({k[1] for k in allow}) == 6
     assert import_manifest.direction_reds(sites, allow) == []
     # A NEW engine-to-instruments import reds: an allow-list with the entry trimmed must
     # fire DIRECTION-NEW naming the pair. An entry whose import has gone reds as STALE --
@@ -255,6 +258,27 @@ def test_staged_sleep_bout_lives_in_engine_and_nothing_engine_side_imports_its_o
     assert importlib.util.find_spec("snn_data_lake.instruments.staged_sleep_bout") is None
     sites = import_manifest.direction_sites()
     assert [k for k in sites if k[1] == "instruments.staged_sleep_bout"] == []
+
+
+def test_branching_network_lives_in_the_criticality_regulator_and_the_instrument_is_gone():
+    """GAP7 commit 10: `BranchingNetwork` lives in reservoir/criticality_regulator, the regulator
+    imports no instruments module, and instruments/neuronal_avalanches no longer exists.
+
+    RED on base: the regulator imports BranchingNetwork from instruments.neuronal_avalanches (the
+    pair is on the tree) and that module file exists.
+    """
+    import importlib.util
+
+    from snn_data_lake.reservoir import criticality_regulator
+
+    assert criticality_regulator.BranchingNetwork.__module__ == criticality_regulator.__name__
+    assert importlib.util.find_spec("snn_data_lake.instruments.neuronal_avalanches") is None
+    sites = import_manifest.direction_sites()
+    assert [k for k in sites if k[0] == "reservoir.criticality_regulator"] == []
+    net = criticality_regulator.BranchingNetwork(n=200, sigma=1.0, seed=0)
+    net.run(200)
+    ratio = criticality_regulator.BranchingNetwork.measured_branching_ratio(net.branching_trace)
+    assert 0.5 < ratio < 1.6
 
 
 def test_self_check_cli_exits_zero():

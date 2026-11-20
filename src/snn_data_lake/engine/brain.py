@@ -505,7 +505,7 @@ class Brain:
         #     Galton-Watson ground truth it is unbiased with sampling noise: max |err| 0.0074 at
         #     seed 0 over sigma in [0.7, 1.2], and 0.0117 across seeds 0..11 (this clause said
         #     "|err| <= 0.008" and that was one draw quoted as a bound; see the SUBSAMPLING note in
-        #     instruments/neuronal_avalanches.measured_branching_ratio for the condition under which even
+        #     reservoir/criticality_regulator.BranchingNetwork.measured_branching_ratio for the condition under which even
         #     that stops holding, which no live path here violates);
         #   * a branching ratio has a PRINCIPLED within-system reference point -- sigma = 1 is the
         #     critical point of the process itself, not an externally calibrated cutoff -- so "is my

@@ -339,7 +339,6 @@ REGIONS = {
         "nef_compute",
         "neuro_chip",
         "neuro_chip_stream",
-        "neuronal_avalanches",
         # the plan's seed-paired t + exact sign-flip FPR (lifted from the T063 harness, T077 2.10)
         "paired_contrast",
         # specs/022 D-R0: the Marks & Goard stability index (RDI) and its four synthetic criteria; offline, never a tick

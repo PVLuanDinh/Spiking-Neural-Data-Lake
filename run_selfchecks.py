@@ -165,7 +165,6 @@ CORE = [
     "growth.hodgkin_huxley",
     "growth.alif_neuron",
     "faculties.divisive_normalization",
-    "instruments.neuronal_avalanches",
     "reservoir.cortical_microcircuit",
     "growth.cortical_prior",  # H01 human reference data: every entry carries its four attributes
     "growth.h01_ingest",  # T062: the c3 synapse graph -- 8 gates, each with its red, offline
