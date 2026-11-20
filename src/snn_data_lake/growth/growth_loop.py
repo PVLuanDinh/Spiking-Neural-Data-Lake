@@ -353,6 +353,10 @@ class Ledger:
 
     def record_sleep_save(self, payload):
         """G6's API: one "sleep_save" row on this class (the fold passes it through untouched)."""
+        if "kind" in payload:
+            raise ValueError(
+                f"record_sleep_save takes a payload without 'kind', got {payload['kind']!r}"
+            )
         self._append_raw({"kind": "sleep_save", **dict(payload)})
 
 
