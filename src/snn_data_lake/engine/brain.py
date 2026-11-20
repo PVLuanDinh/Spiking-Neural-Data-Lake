@@ -5501,13 +5501,14 @@ class Brain:
         """Run the G3 reconciler (named refusal, no repair append) for these born populations."""
         from snn_data_lake.growth.batch_reconciler import reconcile_batches
         from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
-        from snn_data_lake.substrate.home import knowledge_path, require_isolated_home
+        from snn_data_lake.readout.posed_problem import _need
 
         problem_ids = sorted(set(problem_ids))
-        if not problem_ids:  # no posed population: nothing to reconcile, no home to guard
+        if not problem_ids:  # no posed population: nothing to reconcile
             return
-        require_isolated_home()
-        ledger = Ledger(knowledge_path(), BudgetValues(52, None))  # values unused by the fold
+        store = getattr(self, "_g9_store", None)  # callers hold self._r2_lock (apply, boot, admit)
+        _need(store is not None, "the owner goal store is absent (non-persist or refused boot)")
+        ledger = Ledger._over_owner_store(store, BudgetValues(52, None))  # values unused here
         for pid in problem_ids:
             reconcile_batches(ledger, pid)
 

@@ -129,6 +129,23 @@ class Ledger:
         self.values = values
         self._store = GoalStore(str(self._path))
 
+    # distinct-from: engine/brain.py -- _model_asset resolves a gitignored model file path; this
+    #   builds a Ledger view over an owner-mode GoalStore (the Ledger's second constructor). Read.
+    @classmethod
+    def _over_owner_store(cls, store, values):
+        """The owner's Ledger VIEW over an already-built owner-mode GoalStore (no path, no guard:
+        it checks the owner flag, not the home; DESIGN-G9-LIVE-HOME.md section 3(c))."""
+        if not getattr(store, "_owner", False):
+            raise ValueError(
+                "Ledger._over_owner_store takes an owner-mode GoalStore "
+                "(GoalStore(path, owner=True))"
+            )
+        view = cls.__new__(cls)
+        view._path = None
+        view.values = values
+        view._store = store
+        return view
+
     # ---- rows ----------------------------------------------------------------------------------------
     def _append_raw(self, row):
         self._store.append_event(row)
