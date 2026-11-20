@@ -9,6 +9,7 @@ Later G9LIVE steps extend this file; this step lands the fixture and RED 5 only.
 
 import contextlib
 import os
+import socket
 
 import pytest
 
@@ -120,13 +121,118 @@ def test_patching_the_wrong_binding_leaves_the_refusal_in_place(live_x, monkeypa
     assert not os.path.exists(_lake(live_x))
 
 
+BORN = {"kind": "unit", "origin": "born", "unit_id": 7, "problem_id": "p"}
+
+
+@contextlib.contextmanager
+def _live_brain():
+    """A persist Brain built on the declared-live home INSIDE unarmed() (its owner store is
+    folded in the unarmed region); closed on exit. Each test builds its own: no test depends on
+    another having run."""
+    import gc
+
+    from snn_data_lake.engine.brain import make_brain
+
+    with unarmed():
+        brain = make_brain(seed=0, persist=True)
+    try:
+        yield brain
+    finally:
+        brain.close()
+        del brain
+        gc.collect()
+
+
+def test_birth_records_fold_on_a_declared_live_home(live_x, monkeypatch):
+    """RED 1. RED on base: with the guard armed, Brain._g9_birth_records() raises LiveHomeRefused
+    at its own require_isolated_home(). Green: the planted born unit row (written through an
+    unarmed GoalStore AFTER boot, so it reaches the owner store by catch_up) comes back from the
+    owner store. CONTROL: a fresh GoalStore over a cleared BinLog cache returns the same row."""
+    with _live_brain() as brain:
+        assert brain._r2_fault is None
+        with unarmed():
+            GoalStore(_lake(live_x)).append_event(dict(BORN))
+        assert home._guard_armed()
+        assert brain._g9_birth_records() == {7: BORN}
+        monkeypatch.setattr(home, "_LOG_CACHE", {})
+        with unarmed():
+            fresh = GoalStore(_lake(live_x)).events()
+        assert [r for r in fresh if r.get("kind") == "unit"] == [BORN]
+
+
+def test_birth_records_read_the_owner_store_not_a_fresh_fold(live_x, monkeypatch):
+    """RED on base (LiveHomeRefused at the guard). CONTROL for RED 1: a call builds no GoalStore
+    (the per-call fold is gone): the owner store built at boot is the only source."""
+    with _live_brain() as brain:
+        built = []
+        real_init = GoalStore.__init__
+
+        def spy(self, *a, **k):
+            built.append(a)
+            return real_init(self, *a, **k)
+
+        monkeypatch.setattr(GoalStore, "__init__", spy)
+        assert brain._g9_birth_records() == {}
+        assert built == []
+
+
+def test_a_non_persist_brain_has_no_owner_store_and_refuses_by_name(live_x):
+    """RED on base (LiveHomeRefused at the guard instead of the named refusal). A non-persist
+    Brain never runs _r2_boot: no store, and _g9_birth_records refuses with PosedRefused."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout.posed_problem import PosedRefused
+
+    with unarmed():
+        brain = make_brain(seed=0, persist=False)
+    try:
+        assert getattr(brain, "_g9_store", None) is None
+        with pytest.raises(PosedRefused, match="owner goal store is absent"):
+            brain._g9_birth_records()
+    finally:
+        brain.close()
+
+
+def test_a_failed_owner_store_fold_fails_boot_by_name(live_x, monkeypatch):
+    """RED on base (no store is built, so the boot stays open). The owner store's first fold
+    failing closes R2 with the named G9_OWNER_STORE_BOOT error and leaves no store."""
+    real_init = GoalStore.__init__
+
+    def boom(self, path=None, owner=False):
+        if owner:
+            raise OSError("disk gone")
+        real_init(self, path, owner)
+
+    monkeypatch.setattr(GoalStore, "__init__", boom)
+    with _live_brain() as brain:
+        assert brain._r2_fault is not None
+        assert "G9_OWNER_STORE_BOOT" in brain._r2_fault["cause"]
+        assert "disk gone" in brain._r2_fault["cause"]
+        assert brain._g9_store is None
+
+
+def _daemon_listening():
+    """True when something accepts a connection on the daemon's telemetry port (default 8137)."""
+    port = int(os.environ.get("NORD_TELEMETRY_PORT", "8137"))
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
+
 def test_the_real_home_was_not_written_by_these_tests(real_home_stamp):
-    """KEEP LAST IN THE FILE. Green on base by design. An unchanged real home (size, mtime, tail
-    hash of each .bin) shows these tests wrote nothing. A change is SKIPPED, never failed and
-    never passed: it cannot be attributed, and a running daemon appends to the real lake."""
+    """KEEP LAST IN THE FILE. Green on base by design. Size plus mtime_ns already change on any
+    append, so no tail hash is kept. An unchanged real home shows the session wrote nothing. A
+    CHANGE FAILS, unless the brain daemon is positively detected (something accepts a connection
+    on its telemetry port, 8137 by default, the repository's own daemon signal): then it SKIPS
+    naming that cause. A failure can also be a daemon the port probe missed: rerun with the
+    daemon stopped, or with NORD_TELEMETRY_PORT set to its port."""
     changed = real_home_stamp()
-    if changed:
-        pytest.skip(
-            "the real home changed during the session (a running daemon or another process is "
-            f"the expected cause; this check cannot attribute writes): {changed[:3]}"
-        )
+    if not changed:
+        return
+    if _daemon_listening():
+        pytest.skip(f"the real home changed while a daemon holds its telemetry port: {changed[:3]}")
+    pytest.fail(
+        f"the real home changed during the session and no daemon was detected: {changed[:3]}. "
+        "A daemon on another port also causes this; stop it (or set NORD_TELEMETRY_PORT) and rerun."
+    )

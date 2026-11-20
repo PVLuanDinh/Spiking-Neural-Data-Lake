@@ -5474,18 +5474,28 @@ class Brain:
             return False
 
     def _g9_birth_records(self):
-        from snn_data_lake.growth.learning_progress import GoalStore
         from snn_data_lake.readout.posed_problem import _need
-        from snn_data_lake.substrate.home import knowledge_path, require_isolated_home
 
-        require_isolated_home()
+        store = getattr(self, "_g9_store", None)  # a non-persist Brain has none (no g9 site runs)
+        _need(store is not None, "the owner goal store is absent (non-persist or refused boot)")
         records = {}
-        for row in GoalStore(knowledge_path()).events():
+        for row in store.events():
             if row.get("kind") == "unit" and row.get("origin") == "born":
                 uid = row.get("unit_id")
                 _need(type(uid) is int and uid not in records, "duplicate/malformed real birth")
                 records[uid] = row
         return records
+
+    @staticmethod
+    def _g9_build_store():
+        """The owner's ONE goal store over the default home, folded once; a failure is named."""
+        from snn_data_lake.growth.learning_progress import GoalStore
+        from snn_data_lake.substrate.home import knowledge_path
+
+        try:
+            return GoalStore(knowledge_path(), owner=True)
+        except Exception as exc:
+            raise ValueError(f"G9_OWNER_STORE_BOOT: the first goal fold failed: {exc}") from exc
 
     def _g9_reconcile(self, problem_ids):
         """Run the G3 reconciler (named refusal, no repair append) for these born populations."""
@@ -5762,6 +5772,7 @@ class Brain:
         self._r2_percept_events = []  # P3: shared events/prototype evidence, handed to the grower once
         self._r2_pseq = 0  # P3: per-session percept counter, consumed on every write ATTEMPT
         self._g9_actors = {}
+        self._g9_store = None  # the owner-mode goal store; never lent (built below, in the try)
         self._g9_apply_receipt = None
         self.brain._ixn.teach_sink = None
         self.brain._ixn.event_sink = self._record_learner_event
@@ -5779,6 +5790,7 @@ class Brain:
                 live = self.brain._ixn
                 self._r2_supported(live)
                 staged = self._r2_fresh_learner(live)
+                self._g9_store = self._g9_build_store()  # BEFORE the scan and the staged replay
                 events, refusals, session, receipt = scan_learner_events(
                     tuple(KIND_SPECS),
                     strict=True,

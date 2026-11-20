@@ -3,8 +3,6 @@
 import gc
 import os
 
-import pytest
-
 
 def _boot_and_close(monkeypatch, *, decoy):
     from snn_data_lake.engine.brain import make_brain
@@ -34,7 +32,10 @@ def test_control_persisted_brain_boots_r2_open_on_an_isolated_home(monkeypatch):
     assert _boot_and_close(monkeypatch, decoy=False) is None
 
 
-def test_birth_records_still_refused_on_the_live_home(monkeypatch):
+# REVERSED by owner D-558 (G9LIVE step 4): this test pinned the require_isolated_home() refusal
+# that the row deletes; the refusal that REMAINS on a live home is the name-the-path Ledger
+# construction, pinned by RED 5 in tests/test_g9live_live_home.py.
+def test_birth_records_read_the_owner_store_on_the_live_home(monkeypatch):
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.substrate import home
 
@@ -44,8 +45,7 @@ def test_birth_records_still_refused_on_the_live_home(monkeypatch):
     try:
         monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
         monkeypatch.setattr(home, "_default_live_home", lambda: live)
-        with pytest.raises(home.LiveHomeRefused):
-            brain._g9_birth_records()
+        assert brain._g9_birth_records() == {}  # the owner store, no guard, no per-call fold
     finally:
         brain.close()
         del brain
