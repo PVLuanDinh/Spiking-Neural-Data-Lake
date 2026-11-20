@@ -521,7 +521,7 @@ def t081_contrasts(per_seed, score=None, c2=None, bar=T081_BAR):
          NAMED. Never a bar to raise.
 
     DISCLOSED READING of the builder brief, which paraphrased all three as going "through
-    `infra/paired_statistic.contrast`": 2.3, which is frozen and outranks the paraphrase,
+    `instruments.paired_contrast.contrast`": 2.3, which is frozen and outranks the paraphrase,
     makes only (c1) a t -- (g0) is "on every seed at least 2 distinct reported contents" and (c2)
     is "a count, exact". They are implemented as 2.3 words them.
 
