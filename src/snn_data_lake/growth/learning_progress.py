@@ -37,10 +37,14 @@ effect of storage -- disclosed, not smoothed.
   PYTHONPATH=src python -m snn_data_lake.growth.learning_progress
 """
 
+import hashlib
 import json
 import math
+import os
+import threading
 
 from snn_data_lake.faculties.intrinsic_motivation import CuriosityDrive
+from snn_data_lake.substrate.binlog import _MAGIC
 from snn_data_lake.substrate.home import _T_GOAL, _log
 
 
@@ -135,8 +139,15 @@ class GoalStore:
     #: may write a given lake at a time; concurrent readers are fine (replay is a stream).
     #: The fold is FIRST-WINS on a duplicate id and _next is monotone, so even a violated
     #: precondition degrades to a refused fold, never an overwrite.
-    def __init__(self, path=None):
+    def __init__(self, path=None, owner=False):
         self._bin = _log(path, dedup=False)  # event rows may legitimately repeat; no dedup
+        # OWNER MODE (G9LIVE): the cursor, not _fold(row), is the only fold driver; see catch_up()
+        self._owner = bool(owner)
+        self._lock = threading.RLock()  # re-entrant: append_event calls catch_up
+        self._cursor = 0  # end offset of the last folded frame; 0 = not yet folded
+        self._tail_off = 0  # offset of that last frame
+        self._tail_sha = ""  # sha256 of that last frame's payload ("" = no frame folded)
+        self._short = False  # True while the file is longer than the cursor (torn frame)
         self._goals = {}
         self._index = []  # [(goal_id, unit-embedding)] -- DERIVED, rebuilt on replay
         self._next = 0  # monotone id allocator, maintained by _fold (never a count: the
@@ -146,7 +157,10 @@ class GoalStore:
         # (unknown-kind PASS-THROUGH, P4b): their folds belong to their owners
         # (growth/growth_loop.py's Ledger), never to this goal view.
         self._events = []
-        self._replay()
+        if self._owner:
+            self.catch_up()  # the first and only fold from byte zero: it also sets the cursor
+        else:
+            self._replay()
 
     # ---- lake I/O ------------------------------------------------------------------------
     # distinct-from: substrate/binlog.py -- BinLog owns the FRAME layer (length/CRC/torn-tail
@@ -164,19 +178,61 @@ class GoalStore:
         self._goals, self._index, self._next = {}, [], 0
         self._events = []
         for payload in self._bin.replay():
-            if payload[:1] != _T_GOAL:
-                continue
-            try:
-                # THE WHOLE FOLD is inside the guard (T046a panel CRITICAL: the first
-                # draft guarded only json.loads while claiming "never crashes the view",
-                # and 8 of 12 constructed hostile-but-valid-JSON bodies bricked the
-                # constructor FOREVER on an IMMORTAL-retention lake). A malformed row is
-                # skipped, never fatal; a poisoned lake record must not cost the view.
-                row = json.loads(payload[1:].decode("utf-8"))
-                if isinstance(row, dict):
-                    self._fold(row)
-            except Exception:
-                continue
+            self._fold_payload(payload)
+
+    def _fold_payload(self, payload):
+        """Fold one _T_GOAL payload into the view; a malformed row is skipped."""
+        if payload[:1] != _T_GOAL:
+            return
+        try:
+            # THE WHOLE FOLD is inside the guard (T046a panel CRITICAL: the first
+            # draft guarded only json.loads while claiming "never crashes the view",
+            # and 8 of 12 constructed hostile-but-valid-JSON bodies bricked the
+            # constructor FOREVER on an IMMORTAL-retention lake). A malformed row is
+            # skipped, never fatal; a poisoned lake record must not cost the view.
+            row = json.loads(payload[1:].decode("utf-8"))
+            if isinstance(row, dict):
+                self._fold(row)
+        except Exception:
+            return
+
+    # distinct-from: substrate/binlog.py -- _repair_torn_tail TRUNCATES a torn tail on
+    #   construction;
+    #   catch_up never constructs a BinLog and never writes: it only walks replay_located from a
+    #   cursor into the in-memory goal view (the owner store's incremental fold). Sites read.
+    def _tail_intact(self):
+        """True when the frame at the cursor's tail still hashes to the remembered sha."""
+        if not self._tail_sha:
+            return True
+        payload = self._bin.read_at(self._tail_off)
+        return payload is not None and hashlib.sha256(payload).hexdigest() == self._tail_sha
+
+    def catch_up(self):
+        """Owner mode: fold only the frames past the cursor, never constructing a BinLog (a
+        construction can repair, i.e. truncate, a torn tail another writer is mid-way through).
+        Cursor 0 walks `replay_located(start=None)` into a fresh state; a file shorter than the
+        cursor, or a tail frame no longer matching its sha, restarts from zero the same way."""
+        with self._lock:  # two threads must not walk and fold the same frame
+            size = os.path.getsize(self._bin.path)
+            if self._cursor and (size < self._cursor or not self._tail_intact()):
+                self._cursor, self._tail_off, self._tail_sha = 0, 0, ""
+            start = self._cursor or None
+            if start is None:
+                self._goals, self._index, self._next = {}, [], 0
+                self._events = []
+            end = self._cursor or len(_MAGIC)
+            last = None
+            for pos, payload in self._bin.replay_located(start=start):
+                self._fold_payload(payload)
+                end = pos + 4 + len(payload)
+                last = (pos, payload)
+            if last is not None:  # hash only the final frame of the walk, not every frame
+                self._tail_off, self._tail_sha = last[0], hashlib.sha256(last[1]).hexdigest()
+            self._cursor = end
+            # TORN = the file is longer than the walk's end AND no complete frame can be read
+            # there. A complete frame that landed after the walk is not torn: the next walk
+            # folds it (fail-closed for a torn one, no false refusal for a foreign append).
+            self._short = os.path.getsize(self._bin.path) > end and self._bin.read_at(end) is None
 
     def _fold(self, row):
         kind = row.get("kind")
@@ -213,6 +269,7 @@ class GoalStore:
 
     # ---- the API -------------------------------------------------------------------------
     def create(self, embedding, achievement_function_ref):
+        self._refuse_owner_goal_write()
         emb = [float(v) for v in embedding]
         if not emb or not all(math.isfinite(v) for v in emb):
             raise ValueError("embedding must be a non-empty finite vector")
@@ -241,6 +298,7 @@ class GoalStore:
         return gid
 
     def record_lp(self, goal_id, lp):
+        self._refuse_owner_goal_write()
         gid = self._check_gid(goal_id)
         v = float(lp)
         if not math.isfinite(v):
@@ -252,6 +310,7 @@ class GoalStore:
         self._fold(row)
 
     def record_outcome(self, goal_id, outcome):
+        self._refuse_owner_goal_write()
         gid = self._check_gid(goal_id)
         row = {"kind": "outcome", "goal_id": gid, "outcome": str(outcome)}
         self._append(row)
@@ -267,12 +326,36 @@ class GoalStore:
         if not isinstance(row, dict) or row.get("kind") in (None, "create", "lp", "outcome"):
             raise ValueError(f"append_event takes a non-goal event row, got {row!r}")
         json.dumps(row, allow_nan=False)  # a NaN would write invalid JSON into an IMMORTAL row
+        if self._owner:
+            with self._lock:
+                self.catch_up()
+                if self._short:
+                    raise RuntimeError(
+                        "G9_OWNER_STORE_TORN: a torn frame sits at the cursor; "
+                        "the owner refuses to append behind it"
+                    )
+                self._append(row)
+                self.catch_up()  # the cursor folds the row once; never _fold(row) here
+            return
         self._append(row)
         self._fold(row)
 
     def events(self):
         """Every non-goal row in lake order (copies)."""
+        if self._owner:
+            with self._lock:
+                self.catch_up()
+                return [dict(r) for r in self._events]
         return [dict(r) for r in self._events]
+
+    # distinct-from: growth/growth_loop.py -- Ledger._refuse_path refuses a lake PATH; this refuses
+    #   goal-row WRITES on an owner-mode store (a cursor-folded store must not also fold in memory).
+    def _refuse_owner_goal_write(self):
+        """Owner mode appends event rows only; a goal write would be folded twice."""
+        if self._owner:
+            raise RuntimeError(
+                "G9_OWNER_STORE_NO_GOAL_WRITES: an owner-mode GoalStore appends event rows only"
+            )
 
     # distinct-from: reasoning/semantic_memory.py -- its top-k is VSA-hypervector cosine
     #   over FACT text (a different record class in a different space); nothing shared but
