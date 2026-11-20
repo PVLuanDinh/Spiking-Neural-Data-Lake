@@ -102,8 +102,49 @@ def test_problem_and_unit_are_refused_by_name_through_the_handle(live_x, tmp_pat
             with pytest.raises(ValueError, match=f"got '{kind}'"):
                 handle.record_sleep_save({"kind": kind, "problem_id": "p"})
             assert os.path.getsize(_lake(live_x)) == size
-    rows = _journal_rows(tmp_path, spend=False)
-    assert {r["kind"] for r in rows} == {"problem", "unit"}
+        with pytest.raises(ValueError, match="without 'kind'"):
+            handle.record_sleep_save([("kind", "unit"), ("unit_id", 1)])
+        with pytest.raises(ValueError, match="record_event takes kinds"):
+            handle.record_event(_LyingDict(kind="problem", problem_id="p"))
+        assert os.path.getsize(_lake(live_x)) == size
+        kinds = _disk_kinds(live_x, monkeypatch)
+        assert "problem" not in kinds and "unit" not in kinds
+    _journal_rows(tmp_path, spend=False)  # an isolated Ledger writes both kinds
+    owner = Ledger(tmp_path / "scratch_isolated" / "lake.bin", BudgetValues(52, None))
+    assert owner.problem_ids() == ["fx"]
+    assert [u["unit_id"] for u in owner.units()] == [0]
+
+
+class _CountingLock:
+    """A re-entrant lock stand-in that counts acquisitions."""
+
+    def __init__(self):
+        self.entered = 0
+
+    def __enter__(self):
+        self.entered += 1
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def test_every_door_and_the_read_take_the_owner_lock(tmp_path):
+    """Review item 3 (test only). RED 6 shows the handle's lock IS the Brain's; this shows each of
+    record_event, record_sleep_save and events ACQUIRES it (a handle that dropped `with
+    self._lock` from any one would fail here). RED on base: no module."""
+    from snn_data_lake.growth.goal_handle import GoalHandle
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
+
+    store = GoalStore(str(tmp_path / "lake.bin"), owner=True)
+    lock = _CountingLock()
+    handle = GoalHandle(Ledger._over_owner_store(store, BudgetValues(52, None)), lock)
+    handle.record_event({"kind": "sleep_bout", "n": 1})
+    assert lock.entered == 1
+    handle.record_sleep_save({"problem_id": "p"})
+    assert lock.entered == 2
+    handle.events()
+    assert lock.entered == 3
 
 
 def test_a_non_persist_brain_lends_no_handle(live_x):
