@@ -26,7 +26,10 @@ _EVENT_KINDS = HANDLE_KINDS - {"sleep_save"}
 
 
 class GoalHandle:
-    """Two append doors and one read over an owner-mode Ledger view; `lock` is the owner's RLock."""
+    """Two append doors and one read over an owner-mode Ledger view; `lock` is the owner's RLock.
+
+    NOTE: the cached handle does not itself re-check a closed R2 fault. The meter branch
+    re-checks through `_require_engine`; any later caller must do the same."""
 
     def __init__(self, ledger, lock):
         self._ledger = ledger
@@ -34,7 +37,8 @@ class GoalHandle:
 
     def record_event(self, row):
         """Append one row of the five non-"sleep_save" handle kinds; any other kind is refused."""
-        kind = row.get("kind") if isinstance(row, dict) else None
+        row = dict(row) if isinstance(row, dict) else None  # SNAPSHOT: check and write one copy
+        kind = row.get("kind") if row is not None else None
         if not isinstance(kind, str) or kind not in _EVENT_KINDS:
             raise ValueError(
                 f"the goal handle's record_event takes kinds {sorted(_EVENT_KINDS)}, got {kind!r}"
@@ -43,13 +47,15 @@ class GoalHandle:
             self._ledger.record_event(row)
 
     def record_sleep_save(self, payload):
-        """Append one "sleep_save" row (the payload may not carry a "kind": the Ledger refuses it).
+        """Append one "sleep_save" row (the payload may not carry a "kind": the Ledger refuses it,
+        step 1's lock, which also covers this door's RED 9 half).
 
-        P3 DISPOSITION: EXEMPT, awaiting the G6 sleep-save carrier reroute onto this handle
-        (GrowthLoop._attempt's write and instruments/sleep_mask_apply.py); that reroute row
-        retires the dormancy. Until then this door is declared dormant here, not hidden."""
+        P3 DISPOSITION: EXEMPT (owner: the G9LIVE row; date 2026-11-20), awaiting the G6
+        sleep-save carrier reroute onto this handle (GrowthLoop._attempt's write and
+        instruments/sleep_mask_apply.py); that reroute row retires the dormancy. Until then this
+        door is declared dormant here, not hidden."""
         with self._lock:
-            self._ledger.record_sleep_save(payload)
+            self._ledger.record_sleep_save(dict(payload))
 
     def events(self):
         """Rows of the kinds the Ledger does not fold (everything but "problem" and "unit")."""

@@ -75,11 +75,24 @@ def test_the_lent_handle_is_two_doors_six_kinds_three_names(live_x, monkeypatch)
         assert sorted(r["kind"] for r in handle.events()) == sorted(LITERAL_KINDS)
 
 
-def test_problem_and_unit_are_refused_by_name_through_the_handle(live_x, tmp_path):
+class _LyingDict(dict):
+    """A dict whose get() reports an allowed kind while its real items say another."""
+
+    def get(self, key, default=None):
+        return "sleep_bout"
+
+
+def test_problem_and_unit_are_refused_by_name_through_the_handle(live_x, tmp_path, monkeypatch):
     """RED 9. RED on base: no handle. record_event with "problem" or "unit" and a record_sleep_save
-    payload whose "kind" is either raise ValueError naming it; lake bytes unchanged in all four.
-    CONTROL: the same two row kinds written through an isolated-home Ledger still land, so the
-    refusal is the handle's, not a broken fixture."""
+    payload whose "kind" is either raise ValueError naming it (the record_sleep_save half is the
+    Ledger's own kind refusal from step 1, RED 0); lake bytes unchanged in all four. Also the two
+    check-then-copy inputs (review defects A and B): a list-of-pairs payload on record_sleep_save
+    and a dict whose get() lies on record_event; a from-disk read-back shows NO problem or unit
+    row was written. CONTROL: a caller-built Ledger on an ISOLATED home writes a problem row and
+    a unit row (its own open_problem / record_units) and reads them back, so the kinds are
+    writable by their proper owner and refused only at the handle."""
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
+
     with _live_brain() as brain:
         handle = brain.lend_goal_handle()
         size = os.path.getsize(_lake(live_x))
