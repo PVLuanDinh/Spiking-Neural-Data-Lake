@@ -111,10 +111,9 @@ def snapshot(workspace):
     }
 
 
-# consolidates: report_order_probe.py (merge)
-# GAP7 commit 3 (2026-11-19, DESIGN-GAP7-IMPORT-DIRECTION.md section 7 item 3): moved VERBATIM from
-# instruments/report_order_probe.py, where `Brain.state` read it across the engine -> instrument
-# direction (P4d); the original is deleted in the same commit and the probe imports it from here.
+# GAP7 commit 3 (2026-11-19, DESIGN-GAP7-IMPORT-DIRECTION.md section 7 item 3): this function MOVED
+# here VERBATIM from instruments/report_order_probe.py, where `Brain.state` read it across the
+# engine -> instrument direction (P4d); the original there is deleted and the probe imports it.
 def _t081_top_margin(ws):
     """2.1's `top_margin`: (g_top - g_second) / g_top over the SLOTS' charges, and 0.0 with
     fewer than two slots (a workspace holding one content has no runner-up to be ahead of).

@@ -307,6 +307,9 @@ EXEMPT = {
         "tools/t080_temporal_binding.json once). Wiring it to the tick would make the observer "
         "part of the observed -- the same reason ignition_instrument is not a tick faculty",
     ),
+    # SUPERSEDED 2026-11-19 (GAP7 commit 3): `_t081_top_margin` moved to engine/report_channel, so
+    # Brain.state no longer imports the probe and the module is NOT reachable any more; it carries
+    # the `report_order_probe` EXEMPT row below again. The dated history that follows is kept.
     # `report_order_probe` RETIRED from EXEMPT 2026-09-16 (T081's PASS surfaces,
     # evidence/t081-report-order.md 2.6): it is REACHABLE now, because `engine/brain.py::Brain.state`
     # imports `_t081_top_margin` from it to publish `report_order_margin`. The reason is kept here

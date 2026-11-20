@@ -156,8 +156,8 @@ _ROOT_DIR = os.path.dirname(os.path.dirname(_PKG_DIR))
 # the GATE ONLY commit). P4d: an instrument measures the engine, so engine code may never import
 # its own measuring code -- `snn_data_lake.instruments` or any submodule, IMPORT STATEMENTS
 # only, module top or function-local. The reverse direction (an instrument importing engine
-# code) is legal and used today (instruments/report_order_probe imports engine code, and
-# instruments/report_order_probe's own probe feeds Brain.state). Section 8 names these six
+# code) is legal and used today (instruments/report_order_probe imports engine/report_channel and
+# reads Brain.state on a scratch brain; Brain.state no longer imports it, GAP7 commit 3). Section 8 names these six
 # packages: the four that hold today's sites plus substrate/ and gates/, because the rule's
 # scope is "engine side", not the packages that happen to hold the current findings.
 ENGINE_SIDE = ("engine", "growth", "readout", "reservoir", "substrate", "gates")
