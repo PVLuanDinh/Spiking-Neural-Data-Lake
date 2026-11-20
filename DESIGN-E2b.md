@@ -622,7 +622,90 @@ sanctioned live-home entry for `_T_GOAL` owner rows (the GoalStore single-writer
 precondition then held by the owner behind the lock), or (b) the episode-kind retrofit
 (learner_events.py + interaction_learning.py + a home.py classification this lane could
 not edit), with the two green pins amended to match. No choice was made here; until one
-is, E2 stands offered under the isolated-home scope above.
+is, E2 stands offered under the isolated-home scope above. (SUPERSEDED IN PART by 6.11 below:
+the owner's D-558 row landed on the G9LIVE branch; the isolated-home scope above is the
+history of this section, not the state after that row.)
+
+### 6.11 DATED SECTION G9LIVE (2026-11-20): G9 is open to the daemon's live home, narrowly (owner D-558, D-578, D-581, D-572)
+
+The design of the row is `DESIGN-G9-LIVE-HOME.md` (round 7, two reviewers); the build
+landed as plan steps 0 to 8 on this branch. What changed, and what it does NOT do:
+
+DECIDED (owner): the narrow owner-lent, path-free handle (Q1, D-571, rule D-574, result
+D-578), with no "problem" and no "unit" door (D-581). Q2 disclose AND commission the
+arbitration row; Q3 disclose only; Q4 the existing boot refusal surface governs; Q5 accept
+the once-per-process first fold (D-572).
+
+WHAT LANDED: `GoalStore(path, owner=True)` (a cursor-folded owner store; `catch_up()`);
+`Brain._g9_store`, built in `_r2_boot` before the scan and the staged replay; the three Brain
+guards deleted (`_g9_birth_records`, `_g9_reconcile`, `_g9_apply_source`: the first two read the
+owner store through `Ledger._over_owner_store`); `GoalHandle` (`growth/goal_handle.py`, two
+doors, six kinds `HANDLE_KINDS`, three public names) lent by `Brain.lend_goal_handle`; the meter
+branch of `CanonicalGrowthAdapter.read_retention` asks the owner for the handle. The two E2b pins
+(6.5 and 6.10 above) pass UNEDITED. `Ledger(path)` keeps refusing a live path always
+(`_refuse_path`); no bypass flag or environment switch was added.
+
+FACTS THE READER MUST HAVE (each verified in the code at the step that landed it):
+
+- The handle's ONLY caller is the meter branch (`getattr(owner, "lend_goal_handle", None)`),
+  reached only by a metered final read, not by the default tick. `record_sleep_save` on the
+  handle has NO caller: P3 EXEMPT (owner: the G9LIVE row; dated 2026-11-20), pending the G6
+  sleep-save carrier reroute onto the handle (`GrowthLoop._attempt`, `sleep_mask_apply.py`).
+  The no-handle branch (an owner without the attribute, or with it None) is read-only and
+  refuses the append with `LedgerError("G9_NO_GOAL_HANDLE ...")`.
+- A foreign writer's in-flight frame makes the owner store refuse an append with
+  `RuntimeError("G9_OWNER_STORE_TORN ...")`, not a `LedgerError`. The meter branch lets it
+  propagate: for THIS task the write-ahead was refused, so nothing was appended and no read ran.
+  That is NOT a promise that a caller can retry. DISCLOSED COST: the one metered caller,
+  `SolvedMaskProblem.judge` (instruments/joint_mask_search.py), sets `_judged = True` BEFORE its
+  old-task loop, so a torn refusal inside the loop SPENDS THE JUDGMENT: a retry raises
+  `SelectionLeak` ("judge read twice"), and with two old tasks an earlier task's
+  `retention_final` row is already consumed. Fail-closed (never two reads), no retry loop was
+  added, and the CROSS-PROCESS ARBITRATION ROW is the fix. A permanently torn tail blocks the
+  owner's goal appends until a restart (the boot construction repairs it): fail-closed, disclosed.
+- The cached handle does NOT re-check a closed R2 fault; the meter branch re-checks through
+  `_require_engine`, and any later caller must do the same. Every multi-step Ledger operation
+  must stay under the Brain's `_r2_lock`.
+- The kind locks now SNAPSHOT a copy first and judge the row AS THE FOLD WILL SEE IT (one
+  encode and decode, `fold_view` in learning_progress.py), in `Ledger.record_event`,
+  `Ledger.record_sleep_save`, `GoalStore.append_event` and the handle's `record_event`, for EVERY
+  caller, not just the handle: a payload that is a list of pairs, a mapping whose keys change
+  under the check, a dict subclass whose `get()` lies, a str-subclass key that never equals
+  "kind" (a duplicate "kind" key on the wire), or a kind VALUE whose text is a goal kind can no
+  longer carry a "kind" past a refusal; a row whose keys collide when encoded is refused by name
+  ("collide"). `Ledger.record_sleep_save` also refuses a payload with a "kind" key.
+- ARMED (pytest, `SNDL_LIVE_HOME_GUARD`), a bind on a live home does not refuse before the
+  append: the first refusal is `home()` inside `save_episode`, after `_r2_seq += 1`; the
+  handler latches R2 at phase `g9_append`, restores the actors, and re-raises. A later pose
+  then refuses at `_need` ("common all-learning latch is closed") with `_r2_seq` unchanged.
+- EVERY persist Brain folds the goal stream at boot (`G9_OWNER_STORE_BOOT` names a failed
+  first fold). The cost is three passes over the file (the torn-tail repair scan, a count pass,
+  the `catch_up` walk) and, since the dedup=False no-materialise change, no list of the lake in
+  memory. The count pass could also go (a follow-up, not taken).
+- BORN-ORIGIN populations WITH units stay unreachable on the live home until GAP4's T2 (the
+  default-growth ledger step) writes their birth rows; only an empty born population binds
+  today. `_g9_birth_records` and `_g9_reconcile` read an empty population there: opened ahead
+  of their writer. Who holds the full writer set (a widened handle or a Brain-built grower on
+  the private `Ledger` view) is DEFERRED to the T2 design, with the criterion "a default-growth
+  batch the reconciler accepts", after the arbitration row.
+- `owner=True` is a PUBLIC keyword on `GoalStore`; it stops accidental misuse of
+  `Ledger._over_owner_store`, not a hostile caller, and it does not prove which home the store
+  points at.
+
+TWO WRITERS (disclosures, not closed): two unarmed processes on one lake can each append a
+`retention_final` row for one key, spending the one-shot final read twice, silently: a
+DUPLICATE `retention_final` ACROSS TWO PROCESSES IS STILL UNCLOSED and is the arbitration row's
+job. `catch_up()` before every door narrows the window, it does not close it. Seq, batch-id and
+unit-id collisions are unreachable through this handle (no "problem" or "unit" door); they
+belong to T2. A second process constructing a `BinLog` can truncate another process's in-flight
+frame (a hazard that already exists for the episode, fact and state streams); the owner store's
+`catch_up` and re-fold add no constructor. Two Brain instances in one process each build their
+own owner store: `_r2_lock` is per instance and `GoalStore`'s single-writer precondition is
+unenforced there.
+
+COMMISSIONED (D-572): the CROSS-PROCESS OWNER-LOCK ARBITRATION ROW (an O_EXCL owner lock under
+`home()`, PID-recorded) is a NEW mechanism with its own red and crash/leak analysis. It is
+commissioned here, to land before the default-growth step (T2). It is not designed here.
 
 ## 7. The readiness amendment and the test amendments (file by file)
 
