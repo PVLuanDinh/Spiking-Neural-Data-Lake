@@ -182,6 +182,12 @@ _RECLASSIFIED_REACHABLE_TO_EXEMPT = {
         "FPR mode and the g9 constructed-record fixture logic, has no live importer, and carries a "
         "permanent EXEMPT row (it was reachable at T0 only by holding the statistic)"
     ),
+    "report_order_probe": (
+        "GAP7 commit 3 (2026-11-19): `_t081_top_margin` moved to engine.report_channel, which "
+        "Brain.state imports; the probe (reachable at T0 only through that one Brain.state "
+        "import) has no live importer left and takes a permanent EXEMPT row again (its "
+        "pre-2026-09-16 state)"
+    ),
 }
 
 

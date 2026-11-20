@@ -120,11 +120,14 @@ def test_allowlist_is_exact_and_pins_the_design_inventory():
     # 25 statements in 6 files across 14 pairs reaching 10 instruments modules, reconciled with
     # the design's section-1 table. COMMIT 2 (the paired statistic moved to infra/paired_statistic)
     # retired the growth.feed_readout -> instruments.paired_contrast pair: now 24 import
-    # statements in 5 files across 13 pairs reaching 9 instruments modules.
+    # statements in 5 files across 13 pairs reaching 9 instruments modules. COMMIT 3
+    # (_t081_top_margin moved to engine/report_channel) retired the engine.brain ->
+    # instruments.report_order_probe pair: now 23 statements in 5 files across 12 pairs
+    # reaching 8 instruments modules.
     assert {k: len(v) for k, v in sites.items()} == allow, sorted(set(sites) ^ set(allow))
-    assert sum(allow.values()) == 24
+    assert sum(allow.values()) == 23
     assert len({k[0] for k in allow}) == 5
-    assert len({k[1] for k in allow}) == 9
+    assert len({k[1] for k in allow}) == 8
     assert import_manifest.direction_reds(sites, allow) == []
     # A NEW engine-to-instruments import reds: an allow-list with the entry trimmed must
     # fire DIRECTION-NEW naming the pair. An entry whose import has gone reds as STALE --
@@ -206,6 +209,32 @@ def test_statistic_moved_into_infra_paired_statistic():
 
     missing = [name for name in _MOVED_STATISTIC if not hasattr(paired_statistic, name)]
     assert missing == [], missing
+
+
+def test_top_margin_lives_in_the_report_channel_and_brain_does_not_import_the_probe():
+    """GAP7 commit 3: `_t081_top_margin` lives in engine/report_channel, the probe uses that same
+    object, and Brain.state no longer reaches instruments.report_order_probe.
+
+    RED on base: report_channel has no `_t081_top_margin` and the pair
+    ("engine.brain", "instruments.report_order_probe") is on the tree.
+    """
+    from snn_data_lake.engine import report_channel
+    from snn_data_lake.instruments import report_order_probe
+
+    assert report_order_probe._t081_top_margin is report_channel._t081_top_margin
+
+    class _Ws:
+        def __init__(self, charges):
+            self._charges = charges
+
+        def _slot(self):
+            return [("s", "c", g) for g in self._charges]
+
+    assert report_channel._t081_top_margin(_Ws([4.0, 1.0])) == 0.75
+    assert report_channel._t081_top_margin(_Ws([4.0])) == 0.0
+    assert report_channel._t081_top_margin(_Ws([0.0, 0.0])) == 0.0
+    sites = import_manifest.direction_sites()
+    assert [k for k in sites if k[1] == "instruments.report_order_probe"] == []
 
 
 def test_self_check_cli_exits_zero():

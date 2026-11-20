@@ -70,7 +70,7 @@ import sys
 import time
 from pathlib import Path
 
-from snn_data_lake.engine.report_channel import snapshot
+from snn_data_lake.engine.report_channel import _t081_top_margin, snapshot
 from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 
 # =============================================================================
@@ -271,20 +271,6 @@ def _t081_content_of(ws, rec):
     out. It decides the LESION TARGET as well as the comparison, because a probe that read the
     state would read it for both."""
     return rec["content"]
-
-
-def _t081_top_margin(ws):
-    """2.1's `top_margin`: (g_top - g_second) / g_top over the SLOTS' charges, and 0.0 with
-    fewer than two slots (a workspace holding one content has no runner-up to be ahead of).
-
-    A slot is `(source, content, charge)` and the charge is `_g` for that pool -- the same
-    quantity the lesion scales -- so the margin is the live charge distance the campaign's flip
-    dose is read against (2.3's REPORTED pairing, 2.6's `report_order_margin`)."""
-    slots = ws._slot()
-    if len(slots) < 2:
-        return 0.0
-    top, second = float(slots[0][2]), float(slots[1][2])
-    return 0.0 if top <= 0.0 else (top - second) / top
 
 
 def _t081_tick_row(t, ws, pre, r0, rng, doses, snapshot_fn, content_of, clone_fn):

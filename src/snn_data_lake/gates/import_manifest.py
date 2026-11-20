@@ -167,7 +167,8 @@ ENGINE_SIDE = ("engine", "growth", "readout", "reservoir", "substrate", "gates")
 # list cannot see a wire nobody wrote down, and an exactness rule cannot rubber-stamp. Values
 # are STATEMENT COUNTS per pair. Reconciled with the design's section-1 table at BIRTH (commit 1):
 # 25 statements, 6 files, 14 pairs, 10 instruments modules. COMMIT 2 (2026-11-19) retired the
-# growth.feed_readout -> instruments.paired_contrast pair, so the pinned inventory is now 24/5/13/9.
+# growth.feed_readout -> instruments.paired_contrast pair; COMMIT 3 (2026-11-19) retired engine.brain ->
+# instruments.report_order_probe, so the pinned inventory is now 23/5/12/8.
 # FIX ROUND 1: the round-1 RUN still red (NEW + STALE + COUNT
 # together) because the scanner read `from ...instruments import x` as the BARE package; it now
 # resolves the imported NAME as the submodule, and this table holds UNCHANGED -- the defect was
@@ -176,8 +177,7 @@ ENGINE_SIDE = ("engine", "growth", "readout", "reservoir", "substrate", "gates")
 # (2-10), and it is asserted empty green at commit 11 (section 3's reachability claim). No
 # floor, by design: the empty allow-list is the plan's REACHED target, not a collapse.
 ENGINE_INSTRUMENTS_ALLOWLIST = {
-    # engine/brain.py -- 3 statements, all function-local; the seven other engine/ files clean
-    ("engine.brain", "instruments.report_order_probe"): 1,  # commit 3: helper -> engine
+    # engine/brain.py -- 2 statements, all function-local; the seven other engine/ files clean
     ("engine.brain", "instruments.staged_sleep_bout"): 1,  # commit 4: codec -> engine
     ("engine.brain", "instruments.taught_problems"): 1,  # commit 6: PROBLEMS -> readout
     # readout/interaction_learning.py -- 1 statement, function-local (hydrate's replay branch)

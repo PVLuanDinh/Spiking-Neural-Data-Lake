@@ -967,6 +967,23 @@ EXEMPT = {
         "has no test left that needs it, and drop this row when the module is the MC mode alone and "
         "readout_staleness reaches a live path, or when the module is deleted",
     ),
+    "report_order_probe": (
+        "permanent",
+        "RE-EXEMPTED 2026-11-19 (GAP7 commit 3): the one pure reader that made this module reachable, "
+        "`_t081_top_margin`, moved to engine/report_channel (engine code never imports an instrument, "
+        "P4d); Brain.state reads it there, so nothing live imports this module any more. The reason "
+        "retired on 2026-09-16 stands again, VERBATIM: MEASUREMENT INSTRUMENT (specs/022 T081 [US4], "
+        "the C5 row report_order): reads the LIVE arm's report channel off a SCRATCH brain "
+        "(throwaway_home, persist=False) and scores it against LESIONED CLONES of the very workspace "
+        "state that produced it -- the reported content's attractor charge zeroed on one clone, an "
+        "unreported pool's on another. THE LESION IS APPLIED TO A COPY: the live workspace is never "
+        "perturbed, and a clone's subscribers and output ring are detached, so no copy can deliver a "
+        "broadcast or write a lake byte. Its consumers are its __main__ self-check (2.4's six "
+        "reachable reds on constructed workspaces), tests/test_report_order_probe.py, and the T081 "
+        "campaign (--t081-campaign, which pins tools/t081_report_order.json once). Wiring it to the "
+        "tick would make the observer part of the observed -- the same reason ignition_instrument and "
+        "binding_instrument are not tick faculties",
+    ),
     "attention_schema": (
         "permanent",
         "specs/022 T078 Part I instrument, DATED 2026-09-15: the G3 task-binding gate (MI between "
