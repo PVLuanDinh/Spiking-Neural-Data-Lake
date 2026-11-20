@@ -6150,7 +6150,7 @@ class Brain:
 
     def _r2_run_bout(self, stages, *, rng_seed, extra_populations=None):
         """POST-DATA 2026-10-13, owner2105/2106: one append BEFORE the live bout effect."""
-        from snn_data_lake.instruments.staged_sleep_bout import (
+        from snn_data_lake.engine.staged_sleep_bout import (
             _run_bout,
             bout_payload,
             bout_progress,

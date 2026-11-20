@@ -123,11 +123,13 @@ def test_allowlist_is_exact_and_pins_the_design_inventory():
     # statements in 5 files across 13 pairs reaching 9 instruments modules. COMMIT 3
     # (_t081_top_margin moved to engine/report_channel) retired the engine.brain ->
     # instruments.report_order_probe pair: now 23 statements in 5 files across 12 pairs
-    # reaching 8 instruments modules.
+    # reaching 8 instruments modules. COMMIT 4 (staged_sleep_bout moved to engine/) retired both its
+    # pairs (engine.brain, readout.interaction_learning): now 21 statements in 4 files across 10
+    # pairs reaching 7 instruments modules.
     assert {k: len(v) for k, v in sites.items()} == allow, sorted(set(sites) ^ set(allow))
-    assert sum(allow.values()) == 23
-    assert len({k[0] for k in allow}) == 5
-    assert len({k[1] for k in allow}) == 8
+    assert sum(allow.values()) == 21
+    assert len({k[0] for k in allow}) == 4
+    assert len({k[1] for k in allow}) == 7
     assert import_manifest.direction_reds(sites, allow) == []
     # A NEW engine-to-instruments import reds: an allow-list with the entry trimmed must
     # fire DIRECTION-NEW naming the pair. An entry whose import has gone reds as STALE --
@@ -235,6 +237,24 @@ def test_top_margin_lives_in_the_report_channel_and_brain_does_not_import_the_pr
     assert report_channel._t081_top_margin(_Ws([0.0, 0.0])) == 0.0
     sites = import_manifest.direction_sites()
     assert [k for k in sites if k[1] == "instruments.report_order_probe"] == []
+
+
+def test_staged_sleep_bout_lives_in_engine_and_nothing_engine_side_imports_its_old_path():
+    """GAP7 commit 4: the staged sleep-bout codec lives in engine/, and no engine-side module
+    imports the old instruments path.
+
+    RED on base: `snn_data_lake.engine.staged_sleep_bout` does not exist and the two pairs
+    (engine.brain, readout.interaction_learning) -> instruments.staged_sleep_bout are on the tree.
+    """
+    import importlib.util
+
+    from snn_data_lake.engine import staged_sleep_bout
+
+    for name in ("run_bout", "bout_payload", "bout_progress", "decode_bout", "learner_bout"):
+        assert callable(getattr(staged_sleep_bout, name)), name
+    assert importlib.util.find_spec("snn_data_lake.instruments.staged_sleep_bout") is None
+    sites = import_manifest.direction_sites()
+    assert [k for k in sites if k[1] == "instruments.staged_sleep_bout"] == []
 
 
 def test_self_check_cli_exits_zero():
