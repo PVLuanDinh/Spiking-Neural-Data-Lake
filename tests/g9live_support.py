@@ -27,16 +27,16 @@ def _lake(x):
 
 
 @contextlib.contextmanager
-def _live_brain():
+def _live_brain(seed=0):
     """A persist Brain built on the declared-live home INSIDE unarmed() (its owner store is
     folded in the unarmed region); closed on exit. Each test builds its own: no test depends on
-    another having run."""
+    another having run. `seed` 9900 is the canonical-adapter seed block's."""
     import gc
 
     from snn_data_lake.engine.brain import make_brain
 
     with unarmed():
-        brain = make_brain(seed=0, persist=True)
+        brain = make_brain(seed=seed, persist=True)
     try:
         yield brain
     finally:

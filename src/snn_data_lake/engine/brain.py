@@ -5553,7 +5553,7 @@ class Brain:
             type(saved) is dict and all(type(pid) is str for pid in saved),
             "complete typed registry carrier required",
         )
-        if not saved:  # posed events exist only in an isolated home; no carriers, no birth records
+        if not saved:  # no posed carrier to restore (a live home may hold posed events: D-558)
             return {}
         born = self._g9_birth_records()
         actors = {}
@@ -5625,12 +5625,10 @@ class Brain:
         from snn_data_lake.gates.unit_label_gate import AdmissionTicket
         from snn_data_lake.growth.grown_code import admit_rows
         from snn_data_lake.readout.posed_problem import PosedActor, _need, posed_source
-        from snn_data_lake.substrate.home import require_isolated_home
 
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
         with self._r2_lock:
-            require_isolated_home()
             _need(self._r2_fault is None, "common all-learning latch is closed")
             _need(type(self._g9_actors) is dict, "actual registry boot not reconciled")
             _need(
