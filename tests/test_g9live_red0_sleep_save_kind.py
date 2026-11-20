@@ -43,6 +43,70 @@ def test_record_sleep_save_refuses_a_payload_that_carries_a_kind(tmp_path, kind)
     assert _kinds(lake) == []
 
 
+class _ShiftyMapping:
+    """Its membership test says no 'kind', but its keys (read once, by dict()) include it."""
+
+    def __contains__(self, key):
+        return False
+
+    def keys(self):
+        return ["problem_id", "kind"]
+
+    def __getitem__(self, key):
+        return {"problem_id": "p", "kind": "unit"}[key]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        [("kind", "unit"), ("unit_id", 1)],  # a list of pairs: `"kind" in payload` is False
+        _ShiftyMapping(),  # the check and the copy disagree about the keys
+    ],
+    ids=["list_of_pairs", "shifty_mapping"],
+)
+def test_record_sleep_save_checks_the_copy_it_writes(tmp_path, payload):
+    """DEFECT A (review of steps 5-6). RED before the snapshot fix: the membership test passes on
+    the original while dict() then lets 'unit' override 'sleep_save', writing a raw unit row.
+    The payload is copied FIRST and the check and the row use that copy."""
+    lake = tmp_path / "lake.bin"
+    ledger = Ledger(lake, VALUES)
+    before = os.path.getsize(lake)
+    with pytest.raises(ValueError, match="without 'kind'"):
+        ledger.record_sleep_save(payload)
+    assert os.path.getsize(lake) == before and _kinds(lake) == []
+
+
+def test_record_event_checks_the_copy_it_writes(tmp_path):
+    """DEFECT B's Ledger half: a dict subclass whose get() lies passed the kind check and was then
+    written as itself (dict(row) reads the real items). The row is copied FIRST."""
+
+    class Lying(dict):
+        def get(self, key, default=None):
+            return "sleep_bout"
+
+    lake = tmp_path / "lake.bin"
+    ledger = Ledger(lake, VALUES)
+    before = os.path.getsize(lake)
+    with pytest.raises(ValueError, match="takes another owner's row"):
+        ledger.record_event(Lying(kind="problem", problem_id="p"))
+    assert os.path.getsize(lake) == before and _kinds(lake) == []
+
+
+def test_goal_store_append_event_checks_the_copy_it_writes(tmp_path):
+    """DEFECT B's GoalStore half: a lying get() must not carry a goal kind past the refusal."""
+
+    class Lying(dict):
+        def get(self, key, default=None):
+            return "sleep_bout"
+
+    lake = tmp_path / "lake.bin"
+    store = GoalStore(str(lake))
+    before = os.path.getsize(lake)
+    with pytest.raises(ValueError, match="non-goal event row"):
+        store.append_event(Lying(kind="create", goal_id=0))
+    assert os.path.getsize(lake) == before
+
+
 def test_record_sleep_save_refusal_names_the_kind(tmp_path):
     """RED on base (nothing raises). The message carries the offending kind's repr."""
     ledger = Ledger(tmp_path / "lake.bin", VALUES)

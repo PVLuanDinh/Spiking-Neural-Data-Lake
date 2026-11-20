@@ -364,17 +364,21 @@ class Ledger:
         sleep_mask_prepared / sleep_mask_commit): one writer per lake (P2), no private call and no
         second GoalStore. The ledger's own kinds ("problem", "unit") are refused here -- they have
         their own API -- and GoalStore.append_event refuses goal kinds and NaN."""
-        if not isinstance(row, dict) or row.get("kind") in ("problem", "unit"):
+        if not isinstance(row, dict):
             raise ValueError(f"record_event takes another owner's row, got {row!r}")
-        self._append_raw(dict(row))
+        row = dict(row)  # SNAPSHOT first: check and write the same plain copy (a subclass can lie)
+        if row.get("kind") in ("problem", "unit"):
+            raise ValueError(f"record_event takes another owner's row, got {row!r}")
+        self._append_raw(row)
 
     def record_sleep_save(self, payload):
         """G6's API: one "sleep_save" row on this class (the fold passes it through untouched)."""
+        payload = dict(payload)  # SNAPSHOT first: the check and the row use the same plain copy
         if "kind" in payload:
             raise ValueError(
                 f"record_sleep_save takes a payload without 'kind', got {payload['kind']!r}"
             )
-        self._append_raw({"kind": "sleep_save", **dict(payload)})
+        self._append_raw({"kind": "sleep_save", **payload})
 
 
 # distinct-from: growth/function_preserving_growth.py -- its `_eligibility_seed` points a Net2Net/GradMax unit at

@@ -323,7 +323,10 @@ class GoalStore:
         """Append one non-goal event row (G3's ledger and unit journal, G6's sleep rows) to the
         IMMORTAL _T_GOAL class, synchronously (write-ahead). Goal kinds are refused here: they
         have their own validated API above."""
-        if not isinstance(row, dict) or row.get("kind") in (None, "create", "lp", "outcome"):
+        if not isinstance(row, dict):
+            raise ValueError(f"append_event takes a non-goal event row, got {row!r}")
+        row = dict(row)  # SNAPSHOT first: check and write the same plain copy (a subclass can lie)
+        if row.get("kind") in (None, "create", "lp", "outcome"):
             raise ValueError(f"append_event takes a non-goal event row, got {row!r}")
         json.dumps(row, allow_nan=False)  # a NaN would write invalid JSON into an IMMORTAL row
         if self._owner:
