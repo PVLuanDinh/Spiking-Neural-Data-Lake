@@ -44,10 +44,49 @@ FUNCTION-scoped on purpose -- a session fixture would be set once and lost the m
 mutates the environment mid-suite, which is the exact failure being defended against.
 """
 
+import hashlib
 import os
 import warnings
 
 import pytest
+
+REAL_HOME = os.path.join(os.path.expanduser("~"), ".snn_data_lake")
+_TAIL_BYTES = 1 << 16
+
+
+def _real_home_stamp():
+    """(size, mtime_ns, sha256 of the last 64 KiB for .bin files) per file under the REAL home.
+    Read-only and cheap: no full-lake digest (the multi-GB lake took about 6 s per digest)."""
+    stamp = {}
+    for root, _dirs, files in os.walk(REAL_HOME):
+        for name in files:
+            path = os.path.join(root, name)
+            try:
+                st = os.stat(path)
+                tail = ""
+                if name.endswith(".bin"):
+                    with open(path, "rb") as fh:
+                        fh.seek(max(0, st.st_size - _TAIL_BYTES))
+                        tail = hashlib.sha256(fh.read(_TAIL_BYTES)).hexdigest()
+                stamp[path] = (st.st_size, st.st_mtime_ns, tail)
+            except OSError:
+                stamp[path] = None
+    return stamp
+
+
+@pytest.fixture(scope="session")
+def real_home_stamp():
+    """SESSION-scoped stamp of the real home, taken on first request. Returns a function listing
+    the files whose size, mtime or tail hash changed since. It cannot tell WHO changed them:
+    while the daemon runs, an empty list proves our tests wrote nothing, but a non-empty list is
+    not proof of a test write, so callers skip (never fail) on a non-empty list."""
+    before = _real_home_stamp()
+
+    def changed():
+        after = _real_home_stamp()
+        return sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+
+    return changed
 
 
 @pytest.fixture(scope="module", autouse=True)
