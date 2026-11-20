@@ -152,6 +152,51 @@ _PKG_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # inserted on sys.path here; see broken(), which scopes and undoes that itself).
 _ROOT_DIR = os.path.dirname(os.path.dirname(_PKG_DIR))
 
+# THE GAP7 DIRECTION RULE (DESIGN-GAP7-IMPORT-DIRECTION.md section 8, plan commit 1 of eleven,
+# the GATE ONLY commit). P4d: an instrument measures the engine, so engine code may never import
+# its own measuring code -- `snn_data_lake.instruments` or any submodule, IMPORT STATEMENTS
+# only, module top or function-local. The reverse direction (an instrument importing engine
+# code) is legal and used today (instruments/report_order_probe imports engine code, and
+# instruments/report_order_probe's own probe feeds Brain.state). Section 8 names these six
+# packages: the four that hold today's sites plus substrate/ and gates/, because the rule's
+# scope is "engine side", not the packages that happen to hold the current findings.
+ENGINE_SIDE = ("engine", "growth", "readout", "reservoir", "substrate", "gates")
+
+# The allow-list is DERIVED (direction_sites() reads the tree; this constant pins what its
+# findings must equal), never hand-maintained -- dormancy_gate._external_roots(): a hand-written
+# list cannot see a wire nobody wrote down, and an exactness rule cannot rubber-stamp. Values
+# are STATEMENT COUNTS per pair. Reconciled with the design's section-1 table: 25 statements,
+# 6 files, 14 pairs, 10 instruments modules -- the table's own sum, confirmed equal by the GAP7
+# build round-1 sweep of THIS tree. FIX ROUND 1: the round-1 RUN still red (NEW + STALE + COUNT
+# together) because the scanner read `from ...instruments import x` as the BARE package; it now
+# resolves the imported NAME as the submodule, and this table holds UNCHANGED -- the defect was
+# in the instrument, not in the inventory. It is exact BOTH ways: a NEW pair reds, a STALE
+# entry reds, a COUNT drift reds -- the list may only SHRINK, one retirement per plan commit
+# (2-10), and it is asserted empty green at commit 11 (section 3's reachability claim). No
+# floor, by design: the empty allow-list is the plan's REACHED target, not a collapse.
+ENGINE_INSTRUMENTS_ALLOWLIST = {
+    # engine/brain.py -- 3 statements, all function-local; the seven other engine/ files clean
+    ("engine.brain", "instruments.report_order_probe"): 1,  # commit 3: helper -> engine
+    ("engine.brain", "instruments.staged_sleep_bout"): 1,  # commit 4: codec -> engine
+    ("engine.brain", "instruments.taught_problems"): 1,  # commit 6: PROBLEMS -> readout
+    # readout/interaction_learning.py -- 1 statement, function-local (hydrate's replay branch)
+    ("readout.interaction_learning", "instruments.staged_sleep_bout"): 1,  # commit 4
+    # reservoir/criticality_regulator.py -- 1 statement, module top
+    ("reservoir.criticality_regulator", "instruments.neuronal_avalanches"): 1,  # commit 10
+    # growth/feed_readout.py -- 1 statement, module top
+    ("growth.feed_readout", "instruments.paired_contrast"): 1,  # commit 2: statistic moves in
+    # growth/growth_loop.py -- 9 statements, all function-local
+    ("growth.growth_loop", "instruments.inseparable_mapping"): 1,  # commit 5: -> readout
+    ("growth.growth_loop", "instruments.joint_mask_search"): 2,  # commit 9: the retention cut
+    ("growth.growth_loop", "instruments.taught_campaign"): 1,  # commit 6: Reader moves too
+    ("growth.growth_loop", "instruments.taught_problems"): 5,  # commit 6: PROBLEMS -> readout
+    # readout/posed_problem.py -- 10 statements, all function-local
+    ("readout.posed_problem", "instruments.g5_part_d_cells"): 2,  # commit 8: -> readout
+    ("readout.posed_problem", "instruments.g5_readout_cells"): 2,  # commit 8: -> readout
+    ("readout.posed_problem", "instruments.inseparable_mapping"): 3,  # commit 5: -> readout
+    ("readout.posed_problem", "instruments.taught_problems"): 3,  # commit 6: -> readout
+}
+
 
 def _targets(tree):
     """Every ungoverned module named by an import in one parsed file -- BOTH shapes: the in-package
@@ -196,6 +241,160 @@ def manifest():
                 for m, ln in _targets(tree):
                     out.setdefault(m, set()).add(f"{rel}:{ln}")
     return {m: sorted(s) for m, s in sorted(out.items())}
+
+
+def _marked_imports(tree):
+    """[(node, "function-local"|"module-top")] for every import in the tree, nested defs incl."""
+    out = []
+
+    def visit(node, in_fn):
+        """Depth-first scan; any enclosing def (outer or nested) flips the mark to function-local."""
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            in_fn = True
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            out.append((node, "function-local" if in_fn else "module-top"))
+        for child in ast.iter_child_nodes(node):
+            visit(child, in_fn)
+
+    visit(tree, False)
+    return out
+
+
+def _resolve_relative(module_parts, is_init, level, dotted):
+    """Absolute dotted form of one relative-import statement; None when the level escapes root."""
+    pkg_parts = module_parts if is_init else module_parts[:-1]
+    if level - 1 >= len(pkg_parts):
+        return None
+    base = pkg_parts if level == 1 else pkg_parts[: len(pkg_parts) - (level - 1)]
+    return ".".join(base + ([dotted] if dotted else []))
+
+
+def _instruments_hit(candidate):
+    """Short "instruments..." form when candidate reaches the package or a submodule, else None."""
+    if not candidate:
+        return None
+    prefix = "snn_data_lake.instruments"
+    if candidate == prefix or candidate.startswith(prefix + "."):
+        return candidate[len("snn_data_lake.") :]
+    return None
+
+
+_INSTRUMENTS_PKG = "snn_data_lake.instruments"
+
+
+def _direction_statements(module_parts, is_init, tree):
+    """[(target, lineno, mark)] for one file's imports reaching snn_data_lake.instruments."""
+    # EVERY spelling: `import snn_data_lake.instruments.x`, `from snn_data_lake.instruments.x
+    # import y`, `from snn_data_lake.instruments import x`, `from snn_data_lake import
+    # instruments`, `from ..instruments import x` (level 2 from a module inside a scanned
+    # package, level 1 inside its __init__) and `from .. import instruments`, resolved the way
+    # CPython resolves them.
+    #
+    # FIX ROUND 1 (2026-11-19): this used to end "a submodule candidate never needs its
+    # imported names" -- wrong for the bare-package form. `from ...instruments import
+    # taught_problems as tp` imports the SUBMODULE taught_problems; the imported NAME is the
+    # module, the statement's module is only the package. The round-1 build collapsed all 13
+    # such statements (5 in growth/growth_loop.py, 8 in readout/posed_problem.py) into two
+    # phantom `-> instruments` pairs, while their true submodule entries went STALE and the
+    # neighbours COUNT-red at the same time. The ONE representation, scanner and allow-list
+    # and test alike: the pair's TARGET always names the imported module -- stated by the
+    # statement (`from ...instruments.taught_problems import Problem`) or by its alias list
+    # (`from ...instruments import taught_problems as tp`). The two package-naming forms
+    # (`from snn_data_lake import instruments`, `import snn_data_lake.instruments`) keep the
+    # package itself as the target: there the imported object IS the package.
+    #
+    # HONEST LIMIT, stated because the expansion is SYNTACTIC, never file-backed: a name the
+    # instruments package re-exports from its __init__ (a plain function, not a submodule) is
+    # still recorded as `instruments.<name>`. No such statement exists on this tree -- the
+    # allow-list reconciles exactly -- and such an edge reds NEW either way; only its target
+    # string names the re-export rather than a real module.
+    out = []
+    for node, mark in _marked_imports(tree):
+        if isinstance(node, ast.Import):
+            candidates = [a.name for a in node.names]
+        elif not node.module:
+            candidates = [
+                _resolve_relative(module_parts, is_init, node.level, a.name) for a in node.names
+            ]
+        elif node.level == 0 and node.module == "snn_data_lake":
+            candidates = ["snn_data_lake"] + [f"snn_data_lake.{a.name}" for a in node.names]
+        else:
+            if node.level == 0:
+                base = node.module
+            else:
+                base = _resolve_relative(module_parts, is_init, node.level, node.module)
+            if base == _INSTRUMENTS_PKG:
+                candidates = [f"{_INSTRUMENTS_PKG}.{a.name}" for a in node.names]
+            else:
+                candidates = [base] if base else []
+        for c in candidates:
+            target = _instruments_hit(c)
+            if target is not None:
+                out.append((target, node.lineno, mark))
+    return out
+
+
+def _direction_files(root, region):
+    """[(relpath, parsed tree)] for every readable .py in one engine-side region, walk sorted."""
+    rdir = root / region
+    out = []
+    if not rdir.is_dir():
+        return out
+    for dp, dn, fn in os.walk(rdir):
+        dn.sort()
+        for f in sorted(fn):
+            if not f.endswith(".py"):
+                continue
+            p = os.path.join(dp, f)
+            try:
+                tree = ast.parse(open(p, encoding="utf-8").read())
+            except (OSError, SyntaxError):
+                continue
+            out.append((os.path.relpath(p, root).replace(os.sep, "/"), tree))
+    return out
+
+
+def direction_sites(pkg=None):
+    """{(importer, target): [site strings]} for every ENGINE_SIDE import of instruments modules."""
+    # An AST walk, NOT a module-top scan: the real sites' own shape -- brain.py's three reaches
+    # are lazy function-local imports -- is exactly what a module-top-only scan misses. A site
+    # string is "region/file.py:LINE(function-local|module-top)". `pkg` is the snn_data_lake
+    # directory to scan (the tests plug a planted one); None scans the real tree. Strings,
+    # comments and subprocess by-name mentions (posed_problem._source_receipt's keys) are NOT
+    # imports and stay excluded by design -- section 8's own scope line; c2d owns them at move
+    # time, because a wider "mentions" rule false-positives on prose.
+    root = Path(_PKG_DIR) if pkg is None else Path(pkg)
+    sites = {}
+    for region in ENGINE_SIDE:
+        for rel, tree in _direction_files(root, region):
+            stem = rel[: -len(".py")]
+            is_init = stem.endswith("/__init__")
+            parts = ["snn_data_lake"] + (stem[: -len("/__init__")] if is_init else stem).split("/")
+            importer = ".".join(parts[1:])
+            for target, lineno, mark in _direction_statements(parts, is_init, tree):
+                sites.setdefault((importer, target), []).append(f"{rel}:{lineno}({mark})")
+    return {pair: sorted(stmts) for pair, stmts in sorted(sites.items())}
+
+
+def direction_reds(sites, allow=None):
+    """NEW/STALE/COUNT red strings; [] only when findings and allow-list agree exactly."""
+    # The exactness the rule owes: a site with no entry is NEW (an undeclared edge appeared --
+    # the direction violation, named with every statement backing it), an entry with no site
+    # is STALE (a retirement must delete its entry), a count drift is COUNT in either
+    # direction -- so the list may only SHRINK, never reseed or grow.
+    allow = ENGINE_INSTRUMENTS_ALLOWLIST if allow is None else allow
+    reds = []
+    for pair in sorted(set(sites) - set(allow)):
+        reds.append(f"NEW {pair[0]} -> {pair[1]} at " + ", ".join(sites[pair]))
+    for pair in sorted(set(allow) - set(sites)):
+        reds.append(f"STALE {pair[0]} -> {pair[1]}: allow-listed, but no statement on the tree")
+    for pair in sorted(set(sites) & set(allow)):
+        if len(sites[pair]) != allow[pair]:
+            reds.append(
+                f"COUNT {pair[0]} -> {pair[1]}: {len(sites[pair])} statement(s) on the tree, "
+                f"the allow-list pins {allow[pair]}"
+            )
+    return reds
 
 
 def native_refs(src=None):
@@ -295,6 +494,86 @@ def _native_reds():
     return bad
 
 
+# The GAP7 planted reds (design section 7.1): the LAZY, function-local shape -- the real
+# engine/brain.py and readout/interaction_learning.py spelling -- the MODULE-TOP shape and the
+# RELATIVE shape, against their green controls (below).
+_DIR_LAZY = (
+    "def hydrate(event):\n"
+    "    from snn_data_lake.instruments.phantom_probe import decode_bout\n"
+    "    return decode_bout(event)\n"
+)
+_DIR_TOP = "from snn_data_lake.instruments.phantom_probe import decode_bout\n"
+_DIR_RELATIVE = "from ..instruments.phantom_probe import decode_bout\n"
+# FIX ROUND 1: the BARE-PACKAGE spelling. `from snn_data_lake.instruments import x` imports
+# the submodule x, and the round-1 scanner pinned the bare package instead (13 real statements
+# collapsed into two phantom `-> instruments` pairs). Planted so the self-check REDS if the
+# name expansion ever regresses.
+_DIR_BARE = "from snn_data_lake.instruments import phantom_named as pn\n"
+# The GREEN arms, none of them the method itself: the planted twin with the instruments import
+# REMOVED (the design's own control), an engine-side import of a governed NON-instruments
+# module, a STRING-only path mention (posed_problem._source_receipt's shape, excluded by
+# design) and the LEGAL direction -- an instruments module importing engine code.
+_DIR_CLEAN = "def hydrate(event):\n    return event\n"
+_DIR_ENGINE_ONLY = "from snn_data_lake.reservoir.kernel_state import a_state\n"
+_DIR_STRING = 'PROBE_PATH = "snn_data_lake.instruments.phantom_probe"\n'
+_DIR_REVERSE = "import snn_data_lake.engine.report_channel\n"
+
+
+def _direction_selfcheck():
+    """Planted direction reds, markers, green control, exactness arms; [] iff the whole rule."""
+    bad = []
+    with tempfile.TemporaryDirectory() as d:
+        pkg = Path(d) / "snn_data_lake"
+        for rel, text in {
+            "engine/planted_probe.py": _DIR_LAZY,
+            "growth/planted_top.py": _DIR_TOP,
+            "reservoir/planted_relative.py": _DIR_RELATIVE,
+            "engine/planted_bare.py": _DIR_BARE,
+            "engine/planted_clean.py": _DIR_CLEAN,
+            "engine/planted_engine_only.py": _DIR_ENGINE_ONLY,
+            "engine/planted_strings.py": _DIR_STRING,
+            "instruments/planted_reader.py": _DIR_REVERSE,
+        }.items():
+            target = pkg / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+        sites = direction_sites(pkg)
+        expected = {
+            ("engine.planted_probe", "instruments.phantom_probe"): [
+                "engine/planted_probe.py:2(function-local)"
+            ],
+            ("growth.planted_top", "instruments.phantom_probe"): [
+                "growth/planted_top.py:1(module-top)"
+            ],
+            ("reservoir.planted_relative", "instruments.phantom_probe"): [
+                "reservoir/planted_relative.py:1(module-top)"
+            ],
+            ("engine.planted_bare", "instruments.phantom_named"): [
+                "engine/planted_bare.py:1(module-top)"
+            ],
+        }
+        if sites != expected:
+            bad.append(f"planted reds/greens: found {sites}, pinned {expected}")
+        new_reds = direction_reds(sites, {})
+        if len(new_reds) != 4 or not all(r.startswith("NEW") for r in new_reds):
+            bad.append(f"four planted NEW reds expected: {new_reds}")
+        exact = {k: len(v) for k, v in sites.items()}
+        exact_reds = direction_reds(sites, exact)
+        if exact_reds:
+            bad.append(f"an exact allow-list must be green: {exact_reds}")
+        stale = {**exact, ("engine.phantom", "instruments.phantom_probe"): 1}
+        stale_reds = direction_reds(sites, stale)
+        if len(stale_reds) != 1 or not stale_reds[0].startswith("STALE engine.phantom"):
+            bad.append(f"the STALE arm did not fire: {stale_reds}")
+        drifted = dict(exact)
+        pair = min(exact)
+        drifted[pair] += 1
+        drift_reds = direction_reds(sites, drifted)
+        if len(drift_reds) != 1 or not drift_reds[0].startswith(f"COUNT {pair[0]}"):
+            bad.append(f"the COUNT arm did not fire: {drift_reds}")
+    return bad
+
+
 def broken(man=None, native=None, root=rust_facts.ROOT):
     """The manifest entries that do NOT import. `native=None` computes the governed `_native` refs from
     `root`/src itself; pass `{}` to skip the Rust half. Each is a silent faculty loss on the live brain.
@@ -365,7 +644,23 @@ def broken(man=None, native=None, root=rust_facts.ROOT):
     return bad
 
 
-def main():
+def main(argv=None):
+    """Bare/--assert run the full tree check; --self-check runs the planted reds and exits 0."""
+    # GAP7 plan commit 1 folds the direction rule into this module's EXISTING conventions:
+    # bare == --assert (as the other gates state it), --self-check runs the gate's own
+    # constructed reds on temp trees and exits 0 only when every planted red fired. The
+    # runner invokes this module as `python -m snn_data_lake.gates.import_manifest` (no flags)
+    # and isolates sys.argv for in-process runs, so argv=None reads sys.argv[1:] and sees [].
+    argv = sys.argv[1:] if argv is None else list(argv)
+    unknown = [f for f in argv if f not in ("--assert", "--self-check")]
+    assert not unknown, f"unknown import_manifest flag(s): {unknown}"
+    if "--self-check" in argv:
+        red_bad = _native_reds()
+        assert not red_bad, "Rust half self-check failed: " + "; ".join(red_bad)
+        dir_bad = _direction_selfcheck()
+        assert not dir_bad, "GAP7 direction self-check failed: " + "; ".join(dir_bad)
+        print("self-check OK: every planted cross-tier and import-direction red fired")
+        sys.exit(0)
     man = manifest()
     # A manifest that has gone empty means the scan broke, not that the coupling vanished -- a
     # constant where a computed value belongs is this project's recurring silent-degradation tell.
@@ -441,6 +736,12 @@ def main():
         "tier goes invisible again) or the name was added on hope rather than on a measurement"
     )
 
+    # THE GAP7 DIRECTION RULE (design section 8, plan commit 1), asserted on every bare and
+    # --assert run: the findings must equal the allow-list EXACTLY, both directions.
+    d_sites = direction_sites()
+    d_reds = direction_reds(d_sites, ENGINE_INSTRUMENTS_ALLOWLIST)
+    assert not d_reds, "GAP7 engine -> instruments direction: " + "; ".join(d_reds)
+
     red_bad = _native_reds()
     assert not red_bad, "Rust half self-check failed: " + "; ".join(red_bad)
     refs = native_refs()
@@ -465,6 +766,17 @@ def main():
     print(
         "None of them is covered by ruff, brain_atlas parity, the dormancy gate, or the coverage gate."
     )
+
+    d_total = sum(len(v) for v in d_sites.values())
+    d_line = (
+        f"\nENGINE -> INSTRUMENTS DIRECTION (GAP7, design section 8): {len(d_sites)} pair(s),"
+        f" {d_total} statement(s), all allow-listed; the list may only shrink (commits 2-10)."
+    )
+    print(d_line)
+    for pair, stmts in sorted(d_sites.items()):
+        print(f"  {pair[0]} -> {pair[1]} ({len(stmts)} statement(s))")
+        for s in stmts:
+            print(f"      <- {s}")
 
     status = "native/ ABSENT" if not rust_facts.rust_files(rust_facts.ROOT) else "native/ PRESENT"
     n_refs = sum(len(v) for v in refs.values())

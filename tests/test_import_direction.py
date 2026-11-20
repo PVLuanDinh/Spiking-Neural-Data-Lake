@@ -1,0 +1,144 @@
+"""The GAP7 import-direction rule (DESIGN-GAP7-IMPORT-DIRECTION.md section 8, plan commit 1):
+no module under the ENGINE_SIDE packages may import snn_data_lake.instruments or any
+submodule -- import STATEMENTS only, module top or function-local.
+
+RED AT BIRTH: on the base commit every test here fails with AttributeError at call time --
+import_manifest has no direction primitives yet, so no mechanism on the tree can see a
+planted engine-to-instruments import. That is the right reason for the red: the planted edge
+is reachable and nothing reports it.
+
+Run: pytest tests/test_import_direction.py
+"""
+
+import pytest
+
+from snn_data_lake.gates import import_manifest
+
+_LAZY = (
+    "def hydrate(event):\n"
+    "    from snn_data_lake.instruments.phantom_probe import decode_bout\n"
+    "    return decode_bout(event)\n"
+)
+_TOP = "from snn_data_lake.instruments.phantom_probe import decode_bout\n"
+_BARE = "from snn_data_lake.instruments import phantom_named as pn\n"
+_PKG_ROOT = "from snn_data_lake import instruments\n"
+_CLEAN = "def hydrate(event):\n    return event\n"
+_ENGINE_ONLY = "from snn_data_lake.reservoir.kernel_state import a_state\n"
+_STRING_ONLY = 'PROBE_PATH = "snn_data_lake.instruments.phantom_probe"\n'
+_REVERSE = "import snn_data_lake.engine.report_channel\n"
+
+
+def _planted(tmp_path, files):
+    """Write one synthetic package tree and return its snn_data_lake dir for direction_sites."""
+    pkg = tmp_path / "snn_data_lake"
+    for rel, text in files.items():
+        target = pkg / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    return pkg
+
+
+def test_planted_function_local_reds_and_names_its_site(tmp_path):
+    """A lazy, function-local engine-to-instruments import reds as NEW and names the site (a, d)."""
+    # The REAL sites' own shape: brain.py and interaction_learning.py hold exactly this
+    # lazy shape, so the gate must be an ast.walk, never a module-top-only scan.
+    pkg = _planted(tmp_path, {"engine/planted_probe.py": _LAZY})
+    sites = import_manifest.direction_sites(pkg)
+    pair = ("engine.planted_probe", "instruments.phantom_probe")
+    assert list(sites) == [pair], sites
+    assert sites[pair] == ["engine/planted_probe.py:2(function-local)"], sites
+    reds = import_manifest.direction_reds(sites, allow={})
+    assert len(reds) == 1, reds
+    assert "engine.planted_probe -> instruments.phantom_probe" in reds[0], reds
+    assert "engine/planted_probe.py:2(function-local)" in reds[0], reds
+
+
+def test_planted_module_top_reds(tmp_path):
+    """The module-top spelling reds the same way, with its own shape mark (a)."""
+    pkg = _planted(tmp_path, {"growth/planted_probe.py": _TOP})
+    sites = import_manifest.direction_sites(pkg)
+    pair = ("growth.planted_probe", "instruments.phantom_probe")
+    assert list(sites) == [pair], sites
+    assert sites[pair] == ["growth/planted_probe.py:1(module-top)"], sites
+    reds = import_manifest.direction_reds(sites, allow={})
+    assert len(reds) == 1 and "growth.planted_probe" in reds[0], reds
+
+
+def test_every_control_stays_green(tmp_path):
+    """The controls, none of them the method itself, produce zero findings and zero reds (b)."""
+    # Four green arms: the planted twin MINUS the instruments import (the design's own
+    # control); an engine-side import of a governed NON-instruments package; a STRING-only
+    # path mention -- posed_problem._source_receipt's keys carry exactly this shape -- which
+    # the rule excludes by design; and an INSTRUMENTS module importing engine code, the
+    # legal direction used today.
+    pkg = _planted(
+        tmp_path,
+        {
+            "engine/planted_probe.py": _CLEAN,
+            "engine/planted_engine_use.py": _ENGINE_ONLY,
+            "engine/planted_strings.py": _STRING_ONLY,
+            "instruments/planted_reader.py": _REVERSE,
+        },
+    )
+    sites = import_manifest.direction_sites(pkg)
+    assert sites == {}, sites
+    assert import_manifest.direction_reds(sites, allow={}) == []
+
+
+def test_allowlist_is_exact_and_pins_the_design_inventory():
+    """Exactness both ways on the REAL tree: findings equal the allow-list, and drift reds (c)."""
+    sites = import_manifest.direction_sites()
+    allow = import_manifest.ENGINE_INSTRUMENTS_ALLOWLIST
+    # The gate's finding set MUST equal the allow-list, key by key and statement by
+    # statement: {k: len(v) for k, v in sites.items()} == allow. Derived from the base tree
+    # by this lane and reconciled with the design's section-1 table: 25 import statements in
+    # 6 files across 14 pairs reaching 10 instruments modules.
+    assert {k: len(v) for k, v in sites.items()} == allow, sorted(set(sites) ^ set(allow))
+    assert sum(allow.values()) == 25
+    assert len({k[0] for k in allow}) == 6
+    assert len({k[1] for k in allow}) == 10
+    assert import_manifest.direction_reds(sites, allow) == []
+    # A NEW engine-to-instruments import reds: an allow-list with the entry trimmed must
+    # fire DIRECTION-NEW naming the pair. An entry whose import has gone reds as STALE --
+    # the list may only shrink. A count drift in either direction reds as COUNT.
+    pair = min(allow)
+    trimmed = dict(allow)
+    del trimmed[pair]
+    reds = import_manifest.direction_reds(sites, trimmed)
+    assert len(reds) == 1 and reds[0].startswith(f"NEW {pair[0]} -> {pair[1]}"), reds
+    phantom = dict(allow)
+    phantom[("engine.phantom", "instruments.phantom_probe")] = 1
+    reds = import_manifest.direction_reds(sites, phantom)
+    assert len(reds) == 1 and reds[0].startswith("STALE engine.phantom"), reds
+    drifted = dict(allow)
+    drifted[pair] = allow[pair] + 1
+    reds = import_manifest.direction_reds(sites, drifted)
+    assert len(reds) == 1 and reds[0].startswith(f"COUNT {pair[0]} -> {pair[1]}"), reds
+
+
+def test_bare_package_import_pins_the_imported_submodule(tmp_path):
+    """`from ...instruments import x` pins the SUBMODULE x, never the bare package (fix r1)."""
+    # The round-1 scanner took node.module as the candidate, so all 13 real statements of this
+    # shape collapsed into phantom `-> instruments` pairs and the allow-list red NEW+STALE+COUNT
+    # together. Pinned here so the representation cannot rot back silently.
+    pkg = _planted(tmp_path, {"engine/planted_bare.py": _BARE})
+    sites = import_manifest.direction_sites(pkg)
+    pair = ("engine.planted_bare", "instruments.phantom_named")
+    assert {k: len(v) for k, v in sites.items()} == {pair: 1}, sites
+    reds = import_manifest.direction_reds(sites, allow={})
+    assert len(reds) == 1 and "instruments.phantom_named" in reds[0], reds
+
+
+def test_package_root_import_pins_the_package_itself(tmp_path):
+    """`from snn_data_lake import instruments` pins the PACKAGE -- no name expansion (fix r1)."""
+    pkg = _planted(tmp_path, {"engine/planted_pkg.py": _PKG_ROOT})
+    sites = import_manifest.direction_sites(pkg)
+    pair = ("engine.planted_pkg", "instruments")
+    assert {k: len(v) for k, v in sites.items()} == {pair: 1}, sites
+
+
+def test_self_check_cli_exits_zero():
+    """The module's own --self-check exits 0 only when every planted red fired (design 7.1)."""
+    with pytest.raises(SystemExit) as exc:
+        import_manifest.main(["--self-check"])
+    assert exc.value.code == 0, ("GAP7 direction self-check failed",)
