@@ -9,6 +9,7 @@ the live home is never touched. On the base head every owner-mode test is RED wi
 import json
 import os
 import struct
+import sys
 import threading
 
 import pytest
@@ -205,7 +206,11 @@ def test_the_owner_append_keeps_the_json_check_and_the_kind_refusals(tmp_path):
 def test_concurrent_owner_uses_fold_no_frame_twice(tmp_path, monkeypatch):
     """Round 2 (3a). RED without the lock (and on base: no owner keyword). Each iteration a
     foreign frame lands, then two threads call events() while a third calls append_event, all
-    released by one barrier; the owner's events must equal a from-disk plain fold exactly."""
+    released by one barrier; the owner's events must equal a from-disk plain fold exactly.
+    A PIN ONLY ON A FREE-THREADED CPython build (the GIL off, this project's interpreter), where
+    the race is real; under a GIL it is probabilistic and skipped."""
+    if getattr(sys, "_is_gil_enabled", lambda: True)():
+        pytest.skip("a GIL build: the unlocked race window is too narrow for this test to pin")
     lake = str(tmp_path / "lake.bin")
     owner = GoalStore(lake, owner=True)
     errors = []
