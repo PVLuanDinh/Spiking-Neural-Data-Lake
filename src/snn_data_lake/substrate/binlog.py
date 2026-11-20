@@ -53,9 +53,14 @@ class BinLog:
                     raise ValueError(f"{path}: not a {_MAGIC!r} raw-binary log")
             self._repair_torn_tail()  # a crash mid-append must not orphan future records
         self._stamp = self._fingerprint()  # see stale(): taken BEFORE the one boot pass, so any
-        payloads = list(self.replay())  # write landing during the pass leaves this instance stale
-        self._seen = set(payloads) if self.dedup else None
-        self._count = len(payloads)  # maintained -> count() is O(1), not a re-replay
+        if self.dedup:
+            payloads = list(self.replay())  # write landing during the pass leaves this stale
+            self._seen = set(payloads)
+            self._count = len(payloads)  # maintained -> count() is O(1), not a re-replay
+        else:  # nothing is resident for dedup=False: COUNT the pass, never hold its payloads
+            payloads = None
+            self._seen = None
+            self._count = sum(1 for _ in self.replay())
         # THE RESIDENT COPY (Phase 1a of the Rust port, 2026-10-17). A dedup instance already holds
         # every payload in `_seen`; keeping the same objects in append ORDER costs one pointer per
         # record (8 bytes x 8.0M = 64 MB on the 3.46 GB operator lake) and lets replay() serve the
