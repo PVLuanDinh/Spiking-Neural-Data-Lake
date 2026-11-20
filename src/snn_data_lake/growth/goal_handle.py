@@ -11,7 +11,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from snn_data_lake.growth.learning_progress import fold_view
+from snn_data_lake.growth.learning_progress import GoalStore, fold_view
 
 #: SIX kinds, a closed allow-list. "sleep_save" is reachable only through `record_sleep_save`.
 HANDLE_KINDS = frozenset(
@@ -68,7 +68,6 @@ class GoalHandle:
 def main():
     """Self-check on a throwaway lake: the six kinds land once each, the refusals are by name."""
     from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
-    from snn_data_lake.growth.learning_progress import GoalStore
 
     with tempfile.TemporaryDirectory() as d:
         store = GoalStore(str(Path(d) / "lake.bin"), owner=True)

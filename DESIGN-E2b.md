@@ -672,8 +672,15 @@ FACTS THE READER MUST HAVE (each verified in the code at the step that landed it
   caller, not just the handle: a payload that is a list of pairs, a mapping whose keys change
   under the check, a dict subclass whose `get()` lies, a str-subclass key that never equals
   "kind" (a duplicate "kind" key on the wire), or a kind VALUE whose text is a goal kind can no
-  longer carry a "kind" past a refusal; a row whose keys collide when encoded is refused by name
-  ("collide"). `Ledger.record_sleep_save` also refuses a payload with a "kind" key.
+  longer carry a "kind" past a refusal. What is refused, exactly: a row whose TOP-LEVEL keys
+  collide when encoded is refused BY NAME (`ValueError`, "collide"); a non-str top-level key
+  (int, None, bool) raises a `TypeError` from the encoder's key sort before anything is written
+  (refused, nothing written, but NOT the named error). `Ledger.record_sleep_save` also refuses a
+  payload with a "kind" key.
+- BEHAVIOUR CHANGE for every caller: a default-mode `GoalStore` now folds the DECODED row, so its
+  in-memory `events()` show lists for tuples and `str` for int nested keys, matching the disk, and
+  nested str-subclass or int keys are rewritten on decode (what is checked is what is written;
+  this is not a kind bypass).
 - ARMED (pytest, `SNDL_LIVE_HOME_GUARD`), a bind on a live home does not refuse before the
   append: the first refusal is `home()` inside `save_episode`, after `_r2_seq += 1`; the
   handler latches R2 at phase `g9_append`, restores the actors, and re-raises. A later pose
@@ -702,6 +709,14 @@ frame (a hazard that already exists for the episode, fact and state streams); th
 `catch_up` and re-fold add no constructor. Two Brain instances in one process each build their
 own owner store: `_r2_lock` is per instance and `GoalStore`'s single-writer precondition is
 unenforced there.
+
+BEFORE LANDING (OWED, not done): (1) steps 6 and 8 land TOGETHER (P3: the handle's only caller
+arrives with step 8; run the dormancy and method-dormancy gates on the composed head); (2)
+RUNTIME EVIDENCE on the real home is NOT YET MEASURED: restart the daemon on this head once, with
+the owner's consent (D-558), and record the boot time and RSS of the three-pass fold on the real
+3.46 GB lake, and confirm R2 opens with `_g9_store` built; every red here ran on a temp home
+declared live, never the real one; (3) the cross-process arbitration row is commissioned, NOT
+built, and GAP4's T2 must NOT start before it.
 
 COMMISSIONED (D-572): the CROSS-PROCESS OWNER-LOCK ARBITRATION ROW (an O_EXCL owner lock under
 `home()`, PID-recorded) is a NEW mechanism with its own red and crash/leak analysis. It is
