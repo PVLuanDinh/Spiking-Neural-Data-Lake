@@ -95,7 +95,7 @@ from pathlib import Path
 
 from snn_data_lake.engine.report_channel import snapshot as _report_snapshot
 from snn_data_lake.infra._mathutils import q95
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 
 # distinct-from: faculties/metacognitive_monitor.py::track_error -- a TYPE-2 AUROC over one
 #   (confidence, outcome) stream against its own label-permutation null. This is the MUTUAL

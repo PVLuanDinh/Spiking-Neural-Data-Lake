@@ -27,7 +27,7 @@ import sys
 
 import torch
 
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 from snn_data_lake.readout.online_readout import ClosingGate, OnlineReadout
 from snn_data_lake.substrate.home import _default_live_home, lake_snapshot, live_lake_untouched
 

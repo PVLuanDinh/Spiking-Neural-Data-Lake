@@ -158,7 +158,7 @@ from pathlib import Path
 from snn_data_lake.faculties.executive_control import ExecutiveControl
 from snn_data_lake.growth.lif_neuron import LIFNeuron
 from snn_data_lake.infra._mathutils import clamp01, sigmoid
-from snn_data_lake.instruments.paired_contrast import T_BAR
+from snn_data_lake.infra.paired_statistic import T_BAR
 from snn_data_lake.substrate.signal_calibrator import SignalCalibrator
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
@@ -1018,7 +1018,7 @@ def t077_relay_contrasts(scorer=track_error, seeds=T077_SEEDS, n=120, n_perm=200
     first-order input, so (b3o)'s per-seed diffs are exactly 0.0 -- degenerate, NOT MET. CONTROL: a second-order
     read that is a stronger tracker than the first-order input on the same outcomes reads MET. Returns
     (relay, control)."""
-    from snn_data_lake.instruments.paired_contrast import contrast
+    from snn_data_lake.infra.paired_statistic import contrast
 
     relay, control = [], []
     for s in seeds:
@@ -1035,7 +1035,7 @@ def t077_lesion_contrasts(scorer=track_error, seeds=T077_SEEDS, n=120, n_perm=20
     auroc2 over the seeds. NO-COLLAPSE twin: the lesioned read EQUALS the intact read -- every diff exactly 0.0,
     degenerate, NOT MET (the in-vivo half of the dissociation can fail, and fails exactly). COLLAPSING twin: the
     lesioned read is noise on the same outcomes -- MET. Returns (no_collapse, collapsing)."""
-    from snn_data_lake.instruments.paired_contrast import contrast
+    from snn_data_lake.infra.paired_statistic import contrast
 
     same, collapsed = [], []
     for s in seeds:
@@ -1248,9 +1248,9 @@ def t077_arm_d(seed):
 
 def run_t077_campaign(seeds=T077_SEEDS, n_ticks=T077_N_TICKS, pin=T077_PIN):
     """The T077 campaign (2.2-2.3): records, scores, contrasts, pins ONCE. Returns an exit code."""
-    from snn_data_lake.instruments.paired_contrast import (
+    from snn_data_lake.infra.paired_statistic import (
         contrast,
-    )  # the ONE paired t (lifted, T077 2.10)
+    )  # the ONE paired t (lifted, T077 2.10; re-pointed 2026-11-19, GAP7 commit 2)
 
     if pin.exists():
         print(

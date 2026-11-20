@@ -947,6 +947,21 @@ EXEMPT = {
         "report_order_probe shape exactly, so it is `permanent`, not a wire. Pre-registration: "
         "evidence/d1-readout-staleness.md",
     ),
+    "paired_contrast": (
+        "permanent",
+        "GAP7 commit 2, DATED 2026-11-19: what remains of the seed-paired-statistic module after "
+        "the statistic itself (T_BAR, paired_t, permutation_fpr, contrast, the MITM constants) "
+        "moved to the shared infra/paired_statistic, which the live faculties import: the seeded "
+        "Monte-Carlo FPR mode (permutation_fpr_mc, mc_label; the sample sizes beyond the exact "
+        "path) and the g9 constructed-record fixture logic (evaluate_g9_primary_records, which "
+        "refuses every real or deciding purpose). A CI/run_selfchecks MEASUREMENT INSTRUMENT, "
+        "pure functions over supplied diffs and records, no brain, no lake, never on a tick: "
+        "the g5_part_d_reading shape. Consumers: run_selfchecks (its own self-check), "
+        "readout_staleness (the MC mode; itself a permanent instrument) and "
+        "tests/test_paired_contrast.py. Before the move this module was reachable only because "
+        "it HELD the statistic the faculties import; that reachability was never a charge of the "
+        "campaign half, and the row says so rather than claiming a wire",
+    ),
     "attention_schema": (
         "permanent",
         "specs/022 T078 Part I instrument, DATED 2026-09-15: the G3 task-binding gate (MI between "

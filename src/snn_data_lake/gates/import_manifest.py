@@ -165,9 +165,10 @@ ENGINE_SIDE = ("engine", "growth", "readout", "reservoir", "substrate", "gates")
 # The allow-list is DERIVED (direction_sites() reads the tree; this constant pins what its
 # findings must equal), never hand-maintained -- dormancy_gate._external_roots(): a hand-written
 # list cannot see a wire nobody wrote down, and an exactness rule cannot rubber-stamp. Values
-# are STATEMENT COUNTS per pair. Reconciled with the design's section-1 table: 25 statements,
-# 6 files, 14 pairs, 10 instruments modules -- the table's own sum, confirmed equal by the GAP7
-# build round-1 sweep of THIS tree. FIX ROUND 1: the round-1 RUN still red (NEW + STALE + COUNT
+# are STATEMENT COUNTS per pair. Reconciled with the design's section-1 table at BIRTH (commit 1):
+# 25 statements, 6 files, 14 pairs, 10 instruments modules. COMMIT 2 (2026-11-19) retired the
+# growth.feed_readout -> instruments.paired_contrast pair, so the pinned inventory is now 24/5/13/9.
+# FIX ROUND 1: the round-1 RUN still red (NEW + STALE + COUNT
 # together) because the scanner read `from ...instruments import x` as the BARE package; it now
 # resolves the imported NAME as the submodule, and this table holds UNCHANGED -- the defect was
 # in the instrument, not in the inventory. It is exact BOTH ways: a NEW pair reds, a STALE
@@ -183,8 +184,6 @@ ENGINE_INSTRUMENTS_ALLOWLIST = {
     ("readout.interaction_learning", "instruments.staged_sleep_bout"): 1,  # commit 4
     # reservoir/criticality_regulator.py -- 1 statement, module top
     ("reservoir.criticality_regulator", "instruments.neuronal_avalanches"): 1,  # commit 10
-    # growth/feed_readout.py -- 1 statement, module top
-    ("growth.feed_readout", "instruments.paired_contrast"): 1,  # commit 2: statistic moves in
     # growth/growth_loop.py -- 9 statements, all function-local
     ("growth.growth_loop", "instruments.inseparable_mapping"): 1,  # commit 5: -> readout
     ("growth.growth_loop", "instruments.joint_mask_search"): 2,  # commit 9: the retention cut

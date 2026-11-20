@@ -443,6 +443,8 @@ REGIONS = {
         "drift_monitor",
         "nengo_bridge",
         "nir_export",
+        # GAP7 commit 2: the plan's seed-paired t + exact sign-flip FPR + contrast, moved here from instruments/paired_contrast so engine code never imports an instrument
+        "paired_statistic",
         # the always-on daemon's faculty-wiring registry -> charge_all + honest coverage report
         "region_wiring",
         # Promoted from reasoning/ 2026-08-04. Both belong in basal_ganglia because both LEARN FROM

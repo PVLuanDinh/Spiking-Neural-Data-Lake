@@ -73,8 +73,8 @@ from typing import NamedTuple
 
 import numpy as np
 
+from snn_data_lake.infra import paired_statistic as pc
 from snn_data_lake.instruments import memory_diagnostic as md
-from snn_data_lake.instruments import paired_contrast as pc
 from snn_data_lake.instruments import pool_selection as ps
 from snn_data_lake.reservoir import recurrent_pool as rp
 

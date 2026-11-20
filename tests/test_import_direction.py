@@ -26,6 +26,32 @@ _CLEAN = "def hydrate(event):\n    return event\n"
 _ENGINE_ONLY = "from snn_data_lake.reservoir.kernel_state import a_state\n"
 _STRING_ONLY = 'PROBE_PATH = "snn_data_lake.instruments.phantom_probe"\n'
 _REVERSE = "import snn_data_lake.engine.report_channel\n"
+# GAP7 commit 2: the paired_contrast statistic's LEGACY import shape, for the planted control.
+_TOP_LEGACY = "from snn_data_lake.instruments.paired_contrast import T_BAR\n"
+# GAP7 commit 2 (design section 7 item 2): the T_BAR/T_BAR_S31 pair, the MITM constants, Contrast,
+# contrast, paired_t, permutation_fpr, permutation_fpr_detail and the helpers they call -- the whole
+# statistic one commit moves into infra/paired_statistic. Byte-identity of the body is why this
+# is the full list and not a sample: a name missing here could be silently redefined, not moved.
+_MOVED_STATISTIC = (
+    "T_BAR",
+    "T_BAR_S31",
+    "MITM_MAX_N",
+    "MITM_MAX_BAND",
+    "_U",
+    "_Q_MIN",
+    "_Q_MAX",
+    "Contrast",
+    "paired_t",
+    "_signed_sums",
+    "_threshold",
+    "_band_eps",
+    "_flipped",
+    "_decide",
+    "_equal_flip_masks",
+    "permutation_fpr_detail",
+    "permutation_fpr",
+    "contrast",
+)
 
 
 def _planted(tmp_path, files):
@@ -90,13 +116,15 @@ def test_allowlist_is_exact_and_pins_the_design_inventory():
     sites = import_manifest.direction_sites()
     allow = import_manifest.ENGINE_INSTRUMENTS_ALLOWLIST
     # The gate's finding set MUST equal the allow-list, key by key and statement by
-    # statement: {k: len(v) for k, v in sites.items()} == allow. Derived from the base tree
-    # by this lane and reconciled with the design's section-1 table: 25 import statements in
-    # 6 files across 14 pairs reaching 10 instruments modules.
+    # statement: {k: len(v) for k, v in sites.items()} == allow. Birth inventory (commit 1):
+    # 25 statements in 6 files across 14 pairs reaching 10 instruments modules, reconciled with
+    # the design's section-1 table. COMMIT 2 (the paired statistic moved to infra/paired_statistic)
+    # retired the growth.feed_readout -> instruments.paired_contrast pair: now 24 import
+    # statements in 5 files across 13 pairs reaching 9 instruments modules.
     assert {k: len(v) for k, v in sites.items()} == allow, sorted(set(sites) ^ set(allow))
-    assert sum(allow.values()) == 25
-    assert len({k[0] for k in allow}) == 6
-    assert len({k[1] for k in allow}) == 10
+    assert sum(allow.values()) == 24
+    assert len({k[0] for k in allow}) == 5
+    assert len({k[1] for k in allow}) == 9
     assert import_manifest.direction_reds(sites, allow) == []
     # A NEW engine-to-instruments import reds: an allow-list with the entry trimmed must
     # fire DIRECTION-NEW naming the pair. An entry whose import has gone reds as STALE --
@@ -135,6 +163,49 @@ def test_package_root_import_pins_the_package_itself(tmp_path):
     sites = import_manifest.direction_sites(pkg)
     pair = ("engine.planted_pkg", "instruments")
     assert {k: len(v) for k, v in sites.items()} == {pair: 1}, sites
+
+
+def test_statistic_home_imports_no_instruments_module():
+    """GAP7 commit 2: infra/paired_statistic, the statistic's new home, imports NO instruments
+    module, and growth/feed_readout (its former engine-side importer) holds no such import either.
+
+    RED on base: the pair ("growth.feed_readout", "instruments.paired_contrast") is on the tree
+    (module top), so the scanner finds it and this fails -- the move is exactly what removes it.
+    """
+    sites = import_manifest.direction_sites()
+    home = sorted(k for k in sites if k[0] == "growth.feed_readout")
+    assert home == [], (home, sites)
+    from snn_data_lake.infra import paired_statistic
+
+    with open(paired_statistic.__file__, encoding="utf-8") as handle:
+        stmts = [ln for ln in handle if ln.startswith(("import ", "from "))]
+    assert stmts and not [ln for ln in stmts if "instruments" in ln], stmts
+
+
+def test_old_statistic_import_paths_gone_from_engine_side(tmp_path):
+    """GAP7 commit 2: no engine-side import of instruments.paired_contrast survives the move.
+
+    RED on base by the same pair. The CONTROL is a planted engine-side tree holding the old-path
+    import: the scanner must still FIND it, so a green run is never vacuous.
+    """
+    pkg = _planted(tmp_path, {"growth/planted_old_home.py": _TOP_LEGACY})
+    planted = import_manifest.direction_sites(pkg)
+    assert list(planted) == [("growth.planted_old_home", "instruments.paired_contrast")], planted
+    sites = import_manifest.direction_sites()
+    stale = sorted(k for k in sites if k[1] == "instruments.paired_contrast")
+    assert stale == [], (stale, sites)
+
+
+def test_statistic_moved_into_infra_paired_statistic():
+    """GAP7 commit 2: every moved statistic name lives in infra/paired_statistic, its home.
+
+    RED on base: infra/paired_statistic does not exist, so the import fails and no moved name
+    resolves there.
+    """
+    from snn_data_lake.infra import paired_statistic
+
+    missing = [name for name in _MOVED_STATISTIC if not hasattr(paired_statistic, name)]
+    assert missing == [], missing
 
 
 def test_self_check_cli_exits_zero():

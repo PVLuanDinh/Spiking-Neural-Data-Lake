@@ -58,7 +58,7 @@ from pathlib import Path
 from typing import NamedTuple
 from unittest.mock import patch
 
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast, paired_t
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast, paired_t
 from snn_data_lake.instruments.staged_sleep_bout import run_bout as g6_run_bout
 from snn_data_lake.substrate.home import lake_snapshot, live_lake_untouched
 

@@ -75,7 +75,7 @@ from pathlib import Path
 import numpy as np
 
 from snn_data_lake.infra._mathutils import q95 as _q95
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 
 # =============================================================================
 # 2.8's DECLARED CONSTANTS. Every one is either the pack's own shape, the plan's width, or a

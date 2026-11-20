@@ -41,7 +41,7 @@ import numpy as np
 
 from snn_data_lake.gates.growth_coverage_gate import nmi  # the ONE partition-agreement home (P2)
 from snn_data_lake.growth.wiring_prior import layer_term_sym
-from snn_data_lake.instruments.paired_contrast import T_BAR, paired_t, permutation_fpr
+from snn_data_lake.infra.paired_statistic import T_BAR, paired_t, permutation_fpr
 
 #: Louvain restart seeds (estimator seeds, not recordings; pre-registration 2.10).
 LOUVAIN_SEEDS = tuple(range(13900, 13910))

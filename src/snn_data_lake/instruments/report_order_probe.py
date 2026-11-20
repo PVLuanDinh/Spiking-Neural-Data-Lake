@@ -71,7 +71,7 @@ import time
 from pathlib import Path
 
 from snn_data_lake.engine.report_channel import snapshot
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 
 # =============================================================================
 # 2.8's DECLARED CONSTANTS. Each is either the plan's width, the composite's own shape, or a

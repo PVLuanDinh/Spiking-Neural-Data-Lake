@@ -31,8 +31,8 @@ from typing import NamedTuple
 
 import numpy as np
 
+from snn_data_lake.infra.paired_statistic import contrast
 from snn_data_lake.instruments import h01_distance_kernel as t3
-from snn_data_lake.instruments.paired_contrast import contrast
 from snn_data_lake.reservoir.cortical_microcircuit import CONN_PROB
 
 N_CLASS = 14  # 7 bands x 2 signs

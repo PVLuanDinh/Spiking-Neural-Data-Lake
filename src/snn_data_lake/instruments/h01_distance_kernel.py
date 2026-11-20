@@ -54,7 +54,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 
 REPO = Path(__file__).resolve().parents[3]
 GRAPH_PIN = REPO / "tools" / "h01_c3_graph_pin.json"

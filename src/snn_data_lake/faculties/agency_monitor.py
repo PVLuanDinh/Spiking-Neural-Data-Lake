@@ -116,7 +116,7 @@ from pathlib import Path
 
 from snn_data_lake.brainstem import arm_config
 from snn_data_lake.infra._mathutils import clamp01, pearson, q95
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 from snn_data_lake.sensorimotor.afferent_boundary import proprioception_delta
 from snn_data_lake.sensorimotor.efferent_boundary import (
     _ROTATE_TOKEN,
