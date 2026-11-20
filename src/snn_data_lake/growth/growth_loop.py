@@ -923,19 +923,37 @@ class CanonicalGrowthAdapter:
             binding, _ = self._require_engine()
             if meter is not None:
                 winner = tuple(meter.winner)
-                lake = Ledger(knowledge_path(), BudgetValues(52, None))
+                # G9LIVE (D-558): the OWNER lends a path-free handle (Brain.lend_goal_handle) over
+                # its one owner-mode store; the absent-check and the write-ahead go through it,
+                # inside this lock. No handle (a hand-forged binding): READ-ONLY and fail-closed
+                # through a Ledger on knowledge_path() (refused on a live home, never appends).
+                lend = getattr(binding["owner"], "lend_goal_handle", None)
+                if lend is None:
+                    rows = Ledger(knowledge_path(), BudgetValues(52, None)).events()
+                else:
+                    handle = lend()
+                    rows = handle.events()
                 if any(
                     row.get("kind") == "retention_final"
                     and row.get("problem_id") == problem_id
                     and tuple(row.get("winner") or ()) == winner
-                    for row in lake.events()
+                    for row in rows
                 ):
                     raise LedgerError(
                         "G9_RETENTION_FINAL_CONSUMED: a durable retention_final row "
                         "for this old task and the frozen winner already exists; the "
                         "one-shot final read was consumed"
                     )
-                lake.record_event(
+                if lend is None:
+                    raise LedgerError(
+                        "G9_NO_GOAL_HANDLE: the owner lends no goal handle; a "
+                        "retention_final row cannot be written"
+                    )
+                # A RuntimeError("G9_OWNER_STORE_TORN ...") (a foreign writer's in-flight frame)
+                # PROPAGATES under its own name, not as a LedgerError: the write-ahead was refused,
+                # so nothing was appended and nothing was read; the CALLER may retry the whole
+                # read_retention (no silent retry loop here).
+                handle.record_event(
                     {
                         "kind": "retention_final",
                         "problem_id": problem_id,
