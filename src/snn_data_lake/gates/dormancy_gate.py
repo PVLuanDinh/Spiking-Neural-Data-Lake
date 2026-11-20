@@ -1105,7 +1105,7 @@ EXEMPT = {
         "(its sample-size section is closed by a recorded verdict, or the pre-registration is withdrawn); then the "
         "module is deleted with its reds",
     ),
-    # 2026-10-13 owner2106: staged_sleep_bout is now reachable through Brain's common R2
+    # 2026-10-13 owner2106: staged_sleep_bout (now engine/staged_sleep_bout, GAP7 commit 4) is now reachable through Brain's common R2
     # bout boundary; its instrument-only exemption is retired. Automatic R3 sleep is unchanged.
     "sleep_mask_apply": (
         "wire",
