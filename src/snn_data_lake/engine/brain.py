@@ -5910,6 +5910,23 @@ class Brain:
             "eligible_ids"
         )
 
+    def lend_goal_handle(self):
+        """The ONE cached, path-free goal handle over the owner store (never the store itself)."""
+        from snn_data_lake.growth.goal_handle import GoalHandle
+        from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
+        from snn_data_lake.readout.posed_problem import _need
+
+        lock = getattr(self, "_r2_lock", None)
+        _need(lock is not None, "no goal handle: a non-persist Brain has no owner lock")
+        with lock:
+            handle = getattr(self, "_g9_handle", None)
+            if handle is None:
+                store = getattr(self, "_g9_store", None)
+                _need(store is not None, "no goal handle: the owner goal store is absent")
+                view = Ledger._over_owner_store(store, BudgetValues(52, None))
+                handle = self._g9_handle = GoalHandle(view, lock)
+            return handle
+
     def _r2_close(self, phase, cause):
         self._r2_fault = {"phase": phase, "cause": f"{type(cause).__name__}: {cause}"}
 

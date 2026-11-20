@@ -182,6 +182,7 @@ CORE = [
     "growth.grown_code",  # G3 P1: C1 widening red, C17 sign-violating restore red, version on silencing
     "growth.growth_loop",  # G3 P3: pause at 45/52, attempt cap, ledger rebuild, seq-gap red, live lake refused
     "growth.batch_reconciler",  # G3: real throwaway-lake restart refusal controls.
+    "growth.goal_handle",  # G9LIVE: six kinds land once, problem/unit refused by name.
     "growth.feed_readout",  # G3: paired-U null/degenerate reds and fixture control.
     "growth.grown_feed",  # G3 P5: C17 sign/dtype reds, C15 random arm norm-matched + seeded + scale-safe, unseeded refused
     "instruments.memory_diagnostic",  # G1 causal contract synthetic reds

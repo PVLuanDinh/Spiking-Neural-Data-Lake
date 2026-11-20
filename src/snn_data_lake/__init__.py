@@ -483,6 +483,8 @@ REGIONS = {
         "dendritic_neuron",
         "feed_readout",  # G3: reservoir/direct/random latency plumbing; teaching still open.
         "function_preserving_growth",
+        # G9LIVE step 6: the owner-lent, path-free goal handle (2 doors, 6 kinds); caller at step 8
+        "goal_handle",
         "growable",
         "growing_learner",
         # specs/022 T042: one-shared-program locality + scaffold refusal (P8 #7)
