@@ -1,5 +1,8 @@
 # LANE E2b report: the HONEST phase 2 -- design + one red per readiness piece
 
+(Renamed to LANE-REPORT-E2b.md on moving to specs/022-unified-brain-arc/evidence; every
+`LANE-REPORT.md` below means this file. "Worktree root" below is where each file was first made.)
+
 Worktree `D:\AI-project\lanes\fcc-e2-1116`, a git worktree of the SNDL repo at origin/main
 `f93f94f9`. Design round: NOTHING under `src/` was touched. The tracked `REPORT.md` was not
 overwritten (this is `LANE-REPORT.md`, a new file); the phase-1 artifacts (`DESIGN-E2.md`,

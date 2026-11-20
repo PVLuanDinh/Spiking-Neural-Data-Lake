@@ -710,6 +710,12 @@ frame (a hazard that already exists for the episode, fact and state streams); th
 own owner store: `_r2_lock` is per instance and `GoalStore`'s single-writer precondition is
 unenforced there.
 
+FILE LOCATIONS: DESIGN-E2.md, DESIGN-E2b.md and LANE-REPORT-E2.md now live in
+specs/022-unified-brain-arc/evidence/, and the old root LANE-REPORT.md is there as
+LANE-REPORT-E2b.md; the docstrings of tests/test_canonical_adapter_ready.py and
+tests/test_fcc_e2b_pieces.py still say "(worktree root)" and were left unedited on purpose (those
+two E2b pin files stay byte-identical).
+
 BEFORE LANDING (OWED, not done): (1) steps 6 and 8 land TOGETHER (P3: the handle's only caller
 arrives with step 8; run the dormancy and method-dormancy gates on the composed head); (2)
 RUNTIME EVIDENCE on the real home is NOT YET MEASURED: restart the daemon on this head once, with
@@ -760,5 +766,5 @@ flip LAST, in one commit, so no intermediate state lies.
 - T117a (the reservoir join, tasks.md line 258) and T111a (the one-grower merge, line
   251) touch the same seam and are NOT discharged by this design.
 - The gap-analysis document referenced by the lane title was not located in the tree
-  (see LANE-REPORT.md); the four names' authoritative contract is `readiness()` itself
+  (see LANE-REPORT-E2b.md); the four names' authoritative contract is `readiness()` itself
   and the two breaking tests, which is what this design builds against.

@@ -490,8 +490,8 @@ class GrowthLoop:
         # The refusal stays an UNBOUND call: a subclass override of require_ready cannot
         # license a loop (tests/test_growth_loop.py pins it). Exactly the base gate: every
         # canonical adapter -- bound or not -- goes through require_ready; since the E2d
-        # readiness flip (2026-11-17, landed together with piece 4, per DESIGN-E2b section 7)
-        # require_ready raises only when something is actually missing, so a fully bound
+        # readiness flip (2026-11-17, landed together with piece 4, per evidence/DESIGN-E2b.md
+        # section 7) require_ready raises only when something is actually missing, so a fully bound
         # and validated adapter now passes the loop gate.
         if isinstance(learner, CanonicalGrowthAdapter):
             CanonicalGrowthAdapter.require_ready(learner)
@@ -917,7 +917,7 @@ class CanonicalGrowthAdapter:
             # engine/brain.py), not per process -- it serializes readers bound to THIS
             # owner; the residual is TWO WRITERS OF ONE LAKE: two processes, or two
             # Brains in one process (POLICIES P4: one brain is not a process-wide
-            # singleton; DESIGN-E2b.md 6.9 and GoalStore's single-writer precondition,
+            # singleton; evidence/DESIGN-E2b.md 6.9 and GoalStore's single-writer precondition,
             # growth/learning_progress.py).
         with binding["owner"]._r2_lock:
             binding, _ = self._require_engine()

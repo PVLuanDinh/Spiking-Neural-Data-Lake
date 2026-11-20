@@ -5,8 +5,8 @@ CanonicalGrowthAdapter.require_ready (src/snn_data_lake/growth/growth_loop.py) c
 readiness() hardcodes four missing pieces even for a fully bound adapter -- so the
 grow-attempt loop's constructor gate (GrowthLoop.__init__ at growth_loop.py:466) can never
 pass, and grow -> stop -> attempt -> solved-or-UNSOLVED has never run end to end.
-DESIGN-E2.md (worktree root) proposes the phase-2 fix; this file pins its contract with
-the brief's two tests:
+specs/022-unified-brain-arc/evidence/DESIGN-E2.md proposes the phase-2 fix; this file pins
+its contract with the brief's two tests:
 
   RED      a fully bound adapter passes require_ready -- FAILS on base because the raise
            is unconditional and the bound-branch missing list is hardcoded.
