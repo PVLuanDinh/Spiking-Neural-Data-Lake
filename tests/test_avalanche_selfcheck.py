@@ -73,6 +73,20 @@ def test_different_seeds_give_different_avalanche_sizes():
     assert sizes_first != sizes_second
 
 
+def test_constructor_rejects_sigma_outside_zero_to_fanout():
+    # Arrange / Act / Assert: p = sigma / fanout must be a probability
+    with pytest.raises(ValueError):
+        BranchingNetwork(sigma=-0.5, fanout=4)
+    with pytest.raises(ValueError):
+        BranchingNetwork(sigma=5.0, fanout=4)
+
+
+def test_constructor_rejects_zero_fanout():
+    # Arrange / Act / Assert: sigma=0.0 passes the sigma check, so only the fanout check can raise
+    with pytest.raises(ValueError):
+        BranchingNetwork(sigma=0.0, fanout=0)
+
+
 def test_same_seed_gives_identical_avalanche_sizes():
     # Arrange
     first = BranchingNetwork(n=1000, sigma=1.0, seed=7)
