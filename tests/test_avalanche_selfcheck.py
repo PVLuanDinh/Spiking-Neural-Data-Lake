@@ -49,16 +49,16 @@ def test_branching_network_caps_each_generation_at_n_when_the_cap_binds():
 
 
 def test_cutoff_is_inclusive_and_avalanche_and_fanout_are_pinned_exactly():
-    # Arrange: p=1 at fanout 4 gives cumulative sizes 1, 5, 21, 85, 341; fanout 2 gives 1, 3, 7, ... 63, 127
+    # Arrange: p=1; fanout 4 gives cumulative sizes 1, 5, 21, 85, 341; fanout 2 gives ... 63, 127
     at_cutoff = BranchingNetwork(n=10**6, sigma=4.0, fanout=4, seed=0, max_size=21)
     single = BranchingNetwork(n=10**6, sigma=4.0, fanout=4, seed=0, max_size=100)
     binary = BranchingNetwork(n=10**6, sigma=2.0, fanout=2, seed=0, max_size=100)
     # Act / Assert
     # size 21 is hit exactly at generation 3 and must stop there (>=), not continue to 85
     assert at_cutoff.run(1) == [(21, 3)]
-    # avalanche() reports active units (1+4+16+64+256), not raw descendants (1364), over 5 generations
+    # avalanche() reports active units (1+4+16+64+256), not raw descendants (1364); 5 generations
     assert single.avalanche() == (341, 5)
-    # sigma == fanout == 2 means p = 1 (sigma / fanout, not sigma / 4): 1+2+...+64 = 127 over 7 generations
+    # sigma == fanout == 2 means p = 1 (sigma / fanout, not sigma / 4): 1+2+...+64 = 127, 7 gens
     assert binary.avalanche() == (127, 7)
 
 
