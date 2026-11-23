@@ -729,8 +729,12 @@ COMMISSIONED (D-572): the CROSS-PROCESS OWNER-LOCK ARBITRATION ROW (an O_EXCL ow
 commissioned here, to land before the default-growth step (T2). It is not designed here.
 
 BUILT 2026-11-23 (the row commissioned above), on branch claude/arb-owner-lock-1123: commits
-66a32f9d (reds), 38be2cd9 (verbatim move), 248c13a2 (mechanism). NOT landed on int3 (it waits for
-the owner's word); T2 still must not start before it lands.
+66a32f9d (reds), 38be2cd9 (verbatim move), 248c13a2 (mechanism), 9cde5498 (review fold: unlock the
+locked byte; truthful refusal reasons; failing release printed on stderr, guarded; latched Brain does
+not acquire). NOT landed on int3 (it waits for the owner's word); T2 still must not start before it
+lands. Exact-head logs of 9cde5498: arb-9cde5498-inproc.log, arb-9cde5498-children.log,
+gate-9cde5498-arb.log; red-first: arb-c5b-red-on-534c56c1.log. The dead-stderr test's red (the tree
+without the try) was established by reading, not run.
 - What exists: `substrate/binlog.py` `lock_one` (moved verbatim from `learn_daemon`),
   `acquire_owner` and `release_owner`; `Brain.lend_goal_handle` takes the lock on
   `<lake>.owner.lock`; `Brain.close` releases it in a `finally` under `_r2_lock`; the
@@ -748,6 +752,9 @@ the owner's word); T2 still must not start before it lands.
   BinLog construction or stale-cache rebuild, which can truncate the holder's frame. Also not
   closed: goal writers that never lend, a non-empty lock file (the writer slot is lost until it
   is emptied), and network shares.
+- A Brain that acquires the writer lock and THEN latches (R2 fault) keeps the writer slot until
+  close; read_retention's engine check refuses it first, so no live write follows. A latched Brain
+  never ACQUIRES (commit 9cde5498).
 
 ## 7. The readiness amendment and the test amendments (file by file)
 
