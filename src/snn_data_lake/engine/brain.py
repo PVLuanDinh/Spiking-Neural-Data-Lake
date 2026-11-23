@@ -85,6 +85,11 @@ from snn_data_lake.sleep.sleep_replay import AttractorNet
 from snn_data_lake.sleep.sleep_replay import K as ATTR_K
 from snn_data_lake.sleep.sleep_replay import N as ATTR_N
 
+#: the five fault sites of Brain._sleep_tick; a fault is counted per site (_note_sleep_fault)
+SLEEP_FAULT_SITES = ("grow", "drives", "episode_replay", "attractor", "value_replay")
+#: bound on the remembered last-fault text
+SLEEP_FAULT_TEXT_MAX = 200
+
 #: the ONE named-state record for the brain's prototype learners (rank 2b, 2026-09-02)
 PROTOTYPES_STATE = "growing_learners.json"
 #: the named sub-record (under _T_STATE) for the circadian clock: the light-schedule step, the
@@ -1388,6 +1393,9 @@ class Brain:
         # ---- telemetry / bookkeeping ----
         self._wake_ticks = 0
         self._sleep_ticks = 0
+        # P3 shape 6 fix: a fault inside a sleep-tick step is COUNTED per site, never swallowed
+        self._sleep_faults = {k: 0 for k in SLEEP_FAULT_SITES}
+        self._sleep_fault_last = None  # "site: ExcType: text" of the most recent fault, or None
         self._nights = 0
         # Sleep consolidation of the durable lake, reported in state(). _lake_kept/_lake_pruned were
         # assigned on the tick and never initialised, so state() could not have read them before the
@@ -3370,23 +3378,23 @@ class Brain:
         if self.neuro is not None:
             try:
                 self.grower.tick()  # GROW NG-SNN neurons (torch tier)
-            except Exception:
-                pass
+            except Exception as exc:
+                self._note_sleep_fault("grow", exc)
         if self._drives is not None:
             try:  # C2 #11: sleeping IS the energy-servicing activity ("rest" in the drive vocabulary)
                 self._drives.tick("rest")
                 self._dominant_drive = self._drives.dominant_drive()
                 self._drive_activity = "rest"
-            except Exception:
-                pass
+            except Exception as exc:
+                self._note_sleep_fault("drives", exc)
         if (
             self._episode_consolidator is not None
         ):  # C1 b4: sleep REPLAY consolidates the real episodes (no forgetting)
             try:
                 self._episode_consolidator.replay(steps=60)
                 self._episode_retained = round(float(self._episode_consolidator.retained()), 3)
-            except Exception:
-                pass
+            except Exception as exc:
+                self._note_sleep_fault("episode_replay", exc)
         if self._plasticity is not None:
             self._r2_sleep_learning()
         try:
@@ -3466,12 +3474,12 @@ class Brain:
             self._shy = self.attractor.downscale_prune()
             if self._stored_any:
                 self._consolidation_acc = self.attractor.accuracy(self._patterns, 100)
-        except Exception:
-            pass
+        except Exception as exc:
+            self._note_sleep_fault("attractor", exc)
         try:
             self.buffer.replay(self.brain.arm.q, self.brain.arm.lr)  # value only
-        except Exception:
-            pass
+        except Exception as exc:
+            self._note_sleep_fault("value_replay", exc)
         # DELETED 2026-08-05 -- the `pci` readout that stood here, and the reasons are worth keeping
         # because two of them are shapes this tree keeps re-growing.
         #
@@ -4289,6 +4297,8 @@ class Brain:
             "drive_activity": self._drive_activity,  # C2 #11: the drive-vocabulary activity performed (rest/explore/socialize/fidget)
             "crossmodal_handle": self._xmodal_handle,  # C2 #19: the TAUGHT bimodal object recognised this tick
             "crossmodal_faults": self._xmodal_faults,  # T080 fold: bind() calls that raised (counted, handle cleared)
+            "sleep_faults": sum(self._sleep_faults.values()),  # _sleep_tick steps that raised
+            "sleep_fault_last": self._sleep_fault_last,  # "site: ExcType: text" of the last one, or None
             # T080 (C5 row temporal_binding, CHARGED 2026-09-16): the fraction of the last 200 awake
             # ticks with ONE reported object for that tick's two latents; the licensed and refused
             # sentences ride in brain_telemetry.PROVENANCE beside it, and on this daemon's
@@ -6368,6 +6378,25 @@ class Brain:
                 self._r2_close("checkpoint", exc)
                 self._report_ixn_refusal("R2 checkpoint latched until restart", exc)
                 return False
+
+    def _note_sleep_fault(self, site, exc):
+        # distinct-from: goal_handle.py -- word overlap only ("note"/"sleep"/"fault"); likewise
+        # episode_consolidation.py, perf_baseline.py, sleep_mask_apply.py, nightly_skills.py. None
+        # counts a swallowed _sleep_tick step; this is a per-site fault counter.
+        self._sleep_faults[site] = self._sleep_faults.get(site, 0) + 1
+        try:
+            text = f"{site}: {type(exc).__name__}: {exc}"
+            text = text.encode("ascii", "backslashreplace").decode("ascii")
+        except Exception:
+            text = f"{site}: {type(exc).__name__}: <unprintable>"
+        text = text[:SLEEP_FAULT_TEXT_MAX]
+        self._sleep_fault_last = text
+        try:
+            import sys
+
+            print(f"sleep tick fault {text}", file=sys.stderr)
+        except Exception:
+            pass
 
     @staticmethod
     def _report_ixn_refusal(what, exc):
