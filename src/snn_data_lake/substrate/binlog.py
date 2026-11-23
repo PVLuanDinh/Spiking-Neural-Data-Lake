@@ -520,6 +520,26 @@ class BinLog:
         return self._count
 
 
+# consolidates: learn_daemon.py (merge) -- _lock_one moved here verbatim; the daemon imports it
+def lock_one(path):
+    """Take an OS-level exclusive lock on `path`, or return None. The OS releases it on exit OR crash,
+    so there are no stale PID files to reap."""
+    fh = open(path, "a+")
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        fh.close()
+        return None
+    return fh
+
+
 # ---- compact RAW-BINARY serialization of a knowledge fact (NOT JSON) --------------------------------
 def _s(x):
     b = str(x).encode("utf-8")
