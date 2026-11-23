@@ -239,7 +239,14 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # reservoir.criticality_regulator and its file deleted, so its REGIONS row left (LEGACY_REGIONS
     # is frozen and keeps the old label, as for spiking_lm_serve): _MOVED loses exactly that name,
     # 341 - 1 = 340 (derived statically from the REGIONS diff; nothing else changed).
-    assert len(S._MOVED) == 340 and "claustrum" not in S._MOVED
+    # 2026-11-23, the integrator's single re-pin at the G9LIVE + GAP7 landing (merge 27fc8f2d):
+    # G9LIVE registers exactly one new module, growth.goal_handle, a REGIONS row only (never
+    # LEGACY_REGIONS) that differs from its region, and the G9LIVE lane did not re-pin. Measured by
+    # import, not assumed: base 565cf4e1 imports 340, the G9LIVE head 3784e145 imports 341, the
+    # GAP7 head 7dd7dd52 imports 340, the merged head imports 341; the set difference merged minus
+    # base is exactly goal_handle and paired_statistic added and neuronal_avalanches removed:
+    # 340 + 1 = 341.
+    assert len(S._MOVED) == 341 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
