@@ -34,6 +34,19 @@ D = Path(os.environ["ARB_DIR"])
 N = os.environ["ARB_NAME"]
 PEER = os.environ["ARB_PEER"]
 out = []
+CALLS = []
+
+
+def neuter():
+    from snn_data_lake.substrate import binlog
+
+    real = binlog.lock_one
+
+    def stub(path):
+        CALLS.append(path)
+        return real(path + "." + str(os.getpid()) + ".ctl")
+
+    binlog.lock_one = stub
 
 
 def wait(name, seconds=120.0):
@@ -125,6 +138,10 @@ try:
             wait(arg)
         elif name == "race":
             race(b)
+        elif name == "neuter":
+            neuter()
+        elif name == "calls":
+            out.append(len(CALLS))
 finally:
     (D / (N + ".result")).write_text(json.dumps(out))
     b.close()
@@ -234,7 +251,7 @@ def _raw_unlock(fh):
     fh.close()
 
 
-def _race(d):
+def _race(d, steps="race"):
     """Two children race the real final read on one parent-prepared lake: (results, rows)."""
     from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
     from snn_data_lake.substrate import home
@@ -245,11 +262,13 @@ def _race(d):
         brain.close()
         brain._r2_draft_closed = True
         with _procs() as procs:
-            procs.append(_spawn("race", private, d, "a", peer="b"))
+            procs.append(_spawn(steps, private, d, "a", peer="b"))
             _wait_for(d / "a.booted", procs[0])
-            procs.append(_spawn("race", private, d, "b", peer="a"))
+            procs.append(_spawn(steps, private, d, "b", peer="a"))
             for proc in procs:
                 _finish(proc)
+        for ctl in Path(home.knowledge_path()).parent.glob("*.ctl"):
+            ctl.unlink(missing_ok=True)  # the control's per-child lock files (N2 discipline)
         rows = Ledger(home.knowledge_path(), BudgetValues(52, None)).events()
     final = [r for r in rows if r.get("kind") == "retention_final" and r["problem_id"] == "ii.twin"]
     return {name: _result(d, name) for name in ("a", "b")}, final
@@ -352,3 +371,161 @@ def test_a_loser_brain_stays_refused_when_a_sibling_brain_acquires():
             if b2 is not None:
                 b2.close()
             gc.collect()
+
+
+@pytest.mark.pool  # D-176: spawns brain child pythons (>= 1.5 GB each); never beside xdist
+def test_the_control_with_the_os_lock_neutered_shows_the_duplicate(tmp_path):
+    # ABLATION, not the method: each child's lock_one is a stub that takes the REAL lock on its own
+    # <path>.<pid>.ctl file, so the registry, the size-0 check and the unlock all run for real and
+    # only the cross-process arbitration is gone. Test (a) again must now show exactly 2 rows.
+    results, final = _race(tmp_path, "neuter,race,calls")
+    assert len(final) == 2, (len(final), results)
+    assert all(out[-1] >= 1 for out in results.values()), results  # an inert patch reds here
+    assert not any(out[0].startswith(REFUSED) for out in results.values()), results
+
+
+def _wait_lockable(path):
+    end = time.monotonic() + 10.0
+    while True:
+        probe = _raw_lock(path)
+        if probe is not None:
+            _raw_unlock(probe)
+            return
+        assert time.monotonic() < end, "the lock never became free"
+        time.sleep(POLL_STEP)
+
+
+def test_close_waits_for_an_in_flight_door(monkeypatch):
+    # (g) B1 ORDERING. A door parked inside its append holds _r2_lock; close() must not free the OS
+    # lock until the door returns. Mutant "release without taking _r2_lock" reds the first assert.
+    import threading
+
+    from snn_data_lake.growth.learning_progress import GoalStore
+
+    parked, go, errors = threading.Event(), threading.Event(), []
+    real = GoalStore.append_event
+
+    def slow(self, row):
+        parked.set()
+        assert go.wait(30)
+        return real(self, row)
+
+    def guarded(fn):
+        try:
+            fn()
+        except Exception as exc:  # surfaced by the assert on errors below
+            errors.append(exc)
+
+    with _owner() as (brain, _):
+        path = brain._g9_store._bin.path + ".owner.lock"
+        handle = brain.lend_goal_handle()
+        monkeypatch.setattr(GoalStore, "append_event", slow)
+        # close()'s own flushes take _r2_lock, so without this the closer would park before its
+        # release and the mutant would survive: skip the flushes, run the real teardown at the end.
+        rest_done, real_rest = threading.Event(), brain._close_rest
+        monkeypatch.setattr(brain, "_close_rest", rest_done.set)
+        door = threading.Thread(
+            target=guarded, args=(lambda: handle.record_event({"kind": "sleep_bout", "n": 1}),)
+        )
+        closer = threading.Thread(target=guarded, args=(brain.close,))
+        try:
+            door.start()
+            assert parked.wait(10), "the door never reached its append"
+            closer.start()
+            assert rest_done.wait(10), "close never reached its release"
+            end = time.monotonic() + 0.5
+            while time.monotonic() < end:
+                probe = _raw_lock(path)
+                if probe is not None:
+                    _raw_unlock(probe)
+                    raise AssertionError("close freed the lock under an in-flight door")
+                time.sleep(POLL_STEP)
+        finally:
+            go.set()
+            door.join(30)
+            closer.join(30)
+            real_rest()
+        assert not door.is_alive() and not closer.is_alive()
+        assert errors == [], errors
+        _wait_lockable(path)
+
+
+def test_lend_after_close_never_acquires():
+    with _owner() as (brain, _):
+        path = brain._g9_store._bin.path + ".owner.lock"
+        brain.close()
+        handle = brain.lend_goal_handle()
+        assert brain.lend_goal_handle() is handle
+        assert brain._g9_lock_token is None
+        with pytest.raises(RuntimeError, match=LOCK_NAME):
+            handle.record_event({"kind": "sleep_bout", "n": 1})
+        _wait_lockable(path)  # nothing took the OS lock after close
+
+
+def test_close_releases_even_when_a_flush_raises(monkeypatch):
+    with _owner() as (brain, _):
+        path = brain._g9_store._bin.path + ".owner.lock"
+        brain.lend_goal_handle()
+
+        def boom():
+            raise RuntimeError("planted flush failure")
+
+        real_flush = brain._flush_growth
+        monkeypatch.setattr(brain, "_flush_growth", boom)
+        with pytest.raises(RuntimeError, match="planted flush failure"):
+            brain.close()
+        assert brain._g9_lock_token is None and brain._g9_unlock_error is None
+        _wait_lockable(path)
+        monkeypatch.setattr(brain, "_flush_growth", real_flush)
+        brain._close_rest()  # finish the real teardown the planted failure cut short
+
+
+def test_a_brain_whose_lock_file_is_not_empty_is_refused_with_that_reason():
+    with _owner() as (brain, _):
+        Path(brain._g9_store._bin.path + ".owner.lock").write_text("x")
+        handle = brain.lend_goal_handle()
+        with pytest.raises(RuntimeError, match=LOCK_NAME + ": lock file is not empty") as raised:
+            handle.record_event({"kind": "sleep_bout", "n": 1})
+        assert "another process" not in str(raised.value)
+
+
+def test_the_registry_shares_one_handle_and_refcounts(tmp_path):
+    from snn_data_lake.substrate.binlog import acquire_owner, release_owner
+
+    path = str(tmp_path / "a.owner.lock")
+    first, why = acquire_owner(path)
+    second, _ = acquire_owner(path)
+    assert why is None and first is not None and second is not None and first is not second
+    release_owner(first)
+    assert _raw_lock(path) is None  # the sibling token still holds the one OS handle
+    assert release_owner(first) is None  # idempotent: a second release drops nothing
+    assert _raw_lock(path) is None
+    assert release_owner(second) is None
+    release_owner(None)
+    _wait_lockable(path)
+
+
+def test_the_registry_keeps_paths_apart(tmp_path):
+    from snn_data_lake.substrate.binlog import acquire_owner, release_owner
+
+    one, two = str(tmp_path / "1.owner.lock"), str(tmp_path / "2.owner.lock")
+    t1, _ = acquire_owner(one)
+    t2, _ = acquire_owner(two)
+    assert t1 is not None and t2 is not None
+    release_owner(t1)
+    _wait_lockable(one)
+    assert _raw_lock(two) is None
+    release_owner(t2)
+    _wait_lockable(two)
+
+
+def test_the_registry_refuses_a_non_empty_lock_file_and_an_unopenable_path(tmp_path):
+    from snn_data_lake.substrate.binlog import acquire_owner
+
+    filled = tmp_path / "filled.owner.lock"
+    filled.write_text("x")
+    token, why = acquire_owner(str(filled))
+    assert token is None and "not empty" in why
+    _wait_lockable(str(filled))  # the refusal unlocked and closed what it took
+    token, why = acquire_owner(str(tmp_path / "no_such_dir" / "x.owner.lock"))
+    assert token is None and "cannot open" in why

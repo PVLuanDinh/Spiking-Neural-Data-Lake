@@ -540,6 +540,88 @@ def lock_one(path):
     return fh
 
 
+# ---- the cross-process goal-stream writer slot: one OS byte lock per lake, shared in-process --
+# distinct-from: learn_daemon.py -- the daemon takes its two locks directly; this registry sits ON
+# lock_one (refcount, tokens, size-0 check) and is the only caller that needs in-process sharing.
+_HELD_MUTEX = threading.Lock()  # held across the registry lookup AND the lock_one call
+OWNER_HELD = "held by another handle or process"
+_HELD = {}  # normalised path -> [file handle, refcount]; touched ONLY under _HELD_MUTEX
+
+
+class _OwnerToken:
+    __slots__ = ("key", "released")
+
+    def __init__(self, key):
+        self.key = key
+        self.released = False
+
+
+def _unlock_close(fh):
+    # Unlock then close; an unlock OSError is returned (recorded), the close always runs.
+    try:
+        fh.seek(0)  # the lock sits on byte 0 of an empty file
+        if os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+    except OSError as exc:
+        return str(exc)
+    finally:
+        fh.close()
+    return None
+
+
+def acquire_owner(path):
+    """(token, None) when this process holds the lock on `path`, else (None, reason).
+
+    Two acquirers in one process share ONE OS handle (refcounted; an OS byte lock conflicts
+    between two handles of one process), each with its own token. Never raises for a lock reason."""
+    key = os.path.normcase(os.path.realpath(path))
+    with _HELD_MUTEX:
+        entry = _HELD.get(key)
+        if entry is None:
+            try:
+                fh = lock_one(path)
+            except OSError as exc:
+                return None, f"cannot open the lock file ({exc})"
+            if fh is None:
+                return None, OWNER_HELD
+            try:
+                size = os.fstat(fh.fileno()).st_size
+            except OSError as exc:
+                _unlock_close(fh)
+                return None, f"cannot stat the lock file ({exc})"
+            if size != 0:  # every opener must lock the same byte
+                _unlock_close(fh)
+                return None, "lock file is not empty"
+            entry = _HELD[key] = [fh, 0]
+        entry[1] += 1
+        return _OwnerToken(key), None
+
+
+def release_owner(token):
+    """Drop one token's hold (idempotent; None is a no-op). NEVER raises: returns the unlock
+    error text when the OS unlock failed (the handle is still closed and the key deleted)."""
+    if token is None:
+        return None
+    with _HELD_MUTEX:
+        if token.released:
+            return None
+        token.released = True
+        entry = _HELD.get(token.key)
+        if entry is None:
+            return None
+        entry[1] -= 1
+        if entry[1] > 0:
+            return None
+        del _HELD[token.key]
+        return _unlock_close(entry[0])
+
+
 # ---- compact RAW-BINARY serialization of a knowledge fact (NOT JSON) --------------------------------
 def _s(x):
     b = str(x).encode("utf-8")
