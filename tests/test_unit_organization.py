@@ -13,8 +13,8 @@ import math
 import numpy as np
 import pytest
 
+from snn_data_lake.infra.paired_statistic import permutation_fpr
 from snn_data_lake.instruments import unit_organization as U
-from snn_data_lake.instruments.paired_contrast import permutation_fpr
 
 # ---- verdict rules (rulings 9 / 9a) and the exact sign-flip rate (Codex b3 #21) ------------------
 

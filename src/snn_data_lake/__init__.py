@@ -339,7 +339,6 @@ REGIONS = {
         "nef_compute",
         "neuro_chip",
         "neuro_chip_stream",
-        "neuronal_avalanches",
         # the plan's seed-paired t + exact sign-flip FPR (lifted from the T063 harness, T077 2.10)
         "paired_contrast",
         # specs/022 D-R0: the Marks & Goard stability index (RDI) and its four synthetic criteria; offline, never a tick
@@ -375,8 +374,6 @@ REGIONS = {
         "taught_campaign",
         # G2 / T110 P2: the Problem contract G3/G5/G6/G9 import -- splits as episodes, the future_d guard, the solved predicate, the budget fields, learning OFF (evidence g2-taught-problems.md 2.6, 2.7, 2.15)
         "taught_problems",
-        # specs/022 G6 (T114) part (e): the staged sleep-bout runner (R3's run_bout), participation census, fabrication guard
-        "staged_sleep_bout",
         # specs/022 R2 (T103): the typed-replay-hydration campaign instrument -- K0-K4 twins, base-head I_K1/I_K2, the 2.4 reds, FAILWRITE (evidence r2-typed-replay-hydration.md 2.2 + the 2026-10-15 amendment)
         "replay_hydration",
         # specs/022 W3: the world-red instrument -- two-chain liveness at 4dp, category entropy, the derived refit gap (P8 #9)
@@ -443,6 +440,8 @@ REGIONS = {
         "drift_monitor",
         "nengo_bridge",
         "nir_export",
+        # GAP7 commit 2: the plan's seed-paired t + exact sign-flip FPR + contrast, moved here from instruments/paired_contrast so engine code never imports an instrument
+        "paired_statistic",
         # the always-on daemon's faculty-wiring registry -> charge_all + honest coverage report
         "region_wiring",
         # Promoted from reasoning/ 2026-08-04. Both belong in basal_ganglia because both LEARN FROM
@@ -580,6 +579,8 @@ REGIONS = {
         "live_brain",
         # 022 T034: typed workspace-report snapshot; the broadcast's declared consumer
         "report_channel",
+        # specs/022 G6 (T114) part (e): the staged sleep-bout runner (R3's run_bout), participation census, fabrication guard; MOVED here from instruments 2026-11-19 (GAP7 commit 4: Brain and the learner replay read it)
+        "staged_sleep_bout",
         # specs/022 T011: ONE-writer multicast ring + lake journaller; bare == replay A/B + overrun red
         "signal_ring",
         # specs/022 T018: TypedPort + WiringManifest (declared anatomy); bare == five checks + five reds + NIR round-trip

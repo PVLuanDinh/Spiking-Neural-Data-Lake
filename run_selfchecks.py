@@ -165,7 +165,6 @@ CORE = [
     "growth.hodgkin_huxley",
     "growth.alif_neuron",
     "faculties.divisive_normalization",
-    "instruments.neuronal_avalanches",
     "reservoir.cortical_microcircuit",
     "growth.cortical_prior",  # H01 human reference data: every entry carries its four attributes
     "growth.h01_ingest",  # T062: the c3 synapse graph -- 8 gates, each with its red, offline
@@ -420,6 +419,7 @@ CORE = [
     # substrate â€” the spiking data-lake, telemetry, and infra (not a brain region)
     "infra._mathutils",
     "instruments.paired_contrast",  # T077 2.10: the seed-paired t + exact FPR, lifted from the T063 harness
+    "infra.paired_statistic",  # GAP7 c2: the statistic moved out of paired_contrast; NO __main__ -- import smoke only; the instrument's self-check above and tests/test_paired_contrast.py pin it
     "instruments.representational_drift",  # D-R0 2.1/2.2: stability_index + aa / dose / mov_vs_mov / agreement, each green with its constructed red; synthetic, ~10 s, no data
     "instruments.d_r0_part_a",  # D-R0 2.3/2.4 Part A driver: seven held-out freeze reds + green control, read-once fail-closed, E1 sign; synthetic, no data
     "instruments.unit_organization",  # G7 T115 P4: six instrument reds (verdict rules, guard, sampler, beta live)
@@ -516,7 +516,7 @@ CORE = [
     "instruments.sleep_pruner_census",  # G6 T114 (a): static census = section 1 table + C1 reds, C2, decision branches, C25
     "instruments.joint_mask_search",  # G6 T114 (b): mask_digest, C7-C10, C22, C26 on the planted fixture
     "instruments.sleep_pressure",  # G6 T114 (c): rescheduling budget, C12, A6 shuffle, A7 C23/C24, carrier
-    "instruments.staged_sleep_bout",  # G6 T114 (e): one-RNG redo, C16, C17, C19, pauses, carriers
+    "engine.staged_sleep_bout",  # G6 T114 (e): one-RNG redo, C16, C17, C19, pauses, carriers
     "instruments.replay_hydration",  # R2 T103: verdict rules + every-seed reds + INVALID-seed refusal on planted records, no brain
     "instruments.sleep_mask_apply",  # G6 T114 P4: sleep_mask_prepared producer + commit + the applied_mask check's four O_mask reds
     # G6 (owner answer #1038): the STATIC all-eligible-circuit census. Bare invocation is its own source-only self-check -- AST over the three driver classes, eight in-src P8 criteria, no Brain, no home, no lake

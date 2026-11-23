@@ -75,7 +75,7 @@ from pathlib import Path
 import numpy as np
 
 from snn_data_lake.infra._mathutils import q95 as _q95
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 
 # =============================================================================
 # 2.8's DECLARED CONSTANTS. Every one is either the pack's own shape, the plan's width, or a
@@ -591,7 +591,7 @@ def _t080_band(entry):
 
 
 def t080_contrasts(per_seed, score=None, band=None, g0=None, bar=T080_BAR):
-    """2.3's conjuncts, each decided by `instruments/paired_contrast.contrast` (the ONE
+    """2.3's conjuncts, each decided by `infra/paired_statistic.contrast` (the ONE
     statistic; nothing is re-spelled here).
 
       (g0) t over seeds of (congruent fraction ALIGNED - congruent fraction NULL), the

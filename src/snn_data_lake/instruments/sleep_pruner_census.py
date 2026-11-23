@@ -40,7 +40,7 @@ import re
 import sys
 from dataclasses import asdict, dataclass, field
 
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 
 _PKG_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # .../src/snn_data_lake
 

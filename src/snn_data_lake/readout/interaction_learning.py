@@ -890,7 +890,7 @@ class SpikingInteractionLearner:
                     self._redo_count += 1
                     redone += 1
             elif kind == "sleep_bout":
-                from snn_data_lake.instruments.staged_sleep_bout import (
+                from snn_data_lake.engine.staged_sleep_bout import (
                     bout_progress,
                     decode_bout,
                     learner_bout,

@@ -19,9 +19,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from snn_data_lake.infra.paired_statistic import T_BAR_S31
 from snn_data_lake.instruments import memory_diagnostic as md
 from snn_data_lake.instruments import pool_selection as ps
-from snn_data_lake.instruments.paired_contrast import T_BAR_S31
 from snn_data_lake.reservoir import recurrent_pool as rp
 
 

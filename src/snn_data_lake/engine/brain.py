@@ -505,7 +505,7 @@ class Brain:
         #     Galton-Watson ground truth it is unbiased with sampling noise: max |err| 0.0074 at
         #     seed 0 over sigma in [0.7, 1.2], and 0.0117 across seeds 0..11 (this clause said
         #     "|err| <= 0.008" and that was one draw quoted as a bound; see the SUBSAMPLING note in
-        #     instruments/neuronal_avalanches.measured_branching_ratio for the condition under which even
+        #     reservoir/criticality_regulator.BranchingNetwork.measured_branching_ratio for the condition under which even
         #     that stops holding, which no live path here violates);
         #   * a branching ratio has a PRINCIPLED within-system reference point -- sigma = 1 is the
         #     critical point of the process itself, not an externally calibrated cutoff -- so "is my
@@ -3980,8 +3980,8 @@ class Brain:
     #   overlap on 'state' only; this is the ONE /api/state telemetry build. Sites read.
     def state(self):
         """Telemetry for /api/state. Adds a COMPACT self_state view of the evolving self-model."""
+        from snn_data_lake.engine.report_channel import _t081_top_margin
         from snn_data_lake.engine.report_channel import snapshot as _report_snapshot
-        from snn_data_lake.instruments.report_order_probe import _t081_top_margin
 
         # T081 (2026-09-16, evidence/t081-report-order.md 2.6 PASS): the ARM's bus, bound ONCE so
         # `workspace_report` and `report_order_margin` below are two readings of the SAME object
@@ -4212,8 +4212,8 @@ class Brain:
             "workspace_report": _report_snapshot(_ws),
             # T081 (C5 row report_order, CHARGED 2026-09-16): the live charge margin of the SAME bus
             # the line above snapshots -- (g_top - g_second) / g_top over the slots, the quantity the
-            # campaign's flip dose was read against. The function is IMPORTED from the instrument
-            # (`instruments/report_order_probe._t081_top_margin`), never re-implemented here: ONE
+            # campaign's flip dose was read against. The function is IMPORTED from the report channel (GAP7 commit 3)
+            # (`engine/report_channel._t081_top_margin`), never re-implemented here: ONE
             # mechanism (P2), so the number the cockpit prints and the number the probe scored come
             # from the same body. None when there is no workspace -- a brain that has not built its
             # arm has no margin, which is a state and not a 0.0. The licensed and refused sentences
@@ -6178,7 +6178,7 @@ class Brain:
 
     def _r2_run_bout(self, stages, *, rng_seed, extra_populations=None):
         """POST-DATA 2026-10-13, owner2105/2106: one append BEFORE the live bout effect."""
-        from snn_data_lake.instruments.staged_sleep_bout import (
+        from snn_data_lake.engine.staged_sleep_bout import (
             _run_bout,
             bout_payload,
             bout_progress,

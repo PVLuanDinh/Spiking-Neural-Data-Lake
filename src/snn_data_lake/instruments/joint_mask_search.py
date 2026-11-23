@@ -28,7 +28,7 @@ import random
 from dataclasses import dataclass, field
 
 from snn_data_lake.growth.candidate_lifecycle import select_unearned
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 from snn_data_lake.instruments.sleep_pruner_census import N_SEEDS
 
 # distinct-from: faculties/theory_of_mind.py::believed_location -- a spiking WTA readout of a belief.
