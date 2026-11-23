@@ -721,12 +721,33 @@ arrives with step 8; run the dormancy and method-dormancy gates on the composed 
 RUNTIME EVIDENCE on the real home is NOT YET MEASURED: restart the daemon on this head once, with
 the owner's consent (D-558), and record the boot time and RSS of the three-pass fold on the real
 3.46 GB lake, and confirm R2 opens with `_g9_store` built; every red here ran on a temp home
-declared live, never the real one; (3) the cross-process arbitration row is commissioned, NOT
-built, and GAP4's T2 must NOT start before it.
+declared live, never the real one; (3) the cross-process arbitration row was commissioned and is now BUILT
+on a branch, NOT landed (see BUILT below), and GAP4's T2 must NOT start before it lands.
 
 COMMISSIONED (D-572): the CROSS-PROCESS OWNER-LOCK ARBITRATION ROW (an O_EXCL owner lock under
 `home()`, PID-recorded) is a NEW mechanism with its own red and crash/leak analysis. It is
 commissioned here, to land before the default-growth step (T2). It is not designed here.
+
+BUILT 2026-11-23 (the row commissioned above), on branch claude/arb-owner-lock-1123: commits
+66a32f9d (reds), 38be2cd9 (verbatim move), 248c13a2 (mechanism). NOT landed on int3 (it waits for
+the owner's word); T2 still must not start before it lands.
+- What exists: `substrate/binlog.py` `lock_one` (moved verbatim from `learn_daemon`),
+  `acquire_owner` and `release_owner`; `Brain.lend_goal_handle` takes the lock on
+  `<lake>.owner.lock`; `Brain.close` releases it in a `finally` under `_r2_lock`; the
+  `GoalHandle` write doors refuse with "G9_OWNER_LOCK_HELD: <reason>"; a loser keeps `events()`.
+- DISCLOSED DEPARTURE from the commissioned wording: an OS byte lock (`msvcrt.locking` /
+  `fcntl.flock`) that the kernel frees on exit or crash, NOT an O_EXCL file, and NO PID record
+  (so no stale-file reaping and no holder attribution; a forked child fails open). The owner's
+  confirmation of this departure is asked at landing.
+- Tests, in `tests/test_g9live_owner_lock.py`: two real processes race the final read (exactly
+  one `retention_final` row, the loser refused by name); the ablation control with the OS lock
+  neutered shows 2 rows; release on close and on kill; the same loser Brain acquires after the
+  holder closes; a per-Brain flag (a sibling Brain's acquisition does not un-refuse a loser);
+  close waits for an in-flight door (its named mutant was run and goes red).
+- RESIDUAL: closed against a second handle writer's APPEND; NOT closed against a second process's
+  BinLog construction or stale-cache rebuild, which can truncate the holder's frame. Also not
+  closed: goal writers that never lend, a non-empty lock file (the writer slot is lost until it
+  is emptied), and network shares.
 
 ## 7. The readiness amendment and the test amendments (file by file)
 
