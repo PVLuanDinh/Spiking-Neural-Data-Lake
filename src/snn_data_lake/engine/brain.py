@@ -5931,8 +5931,9 @@ class Brain:
                 handle = self._g9_handle = GoalHandle(view, lock, self._g9_writer_refusal)
             # Retried on every lend while this Brain holds no token (a loser can win after the
             # holder closes); never once closed (that would leak the lake's writer slot).
-            lock_path = getattr(self, "_g9_lock_path", None)
-            if self._g9_lock_token is None and not self._closed and lock_path is not None:
+            lock_path = self._g9_lock_path
+            latched = self._r2_fault is not None  # a latched Brain does not take the writer slot
+            if self._g9_lock_token is None and not self._closed and not latched and lock_path:
                 from snn_data_lake.substrate.binlog import acquire_owner
 
                 self._g9_lock_token, self._g9_lock_reason = acquire_owner(lock_path)
@@ -5943,10 +5944,14 @@ class Brain:
         # None only while THIS Brain holds its own token (never the registry); else the reason text.
         if self._g9_lock_token is not None:
             return None
+        if self._closed:
+            return "this Brain is closed; it is read-only for goals"
         from snn_data_lake.substrate.binlog import OWNER_HELD
 
         why = self._g9_lock_reason
-        if why is None or why == OWNER_HELD:
+        if why is None:
+            return "this Brain holds no goal-writer lock (latched, or no lock path); read-only"
+        if why == OWNER_HELD:
             return (
                 "another process holds the goal-stream writer for this lake; "
                 "this Brain is read-only for goals"
@@ -6426,6 +6431,18 @@ class Brain:
                 with lock:
                     token, self._g9_lock_token = getattr(self, "_g9_lock_token", None), None
                     self._g9_unlock_error = release_owner(token)
+                    if self._g9_unlock_error is not None:
+                        try:  # a closed or broken stderr must not make close() raise
+                            import sys
+
+                            print(
+                                f"goal owner lock unlock failed: {self._g9_unlock_error}".encode(
+                                    "ascii", "backslashreplace"
+                                ).decode("ascii"),
+                                file=sys.stderr,
+                            )
+                        except Exception:
+                            pass
 
     # distinct-from: affect_integrator.py -- unrelated; the unchanged remainder of Brain.close
     def _close_rest(self):

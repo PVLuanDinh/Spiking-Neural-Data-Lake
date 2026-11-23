@@ -559,7 +559,8 @@ class _OwnerToken:
 def _unlock_close(fh):
     # Unlock then close; an unlock OSError is returned (recorded), the close always runs.
     try:
-        fh.seek(0)  # the lock sits on byte 0 of an empty file
+        # NO seek: the lock sits at the position lock_one left (byte 0 of an empty file, EOF of a
+        # non-empty one), and nothing here moves it, so the unlock hits the byte that was locked.
         if os.name == "nt":
             import msvcrt
 

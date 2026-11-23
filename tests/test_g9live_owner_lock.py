@@ -444,7 +444,8 @@ def test_close_waits_for_an_in_flight_door(monkeypatch):
             go.set()
             door.join(30)
             closer.join(30)
-            real_rest()
+            if not closer.is_alive():  # a hung close must not overlap the real teardown
+                real_rest()
         assert not door.is_alive() and not closer.is_alive()
         assert errors == [], errors
         _wait_lockable(path)
@@ -457,7 +458,7 @@ def test_lend_after_close_never_acquires():
         handle = brain.lend_goal_handle()
         assert brain.lend_goal_handle() is handle
         assert brain._g9_lock_token is None
-        with pytest.raises(RuntimeError, match=LOCK_NAME):
+        with pytest.raises(RuntimeError, match=LOCK_NAME + ": this Brain is closed"):
             handle.record_event({"kind": "sleep_bout", "n": 1})
         _wait_lockable(path)  # nothing took the OS lock after close
 
@@ -487,6 +488,86 @@ def test_a_brain_whose_lock_file_is_not_empty_is_refused_with_that_reason():
         with pytest.raises(RuntimeError, match=LOCK_NAME + ": lock file is not empty") as raised:
             handle.record_event({"kind": "sleep_bout", "n": 1})
         assert "another process" not in str(raised.value)
+
+
+def test_a_refused_non_empty_lock_file_is_free_at_once(tmp_path, monkeypatch):
+    # NB1: the refusal must unlock the byte it locked (EOF), so no poll is needed afterwards.
+    from snn_data_lake.substrate import binlog
+    from snn_data_lake.substrate.binlog import acquire_owner, lock_one
+
+    real, seen = binlog._unlock_close, []
+
+    def recording(fh):
+        seen.append(real(fh))
+        return seen[-1]
+
+    monkeypatch.setattr(binlog, "_unlock_close", recording)
+    filled = tmp_path / "filled.owner.lock"
+    filled.write_text("x")
+    token, why = acquire_owner(str(filled))
+    assert token is None and "not empty" in why
+    assert seen == [None]  # the unlock itself succeeded (not just the close)
+    probe = lock_one(str(filled))  # the same primitive and byte; a leaked lock refuses it
+    assert probe is not None
+    probe.close()
+
+
+def test_a_failing_release_is_reported_on_stderr(monkeypatch, capsys):
+    from snn_data_lake.substrate import binlog
+
+    real = binlog._unlock_close
+
+    def failing(fh):
+        real(fh)
+        return "planted unlock failure"
+
+    with _owner() as (brain, _):
+        brain.lend_goal_handle()
+        monkeypatch.setattr(binlog, "_unlock_close", failing)
+        brain.close()
+        assert brain._g9_unlock_error == "planted unlock failure"
+    assert "goal owner lock unlock failed: planted unlock failure" in capsys.readouterr().err
+
+
+def test_a_dead_stderr_does_not_make_close_raise(monkeypatch):
+    from snn_data_lake.substrate import binlog
+
+    class DeadStderr:
+        def write(self, text):
+            raise ValueError("I/O operation on closed file")
+
+        def flush(self):
+            raise ValueError("I/O operation on closed file")
+
+    real = binlog._unlock_close
+
+    def failing(fh):
+        real(fh)
+        return "planted unlock failure"
+
+    with _owner() as (brain, _):
+        brain.lend_goal_handle()
+        monkeypatch.setattr(binlog, "_unlock_close", failing)
+        with monkeypatch.context() as scoped:
+            scoped.setattr(sys, "stderr", DeadStderr())
+            brain.close()
+        assert brain._g9_unlock_error == "planted unlock failure"
+
+
+def test_a_latched_brain_does_not_take_the_writer_slot():
+    from snn_data_lake.engine.brain import make_brain
+
+    with _owner() as (latched, _):
+        latched._r2_close("test_latch", RuntimeError("planted"))
+        handle = latched.lend_goal_handle()
+        assert latched._g9_lock_token is None
+        with pytest.raises(RuntimeError, match=LOCK_NAME):
+            handle.record_event({"kind": "sleep_bout", "n": 1})
+        sibling = make_brain(seed=SEED, persist=True)
+        try:
+            sibling.lend_goal_handle().record_event({"kind": "sleep_bout", "n": 2})
+        finally:
+            sibling.close()
 
 
 def test_the_registry_shares_one_handle_and_refcounts(tmp_path):
