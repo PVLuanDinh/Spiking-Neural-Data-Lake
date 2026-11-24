@@ -185,7 +185,6 @@ def test_problems_ids_are_unchanged():
 #   readout/posed_problem.py:464  PosedActor.__init__
 #   growth/growth_loop.py:689     CanonicalGrowthAdapter.__init__
 REFUSAL_CUSTOM = "unknown/custom Problem factory"
-REFUSAL_REGISTERED = "registered problem"
 REFUSAL_ADAPTER = "registered ii.xor/ii.twin problem required"
 SITE_CUSTOM = '_need(tp.PROBLEMS.get(problem.id) is problem, "unknown/custom Problem factory")'
 SITE_REGISTERED = '_need(factory["problem_id"] in tp.PROBLEMS, "registered problem")'
@@ -196,9 +195,6 @@ def test_the_membership_refusal_sites_are_byte_identical():
     posed, loop = _source(posed_problem), _source(growth_loop)
     assert posed.count(SITE_CUSTOM) == 1 and posed.count(SITE_REGISTERED) == 1
     assert loop.count(SITE_ADAPTER) == 1
-    assert SITE_CUSTOM.endswith(f'"{REFUSAL_CUSTOM}")')
-    assert SITE_REGISTERED.endswith(f'"{REFUSAL_REGISTERED}")')
-    assert SITE_ADAPTER.endswith(f'("{REFUSAL_ADAPTER}")')
 
 
 def test_a_custom_problem_is_refused_with_the_exact_messages():
@@ -220,12 +216,14 @@ def test_a_custom_problem_is_refused_with_the_exact_messages():
 
 
 # g2-taught-problems.md 2.18.2a (rows "dict VALUES" and "source text of the dict block"): the
-# recorded sha256 prefixes 1c45796e35359820 and 1355ea67cc042301.
+# recorded sha256 prefixes 1c45796e35359820 and 1355ea67cc042301. Only the second is re-checked
+# below.
 RECORDED_TEXT_SHA = "1355ea67cc042301"
-RECORDED_VALUES_SHA = "1c45796e35359820"
-# The values sha of the record could not be re-derived (its encoding is not written down; ninety
-# candidate encodings of the two dicts were tried and none matched), so the values are pinned by
-# literal equality AND by this sha of repr(sorted items) of both dicts, measured at 73538ada.
+# The record's values sha 1c45796e35359820 could NOT be re-derived: g2-taught-problems.md does not
+# state its encoding (about ninety candidate encodings were tried, none matched). The value below is
+# the BUILDER'S OWN pin, not the record's: sha256 of repr(sorted(c1d.items())) concatenated with
+# repr(sorted(ac1d.items())), ASCII, measured on the 73538ada text. The values are also pinned by
+# literal equality and, through the block text, by the record's own block sha below.
 PINNED_VALUES_SHA = "cd616553dd2abec8"
 
 
@@ -236,8 +234,8 @@ def test_the_bucket_constants_are_the_recorded_values():
     assert c1d == BUCKETS_C1D == dc.BUCKETS_C1D
     assert ac1d == BUCKETS_AC1D == dc.BUCKETS_AC1D
     encoded = (repr(sorted(c1d.items())) + repr(sorted(ac1d.items()))).encode("ascii")
+    # builder's own pin (encoding stated above), NOT the record's values sha
     assert hashlib.sha256(encoded).hexdigest().startswith(PINNED_VALUES_SHA)
-    assert RECORDED_VALUES_SHA == "1c45796e35359820"  # the record's own prefix, not recomputed
 
 
 def test_the_bucket_block_text_is_the_recorded_text():
