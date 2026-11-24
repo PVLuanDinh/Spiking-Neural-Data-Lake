@@ -337,3 +337,134 @@ def test_the_default_repair_budget_is_one_second():
     """C5b: the shipped constants, by value (they run under home._LOG_LOCK)."""
     assert getattr(binlog, "_REPAIR_BUDGET_S", None) == 1.0
     assert getattr(binlog, "_REPAIR_WAIT_S", None) == 0.01
+
+
+# ----------------------------------------------------------------------------------------------
+# E2 KILLERS: mutants M16, M17, M18 of binlog.py (each survived the tests above)
+# ----------------------------------------------------------------------------------------------
+def test_a_refusal_never_quotes_an_older_rounds_oserror(tmp_path, monkeypatch, holders):
+    """K16, kills M16 (the `self._repair_error = None` reset at the top of _repair_torn_tail is
+    replaced by `pass`). Round A: lock_one raises, the refusal carries that text (the positive,
+    so the test cannot pass vacuously). Round B, SAME instance: the slot is merely held by a live
+    holder, lock_one returns None and never assigns _repair_error. Healthy: the message is clean.
+    M16 would print the stale 'sidecar not lockable' in round B's BinLogRepairDeferred."""
+    lake = _lake(tmp_path, partial=F2[:HALF])
+    with open(_sidecar(lake), "a"):
+        pass
+    _knobs(monkeypatch, 1)
+
+    def boom(path):
+        raise PermissionError("sidecar not lockable")
+
+    with monkeypatch.context() as m:
+        m.setattr(binlog, "lock_one", boom)
+        inst = BinLog(lake, dedup=False)
+        with pytest.raises(DEFERRED) as first:
+            inst.append(b"x")
+    assert "sidecar not lockable" in str(first.value), "instrument: round A lost its OSError"
+    _hold(lake, holders)  # round B: a live holder, no OSError from lock_one
+    with pytest.raises(DEFERRED) as later:
+        inst.append(b"x")
+    assert "sidecar not lockable" not in str(later.value), "a stale OSError was quoted"
+
+
+def test_a_replaced_file_restarts_the_peek_from_the_magic(tmp_path, monkeypatch, holders):
+    """K17, kills M17 (`st.st_ino != ino or st.st_size < valid` becomes `st.st_size < valid`).
+    Round 1 peeks from the old valid offset (M + len(F1)). Before round 2 the file is os.replace'd
+    by a NEW inode, longer than that offset, all complete frames, whose first payload is zeros so
+    the old offset falls inside it (a zero length word). Healthy: restart from the magic, the
+    fresh scan is clean, the verify scan agrees, no deferral, file untouched. M17 resumes mid
+    frame at the old offset, reads n == 0, stops short of EOF: not clean in every round, so
+    _repair_torn_tail returns False and the instance ends _deferred True."""
+    lake = _lake(tmp_path, partial=F2[:HALF])
+    _knobs(monkeypatch, 3)
+    _hold(lake, holders)
+    new_body = _MAGIC + _frame(b"\x00" * 200) + _frame(b"C" * 10)
+    assert len(new_body) > len(_MAGIC) + len(F1)
+    calls = []
+
+    def wrapper(path):
+        calls.append(path)
+        if len(calls) == 2:  # between round 1's peek and round 2's
+            tmp = str(tmp_path / "replacement.bin")
+            with open(tmp, "wb") as f:
+                f.write(new_body)
+            os.replace(tmp, lake)
+        return real_lock_one(path)
+
+    monkeypatch.setattr(binlog, "lock_one", wrapper)
+    inst = BinLog(lake, dedup=False)
+    assert len(calls) >= 2, "instrument: the replacement never fired"
+    with open(lake, "rb") as f:
+        assert f.read() == new_body, "the replacement body was altered"
+    assert inst._deferred is False, "a replaced file was resumed mid-frame"
+
+
+def test_a_shrunk_file_restarts_the_peek_from_the_magic(tmp_path, monkeypatch, holders):
+    """K18, kills M18 (`... or st.st_size < valid` is dropped). WHITE-BOX pin of the restart: a
+    'clean' peek is always followed by a full fresh verify scan, so this plant alone reaches the
+    same verdict under M18; it is pinned on the _scan_valid call sequence (the behavioural killer
+    is test_a_shrunk_then_regrown_file_is_not_falsely_deferred just below).
+    Plant: round 1 peeks from M + len(F1); before round 2 the file is truncated IN PLACE (same
+    inode) to M + 10, below that offset, still torn. Healthy: round 2 restarts at M (starts ==
+    [None, M + len(F1), M]) and, not clean, runs no verify. M18 resumes past EOF at M + len(F1),
+    calls that clean, and then runs the extra full verify scan: [None, M + len(F1), M + len(F1)]
+    (then None)."""
+    lake = _lake(tmp_path, partial=F2[:HALF])
+    _knobs(monkeypatch, 2)
+    _hold(lake, holders)
+    magic = len(_MAGIC)
+    calls, starts = [], []
+    real_scan = BinLog._scan_valid
+
+    def counting(self, start=None):
+        starts.append(start)
+        return real_scan(self, start)
+
+    def wrapper(path):
+        calls.append(path)
+        if len(calls) == 2:  # between round 1's peek and round 2's
+            with open(lake, "r+b") as f:
+                f.truncate(magic + 10)
+        return real_lock_one(path)
+
+    monkeypatch.setattr(binlog, "lock_one", wrapper)
+    monkeypatch.setattr(BinLog, "_scan_valid", counting)
+    inst = BinLog(lake, dedup=False)
+    assert len(calls) >= 2, "instrument: the truncation never fired"
+    assert os.path.getsize(lake) == magic + 10, "the file was repaired or altered"
+    assert inst._deferred is True
+    assert starts[:3] == [None, magic + len(F1), magic], f"scan starts: {starts}"
+
+
+def test_a_shrunk_then_regrown_file_is_not_falsely_deferred(tmp_path, monkeypatch, holders):
+    """K18b, kills M18 BEHAVIOURALLY. tries=3. Before round 2 the file is truncated in place
+    (same inode) to M + 10, below the remembered offset M + len(F1). Before round 3 it is
+    rewritten in place (open 'wb', same inode) to a clean body whose single 60-byte zero payload
+    contains the old offset. Healthy: round 2 restarted at the magic, so round 3 scans the clean
+    body from M: accepted, _deferred False. M18 keeps the stale offset, resumes mid-payload in
+    round 3, reads n == 0, reports not clean and defers falsely (_deferred True)."""
+    lake = _lake(tmp_path, partial=F2[:HALF])
+    _knobs(monkeypatch, 3)
+    _hold(lake, holders)
+    magic = len(_MAGIC)
+    clean_body = _MAGIC + _frame(b"\x00" * 60)
+    assert magic + len(F1) < len(clean_body), "plant: the old offset must be inside the new body"
+    calls = []
+
+    def wrapper(path):
+        calls.append(path)
+        if len(calls) == 2:
+            with open(lake, "r+b") as f:
+                f.truncate(magic + 10)
+        elif len(calls) == 3:
+            with open(lake, "wb") as f:  # same inode, regrown past the old offset
+                f.write(clean_body)
+        return real_lock_one(path)
+
+    monkeypatch.setattr(binlog, "lock_one", wrapper)
+    inst = BinLog(lake, dedup=False)
+    assert len(calls) == 3, "instrument: the wrapper must run in all three rounds"
+    with open(lake, "rb") as f:
+        assert f.read() == clean_body, "the clean body was altered"
+    assert inst._deferred is False, "a regrown file was resumed mid-frame"
