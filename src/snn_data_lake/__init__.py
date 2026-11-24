@@ -534,6 +534,8 @@ REGIONS = {
     "readout": [
         # PROMOTED 2026-08-11 (#10 lane 4b): function-preserving Net2Net growth + freeze; the specs/007 T022 origin copy
         "growable_readout",
+        # GAP7 commit 5: the inseparable mapping's problem vocabulary + encoder, moved here from instruments/inseparable_mapping so engine code never imports that instrument
+        "inseparable_problem",
         "interaction_learning",
         "posed_problem",
         # PROMOTED from reasoning/brain_adapters/ 2026-08-12 (#10 lane 4c): the ONE live-tick

@@ -168,7 +168,7 @@ ENGINE_SIDE = ("engine", "growth", "readout", "reservoir", "substrate", "gates")
 # are STATEMENT COUNTS per pair. Reconciled with the design's section-1 table at BIRTH (commit 1):
 # 25 statements, 6 files, 14 pairs, 10 instruments modules. COMMIT 2 (2026-11-19) retired the
 # growth.feed_readout -> instruments.paired_contrast pair; COMMIT 3 (2026-11-19) retired engine.brain ->
-# instruments.report_order_probe; COMMIT 4 retired the two staged_sleep_bout pairs; COMMIT 10 retired reservoir.criticality_regulator -> neuronal_avalanches (inventory 20/3/9/6).
+# instruments.report_order_probe; COMMIT 4 retired the two staged_sleep_bout pairs; COMMIT 10 retired reservoir.criticality_regulator -> neuronal_avalanches (inventory 20/3/9/6); COMMIT 5 (2026-11-23, D-632) retired growth.growth_loop (1) and readout.posed_problem (3) -> instruments.inseparable_mapping (inventory 16/3/7/5).
 # FIX ROUND 1: the round-1 RUN still red (NEW + STALE + COUNT
 # together) because the scanner read `from ...instruments import x` as the BARE package; it now
 # resolves the imported NAME as the submodule, and this table holds UNCHANGED -- the defect was
@@ -179,15 +179,13 @@ ENGINE_SIDE = ("engine", "growth", "readout", "reservoir", "substrate", "gates")
 ENGINE_INSTRUMENTS_ALLOWLIST = {
     # engine/brain.py -- 1 statement, function-local; the seven other engine/ files clean
     ("engine.brain", "instruments.taught_problems"): 1,  # commit 6: PROBLEMS -> readout
-    # growth/growth_loop.py -- 9 statements, all function-local
-    ("growth.growth_loop", "instruments.inseparable_mapping"): 1,  # commit 5: -> readout
+    # growth/growth_loop.py -- 8 statements, all function-local
     ("growth.growth_loop", "instruments.joint_mask_search"): 2,  # commit 9: the retention cut
     ("growth.growth_loop", "instruments.taught_campaign"): 1,  # commit 6: Reader moves too
     ("growth.growth_loop", "instruments.taught_problems"): 5,  # commit 6: PROBLEMS -> readout
-    # readout/posed_problem.py -- 10 statements, all function-local
+    # readout/posed_problem.py -- 7 statements, all function-local
     ("readout.posed_problem", "instruments.g5_part_d_cells"): 2,  # commit 8: -> readout
     ("readout.posed_problem", "instruments.g5_readout_cells"): 2,  # commit 8: -> readout
-    ("readout.posed_problem", "instruments.inseparable_mapping"): 3,  # commit 5: -> readout
     ("readout.posed_problem", "instruments.taught_problems"): 3,  # commit 6: -> readout
 }
 

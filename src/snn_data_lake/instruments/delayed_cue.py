@@ -306,8 +306,12 @@ def witness_units(problem):
     test-pinned alias; collapse when G1(c)'s instrument is next re-recorded."""
     if problem == "ii":
         # cp1 #21 REFUTED, with this reason: "delegate, never a copy" would need a shared helper INSIDE
-        # inseparable_mapping, which is G1(c)'s campaign-recorded instrument (results record 2d714954) -- editing it
-        # changes a recorded instrument outside this row. The re-expression is instead PINNED to check_a5 by
+        # inseparable_mapping, whose campaign half (check_a5, the A1-A4 checks, construction_check, the stream and its
+        # seeds) is G1(c)'s campaign-recorded instrument (results record 2d714954) -- editing it changes a recorded
+        # instrument outside this row. (D-632, 2026-11-23: only the problem vocabulary, the encoder
+        # and STABLE (A4's constant) moved out, to readout/inseparable_problem.py, byte-identical;
+        # that campaign half stays frozen.) The re-expression is
+        # instead PINNED to check_a5 by
         # tests/test_delayed_cue.py (same four answers, margin equal to 1e-12), so any A5 change reds here. The
         # shared helper is the integrator's / G1(c)'s to add when that file next opens.
         w = [0.0] * N_IN

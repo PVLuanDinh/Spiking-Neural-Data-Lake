@@ -222,6 +222,7 @@ CORE = [
     "faculties.vsa_reasoning",
     "faculties.prefrontal_executive",
     "engine.live_brain",
+    "readout.inseparable_problem",  # GAP7 c5: the problem vocabulary + encoder moved out of instruments.inseparable_mapping; NO __main__ -- import smoke only; instruments.inseparable_mapping's self-check and tests/test_inseparable_mapping.py pin it
     "readout.interaction_learning",
     "readout.posed_problem",
     "sensorimotor.recognizer_bank",

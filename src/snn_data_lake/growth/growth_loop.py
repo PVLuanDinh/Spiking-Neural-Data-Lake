@@ -664,10 +664,11 @@ class CanonicalGrowthAdapter:
         if type(seed) is not int or not SEED_BLOCK[0] <= seed < SEED_BLOCK[1]:
             raise ValueError("canonical seed must be an exact int in SEED_BLOCK")
 
-        from snn_data_lake.instruments import inseparable_mapping as im
         from snn_data_lake.instruments import taught_problems as tp
         from snn_data_lake.instruments.taught_campaign import Reader
         from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
+        from snn_data_lake.readout import _IXN_INTENTS
+        from snn_data_lake.readout import inseparable_problem as ip
         from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 
         if type(learner) is not SpikingInteractionLearner:
@@ -676,11 +677,11 @@ class CanonicalGrowthAdapter:
             raise ValueError("canonical plasticity stack class required")
         if learner.seed != seed:
             raise ValueError("canonical seed must match learner.seed")
-        if learner.n_in != im.N_IN:
+        if learner.n_in != ip.N_IN:
             raise ValueError("canonical input width required")
-        if learner.t_post != im.T_POST:
+        if learner.t_post != ip.T_POST:
             raise ValueError("canonical post time required")
-        if tuple(learner.responses) != tuple(im._IXN_INTENTS):
+        if tuple(learner.responses) != tuple(_IXN_INTENTS):
             raise ValueError("canonical response order required")
         if type(problem) is not tp.Problem or not (
             problem is tp.PROBLEMS["ii.xor"] or problem is tp.PROBLEMS["ii.twin"]

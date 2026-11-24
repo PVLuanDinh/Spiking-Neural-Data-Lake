@@ -239,7 +239,11 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # reservoir.criticality_regulator and its file deleted, so its REGIONS row left (LEGACY_REGIONS
     # is frozen and keeps the old label, as for spiking_lm_serve): _MOVED loses exactly that name,
     # 341 - 1 = 340 (derived statically from the REGIONS diff; nothing else changed).
-    assert len(S._MOVED) == 340 and "claustrum" not in S._MOVED
+    # 2026-11-23/GAP7 commit 5: readout.inseparable_problem (the inseparable mapping's problem
+    # vocabulary and encoder, moved out of instruments/inseparable_mapping) is a REGIONS row only
+    # (never LEGACY_REGIONS) and differs from its region, so _MOVED gains exactly that name:
+    # 340 + 1 = 341 (derived statically from the REGIONS diff; the orchestrator's run confirms).
+    assert len(S._MOVED) == 341 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
