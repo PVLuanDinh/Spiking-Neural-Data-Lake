@@ -85,8 +85,25 @@ from snn_data_lake.sleep.sleep_replay import AttractorNet
 from snn_data_lake.sleep.sleep_replay import K as ATTR_K
 from snn_data_lake.sleep.sleep_replay import N as ATTR_N
 
-#: the five fault sites of Brain._sleep_tick; a fault is counted per site (_note_sleep_fault)
-SLEEP_FAULT_SITES = ("grow", "drives", "episode_replay", "attractor", "value_replay")
+#: the fault sites of the sleep path (Brain._sleep_tick, then Brain._enter_sleep as "enter_*");
+#: a fault is counted per site (_note_sleep_fault)
+SLEEP_FAULT_SITES = (
+    "grow",
+    "drives",
+    "episode_replay",
+    "attractor",
+    "value_replay",
+    "enter_reason",
+    "enter_lifelong",
+    "enter_critic",
+    "enter_klog_open",
+    "enter_schema",
+    "enter_rose",
+    "enter_lake_consolidate",
+    "enter_skills",
+    "enter_state_save",
+    "enter_lm",
+)
 #: bound on the remembered last-fault text
 SLEEP_FAULT_TEXT_MAX = 200
 
@@ -1393,7 +1410,8 @@ class Brain:
         # ---- telemetry / bookkeeping ----
         self._wake_ticks = 0
         self._sleep_ticks = 0
-        # P3 shape 6 fix: a fault inside a sleep-tick step is COUNTED per site, never swallowed
+        # P3 shape 6 fix: a fault inside a sleep-path step (_sleep_tick, _enter_sleep) is COUNTED
+        # per site, never swallowed
         self._sleep_faults = {k: 0 for k in SLEEP_FAULT_SITES}
         self._sleep_fault_last = None  # "site: ExcType: text" of the most recent fault, or None
         self._nights = 0
@@ -3700,8 +3718,8 @@ class Brain:
             # mastered (not the full-env held-out, which is capped low while later items are unseen).
             if self._reason_stage < env.n_items - 3 and self._reason_chunk_mastered(k):
                 self._reason_stage += 1
-        except Exception:
-            pass
+        except Exception as exc:
+            self._note_sleep_fault("enter_reason", exc)
         try:  # LIFELONG: learn a task, then RETAIN it
             # METACOG GATE: only take on a NEW task when reliable enough (learn-gate) -- don't learn
             # new material while metacognitively unsure. High-reliability regime -> gate ~open (>=0.3).
@@ -3722,16 +3740,16 @@ class Brain:
                 self._ll_i += 1
             self._ll_retention = round(self._ll.accuracy(self._ll_tasks[0]["test"]), 4)  # old-task
             self._ll_units = self._ll.n_units  # bounded by the prune budget
-        except Exception:
-            pass
+        except Exception as exc:
+            self._note_sleep_fault("enter_lifelong", exc)
         try:  # CRITICALITY: hold the substrate at the edge
             if self._critic is not None:
                 self._critic.run(
                     epochs=2, regulate=True
                 )  # homeostatic maintenance (drift correction)
                 self._criticality = round(self._critic.sigma(), 4)
-        except Exception:
-            pass
+        except Exception as exc:
+            self._note_sleep_fault("enter_critic", exc)
         # ONE KnowledgeLog and ONE replay of the symbolic lake serve BOTH sleep blocks below (Phase 1a
         # of the Rust port, 2026-10-17). Each block built its own KnowledgeLog (a fact-count pass) and
         # replayed the facts again (a second pass): on a nights%8 tick that was four full lake
@@ -3746,8 +3764,9 @@ class Brain:
 
                 klog = KnowledgeLog()
                 records = list(klog.replay())
-            except Exception:
+            except Exception as exc:
                 klog = records = None
+                self._note_sleep_fault("enter_klog_open", exc)
         if records is not None:  # SCHEMA INDUCTION (gap #5): consolidate durable episodes into
             try:  # deduped prototype/schema triples (ART firewall + DistMult gate)
                 from snn_data_lake.reasoning.schema_induction import SchemaInducer
@@ -3783,10 +3802,10 @@ class Brain:
                         rose = self._rose_serve()
                         if rose is not None:
                             rose.nightly_refit([tuple(t) for t in triples[:200]])
-                    except Exception:
-                        pass
-            except Exception:
-                pass
+                    except Exception as exc:
+                        self._note_sleep_fault("enter_rose", exc)
+            except Exception as exc:
+                self._note_sleep_fault("enter_schema", exc)
         if (
             records is not None and self._nights % 8 == 0
         ):  # SLEEP CONSOLIDATION of the symbolic durable lake:
@@ -3821,8 +3840,8 @@ class Brain:
                 self._lake_refused += 1
                 self._lake_refusal = str(exc)[:200]
                 self._lake_night = self._nights
-            except Exception:
-                pass
+            except Exception as exc:
+                self._note_sleep_fault("enter_lake_consolidate", exc)
         if self._persist:  # NIGHTLY SKILL FORMATION (bounded): one small env-budgeted
             try:  # slice/night into persistent per-domain readouts across
                 if self._skills is None:  # language/math/physics/world-kb (+open-world discovery +
@@ -3836,8 +3855,10 @@ class Brain:
                 self._skills_state = (
                     self._skills.night()
                 )  # never raises (partial dict on any sub-step failure)
-            except Exception:  # numpy absent / import failure -> stay silent, keep sleeping
+            except Exception as exc:  # silent ONLY when numpy itself is absent; all else is a fault
                 self._skills_state = None
+                if not (isinstance(exc, ModuleNotFoundError) and exc.name == "numpy"):
+                    self._note_sleep_fault("enter_skills", exc)
         if self._persist:  # DURABLE: fold the night's growth to disk (never-forget)
             # P4b (iii): the clock FIRST, so a kill right after the growth flush (R2's K1g) keeps it
             self._flush_circadian()
@@ -3855,16 +3876,16 @@ class Brain:
                         "acc": self._reason_acc,
                     },
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                self._note_sleep_fault("enter_state_save", exc)
             try:
                 lm = getattr(
                     self, "_acq_lm", None
                 )  # the acquired language organ, if built this run
                 if lm is not None:
                     lm.save()
-            except Exception:
-                pass
+            except Exception as exc:
+                self._note_sleep_fault("enter_lm", exc)
 
     def _reason_chunk_mastered(self, k):
         """True iff the held-out (non-adjacent) transitive pairs WITHIN the active first-k items are
@@ -4297,7 +4318,7 @@ class Brain:
             "drive_activity": self._drive_activity,  # C2 #11: the drive-vocabulary activity performed (rest/explore/socialize/fidget)
             "crossmodal_handle": self._xmodal_handle,  # C2 #19: the TAUGHT bimodal object recognised this tick
             "crossmodal_faults": self._xmodal_faults,  # T080 fold: bind() calls that raised (counted, handle cleared)
-            "sleep_faults": sum(self._sleep_faults.values()),  # _sleep_tick steps that raised
+            "sleep_faults": sum(self._sleep_faults.values()),  # sleep-path steps that raised
             "sleep_fault_last": self._sleep_fault_last,  # "site: ExcType: text" of the last one, or None
             # T080 (C5 row temporal_binding, CHARGED 2026-09-16): the fraction of the last 200 awake
             # ticks with ONE reported object for that tick's two latents; the licensed and refused
