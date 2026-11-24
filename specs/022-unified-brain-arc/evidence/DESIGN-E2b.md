@@ -752,6 +752,38 @@ without the try) was established by reading, not run.
   BinLog construction or stale-cache rebuild, which can truncate the holder's frame. Also not
   closed: goal writers that never lend, a non-empty lock file (the writer slot is lost until it
   is emptied), and network shares.
+- E2 RESIDUAL GUARD (branch claude/arb-e2-residual-1123): the residual above is CLOSED against a
+  foreign BinLog construction's truncation while a Brain holds the slot: BinLog._repair_torn_tail
+  decides to truncate only on a scan taken under the sidecar lock, otherwise it defers (reads serve
+  the valid prefix; the next write re-checks and raises BinLogRepairDeferred while the tail is torn
+  and the slot held, OR while the sidecar cannot be opened at all: that refusal is permanent until
+  the sidecar is fixed, in every process, and the holder cannot acquire either). Scope: while ANY Brain holds the slot, EVERY append to that lake is protected
+  from a foreign construction, the holder process's episode, fact and state appends included (the
+  guard keys on the lock, not on the record kind); when no Brain holds it nothing is protected, as
+  before. NOT closed: writers that never take the slot (the daemon, KnowledgeLog callers,
+  lake_migrate) racing a construction when no Brain holds it; a rewrite by a non-holder; the
+  exists-check race at the first acquisition on a lake; two BinLog instances for one path inside
+  ONE process (N4: home._log caches per (path, dedup) and GoalStore uses dedup=False, so the holder
+  process routinely holds two instances of the live lake and a stale-rebuild construction on a
+  request thread can still cut the tick thread's append there, as today; HYPOTHESIS on frequency);
+  a constructor reaching the lake FILE through a different spelling of its file name (N5: an 8.3
+  short name or a hardlink sees no sidecar and truncates unguarded; a junction or subst of the
+  parent directory resolves to the same sidecar and is covered; HYPOTHESIS: no such caller found,
+  not searched). Rewrite: a deferred instance's rewrite heals first, which NARROWS only; a lost
+  update by any rewrite stays out of scope (item 3 above). Widened orphan window (HYPOTHESIS on
+  frequency): a non-slot writer (the daemon) that crashes mid-append while a Brain elsewhere holds
+  the slot now leaves the restarted daemon DEFERRED instead of repairing at once; the holder's
+  GoalStore keeps its one BinLog and its next goal appends land BEHIND the torn frame (orphaned
+  until that process rebuilds an instance through home._log). COST of the repair bound, stated:
+  waiting is capped by a 1 s wall-clock budget under home._LOG_LOCK (every _log() caller in the
+  constructing process stalls), but each construction also pays the step-1 scan, at most one
+  verify scan and one under-lock scan, each proportional to the lake size (HYPOTHESIS: a few
+  seconds on the multi-GB operator lake; not measured). Follow-up row, NOT folded here (N6): the
+  Brain tick's episode write swallows any exception (except Exception: pass) without counting, so
+  this row makes a silent, uncounted episode refusal reachable (P3 shape 6); a row must count it
+  (_episode_writes_skipped or a sibling).
+  Owner option, not built: the daemon takes the slot at boot to cover its own appends. This is NOT
+  closed for handle writers in general.
 - A Brain that acquires the writer lock and THEN latches (R2 fault) keeps the writer slot until
   close; read_retention's engine check refuses it first, so no live write follows. A latched Brain
   never ACQUIRES (commit 9cde5498).

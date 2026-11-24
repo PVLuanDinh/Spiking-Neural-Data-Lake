@@ -5795,7 +5795,9 @@ class Brain:
                 staged = self._r2_fresh_learner(live)
                 self._g9_store = self._g9_build_store()  # BEFORE the scan and the staged replay
                 # coupling, one site: the lock file is named from the path the store ACTUALLY opened
-                self._g9_lock_path = self._g9_store._bin.path + ".owner.lock"
+                from snn_data_lake.substrate.binlog import owner_lock_path
+
+                self._g9_lock_path = owner_lock_path(self._g9_store._bin.path)
                 events, refusals, session, receipt = scan_learner_events(
                     tuple(KIND_SPECS),
                     strict=True,
