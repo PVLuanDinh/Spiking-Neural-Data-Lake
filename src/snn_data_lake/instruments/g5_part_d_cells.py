@@ -297,7 +297,7 @@ def _run_label_arm(seed, arm, paths, labels, shifted):
 
 def _run_adaptor_arm(seed, arm, paths, labels, shifted):
     """One read-out-only adaptor arm: the same CARRY features and the same labels, one adopted rule."""
-    from snn_data_lake.instruments.g5_part_d_adaptors import delta, pc, som
+    from snn_data_lake.readout.g5_part_d_adaptors import delta, pc, som
 
     kind, neutered, is_ctrl = ADAPTOR_ARMS[arm]
     t_path, h_path = paths
@@ -493,7 +493,7 @@ def self_check():
 def main(argv=None):
     import sys
 
-    from snn_data_lake.instruments.g5_part_d_adaptors import code_hash
+    from snn_data_lake.readout.g5_part_d_adaptors import code_hash
 
     argv = sys.argv[1:] if argv is None else argv
     if not argv:
