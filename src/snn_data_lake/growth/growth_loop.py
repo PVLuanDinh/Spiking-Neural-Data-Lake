@@ -220,7 +220,7 @@ class Ledger:
         elif self.values.beta is None:
             # G3 2.8: SEQUENCE alone needs the source-owned beta. Preserve G2's
             # named refusal BEFORE a new ledger row, never substitute first.
-            from snn_data_lake.instruments.taught_problems import budget as problem_budget
+            from snn_data_lake.readout.taught_problems import budget as problem_budget
 
             budget = problem_budget(None, (base,))
         else:
@@ -664,12 +664,12 @@ class CanonicalGrowthAdapter:
         if type(seed) is not int or not SEED_BLOCK[0] <= seed < SEED_BLOCK[1]:
             raise ValueError("canonical seed must be an exact int in SEED_BLOCK")
 
-        from snn_data_lake.instruments import taught_problems as tp
-        from snn_data_lake.instruments.taught_campaign import Reader
         from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
         from snn_data_lake.readout import _IXN_INTENTS
         from snn_data_lake.readout import inseparable_problem as ip
+        from snn_data_lake.readout import taught_problems as tp
         from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+        from snn_data_lake.readout.taught_problems import Reader
 
         if type(learner) is not SpikingInteractionLearner:
             raise ValueError("canonical learner class required")
@@ -721,8 +721,8 @@ class CanonicalGrowthAdapter:
         written before installation, through the existing lake writer.
         """
         from snn_data_lake.engine.brain import Brain
-        from snn_data_lake.instruments import taught_problems as tp
         from snn_data_lake.instruments.joint_mask_search import RetentionSets
+        from snn_data_lake.readout import taught_problems as tp
         from snn_data_lake.readout.posed_problem import _need, posed_source
 
         _need(
@@ -945,7 +945,7 @@ class CanonicalGrowthAdapter:
         An actual positive-spend baseline also requires beta, even when a caller
         omits the sequence-family flag.
         """
-        from snn_data_lake.instruments import taught_problems as tp
+        from snn_data_lake.readout import taught_problems as tp
 
         needs_beta = sequence or (ledger is not None and ledger.baseline() is not None)
         beta = tp.BETA if ledger is None or ledger.values.beta is None else ledger.values.beta
@@ -1025,7 +1025,7 @@ class CanonicalGrowthAdapter:
 
     def attempt(self, epochs):
         """Resume the durable teaching cursor; never redraw an epoch after restart."""
-        from snn_data_lake.instruments import taught_problems as tp
+        from snn_data_lake.readout import taught_problems as tp
 
         binding, actor = self._require_engine()
         with binding["owner"]._r2_lock:

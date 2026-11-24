@@ -10,8 +10,8 @@ from test_r2_replay_hydration import _close_for_restart, _private_brain, _restar
 def _bind(brain, *, n=2, origin="born", arm="RSTDP_BRAIN", population=None, routing=None):
     from snn_data_lake.growth.grown_code import GrownUnit
     from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
-    from snn_data_lake.instruments.taught_problems import PROBLEMS
     from snn_data_lake.readout.posed_problem import unit_rows
+    from snn_data_lake.readout.taught_problems import PROBLEMS
     from snn_data_lake.substrate import home
 
     problem = PROBLEMS["ii.xor"]
@@ -77,7 +77,7 @@ def _bind(brain, *, n=2, origin="born", arm="RSTDP_BRAIN", population=None, rout
 
 
 def _episode():
-    from snn_data_lake.instruments.taught_problems import PROBLEMS
+    from snn_data_lake.readout.taught_problems import PROBLEMS
 
     return next(iter(PROBLEMS["ii.xor"].teach_epochs(0, 1)))[0]
 
@@ -150,7 +150,7 @@ def test_posed_checkpoint_and_pending_event_survive_real_restart():
 
 
 def test_learning_off_read_preserves_weights_and_traces():
-    from snn_data_lake.instruments.taught_problems import Turn
+    from snn_data_lake.readout.taught_problems import Turn
 
     with _private_brain() as (brain, _):
         _, _, actor = _bind(brain)
@@ -532,7 +532,7 @@ def test_learned_return_changes_brains_own_next_answer_untrained_and_random_do_n
 
 def _malformed_teaches(actor):
     """Deterministic input errors that the actor itself refuses (finding A1)."""
-    from snn_data_lake.instruments.taught_problems import Turn
+    from snn_data_lake.readout.taught_problems import Turn
 
     width, rows = len(actor.reader.learner.neurons), len(actor.port.rows)
     episode = _episode()

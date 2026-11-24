@@ -5584,7 +5584,7 @@ class Brain:
         elif op == "admit":
             _need(pid in actors, "admission before actual posed owner binding")
             from snn_data_lake.gates.unit_label_gate import require_admissible
-            from snn_data_lake.instruments.taught_problems import PROBLEMS
+            from snn_data_lake.readout.taught_problems import PROBLEMS
 
             new_rows = [
                 r
@@ -7086,7 +7086,7 @@ def declare_ports(manifest):
     # read_part_d_episode, all keyed by problem_id) is the producer surface this OUT port
     # names. The CONSUMER (growth_stop.declare_ports) declares the edge -- the registrant
     # convention. PHASE 4 (reviewer condition): the live id is a STRING key into
-    # taught_problems.PROBLEMS (instruments/taught_problems.py:163-172; e.g. "i.3", "c1d"),
+    # taught_problems.PROBLEMS (readout/taught_problems.py:285-294; e.g. "i.3", "c1d"),
     # and the manifest has NO string or key dtype -- Port validates only encoding and kind,
     # never dtype (engine/wiring_manifest.py:60, :83), and f4 is the only dtype otherwise
     # in use. The old row (i8 + EVENT) claimed an INTEGER event-tag payload nothing

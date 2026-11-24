@@ -327,12 +327,12 @@ def pd_cell(seed, cell, epochs=PD_EPOCHS, log=print):
     shift's vacuity print. The pool is walked once per mode and shared by every arm (see _same_rows)."""
     import hashlib
 
-    from snn_data_lake.instruments import taught_problems as tp
     from snn_data_lake.instruments.g5_readout_cells import (
         VACUITY_FLOOR,
         circular_shift,
         shift_fraction,
     )
+    from snn_data_lake.readout import taught_problems as tp
 
     problem = tp.PROBLEMS[PD_CELLS[cell]]
     teach = _teach_stream(problem, seed, epochs)
@@ -404,8 +404,8 @@ def pd_records(seeds, cells=None, epochs=PD_EPOCHS, log=print, stamp=False):
 def expansion_solves(problem, seed, h, epochs=PD_EPOCHS):
     """Does G2's expansion solve this cell at h, read on the FUTURE split through G2's own reader and
     G2's own solved() predicate? Part D cites this only for the certified H (note (c))."""
-    from snn_data_lake.instruments import taught_problems as tp
     from snn_data_lake.instruments.taught_campaign import presized_expansion
+    from snn_data_lake.readout import taught_problems as tp
 
     reader = presized_expansion(problem, h, seed)
     for ep in _teach_stream(problem, seed, epochs):
@@ -419,7 +419,7 @@ def cert_for(cell, seed, epochs=PD_EPOCHS, reads=None):
     """`cert` for read_d1: the expansion's certified-H solve (S0C1 only), and whether a PROVEN-STATELESS
     reader solved a plain S1 cell. Note (e): neuter_reset is stateless per turn at T_in = 1 (it equals the
     reset form), so the HALT clause applies to that arm and to EXPANSION_H, and to nothing else."""
-    from snn_data_lake.instruments import taught_problems as tp
+    from snn_data_lake.readout import taught_problems as tp
 
     problem = tp.PROBLEMS[PD_CELLS[cell]]
     stateless_solved_s1 = False
@@ -445,7 +445,7 @@ def self_check():
     non-fixture seed block is refused without the lead's go. The fuller pin (the S1 halt clause, SOM0
     vs SOM, the incumbent's teaching, the shuffle's reach, the reader integration) is
     tests/test_g5_part_d_cells.py. Returns True; raises on the first failure."""
-    from snn_data_lake.instruments import taught_problems as tp
+    from snn_data_lake.readout import taught_problems as tp
 
     try:
         _n_in([[Turn("t", [0.0] * 8, True, "GREET")]])

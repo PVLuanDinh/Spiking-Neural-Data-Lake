@@ -54,7 +54,7 @@ def _factory(brain, pid):
 
 def _bind(brain, pid="ii.xor", factory=None, projections=None):
     from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
-    from snn_data_lake.instruments.taught_problems import PROBLEMS
+    from snn_data_lake.readout.taught_problems import PROBLEMS
 
     problem = PROBLEMS[pid]
     schedule = tuple(
@@ -112,7 +112,7 @@ import gc,json,os
 from snn_data_lake.engine.brain import make_brain
 from snn_data_lake.substrate import home
 from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
-from snn_data_lake.instruments.taught_problems import PROBLEMS,Turn
+from snn_data_lake.readout.taught_problems import PROBLEMS,Turn
 b=make_brain(seed=9900,persist=True)
 try:
  assert b._r2_fault is None,b._r2_fault
@@ -466,7 +466,7 @@ def test_final_retention_is_refused_in_a_fresh_process():
             "from snn_data_lake.engine.brain import make_brain\n"
             "from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter\n"
             "from snn_data_lake.instruments.joint_mask_search import Meter\n"
-            "from snn_data_lake.instruments.taught_problems import PROBLEMS,Turn\n"
+            "from snn_data_lake.readout.taught_problems import PROBLEMS,Turn\n"
             f"b=make_brain(seed={SEED},persist=True)\n"
             "try:\n"
             " a=b._g9_actors['ii.xor'];f=a.factory;c=f['engine_binding']\n"

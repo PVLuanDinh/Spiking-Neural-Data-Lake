@@ -372,8 +372,6 @@ REGIONS = {
         "snn_mnist_stdp_genn",
         # G2 / T110 P3: the taught campaign -- the canonical incumbent through G0's channel, the presized and NGSNN front-ends, the explicit-history control, B3-B8, the G-R2 reading and the driver (evidence g2-taught-problems.md 2.4, 2.5, 2.8, 2.9, 2.15)
         "taught_campaign",
-        # G2 / T110 P2: the Problem contract G3/G5/G6/G9 import -- splits as episodes, the future_d guard, the solved predicate, the budget fields, learning OFF (evidence g2-taught-problems.md 2.6, 2.7, 2.15)
-        "taught_problems",
         # specs/022 R2 (T103): the typed-replay-hydration campaign instrument -- K0-K4 twins, base-head I_K1/I_K2, the 2.4 reds, FAILWRITE (evidence r2-typed-replay-hydration.md 2.2 + the 2026-10-15 amendment)
         "replay_hydration",
         # specs/022 W3: the world-red instrument -- two-chain liveness at 4dp, category entropy, the derived refit gap (P8 #9)
@@ -552,6 +550,8 @@ REGIONS = {
         # Reached from sensorimotor/recognizer_bank.py. Its blocker was an UNRESTORED process-global
         # `random.seed(0)`, fixed with infra/brain_bundle.py's snapshot-seed-restore pattern.
         "snn_moe_classifier",
+        # GAP7 commit 6 (owner D-654): G2 / T110 P2, the Problem contract G3/G5/G6/G9 import (splits as episodes, the future_d guard, the solved predicate, the budget fields, learning OFF; evidence g2-taught-problems.md 2.6, 2.7, 2.15), with the problem vocabulary and Reader, moved here from instruments/taught_problems so engine code never imports that instrument
+        "taught_problems",
         "tempotron",
     ],
     "sleep": [

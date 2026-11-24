@@ -61,8 +61,8 @@ class OwnedPartDReader:
 
     def __init__(self, problem, labels, seed, arm):
         from snn_data_lake.instruments import g5_part_d_cells as cells
-        from snn_data_lake.instruments import taught_problems as tp
         from snn_data_lake.instruments.g5_readout_cells import PD_POOL_MODES, BrainProducer
+        from snn_data_lake.readout import taught_problems as tp
         from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool, LsmPool
 
         _need(tp.PROBLEMS.get(problem.id) is problem, "unknown/custom Problem factory")
@@ -138,7 +138,7 @@ class OwnedPartDReader:
     def load_state_dict(self, saved):
         """Stage whole real instances before installing any of them."""
         from snn_data_lake.gates.replay_gate import restore
-        from snn_data_lake.instruments import taught_problems as tp
+        from snn_data_lake.readout import taught_problems as tp
         from snn_data_lake.readout.interaction_learning import _merge_state
         from snn_data_lake.reservoir.recurrent_pool import _crc_arrays
 
@@ -457,8 +457,8 @@ class PosedActor:
 
         from snn_data_lake.growth.grown_code import GrownReturnPort
         from snn_data_lake.growth.grown_feed import check_feed
-        from snn_data_lake.instruments import taught_problems as tp
         from snn_data_lake.readout import _IXN_INTENTS
+        from snn_data_lake.readout import taught_problems as tp
 
         posed_source({"op": "bind", "problem_id": factory["problem_id"], "factory": factory})
         _need(factory["problem_id"] in tp.PROBLEMS, "registered problem")

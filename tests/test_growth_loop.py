@@ -864,7 +864,7 @@ def test_a_transposed_readout_in_the_trace_rule_is_flagged():
 
 
 def _canonical_fixture(pid="ii.xor"):
-    from snn_data_lake.instruments import taught_problems as tp
+    from snn_data_lake.readout import taught_problems as tp
 
     learner = tp.canonical_incumbent(seed=9900)
     problem = tp.PROBLEMS[pid]
@@ -1012,8 +1012,8 @@ def test_canonical_adapter_twin_real_separator():
 def test_canonical_adapter_rejects_noncanonical_bindings():
     import copy
 
-    from snn_data_lake.instruments import taught_problems as tp
     from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
+    from snn_data_lake.readout import taught_problems as tp
     from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 
     learner, problem = _canonical_fixture()
@@ -1061,7 +1061,7 @@ def test_canonical_adapter_rejects_noncanonical_bindings():
 
 
 def test_canonical_adapter_seed_refuses_before_construction(monkeypatch):
-    from snn_data_lake.instruments import taught_problems as tp
+    from snn_data_lake.readout import taught_problems as tp
 
     learner, problem = _canonical_fixture()
     before, called = _canonical_snapshot(learner), []
@@ -1170,7 +1170,7 @@ def test_canonical_adapter_no_label_or_future_access(monkeypatch):
 
     from snn_data_lake.instruments import inseparable_mapping as im
     from snn_data_lake.instruments import taught_campaign as tc
-    from snn_data_lake.instruments import taught_problems as tp
+    from snn_data_lake.readout import taught_problems as tp
     from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 
     learner, problem = _canonical_fixture()

@@ -5,6 +5,10 @@ Pre-registration: specs/022-unified-brain-arc/evidence/g2-taught-problems.md (fr
 contract, splits-as-episodes, the solved predicate and the budget fields are `taught_problems` (P2); the
 taught campaign, the presized expansion and the arms are `taught_campaign` (P3).
 
+GAP7 commit 6 (owner D-654): the problem VOCABULARY (LABELS, the (i) cells and texts, the combo families
+and partition, TEXTS_AII, u_label, us_labels) moved BYTE-IDENTICAL to readout/taught_problems.py and is
+imported back by name; the witness, LP and construction-check half below stays here.
+
 Families:
   (i)   the delayed-cue 2x2: three-turn episodes CUE[c] -> FILLER -> "P[p] Q[q]", four labellings of the
         same 8 episodes: S0C0 = p, S1C0 = c (needs state), S0C1 = p XOR q (needs capacity), S1C1 = c XOR p
@@ -41,7 +45,6 @@ Deterministic; ASCII-only prints; builds no Brain, touches no lake.
 import functools
 import random
 import statistics
-import zlib
 
 from snn_data_lake.instruments.inseparable_mapping import (
     BUCKETS_52 as BUCKETS_II,
@@ -59,6 +62,30 @@ from snn_data_lake.instruments.inseparable_mapping import TEXTS as TEXTS_II
 from snn_data_lake.instruments.inseparable_mapping import _bucket as bucket
 from snn_data_lake.instruments.inseparable_mapping import _incumbent as incumbent
 from snn_data_lake.instruments.inseparable_mapping import label_xor as label_xor_ii
+from snn_data_lake.readout.taught_problems import (
+    COMBO_FAMILIES,
+    COMBOS,
+    CUE,
+    FILLER,
+    HISTORY_WINDOW,
+    ITEMS_I,
+    LABELS,
+    P_WORDS,
+    PQ,
+    Q_WORDS,
+    SPLIT_SIZES,
+    TEXTS_AII,
+    _covers_teach,
+    combo_items,
+    combo_label,
+    combo_partition,
+    combo_text,
+    episode_i,
+    label_i,
+    probe_text,
+    u_label,
+    us_labels,
+)
 
 # distinct-from: growth/autapse_neuron.py::_delayed_match_stream -- one autaptic LIF on a spike stream, last-bit
 #   recall; instruments/episode_driver.py -- KernelTick sample/delay/probe trials with a same/different oracle;
@@ -69,48 +96,20 @@ from snn_data_lake.instruments.inseparable_mapping import label_xor as label_xor
 #   turns from transcripts; engine/autonomous_loop.py -- the multimodal percept vector. None generates a
 #   labelled problem or checks one's construction. Sites read 2026-10-04.
 
-LABELS = (GREET, GOAL)  # bit 0 -> GREET, bit 1 -> GOAL (2.2; the pair (ii) uses)
 ADDITIVITY_TOL = 1e-12
 MIN_BUCKET = (
     8  # every word's bucket >= 8, so fillers are the lowest-index empty buckets in every text
 )
 
 # ---- (i) the delayed-cue 2x2 (2.2) -------------------------------------------------------------------
-CUE = ("jar", "pen")
-FILLER = "box"
-P_WORDS = ("oak", "elm")
-Q_WORDS = ("fox", "owl")
 BUCKETS_I = {"jar": 14, "pen": 19, "box": 38, "oak": 21, "elm": 23, "fox": 50, "owl": 49}
-ITEMS_I = tuple((c, p, q) for c in (0, 1) for p in (0, 1) for q in (0, 1))
-CELLS = {
-    "S0C0": lambda c, p, q: p,
-    "S1C0": lambda c, p, q: c,
-    "S0C1": lambda c, p, q: p ^ q,
-    "S1C1": lambda c, p, q: c ^ p,
-}
 SEPARABLE_CELLS = ("S0C0", "S1C0")
 XOR_CELLS = ("S0C1", "S1C1")
-HISTORY_WINDOW = 3
-
-
-def probe_text(item):
-    _, p, q = item
-    return f"{P_WORDS[p]} {Q_WORDS[q]}"
-
-
-def episode_i(item):
-    """The three turns of item (c, p, q): (text, role); the label rides on the probe only."""
-    c, _, _ = item
-    return ((CUE[c], "context"), (FILLER, "context"), (probe_text(item), "probe"))
 
 
 def history_text(item, window=HISTORY_WINDOW):
     """The explicit-history control's probe input: the episode's last `window` turns concatenated."""
     return " ".join(text for text, _ in episode_i(item)[-window:])
-
-
-def label_i(cell, item):
-    return LABELS[CELLS[cell](*item)]
 
 
 class ExplicitHistory:
@@ -132,24 +131,6 @@ class ExplicitHistory:
 
 
 # ---- C1-d and A_c1d (2.15.1; rulings 12, 14, 15) ---------------------------------------------------------
-# R0 2026-10-04 (dev, no learner): first fit over a fixed sorted list of three-letter words; every bucket
-# distinct, >= 8, outside (i), (ii) and A_ii; firewall kind `reject` ("go home" reads `arm`).
-COMBO_FAMILIES = {
-    "c1d": {
-        "P": ("awl", "bat"),
-        "Q": ("bee", "bun"),
-        "R1": ("cab", "car", "cog", "cud"),
-        "R2": ("dip", "dot", "dub", "fir"),
-        "label": lambda p, q: p ^ q,
-    },
-    "ac1d": {
-        "P": ("fog", "gel"),
-        "Q": ("gin", "gum"),
-        "R1": ("hip", "ink", "jaw", "keg"),
-        "R2": ("lop", "mob", "mod", "orb"),
-        "label": lambda p, q: p,
-    },
-}
 # the R0 buckets: ASSERTED by B1 against the learner's own featurizer, never used to build anything
 BUCKETS_C1D = {
     "awl": 27,
@@ -179,14 +160,6 @@ BUCKETS_AC1D = {
     "mod": 40,
     "orb": 47,
 }
-COMBOS = tuple((a, b) for a in range(4) for b in range(4))
-PQ = ((0, 0), (0, 1), (1, 0), (1, 1))
-SPLIT_SIZES = {
-    "teach": 8,
-    "validation": 2,
-    "future": 3,
-    "future_d": 3,
-}  # ruling 12: counts only go up
 SPLITS = tuple(SPLIT_SIZES)
 
 
@@ -195,71 +168,9 @@ def combo_words(family):
     return tuple(f["P"] + f["Q"] + f["R1"] + f["R2"])
 
 
-def combo_text(family, item):
-    p, q, a, b = item
-    f = COMBO_FAMILIES[family]
-    return f"{f['P'][p]} {f['Q'][q]} {f['R1'][a]} {f['R2'][b]}"
-
-
-def combo_label(family, item):
-    p, q, _, _ = item
-    return LABELS[COMBO_FAMILIES[family]["label"](p, q)]
-
-
-def combo_items(combos):
-    return tuple((p, q, a, b) for (a, b) in combos for (p, q) in PQ)
-
-
-def _covers_teach(teach):
-    return {a for a, _ in teach} == set(range(4)) and {b for _, b in teach} == set(range(4))
-
-
-def combo_partition(family, seed, sizes=SPLIT_SIZES):
-    """The per-seed partition of the 16 distractor combos (2.15.1): `random.Random(f"g2.{family}-split:{seed}")`
-    shuffles them; a draw whose teach split misses a distractor word is REJECTED and redrawn from the same
-    stream, so no read ever drives an untaught synapse. Returns ({split: combos}, draws used)."""
-    if sum(sizes.values()) > len(COMBOS):
-        raise ValueError(f"split sizes {sizes} exceed {len(COMBOS)} combos")
-    rng = random.Random(f"g2.{family}-split:{seed}")
-    for draws in range(1, 10_001):
-        order = rng.sample(COMBOS, len(COMBOS))
-        parts, start = {}, 0
-        for name, size in sizes.items():
-            parts[name] = tuple(order[start : start + size])
-            start += size
-        if _covers_teach(parts["teach"]):
-            return parts, draws
-    raise RuntimeError("no admissible partition in 10,000 draws")
-
-
 # ---- A_ii (2.2): task A for B = (ii) -------------------------------------------------------------------
 WORDS_AII = ("ram", "cup", "emu", "cod")
 BUCKETS_AII = {"ram": 15, "cup": 16, "emu": 20, "cod": 26}
-TEXTS_AII = {  # u = "cup precedes ram", v = "cod precedes emu" -- (ii)'s construction on disjoint words
-    (0, 0): "ram cup emu cod",
-    (0, 1): "ram cup cod emu",
-    (1, 0): "cup ram emu cod",
-    (1, 1): "cup ram cod emu",
-}
-
-
-def label_aii(u, v):
-    """A_ii is labelled separably: GREET iff "ram" precedes "cup" (u == 0)."""
-    return LABELS[u]
-
-
-# ---- U and U_S (2.15.6) ---------------------------------------------------------------------------------
-def u_label(seed, index, pass_k):
-    """U: item `index` at pass `pass_k` is labelled h(seed, index) XOR (pass_k mod 2) -- opposite labels on
-    consecutive passes, so a stateless reader is wrong on exactly half of every item's passes."""
-    h = zlib.crc32(f"{seed}:{index}".encode("ascii")) & 1
-    return LABELS[h ^ (pass_k % 2)]
-
-
-def us_labels(seed, split, read_index, n):
-    """U_S: one fair bit per presentation from the stream of this (seed, split, read_index) alone."""
-    rng = random.Random(f"g2.US:{seed}:{split}:{read_index}")
-    return [LABELS[rng.getrandbits(1)] for _ in range(n)]
 
 
 # ---- the witness and decoy units (2.13 P1; G4's T2) -------------------------------------------------------
