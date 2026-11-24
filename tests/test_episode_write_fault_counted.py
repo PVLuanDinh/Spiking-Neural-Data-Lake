@@ -84,3 +84,28 @@ def test_without_a_fault_nothing_is_counted_and_an_episode_is_saved(persist_brai
     assert st["episode_write_faults"] == 0
     assert st["episode_write_fault_last"] is None
     assert len(b._episode_window) >= 1
+
+
+PUSH_LINE = "durable episode write failed"
+
+
+def test_first_episode_write_fault_prints_once_with_type(persist_brain, monkeypatch, capsys):
+    # Mutants: always-print gives 2+ lines (reds "exactly once"); never-print gives 0 (reds it too).
+    b = persist_brain
+    calls = _spy(monkeypatch, RuntimeError("boom"))
+    _run(b, calls, want=2)
+    assert b.state()["episode_write_faults"] >= 2, "instrument: needs a repeating fault"
+    lines = [x for x in capsys.readouterr().err.splitlines() if PUSH_LINE in x]
+    assert len(lines) == 1, lines
+    assert "RuntimeError" in lines[0]
+    assert "boom" in lines[0]
+    assert 'state()["episode_write_faults"]' in lines[0]
+
+
+def test_control_run_prints_no_episode_write_fault_line(persist_brain, monkeypatch, capsys):
+    # Mutant: always-print reds this (a line with no fault). never-print passes it by design.
+    b = persist_brain
+    calls = _spy(monkeypatch)
+    _run(b, calls, want=2)
+    assert b.state()["episode_write_faults"] == 0
+    assert PUSH_LINE not in capsys.readouterr().err

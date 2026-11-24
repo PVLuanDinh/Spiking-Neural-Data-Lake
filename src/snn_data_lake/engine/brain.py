@@ -2518,6 +2518,18 @@ class Brain:
                         # home). The failed episode never entered _episode_window above.
                         self._episode_write_faults += 1
                         self._episode_write_fault_last = f"{type(exc).__name__}: {exc}"[:200]
+                        if self._episode_write_faults == 1:  # first only: can repeat per tick
+                            import sys
+
+                            print(
+                                (
+                                    "[brain] durable episode write failed; later faults are counted"
+                                    f' in state()["episode_write_faults"]: {type(exc).__name__}: {exc}'
+                                )
+                                .encode("ascii", "backslashreplace")
+                                .decode("ascii"),
+                                file=sys.stderr,
+                            )
 
     def propose_improvements(self, budget=6):
         """The brain autonomously PROPOSES candidate self-improvements via the OPEN-ENDED, three-factor-
