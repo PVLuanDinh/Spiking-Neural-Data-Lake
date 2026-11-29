@@ -677,6 +677,17 @@ class Brain:
         eng = self._make_neuro(self._seed, device)
         self.grower = Grower(PerceptProblem(eng)) if eng is not None else None
 
+        # ---- the LIQUID RESERVOIR (P4d; README deciding path step 1, D14): ONE pool, built here
+        # by the one pool factory the posed-problem readers use (Part D's tuned g1 LSM, form
+        # "carried", window 0), recording seed = the brain seed. `_wake_tick` drives it with each
+        # wake percept; its output is NOT consumed yet (the readout return is the next step).
+        from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+        from snn_data_lake.reservoir.recurrent_pool import make_pool
+
+        self.reservoir = make_pool("lsm", PD_POOL_CONFIG, self._seed, "carried", window=0)
+        self._reservoir_ticks = 0  # wake percepts the pool took
+        self._reservoir_refusals = 0  # wake percepts refused (wrong shape, non-finite, raised)
+
         # ---- language organ (brain-native, LAZY): the brain's CONVERSATION comes from the ACQUIRED
         # organ (faculties/language_acquisition, built lazily in _lm_serve -- spiking predictive coding +
         # local plasticity, learned ONLINE from exposure, NO pretrained/imported LM). The former
@@ -2591,6 +2602,8 @@ class Brain:
                 self.grower.observe(res["percept"], int(res["unit"]))
             except Exception:
                 self._neuro_feed_refusals += 1
+        if res.get("unit") is not None:  # D14: the same percept drives the liquid reservoir
+            self._drive_reservoir(res["percept"])
         pcs = float(res.get("pc_surprise", 0.0) or 0.0)  # live generative-percept prediction-error
         self._pc_surprise = round(pcs, 4)
         self._pc_surprise_ema = (
@@ -2658,6 +2671,27 @@ class Brain:
         self._last_res = res
         self._wake_ticks += 1
         return self.state()
+
+    # Sites the duplicate-capability hook flagged, docstrings read; none feeds the brain's pool:
+    # distinct-from: reservoir/recurrent_pool.py -- this CALLS its percept(); L1054 is the R-b3 fixture check
+    # distinct-from: growth/neurogenesis_engine.py -- observe() feeds the grower, not the reservoir
+    # distinct-from: reservoir/spontaneous_activity.py -- an OU drive generator, no percept
+    # distinct-from: instruments/pool_selection.py -- input-response statistics on a recording
+    # distinct-from: growth/grown_feed.py -- the grown segment's feed vector, not a wake percept
+    def _drive_reservoir(self, percept):
+        """One wake percept into the liquid reservoir. The pool's own encoder refuses a wrong
+        width but casts a NaN into garbage drive (measured), so the percept is checked here first.
+        Every refusal is counted at `state()["reservoir_refusals"]`, never swallowed silently."""
+        import numpy as np
+
+        try:
+            x = np.asarray(percept, dtype=np.float64)
+            if x.shape != (self.reservoir.w_in.shape[1],) or not np.all(np.isfinite(x)):
+                raise ValueError(f"REFUSED: reservoir percept {x.shape}, non-finite or wrong width")
+            self.reservoir.percept(x)
+            self._reservoir_ticks += 1
+        except Exception:
+            self._reservoir_refusals += 1
 
     def _update_metacog(self):
         """Feed the self-model's reliability signals into the metacognitive monitor so its confidence
@@ -4273,6 +4307,11 @@ class Brain:
             # with no torch tier too -- None = restored clean or nothing to restore; a string
             # names the refused, failed or dropped record; faults = percepts a learner could not
             # take (a width mismatch, an exception) since construction, never swallowed silently
+            # D14: the liquid reservoir the wake tick drives -- percepts taken, percepts refused, and
+            # the crc32 of its whole continuation state (recurrent_pool.KernelLsmPool.fingerprint)
+            "reservoir_ticks": self._reservoir_ticks,
+            "reservoir_refusals": self._reservoir_refusals,
+            "reservoir_fingerprint": self.reservoir.fingerprint(),
             "prototypes_restore": self._prototypes_restore_note,
             "prototypes_refused_kept": self._prototypes_kept,
             # None = restored; else why a fresh day. Unlike `prototypes_restore`, a non-persist

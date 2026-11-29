@@ -864,6 +864,13 @@ EXCLUDED: tuple[Excluded, ...] = (
         "FACTORY); lake bytes in transit, not learned storage. Same rule as _acq_lm_blob.",
     ),
     Excluded(
+        "Brain.reservoir",
+        "D14: the liquid reservoir, a KernelLsmPool with FIXED recurrent weights (form carried, "
+        "no learning rule writes it); its continuation is carried whole by the reservoir_pool.json "
+        "lake record. Not an eligible plastic circuit today: the day transport or a rule writes "
+        "its weights, it owes a Record here.",
+    ),
+    Excluded(
         "Brain._drives",
         "HomeostaticDrives is a drive set; its fields are adaptive "
         "parameters covered by the learned-policy-scalars row, not a separate population.",
