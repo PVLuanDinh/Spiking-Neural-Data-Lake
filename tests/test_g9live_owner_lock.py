@@ -79,7 +79,7 @@ def poll(b):
 def race(b):
     from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
     from snn_data_lake.instruments.joint_mask_search import Meter
-    from snn_data_lake.instruments.taught_problems import PROBLEMS, Turn
+    from snn_data_lake.readout.taught_problems import PROBLEMS, Turn
 
     f = b._g9_actors["ii.xor"].factory
     c = f["engine_binding"]

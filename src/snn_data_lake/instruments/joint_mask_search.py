@@ -286,7 +286,7 @@ class SolvedMaskProblem:
 
     def evaluate(self, mask):
         """One evaluation (A13): a masked refit, then the validation and retention verdicts."""
-        from snn_data_lake.instruments import taught_problems as tp
+        from snn_data_lake.readout import taught_problems as tp
 
         bits, _ = self._bits(mask)
         binding, actor = self._engine()
@@ -317,7 +317,7 @@ class SolvedMaskProblem:
     def judge(self, mask, *, meter):
         """The winner's ONE judgment, routed through the search's own frozen Meter."""
         from snn_data_lake.growth.growth_loop import retention_ok
-        from snn_data_lake.instruments import taught_problems as tp
+        from snn_data_lake.readout import taught_problems as tp
 
         # `meter` is the meter the search froze (run_instance freezes each arm's winner
         # into its own Meter before judging); the asked mask must BE that meter's frozen

@@ -35,7 +35,7 @@ from snn_data_lake.growth.growth_loop import LedgerError
 
 def _bound_adapter(pid="ii.xor"):
     """A canonical adapter carrying the engine binding bind_engine would have installed."""
-    from snn_data_lake.instruments import taught_problems as tp
+    from snn_data_lake.readout import taught_problems as tp
 
     learner = tp.canonical_incumbent(seed=9900)
     problem = tp.PROBLEMS[pid]
@@ -77,7 +77,7 @@ def test_a_fully_bound_adapter_passes_require_ready():
 
 def test_an_adapter_with_the_engine_binding_left_unbound_still_raises_naming_it():
     """Control: without the binding the gate refuses, naming the pieces the binding carries."""
-    from snn_data_lake.instruments import taught_problems as tp
+    from snn_data_lake.readout import taught_problems as tp
 
     learner = tp.canonical_incumbent(seed=9900)
     adapter = growth_loop.CanonicalGrowthAdapter(learner, tp.PROBLEMS["ii.xor"], seed=9900)

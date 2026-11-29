@@ -72,7 +72,7 @@ def _factory(brain, pid):
 def _bind(brain, pid="ii.xor", factory=None, projections=None, *, epochs=3, population=1):
     """The bound adapter, a schedule long enough for the loop, projections for every id."""
     from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
-    from snn_data_lake.instruments.taught_problems import PROBLEMS
+    from snn_data_lake.readout.taught_problems import PROBLEMS
 
     problem = PROBLEMS[pid]
     schedule = tuple(
@@ -238,7 +238,7 @@ def test_read_retention_returns_flat_answer_label_pairs():
     # shape itself: every select episode of an (ii) problem carries exactly one probe
     # turn, so each base entry is a length-1 tuple CONTAINING a pair -- the len == 2
     # assert fails there. DESIGN-E2b.md 4.8 names the change.
-    from snn_data_lake.instruments import taught_problems as tp
+    from snn_data_lake.readout import taught_problems as tp
 
     with _owner() as (brain, _):
         _bind(brain, "ii.twin")
@@ -293,7 +293,7 @@ def test_a_record_builds_the_real_mask_problem_over_the_admitted_population():
         # route adapter.attempt drives: a different code path from the carrier's
         # transient effects, applying the same _effect body), and the raw (answer,
         # label) pairs are counted by the test -- a fake evaluate cannot agree with it.
-        from snn_data_lake.instruments import taught_problems as tp
+        from snn_data_lake.readout import taught_problems as tp
 
         schedule = adapter._engine_binding["schedule"]
         n_mask = [True] * len(actor.reader.learner.neurons)

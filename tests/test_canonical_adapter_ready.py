@@ -49,7 +49,7 @@ ADMISSION = make_admission(
 
 def _canonical_fixture(pid="ii.xor"):
     """The real canonical incumbent learner and its registered problem (no Brain)."""
-    from snn_data_lake.instruments import taught_problems as tp
+    from snn_data_lake.readout import taught_problems as tp
 
     return tp.canonical_incumbent(seed=9900), tp.PROBLEMS[pid]
 
