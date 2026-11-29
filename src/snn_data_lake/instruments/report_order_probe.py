@@ -56,7 +56,7 @@ a MECHANISM, never a verdict about experience.
 #   nothing in it: it calls the public `snapshot` and re-implements no part of the record. Read.
 # distinct-from: instruments/binding_instrument.py -- T080's instrument over the CrossModalBinder's
 #   report, membership-matched permutation, its own pin. The campaign/dry-run/pin PATTERN is the
-#   thing reused; no state, no pin and no statistic is shared beyond `instruments/paired_contrast`,
+#   thing reused; no state, no pin and no statistic is shared beyond `infra/paired_statistic`,
 #   which both IMPORT. Read.
 
   set PYTHONUTF8=1 & set PYTHONPATH=src & python -m snn_data_lake.instruments.report_order_probe
@@ -1250,7 +1250,7 @@ def run_t081_dry_run(out_path=T081_DRY_RUN_OUT, seed=0):
 #   faculties/agency_monitor.py::run_t079_campaign and instruments/attention_schema.py's -- the PATTERN
 #   this follows (record, read, contrast, pin ONCE) over a different instrument, different arms
 #   and a different pin. Each row's campaign is its own instrument's; a shared runner would be a
-#   fifth mechanism, not one. Read; nothing is shared beyond `instruments/paired_contrast`.
+#   fifth mechanism, not one. Read; nothing is shared beyond `infra/paired_statistic`.
 def run_t081_campaign(seeds=T081_SEEDS, pin=T081_PIN):
     """The campaign (2.2-2.3): record, read, contrast, pin ONCE. Returns an exit code.
 
