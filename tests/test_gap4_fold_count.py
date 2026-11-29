@@ -13,6 +13,45 @@ cross-read against a count by hand. Two readings, each with its control:
 These are MEASUREMENTS of shipped code. They are expected GREEN on the base; they go red if the
 engine's count or the fold's guard changes, which is the reading the home of C (item 12) rests on.
 Dev seeds 15000 and up only. Nothing here touches a lake.
+
+What these readings do and do not show (review C3, D1):
+  * The events are TEST-BUILT: _event fills proto_boot, proto_flushed and pseq by hand from the
+    sink rows, one event per observation, as the existing twin in
+    tests/test_r2_p3_percept_transitions.py does. So the comparison is the fold's eligibility
+    rules against the engine's append rule, not the production writer's records. Equality in (i)
+    is close to built in (consecutive same-session events match appends).
+  * _Sink, _event and _drive parallel the twin's _drive_pair fixture instead of extending it
+    (item 12 said extend); same shape, minor duplication, one helper is the P2 reading.
+  * Reading (ii) depends on current_session = 5 with no session 4 witness. At current_session = 4
+    (the boot directly after the crashed session 3) the fold adds n_units = 9 as a proof
+    (neurogenesis_engine.py:356-357) and the tail is ADMITTED (0 < 9, hand-traced by the review);
+    that outcome is not pinned here and is the case most likely after a real crash (HYPOTHESIS as
+    to frequency).
+  * DISCLOSURE D1: the tail test pins that after an unclean stop the fold total (26) runs BELOW
+    the live count (28) by the unflushed tail's pairs. If the fold becomes the home of C, a
+    restarted engine's boundary origin sits behind an uninterrupted twin's after a crash, so the
+    step 11 same-next-boundary property holds only on the refusal-free stream item 12 restricts it
+    to. The brain.py boot-pass read (whole history or windowed) is not covered here.
+
+MUTANTS the orchestrator can apply (HAND-VERIFIED ONLY, not run; each is one line, undo after):
+  M1 drop the stale_proto guard. neurogenesis_engine.py:359
+       `if not proofs or category >= max(proofs):`  becomes  `if False:`
+     Red: test_an_unflushed_tail_is_in_the_live_count_but_the_fold_refuses_it (fold reads 28, not
+     26, and refusals are {} not {"stale_proto": 3}). The other four tests stay green.
+  M2 compare len(_buf_x) with the fold, engine side. neurogenesis_engine.py:558
+       `self.transitions_buffered += 1`  becomes  `self.transitions_buffered = len(self._buf_x)`
+     Red: test_above_the_cap_... (the capped twin's count reads 11, not 26). Green at buffer_cap
+     1000, so only the capped twin sees it.
+  M2' the same wrong reading, test side. In test_above_the_cap_..., the line
+       `assert len(out["x"]) == by_hand == _adjacent_pairs(events)`  becomes
+       `assert len(small._buf_x) == by_hand`
+     Red: test_above_the_cap_... (10, not 26).
+  M3 treat the hydrated count as the live total. The last assert of test_hydrating_... becomes
+       `assert restored.transitions_buffered == live.transitions_buffered`
+     Red: test_hydrating_a_capped_engine_... (10, not 26).
+  M4 strictness of the guard. neurogenesis_engine.py:359 `category >= max(proofs)` becomes
+       `category > max(proofs)`: category 0 against max proof 0 is then admitted.
+     Red: the tail test, as M1.
 """
 
 import random
@@ -144,7 +183,9 @@ def test_an_unflushed_tail_is_in_the_live_count_but_the_fold_refuses_it():
     """The crashed session's three category-0 percepts carry boot 0 and flushed 0, so prototype 0 is
     unproven (category 0 is not below 0): the engine buffered 2 pairs from them, the fold refuses
     the 3 events as stale_proto. Kills a fold that counts an unproven tail, and a reading that the
-    two counts always agree. Mutant: drop the stale_proto guard (counts then both read 28)."""
+    two counts always agree. Mutant: drop the stale_proto guard (counts then both read 28; M1 in the
+    module docstring). current_session = 5 is what leaves the tail unproven: with 4, the n_units
+    proof would admit it (see the module docstring)."""
     live, events = _drive(1000, 2, tail_proto=("0", "0"))
     assert live.transitions_buffered == 2 * (SESSION_LEN - 1) + 2 == 28  # hand
     assert _adjacent_pairs(events) == 28, "the chain itself is unbroken: only the proof refuses"

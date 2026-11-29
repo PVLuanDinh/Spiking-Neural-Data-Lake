@@ -29,11 +29,12 @@ import math
 # distinct-from: readout/laminar_local_readout.py -- an EMA step size; no sample-size search there.
 
 LEVEL = 0.95  # OPEN-3 (.90 two-sided) with OPEN-5: the one-sided .95 quantile of t
-HALF_WIDTH = 1.0 / 6.0  # OD-4: the precision target, a half-width below 1/6 per refit
+HALF_WIDTH = 1.0 / 6.0  # OD-4 precision target; applied "at or below" as r11 9.2 and OPEN-9 word it
 SD_CEILING = 0.5  # the largest population SD of a rate in [0, 1]
 N_MIN = 2
 N_LIMIT = 10_000  # a search that reaches this has no answer: refused, never returned
-EXISTENCE_BLOCK = 17  # r11 8.4 (ceil of 1.609 / 0.1): fixed there, only summed here
+EXISTENCE_BLOCK = 17  # copied from r11 8.4 (ceil of 1.609 / 0.1), only summed here; the freeze
+# compares this literal with the frozen 8.4 text (enforcer condition 13b)
 REGISTERED_CAP = 28  # HYPOTHESIS until printed (r11 9.2a OPEN-9)
 
 
@@ -48,7 +49,13 @@ def default_t_quantile():
 
 
 def sample_sd_ceiling(n):
-    """The largest possible SAMPLE SD of n rates in [0, 1]: SD_CEILING * sqrt(n / (n - 1))."""
+    """A bound on the SAMPLE SD of n rates in [0, 1]: SD_CEILING * sqrt(n / (n - 1)).
+
+    The bound is attained only for even n (half the rates at 0, half at 1). For odd n the largest
+    sample SD is 0.5 * sqrt((n + 1) / n), slightly smaller, so this is a conservative bound there.
+    The cap is unchanged: at n = 27 the exact odd ceiling still gives a half-width above 1/6
+    (about 0.16713, hand-computed), so 27 fails under either form and 28 (even) stands.
+    """
     return SD_CEILING * math.sqrt(n / (n - 1))
 
 

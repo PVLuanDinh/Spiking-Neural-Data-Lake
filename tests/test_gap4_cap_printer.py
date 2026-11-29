@@ -27,8 +27,14 @@ def _shaped(p, df):
 
 # ---- the plants: known by hand ------------------------------------------------------------------
 def test_plants_print_their_hand_values():
-    """Kills any search that is off by one in n or in the stepping start, or that stops at the first
-    n with half-width BELOW the target instead of at or below. Mutant: `range(N_MIN + 1, ...)`."""
+    """Kills any search that is off by one in n or in the stepping start. Mutant:
+    `range(N_MIN + 1, ...)`. It does NOT kill a search that stops at BELOW the target instead of at
+    or below (mutant: `<=` becomes `<` in search()): no plant lands on equality, each first
+    passing n has a half-width strictly below 1/6 (0.1658, 0.1656, 0.1611, hand), so that mutant
+    prints 12, 58 and 22 and survives. It is harmless on the real quantile, which is irrational, so
+    equality cannot occur and the cap is the same either way (review C1). The registered word is
+    "at or below" (r11 9.2 cap row, OPEN-9); an exact equality plant, decided in the reduced form
+    3t <= sqrt(n - 1), would pin it and needs a source change that is not part of this fold."""
     cp = _cp()
     assert cp.search(_const(1.1))["cap"] == 12  # n - 1 >= 10.89 (hand)
     assert cp.search(_const(2.5))["cap"] == 58  # n - 1 >= 56.25 (hand)
