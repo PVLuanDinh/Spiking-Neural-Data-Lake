@@ -246,7 +246,13 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # GAP7 head 7dd7dd52 imports 340, the merged head imports 341; the set difference merged minus
     # base is exactly goal_handle and paired_statistic added and neuronal_avalanches removed:
     # 340 + 1 = 341.
-    assert len(S._MOVED) == 341 and "claustrum" not in S._MOVED
+    # 2026-11-23/GAP7 commit 5, added on top of the landing's 341 above (not a restated total):
+    # readout.inseparable_problem (the inseparable mapping's problem vocabulary and encoder, moved
+    # out of instruments/inseparable_mapping) is one more REGIONS-only moved name (never
+    # LEGACY_REGIONS) that differs from its region. Measured by import on the compose tree
+    # 2026-11-29: 342; the set difference against int3 679990d3 is exactly inseparable_problem, so
+    # commits 6-7 add no moved name: 341 + 1 = 342.
+    assert len(S._MOVED) == 342 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

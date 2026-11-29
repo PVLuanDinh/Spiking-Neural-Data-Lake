@@ -187,7 +187,7 @@ def test_problem_ports_do_not_claim_an_integer_payload():
     """FIX 1: the posed-problem ports declare the STRING problem key, not an int event tag.
 
     Every live problem_id is a string key into taught_problems.PROBLEMS ("i.3", "c1d",
-    instruments/taught_problems.py:163-172), so the phase-2 dtype "i8" claimed an integer
+    readout/taught_problems.py:285-294), so the phase-2 dtype "i8" claimed an integer
     event-tag payload nothing carries -- the reviewer condition this fix discharges. Port
     validates only encoding and kind, never dtype (engine/wiring_manifest.py:60, :83), and
     no string or key dtype exists; the honest declaration in the supported vocabulary is
