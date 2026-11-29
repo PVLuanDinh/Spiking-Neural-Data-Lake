@@ -1,0 +1,87 @@
+"""GAP4 step 3a: the episode boundary function of the standing family's pause rule.
+
+`ng_snn.episode_boundary(k, buffer_cap)` is B(k) of r11 section 3.3a item 8: B(1) = 9 and
+B(k + 1) = B(k) + refit_holdout(min(B(k), buffer_cap)), refused below its domain (k < 1 or
+buffer_cap < 9). Every expected number below is hand-computed from
+refit_holdout(n) = min(60, n // 3).
+CPU, no engine, no home, no lake. Nothing in src reads the function yet (P3 DISPOSITION D-715).
+"""
+
+import pytest
+
+pytest.importorskip("torch")
+
+from snn_data_lake.growth import ng_snn  # noqa: E402
+
+# Hand-computed with a cap of 1000 (so min(B, cap) = B throughout): steps 3, 4, 5, 7, 9, 12, 16, 21,
+# 28, 38, 50, then 202 // 3 = 67 capped at 60.
+FIRST_THIRTEEN = [9, 12, 16, 21, 28, 37, 49, 65, 86, 114, 152, 202, 262]
+
+# Hand-computed per cap. Cap 9 and 10: min(B, cap) is 9 or 10, step 3 every time. Cap 12: 12 // 3
+# = 4 from the second boundary on. Cap 100: steps as above to 114, then min(114, 100) // 3 = 33, so
+# 147 and 180 (and not 152).
+BY_CAP = {
+    9: [9, 12, 15, 18, 21],
+    10: [9, 12, 15, 18, 21],
+    12: [9, 12, 16, 20, 24],
+    100: [9, 12, 16, 21, 28, 37, 49, 65, 86, 114, 147, 180],
+}
+
+
+def _grid(buffer_cap, count):
+    return [ng_snn.episode_boundary(k, buffer_cap) for k in range(1, count + 1)]
+
+
+def test_the_first_thirteen_boundaries_equal_the_hand_list():
+    assert _grid(1000, 13) == FIRST_THIRTEEN
+
+
+def test_after_the_thirteenth_the_step_is_sixty():
+    # 262 + 7 * 60 = 682 at k = 20 (hand-computed); every step from k = 13 on is 60.
+    grid = _grid(1000, 20)
+    assert [b - a for a, b in zip(grid[12:], grid[13:], strict=False)] == [60] * 7
+    assert grid[19] == 682
+
+
+@pytest.mark.parametrize("buffer_cap", sorted(BY_CAP))
+def test_a_cap_below_the_step_ceiling_clamps_the_step(buffer_cap):
+    expected = BY_CAP[buffer_cap]
+    assert _grid(buffer_cap, len(expected)) == expected
+
+
+def test_the_first_boundary_is_nine_at_the_smallest_cap():
+    assert ng_snn.episode_boundary(1, 9) == 9
+
+
+def test_boundaries_are_plain_ints():
+    assert all(type(b) is int for b in _grid(1000, 13))
+
+
+def test_the_function_is_pure_across_caps_and_calls():
+    # 262 at (13, 1000) and 180 at (12, 100), hand-computed above; a cache that ignores the cap or
+    # keeps state between calls would give the first value back for the second.
+    assert ng_snn.episode_boundary(13, 1000) == 262
+    assert ng_snn.episode_boundary(12, 100) == 180
+    assert ng_snn.episode_boundary(13, 1000) == 262
+    assert ng_snn.episode_boundary(12, 100) == 180
+
+
+@pytest.mark.parametrize("buffer_cap", [-1, 0, 2, 8])
+def test_a_cap_below_nine_is_refused(buffer_cap):
+    with pytest.raises(ValueError):
+        ng_snn.episode_boundary(1, buffer_cap)
+    with pytest.raises(ValueError):
+        ng_snn.episode_boundary(5, buffer_cap)
+
+
+@pytest.mark.parametrize("k", [0, -1])
+def test_a_boundary_index_below_one_is_refused(k):
+    with pytest.raises(ValueError):
+        ng_snn.episode_boundary(k, 1000)
+
+
+def test_the_step_is_refit_holdout_itself(monkeypatch):
+    # refit_holdout stubbed to a constant 7: B(1) stays the named floor 9, then 9 + 7 = 16 and
+    # 16 + 7 = 23 (hand-computed). An inlined copy of min(60, n // 3) would not follow the stub.
+    monkeypatch.setattr(ng_snn, "refit_holdout", lambda n: 7)
+    assert _grid(100, 3) == [9, 16, 23]
