@@ -1377,6 +1377,48 @@ def _expiry_selfcheck():
             raise AssertionError(f"dormancy self-check: a planted {arm} did not red")
 
 
+# WIRED, NOT YET CHARGED (D14, owner 2026-11-29: "log the reservoir honestly in the dormancy gate
+# rather than wait for the readout"). EXEMPT cannot hold these: they ARE reachable, so a row there is
+# the stale-exemption red. P3's honesty guard -- reachability is not charge -- is recorded here
+# instead: a live-path module whose OUTPUT no consumer reads yet. Report-only (printed as a
+# standing TODO); asserted only that each key names a brain module that is actually reachable (a
+# row on a dormant or absent module would hide a real P3 failure). A row retires when its consumer
+# lands and a neuter-A/B shows that consumer's own output change.
+# key = module basename; value = (task, reason).
+UNCONSUMED = {
+    "recurrent_pool": (
+        "D14",
+        "reservoir ticked on the default wake path (engine/brain.py::Brain._drive_reservoir); "
+        "output not yet consumed; consumer is the readout return step (deciding path after D14)",
+    ),
+}
+
+
+# Sites the duplicate-capability hook flagged, docstrings read; none checks this table:
+# distinct-from: gates/selfcheck_cache.py -- names a module's cache-key class
+# distinct-from: readout/interaction_learning.py -- the real-brain converse() cores
+# distinct-from: brain_atlas.py -- lists module files on disk beside a region
+# distinct-from: faculties/self_model.py -- folds one tick of brain signals
+# distinct-from: substrate/home.py -- reads the newest blob under a name
+# The nearest real sibling is `_phantom_rows` above (EXEMPT keys vs _CANON); this adds reachability.
+def _unconsumed_problems(rows, reach):
+    """UNCONSUMED keys that name no brain module or an unreachable one."""
+    return sorted(m for m in rows if m not in _CANON or _CANON[m] not in reach)
+
+
+def _unconsumed_selfcheck(reach):
+    """Planted red: a row on a module that does not exist must red; the real table must not."""
+    planted = {**UNCONSUMED, "d14_planted_unconsumed": ("D14", "planted; names no module")}
+    assert _unconsumed_problems(planted, reach) == ["d14_planted_unconsumed"], (
+        "dormancy self-check: a planted UNCONSUMED row on no module did not red"
+    )
+    problems = _unconsumed_problems(UNCONSUMED, reach)
+    assert not problems, (
+        f"Policy 3: UNCONSUMED row(s) name a dormant or absent module, hiding a real dormancy: "
+        f"{problems}"
+    )
+
+
 def coverage():
     reach = reachable()
     exempt = {_CANON[m] for m in EXEMPT if m in _CANON}
@@ -1458,6 +1500,13 @@ def main():
     from snn_data_lake.gates import native_dormancy
 
     native_dormancy.check("d")  # Rust half (D1 exports, D2 modules); native/ ABSENT today
+    _unconsumed_selfcheck(reachable())  # D14: wired-not-charged rows, with their planted red
+    print(
+        f"WIRED, NOT YET CHARGED -- {len(UNCONSUMED)} reachable module(s) whose live output no "
+        "consumer reads yet (P3 honesty guard; report-only):"
+    )
+    for m, (task, reason) in sorted(UNCONSUMED.items()):
+        print(f"    {m} ({task}): {reason}")
     if cov["open_dispositions"]:
         print(
             f"STANDING TODO -- {len(cov['open_dispositions'])} non-permanent exemption(s) still "
