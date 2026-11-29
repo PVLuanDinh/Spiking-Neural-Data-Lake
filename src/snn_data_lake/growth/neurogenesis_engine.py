@@ -446,9 +446,10 @@ class NeurogenesisSelfImprove:
         #: not len(buffer): the buffer is capped. Kept out of state(), so no telemetry key moves.
         #: restore_transitions sets it to the hydrated buffer length (the buffer is filled
         #: without passing the append). Nothing reads it yet.
-        #: P3 DISPOSITION: EXEMPT (owner: decision row D-712; date 2026-11-29), test-reachable
-        #: only until GAP4 build-order step 5 reads it in the opening row of the standing
-        #: family. If step 5 does not read it, it is deleted, not parked.
+        #: P3 DISPOSITION: EXEMPT (owner: decision row D-712; date 2026-11-29), written on the
+        #: live path at every append, read by tests only (P3 shape 4), until r11 section 12
+        #: step 5 (the standing family's opening rule in growth_loop.py) reads it. If that step
+        #: does not read it, it is deleted, not parked.
         self.transitions_buffered = 0
         #: R2 P3 (2.10): the write-ahead percept-transition record. None = no record at all and a
         #: byte-identical engine; the persisting Brain attaches `(features, category) -> bool`.
@@ -458,9 +459,10 @@ class NeurogenesisSelfImprove:
         #: refit: nothing grows, and a retained model is still measured. None = no slot, today's
         #: refit unchanged. Set after construction, like `transition_sink`.
         #: P3 DISPOSITION: EXEMPT (owner: decision row D-702; date 2026-11-29), test-reachable
-        #: only until GAP4 build-order step 5 binds the grower.py body and plan step T2 binds
-        #: a production setter; T2 retires it. If step 6 cannot show both the UNSOLVED and
-        #: SOLVED arms, the slot is deleted, not parked.
+        #: only until GAP4 O1O7 verdict BUILD ORDER step 5 (= r11 section 12 step 6, the
+        #: grower.py admission body) binds it and plan step T2 binds a production setter; T2
+        #: retires it. If step 6 cannot show both the UNSOLVED and SOLVED arms, the slot is
+        #: deleted, not parked.
         #: n_added is pinned by test for the first fit only; the inherited-unit pin is owed
         #: before step 5 or 6 reads it.
         self.admission = None
