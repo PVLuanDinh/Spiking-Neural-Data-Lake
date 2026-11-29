@@ -280,11 +280,21 @@ class Ledger:
         unit_id = _int_id(unit_id, "unit_id")
         return any(r["unit_id"] == unit_id for r in self.units())
 
-    def record_units(self, units, labels, problem_id, batch_id):
+    def record_units(self, units, labels, problem_id, batch_id, *, encoder=ENCODER):
         """One batch of birth rows, each carrying its unit's G7 LABEL (the journal is the one birth record that
         `classify_restored` and `check_saved` read). A duplicate id (within the batch or already journaled), a
         label that is not this problem's/batch's or a unit sign that is not its label's refuses the WHOLE batch
-        before any write (Codex cp5 #5)."""
+        before any write (Codex cp5 #5). `encoder` names the input encoder the units were built on and is
+        stamped on every birth row (GAP4 verdict J2); the default is the taught text encoder.
+
+        P3 DISPOSITION: EXEMPT (owner: decision row D-702; date 2026-11-29): the non-default
+        `encoder` arm has no production caller until GAP4 build-order step 5 binds the
+        grower.py body; step 6 must show both the UNSOLVED and SOLVED arms or the keyword is
+        deleted, not parked."""
+        if not isinstance(encoder, str) or not encoder:  # birth rows are immortal
+            raise LedgerError(
+                f"problem {problem_id!r}: encoder must be a non-empty str, got {encoder!r}"
+            )
         batch_id = _int_id(batch_id, "batch_id")
         ids = [_int_id(u.unit_id, "unit_id") for u in units]
         known = {r["unit_id"] for r in self.units()}
@@ -308,7 +318,7 @@ class Ledger:
                 raise LedgerError(
                     f"unit {u.unit_id}: its label (problem, batch, sign) is not this batch's / this unit's"
                 )
-        rows = [self._birth_row(u, by_id[u.unit_id], problem_id, batch_id) for u in units]
+        rows = [self._birth_row(u, by_id[u.unit_id], problem_id, batch_id, encoder) for u in units]
         for row in rows:  # every row serialises BEFORE any is appended (the lake is immortal)
             json.dumps(row, allow_nan=False)
         for row in rows:
@@ -333,7 +343,7 @@ class Ledger:
         """{unit_id: the sign written at birth}: check_saved's Dale reference."""
         return {r["unit_id"]: r["sign"] for r in self.units()}
 
-    def _birth_row(self, unit, label, problem_id, batch_id):
+    def _birth_row(self, unit, label, problem_id, batch_id, encoder=ENCODER):
         """The IMMORTAL birth row, appended BEFORE the learner receives the unit (write-ahead)."""
         body = {
             "unit_id": int(unit.unit_id),
@@ -355,7 +365,7 @@ class Ledger:
             "problem_id": problem_id,
             "batch_id": int(batch_id),
             "origin": "born",
-            "encoder": ENCODER,
+            "encoder": encoder,
             "digest": digest,
         }
 
