@@ -5772,6 +5772,10 @@ class Brain:
         self._r2_pseq = 0  # P3: per-session percept counter, consumed on every write ATTEMPT
         self._g9_actors = {}
         self._g9_store = None  # the owner-mode goal store; never lent (built below, in the try)
+        self._g9_lock_path = None  # the owner lock file; recorded only after a successful build
+        self._g9_lock_token = None  # this Brain's hold on the cross-process goal-writer lock
+        self._g9_lock_reason = None  # why the last acquire failed (None: never tried or held)
+        self._g9_unlock_error = None  # the OS unlock error text from this Brain's last release
         self._g9_apply_receipt = None
         self.brain._ixn.teach_sink = None
         self.brain._ixn.event_sink = self._record_learner_event
@@ -5790,6 +5794,8 @@ class Brain:
                 self._r2_supported(live)
                 staged = self._r2_fresh_learner(live)
                 self._g9_store = self._g9_build_store()  # BEFORE the scan and the staged replay
+                # coupling, one site: the lock file is named from the path the store ACTUALLY opened
+                self._g9_lock_path = self._g9_store._bin.path + ".owner.lock"
                 events, refusals, session, receipt = scan_learner_events(
                     tuple(KIND_SPECS),
                     strict=True,
@@ -5922,8 +5928,35 @@ class Brain:
                 store = getattr(self, "_g9_store", None)
                 _need(store is not None, "no goal handle: the owner goal store is absent")
                 view = Ledger._over_owner_store(store, BudgetValues(52, None))
-                handle = self._g9_handle = GoalHandle(view, lock)
+                handle = self._g9_handle = GoalHandle(view, lock, self._g9_writer_refusal)
+            # Retried on every lend while this Brain holds no token (a loser can win after the
+            # holder closes); never once closed (that would leak the lake's writer slot).
+            lock_path = self._g9_lock_path
+            latched = self._r2_fault is not None  # a latched Brain does not take the writer slot
+            if self._g9_lock_token is None and not self._closed and not latched and lock_path:
+                from snn_data_lake.substrate.binlog import acquire_owner
+
+                self._g9_lock_token, self._g9_lock_reason = acquire_owner(lock_path)
             return handle
+
+    # distinct-from: home.py -- this Brain's own write-door verdict; never acquires
+    def _g9_writer_refusal(self):
+        # None only while THIS Brain holds its own token (never the registry); else the reason text.
+        if self._g9_lock_token is not None:
+            return None
+        if self._closed:
+            return "this Brain is closed; it is read-only for goals"
+        from snn_data_lake.substrate.binlog import OWNER_HELD
+
+        why = self._g9_lock_reason
+        if why is None:
+            return "this Brain holds no goal-writer lock (latched, or no lock path); read-only"
+        if why == OWNER_HELD:
+            return (
+                "another process holds the goal-stream writer for this lake; "
+                "this Brain is read-only for goals"
+            )
+        return why
 
     def _r2_close(self, phase, cause):
         self._r2_fault = {"phase": phase, "cause": f"{type(cause).__name__}: {cause}"}
@@ -6386,6 +6419,33 @@ class Brain:
         if self._closed:
             return
         self._closed = True
+        try:
+            self._close_rest()
+        finally:
+            # UNDER _r2_lock: an in-flight door (it checks and appends under the same lock) cannot
+            # lose the OS lock between its writer_ok check and its append.
+            lock = getattr(self, "_r2_lock", None)
+            if lock is not None:
+                from snn_data_lake.substrate.binlog import release_owner
+
+                with lock:
+                    token, self._g9_lock_token = getattr(self, "_g9_lock_token", None), None
+                    self._g9_unlock_error = release_owner(token)
+                    if self._g9_unlock_error is not None:
+                        try:  # a closed or broken stderr must not make close() raise
+                            import sys
+
+                            print(
+                                f"goal owner lock unlock failed: {self._g9_unlock_error}".encode(
+                                    "ascii", "backslashreplace"
+                                ).decode("ascii"),
+                                file=sys.stderr,
+                            )
+                        except Exception:
+                            pass
+
+    # distinct-from: affect_integrator.py -- unrelated; the unchanged remainder of Brain.close
+    def _close_rest(self):
         # RESTORE the append observer we replaced (specs/022 L4 fold). Leaving it installed kept a dead
         # brain's budget accumulating bytes nothing would ever close, and left the previous brain -- if
         # any -- permanently deaf. Restoring what we found is why set_append_observer returns it.

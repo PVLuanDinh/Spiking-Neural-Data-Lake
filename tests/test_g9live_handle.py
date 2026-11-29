@@ -145,13 +145,32 @@ def test_every_door_and_the_read_take_the_owner_lock(tmp_path):
 
     store = GoalStore(str(tmp_path / "lake.bin"), owner=True)
     lock = _CountingLock()
-    handle = GoalHandle(Ledger._over_owner_store(store, BudgetValues(52, None)), lock)
+    view = Ledger._over_owner_store(store, BudgetValues(52, None))
+    handle = GoalHandle(view, lock, lambda: None)
     handle.record_event({"kind": "sleep_bout", "n": 1})
     assert lock.entered == 1
     handle.record_sleep_save({"problem_id": "p"})
     assert lock.entered == 2
     handle.events()
     assert lock.entered == 3
+
+
+def test_a_handle_whose_refusal_is_set_refuses_both_doors_but_reads(tmp_path):
+    """The per-Brain writer flag gates both write doors by name; events() ignores it."""
+    from snn_data_lake.growth.goal_handle import GoalHandle
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
+
+    store = GoalStore(str(tmp_path / "lake.bin"), owner=True)
+    view = Ledger._over_owner_store(store, BudgetValues(52, None))
+    flag = [True]
+    handle = GoalHandle(view, _CountingLock(), lambda: None if flag[0] else "the stated reason")
+    handle.record_event({"kind": "sleep_bout", "n": 1})
+    flag[0] = False
+    with pytest.raises(RuntimeError, match="G9_OWNER_LOCK_HELD: the stated reason"):
+        handle.record_event({"kind": "sleep_bout", "n": 2})
+    with pytest.raises(RuntimeError, match="G9_OWNER_LOCK_HELD: the stated reason"):
+        handle.record_sleep_save({"problem_id": "p"})
+    assert [r["n"] for r in handle.events()] == [1]
 
 
 def test_a_non_persist_brain_lends_no_handle(live_x):
