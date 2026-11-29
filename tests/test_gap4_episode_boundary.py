@@ -20,11 +20,19 @@ FIRST_THIRTEEN = [9, 12, 16, 21, 28, 37, 49, 65, 86, 114, 152, 202, 262]
 # Hand-computed per cap. Cap 9 and 10: min(B, cap) is 9 or 10, step 3 every time. Cap 12: 12 // 3
 # = 4 from the second boundary on. Cap 100: steps as above to 114, then min(114, 100) // 3 = 33, so
 # 147 and 180 (and not 152).
+# Caps 11 and 101 are 2 mod 3, where cap and cap + 1 floor to DIFFERENT thirds (review C1): cap 11:
+# min(B, 11) is 9 then 11 from the second boundary on, 11 // 3 = 3 every time, so 9, 12, 15, 18, 21
+# (a step computed on min(B, cap + 1) gives 12 // 3 = 4 and 16 at k = 3). Cap 101: steps as for
+# cap 1000 to 86 (86 // 3 = 28, so 114), then min(114, 101) // 3 = 33, so 147, 180 and 213 (a step
+# on min(B, cap + 1) gives 102 // 3 = 34 and 148 at k = 11). Caps 9, 10, 12 and 100 are 0 or 1 mod 3
+# and cannot tell cap from cap + 1.
 BY_CAP = {
     9: [9, 12, 15, 18, 21],
     10: [9, 12, 15, 18, 21],
+    11: [9, 12, 15, 18, 21],
     12: [9, 12, 16, 20, 24],
     100: [9, 12, 16, 21, 28, 37, 49, 65, 86, 114, 147, 180],
+    101: [9, 12, 16, 21, 28, 37, 49, 65, 86, 114, 147, 180, 213],
 }
 
 

@@ -203,6 +203,63 @@ def test_a_refused_second_hydration_leaves_c_alone():
     assert engine.transitions_buffered == kept
 
 
+def _closed_events(n_events, mutate):
+    # n_events chained valid events, then `mutate(events)` damages one of them in place.
+    events = [_event(i + 1, _vec(i), i % 4) for i in range(n_events)]
+    mutate(events)
+    return events
+
+
+def _invalidate_third(events):
+    events[2]["valid"] = "0"  # refused as "invalid": breaks the chain at the third event
+
+
+def _gap_at_third(events):
+    events[2]["pseq"] = "5"  # pseq 5 after 2 and before 4: no adjacent pair at either side
+
+
+@pytest.mark.parametrize("damage", [_invalidate_third, _gap_at_third])
+def test_hydration_c_is_the_pairs_kept_not_the_event_count(damage):
+    # R2. Wrong implementation killed: C = min(len(events) - 1, buffer_cap) (a count of events,
+    # not of the pairs hydration kept). Hand-computed: 4 events would make 3 pairs, but the damage
+    # to the third leaves only the pair (event 1, event 2): e3 breaks the chain or is not adjacent
+    # in pseq, and e4 then has no predecessor. So kept = 1, C = 1, and the wrong line gives 3.
+    engine = _engine()
+    events = _closed_events(4, damage)
+    kept = engine.restore_transitions(events, n_units=9, current_session=2)
+    assert kept == 1 == len(engine._buf_x)
+    assert engine.transitions_buffered == 1
+    if damage is _invalidate_third:  # the refusal tally shows the input bites
+        assert engine.transition_refusals == {"invalid": 1}
+
+
+def test_a_refit_that_keeps_a_model_but_is_refused_leaves_c_alone():
+    # R1. Wrong implementation killed: a reset of C only in the measurement-only branch
+    # (_row_for_kept_model, reached when a model is kept and the admission slot refuses).
+    # Hand-computed: cap 9, 30 percepts make 29 appends (C = 29); the first refit fits and keeps a
+    # model; 10 more percepts make C = 39; the buffer stays at 9; the second refit is refused at
+    # "pre" and measures the kept model. A reset to the buffer length would read 9, not 39.
+    # HYPOTHESIS: the first fit leaves a model and the second refit passes the early returns again;
+    # the asserts below fail loudly if not, and the test is then re-sized, not dropped.
+    engine = _engine(buffer_cap=9)
+    _observe(engine, 30)
+    for _ in range(engine.refit_every):
+        engine.tick()
+    assert engine._model is not None, "the first refit did not keep a model"
+    assert len(engine.baselines) == 1
+    assert len(engine.trajectory) == 1
+    assert engine.transitions_buffered == 29
+    engine.admission = lambda stage, n_added: False
+    _observe(engine, 10, start=30)
+    assert engine.transitions_buffered == 39
+    for _ in range(engine.refit_every):
+        engine.tick()
+    assert len(engine.baselines) == 2, "the second refit returned early: it did not reach the slot"
+    assert len(engine.trajectory) == 2, "the kept-model branch did not run"
+    assert engine.transitions_buffered == 39
+    assert len(engine._buf_x) == 9
+
+
 # HAND-OFF (review NOTE N1). The step 3b red clause "at the second refit after hydration the
 # origin reads readable and no second lapse occurs" is NOT tested here: the lapse and the
 # unreadable event do not exist until step 5. It belongs to r11 section 12 step 5, red 5b-step5
