@@ -871,6 +871,16 @@ EXCLUDED: tuple[Excluded, ...] = (
         "its weights, it owes a Record here.",
     ),
     Excluded(
+        "Brain._reservoir_restore_note",
+        "The status string _restore_reservoir returns for state(); a restore reading, not a "
+        "population. Same rule as _circadian_restore_note.",
+    ),
+    Excluded(
+        "Brain._reservoir_fp",
+        "The cached crc32 int of Brain.reservoir's continuation for state(); a reading, not a "
+        "population.",
+    ),
+    Excluded(
         "Brain._drives",
         "HomeostaticDrives is a drive set; its fields are adaptive "
         "parameters covered by the learned-policy-scalars row, not a separate population.",

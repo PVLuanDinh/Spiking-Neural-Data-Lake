@@ -94,6 +94,87 @@ CIRCADIAN_STATE = "circadian_clock.json"
 CIRCADIAN_REFUSED_PREFIX = f"{CIRCADIAN_STATE.removesuffix('.json')}.refused."
 #: names of the records `Brain._keep_refused` writes: `<prefix><store>.<id>.json`
 REFUSED_PREFIX = f"{PROTOTYPES_STATE.removesuffix('.json')}.refused."
+#: D14: the named sub-record (under _T_STATE) carrying the liquid reservoir's whole continuation
+RESERVOIR_STATE = "reservoir_pool.json"
+#: names of the reservoir records `_flush_reservoir` keeps before overwriting a refused one
+RESERVOIR_REFUSED_PREFIX = f"{RESERVOIR_STATE.removesuffix('.json')}.refused."
+RESERVOIR_SCHEMA = "d14.reservoir.v1"
+_RESERVOIR_STATE_KEYS = {"ticks", "count", "boundary", "fired", "kernel_hex", "fingerprint"}
+
+
+def make_reservoir(seed):
+    """The brain's one liquid reservoir pool (P4d, D14): Part D's tuned g1 LSM through the one pool
+    factory the posed-problem readers use, form "carried", window 0, recording seed = `seed`."""
+    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+    from snn_data_lake.reservoir.recurrent_pool import make_pool
+
+    return make_pool("lsm", PD_POOL_CONFIG, seed, "carried", window=0)
+
+
+def _reservoir_binding(pool, seed):
+    """What a reservoir record is bound to: everything the factory rebuilds from the seed."""
+    from snn_data_lake.reservoir.recurrent_pool import _crc_arrays, crc_json
+
+    return {
+        "schema": RESERVOIR_SCHEMA,
+        "seed": seed,
+        "config_crc": crc_json(pool.config),
+        "params_crc": pool.params_fingerprint(),
+        "input_crc": _crc_arrays({"w_in": pool.w_in}),
+        "host": [pool.frac_bits, pool.p_parts, pool.threads],
+    }
+
+
+# The kernel carrier is the replay gate's capture/restore, as readout/posed_problem.py's
+# OwnedPartDReader.state_dict uses it; the two pool-carrier shapes are a P2 consolidation owed
+# (posed_problem is source-receipt-hashed, so it is not edited here).
+def reservoir_carrier(pool, seed, ticks):
+    """The reservoir's lake record: its binding, the brain's tick count, and the pool's whole
+    continuation (count, boundary, last fired mask, the KernelTick runtime, the fingerprint)."""
+    from snn_data_lake.gates.replay_gate import capture
+
+    return {
+        **_reservoir_binding(pool, seed),
+        "ticks": int(ticks),
+        "count": pool.count,
+        "boundary": pool.boundary,
+        "fired": pool._s.tolist(),
+        "kernel_hex": capture(pool._kt, {}).hex(),
+        "fingerprint": pool.fingerprint(),
+    }
+
+
+def restore_reservoir(rec, seed):
+    """(pool, ticks) rebuilt from `rec` onto a fresh `make_reservoir(seed)`; ValueError("REFUSED:
+    ...") for a malformed record, one bound to another build (`foreign`), or one whose restored
+    pool does not reproduce the recorded fingerprint. Nothing is installed on a refusal."""
+    from snn_data_lake.gates.replay_gate import restore
+
+    pool = make_reservoir(seed)
+    binding = _reservoir_binding(pool, seed)
+    if not (isinstance(rec, dict) and set(rec) == set(binding) | _RESERVOIR_STATE_KEYS):
+        raise ValueError("REFUSED: malformed reservoir record")
+    foreign = [k for k, v in binding.items() if rec[k] != v]
+    if foreign:
+        raise ValueError(f"REFUSED: reservoir record bound to another {foreign}")
+    fired = rec["fired"]
+    if not (
+        type(rec["ticks"]) is int
+        and type(rec["count"]) is int
+        and 0 <= rec["ticks"] <= rec["count"]
+        and (rec["boundary"] is None or type(rec["boundary"]) is int)
+        and type(fired) is list
+        and len(fired) == pool.n
+        and all(type(f) is bool for f in fired)
+        and type(rec["kernel_hex"]) is str
+    ):
+        raise ValueError("REFUSED: invalid reservoir count/fired/runtime carrier")
+    restore(bytes.fromhex(rec["kernel_hex"]), pool._kt)
+    pool._s[:] = fired
+    pool.count, pool.boundary = rec["count"], rec["boundary"]
+    if pool.fingerprint() != rec["fingerprint"]:
+        raise ValueError("REFUSED: restored reservoir continuation differs from its fingerprint")
+    return pool, rec["ticks"]
 
 
 def _record_id(rec):
@@ -677,16 +758,18 @@ class Brain:
         eng = self._make_neuro(self._seed, device)
         self.grower = Grower(PerceptProblem(eng)) if eng is not None else None
 
-        # ---- the LIQUID RESERVOIR (P4d; README deciding path step 1, D14): ONE pool, built here
-        # by the one pool factory the posed-problem readers use (Part D's tuned g1 LSM, form
-        # "carried", window 0), recording seed = the brain seed. `_wake_tick` drives it with each
-        # wake percept; its output is NOT consumed yet (the readout return is the next step).
-        from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
-        from snn_data_lake.reservoir.recurrent_pool import make_pool
-
-        self.reservoir = make_pool("lsm", PD_POOL_CONFIG, self._seed, "carried", window=0)
-        self._reservoir_ticks = 0  # wake percepts the pool took
+        # ---- the LIQUID RESERVOIR (P4d; README deciding path step 1, D14): ONE pool
+        # (`make_reservoir`), restored from the lake when persisted (`_restore_reservoir`).
+        # `_wake_tick` drives it with each wake percept; its output is NOT consumed yet (the
+        # readout return is the next step).
+        self.reservoir = make_reservoir(self._seed)
+        self._reservoir_ticks = 0  # wake percepts the pool took, carried across restarts
         self._reservoir_refusals = 0  # wake percepts refused (wrong shape, non-finite, raised)
+        self._reservoir_flush_failed = 0
+        self._reservoir_restore_note = self._restore_reservoir()
+        # cached where the pool changes, so state() (read off the tick thread by telemetry) never
+        # computes it mid-tick -- fingerprint() refuses while a delay ring holds a bundle
+        self._reservoir_fp = self.reservoir.fingerprint()
 
         # ---- language organ (brain-native, LAZY): the brain's CONVERSATION comes from the ACQUIRED
         # organ (faculties/language_acquisition, built lazily in _lm_serve -- spiking predictive coding +
@@ -2690,6 +2773,7 @@ class Brain:
                 raise ValueError(f"REFUSED: reservoir percept {x.shape}, non-finite or wrong width")
             self.reservoir.percept(x)
             self._reservoir_ticks += 1
+            self._reservoir_fp = self.reservoir.fingerprint()
         except Exception:
             self._reservoir_refusals += 1
 
@@ -3867,6 +3951,7 @@ class Brain:
         if self._persist:  # DURABLE: fold the night's growth to disk (never-forget)
             # P4b (iii): the clock FIRST, so a kill right after the growth flush (R2's K1g) keeps it
             self._flush_circadian()
+            self._flush_reservoir()  # D14: beside the clock, so a restart's pool and step agree
             self._flush_growth()
             self._flush_prototypes()  # rank 2b: the prototypes the growth is keyed to
             self._flush_coverage()  # T038: the coverage ledger rides the same cadence
@@ -4311,7 +4396,9 @@ class Brain:
             # the crc32 of its whole continuation state (recurrent_pool.KernelLsmPool.fingerprint)
             "reservoir_ticks": self._reservoir_ticks,
             "reservoir_refusals": self._reservoir_refusals,
-            "reservoir_fingerprint": self.reservoir.fingerprint(),
+            "reservoir_fingerprint": self._reservoir_fp,
+            "reservoir_restore": self._reservoir_restore_note,  # None = restored from the lake
+            "reservoir_flush_failed": self._reservoir_flush_failed,
             "prototypes_restore": self._prototypes_restore_note,
             "prototypes_refused_kept": self._prototypes_kept,
             # None = restored; else why a fresh day. Unlike `prototypes_restore`, a non-persist
@@ -5500,6 +5587,54 @@ class Brain:
             self._circadian_flush_failed += 1
             return False
 
+    def _restore_reservoir(self):
+        """D14 / P4d "reservoir state in the lake, rebuilt at start": adopt the lake's
+        `reservoir_pool.json` record through `restore_reservoir`. None = restored; else a note on
+        why the pool is fresh. A refused record (foreign, malformed, fingerprint mismatch) is
+        carried and kept by `_flush_reservoir` before the first overwrite (P4b: foreign records
+        are preserved). Never raises; a non-persist brain never reads the lake."""
+        self._reservoir_carried = None
+        if not self._persist:
+            return "not persisted: fresh pool"
+        try:
+            from snn_data_lake.substrate.home import load_state
+
+            rec = load_state(RESERVOIR_STATE, default=None)
+        except Exception as e:
+            return f"read raised: fresh pool ({e})"
+        if rec is None:
+            return "absent: fresh pool (the lake holds no reservoir record)"
+        try:
+            self.reservoir, self._reservoir_ticks = restore_reservoir(rec, self._seed)
+            return None
+        except Exception as e:
+            self._reservoir_carried = rec
+            return f"refused: fresh pool ({e})"
+
+    def _flush_reservoir(self):
+        """Write the reservoir's carrier (`reservoir_carrier`) to the ONE lake: in the night's
+        persist block and at close(), like the clock. A carried refused record is kept first; a
+        failed keep writes nothing. Failures counted at `state()["reservoir_flush_failed"]`."""
+        if not self._persist:
+            return False
+        try:
+            from snn_data_lake.substrate.home import save_state
+
+            if self._reservoir_carried is not None:
+                name = self._keep_refused(
+                    "reservoir", self._reservoir_carried, RESERVOIR_REFUSED_PREFIX
+                )
+                if not name:
+                    self._reservoir_flush_failed += 1
+                    return False
+                self._reservoir_restore_note = f"{self._reservoir_restore_note}; kept: {[name]}"
+                self._reservoir_carried = None
+            rec = reservoir_carrier(self.reservoir, self._seed, self._reservoir_ticks)
+            return bool(save_state(RESERVOIR_STATE, rec))
+        except Exception:
+            self._reservoir_flush_failed += 1
+            return False
+
     def _flush_coverage(self):
         """T038 (FR-027): write the arm's coverage ledger into the ONE lake. Same two callers as
         `_flush_growth` -- the sleep tick and close() -- for the same reason: a single persistence
@@ -6414,6 +6549,7 @@ class Brain:
         # P4b (iii): after growth -- a graceful close finishes every flush, so the night block's
         # clock-first order is not needed here
         self._flush_circadian()
+        self._flush_reservoir()  # D14
         self._flush_coverage()  # T038
         self._flush_interaction_learner()
         try:
