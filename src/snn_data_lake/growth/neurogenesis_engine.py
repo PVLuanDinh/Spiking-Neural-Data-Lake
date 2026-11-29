@@ -441,6 +441,15 @@ class NeurogenesisSelfImprove:
         self._eps_tol, self._T = float(eps_tol), int(T)
         self._buf_x = []  # percept_{t-1}
         self._buf_y = []  # the brain's own category of percept_t
+        #: GAP4 step 3b: C, the cumulative count of transitions appended to the buffer (the append
+        #: in observe), so one number places every later boundary of the standing family. It is
+        #: not len(buffer): the buffer is capped. Kept out of state(), so no telemetry key moves.
+        #: restore_transitions sets it to the hydrated buffer length (the buffer is filled
+        #: without passing the append). Nothing reads it yet.
+        #: P3 DISPOSITION: EXEMPT (owner: decision row D-712; date 2026-11-29), test-reachable
+        #: only until GAP4 build-order step 5 reads it in the opening row of the standing
+        #: family. If step 5 does not read it, it is deleted, not parked.
+        self.transitions_buffered = 0
         #: R2 P3 (2.10): the write-ahead percept-transition record. None = no record at all and a
         #: byte-identical engine; the persisting Brain attaches `(features, category) -> bool`.
         self.transition_sink = None
@@ -543,6 +552,7 @@ class NeurogenesisSelfImprove:
         if self._prev is not None:
             self._buf_x.append(self._prev)
             self._buf_y.append(cat)
+            self.transitions_buffered += 1
             if len(self._buf_x) > self.buffer_cap:
                 self._buf_x.pop(0)
                 self._buf_y.pop(0)
@@ -576,10 +586,10 @@ class NeurogenesisSelfImprove:
 
     def restore_transitions(self, events, *, n_units=None, current_session=None):
         """CONSTRUCTION ONLY (2.10): refill the transition buffer from the `percept` events of the
-        ONE shared read pass. Touches `_buf_x`, `_buf_y`, `_categories` and nothing the live
-        chronology owns (`_prev`, `_prev_cat`, `observed`, `live_n`, `live_correct`). A second call,
-        or a call on an engine that has already observed, is refused: a second redo would deposit
-        the same pairs twice. Returns the pair count."""
+        ONE shared read pass. Touches `_buf_x`, `_buf_y`, `_categories`, `transitions_buffered`
+        and nothing the live chronology owns (`_prev`, `_prev_cat`, `observed`, `live_n`,
+        `live_correct`). A second call, or a call on an engine that has already observed, is
+        refused: a second redo would deposit the same pairs twice. Returns the pair count."""
         if self._transitions_hydrated or self.observed or self._buf_x:
             raise RuntimeError("transition hydration is construction-only and runs once")
         model = self._model
@@ -592,6 +602,7 @@ class NeurogenesisSelfImprove:
             current_session=current_session,
         )
         self._buf_x, self._buf_y = out["x"], out["y"]
+        self.transitions_buffered = len(self._buf_x)  # C restarts from the buffer it now holds
         self._categories = set(out["categories"])
         self.transition_refusals = out["refusals"]
         self._transitions_hydrated = True
