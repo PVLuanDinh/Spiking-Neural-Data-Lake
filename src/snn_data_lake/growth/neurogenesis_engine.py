@@ -446,10 +446,11 @@ class NeurogenesisSelfImprove:
         #: not len(buffer): the buffer is capped. Kept out of state(), so no telemetry key moves.
         #: restore_transitions sets it to the hydrated buffer length (the buffer is filled
         #: without passing the append). Nothing reads it yet.
-        #: P3 DISPOSITION: EXEMPT (owner: decision row D-712; date 2026-11-29), written on the
-        #: live path at every append, read by tests only (P3 shape 4), until r11 section 12
-        #: step 5 (the standing family's opening rule in growth_loop.py) reads it. If that step
-        #: does not read it, it is deleted, not parked.
+        #: P3 DISPOSITION: EXEMPT (owner: decision row D-712; date 2026-11-29),
+        #: expires 2026-12-13 (decision row D-716), written on the live path at every append,
+        #: read by tests only (P3 shape 4), until r11 section 12 step 5 (the standing family's
+        #: opening rule in growth_loop.py) reads it. If that step does not read it, it is
+        #: deleted, not parked.
         self.transitions_buffered = 0
         #: R2 P3 (2.10): the write-ahead percept-transition record. None = no record at all and a
         #: byte-identical engine; the persisting Brain attaches `(features, category) -> bool`.
@@ -458,11 +459,11 @@ class NeurogenesisSelfImprove:
         #: (n_added 0) and "post" after the fit and prune (the adopted new units). False refuses the
         #: refit: nothing grows, and a retained model is still measured. None = no slot, today's
         #: refit unchanged. Set after construction, like `transition_sink`.
-        #: P3 DISPOSITION: EXEMPT (owner: decision row D-702; date 2026-11-29), test-reachable
-        #: only until GAP4 O1O7 verdict BUILD ORDER step 5 (= r11 section 12 step 6, the
-        #: grower.py admission body) binds it and plan step T2 binds a production setter; T2
-        #: retires it. If step 6 cannot show both the UNSOLVED and SOLVED arms, the slot is
-        #: deleted, not parked.
+        #: P3 DISPOSITION: EXEMPT (owner: decision row D-702; date 2026-11-29),
+        #: expires 2026-12-13 (decision row D-716), test-reachable only until GAP4 O1O7 verdict
+        #: BUILD ORDER step 5 (= r11 section 12 step 6, the grower.py admission body) binds it
+        #: and plan step T2 binds a production setter; T2 retires it. If step 6 cannot
+        #: show both the UNSOLVED and SOLVED arms, the slot is deleted, not parked.
         #: n_added is pinned by test for the first fit only; the inherited-unit pin is owed
         #: before step 5 or 6 reads it.
         self.admission = None
@@ -589,9 +590,10 @@ class NeurogenesisSelfImprove:
     def restore_transitions(self, events, *, n_units=None, current_session=None):
         """CONSTRUCTION ONLY (2.10): refill the transition buffer from the `percept` events of the
         ONE shared read pass. Touches `_buf_x`, `_buf_y`, `_categories`, `transitions_buffered`
-        and nothing the live chronology owns (`_prev`, `_prev_cat`, `observed`, `live_n`,
-        `live_correct`). A second call, or a call on an engine that has already observed, is
-        refused: a second redo would deposit the same pairs twice. Returns the pair count."""
+        (set once here, then advanced by observe) and nothing the live chronology owns (`_prev`,
+        `_prev_cat`, `observed`, `live_n`, `live_correct`). A second call, or a call on an engine
+        that has already observed, is refused: a second redo would deposit the same pairs twice.
+        Returns the pair count."""
         if self._transitions_hydrated or self.observed or self._buf_x:
             raise RuntimeError("transition hydration is construction-only and runs once")
         model = self._model

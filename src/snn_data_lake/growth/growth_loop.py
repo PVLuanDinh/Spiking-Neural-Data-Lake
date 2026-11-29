@@ -287,10 +287,11 @@ class Ledger:
         before any write (Codex cp5 #5). `encoder` names the input encoder the units were built on and is
         stamped on every birth row (GAP4 verdict J2); the default is the taught text encoder.
 
-        P3 DISPOSITION: EXEMPT (owner: decision row D-702; date 2026-11-29): the non-default
-        `encoder` arm has no production caller until GAP4 O1O7 verdict BUILD ORDER step 5
-        (= r11 section 12 step 6, the grower.py admission body) binds it; step 6 must show both
-        the UNSOLVED and SOLVED arms or the keyword is deleted, not parked."""
+        P3 DISPOSITION: EXEMPT (owner: decision row D-702; date 2026-11-29),
+        expires 2026-12-13 (decision row D-716): the non-default `encoder` arm has no
+        production caller until GAP4 O1O7 verdict BUILD ORDER step 5 (= r11 section 12 step 6,
+        the grower.py admission body) binds it; step 6 must show both the UNSOLVED and SOLVED
+        arms or the keyword is deleted, not parked."""
         if not isinstance(encoder, str) or not encoder:  # birth rows are immortal
             raise LedgerError(
                 f"problem {problem_id!r}: encoder must be a non-empty str, got {encoder!r}"
