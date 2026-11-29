@@ -169,7 +169,10 @@ def restore_reservoir(rec, seed):
         and type(rec["kernel_hex"]) is str
     ):
         raise ValueError("REFUSED: invalid reservoir count/fired/runtime carrier")
-    restore(bytes.fromhex(rec["kernel_hex"]), pool._kt)
+    try:
+        restore(bytes.fromhex(rec["kernel_hex"]), pool._kt)
+    except Exception as e:  # the replay gate's SnapshotRefused is a RuntimeError
+        raise ValueError(f"REFUSED: reservoir kernel capture: {type(e).__name__}: {e}") from e
     pool._s[:] = fired
     pool.count, pool.boundary = rec["count"], rec["boundary"]
     if pool.fingerprint() != rec["fingerprint"]:

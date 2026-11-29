@@ -231,7 +231,9 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # ophys_ingest, c868f86f moves d_r0_part_a and ophys_layout from tools/ into src; all four are
     # REGIONS rows only (never LEGACY_REGIONS), each differing from its region, and neither commit
     # re-pinned: 336 + 4 = 340 (re-derived by import on e20f11b3; exactly _MOVED's new members).
-    assert len(S._MOVED) == 340 and "claustrum" not in S._MOVED
+    # 2026-11-29/D14: gates.reservoir_rebuild_gate is a REGIONS row only (never LEGACY_REGIONS),
+    # differing from its region, so _MOVED gains exactly that name: 340 + 1 = 341 (measured).
+    assert len(S._MOVED) == 341 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

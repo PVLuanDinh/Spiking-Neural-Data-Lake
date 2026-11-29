@@ -255,6 +255,8 @@ REGIONS = {
         "import_manifest",
         # specs/022 T008: delete->rebuild->logical-equality from the lake alone; bare == self-check
         "lake_rebuild_gate",
+        # D14 / P4d: the liquid reservoir rebuilt from its lake record; byte-flip red + tracking control
+        "reservoir_rebuild_gate",
         # specs/022 T019: the five contract checks + divergence red over the committed artifact; bare == assert + reds
         "manifest_gate",
         # Policy 3 amendment: per-METHOD dormancy (update rules with no live caller)

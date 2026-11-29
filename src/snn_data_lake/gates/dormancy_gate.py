@@ -727,6 +727,12 @@ EXEMPT = {
         "planted-divergence red, lake-tracking control). A CI/run_selfchecks instrument, never "
         "on a tick -- the policy_manifest disposition",
     ),
+    "reservoir_rebuild_gate": (
+        "permanent",
+        "D14 / P4d's reservoir rebuild check (lake record -> rebuilt pool == live by fingerprint and "
+        "continuation, planted byte-flip red, lake-tracking control). A CI/run_selfchecks "
+        "instrument, never on a tick -- lake_rebuild_gate's disposition",
+    ),
     # ---- FOUR `wire` ROWS RETIRED 2026-09-06 by the stale-exemption arm (specs/022 L6, T091) --------
     # lake_engine, lake_migrate, lake_bridge and lake_segments all went reachable in one commit, and the
     # gate refused their rows the same run. What made it happen: L6 put `lake_engine.retention_of` on the
