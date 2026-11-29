@@ -444,6 +444,11 @@ class NeurogenesisSelfImprove:
         #: R2 P3 (2.10): the write-ahead percept-transition record. None = no record at all and a
         #: byte-identical engine; the persisting Brain attaches `(features, category) -> bool`.
         self.transition_sink = None
+        #: GAP4: the admission slot, `(stage, n_added) -> bool`. _refit asks "pre" before the fit
+        #: (n_added 0) and "post" after the fit and prune (the adopted new units). False refuses the
+        #: refit: nothing grows, and a retained model is still measured. None = no slot, today's
+        #: refit unchanged. Set after construction, like `transition_sink`.
+        self.admission = None
         self.transition_refusals = {}  # the last hydration's refusal tally, by reason
         self.transition_write_refusals = 0  # observations refused because the sink did not land
         self._transitions_hydrated = False
@@ -659,28 +664,15 @@ class NeurogenesisSelfImprove:
         # motion) and that evidence IS this stream -- a gate that stopped the measurement
         # would weld itself shut. An engine that has never grown ignores a closed gate:
         # the criterion has no evidence about a substrate that does not exist.
-        if (
-            self._growth_gate is not None
-            and self._model is not None
-            and not self._growth_gate(self.trajectory)
-        ):
-            m = self._model
-            beta_inst = self._batch_beta if self._batch_beta is not None else m.beta
-            if int(beta_inst.shape[0]) != int(m.W.shape[0]):  # never under a closed gate; guarded
-                beta_inst = m.beta
-            S_te = m._rates(x_te.to(m.device).float(), m.W, m.b)
-            # P2, 2026-09-07: this branch used to carry its OWN inline argmax -- a second copy of
-            # the decision rule that `NGSNN.predict` also implements. Both answered column 0 on a
-            # row where no unit fired, a class the stream never emits as a target. `NGSNN.decide`
-            # is now the ONE rule and both callers use it (record:
-            # specs/022-unified-brain-arc/evidence/scoring-path-abstention.md).
-            pred = m.decide(S_te, beta_inst)
-            self._record_decide(m, len(va_list))
-            acc = (pred == y_te.to(m.device)).float().mean().item()
-            self._n_units = m.n_units
-            self._acc = acc
-            self.trajectory.append((self.ticks, m.n_units, acc))
-            return
+        refused = self.admission is not None and not self.admission("pre", 0)
+        if self._model is None:
+            if refused:  # nothing grown, nothing to measure: the refusal grows nothing
+                return
+        else:
+            closed = self._growth_gate is not None and not self._growth_gate(self.trajectory)
+            if refused or closed:
+                self._row_for_kept_model(x_te, y_te, va_list)
+                return
         # MEASURED ROUTING, not availability routing (P5a, 2026-08-05). `self.device` is
         # "cuda if a card exists" -- decided by `torch.cuda.is_available()` at construction, before
         # anything knows how big the work is. This refit's element count is not a guess: it is
@@ -722,6 +714,8 @@ class NeurogenesisSelfImprove:
         # keeps the inherited units as the LEADING rows, so index identity survives growth and the
         # new units are exactly the tail. Each is born into a layer drawn from H01's measured
         # occupancy with a Dale sign fixed at birth (growth/placement).
+        placed_before = list(self._placement)
+        pruned_before = getattr(self, "_pruned", 0)  # a refused post slot restores it too
         n_before = len(self._placement)
         n_after_fit = int(model.n_units)
         if n_after_fit > n_before:
@@ -744,6 +738,18 @@ class NeurogenesisSelfImprove:
         keep = getattr(model, "last_keep", None)
         if keep is not None and len(self._placement) >= max(keep, default=-1) + 1:
             self._placement = [self._placement[i] for i in keep]
+        if self.admission is not None:
+            survivors = keep if keep is not None else range(n_after_fit)
+            n_added = sum(1 for i in survivors if i >= n_before)
+            # n_added counts the fit's NEW survivors only (index >= n_before); an inherited unit the
+            # prune drops is not subtracted. Pinned for the first fit only; a test with an inherited
+            # unit pruned is owed before step 5 or 6 reads n_added.
+            if not self.admission("post", n_added):  # refused whole: the fit is not adopted
+                self._placement = placed_before
+                self._pruned = pruned_before
+                if self._model is not None:
+                    self._row_for_kept_model(x_te, y_te, va_list)
+                return
         pred = model.predict(x_te)
         self._record_decide(model, len(va_list))
         acc = (pred == y_te.to(model.device)).float().mean().item()
@@ -768,6 +774,31 @@ class NeurogenesisSelfImprove:
         # forbids answering it with a magic cap.
         self._model = model
         self._batch_beta = model.beta.detach().clone() if model.beta is not None else None
+
+    # distinct-from: faculties/jepa_world_model.py -- predictor bound on a latent model.
+    #   distinct-from: growth/hodgkin_huxley.py -- a membrane model. distinct-from: brainstem/
+    #   arm_config.py -- joint limits. distinct-from: growth/neuron_zoo.py -- neuron cell adapters.
+    #   distinct-from: reservoir/recurrent_pool.py -- synapse table. This is the closed-gate branch
+    #   of _refit moved verbatim so the refused-admission exits share it. All sites read.
+    def _row_for_kept_model(self, x_te, y_te, va_list):
+        m = self._model
+        beta_inst = self._batch_beta if self._batch_beta is not None else m.beta
+        if int(beta_inst.shape[0]) != int(
+            m.W.shape[0]
+        ):  # never under a closed gate or a refused slot; guarded
+            beta_inst = m.beta
+        S_te = m._rates(x_te.to(m.device).float(), m.W, m.b)
+        # P2, 2026-09-07: this branch used to carry its OWN inline argmax -- a second copy of
+        # the decision rule that `NGSNN.predict` also implements. Both answered column 0 on a
+        # row where no unit fired, a class the stream never emits as a target. `NGSNN.decide`
+        # is now the ONE rule and both callers use it (record:
+        # specs/022-unified-brain-arc/evidence/scoring-path-abstention.md).
+        pred = m.decide(S_te, beta_inst)
+        self._record_decide(m, len(va_list))
+        acc = (pred == y_te.to(m.device)).float().mean().item()
+        self._n_units = m.n_units
+        self._acc = acc
+        self.trajectory.append((self.ticks, m.n_units, acc))
 
     # ---- read-only state ---------------------------------------------------------------------
     # REUSE, not a second mechanism: both accessors return what `growth/placement.place` produced
