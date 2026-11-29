@@ -448,6 +448,12 @@ class NeurogenesisSelfImprove:
         #: (n_added 0) and "post" after the fit and prune (the adopted new units). False refuses the
         #: refit: nothing grows, and a retained model is still measured. None = no slot, today's
         #: refit unchanged. Set after construction, like `transition_sink`.
+        #: P3 DISPOSITION: EXEMPT (owner: decision row D-702; date 2026-11-29), test-reachable
+        #: only until GAP4 build-order step 5 binds the grower.py body and plan step T2 binds
+        #: a production setter; T2 retires it. If step 6 cannot show both the UNSOLVED and
+        #: SOLVED arms, the slot is deleted, not parked.
+        #: n_added is pinned by test for the first fit only; the inherited-unit pin is owed
+        #: before step 5 or 6 reads it.
         self.admission = None
         self.transition_refusals = {}  # the last hydration's refusal tally, by reason
         self.transition_write_refusals = 0  # observations refused because the sink did not land

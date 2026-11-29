@@ -285,7 +285,12 @@ class Ledger:
         `classify_restored` and `check_saved` read). A duplicate id (within the batch or already journaled), a
         label that is not this problem's/batch's or a unit sign that is not its label's refuses the WHOLE batch
         before any write (Codex cp5 #5). `encoder` names the input encoder the units were built on and is
-        stamped on every birth row (GAP4 verdict J2); the default is the taught text encoder."""
+        stamped on every birth row (GAP4 verdict J2); the default is the taught text encoder.
+
+        P3 DISPOSITION: EXEMPT (owner: decision row D-702; date 2026-11-29): the non-default
+        `encoder` arm has no production caller until GAP4 build-order step 5 binds the
+        grower.py body; step 6 must show both the UNSOLVED and SOLVED arms or the keyword is
+        deleted, not parked."""
         if not isinstance(encoder, str) or not encoder:  # birth rows are immortal
             raise LedgerError(
                 f"problem {problem_id!r}: encoder must be a non-empty str, got {encoder!r}"
