@@ -42,6 +42,8 @@ class BinLog:
         # replay() -- a plain Lock deadlocks that caller on its own thread.
         self._lock = threading.RLock()
         self._payloads = None  # None until the boot pass below has run: replay() reads the disk
+        self._deferred = False
+        self._repair_error = None
         if not os.path.exists(path) or os.path.getsize(path) == 0:
             with open(path, "wb") as f:  # create: write the magic header once
                 f.write(_MAGIC)
@@ -51,7 +53,14 @@ class BinLog:
             with open(path, "rb") as f:  # trust boundary: reject a non-binlog file
                 if f.read(len(_MAGIC)) != _MAGIC:
                     raise ValueError(f"{path}: not a {_MAGIC!r} raw-binary log")
-            self._repair_torn_tail()  # a crash mid-append must not orphan future records
+            # a crash mid-append must not orphan future records. False = DEFERRED: tail torn while a
+            # goal-slot holder is alive; nothing truncated; the next write re-checks.
+            self._deferred = not self._repair_torn_tail()
+        self._load_state()
+
+    def _load_state(self):
+        """Stamp, then boot pass; shared by __init__ and a deferred instance that heals."""
+        self._payloads = None  # replay() reads the disk until the pass below has run
         self._stamp = self._fingerprint()  # see stale(): taken BEFORE the one boot pass, so any
         if self.dedup:
             payloads = list(self.replay())  # write landing during the pass leaves this stale
@@ -168,8 +177,25 @@ class BinLog:
                 time.sleep(0.01)
         os.replace(tmp, self.path)
 
-    def _repair_torn_tail(self):
-        """A crash mid-append can leave a partial length/payload frame at the end. replay() stops at it
+    def _repair_torn_tail(self, tries=None):
+        """True when the tail is clean or repaired; False when DEFERRED (still torn while another
+        process holds the goal-slot sidecar; nothing truncated).
+
+        The truncation decision is made only on a scan taken WHILE HOLDING the sidecar lock: a scan
+        taken earlier cannot see a frame a cooperating holder appends before we acquire. Steps:
+        (1) scan; clean -> True, no lock touched. (2) no sidecar file -> no goal holder ever
+        existed: repair as before (the check never creates the file). (3) rounds, capped by `tries` AND by a wall-clock budget
+        (_REPAIR_BUDGET_S): this process holds the slot (_HELD) -> repair as before; else lock_one(sidecar): acquired
+        -> RE-SCAN under the lock, cut only to that fresh offset, release; held elsewhere, or
+        lock_one raising OSError (fail closed: it says nothing about a holder) -> wait, then PEEK
+        (never truncates; resumes from the last frame-aligned offset, so a round reads only new
+        bytes): a transient mid-write frame that completed is clean. (4) bound reached and still
+        torn -> False. COST, stated: waiting <= the budget, plus at most the step-1 scan, one verify
+        scan and one under-lock scan, each proportional to the lake size, so on a multi-GB lake the
+        real bound is a few full scans, not 1 s; paid only on the torn-and-held path. Never blocks on the OS lock. Step 1 keeps the DIRECT
+        os.path.getsize call in this method (tests hook it by caller name).
+
+        Original rationale: A crash mid-append can leave a partial length/payload frame at the end. replay() stops at it
         (short read), but a later append() writes at physical EOF -- BEHIND the torn frame -- so every
         future record would be orphaned on replay. Truncate to the last COMPLETE frame so appends land
         in a readable position. Never-forget must survive a crash, not just a clean exit.
@@ -201,9 +227,61 @@ class BinLog:
         discards the read-ahead buffer), and merging this scan with `replay()` into one pass is
         faster still (2.3x on construction) but restructures the crash-recovery path, which is not
         a change to make in passing -- it is recorded as available, not taken."""
-        valid = len(_MAGIC)
+        self._repair_error = None  # a refusal must never quote an older round's OSError
+        valid = self._scan_valid()
+        if valid >= os.path.getsize(self.path):
+            return True
+        sidecar = owner_lock_path(self.path)
+        if not os.path.exists(sidecar):  # no goal holder has ever existed on this lake
+            self._truncate_if_torn()
+            return True
+        rounds = _REPAIR_TRIES if tries is None else tries
+        deadline = time.monotonic() + _REPAIR_BUDGET_S  # wall clock: the bound that is TRUE
+        ino = os.stat(self.path).st_ino
+        key = _owner_key(sidecar)
+        for i in range(rounds):
+            with _HELD_MUTEX:
+                mine = key in _HELD
+            if mine:  # THIS process holds the slot: repair as before
+                self._truncate_if_torn()
+                return True
+            try:
+                fh = lock_one(sidecar)
+            except OSError as exc:  # fail closed: treat like "held elsewhere"
+                fh = None
+                self._repair_error = repr(exc)
+            if fh is not None:
+                try:
+                    self._truncate_if_torn()  # the decision scan is taken UNDER the lock
+                finally:
+                    _unlock_close(fh)
+                return True
+            last = i + 1 >= rounds or time.monotonic() >= deadline
+            if not last:
+                time.sleep(_REPAIR_WAIT_S)
+            valid, ino, clean = self._peek_from(valid, ino)  # reads only the NEW bytes
+            # clean: the transient mid-write frame completed. One full verify scan, since the
+            # resumed offset is frame-aligned only while the inode is unchanged.
+            if clean and self._tail_is_clean():
+                return True
+            if last:
+                break
+        return False
+
+    def _peek_from(self, valid, ino):
+        # incremental peek: scan from the last frame-aligned offset, not from the magic. A replaced
+        # (inode) or shrunk file restarts from the magic. Returns (valid, ino, clean).
+        st = os.stat(self.path)
+        if st.st_ino != ino or st.st_size < valid:
+            valid = len(_MAGIC)
+        valid = self._scan_valid(valid)
+        return valid, st.st_ino, valid >= os.path.getsize(self.path)
+
+    def _scan_valid(self, start=None):
+        # the scan loop, moved verbatim; start = a frame-aligned offset to resume from
+        valid = len(_MAGIC) if start is None else start
         with open(self.path, "rb") as f:
-            f.seek(len(_MAGIC))
+            f.seek(valid)
             while True:
                 head = f.read(_LEN.size)
                 if len(head) < _LEN.size:
@@ -213,10 +291,30 @@ class BinLog:
                     n == 0 or len(f.read(n)) < n
                 ):  # zero-length or torn payload -> stop (both undecodable)
                     break
-                valid += _LEN.size + n  # == f.tell(); see the docstring for why it is not f.tell()
+                valid += _LEN.size + n  # == f.tell(); see _repair_torn_tail for why not f.tell()
+        return valid
+
+    def _tail_is_clean(self):
+        return self._scan_valid() >= os.path.getsize(self.path)
+
+    def _truncate_if_torn(self):
+        # fresh scan, then cut to it
+        valid = self._scan_valid()
         if valid < os.path.getsize(self.path):
             with open(self.path, "r+b") as f:
                 f.truncate(valid)
+
+    def _ensure_repaired(self):
+        # one attempt, no wait, never latched
+        if not self._repair_torn_tail(tries=1):
+            why = f" ({self._repair_error})" if self._repair_error else ""
+            raise BinLogRepairDeferred(
+                f"{self.path}: torn tail while the goal-slot holder is alive or unprovable{why}; "
+                "write refused, reads serve the valid prefix"
+            )
+        self._deferred = False
+        self._repair_error = None
+        self._load_state()
 
     def append(self, payload):
         """Durably append one raw-binary record (skipped if dedup and byte-identical to a stored one).
@@ -242,6 +340,8 @@ class BinLog:
         # threads can both miss the same payload in `_seen` and write it twice, which is exactly
         # the duplicate `dedup` exists to prevent.
         with self._lock:
+            if self._deferred:
+                self._ensure_repaired()
             if self.dedup and payload in self._seen:
                 return False
             was_current = not self.stale()  # see _restamp(): a write never blesses a stale copy
@@ -331,6 +431,8 @@ class BinLog:
         # function of lake SIZE, so quote the derivation, not the number -- it grows as the brain
         # learns, which is the direction that makes losing the cache worse over time, not better.
         with self._lock:
+            if self._deferred:
+                self._ensure_repaired()
             was_current = not self.stale()  # see _restamp(): a write never blesses a stale copy
             with open(self.path, "ab") as f:
                 for payload in payloads:
@@ -482,6 +584,11 @@ class BinLog:
             )
         # a private name per call: a fixed name lets a concurrent rewrite publish its bytes under
         # another's inode
+        with self._lock:
+            # NARROWS ONLY: healing here does not make the caller's survivors current; a lost update
+            # by any rewrite stays out of scope (the design's item 3), as for a healthy instance
+            if self._deferred:
+                self._ensure_repaired()
         fd, tmp = tempfile.mkstemp(
             dir=os.path.dirname(self.path) or ".",
             prefix=os.path.basename(self.path) + ".",
@@ -540,6 +647,27 @@ def lock_one(path):
     return fh
 
 
+# distinct-from: growth/learning_progress.py -- that folds goal frames; this names the slot sidecar and its registry key
+# ---- the torn-tail repair guard: constants, exception, the two shared name rules ---------------
+_REPAIR_TRIES = 100  # round cap; the wall-clock budget below is the bound that holds
+_REPAIR_BUDGET_S = 1.0  # waiting budget, under home._LOG_LOCK, only when torn AND held
+_REPAIR_WAIT_S = 0.01
+
+
+class BinLogRepairDeferred(OSError):
+    pass  # a write was refused: torn tail while a goal-slot holder may be mid-write
+
+
+def owner_lock_path(lake_path):
+    # the one name rule for the sidecar (Brain and the repair both use it)
+    return lake_path + ".owner.lock"
+
+
+def _owner_key(path):
+    # the one registry-key rule (acquire_owner and the repair's in-process check)
+    return os.path.normcase(os.path.realpath(path))
+
+
 # ---- the cross-process goal-stream writer slot: one OS byte lock per lake, shared in-process --
 # distinct-from: learn_daemon.py -- the daemon takes its two locks directly; this registry sits ON
 # lock_one (refcount, tokens, size-0 check) and is the only caller that needs in-process sharing.
@@ -581,7 +709,7 @@ def acquire_owner(path):
 
     Two acquirers in one process share ONE OS handle (refcounted; an OS byte lock conflicts
     between two handles of one process), each with its own token. Never raises for a lock reason."""
-    key = os.path.normcase(os.path.realpath(path))
+    key = _owner_key(path)
     with _HELD_MUTEX:
         entry = _HELD.get(key)
         if entry is None:

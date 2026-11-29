@@ -1229,6 +1229,8 @@ class Brain:
         self._lake_recall = None  # T057: the durable recall's lake half, built on first miss
         self._episode_window = []  # T057: recent lake-derived episodes (restore + own appends)
         self._episode_writes_skipped = 0  # R1 M1: F3 writes refused, no session
+        self._episode_write_faults = 0  # N6: durable episode writes that RAISED
+        self._episode_write_fault_last = None  # N6: "ExcType: message" of the last one
         self._evc_cost = 0.0
         self._evc_value = 0.0
         self._episode_retained = 0.0
@@ -2510,8 +2512,24 @@ class Brain:
                                 else 64
                             )
                             del self._episode_window[:-cap]
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        # N6: counted, never silent. Not re-raised: a wake tick must not die on
+                        # a lake write (e.g. BinLogRepairDeferred while another owner holds the
+                        # home). The failed episode never entered _episode_window above.
+                        self._episode_write_faults += 1
+                        self._episode_write_fault_last = f"{type(exc).__name__}: {exc}"[:200]
+                        if self._episode_write_faults == 1:  # first only: can repeat per tick
+                            import sys
+
+                            print(
+                                (
+                                    "[brain] durable episode write failed; later faults are counted"
+                                    f' in state()["episode_write_faults"]: {type(exc).__name__}: {exc}'
+                                )
+                                .encode("ascii", "backslashreplace")
+                                .decode("ascii"),
+                                file=sys.stderr,
+                            )
 
     def propose_improvements(self, budget=6):
         """The brain autonomously PROPOSES candidate self-improvements via the OPEN-ENDED, three-factor-
@@ -4283,6 +4301,8 @@ class Brain:
             "prototype_faults": self._prototype_faults,
             "evc_cost": self._evc_cost,  # C1 b4: LEARNED cost-of-control (dopamine-gated, replaces fixed 0.1)
             "evc_value": self._evc_value,  # C1 b4: LEARNED value-of-control
+            "episode_write_faults": self._episode_write_faults,  # N6: durable writes that raised
+            "episode_write_fault_last": self._episode_write_fault_last,  # N6: last fault text
             "episode_writes_skipped": self._episode_writes_skipped,  # R1 M1: persist-brain episodes not saved because the R2 boot gave no session
             "episode_retained": self._episode_retained,  # C1 b4: durable-episode recall fraction (systems consolidation, no forgetting)
             "dominant_drive": self._dominant_drive,  # W8: the currently most-unmet homeostatic drive (interoceptive)
@@ -5795,7 +5815,9 @@ class Brain:
                 staged = self._r2_fresh_learner(live)
                 self._g9_store = self._g9_build_store()  # BEFORE the scan and the staged replay
                 # coupling, one site: the lock file is named from the path the store ACTUALLY opened
-                self._g9_lock_path = self._g9_store._bin.path + ".owner.lock"
+                from snn_data_lake.substrate.binlog import owner_lock_path
+
+                self._g9_lock_path = owner_lock_path(self._g9_store._bin.path)
                 events, refusals, session, receipt = scan_learner_events(
                     tuple(KIND_SPECS),
                     strict=True,
