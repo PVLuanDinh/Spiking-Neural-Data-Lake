@@ -192,3 +192,10 @@ recording seed `1_000_003 + brain seed`, and a named width refusal). Measured fi
 and `snap.cognition.reservoir_fingerprint` changed value (a different recording seed draws a different pool), and
 `state.reservoir_width_refusals` / `snap.cognition.reservoir_width_refusals` were added (`0`). No other view key moved and no
 non-view field moved. The bare-engine pins, host, python and torch are equal, and verdicts H0a-H0e are equal.
+
+**Third re-capture, 2026-11-30, re-anchor only** (on `9133d11c`, the merge of origin/main `64fe17cb` into the D14 branch).
+origin/main added `sensorimotor.allen_drift` and retired `ophys_layout` (P4c, 2026-11-15). The census totals did not
+move (354 / 84), but the derived delta counts only ADDED modules (+1) and not the deletion. So the anchored census reds by
+the guard's own design ("a deleted module ... reds the comparison"). Measured first on all 21 arms: NO view key moved,
+no non-view field moved, and the bare-engine pins, host/python/torch and verdicts H0a-H0e are equal. The capture's
+`base_commit` moves to the merge commit; nothing else in the capture changed but wall-clock fields.
