@@ -98,17 +98,36 @@ REFUSED_PREFIX = f"{PROTOTYPES_STATE.removesuffix('.json')}.refused."
 RESERVOIR_STATE = "reservoir_pool.json"
 #: names of the reservoir records `_flush_reservoir` keeps before overwriting a refused one
 RESERVOIR_REFUSED_PREFIX = f"{RESERVOIR_STATE.removesuffix('.json')}.refused."
-RESERVOIR_SCHEMA = "d14.reservoir.v1"
+RESERVOIR_SCHEMA = "d14.reservoir.v2"  # v2: the recording seed is offset (RESERVOIR_SEED_BASE)
 _RESERVOIR_STATE_KEYS = {"ticks", "count", "boundary", "fired", "kernel_hex", "fingerprint"}
+#: Ported from claude/d14-build (its PREREG A1.5): the reservoir's recording seed is the brain
+#: seed offset into [RESERVOIR_SEED_BASE, RESERVOIR_SEED_BASE + RESERVOIR_SEED_MAX], a range above
+#: every seed constant in src (tests/test_reservoir_default_tick.py enumerates them), so the brain's
+#: pool never shares the dev fixtures' or a mechanism check's draws (P8 item 4 overlap).
+RESERVOIR_SEED_BASE = 1_000_003
+RESERVOIR_SEED_MAX = 999_999  # a brain seed outside [0, RESERVOIR_SEED_MAX] is refused
+
+
+def reservoir_recording_seed(brain_seed):
+    """`RESERVOIR_SEED_BASE + brain_seed`; ValueError("REFUSED: ...") for a non-int brain seed or
+    one outside [0, RESERVOIR_SEED_MAX]."""
+    if isinstance(brain_seed, bool) or not isinstance(brain_seed, int):
+        raise ValueError(f"REFUSED: the brain seed must be an int, got {brain_seed!r}")
+    if not 0 <= brain_seed <= RESERVOIR_SEED_MAX:
+        raise ValueError(
+            f"REFUSED: the brain seed {brain_seed} is outside [0, {RESERVOIR_SEED_MAX}]"
+        )
+    return RESERVOIR_SEED_BASE + brain_seed
 
 
 def make_reservoir(seed):
     """The brain's one liquid reservoir pool (P4d, D14): Part D's tuned g1 LSM through the one pool
-    factory the posed-problem readers use, form "carried", window 0, recording seed = `seed`."""
+    factory the posed-problem readers use, form "carried", window 0, recording seed
+    `reservoir_recording_seed(seed)`."""
     from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
     from snn_data_lake.reservoir.recurrent_pool import make_pool
 
-    return make_pool("lsm", PD_POOL_CONFIG, seed, "carried", window=0)
+    return make_pool("lsm", PD_POOL_CONFIG, reservoir_recording_seed(seed), "carried", window=0)
 
 
 def _reservoir_binding(pool, seed):
@@ -118,6 +137,7 @@ def _reservoir_binding(pool, seed):
     return {
         "schema": RESERVOIR_SCHEMA,
         "seed": seed,
+        "recording_seed": reservoir_recording_seed(seed),
         "config_crc": crc_json(pool.config),
         "params_crc": pool.params_fingerprint(),
         "input_crc": _crc_arrays({"w_in": pool.w_in}),
