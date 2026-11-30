@@ -159,3 +159,30 @@ key is not this rule; it is a G3 red.
 Unmoved: every other view key, every non-view field, the bare-engine pins, host, python, torch; verdicts H0a-H0e equal.
 
 **Capture:** 2026-10-25, `tests/test_g3_t0_baseline.py::capture()` on the tree at `8e662a6b` (int3, the `.pyd` rebuilt from that tree's Rust source), torch 2.11.0+cu128, `resource:timing` held by claude-engine-1024 (~4 min, 21 brains at ~11 s each). Checked against the 2026-10-23 file before committing: every non-view field equal (`grown_units`, fingerprints, trajectory crc, placement, tier: the per-arm table above stands), bare-engine pins equal, host/python/torch equal; the view moved only in the four schema keys and the three module-census keys (`snap.derived.coverage_*`), which the test reads against its derived census delta, never as drift.
+
+## Amendment 2026-11-29: re-capture for D14's schema-only change
+
+**Why.** D14 (README deciding path step 1) builds the brain's liquid reservoir and drives it on every wake percept. Its
+output is consumed by nothing yet, so it should move no behavioural key, but it adds telemetry keys, and
+`tests/test_grower.py::test_brain_five_arm_matches_t0` treats any view-key change as drift.
+
+**Measured before re-capturing** (all 21 arms, on the D14 tree at `599a34d5`, with `PYTHONPATH` pinned to that tree): the
+drift is exactly ten added keys on every arm, and no other view key moved. No non-view field moved (`grown_units`,
+`growth_fingerprint`, the trajectory crc, `placement`, the perception tier). The bare-engine pins, host, python and torch
+are equal, and verdicts H0a-H0e are equal.
+
+| key | before | after | kind |
+|---|---|---|---|
+| `state.reservoir_ticks` / `snap.cognition.reservoir_ticks` | absent | the arm's wake-percept count (146-147) | added counter |
+| `state.reservoir_fingerprint` / `snap.cognition.reservoir_fingerprint` | absent | crc32 of the pool's continuation | added reading |
+| `state.reservoir_refusals` / `snap.cognition.reservoir_refusals` | absent | `0` | added counter |
+| `state.reservoir_flush_failed` / `snap.cognition.reservoir_flush_failed` | absent | `0` | added counter |
+| `state.reservoir_restore` / `snap.cognition.reservoir_restore` | absent | `not persisted: fresh pool` | added restore note |
+| `snap.derived.coverage_total` / `_exempt` | 349 / 79 | 354 / 84 | module census (`gates.reservoir_rebuild_gate` plus the modules registered since the last capture), read against the derived census delta |
+| `snap.t`, `wall_s` | wall clock | wall clock | excluded by the guard |
+
+**Rule applied:** the 2026-10-25 amendment's schema-only re-capture rule, unchanged. A re-capture that moves any behavioural
+key is not this rule; it is a G3 red. That no behavioural key moved is also the measured statement that the reservoir does
+not perturb the brain it ticks inside. That is expected while nothing reads its output; it is not a result about the reservoir.
+
+**Capture:** 2026-11-29, `tests/test_g3_t0_baseline.py::capture()` on `599a34d5` (the D14 branch, local; a later fixup rebase changed that hash and added one census `Excluded` row, no brain code), torch 2.11.0+cu128.
