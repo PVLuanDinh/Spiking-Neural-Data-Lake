@@ -186,3 +186,9 @@ key is not this rule; it is a G3 red. That no behavioural key moved is also the 
 not perturb the brain it ticks inside. That is expected while nothing reads its output; it is not a result about the reservoir.
 
 **Capture:** 2026-11-29, `tests/test_g3_t0_baseline.py::capture()` on `599a34d5` (the D14 branch, local; a later fixup rebase changed that hash and added one census `Excluded` row, no brain code), torch 2.11.0+cu128.
+
+**Second re-capture, 2026-11-29, same rule** (on `382e43b8`, the D14 branch after the two ports from `claude/d14-build`:
+recording seed `1_000_003 + brain seed`, and a named width refusal). Measured first on all 21 arms: `state.reservoir_fingerprint`
+and `snap.cognition.reservoir_fingerprint` changed value (a different recording seed draws a different pool), and
+`state.reservoir_width_refusals` / `snap.cognition.reservoir_width_refusals` were added (`0`). No other view key moved and no
+non-view field moved. The bare-engine pins, host, python and torch are equal, and verdicts H0a-H0e are equal.
