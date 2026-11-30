@@ -220,14 +220,18 @@ GRANDFATHERED: frozenset[str] = frozenset(
 # owing (integrator ruling, D-73): a commit subject saying "freeze" is not a freeze. g5-readout-variants was
 # frozen before the landing, shown by execution (a dated read in its own text); Parts A-D ran
 # 2026-10-07, but its Part E (drift-surviving relational readout) was added as a DRAFT on 2026-10-27, so the file as a whole is not grandfathered and Part E owes the section when it freezes.
+# RENEWAL 2026-11-30 (ARC7 close, owner word "renew"): all four lapsed (g3/g5 on 2026-11-05, aii/p4b on 2026-11-15) and
+# were red unseen because per-part unit 1 never ran S1; the ARC7 closing battery (runner a1057002cd6e) found them. Reason:
+# none of the four rows has frozen or run since, and each section needs measured numbers from a run that has not
+# happened, so writing it now would invent them. Renewed to 2026-12-31; previous dates kept in the comments.
 OWES_AT_FREEZE: Mapping[str, str] = {
-    _EV + "g3-growth-loop.md": "2026-11-05",
-    _EV + "g5-readout-variants.md": "2026-11-05",
+    _EV + "g3-growth-loop.md": "2026-12-31",  # was 2026-11-05
+    _EV + "g5-readout-variants.md": "2026-12-31",  # was 2026-11-05
     # ARC 6 (integrator, 2026-11-01): two DRAFT pre-registrations stacked unfrozen; each HAS a Sample size (P1) section that
     # lacks one required field (aii: measured SD; p4b: target), owed at freeze (panel lens B #7783 MINOR-1).
     # 2026-11-15 = two weeks, one ARC 7 build window; renewal only by a dated integrator commit with the reason (D-74).
-    _EV + "aii-stack-repair-prereg-DRAFT.md": "2026-11-15",
-    _EV + "p4b-learner-persistence-DRAFT.md": "2026-11-15",
+    _EV + "aii-stack-repair-prereg-DRAFT.md": "2026-12-31",  # was 2026-11-15
+    _EV + "p4b-learner-persistence-DRAFT.md": "2026-12-31",  # was 2026-11-15
 }
 # Matched by R1 or R2, but say of themselves they are not a pre-registration. Reasons:
 NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
@@ -249,6 +253,9 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # G9 design input: its own status line says "Nothing in this file is a pre-registration" (the G9 pre-registration
         # is g9-campaign-prereg-DRAFT.md); ARC 6 integrator, 2026-11-01
         _EV + "g9-campaign-design-input-DRAFT.md",
+        # D9 STRUCTURAL null record (ARC7): names its out-of-tree PREREG but registers no run, 0 ticks; its own text says it
+        # is not a pre-registration. Found R-NO-SECTION by the ARC7 closing battery (S1, 2026-11-30), unseen by unit 1.
+        _EV + "d9-copy-init-structural-null.md",
     }
 )
 

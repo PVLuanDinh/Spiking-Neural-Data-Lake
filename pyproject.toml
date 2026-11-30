@@ -292,7 +292,7 @@ snn-fetch-corpus = "snn_data_lake.sensorimotor.web_ingest:cli"  # firewalled web
 snn-nengo-launch = "snn_data_lake.infra.nengo_bridge:launch"  # [nengo] extra: run the whole brain LIVE under nengo.Simulator (per-tick trace; NengoLoihi-deployable, observation-only)
 
 [project.urls]
-Homepage = "https://github.com/Aighluvsekks/Spiking-Neural-Data-Lake"
+Homepage = "https://github.com/PVLuanDinh/Spiking-Neural-Data-Lake"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/snn_data_lake"]
