@@ -31,3 +31,8 @@ src/snn_data_lake/brainstem/serial_arm.py text eol=lf
 src/snn_data_lake/brainstem/so101_arm.py text eol=lf
 src/snn_data_lake/brainstem/arm_config.py text eol=lf
 src/snn_data_lake/brainstem/interpreter.py text eol=lf
+
+# The D0 Allen frozen code is FINGERPRINTED: sensorimotor/allen_drift.py pins the sha256 of each record's stored LF blob, so a
+# CRLF checkout (core.autocrlf=true on Windows) refused the record ("rangefile.py sha256 e26f40f08027 != pinned
+# cb00d4cbe6c0") and tests/test_allen_drift.py failed on every fresh Windows checkout of main. `-text` keeps the bytes verbatim.
+tools/d0_allen/frozen-code/** -text
