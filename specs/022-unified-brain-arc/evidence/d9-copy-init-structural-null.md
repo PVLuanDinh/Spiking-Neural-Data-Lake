@@ -5,6 +5,10 @@ the argument). No D9 source or test was ever written; this file is the record of
 `gates/null_scale_gate.py` (P8 amendment item 4: a structural null is deleted without a re-test, and the record states
 the argument, which owes its own check).
 
+This file is a null record, not a pre-registration: it registers no run, and no data ever ran (PREREG A6.4: 0 ticks), so
+it owes no Sample size (P1) section. It is listed in `sample_size_gate.NOT_PREREGISTRATIONS` (ARC7 closing battery,
+2026-11-30, which found it red R-NO-SECTION; unit 1 never ran that gate).
+
 ## The argument
 D-379 fixed the copy gain as c = v_th / A_q with A_q taken over ALL buffer rows (residual-selected rows refused as a
 move toward output preservation, D-362(c)). That gain is IDEMPOTENT: a copy u1 = c0 * u of a source u has

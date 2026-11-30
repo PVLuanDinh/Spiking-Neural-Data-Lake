@@ -246,6 +246,9 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # G9 design input: its own status line says "Nothing in this file is a pre-registration" (the G9 pre-registration
         # is g9-campaign-prereg-DRAFT.md); ARC 6 integrator, 2026-11-01
         _EV + "g9-campaign-design-input-DRAFT.md",
+        # D9 STRUCTURAL null record (ARC7): names its out-of-tree PREREG but registers no run, 0 ticks; its own text says it
+        # is not a pre-registration. Found R-NO-SECTION by the ARC7 closing battery (S1, 2026-11-30), unseen by unit 1.
+        _EV + "d9-copy-init-structural-null.md",
     }
 )
 
