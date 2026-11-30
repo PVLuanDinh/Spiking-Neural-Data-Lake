@@ -376,3 +376,50 @@ self-check that reds on a constructed input (REGIONS + `run_selfchecks` + `dorma
   `python -m` the calling tool is still `__main__` and `ophys_ingest.source_hashes` still hashes that file; nothing in
   the read path or the log format changed. Historical text naming the old paths (sections 9, 10) is unchanged.
   §2.3's freeze bullet (line 192) was re-worded in place, path only; the original text is at 928f117f. Reason: citation_guard STRICT scope covers §2.3 (its heading matches `reproduc`), so the old path would red the gate.
+
+## 12. DEV checks, 2026-11-15 (final project M3; revision 1 = commit of dev_checks, logged in tools/d_r0_dev_log.jsonl)
+
+DEV-CONTROL MET 2026-11-15
+- mov_vs_mov per DEV mouse: M2 D -0.0005 -> 0.00045, M3 -0.0384, M10 0.0006, M11 -0.0214; bar 0.05 each (cap 0.10).
+
+DEV-AGREEMENT NOT MET 2026-11-15
+- PDG: MET. ceil 0.984, rho 0.985, mad 0.0030 (self_mad 0.0031), n 1684 neuron-sessions.
+- MOV: NOT MET on the ceiling clause only: ceil 0.863 < 0.9. rho 0.867 >= max(0.9 x ceil, 0.8) = 0.8 and
+  mad 0.030 <= min(2 x self_mad, 0.05) both hold; n 1684. Our MOV estimator agrees with the authors' RDI as well as it
+  agrees with itself (rho 0.867 vs ceil 0.863; mad 0.030 vs self_mad 0.030): the stochastic part is the authors'
+  8-of-T x 10 subsampling, which section 2.4 fixes. Per section 2.4 the HELD-OUT read is not run unless the owner rules.
+- Full numbers: tools/d_r0_dev_checks.json.
+
+## 13. Amendment 2026-11-15 (owner in chat: "Yes to the components rule"): the agreement rule
+
+Before any HELD-OUT byte is read, `author_agreement_verdict`'s role in section 2.4 is replaced, for BOTH the DEV and
+the HELD-OUT conjunct, by the components rule: the relative clauses (rho >= max(0.9 x ceil, 0.8), median |ours -
+theirs| <= min(2 x self_mad, 0.05), n >= 200 neuron-sessions) must hold for CC_ws, CC_bs AND RDI, per stimulus.
+The absolute `ceil >= 0.9` clause is dropped.
+
+Why (evidence, not the DEV outcome): `research/representational-drift/agreement_rule_sim.py` (commit b71f4049), a
+synthetic test with a known answer and five planted bugs. At the DEV noise level (ceil 0.869) correct code passed the
+registered rule 0/6, the RDI-only relative rule 6/6 and the components rule 6/6; only the components rule caught the
+15-of-30 subsampling bug (0/6 pass vs 6/6). Disclosed limit: none of the three rules reliably catches same-half
+pairing or a missing rectification.
+
+Disclosure: this rule was chosen AFTER the DEV agreement reading (section 12) was seen. The registered clause is
+reported NOT MET (MOV ceil 0.863) in every write-up. DEV under the components rule (revision 2, eb4e63b4): MOV CC_ws
+rho 0.984 (ceil 0.985), CC_bs 0.976 (0.979), RDI 0.867 (0.863); PDG all >= 0.985; all MET.
+
+DEV-AGREEMENT MET 2026-11-15
+
+FROZEN-SHA 2026-11-15 3ccfe9f87e49ee1f70481aa33a546d5fd0d99897
+
+
+## Move note, 2026-11-15 (P4c; history above is unchanged)
+
+The scripts named above moved into the governed package: the Allen pipeline into
+`src/snn_data_lake/sensorimotor/allen_drift.py` (the frozen code kept byte-exact as sha256-checked records in
+`tools/d0_allen/frozen-code/*.py.txt`; the module self-check proves its copies AST-identical to them), and the
+agreement-rule simulation and the E-PC engine study into `src/snn_data_lake/instruments/drift_studies.py`
+(`rule-sim`, `engine-pc`). No result was re-read or re-run for the move.
+
+- Correction, same day: `drift_studies.py` was folded away before landing (native_ratchet: one fewer numpy
+  importer). The agreement-rule simulation now lives in `instruments/d_r0_part_a.py` (`rule-sim`), the E-PC
+  engine study in `instruments/representational_drift.py` (`engine-pc`).

@@ -407,10 +407,10 @@ REGIONS = {
         "nl_interface",
         # specs/022 OG1 (T118) Stage 0: pinned DANDI 001603 organoid NWB -> npz behind five refusal gates (licence, bytes, index, time units, exact depositor raster); offline, never the lake
         "organoid_ingest",
+        # final project 2026-11-15: Allen D0 Part A (frozen extraction + held-out analysis), moved from tools/ (P4c); offline, never a tick
+        "allen_drift",
         # specs/022 D-R0: the Marks & Goard two-photon .mat reader (organoid_ingest's gates, an append-only dev log, a clean-tree refusal); offline, never the lake
         "ophys_ingest",
-        # specs/022 D-R0: the deposit's structure dump (names, shapes, dtypes, never values) via ophys_ingest; moved from tools/ 2026-11-04 (P4c)
-        "ophys_layout",
         # torch-trained tiers with a zero-dep serve/integration path (import cleanly without torch)
         "pc_cortex_serve",
         "population_encoding",
