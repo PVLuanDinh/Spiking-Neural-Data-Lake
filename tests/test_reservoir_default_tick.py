@@ -88,6 +88,42 @@ def test_a_bad_percept_is_counted_and_changes_nothing(brain, bad):
     assert after["reservoir_refusals"] == before["reservoir_refusals"] + 1
     assert after["reservoir_ticks"] == before["reservoir_ticks"]
     assert after["reservoir_fingerprint"] == before["reservoir_fingerprint"]
+    wrong_width = bad.shape != (64,)
+    assert after["reservoir_width_refusals"] == before["reservoir_width_refusals"] + wrong_width
+    if wrong_width:
+        assert after["reservoir_width_refused"] == [9]
+
+
+def test_a_wrong_width_wake_percept_is_refused_by_name_on_the_tick(brain):
+    """The width refusal on the real wake path: the arm loop hands over a 65-wide percept."""
+    before = brain.state()
+    orig = brain.brain.tick
+
+    def wide(*a, **k):
+        res = dict(orig(*a, **k))
+        if res.get("unit") is not None:
+            res["percept"] = list(res["percept"]) + [0.5]
+        return res
+
+    brain.brain.tick = wide
+    try:
+        assert _force(brain, 0.25, 3).count("awake") == 3
+    finally:
+        brain.brain.tick = orig
+    after = brain.state()
+    assert after["reservoir_width_refusals"] == before["reservoir_width_refusals"] + 3
+    assert after["reservoir_width_refused"] == [65]
+    assert after["reservoir_ticks"] == before["reservoir_ticks"]
+    assert after["reservoir_fingerprint"] == before["reservoir_fingerprint"]
+
+
+def test_an_encoder_of_another_width_refuses_construction(monkeypatch):
+    from snn_data_lake.engine import brain as B
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    monkeypatch.setattr(rp, "w_in", lambda seed, n=rp.N: rp.np.zeros((n, 63)))
+    with pytest.raises(ValueError, match="REFUSED: reservoir encoder width 63"):
+        B.make_reservoir(0)
 
 
 # ---- the recording seed (ported from claude/d14-build, its PREREG A1.5) --------------------------

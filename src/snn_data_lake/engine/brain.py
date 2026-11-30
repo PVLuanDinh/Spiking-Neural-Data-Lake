@@ -125,9 +125,12 @@ def make_reservoir(seed):
     factory the posed-problem readers use, form "carried", window 0, recording seed
     `reservoir_recording_seed(seed)`."""
     from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
-    from snn_data_lake.reservoir.recurrent_pool import make_pool
+    from snn_data_lake.reservoir.recurrent_pool import N_IN, make_pool
 
-    return make_pool("lsm", PD_POOL_CONFIG, reservoir_recording_seed(seed), "carried", window=0)
+    pool = make_pool("lsm", PD_POOL_CONFIG, reservoir_recording_seed(seed), "carried", window=0)
+    if pool.w_in.shape[1] != N_IN:  # the wake percept is fed as-is: the encoder must be N_IN wide
+        raise ValueError(f"REFUSED: reservoir encoder width {pool.w_in.shape[1]}, not {N_IN}")
+    return pool
 
 
 def _reservoir_binding(pool, seed):
@@ -788,6 +791,8 @@ class Brain:
         self.reservoir = make_reservoir(self._seed)
         self._reservoir_ticks = 0  # wake percepts the pool took, carried across restarts
         self._reservoir_refusals = 0  # wake percepts refused (wrong shape, non-finite, raised)
+        self._reservoir_width_refusals = 0  # of those, refused for a width other than N_IN
+        self._reservoir_width_refused = None  # the last refused percept shape, or None
         self._reservoir_flush_failed = 0
         self._reservoir_restore_note = self._restore_reservoir()
         # cached where the pool changes, so state() (read off the tick thread by telemetry) never
@@ -2787,13 +2792,21 @@ class Brain:
     def _drive_reservoir(self, percept):
         """One wake percept into the liquid reservoir. The pool's own encoder refuses a wrong
         width but casts a NaN into garbage drive (measured), so the percept is checked here first.
-        Every refusal is counted at `state()["reservoir_refusals"]`, never swallowed silently."""
+        Every refusal is counted at `state()["reservoir_refusals"]`, never swallowed silently; a
+        percept whose width is not N_IN (64) is also named there, at `reservoir_width_refusals` and
+        `reservoir_width_refused` (the last refused shape). No projection or pad is applied."""
         import numpy as np
+
+        from snn_data_lake.reservoir.recurrent_pool import N_IN
 
         try:
             x = np.asarray(percept, dtype=np.float64)
-            if x.shape != (self.reservoir.w_in.shape[1],) or not np.all(np.isfinite(x)):
-                raise ValueError(f"REFUSED: reservoir percept {x.shape}, non-finite or wrong width")
+            if x.shape != (N_IN,):
+                self._reservoir_width_refusals += 1
+                self._reservoir_width_refused = list(x.shape)
+                raise ValueError(f"REFUSED: reservoir percept width {x.shape}, not ({N_IN},)")
+            if not np.all(np.isfinite(x)):
+                raise ValueError("REFUSED: reservoir percept holds a non-finite value")
             self.reservoir.percept(x)
             self._reservoir_ticks += 1
             self._reservoir_fp = self.reservoir.fingerprint()
@@ -4419,6 +4432,8 @@ class Brain:
             # the crc32 of its whole continuation state (recurrent_pool.KernelLsmPool.fingerprint)
             "reservoir_ticks": self._reservoir_ticks,
             "reservoir_refusals": self._reservoir_refusals,
+            "reservoir_width_refusals": self._reservoir_width_refusals,
+            "reservoir_width_refused": self._reservoir_width_refused,
             "reservoir_fingerprint": self._reservoir_fp,
             "reservoir_restore": self._reservoir_restore_note,  # None = restored from the lake
             "reservoir_flush_failed": self._reservoir_flush_failed,
