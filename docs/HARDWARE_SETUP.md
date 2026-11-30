@@ -105,7 +105,7 @@ void loop(){
 
 ## 4. Software (PC side)
 ```powershell
-git clone https://github.com/Aighluvsekks/Spiking-Neural-Data-Lake.git
+git clone https://github.com/PVLuanDinh/Spiking-Neural-Data-Lake.git
 cd Spiking-Neural-Data-Lake
 pip install -e ".[arm]"                            # package + pyserial for the live path
 python -m snn_data_lake.infra.demo                       # sanity: must print the loop (Python 3.11+)
