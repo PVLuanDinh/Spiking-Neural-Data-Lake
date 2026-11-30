@@ -808,3 +808,67 @@ moves them keeps those entries with the functions.
 `growth/h01_ingest.py:894` (`_pearson`). These are P2 findings for the integrator; nothing is changed here.
 
 Nothing is built by this correction.
+
+### Owner decision and unpark, 2026-11-15
+
+Owner in chat, choosing among the sample-size options laid out to them: "A" = keep the design as D-11 #3 left it
+(pilot seeds 0-7 measure SD_1/SD_2; n0 by power .8 for 0.10; looks every 8; O'Brien-Fleming-type spending;
+non-binding futility; cap = n0 x simulated inflation, seeds from 22000 on, > 1000 back to the owner; MC FPR past 40).
+D1 is unparked (D-28 lifted by the owner's choice). The driver this file's 2.1 item 5 names was built 2026-11-15
+(FCC / GLM 5.3 under the owner's "Use FCC for all processes, you orchestrate only"; reviewed and integrated by the
+orchestrator): `readout_staleness.py` `stage0` runs the four arms plus the in-brain reds R2 (shadow off / LEAK), R7
+(OTHER_STREAM), R8 (ULP) and the PLANTED positive control on seed 0; `pilot` runs seeds 0-7.
+
+### Stage 0 run 1 (2026-11-15): BLIND by construction of three reds, repaired before any pilot seed
+
+Run 1 (`tools/d1_stage0_run1_BLIND.json`) read R2_SHADOW_OFF MET, R7 MET, R2_LEAK / R8_ULP / PLANTED NOT MET, verdict
+BLIND. An orchestrator diagnostic on seed 0 found the cause in the reds, not the instrument: every one of the 20 refit
+rows has gate "open" in all arms (a closed-gate refit never occurs at 800 ticks), so (a) PLANTED, written to fire at
+the first CLOSED-gate refit, never planted; (b) LEAK copied the model beta into a batch beta that already equals it;
+(c) ULP raised on every refit (torch.nextafter given a Python float). The instrument itself reads staleness: OJA
+GAP +0.094 (369 Oja steps), RAND +0.008, FROZEN 0.0 exactly.
+
+**Amendment A0h (positive control, written before any pilot seed).** Section 2.6's positive control plants R1's
+rotation at the FIRST refit row whatever its gate (the text's "first closed-gate refit" assumed a gate that closes,
+which this stream never does). LEAK writes the previous refit's beta into `_batch_beta`; ULP uses a tensor bound.
+Stage 0 is re-run in full; the pilot runs only on a Stage 0 that reads OK.
+
+### Stage 0 run 2 (2026-11-15, after A0h): OK
+
+`tools/d1_stage0.json`: R2_SHADOW_OFF, R2_LEAK, R7_OTHER_STREAM, R8_ULP and the PLANTED positive control all MET
+(planted mean gap_all +0.0150 vs FROZEN 0.0; the plant lands in one refit of 20, so the mean is small but the
+direction is the required one). Seed 0, real arms (window GAP): FROZEN 0.0, FROZEN_B 0.0 (A/A identical), OJA
++0.0944, RAND +0.0083; identical to run 1 (deterministic). Faults 0. The pilot (seeds 0-7) may run.
+
+### Pilot (seeds 0-7, 2026-11-15) and A1 as computed (tools/d1_pilot.json, tools/d1_A1.json)
+
+Pilot: 0 A/A failures, 0 exclusions. d1 per seed .094 .000 .061 .028 .014 .114 .019 .047 (mean .047, SD_1 .0403);
+d2 mean -0.211, SD_2 .178. Never pooled into a test.
+A1 (`design_a1`, FCC-built, orchestrator-verified; n0 checked by hand): n0 = 3; looks every 8 -> one look; cap 8;
+seeds 22000-22007; power at cap 1.00; P2 power at cap 0.42; futility inert. **Simulation guard NOT MET as written:**
+planted-null FPR 0.0516 > .05 at 10,000 draws (MC SE .0022; a single-look paired t is exactly .05 analytically under
+the simulated normal null). Section 2.5: "If either fails, the design is re-derived before data" -- no confirmatory
+seed runs until the owner rules on the re-derivation.
+
+### Amendment A1b, 2026-11-15 (owner in chat: "Rerun"), written before the re-run and before any confirmatory seed
+
+The 10,000-draw guard read the planted-null FPR 0.0516 (MC SE 0.0022). Re-derivation: the guard is re-run with the
+SAME design (n0 3, one look at 8, `seq_boundaries((8,), 0.05)`), seed 20261115, at **100,000 draws**. It is MET iff
+the planted-null FPR <= .05 + 2 x its Monte-Carlo SE (sqrt(.05 x .95 / 100000) = .00069, so <= .0514) AND power at
+the cap >= .80. Disclosed: this criterion was chosen after the 10k reading was seen; it only allows for simulation
+noise around the exact analytical .05 of a single-look paired t, and it is fixed here before the 100k number exists.
+If it fails, D1 stops at the pilot. Output: tools/d1_A1b.json.
+
+### Confirmatory result, 2026-11-15 (seeds 22000-22007, one look at n = 8 per A1/A1b; tools/d1_confirm.json)
+
+- Checks: 0 A/A failures, 0 exclusions.
+- **P1: NOT MET at a powered stop.** d1 per seed -.019 +.117 -.056 -.008 .000 -.006 .000 +.072 (mean +.0125, SD .055);
+  paired one-sided t 0.643 < bound 1.8946 (`look_reading`, exact sign-flip FPR .0625); mde at n = 8 = 0.054 <= 0.10.
+- **P2: NOT READ** (fixed sequence: P2 only after P1).
+- Licensed (section 2.7, verbatim): "at this scale, a stale readout does not carry L1b's Oja cost by 0.10 or more".
+  L1b's M-1 cause statement is contradicted at this scale (2-38 units, 800 ticks, mu = 0.05 ungated, this stream).
+- Descriptive, deciding nothing: ACC_OJA - ACC_FROZEN mean -0.384 (the Oja cost replicates, larger than L1b's -0.196);
+  with the reader re-solved the cost remains (d2 = ACC_SH diff + 0.10, t -4.28), so it lives in the moved rows
+  themselves, not in a stale reader. S1 GAP_RAND - GAP_FROZEN mean -0.0035. The pilot's d1 (mean .047) did not
+  replicate; the pilot was never pooled.
+- Refused, as section 2.7 says in every branch: "Oja helps the brain"; reading P2 descriptively as a verdict.
