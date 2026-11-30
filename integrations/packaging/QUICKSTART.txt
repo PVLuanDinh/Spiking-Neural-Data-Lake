@@ -65,7 +65,7 @@ SAFETY NOTES
   never reachable from another machine.
 
 SOURCE, DOCS, ISSUES
-  https://github.com/Aighluvsekks/Spiking-Neural-Data-Lake
+  https://github.com/PVLuanDinh/Spiking-Neural-Data-Lake
 
 LICENSE
   MIT (see LICENSE in this archive)
