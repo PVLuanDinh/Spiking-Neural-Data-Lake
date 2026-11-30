@@ -61,7 +61,7 @@ from collections import Counter
 import torch
 
 from snn_data_lake.brainstem.arm_config import CONTACT
-from snn_data_lake.growth.ng_snn import NGSNN, refit_holdout
+from snn_data_lake.growth.ng_snn import NGSNN, REFIT_MIN_HOLDOUT, refit_holdout
 from snn_data_lake.infra.device import crossover, decisions, select
 from snn_data_lake.sensorimotor.multimodal_encoder import encode_multimodal
 
@@ -664,7 +664,7 @@ class NeurogenesisSelfImprove:
         # a prediction needs at least two categories to tell apart, and at least as many
         # training rows as there are categories to tell them apart WITH
         n_cat = len(set(self._buf_y))
-        if holdout < 3 or n_cat < 2 or (n - holdout) < n_cat:
+        if holdout < REFIT_MIN_HOLDOUT or n_cat < 2 or (n - holdout) < n_cat:
             return
         x = torch.tensor(self._buf_x, dtype=torch.float32)
         y = torch.tensor(self._buf_y, dtype=torch.long)
@@ -674,7 +674,7 @@ class NeurogenesisSelfImprove:
         from snn_data_lake.growth.ng_snn import marginal_holdout
 
         tr_list, va_list = marginal_holdout(self._buf_y, holdout)
-        if len(va_list) < 3 or len(tr_list) < n_cat:
+        if len(va_list) < REFIT_MIN_HOLDOUT or len(tr_list) < n_cat:
             return
         x_tr, y_tr = x[tr_list], y[tr_list]
         x_te, y_te = x[va_list], y[va_list]

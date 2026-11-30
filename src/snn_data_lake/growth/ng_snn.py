@@ -152,14 +152,21 @@ def refit_holdout(n):
     return min(60, n // 3)
 
 
+# The refit floor, named once (GAP4 step 3a enforcer condition 7): a refit needs at least this many
+# held-out rows. The engine's `_refit`, the readout-staleness instrument and EPISODE_FIRST_BOUNDARY
+# all read this one constant.
+REFIT_MIN_HOLDOUT = 3
+
+
 # GAP4 step 3a: the episode boundary grid of the standing family's pause rule (r11 section 3.3a
 # item 8).
-# The first boundary: the smallest buffered-row count n at which refit_holdout(n) reaches 3, the
-# early-return floor of the engine's refit (9 // 3 = 3; 8 // 3 = 2). It is also the smallest
+# The first boundary: the smallest buffered-row count n at which refit_holdout(n) reaches
+# REFIT_MIN_HOLDOUT, the early-return floor of the engine's refit (9 // 3 = 3; 8 // 3 = 2, so 9).
+# Derived at import from the named floor, so it cannot drift from it. It is also the smallest
 # buffer_cap at which a refit can pass that floor, so it is the lower edge of the domain.
 # That is a necessary condition only: the refit also needs two categories and
 # n - holdout >= n_cat.
-EPISODE_FIRST_BOUNDARY = 9
+EPISODE_FIRST_BOUNDARY = next(_n for _n in range(1, 1000) if refit_holdout(_n) >= REFIT_MIN_HOLDOUT)
 # distinct-from: neurogenesis_engine.py -- hydrates the buffer; this only places boundaries
 
 

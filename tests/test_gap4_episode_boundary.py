@@ -93,3 +93,42 @@ def test_the_step_is_refit_holdout_itself(monkeypatch):
     # 16 + 7 = 23 (hand-computed). An inlined copy of min(60, n // 3) would not follow the stub.
     monkeypatch.setattr(ng_snn, "refit_holdout", lambda n: 7)
     assert _grid(100, 3) == [9, 16, 23]
+
+
+def test_the_first_boundary_brackets_the_named_refit_floor():
+    # refit_holdout(9) = 3 and refit_holdout(8) = 2 (hand-computed), so with the floor at 3 the
+    # first boundary is the smallest n that reaches it.
+    floor = ng_snn.REFIT_MIN_HOLDOUT
+    first = ng_snn.EPISODE_FIRST_BOUNDARY
+    assert floor == 3
+    assert ng_snn.refit_holdout(first) >= floor > ng_snn.refit_holdout(first - 1)
+    assert first == 9
+
+
+def test_the_engine_and_the_staleness_instrument_read_the_one_floor():
+    import inspect
+
+    from snn_data_lake.growth import neurogenesis_engine
+    from snn_data_lake.instruments import readout_staleness
+
+    assert neurogenesis_engine.REFIT_MIN_HOLDOUT is ng_snn.REFIT_MIN_HOLDOUT
+    refit = neurogenesis_engine.NeurogenesisSelfImprove._refit
+    assert "REFIT_MIN_HOLDOUT" in inspect.getsource(refit)
+    assert "holdout < 3" not in inspect.getsource(readout_staleness)
+
+
+def test_no_refit_floor_comparison_is_a_bare_literal_again():
+    import inspect
+    import re
+
+    from snn_data_lake.growth import neurogenesis_engine
+    from snn_data_lake.instruments import readout_staleness
+
+    bare = re.compile(r"<\s*3\b")
+    refit_src = inspect.getsource(neurogenesis_engine.NeurogenesisSelfImprove._refit)
+    stale_src = inspect.getsource(readout_staleness)
+    assert not bare.search(refit_src)
+    assert not bare.search(stale_src)
+    # _refit: two comparisons. Module: one import plus two comparisons.
+    assert refit_src.count("REFIT_MIN_HOLDOUT") == 2
+    assert stale_src.count("REFIT_MIN_HOLDOUT") == 3

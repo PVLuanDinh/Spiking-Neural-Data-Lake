@@ -155,7 +155,7 @@ def instrument_engine(engine, as_input=None, split_fn=None, shadow=True):
     orig = engine._refit
 
     def _inputs():
-        from snn_data_lake.growth.ng_snn import refit_holdout
+        from snn_data_lake.growth.ng_snn import REFIT_MIN_HOLDOUT, refit_holdout
 
         global_split = split_fn
         if global_split is None:
@@ -170,10 +170,10 @@ def instrument_engine(engine, as_input=None, split_fn=None, shadow=True):
         n = len(engine._buf_x)
         holdout = refit_holdout(n)
         n_cat = len(set(engine._buf_y))
-        if holdout < 3 or n_cat < 2 or (n - holdout) < n_cat:
+        if holdout < REFIT_MIN_HOLDOUT or n_cat < 2 or (n - holdout) < n_cat:
             return None
         tr, va = global_split(engine._buf_y, holdout)
-        if len(va) < 3 or len(tr) < n_cat:
+        if len(va) < REFIT_MIN_HOLDOUT or len(tr) < n_cat:
             return None
         X, Y = np.asarray(engine._buf_x, dtype=np.float32), np.asarray(engine._buf_y, dtype=int)
         return conv(X[tr]), Y[tr], conv(X[va]), Y[va]
