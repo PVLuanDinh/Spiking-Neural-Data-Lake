@@ -96,6 +96,9 @@ CIRCADIAN_REFUSED_PREFIX = f"{CIRCADIAN_STATE.removesuffix('.json')}.refused."
 REFUSED_PREFIX = f"{PROTOTYPES_STATE.removesuffix('.json')}.refused."
 #: D14: the named sub-record (under _T_STATE) carrying the liquid reservoir's whole continuation
 RESERVOIR_STATE = "reservoir_pool.json"
+#: CI-IN (T128): the fixed input projection's record (reservoir/input_projection.record()), written
+#: only by a brain built with one; a default brain neither writes nor needs it.
+PROJECTION_STATE = "ci_in_projection.json"
 #: names of the reservoir records `_flush_reservoir` keeps before overwriting a refused one
 RESERVOIR_REFUSED_PREFIX = f"{RESERVOIR_STATE.removesuffix('.json')}.refused."
 RESERVOIR_SCHEMA = "d14.reservoir.v2"  # v2: the recording seed is offset (RESERVOIR_SEED_BASE)
@@ -805,6 +808,7 @@ class Brain:
         self._reservoir_width_refused = None  # the last refused percept shape, or None
         self._reservoir_flush_failed = 0
         self._reservoir_restore_note = self._restore_reservoir()
+        self._restore_projection()  # CI-IN: before the first tick; raises on a conflicting projection
         # cached where the pool changes, so state() (read off the tick thread by telemetry) never
         # computes it mid-tick -- fingerprint() refuses while a delay ring holds a bundle
         self._reservoir_fp = self.reservoir.fingerprint()
@@ -5661,6 +5665,29 @@ class Brain:
             self._reservoir_carried = rec
             return f"refused: fresh pool ({e})"
 
+    def _restore_projection(self):
+        """CI-IN (T128, P4b): a persisted brain adopts the lake's projection record when it was
+        built without one (a restart rebuilds the byte-identical map), and REFUSES construction
+        when it was handed a different one (a brain never silently switches the map in front of
+        its own reservoir). An unreadable record raises too: the projection is not optional state
+        a fresh default may replace. A non-persist brain never reads the lake."""
+        if not self._persist:
+            return
+        from snn_data_lake.reservoir.input_projection import InputProjection
+        from snn_data_lake.substrate.home import load_state
+
+        rec = load_state(PROJECTION_STATE, default=None)
+        if rec is None:
+            return
+        stored = InputProjection.from_record(rec)
+        if self._input_projection is None:
+            self._input_projection = stored
+        elif self._input_projection.record() != stored.record():
+            raise ValueError(
+                "REFUSED: this lake's brain was built with a different input projection "
+                f"(stored sha256 {stored.record()['p_sha256'][:12]})"
+            )
+
     def _flush_reservoir(self):
         """Write the reservoir's carrier (`reservoir_carrier`) to the ONE lake: in the night's
         persist block and at close(), like the clock. A carried refused record is kept first; a
@@ -5680,7 +5707,10 @@ class Brain:
                 self._reservoir_restore_note = f"{self._reservoir_restore_note}; kept: {[name]}"
                 self._reservoir_carried = None
             rec = reservoir_carrier(self.reservoir, self._seed, self._reservoir_ticks)
-            return bool(save_state(RESERVOIR_STATE, rec))
+            ok = bool(save_state(RESERVOIR_STATE, rec))
+            if self._input_projection is not None:  # CI-IN: the map in front of the pool
+                ok = bool(save_state(PROJECTION_STATE, self._input_projection.record())) and ok
+            return ok
         except Exception:
             self._reservoir_flush_failed += 1
             return False
