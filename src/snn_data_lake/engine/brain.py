@@ -403,6 +403,7 @@ class Brain:
         # four band gains are meaningless on a 700-channel frame), and the fixed projection that maps
         # the frame down to the reservoir's N_IN. All default to today's brain.
         self._input_projection = input_projection
+        self._grower_target = None  # CI-IN: the harness's class label for this recording, or None
         self.route_consumption = True
         self._route_pending = None
         self._lake_path = lake_path  # API parity; LiveBrain owns its WM lake
@@ -2724,7 +2725,8 @@ class Brain:
         # otherwise read as "the brain perceives nothing" forever.
         if self.neuro is not None and res.get("unit") is not None:
             try:
-                self.grower.observe(res["percept"], int(res["unit"]))
+                target = self._grower_target  # CI-IN (D-442): the class label, else the unit
+                self.grower.observe(res["percept"], int(res["unit"]) if target is None else target)
             except Exception:
                 self._neuro_feed_refusals += 1
         if res.get("unit") is not None:  # D14: the same percept drives the liquid reservoir
@@ -5664,6 +5666,23 @@ class Brain:
         except Exception as e:
             self._reservoir_carried = rec
             return f"refused: fresh pool ({e})"
+
+    def set_class_target(self, label):
+        """CI-IN (D-442): on the dedicated CI1 brain the grower is the classifier, so the harness
+        names the current recording's class and the grower learns it as its target. `unit` (the
+        learner's prototype id) is untouched; only the grower's target argument changes."""
+        label = int(label)
+        if label < 0:
+            raise ValueError(f"REFUSED: a class label is a non-negative int (got {label})")
+        self._grower_target = label
+
+    def break_chain(self):
+        """CI-IN (R-IN-K1, K3): at every recording start, reset the grower's transition chain and
+        clear the class label, so neither the last percept nor the last label crosses into the
+        next recording."""
+        if self.neuro is not None:
+            self.neuro.break_chain()
+        self._grower_target = None
 
     def _restore_projection(self):
         """CI-IN (T128, P4b): a persisted brain adopts the lake's projection record when it was
