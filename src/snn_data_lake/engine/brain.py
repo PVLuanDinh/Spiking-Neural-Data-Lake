@@ -390,8 +390,16 @@ class Brain:
         device="cuda",
         self_history_path=None,
         persist=None,
+        percept_source=None,
+        learner_dim=None,
+        attention=True,
+        input_projection=None,
     ):
         self._seed = int(seed)
+        # CI-IN (T128): a dedicated brain's raw frame source, its learner width, attention off (the
+        # four band gains are meaningless on a 700-channel frame), and the fixed projection that maps
+        # the frame down to the reservoir's N_IN. All default to today's brain.
+        self._input_projection = input_projection
         self.route_consumption = True
         self._route_pending = None
         self._lake_path = lake_path  # API parity; LiveBrain owns its WM lake
@@ -445,7 +453,9 @@ class Brain:
             empowerment=True,
             agency_monitor=True,
             dopamine=True,
-            attention=True,
+            attention=attention,
+            percept_source=percept_source,
+            learner_dim=learner_dim,
             # salience_novelty is deliberately NOT passed, and this comment is the measurement that
             # settles why. Enabling it (v4.78 probe) does make the signal real: `arm._novelty` and
             # `spikes.midbrain` go from ONE distinct value over 60 ticks to 32 each. But a neuter-A/B
@@ -2800,6 +2810,8 @@ class Brain:
         from snn_data_lake.reservoir.recurrent_pool import N_IN
 
         try:
+            if self._input_projection is not None:  # CI-IN: raw frame -> N_IN (refuses a bad frame)
+                percept = self._input_projection.apply(percept)
             x = np.asarray(percept, dtype=np.float64)
             if x.shape != (N_IN,):
                 self._reservoir_width_refusals += 1
@@ -6673,7 +6685,8 @@ def make_brain(**kwargs):
     guard (gates/replication_guard.py) can enforce that no second brain stack is stood up.
 
     Pass-through to ``Brain.__init__`` (seed, lake_path, day_period, refit_every, device,
-    self_history_path, persist). Returns a fresh Brain -- "one brain" means one canonical CLASS +
+    self_history_path, persist, and the CI-IN four: percept_source, learner_dim, attention,
+    input_projection). Returns a fresh Brain -- "one brain" means one canonical CLASS +
     one construction path, not a process-wide singleton (the daemon, a chat session, and a test each
     legitimately own their own instance).
 
