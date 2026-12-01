@@ -563,6 +563,19 @@ class NeurogenesisSelfImprove:
         self.observed += 1
         return cat
 
+    def break_chain(self):
+        """CI-IN K1 (D-442 item 2): forget the previous percept at a recording boundary, so the next
+        `observe` buffers no (last percept of the old recording -> first category of the new) pair.
+        Without it a class-incremental task boundary pairs a past-class percept with a current label
+        (rehearsal by construction). Clears the live chain only: the buffer, the counters and the
+        model are untouched. Called by the CI1 harness at every recording start; CI0's scope reset
+        reuses it (one reset, P2).
+        distinct-from: the refused-write reset in `observe` above, which clears `_prev` and the
+        pending prediction but keeps `_prev_cat` (a write gap is not a recording boundary)."""
+        self._prev = None
+        self._pending_prediction = None
+        self._prev_cat = None
+
     def restore_transitions(self, events, *, n_units=None, current_session=None):
         """CONSTRUCTION ONLY (2.10): refill the transition buffer from the `percept` events of the
         ONE shared read pass. Touches `_buf_x`, `_buf_y`, `_categories` and nothing the live
