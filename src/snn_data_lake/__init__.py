@@ -533,6 +533,8 @@ REGIONS = {
         "recurrent_pool",
         # specs/022 T045: learnable OU bootstrap through the SAME plasticity path (FR-033)
         "spontaneous_activity",
+        # CI-IN (D-741): the fixed raw-frame -> reservoir-input projection; built only with a percept source
+        "input_projection",
     ],
     "readout": [
         # PROMOTED 2026-08-11 (#10 lane 4b): function-preserving Net2Net growth + freeze; the specs/007 T022 origin copy

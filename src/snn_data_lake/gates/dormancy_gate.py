@@ -128,6 +128,14 @@ _S6_PANEL_CORRECTION = (
 # key = module basename (unique across REGIONS per brain_atlas); value = (disposition, reason[, expiry]).
 # expiry (optional) = a specs/022 tasks.md row id; ticked with the module unreachable -> "expired", asserted.
 EXEMPT = {
+    "input_projection": (
+        "wire",
+        "CI-IN commit 2 (D-741; PREREG-CI-IN-PROJ r5): the fixed raw-frame -> reservoir-input projection, "
+        "self-checked, with no caller yet. RETIRE CONDITION: the CI-IN percept-source commit wires it into "
+        "Brain._drive_reservoir on a brain built with a raw percept source (the default brain never builds "
+        "one); if that commit does not land, the module is DELETED. A call site proves a caller, not a charge.",
+        "T128",
+    ),
     "feed_readout": (
         "wire",
         "G3 reservoir/direct/random first-spike segment plumbing and paired-U rule; "

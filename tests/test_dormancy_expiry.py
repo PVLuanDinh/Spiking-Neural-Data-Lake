@@ -15,7 +15,9 @@ T117A_DONE = "- [X] T117a [G3] bind the reservoir join into the live grower\n"
 def _tasks(monkeypatch, tmp_path, text):
     """A tasks.md holding exactly `text`, read through conclusion_protocol.TASKS_MD."""
     tasks = tmp_path / "tasks.md"
-    tasks.write_text(text, encoding="utf-8")
+    # T128 (CI-IN, input_projection's expiry) stays OPEN in every synthetic file, so these tests
+    # keep probing feed_readout's key alone.
+    tasks.write_text(text + "- [ ] T128 [CI-IN] the raw-frame input projection\n", encoding="utf-8")
     monkeypatch.setattr(cp, "TASKS_MD", tasks)
 
 
@@ -92,14 +94,20 @@ def test_a_tasks_md_that_is_not_utf8_fails_closed(monkeypatch, tmp_path):
     tasks = tmp_path / "tasks.md"
     tasks.write_bytes(b"- [X] T117a \xff\xfe\n")
     monkeypatch.setattr(cp, "TASKS_MD", tasks)
-    (row,) = dg.coverage()["expired"]
-    assert row.startswith("feed_readout (expiry T117a: tasks.md unreadable:")
+    _assert_every_expiry_row_fails_closed()
 
 
 def test_an_unreadable_tasks_md_fails_closed(monkeypatch, tmp_path):
     monkeypatch.setattr(cp, "TASKS_MD", tmp_path / "absent" / "tasks.md")
-    (row,) = dg.coverage()["expired"]
-    assert row.startswith("feed_readout (expiry T117a: tasks.md unreadable:")
+    _assert_every_expiry_row_fails_closed()
+
+
+def _assert_every_expiry_row_fails_closed():
+    # every expiry-bearing row fails closed; since T128 (CI-IN) there are two
+    rows = sorted(dg.coverage()["expired"])
+    assert [r.split(" ")[0] for r in rows] == ["feed_readout", "input_projection"]
+    assert rows[0].startswith("feed_readout (expiry T117a: tasks.md unreadable:")
+    assert rows[1].startswith("input_projection (expiry T128: tasks.md unreadable:")
 
 
 def test_the_self_check_plants_in_its_own_table_only():
