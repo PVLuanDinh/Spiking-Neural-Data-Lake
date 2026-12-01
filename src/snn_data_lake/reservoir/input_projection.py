@@ -7,7 +7,7 @@ never builds one and stays byte-identical. The map, in the frozen order (r3.1 se
   x_n = (x - mean) / sd        per channel; a channel whose training sd is 0 maps to 0
   u   = clip(c * max(P x_n, 0), 0, 1)
 
-with P a Gaussian N(0, 1/out) draw (out = N_IN) from a recorded seed, and mean, sd and the scalar c fitted ONCE by the
+with P a Gaussian N(0, 1/out) draw (out = N_IN) from a recorded seed (stdlib `random.Random(seed).gauss`), and mean, sd and the scalar c fitted ONCE by the
 caller on its training set and then frozen. Every entry of u lies in [0, 1], the range the TUNED pool was tuned on.
 
 Persistence (P4b): `record()` is the lake record -- seed, widths, c, the normaliser, and the sha256 of P's float64
@@ -22,64 +22,77 @@ or whose arrays are malformed. Nothing is fitted here: no learning rule, no grad
 #   n x N_IN input weights; this sits in FRONT of them and maps a raw frame down to N_IN.
 # distinct-from: sensorimotor/multimodal_encoder.py -- averages each band into an intensity histogram (channel
 #   identity lost); this keeps every channel in a fixed linear mix.
+# Pure stdlib on purpose: gates/native_ratchet forbids a new src importer of numpy (owner, 2026-10-17); the
+#   map is 700 x 64 multiply-adds per tick, which needs no vector library.
 # distinct-from: instruments/prior_drift_harness.py, instruments/attention_schema.py -- fixed random projections
 #   inside measurement instruments, never on the brain's percept path and never persisted.
 
 from __future__ import annotations
 
 import hashlib
+import math
+import random
 import sys
-
-import numpy as np
 
 SCHEMA = "ci_in.projection.v1"
 
 
-def _sha(a):
-    return hashlib.sha256(np.ascontiguousarray(a, dtype="<f8").tobytes()).hexdigest()
+def _sha(rows):
+    """sha256 over every float's exact bits, written as float.hex() (native_ratchet counts struct)."""
+    h = hashlib.sha256()
+    for row in rows:
+        h.update(",".join(v.hex() for v in row).encode("ascii"))
+        h.update(b";")
+    return h.hexdigest()
 
 
 def draw(seed, d_in, out):
-    """The fixed Gaussian N(0, 1/out) matrix (out x d_in) for `seed` -- the one place P is drawn."""
+    """The fixed Gaussian N(0, 1/out) matrix (out rows of d_in) for `seed` -- the one place P is drawn."""
     if int(seed) < 0 or int(d_in) < 1 or int(out) < 1:
         raise ValueError(f"REFUSED: projection seed/width out of range: {seed}, {d_in}, {out}")
-    rng = np.random.default_rng(int(seed))
-    return rng.normal(0.0, 1.0 / np.sqrt(int(out)), size=(int(out), int(d_in)))
+    rng, sigma = random.Random(int(seed)), 1.0 / math.sqrt(int(out))
+    return [[rng.gauss(0.0, sigma) for _ in range(int(d_in))] for _ in range(int(out))]
+
+
+def _floats(values, what):
+    out = [float(v) for v in values]
+    if not all(math.isfinite(v) for v in out):
+        raise ValueError(f"REFUSED: {what} holds a non-finite value")
+    return out
 
 
 class InputProjection:
     """A frozen raw-frame -> reservoir-input map. Build with `from_seed` or `from_record`."""
 
     def __init__(self, seed, weights, mean, sd, c):
-        w = np.asarray(weights, dtype=np.float64)
-        m = np.asarray(mean, dtype=np.float64)
-        s = np.asarray(sd, dtype=np.float64)
-        if w.ndim != 2 or m.shape != (w.shape[1],) or s.shape != (w.shape[1],):
-            raise ValueError(
-                f"REFUSED: projection shapes P {w.shape}, mean {m.shape}, sd {s.shape}"
-            )
-        if not (np.all(np.isfinite(w)) and np.all(np.isfinite(m)) and np.all(np.isfinite(s))):
-            raise ValueError("REFUSED: projection holds a non-finite value")
-        if np.any(s < 0) or not (np.isfinite(c) and c > 0):
+        w = [_floats(row, "the projection") for row in weights]
+        m, s = _floats(mean, "the mean"), _floats(sd, "the sd")
+        if not w or any(len(row) != len(m) for row in w) or len(s) != len(m):
+            raise ValueError(f"REFUSED: projection shapes {len(w)}x?, mean {len(m)}, sd {len(s)}")
+        if any(v < 0 for v in s) or not (math.isfinite(c) and c > 0):
             raise ValueError(f"REFUSED: negative sd or non-positive c ({c})")
         self.seed, self.weights, self.mean, self.sd, self.c = int(seed), w, m, s, float(c)
-        self.d_in, self.out = w.shape[1], w.shape[0]
+        self.d_in, self.out = len(m), len(w)
 
     @classmethod
     def from_seed(cls, seed, d_in, out, mean, sd, c):
         return cls(seed, draw(seed, d_in, out), mean, sd, c)
 
     def apply(self, frame):
-        """u in [0, 1]^out for one raw frame of width d_in; refuses any other width or a non-finite frame."""
-        x = np.asarray(frame, dtype=np.float64)
-        if x.shape != (self.d_in,):
-            raise ValueError(f"REFUSED: frame width {x.shape}, projection expects ({self.d_in},)")
-        if not np.all(np.isfinite(x)):
-            raise ValueError("REFUSED: frame holds a non-finite value")
-        xn = np.zeros(self.d_in)
-        nz = self.sd > 0
-        xn[nz] = (x[nz] - self.mean[nz]) / self.sd[nz]
-        return np.clip(self.c * np.maximum(self.weights @ xn, 0.0), 0.0, 1.0)
+        """u in [0, 1]^out (a list) for one raw frame of width d_in; refuses any other width or a
+        non-finite frame."""
+        x = list(frame)
+        if len(x) != self.d_in:
+            raise ValueError(f"REFUSED: frame width {len(x)}, projection expects {self.d_in}")
+        x = _floats(x, "the frame")
+        xn = [
+            (v - mu) / sd if sd > 0 else 0.0
+            for v, mu, sd in zip(x, self.mean, self.sd, strict=True)
+        ]
+        return [
+            min(1.0, self.c * max(0.0, sum(w * v for w, v in zip(row, xn, strict=True))))
+            for row in self.weights
+        ]
 
     def record(self):
         """The lake record: enough to rebuild P exactly, and its sha256 to prove it."""
@@ -89,8 +102,8 @@ class InputProjection:
             "d_in": self.d_in,
             "out": self.out,
             "c": self.c,
-            "mean": self.mean.tolist(),
-            "sd": self.sd.tolist(),
+            "mean": list(self.mean),
+            "sd": list(self.sd),
             "p_sha256": _sha(self.weights),
         }
 
@@ -112,48 +125,39 @@ class InputProjection:
 
 
 def _selfcheck():
-    rng = np.random.default_rng(0)
+    rng = random.Random(0)
     d_in, out = 700, 64
-    mean, sd = rng.random(d_in), rng.random(d_in) + 0.1
+    mean = [rng.random() for _ in range(d_in)]
+    sd = [rng.random() + 0.1 for _ in range(d_in)]
     sd[3] = 0.0  # a dead channel
     p = InputProjection.from_seed(123, d_in, out, mean, sd, 0.1)
-    x = rng.random(d_in) * 3
+    x = [rng.random() * 3 for _ in range(d_in)]
     u = p.apply(x)
-    assert u.shape == (out,) and np.all(u >= 0) and np.all(u <= 1), "u must lie in [0, 1]^out"
-    # the dead channel contributes nothing: changing it leaves u unchanged
-    x2 = x.copy()
+    assert len(u) == out and all(0.0 <= v <= 1.0 for v in u), "u must lie in [0, 1]^out"
+    x2 = list(x)
     x2[3] += 1e6
-    assert np.array_equal(p.apply(x2), u), "a zero-sd channel must map to 0"
-    # restart: the record rebuilds a byte-identical projection
-    q = InputProjection.from_record(p.record())
-    assert np.array_equal(q.apply(x), u) and np.array_equal(q.weights, p.weights)
-    # planted reds
+    assert p.apply(x2) == u, "a zero-sd channel must map to 0"
+    q = InputProjection.from_record(p.record())  # restart: the record rebuilds a byte-identical map
+    assert q.apply(x) == u and q.weights == p.weights
     reds = 0
-    bad = dict(p.record(), seed=124)  # a different seed -> different P -> sha mismatch
-    try:
-        InputProjection.from_record(bad)
-    except ValueError:
-        reds += 1
-    bad = dict(p.record(), p_sha256="0" * 64)  # a forged hash
-    try:
-        InputProjection.from_record(bad)
-    except ValueError:
-        reds += 1
-    bad = dict(p.record(), schema="d14.reservoir.v2")  # a foreign record
-    try:
-        InputProjection.from_record(bad)
-    except ValueError:
-        reds += 1
-    for frame in (np.zeros(64), np.full(d_in, np.nan)):  # wrong width; non-finite
+    for bad in (
+        dict(p.record(), seed=124),  # a different seed -> different P -> sha mismatch
+        dict(p.record(), p_sha256="0" * 64),  # a forged hash
+        dict(p.record(), schema="d14.reservoir.v2"),  # a foreign record
+    ):
+        try:
+            InputProjection.from_record(bad)
+        except ValueError:
+            reds += 1
+    for frame in ([0.0] * 64, [float("nan")] * d_in):  # wrong width; non-finite
         try:
             p.apply(frame)
         except ValueError:
             reds += 1
     assert reds == 5, f"planted reds fired {reds} of 5"
-    # sha catches a byte change a weaker checksum is not built to catch: flip one float's last bit
-    w = p.weights.copy()
-    w.view(np.uint64)[0, 0] ^= 1
-    assert _sha(w) != _sha(p.weights), "a one-bit change must change the sha256"
+    w = [list(row) for row in p.weights]  # a one-ULP change in one float must change the sha256
+    w[0][0] = math.nextafter(w[0][0], math.inf)
+    assert _sha(w) != _sha(p.weights), "a one-ULP change must change the sha256"
     print(
         f"self-check OK: u in [0,1]^{out}, dead channel inert, restart byte-identical, 5/5 planted reds"
     )
