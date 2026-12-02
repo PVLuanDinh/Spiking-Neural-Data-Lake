@@ -720,13 +720,6 @@ EXEMPT = {
         "a tick -- the policy_manifest disposition. RETIRES when a tick faculty reads the "
         "register, which nothing should: a claim is about the brain, not an input to it",
     ),
-    "native_ratchet": (
-        "permanent",
-        "plan section 10 R0.3: the C/C++ -> Rust migration meter -- distinct src/ importers per "
-        "C/C++-backed library, per package and as a union, may only fall. A CI/run_selfchecks "
-        "instrument, never on a tick -- the policy_manifest / capability_bar disposition. RETIRES "
-        "with the migration (every count at zero and the libraries gone), never by a tick reading it",
-    ),
     "sample_size_gate": (
         "permanent",
         "POLICIES P1 amendment: every pre-registration carries its Sample size (P1) section (planted-missing "
@@ -737,7 +730,7 @@ EXEMPT = {
         "permanent",
         "POLICIES P5b: every native Rust module cites a pre-registration recording all six criteria with "
         "their numbers (planted-missing red, closed GRANDFATHERED table). A CI/run_selfchecks instrument, "
-        "never on a tick -- the native_ratchet / policy_manifest disposition. RETIRES only with P5b "
+        "never on a tick -- the policy_manifest disposition. RETIRES only with P5b "
         "itself (the PROVISIONAL marker already retired), never by a tick reading it",
     ),
     "native_build": (

@@ -279,7 +279,6 @@ REGIONS = {
         # plan section 10 R0.2: the Rust half of P3 (export / module / learning-verb liveness) dormancy_gate and method_dormancy_gate call
         "native_dormancy",
         # plan section 10 R0.3: the C/C++ -> Rust migration meter (src importers per library / package may only fall)
-        "native_ratchet",
         # THE five approval-gated brainstem files, one definition + a SECURITY.md agreement check
         "safety_envelope",
         # P1 amendment: every pre-registration carries its Sample size (P1) section; closed grandfather list; bare == assert

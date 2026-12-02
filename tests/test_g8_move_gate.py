@@ -239,7 +239,10 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # the merge of origin/main 64fe17cb).
     # 2026-12-01/CI-IN (T128): reservoir.input_projection was a REGIONS row (342), then RETIRED
     # by P2 when ENC replaced the projection (RESULT-CI-IN-PROJ-1202): 342 - 1 = 341.
-    assert len(S._MOVED) == 341 and "claustrum" not in S._MOVED
+    # 2026-12-02: the merge of claude/g1c-new-build adds four REGIONS-only instrument rows (pool_ir,
+    # ci_in_readout, g1c_sequential, g1c_records) and the owner retires gates.native_ratchet:
+    # 341 + 4 - 1 = 344 (measured by import).
+    assert len(S._MOVED) == 344 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
