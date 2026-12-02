@@ -28,6 +28,13 @@ SINGLE_DELAY = 5  # ticks = frame lag 5 at T_in 1
 TAPS = (1, 2, 3, 4, 5)  # ticks = frame lags 1..5
 SUB_WEIGHT = 0.854  # x threshold: ONE delivery per frame at T_in 1 = what v25's 8 deliveries of 0.15 summed to
 #: case -> (delays in ticks, bank-B self edges, driven, impulse kind, weight x threshold)
+GRADIENT_CLAIM = {
+    "build_control": (
+        "NOT_A_RULE",
+        "Builds a fixed feed-forward delay-line harness (weights set once from the case); nothing is "
+        "learned, no weight changes after construction.",
+    ),
+}
 CASES = {
     1: ((SINGLE_DELAY,), False, False, "bernoulli", 1.0),
     2: (TAPS, False, False, "bernoulli", 1.0),
