@@ -96,9 +96,9 @@ CIRCADIAN_REFUSED_PREFIX = f"{CIRCADIAN_STATE.removesuffix('.json')}.refused."
 REFUSED_PREFIX = f"{PROTOTYPES_STATE.removesuffix('.json')}.refused."
 #: D14: the named sub-record (under _T_STATE) carrying the liquid reservoir's whole continuation
 RESERVOIR_STATE = "reservoir_pool.json"
-#: CI-IN (T128): the fixed input projection's record (reservoir/input_projection.record()), written
+#: CI-IN (T128): the input map's record (sensorimotor/eprop_shd.EncoderInput.record()), written
 #: only by a brain built with one; a default brain neither writes nor needs it.
-PROJECTION_STATE = "ci_in_projection.json"
+INPUT_MAP_STATE = "ci_in_input_map.json"
 #: names of the reservoir records `_flush_reservoir` keeps before overwriting a refused one
 RESERVOIR_REFUSED_PREFIX = f"{RESERVOIR_STATE.removesuffix('.json')}.refused."
 RESERVOIR_SCHEMA = "d14.reservoir.v2"  # v2: the recording seed is offset (RESERVOIR_SEED_BASE)
@@ -396,13 +396,14 @@ class Brain:
         percept_source=None,
         learner_dim=None,
         attention=True,
-        input_projection=None,
+        input_map=None,
     ):
         self._seed = int(seed)
         # CI-IN (T128): a dedicated brain's raw frame source, its learner width, attention off (the
-        # four band gains are meaningless on a 700-channel frame), and the fixed projection that maps
-        # the frame down to the reservoir's N_IN. All default to today's brain.
-        self._input_projection = input_projection
+        # four band gains are meaningless on a 700-channel frame), and the input map (the frozen e-prop
+        # encoder that replaced the fixed projection, RESULT-CI-IN-PROJ-1202) that maps the frame down
+        # to the reservoir's N_IN. All default to today's brain.
+        self._input_map = input_map
         self._grower_target = None  # CI-IN: the harness's class label for this recording, or None
         self.route_consumption = True
         self._route_pending = None
@@ -809,7 +810,7 @@ class Brain:
         self._reservoir_width_refused = None  # the last refused percept shape, or None
         self._reservoir_flush_failed = 0
         self._reservoir_restore_note = self._restore_reservoir()
-        self._restore_projection()  # CI-IN: before the first tick; raises on a conflicting projection
+        self._restore_input_map()  # CI-IN: before the first tick; raises on a conflicting map
         # cached where the pool changes, so state() (read off the tick thread by telemetry) never
         # computes it mid-tick -- fingerprint() refuses while a delay ring holds a bundle
         self._reservoir_fp = self.reservoir.fingerprint()
@@ -2810,14 +2811,14 @@ class Brain:
         width but casts a NaN into garbage drive (measured), so the percept is checked here first.
         Every refusal is counted at `state()["reservoir_refusals"]`, never swallowed silently; a
         percept whose width is not N_IN (64) is also named there, at `reservoir_width_refusals` and
-        `reservoir_width_refused` (the last refused shape). No projection or pad is applied."""
+        `reservoir_width_refused` (the last refused shape). No pad is applied; a CI-IN brain maps its raw frame first (input map)."""
         import numpy as np
 
         from snn_data_lake.reservoir.recurrent_pool import N_IN
 
         try:
-            if self._input_projection is not None:  # CI-IN: raw frame -> N_IN (refuses a bad frame)
-                percept = self._input_projection.apply(percept)
+            if self._input_map is not None:  # CI-IN: raw frame -> N_IN (refuses a bad frame)
+                percept = self._input_map.apply(percept)
             x = np.asarray(percept, dtype=np.float64)
             if x.shape != (N_IN,):
                 self._reservoir_width_refusals += 1
@@ -5682,29 +5683,30 @@ class Brain:
         next recording."""
         if self.neuro is not None:
             self.neuro.break_chain()
+        if self._input_map is not None:  # the encoder's recurrent state is per recording too
+            self._input_map.reset()
         self._grower_target = None
 
-    def _restore_projection(self):
-        """CI-IN (T128, P4b): a persisted brain adopts the lake's projection record when it was
-        built without one (a restart rebuilds the byte-identical map), and REFUSES construction
-        when it was handed a different one (a brain never silently switches the map in front of
-        its own reservoir). An unreadable record raises too: the projection is not optional state
-        a fresh default may replace. A non-persist brain never reads the lake."""
+    def _restore_input_map(self):
+        """CI-IN (T128, P4b): a persisted brain adopts the lake's input-map record when it was built
+        without one (a restart rebuilds the byte-identical encoder), and REFUSES construction when it
+        was handed a different one (a brain never silently switches the map in front of its own
+        reservoir). An unreadable record raises too. A non-persist brain never reads the lake."""
         if not self._persist:
             return
-        from snn_data_lake.reservoir.input_projection import InputProjection
+        from snn_data_lake.sensorimotor.eprop_shd import EncoderInput
         from snn_data_lake.substrate.home import load_state
 
-        rec = load_state(PROJECTION_STATE, default=None)
+        rec = load_state(INPUT_MAP_STATE, default=None)
         if rec is None:
             return
-        stored = InputProjection.from_record(rec)
-        if self._input_projection is None:
-            self._input_projection = stored
-        elif self._input_projection.record() != stored.record():
+        stored = EncoderInput.from_record(rec)
+        if self._input_map is None:
+            self._input_map = stored
+        elif self._input_map.record() != stored.record():
             raise ValueError(
-                "REFUSED: this lake's brain was built with a different input projection "
-                f"(stored sha256 {stored.record()['p_sha256'][:12]})"
+                "REFUSED: this lake's brain was built with a different input map "
+                f"(stored sha256 {stored.record()['weights_sha256'][:12]})"
             )
 
     def _flush_reservoir(self):
@@ -5727,8 +5729,8 @@ class Brain:
                 self._reservoir_carried = None
             rec = reservoir_carrier(self.reservoir, self._seed, self._reservoir_ticks)
             ok = bool(save_state(RESERVOIR_STATE, rec))
-            if self._input_projection is not None:  # CI-IN: the map in front of the pool
-                ok = bool(save_state(PROJECTION_STATE, self._input_projection.record())) and ok
+            if self._input_map is not None:  # CI-IN: the map in front of the pool
+                ok = bool(save_state(INPUT_MAP_STATE, self._input_map.record())) and ok
             return ok
         except Exception:
             self._reservoir_flush_failed += 1
@@ -6735,7 +6737,7 @@ def make_brain(**kwargs):
 
     Pass-through to ``Brain.__init__`` (seed, lake_path, day_period, refit_every, device,
     self_history_path, persist, and the CI-IN four: percept_source, learner_dim, attention,
-    input_projection). Returns a fresh Brain -- "one brain" means one canonical CLASS +
+    input_map). Returns a fresh Brain -- "one brain" means one canonical CLASS +
     one construction path, not a process-wide singleton (the daemon, a chat session, and a test each
     legitimately own their own instance).
 

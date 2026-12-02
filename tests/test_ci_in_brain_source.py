@@ -1,9 +1,9 @@
-"""CI-IN commit 4 (BUILD-PLAN v7 sec. 1 item 4, R-IN-1): Brain/LiveBrain pass-through + projection.
+"""CI-IN commit 4 (BUILD-PLAN v7 sec. 1 item 4, R-IN-1): Brain/LiveBrain pass-through + input map.
 
-A CI1 brain built with a 700-wide percept source, a 700-wide learner, attention off and a fixed
-input projection drives its 64-input reservoir every tick through the projection. Without the
-projection the same frame is refused by the reservoir's width check (the planted red). The default
-brain builds none of this.
+A CI1 brain built with a 700-wide percept source, a 700-wide learner, attention off and an
+input map (the frozen e-prop encoder that replaced the fixed projection) drives its 64-input
+reservoir every tick. Without the map the same frame is refused by the reservoir's width check
+(the planted red). The default brain builds none of this.
 """
 
 import os
@@ -13,8 +13,7 @@ import numpy as np
 import pytest
 
 from snn_data_lake.engine.brain import make_brain
-from snn_data_lake.reservoir.input_projection import InputProjection
-from snn_data_lake.reservoir.recurrent_pool import N_IN
+from snn_data_lake.sensorimotor.eprop_shd import EncoderInput, EpropAudioEncoder, EpropAudioNet
 
 
 class _Source:
@@ -33,19 +32,16 @@ def lake_home(tmp_path, monkeypatch):
     return tmp_path
 
 
-def _ci1_brain(projection):
-    proj = (
-        InputProjection.from_seed(11, 700, N_IN, np.zeros(700), np.ones(700), 0.1)
-        if projection
-        else None
-    )
+def _ci1_brain(mapped):
+    enc = EpropAudioEncoder(EpropAudioNet(channels=700, num_classes=2, hidden=64, seed=11))
+    proj = EncoderInput(enc, np.zeros(700), np.ones(700), 0.5) if mapped else None
     return make_brain(
         seed=0,
         device="cpu",
         percept_source=_Source(),
         learner_dim=700,
         attention=False,
-        input_projection=proj,
+        input_map=proj,
     )
 
 
@@ -55,13 +51,13 @@ def _ticks(brain, n=12):  # the brain starts late in a night phase; 12 ticks rea
     return brain.state()
 
 
-def test_projection_drives_the_reservoir_every_tick(lake_home):
-    st = _ticks(_ci1_brain(projection=True))
+def test_the_input_map_drives_the_reservoir_every_tick(lake_home):
+    st = _ticks(_ci1_brain(mapped=True))
     assert st["reservoir_refusals"] == 0 and st["reservoir_width_refusals"] == 0
     assert st["reservoir_ticks"] >= 5
 
 
-def test_without_the_projection_the_frame_is_refused_by_width(lake_home):
-    st = _ticks(_ci1_brain(projection=False))
+def test_without_the_input_map_the_frame_is_refused_by_width(lake_home):
+    st = _ticks(_ci1_brain(mapped=False))
     assert st["reservoir_width_refusals"] >= 5
     assert st["reservoir_ticks"] == 0

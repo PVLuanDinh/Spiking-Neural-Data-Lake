@@ -1,9 +1,9 @@
-"""CI-IN commit 5 (BUILD-PLAN v7 sec. 1 item 2 red (b), P4b): the projection is a lake record.
+"""CI-IN commit 5 + ENC port (P4b): the input map (frozen e-prop encoder) is a lake record.
 
-A persisted CI1 brain with a projection closes; a NEW interpreter over the same lake, given NO
-projection, rebuilds the byte-identical one from the lake and drives its reservoir with it. The
-planted red: a restart handed a DIFFERENT projection is refused at construction, never silently
-switched. A default brain writes no projection record.
+A persisted CI1 brain with an input map closes; a NEW interpreter over the same lake, given NO
+map, rebuilds the byte-identical one from the lake and drives its reservoir with it. The planted
+red: a restart handed a DIFFERENT map is refused at construction, never silently switched. A
+default brain writes no input-map record.
 """
 
 import json
@@ -20,7 +20,7 @@ CHILD = r"""
 import json, os, random, sys
 import numpy as np
 from snn_data_lake.engine.brain import make_brain
-from snn_data_lake.reservoir.input_projection import InputProjection
+from snn_data_lake.sensorimotor.eprop_shd import EncoderInput, EpropAudioEncoder, EpropAudioNet
 mode = sys.argv[1]
 rng = random.Random(0)
 kw = {}
@@ -28,9 +28,10 @@ if mode != "default":
     proj = None
     if mode in ("first", "other"):
         seed = 11 if mode == "first" else 12
-        proj = InputProjection.from_seed(seed, 700, 64, np.zeros(700), np.ones(700), 0.1)
+        net = EpropAudioNet(channels=700, num_classes=2, hidden=64, seed=seed)
+        proj = EncoderInput(EpropAudioEncoder(net), np.zeros(700), np.ones(700), 0.5)
     kw = dict(percept_source=lambda: [rng.random() for _ in range(700)], learner_dim=700,
-              attention=False, input_projection=proj)
+              attention=False, input_map=proj)
 try:
     b = make_brain(seed=0, persist=True, device="cpu", **kw)
 except ValueError as e:
@@ -39,9 +40,9 @@ except ValueError as e:
 for _ in range(5):
     b.clock.phase = 0.25
     b.tick()
-p = b._input_projection
+p = b._input_map
 st = b.state()
-out = {"sha": None if p is None else p.record()["p_sha256"],
+out = {"sha": None if p is None else p.record()["weights_sha256"],
        "reservoir_ticks": st["reservoir_ticks"], "refusals": st["reservoir_refusals"]}
 b.close()
 print("@@" + json.dumps(out))
@@ -60,17 +61,17 @@ def _run(home, mode):
 
 
 @pytest.mark.slow
-def test_a_restart_rebuilds_the_projection_and_refuses_a_different_one(tmp_path):
+def test_a_restart_rebuilds_the_input_map_and_refuses_a_different_one(tmp_path):
     a = _run(tmp_path, "first")
     assert a["sha"] is not None and a["refusals"] == 0 and a["reservoir_ticks"] == 5
-    b = _run(tmp_path, "restart")  # a NEW interpreter, no projection handed in
-    assert b["sha"] == a["sha"], "the lake did not rebuild the same projection"
+    b = _run(tmp_path, "restart")  # a NEW interpreter, no map handed in
+    assert b["sha"] == a["sha"], "the lake did not rebuild the same input map"
     assert b["refusals"] == 0 and b["reservoir_ticks"] == 10
-    c = _run(tmp_path, "other")  # the planted red: a different projection over the same lake
+    c = _run(tmp_path, "other")  # the planted red: a different map over the same lake
     assert "REFUSED" in c.get("refused", ""), c
 
 
 @pytest.mark.slow
-def test_a_default_brain_writes_no_projection_record(tmp_path):
+def test_a_default_brain_writes_no_input_map_record(tmp_path):
     _run(tmp_path, "default")
-    assert not list(Path(tmp_path).rglob("ci_in_projection*"))
+    assert not list(Path(tmp_path).rglob("ci_in_input_map*"))
