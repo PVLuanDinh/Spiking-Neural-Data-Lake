@@ -391,6 +391,31 @@ class EpropAudioEncoder(EpropEncoderBase):
         _, latent = self.net(x)
         return latent[0] if single else latent
 
+    def reset_stream(self):
+        """CI-IN (T128): forget the streaming state; the next `step_frame` starts a new recording."""
+        self._stream = None
+
+    @torch.no_grad()
+    def step_frame(self, frame):
+        """CI-IN (T128): ONE frame [C] of a streamed recording -> the hidden layer's kappa-filtered spike
+        trace zbar [hidden] (a list), carrying v, z and zbar to the next call. The per-step input drive
+        (x_t @ W_in.T) matches `eprop_grads`' forward half and the CI-IN confirmatory harness, which
+        `forward` does not (it precomputes x @ W_in.T for the whole window; not bit-identical)."""
+        net = self.net
+        x = torch.as_tensor(frame, dtype=torch.float32, device=self.device).reshape(1, -1)
+        if x.shape[1] != net.n_in:
+            raise ValueError(f"REFUSED: frame width {x.shape[1]}, encoder expects {net.n_in}")
+        if getattr(self, "_stream", None) is None:
+            zeros = torch.zeros(1, net.hidden, device=self.device)
+            self._stream = (zeros, zeros, zeros)
+        v, z, zbar = self._stream
+        cur = x @ net.W_in.t() + z @ (net.W_rec * net.offdiag_mask(self.device)).t()
+        v = net.alpha * v - net.v_th * z + cur
+        z = (v >= net.v_th).float()
+        zbar = net.kappa * zbar + z
+        self._stream = (v, z, zbar)
+        return zbar[0].tolist()
+
     @torch.no_grad()
     def classify(self, audio_frame):
         x, single = self._prep(audio_frame, "classify")
