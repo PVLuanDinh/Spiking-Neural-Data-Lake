@@ -154,6 +154,50 @@ EXEMPT = {
         "disposition deleted the `_plan_w` rule it measured (T125), not this harness. Retire this row when no E1b/E1c/E1d record "
         "still needs a replay on its pinned base (the records are closed, or T126's replacement row supersedes them).",
     ),
+    "pool_ir": (
+        "permanent",
+        "G1C-NEW's POOL-IR delay-line controls and trace rule (PREREG-NEW.md section 4, frozen sha256 aa03d0f7...8663): a governed "
+        "measurement instrument, not a mechanism. It builds two feed-forward banks on a harness-built Synapses (delays 8..40 ticks, "
+        "which KernelLsmPool cannot carry) and reads the 0.02 / 80% impulse-response rule, so the registered controls can fire "
+        "before any CI-IN datum; it adds no learning rule and no tick path and is never reached from a live root. Consumers: "
+        "tests/test_pool_ir.py, run_selfchecks (its brain-free self-check) and the G1C-NEW campaign harness "
+        "(the production POOL-IR measurement on KernelLsmPool: NOT BUILT yet, it is built in the following commits and does not exist at the commit that adds this row). This row is an instrument "
+        "row, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row when "
+        "the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the controls.",
+    ),
+    "ci_in_readout": (
+        "permanent",
+        "G1C-NEW's pool-free reference readout, Gate 1's e1 / e2 contrast and the registered known answers (PREREG-NEW.md "
+        "sections 1b, 3 and 5, frozen sha256 aa03d0f7...8663): a governed measurement instrument, not a mechanism. It reuses "
+        "memory_diagnostic.ReferenceReadout (G1B 2.2's online ridge) with the registered rounded argmax and reads category sequences only (never the pool), so the "
+        "TAG 202 / 242 / 101 known answers can be reproduced before any CI-IN datum; it adds no learning rule and no tick path and "
+        "is never reached from a live root. Consumers: tests/test_ci_in_readout.py, run_selfchecks (its brain-free self-check) and "
+        "the G1C-NEW campaign harness (the production Gate 1 / Gate 2 reads: NOT BUILT yet, built in the following commits). An instrument row "
+        "like pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row "
+        "when the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the readout.",
+    ),
+    "g1c_sequential": (
+        "permanent",
+        "G1C-NEW's sequential decision rule, SD pilot and cap null rule (PREREG-NEW.md section 8, frozen sha256 aa03d0f7...8663): "
+        "the four registered looks and final boundaries, the pilot's single SD_pilot output with its STOP cut, the mde_cap rule at the "
+        "cap and the futility mdes, as pure functions so the registered numbers can be asserted before any CI-IN datum; it adds no "
+        "learning rule and no tick path and is never reached from a live root. Consumers: tests/test_g1c_sequential.py, run_selfchecks "
+        "(its brain-free self-check) and the G1C-NEW campaign harness (NOT BUILT yet: it is built in the following commits and does not exist at the commit that adds this row). An instrument row like "
+        "pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row when the "
+        "G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the rule.",
+    ),
+    "g1c_records": (
+        "permanent",
+        "G1C-NEW's record-line writers (PREREG-NEW.md section 9, frozen sha256 aa03d0f7...8663): the NULL-RECORD (retest=PENDING "
+        "since the arc's base commit), NULL-DETAIL, the 10 x N unit RETEST-RECORD, the PENDING-to-REF rewrite, RUN-RECORD and "
+        "GATE2-DRAW lines in the null_scale_gate's literal form (every line is run through the real gate parsers in its tests, and every "
+        "free-text field refuses text that could smuggle a second record); it adds no learning "
+        "rule and no tick path and is never reached from a live root. Consumers: tests/test_g1c_records.py, run_selfchecks (its "
+        "brain-free self-check) and the G1C-NEW campaign harness (NOT BUILT yet: it is built in the following commits and does not "
+        "exist at the commit that adds this row). An instrument "
+        "row like pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row "
+        "when the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the writers.",
+    ),
     "g5_part_d_reading": (
         "permanent",
         "G5 / T113 Part D D1's reader (a governed benchmark instrument; record evidence/g5-readout-variants.md D.4 and notes (c)-(f)): "
