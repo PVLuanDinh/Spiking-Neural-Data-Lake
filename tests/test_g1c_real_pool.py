@@ -145,3 +145,31 @@ def test_encoder_ir_twin_is_zero_and_a_frame_shows():
     twin = f.copy()
     twin[0] = enc.mean  # the normalised-zero input in both copies
     assert float(rp.encoder_ir(enc, twin, 0).max()) == 0.0
+
+
+# ---- section 5's synthetic recordings and D (mechanics only; test-only TAG 9004) ----------------
+def test_synthetic_recordings_follow_the_registered_draw_order():
+    from snn_data_lake.instruments import ci_in_readout as cr
+
+    for i in (1, 2):
+        cats, frames = rp.synthetic_recording(9004, i, 3)
+        assert cats == cr.plant_categories(9004, i, 3)  # categories drawn first, same stream
+        cats, frames = rp.synthetic_recording(9004, i)
+        assert cats == cr.iid_categories(9004, i)
+        assert [
+            cr.frame_category(f) for f in frames
+        ] == cats  # the category recomputes from the frame
+        assert frames.shape == (100, 700) and set(frames.sum(axis=1)) == {20.0}
+
+
+def test_the_planted_look_ahead_shift_gives_row_t_the_target_frame():
+    u = _u()
+    feats = rp.arm_features(u, "carried")
+    shifted = np.vstack([feats[1:], feats[-1:]])
+    assert np.array_equal(shifted[5], feats[6])  # the row read at frame 6 is the row after frame 6
+
+
+def test_shuffle_perm_is_the_registered_three_element_key():
+    want = np.random.default_rng(np.random.SeedSequence([303, 17, 2])).permutation(100)
+    assert np.array_equal(rp.shuffle_perm(17, 2), want)
+    assert not np.array_equal(rp.shuffle_perm(17, 2), rp.shuffle_perm(17, 3))

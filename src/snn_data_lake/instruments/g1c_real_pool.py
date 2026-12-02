@@ -17,6 +17,7 @@ import copy
 import numpy as np
 
 from snn_data_lake.engine.brain import make_reservoir, reservoir_recording_seed
+from snn_data_lake.instruments import ci_in_readout as cr
 from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
 from snn_data_lake.instruments.pool_ir import FRAMES, l_ir, present_lags, trace_lags
 from snn_data_lake.reservoir.recurrent_pool import N_IN, drive, make_pool
@@ -24,10 +25,13 @@ from snn_data_lake.reservoir.recurrent_pool import N_IN, drive, make_pool
 PIN = (1, 0.9)  # (T_in, lambda), v26 0a item 1
 POOL_SEED = 0
 RECORDING_FRAMES = 100
-WARM_TAIL, WARM_FULL = (
-    33,
-    100,
-)  # 0a item 3: last 33 frames of one recording + all 100 of the next = 133 ticks
+# 0a item 3: the last 33 frames of one recording + all 100 of the next = 133 ticks
+WARM_TAIL, WARM_FULL = 33, 100
+CHANNELS, PLANT_SPIKES = 700, 20  # C (0a item 2) and the spikes per synthetic frame (section 5)
+SHUFFLE_TAG, SHUFFLES = (
+    303,
+    4,
+)  # D_shuf's frame shuffles (section 1b): SeedSequence([303, file_index, k])
 
 
 def _pinned(pool):
@@ -155,6 +159,64 @@ def encoder_ir(encoder_input, frames, k):
         a.append(encoder_input.apply(mean))
         b.append(other.apply(mean))
     return (np.array(a) != np.array(b)).mean(axis=1)
+
+
+def synthetic_recording(tag, i, lag=None, channels=CHANNELS):
+    """Section 5's synthetic recording from SeedSequence([tag, i]) in section 1b's draw order: all categories
+    first (iid uniform, or the plant: the first `lag` uniform then c_t = (c_{t-lag} + 1) mod 20), then each
+    frame's spikes in frame order, min(20, group size) channels of group c_t without replacement.
+    Returns (categories, frames [100, channels])."""
+    rng = np.random.default_rng(np.random.SeedSequence([tag, i]))
+    cats = [int(c) for c in rng.integers(0, 20, size=RECORDING_FRAMES if lag is None else lag)]
+    for t in range(len(cats), RECORDING_FRAMES):
+        cats.append((cats[t - lag] + 1) % 20)
+    size = channels // cr.GROUPS
+    frames = np.zeros((RECORDING_FRAMES, channels))
+    for t, c in enumerate(cats):
+        group = np.arange(c * size, channels if c == cr.GROUPS - 1 else (c + 1) * size)
+        frames[t, rng.choice(group, size=min(PLANT_SPIKES, len(group)), replace=False)] = 1.0
+    return cats, frames
+
+
+def shuffle_perm(file_index, k, tag=SHUFFLE_TAG):
+    """The k-th within-recording frame shuffle (section 1b): whole frames move, categories are recomputed."""
+    return np.random.default_rng(np.random.SeedSequence([tag, file_index, k])).permutation(
+        RECORDING_FRAMES
+    )
+
+
+def arm_d(frames, encoder_input, seed=POOL_SEED, *, look_ahead=False):
+    """D for one recording: accuracy(Carried) - accuracy(Settled) through a fresh section 1b readout per arm,
+    categories from the frames, one precomputed drive u shared by both arms. look_ahead=True is the
+    PLANTED leak of section 4 (the Carried row after frame t+1 stands in for the row after frame t, so the
+    Carried path sees the target frame); it exists only to prove dependency-removed red (a) can fire."""
+    cats = [cr.frame_category(f) for f in frames]
+    u = drive_sequence(encoder_input, frames)
+    carried, settled = arm_features(u, "carried", seed), arm_features(u, "settled", seed)
+    if look_ahead:
+        carried = np.vstack([carried[1:], carried[-1:]])
+    return cr.frame_accuracy(carried, cats) - cr.frame_accuracy(settled, cats)
+
+
+def gate2_t(
+    tag, encoder_input, *, lag=None, seed=POOL_SEED, n=cr.GATE2_RECORDINGS, look_ahead=False
+):
+    """Section 5's reading on synthetic recordings 1..n of `tag`: the paired one-sided t of D and the Ds."""
+    ds = [
+        arm_d(synthetic_recording(tag, i, lag)[1], encoder_input, seed, look_ahead=look_ahead)
+        for i in range(1, n + 1)
+    ]
+    return cr.paired_t(ds), ds
+
+
+def oracle_look_ahead_t(tag, n=cr.GATE2_RECORDINGS):
+    """Section 4's planted look-ahead case, oracle leg: features that see c_t itself against e1 (must MET)."""
+    diffs = []
+    for i in range(1, n + 1):
+        cats = synthetic_recording(tag, i)[0]
+        leak = np.array([cr._onehot(cats[min(t + 1, len(cats) - 1)]) for t in range(len(cats))])
+        diffs.append(cr.frame_accuracy(leak, cats) - cr.frame_accuracy(cr.e1_feats(cats), cats))
+    return cr.paired_t(diffs)
 
 
 def main() -> int:
