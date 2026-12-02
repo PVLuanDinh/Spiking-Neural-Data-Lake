@@ -353,6 +353,8 @@ REGIONS = {
         "pool_selection",
         # G1C-NEW (PREREG-NEW.md section 4): POOL-IR delay-line controls and the 0.02 / 80% trace rule; offline, never a tick
         "pool_ir",
+        # G1C-NEW v26 (sections 0a, 4, 6): the Carried / Settled / NoRec arms, POOL-IR and ENCODER-IR on the brain's own pool; offline
+        "g1c_real_pool",
         # G1C-NEW (PREREG-NEW.md sections 1b, 3, 5): the CI-IN reference ridge, Gate 1's e1/e2 and the pool-free known answers; offline
         "ci_in_readout",
         # G1C-NEW (PREREG-NEW.md section 8): the four-look design with registered boundaries, the SD pilot and the cap null rule; offline

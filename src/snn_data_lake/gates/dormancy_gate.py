@@ -165,6 +165,16 @@ EXEMPT = {
         "row, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row when "
         "the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the controls.",
     ),
+    "g1c_real_pool": (
+        "permanent",
+        "G1C-NEW's measurement on the brain's own pool (PREREG-NEW v26, frozen sha256 555fe10d...20e8, sections 0a, 4, 6): the "
+        "Carried / Settled / NoRec arms driven by the CI-IN input map, the real-pool POOL-IR (zero-start and warmed, zero-drive and "
+        "driven) and ENCODER-IR. A governed measurement instrument, not a mechanism: it builds pools through make_reservoir / "
+        "make_pool and adds no learning rule and no tick path, and is never reached from a live root. Consumers: "
+        "tests/test_g1c_real_pool.py, run_selfchecks (its synthetic-drive self-check) and the G1C-NEW campaign run (T129). "
+        "This row is an instrument row like pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation "
+        "(D-472, (d)). Retire this row when the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs it.",
+    ),
     "ci_in_readout": (
         "permanent",
         "G1C-NEW's pool-free reference readout, Gate 1's e1 / e2 contrast and the registered known answers (PREREG-NEW.md "
