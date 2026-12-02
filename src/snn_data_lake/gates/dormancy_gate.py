@@ -156,7 +156,7 @@ EXEMPT = {
     ),
     "pool_ir": (
         "permanent",
-        "G1C-NEW's POOL-IR delay-line controls and trace rule (PREREG-NEW.md section 4, frozen sha256 aa03d0f7...8663): a governed "
+        "G1C-NEW's POOL-IR delay-line controls and trace rule (PREREG-NEW.md section 4, frozen sha256 555fe10d...20e8 (v26)): a governed "
         "measurement instrument, not a mechanism. It builds two feed-forward banks on a harness-built Synapses (delays 8..40 ticks, "
         "which KernelLsmPool cannot carry) and reads the 0.02 / 80% impulse-response rule, so the registered controls can fire "
         "before any CI-IN datum; it adds no learning rule and no tick path and is never reached from a live root. Consumers: "
@@ -168,7 +168,7 @@ EXEMPT = {
     "ci_in_readout": (
         "permanent",
         "G1C-NEW's pool-free reference readout, Gate 1's e1 / e2 contrast and the registered known answers (PREREG-NEW.md "
-        "sections 1b, 3 and 5, frozen sha256 aa03d0f7...8663): a governed measurement instrument, not a mechanism. It reuses "
+        "sections 1b, 3 and 5, frozen sha256 555fe10d...20e8 (v26)): a governed measurement instrument, not a mechanism. It reuses "
         "memory_diagnostic.ReferenceReadout (G1B 2.2's online ridge) with the registered rounded argmax and reads category sequences only (never the pool), so the "
         "TAG 202 / 242 / 101 known answers can be reproduced before any CI-IN datum; it adds no learning rule and no tick path and "
         "is never reached from a live root. Consumers: tests/test_ci_in_readout.py, run_selfchecks (its brain-free self-check) and "
@@ -178,7 +178,7 @@ EXEMPT = {
     ),
     "g1c_sequential": (
         "permanent",
-        "G1C-NEW's sequential decision rule, SD pilot and cap null rule (PREREG-NEW.md section 8, frozen sha256 aa03d0f7...8663): "
+        "G1C-NEW's sequential decision rule, SD pilot and cap null rule (PREREG-NEW.md section 8, frozen sha256 555fe10d...20e8 (v26)): "
         "the four registered looks and final boundaries, the pilot's single SD_pilot output with its STOP cut, the mde_cap rule at the "
         "cap and the futility mdes, as pure functions so the registered numbers can be asserted before any CI-IN datum; it adds no "
         "learning rule and no tick path and is never reached from a live root. Consumers: tests/test_g1c_sequential.py, run_selfchecks "
@@ -188,7 +188,7 @@ EXEMPT = {
     ),
     "g1c_records": (
         "permanent",
-        "G1C-NEW's record-line writers (PREREG-NEW.md section 9, frozen sha256 aa03d0f7...8663): the NULL-RECORD (retest=PENDING "
+        "G1C-NEW's record-line writers (PREREG-NEW.md section 9, frozen sha256 555fe10d...20e8 (v26)): the NULL-RECORD (retest=PENDING "
         "since the arc's base commit), NULL-DETAIL, the 10 x N unit RETEST-RECORD, the PENDING-to-REF rewrite, RUN-RECORD and "
         "GATE2-DRAW lines in the null_scale_gate's literal form (every line is run through the real gate parsers in its tests, and every "
         "free-text field refuses text that could smuggle a second record); it adds no learning "

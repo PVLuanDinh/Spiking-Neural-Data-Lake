@@ -1,5 +1,5 @@
 # distinct-from: gates/null_scale_gate.py -- the gate PARSES and checks record lines; this only WRITES G1C-NEW's lines in the gate's literal form and reuses the gate's own STATEMENT_RE to refuse text it would read as a deletion statement
-"""G1C-NEW record-line writers (PREREG-NEW.md section 9, frozen sha256 aa03d0f7...8663).
+"""G1C-NEW record-line writers (PREREG-NEW.md section 9, frozen sha256 555fe10d...20e8 (v26)).
 
 Every line is written BARE (no backticks, emphasis, fence or blockquote marker, no trailing period, no tail) so
 the gate's RECORD_RE reads it. A fresh null always writes `retest=PENDING since <40-hex>`; the one allowed

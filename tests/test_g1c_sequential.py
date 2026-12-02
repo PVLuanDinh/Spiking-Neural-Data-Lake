@@ -1,5 +1,5 @@
 """G1C-NEW sequential design, SD pilot and null rule (PREREG-NEW.md section 8,
-frozen sha256 aa03d0f7...8663): the registered boundaries, the pilot's single
+frozen sha256 555fe10d...20e8 (v26)): the registered boundaries, the pilot's single
 output field and STOP cut, the mde_cap rule at the cap and the futility mdes.
 
 RED FIRST: this file was written before instruments/g1c_sequential.py existed."""

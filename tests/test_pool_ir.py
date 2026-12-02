@@ -1,7 +1,7 @@
 """POOL-IR delay-line controls (G1C-NEW PREREG-NEW.md section 4, frozen
-aa03d0f7...8663): the harness-built Synapses controls on the origin/main
+555fe10d...20e8 (v26)): the harness-built Synapses controls on the origin/main
 f93f94f9 KernelTick, the 0.02 / 80% trace rule and L_IR. Registered for
-(T_in, lambda) = (8, 0.9), N = 256 (the cuts scale with N, PREREG 8b); seeds
+(T_in, lambda) = (1, 0.9) per v26 0a item 4, N = 256 (the cuts scale with N, PREREG 8b); seeds
 SeedSequence([404|505, case, i]) as section 1b pins them.
 
 RED FIRST: this file was written before instruments/pool_ir.py existed and failed on its import."""
@@ -98,7 +98,8 @@ def test_measurement_is_deterministic():
 # ---- reachable reds for the registered seeds, fraction and counts (reviewer-b #10990) ------
 def test_registered_constants_are_the_frozen_values():
     assert (pi.CONTROL_DRIVE_TAG, pi.CONTROL_IMPULSE_TAG) == (404, 505)
-    assert (pi.R, pi.RUN_FRACTION, pi.CUT, pi.FRAMES, pi.T_IN) == (20, 0.8, 0.02, 64, 8)
+    assert (pi.R, pi.RUN_FRACTION, pi.CUT, pi.FRAMES, pi.T_IN) == (20, 0.8, 0.02, 64, 1)
+    assert (pi.SINGLE_DELAY, pi.TAPS, pi.SUB_WEIGHT) == (5, (1, 2, 3, 4, 5), 0.854)  # v26 0a item 4
 
 
 def test_the_impulse_and_drive_masks_are_the_registered_draws():

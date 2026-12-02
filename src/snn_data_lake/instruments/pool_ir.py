@@ -1,11 +1,11 @@
 # distinct-from: instruments/carried_state_controls.py -- its controls are R-b7 shuffle tables over decoder accuracies; this builds two delay-line banks on a harness-built Synapses and reads an impulse-response curve
-# distinct-from: reservoir/recurrent_pool.py -- KernelLsmPool.DELAY is 1 and its synapse table has one delay; these controls need delays 8..40 and run through KernelTick directly
+# distinct-from: reservoir/recurrent_pool.py -- KernelLsmPool.DELAY is 1 and its synapse table has one delay; these controls need delays 1..5 (v26) and run through KernelTick directly
 """POOL-IR delay-line controls: the impulse-response instrument's positive controls and its trace rule.
 
-G1C-NEW PREREG-NEW.md (frozen, sha256 aa03d0f7...8663) section 4. Two feed-forward banks, A (receives the
-impulse drive) and B (the read bank), joined by identity edges of delay 8..40 ticks through a harness-built
+G1C-NEW PREREG-NEW v26 (frozen, sha256 555fe10d...20e8) section 4 as re-pinned by section 0a item 4. Two feed-forward banks, A (receives the
+impulse drive) and B (the read bank), joined by identity edges of delay 1..5 ticks through a harness-built
 `Synapses` handed to `KernelTick` directly: KernelLsmPool.DELAY is 1 and other pool code states every delay is 1,
-so the controls never go through the pool. Registered for (T_in, lambda) = (8, 0.9); N = 256 is the
+so the controls never go through the pool. Registered for the live pin (T_in, lambda) = (1, 0.9) (v26 0a; v25's (8, 0.9) values are void); N = 256 is the
 registered size and the cuts and sparse counts scale with N (PREREG 8b); any other pin is a new PREREG version.
 
 Quantity: d(L) = fraction of bank-B units whose frame output (mean fired mask over the frame's T_in ticks)
@@ -20,22 +20,23 @@ import numpy as np
 from snn_data_lake.reservoir.kernel_state import KernelState
 from snn_data_lake.reservoir.kernel_tick import KernelTick, Synapses
 
-N, T_IN, FRAMES, FRAC_BITS, P_PARTS = 256, 8, 64, 16, 4
+N, T_IN, FRAMES, FRAC_BITS, P_PARTS = 256, 1, 64, 16, 4
 DECAY, THRESHOLD = 0.9, 1.0
 CUT, RUN_FRACTION, R = 0.02, 0.8, 20
 CONTROL_DRIVE_TAG, CONTROL_IMPULSE_TAG = 404, 505
-TAPS = (8, 16, 24, 32, 40)  # ticks; 40 ticks = frame lag 5
-SUB_WEIGHT = 0.15  # x threshold
+SINGLE_DELAY = 5  # ticks = frame lag 5 at T_in 1
+TAPS = (1, 2, 3, 4, 5)  # ticks = frame lags 1..5
+SUB_WEIGHT = 0.854  # x threshold: ONE delivery per frame at T_in 1 = what v25's 8 deliveries of 0.15 summed to
 #: case -> (delays in ticks, bank-B self edges, driven, impulse kind, weight x threshold)
 CASES = {
-    1: ((40,), False, False, "bernoulli", 1.0),
+    1: ((SINGLE_DELAY,), False, False, "bernoulli", 1.0),
     2: (TAPS, False, False, "bernoulli", 1.0),
-    3: ((40,), False, True, "bernoulli", 1.0),
+    3: ((SINGLE_DELAY,), False, True, "bernoulli", 1.0),
     4: (TAPS, False, True, "bernoulli", 1.0),
-    5: ((40,), False, False, 10, 1.0),
-    6: ((40,), False, False, 4, 1.0),
-    7: ((40,), False, "both", "bernoulli", SUB_WEIGHT),
-    8: ((40,), True, False, "bernoulli", 1.0),
+    5: ((SINGLE_DELAY,), False, False, 10, 1.0),
+    6: ((SINGLE_DELAY,), False, False, 4, 1.0),
+    7: ((SINGLE_DELAY,), False, "both", "bernoulli", SUB_WEIGHT),
+    8: ((SINGLE_DELAY,), True, False, "bernoulli", 1.0),
 }
 
 

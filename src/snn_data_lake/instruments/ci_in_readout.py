@@ -2,7 +2,7 @@
 # reuses: instruments/paired_contrast.py::paired_t (the plain one-sided paired t, P2: one mechanism) -- only the registered SD = 0 rule (0 for a zero mean, +/- infinity by sign) is local, because the helper returns 0.0 there
 """G1C-NEW reference readout, Gate 1 and the pool-free known answers.
 
-PREREG-NEW.md (frozen, sha256 aa03d0f7...8663) sections 1b, 3 and 5. Pool-free: everything here reads the
+PREREG-NEW.md (frozen, sha256 555fe10d...20e8 (v26)) sections 1b, 3 and 5. Pool-free: everything here reads the
 CATEGORY sequence of a recording (21 classes: the index of the channel group with the largest spike count,
 20 for an all-zero frame), never the pool.
 

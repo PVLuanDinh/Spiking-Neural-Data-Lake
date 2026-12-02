@@ -1,5 +1,5 @@
 """G1C-NEW reference readout, Gate 1 and the pool-free known answers (PREREG-NEW.md
-sections 1b, 3 and 5, frozen sha256 aa03d0f7...8663).
+sections 1b, 3 and 5, frozen sha256 555fe10d...20e8 (v26)).
 
 The known answers are registered to three decimals: the oracle's iid reading on
 the TAG 242 plant at L_plant 2..9, the oracle control on the TAG 202 plant, and

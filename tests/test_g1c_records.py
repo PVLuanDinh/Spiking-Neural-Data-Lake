@@ -1,4 +1,4 @@
-"""G1C-NEW record lines (PREREG-NEW.md section 9, frozen sha256 aa03d0f7...8663): the NULL-RECORD /
+"""G1C-NEW record lines (PREREG-NEW.md section 9, frozen sha256 555fe10d...20e8 (v26)): the NULL-RECORD /
 NULL-DETAIL / RETEST-RECORD / REF-rewrite / RUN-RECORD / GATE2-DRAW writers, checked against the
 REAL null_scale_gate parsers, and refusing every free-text field that could smuggle a second record.
 

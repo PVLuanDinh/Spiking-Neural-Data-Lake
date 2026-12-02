@@ -1,7 +1,7 @@
 # distinct-from: instruments/pool_selection.py -- G1(b)'s power rule over its own seed table; this is G1C-NEW's registered four-look Lan-DeMets O'Brien-Fleming design with its pilot and cap rule
 # distinct-from: instruments/rpe_charge.py::seq_boundaries / seq_decision, instruments/aii_o6_design.py::cum_alpha, instruments/readout_staleness.py::look_reading -- those compute analytic z boundaries or other rows' looks; these are the REGISTERED Monte Carlo t boundaries of G1C-NEW (never recomputed here)
 # distinct-from: instruments/ci_in_readout.py -- the readout and the pool-free known answers; this holds only the sequential decision, the SD pilot and the mde_cap null rule
-"""G1C-NEW sequential design, SD pilot and null rule (PREREG-NEW.md section 8, frozen sha256 aa03d0f7...8663).
+"""G1C-NEW sequential design, SD pilot and null rule (PREREG-NEW.md section 8, frozen sha256 555fe10d...20e8 (v26)).
 
 Looks at n = 6, 13, 19, 26 recordings (the cap is 26); the boundaries on the t statistic are REGISTERED AS FINAL
 (9.12, 3.00, 2.18, 1.82) and never recomputed here. Benefit-only stops; the futility bound is empty. At the cap
