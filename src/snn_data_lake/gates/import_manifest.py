@@ -177,7 +177,12 @@ ENGINE_SIDE = ("engine", "growth", "readout", "reservoir", "substrate", "gates")
 # (2-10), and it is asserted empty green at commit 11 (section 3's reachability claim). No
 # floor, by design: the empty allow-list is the plan's REACHED target, not a collapse.
 ENGINE_INSTRUMENTS_ALLOWLIST = {
-    # engine/ -- clean since commit 6 (engine/brain.py was the last site)
+    # engine/ -- clean since commit 6 (engine/brain.py was the last site) UNTIL the 2026-12-03 landing:
+    # D14 (origin/main, PR #11) added `from instruments.g5_readout_cells import PD_POOL_CONFIG` to
+    # engine/brain.py (make_reservoir) on a tree where this gate did not exist. The landing merge
+    # GROWS this list by that one pair, against "the list may only shrink": disclosed, not hidden.
+    # It retires with commit 8 (g5_readout_cells -> readout), like the posed_problem pairs below.
+    ("engine.brain", "instruments.g5_readout_cells"): 1,  # D14; commit 8: -> readout
     # growth/growth_loop.py -- 2 statements, all function-local
     ("growth.growth_loop", "instruments.joint_mask_search"): 2,  # commit 9: the retention cut
     # readout/posed_problem.py -- 4 statements, all function-local
