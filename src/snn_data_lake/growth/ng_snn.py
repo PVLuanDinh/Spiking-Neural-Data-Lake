@@ -152,6 +152,49 @@ def refit_holdout(n):
     return min(60, n // 3)
 
 
+# The refit floor, named once (GAP4 step 3a enforcer condition 7): a refit needs at least this many
+# held-out rows. The engine's `_refit`, the readout-staleness instrument and EPISODE_FIRST_BOUNDARY
+# all read this one constant.
+REFIT_MIN_HOLDOUT = 3
+
+
+# GAP4 step 3a: the episode boundary grid of the standing family's pause rule (r11 section 3.3a
+# item 8).
+# The first boundary: the smallest buffered-row count n at which refit_holdout(n) reaches
+# REFIT_MIN_HOLDOUT, the early-return floor of the engine's refit (9 // 3 = 3; 8 // 3 = 2, so 9).
+# Derived at import from the named floor, so it cannot drift from it. It is also the smallest
+# buffer_cap at which a refit can pass that floor, so it is the lower edge of the domain.
+# That is a necessary condition only: the refit also needs two categories and
+# n - holdout >= n_cat.
+EPISODE_FIRST_BOUNDARY = next(_n for _n in range(1, 1000) if refit_holdout(_n) >= REFIT_MIN_HOLDOUT)
+# distinct-from: neurogenesis_engine.py -- hydrates the buffer; this only places boundaries
+
+
+def episode_boundary(k, buffer_cap):
+    """The k-th episode boundary (k = 1, 2, ...), as a count C of transitions buffered (the engine's
+    `transitions_buffered`): B(1) = 9 and B(k + 1) = B(k) + refit_holdout(min(B(k), buffer_cap)).
+    A PURE function of C and the cap, so one number places every later boundary. With a cap of 180
+    or more the first thirteen are 9, 12, 16, 21, 28, 37, 49, 65, 86, 114, 152, 202, 262, then 60
+    apart.
+    REFUSED (ValueError) below the domain: k < 1, or buffer_cap < 9, where the step
+    refit_holdout(min(B, buffer_cap)) is 0 at a cap of 2 or less and the grid would never advance.
+    P3 DISPOSITION: EXEMPT (owner: decision row D-715; date 2026-11-29),
+    expires 2026-12-13 (decision row D-716), test-reachable only, until r11 section 12 step 5
+    (the standing family's opening rule in growth_loop.py) calls it. If that step does not read
+    it, it is deleted, not parked."""
+    if k < 1:
+        raise ValueError(f"episode_boundary: k must be at least 1, got {k}")
+    if buffer_cap < EPISODE_FIRST_BOUNDARY:
+        raise ValueError(
+            f"episode_boundary: buffer_cap must be at least {EPISODE_FIRST_BOUNDARY}, "
+            f"got {buffer_cap}"
+        )
+    boundary = EPISODE_FIRST_BOUNDARY
+    for _ in range(k - 1):
+        boundary += refit_holdout(min(boundary, buffer_cap))
+    return boundary
+
+
 def marginal_holdout(y, n_val):
     """THE admission window (specs/022 L1a, evidence/l-parallel-arms.md, 2026-09-05): the held-out rows of a
     category stream, chosen PER CATEGORY in proportion to the category marginal, taking the MOST RECENT rows

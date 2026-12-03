@@ -61,7 +61,7 @@ from collections import Counter
 import torch
 
 from snn_data_lake.brainstem.arm_config import CONTACT
-from snn_data_lake.growth.ng_snn import NGSNN, refit_holdout
+from snn_data_lake.growth.ng_snn import NGSNN, REFIT_MIN_HOLDOUT, refit_holdout
 from snn_data_lake.infra.device import crossover, decisions, select
 from snn_data_lake.sensorimotor.multimodal_encoder import encode_multimodal
 
@@ -441,6 +441,17 @@ class NeurogenesisSelfImprove:
         self._eps_tol, self._T = float(eps_tol), int(T)
         self._buf_x = []  # percept_{t-1}
         self._buf_y = []  # the brain's own category of percept_t
+        #: GAP4 step 3b: C, the cumulative count of transitions appended to the buffer (the append
+        #: in observe), so one number places every later boundary of the standing family. It is
+        #: not len(buffer): the buffer is capped. Kept out of state(), so no telemetry key moves.
+        #: restore_transitions sets it to the hydrated buffer length (the buffer is filled
+        #: without passing the append). Nothing reads it yet.
+        #: P3 DISPOSITION: EXEMPT (owner: decision row D-712; date 2026-11-29),
+        #: expires 2026-12-13 (decision row D-716), written on the live path at every append,
+        #: read by tests only (P3 shape 4), until r11 section 12 step 5 (the standing family's
+        #: opening rule in growth_loop.py) reads it. If that step does not read it, it is
+        #: deleted, not parked.
+        self.transitions_buffered = 0
         #: R2 P3 (2.10): the write-ahead percept-transition record. None = no record at all and a
         #: byte-identical engine; the persisting Brain attaches `(features, category) -> bool`.
         self.transition_sink = None
@@ -448,10 +459,11 @@ class NeurogenesisSelfImprove:
         #: (n_added 0) and "post" after the fit and prune (the adopted new units). False refuses the
         #: refit: nothing grows, and a retained model is still measured. None = no slot, today's
         #: refit unchanged. Set after construction, like `transition_sink`.
-        #: P3 DISPOSITION: EXEMPT (owner: decision row D-702; date 2026-11-29), test-reachable
-        #: only until GAP4 build-order step 5 binds the grower.py body and plan step T2 binds
-        #: a production setter; T2 retires it. If step 6 cannot show both the UNSOLVED and
-        #: SOLVED arms, the slot is deleted, not parked.
+        #: P3 DISPOSITION: EXEMPT (owner: decision row D-702; date 2026-11-29),
+        #: expires 2026-12-13 (decision row D-716), test-reachable only until GAP4 O1O7 verdict
+        #: BUILD ORDER step 5 (= r11 section 12 step 6, the grower.py admission body) binds it
+        #: and plan step T2 binds a production setter; T2 retires it. If step 6 cannot
+        #: show both the UNSOLVED and SOLVED arms, the slot is deleted, not parked.
         #: n_added is pinned by test for the first fit only; the inherited-unit pin is owed
         #: before step 5 or 6 reads it.
         self.admission = None
@@ -543,6 +555,7 @@ class NeurogenesisSelfImprove:
         if self._prev is not None:
             self._buf_x.append(self._prev)
             self._buf_y.append(cat)
+            self.transitions_buffered += 1
             if len(self._buf_x) > self.buffer_cap:
                 self._buf_x.pop(0)
                 self._buf_y.pop(0)
@@ -576,10 +589,11 @@ class NeurogenesisSelfImprove:
 
     def restore_transitions(self, events, *, n_units=None, current_session=None):
         """CONSTRUCTION ONLY (2.10): refill the transition buffer from the `percept` events of the
-        ONE shared read pass. Touches `_buf_x`, `_buf_y`, `_categories` and nothing the live
-        chronology owns (`_prev`, `_prev_cat`, `observed`, `live_n`, `live_correct`). A second call,
-        or a call on an engine that has already observed, is refused: a second redo would deposit
-        the same pairs twice. Returns the pair count."""
+        ONE shared read pass. Touches `_buf_x`, `_buf_y`, `_categories`, `transitions_buffered`
+        (set once here, then advanced by observe) and nothing the live chronology owns (`_prev`,
+        `_prev_cat`, `observed`, `live_n`, `live_correct`). A second call, or a call on an engine
+        that has already observed, is refused: a second redo would deposit the same pairs twice.
+        Returns the pair count."""
         if self._transitions_hydrated or self.observed or self._buf_x:
             raise RuntimeError("transition hydration is construction-only and runs once")
         model = self._model
@@ -592,6 +606,7 @@ class NeurogenesisSelfImprove:
             current_session=current_session,
         )
         self._buf_x, self._buf_y = out["x"], out["y"]
+        self.transitions_buffered = len(self._buf_x)  # C restarts from the buffer it now holds
         self._categories = set(out["categories"])
         self.transition_refusals = out["refusals"]
         self._transitions_hydrated = True
@@ -649,7 +664,7 @@ class NeurogenesisSelfImprove:
         # a prediction needs at least two categories to tell apart, and at least as many
         # training rows as there are categories to tell them apart WITH
         n_cat = len(set(self._buf_y))
-        if holdout < 3 or n_cat < 2 or (n - holdout) < n_cat:
+        if holdout < REFIT_MIN_HOLDOUT or n_cat < 2 or (n - holdout) < n_cat:
             return
         x = torch.tensor(self._buf_x, dtype=torch.float32)
         y = torch.tensor(self._buf_y, dtype=torch.long)
@@ -659,7 +674,7 @@ class NeurogenesisSelfImprove:
         from snn_data_lake.growth.ng_snn import marginal_holdout
 
         tr_list, va_list = marginal_holdout(self._buf_y, holdout)
-        if len(va_list) < 3 or len(tr_list) < n_cat:
+        if len(va_list) < REFIT_MIN_HOLDOUT or len(tr_list) < n_cat:
             return
         x_tr, y_tr = x[tr_list], y[tr_list]
         x_te, y_te = x[va_list], y[va_list]

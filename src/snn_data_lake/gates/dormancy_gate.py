@@ -1111,6 +1111,17 @@ EXEMPT = {
         "(its sample-size section is closed by a recorded verdict, or the pre-registration is withdrawn); then the "
         "module is deleted with its reds",
     ),
+    "gap4_cap_printer": (
+        "permanent",
+        "GAP4 build step 7 (PREREG-GAP4-STANDING-PROBLEM r11 section 9.2a, OPEN-9): the entrypoint-only "
+        "sample-size tool that prints the per-condition seed cap (smallest n with 3 t(.95, n - 1) <= "
+        "sqrt(n - 1)) and the seed total, after a planted check on constructed quantile tables. It reads "
+        "no data, reuses pool_selection.t_quantile, and is run before data "
+        "(`python -m snn_data_lake.instruments.gap4_cap_printer`, reds in tests/test_gap4_cap_printer.py), "
+        "never on the live tick (P3). RETIRE CONDITION: the GAP4 pre-registration's count is frozen and its "
+        "main report is recorded, or the pre-registration is withdrawn; then the module is deleted with "
+        "its reds",
+    ),
     # 2026-10-13 owner2106: staged_sleep_bout (now engine/staged_sleep_bout, GAP7 commit 4) is now reachable through Brain's common R2
     # bout boundary; its instrument-only exemption is retired. Automatic R3 sleep is unchanged.
     "sleep_mask_apply": (
