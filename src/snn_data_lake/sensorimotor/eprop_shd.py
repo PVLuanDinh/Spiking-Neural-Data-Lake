@@ -311,7 +311,9 @@ def eprop_grads(net, x, y):
         logits = yint + net.b_out  # [B, K]
         tgt, live = targets[:, step], valid[:, step].unsqueeze(1)
         onehot = F.one_hot(tgt.clamp(min=0), k).float()  # [B, K]
-        err = (torch.softmax(logits, dim=1) - onehot) * live  # softmax-CE error; 0 at a no-target step
+        err = (
+            torch.softmax(logits, dim=1) - onehot
+        ) * live  # softmax-CE error; 0 at a no-target step
         loss_sum = loss_sum + F.cross_entropy(logits, tgt, ignore_index=-1, reduction="sum")
 
         # eligibility: eps = ALPHA*eps + pre ; ebar = KAPPA*ebar + psi_post * eps  (mirrors eprop.py)
@@ -451,9 +453,16 @@ class EncoderInput:
     recording (Brain.break_chain calls it). `record()` is the lake record (P4b): the normaliser, c, the
     net's config and every weight, with the sha256 of the weights' exact bits; `from_record()` rebuilds it
     and REFUSES a foreign schema, a malformed record or a weight hash mismatch. Ported from the retired
-    reservoir/input_projection (its normaliser rule, clip, record schema discipline and refusals)."""
+    reservoir/input_projection (its normaliser rule, clip, record schema discipline and refusals).
+
+    SECOND SCHEMA (CI1 PREREG v6 0b item 1, P2 ruling: one class, schema-dispatched from_record, one
+    restore): `EncoderInput.projection(P, mean, sd, c)` is the fixed label-free projection r5 measured,
+    u = clip(c * max(P x_n, 0), 0, 1) with P (hidden x d_in) frozen, no state; its record
+    "ci_in.projection.v1" carries P with the sha256 of its exact bits. The retired input_projection.py is
+    NOT restored: its formula lives here as this schema."""
 
     SCHEMA = "ci_in.encoder.v1"
+    PROJECTION_SCHEMA = "ci_in.projection.v1"
 
     def __init__(self, encoder, mean, sd, c):
         m, sdv = [float(v) for v in mean], [float(v) for v in sd]
@@ -467,9 +476,26 @@ class EncoderInput:
             raise ValueError(f"REFUSED: non-positive c ({c})")
         self.encoder, self.mean, self.sd, self.c = encoder, m, sdv, float(c)
         self.d_in, self.out = len(m), encoder.net.hidden
+        self.P = None
+
+    @classmethod
+    def projection(cls, P, mean, sd, c):
+        """The projection schema: a frozen P (hidden x d_in), no encoder, no state."""
+        rows = [[float(v) for v in row] for row in P]
+        if not rows or any(len(r) != len(rows[0]) for r in rows):
+            raise ValueError("REFUSED: the projection must be a non-empty rectangular matrix")
+        if not all(math.isfinite(v) for r in rows for v in r):
+            raise ValueError("REFUSED: the projection holds a non-finite value")
+        stub = type(
+            "_Width", (), {"net": type("_N", (), {"n_in": len(rows[0]), "hidden": len(rows)})}
+        )
+        out = cls(stub, mean, sd, c)  # the same normaliser and c checks as the encoder schema
+        out.encoder, out.P = None, rows
+        return out
 
     def reset(self):
-        self.encoder.reset_stream()
+        if self.encoder is not None:  # a projection carries no state
+            self.encoder.reset_stream()
 
     def apply(self, frame):
         x = [float(v) for v in frame]
@@ -481,6 +507,14 @@ class EncoderInput:
             (v - mu) / sd if sd > 0 else 0.0
             for v, mu, sd in zip(x, self.mean, self.sd, strict=True)
         ]
+        if self.P is not None:
+            return [
+                min(
+                    1.0,
+                    max(0.0, self.c * max(0.0, sum(w * v for w, v in zip(row, xn, strict=True)))),
+                )
+                for row in self.P
+            ]
         return [min(1.0, max(0.0, self.c * v)) for v in self.encoder.step_frame(xn)]
 
     @staticmethod
@@ -496,6 +530,15 @@ class EncoderInput:
         return h.hexdigest()
 
     def record(self):
+        if self.P is not None:
+            return {
+                "schema": self.PROJECTION_SCHEMA,
+                "c": self.c,
+                "mean": list(self.mean),
+                "sd": list(self.sd),
+                "P": [list(r) for r in self.P],
+                "P_sha256": self._sha({"P": self.P}),
+            }
         w = self._weights(self.encoder.net)
         return {
             "schema": self.SCHEMA,
@@ -509,6 +552,14 @@ class EncoderInput:
 
     @classmethod
     def from_record(cls, rec):
+        """Dispatch on the record's schema (the ONE restore path); anything else is REFUSED."""
+        if isinstance(rec, dict) and rec.get("schema") == cls.PROJECTION_SCHEMA:
+            try:
+                if cls._sha({"P": rec["P"]}) != rec["P_sha256"]:
+                    raise ValueError("projection does not match its recorded sha256")
+                return cls.projection(rec["P"], rec["mean"], rec["sd"], rec["c"])
+            except (KeyError, TypeError, AttributeError, ValueError) as exc:
+                raise ValueError(f"REFUSED: input-map record unreadable: {exc}") from None
         try:
             if rec.get("schema") != cls.SCHEMA:
                 raise ValueError(f"foreign schema {rec.get('schema')!r}")

@@ -5706,7 +5706,8 @@ class Brain:
         elif self._input_map.record() != stored.record():
             raise ValueError(
                 "REFUSED: this lake's brain was built with a different input map "
-                f"(stored sha256 {stored.record()['weights_sha256'][:12]})"
+                f"(stored {stored.record()['schema']}, sha256 "
+                f"{(stored.record().get('weights_sha256') or stored.record()['P_sha256'])[:12]})"
             )
 
     def _flush_reservoir(self):
