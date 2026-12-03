@@ -421,7 +421,13 @@ class NeurogenesisSelfImprove:
         # own; this engine can consult it, never constrain it.
         growth_gate=None,
         online_readout=None,
+        # CI0 commit 3a: the earn-your-place prune switch. True = today's engine; False = no refit
+        # drops a unit (CI1 runs every arm with it off, D-437; presized controls need it off).
+        prune=True,
     ):
+        if not isinstance(prune, bool):
+            raise ValueError(f"prune must be a bool, got {prune!r}")
+        self._prune = prune
         self.refit_every = int(refit_every)
         # L1c (2026-09-06): the online readout rule (readout/online_readout.OnlineReadout) or None
         # (the incumbent: beta solved only at open-gate sleep refits, stale between them). Moves the
@@ -765,13 +771,13 @@ class NeurogenesisSelfImprove:
         elif n_after_fit < n_before:  # cold start / width mismatch -> the substrate was replaced
             self._placement = self._placement[:n_after_fit]
 
-        self._pruned = model.prune_unearned(x_tr, y_tr)
+        self._pruned = model.prune_unearned(x_tr, y_tr) if self._prune else 0
         # PLACEMENT, part 2 of 2: FOLLOW THE SURVIVORS. `prune_unearned` drops columns, so without
         # this every placement after the first prune would describe a DIFFERENT neuron -- a Dale
         # sign assigned at birth would silently migrate, which is the integrity failure this whole
         # structure exists to prevent. The count alone (`self._pruned`) cannot do it; the survivor
         # mask can.
-        keep = getattr(model, "last_keep", None)
+        keep = getattr(model, "last_keep", None) if self._prune else None
         if keep is not None and len(self._placement) >= max(keep, default=-1) + 1:
             self._placement = [self._placement[i] for i in keep]
         pred = model.predict(x_te)
