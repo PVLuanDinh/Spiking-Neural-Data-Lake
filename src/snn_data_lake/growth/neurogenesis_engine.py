@@ -271,7 +271,7 @@ def _percept_refusal(event, width, n_units, seen, last):
     return None, x, category, (int(event["proto_boot"]), int(event["proto_flushed"]))
 
 
-def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=None):
+def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=None, scope=None):
     """PURE (2.10, 2.11 D2): the training pairs `(x_{t-1}, category_t)` the `percept` events
     describe.
 
@@ -333,6 +333,11 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
             last = (int(event["session"]), int(event["seq"]))
             session = int(event["session"])
             witnesses.append((session, *proto))
+            # CI0 commit 4: an eligible event of another (or no) task scope is a refused endpoint:
+            # it breaks the chain like any refusal, after it has served as a witness and in order.
+            if scope is not None and event.get("scope") != str(scope):
+                reason = "out_of_scope"
+                refusals[reason] += 1
         else:
             refusals[reason] += 1
         session = int(event["session"]) if str(event.get("session", "")).isdigit() else None
@@ -430,6 +435,9 @@ class NeurogenesisSelfImprove:
         # CI0 commit 3a: the earn-your-place prune switch. True = today's engine; False = no refit
         # drops a unit (CI1 runs every arm with it off, D-437; presized controls need it off).
         prune=True,
+        # CI0 commit 4: the task-scope TOKEN (an int, or None = today's unscoped engine). Data, not
+        # a mode: ONE predicate (`_in_scope`) decides membership for observe, hydration and refit.
+        task_scope=None,
         # CI0 commit 1b: presize the FIRST refit with this many units drawn from the grower's own
         # candidate distribution on a SEPARATE generator. 0 = today's engine (no draw, no state).
         presize=0,
@@ -446,6 +454,12 @@ class NeurogenesisSelfImprove:
         if not isinstance(prune, bool):
             raise ValueError(f"prune must be a bool, got {prune!r}")
         self._prune = prune
+        if task_scope is not None and (
+            not isinstance(task_scope, int) or isinstance(task_scope, bool) or task_scope < 0
+        ):
+            raise ValueError(f"task_scope must be None or an int >= 0, got {task_scope!r}")
+        self._scope = task_scope
+        self._buf_s = []  # CI0: the scope token each buffered pair was observed under
         self.refit_every = int(refit_every)
         # L1c (2026-09-06): the online readout rule (readout/online_readout.OnlineReadout) or None
         # (the incumbent: beta solved only at open-gate sleep refits, stale between them). Moves the
@@ -573,9 +587,11 @@ class NeurogenesisSelfImprove:
         if self._prev is not None:
             self._buf_x.append(self._prev)
             self._buf_y.append(cat)
+            self._buf_s.append(self._scope)
             if len(self._buf_x) > self.buffer_cap:
                 self._buf_x.pop(0)
                 self._buf_y.pop(0)
+                self._buf_s.pop(0)
             # the LIVE instrument (scored before any learning on this tick)
             if (
                 self._model is not None
@@ -617,6 +633,27 @@ class NeurogenesisSelfImprove:
         self._pending_prediction = None
         self._prev_cat = None
 
+    def _in_scope(self, s):
+        """CI0: THE one membership predicate (observe tags, hydration refuses, refit selects by it)."""
+        return self._scope is None or s == self._scope
+
+    @property
+    def scope_violations(self):
+        """CI0 R-2: buffered pairs the predicate rejects (0 on every clean path)."""
+        return sum(not self._in_scope(s) for s in self._buf_s)
+
+    def begin_scope(self, token):
+        """CI0: start task scope `token`: drop every buffered pair of another scope and break the
+        chain (CI-IN's `break_chain`, the ONE reset), so no pair spans the boundary."""
+        if not isinstance(token, int) or isinstance(token, bool) or token < 0:
+            raise ValueError(f"a scope token is an int >= 0, got {token!r}")
+        self._scope = token
+        keep = [i for i, s in enumerate(self._buf_s) if self._in_scope(s)]
+        self._buf_x = [self._buf_x[i] for i in keep]
+        self._buf_y = [self._buf_y[i] for i in keep]
+        self._buf_s = [self._buf_s[i] for i in keep]
+        self.break_chain()
+
     def restore_transitions(self, events, *, n_units=None, current_session=None):
         """CONSTRUCTION ONLY (2.10): refill the transition buffer from the `percept` events of the
         ONE shared read pass. Touches `_buf_x`, `_buf_y`, `_categories` and nothing the live
@@ -633,8 +670,10 @@ class NeurogenesisSelfImprove:
             n_units=n_units,
             buffer_cap=self.buffer_cap,
             current_session=current_session,
+            scope=self._scope,
         )
         self._buf_x, self._buf_y = out["x"], out["y"]
+        self._buf_s = [self._scope] * len(self._buf_x)
         self._categories = set(out["categories"])
         self.transition_refusals = out["refusals"]
         self._transitions_hydrated = True
@@ -687,21 +726,27 @@ class NeurogenesisSelfImprove:
         """Grow a fresh NG-SNN on the buffer (percept_{t-1} -> category_t) and measure next-category
         prediction accuracy on a HELD-OUT recent slice (never used in the fit), beside the
         slice's own majority and persistence floors."""
-        n = len(self._buf_x)
+        buf_x, buf_y = self._buf_x, self._buf_y
+        if (
+            self._scope is not None
+        ):  # CI0 R-5: train on in-scope pairs only (None: every pair, as today)
+            keep = [i for i, s in enumerate(self._buf_s) if self._in_scope(s)]
+            buf_x, buf_y = [buf_x[i] for i in keep], [buf_y[i] for i in keep]
+        n = len(buf_x)
         holdout = refit_holdout(n)
         # a prediction needs at least two categories to tell apart, and at least as many
         # training rows as there are categories to tell them apart WITH
-        n_cat = len(set(self._buf_y))
+        n_cat = len(set(buf_y))
         if holdout < 3 or n_cat < 2 or (n - holdout) < n_cat:
             return
-        x = torch.tensor(self._buf_x, dtype=torch.float32)
-        y = torch.tensor(self._buf_y, dtype=torch.long)
+        x = torch.tensor(buf_x, dtype=torch.float32)
+        y = torch.tensor(buf_y, dtype=torch.long)
         # L1a (2026-09-05): the measurement slice COVERS THE CATEGORY MARGINAL (recency-mixed), not the
         # most recent third -- growth/ng_snn.marginal_holdout, the ONE window this engine and NGSNN
         # share; the floors are computed against each held-out row's true stream predecessor.
         from snn_data_lake.growth.ng_snn import marginal_holdout
 
-        tr_list, va_list = marginal_holdout(self._buf_y, holdout)
+        tr_list, va_list = marginal_holdout(buf_y, holdout)
         if len(va_list) < 3 or len(tr_list) < n_cat:
             return
         # CI0 1b, BUILD-PLAN P4(a): a presized first fit needs at least L training rows, else the readout
