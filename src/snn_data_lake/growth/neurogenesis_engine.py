@@ -325,6 +325,11 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
             if _percept_refusal(without_counts, width, n_units, seen, last)[0] is None:
                 conflicts.setdefault(int(event["session"]), set()).add("session_witness_malformed")
         reason, x, category, proto = _percept_refusal(event, width, n_units, seen, last)
+        if reason is None and "scope" in event:  # CI0 A-section 1: a malformed scope is refused
+            from snn_data_lake.substrate.learner_events import canonical_scope
+
+            if not canonical_scope(event["scope"]):
+                reason = "bad_scope"
         if reason in ("duplicate_id", "seq_regression"):
             refusals[reason] += 1  # not a percept: no row, no chain break
             continue

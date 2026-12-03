@@ -6281,9 +6281,11 @@ class Brain:
         from snn_data_lake.substrate.home import save_episode
         from snn_data_lake.substrate.learner_events import (
             KIND_SPECS,
+            OPTIONAL_SLOTS,
             SCHEMA,
             _refusal,
             advance_prefix_digest,
+            canonical_scope,
         )
 
         if self._r2_fault is not None:
@@ -6302,8 +6304,13 @@ class Brain:
             "encoder",
         }
         expected = set(KIND_SPECS[kind]["slots"]) - reserved
-        if type(slots) is not dict or set(slots) != expected:
+        optional = OPTIONAL_SLOTS.get(
+            kind, frozenset()
+        )  # CI0 A-section 1: caller-supplied, may be absent
+        if type(slots) is not dict or not (expected <= set(slots) <= expected | optional):
             raise ValueError("R2 unknown, missing, or reserved writer slot")
+        if "scope" in slots and not canonical_scope(slots["scope"]):
+            raise ValueError("R2 percept scope must be a canonical non-negative decimal string")
         event = {
             "kind": kind,
             "event_id": f"{self._session}-{self._r2_seq + 1}",
@@ -6409,6 +6416,12 @@ class Brain:
                         "provenance": "self",
                         "proto_boot": str(self._r2_proto_boot),
                         "proto_flushed": str(self._r2_proto_flushed),
+                        # CI0 A-section 1: the grower's task scope, only when one is set
+                        **(
+                            {"scope": str(self.neuro._scope)}
+                            if getattr(self.neuro, "_scope", None) is not None
+                            else {}
+                        ),
                     },
                 )
                 if eid is None:
