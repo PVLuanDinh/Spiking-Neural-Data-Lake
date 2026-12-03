@@ -39,7 +39,7 @@ from pathlib import Path
 from snn_data_lake.gates.unit_label_gate import LABEL_FIELDS, require_admissible
 from snn_data_lake.growth.grown_code import apply_unit_row
 from snn_data_lake.growth.growth_stop import GrowthStop
-from snn_data_lake.growth.learning_progress import GoalStore
+from snn_data_lake.growth.learning_progress import GoalStore, fold_view
 from snn_data_lake.growth.placement import place_labeled
 from snn_data_lake.substrate.home import LiveHomeRefused, assert_not_live_home
 
@@ -128,6 +128,23 @@ class Ledger:
         self._path = _refuse_path(path)
         self.values = values
         self._store = GoalStore(str(self._path))
+
+    # distinct-from: engine/brain.py -- _model_asset resolves a gitignored model file path; this
+    #   builds a Ledger view over an owner-mode GoalStore (the Ledger's second constructor). Read.
+    @classmethod
+    def _over_owner_store(cls, store, values):
+        """The owner's Ledger VIEW over an already-built owner-mode GoalStore (no path, no guard:
+        it checks the owner flag, not the home; DESIGN-G9-LIVE-HOME.md section 3(c))."""
+        if not getattr(store, "_owner", False):
+            raise ValueError(
+                "Ledger._over_owner_store takes an owner-mode GoalStore "
+                "(GoalStore(path, owner=True))"
+            )
+        view = cls.__new__(cls)
+        view._path = None
+        view.values = values
+        view._store = store
+        return view
 
     # ---- rows ----------------------------------------------------------------------------------------
     def _append_raw(self, row):
@@ -220,7 +237,7 @@ class Ledger:
         elif self.values.beta is None:
             # G3 2.8: SEQUENCE alone needs the source-owned beta. Preserve G2's
             # named refusal BEFORE a new ledger row, never substitute first.
-            from snn_data_lake.instruments.taught_problems import budget as problem_budget
+            from snn_data_lake.readout.taught_problems import budget as problem_budget
 
             budget = problem_budget(None, (base,))
         else:
@@ -263,11 +280,21 @@ class Ledger:
         unit_id = _int_id(unit_id, "unit_id")
         return any(r["unit_id"] == unit_id for r in self.units())
 
-    def record_units(self, units, labels, problem_id, batch_id):
+    def record_units(self, units, labels, problem_id, batch_id, *, encoder=ENCODER):
         """One batch of birth rows, each carrying its unit's G7 LABEL (the journal is the one birth record that
         `classify_restored` and `check_saved` read). A duplicate id (within the batch or already journaled), a
         label that is not this problem's/batch's or a unit sign that is not its label's refuses the WHOLE batch
-        before any write (Codex cp5 #5)."""
+        before any write (Codex cp5 #5). `encoder` names the input encoder the units were built on and is
+        stamped on every birth row (GAP4 verdict J2); the default is the taught text encoder.
+
+        P3 DISPOSITION: EXEMPT (owner: decision row D-702; date 2026-11-29): the non-default
+        `encoder` arm has no production caller until GAP4 build-order step 5 binds the
+        grower.py body; step 6 must show both the UNSOLVED and SOLVED arms or the keyword is
+        deleted, not parked."""
+        if not isinstance(encoder, str) or not encoder:  # birth rows are immortal
+            raise LedgerError(
+                f"problem {problem_id!r}: encoder must be a non-empty str, got {encoder!r}"
+            )
         batch_id = _int_id(batch_id, "batch_id")
         ids = [_int_id(u.unit_id, "unit_id") for u in units]
         known = {r["unit_id"] for r in self.units()}
@@ -291,7 +318,7 @@ class Ledger:
                 raise LedgerError(
                     f"unit {u.unit_id}: its label (problem, batch, sign) is not this batch's / this unit's"
                 )
-        rows = [self._birth_row(u, by_id[u.unit_id], problem_id, batch_id) for u in units]
+        rows = [self._birth_row(u, by_id[u.unit_id], problem_id, batch_id, encoder) for u in units]
         for row in rows:  # every row serialises BEFORE any is appended (the lake is immortal)
             json.dumps(row, allow_nan=False)
         for row in rows:
@@ -316,7 +343,7 @@ class Ledger:
         """{unit_id: the sign written at birth}: check_saved's Dale reference."""
         return {r["unit_id"]: r["sign"] for r in self.units()}
 
-    def _birth_row(self, unit, label, problem_id, batch_id):
+    def _birth_row(self, unit, label, problem_id, batch_id, encoder=ENCODER):
         """The IMMORTAL birth row, appended BEFORE the learner receives the unit (write-ahead)."""
         body = {
             "unit_id": int(unit.unit_id),
@@ -338,7 +365,7 @@ class Ledger:
             "problem_id": problem_id,
             "batch_id": int(batch_id),
             "origin": "born",
-            "encoder": ENCODER,
+            "encoder": encoder,
             "digest": digest,
         }
 
@@ -347,13 +374,21 @@ class Ledger:
         sleep_mask_prepared / sleep_mask_commit): one writer per lake (P2), no private call and no
         second GoalStore. The ledger's own kinds ("problem", "unit") are refused here -- they have
         their own API -- and GoalStore.append_event refuses goal kinds and NaN."""
-        if not isinstance(row, dict) or row.get("kind") in ("problem", "unit"):
+        if not isinstance(row, dict):
             raise ValueError(f"record_event takes another owner's row, got {row!r}")
-        self._append_raw(dict(row))
+        row = fold_view(dict(row))  # SNAPSHOT, judged as the fold will see it (a subclass can lie)
+        if row.get("kind") in ("problem", "unit"):
+            raise ValueError(f"record_event takes another owner's row, got {row!r}")
+        self._append_raw(row)
 
     def record_sleep_save(self, payload):
         """G6's API: one "sleep_save" row on this class (the fold passes it through untouched)."""
-        self._append_raw({"kind": "sleep_save", **dict(payload)})
+        payload = dict(payload)  # SNAPSHOT first: the check and the row use the same plain copy
+        if "kind" in payload:
+            raise ValueError(
+                f"record_sleep_save takes a payload without 'kind', got {payload['kind']!r}"
+            )
+        self._append_raw(fold_view({"kind": "sleep_save", **payload}))
 
 
 # distinct-from: growth/function_preserving_growth.py -- its `_eligibility_seed` points a Net2Net/GradMax unit at
@@ -462,6 +497,12 @@ class GrowthLoop:
         admission,
         resolve_problem,
     ):
+        # The refusal stays an UNBOUND call: a subclass override of require_ready cannot
+        # license a loop (tests/test_growth_loop.py pins it). Exactly the base gate: every
+        # canonical adapter -- bound or not -- goes through require_ready; since the E2d
+        # readiness flip (2026-11-17, landed together with piece 4, per evidence/DESIGN-E2b.md
+        # section 7) require_ready raises only when something is actually missing, so a fully bound
+        # and validated adapter now passes the loop gate.
         if isinstance(learner, CanonicalGrowthAdapter):
             CanonicalGrowthAdapter.require_ready(learner)
         self.learner, self.problem_id, self.ledger = learner, problem_id, ledger
@@ -570,9 +611,28 @@ class GrowthLoop:
             self.ledger.record_spend(self.problem_id, 0, evals=evals)
 
     def _attempt(self):
+        """One attempt; a solve durably saves (P4d) before the optional sink is told."""
         solved = bool(self.learner.attempt(self.epochs))
         self._mark_run()
         self.ledger.record_attempt(self.problem_id, solved, self.epochs)
+        if solved:
+            # P4d save-on-solve, durable BEFORE the sink is told (a sleep that runs finds its save
+            # row in the lake whatever the optional, default-None scheduler gate does). unit_ids are
+            # IDs ONLY -- the IMMORTAL birth rows carry the weights (P4b: no second store); the fold
+            # supplies the accounting sleep's prune/save decision reads.
+            rec = self.ledger.ledger(self.problem_id)
+            self.ledger.record_sleep_save(
+                {
+                    "problem_id": self.problem_id,
+                    "unit_ids": [
+                        r["unit_id"]
+                        for r in self.ledger.units()
+                        if r["problem_id"] == self.problem_id
+                    ],
+                    "spend_units": rec.spend_units,
+                    "attempts": rec.attempts,
+                }
+            )
         if solved and self.solved_sink is not None:
             self.solved_sink(self.ledger.ledger(self.problem_id))
         return solved
@@ -629,8 +689,12 @@ class GrowthLoop:
 class CanonicalGrowthAdapter:
     """Canonical diagnosis plus explicitly bound, same-writer posed operations.
 
-    G3 2.6 admission and A14 retention are ordinary APIs. The deciding loop
-    remains closed until the independent G6 mask/progress consumer is built.
+    G3 2.6 admission and A14 retention are ordinary APIs. Since E2d (2026-11-17)
+    the deciding carry is open: all four readiness pieces are built (the grown
+    source, the select verdict, the G6 mask/progress carrier in
+    instruments/joint_mask_search and the durable final read, D-545), the bound
+    loop passes require_ready, and the judging consumer routes its metered final
+    reads through the durable retention_final row.
     """
 
     _MISSING = (
@@ -645,11 +709,12 @@ class CanonicalGrowthAdapter:
         if type(seed) is not int or not SEED_BLOCK[0] <= seed < SEED_BLOCK[1]:
             raise ValueError("canonical seed must be an exact int in SEED_BLOCK")
 
-        from snn_data_lake.instruments import inseparable_mapping as im
-        from snn_data_lake.instruments import taught_problems as tp
-        from snn_data_lake.instruments.taught_campaign import Reader
         from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
+        from snn_data_lake.readout import _IXN_INTENTS
+        from snn_data_lake.readout import inseparable_problem as ip
+        from snn_data_lake.readout import taught_problems as tp
         from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+        from snn_data_lake.readout.taught_problems import Reader
 
         if type(learner) is not SpikingInteractionLearner:
             raise ValueError("canonical learner class required")
@@ -657,11 +722,11 @@ class CanonicalGrowthAdapter:
             raise ValueError("canonical plasticity stack class required")
         if learner.seed != seed:
             raise ValueError("canonical seed must match learner.seed")
-        if learner.n_in != im.N_IN:
+        if learner.n_in != ip.N_IN:
             raise ValueError("canonical input width required")
-        if learner.t_post != im.T_POST:
+        if learner.t_post != ip.T_POST:
             raise ValueError("canonical post time required")
-        if tuple(learner.responses) != tuple(im._IXN_INTENTS):
+        if tuple(learner.responses) != tuple(_IXN_INTENTS):
             raise ValueError("canonical response order required")
         if type(problem) is not tp.Problem or not (
             problem is tp.PROBLEMS["ii.xor"] or problem is tp.PROBLEMS["ii.twin"]
@@ -701,8 +766,8 @@ class CanonicalGrowthAdapter:
         written before installation, through the existing lake writer.
         """
         from snn_data_lake.engine.brain import Brain
-        from snn_data_lake.instruments import taught_problems as tp
         from snn_data_lake.instruments.joint_mask_search import RetentionSets
+        from snn_data_lake.readout import taught_problems as tp
         from snn_data_lake.readout.posed_problem import _need, posed_source
 
         _need(
@@ -837,23 +902,78 @@ class CanonicalGrowthAdapter:
         return tuple(result)
 
     def read_retention(self, problem_id, *, meter=None):
-        """A14 select reads only; the one-shot final read is refused until its consumption is durable."""
+        """A14 select reads; the metered final read consumes durably, under the R2 lock."""
         binding, _ = self._require_engine()
         if meter is not None:
             from snn_data_lake.instruments.joint_mask_search import Meter, SelectionLeak
+            from snn_data_lake.substrate.home import knowledge_path
 
             if type(meter) is not Meter or not meter.frozen:
                 raise SelectionLeak("retention_final read before the winner was frozen")
-            # The consumed-once flag lives only in this adapter's RetentionSets, which a
-            # rebind or restart recreates; no durable record of consumption (keyed to the
-            # frozen experiment/winner and old task) exists in the carrier/journal yet.
-            # Until it does, the untouched final judgment is not callable from a Brain.
-            raise LedgerError(
-                "G9_RETENTION_FINAL_UNRECORDED: durable consumption record not built; "
-                "the one-shot final read is refused on the Brain-bound adapter"
-            )
+            # Piece 4 / D-545, dated amendment 2026-11-17 to G3 A2: the one-shot final
+            # read consumes ONE durable `retention_final` row {problem_id, winner,
+            # consumed} on the one lake (P4b), keyed to THIS old task and the winner the
+            # frozen Meter carries (the search's frozen winner, never a mask this adapter
+            # mints). WRITE-AHEAD: the row is durably written BEFORE the read, so a crash
+            # can spend a judgment unread but never yield two; every later read under the
+            # same key -- same adapter, rebind or fresh process -- is refused BY THE
+            # RECORD, not by this adapter's memory.
+            # E2e review fix 1: the absent-check, the write-ahead append AND the read are
+            # ONE critical section under the owner's R2 lock -- the engine's existing
+            # lock that already guards g9 lake appends (`_g9_apply_source` folds and
+            # appends inside it) -- so two in-process metered reads under one key cannot
+            # both pass the absent-check and both consume (the check-then-write raced
+            # outside any lock; free-threaded children make it reachable). E2f, both
+            # reviewers: the lock is PER OWNER INSTANCE (Brain sets threading.RLock,
+            # engine/brain.py), not per process -- it serializes readers bound to THIS
+            # owner; the residual is TWO WRITERS OF ONE LAKE: two processes, or two
+            # Brains in one process (POLICIES P4: one brain is not a process-wide
+            # singleton; evidence/DESIGN-E2b.md 6.9 and GoalStore's single-writer precondition,
+            # growth/learning_progress.py).
         with binding["owner"]._r2_lock:
             binding, _ = self._require_engine()
+            if meter is not None:
+                winner = tuple(meter.winner)
+                # G9LIVE (D-558): the OWNER lends a path-free handle (Brain.lend_goal_handle) over
+                # its one owner-mode store; the absent-check and the write-ahead go through it,
+                # inside this lock. No handle (a hand-forged binding): READ-ONLY and fail-closed
+                # through a Ledger on knowledge_path() (refused on a live home, never appends).
+                lend = getattr(binding["owner"], "lend_goal_handle", None)
+                if lend is None:
+                    rows = Ledger(knowledge_path(), BudgetValues(52, None)).events()
+                else:
+                    handle = lend()
+                    rows = handle.events()
+                if any(
+                    row.get("kind") == "retention_final"
+                    and row.get("problem_id") == problem_id
+                    and tuple(row.get("winner") or ()) == winner
+                    for row in rows
+                ):
+                    raise LedgerError(
+                        "G9_RETENTION_FINAL_CONSUMED: a durable retention_final row "
+                        "for this old task and the frozen winner already exists; the "
+                        "one-shot final read was consumed"
+                    )
+                if lend is None:
+                    raise LedgerError(
+                        "G9_NO_GOAL_HANDLE: the owner lends no goal handle; a "
+                        "retention_final row cannot be written"
+                    )
+                # A RuntimeError("G9_OWNER_STORE_TORN ...") (a foreign writer's in-flight frame)
+                # PROPAGATES under its own name, not as a LedgerError. For THIS task the write-ahead
+                # was refused: nothing appended, nothing read. It is NOT a promise of a safe retry:
+                # JointMaskSearch's judge sets _judged before its old-task loop, so a retry raises
+                # SelectionLeak and an earlier task's row is already consumed (the judgment is
+                # spent; fail-closed). No retry loop here; the arbitration row is the fix.
+                handle.record_event(
+                    {
+                        "kind": "retention_final",
+                        "problem_id": problem_id,
+                        "winner": list(winner),
+                        "consumed": True,
+                    }
+                )
             actor = binding["owner"]._g9_actors[problem_id]
             sets = binding["retention"][problem_id]
             owner = binding["owner"]
@@ -876,7 +996,53 @@ class CanonicalGrowthAdapter:
                 "restore": closing(actor.rollback),
                 "read_off": lambda episode: self._retention_read(problem_id, episode),
             }
-            return sets.read_select(**args)
+            read = sets.read_select(**args) if meter is None else sets.read_final(meter, **args)
+            # Flat (answer, label) pairs: the A14 verdict consumer (retention_feasible below,
+            # and the E2c G6 carrier) counts correct old-task reads; the per-episode grouping
+            # of RetentionSets._read carries no verdict, and no existing pin nests it.
+            return tuple(pair for episode in read for pair in episode)
+
+    def retention_feasible(self, problem_id, *, before, f_bound=0):
+        """A14/C11: the old task's select read consumed as one retention_ok verdict."""
+        after = sum(answer == label for answer, label in self.read_retention(problem_id))
+        return retention_ok(before, after, f_bound)
+
+    def grown_source(self):
+        """A fresh independent draw of trace-trained candidates from the frozen items."""
+        from snn_data_lake.growth.grown_code import GrownUnit
+        from snn_data_lake.readout.interaction_learning import text_features
+
+        learner = self.learner
+        items = []
+        for text, label in zip(self._texts, self._labels, strict=True):
+            ranks = tuple(learner.encode(text_features(text, learner.n_in)))
+            drives = [learner._drive(n, list(ranks)) for n in learner.neurons]
+            onehot = [1.0 if c == label else 0.0 for c in learner.responses]
+            items.append((ranks, onehot, label_probabilities(drives)))
+        responses = (0.0,) * len(learner.responses)
+        lo, hi = SEED_BLOCK
+        counter = 0
+
+        def source(count):
+            """One draw; ids and per-candidate seeds advance this source's own counter."""
+            nonlocal counter
+            units = []
+            for i in range(int(count)):
+                seed = self.seed + counter
+                if not lo <= seed < hi:  # a draw may never leave G3's seed block
+                    raise LedgerError(
+                        f"problem {self.problem.id!r}: candidate {counter}'s seed {seed} "
+                        f"leaves G3's block {lo}-{hi - 1}"
+                    )
+                row = trace_train([0.1] * learner.n_in, 1.0, 12, 8.0, items, 0.05, 20, seed=seed)
+                # the pre-registered batch shape: exactly one inhibitory unit, the LAST,
+                # for EVERY count >= 1 -- a single-unit draw is its own last unit (3.4)
+                sign = 1 if i < count - 1 else -1
+                units.append(GrownUnit(counter, row, 1.0, 12, sign, responses))
+                counter += 1
+            return units, len(units) * len(items) * 20  # candidates x items x epochs of search
+
+        return source
 
     def diagnose(self):
         from snn_data_lake.growth import capacity_certificate
@@ -915,37 +1081,39 @@ class CanonicalGrowthAdapter:
             "witness": witness,
             "separator": separator,
             "scope": "canonical-frozen-code-only",
-            "missing": list(CanonicalGrowthAdapter._MISSING),
+            "missing": list(CanonicalGrowthAdapter.readiness(self)),
         }
 
     def readiness(self, *, ledger=None, sequence=False):
         """G3 2.6/2.8: first-problem budget is ready; SEQUENCE requires beta.
 
-        Independent grown/retention/restore debts continue to refuse effects.
-        An actual positive-spend baseline also requires beta, even when a caller
-        omits the sequence-family flag.
+        E2d (2026-11-17): the four readiness pieces are BUILT (retention_select's
+        verdict, the grown-source/admission binding, the G6 carrier, the durable
+        final read), so a bound and validated adapter reports NOTHING missing; an
+        unbound adapter still names every missing piece, and a positive-spend
+        baseline still requires beta even when a caller omits the sequence flag.
         """
-        from snn_data_lake.instruments import taught_problems as tp
+        from snn_data_lake.readout import taught_problems as tp
 
         needs_beta = sequence or (ledger is not None and ledger.baseline() is not None)
         beta = tp.BETA if ledger is None or ledger.values.beta is None else ledger.values.beta
         missing = CanonicalGrowthAdapter._MISSING
         if hasattr(self, "_engine_binding"):
             self._require_engine()
-            # Ordinary ports are bound; the automatic search/source and its
-            # retention feasibility/mask consumer are the next deciding slice.
-            missing = (
-                "retention_select",
-                "actual grown-source/admission binding",
-                "G6 deciding mask/progress carrier",
-                "retention final read (G9_RETENTION_FINAL_UNRECORDED) until durable consumption exists",
-            )
+            # The refusal surface stays where it was: a drifted binding or a closed
+            # latch is refused inside _require_engine (this call), and every remaining
+            # debt (beta below, the record-backed final read at its own site) fires
+            # at its own site -- never a false readiness claim.
+            missing = ()
         if needs_beta and beta is None:
             missing += ("source-owned BETA baseline",)
         return missing
 
     def require_ready(self, *, ledger=None, sequence=False):
+        """Raise G9_A_UNREADY naming exactly what is missing; pass an adapter missing nothing."""
         missing = CanonicalGrowthAdapter.readiness(self, ledger=ledger, sequence=sequence)
+        if not missing:
+            return None
         raise LedgerError("G9_A_UNREADY: " + ", ".join(missing))
 
     @property
@@ -1005,7 +1173,7 @@ class CanonicalGrowthAdapter:
 
     def attempt(self, epochs):
         """Resume the durable teaching cursor; never redraw an epoch after restart."""
-        from snn_data_lake.instruments import taught_problems as tp
+        from snn_data_lake.readout import taught_problems as tp
 
         binding, actor = self._require_engine()
         with binding["owner"]._r2_lock:

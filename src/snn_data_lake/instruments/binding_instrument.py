@@ -58,7 +58,7 @@ about a MECHANISM, never a verdict about experience.
 #   different quantity; the EXEMPT-instrument shape is the thing reused. Read.
 # distinct-from: faculties/agency_monitor.py's T079 functions -- the same campaign/dry-run/pin
 #   PATTERN over a different instrument, different arms and a different pin. No state, no pin
-#   and no statistic is shared beyond `instruments/paired_contrast`, which both IMPORT. Read.
+#   and no statistic is shared beyond `infra/paired_statistic`, which both IMPORT. Read.
 
   set PYTHONUTF8=1 & set PYTHONPATH=src & python -m snn_data_lake.instruments.binding_instrument
 """
@@ -75,7 +75,7 @@ from pathlib import Path
 import numpy as np
 
 from snn_data_lake.infra._mathutils import q95 as _q95
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 
 # =============================================================================
 # 2.8's DECLARED CONSTANTS. Every one is either the pack's own shape, the plan's width, or a
@@ -591,7 +591,7 @@ def _t080_band(entry):
 
 
 def t080_contrasts(per_seed, score=None, band=None, g0=None, bar=T080_BAR):
-    """2.3's conjuncts, each decided by `instruments/paired_contrast.contrast` (the ONE
+    """2.3's conjuncts, each decided by `infra/paired_statistic.contrast` (the ONE
     statistic; nothing is re-spelled here).
 
       (g0) t over seeds of (congruent fraction ALIGNED - congruent fraction NULL), the
@@ -1519,7 +1519,7 @@ def _t080_constants():
 # distinct-from: faculties/agency_monitor.py::run_t079_campaign and
 #   instruments/attention_schema.py::run_t078_campaign -- the PATTERN this follows (record, read,
 #   contrast, pin ONCE) over a different instrument, different arms and a different pin.
-#   Read; no state, no pin and no statistic is shared beyond `instruments/paired_contrast`.
+#   Read; no state, no pin and no statistic is shared beyond `infra/paired_statistic`.
 # distinct-from: agency_monitor.py -- run_t079_campaign is T079's campaign over its own efference feed and pin; read 2026-09-16.
 # distinct-from: attention_schema.py -- run_t078_campaign is T078's over the attention gates and its pin; read 2026-09-16.
 # distinct-from: metacognitive_monitor.py -- run_t077_campaign is T077's over the metacognition scorer; read 2026-09-16.

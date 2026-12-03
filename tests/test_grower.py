@@ -172,11 +172,41 @@ def test_t0_anchor_is_the_last_capture_commit_and_refuses_a_shallow_clone(tmp_pa
         _t0_base(shallow, rel)
 
 
+# Declared reclassifications of OLD modules (a module present at T0 whose disposition a later
+# commit changed on purpose). Each row is {module basename: reason}; the delta below applies it only
+# while the live classification still shows the declared state, so a stale row derives nothing.
+_RECLASSIFIED_REACHABLE_TO_EXEMPT = {
+    "paired_contrast": (
+        "GAP7 commit 2 (2026-11-19): the seed-paired statistic moved to infra.paired_statistic, "
+        "which the live faculties import; instruments.paired_contrast keeps only the Monte-Carlo "
+        "FPR mode and the g9 constructed-record fixture logic, has no live importer, and carries a "
+        "permanent EXEMPT row (it was reachable at T0 only by holding the statistic)"
+    ),
+    "report_order_probe": (
+        "GAP7 commit 3 (2026-11-19): `_t081_top_margin` moved to engine.report_channel, which "
+        "Brain.state imports; the probe (reachable at T0 only through that one Brain.state "
+        "import) has no live importer left and takes a permanent EXEMPT row again (its "
+        "pre-2026-09-16 state)"
+    ),
+}
+
+
+# Declared DELETIONS of OLD reachable modules (present and reachable at T0, merged into another
+# module and deleted since). {dotted name: reason}; applied only while the name is really gone from
+# the live brain-module set, so a stale row derives nothing and a resurrected file reds.
+_DELETED_REACHABLE = {
+    "snn_data_lake.instruments.neuronal_avalanches": (
+        "GAP7 commit 10 (2026-11-19): merged into reservoir.criticality_regulator (Branching"
+        "Network and its statistics), its only live importer; the file and its REGIONS row are gone"
+    ),
+}
+
+
 def _census_delta(base):
     """How far the module census ("structural census of modules on disk") must move from T0's
     capture: each brain module ADDED since `base` (git), classified as live_coverage() classifies
-    it. Derived, never a literal. A deleted module or a reclassified old one is not derived, so it
-    reds the comparison."""
+    it, plus each DECLARED reclassification above. Derived, never a literal. A deleted module or an
+    undeclared reclassified old one is not derived, so it reds the comparison."""
     import subprocess
 
     from snn_data_lake.gates import dormancy_gate as dg
@@ -191,10 +221,16 @@ def _census_delta(base):
     added = {dg._mpath(str(_ROOT / p)) for p in out} & dg.BRAIN_MODULES
     reach = dg.reachable()
     exempt = {dg._CANON[m] for m in dg.EXEMPT if m in dg._CANON}
+    flipped = {
+        dg._CANON[m]
+        for m in _RECLASSIFIED_REACHABLE_TO_EXEMPT
+        if m in dg._CANON and dg._CANON[m] in exempt and dg._CANON[m] not in reach
+    } - added
+    gone = {m for m in _DELETED_REACHABLE if m not in dg.BRAIN_MODULES}
     return {
-        "total": len(added),
-        "reachable": len(added & reach),
-        "exempt": len(added & exempt),
+        "total": len(added) - len(gone),
+        "reachable": len(added & reach) - len(flipped) - len(gone),
+        "exempt": len(added & exempt) + len(flipped),
         "dormant": len(added - reach - exempt),
     }
 

@@ -61,8 +61,8 @@ class OwnedPartDReader:
 
     def __init__(self, problem, labels, seed, arm):
         from snn_data_lake.instruments import g5_part_d_cells as cells
-        from snn_data_lake.instruments import taught_problems as tp
         from snn_data_lake.instruments.g5_readout_cells import PD_POOL_MODES, BrainProducer
+        from snn_data_lake.readout import taught_problems as tp
         from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool, LsmPool
 
         _need(tp.PROBLEMS.get(problem.id) is problem, "unknown/custom Problem factory")
@@ -138,7 +138,7 @@ class OwnedPartDReader:
     def load_state_dict(self, saved):
         """Stage whole real instances before installing any of them."""
         from snn_data_lake.gates.replay_gate import restore
-        from snn_data_lake.instruments import taught_problems as tp
+        from snn_data_lake.readout import taught_problems as tp
         from snn_data_lake.readout.interaction_learning import _merge_state
         from snn_data_lake.reservoir.recurrent_pool import _crc_arrays
 
@@ -457,8 +457,8 @@ class PosedActor:
 
         from snn_data_lake.growth.grown_code import GrownReturnPort
         from snn_data_lake.growth.grown_feed import check_feed
-        from snn_data_lake.instruments import inseparable_mapping as im
-        from snn_data_lake.instruments import taught_problems as tp
+        from snn_data_lake.readout import _IXN_INTENTS
+        from snn_data_lake.readout import taught_problems as tp
 
         posed_source({"op": "bind", "problem_id": factory["problem_id"], "factory": factory})
         _need(factory["problem_id"] in tp.PROBLEMS, "registered problem")
@@ -469,15 +469,13 @@ class PosedActor:
             factory["seed"],
             factory["arm"],
         )
-        _need(self.reader.labels == tuple(im._IXN_INTENTS), "canonical ordered output vocabulary")
-        self.units = units_from_rows(factory["units"], len(im._IXN_INTENTS))
+        _need(self.reader.labels == tuple(_IXN_INTENTS), "canonical ordered output vocabulary")
+        self.units = units_from_rows(factory["units"], len(_IXN_INTENTS))
         _need(
             type(factory["out_eligible"]) is list
             and len(factory["out_eligible"]) == len(self.units)
             and all(
-                type(m) is list
-                and len(m) == len(im._IXN_INTENTS)
-                and all(type(b) is bool for b in m)
+                type(m) is list and len(m) == len(_IXN_INTENTS) and all(type(b) is bool for b in m)
                 for m in factory["out_eligible"]
             ),
             "complete actual grown-output eligibility mask",
@@ -618,7 +616,7 @@ class PosedActor:
         """One effect implementation; live caller admits first, boot caller validates full receipt."""
         from snn_data_lake.growth.grown_code import latencies, segment_psp
         from snn_data_lake.instruments import g5_readout_cells as cells
-        from snn_data_lake.instruments import inseparable_mapping as im
+        from snn_data_lake.readout import inseparable_problem as ip
 
         posed_source(value)
         _need(event_id != self.last_event_id, "duplicate actor event")
@@ -643,7 +641,7 @@ class PosedActor:
         )
         features, ranks, crossing = None, None, None
         for text, _role, _target in value["turns"]:
-            ranks = im.ranks(text)
+            ranks = ip.ranks(text)
             crossing = dict(
                 zip(
                     (u.unit_id for u in self.units),
@@ -741,7 +739,7 @@ class PosedActor:
 
     def expanded(self, value, birth_records):
         """Stage an admission, preserving every old learned weight/trace/pending arrival."""
-        from snn_data_lake.instruments import inseparable_mapping as im
+        from snn_data_lake.readout import _IXN_INTENTS
 
         _need(
             self.factory["population_origin"] == "born", "constructed control cannot admit growth"
@@ -758,7 +756,7 @@ class PosedActor:
         # New output circuits are explicitly eligible, per owner1038. Existing masks persist.
         factory["out_eligible"] += [
             [True] * len(u.out)
-            for u in units_from_rows(value["units"], len(im._IXN_INTENTS))
+            for u in units_from_rows(value["units"], len(_IXN_INTENTS))
             if u.unit_id not in old_ids
         ]
         staged = type(self)(factory, birth_records)

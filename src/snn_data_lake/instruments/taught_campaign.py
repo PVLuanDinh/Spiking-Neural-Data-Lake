@@ -38,7 +38,8 @@ from pathlib import Path
 
 from snn_data_lake.instruments import delayed_cue as dc
 from snn_data_lake.instruments import inseparable_mapping as im
-from snn_data_lake.instruments import taught_problems as tp
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout.taught_problems import Reader
 
 # distinct-from: instruments/carried_state_driver.py -- G1(c)'s campaign driver over the reservoir pool; this one
 #   drives the taught chat learner on G2's problems. instruments/inseparable_mapping.py::construction_check --
@@ -142,24 +143,7 @@ def ngsnn_expansion(problem, h, seed, *, history=False, lr=None):
 
 
 # ---- the readers (one interface: route(turns) -> answer; teach(turns, label)) -----------------------------
-class Reader:
-    """Reads the probe (or the explicit history) through `route_text`; teaches the probe through `learn_turn`."""
-
-    def __init__(self, unit, history=False):
-        self.unit, self.history = unit, history
-
-    def text(self, turns):
-        return (
-            " ".join(t.text for t in turns[-dc.HISTORY_WINDOW :])
-            if self.history
-            else turns[-1].text
-        )
-
-    def route(self, turns):
-        return self.unit.route_text(self.text(turns))
-
-    def teach(self, turns, label):
-        return self.unit.learn_turn(self.text(turns), None, feedback=label)
+# Reader moved to readout/taught_problems.py (GAP7 commit 6, owner D-654); imported at the top.
 
 
 def make_reader(arm, problem, seed, *, h=H, lr=None, window=dc.HISTORY_WINDOW):

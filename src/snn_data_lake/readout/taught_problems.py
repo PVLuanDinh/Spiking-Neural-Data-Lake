@@ -28,7 +28,7 @@ learner-free construction check (B13 / B14 only; Codex #1).
 Learning OFF (B12): a read routes text through `route_text` only -- no `correct` / `learn_turn` / `interact`,
 no `tick`; it freezes plasticity, never state (context turns arrive through reads).
 
-  PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.taught_problems
+  PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.readout.taught_problems
 
 Deterministic; ASCII-only prints; builds no Brain, touches no lake.
 """
@@ -36,13 +36,143 @@ Deterministic; ASCII-only prints; builds no Brain, touches no lake.
 import json
 import random
 import statistics
+import zlib
 from collections import namedtuple
 
-from snn_data_lake.instruments import delayed_cue as dc
-from snn_data_lake.instruments import inseparable_mapping as im
+from snn_data_lake.readout import inseparable_problem as im
+from snn_data_lake.readout.inseparable_problem import GOAL, GREET
 
 # distinct-from: instruments/inseparable_mapping.py -- (ii)'s generator and A1-A5, wrapped here as a Problem,
 #   never copied; instruments/delayed_cue.py -- the generators this contract poses. Sites read 2026-10-04.
+
+# ---- the problem vocabulary: moved BYTE-IDENTICAL from instruments/delayed_cue.py (GAP7 commit 6, owner D-654) ----
+# Derived from the names this module and `Reader` reference, closed transitively inside delayed_cue.py. The
+# witness / decoy / construction-check / LP half stays in instruments/delayed_cue.py and imports these by name.
+LABELS = (GREET, GOAL)  # bit 0 -> GREET, bit 1 -> GOAL (2.2; the pair (ii) uses)
+
+# ---- (i) the delayed-cue 2x2 (2.2) -------------------------------------------------------------------
+CUE = ("jar", "pen")
+FILLER = "box"
+P_WORDS = ("oak", "elm")
+Q_WORDS = ("fox", "owl")
+ITEMS_I = tuple((c, p, q) for c in (0, 1) for p in (0, 1) for q in (0, 1))
+CELLS = {
+    "S0C0": lambda c, p, q: p,
+    "S1C0": lambda c, p, q: c,
+    "S0C1": lambda c, p, q: p ^ q,
+    "S1C1": lambda c, p, q: c ^ p,
+}
+HISTORY_WINDOW = 3
+
+
+def probe_text(item):
+    _, p, q = item
+    return f"{P_WORDS[p]} {Q_WORDS[q]}"
+
+
+def episode_i(item):
+    """The three turns of item (c, p, q): (text, role); the label rides on the probe only."""
+    c, _, _ = item
+    return ((CUE[c], "context"), (FILLER, "context"), (probe_text(item), "probe"))
+
+
+def label_i(cell, item):
+    return LABELS[CELLS[cell](*item)]
+
+
+# ---- C1-d and A_c1d (2.15.1; rulings 12, 14, 15) ---------------------------------------------------------
+# R0 2026-10-04 (dev, no learner): first fit over a fixed sorted list of three-letter words; every bucket
+# distinct, >= 8, outside (i), (ii) and A_ii; firewall kind `reject` ("go home" reads `arm`).
+COMBO_FAMILIES = {
+    "c1d": {
+        "P": ("awl", "bat"),
+        "Q": ("bee", "bun"),
+        "R1": ("cab", "car", "cog", "cud"),
+        "R2": ("dip", "dot", "dub", "fir"),
+        "label": lambda p, q: p ^ q,
+    },
+    "ac1d": {
+        "P": ("fog", "gel"),
+        "Q": ("gin", "gum"),
+        "R1": ("hip", "ink", "jaw", "keg"),
+        "R2": ("lop", "mob", "mod", "orb"),
+        "label": lambda p, q: p,
+    },
+}
+COMBOS = tuple((a, b) for a in range(4) for b in range(4))
+PQ = ((0, 0), (0, 1), (1, 0), (1, 1))
+SPLIT_SIZES = {
+    "teach": 8,
+    "validation": 2,
+    "future": 3,
+    "future_d": 3,
+}  # ruling 12: counts only go up
+
+
+def combo_text(family, item):
+    p, q, a, b = item
+    f = COMBO_FAMILIES[family]
+    return f"{f['P'][p]} {f['Q'][q]} {f['R1'][a]} {f['R2'][b]}"
+
+
+def combo_label(family, item):
+    p, q, _, _ = item
+    return LABELS[COMBO_FAMILIES[family]["label"](p, q)]
+
+
+def combo_items(combos):
+    return tuple((p, q, a, b) for (a, b) in combos for (p, q) in PQ)
+
+
+def _covers_teach(teach):
+    return {a for a, _ in teach} == set(range(4)) and {b for _, b in teach} == set(range(4))
+
+
+def combo_partition(family, seed, sizes=SPLIT_SIZES):
+    """The per-seed partition of the 16 distractor combos (2.15.1): `random.Random(f"g2.{family}-split:{seed}")`
+    shuffles them; a draw whose teach split misses a distractor word is REJECTED and redrawn from the same
+    stream, so no read ever drives an untaught synapse. Returns ({split: combos}, draws used)."""
+    if sum(sizes.values()) > len(COMBOS):
+        raise ValueError(f"split sizes {sizes} exceed {len(COMBOS)} combos")
+    rng = random.Random(f"g2.{family}-split:{seed}")
+    for draws in range(1, 10_001):
+        order = rng.sample(COMBOS, len(COMBOS))
+        parts, start = {}, 0
+        for name, size in sizes.items():
+            parts[name] = tuple(order[start : start + size])
+            start += size
+        if _covers_teach(parts["teach"]):
+            return parts, draws
+    raise RuntimeError("no admissible partition in 10,000 draws")
+
+
+# ---- A_ii (2.2): task A for B = (ii) -------------------------------------------------------------------
+TEXTS_AII = {  # u = "cup precedes ram", v = "cod precedes emu" -- (ii)'s construction on disjoint words
+    (0, 0): "ram cup emu cod",
+    (0, 1): "ram cup cod emu",
+    (1, 0): "cup ram emu cod",
+    (1, 1): "cup ram cod emu",
+}
+
+
+def label_aii(u, v):
+    """A_ii is labelled separably: GREET iff "ram" precedes "cup" (u == 0)."""
+    return LABELS[u]
+
+
+# ---- U and U_S (2.15.6) ---------------------------------------------------------------------------------
+def u_label(seed, index, pass_k):
+    """U: item `index` at pass `pass_k` is labelled h(seed, index) XOR (pass_k mod 2) -- opposite labels on
+    consecutive passes, so a stateless reader is wrong on exactly half of every item's passes."""
+    h = zlib.crc32(f"{seed}:{index}".encode("ascii")) & 1
+    return LABELS[h ^ (pass_k % 2)]
+
+
+def us_labels(seed, split, read_index, n):
+    """U_S: one fair bit per presentation from the stream of this (seed, split, read_index) alone."""
+    rng = random.Random(f"g2.US:{seed}:{split}:{read_index}")
+    return [LABELS[rng.getrandbits(1)] for _ in range(n)]
+
 
 Turn = namedtuple("Turn", "text role label")
 PASSES = 4
@@ -59,7 +189,7 @@ class Problem:
     def __init__(self, pid, kind, *, cell=None, family=None, labelling=None, delay_turns=0):
         self.id, self.kind, self.cell, self.family = pid, kind, cell, family
         self.labelling = labelling
-        self.intents = dc.LABELS
+        self.intents = LABELS
         self.delay_turns = int(delay_turns)
 
     # ---- items and turns --------------------------------------------------------------------------------
@@ -73,30 +203,30 @@ class Problem:
 
     def _items(self, seed, split):
         if self.kind == "combo":
-            parts, _ = dc.combo_partition(self.family, seed)
-            return dc.combo_items(parts[split])
+            parts, _ = combo_partition(self.family, seed)
+            return combo_items(parts[split])
         if self.kind in ("i", "u", "us"):
-            return dc.ITEMS_I
+            return ITEMS_I
         return im.UV  # (ii) and A_ii
 
     def _episode(self, item, label):
         if self.kind in ("i", "u", "us"):
-            *context, probe = dc.episode_i(item)
+            *context, probe = episode_i(item)
             return tuple(Turn(t, r, None) for t, r in context) + (Turn(probe[0], "probe", label),)
         if self.kind == "combo":
-            return (Turn(dc.combo_text(self.family, item), "probe", label),)
-        texts = dc.TEXTS_AII if self.kind == "aii" else im.TEXTS
+            return (Turn(combo_text(self.family, item), "probe", label),)
+        texts = TEXTS_AII if self.kind == "aii" else im.TEXTS
         return (Turn(texts[item], "probe", label),)
 
     def label(self, seed, item, pass_k=0, split="teach", read_index=0):
         if self.kind == "i":
-            return dc.label_i(self.cell, item)
+            return label_i(self.cell, item)
         if self.kind == "combo":
-            return dc.combo_label(self.family, item)
+            return combo_label(self.family, item)
         if self.kind == "u":
-            return dc.u_label(seed, dc.ITEMS_I.index(item), pass_k)
+            return u_label(seed, ITEMS_I.index(item), pass_k)
         if self.kind == "aii":
-            return dc.label_aii(*item)
+            return label_aii(*item)
         return self.labelling(*item)
 
     # ---- splits -----------------------------------------------------------------------------------------
@@ -109,7 +239,7 @@ class Problem:
         for k in range(int(epochs)):
             order = rng.sample(items, len(items))
             if us_teach is not None:
-                yield [self._episode(it, dc.LABELS[us_teach.getrandbits(1)]) for it in order]
+                yield [self._episode(it, LABELS[us_teach.getrandbits(1)]) for it in order]
             else:
                 yield [self._episode(it, self.label(seed, it, pass_k=k)) for it in order]
 
@@ -133,11 +263,7 @@ class Problem:
         rng = random.Random(seed + SPLIT_OFFSETS[split])
         items = self._items(seed, split if self.kind == "combo" else "teach")
         out, presentation = [], 0
-        us = (
-            dc.us_labels(seed, split, read_index, PASSES * len(items))
-            if self.kind == "us"
-            else None
-        )
+        us = us_labels(seed, split, read_index, PASSES * len(items)) if self.kind == "us" else None
         for k in range(PASSES):
             for it in rng.sample(items, len(items)):
                 label = us[presentation] if us else self.label(seed, it, pass_k=k)
@@ -153,15 +279,11 @@ class Problem:
         return len(self.items(seed, "teach"))
 
     def n_union_codes(self):
-        return (
-            len(dc.combo_items(dc.COMBOS))
-            if self.kind == "combo"
-            else len(self.items(8000, "teach"))
-        )
+        return len(combo_items(COMBOS)) if self.kind == "combo" else len(self.items(8000, "teach"))
 
 
 PROBLEMS = {
-    **{f"i.{cell}": Problem(f"i.{cell}", "i", cell=cell, delay_turns=1) for cell in dc.CELLS},
+    **{f"i.{cell}": Problem(f"i.{cell}", "i", cell=cell, delay_turns=1) for cell in CELLS},
     "c1d": Problem("c1d", "combo", family="c1d"),
     "ac1d": Problem("ac1d", "combo", family="ac1d"),
     "ii.xor": Problem("ii.xor", "ii", labelling=im.label_xor),
@@ -240,8 +362,8 @@ def check_b9(predicate=None):
     predicate = predicate or solved
     problem = PROBLEMS["i.S0C1"]
     n = problem.presentations(8000, "validation")
-    right = [(dc.GREET, dc.GREET)] * n
-    one_wrong = right[:-1] + [(dc.GOAL, dc.GREET)]
+    right = [(GREET, GREET)] * n
+    one_wrong = right[:-1] + [(GOAL, GREET)]
     try:
         predicate(problem, 8000, "validation", [])
         empty_raises = False
@@ -352,7 +474,7 @@ def construction_reds(unit_factory):
         return all(a == b for a, b in reads[:-1])
 
     def correct_once(unit):
-        unit.learn_turn(dc.probe_text((0, 0, 1)), None, feedback=dc.GOAL)
+        unit.learn_turn(probe_text((0, 0, 1)), None, feedback=GOAL)
 
     try:
         problem.episodes(8900, "future_d")
@@ -396,6 +518,23 @@ def canonical_incumbent(seed, n_in=im.N_IN, lr=None):
     )
     unit.stack = PlasticityRuleStack(n_neurons=len(unit.responses), seed=seed)
     return unit
+
+
+# ---- the readers (one interface: route(turns) -> answer; teach(turns, label)) -----------------------------
+class Reader:
+    """Reads the probe (or the explicit history) through `route_text`; teaches the probe through `learn_turn`."""
+
+    def __init__(self, unit, history=False):
+        self.unit, self.history = unit, history
+
+    def text(self, turns):
+        return " ".join(t.text for t in turns[-HISTORY_WINDOW:]) if self.history else turns[-1].text
+
+    def route(self, turns):
+        return self.unit.route_text(self.text(turns))
+
+    def teach(self, turns, label):
+        return self.unit.learn_turn(self.text(turns), None, feedback=label)
 
 
 def main():
