@@ -96,7 +96,7 @@ CIRCADIAN_REFUSED_PREFIX = f"{CIRCADIAN_STATE.removesuffix('.json')}.refused."
 REFUSED_PREFIX = f"{PROTOTYPES_STATE.removesuffix('.json')}.refused."
 #: D14: the named sub-record (under _T_STATE) carrying the liquid reservoir's whole continuation
 #: CI0 (PREREG-CI0 v3): the keys `Brain(grower_kwargs=...)` accepts; anything else is refused.
-GROWER_KWARGS = frozenset({"l_max", "prune"})
+GROWER_KWARGS = frozenset({"l_max", "prune", "presize"})
 
 RESERVOIR_STATE = "reservoir_pool.json"
 #: CI-IN (T128): the input map's record (sensorimotor/eprop_shd.EncoderInput.record()), written

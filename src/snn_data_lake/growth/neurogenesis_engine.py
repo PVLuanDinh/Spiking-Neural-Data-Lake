@@ -424,7 +424,19 @@ class NeurogenesisSelfImprove:
         # CI0 commit 3a: the earn-your-place prune switch. True = today's engine; False = no refit
         # drops a unit (CI1 runs every arm with it off, D-437; presized controls need it off).
         prune=True,
+        # CI0 commit 1b: presize the FIRST refit with this many units drawn from the grower's own
+        # candidate distribution on a SEPARATE generator. 0 = today's engine (no draw, no state).
+        presize=0,
     ):
+        if not isinstance(presize, int) or isinstance(presize, bool) or presize < 0:
+            raise ValueError(f"presize must be an int >= 0, got {presize!r}")
+        self._presize = presize
+        self.presize_report = (
+            None  # {L, live, dead} after the presized refit (dead units: reported, never redrawn)
+        )
+        self.presize_waits = (
+            0  # presized refits skipped because the buffer held fewer training rows than L
+        )
         if not isinstance(prune, bool):
             raise ValueError(f"prune must be a bool, got {prune!r}")
         self._prune = prune
@@ -686,6 +698,11 @@ class NeurogenesisSelfImprove:
         tr_list, va_list = marginal_holdout(self._buf_y, holdout)
         if len(va_list) < 3 or len(tr_list) < n_cat:
             return
+        # CI0 1b, BUILD-PLAN P4(a): a presized first fit needs at least L training rows, else the readout
+        # is underdetermined; it WAITS (no fit, counted) rather than fitting fewer rows than units.
+        if self._presize and self._model is None and len(tr_list) < self._presize:
+            self.presize_waits += 1
+            return
         x_tr, y_tr = x[tr_list], y[tr_list]
         x_te, y_te = x[va_list], y[va_list]
         self.baselines.append((self.ticks, *self._heldout_baselines(y, tr_list, va_list)))
@@ -748,7 +765,18 @@ class NeurogenesisSelfImprove:
         prev = self._model
         seed_W = prev.W if (prev is not None and prev.W is not None) else None
         seed_b = prev.b if (prev is not None and prev.b is not None) else None
+        presized = bool(self._presize) and prev is None
+        if (
+            presized
+        ):  # CI0 1b: the first refit is seeded with L drawn units (the ONE seeded-start path)
+            seed_W, seed_b = self._presize_draw(model, int(x_tr.shape[1]))
         model.fit(x_tr, y_tr, init_W=seed_W, init_b=seed_b)
+        if presized:
+            S = model._rates(
+                x_tr.to(model.device).float(), model.W[: self._presize], model.b[: self._presize]
+            )
+            live = int((S.sum(dim=0) > 0).sum().item())
+            self.presize_report = {"L": self._presize, "live": live, "dead": self._presize - live}
         # EARN-YOUR-PLACE PRUNE, on the same held-out discipline that admits a unit. Only meaningful
         # now that units are inherited: previously every refit began empty, so there was nothing old
         # to drop. Without it, seeding makes the substrate monotonically grow -- accumulation with no
@@ -804,6 +832,25 @@ class NeurogenesisSelfImprove:
         # forbids answering it with a magic cap.
         self._model = model
         self._batch_beta = model.beta.detach().clone() if model.beta is not None else None
+
+    def _presize_draw(self, model, d):
+        """CI0 1b: `presize` units from the grower's own candidate distribution (uniform in
+        [-Lam, Lam] per scale, `candidate_lifecycle.draw_and_score`), scales cycled in order, on a
+        generator of its own (SeedSequence(seed, spawn_key=(0xC10, 1))) so the grower's stream is
+        untouched."""
+        import numpy as np
+
+        g = torch.Generator().manual_seed(
+            int(np.random.SeedSequence(self.seed, spawn_key=(0xC10, 1)).generate_state(1)[0])
+        )
+        lams = list(model.lambdas)
+        W = torch.empty(self._presize, d)
+        b = torch.empty(self._presize)
+        for i in range(self._presize):
+            lam = lams[i % len(lams)]
+            W[i] = (torch.rand(d, generator=g) * 2 - 1) * lam
+            b[i] = (torch.rand(1, generator=g)[0] * 2 - 1) * lam
+        return W, b
 
     # ---- read-only state ---------------------------------------------------------------------
     # REUSE, not a second mechanism: both accessors return what `growth/placement.place` produced
