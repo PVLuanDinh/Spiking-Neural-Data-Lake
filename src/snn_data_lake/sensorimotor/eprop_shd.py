@@ -97,6 +97,7 @@ from snn_data_lake.plasticity.eprop_kernel import (  # the ONE e-prop engine (sp
     _cosine,
     bptt_grads,
     evaluate,
+    step_targets,
 )
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
@@ -106,7 +107,10 @@ GRADIENT_CLAIM = {
         "the e-prop-factored hidden grads plus exact readout grads, in the kappa-filtered form this "
         "encoder actually ships. Owes the cosine, and already guards itself on its OWN form -- "
         "run_smoke asserts it at a measured 0.9992, which is why FR-011's reconciliation of the "
-        "kernel fixture does not change this encoder's guard",
+        "kernel fixture does not change this encoder's guard. Since CI-IN AGN r1 (2026-12-03) y may be "
+        "a [B, T] per-step target (step_targets): the same traces, the error taken against each step's own "
+        "target, a no-target step contributing nothing; its cosine against bptt_grads of the same per-step "
+        "loss is asserted by tests/test_eprop_perstep.py and re-measured on real frames by the AGN harness",
     ),
     "train_and_eval": (
         "APPROXIMATES_GRADIENT",
@@ -272,7 +276,9 @@ def eprop_grads(net, x, y):
     b, t = x.shape[0], x.shape[1]
     dev = x.device
     h, n_in, k = net.hidden, net.n_in, net.num_classes
-    onehot = F.one_hot(y.long(), k).float().to(dev)  # [B, K]
+    # y: a [B] label, or a [B, T] per-step target with -1 = no target (CI-IN AGN r1 sec. 1; step_targets)
+    targets, valid = step_targets(y, b, t)
+    targets, valid = targets.to(dev), valid.to(dev)
     mask = net.offdiag_mask(dev)
     w_rec = net.W_rec * mask
 
@@ -303,8 +309,10 @@ def eprop_grads(net, x, y):
 
         yint = net.kappa * yint + z @ net.W_out.t()
         logits = yint + net.b_out  # [B, K]
-        err = torch.softmax(logits, dim=1) - onehot  # [B, K] softmax-CE error (per sample)
-        loss_sum = loss_sum + F.cross_entropy(logits, y.long(), reduction="sum")
+        tgt, live = targets[:, step], valid[:, step].unsqueeze(1)
+        onehot = F.one_hot(tgt.clamp(min=0), k).float()  # [B, K]
+        err = (torch.softmax(logits, dim=1) - onehot) * live  # softmax-CE error; 0 at a no-target step
+        loss_sum = loss_sum + F.cross_entropy(logits, tgt, ignore_index=-1, reduction="sum")
 
         # eligibility: eps = ALPHA*eps + pre ; ebar = KAPPA*ebar + psi_post * eps  (mirrors eprop.py)
         eps_in = net.alpha * eps_in + xt
