@@ -38,8 +38,13 @@ TAU = 4.0  # Van Rossum decay constant (steps)
 # ---- 1. deterministic latency encoding --------------------------------------
 def encode_latency(vec, t_steps=T, floor=FLOOR):
     """Deterministic: each feature >= floor emits ONE spike; brighter -> earlier.
-    Returns sorted [(time, feature), ...]. No randomness anywhere."""
-    out = [(int(round((1.0 - v) * (t_steps - 1))), i) for i, v in enumerate(vec) if v >= floor]
+    Returns sorted [(time, feature), ...]. No randomness anywhere. A feature above 1 (e.g. a raw
+    spike COUNT from an SHD stretch frame) saturates at the earliest step 0, never a negative one."""
+    out = [
+        (int(round((1.0 - min(v, 1.0)) * (t_steps - 1))), i)
+        for i, v in enumerate(vec)
+        if v >= floor
+    ]
     out.sort()
     return out
 
