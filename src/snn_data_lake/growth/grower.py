@@ -43,7 +43,11 @@ class Grower:
         self.problems = {"percept": percept}
 
     def observe(self, features, category, origin="live"):
-        return self.percept.engine.observe(features, category, origin=origin)  # CI0 4b: one path
+        # CI0 4b: one path. A live pair keeps today's two-argument call (callers that wrap the
+        # engine's observe see no change); only a replayed pair passes its origin through.
+        if origin == "live":
+            return self.percept.engine.observe(features, category)
+        return self.percept.engine.observe(features, category, origin=origin)
 
     def tick(self):
         return self.percept.engine.tick()
