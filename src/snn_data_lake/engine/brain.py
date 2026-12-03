@@ -2750,11 +2750,11 @@ class Brain:
         if self.neuro is not None and res.get("unit") is not None:
             try:
                 target = self._grower_target  # CI-IN (D-442): the class label, else the unit
-                self.grower.observe(
-                    res["percept"],
-                    int(res["unit"]) if target is None else target,
-                    origin=self.percept_origin,  # CI0 4b: CI1's replay token reaches the buffer
-                )
+                cat = int(res["unit"]) if target is None else target
+                if self.percept_origin == "live":  # today's two-argument call
+                    self.grower.observe(res["percept"], cat)
+                else:  # CI0 4b: CI1's replay token reaches the buffer
+                    self.grower.observe(res["percept"], cat, origin=self.percept_origin)
             except Exception:
                 self._neuro_feed_refusals += 1
         if res.get("unit") is not None:  # D14: the same percept drives the liquid reservoir
