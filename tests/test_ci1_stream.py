@@ -1,5 +1,5 @@
 """CI1 PREREG v6 (frozen sha256 1ee6d48e...d408): the class-incremental task stream and the
-in-stream front-end fit (instruments/ci1_stream.py). Synthetic labels and frames only (no SHD read)."""
+in-stream front-end fit (instruments/ci1_stream.py). Synthetic labels and frames only."""
 
 import random
 import zlib
