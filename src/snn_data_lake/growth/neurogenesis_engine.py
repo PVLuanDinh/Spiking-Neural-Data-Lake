@@ -337,7 +337,13 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
             refusals[reason] += 1
         session = int(event["session"]) if str(event.get("session", "")).isdigit() else None
         pseq = int(event["pseq"]) if reason is None else None
-        rows.append([reason, session, pseq, x, category, proto])
+        # CI0 commit 3 (BUILD-PLAN s15 v13): pass 1 decoded x only to VALIDATE it (above); the row
+        # keeps the PAYLOAD string, and only the kept tail is decoded again below, so the decoded
+        # percepts held are bounded by buffer_cap instead of the journal's length. Same output.
+        del x
+        rows.append(
+            [reason, session, pseq, event["x"] if reason is None else None, category, proto]
+        )
     # A11.1: use the shared reader's sequence order. A contradiction invalidates ALL
     # session witnesses; a non-decreasing flush count retains the latest landed proof.
     for session, boot, flushed in witnesses:
@@ -385,7 +391,7 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
         categories.add(category)
     keep = pairs[-int(buffer_cap) :] if buffer_cap > 0 else []
     return {
-        "x": [p[0] for p in keep],
+        "x": [unpack_percept(p[0]) for p in keep],  # pass 2: decode the kept tail only
         "y": [p[1] for p in keep],
         "categories": categories,
         "refusals": dict(refusals),
