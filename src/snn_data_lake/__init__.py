@@ -355,6 +355,8 @@ REGIONS = {
         "pool_ir",
         # G1C-NEW v26 (sections 0a, 4, 6): the Carried / Settled / NoRec arms, POOL-IR and ENCODER-IR on the brain's own pool; offline
         "g1c_real_pool",
+        # CI1 v6 (0b items 1, 4, 8b): the class-incremental task stream, seed blocks and the in-stream PROJ fit; offline
+        "ci1_stream",
         # G1C-NEW (PREREG-NEW.md sections 1b, 3, 5): the CI-IN reference ridge, Gate 1's e1/e2 and the pool-free known answers; offline
         "ci_in_readout",
         # G1C-NEW (PREREG-NEW.md section 8): the four-look design with registered boundaries, the SD pilot and the cap null rule; offline

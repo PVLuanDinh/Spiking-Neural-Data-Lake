@@ -175,6 +175,14 @@ EXEMPT = {
         "This row is an instrument row like pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation "
         "(D-472, (d)). Retire this row when the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs it.",
     ),
+    "ci1_stream": (
+        "permanent",
+        "CI1's class-incremental task stream (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, 0b items 1, 4, 8b): the class "
+        "order, task recordings, seed blocks and the in-stream PROJ front-end fit. A governed measurement instrument, not a "
+        "mechanism: pure functions over SHD indices, no learning rule, no tick path, never reached from a live root. "
+        "Consumers: tests/test_ci1_stream.py, run_selfchecks and the CI1 harness (T130). Retire this row when CI1's terminal "
+        "record is closed and no replay needs the stream.",
+    ),
     "ci_in_readout": (
         "permanent",
         "G1C-NEW's pool-free reference readout, Gate 1's e1 / e2 contrast and the registered known answers (PREREG-NEW.md "
