@@ -401,6 +401,7 @@ class Brain:
         attention=True,
         input_map=None,
         grower_kwargs=None,
+        class_vocab=None,
     ):
         self._seed = int(seed)
         # CI0 commit 0 (PREREG-CI0 v3 s6): ONE dict of grower knobs, passed to the engine at
@@ -426,6 +427,13 @@ class Brain:
         # encoder that replaced the fixed projection, RESULT-CI-IN-PROJ-1202) that maps the frame down
         # to the reservoir's N_IN. All default to today's brain.
         self._input_map = input_map
+        # CI1 (driver fix, 2026-12-03): a class-target brain names its label space; its percept events
+        # then carry the class vocabulary as their durability proof and hydration checks categories
+        # against it (class labels are fixed, so they need no prototype-durability proof). None = the
+        # default brain, whose categories are prototype ids, byte-identical to before.
+        if class_vocab is not None and (isinstance(class_vocab, bool) or int(class_vocab) < 1):
+            raise ValueError(f"REFUSED: class_vocab must be a positive int (got {class_vocab!r})")
+        self._class_vocab = None if class_vocab is None else int(class_vocab)
         self._grower_target = None  # CI-IN: the harness's class label for this recording, or None
         self.route_consumption = True
         self._route_pending = None
@@ -5700,8 +5708,9 @@ class Brain:
         names the current recording's class and the grower learns it as its target. `unit` (the
         learner's prototype id) is untouched; only the grower's target argument changes."""
         label = int(label)
-        if label < 0:
-            raise ValueError(f"REFUSED: a class label is a non-negative int (got {label})")
+        vocab = getattr(self, "_class_vocab", None)
+        if label < 0 or (vocab is not None and label >= vocab):
+            raise ValueError(f"REFUSED: a class label is an int in [0, {vocab}) (got {label})")
         self._grower_target = label
 
     PERCEPT_ORIGINS = ("live", "replay")
@@ -6370,6 +6379,8 @@ class Brain:
         ):
             try:
                 held = int(self.brain.arm.learner.n_units)
+                if self._class_vocab is not None:  # categories are class labels, not prototype ids
+                    held = self._class_vocab
                 self.neuro.restore_transitions(
                     events, n_units=held, current_session=int(self._session)
                 )
@@ -6421,8 +6432,14 @@ class Brain:
                         "n_protos": str(int(self.brain.arm.learner.n_units)),
                         "pseq": str(self._r2_pseq),
                         "provenance": "self",
-                        "proto_boot": str(self._r2_proto_boot),
-                        "proto_flushed": str(self._r2_proto_flushed),
+                        "proto_boot": str(
+                            self._r2_proto_boot if self._class_vocab is None else self._class_vocab
+                        ),
+                        "proto_flushed": str(
+                            self._r2_proto_flushed
+                            if self._class_vocab is None
+                            else self._class_vocab
+                        ),
                         # CI0 A-section 1: the grower's task scope, only when one is set
                         **(
                             {"scope": str(self.neuro._scope)}
