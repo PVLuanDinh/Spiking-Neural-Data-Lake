@@ -465,6 +465,7 @@ class NeurogenesisSelfImprove:
             raise ValueError(f"task_scope must be None or an int >= 0, got {task_scope!r}")
         self._scope = task_scope
         self._buf_s = []  # CI0: the scope token each buffered pair was observed under
+        self._buf_o = []  # CI0 4b: each buffered pair's origin: live / hydrated / replay
         self.refit_every = int(refit_every)
         # L1c (2026-09-06): the online readout rule (readout/online_readout.OnlineReadout) or None
         # (the incumbent: beta solved only at open-gate sleep refits, stale between them). Moves the
@@ -555,7 +556,7 @@ class NeurogenesisSelfImprove:
         self._pending_prediction = (model, self._prev, rates[0], decision, fallback)
         return decision
 
-    def observe(self, features, category):
+    def observe(self, features, category, origin="live"):
         """WAKE: one percept the brain just had, with the brain's own category of it. Records the
         transition (previous percept -> this category): the engine's task is to predict, from
         what the brain perceived a tick ago, what it will perceive next -- in the brain's own
@@ -567,6 +568,8 @@ class NeurogenesisSelfImprove:
         category from the PREVIOUS percept before the transition is buffered -- the percept it
         predicts from was seen by the model one tick earlier (unsupervised, no label leak, not
         unseen)."""
+        if origin not in ("live", "replay"):  # CI0 4b: "hydrated" is hydration's alone
+            raise ValueError(f"an observed pair's origin is live or replay, got {origin!r}")
         cat = int(category)
         if cat < 0:
             raise ValueError(f"a category is a prototype id, never negative (got {cat})")
@@ -593,10 +596,12 @@ class NeurogenesisSelfImprove:
             self._buf_x.append(self._prev)
             self._buf_y.append(cat)
             self._buf_s.append(self._scope)
+            self._buf_o.append(origin)
             if len(self._buf_x) > self.buffer_cap:
                 self._buf_x.pop(0)
                 self._buf_y.pop(0)
                 self._buf_s.pop(0)
+                self._buf_o.pop(0)
             # the LIVE instrument (scored before any learning on this tick)
             if (
                 self._model is not None
@@ -657,7 +662,12 @@ class NeurogenesisSelfImprove:
         self._buf_x = [self._buf_x[i] for i in keep]
         self._buf_y = [self._buf_y[i] for i in keep]
         self._buf_s = [self._buf_s[i] for i in keep]
+        self._buf_o = [self._buf_o[i] for i in keep]
         self.break_chain()
+
+    def buffered_pairs(self):
+        """CI0 4b: (scope, class, origin) of every buffered pair, oldest first (CI1's R-L2 ledger)."""
+        return list(zip(self._buf_s, self._buf_y, self._buf_o, strict=True))
 
     def restore_transitions(self, events, *, n_units=None, current_session=None):
         """CONSTRUCTION ONLY (2.10): refill the transition buffer from the `percept` events of the
@@ -679,6 +689,7 @@ class NeurogenesisSelfImprove:
         )
         self._buf_x, self._buf_y = out["x"], out["y"]
         self._buf_s = [self._scope] * len(self._buf_x)
+        self._buf_o = ["hydrated"] * len(self._buf_x)
         self._categories = set(out["categories"])
         self.transition_refusals = out["refusals"]
         self._transitions_hydrated = True

@@ -42,8 +42,8 @@ class Grower:
         self.percept = percept
         self.problems = {"percept": percept}
 
-    def observe(self, features, category):
-        return self.percept.engine.observe(features, category)
+    def observe(self, features, category, origin="live"):
+        return self.percept.engine.observe(features, category, origin=origin)  # CI0 4b: one path
 
     def tick(self):
         return self.percept.engine.tick()
@@ -53,7 +53,7 @@ def main():
     calls = []
 
     class _Engine:
-        def observe(self, f, c):
+        def observe(self, f, c, origin="live"):
             calls.append(("observe", f, c))
 
         def tick(self):
