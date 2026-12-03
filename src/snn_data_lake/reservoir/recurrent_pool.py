@@ -138,11 +138,23 @@ W0_FAULTS = {
 # ---- the shared encoder and the seeds ------------------------------------------------------------
 
 
-def w_in(recording_seed, n=N):
-    """W_in (n x 64, n = 256 at birth), entries N(0, 1) / 8 from default_rng(recording_seed * 31 + 7).
+def w_in(recording_seed, n=N, n_in=N_IN, k_in=None):
+    """W_in (n x n_in; 256 x 64 at birth), entries N(0, 1) / 8 from default_rng(recording_seed * 31 + 7).
     The stream fills rows in order, so a grown pool's encoder is prefix-stable: rows 0..255 of the
-    n-row draw are the born draw, bit for bit, and row j is a joined unit's row by the same law."""
-    return np.random.default_rng(recording_seed * 31 + 7).standard_normal((n, N_IN)) / 8
+    n-row draw are the born draw, bit for bit, and row j is a joined unit's row by the same law.
+    PREREG-RIW r1 s2: `k_in` (fixed fan-in) keeps k_in entries per row, the kept columns drawn per
+    row in order from SeedSequence([recording_seed, FANIN_TAG]) (also prefix-stable); the rest are 0.
+    ponytail: stored dense, O(n x n_in) memory; a sparse (index, weight) store is the upgrade past ~1e5 units."""
+    w = np.random.default_rng(recording_seed * 31 + 7).standard_normal((n, n_in)) / 8
+    if k_in is None or k_in == n_in:
+        return w
+    if not 0 < k_in < n_in:
+        raise ValueError(f"REFUSED: fan-in {k_in} outside 1..{n_in}")
+    pick = np.random.default_rng(np.random.SeedSequence([recording_seed, FANIN_TAG]))
+    mask = np.zeros((n, n_in), dtype=bool)
+    for row in mask:
+        row[pick.choice(n_in, k_in, replace=False)] = True
+    return np.where(mask, w, 0.0)
 
 
 def drive(weights, x):
@@ -165,6 +177,7 @@ def realization_seed(candidate, recording_seed):
 # bytes of "SWAP". W_in itself is seeded by the integer recording_seed * 31 + 7, and the within-block
 # shuffle's own tag is "SHUF" (instruments/carried_state_campaign.SHUFFLE_TAG), so no draw shares one.
 SWAP_TAG = 0x53574150
+FANIN_TAG = 0x46414E49  # "FANI": w_in's fixed fan-in column stream (PREREG-RIW r1)
 NORM_TOL = 1e-12  # a rescaled row's norm equals the random draw's mean row norm within this
 
 
@@ -185,13 +198,13 @@ def mean_row_norm(w):
     return float(np.cumsum(norms)[-1] / norms.shape[0])
 
 
-def _encoder_shaped(w, what, rows=None):
-    """`w` as float64 if it is an encoder: `rows` x 64 (the pool's own n), or any positive row count
-    x 64 when `rows` is None (a random draw sets the row count of what is built from it)."""
+def _encoder_shaped(w, what, rows=None, width=N_IN):
+    """`w` as float64 if it is an encoder: `rows` x `width` (the pool's own n and input width), or
+    any positive row count when `rows` is None (a random draw sets the row count of what is built from it)."""
     w = np.asarray(w, dtype=np.float64)
-    if w.ndim != 2 or w.shape[1] != N_IN or w.shape[0] < 1 or rows not in (None, w.shape[0]):
+    if w.ndim != 2 or w.shape[1] != width or w.shape[0] < 1 or rows not in (None, w.shape[0]):
         raise ValueError(
-            f"REFUSED: {what} is not an encoder shape ({rows or 'n'} x {N_IN}): {w.shape}"
+            f"REFUSED: {what} is not an encoder shape ({rows or 'n'} x {width}): {w.shape}"
         )
     return w
 
@@ -422,7 +435,8 @@ class _Pool:
         """Swap the input matrix W_in for `w` (n x 64, finite). W_in is no part of the pool's
         state: its count, carriers, parameters and fingerprints are as they were, which is why a
         replay's binding records the swapped matrix's own crc."""
-        w = _encoder_shaped(w, "the encoder", self.n)
+        width = N_IN if self.w_in is None else self.w_in.shape[1]
+        w = _encoder_shaped(w, "the encoder", self.n, width)
         if not np.all(np.isfinite(w)):
             raise ValueError("REFUSED: the encoder holds a non-finite entry")
         self.w_in = np.array(w, dtype=np.float64)
@@ -430,7 +444,34 @@ class _Pool:
     def percept(self, x):
         if self.w_in is None:
             raise ValueError("REFUSED: this pool was built without an encoder")
-        return self.percept_drive(drive(self.w_in, x))
+        return self.percept_drive(self._drive(x))
+
+    # distinct-from: instruments/pool_selection.py::degenerate -- a constancy test on phi rows, no drive
+    # distinct-from: growth/grown_feed.py::check_feed -- validates feed synapses, computes no drive
+    # distinct-from: instruments/h01_distance_kernel.py::_exp -- an exp of a log width
+    # distinct-from: instruments/prior_drift_harness.py::drive_classes -- picks unit subsets, no W x
+    # distinct-from: growth/h01_ingest.py::drive_indices -- picks liveness units, no W x
+    def _drive(self, x):
+        """W_in x. A fixed-fan-in W_in (every row the same count of nonzeros, fewer than its width)
+        sums only each row's kept columns, ascending: bit-identical to `drive` (the skipped terms
+        are exact zeros) at O(n x k_in). The kept columns are cached per W_in array object."""
+        cache = getattr(self, "_kept", None)
+        if cache is None or cache[0] is not self.w_in:
+            nz = self.w_in != 0.0
+            k = int(nz[0].sum()) if nz.shape[0] else 0
+            sparse = 0 < k < nz.shape[1] and bool(np.all(nz.sum(axis=1) == k))
+            cols = np.nonzero(nz)[1].reshape(nz.shape[0], k) if sparse else None
+            self._kept = cache = (self.w_in, cols)
+        cols = cache[1]
+        if cols is None:
+            return drive(self.w_in, x)
+        x = np.asarray(x, dtype=np.float64)
+        if x.shape != (self.w_in.shape[1],):
+            raise ValueError(f"REFUSED: drive shapes {self.w_in.shape} and {x.shape}")
+        kept = np.take_along_axis(self.w_in, cols, axis=1) * x[cols]
+        return np.cumsum(np.concatenate([np.zeros((cols.shape[0], 1)), kept], axis=1), axis=1)[
+            :, -1
+        ]
 
     # distinct-from: faculties/affect_integrator.py -- a jittered LIF unit pool, no external reservoir drive
     # distinct-from: faculties/task_set.py -- advances a working-memory pool with no external input
@@ -453,7 +494,7 @@ class _Pool:
             raise ValueError(f"REFUSED: the feed must be {self.n} finite drives, got {feed.shape}")
         if self.w_in is None:
             raise ValueError("REFUSED: this pool was built without an encoder")
-        return self.percept_drive(drive(self.w_in, x) + feed)
+        return self.percept_drive(self._drive(x) + feed)
 
     def percept_drive(self, u):
         u = np.asarray(u, dtype=np.float64)
@@ -807,8 +848,9 @@ class KernelLsmPool(LsmPool):
             raise ValueError("REFUSED: an encoder row joins a pool with an encoder, and only one")
         if row is not None:
             row = np.asarray(row, dtype=np.float64)
-            if row.shape != (N_IN,) or not np.all(np.isfinite(row)):
-                raise ValueError(f"REFUSED: the encoder row is not {N_IN} finite values")
+            width = self.w_in.shape[1]  # the pool's own input width, checked before any write
+            if row.shape != (width,) or not np.all(np.isfinite(row)):
+                raise ValueError(f"REFUSED: the encoder row is not {width} finite values")
         pre = np.array(grow_rows(self.pre.tolist(), n + 1), dtype=np.int64)
         weights = np.array(grow_rows(self.w.tolist(), n + 1), dtype=np.float64)
         pre[n], weights[n] = pre_row, w_row
@@ -927,17 +969,22 @@ def make_pool(
     *,
     window=WINDOW,
     s_settle=S_SETTLE,
+    n=N,
+    n_in=N_IN,
+    k_in=None,
     **host_options,
 ):
     """A pool from (candidate, config, recording seed): W_in from the recording seed, the random
     structure from realization_seed, drawn in spiking_ssm's exact call order. `canonical` raises for
     any candidate or configuration outside section 2.3's g1 grid. The pool is KernelLsmPool, whose
-    options (frac_bits, p_parts, threads) default to the lineage's record."""
+    options (frac_bits, p_parts, threads) default to the lineage's record. `n`, `n_in`, `k_in`
+    (PREREG-RIW r1) set the pool size, input width and fixed input fan-in; defaults are today's pool."""
     config = canonical(candidate, config)
     seed = realization_seed(candidate, recording_seed)
-    encoder = w_in(recording_seed)
+    wide = (n_in, k_in) != (N_IN, None)  # the default keeps the parent's call (a test seam)
+    encoder = w_in(recording_seed, n, n_in, k_in) if wide else w_in(recording_seed, n)
     kwargs = {"window": window, "s_settle": s_settle}
-    _, pre, weights = _lsm_draw(seed, N, config["k"], config["w"])
+    _, pre, weights = _lsm_draw(seed, n, config["k"], config["w"])
     return POOLS[candidate](pre, weights, config, form, encoder, **kwargs, **host_options)
 
 
