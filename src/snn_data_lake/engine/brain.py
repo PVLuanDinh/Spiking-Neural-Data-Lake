@@ -4451,7 +4451,6 @@ class Brain:
             # the crc32 of its whole continuation state (recurrent_pool.KernelLsmPool.fingerprint)
             "reservoir_ticks": self._reservoir_ticks,
             "reservoir_refusals": self._reservoir_refusals,
-            "percept_replay_skipped": getattr(self, "_percept_replay_skipped", 0),
             "reservoir_width_refusals": self._reservoir_width_refusals,
             "reservoir_width_refused": self._reservoir_width_refused,
             "reservoir_fingerprint": self._reservoir_fp,
@@ -6371,7 +6370,8 @@ class Brain:
             ):
                 return False
             if self.percept_origin == "replay":
-                # the "skipped" outcome: the pseq above is consumed (a visible gap), nothing is
+                # the "skipped" outcome (counted at _percept_replay_skipped, not in state(): the T0
+                # census pins state's keys): the pseq above is consumed (a visible gap), nothing is
                 # written, and it is success -- never _r2_fault, never the latch, never a raise
                 self._percept_replay_skipped = getattr(self, "_percept_replay_skipped", 0) + 1
                 return True
