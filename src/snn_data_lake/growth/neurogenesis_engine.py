@@ -333,16 +333,16 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
         if reason in ("duplicate_id", "seq_regression"):
             refusals[reason] += 1  # not a percept: no row, no chain break
             continue
+        oos = False
         if reason is None:
             seen.add(event["event_id"])
             last = (int(event["session"]), int(event["seq"]))
             session = int(event["session"])
             witnesses.append((session, *proto))
-            # CI0 commit 4: an eligible event of another (or no) task scope is a refused endpoint:
-            # it breaks the chain like any refusal, after it has served as a witness and in order.
-            if scope is not None and event.get("scope") != str(scope):
-                reason = "out_of_scope"
-                refusals[reason] += 1
+            # CI0 commit 4/7: an eligible event of another (or no) task scope is a refused endpoint;
+            # it is marked here and refused in the final pass, AFTER the durability (stale_proto) and
+            # session checks, so only a TRUSTED out-of-scope event joins the vocabulary (seen-set).
+            oos = scope is not None and event.get("scope") != str(scope)
         else:
             refusals[reason] += 1
         session = int(event["session"]) if str(event.get("session", "")).isdigit() else None
@@ -352,7 +352,7 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
         # percepts held are bounded by buffer_cap instead of the journal's length. Same output.
         del x
         rows.append(
-            [reason, session, pseq, event["x"] if reason is None else None, category, proto]
+            [reason, session, pseq, event["x"] if reason is None else None, category, proto, oos]
         )
     # A11.1: use the shared reader's sequence order. A contradiction invalidates ALL
     # session witnesses; a non-decreasing flush count retains the latest landed proof.
@@ -378,12 +378,12 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
     # the durability proof of each eligible event, from its eligible neighbours only
     later, run = [None] * len(rows), {}
     for i in reversed(range(len(rows))):
-        reason, session, _p, _x, _c, proto = rows[i]
+        reason, session, _p, _x, _c, proto, _o = rows[i]
         later[i] = run.get(session)
         if reason is None:
             run[session] = max(run.get(session, -1), proto[1])
     prev, pairs, categories = None, [], set()
-    for i, (reason, session, pseq, x, category, proto) in enumerate(rows):
+    for i, (reason, session, pseq, x, category, proto, oos) in enumerate(rows):
         if reason is None:
             proofs = [*proto, later[i], boots.get(session + 1), chat_flushes.get(session)]
             if current_session == session + 1:
@@ -392,6 +392,11 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
             if not proofs or category >= max(proofs):
                 reason = "stale_proto"
                 refusals[reason] += 1
+        if reason is None and oos:  # CI0 commit 7: refused out_of_scope, but SEEN (the vocabulary)
+            refusals["out_of_scope"] += 1
+            categories.add(category)
+            prev = None
+            continue
         if reason is not None:
             prev = None
             continue
@@ -713,7 +718,9 @@ class NeurogenesisSelfImprove:
         self._buf_x, self._buf_y = out["x"], out["y"]
         self._buf_s = [self._scope] * len(self._buf_x)
         self._buf_o = ["hydrated"] * len(self._buf_x)
-        self._categories = set(out["categories"])
+        # CI0 commit 7: UNION, never assign (the construction-time set is empty today, so None is
+        # unchanged; a scoped reopen keeps the seen-set's past classes)
+        self._categories |= set(out["categories"])
         self.transition_refusals = out["refusals"]
         self._transitions_hydrated = True
         return len(self._buf_x)
