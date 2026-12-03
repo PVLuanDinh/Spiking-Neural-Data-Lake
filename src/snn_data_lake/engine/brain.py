@@ -95,6 +95,9 @@ CIRCADIAN_REFUSED_PREFIX = f"{CIRCADIAN_STATE.removesuffix('.json')}.refused."
 #: names of the records `Brain._keep_refused` writes: `<prefix><store>.<id>.json`
 REFUSED_PREFIX = f"{PROTOTYPES_STATE.removesuffix('.json')}.refused."
 #: D14: the named sub-record (under _T_STATE) carrying the liquid reservoir's whole continuation
+#: CI0 (PREREG-CI0 v3): the keys `Brain(grower_kwargs=...)` accepts; anything else is refused.
+GROWER_KWARGS = frozenset({"l_max"})
+
 RESERVOIR_STATE = "reservoir_pool.json"
 #: CI-IN (T128): the input map's record (sensorimotor/eprop_shd.EncoderInput.record()), written
 #: only by a brain built with one; a default brain neither writes nor needs it.
@@ -397,8 +400,19 @@ class Brain:
         learner_dim=None,
         attention=True,
         input_map=None,
+        grower_kwargs=None,
     ):
         self._seed = int(seed)
+        # CI0 commit 0 (PREREG-CI0 v3 s6): ONE dict of grower knobs, passed to the engine at
+        # construction. Validated HERE, because `_make_neuro` swallows every exception into "no
+        # grower" and an unknown key would otherwise build a brain that silently cannot grow.
+        # None/{} = today's engine byte-identically. Later CI0 commits add their keys to the set.
+        unknown = set(grower_kwargs or {}) - GROWER_KWARGS
+        if unknown:
+            raise ValueError(
+                f"unknown grower_kwargs keys {sorted(unknown)}; allowed {sorted(GROWER_KWARGS)}"
+            )
+        self._grower_kwargs = dict(grower_kwargs or {})
         # CI-IN (T128): a dedicated brain's raw frame source, its learner width, attention off (the
         # four band gains are meaningless on a 700-channel frame), and the input map (the frozen e-prop
         # encoder that replaced the fixed projection, RESULT-CI-IN-PROJ-1202) that maps the frame down
@@ -1714,6 +1728,7 @@ class Brain:
                 # survivor (delta; evidence/l1c-online-readout.md section 4), constructed by the engine
                 # from its kind name; the live instrument scores before it learns on every wake percept.
                 online_readout="delta",
+                **self._grower_kwargs,  # CI0 commit 0: None/{} adds nothing
             )
             # RESTORE the grown substrate from the one durable lake. Before this the engine was
             # rebuilt empty on every start, and the daemon relaunches on every new commit (~20 times
