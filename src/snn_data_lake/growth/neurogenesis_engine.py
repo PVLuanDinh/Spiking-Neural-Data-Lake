@@ -446,7 +446,17 @@ class NeurogenesisSelfImprove:
         # CI0 commit 1b: presize the FIRST refit with this many units drawn from the grower's own
         # candidate distribution on a SEPARATE generator. 0 = today's engine (no draw, no state).
         presize=0,
+        # CI0 commit 5: with a scope set, the refit solves only the current classes' readout columns;
+        # every past class column stays byte-identical on existing units and 0 on new ones.
+        scoped_refit=False,
     ):
+        if not isinstance(scoped_refit, bool):
+            raise ValueError(f"scoped_refit must be a bool, got {scoped_refit!r}")
+        if (
+            scoped_refit and prune
+        ):  # the prune re-solves beta over remapped rows; CI1 never pairs them
+            raise ValueError("scoped_refit needs prune=False")
+        self._scoped_refit = scoped_refit
         if not isinstance(presize, int) or isinstance(presize, bool) or presize < 0:
             raise ValueError(f"presize must be an int >= 0, got {presize!r}")
         self._presize = presize
@@ -833,11 +843,17 @@ class NeurogenesisSelfImprove:
         seed_W = prev.W if (prev is not None and prev.W is not None) else None
         seed_b = prev.b if (prev is not None and prev.b is not None) else None
         presized = bool(self._presize) and prev is None
+        # CI0 commit 5 (variant (a)): with a scope set, the readout is as wide as the vocabulary
+        m_vocab = (
+            max(self._categories) + 1 if self._scope is not None and self._categories else None
+        )
         if (
             presized
         ):  # CI0 1b: the first refit is seeded with L drawn units (the ONE seeded-start path)
             seed_W, seed_b = self._presize_draw(model, int(x_tr.shape[1]))
-        model.fit(x_tr, y_tr, init_W=seed_W, init_b=seed_b)
+        model.fit(x_tr, y_tr, init_W=seed_W, init_b=seed_b, m=m_vocab)
+        if self._scoped_refit and self._scope is not None:
+            self._freeze_past_columns(model, prev, set(buf_y))
         if presized:
             S = model._rates(
                 x_tr.to(model.device).float(), model.W[: self._presize], model.b[: self._presize]
@@ -899,6 +915,21 @@ class NeurogenesisSelfImprove:
         # forbids answering it with a magic cap.
         self._model = model
         self._batch_beta = model.beta.detach().clone() if model.beta is not None else None
+
+    def _freeze_past_columns(self, model, prev, current):
+        """CI0 commit 5, R-6b: every column of a class NOT in the current scope's buffer is restored
+        to its value before this refit on the inherited unit rows (the leading rows, grow-on-top) and
+        is 0 on the rows this refit added. The ridge solve is column-wise independent, so this equals
+        solving the current columns only. Requires prune off (no row remap)."""
+        beta = model.beta
+        n0 = int(prev.W.shape[0]) if prev is not None and prev.W is not None else 0
+        old = prev.beta if prev is not None and prev.beta is not None else None
+        for c in sorted(self._categories - current):
+            if c >= int(beta.shape[1]):
+                continue
+            beta[:, c] = 0.0
+            if old is not None and c < int(old.shape[1]) and n0:
+                beta[:n0, c] = old[:n0, c].to(beta.device)
 
     def _presize_draw(self, model, d):
         """CI0 1b: `presize` units from the grower's own candidate distribution (uniform in

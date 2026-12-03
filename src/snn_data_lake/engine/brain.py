@@ -96,7 +96,7 @@ CIRCADIAN_REFUSED_PREFIX = f"{CIRCADIAN_STATE.removesuffix('.json')}.refused."
 REFUSED_PREFIX = f"{PROTOTYPES_STATE.removesuffix('.json')}.refused."
 #: D14: the named sub-record (under _T_STATE) carrying the liquid reservoir's whole continuation
 #: CI0 (PREREG-CI0 v3): the keys `Brain(grower_kwargs=...)` accepts; anything else is refused.
-GROWER_KWARGS = frozenset({"l_max", "prune", "presize", "task_scope"})
+GROWER_KWARGS = frozenset({"l_max", "prune", "presize", "task_scope", "scoped_refit"})
 
 RESERVOIR_STATE = "reservoir_pool.json"
 #: CI-IN (T128): the input map's record (sensorimotor/eprop_shd.EncoderInput.record()), written
@@ -418,6 +418,9 @@ class Brain:
         _ts = self._grower_kwargs.get("task_scope")
         if _ts is not None and (type(_ts) is not int or _ts < 0):  # _make_neuro would swallow it
             raise ValueError("grower_kwargs['task_scope'] must be None or an int >= 0")
+        _sr = self._grower_kwargs.get("scoped_refit", False)
+        if type(_sr) is not bool or (_sr and self._grower_kwargs.get("prune", True)):
+            raise ValueError("grower_kwargs['scoped_refit'] must be a bool and needs prune False")
         # CI-IN (T128): a dedicated brain's raw frame source, its learner width, attention off (the
         # four band gains are meaningless on a 700-channel frame), and the input map (the frozen e-prop
         # encoder that replaced the fixed projection, RESULT-CI-IN-PROJ-1202) that maps the frame down
