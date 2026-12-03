@@ -4451,6 +4451,7 @@ class Brain:
             # the crc32 of its whole continuation state (recurrent_pool.KernelLsmPool.fingerprint)
             "reservoir_ticks": self._reservoir_ticks,
             "reservoir_refusals": self._reservoir_refusals,
+            "percept_replay_skipped": getattr(self, "_percept_replay_skipped", 0),
             "reservoir_width_refusals": self._reservoir_width_refusals,
             "reservoir_width_refused": self._reservoir_width_refused,
             "reservoir_fingerprint": self._reservoir_fp,
@@ -5677,6 +5678,23 @@ class Brain:
             raise ValueError(f"REFUSED: a class label is a non-negative int (got {label})")
         self._grower_target = label
 
+    PERCEPT_ORIGINS = ("live", "replay")
+
+    @property
+    def percept_origin(self):
+        """Where the percepts now being observed come from; "live" unless the CI1 harness set it."""
+        return getattr(self, "_percept_origin", "live")
+
+    def set_percept_origin(self, origin):
+        """CI1 PREREG v6 0b 8c(ii) (the token CI0 reuses): under "replay" the write-ahead sink SKIPS
+        the journal (replay is never persisted, CI0 item 14) but still consumes the pseq, so
+        hydration breaks the chain across every replay segment. "live" restores journaling."""
+        if origin not in self.PERCEPT_ORIGINS:
+            raise ValueError(
+                f"REFUSED: percept origin {origin!r} is not one of {self.PERCEPT_ORIGINS}"
+            )
+        self._percept_origin = origin
+
     def break_chain(self):
         """CI-IN (R-IN-K1, K3): at every recording start, reset the grower's transition chain and
         clear the class label, so neither the last percept nor the last label crosses into the
@@ -6352,6 +6370,11 @@ class Brain:
                 or "percept" not in KIND_SPECS
             ):
                 return False
+            if self.percept_origin == "replay":
+                # the "skipped" outcome: the pseq above is consumed (a visible gap), nothing is
+                # written, and it is success -- never _r2_fault, never the latch, never a raise
+                self._percept_replay_skipped = getattr(self, "_percept_replay_skipped", 0) + 1
+                return True
             width = f"arm.percept gained width={self.brain.arm.learner.dim}"
             if width not in KIND_SPECS["percept"]["encoders"]:
                 return False  # an unregistered width is refused alone, never latched (rv-p3-a c)
