@@ -65,7 +65,7 @@ def test_a_b_replay_is_skipped_not_journaled_and_live_journaling_resumes(brain):
     live = _segment(brain)
     events = _percept_events()
     assert len(events) == live, "live journal events == live observations"
-    assert brain._r2_fault is None and brain.state()["percept_replay_skipped"] == 4
+    assert brain._r2_fault is None and brain._percept_replay_skipped == 4
     pseqs = [int(e["pseq"]) for e in events]
     assert pseqs == [1, 2, 3, 8, 9, 10], "the 4 skipped replay events consumed pseq 4..7"
 
