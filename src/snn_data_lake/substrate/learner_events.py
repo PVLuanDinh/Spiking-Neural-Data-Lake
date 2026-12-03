@@ -92,7 +92,8 @@ KIND_SPECS = {
             "provenance",
             "encoder",
         ),
-        "encoders": frozenset({"arm.percept gained width=64"}),
+        # CI1 v6 0b item 2c: the 700-wide CI1 learner (raw stretch frames) beside the default 64
+        "encoders": frozenset({"arm.percept gained width=64", "arm.percept gained width=700"}),
     },
     # POST-DATA 2026-10-13, owner2105/2106: one durable aggregate bout, never REM items.
     "sleep_bout": {
