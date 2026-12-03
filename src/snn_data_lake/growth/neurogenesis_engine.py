@@ -632,7 +632,20 @@ class NeurogenesisSelfImprove:
                 self.live_correct += int(pred == cat)
                 self.live_persist += int(self._prev_cat == cat)
                 if self.online_readout is not None:  # L1c: learn from the pair just scored
-                    self._readout_charge += self.online_readout.learn(m, S[0], cat)
+                    frozen = None
+                    if self._scoped_refit and self._scope is not None:  # CI0 commit 6 (R-6e)
+                        current = {
+                            y
+                            for y, s in zip(self._buf_y, self._buf_s, strict=True)
+                            if s == self._scope
+                        }
+                        frozen = sorted(self._categories - current - {cat})
+                    if frozen is None:  # today's three-argument call, unchanged on the default path
+                        self._readout_charge += self.online_readout.learn(m, S[0], cat)
+                    else:
+                        self._readout_charge += self.online_readout.learn(
+                            m, S[0], cat, frozen=frozen
+                        )
         self._prev = feats
         self._pending_prediction = None
         self._prev_cat = cat
