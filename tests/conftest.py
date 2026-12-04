@@ -165,12 +165,44 @@ def bounded_stage_deadline(now_ns, caller=None, budget_s=STAGE_DEADLINE_S):
     return str(min(own, caller_ns))
 
 
+_XDIST_HOW = (
+    "run the parallel pass as the `tests + coverage` job in .github/workflows/ci.yml does "
+    '(`-n auto --dist loadgroup -m "not timing and not pool"`), and the pool and timing tests '
+    "serially after it; the 70% bar is on the self-checks' coverage combined with both passes"
+)
+
+
 def pytest_configure(config):
     import time
 
     os.environ["SNDL_R2_CHILD_DEADLINE_NS"] = bounded_stage_deadline(
         time.time_ns(), os.environ.get("SNDL_R2_CHILD_DEADLINE_NS")
     )
+    if config.getoption("numprocesses", None) and not hasattr(config, "workerinput"):
+        _refuse_a_wrong_parallel_run(config)
+
+
+def _refuse_a_wrong_parallel_run(config):
+    """The xdist controller refuses the two parallel invocations that fail under load and pass
+    alone (measured 2026-12-03 on origin/main):
+    * a bare `-n N` defaults to --dist load, which ignores every xdist_group: carried_state's module
+      fixtures rebuild on several workers and collide (4 failed + 31 errors; 122 passed under
+      loadgroup);
+    * a `pool` or `timing` test beside the workers (pyproject markers: serial only)."""
+    from _pytest.mark.expression import Expression
+
+    if config.getoption("dist") != "loadgroup":
+        raise pytest.UsageError(f"-n needs --dist loadgroup; {_XDIST_HOW}")
+    markexpr = config.getoption("markexpr")  # no -m selects all; an empty Expression reads False
+    beside = [
+        m
+        for m in ("pool", "timing")
+        if not markexpr or Expression.compile(markexpr).evaluate(lambda name, _m=m, **_: name == _m)
+    ]
+    if beside:
+        raise pytest.UsageError(
+            f"-n would run {'/'.join(beside)} tests beside workers; {_XDIST_HOW}"
+        )
 
 
 @pytest.hookimpl(optionalhook=True)
