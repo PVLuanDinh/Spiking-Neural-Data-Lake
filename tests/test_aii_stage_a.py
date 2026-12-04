@@ -66,3 +66,14 @@ def test_classify_turns():
         "error_loser",
         "correct_single",
     ]
+
+
+def test_subset_string_is_refused_and_bare_has_no_stack():
+    # a bare string once iterated as characters and silently built a three-off stack
+    for bad in ("ei", ("ei", "nope")):
+        try:
+            A.make_reader(8000, bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"subset {bad!r} was accepted")
+    assert A.make_reader(8000, "bare").unit.stack is None

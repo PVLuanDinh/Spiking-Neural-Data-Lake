@@ -228,7 +228,13 @@ def make_reader(seed, subset):
     from snn_data_lake.instruments import taught_problems as tp
 
     reader = tc.make_reader("incumbent", tp.PROBLEMS["aii"], seed)
-    if subset != "full":
+    if subset == "bare":  # no stack at all: read beside the empty subset, descriptively (Fold 12)
+        reader.unit.stack = None
+    elif subset != "full":
+        if isinstance(subset, str) or not set(subset) <= set(MECHS):
+            raise ValueError(
+                f"subset must be 'full', 'bare' or a collection of {MECHS}: {subset!r}"
+            )
         st = reader.unit.stack
         reader.unit.stack = type(st)(
             len(reader.unit.responses),
