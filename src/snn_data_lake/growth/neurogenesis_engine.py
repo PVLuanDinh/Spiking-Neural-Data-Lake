@@ -297,6 +297,8 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
 
     from snn_data_lake.substrate.learner_events import KIND_SPECS, AcceptedIds, _refusal
 
+    if iter(events) is events:  # two passes below: a one-shot iterator would give pass 2 nothing
+        raise TypeError("hydrate_transitions needs a re-iterable event source")
     count_slots = ("proto_boot", "proto_flushed")
 
     def classify(event, seen, last):
