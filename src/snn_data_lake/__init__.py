@@ -359,6 +359,8 @@ REGIONS = {
         "ci1_stream",
         # CI1 v6 (s4, 0b 8c): the arm table, CI1 arm names -> CI0 grower_kwargs and make_brain kwargs; offline
         "ci1_arms",
+        # CI1 v6 (s3.5 K2): the ONE eval path, S_sum over bins, pool stepped, no observe or journal; offline
+        "ci1_eval",
         # G1C-NEW (PREREG-NEW.md sections 1b, 3, 5): the CI-IN reference ridge, Gate 1's e1/e2 and the pool-free known answers; offline
         "ci_in_readout",
         # G1C-NEW (PREREG-NEW.md section 8): the four-look design with registered boundaries, the SD pilot and the cap null rule; offline

@@ -246,7 +246,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # row: 344 + 1 = 345.
     # 2026-12-03: instruments.ci1_stream (CI1 v6 task stream), one more REGIONS-only row: 346.
     # 2026-12-04: instruments.ci1_arms (CI1 v6 arm table), one more REGIONS-only row: 347.
-    assert len(S._MOVED) == 347 and "claustrum" not in S._MOVED
+    # 2026-12-04: instruments.ci1_eval (CI1 v6 eval path), one more REGIONS-only row: 348.
+    assert len(S._MOVED) == 348 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
