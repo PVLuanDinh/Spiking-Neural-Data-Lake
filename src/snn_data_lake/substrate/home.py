@@ -1612,7 +1612,15 @@ def load_episodes(
                     )
                     row["reason"] = "decoded"
                     out.append(episode)
-                except (TypeError, ValueError, IndexError, OverflowError, UnicodeError) as exc:
+                # F29: struct.error is a truncated payload; refuse it like any decode failure
+                except (
+                    TypeError,
+                    ValueError,
+                    IndexError,
+                    OverflowError,
+                    UnicodeError,
+                    struct.error,
+                ) as exc:
                     row["reason"] = "episode_decode_refused"
                     row["cause"] = f"{type(exc).__name__}: {exc}"
                     critical.append(ordinal)
