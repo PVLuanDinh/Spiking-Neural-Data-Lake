@@ -1504,6 +1504,8 @@ LEARNER_EVENT_KINDS = frozenset(
 #: F1 (REMAINING-FIXES): low-cardinality slots whose values the strict pass shares, with every key,
 #: through one per-pass memo, so N decoded events hold one copy of "percept", "r2.v1", ... not N.
 #: Equal strings, so every byte the pass returns is unchanged. Never a per-event-unique slot.
+#: `target` and `applied_mask_digest` are listed for their live values (a few intents; "none"):
+#: a slot that turns out unique costs only memo size, never bytes.
 _SHARED_SLOTS = frozenset(
     {
         "kind", "stream", "session", "schema", "valid", "split", "encoder", "provenance",
@@ -1600,7 +1602,9 @@ def load_episodes(
                     if pack_episode(episode) != payload[1:]:
                         raise ValueError("noncanonical episode bytes")
                     episode = {
-                        memo.setdefault(k, k): memo.setdefault(v, v) if k in _SHARED_SLOTS else v
+                        memo.setdefault(k, k): memo.setdefault(v, v)
+                        if k in _SHARED_SLOTS and type(v) is str
+                        else v
                         for k, v in episode.items()
                     }
                     row.update(
