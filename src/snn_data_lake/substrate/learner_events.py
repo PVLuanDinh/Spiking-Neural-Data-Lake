@@ -273,6 +273,53 @@ def _refusal(event, spec, allow_instrument):
     return None
 
 
+def _canonical_decimal(s):
+    return s.isascii() and s.isdigit() and str(int(s)) == s
+
+
+class AcceptedIds:
+    """Bounded boot: membership of the event ids a pass ACCEPTED, in O(sessions + gaps) instead of
+    O(events). A canonical id "<session>-<seq>" whose seq extends its session's last run is held as
+    a seq run; any other id (another spelling, or out of run order) is held as is. Exact membership."""
+
+    def __init__(self):
+        self._starts, self._ends, self._other = {}, {}, set()
+
+    @staticmethod
+    def _order(eid):
+        if type(eid) is not str:
+            return None
+        a, sep, b = eid.partition("-")
+        return (int(a), int(b)) if sep and _canonical_decimal(a) and _canonical_decimal(b) else None
+
+    def add(self, eid):
+        order = self._order(eid)
+        if order is None:
+            self._other.add(eid)
+            return
+        session, seq = order
+        starts, ends = self._starts.setdefault(session, []), self._ends.setdefault(session, [])
+        if ends and seq == ends[-1] + 1:
+            ends[-1] = seq
+        elif not ends or seq > ends[-1]:
+            starts.append(seq)
+            ends.append(seq)
+        else:
+            self._other.add(eid)
+
+    def __contains__(self, eid):
+        if eid in self._other:
+            return True
+        order = self._order(eid)
+        if order is None or order[0] not in self._starts:
+            return False
+        from bisect import bisect_right
+
+        starts, ends = self._starts[order[0]], self._ends[order[0]]
+        i = bisect_right(starts, order[1]) - 1
+        return i >= 0 and order[1] <= ends[i]
+
+
 # distinct-from: faculties/theta_gamma_code.py, instruments/carried_state_controls.py, sleep/nightly_skills.py, engine/brain.py, faculties/global_workspace.py, sleep/lake_consolidation.py, sleep/episode_consolidation.py -- word overlap on "key" only (a repr char-sum, a replay diff, an RNG-state tuple, an event writer, a workspace contest, a recall-count content crc, an assembly content crc); none refuses a repeated learner event (all read 2026-10-07)
 def _sleep_key(event):
     # A sleep event's redo key (r2 prereg 2.8 amendment): one re-execution per (sleep_id, tick).

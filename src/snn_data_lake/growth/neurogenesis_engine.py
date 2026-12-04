@@ -293,11 +293,39 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
 
     Returns `{"x", "y", "categories", "refusals"}`: the last `buffer_cap` pairs, every eligible
     category, and a count per reason."""
-    refusals, seen, last = Counter(), set(), None
-    witness_counts, conflicts, witnesses = {}, {}, []
-    rows = []  # every percept event in lake order: [reason, session, pseq, x, category, proto]
+    from collections import deque
+
+    from snn_data_lake.substrate.learner_events import KIND_SPECS, AcceptedIds, _refusal
+
+    count_slots = ("proto_boot", "proto_flushed")
+
+    def classify(event, seen, last):
+        """One percept against the pass's identity state: (reason, x, category, proto)."""
+        reason, x, category, proto = _percept_refusal(event, width, n_units, seen, last)
+        if reason is None and "scope" in event:  # CI0 A-section 1: a malformed scope is refused
+            from snn_data_lake.substrate.learner_events import canonical_scope
+
+            if not canonical_scope(event["scope"]):
+                reason = "bad_scope"
+        return reason, x, category, proto
+
+    # BOUNDED BOOT, pass 1 of 2 over the SAME events: the session-level proof only (witness
+    # counts, conflicts), in O(sessions). It reproduces the former single pass exactly: witnesses are
+    # folded in lake order, the order the former post-loop fold used.
+    refusals, seen, last = Counter(), AcceptedIds(), None
+    witness_counts, conflicts = {}, {}
+
+    def witness(session, boot, flushed):
+        # A11.1: a contradiction invalidates ALL session witnesses; a non-decreasing flush count
+        # retains the latest landed proof.
+        previous = witness_counts.setdefault(session, (boot, flushed))
+        if previous[0] != boot:
+            conflicts.setdefault(session, set()).add("session_boot_conflict")
+        if flushed < previous[1]:
+            conflicts.setdefault(session, set()).add("session_flushed_conflict")
+        witness_counts[session] = (previous[0], flushed)
+
     for event in events:
-        count_slots = ("proto_boot", "proto_flushed")
         malformed = any(
             k in event and not (type(event[k]) is str and event[k].isascii() and event[k].isdigit())
             for k in count_slots
@@ -306,8 +334,6 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
             # These are the SAME eligible records the shared reader gave learner hydration.
             # A chat-only session's boot proves the preceding session, never an older reused id.
             if event.get("kind") in ("teach", "turn"):
-                from snn_data_lake.substrate.learner_events import KIND_SPECS, _refusal
-
                 if (
                     _refusal(event, KIND_SPECS[event["kind"]], False) is None
                     and event.get("split") == "train"
@@ -316,7 +342,7 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
                     if malformed:
                         conflicts.setdefault(session, set()).add("session_witness_malformed")
                     elif all(k in event for k in count_slots):
-                        witnesses.append((session, *(int(event[k]) for k in count_slots)))
+                        witness(session, *(int(event[k]) for k in count_slots))
             continue
         if malformed:
             # Test the other eligibility checks independently of the broken counts.
@@ -324,12 +350,29 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
             without_counts = dict(event, proto_boot="0", proto_flushed="0")
             if _percept_refusal(without_counts, width, n_units, seen, last)[0] is None:
                 conflicts.setdefault(int(event["session"]), set()).add("session_witness_malformed")
-        reason, x, category, proto = _percept_refusal(event, width, n_units, seen, last)
-        if reason is None and "scope" in event:  # CI0 A-section 1: a malformed scope is refused
-            from snn_data_lake.substrate.learner_events import canonical_scope
+        reason, _x, _c, proto = classify(event, seen, last)
+        if reason is None:
+            seen.add(event["event_id"])
+            last = (int(event["session"]), int(event["seq"]))
+            witness(int(event["session"]), *proto)
+    for reasons in conflicts.values():
+        refusals.update(sorted(reasons))
+    boots = {s: p[0] for s, p in witness_counts.items() if s not in conflicts}
+    chat_flushes = {s: p[1] for s, p in witness_counts.items() if s not in conflicts}
 
-            if not canonical_scope(event["scope"]):
-                reason = "bad_scope"
+    # Pass 2: each percept settled as it streams. The former `later[i]` (the largest flushed count
+    # of a later eligible event of the same session) never exceeds `chat_flushes[session]` in a
+    # session without conflict (flushed counts are non-decreasing there, and the last witness is
+    # the maximum), and a session with a conflict refuses every row, so dropping `later` leaves
+    # max(proofs) unchanged. Held: the last `buffer_cap` pairs as PAYLOAD strings (decoded once,
+    # at the end) and the eligible categories -- bounded by buffer_cap and the vocabulary.
+    seen, last = AcceptedIds(), None
+    prev, categories = None, set()
+    keep = deque(maxlen=int(buffer_cap)) if buffer_cap > 0 else None
+    for event in events:
+        if event.get("kind") != "percept":
+            continue
+        reason, _x, category, proto = classify(event, seen, last)
         if reason in ("duplicate_id", "seq_regression"):
             refusals[reason] += 1  # not a percept: no row, no chain break
             continue
@@ -337,55 +380,19 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
         if reason is None:
             seen.add(event["event_id"])
             last = (int(event["session"]), int(event["seq"]))
-            session = int(event["session"])
-            witnesses.append((session, *proto))
             # CI0 commit 4/7: an eligible event of another (or no) task scope is a refused endpoint;
-            # it is marked here and refused in the final pass, AFTER the durability (stale_proto) and
-            # session checks, so only a TRUSTED out-of-scope event joins the vocabulary (seen-set).
+            # refused AFTER the durability (stale_proto) and session checks, so only a TRUSTED
+            # out-of-scope event joins the vocabulary (seen-set).
             oos = scope is not None and event.get("scope") != str(scope)
         else:
             refusals[reason] += 1
-        session = int(event["session"]) if str(event.get("session", "")).isdigit() else None
+        session = int(event["session"]) if reason is None else None
         pseq = int(event["pseq"]) if reason is None else None
-        # CI0 commit 3 (BUILD-PLAN s15 v13): pass 1 decoded x only to VALIDATE it (above); the row
-        # keeps the PAYLOAD string, and only the kept tail is decoded again below, so the decoded
-        # percepts held are bounded by buffer_cap instead of the journal's length. Same output.
-        del x
-        rows.append(
-            [reason, session, pseq, event["x"] if reason is None else None, category, proto, oos]
-        )
-    # A11.1: use the shared reader's sequence order. A contradiction invalidates ALL
-    # session witnesses; a non-decreasing flush count retains the latest landed proof.
-    for session, boot, flushed in witnesses:
-        previous = witness_counts.setdefault(session, (boot, flushed))
-        if previous[0] != boot:
-            conflicts.setdefault(session, set()).add("session_boot_conflict")
-        if flushed < previous[1]:
-            conflicts.setdefault(session, set()).add("session_flushed_conflict")
-        witness_counts[session] = (previous[0], flushed)
-    for reasons in conflicts.values():
-        refusals.update(sorted(reasons))
-    boots = {
-        session: proto[0] for session, proto in witness_counts.items() if session not in conflicts
-    }
-    chat_flushes = {
-        session: proto[1] for session, proto in witness_counts.items() if session not in conflicts
-    }
-    for row in rows:
-        if row[0] is None and row[1] in conflicts:
-            row[0] = "session_witness_conflict"
-            refusals[row[0]] += 1
-    # the durability proof of each eligible event, from its eligible neighbours only
-    later, run = [None] * len(rows), {}
-    for i in reversed(range(len(rows))):
-        reason, session, _p, _x, _c, proto, _o = rows[i]
-        later[i] = run.get(session)
+        if reason is None and session in conflicts:
+            reason = "session_witness_conflict"
+            refusals[reason] += 1
         if reason is None:
-            run[session] = max(run.get(session, -1), proto[1])
-    prev, pairs, categories = None, [], set()
-    for i, (reason, session, pseq, x, category, proto, oos) in enumerate(rows):
-        if reason is None:
-            proofs = [*proto, later[i], boots.get(session + 1), chat_flushes.get(session)]
+            proofs = [*proto, boots.get(session + 1), chat_flushes.get(session)]
             if current_session == session + 1:
                 proofs.append(n_units)
             proofs = [v for v in proofs if v is not None]
@@ -401,12 +408,13 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
             prev = None
             continue
         if prev is not None and prev[0] == session and prev[1] + 1 == pseq:
-            pairs.append((prev[2], category))
-        prev = (session, pseq, x)
+            if keep is not None:
+                keep.append((prev[2], category))
+        prev = (session, pseq, event["x"])
         categories.add(category)
-    keep = pairs[-int(buffer_cap) :] if buffer_cap > 0 else []
+    keep = list(keep) if keep is not None else []
     return {
-        "x": [unpack_percept(p[0]) for p in keep],  # pass 2: decode the kept tail only
+        "x": [unpack_percept(p[0]) for p in keep],  # decode the kept tail only
         "y": [p[1] for p in keep],
         "categories": categories,
         "refusals": dict(refusals),
