@@ -736,3 +736,30 @@ Changes to 2.18 only (nothing above 2.18 edited): (1) heading and scope paragrap
 ##### 2.18 fold 2 (2026-10-29; policy-enforcer #6461, static, no run, no bar changed)
 
 Changes to 2.18 only: (1) M1: 2.18.2a interval corrected from "about 34 h" to 58.4 h to `a1f4cebf` and 45.5 h to `b137606a`, each named. (2) D-67 ruling recorded under the OWED line in 2.18.2a. (3) m2: 2.18.2a moved after the X2/F4 rows so the six owed gaps render as one table.
+
+##### 2.18.5 Owed text for F7(a) and P1, 2026-12-04 (thread "Prepare engine steps 6 to 8"; text only, no bar changed, no design added for (i))
+
+Branch `claude/g2-aii-fold5-1204` from origin/main `7b1d7053`. Changes to 2.18 only (appended; nothing above moved).
+
+**F7(a), A_ii's A1 reading (closes 2.18.2 row F7 part (a)).** Run 2026-12-04 on `eabc3648` (the composed landing head; the generator module is byte-identical on `7b1d7053`): B1 (`delayed_cue.check_b1` on the aii family) PASSES on dev seeds 8000, 8001, 8002 and 8003; buckets ram 15 / cup 16 / emu 20 / cod 26; all 9 conditions true on every seed (distinct buckets, buckets >= 8, disjoint from the other families, expected buckets, texts within the horizon, texts use the vocabulary, and the rank conditions). Output: `lanes\tickets\ENGINE-STEPS-6-8-1203\o8-generator-read.txt` (outside the repo). **Disclosure:** `check_b1` takes no seed (signature `(words, texts, forbidden=(), expected=None)`); the items (UV) and labels (GREET, GREET, GOAL, GOAL) are fixed, so the four reads are ONE read repeated, and only the teach order differs by seed. The four-seed requirement of 2.18.2 is met literally; it adds no independent evidence over one seed. F7 part (b), the A4 freeze, is unchanged: it waits for the repair arc (`aii-stack-repair-prereg-DRAFT.md`).
+
+**P1 row of 2.18.2, answered by record (not ruled here).** `p1-sample-size-grandfather.md` section 3 row 10 grandfathers this file by name (integrator ruling D-73, policy-enforcer #6592, 2026-10-29; recorded after 2.18 fold 1's read, which is why that read found no list). Its line 6-7 limits that: the exemption covers "the text it held at the tree below; a pre-registration section added to it later is not grandfathered". (ii), A_ii and beta are unfrozen and will be registered by later text, so each still owes a Sample size (P1) section; the gate does not read this file (it is grandfathered), so this stays review-enforced. The section follows.
+
+###### Sample size (P1) -- G2(ii), A_ii and beta: the derivation rule (numbers after the repair arc; O-11)
+
+Not a one-shot count: every design below is sequential. No number is fixed here because none can be honestly: (ii) and A_ii run only on the REPAIRED brain, and no seed of the repaired brain exists yet. 5.1's per-seed records are the UNREPAIRED incumbent (inc.aii 0/8) and are not a variance source for the repaired brain.
+
+| Field | Rule |
+|---|---|
+| Unit and outcome | one learner seed; the per-seed outcome 2.9 registers for (ii), and A4's learned clause for A_ii. Binary per seed, so the measured SD is the binomial sqrt(p(1-p)) |
+| Measured SD | from the repaired brain's measured per-seed rate on the repair arc's stage B confirm seeds (8100-8129) for the confirmed candidate; read once, after stage B, before (ii)'s freeze. beta: from G3's dev run (2.18.2 row F8), not from here |
+| Effect | the bar 2.9 already registers for (ii); A4's registered clause for A_ii. No new bar. The mde at power 0.80 is reported beside it |
+| Target | power 0.80 at the effect, one-sided, at the next alpha term of the open-ended alpha-spending series over the A_ii-repair family (DRAFT O-13, launcher D-82), never at a fresh 0.05 |
+| Looks | three, at about 1/3, 2/3 and 3/3 of the cap, as the repair arc's section 4 |
+| Spending | Lan-DeMets O'Brien-Fleming, exact binomial boundaries, as the repair arc's section 4 |
+| Futility | non-binding: stop iff the exact one-sided 95% upper bound on p is below the effect at a look; efficacy boundaries computed ignoring it |
+| Cap | the smallest n whose power at the effect reaches 0.80 with futility obeyed, computed by `instruments/aii_o6_design.py` (parameterised with the measured rate, or a successor with its own reds) and capped at 30 seeds; seeds from unclaimed numbers in this file's block 8000-8999, claimed by the integrator before the freeze |
+
+**A_ii (proposed reading, for the review round to accept or reject).** A_ii's A4 freeze reads the repair arc's stage B result on the confirmed candidate, whose design is the DRAFT's section 4 (alpha_1 0.0304, n 27, cap 30, looks 10/20/30, futility 1 at L1 and 5 at L2, power at the cap 0.832). A_ii then gets no seeds of its own. If a reviewer rules that A4 must be re-read on fresh seeds, that re-read takes the next alpha term and the rule above.
+
+Owed after this addendum (unchanged rows of 2.18.2): F7(b), F8, X1, X2, F4; plus the DRAFT's O-1, O-3, O-4, O-5/O-10, O-7, O-9, O-12.
