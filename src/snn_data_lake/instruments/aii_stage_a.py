@@ -1,0 +1,519 @@
+"""A_ii stack-repair stage A: per-mechanism loss decomposition (pre-registration DRAFT section 2.3, O-3, Fold 11).
+
+Ported from the round-6 row instrument (`round6.py` panel/coordinates/child, `round5.py` Instrument/factory,
+read-only from the row; P4c). What it measures, per deposit on the A_ii incumbent:
+
+* the round-6 coordinate: a fixed learning-OFF validation panel captured BEFORE teaching gives the contrast vector
+  b = (mean GREET code - mean GOAL code)/2 in PSP units; a deposit's contrast change is (GREET row - GOAL row) . b;
+* PRE / RAW / POST captures (RAW = after reward + NACA, before stabilize), so raw_db, net_db, stabilization_db;
+* NEW: one capture after each POST stage of the live composition (`PlasticityRuleStack._compose` at 09a68ecf):
+  base scaling, base intrinsic, E/I, Benna-Fusi. Each stage changes only the deposited row li, so its contrast
+  change is exactly sign(li) * (row_after - row_before) . b. Captured by WRAPPING the stack instance's stage
+  callables (no stack file is edited), so RA-3 tests the wrapper.
+
+The 8 on/off subsets of {E/I, BF, scaling} give V(S) = 1 - R_single(S) and the Shapley share; the selection rule
+(DRAFT "Selection rule", Fold 8/9) is `select()`. `file_pins()` is the runner's pre-read hash assert (Fold 11).
+
+Pre-data discipline (Fold 11): the self-check fires RA-1/RA-2/RA-3 on a stack fixture only; it runs no brain.
+"""
+
+import hashlib
+import itertools
+import math
+import statistics
+from pathlib import Path
+from unittest.mock import patch
+
+STAGES = ("scaling", "intrinsic", "ei", "bf")
+MECHS = ("ei", "bf", "scaling")
+PINNED_FILES = (
+    "plasticity/plasticity_rule_stack.py",
+    "plasticity/homeostatic_plasticity_stack.py",
+    "readout/interaction_learning.py",
+)
+
+
+def file_pins():
+    """sha256 of the modules a stage-A/confirmatory read depends on, as IMPORTED (Fold 11's pre-read assert)."""
+    root = Path(__file__).resolve().parents[1]
+    return {p: hashlib.sha256((root / p).read_bytes()).hexdigest() for p in PINNED_FILES}
+
+
+def assert_pins(registered):
+    got = file_pins()
+    bad = {p: got[p] for p in registered if got.get(p) != registered[p]}
+    if bad or set(registered) != set(got):
+        raise RuntimeError(
+            f"stage A refuses: imported files differ from the registered pins: {bad}"
+        )
+
+
+# ---- the round-6 coordinate ----------------------------------------------------------------------------------------
+
+
+def panel(unit, rows):
+    """(b, q) coefficient vectors from the ACTUAL captured codes of a learning-OFF read (round6.panel)."""
+    grouped = {label: [] for label in ("GREET", "GOAL")}
+    for row in rows:
+        grouped[row["target"]].append([unit._psp(unit.t_post - t) for t in row["ranks"]])
+    means = {
+        k: [statistics.mean(v) for v in zip(*codes, strict=True)] for k, codes in grouped.items()
+    }
+    g, o = means["GREET"], means["GOAL"]
+    return [(a - c) / 2 for a, c in zip(g, o, strict=True)], [
+        (a + c) / 2 for a, c in zip(g, o, strict=True)
+    ]
+
+
+def coordinates(weights, ids, coeff):
+    diff = [g - o for g, o in zip(weights[ids[0]], weights[ids[1]], strict=True)]
+    return [sum(v * c for v, c in zip(diff, vec, strict=True)) for vec in coeff]
+
+
+def row_db(li, ids, before, after, b):
+    """Contrast change of a change confined to row li (GREET row +, GOAL row -, any other row 0)."""
+    s = 1.0 if li == ids[0] else -1.0 if li == ids[1] else 0.0
+    return s * sum((a - c) * v for a, c, v in zip(after, before, b, strict=True))
+
+
+class ReadCapture:
+    """Captures each learning-OFF read's codes and target (round5.Instrument, trimmed to what the panel needs);
+    asserts the read changes no learner state."""
+
+    def __init__(self, unit):
+        self.unit, self.active, self.splits, self.state_checks = unit, None, [], 0
+
+    def __enter__(self):
+        from snn_data_lake.instruments import taught_problems as tp
+
+        cls, cap = type(self.unit), self
+        encode, route, split = cls.encode, cls.route_text, tp.read_split
+
+        def encoded(unit, features):
+            code = encode(unit, features)
+            if unit is cap.unit and cap.active is not None:
+                cap.active["ranks"] = list(code)
+            return code
+
+        def routed(unit, text):
+            if unit is not cap.unit:
+                return route(unit, text)
+            cap.active = {}
+            answer = route(unit, text)
+            row, cap.active = cap.active, None
+            cap.routes.append(row)
+            return answer
+
+        def read_split(problem, seed, which, reader_route, *, read_index=0, records=None):
+            before = tp.learner_state(cap.unit)
+            cap.routes = []
+            reads = split(
+                problem, seed, which, reader_route, read_index=read_index, records=records
+            )
+            assert before == tp.learner_state(cap.unit), "learning-OFF state changed"
+            cap.state_checks += 1
+            assert len(cap.routes) == len(reads)
+            rows = [dict(r, target=t) for r, (_, t) in zip(cap.routes, reads, strict=True)]
+            cap.splits.append(dict(split=which, epoch=read_index, rows=rows))
+            return reads
+
+        self.patches = [
+            patch.object(cls, "encode", encoded),
+            patch.object(cls, "route_text", routed),
+            patch.object(tp, "read_split", read_split),
+        ]
+        for p in self.patches:
+            p.start()
+        return self
+
+    def __exit__(self, *exc):
+        for p in reversed(self.patches):
+            p.stop()
+
+
+# ---- per-stage capture by wrapping (no stack file edited) ----------------------------------------------------------
+
+
+class StageCapture:
+    """Wraps the stack instance's four POST stage callables; `log` gets one {stage: row_after} per stabilize call.
+    `plant` (RA-2): {position: f(row_in, row_raw) -> row_out} inserted AFTER that position's stage."""
+
+    def __init__(self, stack, plant=None):
+        self.stack, self.plant, self.log, self._cur = stack, plant or {}, [], None
+
+    def _after(self, name, row):
+        self._cur[name] = list(row)
+        if name in self.plant:  # RA-2: the planted stage is its own entry, right after `name`
+            row = list(self.plant[name](row, self._cur["raw"]))
+            self._cur["plant"], self._cur["plant_pos"] = list(row), name
+        return row
+
+    def __enter__(self):
+        st, cap = self.stack, self
+        self._orig = {}
+        compose = st._compose
+
+        def composed(i, weights, activity):
+            cap._cur = {"raw": list(weights), "i": int(i)}
+            w, ctx = compose(i, weights, activity)
+            cap.log.append(cap._cur)
+            cap._cur = None
+            return w, ctx
+
+        def wrap_adapter(obj, name):
+            fn = obj.stabilize
+
+            def stabilize(ctx):
+                ctx = fn(ctx)
+                ctx["weights"] = cap._after(name, ctx["weights"])
+                return ctx
+
+            self._orig[(id(obj), "stabilize")] = (obj, "stabilize")
+            obj.stabilize = stabilize
+
+        homeo, intr = getattr(st, "_homeo", None), getattr(st, "_intr", None)
+        if homeo is not None:
+            wrap_adapter(homeo, "scaling")
+        if intr is not None:
+            wrap_adapter(intr, "intrinsic")
+        if st._ei is not None:
+            apply = st._ei.apply
+
+            def ei_apply(i, w, *a):
+                w, inh = apply(i, w, *a)
+                return cap._after("ei", w), inh
+
+            self._orig[(id(st._ei), "apply")] = (st._ei, "apply")
+            st._ei.apply = ei_apply
+        if st._cons is not None:
+            consolidate = st._cons.consolidate
+
+            def cons(i, w):
+                return cap._after("bf", consolidate(i, w))
+
+            self._orig[(id(st._cons), "consolidate")] = (st._cons, "consolidate")
+            st._cons.consolidate = cons
+        self._orig[(id(st), "_compose")] = (st, "_compose")
+        st._compose = composed
+        return self
+
+    def __exit__(self, *exc):
+        for obj, name in self._orig.values():
+            vars(obj).pop(
+                name, None
+            )  # instance attribute removed: the class method shows through again
+
+
+def stage_dbs(entry, ids, b):
+    """Per-stage contrast change of one stabilize call (absent stages contribute 0)."""
+    i, prev, out = entry["i"], entry["raw"], {}
+    for s in STAGES:
+        if s in entry:
+            out[s] = row_db(i, ids, prev, entry[s], b)
+            prev = entry[s]
+        else:
+            out[s] = 0.0
+        if entry.get("plant_pos") == s:
+            out["plant"] = row_db(i, ids, prev, entry["plant"], b)
+            prev = entry["plant"]
+    return out, prev
+
+
+# ---- one teaching run (a brain run: NOT called by the self-check) ---------------------------------------------------
+
+
+def make_reader(seed, subset):
+    """The A_ii incumbent with the stack restricted to `subset` of MECHS; 'full' keeps the incumbent's own stack."""
+    from snn_data_lake.instruments import taught_campaign as tc
+    from snn_data_lake.instruments import taught_problems as tp
+
+    reader = tc.make_reader("incumbent", tp.PROBLEMS["aii"], seed)
+    if subset != "full":
+        st = reader.unit.stack
+        reader.unit.stack = type(st)(
+            len(reader.unit.responses),
+            seed=seed,
+            ei="ei" in subset,
+            consolidation="bf" in subset,
+            homeostatic="scaling" in subset,
+        )
+    return reader
+
+
+def run(seed, subset="full", epochs=400, plant=None):
+    """Teach A_ii for `epochs` with the capture on; return per-deposit records and the last-50 summary."""
+    from snn_data_lake.instruments import taught_campaign as tc
+    from snn_data_lake.instruments import taught_problems as tp
+    from snn_data_lake.substrate.home import throwaway_home
+
+    with throwaway_home():
+        reader = make_reader(seed, subset)
+        unit = reader.unit
+        with ReadCapture(unit) as first:
+            tp.read_split(tp.PROBLEMS["aii"], seed, "validation", reader.route)
+        b, q = coeff = panel(unit, first.splits[0]["rows"])
+        ids = [unit.responses.index(t) for t in ("GREET", "GOAL")]
+        cls = type(unit)
+        deposit, interact = cls._deposit, cls.interact
+        deposits, call = [], [0]
+        cap = StageCapture(unit.stack, plant) if unit.stack is not None else None
+
+        def observed(cur, li, code, d):
+            pre = coordinates(cur.weights(), ids, coeff)
+            n0 = len(cap.log) if cap else 0
+            res = deposit(cur, li, code, d)
+            post = coordinates(cur.weights(), ids, coeff)
+            rec = dict(call=call[0], li=li, d=float(d), pre=pre, post=post, net_db=post[0] - pre[0])
+            if cap and len(cap.log) > n0:
+                entry = cap.log[-1]
+                rec["raw_db"] = row_db(li, ids, cur_row_pre[0], entry["raw"], b)
+                rec["stage"], out = stage_dbs(entry, ids, b)
+                rec["stabilization_db"] = post[0] - pre[0] - rec["raw_db"]
+                rec["ra1"] = abs(sum(rec["stage"].values()) - rec["stabilization_db"])
+            else:  # bare learner: RAW == POST
+                rec["raw_db"], rec["stage"], rec["stabilization_db"], rec["ra1"] = (
+                    rec["net_db"],
+                    {},
+                    0.0,
+                    0.0,
+                )
+            deposits.append(rec)
+            return res
+
+        cur_row_pre = [None]
+
+        def observed_outer(cur, li, code, d):
+            cur_row_pre[0] = list(cur.neurons[li].w)
+            return observed(cur, li, code, d)
+
+        def interacted(cur, *a, **k):
+            call[0] += 1
+            return interact(cur, *a, **k)
+
+        epoch_marks = []
+        patches = [
+            patch.object(cls, "_deposit", observed_outer),
+            patch.object(cls, "interact", interacted),
+        ]
+        for p in patches:
+            p.start()
+        try:
+            ctx = cap if cap else _Null()
+            with ctx:
+                result = tc.attempt(
+                    tp.PROBLEMS["aii"],
+                    reader,
+                    seed,
+                    epochs,
+                    on_epoch_end=lambda k, *_: epoch_marks.append(len(deposits)),
+                )
+        finally:
+            for p in reversed(patches):
+                p.stop()
+    _classify(deposits)
+    start = epoch_marks[-51] if len(epoch_marks) > 50 else 0
+    return dict(
+        seed=seed,
+        subset=subset,
+        result=result,
+        deposits=deposits,
+        tail=deposits[start:],
+        final_weights=unit.weights(),
+    )
+
+
+class _Null:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _classify(deposits):
+    """Turn type from `interact`: 1 deposit = correct-single; 2 = error-pair target (+1) then loser (-1)."""
+    for _, grp in itertools.groupby(deposits, key=lambda r: r["call"]):
+        grp = list(grp)
+        if len(grp) == 1:
+            grp[0]["turn"] = "correct_single"
+        else:
+            grp[0]["turn"], grp[1]["turn"] = "error_target", "error_loser"
+
+
+# ---- the frozen selection rule --------------------------------------------------------------------------------------
+
+
+def r_single(tail):
+    cs = [r for r in tail if r.get("turn") == "correct_single"]
+    raw = sum(r["raw_db"] for r in cs)
+    return (sum(r["net_db"] for r in cs) / raw if raw > 0 else None), raw
+
+
+def sequential_shares(tail):
+    """L_s = -(sum of db_stage over correct-single deposits); share over stages with L > 0 (DRAFT selection rule)."""
+    cs = [r for r in tail if r.get("turn") == "correct_single"]
+    loss = {s: -sum(r["stage"].get(s, 0.0) for r in cs) for s in STAGES}
+    pos = sum(v for v in loss.values() if v > 0)
+    return loss, {s: (loss[s] / pos if loss[s] > 0 and pos > 0 else 0.0) for s in STAGES}
+
+
+def shapley(v):
+    """v: {frozenset(subset of MECHS): value}. Share_m = phi_m / sum of max(phi, 0) (DRAFT on/off attribution)."""
+    n, phi = len(MECHS), {}
+    for m in MECHS:
+        rest = [x for x in MECHS if x != m]
+        phi[m] = sum(
+            math.factorial(len(s))
+            * math.factorial(n - len(s) - 1)
+            / math.factorial(n)
+            * (v[frozenset(s) | {m}] - v[frozenset(s)])
+            for k in range(n)
+            for s in itertools.combinations(rest, k)
+        )
+    pos = sum(max(p, 0.0) for p in phi.values())
+    return phi, {m: (max(phi[m], 0.0) / pos if pos > 0 else 0.0) for m in MECHS}
+
+
+CANDIDATE = {"ei": "K-EI", "bf": "K-BF", "scaling": "HALT (K-HS struck, Fold 9)"}
+
+
+def select(per_seed):
+    """per_seed: list of {"v_full", "raw_sum", "seq": {stage: share}, "shap": {mech: share}}. Returns the pick."""
+    if any(s["v_full"] <= 1 or s["raw_sum"] <= 0 for s in per_seed):
+        return "HALT (contradiction guard)"
+    for m in MECHS:
+        if all(s["seq"][m] > 0.5 and s["shap"][m] > 0.5 for s in per_seed):
+            return CANDIDATE[m]
+    return "K-COMP"
+
+
+# ---- self-check: fixture only, no brain ----------------------------------------------------------------------------
+
+
+def _fixture(subset=MECHS, seed=3):
+    from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
+
+    return PlasticityRuleStack(
+        4,
+        seed=seed,
+        ei="ei" in subset,
+        consolidation="bf" in subset,
+        homeostatic="scaling" in subset,
+    )
+
+
+def _drive(stack, steps=200, seed=11):
+    """A deterministic stabilize workload on the fixture; returns [(i, raw_row, returned_row)] per step."""
+    import random
+
+    rng, rows, out = random.Random(seed), {i: [0.4, 0.2, 0.1, 0.3, 0.2, 0.1] for i in range(4)}, []
+    for _ in range(steps):
+        i = rng.randrange(4)
+        act = [rng.random() for _ in range(6)]
+        raw = [w + 0.05 * rng.choice((1, -1)) * a for w, a in zip(rows[i], act, strict=True)]
+        rows[i] = stack.stabilize(i, raw, act)
+        out.append((i, raw, list(rows[i])))
+    return out
+
+
+def _ra1_worst(log, steps, ids, b):
+    """RA-1 on the fixture: per call, |sum of stage dbs - contrast change from RAW to what stabilize returned|."""
+    assert len(log) == len(steps)
+    return max(
+        abs(sum(stage_dbs(e, ids, b)[0].values()) - row_db(i, ids, raw, ret, b))
+        for e, (i, raw, ret) in zip(log, steps, strict=True)
+    )
+
+
+def selfcheck():
+    b, ids = [0.3, -0.1, 0.2, 0.0, 0.5, -0.2], [0, 1]
+    # RA-3: the wrapper changes nothing (bit-identical rows over 200 steps), and every stage is captured
+    plain = _drive(_fixture())
+    st = _fixture()
+    with StageCapture(st) as cap:
+        wrapped = _drive(st)
+    assert plain == wrapped, "RA-3: capture changed the composition"
+    assert all(set(STAGES) <= set(e) for e in cap.log)
+    assert not any(k in vars(st) for k in ("_compose",)), "wrapper not removed on exit"
+    # RA-1: the stage dbs sum to the whole stabilization change stabilize returned, on every call
+    assert _ra1_worst(cap.log, wrapped, ids, b) <= 1e-12
+    assert all(
+        stage_dbs(e, ids, b)[0]["intrinsic"] == 0.0 for e in cap.log
+    )  # intrinsic returns w unchanged
+    # RA-1 can fire: a missing capture point (Benna-Fusi left unwrapped) breaks the sum
+    st = _fixture()
+    with StageCapture(st) as cap:
+        del st._cons.consolidate  # the class method shows through: BF runs but is not captured
+        steps = _drive(st, steps=60)
+    assert _ra1_worst(cap.log, steps, ids, b) > 1e-9, "RA-1 blind to an uncaptured stage"
+
+    # RA-2: a planted stage that zeroes the row's contrast (projects the row off b) is attributed exactly the row's
+    # whole contrast at its position, and no other stage is charged for it
+    bb = sum(v * v for v in b)
+
+    def zero(row, raw):
+        d = sum(x * v for x, v in zip(row, b, strict=True)) / bb
+        return [x - d * v for x, v in zip(row, b, strict=True)]
+
+    for pos in STAGES:
+        st = _fixture()
+        with StageCapture(st, plant={pos: zero}) as cap:
+            _drive(st, steps=60)
+        seen = 0
+        for e in cap.log:
+            if e["i"] not in ids:
+                continue
+            dbs, _ = stage_dbs(e, ids, b)
+            s = 1.0 if e["i"] == ids[0] else -1.0
+            held = s * sum(
+                x * v for x, v in zip(e[pos], b, strict=True)
+            )  # row contrast just before the plant
+            assert abs(dbs["plant"] + held) <= 1e-12, (pos, dbs["plant"], held)
+            assert abs(s * sum(x * v for x, v in zip(e["plant"], b, strict=True))) <= 1e-12
+            seen += abs(held) > 1e-6
+        assert seen, f"RA-2 fixture never held contrast at {pos}"
+
+    # Shapley: an additive game returns each player's own value; a pure 3-way interaction splits evenly
+    subsets = [frozenset(s) for k in range(4) for s in itertools.combinations(MECHS, k)]
+    own = {"ei": 1.0, "bf": 2.0, "scaling": 0.0}
+    phi, share = shapley({s: sum(own[m] for m in s) for s in subsets})
+    assert all(abs(phi[m] - own[m]) < 1e-12 for m in MECHS) and abs(share["bf"] - 2 / 3) < 1e-12
+    assert all(
+        abs(p - 1.0) < 1e-12 for p in shapley({s: 3.0 * (len(s) == 3) for s in subsets})[0].values()
+    )
+    # the selection rule: every branch reachable
+    s_ei = dict(
+        v_full=4.0,
+        raw_sum=1.0,
+        seq={"ei": 0.9, "bf": 0.1, "scaling": 0.0},
+        shap={"ei": 0.8, "bf": 0.2, "scaling": 0.0},
+    )
+    s_mix = dict(s_ei, seq={"ei": 0.4, "bf": 0.6, "scaling": 0.0})
+    s_sc = dict(
+        s_ei,
+        seq={"ei": 0.0, "bf": 0.0, "scaling": 1.0},
+        shap={"ei": 0.0, "bf": 0.0, "scaling": 1.0},
+    )
+    assert select([s_ei] * 8) == "K-EI" and select([s_ei] * 7 + [s_mix]) == "K-COMP"
+    assert select([dict(s_ei, v_full=1.0)] + [s_ei] * 7) == "HALT (contradiction guard)"
+    assert select([dict(s_ei, raw_sum=0.0)] + [s_ei] * 7) == "HALT (contradiction guard)"
+    assert select([s_sc] * 8).startswith("HALT (K-HS")
+    # pins: the assert refuses a wrong hash and a missing file
+    pins = file_pins()
+    assert_pins(pins)
+    for bad in (
+        dict(pins, **{PINNED_FILES[0]: "0" * 64}),
+        {PINNED_FILES[0]: pins[PINNED_FILES[0]]},
+    ):
+        try:
+            assert_pins(bad)
+        except RuntimeError:
+            continue
+        raise AssertionError("pin assert did not refuse")
+    print(
+        "aii_stage_a selfcheck OK: RA-1 (+its red), RA-2 x4 positions, RA-3 on the stack fixture; Shapley; selection; pins"
+    )
+
+
+if __name__ == "__main__":
+    selfcheck()

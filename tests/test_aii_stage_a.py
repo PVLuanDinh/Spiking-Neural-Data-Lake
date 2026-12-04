@@ -1,0 +1,68 @@
+"""Reds for `src/snn_data_lake/instruments/aii_stage_a.py` (A_ii stack-repair stage A, O-3).
+
+Fixture only: no brain run, so no stage-A data is produced before the freeze marker.
+"""
+
+import itertools
+
+from snn_data_lake.instruments import aii_stage_a as A
+
+
+def test_selfcheck_runs():
+    A.selfcheck()
+
+
+def test_capture_is_removed_on_exit():
+    st = A._fixture()
+    before = dict(vars(st._ei)), dict(vars(st._cons)), dict(vars(st))
+    with A.StageCapture(st):
+        assert "_compose" in vars(st)
+    assert (dict(vars(st._ei)), dict(vars(st._cons)), dict(vars(st))) == before
+
+
+def test_row_db_signs():
+    b, ids = [1.0, 0.0], [0, 1]
+    assert A.row_db(0, ids, [0.0, 0.0], [1.0, 5.0], b) == 1.0
+    assert A.row_db(1, ids, [0.0, 0.0], [1.0, 5.0], b) == -1.0
+    assert A.row_db(2, ids, [0.0, 0.0], [1.0, 5.0], b) == 0.0
+
+
+def test_absent_mechanism_contributes_zero():
+    st = A._fixture(subset=("bf",))
+    with A.StageCapture(st) as cap:
+        A._drive(st, steps=20)
+    for e in cap.log:
+        dbs, _ = A.stage_dbs(e, [0, 1], [0.3, -0.1, 0.2, 0.0, 0.5, -0.2])
+        assert dbs["ei"] == 0.0 and dbs["scaling"] == 0.0
+
+
+def test_sequential_shares_ignore_gaining_stages():
+    tail = [
+        dict(
+            turn="correct_single", stage={"scaling": 0.0, "intrinsic": 0.0, "ei": -3.0, "bf": 1.0}
+        ),
+        dict(turn="error_target", stage={"scaling": -9.0, "intrinsic": 0.0, "ei": 0.0, "bf": 0.0}),
+    ]
+    loss, share = A.sequential_shares(tail)
+    assert (
+        loss["ei"] == 3.0 and loss["bf"] == -1.0 and loss["scaling"] == 0.0
+    )  # error turns are not counted
+    assert share == {"scaling": 0.0, "intrinsic": 0.0, "ei": 1.0, "bf": 0.0}
+
+
+def test_shapley_efficiency():
+    subsets = [frozenset(s) for k in range(4) for s in itertools.combinations(A.MECHS, k)]
+    v = {s: (len(s) ** 2) + (0.5 if "bf" in s else 0.0) for s in subsets}
+    phi, _ = A.shapley(v)
+    assert abs(sum(phi.values()) - (v[frozenset(A.MECHS)] - v[frozenset()])) < 1e-12
+
+
+def test_classify_turns():
+    d = [dict(call=1), dict(call=2), dict(call=2), dict(call=3)]
+    A._classify(d)
+    assert [x["turn"] for x in d] == [
+        "correct_single",
+        "error_target",
+        "error_loser",
+        "correct_single",
+    ]
