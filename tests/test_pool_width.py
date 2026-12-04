@@ -79,3 +79,27 @@ def test_kept_column_drive_is_bit_identical_to_the_dense_drive():
     dense = rp.make_pool("lsm", PD_POOL_CONFIG, 4, "carried", window=0)
     dense._drive(np.zeros(64))
     assert dense._kept[1] is None  # the default pool keeps the dense drive
+
+
+def test_brain_reservoir_shape_binds_and_refuses_another_shape():
+    from snn_data_lake.engine import brain as B
+
+    default = B.make_reservoir(0)
+    assert "shape" not in B._reservoir_binding(default, 0)  # today's record schema is unchanged
+    assert B.make_reservoir(0, [rp.N, rp.N_IN, None]).w_in.tobytes() == default.w_in.tobytes()
+    wide = B.make_reservoir(0, [300, 700, 64])
+    assert wide.w_in.shape == (300, 700) and B._reservoir_binding(wide, 0)["shape"] == [
+        300,
+        700,
+        64,
+    ]
+    wide.percept(np.full(700, 0.05))
+    rec = B.reservoir_carrier(wide, 0, 1)
+    pool, ticks = B.restore_reservoir(rec, 0, [300, 700, 64])
+    assert ticks == 1 and pool.fingerprint() == wide.fingerprint()
+    with pytest.raises(ValueError, match="REFUSED"):
+        B.restore_reservoir(rec, 0)  # a default brain never adopts a widened pool
+    with pytest.raises(ValueError, match="REFUSED"):
+        B.restore_reservoir(B.reservoir_carrier(default, 0, 0), 0, [300, 700, 64])
+    with pytest.raises(ValueError, match="REFUSED"):
+        B.make_reservoir(0, [300, 700, 701])

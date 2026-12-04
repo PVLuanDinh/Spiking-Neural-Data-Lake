@@ -123,24 +123,47 @@ def reservoir_recording_seed(brain_seed):
     return RESERVOIR_SEED_BASE + brain_seed
 
 
-def make_reservoir(seed):
+def _reservoir_shape(shape):
+    """`shape` as a list [n, n_in, k_in] (PREREG-RIW r1), or None for today's pool. A shape equal to
+    the default (N, N_IN, no fan-in) is normalised to None so a default brain stays byte-identical."""
+    from snn_data_lake.reservoir.recurrent_pool import N_IN, N
+
+    if shape is None:
+        return None
+    n, n_in, k_in = shape
+    if (n, n_in, k_in) == (N, N_IN, None):
+        return None
+    if not (int(n) > 0 and int(n_in) > 0 and (k_in is None or 0 < int(k_in) <= int(n_in))):
+        raise ValueError(f"REFUSED: reservoir shape {shape!r}")
+    return [int(n), int(n_in), None if k_in is None else int(k_in)]
+
+
+def make_reservoir(seed, shape=None):
     """The brain's one liquid reservoir pool (P4d, D14): Part D's tuned g1 LSM through the one pool
     factory the posed-problem readers use, form "carried", window 0, recording seed
-    `reservoir_recording_seed(seed)`."""
+    `reservoir_recording_seed(seed)`. `shape` [n, n_in, k_in] widens it (PREREG-RIW r1); None is
+    today's 256-unit, 64-input pool."""
     from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
     from snn_data_lake.reservoir.recurrent_pool import N_IN, make_pool
 
-    pool = make_pool("lsm", PD_POOL_CONFIG, reservoir_recording_seed(seed), "carried", window=0)
-    if pool.w_in.shape[1] != N_IN:  # the wake percept is fed as-is: the encoder must be N_IN wide
-        raise ValueError(f"REFUSED: reservoir encoder width {pool.w_in.shape[1]}, not {N_IN}")
+    shape = _reservoir_shape(shape)
+    size = {} if shape is None else dict(zip(("n", "n_in", "k_in"), shape, strict=True))
+    pool = make_pool(
+        "lsm", PD_POOL_CONFIG, reservoir_recording_seed(seed), "carried", window=0, **size
+    )
+    want = N_IN if shape is None else shape[1]
+    if pool.w_in.shape[1] != want:  # the wake percept is fed as-is: the encoder must be that wide
+        raise ValueError(f"REFUSED: reservoir encoder width {pool.w_in.shape[1]}, not {want}")
+    pool.shape = shape
     return pool
 
 
 def _reservoir_binding(pool, seed):
-    """What a reservoir record is bound to: everything the factory rebuilds from the seed."""
+    """What a reservoir record is bound to: everything the factory rebuilds from the seed. A
+    widened pool also binds its shape (a new key only when not today's pool, P4b)."""
     from snn_data_lake.reservoir.recurrent_pool import _crc_arrays, crc_json
 
-    return {
+    binding = {
         "schema": RESERVOIR_SCHEMA,
         "seed": seed,
         "recording_seed": reservoir_recording_seed(seed),
@@ -149,6 +172,9 @@ def _reservoir_binding(pool, seed):
         "input_crc": _crc_arrays({"w_in": pool.w_in}),
         "host": [pool.frac_bits, pool.p_parts, pool.threads],
     }
+    if getattr(pool, "shape", None) is not None:
+        binding["shape"] = pool.shape
+    return binding
 
 
 # The kernel carrier is the replay gate's capture/restore, as readout/posed_problem.py's
@@ -170,13 +196,13 @@ def reservoir_carrier(pool, seed, ticks):
     }
 
 
-def restore_reservoir(rec, seed):
-    """(pool, ticks) rebuilt from `rec` onto a fresh `make_reservoir(seed)`; ValueError("REFUSED:
-    ...") for a malformed record, one bound to another build (`foreign`), or one whose restored
-    pool does not reproduce the recorded fingerprint. Nothing is installed on a refusal."""
+def restore_reservoir(rec, seed, shape=None):
+    """(pool, ticks) rebuilt from `rec` onto a fresh `make_reservoir(seed, shape)`; ValueError("REFUSED:
+    ...") for a malformed record, one bound to another build (`foreign`, another shape included), or
+    one whose restored pool does not reproduce the recorded fingerprint. Nothing is installed on a refusal."""
     from snn_data_lake.gates.replay_gate import restore
 
-    pool = make_reservoir(seed)
+    pool = make_reservoir(seed, shape)
     binding = _reservoir_binding(pool, seed)
     if not (isinstance(rec, dict) and set(rec) == set(binding) | _RESERVOIR_STATE_KEYS):
         raise ValueError("REFUSED: malformed reservoir record")
@@ -397,6 +423,7 @@ class Brain:
         learner_dim=None,
         attention=True,
         input_map=None,
+        reservoir_shape=None,
     ):
         self._seed = int(seed)
         # CI-IN (T128): a dedicated brain's raw frame source, its learner width, attention off (the
@@ -803,7 +830,10 @@ class Brain:
         # (`make_reservoir`), restored from the lake when persisted (`_restore_reservoir`).
         # `_wake_tick` drives it with each wake percept; its output is NOT consumed yet (the
         # readout return is the next step).
-        self.reservoir = make_reservoir(self._seed)
+        self._reservoir_shape = _reservoir_shape(
+            reservoir_shape
+        )  # None: today's pool (PREREG-RIW r1)
+        self.reservoir = make_reservoir(self._seed, self._reservoir_shape)
         self._reservoir_ticks = 0  # wake percepts the pool took, carried across restarts
         self._reservoir_refusals = 0  # wake percepts refused (wrong shape, non-finite, raised)
         self._reservoir_width_refusals = 0  # of those, refused for a width other than N_IN
@@ -2814,16 +2844,15 @@ class Brain:
         `reservoir_width_refused` (the last refused shape). No pad is applied; a CI-IN brain maps its raw frame first (input map)."""
         import numpy as np
 
-        from snn_data_lake.reservoir.recurrent_pool import N_IN
-
         try:
             if self._input_map is not None:  # CI-IN: raw frame -> N_IN (refuses a bad frame)
                 percept = self._input_map.apply(percept)
             x = np.asarray(percept, dtype=np.float64)
-            if x.shape != (N_IN,):
+            width = self.reservoir.w_in.shape[1]  # N_IN for today's pool; the widened pool's own
+            if x.shape != (width,):
                 self._reservoir_width_refusals += 1
                 self._reservoir_width_refused = list(x.shape)
-                raise ValueError(f"REFUSED: reservoir percept width {x.shape}, not ({N_IN},)")
+                raise ValueError(f"REFUSED: reservoir percept width {x.shape}, not ({width},)")
             if not np.all(np.isfinite(x)):
                 raise ValueError("REFUSED: reservoir percept holds a non-finite value")
             self.reservoir.percept(x)
@@ -5662,7 +5691,9 @@ class Brain:
         if rec is None:
             return "absent: fresh pool (the lake holds no reservoir record)"
         try:
-            self.reservoir, self._reservoir_ticks = restore_reservoir(rec, self._seed)
+            self.reservoir, self._reservoir_ticks = restore_reservoir(
+                rec, self._seed, self._reservoir_shape
+            )
             return None
         except Exception as e:
             self._reservoir_carried = rec
