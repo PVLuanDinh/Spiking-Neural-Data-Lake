@@ -493,3 +493,57 @@ Folds the policy-enforcer's #7019 on `c275b299`. One row per item in `lanes/engi
 - **NIT:** vacuous `joint(0) == 0` replaced by a lax-boundary red on the joint lattice; a failing-bare-arm (RD-5) red and a VOID-before-MET red added; the Monte Carlo now covers the joint lattice; `_fixed_sample` and `--looks` raise ValueError (CLI exits with a usage error).
 
 - **MOVED (2026-11-01, ARC 6 P4c):** the script `tools/aii_o6_design.py` is now `src/snn_data_lake/instruments/aii_o6_design.py` (registered in the governed tree, stdlib-only and brain-free as before); the `@sha` paths cited above name its location at those commits and are unchanged.
+
+## Addendum 0 (2026-12-04, PRE-DATA) -- the four candidate diffs, frozen (O-14)
+
+Written before any stage-A run. Nothing in this addendum was run: no candidate, no sham, no seed. The diffs are against
+`origin/main` @ `7b1d7053`; `plasticity_rule_stack.py` and `homeostatic_plasticity_stack.py` are byte-unchanged from
+`c4c10b28`, so section 2.1's line cites still hold. Each file applies cleanly to that base (`git apply --check`, the only
+thing checked). Files under `evidence/aii-addendum0/`, sha256 prefixes:
+
+| Candidate | Diff | sha256 | Identity sham | sha256 |
+|---|---|---|---|---|
+| K-EI | `K-EI.patch` | `2d88320bdc407dc4` | `K-EI-sham.patch` | `d2b08ae9af41243b` |
+| K-HS | `K-HS.patch` | `a7db7e9abc59f077` | `K-HS-sham.patch` | `43e50175f2185c90` |
+| K-BF | `K-BF.patch` | `33717e2a352850c6` | `K-BF-sham.patch` | `803dbeb735071901` |
+| K-COMP | `K-COMP.patch` | `5e5b465ce49d812c` | `K-COMP-sham.patch` | `bf50acbce40cc5aa` |
+
+**The shapes as written (section 2.3, no free parameter, no new constant).**
+- K-EI: `_EIBalance.apply` keeps `f`, and returns `w - c * a` with `c = (1 - f) * drive / (a . a)`, so the drive after the
+  trim is `f * drive` exactly. Sham: the same code along `d = w` (the row itself), which is `w * f` up to rounding.
+- K-HS: inside `_HomeostaticScaling.stabilize`, the reused `HomeostaticNeuron.stabilize` still runs and sets the target
+  drive `y_new`; the row is then `w0 - c * x` with `c = (y - y_new) / (x . x)`. Sham: along `d = w0`.
+- K-BF: `consolidate(i, weights, entry)` deposits `entry - prev` (the row as it entered `stabilize`) and returns
+  `fast beaker + (weights - entry)`; `prev` is that return. Sham: `entry` = the corrected row, which is the original
+  call exactly.
+- K-COMP: `stabilize` runs Benna-Fusi on the deposited row first, then the base sandwich, then E/I. Sham: a
+  comment-only diff; a reordering has no non-trivial identity form (disclosed).
+
+**Predicted sign of R on dev seeds 8000 / 8001 / 8002 / 8003** (R = net/raw contrast ratio over correct-single deposits,
+section 2.2 item 4; the original reads +0.0016 / +0.0070 / +0.0075 / -0.0012). Predictions, not evidence:
+- K-HS: **+ / + / + / -**, and bit-identical to the original. Scaling never fires inside the full stack on A_ii
+  (max drive/ceiling 0.43-0.46 < 1, section 2.2 item 6), so the K-HS branch is never entered. A K-HS run that
+  differs from the original at all on these seeds falsifies item 6, not K-HS.
+- K-EI: **+ / + / + / +**. The trim no longer scales the stored contrast; it removes drive only along the current
+  input.
+- K-BF: **+ / + / + / +**. The deep store no longer receives the trims, so the pull toward it stops undoing the deposit.
+- K-COMP: **+ / + / + / +**, low confidence: E/I still scales the whole row after the reorder, so this prediction is
+  the weakest of the four.
+- Every sham: R equal to the original's on every seed (K-EI and K-HS within float rounding; K-BF and K-COMP exactly).
+
+**Disclosures found while writing the diffs (for the O-10 review round, not resolved here).**
+1. **K-EI touches three lines outside `apply`.** `apply` needs the activity vector, so both call sites pass it:
+   `stabilize` and `learning_step`. The math changes in one method only; the reviewers rule whether this meets
+   stage B's "one existing method is edited".
+2. **A second composition path exists today.** `PlasticityRuleStack.learning_step` (the self-check sandwich) composes
+   the stages separately from `stabilize`. K-BF keeps the original semantics there (`entry` = `w`), and K-COMP
+   reorders `stabilize` only. So under K-BF or K-COMP the self-check path and the live path disagree. This predates
+   the repair (P2 hazard, unfiled until now); the review decides whether stage B must also edit `learning_step`.
+3. **K-BF makes the base and E/I trims transient.** As section 2.3 words it, a correction rides on the returned
+   weight for one step and never enters the cascade. At the next deposit the beaker carries only R-STDP events, so
+   trims do not accumulate across steps. That may be the repair, or it may disable E/I and scaling as stabilizers.
+   E3 liveness (O-4) would read it. Flagged so the reviewers can rule on it before data, rather than stage B finding it.
+4. **K-EI's sham differs from the original at zero drive.** When `w . a = 0` the sham returns `w` and the original
+   returns `w * f`. This applies to rows with zero drive only.
+5. Docstrings that say "multiplicative" (`_EIBalance`, `_HomeostaticScaling`) are left as they are in the diffs, and
+   stage B updates them for the one candidate it confirms.
