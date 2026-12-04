@@ -74,6 +74,18 @@ def update_replay_store(store, task_recordings, labels, seed, t, m=M_PER_CLASS):
     return out
 
 
+def _model_sha(model):
+    """sha256 over the grower model's W, b and beta bytes (None without a fitted model): 2b's fine check."""
+    import hashlib
+
+    if model is None or model.W is None or model.beta is None:
+        return None
+    h = hashlib.sha256()
+    for t in (model.W, model.b, model.beta):
+        h.update(t.detach().cpu().numpy().astype("<f4").tobytes())
+    return h.hexdigest()
+
+
 def run_task(
     seed,
     arm,
@@ -86,6 +98,7 @@ def run_task(
     replay_store=(),
     dev=None,
     max_recordings=None,
+    reset_pool=False,
 ):
     """One task; returns {'accuracy', 'n_units', 'violations', 'fed', 'refits'}. The caller owns NORD_HOME."""
     from snn_data_lake.engine.brain import make_brain
@@ -107,6 +120,8 @@ def run_task(
     )
     try:
         feed.brain = brain
+        if reset_pool:  # ONLY inside the 0b 2b invariance record, never in a counted run
+            brain.reservoir.reset_carriers()
         ledger = Ledger(brain, arm)
         while not feed.done:
             brain.tick()
@@ -125,6 +140,7 @@ def run_task(
         )
         model = brain.neuro._model
         return {
+            "model_sha256": _model_sha(model),
             "accuracy": acc,
             "n_units": 0 if model is None or model.W is None else int(model.W.shape[0]),
             "violations": ledger.violations(ci1_stream.task_classes(seed, t)),
@@ -133,6 +149,19 @@ def run_task(
         }
     finally:
         brain.close()
+
+
+def invariance_record(seed, arm, tasks, *, homes, set_home, **kw):
+    """0b item 2b: every task's accuracies AND grower-model fingerprint with the pool RESTORED versus RESET at each
+    task start, on two fresh homes. {'equal', 'restored', 'reset'}; equality says the restored pool reaches no scored
+    learner on this workload (phi is not consumed in v1). The fingerprint is finer than the frozen accuracy check (a
+    leak too small to flip a dev decision still moves the weights). `set_home(path)` points NORD_HOME at a home."""
+    runs = {}
+    for name, home in zip(("restored", "reset"), homes, strict=True):
+        set_home(home)
+        outs = [run_task(seed, arm, t, reset_pool=name == "reset", **kw) for t in tasks]
+        runs[name] = [(o["accuracy"], o["model_sha256"]) for o in outs]
+    return {"equal": runs["restored"] == runs["reset"], **runs}
 
 
 def main() -> int:

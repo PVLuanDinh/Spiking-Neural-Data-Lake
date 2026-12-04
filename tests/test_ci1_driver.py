@@ -79,3 +79,50 @@ def test_r_replays_past_classes_without_a_violation(home):
     assert {int(labels[r]) for r in store} == set(cs.task_classes(SEED, 1))
     out = cd.run_task(SEED, "R", 2, replay_store=store, **kw)
     assert out["fed"] == 80 and not any(out["violations"].values()), out["violations"]
+
+
+def _stub_phi_into_grower(monkeypatch):
+    """The planted red: the pool's state leaks into the grower's features (what v1 does NOT do)."""
+    from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
+
+    real = NeurogenesisSelfImprove.observe
+
+    def leaky(self, features, category, origin="live"):
+        pool = self._ci1_brain.reservoir
+        f = list(features)
+        f[0] += float(sum(map(float, pool.v[:4])))
+        return real(self, f, category, origin)
+
+    monkeypatch.setattr(NeurogenesisSelfImprove, "observe", leaky)
+    from snn_data_lake.engine import brain as brain_mod
+
+    real_init = brain_mod.Brain.__init__
+
+    def init(self, *a, **k):
+        real_init(self, *a, **k)
+        if self.neuro is not None:
+            self.neuro._ci1_brain = self
+
+    monkeypatch.setattr(brain_mod.Brain, "__init__", init)
+
+
+@pytest.mark.parametrize("planted", [False, True])
+def test_invariance_record_restored_vs_reset_pool(tmp_path, monkeypatch, planted):
+    for var in ("SNN_EPROP_CKPT", "SNN_PERCEPTION_PACK", "SNN_EPROP_AUDIO_CKPT", "SNN_SHD_PACK"):
+        monkeypatch.setenv(var, os.path.join(str(tmp_path), "absent"))
+    if planted:
+        _stub_phi_into_grower(monkeypatch)
+    labels, speakers, frames_of = _data()
+    out = cd.invariance_record(
+        SEED,
+        "E_SCOPED",
+        (1, 2),
+        homes=(tmp_path / "a", tmp_path / "b"),
+        set_home=lambda h: monkeypatch.setenv("NORD_HOME", str(h)),
+        frames_of=frames_of,
+        labels=labels,
+        speakers=speakers,
+        dev=cs.dev_recordings(speakers)[:20],
+        max_recordings=8,
+    )
+    assert out["equal"] is (not planted), out
