@@ -95,6 +95,9 @@ CIRCADIAN_REFUSED_PREFIX = f"{CIRCADIAN_STATE.removesuffix('.json')}.refused."
 #: names of the records `Brain._keep_refused` writes: `<prefix><store>.<id>.json`
 REFUSED_PREFIX = f"{PROTOTYPES_STATE.removesuffix('.json')}.refused."
 #: D14: the named sub-record (under _T_STATE) carrying the liquid reservoir's whole continuation
+#: CI0 (PREREG-CI0 v3): the keys `Brain(grower_kwargs=...)` accepts; anything else is refused.
+GROWER_KWARGS = frozenset({"l_max", "prune", "presize", "task_scope", "scoped_refit"})
+
 RESERVOIR_STATE = "reservoir_pool.json"
 #: CI-IN (T128): the input map's record (sensorimotor/eprop_shd.EncoderInput.record()), written
 #: only by a brain built with one; a default brain neither writes nor needs it.
@@ -397,9 +400,28 @@ class Brain:
         learner_dim=None,
         attention=True,
         input_map=None,
+        grower_kwargs=None,
         class_vocab=None,
     ):
         self._seed = int(seed)
+        # CI0 commit 0 (PREREG-CI0 v3 s6): ONE dict of grower knobs, passed to the engine at
+        # construction. Validated HERE, because `_make_neuro` swallows every exception into "no
+        # grower" and an unknown key would otherwise build a brain that silently cannot grow.
+        # None/{} = today's engine byte-identically. Later CI0 commits add their keys to the set.
+        unknown = set(grower_kwargs or {}) - GROWER_KWARGS
+        if unknown:
+            raise ValueError(
+                f"unknown grower_kwargs keys {sorted(unknown)}; allowed {sorted(GROWER_KWARGS)}"
+            )
+        self._grower_kwargs = dict(grower_kwargs or {})
+        if not isinstance(self._grower_kwargs.get("prune", True), bool):
+            raise ValueError("grower_kwargs['prune'] must be a bool")
+        _ts = self._grower_kwargs.get("task_scope")
+        if _ts is not None and (type(_ts) is not int or _ts < 0):  # _make_neuro would swallow it
+            raise ValueError("grower_kwargs['task_scope'] must be None or an int >= 0")
+        _sr = self._grower_kwargs.get("scoped_refit", False)
+        if type(_sr) is not bool or (_sr and self._grower_kwargs.get("prune", True)):
+            raise ValueError("grower_kwargs['scoped_refit'] must be a bool and needs prune False")
         # CI-IN (T128): a dedicated brain's raw frame source, its learner width, attention off (the
         # four band gains are meaningless on a 700-channel frame), and the input map (the frozen e-prop
         # encoder that replaced the fixed projection, RESULT-CI-IN-PROJ-1202) that maps the frame down
@@ -1722,6 +1744,7 @@ class Brain:
                 # survivor (delta; evidence/l1c-online-readout.md section 4), constructed by the engine
                 # from its kind name; the live instrument scores before it learns on every wake percept.
                 online_readout="delta",
+                **self._grower_kwargs,  # CI0 commit 0: None/{} adds nothing
             )
             # RESTORE the grown substrate from the one durable lake. Before this the engine was
             # rebuilt empty on every start, and the daemon relaunches on every new commit (~20 times
@@ -2735,7 +2758,11 @@ class Brain:
         if self.neuro is not None and res.get("unit") is not None:
             try:
                 target = self._grower_target  # CI-IN (D-442): the class label, else the unit
-                self.grower.observe(res["percept"], int(res["unit"]) if target is None else target)
+                cat = int(res["unit"]) if target is None else target
+                if self.percept_origin == "live":  # today's two-argument call
+                    self.grower.observe(res["percept"], cat)
+                else:  # CI0 4b: CI1's replay token reaches the buffer
+                    self.grower.observe(res["percept"], cat, origin=self.percept_origin)
             except Exception:
                 self._neuro_feed_refusals += 1
         if res.get("unit") is not None:  # D14: the same percept drives the liquid reservoir
@@ -6269,9 +6296,11 @@ class Brain:
         from snn_data_lake.substrate.home import save_episode
         from snn_data_lake.substrate.learner_events import (
             KIND_SPECS,
+            OPTIONAL_SLOTS,
             SCHEMA,
             _refusal,
             advance_prefix_digest,
+            canonical_scope,
         )
 
         if self._r2_fault is not None:
@@ -6290,8 +6319,13 @@ class Brain:
             "encoder",
         }
         expected = set(KIND_SPECS[kind]["slots"]) - reserved
-        if type(slots) is not dict or set(slots) != expected:
+        optional = OPTIONAL_SLOTS.get(
+            kind, frozenset()
+        )  # CI0 A-section 1: caller-supplied, may be absent
+        if type(slots) is not dict or not (expected <= set(slots) <= expected | optional):
             raise ValueError("R2 unknown, missing, or reserved writer slot")
+        if "scope" in slots and not canonical_scope(slots["scope"]):
+            raise ValueError("R2 percept scope must be a canonical non-negative decimal string")
         event = {
             "kind": kind,
             "event_id": f"{self._session}-{self._r2_seq + 1}",
@@ -6405,6 +6439,12 @@ class Brain:
                             self._r2_proto_flushed
                             if self._class_vocab is None
                             else self._class_vocab
+                        ),
+                        # CI0 A-section 1: the grower's task scope, only when one is set
+                        **(
+                            {"scope": str(self.neuro._scope)}
+                            if getattr(self.neuro, "_scope", None) is not None
+                            else {}
                         ),
                     },
                 )

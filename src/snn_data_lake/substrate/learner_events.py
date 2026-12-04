@@ -170,6 +170,18 @@ def sleep_digests(learner, rewirer):
     }
 
 
+#: CI0 A-section 1 (bound 536826611f52): CALLER-supplied optional slots per kind, accepted by the ONE
+#: writer beside the kind's listed slots and omitted when unset (default bytes unchanged). Writer-owned
+#: metadata (`proto_boot`/`proto_flushed` on teach/turn) is not caller-supplied and is not listed here.
+OPTIONAL_SLOTS = {"percept": frozenset({"scope"})}
+
+
+def canonical_scope(value):
+    """CI0: a task-scope value as journaled: a canonical non-negative decimal string ("7", never
+    "", "-1", "1.5" or "007")."""
+    return type(value) is str and value.isascii() and value.isdigit() and str(int(value)) == value
+
+
 #: Refusal reasons, in the order the reader tests them (one reason per refused event).
 REASONS = (
     "missing_slot",
