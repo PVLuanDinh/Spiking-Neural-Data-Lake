@@ -194,7 +194,7 @@ def run_task(
         brain.set_percept_origin("live")
         acc = ci1_eval.accuracy(
             brain,
-            dev if dev is not None else ci1_stream.dev_recordings(speakers),
+            dev if dev is not None else ci1_stream.dev_recordings(speakers, labels),
             frames_of,
             labels,
         )

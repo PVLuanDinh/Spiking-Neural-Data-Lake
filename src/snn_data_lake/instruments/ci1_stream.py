@@ -21,6 +21,7 @@ import numpy as np
 TASKS, PER_TASK, CLASSES = 10, 2, 20
 LEARN_SPEAKERS, DEV_SPEAKERS, VALIDATION_SPEAKERS = (0, 1, 2, 3, 7, 8), (10, 11), (6, 9)
 CALIBRATION = tuple(range(741_001, 741_005))
+TASK_CAP, DEV_CAP = 100, 300  # v7 size caps (owner 2026-12-04, option 1): per task, and the fixed dev subset
 COUNTED_BASE, RESERVE_BASE, BLOCK = 742_000, 743_000, 1_000
 TARGET_NORM = 1.73  # r5.1's map-g operating point
 
@@ -56,11 +57,28 @@ def task_recordings(labels, speakers, seed, t):
     """Task t's learner recordings (its two classes, learner speakers), in a seeded order shared by every arm."""
     labels, speakers = np.asarray(labels), np.asarray(speakers)
     idx = np.where(np.isin(labels, task_classes(seed, t)) & np.isin(speakers, LEARN_SPEAKERS))[0]
-    return np.random.default_rng(_sub(f"s_task_order:{t}", seed)).permutation(idx)
+    order = np.random.default_rng(_sub(f"s_task_order:{t}", seed)).permutation(idx)
+    return _per_class_head(order, labels, TASK_CAP // 2)
 
 
-def dev_recordings(speakers):
-    return np.where(np.isin(np.asarray(speakers), DEV_SPEAKERS))[0]
+def dev_recordings(speakers, labels=None):
+    """The dev split; with labels, the fixed seed-independent DEV_CAP subset (DEV_CAP // CLASSES per class)."""
+    idx = np.where(np.isin(np.asarray(speakers), DEV_SPEAKERS))[0]
+    if labels is None:
+        return idx
+    order = np.random.default_rng(zlib.crc32(b"ci1_dev_subset")).permutation(idx)
+    return np.sort(_per_class_head(order, np.asarray(labels), DEV_CAP // CLASSES))
+
+
+def _per_class_head(order, labels, k):
+    """The first k recordings of each class in `order`, keeping `order` (CI1 PREREG v7's size caps, owner 2026-12-04)."""
+    seen, keep = {}, []
+    for r in order:
+        c = int(labels[r])
+        if seen.get(c, 0) < k:
+            seen[c] = seen.get(c, 0) + 1
+            keep.append(r)
+    return np.asarray(keep, dtype=np.asarray(order).dtype)
 
 
 def projection_matrix(seed):

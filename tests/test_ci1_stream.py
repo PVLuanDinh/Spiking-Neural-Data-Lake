@@ -58,3 +58,17 @@ def test_front_end_fit_reaches_the_operating_norm_and_reads_only_the_given_recor
     other = cs.fit_front_end(frames.__getitem__, [3, 4, 5], P)
     assert not np.allclose(other[0], mean)  # planted: a different recording set changes N
     assert np.array_equal(P, cs.projection_matrix(741_001)) and P.shape == (64, 700)
+
+
+def test_v7_caps_are_class_balanced_and_the_dev_subset_is_fixed():
+    rng = np.random.default_rng(2)
+    labels, speakers = rng.integers(0, 20, 8000), rng.choice([0, 1, 2, 3, 6, 7, 8, 9, 10, 11], 8000)
+    rec = cs.task_recordings(labels, speakers, 742_000, 3)
+    a, b = cs.task_classes(742_000, 3)
+    assert len(rec) == cs.TASK_CAP
+    assert (labels[rec] == a).sum() == (labels[rec] == b).sum() == cs.TASK_CAP // 2
+    dev = cs.dev_recordings(speakers, labels)
+    assert len(dev) == cs.DEV_CAP and set(speakers[dev]) <= {10, 11}
+    assert np.bincount(labels[dev], minlength=20).tolist() == [cs.DEV_CAP // 20] * 20
+    assert np.array_equal(dev, cs.dev_recordings(speakers, labels))  # seed-independent
+    assert len(cs.dev_recordings(speakers)) > cs.DEV_CAP  # uncapped form unchanged
