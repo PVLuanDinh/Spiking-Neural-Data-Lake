@@ -281,6 +281,15 @@ def test_p1_item2_keeps_futility_only_where_mde_reaches_p1():
     assert fut == [-1, 20]
 
 
+def test_underpowered_cap_has_no_futility():
+    """Fifth review: the cap is filtered too. A design whose cap mde exceeds p1 must not read x <= fut_cap as
+    'NOT MET, powered' (fut_cap -1: every non-crossing at the cap is INCONCLUSIVE); the registered cap keeps 9."""
+    d = M._design([4, 8, 12], A1, D1["p0"], D1["p1"], D1["conf"], D1["void_err"])
+    assert d["mde"][-1] > D1["p1"] and d["fut_cap"] == -1
+    assert M.joint(d, D1["p0"], 0.0, 1.0)["notmet"] == 0.0
+    assert D1["mde"][-1] <= D1["p1"] and D1["fut_cap"] == 9
+
+
 def test_no_cap_reaching_power_raises():
     assert _raises(ValueError, M.derive, alpha=A1, cap_max=28)
 

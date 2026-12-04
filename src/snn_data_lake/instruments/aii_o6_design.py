@@ -215,8 +215,8 @@ def _design(looks, alpha, p0, p1, conf, void_err, power=0.8):
     spend = [spend_at(n / cap, alpha) for n in looks]
     eff = _eff_counts(looks, spend, p0)
     fut_raw = _fut_counts(looks, p1, conf)
-    fut, mde = _p1_amendment_fut(looks[:-1], fut_raw[:-1], p0, p1, alpha, power)
-    fut = [*fut, fut_raw[-1]]
+    # the cap is filtered too: an underpowered cap must read INCONCLUSIVE, never "NOT MET, powered"
+    fut, mde = _p1_amendment_fut(looks, fut_raw, p0, p1, alpha, power)
     rd4, rd5 = _rd_counts(looks, p0, p1, void_err / len(looks))
     d = {
         "alpha": alpha,
@@ -232,7 +232,7 @@ def _design(looks, alpha, p0, p1, conf, void_err, power=0.8):
         "fut_uncapped": fut_raw[
             :-1
         ],  # the exact-bound counts before the P1 item-2 filter (disclosed)
-        "mde": [*mde, mde_at(cap, p0, alpha, power)],
+        "mde": mde,
         "rd4": rd4,
         "rd5": rd5,
         "void_err": void_err,
@@ -413,7 +413,7 @@ def report(d, reps=REPS, seed=SEED):
     for lab, pc in (("p0", p0), ("0.35", 0.35), ("p1", p1), ("0.6", 0.6), ("0.9", 0.9)):
         j = joint(d, pc, p0, p1)
         print(
-            f"  cand {lab:>4}: P(MET) {j['met']:.4f}  P(VOID) {j['void']:.4f}  INCONCLUSIVE {j['inconclusive']:.4f}"
+            f"  cand {lab:>4}: P(MET) {j['met']:.4f}  P(VOID) {j['void']:.4f}  INCONCLUSIVE {j['inconclusive']:.4f}  E[n] {j['en']:.1f}"
         )
     print("drift row (original's true rate drifted to q, candidate = original, bare 1; guard on):")
     for lab, q in (("p0", p0), ("0.25", 0.25), ("0.30", 0.30), ("0.35", 0.35)):
