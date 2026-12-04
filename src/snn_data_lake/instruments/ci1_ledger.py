@@ -26,7 +26,6 @@ class Ledger:
             if self.paused:  # the harness's idle ticks: no feed reaches the grower
                 self.dropped += 1
                 return None
-            self.inputs.append((int(category), origin))
             if self.expect is not None:
                 frame, label = self.expect()
                 if (
@@ -35,7 +34,11 @@ class Ledger:
                     or int(category) != label
                 ):
                     self.substitutions.append((int(category), origin))
-            return observe(features, category, origin)
+            out = observe(
+                features, category, origin
+            )  # a refused observe raises: never counted as observed
+            self.inputs.append((int(category), origin))
+            return out
 
         def tapped_refit(*a, **k):
             self.refits.append([(int(c), o) for _s, c, o in eng.buffered_pairs()])

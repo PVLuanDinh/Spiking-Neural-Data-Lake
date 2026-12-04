@@ -181,6 +181,7 @@ def run_task(
             brain.reservoir.reset_carriers()
         ledger = Ledger(brain, arm, expect=lambda: (feed.current, feed.label))
         feed.on_done = ledger.pause
+        r0 = getattr(brain, "_neuro_feed_refusals", 0)
         p0, kt0 = brain.state()["reservoir_ticks"], brain.reservoir._kt.tick_index  # J5 reach count
         while not feed.done:
             brain.tick()
@@ -198,12 +199,12 @@ def run_task(
             labels,
         )
         model = brain.neuro._model
+        refused = getattr(brain, "_neuro_feed_refusals", 0) - r0
         if (
-            len(ledger.inputs) != feed.fed
-        ):  # B J1(1): a frame the grower skipped (reflex, refusal) VOIDs the task
+            refused or len(ledger.inputs) != feed.fed
+        ):  # B J1(1) + R1: a skipped or refused frame VOIDs the task
             raise ValueError(
-                f"VOID: observed {len(ledger.inputs)} != fed {feed.fed} "
-                f"(feed refusals {getattr(brain, '_neuro_feed_refusals', 0)})"
+                f"VOID: observed {len(ledger.inputs)} != fed {feed.fed} or refused {refused} this task"
             )
         if arm == "R":
             from snn_data_lake.substrate.home import save_state

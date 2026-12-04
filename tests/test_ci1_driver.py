@@ -207,3 +207,30 @@ def test_planted_red_a_substituted_frame_is_caught_at_site_i(home, monkeypatch):
         max_recordings=4,
     )
     assert out["violations"]["substitution"]
+
+
+def test_planted_red_a_refused_observe_voids_the_task(home, monkeypatch):
+    """B R1: a feed the grower refuses (observe raises) must never count as observed."""
+    from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
+
+    real, calls = NeurogenesisSelfImprove.observe, {"n": 0}
+
+    def flaky(self, features, category, origin="live"):
+        calls["n"] += 1
+        if calls["n"] == 3:
+            raise RuntimeError("planted refusal")
+        return real(self, features, category, origin)
+
+    monkeypatch.setattr(NeurogenesisSelfImprove, "observe", flaky)
+    labels, speakers, frames_of = _data()
+    with pytest.raises(ValueError, match="VOID: observed"):
+        cd.run_task(
+            SEED,
+            "E_SCOPED",
+            1,
+            frames_of=frames_of,
+            labels=labels,
+            speakers=speakers,
+            dev=cs.dev_recordings(speakers)[:5],
+            max_recordings=4,
+        )
