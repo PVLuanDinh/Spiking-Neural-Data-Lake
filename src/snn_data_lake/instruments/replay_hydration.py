@@ -933,7 +933,12 @@ def _filtered_hydrate(drop):
     def hydrate(learner, events, *, receipt, **kw):
         kept = [e for e in events if not drop(learner, e)]
         proof = json.loads(receipt)
-        proof["eligible_ids"] = [e["event_id"] for e in kept]
+        from snn_data_lake.substrate.home import EMPTY_CHAIN, chain_digest
+
+        chain = EMPTY_CHAIN
+        for e in kept:
+            chain = chain_digest(chain, e["event_id"])
+        proof["eligible_chain"], proof["eligible_count"] = chain, len(kept)
         new = json.dumps(proof, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
         return real(learner, kept, receipt=new, **kw)
 
@@ -1050,14 +1055,17 @@ def _patch_restore(role):
     elif role == "O_hyd":
 
         def no_hydration(learner, events, *, receipt, sleep_step, **kw):
+            from snn_data_lake.substrate.home import EMPTY_CHAIN
             from snn_data_lake.substrate.learner_events import EMPTY_PREFIX_DIGEST
 
             learner._hydrated = True  # ring left empty, redo off, the clean report returned
             learner._hydration_count += 1
             return {
                 "complete": True,
-                "processed_ids": [],
-                "eligible_ids": [],
+                "processed_chain": EMPTY_CHAIN,
+                "processed_count": 0,
+                "eligible_chain": EMPTY_CHAIN,
+                "eligible_count": 0,
                 "cursor": None,
                 "redone": 0,
                 "rewirer": sleep_step["rewirer"],
@@ -1193,7 +1201,7 @@ def _reader_view():
         )
         return {
             "refusals": refusals,
-            "eligible": len(events),
+            "eligible": json.loads(receipt)["eligible_count"],
             "complete": json.loads(receipt)["complete"],
         }
     except Exception as exc:  # noqa: BLE001 - reported, never raised: it is evidence

@@ -345,6 +345,18 @@ def _scan():
     return scan_learner_events(tuple(KIND_SPECS), strict=True, return_receipt=True)
 
 
+def _receipt(*ids):
+    """A complete receipt over `ids` in the reader's chained form (bounded boot)."""
+    from snn_data_lake.substrate.home import EMPTY_CHAIN, chain_digest
+
+    chain = EMPTY_CHAIN
+    for eid in ids:
+        chain = chain_digest(chain, eid)
+    return json.dumps(
+        {"complete": True, "eligible_chain": chain, "eligible_count": len(ids)}
+    ).encode()
+
+
 @pytest.fixture
 def lake(monkeypatch):
     import snn_data_lake.substrate.learner_events as le
@@ -411,7 +423,7 @@ def test_ctxread_plant_follows_the_shared_sequence_including_p3_percepts(lake):
     assert not refusals, refusals
     assert json.loads(receipt)["complete"]
     assert planted == "1-8"
-    assert events[-1]["kind"] == "ctxread"
+    assert list(events)[-1]["kind"] == "ctxread"
 
 
 @pytest.mark.pool
@@ -516,7 +528,7 @@ def test_cursor_foreign_step_exception_is_invalid_not_a_red(monkeypatch, foreign
         return obj
 
     kw = {
-        "receipt": json.dumps({"complete": True, "eligible_ids": ["1-1", "1-2"]}).encode(),
+        "receipt": _receipt("1-1", "1-2"),
         "sleep_step": {"rewirer": None, "step": broken},
         "checkpoint_prefix_digest": prefix_digest(events, (1, 2)),
     }
@@ -546,7 +558,7 @@ def test_cursor_completed_step_intended_mismatch_still_fires(monkeypatch):
     with pytest.raises(ValueError, match="^R2 sleep redo digest/progress mismatch$") as exc:
         learner.hydrate(
             events,
-            receipt=json.dumps({"complete": True, "eligible_ids": ["1-1", "1-2"]}).encode(),
+            receipt=_receipt("1-1", "1-2"),
             sleep_step={"rewirer": None, "step": lambda *a: (None, {"_structural_report": {}})},
             checkpoint_prefix_digest=prefix_digest(events, (1, 2)),
         )
@@ -646,7 +658,7 @@ def test_r3_omission_fault_provenance(monkeypatch, role, failure):
     if role in ("O_cursor", "O_wm"):
         learner._cursor = (1, 1)
     kw = {
-        "receipt": json.dumps({"complete": True, "eligible_ids": ["1-1"]}).encode(),
+        "receipt": _receipt("1-1"),
         "checkpoint_prefix_digest": prefix_digest(events, learner._cursor),
     }
 

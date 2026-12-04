@@ -294,10 +294,11 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
     Returns `{"x", "y", "categories", "refusals"}`: the last `buffer_cap` pairs, every eligible
     category, and a count per reason."""
     from collections import deque
+    from collections.abc import Iterator
 
     from snn_data_lake.substrate.learner_events import KIND_SPECS, AcceptedIds, _refusal
 
-    if iter(events) is events:  # two passes below: a one-shot iterator would give pass 2 nothing
+    if isinstance(events, Iterator):  # two passes: a one-shot iterator gives pass 2 nothing
         raise TypeError("hydrate_transitions needs a re-iterable event source")
     count_slots = ("proto_boot", "proto_flushed")
 

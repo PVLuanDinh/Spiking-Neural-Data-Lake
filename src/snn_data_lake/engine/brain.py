@@ -6222,9 +6222,10 @@ class Brain:
 
     @staticmethod
     def _r2_may_rearm(report):
-        return report.get("complete") is True and report.get("processed_ids") == report.get(
-            "eligible_ids"
-        )
+        return report.get("complete") is True and (
+            report.get("processed_chain"),
+            report.get("processed_count"),
+        ) == (report.get("eligible_chain"), report.get("eligible_count"))
 
     def _r2_close(self, phase, cause):
         self._r2_fault = {"phase": phase, "cause": f"{type(cause).__name__}: {cause}"}
@@ -6362,7 +6363,8 @@ class Brain:
 
     def _attach_percept_transitions(self):
         """R2 part P3 (2.10): hydrate the grower's transition buffer from the percept events of the
-        ONE strict boot pass (no second lake read), then attach the write-ahead sink. Construction
+        ONE strict boot pass (bounded boot: re-read as exactly the prefix that pass verified, by count
+        and payload digest, never a held list), then attach the write-ahead sink. Construction
         only. A NON-persisting brain (or none with a grower) is a no-op: the grower is byte-identical
         to the one without P3. A PERSISTING brain always gets the sink, even when boot reconciliation
         was refused or hydration raised (Codex #2844, owner #1037): the sink then refuses every

@@ -1,0 +1,109 @@
+"""Bounded boot (lanes/tickets/BOUNDED-BOOT-1204/DESIGN.md r2): the strict boot read streams the
+lake in two passes and keeps chains, not lists. What this pins, each with the mutant that reds it:
+
+- a refused boot changes NOTHING: a critical record planted last, or a checkpoint digest mismatch,
+  leaves a staged learner byte-equal to its pre-boot state (RED: move the receipt/digest checks
+  after the apply walk);
+- the learner's processed chain is its OWN: an event source whose apply walk skips an event is
+  refused (RED, mutant (d): compare the receipt's chain with itself, not the applied ids' chain);
+- a re-walk reads only the verified prefix: a writer appending after pass 1 is harmless, a lake
+  rewritten after pass 1 makes the walk raise (RED: drop the prefix check in
+  `home.strict_episode_replay`).
+"""
+
+import json
+
+import pytest
+
+from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner as Learner
+from snn_data_lake.substrate import home
+from snn_data_lake.substrate.learner_events import KIND_SPECS, prefix_digest, scan_learner_events
+
+
+def _turn(seq, **kw):
+    e = {"kind": "turn", "event_id": f"1-{seq}", "stream": "chat", "session": "1", "seq": str(seq),
+         "schema": "r2.v1", "valid": "1", "split": "train", "source": f"hello {seq % 3}",
+         "target": "GREET", "provenance": "self", "encoder": "text_features n_in=52"}  # fmt: skip
+    e.update(kw)
+    return e
+
+
+def _learner():
+    return Learner(["GREET", "GOAL", "MEMORY"], 52, seed=15000)
+
+
+def _state(learner):
+    return json.dumps(learner.state_dict(), sort_keys=True, default=repr)
+
+
+def _scan():
+    return scan_learner_events(tuple(KIND_SPECS), strict=True, return_receipt=True)
+
+
+def _hydrate(learner, events, receipt, **kw):
+    return learner.hydrate(
+        events, receipt=receipt, sleep_step={"rewirer": None, "step": None}, **kw
+    )
+
+
+def test_refused_boot_leaves_the_learner_untouched():
+    with home.throwaway_home():
+        for seq in range(1, 6):
+            home.save_episode(_turn(seq))
+        events, _, _, receipt = _scan()
+        ev = list(events)
+        bad = _learner()
+        bad._cursor = (1, 3)
+        before = _state(bad)
+        with pytest.raises(ValueError, match="prefix digest mismatch"):
+            _hydrate(bad, events, receipt, checkpoint_prefix_digest="0" * 64)
+        assert _state(bad) == before
+        good = _learner()
+        good._cursor = (1, 3)
+        _hydrate(good, events, receipt, checkpoint_prefix_digest=prefix_digest(ev, (1, 3)))
+        assert good._cursor == (1, 5)
+        home.save_episode(_turn(6, encoder="other"))  # critical, and LAST
+        events, _, _, receipt = _scan()
+        assert json.loads(receipt)["complete"] is False
+        late = _learner()
+        before = _state(late)
+        with pytest.raises(ValueError, match="incomplete or mismatched"):
+            _hydrate(late, events, receipt)
+        assert _state(late) == before
+
+
+class _SkipsOnApply:
+    """Yields every event on the verify walk and drops one on the apply walk."""
+
+    def __init__(self, events):
+        self.events, self.walks = events, 0
+
+    def __iter__(self):
+        self.walks += 1
+        return iter(self.events if self.walks == 1 else self.events[:2] + self.events[3:])
+
+
+def test_processed_chain_is_the_learners_own():
+    with home.throwaway_home():
+        for seq in range(1, 6):
+            home.save_episode(_turn(seq))
+        events, _, _, receipt = _scan()
+        source = _SkipsOnApply(list(events))
+    with pytest.raises(ValueError, match="incomplete final cursor|incomplete or mismatched"):
+        _hydrate(_learner(), source, receipt)
+    assert source.walks == 2  # verified first, refused after the apply walk
+
+
+def test_rewalk_reads_only_the_verified_prefix():
+    with home.throwaway_home():
+        for seq in range(1, 4):
+            home.save_episode(_turn(seq))
+        events, _, _, receipt = _scan()
+        home.save_episode(_turn(4))  # a writer after pass 1: not part of this boot
+        assert [e["event_id"] for e in events] == ["1-1", "1-2", "1-3"]
+        _hydrate(_learner(), events, receipt)
+        log = home._log()
+        kept = list(log.replay())
+        log.rewrite(kept[1:])  # the verified prefix no longer exists
+        with pytest.raises(ValueError, match="prefix changed"):
+            list(events)

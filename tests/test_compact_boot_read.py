@@ -20,8 +20,9 @@ def test_strict_read_shares_strings_and_keeps_values():
         for seq in (1, 2, 3):
             home.save_episode(_ev(seq))
         loose = home.load_episodes(all_kinds=True)
-        events, receipt = home.load_episodes(all_kinds=True, strict=True, return_receipt=True)
-        _, receipt2 = home.load_episodes(all_kinds=True, strict=True, return_receipt=True)
+        events = []
+        receipt = home.strict_episode_pass(lambda row, ep: ep is not None and events.append(ep))
+        receipt2 = home.strict_episode_pass(lambda row, ep: None)
     assert events == loose == [_ev(s) for s in (1, 2, 3)]
     assert [pack_episode(e) for e in events] == [pack_episode(e) for e in loose]
     assert receipt == receipt2

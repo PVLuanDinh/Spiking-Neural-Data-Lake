@@ -832,37 +832,58 @@ class SpikingInteractionLearner:
     ):
         """One staged COMPLETE prefix; errors propagate and never install partial progress."""
         import json
+        from collections.abc import Iterator
 
+        from snn_data_lake.substrate.home import EMPTY_CHAIN, chain_digest
         from snn_data_lake.substrate.learner_events import (
+            EMPTY_PREFIX_DIGEST,
             KIND_SPECS,
             SLEEP_DIGESTS,
             SLEEP_PROGRESS,
-            prefix_digest,
+            advance_prefix_digest,
             sleep_digests,
         )
 
         if self._hydrated:
             raise ValueError("R2 hydration is once per staged learner")
+        if isinstance(events, Iterator):  # a verify walk, then an apply walk
+            raise TypeError("R2 hydration needs a re-iterable event source")
         proof = json.loads(receipt)
-        ids = [e["event_id"] for e in events]
-        if not proof.get("complete") or proof.get("eligible_ids") != ids:
-            raise ValueError("R2 incomplete or mismatched same-pass receipt")
-        orders = [_event_order(eid) for eid in ids]
         saved_cursor = self._cursor
+        # Bounded boot: a VERIFY walk before anything changes (Round 5, 2026-10-13, #2112: covered
+        # content is verified BEFORE rebuilding caches, installing a cursor, or rearming). Its id
+        # chain is this learner's own, compared with the reader's, never copied from it.
+        ids_chain, n_ids, expected, digest, at_cursor = (
+            EMPTY_CHAIN,
+            0,
+            None,
+            EMPTY_PREFIX_DIGEST,
+            None,
+        )
+        for event in events:
+            ids_chain, n_ids = chain_digest(ids_chain, event["event_id"]), n_ids + 1
+            expected = _event_order(event["event_id"])
+            if saved_cursor is not None and at_cursor is None:
+                digest = advance_prefix_digest(digest, event)
+                if expected == saved_cursor:
+                    at_cursor = digest
+        if not proof.get("complete") or (ids_chain, n_ids) != (
+            proof.get("eligible_chain"),
+            proof.get("eligible_count"),
+        ):
+            raise ValueError("R2 incomplete or mismatched same-pass receipt")
         if saved_cursor is not None and (
             type(saved_cursor) is not tuple
             or len(saved_cursor) != 2
             or any(type(n) is not int or n < 0 for n in saved_cursor)
         ):
             raise ValueError("R2 malformed checkpoint cursor")
-        if saved_cursor is not None and saved_cursor not in orders:
+        if saved_cursor is not None and at_cursor is None:
             raise ValueError("R2 checkpoint cursor is not in the eligible prefix")
         if saved_cursor is not None and checkpoint_prefix_digest is None:
             raise ValueError("R2 checkpoint canonical prefix binding missing")
-        # Round 5, 2026-10-13 (#2112): verify covered content BEFORE rebuilding caches,
-        # installing any event cursor, or allowing the Brain boundary to rearm.
-        if checkpoint_prefix_digest is not None and checkpoint_prefix_digest != prefix_digest(
-            events, saved_cursor
+        if checkpoint_prefix_digest is not None and checkpoint_prefix_digest != (
+            at_cursor if saved_cursor is not None else EMPTY_PREFIX_DIGEST
         ):
             raise ValueError("R2 checkpoint canonical prefix digest mismatch")
         self._authority.clear()
@@ -870,8 +891,10 @@ class SpikingInteractionLearner:
         self._replay_ids.clear()
         rewirer = sleep_step["rewirer"]
         observations = None
-        processed, redone = [], 0
-        for event, order in zip(events, orders, strict=True):
+        processed, n_processed, redone, digest = EMPTY_CHAIN, 0, 0, EMPTY_PREFIX_DIGEST
+        for event in events:
+            order = _event_order(event["event_id"])
+            digest = advance_prefix_digest(digest, event)
             kind = event["kind"]
             before_checkpoint = saved_cursor is not None and order <= saved_cursor
             if kind in ("teach", "turn"):
@@ -955,25 +978,26 @@ class SpikingInteractionLearner:
                 raise ValueError(f"R2 unbound effect: {kind}")
             if kind != "posed_problem" and effect_actor is not None:
                 effect_actor(self, event, before_checkpoint)
-            processed.append(event["event_id"])
+            processed, n_processed = chain_digest(processed, event["event_id"]), n_processed + 1
         live = set(self._replay_ids)
         if any(eid not in live for eid in self._replay_counts):
             raise ValueError("R2 replay counts refer outside the rebuilt ring")
-        expected = orders[-1] if orders else None
-        if self._cursor != expected or processed != ids:
+        if self._cursor != expected or (processed, n_processed) != (ids_chain, n_ids):
             raise ValueError("R2 incomplete final cursor")
         self._hydrated = True
         self._hydration_count += 1
         return {
             "complete": True,
-            "processed_ids": processed,
-            "eligible_ids": ids,
+            "processed_chain": processed,
+            "processed_count": n_processed,
+            "eligible_chain": proof["eligible_chain"],
+            "eligible_count": proof["eligible_count"],
             "cursor": expected,
             "redone": redone,
             "rewirer": rewirer,
             "observations": observations,
             "receipt_sha": __import__("hashlib").sha256(receipt).hexdigest(),
-            "prefix_digest": prefix_digest(events, expected),
+            "prefix_digest": digest,
         }
 
     def rebuild_authority(self, events):
