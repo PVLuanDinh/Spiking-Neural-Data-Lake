@@ -367,6 +367,8 @@ REGIONS = {
         "ci1_census",
         # CI1 v6 (s3.8): the runtime store-audit census of sequence-holding attributes; offline
         "ci1_store_audit",
+        # CI1 v6 (s3, s4, 0b 8c): the per-task driver (reopen, feed order, R replay, refit, eval last); offline
+        "ci1_driver",
         # G1C-NEW (PREREG-NEW.md sections 1b, 3, 5): the CI-IN reference ridge, Gate 1's e1/e2 and the pool-free known answers; offline
         "ci_in_readout",
         # G1C-NEW (PREREG-NEW.md section 8): the four-look design with registered boundaries, the SD pilot and the cap null rule; offline

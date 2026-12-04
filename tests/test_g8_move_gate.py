@@ -250,7 +250,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-04: instruments.ci1_ledger (CI1 v6 ledger), one more REGIONS-only row: 349.
     # 2026-12-04: instruments.ci1_census (CI1 v6 R-L5), one more REGIONS-only row: 350.
     # 2026-12-04: instruments.ci1_store_audit (CI1 v6 s3.8), one more REGIONS-only row: 351.
-    assert len(S._MOVED) == 351 and "claustrum" not in S._MOVED
+    # 2026-12-04: instruments.ci1_driver (CI1 v6 per-task driver), one more REGIONS-only row: 352.
+    assert len(S._MOVED) == 352 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
