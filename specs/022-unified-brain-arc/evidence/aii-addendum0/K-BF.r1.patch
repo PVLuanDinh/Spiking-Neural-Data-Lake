@@ -1,0 +1,48 @@
+diff --git a/src/snn_data_lake/plasticity/plasticity_rule_stack.py b/src/snn_data_lake/plasticity/plasticity_rule_stack.py
+index c5d6125e..d70c6a03 100644
+--- a/src/snn_data_lake/plasticity/plasticity_rule_stack.py
++++ b/src/snn_data_lake/plasticity/plasticity_rule_stack.py
+@@ -223,19 +223,19 @@ class _BennaFusiConsolidation:
+             self._cas[i] = cas
+             self._prev[i] = list(weights)
+ 
+-    def consolidate(self, i, weights):
++    def consolidate(self, i, weights, entry):
+         """Deposit this step's per-synapse weight change into the fast beakers, diffuse once, and return
+         the deep-anchored effective weights (the fast beakers)."""
+         self.calls += 1
+-        self._ensure(i, weights)
++        self._ensure(i, entry)  # fold 5 O-20: seed from the entry row, so the first deposit is the R-STDP event, not -corrections
+         cas, prev = self._cas[i], self._prev[i]
+         out = []
+         for k, s in enumerate(cas):
+-            s.deposit(
+-                weights[k] - prev[k]
+-            )  # inject this step's plasticity event into the fast beaker
++            # K-BF (A_ii repair Addendum 0): the fast beaker receives only the R-STDP event (the row as it
++            # ENTERED stabilize, minus prev); the base and E/I corrections ride on the returned weight.
++            s.deposit(entry[k] - prev[k])
+             s.diffuse(1)  # seep fast -> deep
+-            out.append(s.weight)  # effective weight = fast beaker (deep-anchored at rest)
++            out.append(s.weight + (weights[k] - entry[k]))  # fast beaker + this step's corrections
+         self._prev[i] = list(out)
+         return out
+ 
+@@ -322,7 +322,7 @@ class PlasticityRuleStack(HomeostaticPlasticityStack):
+         if self._ei is not None:
+             w, _ = self._ei.apply(i, w, drive)
+         if self._cons is not None:
+-            w = self._cons.consolidate(i, w)  # deep-anchored effective weights
++            w = self._cons.consolidate(i, w, weights)  # deep-anchored effective weights
+         if self._meta is not None:
+             self._meta.observe(i, drive)  # slide theta for the NEXT pre_gain
+         return w
+@@ -393,7 +393,7 @@ class PlasticityRuleStack(HomeostaticPlasticityStack):
+             w, inhibition = self._ei.apply(i, w, drive)
+             ctx["ei_inhibition"] = inhibition
+         if self._cons is not None:
+-            w = self._cons.consolidate(i, w)
++            w = self._cons.consolidate(i, w, w)  # self-check path: entry not visible here, original semantics
+             drive = sum(wi * ai for wi, ai in zip(w, activity))
+         if self._meta is not None:
+             self._meta.observe(i, drive)

@@ -562,3 +562,16 @@ New owed items, each BLOCKS FREEZE unless marked:
 - **Not blocking, recorded:** the sign predictions are a weak red (original already "+" on 3 of 4 seeds, |R| <= 0.0075, no noise floor; K-EI and K-BF predictions contradict item 2's "each alone blocks learning") and no disposition consumes them; K-EI and K-HS can flip weight signs where the multiplicative original cannot; K-COMP leaves `rule_order` and the `learning_step` ordering proof describing the old order; the K-COMP sham is comment-only, so the paired original is its real control; the DRAFT still lacks its "measured SD" field (sample_size_gate deferral to 2026-12-31).
 
 Blocking freeze after this fold: O-1, O-2 (hold check), O-3, O-4, O-5/O-10 (a re-review of the fold and revised patches), O-16 to O-19, O-21. O-11's numbers block (ii)'s and A_ii's freezes, not this arc's. O-7 binds the confirmatory record. O-9 is an owner question.
+
+### Addendum 0 r1 (2026-12-04, fold 5; PRE-DATA, nothing run on the brain)
+
+Four patches revised; each SUPERSEDES its Addendum 0 file for stage A (the originals stay in the tree as history). All four pass `git apply --check` on `7b1d7053` (plasticity files byte-unchanged since `c4c10b28`) and compile.
+
+| File | sha256 (first 16) | Closes | Change |
+|---|---|---|---|
+| aii-addendum0/K-EI-sham.r1.patch | 82968986bf2d8cc2 | O-18 (K-EI part) | the sham keeps K-EI's call-site and signature change (`apply(..., activity)`) and the ORIGINAL body `[w * f for w in weights]`: bit-identical to the original by construction, so RD-6 can hold. It now controls for the signature change only; the K-EI-vs-original contrast is the method's test |
+| aii-addendum0/K-BF.r1.patch | 60ea23bc22952bad | O-20 | `_ensure(i, entry)`: the cascade is seeded from the entry row, so the first deposit is 0 and every later deposit is the R-STDP event. Stdlib check (direct on `_BennaFusiConsolidation`, 6 steps, random rows): first deposit max 0.0; later max abs(deposit - R-STDP event) 5.6e-17 (rounding) |
+| aii-addendum0/K-BF-sham.r1.patch | 8f6825ab803ca4d1 | O-20 | the same `_ensure` change; with entry = the corrected row it is the original's seeding. Disclosed edge: `s.weight + 0.0` maps a -0.0 weight to +0.0, a bit difference RD-6 would see only if a weight is exactly -0.0 |
+| aii-addendum0/K-COMP.r1.patch | 14503fad1400e7d3 | O-19 | after the base and E/I stages, `_prev[i]` is set to the row actually returned (and stored by the learner), so the next deposit is the R-STDP event only. Consequence, disclosed: as in K-BF, the trims no longer enter the cascade and are re-applied each step rather than consolidated |
+
+Not changed: K-EI, K-HS, K-HS-sham, K-COMP-sham. The K-HS sham stays inexact (O-18's K-HS part) and is tied to O-17's proposal to strike K-HS. Prediction for K-COMP r1 withdrawn (no sign predicted): the reviewed mechanism changed and no disposition consumes predictions. Still blocking before stage A: O-16, O-17, O-21, and a re-review of this r1 table (O-10).
