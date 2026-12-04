@@ -644,3 +644,10 @@ Cost disclosed: under the null the block now reads about 30 seeds where the old 
 - **No r3 after stage A's first run.** Once any stage-A read has been taken, the candidate set and its patches (r2, hashes above) are frozen; a further revision is a later candidate in the series (Arc budget), never an r3 of this one.
 
 Blocking freeze now: O-1 (claim 8100-8129), O-2 (held-paths check at `09a68ecf`, both stack files, plus the `rule_composer.py` comment above), O-3 (instrument location, graph-exists), O-4 (E3 designed input), a final 2-lens O-10 AGREE on r2 + this fold, the full gate green on the branch (end battery), and at freeze the freeze marker line together with deleting this file's OWES_AT_FREEZE entry (`sample_size_gate.py`). **O-5 is DONE** pending that O-10 AGREE.
+
+## Fold 9 (2026-12-04, PRE-DATA; fifth review, reviewer B: AGREE, minors folded)
+
+Reviewer B verified the four file hashes at `12058256`, the 26 green tests, both directions of the new red by planted mutation, every Fold 8 number against the instrument's output, and caps 27-30. Minors, folded:
+- **Further supersessions Fold 8 missed** (append-only, so read as replaced): line 373's "non-binding futility" reads "futility only at the cap (P1 amendment item 2, Fold 8)"; line 198's "scaling -> K-HS" reads "scaling -> halt stage A, to the integrator (K-HS struck, O-17)"; line 220's C3 row ("K-HS is admitted ONLY if ...") is void, since K-HS is struck.
+- **Instrument path:** lines 320 and 329 cite `tools/aii_o6_design.py`; the instrument is `src/snn_data_lake/instruments/aii_o6_design.py` (run as `python -m snn_data_lake.instruments.aii_o6_design`). Stays under O-3.
+- **"No r3 after stage A" made enforceable:** before each stage-A or confirmatory read, the runner asserts that the patch applied is the r2 file whose sha256 (first 16) is in Addendum 0 r2's table, and refuses any other. The runner does not exist yet; this assert is a requirement on it, checked at the integrator's freeze review (O-3).
