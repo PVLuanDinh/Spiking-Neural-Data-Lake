@@ -175,6 +175,13 @@ EXEMPT = {
         "This row is an instrument row like pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation "
         "(D-472, (d)). Retire this row when the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs it.",
     ),
+    "ci1_store_audit": (
+        "permanent",
+        "CI1's closed store-audit census (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.8): enumerates sequence-holding "
+        "attributes on a ticking CI1 brain against a disposition table; OWED rows block data until adjudicated. A governed "
+        "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_ci1_store_audit.py, "
+        "run_selfchecks and the CI1 harness (T130). Retire this row when CI1's terminal record is closed.",
+    ),
     "ci1_census": (
         "permanent",
         "CI1's R-L5 census (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.3): an AST walk counting readers of the "

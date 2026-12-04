@@ -365,6 +365,8 @@ REGIONS = {
         "ci1_ledger",
         # CI1 v6 (s3.3 R-L5): the AST census of past-episode store readers per (function, attribute); offline
         "ci1_census",
+        # CI1 v6 (s3.8): the runtime store-audit census of sequence-holding attributes; offline
+        "ci1_store_audit",
         # G1C-NEW (PREREG-NEW.md sections 1b, 3, 5): the CI-IN reference ridge, Gate 1's e1/e2 and the pool-free known answers; offline
         "ci_in_readout",
         # G1C-NEW (PREREG-NEW.md section 8): the four-look design with registered boundaries, the SD pilot and the cap null rule; offline

@@ -1,0 +1,121 @@
+# distinct-from: instruments/ci1_census.py -- the STATIC R-L5 census of readers of four named stores; this is the RUNTIME s3.8 census of sequence-holding attributes on a ticking CI1 brain
+# distinct-from: instruments/sleep_pruner_census.py -- a sleep-pruning workload driver; no store enumeration
+# distinct-from: faculties/theta_gamma_code.py -- a working-memory readout of its own items; not an audit
+# distinct-from: faculties/reasoning_curriculum.py -- a rote-memoriser control learner; not an audit
+# distinct-from: faculties/quality_diversity.py -- a QD search loop; not an audit
+# distinct-from: sensorimotor/organoid_ingest.py -- a licence-string normaliser; unrelated
+"""CI1's closed store-audit census (CI1 PREREG v6, frozen sha256 1ee6d48e...d408; s3.8 and 0b item 2b).
+
+On a ticking CI1 brain it enumerates every list/deque attribute holding two or more items on the Brain, the arm loop,
+the arm learner and the grower, and requires each to have a row in TABLE with a disposition: COVERED (by the
+origin-tagged ledger), CANNOT CARRY (with the reason), DISABLED, or OWED (not yet adjudicated: a BLOCKER before data,
+s3.8 "a store the census finds that has no row here is a BLOCKER"). Known positives it must find: the grower buffer
+(_buf_x / _buf_y). The pool's restored state (0b 2b) is a lake record, not a list, and is audited in TABLE by name.
+"""
+
+import collections
+
+COVERED, CANNOT, DISABLED, OWED = "COVERED", "CANNOT CARRY", "DISABLED", "OWED"
+KNOWN_POSITIVES = (("grower", "_buf_x"), ("grower", "_buf_y"))
+
+TABLE = {
+    ("grower", "_buf_x"): (COVERED, "the grower's refit buffer; ledger site (iii)"),
+    ("grower", "_buf_y"): (COVERED, "the buffer's class targets; ledger site (iii)"),
+    ("grower", "_buf_s"): (COVERED, "CI0's per-pair task scope, read by the scoped refit"),
+    ("grower", "_buf_o"): (COVERED, "CI0's per-pair origin, read by the ledger"),
+    ("grower", "_prev"): (
+        CANNOT,
+        "the live chain's last percept; break_chain clears it at every recording (K1)",
+    ),
+    ("brain", "_episode_window"): (CANNOT, "s3.8 row 7b: episode records feed chat recall only"),
+    ("brain", "reservoir_pool.json"): (
+        CANNOT,
+        "0b 2b: restored pool state; phi is not consumed in v1",
+    ),
+    ("brain", "_cf_prev"): (
+        OWED,
+        "found by this census on 2026-12-04; adjudication owed in the CI1 A-section",
+    ),
+    ("brain", "_explore"): (
+        OWED,
+        "found by this census on 2026-12-04; adjudication owed in the CI1 A-section",
+    ),
+    ("brain", "_gsm_prev"): (
+        OWED,
+        "found by this census on 2026-12-04; adjudication owed in the CI1 A-section",
+    ),
+    ("brain", "_ll_tasks"): (
+        OWED,
+        "found by this census on 2026-12-04; adjudication owed in the CI1 A-section",
+    ),
+    ("brain", "_patterns"): (
+        OWED,
+        "found by this census on 2026-12-04; adjudication owed in the CI1 A-section",
+    ),
+    ("brain", "_task_film"): (
+        OWED,
+        "found by this census on 2026-12-04; adjudication owed in the CI1 A-section",
+    ),
+    ("brain", "_task_pref"): (
+        OWED,
+        "found by this census on 2026-12-04; adjudication owed in the CI1 A-section",
+    ),
+    ("brain", "_xmodal_bound_hist"): (
+        OWED,
+        "found by this census on 2026-12-04; adjudication owed in the CI1 A-section",
+    ),
+    ("learner", "prototypes"): (
+        OWED,
+        "the arm learner's percept prototypes; adjudication owed (action routing only?)",
+    ),
+}
+
+
+def find_stores(brain):
+    """[(owner, attribute, length)] of list/deque attributes with >= 2 items."""
+    objs = {
+        "brain": brain,
+        "arm": getattr(brain, "brain", None),
+        "grower": getattr(brain, "neuro", None),
+    }
+    arm = getattr(objs["arm"], "arm", None)
+    objs["learner"] = getattr(arm, "learner", None)
+    found = []
+    for owner, obj in objs.items():
+        if obj is None:
+            continue
+        for name, value in sorted(vars(obj).items()):
+            if isinstance(value, list | collections.deque) and len(value) >= 2:
+                found.append((owner, name, len(value)))
+    return found
+
+
+def audit(brain):
+    """{'missing_positives', 'unlisted', 'owed'}: all empty = the table is closed for this run."""
+    found = {(o, n) for o, n, _ in find_stores(brain)}
+    return {
+        "missing_positives": [k for k in KNOWN_POSITIVES if k not in found],
+        "unlisted": sorted(k for k in found if k not in TABLE),
+        "owed": sorted(k for k, (d, _r) in TABLE.items() if d == OWED),
+    }
+
+
+def main() -> int:
+    """No-brain self-check on a stub: an unlisted store and a missing known positive are both reported."""
+
+    class _O:
+        pass
+
+    brain, grower = _O(), _O()
+    grower._buf_x, grower._buf_y, grower._mystery = [1, 2], [3, 4], [5, 6]
+    brain.neuro = grower
+    out = audit(brain)
+    assert out["unlisted"] == [("grower", "_mystery")] and out["missing_positives"] == []
+    del grower._buf_y
+    assert audit(brain)["missing_positives"] == [("grower", "_buf_y")]
+    print("ci1_store_audit: unlisted stores and missing known positives are reported")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
