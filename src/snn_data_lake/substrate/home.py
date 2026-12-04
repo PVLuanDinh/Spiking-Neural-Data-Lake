@@ -1501,6 +1501,17 @@ LEARNER_EVENT_KINDS = frozenset(
     {"teach", "turn", "sleep", "sleep_bout", "percept", "ctxread", "posed_problem"}
 )
 
+#: F1 (REMAINING-FIXES): low-cardinality slots whose values the strict pass shares, with every key,
+#: through one per-pass memo, so N decoded events hold one copy of "percept", "r2.v1", ... not N.
+#: Equal strings, so every byte the pass returns is unchanged. Never a per-event-unique slot.
+_SHARED_SLOTS = frozenset(
+    {
+        "kind", "stream", "session", "schema", "valid", "split", "encoder", "provenance",
+        "category", "n_protos", "proto_boot", "proto_flushed", "scope", "target",
+        "stage_index", "stage_name", "pending", "applied_mask_digest",
+    }
+)  # fmt: skip
+
 
 def is_autobiographical_episode(episode):
     return episode.get("kind") not in LEARNER_EVENT_KINDS
@@ -1569,7 +1580,7 @@ def load_episodes(
 
     before_log = stat_record()
     log = _log()  # same canonical cache key as the common writer
-    out, rows, critical = [], [], []
+    out, rows, critical, memo = [], [], [], {}
     byte_end = len(_MAGIC)
     with log._lock:
         start = stat_record()
@@ -1588,6 +1599,10 @@ def load_episodes(
                     episode = unpack_episode(payload[1:])
                     if pack_episode(episode) != payload[1:]:
                         raise ValueError("noncanonical episode bytes")
+                    episode = {
+                        memo.setdefault(k, k): memo.setdefault(v, v) if k in _SHARED_SLOTS else v
+                        for k, v in episode.items()
+                    }
                     row.update(
                         {k: episode.get(k) for k in ("kind", "schema", "event_id", "session")}
                     )
