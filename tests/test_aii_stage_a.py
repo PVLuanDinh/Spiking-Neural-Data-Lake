@@ -77,3 +77,36 @@ def test_subset_string_is_refused_and_bare_has_no_stack():
             continue
         raise AssertionError(f"subset {bad!r} was accepted")
     assert A.make_reader(8000, "bare").unit.stack is None
+
+
+def test_classify_voids_a_bad_group():
+    for d in (
+        [dict(call=1), dict(call=1), dict(call=1)],
+        [dict(call=1, d=-1.0), dict(call=1, d=1.0)],
+    ):
+        try:
+            A._classify(d)
+        except RuntimeError:
+            continue
+        raise AssertionError(f"_classify accepted {d}")
+
+
+def test_pins_are_the_git_blob_content_hash():
+    import hashlib
+    import subprocess
+    from pathlib import Path
+
+    root = Path(A.__file__).resolve().parents[1]
+    pins = A.file_pins()
+    for rel in A.PINNED_FILES:
+        try:
+            blob = subprocess.run(
+                ["git", "show", f"HEAD:src/snn_data_lake/{rel}"],
+                cwd=root,
+                capture_output=True,
+                check=True,
+            ).stdout
+        except (OSError, subprocess.CalledProcessError):
+            return  # no git checkout (e.g. an installed wheel): nothing to compare
+        if (root / rel).read_bytes().replace(b"\r\n", b"\n") == blob:
+            assert pins[rel] == hashlib.sha256(blob).hexdigest()

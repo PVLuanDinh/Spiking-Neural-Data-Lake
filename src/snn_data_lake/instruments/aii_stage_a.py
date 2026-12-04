@@ -33,10 +33,25 @@ PINNED_FILES = (
 )
 
 
+RA1_BOUND = (
+    1e-9  # Fold 13: a deposit whose stage dbs miss stabilization_db by more VOIDs the stage-A read
+)
+NOISE_K = 10  # Fold 13 (B): |L_s| <= NOISE_K * n_correct_single * RA1_BOUND counts as 0
+V_FLOOR = (
+    2.0  # Fold 13 (A): V(full) below this on any seed is non-informative (round 7 measured ~4)
+)
+FRAC = 1.0  # Fold 13 (A): summed positive L_s must reach FRAC * raw_sum (implied by V_FLOOR when RA-1 holds)
+
+
 def file_pins():
-    """sha256 of the modules a stage-A/confirmatory read depends on, as IMPORTED (Fold 11's pre-read assert)."""
+    """sha256 of the LF-normalised bytes of the modules a stage-A/confirmatory read depends on (Fold 11's pre-read
+    assert). Basis (Fold 13): CRLF -> LF before hashing, so a pin equals sha256 of the git blob's content and does not
+    depend on core.autocrlf."""
     root = Path(__file__).resolve().parents[1]
-    return {p: hashlib.sha256((root / p).read_bytes()).hexdigest() for p in PINNED_FILES}
+    return {
+        p: hashlib.sha256((root / p).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+        for p in PINNED_FILES
+    }
 
 
 def assert_pins(registered):
@@ -321,6 +336,7 @@ def run(seed, subset="full", epochs=400, plant=None):
     return dict(
         seed=seed,
         subset=subset,
+        ra1_max=max((r["ra1"] for r in deposits), default=0.0),
         result=result,
         deposits=deposits,
         tail=deposits[start:],
@@ -338,12 +354,20 @@ class _Null:
 
 def _classify(deposits):
     """Turn type from `interact`: 1 deposit = correct-single; 2 = error-pair target (+1) then loser (-1)."""
-    for _, grp in itertools.groupby(deposits, key=lambda r: r["call"]):
+    for call, grp in itertools.groupby(deposits, key=lambda r: r["call"]):
         grp = list(grp)
+        if len(grp) not in (1, 2):
+            raise RuntimeError(
+                f"VOID: interact call {call} made {len(grp)} deposits (expected 1 or 2)"
+            )
         if len(grp) == 1:
             grp[0]["turn"] = "correct_single"
         else:
             grp[0]["turn"], grp[1]["turn"] = "error_target", "error_loser"
+            if "d" in grp[0] and not (
+                grp[0]["d"] > 0 > grp[1]["d"]
+            ):  # consistency, not the classifier
+                raise RuntimeError(f"VOID: error pair {call} has d {grp[0]['d']}, {grp[1]['d']}")
 
 
 # ---- the frozen selection rule --------------------------------------------------------------------------------------
@@ -355,12 +379,22 @@ def r_single(tail):
     return (sum(r["net_db"] for r in cs) / raw if raw > 0 else None), raw
 
 
+# distinct-from: carried_state_stages.py -- that is a replay pool-noise red; this zeroes sub-float-noise stage losses
+def noise_floor(n_cs):
+    return NOISE_K * n_cs * RA1_BOUND
+
+
 def sequential_shares(tail):
-    """L_s = -(sum of db_stage over correct-single deposits); share over stages with L > 0 (DRAFT selection rule)."""
+    """L_s = -(sum of db_stage over correct-single deposits); share over stages with L above the noise floor
+    (DRAFT selection rule + Fold 13). Intrinsic is a stage here, not a Shapley player (disclosed in Fold 13)."""
     cs = [r for r in tail if r.get("turn") == "correct_single"]
     loss = {s: -sum(r["stage"].get(s, 0.0) for r in cs) for s in STAGES}
-    pos = sum(v for v in loss.values() if v > 0)
-    return loss, {s: (loss[s] / pos if loss[s] > 0 and pos > 0 else 0.0) for s in STAGES}
+    return loss, _shares(loss, noise_floor(len(cs)))
+
+
+def _shares(loss, floor):
+    pos = sum(v for v in loss.values() if v > floor)
+    return {s: (loss[s] / pos if loss[s] > floor and pos > 0 else 0.0) for s in STAGES}
 
 
 def shapley(v):
@@ -384,11 +418,20 @@ CANDIDATE = {"ei": "K-EI", "bf": "K-BF", "scaling": "HALT (K-HS struck, Fold 9)"
 
 
 def select(per_seed):
-    """per_seed: list of {"v_full", "raw_sum", "seq": {stage: share}, "shap": {mech: share}}. Returns the pick."""
+    """per_seed: list of {"v_full", "raw_sum", "n_cs", "ra1_max", "loss": {stage: L_s}, "shap": {mech: share}}
+    (full-stack run's correct-single tail). Order: VOID (RA-1), contradiction guard, noise floor (Fold 13), pick."""
+    if any(s["ra1_max"] > RA1_BOUND for s in per_seed):
+        return "VOID (RA-1)"
     if any(s["v_full"] <= 1 or s["raw_sum"] <= 0 for s in per_seed):
         return "HALT (contradiction guard)"
+    for s in per_seed:
+        floor = noise_floor(s["n_cs"])
+        pos = sum(v for v in s["loss"].values() if v > floor)
+        if s["v_full"] < V_FLOOR or pos < max(FRAC * s["raw_sum"], floor):
+            return "HALT (non-informative: below the noise floor)"
+    seq = [_shares(s["loss"], noise_floor(s["n_cs"])) for s in per_seed]
     for m in MECHS:
-        if all(s["seq"][m] > 0.5 and s["shap"][m] > 0.5 for s in per_seed):
+        if all(q[m] > 0.5 and s["shap"][m] > 0.5 for q, s in zip(seq, per_seed, strict=True)):
             return CANDIDATE[m]
     return "K-COMP"
 
@@ -440,7 +483,20 @@ def selfcheck():
         wrapped = _drive(st)
     assert plain == wrapped, "RA-3: capture changed the composition"
     assert all(set(STAGES) <= set(e) for e in cap.log)
-    assert not any(k in vars(st) for k in ("_compose",)), "wrapper not removed on exit"
+    for obj, name in (
+        (st, "_compose"),
+        (st._homeo, "stabilize"),
+        (st._intr, "stabilize"),
+        (st._ei, "apply"),
+        (st._cons, "consolidate"),
+    ):
+        assert name not in vars(obj), f"wrapper {name} not removed on exit"
+    # RA-4 (Fold 13): the constructed all-three stack (how make_reader builds a subset) is the incumbent's default
+    from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
+
+    assert _drive(PlasticityRuleStack(4, seed=3)) == plain, (
+        "RA-4: constructed {E/I,BF,scaling} != default"
+    )
     # RA-1: the stage dbs sum to the whole stabilization change stabilize returned, on every call
     assert _ra1_worst(cap.log, wrapped, ids, b) <= 1e-12
     assert all(
@@ -487,23 +543,36 @@ def selfcheck():
     assert all(
         abs(p - 1.0) < 1e-12 for p in shapley({s: 3.0 * (len(s) == 3) for s in subsets})[0].values()
     )
+
     # the selection rule: every branch reachable
+    def L(ei, bf, sc, intr=0.0):  # a per-stage L_s dict for the selection fixtures
+        return {"ei": ei, "bf": bf, "scaling": sc, "intrinsic": intr}
+
     s_ei = dict(
         v_full=4.0,
         raw_sum=1.0,
-        seq={"ei": 0.9, "bf": 0.1, "scaling": 0.0},
+        n_cs=200,
+        ra1_max=1e-12,
+        loss=L(3.6, 0.4, 0.0),
         shap={"ei": 0.8, "bf": 0.2, "scaling": 0.0},
     )
-    s_mix = dict(s_ei, seq={"ei": 0.4, "bf": 0.6, "scaling": 0.0})
-    s_sc = dict(
-        s_ei,
-        seq={"ei": 0.0, "bf": 0.0, "scaling": 1.0},
-        shap={"ei": 0.0, "bf": 0.0, "scaling": 1.0},
-    )
+    s_mix = dict(s_ei, loss=L(1.6, 2.4, 0.0))
+    s_sc = dict(s_ei, loss=L(0.0, 0.0, 4.0), shap={"ei": 0.0, "bf": 0.0, "scaling": 1.0})
     assert select([s_ei] * 8) == "K-EI" and select([s_ei] * 7 + [s_mix]) == "K-COMP"
     assert select([dict(s_ei, v_full=1.0)] + [s_ei] * 7) == "HALT (contradiction guard)"
     assert select([dict(s_ei, raw_sum=0.0)] + [s_ei] * 7) == "HALT (contradiction guard)"
     assert select([s_sc] * 8).startswith("HALT (K-HS")
+    assert select([dict(s_ei, ra1_max=2e-9)] + [s_ei] * 7) == "VOID (RA-1)"
+    # noise-floor reds (Fold 13). A: a near-zero stack (V(full) just above 1) HALTs instead of reaching K-COMP
+    noise = "HALT (non-informative: below the noise floor)"
+    assert select([dict(s_ei, v_full=1.0 + 1e-5)] + [s_ei] * 7) == noise
+    # B: planted float-noise losses on a tiny raw deposit (V passes) HALT; shares of noise are never read
+    tiny = dict(s_ei, raw_sum=1e-7, loss=L(3e-7, 1e-7, 0.0))  # pos 4e-7 < floor 2e-6
+    assert select([tiny] + [s_ei] * 7) == noise
+    # B: a sub-floor stage loss counts as 0 and takes no share
+    assert _shares(L(1e-6, 4.0, 0.0), noise_floor(200))["ei"] == 0.0
+    # A: the summed positive loss must reach FRAC * raw_sum even when V(full) passes
+    assert select([dict(s_ei, loss=L(0.5, 0.3, 0.0))] + [s_ei] * 7) == noise
     # pins: the assert refuses a wrong hash and a missing file
     pins = file_pins()
     assert_pins(pins)
@@ -517,7 +586,8 @@ def selfcheck():
             continue
         raise AssertionError("pin assert did not refuse")
     print(
-        "aii_stage_a selfcheck OK: RA-1 (+its red), RA-2 x4 positions, RA-3 on the stack fixture; Shapley; selection; pins"
+        "aii_stage_a selfcheck OK: RA-1 (+its red), RA-2 x4 positions, RA-3, RA-4 on the stack fixture; Shapley;"
+        " selection incl. VOID and noise-floor reds; pins"
     )
 
 
