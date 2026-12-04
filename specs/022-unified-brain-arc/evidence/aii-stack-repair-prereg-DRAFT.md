@@ -682,3 +682,39 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
 - **Turn types:** taken from `interact` (one deposit = correct-single; two = error-pair target, then loser), not from the reward sign.
 - **Definition to rule before freeze (the empty subset):** section 2.3 says "the bare learner is the empty subset". The bare learner has no stack at all, so V(bare) also lacks short-term gain, intrinsic plasticity and the BCM brake, which are on in every other subset. Using it as the empty subset charges those three rules' effect to whichever of {E/I, BF, scaling} the Shapley sums assign it. The instrument therefore builds the empty subset as the stack with E/I, BF and scaling off (round 6's "three_off" arm), so differences between subsets isolate the three mechanisms; the bare learner is read beside it, descriptively. This is a change to registered text and goes to the O-10 reviewers with this fold.
 - **P4c:** the two Addendum 0 r2 scripts under `specs/` (`deposit_check.py`, `make_r2_patches.py`) reddened `tools/p4c_ratchet.py --assert` and are retired (`f970f969`); they stay readable at `eb3ca3ef`, and their outputs are in Addendum 0 r2. The K-EI all-zero-row check owed with O-4 is not run yet; it needs a read of the A_ii input stream, not these scripts.
+
+## Fold 13 (2026-12-04, PRE-DATA; sixth review folded)
+
+- **Sixth review (reviewers A and B, independent, read-only, at `88344dcb`):** both AGREE on the empty subset (Fold 12's three-off arm, the stack with E/I, BF and scaling off and intrinsic plus BCM left on); both CHALLENGE freeze until a noise floor is registered. Folded in `5560bbd9`.
+- **Supersession (A):** section 2.3's words "the bare learner is the empty subset" are SUPERSEDED. Throughout this pre-registration, the empty subset means the three-off stack. The bare learner (no stack) is read beside it, descriptively, and enters no V(S), Shapley sum or pick. Fold 12's "Definition to rule" bullet is now ruled this way.
+- **Noise floor (registered here, before data; combines A's and B's forms).** These constants are frozen in `aii_stage_a.py`:
+  - RA1_BOUND = 1e-9
+  - NOISE_K = 10
+  - V_FLOOR = 2.0
+  - FRAC = 1.0
+
+  Per seed, over the full-stack run's correct-single deposits in the last 50 epochs (n_cs deposits), floor = NOISE_K x n_cs x RA1_BOUND. `select()` applies these steps in order:
+  1. **VOID (RA-1):** any deposit's RA-1 residual exceeds RA1_BOUND (B #5).
+  2. **Contradiction guard:** unchanged.
+  3. **HALT (non-informative):** on any seed, V(full) < V_FLOOR (A), or the summed stage loss above the floor is < max(FRAC x raw_sum, floor) (A's fraction, B's absolute floor). This step HALTs; it never reaches K-COMP.
+  4. **Pick:** unchanged, except that a stage whose L_s <= floor takes sequential share 0 (B).
+
+  FRAC = 1.0 is implied by V(full) >= 2 whenever RA-1 holds, because the stage losses telescope to the stabilization loss. It is therefore a consistency check, not an extra threshold. The Shapley values carry no separate floor: a pick needs both shares above 0.5, so the sequential floor binds the pick.
+- **Reds (self-check, fixture only):**
+  - a near-zero stack (V(full) = 1 + 1e-5) HALTs;
+  - planted float-noise losses on a tiny raw deposit (positive total 4e-7, below a floor of 2e-6) HALT;
+  - a 1e-6 stage loss takes share 0;
+  - losses below FRAC x raw_sum HALT;
+  - an RA-1 residual of 2e-9 VOIDs.
+- **Hash basis (B #2, A minor):** `file_pins()` now hashes LF-normalised bytes, which equals sha256 of the git blob content on any core.autocrlf setting. A test checks this against `git show HEAD:`. Every hash in this pre-registration from Fold 13 on is named by its form. Correction to my sixth-review request: the prefixes sent there (b0c0855b for aii_stage_a.py, abffd7b7 for this DRAFT) were CRLF working-tree bytes; the git-blob forms at `88344dcb` are 247d214d and 3f0260fd (B's figures). Pins at `5560bbd9`, git-blob form:
+  - plasticity_rule_stack.py b142de508231
+  - homeostatic_plasticity_stack.py 947b8ef99112
+  - interaction_learning.py f75fd677ca89
+- **Minors folded:**
+  - RA-3's exit check covers every wrapped attribute (B #3).
+  - `_classify` VOIDs a group of 3+ deposits, and an error pair whose d signs are not (+, -) (A, B #4). This is a consistency check; the turn type still comes from `interact` grouping.
+  - New RA-4: the constructed {E/I, BF, scaling} stack is identical to the incumbent's default stack on the fixture (B #6).
+- **Disclosures:**
+  - Sequential shares include intrinsic, a stage but not a Shapley player. A seed where intrinsic dominates the loss therefore routes to K-COMP, not HALT. This is consistent with the registered rule.
+  - The K-EI all-zero-row check owed with O-4 lived in `deposit_check.py` (cited in Fold 8), which `f970f969` retired. It is still owed. It will be built as a self-check in `instruments/` with K-EI's frozen candidate diff, not as a `specs/` script.
+- **Disclosed smoke:** exposed dev seed 8000, 3 epochs, full stack, RA checks only: RA-1 worst 5.7e-19 (under RA1_BOUND), and `_classify` passes on 20 deposits (8 error pairs). No share, V(S) or pick was printed. Seeds 8001-8007 and 8100-8129 are untouched.
