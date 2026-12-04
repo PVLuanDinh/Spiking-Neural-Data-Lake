@@ -155,6 +155,9 @@ class StageCapture:
 
     def __init__(self, stack, plant=None):
         self.stack, self.plant, self.log, self._cur = stack, plant or {}, [], None
+        self.zero_rows = (
+            0  # O-4 (Fold 15): all-zero activity rows reaching _compose (K-EI's da == 0 edge)
+        )
 
     def _after(self, name, row):
         self._cur[name] = list(row)
@@ -170,6 +173,7 @@ class StageCapture:
 
         def composed(i, weights, activity):
             cap._cur = {"raw": list(weights), "i": int(i)}
+            cap.zero_rows += not any(activity)
             w, ctx = compose(i, weights, activity)
             cap.log.append(cap._cur)
             cap._cur = None
@@ -336,6 +340,7 @@ def run(seed, subset="full", epochs=400, plant=None):
     return dict(
         seed=seed,
         subset=subset,
+        zero_rows=cap.zero_rows if cap else None,
         ra1_max=max((r["ra1"] for r in deposits), default=0.0),
         result=result,
         deposits=deposits,
@@ -497,6 +502,12 @@ def selfcheck():
     assert _drive(PlasticityRuleStack(4, seed=3)) == plain, (
         "RA-4: constructed {E/I,BF,scaling} != default"
     )
+    # O-4 zero-row count (Fold 15): one all-zero activity row among two calls is counted once
+    st0 = _fixture()
+    with StageCapture(st0) as cz:
+        st0.stabilize(0, [0.1] * 6, [0.0] * 6)
+        st0.stabilize(0, [0.1] * 6, [0.5] * 6)
+    assert cz.zero_rows == 1, cz.zero_rows
     # RA-1: the stage dbs sum to the whole stabilization change stabilize returned, on every call
     assert _ra1_worst(cap.log, wrapped, ids, b) <= 1e-12
     assert all(
