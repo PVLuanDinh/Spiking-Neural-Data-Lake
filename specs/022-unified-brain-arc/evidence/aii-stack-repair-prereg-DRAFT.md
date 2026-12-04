@@ -620,3 +620,27 @@ Checks (scratch worktree at `09a68ecf` + each patch; `aii-addendum0/deposit_chec
 - **Scripts committed:** `aii-addendum0/deposit_check.py`, `aii-addendum0/make_r2_patches.py`.
 
 Blocking freeze now: O-1 (claim 8100-8129), O-2 (held-paths check, now also `homeostatic_plasticity_stack.py` and `plasticity_rule_stack.py` at `09a68ecf`), O-3 (instrument location, graph-exists), O-4 (E3 designed input), O-5 (enforcer on section 4 incl. the futility conflict), one fresh O-10 review of r2, the full gate green on the branch (end battery), and at freeze the freeze marker line together with deleting this file's OWES_AT_FREEZE entry (`sample_size_gate.py`).
+
+## Fold 8 (2026-12-04, PRE-DATA; O-5 futility ruling implemented, fourth review's minors)
+
+**O-5, the futility conflict (Fold 7's new MAJOR), resolved by the rule, not by a judgement.** `aii_o6_design.py` now applies P1 amendment item 2 in code: an interim futility stop exists only at a look whose pre-registered mde (fixed n, exact test at alpha_1, power 0.80) is at or below p1 = 0.4729. Per-look mde: **0.673 at L1 (10), 0.519 at L2 (20), 0.460 at L3 (30)**. L1 and L2 fail, so **there is no futility stop at L1 or L2**; the campaign runs to the cap unless efficacy or VOID stops it. Commit `bfefdcd1`; red `test_p1_item2_keeps_futility_only_where_mde_reaches_p1` (a look with mde <= p1 keeps its count, one above loses it), and every pin in `tests/test_aii_o6_design.py` re-derived from the patched instrument at its old tolerance (26/26 green).
+
+This supersedes, in section 4 and section 5 (text above is append-only and not edited):
+- **Futility row (line 325):** read "none at L1 or L2 (P1 amendment item 2: mde 0.673 and 0.519 exceed p1). At the cap: x <= 9 of 30 (upper bound below p1)." The former counts 1 and 5 are kept by the script as `fut_uncapped`, for the record only.
+- **Section 4 bullet "A futility stop at L1 or L2" (lines 336-337):** struck. The mde at the cap with futility obeyed is now p = **0.459** (was 0.462).
+- **NOT MET, powered (line 349):** read "x <= 9 at the cap", only.
+- **Cap row (line 326):** cap 30, looks 10/20/30 and efficacy counts 8/10/12 are UNCHANGED, and 30 is still the smallest passing cap: caps 27 / 28 / 29 give 0.7963 / 0.7393 / 0.7864, **30 gives 0.8277**, 31 gives 0.8610, 32 gives 0.8163. Power at the cap 0.8400 with futility ignored and obeyed alike (the only remaining futility is at the cap, where it cannot cost a crossing).
+- **Operating characteristics (line 327), guard idle, no VOID:** P(MET) p 0 -> 0.000; p0 -> 0.022 (0.0221); 0.35 -> 0.352; p1 -> 0.840; 0.6 -> 0.992; 0.8, 0.9, 1.0 -> 1.000. Expected seeds read: 29.9 at p0, 24.7 at p1, 10.7 at 0.9, 10.0 at 1.0.
+- **Joint worst case (line 328), original p0 and bare p1, guard on:** candidate at p0 -> MET 0.0216, VOID 0.0164; 0.35 -> 0.3447, 0.0156; **p1 -> 0.8277, 0.0132**; 0.6 -> 0.9817, 0.0101; 0.9 -> 0.9962, 0.0038. Expected seeds under the null (candidate at p0, worst case) 29.8.
+- **Drift row (line 323), P(MET) / P(VOID):** 0.0218 / 0.0077 at q = p0, 0.0513 / 0.0192 at 0.25, 0.1465 / 0.0677 at 0.30, 0.2717 / 0.1699 at 0.35. The drift caveat stands unchanged and slightly worse: without early futility, a drifted original runs to more looks.
+- **Monte Carlo (line 329), 200,000 reps, seed 20261029:** candidate alone P(MET) 0.0222 at p0, 0.8403 at p1 (exact 0.0221, 0.8400); joint lattice MET 0.8266, VOID 0.0135 (exact 0.8277, 0.0132).
+
+Cost disclosed: under the null the block now reads about 30 seeds where the old futility stop read about 19. That is the price of reading a NOT MET only where it is powered.
+
+**The fourth review's minors.**
+- **BCM first crossing:** the comment `First crossing on this drive: step ~1251` in `rule_composer.py` (the E3 warm loop, `_warm_n`) is stale after `09a68ecf`; the measured first crossing is step 1202. The loop is derived from the substrate (`while gate >= 1.0`), so no number depends on the comment. The comment fix is owed to the integrator (held path, O-2), not made here.
+- **K-EI's `da == 0` edge (disclosed):** when the activity row is all zero, K-EI r2 returns the weights unchanged, while the original trims them by f (the iSTDP inhibition still develops). So on zero-activity steps K-EI and the original differ even with no drive. NOT yet checked whether A_ii's input stream ever presents an all-zero row (`deposit_check.py` uses one fixed nonzero row); owed with O-4, and until then this edge is part of the candidate as registered.
+- **Selection rule (section 3, "Pick"):** after O-17 a pick of "scaling" names no candidate (K-HS is struck). Read: **a scaling pick halts stage A, to the integrator; no candidate is selected** (as the contradiction guard does).
+- **No r3 after stage A's first run.** Once any stage-A read has been taken, the candidate set and its patches (r2, hashes above) are frozen; a further revision is a later candidate in the series (Arc budget), never an r3 of this one.
+
+Blocking freeze now: O-1 (claim 8100-8129), O-2 (held-paths check at `09a68ecf`, both stack files, plus the `rule_composer.py` comment above), O-3 (instrument location, graph-exists), O-4 (E3 designed input), a final 2-lens O-10 AGREE on r2 + this fold, the full gate green on the branch (end battery), and at freeze the freeze marker line together with deleting this file's OWES_AT_FREEZE entry (`sample_size_gate.py`). **O-5 is DONE** pending that O-10 AGREE.
