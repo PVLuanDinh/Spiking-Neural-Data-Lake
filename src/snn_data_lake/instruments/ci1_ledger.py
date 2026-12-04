@@ -13,14 +13,28 @@ entering as a live observation (R-L3), a replayed sample in a non-R arm (R-L4).
 
 
 class Ledger:
-    def __init__(self, brain, arm):
-        self.brain, self.arm = brain, arm
-        self.inputs, self.refits = [], []
+    def __init__(self, brain, arm, expect=None):
+        """expect: optional callable -> (frame, label) of the frame the harness fed this tick; site (i) then asserts
+        the observed features are byte-equal to it and the category equals its label (reviewer B, J1(2))."""
+        self.brain, self.arm, self.expect = brain, arm, expect
+        self.inputs, self.refits, self.substitutions = [], [], []
+        self.paused, self.dropped = False, 0
         eng = brain.neuro
         observe, refit = eng.observe, eng._refit
 
         def tapped_observe(features, category, origin="live"):
+            if self.paused:  # the harness's idle ticks: no feed reaches the grower
+                self.dropped += 1
+                return None
             self.inputs.append((int(category), origin))
+            if self.expect is not None:
+                frame, label = self.expect()
+                if (
+                    frame is None
+                    or [float(v) for v in features] != list(frame)
+                    or int(category) != label
+                ):
+                    self.substitutions.append((int(category), origin))
             return observe(features, category, origin)
 
         def tapped_refit(*a, **k):
@@ -39,10 +53,14 @@ class Ledger:
         classes = {int(c) for c in task_classes}
         buffer = [(int(c), o) for _s, c, o in self.brain.neuro.buffered_pairs()]
         return {
+            "substitution": list(self.substitutions),
             "input": self._bad(self.inputs, classes),
             "refit": [v for snap in self.refits for v in self._bad(snap, classes)],
             "buffer": self._bad(buffer, classes),
         }
+
+    def pause(self):
+        self.paused = True
 
     def clean(self, task_classes):
         return not any(self.violations(task_classes).values())

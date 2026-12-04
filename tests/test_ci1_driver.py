@@ -78,10 +78,13 @@ def test_r_replays_past_classes_without_a_violation(home):
         frames_of=frames_of, labels=labels, speakers=speakers, l_peak=8, dev=dev, max_recordings=8
     )
     cd.run_task(SEED, "R", 1, **kw)
-    t1 = cs.task_recordings(labels, speakers, SEED, 1)
-    store = cd.update_replay_store([], t1, labels, SEED, 1, m=2)
-    assert {int(labels[r]) for r in store} == set(cs.task_classes(SEED, 1))
-    out = cd.run_task(SEED, "R", 2, replay_store=store, **kw)
+    from snn_data_lake.substrate.home import load_state
+
+    store = load_state(cd.REPLAY_STATE)  # the store is IN the lake: raw frames, v1 codec
+    assert store and {e["label"] for e in store} == set(cs.task_classes(SEED, 1))
+    assert all(e["frames"][0].startswith("v1:") for e in store)
+    out = cd.run_task(SEED, "R", 2, **kw)
+    assert out["n_replay"] > 0, out
     assert out["fed"] == 80 and not any(out["violations"].values()), out["violations"]
 
 
@@ -130,3 +133,77 @@ def test_invariance_record_restored_vs_reset_pool(tmp_path, monkeypatch, planted
         max_recordings=8,
     )
     assert out["equal"] is (not planted), out
+
+
+def test_planted_red_an_uncounted_kernel_tick_voids_the_task(home, monkeypatch):
+    """J5: an uncounted pool step fails the reach count (the check is not true by construction)."""
+    from snn_data_lake.instruments import ci1_eval
+
+    real = ci1_eval.accuracy
+
+    def leaky(brain, *a, **k):
+        brain.reservoir.step(np.zeros(brain.reservoir.n))  # an uncounted kernel tick
+        return real(brain, *a, **k)
+
+    monkeypatch.setattr(ci1_eval, "accuracy", leaky)
+    labels, speakers, frames_of = _data()
+    with pytest.raises(ValueError, match="VOID: reach"):
+        cd.run_task(
+            SEED,
+            "E_SCOPED",
+            1,
+            frames_of=frames_of,
+            labels=labels,
+            speakers=speakers,
+            dev=cs.dev_recordings(speakers)[:5],
+            max_recordings=4,
+        )
+
+
+def test_r_schedule_is_seeded_class_balanced_and_counts_are_reported():
+    labels = {r: r % 4 for r in range(200)}
+    live = list(range(100))
+    store = [(r, labels[r]) for r in range(100, 200)]
+    out = cd.schedule("R", live, labels, store, 742_000, 3)
+    replay = [x for x in out if x[2] == "replay"]
+    kept = [x for x in out if x[2] == "live"]
+    assert len(out) == len(live) and len(replay) == 50 and len(kept) == 50
+    assert {c: sum(1 for x in replay if x[1] == c) for c in range(4)} == {
+        0: 13,
+        1: 13,
+        2: 12,
+        3: 12,
+    }
+    assert sorted({x[1] for x in kept}) == [0, 1, 2, 3]
+    assert out == cd.schedule("R", live, labels, store, 742_000, 3)
+    assert out != cd.schedule("R", live, labels, store, 742_001, 3)
+
+
+def test_planted_red_a_substituted_frame_is_caught_at_site_i(home, monkeypatch):
+    """B J1(2): the grower must observe exactly the frame the harness fed, with its label."""
+    from snn_data_lake.engine import brain as brain_mod
+
+    real = brain_mod.Brain._wake_tick
+
+    def swap(self, *a, **k):
+        g = self.grower
+        orig = g.observe
+        g.observe = lambda f, c, origin="live": orig([0.5] * len(f), c, origin)
+        try:
+            return real(self, *a, **k)
+        finally:
+            g.observe = orig
+
+    monkeypatch.setattr(brain_mod.Brain, "_wake_tick", swap)
+    labels, speakers, frames_of = _data()
+    out = cd.run_task(
+        SEED,
+        "E_SCOPED",
+        1,
+        frames_of=frames_of,
+        labels=labels,
+        speakers=speakers,
+        dev=cs.dev_recordings(speakers)[:5],
+        max_recordings=4,
+    )
+    assert out["violations"]["substitution"]

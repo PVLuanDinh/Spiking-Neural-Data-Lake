@@ -11,13 +11,18 @@ the arm learner and the grower, and requires each to have a row in TABLE with a 
 origin-tagged ledger), CANNOT CARRY (with the reason), DISABLED, or OWED (not yet adjudicated: a BLOCKER before data; the nine rows found on 2026-12-04 are the builder's
 proposed dispositions, read from brain.py's writers and readers, owed both reviewers' acks in the CI1 A-section J1;
 s3.8 "a store the census finds that has no row here is a BLOCKER"). Known positives it must find: the grower buffer
-(_buf_x / _buf_y). The pool's restored state (0b 2b) is a lake record, not a list, and is audited in TABLE by name.
+(_buf_x / _buf_y), and after a refit the growth gate's state (_growth_stop). Scope, disclosed: lists/deques of >= 2
+items on four objects, plus the named refit-read objects; nothing else is enumerated. The pool's restored state (0b 2b) is a lake record, not a list, and is audited in TABLE by name.
 """
 
 import collections
 
 COVERED, CANNOT, DISABLED, OWED = "COVERED", "CANNOT CARRY", "DISABLED", "OWED"
 KNOWN_POSITIVES = (("grower", "_buf_x"), ("grower", "_buf_y"))
+#: reviewer A (CI1 A-section r0, J1): state the grower's REFIT reads, not lists: every refit calls _growth_gate_verdict,
+#: which feeds _growth_stop (evidence restored from the lake) and reads the brain's _lp facade. Known positive: _growth_stop.
+REFIT_READ = (("brain", "_growth_stop"), ("brain", "_lp"))
+REFIT_KNOWN_POSITIVE = ("brain", "_growth_stop")
 
 TABLE = {
     ("grower", "_buf_x"): (COVERED, "the grower's refit buffer; ledger site (iii)"),
@@ -29,9 +34,27 @@ TABLE = {
         "the live chain's last percept; break_chain clears it at every recording (K1)",
     ),
     ("brain", "_episode_window"): (CANNOT, "s3.8 row 7b: episode records feed chat recall only"),
+    ("grower", "trajectory"): (
+        CANNOT,
+        "(tick, n_units, held-out acc) per refit; the growth gate's evidence; scalars, no sample or latent",
+    ),
+    ("grower", "baselines"): (CANNOT, "held-out baseline accuracies per refit; scalars, no sample"),
+    ("grower", "_placement"): (
+        CANNOT,
+        "each grown unit's (depth, layer, sign) home; structural labels, no sample",
+    ),
+    ("brain", "_growth_stop"): (
+        CANNOT,
+        "growth-gate evidence (per-region trajectory statistics, restored from the lake) decides IF the grower grows; "
+        "a scalar progress record, not a past sample or latent; disclosed as a cross-task capacity channel",
+    ),
+    ("brain", "_lp"): (
+        CANNOT,
+        "learning-progress facade fed the percept surprise; read by the growth gate; scalar EMAs, no sample",
+    ),
     ("brain", "reservoir_pool.json"): (
         CANNOT,
-        "0b 2b: restored pool state; phi is not consumed in v1",
+        "0b 2b: restored pool state, plus the eval pool drive; phi is not consumed in v1",
     ),
     ("brain", "_cf_prev"): (
         CANNOT,
@@ -91,11 +114,13 @@ def find_stores(brain):
     return found
 
 
-def audit(brain):
+def audit(brain, after_refit=False):
     """{'missing_positives', 'unlisted', 'owed'}: all empty = the table is closed for this run."""
     found = {(o, n) for o, n, _ in find_stores(brain)}
+    found |= {(o, n) for o, n in REFIT_READ if getattr(brain, n, None) is not None}
+    positives = KNOWN_POSITIVES + ((REFIT_KNOWN_POSITIVE,) if after_refit else ())
     return {
-        "missing_positives": [k for k in KNOWN_POSITIVES if k not in found],
+        "missing_positives": [k for k in positives if k not in found],
         "unlisted": sorted(k for k in found if k not in TABLE),
         "owed": sorted(k for k, (d, _r) in TABLE.items() if d == OWED),
     }

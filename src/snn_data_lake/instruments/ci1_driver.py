@@ -32,45 +32,87 @@ class _Feed:
     def __init__(self, items, frames_of):
         self.items, self.frames_of = list(items), frames_of  # [(recording, label, origin)]
         self.brain, self.queue, self.done, self.fed = None, [], False, 0
+        self.label, self.current, self.on_done = None, None, None
 
     def __call__(self):
         if not self.queue:
             if not self.items:
+                if not self.done and self.on_done is not None:
+                    self.on_done()  # "keeps ticking without feeding" (s3.5): the grower sees no idle frame
                 self.done = True
                 return [0.0] * ci1_arms.LEARNER_DIM
             rec, label, origin = self.items.pop(0)
             self.brain.break_chain()
             self.brain.set_class_target(int(label))
             self.brain.set_percept_origin(origin)
+            self.label = int(label)
             self.queue = [list(map(float, f)) for f in self.frames_of(rec)]
         self.fed += 1
-        return self.queue.pop(0)
+        self.current = self.queue.pop(0)
+        return self.current
 
 
-def schedule(arm, live, labels, replay_store):
-    """[(recording, label, origin)] for one task: live recordings, and for arm R one replay after each live one."""
+def _balanced(items, n, rng):
+    """n items drawn class-balanced (round-robin over classes, each class's order shuffled by rng), order kept stable."""
+    by = {}
+    for it in items:
+        by.setdefault(it[1], []).append(it)
+    for c in sorted(by):
+        rng.shuffle(by[c])
+    out, k = [], 0
+    while len(out) < n and any(by.values()):
+        c = sorted(by)[k % len(by)]
+        if by[c]:
+            out.append(by[c].pop())
+        k += 1
+    return out
+
+
+def schedule(arm, live, labels, replay_store, seed=0, t=0):
+    """[(recording, label, origin)] for one task. Arm R (A-section J2, s4 "same total training steps per task as E"):
+    n_replay = min(len(store), len(live) // 2) replays drawn class-balanced and seeded from the store; the live list is
+    cut class-balanced (seeded) to len(live) - n_replay; one replay follows each live recording. Every other arm: live."""
     live = [(int(r), int(labels[r]), "live") for r in live]
     if arm != "R" or not replay_store:
         return live
-    replay = [(int(r), int(labels[r]), "replay") for r in replay_store]
-    keep = len(live) - min(len(replay), len(live) // 2)
+    rng = random.Random(f"ci1_schedule:{seed}:{t}")
+    store = [(key, int(label), "replay") for key, label in replay_store]
+    n_replay = min(len(store), len(live) // 2)
+    replay = _balanced(store, n_replay, rng)
+    kept = _balanced(live, len(live) - n_replay, rng)
+    order = {id(it): i for i, it in enumerate(live)}
+    kept.sort(
+        key=lambda it: order[id(it)]
+    )  # keep the stream's seeded order among the kept live recordings
     out = []
-    for i, item in enumerate(live[:keep]):
+    for i, item in enumerate(kept):
         out.append(item)
         if i < len(replay):
             out.append(replay[i])
     return out
 
 
-def update_replay_store(store, task_recordings, labels, seed, t, m=M_PER_CLASS):
-    """Reservoir-sample M recordings per class of task t into the store (deterministic per seed and task)."""
+REPLAY_STATE = "ci1_replay_store.json"
+
+
+def update_replay_store(store, task_recordings, labels, seed, t, frames_of=None, m=M_PER_CLASS):
+    """Reservoir-sample M recordings per class of task t and append them to the store (deterministic per seed and
+    task). With frames_of, each entry is {'label', 'frames': [v1-packed frame, ...]} (the raw 700-wide stretch frames,
+    0b 8c(ii)); without it, the recording id (self-check only)."""
+    from snn_data_lake.growth.neurogenesis_engine import pack_percept
+
     rng = random.Random(f"ci1_replay:{seed}:{t}")
     by_class = {}
     for r in task_recordings:
         by_class.setdefault(int(labels[r]), []).append(int(r))
     out = list(store)
     for c in sorted(by_class):
-        out += rng.sample(by_class[c], min(m, len(by_class[c])))
+        for r in rng.sample(by_class[c], min(m, len(by_class[c]))):
+            out.append(
+                r
+                if frames_of is None
+                else {"label": c, "frames": [pack_percept(f) for f in frames_of(r)]}
+            )
     return out
 
 
@@ -95,7 +137,6 @@ def run_task(
     labels,
     speakers,
     l_peak=None,
-    replay_store=(),
     dev=None,
     max_recordings=None,
     reset_pool=False,
@@ -113,7 +154,23 @@ def run_task(
         P = ci1_stream.projection_matrix(seed)
         mean, sd, c, _reached = ci1_stream.fit_front_end(frames_of, live, P)
         input_map = EncoderInput.projection(P, mean, sd, c)
-    feed = _Feed(schedule(arm, live, labels, replay_store), frames_of)
+    store = []
+    if (
+        arm == "R"
+    ):  # the replay store lives IN the lake (0b 8c(ii)): raw frames, v1 codec, M per class
+        from snn_data_lake.growth.neurogenesis_engine import unpack_percept
+        from snn_data_lake.substrate.home import load_state
+
+        store = load_state(REPLAY_STATE, default=None) or []
+    replay = [(("store", i), e["label"]) for i, e in enumerate(store)]
+    items = schedule(arm, live, labels, replay, seed, t)
+
+    def frames_any(key):
+        if isinstance(key, tuple):  # a stored replay recording
+            return [unpack_percept(f) for f in store[key[1]]["frames"]]
+        return frames_of(key)
+
+    feed = _Feed(items, frames_any)
     brain = make_brain(
         seed=seed,
         **ci1_arms.brain_kwargs(arm, t, input_map=input_map, percept_source=feed, l_peak=l_peak),
@@ -122,7 +179,8 @@ def run_task(
         feed.brain = brain
         if reset_pool:  # ONLY inside the 0b 2b invariance record, never in a counted run
             brain.reservoir.reset_carriers()
-        ledger = Ledger(brain, arm)
+        ledger = Ledger(brain, arm, expect=lambda: (feed.current, feed.label))
+        feed.on_done = ledger.pause
         p0, kt0 = brain.state()["reservoir_ticks"], brain.reservoir._kt.tick_index  # J5 reach count
         while not feed.done:
             brain.tick()
@@ -140,7 +198,24 @@ def run_task(
             labels,
         )
         model = brain.neuro._model
+        if (
+            len(ledger.inputs) != feed.fed
+        ):  # B J1(1): a frame the grower skipped (reflex, refusal) VOIDs the task
+            raise ValueError(
+                f"VOID: observed {len(ledger.inputs)} != fed {feed.fed} "
+                f"(feed refusals {getattr(brain, '_neuro_feed_refusals', 0)})"
+            )
+        if arm == "R":
+            from snn_data_lake.substrate.home import save_state
+
+            save_state(REPLAY_STATE, update_replay_store(store, live, labels, seed, t, frames_of))
         dp, dkt = brain.state()["reservoir_ticks"] - p0, brain.reservoir._kt.tick_index - kt0
+        if (
+            dkt != brain.reservoir.t_in * dp
+        ):  # J5: a failed reach VOIDs the seed's arm; never recorded as counted
+            raise ValueError(
+                f"VOID: reach count failed (dKT {dkt} != T_in {brain.reservoir.t_in} x dP {dp})"
+            )
         return {
             "reach": {"P": dp, "KT": dkt, "ok": dkt == brain.reservoir.t_in * dp},
             "model_sha256": _model_sha(model),
@@ -148,7 +223,11 @@ def run_task(
             "n_units": 0 if model is None or model.W is None else int(model.W.shape[0]),
             "violations": ledger.violations(ci1_stream.task_classes(seed, t)),
             "fed": feed.fed,
+            "feed_refusals": getattr(brain, "_neuro_feed_refusals", 0),
+            "idle_dropped": ledger.dropped,
             "ledger_inputs": len(ledger.inputs),
+            "n_live": sum(o == "live" for *_x, o in items),
+            "n_replay": sum(o == "replay" for *_x, o in items),
             "refits": len(ledger.refits),
         }
     finally:
@@ -172,9 +251,9 @@ def main() -> int:
     """No-brain self-check: the R schedule interleaves and holds the count; the replay store samples M per class."""
     labels = {r: r % 4 for r in range(40)}
     live = list(range(10))
-    plain = schedule("E_SCOPED", live, labels, [20, 21])
+    plain = schedule("E_SCOPED", live, labels, [(20, 0), (21, 1)])
     assert [o for *_x, o in plain] == ["live"] * 10
-    r = schedule("R", live, labels, [20, 21, 22])
+    r = schedule("R", live, labels, [(20, 0), (21, 1), (22, 2)])
     assert len(r) == len(plain) and [o for *_x, o in r].count("replay") == 3
     store = update_replay_store([], range(40), labels, 741_001, 1, m=3)
     assert len(store) == 12 and store == update_replay_store([], range(40), labels, 741_001, 1, m=3)

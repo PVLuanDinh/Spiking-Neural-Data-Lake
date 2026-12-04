@@ -36,7 +36,12 @@ def test_the_census_on_a_ticking_ci1_brain(tmp_path, monkeypatch):
         b.set_class_target(3)
         for _ in range(60):
             b.tick()
-        out = sa.audit(b)
+        g = np.random.default_rng(5)
+        for _round in range(2):  # the gate is consulted from the SECOND fit on (a model exists)
+            for i in range(40):
+                b.neuro.observe(list(g.poisson(0.5, 700).astype(float)), 3 + i % 2)
+            b.neuro._refit()
+        out = sa.audit(b, after_refit=True)
         assert out["missing_positives"] == [], out
         assert out["unlisted"] == [], out
         assert out["owed"] == [], (
