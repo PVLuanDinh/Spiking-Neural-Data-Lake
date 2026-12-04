@@ -18,4 +18,13 @@ same endpoint, bar (AGN vs twin), MARGIN, alpha and looks, 30 epochs, fresh seed
 reported beside RS over several seeds, and if it still stalls near 0.17 the null is recorded as TARGET-limited and scale is not
 claimed exhausted. The units field below is the axis value (64).
 
+## Sample size (P1)
+
+As pre-registered in PREREG-CI-IN-AGN r1 sec. 4 (sequential, P1 amendment). Measured SD source: the pilot (seeds 9395-9399,
+SDs only): SD(AGN - PROJ) 0.031, SD(AGN - UNT) 0.022 (pilot/sim_agn.json). Effect / target: MARGIN = 0.05 RS (one chance unit),
+power target 0.8 per contrast. Looks: n0 = 10 from the simulation, then 15, 20, 25, 30; spending: Bonferroni, alpha 0.05 / 5 =
+0.01 per look (no O'Brien-Fleming or Pocock boundary). Futility: a contrast whose upper bound (same per-look alpha) is below
+MARGIN while its lower bound is not above 0 is decided null. Cap: 30 seeds; undecided at the cap is INCONCLUSIVE. Observed at
+look 1: SD 0.046 (a) / 0.034 (b), mde 0.053 (a) / 0.040 (b); (b) decided null by futility.
+
 NULL-RECORD: ci-in-agn-encoder | units=64 | ticks=30 | seeds=10 | mde=0.04000 | retest=PENDING since ce73e828f009b4a8cea068e0a63bc0e182c89044
