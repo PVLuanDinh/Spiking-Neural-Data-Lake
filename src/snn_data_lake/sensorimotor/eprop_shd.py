@@ -511,7 +511,7 @@ class EncoderInput:
             return [
                 min(
                     1.0,
-                    max(0.0, self.c * max(0.0, sum(w * v for w, v in zip(row, xn, strict=True)))),
+                    max(0.0, self.c * max(0.0, math.sumprod(row, xn))),
                 )
                 for row in self.P
             ]
