@@ -123,6 +123,7 @@ def run_task(
         if reset_pool:  # ONLY inside the 0b 2b invariance record, never in a counted run
             brain.reservoir.reset_carriers()
         ledger = Ledger(brain, arm)
+        p0, kt0 = brain.state()["reservoir_ticks"], brain.reservoir._kt.tick_index  # J5 reach count
         while not feed.done:
             brain.tick()
         start, idle = len(ledger.refits), 0
@@ -139,7 +140,9 @@ def run_task(
             labels,
         )
         model = brain.neuro._model
+        dp, dkt = brain.state()["reservoir_ticks"] - p0, brain.reservoir._kt.tick_index - kt0
         return {
+            "reach": {"P": dp, "KT": dkt, "ok": dkt == brain.reservoir.t_in * dp},
             "model_sha256": _model_sha(model),
             "accuracy": acc,
             "n_units": 0 if model is None or model.W is None else int(model.W.shape[0]),
