@@ -1,0 +1,4 @@
+B1 re-read on the G2 freeze branch, head 08fc8107
+module D:\AI-project\lanes\g2-aii-1204\src\snn_data_lake\instruments\delayed_cue.py
+result {'ok': True, 'conditions': {'distinct_buckets': True, 'buckets_at_least_8': True, 'disjoint_from_other_families': True, 'expected_buckets': True, 'texts_within_horizon': True, 'texts_use_the_vocabulary': True, 'ranks_by_position': True, 'fillers_exact': True, 'firewall_reject': True}, 'buckets': {'ram': 15, 'cup': 16, 'emu': 20, 'cod': 26}}
+seed-free: check_b1 takes no seed; one read stands for dev seeds 8000-8003
