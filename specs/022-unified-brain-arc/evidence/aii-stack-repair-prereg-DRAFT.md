@@ -718,3 +718,16 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
   - Sequential shares include intrinsic, a stage but not a Shapley player. A seed where intrinsic dominates the loss therefore routes to K-COMP, not HALT. This is consistent with the registered rule.
   - The K-EI all-zero-row check owed with O-4 lived in `deposit_check.py` (cited in Fold 8), which `f970f969` retired. It is still owed. It will be built as a self-check in `instruments/` with K-EI's frozen candidate diff, not as a `specs/` script.
 - **Disclosed smoke:** exposed dev seed 8000, 3 epochs, full stack, RA checks only: RA-1 worst 5.7e-19 (under RA1_BOUND), and `_classify` passes on 20 deposits (8 error pairs). No share, V(S) or pick was printed. Seeds 8001-8007 and 8100-8129 are untouched.
+
+## Fold 14 (2026-12-04, PRE-DATA; seventh review: both reviewers ACK e51ffe07)
+
+- **Re-ack:** reviewers A and B, independent and read-only, both ACK Fold 13 at `e51ffe07`. Git-blob hashes at that commit: aii_stage_a.py 0638e4f6ca36, DRAFT d6ade7008e41. The noise-floor challenge is closed.
+- **Stated roles (B's note, A's note), not new rules:**
+  - Informativeness rests on V_FLOOR = 2.0, a pre-data margin below round 7's ~4.
+  - The absolute floor (NOISE_K x n_cs x RA1_BOUND, about 1e-6 at n_cs = 100) is only a float-noise guard.
+  - The "losses below FRAC x raw_sum" red is a CONSISTENCY red. On a live run it is unreachable unless RA-1 fails (which VOIDs first) or stages are floor-dropped. It tests the branch, not a live path. Its self-check comment now says so; the change is a comment only.
+- **If the 400-epoch runs land near the smoke's magnitudes, stage A HALTs as non-informative, and no candidate is selected by noise (A).**
+- **Still owed before freeze:**
+  - O-1 (seed claim 8100-8129, recorded at freeze);
+  - O-2 and O-4 (with Luan; O-4 includes the K-EI all-zero-row check);
+  - the end battery.

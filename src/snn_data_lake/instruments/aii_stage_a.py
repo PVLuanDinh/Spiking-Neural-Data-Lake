@@ -571,7 +571,7 @@ def selfcheck():
     assert select([tiny] + [s_ei] * 7) == noise
     # B: a sub-floor stage loss counts as 0 and takes no share
     assert _shares(L(1e-6, 4.0, 0.0), noise_floor(200))["ei"] == 0.0
-    # A: the summed positive loss must reach FRAC * raw_sum even when V(full) passes
+    # CONSISTENCY red (unreachable live: V >= V_FLOOR implies it unless RA-1 fails, which VOIDs first): the branch
     assert select([dict(s_ei, loss=L(0.5, 0.3, 0.0))] + [s_ei] * 7) == noise
     # pins: the assert refuses a wrong hash and a missing file
     pins = file_pins()
