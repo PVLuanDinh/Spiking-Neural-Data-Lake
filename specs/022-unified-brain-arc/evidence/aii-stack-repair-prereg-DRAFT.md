@@ -731,3 +731,22 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
   - O-1 (seed claim 8100-8129, recorded at freeze);
   - O-2 and O-4 (with Luan; O-4 includes the K-EI all-zero-row check);
   - the end battery.
+
+## Fold 15 (2026-12-04, PRE-DATA; O-2 and O-4 ruled by the owner)
+
+- **Owner ruling, verbatim (Luan, 2026-12-04 20:51 UTC, project chat, replying to the coordinator's post of the two G2 questions):** "Both as recommended". The recommended options it adopts:
+  - **O-2 (held paths; the unlanded `origin/engine-cycle-integration`, 26501ed3, "NOT VERIFIED BY A BATTERY"):** freeze against main as it is. Any change to the pinned files that lands on main before the stage-A or confirmatory read VOIDs the block, which is then re-measured by addendum. Luan did not say whether that branch is live work to coordinate with; that stays unanswered and does not block the freeze.
+  - **O-4 (E3's designed input):** E3 is read on the stabilizers' own runaway test fixture (`plasticity_rule_stack._stability_selfcheck`), which is what the code already does. Since `09a68ecf`, that fixture drives `_compose`, so E3 reads the candidate's own composition (Fold 7).
+- **What "main as it is" means here (disclosed):** the frozen base is origin/main `7b1d7053` (PR 15 merge; `f37dd1bf` is a record-only commit on top) plus this pre-registration's own O-16 commit `09a68ecf`, which leaves live `stabilize` unchanged (Addendum 0 r2's base). The original under test is therefore main's live behaviour.
+- **The VOID rule, operational.** At each read, the runner fetches origin/main and compares `git show origin/main:src/snn_data_lake/<f> | sha256sum` with these registered main blobs (git-blob form, at `7b1d7053`):
+  - plasticity_rule_stack.py e9b2b5929747
+  - homeostatic_plasticity_stack.py 1e07811ca1df
+  - interaction_learning.py f75fd677ca89
+
+  Any difference VOIDs the block. The exception is a main that carries exactly this branch's own landing; that case is checked instead against the branch pins of Fold 13 (b142de508231, 947b8ef99112, f75fd677ca89). The two stack hashes differ from main's because of `09a68ecf`.
+- **K-EI's all-zero-row check (owed with O-4 since Fold 8; Fold 13 placed it in `instruments/`):** built in `e4723b04` as `StageCapture.zero_rows`, the number of all-zero activity rows reaching `_compose`. `run()` returns it on every stage-A seed. A self-check red counts one zero row among two calls exactly once. Disclosed probe, exposed dev seed 8000, 20 epochs, count only: 0 of 132 `_compose` calls carried an all-zero row. So on this scale K-EI's `da == 0` edge (unchanged weights where the original trims by f) is not reached. Every stage-A seed reports the full 400-epoch count descriptively.
+- **Instrument at `e4723b04`:** aii_stage_a.py, git-blob form 7a5b6bf1a0c2. The reviewers ACKed `e51ffe07` (0638e4f6ca36). Since then only two changes were made: Fold 14's comment-only label, and this counter with its red. Selection, floors and pins are untouched.
+- **Still owed before freeze:**
+  - O-1 (claim 8100-8129, recorded at freeze);
+  - the end battery (full gate green on the branch, with policy_manifest certify first);
+  - the freeze marker line, together with deleting the DRAFT's OWES_AT_FREEZE entry.
