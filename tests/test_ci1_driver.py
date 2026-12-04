@@ -63,6 +63,7 @@ def test_two_tasks_of_e_scoped_reopen_on_one_home(home):
     )
     for out in (out1, out2):
         assert out["fed"] == 80 and out["refits"] >= 1
+        assert out["ledger_inputs"] > 0, "the ledger must see the wake-path observes (non-vacuous)"
         assert not any(out["violations"].values()), out["violations"]
         assert "all" in out["accuracy"]
 

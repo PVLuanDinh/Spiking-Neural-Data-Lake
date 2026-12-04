@@ -8,7 +8,8 @@
 
 On a ticking CI1 brain it enumerates every list/deque attribute holding two or more items on the Brain, the arm loop,
 the arm learner and the grower, and requires each to have a row in TABLE with a disposition: COVERED (by the
-origin-tagged ledger), CANNOT CARRY (with the reason), DISABLED, or OWED (not yet adjudicated: a BLOCKER before data,
+origin-tagged ledger), CANNOT CARRY (with the reason), DISABLED, or OWED (not yet adjudicated: a BLOCKER before data; the nine rows found on 2026-12-04 are the builder's
+proposed dispositions, read from brain.py's writers and readers, owed both reviewers' acks in the CI1 A-section J1;
 s3.8 "a store the census finds that has no row here is a BLOCKER"). Known positives it must find: the grower buffer
 (_buf_x / _buf_y). The pool's restored state (0b 2b) is a lake record, not a list, and is audited in TABLE by name.
 """
@@ -33,40 +34,40 @@ TABLE = {
         "0b 2b: restored pool state; phi is not consumed in v1",
     ),
     ("brain", "_cf_prev"): (
-        OWED,
-        "found by this census on 2026-12-04; adjudication owed in the CI1 A-section",
+        CANNOT,
+        "counterfactual forward model's last latent (_cfsim.learn); trains its own model, never grower.observe's args",
     ),
     ("brain", "_explore"): (
-        OWED,
-        "found by this census on 2026-12-04; adjudication owed in the CI1 A-section",
+        CANNOT,
+        "the default loop's rotating stimuli; unused as the percept when the CI1 harness's percept_source feeds frames",
     ),
     ("brain", "_gsm_prev"): (
-        OWED,
-        "found by this census on 2026-12-04; adjudication owed in the CI1 A-section",
+        CANNOT,
+        "the self-model's previous self-signal (_gsm.predict); its own model only",
     ),
     ("brain", "_ll_tasks"): (
-        OWED,
-        "found by this census on 2026-12-04; adjudication owed in the CI1 A-section",
+        CANNOT,
+        "lifelong-learning's own synthetic task set (_ll.rebuild_memory); no SHD frame or class",
     ),
     ("brain", "_patterns"): (
-        OWED,
-        "found by this census on 2026-12-04; adjudication owed in the CI1 A-section",
+        CANNOT,
+        "the attractor demo's three fixed patterns (attractor.store / accuracy); constant, no input history",
     ),
     ("brain", "_task_film"): (
-        OWED,
-        "found by this census on 2026-12-04; adjudication owed in the CI1 A-section",
+        CANNOT,
+        "task-set FiLM payload -> _task_pref -> action eligibility; action selection only",
     ),
     ("brain", "_task_pref"): (
-        OWED,
-        "found by this census on 2026-12-04; adjudication owed in the CI1 A-section",
+        CANNOT,
+        "task-set preference -> elig['taskset'] in action selection; action selection only",
     ),
     ("brain", "_xmodal_bound_hist"): (
-        OWED,
-        "found by this census on 2026-12-04; adjudication owed in the CI1 A-section",
+        CANNOT,
+        "cross-modal binding telemetry (state() mean); read by nothing that learns",
     ),
     ("learner", "prototypes"): (
-        OWED,
-        "the arm learner's percept prototypes; adjudication owed (action routing only?)",
+        CANNOT,
+        "the arm learner's prototypes give the unit id; under CI1 the grower target is the CLASS label (brain.py _wake_tick: target = self._grower_target)",
     ),
 }
 

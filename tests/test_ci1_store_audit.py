@@ -1,6 +1,7 @@
 """CI1 PREREG v6 (frozen sha256 1ee6d48e...d408) s3.8: the runtime store-audit census on a ticking
-CI1 brain finds its known positives, lists no store without a row, and reports the OWED rows (a
-BLOCKER before data until the CI1 A-section adjudicates them). Seed 741_001, synthetic frames."""
+CI1 brain finds its known positives, lists no store without a row, and has no OWED row left (the
+nine found rows carry the builder's proposed dispositions, acked in the CI1 A-section J1). Seed
+741_001, synthetic frames."""
 
 import os
 import random
@@ -38,6 +39,8 @@ def test_the_census_on_a_ticking_ci1_brain(tmp_path, monkeypatch):
         out = sa.audit(b)
         assert out["missing_positives"] == [], out
         assert out["unlisted"] == [], out
-        assert out["owed"], "OWED rows remain until the A-section adjudicates them"
+        assert out["owed"] == [], (
+            out
+        )  # the nine 2026-12-04 rows now carry proposed dispositions (A-section J1)
     finally:
         b.close()

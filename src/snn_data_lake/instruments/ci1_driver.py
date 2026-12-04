@@ -145,6 +145,7 @@ def run_task(
             "n_units": 0 if model is None or model.W is None else int(model.W.shape[0]),
             "violations": ledger.violations(ci1_stream.task_classes(seed, t)),
             "fed": feed.fed,
+            "ledger_inputs": len(ledger.inputs),
             "refits": len(ledger.refits),
         }
     finally:
