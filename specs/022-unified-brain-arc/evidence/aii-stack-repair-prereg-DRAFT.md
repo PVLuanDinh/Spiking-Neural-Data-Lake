@@ -750,3 +750,16 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
   - O-1 (claim 8100-8129, recorded at freeze);
   - the end battery (full gate green on the branch, with policy_manifest certify first);
   - the freeze marker line, together with deleting the DRAFT's OWES_AT_FREEZE entry.
+
+## Fold 16 (2026-12-04, PRE-DATA; both reviewers ACK cb4f4033)
+
+- **Re-ack:** reviewers A and B, independent, both ACK the delta `e51ffe07` -> `cb4f4033`. Git-blob hashes: aii_stage_a.py 7a5b6bf1a0c2, DRAFT 548925424040. Both verified that the registered main blobs (e9b2b5929747, 1e07811ca1df, f75fd677ca89) hold at `7b1d7053` and at current origin/main `f37dd1bf`, so the block is not VOID today.
+- **Runtime check of the base (B):** B archived the branch's source, swapped in main's two stack files, and drove `PlasticityRuleStack.stabilize` for 400 steps in each of four subsets (full, E/I off, BF off, three off), with about 10% zero activity entries. The output hash was identical on both bases (0db6f7ad025bab6b). This confirms by measurement that `09a68ecf` leaves live `stabilize` unchanged.
+- **Stated as a reading (A):** Fold 15's "main as it is = `7b1d7053` plus this pre-registration's own `09a68ecf`" is MY READING of the owner's "Both as recommended", not the owner's words. If the owner meant main alone, this is corrected by addendum before any read. B's runtime check above shows the two bases give identical live `stabilize` output.
+- **Zero-row count, two disclosures:**
+  - (A) `not any(activity)` misses a row that is non-zero but makes K-EI's `da` underflow to 0 (entries below about 1e-154). This is irrelevant at rate scale, and the count is not adjusted.
+  - (B) The rule: the confirmatory candidate runs report the same all-zero-row count per seed as stage A, descriptively. It is not a gate.
+- **Still owed before freeze:**
+  - O-1 (claim 8100-8129, recorded at freeze);
+  - the end battery (policy_manifest certify first; HEAVY-RUN lock assigned by the coordinator after the widening's stage 1; budget 90 min);
+  - the freeze marker line, together with deleting the OWES_AT_FREEZE entry.
