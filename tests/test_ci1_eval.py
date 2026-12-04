@@ -1,7 +1,8 @@
-"""CI1 PREREG v6 (frozen sha256 1ee6d48e...d408) s3.5 K2: the ONE eval path (instruments/ci1_eval.py).
-Reds R-IN-K2: eval leaves the grower buffer, the lake percept-event count and the live chain
-unchanged; the pool advances exactly one counted tick per eval bin; a planted eval through
-observe changes the buffer (the leak the path exists to prevent). Seed 741_001, synthetic frames."""
+"""CI1 PREREG v6 (frozen sha256 1ee6d48e...d408) s3.5 K2: the ONE eval path
+(instruments/ci1_eval.py). Reds R-IN-K2: eval leaves the grower buffer, the lake percept-event
+count and the live chain unchanged; the pool advances exactly one counted tick per eval bin; a
+planted eval through observe changes the buffer (the leak the path exists to prevent). Seed
+741_001, synthetic frames."""
 
 import os
 import random
