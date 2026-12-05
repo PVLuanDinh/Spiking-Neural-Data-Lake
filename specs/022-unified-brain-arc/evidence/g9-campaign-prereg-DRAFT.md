@@ -804,3 +804,12 @@ with its reds.
   unreadable and still shifts the silent tail when it fires (up to 12 of 32 answers). So: every form tried so far has
   a side effect. The owning row states its law and a red for each consequence it has, including "prior answers
   unchanged at widening" for any form that claims neutrality. R1.18's two-form text is superseded by this line.
+
+### R1.20 Growth legs cannot move to a three-turn family today (reviewers C and D, dated 2026-12-05, pre-data)
+
+R1.17's remedy (move a structural-null leg to i.* or U) does not reach legs that need grown units (A6, A7, and A8
+where its wiring is inside the pool). i.S0C1 with history reads STATE; the posed read uses the probe turn's features
+only; the unit source trains on probe ranks. So a grown unit cannot see context turns and no growth can serve a
+three-turn problem. **Until a unit source that reads history exists (or a two-turn c1d variant is adopted; in
+debate), A6, A7 and A8's in-pool wiring leg are NOT READ**, and R1.19's claim sentence names them with this reason.
+This line does not change A1, A2, A3c/A3a, A4 or A5.
