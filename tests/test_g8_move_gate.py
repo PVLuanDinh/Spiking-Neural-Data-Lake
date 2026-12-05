@@ -244,7 +244,9 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 341 + 4 - 1 = 344 (measured by import).
     # 2026-12-02: instruments.g1c_real_pool (v26 real-pool arms), one more REGIONS-only
     # row: 344 + 1 = 345.
-    assert len(S._MOVED) == 345 and "claustrum" not in S._MOVED
+    # 2026-12-05/piece 3 commit 1: substrate.boot_checkpoint, a REGIONS-only row differing from its
+    # region: 345 + 1 = 346 (measured by import).
+    assert len(S._MOVED) == 346 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

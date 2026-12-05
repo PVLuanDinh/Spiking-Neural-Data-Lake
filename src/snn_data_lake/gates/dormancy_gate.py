@@ -805,6 +805,12 @@ EXEMPT = {
     #   lake_segments (T005) segment writer (WAL + sealed Arrow IPC) -- the migrator and the bridge read it
     #                 as instruments; the live-path consumer is T066.
     # All three keep BOUND EXPIRED AT T039 UNMET, recorded and not re-dated.
+    "boot_checkpoint": (
+        "wire",
+        "bounded boot piece 3 commit 1 (docs/CHECKPOINT_BOOT_DESIGN.md r2): the checkpoint FILE FORMAT only; "
+        "the boot wiring is commits 2-4, held until the fixed-harness rerun splits the fold remainder "
+        "(A+B 2026-12-05). On a null at the 50% bar the module is deleted with the piece",
+    ),
     "episode_index": (
         "permanent",
         "specs/022 T102 (R1) P3, r1-bounded-recall.md 2.11: the SUCCESSOR deep tier, DORMANT BY DESIGN "
