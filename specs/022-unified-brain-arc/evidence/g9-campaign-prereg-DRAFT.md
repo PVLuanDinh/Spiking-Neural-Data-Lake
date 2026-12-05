@@ -721,3 +721,12 @@ unit only after its join (R1.12: at the first sleep review that keeps it), and t
 the join, and for any feed into it, posed reads use the actor-carried feed on the per-episode fork (`percept_fed` on the
 copy). So no G9 contrast may claim that a grown unit shapes awake ticks before its join, and A2 ("feed neutered")
 neuters the actor-carried feed on the fork, not an awake-tick feed that does not exist.
+
+### R1.15 A3c is an encoder swap on THE reservoir (reviewer D, 2026-12-05)
+
+G9's copy-transport neuter A3c installs a norm-matched random matrix as the reservoir's encoder, which is a swap on
+`Brain.reservoir`. Under the encoder-swap rule (PR 14, `encoder-swap-joined-rows-DESIGN-DRAFT.md`: joined rows kept,
+swaps journaled write-ahead in lake order, any swap on the brain's pool refused until the journal exists), A3c needs a
+REPLAYABLE swap kind before the pilot, so its restart leg can restore the swapped matrix. A3c runs only on scratch-home
+brains (never the live home). Added to section 6 as item 23, gating the pilot: the replayable swap kind is built, and
+A3c's restart leg restores the same `input_crc`, N and fingerprint.
