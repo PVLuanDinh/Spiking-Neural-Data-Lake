@@ -534,32 +534,31 @@ def test_the_answer_rows_cell_names_the_rows_of_the_current_problems_answers():
     assert rows[0]["rows_put_back"] == ["GOAL", "GREET"]
 
 
-def _a3_rows(lost=0, carried_solved=24, fresh_solved=24, plant_lost=1, cell="combined"):
-    fresh, carried = [], []
+def _a3_rows(lost=0, carried_solved=24, fresh_solved=24, plant_lost=1, crashed=0, drop=None):
+    cell, fresh, carried = "combined", [], []
     for seed in range(24):
-        for index in range(7):
-            base = {"seed": seed, "stream": "A", "index": index, "arm": "carried", "cost": 8}
-            carried.append(
-                {**base, "cell": cell, "solved": True, "lost_end": lost if index == 0 else 0}
-            )
-            carried.append({**base, "cell": sw.PLANT, "solved": True, "lost_end": plant_lost})
+        if seed == drop:
+            continue
         for index in range(7, 11):
             base = {"seed": seed, "stream": "A", "index": index, "cell": cell, "cost": 8}
             fresh.append({**base, "arm": "fresh", "solved": seed < fresh_solved})
+        for index in range(11):
+            base = {"seed": seed, "stream": "A", "index": index, "arm": "carried", "cost": 8}
+            carried.append({**base, "cell": sw.PLANT, "solved": True, "lost_end": plant_lost})
+        summary = {"arm": "summary", "seed": seed, "stream": "A", "cell": cell}
+        if seed >= 24 - crashed:  # a crashed stream leaves its summary and no rows
+            carried.append({**summary, "crashed": "OverflowError at problem 3"})
+            continue
+        carried.append({**summary, "worst_epoch_loss_solved": 0})
+        for index in range(11):
+            base = {"seed": seed, "stream": "A", "index": index, "arm": "carried", "cost": 8}
+            later = index >= 7
             carried.append(
-                {**base, "arm": "carried", "lost_end": 0, "right_then": 4}
-                | {"solved": seed < carried_solved, "filler_weight": {"GREET": 1.0}}
+                {**base, "cell": cell, "right_then": 4, "filler_weight": {"GREET": 1.0}}
+                | {"solved": seed < carried_solved if later else True}
+                | {"lost_end": lost if index == 0 else 0}
             )
-        carried.append(
-            {
-                "arm": "summary",
-                "seed": seed,
-                "stream": "A",
-                "cell": cell,
-                "worst_epoch_loss_solved": 0,
-            }
-        )
-    return fresh, carried  # fmt: skip
+    return fresh, carried, range(24)
 
 
 @pytest.mark.parametrize(
@@ -572,19 +571,43 @@ def _a3_rows(lost=0, carried_solved=24, fresh_solved=24, plant_lost=1, cell="com
         ({"lost": 1, "carried_solved": 20}, "BOTH FAIL"),
         ({"fresh_solved": 20}, "UNREAD"),  # the fresh twin misses the share: an instrument fault
         ({"plant_lost": 0}, "UNREAD"),  # the retention read cannot see a loss
+        ({"crashed": 4}, "UNREAD"),  # four crashed seeds are not four failures
+        ({"crashed": 1}, "UNREAD"),  # a crashed row is never accepted
+        ({"crashed": 4, "carried_solved": 16}, "UNREAD"),  # 16 + 4 < 21, but retention is unread
     ],
 )
 def test_the_amendment_3_label_needs_both_co_primaries(kwargs, label):
     out = sw.a3_reading(*_a3_rows(**kwargs))["combined"]
     assert out["label"] == label and out["judged"]
-    assert out["solved_by_problem"] == {
-        str(i): min(24, kwargs.get("carried_solved", 24)) for i in range(7, 11)
-    }
+    solved = min(24 - kwargs.get("crashed", 0), kwargs.get("carried_solved", 24))
+    assert out["solved_by_problem"] == {str(i): solved for i in range(7, 11)}
+
+
+def test_crashed_seeds_fail_learning_only_when_they_could_not_have_reached_the_share():
+    short = sw.a3_reading(*_a3_rows(crashed=4, carried_solved=16))["combined"]
+    assert short["learning_holds"] is False and short["retention_holds"] is None
+    open_ = sw.a3_reading(*_a3_rows(crashed=4))["combined"]
+    assert open_["learning_holds"] is None and open_["crashed"] == 4
+
+
+def test_the_amendment_3_reading_refuses_a_block_with_a_seed_missing():
+    with pytest.raises(ValueError, match="claimed seeds"):
+        sw.a3_reading(*_a3_rows(drop=5))
+    fresh, carried, seeds = _a3_rows()
+    with pytest.raises(ValueError, match="claimed seeds"):
+        sw.a3_reading([r for r in fresh if (r["seed"], r["index"]) != (3, 8)], carried, seeds)
+
+
+def test_an_unread_cell_that_lost_items_says_so():
+    out = sw.a3_reading(*_a3_rows(lost=1, fresh_solved=20))["combined"]
+    assert out["label"] == "UNREAD" and out["retention_holds"] is False
+    assert out["sentence_must_state"] == ["items of earlier solved problems were lost"]
 
 
 def test_amendment_3_lists_each_unsolved_sitting_beside_its_fresh_twin():
     out = sw.a3_reading(*_a3_rows(carried_solved=22))["combined"]
     assert len(out["unsolved"]) == 2 * 4 and out["unsolved"][0]["fresh_cost"] == 8
+    assert out["no_conflict_shown"] is None  # no protect.full rows in this fixture
 
 
 def test_amendment_3_rows_cover_the_judged_and_reported_cells(tmp_path):

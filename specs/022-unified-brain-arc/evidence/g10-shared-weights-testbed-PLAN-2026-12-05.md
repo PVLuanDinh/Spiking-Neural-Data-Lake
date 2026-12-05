@@ -276,7 +276,7 @@ cost of 4 with SD 6, and above 0.8 at SD 7; sixteen seeds would give about 0.75.
 block is the cap; futility: NOT RESOLVED is reported as such and nothing further is tried on these seeds.
 
 
-## Amendment 3 (r2, 2026-12-05 19:30Z: r1 confirmed by both reviewers at 299cd58, with its judged cells and both co-primaries frozen before the fixture "why" look reported; r2 adds the one extra reported cell the look earned, with the reviewers' four lines; instrument built; no seed claimed): `combined` against `protect.full` when later problems conflict
+## Amendment 3 (r3, 2026-12-05 19:40Z: r1 confirmed by both reviewers at 299cd58, with its judged cells and both co-primaries frozen before the fixture "why" look reported; r2 adds the one extra reported cell the look earned, with the reviewers' four lines; r3 adds the reading guards; instrument built; no seed claimed): `combined` against `protect.full` when later problems conflict
 
 Amendment 2 showed the two freezes that held everything (`protect.full`, `fillfreeze`) do not learn a later
 problem with a different pair of answers within 320 presentations, while `combined` (fillers never trained,
@@ -303,8 +303,8 @@ most ONE further cell, reported and not judged; it changes nothing else here.
    and at problem 10 (answers GREET, GOAL), every row except GREET's and GOAL's; at problems 7 and 9
    (INTEROCEPT, MEMORY), every row except INTEROCEPT's and MEMORY's, so GREET's and GOAL's rows are free
    there; at problem 8 (ATTENTION, SAFETY), every row except ATTENTION's and SAFETY's. (The look's
-   OLD-ROWS-FREE variant skipped only the old pair's rows and kept the other five rows put back; this is the
-   reviewers' exact form of it, disclosed as not identical.)
+   OLD-ROWS-FREE variant skipped only the old pair's rows and kept the other five rows put back; this cell is
+   the author's generalisation of it, which both reviewers accepted; disclosed as not identical.)
 2. Its weakness, disclosed: it leaves the earlier word lines of answers not in use unprotected. All-new words
    hide that (a later problem's texts do not use them), and the look had only two earlier problems.
 3. Its expectation, stated now: it may lose items on the return problems (9 and 10), most likely at 10, where
@@ -334,6 +334,18 @@ problem's lines only when it is solved, as built). The unsolved problem's items 
 items" in co-primary 1. They are reported on their own line: how many were right at the end of their own
 sitting and how many of those were lost later. `protect.full` is expected to leave problems 7 and 8 unsolved
 at the cap, so this line is expected to be used.
+
+**Reading guards (r3, reviewer B's two mediums and both reviewers' low notes; in the instrument with reds).**
+- The reading REFUSES unless exactly the 24 claimed seeds are present in every cell (carried rows for every
+  problem, a summary per seed, a fresh twin for every later problem). The share is always 21 of the 24
+  claimed, never of the seeds that happen to be present.
+- A crashed stream is checked before "fails": a later problem fails only if solved plus crashed is still
+  below 21; otherwise, with any crashed seed, the co-primary is UNREAD. A crashed row is never accepted. A
+  loss already seen on the seeds that ran is a loss whatever crashed.
+- When the label is UNREAD but one half failed, the result note and the sentence for the owner state both
+  halves separately, e.g. "forgets; learning unread".
+- "No conflict shown on this stream" is a field of the reading (true when `protect.full` solved all four
+  later problems on the share) and has its own line in the result note.
 
 **Wording fixed now.**
 - ACCEPTED always reads "on all-new words"; reused words with different answers are outside this read.

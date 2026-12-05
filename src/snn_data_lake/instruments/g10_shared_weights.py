@@ -701,33 +701,45 @@ def a3_carried(fresh_file, seed, world, forms=A3_FORMS):
     return out
 
 
-def a3_reading(fresh, carried, later=4, share=A3_SHARE):
+def a3_reading(fresh, carried, seeds, later=4, share=A3_SHARE):
     """Amendment 3, per cell. Co-primary 1: zero items of earlier SOLVED problems lost at the end and at
     the worst epoch on every seed (readable only if the plant loses on every seed). Co-primary 2: each
-    later problem solved on the share of seeds (a problem is readable only if the fresh twin reaches the
-    share). ACCEPTED needs both; a co-primary that cannot be read makes the cell UNREAD."""
+    later problem solved on the share of the CLAIMED seeds (a problem is readable only if the fresh twin
+    reaches the share). ACCEPTED needs both; a co-primary that cannot be read makes the cell UNREAD.
+    Refuses unless exactly the claimed seeds are present in every cell; a crashed stream is never a
+    failure by itself and never accepted."""
+    seeds = sorted(seeds)
     rows = [r for r in carried if r["arm"] == "carried"]
-    seeds = sorted({r["seed"] for r in rows})
     need = share * len(seeds)
     last = max(r["index"] for r in rows)
+    span, late = range(last + 1), range(last - later + 1, last + 1)
     plant = {s: 0 for s in seeds}
     for r in rows:
         if r["cell"] == PLANT:
             plant[r["seed"]] += r["lost_end"]
     plant_ok = all(v > 0 for v in plant.values())
     out = {}
-    for cell in sorted({r["cell"] for r in rows} - {PLANT}):
+    for cell in sorted({r["cell"] for r in carried} - {PLANT}):
         mine = [r for r in rows if r["cell"] == cell]
         summaries = [r for r in carried if r["arm"] == "summary" and r["cell"] == cell]
+        down = sorted(r["seed"] for r in summaries if "crashed" in r)
         twin = {(r["seed"], r["index"]): r for r in fresh if r["cell"] == cell}
+        want = sorted((s, i) for s in seeds if s not in down for i in span)
+        if (
+            sorted((r["seed"], r["index"]) for r in mine) != want
+            or sorted(r["seed"] for r in summaries) != seeds
+            or sorted(twin) != sorted((s, i) for s in seeds for i in late)
+            or len(twin) != sum(r["cell"] == cell for r in fresh)
+        ):
+            raise ValueError(f"{cell}: the rows are not exactly the {len(seeds)} claimed seeds")
+        crashed = len(down)
         lost_end = sum(r["lost_end"] for r in mine if r["solved"])
         worst = sum(r.get("worst_epoch_loss_solved", 0) for r in summaries)
-        crashed = sum("crashed" in r for r in summaries)
         solved, fresh_solved, unsolved, unread, cost, filler = {}, {}, [], [], {}, {}
-        for index in range(last - later + 1, last + 1):
+        for index in late:
             at = {r["seed"]: r for r in mine if r["index"] == index}
             solved[str(index)] = sum(r["solved"] for r in at.values())
-            fresh_solved[str(index)] = sum(twin[s, index]["solved"] for s in at)
+            fresh_solved[str(index)] = sum(twin[s, index]["solved"] for s in seeds)
             if fresh_solved[str(index)] < need:
                 unread.append(index)
             unsolved += [
@@ -751,25 +763,33 @@ def a3_reading(fresh, carried, later=4, share=A3_SHARE):
                 for name in next(iter(at.values())).get("filler_weight", {})
             }
         apart = [r for r in mine if not r["solved"]]
-        keeps = None if not plant_ok or crashed else lost_end == 0 and worst == 0
+        if not plant_ok:
+            keeps = None
+        elif lost_end or worst:
+            keeps = False  # a loss seen is a loss, whatever crashed
+        else:
+            keeps = None if crashed else True
         readable = [i for i in solved if int(i) not in unread]
-        learns = (
-            False
-            if any(solved[i] < need for i in readable)
-            else None
-            if unread or crashed
-            else True
-        )
+        if any(solved[i] + crashed < need for i in readable):
+            learns = False  # even if every crashed seed had solved it, the share is missed
+        else:
+            learns = None if unread or crashed or any(solved[i] < need for i in readable) else True
         label = {
             (True, True): "ACCEPTED",
             (False, True): "FORGETS",
             (True, False): "DOES NOT LEARN",
             (False, False): "BOTH FAIL",
         }.get((keeps, learns), "UNREAD")
+        state = []  # what the sentence for the owner must say when the label is UNREAD
+        if label == "UNREAD" and keeps is False:
+            state.append("items of earlier solved problems were lost")
+        if label == "UNREAD" and learns is False:
+            state.append("a later problem was not learned on the share of seeds")
         out[cell] = {
             "judged": cell in JUDGED_A3,
             "label": label if cell in JUDGED_A3 else "not judged",
             "would_read": label,
+            "sentence_must_state": state,
             "seeds": len(seeds),
             "retention_holds": keeps,
             "learning_holds": learns,
@@ -789,6 +809,13 @@ def a3_reading(fresh, carried, later=4, share=A3_SHARE):
             "cost_by_problem": cost,
             "filler_weight_after": filler,
         }
+    full = out.get("protect.full")
+    for (
+        cell
+    ) in out.values():  # "no conflict shown on this stream" if the full freeze learned all four
+        cell["no_conflict_shown"] = (
+            None if full is None else all(n >= need for n in full["solved_by_problem"].values())
+        )
     return out
 
 
@@ -885,8 +912,11 @@ def main(argv):
         _append(args[0], a3_fresh(int(args[1]), int(args[2])))
     elif command == "carried3":  # FRESH OUT SEED WORLD
         _append(args[1], a3_carried(args[0], int(args[2]), int(args[3])))
-    elif command == "read3":  # FRESH CARRIED
-        print(json.dumps(a3_reading(_load(args[0]), _load(args[1])), indent=1, sort_keys=True))
+    elif command == "read3":  # FRESH CARRIED FIRST_SEED COUNT
+        seeds = range(int(args[2]), int(args[2]) + int(args[3]))
+        print(
+            json.dumps(a3_reading(_load(args[0]), _load(args[1]), seeds), indent=1, sort_keys=True)
+        )
     elif command == "read":
         m = json.loads(pathlib.Path(args[2]).read_text(encoding="ascii"))
         print(json.dumps(reading(_load(args[0]), _load(args[1]), m), indent=1, sort_keys=True))
