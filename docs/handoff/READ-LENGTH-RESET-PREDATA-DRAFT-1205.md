@@ -1,4 +1,4 @@
-# Read length by reset on a posed reader's solving: pre-data text (2026-12-05, DRAFT r5)
+# Read length by reset on a posed reader's solving: pre-data text (2026-12-05, DRAFT r6)
 
 UNCERTIFIED DRAFT on draft PR 48, not to merge. Asked by the coordinator 19:32Z for reviewers C and D,
 with C's two conditions of 19:33Z. r2 folds the C+D challenge relayed 19:43Z. Nothing here has been
@@ -29,6 +29,10 @@ r1's primary measure was accuracy on pairs solved in both cells. C and D showed 
 in another order (taught_problems.py line 264; only ac1d has different held-out items). So r1
 guaranteed NO EFFECT and could only ever read HARM. r2 makes the primary measure the one that can
 move: whether and how fast a learner comes to solve.
+Note (2026-12-05, C, confirmed in code by C and D): taught_problems._episodes draws every split
+of a non-combo problem from the teach items; only c1d, ac1d (and PD-P1) have items of their own.
+So for the non-combo problems "solved" and "held-out" mean recall of taught items, on
+validation and future alike. Logic unchanged: cells are compared on the same items.
 
 ## Two conditions this row is bound by (reviewer C)
 
@@ -128,6 +132,10 @@ RESET. See the r4 correction: that is not the carried of this row.
 3. **Report only: accuracy on units solved in both cells**, on the held-out split, with the split
    named as different from the read split that judged "solved". At the ceiling by construction
    except ac1d; printed so a fall is visible, never used for a label.
+  Note (2026-12-05, C, confirmed in code by C and D): taught_problems._episodes draws every split
+  of a non-combo problem from the teach items; only c1d, ac1d (and PD-P1) have items of their own.
+  So for the non-combo problems "solved" and "held-out" mean recall of taught items, on
+  validation and future alike. Logic unchanged: cells are compared on the same items.
 
 ## Controls (none is the method itself)
 
@@ -220,6 +228,10 @@ is the coordinator's and Luan's call.
 - **Splits.** Epoch-end reads and "solved" use the `validation` split; the report-only held-out
   accuracy uses `future`. Flagged for the join thread: its text says "the read split" without a
   name; one driver means one choice, and this is it unless it objects.
+  Note (2026-12-05, C, confirmed in code by C and D): taught_problems._episodes draws every split
+  of a non-combo problem from the teach items; only c1d, ac1d (and PD-P1) have items of their own.
+  So for the non-combo problems "solved" and "held-out" mean recall of taught items, on
+  validation and future alike. Logic unchanged: cells are compared on the same items.
 - **Reds as built** (replaces "Reachable reds" below where they differ): the count rule is tested
   on planted tables (5 gains reads CANDIDATE EFFECT; 4 reads NO SIGNAL; 5 gains and 1 loss reads
   MIXED; 6 gains from 2 pools reads MIXED; 5 losses reads CANDIDATE HARM). On the real path,
@@ -231,6 +243,52 @@ is the coordinator's and Luan's call.
 - **Restart-safe.** One JSON file per unit, written by rename; a unit whose file exists is
   skipped; a killed job resumes by launching the same command. Planned by the coordinator to run
   in the cloud by the join thread while HEAVY-RUN.lock is held locally.
+
+## r6: the driver serves both texts; pins; reader (C and D, 20:03Z to 20:11Z)
+
+- **Reader bound (C and D decided 20:11Z).** The T4 re-cut came out VOID, so it names no reader.
+  This row binds today's posed reader as built: the posed code is pinned as the git tree of `src/`
+  at PR 48 commit 6da37b9b (tree 8d7c3636), constants `READER` and `READER_SRC` in drive.py; `run`
+  refuses any other `src/` tree. Every label is bound to this reader. A re-read is owed after any
+  encoding adoption (the E arms solve the i.* problems on 24 of 24 T4 seeds). D expects the
+  one-turn precondition to come out empty under this reader; that outcome is already labelled.
+- **Pins in `run`**: brain seed outside 48745-48752 refused; dirty tree refused; posed code other
+  than READER_SRC refused; E_max fixed at 100 (no option).
+- **Read-only arms, for the answers re-read** (its exact list, PR 31 0b834215), on the taught
+  learner of every R1 intact unit, all learner seeds: SAME, ZERO, NEG, ENC0, JOIN1 for each draw
+  seed 7 to 12 separately, JOIN8. On R2 intact units: SAME and ZERO (signed r5). Each records
+  answers changed against the stop's intact read and born lines moved against SAME. Each plant is
+  asserted before reading: NEG and ZERO by a params fingerprint differing from the brain's; ENC0
+  by an all-zero encoder; joins by a pool that grew. A posed-path refusal is recorded for that arm
+  by name.
+- **Solved stamp.** On a stable solve the driver issues the posed `solved` op, as the live growth
+  loop does. Without it a joined (wider) copy is refused for an open learner (G9_POOL_WIDTH_CHANGED,
+  R2 held), which the self-check shows on an unsolved unit. Units that never solve stay open, so
+  their join arms read "refused"; they are not counted cells. Disclosed: the stamp changes no
+  teaching, since it comes after the last teaching epoch.
+- **Host faults.** MemoryError and OSError are re-raised, so no unit file is written and a
+  relaunch retries that unit. Every other error is an error row = NOT BOUND for its cell.
+- **Resuming a killed unit is allowed here**, unlike T4's one-attempt rule: every unit is
+  deterministic (SAME checks it per unit) and nothing is read until every unit file exists.
+- **Reader**: `docs/handoff/read-length-reset/read.py`, committed with planted rows before any seed.
+  It aggregates unit files into both texts' tables; applies the count rule in the equal-ticks view
+  (R1 at 100 epochs, two-tick cells at 50) and the equal-epochs view; treats an error row as NOT
+  BOUND for its cell; voids a unit whose fault latch closed; voids a brain seed for every problem
+  in both texts if any SAME re-read changes an answer or a line; refuses dirty trees, duplicate
+  units, mixed driver hashes or posed trees, any epoch cap but 100, a seed outside the block, and
+  any missing stage-1 unit; reports the encoder-zero unit against R1 on learner 0 (the in-loop
+  check that HARM is reachable); prints the stage 2 `--only` list from the stage 1 labels. Its
+  self-check plants a complete set and reads: one-turn R2 CANDIDATE EFFECT; K2 CANDIDATE EFFECT in
+  equal epochs only; all-tie contrasts NO SIGNAL; encoder-zero CANDIDATE HARM; three-turn REACHES
+  ANSWERS with the gross-only suffix; one-turn answers NOT READ; then the SAME void, a closed latch,
+  a NOT BOUND cell, a moved one-turn line voiding HELD BY STRUCTURE, and six refusals.
+- **Answers re-read rules as the reader applies them** (from the join thread's r1 and its
+  20:05Z list): counted cell = stably solved at the stop AND the read-only ENC0 read changes at
+  least 1 answer; NOT READ under 8 counted cells or 4 brain seeds; REACHES ANSWERS = NEG flips at
+  least 3/4 of counted cells and at least 1 on every seed with 2 or more; NO ANSWER REACH = NEG and
+  ZERO flip nothing; else MIXED. One-turn check uses every valid R1 intact unit, not only counted
+  ones: any NEG or ZERO answer change or moved line voids HELD BY STRUCTURE. Flagged for the join
+  thread to confirm that scope.
 
 ## Sample size (P1 amendment)
 

@@ -4,9 +4,13 @@ loop for both texts. Run from a DETACHED checkout of the pinned posed code (PYTH
 the commit is read from that tree. Throwaway home only; one fresh scratch brain per unit.
 
     python drive.py run <brain_seed> <out_dir> [--stage 1|2] [--only R2,K1] [--problems a,b]
-                                               [--learners 0,1,2,3] [--emax 100]
+                                               [--learners 0,1,2,3]
     python drive.py selfcheck          # planted reds; fixture seed 0 and census seed 100 only
 
+Pinned: `run` refuses a brain seed outside SEEDS, a dirty tree, and any posed code but READER's.
+The T4 re-cut named no reader (VOID); C and D bound today's posed reader as built. A file cannot
+hold its own commit, so the pin is READER_SRC, the git tree of `src/` at READER: any commit whose
+`src/` is that tree runs the same posed code. E_max is 100.
 Restart-safe: one JSON file per unit, written by rename; a unit whose file exists is skipped, so a
 killed job is resumed by launching the same command again. Stage 1 = the four cells on every unit
 plus encoder-zero on learner seed 0. Stage 2 (cause suffix only, same seeds, no new label) = the
@@ -33,6 +37,12 @@ import reach_run as rr  # noqa: E402  the join thread's driver (bind, arm_pool),
 
 CELLS = {"R1": (1, False), "R2": (2, False), "K1": (1, True), "K2": (2, True)}
 E_MAX = 100
+SEEDS = tuple(range(48745, 48753))  # SEEDS.md line 98, shared with the answers re-read
+READER = "6da37b9b0b1b2b0ac0a838269eb184e79a0b1dcf"  # PR 48 commit whose posed code is pinned
+READER_SRC = "8d7c3636b388a88cbe16f4e390a42bcf0fdd1e62"  # git rev-parse READER:src
+#: read-only arms on the taught learner of every reset-cell intact unit (R1: all; R2: ZERO, SAME)
+JOIN1 = tuple((s, 1) for s in range(7, 13))  # the six single joins of the census
+JOIN8 = tuple((s, 1 if s % 2 else -1) for s in range(1, 9))
 READ_SPLIT, HELD_SPLIT = "validation", "future"
 #: (cell, pool arm, shuffled) taught per (problem, brain seed, learner seed), by stage
 STAGE1 = tuple((c, "intact", False) for c in CELLS)
@@ -47,7 +57,16 @@ def _strip(ep):
     return tuple(Turn(t.text, t.role, None) for t in ep)
 
 
-def unit(pid, brain_seed, learner_seed, cell, arm="intact", shuffled=False, e_max=E_MAX):
+def unit(
+    pid,
+    brain_seed,
+    learner_seed,
+    cell,
+    arm="intact",
+    shuffled=False,
+    e_max=E_MAX,
+    force_stamp=False,
+):  # force_stamp: selfcheck only, never passed by `run`
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.readout import posed_problem as pp
     from snn_data_lake.readout import taught_problems as tp
@@ -55,8 +74,16 @@ def unit(pid, brain_seed, learner_seed, cell, arm="intact", shuffled=False, e_ma
 
     t_in, carried = CELLS[cell]
     problem = tp.PROBLEMS[pid]
-    row = {"problem": pid, "brain": brain_seed, "learner": learner_seed, "cell": cell, "arm": arm,
-           "shuffled": shuffled, "solved": [], "acc": []}
+    row = {
+        "problem": pid,
+        "brain": brain_seed,
+        "learner": learner_seed,
+        "cell": cell,
+        "arm": arm,
+        "shuffled": shuffled,
+        "solved": [],
+        "acc": [],
+    }
     real_fork = pp.reservoir_fork
     with home.throwaway_home():
         home.require_isolated_home()
@@ -67,6 +94,7 @@ def unit(pid, brain_seed, learner_seed, cell, arm="intact", shuffled=False, e_ma
             base_fp, base_t = base.params_fingerprint(), base.t_in
             shim = (cell, arm) != ("R1", "intact")
             if shim:
+
                 def source():
                     p = rr.arm_pool(base, None if arm == "intact" else arm)
                     p.t_in = t_in
@@ -108,8 +136,11 @@ def unit(pid, brain_seed, learner_seed, cell, arm="intact", shuffled=False, e_ma
                         held["f"] = teach_fork
                         actor.reader.drive._pool = teach_fork
 
-            masks = dict(neuron_mask=[True] * len(actor.reader.learner.neurons),
-                         return_mask=[True] * len(actor.port.rows), return_neutered=False)
+            masks = dict(
+                neuron_mask=[True] * len(actor.reader.learner.neurons),
+                return_mask=[True] * len(actor.port.rows),
+                return_neutered=False,
+            )
             for k, epoch in enumerate(problem.teach_epochs(brain_seed, e_max)):
                 if shuffled:
                     key = zlib.crc32(f"{brain_seed}:{learner_seed}:{k}".encode())
@@ -121,17 +152,16 @@ def unit(pid, brain_seed, learner_seed, cell, arm="intact", shuffled=False, e_ma
                 row["acc"].append(sum(a == b for a, b in reads) / len(reads))
                 assert actor.reader.drive._pool.t_in == t_in, "the cell's read length was lost"
                 if tp.solves_stably(row["solved"]):
+                    # as the live growth loop does on a stable solve: stamp the line set, so a
+                    # wider (joined) copy reads the born lines instead of refusing
+                    brain._g9_apply_source({"op": "solved", "problem_id": pid})
                     break
+            if force_stamp and actor.reader.solved is None:
+                brain._g9_apply_source({"op": "solved", "problem_id": pid})
             future = read(HELD_SPLIT)
             row["held_acc"] = sum(a == b for a, b in future) / len(future)
-            if arm == "intact" and not carried:  # read-only zeroed twin (the re-read's ZERO arm)
-                zero = rr.arm_pool(base, "ZERO")
-                zero.t_in = t_in
-                eps = list(problem.episodes(brain_seed, READ_SPLIT))
-                z = [actor.read_held(_strip(ep), pool=zero) for ep in eps]
-                same = [actor.read_held(_strip(ep)) for ep in eps]
-                row["zero_read_changed"] = sum(a != b[0] for a, b in zip(z, reads, strict=True))
-                row["same_read_changed"] = sum(a != b[0] for a, b in zip(same, reads, strict=True))
+            if arm == "intact" and not carried:  # read-only arms on the taught learner
+                row["ro"] = read_only_arms(actor, problem, brain_seed, base, t_in, cell, reads)
             row["levels"] = sorted(levels)[:4]
             row["state_mark"] = actor.reader.state_mark()
             row["fault"] = None if brain._r2_fault is None else str(brain._r2_fault)[:200]
@@ -141,6 +171,67 @@ def unit(pid, brain_seed, learner_seed, cell, arm="intact", shuffled=False, e_ma
             pp.reservoir_fork = real_fork
             brain.close()
     return row
+
+
+def read_only_arms(actor, problem, brain_seed, base, t_in, cell, reads):
+    """Answers changed against the stop's intact read, per read-only arm. Every plant is asserted
+    to have taken before it is read (a discarded compile once read as a void zero). A refusal by
+    the posed path is recorded for that arm by name; host faults propagate."""
+    eps = [_strip(ep) for ep in problem.episodes(brain_seed, READ_SPLIT)]
+    base_fp = base.params_fingerprint()
+    pools = {"SAME": None, "ZERO": rr.arm_pool(base, "ZERO")}
+    if cell == "R1":
+        pools["NEG"] = rr.arm_pool(base, "NEG")
+        pools["ENC0"] = rr.arm_pool(base, "ENC0")
+        for s, sign in JOIN1:
+            pools[f"JOIN1.{s}"] = rr.joined_pool(base, [(s, sign)])
+        pools["JOIN8"] = rr.joined_pool(base, JOIN8)
+    out, probe_lines = {}, []
+    cut = actor.reader.lines
+
+    def rec(features):
+        probe_lines.append([float(v) for v in features])
+        return cut(features)
+
+    def read_on(pool):
+        probe_lines.clear()
+        actor.reader.lines = rec
+        try:
+            got = [actor.read_held(ep, pool=pool) for ep in eps]
+        finally:
+            actor.reader.lines = cut
+        k = len(probe_lines) // len(eps)  # one cut per turn; the probe's is the last
+        return got, [probe_lines[i * k + k - 1] for i in range(len(eps))]
+
+    same_lines = None
+    for name, pool in pools.items():
+        if pool is not None:
+            pool.t_in = t_in
+            if name in ("ZERO", "NEG"):
+                assert pool.params_fingerprint() != base_fp, f"{name} plant did not take"
+            elif name == "ENC0":
+                assert base.w_in.any() and not pool.w_in.any(), "ENC0 plant did not take"
+            else:
+                assert pool.n > base.n, f"{name}: the pool did not grow"
+        try:
+            got, lines = read_on(pool)
+        except (MemoryError, OSError):
+            raise
+        except Exception as exc:
+            out[name] = {"refused": f"{type(exc).__name__}: {exc}"[:200]}
+            continue
+        if name == "SAME":
+            same_lines = lines
+        n = len(same_lines[0])  # born lines only: a joined copy's extra lines lie beyond them
+        out[name] = {
+            "changed": sum(a != b[0] for a, b in zip(got, reads, strict=True)),
+            "lines_moved": sum(
+                x != y
+                for a, b in zip(lines, same_lines, strict=True)
+                for x, y in zip(a[:n], b, strict=True)
+            ),
+        }
+    return out
 
 
 def stable_by(solved, cap):
@@ -180,7 +271,8 @@ def _tree():
             ["git", "-C", str(tree), *a], capture_output=True, text=True, check=True
         ).stdout.strip()
 
-    return git("rev-parse", "HEAD"), bool(git("status", "--porcelain", "--untracked-files=no"))
+    dirty = bool(git("status", "--porcelain", "--untracked-files=no"))
+    return git("rev-parse", "HEAD"), dirty, git("rev-parse", "HEAD:src")
 
 
 def run(argv):
@@ -191,8 +283,14 @@ def run(argv):
 
     problems = opt("--problems", ",".join(rr.PROBLEM_IDS)).split(",")
     learners = [int(x) for x in opt("--learners", "0,1,2,3").split(",")]
-    e_max = int(opt("--emax", E_MAX))
-    commit, dirty = _tree()
+    e_max = E_MAX
+    commit, dirty, src = _tree()
+    if seed not in SEEDS:
+        raise SystemExit(f"refused: brain seed {seed} is not in the claimed block {SEEDS}")
+    if dirty:
+        raise SystemExit("refused: the posed code tree is dirty")
+    if src != READER_SRC:
+        raise SystemExit(f"refused: posed code {src} at {commit} is not the pinned {READER_SRC}")
     stage = int(opt("--stage", 1))
     only = opt("--only", ",".join(CELLS)).split(",")
     # line endings differ by checkout, so the hash is taken over LF-normalised bytes
@@ -211,11 +309,21 @@ def run(argv):
                     continue
                 try:
                     row = unit(pid, seed, learner, cell, arm, shuffled, e_max)
+                except (MemoryError, OSError):
+                    raise  # a host fault is not a result: no file, so a relaunch retries it
                 except Exception as exc:  # NOT BOUND / NOT READ by name, never hidden
-                    row = {"problem": pid, "brain": seed, "learner": learner, "cell": cell,
-                           "arm": arm, "shuffled": shuffled,
-                           "error": f"{type(exc).__name__}: {exc}"[:300]}
-                row.update(commit=commit, dirty=dirty, driver=driver, e_max=e_max, stage=stage)
+                    row = {
+                        "problem": pid,
+                        "brain": seed,
+                        "learner": learner,
+                        "cell": cell,
+                        "arm": arm,
+                        "shuffled": shuffled,
+                        "error": f"{type(exc).__name__}: {exc}"[:300],
+                    }
+                row.update(
+                    commit=commit, dirty=dirty, driver=driver, e_max=e_max, stage=stage, src=src
+                )
                 tmp = path.with_suffix(".tmp")
                 tmp.write_text(json.dumps(row, indent=1, sort_keys=True))
                 tmp.replace(path)
@@ -255,8 +363,11 @@ def census_c1(seed=100, pid="ii.xor"):
             pp.reservoir_fork = real_fork
             brain.close()
     k = len(seen[None]) // len(eps)  # one cut per turn; the probe's is the last
-    return sum(a != b for i in range(len(eps))
-               for a, b in zip(seen[None][i * k + k - 1], seen["NEG"][i * k + k - 1], strict=True))
+    return sum(
+        a != b
+        for i in range(len(eps))
+        for a, b in zip(seen[None][i * k + k - 1], seen["NEG"][i * k + k - 1], strict=True)
+    )
 
 
 def selfcheck():
@@ -275,7 +386,18 @@ def selfcheck():
     # every cell binds, and the encoder-zero control cannot solve
     plain = unit("ii.xor", 0, 0, "R1", e_max=3)
     assert plain["state_mark"] == unit("ii.xor", 0, 0, "R1", e_max=3)["state_mark"]  # SAME
-    assert plain["same_read_changed"] == 0
+    ro = plain["ro"]
+    assert ro["SAME"] == {"changed": 0, "lines_moved": 0}, ro
+    arms = {"SAME", "ZERO", "NEG", "ENC0", "JOIN8", *(f"JOIN1.{s}" for s in range(7, 13))}
+    assert set(ro) == arms, ro
+    assert all(("changed" in v) or ("refused" in v) for v in ro.values()), ro
+    assert set(unit("ii.xor", 0, 0, "R2", e_max=2)["ro"]) == {"SAME", "ZERO"}
+    # an open learner refuses a wider copy (R2 held); a stamped one reads it, and the grown
+    # copy is asserted to have grown before it is read
+    assert all("refused" in ro[k] for k in ro if k.startswith("JOIN")), ro
+    ro = unit("i.S1C0", 0, 0, "R1", e_max=2, force_stamp=True)["ro"]
+    assert all("changed" in ro[k] for k in ro if k.startswith("JOIN")), ro
+    assert ro["NEG"]["lines_moved"] > 0 and ro["SAME"] == {"changed": 0, "lines_moved": 0}, ro
     marks = {plain["state_mark"]}
     for cell in ("R2", "K1", "K2"):
         row = unit("ii.xor", 0, 0, cell, e_max=3)
