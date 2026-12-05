@@ -304,3 +304,8 @@ Both reviewers confirmed A1 and A2 at 7e37514 (file sha256 d3171304...), text an
 4. **Deciding run.** Waits for reviewers A and B's decision on the adapter. If the fix is deferred to T6b, the deciding
    run may go on today's adapter with the result tied to it by name and a re-read owed at the change. The deciding
    block is spent once.
+5. **Attempt 1 on record (C and D, relayed 10:04Z).** Pilot attempt 1 ran at 9ab2dba and aborted on every seed with
+   `TypeError: cannot pickle '_thread.RLock' object` (above). Each seed wrote only an error file holding that
+   traceback; no result was written or opened. The status of 9960-9967 is unchanged (dev seeds, nothing read). The
+   second attempt runs on the commit carrying the deepcopy fix, pinned with its adapter build in the freeze, each seed
+   in a fresh throwaway home (`home.throwaway_home()`, new per run); attempt 1's homes are not reused.
