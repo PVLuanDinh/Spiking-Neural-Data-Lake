@@ -71,6 +71,8 @@ untaught neurons then win every new text until each is beaten down on that text'
 
 ## What it means for the candidate fix (the author's reading; for both reviewers)
 
+- The rule is always written in its PAIRED form (reviewer A, 17:12Z): "a row rewrite touches only the lines
+  the deposit touched, or the bias is frozen"; a filler mask on label rows alone is never written as a rule.
 - "Nothing reads / writes an always-on filler line" is harmful ALONE on the label neurons: the filler lines
   carry the label-set bias, and the trim keeps eroding it. It is only safe together with "a row rewrite
   touches only the lines the deposit touched" (cell `combined`, and `nofill` with the trim off, both cheap

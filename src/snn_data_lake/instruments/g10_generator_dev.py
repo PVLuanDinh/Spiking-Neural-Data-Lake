@@ -41,12 +41,12 @@ PLANTS = (1.25, 1.5, 2, 3)
 PLANT = (0, 9)  # the planted block: world 0, block 9 (fixed before the read)
 
 
-def sit(unit, pid, seed, cap=CAP):
+def sit(unit, pid, seed, cap=CAP, problem=None):
     """One sitting of `pid` on `unit` (which it teaches): the scorer's cost, and whether it is the minimum."""
-    problem = pg.problem(pid)
+    problem = pg.problem(pid) if problem is None else problem  # a testbed may hand its own copy
     items = problem.items(seed, "teach")
     n = len(items)
-    truth = {pg.text(it): pg.label(it) for it in items}
+    truth = {pg.text(it): problem.label(seed, it) for it in items}
     right = {
         name: [] for name in set(truth.values())
     }  # per label: every probe right at each epoch end

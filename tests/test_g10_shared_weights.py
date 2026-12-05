@@ -298,3 +298,444 @@ def test_a_cell_whose_learner_overflows_is_a_crashed_row_and_is_never_accepted(m
     out = sw.reading(fresh, [*_carried(0), crashed], sw.margins(fresh))
     assert out["cells"]["a"]["A"]["crashed_seeds"] == 1
     assert out["cells"]["a"]["A"]["accepted"] is False
+
+
+# --- amendment 1: freeze versus carry ---
+
+
+def _fillers(unit, pid):
+    return sw.held_lines(unit, pid, full=True) - sw.held_lines(unit, pid, full=False)
+
+
+def test_frozenfill_never_moves_a_filler_line_and_holds_no_word_line():
+    unit = sw.build(SEED, "frozenfill")
+    before = _weights(unit)
+    _teach(unit, A[0])
+    mid = _weights(unit)
+    fillers = _fillers(unit, A[0])
+    assert all(mid[li][k] == before[li][k] for li in range(len(mid)) for k in fillers)
+    _teach(unit, A[1])
+    after = _weights(unit)
+    assert all(after[li][k] == before[li][k] for li in range(len(mid)) for k in fillers)
+    words = _word_lines(
+        A[0]
+    )  # as found: a later problem's row rewrites still reach earlier word lines
+    assert any(after[li][k] != mid[li][k] for li in range(len(mid)) for k in words)
+
+
+def test_fillfreeze_is_as_found_until_the_first_solve_then_only_the_texts_own_lines_move():
+    unit, plain = sw.build(SEED, "fillfreeze"), sw.build(SEED, "a")
+    _teach(unit, A[0])
+    _teach(plain, A[0])
+    assert _weights(unit) == _weights(plain)
+    unit._fixture_frozen = True
+    before = _weights(unit)
+    _teach(unit, A[1])
+    after = _weights(unit)
+    idle = set(range(unit.n_in)) - _word_lines(A[1])
+    assert all(after[li][k] == before[li][k] for li in range(len(before)) for k in idle)
+    assert after != before
+
+
+def test_a_carried_fillfreeze_stream_freezes_at_its_first_solve():
+    rows, _ = sw.carried_rows(SEED, 0, "A", "fillfreeze", n=2)
+    first = sw.fresh_rows(SEED, 0, "A", "a", 0, n=1)[0]
+    assert rows[0]["cost"] == first["cost"] and rows[0]["solved"]
+
+
+def test_the_amendments_cells_and_contrast():
+    assert sw.CELLS_A1 == (
+        "a",
+        "protect.full",
+        "combined",
+        "frozenfill",
+        "fillfreeze",
+        "plant.swap",
+    )
+    fresh = [dict(r, cell=c) for r in _fresh(2) for c in ("frozenfill", "protect.full")]
+    carried = [dict(r, cell="protect.full") for r in _carried(-10) if r["cell"] == "a"]
+    out = sw.contrast(fresh, carried, sw.margins(fresh))
+    assert out["C"] == -10 and out["m"] == sw.margins(fresh)["frozenfill"]["A"]
+    assert out["verdict"] == "TRANSFERS"
+    near = [dict(r, cell="protect.full") for r in _carried(0) if r["cell"] == "a"]
+    assert sw.contrast(fresh, near, sw.margins(fresh))["verdict"] == "WITHIN"
+    wide = [
+        dict(r, cell="protect.full", cost=r["cost"] + (30 if r["seed"] % 2 else -50))
+        for r in _carried(0)
+        if r["cell"] == "a"
+    ]
+    assert sw.contrast(fresh, wide, sw.margins(fresh))["verdict"] == "NOT RESOLVED"
+
+
+# --- amendment 2: a later problem with a different pair of answers ---
+
+
+def test_the_switched_problem_keeps_its_texts_and_answers_with_the_other_pair():
+    same, other = pg.problem(A[2]), sw.switched(A[2])
+    assert sw.OTHER == {"GREET": "INTEROCEPT", "GOAL": "MEMORY"}
+    assert other.id == same.id and other.items(SEED, "teach") == same.items(SEED, "teach")
+    for it in same.items(SEED, "teach"):
+        assert other.label(SEED, it) == sw.OTHER[same.label(SEED, it)]
+    for a, b in zip(same.episodes(SEED, "future"), other.episodes(SEED, "future"), strict=True):
+        assert [t.text for t in a] == [t.text for t in b]
+        assert b[-1].label == sw.OTHER[a[-1].label]
+
+
+def test_only_the_last_problem_of_a_switched_stream_differs():
+    same, _ = sw.carried_rows(SEED, 0, "A", "a", n=3)
+    other, _ = sw.carried_rows(SEED, 0, "A", "a", n=3, switch_last=True)
+    # end reads follow the last problem; stream_form names the stream
+    drop = ("form", "stream_form", "right_end", "lost_end", "lost_items")
+    strip = [{k: v for k, v in r.items() if k not in drop} for r in other[:2]]
+    assert strip == [{k: v for k, v in r.items() if k not in drop} for r in same[:2]]
+    assert [r["form"] for r in other] == ["same", "same", "switched"]
+    assert other[2]["solved"] and set(other[2]["answers"]) == {"INTEROCEPT", "MEMORY"}
+    assert set(other[2]["wrong_by_label"]) <= set(tp.canonical_incumbent(0).responses)
+
+
+def test_a_fresh_switched_row_is_the_last_problem_alone_with_the_other_pair():
+    rows = sw.fresh_rows(SEED, 0, "A", "a", 0, n=3, switch_last=True)
+    assert [r["form"] for r in rows] == ["same", "same", "switched"]
+    assert rows[2]["solved"] and rows[:2] == sw.fresh_rows(SEED, 0, "A", "a", 0, n=2)
+
+
+@pytest.mark.parametrize(
+    ("mean", "two_se", "label"),
+    [
+        (2.0, 1.0, "A COST UNDER ONE PASS"),
+        (6.0, 3.0, "COSTS"),
+        (4.0, 3.9, "COSTS"),  # no "mean at or above 4" is asked
+        (0.5, 2.0, "NO COST SHOWN"),
+        (-3.0, 1.0, "NO COST SHOWN"),
+        (3.0, 4.0, "NOT RESOLVED"),
+    ],
+)
+def test_the_k_label_is_read_from_the_interval_alone(mean, two_se, label):
+    assert sw.k_label(mean, two_se) == label
+
+
+@pytest.mark.parametrize(
+    ("mean", "two_se", "carried_capped", "fresh_capped", "label"),
+    [
+        # a capped carried sitting makes K a lower bound: no label that needs an upper limit
+        (2.0, 1.0, 1, 0, "COSTS"),
+        (0.5, 2.0, 1, 0, "NOT RESOLVED"),
+        (-3.0, 1.0, 1, 0, "NOT RESOLVED"),
+        # a capped fresh sitting makes K an upper bound: no label that needs a lower limit
+        (6.0, 3.0, 0, 1, "NOT RESOLVED"),
+        (2.0, 1.0, 0, 1, "NO COST SHOWN"),
+        (-3.0, 1.0, 0, 1, "NO COST SHOWN"),
+        # both: K is bounded on neither side
+        (2.0, 1.0, 1, 1, "NOT RESOLVED"),
+    ],
+)
+def test_a_capped_switched_sitting_blocks_the_labels_its_side_cannot_bound(
+    mean, two_se, carried_capped, fresh_capped, label
+):
+    assert sw.k_label(mean, two_se, carried_capped, fresh_capped) == label
+
+
+def _k_rows(carried_solved=True, fresh_solved=True, same_carried=True, same_fresh=True):
+    fresh, carried = [], []
+    for seed in range(4):
+        for form, f, c in (("same", 10, 8), ("switched", 10, 10 + seed % 2)):
+            ok_f, ok_c = (
+                (fresh_solved, carried_solved) if form == "switched" else (same_fresh, same_carried)
+            )
+            for cell in ("fillfreeze", "frozenfill"):
+                base = {"seed": seed, "stream": "A", "cell": cell, "form": form, "index": 10}
+                fresh.append({**base, "order": 0, "cost": f, "solved": ok_f or seed > 0})
+                carried.append({**base, "arm": "carried", "cost": c, "solved": ok_c or seed > 0})
+                carried.append(
+                    {**base, "arm": "carried", "index": 9, "form": "same", "stream_form": form}
+                    | {"cost": 8, "solved": True, "lost_end": 3 if form == "switched" else 0}
+                )
+    for row in carried:
+        row.setdefault("stream_form", row["form"])
+    return fresh, carried
+
+
+def test_the_k_reading_counts_capped_sittings_on_both_sides():
+    clean = sw.k_reading(*_k_rows())["fillfreeze"]
+    assert (clean["capped"], clean["fresh_capped"]) == (0, 0)
+    assert clean["label"] == "A COST UNDER ONE PASS"
+    low = sw.k_reading(*_k_rows(carried_solved=False))["fillfreeze"]
+    assert (low["capped"], low["lower_bound"], low["label"]) == (1, True, "COSTS")
+    up = sw.k_reading(*_k_rows(fresh_solved=False))["fillfreeze"]
+    assert (up["fresh_capped"], up["upper_bound"], up["label"]) == (1, True, "NO COST SHOWN")
+
+
+def test_a_capped_same_answers_sitting_bounds_k_from_the_other_side():
+    up = sw.k_reading(*_k_rows(same_carried=False))["fillfreeze"]
+    assert (up["same_capped"], up["upper_bound"], up["label"]) == (1, True, "NO COST SHOWN")
+    low = sw.k_reading(*_k_rows(same_fresh=False))["fillfreeze"]
+    assert (low["same_fresh_capped"], low["lower_bound"], low["label"]) == (1, True, "COSTS")
+
+
+def test_the_k_reading_reports_earlier_items_lost_at_the_end_of_each_stream():
+    lost = sw.k_reading(*_k_rows())["fillfreeze"]["earlier_lost_end"]
+    assert lost == {"same": 0.0, "switched": 3.0}
+
+
+def test_amendment_2_fresh_rows_are_every_cell_with_the_last_problem_in_both_forms():
+    rows = sw.a2_fresh(SEED, 0, n=2)
+    assert {r["cell"] for r in rows} == set(sw.CELLS_A2) - {sw.PLANT}
+    last = [(r["cell"], r["form"]) for r in rows if r["index"] == 1]
+    assert sorted(last) == sorted((c, f) for c in sw.CELLS_A2[:-1] for f in ("same", "switched"))
+
+
+def test_amendment_2_carried_rows_plant_on_the_same_answers_stream_only(tmp_path):
+    with pytest.raises(FileNotFoundError, match="fresh rows are filed"):
+        sw.a2_carried(tmp_path / "none.jsonl", SEED, 0, n=2)
+    fresh = tmp_path / "fresh.jsonl"
+    fresh.write_text("{}\n", encoding="utf-8")
+    rows = sw.a2_carried(fresh, SEED, 0, n=2)
+    streams = {(r["cell"], r["stream_form"]) for r in rows}
+    assert (sw.PLANT, "same") in streams and (sw.PLANT, "switched") not in streams
+    assert len(streams) == 2 * (len(sw.CELLS_A2) - 1) + 1
+    assert all("stream_form" in r for r in rows if r["arm"] == "summary")
+
+
+def test_only_the_two_judged_cells_get_a_label_in_the_k_reading():
+    out = sw.k_reading(*_k_rows())
+    assert out["fillfreeze"]["judged"] and out["fillfreeze"]["label"] != "not judged"
+    assert not out["frozenfill"]["judged"] and out["frozenfill"]["label"] == "not judged"
+
+
+# ---- amendment 3: several conflicting later problems ----
+
+FORMS4 = ["same", "switched", "p2", "same"]
+
+
+def test_a_stream_with_forms_teaches_each_problem_with_its_own_pair():
+    rows, summary = sw.carried_rows(SEED, 0, "A", "a", forms=FORMS4)
+    assert [r["form"] for r in rows] == FORMS4
+    assert set(rows[1]["answers"]) == {"INTEROCEPT", "MEMORY"} and rows[1]["solved"]
+    assert set(rows[2]["answers"]) == {"ATTENTION", "SAFETY"} and rows[2]["solved"]
+    assert set(rows[2]["filler_weight"]) == set(sw.A3_ANSWERS)
+    assert summary["worst_epoch_loss_solved"] <= summary["worst_epoch_loss"]
+
+
+def test_the_answer_rows_cell_puts_lines_back_only_on_the_rows_named():
+    learner = sw.build(SEED, "answer.rows")
+    stimulus = sw.text_features(pg.text(pg.items(sw.stream_ids("A", 0)[0])[0]), learner.n_in)
+    k = next(i for i, x in enumerate(stimulus) if x != 0)
+    learner._fixture_held, learner._fixture_rows = {k}, {0}
+    code, before = learner.encode(stimulus), [n.w[k] for n in learner.neurons[:2]]
+    learner._deposit(0, code, 1.0)
+    learner._deposit(1, code, 1.0)
+    assert learner.neurons[0].w[k] == before[0]  # a named row: the held line is put back
+    assert learner.neurons[1].w[k] != before[1]  # any other row: free
+
+
+def test_the_answer_rows_cell_names_the_rows_of_the_current_problems_answers():
+    rows, _ = sw.carried_rows(SEED, 0, "A", "answer.rows", forms=FORMS4[:2])
+    assert rows[1]["rows_put_back"] == ["INTEROCEPT", "MEMORY"]
+    assert rows[0]["rows_put_back"] == ["GOAL", "GREET"]
+
+
+def _a3_rows(lost=0, carried_solved=24, fresh_solved=24, plant_lost=1, crashed=0, drop=None):
+    cell, fresh, carried = "combined", [], []
+    for seed in range(24):
+        if seed == drop:
+            continue
+        for index in range(7, 11):
+            base = {"seed": seed, "stream": "A", "index": index, "cell": cell, "cost": 8}
+            fresh.append({**base, "arm": "fresh", "solved": seed < fresh_solved})
+        for index in range(11):
+            base = {"seed": seed, "stream": "A", "index": index, "arm": "carried", "cost": 8}
+            carried.append({**base, "cell": sw.PLANT, "solved": True, "lost_end": plant_lost})
+        summary = {"arm": "summary", "seed": seed, "stream": "A", "cell": cell}
+        if seed >= 24 - crashed:  # a crashed stream leaves its summary and no rows
+            carried.append({**summary, "crashed": "OverflowError at problem 3"})
+            continue
+        carried.append({**summary, "worst_epoch_loss_solved": 0})
+        for index in range(11):
+            base = {"seed": seed, "stream": "A", "index": index, "arm": "carried", "cost": 8}
+            later = index >= 7
+            carried.append(
+                {**base, "cell": cell, "right_then": 4, "filler_weight": {"GREET": 1.0}}
+                | {"solved": seed < carried_solved if later else True}
+                | {"lost_end": lost if index == 0 else 0}
+            )
+    return fresh, carried, range(24)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "label"),
+    [
+        ({}, "ACCEPTED"),
+        ({"carried_solved": 21}, "ACCEPTED"),
+        ({"lost": 1}, "FORGETS"),
+        ({"carried_solved": 20}, "DOES NOT LEARN"),
+        ({"lost": 1, "carried_solved": 20}, "BOTH FAIL"),
+        ({"fresh_solved": 20}, "UNREAD"),  # the fresh twin misses the share: an instrument fault
+        ({"plant_lost": 0}, "UNREAD"),  # the retention read cannot see a loss
+        ({"crashed": 4}, "UNREAD"),  # four crashed seeds are not four failures
+        ({"crashed": 1}, "UNREAD"),  # a crashed row is never accepted
+        ({"crashed": 4, "carried_solved": 16}, "UNREAD"),  # 16 + 4 < 21, but retention is unread
+    ],
+)
+def test_the_amendment_3_label_needs_both_co_primaries(kwargs, label):
+    out = sw.a3_reading(*_a3_rows(**kwargs))["combined"]
+    assert out["label"] == label and out["judged"]
+    solved = min(24 - kwargs.get("crashed", 0), kwargs.get("carried_solved", 24))
+    assert out["solved_by_problem"] == {str(i): solved for i in range(7, 11)}
+
+
+def test_crashed_seeds_fail_learning_only_when_they_could_not_have_reached_the_share():
+    short = sw.a3_reading(*_a3_rows(crashed=4, carried_solved=16))["combined"]
+    assert short["learning_holds"] is False and short["retention_holds"] is None
+    open_ = sw.a3_reading(*_a3_rows(crashed=4))["combined"]
+    assert open_["learning_holds"] is None and open_["crashed"] == 4
+
+
+def test_the_amendment_3_reading_refuses_a_block_with_a_seed_missing():
+    with pytest.raises(ValueError, match="claimed seeds"):
+        sw.a3_reading(*_a3_rows(drop=5))
+    fresh, carried, seeds = _a3_rows()
+    with pytest.raises(ValueError, match="claimed seeds"):
+        sw.a3_reading([r for r in fresh if (r["seed"], r["index"]) != (3, 8)], carried, seeds)
+
+
+def test_an_unread_cell_that_lost_items_says_so():
+    out = sw.a3_reading(*_a3_rows(lost=1, fresh_solved=20))["combined"]
+    assert out["label"] == "UNREAD" and out["retention_holds"] is False
+    assert out["sentence_must_state"] == ["items of earlier solved problems were lost"]
+
+
+def test_amendment_3_lists_each_unsolved_sitting_beside_its_fresh_twin():
+    out = sw.a3_reading(*_a3_rows(carried_solved=22))["combined"]
+    assert len(out["unsolved"]) == 2 * 4 and out["unsolved"][0]["fresh_cost"] == 8
+    assert out["no_conflict_shown"] is None  # no protect.full rows in this fixture
+
+
+def test_amendment_3_rows_cover_the_judged_and_reported_cells(tmp_path):
+    fresh = sw.a3_fresh(SEED, 0, forms=FORMS4, later=2)
+    assert {r["cell"] for r in fresh} == set(sw.CELLS_A3) - {sw.PLANT}
+    assert {(r["index"], r["form"]) for r in fresh} == {(2, "p2"), (3, "same")}
+    with pytest.raises(FileNotFoundError, match="fresh rows are filed"):
+        sw.a3_carried(tmp_path / "none", SEED, 0, forms=FORMS4)
+    filed = tmp_path / "fresh.jsonl"
+    filed.write_text("{}\n", encoding="utf-8")
+    rows = sw.a3_carried(filed, SEED, 0, forms=FORMS4)
+    plant = [r for r in rows if r["cell"] == sw.PLANT and r["arm"] == "carried"]
+    assert {r["form"] for r in plant} == {"same"} and {r["cell"] for r in rows} == set(sw.CELLS_A3)
+
+
+def test_any_error_in_a_carried_stream_files_a_crashed_summary(monkeypatch):
+    sit, calls = sw.gd.sit, []
+
+    def failing(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("not an overflow")
+        return sit(*args, **kwargs)
+
+    monkeypatch.setattr(sw.gd, "sit", failing)
+    rows, summary = sw.carried_rows(SEED, 0, "A", "a", n=3)
+    assert rows == [] and summary["crashed"] == "RuntimeError at problem 1"
+
+
+def test_a_cell_whose_every_seed_crashed_reads_unread():
+    out = sw.a3_reading(*_a3_rows(crashed=24))["combined"]
+    assert out["label"] == "UNREAD" and out["crashed"] == 24
+
+
+def test_an_error_outside_a_sitting_also_files_a_crashed_summary(monkeypatch, tmp_path):
+    filed = tmp_path / "fresh.jsonl"
+    filed.write_text("{}\n", encoding="utf-8")
+    monkeypatch.setattr(sw, "carried_rows", lambda *a, **k: 1 / 0)
+    rows = sw.a3_carried(filed, SEED, 0, forms=FORMS4)
+    assert len(rows) == len(sw.CELLS_A3)
+    assert all(r["crashed"] == "ZeroDivisionError outside a sitting" for r in rows)
+
+
+# ---- amendment 4: reused words (stream B), the scale reading ----
+
+
+@pytest.mark.parametrize(
+    ("slope", "contrast", "capped", "label"),
+    [
+        ((2.0, 0.5), (16.0, 4.0), 0, "COST GROWS WITH WHAT IS HELD"),
+        ((2.0, 0.5), (16.0, 4.0), 3, "COST GROWS WITH WHAT IS HELD"),  # a lower bound still grows
+        ((2.0, 0.5), (1.0, 4.0), 0, "NOT RESOLVED"),  # the contrast is not wholly above zero
+        ((0.0, 0.2), (0.5, 1.0), 0, "FLAT"),
+        ((0.0, 0.2), (0.5, 1.0), 1, "NOT RESOLVED"),  # a capped carried sitting: no upper limit
+        ((0.0, 0.2), (3.0, 2.0), 0, "NOT RESOLVED"),  # the contrast reaches one pass
+        ((0.2, 0.2), (0.5, 1.0), 0, "NOT RESOLVED"),  # 0.4 is not below 0.33
+    ],
+)
+def test_the_scale_label_comes_from_the_slope_and_the_contrast_can_only_veto(
+    slope, contrast, capped, label
+):
+    assert sw.scale_label(*slope, *contrast, capped) == label
+
+
+def _a4_rows(excess=lambda i: 2.0 * i, drop=None):
+    fresh, carried = [], []
+    for seed in range(24):
+        for index in range(17):
+            base = {"seed": seed, "stream": "B", "index": index, "cell": "combined"}
+            fresh.append({**base, "arm": "fresh", "cost": 8, "solved": True})
+            if (seed, index) == drop:
+                continue
+            cost = 8 + excess(index) + (seed % 2)
+            carried.append(
+                {**base, "arm": "carried", "cost": cost, "solved": True, "lost_end": 0}
+                | {"right_then": 4, "filler_weight": {"GREET": 1.0}}
+            )
+            carried.append({**base, "arm": "carried", "cell": sw.PLANT, "cost": 8}
+                           | {"solved": True, "lost_end": 1})  # fmt: skip
+        carried.append({"arm": "summary", "seed": seed, "stream": "B", "cell": "combined",
+                        "worst_epoch_loss_solved": 0})  # fmt: skip
+    return fresh, carried, range(24)
+
+
+def test_the_scale_reading_is_the_mean_per_seed_slope_on_problems_1_to_12():
+    scale = sw.a4_reading(*_a4_rows())["combined"]["scale"]
+    assert scale["slope"] == pytest.approx(2.0) and scale["label"] == "COST GROWS WITH WHAT IS HELD"
+    assert scale["contrast_late_minus_early"] == pytest.approx(16.0)
+    assert (scale["capped_carried"], scale["capped_fresh"]) == (0, 0)
+    flat = sw.a4_reading(*_a4_rows(excess=lambda i: 3.0))["combined"]
+    assert flat["scale"]["label"] == "FLAT" and flat["label"] == "ACCEPTED" and flat["judged"]
+
+
+def test_the_amendment_4_reading_refuses_a_missing_sitting():
+    with pytest.raises(ValueError, match="claimed seeds"):
+        sw.a4_reading(*_a4_rows(drop=(3, 5)))
+
+
+def test_amendment_4_rows_are_stream_b_with_the_later_problems_in_their_forms(tmp_path):
+    fresh = sw.a4_fresh(SEED, 0, forms=FORMS4)
+    assert {r["stream"] for r in fresh} == {"B"}
+    assert {r["cell"] for r in fresh} == set(sw.CELLS_A4) - {sw.PLANT}
+    assert [r["form"] for r in fresh if r["cell"] == "combined"] == FORMS4
+    filed = tmp_path / "fresh.jsonl"
+    filed.write_text("{}\n", encoding="utf-8")
+    rows = sw.a4_carried(filed, SEED, 0, forms=FORMS4)
+    assert {r["cell"] for r in rows} == set(sw.CELLS_A4) and {r["stream"] for r in rows} == {"B"}
+
+
+def test_a_capped_fresh_sitting_makes_the_scale_reading_not_resolved():
+    assert sw.scale_label(2.0, 0.5, 16.0, 4.0, 0, capped_fresh=1) == "NOT RESOLVED"
+    assert sw.scale_label(0.0, 0.2, 0.5, 1.0, 0, capped_fresh=1) == "NOT RESOLVED"
+
+
+def test_a_capped_carried_sitting_on_the_early_problems_makes_grows_unsafe():
+    assert sw.scale_label(2.0, 0.5, 16.0, 4.0, 1, capped_carried_early=1) == "NOT RESOLVED"
+    assert sw.scale_label(2.0, 0.5, 16.0, 4.0, 1) == "COST GROWS WITH WHAT IS HELD"  # a late cap
+
+
+def test_the_scale_reading_counts_early_caps_and_fresh_caps_from_the_rows():
+    fresh, carried, seeds = _a4_rows()
+    for r in carried:
+        if r["cell"] == "combined" and r.get("index") == 2 and r["seed"] == 0:
+            r["solved"] = False
+    early = sw.scale_reading(fresh, carried, seeds)
+    assert (early["capped_carried"], early["capped_carried_early"]) == (1, 1)
+    assert early["label"] == "NOT RESOLVED"
+    fresh, carried, seeds = _a4_rows()
+    next(r for r in fresh if r["index"] == 11)["solved"] = False
+    late = sw.scale_reading(fresh, carried, seeds)
+    assert late["capped_fresh"] == 1 and late["label"] == "NOT RESOLVED"
