@@ -427,3 +427,8 @@ with no trajectory row after the last refit still saves and restores a matched p
   stream, the bug c2418a74 fixed); now every refit moves W (late offsets 4-19 all move it), and a mutated last
   event no longer reaches the final W. The fixture changes are owed a reviewer ruling, not chosen here.
 No battery or certification on this branch until these pass.
+
+*Dated 2026-12-05 (reviewer A on 3f3bacb3):* `test_memory_diagnostic::test_rb6_through_replay_reads_both_learners_as_the_design_probes_did`
+is a KNOWN RED of the PR 18 base (fails at merge base 304b40f3 on this machine); it is not this branch's and is not
+touched on PR 23 (routed to the landing thread). Guard 2 digests each row's W and b only, so a write to the
+grower's readout (beta) is invisible to it and still reaches the diagnostic's own tap check.
