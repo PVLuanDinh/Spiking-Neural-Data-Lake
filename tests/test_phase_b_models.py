@@ -1048,3 +1048,25 @@ def test_r_a_matched_scales_pool_refuses_a_join():
     pool = rp.make_pool("lsm", TUNED, 46390, neuron_models=NeuronSpec(("adex",), scales="matched"))
     with pytest.raises(ValueError, match="band-checked"):
         pool.apply_join(pool.draw_join(1, 7, rp.w_in(46390)[0]), dry=True)
+
+
+def test_r_readout_zoo_is_none_on_every_live_construction():
+    """Plan reviewers A+B (2026-12-05 17:08Z, option 2): readout_zoo, G8 R-L1 arm (ii), sample_population
+    and the zoo cells it uses stay under a dated P3 exemption (expiry: G8's close or the final battery,
+    whichever first). Red: no learner construction under src/ passes readout_zoo, except the G8 gate's
+    own arm (gates/move_gate.py, inside its R-L1 subprocess text)."""
+    import ast
+    import pathlib
+
+    src = pathlib.Path(rp.__file__).resolve().parents[1]
+    hits = []
+    for path in src.rglob("*.py"):
+        text = path.read_text("utf-8")
+        if "readout_zoo" not in text:
+            continue
+        for node in ast.walk(ast.parse(text)):
+            if isinstance(node, ast.Call) and any(k.arg == "readout_zoo" for k in node.keywords):
+                hits.append(f"{path.relative_to(src)}:{node.lineno}")
+    assert hits == [], f"a live construction passes readout_zoo: {hits}"
+    move_gate = (src / "gates" / "move_gate.py").read_text("utf-8")
+    assert move_gate.count("readout_zoo=True") == 1  # the one arm, in its subprocess text

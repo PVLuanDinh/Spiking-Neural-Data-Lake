@@ -62,3 +62,23 @@ byte-identical, which the test asserts.
 4. dendritic: dormancy gate EXEMPT, "until D10 merges or 2026-12-31, whichever comes first"; renewal past that is
    Luan's.
 Records copied out before deletion: docs/handoff/phase-b/evidence/ZOO-RETIREMENT-RECORDS-1205.md.
+
+## readout_zoo / G8 R-L1 arm (ii): DECIDED by plan reviewers A and B (2026-12-05 17:08Z, two rounds, both signed)
+**Dated P3 exemption row (2026-12-05):** the opt-in `readout_zoo` of `readout/interaction_learning.py`, G8 R-L1 arm
+(ii) in `gates/move_gate.py`, `neuron_zoo.sample_population` and the zoo cells it builds for SAFE_KINDS (lif, alif,
+autapse, dendritic, adex, resonate, srm adapters and NeuronZoo) stay. Reason: arm (ii) is a PASS condition of the
+frozen G8 pre-registration (specs/022-unified-brain-arc/evidence/g8-reorganization.md, R-L1), and deleting the option
+would edit the incumbent learner's `_drive`, which G2's freeze pins. **Expiry: G8's close or the final battery,
+whichever comes first.** Red: tests/test_phase_b_models.py::test_r_readout_zoo_is_none_on_every_live_construction (no
+learner construction under src/ passes `readout_zoo`; the gate's one arm lives in its subprocess text). Option 3
+(port the pool) refused. Losing positions: B's "retire arm (ii) now, reviewer-level"; A's "retire only with Luan's
+yes beforehand".
+
+**G8 status, read 2026-12-05:** G8 (T116) is CLOSED: section 3.38, "G8 (T116) is complete with this push"
+(2026-10-02, battery green on 01b5489c). R-L1's zoo arm is recorded PASS at the M heads (3.9 M1, 3.13 M2, 3.14 M3,
+3.15 M4, 3.16 M5, 3.20 M6, 3.21 M7, 3.22 M8, 3.23 M9, 3.24 M10, 3.28 M11a, 3.29 M11b, 3.30 M11c, 3.32 M11e); M11d's
+record (3.31) reports its whole census and gates rc 0 without a separate zoo-arm line. Since G8 has closed, the
+exemption's expiry has in effect arrived; the later deletion follows the coordinator's stated form (a dated
+retirement NOTE in the G8 plan that does not edit the pass condition, a loud refusal to restore any checkpoint
+carrying zoo state with a red, never saved over (G8 F8), a read-only check that the live home holds no zoo
+checkpoint), and is named to Luan first. Not done on this branch.
