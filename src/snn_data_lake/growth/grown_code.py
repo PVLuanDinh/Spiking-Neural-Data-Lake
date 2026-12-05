@@ -63,6 +63,9 @@ class GrownUnit:
     active: bool = True
     pre: tuple = ()  # grown_cascade.Link tuple, fixed at admission, never rewritten (option A, 2026-12-05)
     depth: int = 0  # stored at admission: 0 without links, else 1 + the deepest source's depth
+    chain: int = (
+        0  # stored at admission: 0 without links, else the earliest step its deepest chain can act
+    )
 
     def silenced(self):
         return replace(self, active=False)
@@ -169,7 +172,7 @@ def grown_version(units):
         blob = struct.pack("<qdqb?", u.unit_id, u.threshold, u.window, u.sign, u.active)
         blob += struct.pack(f"<{len(u.w_in)}d", *u.w_in) + struct.pack(f"<{len(u.out)}d", *u.out)
         if u.pre:  # packed only when non-empty: every unlinked segment's crc is unchanged
-            blob += struct.pack("<q", u.depth)
+            blob += struct.pack("<qq", u.depth, u.chain)
             for lk in u.pre:
                 blob += struct.pack(
                     "<qbqdd", lk.source, lk.sign, lk.delay, lk.weight, lk.distance_um
@@ -222,7 +225,7 @@ def apply_unit_row(units, row):
         if u.unit_id in by_id:
             raise ValueError(f"unit {u.unit_id}: unit_id already admitted (ids are never reused)")
         _check_unit(u, u.out)
-        if u.pre or u.depth:
+        if u.pre or u.depth or u.chain:
             from snn_data_lake.growth.grown_cascade import check_links
 
             check_links(u, by_id)

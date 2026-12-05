@@ -58,7 +58,7 @@ def reconcile_batches(ledger, problem_id):
             try:
                 unit = unit_from_birth_row(row)  # links included: they are inside the digest
                 # the body's own checks; a link's source is checked at admission against the segment
-                apply_unit_row((), {"op": "admit", "unit": replace(unit, pre=(), depth=0)})
+                apply_unit_row((), {"op": "admit", "unit": replace(unit, pre=(), depth=0, chain=0)})
                 digest = ledger._birth_row(unit, row, problem_id, batch)["digest"]
             except (KeyError, TypeError, ValueError) as exc:
                 refuse(f"invalid birth body: {exc}", batch, (uid,))

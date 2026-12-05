@@ -79,18 +79,26 @@ def depth_of(unit, by_id):
     return 1 + max(by_id[lk.source].depth for lk in unit.pre) if unit.pre else 0
 
 
-def _chain(unit, by_id):
-    """Earliest step at which the deepest chain into `unit` can act: roots 1, else max(chain(src) + delay + 1)."""
+def stored_chain(unit):
+    """The chain value a unit carries: 1 for a root (no links), else the value stored at its admission."""
+    return unit.chain if unit.pre else 1
+
+
+def chain_of(unit, by_id):
+    """Earliest step at which the deepest chain into `unit` can act: roots 1, else max(chain(src) + delay + 1),
+    read from each source's STORED chain: O(k) per admission, never a walk over paths (reviewer C, 2026-12-05)."""
     if not unit.pre:
         return 1
-    return max(_chain(by_id[lk.source], by_id) + lk.delay + 1 for lk in unit.pre)
+    return max(stored_chain(by_id[lk.source]) + lk.delay + 1 for lk in unit.pre)
 
 
 def check_links(unit, by_id):
     """Refuses (never drops or clips) a link that breaks a decided condition; `by_id` = the admitted segment."""
     uid = unit.unit_id
-    if isinstance(unit.depth, bool) or not isinstance(unit.depth, int):
-        raise ValueError(f"unit {uid}: depth must be an int, got {unit.depth!r}")
+    for name in ("depth", "chain"):
+        v = getattr(unit, name)
+        if isinstance(v, bool) or not isinstance(v, int):
+            raise ValueError(f"unit {uid}: {name} must be an int, got {v!r}")
     seen = set()
     for lk in unit.pre:
         if not isinstance(lk, Link):
@@ -109,8 +117,11 @@ def check_links(unit, by_id):
         seen.add(lk.source)
         if not src.active:
             raise ValueError(f"unit {uid}: link source {lk.source} is not active")
-        if not math.isfinite(lk.weight):
-            raise ValueError(f"unit {uid}: link weight from {lk.source} is not finite")
+        if not math.isfinite(lk.weight) or lk.weight == 0.0:
+            raise ValueError(
+                f"unit {uid}: link weight from {lk.source} is {lk.weight!r} (non-finite or zero: a zero link "
+                "reads nothing but would pin its source; drop it before admission)"
+            )
         if (
             lk.sign != src.sign
             or (lk.sign > 0 and lk.weight < 0)
@@ -124,13 +135,15 @@ def check_links(unit, by_id):
             raise ValueError(
                 f"unit {uid}: link from {lk.source} has delay {lk.delay!r}, not the rule's"
             )
-    if unit.depth != depth_of(unit, by_id):
+    depth = depth_of(unit, by_id)
+    if unit.depth != depth:
+        raise ValueError(f"unit {uid}: stored depth {unit.depth} != recomputed {depth}")
+    chain = chain_of(unit, by_id) if unit.pre else 0
+    if unit.chain != chain:
+        raise ValueError(f"unit {uid}: stored chain {unit.chain} != recomputed {chain}")
+    if unit.pre and chain > unit.window:
         raise ValueError(
-            f"unit {uid}: stored depth {unit.depth} != recomputed {depth_of(unit, by_id)}"
-        )
-    if _chain(unit, by_id) > unit.window:
-        raise ValueError(
-            f"unit {uid}: the deepest chain acts at step {_chain(unit, by_id)}, outside window {unit.window}"
+            f"unit {uid}: the deepest chain acts at step {chain}, outside window {unit.window}"
         )
 
 
@@ -143,19 +156,59 @@ def check_kept(units, kept):
             raise ValueError(f"unit {u.unit_id}: link sources {bad} are not kept by a sleep review")
 
 
-def check_wiring(units, labels, birth_records, kept):
-    """The growth loop's admission check for a batch with links (conditions 2 and 6): a `kept` reader is required
-    and every source is kept; no linked unit and none of its sources sits on a position still marked provisional;
-    each link's `distance_um` is the distance between the source's birth-row position and the unit's label
-    position (so the delay rule reads the wiring record, never a hand-set value)."""
+#: Placement sources counted as MEASURED (fail closed: a label or birth row without one of these is refused for a
+#: linked unit; reviewer C, 2026-12-05). Empty until G4 Part B records a density; its source is added by amendment.
+MEASURED_PLACEMENT_SOURCES = frozenset()
+
+#: Every site that silences grown units and whether it ENFORCES the absolute rule (condition 7). No linked unit is
+#: admitted through the growth loop until every site enforces it (reviewer C, 2026-12-05); each owner flips its row.
+SILENCING_SITES = {
+    "growth/grown_code.py::apply_unit_row": True,
+    "growth/candidate_lifecycle.py::silence_units": False,  # exempt only with a red: its copies are never saved
+    "instruments/growth_campaign.py::MASKED": False,  # needs the subtree form (mask with every active reader)
+    "instruments/joint_mask_search.py::_masked": False,  # G6: in the search itself, not only at save_winner
+}
+
+
+#: THE declared distance law (reviewer D, 2026-12-05): tangential distance in microns inside ONE region,
+#: hypot(dx_um, dy_um) over the label position's x_um / y_um (fields 2 and 3 of (ap, dv, x_um, y_um, depth)).
+#: ap / dv / depth are fractions, not microns, and x / y are region-local, so a cross-region link is REFUSED
+#: until a law for it is declared. Laminar depth is not counted (disclosed: no cortical thickness is registered).
+DISTANCE_LAW = "tangential hypot(dx_um, dy_um), same region only"
+
+
+def link_distance_um(src_rec, dst_rec):
+    """The declared law applied to two label / birth records; refuses a cross-region pair."""
+    if src_rec.get("region") != dst_rec.get("region"):
+        raise ValueError(
+            f"cross-region link ({src_rec.get('region')!r} -> {dst_rec.get('region')!r}): no distance law declared"
+        )
+    s, d = src_rec["position"], dst_rec["position"]
+    return math.hypot(d[2] - s[2], d[3] - s[3])
+
+
+def check_wiring(units, labels, birth_records, kept, um_per_step):
+    """The growth loop's admission check for a batch with links (conditions 2 and 6, reviewers C and D):
+    every silencing site enforces the rule; a `kept` reader is required and every source is kept; no source is a
+    percept unit; the unit and each source carry a placement source registered as MEASURED (fail closed); each
+    link uses the wiring record's ONE `um_per_step` and records the distance the declared law gives."""
     linked = [u for u in units if u.pre]
     if not linked:
         return
+    open_sites = sorted(k for k, on in SILENCING_SITES.items() if not on)
+    if open_sites:
+        raise ValueError(
+            f"no linked unit is admitted until every silencing site enforces the rule: {open_sites}"
+        )
     if kept is None:
         raise ValueError(
             "a batch with links needs a `kept` reader (sources must be kept by a sleep review)"
         )
+    if um_per_step is None:
+        raise ValueError("a batch with links needs the wiring record's um_per_step")
     check_kept(linked, kept())
+    from snn_data_lake.growth.grower import is_percept_ledger_row
+
     label_of = {lab["unit_id"]: lab for lab in labels}
     for u in linked:
         lab = label_of[u.unit_id]
@@ -163,16 +216,26 @@ def check_wiring(units, labels, birth_records, kept):
             src = birth_records.get(lk.source)
             if src is None:
                 raise ValueError(f"unit {u.unit_id}: link source {lk.source} has no birth row")
+            if is_percept_ledger_row(src):
+                raise ValueError(
+                    f"unit {u.unit_id}: link source {lk.source} is a percept unit (never a source)"
+                )
             for who, rec in ((u.unit_id, lab), (lk.source, src)):
-                if str(rec.get("placement_source", "")).startswith("provisional"):
+                if rec.get("placement_source") not in MEASURED_PLACEMENT_SOURCES:
                     raise ValueError(
-                        f"unit {u.unit_id}: unit {who}'s map position is still provisional"
+                        f"unit {u.unit_id}: unit {who}'s placement source {rec.get('placement_source')!r} "
+                        "is not a registered measured source (provisional or unnamed)"
                     )
-            dist = math.dist(src["position"], lab["position"])
+            if lk.um_per_step != um_per_step:
+                raise ValueError(
+                    f"unit {u.unit_id}: link from {lk.source} uses um_per_step {lk.um_per_step!r}, "
+                    f"not the wiring record's {um_per_step!r}"
+                )
+            dist = link_distance_um(src, lab)
             if lk.distance_um != dist:
                 raise ValueError(
                     f"unit {u.unit_id}: link from {lk.source} records distance {lk.distance_um!r}, "
-                    f"the positions give {dist!r}"
+                    f"the law gives {dist!r}"
                 )
 
 
@@ -293,6 +356,7 @@ def unit_from_birth_row(row):
         tuple(row["out"]),
         pre=pre,
         depth=int(row.get("depth", 0)),
+        chain=int(row.get("chain", 0)),
     )
 
 
@@ -367,7 +431,15 @@ def _cost_population(n, k, seed):
         w_in = tuple(rng.uniform(0.0, 0.08) for _ in range(52))
         units.append(
             GrownUnit(
-                i, w_in, 1.0, 12, 1 if rng.random() < 0.8 else -1, (0.0,), pre=pre, depth=depth
+                i,
+                w_in,
+                1.0,
+                12,
+                1 if rng.random() < 0.8 else -1,
+                (0.0,),
+                pre=pre,
+                depth=depth,
+                chain=depth + 1 if pre else 0,  # delay 0: the chain is depth + 1
             )
         )
     return units
@@ -413,11 +485,13 @@ def measure_cost(ns=(1000, 10000), ks=(0, 4, 8), seed=9001, repeats=3):
 
 def main():
     a = GrownUnit(0, (2.0, 0.0), 1.0, 12, 1, (0.1,))
-    b = GrownUnit(1, (0.0, 0.5), 1.0, 12, 1, (0.1,), pre=(Link(0, 1, 0.8, 0, 5.0, 10.0),), depth=1)
+    b = GrownUnit(
+        1, (0.0, 0.5), 1.0, 12, 1, (0.1,), pre=(Link(0, 1, 0.8, 0, 5.0, 10.0),), depth=1, chain=2
+    )
     check_links(b, {0: a})
     assert cascade_latencies((a, b), (1, 3), 8.0) == {0: 2, 1: 4}
     neutered = GrownUnit(
-        1, (0.0, 0.5), 1.0, 12, 1, (0.1,), pre=(Link(0, 1, 0.0, 0, 5.0, 10.0),), depth=1
+        1, (0.0, 0.5), 1.0, 12, 1, (0.1,), pre=(Link(0, 1, 0.0, 0, 5.0, 10.0),), depth=1, chain=2
     )
     assert (
         cascade_latencies((a, neutered), (1, 3), 8.0)[1] is None

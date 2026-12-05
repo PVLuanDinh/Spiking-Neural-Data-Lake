@@ -4,7 +4,7 @@ Branch `claude/grown-cascade-design-1205`, stacked on PR 23 (`claude/project-thr
 08:22Z): no battery runs between pieces; one final full battery. Nothing below has been run as a battery.
 
 ## What was run in the cloud (development only, not a battery)
-- `tests/test_grown_cascade.py`: 21 pass. `tests/test_grown_code.py`, `test_growth_loop.py`, `test_grown_feed.py`,
+- `tests/test_grown_cascade.py`: 25 pass (after the C + D folds). `tests/test_grown_code.py`, `test_growth_loop.py`, `test_grown_feed.py`,
   `test_batch_reconciler.py`, `test_one_grower_admission.py`, `test_one_grower_t4_sign.py`,
   `test_one_grower_t5_commit.py`, `test_one_grower_t6_pose.py`: same result as the base (39b0e1e8); the one failure,
   `test_the_refit_prune_protects_pending_candidates` (spy lacks `signs=`), fails on the base too.
@@ -21,9 +21,18 @@ Branch `claude/grown-cascade-design-1205`, stacked on PR 23 (`claude/project-thr
 | Red 8 re-measured on Luan's machine | cloud timings are not the pinned machine |
 
 ## Owed elsewhere (not this build)
-- Serialization on the posed/chat paths: `readout/posed_problem.unit_rows` / `units_from_rows` must accept optional
-  `pre` / `depth` (restore requires exactly seven keys today, so a linked unit is REFUSED there, fail closed). That
-  file is in the steps 6-8 thread's F32 work; asked through the coordinator.
+- Serialization on the posed/chat paths (reviewer D, HIGH): `readout/posed_problem.unit_rows` writes seven keys and
+  never reads `pre`, so a linked unit is SILENTLY SAVED AS UNLINKED and restores cleanly with different behaviour
+  (the equality checks at posed_problem.py:776 / :835 compare unit_rows output and cannot see it). Corrected
+  2026-12-05: this line first said "refused there, fail closed", which is true of restore only. Fix asked of the
+  owner (steps 6-8 thread): unit_rows raises on a unit with `pre` until the format carries links, with a red; then
+  `pre` / `depth` / `chain` as optional keys. Today no linked unit can reach that path (the growth-loop gates below
+  refuse every linked admission), so nothing is lost yet.
+- Snapshot restore (reviewer D condition 6): `check_links` requires an active source at admit, right for in-order
+  replay; a restore from a state snapshot (reader and source both silenced) must not re-apply it. Needed when the
+  posed format gains links.
+- Gates that keep every linked admission refused today: `MEASURED_PLACEMENT_SOURCES` is empty (G4 Part B adds its
+  source); `SILENCING_SITES` has 3 of 4 rows not enforcing.
 - "Kept" binding: `GrowthLoop(kept=...)` takes a reader from its caller; binding it to the sleep verdict that keeps a
   unit goes with PR 31 (join at first survival) and T6.
 - Silencing rule on other silencers (condition 7): `candidate_lifecycle.silence_units` (measurement copies),

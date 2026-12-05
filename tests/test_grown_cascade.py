@@ -48,7 +48,9 @@ def _a():  # spikes at step 2 on RANKS from the frozen code alone
 
 def _b(weight=0.8, distance_um=5.0, depth=1, window=12):  # never spikes alone (max drive 0.44)
     pre = (_link(0, 1, weight, distance_um),)
-    return GrownUnit(1, (0.0, 0.5), 1.0, window, 1, (0.1,), pre=pre, depth=depth)
+    return GrownUnit(
+        1, (0.0, 0.5), 1.0, window, 1, (0.1,), pre=pre, depth=depth, chain=2 + pre[0].delay
+    )
 
 
 def _seg(*units):
@@ -100,7 +102,11 @@ def test_red1_unlinked_segment_is_byte_identical():
 def test_red3_link_fires_target_and_neutered_link_does_not():
     assert latency(_a(), RANKS, TAU) == 2
     assert gc.cascade_latencies(_seg(_a(), _b()), RANKS, TAU) == {0: 2, 1: 4}
-    assert gc.cascade_latencies(_seg(_a(), _b(weight=0.0)), RANKS, TAU)[1] is None
+    assert gc.cascade_latencies((_a(), _b(weight=0.0)), RANKS, TAU)[1] is None  # built directly
+    with pytest.raises(ValueError, match="zero"):
+        _seg(
+            _a(), _b(weight=0.0)
+        )  # a zero link reads nothing but would pin its source (reviewer D)
 
 
 def test_red4_a_spike_at_t_acts_from_t_plus_delay_plus_one():
@@ -126,12 +132,15 @@ def test_segment_calls_route_through_the_cascade_only_when_linked():
 def test_red2_unknown_or_later_source_is_refused_never_dropped():
     with pytest.raises(ValueError, match="unknown"):
         _seg(_b())  # source 0 not admitted yet
-    late = GrownUnit(0, (2.0, 0.0), 1.0, 12, 1, (0.1,), pre=(_link(1, 1, 0.5),), depth=1)
+    late = GrownUnit(0, (2.0, 0.0), 1.0, 12, 1, (0.1,), pre=(_link(1, 1, 0.5),), depth=1, chain=2)
     with pytest.raises(ValueError, match="earlier"):
         _seg(GrownUnit(1, (0.0, 0.5), 1.0, 12, 1, (0.1,)), late)
     with pytest.raises(ValueError, match="duplicate"):
         _seg(
-            _a(), GrownUnit(1, (0.0, 0.5), 1.0, 12, 1, (0.1,), pre=(_link(0, 1, 0.4),) * 2, depth=1)
+            _a(),
+            GrownUnit(
+                1, (0.0, 0.5), 1.0, 12, 1, (0.1,), pre=(_link(0, 1, 0.4),) * 2, depth=1, chain=2
+            ),
         )
 
 
@@ -149,13 +158,33 @@ def test_condition2_silenced_source_and_unkept_source_are_refused():
 
 def test_red6_link_sign_is_its_source_sign_and_mismatch_is_refused_never_clipped():
     with pytest.raises(ValueError, match="sign"):
-        _seg(_a(), GrownUnit(1, (0.0, 0.5), 1.0, 12, 1, (0.1,), pre=(_link(0, -1, -0.5),), depth=1))
+        _seg(
+            _a(),
+            GrownUnit(
+                1, (0.0, 0.5), 1.0, 12, 1, (0.1,), pre=(_link(0, -1, -0.5),), depth=1, chain=2
+            ),
+        )
     with pytest.raises(ValueError, match="sign"):
-        _seg(_a(), GrownUnit(1, (0.0, 0.5), 1.0, 12, 1, (0.1,), pre=(_link(0, 1, -0.5),), depth=1))
+        _seg(
+            _a(),
+            GrownUnit(
+                1, (0.0, 0.5), 1.0, 12, 1, (0.1,), pre=(_link(0, 1, -0.5),), depth=1, chain=2
+            ),
+        )
     with pytest.raises(ValueError, match="finite"):
         _seg(
             _a(),
-            GrownUnit(1, (0.0, 0.5), 1.0, 12, 1, (0.1,), pre=(_link(0, 1, float("nan")),), depth=1),
+            GrownUnit(
+                1,
+                (0.0, 0.5),
+                1.0,
+                12,
+                1,
+                (0.1,),
+                pre=(_link(0, 1, float("nan")),),
+                depth=1,
+                chain=2,
+            ),
         )
 
 
@@ -168,7 +197,9 @@ def test_condition5_stored_depth_must_equal_recomputed():
     with pytest.raises(ValueError, match="depth"):
         _seg(GrownUnit(0, (2.0, 0.0), 1.0, 12, 1, (0.1,), depth=1))
     seg = _seg(
-        _a(), _b(), GrownUnit(2, (0.0, 0.0), 1.0, 12, 1, (0.1,), pre=(_link(1, 1, 0.5),), depth=2)
+        _a(),
+        _b(),
+        GrownUnit(2, (0.0, 0.0), 1.0, 12, 1, (0.1,), pre=(_link(1, 1, 0.5),), depth=2, chain=3),
     )
     assert [gc.depth_of(u, {v.unit_id: v for v in seg}) for u in seg] == [0, 1, 2]
 
@@ -180,7 +211,7 @@ def test_condition6_delay_comes_from_the_rule_and_must_land_in_the_window():
             gc.delay_of(*bad)
     hand = gc.Link(source=0, sign=1, weight=0.8, delay=3, distance_um=5.0, um_per_step=UM)
     with pytest.raises(ValueError, match="delay"):
-        _seg(_a(), GrownUnit(1, (0.0, 0.5), 1.0, 12, 1, (0.1,), pre=(hand,), depth=1))
+        _seg(_a(), GrownUnit(1, (0.0, 0.5), 1.0, 12, 1, (0.1,), pre=(hand,), depth=1, chain=2))
     _seg(_a(), _b(distance_um=100.0))  # delay 10: chain 1 + 10 + 1 = 12 lands in window 12
     with pytest.raises(ValueError, match="window"):
         _seg(_a(), _b(distance_um=110.0))  # delay 11: 13 > 12
@@ -194,7 +225,15 @@ def test_condition6_depth_limit_is_window_minus_one_at_zero_delay():
             {
                 "op": "admit",
                 "unit": GrownUnit(
-                    uid, (0.0, 0.0), 1.0, 4, 1, (0.1,), pre=(_link(uid - 1, 1, 0.5),), depth=uid
+                    uid,
+                    (0.0, 0.0),
+                    1.0,
+                    4,
+                    1,
+                    (0.1,),
+                    pre=(_link(uid - 1, 1, 0.5),),
+                    depth=uid,
+                    chain=uid + 1,
                 ),
             },
         )
@@ -204,7 +243,7 @@ def test_condition6_depth_limit_is_window_minus_one_at_zero_delay():
             {
                 "op": "admit",
                 "unit": GrownUnit(
-                    4, (0.0, 0.0), 1.0, 4, 1, (0.1,), pre=(_link(3, 1, 0.5),), depth=4
+                    4, (0.0, 0.0), 1.0, 4, 1, (0.1,), pre=(_link(3, 1, 0.5),), depth=4, chain=5
                 ),
             },
         )
@@ -262,7 +301,7 @@ def test_condition1_column_is_one_node_and_feeds_later_links():
     e0 = GrownUnit(0, (2.0, 0.0), 1.0, 12, 1, (0.1,))
     e1 = GrownUnit(1, (0.0, 0.9), 1.0, 12, 1, (0.1,))
     i2 = GrownUnit(2, (1.5, 1.5), 1.0, 12, -1, (-0.1,))
-    d3 = GrownUnit(3, (0.0, 0.5), 1.0, 12, 1, (0.1,), pre=(_link(0, 1, 0.8),), depth=1)
+    d3 = GrownUnit(3, (0.0, 0.5), 1.0, 12, 1, (0.1,), pre=(_link(0, 1, 0.8),), depth=1, chain=2)
     seg = _seg(e0, e1, i2, d3)
     col = column_latencies((e0, e1, i2), RANKS, TAU, 0.5)
     t = gc.cascade_latencies(seg, RANKS, TAU, columns=[((0, 1, 2), 0.5)])
@@ -345,29 +384,146 @@ def test_red8_cost_measurement_runs_and_reports_the_bound():
         assert r["requested_touched"] <= r["reach_bound"]
 
 
-# ---- conditions 2 + 6 at the growth loop: kept reader, provisional positions, true distance
+# ---- conditions 2 + 6 at the growth loop (folded with reviewers C and D, 2026-12-05)
 
 
-def _wired_b(position_src, position_dst):
+M = {"placement_source": "fixture: measured", "region": "cortex"}
+
+
+def _pos(x, y):
+    return (0.5, 0.5, x, y, 0.3)
+
+
+def _wired_b(src_xy, dst_xy, um=UM):
     import math as _m
 
-    d = _m.dist(position_src, position_dst)
-    return GrownUnit(1, (0.0, 0.5), 1.0, 12, 1, (0.1,), pre=(_link(0, 1, 0.8, d),), depth=1)
+    d = _m.hypot(dst_xy[0] - src_xy[0], dst_xy[1] - src_xy[1])
+    link = gc.Link(0, 1, 0.8, gc.delay_of(d, um), d, um)
+    return GrownUnit(1, (0.0, 0.5), 1.0, 12, 1, (0.1,), pre=(link,), depth=1, chain=2 + link.delay)
 
 
-def test_check_wiring_needs_kept_reader_true_distance_and_measured_positions():
-    births = {0: {"unit_id": 0, "position": [0.0, 0.0, 0.0]}}
-    lab = {**_label(1), "position": (30.0, 40.0, 0.0)}
-    b = _wired_b((0.0, 0.0, 0.0), (30.0, 40.0, 0.0))  # 50 um -> delay 5
+def _births(**extra):
+    return {
+        0: {
+            "unit_id": 0,
+            "problem_id": "p",
+            "kind": "unit",
+            "position": list(_pos(0.0, 0.0)),
+            **M,
+            **extra,
+        }
+    }
+
+
+def _open_gates(monkeypatch):
+    monkeypatch.setattr(gc, "MEASURED_PLACEMENT_SOURCES", frozenset({"fixture: measured"}))
+    monkeypatch.setattr(gc, "SILENCING_SITES", {k: True for k in gc.SILENCING_SITES})
+
+
+def test_check_wiring_kept_reader_distance_law_and_one_um_per_step(monkeypatch):
+    _open_gates(monkeypatch)
+    lab = {**_label(1), "position": _pos(30.0, 40.0), **M}
+    b = _wired_b((0.0, 0.0), (30.0, 40.0))  # 50 um -> delay 5
     assert b.pre[0].delay == 5
-    gc.check_wiring([b], [lab], births, lambda: {0})
-    gc.check_wiring([_a()], [_label(0)], {}, None)  # no links: nothing to check
+    gc.check_wiring([b], [lab], _births(), lambda: {0}, UM)
+    gc.check_wiring([_a()], [_label(0)], {}, None, None)  # no links: nothing to check
     with pytest.raises(ValueError, match="kept"):
-        gc.check_wiring([b], [lab], births, None)
+        gc.check_wiring([b], [lab], _births(), None, UM)
     with pytest.raises(ValueError, match="kept"):
-        gc.check_wiring([b], [lab], births, lambda: set())
+        gc.check_wiring([b], [lab], _births(), lambda: set(), UM)
+    with pytest.raises(ValueError, match="um_per_step"):
+        gc.check_wiring([b], [lab], _births(), lambda: {0}, None)
+    with pytest.raises(ValueError, match="um_per_step"):
+        gc.check_wiring(
+            [_wired_b((0.0, 0.0), (30.0, 40.0), um=5.0)], [lab], _births(), lambda: {0}, UM
+        )
     with pytest.raises(ValueError, match="distance"):
-        gc.check_wiring([_wired_b((0.0, 0.0, 0.0), (3.0, 4.0, 0.0))], [lab], births, lambda: {0})
-    prov = {0: {**births[0], "placement_source": "provisional: G7 D6 fixture"}}
-    with pytest.raises(ValueError, match="provisional"):
-        gc.check_wiring([b], [lab], prov, lambda: {0})
+        gc.check_wiring([_wired_b((0.0, 0.0), (3.0, 4.0))], [lab], _births(), lambda: {0}, UM)
+    with pytest.raises(ValueError, match="cross-region"):
+        gc.check_wiring([b], [lab], _births(region="thalamus"), lambda: {0}, UM)
+
+
+# ---- reviewers C + D, 2026-12-05: stored chain, admission cost, placement, percept, sites
+
+
+def test_stored_chain_must_equal_recomputed():
+    b = _b()
+    assert b.chain == 2
+    from dataclasses import replace
+
+    with pytest.raises(ValueError, match="chain"):
+        _seg(_a(), replace(b, chain=3))
+
+
+class _CountingDict(dict):
+    reads = 0
+
+    def get(self, key, default=None):
+        _CountingDict.reads += 1
+        return super().get(key, default)
+
+    def __getitem__(self, key):
+        _CountingDict.reads += 1
+        return super().__getitem__(key)
+
+
+def test_admission_cost_is_o_k_at_the_deepest_registered_depth():
+    """Window 12 -> depth limit 11 at delay 0; k = 8 links per unit in a dense ladder. A walk
+    over paths would read sources ~8^11 times; stored values read each source a constant number
+    of times."""
+    k, units = 8, []
+    for level in range(12):
+        for j in range(k):
+            uid = level * k + j
+            pre = tuple(_link((level - 1) * k + i, 1, 0.01) for i in range(k)) if level else ()
+            units.append(
+                GrownUnit(
+                    uid,
+                    (0.1, 0.1),
+                    1.0,
+                    12,
+                    1,
+                    (0.1,),
+                    pre=pre,
+                    depth=level,
+                    chain=level + 1 if pre else 0,
+                )
+            )
+    by_id = _CountingDict({u.unit_id: u for u in units[:-1]})
+    _CountingDict.reads = 0
+    gc.check_links(units[-1], by_id)
+    assert units[-1].depth == 11 and _CountingDict.reads <= 4 * k
+
+
+def test_check_wiring_fails_closed_on_unnamed_placement(monkeypatch):
+    _open_gates(monkeypatch)
+    lab = {**_label(1), "position": _pos(30.0, 40.0), **M}
+    b = _wired_b((0.0, 0.0), (30.0, 40.0))
+    unnamed = {0: {k: v for k, v in _births()[0].items() if k != "placement_source"}}
+    with pytest.raises(ValueError, match="measured source"):
+        gc.check_wiring([b], [lab], unnamed, lambda: {0}, UM)
+    with pytest.raises(ValueError, match="measured source"):
+        gc.check_wiring([b], [{**lab, "placement_source": None}], _births(), lambda: {0}, UM)
+    with pytest.raises(ValueError, match="measured source"):
+        gc.check_wiring(
+            [b], [lab], _births(placement_source="provisional: G7 D6 fixture"), lambda: {0}, UM
+        )
+
+
+def test_a_percept_unit_is_never_a_link_source(monkeypatch):
+    _open_gates(monkeypatch)
+    lab = {**_label(1), "position": _pos(30.0, 40.0), **M}
+    with pytest.raises(ValueError, match="percept"):
+        gc.check_wiring(
+            [_wired_b((0.0, 0.0), (30.0, 40.0))],
+            [lab],
+            _births(problem_id="percept"),
+            lambda: {0},
+            UM,
+        )
+
+
+def test_no_linked_admission_until_every_silencing_site_enforces():
+    assert not all(gc.SILENCING_SITES.values())  # today: three owners have not enforced it
+    with pytest.raises(ValueError, match="silencing site"):
+        gc.check_wiring([_wired_b((0.0, 0.0), (3.0, 4.0))], [_label(1)], {}, lambda: {0}, UM)

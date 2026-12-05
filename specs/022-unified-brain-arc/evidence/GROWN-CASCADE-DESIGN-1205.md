@@ -101,7 +101,10 @@ journal. B stays the named next step if recurrence is ever pre-registered.
 4. Whether `pre` may name planted (non-grown) sources. Recommended: no, grown ids only. Planted witnesses reach the
    learner through C16's embedding (G4 r4/r5).
 
-## 7. DECISION RECORD (reviewers C + D, two rounds, relayed 2026-12-05 09:36Z): option A, with conditions
+## 7. DECISION RECORD (plan reviewers A + B, two rounds, relayed 2026-12-05 09:36Z): option A, with conditions
+
+*Corrected 2026-12-05 10:10Z: this heading first said "reviewers C + D" (a relay mix-up). The design was argued by
+A and B; C and D reviewed the BUILD (PR 45) and their folds are recorded at the end of this section.*
 
 Decided under Luan's standing rule of 08:39Z / 08:47Z (research + two-reviewer debate, approved as recommended).
 Built on draft branch `claude/grown-cascade-design-1205` (stacked on PR 23), fixtures and dev seeds only.
@@ -167,3 +170,24 @@ N = 10,000: 0.79 s, 0.84 s (1.06), 0.80 s (1.00). No regression. Time scales wit
 path for the deepest unit (depth 11) touched 37 / 95 units at N = 1,000 and 56 / 156 at N = 10,000 (k = 4 / 8), far
 under the k^depth bound because sources are shared. Disclosed: in the fixture, links stop at depth 11 (the window
 limit) and k = 8's flat ratio means the frozen 52-synapse drive dominates; the cost of links is not yet the ceiling.
+
+**Build review folds (reviewers C and D, first read of PR 45 at 81e29047, 2026-12-05).**
+- Chain stored. `GrownUnit.chain` is written at admission beside `depth` (0 without links) and checked equal to the
+  value recomputed from the sources' STORED chains, so admission and replay cost O(k) per unit, never a walk over
+  paths (k^depth = 8^11 at the registered limits). Red: admission at depth 11, k = 8 reads at most 4k sources.
+- Placement fails closed. A linked unit and each of its sources must carry a `placement_source` registered in
+  `MEASURED_PLACEMENT_SOURCES`; the set is EMPTY until G4 Part B records a density (added by dated amendment). So no
+  linked unit can be admitted through the growth loop today.
+- One `um_per_step`. The growth loop takes the wiring record's single value (`GrowthLoop(um_per_step=)`); a link with
+  any other value is refused, so no delay can be hand-set through the receipt.
+- Declared distance law. `hypot(dx_um, dy_um)` over the position's x_um / y_um, same region only; a cross-region link
+  is refused until a law for it is declared. ap / dv / depth are fractions and are not counted (laminar depth
+  disclosed as not counted: no cortical thickness is registered).
+- Zero links refused. A link of weight exactly 0 reads nothing but would pin its source under the silencing rule:
+  `check_links` refuses it, and the caller drops zero-weight links after `fit_linked`.
+- Percept units are never sources (static red through `grower.is_percept_ledger_row`).
+- Silencing-site gate. `SILENCING_SITES` lists every silencer with whether it enforces the rule; no linked unit is
+  admitted through the growth loop until every row is True (today 1 of 4).
+- Open (owners elsewhere): `posed_problem.unit_rows` silently DROPS `pre` on save today (D, HIGH; owner asked to make
+  it raise); a restore from a state snapshot where reader and source are both silenced must not re-apply the
+  active-source check (needed when the posed format gains links).

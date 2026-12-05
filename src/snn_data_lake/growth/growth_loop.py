@@ -423,6 +423,7 @@ class Ledger:
             from snn_data_lake.growth.grown_cascade import link_rows
 
             body["pre"], body["depth"] = link_rows(unit), int(unit.depth)
+            body["chain"] = int(unit.chain)
         digest = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
         # the label fields come from the label record (LABEL_FIELDS is G7's tuple, imported, never copied);
         # position is a tuple in the record and a list after the lake's JSON, so it is stored as the list
@@ -595,6 +596,7 @@ class GrowthLoop:
         admission,
         resolve_problem,
         kept=None,
+        um_per_step=None,
     ):
         # The refusal stays an UNBOUND call: a subclass override of require_ready cannot
         # license a loop (tests/test_growth_loop.py pins it). Exactly the base gate: every
@@ -624,6 +626,9 @@ class GrowthLoop:
         # grown cascade (2026-12-05): kept() -> the unit ids their sleep review KEPT; a batch with links refuses
         # without it (no row kind records "kept" for a grown unit yet; binding it is owed with PR 31 / T6)
         self.kept = kept
+        self.um_per_step = (
+            um_per_step  # the wiring record's ONE value for the delay rule (reviewer D)
+        )
         self._ran = False
 
     def _may_grow(self, rec):
@@ -669,7 +674,9 @@ class GrowthLoop:
                     known_unit=self.ledger.known_unit,
                 )
                 labels = list(labels)
-                check_wiring(units, labels, self.ledger.birth_records(), self.kept)
+                check_wiring(
+                    units, labels, self.ledger.birth_records(), self.kept, self.um_per_step
+                )
                 self.ledger.record_units(units, labels, self.problem_id, batch_id)  # write-ahead
         except (LedgerError, ValueError):  # UnitLabelRefused is a ValueError
             self._pay_search(evals)  # a refused batch still paid its search (G7 refutation 1)
