@@ -25,8 +25,12 @@ Code these amendments describe: branch `claude/project-thread-2qdymg` (draft PR 
 
 ## AMD-1 -- D.1's substrate is the brain's every-tick reservoir
 
-**AWAITING THE OWNER'S RULING ON SECTION 4 ITEM 1.** Both reviewers found AMD-1 pre-data and its twins fair.
-Whether a factory copy is acceptable for the D1 test is Luan's to rule.
+**OWNER RULED 2026-12-05 04:56Z.** The reservoir research-and-debate round recommended (its item 1): yes, the
+D1 test may measure on a factory copy of the reservoir, under conditions C1-C3 below. Luan's own words in
+reply: "I approve all 3 as recommended". The recommendation text is the debate round's. The approval is
+Luan's. The coordinator relayed both. Both reviewers found AMD-1 pre-data and its twins fair. AMD-1 still
+needs its dated-amendment form (appended by the lead) and both reviewers' read of this final text before any
+registered D1 block runs.
 
 **Owner ruling.** On 2026-12-05 the coordinator's list asked, as item 5: "is the every-tick reservoir 'the'
 reservoir ... Recommended yes". Luan's own words in reply: "I approve all as recommended". The question
@@ -73,9 +77,8 @@ live one in three ways:
 
 Each of (a)-(c) is a choice the owner may rule differently (section 4).
 
-**PENDING THE OWNER'S ANSWER: three conditions from the research-and-debate round (2026-12-05).** These are
-drafted so they are ready. They take effect only if Luan accepts the round's recommendation in Luan's own
-words:
+**Three conditions from the research-and-debate round, APPROVED by the owner (see the ruling above).** They
+bind every D1 read under AMD-1:
 - **C1 (expiry on growth into the pool).** A D1 result read under AMD-1 holds only until growth into the pool
   (T117a) lands on main. After that, the result is re-read on the grown pool under its own dated amendment.
   It is not carried forward as-is.
@@ -164,7 +167,10 @@ Behavioural pin on this tree (seed: crc32): 11410 2667571426, 11411 1830760856, 
 
 ## 4. Items that are the owner's to rule (not reviewer readings)
 
-1. **What "reads from the every-tick reservoir" means for D1** (AMD-1 (a)-(c)).
+1. ~~What "reads from the every-tick reservoir" means for D1~~ RULED 2026-12-05: option A with conditions
+   C1-C3 (see AMD-1). The round's other items are outside this amendment: posed problems read the brain's
+   pool through a per-episode copy, never the live pool, as a later build row; and keep-state versus reset
+   is to be measured before that build. The original options, kept for the record:
    - Option A (recommended): the factory twin as above. It is pre-data, needs no Brain or live lake, keeps
      every frozen arm and red, and is a small change.
    - Option B: drive a scratch Brain's own reservoir through its percept path (the wake percept, no
