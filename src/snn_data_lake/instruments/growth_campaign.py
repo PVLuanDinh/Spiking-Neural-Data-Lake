@@ -43,7 +43,12 @@ from snn_data_lake.infra import paired_statistic as pc
 from snn_data_lake.instruments import delayed_cue as dc
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.readout.interaction_learning import text_features
-from snn_data_lake.readout.posed_problem import chat_grown_drives, unit_rows, units_from_rows
+from snn_data_lake.readout.posed_problem import (
+    _chat_context,
+    chat_grown_drives,
+    unit_rows,
+    units_from_rows,
+)
 from snn_data_lake.substrate import home as home_mod
 
 DEV_SEEDS = tuple(
@@ -372,8 +377,11 @@ class ArmLearner:
 
     def diagnose(self):
         """2.4 on the CURRENT code (frozen + grown segment); no history form (probe-only reader)."""
+        afferents = None  # the reader's own queue, parsed by the reader's own check
+        if self.learner._g9_context is not None:
+            afferents = _chat_context(self.learner)[2]
         self.last_diagnosis = capacity_certificate.diagnose(
-            self.learner, self.texts, self.labels, units=self.segment
+            self.learner, self.texts, self.labels, units=self.segment, afferents=afferents
         )
         return self.last_diagnosis.kind
 

@@ -226,16 +226,22 @@ class Diagnosis:
     log: dict = field(default_factory=dict)
 
 
-def current_keys(learner, texts, units=()):
+def current_keys(learner, texts, units=(), afferents=None):
     """THE one accessor for the learner's FULL current code (cp1 #3): the frozen rank lift plus the
     grown segment's latency per unit (unit_id order). Contradiction counting, certification and the
-    history pass all read it; nothing reads the frozen code alone."""
+    history pass all read it; nothing reads the frozen code alone. `afferents` ({unit_id: [(arrival,
+    weight)]}, the return port's queue) reaches `latencies` exactly as the real reader passes it to
+    `segment_psp` (dated 2026-12-05: without it the keys were a code the reader does not use once a
+    return port holds afferents)."""
     from snn_data_lake.growth.grown_code import latencies
 
-    return [lift_keys(r, latencies(units, r, learner.tau)) for r in item_ranks(learner, texts)]
+    return [
+        lift_keys(r, latencies(units, r, learner.tau, afferents=afferents))
+        for r in item_ranks(learner, texts)
+    ]
 
 
-def diagnose(learner, texts, labels, history_texts=None, units=()):
+def diagnose(learner, texts, labels, history_texts=None, units=(), afferents=None):
     """The three-way diagnosis on the learner's FULL current code (2.4): frozen code + grown segment.
     Labels are response names. The separator direction is read through the REAL `route_text`, which
     carries no grown segment until the port lands after R2's P1: with grown units present and no lift
@@ -243,12 +249,12 @@ def diagnose(learner, texts, labels, history_texts=None, units=()):
     growth licensed) and the log says why -- never an exact-arithmetic shadow standing in for the reader."""
     ys = [learner.responses.index(lab) for lab in labels]
     n_lab = len(learner.responses)
-    keys = current_keys(learner, texts, units)
+    keys = current_keys(learner, texts, units, afferents)
     k = contradiction_count(keys, ys)
     if k > 0:
         if history_texts is None:
             return Diagnosis("DATA", k, log={"history": "absent"})
-        hkeys = current_keys(learner, history_texts, units)
+        hkeys = current_keys(learner, history_texts, units, afferents)
         kh = contradiction_count(hkeys, ys)
         if kh > 0:
             return Diagnosis("DATA", k, kh)
