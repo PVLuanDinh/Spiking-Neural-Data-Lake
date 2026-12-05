@@ -750,14 +750,14 @@ testbed. Stable c1d validation run: 0 of 6 for the fresh control with the stack 
 0 of 6 in A and B.
 
 **What the counts say (the author's reading; A and B decide).**
-1. **One label swings.** At every epoch end with a loss the lost items carry ONE label (mixed at 2 of 2160
-   epoch reads, both with consolidation off). In cell a c1d's 32 items are answered with one constant label
+1. **One label swings.** At every epoch end with a loss the lost items carry ONE label (both labels at 2 of the
+   9720 per-item epoch reads, both with consolidation off, where all 8 were lost). In cell a c1d's 32 items are answered with one constant label
    at 131 to 153 of 180 epoch ends on five seeds (31 on 9105), and the lost held label is the opposite of
    the label c1d is mostly being answered with at 155 to 172 of about 178 loss epochs on those five (93 of
    167 on 9105). At the end of cell a the GREET-minus-GOAL drive has the same sign and nearly the same size
    on all four held texts: one neuron wins every text.
 2. **The always-on input grows.** The GREET and GOAL drives on the empty text (every line a filler) end at
-   48 to 149 in cells a, d.row, e.active, g and B, against about 2 before; in cell A they end at 2 to 38.
+   48 to 149 in cells a, d.row, e.active, g and B, against 1.6 to 2.7 at the first epoch end; in cell A they end at 2 to 38.
 3. **The grown route is confirmed (cell B):** with the frozen rows held and c1d's units masked out of the
    held reads, nothing is lost at any of the 1080 epoch reads. d.row without the mask loses 4 at some
    epoch on all six seeds.
