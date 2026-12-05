@@ -32,6 +32,7 @@ CURVE_W = wc.CURVE_W
 BLOCKS = 6  # long-stream rate blocks of 1,000 ticks
 REPEAT = 600  # repeated-presentation prefix
 WAKE_N = 2400  # recorded wake percepts fed to each arm
+QUIET = 200  # zero-input ticks after the multi and wake streams (C, 23:37Z)
 FILES = {**wm.FILES, "wg_curve": HERE / "wg_curve.py", "wg_wide": Path(__file__).resolve()}
 
 
@@ -60,18 +61,25 @@ def stream(seed, name, n=N_WIDE, ticks=TICKS):
 
 
 def parity(seed):
-    """Red A (wide): builder at TUNED == make_pool(n 2048, n_in 64, k_in 64). Red B (wide):
-    the same at grid w 0.5. Red C: the 256-unit stream equals e1_run.stream's (first 50 ticks)."""
+    """Red A: wide builder at TUNED == make_pool(n 2048, n_in 64, k_in 64). Red B: the same at grid
+    w 0.5. Red C: the 256-unit builder == make_reservoir (wg_measure.parity). Red D: the stream law
+    at 256 units == e1_run.stream (first 50 ticks). Red E: rate_matched at 256 units picks the same
+    level and rate as e1_run.rate_matched, bit for bit (the RATE-path red lives in confirm_seed)."""
     rs = wm.reservoir_recording_seed(seed)
     for w in (TUNED["w"], 0.5):
         ref = rp.make_pool("lsm", {**TUNED, "w": w}, rs, "carried", window=0,
                            n=N_WIDE, n_in=N_IN, k_in=K_IN)
         _same_wide(pool(seed, w), ref, seed)
-    wm.parity(seed)  # the 256-unit builder is the brain's reservoir
+    wm.parity(seed)  # red C: the 256-unit builder is the brain's reservoir
     mine, ys = stream(seed, "multi", n=rp.N, ticks=50)
     ref, rys, _, _ = e1.stream(seed, "multi", n=50)
     same = all(np.array_equal(a, b) for a, b in zip(mine, ref, strict=True))
-    _check(same and np.array_equal(ys, rys), "stream law")
+    _check(same and np.array_equal(ys, rys), "stream law")  # red D
+    xs, ys, kind, _ = e1.stream(seed, "multi")  # red E, on E1's own 600-tick stream at 256 units
+    r_a = float(raster(pool(seed, W1, n=rp.N), xs).mean())
+    mine = rate_matched(seed, xs, ys, r_a, n=rp.N)
+    ref = e1.rate_matched(seed, wm.GAIN, xs, ys, kind, r_a, 1.0)
+    _check(mine["level"] == ref["level"] and mine["rate"] == ref["rate"], "rate_matched != e1")
 
 
 def _same_wide(a, b, seed):
@@ -89,14 +97,14 @@ def raster(p, xs, thr=None):
     return np.array([p.step(wm.GAIN * x) > 0 for x in xs])
 
 
-def rate_matched(seed, xs, ys, r_a):
+def rate_matched(seed, xs, ys, r_a, n=N_WIDE):
     """e1_run.rate_matched's rule (bracket by 2^(1/8), geometric bisection, tolerances) on the wide
     TUNED pool; the bisection reads rates only, MC is computed once at the chosen level."""
     seen = {}
 
     def ev(t):
         if t not in seen:
-            seen[t] = float(raster(pool(seed), xs, t).mean())
+            seen[t] = float(raster(pool(seed, n=n), xs, t).mean())
         return seen[t]
 
     lo = hi = 1.0
@@ -113,18 +121,29 @@ def rate_matched(seed, xs, ys, r_a):
         mid = math.sqrt(lo * hi)
         lo, hi = (lo, mid) if (ev(lo) - r_a) * (ev(mid) - r_a) <= 0 else (mid, hi)
     best = min(sorted(seen), key=lambda t: abs(seen[t] - r_a))
-    s = raster(pool(seed), xs, best)
+    s = raster(pool(seed, n=n), xs, best)
     out = {"mc": e1.capacity(s, ys), "rate": float(s.mean()), "level": best}
     out["residual"] = abs(out["rate"] - r_a)
     out["UNMATCHED"] = (not bracketed) or out["residual"] > e1.RM_UNMATCHED
     return out
 
 
+def quiet(p):
+    """C (23:37Z): QUIET ticks of zero input after a stream, state carried. Firing rate at the last
+    tick, and the first tick (1-based) whose rate is below 1% (None if never)."""
+    zero = np.zeros(p.n)
+    rates = [float((p.step(zero) > 0).mean()) for _ in range(QUIET)]
+    below = next((i + 1 for i, r in enumerate(rates) if r < 0.01), None)
+    return {"rate_last": rates[-1], "first_below_1pct": below}
+
+
 def stability(seed, w, wake):
-    """C: long-stream block rates, saturation share, repeated-presentation drift. D: wake rate,
-    saturation and per-tick drive."""
+    """C: long-stream block rates, saturation/silent shares, repeated-presentation drift, zero-input
+    decay. D: wake rate, saturation, per-tick drive, zero-input decay."""
     xs, _ = stream(seed, "multi")
-    s = raster(pool(seed, w), xs)
+    p0 = pool(seed, w)
+    s = raster(p0, xs)
+    quiet_multi = quiet(p0)
     blocks = [float(b.mean()) for b in np.array_split(s, BLOCKS)]
     p = pool(seed, w)
     first, second = raster(p, xs[:REPEAT]), raster(p, xs[:REPEAT])  # carried state between them
@@ -135,6 +154,7 @@ def stability(seed, w, wake):
         drive.append(float(np.abs(q._quantize_drive(q.g * q.w_in @ x)).mean()) / scale)
         ws.append(q.percept(x) > 0)
     ws = np.array(ws)
+    quiet_wake = quiet(q)
     return {
         "block_rates": blocks,
         "block_drift": max(blocks) - min(blocks),
@@ -144,6 +164,8 @@ def stability(seed, w, wake):
         "wake_rate": float(ws.mean()),
         "wake_saturated": float((ws.mean(0) > 0.9).mean()),
         "wake_drive": float(np.mean(drive)),
+        "quiet_multi": quiet_multi,
+        "quiet_wake": quiet_wake,
     }
 
 

@@ -1,4 +1,7 @@
-# Row (b) pre-data text: weight scale, memory and stability at N = 2,048 (r0, 2026-12-05)
+# Row (b) pre-data text: weight scale, memory and stability at N = 2,048 (r1, 2026-12-05)
+
+r0 at 1a2218c6 was confirmed by C+D for the 8-seed dev run with seven folds (23:37Z); r1 folds them. The 2,560
+point stays in the D3/D2 re-test campaign (both accepted).
 
 Measure only. Nothing live changes. TUNED stays, and changing it is Luan's decision after the posed-problem read.
 Scope is the re-scoped row (b) signed by C+D at 23:21Z (`WG-CURVE-PREDATA-1205.md`, "Row (b), re-scoped").
@@ -25,7 +28,11 @@ Scope is the re-scoped row (b) signed by C+D at 23:21Z (`WG-CURVE-PREDATA-1205.m
   - B: the same at grid w 0.5.
   - C: the 256-unit builder equals the brain's `make_reservoir` (wg_measure's red, unchanged).
   - D: the stream law at 256 units equals `e1_run.stream` on its first 50 ticks.
-  - RATE path: threshold 1.0 reproduces TUNED's raster exactly.
+  - E (D, P2, r1): at n = 256 on E1's own 600-tick multi stream, `wg_wide.rate_matched` picks the same level and
+    rate as `e1_run.rate_matched`, bit for bit (target = the W1 pool's rate). Checked on fixture seed 0: same level
+    1.0905; a planted target shift of +0.02 changes the level, so the red can fire.
+  - RATE path (confirm runner): threshold 1.0 reproduces TUNED's raster exactly.
+  - Code and text use the same names: `parity()` runs A, B, C (`wg_measure.parity`), D, E in that order.
 
 ## 3. Streams and read length
 
@@ -75,18 +82,36 @@ Measured on the multi stream at 6,000 ticks, and on the wake stream:
   ticks (saturated) and on fewer than 1% (silent); Hamming drift between two presentations of the first 600 ticks
   with state carried (repeat_hamming).
 - (D) wake firing rate, wake saturated share, and mean per-tick drive magnitude.
+- (C, r1) zero-input decay: after the multi stream and after the wake stream, 200 ticks of zero input with
+  state carried; the firing rate at tick 200 and the first tick below 1% are recorded.
+- (C, r1) absolute saturated and silent shares are reported for every arm, not only differences from TUNED.
 
-**Proposed usability rule (for C+D to set before data), relative to TUNED on the same seed:** an arm is
-**UNUSABLE** if, on its seed-median of the paired difference from TUNED, any of
+**Usability rule, relative to TUNED on the same seed:** an arm is **UNUSABLE** if, on its seed-median of the
+paired difference from TUNED, any of
 - saturated share (multi) > TUNED's + 0.05,
 - wake saturated share > TUNED's + 0.05,
 - block_drift > TUNED's + 0.02,
 - wake rate > 2 x TUNED's wake rate.
 
 Relative, not absolute, because the multi stream drives about a third of units past 90% even under TUNED
-(smoke seed 0: saturated 0.32, silent 0.47 at TUNED), so an absolute 0.10 cut would fail TUNED itself.
+(smoke seed 0: saturated 0.32, silent 0.47 at TUNED), so an absolute 0.10 cut would fail TUNED itself. C and D
+accepted it as forced by the comparator, not tuned.
 
-A CLAIM on an UNUSABLE arm is reported as "more memory, not a usable pool" and does not count as a usable-pool
+**FROZEN 2026-12-05 23:37Z (C+D r1):** the four relative thresholds above are set before the dev pilot and are
+never revised after the dev rows. Any later change is its own round with both reviewers and a disclosure.
+
+**Two absolute lines beside the relative rule (r1):**
+- (C) Runaway: an arm is UNUSABLE if its firing rate at zero-input tick 200 is not below 1% (after multi or after
+  wake) on more than 5% of seeds while TUNED's is below 1% on those seeds.
+- (D) Wake: an arm is UNUSABLE if its wake saturated share is above 0.10 (seed-median). If TUNED itself is above
+  0.10 on a seed, that is reported on the seed's line, never hidden.
+
+**Reading multi (r1, both):** at 2,048 TUNED leaves about 0.32 of units saturated and 0.47 silent on multi, so
+multi's MC is read on a pool where about four in five units carry little information. The result line says this
+beside every multi number. Report line for the widening thread (C): the wide encoder (n_in 64, k_in 64) appears to
+drive multi hard.
+
+A CLAIM on an arm UNUSABLE by any line above is reported as "more memory, not a usable pool" and does not count as a usable-pool
 result. These thresholds are my proposal; the numbers are open.
 
 ## 7. Planning SD and cap
@@ -126,7 +151,8 @@ per worker, about 6 GB for 4 workers of 15 GB.
 
 ## 11. Disclosed
 
-- Fixture seed 0's smoke rows were seen while sizing: MC rises with w on both streams up to 2.0 (multi at a flat
+- Fixture seed 0's smoke rows (r1 re-smoke of TUNED's stability row: zero-input rate 0 by tick 1 after multi
+  and tick 2 after wake) were seen while sizing: MC rises with w on both streams up to 2.0 (multi at a flat
   rate), sigma 0.99 at w 0.8125; W1 and W2 beat TUNED and their RATE arms by about 1 MC or more; stability rows
   show TUNED itself at saturated 0.32 on multi, block_drift 0.003, repeat_hamming under 0.001 for all three
   arms, and wake rate 0.18 / 0.19 / 0.23 (TUNED / W1 / W2). W1 and W2 were fixed by C+D before it ran. The
