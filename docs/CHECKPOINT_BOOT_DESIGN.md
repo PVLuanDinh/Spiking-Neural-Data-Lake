@@ -322,3 +322,35 @@ remove. **Reading: the merged pass alone does not meet the bar; this number is t
 checkpoint is needed.** Confirmation rerun owed at a later lock turn with the fixed harness
 (`boot_walk_costs.py` sha256 b2d2a0f41034: decodes attributed to the running walk, no per-call stack
 walk; cloud check: instrumented 6.4 s vs 5.8 s uninstrumented on a small lake).
+
+**Record (A+B, 17:59Z):** the 63% figure is an estimate from timed spans, a named deviation from the
+signed item (which asked for a measured merged boot), accepted by both reviewers on a bound: about 78 s
+lies outside the walks, plus at least one read (6.9 s) and one episode decode (4.8 s), so no merged boot
+is under about 90 s against the 82 s bar; harness overhead can only have inflated the spans, so the
+error runs in the safe direction. The fixed-harness rerun stays owed.
+
+## Projected checkpoint boot, item by item, against the 82 s bar (8M copy, from run 3's spans)
+The 164 s uninstrumented boot splits as construction about 16.4 s, walk reads and decodes 85.9 s, and a
+remainder of about 61.7 s (consumer folds plus boot work that touches no lake: torch, model build; a
+fresh empty home boots in 2.6-5 s in the cloud). Run 3 did not time the folds per consumer, so the
+remainder cannot be split yet; the fixed harness (sha256 a2f57d730616) now records each walk's wall
+span, so fold = span - read - decode per consumer, and "outside every walk" separately.
+
+| item | today | checkpoint boot | basis |
+|---|---|---|---|
+| construction | 16.4 s | 6-8 s | raw sha256 of 3.46 GB (one 6.9 s bare walk is the read bound, hashing overlaps) + load 128 MB fp base |
+| load checkpoint | - | about 0.5 s | fp 128 MB + episode index 784,868 x 28 B = 22 MB |
+| `_state_index`, strict pass 1, `load_growth` reads | 21.5 s | about 0 s | served from sections 1-3, 5 (tail only) |
+| strict pass 1 decode | 4.8 s | 0 s | receipt state in section 3 |
+| hydrate read + decode + peek | 9.8 s | 2-3 s | read 123,338 in-kind frames by offset; decode 1.5 s kept |
+| `hydrate_transitions` x2 | 26.8 s | 5-7 s | 2 x 123,338 frames by offset; decode 4.3 s kept; peek gone |
+| `load_episodes` (boot reads `limit=64`) | 17.0 s | about 0 s | today decodes all 784,868 to keep the last 64; the index reads only 64 |
+| remainder (folds + non-lake boot work) | 61.7 s | 61.7 s | unchanged by design |
+| **total** | **164 s** | **about 76-81 s (46-49%)** | |
+
+**Reading:** under the 82 s bar, but by 1-6 s, and the largest line is a remainder, the weakest number.
+Per the merged rule: nothing past commit 1 until the fixed-harness rerun splits the remainder. If the
+rerun puts the projection at or above 82 s, it goes back to both reviewers (add the largest fold's state
+to the checkpoint with its own equality proof, or accept a result the bar will call a null). The 50%
+bar is not moved. Commit 1's format reserves per-consumer state sections so a fold-state checkpoint
+needs no format change.
