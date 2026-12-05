@@ -249,3 +249,45 @@ def test_permuted_arm_shuffles_labels_within_the_task_and_keeps_membership():
     a = cd.schedule("PERMUTED", live, perm, [], 741_001, 1)
     assert sorted(lab for _r, lab, _o in a) == sorted(labels.tolist())  # same multiset
     assert [lab for _r, lab, _o in a] != labels.tolist()  # but not the true labels
+
+
+def test_planted_red_an_uncounted_train_tick_voids_the_train_reach(home, monkeypatch):
+    """2.11 train phase: an uncounted step DURING training VOIDs the train count."""
+    real = cd.Ledger.pause
+
+    def leaky(self, *a, **k):
+        self.brain.reservoir.step(np.zeros(self.brain.reservoir.n))  # uncounted, before eval starts
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(cd.Ledger, "pause", leaky)
+    labels, speakers, frames_of = _data()
+    with pytest.raises(ValueError, match="VOID: train reach"):
+        cd.run_task(
+            SEED,
+            "E_SCOPED",
+            1,
+            frames_of=frames_of,
+            labels=labels,
+            speakers=speakers,
+            dev=cs.dev_recordings(speakers)[:5],
+            max_recordings=4,
+        )
+
+
+@pytest.mark.parametrize(
+    ("attr", "value", "tag"),
+    [("_persist", False, "R-PERSIST"), ("_audio_enc", object(), "EAR-OFF")],
+)
+def test_planted_red_brain_header(attr, value, tag):
+    """2.1/2.2: no persistence or a loaded ear reds with its own tag; clean passes."""
+    import types
+
+    clean = types.SimpleNamespace(
+        _persist=True,
+        _audio_enc=None,
+        reservoir=types.SimpleNamespace(_kt=types.SimpleNamespace(threads=1)),
+    )
+    assert cd.brain_header(clean)["kt_threads"] == 1
+    setattr(clean, attr, value)
+    with pytest.raises(ValueError, match=tag):
+        cd.brain_header(clean)

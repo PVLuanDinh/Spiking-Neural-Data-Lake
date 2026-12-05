@@ -17,6 +17,7 @@ task in a NEW process by the caller; this function builds and closes one brain):
   6. eval is the LAST phase (ci1_eval.accuracy over the dev recordings); the ledger is checked for the task.
 """
 
+import os
 import random
 
 from snn_data_lake.instruments import ci1_arms, ci1_eval, ci1_stream
@@ -128,6 +129,27 @@ def _model_sha(model):
     return h.hexdigest()
 
 
+def brain_header(brain):
+    """CALIBRATION-EXPECTED 2.1/2.2 brain-side pins, asserted right after construction (R-PERSIST, EAR-OFF)."""
+    import threading
+
+    import torch
+
+    if brain._persist is not True:
+        raise ValueError("R-PERSIST: the CI1 brain is not persisting")
+    if brain._audio_enc is not None:
+        raise ValueError("EAR-OFF: the auditory encoder loaded on a CI1 brain")
+    return {
+        "persist": True,
+        "audio_enc": None,
+        "kt_threads": brain.reservoir._kt.threads,
+        "torch_threads": torch.get_num_threads(),
+        "python_threads": threading.active_count(),
+        "pythonhashseed": os.environ.get("PYTHONHASHSEED"),
+        "nord_home": os.environ.get("NORD_HOME"),
+    }
+
+
 def run_task(
     seed,
     arm,
@@ -164,7 +186,9 @@ def run_task(
         store = load_state(REPLAY_STATE, default=None) or []
     replay = [(("store", i), e["label"]) for i, e in enumerate(store)]
     train_labels = labels
-    if arm == "PERMUTED":  # case 2.9: labels permuted AMONG the task's recordings (membership unchanged); eval keeps truth
+    if (
+        arm == "PERMUTED"
+    ):  # case 2.9: labels permuted AMONG the task's recordings (membership unchanged); eval keeps truth
         import zlib
 
         import numpy as np
@@ -185,6 +209,7 @@ def run_task(
         **ci1_arms.brain_kwargs(arm, t, input_map=input_map, percept_source=feed, l_peak=l_peak),
     )
     try:
+        hdr = brain_header(brain)
         feed.brain = brain
         if reset_pool:  # ONLY inside the 0b 2b invariance record, never in a counted run
             brain.reservoir.reset_carriers()
@@ -201,7 +226,10 @@ def run_task(
             brain.tick()
             idle += 1
         brain.set_percept_origin("live")
-        p1, kt1 = brain.state()["reservoir_ticks"], brain.reservoir._kt.tick_index  # 2.11: train / eval split
+        p1, kt1 = (
+            brain.state()["reservoir_ticks"],
+            brain.reservoir._kt.tick_index,
+        )  # 2.11: train / eval split
         acc = ci1_eval.accuracy(
             brain,
             dev if dev is not None else ci1_stream.dev_recordings(speakers, labels),
@@ -219,21 +247,30 @@ def run_task(
         if arm == "R":
             from snn_data_lake.substrate.home import save_state
 
-            fed_live = [r for r, _lab, o in items if o == "live"]  # reviewer A #7: only what R trained on (v7 A4)
-            save_state(REPLAY_STATE, update_replay_store(store, fed_live, labels, seed, t, frames_of))
+            fed_live = [
+                r for r, _lab, o in items if o == "live"
+            ]  # reviewer A #7: only what R trained on (v7 A4)
+            save_state(
+                REPLAY_STATE, update_replay_store(store, fed_live, labels, seed, t, frames_of)
+            )
         p2, kt2 = brain.state()["reservoir_ticks"], brain.reservoir._kt.tick_index
         t_in = brain.reservoir.t_in
         reach = {
             "train": {"P": p1 - p0, "KT": kt1 - kt0},
             "eval": {"P": p2 - p1, "KT": kt2 - kt1},
         }  # CALIBRATION-EXPECTED 2.11: counted separately, NO merged equality
+        if reach["train"]["P"] <= 0:  # 2.11: P_feed > 0, else the train equality holds vacuously
+            raise ValueError("VOID: train reach count failed (P_feed == 0)")
         for phase, r in reach.items():
             r["ok"] = r["KT"] == t_in * r["P"]
             if not r["ok"]:  # J5: a failed reach VOIDs the seed's arm; never recorded as counted
-                raise ValueError(f"VOID: {phase} reach count failed (dKT {r['KT']} != T_in {t_in} x dP {r['P']})")
+                raise ValueError(
+                    f"VOID: {phase} reach count failed (dKT {r['KT']} != T_in {t_in} x dP {r['P']})"
+                )
         dp, dkt = p2 - p0, kt2 - kt0
         return {
             "reach": {"P": dp, "KT": dkt, "ok": True, **reach},
+            "header": hdr,
             "model_sha256": _model_sha(model),
             "accuracy": acc,
             "n_units": 0 if model is None or model.W is None else int(model.W.shape[0]),
