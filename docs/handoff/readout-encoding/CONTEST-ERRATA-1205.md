@@ -76,4 +76,10 @@ lines only, apart from one docstring line), and the ten contest seed files keep 
   file's sha256 (LF) 8bf2493a420f012ca953f57500b0a39c1c79a35b936de150e2ff30d4b0fb4a84. The result note says so.
 - This supersedes the runner pin bdc142a2... above. The read takes the last pin line.
 
+- Dated before the run (2026-12-05, reviewer C, low): the report cells' t interval uses 23 degrees of freedom as
+  built, even if crashed seeds shrink the sample; it should use n - 1. The pinned runner is not edited mid-run. If any
+  seed crashes, the result note reports each interval both ways (23 and n - 1 degrees of freedom); if none crashes the
+  point is moot.
+- The read runs only after every seed process has exited; a seed still running would be counted as crashed.
+
 T4-RUNNER-PIN: d6db51361649e4233e7e55747d44ff748f98d2a8a54b42ee5036d7bc0e07c253
