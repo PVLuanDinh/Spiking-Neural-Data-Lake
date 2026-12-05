@@ -876,6 +876,133 @@ def pool_cell(seed, arm, name, inputs=None, ys=None, *, m=POOL_M, planted_harm=F
     }
 
 
+POOL_MARGIN, POOL_ALPHA, POOL_POWER, POOL_CAP = 0.10, 0.025, 0.8, 106  # plan r2 sections 4-5
+WAKE_PERCEPTS = 4800  # plan r2 section 5 (d): wake runs at 4,800 percepts from the start
+
+
+def wake_stream(seed, n=WAKE_PERCEPTS):
+    """D3 E1's wake stream (copied by name from e1_run.wake_percepts / stream("wake")): the brain's
+    default wake percepts recorded from a throwaway brain (never replayed into its own pool),
+    targets = the first 4 principal components fitted on the training half. Returns (percepts,
+    targets, note); fewer than n percepts within the tick cap is WAKE_SHORT (no targets)."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    cap = 6000 * n // E1_TICKS  # E1's brain-tick cap, scaled with the length
+    with home.throwaway_home():
+        b = make_brain(seed=seed, persist=False)
+        got, orig = [], b.reservoir.percept
+
+        def percept(x, _o=orig):
+            got.append(np.array(x, dtype=np.float64))
+            return _o(x)
+
+        b.reservoir.percept = percept
+        ticks = 0
+        try:
+            while len(got) < n and ticks < cap:
+                b.clock.phase = 0.25
+                b.tick()
+                ticks += 1
+        finally:
+            b.close()
+    if len(got) < n:
+        return None, None, {"WAKE_SHORT": True, "percepts": len(got), "brain_ticks": ticks}
+    xs = np.array(got[:n])
+    half = n // 2
+    mu = xs[:half].mean(0)
+    _, _, vt = np.linalg.svd(xs[:half] - mu, full_matrices=False)
+    return xs, (xs - mu) @ vt[:E1_CH].T, {"brain_ticks": ticks}
+
+
+def _t_bound(diffs, alpha, upper):
+    from scipy import stats
+
+    d = np.asarray(diffs, dtype=float)
+    se = float(d.std(ddof=1)) / np.sqrt(len(d)) if len(d) > 1 else float("inf")
+    q = float(stats.t.ppf(1 - alpha, len(d) - 1)) if len(d) > 1 else float("inf")
+    return float(d.mean()) + (q * se if upper else -q * se)
+
+
+def pool_harm_label(cells, stream, *, sized):
+    """Plan r2 section 4, H on one stream over paired seeds: d = JOIN's MC-born - BASE's MC.
+    HARM: the rate guard breaks on any seed (JOIN rate outside x0.5..x2 of BASE's, or silent units up
+    > 10 points), or the one-sided 97.5% upper bound of d lies below 0 (the D3 form C and D signed).
+    NO-HARM: the lower bound
+    lies above -margin. Otherwise "NO-HARM NOT SHOWN (powered)" if the stream was sized, else
+    INCONCLUSIVE. (A fixed-sample read: no sequential look, so no futility stop exists here.)"""
+    by = {}
+    for c in cells:
+        if c["stream"] == stream and not c.get("planted_harm") and c["arm"] in ("BASE", "JOIN"):
+            by.setdefault(c["seed"], {})[c["arm"]] = c
+    pairs = [v for v in by.values() if set(v) == {"BASE", "JOIN"}]
+    if len(pairs) < 2:
+        raise ValueError(f"REFUSED: {stream} has {len(pairs)} paired seeds")
+    for v in pairs:
+        base, join = v["BASE"], v["JOIN"]
+        if not 0.5 * base["rate"] <= join["rate"] <= 2.0 * base["rate"]:
+            return "HARM"
+        if join["silent"] - base["silent"] > 0.10:
+            return "HARM"
+    d = [v["JOIN"]["mc_born"] - v["BASE"]["mc"] for v in pairs]
+    if _t_bound(d, POOL_ALPHA, upper=True) < 0:
+        return "HARM"
+    if _t_bound(d, POOL_ALPHA, upper=False) > -POOL_MARGIN:
+        return "NO-HARM"
+    return "NO-HARM NOT SHOWN (powered)" if sized else "INCONCLUSIVE"
+
+
+def pool_c1_reading(diffs, *, margin=POOL_MARGIN, alpha=POOL_ALPHA):
+    """Plan r2 C1 (JOIN vs ISOLATED on MC), whose n is set by H's sizing: its minimum detectable
+    effect at the final n, (t_(1-alpha) + t_power) * sd / sqrt(n), is printed and compared with the
+    margin. Two-sided t at alpha per side: DIFFERENT when the CI excludes 0; otherwise a powered
+    NULL only when the detectable effect is at most the margin, else INCONCLUSIVE."""
+    from scipy import stats
+
+    d = np.asarray(diffs, dtype=float)
+    n = len(d)
+    if n < 2:
+        raise ValueError(f"REFUSED: C1 has {n} paired seeds")
+    sd = float(d.std(ddof=1))
+    mde = float((stats.t.ppf(1 - alpha, n - 1) + stats.t.ppf(POOL_POWER, n - 1)) * sd / np.sqrt(n))
+    lo, hi = _t_bound(d, alpha, upper=False), _t_bound(d, alpha, upper=True)
+    if lo > 0 or hi < 0:
+        label = "DIFFERENT"
+    else:
+        label = "NULL (powered)" if mde <= margin else "INCONCLUSIVE"
+    return {"mean": float(d.mean()), "lo": lo, "hi": hi, "mde": mde, "label": label}
+
+
+def pool_sizing(sd_by_stream, *, margin=POOL_MARGIN, alpha=POOL_ALPHA, cap=POOL_CAP):
+    """Plan r2 section 5 (c, d): per stream, the paired non-inferiority n at one-sided alpha with the
+    pilot SD of H's difference (true difference 0), per-stream power 0.8^(1/S) over the S sized
+    streams (joint power 0.8), t-corrected by iteration. A stream whose n exceeds the cap is
+    REPORT_ONLY and leaves S; repeated until stable. Returns {stream: n or "REPORT_ONLY"} and is
+    INCONCLUSIVE by design when no stream is sized."""
+    from scipy import stats
+
+    sized = dict(sd_by_stream)
+    while True:
+        power = POOL_POWER ** (1 / max(len(sized), 1))
+        need = {}
+        for name, sd in sized.items():
+            n = 2
+            for _ in range(100):
+                z = stats.t.ppf(1 - alpha, n - 1) + stats.t.ppf(power, n - 1)
+                nxt = max(2, int(np.ceil((z * sd / margin) ** 2)))
+                if nxt == n:
+                    break
+                n = nxt
+            need[name] = n
+        over = [k for k, n in need.items() if n > cap]
+        if not over:
+            break
+        for k in over:
+            sized.pop(k)
+    out = {k: ("REPORT_ONLY" if k not in sized else need[k]) for k in sd_by_stream}
+    return out, ("INCONCLUSIVE" if not sized else None)
+
+
 def main():
     """Constructed rule red/control only; no trained arm or deciding seed."""
     fed = [9] * 8

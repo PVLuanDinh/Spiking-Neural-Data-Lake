@@ -1,6 +1,7 @@
 # Join contrast rung 5a: pool level, on continuous streams. Plan r2 (2026-12-05)
 
-Status: r1 (3dd0e2c) CONFIRMED by reviewers C and D with changes (a)-(g), relayed 16:45Z; r2 folds them. Nothing runs
+Status: r1 (3dd0e2c) CONFIRMED by reviewers C and D with changes (a)-(g), relayed 16:45Z; r2 folds them. r2 (5c49efb)
+CONFIRMED by C and D (16:51Z) with two text fixes, folded below (HARM bound in the D3 form; how C1 is judged powered). Nothing runs
 until the fresh dev seeds are claimed on the board through the coordinator; the D3 thread reads the plan. UNCERTIFIED.
 
 Source: the C+D decision of 2026-12-05 11:33Z, item 5a (JOIN-CONTRAST-PREREG-DRAFT-1205.md). That decision bars the
@@ -63,7 +64,9 @@ Measures per (stream, seed, arm):
 ## 4. Contrasts and labels (paired by seed)
 
 - **H (harm gate, primary): JOIN's MC-born vs BASE's MC**, per stream, at margin **0.10** (it stands).
-  - **HARM** only on a futility stop, or when the one-sided 97.5% upper bound of (JOIN-born - BASE + 0.10) is below 0.
+  - **HARM** only on a futility stop, or when the one-sided 97.5% upper bound of the difference (JOIN-born - BASE)
+    itself is below 0. This is the D3 form C and D signed (fix 1, 16:51Z); r2's earlier "+ 0.10" form is withdrawn.
+    The read is fixed-sample, so no futility stop arises.
   - **NO-HARM** when the one-sided 97.5% lower bound of (JOIN-born - BASE) is above -0.10.
   - Otherwise **"NO-HARM NOT SHOWN (powered)"** when the stream was sized, and INCONCLUSIVE when it was not (b).
   - A rate guard rides with H: JOIN's mean rate within x0.5..x2 of BASE's, and silent units up by no more than 10
@@ -75,8 +78,14 @@ Measures per (stream, seed, arm):
   capacity vs birth".
 - **HARM on any stream:** the join as designed degrades the pool. The live join stays unwired and the join law goes
   back to the debate. No outcome here licenses the live join as a benefit.
+- **How C1 is judged powered (fix 2, 16:51Z).** Sizing is on H only. So at the final n, C1's minimum detectable
+  effect, (t_0.975 + t_0.8) x sd / sqrt(n), is printed and compared with 0.10. C1 reads DIFFERENT when its two-sided
+  95% CI excludes 0. Otherwise it reads a powered NULL only when that detectable effect is at most 0.10, and
+  INCONCLUSIVE when it is larger (`feed_readout.pool_c1_reading`).
 - **P8:** a powered null on C1 writes a NULL-RECORD with axis m and owes the m = 320 retest. An unpowered read is
   INCONCLUSIVE.
+- **For the result text (D):** ISOLATED's born units equal BASE's bit for bit (a red, section 6). So the harm gate is
+  JOIN's born units against BASE alone.
 
 ## 5. Seeds and sizing
 
@@ -146,6 +155,8 @@ each arm's own encoder), `pool_raster`, `pool_cell` (MC, MC-born, rate, silent, 
 (copied by name from PR 34 e1_run.py at 57448fdd, file sha256 2674cd2f...ce02850). Reds in
 tests/test_join_pool_contrast.py on fixture brain seed 0: m = 0 equals BASE bit for bit; ISOLATED's born units equal
 BASE's; JOIN reaches born units; BORN_LARGE shares only the encoder prefix; the planted harm changes the born units;
-an unknown arm refuses. The wake stream's recorder (E1's `wake_percepts` at 4,800 percepts) is not yet wired, and the
-H/C1-C3 reading and sizing step are not built. Code check on fixture seed 0, multi stream: these are not data and
+an unknown arm refuses. Also built: `wake_stream` (E1's wake recorder at 4,800 percepts, copied by name),
+`pool_harm_label` (H with the D3-form bound and the rate guard), `pool_c1_reading` (C1 with its detectable effect)
+and `pool_sizing` (per-stream n at 0.025, joint power 0.8, REPORT_ONLY above the cap of 106, INCONCLUSIVE when no
+stream fits), each red-tested on constructed rows. Code check on fixture seed 0, multi stream: these are not data and
 decide nothing.

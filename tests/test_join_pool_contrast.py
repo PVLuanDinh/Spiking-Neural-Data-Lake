@@ -39,3 +39,63 @@ def test_the_planted_harm_changes_the_born_units_and_an_unknown_arm_refuses():
     assert not np.array_equal(_raster("JOIN", planted_harm=True)[1], _raster("JOIN")[1])
     with pytest.raises(ValueError, match="REFUSED"):
         fr.pool_arm(0, "FEED")
+
+
+def _cells(stream, d, rate=0.4, silent=0.4, n=8, noise=0.01):
+    rng = np.random.default_rng(1)
+    out = []
+    for s, x in enumerate(d + noise * rng.standard_normal(n)):
+        out.append(
+            {
+                "seed": s,
+                "arm": "BASE",
+                "stream": stream,
+                "mc": 1.0,
+                "mc_born": 1.0,
+                "rate": 0.4,
+                "silent": 0.4,
+            }
+        )
+        out.append(
+            {
+                "seed": s,
+                "arm": "JOIN",
+                "stream": stream,
+                "mc": 1.0,
+                "mc_born": 1.0 + x,
+                "rate": rate,
+                "silent": silent,
+            }
+        )
+    return out
+
+
+def test_the_harm_labels_follow_the_signed_bounds_and_the_rate_guard():
+    assert fr.pool_harm_label(_cells("multi", 0.0), "multi", sized=True) == "NO-HARM"
+    assert fr.pool_harm_label(_cells("multi", -0.3), "multi", sized=True) == "HARM"
+    # D3 form: a significant loss inside the margin is still HARM
+    assert fr.pool_harm_label(_cells("multi", -0.05), "multi", sized=True) == "HARM"
+    wide = _cells("multi", -0.05, noise=0.2)
+    assert fr.pool_harm_label(wide, "multi", sized=True) == "NO-HARM NOT SHOWN (powered)"
+    assert fr.pool_harm_label(wide, "multi", sized=False) == "INCONCLUSIVE"
+    assert fr.pool_harm_label(_cells("multi", 0.0, rate=0.1), "multi", sized=True) == "HARM"
+    assert fr.pool_harm_label(_cells("multi", 0.0, silent=0.6), "multi", sized=True) == "HARM"
+    with pytest.raises(ValueError, match="REFUSED"):
+        fr.pool_harm_label(_cells("multi", 0.0, n=1), "multi", sized=True)
+
+
+def test_sizing_drops_an_unsizable_stream_to_report_only_and_reads_inconclusive_when_none_fit():
+    need, verdict = fr.pool_sizing({"rank1": 0.05, "multi": 0.08, "wake": 2.0})
+    assert need["wake"] == "REPORT_ONLY" and verdict is None
+    assert 2 <= need["rank1"] <= need["multi"] <= fr.POOL_CAP
+    need, verdict = fr.pool_sizing({"wake": 2.0})
+    assert need == {"wake": "REPORT_ONLY"} and verdict == "INCONCLUSIVE"
+
+
+def test_c1_prints_its_detectable_effect_and_reads_a_null_only_when_powered():
+    rng = np.random.default_rng(2)
+    assert fr.pool_c1_reading(0.2 + 0.01 * rng.standard_normal(8))["label"] == "DIFFERENT"
+    tight = fr.pool_c1_reading(0.01 * rng.standard_normal(40))
+    assert tight["label"] == "NULL (powered)" and tight["mde"] <= fr.POOL_MARGIN
+    loose = fr.pool_c1_reading(0.3 * rng.standard_normal(6))
+    assert loose["mde"] > fr.POOL_MARGIN and loose["label"] in ("INCONCLUSIVE", "DIFFERENT")
