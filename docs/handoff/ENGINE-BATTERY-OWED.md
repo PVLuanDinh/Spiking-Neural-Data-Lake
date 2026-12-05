@@ -22,7 +22,7 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 
 | PR | part | branch @ head | base / real stacking | owed beyond section 1 | source log |
 |---|---|---|---|---|---|
-| 14 | CI-IN: raw-frame input on CI1, encoder input map, lossless percept codec | claude/project-thread-gseyoc @4d58f68c | main, +102/-5 at a38720e3 | carries the native_ratchet retirement (e16e6fbe) the landing branch needs; see 2e | specs/022-unified-brain-arc/evidence/ci1-prereg/BATTERY-OWED.md @4d58f68c |
+| 14 | CI-IN: raw-frame input on CI1, encoder input map, lossless percept codec | claude/project-thread-gseyoc @bf942ef9 | main, +102/-5 at a38720e3 | carries the native_ratchet retirement (e16e6fbe) the landing branch needs; see 2e | specs/022-unified-brain-arc/evidence/ci1-prereg/BATTERY-OWED.md @4d58f68c |
 | 16 | CI0 (engine step 5): task-scoped transition buffer for the grower | claude/project-thread-j9m62x @46b9d5b4 | shares PR 14's first 49 commits; +52/-5 | -- | (ask thread) |
 | 17 | Reservoir input widening: pool size, input width, fan-in as parameters | claude/project-thread-gbg03i @7fa6e890 (relayed part head 9df8384d) | shares PR 14's first 30; +37/-5 | battery_mapped.sh on the composed head; ruff, selfchecks, pytest -n 8 already done | specs/022-unified-brain-arc/evidence/riw/BATTERY-OWED-RIW.md (PR 17) |
 | 18 | Engine landing branch (main + compose + GAP4 + fixes F18-F28) | claude/project-thread-1sesx2 @062796df | main, +108/-0 at c4e693c0 | native_ratchet red until composed with PR 14; p5b red (cause not yet read); see 2f | docs/handoff/BATTERY-OWED-steps-6-8.md @062796df |
@@ -84,6 +84,7 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | LT2 | 5a003c2e, ba9c6afa, 38a63c98 (cloud), f14b1311 | preseed 2.6 rows; LT2 on real 741_001 |
 | calibration script enforcement; Phase 1 sha12 pin | 6ce81389; a38720e3 | dry run + Phase 1 with CI1_HEAD, CI1_PYD_SHA12=97ad839a5cd0 |
 | 2.15 / 2.18 / 2.20, real-data invariance, full calibration 741_001..004 | -- | lock turn; calibration LAST |
+| Step 6 claim analysis ci1_claim.py | bd572869 | selftest, ruff, reviewer acks on the futility proposal, design run on calibration sd_g, sha12 pinned in the A-section before seed 1 |
 | AGN 640 harness + prereg r4 addendum + sim640 | 4d58f68c | ruff, range, ceiling, timing probe (lock turn), reviewer acks, freeze |
 
 ### 2f. Landing-branch parts (PR 18, steps 6-8 thread), relayed 2026-12-05
@@ -134,6 +135,11 @@ brain.reservoir, F32); PR 22/20 vs PR 26 (both touch the journal/learner_events 
 
 ## 4. Engine-plan parts no open PR builds (for assignment; whether a thread is already on it is the coordinator's call)
 
+**Assignments relayed 2026-12-05 08:30Z:** 1 step 6 claim arm -> CI1 thread (PR 14, built bd572869); 2 one-grower T4
+(in progress) and T6-T13 -> G3 thread (PR 23); 4 F32 / posed-door pools -> steps 6-8 thread; 5 G6 (c)/(e) -> G6
+thread; 6 R2 T103 + 16 T101-T107 -> offered to the G5 cloud thread; 14 CI2 -> CI1 thread; the rest (3, 7-13, 15)
+offered to the journal piece 2 cloud thread, pick pending.
+
 From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks:
 
 1. **Step 6, CI1 claim arm** (E_SCOPED vs replay R): code only after CI1 v6 freezes (D-239); needs CI0's keys (PR 16).
@@ -156,5 +162,6 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     FR-037..040): OPEN per CLAUDE.md's combined-plan handoff.
 
 ## 5. Change log
+- 2026-12-05 08:45Z: CI1 step 6 claim line (bd572869); section 4 assignments.
 - 2026-12-05 08:40Z: added CI1/AGN (PR 14), landing (PR 18), G3/one-grower (PR 23) logs; heads updated.
 - 2026-12-05 08:30Z: created from 11 open draft PRs + 3 relayed thread logs (widening, journal reader, G5).
