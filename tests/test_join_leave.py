@@ -269,3 +269,31 @@ def test_inherited_encoder_row_is_the_units_own_weights_padded_and_norm_matched(
     )
     with pytest.raises(ValueError, match="REFUSED"):
         inherited_encoder_row(GrownUnit(8, (0.0,) * 52, 1.0, 12, 1, (0.0,)), pool)
+
+
+def test_a_join_commits_only_if_the_copy_holds(tmp_path):
+    """r3 point 3: the join is applied first on a copy; only a copy that holds (the solved predicate
+    and the retention bound, here a callable) journals the row and joins the live pool."""
+    from snn_data_lake.growth.feed_readout import join_in_transaction
+
+    ledger, batch = _admitted(tmp_path)
+    pool, w = _born(), _feed(rp.N, batch)
+    before = pool.params_fingerprint()
+    seen = []
+
+    def refuse(copy_):
+        seen.append(copy_.n)
+        return False
+
+    out = join_in_transaction(pool, w, batch, 41, _row(pool), ledger, pool_tag="t", holds=refuse)
+    assert out is None and seen == [rp.N + 1]  # the copy had joined
+    assert pool.n == rp.N and pool.params_fingerprint() == before
+    assert not [r for r in ledger.events() if r["kind"] == "join"]
+    grown, rest, record = join_in_transaction(
+        pool, w, batch, 41, _row(pool), ledger, pool_tag="t", holds=lambda c: c.n == rp.N + 1
+    )
+    twin = _born()
+    twin.join(1, 41, _row(twin))
+    assert pool.n == rp.N + 1 and pool.params_fingerprint() == twin.params_fingerprint()
+    assert [r["unit_id"] for r in ledger.events() if r["kind"] == "join"] == [41]
+    assert [u.unit_id for u in rest] == [40, 42] and record["unit_id"] == 41

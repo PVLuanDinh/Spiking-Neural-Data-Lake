@@ -185,6 +185,26 @@ def join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag
     return grown, rest, applied
 
 
+def join_in_transaction(pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag, holds):
+    """T117a r3 point 3: the join is applied first on a copy of `pool` (copy.deepcopy; never
+    flushed, never journaled) and commits only if `holds(copy)` is true (the caller's solved
+    predicate and retention bound, read on the copy with the new unit at readout weight 0 by name).
+    On commit the live join is `join_fed_unit` itself: the same draw (join_seed = unit_id at the same
+    N), journaled write-ahead, then applied. Returns join_fed_unit's result, or None when the copy
+    does not hold (nothing written, `pool` untouched). The refusals are join_fed_unit's, checked
+    first so a refused join never reaches `holds`."""
+    import copy
+
+    if not ledger.known_unit(unit_id):
+        raise ValueError(f"REFUSED: unit {unit_id!r} has no birth row; a join follows admission")
+    _, fed, j = _feed_column(pool, w_feed, units, unit_id)
+    trial = copy.deepcopy(pool)
+    trial.apply_join(trial.draw_join(fed[j].sign, unit_id, encoder_row))
+    if not holds(trial):
+        return None
+    return join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, pool_tag=pool_tag)
+
+
 def leave_joined_unit(pool, unit_id, ledger, *, pool_tag):
     """T117a r3 point 2: joined unit `unit_id` leaves `pool` (KernelLsmPool.plan_leave/apply_leave: a
     reversible mask, N never shrinks). The leave row is checked by a dry apply, journaled write-ahead
