@@ -1003,6 +1003,25 @@ def pool_sizing(sd_by_stream, *, margin=POOL_MARGIN, alpha=POOL_ALPHA, cap=POOL_
     return out, ("INCONCLUSIVE" if not sized else None)
 
 
+def pool_seed_cells(seed, *, m=POOL_M):
+    """Every rung 5a cell of one seed: rank1, multi and wake (4,800 percepts) x BASE, JOIN, ISOLATED,
+    BORN_LARGE, plus the planted-harm JOIN (red (e)). A WAKE_SHORT seed returns its note in place of
+    the wake cells. Runs only on seeds the caller took from the board."""
+    cells = []
+    for name in ("rank1", "multi"):
+        for arm in POOL_ARMS:
+            cells.append(pool_cell(seed, arm, name, m=m))
+        cells.append(pool_cell(seed, "JOIN", name, m=m, planted_harm=True))
+    xs, ys, note = wake_stream(seed)
+    if xs is None:
+        cells.append({"seed": seed, "stream": "wake", **note})
+        return cells
+    for arm in POOL_ARMS:
+        cells.append({**pool_cell(seed, arm, "wake", list(xs), ys, m=m), **note})
+    cells.append({**pool_cell(seed, "JOIN", "wake", list(xs), ys, m=m, planted_harm=True), **note})
+    return cells
+
+
 def main():
     """Constructed rule red/control only; no trained arm or deciding seed."""
     fed = [9] * 8
