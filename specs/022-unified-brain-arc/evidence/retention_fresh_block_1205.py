@@ -145,6 +145,7 @@ def run(seed, cell, *, epochs=gc.EPOCHS):
         "cell": cell,
         "epochs_per_attempt": epochs,
         "stack": learner.stack is not None,
+        "placement": "PROVISIONAL fixture map positions (site 0.5/14, 1.5/4; fixture density), no consumer",
     }
     with tempfile.TemporaryDirectory() as home:
         ledger = gl.Ledger(Path(home) / "l.bin", gl.BudgetValues(first=tp.FIRST_BUDGET, beta=None))

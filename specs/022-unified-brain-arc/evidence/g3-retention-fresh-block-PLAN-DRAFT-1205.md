@@ -177,11 +177,14 @@ The driver is `retention_fresh_block_1205.py` (record section 30).
 
 (f) Dated 2026-12-05 17:57Z (A+B on fc173e80; written before the block is read).
 
-**Unread-seed rule (A).** A seed is READABLE in a held cell when that cell's learner solved the held
-problem on it (otherwise the row says "unread"). A candidate cell needs at least 6 readable seeds of the
-8, or the cell is unread. The retention line means zero retention-refused trials on EVERY readable seed
-(and no held item wrong at an epoch-end read inside a trial on any of them). The learning line is paired
-only on seeds readable in the cell AND run in C0, and the result states that count.
+**Unread-seed rule (A and B merged, relay 17:58Z; the stricter reading for the never-forget line).** A
+seed is READABLE in a held cell when that cell's learner solved the held problem on it (otherwise the
+row says "unread"). An unread seed in an adoption cell or in C1 is a MISSING seed and is never replaced
+from the reserve. The retention line ("zero retention-refused trials on all 8 seeds, and no held item
+wrong at an epoch-end read inside a trial") is read only when all 8 seeds are read in the cell; otherwise
+the retention half is UNREAD for that cell, and an unread half adopts nothing. The learning line is
+paired only on seeds readable in the cell AND run in C0, the result states that count, and it needs at
+least 6 such seeds or the learning half is unread.
 
 **The masked word, named (B).** One of c1d's own word lines sits inside the mask of (a) and L: the word
 is **cog** (slot R1, a distractor), on input line 8. The mask of (a) is lines 0 to 9, the same on every

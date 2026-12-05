@@ -1094,8 +1094,10 @@ mechanism; it is one fixture seed at 3 epochs, not a reading.
 
 ## 31. Additions before the block is read (A and B confirmed fc173e80 and the four choices; relay 17:57Z)
 
-Written into the plan's section 8a (f): the unread-seed rule (at least 6 readable seeds per candidate
-cell; retention on every readable seed; learning paired on seeds readable in both, count stated); the
+Written into the plan's section 8a (f): the unread-seed rule as merged at 17:58Z (the retention half is
+read only when all 8 seeds are read in the cell, else UNREAD; an unread seed is missing and never replaced
+from the reserve; the learning half is paired on seeds readable in both the cell and C0, count stated, at
+least 6 or unread); every row carries the PROVISIONAL mark of its fixture placement (B); the
 masked word is **cog** (R1 distractor, line 8; the mask of (a) is lines 0 to 9 on every seed; the four
 deciding words awl, bat, bee, bun are open in (a) and L); the report-only cell C0s (c1d alone with the
 own-lines switch on) added to the driver, last in the order. Cap 36 and the adoption order are unchanged.
