@@ -223,6 +223,9 @@ def check_wiring(units, labels, birth_records, kept, um_per_step):
 
     # an ASSUMED density (or the provisional percept fixture) never counts as measured (A+B 2026-12-05 23:20Z,
     # g4-partb/RECORD-partb-closing-1205.md): refused even if someone adds it to the measured set
+    # keyed on the exact `placement_source` tag (set membership of the two adopted strings), never a word match, so
+    # a measured source is never refused for its wording. ACCEPTED limit (A+B 23:25Z): a future assumed source under
+    # a NEW string is caught by the pinned-empty measured set (red 1) and the two-reviewer rule, not by this check.
     assumed = frozenset({DENSITY_ASSUMED_SOURCE, PLACEMENT_SOURCE})
     if assumed & MEASURED_PLACEMENT_SOURCES:
         raise ValueError(

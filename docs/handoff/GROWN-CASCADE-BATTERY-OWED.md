@@ -107,3 +107,6 @@ PR 45 once PR 23 carries PR 36:
   `test_check_wiring_refuses_links_on_assumed_density_positions_even_if_the_set_is_widened` (refused on either source,
   and refused even when the measured set is widened to take it, before any write). `check_wiring` refuses those
   sources in code as well, not only in the test. The MEASURED-set rule is in g4-partb/RECORD-partb-closing-1205.md (PR 23).
+- CONFIRMED by A + B at e8b117c7 (23:25Z); density adoption conditions closed. Record notes: the refusal keys on the
+  exact `placement_source` tag, never a word match; ACCEPTED limit: a future assumed source under a new string is
+  caught by red 1 (measured set pinned empty) and the review rule, not by the in-code check.
