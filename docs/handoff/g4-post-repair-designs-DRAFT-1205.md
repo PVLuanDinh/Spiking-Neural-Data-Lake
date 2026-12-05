@@ -93,3 +93,54 @@ lucky large D cannot set S. Each D's rate is reported with its 95 % Wilson inter
 2. SWR and O2 (with its SEG arm, which uses S) next, on separate seed blocks.
 3. The loop-produced read on the reserve 10950-10997, only for a candidate that passed, and only after its own bar is
    confirmed.
+
+## D. DECIDED by A and B (three rounds, sides swapped in round 2; relayed 2026-12-05 18:30Z) -- folded, pre-data
+
+Losing positions recorded: an absolute 14-of-16 chain as the grid rule (A); top S only below 9 (B); top 3 as a
+mechanism read only (A). Where this section differs from A-C, it wins. No seed until G2's repair.
+
+**Order (C): confirmed, grid first.** If S comes out below 8, SWR and O2 wait for G3's batch-size ruling. That
+question goes to G3 with per-size losses and intervals, not a bare number.
+
+### B (segment grid), as decided
+
+- **Precondition:** P0 solves >= 14 of 16 on stack ON at D = 0. Otherwise the grid is REFUSED as an instrument
+  fault and no S is read.
+- **Rule:** S = the largest D where that D and every smaller D lose AT MOST ONE of the seeds P0 solves (paired seeds,
+  nested decoys). This still reads low: a true 5 % loss rate loses two or more of 16 about 19 % of the time, which is
+  acceptable for a floor. The decoys are random units, so S is a floor for a RANDOM crowd.
+- **Pins:** stack ON sets S; stack OFF is reported only. A pass above a fail is reported and changes nothing. No extra
+  seeds. Epochs to solve are reported per D, so "slow at 400" can be told apart from "broken".
+
+### A (SWR), as decided
+
+- **Order pinned (A, high): RE-SCORED.** After each accepted unit is taught on the running copy, every remaining
+  candidate is re-scored by the incumbent's Eq. 6 score against the COPY's current residual, and the next unit is the
+  top of that new ranking (ties to the lower unit_id). The scored-once fixed order is NOT this design.
+  - Why: from the exposed blocks, both witnesses sat in the incumbent's top nine on 15 of 40 seeds at D = 26 and on
+    0 of 40 at D = 52 and 0 of 40 at D = 104 (O1-contest INC 4/16, 0/16, 0/16; PL-contest INC 8/16, 0/16, 0/16;
+    selection RS 3/8, 0/8, 0/8). At least one witness sat in the top nine on 40/40, 36/40 and 12/40. PL's c1d solves
+    kept one witness on 38 of 40, so PL's result does not support a fixed-order SWR, and a fixed order would rarely
+    reach the second witness at D >= 52. Re-scoring lets the partner rise once the first witness's drive is in the
+    copy's read; whether it does is what the contest measures.
+- **Comparators** (added to INC, P0 and SWR-SHAM):
+  - **top S**: the incumbent's pick with batch size S, defined for every S (S = 0 is P0; at S = 9 it is INC, and the
+    two tests are one).
+  - **top 3**: the incumbent's top 3, with no copy. The value 3 is pinned now from PL's c1d stops and never tuned.
+- **Adoption:** SWR must beat INC, top S and top 3, each on its own exact one-sided paired test at 0.05. All three are
+  required, with no multiplicity correction; the sizing line states that the cost is power. A tie goes to the cheaper
+  cell and reads NO ROOM. "SWR is not adopted" whenever it does not beat top 3, including when fewer than 5 pairs
+  differ.
+  - "9 is too many" is a separate finding, stated only if top 3 itself beats INC (top 9) on the same paired test at
+    0.05. Otherwise the record says only that SWR was not shown better than a constant.
+  - "Top S stands" is a reading, not an automatic change. Moving the batch from 9 to S or 3 is its own dated row
+    under G3's batch-size ruling.
+- **When SWR does not beat INC:**
+  - NO ROOM: the incumbent already makes 14 at every informative D.
+  - INCONCLUSIVE: fewer than 5 seed pairs differ.
+  - FAIL otherwise, with a NULL-RECORD naming its scale.
+- **Reported per seed:** the stop index (2 of the 39 "reads right" stops in PL solved validation, then missed the
+  future read). Stop-when-right never fired on S0C1, so its safety there is untested. The S0C1 gate as drafted
+  stands.
+- **Kept as drafted:** P0 as the control that cannot be beaten, SWR-SHAM, no pairs, no 5 % stop, never re-run, a pass
+  is a candidate only.
