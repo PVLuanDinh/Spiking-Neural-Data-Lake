@@ -75,4 +75,6 @@ No battery was run. Owed to the final battery:
   refused by the engine's exam-copy guard (prereg red 13's dated row). Owed: `tests/test_g10_engine_binder.py` (7).
 - Base reds on this stack NOT from PR 44 (from PR 23's one-grower T5 commits via PR 40; passed to the G3 thread):
   `tests/test_import_direction.py` allowlist (growth.grower -> instruments.sleep_mask_apply); gradient_claim_gate
-  UNDETERMINABLE 2.
+  UNDETERMINABLE 2 (cleared at PR 40 f3bb90c, merged here).
+- (2026-12-05, gradient_claim_gate) The 2 governed UNDETERMINABLE rows were this module's own (`CarriedLakeEngine.make_learner`, `learner_digest`, both from 9190f871): declared NOT_A_RULE; `--assert` green.
+- (2026-12-05, reviewers C+D finding, PR 33 RESULT-1205.md) Instrument limit (P8): the taught binding (TaughtPose -> pose_taught -> the posed reader) reads through `cells._learner(labels, PD_H=256)` fed `pool_features` at T_in=1, i.e. BINARY features (measured: values {0, 1}, 30-62 of 256 active), so its rank code is mostly index-broken ties. Any G10 number on the taught binding carries this limit line until the readout-encoding row ("Redesign how posed problems read the reservoir") decides. The TeachArm fixture and generation_twin's ArmLearner read text features through the canonical incumbent, not the reservoir.

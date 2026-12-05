@@ -74,6 +74,17 @@ GRADIENT_CLAIM = {
 }
 
 #: Engine stages a generation would use that are not built (or not landed) on this base.
+GRADIENT_CLAIM = {
+    "CarriedLakeEngine.make_learner": (
+        "NOT_A_RULE",
+        "boots the brain on the arm's throwaway home (run_stream's make_learner hook); learns nothing itself",
+    ),
+    "learner_digest": (
+        "NOT_A_RULE",
+        "a sha256 of the learner's R2 snapshot (key-sorted JSON); reads state, changes no weight",
+    ),
+}
+
 NOT_ON_PATH = {
     "grown_segment_carry": "G3 ArmLearner refused on the brain's learner; needs a posed actor or one-grower T6",
     "reservoir_feed": "no grown unit drives Brain.reservoir (posed units feed the posed 256 pool)",
