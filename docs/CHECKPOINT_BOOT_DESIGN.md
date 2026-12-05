@@ -269,3 +269,10 @@ a plain every-16th audit without the first-use audit (Q2).
   `_nights % 8 == 0`, whose `_prune_state_history` keeps only the last record per name (A). So between
   prunes up to 8 copies of the studied domains accumulate (about 8 x 6 MB at today's sizes), and a
   refused or skipped consolidation night lets them accumulate further.
+  **Provenance (reviewer B's check):** the prune is pre-existing behaviour on main, introduced by
+  0abf1583 (2026-08-05, "_T_STATE prune"); the every-8th-night cadence is on main too (oldest
+  surviving commit 62a7cdf3, 2026-09-29, which moved the engine modules). The stack (PRs 20, 22, 42)
+  does not add or widen any drop: piece 2's M1 turned `_prune_state_history` into a generator over two
+  walks of one snapshot with the same rule (the last record per name survives, unparseable records
+  kept, nothing dropped if the retention label states no SUPERSEDED exemption), and records appended
+  during the compaction are carried over whole by `rewrite(since=snap)`.
