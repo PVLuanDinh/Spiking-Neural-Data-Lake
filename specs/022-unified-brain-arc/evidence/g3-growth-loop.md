@@ -1585,3 +1585,7 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
    what was seen is i.S0C0's item reads and c1d's CAPACITY diagnosis. No grown size at solve was read (c1d
    did not solve), so the setting-half quantity is untouched. The mechanism fixture that follows runs on
    exposed seeds 9100-9105 only (`retention_forgetting_fixture_1205.py`).
+8. **Dated line 2026-12-05 (reviewers A+B, 17:17Z, pre-data): the carried check is NOT WIRED.** The arm
+   runner and the sequence runner do not yet pass `held=` (every problem already solved on that ledger
+   chain, by construction). Until they do, no run of the check half exists that the retention commit binds,
+   and none may be read as one (one-grower-t6-fold-1205.md section 25 point 3).

@@ -625,6 +625,7 @@ class GrowthLoop:
         # the grower's commit, called after every attempt's teaching with (loop, epochs, solved) BEFORE
         # the attempt row is written; False = the trial was discarded. None: no held problem named
         self.after_attempt = after_attempt
+        self.before_attempt = None  # set by the grower beside after_attempt: the trial opens here
         self._ran = False
 
     def _may_grow(self, rec):
@@ -717,6 +718,8 @@ class GrowthLoop:
 
     def _attempt(self):
         """One attempt; a solve durably saves (P4d) before the optional sink is told."""
+        if self.before_attempt is not None:
+            self.before_attempt(self)
         solved = bool(self.learner.attempt(self.epochs))
         if self.after_attempt is not None and not self.after_attempt(self, self.epochs, solved):
             return False  # the trial was discarded: no attempt row (its trial row holds the epochs)

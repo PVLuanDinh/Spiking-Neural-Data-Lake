@@ -871,3 +871,58 @@ state is the snapshot, so "held problems are served from the last committed stat
 commit" therefore holds only in that sense. The copy is the whole learner per commit (owed scale row).
 The admission assertion (silent on every held text) is not built: it enters the port note first.
 `run_arm` does not pass `held=`: no registered arm holds a solved problem yet.
+
+## 25. Reviewers' conditions on section 24 (A and B confirmed 0746ee66 for the arm path; relay 2026-12-05 17:17Z), folded
+
+**In plain words, what section 24's fixture shows.** Five refused trials, then "blocked by retention", with
+the held problem intact: that is the demonstration that the protection ALONE gives no growth. It keeps the
+solved problem and teaches nothing new. Growth on a learner that holds a solved problem needs a fix beside
+the protection (the fresh-block plan tests the candidates).
+
+1. **The trial in place is accepted on the ARM PATH ONLY.** Built and pinned by reds:
+   (a) nothing of the learner is saved between an admit and its commit: the attempt row, the save-on-solve
+   row and the solved sink are all written after the commit, so a trial that solved and was refused leaves
+   none of them; (b) while a trial is open only the commit's own reads may read a held problem:
+   `Grower.read_held(problem_id, other)` is THE way anything else reads one and it raises while the trial
+   is open (the trial opens at the admission, before the learner's admit, and at every attempt through
+   `GrowthLoop.before_attempt`; it closes at the commit or the refusal), so no judged number can be taken
+   from a held problem mid-trial; (c) a refused trial that "solved" is never recorded as solved (state
+   UNSOLVED, zero attempts, no sink call).
+   **Dated line 2026-12-05:** the fork as a real object (held problems served from the last committed
+   state by something other than "nobody reads during a trial") MUST exist before the multi-problem port
+   and before anything of this runs on a Brain. Not built.
+2. **Crash safety (built, `Grower._finish_trials`, run at every pose of a problem whose pose row carries
+   `held`).** (a) Births with no commit row and no trial row after them are an unfinished trial: the next
+   pose writes one `taught_trial_refused` row for them (reason "unfinished trial: ...", `epochs` null) and
+   their retire rows. (b) A refused trial whose retire rows were cut short gets the missing ones, from the
+   trial row's own unit ids. In both cases the units must already be out of the learner: a learner still
+   holding them is refused with no row written (the caller restores the last committed state first; on the
+   arm path a restart builds the learner again, so it holds none). A second restart writes nothing more.
+3. **Dated line 2026-12-05: `run_arm` and the sequence runner must pass `held=` = every problem already
+   solved on that ledger chain, by construction** (not by the caller remembering). Not built; until it is,
+   amendment (h)'s carried check is not wired (line 8 there).
+4. **`blocked_by_retention` is an END-OF-RUN disposition.** True only when the problem's last trial was
+   refused AND the run has ended (its UNSOLVED pause row follows that trial). False mid-run (red).
+5. **The draw cap for the admission assertion: 36 candidates per batch (four draws of nine).** A DECLARED,
+   dated (2026-12-05), PROVISIONAL value. Reason: it is the smallest whole number of source draws that lets
+   a batch of nine form when up to three in four candidates are refused, and it keeps the worst-case search
+   cost of one batch at four times today's; it was chosen from the batch size and NOT fitted on seeds
+   9100-9105 (the fixture's refused counts there, 16 to 24 of 27, were seen before it was written and it
+   does not rest on them: at those rates a cap of 36 would often fail to fill a batch, which is reported,
+   not tuned away). It is pinned before the fresh block is read and does not move after. The spend row of
+   every batch carries the draws used and the candidates refused. A run that ends because the source
+   could not fill a batch inside the cap gets its OWN disposition name, **"source exhausted"**, distinct
+   from the plain UNSOLVED pause and from "blocked by retention". Not built (it lands with the assertion).
+6. **Owed scale row (dated 2026-12-05):** the commit copies the WHOLE learner at every commit. At the
+   target scale that is not affordable; the owed form is "copy only what the trial touches" (the rows and
+   outputs a deposit can move, and the trial's units). Owed before the port; logged in BATTERY-OWED-PR23.
+7. **Pending with the reviewers at 17:17Z, since signed (relay 17:19Z): the early stop** (two refused
+   trials in a row end the run as "blocked by retention"). It changes the loop's stop rule, so it is
+   written first as a dated pre-data amendment in g3-growth-loop.md (amendment (i)) and is built only after
+   both reviewers confirm that text.
+
+Reds added (`tests/test_one_grower_retention.py`, now 15): solved-but-refused leaves no attempt, save or
+sink; a held read raises mid-trial and works at the pose and after the run, and `blocked_by_retention` is
+False at each mid-run point; an unfinished trial is retired at the next pose (and a learner holding its
+units is refused, and a second restart adds nothing); a refusal cut after three of nine retire rows is
+finished at the next pose.

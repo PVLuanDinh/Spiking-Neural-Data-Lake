@@ -274,3 +274,128 @@ def test_a_new_arm_refuses_a_port_that_holds_another_problems_units():
     assert len(arm.segment) == 9  # nothing was dropped by the refused arm
     arm._install(())
     gc.ArmLearner(learner, tp.PROBLEMS["ii.xor"], SEED)  # an EMPTY port of another problem is free
+
+
+class _Solving(_Restorable):
+    """Reports a SOLVE at every attempt while its teaching flips a held item."""
+
+    def attempt(self, epochs):
+        self.flip()
+        return True
+
+
+def test_a_trial_that_solved_but_lost_a_held_item_is_never_saved_or_recorded_as_solved(tmp_path):
+    """A+B 17:17Z 1(a) and 1(c): nothing of the learner is saved between an admit and its commit;
+    the save-on-solve and the attempt row are written only after a commit, so a refused trial that
+    'solved' leaves no attempt row, no sleep_save row, no sink call and an open problem."""
+    items, told = [True], []
+    g = _grower(tmp_path)
+    learner = _Solving(items, lambda: items.__setitem__(0, False))
+    g.pose_arm(
+        learner,
+        "p",
+        _source(),
+        unit_arm="BATCH9",
+        k=8,
+        admission=_admission(),
+        held={"old": lambda: tuple(items)},
+        report=lambda: {"right": 1},
+        solved_sink=told.append,
+        resolve_problem=lambda pid: pid == "p",
+    )
+    rec = g.run("p")
+    assert rec.state == "UNSOLVED" and rec.attempts == 0 and not told
+    assert not _rows(g.ledger, "sleep_save") and not _rows(g.ledger, grower.COMMIT_KIND)
+    assert not [r for r in g.ledger.rows() if r.get("op") == "attempt"]
+    assert len(_rows(g.ledger, grower.TRIAL_KIND)) == 5 and items == [True]
+    assert g.blocked_by_retention("p")
+
+
+def test_a_held_problem_is_not_readable_while_a_trial_is_open_and_blocked_is_end_of_run(tmp_path):
+    """A+B 17:17Z 1(b) and 4: between an admit and its commit only the guard's own reads may read a
+    held problem; `blocked_by_retention` is the end-of-run disposition, False mid-run."""
+    items, seen = [True, False], []
+    g = _grower(tmp_path)
+
+    def teach():
+        with pytest.raises(grower.TaughtRefused, match="read while a trial is open"):
+            g.read_held("p", "old")
+        seen.append(g.blocked_by_retention("p"))
+        items[:] = [False, True]
+
+    _pose(g, _Restorable(items, teach), {"old": lambda: tuple(items)})
+    assert g.read_held("p", "old") == (True, False)  # at the pose: the first commit
+    assert g.run("p").state == "UNSOLVED"
+    assert len(seen) == 5 and not any(seen)  # refused trials behind it, the run not ended
+    assert g.blocked_by_retention("p")
+    assert g.read_held("p", "old") == (True, False)  # closed again after the last refusal
+
+
+class _Crash(Exception):
+    pass
+
+
+def _crashed_mid_trial(tmp_path):
+    """Nine births in the ledger, then a crash inside the trial's teaching: no commit, no trial."""
+    items = [True]
+
+    def crash():
+        raise _Crash
+
+    g = _grower(tmp_path)
+    learner = _Restorable(items, crash)
+    _pose(g, learner, {"old": lambda: tuple(items)})
+    with pytest.raises(_Crash):
+        g.run("p")
+    assert len(g.ledger.units()) == 9 and not _rows(g.ledger, grower.TRIAL_KIND)
+    return g, learner, items
+
+
+def test_an_unfinished_trial_is_retired_at_the_next_pose(tmp_path):
+    """A+B 17:17Z 2(a). A learner still holding the trial's units is refused with no row written."""
+    g, learner, items = _crashed_mid_trial(tmp_path)
+    born = [r["unit_id"] for r in g.ledger.units()]
+    fresh = Grower.over_ledger(g.ledger)
+    with pytest.raises(grower.TaughtRefused, match="restore the last committed state first"):
+        _pose(fresh, learner, {"old": lambda: tuple(items)})
+    assert not _rows(g.ledger, grower.TRIAL_KIND) and not _rows(g.ledger, "unit_retire")
+    _pose(fresh, _Restorable(items, lambda: None), {"old": lambda: tuple(items)})
+    (trial,) = _rows(g.ledger, grower.TRIAL_KIND)
+    assert trial["unit_ids"] == born and trial["reason"].startswith("unfinished trial")
+    assert [r["unit_id"] for r in _rows(g.ledger, "unit_retire")] == born
+    again = Grower.over_ledger(g.ledger)  # a second restart writes nothing more
+    _pose(again, _Restorable(items, lambda: None), {"old": lambda: tuple(items)})
+    assert len(_rows(g.ledger, grower.TRIAL_KIND)) == 1
+    assert len(_rows(g.ledger, "unit_retire")) == 9
+
+
+def test_a_refused_trial_cut_short_before_its_retire_rows_is_finished_at_the_next_pose(
+    tmp_path, monkeypatch
+):
+    """A+B 17:17Z 2(b): a crash between the taught_trial_refused row and its retire rows."""
+    items = [True]
+    g = _grower(tmp_path)
+    _pose(
+        g,
+        _Restorable(items, lambda: items.__setitem__(0, False)),
+        {"old": lambda: tuple(items)},
+    )
+    write, n = g.ledger.record_event, []
+
+    def cut(row):
+        if row.get("kind") == "unit_retire":
+            n.append(row)
+            if len(n) == 4:  # three of the nine retire rows made it
+                raise _Crash
+        write(row)
+
+    monkeypatch.setattr(g.ledger, "record_event", cut)
+    with pytest.raises(_Crash):
+        g.run("p")
+    monkeypatch.undo()
+    born = [r["unit_id"] for r in g.ledger.units()]
+    assert len(_rows(g.ledger, "unit_retire")) == 3 and len(born) == 9
+    fresh = Grower.over_ledger(g.ledger)
+    _pose(fresh, _Restorable(items, lambda: None), {"old": lambda: tuple(items)})
+    assert sorted(r["unit_id"] for r in _rows(g.ledger, "unit_retire")) == born
+    assert len(_rows(g.ledger, grower.TRIAL_KIND)) == 1  # the trial's own row, no second one
