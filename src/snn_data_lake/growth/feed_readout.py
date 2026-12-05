@@ -614,9 +614,10 @@ def rebuild_joined_pool(pool, w_feed, units, ledger, *, pool_tag, batch=True):
         try:
             out, last = _rebuild_rows(pool, w_feed, units, ledger, pool_tag)
             pool._end_deferral(None if last is None else last["params"])
+            pool._log_route("batched")
             return out
-        except Exception:
-            pool._restore_from(snap)
+        except Exception as exc:
+            pool._fall_back(snap, exc)  # re-raises a host fault; logs the reason
             w_feed, units = start
     return _rebuild_rows(pool, w_feed, units, ledger, pool_tag)[0]
 

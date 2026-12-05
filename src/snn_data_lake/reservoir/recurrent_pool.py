@@ -1238,23 +1238,49 @@ class KernelLsmPool(LsmPool):
     _deferring = False
 
     def _at_rest(self):
-        """A batched replay starts only on a pool at rest: no bundle in a ring, no fired bit, every
-        membrane and accumulator zero (a freshly made pool at restart). Otherwise row by row."""
+        """A batched replay starts only on a pool whose whole continuation state is a fresh start's:
+        no bundle in a ring, no fired bit, every accumulator zero and EVERY state array equal to what
+        _start makes (the batch ends with _start, while row by row carries each array byte for
+        byte; C 19:45Z). Otherwise row by row."""
         kt = self._kt
-        return (
-            not any(slot for ring in kt._rings for slot in ring)
-            and not np.any(self._s)
-            and not np.any(kt.state.arrays["v"])
-            and all(not np.any(acc) for acc in kt._acc)
+        if any(slot for ring in kt._rings for slot in ring) or np.any(self._s):
+            return False
+        if any(np.any(acc) for acc in kt._acc):
+            return False
+        probe = copy.deepcopy(self)
+        probe._start()
+        fresh = probe._kt.state.arrays
+        return set(fresh) == set(kt.state.arrays) and all(
+            np.array_equal(kt.state.arrays[k], fresh[k], equal_nan=True) for k in fresh
         )
 
     def _begin_deferral(self):
-        """Returns the snapshot a refused batch is restored from, or None (row by row)."""
-        if self._deferring or not self._at_rest():
+        """Returns the snapshot a refused batch is restored from, or None (row by row). Every
+        replay's route is appended to `batch_log`, so a restart that went slow is visible."""
+        if self._deferring:
+            return None
+        if not self._at_rest():
+            self._log_route("row by row", "not at rest")
             return None
         snap = copy.deepcopy(self)
         self._deferring = True
         return snap
+
+    def _log_route(self, route, reason=""):
+        self.__dict__.setdefault("batch_log", []).append({"route": route, "reason": reason})
+
+    def _fall_back(self, snap, exc):
+        """After a refused or mismatched batch: host faults are re-raised, never retried on a second
+        whole-pool copy (C+D 19:45Z); anything else restores the start and is logged with its
+        reason, for the row-by-row replay that names the row. The swap is in place, so references a
+        caller held to the pool's old internal arrays are stale after it (fine at restart)."""
+        self._deferring = False
+        if isinstance(exc, (MemoryError, OSError)):
+            raise exc
+        log = list(self.__dict__.get("batch_log", ()))
+        self._restore_from(snap)
+        self.batch_log = log
+        self._log_route("row by row", f"batch fell back: {type(exc).__name__}: {exc}")
 
     def _end_deferral(self, expected):
         """Compile and fingerprint once, compare with the last applied row's journaled params.
@@ -1271,6 +1297,7 @@ class KernelLsmPool(LsmPool):
             self.boundary = staged
 
     def _restore_from(self, snap):
+        """In place: references to the old internal arrays are stale afterwards (fine at restart)."""
         self.__dict__.clear()
         self.__dict__.update(snap.__dict__)
 
@@ -1298,11 +1325,12 @@ class KernelLsmPool(LsmPool):
             try:
                 rest, last = self._replay_rows(rows, pool_tag, until_n, until_rows)
                 self._end_deferral(None if last is None else last["params"])
+                self._log_route("batched")
                 return rest
-            except Exception:
-                # any refusal or mismatch: back to the start and row by row, which names the row
-                # and leaves the pool exactly as the row-by-row refusal leaves it
-                self._restore_from(snap)
+            except Exception as exc:
+                # a refusal or mismatch: back to the start and row by row, which names the row and
+                # leaves the pool exactly as the row-by-row refusal leaves it
+                self._fall_back(snap, exc)
         return self._replay_rows(rows, pool_tag, until_n, until_rows)[0]
 
     def _replay_rows(self, rows, pool_tag, until_n, until_rows):

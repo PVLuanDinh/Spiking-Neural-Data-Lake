@@ -72,6 +72,7 @@ def _both(make, rows, **kw):
     rest_one = one.replay_structure(rows, pool_tag=TAG, batch=False, **kw)
     rest_many = many.replay_structure(rows, pool_tag=TAG, batch=True, **kw)
     assert rest_one == rest_many
+    assert many.batch_log == [{"route": "batched", "reason": ""}]  # a fresh pool really batches
     return one, many
 
 
@@ -179,3 +180,42 @@ def test_one_fingerprint_per_join_and_leave_keeps_the_boundary_value():
     for step in (lambda: _join(pool, +1, 1), lambda: _join(pool, -1, 2), lambda: _leave(pool, rp.N)):
         row = step()
         assert pool.boundary == pool.params_fingerprint() == row["params"]
+
+
+def test_a_state_array_off_its_fresh_value_goes_row_by_row():
+    """C 19:45Z: zero membrane is not enough; a threshold entry off its fresh value must not be
+    rebuilt fresh by the batch's _start."""
+    _live, rows = _ledger(lambda: B.make_reservoir(SEED))
+    one, many = B.make_reservoir(SEED), B.make_reservoir(SEED)
+    for pool in (one, many):
+        pool._kt.state.arrays["thr"][3] = pool._kt.state.arrays["thr"][3] + 1
+    one.replay_structure(rows, pool_tag=TAG, batch=False)
+    many.replay_structure(rows, pool_tag=TAG, batch=True)
+    assert many.batch_log[-1] == {"route": "row by row", "reason": "not at rest"}
+    assert _state(one) == _state(many)
+
+
+def test_every_route_is_logged_and_a_fallback_names_its_reason():
+    _live, rows = _ledger(lambda: B.make_reservoir(SEED))
+    good = B.make_reservoir(SEED)
+    good.replay_structure(rows, pool_tag=TAG, batch=True)
+    assert good.batch_log == [{"route": "batched", "reason": ""}]
+    bad = [dict(r) for r in rows]
+    bad[-1]["params"] = int(bad[-1]["params"]) ^ 1
+    pool = B.make_reservoir(SEED)
+    with pytest.raises(ValueError):
+        pool.replay_structure(bad, pool_tag=TAG, batch=True)
+    assert pool.batch_log[-1]["route"] == "row by row"
+    assert "batched replay makes other params" in pool.batch_log[-1]["reason"]
+
+
+def test_a_host_fault_in_the_batch_is_re_raised_not_retried(monkeypatch):
+    _live, rows = _ledger(lambda: B.make_reservoir(SEED))
+    pool = B.make_reservoir(SEED)
+
+    def boom(self, expected):
+        raise MemoryError("planted")
+
+    monkeypatch.setattr(rp.KernelLsmPool, "_end_deferral", boom)
+    with pytest.raises(MemoryError, match="planted"):
+        pool.replay_structure(rows, pool_tag=TAG, batch=True)
