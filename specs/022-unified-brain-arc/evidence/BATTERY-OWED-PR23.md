@@ -16,5 +16,19 @@ battery (`policy_manifest --certify`); machine-pinned checks run on the owner's 
 | L1c Amendment 5: 80-seed re-measure, MET; test becomes an evidence check | 49aaf7d5, 3ed1d568, 7bf5379f, (this commit) | full suite |
 | One-grower T4: Dale-signed readout (bounded solve, deposit at adoption, online clip, restore check, blob_format 4) | (this commit) | full suite; T4 A/B (waits on owner's margin line); T0/T1 + T4 fingerprint re-pin (owner's machine); piece 2 scale note (BVLS cost) |
 | G3 seed amendment (b): confirmatory 9400-9407 / reserve 9408-9415, old block refused, board-claim gate | (commit below this line's) | full suite (test_growth_campaign, growth_campaign self-check); board claim on SEEDS.md (owner's machine) before any run |
+| T4 A/B result (NO REGRESSION), runners moved into readout/online_readout.py, G3 board claim entered, `_refit_record` declared NOT_A_RULE | (this commit) | full suite; online_readout self-check (run_selfchecks) |
 
 Checked so far only by the related test files in the cloud (no battery).
+
+## Known reds and their owners (2026-12-05)
+
+- Found by the G10 thread on b8cba052 with its own change stashed, both FIXED in the commit above:
+  gradient_claim_gate UNDETERMINABLE = 1 (`_refit_record`, from the step 8 commit, now declared) and p4c_ratchet
+  tools 32 > 30 (the two runners, now in a governed module). Run here after the fix: gradient_claim_gate OK,
+  p4c_ratchet --assert OK, dormancy_gate OK.
+- rb6 (`test_memory_diagnostic`): cloud-environment red only.
+- test_grower fingerprints and the five-arm T0 test: machine-pinned, owed on the owner's machine (T4 changes the
+  fingerprint, so the re-pin covers T0/T1 and T4).
+- Stacked on this branch: PR 35 (G10 twin), claude/g10-engine-generation-1205, PR 36 (G4 Part D). No rebase or
+  force-push here without telling them.
+

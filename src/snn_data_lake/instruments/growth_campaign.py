@@ -49,9 +49,14 @@ RESERVE_SEEDS = tuple(range(9408, 9416))
 EXPOSED_F32 = tuple(range(9100, 9106))  # exposed to F32's probe: never confirmatory, never reserve
 WITHDRAWN = tuple(range(9106, 9116))  # unrun; withdrawn from confirmatory and reserve use
 #: The canonical board's claim on 9400-9415 (SEEDS.md is not in the repo): a dict with file, line,
-#: time and sha256 once someone with the board has grepped and claimed it. None = unclaimed, and
-#: `preflight` refuses every seed of the moved blocks.
-G3_BOARD_CLAIM = None
+#: time and sha256, recorded on the owner's machine (board grep 9400-9415 clean, positive control
+#: 11510 found). None would mean unclaimed, and `preflight` refuses every seed of the moved blocks.
+G3_BOARD_CLAIM = {
+    "file": "memory/archive/sndl-board-live/SEEDS.md",
+    "line": 47,  # 48: 9100-9105 EXPOSED (F32); 49: 9106-9115 WITHDRAWN; 50: 9060-9070 F32 rerun
+    "time": "2026-12-05T08:57Z",
+    "sha256": "5aab931167f1e87c10078a97b9604af8246bf5e59fdb4f4d95ff2803a6ce94b8",
+}
 FEED_SEEDS = tuple(range(9200, 9208))
 FEED_RESERVE_SEEDS = tuple(range(9208, 9216))
 T1_SEEDS = tuple(range(9300, 9308))  # T1 + Astra, PRESIZED included

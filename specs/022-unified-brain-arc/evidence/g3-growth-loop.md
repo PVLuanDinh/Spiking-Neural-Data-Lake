@@ -1359,3 +1359,11 @@ fixtures 9900-9999, S = 8, every statistic, arm and rule stand as registered.
 fixed dev uses are 9000-9015 (C9 feasibility, F_bound) and 9040-9047 (the T1 power pilot); 9060-9070 hold no fixed
 G3 use. They are free for the F32 rerun under G3's ledger, entered here as "exposed, also read by F32"; G3 reads
 them only as exposed dev seeds, as before. F32's own board claim for them is F32's to record.
+
+**Board claim recorded (2026-12-05 08:57Z, on the owner's machine; reviewers A and B CONFIRMED this amendment at
+b8cba052, pre-data, reviewer-level).** `memory/archive/sndl-board-live/SEEDS.md`, file sha256
+5aab931167f1e87c10078a97b9604af8246bf5e59fdb4f4d95ff2803a6ce94b8 (50 lines). Line 47: 9400-9407 confirmatory,
+9408-9415 reserve, G3 (T111), CLAIMED; board grep 9400-9415 clean, positive control 11510 found. Line 48: 9100-9105
+EXPOSED (F32 probe). Line 49: 9106-9115 WITHDRAWN. Line 50: 9060-9070 F32 rerun dev seeds RECORDED. Entered in
+`G3_BOARD_CLAIM`; a confirmatory read still needs the lead's written go.
+
