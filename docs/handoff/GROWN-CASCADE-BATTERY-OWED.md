@@ -61,3 +61,6 @@ Branch `claude/grown-cascade-design-1205`, stacked on PR 23 (`claude/project-thr
   against `self.learner.segment`, and `check_links` refuses a source not in that segment ("unknown"; test_red2), so a
   link can only name a unit of the reader's own segment. A cross-segment source has no carried form; one would need
   its own plan.
+- One-grower T6c taught guard 2 (PR 23, grower.py): `TAUGHT_BIRTH_FIELDS` omits the links, so an in-memory link change
+  would pass it. Proposed to the T6c owner: compare `pre` / `depth` / `chain` when either side carries them, with a
+  red. Not reachable today (no linked unit can enter the growth loop).
