@@ -168,7 +168,8 @@ D3 thread (record owner) before any code.
 anchor row binds the legacy CRC, the legacy structure-row count and the watermark. The live writer
 goes from v2 straight to v5 when the branches meet: one format step on the real lake. The v4 reader
 stays for dev records only. Checked fact: "no v4 record has been written on a real lake", checked by
-____ on ____ (open: the board thread checks Luan's machine, read-only). Losing: fold the root into v4.
+____ on ____ (open: the board thread checks Luan's machine, read-only). It must be filled before
+any v5 writer lands; code may start before (C). Losing: fold the root into v4.
 
 **(2) Re-measurement.** One mechanism, the scrub: every sleep, at every size, no threshold. Order:
 the chunks touched since the last flush first, then a rotation over the rest. The record states the
@@ -178,21 +179,40 @@ Losing: a separate flush-time recompute with a size threshold.
 
 **(3) Compiled table.** Now: a table digest is kept at flush and compared after the one compile at
 boot. It costs a full table pass per flush (about the compile's cost: 0.45 s at 10^5 units, about 4-5
-s at 10^6), so it retires at 10^6 units or when the incremental compile lands, whichever is first.
-Then a per-chunk table audit in the scrub replaces it, landing in the same row as the incremental
-compile. Reading one chunk's edges without a full table pass: the table is grouped by source unit,
+s at 10^6). It retires ONLY when the per-chunk table audit lands (C+D r1 fix): a pool may not grow
+past 10^6 units without that audit, so joins are refused past 10^6 until it exists (section 8
+already needs the incremental compile before 10^6). The per-chunk audit lands in the same row as
+the incremental compile and replaces the flush digest. Reading one chunk's edges without a full table pass: the table is grouped by source unit,
 while a chunk's rows list each target's incoming entries, so the incremental compile keeps a reverse
 index target unit -> its k (bundle, slot) positions. The scrub reads, for the chunk's targets only,
 the compiled (source, q, delay) entries through that index (O(chunk x k)), forms an order-free sum of
 edge digests keyed by target, and compares it with the same sum computed from the chunk's rows
 (weights quantised as the compile quantises them). A write to the table outside the compile then
-shows as a mismatch, which a maintained side sum alone could not show. Losing: the final battery
+shows as a mismatch, which a maintained side sum alone could not show. Because the audit reads
+through the reverse index, an extra edge that no target's index points at is never visited; so the
+scrub also checks the table's total edge count against the rows' (D). Losing: the final battery
 alone until the incremental compile.
 
 **Luan's own yes** (also in JOIN-CALLER-BATTERY-OWED.md), in the one combined restart ask: the live
-writer's step from v2 to v5 on the real lake (backup of the lake and the reservoir record first;
-rollback = restore the backup and boot the previous build, which reads v2), any real-lake record
-migration, and any change to stored weight precision.
+writer's step from v2 to v5 on the real lake, any real-lake record migration, and any change to
+stored weight precision.
+
+Rollback (C+D r1 lows), designed so nothing learned is dropped:
+- Before the step: a backup copy of the lake and of the reservoir record, kept for disaster only.
+- Rollback does NOT restore the lake. The lake is append-only and every row written after the backup
+  stays. Rollback restores only the reservoir record file (the v2 one from the backup) and boots the
+  previous build on the same lake.
+- What that costs: the reservoir's carriers (membrane and fired state) go back to the backup's
+  point, i.e. the pool restarts as after a reset; carriers are running state, not learned weights,
+  and no learned row is lost.
+- The previous build refuses v5 rows by name, never skips them: a v5 join or leave row has no
+  `params`, and today's replay already refuses such a row ("has no params"). The anchor row is a new
+  kind, which today's replay passes over like any non-structure kind; it carries no pool change.
+- So rollback keeps everything as long as the lake holds no v5 join or leave row. Joins stay off the
+  live brain until the answers re-read exists, so the step is taken with joins off and that window is
+  open. Once a v5 join or leave row exists, the previous build refuses to boot on the lake, and
+  going back would mean dropping those rows: the ask to Luan says this in those words, since never
+  forgetting is the fixed rule.
 
 Key names (`structure_root`, `root_after`, `rows_touched`, `structure_root_anchor`, the chunk-sum
 file name) are agreed with the D3 thread (record owner) through the coordinator before code. Code
