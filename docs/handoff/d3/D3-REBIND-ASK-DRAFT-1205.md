@@ -35,7 +35,9 @@ NOT asked of Luan. It may be asked only when every "Blocked until" line below is
    current threshold 1.0, by more than 0.10 memory capacity. That measure, on wake, reads how much of the input passes
    through the pool, not what the pool remembers: zeroing all recurrence raises it, and a readout of the raw input with
    no pool scores higher than the pool. So the wake result means 'the twin does not reduce input pass-through', not
-   'the twin improves memory'. The stream is the brain's default safe stimulus, not real frames."
+   'the twin improves memory'. Against 1.0 the margin is carried by weak inputs, where the current threshold
+   barely fires; at normal and strong input the twin passes LESS of the input through than 1.0 does (it fires
+   less). The stream is the brain's default safe stimulus, not real frames."
 4. **Before anything is written:** a backup of brain_lake.bin; the rehearsal's numbers; failure keeps the legacy
    point, never a fresh pool; how to go back (restore the kept constant-threshold record).
 5. **The question to Luan, on its own line:** "Re-bind the live brain's reservoir to the adaptive threshold at the
