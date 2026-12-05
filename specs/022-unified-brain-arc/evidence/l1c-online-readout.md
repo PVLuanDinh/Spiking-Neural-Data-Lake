@@ -581,6 +581,7 @@ history and do not enter the estimate.
   and `refit_every=1` are unchanged, the same 80 seeds, the same rule. No further seed swap and no threshold change.
 All 80 margins, the mean, SD, L, and the achieved power at the measured SD are reported whichever way it falls. A
 seed that errors is caught, written as {seed, error, margin -1} and counts as a miss, never dropped or retried. Each
-row carries the git sha and torch version.
+row carries the git sha, Python build, GIL state, torch version and thread count. The verdict comes from the
+runner's fixed `summary` step (mean, SD, L, U, minimum detectable gain, outcome) (reviewer B).
 
 **Review.** The sizing and seed list go to reviewers A and B before any seed runs.
