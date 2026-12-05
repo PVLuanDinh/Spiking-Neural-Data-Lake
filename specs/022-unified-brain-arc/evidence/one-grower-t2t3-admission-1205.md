@@ -168,9 +168,14 @@ pinned to the operator's machine; they fail in the cloud container even on the u
 - **Lock 3 (no reader of a provisional placement)** is not enforced at runtime in this build: today no code reads
   a percept unit's position or region (growth_coverage_gate's disclosure line), and the dated debt row reds on
   2026-12-31. A runtime refusal in `labels_by` is owed before any reader is added.
-- **A placement override that breaks the label gate now stops growth.** `test_placement_charge_null`'s neuter arm
-  used the constant (0.5, "Layer 2"), which the gate refuses (0.5 is Layer 3 depth); its constant is now
-  (0.2, "Layer 2"). The null claim is unchanged.
+- **STOP: a frozen arm conflicts with the label gate.** T0's five-arm baseline (g3-t0-baseline.md, its
+  `neuter_place` arm) and the placement null (s1-placement-null.md, `test_placement_charge_null`) replace
+  `placement.place` with the constant (0.5, "Layer 2", 1). Depth 0.5 is Layer 3's band, so the label gate now refuses
+  every such unit and that arm grows nothing; `test_placement_charge_null` reds in the cloud, and T3's own acceptance
+  check (the T0 five-arm comparison on the operator's machine) will red on that arm. Not changed here, because both
+  arms are recorded. Recommended: a dated amendment to both records that makes the constant gate-consistent,
+  (0.2, "Layer 2", 1); checked in the cloud, the null test then passes unchanged in its claim (placement still
+  moves no downstream key).
 - **Persisting Brain with no owner store.** If R2's boot leaves `_g9_store` None, the grower runs with no ledger;
   the next ledger-bound restart then refuses its blob (no births). Fails safe, disclosed.
 - **Duplicates measured.** Identical rows appear (seed 7: 2 at the last adoption of 600 ticks); counted in
