@@ -135,7 +135,8 @@ def run_arm(
     pending, and `trial` carries a closing trial's verdict. `yoke` = a paired TWO-LEVEL run's rows.
     A binder with `begin(values, generation)` is told the values entering each generation BEFORE that
     generation's decision is written (the engine binder sits the EXAM there). `shadow_keep` (pilot only):
-    SHAM-RANDOM also asks the keep rule, records the answer as `verdict`, and never applies it."""
+    SHAM-RANDOM also asks the keep rule, records the answer as `verdict`, and never applies it. The LAST
+    generation makes no decision (its forks would need a further generation's TRAIN problems)."""
     if arm not in ARMS:
         raise ValueError(f"unknown arm {arm!r}")
     if yoke is not None and arm not in _RANDOM:
@@ -185,9 +186,10 @@ def run_arm(
                 elif own:
                     cand = rng.choice(own)
                 opening = cand is not None
-        if cand is None and selector is not None:
+        last = g == generations - 1  # no later generation could use a decision made here
+        if cand is None and selector is not None and not last:
             cand = next(iter(selector.propose(budget=1)), None)
-        elif cand is None and arm in _RANDOM:
+        elif cand is None and arm in _RANDOM and not last:
             menu = _menu(lake, initial, factor, step=step, own=False)
             cand = rng.choice(menu) if menu else None
         if cand is not None:

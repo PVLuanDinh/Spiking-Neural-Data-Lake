@@ -102,7 +102,7 @@ def test_the_chooser_sham_trials_random_values_by_the_same_rule(run):
 def test_knowledge_frozen_stops_learning_after_generation_0(run):
     rows = run("KNOWLEDGE-FROZEN")
     assert (
-        len({r["id"] for r in rows[1:]}) == 1
+        len({r["id"] for r in rows[1:-1]}) == 1
     )  # frozen weights: the greedy pick never changes again
 
 
@@ -191,3 +191,9 @@ def test_a_binder_is_told_the_entering_values_before_the_decision_is_written(run
     assert [g for g, _, _ in binder.seen] == [0, 1, 2, 3, 4]
     assert binder.seen[0][1:] == (ga.FIXTURE_INITIAL, 0)  # nothing written yet at generation 0
     assert all(v == r["values"] for (_, v, _), r in zip(binder.seen[1:], rows, strict=False))
+
+
+def test_the_last_generation_makes_no_decision(run):
+    for arm in ("LOOP", "SHAM-SELECT", "SHAM-RANDOM", "TWO-LEVEL"):
+        rows = run(arm, n=12)
+        assert rows[-1]["id"] is None and rows[-1]["kept"] is None and rows[-2]["id"]

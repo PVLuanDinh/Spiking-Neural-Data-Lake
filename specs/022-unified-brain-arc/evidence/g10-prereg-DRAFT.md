@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r12)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r13)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -38,6 +38,9 @@
 > - **r12 (2026-12-05):** SHAM-RANDOM's treatment is signed by both reviewers (relayed 10:04Z). The claim
 >   sentence no longer names a compute multiple before it is measured. Built with it: the generation-start hook
 >   and the pilot-only shadow keep in `g10_arms.run_arm`.
+> - **r13 (2026-12-05):** r12 was CONFIRMED by both reviewers at `dd45f73` (relayed 10:11Z). Folded from their
+>   notes: what a pilot may read before the setting read sites exist; the last generation makes no decision;
+>   KEEP sittings take their settings by argument and their rows say so.
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -115,6 +118,14 @@ Nothing here licenses "general intelligence", a claim on the live brain, or a cl
     verdict recorded and never applied, a red that its trajectory is identical with keep on and off, and the
     0.25 trigger read on both shams. In the CAMPAIGN it runs no keep and gets no fork; its total ticks are
     reported.
+  - **Until the sites where the brain reads each setting are built, the settings hook applies nothing, so every
+    keep comparison is in fact an A/A read (reviewer B). Before then a pilot may read ONLY the A/A margin from
+    keep comparisons: no keep rate, no sham rate, no keep-reversal rate.**
+  - The LAST generation of a stream makes no decision (built in `g10_arms.run_arm`): no later generation could
+    use it, and its forks would need a further generation's TRAIN problems. The stream supplies no extra set.
+  - A KEEP sitting takes its settings by ARGUMENT on both sides (inherent: the "after" values are a trial and
+    the "before" values are no longer the record's last word). The from-record red covers EXAM sittings only,
+    and every sitting row records whether its settings came from the record or by argument.
   - Fork once per side; then each KEEP problem is sat on its own copy of the forked state (built, draft PR 44
     at `54e710d`).
   - The EXAM of generation g is sat BEFORE decision g is written. So the copy's own record holds the values
