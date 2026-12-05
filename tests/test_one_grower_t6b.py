@@ -383,6 +383,8 @@ def test_a_dated_values_change_row_lets_a_held_problem_be_posed_again(tmp_path):
     ):  # A: no pose row, no change row
         fresh = gl.Ledger(tmp_path / "fresh.bin", gl.BudgetValues(first=tp.FIRST_BUDGET, beta=1.5))
         Grower.over_ledger(fresh).accept_values("2026-12-05 planted", "planted.md")
+    with pytest.raises(AdmissionRefused, match="to no values"):
+        Grower.over_ledger(gl.Ledger(path, None)).accept_values("2026-12-05 planted", "planted.md")
     later.ledger.open_problem(PID, 4)
     crash = dict(unit_id=0, problem_id=PID, batch_id=0)
     later.ledger._append_raw({"kind": "unit", **crash})  # births journaled, spend row missing

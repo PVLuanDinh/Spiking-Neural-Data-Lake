@@ -1006,16 +1006,18 @@ class Grower:
             raise AdmissionRefused(f"unsettled batches under the old values: {owed}; settle first")
         last = rows[-1]["to" if rows[-1]["kind"] == VALUES_KIND else "values"]
         to = taught_values() if self.percept is not None else ledger.values
-        to = None if to is None else dataclasses.asdict(to)
+        if to is None:
+            raise AdmissionRefused("a values change to no values is refused")
+        to = dataclasses.asdict(to)
         if last == to:
             raise AdmissionRefused(
                 "the values in force are the last recorded ones: nothing changed"
             )
-        if self.percept is not None:
-            ledger.values = taught_values()
         ledger.record_event(
             {"kind": VALUES_KIND, "from": last, "to": to, "dated": dated, "record": record}
         )
+        if self.percept is not None:  # after the row: a failed write leaves nothing set
+            ledger.values = taught_values()
 
     def pose(self, loop):
         """One-grower T6 (first step): a taught problem's grow-attempt loop joins THE grower. It must write
