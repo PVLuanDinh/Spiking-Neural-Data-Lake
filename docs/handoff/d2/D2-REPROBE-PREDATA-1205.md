@@ -43,7 +43,7 @@ design-rows branch, seeds 100-103 hard-coded.
 
 ## 3. Step 2: the mask space (the decision)
 
-Four hand-picked masks do not show that "the mask cannot". `d2_sweep.py` (sha d346da2915e3) reads 46 pools per
+Four hand-picked masks do not show that "the mask cannot". `d2_sweep.py` (sha 31dd5d1c84a6) reads 46 pools per
 seed, all at the incumbent's weights w0 (same multiset, same positions per row), the same k = 8, and TUNED.
 
 The 44 candidate masks:

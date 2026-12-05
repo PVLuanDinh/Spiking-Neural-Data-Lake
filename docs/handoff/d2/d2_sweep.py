@@ -1,11 +1,14 @@
-"""D2 re-probe step 2 (D-355 (c) on the constant-threshold head): can ANY mask move sigma_damage into
-CriticalityRegulator.band at the live config (TUNED, constant thr 1.0, 256 units, same weights w0, same k)?
+"""D2 re-probe step 2 (D-355 (c) on the constant-threshold head): can ANY mask move
+sigma_damage into CriticalityRegulator.band at the live config (TUNED, constant thr 1.0,
+256 units, same weights w0, same k)?
 
-Reuses probe_basis.py (sha d559a0a25f22, verbatim beside this file) for its masks, reds, pool and kick.
-damage_trace() is probe_basis.sigma_damage split per kick so a bootstrap over kicks gives an upper bound;
-the opening check asserts its pooled ratio equals sigma_damage's bit for bit on every pool it reads.
+Reuses probe_basis.py (sha d559a0a25f22, verbatim beside this file) for its masks, reds,
+pool and kick. damage_trace() is probe_basis.sigma_damage split per kick so a bootstrap
+over kicks gives an upper bound; every read asserts its pooled ratio equals sigma_damage's
+bit for bit.
 
-Usage: python d2_sweep.py <seed> [<seed> ...]   (seeds from the board only; writes d2_sweep.jsonl here)
+Usage: python d2_sweep.py <seed> [<seed> ...]
+(seeds from the board only; appends d2_sweep.jsonl here)
 No lake, no brain, no posed problem. CPU only.
 """
 
@@ -26,7 +29,8 @@ from snn_data_lake.reservoir import recurrent_pool as rp  # noqa: E402
 from snn_data_lake.reservoir.criticality_regulator import CriticalityRegulator  # noqa: E402
 
 N, K = pb.N, 8
-BAND = inspect.signature(CriticalityRegulator.__init__).parameters["band"].default  # read, not restated
+# read, not restated
+BAND = inspect.signature(CriticalityRegulator.__init__).parameters["band"].default
 M_RANDOM = 32
 BETAS = (0.0, 0.05, 0.1, 0.2, 0.3, 0.5, 1.0)
 MODULES = (8, 16, 32)
@@ -91,7 +95,8 @@ def masks(seed, pre0):
     perm = list(range(N))
     r.shuffle(perm)
     out["hub(zipf)"] = np.array(
-        [[perm[j] for j in r.choices(range(N), weights=zipf, k=K)] for _ in range(N)], dtype=np.int64
+        [[perm[j] for j in r.choices(range(N), weights=zipf, k=K)] for _ in range(N)],
+        dtype=np.int64,
     )
     out["self-loop(red-sub)"] = pb.self_mask(N, K)
     return out
