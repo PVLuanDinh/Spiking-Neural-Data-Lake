@@ -71,3 +71,7 @@ separately pre-registered read.
 (Heading added 19:06Z for the sample-size gate, after both reviewers confirmed the text at c89303e and before
 any run; the words below are unchanged.) Two fixture seeds, no inferential claim, no interval; every
 statement is "seen on both", "seen on one" or "not seen".
+Fields the gate asks for, each as it applies to a report-only look: measured SD: none taken (two seeds, no
+spread is read). Effect: none claimed. Target: none (no power, no test). Looks: one launch, one look.
+Spending: none. Futility: a variant that shows nothing is printed as such and nothing further is tried. Cap:
+the two fixture seeds.
