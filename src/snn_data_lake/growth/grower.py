@@ -972,6 +972,7 @@ class Grower:
         self.percept = percept
         self.problems = {"percept": percept}
         self.posed = {}  # taught problem id -> its pose row (unit_arm, k, batch, values)
+        self._held = {}  # taught problem id -> its held problems' reads, baseline and boundary state
 
     @classmethod
     def over_ledger(cls, ledger):
@@ -979,6 +980,7 @@ class Grower:
         holds taught problems only; the percept entry points `observe` and `tick` refuse."""
         grower = cls.__new__(cls)
         grower.percept, grower.problems, grower.posed, grower._ledger = None, {}, {}, ledger
+        grower._held = {}
         return grower
 
     @property
@@ -1062,7 +1064,7 @@ class Grower:
             raise AdmissionRefused(f"problem {loop.problem_id!r} is already held by the grower")
         self.problems[loop.problem_id] = loop
 
-    def pose_arm(self, learner, problem_id, source, *, unit_arm, k, admission, **loop):
+    def pose_arm(self, learner, problem_id, source, *, unit_arm, k, admission, held=None, **loop):
         """One-grower T6b: build a taught problem's loop HERE, on the grower's own ledger, and hold it. The
         batch is `column_batch.batch_size(unit_arm, k)`; `loop` carries GrowthLoop's other arguments. The
         first pose writes one `taught_pose` row; a later pose naming another arm or k is refused. Every
@@ -1102,12 +1104,23 @@ class Grower:
         if why is not None:  # the restart form of guard 2: the whole segment against the ledger
             raise TaughtRefused(f"taught guard 2, problem {problem_id!r}: {why}")
 
+        if held:  # the binding retention read: the baseline is taken HERE, at the pose
+            self._held[problem_id] = {
+                "reads": dict(held),
+                "baseline": {pid: tuple(bool(x) for x in read()) for pid, read in held.items()},
+                "state": self._snapshot(learner),
+                "since": (),
+            }
+
         def admit(*args, **kwargs):
             self._require_open()
             closed = self.taught_closed(problem_id)
             if closed is not None:
                 raise TaughtRefused(closed)
-            return None if admission is None else admission(*args, **kwargs)
+            out = None if admission is None else admission(*args, **kwargs)
+            if problem_id in self._held:  # the batch boundary: the learned state a loss restores
+                self._held[problem_id].update(state=self._snapshot(learner), since=())
+            return out
 
         built = GrowthLoop(
             learner,
@@ -1117,6 +1130,7 @@ class Grower:
             entry["batch"],
             admission=admit,
             after_admit=self._guard_taught,
+            after_attempt=self._guard_retention if held else None,
             **loop,
         )
         self.pose(built)
@@ -1206,7 +1220,7 @@ class Grower:
         on the whole grower; the home is VOID. Both are read back from the ledger (`taught_closed`).
         The ticket is spent and the batch's spend row STANDS (births are immortal: the budget was
         paid). Raises TaughtRefused (an AdmissionRefused and a LedgerError)."""
-        pid, ledger = loop.problem_id, self.ledger
+        pid = loop.problem_id
         after, old = tuple(loop.learner.segment), {u.unit_id for u in before}
         why = self._taught_mismatch(pid, after)
         if why is None and sorted(u.unit_id for u in after if u.unit_id not in old) != sorted(
@@ -1216,32 +1230,97 @@ class Grower:
         if why is None and [u for u in after if u.unit_id in old] != list(before):
             why = "an incumbent unit changed during the admission"
         if why is None:
+            if pid in self._held:
+                self._held[pid]["since"] = tuple(units)
+                self._guard_retention(loop)
             return
         restore = getattr(loop.learner, "_install", None)
         if restore is not None:
             restore(before)
-        # the refusal row FIRST: a crash before the retire rows then leaves the problem closed and the
-        # restart compare failing closed (born units neither retired nor in the segment)
+        self._refuse_taught(pid, units, why, restore is not None, "taught guard 2")
+
+    def _refuse_taught(self, pid, units, why, rolled_back, name, **fields):
+        """The one writer of a taught refusal. The refusal row FIRST: a crash before the retire rows
+        then leaves the problem closed and the restart compare failing closed (born units neither
+        retired nor in the segment). Retire rows are written only when the units are really out."""
+        ledger = self.ledger
         ledger.record_event(
             {
                 "kind": REFUSAL_KIND,
                 "problem_id": pid,
                 "unit_ids": [int(u.unit_id) for u in units],
                 "reason": why,
-                "rolled_back": restore is not None,
+                "rolled_back": rolled_back,
+                **fields,
             }
         )
-        if restore is not None:
+        if rolled_back:
             for unit in units:  # true rows only: the units are really out
                 ledger.record_event(
                     {
                         "kind": "unit_retire",
                         "problem_id": pid,
                         "unit_id": int(unit.unit_id),
-                        "reason": "taught guard 2",
+                        "reason": name,
                     }
                 )
-        raise TaughtRefused(f"taught guard 2, problem {pid!r}: {why}")
+        raise TaughtRefused(f"{name}, problem {pid!r}: {why}")
+
+    # ---- the binding retention read (record section 18, decided lines 4-6) ----
+    @staticmethod
+    def _snapshot(learner):
+        take = getattr(learner, "snapshot", None)
+        return None if take is None else take()
+
+    def _retention_loss(self, pid):
+        """None, or which held items (right at the pose's baseline) the current code reads wrong.
+        Item by item, never a net count: one item lost and another gained is a loss."""
+        held = self._held.get(pid)
+        if held is None:
+            return None
+        lost = {}
+        for other, read in held["reads"].items():
+            now = tuple(bool(x) for x in read())
+            gone = [
+                i for i, (was, is_) in enumerate(zip(held["baseline"][other], now)) if was > is_
+            ]
+            if len(now) != len(held["baseline"][other]) or gone:
+                lost[other] = gone
+        return lost or None
+
+    def _guard_retention(self, loop, epochs=0):
+        """The binding read on every problem the caller named as HELD (solved on this learner): zero
+        items lost against the baseline taken at the pose. Runs straight after an admit and after every
+        attempt (on the arm path the attempt's end is both the grow step and the close of the batch's
+        trial). On a loss: where the learner can restore its WHOLE learned state to the last batch
+        boundary (`snapshot`/`restore`) and the held read is then back at the baseline, the batch
+        admitted since the boundary comes out (`rolled_back: true`, `teaching_undone` with the
+        attempt's epoch cap: a reader counting epochs must read this row, the attempt row is not
+        written). Otherwise nothing is taken out: `rolled_back: false`, the whole grower closes and
+        the home is VOID."""
+        pid = loop.problem_id
+        lost = self._retention_loss(pid)
+        if lost is None:
+            return
+        held = self._held[pid]
+        restore = getattr(loop.learner, "restore", None)
+        rolled_back = False
+        if restore is not None and held["state"] is not None:
+            restore(held["state"])
+            rolled_back = self._retention_loss(pid) is None
+        why = "retention break: held items lost " + ", ".join(
+            f"{other!r} {items}" for other, items in sorted(lost.items())
+        )
+        self._refuse_taught(
+            pid,
+            held["since"],
+            why,
+            rolled_back,
+            "taught retention",
+            lost={other: list(items) for other, items in lost.items()},
+            teaching_undone=rolled_back,
+            epochs=int(epochs),
+        )
 
     def taught_closed(self, problem_id=None):
         """None, or why taught growth is closed, read from the LEDGER (so it survives a restart): any

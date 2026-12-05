@@ -1565,4 +1565,10 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
    drops the first problem's units), so the carried sequence of the check half cannot be run until a
    learner's grown port can hold more than one problem's units. That port is one design with the `wiring=`
    hook and is built by the owner of `readout/posed_problem.py`. The rule above is unchanged; BETA stays None.
-
+6. **Dated note 2026-12-05 (reviewers A+B, 11:26Z, pre-data): a learner may hold several problems' units.**
+   Per-problem segments are bookkeeping only: unit ids are lake-unique, every admitted active unit drives
+   at every read, the problem id never selects units at read time, later problems may reuse earlier units.
+   Until the port holds more than one problem, a new arm REFUSES a learner whose port holds another
+   problem's non-empty segment (built). No beta is set from the setting half alone. Fixture finding
+   (seed 9000, not a reading): teaching c1d on a learner whose frozen code solved i.S0C0 loses all 8 of
+   its taught items through the shared frozen readout (one-grower-t6-fold-1205.md section 18).

@@ -592,6 +592,7 @@ class GrowthLoop:
         admission,
         resolve_problem,
         after_admit=None,
+        after_attempt=None,
     ):
         # The refusal stays an UNBOUND call: a subclass override of require_ready cannot
         # license a loop (tests/test_growth_loop.py pins it). Exactly the base gate: every
@@ -621,6 +622,9 @@ class GrowthLoop:
         # one-grower T6c: the grower's taught guard 2, called right after the learner's admit with
         # (loop, units, the segment before); None on a bare loop (tests only)
         self.after_admit = after_admit
+        # the grower's binding retention read, called after every attempt's teaching with (loop, epochs)
+        # BEFORE the attempt row is written; None when the caller named no held problem
+        self.after_attempt = after_attempt
         self._ran = False
 
     def _may_grow(self, rec):
@@ -714,6 +718,8 @@ class GrowthLoop:
     def _attempt(self):
         """One attempt; a solve durably saves (P4d) before the optional sink is told."""
         solved = bool(self.learner.attempt(self.epochs))
+        if self.after_attempt is not None:
+            self.after_attempt(self, self.epochs)
         self._mark_run()
         self.ledger.record_attempt(self.problem_id, solved, self.epochs)
         if solved:

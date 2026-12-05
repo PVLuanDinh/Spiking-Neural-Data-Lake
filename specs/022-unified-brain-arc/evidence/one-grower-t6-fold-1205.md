@@ -517,3 +517,72 @@ readings) and making it binding only when the port holds a solved problem beside
 Still in debate, nothing built: per-problem segments vs one unit list; when the binding read runs; whether
 the Brain pose path calls the read bindingly; whether a new arm must refuse a learner that already holds
 another problem's segment.
+
+## 18. Retention: the DECIDED text (reviewers A and B, signed 2026-12-05 11:26Z), and what is built
+
+**Decided, nine lines.**
+1. Per-problem segments are BOOKKEEPING only. Unit ids are lake-unique; every admitted active unit drives
+   at every read; the problem id never selects units at read time (red owed with the port); later problems
+   may reuse earlier units; guard 2 and restore cover every segment. Dated G3 note: a learner may hold
+   several problems' units (g3-growth-loop.md, dated note under amendment (h)).
+2. A new arm refuses a port that holds another problem's non-empty segment. BUILT (below).
+3. The port is one design with `wiring=`, built by the owner of `readout/posed_problem.py`, not here.
+4. The binding read: item by item over every SOLVED problem on the learner, learning off, zero items lost.
+   Baseline at the pose; read straight after an admit, at each grow step, and when the batch's trial window
+   closes. The zero bound holds only where the read is deterministic at a fixed read index; otherwise C11's
+   bound (throwaway homes only).
+5. On a loss: a full pre-batch learned-state restore where possible (refusal row first, then retire rows;
+   the row says the teaching since the boundary was undone), else HOLD + VOID. "Rolled back" is said only
+   for a full-state restore. A reader counting epochs must read the refusal row (red).
+6. The binding fixture available today: a problem the frozen code solves (i.S0C0), then c1d grown on the
+   same learner, read at each grow step, with a planted break seen to fire. BUILT (below).
+7. Amendment (h)'s check half stays blocked on the port; no beta from the setting half alone.
+8. The live lift needs a full-state snapshot restore and `pose_taught` calling `read_retention` bindingly
+   around each batch (unmetered reads). The first live use is Luan's own yes; that ask must say that held
+   grown problems are unprotected today on either path and that the Brain still switches one actor's units
+   in per problem.
+9. Owed scale row: reading every item of every solved problem per batch needs a sampling rule.
+
+**Losing positions (recorded).** Reviewer A's before/after compare around the admit alone with a
+batch-only rollback (cannot fail: new outputs are zero; and it would leave moved frozen weights in place).
+Reviewer B's HOLD as the only response, and "one list" as a structure rather than as bookkeeping. This
+thread's proposal that the check live only on the arm path.
+
+**Built (lines 6 then 2).**
+- `Grower.pose_arm(..., held=)`: `{problem id: read}` for the problems SOLVED on this learner, each read
+  returning its items as a tuple of right/wrong, learning off. The caller names them (the arm path has no
+  list of what a learner holds; the port will). The baseline is taken at the pose. No `held=`, no read, and
+  the rows are byte-identical to before (red).
+- `Grower._guard_retention`: runs inside `_guard_taught` straight after a passing admit, and through the new
+  `GrowthLoop(after_attempt=)` hook after every attempt's teaching, BEFORE the attempt row is written. On
+  the arm path one attempt follows each batch, so the attempt's end is both "each grow step" and "the
+  batch's trial window closes"; a read inside the attempt (per epoch) is not built. A loss is item by item
+  against the baseline: one item lost and another gained is a loss (red).
+- On a loss, where the learner offers `snapshot`/`restore` (built on `ArmLearner`: the whole learner,
+  frozen code + stack + port, via `capacity_certificate._detached_copy`, put back in place) the state goes
+  back to the last batch boundary (the admission wrapper takes the snapshot just before the admit; the
+  first one at the pose), the held read is taken AGAIN, and only if it is back at the baseline does the row
+  say `rolled_back: true`, `teaching_undone: true`, with the attempt's epoch cap in `epochs`, the lost item
+  positions in `lost`, and retire rows for the batch admitted since the boundary. Otherwise (no restore,
+  e.g. the Brain adapter, or a restore that does not bring the items back): `rolled_back: false`, no retire
+  row, the whole grower closed, home VOID (reds for both).
+- `Grower._refuse_taught` is now the one writer of a refusal row (guard 2 and retention): refusal row
+  first, retire rows only when the units are really out.
+- `ArmLearner.held_read()` (item by item, the `held=` read a later arm hands the grower), and line 2's
+  refusal in `ArmLearner.__init__`: a learner whose port holds another problem's NON-EMPTY segment raises;
+  an empty port of another problem, or the same problem id, is free.
+
+**FINDING from the fixture (seed 9000, a fixture, not a reading): the break did not need planting.** The
+frozen code solves i.S0C0 in 13 epochs, all 8 taught items right. Posing c1d on the same learner and
+teaching it for 20 epochs loses ALL 8 items: c1d's teaching moves the frozen code's own shared output
+weights. The read fires at the first grow step and the full-state restore brings all 8 back. So on the arm
+path, with a zero bound, NO second problem can be taught on a learner that holds a solved one: the loss
+comes from teaching through the shared frozen readout, not from the grown units. Growth cannot fix that by
+itself; it is the same fact as line 8's "held problems are unprotected today", seen on the frozen code.
+This goes to A and B as a question for the port design and for amendment (h)'s check half: once the port
+holds two problems, the carried sequence will meet this on its first step unless teaching the second
+problem is kept off the first one's weights. The planted breaks (scripted learners) are separate reds.
+
+**Not built.** Line 1's port and its red; a read inside the attempt; the Brain path's binding call (line
+8); the sampling rule (line 9). The closed-problem message still says "refused by guard 2" for a retention
+refusal (its reason names the retention break); left as is to keep the existing readers' text.
