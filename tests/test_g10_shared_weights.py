@@ -739,3 +739,72 @@ def test_the_scale_reading_counts_early_caps_and_fresh_caps_from_the_rows():
     next(r for r in fresh if r["index"] == 11)["solved"] = False
     late = sw.scale_reading(fresh, carried, seeds)
     assert late["capped_fresh"] == 1 and late["label"] == "NOT RESOLVED"
+
+
+# ---- amendment 5, Part 1(a): the extra-units fixture look ----------------------------------------
+
+
+def test_extra_units_k_is_the_engine_batch_size_read_from_code():
+    from snn_data_lake.growth.column_batch import K_PRIMARY, batch_size
+
+    assert sw.EXTRA_ARM == "BATCH9" and sw.EXTRA_K == batch_size("BATCH9", K_PRIMARY) == 9
+    assert sw.EXTRA_AT == 4  # the chosen problem, fixed in the criteria before the look
+
+
+def test_the_silence_rule_refuses_a_unit_that_fires_on_a_held_or_filler_only_text():
+    from snn_data_lake.growth.grown_code import GrownUnit
+
+    learner = sw.build(7, "combined")
+    loud = GrownUnit(0, (5.0,) * learner.n_in, 0.01, 12, 1, (0.0,) * len(learner.responses))
+    mute = GrownUnit(1, (0.0,) * learner.n_in, 1.0, 12, 1, (0.0,) * len(learner.responses))
+    kept, refused = sw.silent_units(learner, [loud, mute], ["hello there"])
+    assert [u.unit_id for u in kept] == [1] and refused == 1
+    kept, refused = sw.silent_units(learner, [loud], [])  # filler-only text is always checked
+    assert kept == [] and refused == 1
+
+
+def test_extra_units_are_admitted_through_the_one_problem_port_and_sham_holds_outputs():
+    pid = sw.stream_ids("B", 0)[0]
+    for hold in (False, True):
+        learner = sw.build(7, "combined")
+        out = sw.add_extra_units(learner, pid, 7, hold_outputs=hold, held_texts=[])
+        assert out["admitted"] + out["refused"] == sw.EXTRA_K
+        context = learner._g9_context
+        assert context["problem_id"] == pid and len(context["units"]) == out["admitted"]
+        assert all(row == [not hold] * len(learner.responses) for row in context["out_eligible"])
+
+
+def test_the_extra_units_reading_follows_the_criteria_order():
+    def row(seed, sitting, cost, admitted=9, refused=0):
+        return {"seed": seed, "sitting": sitting, "cost": cost, "solved": cost < 320,
+                "admitted": admitted, "refused": refused}  # fmt: skip
+
+    def rows(extra7, extra8900, adm=9):
+        return [row(7, "plain", 80), row(8900, "plain", 80),
+                row(7, "extra", extra7, adm, 9 - adm), row(8900, "extra", extra8900, adm, 9 - adm),
+                row(7, "sham", 80, adm, 9 - adm), row(8900, "sham", 80, adm, 9 - adm)]  # fmt: skip
+
+    assert sw.extra_units_reading(rows(80, 80, adm=0))["label"] == (
+        "capacity could not be added under the silence rule on reused words"
+    )
+    assert sw.extra_units_reading(rows(77, 79))["label"] == "NO MOVEMENT"  # 1-3 lower is noise
+    assert sw.extra_units_reading(rows(76, 90))["label"] == "MOVED"  # 4 lower on one seed
+    capped = rows(80, 80)
+    capped[0].update(cost=320, solved=False)  # plain capped counts as 320; extra at 80 is 240 lower
+    assert sw.extra_units_reading(capped)["label"] == "MOVED"
+    one_refused = rows(76, 90)
+    one_refused[2].update(admitted=0, refused=9)  # a seed with every unit refused is not lower
+    assert sw.extra_units_reading(one_refused)["label"] == "NO MOVEMENT"
+    assert sw.extra_units_reading(rows(76, 90))["per_seed"][7]["extra_minus_plain"] == -4
+
+
+def test_carried_rows_runs_the_before_sit_hook_and_keeps_its_fields():
+    seen = []
+
+    def hook(learner, i, pid, solved):
+        seen.append((i, list(solved)))
+        return {"hooked": i}
+
+    rows, summary = sw.carried_rows(7, 0, "B", "combined", n=2, before_sit=hook)
+    assert [r["hooked"] for r in rows] == [0, 1] and seen[0] == (0, [])
+    assert "crashed" not in summary

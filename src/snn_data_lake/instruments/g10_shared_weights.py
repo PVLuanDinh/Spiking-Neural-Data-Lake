@@ -26,6 +26,8 @@ import pathlib
 import statistics
 import sys
 
+from snn_data_lake.growth.column_batch import K_PRIMARY, batch_size
+from snn_data_lake.growth.grown_code import latency
 from snn_data_lake.instruments import delayed_cue as dc
 from snn_data_lake.instruments import g10_generator_dev as gd
 from snn_data_lake.instruments import problem_generator as pg
@@ -364,9 +366,10 @@ def fresh_rows(seed, world, stream, cell, order, n=None, switch_last=False, form
     ]
 
 
-def carried_rows(seed, world, stream, cell, n=None, switch_last=False, forms=None):
+def carried_rows(seed, world, stream, cell, n=None, switch_last=False, forms=None, before_sit=None):
     """The stream taught problem after problem on one learner of the cell: (per-problem rows, summary).
-    With `switch_last` the last problem is taught with the other pair of answers (amendment 2)."""
+    With `switch_last` the last problem is taught with the other pair of answers (amendment 2).
+    `before_sit(learner, i, pid, solved)` runs just before each sitting; its dict joins that row."""
     learner, pids = build(seed, cell), stream_ids(stream, world)[:n]
     if forms is not None:
         pids = pids[: len(forms)]
@@ -418,6 +421,7 @@ def carried_rows(seed, world, stream, cell, n=None, switch_last=False, forms=Non
         epoch.update(taught=0, upto=i, n=len(pg.items(pid)), pid=pid, form=forms[i], wrong={})
         put_rows = _rows_for(learner, pid, forms[i])
         try:
+            extra = before_sit(learner, i, pid, list(solved)) if before_sit else {}
             out = gd.sit(learner, pid, seed, CAP, _problem(pid, forms[i]))
         except Exception as error:  # any error in the stream: void here, a crashed summary, no rows
             return [], {
@@ -455,6 +459,7 @@ def carried_rows(seed, world, stream, cell, n=None, switch_last=False, forms=Non
                 wrong_by_label=dict(epoch["wrong"]),
             )  # fmt: skip
         )
+        rows[-1].update(extra)
         if a3:
             rows[-1]["filler_weight"] = filler_weight(learner, pid)
         if cell == "answer.rows":
@@ -1005,6 +1010,103 @@ def a2_carried(fresh_file, seed, world, n=None):
     return out
 
 
+# ---- amendment 5, Part 1(a): the extra-units fixture look (report only; never called growth) --------
+
+EXTRA_ARM = "BATCH9"  # growth_campaign.run_arm's registered unit arm
+EXTRA_K = batch_size(EXTRA_ARM, K_PRIMARY)  # the engine's batch size, read from code, not tuned
+EXTRA_AT = 4  # the chosen problem's position on stream B (criteria, fixed before the look)
+NO_MOVE = 4  # presentations: a drop of 1-3 is single-sitting noise (reviewer B's pin)
+COULD_NOT_ADD = "capacity could not be added under the silence rule on reused words"
+
+
+def silent_units(learner, units, texts):
+    """(kept, refused): a unit is kept only if it does not spike on any of `texts` nor on filler-only
+    text (the empty text), read through the learner's own encoder and PSP constant."""
+    codes = [list(learner.encode(text_features(t, learner.n_in))) for t in (*texts, "")]
+    kept = [u for u in units if all(latency(u, c, learner.tau) is None for c in codes)]
+    return kept, len(units) - len(kept)
+
+
+def add_extra_units(learner, pid, seed, *, hold_outputs, held_texts):
+    """One batch of EXTRA_K units for `pid` from growth_campaign's targeted source, admitted UNCONDITIONALLY
+    (no diagnosis, no ledger) through the existing one-problem port, after the silence rule. The labels
+    are G7's fixture admission values. With `hold_outputs` every output weight stays at zero (sham)."""
+    from snn_data_lake.growth.growth_loop import make_admission
+    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    arm = gc.ArmLearner(  # the fixture seed is its own one-seed block (stated in the result)
+        learner, pg.problem(pid), seed, hold_outputs=hold_outputs, allowed_block=(seed, seed + 1)
+    )
+    units, _ = gc.targeted_source(arm)(EXTRA_K)
+    kept, refused = silent_units(learner, units, held_texts)
+    if kept:
+        admission = make_admission(
+            site=(0.5 / 14, 1.5 / 4),
+            centre_um=(0.0, 0.0),
+            density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+            seed=9000,
+        )  # G7's fixture values
+        labels, ticket = admission(
+            kept, pid, 0, resolve_problem=lambda p: p == pid, known_unit=lambda uid: False
+        )
+        arm.admit(kept, labels, ticket)
+    return {"admitted": len(kept), "refused": refused}
+
+
+def extra_units_row(seed, world, sitting):
+    """Stream B under `combined`, problems 0..EXTRA_AT-1 carried, then the chosen problem sat `plain`, with
+    `extra` units (outputs learn) or `sham` units (outputs held at zero). One rebuilt stream per call."""
+
+    def before(learner, i, pid, solved):
+        if i != EXTRA_AT or sitting == "plain":
+            return {}
+        texts = [pg.text(it) for p in solved for it in pg.items(p)]
+        return add_extra_units(learner, pid, seed, hold_outputs=sitting == "sham", held_texts=texts)
+
+    rows, summary = carried_rows(seed, world, "B", "combined", n=EXTRA_AT + 1, before_sit=before)
+    base = {"seed": seed, "world": world, "sitting": sitting}
+    if "crashed" in summary:
+        return dict(base, crashed=summary["crashed"])
+    chosen = rows[EXTRA_AT]
+    return dict(
+        base,
+        id=chosen["id"],
+        cost=chosen["cost"],
+        solved=chosen["solved"],
+        admitted=chosen.get("admitted"),
+        refused=chosen.get("refused"),
+        lost_end_solved=sum(r["lost_end"] for r in rows[:EXTRA_AT] if r["solved"]),
+        worst_epoch_loss_solved=summary["worst_epoch_loss_solved"],
+    )
+
+
+def extra_units_reading(rows):
+    """The criteria's reading, in their order: could not be added, no movement, else moved."""
+    by = {(r["seed"], r["sitting"]): r for r in rows}
+    seeds = sorted({r["seed"] for r in rows})
+    per_seed = {}
+    for s in seeds:
+        plain, extra, sham = (by[s, k] for k in ("plain", "extra", "sham"))
+        per_seed[s] = {
+            "plain": plain["cost"],
+            "extra": extra["cost"],
+            "sham": sham["cost"],
+            "extra_minus_plain": extra["cost"] - plain["cost"],
+            "extra_minus_sham": extra["cost"] - sham["cost"],
+            "admitted": extra["admitted"],
+            "refused": extra["refused"],
+            "lower": extra["admitted"] > 0 and extra["cost"] <= plain["cost"] - NO_MOVE,
+        }
+    if all(v["admitted"] == 0 for v in per_seed.values()):
+        label = COULD_NOT_ADD
+    elif not any(v["lower"] for v in per_seed.values()):
+        label = "NO MOVEMENT"
+    else:
+        label = "MOVED"
+    return {"label": label, "per_seed": per_seed}
+
+
 def main(argv):
     if not argv:
         seed = 7  # a fixture seed and world 0: no dev seed is read by the self-check
@@ -1051,6 +1153,14 @@ def main(argv):
         print(
             json.dumps(a4_reading(_load(args[0]), _load(args[1]), seeds), indent=1, sort_keys=True)
         )
+    elif command == "look5":  # OUT SEED WORLD: the three sittings and the fresh twin's cost
+        seed, world = int(args[1]), int(args[2])
+        pid = stream_ids("B", world)[EXTRA_AT]
+        fresh = _fresh_sit(seed, "combined", pid, "same", 0)
+        rows = [extra_units_row(seed, world, s) for s in ("plain", "extra", "sham")]
+        _append(args[0], [dict(r, fresh_cost=fresh["cost"]) for r in rows])
+    elif command == "readlook5":  # ROWS
+        print(json.dumps(extra_units_reading(_load(args[0])), indent=1, sort_keys=True))
     elif command == "read":
         m = json.loads(pathlib.Path(args[2]).read_text(encoding="ascii"))
         print(json.dumps(reading(_load(args[0]), _load(args[1]), m), indent=1, sort_keys=True))
