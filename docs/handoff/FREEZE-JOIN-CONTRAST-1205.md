@@ -24,3 +24,19 @@
 - The deciding block 772000-772063 does NOT run from this commit: its commit must carry both the ordinal keying and
   G3's seed gate (amendment (e), 9b5bc603) with a red that neighbouring seeds share no candidate stream (coordinator
   conditions 1-2, 09:56Z).
+
+## FEED-only pilot, attempt 2: pinned build (2026-12-05, before any result)
+
+- Attempt 1 (9ab2dba) aborted pre-data on every seed (learner deepcopy / RLock); recorded in the prereg's dated
+  disclosure section. No result written or opened; seed status unchanged (C and D, 10:04Z).
+- Run commit: this record's commit on claude/project-thread-a4e6s9. The population-building code is pinned to PR 23
+  head **dda8fe07**: src/snn_data_lake/growth/growth_loop.py, capacity_certificate.py, grown_feed.py and placement.py
+  are byte-identical to dda8fe07 there (deepcopy fix, "frozen-only licence" label, named seed block on the landing
+  ordinal keying). Under the pilot rules (prereg, C and D 10:00Z) the deciding run executes the same population commit,
+  or this pilot's sizing is void and the pilot re-runs on the same seeds.
+- Driver: `feed_readout.run_feed_pilot_seed` (moved from research/ for the P4c ratchet at 64f5aa6, logic unchanged),
+  per seed 9960-9967: `run_feed_pilot_seed(seed, feed_column=join_law_feed_column, return_rows=zero_return_rows,
+  problem_a=PROBLEMS["ii.twin"], problem_b=PROBLEMS["ii.xor"])`, epochs 400, default site (density =
+  DENSITY_FIXTURE_PER_MM2). Each seed in a fresh `home.throwaway_home()`; attempt 1's homes are not reused.
+- Disclosed (prereg dated section): growth past the first admission is licensed by the frozen-only certificate;
+  population sizes are upper bounds; each seed records `admission_batches_a` and report-only `certificate_with_units_a`.
