@@ -16,7 +16,9 @@ Every sleep replay step (the episode consolidator's `replay(steps)`, the value b
 METERED_SITES, listed in every receipt) is charged before it runs; a replay the budget cannot pay is not run and
 the refusal is recorded. A meter that cannot charge (a moved signature, a replay outside a metered step, as in
 close()) is recorded and the driver refuses after that tick or at close. Generation wake and sleep run under a
-second fixed allowance G per generation, the same for every arm; when G is spent the generation steps no further.
+second fixed allowance G per generation, the same for every arm. G must cover the fixed wake and sleep ticks, which
+are set aside first (they always run, so the sleep that saves is never starved); only replay draws on the rest, and
+replay it cannot pay for is not run and is recorded. The rule for setting G belongs to the test plan.
 A tick is ONE call: other sleep work inside it (grower judging and refit, attractor replay, nightly skills) costs
 one tick however much it does, and is what the CPU and admitted-units records guard. Owed once settings are bound:
 the replay setting's binding site is a metered call. `teach_ticks` and "one replay step = one tick" are authored
@@ -290,7 +292,11 @@ class CarriedLakeEngine:
         TickBudget(B)  # validates B
         TickBudget(
             G
-        )  # validates G, the per-generation allowance (wake + generation sleep), same for every arm
+        )  # G: the per-generation allowance (wake + generation sleep), same for every arm
+        if G < wake_ticks + sleep_ticks:
+            raise ValueError(
+                f"G {G} must cover the fixed wake + sleep ticks ({wake_ticks} + {sleep_ticks})"
+            )
         self.root, self.seed, self.mode = Path(root), int(seed), mode
         self.bind, self.B, self.G, self.teach_ticks = bind, B, G, teach_ticks
         self.wake_ticks, self.sleep_ticks, self.epochs = wake_ticks, sleep_ticks, epochs
@@ -302,7 +308,7 @@ class CarriedLakeEngine:
         self._exam_n = 0
         self.brain, self.generation, self.budget = None, 0, None
         self.calls = 0  # the driver's own count of brain.tick() calls, whatever the brain reports
-        self._active, self.gen_budget = None, None
+        self._active, self.gen_base, self.gen_budget = None, None, None
         self.meter_faults, self.replay_refused = [], []
         self.generation_ticks, self.receipts = {}, []
         self._prev_home = os.environ.get("NORD_HOME")
@@ -324,7 +330,9 @@ class CarriedLakeEngine:
             raise EngineRefused(f"boot refused R2: {self.brain._r2_fault}")
         self.generation = g
         apply_settings(self.brain, self.settings, self.apply_settings)
-        self.gen_budget = TickBudget(self.G)
+        # reviewer A: the fixed wake and sleep ticks are set aside first; only replay draws on the rest
+        self.gen_base = TickBudget(max(self.wake_ticks + self.sleep_ticks, 1))
+        self.gen_budget = TickBudget(max(self.G - self.wake_ticks - self.sleep_ticks, 1))
         self._meter_replay()
         self.boot_digest = learner_digest(self.brain.brain._ixn)  # before this generation's wake
         self.boot_posed = posed_digest(self.brain)
@@ -372,7 +380,7 @@ class CarriedLakeEngine:
                 raise EngineRefused(f"metered site {site} moved: {site_signature(obj)} != {params}")
             obj.replay = metered(site, obj.replay, size_of)
 
-    def step(self, phase, n, kind, budget=None):
+    def step(self, phase, n, kind, budget=None, replay_budget=None):
         """Drive the brain `n` ticks at clock `phase`, charging `budget` (default: the sitting's) ONE tick
         before each call and every replay step inside it. The count is the driver's own; the brain's
         counters are never read. Raises BudgetSpent (after the tick, if a replay was refused). Returns
@@ -381,7 +389,7 @@ class CarriedLakeEngine:
         if budget is None:
             raise EngineRefused("step outside a sitting needs an explicit budget")
         modes = []
-        self._active = budget
+        self._active = budget if replay_budget is None else replay_budget
         try:
             for _ in range(n):
                 budget.charge(1, kind)
@@ -400,13 +408,13 @@ class CarriedLakeEngine:
             raise EngineRefused(f"a replay meter failed: {self.meter_faults}")
 
     def _generation_step(self, phase, n, kind):
-        """Generation wake/sleep under the generation's fixed allowance G: when G is spent the generation
-        steps no further (and replay G cannot pay is not run); the refusal is recorded, never raised."""
-        try:
-            self.step(phase, n, kind, budget=self.gen_budget)
-        except BudgetSpent:
-            pass
-        self.generation_ticks[self.generation] = dict(self.gen_budget.by_kind)
+        """Generation wake/sleep: the ticks come out of the reserved base (they always run); replay draws on
+        the rest of G, and replay it cannot pay is not run and is recorded, never raised."""
+        self.step(phase, n, kind, budget=self.gen_base, replay_budget=self.gen_budget)
+        self.generation_ticks[self.generation] = self._gen_ticks()
+
+    def _gen_ticks(self):
+        return {**self.gen_base.by_kind, **self.gen_budget.by_kind}
 
     # ---- run_stream's hooks ----
     def make_learner(self):
@@ -527,7 +535,7 @@ class CarriedLakeEngine:
             "closed": closed,
             "posed": posed,
             "G": self.G,
-            "gen_ticks": dict(self.gen_budget.by_kind),
+            "gen_ticks": self._gen_ticks(),
             "gen_refused": self.gen_budget.exhausted,
             "replay_refused": list(self.replay_refused),
             "metered_sites": sorted(METERED_SITES),

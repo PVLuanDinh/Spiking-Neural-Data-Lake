@@ -225,8 +225,15 @@ def test_red_a_planted_high_replay_ratio_is_cut_off_at_generation_sleep(root, mo
         e.make_learner()
         e.finish()
     rec = e.receipts[0]
-    assert rec["gen_refused"] and rec["gen_ticks"]["sleep"] < 5
+    assert (
+        rec["gen_refused"] and rec["gen_ticks"]["sleep"] == 5
+    )  # base ticks reserved: all five ran
     assert rec["replay_refused"] and rec["replay_refused"][0]["steps"] == 600
+
+
+def test_red_g_must_cover_the_fixed_wake_and_sleep_ticks(root):
+    with pytest.raises(ValueError, match="cover the fixed"):
+        _engine(root, "CARRIED", wake_ticks=3, sleep_ticks=3, G=5)
 
 
 def test_metered_sites_match_the_real_replay_signatures():
