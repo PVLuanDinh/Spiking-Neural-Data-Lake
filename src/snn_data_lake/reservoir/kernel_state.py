@@ -51,6 +51,11 @@ _ALIGN = 128
 _FRAME = "kernel_state.v1"  # the _T_STATE name; a layout change ships kernel_state.v2 + its
 # own migration disposition (§3.5) -- the version lives in the NAME so latest-wins per name
 # can never silently mix layouts.
+#: D4 Phase B (A22.7, field-list keyed): a state that holds EXTRA fields (the per-unit `model` id and
+#: a non-LIF model's own state, e.g. ALIF `a`) saves under this name with its field list in the blob.
+#: A state with no extra fields keeps `kernel_state.v1` and its exact bytes; a v1 blob restores as
+#: a state with no extra fields (= all LIF). Adding a model never changes the pure-LIF frame.
+_FRAME_EXTRA = "kernel_state.v2"
 
 #: (field, dtype-string) -- the S0 equation owners' state set (LIF/ALIF; see module docstring).
 FIELDS = (
@@ -77,9 +82,11 @@ def _aligned_zeros(n, dtype):
 class KernelState:
     """SoA state for `n_units` units across contiguously-indexed faculties."""
 
-    def __init__(self, faculties):
+    def __init__(self, faculties, extra_fields=()):
         """faculties: ordered [(name, n_units)]. Index space is their concatenation, so every
-        faculty is one contiguous [start, stop) slice -- the layout IS the registry."""
+        faculty is one contiguous [start, stop) slice -- the layout IS the registry.
+        extra_fields: [(field, dtype)] allocated beside the S0 set, only when a non-LIF model is
+        present (D4 Phase B, lazy fields); none of them may shadow an S0 field."""
         import numpy as np
 
         if not faculties:
@@ -95,7 +102,11 @@ class KernelState:
             self.ranges[name] = (at, at + n)
             at += n
         self.n_units = at
-        self.arrays = {f: _aligned_zeros(at, dt) for f, dt in FIELDS}
+        self.extra_fields = tuple((str(f), str(dt)) for f, dt in extra_fields)
+        names = [f for f, _dt in FIELDS] + [f for f, _dt in self.extra_fields]
+        if len(set(names)) != len(names):
+            raise ValueError(f"extra fields {self.extra_fields} repeat or shadow a field")
+        self.arrays = {f: _aligned_zeros(at, dt) for f, dt in FIELDS + self.extra_fields}
         assert all(a.ctypes.data % _ALIGN == 0 for a in self.arrays.values())
         self._np = np
         #: THE ONE RECORDING FLAG (D11, BrainCog set_requires_fp): None = recording OFF;
@@ -113,10 +124,14 @@ class KernelState:
         import numpy as np
 
         buf = io.BytesIO()
+        extra = {}
+        if self.extra_fields:
+            extra = {"fields": np.array(json.dumps([list(f) for f in self.extra_fields]))}
         np.savez(
             buf,
-            layout=np.array(_FRAME),
+            layout=np.array(_FRAME_EXTRA if self.extra_fields else _FRAME),
             faculties=np.array(json.dumps([[k, *v] for k, v in self.ranges.items()])),
+            **extra,
             **self.arrays,
         )
         return buf.getvalue()
@@ -136,17 +151,24 @@ class KernelState:
 
         try:
             with np.load(io.BytesIO(blob), allow_pickle=False) as z:
-                if str(z["layout"]) != _FRAME:
+                layout = str(z["layout"])
+                if layout == _FRAME:
+                    extra = ()
+                elif layout == _FRAME_EXTRA:
+                    extra = tuple(tuple(f) for f in json.loads(str(z["fields"])))
+                    if not extra:
+                        return None
+                else:
                     return None
                 ranges = json.loads(str(z["faculties"]))
-                arrays = {f: z[f].copy() for f, _dt in FIELDS}
+                arrays = {f: z[f].copy() for f, _dt in FIELDS + extra}
+            state = cls([(name, hi - lo) for name, lo, hi in ranges], extra_fields=extra)
         except Exception:
             return None
-        state = cls([(name, hi - lo) for name, lo, hi in ranges])
         if any(state.ranges[name] != (lo, hi) for name, lo, hi in ranges):
             return None
-        for f, _dt in FIELDS:
-            if arrays[f].shape != (state.n_units,):
+        for f, dt in FIELDS + state.extra_fields:
+            if arrays[f].shape != (state.n_units,) or arrays[f].dtype != np.dtype(dt):
                 return None
             state.arrays[f][:] = arrays[f]
         return state

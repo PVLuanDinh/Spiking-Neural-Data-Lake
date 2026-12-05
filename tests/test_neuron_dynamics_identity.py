@@ -58,11 +58,13 @@ def test_flag_off_refuses(key):
         TickTrace.compare(live, TickTrace(), expect_ticks=fx.n_ticks(key))
 
 
-def test_phase_a_accepts_only_one_lif_plugin():
-    """A1.S: `models=None` (= LIF) or exactly one plug-in named "lif" with no extra fields."""
+def test_registry_refuses_malformed_model_sets():
+    """D4 Phase B (A22, replaces Phase A's one-LIF-only check, A1.S): a non-empty tuple of
+    distinct-named plug-ins whose fields the state holds; several models need the `model` field.
+    A same-name single plug-in is accepted here and told apart by its fingerprint (R2)."""
     kt = fx.f1_kernel(1, 1, 0)
     other = NeuronModel("alif", (), (), LIF.integrate, LIF.fire, LIF.reset)
     with_field = NeuronModel("lif", (("a", "<f4"),), (), LIF.integrate, LIF.fire, LIF.reset)
-    for bad in ((other,), (LIF, LIF), (), (with_field,), LIF):
+    for bad in ((LIF, LIF), (), (with_field,), LIF, (LIF, other)):
         with pytest.raises(ValueError):
             KernelTick(kt.state, kt.syn, 0.5, 0.0, 0, models=bad)

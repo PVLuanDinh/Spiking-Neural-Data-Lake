@@ -170,6 +170,17 @@ def restore(blob, kt):
     state = KernelState.from_blob(state_blob)
     if state is None:
         raise SnapshotRefused("embedded KernelState frame refused (see kernel_state)")
+    # D4 Phase B: the field set (the models' own state) and the per-unit `model` ids are topology
+    # the kernel was BUILT with, like the synapse table: compared, never overwritten.
+    if set(state.arrays) != set(kt.state.arrays):
+        raise SnapshotRefused(
+            f"state field set differs: snapshot {sorted(state.arrays)} vs kernel "
+            f"{sorted(kt.state.arrays)}"
+        )
+    if "model" in state.arrays and not np.array_equal(
+        state.arrays["model"], kt.state.arrays["model"]
+    ):
+        raise SnapshotRefused("per-unit model assignment differs: a different brain")
     for field, arr in state.arrays.items():
         kt.state.arrays[field][:] = arr
     kt.tick_index = tick_index
