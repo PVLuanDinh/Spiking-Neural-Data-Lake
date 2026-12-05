@@ -183,12 +183,15 @@ def test_problems_ids_are_unchanged():
 # The three membership refusals of design section 9, copied from the code at 73538ada:
 #   readout/posed_problem.py:68   OwnedPartDReader.__init__
 #   readout/posed_problem.py:464  PosedActor.__init__
-#   growth/growth_loop.py:689     CanonicalGrowthAdapter.__init__
+#   growth/growth_loop.py:689     CanonicalGrowthAdapter.__init__  (this site was RE-COPIED on
+#                                 2026-12-05 when c1d entered the list; no longer 73538ada's line)
 REFUSAL_CUSTOM = "unknown/custom Problem factory"
-REFUSAL_ADAPTER = "registered ii.xor/ii.twin problem required"
+# 2026-12-05 (reviewers A+B, dated pre-data line): the adapter's closed allow-list gained c1d on its
+# C16 pass (g3-c16-port-control-1205.md); the site and its message name the three listed problems.
+REFUSAL_ADAPTER = "registered ii.xor/ii.twin/c1d problem required"
 SITE_CUSTOM = '_need(tp.PROBLEMS.get(problem.id) is problem, "unknown/custom Problem factory")'
 SITE_REGISTERED = '_need(factory["problem_id"] in tp.PROBLEMS, "registered problem")'
-SITE_ADAPTER = 'raise ValueError("registered ii.xor/ii.twin problem required")'
+SITE_ADAPTER = 'raise ValueError("registered ii.xor/ii.twin/c1d problem required")'
 
 
 def test_the_membership_refusal_sites_are_byte_identical():

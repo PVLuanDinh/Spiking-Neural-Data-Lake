@@ -256,7 +256,8 @@ def posed_source(value):
             raise PosedRefused(m)
 
     need(
-        type(value) is dict and value.get("op") in {"bind", "teach", "read", "reset", "admit"},
+        type(value) is dict
+        and value.get("op") in {"bind", "teach", "read", "reset", "admit", "retire"},
         "unknown typed posed operation",
     )
     op = value["op"]
@@ -404,6 +405,14 @@ def posed_source(value):
         need(
             set(value) == common | {"units", "birth_rows", "w_feed", "attachments"},
             "admission fields",
+        )
+    elif op == "retire":
+        # one-grower T6c piece B (2026-12-05): the unit is named by its ID, never by position
+        need(
+            set(value) == common | {"unit_id"}
+            and type(value["unit_id"]) is int
+            and value["unit_id"] >= 0,
+            "retire names one unit by its id",
         )
     else:
         need(set(value) == common, "reset fields")
@@ -800,6 +809,58 @@ class PosedActor:
                         getattr(self.port, attr)[old_k]
                     )
             staged.port.pending = [(new_index[old_keys[k]], t) for k, t in self.port.pending]
+            for attr in ("clock", "last_event_id", "reset_count"):
+                setattr(staged.port, attr, getattr(self.port, attr))
+            staged.port._validate_state()
+        staged.clock, staged.last_event_id = self.clock, self.last_event_id
+        staged.reads, staged.teaches = self.reads, self.teaches
+        staged.return_neutered = self.return_neutered
+        return staged
+
+    def retired(self, value, birth_records):
+        """Stage a retire (one-grower T6c piece B): the named unit comes OUT in one step, its unit row,
+        its feed column, its output mask and its return-port entries together, so the feed stays
+        (pool rows x units). Staged like an admission (the actor's shape changes; `_effect` refuses
+        it by its own line). Every other unit keeps its learned outputs, feed column and port state.
+        The birth row in the lake is immortal and stays; only the actor's carrier drops it."""
+        _need(self.factory["population_origin"] == "born", "constructed control retires nothing")
+        uid = value["unit_id"]
+        ids = [u.unit_id for u in self.units]
+        _need(uid in ids, "retire names a unit this actor holds, by its id")
+        k = ids.index(uid)
+        factory = copy.deepcopy(self.factory)
+        for key in ("units", "birth_rows"):
+            factory[key] = [r for r in factory[key] if r["unit_id"] != uid]
+        factory["w_feed"] = [row[:k] + row[k + 1 :] for row in factory["w_feed"]]
+        factory["attachments"] = [r for r in factory["attachments"] if r["target"] != uid]
+        del factory["out_eligible"][k]
+        staged = type(self)(factory, birth_records)
+        _need(
+            unit_rows(staged.units) == [r for r in unit_rows(self.units) if r["unit_id"] != uid]
+            and staged.feed == [row[:k] + row[k + 1 :] for row in self.feed],
+            "retire removes exactly the named unit; no other learned output or feed column moves",
+        )
+        staged.reader.load_state_dict(self.reader.state_dict())
+        if staged.port is not None:
+            old_index = {(r["source"], r["target"]): i for i, r in enumerate(self.port.rows)}
+            _need(
+                all(
+                    self.port.rows[old_index[(r["source"], r["target"])]] == r
+                    for r in staged.port.rows
+                ),
+                "retire cannot replace a kept attachment or receipt",
+            )
+            new_index = {}
+            for new_k, r in enumerate(staged.port.rows):
+                old_k = old_index[(r["source"], r["target"])]
+                new_index[old_k] = new_k
+                for attr in ("weights", "eligibility", "pre", "post"):
+                    getattr(staged.port, attr)[new_k] = copy.deepcopy(
+                        getattr(self.port, attr)[old_k]
+                    )
+            staged.port.pending = [
+                (new_index[i], t) for i, t in self.port.pending if i in new_index
+            ]
             for attr in ("clock", "last_event_id", "reset_count"):
                 setattr(staged.port, attr, getattr(self.port, attr))
             staged.port._validate_state()

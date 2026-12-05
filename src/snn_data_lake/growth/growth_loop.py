@@ -270,8 +270,10 @@ class Ledger:
         self._write(problem_id, "open", budget=budget, baseline=base, n_codes=int(n_codes))
         return self.ledger(problem_id)
 
-    def record_spend(self, problem_id, units, evals):
-        self._write(problem_id, "spend", units=int(units), evals=int(evals))
+    def record_spend(self, problem_id, units, evals, **report):
+        """`report`: fields the row carries and no rule reads (the admission assertion's draws used,
+        candidates drawn and candidates refused; one-grower-t6-fold-1205.md section 25 point 5)."""
+        self._write(problem_id, "spend", units=int(units), evals=int(evals), **report)
 
     def record_run(self, problem_id):
         self._write(problem_id, "run")
@@ -504,8 +506,9 @@ def label_probabilities(drives):
     return softmax(list(drives))
 
 
-#: the posed door's label while its certificate reads the frozen code alone (see CanonicalGrowthAdapter.diagnose)
+#: the posed door's licence labels: which code its certificate read (see CanonicalGrowthAdapter.diagnose)
 FROZEN_ONLY_LICENCE = "frozen-only licence"
+GROWN_LICENCE = "frozen + grown segment licence"
 
 #: G3's seed block (SEEDS.md): every seed the loop hands a randomness stream stays inside it
 SEED_BLOCK = (9000, 10000)
@@ -590,6 +593,8 @@ class GrowthLoop:
         *,
         admission,
         resolve_problem,
+        after_admit=None,
+        after_attempt=None,
     ):
         # The refusal stays an UNBOUND call: a subclass override of require_ready cannot
         # license a loop (tests/test_growth_loop.py pins it). Exactly the base gate: every
@@ -616,6 +621,15 @@ class GrowthLoop:
         # the admission (labels + G7's gate, `make_admission`) and the problem resolver are REQUIRED: no grown
         # unit can reach the learner without a ticket (the 2026-10-04 amendment)
         self.admission, self.resolve_problem = admission, resolve_problem
+        # one-grower T6c: the grower's taught guard 2, called right after the learner's admit with
+        # (loop, units, the segment before); None on a bare loop (tests only)
+        self.after_admit = after_admit
+        # the grower's commit, called after every attempt's teaching with (loop, epochs, solved) BEFORE
+        # the attempt row is written; False = the trial was discarded. None: no held problem named
+        self.after_attempt = after_attempt
+        self.before_attempt = None  # set by the grower beside after_attempt: the trial opens here
+        self.source_dry = False  # the source's report (or True) once it had no batch to give
+        self.stop = False  # set by the grower's commit: end this run paused (amendment (i))
         self._ran = False
 
     def _may_grow(self, rec):
@@ -639,7 +653,8 @@ class GrowthLoop:
         out = self.source(self.batch)
         # a searching source returns (units, evaluations) so the matched-search-budget controls are paid in
         # the same currency (2.6; Codex cp5 #7); a plain list evaluated nothing it can report
-        units, evals = out if isinstance(out, tuple) else (out, 0)
+        # a source that asserts at admission adds a third member, its report for the spend row
+        units, evals, report = (*out, {})[:3] if isinstance(out, tuple) else (out, 0, {})
         try:
             if (
                 units and len(units) != self.batch
@@ -663,17 +678,22 @@ class GrowthLoop:
                 labels = list(labels)
                 self.ledger.record_units(units, labels, self.problem_id, batch_id)  # write-ahead
         except (LedgerError, ValueError):  # UnitLabelRefused is a ValueError
-            self._pay_search(evals)  # a refused batch still paid its search (G7 refutation 1)
+            self._pay_search(
+                evals, report
+            )  # a refused batch still paid its search (G7 refutation 1)
             raise
         if not units:
-            self._pay_search(evals)
+            self._pay_search(evals, report)
+            self.source_dry = report or True  # the grower names the disposition "source exhausted"
             return False
         self._mark_run()
-        self.ledger.record_spend(self.problem_id, len(units), evals=evals)
+        self.ledger.record_spend(self.problem_id, len(units), evals=evals, **report)
         before = tuple(self.learner.segment)
         self.learner.admit(
             units, labels, ticket
         )  # a conforming adapter appends through grown_code.admit_rows (none exists in src yet: the learner port waits on R2's P1)
+        if self.after_admit is not None:
+            self.after_admit(self, units, before)
         if (
             not ticket.consumed
         ):  # detection after the fact: the loop cannot un-admit (2026-10-06 amendment (e))
@@ -699,14 +719,18 @@ class GrowthLoop:
             self.ledger.record_run(self.problem_id)
             self._ran = True
 
-    def _pay_search(self, evals):
+    def _pay_search(self, evals, report=None):
         if evals:
             self._mark_run()
-            self.ledger.record_spend(self.problem_id, 0, evals=evals)
+            self.ledger.record_spend(self.problem_id, 0, evals=evals, **(report or {}))
 
     def _attempt(self):
         """One attempt; a solve durably saves (P4d) before the optional sink is told."""
+        if self.before_attempt is not None:
+            self.before_attempt(self)
         solved = bool(self.learner.attempt(self.epochs))
+        if self.after_attempt is not None and not self.after_attempt(self, self.epochs, solved):
+            return False  # the trial was discarded: no attempt row (its trial row holds the epochs)
         self._mark_run()
         self.ledger.record_attempt(self.problem_id, solved, self.epochs)
         if solved:
@@ -741,7 +765,7 @@ class GrowthLoop:
         if self.diagnosis and self.learner.diagnose() == "DATA":
             self.ledger.set_state(self.problem_id, "CONTRADICTORY")
             return self.ledger.ledger(self.problem_id)
-        self._ran = False
+        self._ran, self.source_dry, self.stop = False, False, False
         if (
             rec.runs_this_budget > 0
         ):  # read BEFORE any write of this run: `rec` is the replayed ledger
@@ -774,10 +798,20 @@ class GrowthLoop:
                 idle += 1
             if self._attempt():
                 return self.ledger.ledger(self.problem_id)
+            if self.stop:  # amendment (i): the grower's early stop on refused trials
+                return self._paused()
 
     def _paused(self):
         self.ledger.set_state(self.problem_id, "UNSOLVED")
         return self.ledger.ledger(self.problem_id)
+
+
+#: The posed path's CLOSED identity allow-list: named registered problems only (never "any Problem", no
+#: generated or unregistered problem). ii.xor and ii.twin are the original two; ii.xor stays listed with its
+#: C16 finding (its witness is not expressible as first-crossing units: REFUSED, unread in G3). c1d entered
+#: 2026-12-05 (reviewers A+B) on its C16 pass (g3-c16-port-control-1205.md). ACCEPTANCE IS NOT SOLVABILITY:
+#: C16 passed with the stack OFF; whether the stacked learner solves c1d on the posed path is unmeasured.
+CANONICAL_PROBLEMS = ("ii.xor", "ii.twin", "c1d")
 
 
 class CanonicalGrowthAdapter:
@@ -823,10 +857,10 @@ class CanonicalGrowthAdapter:
             raise ValueError("canonical post time required")
         if tuple(learner.responses) != tuple(_IXN_INTENTS):
             raise ValueError("canonical response order required")
-        if type(problem) is not tp.Problem or not (
-            problem is tp.PROBLEMS["ii.xor"] or problem is tp.PROBLEMS["ii.twin"]
+        if type(problem) is not tp.Problem or not any(
+            problem is tp.PROBLEMS[pid] for pid in CANONICAL_PROBLEMS
         ):
-            raise ValueError("registered ii.xor/ii.twin problem required")
+            raise ValueError("registered ii.xor/ii.twin/c1d problem required")
 
         reader = Reader(learner, history=False)
         epochs = list(problem.teach_epochs(seed, 1))
@@ -1148,15 +1182,36 @@ class CanonicalGrowthAdapter:
         return source
 
     def diagnose(self):
+        """The certificate on the code the learner READS (dated 2026-12-05, A+B): the taught items, plus
+        the grown segment and its return queue taken from the learner's OWN context by the reader's own
+        parse -- one queue, never a second copy. With no grown unit in the context it is the frozen code
+        alone, and the row says which licence it carries."""
         from snn_data_lake.growth import capacity_certificate
+        from snn_data_lake.readout.posed_problem import _chat_context
 
+        units, afferents = (), None
+        if self.learner._g9_context is not None:
+            context, units, afferents = _chat_context(self.learner)
+            if context["problem_id"] != self.problem.id:
+                raise LedgerError(
+                    f"problem {self.problem.id!r}: the learner's context holds "
+                    f"{context['problem_id']!r}'s segment"
+                )
         self.last_diagnosis = capacity_certificate.diagnose(
-            self.learner, self._texts, self._labels, history_texts=None, units=()
+            self.learner,
+            self._texts,  # the TAUGHT items (teach epoch 1), never validation items
+            self._labels,
+            history_texts=None,
+            units=tuple(units),
+            # no context: the call the frozen-only door made, argument for argument. With one, the
+            # reader's span is built on the pre-frozen teach schedule's items (reviewer B)
+            **(
+                {}
+                if afferents is None
+                else {"afferents": afferents, "taught": (self._texts, self._labels)}
+            ),
         )
-        # DATED 2026-12-05 (reviewers A+B): this door diagnoses the frozen code alone (units=()), so
-        # its licence cannot change after an admission. Every result row says so until the fix lands
-        # (after the separability reader); no disposition, arm number or G9 seed goes through it.
-        self.last_diagnosis.log["licence"] = FROZEN_ONLY_LICENCE
+        self.last_diagnosis.log["licence"] = GROWN_LICENCE if units else FROZEN_ONLY_LICENCE
         return self.last_diagnosis.kind
 
     def evidence(self):
@@ -1187,8 +1242,12 @@ class CanonicalGrowthAdapter:
             "log": copy.deepcopy(diagnosis.log),
             "witness": witness,
             "separator": separator,
-            "scope": "canonical-frozen-code-only",
-            "licence": FROZEN_ONLY_LICENCE,
+            "scope": (
+                "canonical-frozen-code-only"
+                if diagnosis.log.get("licence") != GROWN_LICENCE
+                else "canonical-frozen-plus-grown-segment"
+            ),
+            "licence": diagnosis.log.get("licence", FROZEN_ONLY_LICENCE),
             "missing": list(CanonicalGrowthAdapter.readiness(self)),
         }
 
