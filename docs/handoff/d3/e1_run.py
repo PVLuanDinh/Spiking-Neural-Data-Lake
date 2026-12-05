@@ -26,7 +26,7 @@ import tempfile
 
 import numpy as np
 
-C_Q = 98687  # PROVISIONAL (A14 item 1): replaced by the twelve-seed value before any counted run
+C_Q = 98484  # FROZEN by the twelve-seed rule (A14 item 1; brain seeds 104-115, k 0.66545)
 SELECTION_SEEDS = (362, 363, 364, 365)  # board SEEDS.md line 58 (A14 09:30Z line)
 E1_SEEDS = tuple(range(212, 228))  # board SEEDS.md line 53
 GAINS = (0.1, 0.3, 1.0, 3.0, 10.0)

@@ -1,0 +1,14 @@
+host: frac_bits 12 p_parts 1 threads 1 python 3.14.6 gil_disabled 1 machine x86_64 processor x86_64
+posed seed 108: inputs 220 pool steps 220 mean|drive| 0.68760 (step sd 0.02252) const-THR rate 0.1819
+posed seed 109: inputs 220 pool steps 220 mean|drive| 0.65756 (step sd 0.03236) const-THR rate 0.1469
+posed seed 110: inputs 220 pool steps 220 mean|drive| 0.65926 (step sd 0.01736) const-THR rate 0.1328
+posed seed 111: inputs 220 pool steps 220 mean|drive| 0.65586 (step sd 0.02179) const-THR rate 0.1536
+posed seed 112: inputs 220 pool steps 220 mean|drive| 0.66258 (step sd 0.01878) const-THR rate 0.1403
+posed seed 113: inputs 220 pool steps 220 mean|drive| 0.64951 (step sd 0.02193) const-THR rate 0.1396
+posed seed 114: inputs 220 pool steps 220 mean|drive| 0.68256 (step sd 0.02076) const-THR rate 0.1460
+posed seed 115: inputs 220 pool steps 220 mean|drive| 0.67412 (step sd 0.02129) const-THR rate 0.1434
+posed ALL: mean|drive| 0.66613 sd_seed 0.01368 (2.05% of k) rate 0.1481 -> k = 0.66613, c_q = 98383
+
+real	0m8.324s
+user	0m8.251s
+sys	0m0.706s
