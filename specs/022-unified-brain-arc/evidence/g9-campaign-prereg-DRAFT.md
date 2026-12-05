@@ -599,3 +599,10 @@ Section 4's paired SDs assume the new key; a pilot run on the old key is not a P
   freezing at N = 256 without RIW's result are Luan's. Seed blocks and the (alpha)/(beta) form are integrator-level.
 - Added to section 6: **20.** the copy's bytes and time per episode at the registered N; **21.** R-KEY-UNIQUE counted
   RED on its planted case.
+- **Correction to R1.6 and the owner-values line above (author, same day, read against this file):** the cap is NOT open.
+  #6514 was answered by Luan on 2026-10-29 ("Fund more runs"; section "Owner answers, 2026-10-29"): the campaign runs to
+  the powered cap that section 4.4's simulation sets from the pilot SD, re-derived at alpha_1 (planning 18 / 39 / 69 seeds
+  at SD_upper/delta = 1 / 1.5 / 2); only paid cloud compute needs a further owner yes. Section 6 item 4 (delta, pi0/pi1,
+  r, budget B, the split rule, O3's margin) is marked "author choice" in section 6, not an owner value; it is drafted with
+  G2's registered problems and the pilot's cost, before the pilot. The one owner value R1 adds is freezing at N = 256
+  without RIW's result.
