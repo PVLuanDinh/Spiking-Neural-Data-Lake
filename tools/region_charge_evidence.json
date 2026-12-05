@@ -15,6 +15,66 @@
       "provenance": "replay_twice: the real astrocyte's engaging gain field vs a pinned unmodulated [1.0, 1.0]; downstream LIF spike counts diverged and rose after Ca crossed threshold -- the diffuse channel, not the schedule, moved transmission; self-check re-measures and requires `measured` to reproduce"
     },
     {
+      "edge": [
+        "brain",
+        "carried_encoder_out",
+        "recurrent_pool",
+        "encoder_in"
+      ],
+      "diverged": true,
+      "measured": {
+        "reads": 20,
+        "n_frames": 20,
+        "response": 207.0
+      },
+      "provenance": "replay_twice (GAP5), MEASURED IN THE PROBE, NOT ON THE BRAIN'S TICK PATH (the default tick reaches none of the engine edges, DESIGN-E5.md section 5); it shows the EXISTENCE of charge, not its size (recorded at one fixture seed, seeds 0-9 swept before recording, 10/10): the carried encoder in recurrent_pool.transported_encoder's copy form (32 rows aligned with the percepts) installed by replace_encoder vs the pool's own birth encoder; the carried rows fire more live (response = carried-row activity, live - pinned); the dead-stream control (every frame = the pin) held; port_charge_probe's self-check re-measures and requires `measured` to reproduce"
+    },
+    {
+      "edge": [
+        "brain",
+        "problem_out",
+        "growth_stop",
+        "problem_in"
+      ],
+      "diverged": true,
+      "measured": {
+        "reads": 30,
+        "n_frames": 30,
+        "response": 0.4
+      },
+      "provenance": "replay_twice (GAP5), MEASURED IN THE PROBE, NOT ON THE BRAIN'S TICK PATH (the default tick reaches none of the engine edges, DESIGN-E5.md section 5); it shows the EXISTENCE of charge, not its size (recorded at one fixture seed, seeds 0-9 swept before recording, 10/10): a posed-id KEY stream (real taught_problems ids, as growth_loop poses them) into the real GrowthStop's problem verdict over fixed observed states vs every tick pinned to another valid id (c1d, solved); share of verdicts matching the posed problem's own state, live - pinned (GAP5 V1 option A's charge definition: swap in another valid key); the dead-stream control (every frame = the pin) held; port_charge_probe's self-check re-measures and requires `measured` to reproduce"
+    },
+    {
+      "edge": [
+        "brain",
+        "teach_out",
+        "interaction_learning",
+        "teach_in"
+      ],
+      "diverged": true,
+      "measured": {
+        "reads": 48,
+        "n_frames": 48,
+        "response": 0.666667
+      },
+      "provenance": "replay_twice (GAP5), MEASURED IN THE PROBE, NOT ON THE BRAIN'S TICK PATH (the default tick reaches none of the engine edges, DESIGN-E5.md section 5); it shows the EXISTENCE of charge, not its size (recorded at one fixture seed, seeds 0-9 swept before recording, 10/10): the brain's taught-label KEY stream (three planted text classes) into the learner's interact teaching branch (+1 taught neuron, -1 wrong answer) vs every turn pinned to one valid label (c0); second-half accuracy against the true labels, live - pinned; the dead-stream control (every frame = the pin) held; port_charge_probe's self-check re-measures and requires `measured` to reproduce"
+    },
+    {
+      "edge": [
+        "dopamine_nuclei",
+        "da_out",
+        "interaction_learning",
+        "reward_in"
+      ],
+      "diverged": true,
+      "measured": {
+        "reads": 40,
+        "n_frames": 40,
+        "response": 0.3
+      },
+      "provenance": "replay_twice (GAP5), MEASURED IN THE PROBE, NOT ON THE BRAIN'S TICK PATH (the default tick reaches none of the engine edges, DESIGN-E5.md section 5); it shows the EXISTENCE of charge, not its size (recorded at one fixture seed, seeds 0-9 swept before recording, 10/10): the recorded closed loop: DopamineNuclei's phasic rate (da_out) for right/wrong answers, signed off-wire by the modulator's lr_of_level + THE conversion DopamineModulator.signed_factor (baseline = the live nucleus's tonic), deposited by the learner's scalar R-STDP branch vs a pinned tonic rate; last-quarter accuracy on targets the untrained learner misses, live - pinned; the dead-stream control (every frame = the pin) held; port_charge_probe's self-check re-measures and requires `measured` to reproduce"
+    },
+    {
       "diverged": true,
       "edge": [
         "dopamine_nuclei",
@@ -27,6 +87,36 @@
         "reads": 60
       },
       "provenance": "replay_twice: a real DopamineNuclei acquiring a cue->reward chain (burst at unexpected reward, TD transfer to the cue) vs a pinned tonic rpe=0 rate; the three-factor gate moved the live arm's weights while the tonic pin moved ~nothing -- the signed factor derives from the producer's own tonic point; self-check re-measures and requires `measured` to reproduce"
+    },
+    {
+      "edge": [
+        "grown_code",
+        "return_out",
+        "interaction_learning",
+        "grown_drive_in"
+      ],
+      "diverged": true,
+      "measured": {
+        "reads": 30,
+        "n_frames": 30,
+        "response": 1.0
+      },
+      "provenance": "replay_twice (GAP5), MEASURED IN THE PROBE, NOT ON THE BRAIN'S TICK PATH (the default tick reaches none of the engine edges, DESIGN-E5.md section 5); it shows the EXISTENCE of charge, not its size (recorded at one fixture seed, seeds 0-9 swept before recording, 10/10): two grown units' returned per-intent drives (segment_psp x out row, chat_grown_drives' expression) added in the learner's response competition (interaction_learning.grown_argmax) vs pinned zeros; share of turns the favoured intent wins, live - pinned; the dead-stream control (every frame = the pin) held; port_charge_probe's self-check re-measures and requires `measured` to reproduce"
+    },
+    {
+      "edge": [
+        "grown_feed",
+        "feed_drive_out",
+        "recurrent_pool",
+        "feed_in"
+      ],
+      "diverged": true,
+      "measured": {
+        "reads": 40,
+        "n_frames": 40,
+        "response": 409.0
+      },
+      "provenance": "replay_twice (GAP5), MEASURED IN THE PROBE, NOT ON THE BRAIN'S TICK PATH (the default tick reaches none of the engine edges, DESIGN-E5.md section 5); it shows the EXISTENCE of charge, not its size (recorded at one fixture seed, seeds 0-9 swept before recording, 10/10): a real grown segment's feed_drive (3 E + 1 I units, Dale-checked w_feed) into THE reservoir's percept_fed (brain.make_reservoir) vs a pinned zero feed; units the feed drives up fire more live, units it drives down less (response = sum (live - pinned) * sign(feed)); the dead-stream control (every frame = the pin) held; port_charge_probe's self-check re-measures and requires `measured` to reproduce"
     },
     {
       "diverged": true,
@@ -112,6 +202,21 @@
         "reads": 5
       },
       "provenance": "port_charge_probe.replay_twice over the raphe LEVELS sweep; the self-check re-measures and requires `measured` to reproduce exactly, so this record cannot outlive the wire it describes; specificity control held (payload-ignoring consumer did not flip)"
+    },
+    {
+      "edge": [
+        "recurrent_pool",
+        "activity_out",
+        "interaction_learning",
+        "features_in"
+      ],
+      "diverged": true,
+      "measured": {
+        "reads": 48,
+        "n_frames": 48,
+        "response": 0.708333
+      },
+      "provenance": "replay_twice (GAP5), MEASURED IN THE PROBE, NOT ON THE BRAIN'S TICK PATH (the default tick reaches none of the engine edges, DESIGN-E5.md section 5); it shows the EXISTENCE of charge, not its size (recorded at one fixture seed, seeds 0-9 swept before recording, 10/10): THE reservoir's per-turn activity (pool_features over two text classes) as the readout learner's taught features vs pinned zeros; second-half accuracy, live - pinned; the dead-stream control (every frame = the pin) held; port_charge_probe's self-check re-measures and requires `measured` to reproduce"
     },
     {
       "edge": [

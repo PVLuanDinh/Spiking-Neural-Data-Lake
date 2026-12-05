@@ -458,13 +458,15 @@ def declare_ports(manifest):
     # symbolic-token row (the manifest has no string/key dtype; the old i8 claimed an
     # integer payload nothing carries), and check_types compares dtype by EQUALITY along
     # the edge (engine/wiring_manifest.py:202-223), so both endpoints move together.
+    # GAP5 V1 (decided 2026-12-05, reviewers C + D, option A): both endpoints moved to the
+    # landed key dtype together (wiring_manifest.KEY_DTYPE: EVENT, (1,), arbitrate only).
     manifest.declare_port(
         "growth_stop",
         Port(
             name="problem_in",
             region="cortex",
             shape=(1,),
-            dtype="f4",
+            dtype="key",
             unit="problem_id",
             encoding="EVENT",
             kind="IN",

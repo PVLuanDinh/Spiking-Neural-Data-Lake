@@ -232,7 +232,9 @@ def test_artifact_is_tracked_and_loadable():
     # FCC E5 (owner D-543, gap 2.3 item 5): the E5 engine connections landed -- the two
     # engine ports brain.problem_out + brain.carried_encoder_out, the feed/return pair and
     # the reservoir/readout sinks: +11 ports +6 edges, the same stacked premise fix as T082.
-    assert (len(m.ports), len(m.edges)) == (49, 26), (
+    # GAP5 V2 (decided 2026-12-05, reviewers C + D): the teaching deposit is its own producer --
+    # brain.teach_out -> interaction_learning.teach_in (key dtype): +2 ports +1 edge.
+    assert (len(m.ports), len(m.edges)) == (51, 27), (
         "the artifact carries the patience wire + the interoceptive TRACT (relayed "
         "through thal_relay, with interoception_out's consumer) + the glia self-edge + the "
         "predictor port + the third-factor port + the workspace composite + the report "
@@ -240,7 +242,8 @@ def test_artifact_is_tracked_and_loadable():
         "lane (action_out -> efferent_in) + the |LP| pair with its discharged surprise "
         "edge + the growth gate's lp_in consumer + the vision/audition event-frame lanes "
         "+ the T060 executive FiLM wire + the T082 belief wire + the E5 engine connections "
-        "and the two engine ports (owner D-543, gap 2.3 item 5) (49 ports, 26 edges); a "
+        "and the two engine ports (owner D-543, gap 2.3 item 5) + the GAP5 V2 teaching "
+        "port (51 ports, 27 edges); a "
         "different census means a registrant landed without updating this test's premise"
     )
     assert set(m.edges) == {
@@ -284,5 +287,7 @@ def test_artifact_is_tracked_and_loadable():
         ("recurrent_pool", "activity_out", "interaction_learning", "features_in"),
         ("dopamine_nuclei", "da_out", "interaction_learning", "reward_in"),
         ("grown_code", "return_out", "interaction_learning", "grown_drive_in"),
+        # GAP5 V2: the teaching deposit's own producer (the consumer declares the edge)
+        ("brain", "teach_out", "interaction_learning", "teach_in"),
     }, "the committed edges must be exactly the declared subscriptions"
     assert m.all_findings() == [], "the committed artifact must satisfy all five checks"
