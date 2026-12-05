@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r20.1)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r20.2)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -684,6 +684,38 @@ table's line for a failed P4.
 The stream pilot must repeat the positive control on the engine path. Two report-only additions that touch
 no pass line: the solved share per seed behind P1 (a pooled 7 of 8 can hide one seed at zero), and the count
 of comparisons behind the shift reading.
+
+**Amendment to 8d (reviewer B's challenge merged with A's rule; relayed 2026-12-05 11:26:55Z; committed while
+the read was still running. State of knowledge at this commit: NO result of the read has been opened. Only the
+output file's line count has been looked at; no row has been printed, and no reading function has been run on
+it.)** Where this amendment and the text above differ, the amendment rules.
+
+1. **P4's method is replaced.** The one-way F over (world, block) is dropped: it groups by seed as well, and
+   costs are small capped integers with ties that an F quantile does not describe. P4 is now a PERMUTATION
+   test of the block effect INSIDE each world. Rows: fresh-learner KEEP and EXAM sittings of a level at P1's
+   rate. Statistic: the sum over worlds of the between-block sum of squares of cost. Null: block labels
+   permuted among a world's sittings, 2,000 permutations from a fixed string-keyed stream. PASS: the observed
+   statistic is at or below the 0.95 quantile of the permuted ones.
+2. **P4b, added before P4 is opened (the form G2's author asked for):** one learner seed (48226, also the
+   episode-order seed) sits, fresh, the KEEP and EXAM problems of ALL EIGHT worlds, both levels, at the three
+   rates. Statistic at P1's rate: between-world sum of squares of cost; null: world labels permuted, 2,000
+   permutations. PASS: at or below the 0.95 quantile. Exchangeability holds only if P4 and P4b both pass.
+3. **Plants.** On the same rows: the cap plant (one block's sittings set to the cap) and realistic plants
+   (one block's cost multiplied by 1.25, 1.5, 2, 3). The cap plant must be caught or the check is void. The
+   smallest multiplier caught is reported as the check's sensitivity.
+4. **If P4 or P4b fails:** before that forces the three-generation private-codes design, one crossed check
+   (the same learner seeds under two worlds each) by dated amendment on the reserve.
+5. **A shift PASS is a CANDIDATE only.** It picks and tests on the same eight seeds. The two rates it names
+   are then fixed and must repeat on the reserve 48234-48241, by dated amendment, before TUNED-FIXED may rely
+   on it. No crossover still reads INCONCLUSIVE. Both families are read (two chances); the comparison count is
+   reported.
+6. **The reserve can carry both item 4 and item 5** in one dated amendment and one read, because they are
+   disjoint readings (fresh learners on the level families; the carried arm on one shift family at two fixed
+   rates). If the reviewers want them on separate seeds, a fresh block is claimed for one.
+7. **Tie rule for "best single rate":** highest solved share, then lowest mean cost, then the start value 0.06.
+8. **P1 reporting:** solved share per seed and per generation. P1's line (at least 7 of 8) is ALSO applied to
+   generations 12 to 16 alone, with P3's outcome (the stream is shortened by dated amendment).
+9. The stream pilot repeats the positive control on the engine path.
 
 ## Sample size for the dev read (P1)
 
