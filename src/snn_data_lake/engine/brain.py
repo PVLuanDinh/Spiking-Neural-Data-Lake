@@ -586,8 +586,20 @@ class Brain:
         migrate_legacy_growth=False,
         neuron_models=None,
         posed_code_crossing=False,
+        multi_problem_port=False,
     ):
         self._seed = int(seed)
+        # Multi-problem posed port (design PR 30 b86631ef, build step 2b; A+B 2026-12-05 21:36Z,
+        # option P): opt-in. True records `population: true` on the first bind row, pins t_post_g
+        # 15.0, writes the freeze set on solve rows, publishes the chat context with deposits off,
+        # and refuses a second bind until step 2d. A home whose bind rows disagree with this value
+        # is refused at boot, both ways (turning it on for a home bound without it is the migration
+        # ask, Luan's own yes). P3 DISPOSITION, dated 2026-12-05 (reviewers A and B): no live caller
+        # passes True; trigger = Luan's yes on first Brain use plus the migration question; expires
+        # at Luan's answer or 2026-12-31, whichever comes first. Adopted: the same change turns it
+        # on for live homes and retires the per-actor path (no fallback). Declined or lapsed: the
+        # True path is removed, with history kept. Only one path survives either way.
+        self._g9_port_mode = multi_problem_port is True
         # one-grower T2 (record one-grower-t2t3-admission-1205.md r3, section 7): the owner's explicit
         # go for the ONE-TIME migration of pre-ledger percept growth into the lake. HARD STOP: it writes
         # permanent rows once; the first live-lake run needs the owner's go-ahead and a backup of
@@ -6039,11 +6051,21 @@ class Brain:
             actor.rollback(snapshot["states"][pid])
         self._g9_actors = snapshot["actors"]
 
+    def _g9_actor_context(self, actor, actor_context):
+        """The chat context of `actor`: the segment exactly as today. With the multi-problem port
+        on, chat deposits onto port units are OFF (R-CHAT-OFF, design r2 item 5): the published
+        output mask is all False (chat_grown_deposit honours it per unit and label); units,
+        afferents and t_post_g, and so the chat drives, are unchanged."""
+        context = actor_context(actor)
+        if self._g9_port_mode:
+            context["out_eligible"] = [[False] * len(m) for m in context["out_eligible"]]
+        return context
+
     def _g9_publish_context(self, actor):
         from snn_data_lake.readout.posed_problem import actor_context
 
         self._g9_set_aside(self.brain._ixn, "displaced")
-        self.brain._ixn._g9_context = actor_context(actor)
+        self.brain._ixn._g9_context = self._g9_actor_context(actor, actor_context)
         self.brain._ixn._g9_carriers = self._g9_carrier_map(self._g9_actors)
 
     # The refusal ledger rides in the carrier map under a key no problem id may take: BESIDE the
@@ -6276,7 +6298,20 @@ class Brain:
             posed_source(value) == event["source"] and value["problem_id"] == event["target"],
             "noncanonical persisted posed source",
         )
+        if value["op"] == "bind":
+            # port step 2b: one value per home; a mismatch is refused, never repaired
+            _need(
+                ("population" in value) == self._g9_port_mode,
+                "MULTI_PROBLEM_PORT_MISMATCH: this home was bound with multi_problem_port=True "
+                "and the Brain is constructed off"
+                if "population" in value
+                else "MULTI_PROBLEM_PORT_MISMATCH: this home holds posed actors bound without the "
+                "multi-problem port; turning it on needs the migration step (Luan's own yes)",
+            )
         if before_checkpoint:
+            if value["op"] == "solved" and "frozen" in value and value["problem_id"] in actors:
+                # the freeze set is read from its solve row, never recomputed (port step 2b)
+                actors[value["problem_id"]].population.frozen = frozenset(value["frozen"])
             # Existing COMPLETE carrier includes all effects through the common cursor.
             # Do not run those effects twice; the full global prefix is still verified.
             _need(
@@ -6330,7 +6365,7 @@ class Brain:
             actor._effect(value, event_id=event["event_id"])
         actor.last_event_id = event["event_id"]
         self._g9_set_aside(staged, "displaced")
-        staged._g9_context = actor_context(actor)
+        staged._g9_context = self._g9_actor_context(actor, actor_context)
         staged._g9_carriers = self._g9_carrier_map(actors)
 
     def retire_posed_unit(self, problem_id, unit_id, *, ledger):
@@ -6431,9 +6466,27 @@ class Brain:
         from snn_data_lake.growth.grown_code import admit_rows
         from snn_data_lake.readout.posed_problem import PosedActor, _need, posed_source
 
+        if self._g9_port_mode:
+            # port step 2b: the bind row records the port; the solve row carries the freeze set
+            with self._r2_lock:
+                if value.get("op") == "bind":
+                    value = {**value, "population": True}
+                actor = (self._g9_actors or {}).get(value.get("problem_id"))
+                if (
+                    value.get("op") == "solved"
+                    and actor is not None
+                    and actor.reader.solved is None
+                ):
+                    value = {**value, "frozen": actor.freeze_set()}
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
         with self._r2_lock:
+            if self._g9_port_mode and op == "bind":
+                _need(not self._g9_actors, "multi-problem port: a second bind waits for step 2d")
+                _need(
+                    value["factory"]["t_post_g"] == 15.0,
+                    "multi-problem port: t_post_g is pinned at 15.0 (step 0c)",
+                )
             _need(self._r2_fault is None, "common all-learning latch is closed")
             _need(type(self._g9_actors) is dict, "actual registry boot not reconciled")
             _need(pid != self._G9_LEDGER, "reserved posed registry key")

@@ -168,3 +168,25 @@ the port's episode state (pending arrivals across the events of one episode), th
 `test_posed_checkpoint_and_pending_event_survive_real_restart` requires a pending event to survive a real
 restart. Not persisting it would change restart behaviour mid-episode. Kept as today; asked.
 A's "view sized only to the units the actor drives" lands with 2b (in 2a a view's rows are its own segment's).
+
+## Step 2b build (A+B option P, 2026-12-05 21:36Z)
+
+Built: `Brain(multi_problem_port=False)` (opt-in; P3 line in `Brain.__init__`, expiry 2026-12-31 with a static
+check; census red: no src call passes the flag except False). Flag on: the bind row carries `population: true`
+(flag-off rows unchanged); a second bind is refused until 2d; t_post_g pinned 15.0 at bind; the solve row carries
+`frozen` = `PosedActor.freeze_set()` (units firing on any turn of the first teach epoch, learning off, no return
+context), applied to `population.frozen` by the effect and read back from the row at a checkpoint boot (never
+recomputed); the chat context is the operated actor's segment as today with the output mask all off (R-CHAT-OFF:
+chat_grown_deposit honours the mask; drives do not read it). Boot refuses a mismatch both ways
+(MULTI_PROBLEM_PORT_MISMATCH; the off-to-on message names the migration step, Luan's yes); a home with no bind row
+takes the constructor's value. The explicit migration step is NOT built (refusal only).
+Reds: tests/test_multi_problem_port_2b.py (flag-on R-SINGLE-IDENTICAL at the same golden; bind record + second
+bind refused + t_post_g pin; freeze row + restart read-back; flag-off rows unchanged; mismatch both ways + no-row
+control; chat drives unchanged and chat deposit moves nothing; episode carrier naming an absent row refused;
+census; expiry). Flag off: the posed/grown/retire/one-grower/gate group passes unchanged.
+Deferred to 2d with reasons (each needs two actors on one population, which 2b refuses): A's view sizing to the
+units the actor drives, the two-actor isolation red, B's mid-episode-append red, A's keyed episode restore (today's
+carriers are keyed by problem id in the registry; its red comes with the second actor). The freeze set has no
+deposit consumer yet in 2b (no second problem; chat deposits are off); the consumer lands with 2d.
+Single closing commit (P2): if Luan adopts, the commit that turns the flag on for live homes retires the per-actor
+path and carries the real-lake migration; if declined or lapsed, the commit that removes the True path.

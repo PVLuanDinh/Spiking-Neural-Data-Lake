@@ -586,7 +586,13 @@ def posed_source(value):
     common = {"op", "problem_id"}
     need(type(value.get("problem_id")) is str and value["problem_id"], "problem identity")
     if op == "bind":
-        need(set(value) == common | {"factory"}, "bind fields")
+        # `population` (port step 2b, A+B 2026-12-05 21:36Z): present, and True, only on a bind made
+        # by a Brain constructed with multi_problem_port=True; a flag-off bind row is unchanged
+        need(
+            set(value) == common | {"factory"}
+            or (set(value) == common | {"factory", "population"} and value["population"] is True),
+            "bind fields",
+        )
         f = value["factory"]
         need(
             type(f) is dict
@@ -764,6 +770,17 @@ def posed_source(value):
             and leg["recovery"] == RETIRE_RECOVERY,
             "retire names the chat leg (published problem, out-weight norm, recovery sentence)",
         )
+    elif op == "solved" and "frozen" in value:
+        # port step 2b: the freeze set written on the solve row (flag-on Brains only); read, never
+        # recomputed, by every later deposit check
+        frozen = value["frozen"]
+        need(
+            set(value) == common | {"frozen"}
+            and type(frozen) is list
+            and all(type(u) is int and u >= 0 for u in frozen)
+            and frozen == sorted(set(frozen)),
+            "solve row freeze set: sorted distinct unit ids",
+        )
     else:
         need(set(value) == common, "reset/solved fields")
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
@@ -834,6 +851,8 @@ class GrownPopulation:
 
     def __init__(self):
         self.units, self.feed, self.learned = (), [], None
+        #: unit ids frozen by solve rows (port step 2b; flag-on Brains only, empty otherwise)
+        self.frozen = frozenset()
 
 
 def _population_field(name):
@@ -1051,6 +1070,8 @@ class PosedActor:
         if value["op"] == "solved":
             self.validate_effect(value)
             self.reader.solved = self.reader.line_stamp()
+            if "frozen" in value:  # port step 2b: the recorded set, never recomputed
+                self.population.frozen = frozenset(value["frozen"])
             self.last_event_id = event_id
             return None
         _need(
@@ -1156,6 +1177,27 @@ class PosedActor:
             )
         self.clock, self.last_event_id = end, event_id
         return answer
+
+    def freeze_set(self):
+        """Port step 2b (A+B 21:22Z): the unit ids that fire on any taught text of this problem
+        (every turn of the first teach epoch at the factory's seed), read with learning off and no
+        return context (a fresh episode), by the same latency function the reads use. Pure: no
+        state moves. Written on the solve row; never recomputed."""
+        from snn_data_lake.growth.grown_code import latencies
+        from snn_data_lake.readout import inseparable_problem as ip
+        from snn_data_lake.readout import taught_problems as tp
+
+        if not self.units:
+            return []
+        (epoch,) = tp.PROBLEMS[self.factory["problem_id"]].teach_epochs(self.factory["seed"], 1)
+        tau, fired = self.reader.learner.tau, set()
+        for episode in epoch:
+            for turn in episode:
+                crossing = latencies(self.units, ip.ranks(turn.text), tau, afferents={})
+                fired |= {
+                    u.unit_id for u, t in zip(self.units, crossing, strict=True) if t is not None
+                }
+        return sorted(fired)
 
     def read_held(self, turns, *, pool=None, left_units=(), return_neutered=False):
         """R4's read: this actor's answer to one label-free episode with learning OFF, on a

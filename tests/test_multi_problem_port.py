@@ -29,13 +29,13 @@ def _no_receipt(value):
     return value
 
 
-def _trace():
+def _trace(private=None):
     """Bind ii.xor (2 born units), teach twice, read once with learning off, admit one unit, teach
     again: every answer and the actor's full state_dict after each step, as one canonical string."""
     from snn_data_lake.readout.taught_problems import Turn
 
     out = []
-    with _private_brain() as (brain, _):
+    with (private or _private_brain)() as (brain, _):
         ledger, _factory, actor = _bind(brain)
 
         def snap(tag, answer=None):

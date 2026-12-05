@@ -1,0 +1,227 @@
+"""Multi-problem posed port, build step 2b (A+B 2026-12-05 21:36Z, option P): the opt-in
+`multi_problem_port` flag. Every red here runs flag-on on a throwaway home; nothing touches a live
+home. Fixture units only; nothing here is a measurement."""
+
+import ast
+import datetime
+import gc
+import json
+from contextlib import contextmanager
+from pathlib import Path
+
+import pytest
+from test_g9_posed_actor import _bind, _episode, _teach
+from test_multi_problem_port import GOLDEN, _trace
+from test_r2_replay_hydration import _close_for_restart
+
+from snn_data_lake.readout.posed_problem import PosedRefused
+
+EXPIRY = datetime.date(2026, 12, 31)
+
+
+@contextmanager
+def _port_brain(home_dir=None):
+    """A throwaway home and a Brain built with multi_problem_port=True."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home() as private:
+        home.require_isolated_home()
+        brain = make_brain(seed=0, persist=True, multi_problem_port=True)
+        try:
+            yield brain, Path(private)
+        finally:
+            if not getattr(brain, "_r2_draft_closed", False):
+                brain.close()
+            del brain
+            gc.collect()
+
+
+def _sources():
+    from snn_data_lake.substrate import home
+    from snn_data_lake.substrate.binlog import unpack_episode
+
+    rows = [unpack_episode(r[1:]) for r in home._log().replay() if r[:1] == home._T_EPISODE]
+    return [json.loads(e["source"]) for e in rows if e["kind"] == "posed_problem"]
+
+
+def test_flag_on_one_problem_is_byte_identical():
+    """R-SINGLE-IDENTICAL with the flag on: the on path equals the off path until a second
+    problem binds (same golden, recorded before any port code)."""
+    import hashlib
+
+    assert hashlib.sha256(_trace(_port_brain).encode()).hexdigest() == GOLDEN
+
+
+def test_flag_on_records_the_bind_refuses_a_second_bind_and_pins_t_post_g():
+    from snn_data_lake.growth.grown_code import GrownUnit
+
+    with _port_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        assert _sources()[0]["op"] == "bind" and _sources()[0]["population"] is True
+        assert "population" not in actor.factory  # bookkeeping on the row only
+        n = len(_sources())
+        with pytest.raises(PosedRefused, match="second bind waits for step 2d"):
+            _bind(brain, problem_id="ii.twin", first=10)
+        assert len(_sources()) == n
+    with _port_brain() as (brain, _):
+        short = tuple(
+            GrownUnit(i, (0.1,) * 52, 0.5, 10, 1, (0.0,) * 9) for i in range(2)
+        )  # window 10 -> the fixture's t_post_g is 13.0
+        with pytest.raises(PosedRefused, match="pinned at 15.0"):
+            _bind(brain, population=short)
+        assert _sources() == []
+
+
+def test_the_solve_row_carries_the_freeze_set_and_a_restart_reads_it_back():
+    from snn_data_lake.engine.brain import make_brain
+
+    with _port_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        expected = actor.freeze_set()
+        brain._g9_apply_source({"op": "solved", "problem_id": "ii.xor"})
+        row = _sources()[-1]
+        assert row["op"] == "solved" and row["frozen"] == expected
+        assert brain._g9_actors["ii.xor"].population.frozen == frozenset(expected)
+        assert brain._flush_interaction_learner()
+        _close_for_restart(brain)
+        again = make_brain(seed=0, persist=True, multi_problem_port=True)
+        try:
+            assert again._r2_fault is None
+            assert again._g9_actors["ii.xor"].population.frozen == frozenset(expected)
+        finally:
+            again.close()
+
+
+def test_flag_off_rows_are_unchanged():
+    from test_r2_replay_hydration import _private_brain
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        brain._g9_apply_source({"op": "solved", "problem_id": "ii.xor"})
+        assert "population" not in _sources()[0] and set(_sources()[-1]) == {"op", "problem_id"}
+        assert actor.population.frozen == frozenset()
+
+
+def _boot_refusal(flag):
+    """Boot the current throwaway home with `flag`; return the refusal text, or None."""
+    from snn_data_lake.engine.brain import make_brain
+
+    try:
+        again = make_brain(seed=0, persist=True, multi_problem_port=flag)
+    except Exception as exc:  # the boot refuses as a whole
+        return str(exc)
+    try:
+        if again._r2_fault is not None:
+            return repr(again._r2_fault)
+        refused = getattr(again, "_g9_refused", {}) or {}
+        return repr(refused) if refused else None
+    finally:
+        again.close()
+
+
+def test_a_flag_mismatch_is_refused_both_ways():
+    from test_r2_replay_hydration import _private_brain
+
+    with _port_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        assert brain._flush_interaction_learner()
+        _close_for_restart(brain)
+        text = _boot_refusal(False)
+        assert text is not None and "MULTI_PROBLEM_PORT_MISMATCH" in text, text
+        assert _boot_refusal(True) is None  # control: the same home with the flag on
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        assert brain._flush_interaction_learner()
+        _close_for_restart(brain)
+        text = _boot_refusal(True)
+        assert text is not None and "migration step" in text, text
+        assert _boot_refusal(False) is None  # control
+    with _port_brain() as (brain, _):  # no bind row yet: the constructor's value is taken
+        _close_for_restart(brain)
+        assert _boot_refusal(False) is None
+
+
+def test_chat_deposits_are_off_and_chat_drives_unchanged():
+    """R-CHAT-OFF (design r2 item 5) with the chat context on the operated actor's segment
+    (A+B (iii)): the published mask is all off, units/afferents/t_post_g as today, so the chat
+    drives equal those of the true-mask context, and a chat deposit moves no unit's out weight."""
+    import copy
+
+    from snn_data_lake.readout import inseparable_problem as ip
+    from snn_data_lake.readout.posed_problem import (
+        actor_context,
+        chat_grown_deposit,
+        chat_grown_drives,
+    )
+
+    with _port_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        ixn = brain.brain._ixn
+        published = ixn._g9_context
+        today = actor_context(actor)
+        assert {k: v for k, v in published.items() if k != "out_eligible"} == {
+            k: v for k, v in today.items() if k != "out_eligible"
+        }
+        assert all(not b for m in published["out_eligible"] for b in m)
+        code = ip.ranks(_episode()[0].text)
+        drives = chat_grown_drives(ixn, code)
+        saved = ixn._g9_context
+        ixn._g9_context = copy.deepcopy(today)
+        assert chat_grown_drives(ixn, code) == drives
+        ixn._g9_context = saved
+        before = copy.deepcopy(ixn._g9_context["units"])
+        for li in range(len(ixn.responses)):
+            chat_grown_deposit(ixn, li, code, 1.0)
+        assert ixn._g9_context["units"] == before
+
+
+def test_an_episode_carrier_naming_a_row_the_port_lacks_is_refused():
+    """A (episode persistence): a pending arrival naming a row the population does not hold is
+    refused at restore, never dropped (planted carrier)."""
+    with _port_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        carrier = actor.port.state_dict()
+        bad = json.loads(json.dumps(carrier))
+        attrs = bad["tree"]["attrs"]
+        n = len(actor.port.rows)
+        attrs["pending"] = {"__kind__": "dict", "items": {}}  # wrong shape is refused too
+        with pytest.raises(ValueError):
+            actor.port.load_state_dict(bad)
+        attrs["pending"] = [{"__kind__": "tuple", "items": [n, 1.0]}]  # row index n: absent
+        with pytest.raises(ValueError, match="pending"):
+            actor.port.load_state_dict(bad)
+        actor.port.load_state_dict(carrier)  # control
+
+
+def test_no_src_caller_turns_the_port_on():
+    """P3 census (A+B): nothing under src passes multi_problem_port=True."""
+    import snn_data_lake
+
+    root = Path(snn_data_lake.__file__).parent
+    hits, calls = [], 0
+    for p in root.rglob("*.py"):
+        for node in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+            for kw in getattr(node, "keywords", ()) if isinstance(node, ast.Call) else ():
+                if kw.arg == "multi_problem_port":
+                    calls += 1
+                    if not (isinstance(kw.value, ast.Constant) and kw.value.value is False):
+                        hits.append(str(p.relative_to(root)))
+    assert hits == [], hits
+    # control: the scan reads keyword arguments (a planted call is seen)
+    planted = ast.parse("make_brain(multi_problem_port=True)")
+    assert [k.arg for n in ast.walk(planted) if isinstance(n, ast.Call) for k in n.keywords] == [
+        "multi_problem_port"
+    ]
+
+
+def test_the_port_flag_has_not_outlived_its_expiry():
+    assert datetime.date.today() <= EXPIRY, (
+        "the multi_problem_port P3 line is past 2026-12-31: Luan's answer decides which path stays"
+    )
