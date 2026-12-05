@@ -268,9 +268,11 @@ def harness_sha():
 def void_on_crossing(owner, saved_harness):
     """Posed carrier binding rule D. A restart inside a campaign run is VOID when the code moved
     under it: the harness sha recorded at the run's start differs from now, a posed actor was
-    refused at restore, a restored actor's saved file hashes differ from today's (even with an
-    equal behaviour probe, which a live home accepts), or its digest is from another host. The
-    driver calls this after every boot of a run it resumes; it reads, it changes nothing."""
+    refused at restore (the default for a changed receipt file), a kept actor's carrier counts a
+    code crossing (a boot that opted in kept it across a changed file; the count is saved, so it
+    survives later flushes), or its digest is from another host. The ONE shared check: every
+    caller of a persisting Brain that reads campaign numbers calls it after every boot of a run
+    it resumes (a static test lists those callers). It reads, it changes nothing."""
     why = []
     now = harness_sha()
     if saved_harness != now:
@@ -279,10 +281,10 @@ def void_on_crossing(owner, saved_harness):
         why.append(f"posed actor {pid} was refused at restore ({entry['reason']})")
     for pid, actor in sorted(owner._g9_actors.items()):
         reader = actor.reader
-        if reader.code_changed:
+        if reader.code_crossings:
             why.append(
-                f"posed actor {pid}: source files changed since its save"
-                f" ({', '.join(reader.code_changed)})"
+                f"posed actor {pid}: kept across {reader.code_crossings} code crossing(s)"
+                + (f" ({', '.join(reader.code_changed)})" if reader.code_changed else "")
             )
         if reader.probe == "host changed":
             why.append(f"posed actor {pid}: saved on another host")

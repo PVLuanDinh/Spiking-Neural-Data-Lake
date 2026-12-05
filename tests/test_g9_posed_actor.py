@@ -635,10 +635,10 @@ def test_a_carrier_damaged_inside_is_refused_alone_and_its_unit_ids_stay_held(mo
 
     real = PosedActor.restore.__func__
 
-    def restore(cls, saved, born, reservoir_of):
+    def restore(cls, saved, born, reservoir_of, **kw):
         if saved["factory"]["problem_id"] == "ii.twin":
             raise KeyError("t_post_g")
-        return real(cls, saved, born, reservoir_of)
+        return real(cls, saved, born, reservoir_of, **kw)
 
     with _private_brain() as (brain, _):
         _, _, bad = _bind(brain, first=8)
@@ -1131,7 +1131,7 @@ def test_a_changed_source_file_with_an_equal_probe_keeps_the_actor_and_is_counte
         _saved_one_actor(brain)
         name = _change_one_file_hash()
         capsys.readouterr()
-        again = make_brain(seed=0, persist=True)
+        again = make_brain(seed=0, persist=True, posed_code_crossing=True)
         try:
             assert again._r2_fault is None and not again._g9_refused
             reader = again._g9_actors["ii.xor"].reader
@@ -1245,7 +1245,7 @@ def test_a_probe_fault_at_save_writes_the_carrier_unbound_and_checkpointing_goes
         carrier["reader"]["items"]["behaviour"] = None
         assert home.save_state("interaction_learner.json", rec)
         _change_one_file_hash()
-        third = make_brain(seed=0, persist=True)
+        third = make_brain(seed=0, persist=True, posed_code_crossing=True)
         try:
             assert third._r2_fault is None
             assert "G9_CODE_CHANGED_UNBOUND" in third._g9_refused["ii.xor"]["reason"]
@@ -1301,7 +1301,7 @@ def test_a_digest_from_another_host_keeps_the_actor_only_while_its_files_are_as_
         # the close above bound it on this host again; plant the other host once more
         _change_saved_host()
         _change_one_file_hash()
-        third = make_brain(seed=0, persist=True)
+        third = make_brain(seed=0, persist=True, posed_code_crossing=True)
         try:
             assert third._r2_fault is None
             assert "G9_HOST_AND_CODE_CHANGED" in third._g9_refused["ii.xor"]["reason"]
@@ -1342,17 +1342,23 @@ def test_a_campaign_run_is_void_when_a_hashed_file_changed_between_save_and_rest
         finally:
             _close_for_restart(clean)
         name = _change_one_file_hash()
-        again = make_brain(seed=0, persist=True)
+        again = make_brain(seed=0, persist=True, posed_code_crossing=True)
         try:
             assert not again._g9_refused and "ii.xor" in again._g9_actors  # the live rule keeps it
             with pytest.raises(PermissionError) as void:
                 gc.void_on_crossing(again, start)
             assert "campaign run VOID" in str(void.value)
-            assert f"posed actor ii.xor: source files changed since its save ({name})" in str(
-                void.value
-            )
+            assert f"posed actor ii.xor: kept across 1 code crossing(s) ({name})" in str(void.value)
+            assert again._flush_interaction_learner()  # re-stamps today's hashes
         finally:
             _close_for_restart(again)
+        later = make_brain(seed=0, persist=True)  # default boot, files as saved now
+        try:
+            assert not later._g9_refused and later._g9_actors["ii.xor"].reader.code_changed == []
+            with pytest.raises(PermissionError, match=r"kept across 1 code crossing\(s\)$"):
+                gc.void_on_crossing(later, start)  # the crossing survived the flush
+        finally:
+            _close_for_restart(later)
         _tamper_behaviour("ii.xor")
         third = make_brain(seed=0, persist=True)
         try:
@@ -1360,3 +1366,65 @@ def test_a_campaign_run_is_void_when_a_hashed_file_changed_between_save_and_rest
                 gc.void_on_crossing(third, start)
         finally:
             third.close()
+
+
+def test_a_default_boot_refuses_a_changed_file_with_an_equal_probe_by_name():
+    """Joint text point 4. Strict is the default on every home: the same carrier the opt-in boot
+    keeps is refused here, alone and by name, and its carrier is kept."""
+    from snn_data_lake.engine.brain import make_brain
+
+    with _private_brain() as (brain, _):
+        _saved_one_actor(brain)
+        rec, carrier = _saved("ii.xor")
+        receipt = carrier["reader"]["items"]["source_receipt"]["items"]
+        name = sorted(receipt)[0]
+        receipt[name] = "0" * 64
+        from snn_data_lake.substrate import home
+
+        assert home.save_state("interaction_learner.json", rec)
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert again._r2_fault is None and "ii.xor" not in again._g9_actors
+            assert (
+                f"G9_CODE_CHANGED: source files changed since the save ({name})"
+                in (again._g9_refused["ii.xor"]["reason"])
+            )
+        finally:
+            again.close()
+
+
+def test_only_named_call_sites_opt_in_to_a_posed_code_crossing():
+    """Static red (joint text point 2). The opt-in is passed by this file only. The live daemon's
+    boot is NOT in the set: adding it is part of the first live restart, which is the owner's."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    needle = "posed_code_" + "crossing=True"
+    found = {
+        p.relative_to(root).as_posix()
+        for top in ("src", "tests", "tools", "integrations")
+        for p in (root / top).rglob("*.py")
+        if needle in p.read_text(encoding="utf-8", errors="replace")
+    }
+    found |= {p.name for p in root.glob("*.py") if needle in p.read_text(encoding="utf-8")}
+    assert found == {"tests/test_g9_posed_actor.py"}, found
+
+
+def test_every_persisting_brain_caller_is_listed_with_its_campaign_disposition():
+    """Static red (joint text point 3). A source file that builds a persisting Brain is listed
+    here; one that reads campaign numbers must call the one shared crossing check."""
+    from pathlib import Path
+
+    src = Path(__file__).resolve().parents[1] / "src" / "snn_data_lake"
+    listed = {  # True = reads campaign numbers across a restart
+        "gates/move_gate.py": False,
+        "instruments/replay_hydration.py": False,
+        "reasoning/spike_chat_lake.py": False,
+    }
+    found = {}
+    for p in src.rglob("*.py"):
+        text = p.read_text(encoding="utf-8", errors="replace")
+        if "make_brain(" in text and "persist=True" in text and p.name != "brain.py":
+            found[p.relative_to(src).as_posix()] = "void_on_crossing(" in text
+    assert set(found) == set(listed), sorted(set(found) ^ set(listed))
+    assert all(found[name] for name, campaign in listed.items() if campaign)

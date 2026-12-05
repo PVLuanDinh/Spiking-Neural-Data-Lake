@@ -412,8 +412,13 @@ class Brain:
         device="cuda",
         self_history_path=None,
         persist=None,
+        posed_code_crossing=False,
     ):
         self._seed = int(seed)
+        # Posed carrier binding: a saved posed actor whose receipt files changed is refused by
+        # default. True keeps it on an equal behaviour probe and counts the crossing in its
+        # carrier. A static test pins every call site that passes True.
+        self._g9_accept_code_change = posed_code_crossing is True
         self.route_consumption = True
         self._route_pending = None
         self._lake_path = lake_path  # API parity; LiveBrain owns its WM lake
@@ -5889,7 +5894,12 @@ class Brain:
                 refused[pid] = {"carrier": kept, **copy.deepcopy(note)}
                 continue
             try:
-                actor = PosedActor.restore(state, born, self._reservoir_of)
+                actor = PosedActor.restore(
+                    state,
+                    born,
+                    self._reservoir_of,
+                    accept_code_change=self._g9_accept_code_change,
+                )
                 _need(actor.factory["problem_id"] == pid, "carrier key/posing identity")
             except (MemoryError, OSError):
                 raise  # a fault of this boot, not of the carrier: close, refuse nothing
@@ -7078,7 +7088,7 @@ def make_brain(**kwargs):
     guard (gates/replication_guard.py) can enforce that no second brain stack is stood up.
 
     Pass-through to ``Brain.__init__`` (seed, lake_path, day_period, refit_every, device,
-    self_history_path, persist). Returns a fresh Brain -- "one brain" means one canonical CLASS +
+    self_history_path, persist, posed_code_crossing). Returns a fresh Brain -- "one brain" means one canonical CLASS +
     one construction path, not a process-wide singleton (the daemon, a chat session, and a test each
     legitimately own their own instance).
 

@@ -91,6 +91,11 @@ def _source_receipt():
 
 
 PROBE_VECTORS = 4  # frozen with carrier item 2; a change is a new carrier schema
+#: 0/1 vectors in the pool's own form (T_in = 1 fired mask), one line in ten set: real inputs are
+#: these, almost every line ties, and the tie order in rank_code decides the answer
+PROBE_MASKS = 2
+#: (problem_id, exception type) of every carrier saved UNBOUND in this process; tests count it
+UNBOUND_SAVES = []
 
 
 def _probe_host():
@@ -110,7 +115,12 @@ def behaviour_digest(reader):
     plasticity.r_stdp, g5_part_d_cells (the learner factory) and g5_readout_cells (the outcome
     values; on a producer arm the producer's factor). It does NOT exercise recurrent_pool, replay_gate,
     grown_code, grown_feed, or this file's own turn loop: a change there with these four
-    unchanged reads "probe equal" (pinned by a test)."""
+    unchanged reads "probe equal" (pinned by a test).
+
+    Two limits, disclosed. The host list carries no numpy or libm version, so a library upgrade
+    that moves one float gives a false G9_BEHAVIOUR_CHANGED (fails closed). The twin is built at
+    PD_H: once the learner is built wider or the reader's form changes, every save goes UNBOUND
+    and every restore raises G9_PROBE_RAISED until this probe is rebuilt (readout encoding row)."""
     import random
 
     from snn_data_lake.instruments import g5_part_d_cells as cells
@@ -121,6 +131,7 @@ def behaviour_digest(reader):
     producer = copy.deepcopy(reader.producer)
     rng = random.Random(f"g9.probe.v3.{cells.PD_H}")
     vectors = [[rng.random() for _ in range(cells.PD_H)] for _ in range(PROBE_VECTORS)]
+    vectors += [[float(rng.random() < 0.1) for _ in range(cells.PD_H)] for _ in range(PROBE_MASKS)]
     out = []
 
     def read():
@@ -130,16 +141,17 @@ def behaviour_digest(reader):
             out.append([float(twin._drive(n, code)) for n in twin.neurons])
 
     read()
-    label, answer = reader.labels[0], twin.respond(vectors[0])
-    outcome = PD_OUTCOME[0] if answer == label else PD_OUTCOME[1]
-    feedback = label
-    if producer is not None:
-        feedback = float(producer.factor("g9.probe", outcome))
-    elif reader.arm == "RSTDP_BYPASS":
-        feedback = float(outcome)
-    if reader.arm != "RSTDP_NOTUNE":
-        twin._g9_neuron_mask = [True] * len(twin.neurons)
-        twin.interact(vectors[0], feedback, _record=False)
+    # one teach step on EACH outcome (right, wrong), never chosen by the twin's own answer: the
+    # first on a continuous vector, the second on a pool-form mask
+    for i, (outcome, vector) in enumerate(zip(PD_OUTCOME, (vectors[0], vectors[-1]), strict=True)):
+        feedback = reader.labels[i % len(reader.labels)]
+        if producer is not None:
+            feedback = float(producer.factor(f"g9.probe.{i}", outcome))
+        elif reader.arm == "RSTDP_BYPASS":
+            feedback = float(outcome)
+        if reader.arm != "RSTDP_NOTUNE":
+            twin._g9_neuron_mask = [True] * len(twin.neurons)
+            twin.interact(vector, feedback, _record=False)
     read()
     out.append([[float(w) for w in n.w] for n in twin.neurons])
     return hashlib.sha256(json.dumps(out, separators=(",", ":")).encode()).hexdigest()
@@ -203,9 +215,12 @@ class OwnedPartDReader:
         #: ponytail: nothing clears it yet; the retention read that may is PR 23's, and no
         #: "solved" state exists on a posed actor here for it to gate.
         self.reread_owed = None
-        #: receipt files whose hash differed at the last restore (reported, never a refusal),
-        #: and what the behaviour probe said then: None, "equal" or "host changed"
+        #: receipt files whose hash differed at the last restore (a refusal unless the boot
+        #: opted in), and what the behaviour probe said then: None, "equal" or "host changed"
         self.code_changed, self.probe = [], None
+        #: restores this actor was KEPT across with a receipt file changed; saved in the carrier,
+        #: so a crossing survives the next flush. A campaign driver refuses on non-zero.
+        self.code_crossings = 0
         self.producer = None
         if arm in ("RSTDP_BRAIN", "RSTDP_BRAIN_SHUF", "RSTDP_BRAIN_PRODNEUTER"):
             self.producer = BrainProducer(seed, neutered=arm == "RSTDP_BRAIN_PRODNEUTER")
@@ -255,6 +270,7 @@ class OwnedPartDReader:
                 "n": pool.n,
             },
             "resumes": self.structure_resumes,
+            "crossings": self.code_crossings,
             "reread_owed": copy.deepcopy(self.reread_owed),
         }
 
@@ -269,6 +285,7 @@ class OwnedPartDReader:
         except Exception as exc:
             import sys
 
+            UNBOUND_SAVES.append((self.problem_id, type(exc).__name__))
             print(
                 f"posed carrier {self.problem_id} saved UNBOUND, behaviour probe raised: "
                 f"{type(exc).__name__}: {exc}",
@@ -276,8 +293,10 @@ class OwnedPartDReader:
             )
             return None
 
-    def load_state_dict(self, saved):
-        """Stage whole real instances before installing any of them."""
+    def load_state_dict(self, saved, accept_code_change=False):
+        """Stage whole real instances before installing any of them. A changed receipt file
+        refuses by default on every home (the restore runs inside the Brain's own boot, so no
+        driver check covers every entry); `accept_code_change` is the one named opt-in."""
         from snn_data_lake.readout import taught_problems as tp
         from snn_data_lake.readout.interaction_learning import _merge_state
         from snn_data_lake.reservoir.recurrent_pool import _crc_arrays
@@ -297,6 +316,7 @@ class OwnedPartDReader:
                 "producer",
                 "pool",
                 "resumes",
+                "crossings",
                 "reread_owed",
             },
             "malformed posed carrier",
@@ -323,6 +343,10 @@ class OwnedPartDReader:
         now_files = _source_receipt()
         changed = sorted(
             k for k in set(was_files) | set(now_files) if was_files.get(k) != now_files.get(k)
+        )
+        _need(
+            accept_code_change or not changed,
+            f"G9_CODE_CHANGED: source files changed since the save ({', '.join(changed)})",
         )
         # an in-process rollback carries no digest and can see no code change; a disk checkpoint
         # always carries one, so stripping it is not a way past a changed file
@@ -365,7 +389,9 @@ class OwnedPartDReader:
             type(p) is dict
             and set(p) == {"params_crc", "input_crc", "host", "n"}
             and type(saved["resumes"]) is int
-            and saved["resumes"] >= 0,
+            and saved["resumes"] >= 0
+            and type(saved["crossings"]) is int
+            and saved["crossings"] >= 0,
             "malformed pool carrier",
         )
         owed = saved["reread_owed"]
@@ -397,6 +423,7 @@ class OwnedPartDReader:
         staged.reread_owed = owed
         self.structure_resumes, self.reread_owed = staged.structure_resumes, owed
         self.code_changed, self.probe = changed, probe
+        self.code_crossings = saved["crossings"] + int(bool(changed))
         self.drive, self.learner, self.producer = staged.drive, staged.learner, staged.producer
 
     def snapshot(self):
@@ -995,7 +1022,7 @@ class PosedActor:
         return staged
 
     @classmethod
-    def restore(cls, saved, birth_records, reservoir_of):
+    def restore(cls, saved, birth_records, reservoir_of, accept_code_change=False):
 
         _need(
             type(saved) is dict
@@ -1021,7 +1048,7 @@ class PosedActor:
             unit_rows(staged.units) == saved["units"] and staged.feed == saved["feed"],
             "admitted population/feed differs from the saved factory",
         )
-        staged.reader.load_state_dict(saved["reader"])
+        staged.reader.load_state_dict(saved["reader"], accept_code_change=accept_code_change)
         _need((staged.port is None) == (saved["port"] is None), "missing actual return carrier")
         if staged.port is not None:
             staged.port.load_state_dict(saved["port"])
