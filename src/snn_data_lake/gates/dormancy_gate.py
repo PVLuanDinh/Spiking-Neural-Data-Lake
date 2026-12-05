@@ -1068,6 +1068,13 @@ EXEMPT = {
         "live home through record_setting. Only a fixture binder exists. RETIRE CONDITION: the G10 pre-registration is "
         "withdrawn, or the engine binder imports it (then this entry is replaced by the campaign's own row)",
     ),
+    "g10_generator_dev": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 8d): the generator's dev read, run once by "
+        "hand on the claimed dev block and by run_selfchecks on a fixture learner; a governed measuring instrument, "
+        "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the dev read's "
+        "result note is committed and the stream pilot's script replaces it, or the G10 pre-registration is withdrawn",
+    ),
     "g10_design": (
         "permanent",
         "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 6): the design instrument that sizes a rung on "

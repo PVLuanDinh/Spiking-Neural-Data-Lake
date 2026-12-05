@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r19)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r20)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -63,6 +63,10 @@
 > - **r19 (2026-12-05):** the conveyor (both reviewers, three rounds, signed; relayed 11:07Z) replaces the
 >   three-generation length in 8c: only TRAIN spends a world's codes, 17 generations, two KEEP problems per
 >   decision. Reviewer A's withdrawn flag (three budgets per home) is carried nowhere in this file.
+> - **r20 (2026-12-05):** contract r2 and generator v1 confirmed by both reviewers (relayed 11:18Z). Section 8d
+>   added: the generator's dev read, with every pass line written BEFORE the block is read. 8c gains the three
+>   rulings on the build's findings, the interference pre-write and the last-decision line. A new VOID rule
+>   (a home holding a not-rolled-back growth refusal) in section 2b.
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -244,6 +248,15 @@ what lets the first boot pass. Stated plainly (reviewer B): after a REJECTED cha
 "the fold before the latest decision" (the latest row is the revert), so it stays in the allowed set until the
 next decision. The live-home guard reads the home the brain was pointed at when it booted, not the environment
 at the time of the call (reviewer A).
+
+**A home the grower has voided voids the seed (both reviewers on one-grower T6c, PR 23 at e8e4abd2,
+2026-12-05).** If a taught batch's installed units do not match their birth rows, the ledger gets a
+`taught_refusal` row with `rolled_back` false and every further taught pose on that home is refused. A home
+holding such a row makes that seed VOID for every arm, counted and reported; the generation driver checks for
+the row before each generation (check OWED on the engine binder, PR 44). Two reading rules with it: percept
+candidate evaluations are reported as None ("not journaled") and the summed count is `evaluations_taught_only`,
+so a zero there is never read as a measurement; a fixture that hand-installs units and then runs a loop
+through the grower is refused, so fixtures journal births and spend.
 
 **An unjudged candidate voids the seed (reviewer B).** The candidate row is written before its keep
 comparison and the fold takes every row in order, so a kill between the row and its verdict would put a value
@@ -594,6 +607,77 @@ Full text: `g10-generator-contract-DRAFT-2026-12-05.md` r1, section 2. Binding h
 11. Both reviewers (11:04Z): growth first. Unseen combinations of one linear rule would not remove the 44-code
     ceiling on this learner and would only repeat the named floor, so O1 goes to Luan when G2 or G3 need it,
     not for G10.
+
+12. The build's three findings, ruled by both reviewers (11:18Z). (a) ONE shift candidate: the item count
+    changes at generation 8. Both directions (`sep34`, `sep43`) are read on the dev seeds; the claim stream is
+    the one with the larger crossover against across-seed noise, tie to `sep34`; the other direction is
+    descriptive only; no new candidate after the read except by dated amendment on fresh seeds; if neither
+    crosses, TUNED-FIXED reads INCONCLUSIVE, which both reviewers expect and accept. (b) Levels are 2 and 4
+    items only, each with its own positive control and floor read. (c) One primary on v1: "on v1 every item is
+    a new-code item, the two readings coincide by construction and count once; the co-primary returns
+    unchanged on any stream with met labelled words."
+13. INTERFERENCE, written before the dev read (both reviewers found it independently). A problem's context
+    words are met words that already vote their own label on the carried home; in the 2-item families the
+    TRAIN and EXAM context word is always the second code of the previous block, so it always votes the same
+    label. Carried cost can therefore come out HIGHER than a fresh learner's by construction, and the
+    exchangeability check, which sits fresh learners, cannot see it. So: cost is reported per label; "carried
+    slower than amnesic" on v1 reads as the NAMED FLOOR NEGATIVE, "the stream's context words interfere",
+    reported, filling no rung either way, and it is not a finding about the brain.
+14. Because the stream does pose mild conflict, the no-forgetting check (D4) is a real read on it. The planted
+    forgetting arm stays. Item 6's wording follows what the interference count and the dev read show; it is
+    not a blanket "not tested".
+15. The last generation (16) takes no decision, so the last decision is 15 and its mini-generation is TRAIN
+    16. At the shift, decision 7's forks are taught the post-shift TRAIN 8 while its KEEP problems are still
+    the old shape; the adaptation gap is counted from decision 8.
+
+### 8d. The generator's dev read (pass lines written 2026-12-05, BEFORE the block is read; one read)
+
+**What is run.** `instruments/g10_generator_dev.py`, on the bare incumbent learner in one process (the class
+the live brain builds, with its plasticity stack; no Brain, no lake, no home). Seeds 48226-48233; the world
+of a seed is its position in the block, 0 to 7; the learner's seed and the episode order's seed are the dev
+seed. Four families (`sep3`, `sep4`, `sep34`, `sep43`), three fixed rates (0.02, 0.06, 0.20: the range's ends
+and the start value), cap 320 presentations per sitting. Each (seed, family, rate) walks its 17 generations
+as the campaign's harness will: TRAIN taught to the carried learner; EXAM sat on a copy; KEEP and REDRAW sat
+on copies of a fork first taught the next TRAIN problem; and every problem also sat on a fresh learner. Cost
+is the sealed scorer's (presentations taught when the stable run of solved reads began, with the confirming
+future read; unsolved censored at the cap). This is the learner's cost outside the engine: prices, ticks and
+the engine path belong to the stream pilot, not to this read.
+
+**Pass lines.** For each level (`sep3` = 2 items, `sep4` = 4 items) separately:
+
+| reading | unit | pass line |
+|---|---|---|
+| P1 positive control, sat slots | carried arm, KEEP and EXAM sittings pooled over seeds and generations | at the best single rate, at least 7 of 8 solved inside the cap (share >= 0.875) |
+| P1t positive control, TRAIN slots | carried arm, TRAIN sittings | same line, read separately |
+| P2 floor, sat slots; P2t floor, TRAIN slots | a fresh learner, at P1's rate | fewer than half begin their stable run at the first read (the level is not free) |
+| P3 late generations have cost to lose | carried arm, KEEP and EXAM sittings of generations 12 to 16, at P1's rate | fewer than half at the first read |
+| P4 exchangeability | fresh learner, KEEP and EXAM sittings at P1's rate, grouped by (world, labelled block) | one-way F below its 0.95 quantile; the planted block (cost set to the cap) must be caught on the same rows, or the check is void |
+| R1 KEEP cost minus EXAM cost by generation | carried arm | report only |
+| R2 carried minus fresh, per role and per label | same ids | report only; a positive value is item 13's named floor negative |
+
+For the shift, each of `sep34` and `sep43`: the best rate (lowest mean EXAM cost of the carried arm) before
+generation 8 and from it; the paired difference between those two rates, per seed, in each phase. PASS
+(a crossover): the two best rates differ, and the difference is beyond two standard errors across the eight
+seeds in BOTH phases with opposite signs. Expected direction, written now: with 2 items the high rate is
+cheapest, with 4 items a lower one, because a 4-item problem carries two met context words that vote and a
+fast rate chases them. The author holds this weakly; a crossover in the other direction still counts and is
+reported as against the written expectation.
+
+**What each outcome means.** P1 or P1t fails for a level: that level is not used; the contract returns to
+both reviewers. P2 fails: the level is free and carries no cost information; not used. P3 fails: the stream is
+shortened to the generations that pass, by dated amendment. P4 fails, or its plant is not caught: the conveyor
+may not carry an EXAM reading; the private-codes design (three generations) is the only one that may. No
+crossover in either shift family: TUNED-FIXED reads INCONCLUSIVE and v1 stays a shake-down. Nothing in this
+read fills a rung. One read: no second read on these seeds; the reserve (48234-48241) is used only by dated
+amendment.
+
+## Sample size for the dev read (P1)
+
+Eight seeds is the claimed block's size and its cap; it was not sized for power, and no measured SD exists
+for generated problems before this read (stage 0 measured registered problems only). The effect looked for in
+the shift reading is a sign change, with a target of two standard errors in each phase; with eight seeds that
+detects only a large crossover, which is why its absence reads INCONCLUSIVE and not as a null. One look, so no
+spending function; futility is the outcome table above (a failed positive control or floor ends the level).
 
 ## 9. Dispositions
 

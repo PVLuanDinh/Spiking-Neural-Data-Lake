@@ -320,6 +320,8 @@ REGIONS = {
         "g10_design",
         # G10 generator contract r2: generated taught problems by id (separable class, v1), the conveyor of new codes, the same-home refusals; no Brain, no lake
         "problem_generator",
+        # G10 prereg 8d: the generator's dev read on the bare incumbent (positive control, floor, late cost, exchangeability with a planted block, shift crossover); fixture self-check, no dev seed
+        "g10_generator_dev",
         # specs/022 T113 (G5): the retained cell HARNESS (frozen generator, reading, in-brain cell machinery, PA3/PA4/PA8/PA10 reds, persisted records); Parts A and B were deleted on their nulls (4ecc90d9 / 0fba900c keep them as run). Reuse by Part D is PENDING, so the harness is exempt-by-registration, not charged (P3); brain-free bare self-check
         "g5_readout_cells",
         # specs/022 T113 (G5) Part D D1: the read-out-only DELTA / PC / SOM adaptors (D.2, D.4 PD-R3) -- adopted modules' own rules, never a second implementation; bare invocation is their self-check

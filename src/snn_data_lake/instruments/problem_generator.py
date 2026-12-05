@@ -19,7 +19,7 @@ learner that is taught it; its context words are met ones (the first taught prob
           taught by TRAIN; the order never reverses (`check_conveyor`). Only TRAIN spends the track.
 
 Refusals: a non-canonical or out-of-range id; an undefined slot; a draw outside the world; a home that
-holds a registered problem, or another world (`same_home`).
+holds a registered problem, or another world, family or version (`same_home`).
 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.problem_generator
 
@@ -147,7 +147,8 @@ def generations(family):
 
 
 def ids(family, world, generation):
-    """The generation's defined ids by role; the fork's mini-generation is the next generation's TRAIN."""
+    """The generation's defined ids by role; the fork's mini-generation is the next generation's TRAIN.
+    The last generation takes no decision, so its KEEP and REDRAW ids are defined and never used."""
     out = {}
     for role, slots in (("train", (TRAIN,)), ("keep", KEEP), ("redraw", REDRAW), ("exam", (EXAM,))):
         out[role] = []
@@ -209,12 +210,13 @@ def resolve(pid):
 
 def same_home(history, pid):
     """Refuse `pid` on a home whose history (ids taught or sat on it) holds a registered problem beside a
-    generated one, or a second world."""
+    generated one, or a second world, family or version: two families of one world lay their blocks at
+    different track positions, so one's taught codes would be the other's new ones."""
     for old in history:
         if is_generated(old) != is_generated(pid):
             raise Refused(f"{pid} and {old}: registered and generated problems never share a home")
-        if is_generated(pid) and parse(old)[1] != parse(pid)[1]:
-            raise Refused(f"{pid} and {old}: one world per home")
+        if is_generated(pid) and parse(old)[:2] != parse(pid)[:2]:
+            raise Refused(f"{pid} and {old}: one family, version and world per home")
 
 
 def interference(pids):
@@ -366,6 +368,7 @@ def main():
         "registered_on_generated_home": _refuses(same_home, pids[:1], "i.S0C0"),
         "generated_on_registered_home": _refuses(same_home, ["i.S0C0"], pids[0]),
         "second_world": _refuses(same_home, pids[:1], "gen.sep4.v1.w1.i0"),
+        "second_family": _refuses(same_home, pids[:1], "gen.sep3.v1.w0.i0"),
         "digest_moves_with_one_id": set_digest(pids[:6], (0,)) != set_digest(pids[:5], (0,)),
     }
     assert all(reds.values()), reds

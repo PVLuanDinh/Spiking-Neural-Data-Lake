@@ -175,13 +175,15 @@ def test_b12_a_learning_off_read_leaves_the_learner_byte_identical():
     assert tp.check_b12(unit, pg.problem(IDS[0]), 0)["ok"]
 
 
-def test_same_home_refuses_a_registered_problem_and_a_second_world_both_ways():
+def test_same_home_refuses_a_registered_problem_a_second_world_and_a_second_family():
     pg.same_home(IDS[:3], IDS[3])
     pg.same_home(["i.S0C0"], "i.S0C1")
     for history, pid in (
         (IDS[:1], "i.S0C0"),
         (["i.S0C0"], IDS[0]),
         (IDS[:1], "gen.sep4.v1.w1.i0"),
+        (IDS[:1], "gen.sep3.v1.w0.i0"),  # a second family of the same world
+        (IDS[:1], "gen.sep43.v1.w0.i0"),
     ):
         with pytest.raises(pg.Refused):
             pg.same_home(history, pid)
@@ -197,7 +199,7 @@ def test_the_scorer_refuses_a_store_that_would_mix_them(tmp_path):
     (first,) = [r for r in se.read_scores(store) if r["kind"] == "closed"]
     assert first["solved"] and first["problem"] == IDS[0]
     rows = len(se.read_scores(store))
-    for pid in ("i.S0C0", "gen.sep4.v1.w1.i0"):
+    for pid in ("i.S0C0", "gen.sep4.v1.w1.i0", "gen.sep3.v1.w0.i10"):
         with pytest.raises(se.Unsealed):
             se.administer(store, home, job(pid, "b"), se._fixture("rote"))
         assert len(se.read_scores(store)) == rows  # refused before the sitting opened

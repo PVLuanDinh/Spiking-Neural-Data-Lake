@@ -1,10 +1,16 @@
-# G10 problem generator: CONTRACT (DRAFT r2, 2026-12-05)
+# G10 problem generator: CONTRACT (DRAFT r2.1, 2026-12-05)
 
 > **Status: DRAFT r2. Nothing here is frozen.** r1 (commit 9aa5975) was confirmed by reviewers A and B and by
 > G2's author. r2 adds the CONVEYOR (section 2a), decided by A and B over three rounds, both signed (relayed
 > 2026-12-05 11:07Z), with G2's author's conditions; it replaces r1's three-generation table. The generator is
 > built to it (`instruments/problem_generator.py`, scratch only, no learner taught yet). r2 goes to A, B and
 > G2's author for a confirming read. UNCERTIFIED; no battery run. Dev block claimed: board line 69.
+>
+> **r2.1:** r2 and the generator (0820949) were confirmed by A and B (relayed 11:18Z; G2's author's read owed).
+> Folded: a home refuses a second FAMILY and a second version as well as a second world (reviewer B: two
+> families of one world lay their blocks at different track positions, so one's taught codes would be the
+> other's new ones), with a planted red; the three rulings on the build's findings (Q4, G, and one primary on
+> v1); the last decision is 15. The dev read's pass lines are in the G10 pre-registration, section 8d.
 >
 > **Names.** "G2's author" is the session that wrote the G2 plan and owns the landing branch (it writes the
 > dated line on PR 19 and the resolver port). "Luan" is the project owner (G2's open question O1 is Luan's).
@@ -49,8 +55,9 @@ by design and Q3's one-label-per-code rule governs it". Conditions:
 1. Mechanized. The generator exposes each id's bucket set and a same-home check. What a home was taught is
    never a second record that could disagree: on a home with a lake it is DERIVED from the rows the home
    already holds, keyed by problem id (that half is in G2's author's resolver port); on the exam path, which
-   has no lake of its own, it is the scorer's own sealed list of the ids sat under that store. The exam driver refuses a home whose history holds a registered problem or another world; a
-   registered problem refuses a home that holds a generated one. Each refusal has a planted red. The live posed
+   has no lake of its own, it is the scorer's own sealed list of the ids sat under that store. The exam driver
+   refuses a home whose history holds a registered problem, another world, another family or another version;
+   a registered problem refuses a home that holds a generated one. Each refusal has a planted red. The live posed
    door gets the same refusal in G2's author's resolver port.
 2. The world map is defined on CODES (buckets): one word per bucket per world. The generated word list
    excludes the 39 registered words, so a generated word is never a registered word even where it shares a
@@ -90,7 +97,10 @@ share of items already met, (c) both. FINDING while building the conveyor, for t
 conveyor a problem's labelled words are always unmet, so every item is a new-code item and (b) and (c) cannot
 be expressed without lookup items (way (i)); and eight items per problem needs four fresh context words per
 use of a block, which the early generations do not have. v1 therefore generates two item counts, 2 and 4, and
-ONE shift candidate remains: the item count changes at generation 8 (families `sep34` and `sep43`). The
+ONE shift candidate remains: the item count changes at generation 8 (families `sep34` and `sep43`). RULED
+by both reviewers (11:18Z): accepted; both directions are read on the dev seeds; the claim stream is the one
+with the larger crossover against across-seed noise, tie to `sep34`; the other is descriptive only; no new
+candidate after the read except by dated amendment on fresh seeds. The
 direction expected of each is written in the pre-registration before the dev read. Required on FRESH dev seeds:
 a crossover in the best rate larger than the across-seed noise; otherwise TUNED-FIXED is INCONCLUSIVE.
 
@@ -122,7 +132,10 @@ problem's two labelled words are one block; its context words are met codes behi
 The fork's mini-generation at decision g teaches slot 0 of generation g + 1; it has no id of its own. So a
 block is EXAM-new in exactly one exam, then KEEP-new at two decisions, then the mini's, then taught by TRAIN.
 The order never reverses. There is no never-taught reserve and no shared reserve. The exam that judges
-decision g is generation g + 1's.
+decision g is generation g + 1's. The last generation (16) takes no decision: the last decision is 15, its
+mini-generation is TRAIN 16, and generation 16's KEEP and REDRAW ids are defined and never used. At the
+shift, decision 7's forks are taught the post-shift TRAIN 8 while its KEEP problems are the old shape; the
+adaptation gap counts from decision 8.
 
 **Stream length.** 21 blocks; the last generation is the one whose EXAM block is the last block: **17
 generations** for every v1 family (printed by the self-check, not typed).
@@ -224,7 +237,10 @@ world used, not sampled.
 
 **G. Class declared and proven.** v1 generates ONE class: separable (the incumbent solves it with zero
 growth), measured as G2's section 2.3 measures it. Difficulty spread INSIDE that class, each level proven on
-dev seeds before use: items per problem (2 or 4). Each
+dev seeds before use: items per problem, 2 or 4 only (no eight-item level; ruled 11:18Z), each with its own
+positive control and floor read. One primary on v1 (ruled): "on v1 every item is a new-code item, the two
+readings coincide by construction and count once; the co-primary returns unchanged on any stream with met
+labelled words."  Each
 level owes a FLOOR check (it is not free on a fresh learner: a fresh learner does not solve it at the minimum
 possible presentations) as well as the positive control. The
 capacity and state classes are named for a later version and are not generated until growth binds; when they
