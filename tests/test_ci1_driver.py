@@ -647,3 +647,13 @@ def test_plant_3_5_refuses_a_home_with_no_growth_record(tmp_path):
     (src / "brain_lake.bin").write_bytes(b"")
     with pytest.raises(ValueError, match="R-P1 plant"):
         cd.drop_growth_records(str(src), str(tmp_path / "copy"))
+
+
+def test_2_5_e_leak_presents_rs_store_as_live_and_the_ledger_sees_it(home):
+    """2.5: E_LEAK (E_SCOPED's body) is fed R's replay store as LIVE pairs at task 2; the run
+    completes, the ledger reports past-class inputs, and the scoped head's past columns move."""
+    _run("E_LEAK", 1)
+    out = _run("E_LEAK", 2)
+    assert out["n_replay"] == 0  # the leak carries origin "live", so no replay exemption applies
+    assert any(out["violations"].values()), out["violations"]
+    assert out["past_columns"]["start"] != out["past_columns"]["end"]

@@ -75,10 +75,13 @@ def schedule(arm, live, labels, replay_store, seed=0, t=0):
     n_replay = min(len(store), len(live) // 2) replays drawn class-balanced and seeded from the store; the live list is
     cut class-balanced (seeded) to len(live) - n_replay; one replay follows each live recording. Every other arm: live."""
     live = [(int(r), int(labels[r]), "live") for r in live]
-    if arm != "R" or not replay_store:
+    if arm not in ("R", "E_LEAK") or not replay_store:
         return live
     rng = random.Random(f"ci1_schedule:{seed}:{t}")
-    store = [(key, int(label), "replay") for key, label in replay_store]
+    origin = (
+        "live" if arm == "E_LEAK" else "replay"
+    )  # case 2.5: the SAME store, presented as live (the leak)
+    store = [(key, int(label), origin) for key, label in replay_store]
     n_replay = min(len(store), len(live) // 2)
     replay = _balanced(store, n_replay, rng)
     kept = _balanced(live, len(live) - n_replay, rng)
@@ -352,8 +355,9 @@ def run_task(
         mean, sd, c, _reached = ci1_stream.fit_front_end(frames_of, live, P)
         input_map = EncoderInput.projection(P, mean, sd, c)
     store = []
-    if (
-        arm == "R"
+    if arm in (
+        "R",
+        "E_LEAK",
     ):  # the replay store lives IN the lake (0b 8c(ii)): raw frames, v1 codec, M per class
         from snn_data_lake.growth.neurogenesis_engine import unpack_percept
         from snn_data_lake.substrate.home import load_state
@@ -446,12 +450,12 @@ def run_task(
             raise ValueError(
                 f"R-IN-K1: {ledger.transitions} transitions != {len(ledger.inputs)} observed - {feed.opened} recordings"
             )
-        if arm == "R":
+        if arm in ("R", "E_LEAK"):
             from snn_data_lake.substrate.home import save_state
 
             fed_live = [
-                r for r, _lab, o in items if o == "live"
-            ]  # reviewer A #7: only what R trained on (v7 A4)
+                r for r, _lab, _o in items if not isinstance(r, tuple)
+            ]  # reviewer A #7: only the task's own recordings enter the store (v7 A4)
             save_state(
                 REPLAY_STATE, update_replay_store(store, fed_live, labels, seed, t, frames_of)
             )

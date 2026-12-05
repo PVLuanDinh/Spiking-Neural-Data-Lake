@@ -17,6 +17,7 @@ persisted lake reopened per task. Arms differ ONLY in CI0's grower_kwargs:
   F         E_SCOPED's kwargs; from task 2, l_max = L(task 1) of its own run          frozen features
   PERMUTED  E_SCOPED's kwargs; the harness permutes labels within each task           chance control (case 2.9)
   E_NOGROWTH E_SCOPED's kwargs with l_max = 1                                         forced-difference plant (case 3.3)
+  E_LEAK    E_SCOPED's kwargs; the harness presents R's replay store as LIVE pairs     inflation red (case 2.5)
 
 L: the fixed-size arms take LP = E_SCOPED's MAX peak over the four calibration seeds, and P_DEFAULT takes LP_D =
 E_DEFAULT's (CALIBRATION-EXPECTED 0a); refused without it. F takes its own task-1 size from task 2 on.
@@ -33,6 +34,7 @@ ARMS = (
     "F",
     "PERMUTED",
     "E_NOGROWTH",
+    "E_LEAK",
 )
 FIXED_SIZE = ("P_NAIVE", "R", "P_SCOPED")
 SCOPED_HEAD = ("E_SCOPED", "P_SCOPED", "F", "PERMUTED", "E_NOGROWTH")
@@ -55,7 +57,10 @@ def grower_kwargs(arm, t, l_peak=None):
         if arm == "P_DEFAULT":
             kw.update(presize=int(l_peak), l_max=int(l_peak))
         return kw
-    kw = {"task_scope": int(t), "scoped_refit": arm in SCOPED_HEAD, "prune": False}
+    scoped = (
+        arm in SCOPED_HEAD or arm == "E_LEAK"
+    )  # E_LEAK is E_SCOPED's body; outside SCOPED_HEAD so R-6b reports
+    kw = {"task_scope": int(t), "scoped_refit": scoped, "prune": False}
     if arm in FIXED_SIZE:
         kw.update(presize=int(l_peak), l_max=int(l_peak))
     elif arm == "F" and int(t) > 1:
