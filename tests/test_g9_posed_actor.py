@@ -1456,7 +1456,11 @@ def test_every_persisting_brain_caller_is_listed_with_its_campaign_disposition()
     not on the literal text persist=True: with no persist argument the environment decides, so
     every construction not pinned to persist=False is a site that may persist. Each is listed
     with how it may persist and whether it reads campaign numbers across a restart; a site that
-    does must call the one shared crossing check. A new site, or one whose kind changes, is red."""
+    does must call the one shared crossing check. A new site, or one whose kind changes, is red.
+    Scope (reviewers C and D, 2026-12-05): the scan covers src, tools, integrations and the repo
+    root. Runners under docs/handoff or research that build a persisting Brain are outside it,
+    which is acceptable only while they run on scratch homes. No listed site reads campaign
+    numbers today, so that branch has fired only on the planted site in the test below."""
     from pathlib import Path
 
     s = "src/snn_data_lake/"
