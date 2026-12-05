@@ -12,6 +12,12 @@
 | multi (margin 0.0348) | READ (precondition -0.093 HARM; plant (i) 100% HARM) | -0.0005 [-0.0091, +0.0081] | **NO-HARM** |
 
 - No guard breach at any seed or gain.
+- **rank1 at gain 1.0 alone: d -0.031 [-0.056, -0.006]**, an interval excluding zero, about 10% of
+  BASE's capacity at that gain. It is one of ten report-only per-gain cells, so a chance finding of
+  this kind has about a one-in-five probability. The five-gain mean hides it. It is made a
+  co-primary in the m = 320 read and replicated there at m = 32 on fresh seeds.
+- D (C+D confirmed this reading 17:52Z): born capacity at m = 320 moved -0.004 / -0.001, no worse
+  than at m = 32.
 - As stated up front, this reads only as: **32 joins cost less than 10% of capacity on two
   synthetic streams.** On multi the gate cannot exclude a loss of half the recurrent entries into
   born units; rank1 carries the gate.
