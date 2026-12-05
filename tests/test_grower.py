@@ -221,6 +221,12 @@ _RECLASSIFIED_EXEMPT_TO_REACHABLE = {
         "commit rows from the percept refit, so the mask rows reach the live sleep path (the "
         "EXEMPT row's retire condition)"
     ),
+    "column_batch": (
+        "one-grower T6b (2026-12-05): growth/grower.unit_batch is the one read of "
+        "column_batch.batch_size, so the module is reachable and the dormancy gate's Policy 3 "
+        "refuses its stale EXEMPT row (no live caller poses a taught problem yet: dated item in "
+        "one-grower-t6-fold-1205.md section 8, expiry 2026-12-31)"
+    ),
 }
 
 

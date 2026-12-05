@@ -512,6 +512,10 @@ def label_probabilities(drives):
     return softmax(list(drives))
 
 
+#: the posed door's licence labels: which code its certificate read (see CanonicalGrowthAdapter.diagnose)
+FROZEN_ONLY_LICENCE = "frozen-only licence"
+GROWN_LICENCE = "frozen + grown segment licence"
+
 #: G3's seed block (SEEDS.md): every seed the loop hands a randomness stream stays inside it
 SEED_BLOCK = (9000, 10000)
 #: DATED 2026-12-05 (g3-growth-loop.md amendment (e); reviewers A and B): the join contrast's DECIDING block,
@@ -597,6 +601,7 @@ class GrowthLoop:
         resolve_problem,
         kept=None,
         um_per_step=None,
+        after_admit=None,
     ):
         # The refusal stays an UNBOUND call: a subclass override of require_ready cannot
         # license a loop (tests/test_growth_loop.py pins it). Exactly the base gate: every
@@ -629,6 +634,9 @@ class GrowthLoop:
         self.um_per_step = (
             um_per_step  # the wiring record's ONE value for the delay rule (reviewer D)
         )
+        # one-grower T6c: the grower's taught guard 2, called right after the learner's admit with
+        # (loop, units, the segment before); None on a bare loop (tests only)
+        self.after_admit = after_admit
         self._ran = False
 
     def _may_grow(self, rec):
@@ -690,6 +698,8 @@ class GrowthLoop:
         self.learner.admit(
             units, labels, ticket
         )  # a conforming adapter appends through grown_code.admit_rows (none exists in src yet: the learner port waits on R2's P1)
+        if self.after_admit is not None:
+            self.after_admit(self, units, before)
         if (
             not ticket.consumed
         ):  # detection after the fact: the loop cannot un-admit (2026-10-06 amendment (e))
@@ -796,6 +806,14 @@ class GrowthLoop:
         return self.ledger.ledger(self.problem_id)
 
 
+#: The posed path's CLOSED identity allow-list: named registered problems only (never "any Problem", no
+#: generated or unregistered problem). ii.xor and ii.twin are the original two; ii.xor stays listed with its
+#: C16 finding (its witness is not expressible as first-crossing units: REFUSED, unread in G3). c1d entered
+#: 2026-12-05 (reviewers A+B) on its C16 pass (g3-c16-port-control-1205.md). ACCEPTANCE IS NOT SOLVABILITY:
+#: C16 passed with the stack OFF; whether the stacked learner solves c1d on the posed path is unmeasured.
+CANONICAL_PROBLEMS = ("ii.xor", "ii.twin", "c1d")
+
+
 class CanonicalGrowthAdapter:
     """Canonical diagnosis plus explicitly bound, same-writer posed operations.
 
@@ -839,10 +857,10 @@ class CanonicalGrowthAdapter:
             raise ValueError("canonical post time required")
         if tuple(learner.responses) != tuple(_IXN_INTENTS):
             raise ValueError("canonical response order required")
-        if type(problem) is not tp.Problem or not (
-            problem is tp.PROBLEMS["ii.xor"] or problem is tp.PROBLEMS["ii.twin"]
+        if type(problem) is not tp.Problem or not any(
+            problem is tp.PROBLEMS[pid] for pid in CANONICAL_PROBLEMS
         ):
-            raise ValueError("registered ii.xor/ii.twin problem required")
+            raise ValueError("registered ii.xor/ii.twin/c1d problem required")
 
         reader = Reader(learner, history=False)
         epochs = list(problem.teach_epochs(seed, 1))
@@ -1164,11 +1182,36 @@ class CanonicalGrowthAdapter:
         return source
 
     def diagnose(self):
+        """The certificate on the code the learner READS (dated 2026-12-05, A+B): the taught items, plus
+        the grown segment and its return queue taken from the learner's OWN context by the reader's own
+        parse -- one queue, never a second copy. With no grown unit in the context it is the frozen code
+        alone, and the row says which licence it carries."""
         from snn_data_lake.growth import capacity_certificate
+        from snn_data_lake.readout.posed_problem import _chat_context
 
+        units, afferents = (), None
+        if self.learner._g9_context is not None:
+            context, units, afferents = _chat_context(self.learner)
+            if context["problem_id"] != self.problem.id:
+                raise LedgerError(
+                    f"problem {self.problem.id!r}: the learner's context holds "
+                    f"{context['problem_id']!r}'s segment"
+                )
         self.last_diagnosis = capacity_certificate.diagnose(
-            self.learner, self._texts, self._labels, history_texts=None, units=()
+            self.learner,
+            self._texts,  # the TAUGHT items (teach epoch 1), never validation items
+            self._labels,
+            history_texts=None,
+            units=tuple(units),
+            # no context: the call the frozen-only door made, argument for argument. With one, the
+            # reader's span is built on the pre-frozen teach schedule's items (reviewer B)
+            **(
+                {}
+                if afferents is None
+                else {"afferents": afferents, "taught": (self._texts, self._labels)}
+            ),
         )
+        self.last_diagnosis.log["licence"] = GROWN_LICENCE if units else FROZEN_ONLY_LICENCE
         return self.last_diagnosis.kind
 
     def evidence(self):
@@ -1199,7 +1242,12 @@ class CanonicalGrowthAdapter:
             "log": copy.deepcopy(diagnosis.log),
             "witness": witness,
             "separator": separator,
-            "scope": "canonical-frozen-code-only",
+            "scope": (
+                "canonical-frozen-code-only"
+                if diagnosis.log.get("licence") != GROWN_LICENCE
+                else "canonical-frozen-plus-grown-segment"
+            ),
+            "licence": diagnosis.log.get("licence", FROZEN_ONLY_LICENCE),
             "missing": list(CanonicalGrowthAdapter.readiness(self)),
         }
 
