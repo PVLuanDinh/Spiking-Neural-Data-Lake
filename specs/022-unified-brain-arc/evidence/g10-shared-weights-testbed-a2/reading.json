@@ -1,0 +1,166 @@
+{
+ "a": {
+  "K": -5.0,
+  "capped": 0,
+  "cost_same": 27.333333333333332,
+  "cost_switched": 23.166666666666668,
+  "earlier_lost_end": {
+   "same": 16.208333333333332,
+   "switched": 40.0
+  },
+  "fresh_capped": 0,
+  "fresh_same": 19.5,
+  "fresh_switched": 20.333333333333332,
+  "label": "NO COST SHOWN",
+  "lower_bound": false,
+  "same_capped": 0,
+  "same_fresh_capped": 0,
+  "seeds": 24,
+  "solved_share_switched": 1.0,
+  "two_se": 5.980645110857941,
+  "upper_bound": false,
+  "vs_fresh_frozenfill": {
+   "harms": true,
+   "mean": 11.333333333333334,
+   "two_se": 3.108349360801046
+  },
+  "wrong_by_label": {
+   "GOAL": 18,
+   "GREET": 46,
+   "INTEROCEPT": 56,
+   "MEMORY": 68
+  }
+ },
+ "combined": {
+  "K": -6.666666666666667,
+  "capped": 0,
+  "cost_same": 17.5,
+  "cost_switched": 11.166666666666666,
+  "earlier_lost_end": {
+   "same": 0.0,
+   "switched": 0.0
+  },
+  "fresh_capped": 0,
+  "fresh_same": 10.666666666666666,
+  "fresh_switched": 11.0,
+  "label": "NO COST SHOWN",
+  "lower_bound": false,
+  "same_capped": 0,
+  "same_fresh_capped": 0,
+  "seeds": 24,
+  "solved_share_switched": 1.0,
+  "two_se": 1.9060037359737505,
+  "upper_bound": false,
+  "vs_fresh_frozenfill": {
+   "harms": false,
+   "mean": -0.6666666666666666,
+   "two_se": 0.9220854330774996
+  },
+  "wrong_by_label": {
+   "ARM": 7,
+   "ATTENTION": 11,
+   "CONSCIOUS": 10,
+   "EXPLORE": 3,
+   "GOAL": 9,
+   "GREET": 6,
+   "INTEROCEPT": 10,
+   "MEMORY": 14,
+   "SAFETY": 9
+  }
+ },
+ "fillfreeze": {
+  "K": 311.6666666666667,
+  "capped": 24,
+  "cost_same": 7.5,
+  "cost_switched": 320.0,
+  "earlier_lost_end": {
+   "same": 0.0,
+   "switched": 0.0
+  },
+  "fresh_capped": 0,
+  "fresh_same": 19.5,
+  "fresh_switched": 20.333333333333332,
+  "label": "COSTS",
+  "lower_bound": true,
+  "same_capped": 0,
+  "same_fresh_capped": 0,
+  "seeds": 24,
+  "solved_share_switched": 0.0,
+  "two_se": 4.3848663765383575,
+  "upper_bound": false,
+  "vs_fresh_frozenfill": {
+   "harms": true,
+   "mean": 308.1666666666667,
+   "two_se": 2.524278248594735
+  },
+  "wrong_by_label": {
+   "GOAL": 3670,
+   "GREET": 3965
+  }
+ },
+ "frozenfill": {
+  "K": -36.333333333333336,
+  "capped": 0,
+  "cost_same": 44.333333333333336,
+  "cost_switched": 8.833333333333334,
+  "earlier_lost_end": {
+   "same": 40.0,
+   "switched": 36.458333333333336
+  },
+  "fresh_capped": 0,
+  "fresh_same": 11.0,
+  "fresh_switched": 11.833333333333334,
+  "label": "NO COST SHOWN",
+  "lower_bound": false,
+  "same_capped": 0,
+  "same_fresh_capped": 0,
+  "seeds": 24,
+  "solved_share_switched": 1.0,
+  "two_se": 4.489386302378163,
+  "upper_bound": false,
+  "vs_fresh_frozenfill": {
+   "harms": false,
+   "mean": -3.0,
+   "two_se": 1.5416911474750379
+  },
+  "wrong_by_label": {
+   "ARM": 5,
+   "ATTENTION": 9,
+   "CONSCIOUS": 8,
+   "EXPLORE": 6,
+   "INTEROCEPT": 10,
+   "MEMORY": 8,
+   "SAFETY": 9
+  }
+ },
+ "protect.full": {
+  "K": 313.0,
+  "capped": 24,
+  "cost_same": 6.166666666666667,
+  "cost_switched": 320.0,
+  "earlier_lost_end": {
+   "same": 0.0,
+   "switched": 0.0
+  },
+  "fresh_capped": 0,
+  "fresh_same": 19.5,
+  "fresh_switched": 20.333333333333332,
+  "label": "COSTS",
+  "lower_bound": true,
+  "same_capped": 0,
+  "same_fresh_capped": 0,
+  "seeds": 24,
+  "solved_share_switched": 0.0,
+  "two_se": 4.204897076063796,
+  "upper_bound": false,
+  "vs_fresh_frozenfill": {
+   "harms": true,
+   "mean": 308.1666666666667,
+   "two_se": 2.524278248594735
+  },
+  "wrong_by_label": {
+   "GOAL": 3573,
+   "GREET": 4107
+  }
+ }
+}
