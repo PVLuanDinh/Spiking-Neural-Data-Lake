@@ -76,11 +76,11 @@ two SE 2.07, seven of eight seeds negative and one at zero; with fresh `combined
    GOAL and GREET; no cell offers a later problem with a different answer, and no cell shuffles the carried
    filler values across answer rows. Untested with different answers.
 5. **"Nothing is forgotten" holds only on all-new words.** On reused words `fillfreeze` lost 156 items.
-   `protect.full`'s 20 lost items on stream B all sit inside the 12 sittings it never solved (recounted from
-   the rows: 20 lost in unsolved problems, 0 in solved ones): unsolved, not forgetting.
+   `protect.full`'s 20 lost items on stream B all sit inside the 12 sittings it never solved (counted from the
+   committed rows: 20 lost in unsolved problems, 0 in solved ones): unsolved, not forgetting.
 6. **`fillfreeze`'s -6.8 on stream B is against the as-found fresh learner**, the confound amendment 1
-   removed on stream A. Against fresh `frozenfill` it is +3.2 slower (two SE 1.9; the reviewers' own figure
-   was 3.3 and 2.05) and it forgets. On reused words carrying did not help in any cell. Point 2 of "What else
+   removed on stream A. Against fresh `frozenfill` it is +3.2 slower (two SE 1.9, from the committed rows) and
+   it forgets. On reused words carrying did not help in any cell. Point 2 of "What else
    it shows" is withdrawn in that form; "the case for growth" reads "a reason to test growth": nothing here
    grew.
 7. **As built, carrying is still slower (+14.6) and forgets (103 items).** The gain appears only with two

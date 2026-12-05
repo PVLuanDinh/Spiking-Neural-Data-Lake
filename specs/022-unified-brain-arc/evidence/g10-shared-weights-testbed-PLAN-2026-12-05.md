@@ -180,7 +180,7 @@ Sample size (P1) for the amendment: eight seeds, the block's cap; SD = the fresh
 repeat-to-repeat spread, measured on the new block before any carried row; effect = C, target two standard
 errors, smallest effect 4 presentations; one look, no spending; futility as in r2.
 
-## Amendment 2 (DRAFT r0, 2026-12-05; nothing built, no seed claimed): a later problem with different answers
+## Amendment 2 (r1, 2026-12-05: design confirmed by both reviewers with seven text changes, folded here before any seed): a later problem with different answers
 
 Asked by both reviewers (17:25Z, correction 4 of the amendment 1 result): every problem so far used GOAL and
 GREET, so "what carries is a bias about which answers are in play" is a reading. This read asks whether the
@@ -202,12 +202,29 @@ cell's fresh learner sits problem 10 alone in both forms.
 minus fresh on the same-answers problem 10). K above zero = the carried state costs presentations when the
 answers change. Fresh costs do not depend on episode order here (amendment 1's blind margin), so NO margin is
 taken from a fresh repeat: the verdict is read from the paired interval alone, against the plan's smallest
-effect of 4 presentations (one pass over a problem):
-- COSTS: K's mean at or above 4 AND the whole interval above zero (mean minus two paired SE over zero);
-- NO COST SHOWN: the whole interval below 4 (mean plus two paired SE under 4);
+effect of 4 presentations (one pass over a problem). The interval is K's mean plus and minus two paired SE:
+- A COST UNDER ONE PASS: the whole interval above zero AND below 4;
+- COSTS: the whole interval above zero (and not wholly below 4), the mean reported against 4. No "mean at or
+  above 4" is required: at a true cost of exactly 4 that would be met only half the time;
+- NO COST SHOWN: the whole interval below 4 (and not wholly above zero);
 - NOT RESOLVED: anything else.
-Judged cells: `fillfreeze` and `protect.full` (the two that carried the gain). `a`, `combined` and
-`frozenfill` are reported beside them, not judged.
+Judged cells: `fillfreeze` and `protect.full` (the two that carried the gain). EACH gets its own label; there
+is no combined verdict, and the sentence for the owner names both. `a`, `combined` and `frozenfill` are
+reported beside them, not judged.
+
+Censoring: an unsolved sitting on the switched problem counts at the cap in K; K is then a LOWER BOUND. The
+count of capped sittings and the solved share are reported per cell beside the label.
+
+The readings, named before the read:
+- K near zero (NO COST SHOWN): the carried part is not specific to the two answers; the "which answers are in
+  play" reading is WITHDRAWN.
+- K above zero with the carried cost on the switched problem at or below FRESH `frozenfill`'s on it: the help
+  is specific to the two answers and is lost when they change, with no harm.
+- K above zero with the carried cost above FRESH `frozenfill`'s: the frozen bias HARMS. "Harms" is quoted
+  from that second comparison (carried minus fresh `frozenfill` on the switched problem, its paired interval
+  wholly above zero), never from K alone.
+What an outcome changes: COSTS supports the "which answers are in play" reading and means frozen filler lines
+are not a general fix once answers vary; NO COST SHOWN withdraws that reading.
 
 **Reported with it:** the switched problem's cost and solved share, carried and fresh, per cell; its cost
 against FRESH `frozenfill` on the same switched problem (the fair fresh side, as amendment 1 showed); items of
@@ -225,12 +242,13 @@ GOAL. If K is near zero, the carried part is not a bias toward those two answers
 answers; the bare learner, no growth; a frozen bias that cannot be unlearned is the cell's own design, so a
 cost here is a property of the freeze and says nothing about a brain that could re-learn its bias.
 
-**Seeds.** SIXTEEN new dev seeds, one read, no reserve; the world of a seed is its position in the block.
+**Seeds.** TWENTY-FOUR new dev seeds (the block the coordinator claims; recorded in the result note), one
+read, no reserve; the world of a seed is its position in the block.
 Order: fresh rows; carried rows; the reading opened once. `plant.swap` must lose items on every seed.
 
-Sample size (P1) for amendment 2: sixteen seeds. Measured SD: in amendment 1's rows the carried-minus-fresh
-difference on problem 10 had SD 4.5 (`fillfreeze`) and 4.1 (`protect.full`) across eight seeds; K is a
-difference of two such paired quantities on the same seed and words, so its SD is taken as about 6 (if
-independent). Effect: 4 presentations; target: two standard errors at or under 3, which sixteen seeds give
-(2 x 6 / 4 = 3.0) and eight do not (4.2). One look, no spending; the block is the cap; futility: NOT RESOLVED
-is reported as such and nothing further is tried on these seeds.
+Sample size (P1) for amendment 2: twenty-four seeds. Measured SD: in amendment 1's rows the
+carried-minus-fresh difference on problem 10 had SD 4.5 (`fillfreeze`) and 4.1 (`protect.full`) across eight
+seeds; K is a difference of two such paired quantities on the same seed and words, so its SD is taken as about
+6. Effect: 4 presentations. Target (reviewer A's sizing under the corrected rule): power about 0.9 at a true
+cost of 4 with SD 6, and above 0.8 at SD 7; sixteen seeds would give about 0.75. One look, no spending; the
+block is the cap; futility: NOT RESOLVED is reported as such and nothing further is tried on these seeds.
