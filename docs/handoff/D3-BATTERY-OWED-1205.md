@@ -27,3 +27,6 @@ cloud (py3.14t) only to see red then green; they are not a battery.
   Must exist (RETEST-RECORD, or the method's removal on a second null) before the next pushed arc. Mechanical since
   A14 18:31Z: the rule lives in reservoir/d3_per_tick.py, which carries dormancy_gate EXEMPT "scale-retest" (expiry
   via null_scale_gate.expiry_problem; planted case in tests/test_d3_adaptive_threshold.py).
+- 2026-12-05 (D2): the D2 criticality-mask re-test at >= 2,560 units joins the same campaign as both D3 rules,
+  under one pre-registration, with the same reds and reader as the 256-unit re-probe (predicted null).
+  Record: specs/022-unified-brain-arc/evidence/d2-criticality-mask-null-record.md.
