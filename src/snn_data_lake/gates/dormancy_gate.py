@@ -1117,6 +1117,28 @@ EXEMPT = {
         "isolation), reached by its own CLI and its arm runners, which launch subprocess arms and must never "
         "sit on the live tick",
     ),
+    "g10_arms": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 3): the part (b) arm runners over a binder. "
+        "A governed campaign harness run by a driver on scratch archives, never on the live tick (P3); it refuses the "
+        "live home through record_setting. Only a fixture binder exists. RETIRE CONDITION: the G10 pre-registration is "
+        "withdrawn, or the engine binder imports it (then this entry is replaced by the campaign's own row)",
+    ),
+    "g10_design": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 6): the design instrument that sizes a rung on "
+        "its JOINT requirement by simulation. A governed design calculation run by hand and by run_selfchecks, never on "
+        "the live tick (P3). RETIRE CONDITION: the G10 pre-registration is withdrawn, or frozen with its sizing "
+        "recorded (then this entry cites the freeze)",
+    ),
+    "sealed_exam": (
+        "permanent",
+        "G10 design rule 5 (evidence rsi-top-goal-amendment-DRAFT-2026-12-05.md section 2): the exam scorer, a separate "
+        "process over a sealed hash-chained store that sends the examinee label-free turns. A governed measurement "
+        "instrument launched by a campaign driver, never on the live tick (P3). Scaffolding under P0's guard: no "
+        "consumer until G10's runners exist. RETIRE CONDITION: the G10 pre-registration is withdrawn, or G10's "
+        "runners import it (then this entry is replaced by reachability or by the runner's own row)",
+    ),
     "aii_o6_design": (
         "permanent",
         "O-6 of the A_ii stack-repair pre-registration (evidence aii-stack-repair-prereg-DRAFT.md section 4 + Fold 2/3): "
