@@ -489,3 +489,61 @@ Both pass in the cloud (tests/test_standing_problem_pause.py). **No registered r
 starvation.** That read (per registered seed and condition, on the step 10 engine, and once on a hydrated
 full buffer before T2) belongs with step 9's runs on Luan's machine. Disposition if seen stays r21's: the
 budget half is held for engines with no retained model and the state-keyed form goes to the panel.
+
+## 18. GAP4 step 11 (a restart-surviving C): the settled rule and the build lines. NOT BUILT (2026-12-05)
+
+Waits on the read-only refusal count from a copy of the real lake (tool:
+`gap4_step11_refusal_count_1205.py`, same folder; reviewers A and B, 18:37Z). Nothing below is code.
+
+**Measured so far (code reading and the step 7a test, no real lake).** The boot pass is the strict
+whole-history scan (`scan_learner_events(strict=True)` over every episode; it refuses to omit kinds or
+sessions), so today the fold sees the start of history. Step 7a: fold total = live count on a
+refusal-free stream; after an unclean stop the fold runs below the live count by the unflushed tail.
+`stale_proto` depends on what the booting process holds (n_units, current_session), so the fold total
+is not a pure function of the journal (B).
+
+**The rule (A and B, settled 18:40Z to 18:41Z).**
+1. C at a boot = the corrected count of the last resync row + the pairs folded from percept events AFTER
+   that row's key; with no resync row, the fold's total over the whole history.
+2. Detection at every boot: C as read below the C on the last opening row = the journal lost a tail. That
+   process runs in restart mode (the confirmed 60-spacing) and writes ONE resync row: the corrected count
+   (the larger of the two) and the key of the last percept event the fold saw (session + sequence
+   number). A kill before the row is written is harmless: the next boot detects again.
+3. Later boots read from the resync row, so C never goes down and grid mode returns at the next clean
+   boot. Refusals before the key are absorbed by the corrected count; a refusal after the key makes C
+   unreadable (restart mode).
+4. A's pins: a resync key that is not found in the journal = unreadable: restart mode and a NEW resync
+   row, never a count from the start. A pair that straddles the key (the event at the key and the first
+   event after it) is counted ONCE: it belongs to the events after the key, and the corrected count
+   holds only pairs whose later event is at or before the key. The red plants exactly that pair.
+5. The mode (grid or restart), the starting C and the reason for a fallback are decided once, at
+   construction of the slot's first ask, written on a row, and never change inside a process (A).
+6. In grid mode after a restart: every boundary C has already reached is behind the process; the one the
+   last opening row sits on is the running episode (allowance and spend folded from the ledger); any
+   later one counts as used up.
+
+**Disclosed residual (A, B agrees).** A lost tail holding only a boundary crossed while SOLVED leaves no
+row, so that boundary can be crossed once more.
+**Losing positions, recorded.** A: C = max(fold total, last opening row's C) with grid mode continuing.
+B alone: a fold total below the last opening row's C = permanent restart mode after one unclean stop.
+**Fallback** if the resync row proves too much for this step: B's rule alone, stated, with the share of
+boots per mode reported. **Option (B, not a condition):** opening rows carry the same two fields, so
+every opening is a sync point; a ledger field, back to A and B before building.
+
+**Build lines.** `hydrate_transitions` returns the total and, per admitted pair, its later event's key,
+and takes an optional "count after this key" argument; `restore_transitions` sets C and a readable flag;
+`PerceptProblem` decides the mode once, folds the running episode, writes the resync row (a new
+`percept_resync` kind on the standing problem's ledger; reviewers to confirm the row lives there);
+C stays out of `state()`; no brain.py edit; `install()` keeps refusing the live owner store.
+**Reds, own commit:** same-next-boundary against an uninterrupted twin with refusals == {} as its own
+control; tail lost with the opening row durable: the hard-killed twin opens no more episodes than the
+uninterrupted one; kill, restart, clean restart: the third process is in grid mode and no boundary is
+opened twice; the same with the kill also leaving a hindsight refusal; a missing resync key; the
+straddling pair; the old-blob lapse; the hydrated OD-9 variant at engine level.
+**Owed, dated 2026-12-05:** when a boot stops walking the whole history (bounded boot PR 20, checkpoint
+boot PR 42), the fold must know whether its events start at the start of history or at a resync key and
+read unreadable otherwise; the count since the key becomes a checkpoint member, with a red that a
+checkpointed boot gives the same C as a full walk.
+**Not in scope:** any percept budget row on the live home (Luan's own yes), fingerprints.
+An uncommitted first draft (plain fold total, no resync row) is set aside at
+/mnt/project-files/g3/gap4-step11-WIP-not-reviewed.patch; it is not this rule.
