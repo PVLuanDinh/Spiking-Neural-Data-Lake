@@ -170,3 +170,16 @@ than the attribution branch in item 2; "wait for a larger joined population" (C,
 
 FROZEN 2026-12-05 by the record docs/handoff/FREEZE-JOIN-CONTRAST-1205.md (both reviewers confirmed r2). Text above this
 line is not edited after the freeze; any change is a dated amendment below it.
+
+## DATED PRE-DATA AMENDMENT 2026-12-05 (A1, proposed; no seed run; needs reviewers C and D)
+
+**When the FEED arm never solves problem A (B3, coordinator 09:28Z).** No posed-path population has yet solved a
+problem by growth, so the population this contrast compares may not form.
+- A seed whose growth loop does not solve A within A's registered budget (G3's attempt and problem budget) has no
+  population. It is recorded with its spend and excluded from every arm. Arms stay paired on the seeds where A was
+  solved.
+- Pilot (9960-9967): if fewer than half the pilot seeds solve A, the contrast is REFUSED as unreadable on the posed
+  path ("no grown population"). That is NOT a null for the join and writes no NULL-RECORD. V-A goes back to the
+  debate (another A, or a learner setting the pilot shows solvable).
+- Deciding block (772000-772063): unsolved seeds are recorded and skipped, never replaced from outside the block. If
+  the cap is reached with fewer solved seeds than the P1 target, the reading is INCONCLUSIVE (not a null).
