@@ -45,19 +45,23 @@ GRADIENT_CLAIM = {
 MODES = ("CARRIED", "AMNESIC")
 
 
-def run_stream(generations, mode, make_learner, make_ledger, runner):
+def run_stream(generations, mode, make_learner, make_ledger, runner, *, between=None, bind=None):
     """Run `generations` (a sequence of sequences of (problem_id, seed)) in `mode`. `make_learner()` and
     `make_ledger(generation)` build fresh ones; `runner(arm, ledger)` returns the sitting's outcome dict.
-    Returns one row per sitting, in order."""
+    Optional hooks (both default to the behaviour above): `between(g, learner, ledger)` runs after
+    generation `g`'s last sitting and before the next generation starts, and returns the (learner, ledger)
+    the CARRIED stream continues with (a restart from a persisted home); `bind(learner, problem, seed)`
+    builds the sitting's arm in place of `gc.ArmLearner`. Returns one row per sitting, in order."""
     if mode not in MODES:
         raise ValueError(f"unknown mode {mode!r}; one of {MODES}")
+    bind = gc.ArmLearner if bind is None else bind
     rows, learner, ledger = [], None, None
     for g, sittings in enumerate(generations):
         if learner is None or mode == "AMNESIC":
             learner, ledger = make_learner(), make_ledger(g)
         for problem_id, seed in sittings:
             held = len((getattr(learner, "_g9_context", None) or {}).get("units", ()))
-            arm = gc.ArmLearner(learner, tp.PROBLEMS[problem_id], seed)
+            arm = bind(learner, tp.PROBLEMS[problem_id], seed)
             outcome = dict(runner(arm, ledger))
             rows.append(
                 {
@@ -72,6 +76,8 @@ def run_stream(generations, mode, make_learner, make_ledger, runner):
                     "segment_dropped": held,
                 }
             )
+        if between is not None and g + 1 < len(generations):
+            learner, ledger = between(g, learner, ledger)
     return rows
 
 

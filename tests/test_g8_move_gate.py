@@ -264,7 +264,9 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # ophys_layout removed (origin/main's two entries above): 342 + 2 - 1 = 343.
     # Then the GAP4 lane merge (490de9a3) adds instruments.gap4_cap_printer, a REGIONS-only moved
     # name: measured by import 344, set difference exactly gap4_cap_printer: 343 + 1 = 344.
-    assert len(S._MOVED) == 344 and "claustrum" not in S._MOVED
+    # 2026-12-05 (G10, UNCERTIFIED drafts): PR 35's generation_twin (+1, unpinned there) and
+    # engine_generation (+1): 344 + 2 = 346; measured by import.
+    assert len(S._MOVED) == 346 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

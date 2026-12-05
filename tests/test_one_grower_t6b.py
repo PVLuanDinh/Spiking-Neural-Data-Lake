@@ -327,6 +327,16 @@ def test_after_a_restart_the_caller_poses_again_with_the_same_factory_arm_and_k(
             g = brain.grower
             assert PID in brain._g9_actors and PID not in g.problems  # the registry is in memory
             assert g.unposed_unsettled() == []  # the batch was settled before the restart
+            report = brain.state()["taught_growth"]  # T6c piece B: the Brain's state report
+            assert report["unposed_unsettled"] == [] and report["closed"] is None
+            born = dict(g.ledger.units()[-1], unit_id=g.ledger.next_unit_id())
+            g.ledger._append_raw(born)  # a crash's birth row: journaled, never charged
+            (row,) = brain.state()["taught_growth"]["unposed_unsettled"]
+            assert (row["problem_id"], row["unsettled"]) == (PID, 1) and "sleeps" in report
+            g.ledger.record_spend(PID, 1, 0)  # settled again, so the re-pose below can run
+            g.ledger.record_event(
+                {"kind": "unit_retire", "problem_id": PID, "unit_id": born["unit_id"]}
+            )
             with pytest.raises(AdmissionRefused, match="no posed taught problem"):
                 g.run(PID)
             factory.pop("engine_binding", None)
@@ -336,7 +346,7 @@ def test_after_a_restart_the_caller_poses_again_with_the_same_factory_arm_and_k(
             with pytest.raises(PosedRefused):
                 g.pose_taught(brain, problem, **dict(again, factory=dict(factory, t_post_g=16.0)))
             loop = g.pose_taught(brain, problem, **again)
-            assert loop.ledger.ledger(PID).spend_units == units  # resumes from the ledger's rows
+            assert loop.ledger.ledger(PID).spend_units == units + 1  # resumes from the rows
             assert len([r for r in g.ledger.rows() if r.get("kind") == grower.POSE_KIND]) == 1
         finally:
             brain.close()
@@ -383,6 +393,8 @@ def test_a_dated_values_change_row_lets_a_held_problem_be_posed_again(tmp_path):
     ):  # A: no pose row, no change row
         fresh = gl.Ledger(tmp_path / "fresh.bin", gl.BudgetValues(first=tp.FIRST_BUDGET, beta=1.5))
         Grower.over_ledger(fresh).accept_values("2026-12-05 planted", "planted.md")
+    with pytest.raises(AdmissionRefused, match="to no values"):
+        Grower.over_ledger(gl.Ledger(path, None)).accept_values("2026-12-05 planted", "planted.md")
     later.ledger.open_problem(PID, 4)
     crash = dict(unit_id=0, problem_id=PID, batch_id=0)
     later.ledger._append_raw({"kind": "unit", **crash})  # births journaled, spend row missing
@@ -392,6 +404,9 @@ def test_a_dated_values_change_row_lets_a_held_problem_be_posed_again(tmp_path):
     later.accept_values("2026-12-05 planted amendment: beta 1.5", "planted.md@0000000")
     with pytest.raises(AdmissionRefused, match="nothing changed"):
         later.accept_values("2026-12-05 again", "planted.md")
+    with pytest.raises(AdmissionRefused, match="born units .0. are not in the segment"):
+        later.pose_arm(_arm(), PID, lambda n: [], **kw)  # guard 2's restart form (T6c)
+    later.ledger.record_event({"kind": "unit_retire", "problem_id": PID, "unit_id": 0})
     later.pose_arm(_arm(), PID, lambda n: [], **kw)
     change = [r for r in later.ledger.rows() if r.get("kind") == grower.VALUES_KIND]
     assert len(change) == 1 and change[0]["from"]["beta"] is None and change[0]["to"]["beta"] == 1.5

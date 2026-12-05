@@ -967,6 +967,10 @@ Symbols below belong to src/snn_data_lake at fbb1f38e unless a historical tree i
   The surviving generic loop and public admission APIs do not supply the registered deciding experiment.
 - **2.2 problems.** `taught_problems.Problem`, `read_split`, `solved` and `solves_stably` survive unchanged.
   `CanonicalGrowthAdapter.__init__` accepts only the exact registered ii.xor/ii.twin objects and canonical stack.
+  **Dated pre-data line 2026-12-05 (reviewers A+B; record canonical-adapter-problems-1205.md):** the adapter's
+  closed identity list is now ii.xor, ii.twin and c1d (`growth_loop.CANONICAL_PROBLEMS`). c1d entered on its C16
+  pass; every other check of the constructor is unchanged; no budget value, seed or frozen number moves; no
+  problem is named for any campaign by this line. Acceptance is not solvability (C16 ran with the stack off).
   C1-d primary and i.S0C1 secondary campaign coverage is ABSENT; ii.xor is not promoted to primary. C1-d remains
   REPRESENTABLE, NOT SHOWN LEARNABLE in the G2 record; its learned positive and C16 are prerequisites, not results.
 - **2.2/2.9 C11 retention.** `CanonicalGrowthAdapter.read_retention` reads old-task selection sets with snapshot/
@@ -1453,6 +1457,13 @@ registered bound.
 **r2 (2026-12-05 09:37Z relay): reviewers C and D confirmed (d) in substance at 76773f5a with the fixes and the
 four values now folded into (d1) and (d2) above; (d3) is as signed. Awaiting their final confirm of this text.**
 
+**Dated line 2026-12-05 (reviewers C and D, three rounds, signed 11:33Z; pre-data): the join is HELD BACK.**
+The join stays unwired on the live path until a multi-turn contrast exists, so feed columns are LONG-LIVED.
+The sparse law stays primary. While the join is held back the dense fallback is NOT available: a pool that
+fails the out-degree pin REFUSES. Two costs are now owed as measurements: the per-tick feed cost as units
+accumulate, and the admission journal writing the feed record per event. Nothing running at 256 units
+changes.
+
 ## DATED AMENDMENT 2026-12-05 (e): one named second seed block (against 2.12; reviewers A and B)
 
 2.12 keeps every stream the loop hands out inside G3's block 9000-9999. One named second block is added and
@@ -1529,3 +1540,139 @@ before any G9 seed".
     than that arm", never "those units do not help".
 - **Incumbent unchanged.** A selective readout (design note in preparation by the G4 thread) would enter G3
   only as a NAMED CHALLENGER by its own dated amendment, never as a change to the incumbent learner.
+
+## Amendment (h), 2026-12-05 (dated, PRE-DATA): the rule that sets beta, and the c1d fallback
+
+Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). No seed has been read for it;
+`taught_problems.BETA` stays None until the read this rule describes has been taken and has passed.
+
+1. **The rule** is the text of `g3-beta-dev-amendment-DRAFT-1205.md` r3, sections 2 and 4 to 10 and 13, entered
+   here by reference at the commit that adds this amendment (the file is frozen from that commit; a change is a
+   new dated amendment). In one paragraph: configuration = G2's repaired stack, the selection rule after the O1
+   contest, TARGETED, BATCH9, E = 400, first budget 52, read through G3's arm reader; one counts-only
+   feasibility read on 9000-9007 after the repair and the contest; setting half 9000-9007 (not readable below
+   6 of 8; m = median positive first-problem spend; q = the largest i.S0C1 solo spend with unsolved seeds
+   censored at 52, a censored q is not readable; beta = the smallest value of the closed grid
+   {1.0, 1.5, 2.0, 2.5, 3.0} whose effective whole-batch size 9 x floor(beta x m / 9) is >= q; none = not set);
+   check half 9008-9015 on the real carried sequence (PASS iff at least 6 of 8 seeds give a baseline and the
+   second problem solves inside its effective budget on at least three in four of those; a retention break on
+   a check seed is a miss, and any break holds the value until both reviewers have read it; a failed check =
+   not set, no refit on 16). Not set means second growing problems stay refused; never set by hand; no
+   widening after the read. Any change to the stack, the selection rule, the unit arm or E voids the value. (`k_max` is
+   a count of fresh budgets per problem lifetime, not per home; line added on the next touch as B asked.)
+2. **The fallback, by this dated line:** if (ii) is not readable as the first problem (decided only by the
+   counts-only feasibility read), the read is taken once with c1d as the first problem.
+3. **Old spending:** spend rows stand; a problem's budget is fixed at its open row; beta applies only to
+   problems opened after the `taught_values_change` row, whose note carries the value's commit sha.
+4. **Owed before any run:** G2's repair and C16 re-run on it; the O1 contest decided; a retention read
+   (C11 or the minimal learning-off read). Owed before first use on the posed path: a check there with the
+   problems posed there.
+5. **Dated line 2026-12-05 (reviewers A+B, pre-data): the check half is BLOCKED.** G3's arm path holds one
+   problem's grown units per learner (the grown port carries one problem id; a second arm on the same learner
+   drops the first problem's units), so the carried sequence of the check half cannot be run until a
+   learner's grown port can hold more than one problem's units. That port is one design with the `wiring=`
+   hook and is built by the owner of `readout/posed_problem.py`. The rule above is unchanged; BETA stays None.
+6. **Dated note 2026-12-05 (reviewers A+B, 11:26Z, pre-data): a learner may hold several problems' units.**
+   Per-problem segments are bookkeeping only: unit ids are lake-unique, every admitted active unit drives
+   at every read, the problem id never selects units at read time, later problems may reuse earlier units.
+   Until the port holds more than one problem, a new arm REFUSES a learner whose port holds another
+   problem's non-empty segment (built). No beta is set from the setting half alone. Fixture finding
+   (seed 9000, not a reading): teaching c1d on a learner whose frozen code solved i.S0C0 loses all 8 of
+   its taught items through the shared frozen readout (one-grower-t6-fold-1205.md section 18).
+7. **Disclosure 2026-12-05 (asked by reviewer B):** the retention fixture test
+   (`tests/test_one_grower_retention.py`) uses dev seed 9000, a seed of this amendment's setting half. It
+   teaches i.S0C0, poses c1d, draws one batch of nine units with 2 training epochs and teaches 20 epochs;
+   what was seen is i.S0C0's item reads and c1d's CAPACITY diagnosis. No grown size at solve was read (c1d
+   did not solve), so the setting-half quantity is untouched. The mechanism fixture that follows runs on
+   exposed seeds 9100-9105 only (`retention_forgetting_fixture_1205.py`).
+8. **Dated line 2026-12-05 (reviewers A+B, 17:17Z, pre-data): the carried check is NOT WIRED.** The arm
+   runner and the sequence runner do not yet pass `held=` (every problem already solved on that ledger
+   chain, by construction). Until they do, no run of the check half exists that the retention commit binds,
+   and none may be read as one (one-grower-t6-fold-1205.md section 25 point 3).
+
+## Amendment (i), 2026-12-05 (dated, PRE-DATA): the early stop on refused trials (changes the loop's stop rule; no G3 data read)
+
+Signed in form by reviewers A and B (relay 2026-12-05 17:19Z). r2: both confirmed the r1 text at 009a536f
+with the corrections folded here (relay 17:26Z); the code lands on this r2 text. It applies only to a problem posed with held problems (a pose row
+carrying `held`); a run with no held problem is unchanged, row for row.
+
+1. **The rule.** Inside one run, when two trials IN A ROW are refused at the commit for retention (two
+   `taught_trial_refused` rows with reason "retention: ..." and no `taught_commit` row between them), the
+   run ends there. The problem is paused UNSOLVED and stays open; nothing is closed and the home is not
+   VOID. The count starts at zero in every run and goes back to zero at every commit. A trial row written
+   by the crash rule (reason "unfinished trial: ...") is not a retention read and does not count. A
+   refused trial that had no births (an attempt alone whose teaching lost a held item) DOES count.
+2. **"Two" is a chosen value, declared here, with its reason.** One refusal can be one unlucky batch (each
+   batch is a new draw of candidates). Two in a row is the smallest count that is more than one batch.
+   Every further refused trial writes nine permanent birth rows and nine retire rows on the lake and
+   teaches epochs that are then undone, for no kept change, so the stop is set at the smallest count that
+   is not a single draw. The value is NOT fitted: the only reads seen before it was written are dev seed
+   9000 (five of five trials refused, a fixture) and the count-only seeds 9100-9105, and it rests on
+   neither; a larger value would not have changed any of those runs' endings. It does not move after any
+   block is read; a change is a new dated amendment written before the data it would apply to.
+3. **The disposition row.** ONE durable row, kind `taught_blocked`:
+   `{problem_id, disposition: "blocked by retention", refused_trials, budget_unspent}`, written in BOTH
+   cases, so there is one reader: (a) the early stop of line 1; (b) a run that ends paused with its last
+   trial refused for retention without two in a row (a budget that runs out on a refusal).
+   `refused_trials` is the number of retention-refused trials in this run. `budget_unspent` is the drawn
+   budget minus the units spent under it, at the end. `Grower.blocked_by_retention` reads this row and
+   nothing else: a crash-rule trial row followed by a pause is not "blocked by retention".
+4. **The budget.** The budget drawn for the stopped episode counts as one lifetime draw (one of `k_max`).
+   Its unspent part is NOT carried over (the ledger's standing law: no carry-over of an unspent
+   remainder). A later teaching episode of the same problem may draw a fresh budget under the per-problem
+   limit, and its count of refused trials starts at zero. If another problem was solved on the learner in
+   between, that later episode's pose names it too, under the superset rule (one-grower-t6-fold-1205.md
+   section 27: a re-pose may name MORE held problems, recorded as an appended dated row with the added
+   problem's baseline, never fewer). A retry under the same budget stays what it is
+   today: attempts only, no growth.
+5. **Beta's baseline (amendment (h)).** A blocked problem's spend never enters the baseline from which
+   beta is set or checked. Confirmed by A and B: a problem with any `taught_blocked` row is left out of
+   the baseline WHOLE (all its spend, including a later episode that solves it), because its size at solve
+   then includes units paid for under a different stop history; it is reported beside the baseline with
+   its counts. "Problem" here means that problem ON THAT SEED'S LEDGER, not the problem id across seeds.
+   Solo baseline runs hold no problem, so the exclusion can only arise in carried runs.
+   (a) A seed whose baseline problem is left out counts as a MISSING seed under (h)'s "at least 6 of 8"
+   rules; it is never replaced and it is listed. If the problem that sets q is blocked on a setting seed,
+   q is not readable from that seed; the largest spend is NOT taken over the surviving seeds as if that
+   seed did not exist.
+   (b) In (h)'s check half, a blocked second problem is a MISS on that seed ("not solved inside beta
+   times s_B") and stays in the denominator. (h)'s own line still holds: a retention break on a check
+   seed means the value is not entered until both reviewers have read it.
+6. **The same in every cell.** Any plan that reads a block with held problems (the retention fresh-block
+   plan first) runs this stop rule in every cell, control cells included, and reports per cell the number
+   of runs that ended by it.
+7. **What changes in the tests when the code lands (stated before, so it is not a loosened test):** the
+   natural fixture (i.S0C0 solved, c1d grown on the same learner, dev seed 9000) ends after two refused
+   trials and 18 units born and retired, where section 24 pinned five and 45 under the old stop rule; the
+   scripted reds that count five refused trials likewise read two. The reds that pin a commit between
+   refusals (the count going back to zero) and the unchanged no-held run are new.
+
+## Amendment (j), 2026-12-05 (dated, PRE-DATA): the retention fresh block 9600-9615 is registered (nothing run)
+
+The block of the retention fresh-block plan (g3-retention-fresh-block-PLAN-DRAFT-1205.md r2, confirmed by
+reviewers A and B): **read 9600-9607, reserve 9608-9615** (the reserve serves the plan's section 7 sizing
+only, never a retry). Board claim: SEEDS.md line 77, 2026-12-05 17:27Z, board 77 lines, sha256
+4ab6c87ae86b53e76cdc57cc81502310cd02d61b28e87d04c1bd85b2b97e5fd8 (`growth_campaign.RETENTION_BOARD_CLAIM`).
+Entered in `growth_campaign.FAMILIES` as `RETENTION_SEEDS` and `RETENTION_RESERVE_SEEDS`, so `preflight`
+accepts them only as the exact block and only with the written go. No seed of the block has been read;
+the plan's blocking list (G2's repaired stack and the C16 re-run on it, the runner) still stands. This
+does not touch the confirmatory block 9400-9415 or any other family.
+
+**Dated line 2026-12-05 17:39Z: amendment (j) is WITHDRAWN, nothing run.** Reviewer A found that the
+frozen widening prereg (PR 17) uses 9600-9604 for its pilot and 9610-9699 for its campaign. No seed of
+9600-9615 was run or read by G3. The block is taken out of `growth_campaign.FAMILIES` (so `preflight`
+refuses it again as unregistered), board line 77 is being withdrawn by the board thread, and the
+retention fresh-block plan's block is registered by a re-dated (j) when the board names a new one.
+
+## Amendment (j), RE-DATED 2026-12-05 17:43Z (PRE-DATA): the retention fresh block is 9440-9455 (nothing run)
+
+Replaces the withdrawn text above. The block of the retention fresh-block plan
+(g3-retention-fresh-block-PLAN-DRAFT-1205.md r2, confirmed by reviewers A and B): **read 9440-9447,
+reserve 9448-9455** (the reserve serves the plan's section 7 sizing only, never a retry). Board claim:
+SEEDS.md line 80, board 80 lines, sha256
+f4d8cd34c127f222fe8d5977a586ceebba94a1ece65d46f94aa5aa6be8da6535, checked against every origin ref
+(`growth_campaign.RETENTION_BOARD_CLAIM`). Line 77 (9600-9615) is withdrawn, never run. Entered in
+`growth_campaign.FAMILIES` as `RETENTION_SEEDS` and `RETENTION_RESERVE_SEEDS`: `preflight` accepts them
+only as the exact block and only with the written go. The block sits beside the confirmatory block
+9400-9415; the two are distinct families and neither is admitted with a seed of the other (red). No seed
+of the block has been read; the plan's blocking list still stands.
