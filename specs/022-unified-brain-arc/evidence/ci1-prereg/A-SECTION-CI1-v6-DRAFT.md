@@ -97,3 +97,90 @@ J6. **Eval cost**: every task evaluates all 1,787 dev recordings x 100 bins (s3.
   keeps the sha both reviewers acked): the direction is NOT known in advance. R keeps a larger share of each past class
   but loses 40-50% of its live data; the two pull opposite ways, and the net effect on g and on the VOID is measured on
   calibration, not assumed. Where the amendment's sentence and this line differ, this line governs.
+
+## r4 (DRAFT, in build; owes both cloud reviewers' acks before seed 741_001)
+Owner rulings, 2026-12-05 01:19Z, verbatim "I approve all as recommended" (on the coordinator's list: CI1 option 3 and the two
+frozen-text items):
+- R4.1 Order: the widening pilot takes the machine first; CI1 builds its missing calibration checks meanwhile; then the full
+  four-seed calibration (~90 h wall at ~7 concurrent runs on 31.8 GB).
+- R4.2 Plant-visibility bar (CALIBRATION-EXPECTED s3 / s9 "proposed" 3 pp): the CLAIM effect stays 3 pp; a planted fault
+  (3.3-3.5, 2.6's label-fit plant) must move its reading by >= 2 x SE on the fixed 300-recording dev subset (about 6 pp,
+  SE printed per seed), so a weak plant cannot read as "blind". The other three s9 numbers (3-of-4 seed rule, inflation
+  floor, at most 1 miss) are ruled as written.
+- R4.3 Case 2.20: the 3 GB boot-read bound becomes the 4 GiB cap of the owner's CI0 RSS ruling.
+Re-cites CALIBRATION-EXPECTED-DRAFT.md sha 3b6d53458026 with these re-reads: seeds 741_001-741_004 (not 4_100_00x); 2.20 at
+width 700 and v7 event counts; 2.11 KT = T_in x P with T_in = 1, train and eval counted SEPARATELY with planted call B;
+chance bands on the 300 dev subset. Two-phase sizing: LP = max E_SCOPED peak, LP_D = max E_DEFAULT peak over the four seeds.
+- R4.4 (re-read, 2.1) `_native` pyd pin: 81e1208d4041 is the binary of the pilot/int3 trees (ci-in-pilot-1201,
+  sndl-int3-1101, arc7-close-1130); the build tree ci-in-build-1201 carries ONE `_native*` file, sha12 97ad839a5cd0,
+  identical to res-widen-1203's (rebuilt with the widening). The pyd is gitignored, so HEAD does not pin it: r4 RE-PINS
+  2.1 to 97ad839a5cd0 (the loaded module is hashed, and every `_native*` file present is listed beside it).
+- R4.5 (2.1) The runner header is fail-closed: CI1_HEAD and CI1_PYD_SHA12 must be set and match (CI1_DEV=1 only for smoke
+  runs), the calibration script refuses to start without them, and the header records the runner's and the script's own
+  sha12 (both live outside git). Brain-side pins (persist, ear-off, KernelTick/torch/python threads, PYTHONHASHSEED,
+  NORD_HOME, peak working set at the end of reopen) are asserted in `ci1_driver.brain_header` right after construction.
+- R4.6 (2.3 named reds, dispositions) Built in `ci1_driver`/`ci1_stream`/`ci1_eval`, each with a planted test that fires its
+  own tag: LT0 (pool W_in re-derived from the seed), LT1 (input-map P re-derived from the seed), LT3 (the front-end fit, the
+  one learned input stage, sees task-1 classes only), R-D1 (the runner opens every data path through `refuse_test_split`),
+  R-T1 (the eval set spans all 20 classes), R-S1 (a presized arm's printed L equals its unit count), R-IN-K1 (buffered
+  transitions == observed - recordings opened), the s7 scorer red (a width-5 beta scores 20 classes by id), R-PERSIST and
+  EAR-OFF (brain header). R-D2 is SUBSUMED by EAR-OFF: no model loads on a CI1 brain, so a speaker check would have no
+  live caller (P3); its plant is the EAR-OFF plant. R-P1 MOVES to plant 3.5: it needs arm results and a lake-record filter
+  (the lake has no delete API; the plant copies the home and drops the grower/readout records). LT2 is PREDICTED
+  UNREACHABLE: a never-trained class has no fitted column (zero targets give a zero column), so a label-fit P cannot raise
+  its accuracy; the harness runs the LT2 plant once on seed 741_001 and, if it does not move LT2 above the band, LT2 is
+  DELETED per P8 (a criterion with no reachable red is deleted, not weakened), never kept as a pass.
+- R4.7 (disclosure, cloud reviewers 2026-12-05 via the one-grower build) The percept grower's `_refit` builds
+  `NGSNN(..., seed=self.seed)` at every refit, so each refit replays one candidate stream and can admit a byte-identical
+  unit twice (measured on a T1 fixture: once on seed 9000, three times on 9002, in 600 ticks). The same code is in CI1's
+  frozen grower, so E's raw L_peak, and every arm presized from it, MAY count duplicates (inferred, not measured on CI1).
+  CI1's grower is NOT changed: every task result reports `n_units_distinct` (unique (W | b) rows by bytes) beside raw
+  `n_units`; LP/LP_D and R-S1 stay on the raw count as frozen, and the calibration record prints both per task and seed.
+  The fix (each refit seeded from seed and ledger batch id) lands in the one-grower stack after CI1. If one-grower T3
+  (gated admission, PR 23) reaches main before CI1's data or claim, this A-section re-reads the grower path first.
+Build list and code head: filled in when the build closes.
+- R4.8 (3.4, disposition) The E-reservoir plant (phi' = Binomial(8, p_u)/8) has NO reachable effect on CI1: the grower's
+  one feed is the raw 700-wide frame (J1), and the eval path `ci1_eval.score_recording` reads only the grower's W, b, beta.
+  Runtime evidence, not a static read: `test_invariance_record_restored_vs_reset_pool` gives byte-equal accuracies AND a
+  byte-equal grower sha256 with the pool restored vs reset, while its planted phi -> grower stub breaks both. So 3.4 is
+  blind by construction and the E-reservoir neuter (3.6) is UNREADABLE, not "not charged". Proposed: 3.4 is DELETED for
+  CI1 per P8 (no reachable red), the E-reservoir neuter is not run, and the record states that CI1 measures the grower and
+  its readout, not the reservoir. The s3 table's "blind = HALT" rule would otherwise halt on a cell that cannot move by
+  design. Reviewers ack or overturn before data.
+- R4.9 (3.5 / R-P1, built) `ci1_driver.drop_growth_records` copies the cell home and rewrites the copy's lake without
+  _T_GROWTH / _T_GROWTH_DELTA (the readout state rides in the growth blob); it refuses a home with none. The runner's
+  `--plant r_p1` reopens task 2 of E_SCOPED from that copy and runs tasks 2-10 on it. The calibration script runs the
+  3.3 (E_NOGROWTH) and 3.5 cells on EVERY seed, as 3.3 requires (it ran 3.3 on 741_001 only). Planted test: old-class
+  accuracy falls on the dropped copy (synthetic data).
+- R4.10 (2.14, built) R-PRUNE, the prune-ON control, R-6b (scoped head keeps its past-class columns) and R-P9 (P_NAIVE's
+  past columns move after a refit) are asserted per task. The past-column hash covers only the units present at the reopen
+  (grown units start at 0 by `_freeze_past_columns`) and maps -0.0 to 0.0: the freeze restores value-equal columns whose
+  zero sign can flip, which read as R-6b drift on a real two-task E_SCOPED run before the fix (measured on the synthetic test fixture, seed 741_001).
+  Pre-seed harness (`ci1_preseed --run`): SUMMARY OK, 38 rows, 0 owed.
+- R4.11 (2.5, built) Arm `E_LEAK` = E_SCOPED's body (scoped refit, scope token) fed R's replay store, the SAME object and
+  schedule arm R uses, with origin "live" instead of "replay", so no origin exemption applies. It sits outside SCOPED_HEAD
+  so R-6b reports rather than voids it. Planted test: the run completes, the ledger reports past-class inputs and the
+  past-class columns move. The calibration script runs it on 741_001; the case reads ACC_final(E_LEAK) - ACC_final(E_SCOPED)
+  against the 3 pp inflation floor (ruled as written in R4.2).
+- R4.12 (0a row J and s4, built) Arm `J`: task 1 builds the same front end; task 2 is ONE joint fit over all ten tasks'
+  recordings (seeded shuffle), unscoped, l_max = LP; refused past task 2. Run on every seed. s4: every task result now
+  carries `pool_digest` (sha256 of the pool's continuation at task end, `engine.brain.reservoir_carrier`) and `kt_end`;
+  `run_ci1.py determinism` runs an arm's 2-task slice twice in fresh processes and HALTs on any differing field except
+  timing, RAM and paths. Disclosed simplification: an END-state pool digest stands in for s4's per-task phi-SEQUENCE
+  digest (deterministic dynamics; the only miss is a diverged sequence that re-converges byte-equal).
+- R4.13 (OPEN, ordering) CALIBRATION-EXPECTED s2/s3 run seed 741_001's gating cases before seeds 2-4 are spent, but the
+  owner-ruled two-phase sizing (LP = max E_SCOPED peak over all four seeds) needs Phase 1 on every seed before any
+  presized arm or plant can run. Proposed reading: Phase 1 (E_SCOPED, E_DEFAULT) is MEASUREMENT on all four seeds; every
+  gating case (s2 instrument cases, s3 plants, 2.5, s4) runs on 741_001 and is read BEFORE Phase 2 starts on seeds 2-4.
+  The script does not yet enforce that stop; it is built once the reviewers pick a reading.
+- R4.14 (2.6 / LT2, built; supersedes R4.6's LT2 clause) Two findings, both measured on synthetic data: (a) the frozen
+  plant (a label-fit P forced past LT1) is BLIND by construction: P feeds only the pool, off the grower's route (J1), and
+  the planted run gives byte-equal accuracies and LT2 (`test_2_6_lt2_label_fit_p_plant_cannot_move_the_grower`); (b) a
+  POOLED band over all future classes is blind to a one-class leak (3 hits of 89 against a band edge of 9). So LT2 now
+  reads PER FUTURE TASK, as CALIBRATION-EXPECTED's "above the band on >= 1 future task" says: hits on task k's two
+  classes against the binomial (n_k, 1/20) upper 97.5% edge, every task t < 10. Proposed replacement plant, with a
+  reachable red: the scorer ranks one future class first, and LT2 goes above the band on that task
+  (`test_2_6_lt2_reads_above_the_band_on_a_planted_future_column`). LT2 is therefore KEPT, not deleted; the label-fit P
+  plant is deleted per P8 (no reachable red). The real-data run on 741_001 still happens on the first lock turn.
+- R4.15 (code head) Build commits this round, after 390c62ce: 5a300ea2 (2.14), 175b0441 (3.5), a18f74aa (s4 fields),
+  b4cd3ab2 (2.5 E_LEAK), 286873cc (J), 5a003c2e and the LT2 per-task fix. Pre-seed harness: 44 rows, 0 owed.
