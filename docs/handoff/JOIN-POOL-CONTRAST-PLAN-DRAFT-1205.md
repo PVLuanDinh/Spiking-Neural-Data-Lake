@@ -369,3 +369,63 @@ that is allowed and prompts no margin change after the re-run.
   with m = 320 everywhere, so about 25 min at 4 in parallel, one launch. Under Form B, 55 under
   the cap; 387 without it.
 - Unchanged: no outcome licenses the live join, which stays Luan's own yes.
+
+## m = 320 sized read, pre-data line r2 (2026-12-05 18:05Z; merged form signed by C and D 17:54Z; replaces the 17:55Z draft)
+
+1. **Seeds:** a fresh block, to be claimed. 48400-48442 are exposed for m = 320 (their m = 320
+   report cells sized this line), and 48310-48317 are excluded.
+2. **Primary: two co-primaries per stream, both required for NO-HARM** (D's form):
+   - (P1) the five-gain mean on the frozen margins, rank1 0.0224 and multi 0.0348;
+   - (P2) gain 1.0 alone.
+   - A stream reads NO-HARM only if both read NO-HARM. It reads HARM if either reads HARM (or the
+     guard breaks). LOSS WITHIN MARGIN on either, with no HARM, gives LOSS WITHIN MARGIN.
+     Otherwise NOT SHOWN.
+   - Disclosed (C): gain 1.0 was made primary after seeing the m = 32 loss (rank1 gain 1.0, d
+     -0.031 [-0.056, -0.006], one of ten report-only cells, so about a one-in-five chance
+     finding). The other gains are report-only. C's "gain 1.0 only" is the losing position.
+3. **Gain-1.0 margins** = 10% of BASE's gain-1.0 MC, frozen from block 48400-48442's BASE arm:
+   rank1 **0.0310** (0.030959471330219375), multi **0.0417** (0.041701867007496916).
+4. **Sizing**, from block 48400-48442's m = 320 cells (n 43, upper 80% SD bound x1.109, one-sided
+   0.025, cap 106):
+   - SD of H: rank1 P1 0.0370, P2 0.0997; multi P1 0.0386, P2 0.0987.
+   - **Power is stated for the joint requirement:** all sized reads at once, both streams and both
+     reads, at 0.8 joint, i.e. 0.8^(1/S) per read for S sized reads. This treats the reads as
+     independent; they are positively correlated, so the joint power is if anything higher.
+   - With all four reads sized (S = 4), rank1 P2 needs **165** seeds, past the cap. Under the cap
+     rule it is **declared report-only before the claim**. Then S = 3, and n = rank1 P1 42, multi
+     P1 20, multi P2 **83**, so **n = 83**.
+   - Consequence, stated now: **rank1 cannot read NO-HARM** (P2 not sized), so its best reading is
+     NOT SHOWN, while HARM stays readable. Multi can read NO-HARM. The rung may read INCONCLUSIVE
+     on rank1 by design.
+   - **Option for C+D (not taken without their word): lift the cap to 165**, so S = 4 and both
+     streams can read NO-HARM at joint power 0.8. Measured cost on fixture seed 0 is 31 s per
+     stream for this cell set, about 65 s per seed, so 165 seeds take about 45 min at 4 in
+     parallel (83 seeds about 23 min). Either fits one launch under the 2-hour limit.
+   - C1 (JOIN - ISOLATED at m = 320, declared secondary, on the five-gain mean margins): SDs
+     rank1 0.0289, multi 0.0386; needs n 18 / 14, inside either n. No raise.
+5. **Gates on the block, at gain 1.0 as well as on the mean:** the zero-recurrence precondition
+   and plant (i) at 100% must read HARM at gain 1 and on the five-gain mean, else that stream is
+   NOT READ.
+6. **Arms:** BASE, JOIN (m 320), ISOLATED (m 320), BORN_LARGE (n 576), ZERO_REC and the raw-input
+   readout, at the five gains. `pool_seed_cells(seed, m=320, streams=("rank1","multi"),
+   report_m=(32,), plants=False)`; plants (ii)/(iii) are dropped from this run.
+   - Labels as in A1 item 3. The **rate guard is per gain and binding** (`guard_per_gain=True`).
+   - **m = 32 JOIN (and ISOLATED) cells on the same seeds are one pre-registered replication of
+     the gain-1.0 loss**, paired by seed: rank1 gain 1.0, m = 32 JOIN mc_born - BASE, read with
+     the A1 labels at the gain-1.0 margin.
+   - C1 at m = 320 is a declared secondary.
+7. **Stated up front:**
+   - At 320 joins about nine in ten born entries are re-pointed to joined units, so the arm is "a
+     pool mostly rewired through joined units".
+   - It has 576 readout features on about 295 training rows, so JOIN vs BASE on total capacity is
+     not like for like; JOIN vs ISOLATED is. H stays on mc_born (units 0-255) against BASE.
+   - D's note: born capacity at m = 320 moved -0.004 / -0.001 on block 48400-48442, no worse than
+     at m = 32.
+8. **Expiry:** this read is owed again if D3's twin replaces the constant threshold. No outcome
+   licenses the live join, which stays Luan's own yes.
+
+Runner at this commit: `pool_h_reading(m=, gain=, guard_per_gain=)`, `pool_permute_reading(m=,
+gain=)`, per-gain plant (i) values (`permute_mc_born_by_gain`), `pool_seed_cells(plants=)`, with a
+red (one-gain read, m filter, binding per-gain guard). The driver and frozen reader
+(docs/handoff/join-pool-m320/) are written after the claim names the block; nothing runs before
+C+D confirm this line and the claim lands.

@@ -930,6 +930,7 @@ def pool_cell(seed, arm, name, inputs=None, ys=None, *, m=POOL_M, plant=None, pe
     }
     if permute:
         cell["permute_mc_born"] = {str(f): float(np.mean(v)) for f, v in perm.items()}
+        cell["permute_mc_born_by_gain"] = {str(f): v for f, v in perm.items()}
     return cell
 
 
@@ -1017,7 +1018,7 @@ def harm_label(d, margin, *, guard_breach=False, alpha=POOL_ALPHA):
     return "NOT SHOWN"
 
 
-def _pairs(cells, stream, arm, plant):
+def _pairs(cells, stream, arm, plant, m=POOL_M):
     by = {}
     for c in cells:
         if c.get("stream") != stream or "mc" not in c:
@@ -1027,7 +1028,7 @@ def _pairs(cells, stream, arm, plant):
         elif (
             c["arm"] == arm
             and (c.get("plant") or None) == (list(plant) if plant else None)
-            and c.get("m", POOL_M) in (0, POOL_M)  # m = 320 report cells never enter a paired read
+            and c.get("m", POOL_M) in (0, m)  # report cells at another m never enter a paired read
         ):
             by.setdefault(c["seed"], {})["T"] = c
     return [v for _, v in sorted(by.items()) if set(v) == {"BASE", "T"}]
@@ -1040,18 +1041,34 @@ def _guard_breach(base, t):
     )
 
 
-def pool_h_reading(cells, stream, margin, *, arm="JOIN", plant=None, measure="mc_born"):
+def _at(cell, key, gain):
+    return cell[key] if gain is None else cell[f"{key}_by_gain"][POOL_GAINS.index(gain)]
+
+
+def pool_h_reading(
+    cells,
+    stream,
+    margin,
+    *,
+    arm="JOIN",
+    plant=None,
+    measure="mc_born",
+    m=POOL_M,
+    gain=None,
+    guard_per_gain=False,
+):
     """H (or a plant / the precondition) on one stream over paired seeds: d = arm's `measure` -
     BASE's MC. Returns the capacity-only label ("capacity_label", item 3 without the guard; the
     precondition and plant reds are judged on it), the guard result ("guard": breach on the five-gain
     means of rate and silent fraction, JOIN and its plants only; ZERO_REC is read on MC alone), the
     H label with the guard first ("label"), where a HARM came from ("harm_from": "guard", "MC" or
     None), and per seed and gain the rate and silent fraction of both arms with any per-gain breach
-    (report-only: a breach at one gain can hide in a mean dominated by gain 10)."""
-    pairs = _pairs(cells, stream, arm, plant)
+    (report-only: a breach at one gain can hide in a mean dominated by gain 10). `m` names the
+    treated arm's m; `gain` reads one gain's MC in place of the five-gain mean (m = 320 line item
+    2); `guard_per_gain` makes a breach at any gain binding (m = 320 line item 6)."""
+    pairs = _pairs(cells, stream, arm, plant, m)
     guarded = arm == "JOIN"
-    breach = guarded and any(_guard_breach(v["BASE"], v["T"]) for v in pairs)
-    d = [v["T"][measure] - v["BASE"]["mc"] for v in pairs]
+    d = [_at(v["T"], measure, gain) - _at(v["BASE"], "mc", gain) for v in pairs]
     cap = harm_label(d, margin)
     by_gain = []
     for v in pairs:
@@ -1076,6 +1093,9 @@ def pool_h_reading(cells, stream, margin, *, arm="JOIN", plant=None, measure="mc
                     and _guard_breach({"rate": br, "silent": bs}, {"rate": tr, "silent": ts}),
                 }
             )
+    breach = guarded and any(_guard_breach(v["BASE"], v["T"]) for v in pairs)
+    if guard_per_gain:
+        breach = breach or any(g["breach"] for g in by_gain)
     harm_from = "guard" if breach else ("MC" if cap == "HARM" else None)
     return {
         "d": d,
@@ -1088,10 +1108,10 @@ def pool_h_reading(cells, stream, margin, *, arm="JOIN", plant=None, measure="mc
     }
 
 
-def pool_h_by_gain(cells, stream, margin):
+def pool_h_by_gain(cells, stream, margin, m=POOL_M):
     """Confirmatory pre-data item 7 (report-only): H's d = JOIN mc_born - BASE mc at each gain
     separately, with its bounds and capacity label against the same margin."""
-    pairs = _pairs(cells, stream, "JOIN", None)
+    pairs = _pairs(cells, stream, "JOIN", None, m)
     out = {}
     for i, g in enumerate(POOL_GAINS):
         d = [v["T"]["mc_born_by_gain"][i] - v["BASE"]["mc_by_gain"][i] for v in pairs]
@@ -1115,10 +1135,18 @@ def _bounds(d, alpha=POOL_ALPHA):
     }
 
 
-def pool_permute_reading(cells, stream, margin, fraction):
-    """Plant (i): d = JOIN's mc_born with `fraction` of born columns permuted in time - BASE's MC."""
-    pairs = _pairs(cells, stream, "JOIN", None)
-    d = [v["T"]["permute_mc_born"][str(fraction)] - v["BASE"]["mc"] for v in pairs]
+def pool_permute_reading(cells, stream, margin, fraction, m=POOL_M, gain=None):
+    """Plant (i): d = JOIN's mc_born with `fraction` of born columns permuted in time - BASE's MC
+    (five-gain means, or one gain's values when `gain` is given)."""
+    pairs = _pairs(cells, stream, "JOIN", None, m)
+    if gain is None:
+        d = [v["T"]["permute_mc_born"][str(fraction)] - v["BASE"]["mc"] for v in pairs]
+    else:
+        i = POOL_GAINS.index(gain)
+        d = [
+            v["T"]["permute_mc_born_by_gain"][str(fraction)][i] - v["BASE"]["mc_by_gain"][i]
+            for v in pairs
+        ]
     return {"d": d, "label": harm_label(d, margin), **_bounds(d)}
 
 
@@ -1224,11 +1252,13 @@ def pool_host():
 POOL_REPORT_M = 320  # confirmatory item 6: JOIN and ISOLATED at m = 320, report-only spread
 
 
-def pool_seed_cells(seed, *, m=POOL_M, streams=("rank1", "multi", "wake"), report_m=()):
+def pool_seed_cells(
+    seed, *, m=POOL_M, streams=("rank1", "multi", "wake"), report_m=(), plants=True
+):
     """Every rung 5a cell of one seed (amendment A1): per stream BASE, JOIN (with plant (i) doses),
     ISOLATED, BORN_LARGE, ZERO_REC, the raw-input readout, plant (ii) at each dose and plant (iii)
     at each scale, all at the five gains; `report_m` adds JOIN and ISOLATED at those m
-    (report-only; paired reads skip them). Wake is recorded once (4,800 percepts) and shared by every
+    (report-only; paired reads skip them); plants=False drops plants (ii)/(iii). Wake is recorded once (4,800 percepts) and shared by every
     arm; a WAKE_SHORT seed returns its note in place of the wake cells. Runs only on seeds the
     caller took from the board."""
     cells = []
@@ -1244,7 +1274,8 @@ def pool_seed_cells(seed, *, m=POOL_M, streams=("rank1", "multi", "wake"), repor
             cells.append(pool_cell(seed, arm, name, xs, ys, m=m, permute=arm == "JOIN"))
         cells.append(raw_input_cell(seed, name, xs, ys))
         for plant in [("mech", f) for f in PLANT_MECH] + [("scale", x) for x in PLANT_SCALE]:
-            cells.append(pool_cell(seed, "JOIN", name, xs, ys, m=m, plant=plant))
+            if plants:
+                cells.append(pool_cell(seed, "JOIN", name, xs, ys, m=m, plant=plant))
         for big in report_m:
             for arm in ("JOIN", "ISOLATED"):
                 cells.append(pool_cell(seed, arm, name, xs, ys, m=big))

@@ -183,3 +183,26 @@ def test_m320_report_cells_stay_out_of_paired_reads_and_h_prints_per_gain():
     assert fr.pool_h_reading(cells + big, "multi", fr.POOL_MARGIN)["label"] == "HARM"
     per = fr.pool_h_by_gain(cells, "multi", fr.POOL_MARGIN)
     assert list(per) == [str(g) for g in fr.POOL_GAINS] and per["1.0"]["label"] == "HARM"
+
+
+def test_m320_reads_its_own_m_one_gain_and_a_per_gain_guard_binds():
+    cells = _cells("multi", 0.0)
+    for c in cells:
+        c["m"] = 0 if c["arm"] == "BASE" else fr.POOL_REPORT_M
+        c["gains"] = list(fr.POOL_GAINS)
+        c["mc_by_gain"] = [c["mc"]] * 5
+        c["mc_born_by_gain"] = [c["mc_born"]] * 5
+        c["rate_by_gain"] = [c["rate"]] * 5
+        c["silent_by_gain"] = [c["silent"]] * 5
+        if c["arm"] == "JOIN":
+            c["mc_born_by_gain"][2] -= 0.3  # a loss at gain 1.0 only, hidden in the mean
+            c["rate_by_gain"][0] = 0.05  # a breach at gain 0.1 only, inside the mean guard
+    m = fr.POOL_MARGIN
+    with pytest.raises(ValueError, match="REFUSED"):
+        fr.pool_h_reading(cells, "multi", m)  # m = 32 sees no treated cell
+    big = fr.POOL_REPORT_M
+    assert fr.pool_h_reading(cells, "multi", m, m=big, gain=1.0)["capacity_label"] == "HARM"
+    assert fr.pool_h_reading(cells, "multi", m, m=big, gain=3.0)["capacity_label"] == "NO-HARM"
+    assert not fr.pool_h_reading(cells, "multi", m, m=big, gain=3.0)["guard"]
+    bound = fr.pool_h_reading(cells, "multi", m, m=big, gain=3.0, guard_per_gain=True)
+    assert bound["guard"] and bound["label"] == "HARM" and bound["harm_from"] == "guard"
