@@ -179,12 +179,16 @@ def test_a_reading_refuses_a_block_with_a_seed_missing():
 
 def test_only_registered_t13_seeds_run_and_the_block_waits_for_the_values_line():
     gc.preflight_t13(gc.T13_DEV_SEEDS)
+    assert gc.T13_DEV_SEEDS == ()  # r4: until the board line is entered by a dated line
+    for spent in (gc.T13_SPENT_SEEDS, [9752], [9759, SEED]):
+        with pytest.raises(PermissionError, match="spent"):
+            gc.preflight_t13(spent)
     gc.preflight_t13([SEED])
     assert gc.T13_VALUES is None
     for bad in (gc.T13_SEEDS, gc.T13_RESERVE_SEEDS, [gc.T13_SEEDS[0]]):
         with pytest.raises(PermissionError, match="values line"):
             gc.preflight_t13(bad)
-    for bad in ([9000], [9440], [9700], [gc.T13_DEV_SEEDS[0], 9000]):
+    for bad in ([9000], [9440], [9700], [SEED, 9000]):
         with pytest.raises(PermissionError, match="registered blocks"):
             gc.preflight_t13(bad)
     assert set(gc.T13_DEV_SEEDS) <= gc.REGISTERED and gc.T13_SEEDS in gc.FAMILIES
@@ -193,7 +197,7 @@ def test_only_registered_t13_seeds_run_and_the_block_waits_for_the_values_line()
 
 def test_one_run_on_a_red_seed_gives_a_scorable_row_and_the_arms_share_the_fixture():
     r = gc.t13_run(SEED, "R", k=K, fine=FINE, width=WIDTH)
-    e = gc.t13_run(SEED, "E", k=K, fine=FINE, a=0.5, width=WIDTH)
+    e = gc.t13_run(SEED, "E", k=K, fine=FINE, a=0.25, width=WIDTH)
     assert r["stop"] in ("patience", "cap", "saturated") and r["units"] > 0
     assert set(r["reach"]) == {str(b) for b in gc.T13_BARS}
     assert e["blocks"] >= 1 and 0 <= e["parent_unclaimed"] <= e["blocks"]

@@ -94,7 +94,10 @@ RETENTION_BOARD_CLAIM = {
 # Dated widening 2026-12-05 (one-grower-t13-error-placed-PLAN-DRAFT-1205.md, r2 frozen 19:30Z,
 # reviewers A and B): the T13 benchmark's blocks. The dev block sizes and fixes values only and is
 # never a reading; the confirmatory block and its reserve are a family (exact block, written go).
-T13_DEV_SEEDS = tuple(range(9752, 9760))
+#: r4 (plan section 15): r3's dev block ran once (R and O only) and is SPENT and exposed; refused.
+T13_SPENT_SEEDS = tuple(range(9752, 9760))
+#: r4's fresh dev block: empty until a board line is entered here by a dated line
+T13_DEV_SEEDS = ()
 T13_SEEDS = tuple(range(9720, 9744))
 T13_RESERVE_SEEDS = tuple(range(9744, 9752))
 T13_BOARD_CLAIM = {
@@ -1503,7 +1506,7 @@ def c16_campaign(out_path, *, problems=tuple(C16_PROBLEMS), seeds=C16_SEEDS):
 # anchored draw; nothing here reads or writes a home. It does NOT discharge "placement's first
 # consumer": no map position is read.
 T13_ARMS = ("R", "E", "S", "G", "S-cell", "O")
-T13_A_VALUES = (0.25, 0.5, 0.75)
+T13_A_VALUES = (0.1, 0.2, 0.25)  # r4, FORM P: one `a` chosen from R and O
 T13_ROWS = 1000  # the engine's buffer_cap default: rows per fit
 T13_SPREAD = 0.05  # cluster noise (sd per dim); a sub-cluster's noise has norm about fine / 3
 #: fixture candidates (K, fine) in the order the dev block tries them (amendment A)
@@ -1726,6 +1729,8 @@ def preflight_t13(seeds, *, go=None):
     """Dev and red seeds run freely; the confirmatory block and its reserve go through `preflight`
     (exact block, written go) and are refused until the VALUES LINE is entered (T13_VALUES)."""
     seeds = tuple(seeds)
+    if set(seeds) & set(T13_SPENT_SEEDS):
+        raise PermissionError(f"T13: r3's dev block is spent and exposed: {seeds}")
     allowed = set(T13_DEV_SEEDS) | set(RED_SEEDS)
     if all(s in allowed for s in seeds):
         return

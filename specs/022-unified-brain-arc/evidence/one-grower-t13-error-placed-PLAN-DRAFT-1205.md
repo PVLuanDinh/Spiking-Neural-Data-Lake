@@ -1,22 +1,23 @@
-# One-grower T13: an error-directed candidate draw. PRE-DATA PLAN, r3 (consolidated), 2026-12-05 19:40Z
+# One-grower T13: an error-directed candidate draw. PRE-DATA PLAN, r4, 2026-12-05 20:10Z commit clock
 
-Status: r3, ONE consolidated text, OUT FOR REVIEWERS A AND B; in force only from their confirmation of
-this commit. It replaces r2 (frozen 19:30Z at 4f71b81c) and its Amendment A (1d1ac1d7), which both
-reviewers accepted as PRE-DATA at 20:17Z and asked to be re-frozen as one text with six conditions
-(section 11 lists every change from r2). The file keeps its DRAFT name so earlier references resolve.
-Clocks, said once: 19:40Z is the commit clock (UTC). The times quoted from relays in this file (19:30Z
-freeze, 20:17Z, 20:19Z and the like) are the coordinator's labels, which run about 45 minutes ahead of
-the commit clock (r2's freeze commit 4f71b81c is stamped 19:18Z, Amendment A's 1d1ac1d7 19:30Z). The
-commit order is what shows that each text preceded its data.
-PRE-DATA: no dev, confirmatory or reserve seed has run. The only run is the mechanics smoke on the
-exposed red fixture seed 9950 (board line 59, outside every block; nothing from it is a reading); its
-numbers are committed beside this file (section 12).
+Status: r4, OUT FOR REVIEWERS A AND B; in force only from their confirmation of this commit AND a fresh
+dev block on the board. r3 (confirmed at f2ae8da3) ran its dev block once and REFUSED (sections 14 and
+15). r4 is the ONE re-cut the reviewers allow (section 15, term 3); it changes only the weight set, how
+the one `a` is chosen and the dev seeds. Every other line of r3 stands. Changes from r3: section 15.
+The file keeps its DRAFT name so earlier references resolve.
+Clocks, said once: times without a label are the commit clock (UTC). Times quoted from relays (20:17Z,
+20:19Z and the like) are the coordinator's labels, which ran about 45 minutes ahead of the commit clock
+earlier today. The commit order is what shows that each text preceded its data.
+PRE-DATA for r4: no seed of r4's dev block has run (the block is not yet claimed). What has run: r3's
+dev block 9752-9759 (R and O only; spent and EXPOSED to r4; section 14) and the mechanics smoke on the
+exposed red seed 9950 (section 12). r4's weight set was chosen AFTER seeing section 14's table, and
+says so (section 15, term 2).
 Board: SEEDS.md at 94 lines, sha256 7b542021eedd127b10e6a12df584e4cd978e183e4153be8b30f6ec1121ec52a2;
 L91 dev 9752-9759, L92 confirmatory 9720-9743, L93 reserve 9744-9751; no collision (SHOWCASE-EXP's
 largest used seed is 9711). Named risk: SHOWCASE's same64/run_shuf.py accepts any --seed, so a future
 S64-SHUF run at s >= 20 would reach 9720.
-What may run: NOTHING until A and B confirm this commit. Then the dev block 9752-9759 only, in the
-cloud. The confirmatory block waits for the dated VALUES LINE of section 6 and the reviewers' read of
+What may run: NOTHING until A and B confirm r4 and the board enters a fresh 8-seed dev block (r3's
+9752-9759 are spent and refused by the code). Then that dev block only, in the cloud. The confirmatory block waits for the dated VALUES LINE of section 6 and the reviewers' read of
 it. Any change to this text is a dated amendment below it, written before the data it applies to.
 What this is and is not (A and B): T13 here is an ERROR-DIRECTED DRAW. It does NOT discharge the design
 row's "placement's first consumer": no map position is read, so the provisional map positions keep their
@@ -31,7 +32,7 @@ units than random; control: random placement at equal budget; a null removes the
 fit per seed; rows per fit in section 3); seeds = N of section 6; mde = from the confirmatory block's own
 paired SD (one-sided .05, power .8); re-test state = none.
 Scaling axis named by the author with reviewer A: INPUT WIDTH, units following. The 10x re-test is the same
-test at 10 times the input width, the same two `a` values (E's and G's), the same bars and controls.
+test at 10 times the input width, the same one `a`, the same bars and controls.
 
 ## 1. What is measured today (code reading, no run)
 
@@ -62,13 +63,10 @@ An error accumulator over the units that exist, in the Growing Neural Gas sense,
 4. Generator use (B): the uniform draw `u` comes from the model's own generator exactly as today (same
    order, same count) in EVERY arm; anchor sampling has its OWN stream, keyed by a string (arm name, seed,
    block index). A red checks that `u` is identical across all arms on one seed.
-5. `a` (settled by A and B, 20:19Z; losing position recorded: one `a` for every anchored arm). TWO
-   constants, each from {0.25, 0.5, 0.75}, each chosen on the dev block on the chosen fixture at the
-   chosen bar, a tie going to the smaller value, both frozen in the same dated VALUES LINE:
-   E's `a` = the value with the lowest mean score of E; G's `a` = the value with the lowest mean score of
-   G (so the E-against-G bar is not tilted toward E by a value tuned on E). S, S-cell and O use E's `a`
-   (they are controls for E, and "E's share of O's gain" needs the same value). Both values carry
-   unchanged into the 10x re-test.
+5. `a` (r4, FORM P; section 15 term 2). ONE constant from {0.1, 0.2, 0.25}, chosen on the dev block
+   from arms R and O ALONE (E, S, G and S-cell out of view), shared by EVERY anchored arm (E, S, G,
+   S-cell, O) and carried unchanged into the 10x re-test. G has no `a` of its own (r3's own-`a` rule for
+   G is withdrawn with the weight set it was chosen from). Rule in section 3.
 6. Scoring, the acceptance bar, the block size and the readout solve are the incumbent's, untouched. The
    stop rule is the incumbent's EXCEPT the train-RMSE stop, which is off in the benchmark (section 3).
    The parent id is recorded in the BENCHMARK's rows only; no birth-label field is added (A).
@@ -116,11 +114,14 @@ the log shows no E, S, G or S-cell run before the marker):
   (4, 0.05), (4, 0.20), (8, 0.10), (8, 0.05).
 - The bar for a candidate: the highest of 0.99, 0.95, 0.90 that R reaches on at least 7 of the 8 dev
   seeds. No such bar: the candidate does not qualify.
-- A candidate qualifies iff a bar exists and O beats R (the paired test of section 5, 8 seeds) at EVERY
-  one of the three `a` values (O needs an `a` before `a` is chosen; requiring all three removes the
-  circle). The FIRST qualifying candidate is the fixture. None qualifies: stop, nothing further is run,
-  back to the reviewers.
-Only the two `a` values are then chosen with E and G in view (section 2 point 5). Every run of every
+- The candidate's `a` (r4): O runs at each of 0.1, 0.2 and 0.25; `a` = the value with the lowest mean
+  score of O at the bar, a tie going to the smaller value. A candidate qualifies iff a bar exists and O
+  beats R (the paired test of section 5, 8 seeds) at that `a`. The FIRST qualifying candidate is the
+  fixture, and its `a` is THE `a`. None qualifies: stop, nothing further is run, and T13 closes at width
+  64 (section 15, term 3).
+Disclosed: choosing `a` by O's mean and then testing O against R on the same seeds favours the
+qualification; it is a qualification, not a reading, and O must beat R again on the confirmatory block.
+Nothing is then chosen with E, S, G or S-cell in view. Every run of every
 value tried on the dev block is logged with the evidence.
 
 ## 4. Arms (each seed runs every arm on the same data, the same `u`, the same budget)
@@ -129,8 +130,8 @@ value tried on the dev block is logged with the evidence.
 - E, error-placed: section 2.
 - S (bar), fully error-blind anchoring: a cell chosen uniformly at random, rows sampled UNIFORMLY in it.
 - G (bar), residual-weighted anchoring: anchors sampled from ALL fitted rows in proportion to their
-  current residual; no accumulator, no cells. The cheaper form of the same idea. G runs at
-  its OWN `a` (section 2 point 5).
+  current residual; no accumulator, no cells. The cheaper form of the same idea. Same `a` as
+  every anchored arm (section 2 point 5).
 - S-cell (report only): a random cell with residual-weighted rows (r1's S). It binds nothing; read with G
   it shows whether a gain comes from the cell choice or from the row weighting.
 - O, oracle (harness positive control): anchors from the planted cell by construction (a
@@ -175,10 +176,13 @@ difference score(Y) - score(X) above 0. A paired sign test is reported beside ev
 Reported beside every reading: score, units shipped and accuracy at the fit's end per arm per seed,
 candidates drawn, censored counts, how often the parent cell was the unclaimed bin (E).
 
-## 6. Seeds (board lines entered by the coordinator, PENDING-REVIEW; none runs before A+B confirm r3)
+## 6. Seeds (r4: a fresh dev block PENDING the board; none runs before A+B confirm r4)
 
-- L91, dev block 9752-9759. Sizing and the fixed values of sections 2 and 3 only. Nothing from it is
-  ever a reading.
+- r4 dev block: 8 fresh seeds, PENDING a board claim (asked of the coordinator with r4). Sizing and the
+  fixed values of sections 2 and 3 only. Nothing from it is ever a reading. Entered in code
+  (`growth_campaign.T13_DEV_SEEDS`, empty until then) by a dated line with the board line and sha.
+- L91, r3's dev block 9752-9759: SPENT and exposed (section 14); refused by the code
+  (`growth_campaign.T13_SPENT_SEEDS`).
 - L92, confirmatory block 9720-9743 (24 seeds). L93, reserve 9744-9751.
 - The benchmark refuses a seed outside its registered family, and refuses L92 and L93 while the VALUES
   LINE is not entered in code (`growth_campaign.T13_VALUES is None`).
@@ -186,15 +190,15 @@ candidates drawn, censored counts, how often the parent cell was the unclaimed b
   alone. N is sized on that, not on the dev effect of E. The VALUES LINE states that 10% in units beside
   the block size (one unit per block); if it is under one block the line says so (the sizing may then
   pass 32 and come back to the reviewers).
-- SD used for sizing (B): S and S-cell run on the dev block at E's `a` and G at its own `a`, for this
-  only. The SD is the LARGEST of the paired SDs of (R - E), (S - E), (G - E), times 1.353 (the upper 80%
+- SD used for sizing (B): E, S, G and S-cell run on the dev block at THE `a`, after the fixture-fixed
+  marker, for this only. The SD is the LARGEST of the paired SDs of (R - E), (S - E), (G - E), times 1.353 (the upper 80%
   bound of an SD from 8 seeds).
 - Cost in power of three bars (B): MET needs three tests at once, so each is sized at power .93 (one-sided
   .05) for the smallest effect, which keeps the conjunction at about .8 if the three were independent
   (they share E, so this is the cautious side). If that N is above 32, the plan returns to the reviewers
   before any confirmatory seed. Reserve seeds only complete the sized N, in order, never replace a seed.
 - Order: dev block; a dated VALUES LINE here with the fixture (K, fine), the width and where the code
-  sets it, the bar, E's `a`, G's `a`, R's dev mean, the 10% in units, the SD bound, N; the reviewers'
+  sets it, the bar, THE `a`, R's dev mean, the 10% in units, the SD bound, N; the reviewers'
   read; then the confirmatory block (with the twin) in one launch. No look before all sized seeds ran.
 
 ## 7. Dispositions
@@ -348,4 +352,35 @@ moved down, chosen for a stated reason and not from this table alone) would be a
 on a fresh board-claimed dev block, and the table above is exposed to it and must be disclosed in
 it; (4) if the reviewers read this as a null for anchoring at this scale, the P8 null branch of
 section 7 applies as written (code stays off every live path, scale-retest row, one 10x re-test).
+
+## 15. r4: the reviewers' terms after the r3 dev outcome (decided by A and B over three rounds)
+
+Term 1, disposition of the r3 dev outcome (wording as decided): "REFUSED as a test of the
+error-directed draw (instrument fault, P8 item 4: no NULL-RECORD, no deletion clock), with a dated dev
+observation, not a reading, about the oracle at its stated scale: width 64, 8 fixtures, 8 dev seeds;
+helps at 0.25, gone at 0.5, breaks coverage at 0.75."
+Term 2, the qualifying rule, FORM P (stands by the tie rule: A voted P, B voted Q). Weight set
+{0.1, 0.2, 0.25}. Reason, from the mechanism: with the anchor term scaled to the random term's size
+(section 2 point 3), a weight above about 0.25 lets the anchor exceed a third of the random part, and
+candidates aimed mostly into one cell stop covering the rest of the input, which is what 0.75 did in
+r3's dev block. Disclosed: this set was chosen AFTER seeing section 14's table; 0.25 is the only value
+in it that was seen. One `a` is chosen from R and O alone and shared by every anchored arm (section 2
+point 5, section 3). O must beat R again on the confirmatory block. The bar stays "at least 7 of the 8
+dev seeds".
+  Losing position, recorded: FORM Q (O beats R at EVERY weight in the set; each anchored arm keeps its
+  own best weight). Its reason: O anchors in the planted cell from the first block while E follows a
+  moving error, so an `a` tied to O could handicap E into a false null.
+  LIMIT OF r4, said plainly: that risk is real under FORM P. A NULL for E at an `a` chosen on O may say
+  "E does not help at the oracle's best weight", not "E does not help at any weight in the set". The
+  disposition of any NULL must quote this limit.
+Term 3, ONE re-cut only: r4 is it. If r4 also refuses (no candidate qualifies), T13 closes at width 64
+and the anchored code (`draw_and_score(move=)`, `NGSNN.fit(anchor=)`, the benchmark's T13 section)
+goes to its P8 or P3 disposition AT ONCE, not on its 2026-12-31 exemption date.
+Term 4: anchoring only a FRACTION of the candidates is a different mechanism. It needs its own design
+row with its own reason, inherits section 14's table as exposed, and is never a way around term 3. It
+is not part of r4.
+Code brought to r4 with this commit (nothing run): `T13_A_VALUES = (0.1, 0.2, 0.25)`;
+`T13_SPENT_SEEDS = 9752-9759` refused by `preflight_t13`; `T13_DEV_SEEDS = ()` until the board line;
+the dev driver chooses THE `a` from O's mean per candidate, writes the fixture-fixed marker, then runs
+E, S, G and S-cell at that one `a`; it refuses to start with no dev seeds.
 
