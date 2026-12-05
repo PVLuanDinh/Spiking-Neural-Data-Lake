@@ -663,7 +663,7 @@ Section 4's paired SDs assume the new key; a pilot run on the old key is not a P
   carve (C4) excludes 9100-9107 in any case.
 - **Copy at scale (with A2).** A full copy per episode costs the whole pool each time; at millions of units the copy
   shares weights and allocates running state only. Item 20 measures it; F32 owns the build.
-- **R1.6 relabelled.** None of R1.6's flags is a new owner value: the cap was answered (#6514, "Fund more runs");
+- **R1.6 relabelled.** Apart from freezing at N = 256 without RIW's result (R1.8, the one owner value R1 adds), none of R1.6's flags is an owner value: the cap was answered (#6514, "Fund more runs");
   problems, budget B and the deltas are author choices (item 4); the transport form is the integrator's (item 14a).
   Per reviewer D, delta, pi0 and B define MET, so they go through the reviewers' C+D debate before the pilot. Items 15
   and 17 need landings on `main`, which stay Luan's asks.
