@@ -371,7 +371,14 @@ cost amendment 1 showed); four later problems; no growth. Growth is added in a l
 binding exists (the reviewers' line); nothing here is a claim about the engine.
 
 **Seeds.** TWENTY-FOUR fresh dev seeds from the owner's board through the coordinator, one read, no reserve;
-numbers and board line written on a dated line here before any seed. Not claimed as of r1.
+numbers and board line written on the dated line below before any seed.
+- Seed block (dated line, 2026-12-05 19:50Z, written before any seed ran): dev seeds 48665-48688, claimed on
+  the owner's board, SEEDS.md line 94 (DEV only, one read, no reserve; order keys 148665-148688; board 94
+  lines, sha256 7b542021eedd127b10e6a12df584e4cd978e183e4153be8b30f6ec1121ec52a2). The world of a seed is its
+  position in the block. The reading is opened once, with exactly this command on the two filed row files:
+  `python -m snn_data_lake.instruments.g10_shared_weights read3 FRESH CARRIED 48665 24`
+  (first seed 48665, count 24; the reading refuses any other set of seeds). Order: this line, fresh rows
+  filed, carried rows, the reading.
 
 Sample size (P1) for amendment 3: twenty-four seeds. The co-primaries are counts, not means, so no SD sizes
 them: co-primary 1 is "zero on every seed", whose reach is the 11.7% bound above; co-primary 2 is a share, 21
