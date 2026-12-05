@@ -70,7 +70,14 @@ import numpy as np
 
 from snn_data_lake.growth.growable import grow_rows, grow_vector
 from snn_data_lake.reservoir.kernel_state import KernelState
-from snn_data_lake.reservoir.kernel_tick import KernelTick, Synapses
+from snn_data_lake.reservoir.kernel_tick import (
+    KernelTick,
+    Synapses,
+    TableWideChange,
+    _quantise,
+    apply_patch,
+    plan_patch,
+)
 
 #: gradient_claim_gate declarations (module scope, literal, never imported). The census enumerates
 #: `_adapter` on the "adapt" learn verb in its NAME; it updates no weight and computes no gradient.
@@ -400,6 +407,61 @@ def _unseeded_permutation(n):
     return np.argsort(np.frombuffer(os.urandom(8 * n), dtype=np.uint64), kind="stable")
 
 
+#: Incremental compile r1 (docs/handoff/INCREMENTAL-COMPILE-DESIGN-1205.md section 5, C+D settled):
+#: per SOURCE chunk of CHUNK_ROWS units, an order-free sum mod 2^256 of one BLAKE2b-256 digest per
+#: table entry over (source, target, q, delay), q quantised exactly as the compile does. Additive,
+#: so two equal entries add twice and never cancel. Slot and raw weight are left out: the compiled
+#: table stores neither. Library only: no record writes these sums.
+EDGE_DIGEST_SCHEME = "adhash256-blake2b-edge.v1"
+
+
+def edge_digest(source, target, q, delay):
+    """One entry's digest as an int: BLAKE2b-256 over four little-endian int64 values."""
+    raw = np.asarray([source, target, q, delay], dtype="<i8").tobytes()
+    return int.from_bytes(hashlib.blake2b(raw, digest_size=32).digest(), "little")
+
+
+def _add_edges(sums, pre, post, q, delay, sign=1):
+    for a, b, c, d in zip(pre.tolist(), post.tolist(), q.tolist(), delay.tolist(), strict=True):
+        chunk = a // CHUNK_ROWS
+        sums[chunk] = (sums.get(chunk, 0) + sign * edge_digest(a, b, c, d)) % ROOT_MOD
+    return sums
+
+
+def edge_sums(edges, frac_bits):
+    """{source chunk: sum} computed from edges (pre, post, weight, delay), as the rows give them."""
+    pre, post, weight, delay = (np.asarray(x) for x in edges)
+    q = _quantise(weight, frac_bits)
+    return _add_edges({}, pre.astype(np.int64), post.astype(np.int64), q, delay.astype(np.int64))
+
+
+def table_edge_sums(syn):
+    """{source chunk: sum} read from a compiled table's bundles (sees a stray entry the rows miss)."""
+    sums = {}
+    for key in sorted(syn.bundles):
+        posts, qs = syn.bundles[key]
+        n = len(posts)
+        _add_edges(sums, np.full(n, key[0], np.int64), posts, qs, np.full(n, key[2], np.int64))
+    return sums
+
+
+def patch_edge_sums(sums, old_edges, new_edges, frac_bits):
+    """The maintained sums after a patch: the touched targets' old entries out, their new ones in,
+    O(k) per touched row. Returns a new dict; zero chunks are dropped so equal states compare equal."""
+    out = dict(sums)
+    for edges, sign in ((old_edges, -1), (new_edges, 1)):
+        pre, post, weight, delay = (np.asarray(x) for x in edges)
+        _add_edges(
+            out,
+            pre.astype(np.int64),
+            post.astype(np.int64),
+            _quantise(weight, frac_bits),
+            delay.astype(np.int64),
+            sign,
+        )
+    return {c: v for c, v in out.items() if v}
+
+
 class _Pool:
     """One streaming pool behind section 2.2's contract.
 
@@ -726,6 +788,7 @@ class KernelLsmPool(LsmPool):
         self._left = set()  # pool indices of joined units that left (masked; N never shrinks)
         self._left_idx = np.zeros(0, dtype=np.int64)  # the same, sorted, rebuilt at each leave
         self.leave_digest_log = []  # leave rows whose dropped-charge digest differed on replay
+        self.compile_log = []  # incremental-compile fallbacks to the full compile (r1 (a))
         self._unit_ids = {}  # pool index -> the ledger unit id of a joined unit (in its row digest)
         self._chunk_sums = None  # the maintained v5 chunk sums, started by structure_root()
         super().__init__(pre, w, config, form, w_in, **kwargs)
@@ -750,25 +813,100 @@ class KernelLsmPool(LsmPool):
         post = np.repeat(np.arange(units, dtype=np.int64), fan_in)
         return pre.ravel(), post, w.ravel(), np.full(units * fan_in, self.DELAY, np.int64)
 
-    def _compile(self, pre=None, w=None, self_w=None):
-        """The table from the k-table edges, then (D4 Phase B, debate item 2) one delay-1 self-edge
-        per nonzero entry of the self-weight vector (`self_w` stages a join's)."""
-        units = self.n if pre is None else len(pre)
+    def _all_edges(self, pre=None, w=None, self_w=None):
+        """Every edge of the table in the full compile's order: the k-table edges, then (D4 Phase B,
+        debate item 2) one self-edge per nonzero entry of the self-weight vector per autapse delay."""
         pre, post, weight, delay = self._edges(pre, w)
         self_w = self._self_w if self_w is None else self_w
         if self_w is None:
-            return Synapses(pre, post, weight, delay, units, self.p_parts, self.frac_bits)
-        delays = self._spec.autapse_delays
+            return pre, post, weight, delay
         columns = self_w.reshape(len(self_w), -1)  # (n,) -> (n, 1): column j is delays[j]
-        for j, d in enumerate(delays):
+        for j, d in enumerate(self._spec.autapse_delays):
             own = np.flatnonzero(columns[:, j]).astype(np.int64)
             pre, post = np.concatenate([pre, own]), np.concatenate([post, own])
             weight = np.concatenate([weight, columns[own, j]])
             delay = np.concatenate([delay, np.full(len(own), d, np.int64)])
+        return pre, post, weight, delay
+
+    def _compile(self, pre=None, w=None, self_w=None):
+        """The table from `_all_edges` (`pre`, `w`, `self_w` stage a join's)."""
+        units = self.n if pre is None else len(pre)
+        self_w = self._self_w if self_w is None else self_w
+        edges = self._all_edges(pre, w, self_w)
+        if self_w is None:
+            return Synapses(*edges, units, self.p_parts, self.frac_bits)
         # the ring size is the spec's, never the edges' (a delay whose weights all round off keeps it)
-        return Synapses(
-            pre, post, weight, delay, units, self.p_parts, self.frac_bits, max_delay=max(delays)
+        delays = self._spec.autapse_delays
+        return Synapses(*edges, units, self.p_parts, self.frac_bits, max_delay=max(delays))
+
+    def _row_edges(self, rows, pre=None, w=None, self_w=None):
+        """The table's edges INTO target `rows` (row i of the k-table, then i's self-edges per autapse
+        delay), each target in the full compile's order; a row past the arrays has none."""
+        pre = self.pre if pre is None else pre
+        w = self.w if w is None else w
+        self_w = self._self_w if self_w is None else self_w
+        out = ([], [], [], [])
+        for i in sorted(int(r) for r in rows):
+            if i >= len(pre):
+                continue
+            k = pre.shape[1]
+            for part, vals in zip(out, (pre[i], [i] * k, w[i], [self.DELAY] * k), strict=True):
+                part.extend(np.asarray(vals).tolist())
+            if self_w is not None:
+                column = np.atleast_1d(self_w[i])
+                for j, d in enumerate(self._spec.autapse_delays):
+                    if column[j] != 0:
+                        for part, v in zip(out, (i, i, float(column[j]), d), strict=True):
+                            part.append(v)
+        return (
+            np.asarray(out[0], np.int64),
+            np.asarray(out[1], np.int64),
+            np.asarray(out[2], np.float64),
+            np.asarray(out[3], np.int64),
         )
+
+    def _patched(self, syn, touched, pre, w, self_w, drop=()):
+        """INCREMENTAL COMPILE r1 (C+D confirmed; library, no live caller yet): patch `syn`, the
+        sleep-transaction copy's table, IN PLACE from the touched rows to the table `_compile(pre,
+        w, self_w)` would make, and return it. Every changed edge must lie in a touched row (the
+        apply path derives them). An in-flight bundle whose content would change is REFUSED, the
+        rule the full compile enforces (`_check_in_flight_staged`). A table-wide change (a delay
+        above max_delay, another frac_bits) falls back to the full compile, logged in
+        `compile_log`. `drop` names a leaving unit, whose own in-flight self bundles the leave drops
+        (apply_leave's rule), so they are not checked. Also returns the old and new edges of the
+        touched rows (for the sums)."""
+        old = self._row_edges(touched)
+        new = self._row_edges(touched, pre, w, self_w)
+        try:
+            plan = plan_patch(syn, touched, old, new, len(pre), self.frac_bits)
+        except TableWideChange as exc:
+            self.compile_log.append({"fallback": "full compile", "reason": str(exc)})
+            return self._compile(pre, w, self_w), old, new
+        live = self._kt.syn.bundles
+        for key in sorted({key for ring in self._kt._rings for slot in ring for key in slot}):
+            if key in plan and key[0] not in drop:
+                was, now = live[key], plan[key]
+                if now is None or not (
+                    np.array_equal(was[0], now[0]) and np.array_equal(was[1], now[1])
+                ):
+                    raise ValueError(
+                        f"REFUSED: in-flight bundle {key} resolves differently when staged"
+                    )
+        apply_patch(syn, plan, len(pre))
+        return syn, old, new
+
+    def table_check(self, maintained=None):
+        """The boot check (r1 (c)/(d)): the edge-digest sums from the rows, from the compiled table,
+        and (when given) the maintained ones agree per source chunk. REFUSED by name otherwise.
+        Returns the sums."""
+        rows = {c: v for c, v in edge_sums(self._all_edges(), self.frac_bits).items() if v}
+        table = {c: v for c, v in table_edge_sums(self._syn).items() if v}
+        if rows != table:
+            bad = sorted(set(rows) ^ set(table) | {c for c in rows if rows[c] != table.get(c)})
+            raise ValueError(f"REFUSED: the table disagrees with the rows in source chunks {bad}")
+        if maintained is not None and maintained != rows:
+            raise ValueError("REFUSED: the maintained edge sums disagree with the rows")
+        return rows
 
     def _assign_once(self):
         """The born units' model ids and self-weights, by the spec's ONE assignment function, at

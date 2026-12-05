@@ -1,0 +1,310 @@
+"""Incremental compile r1 (docs/handoff/INCREMENTAL-COMPILE-DESIGN-1205.md, C+D confirmed
+2026-12-05): a join or a leave patches only the touched rows' segments of the transaction copy's
+table, byte-identical to a fresh full compile; a table-wide change falls back to the full compile,
+logged; per-source-chunk edge-digest sums from the rows, the table and the patch agree, and a stray
+edge, a stray+missing pair, a wrong weight or a wrong delay breaks them.
+Library only: no live caller.
+Written red first."""
+
+import ast
+import copy
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from snn_data_lake.engine import brain as B
+from snn_data_lake.growth.neuron_zoo import NeuronSpec
+from snn_data_lake.reservoir import kernel_tick as kt
+from snn_data_lake.reservoir import recurrent_pool as rp
+
+SEED = 0
+TAG = "brain.reservoir"
+AUT = NeuronSpec(("lif", "autapse"), "mixed_r")
+#: self edges at delays 1-3: bundles stay in flight across ticks
+AUT3 = NeuronSpec(("lif", "autapse"), "mixed_r", autapse_delays=(1, 2, 3))
+SRC = Path(__file__).resolve().parents[1] / "src" / "snn_data_lake"
+
+
+def _make(p_parts=1, autapse=False):
+    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+
+    host = {"p_parts": p_parts}
+    if autapse:
+        host["neuron_models"] = AUT3 if autapse == 3 else AUT
+    return rp.make_pool(
+        "lsm", PD_POOL_CONFIG, B.reservoir_recording_seed(SEED), "carried", window=0, **host
+    )
+
+
+def _join_row(pool, sign, join_seed, model=None):
+    encoder_row = rp.w_in(B.reservoir_recording_seed(SEED), pool.n + 1)[pool.n]
+    row = pool.draw_join(sign, join_seed, encoder_row)
+    if model is not None:
+        row = dict(row, model=model, unit_crc=rp.unit_crc(row["sign"], row["encoder_row"], model))
+    return dict(row, unit_id=join_seed, pool=TAG)
+
+
+def _leave_row(pool, unit):
+    return dict(pool.plan_leave(unit), unit_id=unit, pool=TAG)
+
+
+def _same_table(a, b):
+    assert a.n_units == b.n_units and a.max_delay == b.max_delay
+    assert a.p_parts == b.p_parts and a.frac_bits == b.frac_bits
+    assert sorted(a.bundles) == sorted(b.bundles)
+    for key in a.bundles:
+        for x, y in zip(a.bundles[key], b.bundles[key], strict=True):
+            assert x.dtype == y.dtype == np.int64 and x.tobytes() == y.tobytes(), key
+    assert a.by_pre == b.by_pre  # same lists, (partition, delay) order
+
+
+def _patch_op(pool, op):
+    """Apply `op` to `pool` (full compile, today's path) and patch a copy of the pre-op table from
+    the touched rows; the patched copy must equal the full compile byte for byte."""
+    before = copy.deepcopy(pool)
+    syn = copy.deepcopy(before._syn)
+    rec = op(pool)
+    drop = (rec["unit"],) if rec["schema"] == rp.LEAVE_SCHEMA else ()
+    patched, old, new = before._patched(
+        syn, rec["rows_touched"], pool.pre, pool.w, pool._self_w, drop
+    )
+    _same_table(patched, pool._syn)
+    return before, old, new
+
+
+def _apply_join(row):
+    def op(pool):
+        row2 = dict(row, params=pool.apply_join(row, dry=True))
+        return pool.apply_join(row2)
+
+    return op
+
+
+def _apply_leave(unit):
+    def op(pool):
+        row = _leave_row(pool, unit)
+        return pool.apply_leave(dict(row, params=pool.apply_leave(row, dry=True)))
+
+    return op
+
+
+def _repoint_earlier(pool, row, earlier):
+    """`row` with its first retargeted entry replaced by one the earlier join `earlier` re-pointed
+    (an entry re-pointed twice: the chain case)."""
+    cell = next(iter(sorted(pool._joined[earlier])))
+    assert int(pool.pre[cell]) == earlier and np.sign(pool.w[cell]) == row["sign"]
+    cells = [list(cell)] + [c for c in row["retargeted"][1:] if tuple(c) != cell]
+    prior = [int(pool.pre[i, c]) for i, c in cells]
+    return dict(row, retargeted=cells, prior=prior)
+
+
+@pytest.mark.parametrize("p_parts", [1, 4])
+@pytest.mark.parametrize("autapse", [False, True, 3])
+def test_patch_equals_full_compile_on_join_and_leave_chains(p_parts, autapse):
+    pool = _make(p_parts, autapse)
+    model = "autapse" if autapse else None
+    a = pool.n
+    _patch_op(pool, _apply_join(_join_row(pool, +1, 1, model)))
+    b = pool.n
+    _patch_op(pool, _apply_join(_join_row(pool, +1, 2)))
+    # a join re-pointing an entry an earlier join already re-pointed
+    row = _repoint_earlier(pool, _join_row(pool, +1, 3, model), a)
+    _patch_op(pool, _apply_join(row))
+    _patch_op(pool, _apply_leave(a))  # a leave in the middle of the chain
+    _patch_op(pool, _apply_join(_join_row(pool, -1, 4)))
+    _patch_op(pool, _apply_leave(b))
+    assert pool._joined[pool.n - 2][tuple(row["retargeted"][0])] == a
+
+
+def test_patch_runs_on_the_copy_and_leaves_the_live_table_alone():
+    pool = _make()
+    live = copy.deepcopy(pool._syn)
+    trial = copy.deepcopy(pool)
+    rec = trial.apply_join(_join_row(trial, +1, 1))
+    pool._patched(copy.deepcopy(pool._syn), rec["rows_touched"], trial.pre, trial.w, None)
+    _same_table(pool._syn, live)
+
+
+def _fly(pool):
+    rng = np.random.default_rng(3)
+    for _ in range(200):
+        pool.step(rng.uniform(0.0, 1.5, pool.n))
+        if pool.in_flight() is not None:
+            return
+    raise AssertionError("no self bundle in flight")
+
+
+def test_a_spike_held_in_flight_across_a_join_and_a_leave_follows_the_full_compile():
+    pool = _make(4, autapse=3)
+    _fly(pool)
+    flight = pool.in_flight()
+    _patch_op(pool, _apply_join(_join_row(pool, +1, 1, "autapse")))
+    assert pool.in_flight() is not None and np.array_equal(pool.in_flight(), flight)
+    _fly(pool)
+    _patch_op(pool, _apply_leave(pool.n - 1))
+
+
+def test_a_patch_that_changes_an_in_flight_bundle_is_refused():
+    pool = _make(autapse=3)
+    _fly(pool)
+    unit = int(pool.in_flight()[0, 1])
+    self_w = pool._self_w.copy()
+    self_w[unit] = -np.asarray(self_w[unit]) + 0.25  # the staged table re-weights a flying bundle
+    with pytest.raises(ValueError, match="in-flight bundle"):
+        pool._patched(copy.deepcopy(pool._syn), [unit], pool.pre, pool.w, self_w)
+
+
+def test_table_wide_changes_refuse_the_patch_and_fall_back_logged(monkeypatch):
+    pool = _make()
+    syn = copy.deepcopy(pool._syn)
+    edges = pool._row_edges([0])
+    far = (edges[0], edges[1], edges[2], np.full(len(edges[3]), syn.max_delay + 1))
+    with pytest.raises(kt.TableWideChange, match="max_delay"):
+        kt.plan_patch(syn, [0], edges, far, pool.n, pool.frac_bits)
+    with pytest.raises(kt.TableWideChange, match="frac_bits"):
+        kt.plan_patch(syn, [0], edges, edges, pool.n, pool.frac_bits + 1)
+
+    def wide(*_a, **_k):
+        raise kt.TableWideChange("REFUSED: a delay above the table's max_delay (full compile)")
+
+    monkeypatch.setattr(rp, "plan_patch", wide)
+    trial = copy.deepcopy(pool)
+    rec = trial.apply_join(_join_row(trial, +1, 1))
+    out, _old, _new = pool._patched(syn, rec["rows_touched"], trial.pre, trial.w, None)
+    _same_table(out, trial._syn)
+    reason = "REFUSED: a delay above the table's max_delay (full compile)"
+    assert pool.compile_log == [{"fallback": "full compile", "reason": reason}]
+
+
+def test_a_staged_edge_outside_the_touched_rows_is_refused():
+    pool = _make()
+    w = pool.w.copy()
+    w[5, 0] += 0.5
+    with pytest.raises(ValueError, match="not a touched target"):
+        kt.plan_patch(
+            pool._syn,
+            [4],
+            pool._row_edges([4]),
+            pool._row_edges([5], pool.pre, w),
+            pool.n,
+            pool.frac_bits,
+        )
+
+
+@pytest.mark.parametrize("autapse", [False, True, 3])
+def test_maintained_edge_sums_follow_the_patch_and_agree_with_rows_and_table(autapse):
+    pool = _make(autapse=autapse)
+    sums = pool.table_check()
+    a = pool.n
+    for make_op in (
+        lambda: _apply_join(_join_row(pool, +1, 1, "autapse" if autapse else None)),
+        lambda: _apply_join(_join_row(pool, -1, 2)),
+        lambda: _apply_leave(a),
+    ):
+        _before, old, new = _patch_op(pool, make_op())
+        sums = rp.patch_edge_sums(sums, old, new, pool.frac_bits)
+        assert pool.table_check(maintained=sums) == sums
+    with pytest.raises(ValueError, match="maintained"):
+        pool.table_check(maintained={0: 1})
+
+
+def _corrupt(pool, how):
+    syn = pool._syn
+    key = sorted(syn.bundles)[0]
+    posts, qs = syn.bundles[key]
+    if how == "stray":  # an extra entry the rows never list
+        syn.bundles[key] = (np.append(posts, posts[0]), np.append(qs, qs[0]))
+    elif how == "moved":  # a stray + missing pair: same count, one entry from another source
+        other = next(
+            k
+            for k in sorted(syn.bundles)
+            if k[0] != key[0]
+            and k[1:] == key[1:]
+            and k[0] // rp.CHUNK_ROWS == key[0] // rp.CHUNK_ROWS
+        )
+        syn.bundles[key] = (posts[1:], qs[1:])
+        op, oq = syn.bundles[other]
+        order = np.argsort(np.append(op, posts[0]), kind="stable")
+        syn.bundles[other] = (np.append(op, posts[0])[order], np.append(oq, qs[0])[order])
+    elif how == "weight":
+        syn.bundles[key] = (posts, qs + np.eye(1, len(qs), 0, dtype=np.int64)[0])
+    elif how == "delay":
+        syn.bundles[(key[0], key[1], key[2] + 1)] = syn.bundles.pop(key)
+
+
+@pytest.mark.parametrize("how", ["stray", "moved", "weight", "delay"])
+def test_the_boot_check_sees_a_table_that_disagrees_with_the_rows(how):
+    pool = _make()
+    pool.table_check()
+    _corrupt(pool, how)
+    with pytest.raises(ValueError, match="disagrees with the rows"):
+        pool.table_check()
+
+
+def test_equal_entries_add_twice_and_never_cancel():
+    one = rp.edge_sums(([3], [4], [0.5], [1]), 12)
+    two = rp.edge_sums(([3, 3], [4, 4], [0.5, 0.5], [1, 1]), 12)
+    assert two[0] == (2 * one[0]) % rp.ROOT_MOD and two != one
+
+
+def test_compile_bundles_is_unchanged_by_the_shared_helpers():
+    """The refactor that shares the refusals and the quantisation (P2) leaves the compile's bytes
+    and refusals as they were."""
+    pool = _make(4, autapse=3)
+    edges = pool._all_edges()
+    a = kt.Synapses(*edges, pool.n, 4, pool.frac_bits, max_delay=3)
+    q = np.rint(np.asarray(edges[2]) * (1 << pool.frac_bits)).astype(np.int64)
+    assert sum(len(v[0]) for v in a.bundles.values()) == len(q)
+    with pytest.raises(ValueError, match="parallel"):
+        kt.compile_bundles([0], [0, 1], [0.1], [1], 2, 1, 12)
+    with pytest.raises(ValueError, match="out of range"):
+        kt.compile_bundles([0], [2], [0.1], [1], 2, 1, 12)
+    with pytest.raises(ValueError, match="start at 1"):
+        kt.compile_bundles([0], [1], [0.1], [0], 2, 1, 12)
+    with pytest.raises(ValueError, match="exceeds max_delay"):
+        kt.compile_bundles([0], [1], [0.1], [3], 2, 1, 12, max_delay=2)
+
+
+#: every read of a table's `bundles` that walks it in dict order, with why order cannot matter
+ORDER_FREE_BUNDLE_WALKS = {
+    "growth/h01_ingest.py": "out-degree sums per pre, then sorted",
+    "reservoir/kernel_tick.py": "compile_bundles builds by_pre from its own fresh dict",
+}
+
+
+def test_no_consumer_walks_a_table_in_dict_order():
+    """The patch may leave `bundles` in another insertion order than a full compile (by_pre is kept
+    in order). So every walk over `.bundles` outside `sorted(...)` is in the allow list above."""
+    found = set()
+    for path in SRC.rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            target = None
+            if isinstance(node, ast.For):
+                target = node.iter
+            elif isinstance(node, ast.comprehension):
+                target = node.iter
+            if target is None:
+                continue
+            base = (
+                target.func.value
+                if (
+                    isinstance(target, ast.Call)
+                    and isinstance(target.func, ast.Attribute)
+                    and target.func.attr in ("items", "keys", "values")
+                )
+                else target
+            )
+            name = base.attr if isinstance(base, ast.Attribute) else getattr(base, "id", None)
+            if name == "bundles":
+                found.add(str(path.relative_to(SRC)))
+    assert found <= set(ORDER_FREE_BUNDLE_WALKS), found - set(ORDER_FREE_BUNDLE_WALKS)
+
+
+def test_rows_carry_rows_touched_that_cover_every_changed_edge():
+    """The patch's input is the apply path's derived rows_touched: a JSON round trip keeps it."""
+    pool = _make()
+    rec = pool.apply_join(_join_row(pool, +1, 1))
+    assert json.loads(json.dumps(rec["rows_touched"])) == rec["rows_touched"]

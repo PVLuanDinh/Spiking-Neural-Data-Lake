@@ -110,19 +110,10 @@ IMBALANCE_PROVENANCE = (
 #   posts/qweights inside one kernel.
 # distinct-from: growth/ng_snn.py::decide -- the ONE argmax decision rule over an NG-SNN rate
 #   matrix; a readout, not a delivery table. All five sites read 2026-09-08.
-def compile_bundles(pre, post, weight, delay, n_units, p_parts, frac_bits, max_delay=None):
-    """THE ONE BUNDLE COMPILER (specs/022 T066, P2). Factored out of `Synapses.__init__` so the
-    constructor and the pager's per-block page-in share one compiler rather than two that drift:
-    a block compiled on page-in must produce bundles byte-identical to the ones the whole-table
-    constructor would have produced, or a paged run could not be byte-identical to a resident
-    twin. Returns `(bundles, by_pre)`; the caller owns where they land.
-
-    Every refusal lives here, so it binds the per-block compile too: parallel arrays, an endpoint
-    outside [0, n_units), a delay below 1 (it would deliver inside its own propagate phase), and a
-    delay above `max_delay` (which would collide in a ring slot before its drain). `max_delay=None`
-    derives it from the edges, which is the constructor's default; the pager passes the table's
-    own value so a block with short delays cannot silently shrink the rings.
-    """
+def _checked_edges(pre, post, weight, delay, n_units, max_delay):
+    """THE ONE COMPILER's refusals (P2), shared by `compile_bundles` and `patch_bundles`: parallel
+    arrays, endpoints in [0, n_units), delay >= 1 and <= max_delay (None derives it from the edges).
+    Returns the int64/float64 arrays and the ring size."""
     import numpy as np
 
     pre = np.asarray(pre, dtype=np.int64)
@@ -143,7 +134,34 @@ def compile_bundles(pre, post, weight, delay, n_units, p_parts, frac_bits, max_d
     md = int(max_delay if max_delay is not None else (delay.max() if len(delay) else 1))
     if len(delay) and delay.max() > md:
         raise ValueError("a delay exceeds max_delay")
-    q = np.rint(weight * (1 << int(frac_bits))).astype(np.int64)
+    return pre, post, weight, delay, md
+
+
+def _quantise(weight, frac_bits):
+    """THE ONE quantisation (P2): q = rint(w * 2^frac_bits) as int64, for the compile, the patch and
+    the edge digests alike."""
+    import numpy as np
+
+    return np.rint(np.asarray(weight, dtype=np.float64) * (1 << int(frac_bits))).astype(np.int64)
+
+
+def compile_bundles(pre, post, weight, delay, n_units, p_parts, frac_bits, max_delay=None):
+    """THE ONE BUNDLE COMPILER (specs/022 T066, P2). Factored out of `Synapses.__init__` so the
+    constructor and the pager's per-block page-in share one compiler rather than two that drift:
+    a block compiled on page-in must produce bundles byte-identical to the ones the whole-table
+    constructor would have produced, or a paged run could not be byte-identical to a resident
+    twin. Returns `(bundles, by_pre)`; the caller owns where they land.
+
+    Every refusal lives here, so it binds the per-block compile too: parallel arrays, an endpoint
+    outside [0, n_units), a delay below 1 (it would deliver inside its own propagate phase), and a
+    delay above `max_delay` (which would collide in a ring slot before its drain). `max_delay=None`
+    derives it from the edges, which is the constructor's default; the pager passes the table's
+    own value so a block with short delays cannot silently shrink the rings.
+    """
+    import numpy as np
+
+    pre, post, weight, delay, _md = _checked_edges(pre, post, weight, delay, n_units, max_delay)
+    q = _quantise(weight, frac_bits)
     part = post % int(p_parts)
     #: (pre, partition, delay) -> (post_idx array, qweight array)
     bundles: dict[tuple[int, int, int], tuple] = {}
@@ -161,6 +179,86 @@ def compile_bundles(pre, post, weight, delay, n_units, p_parts, frac_bits, max_d
     for k in bundles:
         by_pre.setdefault(k[0], []).append((k[1], k[2], k))
     return bundles, by_pre
+
+
+class TableWideChange(ValueError):
+    """A patch would change a table-wide value (a delay above the table's max_delay, which needs new
+    ring sizes, or another frac_bits): the caller falls back to a full `compile_bundles`, logged."""
+
+
+def plan_patch(syn, touched, old_edges, new_edges, n_units, frac_bits):
+    """INCREMENTAL COMPILE (docs/handoff/INCREMENTAL-COMPILE-DESIGN-1205.md r1, C+D confirmed): the
+    bundles a change to the incoming edges of the `touched` targets makes, without writing. Every
+    changed edge must have its post in `touched`; `old_edges` are ALL the table's edges into those
+    targets and `new_edges` all of the staged ones, each (pre, post, weight, delay), in the order the
+    full compile lists them (so equal posts keep that order). Returns {key: (posts, q) or None}
+    for every key whose content changes (None = the bundle empties). Refusals: the full compile's
+    (`_checked_edges`) on the new edges at the table's own ring size, and TableWideChange for a delay
+    above it or another frac_bits. O(changed bundles x their length), independent of N."""
+    import numpy as np
+
+    if int(frac_bits) != syn.frac_bits:
+        raise TableWideChange("REFUSED: a patch cannot change frac_bits (full compile)")
+    pre, post, weight, delay = (np.asarray(x) for x in new_edges)
+    if len(delay) and int(np.max(delay)) > syn.max_delay:
+        raise TableWideChange("REFUSED: a delay above the table's max_delay (full compile)")
+    pre, post, weight, delay, _md = _checked_edges(pre, post, weight, delay, n_units, syn.max_delay)
+    targets = np.asarray(sorted(int(t) for t in touched), dtype=np.int64)
+    if len(post) and not np.all(np.isin(post, targets)):
+        raise ValueError("REFUSED: a staged edge's post is not a touched target")
+    q = _quantise(weight, frac_bits)
+    part = post % syn.p_parts
+    new_keys = list(zip(pre.tolist(), part.tolist(), delay.tolist()))
+    o_pre, o_post, _ow, o_delay = (np.asarray(x, dtype=np.int64) for x in old_edges)
+    keys = set(new_keys) | set(
+        zip(o_pre.tolist(), (o_post % syn.p_parts).tolist(), o_delay.tolist(), strict=True)
+    )
+    plan = {}
+    for key in sorted(keys):
+        posts, qs = syn.bundles.get(key, (np.empty(0, np.int64), np.empty(0, np.int64)))
+        keep = ~np.isin(posts, targets)
+        sel = np.asarray([j for j, k in enumerate(new_keys) if k == key], dtype=np.int64)
+        merged_posts = np.concatenate([posts[keep], post[sel]])
+        merged_q = np.concatenate([qs[keep], q[sel]])
+        order = np.argsort(merged_posts, kind="stable")
+        merged_posts, merged_q = (
+            merged_posts[order].astype(np.int64),
+            merged_q[order].astype(np.int64),
+        )
+        value = (merged_posts, merged_q) if len(merged_posts) else None
+        old = syn.bundles.get(key)
+        same = (old is None and value is None) or (
+            old is not None
+            and value is not None
+            and np.array_equal(old[0], value[0])
+            and np.array_equal(old[1], value[1])
+        )
+        if not same:
+            plan[key] = value
+    return plan
+
+
+def apply_patch(syn, plan, n_units):
+    """Write a `plan_patch` plan into `syn` IN PLACE (the caller passes the sleep-transaction copy's
+    table, never the live one) and set its unit count. `by_pre` keeps (partition, delay) order, as
+    the full compile leaves it. Returns the undo map {key: old value or None}."""
+    undo = {}
+    for key, value in plan.items():
+        undo[key] = syn.bundles.get(key)
+        if value is None:
+            syn.bundles.pop(key, None)
+        else:
+            syn.bundles[key] = value
+    for p in sorted({key[0] for key in plan}):
+        entries = {e[2] for e in syn.by_pre.get(p, ())}
+        entries |= {k for k, v in plan.items() if k[0] == p and v is not None}
+        entries -= {k for k, v in plan.items() if k[0] == p and v is None}
+        if entries:
+            syn.by_pre[p] = [(k[1], k[2], k) for k in sorted(entries)]
+        else:
+            syn.by_pre.pop(p, None)
+    syn.n_units = int(n_units)
+    return undo
 
 
 class Synapses:

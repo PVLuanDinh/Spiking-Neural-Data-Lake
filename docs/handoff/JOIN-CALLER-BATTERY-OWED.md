@@ -68,3 +68,15 @@ Owed when the join contrast moves to a PR 23 head at or after e8e4abd2 (T6c piec
 - 2026-12-05 fingerprint v5 (C+D decided, POOL-FINGERPRINT-V5-DESIGN-1205.md r1): Luan's own yes, in the one combined restart ask: the live writer's step v2 -> v5 on the real lake (backup + rollback named), any real-lake record migration, any change to stored weight precision. Owed: joins many units per transaction at 10^9 with the written bisect rule; incremental compile + reverse index; capacity-doubling arrays; ledger index on-disk form (G3) before 10^6 joins.
 - 2026-12-05 v5 writer (C+D on ef84460a): the record stores unit ids and the left set (in row digests, not in arrays); a v5 row without rows_touched is refused; native row-digest loop owed before ~10^7 units (17-22 us/row in Python); edge-count check lands with the per-chunk audit.
 - 2026-12-05 (C on d667c81e): replace_encoder and lesion restart the v5 sums with no structure row; on a persisted pool each needs a journaled row kind (the committed encoder swap row is one; a lesion row kind is owed), or restore will mismatch.
+- 2026-12-05 ~21:25Z incremental compile library (INCREMENTAL-COMPILE-DESIGN-1205.md r1): kernel_tick
+  plan_patch/apply_patch/TableWideChange + shared _checked_edges/_quantise; recurrent_pool _all_edges,
+  _row_edges, _patched, table_check, edge_sums/table_edge_sums/patch_edge_sums. Reds
+  tests/test_incremental_compile.py (22). NOT wired: apply_join/apply_leave still full-compile; the
+  wiring (patch on the transaction copy, maintained sums on the pool, boot check at restore) and the
+  capacity-doubling arrays are the next commits. Battery owed: full suite after wiring.
+  gradient_claim_gate UNDETERMINABLE=2 and p4c_ratchet are red on the base without this commit too.
+- 2026-12-05 ~21:25Z answers re-read, the commit that fills <READER> must also (C+D): move
+  REACH_CENSUS["reader"] to the driver's pinned commit in the same commit, before any seed; extend the
+  pinning red to assert the census reader string equals the driver's pinned commit; add a dated note
+  that on non-combo problems every split draws from the teach items (taught_problems._episodes), so
+  "solved" = recall of taught items on validation and future alike (only c1d, ac1d, PD-P1 have own items).

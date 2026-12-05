@@ -144,8 +144,10 @@ def test_an_autapse_pool_root_covers_self_weights_and_model_ids():
 
 def test_every_array_the_compile_reads_is_covered_by_the_row_or_the_header():
     """D's static red: a stored attribute the compile reads but no digest covers is red."""
-    src = inspect.getsource(rp.KernelLsmPool._compile) + inspect.getsource(rp.KernelLsmPool._edges)
-    read = set(re.findall(r"self\.(\w+)", src)) - {"_edges", "_compile"}
+    # the compile's edges come from _edges via _all_edges; the patch's from _row_edges (r1)
+    methods = ("_compile", "_edges", "_all_edges", "_row_edges")
+    src = "".join(inspect.getsource(getattr(rp.KernelLsmPool, m)) for m in methods)
+    read = set(re.findall(r"self\.(\w+)", src)) - set(methods)
     assert read <= rp.ROOT_COVERED | rp.ROOT_EXEMPT, read - rp.ROOT_COVERED - rp.ROOT_EXEMPT
 
 
