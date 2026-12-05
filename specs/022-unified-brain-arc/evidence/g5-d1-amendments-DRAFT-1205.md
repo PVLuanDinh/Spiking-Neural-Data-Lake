@@ -257,3 +257,28 @@ Section 4 holds "Part C / D amendments 11400-11479" for assignment by their own 
   new block is drafted.
 - **What it does not change.** D1 confirmatory 11410-11417 and reserve 11418-11425 stay held. 11400-11407 stays
   exposed and on the spent ledger. No seed is run by this amendment.
+
+### AMD-4 review folds (2026-12-05; reviewers A and B both CONFIRM, pre-data, reviewer-level)
+
+- **Board claim (reviewer A condition 1, reviewer B condition).** Grepped and claimed 2026-12-05 08:26Z on Luan's
+  machine: `memory/archive/sndl-board-live/SEEDS.md` line 46 (the board is not committed on its own; file sha256
+  9fddce64872dc375ff51e0c0f698ac0ae5158feb47d0e057d83b708323c47849, 46 lines). SEEDS.md had no hit for
+  11510-11525; the only hits anywhere were board message ids written "#115xx" (D14-EVIDENCE.md:37,98,
+  PREREG.md:637) and the float/decimal JSON values above. The line, verbatim:
+  `| 11510-11517 (dev), 11518-11525 (reserve) | G5 (T113) Part D1: fresh D1 dev block per AMD-4 (specs/022-unified-brain-arc/evidence/g5-d1-amendments-DRAFT-1205.md on PR 25, branch claude/project-thread-2qdymg b270b99b); reserve = whole-seed replacement on an instrument failure only | CLAIMED 2026-12-05 08:26Z, inside G5's own block 11000-11999; board grep 11510-11525 clean (hits were message ids #115xx only); both reviewers confirmed AMD-4 pre-data |`
+  In code: `DEV_BOARD_CLAIM` carries file, line, time and sha256; while it is None, admission refuses every seed of
+  11510-11525. If a later board read shows any of these seeds used before 08:26Z, this amendment is void.
+- **"Decides no hypothesis" is mechanical (reviewer A condition 2, reviewer B addition 2).** `verdict()` refuses
+  (CampaignRefused) any record set holding a seed of 11510-11525, so no PD-R0..R3 can be written for one; a dev run
+  writes only `dev_diagnostic()` (certificate + per-arm report, no PD-R key), and `result_text()` refuses a
+  diagnostic (it carries no claim). A dev block never mixes with other seeds; its cohort is 11510-11517 and its
+  reserve 11518-11525 drawn strictly in order, only on an instrument failure (the campaign's ordered ledger).
+  Reds: `test_a_dev_seed_never_reaches_a_registered_verdict`, `test_a_dev_block_is_refused_until_the_board_claim_is_recorded`,
+  `test_a_dev_run_writes_only_a_diagnostic_and_exposes_every_seed_it_touched`.
+- **EXPOSED on first use (reviewer A condition 2).** A dev run's record carries `exposed_on_use` (every accepted seed
+  and every seed that failed and was replaced). Those seeds enter the campaign's `EXPOSED` ledger by a dated commit
+  after the run, and admission refuses any seed in `EXPOSED` exactly as it refuses `SPENT`.
+- **Part E stays off this block (reviewer B addition 1).** S.1 row 6 option (b) lets Part E widen into
+  11480-11599; any such widening excludes 11510-11525. When AMD-4 is appended to the frozen plan, the block is
+  entered in G5's section 4 seed ledger beside the other held sets: "D1 dev 11510-11517 (EXPOSED after use), D1 dev
+  reserve 11518-11525 (AMD-4)".

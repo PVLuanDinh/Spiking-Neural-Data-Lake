@@ -403,3 +403,74 @@ def test_the_cli_refuses_a_registered_block_and_needs_out():
         == 2
     )
     assert cp.main(["--fixture"]) == 2
+
+
+# AMD-4 review folds (reviewers A and B, 2026-12-05): the dev block is gated on its board
+# claim, decides no hypothesis, and every dev seed a run touches is EXPOSED.
+def _bound(monkeypatch):
+    ident = cp.source_identity()
+    binding = {"sources": {f: ident[f]["lf"] for f in cp.BOUND_SOURCES}}
+    monkeypatch.setattr(cp, "SOURCE_BINDING", binding)
+    return binding
+
+
+def test_a_dev_block_is_refused_until_the_board_claim_is_recorded(monkeypatch):
+    binding = _bound(monkeypatch)
+    assert cp.DEV_BOARD_CLAIM["line"] == 46  # the claim this build records
+    monkeypatch.setattr(cp, "DEV_BOARD_CLAIM", None)
+    with pytest.raises(cp.CampaignRefused, match="not claimed"):
+        cp.admit(cp.D1_DEV, cp.D1_DEV_RESERVE, True, binding=binding)
+    monkeypatch.setattr(cp, "DEV_BOARD_CLAIM", {"date": "2026-12-05", "revision": "test"})
+    assert cp.admit(cp.D1_DEV, cp.D1_DEV_RESERVE, True, binding=binding) == "dev"
+    for cohort, reserve in (
+        (cp.D1_DEV, cp.D1_RESERVE),  # mixed with the held reserve
+        ((*cp.D1_DEV[:7], cp.D1_CONFIRMATORY[0]), cp.D1_DEV_RESERVE),  # mixed cohort
+        (cp.D1_DEV_RESERVE, cp.D1_DEV),  # reserve used as the cohort
+        (cp.D1_DEV, cp.D1_DEV_RESERVE[1:]),  # reserve not drawn in order
+    ):
+        with pytest.raises(cp.CampaignRefused):
+            cp.admit(cohort, reserve, True, binding=binding)
+    with pytest.raises(cp.CampaignRefused):
+        cp.admit(cp.D1_DEV, cp.D1_DEV_RESERVE, False, binding=binding)  # still needs the go
+    monkeypatch.setattr(cp, "EXPOSED", (cp.D1_DEV[0],))
+    with pytest.raises(cp.CampaignRefused, match="never run again"):
+        cp.admit(cp.D1_DEV, cp.D1_DEV_RESERVE, True, binding=binding)
+
+
+def test_a_dev_seed_never_reaches_a_registered_verdict():
+    with pytest.raises(cp.CampaignRefused, match="decide no hypothesis"):
+        cp.verdict(cp.fake_records(seeds=cp.D1_DEV), log=lambda *_: None)
+    mixed = (*cp.D1_CONFIRMATORY[:7], cp.D1_DEV_RESERVE[0])
+    with pytest.raises(cp.CampaignRefused, match="decide no hypothesis"):
+        cp.verdict(cp.fake_records(seeds=mixed), log=lambda *_: None)
+
+
+def test_a_dev_run_writes_only_a_diagnostic_and_exposes_every_seed_it_touched(decoy, monkeypatch):
+    live, out = decoy
+    _bound(monkeypatch)
+    monkeypatch.setattr(cp, "DEV_BOARD_CLAIM", {"date": "2026-12-05", "revision": "test"})
+    monkeypatch.setattr(cp, "pool_pin_ok", lambda binding=None: True)
+    fake = cp.fake_records(seeds=(*cp.D1_DEV, *cp.D1_DEV_RESERVE))
+
+    def recorder(s):
+        if s == cp.D1_DEV[2]:
+            raise cells.CellHalt("planted")
+        return copy.deepcopy(fake[s])
+
+    v = cp.run_campaign(
+        cp.D1_DEV,
+        cp.D1_DEV_RESERVE,
+        out,
+        live_home=live,
+        lead_go=True,
+        recorder=recorder,
+        controls=lambda: None,
+        log=lambda *_: None,
+    )
+    assert v["dev_diagnostic"] is True and not any(k.startswith("PD-R") for k in v)
+    prov = load_records(out)["recorded"]["provenance"]
+    assert prov["kind"] == "dev" and prov["dev_board_claim"]["revision"] == "test"
+    # the failed seed and the reserve seed drawn for it are exposed; no further reserve was drawn
+    assert prov["exposed_on_use"] == sorted((*cp.D1_DEV, cp.D1_DEV_RESERVE[0]))
+    with pytest.raises(cp.CampaignRefused, match="no D1 result"):
+        cp.result_text(out, v)

@@ -18,4 +18,5 @@ certification record. None of these has run as a battery on this branch.
 | C1 expiry field; record_citable; F32 owed line | 56c6995, 6d4b0b5 | campaign tests | full battery |
 | AMD-1 appended to the frozen G5 plan (126 added, 0 removed) | abf0042 | byte-prefix check | doc gates; policy_manifest |
 | D1 result record template | 660981d | import only | full battery |
-| DRAFT AMD-4 dev block 11510-11525 added to the behavioural pin | b270b99 | import and pin computed only | full battery; tests/test_reservoir_default_tick seed-range test; board grep and claim |
+| DRAFT AMD-4 dev block 11510-11525 added to the behavioural pin | b270b99 | import and pin computed only | full battery; tests/test_reservoir_default_tick seed-range test (board grep and claim done 08:26Z) |
+| AMD-4 review folds: DEV_BOARD_CLAIM gate, dev runs write a diagnostic only (verdict refuses dev seeds), EXPOSED ledger, Part E exclusion text | (this commit) | the three new dev tests + admission/binding tests; ruff | full battery |

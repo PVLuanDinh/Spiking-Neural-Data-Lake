@@ -52,9 +52,21 @@ FIXTURE_COHORT = tuple(range(261003, 261011))  # fixture seeds (DRAFT AMD-1)
 FIXTURE_RESERVE = tuple(range(261011, 261019))  # fixture seeds, the fixture reserve
 D1_CONFIRMATORY = tuple(range(11410, 11418))  # D.5; HELD
 D1_RESERVE = tuple(range(11418, 11426))  # D.5; HELD
-#: DRAFT AMD-4 (2026-12-05): the fresh D1 dev block and its reserve A1 says is owed; PROPOSED, not claimed
+#: DRAFT AMD-4 (2026-12-05): the fresh D1 dev block and its reserve A1 says is owed; claimed on the board
 D1_DEV = tuple(range(11510, 11518))
 D1_DEV_RESERVE = tuple(range(11518, 11526))
+D1_DEV_SEEDS = frozenset((*D1_DEV, *D1_DEV_RESERVE))
+#: AMD-4 review fold (reviewer A, 2026-12-05): the board claim on 11510-11525. None would mean unclaimed,
+#: and admission refuses every dev seed while it is None.
+DEV_BOARD_CLAIM = {
+    "file": "memory/archive/sndl-board-live/SEEDS.md",
+    "line": 46,
+    "appended": "2026-12-05T08:26Z",
+    "file_sha256": "9fddce64872dc375ff51e0c0f698ac0ae5158feb47d0e057d83b708323c47849",
+}
+#: AMD-4 review fold: dev seeds a dev run has used (accepted or drawn from the reserve), entered by a dated
+#: commit after the run from the record's "exposed_on_use"; never admitted again
+EXPOSED = ()
 #: A1's ledger: spent or exposed blocks are never a cohort or a reserve again
 SPENT = (
     *range(11400, 11408),  # D1 dev, exposed (notes (b)/(d))
@@ -179,12 +191,21 @@ def admit(cohort, reserve, lead_go=False, binding=None):
         raise CampaignRefused(f"the cohort must be {N_SEEDS} distinct seeds, got {cohort}")
     if len(set(reserve)) != len(reserve) or set(cohort) & set(reserve):
         raise CampaignRefused("the reserve must be distinct seeds disjoint from the cohort")
-    spent = sorted(set(cohort + reserve) & set(SPENT))
+    spent = sorted(set(cohort + reserve) & (set(SPENT) | set(EXPOSED)))
     if spent:
         raise CampaignRefused(f"spent or exposed seeds {spent} are never run again (A1 ledger)")
     fixture = set(FIXTURE_COHORT) | set(FIXTURE_RESERVE)
     if set(cohort + reserve) <= fixture:
         return "fixture"
+    dev = set(cohort + reserve) & D1_DEV_SEEDS
+    if dev and not set(cohort + reserve) <= D1_DEV_SEEDS:
+        raise CampaignRefused("a dev block never mixes with other seeds (AMD-4)")
+    if dev and (cohort != list(D1_DEV) or reserve != list(D1_DEV_RESERVE)[: len(reserve)]):
+        raise CampaignRefused(
+            "a dev run is cohort 11510-11517 with its reserve drawn in order (AMD-4)"
+        )
+    if dev and DEV_BOARD_CLAIM is None:
+        raise CampaignRefused("11510-11525 are not claimed on the board yet (AMD-4): no dev run")
     if not lead_go:
         raise CampaignRefused("a registered seed block needs the lead's written go")
     if not binding_ok(binding):
@@ -192,7 +213,7 @@ def admit(cohort, reserve, lead_go=False, binding=None):
             "no source binding matches the working bytes: a dated source-binding amendment is owed "
             "before any D1 block (A2 / A4)"
         )
-    return "registered"
+    return "dev" if dev else "registered"
 
 
 # --------------------------------------------------------------------------------------------------
@@ -355,6 +376,9 @@ def verdict(records, log=print):
     """read_d1 over the accuracies, then A2's two refusals. A ReadHalt is returned as a HALT verdict."""
     from snn_data_lake.instruments.g5_part_d_reading import ReadHalt, read_d1
 
+    dev = sorted(set(records) & D1_DEV_SEEDS)
+    if dev:
+        raise CampaignRefused(f"dev seeds {dev} decide no hypothesis: no PD-R0..R3 verdict (AMD-4)")
     cert = aggregate_cert(records)
     acc = {
         s: {c: {a: v for a, v in r.items() if not a.startswith("_")} for c, r in cells.items()}
@@ -376,6 +400,17 @@ def verdict(records, log=print):
             log("PD-R3 DELTA REFUSED: its control's label shift is vacuous on a seed")
     v["cert"] = cert
     return v
+
+
+def dev_diagnostic(records, log=print):
+    """AMD-4: what a dev run writes instead of a verdict -- the certificate and the per-arm report,
+    marked as a diagnostic, with no PD-R key."""
+    report(records, log=log)
+    return {
+        "dev_diagnostic": True,
+        "decides": "no hypothesis (AMD-4)",
+        "cert": aggregate_cert(records),
+    }
 
 
 def report(records, log=print):
@@ -404,6 +439,8 @@ D1_EXPIRES = "when growth into the pool (T117a) lands on main; re-read under its
 def result_text(path, v):
     """The D1 result record template (AMD-1 C1/C2): the claim in its exact words, the records' sha256,
     the fixed expiry and a reminder that record_citable(path) must pass before any citation."""
+    if v.get("dev_diagnostic"):
+        raise CampaignRefused("a dev diagnostic is no D1 result and carries no claim (AMD-4)")
     with open(path + ".sha256") as f:
         digest = f.read().strip()
     lines = [
@@ -467,7 +504,7 @@ def run_campaign(
     from snn_data_lake.substrate import home
 
     isolated = home.require_isolated_home(live_home)  # before the pool / cells graph is imported
-    if kind == "registered" and not pool_pin_ok():
+    if kind in ("registered", "dev") and not pool_pin_ok():
         raise CampaignRefused(
             "the factory pools' draws no longer match the binding's behavioural pin"
         )
@@ -510,6 +547,10 @@ def run_campaign(
             # AMD-1 C1: every D1 record names its own expiry, so a later citation can be refused
             "expires": D1_EXPIRES,
         }
+        if kind == "dev":
+            # AMD-4: every dev seed the run touched is EXPOSED from now on
+            provenance["dev_board_claim"] = DEV_BOARD_CLAIM
+            provenance["exposed_on_use"] = sorted({*accepted, *(r[1] for r in ledger)})
         payload = {"records": records, "provenance": provenance}
         digest = write_records(out_path, payload, [], ledger)
         unmoved("persistence")
@@ -519,8 +560,11 @@ def run_campaign(
         reread = _int_keys(back["recorded"]["records"])
         preflight(reread, accepted)
         log(f"records {out_path} sha256 {digest}; ledger {ledger or 'no replacement'}")
-        report(reread, log=log)
-        v = verdict(reread, log=log)
+        if kind == "dev":
+            v = dev_diagnostic(reread, log=log)
+        else:
+            report(reread, log=log)
+            v = verdict(reread, log=log)
         unmoved("the read")
     except (LiveLakeMoved, home.LiveHomeRefused):
         raise
