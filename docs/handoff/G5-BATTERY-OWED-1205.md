@@ -21,3 +21,4 @@ certification record. None of these has run as a battery on this branch.
 | DRAFT AMD-4 dev block 11510-11525 added to the behavioural pin | b270b99 | import and pin computed only | full battery; tests/test_reservoir_default_tick seed-range test (board grep and claim done 08:26Z) |
 | AMD-4 review folds: DEV_BOARD_CLAIM gate, dev runs write a diagnostic only (verdict refuses dev seeds), EXPOSED ledger, Part E exclusion text | a5ff837 | the three new dev tests + admission/binding tests; ruff | full battery |
 | AMD-4 appended to the frozen G5 plan (73 added, 0 removed) | 962b217 | byte-prefix check | doc gates; policy_manifest |
+| D1 SOURCE_BINDING pre-binding dry run vs PR 18 0894a340 (VOID on landing): adaptors path moves (8a68875b), 4 bound files change, pool pin unchanged on all 32 seeds | (this commit) | source_identity + pool_pin on a scratch merge (cloud) | re-take after PR 18 lands |
