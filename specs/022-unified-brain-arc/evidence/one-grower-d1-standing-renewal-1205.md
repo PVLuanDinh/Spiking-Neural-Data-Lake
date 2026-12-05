@@ -429,8 +429,10 @@ with no trajectory row after the last refit still saves and restores a matched p
 No battery or certification on this branch until these pass.
 
 *Dated 2026-12-05 (reviewer A on 3f3bacb3):* `test_memory_diagnostic::test_rb6_through_replay_reads_both_learners_as_the_design_probes_did`
-is a KNOWN RED of the PR 18 base (fails at merge base 304b40f3 on this machine); it is not this branch's and is not
-touched on PR 23 (routed to the landing thread). Guard 2 digests each row's W and b only, so a write to the
+fails at merge base 304b40f3 ON THE CLOUD MACHINE ONLY: it passes in full on the owner's machine at the landing head
+c4e693c0 (88 passed), which differs from 304b40f3 only in test_grower. *Corrected 2026-12-05:* an ENVIRONMENT red of
+the cloud machine (assertion on the e1 / e1-0 readings: cloud 0.589 / 0.7362 against pinned 0.5551 / 0.5519), not a
+base red; it is not this branch's and is not touched on PR 23. Guard 2 digests each row's W and b only, so a write to the
 grower's readout (beta) is invisible to it and still reaches the diagnostic's own tap check.
 
 *Dated 2026-12-05, written before the change is run (reviewers A and B agree on the writing tap):* the writing-tap red
@@ -459,3 +461,14 @@ guard 2).
   mutated suffix from cut c changes the final W for c in {40, 41, 44} and not for {42, 43, 45, 46, 47} — not
   monotone in c, so it depends on the drawn mutation (seed + cut), not on buffering. Not built; back to reviewers.
 - **L1c Amendment 4:** seed 1001 missed (section 6 of l1c-online-readout.md); the claim goes to the owner.
+
+*Dated 2026-12-05 ~05:03Z, the reviewers' agreed rules, written before the changes run:*
+- **Writing tap:** `check_tap_read_only`'s own red plants a write to the grower's BUFFERED INPUT
+  (`_writing_input_tap`: `_buf_x[-1][0] += 1e-3` at b, declared in GRADIENT_CLAIM as `_corrupt_buffer`). The next
+  refit fits on the changed row and journals its rows as admitted, so guard 2 stays quiet while the outputs move
+  (scratch probe: fingerprint and refits change). The W-writing tap keeps its test as guard 2's refusal. No P3 row.
+- **Cut 47:** `check_transport_causality` records per cut whether the mutated stream's final W fingerprint differs
+  from the honest one; a cut where it does not is "did not reach" and counts toward neither the pass nor the
+  leaky-tap red. A REGISTERED call (`registered=True`, the instrument's own 24/32/40) refuses a cut that does not
+  reach (checked before any data). The "last event but one" test now asserts 47 did not reach on this fixture; it
+  reached before c2418a74 (refits replayed one candidate stream), which is history, not a claim.

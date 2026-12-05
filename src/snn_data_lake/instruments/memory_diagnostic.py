@@ -86,6 +86,13 @@ GRADIENT_CLAIM = {
         "is reached only inside `_writing_tap`, to prove check_tap_read_only can fail. It consumes "
         "no learning signal and moves no weight in any real replay",
     ),
+    "_corrupt_buffer": (
+        "NOT_A_RULE",
+        "the input-writing tap red (G1(c) 2.10, D-1 record section 16a): adds a constant 1e-3 to the "
+        "grower's last buffered input [0], once, reached only inside `_writing_input_tap`, so "
+        "check_tap_read_only can fail on a write T2's guard 2 does not see (the W write is refused by "
+        "guard 2 first). It consumes no learning signal and moves no weight in any real replay",
+    ),
 }
 
 
@@ -830,6 +837,12 @@ def _writing_tap():
     return _tap_fault("writing_tap")
 
 
+def _writing_input_tap():
+    # a tap that adds 1e-3 to the grower's last buffered input [0] as it reads: since T2 a W write is
+    # refused by guard 2 at the next admission, so the read-only red writes the data the refit fits
+    return _tap_fault("writing_input_tap")
+
+
 @contextlib.contextmanager
 def _w_live_mutant():
     # the frozen request red: pool-copy keeps its permitted declaration and REQUESTS w_live
@@ -1033,6 +1046,13 @@ def _corrupt_w(model):
         model.W[0, 0] += 1e-3
 
 
+def _corrupt_buffer(engine):
+    # the input-writing tap red's write (GRADIENT_CLAIM above declares it): _buf_x[-1][0] += 1e-3
+    row = list(engine._buf_x[-1])
+    row[0] += 1e-3
+    engine._buf_x[-1] = row
+
+
 def _grower_w(engine):
     # the incumbent's W (L x 64) as a list; None while it holds no model
     model = engine._model
@@ -1072,6 +1092,8 @@ class _Tap:
         }
         if _FAULT["tap"] == "writing_tap":
             _corrupt_w(model)
+        elif _FAULT["tap"] == "writing_input_tap":
+            _corrupt_buffer(engine)
 
     def rates(self, engine, x):
         model = engine._model
@@ -1863,7 +1885,10 @@ def check_transport_timing(stream, *, b=TRANSPORT_B, late=LATE_TAP_EVENTS):
 # the stream: no cut at all (or a repeated one) leaves nothing to compare and would pass, and a cut at
 # or past the end mutates nothing a later prediction could read.
 # distinct-from: gates/eprop_transport_gate.py::_selfcheck -- that gate polices WEIGHT TRANSPORT in the source tree (a transposed forward weight feeding an update); this is G1(c)'s transport arms' R-a2 causality, replayed at three cuts
-def check_transport_causality(stream, spec, *, b=TRANSPORT_B, cuts=None):
+def check_transport_causality(stream, spec, *, b=TRANSPORT_B, cuts=None, registered=False):
+    """Section 16a (D-1 record, dated 2026-12-05): a cut whose mutated suffix leaves the final W
+    fingerprint unchanged "did not reach" and counts toward neither the pass nor the leaky-tap red;
+    a REGISTERED call refuses such a cut (the registered cuts are checked before any data)."""
     count = len(stream["events"])
     cuts = (count // 4, count // 2, 3 * count // 4) if cuts is None else tuple(cuts)
     if any(isinstance(cut, bool) or not isinstance(cut, int) for cut in cuts):
@@ -1876,7 +1901,9 @@ def check_transport_causality(stream, spec, *, b=TRANSPORT_B, cuts=None):
         raise ValueError(
             f"REFUSED: every cut must lie before the end of the stream ({count} events): {cuts}"
         )
-    taps = {"honest": replay(stream, "a", tap=b)["tap"]}
+    honest = replay(stream, "a", tap=b)
+    taps = {"honest": honest["tap"]}
+    final_w = honest["refits"][-1]["fingerprint"]["W"] if honest["refits"] else None
     with _leaky_tap():
         taps["leaky"] = replay(stream, "a", tap=b)["tap"]
     base = {
@@ -1885,10 +1912,20 @@ def check_transport_causality(stream, spec, *, b=TRANSPORT_B, cuts=None):
     }
     leaked = replay(stream, "pool-copy", pool=spec, side=taps["leaky"])
     kept = {arm: [] for arm in base}
-    same_weights, changed_by_leak = [], []
+    same_weights, changed_by_leak, reached = [], [], []
     for cut in cuts:
         changed = mutate_suffix(stream, cut, stream["seed"] + cut)
-        tap = replay(changed, "a", tap=b)["tap"]
+        mutated = replay(changed, "a", tap=b)
+        tap = mutated["tap"]
+        reached.append(
+            bool(mutated["refits"]) and mutated["refits"][-1]["fingerprint"]["W"] != final_w
+        )
+        if registered and not reached[-1]:
+            raise ValueError(
+                f"REFUSED: the mutation at registered cut {cut} did not reach the final W"
+            )
+        if not reached[-1]:
+            continue
         same_weights.append(tap["w_at_b"]["crc_W"] == taps["honest"]["w_at_b"]["crc_W"])
         for arm in kept:
             other = replay(changed, arm, pool=spec, side=tap)
@@ -1899,21 +1936,30 @@ def check_transport_causality(stream, spec, *, b=TRANSPORT_B, cuts=None):
         changed_by_leak.append(leaked["predictions"][:cut] != other["predictions"][:cut])
     return {
         "verdict": bool(
-            all(all(v) for v in kept.values()) and all(same_weights) and all(changed_by_leak)
+            any(reached)
+            and all(all(v) for v in kept.values())
+            and all(same_weights)
+            and all(changed_by_leak)
         ),
-        "numbers": {"cuts": list(cuts), **kept, "tap_crc_unchanged": same_weights},
+        "numbers": {
+            "cuts": list(cuts),
+            "reached": reached,
+            **kept,
+            "tap_crc_unchanged": same_weights,
+        },
         "red": {"leaky_tap": changed_by_leak},
     }
 
 
 # 2.10: arm (a) with the tap on and off is equal on GROWER_KEYS and on the reference readout's
-# predictions and fingerprint. RED: a writing tap (1e-3 added to W[0, 0]) must change them.
+# predictions and fingerprint. RED: a writing tap must change them. Since T2 a W write is refused by
+# guard 2 first, so the red writes the grower's last buffered input (1e-3; D-1 record section 16a).
 def check_tap_read_only(stream, *, b=TRANSPORT_B):
     off = replay(stream, "a")
     on = replay(stream, "a", tap=b)
     grower = {key: on[key] == off[key] for key in GROWER_KEYS}
     readout = on["readout"] == off["readout"]
-    with _writing_tap():
+    with _writing_input_tap():
         written = replay(stream, "a", tap=b)
     red = any(written[key] != off[key] for key in GROWER_KEYS)
     return {
@@ -2341,7 +2387,9 @@ def main():
         assert channels["verdict"], channels
         timing = check_transport_timing(fixture, b=fixture_b, late=8)
         assert timing["verdict"], timing
-        causality = check_transport_causality(fixture, spec, b=fixture_b, cuts=(24, 32, 40))
+        causality = check_transport_causality(
+            fixture, spec, b=fixture_b, cuts=(24, 32, 40), registered=True
+        )
         assert causality["verdict"], causality
         read_only = check_tap_read_only(fixture, b=fixture_b)
         assert read_only["verdict"], read_only

@@ -1182,7 +1182,7 @@ def test_each_transport_check_says_no_when_its_red_cannot_fire(tapped, monkeypat
     def honest(*args, **kwargs):
         return contextlib.nullcontext()
 
-    monkeypatch.setattr(md, "_writing_tap", honest)
+    monkeypatch.setattr(md, "_writing_input_tap", honest)
     read_only = md.check_tap_read_only(stream, b=B)
     assert not read_only["verdict"] and read_only["red"] is False
     monkeypatch.setattr(md, "_leaky_tap", honest)
@@ -1233,10 +1233,17 @@ def test_the_causality_check_refuses_cuts_that_are_not_three_distinct_integers_i
 def test_the_causality_check_takes_the_last_event_but_one_as_a_cut_and_the_fixtures_cuts_stay_green(
     tapped,
 ):
+    # D-1 record section 16a (dated 2026-12-05): since c2418a74 the mutation at 47 no longer moves
+    # the final W on this fixture (it did while refits replayed one candidate stream; history, not a
+    # claim), so 47 reports "did not reach" and counts toward neither the pass nor the leaky-tap red
     stream, _ = tapped
     result = md.check_transport_causality(stream, SHORT, b=B, cuts=(24, 32, 47))
-    assert result["verdict"] and result["numbers"]["cuts"] == [24, 32, 47]
-    assert md.check_transport_causality(stream, SHORT, b=B, cuts=CUTS)["red"] == {
+    assert result["numbers"]["cuts"] == [24, 32, 47]
+    assert result["numbers"]["reached"] == [True, True, False]
+    assert result["verdict"] and len(result["red"]["leaky_tap"]) == 2
+    with pytest.raises(ValueError, match="did not reach"):  # a registered cut must reach
+        md.check_transport_causality(stream, SHORT, b=B, cuts=(24, 32, 47), registered=True)
+    assert md.check_transport_causality(stream, SHORT, b=B, cuts=CUTS, registered=True)["red"] == {
         "leaky_tap": [True] * 3
     }  # the leaky-tap red stays exercised at the fixture's own cuts
 
