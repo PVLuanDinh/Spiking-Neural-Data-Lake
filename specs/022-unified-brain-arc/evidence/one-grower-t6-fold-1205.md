@@ -979,3 +979,404 @@ old stop rule); three scripted reds read two where they read five. New reds: a c
 resets the count and the run still ends with its one disposition row (three refusals, two commits, 45
 units); an attempt-only refused trial counts; the superset re-pose each way; a crash-rule row then a pause
 is not "blocked". The file now holds 20.
+
+## 28. Closing items on a968a63d (A and B confirmed it as built; relay 2026-12-05 17:38Z), built
+
+1. **A held loop runs only through `Grower.run`** (B). `pose_arm(held=)` returns a loop whose own `run()`
+   is refused unless the grower is running it, so the per-run count and the disposition row cannot be
+   skipped by a runner written like today's arm runner (which calls the loop directly; it passes no
+   `held=`, so it is unchanged). Red.
+2. **A disposition row cut short is written at the next pose** (A's stricter line). `_finish_blocked`:
+   if the problem's latest run ended paused and its last word is a retention-refused trial with no
+   `taught_blocked` row after it, the row is written from that run's own rows (`refused_trials` counted
+   since its run row; `written_at: next pose`). A second restart adds nothing. Red.
+3. **One list for `held=` and the assertion** (both). `growth_campaign.held_reads(held_arms)` builds
+   `held=`; `silent_source(source, arm, held_arms)` takes the same list and checks every taught text of
+   every held arm. Red: a candidate that fires only on the second held problem's text is refused; the
+   inhibitory one too. Dated line: before the multi-problem port, this check moves to the GROWER side
+   (the grower, not the caller's source, refuses a unit that fires on a held text). Not built.
+4. **`blocked_by_retention` is the disposition of the problem's LATEST run** (B): False during any run
+   (also a later one), after a later run's run row, and after a commit. Whether a problem EVER ended
+   blocked (beta's baseline) is the presence of the row.
+5. **The assertion's report is split by sign** (ruling 1): `excitatory` and `inhibitory`, each
+   `{drawn, refused}`, and on a miss `short` names the slot(s) that ran short; the same fields ride on
+   the "source exhausted" row.
+
+The retention file now holds 23 tests.
+
+## 29. The held runner and cell (a)'s source (plan blocking items 4 and 5), built 2026-12-05
+
+**`growth_campaign.run_held_arm(cell, arm, ledger, held_arms, ...)`**, cells `C1`, `F`, `a`. One (seed,
+cell) run of the TARGETED arm on a learner that already holds the solved problems of `held_arms` (arms on
+the SAME learner; anything else is refused). By construction: `held=` is `held_reads(held_arms)`, the
+assertion's texts are the same list, `report=` is the arm's commit report, and the loop runs through
+`Grower.run`. C1 = no candidate rule; F = the assertion over the plain trace-trained source; (a) = the
+assertion over the masked source. It returns `run_arm`'s outcome plus `blocked_by_retention`,
+`source_exhausted`, held items lost per held problem at the end, and for (a) the lines masked and how
+many of them are the second problem's OWN word lines (a cost of the mask, reported, not hidden).
+`run_arm` itself is unchanged.
+
+**Cell (a)'s source: `targeted_source(masked=)` with `held_early_lines(arm, held_arms)`.** The masked
+lines are every line that spikes inside a unit's window (12) on any taught text of any held problem: the
+held texts' own word lines and the lowest-index silent lines. **Author's reading of "trained with input
+weights masked", for A and B:** each candidate is trace-trained as today, its weights on the masked lines
+are then set to zero BEFORE it is scored, so selection and admission see the masked unit (the training
+rule itself is not changed; no new learning verb). A unit that is zero on all those lines cannot cross on
+a held text, so in (a) the assertion refuses nothing and any difference between F and (a) is the cost or
+gain of the mask, not of refusals. Default `masked=()` changes nothing (red).
+
+**Not built, and why.** The fixture-side own-lines readout switch and cell T's switch as loop cells
+(next). The campaign driver over the block (prints the block and amendment (i)'s built sha, 5df1e388,
+before the first row). **Cell (b), negatives: PROPOSED, not built.** The trace rule has no notion of a
+negative, so (b) needs a new update. Proposal for A and B: after each training epoch, for every held text
+on which the candidate crosses inside its window, dW_i = -eta x e_i on that text's trace (push the drive
+down on the lines that made it cross); label-free, the held text's label never read. That is a new
+learning rule (it needs its own gradient-claim declaration), so it is not written until they confirm the
+rule's text. (b) is report-only and runs last, so it blocks nothing.
+
+Reds: C1 through the runner ends blocked with its one disposition row and the held problem intact; held
+arms on another learner and an unknown cell are refused; the mask is exactly the early lines, masked
+units pass the assertion with zero refused, the default source is unchanged; the retention block and the
+confirmatory block admit none of each other's seeds, and 9600-9607 is unregistered.
+
+## 30. Reviewers' corrections on 2c9607d6 (relay 2026-12-05 17:50Z), built; cell (b); the driver
+
+A and B confirmed the runner and the closing items. Corrections folded:
+
+1. **F, (a), (b) and L are only those cells with the own-lines readout switch ON** (B). The switch is
+   fixture-side (it patches one learner object and marks it). `run_held_arm` refuses those cells on a
+   learner without it and refuses C1 on a learner with it; the outcome carries `own_lines_switch`. Red.
+2. **Cell (a) masks DURING training** (both; section 29's post-hoc reading is withdrawn).
+   `trace_train(masked=)`: the masked lines are zero at the first step and take no update, a fixed input
+   mask on the same rule (no new learning verb; the declaration says so). Post-hoc zeroing would leave the
+   threshold where full-input training put it. Red: the masked source's rows differ from the plain
+   source's rows zeroed afterwards.
+3. **Cell (a)'s mask is the silent tie (filler) lines only** (both). `held_filler_lines`: lines silent in a
+   held text that still spike inside a unit's window there, minus every held word line. Held word lines
+   stay open, so reuse stays possible and the assertion still has work to do in (a); section 29's
+   "refuses nothing" red is gone. The outcome reports the held word lines inside the window and how many
+   of the second problem's own word lines the mask covers. `held_early_lines` (the wide set) is now only
+   cell L's confinement.
+4. **Cell (b), built on the confirmed text with its pins.** `trace_train(negatives=)`: after each epoch,
+   over the held texts in the list's fixed order, on every text the candidate crosses inside its window,
+   dW_i = -eta x e_i at its crossing step, with the trace rule's own eta (no new value, no search). The
+   negatives are rank codes of TEXTS; a held label is never read (red: a held arm whose labels raise).
+   The assertion still runs afterwards. Every negative pass of every candidate is counted in the search
+   cost on the spend row (red). The gradient-claim declaration calls it a local heuristic and says it is
+   not a gradient of any stated objective. Report-only, last of the adoption-side cells.
+
+**The driver: `evidence/retention_fresh_block_1205.py`** (pre-data; pushed before any row). Cells in the
+plan's order C0, C1, F, a, P, b, L, T; one row per (seed, cell) appended, a finished (seed, cell) skipped.
+It refuses the block without the written go (`preflight`) and prints, before the first row, the block,
+the board line and sha, amendment (i)'s built sha (5df1e388), the stop rule and the draw cap. The two
+fixture switches live there: `own_lines` (the fixture's e.active, now resolving the stack at call time so
+it survives a restore), switched on AFTER the held problem is solved; `silent_unread` (cell T), on from
+the learner's construction, so the held problem is solved on that reader too. A cell whose learner does
+not solve the held problem writes an "unread" row. Report-only reads per row: held items wrong at every
+epoch end inside a trial, the commit rows' reads, refused trials, draws by sign, units born, retired and
+kept. **Author's choices, stated for A and B:** the admission is the tests' fixture placement (site and
+fixture density; map positions are provisional and have no consumer); P is "(a) on the posed door's
+class", so it gets the own-lines switch without a stack; T is C1 with no own-lines switch.
+
+**Smoke, disclosed.** Each cell was run once on fixture seed 9950 (the 9900-9999 family) at 3 epochs per
+attempt to see that it runs; the printed rows were looked at for shape, nothing was kept or tuned, and
+no setting above was chosen from them. Two things seen there are worth saying before the block is read:
+in F the inhibitory slot ran short on the second batch ("source exhausted", short = inhibitory), which is
+the limit ruling 1 asked to be visible; and P's learner did not solve the held problem (an "unread" row),
+as in the fixture.
+A third thing seen in the same smoke, for the reviewers before the block is read: on fixture seed 9950
+the (a) row and the L row were IDENTICAL in every read (same commits, same counts), with (a) masking 10
+lines and L 41, one of the second problem's own word lines inside both masks, and 4 held word lines in
+the window. On a pair that shares no word, a candidate trained on c1d's texts gets no trace on any line
+outside c1d's own early lines, so the lines L closes and (a) leaves open carry only the untouched
+initial weight. That is the plan's own statement (a tie on this pair says nothing), now with its
+mechanism; it is one fixture seed at 3 epochs, not a reading.
+
+## 31. Additions before the block is read (A and B confirmed fc173e80 and the four choices; relay 17:57Z)
+
+Written into the plan's section 8a (f): the unread-seed rule as merged at 17:58Z (the retention half is
+read only when all 8 seeds are read in the cell, else UNREAD; an unread seed is missing and never replaced
+from the reserve; the learning half is paired on seeds readable in both the cell and C0, count stated, at
+least 6 or unread); every row carries the PROVISIONAL mark of its fixture placement (B); the
+masked word is **cog** (R1 distractor, line 8; the mask of (a) is lines 0 to 9 on every seed; the four
+deciding words awl, bat, bee, bun are open in (a) and L); the report-only cell C0s (c1d alone with the
+own-lines switch on) added to the driver, last in the order. Cap 36 and the adoption order are unchanged.
+
+## 32. DESIGN LINES, not built: the fork as a real object, and the assertion on the grower's side (for reviewers A and B)
+
+Both carry dated lines (sections 25 and 28): they must exist before the multi-problem port and before
+anything of this runs on a Brain. Nothing below is code. Six questions at the end.
+
+**What is wrong with today's form.** The trial runs IN PLACE on the one learner. The committed state is
+a snapshot nobody reads; "held problems are served from the last committed state" holds only because
+nothing else reads during a trial (`read_held` is a convention). A refused trial needs a restore, and a
+restore that fails is a VOID home.
+
+**Proposed shape: the trial runs on a COPY; the committed learner is never written before a commit.**
+1. `Grower` holds, per held-posed problem, one committed learner (the object every held arm and every
+   outside reader already holds) and, while a trial is open, one trial learner (a copy of it).
+2. Admit and teaching go to the trial learner only. The arm teaches through the fork, not through its
+   own `learner` attribute; its schedule and its counters stay one (epochs taught in a refused trial stay
+   spent, as today).
+3. Held reads from anyone else read the committed learner BY CONSTRUCTION: it is the object they hold,
+   and a trial cannot have touched it. `read_held` and the trial-open flag go away.
+4. The commit's own read is the one read of the trial learner: every held problem item by item, zero
+   lost against the pose's baseline, plus guard 2. Pass = the trial learner's state is put into the
+   committed learner in place (one assignment pass; callers keep their object) and the `taught_commit`
+   row is written. Refused = the trial learner is dropped, the trial row and retire rows are written;
+   NOTHING is restored, because nothing committed was written.
+5. So the "restore failed" VOID case cannot occur on this path. VOID stays for guard 2 and for a learner
+   that cannot be copied (refused at the pose, before any birth row, instead of at the first loss).
+6. Crash inside a trial: the committed learner in memory is untouched; the ledger side is section 25's
+   `_finish_trials`, unchanged.
+
+**What the fork copies (the owed scale row).** Read from the code, a taught trial can write: the frozen
+row of each label neuron that takes a deposit (and that neuron's trace fields), the stack's state for
+those neurons (short-term, homeostatic, consolidation cascade and reference weights), and the output
+synapses of every active unit that crosses on a taught text (old units too: outputs are not frozen at a
+solve yet; the port default will freeze them). On the arm path that is nearly the whole learned state
+(nine label neurons), so the first build copies the whole learner, as today. The interface is written so
+the body can change without its callers: `fork.committed`, `fork.trial`, `fork.commit()`,
+`fork.discard()`. The scale form is copy-on-first-write per row ("label row + its stack state" and "unit
+output row"), which needs the port's row identities; it is owed WITH the port, not before it.
+
+**The assertion on the grower's side.** Today the source wrapper (`silent_source`) refuses candidates;
+the grower trusts its caller. Proposed: the held problems are given to `pose_arm` as OBJECTS that carry
+both the read and the texts (`held={problem_id: held_arm}`; `held_reads` goes away), and the learner
+adapter answers `crosses(unit, text)`. The grower's own admission step then checks every unit of every
+batch against every held text BEFORE any birth row. The source wrapper stays where the draws are counted
+and the batch of nine is formed (pins and cap unchanged); the grower's check is the binding backstop: if
+it ever fires, the batch is refused whole, no birth row is written, search is paid, and the run ends
+with an error naming the unit, because a source that passed a firing unit is a bug, not a disposition.
+
+**On a Brain (read from the code, nothing run).** The posed path already stages: `PosedActor.admitted`
+and `retired` return a staged actor and the Brain applies it through `_g9_apply_source`; each actor owns
+its own learner. So on a Brain the trial copy should BE a staged actor (taught off the published one,
+published at commit), not a second mechanism. Whether teaching can run on a staged actor today is the
+posed_problem holder's to say; this note asks, it does not assume.
+
+**Questions for A and B.**
+1. Trial-on-a-copy as above, or keep in-place with an undo log of first-write pre-images (cheaper at
+   scale, but held reads during a trial must then read through the log)? Recommended: the copy now, the
+   row-wise form with the port.
+2. `held=` changes from read functions to held-arm objects (read + texts), which changes the confirmed
+   `pose_arm` call. Acceptable?
+3. With no restore, is "VOID only for guard 2 or an uncopyable learner" the right closing set?
+4. The grower-side check as a backstop over the counting source wrapper, or the whole draw loop moved
+   into the grower (the grower then owns the cap and the "source exhausted" ending)?
+5. A learner that cannot be copied is refused at the pose. Today the Brain adapter's case ("cannot
+   restore and lost nothing is committed as it is") is allowed on paper while the live path is refused.
+   Under this design that allowance is removed. Agreed?
+6. The baseline stays the pose's recorded one; the commit never raises it when a held problem reads
+   better. Keep (a later loss of a gained item is then not a loss), or ratchet the baseline up at each
+   commit (stricter never-forget, but one more row per commit)?
+
+## 33. The sequence runner holds the first problem by construction (section 25 point 3), built 2026-12-05
+
+`growth_campaign.sequence_outcome`: when the second arm carries the first arm's learner, the second run
+goes through `run_held_arm("C1", second_arm, ledger, [first_arm])`, so the retention commit, the early
+stop and the disposition rows are in force without the caller asking; a second arm on its own learner
+runs through `run_arm` as before. Red, with the runs stubbed. **Limit, stated:** the grown port holds one
+problem, so a second `ArmLearner` on a learner whose first problem solved WITH grown units is still
+refused at its construction. Amendment (h)'s carried check is therefore wired in the runner but stays
+BLOCKED on the multi-problem port ((h) lines 5 and 8); no carried reading exists. `run_arm` itself takes
+one arm and knows no chain; a caller that grows on a learner holding solved problems uses
+`run_held_arm`.
+
+## 34. The trial fork, AS BUILT on the arm path (section 32 as decided by A and B, 18:04Z to 18:08Z), 2026-12-05
+
+Section 32's design was merged and signed by reviewers A and B (eight points), and both accepted the
+codec form of "explicit state copy" with six conditions (relay 18:08Z). This section is what the code
+does. **Arm path only. NO PORT OR BRAIN USE on this whole-copy form (dated 2026-12-05).**
+
+**The fork** (`growth_campaign.TrialFork`, driven through `ArmLearner.trial_probe / trial_open /
+trial_fault / trial_commit / trial_discard`): `committed` is the learner every caller holds. `open`
+makes `trial`, a detached deep copy, checked equal to the committed learner under the learner's own
+codec (`_snapshot`: checkpoint tree plus the lake-derived cache) and on the uncoded attributes. Admit and
+teaching go to the trial only (the arm's `learner` and its reader are pointed at it while it is open).
+`commit` puts the trial's coded state into the committed learner in place through `_restore_snapshot`
+and checks the two then read equal; `discard` drops the copy. There is no restore anywhere.
+
+**What a trial may write** is exactly what the codec and its cache carry. `TrialFork.fault()` names any
+other write, on either side: the committed learner's coded digest changed; the committed learner's
+uncoded attributes changed; the trial's uncoded attributes changed; the trial gained a sink.
+- The uncoded attributes are a CLOSED list, `growth_campaign.FORK_FIXED` (`unit_roles`,
+  `_effect_depth`, `_hydrated`, `_hydration_count`, `_hydration_refusals`): the codec's own left-out set
+  minus the two sinks and the three cache members the snapshot carries. The codec carries every
+  attribute it does not name as left out, so a new plain attribute is coded; a learner with a left-out
+  attribute that is not on the list, or with any attribute the codec cannot carry, is refused (B).
+- They are compared at open (the probe) and at the commit's check, on both sides (A).
+- A learner with any sink set is refused: teaching on a copy would bypass it.
+- **Random stream (B):** the learner's stream is in the codec. A commit carries the trial's stream
+  position into the committed learner; a discard leaves the committed one where it was. The arm's
+  teaching schedule and its counters are the arm's, not the learner's: epochs taught in a discarded
+  trial stay spent, as before.
+
+**Order at a commit** (`Grower._guard_retention`): (1) the fork's own check, BEFORE the commit row and
+before any write to the committed learner (B: a difference is a refused commit with nothing changed);
+(2) the item-by-item read of every held problem ON THE TRIAL against the pose's baseline; (3) the
+`taught_commit` row; (4) the state goes in; the loop's save-on-solve and attempt row come only after.
+- Zero loss: commit. A held item lost: the copy is dropped, `taught_trial_refused` row, retire rows,
+  the problem stays open (amendment (i) counts it).
+- **VOID set** (`rolled_back: false`, the whole grower closes): guard 2 where the learner cannot put a
+  segment back; the committed learner changed during a trial ("taught trial fork"); the commit pass
+  failed after its row was written ("taught commit"). "Failed restore" is gone with the restore.
+- A trial that wrote outside the codec while the committed learner is untouched: the copy is dropped,
+  one `taught_trial_refused` row with reason "trial fork: ...", retire rows, and the run RAISES. Not
+  VOID, not counted toward amendment (i)'s two in a row. (My reading of A's "raises" with B's "refused
+  commit with nothing changed"; for the reviewers' read.)
+- A run that raises mid-trial drops the copy on its way out; the ledger side is the existing crash
+  rule at the next pose (`_finish_trials`).
+
+**Uncopyable learner (point 3):** `pose_arm(held=)` refuses, before any row, a learner without the
+trial methods or whose probe fails. The "cannot restore, lost nothing, committed as is" allowance is
+removed.
+
+**Held problems (point 4):** `grower.Held(read, texts)`: `read(state)` gives item by item which taught
+items that learner state reads right; `texts` are the texts every new unit must be silent on. No
+instrument class is named in the grower. `read_held`, the trial-open flag and the snapshot are deleted:
+anyone holding the committed learner reads the last committed state by construction.
+
+**Backstop (point 5):** inside the grower's admission wrapper, before the ticket and before any birth
+row, every unit of the batch is checked against every held text with the adapter's ONE test
+(`ArmLearner.crosses`); `silent_source` calls the same method. A fire writes one durable
+`taught_backstop` row (problem, unit id, held problem, text index) and refuses the admission. The
+source keeps the draws and the cap on the arm path. **Dated line: on a Brain the pose applies the
+counting wrapper itself (governed side); not built.**
+- **Cell C1, said plainly:** C1 is the plan's route control and its units are meant to cross. It names
+  its held problem with NO texts (`held_reads(..., silent=False)`), so the retention read binds and no
+  silent check runs. Every other held cell passes the texts. The pose row does not record which form was
+  used; the cell does. (For the reviewers: is a field on the pose row wanted?)
+
+**Baseline (point 6):** the pose's recorded baseline binds and is never raised by a commit. Each commit
+row carries `held_gained` (items wrong at the baseline, right now) and `held_gained_then_lost` (items
+that were gained at an earlier commit of this grower's memory and read wrong now), report only. **Dated
+line: a held problem's baseline rises only when that problem itself is taught or solved again and
+commits, by a dated row; not built.** The gained set lives in the grower's memory, so after a restart
+"gained then lost" starts empty (report only; said here).
+
+**Fixture switches (A+B 18:08Z):** the driver's `own_lines` and `silent_unread` put a subclass on the
+ONE learner object (same name and module as the base, so the codec names the base), never on the base
+class. The copy keeps the object's class, so the switch is on the trial as on the committed learner, and
+the runner's switch check (a class attribute) reads the same on both. `own_lines` keeps its one-turn
+scratch (which lines the taught stimulus used) in a table keyed by learner object, outside the learner.
+The driver's report-only "held items wrong at each epoch end" now reads the trial's state.
+
+**Reds** (tests/test_one_grower_retention.py, 39 tests): the committed digest and random stream are
+unchanged by a trial and after a discard; a commit carries state and stream; a trial then committed
+equals the same teaching in place; nothing mutable on the closed list is shared by reference; faults
+named on both sides; the closed list; sinks refused; uncopyable refused at the pose with no row; commit
+pass failed = VOID with its commit row present; committed-side write = VOID with no commit row;
+trial-side write = dropped and raised; backstop before any birth row, on a double and on the real arm
+with the wrapper counted calling the same method; gained and gained-then-lost on the commit row; a plain
+learner built after a switched one equals one built before; the switch on the trial copy.
+
+**Not built, owed before the port's first Brain use (dated 2026-12-05):**
+1. Atomic commit and a written crash rule for "commit row exists, state not saved" (point 2).
+2. The scale row (point 7): overlay or copy-on-first-write of touched rows, and an index by input line
+   for the grower-side check. The whole copy costs one learner copy per trial and two digests per commit.
+3. **The Brain form has a named gap (posed path owner's answer, relayed 18:11Z, from reading
+   posed_problem.py and brain.py at f4665c2b, nothing run): a staged posed actor CANNOT be taught as a
+   trial today.** Every op is append-first (the immortal event is written before the effect, and restart
+   replay rebuilds dropped state); staging exists only inside one event; rollback is one event's failure
+   path and closes the all-learning latch after an admitted append; admission needs real immortal birth
+   rows and spends a ticket, so a refused trial would leave births with no spend row and the reconcile
+   refuses that problem. Smallest change named by the owner: an off-journal trial entry that deep-copies
+   the committed actor, runs the effect on the copy with no append, and on commit writes the trial's
+   admit and teach events through the normal path and installs; it needs trial units that are not lake
+   births until commit, or an abandon row the reconcile accepts. A commit must go through events. Not
+   checked: whether a teach on a copy drives anything shared through the reservoir. PR 19 6.10's
+   sequence limits apply to a trial copy too. Point 8 of section 32 stands as a requirement; this is
+   what is missing for it.
+4. First Brain use of the fork is Luan's own yes.
+
+**Smoke only (seed 9950, 3 epochs, nothing tuned, nothing read from 9440-9455):** cells C1, F, a and T
+run end to end through the fork.
+
+## 35. Folds on the fork as built (A and B confirmed 32c2c732 against the signed text; relay 2026-12-05 18:22Z)
+
+Both read `TrialFork` and the grower's commit path; tests, driver change and section 34 were not read;
+nothing was run by them. Four folds, built:
+1. **A trial that wrote outside the codec, committed learner untouched: right as built** (copy dropped,
+   trial row and retire rows, raise; not VOID; not counted toward the two-refusals stop). It is a BUILD
+   FAULT: on the fresh block that run is a crashed row, the cell unread for that seed, missing and never
+   replaced (plan 8a (h)).
+2. **The switch-off of the silent check is by name and recorded.** `Held(read, texts,
+   assert_silent=True)`; with the assertion on, an empty text list is refused at the pose (an empty list
+   never switches the backstop off). `assert_silent=False` is the named switch-off; the runner passes it
+   for C1 only (`held_reads(silent=False)`). The pose row carries `held_assert` {held problem: in force},
+   a `taught_held_added` row carries it for the problems it adds, and a re-pose that names a held problem
+   with the other value is refused. **Dated line (2026-12-05): on a Brain a held pose without the
+   assertion is refused; the switch-off is for an instrument's control cell only. Not built (no Brain
+   form exists).**
+3. **Gained items are rebuilt at the pose** from this problem's commit rows (`held_gained` and
+   `held_gained_then_lost`), so "gained then lost" no longer starts empty after a restart. Report only.
+4. **A run that raised mid-trial (A, low):** the copy is dropped and the grower refuses any further run
+   of that problem until it is posed again on a grower opened over the ledger; that pose finishes the
+   trial's rows (`_finish_trials`: one trial row, retire rows). The cleanup itself writes no row (the
+   ledger may be what raised).
+
+Reds added (41 tests in the file). The Brain gap of section 34 item 3 stays a named blocker before any
+Brain use.
+
+**Section 35, addendum (A and B both confirmed 6dcb8a8a; B's findings, relay 18:28Z, built):** the driver
+now writes the crashed row itself per (seed, cell) and carries on, so a relaunch cannot re-run it (red,
+runs stubbed); plan 8a (h) names cell T beside C1 (T runs C1's path, silent check off); the mid-trial
+fault flag is set before the copy is dropped; the re-pose refusal names every changed held problem.
+
+## 36. Readout widening law R1 and R4, the growth loop's side, built on test doubles (2026-12-05)
+
+Source: Phase B's handoff note (docs/handoff/phase-b/R1-R3-R4-HANDOFF-1205.md on
+claude/project-thread-mk8trc at c214b1dc) and the posed path owner's proposed signatures (relay 18:24Z).
+The posed side (the ops, their validation, effect and replay, `PosedActor.read_held`, the line map) is the
+steps 6-8 thread's and does not exist on this base. Nothing here was run against a Brain.
+
+- **R1, the solve.** `GrowthLoop._attempt` tells the learner's adapter (`on_solved()`, optional) after the
+  ledger's SOLVED row and the save row are durable and before the sink. `GrowthLoop.run` on a problem the
+  ledger already reads SOLVED tells it again and teaches nothing (a crash between the ledger row and the
+  posed event; the event is idempotent on the posed side: equal map = no-op, different map refuses).
+  `CanonicalGrowthAdapter.on_solved` calls `growth_loop.emit_solved(owner, pid)`, which appends ONE posed
+  event `{"op": "solved", "problem_id"}` through the owner's common writer. It carries no line map: the
+  actor stamps its own map, t_post and rank-rule version when it applies the event.
+- **The emit is OFF until the posed side declares the op.** `emit_solved` reads
+  `posed_problem.LINE_SET_OPS` and emits only when "solved" is in it; on this base the name does not
+  exist, so nothing is emitted (the op would be refused by the posed source's validation). The steps 6-8
+  thread declares `LINE_SET_OPS = ("solved", "reopen")` in the commit that builds the ops; the red here
+  covers both states. The arm path (`ArmLearner`) has no `on_solved` and emits nothing.
+- **Reopen: NOT built, and my earlier answer is corrected.** The loop has no route that teaches a SOLVED
+  taught problem again: `run` returns at once on a closed problem, and `Ledger.new_teaching` (which has no
+  taught caller in src) leaves a SOLVED state SOLVED and closed. So nothing in the loop can emit "reopen"
+  today; the posed side's refusal of a teach on a solved actor is the whole rule. A reopen route would be
+  a new loop feature with its own design (budget, k_max, the held read at the reopen).
+- **R4, the held read.** `growth_loop.held_items(owner, problem, seed, *, pool=None)` returns one bool per
+  taught episode of the problem's first teach epoch, in teach order (answer == the probe's taught label),
+  through `PosedActor.read_held(turns, pool=pool)`; `pool=None` is the live reservoir, forked by the
+  actor. `CanonicalGrowthAdapter.held_items(*, pool=None)` is the same for the adapter's own problem. A
+  module-level function, because a leave reads every solved problem, frozen learners included, and those
+  have no bound adapter. Arm-path learners read text lines, not the pool, and are not part of this read.
+- **R3, the owner mask: NOT built.** The line map is stamped by the actor at the solve, and the posed
+  side refuses a map holding a unit whose owner is the reader's own problem. What the adapter's
+  projection (the feed columns and return rows it appends at an admit) must mask is not stated precisely
+  enough to build without guessing; asked.
+
+Reds: tests/test_growth_loop.py (three, on doubles). Gates run: dormancy, method dormancy.
+
+## 37. Admitted-unit counts beside every contrast (g3-growth-loop.md addendum (g) r2, A's fold), built 2026-12-05
+
+Disclosure only; no score, penalty or statistic reads it. Every arm outcome (`run_arm`, `run_held_arm`,
+`presized_outcome`) now carries `admitted`: the units in the arm's segment at its terminal turn, solved
+or not (INCUMBENT 0; a presized arm, which is constructed and never admitted, the units its last network
+carried). `primary` reports, per contrast, each arm's per-seed counts and `comparator_admitted_more`
+(the comparison arm's total against TARGETED's; None where an outcome carries no count), so a MET over a
+comparator that admitted more units is worded "better than that arm". Red: the verdict, both contrasts'
+statistics and the solve rates are identical with and without the counts. On the retention cells a
+refused trial's units are retired, so `admitted` there is the units kept; born and retired counts are on
+the driver's row.
+
+**Sections 36 and 37, folds (A and B confirmed 4d7dde13, 6832ade5 and cfdacca4; relay 18:37Z), built:**
+`presized_outcome` refuses a budget below one batch by name (an empty size grid has no count);
+`emit_solved` emits only while the actor's reader holds no line map (a SOLVED problem run again adds no
+second row; the posed half is the steps 6-8 thread's); the switched-off emit and `held_items` carry a
+dated P3 row beside the code (owner of the wire: steps 6-8; dated 2026-12-05, expires 2026-12-31); the
+retention driver runs one smoke run outside the block (9950, cell a, 3 epochs) before any block seed
+and stops if it raises (plan 8a (i)).

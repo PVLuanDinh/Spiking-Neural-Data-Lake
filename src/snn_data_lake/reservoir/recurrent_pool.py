@@ -57,6 +57,7 @@ that contract.
 #   gate's refusal type; nothing here steps a network
 
 import copy
+import hashlib
 import itertools
 import json
 import os
@@ -70,6 +71,17 @@ import numpy as np
 from snn_data_lake.growth.growable import grow_rows, grow_vector
 from snn_data_lake.reservoir.kernel_state import KernelState
 from snn_data_lake.reservoir.kernel_tick import KernelTick, Synapses
+
+#: gradient_claim_gate declarations (module scope, literal, never imported). The census enumerates
+#: `_adapter` on the "adapt" learn verb in its NAME; it updates no weight and computes no gradient.
+GRADIENT_CLAIM = {
+    "KernelLsmPool._adapter": (
+        "NOT_A_RULE",
+        "D11 recording-flag relay: turns one tick's fired indices into the pool's boolean spike "
+        "mask, sets the pool's current mask _s, and calls the pool-level (pool, activity) "
+        "observer. Reads spikes, writes no weight, no trace and no learning state.",
+    ),
+}
 
 N = 256
 N_IN = 64
@@ -321,6 +333,24 @@ def _lsm_draw(seed, n, k, w):
 JOIN_TAG = "g3-join"
 
 
+#: T117a r3 (docs/handoff/JOIN-CALLER-DESIGN-1205.md, DECIDED): a join row journals the prior source of
+#: every entry it re-points and a unit digest; a row without this schema is a v1 row (no leave possible)
+JOIN_SCHEMA = "join.v2"
+LEAVE_SCHEMA = "leave.v1"
+
+
+def unit_crc(sign, encoder_row, model=None):
+    """crc32 of a joined unit's own fields (its Dale sign, encoder row and, when not LIF, its model
+    name), which apply_join's params fingerprint does not cover (PR 34 review point 2). The "model"
+    key is reserved for Phase B (PR 33); absent and "lif" are one meaning, so one encoding, and a row
+    without it hashes as before."""
+    row = None if encoder_row is None else [float(x) for x in encoder_row]
+    body = {"sign": int(sign), "encoder_row": row}
+    if model not in (None, "lif"):
+        body["model"] = str(model)
+    return crc_json(body)
+
+
 def join_stream(join_seed, n):
     """The declared join seed stream of the join that makes unit n: random.Random over the string
     "g3-join|<join_seed>|<n>" (a str seed is hashed by sha512, the same on every run and platform),
@@ -471,10 +501,9 @@ class _Pool:
         return total / self.t_in
 
     def _tick(self, u):
-        activity = self.step(u)
-        if self.observer is not None:
-            self.observer(self, activity)
-        return activity
+        # D11: the observer call that stood here is RETIRED (P2 merge); KernelTick.tick reads the one
+        # recording flag on KernelState and KernelLsmPool._adapter keeps the (pool, activity) contract.
+        return self.step(u)
 
     def _at_boundary(self):
         self.boundary = self.params_fingerprint()
@@ -551,6 +580,17 @@ def _lineage_host(frac_bits, p_parts):
     return int(frac_bits), int(p_parts)
 
 
+#: structure kinds that change the pool but that `KernelLsmPool.replay_structure` does not apply yet:
+#: REFUSED by name, never passed over (reviewer C on PR 38). The encoder swap row is designed on
+#: PR 14's stack (encoder-swap note r2); remove its name here when its replay is built.
+UNBUILT_STRUCTURE_ROWS = ("reservoir_encoder_swap", "reservoir_encoder_swap_commit")
+#: The row kinds a v4 record's structure_watermark counts, declared once (reviewers C and D,
+#: 2026-12-05 10:32Z): this pool's join, leave and COMMITTED encoder-swap rows (PR 41's commit row;
+#: a pending swap row and a block row do not change the pool), in journal order. Replay still
+#: refuses the swap kinds by name until their replay is built; a change to this tuple is a new schema.
+WATERMARK_ROW_KINDS = ("join", "leave", "reservoir_encoder_swap_commit")
+
+
 class KernelLsmPool(LsmPool):
     """g1 hosted on KernelTick: LsmPool's network (the same draws, realization seed and index; never
     a second candidate), its recurrent weights compiled once into fixed-point bundles at the
@@ -590,15 +630,40 @@ class KernelLsmPool(LsmPool):
         frac_bits=None,
         p_parts=None,
         threads=1,
+        neuron_models=None,
+        recording_seed=None,
         **kwargs,
     ):
+        from snn_data_lake.growth.neuron_zoo import PURE_LIF
+
+        #: D4 Phase B (A22.3-A22.6): the neuron-model spec, and each unit's write-once model id
+        #: (born units by the spec's one assignment function at the first build, joined units from
+        #: their join row), held on the pool like the signs because reset and join rebuild the kernel
+        self._spec = PURE_LIF if neuron_models is None else neuron_models
+        self._model_ids = None
+        #: the per-unit self-weight vector beside the k slots (debate item 2): None unless the spec
+        #: names autapse; then one delay-1 self-edge per nonzero entry, keyed by the recording seed
+        self._self_w = None
+        self._recording_seed = recording_seed
         self.frac_bits, self.p_parts = _lineage_host(frac_bits, p_parts)
         self.threads = int(threads)
         self._syn = None  # compiled by the first reset_carriers, from self.pre and self.w
         self._kt = None
         self._s = None
         self._signs = None  # every born unit is unsigned; join() writes each joined unit's sign
+        self._observer = None  # the pool-level (pool, activity) callback; see the observer property
+        self._joined = {}  # pool index -> {(row, slot): prior source} of each v2 join applied
+        self._left = set()  # pool indices of joined units that left (masked; N never shrinks)
+        self.leave_digest_log = []  # leave rows whose dropped-charge digest differed on replay
         super().__init__(pre, w, config, form, w_in, **kwargs)
+        if self._spec.scales == "matched":  # A25.4: a fitted constant, fail closed elsewhere
+            from snn_data_lake.growth.neuron_zoo import MATCHED_CONFIG, MATCHED_UNITS
+
+            if self.config != MATCHED_CONFIG or self.n != MATCHED_UNITS:
+                raise ValueError(
+                    "REFUSED: the matched scales have a band check only for "
+                    f"{MATCHED_CONFIG} at {MATCHED_UNITS} units (D4 A25.4)"
+                )
 
     # -- the host's tables -------------------------------------------------------------------------
 
@@ -612,20 +677,87 @@ class KernelLsmPool(LsmPool):
         post = np.repeat(np.arange(units, dtype=np.int64), fan_in)
         return pre.ravel(), post, w.ravel(), np.full(units * fan_in, self.DELAY, np.int64)
 
-    def _compile(self, pre=None, w=None):
+    def _compile(self, pre=None, w=None, self_w=None):
+        """The table from the k-table edges, then (D4 Phase B, debate item 2) one delay-1 self-edge
+        per nonzero entry of the self-weight vector (`self_w` stages a join's)."""
         units = self.n if pre is None else len(pre)
         pre, post, weight, delay = self._edges(pre, w)
-        return Synapses(pre, post, weight, delay, units, self.p_parts, self.frac_bits)
+        self_w = self._self_w if self_w is None else self_w
+        if self_w is None:
+            return Synapses(pre, post, weight, delay, units, self.p_parts, self.frac_bits)
+        delays = self._spec.autapse_delays
+        columns = self_w.reshape(len(self_w), -1)  # (n,) -> (n, 1): column j is delays[j]
+        for j, d in enumerate(delays):
+            own = np.flatnonzero(columns[:, j]).astype(np.int64)
+            pre, post = np.concatenate([pre, own]), np.concatenate([post, own])
+            weight = np.concatenate([weight, columns[own, j]])
+            delay = np.concatenate([delay, np.full(len(own), d, np.int64)])
+        # the ring size is the spec's, never the edges' (a delay whose weights all round off keeps it)
+        return Synapses(
+            pre, post, weight, delay, units, self.p_parts, self.frac_bits, max_delay=max(delays)
+        )
+
+    def _assign_once(self):
+        """The born units' model ids and self-weights, by the spec's ONE assignment function, at
+        the first build only (write-once, like the signs)."""
+        if self._model_ids is not None:
+            return
+        from snn_data_lake.growth.neuron_zoo import assign_models
+
+        if self._spec.rule != "pure" and self.w_in is None:
+            raise ValueError("REFUSED: a mixed spec ranks units by their encoder rows; none")
+        self._model_ids, self._self_w = assign_models(
+            self._spec,
+            np.zeros((self.n, 1)) if self.w_in is None else self.w_in,
+            self._recording_seed,
+        )
+
+    def params(self):
+        """LsmPool's parameters, and the self-weight vector when the spec names autapse (it is in
+        every params fingerprint, so a restore check covers it; absent, the dict is K's)."""
+        params = super().params()
+        if self._self_w is None:
+            return params
+        # the ring size enters only when the spec names autapse (a pool with none keeps K's dict)
+        ring = np.array([max(self._spec.autapse_delays)], dtype=np.int64)
+        return dict(params, self_w=self._self_w, max_delay=ring)
+
+    def _at_boundary(self):
+        super()._at_boundary()
+        if self.lesion_record is not None and self._self_w is not None:
+            # the lesion zeroes the k table only: "no recurrence between units; self-edges kept"
+            self.lesion_record["self_edges_kept"] = int(np.count_nonzero(self._self_w))
 
     def _quantize_drive(self, drive_vector):
         """The external drive in the host's fixed point: the same rint convention as the weights."""
         return np.rint(drive_vector * 2**self.frac_bits).astype(np.int64)
 
     def _start(self):
-        state = KernelState([("pool", self.n)])
+        # D11 (PREREG A3 B2): the recording flag rides every rebuilt state, like the signs below. A
+        # pool-level callback re-binds the adapter; a state-level recorder is carried unchanged (reset,
+        # join); a state-level recorder that overwrote the pool's adapter is REFUSED, never dropped.
+        kt = getattr(self, "_kt", None)  # absent on a __deepcopy__ dup until this builds it
+        old = None if kt is None else kt.state.observer
+        if self._observer is not None:
+            if old is not None and old != self._adapter:
+                raise ValueError("REFUSED: a state-level recorder overwrote the pool observer")
+            carry = self._adapter
+        else:
+            carry = None if old == self._adapter else old
+        registry = self._spec.registry(self.lam)
+        self._assign_once()
+        extra = []
+        if len(registry) > 1:
+            extra.append(("model", "|u1"))
+        for model in registry:
+            extra.extend(f for f in model.fields if f not in extra)
+        state = KernelState([("pool", self.n)], extra_fields=extra)
         state.arrays["thr"][:] = self.THR
         if self._signs is not None:  # the network's write-once signs, never a carrier a reset wipes
             state.arrays["sign"][:] = self._signs
+        if len(registry) > 1:  # the write-once model ids, likewise
+            state.arrays["model"][:] = self._model_ids
+        state.observer = carry
         self._kt = KernelTick(
             state,
             self._syn,
@@ -633,6 +765,7 @@ class KernelLsmPool(LsmPool):
             v_reset=self.V_RESET,
             refrac_ticks=self.REFRAC_TICKS,
             threads=self.threads,
+            models=registry,
         )
         self._s = np.zeros(self.n, dtype=bool)
 
@@ -647,8 +780,18 @@ class KernelLsmPool(LsmPool):
         posts = np.concatenate([syn.bundles[key][0] for key in keys])
         pres = np.concatenate([np.full(len(syn.bundles[key][0]), key[0], np.int64) for key in keys])
         qs = np.concatenate([syn.bundles[key][1] for key in keys])
-        order = np.lexsort((qs, pres, posts))
-        return {"edge_post": posts[order], "edge_pre": pres[order], "edge_q": qs[order]}
+        if all(key[2] == self.DELAY for key in keys):  # every delay 1: today's triples, unchanged
+            order = np.lexsort((qs, pres, posts))
+            return {"edge_post": posts[order], "edge_pre": pres[order], "edge_q": qs[order]}
+        # autapse delays 2-3: the delay is part of each edge (a staged table that moves one differs)
+        ds = np.concatenate([np.full(len(syn.bundles[key][0]), key[2], np.int64) for key in keys])
+        order = np.lexsort((ds, qs, pres, posts))
+        return {
+            "edge_post": posts[order],
+            "edge_pre": pres[order],
+            "edge_q": qs[order],
+            "edge_delay": ds[order],
+        }
 
     # -- the carriers ------------------------------------------------------------------------------
 
@@ -679,13 +822,62 @@ class KernelLsmPool(LsmPool):
             self._kt._acc[part][:] = 0
             self._kt._acc[part][members] = value[members]
 
+    # -- the recording flag (D11): one install point per pool --------------------------------------
+    # distinct-from: substrate/home.py::set_append_observer -- the process-wide LAKE append observer;
+    #   this is a reservoir pool's view of the per-kernel recording flag on KernelState.
+    # distinct-from: faculties/task_set.py::step -- ticks a working-memory LIF pool; no recorder.
+    # distinct-from: engine/brain.py::_regions_for -- names the regions with live output this tick.
+    # distinct-from: instruments/carried_state_campaign.py::_pool_invariance,
+    #   instruments/carried_state_controls.py::_pool_control, instruments/carried_state_stages.py::
+    #   stage_causality -- pool REPLAY controls over recorded streams; none installs a tick hook.
+    #   All five sites read 2026-11-06.
+
+    @property
+    def observer(self):
+        """The pool-level (pool, activity) callback if set, else a state-level recorder installed on
+        the live KernelState, else None (so a carrier guard sees either kind). A pool-level callback
+        whose adapter was overwritten at state level is REFUSED, never returned dead (#8831 N1)."""
+        kt = getattr(self, "_kt", None)
+        if self._observer is not None:
+            if kt is not None and kt.state.observer != self._adapter:
+                raise ValueError(
+                    "REFUSED: a state-level write overwrote this pool's callback adapter"
+                )
+            return self._observer
+        return None if kt is None else kt.state.observer
+
+    @observer.setter
+    def observer(self, fn):
+        kt = getattr(self, "_kt", None)
+        current = None if kt is None else kt.state.observer
+        foreign = current is not None and current != self._adapter
+        if fn is not None and foreign:
+            raise ValueError(
+                "REFUSED: one install point per pool: a state-level recorder is present"
+            )
+        self._observer = fn
+        if kt is not None and not foreign:
+            kt.state.observer = self._adapter if fn is not None else None
+
+    def _adapter(self, kt, fired):
+        """The state-level hook a pool-level callback rides: this tick's mask as the pool's float64
+        activity, `s` set first so the callback sees THIS tick's spikes (step re-sets it identically)."""
+        s = np.zeros(self.n, dtype=bool)
+        s[fired] = True
+        self._s = s
+        self._observer(self, s.astype(np.float64))
+
     def reset_carriers(self):
+        self._assign_once()  # the self-weights enter the table the first compile builds
         if self._syn is None:
             self._syn = self._compile()
         self._start()
 
     def step(self, u):
         u = np.asarray(u, dtype=np.float64)
+        if self._left:  # a unit that left takes no external drive (percept_fed's feed included)
+            u = u.copy()
+            u[sorted(self._left)] = 0.0
         fired = self._kt.tick(self._quantize_drive(self.g * u))
         s = np.zeros(self.n, dtype=bool)
         s[fired] = True
@@ -756,15 +948,18 @@ class KernelLsmPool(LsmPool):
         retargeted = [[int(i), int(c)] for i, c in zip(*np.nonzero(matched), strict=True)]
         retargeted = [cell for cell in retargeted if rng.random() < chance]
         record = {
+            "schema": JOIN_SCHEMA,
             "n": n,
             "sign": sign,
             "seed": int(join_seed),
             "retargeted": retargeted,
+            "prior": [int(self.pre[i, c]) for i, c in retargeted],
             "pre_row": pre_row,
             "w_row": w_row,
             "encoder_row": None if encoder_row is None else [float(x) for x in encoder_row],
             "rows_without_sign": int(np.count_nonzero(~matched.any(axis=1))),
         }
+        record["unit_crc"] = unit_crc(sign, record["encoder_row"], record.get("model"))
         return record
 
     def apply_join(self, record, *, dry=False):
@@ -786,8 +981,14 @@ class KernelLsmPool(LsmPool):
             raise ValueError(f"REFUSED: the join row makes unit {record['n']}, this pool's is {n}")
         if self.lesion_record is not None:
             raise ValueError("REFUSED: a lesioned front_end pool takes no join")
-        if any(slot for ring in self._kt._rings for slot in ring):
+        if self._spec.scales == "matched":  # A25.10 (C+D): another size has no band check yet
+            raise ValueError(
+                "REFUSED: a matched-scales pool takes no join until that size is band-checked"
+            )
+        if self._self_w is None and any(slot for ring in self._kt._rings for slot in ring):
             raise ValueError("REFUSED: a delay ring holds an in-flight bundle at a join")
+        if self._self_w is not None:
+            self.in_flight()  # the checked precondition: only delayed self bundles are in flight
         pre_row = np.asarray(record["pre_row"], dtype=np.int64)
         w_row = np.asarray(record["w_row"], dtype=np.float64)
         if pre_row.shape != (k,) or w_row.shape != (k,) or not np.all(np.isfinite(w_row)):
@@ -802,6 +1003,15 @@ class KernelLsmPool(LsmPool):
             raise ValueError("REFUSED: a retargeted entry lies outside the pool's rows and slots")
         if np.any(np.sign(self.w[cells[:, 0], cells[:, 1]]) != sign):
             raise ValueError("REFUSED: a retargeted entry's weight is not the unit's sign (C17)")
+        v2 = record.get("schema") == JOIN_SCHEMA
+        if v2:
+            prior = [int(p) for p in record["prior"]]
+            if prior != [int(self.pre[i, c]) for i, c in cells]:
+                raise ValueError("REFUSED: the journaled prior sources are not the pool's")
+            if int(record["unit_crc"]) != unit_crc(
+                sign, record.get("encoder_row"), record.get("model")
+            ):
+                raise ValueError("REFUSED: the join row's unit digest breaks its sign/encoder row")
         row = record.get("encoder_row")
         if (row is None) != (self.w_in is None):
             raise ValueError("REFUSED: an encoder row joins a pool with an encoder, and only one")
@@ -809,19 +1019,43 @@ class KernelLsmPool(LsmPool):
             row = np.asarray(row, dtype=np.float64)
             if row.shape != (N_IN,) or not np.all(np.isfinite(row)):
                 raise ValueError(f"REFUSED: the encoder row is not {N_IN} finite values")
+        from snn_data_lake.growth.neuron_zoo import AUTAPSE, autapse_row
+
+        names = self._spec.names  # A22.5: the unit's model, absent = "lif", one of the spec's
+        model = record.get("model", "lif")
+        if model not in names:
+            raise ValueError(f"REFUSED: model {model!r} is not in this pool's registry {names}")
+        base = "lif" if model == AUTAPSE else model
+        model_ids = np.append(self._model_ids, np.uint8(self._spec.registry_names.index(base)))
+        self_w = None
+        if self._self_w is not None:  # the vector grows by unit N's entry; no other entry moves
+            delays = self._spec.autapse_delays
+            if model == AUTAPSE:
+                own = autapse_row(self._recording_seed, n, sign, delays)
+            else:
+                own = 0.0 if self._self_w.ndim == 1 else [0.0] * len(delays)
+            self_w = np.concatenate([self._self_w, np.array([own], dtype=np.float64)])
         pre = np.array(grow_rows(self.pre.tolist(), n + 1), dtype=np.int64)
         weights = np.array(grow_rows(self.w.tolist(), n + 1), dtype=np.float64)
         pre[n], weights[n] = pre_row, w_row
         pre[cells[:, 0], cells[:, 1]] = n
-        syn = self._compile(pre, weights)
-        staged = self.params_fingerprint(syn, {"pre": pre, "w": weights})  # LsmPool.params' keys
+        syn = self._compile(pre, weights, self_w)
+        staged_params = {"pre": pre, "w": weights}  # LsmPool.params' keys
+        if self_w is not None:
+            staged_params["self_w"] = self_w
+            staged_params["max_delay"] = np.array([max(self._spec.autapse_delays)], dtype=np.int64)
+        staged = self.params_fingerprint(syn, staged_params)
         expected = record.get("params")
         if expected is not None and int(expected) != staged:
             raise ValueError("REFUSED: the join makes other params than its journaled fingerprint")
+        self._check_in_flight_staged(syn)
         if dry:
             return staged
         old_kt, old_s = self._kt, self._s
         self.pre, self.w, self.n, self._signs = pre, weights, n + 1, signs
+        self._model_ids = model_ids
+        if self_w is not None:
+            self._self_w = self_w
         if row is not None:
             self.w_in = np.array(grow_rows(self.w_in.tolist(), n + 1), dtype=np.float64)
             self.w_in[n] = row
@@ -832,26 +1066,237 @@ class KernelLsmPool(LsmPool):
             fresh[:] = grow_vector(old.tolist(), n + 1, fill=fresh[n].item())
         for part in range(self.p_parts):
             self._kt._acc[part][:] = grow_vector(old_kt._acc[part].tolist(), n + 1)
+            # P5 narrowed: the in-flight self bundles come across (their keys and contents are
+            # unchanged under the staged table, checked above; partition = post % P is stable)
+            self._kt._rings[part] = [list(slot) for slot in old_kt._rings[part]]
         self._kt.tick_index = old_kt.tick_index
         self._s = np.array(grow_vector(old_s.tolist(), n + 1, fill=False), dtype=bool)
+        if v2:
+            self._joined[n] = {(int(i), int(c)): p for (i, c), p in zip(cells, prior, strict=True)}
         if self.boundary is not None:
             self.boundary = self.params_fingerprint()
         return dict(record, n=n, sign=sign, boundary=self.boundary, params=staged)
+
+    def _check_in_flight_staged(self, syn):
+        """AUTAPSE-DELAYS P5 narrowed (C+D Decided (c)): every in-flight bundle key must resolve to
+        the same (posts, weights) under the staged table `syn` as under the live one, with the same
+        ring size, so no surviving unit's charge is re-pointed or lost by a rebuild. REFUSED by
+        name otherwise."""
+        live = self._kt.syn
+        keys = {key for ring in self._kt._rings for slot in ring for key in slot}
+        if keys and syn.max_delay != live.max_delay:
+            raise ValueError("REFUSED: the staged table's ring size differs with charge in flight")
+        for key in sorted(keys):
+            new = syn.bundles.get(key)
+            old = live.bundles[key]
+            if new is None or not (
+                np.array_equal(new[0], old[0]) and np.array_equal(new[1], old[1])
+            ):
+                raise ValueError(
+                    f"REFUSED: in-flight bundle {key} resolves differently when staged"
+                )
+
+    # -- a joined unit leaves (T117a r3 point 2): a reversible mask, N never shrinks ----------------
+
+    def plan_leave(self, unit):
+        """The leave row for joined unit `unit`, never applied: every entry its join re-pointed that
+        still points at it goes back to its prior source, following the chain past units that left
+        (a later join that took the entry restores it at its own leave). REFUSED: a unit that is not
+        a v2-joined unit of this pool, or one that already left."""
+        if unit not in self._joined or unit in self._left:
+            raise ValueError(f"REFUSED: unit {unit} is not a joined unit that can leave")
+        restored = []
+        for (i, c), target in sorted(self._joined[unit].items()):
+            if int(self.pre[i, c]) != unit:
+                continue  # a later join holds the entry; its own leave restores it
+            # past units that left, as far as each took the entry by its own join; a left unit
+            # that holds the entry another way (drawn in a later unit's own row) ends the walk
+            while target in self._left and (i, c) in self._joined[target]:
+                target = self._joined[target][(i, c)]
+            restored.append([i, c, int(target)])
+        plan = {"schema": LEAVE_SCHEMA, "n": self.n, "unit": int(unit), "restored": restored}
+        if self._self_w is not None:  # autapse pools only: a pool without keeps PR 31's row shape
+            plan.update(self._leave_self_charge(unit))
+        return plan
+
+    def _leave_self_charge(self, unit):
+        """AUTAPSE-DELAYS Decided (b): what a leave of `unit` drops and zeroes. The unit's own
+        in-flight self bundles (they target the unit alone, so no survivor loses charge) as a count
+        and a digest over their canonical bytes, and the self-weights it zeroes (from the keyed
+        stream at join)."""
+        flight = self.in_flight()
+        mine = [] if flight is None else [r for r in flight.tolist() if r[1] == unit]
+        raw = np.asarray(sorted(mine), dtype="<i8").reshape(-1, 3).tobytes()
+        return {
+            "dropped": {
+                "count": len(mine),
+                "digest": hashlib.sha256(raw).hexdigest()[:16],
+                "form": "int64 little-endian [offset, pre, delay] rows, sorted",
+            },
+            "self_w_zeroed": [float(v) for v in np.atleast_1d(self._self_w[unit])],
+        }
+
+    def apply_leave(self, record, *, dry=False):
+        """Apply one leave row (the live leave and a restart's rebuild): the restored entries take
+        their prior sources back (weights kept), the unit's own row and encoder row are zeroed, and
+        its membrane, fired bit and in-flight charge go to rest, and `step` masks its external drive,
+        so it never fires again. "Reversible" means recoverable from the ledger (the join row keeps
+        the unit's row and encoder row); no path reverses a leave yet. The table
+        is recompiled and the boundary re-anchored. REFUSED, before any write: a row for another N,
+        a bundle in flight, a row that is not the plan this pool's history makes, or journaled
+        `params` that are not the staged ones. `dry` returns the staged params fingerprint."""
+        if int(record["n"]) != self.n:
+            raise ValueError(
+                f"REFUSED: the leave row is for N = {record['n']}, this pool has {self.n}"
+            )
+        unit = int(record["unit"])
+        if self._self_w is None and any(slot for ring in self._kt._rings for slot in ring):
+            raise ValueError("REFUSED: a delay ring holds an in-flight bundle at a leave")
+        plan = self.plan_leave(unit)  # on an autapse pool, in_flight()'s precondition is checked
+        if [list(map(int, cell)) for cell in record["restored"]] != plan["restored"]:
+            raise ValueError("REFUSED: the leave row is not the plan the pool's joins make")
+        if self._self_w is not None:  # required on an autapse pool (no such row predates it)
+            if "self_w_zeroed" not in record:
+                raise ValueError("REFUSED: a leave row on an autapse pool without self_w_zeroed")
+            if record["self_w_zeroed"] != plan["self_w_zeroed"]:
+                raise ValueError("REFUSED: the leave row's zeroed self-weights are not the pool's")
+        pre, weights = self.pre.copy(), self.w.copy()
+        for i, c, target in plan["restored"]:
+            pre[i, c] = target
+        weights[unit] = 0.0
+        staged_params = {"pre": pre, "w": weights}
+        self_w = None
+        if self._self_w is not None:
+            self_w = self._self_w.copy()
+            self_w[unit] = 0.0
+            ring = np.array([max(self._spec.autapse_delays)], dtype=np.int64)
+            staged_params.update(self_w=self_w, max_delay=ring)
+        syn = self._compile(pre, weights, self_w)
+        staged = self.params_fingerprint(syn, staged_params)
+        expected = record.get("params")
+        if expected is not None and int(expected) != staged:
+            raise ValueError("REFUSED: the leave makes other params than its journaled fingerprint")
+        if dry:
+            return staged
+        self.pre, self.w, self._syn = pre, weights, syn
+        self._kt.syn = syn
+        if self_w is not None:
+            self._self_w = self_w
+            for part_rings in self._kt._rings:  # drop the unit's own in-flight self-charge
+                for slot in part_rings:
+                    slot[:] = [key for key in slot if key[0] != unit]
+            recorded = record.get("dropped")
+            if recorded is not None and recorded != plan["dropped"]:
+                # a replay from an older record may differ: logged, never refused (Decided (b))
+                self.leave_digest_log.append(
+                    {"unit": unit, "recorded": recorded, "replayed": plan["dropped"]}
+                )
+        if self.w_in is not None:
+            self.w_in[unit] = 0.0
+        self._kt.state.arrays["v"][unit] = 0.0
+        for part in range(self.p_parts):
+            self._kt._acc[part][unit] = 0
+        self._s[unit] = False
+        self._left.add(unit)
+        if self.boundary is not None:
+            self.boundary = self.params_fingerprint()
+        return dict(plan, boundary=self.boundary, params=staged)
+
+    def replay_structure(self, rows, *, pool_tag, until_n=None, until_rows=None):
+        """A restart's pool half of the join seam (P4b): every journaled "join" and "leave" row of
+        `pool_tag` in `rows` (lake order) applied through apply_join / apply_leave, the paths the
+        live join and leave apply by. Rows of other kinds and of other pools are passed over. REFUSED
+        by name, never skipped: a structure kind not built yet (UNBUILT_STRUCTURE_ROWS), a join or
+        leave row with no pool tag, or with no journaled params
+        (unverifiable). With `until_n` (a record without a structure watermark, read by its size):
+        replay stops once the pool has `until_n` units and the join rows after that point are
+        returned unapplied; a leave row of this pool is then REFUSED, because a leave does not
+        change N and the record's size cannot say whether it was flushed before or after it (the
+        v3 structure_watermark answers that). With `until_rows` (a v4 record's structure_watermark:
+        the count of this pool's join and leave rows applied when the record was flushed): the first
+        `until_rows` of this pool's join and leave rows are applied and the later ones (leaves
+        included) returned unapplied; a watermark past the journal's rows is REFUSED. Without
+        either, returns []. Dated 2026-12-05:
+        growth/feed_readout.rebuild_joined_pool loops the same rows for the pool and its feed; at
+        T117a its pool half is removed in favour of this method."""
+        if until_n is not None and until_rows is not None:
+            raise ValueError("REFUSED: one of until_n or until_rows, not both")
+        rest, applied = [], 0
+        for row in rows:
+            kind = row.get("kind")
+            if kind in UNBUILT_STRUCTURE_ROWS:
+                raise ValueError(
+                    f"REFUSED: a {kind!r} row changes the pool and no replay applies it"
+                )
+            if kind not in ("join", "leave"):
+                continue
+            if row.get("pool") is None:
+                raise ValueError(
+                    f"REFUSED: a {kind!r} row with no pool tag (unit {row.get('unit_id')})"
+                )
+            if row["pool"] != pool_tag:
+                continue
+            if until_n is not None and kind == "leave":
+                raise ValueError(
+                    "REFUSED: a 'leave' row needs the record's structure watermark; the record's "
+                    "size cannot place it"
+                )
+            if (until_n is not None and self.n >= until_n) or (
+                until_rows is not None and applied >= until_rows
+            ):
+                rest.append(row)
+                continue
+            if row.get("params") is None:
+                raise ValueError(f"REFUSED: {kind} row for unit {row.get('unit_id')} has no params")
+            (self.apply_join if kind == "join" else self.apply_leave)(row)
+            applied += 1
+        if until_rows is not None and applied < until_rows:
+            raise ValueError(
+                f"REFUSED: the record's structure watermark {until_rows} is past the journal's "
+                f"{applied} structure rows for pool {pool_tag!r}"
+            )
+        return rest
 
     def fingerprint(self):
         """crc32 of the complete continuation state, independent of P: the percept count and the
         tick index, the carriers (v float32, the last fired mask, the summed accumulators), EVERY
         array of the host's KernelState (v, thr, refrac, last_spike, sign: the refractory counter
         and the adaptive threshold are state the carriers do not name, and a host that differs only
-        in them continues differently), the parameters and the live edges. Every delay is 1, so every
-        ring slot is drained within its tick; a fingerprint taken with a bundle in flight is
-        refused."""
-        if any(slot for ring in self._kt._rings for slot in ring):
-            raise ValueError("REFUSED: a delay ring holds an in-flight bundle at a fingerprint")
+        in them continues differently), the parameters and the live edges. A k-table delay is 1, so
+        its bundles drain within their tick; an autapse self bundle of delay 2-3 may be in flight,
+        and then (only then) the in-flight triples fold in (AUTAPSE-DELAYS-23 P3, C+D decided)."""
+        if self._kt.running:
+            raise ValueError("REFUSED: a tick is running at a fingerprint")
+        if self._kt.faulted:
+            raise ValueError("REFUSED: a tick raised part way; the state is torn")
         crc = zlib.crc32(f"count|{self.count}|tick|{self._kt.tick_index}".encode("ascii"))
         crc = _crc_arrays(self.carriers(), crc)
         crc = _crc_arrays(self._kt.state.arrays, crc)
-        return _crc_arrays(self._live_edges(), _crc_arrays(self.params(), crc))
+        crc = _crc_arrays(self._live_edges(), _crc_arrays(self.params(), crc))
+        flight = self.in_flight()
+        return crc if flight is None else _crc_arrays({"in_flight": flight}, crc)
+
+    def in_flight(self):
+        """The bundles in the delay rings as sorted unique (offset, pre, delay) rows, int64, offset =
+        ticks until delivery; None when the rings are empty. Independent of P: de-duplicated over
+        partitions (which units fired and the table's delays fix the set). CHECKED precondition: every
+        in-flight bundle is an autapse self bundle (posts = [pre]) of delay >= 2, so its contents are
+        in the live edges; anything else (a delayed non-self edge) is REFUSED."""
+        kt = self._kt
+        slots = kt.syn.max_delay + 1
+        rows = set()
+        for ring in kt._rings:
+            for index, slot in enumerate(ring):
+                for key in slot:
+                    posts = kt.syn.bundles[key][0]
+                    if key[2] < 2 or len(posts) != 1 or int(posts[0]) != key[0]:
+                        raise ValueError(
+                            f"REFUSED: in-flight bundle {key} is not a delayed self edge"
+                        )
+                    rows.add(((index - kt.tick_index) % slots, key[0], key[2]))
+        if not rows:
+            return None
+        return np.array(sorted(rows), dtype=np.int64)
 
     @classmethod
     def policy_of(cls, frac_bits, p_parts, lam):
@@ -885,8 +1330,15 @@ class KernelLsmPool(LsmPool):
     def host_policy(self):
         """Instance policy dict.
 
-        What a replay's binding records of this host: policy_of at its own options and leak."""
-        return self.policy_of(self.frac_bits, self.p_parts, self.lam)
+        What a replay's binding records of this host: policy_of at its own options and leak. D4
+        Phase B (R-b7): a pool on any spec but pure LIF also names it (names, behaviour fingerprints,
+        rule, seed), so it never equals the lineage's policy; the pure-LIF default's dict is K's."""
+        from snn_data_lake.growth.neuron_zoo import PURE_LIF
+
+        policy = self.policy_of(self.frac_bits, self.p_parts, self.lam)
+        if self._spec != PURE_LIF:
+            policy["models"] = self._spec.record(self.lam)
+        return policy
 
     def __deepcopy__(self, memo):
         """copy.deepcopy fails on a KernelState and on a KernelTick (each holds the numpy module as an
@@ -897,6 +1349,11 @@ class KernelLsmPool(LsmPool):
         serialization of a kernel's runtime."""
         from snn_data_lake.gates.replay_gate import capture, restore
 
+        held = self._kt.state.observer
+        if held is not None and held != self._adapter:  # D11 A3 B2: never share or drop a recorder
+            raise ValueError(
+                "REFUSED: deepcopy of a pool with a state-level recorder; remove it or record each copy"
+            )
         dup = self.__class__.__new__(self.__class__)
         memo[id(self)] = dup
         host = ("_kt", "_syn", "_s")
@@ -938,6 +1395,8 @@ def make_pool(
     encoder = w_in(recording_seed)
     kwargs = {"window": window, "s_settle": s_settle}
     _, pre, weights = _lsm_draw(seed, N, config["k"], config["w"])
+    if host_options.get("neuron_models") is not None:  # an autapse spec keys its self-weights by it
+        host_options.setdefault("recording_seed", recording_seed)
     return POOLS[candidate](pre, weights, config, form, encoder, **kwargs, **host_options)
 
 
@@ -1181,6 +1640,10 @@ class _FloatTwin(KernelLsmPool):
         self.v = np.where(fired, np.float32(self.V_RESET), v)
         self._s = fired
         self._kt.tick_index += 1
+        # D11: this twin re-implements the tick, so it reads the one recording flag too
+        obs = self._kt.state.observer
+        if obs is not None:
+            obs(self._kt, np.flatnonzero(fired))
         return fired.astype(np.float64)
 
 

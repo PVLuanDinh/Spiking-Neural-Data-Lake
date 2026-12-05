@@ -1,0 +1,84 @@
+# Multi-problem posed port: BUILD RECORD (PR 23)
+
+Design: `specs/022-unified-brain-arc/evidence/multi-problem-port-design-1205.md` on PR 30, as confirmed by
+reviewers A and B at b86631ef (relay 2026-12-05). One builder: this thread, on PR 23. No second port (P2).
+Any departure from the design is a dated amendment to it. First use on a Brain and lifting the live-home
+taught refusal are Luan's own yes. Nothing here runs on, reads or writes the live home.
+
+STATUS (2026-12-05, commit clock ~20:20Z): step 0 only (census and checks, below). The code steps wait
+for (a) the PR 48 merge into PR 23 and (b) leave to edit `readout/posed_problem.py` and the `_g9_context`
+sites of `engine/brain.py`. The steps 6-8 thread gave written leave for both; the tool layer here
+refused those edits without the owner's own approval, so a decision card is with Luan.
+
+## Step 0a. Census of `t_post_g` values in use (design r2 item 4: "the build's first step")
+
+Read from code at PR 23 c235f0db (grep of `t_post_g` over src, tests, evidence scripts):
+
+| path | value | how set |
+|---|---|---|
+| arm path, `instruments/growth_campaign.py` `ArmLearner` | 13.0 | `T_POST_G = 13.0` (V5: one step after `TRAIN["window"] = 12`); refuses `t_post_g <= window` of any unit |
+| posed door, `readout/posed_problem.py` `PosedActor` | caller's `factory["t_post_g"]` | no default; must be a finite float above every unit's window (lines ~347, ~537) |
+| chat learner context, `posed_problem.py` (`_g9_publish_context` payload) | the actor's factory value | copied; checked again above every window (~999) |
+| `instruments/replay_hydration.py` | 15.0 | the only literal in src that builds a posed factory |
+| tests (posed fixtures: t6b, certificate probe, g9 adapter, fcc_e2b) | 15.0 | literal |
+| tests (`test_g9_posed_actor.py`) | max window + 3 | derived per fixture |
+
+Reading: TWO values are in use for grown units with a 12-step window: 13.0 on the arm path and 15.0 on
+every posed factory built in src or the posed fixtures. No caller in src builds a posed factory with 13.0.
+So R-SINGLE-IDENTICAL is stated per value: on the posed port it is checked at the factory's own value
+(15.0 in every existing caller); the arm path does not go through the port (it is the incumbent learner's
+own `_g9_context`, which the design does not replace).
+Proposed port rule, for the reviewers (design r2 item 4 asks for "a stated rule with headroom, recorded in
+the lake at first bind"): `t_post_g` = the FIRST bind's factory value, recorded on the bind row; every
+later admission whose window does not fit under it is refused and counted (never re-timed). With today's
+callers that fixes 15.0 (window 12 + 3 steps of headroom). Not built.
+
+## Step 0b. The reuse sentence against PR 45 (reviewer B, open, not blocking)
+
+Design r3 item 3: "a later problem reuses an old unit only by a NEW unit reading it (the PR 45
+grown-reads-grown links)". Checked against PR 45's code at cd223d15 (branch claude/grown-cascade-design-1205,
+open, base = PR 23's branch, NOT merged into PR 23):
+- `growth/grown_cascade.py::check_links(unit, by_id)` resolves each link's source in `by_id`, documented as
+  "the admitted segment"; it checks earlier id, active source, sign, nonzero weight, delay by the distance
+  law, depth and chain (chain must fit inside the reader's window). Nothing in it names a problem id.
+- So the sentence HOLDS IN CODE on one condition: on the port, `by_id` must be the WHOLE committed
+  population (all problems), not the asking actor's segment. On today's per-actor segments a link can only
+  name a unit of the same problem, so cross-problem reuse is impossible until the port exists.
+- Consequence for the build: R-REUSE (r3 form: reuse through a link, old unit's outputs bit-identical) needs
+  PR 45 stacked into PR 23 first. Until then R-REUSE is OWED and marked "waits on PR 45".
+
+## Owed scale line (reviewer A)
+
+Working out the frozen set at solve time ("any unit that fires on any taught text of the solved problem")
+costs O(units x taught texts) once per solve. On the scale list with the design's 1e3 / 1e4 / 1e5 cost read.
+
+## Step 0c. The `t_post_g` rule (merged by the coordinator from A and B, 2026-12-05; replaces the
+## "Proposed port rule" paragraph of step 0a; A and B sign it on this fold's sha)
+
+Both reviewers agree in kind: never re-timed once units are held; refusal is the only form that keeps P4b.
+1. The port PINS `t_post_g = 15.0`, the value every existing posed caller uses (window 12 plus headroom).
+   The first bind records it on the bind row (B's form; replaces "whatever the first bind's factory says").
+2. A factory that brings a different value is REFUSED AT BIND, not at a later admission. One value per
+   lake: a second bind row with a different value refuses the port. Changing the value needs a dated
+   amendment and a new bind, never an in-place edit. The value must exceed every admitted window by at
+   least 1 (A).
+3. An admission whose window does not fit is refused and COUNTED; the count is reported in every port read
+   and in result rows. A nonzero count is a finding: it goes on the scale list (longer windows from PR 45
+   chains hit this first) and to a dated design amendment, never a silent ceiling on growth.
+4. No cross-value carry (A): a unit grown or certified on the arm path at 13.0 is never admitted on that
+   certificate; the admission assertion and the silence check run at the port's own value before any birth
+   row. Red owed: a unit silent at 13 but firing at 15 on a held text is refused.
+5. Arm-path readings (13.0) and port readings (15.0) are not comparable in timing; any sentence comparing
+   them says so (B).
+6. PR 45, for when it is stacked in (R-REUSE stays OWED until then): `by_id` holds only KEPT units, never
+   provisional units of another still-open problem (B). A frozen unit counts as an active source for a link:
+   the freeze stops deposits, not reads. Red owed: a link to a frozen unit is accepted and the frozen unit's
+   outputs stay bit-identical (A).
+7. Low (B): the 1e5 cost read says whether the held-set cost at solve grows with what is held.
+Reds owed from this step, for the code steps: bind refuses a factory value other than 15.0; a second bind
+row with another value refuses the port; a window that does not fit is refused and counted in the read;
+the 13-vs-15 silence red (item 4); the frozen-source link red (item 6, after PR 45).
+Signed by A and B at 14d097c9 as written. Notes kept for the PR 45 stack: frozen units are kept units, so
+"KEPT only" excludes provisional units of open problems and retired units, not frozen ones (A). Low wording
+pin (A), to fold when PR 45 is stacked: "exceed every admitted window by at least 1" also covers a chained
+reader's effective window (the chain must fit too; item 3 already counts a misfit as a refusal).

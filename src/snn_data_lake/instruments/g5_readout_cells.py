@@ -699,8 +699,10 @@ def _pd_pool_config():
 PD_POOL_CONFIG = _pd_pool_config()
 
 
-def pd_pool(recording_seed, mode):
-    """A KernelLsmPool for a Part D arm. Fixtures and registered reads alike go through here (one path)."""
+def pd_pool(recording_seed, mode, neuron_models=None):
+    """A KernelLsmPool for a Part D arm. Fixtures and registered reads alike go through here (one path).
+    D4 Phase B A1.N1: `neuron_models` (a NeuronSpec; None = pure LIF) reaches BOTH constructions, so a
+    neuter arm runs the requested spec too, never silently pure LIF."""
     if mode not in PD_POOL_MODES:
         raise ValueError(f"mode must be one of {tuple(PD_POOL_MODES)}, got {mode!r}")
     import numpy as np
@@ -708,7 +710,8 @@ def pd_pool(recording_seed, mode):
     from snn_data_lake.reservoir import recurrent_pool as rp
 
     form, neuter = PD_POOL_MODES[mode]
-    pool = rp.make_pool("lsm", PD_POOL_CONFIG, recording_seed, form, window=0)
+    host = {} if neuron_models is None else {"neuron_models": neuron_models}
+    pool = rp.make_pool("lsm", PD_POOL_CONFIG, recording_seed, form, window=0, **host)
     if not neuter:
         return pool
     return rp.KernelLsmPool(
@@ -719,6 +722,8 @@ def pd_pool(recording_seed, mode):
         pool.w_in,
         window=0,
         s_settle=pool.s_settle,
+        **host,
+        **({} if neuron_models is None else {"recording_seed": recording_seed}),
     )
 
 

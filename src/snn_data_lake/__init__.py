@@ -536,6 +536,8 @@ REGIONS = {
         "spontaneous_activity",
     ],
     "readout": [
+        # DRAFT BRANCH ONLY (PR 33, 2026-12-05): readout widening law's block-rank and placement learners; dormant, dated EXEMPT row
+        "block_rank",
         # specs/022 T113 (G5) Part D D1: the read-out-only DELTA / PC / SOM adaptors (D.2, D.4 PD-R3) -- adopted modules' own rules, never a second implementation; bare invocation is their self-check
         "g5_part_d_adaptors",
         # PROMOTED 2026-08-11 (#10 lane 4b): function-preserving Net2Net growth + freeze; the specs/007 T022 origin copy

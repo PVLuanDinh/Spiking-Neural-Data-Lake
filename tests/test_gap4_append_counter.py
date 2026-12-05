@@ -162,21 +162,21 @@ def test_a_refused_sink_write_is_not_an_append_and_breaks_the_chain():
     assert engine.transitions_buffered == 2
 
 
-def test_hydration_sets_c_to_the_capped_buffer_length_not_zero_and_not_the_pair_count():
+def test_hydration_sets_c_to_the_whole_pair_count_not_the_capped_buffer_length():
+    # CLAIM CHANGED BY GAP4 STEP 11 (D-1 record section 18, reviewers A and B 2026-12-05): step 3b
+    # pinned C after hydration to the capped buffer length (5 here); a restart-surviving C is the
+    # count an uninterrupted process would hold, i.e. every admitted pair (8), above the cap too.
     engine, kept = _hydrated(n_events=9)  # 9 chained events make 8 pairs; the cap keeps 5
     assert kept == CAP == len(engine._buf_x)
-    assert engine.transitions_buffered == kept
+    assert engine.transitions_buffered == 8 == engine.transition_origin["c_read"]
 
 
-@pytest.mark.parametrize("n_events,pairs", [(3, 2), (4, 3), (9, 5)])
-def test_hydration_below_the_cap_sets_c_to_the_pair_count_not_the_cap(n_events, pairs):
-    # C3. Wrong implementation killed: line "C = len(buffer)" written as "C = self.buffer_cap".
-    # Every other hydration test feeds 9 events into cap 5, where the kept count equals the cap,
-    # so that wrong line passes them. Hand-computed: n chained events make n - 1 pairs, capped at
-    # 5: 3 events give 2, 4 events give 3, 9 events give min(8, 5) = 5. The cap-valued wrong
-    # line gives 5 for the first two cases.
+@pytest.mark.parametrize("n_events,pairs", [(3, 2), (4, 3), (9, 8)])
+def test_hydration_sets_c_to_the_pair_count_not_the_cap(n_events, pairs):
+    # C3. Wrong implementations killed: "C = self.buffer_cap" (5 in all three cases) and, since
+    # step 11, "C = len(buffer)" (5 in the third). Hand-computed: n chained events make n - 1 pairs.
     engine, kept = _hydrated(n_events=n_events)
-    assert kept == pairs == len(engine._buf_x)
+    assert kept == min(pairs, CAP) == len(engine._buf_x)
     assert engine.transitions_buffered == pairs
 
 
@@ -194,8 +194,8 @@ def test_after_hydration_below_the_cap_c_keeps_counting_from_the_pair_count():
 def test_after_hydration_c_keeps_counting_and_the_grid_identity_holds():
     engine, kept = _hydrated()
     _observe(engine, 3)  # a fresh process: the first percept has no predecessor, then 2 appends
-    assert engine.transitions_buffered == kept + 2
-    assert len(engine._buf_x) == min(engine.transitions_buffered, CAP)
+    assert engine.transitions_buffered == 8 + 2  # 9 events make 8 pairs (step 11), then 2 appends
+    assert len(engine._buf_x) == CAP
 
 
 def test_a_refused_second_hydration_leaves_c_alone():
@@ -203,7 +203,7 @@ def test_a_refused_second_hydration_leaves_c_alone():
     events = [_event(i + 1, _vec(i), i % 4) for i in range(3)]
     with pytest.raises(RuntimeError, match="construction-only"):
         engine.restore_transitions(events, n_units=9, current_session=2)
-    assert engine.transitions_buffered == kept
+    assert kept == CAP and engine.transitions_buffered == 8
 
 
 def _closed_events(n_events, mutate):

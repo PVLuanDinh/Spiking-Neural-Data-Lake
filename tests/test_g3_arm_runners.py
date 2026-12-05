@@ -128,7 +128,13 @@ def _ledger(tmp_path):
 def test_incumbent_arm_never_grows_and_scores_the_penalty(tmp_path):
     arm = _arm("ii.xor", stack=True)
     out = gc.run_arm("INCUMBENT", arm, _ledger(tmp_path), epochs=3, incumbent_epochs=6)
-    assert out == {"solved": False, "future_solved": False, "size": None, "state": "UNSOLVED"}
+    assert out == {
+        "solved": False,
+        "future_solved": False,
+        "size": None,
+        "state": "UNSOLVED",
+        "admitted": 0,
+    }
     assert arm.segment == () and len(arm.attempts) == 2
     assert gc.restricted_score(out, 52, 9) == 54
 
@@ -294,7 +300,13 @@ def test_presized_solves_at_the_first_grid_size_with_matched_teaching():
     targeted = _arm()
     targeted.attempt(400)  # the twin solves without growth: every grid size gets its epochs
     out = gc.presized_outcome("PRESIZED_FROZEN", lambda: _arm(), targeted, budget=52)
-    assert out == {"solved": True, "future_solved": True, "size": 9, "state": "SOLVED"}
+    assert out == {
+        "solved": True,
+        "future_solved": True,
+        "size": 9,
+        "state": "SOLVED",
+        "admitted": 9,
+    }
 
 
 def test_presized_reports_unsolved_when_no_size_solves():

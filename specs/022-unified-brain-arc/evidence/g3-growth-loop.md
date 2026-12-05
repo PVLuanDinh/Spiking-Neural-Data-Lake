@@ -1657,3 +1657,33 @@ Entered in `growth_campaign.FAMILIES` as `RETENTION_SEEDS` and `RETENTION_RESERV
 accepts them only as the exact block and only with the written go. No seed of the block has been read;
 the plan's blocking list (G2's repaired stack and the C16 re-run on it, the runner) still stands. This
 does not touch the confirmatory block 9400-9415 or any other family.
+
+**Dated line 2026-12-05 17:39Z: amendment (j) is WITHDRAWN, nothing run.** Reviewer A found that the
+frozen widening prereg (PR 17) uses 9600-9604 for its pilot and 9610-9699 for its campaign. No seed of
+9600-9615 was run or read by G3. The block is taken out of `growth_campaign.FAMILIES` (so `preflight`
+refuses it again as unregistered), board line 77 is being withdrawn by the board thread, and the
+retention fresh-block plan's block is registered by a re-dated (j) when the board names a new one.
+
+## Amendment (j), RE-DATED 2026-12-05 17:43Z (PRE-DATA): the retention fresh block is 9440-9455 (nothing run)
+
+Replaces the withdrawn text above. The block of the retention fresh-block plan
+(g3-retention-fresh-block-PLAN-DRAFT-1205.md r2, confirmed by reviewers A and B): **read 9440-9447,
+reserve 9448-9455** (the reserve serves the plan's section 7 sizing only, never a retry). Board claim:
+SEEDS.md line 80, board 80 lines, sha256
+f4d8cd34c127f222fe8d5977a586ceebba94a1ece65d46f94aa5aa6be8da6535, checked against every origin ref
+(`growth_campaign.RETENTION_BOARD_CLAIM`). Line 77 (9600-9615) is withdrawn, never run. Entered in
+`growth_campaign.FAMILIES` as `RETENTION_SEEDS` and `RETENTION_RESERVE_SEEDS`: `preflight` accepts them
+only as the exact block and only with the written go. The block sits beside the confirmatory block
+9400-9415; the two are distinct families and neither is admitted with a seed of the other (red). No seed
+of the block has been read; the plan's blocking list still stands.
+
+**Named dependency, dated 2026-12-05 (reviewers C and D, relay 19:26Z; logged, nothing changed, nothing
+adopted).** On the T131 readout-encoding contest's fixture pools (PR 46 at aa4640af) all four event-code
+reader arms solve i.S0C1 on 10 of 10 seeds and c1d on 2 to 3, where today's reader (13-line window) solves
+0 of 10 of each, and no shuffled run solves. So part of what was diagnosed as "needs growth / capacity
+deficit" may be the old reader's window. Consequence for this plan: the c1d and i.S0C1 eligibility screen
+for G3 (and for G9) must be RERUN under whichever reader is adopted before any grown-arm contrast is
+read, or growth may be credited for the reader's gain. The contest's regression test was void and is
+being re-cut; no encoding is adopted today. This stands beside the C+D hold line (no confirmatory block
+through the posed learner until the readout encoding row decides) and the C16 re-run on G2's repaired
+stack.

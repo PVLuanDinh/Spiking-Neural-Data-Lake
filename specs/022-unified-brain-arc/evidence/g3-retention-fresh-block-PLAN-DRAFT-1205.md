@@ -41,12 +41,13 @@ block; otherwise it is not a fix (P8: no second look on the same block, no loose
 
 A freshly claimed block of 16 consecutive seeds inside G3's 9000-9999 range that is on no board line and
 was never read: 8 for the read, 8 held as reserve for the one case of section 7 (sizing), never for a
-retry. **The block: read 9600-9607, reserve 9608-9615** (board claim SEEDS.md line 77, 2026-12-05 17:27Z;
-board then 77 lines, sha256 4ab6c87ae86b53e76cdc57cc81502310cd02d61b28e87d04c1bd85b2b97e5fd8). Not
-9500-9515 (9500 was named as the fallback for G3's confirmatory block). Before the first row the runner
-prints the block's numbers and the built sha of amendment (i) (B). `growth_campaign` refuses a seed in no
-registered family, so 9600-9615 is registered there by a dated pre-data line before any run. Dev seeds 9000-9015 (amendment (h)) and
-9100-9115 are not used.
+retry. **The block: read 9440-9447, reserve 9448-9455** (board claim SEEDS.md line 80, 2026-12-05 17:43Z;
+board 80 lines, sha256 f4d8cd34c127f222fe8d5977a586ceebba94a1ece65d46f94aa5aa6be8da6535, checked against
+every origin ref). An earlier claim, 9600-9615 (line 77), was withdrawn the same hour before any run: the
+frozen widening prereg (PR 17) uses 9600-9604 and 9610-9699. Registered in `growth_campaign` by the
+re-dated amendment (j), as a family distinct from the confirmatory block 9400-9415 beside it. Before the
+first row the runner prints the block's numbers and the built sha of amendment (i) (B). Dev seeds
+9000-9015 (amendment (h)) and 9100-9115 are not used.
 
 ## 4. Problems
 
@@ -142,6 +143,103 @@ stands. Sizing never looks at a candidate cell.
   land, the readout-side fixture switch here is replaced by the port's own rule and this plan is re-read.
 - Cost: the fork copies the whole learner per commit (owed scale row); every held item is read at every
   commit (sampling rule owed). Neither is measured by this plan.
+
+## 8a. Dated lines 2026-12-05 (relay 17:38Z): the reader's limit (caveat; the plan does not wait)
+
+Every cell but P reads through the arm path's reader: 52 text lines, graded on the 2 to 4 lines a text
+touches, every silent line tied and ordered by line index, tau 8, t_post 6 (g3-c16-port-control-1205.md
+section 8). Both forgetting routes of the fixture run through the lowest-index silent lines.
+
+(a) **Any adoption from this plan reads "on this reader's tie rule"** and is read again if the reader's
+encoding changes (the readout encoding row now being drafted for reviewers C and D).
+
+(b) **Cell T (confirmed by A and B, relay 17:40Z), report-only: a fixture cell in which silent lines are
+not READ at all** (not merely not deposited on); otherwise it is C1. If it shows no refused trial, the
+forgetting route is the tie rule itself and the right fix is the reader, not an admission rule; the
+result says so beside any adoption. It also reports whether the second problem still solves, since the
+fixed filler lines were worth about 12 presentations. It runs after the adoption cells, like L and (b),
+is a fixture-side switch only (nothing in the incumbent learner changes), and can adopt nothing.
+
+(c) Ruling on the batch (A+B): eight excitatory and one inhibitory unit per batch stands (2.7; C0 draws
+the same way). The inhibitory unit passes the assertion too. Every cell reports, by sign, candidates
+drawn and refused, and a "source exhausted" ending names the slot that ran short, so a source limit in
+cell F is not read as the candidate failing. The cap stays 36.
+
+(d) Every held cell runs through `Grower.run` (a held loop run directly is refused), with `held=` and
+the assertion's texts built from one list of held arms.
+
+(e) Dated 2026-12-05 17:50Z (A+B on the runner): cell (a) trains under a FIXED INPUT MASK (zero from
+the first step, no update) on the held texts' silent tie lines only, never a held word line; the
+assertion still runs in (a). Cell (b)'s rule: after each epoch, on every held text the candidate crosses
+on, dW_i = -eta x e_i with the rule's own eta, label-free, counted in the search cost; a local heuristic,
+not a gradient. F, (a), (b) and L run only with the own-lines readout switch on; C1 and T only without.
+The driver is `retention_fresh_block_1205.py` (record section 30).
+
+(f) Dated 2026-12-05 17:57Z (A+B on fc173e80; written before the block is read).
+
+**Unread-seed rule (A and B merged, relay 17:58Z; the stricter reading for the never-forget line).** A
+seed is READABLE in a held cell when that cell's learner solved the held problem on it (otherwise the
+row says "unread"). An unread seed in an adoption cell or in C1 is a MISSING seed and is never replaced
+from the reserve. The retention line ("zero retention-refused trials on all 8 seeds, and no held item
+wrong at an epoch-end read inside a trial") is read only when all 8 seeds are read in the cell; otherwise
+the retention half is UNREAD for that cell, and an unread half adopts nothing. The learning line is
+paired only on seeds readable in the cell AND run in C0, the result states that count, and it needs at
+least 6 such seeds or the learning half is unread.
+Two lines kept from the confirmation (A and B, 17:59Z): with fewer than 8 seeds in the learning half the
+"at most one exception" allowance stays at ONE and does not scale (B); when a seed's held problem is
+unsolved and the retention half is therefore unread for a cell, the result says "unread", never "failed"
+(A). Recorded losing position: a six-seed floor for the retention half (A), given up for the stricter
+all-8 reading.
+
+**The masked word, named (B).** One of c1d's own word lines sits inside the mask of (a) and L: the word
+is **cog** (slot R1, a distractor), on input line 8. The mask of (a) is lines 0 to 9, the same on every
+seed (the word-to-line map and the tie order do not depend on the seed; checked by construction on seeds
+9000, 9440 and 9950, no teaching, no read). The four deciding words are open in both cells: awl 27,
+bat 11, bee 29, bun 48. So (a) and L do not hide a word the label depends on; they hide one of the four
+R1 distractors, which the label ignores. A learning miss in (a) or L is therefore not an index accident
+of a deciding word, and no different second problem is needed on that account. Held word lines: oak 21,
+elm 23, fox 50, owl 49 (open in (a), closed in L).
+
+**Cell C0s (B), report-only:** c1d alone on a fresh learner with the own-lines readout switch ON. C0
+teaches c1d with the switch off, so without this row a learning miss in F or (a) could come from the
+switch alone. It runs last and decides nothing.
+
+**Kept fixed now that the smoke has been seen:** the cap stays 36; the adoption order stays (a) then F.
+On fixture seed 9950 the (a) and L rows were identical in every read; on a pair that shares no word
+that is expected (record section 30), it is the reason a tie between them says nothing, and an adopted
+(a) says nothing yet about reuse.
+
+**(g) Dated line, 2026-12-05 (A+B, relay 18:08Z; pre-data, no block seed has been read): the trial
+fork and the fixture switches.** Every held cell now runs its trials on a copy of the learner (one-grower
+record section 34): the commit's held read is taken on the trial, the committed learner is not written
+before a commit, and nothing is restored. The cells' rules, reads and lines are unchanged. The own-lines
+switch and cell T's reader are a subclass put on the one learner object of that (seed, cell), never on
+the base class, so no other learner in the process is switched and the trial copy carries the switch;
+the switch is still turned on only after the held problem is solved. C1 names its held problem with no
+texts (its units are meant to cross), so the grower's silent backstop does not run in C1 and runs in
+every other held cell. The driver's report-only count of held items wrong at each epoch end reads the
+trial's state.
+
+**(h) Dated line, 2026-12-05 (A+B, relay 18:22Z; pre-data): a trial-fork fault is a build fault, not a
+result.** If a run raises because a trial wrote outside what a trial may write (record section 34), or
+ends VOID on the fork (the committed learner changed in a trial, or a commit pass failed), that (seed,
+cell) is a CRASHED row: the cell is UNREAD for that seed, not "blocked by retention" and not a refused
+trial; the seed is missing for that cell and is never replaced from the reserve. The retention half's
+rule in (f) then applies as written (all 8 seeds read, else UNREAD). C1's switch-off of the silent check
+is by name (`held_reads(silent=False)`), allowed by the runner for cell C1 only, and recorded per held
+problem on the pose row (`held_assert`). **Cell T runs C1's path** (the same runner cell on a reader
+that does not read silent lines), so the silent check is off in T as well: off in C1 and T, on in F, (a),
+P, (b) and L. The driver writes the crashed row itself (reason recorded) and carries on; the resume keys
+on written rows, so a crashed (seed, cell) is never run again (B, 18:28Z).
+
+**(i) Dated line, 2026-12-05 (A, relay 18:37Z; pre-data): the machine preflight.** Every exception in the
+block is a crashed row that is never replaced ((h)), so one machine fault would leave the retention half
+UNREAD under the all-8 rule. The strict rule stays. Before the first block seed, on the measuring machine,
+the driver runs ONE smoke run on a seed outside the block (9950, cell a, 3 epochs; nothing is read from
+it and no row is written). If it raises, the driver stops: no block seed is run. It runs at every launch
+of the block command. Seed 9950 is an EXPOSED fixture seed (board line 59, held 09:28Z as
+fixture/timing for the join thread, inside growth_campaign RED_SEEDS 9900-9999): nothing from the smoke
+is ever read, reported or carried into any reading.
 
 ## 9. Open points
 
