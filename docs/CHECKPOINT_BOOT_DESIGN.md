@@ -376,7 +376,11 @@ carries the scale-retest wording and a dated expiry (tasks.md T140).
    denominator. Order: one warm-up of each (discarded), then 5 alternating pairs (full, checkpoint);
    the bar is read on the medians. The projected margin (1-6 s) is inside run-to-run spread, so a
    median ratio between 0.47 and 0.53 is reported as undecided and earns 5 more pairs before any
-   disposition.
+   disposition. After those, the median over all ten pairs is read against 0.50 as it stands, with
+   no third extension; above 0.50 is a miss and follows the P8 null path (A+B, 18:17Z). The
+   measurement is WARM-CACHE (the copy is read by the warm-ups first); a cold start reads the lake
+   from disk eight times today and once with the checkpoint, so the warm figure understates the
+   benefit. It is the bar's basis, and the record names the case.
 2. **Construction's second weak number (B).** 6-8 s assumes hashing 3.46 GB overlaps the 6.9 s read;
    in one thread the hash can be extra. The rerun harness (`boot_walk_costs.py` sha256 169214b96c15)
    now also times a plain read-only sha256 pass over the lake copy.
@@ -397,3 +401,6 @@ carries the scale-retest wording and a dated expiry (tasks.md T140).
 - `code_fingerprint` keys each file by its package-relative path, not its base name.
 - `keep_refused` keeps the newest copies by modification time (tags are not times).
 - New red: an unknown `fold:` section survives a read and a rewrite byte for byte.
+- Carried to commit 2 (A): `section()` reopens the file by path on every call. Commit 2 verifies every
+  section the boot will use before applying any of them, on one open handle, so a refusal always
+  means a clean fall back to the full walk.
