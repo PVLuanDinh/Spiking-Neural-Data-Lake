@@ -354,3 +354,13 @@ rerun puts the projection at or above 82 s, it goes back to both reviewers (add 
 to the checkpoint with its own equality proof, or accept a result the bar will call a null). The 50%
 bar is not moved. Commit 1's format reserves per-consumer state sections so a fold-state checkpoint
 needs no format change.
+
+## Policy correction found on the protocol re-read (2026-12-05, P8 amendment)
+r1 section 6 and the projection say a miss at the 50% bar means "not landed, deleted". POLICIES P8
+amendment item 2 says a null names its scale and deletion waits for ONE re-test at least 10x larger on
+the axis the mechanism scales with. For the checkpoint that axis is lake records (the walks it removes
+grow with records; the folds it keeps grow with learner events). So a miss on the 8M copy is recorded as
+a NULL-RECORD (records 8M, the boot times, the bar), the module stays off the live path under a
+`scale-retest` dormancy entry, and deletion waits for a re-test at >= 80M records (a constructed lake, on
+a copy, never the live home). Item 4 still applies: a measured harm (a checkpoint boot slower than the
+full boot) is deleted without a re-test. For both reviewers to confirm.
