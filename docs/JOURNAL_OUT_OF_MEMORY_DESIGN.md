@@ -412,3 +412,20 @@ OpenSSL, free-threaded object churn) are candidates, not findings.
 (18.2 B/record against the design's 40), 30,452 facts kept. Windows tests pass with one skip: the open-handle
 check needed /proc, so "no handle open at any yield" was not checked on Windows. The test now also runs there,
 by renaming the lake away and back at every yield (a rename fails on Windows while any handle is open).
+
+**Re-measure without tracemalloc (machine, same day, b8f4b459 vs piece 1's head, two runs each).** The
+146 s / 86 s / 227 s figures above were taken under tracemalloc, which distorts time (not bytes): harness
+error, not the code. Wall time:
+
+| measure | old | new (b8f4b459) | delta | design said |
+|---|---|---|---|---|
+| construction | 9.0 / 8.1 s | 16.4 / 17.1 s | about +8 s | about +7 s |
+| deep-recall miss | 3.9 / 4.8 s | 8.7 / 9.4 s | about +4.5 s | about +3 s |
+| GoalStore construction | 10.1 / 12.6 s | 10.3 / 10.5 s | none | |
+
+Memory holds at 16 B/record (128.8 MB); the tracemalloc byte figures stand. The fused boot pass took
+construction under tracemalloc from 145.7 s to 47.4 s, so it is kept. A cProfile of one recall miss puts the
+time in `replay_located` framing and the `_read_s` / `unpack_episode` decode of 785k episodes (54 opens for the
+whole walk). Piece 2's time cost is close to its design estimate; the "per-record Python work" open question
+in the correction above is closed by this re-measure. Speeding up the recall-miss decode (an episode index,
+the research thread's suggestion) is a later piece, not owed here.
