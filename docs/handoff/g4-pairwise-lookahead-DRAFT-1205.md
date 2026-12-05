@@ -178,3 +178,28 @@ Reading for the design question (not a verdict): on this learner, the reliable l
 units the readout must share credit with, not which pair is found. That points to O2 (credit gate) and the decided
 segment-size procedure after G2's repair, not to another selection rule; 6 item 3 already closes selection contests
 until then. Stack off, provisional.
+
+### 7.1 A and B CONFIRM the reading (relayed 18:24Z; A recomputed every count from the 432 rows). P8 disposition per component
+
+UNREAD on the main bar, S0C1 no-loss NOT MET, candidate no: confirmed.
+
+1. **P8, by component.**
+   - **The 5 % stop: MEASURED HARM past a pre-registered line.** It left a single unit on all 48 S0C1 seeds and lost
+     6-0 against the no-loss line (one-sided sign test p = 0.016). Deleting the rule is allowed, with no re-test and
+     no scale-retest entry. It is not carried into any later design. Rows and record stay (evidence is not code).
+   - **The pair step: never fired, so its check was blind.** INCONCLUSIVE under P8 item 4, no NULL-RECORD, no claim
+     about pairs either way. A later design may bring it back by a new dated text after G2's repair.
+   - **Stop-when-right: a hypothesis only** (the score was near chance on the shuffled null). Any use needs its own
+     dated design after G2's repair.
+2. The descriptive c1d numbers (40 of 48; pooled PL over INC 27 seeds to 4) come from a block the control ruled
+   UNREAD. They must not be quoted as evidence for a stop-when-right rule.
+3. **The control was wrong, and both reviewers own it.** CEIL was not a ceiling: PL beat it at the two larger sizes,
+   because filling to nine units dilutes. The witnesses-alone cell (P0, 16/16 at every size) is the real ceiling.
+   Any later contest keys "informative" on a control that cannot be beaten (P0 or the witnesses alone). This contest
+   is not re-read; UNREAD stands.
+4. Seeds 10800-10895 are spent and EXPOSED. The reserve 10950-10997 does not run for PL. It stays reserved, and is
+   released or re-purposed only by a dated line.
+
+Code: the PL instrument stays as the instrument of record for these rows. Its gate refuses every cell outside the
+spent block, so nothing more can run. Removing the 5 % stop or PL from g4_part_d.py, if wanted, is a separate commit
+made only after this disposition, and the deletion is noted here.
