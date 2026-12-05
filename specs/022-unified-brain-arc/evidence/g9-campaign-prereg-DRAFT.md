@@ -566,3 +566,36 @@ Section 4's paired SDs assume the new key; a pilot run on the old key is not a P
 17. 2ac796e6 (candidate key) on `main`.
 18. The four R1.3 reds counted RED on their planted cases.
 19. Both cloud reviewers' acks on this re-cut.
+
+### R1.8 Review fold 1 (2026-12-05; both cloud reviewers CONFIRM R1 as pre-data, with these additions)
+
+- **Grower build frozen against (A1).** G9 freezes against the ONE grower of PR 23 as landed on `main` (as described in
+  review: admission at adoption, a per-refit candidate stream, candidates wait for a later sleep), re-cited by commit at
+  freeze. A candidate still PENDING at the save is NOT part of the fresh-process recall: the restart re-solves with the
+  adopted units only, and a pending candidate that is adopted after the restart counts as regrowth (section 1 forbids it
+  in the recall leg). Any pilot P0 SD comes from that fixed grower; an SD measured on an earlier grower is not a P1 source.
+- **The copy at scale (A2).** Whether the per-episode copy shares the pool's weights and copies only running state, or
+  deep-copies the weights too, is F32's build fact, not fixed here. It is an OWED scale item (section 6 item 20): at the
+  registered N, the copy's bytes and time per episode are measured and reported beside the cost disclosure (4.2).
+- **What RESET means for G9 (A3, B4).** With a reset copy per episode, nothing accumulates in reservoir state between
+  posed problems; carry between problems runs only through grown units and lake records. So arm A1 and the drift reads
+  of 3.3 test the pool's STRUCTURE (its wiring and grown units), never its running history, and no G9 sentence credits
+  carried reservoir state.
+- **Budget B (A).** B is a fixed external value per problem, set before any seed, that the brain cannot read or change.
+  No per-generation shape is added for a later row.
+- **Candidate key unique in the lake (B1).** `"g9:candidate:<s>:<u>"` repeats if u restarts from 0 in a later pass on
+  the same lake. The key must name something unique in the lake (the ledger batch or the unit id). New red
+  **R-KEY-UNIQUE**: two passes on one lake share no candidate stream (planted: a second pass whose u restarts at 0).
+  The code change belongs to the thread that owns 2ac796e6 (PR 18); section 6 item 17 waits on it.
+- **Width after growth (B2).** R-WIDTH-FOLLOWS-N reads N from the per-episode copy, not the live pool. A readout saved
+  at an old N, once N has grown, is refused by name (never padded or truncated) and re-solved at the new N; the refusal
+  is part of R-WIDTH-FOLLOWS-N's planted case. **R-REBUILD-RECORD extended:** after one `join_fed_unit`, the
+  fresh-process restore reproduces the grown N and the grown pool's fingerprint.
+- **F32's figure per seed (B3).** At freeze R1.2 cites F32's RESET read per SEED (6 seed means), with the SE taken over
+  seeds; the 2 SE 0.064 quoted above may treat 30 cell-runs as independent and is not cited as the decision figure.
+- **Later harness reuse (B).** If a later row reuses G9's harness per generation, those runs are not G9 campaigns and
+  spend none of G9's alpha slots.
+- **Owner values (both reviewers agree):** the cap (#6514, section 6 item 7), the problems and budget B (item 4), and
+  freezing at N = 256 without RIW's result are Luan's. Seed blocks and the (alpha)/(beta) form are integrator-level.
+- Added to section 6: **20.** the copy's bytes and time per episode at the registered N; **21.** R-KEY-UNIQUE counted
+  RED on its planted case.
