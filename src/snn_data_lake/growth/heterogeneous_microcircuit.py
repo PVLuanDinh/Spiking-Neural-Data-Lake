@@ -39,7 +39,6 @@ from snn_data_lake.growth.basic_components import (
 # REGIMES = canonical Izhikevich parameter sets, reused from the existing cell (do NOT re-hardcode them)
 from snn_data_lake.growth.izhikevich_neuron import REGIMES
 from snn_data_lake.growth.lif_neuron import LIFNeuron
-from snn_data_lake.growth.neuron_zoo import Population
 from snn_data_lake.sensorimotor.population_encoding import PopulationEncoder
 
 
@@ -131,35 +130,16 @@ class _AdExCell:
 class HeterogeneousLayer:
     """A population of mixed neuron types stepped through one current vector -> one spike vector.
 
-    Within a tick the cells are mutually INDEPENDENT -- each integrates its own membrane from its
-    own state and writes only its own spike bit -- so this is a population update, and it delegates
-    the loop to the single implementation of that in `growth/neuron_zoo.Population` instead of
-    keeping a second copy here (P2: one mechanism survives). `Population` decides serial-or-
-    across-cores by racing both on real steps; the two paths are byte-identical, so that decision
-    cannot reach this layer's output -- only its cost.
-
-    THIS is the shape in this repo where free-threading actually pays, and it pays because the
-    grain is fat: `_IzhCell` and `_AdExCell` each sub-step 40 times per tick, 6.1 us/neuron.
-    MEASURED on this exact cell mix (3.14.6 free-threading build, Py_GIL_DISABLED=1, 28 logical
-    CPUs, median of repeated real steps, fresh process): 240 cells run 1.45 ms serial against
-    0.36 ms on 16 threads = 4.02x; 1,000 cells 6.19 ms against 0.87 ms on 28 = 7.09x; 10,000 cells
-    61.4 ms against 6.12 ms = 10.03x. Byte-identity was re-checked at every one of those widths.
-
-    The crossover for this mix is ~12-24 cells (6 cells measures 0.66x, 12 breaks even, 24 wins
-    1.76x). `_build()` uses 6, which is BELOW it, so the race picks serial there -- that is the
-    gate doing its job, not the parallel path failing, and main() exercises a width above the
-    crossover so the claim is measured rather than asserted."""
+    D4 Phase B (2026-12-05, C+D on ZOO-RETIREMENT-SCOPE-1205.md, option (i)): the six cells are built
+    directly from their scalar equation owners with their own parameters and stepped in this small
+    local loop. The zoo's `Population` (serial-vs-threads race) is retired; this example keeps no
+    second population mechanism and puts nothing in the kernel's shared registry. The measured
+    thread-crossover numbers that used to sit here are kept in
+    docs/handoff/phase-b/evidence/ZOO-RETIREMENT-RECORDS-1205.md."""
 
     def __init__(self, cells):
-        self._pop = Population(cells)
-        # `Population` copies the sequence it is given, so binding `self.cells` to ITS list keeps
-        # one list rather than two. Found by adversarial review: with `self.cells = cells` the layer
-        # exposed a list that `step()` no longer read, so replacing a neuron changed what the layer
-        # REPORTED and not what it STEPPED (measured: cells[2] read back as LIFNeuron while _IzhCell
-        # was still being stepped). Before the delegation `step()` iterated this attribute directly,
-        # so that was a silent regression in a public one.
-        self.cells = self._pop.cells
-        self.n = self._pop.n
+        self.cells = list(cells)
+        self.n = len(self.cells)
 
     def reset(self):
         for c in self.cells:
@@ -167,11 +147,11 @@ class HeterogeneousLayer:
 
     def step(self, current):
         cur = np.asarray(current, dtype=float)
-        return np.array(self._pop.step(cur), dtype=float)
-
-    def close(self):
-        """Release any worker threads the population retained."""
-        self._pop.close()
+        if len(cur) != self.n:
+            raise ValueError(
+                f"currents must hold exactly one drive per neuron ({len(cur)} for {self.n})"
+            )
+        return np.array([float(c.step(cur[i])) for i, c in enumerate(self.cells)], dtype=float)
 
 
 # --------------------------------------------------------------------------------------------------
@@ -279,15 +259,8 @@ def main():
     # (c) deterministic across two seed-equal runs
     assert deterministic, "same seed must reproduce identical spikes and weights"
 
-    # ---- (d) THE POPULATION UPDATE ---------------------------------------------------------------
-    # HeterogeneousLayer no longer carries its own per-neuron loop: it delegates to
-    # growth/neuron_zoo.Population, which runs the population across cores once it is wide enough
-    # to pay for the threads. Two separate claims, both MEASURED here rather than asserted:
-    #   (d1) the delegation is FAITHFUL -- identical to the in-line loop it replaced;
-    #   (d2) at a width ABOVE the crossover the raced path is byte-identical to serial, so the
-    #        speedup costs nothing in the result.
+    # ---- (d) the layer's local loop is faithful to an independent per-neuron loop -------------------
     def _run_inline(cells, drives):
-        """The pre-delegation loop, kept here as the reference the delegation is scored against."""
         out = []
         for d in drives:
             cur = np.asarray(d, dtype=float)
@@ -297,61 +270,23 @@ def main():
     n6 = len(_LAYOUT)
     drives = [[0.10 + 0.05 * ((i + t) % 7) for i in range(n6)] for t in range(40)]
     layer_d = HeterogeneousLayer(_cell_mix(n6))
-    via_pop = [list(layer_d.step(d)) for d in drives]
+    via_layer = [list(layer_d.step(d)) for d in drives]
     inline = _run_inline(_cell_mix(n6), drives)
-    delegation_faithful = via_pop == inline
-    # REACHABLE RED for (d1): the comparison has to be able to SEE a reordered population, which is
-    # the one way a delegated loop silently goes wrong. Same cells, same drives, reversed order --
-    # if that still compares equal then the equality above is vacuous. RUN, not reasoned.
-    delegation_red = _run_inline(_cell_mix(n6)[::-1], drives) != inline
-
-    # (d2) a column wide enough for the race to have a real choice. 30 steps because the race
-    # spends its first steps probing each candidate thread count before it commits.
-    wide_n, wide_t = 240, 30
-    wide_drives = [[0.10 + 0.05 * ((i + t) % 7) for i in range(wide_n)] for t in range(wide_t)]
-    wide_layer = HeterogeneousLayer(_cell_mix(wide_n))
-    wide_pop = [list(wide_layer.step(d)) for d in wide_drives]
-    wide_ser = _run_inline(_cell_mix(wide_n), wide_drives)
-    wide_identical = wide_pop == wide_ser
-    wide_fired = sum(sum(row) for row in wide_ser)
-    gate_reason = wide_layer._pop.gate.reason
+    faithful = via_layer == inline
+    # REACHABLE RED: the comparison must see a reordered population (same cells, reversed order)
+    red = _run_inline(_cell_mix(n6)[::-1], drives) != inline
 
     print("-" * 70)
     print(
-        f"population update : delegation faithful over {n6}x{len(drives)} = {delegation_faithful} "
-        f"(reordered-population red fires : {delegation_red})"
+        f"layer loop        : faithful over {n6}x{len(drives)} = {faithful} (reordered red fires : {red})"
     )
-    print(
-        f"  wide column     : {wide_n} cells x {wide_t} steps, raced path == serial : "
-        f"{wide_identical}  ({wide_fired:.0f} spikes)"
-    )
-    print(f"  gate (raced)    : {gate_reason}")
     print("=" * 70)
-
-    assert delegation_faithful, (
-        "HeterogeneousLayer.step must return EXACTLY what its in-line per-neuron loop returned "
-        "after delegating to neuron_zoo.Population"
-    )
-    assert delegation_red, (
-        "the delegation check must be FALSIFIABLE: stepping the same cells in reversed order must "
-        "produce a different result, or comparing against the in-line loop proves nothing"
-    )
-    assert wide_identical, (
-        f"above the crossover the raced population path must stay BYTE-IDENTICAL to serial "
-        f"({wide_n} cells x {wide_t} steps)"
-    )
-    assert wide_fired > 0, (
-        "the wide column must actually spike -- an all-silent population makes the byte-identity "
-        "comparison above vacuous (a permutation of all zeros equals itself)"
-    )
-    layer_d.close()
-    wide_layer.close()
+    assert faithful, "HeterogeneousLayer.step must equal an independent per-neuron loop"
+    assert red, "the faithfulness check must see a reordered population, or it proves nothing"
 
     print(
         f"self-check OK: 3 neuron types all fire {type_totals}; weights learn ||dW||={div:.4f} "
-        f"(||W0||={norm0:.4f}->||Wf||={normf:.4f}); bounded; deterministic; population update "
-        f"delegated to neuron_zoo.Population, faithful at {n6} and byte-identical at {wide_n} "
-        f"({gate_reason})"
+        f"(||W0||={norm0:.4f}->||Wf||={normf:.4f}); bounded; deterministic; local layer loop faithful at {n6}"
     )
 
 
