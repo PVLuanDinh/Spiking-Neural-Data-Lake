@@ -782,18 +782,35 @@ def _join_rows(seed, m):
     return [(pilot_unit_sign(i), int(seed) * 1000 + i, rows[i]) for i in range(m)]
 
 
-def pool_arm(seed, arm, m=POOL_M, *, planted_harm=False):
+POOL_CONTROLS = ("ZERO_REC",)  # amendment A1 item 1: BASE with every recurrent weight zeroed
+POOL_GAINS = (0.1, 0.3, 1.0, 3.0, 10.0)  # D3 E1's GAINS; capacities are averaged over them per seed
+PLANT_PERMUTE = (0.25, 0.5, 1.0)  # A1 item 2 (i): fraction of born columns permuted in time
+PLANT_MECH = (0.125, 0.25, 0.5, 1.0)  # A1 item 2 (ii): fraction of entries into born units zeroed
+PLANT_SCALE = (4.0, 16.0, 64.0)  # A1 item 2 (iii): retargeted entries scaled (report-only)
+
+
+def _recompile(pool):
+    pool._syn = pool._compile(pool.pre, pool.w)
+    pool._start()
+
+
+def pool_arm(seed, arm, m=POOL_M, *, plant=None):
     """One throwaway pool of rung 5a (plan r2 section 2); the brain's own pool is never an arm.
     BASE: make_reservoir(seed). JOIN: m joins by the pool's join law. ISOLATED: the same m units
     and rows with no recurrent synapses in or out (no retargeting, their own entries at weight 0).
-    BORN_LARGE: a fresh factory draw at n = 256 + m with the same encoder rows. `planted_harm`
-    (red (e), JOIN only): every retargeted entry's weight zeroed and the joined units' own row x4."""
+    BORN_LARGE: a fresh factory draw at n = 256 + m with the same encoder rows. ZERO_REC: BASE with
+    every recurrent weight zeroed (amendment A1 item 1). `plant` (JOIN only, A1 item 2):
+    ("mech", f) zeroes each recurrent entry into units 0..255 whose keyed coin
+    default_rng([seed, 2, 0]) falls below f (nested doses), after the m joins; ("scale", x) scales
+    every retargeted entry by x."""
     from snn_data_lake.engine.brain import make_reservoir, reservoir_recording_seed
     from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
     from snn_data_lake.reservoir import recurrent_pool as rp
 
-    if arm not in POOL_ARMS:
+    if arm not in POOL_ARMS + POOL_CONTROLS:
         raise ValueError(f"REFUSED: unknown arm {arm!r}")
+    if plant is not None and (arm != "JOIN" or plant[0] not in ("mech", "scale")):
+        raise ValueError(f"REFUSED: plant {plant!r} on arm {arm!r}")
     if arm == "BORN_LARGE":
         rec = reservoir_recording_seed(seed)
         config = rp.canonical("lsm", PD_POOL_CONFIG)
@@ -804,8 +821,12 @@ def pool_arm(seed, arm, m=POOL_M, *, planted_harm=False):
             pre, weights, config, "carried", rp.w_in(rec, rp.N + m), window=0, s_settle=rp.S_SETTLE
         )
     pool = make_reservoir(seed)
-    if arm == "BASE":
+    if arm == "ZERO_REC":
+        pool.w[:] = 0.0
+        _recompile(pool)
+    if arm in ("BASE", "ZERO_REC"):
         return pool
+    cells = []
     for sign, join_seed, row in _join_rows(seed, m):
         record = pool.draw_join(sign, join_seed, row)
         if arm == "ISOLATED":
@@ -815,16 +836,17 @@ def pool_arm(seed, arm, m=POOL_M, *, planted_harm=False):
                 "prior": [],
                 "w_row": [0.0] * len(record["w_row"]),
             }
-        elif planted_harm:
-            cells = record["retargeted"]
-            record = {**record, "w_row": [4.0 * w for w in record["w_row"]]}
+        cells += record["retargeted"]
         pool.apply_join(record)
-        if arm == "JOIN" and planted_harm:
-            for i, c in cells:
-                pool.w[i, c] = 0.0
-    if arm == "JOIN" and planted_harm:
-        pool._syn = pool._compile(pool.pre, pool.w)
-        pool._start()
+    if plant is not None:
+        kind, dose = plant
+        if kind == "mech":
+            coin = np.random.default_rng([int(seed), 2, 0]).random((rp.N, pool.w.shape[1]))
+            pool.w[: rp.N][coin < dose] = 0.0
+        else:
+            for i, c in {tuple(cell) for cell in cells}:  # a cell retargeted twice scales once
+                pool.w[i, c] *= dose
+        _recompile(pool)
     return pool
 
 
@@ -841,42 +863,94 @@ def pool_stream(seed, name, pool, n=E1_TICKS):
     return [sum(ys[t, j] * pats[j] for j in range(nch)) for t in range(n)], ys
 
 
-def pool_raster(pool, inputs, kind):
-    """One pool tick per input (kind "drive": pool.step; "wake": pool.percept); a (ticks, n) raster."""
+def pool_raster(pool, inputs, kind, gain=1.0):
+    """One pool tick per input times the gain (kind "drive": pool.step; "wake": pool.percept), as
+    E1's run(); a (ticks, n) raster."""
     out = []
     for x in inputs:
-        out.append(np.asarray(pool.percept(x) if kind == "wake" else pool.step(x)) > 0)
+        gx = gain * x
+        out.append(np.asarray(pool.percept(gx) if kind == "wake" else pool.step(gx)) > 0)
     return np.array(out)
 
 
-def pool_cell(seed, arm, name, inputs=None, ys=None, *, m=POOL_M, planted_harm=False):
-    """One (stream, seed, arm) cell of rung 5a: MC over the whole raster, MC over units 0..255, mean
-    rate, silent fraction and the raster digest. rank1/multi build their own stream; wake takes the
-    recorded percepts and targets."""
+def permuted_born_columns(raster, seed, fraction):
+    """Plant (i): the first round(fraction * 256) born columns of a keyed column order
+    (default_rng([seed, 1, 0])), each permuted in time by default_rng([seed, 1, 1 + column])."""
     from snn_data_lake.reservoir import recurrent_pool as rp
 
-    pool = pool_arm(seed, arm, m, planted_harm=planted_harm)
-    if name in ("rank1", "multi"):
-        inputs, ys = pool_stream(seed, name, pool)
-        kind = "drive"
-    else:
-        kind = "wake"
-    raster = pool_raster(pool, inputs, kind)
-    return {
+    out = raster.copy()
+    order = np.random.default_rng([int(seed), 1, 0]).permutation(rp.N)
+    for col in order[: round(fraction * rp.N)]:
+        out[:, col] = out[
+            np.random.default_rng([int(seed), 1, 1 + int(col)]).permutation(len(out)), col
+        ]
+    return out
+
+
+def _digest(raster):
+    return zlib.crc32(np.packbits(raster).tobytes())
+
+
+def pool_cell(seed, arm, name, inputs=None, ys=None, *, m=POOL_M, plant=None, permute=False):
+    """One (stream, seed, arm) cell of rung 5a at the five gains, a fresh pool per gain as in E1:
+    MC over the whole raster and over units 0..255, rate and silent fraction, each per gain and
+    averaged over gains ("mc", "mc_born", "rate", "silent"); "digest" is the gain-1.0 raster's.
+    rank1/multi build their own stream; wake takes the recorded percepts and targets. `permute`
+    (JOIN, no plant) adds plant (i)'s mc_born at each dose."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    per = {k: [] for k in ("mc", "mc_born", "rate", "silent", "digest")}
+    perm = {f: [] for f in PLANT_PERMUTE} if permute else None
+    for g in POOL_GAINS:
+        pool = pool_arm(seed, arm, m, plant=plant)
+        if name in ("rank1", "multi"):
+            inputs, ys = pool_stream(seed, name, pool)
+            kind = "drive"
+        else:
+            kind = "wake"
+        raster = pool_raster(pool, inputs, kind, g)
+        per["mc"].append(e1_capacity(raster, ys))
+        per["mc_born"].append(e1_capacity(raster[:, : rp.N], ys))
+        per["rate"].append(float(raster.mean()))
+        per["silent"].append(float(np.mean(~raster.any(axis=0))))
+        per["digest"].append(_digest(raster))
+        if permute:
+            for f in PLANT_PERMUTE:
+                perm[f].append(e1_capacity(permuted_born_columns(raster[:, : rp.N], seed, f), ys))
+    cell = {
         "seed": seed,
         "arm": arm,
         "stream": name,
-        "m": m if arm != "BASE" else 0,
-        "planted_harm": planted_harm,
-        "mc": e1_capacity(raster, ys),
-        "mc_born": e1_capacity(raster[:, : rp.N], ys),
-        "rate": float(raster.mean()),
-        "silent": float(np.mean(~raster.any(axis=0))),
-        "digest": zlib.crc32(np.packbits(raster).tobytes()),
+        "m": 0 if arm in ("BASE", "ZERO_REC") else m,
+        "plant": list(plant) if plant else None,
+        "gains": list(POOL_GAINS),
+        **{f"{k}_by_gain": v for k, v in per.items()},
+        **{k: float(np.mean(per[k])) for k in ("mc", "mc_born", "rate", "silent")},
+        "digest": per["digest"][POOL_GAINS.index(1.0)],
+    }
+    if permute:
+        cell["permute_mc_born"] = {str(f): float(np.mean(v)) for f, v in perm.items()}
+    return cell
+
+
+def raw_input_cell(seed, name, inputs=None, ys=None):
+    """A1 item 1: the same capacity readout on the stream's own drive vectors (no pool), at the five
+    gains and averaged, printed beside the zeroed-recurrence capacity."""
+    if name in ("rank1", "multi"):
+        inputs, ys = pool_stream(seed, name, pool_arm(seed, "BASE", 0))
+    x = np.asarray(inputs, dtype=float)
+    mcs = [e1_capacity(g * x, ys) for g in POOL_GAINS]
+    return {
+        "seed": seed,
+        "arm": "RAW_INPUT",
+        "stream": name,
+        "mc": float(np.mean(mcs)),
+        "mc_by_gain": mcs,
     }
 
 
 POOL_MARGIN, POOL_ALPHA, POOL_POWER, POOL_CAP = 0.10, 0.025, 0.8, 106  # plan r2 sections 4-5
+POOL_FLOOR, POOL_MARGIN_FRACTION, POOL_SD_UPPER = 8, 0.10, 0.80  # amendment A1 items 4-5
 WAKE_PERCEPTS = 4800  # plan r2 section 5 (d): wake runs at 4,800 percepts from the start
 
 
@@ -924,32 +998,103 @@ def _t_bound(diffs, alpha, upper):
     return float(d.mean()) + (q * se if upper else -q * se)
 
 
-def pool_harm_label(cells, stream, *, sized):
-    """Plan r2 section 4, H on one stream over paired seeds: d = JOIN's MC-born - BASE's MC.
-    HARM: the rate guard breaks on any seed (JOIN rate outside x0.5..x2 of BASE's, or silent units up
-    > 10 points), or the one-sided 97.5% upper bound of d lies below 0 (the D3 form C and D signed).
-    NO-HARM: the lower bound
-    lies above -margin. Otherwise "NO-HARM NOT SHOWN (powered)" if the stream was sized, else
-    INCONCLUSIVE. (A fixed-sample read: no sequential look, so no futility stop exists here.)"""
+def harm_label(d, margin, *, guard_breach=False, alpha=POOL_ALPHA):
+    """Amendment A1 item 3, tested in this order on paired differences d (treated - BASE): guard
+    breach = HARM; one-sided upper bound below -margin = HARM; upper bound below 0 with the lower
+    bound above -margin = LOSS WITHIN MARGIN (owes an m = 320 read before any live-join ask);
+    lower bound above -margin (upper bound not below 0) = NO-HARM; otherwise NOT SHOWN."""
+    if len(d) < 2:
+        raise ValueError(f"REFUSED: {len(d)} paired seeds")
+    if guard_breach:
+        return "HARM"
+    lo, hi = _t_bound(d, alpha, upper=False), _t_bound(d, alpha, upper=True)
+    if hi < -margin:
+        return "HARM"
+    if hi < 0 and lo > -margin:
+        return "LOSS WITHIN MARGIN"
+    if lo > -margin:
+        return "NO-HARM"
+    return "NOT SHOWN"
+
+
+def _pairs(cells, stream, arm, plant):
     by = {}
     for c in cells:
-        if c["stream"] == stream and not c.get("planted_harm") and c["arm"] in ("BASE", "JOIN"):
-            by.setdefault(c["seed"], {})[c["arm"]] = c
-    pairs = [v for v in by.values() if set(v) == {"BASE", "JOIN"}]
-    if len(pairs) < 2:
-        raise ValueError(f"REFUSED: {stream} has {len(pairs)} paired seeds")
-    for v in pairs:
-        base, join = v["BASE"], v["JOIN"]
-        if not 0.5 * base["rate"] <= join["rate"] <= 2.0 * base["rate"]:
-            return "HARM"
-        if join["silent"] - base["silent"] > 0.10:
-            return "HARM"
-    d = [v["JOIN"]["mc_born"] - v["BASE"]["mc"] for v in pairs]
-    if _t_bound(d, POOL_ALPHA, upper=True) < 0:
-        return "HARM"
-    if _t_bound(d, POOL_ALPHA, upper=False) > -POOL_MARGIN:
-        return "NO-HARM"
-    return "NO-HARM NOT SHOWN (powered)" if sized else "INCONCLUSIVE"
+        if c.get("stream") != stream or "mc" not in c:
+            continue
+        if c["arm"] == "BASE" and not c.get("plant"):
+            by.setdefault(c["seed"], {})["BASE"] = c
+        elif c["arm"] == arm and (c.get("plant") or None) == (list(plant) if plant else None):
+            by.setdefault(c["seed"], {})["T"] = c
+    return [v for _, v in sorted(by.items()) if set(v) == {"BASE", "T"}]
+
+
+def pool_h_reading(cells, stream, margin, *, arm="JOIN", plant=None, measure="mc_born"):
+    """H (or a plant / the precondition) on one stream over paired seeds: d = arm's `measure` -
+    BASE's MC. The rate guard (arm rate outside x0.5..x2 of BASE's, or silent units up > 10 points,
+    on the five-gain means) applies to the JOIN arm and its plants; ZERO_REC is read on MC alone."""
+    pairs = _pairs(cells, stream, arm, plant)
+    breach = arm == "JOIN" and any(
+        not 0.5 * v["BASE"]["rate"] <= v["T"]["rate"] <= 2.0 * v["BASE"]["rate"]
+        or v["T"]["silent"] - v["BASE"]["silent"] > 0.10
+        for v in pairs
+    )
+    d = [v["T"][measure] - v["BASE"]["mc"] for v in pairs]
+    return {"d": d, "label": harm_label(d, margin, guard_breach=breach), **_bounds(d)}
+
+
+def _bounds(d, alpha=POOL_ALPHA):
+    from scipy import stats
+
+    n = len(d)
+    sd = float(np.std(d, ddof=1))
+    mde = float((stats.t.ppf(1 - alpha, n - 1) + stats.t.ppf(POOL_POWER, n - 1)) * sd / np.sqrt(n))
+    return {
+        "mean": float(np.mean(d)),
+        "lo": _t_bound(d, alpha, upper=False),
+        "hi": _t_bound(d, alpha, upper=True),
+        "sd": sd,
+        "mde": mde,
+        "n": n,
+    }
+
+
+def pool_permute_reading(cells, stream, margin, fraction):
+    """Plant (i): d = JOIN's mc_born with `fraction` of born columns permuted in time - BASE's MC."""
+    pairs = _pairs(cells, stream, "JOIN", None)
+    d = [v["T"]["permute_mc_born"][str(fraction)] - v["BASE"]["mc"] for v in pairs]
+    return {"d": d, "label": harm_label(d, margin), **_bounds(d)}
+
+
+def pool_margin(base_mcs, stream):
+    """A1 item 4: 10% of BASE's five-gain mean MC on the stream (re-run pilot BASE arm only), never
+    looser than 0.10 on rank1 and multi. Returns (margin, margin as a fraction of BASE's MC)."""
+    mc = float(np.mean(base_mcs))
+    margin = POOL_MARGIN_FRACTION * mc
+    if stream in ("rank1", "multi"):
+        margin = min(margin, POOL_MARGIN)
+    return margin, (margin / mc if mc > 0 else float("inf"))
+
+
+def sd_upper(sd, n_pilot, level=POOL_SD_UPPER):
+    """A1 item 5: the one-sided upper `level` confidence bound of an SD from n_pilot seeds,
+    sd * sqrt((n - 1) / chi2_(1 - level)(n - 1)); x1.73 at four seeds, x1.35 at eight."""
+    from scipy import stats
+
+    return float(sd * np.sqrt((n_pilot - 1) / stats.chi2.ppf(1 - level, n_pilot - 1)))
+
+
+def _n_for(sd, margin, power, alpha):
+    from scipy import stats
+
+    n = 2
+    for _ in range(100):
+        z = stats.t.ppf(1 - alpha, n - 1) + stats.t.ppf(power, n - 1)
+        nxt = max(2, int(np.ceil((z * sd / margin) ** 2)))
+        if nxt == n:
+            break
+        n = nxt
+    return n
 
 
 def pool_c1_reading(diffs, *, margin=POOL_MARGIN, alpha=POOL_ALPHA):
@@ -957,68 +1102,89 @@ def pool_c1_reading(diffs, *, margin=POOL_MARGIN, alpha=POOL_ALPHA):
     effect at the final n, (t_(1-alpha) + t_power) * sd / sqrt(n), is printed and compared with the
     margin. Two-sided t at alpha per side: DIFFERENT when the CI excludes 0; otherwise a powered
     NULL only when the detectable effect is at most the margin, else INCONCLUSIVE."""
-    from scipy import stats
-
     d = np.asarray(diffs, dtype=float)
-    n = len(d)
-    if n < 2:
-        raise ValueError(f"REFUSED: C1 has {n} paired seeds")
-    sd = float(d.std(ddof=1))
-    mde = float((stats.t.ppf(1 - alpha, n - 1) + stats.t.ppf(POOL_POWER, n - 1)) * sd / np.sqrt(n))
-    lo, hi = _t_bound(d, alpha, upper=False), _t_bound(d, alpha, upper=True)
-    if lo > 0 or hi < 0:
+    if len(d) < 2:
+        raise ValueError(f"REFUSED: C1 has {len(d)} paired seeds")
+    b = _bounds(d, alpha)
+    if b["lo"] > 0 or b["hi"] < 0:
         label = "DIFFERENT"
     else:
-        label = "NULL (powered)" if mde <= margin else "INCONCLUSIVE"
-    return {"mean": float(d.mean()), "lo": lo, "hi": hi, "mde": mde, "label": label}
+        label = "NULL (powered)" if b["mde"] <= margin else "INCONCLUSIVE"
+    return {"mean": b["mean"], "lo": b["lo"], "hi": b["hi"], "mde": b["mde"], "label": label}
 
 
-def pool_sizing(sd_by_stream, *, margin=POOL_MARGIN, alpha=POOL_ALPHA, cap=POOL_CAP):
-    """Plan r2 section 5 (c, d): per stream, the paired non-inferiority n at one-sided alpha with the
-    pilot SD of H's difference (true difference 0), per-stream power 0.8^(1/S) over the S sized
-    streams (joint power 0.8), t-corrected by iteration. A stream whose n exceeds the cap is
-    REPORT_ONLY and leaves S; repeated until stable. Returns {stream: n or "REPORT_ONLY"} and is
-    INCONCLUSIVE by design when no stream is sized."""
-    from scipy import stats
-
-    sized = dict(sd_by_stream)
+def pool_sizing(sd_h, sd_c1, margins, n_pilot, *, alpha=POOL_ALPHA, cap=POOL_CAP):
+    """Plan r2 section 5 with amendment A1 item 5. Per stream: H's paired non-inferiority n at
+    one-sided alpha, per-stream power 0.8^(1/S) over the S sized streams, on the upper 80% bound of
+    the pilot SD, assuming a true difference of 0 (disclosed); a stream over the cap is REPORT_ONLY
+    and leaves S (repeated until stable). n is then raised until C1's detectable effect (also on its
+    upper-bound SD) is inside each sized stream's margin; if that passes the cap, C1 is INCONCLUSIVE
+    by design and n stays at H's. One n for all streams (same seeds), floor 8. Returns
+    {"per_stream": {stream: n or "REPORT_ONLY"}, "n": n or None, "c1": None or "INCONCLUSIVE",
+    "rung": None or "INCONCLUSIVE"}."""
+    up_h = {k: sd_upper(v, n_pilot) for k, v in sd_h.items()}
+    up_c1 = {k: sd_upper(v, n_pilot) for k, v in sd_c1.items()}
+    sized = set(up_h)
     while True:
         power = POOL_POWER ** (1 / max(len(sized), 1))
-        need = {}
-        for name, sd in sized.items():
-            n = 2
-            for _ in range(100):
-                z = stats.t.ppf(1 - alpha, n - 1) + stats.t.ppf(power, n - 1)
-                nxt = max(2, int(np.ceil((z * sd / margin) ** 2)))
-                if nxt == n:
-                    break
-                n = nxt
-            need[name] = n
-        over = [k for k, n in need.items() if n > cap]
+        need = {k: max(POOL_FLOOR, _n_for(up_h[k], margins[k], power, alpha)) for k in sized}
+        over = {k for k, n in need.items() if n > cap}
         if not over:
             break
-        for k in over:
-            sized.pop(k)
-    out = {k: ("REPORT_ONLY" if k not in sized else need[k]) for k in sd_by_stream}
-    return out, ("INCONCLUSIVE" if not sized else None)
+        sized -= over
+    per = {k: (need[k] if k in sized else "REPORT_ONLY") for k in sd_h}
+    if not sized:
+        return {"per_stream": per, "n": None, "c1": None, "rung": "INCONCLUSIVE"}
+    n = max(need.values())
+    n_c1 = max(_n_for(up_c1[k], margins[k], POOL_POWER, alpha) for k in sized)
+    if n_c1 > cap:
+        return {"per_stream": per, "n": n, "c1": "INCONCLUSIVE", "rung": None}
+    return {"per_stream": per, "n": max(n, n_c1), "c1": None, "rung": None}
 
 
-def pool_seed_cells(seed, *, m=POOL_M):
-    """Every rung 5a cell of one seed: rank1, multi and wake (4,800 percepts) x BASE, JOIN, ISOLATED,
-    BORN_LARGE, plus the planted-harm JOIN (red (e)). A WAKE_SHORT seed returns its note in place of
-    the wake cells. Runs only on seeds the caller took from the board."""
+def pool_host():
+    """A1 item 6: the host line written first in every record (as E1's host())."""
+    import os
+    import platform
+    import sys
+    import sysconfig
+
+    return {
+        "host": {
+            "python": sys.version.split()[0],
+            "gil_disabled": sysconfig.get_config_var("Py_GIL_DISABLED"),
+            "machine": platform.machine(),
+            "processor": platform.processor() or platform.platform(),
+            "numpy": np.__version__,
+            "blas_threads": {
+                k: os.environ.get(k)
+                for k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+            },
+            "gains": list(POOL_GAINS),
+        }
+    }
+
+
+def pool_seed_cells(seed, *, m=POOL_M, streams=("rank1", "multi", "wake")):
+    """Every rung 5a cell of one seed (amendment A1): per stream BASE, JOIN (with plant (i) doses),
+    ISOLATED, BORN_LARGE, ZERO_REC, the raw-input readout, plant (ii) at each dose and plant (iii)
+    at each scale, all at the five gains. Wake is recorded once (4,800 percepts) and shared by every
+    arm; a WAKE_SHORT seed returns its note in place of the wake cells. Runs only on seeds the
+    caller took from the board."""
     cells = []
-    for name in ("rank1", "multi"):
-        for arm in POOL_ARMS:
-            cells.append(pool_cell(seed, arm, name, m=m))
-        cells.append(pool_cell(seed, "JOIN", name, m=m, planted_harm=True))
-    xs, ys, note = wake_stream(seed)
-    if xs is None:
-        cells.append({"seed": seed, "stream": "wake", **note})
-        return cells
-    for arm in POOL_ARMS:
-        cells.append({**pool_cell(seed, arm, "wake", list(xs), ys, m=m), **note})
-    cells.append({**pool_cell(seed, "JOIN", "wake", list(xs), ys, m=m, planted_harm=True), **note})
+    for name in streams:
+        xs = ys = None
+        if name == "wake":
+            xs, ys, note = wake_stream(seed)
+            if xs is None:
+                cells.append({"seed": seed, "stream": "wake", **note})
+                continue
+            xs = list(xs)
+        for arm in POOL_ARMS + POOL_CONTROLS:
+            cells.append(pool_cell(seed, arm, name, xs, ys, m=m, permute=arm == "JOIN"))
+        cells.append(raw_input_cell(seed, name, xs, ys))
+        for plant in [("mech", f) for f in PLANT_MECH] + [("scale", x) for x in PLANT_SCALE]:
+            cells.append(pool_cell(seed, "JOIN", name, xs, ys, m=m, plant=plant))
     return cells
 
 

@@ -198,3 +198,72 @@ confirmatory block is asked for. The planted-harm red (e) is read on these seeds
   targets and BASE's drive on units 0-255 bit for bit, for rank1 and multi. It passes on the
   runner code the pilot used (cc25185c has the same pool_stream). Pairing held in the pilot;
   the red is new.
+
+## Amendment A1 (2026-12-05 17:09Z, pre-confirmatory; C+D decided over two rounds)
+
+**Disclosed: the label rule changed AFTER the pilot (cc25185c) showed the real JOIN arm reading
+HARM on multi under the D3 form.** The pilot is not void on streams; it is kept as a gain-1.0
+record and sizes nothing. The old planted harm is dropped: its x4 sat on the joined unit's
+incoming row, while the plan said outgoing.
+
+1. **Precondition per stream.** C found the gate may be blind to recurrent wiring: BASE MC is
+   0.20-0.41 on rank1/multi against maxima of 5 and 20, and delays 1-5 can ride on membrane leak.
+   So BASE vs ZERO_REC (BASE with every recurrent weight zeroed) must read HARM under the gate
+   (item 3) on the pilot seeds, or that stream is NOT READ for H. Printed beside it are the
+   zeroed-recurrence capacity, its detectable effect, and a raw-input readout (the same capacity
+   readout on the stream's drive vectors, no pool). These let NOT READ be told apart as "blind to
+   wiring" or "too noisy at eight seeds".
+2. **Plants, fixed before any run, no tuning on any seed.**
+   - (i) Instrument plant: the JOIN raster's born columns (0-255), each permuted in time by a
+     seed-keyed draw, at doses 25/50/100% of born columns. The column order is
+     default_rng([seed,1,0]) and column c uses default_rng([seed,1,1+c]); doses are nested. At
+     100% it must read HARM on every sized stream.
+   - (ii) Mechanism ladder: after the 32 joins, zero 12.5/25/50/100% of the recurrent entries into
+     units 0-255, by one keyed coin per entry, default_rng([seed,2,0]); doses are nested. 100% must
+     read HARM (red); the lower doses report the detection floor.
+   - (iii) Every retargeted entry scaled x4/x16/x64 (a cell retargeted twice scales once):
+     report-only.
+   - One revision at most; a second failure reads INCONCLUSIVE by design. Because HARM now means
+     beyond the margin, the precondition and both 100% plants must show a loss larger than the
+     margin at pilot n = 8. A stream failing that reads NOT READ, not "plant failed".
+3. **Labels, tested in this order** (d = treated - BASE, one-sided bounds at 0.025):
+   - rate/silent guard breach = HARM. The guard uses five-gain means of rate and silent fraction
+     and applies to JOIN and its plants; ZERO_REC is read on MC alone. Both are the builder's
+     choices.
+   - upper bound < -margin = HARM.
+   - upper bound < 0 and lower bound > -margin = LOSS WITHIN MARGIN. The gate passes and the size
+     is reported, but an m = 320 read is OWED before any live-join ask.
+   - lower bound > -margin (upper bound not below 0) = NO-HARM.
+   - otherwise NOT SHOWN.
+4. **Margin per stream** = 10% of BASE's five-gain mean MC on that stream, never looser than 0.10
+   on rank1 and multi. It is frozen as numbers from the re-run pilot's BASE arm only and printed
+   as a fraction of BASE's MC. Disclosed: D3 used an absolute 0.10 margin on wake. A stream that
+   cannot be sized under cap 106 at its margin is report-only; the rung may read INCONCLUSIVE by
+   design. The losing option was 0.10 absolute.
+5. **n.** Floor 8. Sizing uses the upper 80% confidence bound of the pilot SD,
+   sd * sqrt((n-1)/chi2_0.2(n-1)): x1.73 at four seeds, **x1.353 at eight**. n is raised until
+   C1's detectable effect (on its own upper-bound SD) is inside the margin on each sized stream;
+   if that passes the cap, C1 is INCONCLUSIVE and n stays at H's. The same seeds serve all
+   streams. Disclosed: pool_sizing assumes a true difference of zero.
+6. **Re-run pilot: seeds 48310-48317.** 48310-48313 are the old pilot; 48314-48317 are fresh
+   (SEEDS.md line 73, claimed 17:10Z, board sha256 9b30aaed...0b9b0bc6).
+   - Five gains (0.1, 0.3, 1, 3, 10), a fresh pool per gain as in E1.
+   - The gain-1.0 cells on 48310-48313 must reproduce the recorded digests; the old rows are kept.
+   - Host line first; precondition and plants in the same re-run.
+   - The confirmatory block is fresh and comes only after the sizing line.
+7. **C3** is report-only, with its interval and detectable effect and no "costs capacity" label.
+   BORN_LARGE's swing is printed beside H. Disclosed: C2 compares 288 vs 256 features on about
+   295 training rows, and multi JOIN minus ISOLATED was negative on all four seeds at gain 1.0
+   (decides nothing).
+
+Runner (feed_readout, this commit):
+- pool_arm(arm="ZERO_REC" | plant=("mech", f) | ("scale", x)), permuted_born_columns, pool_cell
+  at POOL_GAINS (per-gain lists plus gain means; digest = gain 1.0), raw_input_cell.
+- Readings: harm_label, pool_h_reading, pool_permute_reading, pool_margin, sd_upper,
+  pool_sizing(sd_h, sd_c1, margins, n_pilot), pool_host, pool_seed_cells (wake recorded once per
+  seed, shared).
+- Reds in tests/test_join_pool_contrast.py: drive pairing bit for bit, ZERO_REC has no recurrence,
+  mech dose 1.0 zeroes every entry into 0-255 and doses are nested, scale is exact, permutation is
+  nested and keeps column rates, gain 1.0 = the gain-free raster, label order, margin rule, the
+  1.73/1.35 factors, sizing floor/C1 raise/REPORT_ONLY.
+- Nothing has run on 48310-48317.
