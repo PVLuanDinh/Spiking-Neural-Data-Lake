@@ -533,8 +533,14 @@ sized from the look's spread, written here with the board line before any seed).
 - Silence rule: a unit is admitted only if it is silent on every held text AND on filler-only text; units
   refused are counted per seed.
 - Cost read on the chosen problem, paired per seed, `combined.capacity` minus `combined.sham`, in
-  presentations: CAPACITY LOWERS THE COST if the interval is wholly below -4; NO GAIN SHOWN if wholly above
-  -4; else NOT RESOLVED. A capped sitting makes the read a bound in the stated direction. Reported:
+  presentations, smallest effect of interest 20 (sizing decided by both reviewers 20:02Z, form X; it
+  replaces the -4 bars of r1): CAPACITY LOWERS THE COST if the interval (mean +/- 2 SE) is wholly below -20;
+  INCONCLUSIVE if the minimum detectable effect (one-sided .05, power .8, from the measured paired spread)
+  is above 20, never NO GAIN; NO GAIN SHOWN if the minimum detectable effect is at most 20 and the interval
+  is wholly above -20; else NOT RESOLVED. (The exact placement of the -20 bar in each label is the
+  author's reading of "bars at -20", for the reviewers to confirm.) Reported beside the label: the paired
+  spread, the minimum detectable effect, and the share of the chosen problem's excess (`combined` minus
+  fresh) that capacity removes. A capped sitting makes the read a bound in the stated direction. Reported:
   `combined.sham` minus `combined` (a difference over 4 is a finding: admitting silent units is not free),
   each cell as "N times fresh", earlier solved items lost at the chosen problem's end (must be 0 on every
   seed for the label to be stated without "and forgets").
@@ -571,12 +577,20 @@ capacity control reads CAPACITY LOWERS THE COST.
 - No plateau claim in either part (amendment 4's owed line 2). May not be said whatever the result:
   "scales", "never forgets", "recursive", "growth" for Part 1, anything about the engine or live learner.
 
+Control sizing DECIDED by both reviewers 20:02Z (form X, round 3): 24 seeds fixed; smallest effect of
+interest 20 presentations; paired spread and minimum detectable effect reported; a minimum detectable
+effect above 20 reads INCONCLUSIVE, never NO GAIN; share of the excess removed reported. Losing positions:
+effect 4 with 24 seeds (reviewer A's opening form: the per-seed spread of about 21 would need hundreds of
+seeds, and a drop of 4 still leaves about 8 times fresh); effect 4 with interval labels and a ~250-seed
+disclosure (reviewer B's round-2 form: could almost never say no at 24 seeds). Board block claimed through
+the coordinator after both reviewers confirm this text.
+
 Part 1 look criteria CONFIRMED by both reviewers 19:59Z with two pins (a drop counts only at 4 or more
 presentations; all units refused on both seeds = "capacity could not be added under the silence rule on
-reused words"). Control sizing is still in debate (reviewer A: effect 4, SD scaled by 1.353; reviewer B:
-effect 20, bars at -20, INCONCLUSIVE if the minimum detectable effect is above 20); left blank here.
+reused words").
 
-Sample size (P1), Part 1(b): measured SD: owed to the look (two fixture seeds give a spread, not an SD; the
-count is sized from it and from amendment 4's per-seed spread, and written here before any seed). effect: 4
-presentations. target: owed, at least 24. looks: one. spending: none. futility: the look's "no movement"
-stop. cap: the claimed block, no reserve.
+Sample size (P1), Part 1(b): measured SD: per-seed spread of about 21 presentations (amendment 4's
+carried-minus-fresh on problems 1-12; the control's paired spread is measured and reported). effect: 20
+presentations (smallest effect of interest). target: 24 seeds, fixed. looks: one. spending: none.
+futility: the look's NO MOVEMENT stop; a minimum detectable effect above 20 reads INCONCLUSIVE. cap: 24
+seeds, no reserve.
