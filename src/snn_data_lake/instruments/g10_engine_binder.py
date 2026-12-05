@@ -16,8 +16,16 @@ other choice, one shared copy in a fixed order, is cheaper by a home copy per pr
 
 WHAT A SITTING MEASURES TODAY, and no more: the examinee teaches the bare learner on the structure the brain
 already has, with no growth, so the units-admitted guard is vacuous in a sitting, B inside a sitting is a
-presentation cap, and the compute limit that binds is the generation's G. The keep rule's margin is OWED
-(pinned before data); the rule below has margin zero and is a placeholder.
+presentation cap, and the compute limit that binds is the generation's G.
+
+THE KEEP RULE (both reviewers, 2026-12-05): kept iff the mean KEEP cost falls by MORE than `margin` and no
+fewer KEEP problems are solved. The margin comes from the pilot's A/A read (`aa_read`: the same settings on
+both sides; `aa_margin`: zero if every pair ties, else the 0.90 quantile of the absolute differences).
+
+THE EXAM of generation g is sat at `begin(values, g)`, BEFORE decision g is written. The settings record lives
+in the arm's home (`archive`), so every copy carries it; an exam sitting passes `FROM_RECORD`, and the
+examinee refuses unless the copy's own record folds to exactly the values on its command line. The driver
+makes the same check on the copy first, which is the red for "the copy was taken before the decision".
 
 The score store must lie outside the engine's whole root (checked against the ROOT, not one home). A problem
 id is used by one generation only, for KEEP or for EXAM, never both. Throwaway homes only: the engine and the
@@ -26,7 +34,10 @@ settings archive both refuse the live home.
 
 from __future__ import annotations
 
+import math
+import os
 import shutil
+from pathlib import Path
 
 from snn_data_lake.infra import brain_native_selfbuild as sb
 from snn_data_lake.instruments import sealed_exam as se
@@ -34,6 +45,9 @@ from snn_data_lake.readout import taught_problems as tp
 
 KEEP_SPLIT = "validation"
 SIDES = ("before", "after")
+SETTINGS_FILE = "g10_settings.bin"
+FROM_RECORD = "from_record"  # on an exam sitting's command line: fold the copy's record and compare
+HOOK = "snn_data_lake.instruments.g10_engine_binder:apply_recorded"
 
 
 class BinderRefused(RuntimeError):
@@ -44,44 +58,64 @@ def _mean(xs):
     return sum(xs) / len(xs)
 
 
-def apply_nothing(brain, settings):
-    """FIXTURE settings hook ("...g10_engine_binder:apply_nothing"): checks the names against the closed
-    list and applies NOTHING. The sites where the brain reads each setting are owed (prereg section 10)."""
-    unknown = sorted(set(settings) - set(sb._SETTINGS))
+def recorded(home):
+    """The settings the record in `home` folds to (the initial rows included)."""
+    return sb.fold_settings(str(Path(home) / SETTINGS_FILE))[0]
+
+
+def apply_recorded(brain, settings):
+    """The settings hook (`HOOK`). With `FROM_RECORD` set, the values on the command line must equal what the
+    home's own record folds to. Applies NOTHING to the brain: the sites where the brain reads each setting
+    are owed (prereg section 10)."""
+    values = {k: v for k, v in settings.items() if k != FROM_RECORD}
+    unknown = sorted(set(values) - set(sb._SETTINGS))
     if unknown:
         raise BinderRefused(f"not a setting: {unknown}")
+    if settings.get(FROM_RECORD) and recorded(os.environ["NORD_HOME"]) != values:
+        raise BinderRefused("the command line's settings differ from the home's own record")
+
+
+def aa_margin(diffs):
+    """The keep margin from the pilot's A/A differences: zero if every pair ties, else their 0.90 quantile."""
+    diffs = sorted(abs(d) for d in diffs)
+    if not diffs:
+        raise ValueError("no A/A pair was read")
+    return 0.0 if diffs[-1] == 0 else diffs[math.ceil(0.9 * len(diffs)) - 1]
 
 
 class EngineBinder:
-    """`keep` and `cost` for `g10_arms.run_arm` over a CARRIED `engine` whose brain is closed.
+    """`begin`, `keep` and `cost` for `g10_arms.run_arm` over a CARRIED `engine` whose brain is closed.
 
     `train_problems(g)` / `keep_problems(g)` / `exam_problems(g)` give that generation's problem ids; `cap`
-    is the scorer's fixed presentation cap; `tag` names the arm and run. Generation g is run under the
-    values in force when it is first asked for. `sittings` keeps one row per sealed sitting (with the
-    driver's CPU reads), `training` the engine runner's row per taught TRAIN problem, `forks` one row per
-    forked mini-generation (its ticks by kind)."""
+    is the scorer's fixed presentation cap; `tag` names the arm and run; `initial` is written to `archive`
+    (pass `str(binder.archive)` to run_arm as its lake). Rows kept: `sittings` (one per sealed sitting, with
+    the driver's CPU reads), `training` (the runner's row per taught TRAIN problem), `forks` (ticks by kind
+    per forked mini-generation), `decisions` (one per keep or A/A comparison)."""
 
-    def __init__(self, engine, store, tag, train_problems, keep_problems, exam_problems, cap):
-        if engine.mode != "CARRIED" or engine.apply_settings is None:
-            raise BinderRefused("the binder needs a CARRIED engine built with a settings hook")
+    def __init__(
+        self,
+        engine,
+        store,
+        tag,
+        train_problems,
+        keep_problems,
+        exam_problems,
+        cap,
+        initial,
+        margin=0.0,
+    ):
+        if engine.mode != "CARRIED" or engine.apply_settings != HOOK:
+            raise BinderRefused(f"the binder needs a CARRIED engine built with the hook {HOOK}")
         se.check_sealed(store, engine.scorer_homes())
-        self.engine, self.store, self.tag, self.cap = engine, store, tag, cap
+        self.engine, self.store, self.tag, self.cap, self.margin = engine, store, tag, cap, margin
         self._problems = {"train": train_problems, "keep": keep_problems, "exam": exam_problems}
-        self._used, self._ran, self._copies = {}, -1, 0
-        self.sittings, self.training, self.forks = [], [], []
-
-    def _ready(self, g, values):
-        if g not in (self._ran, self._ran + 1):
-            raise BinderRefused(f"generation {g} asked after generation {self._ran}")
-        if g == self._ran + 1:
-            self.engine.settings = dict(values)
-            e = self.engine
-            ixn = e.make_learner()
-            for p in self._ids("train", g):
-                row = e.runner(e.bind(ixn, tp.PROBLEMS[p], e.seed), None)
-                self.training.append(dict(row, generation=g, problem=p))
-            e.finish()
-            self._ran = g
+        self._used, self._ran, self._copies, self._exam = {}, -1, 0, {}
+        self.sittings, self.training, self.forks, self.decisions = [], [], [], []
+        self.archive = engine.home(0) / SETTINGS_FILE
+        if not sb.fold_settings(str(self.archive))[1]:
+            for name, value in initial.items():
+                row = {"kind": sb.SETTING_KIND, "target": name, "value": value}
+                sb.record_setting(row, value, -1, "initial", str(self.archive))
 
     def _ids(self, role, g):
         ids = list(self._problems[role](g))
@@ -116,58 +150,99 @@ class EngineBinder:
         finally:
             shutil.rmtree(copy, ignore_errors=True)
 
-    def keep(self, before, after, generation):
-        """PLACEHOLDER margin zero: kept iff the mean presentations on the KEEP problems are strictly lower
-        under `after` and no fewer of them are solved."""
-        self._ready(generation, before)
-        e, sides = self.engine, iter(SIDES)
-        state = {"copy": None, "side": None}
+    def _sit_exam(self, g, values):
+        """EXAM sittings of generation g, one fresh copy each. Refuses a copy whose record does not fold to
+        `values`: the copy was taken after the decision was written."""
+        rows = []
+        for p in self._ids("exam", g):
+            with self.engine.exam_copy(g) as copy:
+                if recorded(copy) != values:
+                    raise BinderRefused(f"generation {g}: the exam copy holds a later decision")
+                row = self._sit("exam", g, p, copy, {FROM_RECORD: True, **values})
+                row.update(trained_under=dict(values), examined_under=dict(values))
+                rows.append(row)
+        return rows
+
+    def begin(self, values, generation):
+        """Run generation `generation` under the values entering it (boot, wake, TRAIN problems, sleep,
+        close), then sit its EXAM. run_arm calls this before the generation's decision is written."""
+        if generation == self._ran:
+            return
+        if generation != self._ran + 1:
+            raise BinderRefused(f"generation {generation} asked after generation {self._ran}")
+        e = self.engine
+        e.settings = {FROM_RECORD: True, **values}
+        ixn = e.make_learner()
+        for p in self._ids("train", generation):
+            row = e.runner(e.bind(ixn, tp.PROBLEMS[p], e.seed), None)
+            self.training.append(dict(row, generation=generation, problem=p))
+        e.finish()
+        self._ran = generation
+        self._exam[generation] = self._sit_exam(generation, dict(values))
+
+    def _compare(self, kind, before, after, g):
+        if g != self._ran:
+            raise BinderRefused(f"generation {g} was not begun before its {kind} comparison")
+        e, sides, state = self.engine, iter(SIDES), {"copy": None, "side": None}
 
         def sit(copy, settings, problem, homes):
             if copy != state["copy"]:
                 state.update(copy=copy, side=next(sides))
-            return self._fresh(f"keep-{state['side']}", generation, problem, copy, settings)
+            return self._fresh(f"{kind}-{state['side']}", g, problem, copy, settings)
 
-        mini = [(p, e.seed) for p in self._ids("train", generation + 1)]
-        got = e.keep(generation, self._ids("keep", generation), before, after, sit, mini=mini)
+        mini = [(p, e.seed) for p in self._ids("train", g + 1)]
+        got = e.keep(g, self._ids("keep", g), before, after, sit, mini=mini)
         for side, fork in got["fork"].items():
             ticks = fork["receipt"]["gen_ticks"]
-            self.forks.append({"generation": generation, "side": side, "ticks": ticks})
+            self.forks.append({"generation": g, "kind": kind, "side": side, "ticks": ticks})
         cost = {s: _mean([r["presentations"] for r in got[s]]) for s in SIDES}
         solved = {s: sum(r["solved"] for r in got[s]) for s in SIDES}
-        return cost["after"] < cost["before"] and solved["after"] >= solved["before"]
+        kept = cost["before"] - cost["after"] > self.margin and solved["after"] >= solved["before"]
+        row = {"generation": g, "kind": kind, "cost": cost, "solved": solved, "kept": kept}
+        self.decisions.append(row)
+        return row
+
+    def keep(self, before, after, generation):
+        """Kept iff the mean KEEP cost falls by more than the margin and no fewer problems are solved."""
+        return self._compare("keep", before, after, generation)["kept"]
+
+    def aa_read(self, values, generation):
+        """Pilot only: the same settings on both sides. Returns the absolute difference in mean KEEP cost."""
+        row = self._compare("aa", values, values, generation)
+        return abs(row["cost"]["before"] - row["cost"]["after"])
 
     def cost(self, values, generation):
-        """Mean presentations (unsolved censored at the cap) on the generation's EXAM problems."""
-        self._ready(generation, values)
-        rows = []
-        for p in self._ids("exam", generation):
-            with self.engine.exam_copy(generation) as copy:
-                rows.append(self._sit("exam", generation, p, copy, values))  # one fresh copy each
-        return _mean([r["presentations"] for r in rows])
+        """Mean presentations (unsolved censored at the cap) on the generation's EXAM, as sat at `begin`."""
+        if generation not in self._exam:
+            raise BinderRefused(f"generation {generation}'s exam was not sat before its decision")
+        return _mean([r["presentations"] for r in self._exam[generation]])
 
 
 def main():
-    """Bare self-check (no brain): the refusals that need no engine process."""
+    """Bare self-check (no brain): the refusals and the margin rule that need no engine process."""
 
     class _E:
-        mode, apply_settings, root = "AMNESIC", "m:f", "."
+        mode, apply_settings, root = "AMNESIC", HOOK, "."
 
         def scorer_homes(self):
             return (self.root,)
 
+    args = ("t", None, None, None, 1, {})
     try:
-        EngineBinder(_E(), "store", "t", None, None, None, 1)
+        EngineBinder(_E(), "store", *args)
         raise AssertionError("red: an AMNESIC engine was bound")
     except BinderRefused:
         pass
     _E.mode = "CARRIED"
     try:
-        EngineBinder(_E(), "./scores", "t", None, None, None, 1)
+        EngineBinder(_E(), "./scores", *args)
         raise AssertionError("red: a score store under the engine's root was accepted")
     except se.Unsealed:
         pass
-    print("g10_engine_binder OK: AMNESIC refused, store under the root refused (no brain run)")
+    assert aa_margin([0, 0, 0]) == 0.0 and aa_margin(range(1, 11)) == 9
+    print(
+        "g10_engine_binder OK: AMNESIC refused, store under the root refused, A/A margin rule (no brain)"
+    )
     return 0
 
 

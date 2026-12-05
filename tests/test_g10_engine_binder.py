@@ -4,21 +4,31 @@ from pathlib import Path
 
 import pytest
 
+from snn_data_lake.infra import brain_native_selfbuild as sb
 from snn_data_lake.instruments import engine_generation as eg
+from snn_data_lake.instruments import g10_arms as ga
 from snn_data_lake.instruments import g10_engine_binder as gb
 from snn_data_lake.instruments import sealed_exam as se
 from snn_data_lake.readout import taught_problems as tp
 from tests.test_engine_generation import TeachArm  # the engine driver's own fixture arm
 
 SEED = 9900  # the exposed fixture seed the engine driver's own tests use; not a claimed seed
-HOOK = "snn_data_lake.instruments.g10_engine_binder:apply_nothing"
-VALUES = {"readout.learning_rate": 0.1}
+NAME = "readout.learning_rate"
+INITIAL = {NAME: 0.1, "selfbuild.select_lr": 0.02, "selfbuild.step_size": 0.05}
+IDS = sorted(tp.PROBLEMS)
+assert len(IDS) >= 7
+
+
+def TRAIN(g):
+    return [IDS[4 + g]]
 
 
 @pytest.fixture
-def root():
+def root(monkeypatch):
     from snn_data_lake.substrate import home as H
 
+    for k, v in ga.FIXTURE_RANGES.items():
+        monkeypatch.setitem(sb._SETTINGS, k, v)
     with H.throwaway_home() as d:
         yield Path(d)
 
@@ -32,85 +42,117 @@ def _engine(root, **kw):
         "wake_ticks": 3,
         "sleep_ticks": 3,
         "fresh_process": False,
-        "settings": dict(VALUES),
-        "apply_settings": HOOK,
+        "settings": dict(INITIAL),
+        "apply_settings": gb.HOOK,
         **kw,
     }
     return eg.carried_lake_engine(root / "arm", SEED, "CARRIED", **kw)
-
-
-IDS = sorted(tp.PROBLEMS)
-assert len(IDS) >= 7
-
-
-def TRAIN(g):
-    return [IDS[4 + g]]
 
 
 def _cap(pid):
     return 2 * tp.STABLE * len(tp.PROBLEMS[pid].items(SEED, "teach"))
 
 
-def test_keep_and_cost_sit_sealed_exams_on_fresh_copies_and_leave_the_arm_unchanged(root):
-    store = root / "scores"
+def _binder(e, root, keep, exam, **kw):
+    cap = max(_cap(p) for p in IDS[:4])
+    return gb.EngineBinder(e, root / "scores", "LOOP:t", TRAIN, keep, exam, cap, INITIAL, **kw)
+
+
+def test_exam_before_the_decision_then_keep_and_an_aa_read_on_fresh_copies(root):
     with _engine(root) as e:
-        b = gb.EngineBinder(
-            e, store, "LOOP:t", TRAIN, lambda g: [IDS[0]], lambda g: [IDS[1]], _cap(IDS[1])
-        )
-        after = dict(VALUES, **{"readout.learning_rate": 0.2})
-        kept = b.keep(VALUES, after, 0)
+        b = _binder(e, root, lambda g: [IDS[0]], lambda g: [IDS[1]])
+        assert gb.recorded(e.home(0)) == INITIAL  # the initial values are the record's first rows
+        b.begin(INITIAL, 0)
         home = eg.home_digest(e.home(0))
-        cost = b.cost(VALUES, 0)
-        assert eg.home_digest(e.home(0)) == home  # sittings never touch the arm's home
+        after = dict(INITIAL, **{NAME: 0.2})
+        kept = b.keep(INITIAL, after, 0)
+        diff = b.aa_read(INITIAL, 0)
+        cost = b.cost(after, 0)  # the exam sat at begin, whatever was decided since
+        assert eg.home_digest(e.home(0)) == home  # sittings and forks never touch the arm's home
         assert not list(e.root.glob(".exam-*")) + list(e.root.glob(".sit-*"))  # copies discarded
-    assert [r["problem"] for r in b.training] == [IDS[4]]  # generation 0 taught its TRAIN problem
-    assert [f["side"] for f in b.forks] == ["before", "after"]  # each side forked on IDS[5]
-    assert b.forks[0]["ticks"] == b.forks[1]["ticks"] and b.forks[0]["ticks"]
-    assert kept is False  # the fixture hook applies nothing: equal sides, and a tie is not kept
+        # red: once decision 0 is in the arm's record, a new exam copy is refused
+        sb.record_setting(
+            {"kind": "setting", "target": NAME, "value": 0.2}, 0.1, 0, "LOOP", str(b.archive)
+        )
+        with pytest.raises(gb.BinderRefused, match="later decision"):
+            b._sit_exam(0, INITIAL)
+    assert kept is False and diff == 0  # the hook applies nothing: both sides tie
+    assert gb.aa_margin([diff]) == 0.0
     roles = [(r["role"], r["problem"]) for r in b.sittings]
-    assert roles == [("keep-before", IDS[0]), ("keep-after", IDS[0]), ("exam", IDS[1])]
-    assert b.sittings[0]["presentations"] == b.sittings[1]["presentations"]  # the same state twice
-    assert 0 < cost <= _cap(IDS[1])
-    assert all(r["examinee_children"] == 0 and r["taught"] > 0 for r in b.sittings)
-    rows = se.read_scores(store)
-    assert len(rows) == 6 and not se.void_sittings(rows)
+    assert roles == [
+        ("exam", IDS[1]),
+        ("keep-before", IDS[0]),
+        ("keep-after", IDS[0]),
+        ("aa-before", IDS[0]),
+        ("aa-after", IDS[0]),
+    ]
+    exam = b.sittings[0]
+    assert exam["trained_under"] == exam["examined_under"] == INITIAL and exam["taught"] > 0
+    assert 0 < cost <= b.cap and all(r["examinee_children"] == 0 for r in b.sittings)
+    assert [r["problem"] for r in b.training] == [IDS[4]]  # generation 0 taught its TRAIN problem
+    assert [(f["kind"], f["side"]) for f in b.forks] == [
+        ("keep", "before"),
+        ("keep", "after"),
+        ("aa", "before"),
+        ("aa", "after"),
+    ]
+    assert len({str(f["ticks"]) for f in b.forks}) == 1 and b.forks[0]["ticks"]
+    assert [d["kind"] for d in b.decisions] == ["keep", "aa"]
+    rows = se.read_scores(root / "scores")
+    assert len(rows) == 10 and not se.void_sittings(rows)
 
 
-def test_red_refusals(root):
+def test_the_margin_decides_a_keep(root):
+    with _engine(root) as e:
+        b = _binder(e, root, None, None, margin=2.0)
+        b._ran = 0
+        e.keep = lambda g, problems, before, after, sit, mini: {
+            "fork": {},
+            "before": [{"presentations": 10, "solved": True}],
+            "after": [{"presentations": after["p"], "solved": after["s"]}],
+        }
+        b._problems = {"train": lambda g: [], "keep": lambda g: []}
+        assert b.keep({}, {"p": 7, "s": True}, 0) is True
+        assert (
+            b.keep({}, {"p": 8, "s": True}, 0) is False
+        )  # a gain of exactly the margin is not kept
+        assert b.keep({}, {"p": 1, "s": False}, 0) is False  # fewer solved is never kept
+
+
+def test_red_refusals(root, monkeypatch):
     with _engine(root) as e:
         with pytest.raises(se.Unsealed, match="disjoint"):
-            gb.EngineBinder(e, e.root / "scores", "t", None, None, None, 1)
-        b = gb.EngineBinder(e, root / "scores", "t", None, lambda g: ["ii.twin"], None, 1)
+            gb.EngineBinder(e, e.root / "scores", "t", None, None, None, 1, INITIAL)
+        b = _binder(e, root, lambda g: ["ii.twin"], None)
         with pytest.raises(gb.BinderRefused, match="asked after"):
-            b._ready(1, VALUES)
+            b.begin(INITIAL, 1)
+        with pytest.raises(gb.BinderRefused, match="not begun"):
+            b.keep(INITIAL, INITIAL, 0)
+        with pytest.raises(gb.BinderRefused, match="not sat before"):
+            b.cost(INITIAL, 0)
         b._ids("keep", 0)
         with pytest.raises(gb.BinderRefused, match="already used"):
             b._ids("keep", 1)
         with pytest.raises(gb.BinderRefused, match="not a setting"):
-            gb.apply_nothing(None, {"growth.k_max": 3})
-    with pytest.raises(gb.BinderRefused, match="settings hook"):
-        with _engine(root, settings=None, apply_settings=None) as e:
-            gb.EngineBinder(e, root / "scores", "t", None, None, None, 1)
+            gb.apply_recorded(None, {"growth.k_max": 3})
+        # red: an exam sitting whose command line disagrees with the home's own record is refused
+        monkeypatch.setenv("NORD_HOME", str(e.home(0)))
+        gb.apply_recorded(None, {gb.FROM_RECORD: True, **INITIAL})
+        with pytest.raises(gb.BinderRefused, match="differ from the home's own record"):
+            gb.apply_recorded(None, {gb.FROM_RECORD: True, **dict(INITIAL, **{NAME: 0.2})})
+    with pytest.raises(gb.BinderRefused, match="hook"):
+        with _engine(root, apply_settings="tests.test_engine_generation:_note_settings") as e:
+            gb.EngineBinder(e, root / "scores", "t", None, None, None, 1, INITIAL)
 
 
-def test_run_arm_drives_two_generations_through_the_engine_binder(root, monkeypatch):
-    from snn_data_lake.infra import brain_native_selfbuild as sb
-    from snn_data_lake.instruments import g10_arms as ga
-
-    name = "readout.learning_rate"
-    monkeypatch.setitem(sb._SETTINGS, name, ga.FIXTURE_RANGES[name])
-    ids = IDS
-    cap = max(_cap(p) for p in ids[:4])
-    initial = {name: 0.1, "selfbuild.select_lr": 0.02, "selfbuild.step_size": 0.05}
-    with _engine(root, settings=dict(initial)) as e:
-        b = gb.EngineBinder(
-            e, root / "scores", "LOOP:t", TRAIN, lambda g: [ids[g]], lambda g: [ids[2 + g]], cap
-        )
-        rows = ga.run_arm("LOOP", 2, b, str(root / "settings.bin"), initial, 2.0, 7)
+def test_run_arm_drives_two_generations_through_the_engine_binder(root):
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [IDS[g]], lambda g: [IDS[2 + g]])
+        rows = ga.run_arm("LOOP", 2, b, str(b.archive), INITIAL, 2.0, 7)
     assert [r["generation"] for r in rows] == [0, 1] and all(r["id"] for r in rows)
     assert all(
-        r["kept"] is False and r["values"] == initial for r in rows
+        r["kept"] is False and r["values"] == INITIAL for r in rows
     )  # the hook applies nothing
     assert len(e.receipts) == 2  # one engine generation per arm generation
+    assert [r["role"] for r in b.sittings] == ["exam", "keep-before", "keep-after"] * 2
     assert [r["problem"] for r in b.training] == IDS[4:6] and len(b.forks) == 4
-    assert [r["role"] for r in b.sittings] == ["keep-before", "keep-after", "exam"] * 2

@@ -49,3 +49,6 @@ No battery was run. Owed to the final battery:
 - Binder moved onto the driver at c1ef62ab and the plan at 24b5aa9 (merge 859127d): a generation now teaches its
   TRAIN problems; KEEP forks a mini-generation per side on the next generation's TRAIN problems; each sitting
   has its own copy of the forked state. Same three tests (about 2 min). Keep margin is zero, a placeholder.
+- Binder at the reviewers' final rules (plan r12, merge eebe7c1): keep margin + A/A read, exam sat at the start
+  of the generation before its decision, settings record inside the arm's home with the examinee's record
+  check. `tests/test_g10_engine_binder.py` is now 4 tests (about 3 min); re-run `tests/test_g10_arms.py` (17).
