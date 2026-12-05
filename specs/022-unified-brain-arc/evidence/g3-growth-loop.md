@@ -1367,3 +1367,18 @@ b8cba052, pre-data, reviewer-level).** `memory/archive/sndl-board-live/SEEDS.md`
 EXPOSED (F32 probe). Line 49: 9106-9115 WITHDRAWN. Line 50: 9060-9070 F32 rerun dev seeds RECORDED. Entered in
 `G3_BOARD_CLAIM`; a confirmatory read still needs the lead's written go.
 
+
+
+## DATED ADDENDUM 2026-12-05 (c) (C16 read on 9900-9907; reviewers A and B; no confirmatory seed read)
+
+- **C16 result** (record `g3-c16-port-control-1205.md`): C1-d PASS, (i) S0C1 PASS, (ii) REFUSED: the (ii)
+  witness (mixed-sign weights) cannot be expressed as a first-crossing grown unit, so the port has no positive
+  control on (ii).
+- **(ii) is UNREAD in G3**, neither a pass nor a null, until a witness a first-crossing unit can express is
+  registered (a G2 contract change with its own amendment). G3 confirms on C1-d (primary) and S0C1 only.
+- **Decoys.** Row C16 calls `decoy_units` "norm-matched"; as built the function applies no norm rule. The
+  decoys stay a reported comparator, never a red. On C1-d no decoy could be embedded, so the specificity
+  evidence there is the provably incapable arm alone.
+- **The verdict is bound** to the canonical incumbent with the plasticity stack off; C16 is re-run on the
+  repaired stack before any confirmatory seed. The reds are also read at the confirmatory horizon (9,200 epochs).
+

@@ -89,3 +89,51 @@ Things the run shows that a reader should know:
 
 Owed: reviewers A and B on readings R1-R8 and the pass rule; the final full battery (logged in
 BATTERY-OWED-PR23.md).
+
+## 6. Reviewers' ruling and folds (2026-12-05 09:27Z relay; written BEFORE the horizon run of fold 3)
+
+Reviewers A and B CONFIRMED C16 at ca8377e6: readings R1-R8 accepted, the every-seed pass rule stays. Both
+rule that G3 may NOT confirm on (ii) without a C16 reading: (ii) stays unread, neither a pass nor a null
+(dated note appended to `g3-growth-loop.md`); G3 confirms on C1-d (primary) and S0C1. Reading (ii) later needs
+a witness a first-crossing unit can express (a G2 contract change with its own amendment).
+
+**Fold 1 (A+B), the certificate after an admission.** Every place the loop reads the certificate once a unit
+may have been admitted (`growth_loop.GrowthLoop.run`, PR 18's file, not changed here):
+- `kind = learner.diagnose()` at the top of every loop turn (gated arms). DATA -> CONTRADICTORY (terminal).
+  CAPACITY / STATE / STATE+CAPACITY -> one more batch if the budget gate allows. Anything else (SEPARABLE,
+  UNRESOLVED) -> no growth, one attempt, an idle count.
+- At `idle >= A_MAX` (3 consecutive no-growth attempts): terminal `LEARNING_RULE_DEFICIT` if the last reading
+  was SEPARABLE, else terminal `UNRESOLVED`.
+- `ArmLearner.diagnose` -> `capacity_certificate.diagnose`: with grown units present it can return only DATA,
+  a growth kind (the lift witness fires) or UNRESOLVED; SEPARABLE is unreachable with a segment (no
+  grown-segment separator reader).
+Read against the condition: UNRESOLVED never triggers growth and is never read as CAPACITY (true as built).
+But two dispositions are NOT what the condition asks: (a) after an admission, three unsolved attempts under
+UNRESOLVED END the run with terminal state UNRESOLVED, so the certificate reading together with the attempt
+cap, not the solved predicate alone, closes the problem; (b) `LEARNING_RULE_DEFICIT` depends on a SEPARABLE
+reading, which cannot occur once a unit is admitted, so that disposition is unusable for grown segments until
+the missing reader exists. Both are reported to the reviewers and the landing thread; no loop code is changed
+here. Until ruled, a G3 arm's terminal UNRESOLVED after an admission is reported as "attempt cap reached,
+separability not readable", never as a certificate verdict.
+
+**Fold 2 (A).** The verdict is bound to the learner it ran on: canonical incumbent, plasticity stack OFF.
+When G2's stack repair lands C16 is re-run on that configuration before any confirmatory seed. (The
+WITNESS_STACK cell is today's stack, not the repaired one.)
+
+**Fold 3 (A), horizon.** One confirmatory loop run can teach at most (5 + 6 x A_MAX) x E = 23 x 400 = 9,200
+epochs (`C16_HORIZON`). The three reds on c1d and i.S0C1 are re-read at that horizon on 9900-9907; rule fixed
+now: every red cell must be UNSOLVED at 9,200 epochs on every seed, else that problem's C16 turns RED. Data:
+`evidence/g3-c16/rows-horizon.jsonl`. INCUMBENT's exposure in a confirmatory family (V6: the targeted arm's
+total) is bounded by the same number.
+
+**Fold 4 (A), embedding agreement.** `c16_agreement(problem, seed)`: per split, how many (unit, text) pairs
+have the embedded unit spiking exactly where the static witness fires, on validation and future probe texts.
+Reported in section 7; a disagreement is a finding, not a red (thresholds stay taught-only).
+
+**Fold 5.** The frozen row calls `decoy_units` norm-matched; as built it is not (N(0,1) weights on all 52
+synapses, no norm rule). Dated note appended to `g3-growth-loop.md`. On C1-d every decoy embedding was refused,
+so C1-d's specificity evidence is the INCAPABLE arm alone; there is no decoy comparator there.
+
+## 7. Fold results
+
+(appended after the horizon run)

@@ -33,7 +33,12 @@ from unittest import mock
 
 from snn_data_lake.growth import capacity_certificate
 from snn_data_lake.growth.grown_code import GrownUnit, _drive, admit_rows
-from snn_data_lake.growth.growth_loop import GrowthLoop, label_probabilities, trace_train
+from snn_data_lake.growth.growth_loop import (
+    A_MAX,
+    GrowthLoop,
+    label_probabilities,
+    trace_train,
+)
 from snn_data_lake.infra import paired_statistic as pc
 from snn_data_lake.instruments import delayed_cue as dc
 from snn_data_lake.readout import taught_problems as tp
@@ -607,6 +612,93 @@ def presized_outcome(arm_name, make_arm, targeted, *, budget, batch=9, source=No
     return {"solved": False, "future_solved": False, "size": None, "state": "UNSOLVED"}
 
 
+# ---- C9: the gain needs the new units (2.9 row C9 and "C9's comparison population") -------------------------
+def _future_hits(arm):
+    """A fresh learning-OFF future read: one bool per presentation (C9's per-item unit)."""
+    reads = tp.read_split(arm.problem, arm.seed, "future", arm.reader.route)
+    return [answer == label for answer, label in reads]
+
+
+def c9_read(arm):
+    """C9 on one SOLVED arm (a missing solve is REFUSED: it is no silencing result). Reads the future split
+    with every grown unit silenced (must fail) and, on a combo family, with the k matched grown units and,
+    separately, the k matched DISTRACTOR input sources silenced (the sources must not fail it); elsewhere the
+    row is labelled "no matched control". The learner is restored after every read; nothing is taught."""
+    from snn_data_lake.growth.candidate_lifecycle import match_sources, silence_units
+    from snn_data_lake.growth.grown_code import latency
+
+    if not (arm.attempts and arm.attempts[-1]["solved"] and arm.future_solved()):
+        return {"state": "REFUSED", "why": "the arm did not solve validation and future"}
+    learner, segment, context = arm.learner, arm.segment, arm.learner._g9_context
+    texts = [arm.reader.text(e) for e in arm.problem.episodes(arm.seed, "future")]
+
+    def silenced(ids):
+        arm._install(silence_units(segment, ids))
+        try:
+            return _future_hits(arm)
+        finally:
+            learner._g9_context = context
+
+    out = {
+        "state": "READ",
+        "grown": len(segment),
+        "items": texts,
+        "hits": [answer == label for answer, label in arm.future_reads()],
+        "all_silenced": silenced([u.unit_id for u in segment]),
+    }
+    family = tp.COMBO_FAMILIES.get(getattr(arm.problem, "family", None))
+    if family is None:
+        return {**out, "control": "no matched control"}
+    ranks = [list(learner.encode(text_features(t, learner.n_in))) for t in texts]
+    grown = [
+        (
+            u.unit_id,
+            sum(x * x for x in u.out) ** 0.5,
+            sum(latency(u, r, learner.tau) is not None for r in ranks) / len(ranks),
+        )
+        for u in segment
+        if u.active
+    ]
+    buckets = {dc.bucket(w): w for w in family["R1"] + family["R2"]}
+    sources = [
+        (
+            b,
+            sum(n.w[b] ** 2 for n in learner.neurons) ** 0.5,
+            sum(word in t.split() for t in texts) / len(texts),
+        )
+        for b, word in sorted(buckets.items())
+    ]
+    pairs = match_sources(sources, grown)
+    out.update(k=len(pairs), pairs=pairs)
+    if not pairs:
+        return {**out, "control": "no matched pair"}
+    out["matched_grown_silenced"] = silenced([uid for _, uid in pairs])
+    kept = [[n.w[b] for b, _ in pairs] for n in learner.neurons]
+    try:
+        for n in learner.neurons:
+            for b, _ in pairs:
+                n.w[b] = 0.0
+        out["matched_sources_silenced"] = _future_hits(arm)
+    finally:
+        for n, row in zip(learner.neurons, kept, strict=True):
+            for (b, _), value in zip(pairs, row, strict=True):
+                n.w[b] = value
+    return {**out, "control": "matched"}
+
+
+def c9_verdict(row):
+    """PASS iff silencing every grown unit fails future AND (matched control) silencing the matched
+    distractor sources does not; REFUSED on an unsolved arm; UNCONTROLLED where no matched control exists
+    (the all-silenced reading is reported, never called a pass)."""
+    if row["state"] == "REFUSED":
+        return "REFUSED"
+    if all(row["all_silenced"]):
+        return "RED"
+    if row["control"] != "matched":
+        return "UNCONTROLLED"
+    return "PASS" if all(row["matched_sources_silenced"]) else "RED"
+
+
 # ---- C10: the candidates' training signal matters (2.9 row C10; record g3-c10-shuffled-labels-1205.md) -----
 def future_score(arm):
     """C10's endpoint: the fraction of the arm's one future read answered correctly."""
@@ -688,6 +780,12 @@ C16_REDS = (
 )  # must stay unsolved; DECOY and WITNESS_STACK are reported only
 
 
+#: fold 3 (reviewer A): the longest exposure one confirmatory loop run can teach -- 5 whole batches inside the
+#: 52-unit budget, each followed by one attempt, plus A_MAX no-growth attempts in each of the 6 stretches around
+#: them (growth_loop.run) -- so the reds are also read unsolved at this horizon
+C16_HORIZON = (5 + 6 * A_MAX) * EPOCHS
+
+
 class C16Refused(ValueError):
     """A planted unit cannot be expressed as a first-crossing grown unit on this problem's taught texts."""
 
@@ -730,6 +828,30 @@ def c16_units(arm, cell, witness_name):
         planted = witness
     units = tuple(c16_embed(arm, i, u.w, u.fires) for i, u in enumerate(planted))
     return tuple(u.silenced() for u in units) if cell == "MASKED" else units
+
+
+def c16_agreement(problem_id, seed):
+    """Fold 4 (reviewer A): how often each embedded witness unit spikes exactly where the static witness
+    fires, on the validation and future probe texts (label-free; no learner output is read). Returns
+    {split: [agreeing texts, texts]} summed over the two units."""
+    from snn_data_lake.growth.grown_code import latency
+
+    learner = tp.canonical_incumbent(seed)
+    arm = ArmLearner(learner, tp.PROBLEMS[problem_id], seed)
+    name = C16_PROBLEMS[problem_id]
+    pairs = list(zip(c16_units(arm, "WITNESS", name), dc.witness_units(name), strict=True))
+    out = {}
+    for split in ("validation", "future"):
+        texts = [arm.reader.text(e) for e in arm.problem.episodes(seed, split)]
+        agree = 0
+        for text in texts:
+            ranks = list(learner.encode(text_features(text, learner.n_in)))
+            agree += sum(
+                (latency(unit, ranks, learner.tau) is not None) == hand.fires(dc.code(text))
+                for unit, hand in pairs
+            )
+        out[split] = [agree, len(texts) * len(pairs)]
+    return out
 
 
 def c16_cell(problem_id, seed, cell, *, epochs=EPOCHS):
