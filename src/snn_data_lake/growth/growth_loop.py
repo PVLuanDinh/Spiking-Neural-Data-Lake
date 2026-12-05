@@ -84,7 +84,9 @@ class BudgetValues:
 #: teaching on the existing episode with no lifetime cap"; record specs/022-unified-brain-arc/evidence/
 #: one-grower-d1-standing-renewal-1205.md section 3): the standing problems, exempt from k_max (O2) on
 #: every home. Exactly one id, the percept problem (growth/grower.py PERCEPT_PROBLEM); read ONLY by
-#: `Ledger.new_teaching` (static red: tests/test_one_grower_t5_commit.py). Taught problems keep k_max.
+#: `Ledger.new_teaching` and, for GAP4 r21 1.2 (no row may write SOLVED), the two SOLVED writers
+#: `record_attempt` and `set_state` (static red: tests/test_one_grower_t5_commit.py). Taught problems
+#: keep k_max.
 #: DATED P3 ROW (D-716 hold, r21 7.3 (ii)): the standing branch of new_teaching has no production caller
 #: until GAP4 step 10 (the budget half: turnover renewal at the refit) lands; region growth, reason
 #: "awaiting GAP4 step 10", dated 2026-12-05, expires 2026-12-31, then re-panelled for deletion (P3).
@@ -275,9 +277,14 @@ class Ledger:
         self._write(problem_id, "run")
 
     def record_attempt(self, problem_id, solved, epochs=None):
+        if solved and problem_id in STANDING_PROBLEMS:  # GAP4 r21 1.2 / red 5d
+            raise LedgerError(f"standing problem {problem_id!r}: no row may write SOLVED")
         self._write(problem_id, "attempt", solved=bool(solved), epochs=epochs)
 
     def set_state(self, problem_id, state, evidence=None):
+        if state == "SOLVED" and problem_id in STANDING_PROBLEMS:  # GAP4 r21 1.2 / red 5d: its
+            # predicate is read each refit and gates growth; it is never persisted as a closing state
+            raise LedgerError(f"standing problem {problem_id!r}: no row may write SOLVED")
         extra = {} if evidence is None else {"evidence": evidence}
         self._write(problem_id, "state", state=state, **extra)
 

@@ -499,9 +499,11 @@ class NeurogenesisSelfImprove:
         self._appended = 0
         self._pending = {}
         self.last_commit = None
-        self.retention_probe = (
-            None  # T5: callable(kept candidate ids) -> bool over the solved problems
-        )
+        # T5: callable(kept candidate ids) -> bool over the solved problems
+        self.retention_probe = None
+        self.refit_records = []  # GAP4 step 7/8 per-refit records (instrument; see _refit_record)
+        self.slot_cause = None  # the slot's named reason for its last refusal, if it gave one
+        self._commit_pruned = 0  # this refit's T5 commit prunes (for the per-refit record)
         self.transition_refusals = {}  # the last hydration's refusal tally, by reason
         self.transition_write_refusals = 0  # observations refused because the sink did not land
         self._transitions_hydrated = False
@@ -722,8 +724,10 @@ class NeurogenesisSelfImprove:
         # whose fit and readout solve take in the same post-birth rows that judge them
         from snn_data_lake.growth.grower import _refuse, commit_percept
 
+        self._commit_pruned = 0
         try:
-            commit_percept(self)
+            crep = commit_percept(self)
+            self._commit_pruned = 0 if crep is None else int(crep["pruned"])
         except Exception as exc:  # a failed commit write closes growth (fails safe; reviewer A C1)
             _refuse(self, exc)
             return
@@ -753,15 +757,26 @@ class NeurogenesisSelfImprove:
         # motion) and that evidence IS this stream -- a gate that stopped the measurement
         # would weld itself shut. An engine that has never grown ignores a closed gate:
         # the criterion has no evidence about a substrate that does not exist.
+        # GAP4 step 8 (r21 1.3, OPEN-1 (b) as ruled): the existing gate consult runs FIRST and unchanged;
+        # the slot's pre-fit ask (the standing problem's predicate) is made at EVERY refit that gets here,
+        # whatever the gate answered, so the flip count misses no refit; either refusal takes the ONE
+        # measurement-only branch; a never-grown refusal returns with one floors row and no trajectory row.
+        closed = (
+            self._model is not None
+            and self._growth_gate is not None
+            and not self._growth_gate(self.trajectory)
+        )
+        self.slot_cause = None
         refused = self.admission is not None and not self.admission("pre", 0)
+        cause = (self.slot_cause or "slot") if refused else ("gate" if closed else None)
         if self._model is None:
             if refused:  # nothing grown, nothing to measure: the refusal grows nothing
+                self._refit_record(cause, n_tr=len(tr_list), added=0, pruned=0, replaced=False)
                 return
-        else:
-            closed = self._growth_gate is not None and not self._growth_gate(self.trajectory)
-            if refused or closed:
-                self._row_for_kept_model(x_te, y_te, va_list)
-                return
+        elif refused or closed:
+            self._row_for_kept_model(x_te, y_te, va_list)
+            self._refit_record(cause, n_tr=len(tr_list), added=0, pruned=0, replaced=False)
+            return
         # MEASURED ROUTING, not availability routing (P5a, 2026-08-05). `self.device` is
         # "cuda if a card exists" -- decided by `torch.cuda.is_available()` at construction, before
         # anything knows how big the work is. This refit's element count is not a guess: it is
@@ -832,10 +847,14 @@ class NeurogenesisSelfImprove:
             # n_added counts the fit's NEW survivors only (index >= n_before); an inherited unit the
             # prune drops is not subtracted. Pinned for the first fit only; a test with an inherited
             # unit pruned is owed before step 5 or 6 reads n_added.
+            self.slot_cause = None
             if not self.admission("post", n_added):  # refused whole: the fit is not adopted
                 self._pruned = pruned_before
                 if self._model is not None:
                     self._row_for_kept_model(x_te, y_te, va_list)
+                self._refit_record(
+                    self.slot_cause or "slot", n_tr=len(tr_list), added=0, pruned=0, replaced=False
+                )
                 return
         labels, ticket, batch_id = label_percept(
             self,
@@ -860,6 +879,14 @@ class NeurogenesisSelfImprove:
         self._n_units = model.n_units
         self._acc = acc
         self.trajectory.append((self.ticks, model.n_units, acc))
+        rep = self.last_admission or {}
+        self._refit_record(
+            None,
+            n_tr=len(tr_list),
+            added=int(rep.get("admitted", 0)),
+            pruned=int(rep.get("retired", 0)),
+            replaced=True,
+        )
         # RETAIN the grown model (owner decision 2026-07-30, P0 amended to match). Until now this
         # method read n_units and acc off `model` and let it fall out of scope, so the substrate was
         # discarded at the end of EVERY refit -- not merely on restart -- and `grown_units` was a
@@ -884,6 +911,25 @@ class NeurogenesisSelfImprove:
     #   arm_config.py -- joint limits. distinct-from: growth/neuron_zoo.py -- neuron cell adapters.
     #   distinct-from: reservoir/recurrent_pool.py -- synapse table. This is the closed-gate branch
     #   of _refit moved verbatim so the refused-admission exits share it. All sites read.
+    def _refit_record(self, cause, *, n_tr, added, pruned, replaced):
+        """GAP4 step 7's per-refit record (r21 1.4 and r7, built with step 8): units added and units
+        pruned (both branches; 0 and 0 on the measurement-only branch), the refusal cause (None, "gate",
+        or the slot's: "predicate", "unmatched", "budget", "label"), whether a retained model was
+        present, whether the substrate was replaced, the recorded n_tr and the units held after it.
+        An instrument (P3 benchmark harness): read by the flip-rate report, never by a rule."""
+        self.refit_records.append(
+            {
+                "tick": int(self.ticks),
+                "added": int(added),
+                "pruned": int(pruned) + int(self._commit_pruned),  # the T5 commit's prunes too
+                "cause": cause,
+                "retained": self._model is not None,
+                "replaced": bool(replaced),
+                "n_tr": int(n_tr),
+                "held": 0 if self._model is None else int(self._model.W.shape[0]),
+            }
+        )
+
     def _row_for_kept_model(self, x_te, y_te, va_list):
         m = self._model
         beta_inst = self._batch_beta if self._batch_beta is not None else m.beta

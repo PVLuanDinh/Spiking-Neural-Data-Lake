@@ -712,11 +712,64 @@ def restore_percept(
     return True
 
 
+#: the standing problem's readings at a refit decision point (GAP4 r21 1.1 and 1.5)
+SOLVED, UNSOLVED, UNMATCHED = "SOLVED", "UNSOLVED", "UNMATCHED"
+
+
+def percept_reading(engine):
+    """GAP4 r21 1.1 / 1.5: the standing percept problem's reading at a refit decision point.
+
+    SOLVED iff the PREVIOUS refit's held-out accuracy (the last trajectory row) is STRICTLY above the
+    larger of THAT refit's two floors (majority, persistence), the floors row matched BY TICK. No
+    trajectory row (a never-grown engine): UNSOLVED by construction (reported separately, never the
+    UNSOLVED arm's red). A trajectory row with no floors row at its tick: UNMATCHED, the third named
+    reading (OD-9 (b)): growth refused, the measurement-only branch still runs. No margin (OD-7)."""
+    if not engine.trajectory:
+        return UNSOLVED
+    tick, _units, acc = engine.trajectory[-1]
+    floors = [(maj, per) for t, maj, per in engine.baselines if t == tick]
+    if not floors:
+        return UNMATCHED
+    maj, per = floors[-1]
+    return SOLVED if acc > max(maj, per) else UNSOLVED
+
+
 class PerceptProblem:
-    """Adapter over the percept neurogenesis engine; the B1 refit stays unmoved in the engine."""
+    """Adapter over the percept neurogenesis engine; the B1 refit stays unmoved in the engine.
+
+    GAP4 step 8 (r21 1.3): it holds the standing problem's admission slot. `install()` sets the
+    engine's `admission` to `slot`; the pre-fit ask reads the predicate (the floors are read here, the
+    growth_gate keeps its one-argument signature) and asks the one stop rule,
+    GrowthStop.should_grow_problem, observed with spend 0, allowance 0 and batch 0 while no budget form
+    is in place (r21 1.3 last bullet; the budget half is step 10). Every pre-fit reading is recorded
+    (tick, reading) for the flip-rate report. The post-fit ask does labels only (step 10 adds the
+    budget)."""
 
     def __init__(self, engine: NeurogenesisSelfImprove):
         self.engine = engine
+        self.readings = []  # (tick, reading) at every pre-fit ask
+
+    def install(self):
+        from snn_data_lake.growth.growth_stop import GrowthStop
+
+        self._stop = GrowthStop()
+        self.engine.admission = self.slot
+        return self
+
+    def slot(self, ask, n):
+        eng = self.engine
+        if ask != "pre":
+            return True  # labels only until GAP4 step 10 (the label gate runs in the admission)
+        reading = percept_reading(eng)
+        self.readings.append((int(eng.ticks), reading))
+        if reading == UNMATCHED:
+            eng.slot_cause = "unmatched"
+            return False
+        self._stop.observe_problem(PERCEPT_PROBLEM, reading == SOLVED, 0, 0.0, 0)
+        if not self._stop.should_grow_problem(PERCEPT_PROBLEM):
+            eng.slot_cause = "predicate"
+            return False
+        return True
 
 
 class Grower:

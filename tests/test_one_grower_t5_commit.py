@@ -276,8 +276,9 @@ def test_a_fresh_process_folds_the_same_allowance_and_spend_and_unspent_allowanc
 
 
 def test_the_standing_exemption_is_one_id_read_only_by_new_teaching(tmp_path):
-    """D1-R7 (static): STANDING_PROBLEMS holds exactly the percept id and is read by no function but
-    Ledger.new_teaching; a planted second id or a planted second reader is red."""
+    """D1-R7 (static): STANDING_PROBLEMS holds exactly the percept id and is read by no function
+    but Ledger.new_teaching and the two SOLVED writers (r21 1.2); a planted second id or reader is
+    red."""
     import ast
     import pathlib
 
@@ -297,7 +298,11 @@ def test_the_standing_exemption_is_one_id_read_only_by_new_teaching(tmp_path):
 
     src = pathlib.Path(growth_loop.__file__).parents[1]
     assert growth_loop.STANDING_PROBLEMS == frozenset({GR.PERCEPT_PROBLEM})
-    assert readers(src) == {"growth_loop.py::new_teaching"}
+    assert readers(src) == {
+        "growth_loop.py::new_teaching",
+        "growth_loop.py::record_attempt",  # GAP4 r21 1.2 / red 5d: no SOLVED row
+        "growth_loop.py::set_state",
+    }
     planted = tmp_path / "planted.py"
     planted.write_text("def sneak(p):\n    return p in STANDING_PROBLEMS\n", encoding="utf-8")
     assert readers(tmp_path) == {"planted.py::sneak"}, "the static red cannot fire"
