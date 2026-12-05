@@ -98,7 +98,10 @@ REFUSED_PREFIX = f"{PROTOTYPES_STATE.removesuffix('.json')}.refused."
 RESERVOIR_STATE = "reservoir_pool.json"
 #: names of the reservoir records `_flush_reservoir` keeps before overwriting a refused one
 RESERVOIR_REFUSED_PREFIX = f"{RESERVOIR_STATE.removesuffix('.json')}.refused."
-RESERVOIR_SCHEMA = "d14.reservoir.v2"  # v2: the recording seed is offset (RESERVOIR_SEED_BASE)
+RESERVOIR_SCHEMA = (
+    "d14.reservoir.v3"  # v3: + `models` (D4 Phase B A22.4; ONE v3 with D3's watermark)
+)
+RESERVOIR_SCHEMA_V2 = "d14.reservoir.v2"  # v2: the recording seed is offset (RESERVOIR_SEED_BASE)
 _RESERVOIR_STATE_KEYS = {"ticks", "count", "boundary", "fired", "kernel_hex", "fingerprint"}
 #: Ported from claude/d14-build (its PREREG A1.5): the reservoir's recording seed is the brain
 #: seed offset into [RESERVOIR_SEED_BASE, RESERVOIR_SEED_BASE + RESERVOIR_SEED_MAX], a range above
@@ -120,14 +123,18 @@ def reservoir_recording_seed(brain_seed):
     return RESERVOIR_SEED_BASE + brain_seed
 
 
-def make_reservoir(seed):
+def make_reservoir(seed, neuron_models=None):
     """The brain's one liquid reservoir pool (P4d, D14): Part D's tuned g1 LSM through the one pool
     factory the posed-problem readers use, form "carried", window 0, recording seed
-    `reservoir_recording_seed(seed)`."""
+    `reservoir_recording_seed(seed)`. `neuron_models` (D4 Phase B, A22.3): the pool's NeuronSpec,
+    None = pure LIF (byte-identical to the K pool)."""
     from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
     from snn_data_lake.reservoir.recurrent_pool import N_IN, make_pool
 
-    pool = make_pool("lsm", PD_POOL_CONFIG, reservoir_recording_seed(seed), "carried", window=0)
+    host = {} if neuron_models is None else {"neuron_models": neuron_models}
+    pool = make_pool(
+        "lsm", PD_POOL_CONFIG, reservoir_recording_seed(seed), "carried", window=0, **host
+    )
     if pool.w_in.shape[1] != N_IN:  # the wake percept is fed as-is: the encoder must be N_IN wide
         raise ValueError(f"REFUSED: reservoir encoder width {pool.w_in.shape[1]}, not {N_IN}")
     return pool
@@ -145,6 +152,7 @@ def _reservoir_binding(pool, seed):
         "params_crc": pool.params_fingerprint(),
         "input_crc": _crc_arrays({"w_in": pool.w_in}),
         "host": [pool.frac_bits, pool.p_parts, pool.threads],
+        "models": pool._spec.record(),
     }
 
 
@@ -167,14 +175,20 @@ def reservoir_carrier(pool, seed, ticks):
     }
 
 
-def restore_reservoir(rec, seed):
+def restore_reservoir(rec, seed, neuron_models=None):
     """(pool, ticks) rebuilt from `rec` onto a fresh `make_reservoir(seed)`; ValueError("REFUSED:
     ...") for a malformed record, one bound to another build (`foreign`), or one whose restored
     pool does not reproduce the recorded fingerprint. Nothing is installed on a refusal."""
     from snn_data_lake.gates.replay_gate import restore
 
-    pool = make_reservoir(seed)
+    pool = make_reservoir(seed, neuron_models)
     binding = _reservoir_binding(pool, seed)
+    if isinstance(rec, dict) and rec.get("schema") == RESERVOIR_SCHEMA_V2 and "models" not in rec:
+        # A22.4: a v2 record was written by a pure-LIF pool; it reads as one (and so a mixed brain
+        # refuses it as bound to other models). The watermark's v2 rule is the D3 thread's.
+        from snn_data_lake.growth.neuron_zoo import PURE_LIF
+
+        rec = dict(rec, schema=RESERVOIR_SCHEMA, models=PURE_LIF.record())
     if not (isinstance(rec, dict) and set(rec) == set(binding) | _RESERVOIR_STATE_KEYS):
         raise ValueError("REFUSED: malformed reservoir record")
     foreign = [k for k, v in binding.items() if rec[k] != v]
@@ -390,8 +404,11 @@ class Brain:
         device="cuda",
         self_history_path=None,
         persist=None,
+        neuron_models=None,
     ):
         self._seed = int(seed)
+        #: D4 Phase B (A22.3): THE reservoir's NeuronSpec; None = pure LIF (the K pool, byte-identical)
+        self._neuron_models = neuron_models
         self.route_consumption = True
         self._route_pending = None
         self._lake_path = lake_path  # API parity; LiveBrain owns its WM lake
@@ -788,7 +805,7 @@ class Brain:
         # (`make_reservoir`), restored from the lake when persisted (`_restore_reservoir`).
         # `_wake_tick` drives it with each wake percept; its output is NOT consumed yet (the
         # readout return is the next step).
-        self.reservoir = make_reservoir(self._seed)
+        self.reservoir = make_reservoir(self._seed, self._neuron_models)
         self._reservoir_ticks = 0  # wake percepts the pool took, carried across restarts
         self._reservoir_refusals = 0  # wake percepts refused (wrong shape, non-finite, raised)
         self._reservoir_width_refusals = 0  # of those, refused for a width other than N_IN
@@ -5643,7 +5660,9 @@ class Brain:
         if rec is None:
             return "absent: fresh pool (the lake holds no reservoir record)"
         try:
-            self.reservoir, self._reservoir_ticks = restore_reservoir(rec, self._seed)
+            self.reservoir, self._reservoir_ticks = restore_reservoir(
+                rec, self._seed, self._neuron_models
+            )
             return None
         except Exception as e:
             self._reservoir_carried = rec

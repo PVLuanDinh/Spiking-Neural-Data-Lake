@@ -301,3 +301,43 @@ def test_join_row_model_key():
         plain.apply_join(dict(plain.draw_join(1, 7, row), model="alif"), dry=True)
     plain.apply_join(dict(plain.draw_join(1, 7, row), model="lif"))
     assert "model" not in plain._kt.state.arrays
+
+
+# ---- THE reservoir: spec through make_reservoir, the v3 record's `models`, slow-field carrier -------
+def _live(spec=None, k=30):
+    from snn_data_lake.engine.brain import make_reservoir
+
+    pool = make_reservoir(3, neuron_models=spec)
+    for x in rp.cycled_fixture(k):
+        pool.percept(x)
+    return pool
+
+
+def test_reservoir_record_names_its_models_and_round_trips_slow_fields():
+    from snn_data_lake.engine.brain import RESERVOIR_SCHEMA, reservoir_carrier, restore_reservoir
+
+    pool = _live(MIXED)
+    assert pool._kt.state.arrays["a"].max() > 0  # the slow field moved: there is state to carry
+    rec = reservoir_carrier(pool, 3, 30)
+    assert rec["schema"] == RESERVOIR_SCHEMA == "d14.reservoir.v3"
+    assert rec["models"] == MIXED.record()
+    back, ticks = restore_reservoir(rec, 3, neuron_models=MIXED)
+    assert ticks == 30 and back.fingerprint() == pool.fingerprint()
+    assert np.array_equal(back._kt.state.arrays["a"], pool._kt.state.arrays["a"])
+    back._kt.state.arrays["a"][0] += 1.0  # red: the slow field is inside the fingerprint
+    assert back.fingerprint() != rec["fingerprint"]
+    with pytest.raises(ValueError):  # a mixed record met by a pure-LIF brain: refused (and kept)
+        restore_reservoir(rec, 3)
+
+
+def test_pure_reservoir_record_and_v2_read_as_pure_lif():
+    from snn_data_lake.engine.brain import reservoir_carrier, restore_reservoir
+
+    pool = _live()
+    rec = reservoir_carrier(pool, 3, 30)
+    assert rec["models"] == PURE_LIF.record()
+    v2 = {k: v for k, v in rec.items() if k != "models"} | {"schema": "d14.reservoir.v2"}
+    back, _ = restore_reservoir(v2, 3)
+    assert back.fingerprint() == pool.fingerprint()
+    with pytest.raises(ValueError):  # a v2 record is pure LIF: a mixed brain refuses it
+        restore_reservoir(v2, 3, neuron_models=MIXED)
