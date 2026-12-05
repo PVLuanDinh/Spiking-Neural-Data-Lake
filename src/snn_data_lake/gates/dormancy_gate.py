@@ -1089,12 +1089,6 @@ EXEMPT = {
         "sleep/circadian_clock.py + Brain.tick after the deciding test (C13), or the input is deleted "
         "on its null and this harness with it",
     ),
-    "column_batch": (
-        "wire",
-        "specs/022 T111 (G3) P4a: the growth-unit arms COL / SINGLE / BATCH9. Its only consumer shape is "
-        "GrowthLoop(source=column_source(..), batch=batch_size(..)); this row retires at the first live-root "
-        "GrowthLoop construction that passes column_source/batch_size (an import from growth_campaign does not)",
-    ),
     "generation_twin": (
         "permanent",
         "G10 rung 1 (evidence rsi-top-goal-amendment-DRAFT-2026-12-05.md on PR 28, D1): the generation stream and "

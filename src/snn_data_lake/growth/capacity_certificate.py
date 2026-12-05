@@ -11,6 +11,11 @@ on the taught learner's CURRENT code:
 - k = 0 and a separating weight setting that reads every item right through the REAL `route_text` -> SEPARABLE
   (not a capacity deficit);
 - k = 0, no lift witness and no verified separator -> UNRESOLVED (no growth licensed; Codex b1 G3 #8).
+- With a grown segment (DRAFT, evidence/g3-separability-reader-DRAFT-1205.md, A+B decided): branch 3 reads the
+  segment through the learner's own `_g9_context` with `grown_separator` -- a joint LP over the frozen weights'
+  reachable cone (w_k = w0_k + E^T c_k, c sign-bounded by the teaching path) and the grown outputs (Dale's sign,
+  eligibility holds, inactive/silent units fixed), margin maximised, accepted only on the REAL `route_text` of a
+  deep copy. SEPARABLE then means "expressible under the rule's constraints" (stack OFF only).
 
 Soundness: the learner's drive is v = sum_i w_i * PSP(t_post - rank_i), a linear map of the one-hot lift over
 EVERY (synapse, rank) pair, so a lift witness proves inseparability for ANY PSP kernel and any t_post. The lift
@@ -20,6 +25,8 @@ is therefore never truncated at t_post. When the lift admits no witness the cert
 """
 
 import copy
+import hashlib
+import json
 from dataclasses import dataclass, field
 from fractions import Fraction
 
@@ -209,14 +216,208 @@ def separating_witness(learner, texts, labels, margin=1.0):
     if res.status != 0:
         return None
     w = res.x.reshape(n_lab, d)
-    sink = getattr(learner, "event_sink", None)
-    probe = copy.deepcopy(learner, {} if sink is None else {id(sink): None})
+    probe = _detached_copy(learner)  # every sink out, plain-function sinks included
     for li, neuron in enumerate(probe.neurons):
         neuron.w = [float(v) for v in w[li]]
     reads = [probe.route_text(t) for t in texts]
     if reads != list(labels):
         return None
     return Separator([list(map(float, r)) for r in w], reads)
+
+
+#: The grown-segment reader's pinned program (point 3-4 of the A+B joint text). The margin is an LP variable,
+#: maximised under MARGIN_CAP and accepted only above MARGIN_FLOOR x the feature scale; free variables sit in
+#: [-BOX, BOX] (box contact is recorded; it reads UNRESOLVED only below the floor).
+READER = {
+    "method": "highs-ds",
+    "threads": 1,
+    "tol": 1e-9,
+    "box": 1e4,
+    "margin_cap": 1.0,
+    "margin_floor": 1e-6,
+}
+
+
+def _solver_version():
+    import scipy
+
+    return f"scipy {scipy.__version__} {READER['method']}"
+
+
+def _eligibility_rows(learner, k, codes):
+    """E for label neuron k: one row per taught item, through the rule's own eligibility code (a deep copy
+    of the neuron receives the item exactly as `_deposit` delivers it: inputs at their ranks, then the post
+    spike at t_post), never a re-derived formula."""
+    rows = []
+    for code in codes:
+        n = copy.deepcopy(learner.neurons[k])
+        n.e = [0.0] * learner.n_in
+        n.t_pre = [None] * learner.n_in
+        n.t_post = None
+        for i, t in enumerate(code):
+            n.pre_spike(i, float(t))
+        n.post_spike(learner.t_post)
+        rows.append(list(n.e))
+    return np.array(rows)
+
+
+_SINKS = ("event_sink", "teach_sink", "delta_sink")
+
+
+def _detached_copy(learner):
+    """A deep copy of the learner with every sink left out and set to None on the copy (a Brain-bound
+    learner's event sink is a bound Brain method holding a lock; a plain function sink is atomic to
+    `deepcopy` and would be SHARED by the copy, so the memo alone is not enough)."""
+    memo = {id(s): None for s in (getattr(learner, n, None) for n in _SINKS) if s is not None}
+    probe = copy.deepcopy(learner, memo)
+    for name in _SINKS:
+        if hasattr(probe, name):
+            setattr(probe, name, None)
+    return probe
+
+
+def grown_separator(learner, texts, labels, units, afferents=None, *, taught):
+    """The grown-segment reader (branch 3). Returns (Separator or None, log). Reads the segment from the
+    learner's OWN `_g9_context` (refused if `units` differ: no shadow segment). Stack OFF only."""
+    from scipy.optimize import linprog
+
+    from snn_data_lake.growth.grown_code import segment_psp
+    from snn_data_lake.readout.posed_problem import _chat_context, unit_rows
+
+    taught_texts, taught_labels = (
+        taught  # the span's items: the arm's TAUGHT set, owned by the caller (B)
+    )
+    if not taught_texts or len(taught_texts) != len(taught_labels):
+        raise ValueError(
+            "the reader needs the taught items and their labels (the span is built on them)"
+        )
+    log = {"solver": _solver_version(), "reader_config": {"stack": "OFF"}}
+    log["taught_digest"] = hashlib.sha256(
+        json.dumps([list(taught_texts), list(taught_labels)]).encode()
+    ).hexdigest()
+    if getattr(learner, "stack", None) is not None:
+        log["why"] = "stack ON: the constraint list is derived for the stack OFF only (point 7)"
+        return None, log
+    if learner._g9_context is None:
+        raise ValueError(
+            "grown units given but the learner carries no grown segment (no shadow segment)"
+        )
+    ctx, ctx_units, aff = _chat_context(learner)
+    if unit_rows(units) != unit_rows(ctx_units):
+        raise ValueError(
+            "the diagnosed units are not the learner's own segment (no shadow segment)"
+        )
+    if afferents is not None and afferents != aff:
+        raise ValueError(
+            "the diagnosed afferents are not the learner's own return queue (no shadow segment)"
+        )
+    log["return_rows_digest"] = hashlib.sha256(
+        json.dumps(ctx["afferents"], sort_keys=True).encode()
+    ).hexdigest()
+    n_lab, n_in, n_items = len(learner.responses), learner.n_in, len(texts)
+    ys = [learner.responses.index(lab) for lab in labels]
+    codes = [learner.encode(text_features(t, n_in)) for t in texts]
+    tcodes = [learner.encode(text_features(t, n_in)) for t in taught_texts]
+    tys = [learner.responses.index(lab) for lab in taught_labels]
+    psp = np.array([[learner._psp(learner.t_post - r) for r in code] for code in codes])
+    ranks = item_ranks(learner, texts)
+    phi = np.array(
+        [segment_psp(ctx_units, r, learner.tau, ctx["t_post_g"], afferents=aff) for r in ranks]
+    ).reshape(n_items, len(ctx_units))
+    units_sorted = sorted(ctx_units, key=lambda u: u.unit_id)
+    w0 = np.array([list(nr.w) for nr in learner.neurons])
+    held_neuron = learner._g9_neuron_mask
+    # features of the c-variables: K_k[x, n] = E_k[n] . psp[x]
+    kern = [psp @ _eligibility_rows(learner, k, tcodes).T for k in range(n_lab)]
+    nc, no = len(tcodes), len(units_sorted)
+    nvar = n_lab * nc + n_lab * no + 1  # c_k (per item), out_u,k, margin
+
+    def ci(k, x):
+        return k * nc + x
+
+    def oi(u, k):
+        return n_lab * nc + u * n_lab + k
+
+    box, bounds, fixed_out = READER["box"], [], np.zeros((no, n_lab))
+    # the teaching cone holds only without NACA: its correction -f * delta flips the net deposit's sign when
+    # f > 1 (B, A+B round 3). G3's learner has none (`canonical_incumbent` builds naca=None); with one, the
+    # sign bounds are dropped and only the span stays.
+    cone = getattr(learner, "naca", None) is None
+    log["bounds"] = "span+cone" if cone else "span only (NACA present)"
+    for k in range(n_lab):
+        held = held_neuron is not None and not held_neuron[k]
+        for x in range(nc):
+            if held:
+                bounds.append((0.0, 0.0))
+            elif not cone:
+                bounds.append((-box, box))
+            else:
+                bounds.append((0.0, box) if tys[x] == k else (-box, 0.0))  # the teaching cone
+    for u, unit in enumerate(units_sorted):
+        silent = not unit.active or not np.any(phi[:, u] > 0.0)
+        for k in range(n_lab):
+            cur = float(unit.out[k])
+            if silent or not ctx["out_eligible"][u][k]:
+                bounds.append((cur, cur))
+                fixed_out[u, k] = cur
+            else:
+                bounds.append((0.0, box) if unit.sign > 0 else (-box, 0.0))  # Dale's sign
+    bounds.append((0.0, READER["margin_cap"]))
+    a_ub, b_ub = [], []
+    base = psp @ w0.T  # current frozen drive per item and label
+    for x, y in enumerate(ys):
+        for k in range(n_lab):
+            if k == y:
+                continue
+            row = np.zeros(nvar)  # (v_k - v_y) + m <= 0  ->  v_y - v_k >= m
+            row[[ci(k, n) for n in range(nc)]] += kern[k][x]
+            row[[ci(y, n) for n in range(nc)]] -= kern[y][x]
+            for u in range(no):
+                row[oi(u, k)] += phi[x, u]
+                row[oi(u, y)] -= phi[x, u]
+            row[-1] = 1.0
+            a_ub.append(row)
+            b_ub.append(base[x, y] - base[x, k])
+    cost = np.zeros(nvar)
+    cost[-1] = -1.0
+    res = linprog(
+        cost,
+        A_ub=np.array(a_ub),
+        b_ub=np.array(b_ub),
+        bounds=bounds,
+        method=READER["method"],
+        options={
+            "primal_feasibility_tolerance": READER["tol"],
+            "dual_feasibility_tolerance": READER["tol"],
+        },
+    )
+    log["lp_status"] = int(res.status)
+    if res.status != 0:
+        log["why"] = "nothing found under the bounds"
+        return None, log
+    margin = float(res.x[-1])
+    scale = float(max(np.abs(psp).max(), np.abs(phi).max() if phi.size else 0.0, 1e-300))
+    log["margin"], log["box_contact"] = (
+        margin,
+        bool(np.any(np.isclose(np.abs(res.x[:-1]), box)) and margin > 0),
+    )
+    if margin < READER["margin_floor"] * scale:
+        log["why"] = "margin below the pinned floor"
+        return None, log
+    c = res.x[: n_lab * nc].reshape(n_lab, nc)
+    w = np.array([w0[k] + c[k] @ _eligibility_rows(learner, k, tcodes) for k in range(n_lab)])
+    out = np.array([[res.x[oi(u, k)] for k in range(n_lab)] for u in range(no)]).reshape(no, n_lab)
+    probe = _detached_copy(learner)
+    for li, neuron in enumerate(probe.neurons):
+        neuron.w = [float(v) for v in w[li]]
+    rows = probe._g9_context["units"]
+    for u, row in enumerate(sorted(rows, key=lambda r: r["unit_id"])):
+        row["out"] = [float(v) for v in out[u]]
+    reads = [probe.route_text(t) for t in texts]
+    if reads != list(labels):
+        log["why"] = "the LP's weights did not read every item right on the real reader"
+        return None, log
+    return Separator([list(map(float, r)) for r in w], reads), log
 
 
 @dataclass
@@ -244,12 +445,14 @@ def current_keys(learner, texts, units=(), afferents=None):
     ]
 
 
-def diagnose(learner, texts, labels, history_texts=None, units=(), afferents=None):
+def diagnose(learner, texts, labels, history_texts=None, units=(), afferents=None, taught=None):
     """The three-way diagnosis on the learner's FULL current code (2.4): frozen code + grown segment.
-    Labels are response names. The separator direction is read through the REAL `route_text`, which
-    carries no grown segment until the port lands after R2's P1: with grown units present and no lift
-    witness, the separator cannot be verified on the real reader, so the diagnosis is UNRESOLVED (no
-    growth licensed) and the log says why -- never an exact-arithmetic shadow standing in for the reader."""
+    Labels are response names. With grown units present and no lift witness, `grown_separator` reads the
+    learner's OWN segment (DRAFT g3-separability-reader-1205; units it does not carry are refused) and a
+    separator counts only when a detached copy reads every item right through the REAL `route_text`;
+    otherwise UNRESOLVED (no growth licensed) with the reader's log -- never a shadow standing in for the
+    reader. Branch 4 (no units) is unchanged: the frozen-only witness, labelled interim by the G3
+    disposition until its own follow-on amendment (A+B round 3)."""
     if units and afferents is None:
         # units without their queue would silently restore the defect (reviewer A, 2026-12-05)
         context = getattr(learner, "_g9_context", None)
@@ -274,11 +477,14 @@ def diagnose(learner, texts, labels, history_texts=None, units=(), afferents=Non
     if w is not None:
         return Diagnosis("CAPACITY", 0, witness=w, log={"path": w.path})
     if units:
-        return Diagnosis(
-            "UNRESOLVED",
-            0,
-            log={"separator": "no grown-segment reader yet (the port lands after R2's P1)"},
-        )
+        if taught is None:
+            raise ValueError(
+                "REFUSED: a grown-segment diagnosis needs taught=(texts, labels), the span's items"
+            )
+        sep, log = grown_separator(learner, texts, labels, units, afferents, taught=taught)
+        if sep is not None:
+            return Diagnosis("SEPARABLE", 0, separator=sep, log=log)
+        return Diagnosis("UNRESOLVED", 0, log=log)
     sep = separating_witness(learner, texts, labels)
     if sep is not None:
         return Diagnosis("SEPARABLE", 0, separator=sep)

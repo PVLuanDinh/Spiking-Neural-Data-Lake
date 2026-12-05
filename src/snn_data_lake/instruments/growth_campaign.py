@@ -32,10 +32,11 @@ from pathlib import Path
 from unittest import mock
 
 from snn_data_lake.growth import capacity_certificate
+from snn_data_lake.growth.column_batch import K_PRIMARY
+from snn_data_lake.growth.grower import Grower, unit_batch
 from snn_data_lake.growth.grown_code import GrownUnit, _drive, admit_rows
 from snn_data_lake.growth.growth_loop import (
     A_MAX,
-    GrowthLoop,
     label_probabilities,
     trace_train,
 )
@@ -354,6 +355,10 @@ class ArmLearner:
         self.epochs_taught = 0
         self.attempts = []  # per attempt: size, epochs actually taught, epoch-end validation reads, solved
         self.last_diagnosis = None
+        self.readings = []  # every diagnosis kind with its reader log, in order
+        self.terminal_readings = (
+            None  # run_arm's snapshot at the terminal turn (the disposition reads it)
+        )
         self._future = None  # the ONE future read (2.8), kept so C10's score re-reads nothing
         self._install(())
 
@@ -381,7 +386,19 @@ class ArmLearner:
         if self.learner._g9_context is not None:
             afferents = _chat_context(self.learner)[2]
         self.last_diagnosis = capacity_certificate.diagnose(
-            self.learner, self.texts, self.labels, units=self.segment, afferents=afferents
+            self.learner,
+            self.texts,
+            self.labels,
+            units=self.segment,
+            afferents=afferents,
+            taught=(self.texts, self.labels),  # the teach split the arm teaches (reader note 8)
+        )
+        self.readings.append(
+            {
+                "kind": self.last_diagnosis.kind,
+                "size": len(self.segment),
+                "log": dict(self.last_diagnosis.log or {}),
+            }
         )
         return self.last_diagnosis.kind
 
@@ -543,7 +560,8 @@ def run_arm(
     arm,
     ledger,
     *,
-    batch=9,
+    unit_arm="BATCH9",
+    unit_k=K_PRIMARY,
     admission=None,
     epochs=EPOCHS,
     incumbent_epochs=None,
@@ -570,12 +588,13 @@ def run_arm(
     else:
         problem = arm.problem
         state = (
-            GrowthLoop(
+            Grower.over_ledger(ledger)
+            .pose_arm(
                 arm,
                 problem.id,
-                ledger,
                 source if source is not None else _LOOP_SOURCES[arm_name](arm),
-                batch,
+                unit_arm=unit_arm,
+                k=unit_k,
                 gated=True,
                 epochs=epochs,
                 n_codes=problem.n_teach_codes(arm.seed),
@@ -585,12 +604,44 @@ def run_arm(
             .run()
             .state
         )
+    arm.terminal_readings = tuple(
+        arm.readings
+    )  # the disposition's snapshot, taken at the terminal turn
     solved = state == "SOLVED"
     return {
         "solved": solved,
         "future_solved": solved and arm.future_solved(),
         "size": len(arm.segment) if solved else None,
         "state": state,
+    }
+
+
+#: Reader note 7.7: every reading is bound to the configuration it ran on and counts toward no G3 claim or rule
+#: decision until the stack-ON constraint list is re-derived by a dated amendment.
+READER_CONFIG = {"stack": "OFF"}
+
+
+def disposition(outcome, arm):
+    """Reader note 7.8: a LEARNING_RULE_DEFICIT counts only if EVERY idle turn (the A_MAX idle readings and the
+    terminal one) read SEPARABLE, else it is disposed UNRESOLVED. A deficit read on the frozen code alone (no
+    grown segment) is labelled interim: its witness is the frozen-only program, replaced by a later amendment
+    (A+B round 3). The loop's state and 2.8's outcome are never rewritten (R7): this is a label beside them,
+    read from `run_arm`'s outcome and the snapshot of the arm's readings `run_arm` took at the terminal turn
+    (a diagnosis called after the run, by a report or C9, cannot shift the window; reviewer B)."""
+    state, readings = outcome["state"], arm.terminal_readings
+    if readings is None:
+        raise ValueError("no terminal snapshot: dispose only an arm run through run_arm")
+    label = state
+    if state == "LEARNING_RULE_DEFICIT":
+        idle = readings[-(A_MAX + 1) :]
+        if len(idle) < A_MAX + 1 or any(r["kind"] != "SEPARABLE" for r in idle):
+            label = "UNRESOLVED"
+        elif all(r["size"] == 0 for r in idle):
+            label = "LEARNING_RULE_DEFICIT (frozen-only witness, interim)"
+    return {
+        "disposition": label,
+        "reader_config": dict(READER_CONFIG),
+        "counts_toward_claim": False,
     }
 
 
@@ -728,7 +779,8 @@ def c10_pair(
     true_ledger,
     shuffled_ledger,
     *,
-    batch=9,
+    unit_arm="BATCH9",
+    unit_k=K_PRIMARY,
     admission=None,
     epochs=EPOCHS,
     train=TRAIN,
@@ -744,23 +796,25 @@ def c10_pair(
         "TARGETED",
         true_arm,
         true_ledger,
-        batch=batch,
+        unit_arm=unit_arm,
+        unit_k=unit_k,
         admission=admission,
         epochs=epochs,
         source=targeted_source(true_arm, train=train, k=k),
     )
-    batches = len(true_arm.segment) // batch
+    batches = len(true_arm.segment) // unit_batch(unit_arm, unit_k)
     if batches == 0:
         return {"state": "REFUSED", "why": "the true-label arm admitted no batch", "true": out}
     draw, given = targeted_source(shuffled_arm, train=train, k=k, shuffle=True), itertools.count()
     problem = shuffled_arm.problem
     state = (
-        GrowthLoop(
+        Grower.over_ledger(shuffled_ledger)
+        .pose_arm(
             shuffled_arm,
             problem.id,
-            shuffled_ledger,
             lambda count: draw(count) if next(given) < batches else [],
-            batch,
+            unit_arm=unit_arm,
+            k=unit_k,
             gated=False,
             epochs=epochs,
             n_codes=problem.n_teach_codes(shuffled_arm.seed),
