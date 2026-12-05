@@ -258,3 +258,81 @@ def test_red_a_replay_outside_a_metered_step_is_not_silent(root):
         with pytest.raises(eg.EngineRefused, match="outside a metered step"):
             e.step(eg.WAKE, 1, "wake", budget=eg.TickBudget(5))
         e.meter_faults.clear()
+
+
+SET = []
+
+
+def _note_settings(brain, settings):
+    """Fixture apply_settings hook (dotted 'test_engine_generation:_note_settings')."""
+    SET.append((id(brain), dict(settings)))
+
+
+def test_settings_hook_runs_at_every_boot(root):
+    SET.clear()
+    kw = {"settings": {"r": 2}, "apply_settings": "test_engine_generation:_note_settings"}
+    with _engine(root, "CARRIED", fresh_process=False, **kw) as e:
+        _run(e, "CARRIED")
+    assert [s for _, s in SET] == [{"r": 2}, {"r": 2}] and SET[0][0] != SET[1][0]
+    with pytest.raises(ValueError, match="come together"):
+        _engine(root, "CARRIED", settings={"r": 2})
+
+
+def test_red_the_arm_home_must_be_unchanged_after_an_exam_sitting(root):
+    with _engine(root, "CARRIED", fresh_process=False) as e:
+        e.make_learner()
+        with pytest.raises(eg.EngineRefused, match="closed"):
+            with e.exam_copy(0):
+                pass
+        e.finish()
+        with e.exam_copy(0) as copy:
+            assert eg.home_digest(copy) == eg.home_digest(e.home(0))
+        assert not copy.exists()
+        with pytest.raises(eg.EngineRefused, match="changed during an exam"):
+            with e.exam_copy(0):
+                (e.home(0) / "planted").write_bytes(b"x")
+
+
+def test_keep_sits_before_and_after_from_the_same_state(root):
+    with _engine(root, "CARRIED", fresh_process=False) as e:
+        e.make_learner()
+        e.finish()
+        got = e.keep(
+            0, ["ii.twin", "ii.xor"], {"r": 1}, {"r": 2}, lambda c, s, p: (s, p, eg.home_digest(c))
+        )
+    assert [x[:2] for x in got["before"]] == [({"r": 1}, "ii.twin"), ({"r": 1}, "ii.xor")]
+    assert [x[2] for x in got["before"]] == [x[2] for x in got["after"]]  # one state, two settings
+
+
+def _fake_take(turns):
+    """sealed_exam.take's contract, minimal: teach labelled turns until `stop`, then report."""
+
+    def take(inp, out, route, teach, stop=()):
+        n = 0
+        try:
+            for t in turns:
+                teach((t,))
+                n += 1
+        except stop:
+            out.append("spent")
+        out.append(route((turns[0],)))
+        return n
+
+    return take
+
+
+def test_examinee_charges_teach_ticks_and_b_stops_the_sitting(root, monkeypatch):
+    with _engine(root, "CARRIED", fresh_process=False) as e:
+        e.make_learner()
+        e.finish()
+        (epoch,) = tp.PROBLEMS["ii.twin"].teach_epochs(SEED, 1)
+        turns = [ep[-1] for ep in epoch]
+        with e.exam_copy(0) as copy:
+            out = []
+            got = eg.examinee_session(copy, SEED, 3, 1, None, None, None, out, _fake_take(turns))
+            assert got == {"acked": 3, "ticks": 3} and out[0] == "spent"
+            monkeypatch.setattr(eg, "children", lambda: 1)
+            with pytest.raises(eg.EngineRefused, match="child process"):
+                eg.examinee_session(copy, SEED, 3, 1, None, None, None, [], _fake_take(turns))
+    argv = e.examinee_argv(copy)
+    assert argv[argv.index("examinee") + 1 :][1:4] == [str(SEED), "400", "1"]

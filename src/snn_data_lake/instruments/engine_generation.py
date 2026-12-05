@@ -41,6 +41,7 @@ NOT ON PATH (recorded in every receipt, never faked): see NOT_ON_PATH.
 Scaffolding under P0's guard: no campaign calls it and it claims no capability. Throwaway homes only.
 """
 
+import contextlib
 import hashlib
 import json
 import os
@@ -197,6 +198,64 @@ def fresh_process_read(home, seed, timeout=900):
     return json.loads(rows[0][len(b"ENGINE CHILD ") :])
 
 
+def apply_settings(brain, settings, dotted):
+    """The hook that applies the folded settings at each boot (in the driver and in the examinee):
+    `dotted` = "module:function", called as function(brain, settings). None/None applies nothing."""
+    if dotted is None:
+        return
+    import importlib
+
+    mod, _, fn = dotted.partition(":")
+    getattr(importlib.import_module(mod), fn)(brain, settings)
+
+
+def home_digest(path):
+    """sha256 over every file's relative path and bytes under `path` (the arm's home)."""
+    h = hashlib.sha256()
+    for f in sorted(p for p in Path(path).rglob("*") if p.is_file()):
+        h.update(str(f.relative_to(path)).encode() + b"\0" + f.read_bytes())
+    return h.hexdigest()
+
+
+def children():
+    """Live child processes of this process (psutil)."""
+    import psutil
+
+    return len(psutil.Process().children(recursive=True))
+
+
+def examinee_session(home, seed, B, teach_ticks, settings, dotted, inp, out, take):
+    """The examinee: boot the brain on `home` (a COPY), apply the settings, refuse any child process, then
+    `take(inp, out, route, teach, stop=(BudgetSpent,))` (sealed_exam.take) with a teach that charges
+    `teach_ticks` to a fresh budget B before it teaches, so B stops the sitting and the scorer closes it
+    censored. Returns {"acked", "ticks"}."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate.home import assert_not_live_home
+
+    os.environ["NORD_HOME"] = assert_not_live_home(str(home))
+    brain = make_brain(seed=int(seed), persist=True)
+    try:
+        if brain._r2_fault is not None:
+            raise EngineRefused(f"examinee boot refused R2: {brain._r2_fault}")
+        apply_settings(brain, settings, dotted)
+        if children():
+            raise EngineRefused("the examinee holds a child process at boot")
+        reader, budget = tp.Reader(brain.brain._ixn), TickBudget(B)
+
+        def teach(turns):
+            if turns[-1].label is None:
+                return None
+            budget.charge(teach_ticks, "teach")
+            return reader.teach(turns, turns[-1].label)
+
+        acked = take(inp, out, reader.route, teach, stop=(BudgetSpent,))
+        if children():
+            raise EngineRefused("the examinee holds a child process at the end")
+        return {"acked": acked, "ticks": budget.spent}
+    finally:
+        brain.close()
+
+
 class CarriedLakeEngine:
     """The hooks `run_stream` takes, over a real brain in homes under `root` (a throwaway home's dir).
 
@@ -219,6 +278,8 @@ class CarriedLakeEngine:
         epochs=1,
         sitting_sleep=0,
         fresh_process=True,
+        settings=None,
+        apply_settings=None,
     ):
         if mode not in MODES:
             raise ValueError(f"unknown mode {mode!r}; one of {MODES}")
@@ -235,6 +296,10 @@ class CarriedLakeEngine:
         self.wake_ticks, self.sleep_ticks, self.epochs = wake_ticks, sleep_ticks, epochs
         self.sitting_sleep = sitting_sleep
         self.fresh_process = fresh_process
+        if (settings is None) != (apply_settings is None):
+            raise ValueError("settings and apply_settings ('module:function') come together")
+        self.settings, self.apply_settings = settings, apply_settings
+        self._exam_n = 0
         self.brain, self.generation, self.budget = None, 0, None
         self.calls = 0  # the driver's own count of brain.tick() calls, whatever the brain reports
         self._active, self.gen_budget = None, None
@@ -258,6 +323,7 @@ class CarriedLakeEngine:
         if self.brain._r2_fault is not None:
             raise EngineRefused(f"boot refused R2: {self.brain._r2_fault}")
         self.generation = g
+        apply_settings(self.brain, self.settings, self.apply_settings)
         self.gen_budget = TickBudget(self.G)
         self._meter_replay()
         self.boot_digest = learner_digest(self.brain.brain._ixn)  # before this generation's wake
@@ -394,6 +460,54 @@ class CarriedLakeEngine:
             raise EngineRefused(f"generation {g}: the in-process reboot lost learner state")
         return ixn, self.make_ledger(g + 1)
 
+    # ---- the exam side (G10: sittings on a discarded copy of the arm's home) ----
+    @contextlib.contextmanager
+    def exam_copy(self, g):
+        """A copy of home(g), discarded afterwards; refuses while a brain holds the home, and refuses if the
+        arm's home changed while the copy was in use (red: the arm is unchanged after a sitting)."""
+        if self.brain is not None:
+            raise EngineRefused("an exam copy needs the arm's brain closed (between generations)")
+        home = self.home(g)
+        before = home_digest(home)
+        self._exam_n += 1
+        copy = self.root / f".exam-{home.name}-{g}-{self._exam_n}"
+        shutil.copytree(home, copy)
+        try:
+            yield copy
+        finally:
+            shutil.rmtree(copy, ignore_errors=True)
+        if home_digest(home) != before:
+            raise EngineRefused(f"the arm's home {home.name} changed during an exam sitting")
+
+    def examinee_argv(self, copy, settings=None):
+        """The examinee command for `sealed_exam.administer`, booting on `copy` with `settings` (default:
+        this engine's) under this engine's B and teach_ticks."""
+        settings = self.settings if settings is None else settings
+        return [
+            sys.executable,
+            "-X",
+            "gil=0",
+            "-m",
+            __spec__.name if __spec__ else "snn_data_lake.instruments.engine_generation",
+            "examinee",
+            str(copy),
+            str(self.seed),
+            str(self.B),
+            str(self.teach_ticks),
+            json.dumps(settings),
+            self.apply_settings or "-",
+        ]
+
+    def keep(self, g, problems, before, after, sit):
+        """KEEP problems under `before` and `after` settings from the SAME state (two copies of home(g)).
+        `sit(copy, settings, problem)` sits one problem (e.g. sealed_exam.administer over examinee_argv)
+        and returns its result. Returns {"before": [...], "after": [...]} in problem order."""
+        out = {}
+        for name, settings in (("before", before), ("after", after)):
+            with self.exam_copy(g) as copy:
+                out[name] = [sit(copy, settings, p) for p in problems]
+        return out
+
     def finish(self):
         """Sleep and close the last generation (run_stream calls no `between` after it)."""
         if self.brain is not None:
@@ -492,5 +606,25 @@ def carried_lake_engine(root, seed, mode, **kw):
     return CarriedLakeEngine(root, seed, mode, **kw)
 
 
+def _examinee_main(argv):
+    from snn_data_lake.instruments.sealed_exam import take  # G10's exam (PR 28)
+
+    home, seed, B, teach_ticks, settings, dotted = argv
+    examinee_session(
+        home,
+        int(seed),
+        int(B),
+        int(teach_ticks),
+        json.loads(settings),
+        None if dotted == "-" else dotted,
+        sys.stdin,
+        sys.stdout,
+        take,
+    )
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["examinee"]:
+        sys.exit(_examinee_main(sys.argv[2:]))
     sys.exit(main())

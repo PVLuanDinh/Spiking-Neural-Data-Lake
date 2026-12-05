@@ -13,7 +13,12 @@ Luan (Dec 5): no batteries until a final full battery. Each part below is logged
 ## Owed beyond the battery
 
 - Re-run the tick counter and its reds against the one-grower T6 binding before any pilot. "T6" means T6b or later:
-  T6a (2880e43c) does not remove the blocker; the G3 thread names the exact step in its record.
+  T6a (2880e43c) does not remove the blocker. The refusal is brain.py's "admission/effect before actual posed owner
+  binding" on the _g9 context path (measured here as PosedRefused "live context lacks its real owner actor"); no
+  design row names the step that removes it yet; the G3 author's reading (PR 23 13aac8c0, T6 record section 6) is
+  T6b's own owner-binding line at the earliest.
+- The exam side (examinee entry, exam_copy, keep) calls sealed_exam.take (PR 28) lazily; PR 28 sits on main, this
+  stack on PR 35/23, so the real-take integration test is owed when the stacks meet (tests use a fake take).
 - When the binding arrives the driver must take the grower's ledger: Grower.pose checks ledger identity by object,
   so a loop built from make_ledger (a new Ledger each generation) would be refused.
 - Once settings are bound: show the replay setting's binding site is a metered call.
