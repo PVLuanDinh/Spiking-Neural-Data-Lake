@@ -6176,6 +6176,7 @@ class Brain:
         )
         born = self._g9_birth_records() if saved else {}
         actors, refused = {}, {}
+        self._g9_refused_logged = set()
         self._g9_recovered = []
         faults = []  # carriers that failed with a code fault, not a posed refusal
         for pid, state in sorted(saved.items()):
@@ -6226,6 +6227,8 @@ class Brain:
             # every carrier failed the same non-posed way: that is this build, not the carriers.
             # Close the latch and write no ledger, so a fixed build restores them all.
             raise RuntimeError("every posed carrier failed with a code fault: " + "; ".join(faults))
+        # a refusal the checkpoint's own ledger recorded (an earlier boot's), still refused now
+        self._g9_refused_logged = {pid for pid in refused if pid in ledger}
         return actors, refused
 
     def _g9_report_refusals(self, ixn, only=None):
@@ -6367,8 +6370,35 @@ class Brain:
         born = self._g9_birth_records()
         if op == "bind":
             _need(pid not in actors, "duplicate posed binding in eligible prefix")
-            if self._g9_port_mode and (actors or self._g9_population is not None):
-                actor = self._g9_port_join(actors, value["factory"], born)
+            if self._g9_port_mode and (
+                actors or self._g9_population is not None or self._g9_refused
+            ):
+                # A+B 22:33Z: boot replays what apply decided (the row exists only because apply
+                # accepted the bind). The whole boot refuses only on the log's own order: a bind
+                # row after a refusal of an actor already RECORDED in the lake (apply refuses
+                # binds while an actor is refused, so such a log was not written legitimately).
+                logged = sorted(self._g9_refused_logged & set(self._g9_refused))
+                _need(
+                    not logged,
+                    f"multi-problem port: a bind row after the recorded refusal of {logged}",
+                )
+                if self._g9_population is None and not actors:
+                    # the population this bind joined is inside a carrier refused at THIS boot:
+                    # the new actor is refused alone, by name; the home keeps booting
+                    self._g9_refused[pid] = {
+                        "carrier": None,
+                        "reason": "its population is held by a refused carrier: "
+                        + ", ".join(sorted(self._g9_refused)),
+                        "skipped": 0,
+                        "first": None,
+                        "last": None,
+                        "unsynced": 0,
+                        "context": None,
+                        "context_state": None,
+                    }
+                    staged._g9_carriers = self._g9_carrier_map(actors)
+                    return
+                actor = self._g9_port_join(actors, value["factory"], born, replay=True)
             else:
                 actor = PosedActor(value["factory"], born, self._reservoir_of)
             actors[pid] = actor
@@ -6406,7 +6436,7 @@ class Brain:
         staged._g9_context = self._g9_actor_context(actor, actor_context)
         staged._g9_carriers = self._g9_carrier_map(actors)
 
-    def _g9_port_join(self, actors, factory, born):
+    def _g9_port_join(self, actors, factory, born, *, replay=False):
         """Multi-problem port step 2d-i (A+B 21:56Z; part 2 plan r1 22:09Z): a second bind JOINS
         the one population. Every check comes before any write: no actor refused (a refused
         actor's segment is in the population but its reader is not here to judge silence), every
@@ -6414,7 +6444,9 @@ class Brain:
         texts (held-read conditions, freeze_set's function; refusals counted). Then the append
         (new ids above every held id), every view grown, guard 2 over the population prefix, and
         each unsolved actor mid-episode at the bind recorded. The caller holds a snapshot that
-        covers the population (P3)."""
+        covers the population (P3). `replay=True` (boot) applies the recorded bind as decided at
+        apply: the refused-actor and silence checks are not taken again (A+B 22:33Z); the
+        structural checks (id order, one vocabulary, guard 2) still hold."""
         from snn_data_lake.readout.posed_problem import (
             PosedActor,
             _need,
@@ -6423,7 +6455,7 @@ class Brain:
         )
 
         _need(
-            not self._g9_refused,
+            replay or not self._g9_refused,
             "multi-problem port: a bind waits while a posed actor is refused",
         )
         shared = self._g9_population
@@ -6432,14 +6464,19 @@ class Brain:
             shared = only.population
         _need(all(a.population is shared for a in actors.values()), "one population per Brain")
         new_units = units_from_rows(factory["units"], len(self.brain._ixn.responses))
-        for pid, a in sorted(actors.items()):
+        for pid, a in sorted(actors.items()) if not replay else ():
             if a.reader.solved is None:
                 continue
             _need(pid in shared.frozen_by, "a solved problem lacks its freeze row")
             loud = a.fires_on_taught(new_units)
             if loud:
-                self._g9_port_counts["bind_refused_not_silent"] += 1
-                _need(False, f"multi-problem port: unit(s) {loud} fire on solved {pid}'s texts")
+                key = "bind_refused_not_silent_session_only"
+                self._g9_port_counts[key] += 1
+                _need(
+                    False,
+                    f"multi-problem port: unit(s) {loud} fire on solved {pid}'s texts "
+                    f"({key} = {self._g9_port_counts[key]})",
+                )
         mid = sorted(
             pid
             for pid, a in actors.items()
@@ -6798,7 +6835,10 @@ class Brain:
         # multi-problem port step 2d-i: the shared population once a second problem has joined
         # (flag on only; None before that and always None with the flag off)
         self._g9_population = None
-        self._g9_port_counts = {"bind_refused_not_silent": 0}  # this session's refused joins
+        # this session's refused joins; session-only (refused before any append, so no row; a
+        # persisted count is listed with the port's live-adoption and migration questions)
+        self._g9_port_counts = {"bind_refused_not_silent_session_only": 0}
+        self._g9_refused_logged = set()  # refused actors whose refusal a checkpoint recorded
         self._g9_recovered = []  # problem ids back in service at this boot after a refusal
         self._g9_store = None  # the owner-mode goal store; never lent (built below, in the try)
         self._g9_lock_path = None  # the owner lock file; recorded only after a successful build

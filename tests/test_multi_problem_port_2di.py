@@ -22,7 +22,7 @@ def _twin_episode():
     return next(iter(PROBLEMS["ii.twin"].teach_epochs(0, 1)))[0]
 
 
-def _bind_b(brain, *, quiet=True, first=10):
+def _bind_b(brain, *, quiet=True, first=10, problem_id="ii.twin"):
     """ii.twin's factory with only its own birth rows (the shared fixture hands every row in the
     lake). quiet=True: input weights too small to cross on any text (silent on ii.xor's texts)."""
     from snn_data_lake.growth.grown_code import GrownUnit
@@ -34,10 +34,10 @@ def _bind_b(brain, *, quiet=True, first=10):
     )
     real = Ledger.birth_records
     Ledger.birth_records = lambda self: {
-        k: r for k, r in real(self).items() if r["problem_id"] == "ii.twin"
+        k: r for k, r in real(self).items() if r["problem_id"] == problem_id
     }
     try:
-        return _bind(brain, n=2, problem_id="ii.twin", first=first, population=population)
+        return _bind(brain, n=2, problem_id=problem_id, first=first, population=population)
     finally:
         Ledger.birth_records = real
 
@@ -384,12 +384,12 @@ def test_a_join_whose_units_fire_on_a_solved_problems_texts_is_refused_and_count
             k: r for k, r in real(self).items() if r["problem_id"] == "ii.twin"
         }
         try:
-            with pytest.raises(PosedRefused, match="fire on solved ii.xor"):
+            with pytest.raises(PosedRefused, match=r"fire on solved ii.xor.*session_only = 1"):
                 _bind(brain, n=2, problem_id="ii.twin", first=10)  # the loud fixture units
         finally:
             Ledger.birth_records = real
         assert len(_sources()) == n and _pop_of(a) == before and brain._g9_population is None
-        assert brain.posed_port_report()["bind_refused_not_silent"] == 1
+        assert brain.posed_port_report()["bind_refused_not_silent_session_only"] == 1
 
 
 def test_admission_and_retire_on_a_shared_population_are_refused():
@@ -419,3 +419,67 @@ def test_chat_publishes_the_operated_actors_segment_only():
         context = brain.brain._ixn._g9_context
         assert [r["unit_id"] for r in context["units"]] == [0, 1, 2]
         assert {uid for uid, _ in context["afferents"]} <= {0, 1, 2}
+
+
+def _replay_last_bind(brain, carriers, tamper):
+    """The boot path on a throwaway home: the last journaled bind row is replayed onto a registry
+    restored from `carriers` (taken before that bind) after `tamper(carriers)` damages it."""
+    from snn_data_lake.substrate import home
+    from snn_data_lake.substrate.binlog import unpack_episode
+
+    rows = [unpack_episode(r[1:]) for r in home._log().replay() if r[:1] == home._T_EPISODE]
+    event = [e for e in rows if e["kind"] == "posed_problem"][-1]
+    assert json.loads(event["source"])["op"] == "bind"
+    tamper(carriers)
+    actors, brain._g9_refused = brain._g9_restore_carriers(carriers)
+    brain._g9_replay_event(brain.brain._ixn, actors, event, False)
+    return actors
+
+
+def _damage_xor(carriers):
+    carriers["ii.xor"]["units"][0]["threshold"] = 0.25
+
+
+def test_replay_a_damaged_actor_then_a_valid_bind_row_refuses_that_actor_alone():
+    """A+B 22:33Z fix (2): boot applies a recorded bind as decided at apply. ii.xor's carrier was
+    healthy at the bind and is damaged NOW: ii.xor alone is refused (its units stay in the
+    population, frozen), the later bind of aii joins as recorded, the home does not lock."""
+    with _port_brain() as (brain, _):
+        _two(brain)  # ii.xor solved + frozen, ii.twin joined
+        carriers = brain._g9_carrier_map(brain._g9_actors)
+        _bind_b(brain, problem_id="aii", first=20)
+        actors = _replay_last_bind(brain, carriers, _damage_xor)
+        assert set(actors) == {"ii.twin", "aii"} and set(brain._g9_refused) == {"ii.xor"}
+        assert [u.unit_id for u in brain._g9_population.units] == [0, 1, 2, 10, 11, 20, 21]
+        assert brain._g9_population.frozen_by["ii.xor"] == [0, 1, 2]
+
+
+def test_replay_a_bind_whose_population_sits_in_a_damaged_carrier_refuses_the_new_actor_alone():
+    with _port_brain() as (brain, _):
+        _, _, a = _bind(brain, n=3)
+        _teach(brain, a)
+        carriers = brain._g9_carrier_map(brain._g9_actors)  # one actor: no population carrier
+        _bind_b(brain)
+        actors = _replay_last_bind(brain, carriers, _damage_xor)
+        assert actors == {} and set(brain._g9_refused) == {"ii.xor", "ii.twin"}
+        assert "held by a refused carrier: ii.xor" in brain._g9_refused["ii.twin"]["reason"]
+        carriers = brain._g9_carrier_map(actors)  # the next boot refuses it again, by name
+        assert brain._g9_restore_carriers(carriers)[0] == {}
+
+
+def test_replay_a_bind_row_after_a_recorded_refusal_refuses_the_whole_boot():
+    """The log's own order: the checkpoint's ledger already records ii.xor refused, and a bind row
+    follows it. Apply never writes that, so the boot refuses whole."""
+    with _port_brain() as (brain, _):
+        _two(brain)
+        carriers = brain._g9_carrier_map(brain._g9_actors)
+        _damage_xor(carriers)
+        brain._g9_actors, brain._g9_refused = brain._g9_restore_carriers(carriers)
+        logged = brain._g9_carrier_map(brain._g9_actors)  # ~refused now records ii.xor
+        assert "ii.xor" in logged["~refused"]
+        brain._g9_refused = {}  # a bind row in the log as if written after that checkpoint
+        _bind_b(brain, problem_id="aii", first=20)
+        with pytest.raises(
+            PosedRefused, match=r"bind row after the recorded refusal of \['ii.xor'\]"
+        ):
+            _replay_last_bind(brain, logged, lambda c: None)

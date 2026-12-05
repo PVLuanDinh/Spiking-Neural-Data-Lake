@@ -313,3 +313,35 @@ DEPARTURES / readings for A+B:
 5. The non-silent-join refusal count is session-only (refused before any append, so no row exists).
 6. Scale: each shared actor's saved view is dense over all rows (O(actors x rows)), as P1 said; owed with delta
    reads.
+
+## Step 2d-i part 2: A+B read (2026-12-05 22:33Z) and the fix of reading (2)
+
+CONFIRMED except reading (2). Dispositions:
+1. OWED STEP (dated 2026-12-05): admission onto a shared population is its own step, a named dependency of
+   G10 Part 2(b). Until it lands, a bound problem on a shared population cannot grow: a stated limit of the port.
+2. FIXED: boot replays what apply decided. A bind row exists only because apply accepted the bind, so replay
+   applies it as recorded (`_g9_port_join(replay=True)`: the refused-actor and silence checks are not taken again;
+   id order, one vocabulary and guard 2 still hold). An actor whose carrier is damaged NOW is refused alone (its
+   units keep driving, frozen per frozen_by); the home does not lock. If the population the bind joined sits inside
+   a carrier refused at this boot (one earlier actor, no population carrier yet), the new actor is refused alone,
+   by name. The whole boot refuses only on the log's own order: a bind row after a refusal the checkpoint's
+   ledger already recorded (`_g9_refused_logged`). Reds: healthy-then-damaged carrier + later valid bind row
+   boots with that actor alone refused (and the population holds the new units); population in a damaged carrier
+   = new actor refused alone, refused again at the next boot; bind row after a recorded refusal = whole boot
+   refuses.
+3. CONDITION (B): every instrument that reads the port (G3, G10) writes `posed_port_report()` into its result
+   rows. No instrument reads the port yet; this line binds the first one.
+4. Accepted; no fresh-twin comparison.
+5. The report key is `bind_refused_not_silent_session_only` (A); the refusing call raises with the count in its
+   message (B); a persisted count is listed with the port's live-adoption and migration questions (A).
+6. ADOPTION GATE (dated 2026-12-05, on the adoption checklist and the scale list): a sparse saved form of each
+   shared actor's view, or delta reads, is required before any scale run of the port and before the adoption ask.
+   Accepted on fixtures only until then. (A's point 6 continues "shared-actor carriers have no golden pinning
+   them"; the rest to be restated by A with the fix review.)
+
+ADOPTION CHECKLIST (port, flag on for a live home; each is Luan's own yes at the end):
+- [ ] sparse saved view or delta reads (item 6 above)
+- [ ] admission onto a shared population (item 1)
+- [ ] persisted refusal count decided (item 5), with the migration question
+- [ ] 2d-ii retire on the population
+- [ ] the migration step for homes bound without the port
