@@ -301,20 +301,33 @@ def pc_r_units(arm, cell, d=PC_R_D):
     )
 
 
+CHECK_II_SEEDS = tuple(
+    range(10516, 10524)
+)  # r7/r8 pre-check (ii): exposed dev seeds, MASKED+D only
+G4_BLOCK = (10400, 10600)
+
+
 def pc_r_cell(seed, cell, *, d=PC_R_D):
-    """One PC-R run on G3's C16 fixture seeds, as C16's c16_cell: the bare learner (plasticity stack off) reads
-    the cell's planted units through the port and is taught one attempt of G3's E; future read only after a
-    validation solve."""
+    """One PC-R run, as C16's c16_cell: the canonical incumbent with its plasticity stack OFF (the condition the
+    C16 verdict is bound to) reads the cell's planted units through the port (thresholds set by c16_embed from
+    taught texts only) and is taught one attempt of G3's E; future read only after a validation solve. Seeds:
+    G3's C16 fixture seeds 9900-9907 (PC-R, read-only), or CHECK_II_SEEDS for pre-check (ii), MASKED+D only."""
     from snn_data_lake.instruments import growth_campaign as gc
     from snn_data_lake.readout import taught_problems as tp
 
-    if seed not in gc.C16_SEEDS:
+    if seed in CHECK_II_SEEDS:
+        if cell != "MASKED+D":
+            raise SeedRefused("pre-check (ii) seeds read the decoys-only cell MASKED+D only")
+        block = G4_BLOCK
+    elif seed in gc.C16_SEEDS:
+        block = gc.BLOCK
+    else:
         raise SeedRefused(
-            f"PC-R runs on G3's C16 fixture seeds {gc.C16_SEEDS[0]}-{gc.C16_SEEDS[-1]} only"
+            f"PC-R runs on {gc.C16_SEEDS[0]}-{gc.C16_SEEDS[-1]} or pre-check (ii) seeds only"
         )
     learner = tp.canonical_incumbent(seed)
     learner.stack = None
-    arm = gc.ArmLearner(learner, tp.PROBLEMS[PROBLEM], seed)
+    arm = gc.ArmLearner(learner, tp.PROBLEMS[PROBLEM], seed, allowed_block=block)
     row = {"problem": PROBLEM, "seed": seed, "cell": cell, "d": d}
     try:
         units = pc_r_units(arm, cell, d)
