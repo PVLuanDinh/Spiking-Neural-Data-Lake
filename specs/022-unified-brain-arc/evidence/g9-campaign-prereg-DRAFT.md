@@ -746,7 +746,7 @@ A3c's restart leg restores the same `input_crc`, N and fingerprint.
 
 ### R1.17 One-turn posed problems make the reservoir's recurrence invisible (reviewers C and D, 2026-12-05; pre-data)
 
-**Fact (read in code by C and D, carried here).** Every pinned one-turn posed problem (c1d, ac1d, ii.xor, ii.twin;
+**Fact (C and D read the episode construction, the reset and per-turn call, and the config; the fixture below is the reporting thread's, not re-run by them).** Every pinned one-turn posed problem (c1d, ac1d, ii.xor, ii.twin;
 `taught_problems._episode` builds a combo episode as ONE probe turn) resets the fork's carriers and calls
 `pool_features` once per turn (`readout/posed_problem.py` about :684-705); the pool config is TUNED with T_in = 1 and
 every pool synapse has delay 1. The pool runs one tick from rest and no recurrent synapse delivers before the read.
@@ -783,3 +783,24 @@ refused.
 Added to section 6: **24.** every structural-null leg of R1.17 has its dated pre-data line (moved or NOT READ);
 R-RECURRENT-VISIBLE counted on its planted cases. **21.** the learner-widening law of R1.18 stated by its owning row,
 with its reds.
+
+### R1.19 Folds on R1.17/R1.18 (reviewers C and D, 2026-12-05; pre-data)
+
+- **What a NOT READ leg does to the verdict.** A NOT READ leg is neither met nor unmet. G9's claim sentence names every
+  leg not read and why. G9 cannot read MET on a set of legs that leaves out every recurrence leg unless the claim says
+  so in words. Draft claim sentence for that case, written for a non-specialist: *"The engine solved the posed problem
+  better than every control that was read. The test could not check whether the reservoir's internal wiring helped,
+  because the problem it was tested on gives that wiring no time to act; those parts ([legs]) were not read."*
+- **R-RECURRENT-VISIBLE, tightened (replaces R1.17's wording).** The planted wiring-only change must move at least one
+  feature cell of a unit that existed BEFORE the join (born cells only; the joined unit's own new cell does not count),
+  and it must move it at the PROBE turn: in the posed read `features` is overwritten each turn and
+  `learner.respond(features)` runs after the loop, so the learner sees the probe turn only. The planted null case (one
+  turn, c1d) must move none of those born cells. On a three-turn episode this leaves two ticks for charge to arrive:
+  visible but shallow, disclosed beside any reading.
+- **Three-turn families are VOID until the red passes there.** A leg moved to i.* or U is VOID until
+  R-RECURRENT-VISIBLE has passed on that family: no one has yet confirmed in code that context turns step the pool and
+  that state carries across turns.
+- **R1.18 reworded.** The fixture tried three rules, not two; under the third (time base held at 256) the new input is
+  unreadable and still shifts the silent tail when it fires (up to 12 of 32 answers). So: every form tried so far has
+  a side effect. The owning row states its law and a red for each consequence it has, including "prior answers
+  unchanged at widening" for any form that claims neutrality. R1.18's two-form text is superseded by this line.
