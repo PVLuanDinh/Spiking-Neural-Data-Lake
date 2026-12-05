@@ -137,7 +137,9 @@ def planted_world(record, *, seed, inside=0):
         u["layer"] = lw
         u["position"] = (*u["position"][:4], (lo + hi) / 2.0)
     units = cluster + sheet
-    require_admissible(units, resolve_problem=_is_problem, known_unit=lambda uid: False)  # G7 admission
+    require_admissible(
+        units, resolve_problem=_is_problem, known_unit=lambda uid: False
+    )  # G7 admission
     return {"units": units, "witness": (0, 1)}
 
 
