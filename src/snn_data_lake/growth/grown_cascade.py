@@ -171,6 +171,11 @@ SILENCING_SITES = {
     "growth/candidate_lifecycle.py::silence_units": False,  # exempt only with a red: its copies are never saved
     "instruments/growth_campaign.py::MASKED": False,  # needs the subtree form (mask with every active reader)
     "instruments/joint_mask_search.py::_masked": False,  # G6: in the search itself, not only at save_winner
+    # percept retire rows: percept units are never link sources (red: test_a_percept_unit_is_never_a_link_source)
+    "growth/grower.py::percept unit_retire": True,
+    # T6c taught-trial retire (PR 23): retires an UNCOMMITTED trial batch; safe only if no trial unit is ever in the
+    # `kept` set or read by a unit outside its trial; the T6c owner flips this with that red
+    "growth/grower.py::taught trial unit_retire": False,
 }
 
 

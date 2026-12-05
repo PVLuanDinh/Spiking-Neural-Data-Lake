@@ -552,3 +552,22 @@ def test_birth_rows_with_links_round_trip_through_the_real_lake_codec(tmp_path):
     ledger.record_units(units, labels, "p", 0)
     births = Ledger(tmp_path / "lake.bin", BudgetValues(52, None)).birth_records()
     assert tuple(gc.unit_from_birth_row(births[u.unit_id]) for u in units) == units
+
+
+def test_taught_guard_2_compares_a_linked_units_links():
+    """One-grower T6c taught guard 2 compares immutable birth fields on the stored bytes; a
+    linked unit's links are among them (PR 45 owed row). Unlinked bytes are unchanged."""
+    from dataclasses import replace
+
+    from snn_data_lake.growth.grower import _birth_bytes, _unit_fields
+
+    a, b = _a(), _b(distance_um=25.0)
+    row_a = GrowthLedger._birth_row(None, a, _label(0), "p", 0)
+    row_b = json.loads(json.dumps(GrowthLedger._birth_row(None, b, _label(1), "p", 0)))
+    assert _birth_bytes(_unit_fields(a)) == _birth_bytes(row_a)
+    assert b"pre" not in _birth_bytes(row_a)
+    assert _birth_bytes(_unit_fields(b)) == _birth_bytes(row_b)
+    altered = replace(b, pre=(replace(b.pre[0], weight=0.25),))
+    assert _birth_bytes(_unit_fields(altered)) != _birth_bytes(row_b)
+    dropped = replace(b, pre=(), depth=0, chain=0)
+    assert _birth_bytes(_unit_fields(dropped)) != _birth_bytes(row_b)

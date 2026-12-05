@@ -64,3 +64,18 @@ Branch `claude/grown-cascade-design-1205`, stacked on PR 23 (`claude/project-thr
 - One-grower T6c taught guard 2 (PR 23, grower.py): `TAUGHT_BIRTH_FIELDS` omits the links, so an in-memory link change
   would pass it. Proposed to the T6c owner: compare `pre` / `depth` / `chain` when either side carries them, with a
   red. Not reachable today (no linked unit can enter the growth loop).
+
+## Re-merge of PR 23 at ecd5588e (2026-12-05 evening)
+- Merged cleanly. Taught guard 2 now compares a linked unit's `pre` / `depth` / `chain` whenever the unit or its birth
+  row carries them (`grower.LINK_BIRTH_FIELDS`; unlinked bytes unchanged); red `test_taught_guard_2_compares_a_linked_units_links`.
+  This discharges the "T6c taught guard 2 must compare links" row above (PR 23's sorted owed table, group 3).
+- New silencing sites from PR 23 listed in `SILENCING_SITES`: percept `unit_retire` (True: percept units are never
+  sources, red exists); T6c taught-trial `unit_retire` (False: retires an uncommitted trial batch; the T6c owner
+  flips it with a red that no trial unit is ever kept or read from outside its trial).
+- trace_train gained `masked=` / `negatives=` (defaults keep the old behaviour; `fit_linked` matches the default path
+  and its equality red still passes). If a linked candidate is ever trained with masks or negatives, `fit_linked` owes
+  the same two arguments.
+- Eight new ledger row kinds, FAMILIES now eight, new spend-row fields: none is read or written by the cascade; the
+  birth row's link keys are unchanged. Owed: confirm at the final battery.
+- Tests: cascade, grown_code, growth_loop, reconciler, posed actor and every one-grower file pass, except
+  `test_the_refit_prune_protects_pending_candidates`, which fails on PR 23's own head too.
