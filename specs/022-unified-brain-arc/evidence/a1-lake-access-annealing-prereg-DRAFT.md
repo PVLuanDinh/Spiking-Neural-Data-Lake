@@ -289,3 +289,58 @@ Weights equal over the three counters (r2.1); splits 60/20/20; E = 400; H = 30 d
 effect 0.05 of normalized J; minimum gain m = 0.02; pilot ratio r = 1.5 (6 windows); S = 4; window floor 200 queries.
 Reds added in r2: R-NO-TEXT (r2.7). R-RNG now reads the three counters and the search path; R-INFEASIBLE, R-REBUILD,
 R-CANON, R-LEAK, R-TRAIN-ONLY and R-AMORT are unchanged.
+
+## r3, 2026-12-05: review fold 2 (reviewers C and D at 0d4e198d: r2's six points closed; one blocker, conditions)
+
+**Where r3 and earlier sections disagree, r3 wins.**
+
+### r3.1 Blocker: today's space is enumerable, so annealing is not testable at this size
+
+r2.2's searchable space is 6 x 5 x 4 x 2 = 240 configurations (60 if T102 drops `_BATCH`), smaller than E = 400.
+Every arm could enumerate it, SA could at best tie, and a tie is a FAIL: a null fixed by the design, not by data.
+Ruled now:
+- **The row freezes only after T106 wires the other knobs** (pivot count, sqlite cache/mmap/page size, checkpoint
+  cadence) and the FEASIBLE space, counted after F1/F2 on the pilot, is at least 100 x E. Until then the row is not
+  frozen, and no SA claim is made.
+- **At an enumerable size the right search is exhaustive.** If the feasible space stays <= 100 x E after T106, the row
+  is re-scoped: exhaustive search on validation picks the configuration, it is compared with INC on test under r2.5's
+  unit and margin, and the record states plainly that **annealing is not tested at this size**. No null on annealing
+  is written from an enumerable space (P8: a null names its scale, and this scale cannot speak to annealing).
+- An exhaustive search (EXH) joins the arms whenever the space is enumerable within 10 x E, as an upper bound on what
+  any search can reach; SA beating EXH is impossible, and SA's claim is then "reaches EXH's pick at lower cost".
+
+### r3.2 A counted memory term (reviewer D)
+
+Without a memory term, fewer reads always favours the largest cache. Added, deterministic:
+
+```text
+J(x) = (reads/I0 + bytes_written/W0 + rebuild_ops/C0 + held_bytes/M0) / 4
+```
+
+`held_bytes` = bytes held by the derived structures at the end of each query window, counted from their own sizes
+(decoded patterns cached x pattern bytes, index pages resident by the structure's own accounting, window entries x
+entry bytes), averaged over windows; never an OS measure. M0 = the incumbent's value on the training split. The x1.10
+wall-clock memory bound of r2.1 stays as a separate bound on the final configurations.
+
+### r3.3 Window unit, conditions accepted
+
+- The pilot reports the lag-1 autocorrelation rho of per-window D_c. W is sized on the effective count
+  W_eff = W (1 - rho) / (1 + rho) when rho > 0 (rho <= 0 is treated as 0); if |rho| > 0.5 a moving-block method with
+  block length from the pilot replaces the t test, registered before the test read.
+- The pilot's spread is taken on validation queries NOT used to pick any configuration: validation is split
+  chronologically in half, the first half selects, the second half gives the pilot SD.
+- **No single seed's pick may lose to a control:** beyond the window test, for every control c and every search seed s,
+  the mean over windows of J(SA_s) - J(c_s) must be <= 0; any seed above 0 is a FAIL.
+
+### r3.4 Margin m: OPEN
+
+The coordinator is running one more round. Positions recorded, neither adopted:
+- C: m = 0.02, powered at 0.05. The counters are exact and the search and build cost is already charged inside J.
+- D: m = 0.05, powered at 0.10. The counters are proxies: a 2% proxy gain can pass while latency is 10% worse, and a
+  configuration switch carries risk the proxy does not price.
+r2.5's m = 0.02 and r2.10's effect 0.05 are withdrawn as proposals until the round decides; r2.5's W sizing re-runs
+at the decided pair.
+
+### r3.5 Owed (added)
+
+7. T106's knob wiring and the counted feasible-space size (r3.1). 8. The decided margin (r3.4).
