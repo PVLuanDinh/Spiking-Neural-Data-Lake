@@ -43,7 +43,7 @@ from pathlib import Path
 from snn_data_lake.infra import brain_native_selfbuild as sb
 from snn_data_lake.instruments import g10_arms as ga
 from snn_data_lake.instruments import sealed_exam as se
-from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout import problem_generator as pg
 from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 
 SPLIT = "validation"
@@ -229,10 +229,12 @@ class EngineBinder:
                 f"SEED VOID: an unjudged or unreverted candidate is in the record: {bad}"
             )
         e = self.engine
+        if e.void:  # T6c: the engine found a taught_refusal row that was not rolled back
+            raise BinderRefused(f"SEED VOID: taught_refusal not rolled back: {e.void}")
         e.settings = {FROM_RECORD: True, **values}
         ixn = e.make_learner()
         for p in self._ids("train", generation):
-            row = e.runner(e.bind(ixn, tp.PROBLEMS[p], e.seed), None)
+            row = e.runner(e.bind(ixn, pg.resolve(p), e.seed), None)
             self.training.append(dict(row, generation=generation, problem=p))
         e.finish()
         self._ran = generation

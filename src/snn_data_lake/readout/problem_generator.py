@@ -1,4 +1,4 @@
-r"""The many-problem generator, its PURE half (ids, tracks, draws, items, refusals), its PURE half (ids, tracks, draws, items, refusals) (G10 / T128; contract g10-generator-contract-DRAFT-2026-12-05.md, r2).
+r"""The many-problem generator, its PURE half (ids, tracks, draws, items, refusals) (G10 / T128; contract g10-generator-contract-DRAFT-2026-12-05.md, r2).
 
 A generated problem is a `taught_problems.Problem` of kind `gen`; everything about it is a pure function of
 its id. v1 generates ONE class, separable: an item is a two-word probe text, a labelled word then a context

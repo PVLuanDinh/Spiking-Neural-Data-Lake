@@ -63,3 +63,16 @@ No battery was run. Owed to the final battery:
 - Stage 0 instrument `instruments/g10_stage0.py`: owed `tests/test_g10_stage0.py` (2 tests, about 1 min) and its
   self-check; with the read-site conditions: `tests/test_g10_read_sites.py` (3), `tests/test_g10_engine_binder.py` (4).
 - (T6b, PR 23 6f99bcd0 / PR 35 6cffcdc) Real binding built: `TaughtPose(pose)` poses each sitting through `brain.grower.pose_taught` on the grower's own ledger (`make_ledger` hands it out); taught sittings charged per taught episode before teaching (counted at Brain.learn_part_d_episode); the loop ticks no brain outside step; forks use their OWN bind and ledger (the re-run fork red caught the parent's bind). Ran: test_engine_generation (incl. 3 taught tests), test_generation_twin, test_g8_move_gate, dormancy gate. Owed: pose values (factory, schedule, projections, admission) from the G10 prereg; with beta unset only the first spending taught problem per home grows (growth-free after, until G3's dev amendment); full battery.
+- (PR 44, 2026-12-05) Generator on this stack: PR 28 merged in (9a6d2ed) and the generator's pure half moved to
+  `readout/problem_generator.py` (9ccdb2e; stack owner reviewed it as sound). REGISTRY EDIT for the integrator: a
+  new dormancy EXEMPT row, "permanent", for `instruments/problem_generator.py` (the checks half: witness, digest,
+  self-check); also the rows `g10_generator_dev` and `g10_shared_weights` from PR 28. Owed to the final battery:
+  `tests/test_problem_generator.py` (incl. the pin of the engine-side MIN_BUCKET / N_IN / LABELS / bucket),
+  `tests/test_g10_shared_weights.py`, `tests/test_g10_generator_dev.py`, `tests/test_sealed_exam.py`, the three
+  self-checks, and the full suite (not run here).
+- (PR 44, 2026-12-05) Binder: TRAIN ids resolve through `problem_generator.resolve`; `begin` refuses a seed the
+  engine marked VOID (taught_refusal not rolled back); planted red that a sitting handed the arm's own home is
+  refused by the engine's exam-copy guard (prereg red 13's dated row). Owed: `tests/test_g10_engine_binder.py` (7).
+- Base reds on this stack NOT from PR 44 (from PR 23's one-grower T5 commits via PR 40; passed to the G3 thread):
+  `tests/test_import_direction.py` allowlist (growth.grower -> instruments.sleep_mask_apply); gradient_claim_gate
+  UNDETERMINABLE 2.

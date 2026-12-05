@@ -273,3 +273,12 @@ def test_new4_is_not_one_of_the_conveyor_families_and_v1s_golden_list_does_not_h
 
 def test_golden_digest_new4_is_rebuildable():
     assert pg.set_digest(pg.all_ids("new4", 3), (0, 1)) == GOLDEN_NEW4
+
+
+def test_the_engine_side_constants_are_pinned_to_the_registered_problems_own():
+    """Stack owner's note (2026-12-05): the pure half carries its own literals; pinned here,
+    not only inside the instruments self-check."""
+    from snn_data_lake.readout import problem_generator as pure
+
+    assert pure.MIN_BUCKET == dc.MIN_BUCKET == 8 and pure.N_IN == dc.N_IN
+    assert pure.LABELS == tp.LABELS == dc.LABELS and pure.bucket is dc.bucket

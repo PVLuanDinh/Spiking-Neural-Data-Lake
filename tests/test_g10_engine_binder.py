@@ -172,3 +172,38 @@ def test_run_arm_drives_generations_through_the_engine_binder(root):
     assert len(e.receipts) == 2  # one engine generation per arm generation
     assert [r["role"] for r in b.sittings] == ["exam", "keep-before", "keep-after", "exam"]
     assert [r["problem"] for r in b.training] == IDS[4:6] and len(b.forks) == 2
+
+
+def test_red_a_sitting_that_touches_the_carried_home_is_refused(root, monkeypatch):
+    """Prereg red 13 (dated 2026-12-05): a sitting is taught on a COPY and the carried home is
+    byte-identical after it. Planted: the binder's sitting hands the examinee the arm's own home;
+    the engine's exam-copy guard (the one mechanism) refuses it."""
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [IDS[0]], lambda g: [IDS[1]])
+        b.begin(INITIAL, 0)  # as built: the exam sat on a copy, no refusal
+        argv = e.examinee_argv
+        monkeypatch.setattr(e, "examinee_argv", lambda copy, settings: argv(e.home(0), settings))
+        with pytest.raises(eg.EngineRefused, match="changed during an exam sitting"):
+            with e.exam_copy(0) as copy:
+                b._sit("exam", 0, IDS[2], copy, {gb.FROM_RECORD: True, **INITIAL})
+
+
+def test_red_a_void_engine_seed_is_refused_at_the_next_generation(root):
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [IDS[0]], lambda g: [IDS[1]])
+        e.void = {"kind": "taught_refusal", "rolled_back": False}
+        with pytest.raises(gb.BinderRefused, match="SEED VOID: taught_refusal not rolled back"):
+            b.begin(INITIAL, 0)
+
+
+def test_train_ids_resolve_through_the_generator(root, monkeypatch):
+    from snn_data_lake.readout import problem_generator as pg
+
+    seen = []
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [], lambda g: [])
+        b._problems["train"] = lambda g: ["gen.sep4.v1.w0.i0"]
+        monkeypatch.setattr(e, "bind", lambda ixn, problem, seed: seen.append(problem.id))
+        monkeypatch.setattr(e, "runner", lambda arm, _x: {"solved": True})
+        b.begin(INITIAL, 0)
+    assert seen == ["gen.sep4.v1.w0.i0"] and pg.is_generated(seen[0])
