@@ -1220,15 +1220,8 @@ class Grower:
         restore = getattr(loop.learner, "_install", None)
         if restore is not None:
             restore(before)
-            for unit in units:  # true rows only: written once the units are really out
-                ledger.record_event(
-                    {
-                        "kind": "unit_retire",
-                        "problem_id": pid,
-                        "unit_id": int(unit.unit_id),
-                        "reason": "taught guard 2",
-                    }
-                )
+        # the refusal row FIRST: a crash before the retire rows then leaves the problem closed and the
+        # restart compare failing closed (born units neither retired nor in the segment)
         ledger.record_event(
             {
                 "kind": REFUSAL_KIND,
@@ -1238,6 +1231,16 @@ class Grower:
                 "rolled_back": restore is not None,
             }
         )
+        if restore is not None:
+            for unit in units:  # true rows only: the units are really out
+                ledger.record_event(
+                    {
+                        "kind": "unit_retire",
+                        "problem_id": pid,
+                        "unit_id": int(unit.unit_id),
+                        "reason": "taught guard 2",
+                    }
+                )
         raise TaughtRefused(f"taught guard 2, problem {pid!r}: {why}")
 
     def taught_closed(self, problem_id=None):

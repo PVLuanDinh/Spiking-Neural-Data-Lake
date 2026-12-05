@@ -104,6 +104,10 @@ def test_a_mismatch_after_admit_takes_the_batch_out_and_the_ledger_agrees(tmp_pa
     refusal = [r for r in ledger.events() if r["kind"] == grower.REFUSAL_KIND]
     assert sorted(retired) == born == list(range(9))  # every born unit of the batch is retired
     assert len(refusal) == 1 and refusal[0]["rolled_back"] and refusal[0]["unit_ids"] == born
+    kinds = [
+        r["kind"] for r in ledger.events() if r["kind"] in ("unit_retire", grower.REFUSAL_KIND)
+    ]
+    assert kinds[0] == grower.REFUSAL_KIND  # written first: a crash mid-retire leaves it closed
     # the spend row stands (births are immortal, the budget was paid); nothing is left unsettled
     assert ledger.ledger(PID).spend_units == 9 and ledger.unsettled(PID) == 0
     assert g._taught_mismatch(PID, learner.segment) is None  # ledger and learner agree

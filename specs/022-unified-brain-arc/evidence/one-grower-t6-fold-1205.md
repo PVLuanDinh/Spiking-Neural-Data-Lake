@@ -421,3 +421,27 @@ is refused; unlinked bytes stay identical. No linked unit can reach the growth l
 
 G2's author's two cosmetic notes are applied (the re-copied site is marked in test_taught_problems_home.py;
 test_growth_loop.py now matches the full new message).
+
+## 15. Confirming read of e8e4abd2 and its notes (2026-12-05 11:20Z relay)
+
+Piece A's fixes CONFIRMED by A and B (both read the grower.py diff; neither read test bodies or ran anything).
+1. **Row order (B), built.** On a clean rollback the `taught_refusal` row is written BEFORE the retire rows:
+   a crash between them leaves the problem closed and the restart compare failing closed. Red on the order.
+2. **Closure covers taught growth only.** Percept keeps growing on a VOID home. Acceptable on throwaway
+   homes; ADDED to the live-lift ask: whether percept may keep growing on a VOID live home must be decided
+   explicitly by the owner.
+3. **VOID is only as good as its readers (A). OWED** against the G9, G10 and join records: each owes its own
+   line that a home with a not-rolled-back refusal row voids that seed.
+4. **Scale (A).** `taught_closed` walks the ledger's event rows at every pose, run and admission, and
+   `_taught_mismatch` walks them at every pose and admission: both join the list of whole-ledger walks (with
+   `Ledger.ledger`, `baseline`, `unsettled`, `fold_percept_journal`) that need an index before large lakes.
+
+**What is left of T6c, and where it can be built.**
+- Piece B (Brain side): the state report calling `unposed_unsettled`, and a retire operation in
+  `Brain._g9_apply_source` so guard 2 can take units out on the Brain. Both are edits to `engine/brain.py`
+  (PR 18's file). Cloud-buildable on this branch only with its holder's agreement; not started.
+- Piece C (code move, deletions): needs the percept fingerprint A/B on the owner's machine. Not cloud work.
+- Cloud-buildable now and needed by both the live-lift ask and the beta check: the minimal taught RETENTION
+  read (a learning-off read of held problems before and after each batch; a break refuses the batch and
+  takes it out through guard 2's rollback). Needs short design lines first (what "held" means on the arm
+  path, the bound, what a break writes).
