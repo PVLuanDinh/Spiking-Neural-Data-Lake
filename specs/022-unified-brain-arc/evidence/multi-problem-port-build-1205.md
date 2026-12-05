@@ -105,3 +105,39 @@ port attribute and every factory key except `wiring` / `wiring_refused` byte-ide
 bound parameters (no lambda, partial, closure, nested function or default); red
 `test_r_wiring_refuses_a_predicate_its_name_does_not_identify`. (3) B: the recorded identity is the name only,
 so a change to a predicate's body needs a NEW name (a renamed predicate is then refused at restore).
+
+## Step 2 plan r0 (2026-12-05, for A+B before any step-2 code; read in code at PR 23 2b27ca3b)
+
+Facts that the design's section 4 does not settle:
+- F1. `GrownReturnPort` holds two kinds of state in one object: LEARNED (rows, weights) and EPISODE
+  (pending arrivals, eligibility, pre/post spike times, clock, last_event_id, reset_count). Each actor's
+  `_effect` drives the episode state on its own clock (`port.context(units, actor.clock)`, `reset_context` at
+  `reset`). One shared port object would let actor A's episode state leak into actor B's read.
+- F2. `PosedActor.__init__` builds its feed as pool x its OWN units from `factory["w_feed"]`, and the return
+  port from `factory["attachments"]`; the factory is the bind row (immortal). A second bind's factory brings
+  only its own segment.
+- F3. R4's rollback red pins `reader.return_port is actor.port` (steps 6-8 note); `retired()` keeps the
+  factory `t_post_g`, which is what keeps kept units' phi identical (steps 6-8 note).
+- F4. The freeze at solve (r3 item 3) has no code yet: nothing today stops problem B's teaching from
+  depositing on A's units, because no actor reads another's units.
+
+Proposed sub-steps (each with the single-problem identity red green before it is committed):
+- 2a. Split the port: LEARNED part (rows, weights, wiring record) moves to the population; EPISODE part stays
+  per actor (a view object with pending/eligibility/pre/post/clock). `reader.return_port` keeps pointing at the
+  actor's view; red: rollback keeps `reader.return_port is actor.port`.
+- 2b. The Brain owns ONE GrownPopulation; a bind or admit APPENDS that problem's units, feed columns and
+  return rows (guard 2 over the whole population: no old unit, column, row or weight moves); each actor's
+  factory stays its own segment (bookkeeping). `t_post_g` pinned 15.0, refused at bind otherwise (step 0c).
+  Before any second problem binds, the freeze row at solve: units firing on any taught text of the solved
+  problem are listed on the solve row; the port refuses a deposit on their out synapses and return rows
+  from any other problem's teaching.
+- 2c. Chat: `_g9_publish_context` publishes the population (all units); chat deposits onto population
+  units OFF by default (R-CHAT-OFF); `sync_actor_context` writes back to the population.
+- 2d. Retire on the population: the transaction reads EVERY solved actor (the binding read), and the
+  "another posed actor holds" refusal is lifted in the SAME commit (R-RETIRE-SHARED, R-NO-GAP). Until 2d,
+  a second bind sharing units is refused, so there is no commit with neither guard.
+Questions: (i) is the learned/episode split in 2a the right cut, or should each actor keep a whole port
+copy whose LEARNED part is synced to the population after each committed event? (ii) does the freeze row
+belong in 2b (before any second bind) as proposed? (iii) chat publication of ALL units changes what the
+chat learner drives on even with deposits off (its drives read every unit's out weights): acceptable with
+R-CHAT-OFF, or should the chat context stay the last-operated actor's segment until a separate decision?
