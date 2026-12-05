@@ -195,3 +195,27 @@ Seeds come from the board.
 - No read of the twin.
 - No w or g change.
 - Nothing decided about D2's later selector beyond section 5.
+
+## 7. RESULT (2026-12-05 19:58Z; read once with the frozen reader, for C+D's signed reading)
+
+- **Step 1** (`probe_basis_step1.out`, `probe_basis.json`): both reds fired on all four seeds (witness
+  1.062-1.075, self-loop 0.087-0.150), and every sigma_damage row equals the November value to three places.
+- **Step 2** (`d2_sweep.jsonl`, 416 rows, seeds 48713-48720; hashes recurrent_pool 7ab6619ba555, probe_basis
+  d559a0a25f22, d2_sweep 245dab3010e8): `d2_read.out` gives **VERDICT: NULL (not reached at 256 units)**.
+  All 8 seeds are BELOW. The largest upper bound is 0.833 (hub, seed 48715), against 0.95.
+- **Per family** (`d2_sweep_summary.out`), on kick set A:
+
+| family | sigma range | largest upper bound |
+|---|---|---|
+| climb | 0.563-0.667 | 0.801 |
+| hub | 0.271-0.662 | 0.833 |
+| random | 0.155-0.602 | 0.735 |
+| small world | 0.330-0.558 | 0.661 |
+| sign-aligned | 0.305-0.466 | 0.606 |
+| ladder | 0.098-0.437 | 0.592 |
+| modular | 0.198-0.424 | 0.525 |
+
+- **Reds in the sweep:** witness 1.058-1.069, self-loop 0.090-0.168.
+- **Pairs:** at least 83 per pool. No pool was NOT READ.
+- **Kick set B:** no candidate was in band on A, so only the climb winners were re-read on B. Their largest
+  value is 0.536. That is below their A reads, as expected for a winner selected on A.
