@@ -296,3 +296,29 @@ a plain every-16th audit without the first-use audit (Q2).
   walks of one snapshot with the same rule (the last record per name survives, unparseable records
   kept, nothing dropped if the retention label states no SUPERSEDED exemption), and records appended
   during the compaction are carried over whole by `rewrite(since=snap)`.
+
+## Item 2 result: merged-pass estimate (2026-12-05, journal device thread, fresh copy of the 8M lake)
+Run 3 (`boot_walk_costs.py` at PR 22 head 6f9d2611, 7,998,985 records, lock 17:38-17:54Z, live home
+untouched). The instrumented boot took 788 s against Block B's uninstrumented 164 s: the harness ran a
+stack walk on every decode (about 2.1M calls) outside the timed spans, so the script's printed estimate
+(103%) is not usable. The timed spans themselves are usable:
+
+| per walk | read | decode + peek |
+|---|---|---|
+| `_state_index` | 7.8 s | - |
+| strict pass 1 | 7.8 s | 4.8 s (784,868 episodes) |
+| hydrate | 6.6 s | 3.2 s |
+| `load_growth` | 5.9 s | - |
+| `hydrate_transitions` x2 | 17.5 s | 9.3 s |
+| `load_episodes` | 10.3 s | 6.7 s (784,868) |
+| total | 55.9 s | 30.0 s |
+
+One bare read walk is 6.9 s. A merged boot keeps two passes (verify, then one apply pass feeding every
+consumer; piece 1's atomicity rule) and still decodes every episode twice (verify 4.8 s, apply 6.7 s,
+since `load_episodes` reads every kind): 164 - 85.9 + 2 x 6.9 + 4.8 + 6.7 = **about 103 s, 63% of
+today's boot**. Even an idealised single pass (no separate verify) is about 92 s, 56%. Both miss the
+<= 50% bar: the remaining ~78 s is construction (16 s) and the consumer folds, which a merged pass cannot
+remove. **Reading: the merged pass alone does not meet the bar; this number is the recorded reason the
+checkpoint is needed.** Confirmation rerun owed at a later lock turn with the fixed harness
+(`boot_walk_costs.py` sha256 b2d2a0f41034: decodes attributed to the running walk, no per-call stack
+walk; cloud check: instrumented 6.4 s vs 5.8 s uninstrumented on a small lake).
