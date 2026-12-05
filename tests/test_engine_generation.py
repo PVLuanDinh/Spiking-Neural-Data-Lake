@@ -534,3 +534,21 @@ def test_red_a_fork_does_not_move_the_arm_on_the_taught_binding(root):
         assert plain.receipts[1][k] == kept.receipts[1][k], k
     fork = kept.receipts[0]["selection"]["fork"]["before"]
     assert fork["receipt"]["fork"] is True and fork["ticks"] > 0
+
+
+def test_red_a_taught_refusal_not_rolled_back_voids_the_seed(root, monkeypatch):
+    """T6c guard 2 (A+B): on the Brain's adapter a refused batch cannot be put back (rolled_back
+    false), so the home is VOID for the seed and the driver stops; a planted mismatch trips it."""
+    from snn_data_lake.growth import grower
+
+    def planted(self, pid, seg):  # only once a batch is in: the pose itself stays clean
+        return "planted" if seg else None
+
+    monkeypatch.setattr(grower.Grower, "_taught_mismatch", planted)
+    with _taught(root, B=10_000, fresh_process=False) as e:
+        e.make_learner()
+        ledger = e.make_ledger(0)
+        sitting = e.bind(e.brain.brain._ixn, gt.tp.PROBLEMS["ii.xor"], SEED)
+        with pytest.raises(eg.EngineRefused, match="VOID seed"):
+            e.runner(sitting, ledger)
+    assert e.void["kind"] == grower.REFUSAL_KIND and e.void["rolled_back"] is False

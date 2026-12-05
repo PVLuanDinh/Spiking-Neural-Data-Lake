@@ -423,6 +423,7 @@ class CarriedLakeEngine:
         self.calls = 0  # the driver's own count of brain.tick() calls, whatever the brain reports
         self._active, self.gen_base, self.gen_budget = None, None, None
         self.meter_faults, self.replay_refused = [], []
+        self.void = None  # a taught_refusal row not rolled back: the seed is VOID (T6c)
         self.generation_ticks, self.receipts = {}, []
         self._prev_home = os.environ.get("NORD_HOME")
 
@@ -550,18 +551,32 @@ class CarriedLakeEngine:
             sitting.attempts.append({"epochs": epochs, "solved": solved})
             return solved
 
-        adapter.attempt, state = charged, None
+        from snn_data_lake.growth.grower import REFUSAL_KIND, AdmissionRefused
+
+        adapter.attempt, state, refused = charged, None, None
         try:
             state = self.brain.grower.run(sitting.problem_id).state
         except BudgetSpent:
             pass
+        except AdmissionRefused as exc:  # e.g. taught guard 2: the batch is out, the problem closed
+            state, refused = "REFUSED", str(exc)
         finally:
             del adapter.attempt
+        # T6c (A+B): a taught_refusal row that was NOT rolled back voids this seed in every instrument
+        void = [
+            r
+            for r in ledger.events()
+            if r.get("kind") == REFUSAL_KIND and r.get("rolled_back") is False
+        ]
+        if void:
+            self.void = void[0]
+            raise EngineRefused(f"VOID seed {self.seed}: taught_refusal not rolled back: {void[0]}")
         solved = state == "SOLVED"
         out = {
             "solved": solved,
             "censored": state is None and self.budget.exhausted is not None,
             "state": state or "CENSORED",
+            "refused": refused,
             "ticks": self.budget.spent,
             "by_kind": dict(self.budget.by_kind),
             "B": self.B,
