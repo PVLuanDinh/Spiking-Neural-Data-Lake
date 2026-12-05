@@ -59,6 +59,14 @@ not the battery.
   NOT built: to be built when PR 45's rule reaches this branch's base, as one commit that carries a red
   for each site and flips G6's row in PR 45's SILENCING_SITES table to "enforces".
 
+- OWED (amendments G and H, `G6-AMENDMENTS-1205.md`, third set). H is built: `ArmRun.dp_nonzero_pairs`,
+  `ArmRun.removals_not_recorded`, the P-DP benefit half read on below-ceiling seeds (`DP_BENEFIT_MIN` 5,
+  `T_BAR_BY_N`), disposition `INCONCLUSIVE`; tests in tests/test_g6_campaign_a.py. Both new ArmRun fields
+  enter the run digest, so digests differ from any earlier saved run. Owed: reviewers' confirmation of
+  the minimum 5 and the per-n bars; one real 900-tick arm on the pinned head to see both fields filled.
+  G is text only: the training-mixture held-out set, the extended ladder and the 72 gate are NOT built
+  (they are built, with reds, after the final landing head is named and seeds 12041-12048 are claimed).
+
 ## After the stacks are composed (coordinator's merge map, ENGINE-BATTERY-OWED.md section 2i)
 
 PR 24 touches none of the heavy-overlap files (brain.py, neurogenesis_engine, interaction_learning, binlog,

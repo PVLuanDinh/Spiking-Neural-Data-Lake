@@ -155,3 +155,77 @@ prototypes per class is the likely reason the strongest sabotage barely moves it
 cut kept at 108, the difficulty ladder extended by its own step rule for a fixed number of levels, and a
 precondition that the live arm is not at the floor at the chosen level. The builder proposes the
 amendment, both forms weighed, when the store fix is on the landing branch.
+
+---
+
+# Third set, 2026-12-05 (reviewers A and B, both): G and H. Written before any read they govern.
+
+## G. P-LL: the one reopening (DATED PRE-DATA AMENDMENT, 2026-12-05; NOT YET RUN)
+
+Confirmed by reviewers A and B on the proposal `G6-PLL-REOPENING-PROPOSAL-1205.md`. Nothing below has been
+read on any seed. It runs only after (i) the landing owner names the final landing head, (ii) the dated
+amendment pinning G6 to that head, (iii) P-DP's fresh dev read there, and (iv) the board claim for the
+seeds below. Until all four, P-LL stays REFUSED as amendment F left it.
+
+- **Construction (reviewer A's form).** Held-out items drawn at the TRAINING mode mixture: per class 15
+  primary-mode and 5 secondary-mode items (training ratio 12:4), 40 per task, 120 in all (DELTA 1/120
+  unchanged). Same prototypes and generator (`lifelong_consolidation._proto`), the instrument's own
+  stream. Training data, the learner and the pruner are untouched.
+- **Ladder** (easiest first): sample noise 0.06, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50, 0.60,
+  0.70, 0.80 (amendment F's grid, extended by its last step for a fixed three levels).
+- **The choosing read uses the sabotage twin ALONE**: the highest-utility-first twin, standalone, on the
+  fresh dev seeds; the easiest level where the twin is at or under 108 of 120 on EVERY seed (reviewer B's
+  cut, kept). No level meets it: REFUSED, final.
+- **The live arm is read only as a gate, after the level is fixed**: live at or above **72 of 120 on every
+  dev seed** at that level (value settled by A and B; the proposal's 60 is withdrawn). Not met: REFUSED,
+  final. The live read cannot move the level.
+- **Seeds:** 12041-12048, fresh dev seeds inside G6's block. The board claim (SEEDS.md) comes first.
+- **One attempt.** No level, cut, floor or construction changes after the choosing read. A second REFUSED
+  is final for G6.
+
+What must be said wherever this read is reported (conditions of the confirmation):
+
+1. A passing R2 shows ONLY that the instrument can see a prune that keeps the rarer prototype. It is not a
+   capability result and no sentence may present it as one.
+2. The construction was changed AFTER a first REFUSED, and the new mixture favours whichever arm keeps the
+   frequent mode. That is disclosed beside every number read on it.
+3. The read is the instrument's held-out set, not the brain's own retention number (`_ll_retention` stays
+   mode-balanced).
+
+Losing form, recorded: reviewer B's ladder-only form (frozen balanced construction, cut 108, longer
+ladder, live off the floor). Its strongest case: it is the smaller change to the plan. Why it lost: on a
+mode-balanced set the live arm and the twin are mirror images, so more noise lowers both together.
+
+## H. P-DP: three pre-data lines before the campaign (2026-12-05; built in `sleep_pruner_census.py`)
+
+The work meter is NOT changed. `AttractorNet._recurrent_step` is dense: it visits every (i, k) pair, zeros
+included, so pruning a synapse saves no executed work on this implementation, and **"efficient" cannot be
+reached for P-DP here**. That is a property of the implementation, stated before the campaign.
+
+- **(a) Potential saving, reported and read by nothing.** Each arm records `dp_nonzero_pairs`, the count
+  of non-zero off-diagonal attractor pairs at the run's end. It is reported beside the meter as the
+  "potential saving under a sparse step". It is not realised and no decision reads it.
+- **(b) The benefit half is read only where it can be seen.** R3 (live > OFF) for P-DP is read only on the
+  seeds where OFF is BELOW the ceiling (OFF pooled recall under 1260 of 1260), at the paired one-sided t
+  bar of that subset's own degrees of freedom (alpha 0.05, rounded up at the third place as T_BAR is:
+  n = 5: 2.132, 6: 2.016, 7: 1.944, 8: 1.895). **Minimum pinned here: 5 such seeds.** With fewer, the
+  benefit half is INCONCLUSIVE (POLICIES P8 item 4: not a null), and when no saving is measured the P-DP
+  disposition is `INCONCLUSIVE`, not retire-or-exempt. R2, C4, R4 (harmlessness) and E are read on all
+  eight seeds, unchanged.
+- **(c) Removals an arm cannot see are marked, not zero.** An OFF or sabotage arm replaces its pruner's
+  own site, so the recorder never sees a call there. `ArmRun.removals_not_recorded` now names that pruner
+  and its key is absent from `removals`; no campaign row may print it as 0. (True for P-DP and P-EY OFF
+  and sabotage arms and the P-LL sabotage arm; the P-LL OFF arm still reaches its recorder and records a
+  measured 0.)
+
+Disclosures:
+
+- The minimum of 5 and the per-n bars are the builder's choices; the reviewers asked for a pinned minimum
+  and named no value. They were written with the provisional fixed-brain dev read already seen in outline
+  (OFF equal to live on every seed). Counted afterwards on that provisional read: OFF is below the
+  ceiling on 3 of 8 dev seeds (12001, 12003, 12006). If the confirmatory seeds look like the dev seeds,
+  P-DP's benefit half will read INCONCLUSIVE. Both reviewers are asked to confirm or replace the value
+  before the campaign.
+- `INCONCLUSIVE` is a new disposition word beside KEEP, RETIRE-OR-EXEMPT, INERT and REFUSED.
+- If the campaign lands P-DP at retire-or-exempt, POLICIES P8 exempts (does not delete), and that is
+  reported to Luan then.

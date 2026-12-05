@@ -119,6 +119,11 @@ DELTA = {
     "P-EY": 1.0
     / 1111.0,  # 1/T_ref; T_ref = 1111, the largest dev pooled total (12006), amendment 2026-10-04
 }
+# P-DP benefit half (pre-data line (b), 2026-12-05): the least number of seeds with OFF below the
+# ceiling for R3 to be read, and the paired one-sided t bar (alpha 0.05) at n - 1 d.f., each rounded
+# UP at the third place as T_BAR is (2.1318, 2.0150, 1.9432, 1.8946)
+DP_BENEFIT_MIN = 5
+T_BAR_BY_N = {5: 2.132, 6: 2.016, 7: 1.944, 8: T_BAR}
 FLOOR_DP = 1.0 / 3.0  # the harness-alive control's pin (C4)
 
 ARMS = (
@@ -645,6 +650,13 @@ class ArmRun:
         0  # a sabotage call that could not remove its scheduled count (disclosed)
     )
     floor_calls: int = 0  # dp_floor: calls that reached its decoy attractor.store (C4 liveness)
+    # pruners whose OWN site this arm replaces, so the recorder saw no call: their removals here are
+    # NOT RECORDED (absent from `removals`), never a measured zero (pre-data line (c), 2026-12-05)
+    removals_not_recorded: list = field(default_factory=list)
+    # non-zero off-diagonal attractor pairs at the run's end. Reported beside the P-DP work meter as the
+    # POTENTIAL saving under a sparse recurrent step; NOT realised (the step is dense: every (i, k) pair
+    # is visited) and read by no decision (pre-data line (a), 2026-12-05)
+    dp_nonzero_pairs: int = 0
     digest: str = ""
 
     def finish(self):
@@ -943,6 +955,16 @@ def _outcome_patches(brain, run):
     return [(brain, "_enter_wake", wake), (NeurogenesisSelfImprove, "_refit", refit)]
 
 
+# the pruner whose own site an arm replaces (its removals in that arm are not recorded)
+ARM_PRUNER = {
+    "dp_neuter": "P-DP",
+    "dp_sabotage": "P-DP",
+    "ey_neuter": "P-EY",
+    "ey_sabotage": "P-EY",
+    "ll_neuter": "P-LL",
+    "ll_sabotage": "P-LL",
+}
+
 G6_SEEDS = range(12001, 13000)  # G6's registered block (SEEDS.md); 12000 and 12345 are excluded
 
 
@@ -985,6 +1007,11 @@ def run_arm(seed, arm, *, ticks=TICKS, schedule=None, teach=True):
         test = brain._ll_tasks[t]["test"]
         run.ll.append([t, sum(1 for x, y in test if brain._ll.classify(x) == y), len(test)])
     run.removals = {pid: [list(r) for r in rows] for pid, rows in sorted(rec.rows.items())}
+    run.removals_not_recorded = [p for p in (ARM_PRUNER.get(arm),) if p and p not in rec.rows]
+    W = brain.attractor.W
+    run.dp_nonzero_pairs = sum(
+        1 for i in range(len(W)) for k in range(len(W)) if i != k and W[i][k] != 0.0
+    )
     return run.finish()
 
 
@@ -1033,14 +1060,14 @@ def _acc(run, pid):
 @dataclass
 class Verdict:
     pruner: str
-    disposition: str  # KEEP | RETIRE-OR-EXEMPT | INERT | REFUSED
+    disposition: str  # KEEP | RETIRE-OR-EXEMPT | INCONCLUSIVE (P-DP benefit half) | INERT | REFUSED
     words: str
     readings: dict
 
 
-def superiority(name, diffs):
+def superiority(name, diffs, bar=T_BAR):
     """A9 / ruling 9: a degenerate superiority contrast reads NOT MET (stricter than `contrast`)."""
-    c = contrast(name, diffs)
+    c = contrast(name, diffs, bar)
     return c._replace(met=False) if c.degenerate else c
 
 
@@ -1096,6 +1123,23 @@ def decide_pruner(pid, seeds, *, delta="registered", repeat_ok):
             return Verdict(pid, "REFUSED", "R2: blind outcome (the random twin did not lose)", r)
     d = [s["live"] - s["neuter"] for s in seeds]
     r3 = superiority(f"{pid} R3 benefit", d)
+    benefit_read = True
+    if pid == "P-DP":
+        # pre-data line (b), 2026-12-05: a seed whose OFF arm is AT the ceiling cannot show a benefit,
+        # so R3 is read only on the seeds where OFF is below it, at the bar of THEIR degrees of
+        # freedom; fewer than DP_BENEFIT_MIN such seeds leaves the benefit half INCONCLUSIVE (P8 item
+        # 4: not a null). R2, C4, R4 and E are read on all eight seeds as before.
+        below = [s for s in seeds if s["neuter"] < 1.0 - 1e-12]
+        r["R3_seeds_below_ceiling"] = [s["seed"] for s in below]
+        benefit_read = len(below) >= DP_BENEFIT_MIN
+        if benefit_read:
+            r3 = superiority(
+                f"{pid} R3 benefit (OFF below the ceiling, n = {len(below)})",
+                [s["live"] - s["neuter"] for s in below],
+                T_BAR_BY_N[len(below)],
+            )
+        else:
+            r3 = r3._replace(met=False)
     r4 = non_inferiority(f"{pid} R4 non-inferiority (delta {delta:.6g})", d, delta)
     e = superiority(
         f"{pid} E executed work saved", [s["work_neuter"] - s["work_live"] for s in seeds]
@@ -1104,6 +1148,15 @@ def decide_pruner(pid, seeds, *, delta="registered", repeat_ok):
     if r4.met and (r3.met or e.met):
         words = " + ".join(w for w, ok in (("beneficial", r3.met), ("efficient", e.met)) if ok)
         return Verdict(pid, "KEEP", f"KEEP ({words})", r)
+    if r4.met and not benefit_read:
+        return Verdict(
+            pid,
+            "INCONCLUSIVE",
+            f"R4 met (no harm shown) and no measured saving; the benefit half is INCONCLUSIVE: OFF is "
+            f"below the ceiling on {len(r['R3_seeds_below_ceiling'])} seeds, {DP_BENEFIT_MIN} needed "
+            "(not a null, P8 item 4)",
+            r,
+        )
     why = (
         "R4 not met"
         if not r4.met

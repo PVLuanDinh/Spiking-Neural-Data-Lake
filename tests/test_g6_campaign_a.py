@@ -141,3 +141,47 @@ def test_p_ll_is_refused_while_no_harder_set_is_pinned():
     assert spc.LL_SIGMA is None
     verdicts, _ = spc.campaign_a(SEEDS, DEV, runner=_fake(), controls=_ok)
     assert verdicts["P-LL"].disposition == "REFUSED"
+
+
+# ---- P-DP pre-data lines (a) (b) (c), 2026-12-05 ----
+def _dp_rows(neuter, live_gain):
+    """Eight P-DP seeds: OFF accuracy per seed, live = OFF + gain where OFF is below the ceiling."""
+    rows = []
+    for i, off in enumerate(neuter):
+        live = off + (live_gain + ((i % 2) - 0.5) * 1e-3 if off < 1.0 else 0.0)
+        rows.append(
+            {
+                "seed": 12011 + i,
+                "live": live,
+                "neuter": off,
+                "sabotage": 0.6 - (i % 2) * 1e-3,
+                "floor": 0.4 + (i % 2) * 1e-3,
+                "removals_live": 5,
+                "work_live": 10,
+                "work_neuter": 10,
+            }
+        )
+    return rows
+
+
+def test_dp_benefit_half_is_inconclusive_when_off_is_at_the_ceiling():
+    rows = _dp_rows([1.0] * 4 + [0.9] * 4, 0.02)  # 4 below the ceiling, DP_BENEFIT_MIN = 5 needed
+    v = spc.decide_pruner("P-DP", rows, repeat_ok=True)
+    assert v.disposition == "INCONCLUSIVE" and "not a null" in v.words, v
+    assert len(v.readings["R3_seeds_below_ceiling"]) == 4 and v.readings["R4"].met
+
+
+def test_dp_benefit_half_is_read_on_the_below_ceiling_seeds_at_their_own_bar():
+    rows = _dp_rows([1.0] * 3 + [0.9] * 5, 0.02)
+    v = spc.decide_pruner("P-DP", rows, repeat_ok=True)
+    assert v.disposition == "KEEP" and "beneficial" in v.words, v
+    assert len(v.readings["R3"].diffs) == 5
+    none = spc.decide_pruner("P-DP", _dp_rows([1.0] * 3 + [0.9] * 5, 0.0), repeat_ok=True)
+    assert none.disposition == "RETIRE-OR-EXEMPT", none  # five readable seeds: a real "no benefit"
+    assert spc.T_BAR_BY_N[5] > spc.T_BAR_BY_N[6] > spc.T_BAR_BY_N[7] > spc.T_BAR_BY_N[8]
+
+
+def test_arm_run_marks_removals_not_recorded_and_carries_the_pair_count():
+    fields = {f.name for f in spc.ArmRun.__dataclass_fields__.values()}
+    assert {"removals_not_recorded", "dp_nonzero_pairs"} <= fields
+    assert spc.ARM_PRUNER["dp_sabotage"] == "P-DP" and "live" not in spc.ARM_PRUNER
