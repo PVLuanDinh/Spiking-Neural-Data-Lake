@@ -274,3 +274,12 @@ and the count of units pruned at the cap while their batch was still earning. Ra
 Spend: a unit pruned in probation COUNTS as spend (its evaluation used budget; no free tries), as written in 7.1
 unless A objects on reading. Losing positions recorded: A's one extension; B's cap at the batch size. Measurement
 stays after G2's repair.
+
+### 7.7 Final CONFIRM by A and B (read at fd1332f9, relayed 10:44Z), with three lines added
+
+- (A) Under O2 the budget counts ADMISSIONS, not units kept. Every O2 result reports both numbers (admitted, kept).
+  The comparison arms (INC-DEP, SEG) count spend on the same basis (admissions), so the paired test never compares
+  arms with different budgets.
+- (B) The "planted case's measured strength" in 7 point 3 (the useful unit's spike-error correlation used by the null
+  script) is measured on FIXTURES before any seed of the O2 contest is read, and is committed with the null script.
+- O2 is design-complete; measurement stays after G2's repair.
