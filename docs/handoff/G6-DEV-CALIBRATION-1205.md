@@ -35,3 +35,36 @@ without quietly moving a fixed margin/window". This is that read. It moves nothi
 
 No sabotage, OFF or twin arm was run (those are the campaign's, on its own seeds after T103). No test
 battery was run on this code (see G6-BATTERY-OWED.md).
+
+## P-LL twins (added 2026-12-05, amendment D; dev seeds 12001-12008, 900 ticks, code e8e8a86)
+
+Three more arms per seed: OFF (`ll_neuter`), the random twin (`ll_random`) and the highest-utility-first
+twin (`ll_sabotage`). Correct of 120 (3 tasks x 40). Raw: `g6-dev-calibration-1205/ll_twins.json`.
+
+| seed | live | OFF | random twin | highest-utility twin | work live | work OFF |
+|---|---|---|---|---|---|---|
+| 12001 | 120 | 120 | 80 | 120 | 305,280 | 593,280 |
+| 12002 | 120 | 120 | 80 | 120 | 316,800 | 622,080 |
+| 12003 | 120 | 120 | 80 | 120 | 316,800 | 622,080 |
+| 12004 | 120 | 120 | 80 | 120 | 316,800 | 622,080 |
+| 12005 | 120 | 120 | 100 | 120 | 308,160 | 604,800 |
+| 12006 | 120 | 120 | 100 | 120 | 308,160 | 604,800 |
+| 12007 | 120 | 120 | 80 | 120 | 316,800 | 622,080 |
+| 12008 | 120 | 120 | 80 | 120 | 308,160 | 604,800 |
+
+What it shows, on dev data only (no verdict):
+
+1. **No benefit is visible**: live equals OFF at the ceiling on every seed.
+2. **The random twin loses on every seed** (one or two whole tasks fall to 20 of 40), so the read can see
+   a bad prune.
+3. **The highest-utility twin cannot lose**: 120 of 120 on every seed, identical to live. Mechanism,
+   reproduced on a standalone `LifelongConsolidator`: each class holds two prototypes, the twin removes
+   the higher-utility one of each pair and leaves one per class, which still classifies every test item.
+   Under ruling 31 (both twins must lose) the frozen decision would refuse P-LL as blind (R2, a
+   degenerate contrast), whatever P-LL does. Amendment D's condition is met: a harder held-out set or a
+   re-specified twin is owed before any confirmatory seed.
+4. **Executed work**: live does about half of OFF's classify work on every seed (the budget of 6 units
+   against 12). If R2 could be passed, the "efficient" branch is where P-LL would land.
+5. Instrument gap: the highest-utility twin's removals are recorded as 0, because the removal recorder
+   wraps the class method and the twin is an instance patch. It removed the same 8 units as live in the
+   standalone reproduction. Not fixed here; no decision reads that number.
