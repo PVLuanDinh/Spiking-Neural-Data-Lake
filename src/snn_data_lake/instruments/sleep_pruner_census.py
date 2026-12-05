@@ -643,6 +643,9 @@ class ArmRun:
     sabotage_shortfall: int = (
         0  # a sabotage call that could not remove its scheduled count (disclosed)
     )
+    floor_calls: int = (
+        0  # dp_floor: calls that reached its neutered AttractorNet.sleep (C4 liveness)
+    )
     digest: str = ""
 
     def finish(self):
@@ -802,7 +805,11 @@ def _arm_patches(brain, arm, run, schedule):
         if (
             arm == "dp_floor"
         ):  # C4: no offline replay learning at all -- the instrument must read the floor
-            return [(brain.attractor, "sleep", lambda *a, **k: None)]
+
+            def floor(*a, **k):  # counted: a floor whose target is never called is not a control
+                run.floor_calls += 1
+
+            return [(brain.attractor, "sleep", floor)]
         return []
     if arm == "dp_neuter":
         return [
@@ -1074,6 +1081,65 @@ def surgical_ok(live, neutered, pid):
         if a != b:
             return False, other
     return True, None
+
+
+# ================================================================================================
+# campaign_a: the deciding integration's order (2026-10-15 amendment A4 (a)): constructed controls
+# first, R0 on the dev seeds, every arm with the live arm's exact sabotage schedule, C5 and the floor's
+# liveness per seed, then one `decide_pruner` per pruner in AB_SCOPE
+# ================================================================================================
+SABOTAGE_OF = {"dp_sabotage": "P-DP", "ey_sabotage": "P-EY", "ll_sabotage": "P-LL"}
+NEUTER_OF = {"P-DP": "dp_neuter", "P-EY": "ey_neuter", "P-LL": "ll_neuter"}
+
+
+def controls_a():
+    """C1/C2/C3-decision branches/A9/C25 on their constructed inputs (the brain-free self-check)."""
+    try:
+        main()
+    except AssertionError as exc:
+        return False, str(exc)
+    return True, ""
+
+
+def campaign_a(seeds, dev_seeds, *, runner=run_arm, ticks=TICKS, controls=controls_a):
+    """-> ({pid: Verdict}, {seed: {arm: ArmRun}}). A failed control halts before any seed runs (A5);
+    R0 runs the live arm twice on each dev seed; each seed runs the live arm FIRST so every sabotage
+    twin receives its exact per-call schedule (A4 (a)); a C5 cross-pruner change or a dp_floor whose
+    neutered target was never called (A2: the automatic AttractorNet.sleep is retired, so the stock
+    floor no longer establishes its contrast) REFUSES that pruner rather than reading it."""
+    ok, why = controls()
+    if not ok:
+        return {
+            p: Verdict(p, "REFUSED", f"constructed controls failed: {why}", {}) for p in AB_SCOPE
+        }, {}
+    repeat_ok = len(dev_seeds) >= 2 and all(  # 2.13: R0 on two dev seeds
+        runner(d, "live", ticks=ticks).digest == runner(d, "live", ticks=ticks).digest
+        for d in dev_seeds
+    )
+    runs = {}
+    for seed in seeds:
+        live = runner(seed, "live", ticks=ticks)
+        by_arm = {"live": live}
+        for arm in ARMS[1:]:
+            sched = schedule_of(live, SABOTAGE_OF[arm]) if arm in SABOTAGE_OF else None
+            by_arm[arm] = runner(seed, arm, ticks=ticks, schedule=sched)
+        runs[seed] = by_arm
+    verdicts = {}
+    for pid in AB_SCOPE:
+        rows = []
+        for seed, by_arm in runs.items():
+            row = seed_readings(pid, by_arm)
+            clean, other = surgical_ok(by_arm["live"], by_arm[NEUTER_OF[pid]], pid)
+            if not clean:
+                row["refused"].append(f"C5: neutering {pid} changed {other} on seed {seed}")
+            if pid == "P-DP" and by_arm["dp_floor"].floor_calls == 0:
+                row["refused"].append(
+                    f"C4: dp_floor's neutered AttractorNet.sleep was never called on seed {seed}; "
+                    "a reviewed sensitive control on the actual workload is owed (A2, 2026-10-15)"
+                )
+            rows.append(row)
+        verdicts[pid] = decide_pruner(pid, rows, repeat_ok=repeat_ok)
+    return verdicts, runs
 
 
 # ================================================================================================

@@ -1,0 +1,721 @@
+r"""G6 / T114 part (b), the deciding-integration binding: real mask domains over a born population's
+units and its feed, readout and return synapses; reversible application; a measured executed-work
+meter; the `joint_mask_search` contract bound to G2's splits and solved predicate; A14 retention sets
+frozen before search; a durable once-only final judgment; and `campaign_b`, which fires the constructed
+reds before it reads any seed.
+
+Pre-registration: specs/022-unified-brain-arc/evidence/g6-sleep-durable-memory.md, section 2.4, 2.16's
+A3/A4/A13/A14, and the DATED PRE-DATA AMENDMENT 2026-10-15's A4 (b) build list:
+  "both solved-problem and all-eligible real mask domains, anatomical/safety exclusions, no-prune,
+   incumbent/greedy/random/SA, equal B including infeasible/calibration/refit costs, A3 ordered
+   dispositions. Bind actual unit/feed/readout/return membership, reversible application and measured
+   costs; freeze A14 sets before search, restore full state per read and durably consume final
+   judgments once. C7-C10/C22/C26 must fire. Preserve C1-d's four disjoint splits and the positive
+   known-minimal-mask fixture. Resolve A13's even median."
+The arms, `decide_b`, `Meter`, `RetentionSets` and `mask_digest` stay in `joint_mask_search` (P2: this
+module calls them, it reimplements none). A13's even median is resolved there (arithmetic median).
+
+THE POPULATION is the carrier `readout.posed_problem.PosedActor` takes (its `factory`): `units` (G3 unit
+rows), `w_feed` (pool x unit, columns in unit_id order: G3's declared feed array), `out_eligible` (unit x
+label: the readout synapses), `attachments` (GrownReturnPort's return synapses), plus the same-lake
+IMMORTAL birth rows (`Ledger.birth_records()`). Mask ELEMENTS, in one deterministic order:
+  ("unit", uid)                     the born unit (its frozen-code input w_in rides with it)
+  ("feed", uid, pool_i)             each NONZERO w_feed[pool_i][col(uid)]
+  ("readout", uid, label_k)         each out_eligible[col(uid)][label_k] that is True
+  ("return", uid, source)           each return attachment onto uid
+A synapse is active iff its bit AND its unit's bit are on. C = active units + active synapses (2.4).
+
+DOMAINS. solved-problem: the birth rows with origin "born" AND that problem_id (via G7's `labels_by`);
+every such row must pass G7's `check_admission` (an inadmissible region is REFUSED, never masked). Units
+of other problems and constructed units are not in the domain and are never masked. eligible-brain:
+born units of EVERY problem plus one adapter per legacy population; `eligible_domain` REFUSES while any
+`eligible_circuit_census` REQUIRED_UNMAPPED population has no adapter (A2 / A6: those reversible
+mappings are owed; no adapter is invented here). `brainstem/` and scaffolds are never in any domain.
+
+READS. A `reader` object supplies the learner side: `refit(factory, teach_epochs) -> factory` (teach
+only; one refit is part of ONE evaluation, A13), `route(factory, turns) -> answer` (learning OFF, B12),
+`snapshot()` / `restore(state)` (complete reader state; a stateless reader returns None). The binding
+never mutates the caller's factory: every mask is applied to a deep copy (`apply_mask`), and the
+complete-state digest of the population is checked unchanged after the search (reversibility).
+
+  PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.g6_mask_binding   (self-check)
+
+Builds no Brain. The self-check and tests use a planted population on C1-d's real splits; the deciding
+read on G3's populations waits on T103 (2.10) and is not run here.
+"""
+
+import contextlib
+import copy
+import hashlib
+import json
+
+from snn_data_lake.instruments import joint_mask_search as jms
+from snn_data_lake.readout import taught_problems as tp
+
+# distinct-from: readout/posed_problem.py::resource_receipt -- it COUNTS an actor's actual populations for
+#   G9's size report; this enumerates them as MASK ELEMENTS and applies a mask. distinct-from:
+#   instruments/sleep_mask_apply.py -- the A12 prepared/commit ROWS of an applied mask; this chooses and
+#   scores masks before any row is written. distinct-from: growth/grown_feed.py::check_feed -- the feed's
+#   sign/finite restore check; reused here, not copied. Sites read 2026-12-05.
+
+KINDS = ("unit", "feed", "readout", "return")
+FINAL_KIND = "g6_final_judgment"  # the durable once-only consumption row (A4 (b))
+
+
+class MaskRefused(ValueError):
+    """A population or domain the binding refuses (inadmissible label, missing legacy adapter, drift)."""
+
+
+def _need(ok, reason):
+    if not ok:
+        raise MaskRefused(reason)
+
+
+def state_digest(factory):
+    """sha256 of the canonical JSON of the complete population carrier: the reversibility check."""
+    text = json.dumps(factory, sort_keys=True, separators=(",", ":"), default=list)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+# ================================================================================================
+# domains
+# ================================================================================================
+def _columns(factory):
+    ids = [r["unit_id"] for r in factory["units"]]
+    _need(
+        ids == sorted(set(ids)),
+        "unit rows must be distinct and in unit_id order (G3's column order)",
+    )
+    return {uid: j for j, uid in enumerate(ids)}
+
+
+def _elements_for(factory, unit_ids):
+    col = _columns(factory)
+    feed = factory["w_feed"]
+    _need(
+        all(len(row) == len(col) for row in feed),
+        "w_feed must be pool x unit (one column per unit)",
+    )
+    out = []
+    for uid in sorted(unit_ids):
+        j = col[uid]
+        out.append(("unit", uid))
+        out += [("feed", uid, i) for i, row in enumerate(feed) if row[j] != 0.0]
+        out += [("readout", uid, k) for k, b in enumerate(factory["out_eligible"][j]) if b]
+        out += [
+            ("return", uid, a["source"])
+            for a in sorted(factory["attachments"], key=lambda a: a["source"])
+            if a["target"] == uid
+        ]
+    return tuple(out)
+
+
+def solved_domain(factory, birth_rows, problem_id, *, resolve_problem=None):
+    """2.4 (i): the solved problem's born units and their feed, readout and return synapses. `birth_rows`
+    is the same-lake journal ({unit_id: birth row}, `Ledger.birth_records()`)."""
+    from snn_data_lake.gates.unit_label_gate import check_admission
+    from snn_data_lake.growth.placement import labels_by
+
+    resolve_problem = resolve_problem or (lambda p: p in tp.PROBLEMS)
+    present = set(_columns(factory))
+    rows = [birth_rows[u] for u in sorted(present) if u in birth_rows]
+    born = set(labels_by(rows, "origin").get("born", ()))
+    mine = born & set(labels_by(rows, "problem_id").get(problem_id, ()))
+    _need(mine, f"no born unit of problem {problem_id!r} in the population")
+    for uid in sorted(mine):
+        v = check_admission(birth_rows[uid], resolve_problem=resolve_problem)
+        _need(v.admitted, f"unit {uid}: {v.field}: {v.reason} (refused, never masked)")
+    return _elements_for(factory, mine)
+
+
+def eligible_domain(factory, birth_rows, legacy_adapters, *, resolve_problem=None):
+    """2.4 (ii) / A3 all-eligible scope: born units of every problem, plus each legacy population through
+    its adapter. REFUSED while any REQUIRED_UNMAPPED census population lacks an adapter (A6: owed)."""
+    from snn_data_lake.instruments.eligible_circuit_census import RECORDS
+
+    required = sorted(r.owner_path for r in RECORDS if r.disposition == "REQUIRED_UNMAPPED")
+    born_carrier = "Brain._g9_actors"  # the born population this module binds itself
+    missing = [p for p in required if p != born_carrier and p not in legacy_adapters]
+    _need(not missing, f"eligible-brain arm refused: no reversible adapter for {missing}")
+    pids = sorted(
+        {birth_rows[u]["problem_id"] for u in _columns(factory) if u in birth_rows}, key=str
+    )
+    elements = []
+    for pid in pids:
+        elements += solved_domain(factory, birth_rows, pid, resolve_problem=resolve_problem)
+    for path in sorted(legacy_adapters):
+        elements += [("legacy", path, e) for e in legacy_adapters[path].elements()]
+    return tuple(elements)
+
+
+# ================================================================================================
+# reversible application and the cost
+# ================================================================================================
+def _active(domain, mask):
+    _need(len(mask) == len(domain), f"mask has {len(mask)} bits, domain {len(domain)} elements")
+    on = {e for e, b in zip(domain, mask) if b}
+    units_on = {e[1] for e in on if e[0] == "unit"}
+    return on, units_on
+
+
+def apply_mask(factory, domain, mask):
+    """The masked population as a NEW carrier; `factory` is never mutated (reversible by construction).
+    An off unit is silenced (`active` False) and all its synapses read inactive; an off feed synapse is
+    zeroed; an off readout is made ineligible and its output weight zeroed; an off return attachment is
+    zeroed (GrownReturnPort requires every target attached, so it is kept at weight 0.0)."""
+    on, units_on = _active(domain, mask)
+    out = copy.deepcopy(factory)
+    col = _columns(out)
+    in_domain = {e[1] for e in domain if e[0] == "unit"}
+    for row in out["units"]:
+        uid = row["unit_id"]
+        if uid in in_domain and uid not in units_on:
+            row["active"] = False
+    for e in domain:
+        kind, uid = e[0], e[1]
+        if kind in ("unit", "legacy"):
+            continue
+        live = e in on and uid in units_on
+        if live:
+            continue
+        j = col[uid]
+        if kind == "feed":
+            out["w_feed"][e[2]][j] = 0.0
+        elif kind == "readout":
+            out["out_eligible"][j][e[2]] = False
+            unit = out["units"][j]
+            unit["out"][e[2]] = 0.0
+        elif kind == "return":
+            for a in out["attachments"]:
+                if a["target"] == uid and a["source"] == e[2]:
+                    a["weight"] = 0.0
+    return out
+
+
+def cost(domain, mask):
+    """C = active units + active synapses (2.4); a synapse of an off unit is inactive."""
+    on, units_on = _active(domain, mask)
+    n = 0
+    for e in on:
+        if e[0] == "unit" or e[0] == "legacy":
+            n += 1
+        elif e[1] in units_on:
+            n += 1
+    return n
+
+
+# ================================================================================================
+# the measured executed-work meter (A11's discipline applied to (b)'s per-tick compute)
+# ================================================================================================
+class WorkCounter:
+    """Counts executed kernel evaluations at the component's own forward step: every call of
+    `grown_code._psp` (the PSP kernel `_drive`, `latency` and `segment_psp` evaluate) while installed.
+    A zeroed synapse that is still iterated costs nothing here only if the forward step skips it."""
+
+    def __init__(self):
+        self.ops = 0
+
+    @contextlib.contextmanager
+    def installed(self):
+        from snn_data_lake.growth import grown_code
+
+        original = grown_code._psp
+
+        def counted(dt, tau):
+            self.ops += 1
+            return original(dt, tau)
+
+        grown_code._psp = counted
+        try:
+            yield self
+        finally:
+            grown_code._psp = original
+
+
+# ================================================================================================
+# the contract binding
+# ================================================================================================
+class BoundMaskProblem:
+    """`joint_mask_search`'s contract (n, cost, evaluate, judge, work_per_tick) over a REAL domain.
+
+    evaluate(mask): apply to a copy, ONE refit on `teach`, then the solved predicate on `validation` and
+      `retention_select` (A14) -- feasible iff both hold; score = correct validation probes.
+    judge(mask): `future` solved (A4: C1-d's counted red) and `retention_final`, read ONCE, only after
+      the arm's Meter froze its winner; each set from a snapshot restored immediately before it (A14).
+    work_per_tick(mask): executed kernel ops of one validation read of the masked network / presentations.
+    Reads of judging sets before freeze are counted and refused (C26)."""
+
+    def __init__(self, factory, domain, problem, seed, reader, retention, *, retention_route):
+        _need(
+            problem.kind != "combo" or problem.id in ("c1d", "ac1d"),
+            "combo problems are C1-d / A_c1d only",
+        )
+        self.factory, self.domain = factory, tuple(domain)
+        self.n = len(self.domain)
+        self.problem, self.seed, self.reader = problem, seed, reader
+        self.retention, self.retention_route = retention, retention_route
+        self._digest = state_digest(factory)
+        self._teach = list(problem.teach_epochs(seed, 1))
+        self.reads = {"validation": 0, "future": 0, "retention_select": 0, "retention_final": 0}
+        self.meter = None  # the arm's Meter, bound by `run_bound_instance` before judge
+        self._finals = {}
+        self.evaluations = 0
+
+    def check_reversible(self):
+        _need(state_digest(self.factory) == self._digest, "the search mutated the population")
+
+    def cost(self, mask):
+        return cost(self.domain, mask)
+
+    def _read(self, fac, split):
+        def route(turns):
+            return self.reader.route(fac, turns)
+
+        snap = self.reader.snapshot()
+        self.reader.restore(snap)
+        try:
+            return tp.read_split(self.problem, self.seed, split, route)
+        finally:
+            self.reader.restore(snap)
+
+    def _retention(self, fac, final):
+        kw = {
+            "snapshot": self.reader.snapshot,
+            "restore": self.reader.restore,
+            "read_off": lambda item: self.retention_route(self.reader, fac, item),
+        }
+        if final:
+            self.reads["retention_final"] += 1
+            # one frozen final set per ARM: each arm's winner is judged once (A14), never twice
+            sets = self._finals.setdefault(id(self.meter), copy.copy(self.retention))
+            return sets.read_final(self.meter, **kw)
+        self.reads["retention_select"] += 1
+        return self.retention.read_select(**kw)
+
+    def evaluate(self, mask):
+        self.evaluations += 1
+        fac = self.reader.refit(apply_mask(self.factory, self.domain, mask), self._teach)
+        reads = self._read(fac, "validation")
+        self.reads["validation"] += 1
+        ok = tp.solved(self.problem, self.seed, "validation", reads)
+        kept = all(self._retention(fac, final=False))
+        return ok and kept, float(sum(a == lab for a, lab in reads))
+
+    def judge(self, mask):
+        if self.meter is None or not self.meter.frozen:
+            self.reads["future"] += 1  # counted, then refused (C26)
+            raise jms.SelectionLeak("future read before the winner was frozen")
+        fac = self.reader.refit(apply_mask(self.factory, self.domain, mask), self._teach)
+        self.reads["future"] += 1
+        future_ok = tp.solved(self.problem, self.seed, "future", self._read(fac, "future"))
+        return future_ok, all(self._retention(fac, final=True))
+
+    def work_per_tick(self, mask):
+        fac = self.reader.refit(apply_mask(self.factory, self.domain, mask), self._teach)
+        counter = WorkCounter()
+        with counter.installed():
+            self._read(fac, "validation")
+        return counter.ops / float(self.problem.presentations(self.seed, "validation"))
+
+
+# ================================================================================================
+# durable once-only final judgment (A4 (b): "durably consume final judgments once")
+# ================================================================================================
+class FinalJudgmentLog:
+    """Write-ahead consumption on the ONE ledger lake: an `open` row is appended BEFORE the untouched sets
+    are read and a `result` row after; any earlier row for (seed, arm) refuses a second read, across
+    processes and restarts (a crash between the two rows leaves the read consumed, never re-readable)."""
+
+    def __init__(self, ledger):
+        self.ledger = ledger
+
+    def consumed(self, seed, arm):
+        return [
+            r
+            for r in self.ledger.events()
+            if r.get("kind") == FINAL_KIND and r.get("seed") == seed and r.get("arm") == arm
+        ]
+
+    def consume(self, seed, arm, mask, judge):
+        if self.consumed(seed, arm):
+            raise jms.SelectionLeak(f"final judgment for seed {seed} arm {arm} already consumed")
+        digest = hashlib.sha256(bytes(mask)).hexdigest()
+        base = {"kind": FINAL_KIND, "seed": seed, "arm": arm, "mask_sha": digest}
+        self.ledger.record_event({**base, "stage": "open"})
+        future_ok, retention_ok = judge(mask)
+        self.ledger.record_event(
+            {
+                **base,
+                "stage": "result",
+                "future_ok": bool(future_ok),
+                "retention_ok": bool(retention_ok),
+            }
+        )
+        return future_ok, retention_ok
+
+
+class _DurableProblem:
+    """Routes `judge` through the durable log; everything else is the bound problem's."""
+
+    def __init__(self, bound, log, seed, arm):
+        self._b, self._log, self._seed, self._arm = bound, log, seed, arm
+        self.n = bound.n
+
+    def cost(self, mask):
+        return self._b.cost(mask)
+
+    def evaluate(self, mask):
+        return self._b.evaluate(mask)
+
+    def work_per_tick(self, mask):
+        return self._b.work_per_tick(mask)
+
+    def judge(self, mask):
+        return self._log.consume(self._seed, self._arm, mask, self._b.judge)
+
+
+def run_bound_instance(bound, seed, log):
+    """`joint_mask_search.run_instance`'s protocol on a bound problem, with every arm's Meter bound before
+    its judgment and every judgment consumed durably once. Returns run_instance's dict plus 'reads' (the
+    per-set read counts) and the reversibility check."""
+    import random
+
+    n = bound.n
+    g = jms.Meter(bound)
+    gm = jms.arm_greedy(g, n)
+    B = g.spent
+    q = sum(gm) / float(n) if n else 0.0
+    masks = {"greedy": (gm, g)}
+    inc = jms.Meter(bound)
+    masks["incumbent"] = (jms.arm_incumbent(inc, n), inc)
+    refused = ("random", "SA") if B < 4 else ()
+    if not refused:
+        rm = jms.Meter(bound, budget=B)
+        masks["random"] = (jms.arm_random(rm, n, q, random.Random(f"g6.random:{seed}")), rm)
+        sm = jms.Meter(bound, budget=B)
+        masks["SA"] = (jms.arm_sa(sm, n, random.Random(f"g6.sa:{seed}")), sm)
+    masks["no_prune"] = (jms._full(n), jms.Meter(bound, budget=0))
+    pre_freeze = {k: bound.reads[k] for k in ("future", "retention_final")}
+    out = {}
+    for arm, (mask, meter) in masks.items():
+        meter.freeze(mask)
+        bound.meter = meter
+        durable = jms.Meter(_DurableProblem(bound, log, seed, arm))
+        durable.freeze(mask)
+        fut, ret = durable.judge(mask)
+        out[arm] = jms.ArmResult(
+            arm, mask, bound.cost(mask), meter.spent, fut, ret, bound.work_per_tick(mask)
+        )
+    bound.check_reversible()
+    out["_B"], out["_refused"], out["_pre_freeze_reads"] = B, refused, pre_freeze
+    return out
+
+
+# ================================================================================================
+# campaign_b: constructed reds first, then the seeds, then decide_b
+# ================================================================================================
+def controls_b():
+    """C7-C10, C22 and C26 on their constructed inputs (A3 step 1). -> {check: fired}."""
+    fx = jms.CoverFixture(k=8, dup=4)
+    q_min = (fx.k + 1) / float(fx.n)
+    fired = {}
+    runs = [jms.run_instance(fx, jms.RED_SEEDS[0] + s, budget=200, q=q_min) for s in range(8)]
+    fired["C8"] = (
+        all(r["SA"].cost == fx.minimum() for r in runs)
+        and jms._sup("C8", [r["random"].cost - r["SA"].cost for r in runs]).met
+    )
+    bad = jms.run_instance(fx, jms.RED_SEEDS[0], feasibility=False)
+    fired["C7"] = not all(
+        r.future_ok for a, r in bad.items() if not a.startswith("_") and a != "no_prune"
+    )
+    fired["C9"] = fx.evaluate(tuple([1] * (fx.n - 1) + [0]))[0] is False
+    full = jms._full(fx.n)
+    zero = jms.ArmResult("x", full, fx.cost(full), 5, work_per_tick=fx.work_per_tick(full))
+    fired["C10"] = jms.net_savings(zero, zero, horizon=100, eval_cost=1.0, restart_cost=0.0) < 0
+    try:
+        jms.Meter(fx).judge(full)
+        fired["C26"] = False
+    except jms.SelectionLeak:
+        fired["C26"] = True
+    d = jms._decide
+    cs = jms.constructed_seeds
+    fired["C22"] = (
+        d(cs({("SA", "cost"): jms._smaller, ("SA", "future_ok"): False})).outcome != "SA"
+        and d(cs({("SA", "cost"): jms._smaller, ("SA", "net"): -3.0})).outcome != "SA"
+        and d(cs({("random", "cost"): jms._smaller})).outcome == "RANDOM-WIN"
+        and d(cs({(a, "future_ok"): False for a in jms.COMPETITORS})).outcome == "UNBUILT"
+    )
+    return fired
+
+
+def campaign_b(make_bound, seeds, log, *, horizon, eval_cost, restart_cost, controls=controls_b):
+    """(b)'s deciding read on S = 8 seeds: the constructed reds fire FIRST (a failed control halts, A5);
+    each seed's problem is built by `make_bound(seed)` (A14 sets frozen inside, before any search), run
+    through `run_bound_instance` and folded by `seed_row`; then A3's `decide_b`. H, eval and restart costs
+    are the measured session inputs (2.4), required by name."""
+    fired = controls()
+    if not all(fired.values()):
+        return jms.Disposition("REFUSED", f"constructed reds did not fire: {fired}"), []
+    rows, runs = [], []
+    for seed in seeds:
+        res = run_bound_instance(make_bound(seed), seed, log)
+        if any(res["_pre_freeze_reads"].values()):
+            return jms.Disposition(
+                "REFUSED", f"C26: a judging set was read before freeze ({seed})"
+            ), runs
+        runs.append(res)
+        rows.append(
+            jms.seed_row(res, horizon=horizon, eval_cost=eval_cost, restart_cost=restart_cost)
+        )
+    return jms.decide_b(rows, instrument_gates_fired=True), runs
+
+
+# ================================================================================================
+# the planted population on C1-d's real splits (the positive known-minimal-mask fixture)
+# ================================================================================================
+LABELS = ("GREET", "GOAL")  # delayed_cue.LABELS; C1-d's label is XOR of the two cue bits
+
+
+def planted_population(seed, *, dup=2, feeds=3, ledger=None):
+    """A born population for C1-d on `seed`'s real partition. Units, in unit_id order:
+      core   (p, q) detectors, `dup` copies each: fire on every item with that cue pair (generalize);
+      memo   one per VALIDATION item: fires only on that exact item (passes validation, not future);
+      bridge one unit that also answers the old task (removing it breaks retention: C9 on real data);
+      other  one unit of ANOTHER problem (outside the solved-problem domain, never masked).
+    Each unit has `feeds` nonzero feed synapses (any one active feed lets it fire), readouts to both
+    labels (only its own label's weight nonzero) and one return attachment (weight 0: prunable).
+    Returns (factory, birth_rows, spec). Known minimum of the solved domain: 4 core + bridge units, each
+    with one feed and its one useful readout: 5 x 3 = 15 (`spec["minimum"]`)."""
+    from snn_data_lake.instruments import delayed_cue as dc
+
+    parts, _ = dc.combo_partition("c1d", seed)
+    val_items = dc.combo_items(parts["validation"])
+    specs = []
+    for p in range(2):
+        for q in range(2):
+            for _ in range(dup):
+                specs.append(("core", (p, q), "c1d"))
+    for item in val_items:
+        specs.append(("memo", tuple(item), "c1d"))
+    specs.append(("bridge", None, "c1d"))
+    specs.append(("other", None, "ii.xor"))
+    units, labels, attachments = [], [], []
+    w_feed = [[0.0] * len(specs) for _ in range(feeds + 1)]
+    out_eligible = []
+    for uid, (role, key, pid) in enumerate(specs):
+        if role == "core":
+            lab = dc.combo_label("c1d", (key[0], key[1], 0, 0))
+        elif role == "memo":
+            lab = dc.combo_label("c1d", key)
+        else:
+            lab = LABELS[0]
+        out = [1.0 if label == lab else 0.0 for label in LABELS]
+        units.append(
+            {
+                "unit_id": uid,
+                "w_in": [0.0] * 52,
+                "threshold": 1.0,
+                "window": 4,
+                "sign": 1,
+                "out": out,
+                "active": True,
+            }
+        )
+        for i in range(feeds):
+            w_feed[i][uid] = 0.5
+        out_eligible.append([True, True])
+        attachments.append(
+            {
+                "source": LABELS[0],
+                "target": uid,
+                "sign": 1,
+                "weight": 0.0,
+                "delay": 1,
+                "receipt": "0" * 64,
+            }
+        )
+        labels.append((pid, uid))
+    factory = {
+        "units": units,
+        "w_feed": w_feed,
+        "out_eligible": out_eligible,
+        "attachments": attachments,
+    }
+    birth_rows = _birth_rows(units, labels, ledger)
+    spec = {
+        "roles": [s[0] for s in specs],
+        "keys": [s[1] for s in specs],
+        "problems": [s[2] for s in specs],
+        "minimum": 5 * 3,
+    }
+    return factory, birth_rows, spec
+
+
+_SITE = {"site": (0.5 / 14, 1.5 / 4), "centre_um": (0.0, 0.0), "density_per_mm2": 2.7e4}
+
+
+def _birth_rows(units, labels, ledger):
+    """Real G7 labels through G3's admission; the IMMORTAL journal rows when a ledger is given."""
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.growth.growth_loop import make_admission
+
+    adm = make_admission(**_SITE, seed=9000)
+    rows = {}
+    for batch, pid in enumerate(sorted({p for p, _ in labels})):
+        ids = [uid for p, uid in labels if p == pid]
+        gu = [
+            GrownUnit(
+                u["unit_id"],
+                tuple(u["w_in"]),
+                u["threshold"],
+                u["window"],
+                u["sign"],
+                tuple(u["out"]),
+            )
+            for u in units
+            if u["unit_id"] in ids
+        ]
+        labs, _ = adm(
+            gu, pid, batch, resolve_problem=lambda p: p in tp.PROBLEMS, known_unit=lambda u: False
+        )
+        if ledger is not None:
+            ledger.record_units(gu, labs, pid, batch)
+        else:
+            for lab in labs:
+                rows[lab["unit_id"]] = {
+                    **lab,
+                    "position": list(lab["position"]),
+                    "problem_id": pid,
+                    "origin": "born",
+                }
+    return ledger.birth_records() if ledger is not None else rows
+
+
+class PlantedReader:
+    """The planted population's reader: a unit FIRES on a probe iff it is active, has an active feed
+    synapse (each feed evaluated through `grown_code._psp`, so the WorkCounter sees real kernel calls,
+    and an inactive feed is skipped) and its role matches the item; the answer is the label with the
+    largest positive summed readout weight, else None. Stateless: snapshot is None. `refit` charges
+    nothing extra (the readout is already fit) and returns the factory unchanged."""
+
+    def __init__(self, spec):
+        from snn_data_lake.instruments import delayed_cue as dc
+
+        self.spec, self.dc = spec, dc
+        self._items = {dc.combo_text("c1d", it): tuple(it) for it in dc.combo_items(dc.COMBOS)}
+        self.refits = 0
+
+    def snapshot(self):
+        return None
+
+    def restore(self, state):
+        return None
+
+    def refit(self, factory, teach_epochs):
+        self.refits += 1
+        return factory
+
+    def _fires(self, factory, j, role_ok):
+        from snn_data_lake.growth import grown_code
+
+        if not factory["units"][j]["active"] or not role_ok:
+            return False
+        for row in factory["w_feed"]:
+            if row[j] != 0.0 and row[j] * grown_code._psp(1.0, 1.0) > 0.0:
+                return True
+        return False
+
+    def _vote(self, factory, matches):
+        votes = [0.0] * len(LABELS)
+        for j, ok in enumerate(matches):
+            if self._fires(factory, j, ok):
+                for k in range(len(LABELS)):
+                    if factory["out_eligible"][j][k]:
+                        votes[k] += factory["units"][j]["out"][k]
+        best = max(range(len(LABELS)), key=lambda k: votes[k])
+        return LABELS[best] if votes[best] > 0 else None
+
+    def route(self, factory, turns):
+        item = self._items[turns[-1].text]
+        matches = []
+        for role, key in zip(self.spec["roles"], self.spec["keys"]):
+            matches.append((role == "core" and key == item[:2]) or (role == "memo" and key == item))
+        return self._vote(factory, matches)
+
+    def route_old(self, factory, item):
+        """The old task: every old item is answered by the bridge unit alone (its label LABELS[0])."""
+        matches = [role == "bridge" for role in self.spec["roles"]]
+        return self._vote(factory, matches) == LABELS[0]
+
+
+OLD_ITEMS = tuple(
+    f"old-{i}" for i in range(8)
+)  # the legacy task's frozen held-out order (A14 parity)
+
+
+def planted_bound(seed, *, ledger=None, dup=2, feeds=3):
+    """One planted instance on C1-d's real splits; A14's sets are frozen here, BEFORE any search."""
+    factory, birth_rows, spec = planted_population(seed, dup=dup, feeds=feeds, ledger=ledger)
+    domain = solved_domain(factory, birth_rows, "c1d")
+    reader = PlantedReader(spec)
+    retention = jms.RetentionSets.for_legacy(OLD_ITEMS)
+    bound = BoundMaskProblem(
+        factory,
+        domain,
+        tp.PROBLEMS["c1d"],
+        seed,
+        reader,
+        retention,
+        retention_route=lambda r, fac, item: r.route_old(fac, item),
+    )
+    return bound, spec
+
+
+def main():
+    import tempfile
+    from pathlib import Path
+
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
+
+    seed = 12101
+    bound, spec = planted_bound(seed)
+    n_units = sum(1 for e in bound.domain if e[0] == "unit")
+    assert n_units == len(spec["roles"]) - 1, "the other problem's unit is outside the domain"
+    full = jms._full(bound.n)
+    assert bound.evaluate(full)[0], "the full population solves C1-d validation and keeps retention"
+    bridge = next(
+        i for i, e in enumerate(bound.domain) if e == ("unit", spec["roles"].index("bridge"))
+    )
+    assert not bound.evaluate(tuple(0 if i == bridge else 1 for i in range(bound.n)))[0], (
+        "C9 on real splits"
+    )
+    with tempfile.TemporaryDirectory() as d:
+        log = FinalJudgmentLog(Ledger(Path(d) / "brain_lake.bin", BudgetValues(first=52, beta=1.5)))
+        res = run_bound_instance(bound, seed, log)
+        try:
+            log.consume(seed, "SA", res["SA"].mask, bound.judge)
+            raise AssertionError("a second final judgment must be refused")
+        except jms.SelectionLeak:
+            pass
+    assert res["SA"].evaluations == res["random"].evaluations == res["_B"]
+    assert res["SA"].future_ok and res["SA"].retention_ok
+    assert res["greedy"].cost <= res["no_prune"].cost
+    # the one-pass ceiling (jointly necessary duplicates all dropped at once) shows on the planted
+    # redundancy: the incumbent's winner is infeasible and its untouched judgment reds
+    assert not res["incumbent"].future_ok
+    assert spec["minimum"] <= res["SA"].cost < res["no_prune"].cost
+    assert res["no_prune"].work_per_tick > res["SA"].work_per_tick
+    assert not any(res["_pre_freeze_reads"].values())
+    fired = controls_b()
+    assert all(fired.values()), fired
+    print(
+        f"g6_mask_binding self-check OK: C1-d seed {seed} domain {bound.n} elements ({n_units} units); "
+        f"B={res['_B']}; C no_prune {res['no_prune'].cost} incumbent {res['incumbent'].cost} greedy "
+        f"{res['greedy'].cost} random {res['random'].cost} SA {res['SA'].cost} (planted minimum "
+        f"{spec['minimum']}); work/tick no_prune {res['no_prune'].work_per_tick:.2f} greedy "
+        f"{res['greedy'].work_per_tick:.2f} SA {res['SA'].work_per_tick:.2f}; C9 bridge red; durable judgment refused twice; controls {sorted(fired)}"
+    )
+
+
+if __name__ == "__main__":
+    main()
