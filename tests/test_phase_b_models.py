@@ -232,19 +232,20 @@ def _adex_drives():
 
 
 def test_r4_adex_port_matches_its_zoo_cell():
-    from snn_data_lake.growth.adex_neuron import ADEX
+    from snn_data_lake.growth.adex_neuron import adex_model
     from snn_data_lake.growth.neuron_zoo import _AdExCell
 
     for d in _adex_drives():
-        assert min(_cell_parity(ADEX, _AdExCell(), d)) >= 0.99
+        assert min(_cell_parity(adex_model(), _AdExCell(), d)) >= 0.99
 
 
 def test_r4_adex_long_run_drifts_at_most_one_tick():
     """Disclosed: the kernel holds v, w in f32, the owner in f64. Over 10 000 ticks (1 s) the counts
     agree exactly and the worst spike-time shift is 1 tick (at 2x rheobase; measured Dec 5)."""
-    from snn_data_lake.growth.adex_neuron import ADEX
+    from snn_data_lake.growth.adex_neuron import adex_model
     from snn_data_lake.growth.neuron_zoo import _AdExCell
 
+    ADEX = adex_model()  # the zoo's scale, so the zoo cell is the reference
     for k in (1.2, 1.5, 2.0, 3.0):
         q = np.array([int(round(k * _ADEX_RHEO * 4096))], dtype=np.int64)
         cell = _AdExCell()
@@ -275,10 +276,10 @@ def _res_drives():
 
 def test_r4_resonate_port_matches_its_zoo_cell():
     from snn_data_lake.growth.neuron_zoo import _ResonateCell
-    from snn_data_lake.growth.resonate_and_fire import RESONATE
+    from snn_data_lake.growth.resonate_and_fire import resonate_model
 
     for d in _res_drives():
-        assert min(_cell_parity(RESONATE, _ResonateCell(), d)) >= 0.99
+        assert min(_cell_parity(resonate_model(), _ResonateCell(), d)) >= 0.99
 
 
 def test_r4_red_resonate_without_rotation_fails_parity():
@@ -390,11 +391,12 @@ def test_every_model_mix_runs_each_group_as_if_alone():
     models = tuple(kernel_models().values())
     n = 4 * len(models)
     kinds = np.arange(n) % len(models)
-    drive = [np.full(n, int(0.6 * 4096), dtype=np.int64) * (1 + (np.arange(n) % 3))] * 300
+    # every model gets four drive levels, 1.5..3.0x its derived rheobase (scaled ports) or thr
+    drive = [((1.5 + 0.5 * (np.arange(n) // len(models))) * 4096).astype(np.int64)] * 400
     mix = KernelTick(
         _state(models, kinds, n), Synapses.empty(n, n, 12, 1), 0.9, 0.0, 0, models=models
     )
-    trains = np.zeros((300, n), dtype=bool)
+    trains = np.zeros((400, n), dtype=bool)
     for t, x in enumerate(drive):
         trains[t, mix.tick(x)] = True
     for j, m in enumerate(models):
@@ -407,7 +409,7 @@ def test_every_model_mix_runs_each_group_as_if_alone():
             0,
             models=(m,),
         )
-        ref = np.zeros((300, len(sel)), dtype=bool)
+        ref = np.zeros((400, len(sel)), dtype=bool)
         for t, x in enumerate(drive):
             ref[t, alone.tick(x[sel])] = True
         assert ref.any(), f"VOID: {m.name} never fired"
@@ -561,7 +563,7 @@ def test_determinism_gate_mixed_arm_is_byte_equal_and_its_vacuity_red_fires(monk
 
     ok, v_c, v_ermv, detail = g.thread_sweep(16, threads=(1, 4), mixed=True)
     assert ok and v_c == 0.0 and v_ermv == 0.0, detail
-    monkeypatch.setattr(g, "MIXED_TICKS", 40)  # AdEx and resonate never fire: VOID-as-red
+    monkeypatch.setattr(g, "MIXED_DRIVE", 0.5)  # below every derived rheobase: AdEx never fires
     assert not g.thread_sweep(16, threads=(1, 4), mixed=True)[0]
 
 
@@ -576,3 +578,18 @@ def test_every_pd_pool_arm_runs_the_requested_spec():
         want = assign_models(spec, pool.w_in)
         assert np.array_equal(pool._kt.state.arrays["model"], want), mode
         assert pd_pool(261003, mode)._spec == PURE_LIF, mode
+
+
+def test_registry_scales_are_derived_rheobases_and_the_bracket_is_tight():
+    """D4 s3: each scaled port's registry scale puts its rheobase at kernel current LIF_RHEOBASE;
+    the zoo constants are reported beside, not used. Red: just below the derived scale the port
+    does not fire within the horizon."""
+    from snn_data_lake.growth import neuron_zoo as z
+
+    reg, scales = z.kernel_models(), z.derived_scales()
+    one = np.array([z.LIF_RHEOBASE])
+    for name in z.ZOO_SCALES:
+        m = reg[name]
+        assert dict(m.params)["scale"] == scales[name] != z.ZOO_SCALES[name]
+        assert z._fires_within(m, one, z.RHEOBASE_HORIZON)[0], name
+        assert not z._fires_within(m, one * (1 - 1e-6), z.RHEOBASE_HORIZON)[0], name

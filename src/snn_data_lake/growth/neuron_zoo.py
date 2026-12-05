@@ -45,6 +45,7 @@ wall-clock. ASCII-only output.
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.growth.neuron_zoo
 """
 
+import functools
 import math
 import os
 import random
@@ -347,22 +348,83 @@ class NeuronZoo:
 RULES = ("pure", "mixed_r", "shuf")
 
 
+#: D4 s3 (P1: derived, not hardcoded): a scaled port's input scale = its rheobase / LIF's. LIF's term is
+#: the text's "LIF rheobase (thr)": the kernel threshold 1.0. A model's rheobase is the least constant
+#: native current that fires within RHEOBASE_HORIZON ticks from rest (R4's 1000-tick horizon), found by
+#: 6 rounds of 64-way sectioning (a vectorized bisection: one population of candidate currents per round).
+LIF_RHEOBASE = 1.0
+RHEOBASE_HORIZON = 1000
+
+
+def _fires_within(model, currents, horizon):
+    import numpy as np
+
+    n = len(currents)
+    arrays = {"v": np.zeros(n, np.float32), "thr": np.ones(n, np.float32)}
+    for field, dt in model.fields:
+        arrays[field] = np.zeros(n, dt)
+    idx, hit = np.arange(n), np.zeros(n, dtype=bool)
+    for _ in range(horizon):
+        model.integrate(arrays, idx, currents, 0.0, model.params)
+        fired = np.asarray(model.fire(arrays, idx, model.params), dtype=bool)
+        hit |= fired
+        model.reset(arrays, idx[fired], 0.0, model.params)
+    return hit
+
+
+def rheobase(make, horizon=RHEOBASE_HORIZON):
+    """Least constant native current (`make(1.0)`: the plug-in at input scale 1) that fires within
+    `horizon` ticks from rest, to 64**-6 of the first bracket. Deterministic: no RNG, fixed grids."""
+    import numpy as np
+
+    model, lo, hi = make(1.0), 0.0, 1.0
+    while not _fires_within(model, np.array([hi]), horizon)[0]:
+        lo, hi = hi, hi * 2.0
+    for _ in range(6):
+        grid = np.linspace(lo, hi, 65)
+        k = int(np.argmax(_fires_within(model, grid, horizon)))
+        lo, hi = grid[k - 1], grid[k]
+    return float(hi)
+
+
+#: the zoo adapters' hardcoded scales, reported beside the derived ones (D4 s3), never used by the kernel
+ZOO_SCALES = {"adex": _ADEX_SCALE, "resonate": _RES_SCALE, "izhikevich": _IZHI_SCALE}
+
+
+@functools.cache
+def derived_scales():
+    """name -> input scale (rheobase / LIF_RHEOBASE) for each scaled port, computed once per process."""
+    from snn_data_lake.growth.adex_neuron import adex_model
+    from snn_data_lake.growth.izhikevich_neuron import izhikevich_model
+    from snn_data_lake.growth.resonate_and_fire import resonate_model
+
+    makers = {
+        "adex": lambda k: adex_model(scale=k),
+        "resonate": lambda k: resonate_model(scale=k),
+        "izhikevich": lambda k: izhikevich_model(scale=k),
+    }
+    return {name: rheobase(make) / LIF_RHEOBASE for name, make in makers.items()}
+
+
+@functools.cache
 def kernel_models():
-    """name -> NeuronModel plug-in, for every model ported onto the kernel (Phase B)."""
-    from snn_data_lake.growth.adex_neuron import ADEX
+    """name -> NeuronModel plug-in, for every model ported onto the kernel (Phase B). Scaled ports run
+    at their derived input scales."""
+    from snn_data_lake.growth.adex_neuron import adex_model
     from snn_data_lake.growth.alif_neuron import ALIF
     from snn_data_lake.growth.izhikevich_neuron import izhikevich_model
-    from snn_data_lake.growth.resonate_and_fire import RESONATE
+    from snn_data_lake.growth.resonate_and_fire import resonate_model
     from snn_data_lake.growth.srm_neuron import srm_model
     from snn_data_lake.reservoir.kernel_tick import LIF
 
+    k = derived_scales()
     return {
         "lif": LIF,
         "alif": ALIF,
-        "adex": ADEX,
-        "resonate": RESONATE,
+        "adex": adex_model(scale=k["adex"]),
+        "resonate": resonate_model(scale=k["resonate"]),
         "srm": srm_model(),
-        "izhikevich": izhikevich_model(),
+        "izhikevich": izhikevich_model(scale=k["izhikevich"]),
     }
 
 

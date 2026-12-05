@@ -94,13 +94,13 @@ def izhikevich_model(regime="regular-spiking", dt=0.5, scale=55.0):
         _izh_integrate,
         _izh_fire,
         _izh_reset,
-        probe_gain=IZH_PROBE_GAIN,
+        probe_gain=IZH_PROBE_DRIVE / float(scale),
     )
 
 
 #: the behaviour probe's current gain for Izhikevich (kernel_tick.NeuronModel): 3 fires 3, 6, 4 of 8 units
 #: on the three probe ticks (1 leaves tick 0 blind; 30 and up fire all 8 every tick)
-IZH_PROBE_GAIN = 3.0
+IZH_PROBE_DRIVE = 165.0  # gain 3 at the zoo's scale 55, held in native units (scale-free probe)
 
 
 def main():

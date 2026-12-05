@@ -98,7 +98,7 @@ def resonate_model(freq_hz=10.0, damping=2.0, threshold=0.3, dt=0.001, scale=130
         _res_integrate,
         _res_fire,
         _res_reset,
-        probe_gain=RESONATE_PROBE_GAIN,
+        probe_gain=RESONATE_PROBE_DRIVE / float(scale),
         probe_start=(("v", RESONATE_PROBE_V_GAIN),),
     )
 
@@ -106,10 +106,10 @@ def resonate_model(freq_hz=10.0, damping=2.0, threshold=0.3, dt=0.001, scale=130
 #: the behaviour probe's gains for resonate (kernel_tick.NeuronModel): y sees the drive only through x
 #: one tick later, so at v-gain 1 tick 0 fires 1 of 8 units at ANY current gain. v-gain 2 with current
 #: gain 30 fires 4, 4, 2 of 8 on the three probe ticks (v-gain 3 or current gain 1-10 leave a tick < 2).
-RESONATE_PROBE_GAIN = 30.0
+#: The current gain is held as a drive in native units (3900 = gain 30 at the zoo's 130), so the probe
+#: is the same at any input scale; the registry's resonate uses the DERIVED scale (D4 s3).
+RESONATE_PROBE_DRIVE = 3900.0
 RESONATE_PROBE_V_GAIN = 2.0
-#: THE resonate plug-in, the zoo's 10 Hz cell at the zoo's input scale
-RESONATE = resonate_model()
 
 
 def _sine(freq_hz, steps, dt=0.001, amp=1.0):

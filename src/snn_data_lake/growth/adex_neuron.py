@@ -163,16 +163,15 @@ def adex_model(scale=1500.0, **overrides):
         _adex_integrate,
         _adex_fire,
         _adex_reset,
-        probe_gain=ADEX_PROBE_GAIN,
+        probe_gain=ADEX_PROBE_DRIVE / float(scale),
     )
 
 
-#: the behaviour probe's current gain for AdEx (the probe's LIF-scale currents are far below AdEx's
-#: pA rheobase at the zoo scale; 100 fires 3, 7, 5 of 8 units on the three probe ticks; 300 and up fire
-#: all 8 every tick, a saturated, parameter-blind output)
-ADEX_PROBE_GAIN = 100.0
-#: THE AdEx plug-in at the class defaults and the zoo's input scale
-ADEX = adex_model()
+#: the behaviour probe's drive for AdEx in pA per probe-current unit, so the probe is the same at any
+#: input scale (probe_gain = drive / scale). 150 000 (gain 100 at the zoo's 1500) fires 3, 7, 5 of 8
+#: units on the three probe ticks; 3x that and up fire all 8 every tick, a parameter-blind output.
+#: The registry's AdEx is built at the DERIVED scale (neuron_zoo.kernel_models, D4 s3).
+ADEX_PROBE_DRIVE = 150_000.0
 
 
 def _isis(spike_times):

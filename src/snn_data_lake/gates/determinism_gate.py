@@ -74,10 +74,12 @@ def _bench_net(seed=11, n=96, edges=768):
     }
 
 
-#: the mixed arm's run length: AdEx (dt 0.1 ms per tick) and the 10 Hz resonator (100-tick period)
-#: first fire after hundreds of ticks; at 40 ticks they never fire and the arm is vacuous (measured
-#: 2026-12-05: 400 ticks -> 1 and 2 spikes, 800 -> 2 and 3, about 0.5 s per run)
-MIXED_TICKS = 800
+#: the mixed arm's drive and length. The registry's scaled ports run at their DERIVED scales (rheobase at
+#: kernel current 1.0, D4 s3), so the LIF bench's 8 pulsed units (mean drive ~0.2) never reach them:
+#: the mixed arm drives EVERY unit at 1.5 on every tick, the recurrent table unchanged (measured
+#: 2026-12-05: 400 ticks -> per-model spikes [2680, 361, 32, 274, 2527]; at 200 AdEx fires 8).
+MIXED_TICKS = 400
+MIXED_DRIVE = 1.5
 
 
 def _mixed_registry():
@@ -114,10 +116,12 @@ def _run_kernel(net, threads, frac_bits, ticks=40, mixed=False):
     )
     ext = np.zeros(net["n"], dtype=np.int64)
     ext[net["drive_ix"]] = int(1.5 * (1 << frac_bits))
+    if mixed:
+        ext[:] = int(MIXED_DRIVE * (1 << frac_bits))
     total, blobs = 0, []
     per_model = np.zeros(len(models) if models else 1, dtype=np.int64)
     for t in range(ticks):
-        fired = kt.tick(ext if t % 7 == 0 else None)  # periodic re-drive keeps activity alive
+        fired = kt.tick(ext if mixed or t % 7 == 0 else None)  # periodic re-drive (LIF arm)
         total += len(fired)
         np.add.at(per_model, kinds[fired], 1)
         blobs.append(fired.tobytes())
