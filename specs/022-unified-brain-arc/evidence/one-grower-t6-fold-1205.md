@@ -1101,3 +1101,72 @@ least 6 or unread); every row carries the PROVISIONAL mark of its fixture placem
 masked word is **cog** (R1 distractor, line 8; the mask of (a) is lines 0 to 9 on every seed; the four
 deciding words awl, bat, bee, bun are open in (a) and L); the report-only cell C0s (c1d alone with the
 own-lines switch on) added to the driver, last in the order. Cap 36 and the adoption order are unchanged.
+
+## 32. DESIGN LINES, not built: the fork as a real object, and the assertion on the grower's side (for reviewers A and B)
+
+Both carry dated lines (sections 25 and 28): they must exist before the multi-problem port and before
+anything of this runs on a Brain. Nothing below is code. Six questions at the end.
+
+**What is wrong with today's form.** The trial runs IN PLACE on the one learner. The committed state is
+a snapshot nobody reads; "held problems are served from the last committed state" holds only because
+nothing else reads during a trial (`read_held` is a convention). A refused trial needs a restore, and a
+restore that fails is a VOID home.
+
+**Proposed shape: the trial runs on a COPY; the committed learner is never written before a commit.**
+1. `Grower` holds, per held-posed problem, one committed learner (the object every held arm and every
+   outside reader already holds) and, while a trial is open, one trial learner (a copy of it).
+2. Admit and teaching go to the trial learner only. The arm teaches through the fork, not through its
+   own `learner` attribute; its schedule and its counters stay one (epochs taught in a refused trial stay
+   spent, as today).
+3. Held reads from anyone else read the committed learner BY CONSTRUCTION: it is the object they hold,
+   and a trial cannot have touched it. `read_held` and the trial-open flag go away.
+4. The commit's own read is the one read of the trial learner: every held problem item by item, zero
+   lost against the pose's baseline, plus guard 2. Pass = the trial learner's state is put into the
+   committed learner in place (one assignment pass; callers keep their object) and the `taught_commit`
+   row is written. Refused = the trial learner is dropped, the trial row and retire rows are written;
+   NOTHING is restored, because nothing committed was written.
+5. So the "restore failed" VOID case cannot occur on this path. VOID stays for guard 2 and for a learner
+   that cannot be copied (refused at the pose, before any birth row, instead of at the first loss).
+6. Crash inside a trial: the committed learner in memory is untouched; the ledger side is section 25's
+   `_finish_trials`, unchanged.
+
+**What the fork copies (the owed scale row).** Read from the code, a taught trial can write: the frozen
+row of each label neuron that takes a deposit (and that neuron's trace fields), the stack's state for
+those neurons (short-term, homeostatic, consolidation cascade and reference weights), and the output
+synapses of every active unit that crosses on a taught text (old units too: outputs are not frozen at a
+solve yet; the port default will freeze them). On the arm path that is nearly the whole learned state
+(nine label neurons), so the first build copies the whole learner, as today. The interface is written so
+the body can change without its callers: `fork.committed`, `fork.trial`, `fork.commit()`,
+`fork.discard()`. The scale form is copy-on-first-write per row ("label row + its stack state" and "unit
+output row"), which needs the port's row identities; it is owed WITH the port, not before it.
+
+**The assertion on the grower's side.** Today the source wrapper (`silent_source`) refuses candidates;
+the grower trusts its caller. Proposed: the held problems are given to `pose_arm` as OBJECTS that carry
+both the read and the texts (`held={problem_id: held_arm}`; `held_reads` goes away), and the learner
+adapter answers `crosses(unit, text)`. The grower's own admission step then checks every unit of every
+batch against every held text BEFORE any birth row. The source wrapper stays where the draws are counted
+and the batch of nine is formed (pins and cap unchanged); the grower's check is the binding backstop: if
+it ever fires, the batch is refused whole, no birth row is written, search is paid, and the run ends
+with an error naming the unit, because a source that passed a firing unit is a bug, not a disposition.
+
+**On a Brain (read from the code, nothing run).** The posed path already stages: `PosedActor.admitted`
+and `retired` return a staged actor and the Brain applies it through `_g9_apply_source`; each actor owns
+its own learner. So on a Brain the trial copy should BE a staged actor (taught off the published one,
+published at commit), not a second mechanism. Whether teaching can run on a staged actor today is the
+posed_problem holder's to say; this note asks, it does not assume.
+
+**Questions for A and B.**
+1. Trial-on-a-copy as above, or keep in-place with an undo log of first-write pre-images (cheaper at
+   scale, but held reads during a trial must then read through the log)? Recommended: the copy now, the
+   row-wise form with the port.
+2. `held=` changes from read functions to held-arm objects (read + texts), which changes the confirmed
+   `pose_arm` call. Acceptable?
+3. With no restore, is "VOID only for guard 2 or an uncopyable learner" the right closing set?
+4. The grower-side check as a backstop over the counting source wrapper, or the whole draw loop moved
+   into the grower (the grower then owns the cap and the "source exhausted" ending)?
+5. A learner that cannot be copied is refused at the pose. Today the Brain adapter's case ("cannot
+   restore and lost nothing is committed as it is") is allowed on paper while the live path is refused.
+   Under this design that allowance is removed. Agreed?
+6. The baseline stays the pose's recorded one; the commit never raises it when a held problem reads
+   better. Keep (a later loss of a gained item is then not a loss), or ratchet the baseline up at each
+   commit (stricter never-forget, but one more row per commit)?
