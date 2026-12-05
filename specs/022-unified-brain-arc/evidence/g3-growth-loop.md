@@ -1382,3 +1382,118 @@ EXPOSED (F32 probe). Line 49: 9106-9115 WITHDRAWN. Line 50: 9060-9070 F32 rerun 
 - **The verdict is bound** to the canonical incumbent with the plasticity stack off; C16 is re-run on the
   repaired stack before any confirmatory seed. The reds are also read at the confirmatory horizon (9,200 epochs).
 
+
+## DATED PRE-DATA AMENDMENT 2026-12-05 (d): the binding law for posed-path projections (DRAFT for reviewers C and D)
+
+Status: DRAFT text, pre-data (no confirmatory seed of G3, G9 or the join contrast has run). Decided by reviewers C
+and D over three debate rounds (coordinator relay 2026-12-05 09:32Z); written here ONCE, to be cited by the G9
+re-cut and the join contrast (PR 31), never restated there. Not in force until C and D confirm this wording.
+Nothing is built by this amendment.
+
+**Scope.** `config["projections"][unit_id]` on the posed path (`growth_loop.CanonicalGrowthAdapter`): the two
+members every admitted unit binds, "feed" (unit -> reservoir) and "return" (reservoir first spikes -> the unit's
+label attachments).
+
+**(d1) "feed": sparse, by the pool's join law, fixed at admission.** (r2: reviewers C and D's fixes folded.)
+- Law name: `feed.join-v1`. The coin is per sign-matched ENTRY, as `recurrent_pool.draw_join` does it: for each
+  pool entry (row i, slot c), rows then slots in order, whose weight sign equals the unit's Dale sign
+  (exactly `np.sign(w) == sign`; the source unit's own sign is not consulted; a zero-weight entry never
+  matches), a coin with probability 2/(N+1) (`_retarget_p`, N the pool size at admission) decides whether the
+  unit feeds row i. Two hits on one row ADD.
+- Weight of a kept entry: |uniform(0, w)| x the unit's sign, DIVIDED by the pool's input gain g, where g is the
+  pool's `config["g"]` (stored as `self.g`; the gain the relay cites at recurrent_pool.py:712 / :1314 on the
+  join branch) and w the pool's weight bound. One feed entry at full PSP therefore delivers one joined-unit
+  synaptic event.
+- Stream: keyed by (seed, unit_id, row, slot); no two keys share a stream, and a column never depends on the
+  order units were admitted in.
+- Journal: the admit event carries the SPARSE COLUMN ITSELF (the kept (target, weight) pairs, about k of them)
+  with the law name, the key, the column's digest, and the pool size and parameter fingerprint it was drawn
+  on; never the dense matrix, and never a digest alone. (A
+  re-derivation after a leave would read different weight signs, because `apply_leave` zeroes the left unit's
+  row, and would refuse a healthy unit.) The column is FIXED AT ADMISSION: a pool unit that joins later gets a
+  zero entry. (As built the adapter strict-zips the supplied column to pool size and journals the whole matrix;
+  that changes with the build.)
+- Out-degree pin: the expected number of KEPT ENTRIES is computed BEFORE any seed, from the pool's MEASURED
+  sign-matched share (not an assumed half), and printed beside the pin; it must be at least k/2 and not under 4
+  (k the pool's in-degree). Per entry it is k x N/(N+1) x 2 x the matched share. For the brain's reservoir
+  (`make_reservoir`, PD_POOL_CONFIG: N 256, k 8, w 0.25, g 4) the measured expectation is about 8 per sign
+  against the pin max(k/2, 4) = 4; otherwise the law is REFUSED for that pool configuration and the named
+  fallback applies.
+- Zero-target units: a unit whose draw keeps no entry is counted, never redrawn, and is VOID as a fed unit; a
+  seed whose fed unit drew zero targets is dropped from EVERY paired feed comparison (all arms of the pair,
+  not only the fed arm) and counted.
+- Disclosed residuals (the feed is not a join): (i) a feed ADDS drive where a join re-points an existing
+  entry; (ii) a feed is a graded value held over the percept's ticks where a joined unit sends spikes.
+- Named fallback (only under the out-degree refusal, declared before any seed): a dense drive-unit column,
+  norm-matched to the encoder's live input columns. Scale trigger: the dense law REOPENS if the join is dropped
+  or reads NOT MET, if a fed unit's column outlives one sleep without joining or retiring, or if the pool
+  exceeds 2,048 units (above that the dense column is refused). The pool size it was declared at is recorded.
+  The fallback's reference norm is read ONCE, at admission, and recorded (as the join contrast's A2 says).
+
+**(d2) "return": rows start at zero.** Red: within 10 rewarded episodes (the plan's stable-10 window; the
+mechanical minimum is 2) at least one return weight leaves zero, where "leaves zero" means above 1 % of the
+fallback value. Precondition: the target crosses threshold on at least one of the 10; if it never crosses,
+the result is "targets silent" and G5 D2 is NOT READ. Fallback: the port's own single-step size (the learning
+rate times a_plus of the rule the port is built with), carrying the source's sign, under the port's
+registered bound.
+
+**(d3) Consequences for G3's feed family (2.10 "Feed", C15).**
+- Under (d1) the "norm-matched random feed" arm (`grown_feed.random_feed`) draws from the same distribution as
+  the treatment. It is therefore NO LONGER A DECIDING ARM: it stays as a REPORT-ONLY invariance read (two draws
+  of one law should not differ; a difference is a finding about the instrument).
+- The control that decides whether the feed matters is ZERO FEED: the same admitted units with an all-zero feed
+  column, everything else equal. "Red: fed does not beat direct and random feed" (2.10) is re-read as: fed must
+  beat direct and ZERO feed (U, paired, same statistic and bar).
+- C15 ("the feed is wired": the random-feed arm must differ from the fed arm on the pool's carriers) is re-read
+  as: the zero-feed arm must differ from the fed arm on the pool's carriers; the random-feed carrier difference
+  is reported only.
+- No-dormancy call (G3's): `random_feed` is KEPT, because the report-only read consumes it; if that read is
+  dropped at the feed runner's build, the function is deleted with it.
+
+**r2 (2026-12-05 09:37Z relay): reviewers C and D confirmed (d) in substance at 76773f5a with the fixes and the
+four values now folded into (d1) and (d2) above; (d3) is as signed. Awaiting their final confirm of this text.**
+
+## DATED AMENDMENT 2026-12-05 (e): one named second seed block (against 2.12; reviewers A and B)
+
+2.12 keeps every stream the loop hands out inside G3's block 9000-9999. One named second block is added and
+nothing else is widened: **772000-772063, the join contrast's DECIDING block** (PR 31), board claim SEEDS.md
+line 56, claimed 2026-12-05 09:20Z, file sha256 after the claim
+209eb45596253df0ae4a2824b353fcef82c5b4ab79466a6064faf38e9d4baecd (56 lines), entered as
+`growth_loop.JOIN_BOARD_CLAIM`. One shared constant `growth_loop.JOIN_CONTRAST_BLOCK` is read by all four
+guard sites (`make_admission`, `CanonicalGrowthAdapter`, its `grown_source`, `grown_feed.random_feed`) through
+`seed_block(allowed_block)`, which refuses every block but G3's and this one. The block is accepted only when
+the join contrast's own caller passes it as `allowed_block`; every default is G3's block, so G3's own arms
+still refuse 772000-772063 (red: `tests/test_join_contrast_seed_block.py`). G3 reads no seed of that block.
+Disclosed limit, NOT changed here: `grown_source` seeds candidate c at (run seed + c) and refuses a seed that
+leaves the block, so in a 64-seed block a run at seed s can draw at most 772064 - s candidates (one at
+772063) and neighbouring run seeds share candidate streams; the join contrast must not draw candidates through
+`grown_source` on this block until that keying is replaced (the per-unit string key G3's runners use).
+**LAPSED 2026-12-05 (dated line):** PR 23 merged the landing branch (PR 18 at 469c7678, carrying R-KEY-UNIQUE
+9416996a). `grown_source` now keys each candidate by the string stream
+"g9:candidate:<seed>:<problem>:<ordinal>", so no draw is an integer seed, the block check inside
+`grown_source` is gone (the run seed is checked once, at the adapter's construction, against
+`seed_block(allowed_block)`), and neighbouring run seeds share no stream (red:
+`test_neighbouring_run_seeds_in_the_join_block_share_no_candidate_stream`). The guard sites reading the shared
+constant are therefore three plus the adapter's constructor. This also closes "fix G9 grown_source keying
+before any G9 seed".
+
+## DATED ADDENDUM 2026-12-05 (f): rulings on C16 fold 1, C10 and C9 (reviewers A and B; pre-data)
+
+- **Terminal UNRESOLVED after an admission** is the frozen attempt cap (A_MAX = 3) stopping the run, not the
+  certificate. It is reported as "attempt cap reached, separability not readable", enters every endpoint as
+  UNSOLVED and CENSORED (the failure rule of a spent budget), and is never read as a certificate verdict.
+  Context: in C16 the learner solved in 17 to 73 epochs against 400 per attempt. No loop change.
+- **LEARNING_RULE_DEFICIT is not readable for grown segments** until a grown-segment separator reader exists
+  (owed row). A MET on a grown arm does not need it. A null does: without that reading a G3 null on a grown
+  arm reads INCONCLUSIVE AS TO CAUSE, so the reader is owed before any such null gets a disposition (not
+  before the runs).
+- **C10.** Plain permutation of the taught labels (a derangement on two labels is a label flip and fully
+  informative); each draw's agreement with the true labels is reported. Exposure is unmatched with the early
+  end, as the frozen row reads; epochs per arm are reported and any seed where the shuffled arm trained less is
+  flagged. A seed whose true arm admitted nothing is REFUSED; the comparison is over PAIRS (seeds where growth
+  happened) and says so; a minimum number of pairs is fixed by the sizing pilot's dated note before any
+  confirmatory read, below which C10 reads INCONCLUSIVE; replacement seeds only under a rule written
+  beforehand. A sizing pilot on dev seeds comes first.
+- **C9.** The silencing reads are EXTRA future reads after the judged one: learning off, nothing taught,
+  feeding nothing back into any arm, score or selection. No matched control reads UNCONTROLLED, never PASS.
+- **C11** is not built (gated by G2's open items).

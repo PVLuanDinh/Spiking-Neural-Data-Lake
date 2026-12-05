@@ -81,6 +81,8 @@ def test_a_loop_on_another_ledger_or_a_held_id_is_refused(tmp_path):
     grower = Grower(PerceptProblem(_Engine(held)))
     with pytest.raises(AdmissionRefused):
         grower.pose(_loops(gl.Ledger(tmp_path / "other.bin", VALUES))[0])
+    with pytest.raises(AdmissionRefused):  # a second ledger OBJECT over the grower's own store
+        grower.pose(_loops(gl.Ledger(tmp_path / "held.bin", VALUES))[0])
     with pytest.raises(AdmissionRefused):
         Grower(PerceptProblem(_Engine(None))).pose(_loops(held)[0])
     first = _loops(held)[0]
@@ -97,3 +99,20 @@ def test_run_refuses_the_standing_percept_problem_and_an_unposed_id(tmp_path):
     for pid in ("percept", "nope"):
         with pytest.raises(AdmissionRefused):
             grower.run(pid)
+
+
+def test_run_refuses_while_growth_is_refused_or_the_growth_gate_is_closed(tmp_path):
+    held = gl.Ledger(tmp_path / "held.bin", VALUES)
+    engine = _Engine(held)
+    grower = Grower(PerceptProblem(engine))
+    for loop in _loops(held):
+        grower.pose(loop)
+    engine.trajectory, engine._growth_gate = [], lambda trajectory: False
+    with pytest.raises(AdmissionRefused):
+        grower.run("x")
+    engine._growth_gate, engine.growth_refused = (lambda trajectory: True), "restore refused"
+    with pytest.raises(AdmissionRefused):
+        grower.run("x")
+    assert held.rows() == []  # a refused run writes nothing
+    engine.growth_refused = None
+    assert grower.run("x").state == "SOLVED"
