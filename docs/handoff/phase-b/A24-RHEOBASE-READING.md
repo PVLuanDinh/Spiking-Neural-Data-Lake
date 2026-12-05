@@ -38,12 +38,13 @@ record, and the pool all take the decay: a pool builds its registry at its own l
 its own 0.8.
 
 ## A24.3 Dev check, its bars written BEFORE it runs (folded: C and D confirm 2026-12-05 09:53Z)
-- **What runs.** Each kind is run as a pure pool: KernelLsmPool on TUNED (lambda 0.9), the pool module's fixture
-  seed recurrent_pool.DEV_SEED = 100, its encoder w_in(100), and the 16 fixture percepts cycled for 160
-  percepts (recurrent_pool.cycled_fixture). This is the pool's ordinary drive, with no added tonic.
-- **Seed 100.** It is an EXPOSED dev seed: the board marks 100-103 exposed, and the D3 thread's k probe used
-  them. Both reviewers accept it because this check selects a scale rule and reads no registered contrast. The
-  decision rests on ONE seed and ONE pool.
+- **What runs.** Each kind is run as a pure pool: KernelLsmPool on TUNED (lambda 0.9), D4's own dev recording seed
+  46390 (realization and encoder through recurrent_pool.make_pool("lsm", TUNED, 46390)), and the 16 fixture
+  percepts cycled for 160 percepts (recurrent_pool.cycled_fixture). This is the pool's ordinary drive, with no
+  added tonic.
+- **Seeds.** D4 dev block 46390-46399 (coordinator 09:53Z, which supersedes the seed-100 reading). 46390 is the
+  dev check's seed, and 46391 is the second seed for the fallback's 10% agreement check. Nothing runs until
+  the block's board line arrives. The decision rests on ONE seed and ONE pool, unless the fallback triggers.
 - **Measures, per kind.** The mean firing rate in spikes per unit per tick; the share of units with no spike;
   and the share of units firing on more than half the ticks. All are reported beside LIF's.
 - **Bars, per kind:**
@@ -56,9 +57,8 @@ its own 0.8.
   for one tick from rest).
 - **Fallback, the single named one.** If a kind fails (i)-(iii), its scale is rate-matched: set so that its
   mean rate equals LIF's on this pool and drive, found by the same sectioning on the scale.
-  - Rate matching on seed 100 alone fits one pool, so it is repeated on a second dev seed, and the two scales
-    must agree within 10%. That seed is named to the coordinator and checked on the board first; it is not
-    picked by the builder.
+  - Rate matching on 46390 alone fits one pool, so it is repeated on the second dev seed 46391, and the two
+    scales must agree within 10%.
   - If the two disagree, or a kind still fails (i)-(iii) after rate matching, the build stops and returns to
     the reviewers.
   - No fourth rule, and no second switch, without a new dated amendment and both reviewers.
