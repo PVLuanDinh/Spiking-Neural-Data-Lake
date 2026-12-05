@@ -238,3 +238,20 @@ def test_no_factory_or_brain_default_turns_the_twin_on():
 
     assert make_reservoir(0).thr_ext_c_q is None
     assert _pool(thr_ext_c_q=None).thr_ext_c_q is None
+
+
+def test_on_constant_amplitude_input_the_twin_is_its_own_fixed_threshold_arm():
+    """Reviewer D (A14 18:01Z): when every tick's sum |ext_q| is equal, the twin's threshold is
+    one fixed value, so the twin and a constant pool at that value fire identically. Inputs here are
+    permutations of one drive vector, so the quantised sum is exactly equal on every tick."""
+    base = _drives(1)[0]
+    rng = np.random.default_rng(4)
+    inputs = [base[rng.permutation(len(base))] for _ in range(40)]
+    twin, fixed = _pool(), _pool(thr_ext_c_q=None)
+    probe = _pool()
+    probe.step(inputs[0])
+    level = probe._kt.state.arrays["thr"].copy()
+    fixed._kt.state.arrays["thr"][:] = level
+    for u in inputs:
+        assert np.array_equal(twin.step(u), fixed.step(u))
+    assert np.array_equal(twin._kt.state.arrays["thr"], level)
