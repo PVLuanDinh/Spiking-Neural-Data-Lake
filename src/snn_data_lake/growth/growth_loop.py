@@ -270,8 +270,10 @@ class Ledger:
         self._write(problem_id, "open", budget=budget, baseline=base, n_codes=int(n_codes))
         return self.ledger(problem_id)
 
-    def record_spend(self, problem_id, units, evals):
-        self._write(problem_id, "spend", units=int(units), evals=int(evals))
+    def record_spend(self, problem_id, units, evals, **report):
+        """`report`: fields the row carries and no rule reads (the admission assertion's draws used,
+        candidates drawn and candidates refused; one-grower-t6-fold-1205.md section 25 point 5)."""
+        self._write(problem_id, "spend", units=int(units), evals=int(evals), **report)
 
     def record_run(self, problem_id):
         self._write(problem_id, "run")
@@ -626,6 +628,7 @@ class GrowthLoop:
         # the attempt row is written; False = the trial was discarded. None: no held problem named
         self.after_attempt = after_attempt
         self.before_attempt = None  # set by the grower beside after_attempt: the trial opens here
+        self.source_dry = False  # the source's report (or True) once it had no batch to give
         self._ran = False
 
     def _may_grow(self, rec):
@@ -649,7 +652,8 @@ class GrowthLoop:
         out = self.source(self.batch)
         # a searching source returns (units, evaluations) so the matched-search-budget controls are paid in
         # the same currency (2.6; Codex cp5 #7); a plain list evaluated nothing it can report
-        units, evals = out if isinstance(out, tuple) else (out, 0)
+        # a source that asserts at admission adds a third member, its report for the spend row
+        units, evals, report = (*out, {})[:3] if isinstance(out, tuple) else (out, 0, {})
         try:
             if (
                 units and len(units) != self.batch
@@ -673,13 +677,16 @@ class GrowthLoop:
                 labels = list(labels)
                 self.ledger.record_units(units, labels, self.problem_id, batch_id)  # write-ahead
         except (LedgerError, ValueError):  # UnitLabelRefused is a ValueError
-            self._pay_search(evals)  # a refused batch still paid its search (G7 refutation 1)
+            self._pay_search(
+                evals, report
+            )  # a refused batch still paid its search (G7 refutation 1)
             raise
         if not units:
-            self._pay_search(evals)
+            self._pay_search(evals, report)
+            self.source_dry = report or True  # the grower names the disposition "source exhausted"
             return False
         self._mark_run()
-        self.ledger.record_spend(self.problem_id, len(units), evals=evals)
+        self.ledger.record_spend(self.problem_id, len(units), evals=evals, **report)
         before = tuple(self.learner.segment)
         self.learner.admit(
             units, labels, ticket
@@ -711,10 +718,10 @@ class GrowthLoop:
             self.ledger.record_run(self.problem_id)
             self._ran = True
 
-    def _pay_search(self, evals):
+    def _pay_search(self, evals, report=None):
         if evals:
             self._mark_run()
-            self.ledger.record_spend(self.problem_id, 0, evals=evals)
+            self.ledger.record_spend(self.problem_id, 0, evals=evals, **(report or {}))
 
     def _attempt(self):
         """One attempt; a solve durably saves (P4d) before the optional sink is told."""
@@ -757,7 +764,7 @@ class GrowthLoop:
         if self.diagnosis and self.learner.diagnose() == "DATA":
             self.ledger.set_state(self.problem_id, "CONTRADICTORY")
             return self.ledger.ledger(self.problem_id)
-        self._ran = False
+        self._ran, self.source_dry = False, False
         if (
             rec.runs_this_budget > 0
         ):  # read BEFORE any write of this run: `rec` is the replayed ledger

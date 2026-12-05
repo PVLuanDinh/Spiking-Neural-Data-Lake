@@ -577,6 +577,49 @@ def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False):
     return source
 
 
+#: Draws of one batch size the admission assertion may take to fill a batch: a DECLARED, dated
+#: (2026-12-05), PROVISIONAL value (four draws of nine = 36 candidates; one-grower-t6-fold-1205.md
+#: section 25 point 5). Not fitted on any seed; it does not move after the fresh block is read.
+SILENT_DRAWS = 4
+
+
+def silent_source(source, arm, held_texts, *, draws=SILENT_DRAWS):
+    """The admission assertion (A+B 2026-12-05, required, provisional, necessary and never sufficient):
+    EVERY NEW UNIT IS SILENT ON EVERY HELD TEXT WHEN ADMITTED. Wraps a source; runs before any birth row
+    (the loop writes none for a candidate this refuses). A batch is still exactly `count` PASSING units
+    with the batch's one inhibitory unit last (2.7): the first count - 1 passing excitatory candidates
+    and the first passing inhibitory one, over at most `draws` draws of the inner source. Every
+    candidate drawn pays its search plus one evaluation per held text. A batch that cannot be filled
+    inside the cap admits NOTHING and still pays. Returns source(count) -> (units, evaluations, report),
+    report = draws used, candidates drawn, candidates refused (on the spend row), `exhausted` on a miss."""
+    from snn_data_lake.growth.grown_code import latency
+
+    learner = arm.learner
+    codes = [tuple(learner.encode(text_features(text, learner.n_in))) for text in held_texts]
+
+    def wrapped(count):
+        exc, inh, evals, drawn, used = [], [], 0, 0, 0
+        while used < draws and (len(exc) < count - 1 or not inh):
+            out = source(count)
+            units, cost = out if isinstance(out, tuple) else (out, 0)
+            if not units:
+                break  # the inner source itself ran dry
+            used, drawn, evals = (
+                used + 1,
+                drawn + len(units),
+                evals + cost + len(units) * len(codes),
+            )
+            for unit in units:
+                if all(latency(unit, ranks, learner.tau) is None for ranks in codes):
+                    (inh if unit.sign < 0 else exc).append(unit)
+        report = {"draws": used, "candidates": drawn, "refused": drawn - len(exc) - len(inh)}
+        if len(exc) < count - 1 or not inh:
+            return [], evals, {**report, "exhausted": True}
+        return exc[: count - 1] + inh[:1], evals, report
+
+    return wrapped
+
+
 def random_source(arm, *, window=TRAIN["window"]):
     """V1: G2/G4's random-unit rule as grown units -- N(0, 1) input weights from the unit's own stream, the
     threshold the median over the taught items of the unit's peak drive inside its window; untrained,

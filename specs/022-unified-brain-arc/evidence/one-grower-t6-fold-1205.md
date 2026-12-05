@@ -926,3 +926,25 @@ sink; a held read raises mid-trial and works at the pose and after the run, and 
 False at each mid-run point; an unfinished trial is retired at the next pose (and a learner holding its
 units is refused, and a second restart adds nothing); a refusal cut after three of nine retire rows is
 finished at the next pose.
+
+## 26. The admission assertion, built (2026-12-05; pins of section 24, cap of section 25 point 5)
+
+`growth_campaign.silent_source(source, arm, held_texts, draws=SILENT_DRAWS)` wraps any source. A candidate
+passes iff it has no crossing inside its window on ANY held text (the port's own `latency`, the learner's
+tau; held texts only, never their labels). It runs inside the source call, so before any birth row: a
+refused candidate leaves no permanent row. A batch is exactly nine passing units. **Author's choice, stated:**
+the batch keeps 2.7's composition, eight excitatory units and the one inhibitory unit last, so a batch is
+the first eight passing excitatory candidates and the first passing inhibitory one; with one inhibitory
+candidate per draw, four draws give four inhibitory candidates, and a batch can fail on that slot alone.
+Passing candidates beyond the nine are dropped (counted as drawn, not as refused). Cost: every candidate
+drawn pays the inner source's search plus one evaluation per held text. `SILENT_DRAWS = 4` (36 candidates),
+declared, dated, provisional.
+
+The loop: a source may return a third member, its report; `Ledger.record_spend` carries it on the spend
+row (`draws`, `candidates`, `refused`, and `exhausted` on a miss); no rule reads those fields. A batch that
+cannot be filled admits nothing and pays (a spend row with 0 units). When a run ends UNSOLVED after the
+source had no batch to give, `Grower.run` writes one row, kind `taught_source_exhausted`, disposition
+**"source exhausted"**, with the report. This holds for every taught problem run through the grower, with
+or without held problems. Reds (2): nine silent units admitted with the paid counts on the spend row; an
+unfillable batch admits nothing, pays, ends "source exhausted" and does not read "blocked by retention".
+Not built: its caller in `run_arm` (the fresh-block plan's runner).

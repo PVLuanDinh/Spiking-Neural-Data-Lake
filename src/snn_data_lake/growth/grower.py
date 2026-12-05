@@ -936,6 +936,7 @@ VALUES_KIND = "taught_values_change"
 REFUSAL_KIND = "taught_refusal"
 TRIAL_KIND = "taught_trial_refused"  # an ordinary failed trial: the problem stays open
 COMMIT_KIND = "taught_commit"  # a committed trial, with the new problem's report-only reads
+DRY_KIND = "taught_source_exhausted"  # the run ended because the source had no batch to give
 #: the birth fields of a taught unit that never change after admission (`out` learns; `active` falls on a
 #: silence or retire). `threshold` is one of them (A+B ruling 2026-12-05): no code path moves a grown unit's
 #: threshold after birth, and grown_code already refuses a restored unit whose threshold differs from its
@@ -1569,7 +1570,20 @@ class Grower:
         if closed is not None:
             raise TaughtRefused(closed)
         self._require_open()
-        return self.problems[problem_id].run()
+        loop = self.problems[problem_id]
+        rec = loop.run()
+        if loop.source_dry and rec.state == "UNSOLVED":
+            # its OWN disposition (A+B 2026-12-05 17:17Z): not the plain pause, not "blocked by
+            # retention"; the row carries the source's report (draws, candidates, refused) if it gave one
+            self.ledger.record_event(
+                {
+                    "kind": DRY_KIND,
+                    "problem_id": problem_id,
+                    "disposition": "source exhausted",
+                    **(loop.source_dry if isinstance(loop.source_dry, dict) else {}),
+                }
+            )
+        return rec
 
     def observe(self, features, category):
         if self.percept is None:

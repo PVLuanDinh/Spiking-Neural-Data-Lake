@@ -399,3 +399,99 @@ def test_a_refused_trial_cut_short_before_its_retire_rows_is_finished_at_the_nex
     _pose(fresh, _Restorable(items, lambda: None), {"old": lambda: tuple(items)})
     assert sorted(r["unit_id"] for r in _rows(g.ledger, "unit_retire")) == born
     assert len(_rows(g.ledger, grower.TRIAL_KIND)) == 1  # the trial's own row, no second one
+
+
+def _silent_arm():
+    learner = tp.canonical_incumbent(SEED)
+    first = gc.ArmLearner(learner, HELD, SEED)
+    return first, gc.ArmLearner(learner, GROWN, SEED)
+
+
+def _unit(uid, n_in, line=None, sign=1):
+    """Crosses early on any text whose `line` spikes first; silent everywhere when line is None."""
+    w = tuple(5.0 if k == line else 0.0 for k in range(n_in))
+    return GrownUnit(uid, w, 1.0, 12, sign, (0.0,) * 9)
+
+
+def test_the_admission_assertion_admits_nine_units_silent_on_every_held_text(tmp_path):
+    """A+B pins: before any birth row; exactly nine passing units, the inhibitory one last; every
+    candidate drawn is paid; the spend row carries draws, candidates and refused."""
+    from snn_data_lake.growth.grown_code import latency
+    from snn_data_lake.readout.interaction_learning import text_features
+
+    first, arm = _silent_arm()
+    n_in = arm.learner.n_in
+    codes = [tuple(arm.learner.encode(text_features(t, n_in))) for t in first.texts]
+    loud = min(range(n_in), key=lambda k: codes[0][k])  # a line early in a held text
+    assert latency(_unit(0, n_in, loud), codes[0], arm.learner.tau) is not None
+    ids = iter(range(10**6))
+
+    def inner(count):  # every second candidate fires on a held text
+        return [
+            _unit(u, n_in, loud if u % 2 else None, -1 if i == count - 1 else 1)
+            for i, u in ((i, next(ids)) for i in range(count))
+        ], 7
+
+    g = _grower(tmp_path)
+    g.pose_arm(
+        arm,
+        GROWN.id,
+        gc.silent_source(inner, arm, first.texts),
+        unit_arm="BATCH9",
+        k=8,
+        admission=_admission(),
+        held={HELD.id: first.held_read},
+        report=arm.commit_report,
+        epochs=1,
+        n_codes=GROWN.n_teach_codes(SEED),
+        resolve_problem=lambda pid: pid == GROWN.id,
+    )
+    loop = g.problems[GROWN.id]
+    g.ledger.open_problem(GROWN.id, GROWN.n_teach_codes(SEED))
+    assert loop._grow()
+    born = [r["unit_id"] for r in g.ledger.units()]
+    assert len(born) == 9 and all(u % 2 == 0 for u in born)  # no birth row for a refused candidate
+    units = arm.segment
+    assert [u.sign for u in sorted(units, key=lambda u: born.index(u.unit_id))][-1] == -1
+    assert sum(u.sign < 0 for u in units) == 1
+    assert all(latency(u, c, arm.learner.tau) is None for u in units for c in codes)
+    (spend,) = [r for r in g.ledger.rows() if r.get("op") == "spend"]
+    drawn = spend["candidates"]
+    assert spend["units"] == 9 and spend["draws"] == drawn // 9 <= gc.SILENT_DRAWS
+    assert spend["refused"] >= 9 and spend["evals"] == spend["draws"] * 7 + drawn * len(codes)
+
+
+def test_a_batch_the_assertion_cannot_fill_admits_nothing_pays_and_ends_source_exhausted(tmp_path):
+    first, arm = _silent_arm()
+    n_in = arm.learner.n_in
+    from snn_data_lake.readout.interaction_learning import text_features
+
+    code = tuple(arm.learner.encode(text_features(first.texts[0], n_in)))
+    loud = min(range(n_in), key=lambda k: code[k])
+    ids = iter(range(10**6))
+
+    def inner(count):  # every candidate fires on a held text
+        return [_unit(next(ids), n_in, loud, -1 if i == count - 1 else 1) for i in range(count)], 7
+
+    g = _grower(tmp_path)
+    g.pose_arm(
+        arm,
+        GROWN.id,
+        gc.silent_source(inner, arm, first.texts),
+        unit_arm="BATCH9",
+        k=8,
+        admission=_admission(),
+        held={HELD.id: first.held_read},
+        report=arm.commit_report,
+        epochs=1,
+        n_codes=GROWN.n_teach_codes(SEED),
+        resolve_problem=lambda pid: pid == GROWN.id,
+    )
+    assert g.run(GROWN.id).state == "UNSOLVED"
+    assert not g.ledger.units() and arm.segment == ()
+    (spend,) = [r for r in g.ledger.rows() if r.get("op") == "spend"]
+    assert spend["units"] == 0 and spend["draws"] == 4 and spend["candidates"] == 36
+    assert spend["refused"] == 36 and spend["exhausted"] and spend["evals"] > 0
+    (row,) = _rows(g.ledger, grower.DRY_KIND)
+    assert row["disposition"] == "source exhausted" and row["candidates"] == 36
+    assert not g.blocked_by_retention(GROWN.id)  # its own name, not "blocked by retention"
