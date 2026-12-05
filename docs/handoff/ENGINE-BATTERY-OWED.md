@@ -36,6 +36,7 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | 26 | G6 (d) p4build rebased onto landing | claude/g6-p4build-rebased-1205 @5bc770d5 | landing @85be9325 (104 of 108) | test_g6_p4.py, test_g6_mask_committed.py, test_unit_label_gate_d20.py never run locally; dormancy fix 5bc770d5 checked (gate + 3 dormancy test files) | this file |
 | 27 | T102 R1 campaign apparatus (G5 cloud thread) | claude/r1-campaign-1205 @bef8513 | (ask thread) | see its log | docs/handoff/R1-BATTERY-OWED-1205.md (PR 27) |
 | 29 | G9 prereg re-cut (CI1 thread), docs only | claude/g9-recut-1205 @1ddb96e4 | on claude/g9-prereg-1029 @631baa85 | doc gates | -- |
+| -- | Design-row + ticket plan text for cloud readers (docs only, NEVER land: its lane .py files fail ruff) | claude/design-rows-docs-1205 @fceb799e | origin/main | none (not for main) | docs/handoff/design-rows/README.md |
 | 28 | G10 recursive self-improvement plan amendment (new TOP row; in reviewer debate, nothing decided) | (see PR 28) | -- | doc gates; build rows owed once decided | -- |
 | -- | Brain-side reservoir_shape switch (no PR) | claude/riw-brain-shape @44b463f9 | on origin, +32 | full battery incl. test_brain_five_arm_matches_t0, reservoir restart + rebuild gates, lake_rebuild_gate; LANDS ONLY IF A CELL PASSES | BATTERY-OWED-RIW.md |
 
@@ -230,7 +231,9 @@ decided, nothing built.
 **Assignments relayed 2026-12-05 08:30Z:** 1 step 6 claim arm -> CI1 thread (PR 14, built bd572869); 2 one-grower T4
 (in progress) and T6-T13 -> G3 thread (PR 23); 4 F32 / posed-door pools -> steps 6-8 thread; 5 G6 (c)/(e) -> G6
 thread; 6 R2 T103 + 16 T101-T107 -> offered to the G5 cloud thread; 14 CI2 -> CI1 thread; the rest (3, 7-13, 15)
-offered to the journal piece 2 cloud thread; it took 13 (B8, new branch off the landing). G6 has Luan's two rulings
+offered to the journal piece 2 cloud thread; it took 13 (B8, new branch off the landing). New cloud threads (08:48Z):
+join_fed_unit live caller (3), Phase B models= (10), D3->D2 (9; its plan text now on claude/design-rows-docs-1205),
+G4 downstream arm (7), GAP5 charge (12), reviewers C and D. G6 has Luan's two rulings
 (whole units with a reversible overlay; one teaching pass with the brain's own rule), building on PR 24. T4 in build on PR 23.
 
 From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks:
@@ -247,7 +250,9 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
 9. **D3 -> D2** (D3 re-binds P4b on the pool).
 10. **Phase B `models=`** (waits on K's landing; not verified).
 11. **Default-path restatements (1a)** owed by D11, D4, D5, D6, D3 builders (none found).
-12. **GAP5 wiring-manifest ports**: partly built on int3/landing; the rest unbuilt.
+12. **GAP5**: CORRECTED 12-05: the six engine ports are BUILT on PR 18 (lane E5 phases 1-4: cdc0945e, 97cd1932,
+    65e52166, manifest 565cf4e1; tests/test_fcc_e5_engine_ports.py). Left: measured charge for the six edges, being
+    built on claude/project-thread-7j1l56 off PR 18.
 13. **Restart-persistence status read (B8)**: read-only.
 14. **CI2**: needs CI1 data; after G3 + G6.
 15. **Step 8, G9 (T117)**: prereg draft on claude/g9-prereg-1029 needs its re-cut naming THE reservoir (now ruled).
@@ -255,6 +260,7 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     FR-037..040): OPEN per CLAUDE.md's combined-plan handoff.
 
 ## 5. Change log
+- 2026-12-05 09:40Z: GAP5 correction; new cloud threads; design-rows docs branch.
 - 2026-12-05 09:20Z: PR 28 (G10 RSI, top row) and PR 29 (G9 re-cut).
 - 2026-12-05 09:15Z: F32 lines; PR 27 (T102); G9 re-cut branch (local).
 - 2026-12-05 09:05Z: PR 16 lines (2l) + AGN-first ordering constraint; PR 14 729ed3a2; RSI top row expected.
