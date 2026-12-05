@@ -167,31 +167,13 @@ def reservoir_carrier(pool, seed, ticks):
     }
 
 
-def reservoir_from_joins(seed, joins=()):
-    """`make_reservoir(seed)` grown by every journaled join row in `joins` through
-    `KernelLsmPool.replay_joins` (its refusals apply), carriers at rest: the structure of a lake that
-    holds join rows but no reservoir record. The born feed's handover is not rebuilt here
-    (docs/handoff/RESERVOIR-JOINED-RESTORE-1205.md C1). No Brain caller yet: the joins argument lands
-    with the join-fed live caller (T117a), stacked on the landing branch (design note 2.3)."""
-    pool = make_reservoir(seed)
-    pool.replay_joins(joins)
-    return pool
-
-
-def restore_reservoir(rec, seed, joins=()):
-    """(pool, ticks) from `rec`: `make_reservoir(seed)` grown by the join rows in `joins` until it has
-    the record's size (len(rec["fired"])), the record's binding, carrier and fingerprint checked and
-    restored THERE, then the later join rows applied onto that running pool as the live join applies
-    them (carriers kept, each new unit at rest): a kill between a join's write-ahead row and the next
-    record flush restores, it does not brick the boot. ValueError("REFUSED: ...") for a malformed
-    record, one bound to another build (`foreign`; a grown pool's record without its join rows reads
-    as foreign), one whose restored pool does not reproduce the recorded fingerprint, or a join
-    replay that refuses. Nothing is installed on a refusal."""
+def restore_reservoir(rec, seed):
+    """(pool, ticks) rebuilt from `rec` onto a fresh `make_reservoir(seed)`; ValueError("REFUSED:
+    ...") for a malformed record, one bound to another build (`foreign`), or one whose restored
+    pool does not reproduce the recorded fingerprint. Nothing is installed on a refusal."""
     from snn_data_lake.gates.replay_gate import restore
 
-    size = len(rec["fired"]) if isinstance(rec, dict) and type(rec.get("fired")) is list else None
     pool = make_reservoir(seed)
-    later = pool.replay_joins(joins, until_n=size)
     binding = _reservoir_binding(pool, seed)
     if not (isinstance(rec, dict) and set(rec) == set(binding) | _RESERVOIR_STATE_KEYS):
         raise ValueError("REFUSED: malformed reservoir record")
@@ -218,7 +200,6 @@ def restore_reservoir(rec, seed, joins=()):
     pool.count, pool.boundary = rec["count"], rec["boundary"]
     if pool.fingerprint() != rec["fingerprint"]:
         raise ValueError("REFUSED: restored reservoir continuation differs from its fingerprint")
-    pool.replay_joins(later)
     return pool, rec["ticks"]
 
 

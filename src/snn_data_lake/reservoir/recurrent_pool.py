@@ -560,10 +560,6 @@ GRADIENT_CLAIM = {
     ),
 }
 
-#: pool-affecting journal kinds that `KernelLsmPool.replay_joins` does not apply yet: refused by name
-#: (PR 31's "leave" row, a reversible mask of a joined unit, until it is built)
-UNBUILT_POOL_ROWS = ("leave",)
-
 
 class KernelLsmPool(LsmPool):
     """g1 hosted on KernelTick: LsmPool's network (the same draws, realization seed and index; never
@@ -873,33 +869,6 @@ class KernelLsmPool(LsmPool):
         if self.boundary is not None:
             self.boundary = self.params_fingerprint()
         return dict(record, n=n, sign=sign, boundary=self.boundary, params=staged)
-
-    def replay_joins(self, rows, until_n=None):
-        """A restart's pool half of the join seam (P4b): every journaled "join" row in `rows` (lake
-        order) applied through apply_join, the one path the live join applies by. Rows of kinds the
-        pool does not own are passed over; a pool-affecting kind not built yet (UNBUILT_POOL_ROWS) is
-        REFUSED by name, never skipped. A join row with no journaled params is REFUSED
-        (unverifiable). With `until_n`, replay stops once the pool has `until_n` units and the join
-        rows after that point are returned unapplied (a record flushed between two joins restores
-        at its own size first); else returns []. Dated 2026-12-05: growth/feed_readout's
-        rebuild_joined_pool still loops the same rows for the pool and its feed; at T117a its pool
-        half is removed in favour of this method (docs/handoff/RESERVOIR-JOINED-RESTORE-1205.md C1)."""
-        rest = []
-        for row in rows:
-            kind = row.get("kind")
-            if kind in UNBUILT_POOL_ROWS:
-                raise ValueError(
-                    f"REFUSED: a {kind!r} row affects the pool and no replay applies it"
-                )
-            if kind != "join":
-                continue
-            if until_n is not None and self.n >= until_n:
-                rest.append(row)
-                continue
-            if row.get("params") is None:
-                raise ValueError(f"REFUSED: join row for unit {row.get('unit_id')} has no params")
-            self.apply_join(row)
-        return rest
 
     def fingerprint(self):
         """crc32 of the complete continuation state, independent of P: the percept count and the
