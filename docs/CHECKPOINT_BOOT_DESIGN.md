@@ -234,6 +234,8 @@ This section supersedes r1 wherever they differ.
    once (`home._migrate_sidecar`, on first read) as a named-state record: six records of 0.97-3.57 MB,
    4x-15x today's largest frame, then one per studied domain per night. That is a one-time write to
    the real lake and part of the first-live-boot ask.
+   **APPROVED by Luan 2026-12-05 17:52Z, own words: "Yes I approve all skill imports".** This covers
+   the imports; the first live boot itself, with the other changes it carries, is still asked.
    - *Cap accounting covers it:* the import goes through `save_named_state` -> `BinLog.append`, so
      the cap check and `CAP_EVENTS` apply. All are far under the 8 MiB report line; a legacy file
      above 64 MiB would raise, be counted in `lake_cap_refused`, and stay under its own name
