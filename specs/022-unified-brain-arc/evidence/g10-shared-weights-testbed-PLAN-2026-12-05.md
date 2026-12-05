@@ -392,7 +392,7 @@ of 24. Effect for the report-only cost line: 4 presentations, SD about 6 (amendm
 sizing). One look, no spending; the block is the cap; a co-primary that cannot be read is UNREAD and nothing
 further is tried on these seeds.
 
-## Amendment 4 (DRAFT r0, 2026-12-05 20:00Z: the reviewers' next rung 1 after amendment 3; NOT confirmed, nothing built, no seed claimed): `combined` on REUSED words with conflicting answers (stream B)
+## Amendment 4 (DRAFT r1, 2026-12-05 20:10Z: both reviewers found r0 sound; their five rulings folded; FROZEN here before the return-cost fixture look runs, and it takes no cell from that look; nothing built, no seed claimed): `combined` on REUSED words with conflicting answers (stream B)
 
 Amendment 3 judged `combined` on all-new words only. Stream B (`sep4` TRAIN, 17 problems) reuses words: a
 later problem's context words were met in earlier problems. The earlier reads on stream B used GREET and GOAL
@@ -407,8 +407,10 @@ problems, indices 13 to 16, each as generated except for its answers: 13 = P1 (I
 (ATTENTION, SAFETY), 15 = P1 again, 16 = GREET and GOAL again. Pairs by amendment 3's rule. Relabelling is
 the instrument's, on its own copies; the generator and the sealed scorer are untouched.
 
-**Cells.** Judged: `combined`, ONE cell. Reported: `protect.full` (expected not to learn), `a` (expected to
-forget), `fillfreeze`, `frozenfill`. `plant.swap` on the unswitched stream. `answer.rows` is dropped.
+**Cells.** Judged: `combined`, ONE cell. Reported, gating nothing: `protect.full` (expected not to learn),
+`a` (expected to forget), `frozenfill` (kept at reviewer A's wish: its gap to `combined` shows what holding
+the word lines costs; reviewer B would have dropped it). `plant.swap` on the unswitched stream. `fillfreeze`
+and `answer.rows` are dropped.
 
 **Co-primaries for `combined` (both must hold for ACCEPTED), as amendment 3:**
 1. RETENTION: zero items of every earlier SOLVED problem lost, at the end and at the worst epoch, on every
@@ -418,13 +420,27 @@ forget), `fillfreeze`, `frozenfill`. `plant.swap` on the unswitched stream. `ans
 Labels: ACCEPTED, FORGETS, DOES NOT LEARN, BOTH FAIL, UNREAD. ACCEPTED states each later problem's solved
 count and reads "on stream B's reused words, two alternative pairs".
 
-**Cost, reported and NOT gating, with its own pre-written line.** Carried minus fresh per later problem, with
+**Cost does not gate ACCEPTED (both reviewers).** Carried minus fresh per later problem is reported with
 amendment 2's interval labels and censoring. On same-answers problems `combined` already costs about 62 more
 than fresh on this stream; so an ACCEPTED here is worded "keeps and learns, at N times a fresh learner's
-cost", N written from the table, and never "no harm". The cost on problems 9 to 12 (same answers, reused
-words) is reported beside the later four so the conflict's own share can be seen. OPEN for the reviewers:
-whether a cost line should gate (the author proposes not, on the bare learner; the cost is the stated case
-for growth, which is the next rung).
+cost", N written from the table, and never "no harm". An ACCEPTED is never read as "this scales".
+
+**The scale reading (second, named, pre-written; `combined` only; gates nothing).** On the same-answers
+problems 1 to 12, per seed: the paired cost above fresh (carried minus the fresh `combined` learner's cost on
+the same problem) against the problem's position in the stream, fitted by least squares to give one slope
+per seed, in presentations per problem held. Read from the mean slope over the 24 seeds and its two SE:
+- COST GROWS WITH WHAT IS HELD: the lower end is above zero;
+- FLAT: the upper end is below 0.33 presentations per problem (less than one pass of four presentations of
+  growth across the twelve problems; the small slope, stated now);
+- NOT RESOLVED: anything else.
+Printed beside it (reviewer B's simpler contrast): mean paired cost above fresh on problems 9 to 12 minus
+that on problems 1 to 4, paired by seed, with its two-SE interval. A capped sitting counts at the cap; the
+count of capped sittings on problems 1 to 12 is printed, and with any capped carried sitting the slope is a
+lower bound (FLAT is then not allowed).
+The consequence sentence, fixed now (both reviewers): if COST GROWS WITH WHAT IS HELD, the sentence for the
+owner says that the protection's cost grows with the number of problems held, that it does not scale on a
+fixed set of lines, that this is the measured case for growth, and that `combined` is not named a route on
+reused inputs until the growth rung has been read.
 
 **After an unsolved problem.** As amendment 3: the stream continues; an unsolved problem's items are not
 "earlier items" and are reported on their own line.
@@ -435,13 +451,15 @@ held lines carry earlier votes for GREET or GOAL that cannot change; the new pai
 two lines. Expected: slower than on stream A, some sittings capped; whether 21 of 24 is reached is not
 predicted. `protect.full`: unsolved on 13 to 15.
 
-**Limits written now.** Bare learner, no growth; one family (`sep4`), two alternative pairs, four later
+**Limits written now.** No item is repeated with a different answer: the conflict here is between a NEW
+item's answer and the old votes of its reused context words; the same item with two answers is outside this
+read (reviewer A). Bare learner, no growth; one family (`sep4`), two alternative pairs, four later
 problems; 24 seeds bound a per-seed loss rate below about 12%; `combined` is told which lines are always on.
 Nothing here is a claim about the engine, the live learner, or growth.
 
-**Open for the reviewers before r1:** the later indices (13 to 16, the author's choice: the longest prefix);
-whether cost gates; whether `fillfreeze` and `frozenfill` are worth their compute as reported cells; whether
-the return-cost fixture look must report first.
+**Settled in r1 (both reviewers):** later indices 13 to 16; cost does not gate; `fillfreeze` dropped,
+`frozenfill` kept report-only; the return-cost fixture look does NOT report first: this amendment is frozen
+before it and takes no cell from it.
 
 **Seeds.** TWENTY-FOUR fresh dev seeds from the owner's board through the coordinator (the author proposes no
 numbers: the board is not in the repository); one read, no reserve; the dated line carries the board line and
@@ -450,7 +468,9 @@ the exact read command before any seed.
 Sample size (P1) for amendment 4: twenty-four seeds, as amendment 3: the co-primaries are counts (zero losses
 on every seed, reach 11.7% at 95%; 21 of 24 solved per later problem). Measured SD for the report-only cost
 line: on stream B the carried-minus-fresh difference under `combined` had 2 SE 4.8 and 7.0 on eight seeds
-(SD about 7 to 10). Effect: 4 presentations. Target: none for the cost line (report-only). One look, no
+(SD about 7 to 10). Effect: 4 presentations for the cost line; for the scale reading the small slope 0.33 presentations per
+problem, with no measured SD of a per-seed slope yet (owed: the reading prints it; with it unknown, NOT
+RESOLVED is a possible outcome and is reported as such). Target: none for either report-only line. One look, no
 spending; the block is the cap; futility: UNREAD is reported as such and nothing further is tried on these
 seeds.
 

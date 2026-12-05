@@ -44,6 +44,20 @@ Prediction that can fail: (a) and (b) are EQUAL on both seeds (to 1e-9), and at 
 differs for GREET's and GOAL's neurons. If (a) or (b) differ, the "only stack state differs" account FAILS
 and the differing lines are listed.
 
+The state pieces of R1 (c) and (d), listed by attribute name (pin from reviewer A, added 20:10Z after both
+confirmed the criteria and before the launch; the reads are unchanged). Every one is printed as equal or
+different, per output row where it is per row:
+- `stack._cons`: `_cas` (the cascade), `_prev` (its reference weights), `calls`;
+- `stack._ei`: `_t`, and per row `_ctrl[row]`: `w`, `x_pre`, `x_post`, and its `neuron`'s own attributes;
+- `stack._homeo` (the same objects as `stack._post`): per row `_cell[row].w`, `_target[row]`;
+- `stack._intr`: per row `_ip[row].a`, `_ip[row].b`;
+- `stack._meta`: per row `_bcm[row]`;
+- `stack._short` (the same objects as `stack._pre`): per row `_last[row]`, `_syn[row].R`, `_syn[row].u`;
+- `stack._global_t`, `stack._order_log`;
+- outside the stack, on the learner: `rng` (its state), `naca`, and per row the output neuron's `lr`.
+R2's variants are one per top-level piece of this list (`_cons`, `_ei`, `_homeo`, `_intr`, `_meta`,
+`_short`, `_global_t`, `rng`), each set whole to the fresh learner's value.
+
 R2, which difference carries the cost (only for pieces R1 found different). One variant per differing piece:
 at the start of the return problem that piece alone is set to the fresh learner's value (weights untouched),
 and the return problem is taught. Printed per variant and seed: its cost, the carried cost and the fresh
