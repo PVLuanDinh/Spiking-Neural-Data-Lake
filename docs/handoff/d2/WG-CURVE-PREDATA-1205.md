@@ -81,3 +81,25 @@ on top of that code, or after it lands. Its pre-data text names the code sha it 
 losing position (2,560 only: one campaign, one pre-registration) is recorded. The read gets its own pre-data
 text once PR 17's wide pool and encoder code is on this branch. That text names the code sha and re-reads part
 P's band rule at that width, because w* at 2,048 need not be 0.8125.
+
+## ROW (a) RESULT (2026-12-05 23:40Z; spent dev seeds 49073-49080; read once; `wg_curve_read.out`; report only)
+
+**Both streams read STILL RISING OR FLAT AT THE TOP (stronger-recurrence reading).**
+
+- **rank1.**
+  - Mean MC rises from 0.301 at w 0.25 to 1.196 at w 1.0, then to 1.314 at 1.125 and 1.394 at 1.5.
+  - It is flat between w 1.5 and w 2.0 (1.383). The peak is at w 1.5, but its drop to w 2.0 is +0.011
+    against 2 SE of 0.097, so it does not count as a fall.
+- **multi.** Mean MC rises at every step, from 0.387 to 1.520 at w 2.0, the top of the grid.
+- **Band position.** Memory keeps growing well past the criticality band: median sigma is 1.087 to 1.176 at
+  w 1.125 to 2.0. Neither stream peaks near sigma 1.
+- **Firing rate.**
+  - multi is flat at 0.417-0.419 at every w, so its rise does not follow the rate.
+  - rank1's rate creeps up from 0.247 to 0.315.
+- **Reading.** Within this grid, the memory gain at w 0.8125 is better read as stronger recurrence than as a
+  criticality effect. Section 10's claim wording, which never says "critical", stands as signed.
+- **Disclosed: sigma near the top.** Above about 1.05, sigma_damage rises slowly (1.15 at w 1.5, 1.18 at w 2.0,
+  with the witness at 1.06), so the estimator's scale is compressed there. "Well past the band" is a direction,
+  not a calibrated distance.
+- **What follows.** Nothing about TUNED follows from this read. That remains Luan's decision, after the
+  posed-problem read.
