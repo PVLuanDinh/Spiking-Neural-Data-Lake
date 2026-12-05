@@ -77,6 +77,13 @@ live one in three ways:
 
 Each of (a)-(c) is a choice the owner may rule differently (section 4).
 
+**Owed on the live posed path (reviewer A, note 2; not settled by AMD-1).** The Brain-owned posed reader
+(`readout/posed_problem.py`) still builds its own factory copy through `g5_part_d_cells._Drive`, a separate
+pool on a production path. Luan's ruling of 2026-12-05 sets what is owed there: read a per-episode copy of
+`brain.reservoir`, never the live pool, after measuring keep-state versus reset. This is row F32 with the
+steps 6-8 thread. It is named here so it is not lost when AMD-1 freezes. AMD-1's claim (C2) never covers
+that path.
+
 **Three conditions from the research-and-debate round, APPROVED by the owner (see the ruling above).** They
 bind every D1 read under AMD-1:
 - **C1 (expiry on growth into the pool).** A D1 result read under AMD-1 holds only until growth into the pool
@@ -85,8 +92,14 @@ bind every D1 read under AMD-1:
   The trigger cannot be missed (reviewer B, low note): every persisted D1 record carries a fixed `expires`
   field in its provenance ("when growth into the pool (T117a) lands on main ..."). The D1 result template
   must carry the same field, and it is checked the way P8's NULL-RECORD expiry is checked, so a later claim
-  citing an expired result fails until the result is re-read. The template is owed with the D1 result, and
-  it does not block appending AMD-1.
+  citing an expired result fails until the result is re-read.
+  Mechanical hook (reviewer A, note 1): `g5_part_d_campaign.record_citable(path)` re-hashes every bound
+  source and refuses citation of a persisted D1 record if any differs from what the record captured. Growth
+  into the pool changes `recurrent_pool.py` or the brain factory, so T117a's landing expires every earlier
+  record. Any other bound change does too, which errs toward refusing (tests/test_g5_part_d_campaign.py pins
+  it). Named owner: the integrator who lands T117a on main checks C1 at that merge and opens the re-read
+  amendment. The result template carrying `expires` is owed with the D1 result, and it does not block
+  appending AMD-1.
 - **C2 (the claim, named exactly).** The licensed claim is "readouts on pools from the brain's factory at
   seeds 11410-11425". Any wording that drops "from the brain's factory" or names the live brain instance
   exceeds the claim.

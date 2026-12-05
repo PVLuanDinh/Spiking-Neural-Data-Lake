@@ -261,6 +261,32 @@ def test_an_instrument_failure_is_replaced_whole_and_persisted_with_the_ledger(d
     assert prov["accepted"][1] == cp.FIXTURE_RESERVE[1] and prov["controls_ran_first"] is True
     assert prov["source_binding"] is None
     assert "T117a" in prov["expires"]  # AMD-1 C1's expiry rides on every record
+    assert cp.record_citable(out) == (True, [])
+
+
+def test_a_record_stops_being_citable_once_a_bound_source_changes(decoy, monkeypatch):
+    """AMD-1 C1 (reviewers A and B): T117a will change a bound source, and from then on an earlier
+    D1 record refuses citation until it is re-read."""
+    live, out = decoy
+    fake = cp.fake_records()
+    cp.run_campaign(
+        FIX,
+        cp.FIXTURE_RESERVE,
+        out,
+        live_home=live,
+        recorder=lambda s: copy.deepcopy(fake[s]),
+        controls=lambda: None,
+        log=lambda *_: None,
+    )
+    real = cp.source_identity()
+
+    def grown():
+        out_ = copy.deepcopy(real)
+        out_["reservoir/recurrent_pool.py"]["lf"] = "0" * 64
+        return out_
+
+    monkeypatch.setattr(cp, "source_identity", grown)
+    assert cp.record_citable(out) == (False, ["reservoir/recurrent_pool.py"])
 
 
 def test_an_exhausted_reserve_stops_the_campaign(decoy):

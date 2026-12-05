@@ -318,6 +318,19 @@ def preflight(records, accepted):
                 )
 
 
+def record_citable(path):
+    """AMD-1 C1's mechanical expiry: a persisted D1 record may be cited only while every bound source it
+    recorded still hashes the same. Growth into the pool (T117a) changes recurrent_pool.py or the brain
+    factory, so it expires every earlier record; so does any other bound change (fail closed). Returns
+    (citable, changed sources). A record with no recorded source identity is not citable."""
+    from snn_data_lake.instruments.g5_readout_cells import load_records
+
+    recorded = load_records(path)["recorded"]["provenance"].get("source") or {}
+    now = source_identity()
+    changed = sorted(f for f in BOUND_SOURCES if recorded.get(f, {}).get("lf") != now[f]["lf"])
+    return not changed, changed
+
+
 # --------------------------------------------------------------------------------------------------
 # 8. certificates, the read and the report
 # --------------------------------------------------------------------------------------------------
