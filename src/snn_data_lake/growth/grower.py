@@ -716,6 +716,16 @@ def restore_percept(
 SOLVED, UNSOLVED, UNMATCHED = "SOLVED", "UNSOLVED", "UNMATCHED"
 
 
+def _restart_spacing():
+    """D-1 record section 6 A: refit_holdout's cap, the grid's largest gap (one constant, read here)."""
+    from snn_data_lake.growth.ng_snn import refit_holdout
+
+    return refit_holdout(10**9)
+
+
+RESTART_SPACING = _restart_spacing()
+
+
 def percept_reading(engine):
     """GAP4 r21 1.1 / 1.5: the standing percept problem's reading at a refit decision point.
 
@@ -737,38 +747,148 @@ def percept_reading(engine):
 class PerceptProblem:
     """Adapter over the percept neurogenesis engine; the B1 refit stays unmoved in the engine.
 
-    GAP4 step 8 (r21 1.3): it holds the standing problem's admission slot. `install()` sets the
-    engine's `admission` to `slot`; the pre-fit ask reads the predicate (the floors are read here, the
-    growth_gate keeps its one-argument signature) and asks the one stop rule,
-    GrowthStop.should_grow_problem, observed with spend 0, allowance 0 and batch 0 while no budget form
-    is in place (r21 1.3 last bullet; the budget half is step 10). Every pre-fit reading is recorded
-    (tick, reading) for the flip-rate report. The post-fit ask does labels only (step 10 adds the
-    budget)."""
+    GAP4 steps 8 and 10 (r21 1.3, 3.3, 3.3a; D-1 record one-grower-d1-standing-renewal-1205.md): it holds
+    the standing problem's admission slot. `install()` sets the engine's `admission` to `slot`.
+
+    Pre-fit ask (step 8): read the predicate (the floors are read here; the growth_gate keeps its
+    one-argument signature), record (tick, reading) for the flip-rate report, refuse UNMATCHED, then
+    run the D-1 opening rule (step 10) and ask the one stop rule, GrowthStop.should_grow_problem.
+
+    D-1 opening rule. GRID MODE (a first process on a home that holds no percept row, never hydrated,
+    nothing restored): new teaching at the first refit at or after an `episode_boundary` of C =
+    `transitions_buffered`, at most one per refit (boundaries skipped inside one gap are counted as
+    lapsed on the opening row); a boundary read while SOLVED opens nothing (red 5a) and is used up.
+    RESTART MODE (decided ONCE, at the first pre-fit ask: a hydrated buffer, a restored model, or any
+    percept row in the ledger): the grid and any carried count are not read; at most one event per
+    `RESTART_SPACING` transitions buffered since the restart or since the last event, the first at
+    `RESTART_SPACING`, only while UNSOLVED. An event draws one fresh budget, allowance =
+    refit_holdout(n), through `Ledger.new_teaching` (no lifetime cap for the standing problem); unspent
+    allowance lapses at the next event and at a restart (a new process starts with none).
+
+    Post-fit ask (step 10): the whole batch must fit the episode's remaining allowance
+    (should_grow_problem: spend + batch <= allowance), else it is refused whole (cause "budget").
+    Spend counts the units the ask admits; a later prune refunds nothing (D1-R6)."""
 
     def __init__(self, engine: NeurogenesisSelfImprove):
         self.engine = engine
         self.readings = []  # (tick, reading) at every pre-fit ask
+        self.events = []  # one dict per opened episode (the report, mirrored on the ledger row)
+        self.mode = None  # "grid" | "restart", decided once at the first pre-fit ask
+        self.allowance, self.spend = 0.0, 0
+        self._last_k, self._last_r = 0, 0
 
     def install(self):
         from snn_data_lake.growth.growth_stop import GrowthStop
 
+        led = self.engine.unit_ledger
+        if led is not None and getattr(led, "_path", "") is None:
+            # D-1 record section 6 C: no percept budget row on the live brain's home (its owner store)
+            # until GAP4 step 11 (a restart-surviving C) lands
+            raise AdmissionRefused(
+                "the standing slot is not installed on the live brain before step 11"
+            )
         self._stop = GrowthStop()
         self.engine.admission = self.slot
         return self
 
+    def _decide_mode(self):
+        eng = self.engine
+        restart = bool(eng._transitions_hydrated) or eng._model is not None
+        if not restart and eng.unit_ledger is not None:
+            restart = any(
+                is_percept_ledger_row(r) or r.get("problem_id") == PERCEPT_PROBLEM
+                for r in eng.unit_ledger.rows()
+            )
+        self.mode = "restart" if restart else "grid"
+
+    def _crossed(self, c):
+        """How many grid boundaries C has reached (episode_boundary is a pure function of k and cap)."""
+        from snn_data_lake.growth.ng_snn import EPISODE_FIRST_BOUNDARY, episode_boundary
+
+        if c < EPISODE_FIRST_BOUNDARY:
+            return 0
+        k = max(self._last_k, 1)
+        while episode_boundary(k + 1, self.engine.buffer_cap) <= c:
+            k += 1
+        while k > 0 and episode_boundary(k, self.engine.buffer_cap) > c:
+            k -= 1
+        return k
+
+    def _open(self, n, report):
+        from snn_data_lake.growth.ng_snn import refit_holdout
+
+        eng = self.engine
+        allowance = refit_holdout(n)
+        if allowance <= 0:
+            return
+        self.allowance, self.spend = float(allowance), 0
+        report = {"tick": int(eng.ticks), "allowance": allowance, **report}
+        self.events.append(report)
+        if eng.unit_ledger is not None:
+            eng.unit_ledger.new_teaching(
+                PERCEPT_PROBLEM,
+                budget=allowance,
+                **{k: v for k, v in report.items() if k != "allowance"},
+            )
+
+    def _opening_rule(self, reading):
+        eng = self.engine
+        if self.mode is None:
+            self._decide_mode()
+        n = len(eng._buf_x)
+        if self.mode == "grid":
+            c = int(eng.transitions_buffered)
+            k = self._crossed(c)
+            if k <= self._last_k:
+                return
+            lapsed = k - self._last_k - 1
+            self._last_k = k  # a crossing read while SOLVED is used up and writes no row (red 5a)
+            if reading == UNSOLVED:
+                self._open(n, {"mode": "grid", "c_at_open": c, "lapsed_unopened": lapsed})
+            return
+        r = int(eng._appended)
+        if reading == UNSOLVED and r - self._last_r >= RESTART_SPACING:
+            self._last_r = r
+            c0 = None
+            if eng.unit_ledger is not None:
+                opens = [
+                    row
+                    for row in eng.unit_ledger.rows()
+                    if row.get("problem_id") == PERCEPT_PROBLEM
+                    and row.get("op") in ("open", "teach")
+                ]
+                c0 = opens[-1].get("c_at_open") if opens else None
+            self._open(
+                n,
+                {"mode": "restart", "report_only": {"since_restart": r, "c0_lower_bound": c0}},
+            )
+
     def slot(self, ask, n):
         eng = self.engine
-        if ask != "pre":
-            return True  # labels only until GAP4 step 10 (the label gate runs in the admission)
-        reading = percept_reading(eng)
-        self.readings.append((int(eng.ticks), reading))
-        if reading == UNMATCHED:
-            eng.slot_cause = "unmatched"
-            return False
-        self._stop.observe_problem(PERCEPT_PROBLEM, reading == SOLVED, 0, 0.0, 0)
+        if ask == "pre":
+            reading = percept_reading(eng)
+            self.readings.append((int(eng.ticks), reading))
+            if reading == UNMATCHED:
+                eng.slot_cause = "unmatched"
+                return False
+            self._opening_rule(reading)
+            self._stop.observe_problem(
+                PERCEPT_PROBLEM, reading == SOLVED, self.spend, self.allowance, 0
+            )
+            if not self._stop.should_grow_problem(PERCEPT_PROBLEM):
+                eng.slot_cause = "predicate"
+                return False
+            return True
+        batch = int(n)
+        if batch == 0:
+            return True  # nothing new to admit: the prune-only adoption needs no budget
+        self._stop.observe_problem(PERCEPT_PROBLEM, False, self.spend, self.allowance, batch)
         if not self._stop.should_grow_problem(PERCEPT_PROBLEM):
-            eng.slot_cause = "predicate"
+            eng.slot_cause = "budget"
             return False
+        self.spend += batch
+        if eng.unit_ledger is not None:
+            eng.unit_ledger.record_spend(PERCEPT_PROBLEM, batch, 0)
         return True
 
 

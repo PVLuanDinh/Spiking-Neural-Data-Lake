@@ -328,3 +328,35 @@ on Luan's machine with the T0/T1 re-pin already owed.
   judged in one sleep do not see each other's verdicts, the same single-pass ceiling `prune_unearned`
   documents; (b) a group that waits past one sleep is judged partly on rows that an in-between refit has
   already used to fit newer units and solve the readout (the candidates' own input rows are untouched).
+
+## 15. GAP4 steps 8 and 10 as built (2026-12-05, PR 23; code, no data)
+
+Both live in `growth/grower.PerceptProblem` (the object that holds the engine, r21 1.3), installed as the engine's
+admission slot by `install()`. The slot is OPT-IN: nothing in the Brain installs it, and `install()` refuses over
+the brain's owner store (the live home) until GAP4 step 11 lands (section 6 C). Fingerprints of engines with no
+slot are unchanged by steps 8 and 10 (the no-slot path only gained the per-refit record list).
+
+**Step 8 (predicate half).** `percept_reading`: SOLVED iff the last trajectory row's accuracy is strictly above the
+larger floor of the floors row with the same tick; UNSOLVED with no trajectory; UNMATCHED (OD-9 (b)) when no floors
+row matches. The refit consults the existing growth gate first, then asks the slot at every refit that reaches the
+floors append; either refusal takes the one measurement-only branch. The pre-fit ask goes through
+`GrowthStop.should_grow_problem`. Per-refit records (step 7's instrument, built here): added, pruned (the T5 commit
+included), cause, retained, replaced, n_tr, held. The Ledger refuses SOLVED rows for the standing problem (r21 1.2,
+red 5d); STANDING_PROBLEMS' reader set widens to new_teaching plus those two writers (D1-R7 updated). The problem id
+stays `percept` (r21 1.1 left the id string to the opening commit; section 3 (c) settles it).
+
+**Step 10 (budget half), D-1 rule.** Grid mode / restart mode as in section 6 A (decided once, at the first pre-fit
+ask: hydrated buffer, a restored model, or any percept row in the ledger). Opening rows via `new_teaching` carry
+mode, `c_at_open` and `lapsed_unopened` (grid) or a `report_only` block {since_restart, c0_lower_bound} (restart).
+The post-fit ask refuses a batch that would cross the remaining allowance, whole (cause "budget"); spend is written
+for each admitted batch and a prune refunds nothing. RESTART_SPACING is `refit_holdout`'s cap read from the function.
+
+**Reds built** (tests/test_standing_problem_pause.py): red 1, red 2, red 3 with its mutant, the OD-9 planted and
+restored-engine reds, 5d, the records' planted red; D1-R2, red 5a, D1-R4 + D1-R5 (cumulative binding), the
+planted-allowance refusal, D1-R6, D1-R8 + D1-R9c, D1-R9 (one and three restarts) + D1-R9b, D1-R10 (static), and the
+live-brain guard.
+
+**Owed, not built:** r21 step 9's flip-rate report and the red-3 pass over the existence block 18000-18016 (runs,
+Luan's machine); step 7's starvation existence check, so the starvation-detector positive control and negative twin
+(r21 4) are not built; OD-9 (d) (the floors tick as a blob member, r21 step 7, required before T2); step 11; the
+budget-binding search of r21 8.4.
