@@ -2763,7 +2763,8 @@ def _conversation_generalization_selfcheck():
 
 
 def declare_ports(manifest):
-    """FCC E5 registrant: the readout's three IN ports (features_in, reward_in, grown_drive_in)."""
+    """FCC E5 registrant: the readout's IN ports (features_in, reward_in, grown_drive_in, and
+    GAP5 V2's teach_in)."""
     from snn_data_lake.engine.wiring_manifest import Port
     from snn_data_lake.readout import _IXN_INTENTS
     from snn_data_lake.reservoir.recurrent_pool import N as _pool_units
@@ -2840,6 +2841,24 @@ def declare_ports(manifest):
         ),
     )
     manifest.declare_edge("grown_code", "return_out", "interaction_learning", "grown_drive_in")
+    # GAP5 V2 (decided 2026-12-05, reviewers C + D): the TEACHING branch of interact (a label
+    # feedback deposits +1 on the taught neuron, -1 on a wrong answer) is its own producer and
+    # its own port, apart from reward_in. arbitrate: one taught label per turn (key dtype).
+    manifest.declare_port(
+        "interaction_learning",
+        Port(
+            name="teach_in",
+            region="cortex",
+            shape=(1,),
+            dtype="key",
+            unit="response_label",
+            encoding="EVENT",
+            kind="IN",
+            declaring_module="interaction_learning",
+            join_policy="arbitrate",
+        ),
+    )
+    manifest.declare_edge("brain", "teach_out", "interaction_learning", "teach_in")
 
 
 def main():

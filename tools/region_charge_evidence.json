@@ -46,6 +46,21 @@
     },
     {
       "edge": [
+        "brain",
+        "teach_out",
+        "interaction_learning",
+        "teach_in"
+      ],
+      "diverged": true,
+      "measured": {
+        "reads": 48,
+        "n_frames": 48,
+        "response": 0.666667
+      },
+      "provenance": "replay_twice (GAP5): the brain's taught-label KEY stream (three planted text classes) into the learner's interact teaching branch (+1 taught neuron, -1 wrong answer) vs every turn pinned to one valid label (c0); second-half accuracy against the true labels, live - pinned; the dead-stream control (every frame = the pin) held; port_charge_probe's self-check re-measures and requires `measured` to reproduce"
+    },
+    {
+      "edge": [
         "dopamine_nuclei",
         "da_out",
         "interaction_learning",

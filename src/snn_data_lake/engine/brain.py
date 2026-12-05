@@ -7484,6 +7484,25 @@ def declare_ports(manifest):
             delivery_policy="all-or-none",
         ),
     )
+    # GAP5 V2 (decided 2026-12-05, reviewers C + D): the TEACHING deposit is its own producer.
+    # The brain teaches the readout learner a response LABEL (learn_part_d_episode on the posed
+    # path, the chat teach on the chat path); interact's teaching branch deposits +1 on the
+    # taught neuron and -1 on a wrong answer -- not the dopamine factor reward_in carries. The
+    # label is a key (wiring_manifest.KEY_DTYPE). The CONSUMER declares the edge.
+    manifest.declare_port(
+        "brain",
+        Port(
+            name="teach_out",
+            region="cortex",
+            shape=(1,),
+            dtype="key",
+            unit="response_label",
+            encoding="EVENT",
+            kind="OUT",
+            declaring_module="brain",
+            delivery_policy="all-or-none",
+        ),
+    )
     # FCC E5 (connection 3, transport): the carried encoder block the drawing transports
     # into the pool ("WEIGHTS TRANSPORTED BY THE BRAIN"; installed by the pool's
     # replace_encoder, whose swap is wholesale). Shape DERIVED from the pool's pinned birth

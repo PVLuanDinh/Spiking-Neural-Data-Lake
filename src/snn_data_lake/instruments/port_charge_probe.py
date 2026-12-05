@@ -257,6 +257,8 @@ ENGINE_EDGES = {
     "reservoir": ("recurrent_pool", "activity_out", "interaction_learning", "features_in"),
     "readout": ("dopamine_nuclei", "da_out", "interaction_learning", "reward_in"),
     "return": ("grown_code", "return_out", "interaction_learning", "grown_drive_in"),
+    # GAP5 V2 (decided): the teaching deposit's own key port
+    "teach": ("brain", "teach_out", "interaction_learning", "teach_in"),
 }
 
 #: one fixture seed for every engine harness (fixture RNG only; never a registered seed block)
@@ -627,6 +629,52 @@ def _return_response(frames, live, pinned):
     return (live.count(_RETURN_FAVOURED) - pinned.count(_RETURN_FAVOURED)) / len(live)
 
 
+# -- teach: brain.teach_out (a KEY, the taught label) -> interact's teaching deposit -----------
+_TEACH_LABELS = ("c0", "c1", "c2")
+
+
+def _teach_schedule(n_ticks=48):
+    """Turns of three taught text classes (g5's planted classes + fillers), with true labels."""
+    import random
+
+    from snn_data_lake.instruments.g5_readout_cells import PD_CLASS_TEXTS, PD_FILLERS
+
+    rng = random.Random(_ENGINE_SEED)
+    return [
+        (f"{PD_CLASS_TEXTS[t % 3]} {rng.choice(PD_FILLERS)}", _TEACH_LABELS[t % 3])
+        for t in range(n_ticks)
+    ]
+
+
+def _teach_frames():
+    """The brain's taught-label stream, one label per turn (the KEY payload)."""
+    return [(t, "brain", label) for t, (_text, label) in enumerate(_teach_schedule(), start=1)]
+
+
+def _consume_teach(consumer):
+    """interact's TEACHING branch on each delivered label; returns the pre-update answers."""
+    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner, text_features
+
+    texts = [text for text, _label in _teach_schedule()]
+    learner = SpikingInteractionLearner(list(_TEACH_LABELS), n_in=32, seed=_ENGINE_SEED)
+    joined, lost = consumer.poll_joined()
+    assert not lost, f"charge measurement lost {lost} frames -- ring overrun, never smooth this"
+    return [
+        learner.interact(text_features(texts[i], 32), lab) for i, (_t, lab) in enumerate(joined)
+    ]
+
+
+def _teach_response(frames, live, pinned):
+    """Second-half accuracy against the TRUE labels, live minus pinned to one valid label."""
+    truth = [label for _text, label in _teach_schedule()]
+    half = len(truth) // 2
+
+    def acc(out):
+        return sum(g == y for g, y in zip(out[half:], truth[half:])) / (len(truth) - half)
+
+    return acc(live) - acc(pinned)
+
+
 _ENGINE_HARNESS = {
     # name: (frames(), pin() -> f4 vector or key, consume(consumer), response(frames, live, pinned))
     "posed problem": (_posed_frames, lambda: _POSED_PIN, _consume_posed, _posed_response),
@@ -640,6 +688,7 @@ _ENGINE_HARNESS = {
     ),
     "readout": (_readout_frames, lambda: _f4([_tonic_rate()]), _consume_readout, _readout_response),
     "return": (_return_frames, lambda: _f4([0.0] * 9), _consume_return, _return_response),
+    "teach": (_teach_frames, lambda: _TEACH_LABELS[0], _consume_teach, _teach_response),
 }
 
 
@@ -669,6 +718,9 @@ def measure_engine_charge(name, dead=False):
 
 
 _ENGINE_PROVENANCE = {
+    "teach": "the brain's taught-label KEY stream (three planted text classes) into the learner's "
+    "interact teaching branch (+1 taught neuron, -1 wrong answer) vs every turn pinned to one "
+    "valid label (c0); second-half accuracy against the true labels, live - pinned",
     "posed problem": "a posed-id KEY stream (real taught_problems ids, as growth_loop poses them) "
     "into the real GrowthStop's problem verdict over fixed observed states vs every tick pinned to "
     "another valid id (c1d, solved); share of verdicts matching the posed problem's own state, "
