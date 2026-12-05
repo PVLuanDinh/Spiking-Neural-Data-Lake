@@ -450,6 +450,53 @@ def test_a_structure_change_between_save_and_restore_keeps_the_actor_and_counts_
             PosedActor.restore(wider, brain._g9_birth_records(), brain._reservoir_of)
 
 
+def test_a_restored_carrier_continues_like_its_uninterrupted_twin(monkeypatch):
+    """Fold D on b27f2764: the carrier holds no running pool state, so after save + restore the
+    next event must leave the fork (percept count included) and the learner where the
+    uninterrupted actor's are. Red before the count was zeroed at the event reset."""
+    from snn_data_lake.readout.posed_problem import PosedActor
+
+    seen = []
+    effect = PosedActor._effect
+
+    def spy(self, value, *, event_id):
+        seen.append(copy.deepcopy(value))
+        return effect(self, value, event_id=event_id)
+
+    monkeypatch.setattr(PosedActor, "_effect", spy)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        teach = next(v for v in seen if v["op"] == "teach")
+        born = brain._g9_birth_records()
+        twin = PosedActor.restore(actor.state_dict(), born, brain._reservoir_of)
+        twin._effect(teach, event_id="900-1")  # mid-run: no reset op between the events
+        cut = PosedActor.restore(twin.state_dict(), born, brain._reservoir_of)
+        answers = [a._effect(teach, event_id="900-2") for a in (twin, cut)]
+        assert answers[0] == answers[1]
+        assert cut.reader.drive._pool.fingerprint() == twin.reader.drive._pool.fingerprint()
+        assert cut.reader.learner._snapshot() == twin.reader.learner._snapshot()
+
+
+def test_a_posed_fork_refuses_a_pool_whose_state_is_not_structure_alone():
+    """Folds D + C on b27f2764: any other form or window makes the percept count behavioural, and
+    a lesion changes params with no journal row; each is refused by name at the fork."""
+    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+    from snn_data_lake.readout.posed_problem import PosedRefused, reservoir_fork
+    from snn_data_lake.reservoir.recurrent_pool import make_pool
+
+    assert reservoir_fork(make_pool("lsm", PD_POOL_CONFIG, 1, "carried", window=0)).count == 0
+    lesioned = make_pool("lsm", PD_POOL_CONFIG, 1, "carried", window=0)
+    lesioned.lesion_record = {"params": 0, "changed": []}
+    for bad in (
+        make_pool("lsm", PD_POOL_CONFIG, 1, "reset", window=0),
+        make_pool("lsm", PD_POOL_CONFIG, 1, "carried", window=3),
+        lesioned,
+    ):
+        with pytest.raises(PosedRefused, match="G9_POSED_POOL_FORM"):
+            reservoir_fork(bad)
+
+
 def test_named_width_refusal_leaves_writer_untouched():
     from snn_data_lake.readout.posed_problem import PosedRefused
 

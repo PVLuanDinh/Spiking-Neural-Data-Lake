@@ -38,6 +38,13 @@ def reservoir_fork(reservoir):
     never driven, so a posed read neither shifts the brain's ongoing state nor reaches the lake.
     The percept count is zeroed too (reset_carriers keeps it): a fork's continuation depends on
     the pool's structure alone, never on how many live ticks preceded the episode."""
+    # A posed carrier saves the structure only, so the fork's continuation must depend on nothing
+    # else: window 0 and form "carried" make the percept count inert (no adaptation phase, no
+    # boundary crossing), and a lesion (front_end's boundary act) would shift params unjournaled.
+    _need(
+        reservoir.window == 0 and reservoir.form == "carried" and reservoir.lesion_record is None,
+        "G9_POSED_POOL_FORM: a posed fork is a window-0 carried pool with no lesion",
+    )
     fork = copy.deepcopy(reservoir)
     fork.reset_carriers()
     fork.count = 0
@@ -666,6 +673,11 @@ class PosedActor:
         self.validate_effect(value)
         pool = self.reader.drive._pool
         pool.reset_carriers()  # actual G5 episode reset, return continuation is explicitly separate.
+        # reset_carriers keeps the percept count; zeroed so the fork's whole state after an event
+        # is a function of structure + this event (a restored carrier continues like its twin).
+        # Holds only while one event carries its whole episode: split an episode across events
+        # and the carriers reset here would have to be saved instead.
+        pool.count = 0
         tau = self.reader.learner.tau
         afferents = (
             {}
