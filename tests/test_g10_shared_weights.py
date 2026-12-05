@@ -902,3 +902,35 @@ def test_held_margins_are_read_without_changing_the_learner():
     assert len(margins) == len(pg.items(pid)) and sw.learner_digest(learner) == before
     right = sw.right(learner, pid)
     assert [m > 0 for m in margins] == right  # a positive margin is a right answer (no ties here)
+
+
+# ---- the certificate sees the protection (criteria r1, PR 28 929c173) --------------------------
+
+
+def test_a_protected_row_holds_the_held_and_always_idle_lines_on_the_fork():
+    row = sw.protected_row(7, 0, 1)
+    assert row["position"] == 1 and row["learner_unchanged"] in (True, None)
+    if row["kind"] is not None:
+        assert row["unprotected_kind"] in sw.KINDS
+        assert row["held_lines"] + row["free_lines"] == 52 and row["held_lines"] > 0
+        assert row["verdict"] in ("SEPARABLE", "NOT SEPARABLE", "NO SEPARATOR FOUND")
+
+
+def test_the_protected_reading_follows_the_criteria():
+    def r(seed, pos, verdict, unprotected="SEPARABLE", same=True):
+        return {"seed": seed, "position": pos, "verdict": verdict, "kind": "x",
+                "unprotected_kind": unprotected, "learner_unchanged": same}  # fmt: skip
+
+    screen = [
+        {"seed": s, "position": p, "kind": "SEPARABLE"} for s in (7, 8900) for p in range(1, 13)
+    ]
+    sep = [r(s, p, "SEPARABLE") for s in (7, 8900) for p in range(1, 13)]
+    assert sw.protected_reading(sep, screen)["label"] == "SEPARABLE UNDER PROTECTION"
+    proof = [r(s, p, "NOT SEPARABLE") for s in (7, 8900) for p in range(1, 13)]
+    assert sw.protected_reading(proof, screen)["label"] == "NOT SEPARABLE UNDER PROTECTION"
+    nsf = proof[:20] + [r(8900, p, "NO SEPARATOR FOUND") for p in range(9, 13)]
+    assert sw.protected_reading(nsf, screen)["label"] == "NOT RESOLVED"
+    bad = sep[:-1] + [r(8900, 12, "SEPARABLE", unprotected="UNRESOLVED")]
+    assert sw.protected_reading(bad, screen)["label"] == "REFUSED"
+    moved = sep[:-1] + [r(8900, 12, "SEPARABLE", same=False)]
+    assert sw.protected_reading(moved, screen)["label"] == "REFUSED"

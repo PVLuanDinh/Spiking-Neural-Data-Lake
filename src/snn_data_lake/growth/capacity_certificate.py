@@ -187,14 +187,128 @@ def _psp_rows(learner, texts):
     ]
 
 
+def effective_held(learner):
+    """THE one read of protection (G10 protected-certificate criteria r1, A+B 2026-12-05): None when
+    neither field is set, else per label neuron the frozenset of input lines held at their current weight --
+    every line of a neuron `_g9_neuron_mask` holds (False), together with every line `_g9_line_mask` holds
+    (False) on every neuron. `_g9_line_mask` is harness-set only; dated P2 row: fold the neuron mask into the
+    line field later, leaving one field."""
+    neuron_mask = learner._g9_neuron_mask
+    line_mask = getattr(learner, "_g9_line_mask", None)
+    if neuron_mask is None and line_mask is None:
+        return None
+    n_lab, n_in = len(learner.neurons), learner.n_in
+    if line_mask is not None and (
+        type(line_mask) is not list
+        or len(line_mask) != n_in
+        or any(type(b) is not bool for b in line_mask)
+    ):
+        raise ValueError(f"_g9_line_mask must be a list of {n_in} bools")
+    lines = (
+        frozenset(i for i, free in enumerate(line_mask) if not free) if line_mask else frozenset()
+    )
+    every = frozenset(range(n_in))
+    return [
+        every if neuron_mask is not None and not neuron_mask[k] else lines for k in range(n_lab)
+    ]
+
+
+def _protected_rows(learner, texts, labels, held):
+    """The Kesler rows over the FREE weights, with the held lines' drive (current weights) as the bias:
+    row . w_free + margin <= b  for every item and competing label."""
+    phis = np.array(_psp_rows(learner, texts))
+    n_lab, d = len(learner.responses), phis.shape[1]
+    ys = [learner.responses.index(lab) for lab in labels]
+    w0 = np.array([list(n.w) for n in learner.neurons])
+    fixed = np.zeros((n_lab, d), dtype=bool)
+    for k in range(n_lab):
+        fixed[k, sorted(held[k])] = True
+    free_idx = [(k, i) for k in range(n_lab) for i in range(d) if not fixed[k, i]]
+    col = {ki: j for j, ki in enumerate(free_idx)}
+    offset = phis @ np.where(fixed, w0, 0.0).T  # held lines' drive per item and label
+    rows, b = [], []
+    for x, (phi, y) in enumerate(zip(phis, ys, strict=True)):
+        for c in range(n_lab):
+            if c == y:
+                continue
+            row = np.zeros(len(free_idx))
+            for i in range(d):
+                if (c, i) in col:
+                    row[col[c, i]] += phi[i]
+                if (y, i) in col:
+                    row[col[y, i]] -= phi[i]
+            rows.append(row)
+            b.append(offset[x, y] - offset[x, c])  # (v_c - v_y) < 0 on the free part plus the bias
+    return np.array(rows), np.array(b), free_idx, w0, offset
+
+
+def _protected_witness(learner, texts, labels, held):
+    """A setting with held lines at current weights that reads every item right through the real reader,
+    or None: margin maximised in [0, READER margin_cap], accepted only above READER margin_floor x scale."""
+    from scipy.optimize import linprog
+
+    a, b, free_idx, w0, offset = _protected_rows(learner, texts, labels, held)
+    nv = len(free_idx)
+    a_ub = np.hstack([a, np.ones((len(a), 1))]) if len(a) else np.zeros((0, nv + 1))
+    cost = np.zeros(nv + 1)
+    cost[-1] = -1.0
+    res = linprog(
+        cost,
+        A_ub=a_ub,
+        b_ub=b,
+        bounds=[(None, None)] * nv + [(0.0, READER["margin_cap"])],
+        method=READER["method"],
+    )
+    if res.status != 0:
+        return None
+    scale = float(max(np.abs(offset).max() if offset.size else 0.0, 1e-300))
+    if res.x[-1] < READER["margin_floor"] * scale:
+        return None
+    w = w0.copy()
+    for j, (k, i) in enumerate(free_idx):
+        w[k, i] = res.x[j]
+    probe = _detached_copy(learner)
+    for li, neuron in enumerate(probe.neurons):
+        neuron.w = [float(v) for v in w[li]]
+    reads = [probe.route_text(t) for t in texts]
+    if reads != list(labels):
+        return None
+    return Separator([list(map(float, r)) for r in w], reads)
+
+
+def protected_proof(learner, texts, labels, held, tol=1e-9):
+    """True when a Farkas certificate shows NO setting with held lines at current weights reads every item
+    right: lambda >= 0, sum 1, A^T lambda = 0 on the free weights, lambda . b <= 0 (Motzkin's alternative to
+    A w < b). Checked in floats against `tol` x the system's scale (not exact rationals; disclosed)."""
+    from scipy.optimize import linprog
+
+    a, b, _, _, _ = _protected_rows(learner, texts, labels, held)
+    m = len(b)
+    if m == 0:
+        return False
+    a_eq = np.vstack([a.T, np.ones((1, m))]) if a.shape[1] else np.ones((1, m))
+    b_eq = np.concatenate([np.zeros(a.shape[1]), [1.0]])
+    res = linprog(b, A_eq=a_eq, b_eq=b_eq, bounds=(0, None), method=READER["method"])
+    if res.status != 0:
+        return False
+    lam = res.x
+    scale = float(max(np.abs(a).max() if a.size else 0.0, np.abs(b).max(), 1e-300))
+    residual = float(np.abs(a.T @ lam).max()) if a.shape[1] else 0.0
+    return residual <= tol * scale and float(lam @ b) <= tol * scale
+
+
 def separating_witness(learner, texts, labels, margin=1.0):
     """A weight setting that reads every item right through the REAL float `route_text` (G2's witness
     pattern), or None. Found by the Kesler LP on the PSP code; accepted only on the real reader's reads.
     The caller's learner is never modified (a deep copy carries the weights). The copy leaves the
     learner's `event_sink` OUT (dated 2026-12-05): on a real Brain it is a bound Brain method holding a
-    lock, which cannot be copied, and a probe must never journal through the brain's sink."""
+    lock, which cannot be copied, and a probe must never journal through the brain's sink.
+    With protection set (`effective_held`), held lines stay at the learner's current weights."""
     from scipy.optimize import linprog
 
+    held = effective_held(learner)
+    if held is not None:
+        return _protected_witness(learner, texts, labels, held)
     phis = np.array(_psp_rows(learner, texts))
     n_lab, d = len(learner.responses), phis.shape[1]
     ys = [learner.responses.index(lab) for lab in labels]
@@ -326,9 +440,18 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught):
     ).reshape(n_items, len(ctx_units))
     units_sorted = sorted(ctx_units, key=lambda u: u.unit_id)
     w0 = np.array([list(nr.w) for nr in learner.neurons])
-    held_neuron = learner._g9_neuron_mask
+    held_lines = effective_held(learner)
+    full = frozenset(range(n_in))
+    held_neuron = None if held_lines is None else [h != full for h in held_lines]
+
+    def elig(k):  # a held line's eligibility entries are zeroed: its weight cannot move
+        e = _eligibility_rows(learner, k, tcodes)
+        if held_lines is not None and held_lines[k] and held_lines[k] != full:
+            e[:, sorted(held_lines[k])] = 0.0
+        return e
+
     # features of the c-variables: K_k[x, n] = E_k[n] . psp[x]
-    kern = [psp @ _eligibility_rows(learner, k, tcodes).T for k in range(n_lab)]
+    kern = [psp @ elig(k).T for k in range(n_lab)]
     nc, no = len(tcodes), len(units_sorted)
     nvar = n_lab * nc + n_lab * no + 1  # c_k (per item), out_u,k, margin
 
@@ -405,7 +528,7 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught):
         log["why"] = "margin below the pinned floor"
         return None, log
     c = res.x[: n_lab * nc].reshape(n_lab, nc)
-    w = np.array([w0[k] + c[k] @ _eligibility_rows(learner, k, tcodes) for k in range(n_lab)])
+    w = np.array([w0[k] + c[k] @ elig(k) for k in range(n_lab)])
     out = np.array([[res.x[oi(u, k)] for k in range(n_lab)] for u in range(no)]).reshape(no, n_lab)
     probe = _detached_copy(learner)
     for li, neuron in enumerate(probe.neurons):
@@ -486,9 +609,15 @@ def diagnose(learner, texts, labels, history_texts=None, units=(), afferents=Non
             return Diagnosis("SEPARABLE", 0, separator=sep, log=log)
         return Diagnosis("UNRESOLVED", 0, log=log)
     sep = separating_witness(learner, texts, labels)
+    held = effective_held(learner)
+    if held is None:
+        if sep is not None:
+            return Diagnosis("SEPARABLE", 0, separator=sep)
+        return Diagnosis("UNRESOLVED", 0)
     if sep is not None:
-        return Diagnosis("SEPARABLE", 0, separator=sep)
-    return Diagnosis("UNRESOLVED", 0)
+        return Diagnosis("SEPARABLE", 0, separator=sep, log={"protected": True})
+    proof = protected_proof(learner, texts, labels, held)
+    return Diagnosis("UNRESOLVED", 0, log={"protected": True, "proof": proof})
 
 
 def main():

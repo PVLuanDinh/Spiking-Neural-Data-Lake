@@ -39,6 +39,14 @@ from snn_data_lake.readout.interaction_learning import text_features
 # distinct-from: instruments/g10_generator_dev.py -- the generator's dev read over the conveyor's roles at
 #   three rates; this walks TRAIN problems only, at one rate, under learner switches. Site read 2026-12-05.
 
+GRADIENT_CLAIM = {
+    "learner_digest": (
+        "NOT_A_RULE",
+        "a sha256 of the testbed learner's weights and line sets (key-sorted JSON); reads state, changes "
+        "no weight",
+    ),
+}
+
 CELLS = (
     "a",
     "nofill",
@@ -1339,6 +1347,87 @@ def screen_reading(rows):
     )
 
 
+def protected_row(seed, world, i):
+    """The screen's sitting rebuilt; on the fork at the budget, the certificate is asked twice: without
+    protection (must equal the screen's verdict) and with `_g9_line_mask` holding the held lines and every
+    line idle on all of the problem's teach texts (what `put_back` restores), on a second fork."""
+    from snn_data_lake.growth import capacity_certificate
+
+    pid = stream_ids("B", world)[i]
+    problem = pg.problem(pid)
+    items = problem.items(seed, "teach")
+    fresh = _fresh_sit(seed, "combined", pid, "same", 0)["cost"]
+    budget = screen_budget(fresh, len(items))
+    seen = {"taught": 0}
+
+    def before(learner, j, _pid, _solved):
+        if j != i:
+            return {}
+        seen["learner"], learn = learner, learner.learn_turn
+
+        def counting(utterance, firewall_intent, feedback=None):
+            out = learn(utterance, firewall_intent, feedback=feedback)
+            seen["taught"] += 1
+            if seen["taught"] == budget:
+                seen["forks"] = (_bare_fork(learner), _bare_fork(learner))
+            return out
+
+        learner.learn_turn = counting
+        return {}
+
+    rows, summary = carried_rows(seed, world, "B", "combined", n=i + 1, before_sit=before)
+    base = {"seed": seed, "world": world, "position": i, "id": pid, "fresh_cost": fresh}
+    if "crashed" in summary:
+        return dict(base, crashed=summary["crashed"])
+    learner, row = seen["learner"], rows[i]
+    out = dict(base, budget=budget, cost=row["cost"], solved=row["solved"], kind=None,
+               unprotected_kind=None, verdict=None, learner_unchanged=None)  # fmt: skip
+    if row["cost"] <= budget:
+        return out
+    texts = [pg.text(it) for it in items]
+    labels = [problem.label(seed, it) for it in items]
+    plain, fork = seen["forks"]
+    words = {k for t in texts for k, x in enumerate(text_features(t, fork.n_in)) if x != 0}
+    held = set(fork._fixture_held) | (set(range(fork.n_in)) - words)
+    fork._g9_line_mask = [k not in held for k in range(fork.n_in)]
+    before_digest = learner_digest(learner)
+    unprotected = capacity_certificate.diagnose(plain, texts, labels)
+    d = capacity_certificate.diagnose(fork, texts, labels)
+    if d.kind == "SEPARABLE":
+        verdict = "SEPARABLE"
+    elif d.log.get("proof"):
+        verdict = "NOT SEPARABLE"
+    else:
+        verdict = "NO SEPARATOR FOUND"
+    out.update(kind=d.kind, unprotected_kind=unprotected.kind, verdict=verdict,
+               held_lines=len(held), free_lines=fork.n_in - len(held),
+               learner_unchanged=learner_digest(learner) == before_digest)  # fmt: skip
+    return out
+
+
+def protected_reading(rows, screen):
+    """Criteria r1's reading: checks first (unprotected verdict = the screen's; digests), then the shares."""
+    was = {(r["seed"], r["position"]): r["kind"] for r in screen}
+    asked = [r for r in rows if r["kind"] is not None]
+    bad = [
+        (r["seed"], r["position"]) for r in asked
+        if r["unprotected_kind"] != was.get((r["seed"], r["position"])) or not r["learner_unchanged"]
+    ]  # fmt: skip
+    counts = {v: sum(r["verdict"] == v for r in asked) for v in
+              ("SEPARABLE", "NOT SEPARABLE", "NO SEPARATOR FOUND")}  # fmt: skip
+    out = {"asked": len(asked), "counts": counts}
+    if bad:
+        return dict(out, label="REFUSED", why=f"check failed at {bad}")
+    if counts["SEPARABLE"] >= 21:
+        label = "SEPARABLE UNDER PROTECTION"
+    elif counts["NOT SEPARABLE"] >= 21:
+        label = "NOT SEPARABLE UNDER PROTECTION"
+    else:
+        label = "NOT RESOLVED"
+    proofs = [(r["seed"], r["position"]) for r in asked if r["verdict"] == "NOT SEPARABLE"]
+    return dict(out, label=label, positions_with_proof=proofs)
+
+
 def held_margins(learner, held):
     """Per item of each (pid, form) in `held`, learning off: the drive of its answer minus the largest other
     drive (frozen code plus any grown units), read through the learner's class encoder so the instrument's
@@ -1453,6 +1542,14 @@ def main(argv):
         command == "margins5"
     ):  # OUT SEED WORLD: held-item margins before each sitting (report only)
         _append(args[0], margin_walk(int(args[1]), int(args[2])))
+    elif (
+        command == "protect5"
+    ):  # OUT SEED WORLD: the screen's 12 sittings with the certificate protected
+        _append(args[0], [protected_row(int(args[1]), int(args[2]), i) for i in SCREEN_AT])
+    elif command == "readprotect5":  # ROWS SCREEN_ROWS
+        print(
+            json.dumps(protected_reading(_load(args[0]), _load(args[1])), indent=1, sort_keys=True)
+        )
     elif command == "readlook5":  # ROWS
         print(json.dumps(extra_units_reading(_load(args[0])), indent=1, sort_keys=True))
     elif command == "read":
