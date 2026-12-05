@@ -133,3 +133,12 @@ reads the block from the lake by sha256 in a fresh process. New: **R-SWAP-LIVE-H
 the live home is refused), **R-SWAP-CADENCE** (a second swap in one sleep is refused), **R-SWAP-ROLLBACK** (a rolled-back
 sleep leaves neither the swap row nor a dangling block reference applied), and **R-WIDEN-JOINED** (a widening on a pool
 with a joined row is refused).
+
+### r2.6 Retention after a swap is read after a bounded refit (reviewer C)
+
+Readouts trained on the old encoder will usually fail a retention check right after a swap, so a check read at once
+would mean no swap can ever commit. Rule: inside the same sleep transaction, the readouts that read the reservoir are
+refit on the new encoder within a bounded budget (the same refit budget one sleep gives a readout after a join, at the
+registered schedule, teach-split data only, never validation or test). Retention is then read once. If it still fails,
+the swap and its block reference roll back with the sleep (R-SWAP-ROLLBACK). The refit budget is fixed before any swap
+runs and is never extended from the result; a swap that needs more refit than one sleep allows does not commit.
