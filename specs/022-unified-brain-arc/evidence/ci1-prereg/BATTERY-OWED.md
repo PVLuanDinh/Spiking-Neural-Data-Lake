@@ -37,3 +37,8 @@ ruff check, p4c/p6/dependency/red_reachability asserts), ci1_preseed --run (expe
   test_recurrent_pool green locally; pool self-check green. OWED: full gate battery; dormancy (journal_swap has no live
   caller until the D3/join-caller brain build); merge with PR 31's pool_tag rebuild (swap rows carry "pool"; filter by
   tag there); R-SWAP-ROLLBACK and R-WIDEN-JOINED wait on the sleep-transaction and widening builds.
+- Swap conditions C/D (3ba465ec, note r2.8 8412432c; same on draft PR 41 db3c3221 onto PR 38): replay gated on
+  `sleep_mask_commit` (uncommitted swap rolls back), `KernelLsmPool.n0` at birth, per-(pool, sleep_id) cadence,
+  in-memory ledger refused by name. Reds: real live-home guard, restarted brain (two processes, mutant goes red),
+  deepcopy fork, uncommitted rollback. Swap + feed + restart tests green locally. OWED: full battery; PR 41 is the form
+  that lands (PR 14's swap code is the pre-pool-tag copy and retires once PR 41 is on the composed head).
