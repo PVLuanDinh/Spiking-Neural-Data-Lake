@@ -209,6 +209,17 @@ On fixture seed 9950 the (a) and L rows were identical in every read; on a pair 
 that is expected (record section 30), it is the reason a tie between them says nothing, and an adopted
 (a) says nothing yet about reuse.
 
+**(g) Dated line, 2026-12-05 (A+B, relay 18:08Z; pre-data, no block seed has been read): the trial
+fork and the fixture switches.** Every held cell now runs its trials on a copy of the learner (one-grower
+record section 34): the commit's held read is taken on the trial, the committed learner is not written
+before a commit, and nothing is restored. The cells' rules, reads and lines are unchanged. The own-lines
+switch and cell T's reader are a subclass put on the one learner object of that (seed, cell), never on
+the base class, so no other learner in the process is switched and the trial copy carries the switch;
+the switch is still turned on only after the held problem is solved. C1 names its held problem with no
+texts (its units are meant to cross), so the grower's silent backstop does not run in C1 and runs in
+every other held cell. The driver's report-only count of held items wrong at each epoch end reads the
+trial's state.
+
 ## 9. Open points
 
 None from r1 remain open. Waiting on: both reviewers' confirmation of this r2 text, the board's block, and

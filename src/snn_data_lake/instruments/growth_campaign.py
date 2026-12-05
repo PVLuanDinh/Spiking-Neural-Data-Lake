@@ -22,8 +22,10 @@ targeted arm's epochs (V6). Reviewers A and B owe their confirmation before a re
 C16, C9-C11, the literal-loop pair and the T1 / Astra / feed runners.
 """
 
+import copy
 import hashlib
 import itertools
+import json
 import os
 import random
 import subprocess
@@ -33,7 +35,7 @@ from unittest import mock
 
 from snn_data_lake.growth import capacity_certificate
 from snn_data_lake.growth.column_batch import K_PRIMARY
-from snn_data_lake.growth.grower import Grower, unit_batch
+from snn_data_lake.growth.grower import Grower, Held, unit_batch
 from snn_data_lake.growth.grown_code import GrownUnit, _drive, admit_rows
 from snn_data_lake.growth.growth_loop import (
     A_MAX,
@@ -348,6 +350,107 @@ def _stable_run(reads, stable=tp.STABLE):
     return False
 
 
+#: the learner attributes its checkpoint codec leaves out and its snapshot cache does not carry. A CLOSED
+#: list (B, 2026-12-05 18:08Z): a trial may not change one, on either side of the fork, and a learner
+#: with an attribute that is neither in the codec, in the cache, a sink, nor here is refused at the pose
+FORK_FIXED = ("unit_roles", "_effect_depth", "_hydrated", "_hydration_count", "_hydration_refusals")
+_FORK_CACHE = ("_replay", "_replay_ids", "_authority")  # carried by `_snapshot`'s cache member
+
+
+class TrialFork:
+    """The trial fork of one taught learner on the ARM PATH (one-grower record sections 32 and 34):
+    `committed` is the learner every caller holds; `open` makes `trial`, a detached whole copy checked
+    equal under the learner's own codec; teaching and admission write the trial only; `commit` puts the
+    trial's state into the committed learner through the codec (`_restore_snapshot`), `discard` drops
+    it. What a trial may write is exactly what the codec and its cache carry; `fault` names any other
+    write, on either side. The random stream is in the codec: a commit carries the trial's stream
+    position into the committed learner, a discard leaves the committed one where it was.
+    NO PORT OR BRAIN USE on this whole-copy form (dated 2026-12-05; the scale row is owed first), and
+    no caller may depend on the copy being whole."""
+
+    def __init__(self, learner):
+        self.committed, self.trial = learner, None
+        self._made = self._digest = self._fixed = None
+
+    @staticmethod
+    def digest(learner):
+        return hashlib.sha256(json.dumps(learner._snapshot(), sort_keys=True).encode()).hexdigest()
+
+    @staticmethod
+    def _fixed_of(learner):
+        return {name: copy.deepcopy(getattr(learner, name)) for name in FORK_FIXED}
+
+    def probe(self):
+        """A fresh copy, or ValueError naming why this learner cannot be forked. Run at the pose,
+        before any row, and again at every open."""
+        from snn_data_lake.readout.interaction_learning import _state_attrs
+
+        learner = self.committed
+        wired = [n for n in capacity_certificate._SINKS if getattr(learner, n, None) is not None]
+        if wired:
+            raise ValueError(f"the learner has sinks {wired}: a trial on a copy would bypass them")
+        known = {*_state_attrs(learner), *FORK_FIXED, *_FORK_CACHE, *capacity_certificate._SINKS}
+        extra = sorted(set(vars(learner)) - known)
+        if extra:
+            raise ValueError(
+                f"attributes {extra} are in neither the codec nor the fork's closed list"
+            )
+        made = capacity_certificate._detached_copy(learner)
+        if self.digest(made) != self.digest(learner) or self._fixed_of(made) != self._fixed_of(
+            learner
+        ):
+            raise ValueError("the copy is not equal to the learner under its own codec")
+        if type(made) is not type(learner) or set(vars(made)) != set(vars(learner)):
+            raise ValueError("the copy is not the learner's class with the learner's attributes")
+        return made
+
+    def open(self):
+        """Idempotent: one trial from the first admit or attempt after a commit until the next."""
+        if self.trial is None:
+            self.trial = self.probe()
+            self._digest, self._fixed = self.digest(self.committed), self._fixed_of(self.committed)
+        return self.trial
+
+    def fault(self):
+        """None, or (side, why): a write outside what a trial may write. Read BEFORE the commit row
+        and before any write to the committed learner (B: a difference is a refused commit with
+        nothing changed, never a partial fault)."""
+        if self.trial is None:
+            return None
+        committed, trial = self.committed, self.trial
+        if self.digest(committed) != self._digest:
+            return "committed", "the committed learner's coded state changed during the trial"
+        if self._fixed_of(committed) != self._fixed or set(vars(committed)) != set(vars(trial)):
+            return (
+                "committed",
+                "the committed learner's uncoded attributes changed during the trial",
+            )
+        if self._fixed_of(trial) != self._fixed:
+            changed = [n for n in FORK_FIXED if getattr(trial, n) != self._fixed[n]]
+            return "trial", f"the trial changed uncoded attributes {changed}"
+        if any(getattr(trial, n, None) is not None for n in capacity_certificate._SINKS):
+            return "trial", "the trial gained a sink"
+        return None
+
+    def commit(self):
+        """The trial's coded state goes into the committed learner IN PLACE (every caller keeps its
+        object). Not atomic: a fault partway is the grower's VOID. Before any port or Brain use: an
+        atomic commit and a written crash rule (dated line, section 34)."""
+        self.committed._restore_snapshot(self.trial._snapshot())
+        if self.digest(self.committed) != self.digest(self.trial):
+            raise RuntimeError(
+                "the committed learner does not equal the trial after the commit pass"
+            )
+        self.trial = None
+
+    def discard(self):
+        self.trial = None
+
+    @property
+    def current(self):
+        return self.committed if self.trial is None else self.trial
+
+
 class ArmLearner:
     """GrowthLoop's adapter (diagnose / segment / admit / attempt) over one taught learner, reading grown units
     through the learner's own port: the segment lives in `learner._g9_context`, so `_argmax_label` adds
@@ -365,6 +468,7 @@ class ArmLearner:
         self.learner, self.problem, self.seed = learner, problem, seed
         self.t_post_g, self.hold_outputs = float(t_post_g), bool(hold_outputs)
         self.reader = tp.Reader(learner)
+        self.fork = TrialFork(learner)
         (epoch,) = problem.teach_epochs(seed, 1)
         self.texts = tuple(self.reader.text(episode) for episode in epoch)
         self.labels = tuple(episode[-1].label for episode in epoch)
@@ -458,18 +562,37 @@ class ArmLearner:
         """The once-only judgement after a validation solve (2.8), learning OFF."""
         return tp.solved(self.problem, self.seed, "future", self.future_reads())
 
-    def snapshot(self):
-        """The learner's WHOLE learned state (frozen code, stack, grown port), sinks left out: what the
-        grower's binding retention read restores on a loss."""
-        return capacity_certificate._detached_copy(self.learner)
+    # ---- the trial fork, as the grower drives it (record section 34) ----
+    def _point(self, learner):
+        self.learner = self.reader.unit = learner
 
-    def restore(self, state):
-        """Put a `snapshot` back IN PLACE (the reader and every caller keep this learner object); the
-        learner's own sinks stay. The snapshot is copied, so it can be restored again."""
-        fresh = vars(capacity_certificate._detached_copy(state))
-        for name, value in fresh.items():
-            if name not in capacity_certificate._SINKS:
-                setattr(self.learner, name, value)
+    def trial_probe(self):
+        self.fork.probe()
+
+    def trial_open(self):
+        self._point(self.fork.open())
+
+    def trial_fault(self):
+        return self.fork.fault()
+
+    def trial_commit(self):
+        try:
+            self.fork.commit()
+        finally:
+            self._point(self.fork.committed)
+
+    def trial_discard(self):
+        self.fork.discard()
+        self._point(self.fork.committed)
+
+    def crosses(self, unit, text):
+        """THE crossing test of the admission assertion: does `unit` fire on `text` under this
+        learner's reader. `silent_source` and the grower's backstop both call this one."""
+        from snn_data_lake.growth.grown_code import latency
+
+        learner = self.fork.committed
+        ranks = tuple(learner.encode(text_features(text, learner.n_in)))
+        return latency(unit, ranks, learner.tau) is not None
 
     def commit_report(self):
         """REPORT ONLY, for the grower's commit row (one-grower record section 24): this arm's taught
@@ -491,12 +614,13 @@ class ArmLearner:
             "margin": round(min(margins), 6),
         }
 
-    def held_read(self):
-        """Item by item, learning OFF: which of this arm's taught items the learner's CURRENT code
-        (frozen + whatever the port holds) reads right. The `held=` read a later arm on the same learner
-        hands the grower."""
+    def held_read(self, state=None):
+        """Item by item, learning OFF: which of this arm's taught items `state` (default: this arm's
+        learner, the committed one outside a trial of its own) reads right. The grower hands the
+        fork's current state, so a commit is judged on the trial."""
+        learner = self.learner if state is None else state
         return tuple(
-            self.learner.route_text(text) == label
+            learner.route_text(text) == label
             for text, label in zip(self.texts, self.labels, strict=True)
         )
 
@@ -639,11 +763,14 @@ def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False, masked=(
 SILENT_DRAWS = 4
 
 
-def held_reads(held_arms):
-    """`pose_arm(held=)` for the arms of the problems already solved on this learner. The grower's
-    retention read and `silent_source`'s texts are built from this ONE list, so the assertion covers
-    every item of every held problem by construction (A+B 2026-12-05 17:38Z)."""
-    return {arm.problem.id: arm.held_read for arm in held_arms}
+def held_reads(held_arms, *, silent=True):
+    """`pose_arm(held=)` for the arms of the problems already solved on this learner: each one's
+    item-by-item read and its texts. The grower's retention read, its backstop and `silent_source`'s
+    texts are built from this ONE list, so the assertion covers every item of every held problem by
+    construction (A+B 2026-12-05 17:38Z). `silent=False` hands the reads with NO texts: the
+    retention read still binds and no unit is checked for silence (cell C1, the plan's route
+    control, whose units are meant to cross)."""
+    return {arm.problem.id: Held(arm.held_read, arm.texts if silent else ()) for arm in held_arms}
 
 
 def silent_source(source, arm, held_arms, *, draws=SILENT_DRAWS):
@@ -658,10 +785,7 @@ def silent_source(source, arm, held_arms, *, draws=SILENT_DRAWS):
     source(count) -> (units, evaluations, report); the report (on the spend row) gives draws used and,
     BY SIGN, candidates drawn and refused, and on a miss `exhausted` and `short` = the slot(s) that ran
     short, so a source limit is not read as the candidate rule failing."""
-    from snn_data_lake.growth.grown_code import latency
-
-    learner = arm.learner
-    codes = [code for _, code in _held_codes(arm, held_arms)]
+    texts = [text for held in held_arms for text in held.texts]
 
     def wrapped(count):
         kept, drawn, evals, used = {1: [], -1: []}, {1: 0, -1: 0}, 0, 0
@@ -670,11 +794,11 @@ def silent_source(source, arm, held_arms, *, draws=SILENT_DRAWS):
             units, cost = out if isinstance(out, tuple) else (out, 0)
             if not units:
                 break  # the inner source itself ran dry
-            used, evals = used + 1, evals + cost + len(units) * len(codes)
+            used, evals = used + 1, evals + cost + len(units) * len(texts)
             for unit in units:
                 sign = -1 if unit.sign < 0 else 1
                 drawn[sign] += 1
-                if all(latency(unit, ranks, learner.tau) is None for ranks in codes):
+                if not any(arm.crosses(unit, text) for text in texts):
                     kept[sign].append(unit)
         report = {
             "draws": used,
@@ -801,8 +925,8 @@ def run_arm(
 #: the retention plan's loop cells that hold solved problems: candidate rule -> how its source is built
 HELD_CELLS = ("C1", "F", "a", "b", "L")
 #: the cells that are only themselves with the paired own-lines readout switch ON. The switch is
-#: fixture-side (it patches one learner object and sets this attribute on it); nothing in the incumbent
-#: learner changes. The runner refuses those cells without it and C1 with it (B, 2026-12-05 17:50Z).
+#: fixture-side: a subclass put on ONE learner object, with this attribute on the subclass, so the
+#: fork's copy carries it and the base class never does; nothing in the incumbent learner changes. The runner refuses those cells without it and C1 with it (B, 2026-12-05 17:50Z).
 OWN_LINES_CELLS = ("F", "a", "b", "L")
 OWN_LINES_ATTR = "fixture_own_lines"
 
@@ -822,7 +946,7 @@ def run_held_arm(
     items lost at the end, and what the cell masked."""
     if cell not in HELD_CELLS:
         raise ValueError(f"unknown held cell {cell!r}: {HELD_CELLS}")
-    if not held_arms or any(held.learner is not arm.learner for held in held_arms):
+    if not held_arms or any(held.fork.committed is not arm.fork.committed for held in held_arms):
         raise ValueError("a held cell needs held arms on the SAME learner as the grown arm")
     if arm.hold_outputs:
         raise ValueError("a held cell grows the TARGETED arm (outputs not held)")
@@ -855,7 +979,7 @@ def run_held_arm(
         admission=admission,
         n_codes=problem.n_teach_codes(arm.seed),
         resolve_problem=lambda pid: pid == problem.id,
-        held=held_reads(held_arms),
+        held=held_reads(held_arms, silent=cell != "C1"),
         report=arm.commit_report,
         **loop,
     )
