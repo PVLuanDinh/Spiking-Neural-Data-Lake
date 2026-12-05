@@ -1497,3 +1497,35 @@ before any G9 seed".
 - **C9.** The silencing reads are EXTRA future reads after the judged one: learning off, nothing taught,
   feeding nothing back into any arm, score or selection. No matched control reads UNCONTROLLED, never PASS.
 - **C11** is not built (gated by G2's open items).
+
+## DATED PRE-DATA ADDENDUM 2026-12-05 (g): unhelpful admitted units and the reading of a null (reviewer B; no G3 seed read)
+
+- **Observation (not G3 data).** G4 Part D's dilution sweep (PR 36 at d306a471; bare learner, plasticity stack
+  off, fixture/dev seeds, the two C16 witness units plus D random decoys read through the same port): solved
+  of 8 seeds was 8 at D = 0, 6 at D = 8, 5 at D = 26 and 0 at D = 52. With the present learner, units that do
+  not help can block a solve that the helpful units alone would give.
+- **Rule, fixed before any confirmatory G3 seed.** A G3 NULL (an arm that does not solve, or a contrast that
+  is not met because an arm fails) in an arm that ADMITTED units reads **INCONCLUSIVE AS TO CAUSE**: it cannot
+  separate "the source proposed no useful unit" from "useful units were admitted and diluted by unhelpful
+  ones". It gets no disposition (no deletion, no "growth does not help") on that reading alone. This stands
+  beside addendum (f)'s rule for the unreadable LEARNING_RULE_DEFICIT; either one is enough to withhold a
+  disposition.
+- **What it does not touch.** A MET result is read as registered. An arm that admitted NOTHING is not covered
+  by this line. The registered score, penalties and statistics are unchanged; this line governs only what a
+  null may be said to show.
+- **Owed before a grown-arm null can be given a cause:** a reading that tells the two cases apart (for
+  example C9's per-unit silencing on the failed arm, or an arm that silences units or prunes them BEFORE
+  adoption; removing a unit after adoption is not an option, it conflicts with the growth ledger and
+  never-forget), registered by its own dated amendment before the data.
+- **r2 folds (reviewers A and B, 2026-12-05 10:10Z; (g) CONFIRMED with these).**
+  - *Not a permanent shield (B).* An INCONCLUSIVE reading is NOT MET and counts toward nothing, "engine done"
+    included. The separating reading is an OWED ROW, due 2026-12-31 (the date the arc's other renewed
+    deadlines carry; this thread's pick). After a FIRST grown-arm null read INCONCLUSIVE under this line, no
+    further confirmatory grown-arm seed is spent until that reading is registered.
+  - *Dilution can also make a MET (A).* A comparison arm that admitted more units can fail by dilution. Every
+    contrast therefore reports each arm's admitted-unit count beside it, and where the losing arm admitted
+    more units than the winner the result's sentence says so. Disclosure only; no statistic changes.
+  - *Wording of such a MET (B).* A MET against a comparator that admitted units and failed is worded "better
+    than that arm", never "those units do not help".
+- **Incumbent unchanged.** A selective readout (design note in preparation by the G4 thread) would enter G3
+  only as a NAMED CHALLENGER by its own dated amendment, never as a change to the incumbent learner.
