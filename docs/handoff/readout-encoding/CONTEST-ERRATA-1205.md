@@ -158,3 +158,11 @@ which is written here only when the board passes the claimed line. Writing that 
 hash. No block seed runs before C and D confirm this pin.
 
 LADDER-RUNNER-PIN: 037ea98ec611349285059d39d50d5b7600e1322e978d52729efb61b258e680e8
+
+**Ladder block claimed (2026-12-05 22:59Z):** SEEDS.md line 103 = 49143-49386 (244 seeds, contiguous; E.S1 on all
+244, R report-only on the first 24, 49143-49166), PENDING-REVIEW; board of 103 lines, sha256
+ce8a1c100741da22e0c1422792c0a856c3bc55ea6bcb9d72eb3c4c055809b022. Read command after every seed has finished or crashed:
+`python -m snn_data_lake.instruments.readout_contest ladderread OUTDIR`. No seed runs before C and D confirm the
+LADDER-RUNNER-PIN build.
+
+LADDER-SEEDS: 49143-49386
