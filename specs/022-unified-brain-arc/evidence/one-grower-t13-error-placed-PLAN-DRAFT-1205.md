@@ -192,3 +192,56 @@ credited for the reader's gain. Nothing is adopted today.
   a null at this scale, and the units axis re-test is where a wide-input effect would show.
 - An anchored draw could overfit the fitted rows. Guard: the held-out accuracy bound in MET.
 - Dev choices could leak into the claim. Guard: disjoint dev and confirmatory seeds, a dated freeze line.
+
+## Amendment A, 2026-12-05 ~19:55Z, PRE-DATA (written before any dev seed; for reviewers A and B)
+
+No dev, confirmatory or reserve seed has run. What was run: the benchmark's mechanics on the exposed red
+fixture seed 9950 (one seed, nothing read from it as a result). That smoke showed three things the
+frozen text got wrong or left open. Each line below changes the frozen text and needs the reviewers'
+read BEFORE the dev block runs.
+
+A1. The endpoint (replaces "a solve is the fit's own stop: train RMSE below eps_tol", sections 3 and 5).
+    FOUND: with the engine's eps_tol (0.28, a one-hot RMSE) the fit ends at 3 to 4 units in EVERY arm on
+    this fixture, at held-out accuracy 0.5 to 0.64: with seven classes that RMSE is reached almost at
+    once, so "units at the fit's stop" cannot separate any two arms. Changed to: the benchmark runs the
+    fit with the train-RMSE stop OFF (eps_tol 0; every other default unchanged: derived cap, patience 48,
+    one unit per block, T 15), and a run's score is the FEWEST units, in admission order, whose readout
+    (the fit's own ridge solve over the fit rows) reaches the held-out accuracy bar on fresh test rows.
+    CENSORED = no prefix of the shipped units reaches the bar; scored cap plus one block, as frozen.
+    Disclosed: the engine's own stop is therefore not what is measured; a MET says nothing about where
+    the live engine stops growing. (Side finding for the engine, logged, not acted on: at eps_tol 0.28 a
+    many-class percept problem can stop growing at near-chance accuracy.)
+A2. The accuracy bar (section 3: "fixed from R and O only"), made a rule: the highest of 0.99, 0.95, 0.90
+    that R reaches on at least 7 of the 8 dev seeds. No such bar: the fixture candidate does not qualify.
+A3. The fixture's free values (section 3), made a list tried in a fixed order, from R and O only:
+    (K, fine) = (6, 0.10), (6, 0.05), (6, 0.20), (4, 0.10), (4, 0.05), (4, 0.20), (8, 0.10), (8, 0.05).
+    A candidate qualifies iff a bar exists (A2) and O beats R (the paired test of section 5, 8 seeds) at
+    EVERY one of the three `a` values (O is an anchored arm, so it needs an `a` before `a` is chosen from
+    E; requiring all three removes the circle). The FIRST qualifying candidate is the fixture. None
+    qualifies: stop, nothing further is run, back to the reviewers. Fixed, not tried: rows per fit 1000
+    (the engine's buffer cap), width 64 (the arm learner's default dim, read from code), cluster noise
+    0.05 per dimension, a sub-cluster's noise of norm about fine / 3, 2K sub-clusters (all in cluster 0
+    when planted, two per cluster in the twin).
+A4. The anchor's size (section 2 point 3). As frozen, `unit(x_anchor - mean)` has norm 1 while `u / Lam`
+    is uniform in [-1, 1]^d with RMS norm sqrt(d / 3) (4.6 at width 64), so `a` would not be a mixing
+    weight: at a = 0.75 the anchor would still be the smaller term. Changed to:
+    `W = Lam * (a * sqrt(d / 3) * unit(x_anchor - mean) + (1 - a) * u / Lam)`. Same in every anchored arm.
+A5. `a` (section 2 point 5), made exact: the value with the lowest mean score of E on the chosen fixture
+    at the chosen bar; a tie goes to the smaller value.
+A6. Sizing SD (section 6): S, G and S-cell are run on the dev block at the chosen `a` for this only; the
+    SD used is the LARGEST of the paired SDs of (R - E), (S - E), (G - E), times 1.353.
+A7. The E accumulator, made exact: credits are summed over blocks; the parent is the cell with the
+    largest sum among the cells that hold at least one row at this block (ties to the unclaimed bin, then
+    the lowest unit index); the unclaimed bin (rows no unit answers) is a cell.
+A8. Red dropped, said plainly: "O beats R on a tiny planted case" is not a unit test (it is an empirical
+    claim; on the one smoke seed O was not ahead). It is replaced by A3's qualification on the dev block
+    and by a red that the oracle's anchors lie only in the planted cell.
+A9. The confirmatory launch also runs R and E on the unplanted twin (the reachable red of section 5).
+
+As built for this amendment (nothing on a live path; default growth path identical, checked by the 14
+cloud fingerprint values before and after): `candidate_lifecycle.draw_and_score(..., move=None)`,
+`NGSNN.fit(..., anchor=None)` + `stop_`, and in `instruments/growth_campaign.py` the fixture, `T13Anchor`,
+`t13_run`, `t13_score`, `t13_beats`, `t13_reading`, `t13_size`, `preflight_t13`, the three seed blocks
+and `T13_VALUES = None` (confirmatory seeds refused until the values line). Driver for the dev block:
+`t13_dev_block_1205.py` (same folder; logs every run of every value tried). Tests:
+tests/test_t13_error_placed.py (12).

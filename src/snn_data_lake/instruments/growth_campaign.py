@@ -91,6 +91,18 @@ RETENTION_BOARD_CLAIM = {
     "time": "2026-12-05T17:43Z",
     "sha256": "f4d8cd34c127f222fe8d5977a586ceebba94a1ece65d46f94aa5aa6be8da6535",
 }
+# Dated widening 2026-12-05 (one-grower-t13-error-placed-PLAN-DRAFT-1205.md, r2 frozen 19:30Z,
+# reviewers A and B): the T13 benchmark's blocks. The dev block sizes and fixes values only and is
+# never a reading; the confirmatory block and its reserve are a family (exact block, written go).
+T13_DEV_SEEDS = tuple(range(9752, 9760))
+T13_SEEDS = tuple(range(9720, 9744))
+T13_RESERVE_SEEDS = tuple(range(9744, 9752))
+T13_BOARD_CLAIM = {
+    "file": "memory/archive/sndl-board-live/SEEDS.md",
+    "lines": (91, 92, 93),  # dev, confirmatory, reserve
+    "time": "2026-12-05T19:28Z",
+    "sha256": "7b542021eedd127b10e6a12df584e4cd978e183e4153be8b30f6ec1121ec52a2",
+}
 RED_SEEDS = tuple(range(9900, 10000))  # constructed reds and fixtures
 FAMILIES = (
     CONFIRMATORY_SEEDS,
@@ -101,9 +113,11 @@ FAMILIES = (
     T1_RESERVE_SEEDS,
     RETENTION_SEEDS,
     RETENTION_RESERVE_SEEDS,
+    T13_SEEDS,
+    T13_RESERVE_SEEDS,
 )
 BLOCK = (9000, 10000)
-REGISTERED = frozenset(DEV_SEEDS).union(*FAMILIES, RED_SEEDS)
+REGISTERED = frozenset(DEV_SEEDS).union(*FAMILIES, RED_SEEDS, T13_DEV_SEEDS)
 
 #: the lead's written go for a confirmatory read; None until entered by a dated amendment, never by hand here
 GO = None
@@ -1481,6 +1495,346 @@ def c16_campaign(out_path, *, problems=tuple(C16_PROBLEMS), seeds=C16_SEEDS):
             fh.write(json.dumps(rows[-1], sort_keys=True) + "\n")
             fh.flush()
     return c16_verdict(rows)
+
+
+# ---- one-grower T13: an error-directed candidate draw (fit-level benchmark) ---------------------
+# Plan: specs/022-unified-brain-arc/evidence/one-grower-t13-error-placed-PLAN-DRAFT-1205.md (r2
+# FROZEN 2026-12-05 19:30Z + amendment A). An instrument: the grower and the engine never call the
+# anchored draw; nothing here reads or writes a home. It does NOT discharge "placement's first
+# consumer": no map position is read.
+T13_ARMS = ("R", "E", "S", "G", "S-cell", "O")
+T13_A_VALUES = (0.25, 0.5, 0.75)
+T13_ROWS = 1000  # the engine's buffer_cap default: rows per fit
+T13_SPREAD = 0.05  # cluster noise (sd per dim); a sub-cluster's noise has norm about fine / 3
+#: fixture candidates (K, fine) in the order the dev block tries them (amendment A)
+T13_CANDIDATES = (
+    (6, 0.10),
+    (6, 0.05),
+    (6, 0.20),
+    (4, 0.10),
+    (4, 0.05),
+    (4, 0.20),
+    (8, 0.10),
+    (8, 0.05),
+)
+#: amendment A: the fit's train-RMSE stop is OFF in the benchmark (the engine's 0.28 ends every arm at
+#: 3 to 4 units on this fixture, smoke on red seed 9950); growth ends on the fit's own patience or cap
+T13_EPS = 0.0
+T13_BARS = (0.99, 0.95, 0.90)  # held-out accuracy bars the dev block chooses from, highest first
+#: the dated VALUES LINE of the plan's section 6; None until the dev block is read and A+B confirm
+T13_VALUES = None
+
+
+def t13_width():
+    """The live percept width as the brain builds it: the arm learner's default dim."""
+    from snn_data_lake.growth.growing_learner import N
+
+    return int(N)
+
+
+def _t13_gen(*key):
+    import zlib
+
+    import torch
+
+    return torch.Generator(device="cpu").manual_seed(zlib.crc32(":".join(map(str, key)).encode()))
+
+
+def t13_fixture(seed, *, width, k, fine, planted=True, rows=T13_ROWS):
+    """(X, y, X_test, y_test, in_planted): K well-separated clusters in [0, 1]^width. Planted: K - 1
+    clusters carry their own label and cluster 0 holds 2K sub-clusters at distance `fine` from its
+    centre, alternating two labels, so the remaining residual sits in that one cell. Twin
+    (planted=False): the same 2K sub-clusters, two per cluster, each cluster with its own two
+    labels. `in_planted(X)` marks the rows nearest cluster 0's centre (the oracle's cell)."""
+    import torch
+
+    g = _t13_gen("t13-fixture", seed, width, k, fine, planted)
+    centers = torch.rand(k, width, generator=g) * 0.6 + 0.2
+    dirs = torch.randn(2 * k, width, generator=g)
+    dirs = dirs / dirs.norm(dim=1, keepdim=True)
+
+    def draw(n):
+        cluster = torch.arange(n) % k
+        sub = torch.randint(0, 2 * k, (n,), generator=g)
+        noise = torch.randn(n, width, generator=g)
+        x = centers[cluster] + noise * T13_SPREAD
+        if planted:
+            fine_rows = cluster == 0
+            label = torch.where(fine_rows, k - 1 + sub % 2, cluster - 1)
+            which = sub
+        else:
+            fine_rows = torch.ones(n, dtype=torch.bool)
+            half = sub % 2
+            label, which = 2 * cluster + half, 2 * cluster + half
+        x = torch.where(
+            fine_rows[:, None],
+            centers[cluster] + fine * dirs[which] + noise * (fine / 3 / width**0.5),
+            x,
+        )
+        order = torch.randperm(n, generator=g)
+        return x.clamp(0.0, 1.0)[order], label[order].long()
+
+    X, y = draw(rows)
+    Xt, yt = draw(rows // 2)
+
+    def in_planted(rows_x):
+        return torch.cdist(rows_x.cpu(), centers).argmin(dim=1) == 0
+
+    return X, y, Xt, yt, in_planted
+
+
+class T13Anchor:
+    """One arm's anchor chooser for one fit (the `anchor` keyword of NGSNN.fit). Cells are
+    input-space cells: the rows one unit wins, plus one bin for rows no unit answers. Anchor
+    sampling has its own string-keyed stream; the model's generator is never touched here."""
+
+    def __init__(self, arm, seed, a, in_planted, norm):
+        if arm not in T13_ARMS or arm == "R":
+            raise ValueError(f"no anchored arm {arm!r}")
+        self.arm, self.seed, self.a, self.in_planted, self.norm = (
+            arm,
+            seed,
+            float(a),
+            in_planted,
+            norm,
+        )
+        self.block = 0
+        self.acc = {}  # E: accumulated residual energy per cell (unit index, or -1 = unclaimed)
+        self.parents = []  # per block: the cell the anchors came from (None for G and O)
+        self.credited = []  # per block: (energy credited, energy total)
+
+    def _cells(self, Ssel):
+        import torch
+
+        if Ssel.shape[1] == 0:
+            return torch.full((Ssel.shape[0],), -1, dtype=torch.long)
+        cells = Ssel.argmax(dim=1).cpu()
+        cells[(Ssel.abs().sum(dim=1) == 0).cpu()] = -1
+        return cells
+
+    def __call__(self, Xsel, Esel, Ssel):
+        import torch
+
+        gen = _t13_gen("t13-anchor", self.arm, self.seed, self.block)
+        self.block += 1
+        energy = (Esel * Esel).sum(dim=1).cpu()
+        every = torch.arange(Xsel.shape[0])
+        rows, weights, parent = every, energy, None
+        if self.arm in ("E", "S", "S-cell"):
+            cells = self._cells(Ssel)
+            present = sorted(set(cells.tolist()))
+            if self.arm == "E":
+                for c in present:
+                    self.acc[c] = self.acc.get(c, 0.0) + float(energy[cells == c].sum())
+                self.credited.append(
+                    (sum(float(energy[cells == c].sum()) for c in present), float(energy.sum()))
+                )
+                parent = max(present, key=lambda c: (self.acc[c], -c))
+            else:
+                parent = present[int(torch.randint(0, len(present), (1,), generator=gen))]
+            rows = every[cells == parent]
+            weights = torch.ones(len(rows)) if self.arm == "S" else energy[rows]
+        elif self.arm == "O":
+            inside = self.in_planted(Xsel)
+            if bool(inside.any()):
+                rows, weights = every[inside], energy[inside]
+        self.parents.append(parent)
+        if not float(weights.sum()) > 0:
+            weights = torch.ones(len(rows))
+        mean = Xsel.mean(dim=0)
+
+        def move(Wp, lam):
+            pick = rows[torch.multinomial(weights, Wp.shape[0], replacement=True, generator=gen)]
+            toward = Xsel[pick.to(Xsel.device)] - mean
+            size = toward.norm(dim=1, keepdim=True)
+            unit = torch.where(size > 0, toward / size.clamp_min(1e-12), torch.zeros_like(toward))
+            return self.a * lam * self.norm * unit + (1.0 - self.a) * Wp
+
+        return move
+
+
+def t13_run(seed, arm, *, k, fine, a=None, planted=True, width=None):
+    """One fit of one arm on one seed: the engine's own fit defaults (l_max derived, T 15, one unit
+    per block, patience) with the train-RMSE stop off (T13_EPS), the same model seed in every arm,
+    so the uniform draw `u` is the same. `reach[bar]` = the fewest units, in admission order, whose
+    readout (the fit's own ridge solve over the fit rows) reaches that held-out accuracy; None if
+    no prefix of the shipped units does."""
+    import zlib
+
+    import torch
+
+    from snn_data_lake.growth.ng_snn import NGSNN
+
+    if arm not in T13_ARMS:
+        raise ValueError(f"no T13 arm {arm!r}")
+    preflight_t13([seed])
+    width = t13_width() if width is None else int(width)
+    X, y, Xt, yt, in_planted = t13_fixture(seed, width=width, k=k, fine=fine, planted=planted)
+    model = NGSNN(
+        l_max=None, eps_tol=T13_EPS, T=15, device="cpu", seed=zlib.crc32(f"t13:{seed}".encode())
+    )
+    chooser = None
+    if arm != "R":
+        if a not in T13_A_VALUES:
+            raise ValueError(f"a must be one of {T13_A_VALUES}, got {a!r}")
+        chooser = T13Anchor(arm, seed, a, in_planted, (width / 3.0) ** 0.5)
+    model.fit(X, y, anchor=chooser)
+    S, St = model._rates(X, model.W, model.b), model._rates(Xt, model.W, model.b)
+    Y = torch.zeros(len(y), int(y.max()) + 1)
+    Y[torch.arange(len(y)), y] = 1.0
+    reach, curve = dict.fromkeys(T13_BARS), []
+    for n_units in range(1, S.shape[1] + 1):
+        beta = model._solve_beta(S[:, :n_units], Y)
+        curve.append(float(((St[:, :n_units] @ beta).argmax(dim=1) == yt).float().mean()))
+        for bar in T13_BARS:
+            if reach[bar] is None and curve[-1] >= bar:
+                reach[bar] = n_units
+    row = {
+        "seed": seed,
+        "arm": arm,
+        "a": a,
+        "k": k,
+        "fine": fine,
+        "planted": planted,
+        "width": width,
+        "units": int(model.W.shape[0]),
+        "stop": model.stop_,
+        "accuracy": curve[-1] if curve else 0.0,
+        "reach": {str(bar): reach[bar] for bar in T13_BARS},
+        "candidates": int(model.candidates_drawn),
+        "cap": T13_ROWS - max(8, int(0.2 * T13_ROWS)),
+    }
+    if arm == "E":
+        row["parent_unclaimed"] = sum(p == -1 for p in chooser.parents)
+        row["blocks"] = chooser.block
+    return row
+
+
+def t13_score(row, bar):
+    """A solve = some prefix of the shipped units reaches held-out accuracy `bar`; its score is that
+    unit count. Any other end is CENSORED and scored worse than any solve: the cap plus one block."""
+    units = row["reach"][str(bar)]
+    return {
+        **row,
+        "bar": bar,
+        "solved": units is not None,
+        "score": row["cap"] + 1 if units is None else units,
+    }
+
+
+def preflight_t13(seeds, *, go=None):
+    """Dev and red seeds run freely; the confirmatory block and its reserve go through `preflight`
+    (exact block, written go) and are refused until the VALUES LINE is entered (T13_VALUES)."""
+    seeds = tuple(seeds)
+    allowed = set(T13_DEV_SEEDS) | set(RED_SEEDS)
+    if all(s in allowed for s in seeds):
+        return
+    if not all(s in T13_SEEDS or s in T13_RESERVE_SEEDS for s in seeds):
+        raise PermissionError(f"T13 runs only on its registered blocks: {seeds}")
+    if T13_VALUES is None:
+        raise PermissionError("T13 confirmatory seeds are refused before the dated values line")
+    preflight(seeds, go=go)
+
+
+def t13_beats(better, worse):
+    """THE test of the plan's section 5: scores paired by seed, d = worse - better; True iff the
+    one-sided 95% lower bound of mean d is above 0. Returns the numbers beside the verdict, with
+    the exact one-sided sign test (ties dropped)."""
+    import math
+
+    from snn_data_lake.instruments.pool_selection import t_quantile
+
+    seeds = sorted(better)
+    if seeds != sorted(worse) or len(seeds) < 2:
+        raise ValueError("a paired test needs the same seeds in both arms (a seed is missing)")
+    d = [worse[s] - better[s] for s in seeds]
+    n = len(d)
+    mean = sum(d) / n
+    sd = math.sqrt(sum((x - mean) ** 2 for x in d) / (n - 1))
+    lower = mean - t_quantile(0.95, n - 1) * sd / math.sqrt(n)
+    wins, losses = sum(x > 0 for x in d), sum(x < 0 for x in d)
+    m = wins + losses
+    sign_p = sum(math.comb(m, j) for j in range(wins, m + 1)) / 2**m if m else 1.0
+    return {
+        "n": n,
+        "mean": mean,
+        "sd": sd,
+        "lower": lower,
+        "beats": lower > 0,
+        "sign_p": sign_p,
+        "wins": wins,
+        "losses": losses,
+    }
+
+
+def t13_reading(rows, seeds):
+    """The plan's section 5 over scored rows of one block (planted fixture). Refuses a block with a
+    seed or an arm missing. The unplanted twin is read by calling this on its own rows: the red is
+    that `E beats R` reads False there."""
+    score = {arm: {} for arm in T13_ARMS}
+    acc = {arm: {} for arm in T13_ARMS}
+    for r in rows:
+        score[r["arm"]][r["seed"]], acc[r["arm"]][r["seed"]] = r["score"], r["accuracy"]
+    for arm in T13_ARMS:
+        if sorted(score[arm]) != sorted(seeds):
+            raise ValueError(f"arm {arm}: the block is not complete ({sorted(score[arm])})")
+    censored = {arm: sum(not r["solved"] for r in rows if r["arm"] == arm) for arm in T13_ARMS}
+    tests = {
+        f"{x}>{y}": t13_beats(score[x], score[y])
+        for x, y in (
+            ("O", "R"),
+            ("E", "R"),
+            ("E", "S"),
+            ("E", "G"),
+            ("G", "R"),
+            ("G", "S"),
+            ("R", "E"),
+        )
+    }
+    # accuracy: E not below R by more than 0.02 = the lower bound of acc(E) - acc(R) above -0.02
+    acc_gap = t13_beats({s: -acc["E"][s] for s in seeds}, {s: -acc["R"][s] for s in seeds})
+    acc_ok, harm_acc = (
+        acc_gap["lower"] > -0.02,
+        acc_gap["mean"] + (acc_gap["mean"] - acc_gap["lower"]) < -0.02,
+    )
+    out = {"tests": tests, "censored": censored, "accuracy_E_minus_R": acc_gap}
+    if not tests["O>R"]["beats"]:
+        out["reading"] = "REFUSED: the oracle does not beat random (the fixture is blind)"
+    elif 4 * censored["R"] > len(seeds):
+        out["reading"] = "UNREAD: R is censored on more than a quarter of the seeds"
+    elif tests["R>E"]["beats"] or harm_acc:
+        out["reading"] = "HARM"
+    elif (
+        tests["E>R"]["beats"]
+        and tests["E>S"]["beats"]
+        and tests["E>G"]["beats"]
+        and acc_ok
+        and censored["E"] <= censored["R"]
+    ):
+        out["reading"] = "MET: the mechanism works where the error is confined by construction"
+    elif not tests["E>G"]["beats"] and tests["G>R"]["beats"] and tests["G>S"]["beats"]:
+        out["reading"] = "residual-weighted anchoring helps (G is the candidate; no accumulator)"
+    elif tests["E>R"]["beats"] and not tests["E>S"]["beats"]:
+        out["reading"] = "anchoring on data helps; error information not shown"
+    elif tests["E>R"]["beats"]:
+        out["reading"] = "NOT MET: E beats R but a bar of section 5 failed"
+    else:
+        out["reading"] = "NULL or INCONCLUSIVE: E does not beat R (decided by the mde, section 5)"
+    gain_o = tests["O>R"]["mean"]
+    out["E_share_of_O_gain"] = tests["E>R"]["mean"] / gain_o if gain_o else None
+    return out
+
+
+def t13_size(sd, effect, power=0.93, limit=200):
+    """Smallest n with (t_.95 + t_power)^2 * sd_up^2 / effect^2 <= n, sd_up = sd x 1.353 (the upper
+    80% bound of an SD from 8 seeds, reviewer B). None above `limit`."""
+    from snn_data_lake.instruments.pool_selection import t_quantile
+
+    up = sd * 1.353
+    for n in range(3, limit + 1):
+        if (t_quantile(0.95, n - 1) + t_quantile(power, n - 1)) ** 2 * up * up <= n * effect**2:
+            return n
+    return None
 
 
 def main():
