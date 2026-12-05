@@ -113,3 +113,14 @@ def test_the_recorded_c16_run_reads_pass_on_c1d_and_s0c1_and_refused_on_ii():
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
     assert len(rows) == 3 * len(gc.C16_SEEDS) * len(gc.C16_CELLS)
     assert gc.c16_verdict(rows) == {"c1d": "PASS", "i.S0C1": "PASS", "ii.xor": "REFUSED"}
+
+
+def test_the_recorded_reds_stay_unsolved_at_the_confirmatory_horizon():
+    path = Path(__file__).parent.parent / "specs/022-unified-brain-arc/evidence/g3-c16"
+    lines = (path / "rows-horizon.jsonl").read_text(encoding="utf-8").splitlines()
+    rows = [json.loads(line) for line in lines]
+    cells = {(r["problem"], r["seed"], r["cell"]) for r in rows}
+    want = {(p, s, c) for p in ("c1d", "i.S0C1") for s in gc.C16_SEEDS for c in gc.C16_REDS}
+    assert cells == want and len(rows) == len(want)
+    assert all(r["state"] == "UNSOLVED" and r["epochs"] == gc.C16_HORIZON == 9200 for r in rows)
+    assert all(r["diagnosis"] == "CAPACITY" for r in rows if r["cell"] != "NONE")

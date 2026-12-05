@@ -134,6 +134,12 @@ Reported in section 7; a disagreement is a finding, not a red (thresholds stay t
 synapses, no norm rule). Dated note appended to `g3-growth-loop.md`. On C1-d every decoy embedding was refused,
 so C1-d's specificity evidence is the INCAPABLE arm alone; there is no decoy comparator there.
 
-## 7. Fold results
+## 7. Fold results (run after section 6 was pushed at 4c576476)
 
-(appended after the horizon run)
+- **Fold 3, horizon.** All 48 red cells (MASKED, INCAPABLE, NONE x c1d, i.S0C1 x seeds 9900-9907) are UNSOLVED
+  after the full 9,200 epochs; every MASKED and INCAPABLE certificate reads CAPACITY. Data:
+  `evidence/g3-c16/rows-horizon.jsonl`. C16 stays PASS on c1d and i.S0C1 at the confirmatory horizon.
+- **Fold 4, embedding agreement.** Summed over the 8 seeds and both units: c1d validation 512/512, future
+  768/768; i.S0C1 validation 512/512, future 512/512. The embedded unit spikes exactly where the static
+  witness fires on every validation and future text.
+- **Fold 1 ruling (A+B, 09:36Z):** no loop change; see `g3-growth-loop.md` addendum 2026-12-05 (f).
