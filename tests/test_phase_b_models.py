@@ -489,7 +489,7 @@ def test_model_list_survives_reset_copy_and_fork():
 
 
 def _with_model(rec, model):
-    """A join row carrying `model`, its unit digest recomputed (PR 34's unit_crc covers the model)."""
+    """A join row carrying `model`, its unit digest recomputed (unit_crc covers the model)."""
     out = dict(rec, model=model)
     if "unit_crc" in out:
         out["unit_crc"] = rp.unit_crc(out["sign"], out.get("encoder_row"), model)
@@ -951,12 +951,79 @@ def test_a_join_keeps_todays_refusal_while_a_bundle_is_in_flight():
         pool.apply_join(pool.draw_join(1, 7, None), dry=True)
 
 
-def test_r_the_brains_reservoir_refuses_delays_23_until_v4():
+def test_r_the_brain_refuses_delays_23_while_its_writer_is_v3():
+    """After PR 38 met this branch the library builds and restores delay-2/3 pools (v4 carries
+    their rings), but the Brain still writes v3 (the v4 writer switch is Luan's), so a Brain with
+    delays 2-3 would silently never save: the Brain refuses it at construction."""
+    from snn_data_lake.engine.brain import Brain, make_reservoir
+
+    make_reservoir(3, neuron_models=AUT3)  # the library builds it now
+    with pytest.raises(ValueError, match="only with the v4 writer"):
+        Brain(seed=3, neuron_models=AUT3, persist=False)
+
+
+def _v4_live(k):
     from snn_data_lake.engine.brain import make_reservoir
 
-    with pytest.raises(ValueError, match="only with v4"):
-        make_reservoir(3, neuron_models=AUT3)
-    make_reservoir(3, neuron_models=AUT)  # delay 1 still builds
+    pool = make_reservoir(3, neuron_models=AUT3)
+    for x in rp.cycled_fixture(k):
+        pool.percept(x)
+    return pool
+
+
+@pytest.mark.parametrize("k", [1, 2, 3, 7])
+def test_r_v4_carry_restore_continue_byte_identical(k):
+    """Save mid-flight under v4, restore, continue: the restored pool and the uninterrupted twin
+    stay byte-identical (fingerprint and fired mask) over 30 more percepts, at several offsets."""
+    from snn_data_lake.engine.brain import (
+        RESERVOIR_SCHEMA_V4,
+        reservoir_carrier_v4,
+        restore_reservoir,
+    )
+
+    live = _v4_live(k)
+    assert live.in_flight() is not None
+    rec = reservoir_carrier_v4(live, 3, k, structure_watermark=0)
+    assert rec["schema"] == RESERVOIR_SCHEMA_V4 and rec["in_flight"] and rec["models"]
+    back, ticks = restore_reservoir(rec, 3, neuron_models=AUT3)
+    assert ticks == k and back.fingerprint() == live.fingerprint()
+    for x in rp.cycled_fixture(k + 30)[k:]:
+        assert np.array_equal(back.percept(x), live.percept(x))
+        assert back.fingerprint() == live.fingerprint()
+
+
+def test_r_v4_record_with_in_flight_removed_or_altered_refuses():
+    from snn_data_lake.engine.brain import reservoir_carrier_v4, restore_reservoir
+
+    rec = reservoir_carrier_v4(_v4_live(3), 3, 0, structure_watermark=0)
+    gone = {k: v for k, v in rec.items() if k != "in_flight"}
+    with pytest.raises(ValueError, match="without 'in_flight'"):
+        restore_reservoir(gone, 3, neuron_models=AUT3)
+    with pytest.raises(ValueError, match="in_flight .* differs"):
+        restore_reservoir(dict(rec, in_flight=rec["in_flight"][1:]), 3, neuron_models=AUT3)
+    with pytest.raises(ValueError, match="in_flight .* differs"):
+        restore_reservoir(dict(rec, in_flight=[]), 3, neuron_models=AUT3)
+
+
+def test_r_v3_carrier_still_refuses_in_flight_and_both_refuse_a_faulted_pool(monkeypatch):
+    from snn_data_lake.engine.brain import reservoir_carrier, reservoir_carrier_v4
+
+    live = _v4_live(2)
+    with pytest.raises(ValueError, match="v3 cannot carry"):
+        reservoir_carrier(live, 3, 0)
+    plain = _live()
+
+    def torn(p):
+        raise RuntimeError("torn")
+
+    for pool in (live, plain):
+        monkeypatch.setattr(pool._kt, "_deliver_and_rotate", torn)
+        with pytest.raises(RuntimeError):
+            pool.percept(rp.cycled_fixture(1)[0])
+    with pytest.raises(ValueError, match="faulted"):
+        reservoir_carrier_v4(live, 3, 0, structure_watermark=0)
+    with pytest.raises(ValueError, match="faulted"):
+        reservoir_carrier(plain, 3, 0)
 
 
 def test_a_tick_that_raises_latches_a_fault_the_fingerprint_refuses(monkeypatch):

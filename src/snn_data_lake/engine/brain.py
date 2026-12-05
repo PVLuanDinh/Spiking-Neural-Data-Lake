@@ -121,7 +121,7 @@ RESERVOIR_STATE = "reservoir_pool.json"
 #: names of the reservoir records `_flush_reservoir` keeps before overwriting a refused one
 RESERVOIR_REFUSED_PREFIX = f"{RESERVOIR_STATE.removesuffix('.json')}.refused."
 RESERVOIR_SCHEMA = (
-    "d14.reservoir.v3"  # v3: + `models` (D4 Phase B A22.4; ONE v3 with D3's watermark)
+    "d14.reservoir.v3"  # v3: + `models` alone (D4 Phase B A22.4); the watermark is v4 (PR 38)
 )
 RESERVOIR_SCHEMA_V2 = "d14.reservoir.v2"  # v2: the recording seed is offset (RESERVOIR_SEED_BASE)
 #: v3 (D4 Phase B, PR 33): v2 + `models` alone; the record this build WRITES.
@@ -166,11 +166,6 @@ def make_reservoir(seed, neuron_models=None):
         from snn_data_lake.growth.neuron_zoo import refuse_unchecked
 
         refuse_unchecked(neuron_models, "the brain's reservoir")
-    if neuron_models is not None and max(neuron_models.autapse_delays) > 1:
-        # a delay-2/3 bundle is in flight nearly every tick and v3 cannot carry it, so the reservoir
-        # would silently never save (reservoir_carrier refuses; _flush_reservoir swallows it) until
-        # the v4 carry (PR 38) lands here (reviewer C, condition 1)
-        raise ValueError("REFUSED: the brain's reservoir takes autapse delays 2-3 only with v4")
     pool = make_pool(
         "lsm", PD_POOL_CONFIG, reservoir_recording_seed(seed), "carried", window=0, **host
     )
@@ -203,10 +198,47 @@ def reservoir_carrier(pool, seed, ticks):
     continuation (count, boundary, last fired mask, the KernelTick runtime, the fingerprint)."""
     from snn_data_lake.gates.replay_gate import capture
 
+    _refuse_faulted(pool)
     if pool.in_flight() is not None:  # the v3 record has no in_flight member (v4 is PR 38's)
         raise ValueError("REFUSED: a delay ring holds an in-flight bundle; v3 cannot carry it")
     return {
         **_reservoir_binding(pool, seed),
+        "ticks": int(ticks),
+        "count": pool.count,
+        "boundary": pool.boundary,
+        "fired": pool._s.tolist(),
+        "kernel_hex": capture(pool._kt, {}).hex(),
+        "fingerprint": pool.fingerprint(),
+    }
+
+
+def _refuse_faulted(pool):
+    """A tick that raised part way latched `faulted` on the kernel: its state is torn, so no
+    carrier is written from it (the latch surfaces here by name, before any capture)."""
+    if getattr(pool._kt, "faulted", False):
+        raise ValueError("REFUSED: the reservoir's kernel is faulted (a tick raised part way)")
+
+
+def reservoir_carrier_v4(pool, seed, ticks, *, structure_watermark):
+    """The v4 record (docs/handoff/RESERVOIR-RECORD-V4-1205.md): the v3 carrier's members with
+    schema v4, `structure_watermark` (the caller's count of this pool's structure rows applied) and
+    `in_flight` (the pool's own in_flight() as [offset, pre, delay] lists; [] when the rings are
+    empty). The rings themselves travel in kernel_hex. No Brain writer calls this: the Brain's
+    switch to v4 is a one-way door that is Luan's."""
+    from snn_data_lake.gates.replay_gate import capture
+
+    _refuse_faulted(pool)
+    if type(structure_watermark) is not int or structure_watermark < 0:
+        raise ValueError(
+            f"REFUSED: structure_watermark must be a count, got {structure_watermark!r}"
+        )
+    flight = pool.in_flight()
+    ring = [] if flight is None else [[int(v) for v in row] for row in flight.tolist()]
+    return {
+        **_reservoir_binding(pool, seed),
+        "schema": RESERVOIR_SCHEMA_V4,
+        "structure_watermark": structure_watermark,
+        "in_flight": ring,
         "ticks": int(ticks),
         "count": pool.count,
         "boundary": pool.boundary,
@@ -265,12 +297,9 @@ def reservoir_record_plan(rec, rows, *, pool_tag):
         if type(ring) is not list:
             raise ValueError(f"REFUSED: v4 in_flight must be a list, got {ring!r}")
         _check_in_flight_entries(ring)
-        if ring:
-            raise ValueError(
-                "REFUSED: in-flight ring charge in the record; this build has no delay-2/3 rings "
-                "to place it"
-            )
-        return {"until_rows": mark, "in_flight": []}
+        # this build has delay-2/3 rings (PR 33): the charge is placed by the kernel capture and
+        # checked against the member after it (check_restored_in_flight)
+        return {"until_rows": mark, "in_flight": ring}
     if schema not in (RESERVOIR_SCHEMA_V2, RESERVOIR_SCHEMA_V3):
         raise ValueError(f"REFUSED: reservoir record schema {schema!r} is not read by this build")
     if schema == RESERVOIR_SCHEMA_V3 and any(
@@ -314,6 +343,10 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
     point = {k: plan[k] for k in ("until_n", "until_rows") if k in plan}
     later = pool.replay_structure(joins, pool_tag=pool_tag, **point)
     binding = _reservoir_binding(pool, seed)
+    if rec.get("schema") == RESERVOIR_SCHEMA_V4:
+        # the plan has read the v4 members; the rest is the v3 carrier's shape and binding
+        rec = {k: v for k, v in rec.items() if k not in ("structure_watermark", "in_flight")}
+        rec["schema"] = RESERVOIR_SCHEMA
     if isinstance(rec, dict) and rec.get("schema") == RESERVOIR_SCHEMA_V2 and "models" not in rec:
         # A22.4: a v2 record was written by a pure-LIF pool; it reads as one (and so a mixed brain
         # refuses it as bound to other models). The watermark's v2 rule is the D3 thread's.
@@ -554,6 +587,12 @@ class Brain:
     ):
         self._seed = int(seed)
         #: D4 Phase B (A22.3): THE reservoir's NeuronSpec; None = pure LIF (the K pool, byte-identical)
+        if neuron_models is not None and max(neuron_models.autapse_delays) > 1:
+            # a delay-2/3 bundle is in flight nearly every tick and the Brain's v3 writer cannot
+            # carry it, so the reservoir would silently never save (reservoir_carrier refuses;
+            # _flush_reservoir swallows it). The library carries it under v4
+            # (reservoir_carrier_v4); the Brain's v4 writer switch is Luan's (reviewer C, cond. 1).
+            raise ValueError("REFUSED: the Brain takes autapse delays 2-3 only with the v4 writer")
         self._neuron_models = neuron_models
         self.route_consumption = True
         self._route_pending = None
