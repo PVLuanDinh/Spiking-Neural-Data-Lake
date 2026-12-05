@@ -281,5 +281,8 @@ def test_ladder_nested_b_equals_copies_and_pilot_refuses_fresh_seeds(tmp_path):
             twin = copy.deepcopy(lr)
             rc.teach(twin, xb, yb, length)
             assert rc.acc(twin, xa, ya) == cell["a_after"][str(length)]
+    (_, _), (xc, yc), _ = rc.ladder_data(5, X, conflict=True)
+    for xp, xq, y in zip(xb, xc, yb, strict=True):  # twin: same pool lines, block 1 now carries B
+        assert xp[16:] == xq[16:] and len(xq) == 80 and y in "AB"
     with pytest.raises(SystemExit, match="exposed"):
         rc.ladder_main(["ladderpilot", str(tmp_path), "48753"])

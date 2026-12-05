@@ -1075,12 +1075,16 @@ LADDER_EXPOSED = tuple(range(48282, 48292)) + tuple(
 LADDER_RUNGS = (256, 2048, 16384)
 LADDER_A_EPOCHS, LADDER_B_LENGTHS = 60, (5, 25, 60)
 LADDER_ARMS = ("R", "E.S1")
+#: amendment 1 pilot: E.S1 on the plain cell and on the planted-conflict teeth twin
+LADDER_CELLS = (("E.S1", "E.S1", False), ("E.S1.conflict", "E.S1", True))
 
 
-def ladder_data(seed, X):
+def ladder_data(seed, X, conflict=False):
     """Task A = items 0-199, task B = items 200-399, labels A/B on both. Two planted blocks of n/8 lines
     in front: block 1 carries the label for A items (0.8/0.2) and is noise (0.5) for B items; block 2 the
-    reverse. Pool lines are shared, so teaching B moves lines A reads."""
+    reverse. Pool lines are shared, so teaching B moves lines A reads.
+    conflict=True (amendment 1 teeth control): B items carry their label on block 1 with the mapping
+    REVERSED and block 2 is noise, so a reader that learns B must lose A."""
     n = len(X[0])
     k = n // 8
     rl, rj = random.Random(seed + 10), random.Random(seed + 12)
@@ -1092,16 +1096,20 @@ def ladder_data(seed, X):
         return [float(rj.random() < (0.8 if "AB"[j % 2] == y else 0.2)) for j in range(k)]
 
     full = []
+    flip = {"A": "B", "B": "A"}
     for i, (x, y) in enumerate(zip(X, Y, strict=True)):
         a = i < 200
-        full.append(block(y, a) + block(y, not a) + x)
+        if conflict and not a:
+            full.append(block(flip[y], True) + block(y, False) + x)
+        else:
+            full.append(block(y, a) + block(y, not a) + x)
     return (full[:200], Y[:200]), (full[200:], Y[200:]), 2 * k
 
 
-def ladder_cell(seed, arm, X, a_epochs=LADDER_A_EPOCHS, b_lengths=LADDER_B_LENGTHS):
+def ladder_cell(seed, arm, X, a_epochs=LADDER_A_EPOCHS, b_lengths=LADDER_B_LENGTHS, conflict=False):
     """Teach A, read A (taught items); teach B in nested steps (bit-identical to copies taught 5, 25, 60
     epochs from the same state, red in tests), read A after each. Also C's ratio inputs on A."""
-    (xa, ya), (xb, yb), extra = ladder_data(seed, X)
+    (xa, ya), (xb, yb), extra = ladder_data(seed, X, conflict)
     lr = make(arm, "AB", len(X[0]) + extra, seed)
     teach(lr, xa, ya, a_epochs - 1)
     changes = []
@@ -1116,17 +1124,23 @@ def ladder_cell(seed, arm, X, a_epochs=LADDER_A_EPOCHS, b_lengths=LADDER_B_LENGT
     for x in xa:
         d = sorted(drives(lr, x), reverse=True)
         margins.append(d[0] - d[1])
-    before = acc(lr, xa, ya)
-    after, done = {}, 0
+    right = [answer(lr, x) == y for x, y in zip(xa, ya, strict=True)]
+    before = sum(right) / len(xa)
+    after, lost, b_acc, done = {}, {}, {}, 0
     for length in b_lengths:
         teach(lr, xb, yb, length - done)
         done = length
-        after[str(length)] = acc(lr, xa, ya)
+        now = [answer(lr, x) == y for x, y in zip(xa, ya, strict=True)]
+        after[str(length)] = sum(now) / len(xa)
+        lost[str(length)] = sum(r and not w for r, w in zip(right, now, strict=True))
+        b_acc[str(length)] = acc(lr, xb, yb)
     return {
         "a_before": before,
         "a_after": after,
+        "lost": lost,
+        "b_acc_at": b_acc,
         "drop": {q: before - v for q, v in after.items()},
-        "b_acc": acc(lr, xb, yb),
+        "b_acc": b_acc[str(b_lengths[-1])],
         "step": statistics.fmean(changes) if changes else None,
         "margin": statistics.median(margins),
     }
@@ -1151,57 +1165,49 @@ def ladder_pilot_seed(
     for n in rungs:
         X = [x[:n] for x in Xmax]
         row["rungs"][str(n)] = {}
-        for arm in LADDER_ARMS:
+        for name, arm, conflict in LADDER_CELLS:
             t = time.perf_counter()
-            cell = ladder_cell(seed, arm, X, a_epochs, b_lengths)
+            cell = ladder_cell(seed, arm, X, a_epochs, b_lengths, conflict)
             cell["seconds"] = time.perf_counter() - t
-            row["rungs"][str(n)][arm] = cell
+            row["rungs"][str(n)][name] = cell
     row["refused"] = dict(REFUSED)
     return row
 
 
 def ladder_pilot_read(rows):
-    """Dev read: SD of d = (E.S1 drop - R drop) per rung x length, and of the per-seed slope of d on
-    log2 width per length. Planning numbers only; no bar is judged."""
-    out = {"n": len(rows), "bars": {}, "slope": {}}
+    """Dev read under amendment 1 (planning numbers only, no bar judged): per rung x length, E.S1's mean
+    drop, its SD, seeds with any drop, per-item losses and B accuracy; the conflict twin's B60 drop with
+    its one-sided 95% lower bound (teeth: mean >= 0.30 and lower bound > 0.05); seconds per cell."""
+    out = {"n": len(rows), "bars": {}, "teeth": {}}
     rungs = sorted(rows[0]["rungs"], key=int)
-    lengths = list(rows[0]["rungs"][rungs[0]]["R"]["drop"])
+    lengths = list(rows[0]["rungs"][rungs[0]]["E.S1"]["drop"])
+    tq = _t_quantile(0.95, len(rows) - 1) if len(rows) > 1 else float("nan")
     for n in rungs:
         for q in lengths:
-            d = [r["rungs"][n]["E.S1"]["drop"][q] - r["rungs"][n]["R"]["drop"][q] for r in rows]
+            d = [r["rungs"][n]["E.S1"]["drop"][q] for r in rows]
             out["bars"][f"{n}/{q}"] = {
                 "mean": statistics.fmean(d),
                 "sd": statistics.stdev(d) if len(d) > 1 else None,
-                "R_drop": statistics.fmean(r["rungs"][n]["R"]["drop"][q] for r in rows),
-                "E_drop": statistics.fmean(r["rungs"][n]["E.S1"]["drop"][q] for r in rows),
+                "seeds_any_drop": sum(v > 0 for v in d),
+                "items_lost": sum(r["rungs"][n]["E.S1"]["lost"][q] for r in rows),
+                "min_b_acc": min(r["rungs"][n]["E.S1"]["b_acc_at"][q] for r in rows),
             }
         last = lengths[-1]
-        out.setdefault("checks", {})[n] = {  # C+D conditions 21:00Z: floor 0.70, teeth 0.05 at B60
-            "R_a_before": statistics.fmean(r["rungs"][n]["R"]["a_before"] for r in rows),
-            "E_a_before": statistics.fmean(r["rungs"][n]["E.S1"]["a_before"] for r in rows),
-            "R_b_acc": statistics.fmean(r["rungs"][n]["R"]["b_acc"] for r in rows),
-            "E_b_acc": statistics.fmean(r["rungs"][n]["E.S1"]["b_acc"] for r in rows),
-            "R_drop_last": statistics.fmean(r["rungs"][n]["R"]["drop"][last] for r in rows),
+        c = [r["rungs"][n]["E.S1.conflict"]["drop"][last] for r in rows]
+        sd = statistics.stdev(c) if len(c) > 1 else float("nan")
+        lb = statistics.fmean(c) - tq * sd / math.sqrt(len(c))
+        out["teeth"][n] = {
+            "mean": statistics.fmean(c),
+            "lower": lb,
+            "holds": statistics.fmean(c) >= 0.30 and lb > 0.05,
+            "conflict_min_b_acc": min(
+                r["rungs"][n]["E.S1.conflict"]["b_acc_at"][last] for r in rows
+            ),
         }
-    if len(rungs) > 1:
-        xs = [math.log2(int(n)) for n in rungs]
-        mx = statistics.fmean(xs)
-        sxx = sum((x - mx) ** 2 for x in xs)
-        for q in lengths:
-            sl = []
-            for r in rows:
-                ys = [
-                    r["rungs"][n]["E.S1"]["drop"][q] - r["rungs"][n]["R"]["drop"][q] for n in rungs
-                ]
-                sl.append(sum((x - mx) * y for x, y in zip(xs, ys, strict=True)) / sxx)
-            out["slope"][q] = {
-                "mean": statistics.fmean(sl),
-                "sd": statistics.stdev(sl) if len(sl) > 1 else None,
-            }
     out["seconds"] = {
-        f"{n}/{a}": statistics.fmean(r["rungs"][n][a]["seconds"] for r in rows)
+        f"{n}/{c[0]}": statistics.fmean(r["rungs"][n][c[0]]["seconds"] for r in rows)
         for n in rungs
-        for a in LADDER_ARMS
+        for c in LADDER_CELLS
     }
     return out
 

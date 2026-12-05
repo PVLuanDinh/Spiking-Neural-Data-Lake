@@ -126,3 +126,56 @@ needs its own text, and any wider live width needs its own rung (C). Their condi
    - The 5% crash rule counts only real faults (a Python exception inside the seed), not cut-offs.
 4. **(D) Pilot rows** record the reader sha256 beside REFUSED, and are written with mode "x" (no overwrite). Built
    in this commit; the pilot read also prints the floor, teeth and B-learned inputs per rung.
+
+## 8. Amendment 1 to section 5 of the frozen text (2026-12-05 ~21:30Z), DRAFT for C and D to sign before the E.S1-only pilot
+
+**Disclosure.** This amendment was written after 3 exposed seeds (48282-48284) showed E.S1's drops on the plain cell
+(up to 0.08). The 0.05 margin is the already-frozen one, and it is kept. The change of comparator follows R's floor:
+R near chance on planted data was already known from the contest's T3 (R 0.50), and the pilot confirmed it at every
+rung (R's A-before 0.52 to 0.605).
+
+**Dated line on the cut pilot.** The first pilot was cut at 3 of 34 seeds. The floor rule had fired on those three by
+a margin the other 31 could not plausibly close. This keeps to the rule's purpose (return to C and D before sizing),
+not to its letter (a 34-seed mean). The 3 rows are kept in t131-ladder-pilot/. Those rows have no conflict twin.
+
+Section 5's bar and cell are replaced as follows. Rungs, A for 60 epochs, B for 5 / 25 / 60 epochs in nested steps,
+reading A on taught items, and the claim binding are unchanged.
+
+1. **Teeth control, at every rung on the same seeds.** A planted-conflict twin (`conflict=True` in `ladder_data`):
+   - Task B re-uses block 1, the same planted lines as A, with the label mapping reversed. Block 2 is noise. The B
+     items and pool lines are as in the plain cell.
+   - A reader that learns B must therefore lose A.
+   - Teeth hold at a rung only if E.S1's mean drop on the twin at B60 is at least 0.30 (D) AND its one-sided 95% lower
+     bound is above 0.05 (C).
+   - Otherwise the rung reads "NOT READ (no teeth: the instrument cannot see forgetting)", and it is never a pass.
+2. **B learned, absolute.** A cell counts only if E.S1's B accuracy in that cell is at least 0.90. Otherwise it reads
+   "NOT READ (B not learned)", and the rung does not pass. **See flag F1 before signing.**
+3. **Bar.** For each rung and length, the one-sided 95% upper bound of E.S1's mean drop on the plain cell must be at
+   most 0.05: 9 bars, joint power 0.80, as in section 3. Reported beside each bar: the number of seeds with any drop
+   above 0, and the per-item losses (A items right before B and wrong after it).
+4. **R is report only.** It runs on the first 24 seeds of the block (C's form, chosen over D's every fourth seed
+   because it is cheaper and fixed by position alone). It is labelled "near chance on this data; not a comparator".
+5. **Sizing.** A pilot with E.S1 on the plain cell and the conflict twin on all 34 exposed seeds. The 3 seeds already
+   run are re-run, because they have no twin rows. Then n by section 3's rule: planning SD = max(0.25, 1.25 x the
+   largest pilot SD over the 9 bars), cap 480. The pilot also reports the teeth inputs per rung.
+   - Cost measured on smoke seed 7300: about 5 s per seed at 256 and 40 s at 2,048. With 16,384 under 3-way load,
+     about 7.5 minutes per seed.
+   - So the pilot takes about 85 minutes, run as two pieces of 17 seeds. A 330-seed block would take about 14 hours,
+     plus about 6 hours for R on 24 seeds.
+6. **Scale.** The claim binds to 16,384. Millions of units need their own rung. Nothing here licenses live use, and
+   the first live use of E.S1 stays Luan's own yes.
+7. The run-in-pieces rule (section 7, item 3) stands.
+
+**Flags for C and D (from the smoke seed 7300, not an exposed seed, full schedule at 256 and 2,048):**
+
+- **F1: rule 2 as written would fail every rung at B5.** After 5 epochs of B, E.S1's B accuracy is 0.50 to 0.54 on the
+  plain cell and 0.16 to 0.17 on the twin. After 25 epochs it is 0.93 to 1.00 on the plain cell. Five epochs is the
+  short interference length, so B is not yet learned there by design. Proposed: apply rule 2 at B60, so that if
+  E.S1's plain-cell B accuracy at B60 is below 0.90, the rung is NOT READ. B accuracy at B5 and B25 is reported, and
+  the B5 and B25 bars are read as interference lengths, not as "B learned" cells. If C and D keep rule 2 per cell,
+  the B5 bars can never count and no rung can pass.
+- F2: the twin has strong teeth on the smoke seed. Its drop at B60 is 0.905 at 256 and 0.955 at 2,048 (185 and 191 of
+  200 items lost). At B25 the twin's B accuracy is only about 0.20 and A still reads near before, so the twin forgets
+  late. Teeth are judged at B60 only, as written.
+- F3: on the plain cell, E.S1's A accuracy rises during B on the smoke seed (drops of -0.045 to -0.07), so many bars
+  may sit below zero. That is allowed by a one-sided upper-bound bar.
