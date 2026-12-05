@@ -1,6 +1,7 @@
 # DRAFT plan: does a candidate rule keep a held problem while a second one is learned? (fresh seed block)
 
-**Status: DRAFT r2, 2026-12-05, PRE-DATA. Not in force. No seed is claimed, nothing has run.** r2 folds
+**Status: r2, 2026-12-05, PRE-DATA, CONFIRMED as written by reviewers A and B at 6ce9ab06 (relay 17:26Z);
+the seed block was written in after (section 3; no other change). Not runnable: section 2's blocking list. No seed is claimed, nothing has run.** r2 folds
 reviewers A and B's round 1 (both confirmed r1 as pre-data text with changes; relay 17:19Z) and round 2 on
 the two open cells (relay 17:20Z); section 10 lists the changes and the debate note. It goes back to A and
 B through the coordinator; nothing here runs until they confirm and the block is on the board.
@@ -40,8 +41,11 @@ block; otherwise it is not a fix (P8: no second look on the same block, no loose
 
 A freshly claimed block of 16 consecutive seeds inside G3's 9000-9999 range that is on no board line and
 was never read: 8 for the read, 8 held as reserve for the one case of section 7 (sizing), never for a
-retry. NOT 9500-9515 (9500 was named as the fallback for G3's confirmatory block); the board names the
-block and this plan carries its numbers before the first row. Dev seeds 9000-9015 (amendment (h)) and
+retry. **The block: read 9600-9607, reserve 9608-9615** (board claim SEEDS.md line 77, 2026-12-05 17:27Z;
+board then 77 lines, sha256 4ab6c87ae86b53e76cdc57cc81502310cd02d61b28e87d04c1bd85b2b97e5fd8). Not
+9500-9515 (9500 was named as the fallback for G3's confirmatory block). Before the first row the runner
+prints the block's numbers and the built sha of amendment (i) (B). `growth_campaign` refuses a seed in no
+registered family, so 9600-9615 is registered there by a dated pre-data line before any run. Dev seeds 9000-9015 (amendment (h)) and
 9100-9115 are not used.
 
 ## 4. Problems
