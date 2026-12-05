@@ -2,7 +2,7 @@
 d2_sweep.jsonl. Committed before any sweep seed (D, r1).
 
 Refuses: a duplicate (seed, mask, kicks) row; rows whose script/pool hashes differ from each other
-or from the tree now; a seed count other than N_SEEDS.
+or from the tree now; a seed list other than SEEDS (board line 96).
 
 Usage: python d2_read.py [path/to/d2_sweep.jsonl]
 """
@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import d2_sweep as sw  # noqa: E402
 
 N_SEEDS = 8
+SEEDS = tuple(range(48713, 48721))  # board line 96 (D, r1 fold)
 REACH_MIN = 6
 
 
@@ -37,12 +38,15 @@ def seed_class(rows):
     confirmed = [
         n
         for n, r in b.items()
-        if lo <= cand[n]["sigma"] <= hi and lo <= r["sigma"] <= hi and r["pairs"] >= sw.PAIRS_FLOOR
+        if lo <= cand[n]["sigma"] <= hi
+        and lo <= r["sigma"] <= hi
+        and min(cand[n]["pairs"], r["pairs"]) >= sw.PAIRS_FLOOR
     ]
     if confirmed:
         return "REACH", f"in band on A and again on B: {confirmed}"
-    sig = [r["sigma"] for r in cand.values()]
-    if not any(lo <= s <= hi for s in sig) and max(sig) > hi and min(sig) < lo:
+    # D (r1 fold): only candidates with >= PAIRS_FLOOR pairs can define CROSS
+    sig = [r["sigma"] for r in cand.values() if r["pairs"] >= sw.PAIRS_FLOOR]
+    if sig and not any(lo <= s <= hi for s in sig) and max(sig) > hi and min(sig) < lo:
         return "CROSS", f"above {hi} and below {lo}, none in band"
     thin = [n for n, r in cand.items() if r["pairs"] < sw.PAIRS_FLOOR]
     if thin:
@@ -80,8 +84,8 @@ def main(path):
     by_seed = defaultdict(list)
     for r in rows:
         by_seed[r["seed"]].append(r)
-    if len(by_seed) != N_SEEDS:
-        raise SystemExit(f"REFUSED: {len(by_seed)} seeds, the table needs {N_SEEDS}")
+    if len(by_seed) != N_SEEDS or tuple(sorted(by_seed)) != SEEDS:
+        raise SystemExit(f"REFUSED: seeds {sorted(by_seed)}, the table needs {SEEDS}")
     classes = {}
     for seed in sorted(by_seed):
         c, note = seed_class(by_seed[seed])

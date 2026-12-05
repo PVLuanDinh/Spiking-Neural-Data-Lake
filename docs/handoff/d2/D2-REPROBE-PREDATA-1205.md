@@ -5,7 +5,8 @@ The plan text is `docs/handoff/design-rows/D2/PREREG.md` on branch `claude/desig
 carries out that plan's blocking finding (section 0) and RULING D-355. Nothing has been run for it. The only
 exception is smokes on DEV_SEED (100), which were not recorded.
 
-r1 (2026-12-05 19:32Z) folds in the nine points C+D raised on r0 (6c52d8e7):
+r1 (2026-12-05 19:32Z; fold 19:40Z adds the sign-aligned candidate, the pairs floor inside CROSS and
+REACH, and the pinned seed list) folds in the nine points C+D raised on r0 (6c52d8e7):
 - a hill-climb;
 - a repeated-source ladder;
 - a select-then-re-read rule;
@@ -58,7 +59,7 @@ decides nothing.
 ## 3. Step 2: the mask space (the decision)
 
 `d2_sweep.py` reads every pool at the incumbent's weights w0 (same values, same positions per row), the same
-k = 8, and TUNED. Its repo-path sha is in the r1 commit message. Per seed it reads 48 candidates plus two reds.
+k = 8, and TUNED. Its repo-path sha is in the r1 commit message. Per seed it reads 49 candidates plus two reds.
 D2's PREREG section c keeps `_lsm_draw`'s multigraph semantics in every arm, so repeated sources are allowed
 (dated note, 19:32Z).
 
@@ -70,6 +71,7 @@ D2's PREREG section c keeps `_lsm_draw`'s multigraph semantics in every arm, so 
 | modular | 3 | block size {8, 16, 32}; every input comes from the unit's own block |
 | hub | 1 | Zipf out-degree |
 | ladder (D) | 3 | m = 2, 4, 8: each row has 8/m distinct non-self sources, each repeated m times; the self-loop red is the m = 8 extreme with no spread |
+| sign-aligned (C+D, r1 fold) | 1 | in each row, one non-self source on every positive-weight position and a second on the rest: the constructed case the climb (at most ~504 of 2,048 entries re-drawn) and the sign-blind ladder do not reach |
 | hill-climb (C) | 1 | see below |
 | reds | 2 | self-loop (subcritical); k32/w1/g8 witness (supercritical) |
 
@@ -105,7 +107,8 @@ it blocks NULL. A red with fewer than 60 pairs makes the seed VOID. The November
   (7ab6619ba555 at this head), `probe_basis.py` and `d2_sweep.py`.
 - The output file is opened in append mode.
 - The reader `d2_read.py` is committed with this text, before any seed. It refuses three things: a duplicate
-  (seed, mask, kicks) row; hashes that differ between rows or from the tree; a seed count other than 8.
+  (seed, mask, kicks) row; hashes that differ between rows or from the tree; a seed list other than
+  48713-48720 (pinned, r1 fold).
 
 **Seeds.** 48713-48720 (board line 96, PENDING-REVIEW).
 - None of them runs before C+D confirm r1.
@@ -119,8 +122,8 @@ Per seed:
 | class | rule |
 |---|---|
 | VOID | a red is missing, has fewer than 60 pairs, or does not fire (witness <= 1.02, self-loop >= 0.95) |
-| REACH | a candidate reads in [0.95, 1.02] on kick set A and again on kick set B, with >= 60 pairs |
-| CROSS | on A, some candidate reads above 1.02 and some below 0.95, and none is in the band |
+| REACH | a candidate reads in [0.95, 1.02] on kick set A and again on kick set B, each read with >= 60 pairs |
+| CROSS | on A, among candidates with >= 60 pairs, some read above 1.02 and some below 0.95, and none is in the band |
 | NOT READ | not REACH or CROSS, and some candidate has fewer than 60 pairs |
 | BELOW | every candidate's A upper bound is < 0.95, the climb's winner included |
 | OTHER | anything else: in band on A but not on B, or an upper bound >= 0.95 with sigma below the band |
@@ -135,8 +138,8 @@ Overall, applied in this order:
 | CROSSES BAND | any seed is CROSS, and the label is not REACHES | returns to C+D with the table |
 | INCONCLUSIVE | anything else | goes to C+D; no build |
 
-C suggested that CROSS count toward REACHES, since a setting in between exists. D wants it as its own outcome.
-It is written as its own outcome here, and C+D settle it on the r1 sha.
+What CROSSES BAND leads to is still in debate between C and D (r1 fold, 19:36Z): it stays its own outcome
+returning to C+D here until their signed form arrives; no sweep seed runs before that.
 
 The climb's A read is selected upward, which makes NULL harder to reach. That bias is in the conservative
 direction.

@@ -85,7 +85,7 @@ def upper_bound(kicks, seed):
     return float(np.quantile(r, 0.975))
 
 
-def masks(seed, pre0):
+def masks(seed, pre0, w0):
     r = random.Random(f"d2-sweep|{seed}")
     out = {"random(incumbent)": pre0}
     for i in range(M_RANDOM):
@@ -110,6 +110,12 @@ def masks(seed, pre0):
             src = r.sample([j for j in range(N) if j != i], K // m)
             rows.append([j for j in src for _ in range(m)])
         out[f"ladder(m={m})"] = np.array(rows, dtype=np.int64)
+    # C+D (r1 fold): one source on every positive-weight position, a second on the rest
+    rows = []
+    for i in range(N):
+        a, b = r.sample([j for j in range(N) if j != i], 2)
+        rows.append([a if w0[i, j] > 0 else b for j in range(K)])
+    out["sign-aligned"] = np.array(rows, dtype=np.int64)
     out["self-loop(red-sub)"] = pb.self_mask(N, K)
     return out
 
@@ -168,7 +174,7 @@ def main(seeds):
 
         for seed in seeds:
             _, pre0, w0 = rp._lsm_draw(rp.realization_seed("lsm", seed), N, cfg["k"], cfg["w"])
-            pools = masks(seed, pre0)
+            pools = masks(seed, pre0, w0)
             pools["climb(best)"] = climb(pre0, w0, cfg, seed)
             got = {}
             for name, pre in pools.items():
