@@ -165,6 +165,11 @@ def run_feed_seed(seed, *, feed_column, return_rows, problem_a, problem_b, epoch
                 return {"seed": seed, "excluded": "feed_structure", "reason": str(refusal)}
             out = {"seed": seed, "solved_a": record.state == "SOLVED", "state_a": record.state}
             out["units_a"] = len(adapter.segment)
+            # disclosure 2026-12-05 (reviewer B): growth past the first admission is licensed by
+            # the frozen-only certificate, so each seed records its number of admission batches
+            out["admission_batches_a"] = len(
+                {r["batch_id"] for r in ledger.units() if r["problem_id"] == problem_a.id}
+            )
             out["expected_out_degree"] = degrees
             grown = [u.unit_id for u in adapter.segment if u.unit_id in columns]
             targets = {uid: int(np.count_nonzero(columns[uid])) for uid in grown}

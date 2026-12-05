@@ -273,3 +273,19 @@ Both reviewers confirmed A1 and A2 at 7e37514 (file sha256 d3171304...), text an
    8.09/7.84, 7.88/8.06 on pilot seeds 9960-9967, and 7.75/8.19 and 7.94/8.00 on 772000 and 772063. The pin is
    max(k/2, 4) = 4: every value passes by about 2x. Read from pool structure only (no brain, teaching or result);
    condition 6's per-unit generator count is corrected to the k = 8 pool (1,024 per unit).
+
+## DATED DISCLOSURE 2026-12-05 (coordinator 09:59Z, from reviewer B's read of the live adapter; before any pilot result)
+
+- **Growth licence.** The pilot's population on 9960-9967 comes from `CanonicalGrowthAdapter`, whose `diagnose` calls
+  the capacity certificate with `units=()` (the frozen 52-rank code alone). Once the frozen code reads CAPACITY the
+  gate is constant, so growth past the first admission is licensed by the frozen-only certificate and runs to the solve
+  or the budget. Population sizes are therefore upper bounds. The licence is the same in every arm, because A's growth
+  is the shared prefix before the join point. The driver records per seed the number of admission batches
+  (`admission_batches_a`). Whether the adapter changes now or at T6b is in the A+B debate; whether the pilot re-runs
+  after that change is with C and D.
+- **Pilot attempt 1 (9ab2dba, 09:57Z), no result read.** All 8 pilot seeds stopped at the first line of
+  `GrowthLoop.run` that reaches the learner: `CanonicalGrowthAdapter.diagnose` ->
+  `capacity_certificate.separating_witness` deep-copies the brain's live learner, and `Brain._ixn.event_sink` is a
+  bound method of `Brain`, which holds an RLock (`TypeError: cannot pickle '_thread.RLock' object`). The crash came
+  before any teaching, growth, admission or read: no accuracy, solve state or population exists for any seed. The
+  driver cannot run on a real brain until that copy is fixed in the certificate or adapter (not this thread's files).
