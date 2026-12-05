@@ -37,6 +37,12 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | 27 | T102 R1 campaign apparatus (G5 cloud thread) | claude/r1-campaign-1205 @bef8513 | (ask thread) | see its log | docs/handoff/R1-BATTERY-OWED-1205.md (PR 27) |
 | 29 | G9 prereg re-cut (CI1 thread), docs only | claude/g9-recut-1205 @1ddb96e4 | on claude/g9-prereg-1029 @631baa85 | doc gates | -- |
 | -- | Design-row + ticket plan text for cloud readers (docs only, NEVER land: its lane .py files fail ruff) | claude/design-rows-docs-1205 @fceb799e | origin/main | none (not for main) | docs/handoff/design-rows/README.md |
+| 31 | join_fed_unit live-caller design note | (see PR 31) | -- | doc gates | -- |
+| -- | D3 + joined-pool restore | claude/project-thread-uuvpcs | off landing | (ask thread) | -- |
+| -- | Phase B models= on K | claude/project-thread-mk8trc | -- | (ask thread) | -- |
+| -- | G4 Part D downstream arm | claude/project-thread-u43941 | -- | (ask thread) | -- |
+| -- | T105 annealing prereg | claude/t105-anneal-prereg-1205 | -- | doc gates (ask thread) | -- |
+| -- | 212 formerly local-only branches (history; not engine rows) | see docs/handoff/LOCAL-BRANCHES-PUSHED-1205.md | -- | none unless a row adopts one | -- |
 | 28 | G10 recursive self-improvement plan amendment (new TOP row; in reviewer debate, nothing decided) | (see PR 28) | -- | doc gates; build rows owed once decided | -- |
 | -- | Brain-side reservoir_shape switch (no PR) | claude/riw-brain-shape @44b463f9 | on origin, +32 | full battery incl. test_brain_five_arm_matches_t0, reservoir restart + rebuild gates, lake_rebuild_gate; LANDS ONLY IF A CELL PASSES | BATTERY-OWED-RIW.md |
 
@@ -158,7 +164,8 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | dev_calibration reader | 87f5b7d | -- |
 | A6 legacy whole-unit reversible adapters (g6_legacy_adapters.py) | eadb66d | test reads live brain attribute names: red on a rename BY DESIGN |
 
-Must pass after compose: test_g6_mask_binding, test_g6_legacy_adapters, test_g6_campaign_a, test_g6_p4,
+Lines 6-9 (overlay, real reader/refit binding): see docs/handoff/G6-BATTERY-OWED.md on PR 24.
+Must pass after compose: test_g6_posed_binding, test_g6_mask_binding, test_g6_legacy_adapters, test_g6_campaign_a, test_g6_p4,
 test_joint_mask_search, test_sleep_pruner_census, dormancy + gradient-claim gate tests. Shares gates/dormancy_gate.py
 (with PR 23), __init__.py REGIONS, run_selfchecks.py; none of the heavy-overlap files.
 
@@ -260,6 +267,7 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     FR-037..040): OPEN per CLAUDE.md's combined-plan handoff.
 
 ## 5. Change log
+- 2026-12-05 09:10Z(local): G6 lines 6-9 + posed_binding; PR 31; four new thread branches; 212 local branches pushed.
 - 2026-12-05 09:40Z: GAP5 correction; new cloud threads; design-rows docs branch.
 - 2026-12-05 09:20Z: PR 28 (G10 RSI, top row) and PR 29 (G9 re-cut).
 - 2026-12-05 09:15Z: F32 lines; PR 27 (T102); G9 re-cut branch (local).
