@@ -183,6 +183,10 @@ def test_hydrating_a_capped_engine_reads_the_live_count_not_the_capped_buffer():
         "pairs": 2 * (SESSION_LEN - 1),
         "refused": 0,
         "key": [2, len(events)],
+        "trailing": 0,
+        "total": 2 * (SESSION_LEN - 1),
+        "refused_events": 0,
+        "resync": None,
         "c_read": 2 * (SESSION_LEN - 1),
     }
 

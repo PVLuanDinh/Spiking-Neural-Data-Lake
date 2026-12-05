@@ -849,7 +849,7 @@ class PerceptProblem:
     def _decide_mode(self):
         """ONCE, at the first pre-fit ask (GAP4 step 11, D-1 record section 18). A first process is
         in grid mode. A process whose boot fold READ the count (resync key found, no refused event
-        after it, not below the C on the last opening row) goes on in grid mode from that count. An
+        after it beyond those the last resync row already added, not below the C on the last opening row) goes on in grid mode from that count. An
         unreadable boot runs in restart mode and writes ONE resync row, so the next clean boot reads
         from it. A restart with no fold at all (nothing hydrated) is restart mode with no row: nothing
         was read, so there is nothing to correct."""
@@ -878,11 +878,14 @@ class PerceptProblem:
             self.mode = "restart"
             return
         c_read, c0 = int(origin["c_read"]), self._c0 or 0
+        # refused events the last resync row already added (they trailed its key) are not new
+        last = origin["resync"] or {"refused_trailing": 0}
+        refused = max(0, int(origin["refused"]) - int(last["refused_trailing"]))
         reason = (
             "resync key not in the journal"
             if not origin["found"]
             else "refused events after the key"
-            if origin["refused"]
+            if refused
             else "count below the last opening row"
             if c_read < c0
             else None
@@ -899,10 +902,22 @@ class PerceptProblem:
                 self.allowance, self.spend = float(rec.budget), int(rec.spend_since_teach)
             return
         self.mode = "restart"
+        if origin["key"] is None:
+            return  # A: no percept event passed its checks, so no usable key: no row (as with no fold)
         # rule 3a: never the fold alone. One refused event breaks at most the pair before it and the
         # pair after it, and over-counting is the safe side: a C too high passes over boundaries and
         # can never mint one. Only refusals after the last key count (the earlier ones are absorbed)
-        corrected = max(c0, c_read + 2 * int(origin["refused"]))
+        corrected = max(c0, c_read + 2 * refused)
+        lost = False
+        if not origin["found"]:
+            # the key is not in the journal (A and B, 19:14Z): the last corrected count plus the
+            # journal's growth since that row, i.e. the count a found key would have given; the same
+            # at every boot, from the last row alone, no refusal counted twice. Never the start
+            # count alone. A journal SHORTER than the row recorded lost data: the form then holds
+            # at the last corrected count and the pairs after the lost key are an under-count
+            base, grown = int(origin["base"]), int(origin["total"]) - int(last["fold_total"])
+            more = max(0, int(origin["refused_events"]) - int(last["fold_refused"]))
+            corrected, lost = max(c0, base, base + grown + 2 * more), grown < 0
         passed = self._crossed(corrected) - self._crossed(c_read)
         self._last_k = 0  # _crossed keeps a floor; the grid is not read in this process
         if eng.unit_ledger is not None:
@@ -915,7 +930,11 @@ class PerceptProblem:
                     "reason": reason,
                     "c_read": c_read,
                     "c_last_open": self._c0,
-                    "refused_after_key": int(origin["refused"]),
+                    "refused_after_key": refused,
+                    "refused_trailing": int(origin["trailing"]),
+                    "fold_total": int(origin["total"]),
+                    "fold_refused": int(origin["refused_events"]),
+                    "journal_lost_pairs": lost,
                     "boundaries_passed": passed,
                     "tick": int(eng.ticks),
                 }

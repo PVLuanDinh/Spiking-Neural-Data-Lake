@@ -175,25 +175,71 @@ def test_a_refusal_after_the_key_resyncs_with_two_per_refused_event_counted_once
         "pairs": 99,
         "refused": 0,
         "key": last,
+        "trailing": 0,
+        "total": run.eng.transition_origin["total"],
+        "refused_events": 1,
+        "resync": second,
         "c_read": second["corrected"] + 99,
     }
 
 
-def test_a_resync_key_that_is_not_in_the_journal_never_counts_from_the_start(tmp_path):
-    run = _Run(tmp_path).drive(160)
-    run.boot(lose=30).drive(100)
-    first = run.resyncs()[0]
+def _planted_row(run, **fields):
+    row = {
+        "kind": RESYNC_KIND,
+        "problem_id": GR.PERCEPT_PROBLEM,
+        "corrected": 100,
+        "key": [9, 999],  # not in the journal
+        "refused_trailing": 0,
+        "fold_total": 90,
+        "fold_refused": 0,
+    }
+    run.led.record_event({**row, **fields})
+
+
+def test_a_missing_key_gives_the_last_corrected_count_plus_the_journals_growth(tmp_path):
+    """A's worked case (A and B, 19:14Z): last corrected 100, the journal now holds 150 pairs, the
+    row recorded a fold total of 90: 100 + (150 - 90) = 160 at the key-missing boot, and 160 again
+    at the next boot on the same journal. Never the start count alone (150), never the sum (250)."""
+    run = _Run(tmp_path).drive(151)
+    assert len(run.events) == 151
+    _planted_row(run)
+    run.boot()
+    run.prob._opening_rule(GR.UNSOLVED)
+    assert run.eng.transition_origin["found"] is False and run.prob.mode == "restart"
+    row = run.resyncs()[-1]
+    assert row["reason"] == "resync key not in the journal"
+    assert (row["corrected"], row["fold_total"], row["journal_lost_pairs"]) == (160, 150, False)
+    run.boot()
+    run.prob._opening_rule(GR.UNSOLVED)
+    assert run.eng.transition_origin["c_read"] == 160 and len(run.resyncs()) == 2
+    assert run.prob.mode == "grid"
+
+
+def test_a_missing_key_twice_in_a_row_gives_the_same_count(tmp_path):
+    run = _Run(tmp_path).drive(151)
+    _planted_row(run)
+    run.boot()
+    run.prob._opening_rule(GR.UNSOLVED)
+    first = run.resyncs()[-1]
     cut = [e for e in run.events if [int(e["session"]), int(e["seq"])] != first["key"]]
-    run.boot(journal=cut).drive(80)
-    assert run.eng.transition_origin["found"] is False
-    assert run.prob.mode == "restart"
+    lost_pairs = 150 - 1  # dropping the journal's last event drops the one pair that ends at it
+    run.boot(journal=cut)
+    run.prob._opening_rule(GR.UNSOLVED)
     second = run.resyncs()[-1]
-    assert len(run.resyncs()) == 2 and second["reason"] == "resync key not in the journal"
-    assert second["c_read"] == first["corrected"] and second["corrected"] >= first["corrected"]
-    total = hydrate_transitions(
-        cut, width=None, n_units=N_UNITS, buffer_cap=10**6, current_session=run.session
-    )["total"]
-    assert second["corrected"] < first["corrected"] + total, "counted from the start of history"
+    assert second is not first and second["journal_lost_pairs"] is True
+    assert second["fold_total"] == lost_pairs and second["corrected"] == first["corrected"] == 160
+
+
+def test_a_missing_key_counts_only_refusals_beyond_the_rows_recorded_count(tmp_path):
+    run = _Run(tmp_path).drive(151)
+    run.events[10]["valid"] = "0"  # recorded on the row already
+    run.events[100]["valid"] = "0"  # new since the row
+    _planted_row(run, fold_refused=1)
+    run.boot()
+    run.prob._opening_rule(GR.UNSOLVED)
+    row = run.resyncs()[-1]
+    # two refused events break four pairs: the fold total is 146; 100 + (146 - 90) + 2 x 1
+    assert (row["fold_total"], row["fold_refused"], row["corrected"]) == (146, 2, 158)
 
 
 def test_the_pair_that_straddles_the_key_is_counted_once_with_the_events_after_it():
@@ -255,3 +301,51 @@ def test_a_first_process_and_a_restart_with_no_fold_write_no_resync_row(tmp_path
     assert (
         run.prob.mode == "restart" and run.resyncs() == []
     )  # nothing was read: nothing to correct
+
+
+def test_a_home_with_no_usable_key_writes_no_row_and_c_does_not_move(tmp_path):
+    """A: the fold ran but no percept event passed its checks (every one refused), under a durable
+    opening row. There is no key to count from, so no resync row is written; two boots in a row
+    read the same C."""
+    run = _Run(tmp_path).drive(160)
+    for e in run.events:
+        e["valid"] = "0"
+    seen = []
+    for _ in range(2):
+        run.boot(journal=list(run.events[:160])).drive(25)
+        assert run.eng.transition_origin["key"] is None
+        assert run.prob.mode == "restart" and run.resyncs() == []
+        seen.append(run.eng.transition_origin["c_read"])
+        for e in run.events[160:]:
+            e["valid"] = "0"
+    assert seen == [0, 0]
+
+
+def test_refusals_trailing_a_resync_key_are_added_once_and_later_boots_are_readable(tmp_path):
+    """A and B (19:11Z): the resync row stores how many refused events trail its own key. A later
+    boot with the same key and no more than that many is READABLE: grid mode, no row, C unmoved.
+    The same events are not added again after the key moves on either."""
+    run = _Run(tmp_path).drive(160)
+    for e in run.events[-3:]:
+        e["valid"] = "0"  # the last three events of the journal are refused at every boot
+    run.boot()
+    run.prob._opening_rule(GR.UNSOLVED)  # an idle process: the first ask, no percept
+    (row,) = run.resyncs()
+    assert run.prob.mode == "restart"
+    assert row["refused_after_key"] == 3 == row["refused_trailing"]
+    assert row["corrected"] == max(row["c_last_open"], row["c_read"] + 6)
+    for _ in range(2):  # two idle boots in a row
+        run.boot()
+        run.prob._opening_rule(GR.UNSOLVED)
+        assert run.prob.mode == "grid"
+        assert run.eng.transition_origin["c_read"] == row["corrected"]
+    assert run.resyncs() == [row], "an idle restart moved C or wrote a row"
+    run.drive(50)  # valid events after the refused ones: the key moves on
+    run.boot()
+    run.prob._opening_rule(GR.UNSOLVED)
+    assert run.prob.mode == "grid" and run.resyncs() == [row]
+    assert run.eng.transition_origin["c_read"] == row["corrected"] + 49
+    run.events[-1]["valid"] = "0"  # ONE more refused event than the row stored: unreadable again
+    run.boot()
+    run.prob._opening_rule(GR.UNSOLVED)
+    assert run.prob.mode == "restart" and run.resyncs()[-1]["refused_after_key"] == 1

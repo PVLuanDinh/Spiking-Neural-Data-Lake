@@ -99,12 +99,15 @@ A paired sign test is reported beside every mean.
 - G's own reading, written now: if E does not beat G, and G beats both R and S on the same block, the
   finding is "residual-weighted anchoring helps": G becomes the candidate for the engine comparison and
   the accumulator is not built.
+- The reading between (A): E beats R but does not beat S, and G's own reading does not apply = "anchoring
+  on data helps; error information not shown". Neither the accumulator nor G is built on it.
 - Reachable RED (P8 item 1): on the unplanted twin the E-beats-R test must read NOT MET. If it reads MET
   there, a planted-fixture gain is reported as "anchoring helps", never as "error placement helps".
 - What a MET may be called (A): "the mechanism works where the error is confined by construction". It is
   a positive control for the mechanism, not a capability result. E's share of O's gain is reported.
 - NULL: E does not beat R, with mde at or below the smallest effect of section 6. mde above it:
-  INCONCLUSIVE, not a null (P8 amendment item 4).
+  INCONCLUSIVE, not a null (P8 amendment item 4). The mde of a NULL or INCONCLUSIVE reading uses the
+  P8 figure, power .8 (one-sided .05); the .93 of section 6 is only for sizing the three-bar MET.
 - HARM: R beats E by the same test, or E's accuracy below R's past 0.02.
 - If more than a quarter of the seeds are censored in R, the block is UNREAD and the fixture goes back to
   the reviewers. Censored runs are never dropped and never replaced.
@@ -113,6 +116,8 @@ how often the parent cell was the planted one (E) and the unclaimed bin.
 
 ## 6. Seeds (board lines entered by the coordinator, PENDING-REVIEW; none runs before the freeze)
 
+HOLD (B, 19:09Z): the freeze date and the dev run wait for the board thread's answer on the range of s in
+SHOWCASE-EXP's 9700 + s (if s reaches 20 to 59, these three blocks collide and move).
 SEEDS.md at 93 lines, sha256 70a2a4be8dd1e422dd5e9640ba4d65dc5a79d24ac82f51b53b92bff69e1b419b:
 - L91, dev block 9752-9759 (moved from r1's 9700-9707: SHOWCASE-EXP uses label-shuffle seeds 9700 + s).
   Sizing and the fixed values of section 3 only. Nothing from it is ever a reading.
@@ -120,7 +125,11 @@ SEEDS.md at 93 lines, sha256 70a2a4be8dd1e422dd5e9640ba4d65dc5a79d24ac82f51b53b9
 - The benchmark refuses a seed outside its registered family; registering 9720-9759 is a dated widening
   line written with the build, before any run.
 - Smallest effect, FIXED NOW (A): 10% of R's mean units at the solve, R's mean measured on the dev block
-  from R alone. N is sized on that, not on the dev effect of E.
+  from R alone. N is sized on that, not on the dev effect of E. The freeze line states that 10% in units
+  beside the block size; if it is under one block the line says so (the sizing may then pass 32 and
+  come back to the reviewers).
+- SD used for sizing (B): the upper 80% bound of the dev block's paired SD, i.e. the point SD x 1.353 at
+  8 seeds, written in the sizing line.
 - Cost in power of three bars (B): MET needs three tests at once, so each is sized at power .93 (one-sided
   .05) for the smallest effect, which keeps the conjunction at about .8 if the three were independent
   (they share E, so this is the cautious side). If that N is above 32, the plan returns to the reviewers

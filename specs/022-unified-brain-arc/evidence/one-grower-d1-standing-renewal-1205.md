@@ -645,3 +645,36 @@ a restart with no fold.
 build lines; the windowed-boot line (PR 20 / PR 42); the fingerprints.
 **Found, not from this build:** `test_restart_hydrated_buffer_and_next_refit_equal_the_uninterrupted_twin`
 (tests/test_r2_p3_percept_transitions.py) fails in the cloud with and without this change.
+
+## 18b. Step 11 folds after the reviewers' read of 94060427 (A and B, 19:09Z to 19:14Z)
+
+Both confirmed the build against the settled rule; choices 2 to 5 of 18a stand as built. Changed:
+1. **Key not found (choice 1, settled after three rounds).** Each resync row also records the fold's
+   whole total (`fold_total`) and whole refused-event count (`fold_refused`) when it is written. With the
+   key missing: corrected = the largest of (the last opening row's C; the last corrected count; the last
+   corrected count + (fold total now - that row's recorded total) + 2 per refused event beyond that row's
+   recorded count). That is the last corrected count plus the journal's growth since that row, the count
+   a found key would have given; the same at every boot; from the last row alone; no refusal counted
+   twice. A's pin, narrowed: never the start count alone. If the total now is BELOW the recorded total
+   the journal lost data: the form holds at the last corrected count, the pairs after the lost key are
+   an unrecoverable under-count, and the row says so (`journal_lost_pairs`, both totals on it).
+   Losing positions: A's bare largest-of-three, B's additive form, B's sum over all resync rows.
+   18a's choice 1 (the lower form) is REPLACED by this.
+2. **No usable key, no row (A; B yes).** A fold in which no percept event passed its checks has no key:
+   restart mode, no resync row (a row with a null key would make the next boot count the whole history
+   on top). Red: such a home boots twice, C does not move.
+3. **Trailing refused events (B, A's refinement).** The row stores how many refused events trail its own
+   key (`refused_trailing`). At a later boot those are not counted again, whether or not the key has
+   moved on: a boot with no refused event beyond them is READABLE (grid mode, no row, C unmoved). Red:
+   two idle boots in a row, then the key moving on, then one refusal more.
+4. **The superseded claim, dated 2026-12-05.** GAP4 build step 3b's line "restore_transitions sets C to
+   the hydrated buffer length" is superseded by r21-FROZEN 3.3a item 12 and build order step 11 (a
+   restart-surviving C: the count an uninterrupted process would hold). The four tests that pinned the
+   capped length (three in tests/test_gap4_append_counter.py, one in tests/test_gap4_fold_count.py) now
+   pin the pair count and name this section.
+**Owed, dated 2026-12-05:** (i) a closed form for the boundary counter before scale (it walks one step
+per boundary from zero after a resync); (ii) the tighter k + 1 count, to be built at the first resync row
+with boundaries_passed >= 2; (iii) `test_restart_hydrated_buffer_and_next_refit_equal_the_uninterrupted_twin`
+(K1g twin, tests/test_r2_p3_percept_transitions.py) is red in the cloud with and without step 11: it goes
+to its owner (the R2 instrument's thread) with a check on Luan's machine; not skipped, not re-pinned here.
+Tests: tests/test_gap4_step11_resync.py now holds 14.

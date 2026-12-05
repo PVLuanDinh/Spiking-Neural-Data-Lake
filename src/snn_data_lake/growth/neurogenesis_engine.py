@@ -291,7 +291,7 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
     Returns `{"x", "y", "categories", "refusals"}`: the last `buffer_cap` pairs, every eligible
     category, and a count per reason; and for GAP4 step 11 `"total"` (every admitted pair, above the
     cap too), `"key"` ([session, seq] of the last percept event that passed its own checks, None with
-    none) and `"since"`: over the events AFTER the key `after` (a `"key"` of an earlier fold; None =
+    none), `"trailing"` (refused percept events after that key), `"refused_events"` (all of them) and `"since"`: over the events AFTER the key `after` (a `"key"` of an earlier fold; None =
     the start of history), `{"pairs", "refused"}`, or None when that key is not in these events. A
     pair belongs to its LATER event, so the pair that straddles the key is counted after it, once.
     `refused` counts refused percept EVENTS; a session-level witness conflict shows as its rows."""
@@ -401,9 +401,12 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
             "refused": sum(i > at for i in bad) + sum(p > at for p in loose),
         }
     )
+    tail = max((i for i, m in enumerate(marks) if m is not None), default=-1)
     return {
         "total": len(pairs),
         "key": list(known[-1]) if known else None,
+        "trailing": sum(i > tail for i in bad) + sum(p > tail for p in loose),
+        "refused_events": len(bad) + len(loose),
         "since": since,
         "x": [p[0] for p in keep],
         "y": [p[1] for p in keep],
@@ -481,8 +484,8 @@ class NeurogenesisSelfImprove:
         #: GAP4 step 3b: C, the cumulative count of transitions appended to the buffer (the append
         #: in observe), so one number places every later boundary of the standing family. It is
         #: not len(buffer): the buffer is capped. Kept out of state(), so no telemetry key moves.
-        #: restore_transitions sets it to the hydrated buffer length (the buffer is filled
-        #: without passing the append). Nothing reads it yet.
+        #: restore_transitions sets it to C as read (GAP4 step 11: the last resync row's corrected
+        #: count plus the pairs after its key). Read by the standing problem's slot (grower.py).
         #: P3 DISPOSITION: EXEMPT (owner: decision row D-712; date 2026-11-29),
         #: expires 2026-12-31 (decision row D-716; moved from 2026-12-13 by the owner, 2026-12-05), written on the live path at every append,
         #: read by tests only (P3 shape 4), until r11 section 12 step 5 (the standing family's
@@ -546,7 +549,7 @@ class NeurogenesisSelfImprove:
         )
         self.transition_refusals = {}  # the last hydration's refusal tally, by reason
         #: GAP4 step 11: what the boot fold read of C, for the standing problem's slot alone (kept
-        #: out of state()): {"base", "found", "pairs", "refused", "key", "c_read"}; None = no fold ran
+        #: out of state()): {"base", "found", "pairs", "refused", "key", "trailing", "total", "refused_events", "resync", "c_read"}; None = no fold ran
         self.transition_origin = None
         self.transition_write_refusals = 0  # observations refused because the sink did not land
         self._transitions_hydrated = False
@@ -707,6 +710,10 @@ class NeurogenesisSelfImprove:
             "pairs": 0 if since is None else since["pairs"],
             "refused": 0 if since is None else since["refused"],
             "key": out["key"],
+            "trailing": out["trailing"],
+            "total": out["total"],
+            "refused_events": out["refused_events"],
+            "resync": resync,  # the last resync row (what it already added is not added again)
         }
         # a key that is not in the journal counts nothing after it: never a count from the start
         self.transition_origin["c_read"] = base + self.transition_origin["pairs"]
