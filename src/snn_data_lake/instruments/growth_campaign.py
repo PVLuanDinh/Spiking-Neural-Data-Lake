@@ -914,7 +914,15 @@ def sequence_outcome(make_arm, make_ledger, ledger_path, **run):
     is the caller's registered choice); `make_ledger()` returns a new Ledger object over `ledger_path` each
     time (a rebuilt fold). `run` goes to `run_arm`. States: NO_BASELINE ((ii) unsolved or solved with zero
     spend: the rule is not exercised on this seed), BETA_UNSET (the dated amendment has not set beta: nothing
-    is opened for the second problem), READ."""
+    is opened for the second problem), READ.
+
+    HELD BY CONSTRUCTION (one-grower record section 25 point 3): when the second arm carries the first
+    arm's learner, the first problem is solved on that learner, so the second run goes through
+    `run_held_arm` with the first arm held (cell C1: no candidate rule; retention commit, early stop and
+    disposition rows in force). The caller cannot leave it out. A second arm on its own learner holds
+    nothing and runs through `run_arm` as before. Limit, stated: the grown port holds ONE problem, so a
+    second `ArmLearner` on a learner whose first problem solved WITH grown units is refused at its
+    construction; the carried reading stays blocked on the multi-problem port (amendment (h) line 5)."""
     first_id, second_id = SEQUENCE
     first_arm = make_arm(first_id, None)
     first = run_arm("TARGETED", first_arm, make_ledger(), **run)
@@ -926,7 +934,10 @@ def sequence_outcome(make_arm, make_ledger, ledger_path, **run):
         return {"state": "BETA_UNSET", "first": first, "s_b": s_b}
     read = fresh_baseline(ledger_path)
     second_arm = make_arm(second_id, first_arm)
-    second = run_arm("TARGETED", second_arm, ledger, **run)
+    if second_arm.learner is first_arm.learner:
+        second = run_held_arm("C1", second_arm, ledger, [first_arm], **run)
+    else:
+        second = run_arm("TARGETED", second_arm, ledger, **run)
     budget = make_ledger().ledger(second_id).budget
     return {
         "state": "READ",

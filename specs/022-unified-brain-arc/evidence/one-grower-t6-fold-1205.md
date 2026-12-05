@@ -1170,3 +1170,15 @@ posed_problem holder's to say; this note asks, it does not assume.
 6. The baseline stays the pose's recorded one; the commit never raises it when a held problem reads
    better. Keep (a later loss of a gained item is then not a loss), or ratchet the baseline up at each
    commit (stricter never-forget, but one more row per commit)?
+
+## 33. The sequence runner holds the first problem by construction (section 25 point 3), built 2026-12-05
+
+`growth_campaign.sequence_outcome`: when the second arm carries the first arm's learner, the second run
+goes through `run_held_arm("C1", second_arm, ledger, [first_arm])`, so the retention commit, the early
+stop and the disposition rows are in force without the caller asking; a second arm on its own learner
+runs through `run_arm` as before. Red, with the runs stubbed. **Limit, stated:** the grown port holds one
+problem, so a second `ArmLearner` on a learner whose first problem solved WITH grown units is still
+refused at its construction. Amendment (h)'s carried check is therefore wired in the runner but stays
+BLOCKED on the multi-problem port ((h) lines 5 and 8); no carried reading exists. `run_arm` itself takes
+one arm and knows no chain; a caller that grows on a learner holding solved problems uses
+`run_held_arm`.
