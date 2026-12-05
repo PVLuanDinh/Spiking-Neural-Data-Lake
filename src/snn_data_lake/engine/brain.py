@@ -415,6 +415,9 @@ class Brain:
         migrate_legacy_growth=False,
     ):
         self._seed = int(seed)
+        # G10 prereg 2b (DRAFT): the settings a HARNESS handed this boot, or None. Never saved, never
+        # written by the brain itself; set once, by adopt_harness_settings, on a throwaway home only.
+        self._harness_settings = None
         # one-grower T2 (record one-grower-t2t3-admission-1205.md r3, section 7): the owner's explicit
         # go for the ONE-TIME migration of pre-ledger percept growth into the lake. HARD STOP: it writes
         # permanent rows once; the first live-lake run needs the owner's go-ahead and a backup of
@@ -4246,7 +4249,7 @@ class Brain:
                 )
             except Exception:
                 self._emotion = None
-        return {
+        out = {
             "goal": "self-improvement",
             "phase": round(self.clock.phase, 3),
             "circadian": "asleep" if self._asleep else "awake",
@@ -4625,6 +4628,9 @@ class Brain:
             ),  # sleep-tier GPU
             "self_state": self_state,
         }
+        if self._harness_settings is not None:  # G10 prereg 2b: absent unless a harness set it
+            out["harness_settings"] = dict(self._harness_settings)
+        return out
 
     _BENEVOLENCE_CUES = (
         "evil",
@@ -4636,6 +4642,35 @@ class Brain:
         "malicious",
         "intent",
     )
+
+    def adopt_harness_settings(self, settings, saved_rates):
+        """G10 prereg 2b (DRAFT; the first use on the live home is the owner's own yes, and this refuses
+        it). Set the harness settings field, once per boot. The one read site today: with
+        "readout.learning_rate" present, the interaction learner's SAVED rate must be one of `saved_rates`
+        (else the boot is refused), then the learner and every label neuron take the new rate and the
+        deposit quantum is rebuilt from it at its next use. Returns the saved rate found (or None)."""
+        import os
+
+        from snn_data_lake.substrate.home import assert_not_live_home
+
+        assert_not_live_home(os.environ.get("NORD_HOME", ""))
+        if self._harness_settings is not None:
+            raise RuntimeError("harness settings are set once per boot")
+        found, rate = None, settings.get("readout.learning_rate")
+        ixn = self.brain._ixn
+        if rate is not None and ixn is not None:
+            found = ixn.lr
+            if any(n.lr != found for n in ixn.neurons) or found not in saved_rates:
+                raise RuntimeError(
+                    f"saved readout rate {found!r} is not one the settings record allows: "
+                    f"{sorted(saved_rates)}"
+                )
+            ixn.lr = float(rate)
+            for n in ixn.neurons:
+                n.lr = ixn.lr
+            ixn._syn_delta = None  # built from the rate on first use
+        self._harness_settings = dict(settings)
+        return found
 
     # distinct-from: LiveBrain.correct -- this is the canonical composition's entry;
     #   the live learner owns the correction and its provenance.

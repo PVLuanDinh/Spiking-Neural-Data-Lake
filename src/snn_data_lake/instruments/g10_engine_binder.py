@@ -34,6 +34,7 @@ settings archive both refuse the live home.
 
 from __future__ import annotations
 
+import inspect
 import math
 import os
 from pathlib import Path
@@ -41,6 +42,7 @@ from pathlib import Path
 from snn_data_lake.infra import brain_native_selfbuild as sb
 from snn_data_lake.instruments import sealed_exam as se
 from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 
 SPLIT = "validation"
 SIDES = ("before", "after")
@@ -62,16 +64,39 @@ def recorded(home):
     return sb.fold_settings(str(Path(home) / SETTINGS_FILE))[0]
 
 
+RATE = "readout.learning_rate"
+#: the rate a learner holds before any harness boot: its constructor's default
+CONSTRUCTOR_RATE = inspect.signature(SpikingInteractionLearner.__init__).parameters["lr"].default
+
+
+def allowed_saved_rates(home, settings):
+    """What the learner's SAVED rate may be at this boot (prereg 2b (a)): the record's current fold; the
+    fold before its latest decision; and, on a boot whose settings come by argument (keep forks and their
+    sittings), the argument's own value."""
+    rows = sb.fold_settings(str(Path(home) / SETTINGS_FILE))[1]
+    rates = [r["after"] for r in rows if r["name"] == RATE]
+    allowed = set(rates[-1:])
+    last = [r for r in rows if r["name"] == RATE][-1:]
+    allowed.update(r["before"] for r in last)
+    if not settings.get(FROM_RECORD) and RATE in settings:
+        allowed.add(settings[RATE])
+    return allowed
+
+
 def apply_recorded(brain, settings):
-    """The settings hook (`HOOK`). With `FROM_RECORD` set, the values on the command line must equal what the
-    home's own record folds to. Applies NOTHING to the brain: the sites where the brain reads each setting
-    are owed (prereg section 10)."""
+    """The settings hook (`HOOK`), run at every boot of an arm, a fork or an examinee. With `FROM_RECORD`
+    set, the values on the command line must equal what the home's own record folds to. Then the brain
+    adopts the values (`Brain.adopt_harness_settings`): today one site reads them, the readout learning
+    rate. A learner never booted under a harness holds its constructor's rate; the record's first row for
+    the rate names that as its `before`, which is what lets the first boot pass."""
     values = {k: v for k, v in settings.items() if k != FROM_RECORD}
     unknown = sorted(set(values) - set(sb._SETTINGS))
     if unknown:
         raise BinderRefused(f"not a setting: {unknown}")
-    if settings.get(FROM_RECORD) and recorded(os.environ["NORD_HOME"]) != values:
+    home = os.environ["NORD_HOME"]
+    if settings.get(FROM_RECORD) and recorded(home) != values:
         raise BinderRefused("the command line's settings differ from the home's own record")
+    return brain.adopt_harness_settings(values, allowed_saved_rates(home, settings))
 
 
 def aa_margin(diffs):
@@ -120,7 +145,8 @@ class EngineBinder:
         if not sb.fold_settings(str(self.archive))[1]:
             for name, value in initial.items():
                 row = {"kind": sb.SETTING_KIND, "target": name, "value": value}
-                sb.record_setting(row, value, -1, "initial", str(self.archive))
+                before = CONSTRUCTOR_RATE if name == RATE else value
+                sb.record_setting(row, before, -1, "initial", str(self.archive))
 
     def _ids(self, role, g):
         ids = list(self._problems[role](g))

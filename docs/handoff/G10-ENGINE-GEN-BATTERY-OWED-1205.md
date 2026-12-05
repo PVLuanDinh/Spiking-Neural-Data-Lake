@@ -56,3 +56,7 @@ No battery was run. Owed to the final battery:
   check. `tests/test_g10_engine_binder.py` is now 4 tests (about 3 min); re-run `tests/test_g10_arms.py` (17).
 
 - (A+B condition on 56e6b091) KEEP/EXAM sittings now counted: `sit` returns the sitting's "ticks" and "cpu_s" (the examinee prints them on stderr after RECEIPT_PREFIX), `keep` adds them to selection and refuses a row without them; red in test_keep_forks_a_mini_generation_then_sits_from_the_same_state. totals() docstring says exactly what is in (forks, sittings, copies) and what is not (scorer CPU, copy I/O wait). Price line owed in the pilot: each KEEP problem copies the forked home once per side, so KEEP's disk and copy time grow with the lake (problems x 2 x home size); state it beside the "about three times" figure. Fork red re-run on the real binding at T6b (unchanged).
+- Setting read site (prereg 2b): `engine/brain.py` gained the `_harness_settings` field, `adopt_harness_settings`
+  and one conditional line in `state()`. Owed to the final battery: `tests/test_g10_read_sites.py` (3 tests),
+  `tests/test_g10_engine_binder.py` (4), and EVERY suite that pins `Brain.state()` or the brain's fingerprints
+  (none was run here; the claim "byte-identical with no source" rests on the field being None and one test).

@@ -144,7 +144,6 @@ def test_red_refusals(root, monkeypatch):
             gb.apply_recorded(None, {"growth.k_max": 3})
         # red: an exam sitting whose command line disagrees with the home's own record is refused
         monkeypatch.setenv("NORD_HOME", str(e.home(0)))
-        gb.apply_recorded(None, {gb.FROM_RECORD: True, **INITIAL})
         with pytest.raises(gb.BinderRefused, match="differ from the home's own record"):
             gb.apply_recorded(None, {gb.FROM_RECORD: True, **dict(INITIAL, **{NAME: 0.2})})
     with pytest.raises(gb.BinderRefused, match="hook"):
@@ -157,9 +156,7 @@ def test_run_arm_drives_generations_through_the_engine_binder(root):
         b = _binder(e, root, lambda g: [IDS[g]], lambda g: [IDS[2 + g]])
         rows = ga.run_arm("LOOP", 2, b, str(b.archive), INITIAL, 2.0, 7)
     assert [r["id"] is None for r in rows] == [False, True]  # the last generation makes no decision
-    assert rows[0]["kept"] is False and all(
-        r["values"] == INITIAL for r in rows
-    )  # hook applies nothing
+    assert rows[0]["kept"] is b.decisions[0]["kept"] and rows[1]["values"] == rows[0]["values"]
     assert len(e.receipts) == 2  # one engine generation per arm generation
     assert [r["role"] for r in b.sittings] == ["exam", "keep-before", "keep-after", "exam"]
     assert [r["problem"] for r in b.training] == IDS[4:6] and len(b.forks) == 2
