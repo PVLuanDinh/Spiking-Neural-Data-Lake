@@ -143,23 +143,57 @@ D3 thread (record owner) before any code.
    flush that writes the new record (older builds then refuse it; backup and rollback named), any
    real-lake record migration, and any change to stored weight precision.
 
-**D's additions, flagged for C's agreement.**
+**Additions (D's, agreed by C in round 3).**
 
 7. A length or tag per field in the canonical row, so an absent `self_w` and an absent encoder row
    cannot hash alike.
 8. The unit id in joined rows' digests.
 9. A static red that every stored array the compile reads is in the row (per-entry delays and
-   per-unit model parameters are not listed in section 2 yet).
+   per-unit model parameters included).
 10. "Memory form can change without changing roots" holds only for lossless changes; a move to
-    float32 weights needs its own anchor row.
-11. Owed line: a join still costs two whole-pool copies, a full compile and a held read, so at 10^9
-    joins must be applied many units per transaction.
+    float32 weights is a precision change with its own anchor row (and Luan's yes, item 6).
+11. Permanent unit indices (item 3) and the planted unlisted-row red (item 1) stand.
+12. Chunk sums are a second, binary file; its digest and length sit in the record; restore refuses
+    a mismatch by name.
+13. Owed: a join still costs two whole-pool copies, a full compile and a held read, so at 10^9 joins
+    are applied many units per transaction. Bisect rule for that batch's held read: if the batch's
+    after-read loses a held item, split the batch in halves and stage and read each half on its own
+    copy, recursing into every half that loses; the units whose single-unit staging loses an item
+    are held (one hold row each); the rest commit only after one more combined read of exactly that
+    rest loses nothing (else bisect again). Reads per culprit are at most 2 log2(m) + 1.
 
-**Open for round 2 (blank until ruled).**
+## 11. Decided (C+D, round 3, both signed): the three open items
 
-- (1) Placement: fold `structure_root` into v4 before v4's first writer (D) / v5 beside v4 with an
-  anchor binding the legacy CRC, row count and watermark (C): ____
-- (2) Re-measurement schedule: touched chunks recomputed at each flush plus a rotating set past a
-  size threshold (D) / a fixed number of chunks scrubbed every sleep (C): ____
-- (3) Compiled table: a table digest at flush compared after the boot compile (D) / a per-chunk table
-  audit in the scrub (C): ____
+**(1) Placement.** The root goes in its own version, **v5**, beside v4; v4 is not reopened. An
+anchor row binds the legacy CRC, the legacy structure-row count and the watermark. The live writer
+goes from v2 straight to v5 when the branches meet: one format step on the real lake. The v4 reader
+stays for dev records only. Checked fact: "no v4 record has been written on a real lake", checked by
+____ on ____ (open: the board thread checks Luan's machine, read-only). Losing: fold the root into v4.
+
+**(2) Re-measurement.** One mechanism, the scrub: every sleep, at every size, no threshold. Order:
+the chunks touched since the last flush first, then a rotation over the rest. The record states the
+bound in sleeps (every chunk re-digested within ceil(chunks / chunks-per-sleep) sleeps). A scrub
+mismatch names the chunk, raises the fault latch, and refuses further joins until resolved.
+Losing: a separate flush-time recompute with a size threshold.
+
+**(3) Compiled table.** Now: a table digest is kept at flush and compared after the one compile at
+boot. It costs a full table pass per flush (about the compile's cost: 0.45 s at 10^5 units, about 4-5
+s at 10^6), so it retires at 10^6 units or when the incremental compile lands, whichever is first.
+Then a per-chunk table audit in the scrub replaces it, landing in the same row as the incremental
+compile. Reading one chunk's edges without a full table pass: the table is grouped by source unit,
+while a chunk's rows list each target's incoming entries, so the incremental compile keeps a reverse
+index target unit -> its k (bundle, slot) positions. The scrub reads, for the chunk's targets only,
+the compiled (source, q, delay) entries through that index (O(chunk x k)), forms an order-free sum of
+edge digests keyed by target, and compares it with the same sum computed from the chunk's rows
+(weights quantised as the compile quantises them). A write to the table outside the compile then
+shows as a mismatch, which a maintained side sum alone could not show. Losing: the final battery
+alone until the incremental compile.
+
+**Luan's own yes** (also in JOIN-CALLER-BATTERY-OWED.md), in the one combined restart ask: the live
+writer's step from v2 to v5 on the real lake (backup of the lake and the reservoir record first;
+rollback = restore the backup and boot the previous build, which reads v2), any real-lake record
+migration, and any change to stored weight precision.
+
+Key names (`structure_root`, `root_after`, `rows_touched`, `structure_root_anchor`, the chunk-sum
+file name) are agreed with the D3 thread (record owner) through the coordinator before code. Code
+starts once C+D confirm this r1.
