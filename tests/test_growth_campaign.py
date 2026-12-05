@@ -149,13 +149,16 @@ def test_fewer_neurons_licence_is_the_registered_fraction_of_the_seed_count(
 
 
 # ---- preflight
-def test_preflight_refuses_foreign_partial_and_ungated_confirmatory_seeds():
+def test_preflight_refuses_foreign_partial_and_ungated_confirmatory_seeds(monkeypatch):
     for bad in ([], [9000, 9000], [123], [8000], [9100], [9100, 9101], [9300, 9301]):
         with pytest.raises(PermissionError):
             gc.preflight(bad)
     with pytest.raises(PermissionError):  # the exact block still needs the written go
         gc.preflight(list(gc.CONFIRMATORY_SEEDS))
     gc.preflight(list(gc.CONFIRMATORY_SEEDS), go="lead, written")
+    monkeypatch.setattr(gc, "G3_BOARD_CLAIM", None)  # without the board claim (amendment (b))
+    with pytest.raises(PermissionError, match="board claim"):
+        gc.preflight(list(gc.CONFIRMATORY_SEEDS), go="lead, written")
     gc.preflight(list(gc.DEV_SEEDS[:3]))
     gc.preflight(list(gc.RED_SEEDS[:3]))
 
@@ -287,3 +290,15 @@ def test_arm_home_refuses_a_name_that_could_leave_the_root(tmp_path):
         with pytest.raises(ValueError):
             gc.arm_home(tmp_path, bad, 9000, "TARGETED")
     assert _listing(tmp_path) == before
+
+
+def test_the_old_block_9100_9115_is_refused_by_name_and_the_moved_block_is_9400_9415():
+    """Dated pre-data amendment 2026-12-05 (b): 9100-9105 are exposed to F32's probe and 9106-9115
+    withdrawn; neither is confirmatory or reserve for any row, with or without a go or a claim."""
+    assert gc.CONFIRMATORY_SEEDS == tuple(range(9400, 9408))
+    assert gc.RESERVE_SEEDS == tuple(range(9408, 9416))
+    assert gc.G3_BOARD_CLAIM["line"] == 47 and len(gc.G3_BOARD_CLAIM["sha256"]) == 64
+    for old in (range(9100, 9108), range(9108, 9116), range(9100, 9106), [9106, 9107]):
+        with pytest.raises(PermissionError, match="old block 9100-9115"):
+            gc.preflight(list(old), go="lead, written")
+    assert not set(gc.EXPOSED_F32) & gc.REGISTERED and not set(gc.WITHDRAWN) & gc.REGISTERED

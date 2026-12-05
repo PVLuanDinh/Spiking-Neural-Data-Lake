@@ -1310,3 +1310,75 @@ Configuration versioning, Dale and the rebuilt isolation guards retain their con
   synapses before admission, so "help" is read as Eq. 6 residual reduction, not as a change in reads. Reviewers may refute
   either before any registered seed. No G3 result counts before G2's stack repair (#2135): on dev seed 9000 the canonical
   learner with its plasticity stack does not solve the separable twin within E.
+
+## DATED PRE-DATA AMENDMENT 2026-12-05 (b) (the confirmatory block and its reserve move off 9100-9115; no G3 data read)
+
+**Why (reviewers A and B, reviewer-level, pre-data).** The F32 posed-fork probe (`research/f32_carried_vs_reset_probe.py`
+on `claude/f32-posed-fork-1205` at 29115874, PR 30; `SEEDS = range(9100, 9106)`, checked at that head) ran on brain
+seeds 9100-9105, inside G3's confirmatory block 9100-9107 ("read once", section 2.12). It consumed
+`make_reservoir(seed)` at those seeds, the five Part D cells' teach and future episodes, and RSTDP_D held-out accuracy
+on reset and carried forks; it built no Brain, lake, G3 arm or grown unit and read no R(arm, s). The keep-state against
+reset rule was chosen on those pools, so the block is contaminated for a confirmatory read: disclosure is not enough
+and the block moves. No G3 seed has run.
+
+**1. The new blocks (same form as G5 AMD-4).**
+
+| set | seeds | use |
+|---|---|---|
+| Confirmatory, read once | **9400-9407** (S = 8) | the primary family and C8-C11, everything section 2.12 gave 9100-9107 |
+| Reserve | **9408-9415** | everything section 2.12 gave 9108-9115 |
+
+- **Rule (written before the grep):** G3's families sit at the hundreds of its own block 9000-9999 (9100, 9200,
+  9300); the moved family takes the next hundred no line of section 2.12 or of any amendment allocates, 9400, the
+  block first and its reserve directly after, as every family here. Inside the brain factory's [0, 999,999].
+- **Grep, 2026-12-05,** tracked files of src/, tests/, specs/, tools/, docs/ (git grep, digit-bounded): positive
+  control `\b4242\b` found in 31 files; `\b94(0[0-9]|1[0-5])\b` hits only decimals and floats (e1b-rpe-harm.md
+  0.9405, og1-organoid-stream.md 599.9404, trainer-retirement.md .9411, tools/g4_t3_campaign.json 9402.55 /
+  9409.00, tools/t078_attention_schema.json 2.9406). None is a seed.
+- **Owed, not doable from the cloud:** the canonical board SEEDS.md is not in the repo. Someone with the board greps
+  it for 9400-9415 and claims the block there before any run. In code `G3_BOARD_CLAIM` is None until that claim is
+  recorded (file, line, time, sha256), and while it is None `preflight` refuses every seed of 9400-9415. If the board
+  shows any of these seeds used, this amendment is void and a new block is drafted by the same rule (9500).
+
+**2. PRESIZED pairing (D-G7-8, line 726).** PRESIZED runs on the confirmatory block wherever it is: its primary-family
+run moves from 9100-9107 to 9400-9407 with the block; "PRESIZED also on 9300-9307" (paired with T1) is unchanged.
+
+**3. The old seeds.**
+- **9100-9105: EXPOSED to F32's probe** (2026-12-05, 29115874). Never confirmatory and never reserve for any row;
+  `preflight` refuses them by name.
+- **9106-9107 and the old reserve 9108-9115 (builder's proposal, for reviewer A's point 3):** not run by anyone, but
+  WITHDRAWN from confirmatory and reserve use for every row. A reserve is a whole-seed replacement inside one
+  family; one drawn from the block the fork rule was tuned beside would mix a clean seed into a moved family and
+  reopen the question this amendment closes. They are refused by `preflight` and stay unrun; a later dated
+  amendment may enter them as exposed dev seeds, never as confirmatory or reserve.
+
+**4. Nothing else in G3 changes.** Dev 9000-9099, feed 9200-9207 / 9208-9215, T1 + Astra 9300-9307 / 9308-9315,
+fixtures 9900-9999, S = 8, every statistic, arm and rule stand as registered.
+
+**F32's planned rerun on 9060-9070.** Those eleven seeds are inside G3's dev block 9000-9099, already EXPOSED. G3's
+fixed dev uses are 9000-9015 (C9 feasibility, F_bound) and 9040-9047 (the T1 power pilot); 9060-9070 hold no fixed
+G3 use. They are free for the F32 rerun under G3's ledger, entered here as "exposed, also read by F32"; G3 reads
+them only as exposed dev seeds, as before. F32's own board claim for them is F32's to record.
+
+**Board claim recorded (2026-12-05 08:57Z, on the owner's machine; reviewers A and B CONFIRMED this amendment at
+b8cba052, pre-data, reviewer-level).** `memory/archive/sndl-board-live/SEEDS.md`, file sha256
+5aab931167f1e87c10078a97b9604af8246bf5e59fdb4f4d95ff2803a6ce94b8 (50 lines). Line 47: 9400-9407 confirmatory,
+9408-9415 reserve, G3 (T111), CLAIMED; board grep 9400-9415 clean, positive control 11510 found. Line 48: 9100-9105
+EXPOSED (F32 probe). Line 49: 9106-9115 WITHDRAWN. Line 50: 9060-9070 F32 rerun dev seeds RECORDED. Entered in
+`G3_BOARD_CLAIM`; a confirmatory read still needs the lead's written go.
+
+
+
+## DATED ADDENDUM 2026-12-05 (c) (C16 read on 9900-9907; reviewers A and B; no confirmatory seed read)
+
+- **C16 result** (record `g3-c16-port-control-1205.md`): C1-d PASS, (i) S0C1 PASS, (ii) REFUSED: the (ii)
+  witness (mixed-sign weights) cannot be expressed as a first-crossing grown unit, so the port has no positive
+  control on (ii).
+- **(ii) is UNREAD in G3**, neither a pass nor a null, until a witness a first-crossing unit can express is
+  registered (a G2 contract change with its own amendment). G3 confirms on C1-d (primary) and S0C1 only.
+- **Decoys.** Row C16 calls `decoy_units` "norm-matched"; as built the function applies no norm rule. The
+  decoys stay a reported comparator, never a red. On C1-d no decoy could be embedded, so the specificity
+  evidence there is the provably incapable arm alone.
+- **The verdict is bound** to the canonical incumbent with the plasticity stack off; C16 is re-run on the
+  repaired stack before any confirmatory seed. The reds are also read at the confirmatory horizon (9,200 epochs).
+

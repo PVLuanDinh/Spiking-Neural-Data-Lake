@@ -80,3 +80,23 @@ of section 2 stands at -0.02 as the owner's value. Runner `tools/t4_sign_ab.py` 
 `evidence/t4-ab/ab.jsonl`; the secondary L1c margin for the signed readout to `evidence/t4-ab/l1c-signed.jsonl`
 (`tools/l1c_margin_campaign.py`, seeds 4000-4039, reported only). The mean d and its interval go to the owner
 whatever the verdict.
+
+## 4. A/B result (2026-12-05 ~08:55Z, code 4a5af214, cloud machine, one thread per run; `evidence/t4-ab/ab.jsonl`)
+
+40 of 40 paired seeds, 0 errors, 60 trajectory rows in every arm. SIGNED mean 0.7380, TWIN mean 0.7401.
+**Mean d = -0.0022, SD 0.0105, L = -0.0050, U = +0.0006** (one-sided 95% bounds); minimum detectable difference
+0.0041. **Outcome: NO REGRESSION** (L > -0.02, the owner's margin). d ranged -0.037 to +0.018 and was negative on
+20 of 40 seeds. **Zero rows:** 179 adopted rows were all-zero after a signed re-solve across the 40 signed runs, on
+37 of 40 seeds: the sign does silence units, as section 3 point 1 says, without costing held-out accuracy here.
+**Secondary, reported only (`evidence/t4-ab/l1c-signed.jsonl`):** the L1c drifting-chain margin for the SIGNED
+readout on seeds 4000-4039: mean +0.245, SD 0.062, L +0.228 (MET by Amendment 5's rule; the unsigned 80-seed
+result was +0.197, different seeds).
+
+*Run notes.* The first launch (four workers, 08:35Z) was stopped after 14 minutes having written no row: the
+bounded solve's linear algebra ran multi-threaded and four workers oversubscribed the four cores. It was restarted
+with one math thread per worker (OMP / OPENBLAS / MKL = 1), which matches the registered "one thread"; seed 4000
+was timed once before the restart and gave the identical value (the run is deterministic). After the run the two
+runners moved from `tools/` into `readout/online_readout.py` (`sign_ab`, `sign_ab_summary`, `margin_campaign`,
+`margin_summary`): P4c's ratchet refuses a new build under tools/. The recorded rows are unchanged, and the
+in-tree evidence checks read them through the moved summary steps.
+

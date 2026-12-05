@@ -76,6 +76,12 @@ GRADIENT_CLAIM = {
         "transporting no weight. It inherits that disposition rather than LOCAL, because LOCAL would "
         "assert a locality the adjudication explicitly denies",
     ),
+    "NeurogenesisSelfImprove._refit_record": (
+        "NOT_A_RULE",
+        "bookkeeping (GAP4 step 7's per-refit record): appends one dict of counts (added, pruned, "
+        "cause, held, pending, zero rows) to a list the flip-rate report reads. It carries the learn "
+        "verb 'fit' in its name only; it reads no error signal and moves no weight",
+    ),
 }
 
 SAFE_DISTANCE = CONTACT * 3.0  # 0.12 m -- perception-only channel, never in a reflex/danger band

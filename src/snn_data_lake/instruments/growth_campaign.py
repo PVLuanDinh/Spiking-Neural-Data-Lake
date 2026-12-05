@@ -25,15 +25,22 @@ C16, C9-C11, the literal-loop pair and the T1 / Astra / feed runners.
 import hashlib
 import itertools
 import os
+import random
 import subprocess
 import sys
 from pathlib import Path
 from unittest import mock
 
 from snn_data_lake.growth import capacity_certificate
-from snn_data_lake.growth.grown_code import GrownUnit, admit_rows
-from snn_data_lake.growth.growth_loop import GrowthLoop, label_probabilities, trace_train
+from snn_data_lake.growth.grown_code import GrownUnit, _drive, admit_rows
+from snn_data_lake.growth.growth_loop import (
+    A_MAX,
+    GrowthLoop,
+    label_probabilities,
+    trace_train,
+)
 from snn_data_lake.infra import paired_statistic as pc
+from snn_data_lake.instruments import delayed_cue as dc
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.readout.interaction_learning import text_features
 from snn_data_lake.readout.posed_problem import chat_grown_drives, unit_rows, units_from_rows
@@ -42,8 +49,21 @@ from snn_data_lake.substrate import home as home_mod
 DEV_SEEDS = tuple(
     range(9000, 9100)
 )  # exposed: design measurements, smoke runs (9040-9047 the T1 pilot)
-CONFIRMATORY_SEEDS = tuple(range(9100, 9108))  # S = 8, the primary family, read once
-RESERVE_SEEDS = tuple(range(9108, 9116))
+# Dated pre-data amendment 2026-12-05 (b) (g3-growth-loop.md): the confirmatory block and its reserve
+# moved off 9100-9115 after F32's posed-fork probe ran on 9100-9105 (the block was contaminated).
+CONFIRMATORY_SEEDS = tuple(range(9400, 9408))  # S = 8, the primary family, read once
+RESERVE_SEEDS = tuple(range(9408, 9416))
+EXPOSED_F32 = tuple(range(9100, 9106))  # exposed to F32's probe: never confirmatory, never reserve
+WITHDRAWN = tuple(range(9106, 9116))  # unrun; withdrawn from confirmatory and reserve use
+#: The canonical board's claim on 9400-9415 (SEEDS.md is not in the repo): a dict with file, line,
+#: time and sha256, recorded on the owner's machine (board grep 9400-9415 clean, positive control
+#: 11510 found). None would mean unclaimed, and `preflight` refuses every seed of the moved blocks.
+G3_BOARD_CLAIM = {
+    "file": "memory/archive/sndl-board-live/SEEDS.md",
+    "line": 47,  # 48: 9100-9105 EXPOSED (F32); 49: 9106-9115 WITHDRAWN; 50: 9060-9070 F32 rerun
+    "time": "2026-12-05T08:57Z",
+    "sha256": "5aab931167f1e87c10078a97b9604af8246bf5e59fdb4f4d95ff2803a6ce94b8",
+}
 FEED_SEEDS = tuple(range(9200, 9208))
 FEED_RESERVE_SEEDS = tuple(range(9208, 9216))
 T1_SEEDS = tuple(range(9300, 9308))  # T1 + Astra, PRESIZED included
@@ -107,6 +127,17 @@ def preflight(seeds, *, go=None):
     outside = [s for s in seeds if not BLOCK[0] <= s < BLOCK[1]]
     if outside:
         raise PermissionError(f"seeds outside G3's block 9000-9999: {outside}")
+    moved = [s for s in seeds if s in EXPOSED_F32 or s in WITHDRAWN]
+    if moved:
+        raise PermissionError(
+            f"seeds of the old block 9100-9115 are not G3's any more (9100-9105 exposed to F32, "
+            f"9106-9115 withdrawn; amendment 2026-12-05 (b)): {moved}"
+        )
+    claimed = [s for s in seeds if s in CONFIRMATORY_SEEDS or s in RESERVE_SEEDS]
+    if claimed and G3_BOARD_CLAIM is None:
+        raise PermissionError(
+            f"seeds of 9400-9415 are refused until the board claim is recorded (G3_BOARD_CLAIM): {claimed}"
+        )
     unregistered = [s for s in seeds if s not in REGISTERED]
     if unregistered:
         raise PermissionError(f"seeds in no registered block of G3's 9000-9999: {unregistered}")
@@ -314,6 +345,7 @@ class ArmLearner:
         self.epochs_taught = 0
         self.attempts = []  # per attempt: size, epochs actually taught, epoch-end validation reads, solved
         self.last_diagnosis = None
+        self._future = None  # the ONE future read (2.8), kept so C10's score re-reads nothing
         self._install(())
 
     def _install(self, units):
@@ -330,9 +362,9 @@ class ArmLearner:
 
     @property
     def segment(self):
-        return tuple(
-            units_from_rows(self.learner._g9_context["units"], len(self.learner.responses))
-        )
+        context = self.learner._g9_context  # None = the port absent (C16's NONE cell): no segment
+        rows = context["units"] if context is not None else []
+        return tuple(units_from_rows(rows, len(self.learner.responses)))
 
     def diagnose(self):
         """2.4 on the CURRENT code (frozen + grown segment); no history form (probe-only reader)."""
@@ -370,8 +402,13 @@ class ArmLearner:
 
     def future_solved(self):
         """The once-only judgement after a validation solve (2.8), learning OFF."""
-        reads = tp.read_split(self.problem, self.seed, "future", self.reader.route)
-        return tp.solved(self.problem, self.seed, "future", reads)
+        return tp.solved(self.problem, self.seed, "future", self.future_reads())
+
+    def future_reads(self):
+        """The future split's [(answer, label)], read ONCE per arm, learning OFF; later calls return that read."""
+        if self._future is None:
+            self._future = tp.read_split(self.problem, self.seed, "future", self.reader.route)
+        return self._future
 
     def _rows(self, probes):
         """[(ranks, y one-hot, p)] for (text, label) pairs, p = softmax of the CURRENT drives (D4)."""
@@ -398,19 +435,25 @@ def _sign(i, count):
     return 1 if i < count - 1 else -1  # a batch's LAST unit is its one inhibitory unit (2.7)
 
 
-def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES):
+def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False):
     """2.5 + V3: per batch slot, `k` candidates trace-trained against the learner's CURRENT residual (re-read
     at every draw), the one with the largest Eq. 6 contribution on the validation presentations kept (ties to
-    the lowest unit_id); losers are never admitted. Returns source(count) -> (units, evaluations)."""
+    the lowest unit_id); losers are never admitted. Returns source(count) -> (units, evaluations).
+    `shuffle` is C10's control: at every draw the taught items' label vectors are permuted across the items
+    before trace-training (the draw's own stream); selection still reads the TRUE validation labels."""
     from snn_data_lake.growth.candidate_lifecycle import contribution
     from snn_data_lake.growth.grown_code import segment_psp
 
-    ids = itertools.count()
+    ids, draws = itertools.count(), itertools.count()
     n_in, n_labels = arm.learner.n_in, len(arm.learner.responses)
     t = train
 
     def source(count):
         items, val = arm.trace_items(), arm.validation_rows()
+        if shuffle:
+            ys = [row[1] for row in items]
+            random.Random(_unit_stream("c10-shuffle", arm.seed, next(draws))).shuffle(ys)
+            items = [(row[0], y, row[2]) for row, y in zip(items, ys, strict=True)]
         residual = [[y - p for y, p in zip(row[1], row[2], strict=True)] for row in val]
         units = []
         for i in range(count):
@@ -569,6 +612,316 @@ def presized_outcome(arm_name, make_arm, targeted, *, budget, batch=9, source=No
     return {"solved": False, "future_solved": False, "size": None, "state": "UNSOLVED"}
 
 
+# ---- C9: the gain needs the new units (2.9 row C9 and "C9's comparison population") -------------------------
+def _future_hits(arm):
+    """A fresh learning-OFF future read: one bool per presentation (C9's per-item unit)."""
+    reads = tp.read_split(arm.problem, arm.seed, "future", arm.reader.route)
+    return [answer == label for answer, label in reads]
+
+
+def c9_read(arm):
+    """C9 on one SOLVED arm (a missing solve is REFUSED: it is no silencing result). Reads the future split
+    with every grown unit silenced (must fail) and, on a combo family, with the k matched grown units and,
+    separately, the k matched DISTRACTOR input sources silenced (the sources must not fail it); elsewhere the
+    row is labelled "no matched control". The learner is restored after every read; nothing is taught."""
+    from snn_data_lake.growth.candidate_lifecycle import match_sources, silence_units
+    from snn_data_lake.growth.grown_code import latency
+
+    if not (arm.attempts and arm.attempts[-1]["solved"] and arm.future_solved()):
+        return {"state": "REFUSED", "why": "the arm did not solve validation and future"}
+    learner, segment, context = arm.learner, arm.segment, arm.learner._g9_context
+    texts = [arm.reader.text(e) for e in arm.problem.episodes(arm.seed, "future")]
+
+    def silenced(ids):
+        arm._install(silence_units(segment, ids))
+        try:
+            return _future_hits(arm)
+        finally:
+            learner._g9_context = context
+
+    out = {
+        "state": "READ",
+        "grown": len(segment),
+        "items": texts,
+        "hits": [answer == label for answer, label in arm.future_reads()],
+        "all_silenced": silenced([u.unit_id for u in segment]),
+    }
+    family = tp.COMBO_FAMILIES.get(getattr(arm.problem, "family", None))
+    if family is None:
+        return {**out, "control": "no matched control"}
+    ranks = [list(learner.encode(text_features(t, learner.n_in))) for t in texts]
+    grown = [
+        (
+            u.unit_id,
+            sum(x * x for x in u.out) ** 0.5,
+            sum(latency(u, r, learner.tau) is not None for r in ranks) / len(ranks),
+        )
+        for u in segment
+        if u.active
+    ]
+    buckets = {dc.bucket(w): w for w in family["R1"] + family["R2"]}
+    sources = [
+        (
+            b,
+            sum(n.w[b] ** 2 for n in learner.neurons) ** 0.5,
+            sum(word in t.split() for t in texts) / len(texts),
+        )
+        for b, word in sorted(buckets.items())
+    ]
+    pairs = match_sources(sources, grown)
+    out.update(k=len(pairs), pairs=pairs)
+    if not pairs:
+        return {**out, "control": "no matched pair"}
+    out["matched_grown_silenced"] = silenced([uid for _, uid in pairs])
+    kept = [[n.w[b] for b, _ in pairs] for n in learner.neurons]
+    try:
+        for n in learner.neurons:
+            for b, _ in pairs:
+                n.w[b] = 0.0
+        out["matched_sources_silenced"] = _future_hits(arm)
+    finally:
+        for n, row in zip(learner.neurons, kept, strict=True):
+            for (b, _), value in zip(pairs, row, strict=True):
+                n.w[b] = value
+    return {**out, "control": "matched"}
+
+
+def c9_verdict(row):
+    """PASS iff silencing every grown unit fails future AND (matched control) silencing the matched
+    distractor sources does not; REFUSED on an unsolved arm; UNCONTROLLED where no matched control exists
+    (the all-silenced reading is reported, never called a pass)."""
+    if row["state"] == "REFUSED":
+        return "REFUSED"
+    if all(row["all_silenced"]):
+        return "RED"
+    if row["control"] != "matched":
+        return "UNCONTROLLED"
+    return "PASS" if all(row["matched_sources_silenced"]) else "RED"
+
+
+# ---- C10: the candidates' training signal matters (2.9 row C10; record g3-c10-shuffled-labels-1205.md) -----
+def future_score(arm):
+    """C10's endpoint: the fraction of the arm's one future read answered correctly."""
+    reads = arm.future_reads()
+    return sum(answer == label for answer, label in reads) / len(reads)
+
+
+def c10_pair(
+    true_arm,
+    shuffled_arm,
+    true_ledger,
+    shuffled_ledger,
+    *,
+    batch=9,
+    admission=None,
+    epochs=EPOCHS,
+    train=TRAIN,
+    k=K_CANDIDATES,
+):
+    """One seed's C10 pair on two fresh arms and ledgers. The true-label arm is TARGETED as registered. The
+    shuffled arm trace-trains its candidates on shuffled teaching labels and holds the rest constant: the
+    diagnosis is not re-read (the true arm's licence stands for every batch), the candidate budget is `k`,
+    selection reads the true validation labels, and it admits exactly the true arm's batch count. A true arm
+    that admitted nothing gives no pair (REFUSED). Returns both outcomes, both future scores and d = true -
+    shuffled (superiority, ruling 9a)."""
+    out = run_arm(
+        "TARGETED",
+        true_arm,
+        true_ledger,
+        batch=batch,
+        admission=admission,
+        epochs=epochs,
+        source=targeted_source(true_arm, train=train, k=k),
+    )
+    batches = len(true_arm.segment) // batch
+    if batches == 0:
+        return {"state": "REFUSED", "why": "the true-label arm admitted no batch", "true": out}
+    draw, given = targeted_source(shuffled_arm, train=train, k=k, shuffle=True), itertools.count()
+    problem = shuffled_arm.problem
+    state = (
+        GrowthLoop(
+            shuffled_arm,
+            problem.id,
+            shuffled_ledger,
+            lambda count: draw(count) if next(given) < batches else [],
+            batch,
+            gated=False,
+            epochs=epochs,
+            n_codes=problem.n_teach_codes(shuffled_arm.seed),
+            admission=admission,
+            resolve_problem=lambda pid: pid == problem.id,
+        )
+        .run()
+        .state
+    )
+    scores = {"true": future_score(true_arm), "shuffled": future_score(shuffled_arm)}
+    return {
+        "state": "READ",
+        "batches": batches,
+        "true": {**out, "score": scores["true"]},
+        "shuffled": {
+            "state": state,
+            "size": len(shuffled_arm.segment),
+            "score": scores["shuffled"],
+        },
+        "d": scores["true"] - scores["shuffled"],
+    }
+
+
+# ---- C16: the grown-segment port's positive control (2.9 row C16; record g3-c16-port-control-1205.md) ------
+C16_SEEDS = tuple(range(9900, 9908))  # the row's fixture seeds
+#: problem id -> `delayed_cue.witness_units` name
+C16_PROBLEMS = {"c1d": "c1d", "i.S0C1": "S0C1", "ii.xor": "ii"}
+C16_CELLS = ("WITNESS", "MASKED", "INCAPABLE", "NONE", "DECOY", "WITNESS_STACK")
+C16_REDS = (
+    "MASKED",
+    "INCAPABLE",
+    "NONE",
+)  # must stay unsolved; DECOY and WITNESS_STACK are reported only
+
+
+#: fold 3 (reviewer A): the longest exposure one confirmatory loop run can teach -- 5 whole batches inside the
+#: 52-unit budget, each followed by one attempt, plus A_MAX no-growth attempts in each of the 6 stretches around
+#: them (growth_loop.run) -- so the reds are also read unsolved at this horizon
+C16_HORIZON = (5 + 6 * A_MAX) * EPOCHS
+
+
+class C16Refused(ValueError):
+    """A planted unit cannot be expressed as a first-crossing grown unit on this problem's taught texts."""
+
+
+def c16_embed(arm, uid, w, fires):
+    """The grown unit with input weights `w` that spikes on exactly the taught texts where `fires(phi)` holds.
+    A grown unit fires at the FIRST step in its window whose drive reaches threshold, so its threshold is the
+    midpoint between the lowest peak drive of a firing text and the highest of a non-firing one (label-free);
+    no such gap -> C16Refused. Window = the learner's t_post, the step the witness's static code is read at."""
+    learner = arm.learner
+    window, zero = int(learner.t_post), (0.0,) * len(learner.responses)
+    probe = GrownUnit(uid, tuple(w), 0.0, window, 1, zero)
+    on, off = [], []
+    for text in sorted(set(arm.texts)):
+        ranks = list(learner.encode(text_features(text, learner.n_in)))
+        peak = max(_drive(probe, ranks, learner.tau, t) for t in range(1, window + 1))
+        (on if fires(dc.code(text)) else off).append(peak)
+    if not on or not off or min(on) <= max(off):
+        raise C16Refused(f"unit {uid}: no threshold separates firing from non-firing taught texts")
+    return GrownUnit(uid, tuple(w), (min(on) + max(off)) / 2, window, 1, zero)
+
+
+def c16_units(arm, cell, witness_name):
+    """The planted segment of one cell. WITNESS: G2's two hand units. MASKED: the same units silenced.
+    INCAPABLE: equal count and norm, unit i reading ONE word slot (the i-th synapse the witness reads).
+    DECOY: G2's random units from the arm's seed. NONE: no segment."""
+    if cell == "NONE":
+        return ()
+    witness = dc.witness_units(witness_name)
+    if cell == "DECOY":
+        planted = dc.decoy_units(sorted(set(arm.texts)), len(witness), arm.seed)
+    elif cell == "INCAPABLE":
+        planted = []
+        for i, unit in enumerate(witness):
+            slots = [j for j, x in enumerate(unit.w) if x != 0.0]
+            w = [0.0] * len(unit.w)
+            w[slots[i % len(slots)]] = sum(x * x for x in unit.w) ** 0.5
+            planted.append(dc.ThresholdUnit(w, 0.0))
+    else:
+        planted = witness
+    units = tuple(c16_embed(arm, i, u.w, u.fires) for i, u in enumerate(planted))
+    return tuple(u.silenced() for u in units) if cell == "MASKED" else units
+
+
+def c16_agreement(problem_id, seed):
+    """Fold 4 (reviewer A): how often each embedded witness unit spikes exactly where the static witness
+    fires, on the validation and future probe texts (label-free; no learner output is read). Returns
+    {split: [agreeing texts, texts]} summed over the two units."""
+    from snn_data_lake.growth.grown_code import latency
+
+    learner = tp.canonical_incumbent(seed)
+    arm = ArmLearner(learner, tp.PROBLEMS[problem_id], seed)
+    name = C16_PROBLEMS[problem_id]
+    pairs = list(zip(c16_units(arm, "WITNESS", name), dc.witness_units(name), strict=True))
+    out = {}
+    for split in ("validation", "future"):
+        texts = [arm.reader.text(e) for e in arm.problem.episodes(seed, split)]
+        agree = 0
+        for text in texts:
+            ranks = list(learner.encode(text_features(text, learner.n_in)))
+            agree += sum(
+                (latency(unit, ranks, learner.tau) is not None) == hand.fires(dc.code(text))
+                for unit, hand in pairs
+            )
+        out[split] = [agree, len(texts) * len(pairs)]
+    return out
+
+
+def c16_cell(problem_id, seed, cell, *, epochs=EPOCHS):
+    """One (problem, seed, cell) run: the bare learner (canonical incumbent, plasticity stack off; WITNESS_STACK
+    keeps the stack) reads the planted units through the port and is taught one attempt of `epochs`; future is
+    read once, only after a validation solve. INCAPABLE's certificate is read BEFORE teaching."""
+    if cell not in C16_CELLS:
+        raise ValueError(f"unknown C16 cell {cell!r}")
+    if seed not in C16_SEEDS:
+        raise PermissionError(f"C16 runs on fixture seeds {C16_SEEDS[0]}-{C16_SEEDS[-1]} only")
+    learner = tp.canonical_incumbent(seed)
+    if cell != "WITNESS_STACK":
+        learner.stack = None
+    arm = ArmLearner(learner, tp.PROBLEMS[problem_id], seed)
+    row = {"problem": problem_id, "seed": seed, "cell": cell}
+    try:
+        name = C16_PROBLEMS[problem_id]
+        units = c16_units(arm, "WITNESS" if cell == "WITNESS_STACK" else cell, name)
+    except C16Refused as refused:
+        return {**row, "state": "REFUSED", "why": str(refused)}
+    arm._install(units)
+    if cell == "NONE":
+        learner._g9_context = None  # the port None: the incumbent itself
+    else:
+        row["diagnosis"] = arm.diagnose()
+    solved = arm.attempt(epochs)
+    return {
+        **row,
+        "state": "SOLVED" if solved else "UNSOLVED",
+        "epochs": arm.attempts[-1]["epochs"],
+        "future_solved": solved and arm.future_solved(),
+    }
+
+
+def c16_verdict(rows):
+    """Per problem: PASS iff WITNESS solves validation and future on every C16 seed, every red cell is UNSOLVED
+    on every seed and every INCAPABLE certificate read CAPACITY; REFUSED iff a WITNESS embedding was refused;
+    INCOMPLETE on a missing cell; else RED."""
+    out = {}
+    for pid in sorted({r["problem"] for r in rows}):
+        got = {(r["seed"], r["cell"]): r for r in rows if r["problem"] == pid}
+        need = [(s, c) for s in C16_SEEDS for c in ("WITNESS", *C16_REDS)]
+        if any(k not in got for k in need):
+            out[pid] = "INCOMPLETE"
+        elif any(got[s, "WITNESS"]["state"] == "REFUSED" for s in C16_SEEDS):
+            out[pid] = "REFUSED"
+        else:
+            ok = all(
+                got[s, "WITNESS"]["state"] == "SOLVED" and got[s, "WITNESS"]["future_solved"]
+                for s in C16_SEEDS
+            )
+            ok = ok and all(got[s, c]["state"] == "UNSOLVED" for s in C16_SEEDS for c in C16_REDS)
+            ok = ok and all(got[s, "INCAPABLE"]["diagnosis"] == "CAPACITY" for s in C16_SEEDS)
+            out[pid] = "PASS" if ok else "RED"
+    return out
+
+
+def c16_campaign(out_path, *, problems=tuple(C16_PROBLEMS), seeds=C16_SEEDS):
+    """Run every (problem, seed, cell) and append one JSON row each to `out_path`; returns the verdicts."""
+    import json
+
+    rows = []
+    with open(out_path, "a", encoding="utf-8") as fh:
+        for pid, seed, cell in itertools.product(problems, seeds, C16_CELLS):
+            rows.append(c16_cell(pid, seed, cell))
+            fh.write(json.dumps(rows[-1], sort_keys=True) + "\n")
+            fh.flush()
+    return c16_verdict(rows)
+
+
 def main():
     """Self-check: the penalty grid, the restricted score, ruling 9 vs 9a on a degenerate sample, the verdict
     on a planted pass, preflight's refusals and the child's refusal without a home."""
@@ -611,4 +964,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["c16"]:
+        print(c16_campaign(sys.argv[2]))
+    else:
+        main()
