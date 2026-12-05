@@ -103,12 +103,18 @@ class EngineBinder:
         cap,
         initial,
         margin=0.0,
+        redraw_problems=None,
     ):
         if engine.mode != "CARRIED" or engine.apply_settings != HOOK:
             raise BinderRefused(f"the binder needs a CARRIED engine built with the hook {HOOK}")
         se.check_sealed(store, engine.scorer_homes())
         self.engine, self.store, self.tag, self.cap, self.margin = engine, store, tag, cap, margin
-        self._problems = {"train": train_problems, "keep": keep_problems, "exam": exam_problems}
+        self._problems = {
+            "train": train_problems,
+            "keep": keep_problems,
+            "exam": exam_problems,
+            "redraw": redraw_problems,
+        }
         self._used, self._ran, self._copies, self._exam = {}, -1, 0, {}
         self.sittings, self.training, self.forks, self.decisions = [], [], [], []
         self.archive = engine.home(0) / SETTINGS_FILE
@@ -180,7 +186,7 @@ class EngineBinder:
         self._ran = generation
         self._exam[generation] = self._sit_exam(generation, dict(values))
 
-    def _compare(self, kind, before, after, g):
+    def _compare(self, kind, before, after, g, role="keep"):
         if g != self._ran:
             raise BinderRefused(f"generation {g} was not begun before its {kind} comparison")
         e, sides, state = self.engine, iter(SIDES), {"copy": None, "side": None}
@@ -191,7 +197,7 @@ class EngineBinder:
             return self._fresh(f"{kind}-{state['side']}", g, problem, copy, settings)
 
         mini = [(p, e.seed) for p in self._ids("train", g + 1)]
-        got = e.keep(g, self._ids("keep", g), before, after, sit, mini=mini)
+        got = e.keep(g, self._ids(role, g), before, after, sit, mini=mini)
         for side, fork in got["fork"].items():
             ticks = fork["receipt"]["gen_ticks"]
             self.forks.append({"generation": g, "kind": kind, "side": side, "ticks": ticks})
@@ -210,6 +216,16 @@ class EngineBinder:
         """Pilot only: the same settings on both sides. Returns the absolute difference in mean KEEP cost."""
         row = self._compare("aa", values, values, generation)
         return abs(row["cost"]["before"] - row["cost"]["after"])
+
+    def redraw_read(self, before, after, generation):
+        """Pilot only: the same comparison on REDRAWN KEEP problems (`redraw_problems(g)`, used nowhere
+        else). Returns True if its verdict reverses the generation's keep decision; the rate of that over
+        the pilot is the lock-in check's planted noise rate."""
+        first = [d for d in self.decisions if d["generation"] == generation and d["kind"] == "keep"]
+        if len(first) != 1:
+            raise BinderRefused(f"generation {generation} has no single keep decision to redraw")
+        again = self._compare("redraw", before, after, generation, role="redraw")
+        return again["kept"] != first[0]["kept"]
 
     def cost(self, values, generation):
         """Mean presentations (unsolved censored at the cap) on the generation's EXAM, as sat at `begin`."""

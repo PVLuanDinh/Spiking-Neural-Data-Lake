@@ -117,6 +117,12 @@ def test_the_margin_decides_a_keep(root):
             b.keep({}, {"p": 8, "s": True}, 0) is False
         )  # a gain of exactly the margin is not kept
         assert b.keep({}, {"p": 1, "s": False}, 0) is False  # fewer solved is never kept
+        with pytest.raises(gb.BinderRefused, match="no single keep decision"):
+            b.redraw_read({}, {"p": 7, "s": True}, 0)
+        b.decisions[:] = b.decisions[:1]  # generation 0's one decision: kept
+        b._problems["redraw"] = lambda g: []
+        assert b.redraw_read({}, {"p": 7, "s": True}, 0) is False  # the redraw agrees
+        assert b.redraw_read({}, {"p": 9, "s": True}, 0) is True  # the redraw reverses it
 
 
 def test_red_refusals(root, monkeypatch):
