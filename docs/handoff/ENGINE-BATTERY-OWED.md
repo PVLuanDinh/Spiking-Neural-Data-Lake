@@ -6,7 +6,7 @@ So: no battery between pieces; ONE full battery on ONE composed head at the end,
 Kept by thread "Track battery-owed list for SNDL Engine" on claude/project-thread-o9kem7 (PR 21). Build threads
 send lines through the coordinator; this file is the merge of them. Each thread's own log stays authoritative for its rows.
 
-Read 2026-12-05 08:30Z against origin/main f37dd1bf. "+a/-b" = commits ahead/behind main.
+Read 2026-12-05 (from 08:30Z) against origin/main f37dd1bf. "+a/-b" = commits ahead/behind main.
 
 ## 1. The final battery (what "full battery" means for every row below)
 
@@ -190,7 +190,7 @@ branch order (`git log --reverse 85be9325..5bc770d5`).
 Inherited base reds (from the landing branch, not PR 26's own): p5b, native_ratchet readout:zlib (clears with PR 14),
 two test_sleep_pruner_census runtime-census tests.
 
-### 2i. Dry-run merge conflicts between stacks (git merge-tree, 2026-12-05 08:50Z; object reads only)
+### 2i. Dry-run merge conflicts between stacks (git merge-tree, 2026-12-05; object reads only)
 
 | pair | conflicting files |
 |---|---|
@@ -267,13 +267,13 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     FR-037..040): OPEN per CLAUDE.md's combined-plan handoff.
 
 ## 5. Change log
-- 2026-12-05 09:10Z(local): G6 lines 6-9 + posed_binding; PR 31; four new thread branches; 212 local branches pushed.
-- 2026-12-05 09:40Z: GAP5 correction; new cloud threads; design-rows docs branch.
-- 2026-12-05 09:20Z: PR 28 (G10 RSI, top row) and PR 29 (G9 re-cut).
-- 2026-12-05 09:15Z: F32 lines; PR 27 (T102); G9 re-cut branch (local).
-- 2026-12-05 09:05Z: PR 16 lines (2l) + AGN-first ordering constraint; PR 14 729ed3a2; RSI top row expected.
-- 2026-12-05 09:00Z: PR 24 lines (2j); PR 26 per-round lines (2k); heads PR 14 7528c8d6, PR 24 408a0ad, PR 25 962b217; R1 branch; G9 re-cut with CI1.
-- 2026-12-05 08:50Z: PR 22 lines (2h); dry-run conflicts (2i); B8 taken; G6 rulings; T4 re-pin.
-- 2026-12-05 08:45Z: CI1 step 6 claim line (bd572869); section 4 assignments.
-- 2026-12-05 08:40Z: added CI1/AGN (PR 14), landing (PR 18), G3/one-grower (PR 23) logs; heads updated.
-- 2026-12-05 08:30Z: created from 11 open draft PRs + 3 relayed thread logs (widening, journal reader, G5).
+- 2026-12-05: G6 lines 6-9 + posed_binding; PR 31; four new thread branches; 212 local branches pushed.
+- 2026-12-05: GAP5 correction; new cloud threads; design-rows docs branch.
+- 2026-12-05: PR 28 (G10 RSI, top row) and PR 29 (G9 re-cut).
+- 2026-12-05: F32 lines; PR 27 (T102); G9 re-cut branch (local).
+- 2026-12-05: PR 16 lines (2l) + AGN-first ordering constraint; PR 14 729ed3a2; RSI top row expected.
+- 2026-12-05: PR 24 lines (2j); PR 26 per-round lines (2k); heads PR 14 7528c8d6, PR 24 408a0ad, PR 25 962b217; R1 branch; G9 re-cut with CI1.
+- 2026-12-05: PR 22 lines (2h); dry-run conflicts (2i); B8 taken; G6 rulings; T4 re-pin.
+- 2026-12-05: CI1 step 6 claim line (bd572869); section 4 assignments.
+- 2026-12-05: added CI1/AGN (PR 14), landing (PR 18), G3/one-grower (PR 23) logs; heads updated.
+- 2026-12-05: created from 11 open draft PRs + 3 relayed thread logs (widening, journal reader, G5).
