@@ -4,7 +4,7 @@ DRAFT, 2026-12-05, cloud thread "Build the join-fed unit live caller". Nothing i
 seed has been claimed. It goes to the reviewer debate (C and D) under Luan's standing rule of 2026-12-05 08:39Z.
 It decides one thing: does a fed unit that JOINS THE reservoir (decided design, JOIN-CALLER-DESIGN-1205.md r3/r4)
 do better than the same unit KEPT feed-only? If not, the join is not built into the live path (P8) and the seam is
-deleted under dormancy_gate EXEMPT["feed_readout"]'s retire clause.
+deleted under dormancy_gate EXEMPT["feed_readout"]'s retire clause. *[SUPERSEDED by r2 item 6: a null writes a NULL-RECORD and owes one 10x retest on m before any deletion proposal.]*
 
 ## 1. Why a join could matter (the hypothesis)
 
@@ -47,7 +47,7 @@ the problem the units were grown for.
 - Build the join into the live path only if the primary is superior (paired t over S seeds, bar from
   `infra/paired_statistic.T_BAR`, degenerate reads NOT MET, the G3 rule 9a) AND the retention guard is
   non-inferior AND JOIN beats JOIN-RAND on the primary.
-- Otherwise: NOT MET; the join is not wired live; the seam's deletion is proposed (P8). Leave infrastructure stays
+- Otherwise: NOT MET; the join is not wired live; the seam's deletion is proposed (P8). *[SUPERSEDED by r2 item 6.]* Leave infrastructure stays
   only if another consumer needs it (none known).
 - S = 8 seeds (G3's family size), OPEN VALUE V-S; a power check from the dev pilot sets it before freezing.
 
@@ -145,3 +145,20 @@ than the attribution branch in item 2; "wait for a larger joined population" (C,
   guard, R3 identical arms read NOT MET (zero-spread guard holds), the attribution, more-units and unpowered branches,
   the stopped-seed rule, refusals, and JOIN-PERM's row law. R4 (a corrupt join row refused before any write) is
   `test_join_row_digest_covers_the_unit_sign_and_encoder_row` in tests/test_join_leave.py.
+
+### r2 pre-pilot text (reviewer C's confirm, 09:20Z): the sensitive-band budget rule, written before any pilot read
+
+- **Band.** With c = chance accuracy on B (1 / the number of B's labels), FEED's B held-out accuracy must lie in the
+  middle half from chance to ceiling: **[c + 0.25 (1 - c), c + 0.75 (1 - c)]**. The upper edge leaves room above it for
+  the 0.05 effect.
+- **Budget rule.** B's teaching budget E_B is the smallest value on the fixed grid **{25, 50, 100, 200, 400} epochs**
+  at which the pilot block's (9960-9967) FEED median B held-out accuracy lies inside the band. That E_B is frozen. If no
+  grid value lands inside the band, nothing freezes; the prereg goes back to the debate (another B or another grid).
+- **Ceiling.** Epochs-to-solve is secondary only; it can't sit at a ceiling because a censored seed takes G3's failure
+  penalty at E = 400.
+- **Item 5, a stated choice.** The correction covers all three contrasts although the build decision needs all of them
+  (an intersection-union test would allow the uncorrected bar on each). It is conservative, kept on purpose because
+  the attribution branch reads JOIN - JOIN-PERM on its own.
+- **Recorded from the latch decision (owned by the landing thread):** after any join, leave or encoder swap, saved
+  posed carriers resume at an episode boundary with a fresh reset fork at the new width (a new unit is a zero column,
+  a left unit is masked).
