@@ -258,3 +258,44 @@ quoted in section 1; a dated note in the G3 file pointing here is owed with the 
 - A: once a home has grown, restart mode holds on it until step 11; T5's fresh-home runs describe grid mode.
 - B1: the restart-mode test is read once, at construction.
 - B2: the spacing of 60 is refit_holdout's cap constant in code, not a second literal.
+
+## 13. T5 as built (2026-12-05, PR 23; code, no data)
+
+**O-C (section 4)** in growth/grower.py `commit_percept`, called at the start of every refit, before the fit:
+- A sleep starts at the first `tick()` after an `observe()` (`_sleep_n`, never reused: a restart folds the
+  ledger's highest birth sleep / verdict sleep). In the harness (observe, tick, 1:1) every refit is a new sleep;
+  in the live brain several refits can share one sleep, and their candidates share its number.
+- Each admitted unit is PENDING with its birth sleep (on the birth row, `birth_sleep`) and the process append
+  count at birth. A later sleep judges the due candidates on the rows buffered after the latest of their births
+  (`heldout_prune` with `eligible` = the candidates only; every other unit's removal is +inf). A restored
+  PENDING candidate's mark is 0: only rows buffered after the restart count as post-birth.
+- Under MIN_VERDICT_SLICE = 10 post-birth rows, `heldout_prune`'s own "too few rows", or a slice holding a
+  category the model was never solved for: no verdict, still PENDING, no row.
+- The refit's earn-your-place prune may not drop a PENDING candidate (`prune_unearned(protect=...)`).
+- Rows, ledger-bound, in G6's A12 order: `sleep_mask_prepared` (sleep_mask_apply.prepare), one `sleep_save` per
+  candidate {problem_id, unit_id, sleep_id, sleep_n, mask_digest, verdict}, `unit_retire` for the pruned (the
+  apply), `sleep_mask_commit`. Restore reads a verdict only when its mask is committed (mask_committed). Disclosed:
+  a crash after the retire rows and before the commit leaves those units retired (restart honours retirements)
+  with uncommitted verdicts.
+- `commit_percept` is the third writer of the live model (unit_label_gate `_MODEL_WRITERS`).
+- Retention (design, Retention): `engine.retention_probe(kept ids) -> bool`; a breach prunes all due candidates.
+  None today: the grower holds no other solved problem until T6 (vacuous, disclosed).
+- Birth rows written before T5 carry no birth sleep and are read as committed. A bare engine (no ledger) keeps
+  PENDING in memory only; its restore has nothing to restore it from.
+- sleep_mask_apply's dormancy EXEMPT row is retired under its own retire condition (mask rows on the live sleep
+  path); the module census declares it (tests/test_grower.py `_RECLASSIFIED_EXEMPT_TO_REACHABLE`).
+
+**GAP4 step 5 (section 3)** in growth/growth_loop.py: `STANDING_PROBLEMS = {"percept"}`, read only by
+`new_teaching`; a standing episode passes its allowance (`budget=`) and report fields; its first episode writes
+the "open" row; the fold reads each teach row's allowance; taught problems keep k_max and may not pass a budget.
+Dated P3 row in code: expires 2026-12-31 (no production caller until GAP4 step 10).
+
+**Reds built:** OC-R1, OC-R2, OC-R3, OC-R4 (with its planted wrong order), OC-R5, the retention red, D1-R1,
+D1-R1c, r21 red 5b-step5 (fold and lapse), D1-R7 (static, with its planted reader): tests/test_one_grower_t5_
+commit.py.
+
+**Not built in T5, owed:** the refit-side opening rule and budget pause (GAP4 steps 8 and 10: the pre-fit
+predicate ask, turnover renewal at the refit, restart mode), so D1-R2..R6 and D1-R8..R10 wait on them; the
+design's two controls (prune-random at matched count, no-grace) as measuring arms; T5's runs vs T1 (Luan's
+machine). Fingerprints moved (candidates now wait a sleep), so every pinned percept fingerprint needs re-pinning
+on Luan's machine with the T0/T1 re-pin already owed.
