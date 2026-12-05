@@ -21,7 +21,12 @@ density source is adopted (a cited constant or a new design)". Positions keep th
 reader. After the date, placing new percept units is refused, never silent: AdmissionRefused means new percept units
 are not grown at all on this build (a growth stop, fail closed), not merely left unplaced (A+B, 22:34Z). Existing
 units are untouched. Next
-comes a research round for a published human cortex neuron density with sources, for A+B's debate; any adopted
+**Update 22:38Z: the trigger FIRED.** A+B adopted a density source (C1, 1.1e5 per mm^2, assumed, not measured;
+docs/handoff/g4-density-source-research-DRAFT-1205.md section "ADOPTION"). The growth stop described above therefore
+never applies; what stays provisional is the site and centre and the no-reader lock. The paragraph is kept as the
+decision as it stood at 22:34Z.
+
+Next (as decided at 22:28Z) came a research round for a published human cortex neuron density with sources, for A+B's debate; any adopted
 value is tagged "assumed, not measured". A new measurement design is not pursued. Design-constant spacing is the
 fallback. Still the owner's own yes: anything that makes the live brain read the density, and any first live
 admission that writes positions into the real lake.

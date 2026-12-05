@@ -453,12 +453,12 @@ CANDIDATE_COMPUTATION = {
 KNOWN_PROVISIONAL = {
     "snn_data_lake/growth/grower.py::label_percept": (
         "G4 Part B",
-        "percept units are placed at the G7 D6 FIXTURE site and density, marked "
-        "'provisional: G7 D6 fixture' in every birth row; no reader of their map position or "
-        "region is allowed until a density source is adopted (a cited constant or a new design). "
-        "Re-dated ONCE 2026-12-05 from 2026-12-31 (A+B; G4 Part B ended REFUSED, "
-        "evidence/g4-partb/RECORD-partb-closing-1205.md); after it grower.label_percept refuses: new percept units are not grown at all (growth stop, "
-        "fail closed); existing units untouched",
+        "percept units are placed at the G7 D6 FIXTURE site at the ADOPTED density (2026-12-05, "
+        "placement.DENSITY_ASSUMED_PER_MM2, assumed, not measured; G4 Part B ended REFUSED), marked "
+        "in every birth row; still provisional: the site and centre, and no reader of their map "
+        "position or region is allowed until the owner's yes to a live read. The density trigger "
+        "of the 2026-12-05 dated line FIRED, so no runtime growth stop applies; on this date the "
+        "battery reds until the site's source is settled or the row is re-dated",
         "2027-01-31",
     ),
     "snn_data_lake/growth/grower.py::migrate_legacy_percept": (

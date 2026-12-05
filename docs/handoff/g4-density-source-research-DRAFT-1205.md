@@ -49,3 +49,34 @@ because positions have no reader. Making the live brain read it, and any first l
 the real lake, stay Luan's own yes.
 
 Fallback (d), if no source survives review: a design-constant spacing named as such, with no biological claim.
+
+## ADOPTION (A+B DECIDED round 1, relayed 22:38Z; owner's standing delegation, reported after)
+
+Both reviewers checked S2 (PMC3432236) and S1 via Walloe 2014 (PMC4097828) themselves; the arithmetic
+21e9 / (2 x 97,300 mm^2) = 1.08e5 holds. No second fetched round needed.
+
+**ADOPTED: C1 = 1.1 x 10^5 neurons per mm^2 of midthickness sheet, through the full thickness, one constant, tagged
+"assumed, not measured"** (`placement.DENSITY_ASSUMED_PER_MM2`, source string `DENSITY_ASSUMED_SOURCE`).
+Losing position, recorded: A's 1.0 x 10^5 (one significant figure; near the female value 0.98 x 10^5, H01's donor
+being a 45-year-old woman). A accepted 1.1 x 10^5 because B preferred the sex midpoint.
+
+Conditions (all six in force):
+1. **The fixture's 2.7e4 is retired** (it undercounts by construction). The old name `DENSITY_FIXTURE_PER_MM2` is
+   kept only so importers merge cleanly; it carries the adopted value. The dated line's trigger "a density source is
+   adopted" FIRED: the runtime growth stop (`PLACEMENT_EXPIRES`, `label_percept` refusal) is removed before it ever
+   applied. **Still provisional:** the site and centre (the G7 D6 fixture cell) and the no-reader lock on positions.
+   The gate's KNOWN_PROVISIONAL row keeps 2027-01-31 as a battery-red date for those, not a growth stop.
+2. **C3 is dropped** (its thickness is not cited). C2 stays as a lower cross-check only.
+3. **Caveats, added to the four above:**
+   - (5) The count is neocortex only, while the area includes some non-neocortical cortex, so the figure is pulled
+     slightly low.
+   - (6) The cohort mismatch in its specific form: Danish autopsies across adult ages, against MRI of the young.
+   - (7) The individual range alone is 14.7-32 x 10^9, about 2x.
+4. **The 0.8-1.2 x 10^5 range is reported beside the constant and is never a reader input.** Per-area density is a
+   new row if the brain ever gets areas.
+5. **Density is adopted ALONE**, with no paired kernel length (no H01 kernel exists). Whatever reader first combines
+   this density with a kernel width must state both sources (same species and scale). It must also check that the
+   result gives a plausible number of partners per unit: 2x tighter spacing means about 4x the neighbours inside the
+   same kernel.
+6. **Nothing reads it today.** A live read of the density and the first live write of positions stay the owner's own
+   yes.

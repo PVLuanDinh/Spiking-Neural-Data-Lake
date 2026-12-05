@@ -60,8 +60,8 @@ def test_adopted_rows_are_labelled_ticketed_journaled_units(ledger):
         row = live[uid]
         assert row["origin"] == "born" and row["encoder"] == "multimodal percept n=64"
         assert row["placement_source"] == GR.PLACEMENT_SOURCE
-        assert row["placement_inputs"]["density_per_mm2"] == 2.7e4
-        assert "fixture" in row["placement_inputs"]["density_source"]
+        assert row["placement_inputs"]["density_per_mm2"] == 1.1e5  # adopted 2026-12-05
+        assert "assumed, not measured" in row["placement_inputs"]["density_source"]
         w, b = eng._model.W[i].tolist(), float(eng._model.b[i])
         assert row["row_digest"] == GR.row_digest(w, b)
         assert eng.placement[i] == (row["position"][4], row["layer"], row["sign"])
@@ -638,14 +638,3 @@ def test_each_refit_draws_from_its_own_candidate_seed(ledger, monkeypatch):
     blob = eng.growth_state_bytes()
     with np.load(io.BytesIO(blob)) as z:
         assert int(z["next_batch"]) == eng._next_batch >= ledger.next_batch_id()
-
-
-def test_placement_is_refused_after_its_renewed_date_and_never_silent(monkeypatch):
-    """Dated line 2026-12-05 (G4 Part B REFUSED): new percept units are not placed after
-    PLACEMENT_EXPIRES; on the date itself placement still runs."""
-    eng = _grown(None)
-    monkeypatch.setattr(GR, "_today", lambda: GR.PLACEMENT_EXPIRES)
-    GR.label_percept(eng, n_before=0, n_after_fit=0, survivors=[], inherited=0)
-    monkeypatch.setattr(GR, "_today", lambda: "2027-02-01")
-    with pytest.raises(GR.AdmissionRefused, match="placement: the provisional percept placement"):
-        GR.label_percept(eng, n_before=0, n_after_fit=0, survivors=[], inherited=0)
