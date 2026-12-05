@@ -55,7 +55,7 @@ A fixture look, not a measurement. measured SD: none (two seeds). effect: any dr
 least one seed. target: 2 fixture seeds. looks: one. spending: none. futility: the NO MOVEMENT rule above.
 cap: 2 seeds.
 
-## Addendum 1 (2026-12-05 ~20:15Z, written before it runs; asked by both reviewers after the look): the spike count
+## Addendum 1 (2026-12-05 ~20:15Z, written before it runs; asked by both reviewers after the look; confirmed by both 20:14Z with three one-liners folded before the run): the spike count
 
 Why. The look read plain = extra = sham to the presentation on both seeds, the signature of a check that
 could not have moved (P8 item 4). The look's NO MOVEMENT record does not stand until this count lands.
@@ -66,7 +66,9 @@ What runs. The same two fixture seeds (7, world 0; 8900, world 1), the same code
   with the learner's own PSP constant, as the read path uses) on each of the chosen problem's teach texts
   (`problem.items(seed, "teach")`, the texts the sitting teaches). Counted per unit and per seed.
 - For each admitted unit: its output weights at admission and at the end of the sitting; the change is
-  reported as the largest absolute change over its output synapses. "Moved" = that change is above 0.
+  reported as the largest absolute change over its output synapses. "Moved" = that change is above 0. This
+  relies on the fixed run order (the read is deterministic); the float type of the weights is recorded
+  beside the change values (reviewer A).
 - The `sham` sitting's units are checked to have output weights exactly 0 at the end (instrument check).
 
 Outcomes, fixed now:
@@ -80,6 +82,10 @@ Outcomes, fixed now:
   also frozen, the look is REFUSED and the record says why; there is no second fix. Losing position:
   reviewer A's form M (a finding "admitted units fire, outputs did not learn in the sitting", NO MOVEMENT
   stands).
+  Reviewer B: if the fix needs a change to the learner itself rather than the look's wiring, A's finding is
+  written beside the REFUSED as the cause.
+- (ii-b) Sham output weights not exactly 0 at the end of the sitting: instrument fault, REFUSED, as in (ii)
+  (reviewer B).
 - (iii) Some admitted units spike and their output weights move, yet costs are identical: NO MOVEMENT stands
   as written.
 - (iv) The seeds split (one seed in one outcome, the other in another): both reported; NOT RESOLVED; no
