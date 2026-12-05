@@ -633,3 +633,37 @@ Section 4's paired SDs assume the new key; a pilot run on the old key is not a P
   truncation, transposition) is refused by name, and R-WIDTH-FOLLOWS-N's planted case checks both.
 - **Gating.** Section 6 items 15-17 and 22 gate the PILOT, not only the freeze (a pilot SD from a build without them is
   not a P1 source).
+
+### R1.10 Review fold 2b (2026-12-05; reviewer D at 1ddb96e4: CHALLENGE on three, CONFIRM on the rest)
+
+- **D1. Grown-pool restore (with C1).** Item 22's build is: replay the join rows from the lake onto the seed pool, then
+  restore the continuation. It is OWED to the threads building the D3 -> D2 part and the `join_fed_unit` live caller
+  (design note draft PR 31), not built here. R-REBUILD-RECORD's planted cases include a record written by a joined pool.
+- **D2. What the restart leg tests under RESET (P8 item 4, disclosed).** The reservoir has no learning rule and its
+  record holds running state, not weights; a reset copy's answers depend only on the seed and the joins. So with the
+  record deleted, a re-drawn pool gives the SAME answers, and red (vi) (answers not reproduced) cannot fire on that
+  case. R-REBUILD-RECORD therefore reads `state()["reservoir_restore"]` (must be None) and the pool fingerprint, never
+  the answers. Under RESET the fresh-process re-solve tests JOIN REPLAY (structure), not the continuation. Every G9
+  scratch brain is a persisted one (`persist=True`, throwaway home): a non-persisted brain never reads the lake.
+- **D3. Drift probes (with C5).** Presenting a probe advances whatever pool it reads, so section 3.3's probes read a
+  per-episode copy, never the live pool; R-FORK-ISOLATION covers probe episodes as well as posed ones. Pinned before
+  data: RESET copy. Consequence, declared now: on a reset copy, drift at the sleep and restart timepoints is zero by
+  construction unless a join happened between them, so those cells are NOT READ when no join occurred (reported as
+  "not read: no join", never as zero drift); they are read when one or more joins occurred.
+- **R1.4 completed.** The readout learner is built at PD_H (`posed_problem.py`, about :103). Rule named: units past
+  the learner's width (unit 257 onward at N = 256) are refused by name until the learner is rebuilt at the new N, under
+  the C6 zero-row rule; no silent truncation. Three manifest ports also take the birth constant N (`engine/brain.py`
+  about :7490, `grown_feed.py` :112, `interaction_learning.py` :2760); each reads N from the pool, and
+  R-WIDTH-FOLLOWS-N's planted case touches all three. Owed to the same build threads as item 22 (section 6 item 16).
+- **R-ONE-POOL counting.** Counting mechanism, proposed: every pool construction and every fork registers in a
+  per-brain ledger by kind (`live` / `fork`), and the red reads that ledger at episode end. It covers EVERY arm; A1
+  (reservoir removed) must hold ZERO live pools. No fork tag exists in code yet: the ledger is part of item 15's build.
+- **Seed overlap, disclosed.** F32's probe seeds 9100-9105 sit inside G3's confirmatory block 9100-9107, marked
+  "read once" (`g3-growth-loop.md` about :544). Not ruled here; G3's reviewers rule (routed by the coordinator). G9's
+  carve (C4) excludes 9100-9107 in any case.
+- **Copy at scale (with A2).** A full copy per episode costs the whole pool each time; at millions of units the copy
+  shares weights and allocates running state only. Item 20 measures it; F32 owns the build.
+- **R1.6 relabelled.** None of R1.6's flags is a new owner value: the cap was answered (#6514, "Fund more runs");
+  problems, budget B and the deltas are author choices (item 4); the transport form is the integrator's (item 14a).
+  Per reviewer D, delta, pi0 and B define MET, so they go through the reviewers' C+D debate before the pilot. Items 15
+  and 17 need landings on `main`, which stay Luan's asks.
