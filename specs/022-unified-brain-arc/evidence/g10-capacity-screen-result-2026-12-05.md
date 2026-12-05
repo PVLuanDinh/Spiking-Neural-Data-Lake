@@ -1,4 +1,4 @@
-# G10 certificate-only screen: result (2026-12-05) — DOES NOT SAY CAPACITY (held lines invisible to the certificate); awaiting both reviewers
+# G10 certificate-only screen: result (2026-12-05) — DOES NOT SAY CAPACITY (held lines invisible to the certificate); confirmed by both reviewers 20:21Z
 
 UNCERTIFIED draft, not to merge. Amendment 5 r1, Part 2(a). Report only; claims nothing toward G10; no board
 seed; no unit admitted; nothing here is growth.
@@ -53,3 +53,24 @@ B's reused words, waiting on G2's repair and the real binding. Not a null under 
 A fixture screen, not a measurement. measured SD: none. effect: one CAPACITY verdict. target: 2 fixture
 seeds x 12 positions. looks: one. spending: none. futility: NOT READABLE below 4 diagnosed sittings (not
 met: 24). cap: 2 seeds.
+
+## The reviewers' reading (2026-12-05 20:21Z, both, relayed by the coordinator)
+
+Both CONFIRM DOES NOT SAY CAPACITY with the blind-certificate sentence. Signed wording: "On reused words the
+bare learner has the capacity: a frozen-code weight setting exists for every slowed problem and every
+sitting solved by the cap without units. The cost looks like the protection's, not missing capacity; that
+is unproven while the certificate cannot see the protection. As built, the growth loop would never answer
+that cost. Not a P8 null."
+
+Decided (both): do not hold; next = the certificate sees the protection (precondition, own criteria), the
+Part 2(b) design text in parallel (no run), fixture testbed only.
+
+## Code fact found while writing the next criteria (author, 20:25Z; changes no verdict above)
+
+With no grown units, `diagnose` takes branch 4: the farkas test on the code's keys (CAPACITY), then
+`separating_witness` (SEPARABLE). `separating_witness` solves for ANY weight setting, unbounded, from zero,
+not from the learner's current weights; it reads neither `_g9_neuron_mask` nor anything else about
+protection. The mask the reviewers cited (`capacity_certificate.py` 329, 348) is read only by
+`grown_separator`, branch 3, which runs only with grown units and returns nothing when the plasticity stack
+is on (the testbed's learner has it on). So each SEPARABLE above means "some frozen-code weight setting reads
+every item right", with no claim that teaching from the current weights can reach it.
