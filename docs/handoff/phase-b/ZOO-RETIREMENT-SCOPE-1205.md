@@ -1,0 +1,51 @@
+# D4 Phase B: retiring the zoo adapters, scope note (2026-12-05, BEFORE any deletion; for reviewers C and D)
+
+Binding text: D4 PREREG section 3 table + A1.B4 (branch claude/design-rows-docs-1205, docs/handoff/tickets/
+D4-DYNAMICS/PREREG.md lines 212-233, 457-475) and A22.8 / A22.10 (docs/handoff/phase-b/D4-A22-DRAFT.md).
+Branch claude/project-thread-mk8trc, UNCERTIFIED. Every port below already has its parity A/B on this branch
+(A23, 22174c0b; autapse 1b2c1c32 + 2c75c02f), so section 3's "parity BEFORE the adapter is deleted" holds.
+
+## What the plan says goes (growth/neuron_zoo.py, 1,228 lines today)
+- Per-cell adapters `_DendriticCell`, `_AdExCell`, `_ResonateCell`, `_SRMCell`, `_HodgkinHuxleyCell`,
+  `_IzhikevichCell`, `_make_lif/_make_alif/_make_autapse`, `NeuronZoo`, `make_neuron`.
+- `Population`, `_worker_ladder`, `_partition`, `_step_serial`, `_step_parallel`, `_PopulationGate` (the measured
+  crossover table kept as text in the module history).
+- `sample_population` REPLACED by a KernelState builder with round-robin `model` assignment; `SAFE_KINDS` keeps
+  its meaning; `DEFAULT_KINDS` goes.
+- The zoo constants `_ADEX_SCALE` etc. survive only as the reported `ZOO_SCALES` (A24.5).
+- The module's own `main()` self-check is rewritten over the kernel registry.
+
+## Importers to re-point (grep 2026-12-05)
+- `growth/heterogeneous_microcircuit.py:42,136,284,333,353` (Population) -> its LIF/Izhikevich/AdEx cells become
+  model ids on one KernelTick; self-check numbers re-recorded with the disclosure (EXEMPT-permanent example).
+- `readout/interaction_learning.py:456-497` opt-in `readout_zoo` (sample_population) -> an 8-unit SoA pool,
+  round-robin SAFE kinds, 32 ticks, total spikes; default `readout_zoo=None` path byte-identical (test-asserted;
+  `gates/move_gate.py` fixture and tests/test_g0c_learner_persists.py, test_r2_sleep_redo.py kept green).
+- `growth/brian2_backend.py:78-80` contract strings; `gates/amdahl_gate.py:18,116` path list; `__init__.py`
+  entries (module survives); distinct-from comments in r_stdp.py, policy_manifest.py, docs_only_battery.py,
+  gradient_claim_gate.py name zoo symbols and need their text updated.
+- Tests: tests/test_h01_distance_kernel.py, tests/test_phase_b_models.py, and the A23 fixture writer
+  tests/fixtures/make_phase_b_scalar_reference.py (it builds the untouched owners and is never re-run: A23).
+
+## Questions (pre-build; each changes what is deleted)
+1. **hodgkin_huxley.** PREREG section 3: "hh DROP ... equation owner stays". A22.10: "Retiring the zoo
+   adapters, `hodgkin_huxley`, and autapse-as-a-model deletes code". Read as: drop the zoo's `_HodgkinHuxleyCell`
+   and keep `growth/hodgkin_huxley.py` (it has importers: `__init__.py:508,799`; neuron_zoo:60)? Recommended: keep
+   the owner module, drop the zoo cell only.
+2. **autapse_neuron.py.** A1.B4 says "autapse -> RETIRED". The module is imported by arealization, growth_program,
+   region_charge_gate, atlas_node_gate, r_stdp, episode_driver, delayed_cue, brian2_backend, `__init__`, and it is
+   the parity reference for both autapse reds. Recommended: retire autapse as a zoo KIND (`_make_autapse` and its
+   NeuronZoo entry) and keep `autapse_neuron.py` as the equation owner and parity reference.
+3. **readout_zoo's 8-unit pool vs A25.4 / A25.9.** "Round-robin SAFE kinds" would put SRM and derived-scale
+   adex/resonate into a mixed pool on a configuration with no band check, which A25.4/A25.9 now refuse.
+   Options: (a) the 8-unit pool runs lif + alif only (the kinds with no refusal); (b) it uses UNCHECKED, which
+   the static red forbids under src/; (c) it gets its own band check. Recommended: (a), disclosed, since the
+   readout is opt-in and its default path stays byte-identical.
+4. **dendritic.** Dated EXEMPT `wire` to D10 (apical entry), expiring at D10's merge: which file carries the dated
+   EXEMPT row (the dormancy gate's EXEMPT table)? Recommended: the dormancy gate's table, dated 2026-12-31 to match
+   the other renewed deadlines, owner module `growth/dendritic_neuron.py` untouched.
+
+Build order once ruled: (1) KernelState builder + heterogeneous_microcircuit port + re-recorded self-check;
+(2) readout_zoo port with the byte-identity test; (3) delete adapters/Population; (4) contract strings, path
+lists, comments, `__init__`; one battery-log row each. Nothing on the live brain changes: engine/brain.py imports
+no zoo adapter (PREREG line 197; checked again 2026-12-05), and no lake row is touched (A22.10).
