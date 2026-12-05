@@ -20,8 +20,9 @@ neuron_zoo.py.
   - `AdEx()` (class defaults)
   - `ResonateFire(10.0)`
   - `SRMNeuron()`, stepped as the zoo adapter does: t = 1, 2, ..., one weighted input per step
-  - Izhikevich through `izhikevich_neuron.simulate` for constant drives (regular-spiking, dt 0.5), and the
-    adapter's stepping for the varying drive, at scale 1
+  - Izhikevich through the adapter's stepping at scale 1 (regular-spiking, dt 0.5), with the
+    generator asserting that `izhikevich_neuron.simulate` gives the same spike steps on every constant
+    drive
 - **What is recorded per owner and drive, as JSON:** the spike-step list over 2000 steps; the final state as
   `float.hex` (exact); and the generating script's sha256-12.
 - **Fixture file:** `tests/fixtures/phase_b_scalar_reference.json`.
@@ -78,6 +79,10 @@ f = 5, 10 and 15 Hz with dt 0.001.
 - `plasticity/r_stdp.py`: `distinct-from` comments naming `ALIFNeuron.step` (text only).
 - `run_selfchecks.py` and `__init__.py` REGIONS register the owner modules. Their self-checks then run through
   the delegate.
+
+**Recorded 2026-12-05:** generator sha256-12 ee303fe2e4d0, on base commit 8d313058 (no dynamics file changed
+there or in the fixture commit). Zero spikes on every 0.9x drive. Spikes at 1.02x / 1.2x / 2x / 4x: alif
+3/5/12/27, adex 1/2/6/16, resonate 43/52/76/111, srm 71/133/285/614, izhikevich 1/8/15/30.
 
 ## A23.6 Never forgetting
 Recording the fixtures writes no lake row and deletes nothing. Delegation replaces code, not data (A22.10).
