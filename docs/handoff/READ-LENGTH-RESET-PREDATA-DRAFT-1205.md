@@ -1,4 +1,4 @@
-# Read length by reset on a posed reader's solving: pre-data text (2026-12-05, DRAFT r4)
+# Read length by reset on a posed reader's solving: pre-data text (2026-12-05, DRAFT r5)
 
 UNCERTIFIED DRAFT on draft PR 48, not to merge. Asked by the coordinator 19:32Z for reviewers C and D,
 with C's two conditions of 19:33Z. r2 folds the C+D challenge relayed 19:43Z. Nothing here has been
@@ -18,7 +18,9 @@ this row exists, runs posed events back to back on one fork with no reset betwee
 event-carried, defined below; (2) F32's 0.116 is a measurement of live-carried at T_in 1 and is
 NOT a prior on K1 or K2; (3) any earlier sentence, mine or relayed, that event-carried "reverses a
 measured choice that cost 0.116" overstates: F32's RESET choice was measured against
-live-carried only. Live-carried is not measured in this row. For C and D: say if it should be.
+live-carried only. Live-carried is not measured in this row (C and D, 19:52Z: no live-carried cell;
+both withdrew their own "reverses F32's measured choice" line, the rulings standing on their
+other ground).
 
 ## What changed from r1
 
@@ -193,6 +195,42 @@ K2, four taught zeroed twins, two order-shuffled carried reruns, one encoder-zer
 case (no early stop) 11 problems x 32 units x 11 arms x 100 epochs is about 48 hours on one core,
 about 6 hours split by brain seed over 8 processes. This is a heavy run; when and where it runs
 is the coordinator's and Luan's call.
+
+## r5: stages, the carried conditions and the driver as built (C and D, 19:52Z)
+
+- **Driver**: `docs/handoff/read-length-reset/drive.py` with `reach_run.py`, a copy of the join
+  thread's run.py at PR 31 379e2caf (git blob 2f0a2807) with one change: `bind()` takes the learner
+  seed. Its sha256 goes to C and D with this text; every unit file carries it and the tree's commit.
+- **Stage 1**: R1, R2, K1, K2 on every unit, plus the encoder-zero control on learner seed 0 only.
+  **Stage 2**, only for a contrast and group that reads CANDIDATE in stage 1: the taught zeroed
+  twins and the order-shuffled carried reruns. Stage 2 uses the same seeds and supplies only the
+  cause suffix; it creates no label and is not a second look. About 4.25 taught arms per unit in
+  stage 1, roughly 19 core-hours at worst. All 11 problems are kept.
+- **Carried reads run on a copy.** Each epoch-end read in K1 and K2 deep-copies the held teaching
+  fork, runs the read events back to back on the copy, and discards it; the teaching fork is not
+  advanced, so reads are not part of the treatment.
+- **Count.** `_effect` sets `pool.count = 0` on every event and the shim leaves that in place; the
+  census's C1 let the count run. At window 0 (which `reservoir_fork` requires) the count is inert.
+  Checked, not assumed: the driver's self-check reads the census material on census seed 100
+  through this shim and must reproduce the census's C1 count for ii.xor under reversed wiring.
+  It does: 81 lines moved, as in PR 31's seed-100.json (posed code 5241701d here, 9ae29fd4 there).
+- **Read-only zeroed twin exists for R1 and R2 only.** In carried cells `read_held` reads the held
+  fork, so a pool passed to it would be ignored; K1 and K2 get the taught twin only (stage 2).
+  With it the driver records SAME: an identical re-read of the intact pool, which must change 0.
+- **Splits.** Epoch-end reads and "solved" use the `validation` split; the report-only held-out
+  accuracy uses `future`. Flagged for the join thread: its text says "the read split" without a
+  name; one driver means one choice, and this is it unless it objects.
+- **Reds as built** (replaces "Reachable reds" below where they differ): the count rule is tested
+  on planted tables (5 gains reads CANDIDATE EFFECT; 4 reads NO SIGNAL; 5 gains and 1 loss reads
+  MIXED; 6 gains from 2 pools reads MIXED; 5 losses reads CANDIDATE HARM). On the real path,
+  fixture seed 0: R1 twice gives the same state mark and SAME changes 0; the four cells give four
+  different marks (a shim that did nothing would repeat one); the shuffled rerun differs again;
+  encoder-zero never solves; ZERO and ENC0 plants are asserted to have taken (ENC0 by the encoder
+  array, because the params fingerprint does not cover it). r4's "planted easy regime" is dropped:
+  the planted tables reach the same reds with no extra cell.
+- **Restart-safe.** One JSON file per unit, written by rename; a unit whose file exists is
+  skipped; a killed job resumes by launching the same command. Planned by the coordinator to run
+  in the cloud by the join thread while HEAVY-RUN.lock is held locally.
 
 ## Sample size (P1 amendment)
 
