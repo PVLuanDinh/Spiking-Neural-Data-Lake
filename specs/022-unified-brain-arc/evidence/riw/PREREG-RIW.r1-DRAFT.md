@@ -1,4 +1,4 @@
-# PREREG-RIW r1 DRAFT a6: reservoir input widening and pool growth (the R4 fix row)
+# PREREG-RIW r1 DRAFT a7: reservoir input widening and pool growth (the R4 fix row)
 
 Status: DRAFT a6, not frozen (a6: leak-amp selection rule + floor control, cost rule applied, sample-size branches; a5 folded REVIEW-A/B-RIW-r1-a4.md). History: DRAFT a1, a0 (79714942a0ce, kept beside this file) drew FIX FIRST from both reviewers
 (REVIEW-A-RIW-r1.md: 5 blocking; REVIEW-B-RIW-r1.md: 5 blocking); every blocking item is folded below and tagged
@@ -78,7 +78,10 @@ A RIW pass is a choice-level result for the pool's input path, not engine credit
 - ATTRIBUTION per cell c, own power [A3]: A_c = LB(RS(POOL_c) - RS(POOL-FF_c)) > 0; INCONCLUSIVE (P8 amendment 4)
   if its mde at the stopping n exceeds DELTA_ATTR.
 - Stated before data [A-adv]: (700, 256) is tilted against the pool (1,024 pool features vs 2,800 input features);
-  a pass there is strong evidence, a fail there says nothing about the reservoir.
+  a pass there is strong evidence, a fail there says nothing about the reservoir. It is EXPECTED to read
+  INCONCLUSIVE (unpaired REF, s6), and that outcome is never read as a reservoir null [a7].
+- SENSITIVITY [a7]: each cell's calibrated leak amp (s5) and its floor are reported beside that cell's result and in
+  any NULL-RECORD; a null in a cell whose leak needed a large amp is weak evidence and is labelled so.
 - OUTCOMES [A2]:
   | P_c | A_c | built | claimed | record |
   |---|---|---|---|---|
@@ -107,9 +110,10 @@ Run on the pilot seeds before any registered seed; each must fire as stated, or 
   freeze. Fire: the pilot mean gain >= DELTA_POOL.
   a6 SELECTION RULE (written before the extension sweep; the a5 sweep 0.01-0.05 sat below where the leak registers
   at the wider cells, DEVCHECKS-9599.md): per cell, the doubling grid {0.01, 0.02, 0.05, 0.1, 0.2, 0.4, 0.8} on seed
-  9599 (amps already run are kept, not rerun); a = the smallest amp whose gain AND the next larger amp's gain are both
-  >= DELTA_POOL + 0.02. FLOOR control: amp 1e-6 at (64, 256); its gain is the paired-difference floor and is reported
-  beside every cell's pick. If no grid amp qualifies at a cell, the leak red cannot be calibrated there: the row stops
+  9599 (amps already run are kept, not rerun); only grid amps are candidates (the already-run 0.03 is reported only)
+  [a7]; a = the smallest amp whose gain AND the next larger amp's gain are both >= DELTA_POOL + 0.02, both from one
+  harness sha (all stub runs to date are 32b3d3df448a) [a7]. FLOOR control: amp 1e-6 in EVERY cell [a7]; a cell's
+  pick must also exceed its own floor by DELTA_POOL, else that cell counts as "no amp qualifies". If no grid amp qualifies at a cell, the leak red cannot be calibrated there: the row stops
   before the pilot and reports; no amp is picked by judgment.
 - FAN-IN: every row of W_in at N_IN 700 has exactly 64 nonzeros, equal to the dense draw's own entries (unit test).
 - DEFAULT IDENTITY [B1]: crc32 literals taken on the PARENT sha a7b52b6e (W_in, pre, w, a 20-percept phi trajectory)
@@ -124,7 +128,7 @@ at each look is reported, INCONCLUSIVE (P8 amendment 4) where that mde exceeds t
 P (effect DELTA_POOL + 0.02) and A (effect DELTA_ATTR) at alpha 0.05 / 3 / 5 per look, and keeps the planted-null
 false-positive rate <= 0.05 (P1 guard). Effect DELTA_POOL + 0.02: the smallest gain that clears the bar by one
 noise-floor-sized margin (r5's SD(PROJ - AA) 0.0196). Looks at n0, 1.5 n0, 2 n0, 2.5 n0, 3 n0. STOP for decision
-[A4-a1] at the first look where every family cell is decided on P (bound above DELTA_POOL, or upper bound below it)
+[A4-a1, a7: the two PAIRED cells only; (700, 256) is read at the look where the campaign stops] at the first look where every paired family cell is decided on P (bound above DELTA_POOL, or upper bound below it)
 and, where P passes, on A; futility counts only at a look whose mde is at or below the claimed effect; anything
 undecided at 3 n0 is INCONCLUSIVE. Seeds from 9610, hard upper bound 9699. UNREACHABLE n [a6, P1 amendment items
 1-2]: if no n <= 30 reaches power 0.8 for the paired cells, the confirmatory campaign does not start; the row reports
@@ -190,3 +194,8 @@ Heavy runs wait for the AGN look in progress and take the heavy-run lock.
   arms) or of M (64-wide projection), device, seconds. Refuses a dirty src tree or a HEAD other than --sha.
 - Measured at --limit (seed 9599, shared CPU): about 0.17 s per recording at (64, 256), about 1.96 s at (700, 2048),
   i.e. about 18 min and 3.5 h per full run. CPU only (no GPU path in pool or probe), so section 10's device is CPU.
+a7 (both cloud and both local reviewers' a6 notes): the (700, 2048) red cost above is extrapolated; the freeze record
+replaces it with the cost the upward sweep measures and re-applies the 24-hour rule mechanically (crossing 24 h moves
+N 2048 to 1024 as written). Disclosed exception to "no RS on 9599": DEVCHECKS item 1 wrote INPUT-ONLY's RS under four
+probe sub-seeds (the outside-judge calibration; it moved no bar, arm or REF). The selfcheck JSONs hold gains only
+(checked 2026-12-05: no RS field in any out_s1/amp_* file).
