@@ -934,6 +934,63 @@ def decide(records, *, reds_fired=False, panel_clear=False):
     return {"decision": "ADOPT"}
 
 
+# ---- whole seeds (the campaign CLI) ---------------------------------------------------------------------
+def _summary(rec):
+    """The JSON-safe part of run_seed's record (rows are dropped; tables, bars, census, provenance kept)."""
+    return {k: v for k, v in rec.items() if k != "rows"}
+
+
+def run_seeds(
+    seeds,
+    out_path,
+    *,
+    parent=None,
+    cost=False,
+    live_bytes=None,
+    release=None,
+    shape=None,
+    log=print,
+):
+    """Each seed in its own throwaway homes under `parent` (2.14 L3: the owner's D: scratch root for cost
+    arms): the W_c correctness campaign (arms, B1/B2/B5, census), B3, B4, then B5w on a fresh empty home,
+    then, with `cost`, the W_real cost arm (and W_live when `live_bytes` is given) behind the L3 preflight.
+    Writes one JSON report; returns {seed: {bar: True/False/None}} for `decide`."""
+    from snn_data_lake.substrate import home as H
+
+    admit(seeds, release)
+    report, bars = {"seeds": {}}, {}
+    for seed in seeds:
+        with H.throwaway_home(parent=parent):
+            rec = run_seed(seed, shape=shape, release=release, log=log)
+            wl = workload(seed, shape)
+            oracle = ra.Oracle(wl.records)
+            home_dir = str(ra.require_isolation())
+            rec["B3"], rec["B3_detail"] = b3(home_dir)
+            rec["B4"], rec["B4_detail"] = b4(home_dir, wl, oracle)
+        with H.throwaway_home(parent=parent):
+            rec["B5w"], rec["B5w_detail"] = b5w()
+        if cost:
+            with H.throwaway_home(parent=parent):
+                home_dir = preflight(str(ra.require_isolation()))
+                wr = workload(seed, W_REAL)
+                materialize_bulk(wr)
+                real_bytes = os.path.getsize(os.path.join(home_dir, LAKE_FILE))
+                rec["cost_real"] = cost_arm(home_dir, wr, ra.Oracle(wr.records))
+            if live_bytes:
+                with H.throwaway_home(parent=parent):
+                    home_dir = preflight(str(ra.require_isolation()))
+                    wv = workload(seed, w_live_shape(live_bytes, real_bytes))
+                    materialize_bulk(wv)
+                    rec["cost_live"] = cost_arm(home_dir, wv, ra.Oracle(wv.records))
+            rec["B6"], rec["B6_detail"] = b6(rec["cost_real"])  # scale stays MISSING per seed
+        report["seeds"][str(seed)] = _summary(rec)
+        bars[seed] = {b: rec.get(b) for b in BARS}
+        with open(out_path, "w") as f:
+            json.dump(report, f, indent=1, sort_keys=True, default=str)
+        log(f"seed {seed}: {bars[seed]}")
+    return bars
+
+
 def self_check():
     """Brain-free: admission refuses held / mixed / outside blocks; B2 and B5 catch a planted difference."""
     for bad in ([14100], [14000, 14100], [13999], []):

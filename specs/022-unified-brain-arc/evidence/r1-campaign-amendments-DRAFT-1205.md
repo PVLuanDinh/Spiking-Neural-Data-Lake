@@ -96,5 +96,5 @@ independent new-process lake reader; the cost driver (one child, ABAB, traced pe
 B7 witness with one same-seed retry, CostInvalid, the L3 drive and free-space preflight); the 2.5 decision.
 **Still owed:** (1) D-c's literal F2-revert / F3-neuter B5w reds. They need a brain-side neuter of F2/F3; the B5w red
 here plants a window over-count instead, and test_r1_port carries F2/F3's unit reds. (2) The S8 bypass arm measured at
-W_real (owner's machine). (3) The campaign CLI that runs whole seeds in throwaway homes on the configured D: parent.
+W_real (owner's machine). (3) [built at the next commit: `--seeds ... --out ... --parent ... [--cost] [--live-bytes N]`].
 (4) Every run listed in docs/handoff/R1-BATTERY-OWED-1205.md.

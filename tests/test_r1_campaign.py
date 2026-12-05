@@ -447,3 +447,19 @@ def test_decide_adopts_only_on_every_bar_every_seed_and_names_what_failed():
     fail = {**good, rc.CONFIRMATORY[2]: dict(good[rc.CONFIRMATORY[2]], B4=False)}
     got = rc.decide(fail, reds_fired=True, panel_clear=True)
     assert got == {"decision": "KEEP", "failed": {"B4": [rc.CONFIRMATORY[2]]}}
+
+
+def test_run_seeds_writes_a_report_with_every_correctness_bar_and_cost_refuses_off_d(tmp_path):
+    import json
+
+    out = tmp_path / "r1.json"
+    bars = rc.run_seeds([DEV], str(out), parent=str(tmp_path), shape=TINY, log=lambda *_: None)
+    got = bars[DEV]
+    assert all(got[b] is True for b in ("B1", "B2", "B3", "B4", "B5", "B5w")) and got["B6"] is None
+    assert json.loads(out.read_text())["seeds"][str(DEV)]["restore"]["ok"]
+    with pytest.raises(rc.CampaignRefused, match="not D:"):
+        rc.run_seeds(
+            [DEV], str(out), parent=str(tmp_path), shape=TINY, cost=True, log=lambda *_: None
+        )
+    with pytest.raises(rc.CampaignRefused):
+        rc.run_seeds([14100], str(out), parent=str(tmp_path), shape=TINY, log=lambda *_: None)
