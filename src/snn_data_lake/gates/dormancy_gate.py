@@ -133,7 +133,7 @@ EXEMPT = {
         "G3 reservoir/direct/random first-spike segment plumbing and paired-U rule; "
         "same-label-neuron teaching consumer remains unbound. Retire this exemption "
         "after measured consumer wiring; fixture reachability is not a charge claim. "
-        "The reservoir join seam (join_fed_unit, rebuild_joined_pool; G3 grow, launcher D-90) "
+        "The reservoir join seam (join_fed_unit, leave_joined_unit, rebuild_joined_pool; G3 grow, launcher D-90) "
         "lives here too. OWNER: T117a, binding the reservoir join into the live grower (it ticks "
         "before G9's first pilot and gates it; launcher D-92). RETIRE CONDITION: the module is "
         "reachable when T117a ticks (GrowthLoop's admission calls the join and its restart "

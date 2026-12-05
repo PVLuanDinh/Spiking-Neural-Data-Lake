@@ -335,3 +335,8 @@ Two owner-level items stand between the decided design and a live join. Neither 
    P4d's wiring rules.
 Also fixed since r6: `_FloatTwin.step` (the R-b3 red's twin) now passes its drive through the same left-unit mask
 (`KernelLsmPool._masked`), so a twin of a pool with leaves cannot diverge for that reason (reviewer D).
+- dormancy_gate EXEMPT["feed_readout"] now names `leave_joined_unit` (the G3 thread declined the edit because the
+  function exists only on this branch).
+- Owed when a non-LIF model first exists on a pool (Phase B thread, PR 33): `apply_leave` rests every extra
+  KernelState field of the leaving unit, "every state array except thr, sign and model is set to the field's rest
+  value". No change now: a LIF pool has none.
