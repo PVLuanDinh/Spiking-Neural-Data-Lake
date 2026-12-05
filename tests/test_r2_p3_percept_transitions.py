@@ -373,7 +373,7 @@ def _read_witness_history(events, monkeypatch):
         return {"complete": True, "rows_count": len(events)}
 
     monkeypatch.setattr(home, "strict_episode_pass", strict_pass)
-    monkeypatch.setattr(home, "strict_episode_replay", lambda proof: enumerate(events))
+    monkeypatch.setattr(home, "strict_episode_replay", lambda proof, kinds=None: enumerate(events))
     got, refusals, session, proof = learner_events.scan_learner_events(
         tuple(learner_events.KIND_SPECS), strict=True, return_receipt=True
     )
