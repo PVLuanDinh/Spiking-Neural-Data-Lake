@@ -32,7 +32,7 @@ class _Feed:
 
     def __init__(self, items, frames_of):
         self.items, self.frames_of = list(items), frames_of  # [(recording, label, origin)]
-        self.brain, self.queue, self.done, self.fed = None, [], False, 0
+        self.brain, self.queue, self.done, self.fed, self.opened = None, [], False, 0, 0
         self.label, self.current, self.on_done = None, None, None
 
     def __call__(self):
@@ -44,6 +44,7 @@ class _Feed:
                 return [0.0] * ci1_arms.LEARNER_DIM
             rec, label, origin = self.items.pop(0)
             self.brain.break_chain()
+            self.opened += 1
             self.brain.set_class_target(int(label))
             self.brain.set_percept_origin(origin)
             self.label = int(label)
@@ -273,6 +274,12 @@ def run_task(
         ):  # B J1(1) + R1: a skipped or refused frame VOIDs the task
             raise ValueError(
                 f"VOID: observed {len(ledger.inputs)} != fed {feed.fed} or refused {refused} this task"
+            )
+        if (
+            ledger.transitions != len(ledger.inputs) - feed.opened
+        ):  # K1: one chain per recording, none across
+            raise ValueError(
+                f"R-IN-K1: {ledger.transitions} transitions != {len(ledger.inputs)} observed - {feed.opened} recordings"
             )
         if arm == "R":
             from snn_data_lake.substrate.home import save_state

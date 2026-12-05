@@ -348,3 +348,22 @@ def test_planted_red_r_t1_a_task_restricted_eval_set(home, monkeypatch):
             speakers=speakers,
             max_recordings=4,
         )
+
+
+def test_planted_red_r_in_k1_a_skipped_chain_break(home, monkeypatch):
+    """K1: without break_chain at a recording start, a cross-recording pair is buffered and reds."""
+    from snn_data_lake.engine.brain import Brain
+
+    monkeypatch.setattr(Brain, "break_chain", lambda self: None)
+    labels, speakers, frames_of = _data()
+    with pytest.raises(ValueError, match="R-IN-K1"):
+        cd.run_task(
+            SEED,
+            "E_SCOPED",
+            1,
+            frames_of=frames_of,
+            labels=labels,
+            speakers=speakers,
+            dev=cs.dev_recordings(speakers)[:5],
+            max_recordings=4,
+        )

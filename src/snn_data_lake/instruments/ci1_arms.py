@@ -22,7 +22,18 @@ L: the fixed-size arms take LP = E_SCOPED's MAX peak over the four calibration s
 E_DEFAULT's (CALIBRATION-EXPECTED 0a); refused without it. F takes its own task-1 size from task 2 on.
 """
 
-ARMS = ("E_SCOPED", "E_REFIT", "P_NAIVE", "R", "P_SCOPED", "E_DEFAULT", "P_DEFAULT", "F", "PERMUTED", "E_NOGROWTH")
+ARMS = (
+    "E_SCOPED",
+    "E_REFIT",
+    "P_NAIVE",
+    "R",
+    "P_SCOPED",
+    "E_DEFAULT",
+    "P_DEFAULT",
+    "F",
+    "PERMUTED",
+    "E_NOGROWTH",
+)
 FIXED_SIZE = ("P_NAIVE", "R", "P_SCOPED")
 SCOPED_HEAD = ("E_SCOPED", "P_SCOPED", "F", "PERMUTED", "E_NOGROWTH")
 CLASS_VOCAB, LEARNER_DIM = 20, 700
@@ -36,7 +47,9 @@ def grower_kwargs(arm, t, l_peak=None):
         raise ValueError(f"REFUSED: task {t} outside 1..10")
     need = arm in FIXED_SIZE or arm == "P_DEFAULT" or (arm == "F" and int(t) > 1)
     if need and (l_peak is None or int(l_peak) < 1):
-        raise ValueError(f"REFUSED: {arm} needs its size (LP, LP_D or F's task-1 L; got {l_peak!r})")
+        raise ValueError(
+            f"REFUSED: {arm} needs its size (LP, LP_D or F's task-1 L; got {l_peak!r})"
+        )
     if arm in ("E_DEFAULT", "P_DEFAULT"):  # no scope token
         kw = {"prune": False}
         if arm == "P_DEFAULT":
@@ -82,7 +95,10 @@ def main() -> int:
         except ValueError:
             pass
     assert grower_kwargs("P_DEFAULT", 4, 9) == {"prune": False, "presize": 9, "l_max": 9}
-    assert grower_kwargs("F", 1) == grower_kwargs("E_SCOPED", 1) and grower_kwargs("F", 2, 5)["l_max"] == 5
+    assert (
+        grower_kwargs("F", 1) == grower_kwargs("E_SCOPED", 1)
+        and grower_kwargs("F", 2, 5)["l_max"] == 5
+    )
     assert grower_kwargs("PERMUTED", 2) == grower_kwargs("E_SCOPED", 2)
     assert grower_kwargs("E_NOGROWTH", 2)["l_max"] == 1
     print("ci1_arms: ten arms, one body, sized arms need their size, refusals OK")

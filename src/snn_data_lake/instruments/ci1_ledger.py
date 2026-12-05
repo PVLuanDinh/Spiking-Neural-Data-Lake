@@ -18,7 +18,11 @@ class Ledger:
         the observed features are byte-equal to it and the category equals its label (reviewer B, J1(2))."""
         self.brain, self.arm, self.expect = brain, arm, expect
         self.inputs, self.refits, self.substitutions = [], [], []
-        self.paused, self.dropped = False, 0
+        self.paused, self.dropped, self.transitions = (
+            False,
+            0,
+            0,
+        )  # transitions: observes that buffered a pair (K1)
         eng = brain.neuro
         observe, refit = eng.observe, eng._refit
 
@@ -34,9 +38,11 @@ class Ledger:
                     or int(category) != label
                 ):
                     self.substitutions.append((int(category), origin))
+            chained = getattr(eng, "_prev", None) is not None
             out = observe(
                 features, category, origin
             )  # a refused observe raises: never counted as observed
+            self.transitions += int(chained)
             self.inputs.append((int(category), origin))
             return out
 
