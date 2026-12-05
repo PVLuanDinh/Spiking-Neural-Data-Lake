@@ -936,6 +936,12 @@ VALUES_KIND = "taught_values_change"
 REFUSAL_KIND = "taught_refusal"
 TRIAL_KIND = "taught_trial_refused"  # an ordinary failed trial: the problem stays open
 COMMIT_KIND = "taught_commit"  # a committed trial, with the new problem's report-only reads
+BLOCKED_KIND = "taught_blocked"  # the end-of-run disposition "blocked by retention" (amendment (i))
+HELD_ADDED_KIND = "taught_held_added"  # a re-pose that names MORE held problems: their baselines
+#: g3-growth-loop.md amendment (i), 2026-12-05: retention-refused trials IN A ROW that end a run. A
+#: chosen, declared value (the smallest count that is more than one batch); moved only by a new dated
+#: amendment written before the data it would apply to.
+REFUSED_IN_A_ROW = 2
 DRY_KIND = "taught_source_exhausted"  # the run ended because the source had no batch to give
 #: the birth fields of a taught unit that never change after admission (`out` learns; `active` falls on a
 #: silence or retire). `threshold` is one of them (A+B ruling 2026-12-05): no code path moves a grown unit's
@@ -1124,11 +1130,14 @@ class Grower:
         # (A, 2026-12-05): a re-pose reads against the recorded one, never a retaken (lower) one
         baseline = {pid: [bool(x) for x in read()] for pid, read in (held or {}).items()}
         if rows:
-            recorded = rows[0].get("held") or {}
-            if set(recorded) != set(baseline):
+            recorded = dict(rows[0].get("held") or {})
+            for r in ledger.events():  # held problems added by a later re-pose (section 27)
+                if r.get("kind") == HELD_ADDED_KIND and r.get("problem_id") == problem_id:
+                    recorded.update(r["held"])
+            if not set(recorded) <= set(baseline):
                 raise AdmissionRefused(
                     f"problem {problem_id!r} was posed holding {sorted(recorded)}: a re-pose names "
-                    "the same held problems"
+                    "the same held problems or more, never fewer"
                 )
             for pid, old in recorded.items():
                 now = baseline[pid]
@@ -1137,7 +1146,12 @@ class Grower:
                         f"problem {problem_id!r}: held problem {pid!r} reads lower than the "
                         "baseline recorded at its pose"
                     )
-            baseline = recorded
+            added = {pid: items for pid, items in baseline.items() if pid not in recorded}
+            if added and report is not None:  # (no report: refused just below, nothing written)
+                ledger.record_event(
+                    {"kind": HELD_ADDED_KIND, "problem_id": problem_id, "held": added}
+                )
+            baseline = {**recorded, **added}
         if held:
             if report is None:
                 raise AdmissionRefused(
@@ -1152,6 +1166,8 @@ class Grower:
                 "since": (),  # the units admitted since the last commit: the trial
                 "open": False,  # True from the first admit or attempt after a commit until the next
                 "trial_reads": [],  # report only: held items lost at each admit of the trial
+                "refused": 0,  # retention-refused trials in the current run
+                "in_a_row": 0,  # of those, since the run's last commit
             }
 
         def admit(*args, **kwargs):
@@ -1368,7 +1384,9 @@ class Grower:
                     "report": dict(held["report"]()),
                 }
             )
-            held.update(state=self._snapshot(loop.learner), since=(), trial_reads=[], open=False)
+            held.update(
+                state=self._snapshot(loop.learner), since=(), trial_reads=[], open=False, in_a_row=0
+            )
             return True
         why = "retention: held items lost " + ", ".join(
             f"{other!r} {items}" for other, items in sorted(lost.items())
@@ -1409,7 +1427,15 @@ class Grower:
                     "reason": "taught trial refused",
                 }
             )
-        held.update(since=(), trial_reads=[], open=False)
+        held.update(
+            since=(),
+            trial_reads=[],
+            open=False,
+            refused=held["refused"] + 1,
+            in_a_row=held["in_a_row"] + 1,
+        )
+        if held["in_a_row"] >= REFUSED_IN_A_ROW:
+            loop.stop = True  # the run ends paused; `run` writes the disposition row
         return False
 
     def _open_trial(self, loop):
@@ -1442,7 +1468,9 @@ class Grower:
                 continue
             kind = row.get("kind")
             if kind == POSE_KIND:
-                posed = "held" in row
+                posed, pending = "held" in row, []
+            elif kind == HELD_ADDED_KIND:  # births before it were not trials of a held pose
+                posed, pending = True, []
             elif kind == "unit":
                 pending.append(row["unit_id"])
             elif kind == COMMIT_KIND:
@@ -1485,20 +1513,17 @@ class Grower:
             )
 
     def blocked_by_retention(self, problem_id):
-        """The END-OF-RUN disposition "blocked by retention", read from the ledger: the problem is not
-        solved, its last trial was refused (no commit after it) and the run has ended (its pause row
-        follows that trial). False mid-run."""
-        last = ended = False
-        for row in self.ledger.rows():
-            if row.get("problem_id") != problem_id:
-                continue
-            if row.get("kind") == TRIAL_KIND:
-                last, ended = True, False
-            elif row.get("kind") == COMMIT_KIND:
-                last = False
-            elif row.get("kind") == "problem":
-                ended = row.get("op") == "state" and row.get("state") == "UNSOLVED"
-        return last and ended
+        """The END-OF-RUN disposition "blocked by retention", read from the `taught_blocked` row and
+        nothing else (amendment (i) line 3): True while that row is the problem's latest word, i.e. no
+        commit followed it. False mid-run, and False after a crash-rule trial row and a pause."""
+        blocked = False
+        for row in self.ledger.events():
+            if row.get("problem_id") == problem_id and row.get("kind") in (
+                BLOCKED_KIND,
+                COMMIT_KIND,
+            ):
+                blocked = row["kind"] == BLOCKED_KIND
+        return blocked
 
     def taught_closed(self, problem_id=None):
         """None, or why taught growth is closed, read from the LEDGER (so it survives a restart): any
@@ -1571,7 +1596,21 @@ class Grower:
             raise TaughtRefused(closed)
         self._require_open()
         loop = self.problems[problem_id]
+        held = self._held.get(problem_id)
+        if held is not None:
+            held.update(refused=0, in_a_row=0)  # the count starts at zero in every run
         rec = loop.run()
+        if held is not None and held["in_a_row"] and rec.state == "UNSOLVED":
+            # amendment (i) line 3, both cases: the early stop, and a run that ended on a refused trial
+            self.ledger.record_event(
+                {
+                    "kind": BLOCKED_KIND,
+                    "problem_id": problem_id,
+                    "disposition": "blocked by retention",
+                    "refused_trials": held["refused"],
+                    "budget_unspent": rec.budget - rec.spend_since_teach,
+                }
+            )
         if loop.source_dry and rec.state == "UNSOLVED":
             # its OWN disposition (A+B 2026-12-05 17:17Z): not the plain pause, not "blocked by
             # retention"; the row carries the source's report (draws, candidates, refused) if it gave one

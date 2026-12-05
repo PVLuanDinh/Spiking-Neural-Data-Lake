@@ -64,8 +64,8 @@ def test_teaching_a_grown_problem_on_the_learner_that_solved_another_is_refused_
     """The break is not planted by hand: teaching c1d moves the frozen code's shared output weights
     and the solved problem's items are lost. Section 22: each batch and its teaching is a TRIAL; the
     commit read refuses it, the WHOLE learned state goes back to the last commit, the trial's units
-    are retired, and the problem stays open for its next batch until its budget is spent. The run
-    ends "blocked by retention", not closed."""
+    are retired, and the problem stays open. Amendment (i): two refused trials in a row end the run
+    "blocked by retention" (five trials and 45 units under the old stop rule), not closed."""
     g, first, arm = _solved_then_grown(tmp_path)
     assert (
         g.run(GROWN.id).state == "UNSOLVED"
@@ -75,7 +75,7 @@ def test_teaching_a_grown_problem_on_the_learner_that_solved_another_is_refused_
     assert arm.segment == ()  # every trial's batch is out
     trials = _rows(ledger, grower.TRIAL_KIND)
     born = [r["unit_id"] for r in ledger.units()]
-    assert len(trials) == 5 and len(born) == 45  # five batches of nine inside the first budget (52)
+    assert len(trials) == 2 and len(born) == 18  # two batches of nine, then the early stop
     assert [u for row in trials for u in row["unit_ids"]] == born
     assert all(row["teaching_undone"] and row["epochs"] == 20 for row in trials)
     assert all(row["reason"].startswith("retention") and row["lost"][HELD.id] for row in trials)
@@ -86,8 +86,11 @@ def test_teaching_a_grown_problem_on_the_learner_that_solved_another_is_refused_
     assert g._taught_mismatch(GROWN.id, arm.segment) is None  # ledger and learner agree
     # no attempt row for a discarded trial: a reader counting epochs must read the trial rows
     rec = ledger.ledger(GROWN.id)
-    assert rec.attempts == 0 and rec.spend_units == 45 and arm.epochs_taught == 100
+    assert rec.attempts == 0 and rec.spend_units == 18 and arm.epochs_taught == 40
     assert g.blocked_by_retention(GROWN.id)
+    (row,) = _rows(ledger, grower.BLOCKED_KIND)
+    assert row["disposition"] == "blocked by retention" and row["refused_trials"] == 2
+    assert row["budget_unspent"] == tp.FIRST_BUDGET - 18
 
 
 def test_nine_fresh_units_in_the_port_move_no_held_item(tmp_path):
@@ -199,7 +202,7 @@ def test_one_item_lost_and_one_gained_is_a_loss_and_the_trial_is_discarded(tmp_p
     assert g.run("p").state == "UNSOLVED"
     assert items == [True, False]  # restored after every trial
     trials = _rows(g.ledger, grower.TRIAL_KIND)
-    assert len(trials) == 5 and all(row["lost"] == {"old": [0]} for row in trials)
+    assert len(trials) == 2 and all(row["lost"] == {"old": [0]} for row in trials)
     kinds = [
         r["kind"] for r in g.ledger.events() if r["kind"] in (grower.TRIAL_KIND, "unit_retire")
     ]
@@ -307,7 +310,7 @@ def test_a_trial_that_solved_but_lost_a_held_item_is_never_saved_or_recorded_as_
     assert rec.state == "UNSOLVED" and rec.attempts == 0 and not told
     assert not _rows(g.ledger, "sleep_save") and not _rows(g.ledger, grower.COMMIT_KIND)
     assert not [r for r in g.ledger.rows() if r.get("op") == "attempt"]
-    assert len(_rows(g.ledger, grower.TRIAL_KIND)) == 5 and items == [True]
+    assert len(_rows(g.ledger, grower.TRIAL_KIND)) == 2 and items == [True]
     assert g.blocked_by_retention("p")
 
 
@@ -326,7 +329,7 @@ def test_a_held_problem_is_not_readable_while_a_trial_is_open_and_blocked_is_end
     _pose(g, _Restorable(items, teach), {"old": lambda: tuple(items)})
     assert g.read_held("p", "old") == (True, False)  # at the pose: the first commit
     assert g.run("p").state == "UNSOLVED"
-    assert len(seen) == 5 and not any(seen)  # refused trials behind it, the run not ended
+    assert len(seen) == 2 and not any(seen)  # refused trials behind it, the run not ended
     assert g.blocked_by_retention("p")
     assert g.read_held("p", "old") == (True, False)  # closed again after the last refusal
 
@@ -367,6 +370,9 @@ def test_an_unfinished_trial_is_retired_at_the_next_pose(tmp_path):
     _pose(again, _Restorable(items, lambda: None), {"old": lambda: tuple(items)})
     assert len(_rows(g.ledger, grower.TRIAL_KIND)) == 1
     assert len(_rows(g.ledger, "unit_retire")) == 9
+    # B 17:26Z: a crash-rule trial row and a pause are not "blocked by retention"
+    assert again.run("p").state == "UNSOLVED" and not again.blocked_by_retention("p")
+    assert not _rows(g.ledger, grower.BLOCKED_KIND)
 
 
 def test_a_refused_trial_cut_short_before_its_retire_rows_is_finished_at_the_next_pose(
@@ -495,3 +501,77 @@ def test_a_batch_the_assertion_cannot_fill_admits_nothing_pays_and_ends_source_e
     (row,) = _rows(g.ledger, grower.DRY_KIND)
     assert row["disposition"] == "source exhausted" and row["candidates"] == 36
     assert not g.blocked_by_retention(GROWN.id)  # its own name, not "blocked by retention"
+
+
+def test_a_commit_between_refusals_puts_the_count_back_to_zero_and_the_blocked_row_has_one_reader(
+    tmp_path,
+):
+    """Amendment (i) lines 1 and 3: refused, committed, refused, ... never two in a row, so the run
+    spends its budget; it ends on a refused trial, so it still writes the one disposition row."""
+    items, n = [True], [0]
+
+    def teach():
+        n[0] += 1
+        if n[0] % 2:  # every odd attempt loses the held item
+            items[0] = False
+
+    g = _grower(tmp_path)
+    _pose(g, _Restorable(items, teach), {"old": lambda: tuple(items)})
+    assert g.run("p").state == "UNSOLVED"
+    trials, commits = _rows(g.ledger, grower.TRIAL_KIND), _rows(g.ledger, grower.COMMIT_KIND)
+    assert len(trials) == 3 and len(commits) == 2 and len(g.ledger.units()) == 45
+    (row,) = _rows(g.ledger, grower.BLOCKED_KIND)
+    assert row["refused_trials"] == 3 and row["budget_unspent"] == tp.FIRST_BUDGET - 45
+    assert g.blocked_by_retention("p")
+
+
+class _Separable(_Restorable):
+    def diagnose(self):
+        return "SEPARABLE"  # no growth: attempts only
+
+
+def test_an_attempt_only_refused_trial_counts_toward_the_two(tmp_path):
+    items = [True]
+    g = _grower(tmp_path)
+    g.pose_arm(
+        _Separable(items, lambda: items.__setitem__(0, False)),
+        "p",
+        _source(),
+        unit_arm="BATCH9",
+        k=8,
+        admission=_admission(),
+        held={"old": lambda: tuple(items)},
+        report=lambda: {"right": 0},
+        a_max=3,
+        resolve_problem=lambda pid: pid == "p",
+    )
+    assert g.run("p").state == "UNSOLVED"
+    trials = _rows(g.ledger, grower.TRIAL_KIND)
+    assert len(trials) == 2 and all(row["unit_ids"] == [] for row in trials)
+    assert not g.ledger.units() and g.blocked_by_retention("p") and items == [True]
+
+
+def test_a_re_pose_may_name_more_held_problems_and_never_fewer(tmp_path):
+    """A's G1 (17:26Z): a paused problem posed again after another problem was solved in between
+    names that problem too; its baseline is appended as a dated row, the first stays in force."""
+    old, new = [True, False], [True, True, False]
+    g = _grower(tmp_path)
+    _pose(g, _Scripted(), {"old": lambda: tuple(old)})
+    fresh = Grower.over_ledger(g.ledger)
+    both = {"old": lambda: tuple(old), "new": lambda: tuple(new)}
+    _pose(fresh, _Scripted(), both)
+    (row,) = _rows(g.ledger, grower.HELD_ADDED_KIND)
+    assert row["problem_id"] == "p" and row["held"] == {"new": [True, True, False]}
+    assert fresh._held["p"]["baseline"] == {"old": (True, False), "new": (True, True, False)}
+    again = Grower.over_ledger(g.ledger)
+    with pytest.raises(
+        grower.AdmissionRefused, match="never fewer"
+    ):  # the first set is too few now
+        _pose(again, _Scripted(), {"old": lambda: tuple(old)})
+    new[0] = False
+    with pytest.raises(grower.TaughtRefused, match="'new' reads lower than the baseline"):
+        _pose(again, _Scripted(), both)
+    new[0] = True
+    _pose(again, _Scripted(), both)
+    assert len(_rows(g.ledger, grower.HELD_ADDED_KIND)) == 1  # nothing appended twice
+    assert len(_rows(g.ledger, grower.POSE_KIND)) == 1

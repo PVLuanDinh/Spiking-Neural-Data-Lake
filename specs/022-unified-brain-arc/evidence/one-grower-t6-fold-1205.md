@@ -886,7 +886,9 @@ the protection (the fresh-block plan tests the candidates).
    `Grower.read_held(problem_id, other)` is THE way anything else reads one and it raises while the trial
    is open (the trial opens at the admission, before the learner's admit, and at every attempt through
    `GrowthLoop.before_attempt`; it closes at the commit or the refusal), so no judged number can be taken
-   from a held problem mid-trial; (c) a refused trial that "solved" is never recorded as solved (state
+   from a held problem mid-trial BY A CALLER THAT USES IT: this is a convention, not enforced (B,
+   17:26Z: the held read is the caller's own function and nothing stops a direct call; enforcement
+   comes with the fork object); (c) a refused trial that "solved" is never recorded as solved (state
    UNSOLVED, zero attempts, no sink call).
    **Dated line 2026-12-05:** the fork as a real object (held problems served from the last committed
    state by something other than "nobody reads during a trial") MUST exist before the multi-problem port
@@ -948,3 +950,32 @@ source had no batch to give, `Grower.run` writes one row, kind `taught_source_ex
 or without held problems. Reds (2): nine silent units admitted with the paid counts on the spend row; an
 unfillable batch admits nothing, pays, ends "source exhausted" and does not read "blocked by retention".
 Not built: its caller in `run_arm` (the fresh-block plan's runner).
+
+## 27. Amendment (i) as built, and the reviewers' findings on a883cba8 (relay 2026-12-05 17:26Z)
+
+**The early stop (g3-growth-loop.md amendment (i) r2).** `grower.REFUSED_IN_A_ROW = 2`. The commit counts
+retention-refused trials per run and in a row (back to zero at a commit and at the start of every run; an
+attempt-only refused trial counts; a crash-rule row is written at a pose and never counts). At two in a
+row it sets `GrowthLoop.stop` and the loop pauses UNSOLVED. `Grower.run` then writes the ONE disposition
+row, kind `taught_blocked` (`disposition`, `refused_trials`, `budget_unspent`), in both cases: the early
+stop, and a run that ended paused on a refused trial without two in a row. `blocked_by_retention` reads
+that row and nothing else: True while no commit follows it. **Disclosed:** the row is written after the
+pause row, so a crash between the two leaves a paused problem with no disposition row (it then reads
+"not blocked"; the trial rows still show what happened).
+
+**G1 (A): a re-pose may name MORE held problems, never fewer.** The first pose row is still written once.
+A later pose that names every recorded held problem and others appends one row, kind `taught_held_added`,
+with the added problems' baselines (read at that pose); recorded baselines stay in force and are checked
+first (a lower read refuses before anything is written). Naming fewer is refused. A problem first posed
+with no held problem may be re-posed with some (a superset of none). Crash safety reads the added row as
+the start of held posing: births before it are not an unfinished trial.
+
+**B's two.** `_finish_trials` resets its pending list at the pose row. `read_held` is a convention, not
+enforced (section 25 point 1 reworded).
+
+**Tests changed because the rule changed (stated in (i) line 7 before the code):** the natural fixture
+reads two refused trials, 18 units born and retired, 40 epochs taught and undone (five, 45, 100 under the
+old stop rule); three scripted reds read two where they read five. New reds: a commit between refusals
+resets the count and the run still ends with its one disposition row (three refusals, two commits, 45
+units); an attempt-only refused trial counts; the superset re-pose each way; a crash-rule row then a pause
+is not "blocked". The file now holds 20.

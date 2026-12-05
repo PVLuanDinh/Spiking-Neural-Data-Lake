@@ -629,6 +629,7 @@ class GrowthLoop:
         self.after_attempt = after_attempt
         self.before_attempt = None  # set by the grower beside after_attempt: the trial opens here
         self.source_dry = False  # the source's report (or True) once it had no batch to give
+        self.stop = False  # set by the grower's commit: end this run paused (amendment (i))
         self._ran = False
 
     def _may_grow(self, rec):
@@ -764,7 +765,7 @@ class GrowthLoop:
         if self.diagnosis and self.learner.diagnose() == "DATA":
             self.ledger.set_state(self.problem_id, "CONTRADICTORY")
             return self.ledger.ledger(self.problem_id)
-        self._ran, self.source_dry = False, False
+        self._ran, self.source_dry, self.stop = False, False, False
         if (
             rec.runs_this_budget > 0
         ):  # read BEFORE any write of this run: `rec` is the replayed ledger
@@ -797,6 +798,8 @@ class GrowthLoop:
                 idle += 1
             if self._attempt():
                 return self.ledger.ledger(self.problem_id)
+            if self.stop:  # amendment (i): the grower's early stop on refused trials
+                return self._paused()
 
     def _paused(self):
         self.ledger.set_state(self.problem_id, "UNSOLVED")

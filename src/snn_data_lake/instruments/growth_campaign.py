@@ -74,8 +74,20 @@ FEED_SEEDS = tuple(range(9200, 9208))
 FEED_RESERVE_SEEDS = tuple(range(9208, 9216))
 T1_SEEDS = tuple(range(9300, 9308))  # T1 + Astra, PRESIZED included
 T1_RESERVE_SEEDS = tuple(range(9308, 9316))
+# Dated pre-data amendment 2026-12-05 (j) (g3-growth-loop.md): the retention fresh-block plan's block
+# (g3-retention-fresh-block-PLAN-DRAFT-1205.md r2, confirmed by reviewers A and B). Nothing has run.
+RETENTION_SEEDS = tuple(range(9600, 9608))  # read once
+RETENTION_RESERVE_SEEDS = tuple(range(9608, 9616))  # section 7's sizing only, never a retry
+RETENTION_BOARD_CLAIM = {
+    "file": "memory/archive/sndl-board-live/SEEDS.md",
+    "line": 77,
+    "time": "2026-12-05T17:27Z",
+    "sha256": "4ab6c87ae86b53e76cdc57cc81502310cd02d61b28e87d04c1bd85b2b97e5fd8",
+}
 RED_SEEDS = tuple(range(9900, 10000))  # constructed reds and fixtures
 FAMILIES = (
+    RETENTION_SEEDS,
+    RETENTION_RESERVE_SEEDS,
     CONFIRMATORY_SEEDS,
     RESERVE_SEEDS,
     FEED_SEEDS,
