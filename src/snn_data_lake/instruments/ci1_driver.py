@@ -139,7 +139,11 @@ def brain_header(brain):
         raise ValueError("R-PERSIST: the CI1 brain is not persisting")
     if brain._audio_enc is not None:
         raise ValueError("EAR-OFF: the auditory encoder loaded on a CI1 brain")
+    import psutil
+
+    mem = psutil.Process().memory_info()  # 2.18: end of construction = end of hydration (lifetime peak on Windows)
     return {
+        "peak_rss_after_reopen": getattr(mem, "peak_wset", mem.rss),
         "persist": True,
         "audio_enc": None,
         "kt_threads": brain.reservoir._kt.threads,
