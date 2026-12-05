@@ -384,3 +384,40 @@ retire operation above.
 Checks run in the cloud: tests/test_one_grower_t6c_guard.py (15), test_one_grower_t6b (14),
 test_one_grower_t6_pose, the G3 arm, C9, C10, C16, sequence and separability-reader files, the adapter list
 file; ruff; gradient-claim, dormancy and P4c gates. Not run: the full battery, the percept fingerprint.
+
+## 14. Reviewers' fixes on piece A, and the threshold ruling (2026-12-05 11:15Z-11:17Z relays)
+
+Amendment (h) confirmed by both. Piece A: confirmed by both once these are in (built here):
+
+1. **No false rows (B, high).** `unit_retire` rows are written only after the learner has really restored
+   its segment. Where it cannot (the Brain's adapter): NO retire row; the `taught_refusal` row says
+   `rolled_back: false`; taught growth closes on the WHOLE grower. A home holding such a row is VOID for that
+   seed for every instrument (the pose itself refuses with "VOID home"). The Brain adapter is not refused
+   outright; the Brain retire operation stays owed before any live lift.
+2. **Durable refusal.** No in-memory flag: `Grower.taught_closed` reads the `taught_refusal` rows. A problem
+   with a rolled-back one is refused at pose, at run and at admission; any not-rolled-back row refuses every
+   taught pose. Red: a new grower over the same ledger (a restart) does not grow the refused problem again.
+3. **Hook, not move: accepted.** Static red: the only `GrowthLoop(` construction in `src` outside
+   `growth_loop.py` (definition and its self-check helper) is inside `Grower.pose_arm`.
+4. **Evaluations.** `counts()` reports percept evaluations as None ("not journaled"), never 0, and the sum
+   offers units plus `evaluations_taught_only`. DATED OWED ROW (expiry 2026-12-31): percept journals its
+   candidate evaluations, then the sum becomes a true total.
+5. **Fixtures: no escape.** Unchanged; the coordinator sent the notice to the stacked threads.
+6. **Lows.** A birth row without a compared field (older format) is a refusal with a reason. The guard raises
+   `TaughtRefused`, which is both an `AdmissionRefused` and a `LedgerError`.
+
+**Threshold (A signs B's point).** `threshold` is added to `TAUGHT_BIRTH_FIELDS`. Fact checked: no code path
+changes a grown unit's threshold after birth (the only unit-row operations are admit, out and silence, and
+`grown_code` already refuses a restored unit whose threshold differs from its birth row). The earlier test
+that accepted a moved threshold is now a red. Losing position recorded: "thresholds can adapt, so do not
+compare them" (A; it cited D3, which adapts the reservoir pool's threshold, not a grown unit's). An adapting
+grown threshold would be its own dated design with journaled changes.
+
+**Links (grown-cascade thread, PR 45): logged as OWED at the meet, not built.** `GrownUnit` on this branch
+has no link fields (`pre`, `depth`, `chain` exist only on PR 45), so guard 2 cannot compare them here. When
+PR 45 meets this branch: `_unit_fields` adds the three keys when `unit.pre` is non-empty, `_birth_bytes`
+compares them whenever either side carries them, with a red that a linked unit with an altered link weight
+is refused; unlinked bytes stay identical. No linked unit can reach the growth loop yet.
+
+G2's author's two cosmetic notes are applied (the re-copied site is marked in test_taught_problems_home.py;
+test_growth_loop.py now matches the full new message).

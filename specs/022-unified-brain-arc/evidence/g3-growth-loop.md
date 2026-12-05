@@ -1551,7 +1551,8 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
    second problem solves inside its effective budget on at least three in four of those; a retention break on
    a check seed is a miss, and any break holds the value until both reviewers have read it; a failed check =
    not set, no refit on 16). Not set means second growing problems stay refused; never set by hand; no
-   widening after the read. Any change to the stack, the selection rule, the unit arm or E voids the value.
+   widening after the read. Any change to the stack, the selection rule, the unit arm or E voids the value. (`k_max` is
+   a count of fresh budgets per problem lifetime, not per home; line added on the next touch as B asked.)
 2. **The fallback, by this dated line:** if (ii) is not readable as the first problem (decided only by the
    counts-only feasibility read), the read is taken once with c1d as the first problem.
 3. **Old spending:** spend rows stand; a problem's budget is fixed at its open row; beta applies only to
