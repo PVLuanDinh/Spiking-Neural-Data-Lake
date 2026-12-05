@@ -5,8 +5,9 @@ Gating pair (item 5's rule, m = 2, non-inferiority at margin 0.10): d_rm = twin 
 constant, d_const = twin - constant 1.0; the paired t of d + 0.10 against each look's boundary;
 PASS when both have crossed. Non-binding futility (A8 (c)) at a look k < K whose mde(n_k) <= 0.10:
 a contrast whose mean d is below -0.10 there stops. Printed at each look: n, means, t, boundary,
-naive lower bounds, and which outcome the look gives; the reading of a no-crossing cap is the signed
-text's (see A14), printed with its numbers, not decided here.
+naive lower bounds, and which outcome the look gives. A no-crossing cap reads per A14 11:40Z: HARM
+when a gating contrast's one-sided 97.5% upper bound is below 0 (harm record); otherwise
+"NO-HARM NOT SHOWN (powered), no harm record", with a words flag when a point mean is below -0.10.
 Report-only: the per-tick method vs its own rate-matched constant, the 2,400-prefix differences,
 each arm's rate and drive.
 
@@ -71,7 +72,7 @@ def main(argv):
             print(f"look {k + 1} (n {n}): not reached")
             break
         line = [f"look {k + 1}/{len(ns)} n {n} boundary {cs[k]:.3f}"]
-        crossed, futile = [], []
+        crossed, futile, bounds = [], [], []
         fut_ok = k < len(ns) - 1 and seq.mde(n, SIGMA_PLAN, ALPHA) <= MARGIN
         for name, b in (("d_rm", "ratematched"), ("d_const", "const")):
             x = d("broken", b, prefix[:n])
@@ -79,11 +80,21 @@ def main(argv):
             lb = x.mean() - stats.t.ppf(1 - ALPHA, n - 1) * x.std(ddof=1) / np.sqrt(n)
             crossed.append(t >= cs[k])
             futile.append(fut_ok and x.mean() < -MARGIN)
+            ub = x.mean() + stats.t.ppf(1 - ALPHA, n - 1) * x.std(ddof=1) / np.sqrt(n)
+            bounds.append((name, x.mean(), lb, ub))
             line.append(f"{name} mean {x.mean():+.4f} t(d+0.10) {t:.3f} naive LB {lb:+.4f}")
         out = "PASS" if all(crossed) else ("FUTILITY (harm)" if any(futile) else "continue")
-        if not all(crossed) and not any(futile) and k == len(ns) - 1:
-            out = "CAP WITHOUT CROSSING (reading per the signed text)"
+        if not all(crossed) and not any(futile) and k == len(ns) - 1:  # A14 11:40Z cap labels
+            harm = any(ub < 0 for _, _, _, ub in bounds)
+            out = "NO-HARM NOT SHOWN (powered), no harm record"
+            if harm:
+                out = "HARM (cap, upper bound < 0)"
         print(" | ".join(line) + f" -> {out}")
+        if k == len(ns) - 1 and not all(crossed) and not any(futile):
+            for name, m, lb, ub in bounds:
+                flag = " (estimated below the margin, not demonstrated)" if m < -MARGIN else ""
+                print(f"  cap {name}: mean {m:+.4f} 97.5% LB {lb:+.4f} UB {ub:+.4f}{flag}")
+            print("  re-bind ask: NOT SENT (no crossing)")
         if out != "continue":
             break
     if out == "continue":  # nothing beyond the gating looks is read before the read has ended
