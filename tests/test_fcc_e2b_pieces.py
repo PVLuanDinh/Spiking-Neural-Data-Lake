@@ -152,7 +152,7 @@ def _trace_row(adapter, index):
         _frozen_items(adapter),
         0.05,
         20,
-        seed=adapter.seed + index,
+        seed=growth_loop.candidate_stream_key(adapter.seed, index),
     )
 
 

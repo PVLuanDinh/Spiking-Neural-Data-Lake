@@ -502,6 +502,13 @@ def label_probabilities(drives):
 SEED_BLOCK = (9000, 10000)
 
 
+def candidate_stream_key(seed, unit_id):
+    """One grown candidate's RNG stream, "g9:candidate:<seed>:<unit_id>" (G3's V7 keying, PR 23
+    7908a41f). A string key shares no integer with any registered seed, so paired base seeds s and
+    s+1 never draw near-copies shifted by one unit, as the old `seed + counter` did."""
+    return f"g9:candidate:{seed}:{unit_id}"
+
+
 def make_admission(*, site, centre_um, density_per_mm2, seed):
     """The admission a GrowthLoop needs: G7's `place_labeled` with the campaign's site, centre and density (no
     defaults here: G4's Part B measures the density), each unit's role read off its Dale sign (E +1, I -1) so a
@@ -1077,7 +1084,6 @@ class CanonicalGrowthAdapter:
             onehot = [1.0 if c == label else 0.0 for c in learner.responses]
             items.append((ranks, onehot, label_probabilities(drives)))
         responses = (0.0,) * len(learner.responses)
-        lo, hi = SEED_BLOCK
         counter = 0
 
         def source(count):
@@ -1085,13 +1091,10 @@ class CanonicalGrowthAdapter:
             nonlocal counter
             units = []
             for i in range(int(count)):
-                seed = self.seed + counter
-                if not lo <= seed < hi:  # a draw may never leave G3's seed block
-                    raise LedgerError(
-                        f"problem {self.problem.id!r}: candidate {counter}'s seed {seed} "
-                        f"leaves G3's block {lo}-{hi - 1}"
-                    )
-                row = trace_train([0.1] * learner.n_in, 1.0, 12, 8.0, items, 0.05, 20, seed=seed)
+                # a string stream key: no draw can land on a registered integer seed (the old
+                # `self.seed + counter` block check is moot; self.seed is checked at __init__)
+                key = candidate_stream_key(self.seed, counter)
+                row = trace_train([0.1] * learner.n_in, 1.0, 12, 8.0, items, 0.05, 20, seed=key)
                 # the pre-registered batch shape: exactly one inhibitory unit, the LAST,
                 # for EVERY count >= 1 -- a single-unit draw is its own last unit (3.4)
                 sign = 1 if i < count - 1 else -1
