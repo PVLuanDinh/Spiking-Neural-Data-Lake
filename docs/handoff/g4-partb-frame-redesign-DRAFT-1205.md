@@ -241,3 +241,9 @@ Verified mechanism for the pooling gate: the planted pathway cells (bands 1 <-> 
 250 um (radial gap ~790 um), against 170,910 tangential pairs under 60 um, so pathway widths are invisible in 3-D
 distance on H01's geometry. Region block 0's failures (2 of 8 seeds per row, huge negative held-out G-F) are not
 diagnosed.
+
+### 10.1 A+B CONFIRMED (relayed 22:28Z): Part B ends REFUSED
+
+Blind instrument, not a null (P8 item 4). Closing record: specs/022-unified-brain-arc/evidence/g4-partb/
+RECORD-partb-closing-1205.md (instrument facts only; no H01 density, width or pathway figure; A's stricter form,
+B's positions-only volume note NOT included).
