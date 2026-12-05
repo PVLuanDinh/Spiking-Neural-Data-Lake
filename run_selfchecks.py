@@ -199,6 +199,7 @@ CORE = [
     "instruments.taught_campaign",  # G2 P3: the G-R2 reading and its 9 row reds, preflight's refusals, the presized front-end's determinism, the incumbent on S0C0 / S1C0 at 30 epochs on scratch seed 8900; no Brain
     "instruments.g10_arms",  # G10 prereg section 3: arm runners on a FIXTURE binder; RSI recovers a planted bad value and follows a planted shift after a lock-in lag, twins differ only as named; no Brain
     "instruments.g10_engine_binder",  # G10 prereg section 3: engine binder refusals (AMNESIC engine, score store under the engine root) and the A/A margin rule; no Brain
+    "instruments.g10_stage0",  # G10 prereg section 8a: stage 0 summary rule on planted rows (tie A/A; a rate that moves nothing is reported); no Brain
     "instruments.g10_design",  # G10 prereg section 6: joint sizing by simulation; planted null at alpha, single-contrast cap under-powers (red), joint cap reaches .8; arithmetic only
     "instruments.sealed_exam",  # G10 design rule 5: three processes, sealed chained store; rote stable-solved, const censored at the cap, 5 reds (store in home, no home, repeat sitting, dropped tail, tampered row)
     "readout.taught_problems",  # G2 P2 (GAP7 c6: moved from instruments): the Problem contract's B9 (predicate), B11 (cost budget), B12 (learning OFF) and its 4 reds incl. the future_d refusal

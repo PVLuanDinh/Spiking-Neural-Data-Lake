@@ -1133,6 +1133,12 @@ EXEMPT = {
         "2026-12-05, expiring with G10's disposition and no later than 2026-12-31 unless renewed. RETIRE "
         "CONDITION: the G10 pre-registration is withdrawn",
     ),
+    "g10_stage0": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 8a): stage 0 of the pilot, a governed "
+        "run on throwaway homes with board-claimed dev seeds, never on the live tick (P3). RETIRE CONDITION: the "
+        "stream pilot replaces it, or the G10 pre-registration is withdrawn",
+    ),
     "g10_design": (
         "permanent",
         "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 6): the design instrument that sizes a rung on "

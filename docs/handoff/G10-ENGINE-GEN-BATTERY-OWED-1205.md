@@ -60,3 +60,5 @@ No battery was run. Owed to the final battery:
   and one conditional line in `state()`. Owed to the final battery: `tests/test_g10_read_sites.py` (3 tests),
   `tests/test_g10_engine_binder.py` (4), and EVERY suite that pins `Brain.state()` or the brain's fingerprints
   (none was run here; the claim "byte-identical with no source" rests on the field being None and one test).
+- Stage 0 instrument `instruments/g10_stage0.py`: owed `tests/test_g10_stage0.py` (2 tests, about 1 min) and its
+  self-check; with the read-site conditions: `tests/test_g10_read_sites.py` (3), `tests/test_g10_engine_binder.py` (4).
