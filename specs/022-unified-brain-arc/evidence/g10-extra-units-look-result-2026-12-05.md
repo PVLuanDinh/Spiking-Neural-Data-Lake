@@ -1,4 +1,4 @@
-# G10 extra-units fixture look: result (2026-12-05) — NO MOVEMENT; awaiting both reviewers
+# G10 extra-units fixture look: result (2026-12-05) — NOT RESOLVED after the spike count (addendum 1, outcome iv); awaiting both reviewers
 
 UNCERTIFIED draft, not to merge. Amendment 5 r1, Part 1(a). Report only; claims nothing toward G10; no board
 seed. The units here are "extra units", admitted unconditionally by the instrument: not growth.
@@ -44,3 +44,24 @@ P8. Under the criteria the sized control is not run.
 A fixture look, not a measurement. measured SD: none (two seeds). effect: a drop of at least 4
 presentations on at least one seed. target: 2 fixture seeds. looks: one. spending: none. futility: the NO
 MOVEMENT rule (met). cap: 2 seeds.
+
+## Addendum 1 result: the spike count (2026-12-05 ~20:20Z) — outcome (iv), NOT RESOLVED
+
+The reviewers ruled the NO MOVEMENT record above does not stand until this count lands (plain = extra = sham
+to the presentation is the signature of a blind check, P8 item 4). Criteria: addendum 1 of the criteria
+file, confirmed by both at 9509d8d, three one-liners folded at b7e311a before the run. Code: PR 44 at
+157f409 (`spikes5`), committed and pushed before the run. Same two fixture seeds, run once, 10 s, no crash.
+Row: `g10-extra-units-look/spikes.json`. Weights are Python floats (IEEE double).
+
+| Seed | admitted | spiking on the chosen problem's 4 teach texts | output-weight change per unit | sham ends at 0 | seed's outcome |
+|---|---|---|---|---|---|
+| 7 | 3 | 1 (unit 31, on 2 of 4 texts) | unit 20: 0.0; unit 24: 0.0; unit 31: 0.773 | yes | (iii) spikes and moves, cost identical |
+| 8900 | 1 | 0 | unit 4: 0.0 | yes | (i) inert |
+
+Reading: the seeds split, so outcome (iv): both reported; NOT RESOLVED; no 24-seed claim. The look's NO
+MOVEMENT record is replaced by NOT RESOLVED. The capacity control is not run.
+
+Stated beside it, deciding nothing: on seed 7 one admitted unit fired on half the chosen problem's teach
+texts and its output weights moved by 0.77, yet the sitting cost exactly 96 presentations as without it; the
+other two units on seed 7 and the one unit on seed 8900 never fired on the chosen problem and never moved.
+Of 4 admitted units in all, 3 were inert; the silence rule had refused 14 of 18 candidates.
