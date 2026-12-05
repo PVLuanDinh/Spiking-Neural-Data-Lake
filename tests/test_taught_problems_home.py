@@ -279,7 +279,7 @@ def test_a_posed_reader_reads_a_reset_fork_and_never_drives_the_live_reservoir()
     from snn_data_lake.instruments.g5_readout_cells import pool_features
     from snn_data_lake.reservoir.recurrent_pool import N_IN
 
-    live, rng = make_reservoir(9100), np.random.default_rng(9100)
+    live, rng = make_reservoir(0), np.random.default_rng(0)
     for _ in range(10):
         live.percept(rng.random(N_IN))
     before = live.fingerprint()
@@ -290,7 +290,7 @@ def test_a_posed_reader_reads_a_reset_fork_and_never_drives_the_live_reservoir()
     assert fork is not live and fork.params_fingerprint() == live.params_fingerprint()
     got = pool_features(fork, "hello there friend")
     assert live.fingerprint() == before  # the live pool is never driven by a posed read
-    fresh = make_reservoir(9100)
+    fresh = make_reservoir(0)
     fresh.reset_carriers()
     assert np.array_equal(got, pool_features(fresh, "hello there friend"))  # reset, ungrown
     # red (reachable): the hazard the fork removes -- a read on the live pool shifts its state
@@ -299,3 +299,9 @@ def test_a_posed_reader_reads_a_reset_fork_and_never_drives_the_live_reservoir()
     # each posed episode gets its own fork: a second fork is a new object with clean carriers
     again = posed_problem.reservoir_fork(live)
     assert again is not fork and np.array_equal(got, pool_features(again, "hello there friend"))
+    # a fork carries none of the live pool's history, its percept count included: the same
+    # continuation as a fork of a pool that never ticked (red: without the zeroed count the
+    # two fingerprints differ, so a saved posed carrier depended on the live tick count)
+    assert live.count > 0
+    late, never = posed_problem.reservoir_fork(live), posed_problem.reservoir_fork(fresh)
+    assert late.count == 0 and late.fingerprint() == never.fingerprint()

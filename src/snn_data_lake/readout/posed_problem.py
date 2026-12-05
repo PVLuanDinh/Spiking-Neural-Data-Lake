@@ -35,9 +35,12 @@ def reservoir_fork(reservoir):
     """F32 (owner 2026-12-05 04:56Z): one posed episode's pool, a RESET fork of THE reservoir.
     copy.deepcopy keeps every parameter, grown or not (restore_reservoir would re-run the factory);
     the fork's carriers are reset (RESET won the registered probe, 92af39d4), and the live pool is
-    never driven, so a posed read neither shifts the brain's ongoing state nor reaches the lake."""
+    never driven, so a posed read neither shifts the brain's ongoing state nor reaches the lake.
+    The percept count is zeroed too (reset_carriers keeps it): a fork's continuation depends on
+    the pool's structure alone, never on how many live ticks preceded the episode."""
     fork = copy.deepcopy(reservoir)
     fork.reset_carriers()
+    fork.count = 0
     _need(
         fork.params_fingerprint() == reservoir.params_fingerprint(),
         "the fork carries the live reservoir's parameters",
