@@ -1,8 +1,11 @@
-# How pool-fed learners read the reservoir: design note for the readout encoding row (DRAFT r0.1, 2026-12-05)
+# How pool-fed learners read the reservoir: design note for the readout encoding row (DRAFT r1, 2026-12-05)
 
 Status: DRAFT for debate by reviewers C and D. Docs only. UNCERTIFIED, not to merge. Nothing here is built, no seed
 is spent, no run was made for this note, and no pinned default path changes. Branch claude/project-thread-6ycc2d, off
 the landing branch claude/project-thread-1sesx2 at fae307ec (PR 18). The row has no id yet (section 10, Q9).
+
+**r1: section 12 holds the reviewers' joint decision of 17:49Z and says which earlier lines it replaces. The contest
+text to be frozen is `CONTEST-TEXT-DRAFT-1205.md` beside this file; it governs the contest where the two differ.**
 
 How to read the tags: **[measured]** is a number from a recorded run, with its file; **[code]** is read from the code
 on this branch (or the named branch) with no run; **[reported]** is a census fact another thread sent through the
@@ -421,3 +424,45 @@ and C and D confirm the frozen text.
 3. A new encoding is never applied to an existing learner; adoption means new learners only.
 4. The dev contest may be built on this draft branch as opt-in code with a P3 exemption row, after C and D confirm
    this note. No default changes.
+
+## 12. Decided by reviewers C and D (two rounds, sides swapped; relayed 2026-12-05 17:49Z)
+
+Round 1 confirmed the direction and accepted the census corrections of section 2. The joint text, and what it replaces
+above:
+
+1. The event code and its bias-line version (Eb) go to ONE pre-written contest as arms. C, D, G and V are not run. Arm
+   A runs only as the identity check at 256. (Answers Q1 and Q3.)
+2. **Build form: a subclass.** `SpikingInteractionLearner` and the live chat checkpoint stay byte for byte untouched.
+   The encoding name is recorded in the posed reader's carrier only and checked against the class at restore.
+   *Replaces* 4.1 "Where it lives" (the `encoding=` argument) and section 7's "a version in every carrier" and its
+   legacy-disposition bullet: the shared checkpoint tree gains no attribute, so no old checkpoint changes meaning.
+   Default byte-identical with a red; a dated dormancy exemption naming the row; no caller outside the runner; nothing
+   live; nothing toward main.
+3. **Scale rule.** The frozen text declares the deposit and drive scale options before any run (raw step; step over
+   active count; drive over active count), says for each whether widening stays exact and whether it is local under
+   R5, and test T7 decides by a rule written in advance. Reason on record: a fixed-scale term such as the bias line
+   learns F times slower than the lines beside it. *Adds to* 4.1, which had the raw rule only.
+4. **Zero-spike percept:** plain event code refuses the read by name; the bias arm answers by its bias.
+5. **T3** gains a non-candidate ceiling reader (plain least squares on the fired mask); a seed it cannot reach 0.90 on
+   is VOID for T3; more than two VOID seeds of ten make T3 VOID as a whole.
+6. **T4:** same presentation budget; cell (b) kept on RSTDP_D (Brain-free, confirmed from the module); the "solved by
+   R" entry rule and VOID under ten cells stay; cells the candidate solves that R does not are reported without a bar
+   under the line "fixture data, not evidence of benefit". (Answers Q2.)
+7. One report-only positive-control cell with the label on real pool lines outside today's window, with a sentence
+   fixed in advance that it decides nothing.
+8. **Plain statements:** at one tick no spike timing is left (a linear readout of the fired mask with a reward-gated
+   update on active lines); this does not fix one-turn problems using no recurrence; any fixed-scale term added to an
+   event-code drive must restate its scale. *Qualifies* section 0's "same kernel" and 4.1 (iii).
+9. **Migration** as in section 7 otherwise (fixed at birth, never converted, old carriers load as the old code, the old
+   code retired as a birth option for pool-fed learners once a candidate is adopted and kept as a read path; Q7
+   agreed), plus a text-only rule: an UNSOLVED old-code learner may be retired and re-posed as a new learner,
+   journaled, its carrier kept, its spend counted; built only when a home holds such a learner.
+10. Smoke run prints no accuracy, exit status only. Correctly rounded sum for the contest; fixed-point decided before
+    any build past fixture sizes. Kernel form kept. (Answers Q5 and Q6.) Graded inputs stay outside (Q8 agreed).
+11. **Order:** limit lines now (G5, F32, C16, PR 40's binding record; G5 EXPANSION_H's diagnostic before its line is
+    worded); after the contest, G9's re-cut amendment, G3 (d), D3's E2, join 5b, G10's carriers. G5's unrun D1 block:
+    reviewers A and B weigh a pre-data reader amendment.
+12. **Luan's own yes:** any live default, the first live use, anything on the live brain or the real lake.
+
+Positive-control parameters (Q4) were found fair. The row id (Q9) is being checked and is not written yet.
+Losing positions are recorded in the contest text, section 9.
