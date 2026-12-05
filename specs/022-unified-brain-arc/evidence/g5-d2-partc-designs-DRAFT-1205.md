@@ -340,3 +340,5 @@ Planted reds, each must break equality: (i) the weights' rollback dropped; (ii) 
 - **Copy cost (owed before any campaign run, logged on the owed list):** a copy per read costs lake size times reads.
   Fine at dev sizes. Before a campaign either (a) measure and state that cost, or (b) copy once per seed and give each
   read a fresh copy from that seed snapshot, with a red that no read sees rows an earlier read wrote.
+- **r4.1's kept-lake digest red runs with the running brain** (reviewer D): the same running dev brain that reads,
+  pointed at the copy, is the one whose kept home is digested before and after; a fresh brain is never used for it.
