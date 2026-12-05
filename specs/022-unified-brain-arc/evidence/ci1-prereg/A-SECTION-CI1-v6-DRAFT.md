@@ -263,3 +263,10 @@ plant (R4.8) is CONFIRMED by both. Built in the cloud on synthetic fixtures only
   the script recomputes it, refuses on any mismatch (printing the exact line to write) and logs every keep to done.log.
   Stub-tested: wrong file list refused, exact line accepted. Cloud at f14b1311: 92 CI1 tests pass; `ci1_preseed --run`
   SUMMARY OK, 49 rows, 0 owed. Not run here: full battery, run_selfchecks, timing/pool tests, real data.
+- R4.21 (reviewer B, low, on de9f5eee; both reviewers CONFIRM de9f5eee) The keep check could not see changes OUTSIDE git:
+  `run_ci1.py` and `run_ci1_calibration.sh` live in the ticket folder, not the build tree. Phase 1 now also records their
+  sha12 (`phase1/tools`, the same values every run header prints as runner_sha12 / calib_sh_sha12). If either differs
+  from the current files, at the same head or a new one, the script refuses unless the keep line ends with
+  " runner:OLD12>NEW12 script:OLD12>NEW12" (both fields always written); it prints the exact line. Stub-tested: a
+  runner change at the same head refused, then kept with the printed line; a head change after it needs the files and
+  both tool fields.

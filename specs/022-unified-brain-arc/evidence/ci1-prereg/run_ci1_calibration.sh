@@ -11,7 +11,9 @@
 # keeps it, and the reviewers record that ruling in $OUT/PHASE1-KEEP as one line "OLD_HEAD..NEW_HEAD FILES", FILES =
 # every path `git diff --name-only OLD..NEW` reports under the build tree, comma-joined in git's order. The script
 # recomputes FILES and refuses unless that exact line is present, so a keep cannot be granted silently or for a
-# different change. Gate and Phase 2 cells live under $OUT/h_<head12>, so a new head reruns them from scratch.
+# different change. The runner and this script live OUTSIDE git, so Phase 1 also records their sha12 (the same values
+# every run header prints); if either differs now, the keep line must end with " runner:OLD12>NEW12 script:OLD12>NEW12"
+# (both fields, unchanged ones as X>X), and a tools change at the same head needs the line too. Gate and Phase 2 cells live under $OUT/h_<head12>, so a new head reruns them from scratch.
 export PATH=/usr/bin:$PATH PYTHONPATH='D:/AI-project/lanes/ci-in-build-1201/src' OMP_NUM_THREADS=2 MKL_NUM_THREADS=2
 export PYTHONHASHSEED=0 CI1_HEAD="${CI1_HEAD:?set CI1_HEAD to the frozen build sha}" CI1_PYD_SHA12="${CI1_PYD_SHA12:?set CI1_PYD_SHA12 (r4 pin)}"
 cd /d/AI-project/lanes/tickets/CI1-CLASS-INCREMENTAL || exit 1
@@ -21,15 +23,19 @@ GATE_SEED=741001; REST="741002 741003 741004"; SEEDS="$GATE_SEED $REST"
 
 # ---- Phase 1 head check (before any cell is reused)
 BUILD=${BUILD:-/d/AI-project/lanes/ci-in-build-1201}
-if [ -f $P1/head ] && [ "$(cat $P1/head)" != "$CI1_HEAD" ]; then
+sha12() { sha256sum "$1" | cut -c1-12; }
+TOOLS="$(sha12 run_ci1.py) $(sha12 "${BASH_SOURCE[0]}")"  # runner, this script (outside git; in every run header)
+if [ -f $P1/head ] && { [ "$(cat $P1/head)" != "$CI1_HEAD" ] || [ "$(cat $P1/tools)" != "$TOOLS" ]; }; then
   RANGE="$(cat $P1/head)..$CI1_HEAD"
   FILES=$(git -C "$BUILD" diff --name-only "$RANGE" | paste -sd, -) || { echo "REFUSED: cannot diff $RANGE"; exit 2; }
-  if ! grep -qxF "$RANGE $FILES" $OUT/PHASE1-KEEP 2>/dev/null; then
-    echo "REFUSED: Phase 1 ran at $(cat $P1/head), CI1_HEAD is $CI1_HEAD. Phase 1 is VOID unless the reviewers rule the"
-    echo "change touches only presized arms or plants, by writing this exact line to $OUT/PHASE1-KEEP:"
-    echo "$RANGE $FILES"; exit 2
+  read -r R0 S0 < $P1/tools; read -r R1 S1 <<< "$TOOLS"
+  LINE="$RANGE $FILES"; [ "$R0 $S0" != "$TOOLS" ] && LINE="$LINE runner:$R0>$R1 script:$S0>$S1"
+  if ! grep -qxF "$LINE" $OUT/PHASE1-KEEP 2>/dev/null; then
+    echo "REFUSED: Phase 1 ran at $(cat $P1/head) (runner/script $R0 $S0), now $CI1_HEAD ($TOOLS). Phase 1 is VOID unless the"
+    echo "reviewers rule the change touches only presized arms or plants, by writing this exact line to $OUT/PHASE1-KEEP:"
+    echo "$LINE"; exit 2
   fi
-  echo "PHASE1 KEPT: $RANGE $FILES" | tee -a $OUT/done.log
+  echo "PHASE1 KEPT: $LINE" | tee -a $OUT/done.log
 fi
 
 cell() { # cell DIR SEED ARM [L] [PLANT] [TASKS]
@@ -44,7 +50,7 @@ for s in $SEEDS; do for a in E_SCOPED E_DEFAULT; do echo "$P1 $s $a"; done; done
 for s in $SEEDS; do for a in E_SCOPED E_DEFAULT; do
   [ -f $P1/${s}_$a.json ] || { echo "HALT: Phase 1 cell ${s}_$a missing (see $P1/logs)"; exit 1; }
 done; done
-[ -f $P1/head ] || echo "$CI1_HEAD" > $P1/head
+[ -f $P1/head ] || { echo "$CI1_HEAD" > $P1/head; echo "$TOOLS" > $P1/tools; }
 peak() { $PY -c "import json,sys;print(max(json.load(open(f'$P1/{s}_$1.json'))['l_peak'] for s in sys.argv[1:]))" $SEEDS; }
 LP=$(peak E_SCOPED); LP_D=$(peak E_DEFAULT); echo "LP=$LP LP_D=$LP_D" | tee $G/logs/peaks.log
 
