@@ -332,3 +332,11 @@ Planted reds, each must break equality: (i) the weights' rollback dropped; (ii) 
   NOT READ.
 - r3.5's permutation does nothing for a single-target source. The record reports how many sources have two or more
   targets; if none, the diagnostic is NOT READ.
+
+### r4.4 Next-touch lines (reviewers C and D, non-blocking)
+
+- **Which brain reads:** the RUNNING dev brain, pointed at the read's home copy, so r4.2's in-memory rollback red
+  checks the brain that read. A fresh brain booted from the copy is not used: its rollback red would pass trivially.
+- **Copy cost (owed before any campaign run, logged on the owed list):** a copy per read costs lake size times reads.
+  Fine at dev sizes. Before a campaign either (a) measure and state that cost, or (b) copy once per seed and give each
+  read a fresh copy from that seed snapshot, with a red that no read sees rows an earlier read wrote.
