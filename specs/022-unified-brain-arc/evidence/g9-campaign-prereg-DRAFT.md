@@ -606,3 +606,30 @@ Section 4's paired SDs assume the new key; a pilot run on the old key is not a P
   r, budget B, the split rule, O3's margin) is marked "author choice" in section 6, not an owner value; it is drafted with
   G2's registered problems and the pilot's cost, before the pilot. The one owner value R1 adds is freezing at N = 256
   without RIW's result.
+
+### R1.9 Review fold 2 (2026-12-05; reviewer C CONFIRM at 1ddb96e4, landing code at 062796df, six conditions)
+
+- **C1. Restoring a GROWN pool is unbuilt.** `restore_reservoir` rebuilds on `make_reservoir(seed)` and requires
+  `len(fired) == pool.n` and an equal params crc, so after one `join_fed_unit` the record is refused and
+  `Brain._restore_reservoir` keeps a fresh 256-unit pool and returns only a note; `rebuild_joined_pool` has no caller in
+  Brain. R1.1's "restored in a new process" holds only for an UNGROWN pool today. Added to section 6 as item 22, GATING
+  THE PILOT: the fresh-process restore of a pool grown by `join_fed_unit` is built and reproduces the grown N and
+  fingerprint.
+- **C2. R-REBUILD-RECORD reads the restore note.** `_restore_reservoir` never raises on an absent, refused or unreadable
+  record; it returns a note. The red fails unless that note is None. Planted cases: (a) the record deleted, (b) the
+  record corrupted (one byte), (c) a pool with ONE joined unit saved and restored (must reproduce N and fingerprint once
+  item 22 lands; until then it fires RED, which is the point).
+- **C3. New red R-FORK-IS-COPY.** At episode start the fork's structure fingerprint equals the live pool's. Planted: a
+  fork built from the seed (not copied) after one join on the live pool; its fingerprint differs and the red fires.
+- **C4. Seed constraint vs G3's guard.** `GrowthLoop.__init__` and `make_admission` refuse seeds outside G3's block
+  9000-9999. G9's blocks are therefore CARVED INSIDE 9000-9999, disjoint from G3's own confirmatory and pilot seeds and
+  from F32's probe seeds; the guard is not changed by this file. The integrator claims the carve on the board (item 12).
+- **C5. Drift reads under the fork rule.** Section 3.3's probes run on a per-episode copy. Registered before data:
+  drift probes run on a RESET copy (matching R1.2's posed rule), so drift reads the pool's structure and grown units
+  across the three timepoints, not carried running state; a carried-state drift reading is out of scope for G9.
+- **C6. Feed columns when N rises.** `posed_problem.py` refuses padding, while `_retire_column` adds a zero row. Rule
+  named: when N rises by a join, existing feed columns gain ONE ZERO ROW per joined unit (the joined unit receives no
+  feed until a later solve writes it), recorded per episode; any other reshaping (padding with non-zero values,
+  truncation, transposition) is refused by name, and R-WIDTH-FOLLOWS-N's planted case checks both.
+- **Gating.** Section 6 items 15-17 and 22 gate the PILOT, not only the freeze (a pilot SD from a build without them is
+  not a P1 source).
