@@ -255,6 +255,41 @@ def launch(argv_prefix, home, **extra):
     return subprocess.run(args, env=env, capture_output=True, text=True, check=False)
 
 
+def harness_sha():
+    """The campaign's own code identity: this driver and the growth loop it runs, one sha256."""
+    from snn_data_lake.growth import growth_loop
+
+    digest = hashlib.sha256()
+    for path in (Path(__file__), Path(growth_loop.__file__)):
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def void_on_crossing(owner, saved_harness):
+    """Posed carrier binding rule D. A restart inside a campaign run is VOID when the code moved
+    under it: the harness sha recorded at the run's start differs from now, a posed actor was
+    refused at restore, a restored actor's saved file hashes differ from today's (even with an
+    equal behaviour probe, which a live home accepts), or its digest is from another host. The
+    driver calls this after every boot of a run it resumes; it reads, it changes nothing."""
+    why = []
+    now = harness_sha()
+    if saved_harness != now:
+        why.append(f"harness sha at start {saved_harness!r} is now {now}")
+    for pid, entry in sorted(owner._g9_refused.items()):
+        why.append(f"posed actor {pid} was refused at restore ({entry['reason']})")
+    for pid, actor in sorted(owner._g9_actors.items()):
+        reader = actor.reader
+        if reader.code_changed:
+            why.append(
+                f"posed actor {pid}: source files changed since its save"
+                f" ({', '.join(reader.code_changed)})"
+            )
+        if reader.probe == "host changed":
+            why.append(f"posed actor {pid}: saved on another host")
+    if why:
+        raise PermissionError("campaign run VOID: " + "; ".join(why))
+
+
 def main():
     """Self-check: the penalty grid, the restricted score, ruling 9 vs 9a on a degenerate sample, the verdict
     on a planted pass, preflight's refusals and the child's refusal without a home."""

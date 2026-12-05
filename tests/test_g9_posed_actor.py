@@ -1321,3 +1321,42 @@ def test_a_host_fault_in_the_probe_is_not_swallowed_at_save(monkeypatch):
             m.setattr(posed_problem, "behaviour_digest", no_memory)
             with pytest.raises(MemoryError):
                 actor.reader.state_dict(bind=True)
+
+
+def test_a_campaign_run_is_void_when_a_hashed_file_changed_between_save_and_restore():
+    """Carrier binding item 4 (rule D). A live home keeps an actor whose file hash moved while
+    its probe is equal; a campaign run that crossed that restart is void, by file and by actor.
+    Controls in the same test: the clean restart is not void, and a moved harness sha is."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    with _private_brain() as (brain, _):
+        _saved_one_actor(brain)
+        start = gc.harness_sha()
+        clean = make_brain(seed=0, persist=True)
+        try:
+            gc.void_on_crossing(clean, start)
+            with pytest.raises(PermissionError, match="harness sha at start"):
+                gc.void_on_crossing(clean, "0" * 64)
+            assert clean._flush_interaction_learner()
+        finally:
+            _close_for_restart(clean)
+        name = _change_one_file_hash()
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert not again._g9_refused and "ii.xor" in again._g9_actors  # the live rule keeps it
+            with pytest.raises(PermissionError) as void:
+                gc.void_on_crossing(again, start)
+            assert "campaign run VOID" in str(void.value)
+            assert f"posed actor ii.xor: source files changed since its save ({name})" in str(
+                void.value
+            )
+        finally:
+            _close_for_restart(again)
+        _tamper_behaviour("ii.xor")
+        third = make_brain(seed=0, persist=True)
+        try:
+            with pytest.raises(PermissionError, match="posed actor ii.xor was refused at restore"):
+                gc.void_on_crossing(third, start)
+        finally:
+            third.close()
