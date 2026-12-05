@@ -27,7 +27,7 @@ import tempfile
 import numpy as np
 
 C_Q = 98687  # PROVISIONAL (A14 item 1): replaced by the twelve-seed value before any counted run
-SELECTION_SEEDS = ()  # board line pending (A3 B1 selection seeds 300..303)
+SELECTION_SEEDS = (362, 363, 364, 365)  # board SEEDS.md line 58 (A14 09:30Z line)
 E1_SEEDS = tuple(range(212, 228))  # board SEEDS.md line 53
 GAINS = (0.1, 0.3, 1.0, 3.0, 10.0)
 STREAMS = ("rank1", "multi", "wake")
