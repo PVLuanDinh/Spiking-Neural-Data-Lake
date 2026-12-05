@@ -496,63 +496,80 @@ spending; the block is the cap; futility: UNREAD is reported as such and nothing
 seeds.
 
 
-## Amendment 5 (DRAFT r0, 2026-12-05 ~21:30Z: pre-data text for both reviewers; nothing built, no seed claimed, no seed asked for yet): growth under `combined` on reused words
+## Amendment 5 (r1, 2026-12-05 19:54Z: r0 at e45976f decided by both reviewers over three rounds, both signed the merged text relayed by the coordinator; nothing built, no seed claimed): does capacity lower the cost, and the real growth rung
 
 Why. Amendment 4 (seeds 48721-48744): on reused words `combined` kept every earlier item and learned every
-later problem, at about 7 times a fresh learner's cost on the twelve same-answer problems. The frozen
-consequence: `combined` is not named a route on reused inputs until the growth rung is read. This is that
-rung. The one question: when each new problem may learn on NEW units instead of only on lines other problems
-hold, does the cost over fresh fall, with still zero earlier items lost and every later problem learned?
-Fills no rung; dev read; no disposition; nothing about the engine or the live learner.
+later problem at about 7 times a fresh learner's cost on the twelve same-answer problems. The frozen
+consequence: `combined` is not named a route on reused inputs until the growth rung is read.
 
-Stream. Stream B exactly as amendment 4 (problems 0-12 as generated, 13 = INTEROCEPT/MEMORY,
-14 = ATTENTION/SAFETY, 15 = INTEROCEPT/MEMORY, 16 = GREET/GOAL). Rate 0.06, cap 320. 24 fresh dev seeds from
-the owner's board through the coordinator (never proposed here).
+Ruling that governs every word below: units admitted unconditionally by this instrument are NOT growth and
+are never named growth. They are "extra units" (the look) or "capacity" (the control). Only a read in which
+the grower's own rule decides to admit, on the ledger path, may say growth.
 
-Cells (each a switch on the instrument's own learner, as before):
-- `combined` (anchor, no growth), re-run on the new seeds.
-- `combined.grow` (JUDGED): `combined`, and each problem after the first is given k new units through the
-  real growth binding; a new unit's output weights learn; a new unit is admitted only if it is silent on
-  every held text (the firing form of the admission rule both reviewers backed on 2026-12-05 17:03Z).
-- `combined.sham` (control): the same units admitted with every output weight held at zero (the existing
-  `hold_outputs` bookkeeping), so admission work and unit count are equal and only the learned outputs differ.
-- `a` and `plant.swap` as before (the forgetting anchor and the plant).
+### Part 1: capacity. Claims nothing toward G10.
 
-Reads, written before any seed:
-1. Retention (co-primary): zero earlier SOLVED items lost at the end and at the worst epoch on every seed;
-   the plant loses on every seed, else the retention read is blind.
-2. Learning (co-primary): each later problem solved on at least 21 of 24 seeds, readable only where its
-   fresh twin reaches 21 of 24.
-3. Cost (the rung's question): paired per-seed difference `combined.grow` minus `combined.sham`, mean over
-   problems 1-12, presentations. GROWTH LOWERS THE COST if the interval is wholly below -4 (the testbed's
-   smallest effect); NO GAIN SHOWN if wholly above -4; else NOT RESOLVED. Reported beside it: each cell
-   against fresh as "N times fresh"; `combined.grow` minus `combined`; units admitted and units refused by
-   the silence rule per problem; any capped sitting makes the cost read a bound in the stated direction.
-4. The owed trend (amendment 4's owed line 1): cost on problems 13 to 16 per cell, reported, not judged.
-5. No plateau claim (amendment 4's owed line 2): this stream is 17 problems; a plateau rule needs a longer
-   stream and its own text.
-May not be said whatever the result: "scales", "never forgets", "recursive", anything about the engine.
+(a) Fixture look, criteria file `g10-extra-units-look-CRITERIA-2026-12-05.md` committed before it runs. No
+board seed. Extra units are given to ONE problem at position 3 or later through the existing one-problem
+port; two fixture seeds; report only. The criteria define "no movement" as a number before the look runs.
+If the look shows no movement by that definition, the control (b) is not run and the record reads "not
+pursued, two fixture seeds", never "capacity does not help". It is not a null under P8.
 
-BLOCKERS found reading the code on the PR 44 stack (0ca670c), each to be ruled before r1:
-- B1. The learner's grown port holds ONE problem's units: `growth_campaign.ArmLearner` refuses a new arm on
-  a learner whose port holds another problem's units. A carried stream that grows on more than one problem
-  cannot run until the port carries several problems' segments (unit keys by seed, problem id and ordinal
-  exist in `engine_generation.unit_key`). Who builds that, and on which branch?
-- B2. On the engine path (`Grower.pose_taught`) a second growing problem on one ledger is refused while
-  beta is unset (waits for G3's dated dev amendment). Does this rung wait for it, or run on the fixture
-  learner path, which has no ledger?
-- B3. The growth loop grows on its diagnosis of a problem the learner cannot solve. Every sep4 problem here
-  is solved by the bare learner inside the cap, so growth as built may never fire on this stream. Either
-  (i) the cell admits k units per problem unconditionally (then it is this instrument's own admission, not
-  the loop's, and must say so), or (ii) the stream needs problems the bare learner fails. Author's lean:
-  (i), named plainly, with k fixed in r1; reviewers to rule.
-- B4. The instrument lives on PR 28, which does not carry the growth binding. The cell must be built on the
-  PR 44 stack (PR 28 merged in), not here.
-Open for the reviewers besides B1-B4: k; whether the silence rule is checked on held texts only or on
-filler-only text too; whether `combined.sham` or plain `combined` is the right comparator for the judged
-cost read (lean: sham, with plain reported).
+(b) Unless (a) shows no movement: the sized CAPACITY control on board seeds (through the coordinator; count
+sized from the look's spread, written here with the board line before any seed).
+- Path: the fixture learner path with NO ledger (`growth_campaign.ArmLearner`'s existing admit). Nothing on
+  this path may be called growth.
+- Which case applies: units are given to ONE problem per stream, so no multi-segment port is needed and the
+  control can be built now on the PR 44 stack. The stream is stream B up to and including the chosen
+  problem; it ends there, because a later problem on a learner whose port holds another problem's units is
+  refused by the one-problem port. If the reviewers want the stream to continue past the chosen problem,
+  the control waits for the port and nothing is built.
+- Cells: `combined` (reported), `combined.capacity` (JUDGED: `combined`, and the chosen problem gets one
+  batch of k units whose outputs learn), `combined.sham` (the judged comparator: the same units with every
+  output weight held at zero, the existing `hold_outputs`), `plant.swap`.
+- k = the engine's batch size, read from code at freeze (`column_batch.batch_size` for the registered unit
+  arm), not tuned.
+- Silence rule: a unit is admitted only if it is silent on every held text AND on filler-only text; units
+  refused are counted per seed.
+- Cost read on the chosen problem, paired per seed, `combined.capacity` minus `combined.sham`, in
+  presentations: CAPACITY LOWERS THE COST if the interval is wholly below -4; NO GAIN SHOWN if wholly above
+  -4; else NOT RESOLVED. A capped sitting makes the read a bound in the stated direction. Reported:
+  `combined.sham` minus `combined` (a difference over 4 is a finding: admitting silent units is not free),
+  each cell as "N times fresh", earlier solved items lost at the chosen problem's end (must be 0 on every
+  seed for the label to be stated without "and forgets").
+- A drop of 4 earns "lowers the cost" and nothing more.
 
-Sample size (P1): measured SD: owed (the paired grow-minus-sham difference has not been measured; amendment
-4's per-seed carried-minus-fresh difference on problems 1-12 is the nearest prior). effect: 4 presentations.
-target: 24 seeds unless a fixture estimate of the SD says more. looks: one. spending: none. futility: none.
-cap: 24, no reserve.
+### Part 2: the real rung. Stream B's reused words, conflicting answers in every form.
+
+(a) Before any seed, a certificate-only screen on fixture seeds, at an attempt budget fixed in advance as a
+small multiple of fresh cost (number written in its own criteria file first): does the loop's diagnosis AS
+BUILT say capacity and admit, on a problem that is only slowed by held lines? Prior: the join pilot ended
+LEARNING_RULE_DEFICIT with 0 admissions on all 8 seeds.
+(b) If it admits with no change to the grower's rule: the stream-B loop-trigger rung, on the LEDGER path,
+after G3's dated amendment sets beta. Judged comparator = sham; plain `combined` reported; co-primaries as
+amendment 4 (zero earlier solved items lost at end and worst epoch on every seed; each later problem solved
+on at least 21 of 24 seeds, readable only where the fresh twin reaches 21). Route line: `combined` with
+growth is named a route only at a mean cost on problems 1-12 of at most 2 times fresh with both co-primaries
+held. Its full text is its own amendment.
+If it does not admit: a finding (the growth rule answers incapacity, not cost). The rung then becomes
+problems the bare learner fails, placed on stream B's reused words, waiting on G2's repair and the real
+binding.
+(c) "Grow when slow" as a grower policy is its own design row with its own review, proposable only if the
+capacity control reads CAPACITY LOWERS THE COST.
+
+### Rulings recorded
+
+- Port: none is built in the G10 stack. One design (the multi-problem port design confirmed on PR 30), one
+  builder (the G3 runners thread, PR 23). First use on a Brain is the owner's own yes.
+- Any read that says growth waits for G3's amendment and uses the ledger. The ledger-free fixture path is
+  for Part 1 only.
+- Build on the PR 44 stack, not PR 28.
+- Losing positions: reviewer A's two-seed look as the only thing done now; A's budget form as the real
+  rung; reviewer B's sized control before any look; B's harder problems as first choice; each reviewer's
+  first choice of port owner.
+- No plateau claim in either part (amendment 4's owed line 2). May not be said whatever the result:
+  "scales", "never forgets", "recursive", "growth" for Part 1, anything about the engine or live learner.
+
+Sample size (P1), Part 1(b): measured SD: owed to the look (two fixture seeds give a spread, not an SD; the
+count is sized from it and from amendment 4's per-seed spread, and written here before any seed). effect: 4
+presentations. target: owed, at least 24. looks: one. spending: none. futility: the look's "no movement"
+stop. cap: the claimed block, no reserve.
