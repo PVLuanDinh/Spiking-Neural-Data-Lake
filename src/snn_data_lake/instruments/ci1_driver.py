@@ -340,6 +340,13 @@ def run_task(
 
     ci1_stream.seed_block(seed)
     live = ci1_stream.task_recordings(labels, speakers, seed, t)
+    if arm == "J" and t == 2:  # the offline ceiling: every task's recordings in one seeded shuffle
+        live = [
+            r for k in range(1, 11) for r in ci1_stream.task_recordings(labels, speakers, seed, k)
+        ]
+        random.Random(f"ci1_J:{seed}").shuffle(live)
+    if arm == "J" and t > 2:
+        raise ValueError("REFUSED: J is two tasks (the task-1 front end, then the joint fit)")
     if max_recordings is not None:  # calibration / test truncation only
         live = live[:max_recordings]
     input_map = None

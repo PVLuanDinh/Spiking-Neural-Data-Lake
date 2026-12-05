@@ -18,6 +18,7 @@ persisted lake reopened per task. Arms differ ONLY in CI0's grower_kwargs:
   PERMUTED  E_SCOPED's kwargs; the harness permutes labels within each task           chance control (case 2.9)
   E_NOGROWTH E_SCOPED's kwargs with l_max = 1                                         forced-difference plant (case 3.3)
   E_LEAK    E_SCOPED's kwargs; the harness presents R's replay store as LIVE pairs     inflation red (case 2.5)
+  J         {prune: False, l_max = LP}; task 2 is ALL ten tasks' recordings at once    offline ceiling (0a row J)
 
 L: the fixed-size arms take LP = E_SCOPED's MAX peak over the four calibration seeds, and P_DEFAULT takes LP_D =
 E_DEFAULT's (CALIBRATION-EXPECTED 0a); refused without it. F takes its own task-1 size from task 2 on.
@@ -35,6 +36,7 @@ ARMS = (
     "PERMUTED",
     "E_NOGROWTH",
     "E_LEAK",
+    "J",
 )
 FIXED_SIZE = ("P_NAIVE", "R", "P_SCOPED")
 SCOPED_HEAD = ("E_SCOPED", "P_SCOPED", "F", "PERMUTED", "E_NOGROWTH")
@@ -47,11 +49,13 @@ def grower_kwargs(arm, t, l_peak=None):
         raise ValueError(f"REFUSED: unknown arm {arm!r}")
     if not 1 <= int(t) <= 10:
         raise ValueError(f"REFUSED: task {t} outside 1..10")
-    need = arm in FIXED_SIZE or arm == "P_DEFAULT" or (arm == "F" and int(t) > 1)
+    need = arm in FIXED_SIZE or arm in ("P_DEFAULT", "J") or (arm == "F" and int(t) > 1)
     if need and (l_peak is None or int(l_peak) < 1):
         raise ValueError(
             f"REFUSED: {arm} needs its size (LP, LP_D or F's task-1 L; got {l_peak!r})"
         )
+    if arm == "J":  # the offline ceiling: no scope token, E's size cap
+        return {"prune": False, "l_max": int(l_peak)}
     if arm in ("E_DEFAULT", "P_DEFAULT"):  # no scope token
         kw = {"prune": False}
         if arm == "P_DEFAULT":

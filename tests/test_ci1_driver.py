@@ -657,3 +657,24 @@ def test_2_5_e_leak_presents_rs_store_as_live_and_the_ledger_sees_it(home):
     assert out["n_replay"] == 0  # the leak carries origin "live", so no replay exemption applies
     assert any(out["violations"].values()), out["violations"]
     assert out["past_columns"]["start"] != out["past_columns"]["end"]
+
+
+def test_j_offline_ceiling_fits_every_task_at_once(home):
+    """0a row J: task 1 builds the front end; task 2 jointly fits all ten tasks."""
+    _run("J", 1, l_peak=8)
+    labels, speakers, frames_of = _data()
+    out = cd.run_task(
+        SEED,
+        "J",
+        2,
+        frames_of=frames_of,
+        labels=labels,
+        speakers=speakers,
+        dev=cs.dev_recordings(speakers)[:5],
+        max_recordings=12,
+        l_peak=8,
+    )
+    assert out["n_units"] <= 8
+    assert any(out["violations"].values())  # the joint fit sees classes outside task 2
+    with pytest.raises(ValueError, match="J is two tasks"):
+        _run("J", 3, l_peak=8)

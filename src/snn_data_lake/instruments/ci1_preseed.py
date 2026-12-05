@@ -134,6 +134,7 @@ TABLE = (
         "E_LEAK",
         "test_ci1_driver.py::test_2_5_e_leak_presents_rs_store_as_live_and_the_ledger_sees_it",
     ),
+    ("0a", "J", "test_ci1_driver.py::test_j_offline_ceiling_fits_every_task_at_once"),
     (
         "3.5",
         "R-P1",
