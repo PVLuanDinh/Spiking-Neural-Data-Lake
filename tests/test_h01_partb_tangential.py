@@ -1069,6 +1069,11 @@ def test_f3_skips_the_frame_check_and_its_record_is_marked(pop, monkeypatch):
         pb.score_h01("x.npz", {}, t3_ref=pb.check_t3_record(T3_PATH), kind="euclid")
     assert seen["kind"] == "euclid"
     e = pb.make_pop(pop.xyz, pop.layer, pop.sign, kind="euclid")
+    cm = pb.chord_margin(e)
+    assert len(cm["by_bin"]) == e.nb and cm["at_largest_bin"] == max(cm["by_bin"]) > 0
+    assert cm["r_min_um"] == min(
+        float(np.median(pop.fr[0][pop.layer == b])) for b in set(pop.layer)
+    )
     dens = pb.volume_density(e)
     assert (
         dens["pooled"] > 0 and "Euclidean, not tangential" in pb.F3_BIAS[0] and len(pb.F3_BIAS) == 6

@@ -209,12 +209,24 @@ its identity, plan and record are byte-identical to before (a test pins `"frame"
    - Pathway (cell-to-cell) contrasts are attenuated by band-label noise at about the 9 % level (the depth model's
      own noise floor, 0.094), so they are LOWER BOUNDS on the true contrast.
    - The kernel length is an UPPER BOUND. Correction found while building: Euclidean is not strictly "never smaller
-     than tangential". Over a large polar angle the chord is shorter than the arc by 1 - sin(x)/x (x = half the
-     polar angle), about 2 % for 1 mm of arc at 1.5 mm radius. So the bound holds up to that margin, and the record
-     says so.
-   - Density is per VOLUME, not per sheet area.
+     than tangential". The chord is shorter than the arc by 1 - sin(t/2)/(t/2), t = arc / radius. **Fold (A,
+     21:01Z):** this grows with distance and with smaller radius (band 6 near 1.27 mm: a 2 mm arc gives about 10 %,
+     not 2 %), so the record lists the margin per distance bin at the smallest band median radius
+     (`chord_margin`, with its value at the largest bin read). The radius borrows the REFUSED single-centre geometry
+     as a rough scale only.
+   - Density is per VOLUME and a LOWER BOUND (**fold, B 21:01Z**): the convex hull of a curved slab includes
+     non-tissue on the inner side, so the volume is too large. Pooled and per band alike; the record key is
+     `density_per_mm3_lower_bound`. Density is not part of the planted truths.
    - F3 cites no frame validity of any kind.
    - The 5 % soma bar was unreachable for the whole smooth-frame family on these labels: a finding about the bar,
      not a pass for any frame.
 6. **Order after confirmation:** F3 planted stage on 10900-10947. A+B read that planted result. Then the ONE H01
    read on 10350-10357 under F3.
+
+### 9.1 A+B CONFIRMED F3 at 4a0b85d2 (relayed 21:01Z)
+
+Both accept the chord-vs-arc correction. Folds A (margin per distance bin, at the smallest band radius) and B
+(hull density labelled a lower bound) are in section 9 item 5 and the code. Low (B): the F3 record has no reader
+until the W1 row exists, and that row carries its own dated line when opened. With the folds committed, the planted
+stage on 10900-10947 under `--frame euclid` runs with no further round; A+B read the planted result before the
+single H01 read on 10350-10357.

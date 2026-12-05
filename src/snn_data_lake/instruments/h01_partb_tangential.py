@@ -1153,7 +1153,8 @@ def build_record(pop, h, units, verdict, keep, edges, sha, t3_ref=None, bands=No
             zip(("fraction", "count"), frame_violation(pop.layer, pop.fr[0]))
         )
     else:  # F3 (frame redesign 7 item 7): no sheet area, so no density_per_mm2 a sheet reader could take
-        rec["density_per_mm3"] = volume_density(pop)
+        rec["density_per_mm3_lower_bound"] = volume_density(pop)
+        rec["chord_margin"] = chord_margin(pop)
         rec["claim_lines"] = list(F3_BIAS)
     if keep == "pooled":
         rec["penalty"] = pen
@@ -1205,18 +1206,35 @@ F3_BIAS = (
     "roughly the radial gap between the two bands.",
     "Pathway (cell-to-cell) contrasts are attenuated by band-label noise at about the 9 % level (the fitted depth "
     "model's own noise floor, 0.094), so they are LOWER BOUNDS on the true contrast.",
-    "Euclidean distance is not smaller than tangential except by the chord-vs-arc shortfall 1 - sin(x)/x (x = half "
-    "the polar angle between the somata; about 2 % for 1 mm of arc at 1.5 mm radius), so the kernel length is an "
-    "UPPER BOUND up to that margin.",
-    "Density is per VOLUME (convex hull of the somata), not per sheet area.",
+    "Euclidean distance is not smaller than tangential except by the chord-vs-arc shortfall 1 - sin(t/2)/(t/2), "
+    "t = arc / radius, which grows with distance and with smaller radius; the record lists it per distance bin at "
+    "the smallest band median radius (`chord_margin`), so the kernel length is an UPPER BOUND only up to that "
+    "margin. The radius borrows the REFUSED single-centre geometry, as a rough scale only.",
+    "Density is per VOLUME and a LOWER BOUND: the convex hull of a curved slab includes non-tissue on the inner "
+    "side, so the volume is too large (pooled and per band alike); not per sheet area.",
     "F3 cites no frame validity of any kind.",
     "The 5 % soma bar was unreachable for the whole smooth-frame family on these labels: a finding about the bar, "
     "not a pass for any frame.",
 )
 
 
+def chord_margin(pop):
+    """F3's upper-bound margin (A's fold, 21:01Z): the chord-vs-arc shortfall 1 - sin(t/2)/(t/2), t = d / r, per
+    distance-bin centre d, at the smallest band median radius r about the refused single centre (rough scale only)."""
+    r = frame(pop.xyz)[0]
+    r_min = min(float(np.median(r[pop.layer == b])) for b in np.unique(pop.layer))
+    half = (np.arange(pop.nb) + 0.5) * BIN / r_min / 2.0
+    short = 1.0 - np.sinc(half / np.pi)
+    return {
+        "r_min_um": r_min,
+        "by_bin": [float(x) for x in short],
+        "at_largest_bin": float(short[-1]),
+    }
+
+
 def volume_density(pop):
-    """Somata per mm^3, pooled and per band: N / the convex-hull volume of those somata, um^3 -> mm^3 (F3)."""
+    """Somata per mm^3, pooled and per band: N / the convex-hull volume of those somata, um^3 -> mm^3 (F3). A LOWER
+    BOUND: a curved slab's hull includes non-tissue, so the volume is too large."""
     from scipy.spatial import ConvexHull
 
     out = {}
