@@ -495,3 +495,64 @@ RESOLVED is a possible outcome and is reported as such). Target: none for either
 spending; the block is the cap; futility: UNREAD is reported as such and nothing further is tried on these
 seeds.
 
+
+## Amendment 5 (DRAFT r0, 2026-12-05 ~21:30Z: pre-data text for both reviewers; nothing built, no seed claimed, no seed asked for yet): growth under `combined` on reused words
+
+Why. Amendment 4 (seeds 48721-48744): on reused words `combined` kept every earlier item and learned every
+later problem, at about 7 times a fresh learner's cost on the twelve same-answer problems. The frozen
+consequence: `combined` is not named a route on reused inputs until the growth rung is read. This is that
+rung. The one question: when each new problem may learn on NEW units instead of only on lines other problems
+hold, does the cost over fresh fall, with still zero earlier items lost and every later problem learned?
+Fills no rung; dev read; no disposition; nothing about the engine or the live learner.
+
+Stream. Stream B exactly as amendment 4 (problems 0-12 as generated, 13 = INTEROCEPT/MEMORY,
+14 = ATTENTION/SAFETY, 15 = INTEROCEPT/MEMORY, 16 = GREET/GOAL). Rate 0.06, cap 320. 24 fresh dev seeds from
+the owner's board through the coordinator (never proposed here).
+
+Cells (each a switch on the instrument's own learner, as before):
+- `combined` (anchor, no growth), re-run on the new seeds.
+- `combined.grow` (JUDGED): `combined`, and each problem after the first is given k new units through the
+  real growth binding; a new unit's output weights learn; a new unit is admitted only if it is silent on
+  every held text (the firing form of the admission rule both reviewers backed on 2026-12-05 17:03Z).
+- `combined.sham` (control): the same units admitted with every output weight held at zero (the existing
+  `hold_outputs` bookkeeping), so admission work and unit count are equal and only the learned outputs differ.
+- `a` and `plant.swap` as before (the forgetting anchor and the plant).
+
+Reads, written before any seed:
+1. Retention (co-primary): zero earlier SOLVED items lost at the end and at the worst epoch on every seed;
+   the plant loses on every seed, else the retention read is blind.
+2. Learning (co-primary): each later problem solved on at least 21 of 24 seeds, readable only where its
+   fresh twin reaches 21 of 24.
+3. Cost (the rung's question): paired per-seed difference `combined.grow` minus `combined.sham`, mean over
+   problems 1-12, presentations. GROWTH LOWERS THE COST if the interval is wholly below -4 (the testbed's
+   smallest effect); NO GAIN SHOWN if wholly above -4; else NOT RESOLVED. Reported beside it: each cell
+   against fresh as "N times fresh"; `combined.grow` minus `combined`; units admitted and units refused by
+   the silence rule per problem; any capped sitting makes the cost read a bound in the stated direction.
+4. The owed trend (amendment 4's owed line 1): cost on problems 13 to 16 per cell, reported, not judged.
+5. No plateau claim (amendment 4's owed line 2): this stream is 17 problems; a plateau rule needs a longer
+   stream and its own text.
+May not be said whatever the result: "scales", "never forgets", "recursive", anything about the engine.
+
+BLOCKERS found reading the code on the PR 44 stack (0ca670c), each to be ruled before r1:
+- B1. The learner's grown port holds ONE problem's units: `growth_campaign.ArmLearner` refuses a new arm on
+  a learner whose port holds another problem's units. A carried stream that grows on more than one problem
+  cannot run until the port carries several problems' segments (unit keys by seed, problem id and ordinal
+  exist in `engine_generation.unit_key`). Who builds that, and on which branch?
+- B2. On the engine path (`Grower.pose_taught`) a second growing problem on one ledger is refused while
+  beta is unset (waits for G3's dated dev amendment). Does this rung wait for it, or run on the fixture
+  learner path, which has no ledger?
+- B3. The growth loop grows on its diagnosis of a problem the learner cannot solve. Every sep4 problem here
+  is solved by the bare learner inside the cap, so growth as built may never fire on this stream. Either
+  (i) the cell admits k units per problem unconditionally (then it is this instrument's own admission, not
+  the loop's, and must say so), or (ii) the stream needs problems the bare learner fails. Author's lean:
+  (i), named plainly, with k fixed in r1; reviewers to rule.
+- B4. The instrument lives on PR 28, which does not carry the growth binding. The cell must be built on the
+  PR 44 stack (PR 28 merged in), not here.
+Open for the reviewers besides B1-B4: k; whether the silence rule is checked on held texts only or on
+filler-only text too; whether `combined.sham` or plain `combined` is the right comparator for the judged
+cost read (lean: sham, with plain reported).
+
+Sample size (P1): measured SD: owed (the paired grow-minus-sham difference has not been measured; amendment
+4's per-seed carried-minus-fresh difference on problems 1-12 is the nearest prior). effect: 4 presentations.
+target: 24 seeds unless a fixture estimate of the SD says more. looks: one. spending: none. futility: none.
+cap: 24, no reserve.
