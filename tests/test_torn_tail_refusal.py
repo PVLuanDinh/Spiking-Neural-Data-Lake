@@ -70,3 +70,30 @@ def test_writers_refuse_a_payload_above_the_cap(tmp_path, monkeypatch):
 
 def test_the_pinned_cap_is_256_mib():
     assert binlog._MAX_FRAME == 1 << 28
+
+
+@pytest.mark.slow
+@pytest.mark.pool
+def test_a_persisting_brain_does_not_come_up_on_a_mid_lake_flip(tmp_path, monkeypatch):
+    """Reviewer B's condition: the refusal must reach the brain, not be swallowed by a broad
+    handler into a brain that boots with nothing restored. Control: the intact lake boots."""
+    import hashlib
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    monkeypatch.setattr(binlog, "_MAX_FRAME", 1024)
+    brain = make_brain(persist=True)
+    for _ in range(50):
+        brain.tick()
+    p = home.knowledge_path()
+    make_brain(persist=True)  # control: the intact lake boots
+    off = _frame_offset(p, 1)
+    with open(p, "r+b") as f:
+        f.seek(off)
+        f.write(_LEN.pack(0x7FFFFFFF))
+    digest = hashlib.sha256(open(p, "rb").read()).hexdigest()
+    with pytest.raises(TornFrameRefused):
+        make_brain(persist=True)
+    assert hashlib.sha256(open(p, "rb").read()).hexdigest() == digest
