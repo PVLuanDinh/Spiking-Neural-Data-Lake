@@ -729,7 +729,11 @@ def test_alif_at_beta_zero_is_lif_spike_for_spike_on_the_dev_pool(monkeypatch):
     from snn_data_lake.growth.alif_neuron import alif_model
 
     real = nz.kernel_models
-    monkeypatch.setattr(nz, "kernel_models", lambda lam: dict(real(lam), alif=alif_model(beta=0.0)))
+    monkeypatch.setattr(
+        nz,
+        "kernel_models",
+        lambda lam, sc="derived": dict(real(lam, sc), alif=alif_model(beta=0.0)),
+    )
 
     def train(name):
         pool = rp.make_pool("lsm", TUNED, 46390, neuron_models=NeuronSpec((name,), "pure"))
@@ -973,3 +977,23 @@ def test_r_a_mixed_spec_refuses_srm_and_a_pure_srm_pool_stays():
         with pytest.raises(ValueError, match="A25.8"):
             NeuronSpec(("lif", "srm"), rule, **extra)
     _pool(NeuronSpec(("srm",)))  # the bar was about mixed specs
+
+
+def test_matched_scales_are_opt_in_and_fail_closed_off_their_configuration():
+    from snn_data_lake.growth import neuron_zoo as nz
+
+    spec = NeuronSpec(("adex",), scales="matched")
+    assert spec.record(0.9)["scales"] == "matched" and "scales" not in NeuronSpec(("adex",)).record(
+        0.9
+    )
+    pool = rp.make_pool("lsm", TUNED, 46390, neuron_models=spec)
+    (model,) = pool._kt._models
+    assert model.probe_gain == nz.kernel_models(0.9, "matched")["adex"].probe_gain
+    assert model.probe_gain != nz.kernel_models(0.9)["adex"].probe_gain  # default stays derived
+    assert nz.kernel_models(0.9, "matched")["izhikevich"] is not None
+    with pytest.raises(ValueError, match="A25.4"):  # another configuration has no band check
+        rp.make_pool("lsm", dict(TUNED, w=0.5), 46390, neuron_models=spec)
+    with pytest.raises(ValueError, match="lambda 0.9"):
+        nz.kernel_models(0.8, "matched")
+    with pytest.raises(ValueError):
+        NeuronSpec(("adex",), scales="fitted")

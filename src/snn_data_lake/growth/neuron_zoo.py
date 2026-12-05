@@ -458,10 +458,23 @@ def derived_scales(lam):
     return {name: rheobase(make) / lif for name, make in makers.items()}
 
 
+#: D4 A25.3/A25.4 (2026-12-05): fitted input scales, rate-matched to LIF's pure-pool mean rate (6 x 64-way
+#: sectioning) on dev seeds 46390 and 46391, geometric mean, fixed before the 46392 read, where both passed
+#: A24.3 bars (i)-(iii) and the A25.5 relay gate (A25.8). Valid ONLY for MATCHED_CONFIG at MATCHED_UNITS
+#: born units under the cycled fixture drive; any other pool refuses them (fail closed). Opt-in
+#: (NeuronSpec scales="matched") until the D4 section 3 line lands on the design-rows branch. izhikevich
+#: keeps its derived scale (opt-in, diagnostic: no claim rests on it).
+MATCHED_SCALES = {"adex": 87522.70507609844, "resonate": 22422.31069673062}
+MATCHED_CONFIG = {"k": 8, "w": 0.25, "lambda": 0.9, "g": 4, "T_in": 1}  # TUNED
+MATCHED_UNITS = 256
+SCALE_READINGS = ("derived", "matched")
+
+
 @functools.cache
-def kernel_models(lam):
+def kernel_models(lam, scales="derived"):
     """name -> NeuronModel plug-in, for every model ported onto the kernel (Phase B), for a pool whose
-    decay is `lam`: the scaled ports run at their derived input scales (A24)."""
+    decay is `lam`: the scaled ports run at their derived input scales (A24), or at MATCHED_SCALES
+    (`scales="matched"`, A25.4: lambda 0.9 only)."""
     from snn_data_lake.growth.adex_neuron import adex_model
     from snn_data_lake.growth.alif_neuron import ALIF
     from snn_data_lake.growth.izhikevich_neuron import izhikevich_model
@@ -469,7 +482,13 @@ def kernel_models(lam):
     from snn_data_lake.growth.srm_neuron import srm_model
     from snn_data_lake.reservoir.kernel_tick import LIF
 
-    k = derived_scales(float(lam))
+    if scales not in SCALE_READINGS:
+        raise ValueError(f"scales must be one of {SCALE_READINGS}, got {scales!r}")
+    k = dict(derived_scales(float(lam)))
+    if scales == "matched":
+        if float(lam) != MATCHED_CONFIG["lambda"]:
+            raise ValueError("REFUSED: the matched scales were fitted at lambda 0.9 only (A25.4)")
+        k.update(MATCHED_SCALES)
     out = {
         "lif": LIF,
         "alif": ALIF,
@@ -494,6 +513,8 @@ class NeuronSpec:
     rule_seed: int | None = None
     #: the autapse units' self-edge delays: (1,) (debate item 2) or (1, 2, 3) (delays 2-3 row)
     autapse_delays: tuple = (AUTAPSE_DELAY,)
+    #: the scaled ports' input scales: "derived" (A24) or "matched" (A25.4, MATCHED_CONFIG pools only)
+    scales: str = "derived"
 
     def __post_init__(self):
         names = tuple(self.names)
@@ -502,6 +523,8 @@ class NeuronSpec:
         object.__setattr__(self, "autapse_delays", delays)
         if delays not in AUTAPSE_DELAYS:
             raise ValueError(f"autapse_delays must be one of {AUTAPSE_DELAYS}, got {delays}")
+        if self.scales not in SCALE_READINGS:
+            raise ValueError(f"scales must be one of {SCALE_READINGS}, got {self.scales!r}")
         if delays != (AUTAPSE_DELAY,) and AUTAPSE not in names:
             raise ValueError("autapse_delays names the delays of autapse units; this spec has none")
         known = KERNEL_NAMES + (AUTAPSE,)
@@ -530,7 +553,7 @@ class NeuronSpec:
 
     def registry(self, lam):
         """The plug-ins, in id order, for a pool of decay `lam` (A24: scales derive from it)."""
-        known = kernel_models(float(lam))
+        known = kernel_models(float(lam), self.scales)
         return tuple(known[n] for n in self.registry_names)
 
     def record(self, lam):
@@ -538,15 +561,19 @@ class NeuronSpec:
         derived scales of a pool of decay `lam`."""
         from snn_data_lake.reservoir.kernel_tick import behaviour_fingerprint
 
-        return {
-            "names": list(self.names),
-            "fps": [behaviour_fingerprint(m) for m in self.registry(lam)],
-            "rule": self.rule,
-            "rule_seed": self.rule_seed,
-        } | (
-            {}
-            if self.autapse_delays == (AUTAPSE_DELAY,)
-            else {"autapse_delays": list(self.autapse_delays)}
+        return (
+            {
+                "names": list(self.names),
+                "fps": [behaviour_fingerprint(m) for m in self.registry(lam)],
+                "rule": self.rule,
+                "rule_seed": self.rule_seed,
+            }
+            | (
+                {}
+                if self.autapse_delays == (AUTAPSE_DELAY,)
+                else {"autapse_delays": list(self.autapse_delays)}
+            )
+            | ({} if self.scales == "derived" else {"scales": self.scales})
         )
 
 

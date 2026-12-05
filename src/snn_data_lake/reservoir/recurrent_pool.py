@@ -623,6 +623,14 @@ class KernelLsmPool(LsmPool):
         self._signs = None  # every born unit is unsigned; join() writes each joined unit's sign
         self._observer = None  # the pool-level (pool, activity) callback; see the observer property
         super().__init__(pre, w, config, form, w_in, **kwargs)
+        if self._spec.scales == "matched":  # A25.4: a fitted constant, fail closed elsewhere
+            from snn_data_lake.growth.neuron_zoo import MATCHED_CONFIG, MATCHED_UNITS
+
+            if self.config != MATCHED_CONFIG or self.n != MATCHED_UNITS:
+                raise ValueError(
+                    "REFUSED: the matched scales have a band check only for "
+                    f"{MATCHED_CONFIG} at {MATCHED_UNITS} units (D4 A25.4)"
+                )
 
     # -- the host's tables -------------------------------------------------------------------------
 
