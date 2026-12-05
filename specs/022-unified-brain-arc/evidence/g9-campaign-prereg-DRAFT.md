@@ -743,3 +743,43 @@ A3c's restart leg restores the same `input_crc`, N and fingerprint.
   not scored, not replaced silently); the record lists each voided seed.
 - **G3 budget multiplier.** The rule is in the frozen G3 plan (amendment (h), 16dc193a); its value is unset until G2's
   repair and the O1 contest. G9's budget B waits on it (section 6 item 4).
+
+### R1.17 One-turn posed problems make the reservoir's recurrence invisible (reviewers C and D, 2026-12-05; pre-data)
+
+**Fact (read in code by C and D, carried here).** Every pinned one-turn posed problem (c1d, ac1d, ii.xor, ii.twin;
+`taught_problems._episode` builds a combo episode as ONE probe turn) resets the fork's carriers and calls
+`pool_features` once per turn (`readout/posed_problem.py` about :684-705); the pool config is TUNED with T_in = 1 and
+every pool synapse has delay 1. The pool runs one tick from rest and no recurrent synapse delivers before the read.
+On those problems the reservoir is a fixed random threshold layer over the encoder. Fixture: 0 of 8,192 born feature
+cells changed across 12 join configurations; a two-turn sequence without reset shows changes. The i.* and U families
+are three turns.
+
+**What changes in G9.**
+- **R1's "RESET means ... test the pool's STRUCTURE" is narrowed:** on a one-turn problem the readable structure is the
+  input map only (encoder rows, thresholds, and a joined unit's own encoder row as a new feature cell). Recurrent wiring
+  is NOT readable there.
+- **Structural-null legs.** Any arm or leg whose difference from A0 lies only in the reservoir's recurrent wiring is a
+  structural null on one-turn problems: A8 (rule-grown vs imposed vs random wiring) where the wiring is inside the pool,
+  A6/A7 where grown units differ only in their recurrent attachment, and section 3.3's drift reads of pool structure.
+  Since R1.16 leaves c1d (one turn) as the only growable posed problem, each such leg either (a) moves to a three-turn
+  family (i.* or U), named in its own dated pre-data line, or (b) is declared NOT READ on c1d in that line. Silence is
+  not allowed: an unlined leg on c1d VOIDs that contrast. A1 (reservoir removed) and A2 (feed neutered) change the
+  one-tick input map and stay readable on c1d.
+- **New red R-RECURRENT-VISIBLE** (added to 3.4): before a leg reads recurrent structure on a problem, a planted
+  recurrent-only change (one join, wiring only) must move at least one feature cell on that problem's episode. Planted
+  case for its red: the same change on a one-turn c1d episode must move none (the fixture's 0 of 8,192).
+
+### R1.18 Widening the rank-coded learner needs a stated law (reviewers C and D, 2026-12-05; pre-data)
+
+On this learner (rank code through exp(-(t_post - rank)/8), t_post = input count), adding an input either rescales
+every existing drive by exp(-1/8) = 0.8825 per silent added unit, or leaves the new input unreadable. G9 does not pick
+the form; the row that owns the learner's widening states it as a law before G9's freeze (section 6 item 21), with
+reds for both consequences: (i) the rescale form must leave every prior input's drive ratio unchanged and its absolute
+drive at 0.8825^k after k silent added units; (ii) the unreadable form must show the new input moves no output.
+Widening grows each neuron's synapse count together with its weight, eligibility and spike-time lists; red: after
+widening, every one of those per-neuron lists has the new length, and a planted widening that skips one list is
+refused.
+
+Added to section 6: **20b.** every structural-null leg of R1.17 has its dated pre-data line (moved or NOT READ);
+R-RECURRENT-VISIBLE counted on its planted cases. **21.** the learner-widening law of R1.18 stated by its owning row,
+with its reds.
