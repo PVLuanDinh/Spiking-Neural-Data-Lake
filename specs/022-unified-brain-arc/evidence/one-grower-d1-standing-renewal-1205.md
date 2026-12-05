@@ -1,6 +1,6 @@
 # D-1 pre-registration: new teaching for the standing percept problem (dated 2026-12-05)
 
-STATUS: PRE-DATA, r2 (reviewer folds in section 9). Written before any T5 code exists and before any budget row for the percept problem is
+STATUS: PRE-DATA, r3 (reviewer folds in sections 9 and 10). Written before any T5 code exists and before any budget row for the percept problem is
 written in any home, throwaway or live. Nothing here has been run; no data has been read for it. For a
 confirming read by cloud reviewers A and B before T5 runs (design T5 row: "D-1 pre-registered").
 Branch claude/project-thread-sc86l2 (draft PR 23, UNCERTIFIED, not to merge). No certification record.
@@ -142,7 +142,8 @@ Each red is a test that goes red on a planted violation and green on the rule; a
 | OC-R5 | a post-birth slice under 10 transitions, or heldout_prune's "too few rows", writes a verdict | no verdict, PENDING, spend counted |
 | D1-R7 | static: the exemption set gains a second id, or a function other than new_teaching reads it | gate red |
 | D1-R8 | restart, then refit: a teach row is written | no row (section 6, A) |
-| D1-R9 | the same transition stream with and without mid-stream restarts (throwaway homes): the restarted run opens more episodes | restarted count <= uninterrupted count |
+| D1-R9 | the same transition stream with and without mid-stream restarts (throwaway homes): the restarted run opens more episodes; planted case: a boundary crossed while SOLVED, a restart, the same boundary reached again while UNSOLVED | restarted count <= uninterrupted count, in the planted case too |
+| D1-R10 | the opening row after a restart carries `transitions_buffered` instead of C_d1 | the row carries C_d1 |
 
 Controls (design T5 row): prune-random at matched count must lose held-out retention to the earned prune;
 a no-grace arm (commit at the birth sleep) as the comparison for #3423's cost. The OD-1 trace runs beside
@@ -161,8 +162,15 @@ would open more events per transition than one that does not (B; growth would th
 frequency, against P4b). The one rule, until step 11 lands:
 
 A. **The budget count after a restart is a lower bound, never the buffer length.** The D-1 opening rule does
-   not read C after a restart. It reads C_d1 = c0 + (transitions buffered since the restart), where c0 is C
-   at opening on the last percept opening row in the ledger (r21 3.9 writes it; 0 if none). The engine's C
+   not read C after a restart. It reads C_d1 = c0 + (transitions buffered since the restart), where
+   c0 = max(C_d1 on the last percept opening row in the ledger, C_d1 saved in the growth blob at its last
+   save); 0 if neither exists (r3, reviewer A). The blob's value may lag the process that saved it, but it is
+   still a lower bound of the true count, so under-growth stays the only failure; and it covers boundaries
+   crossed while the problem read SOLVED, which write no row, so a restart cannot cross such a boundary a
+   second time and open an episode the uninterrupted run skipped. **Every opening row records C_d1**, never
+   the engine's `transitions_buffered` (which after a restart starts from the buffer length and can exceed
+   the true count, breaking the lower bound at the next restart). In a process with no restart, C_d1 equals
+   C. The engine's C
    (`transitions_buffered`) is unchanged for every other GAP4 use. Since the uninterrupted count is at least
    c0 plus the transitions since the restart, C_d1 never exceeds it, and the grid is monotone, so a
    restarted process crosses no more boundaries than an uninterrupted one on the same stream (it may cross
@@ -208,3 +216,12 @@ quoted in section 1; a dated note in the G3 file pointing here is owed with the 
   decision for Luan.
 - Reviewer A's C1 leftover (a lake read fault at construction left growth open) is fixed in code at
   176b3a9e with a brain-level red; not part of this record.
+
+## 10. r3 change log (reviewer A on cd3dd67c)
+
+- CONFIRM on 176b3a9e, conditions B and C, D1-R7 and the active-cap rewrite. Noted: a slice of 10 is
+  judgeable, not powered; the prune-random control will show the noise.
+- CHALLENGE on section 6 A, folded: (1) every restart dropped C_d1 back to c0, so a boundary crossed while
+  solved (no row) could be crossed again; c0 now also takes C_d1 saved in the growth blob (a new optional blob
+  member, same additive contract as the T3 members), and D1-R9 plants that case. (2) Opening rows record
+  C_d1, red D1-R10.
