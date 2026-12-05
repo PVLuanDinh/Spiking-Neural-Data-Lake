@@ -61,6 +61,8 @@ class GrownUnit:
     sign: int  # Dale sign from the unit's label (+1 E, -1 I); write-once per unit_id
     out: tuple  # one output synapse per label neuron (the only weights that learn after admission)
     active: bool = True
+    pre: tuple = ()  # grown_cascade.Link tuple, fixed at admission, never rewritten (option A, 2026-12-05)
+    depth: int = 0  # stored at admission: 0 without links, else 1 + the deepest source's depth
 
     def silenced(self):
         return replace(self, active=False)
@@ -79,7 +81,12 @@ def _drive(unit, ranks, tau, t, *, afferents=None):
 
 
 def latency(unit, ranks, tau, *, afferents=None):
-    """The unit's first-spike step: the first t in 1..window where the PSP-weighted frozen input reaches threshold."""
+    """The unit's first-spike step: the first t in 1..window where the PSP-weighted frozen input reaches threshold.
+    A linked unit (non-empty `pre`) alone is REFUSED: its links' arrivals come from grown_cascade."""
+    if unit.pre and afferents is None:
+        raise ValueError(
+            f"unit {unit.unit_id}: a unit with links is evaluated by grown_cascade, not alone"
+        )
     for t in range(1, unit.window + 1):
         if _drive(unit, ranks, tau, t, afferents=afferents) >= unit.threshold:
             return t
@@ -96,6 +103,8 @@ def column_latencies(units, ranks, tau, gamma, *, afferents=None):
     units = sorted(
         units, key=lambda u: u.unit_id
     )  # unit_id order, never the caller's (bytes, not just ==)
+    if any(u.pre for u in units):
+        raise ValueError("a column with links is one node of grown_cascade.cascade_latencies")
     inhibitory = [u for u in units if u.sign < 0]
     if len(inhibitory) != 1:
         raise ValueError(f"a column has exactly one inhibitory unit, got {len(inhibitory)}")
@@ -126,6 +135,13 @@ def column_latencies(units, ranks, tau, gamma, *, afferents=None):
 
 def segment_psp(units, ranks, tau, t_post_g, *, afferents=None):
     """Each unit's PSP onto the label neurons, in unit_id order; silenced or non-spiking units give 0.0."""
+    if any(u.pre for u in units):
+        from snn_data_lake.growth.grown_cascade import cascade_latencies
+
+        times = cascade_latencies(units, ranks, tau, afferents=afferents)
+        return [
+            _psp(t_post_g - times[k], tau) if times[k] is not None else 0.0 for k in sorted(times)
+        ]
     out = []
     for u in sorted(units, key=lambda u: u.unit_id):
         t = latency(u, ranks, tau, afferents=afferents) if u.active else None
@@ -135,6 +151,11 @@ def segment_psp(units, ranks, tau, t_post_g, *, afferents=None):
 
 def latencies(units, ranks, tau, *, afferents=None):
     """Each unit's latency (None = no spike), in unit_id order: the grown part of the certificate's lift."""
+    if any(u.pre for u in units):
+        from snn_data_lake.growth.grown_cascade import cascade_latencies
+
+        times = cascade_latencies(units, ranks, tau, afferents=afferents)
+        return [times[k] for k in sorted(times)]
     return [
         latency(u, ranks, tau, afferents=afferents) if u.active else None
         for u in sorted(units, key=lambda u: u.unit_id)
@@ -147,6 +168,13 @@ def grown_version(units):
     for u in sorted(units, key=lambda u: u.unit_id):
         blob = struct.pack("<qdqb?", u.unit_id, u.threshold, u.window, u.sign, u.active)
         blob += struct.pack(f"<{len(u.w_in)}d", *u.w_in) + struct.pack(f"<{len(u.out)}d", *u.out)
+        if u.pre:  # packed only when non-empty: every unlinked segment's crc is unchanged
+            blob += struct.pack("<q", u.depth)
+            for lk in u.pre:
+                blob += struct.pack(
+                    "<qbqdd", lk.source, lk.sign, lk.delay, lk.weight, lk.distance_um
+                )
+                blob += struct.pack("<d", lk.um_per_step)
         crc = zlib.crc32(blob, crc)
     return crc
 
@@ -194,6 +222,10 @@ def apply_unit_row(units, row):
         if u.unit_id in by_id:
             raise ValueError(f"unit {u.unit_id}: unit_id already admitted (ids are never reused)")
         _check_unit(u, u.out)
+        if u.pre or u.depth:
+            from snn_data_lake.growth.grown_cascade import check_links
+
+            check_links(u, by_id)
         by_id[u.unit_id] = u
     elif op == "out":
         u = by_id[row["unit_id"]]
@@ -201,6 +233,11 @@ def apply_unit_row(units, row):
         _check_unit(u, out)
         by_id[u.unit_id] = replace(u, out=out)
     elif op == "silence":
+        from snn_data_lake.growth.grown_cascade import check_silence
+
+        check_silence(
+            units, row["unit_id"]
+        )  # ABSOLUTE: an active reader refuses it (2026-12-05 condition 7)
         by_id[row["unit_id"]] = by_id[row["unit_id"]].silenced()
     else:
         raise ValueError(f"unknown unit-row op {op!r}")

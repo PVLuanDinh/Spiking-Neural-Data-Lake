@@ -18,7 +18,10 @@ def reconcile_batches(ledger, problem_id):
     The old aggregate birth-minus-spend count missed a spent first batch followed
     by a half-written second batch on the retry path (which never calls _grow).
     """
-    from snn_data_lake.growth.grown_code import GrownUnit, apply_unit_row
+    from dataclasses import replace
+
+    from snn_data_lake.growth.grown_cascade import unit_from_birth_row
+    from snn_data_lake.growth.grown_code import apply_unit_row
     from snn_data_lake.growth.growth_loop import LedgerError
 
     # ponytail: one ordered scan of the incumbent store, not another journal.
@@ -53,15 +56,9 @@ def reconcile_batches(ledger, problem_id):
             if batch in seen_batches or (pending and batch != current):
                 refuse("interleaved or reused batch identity", batch, (uid,))
             try:
-                unit = GrownUnit(
-                    uid,
-                    tuple(row["w_in"]),
-                    row["threshold"],
-                    row["window"],
-                    row["sign"],
-                    tuple(row["out"]),
-                )
-                apply_unit_row((), {"op": "admit", "unit": unit})
+                unit = unit_from_birth_row(row)  # links included: they are inside the digest
+                # the body's own checks; a link's source is checked at admission against the segment
+                apply_unit_row((), {"op": "admit", "unit": replace(unit, pre=(), depth=0)})
                 digest = ledger._birth_row(unit, row, problem_id, batch)["digest"]
             except (KeyError, TypeError, ValueError) as exc:
                 refuse(f"invalid birth body: {exc}", batch, (uid,))

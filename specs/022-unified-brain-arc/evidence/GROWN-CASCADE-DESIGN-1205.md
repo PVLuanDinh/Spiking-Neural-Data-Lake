@@ -160,3 +160,10 @@ Built on draft branch `claude/grown-cascade-design-1205` (stacked on PR 23), fix
 
 **Still Luan's, in one later ask.** The first live admission of a linked unit; the first live restart on this build;
 the one-way door (older builds refuse rows carrying `pre`). Recurrence or learned links is a new plan.
+
+**Red 8 measured (cloud box, fixture population, best of 3; `grown-cascade-cost-1205.json`).** Full-segment cascade
+per stimulus: N = 1,000: 0.079 s (k = 0), 0.084 s (k = 4, ratio 1.06, bound 1.15), 0.078 s (k = 8, 1.00, bound 1.31).
+N = 10,000: 0.79 s, 0.84 s (1.06), 0.80 s (1.00). No regression. Time scales with N (10x), as stated. The requested
+path for the deepest unit (depth 11) touched 37 / 95 units at N = 1,000 and 56 / 156 at N = 10,000 (k = 4 / 8), far
+under the k^depth bound because sources are shared. Disclosed: in the fixture, links stop at depth 11 (the window
+limit) and k = 8's flat ratio means the frozen 52-synapse drive dominates; the cost of links is not yet the ceiling.
