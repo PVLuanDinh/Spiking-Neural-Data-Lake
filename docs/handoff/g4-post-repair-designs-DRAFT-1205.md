@@ -144,3 +144,14 @@ question goes to G3 with per-size losses and intervals, not a bare number.
   stands.
 - **Kept as drafted:** P0 as the control that cannot be beaten, SWR-SHAM, no pairs, no 5 % stop, never re-run, a pass
   is a candidate only.
+
+### D.1 A and B CONFIRM section D at 273a2f96 (relayed 18:32Z); three lows folded
+
+- **Cost (supersedes A's cost line):** with re-scoring, each selection scores the remaining candidates up to 9 times
+  (once per accepted unit) plus at most 9 copy teaches of <= 80 epochs. Cost grows with the candidate count and m,
+  not with brain size.
+- **S above 9:** a top S cell with S > 9 is a batch LARGER than the incumbent's, so it is a different cell from INC
+  and is tested on its own.
+- **SWR-SHAM (re-stated for the re-scored order):** the sham runs the same running-copy teaching and the same stop
+  rule, but takes a uniformly random next unit (on the seed's own stream) instead of the re-scored top. It isolates
+  the re-scoring and nothing else.
