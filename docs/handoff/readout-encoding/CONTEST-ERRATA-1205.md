@@ -143,3 +143,10 @@ scores 48 reads on a balanced split, so best constant = 1 / labels).
   catches smaller shifts that are clearly above chance.
 - Losing position (recorded): reviewer C's 10-seed "mean at least 0.60 on c1d or ac1d" line, absorbed by the
   lower-bound clause.
+
+**Dated line with the result commit (2026-12-05, reviewers C and D; written after the one read, does not touch the
+run or the no-loss read).** In the look, PD-P1's shuffled controls sat BELOW chance for both readers (E.S1 0.234,
+interval [0.184, 0.284] under 0.333; R 0.289). D's wording: "PD-P1 shuffled reads below chance for both arms (E.S1
+-0.10, interval excludes chance; cause not found); the PD-P1 control shows no route around the labels, but it is not a
+calibrated null." A fixed-count effect does not explain it (D: exact enumeration with a plurality learner gives 1/3).
+Its cause is owed as a report-only diagnostic.

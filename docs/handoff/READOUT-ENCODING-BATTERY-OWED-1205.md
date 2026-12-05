@@ -19,6 +19,7 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 | confirmatory pre-registration draft p0, docs only | this commit | ASCII check; sample_size_gate (only the base's red) | doc gates; full battery |
 | confirmatory pre-registration draft p1 (round 1 folded), docs only | this commit | ASCII check | doc gates; full battery |
 | confirmatory pre-freeze folds, ratio diagnostic rows (t131-ratio/, exposed seeds), freeze (b34a8360), runner conf modes (conf_part_d, conf_seed, conf_reading, conf_main, _t_quantile) | ce4acb82..this commit | tests/test_event_code.py (9 pass: claim pass, planted loss on one problem, shuffled VOID, 16 vs 17 crashes, wrong pin, changed reader, planted crash refuses rerun, cells run); confsmoke exit 0; dormancy, gradient_claim, p4c, ruff OK; native_ratchet unchanged from the build | full battery |
+| look on exposed seeds (fixes c5b1a25e, table 759f28e5) and the confirmatory result (320 seed files, reading, note) | c5b1a25e..this commit | ASCII check | doc gates; full battery |
 
 ## Reds seen at the build, and whose they are
 
@@ -40,6 +41,11 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 - Dormancy expiry (reviewer D, 2026-12-05 20:10Z): EventCodeLearner stays off every live path. Its dated dormancy rows
   (event_code, readout_contest) expire 2026-12-31: either the confirmatory read (T131-CONFIRMATORY-PREREG-DRAFT-1205.md)
   runs before then, or the expiry is renewed by a dated line with the reviewers' confirm.
+- Owed, report-only (reviewers C and D, 2026-12-05): the cause of PD-P1's shuffled controls reading below chance in
+  the look on 34 exposed seeds (E.S1 0.234, R 0.289, chance 0.333); suspects: online order, words shared across class
+  texts. Not a hold on anything.
+- Owed before any live use: the width ladder (T131-CONFIRMATORY-PREREG-DRAFT-1205.md section 5), with its dated sizing
+  line from the confirmatory SDs and its own board block.
 - Owed before adoption or any use past fixture sizes: an O(F) deposit (today's goes through RSTDPNeuron.reward, one pass over
   all n lines). Until then "cost follows spikes" is shown for the READ only; it is NOT shown for learning.
 - Owed before adoption (reviewer D): the subclass's deposit and read drop five things the base class does: the effect
