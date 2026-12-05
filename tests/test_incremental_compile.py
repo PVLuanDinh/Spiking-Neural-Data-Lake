@@ -308,3 +308,12 @@ def test_rows_carry_rows_touched_that_cover_every_changed_edge():
     pool = _make()
     rec = pool.apply_join(_join_row(pool, +1, 1))
     assert json.loads(json.dumps(rec["rows_touched"])) == rec["rows_touched"]
+
+
+def test_old_edges_that_miss_an_entry_into_a_touched_target_are_refused():
+    """C (low on 2490c3d8): plan_patch checks the caller passed every old edge into the targets."""
+    pool = _make()
+    old = pool._row_edges([4])
+    short = tuple(x[1:] for x in old)
+    with pytest.raises(ValueError, match="old edges passed"):
+        kt.plan_patch(pool._syn, [4], short, old, pool.n, pool.frac_bits)

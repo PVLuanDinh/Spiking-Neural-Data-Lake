@@ -80,3 +80,10 @@ Owed when the join contrast moves to a PR 23 head at or after e8e4abd2 (T6c piec
   pinning red to assert the census reader string equals the driver's pinned commit; add a dated note
   that on non-combo problems every split draws from the teach items (taught_problems._episodes), so
   "solved" = recall of taught items on validation and future alike (only c1d, ac1d, PD-P1 have own items).
+- 2026-12-05 ~21:35Z (C+D lows on 2490c3d8): the PER-CHUNK table audit the scrub needs (read one source
+  chunk's bundles through by_pre and compare with that chunk's maintained sum) is NOT built; table_check
+  is the full boot check only. The flush table digest retires only when the per-chunk audit lands.
+- 2026-12-05 gradient_claim_gate --assert is red (UNDETERMINABLE=2 > baseline 0) on PR 31 e5123c84
+  before the incremental compile commit; not fixed or waived here.
+- 2026-12-05 p4c_ratchet --assert is red on PR 31 e5123c84 before the incremental compile commit (the
+  known landing red: an unregistered research file); not fixed or waived here.

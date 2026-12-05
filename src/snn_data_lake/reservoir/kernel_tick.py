@@ -213,18 +213,20 @@ def plan_patch(syn, touched, old_edges, new_edges, n_units, frac_bits):
     keys = set(new_keys) | set(
         zip(o_pre.tolist(), (o_post % syn.p_parts).tolist(), o_delay.tolist(), strict=True)
     )
-    plan = {}
+    by_key = {}  # the staged edges grouped by key once (D: no rescan per key)
+    for j, key in enumerate(new_keys):
+        by_key.setdefault(key, []).append(j)
+    plan, removed = {}, 0
     for key in sorted(keys):
         posts, qs = syn.bundles.get(key, (np.empty(0, np.int64), np.empty(0, np.int64)))
         keep = ~np.isin(posts, targets)
-        sel = np.asarray([j for j, k in enumerate(new_keys) if k == key], dtype=np.int64)
+        removed += int(np.count_nonzero(~keep))
+        sel = np.asarray(by_key.get(key, ()), dtype=np.int64)
         merged_posts = np.concatenate([posts[keep], post[sel]])
         merged_q = np.concatenate([qs[keep], q[sel]])
         order = np.argsort(merged_posts, kind="stable")
-        merged_posts, merged_q = (
-            merged_posts[order].astype(np.int64),
-            merged_q[order].astype(np.int64),
-        )
+        merged_posts = merged_posts[order].astype(np.int64)
+        merged_q = merged_q[order].astype(np.int64)
         value = (merged_posts, merged_q) if len(merged_posts) else None
         old = syn.bundles.get(key)
         same = (old is None and value is None) or (
@@ -235,6 +237,11 @@ def plan_patch(syn, touched, old_edges, new_edges, n_units, frac_bits):
         )
         if not same:
             plan[key] = value
+    if removed != len(o_pre):  # C: the caller passed every old edge into the touched targets
+        raise ValueError(
+            f"REFUSED: the old edges passed ({len(o_pre)}) are not the table's entries into the "
+            f"touched targets ({removed})"
+        )
     return plan
 
 
