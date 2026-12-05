@@ -20,6 +20,25 @@ conversion with its teaching port (V2). Decisions: specs/022-unified-brain-arc/e
 | teaching port (red, then build) | 28df0f4d, 3a28284a | manifest_gate --assert (51 ports, 27 edges); test_wiring_manifest census pin; test_fcc_e5_engine_ports |
 | live loop reads the nucleus's tonic with no literal fallback | 50b0afdf | the autonomous_loop / habenula opponent suites; rpe_charge |
 
+| review folds (reviewers C + D on a958d976) | bdec27c1 | test_signed_factor (clip + tonic-at-a-bound; the strict xfail R-DA-REST); the autonomous_loop dopamine suites (a failed read now increments `_da_read_failures` instead of passing silently); port_charge_probe self-check (provenance text changed, measured values unchanged) |
+
+Dated owed rows (2026-12-05, reviewer C):
+- **R-DA-REST**, the named red `tests/test_signed_factor.py::test_resting_da_out_converts_to_zero`
+  (strict xfail, failing today). A resting da_out stream must convert to zero within 0.01. Today
+  da_out rests at the phasic population rate (0.1326) while the conversion's zero is the tonic
+  LEVEL (0.2), so it converts to about -0.34. The fix is the PRODUCER's: either the port carries
+  the level the modulator uses, or the conversion's zero is the measured rest. No reader of da_out
+  through the conversion lands on a live path before this is fixed. The probe's readout harness is
+  not a live reader, and it discloses the offset.
+- **KeyFanIn disposition.** No tick-path consumer polls a key port today, so KeyFanIn propagates
+  and fails loud. The first tick-path key consumer must catch it, count it, and take no verdict
+  that tick.
+- **R-KEY-UNIQUE for problem ids** (built on PR 18 at 9416996a for UNIT ids) must exist before any
+  second producer of problem_out or teach_out. The steps 6-8 thread owns it.
+- **Evidence scope.** Each engine attribution shows that charge EXISTS, not how large it is
+  (recorded at one fixture seed; seeds 0-9 swept before recording). It is measured in the probe,
+  not on the brain's tick path. Both facts are written into every provenance string.
+
 Owed elsewhere (not in this branch):
 - R-KEY-UNIQUE (V1 condition 2: problem ids lake-unique and permanent) belongs to whoever mints
   ids. The steps 6-8 thread owns it.
