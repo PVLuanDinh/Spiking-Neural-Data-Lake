@@ -19,6 +19,7 @@ battery (`policy_manifest --certify`); machine-pinned checks run on the owner's 
 | T4 A/B result (NO REGRESSION), runners moved into readout/online_readout.py, G3 board claim entered, `_refit_record` declared NOT_A_RULE | (this commit) | full suite; online_readout self-check (run_selfchecks) |
 | G3 C16: port positive control (c16_embed / c16_units / c16_cell / c16_verdict / c16_campaign; ArmLearner.segment reads an absent port as empty); run on 9900-9907: c1d PASS, i.S0C1 PASS, ii.xor REFUSED | ee69f29c + (this commit) | full suite (test_g3_c16_port_control, test_g3_arm_runners, test_growth_campaign); growth_campaign self-check (run_selfchecks); reviewers A+B on readings R1-R8 and the pass rule (g3-c16-port-control-1205.md) |
 | One-grower T6a: Grower.pose / Grower.run (taught problems on the grower's one ledger); T6b (code move, ported reds, deletions) NOT built | 2880e43c | full suite (test_one_grower_t6_pose, test_growth_loop); grower self-check; T6b's scripted A/B + percept fingerprint (owner's machine) before any deletion |
+| G3 C10: shuffled-label candidate control (targeted_source shuffle=, future_score, c10_pair, ArmLearner.future_reads) | a8657011 | full suite (test_g3_c10_shuffled, test_g3_arm_runners); growth_campaign self-check; reviewers A+B on R1-R6; dev-seed sizing pilot before any confirmatory read |
 
 Checked so far only by the related test files in the cloud (no battery).
 
