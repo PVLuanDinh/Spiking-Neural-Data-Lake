@@ -60,7 +60,7 @@ NOT_ON_PATH = {
     "t117a_join": "join_fed_unit live caller blocked (PR 31)",
     "transport": "G9 transport stage unbuilt",
     "readout_return_path": "G9 readout return path unbuilt",
-    "unit_key": "R-KEY-UNIQUE (lake-unique int ids from birth rows) is on PR 18, not on this base",
+    "unit_key": "R-KEY-UNIQUE built on PR 18 (9416996a), not under this stack yet",
 }
 
 WAKE, SLEEP = 0.25, 0.75  # clock phases (engine.brain._force's convention)
@@ -96,15 +96,19 @@ class TickBudget:
         self.by_kind[kind] = self.by_kind.get(kind, 0) + n
 
 
-def unit_key(seed, uid):
-    """The grown unit's stream key under R-KEY-UNIQUE (steps 6-8, being built on PR 18): `uid` is a
-    non-negative int, lake-unique, minted at draw time as max(ledger.next_unit_id(), the source's next id),
-    where next_unit_id = 1 + the highest unit_id in the lake's immortal birth rows (pruned included). On a
-    carried home the birth rows persist, so ids continue across generations and restarts with no journaled
-    draw counter; a fresh (AMNESIC) home starts again at 0. Until that lands here this only formats."""
-    if type(uid) is not int or uid < 0:
-        raise ValueError(f"a unit id is a non-negative int, got {uid!r}")
-    return f"g9:candidate:{int(seed)}:{uid}"
+def unit_key(seed, problem_id, ordinal):
+    """A grown candidate's stream key under R-KEY-UNIQUE (PR 18 9416996a): "g9:candidate:<seed>:<problem_id>:
+    <ordinal>", ordinal = the candidate's index among this problem's own candidates, continuing across passes
+    and restarts. The unit_id itself is a lake-unique int minted at draw time (max of the source's counter and
+    Ledger.next_unit_id(), from the lake's immortal birth rows), so on a carried home ids continue across
+    generations; a fresh (AMNESIC) home starts again. Limits carried from PR 18: paired arms draw the same
+    candidates only when the problem's prior births match between their lakes; the journaled draw counter for
+    refused batches is owed. This only formats until PR 18 is under this stack."""
+    if type(ordinal) is not int or ordinal < 0:
+        raise ValueError(f"an ordinal is a non-negative int, got {ordinal!r}")
+    if type(problem_id) is not str or not problem_id or ":" in problem_id:
+        raise ValueError(f"a problem id is a non-empty str without ':', got {problem_id!r}")
+    return f"g9:candidate:{int(seed)}:{problem_id}:{ordinal}"
 
 
 def _plain(x):
@@ -346,7 +350,13 @@ class CarriedLakeEngine:
         closed, posed = learner_digest(self.brain.brain._ixn), posed_digest(self.brain)
         home = self.home(g)
         self.brain.close()
-        receipt = {"generation": g, "mode": self.mode, "home": home.name, "closed": closed, "posed": posed}
+        receipt = {
+            "generation": g,
+            "mode": self.mode,
+            "home": home.name,
+            "closed": closed,
+            "posed": posed,
+        }
         if self.fresh_process:
             child = fresh_process_read(home, self.seed)
             receipt["child"], receipt["child_posed"] = child["learner"], child["posed"]
@@ -386,10 +396,10 @@ def main():
     except BudgetSpent:
         pass
     assert b.spent == 5 and b.exhausted.startswith("replay")
-    assert unit_key(9900, 3) == "g9:candidate:9900:3"
+    assert unit_key(9900, "ii.xor", 3) == "g9:candidate:9900:ii.xor:3"
     for bad in (-1, 1.0):
         try:
-            unit_key(9900, bad)
+            unit_key(9900, "ii.xor", bad)
             raise AssertionError("red: a bad unit id was keyed")
         except ValueError:
             pass

@@ -168,8 +168,8 @@ def test_red_no_brain_setting_names_the_counter(root):
 
 
 #: TEST-ONLY posed-door smoke (A+B decision 2026-12-05): save and fresh-process restore of a posed
-#: actor's grown segment through the driver. Already-exposed seed 9900 only; no number kept, no pilot,
-#: no registered seed, no claim. Listed test-only in the posed-door retirement's caller list.
+#: actor's grown segment through the driver. Already-exposed seed 9900 only; no number kept, no
+#: pilot, no registered seed, no claim. Listed test-only in the posed-door retirement's caller list.
 #: EXPIRES at one-grower T6 (the real binding), and in any case on POSED_SMOKE_EXPIRY.
 POSED_SMOKE_EXPIRY = "2026-12-31"
 
