@@ -829,19 +829,22 @@ LL_TWIN_PIN = 108  # of 120: the sabotage twin must fall to this or lower on EVE
 LL_SIGMA = None
 
 
-def ll_heldout(seed, sigma):
+def ll_heldout(seed, sigma, per_mode=None):
     """[task: [(x, class)]]: the benchmark's own prototypes and modes, 10 items per mode per class (40
-    per task), drawn with sample noise `sigma` on the instrument's own stream. Training is untouched."""
+    per task), drawn with sample noise `sigma` on the instrument's own stream. Training is untouched.
+    `per_mode` (amendment G) replaces the even 10/10 split per class and draws on its own stream."""
     from snn_data_lake.sleep import lifelong_consolidation as lc
 
-    rng = random.Random(f"g6.ll_heldout:{seed}:{sigma}")
+    tag = "" if per_mode is None else f":{tuple(per_mode)}"
+    per_mode = lc.TEST_PER_MODE if per_mode is None else per_mode
+    rng = random.Random(f"g6.ll_heldout:{seed}:{sigma}{tag}")
     tasks = []
     for t in range(lc.T):
         test = []
         for g in (t * lc.KPT + k for k in range(lc.KPT)):
             for mode in range(lc.MODES):
                 p = lc._proto(g, mode)
-                for _ in range(lc.TEST_PER_MODE[mode]):
+                for _ in range(per_mode[mode]):
                     test.append(
                         ([lc._clip01(p[i] + rng.gauss(0.0, sigma)) for i in range(lc.D)], g)
                     )
@@ -849,19 +852,21 @@ def ll_heldout(seed, sigma):
     return tasks
 
 
-def ll_twin_sweep(seeds, grid=LL_SIGMA_GRID):
+def ll_twin_sweep(seeds, grid=LL_SIGMA_GRID, *, per_mode=None, twin=True):
     """F's choosing read: ONLY the highest-utility-first twin, on a standalone consolidator trained as
-    the brain trains it (three tasks in order, the brain's seed). -> {sigma: {seed: correct of 120}}."""
+    the brain trains it (three tasks in order, the brain's seed). -> {sigma: {seed: correct of 120}}.
+    `twin=False` reads the unpatched (live) pruner instead: amendment G's gate, after the level is fixed."""
     from snn_data_lake.sleep import lifelong_consolidation as lc
 
     out = {sigma: {} for sigma in grid}
     for seed in seeds:
         con = lc.LifelongConsolidator(dim=lc.D, budget=lc.BUDGET, seed=seed)
-        con._prune_to_budget = _ll_top_utility.__get__(con)
+        if twin:
+            con._prune_to_budget = _ll_top_utility.__get__(con)
         for t, task in enumerate(lc._make_tasks(seed=seed)):
             con.learn_task(t, task["train"])
         for sigma in grid:
-            held = ll_heldout(seed, sigma)
+            held = ll_heldout(seed, sigma, per_mode)
             out[sigma][seed] = sum(1 for test in held for x, y in test if con.classify(x) == y)
     return out
 
@@ -872,6 +877,33 @@ def choose_ll_sigma(sweep, pin=LL_TWIN_PIN):
         if sweep[sigma] and all(c <= pin for c in sweep[sigma].values()):
             return sigma
     return None
+
+
+# ---- P-LL's one reopening (G6-AMENDMENTS-1205.md G, confirmed by reviewers A and B before any read) ----
+LL_G_PER_MODE = (15, 5)  # held-out items per class at the TRAINING mode mixture (12:4), 120 in all
+LL_G_GRID = LL_SIGMA_GRID + (0.60, 0.70, 0.80)  # F's ladder, extended by its last step, three levels
+LL_G_LIVE_FLOOR = 72  # of 120: the live arm must be at or above this on EVERY dev seed (the gate)
+LL_G_SEEDS = tuple(range(12041, 12049))  # fresh dev seeds, board claim SEEDS.md line 68 (2026-12-05)
+
+
+def ll_reopening(seeds=LL_G_SEEDS, *, sweep=ll_twin_sweep):
+    """Amendment G, in its order: the choosing read uses the sabotage twin ALONE (easiest level where
+    it is at or under LL_TWIN_PIN on every seed); only then is the live arm read, once, at that level,
+    as a gate (at or above LL_G_LIVE_FLOOR on every seed). ONE attempt: the caller records the result
+    and never calls this again on the registered seeds. A pass shows only that the instrument can see
+    a prune that keeps the rarer prototype; it is not a capability result."""
+    twin = sweep(seeds, LL_G_GRID, per_mode=LL_G_PER_MODE)
+    level = choose_ll_sigma(twin)
+    out = {"seeds": list(seeds), "twin": twin, "level": level, "live": None}
+    if level is None:
+        return {**out, "outcome": "REFUSED: no level puts the twin at or under the cut on every seed"}
+    live = sweep(seeds, (level,), per_mode=LL_G_PER_MODE, twin=False)[level]
+    ok = all(c >= LL_G_LIVE_FLOOR for c in live.values())
+    return {
+        **out,
+        "live": live,
+        "outcome": "LEVEL PINNED" if ok else "REFUSED: the live arm is under the floor at the level",
+    }
 
 
 def _arm_patches(brain, arm, run, schedule):

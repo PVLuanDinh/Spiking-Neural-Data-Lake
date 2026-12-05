@@ -248,3 +248,9 @@ by either):**
   line so OFF sits below the ceiling, the level chosen by reading the OFF arm alone on fresh,
   board-claimed dev seeds. The builder defers it until the final landing head is pinned (every P-DP
   number moves with the head) and will propose it then, with seeds, or record that it is declined.
+
+**G, build and claim row, 2026-12-05:** seeds 12041-12048 are claimed on the board (SEEDS.md line 68,
+10:47Z, "G6 P-LL reopening dev"; board sha256 093062e8...349df, 68 lines). The machinery is built and
+NOT run: `ll_heldout(..., per_mode)`, `LL_G_PER_MODE`, `LL_G_GRID`, `LL_G_LIVE_FLOOR`, `LL_G_SEEDS`,
+`ll_reopening` (twin alone first; the live arm only at the chosen level). Its tests use reds seed 12031
+and stubs; no test or script has read 12041-12048. The attempt still waits for the final landing head.

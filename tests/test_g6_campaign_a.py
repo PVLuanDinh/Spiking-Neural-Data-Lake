@@ -199,3 +199,35 @@ def test_dp_readable_seed_is_symmetric_and_a_disagreement_is_inconclusive():
     v = spc.decide_pruner("P-DP", rows, repeat_ok=True)
     assert not v.readings["R3_all_seeds"].met and len(v.readings["R3_readable_seeds"]) == 5
     assert v.disposition == "INCONCLUSIVE" and "disagree" in v.words, v
+
+
+# ---- amendment G machinery. Reds seeds 12031 only: 12041-12048 are the one attempt, never read here ----
+def test_the_reopening_set_is_the_training_mixture_on_its_own_stream():
+    from snn_data_lake.sleep import lifelong_consolidation as lc
+
+    held = spc.ll_heldout(12031, 0.25, spc.LL_G_PER_MODE)
+    assert [len(t) for t in held] == [40, 40, 40] and held != spc.ll_heldout(12031, 0.25)
+    assert spc.LL_G_PER_MODE[0] * lc.TRAIN_PER_MODE[1] == spc.LL_G_PER_MODE[1] * lc.TRAIN_PER_MODE[0]
+    assert spc.LL_G_GRID[:9] == spc.LL_SIGMA_GRID and spc.LL_G_GRID[-1] == 0.80
+    assert spc.LL_G_SEEDS == tuple(range(12041, 12049)) and spc.LL_G_LIVE_FLOOR == 72
+
+
+def test_the_reopening_reads_the_twin_alone_first_and_the_live_arm_only_as_a_gate():
+    calls = []
+
+    def sweep(seeds, grid, *, per_mode, twin=True):
+        calls.append((tuple(grid), per_mode, twin))
+        if twin:
+            return {g: {s: (120 if g < 0.3 else 100) for s in seeds} for g in grid}
+        return {g: {s: live for s in seeds} for g in grid}
+
+    live = 80
+    out = spc.ll_reopening([1, 2], sweep=sweep)
+    assert out["level"] == 0.3 and out["outcome"] == "LEVEL PINNED"
+    assert calls == [(spc.LL_G_GRID, (15, 5), True), ((0.3,), (15, 5), False)]
+    live = 71
+    assert spc.ll_reopening([1, 2], sweep=sweep)["outcome"].startswith("REFUSED: the live arm")
+    calls.clear()
+    blind = spc.ll_reopening([1], sweep=lambda s, g, **k: calls.append(k) or {x: {1: 120} for x in g})
+    assert blind["outcome"].startswith("REFUSED: no level") and blind["live"] is None
+    assert len(calls) == 1, "the live arm is not read when no level is chosen"

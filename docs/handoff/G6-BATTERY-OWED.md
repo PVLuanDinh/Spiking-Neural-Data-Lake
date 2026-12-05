@@ -64,8 +64,9 @@ not the battery.
   `T_BAR_BY_N`), disposition `INCONCLUSIVE`; tests in tests/test_g6_campaign_a.py. Both new ArmRun fields
   enter the run digest, so digests differ from any earlier saved run. Owed: reviewers' confirmation of
   the minimum 5 and the per-n bars; one real 900-tick arm on the pinned head to see both fields filled.
-  G is text only: the training-mixture held-out set, the extended ladder and the 72 gate are NOT built
-  (they are built, with reds, after the final landing head is named and seeds 12041-12048 are claimed).
+  G is now built and NOT run (`ll_reopening`; seeds claimed, SEEDS.md line 68); the one attempt waits for
+  the final landing head. Owed with it: the result row in the amendments file, and LL_SIGMA / the
+  campaign's P-LL held-out read wired to the pinned level only if the outcome is LEVEL PINNED.
 
 - OWED, dated 2026-12-05 (amendment H ruling row). The readable-seed rule is the reviewers' merge (either
   arm below the ceiling; subset primary, all-eight beside it, disagreement = INCONCLUSIVE). If the
