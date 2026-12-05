@@ -99,3 +99,9 @@ Reds (tests/test_multi_problem_port.py): R-SINGLE-IDENTICAL green at golden 30eb
 R-WIRING-DEFAULT; R-WIRING-IDENTITY. Departure to flag: r2 asks "wiring=None and an always-true function
 give byte-identical ports"; with the identity recorded (also r2), the always-true port equals None's except
 those two recorded keys; the red states that form.
+Step 1 folds (A+B confirmed a036f1ec, 2026-12-05 21:20Z; departure accepted): (1) R-WIRING-DEFAULT asserts every
+port attribute and every factory key except `wiring` / `wiring_refused` byte-identical, and the context read
+(neutered and not) identical. (2) A's form (a): a predicate must be a plain module-level function with no
+bound parameters (no lambda, partial, closure, nested function or default); red
+`test_r_wiring_refuses_a_predicate_its_name_does_not_identify`. (3) B: the recorded identity is the name only,
+so a change to a predicate's body needs a NEW name (a renamed predicate is then refused at restore).

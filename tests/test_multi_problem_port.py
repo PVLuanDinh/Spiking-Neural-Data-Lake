@@ -104,12 +104,23 @@ def test_r_wiring_default_none_and_always_true_build_the_same_rows():
     default = GrownReturnPort(*args, wiring=None)
     wired = GrownReturnPort(*args, wiring=_always)
     assert default.state_dict() == plain.state_dict() and "wiring" not in plain.factory
-    assert wired.rows == plain.rows and wired.weights == plain.weights
     assert (
         wired.factory["wiring"] == f"{__name__}:_always" and wired.factory["wiring_refused"] == []
     )
+    # every state key except the two recorded identity keys is byte-identical (A+B fold 1)
     rest = {k: v for k, v in wired.factory.items() if k not in ("wiring", "wiring_refused")}
-    assert rest == plain.factory
+    assert json.dumps(rest, sort_keys=True) == json.dumps(plain.factory, sort_keys=True)
+    keys = sorted(vars(plain))
+    assert sorted(vars(wired)) == keys and "factory" in keys
+
+    def bytes_of(port):
+        return json.dumps({k: getattr(port, k) for k in keys if k != "factory"}, default=repr)
+
+    assert bytes_of(wired) == bytes_of(plain)
+    # and every read output: the context read at the same start, neutered and not
+    for neutered in (False, True):
+        a = plain.context(args[0], 0.0, neutered=neutered)
+        assert json.dumps(wired.context(args[0], 0.0, neutered=neutered)) == json.dumps(a)
     with pytest.raises(ValueError, match="wiring refused every return row"):
         GrownReturnPort(*args, wiring=_never)
 
@@ -125,3 +136,35 @@ def test_r_wiring_identity_restore_with_another_predicate_is_refused():
     for other in (GrownReturnPort(*args), GrownReturnPort(*args, wiring=_also_always)):
         with pytest.raises(ValueError, match="provenance changed"):
             other.load_state_dict(wired.state_dict())
+
+
+def test_r_wiring_refuses_a_predicate_its_name_does_not_identify():
+    """A's pin (2026-12-05): a lambda, a partial, a closure, a nested function or one with a
+    default carries parameters `module:qualname` does not record, so each is refused."""
+    import functools
+
+    from snn_data_lake.growth.grown_code import GrownReturnPort
+
+    args = _port_args()
+
+    def nested(source, unit):
+        return True
+
+    flag = True
+
+    def closure(source, unit):
+        return flag
+
+    def defaulted(source, unit, keep=True):
+        return keep
+
+    for bad in (
+        lambda source, unit: True,
+        functools.partial(_also_always),
+        nested,
+        closure,
+        defaulted,
+    ):
+        with pytest.raises(ValueError, match="plain module-level function"):
+            GrownReturnPort(*args, wiring=bad)
+    GrownReturnPort(*args, wiring=_always)  # control

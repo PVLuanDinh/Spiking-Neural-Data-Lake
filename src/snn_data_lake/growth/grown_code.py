@@ -241,7 +241,9 @@ class GrownReturnPort:
         attached source to any target). Else a pure function `(source_id, unit) -> bool`, consulted
         ONCE per attachment here, when the return row is created, never at a read. Its identity
         (module:qualname) and the rows it refused are recorded in `factory`, so a restore with a
-        different predicate is refused (`load_state_dict` compares factories). The None path adds
+        different predicate is refused (`load_state_dict` compares factories). Only a plain
+        module-level function is accepted, so the name identifies it; a changed body needs a new
+        name. The None path adds
         no key: its state is byte-identical to the port before the hook."""
         units = tuple(sorted(units, key=lambda u: u.unit_id))
         ids = tuple(u.unit_id for u in units)
@@ -321,6 +323,21 @@ class GrownReturnPort:
             seen.add(key)
         refused = []
         if wiring is not None:
+            import sys
+            import types
+
+            # a recorded name must identify the predicate (A, 2026-12-05): only a plain module-level
+            # function with no bound parameters (no lambda, partial, closure, nested or default)
+            mod = sys.modules.get(getattr(wiring, "__module__", None))
+            _return_need(
+                type(wiring) is types.FunctionType
+                and wiring.__qualname__ == wiring.__name__ != "<lambda>"
+                and wiring.__closure__ is None
+                and wiring.__defaults__ is None
+                and not wiring.__kwdefaults__
+                and getattr(mod, wiring.__name__, None) is wiring,
+                "wiring must be a plain module-level function with no bound parameters",
+            )
             by_id = {u.unit_id: u for u in units}
             kept = []
             for row in rows:
