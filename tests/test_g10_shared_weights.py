@@ -827,13 +827,14 @@ def test_the_spike_count_reading_follows_addendum_1():
     assert read({7: seed(0, 0), 8900: seed(1, 1)})["outcome"] == "iv"
     bad = seed(2, 1)
     bad["sham_outs_zero"] = False
-    with pytest.raises(ValueError, match="sham"):
-        read({7: bad, 8900: seed(2, 1)})
+    refused = read({7: bad, 8900: seed(2, 1)})
+    assert refused["outcome"] == "ii-b" and "REFUSED" in refused["record"]
 
 
 def test_the_spike_count_reports_each_admitted_unit():
     out = sw.extra_units_spikes(7, 0)
     assert out["admitted"] == len(out["per_unit"]) and out["sham_outs_zero"] is True
+    assert out["out_dtype"] in ([], ["float"])
     assert out["spiking_units"] == sum(u["spikes_on"] > 0 for u in out["per_unit"])
     assert out["moved_units"] == sum(u["out_change"] > 0 for u in out["per_unit"])
     assert all(0 <= u["spikes_on"] <= out["teach_texts"] for u in out["per_unit"])

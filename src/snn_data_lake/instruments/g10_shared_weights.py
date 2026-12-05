@@ -1162,6 +1162,7 @@ def extra_units_spikes(seed, world):
         "moved_units": sum(u["out_change"] > 0 for u in per_unit),
         "per_unit": per_unit,
         "sham_outs_zero": all(w == 0.0 for u in sham_end for w in u.out),
+        "out_dtype": sorted({type(w).__name__ for u in end for w in u.out}),
     }
 
 
@@ -1169,7 +1170,11 @@ def spike_count_reading(per_seed):
     """Addendum 1's outcomes: (i) inert on both seeds, (ii) spike but frozen, (iii) spike and move,
     (iv) the seeds split."""
     if not all(v["sham_outs_zero"] for v in per_seed.values()):
-        raise ValueError("a sham unit's output weight moved: the instrument check failed")
+        return {
+            "outcome": "ii-b",
+            "record": "INSTRUMENT FAULT: sham output weights not exactly 0; look REFUSED",
+            "per_seed": {s: v["sham_outs_zero"] for s, v in per_seed.items()},
+        }
 
     def outcome(v):
         if v["spiking_units"] == 0:
