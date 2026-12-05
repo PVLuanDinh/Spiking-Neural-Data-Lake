@@ -1179,10 +1179,16 @@ class PosedActor:
         return answer
 
     def freeze_set(self):
-        """Port step 2b (A+B 21:22Z): the unit ids that fire on any taught text of this problem
-        (every turn of the first teach epoch at the factory's seed), read with learning off and no
-        return context (a fresh episode), by the same latency function the reads use. Pure: no
-        state moves. Written on the solve row; never recomputed."""
+        """Port step 2b (A+B 21:22Z; folds 21:52Z): the unit ids that fire on any taught text of
+        this problem under the conditions a held read uses, by the same latency function the reads
+        use. Pure: no state moves. Written on the solve row; never recomputed.
+        - Return context: a held read (`read_held`) calls `port.reset_context()` first, and `_effect`
+          reads the afferents ONCE per event, before its turn loop, so every held read runs with
+          empty arrivals; `afferents={}` is that condition (pinned by a red that compares this set
+          with the crossings recorded inside real held reads).
+        - Texts: every epoch of `teach_epochs` is the same teach items in another order (only the
+          order, and for U_S the label, changes), so the first epoch holds every distinct taught
+          text (pinned by a red over 8 epochs of every registered problem)."""
         from snn_data_lake.growth.grown_code import latencies
         from snn_data_lake.readout import inseparable_problem as ip
         from snn_data_lake.readout import taught_problems as tp

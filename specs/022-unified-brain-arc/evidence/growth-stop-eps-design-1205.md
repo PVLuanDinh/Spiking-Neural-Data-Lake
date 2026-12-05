@@ -195,9 +195,10 @@ the live home holds journaled percept events (after the first live restart on a 
 Luan's own ask). Its replay driver (journaled transitions through a fresh engine, fit "absolute" vs "a3" at each
 refit, every block listed with the units it adds) is built after port step 2d and read by A+B before that ask.
 
-PROPOSED P3 rewording (for A+B; the section 12 trigger cannot fire before a live restart):
-`stop_rule="a3"`, no live caller; trigger = Luan's adoption after the section 10.2 copy read, which needs a home
-holding journaled percept events (first possible after the first live restart on a percept-journaling build);
-expires 2026-12-31 or at Luan's answer, whichever comes first; if the restart has not happened by 2026-12-31 the
-line is re-dated by the reviewers with this reason recorded, never silently kept; if declined, removed with
-history kept.
+P3 LINE (A+B merged text, 2026-12-05 21:53Z; replaces section 12's trigger and expiry):
+"a3: trigger = a home holding journaled percept events. Expires 2026-12-31 or at Luan's answer, whichever comes
+first. If the trigger is still blocked then by a named dependency (no home holding journaled percept events, or
+the replay driver after port step 2d), both reviewers may re-date it ONCE, with the reason recorded. A second lapse
+means removal with history kept. Declined means removed with history kept."
+The 95/5 constant-unit fault (10.3) stays recorded as present and unmeasured on the live stream; the count of
+blocked stops and units added must exist before any live ask.

@@ -225,3 +225,15 @@ Q2 (B's mid-episode-append red vs property 1). If A saved mid-episode and B then
    assertion guarantees), or something else?
 Q3 Should the two-problem fixture reds (design build-order step 3) land in 2d as above, or should 2d stay
    "retire + lift" and the append be its own step between 2b and 2d?
+
+Step 2b folds (A+B confirmed ccd72c32 from the record, 2026-12-05 21:52Z):
+1. Freeze set and return context: pinned as a code fact, not changed: a held read resets the return context and
+   `_effect` reads the afferents once per event before its turn loop, so every held read runs with empty
+   arrivals. Red: the crossings recorded inside real `read_held` reads over the taught episodes equal
+   `freeze_set()` (and every afferent seen there is empty), with a never-crossing unit left out ({0, 1} of 3).
+   A's planted "fires only with return context" unit cannot fire inside a held read by that fact, so the red
+   is stated on the held read itself; if A+B still want the union with teaching-time arrivals, say so.
+2. Texts: every teach epoch is the same items reordered (only U_S's labels change), so epoch 1 holds every
+   distinct taught text; red over 8 epochs of every registered problem.
+3. ENTRY GATE FOR 2d (A+B): 2d does not land without these four reds: view sizing, two-actor isolation,
+   mid-episode append, keyed restore.

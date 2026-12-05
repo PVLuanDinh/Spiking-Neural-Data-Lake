@@ -225,3 +225,48 @@ def test_the_port_flag_has_not_outlived_its_expiry():
     assert datetime.date.today() <= EXPIRY, (
         "the multi_problem_port P3 line is past 2026-12-31: Luan's answer decides which path stays"
     )
+
+
+def test_the_freeze_set_equals_the_crossings_inside_real_held_reads(monkeypatch):
+    """Fold 1 (A+B 21:52Z): the freeze set is computed under the held read's own conditions.
+    Every latency call made inside real `read_held` reads over the taught episodes is recorded
+    (with whatever afferents the read passes); the units crossing there are exactly freeze_set()."""
+    from snn_data_lake.growth import grown_code
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    from snn_data_lake.growth.grown_code import GrownUnit
+
+    units = tuple(
+        GrownUnit(i, (0.1,) * 52, 0.5 if i < 2 else 1e6, 12, 1, (0.0,) * 9) for i in range(3)
+    )  # unit 2 can never cross: the set must leave it out
+    with _port_brain() as (brain, _):
+        _, _, actor = _bind(brain, n=3, population=units)
+        for _ in range(2):
+            _teach(brain, actor)
+        expected = set(actor.freeze_set())
+        assert expected == {0, 1}
+        seen, real = set(), grown_code.latencies
+
+        def spy(units, ranks, tau, *, afferents=None):
+            out = real(units, ranks, tau, afferents=afferents)
+            assert not any(afferents.values()) if afferents else True, "a held read had arrivals"
+            ids = [u.unit_id for u in sorted(units, key=lambda u: u.unit_id)]
+            seen.update(uid for uid, t in zip(ids, out, strict=True) if t is not None)
+            return out
+
+        monkeypatch.setattr(grown_code, "latencies", spy)
+        (epoch,) = PROBLEMS["ii.xor"].teach_epochs(actor.factory["seed"], 1)
+        for ep in epoch:
+            actor.read_held([[t.text, t.role, None] for t in ep])
+        assert seen == expected
+
+
+def test_the_first_teach_epoch_holds_every_taught_text():
+    """Fold 2 (A, 21:52Z): epochs reorder the same items, so epoch 1's texts are the whole taught
+    set, for every registered problem over 8 epochs."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    for pid, problem in PROBLEMS.items():
+        epochs = list(problem.teach_epochs(0, 8))
+        first = {t.text for ep in epochs[0] for t in ep}
+        assert first == {t.text for e in epochs for ep in e for t in ep}, pid
