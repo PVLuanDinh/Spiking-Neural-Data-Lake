@@ -176,3 +176,89 @@ Open, named (not decided here):
   level; needs a value.
 - The duplicate loop candidates (section 2) are the reseeding bug already on the list; O1's redundancy rejection
   hides its symptom in selection but does not fix the cause.
+
+## 7. DECIDED (reviewers A and B, three rounds, sides swapped in round 2, both signed; relayed 2026-12-05 10:29Z) -- folded as a DATED DRAFT
+
+Losing positions recorded: A's "no seed lost" bar and O2 gated on O1; B's separate force-in step, separate drop cell
+and settling a segment size now; O2 first (argued by both, held by neither). Nothing below runs before its seeds are
+board-claimed.
+
+1. **Cause test inside the contest**, paired by seed, no separate step. Two cells join the contest: **CEIL**
+   (witnesses + seven random units, nine in all, no selection) and **FORCED** (the incumbent's top 9 with both
+   witnesses forced in, replacing its lowest-ranked picks; the displaced picks are recorded). Rule, written first:
+   **cause confirmed** if FORCED beats the incumbent on the exact one-sided paired test at 0.05 within the decoy
+   source; else **cause unconfirmed** and O1 is read on solved rate alone, without the witness-retention explanation.
+2. **Contest**: fresh board-claimed dev seeds (10446-10493 are exposed), 16 a cell. Cells: witnesses alone (P0),
+   incumbent top 9 (INC), O1, CEIL, FORCED; random decoys at D = 26, 52, 104; stack off; re-read after G2's repair.
+   A loop-produced block runs only on a build with the reseeding fix, or is reported apart. Silent and duplicate drops
+   are counted per seed. O1's residual evaluations are counted in the budget; its stop margin and m are pinned
+   pre-data; witness retention is recorded as the mechanism read.
+3. **Bars**: O1 solves >= 14 of 16 at every D, AND O1 beats INC on the exact one-sided paired test at 0.05, pooled
+   within a decoy source; seeds lost against INC are reported beside it. The pairwise look-ahead fallback is used
+   only if O1 fails and witnesses were dropped.
+4. **Blocking before the build**: (i) a second problem with no hand-built witnesses, read on solved rate (else the
+   rule is fitted to c1d, which G3 also uses); (ii) the residual must be the learner's own, or least squares and the
+   learner's residual must be shown to agree on the contest's cells (the learner reaches only a sign-bounded cone, so
+   least squares can over-credit; also the local-rules policy question). Answers proposed in section 8.
+5. **Named as unexplained**: 6 of 8 at eight random decoys (dilution sweep) vs 16 of 16 when both witnesses were
+   among the nine kept (section 2). 13 of those 16 came from the loop block, where most kept units were silent, so
+   the 16/16 mostly measures "witnesses beside silent units", not "beside seven active random units". CEIL measures
+   the active case directly.
+6. **Adoption**: O1 is a challenger outside G3. If it wins, a dated pre-data amendment replaces the pick in G3's
+   targeted_source and removes the old one. G3's confirmatory grown-arm seeds wait for the contest (G3 thread told).
+7. **O1 cannot make T2 readable.** T2's roughly 100 decoys arrive through the wiring world (W1 afferent draws), not
+   through the loop's pick, so no selection rule removes them. O2 or a fan-in limit is needed whatever O1's result.
+   O2's design note, reader amendment text and pre-written measurement are drafted now in parallel
+   (docs/handoff/g4-o2-credit-gate-DRAFT-1205.md) and measured after G2's repair.
+8. **Segments**: growth is never capped (Luan's "no lifetime cap"); a full segment opens a new one. No number now.
+   Procedure for the taught readout only: segment size = at least the largest D at which witnesses plus D unselected
+   random units solve 14 of 16 (grid adds D = 9 and 18 to 0, 8, 26, 52, 104), read after G2's repair. It binds
+   nothing on the percept path until the percept path's dilution is measured and labels read segments selectively.
+
+## 8. Proposed answers to the two blocking items, and the contest's pre-data rule (DRAFT, for A+B)
+
+### 8.1 (i) Second problem: i.S0C1 with random units only
+
+- **Problem**: `i.S0C1` (label p XOR q on the i-family words). Reasons: the bare learner does not solve it (C16 NONE
+  cell 0/8 at seeds 9900-9907), the port can carry a solution (C16 PASS), and one random decoy PAIR already solved it
+  in C16 (row in evidence/g3-c16/), so random units sometimes contain a solution without anyone building it.
+  Disclosed: S0C1 is G3's secondary problem too, but here no witness is planted; the units are only random expressible
+  units (the r6 rule), so nothing is hand-built.
+- **Cells** (paired by seed): N0 (no units), INC (incumbent top 9 of D random units), O1 (O1 on the same D), ALL (all D
+  unselected). No CEIL or FORCED (no witnesses to force). D = 26, 52, 104.
+- **Reading**: solved rate per cell with Wilson intervals, and the same exact one-sided paired test, O1 vs INC, pooled
+  over D. A D where ALL and INC and O1 all solve <= 2 of 16 reads NOT INFORMATIVE at that D (random units held no
+  solution). **O1 is not adopted** if it passes on c1d but loses to INC on S0C1 pooled (more seeds lost than won):
+  that reads "fitted to c1d".
+
+### 8.2 (ii) The residual is the learner's own (recommended), least squares only as a disclosed diagnostic
+
+- **Rule**: O1's residual after picking units S is read from a DEEP COPY of the learner with S installed through the
+  real `_install`, taught on the problem's own teach stream for at most E_res = 40 epochs (stable-10 early end, as
+  ArmLearner), then read on the validation presentations through the real reader: residual = target - the copy's
+  read. The live learner and its stream position are untouched (the copy draws its own `teach_epochs(seed, E_res)`
+  stream; checkpoint bytes of the live learner equal before and after, a red). The next candidate is the one with
+  the largest Eq. 6 contribution against THAT residual.
+- **Why this one**: it is the learner's own reach (the sign-bounded cone and frozen-weight span PR 43's bound table
+  writes down, whatever the rule reaches in practice), so no over-credit; and every weight change stays the brain's
+  own local rule, with selection only reading outcomes (answers the local-rules question). Least squares would add a
+  non-local optimiser to the admission path.
+- **Cost, counted in the budget**: at most m teach runs of <= E_res epochs on the copy per selection, each epoch N
+  taught items (N is tens). Per problem segment and per sleep; independent of brain size. Reported per seed as
+  `o1_teach_presentations`.
+- **Least-squares diagnostic** (reported, never decides): the same greedy pick with an unconstrained LS residual is
+  logged beside, with the count of seeds where the two picks differ.
+
+### 8.3 Pinned values (pre-data)
+
+- m = 9 (G3's batch). Stop margin: stop early when no remaining candidate has a strictly positive Eq. 6 contribution
+  against the current residual (margin 0.0). Ties to the lower unit_id. Redundancy rejection: a candidate silent on
+  every validation presentation, or whose validation PSP vector equals (to 1e-9) an already-kept unit's, is dropped
+  before scoring; drops counted per seed.
+- c1d: P0, INC, O1, CEIL, FORCED; i.S0C1: N0, INC, O1, ALL; one attempt of E = 400; canonical incumbent, stack off.
+- **Seeds asked (none run yet)**: 10704-10799 (inside G4's 10600-10999 unallocated range, after the planted-stage
+  reserve 10600-10703). c1d: D = 26 10704-10719, D = 52 10720-10735, D = 104 10736-10751. i.S0C1: D = 26 10752-10767,
+  D = 52 10768-10783, D = 104 10784-10799. The segment-size grid (item 7.8) and the after-repair re-read get their
+  own claim later.
+- Exact test: one-sided binomial sign test on the discordant pairs (McNemar exact), alpha 0.05, pooled over the
+  three D within a decoy source (48 pairs).
