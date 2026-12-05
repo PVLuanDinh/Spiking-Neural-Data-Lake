@@ -2,6 +2,7 @@
 seed 7 only: no dev seed of the claimed block is read here."""
 
 import json
+import sys
 
 import pytest
 
@@ -1050,7 +1051,14 @@ def test_with_every_post_part_off_net_equals_asked_on_free_lines():
     li, code, d, pinned = seen["args"]
     r = sw.replay_deposit(seen["fork"], li, code, d, pinned, off=("homeo", "intr", "ei", "cons"))
     free = [k for k in range(len(r["net"])) if k not in pinned]
-    assert all(abs(r["net"][k] - r["asked"][k]) <= 1e-15 for k in free)  # float rounding of w+d-w
+    eps, w = (
+        sys.float_info.epsilon,
+        seen["fork"].neurons[li].w,
+    )  # relative: w + d - w rounds at |w|, |d|
+    assert all(
+        abs(r["net"][k] - r["asked"][k]) <= 8 * eps * max(abs(w[k]), abs(r["asked"][k]))
+        for k in free
+    )
 
 
 def test_intrinsic_plasticity_moves_no_weight_and_every_variant_keeps_put_back_lines():
