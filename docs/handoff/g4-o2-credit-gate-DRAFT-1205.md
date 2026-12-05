@@ -84,3 +84,84 @@ SEPARABLE on the earned set alone.
 - After O2 wins (if it does): a dated pre-data amendment replaces the deposit's eligibility rule in
   posed_problem.chat_grown_deposit, lands PR 43's amendment above in the same change, and the old all-True install
   is removed (P2, P3). T2's reads become runnable only after that, and still need the grown-reads-grown port.
+
+## 5. r2 (2026-12-05, after A+B's first positions, relayed 10:34Z): what changes
+
+Both reviewers found the same flaw independently: r1's gate is a per-unit test, the flaw the selection note found in
+the incumbent pick. A unit useful only in combination never earns, and an unearned unit adds no drive, so it can never
+show its use. r2 replaces the trace and adds the bars and bookkeeping asked for. Where r2 and sections 2-4 differ, r2
+wins.
+
+### 5.1 The trace reads the label's ERROR, centred (replaces section 2's trace)
+
+- Per (u, k): s = spike_u x (e_k - ebar_k), where e_k = 1[k is the target] - 1[k was chosen] is the per-label error
+  the deposit's reward already signals, and ebar_k is a running mean of e_k over the segment's taught trials (one float
+  per label, not per unit). r_u,k <- (1 - 1/T) r_u,k + (1/T) s.
+- **Contrastive** (B): a decoy spiking on every item has E[s] = E[e_k - ebar_k] = 0 on every label, so it does not
+  earn; r1's trace had no negative term for spiking when k is not the target.
+- **Combinations** (A, B): the trace follows the residual, not the label. Once one unit of a useful set has earned and
+  its drive is in the read, the remaining error is correlated with its partners, so they earn next: cascade-
+  correlation's order, done online with local quantities. Argument that someone always starts: for a balanced binary
+  label, a linear read w.x that separates must covary with the label, so at least one unit of any separating set has
+  nonzero covariance with the label at the start, when the error is the label itself. Not a proof that every member
+  then earns; the exposing case below tests it.
+- **Known exposing case (a red and a bar):** XOR built from three planted units {p-unit, q-unit, AND-unit}, separable
+  as p + q - 2 AND. The p- and q-units alone have ZERO covariance with the label (P(label | p) = 0.5); only the AND-unit
+  does. r1's trace never earns p or q (O2 r1 would fail this case); r2 must earn AND first and then p and q. Built on
+  the C16 port as a fixture (no seed until claimed); if r2 fails it, the limit is stated as known and O2 is not
+  measured further.
+- Locality stated: s uses u's own spike, the trial's per-label reward sign the deposit already has, and one running
+  mean per label. No validation set, no optimiser.
+
+### 5.2 Chance earning from a stated rule (A), not a c1d pilot
+
+theta and n_min are fixed by a null computation written now: simulate a unit whose spikes are independent of the
+labels (spike probability 0.5, and separately 0.9) under the problem's own label frequencies and the incumbent's
+chosen-label frequencies at the start (e_k distribution), and set theta so that P(the unit earns label k within its
+first T x 4 spikes) <= 0.01 per (unit, label), with n_min = T. T is pinned at 64 trials (a segment sees 8 taught items
+an epoch, so 8 epochs). The script and its output are committed with the amendment before any measurement; no
+problem data enters it beyond label frequencies.
+
+### 5.3 S0C1 is a BAR (B), not a reported rate
+
+O2 passes only if, on i.S0C1 with random units (no witnesses), it loses no more seeds than it wins against INC-DEP,
+pooled over D, AND the exact one-sided paired test for INC-DEP over O2 is not significant at 0.05. A D where both arms
+solve <= 2 of 16 reads NOT INFORMATIVE; if every D does, the bar is unmet (as in the selection note, 8.4 item 2). The
+exposing case of 5.1 is a second bar (all three planted units earn on >= 14 of 16 fixtures).
+
+### 5.4 The capacity certificate counts only EARNED units (B)
+
+Unearned units are left out of `current_keys` (branches 1 and 2) and out of PR 43's augmented features; otherwise the
+certificate can read CAPACITY satisfied by units the readout cannot use, and growth stops on a problem that still
+needs units. When a bit is earned the unit enters the certificate's code at the next diagnosis. New red R-CAP: a
+problem whose only separating units are unearned reads CAPACITY (growth licensed), not SEPARABLE.
+
+### 5.5 Earning = entering the active network (A, B)
+
+- An earned bit is the moment a unit enters the active network for that label, so it gets a ledger row, journaled
+  before the mask flips. Earning is EVALUATED during wake but COMMITTED only at the next sleep review, inside the
+  sleep transaction (the one-grower's admission point, "grown = entered the active network"); until committed the unit
+  gets no deposit and no drive.
+- The trace, ebar and the earned mask are learned state: saved and restored under the same rules as the grower ledger
+  (journal first, restore fails closed on a missing or broken blob, no unit returns after retirement).
+- PR 43 dispositions carry the earned mask's digest (sha256 of the mask rows) next to the separator record, since
+  "expressible under the rule's constraints as they stand at the diagnosis" changes over time (B).
+
+### 5.6 Why a plain fan-in limit was not drafted on its own (A)
+
+A plain limit says a label reads at most S units, with no relevance rule to get wrong. It still has to say WHICH S
+units. Taking them by arrival order makes every later unit of the segment unreadable, which is idle growth (P3) unless
+a full segment opens a new one (the decided item 8). But then the label must read several segments. Reading all of
+them gives the same total fan-in as no limit, so the dilution comes back. Reading some of them needs a rule to pick
+them, which is a relevance rule again. So the limit is the decided segment size (item 8, measured after G2's repair),
+and it is a floor that works beside a gate, not a replacement for one. If the segment size measured after G2's repair
+comes out at 8 or more, a limit alone may carry the taught readout at today's batch sizes (m = 9). The draft states
+that as the comparator: O2's measurement adds an arm **SEG**: no gate, units split into segments of the item 8 size,
+and the label reads only the segment the current problem's units were admitted into. That reports what the limit
+alone buys.
+
+### 5.7 Measurement deltas (section 4 otherwise stands)
+
+Arms INC-DEP, O2 (r2 trace), SEG. Bars: c1d as in section 4; S0C1 per 5.3; exposing case per 5.1; retention as in
+section 4 (any failure is harm). Earned-bit counts per seed, and the order in which bits were earned, are recorded as
+the mechanism read.

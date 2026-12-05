@@ -262,3 +262,21 @@ board-claimed.
   own claim later.
 - Exact test: one-sided binomial sign test on the discordant pairs (McNemar exact), alpha 0.05, pooled over the
   three D within a decoy source (48 pairs).
+
+### 8.4 Section 8 CONFIRMED by A and B (relayed 10:34Z), with conditions written in before any run
+
+1. **Bars read on fresh presentations.** O1 selects on the validation presentations, so every bar (O1 >= 14/16, the
+   paired tests, FORCED vs INC) is read on G3's ONE future read (fresh presentations); the validation read is
+   reported beside it, never used for a bar.
+2. **Second-problem requirement.** If i.S0C1 reads NOT INFORMATIVE at every D, the requirement is unmet and O1 is NOT
+   adopted on c1d alone. Pre-named next step: the loop-produced block on the build with the reseeding fix (B);
+   failing that, another problem named by a dated line (A).
+3. **Lake-bytes red** beside the learner-bytes red: the lake is byte-identical after a selection. The copy O1 teaches
+   is the reader's detached copy with its sinks removed (no journal, no lake, no ledger reachable from it).
+4. **Stable-run report per pick**: whether the copy reached its stable-10 end within E_res = 40 epochs (witnesses
+   alone took 17-56 in C16, so 40 will often be short); a pick made on a copy that did not stabilise is counted.
+5. **Cost accounting.** If O1 is later adopted into G3, its copy-teaching enters G3's matched-epoch accounting. O1's
+   extra teaching (up to 9 runs of <= 40 epochs) is reported beside every O1 result.
+6. **FORCED's reading rule** is in section 7 item 1 (cause confirmed iff FORCED beats INC on the exact one-sided
+   paired test at 0.05 within the decoy source; else cause unconfirmed and O1 read on solved rate alone). Displaced
+   picks recorded per seed.
