@@ -117,6 +117,10 @@ INSTRUMENT_LIMIT = (
     "AMD-5 (P8): the label arms' rank-coded reader gets binary pool features (T_in 1), so its rank code is "
     "mostly index-broken ties; results are read as this instrument's, not the reservoir's capacity"
 )
+DEV_PAUSE = (
+    "AMD-5 (2026-12-05, both reviewers): dev runs that spend 11510-11525 are paused while the reader is "
+    "redesigned (16 seeds, each exposed on first use); a paused block resumes unchanged"
+)
 READOUT_HOLD = (
     "AMD-5 (2026-12-05): the D1 confirmatory block is not spent until the readout-encoding row "
     "('Redesign how posed problems read the reservoir') decides"
@@ -218,6 +222,8 @@ def admit(cohort, reserve, lead_go=False, binding=None):
         raise CampaignRefused(
             "a dev run is cohort 11510-11517 with its reserve drawn in order (AMD-4)"
         )
+    if dev and DEV_PAUSE is not None:
+        raise CampaignRefused(DEV_PAUSE)
     if dev and DEV_BOARD_CLAIM is None:
         raise CampaignRefused("11510-11525 are not claimed on the board yet (AMD-4): no dev run")
     if not dev and READOUT_HOLD is not None:

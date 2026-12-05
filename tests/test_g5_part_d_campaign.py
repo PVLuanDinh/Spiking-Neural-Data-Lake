@@ -419,7 +419,16 @@ def _bound(monkeypatch):
     ident = cp.source_identity()
     binding = {"sources": {f: ident[f]["lf"] for f in cp.BOUND_SOURCES}}
     monkeypatch.setattr(cp, "SOURCE_BINDING", binding)
+    monkeypatch.setattr(cp, "DEV_PAUSE", None)  # the dev path a lifted AMD-5 pause reopens
     return binding
+
+
+def test_amd5_pauses_every_dev_run_that_spends_a_dev_seed(monkeypatch):
+    binding = _bound(monkeypatch)
+    monkeypatch.setattr(cp, "DEV_PAUSE", "AMD-5 planted pause")
+    with pytest.raises(cp.CampaignRefused, match="AMD-5"):
+        cp.admit(cp.D1_DEV, cp.D1_DEV_RESERVE, True, binding=binding)
+    assert cp.admit(cp.FIXTURE_COHORT, cp.FIXTURE_RESERVE) == "fixture"  # fixture seeds still run
 
 
 def test_a_dev_block_is_refused_until_the_board_claim_is_recorded(monkeypatch):

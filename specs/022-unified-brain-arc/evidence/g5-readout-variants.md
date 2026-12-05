@@ -2612,3 +2612,52 @@ exposed, 11410-11425 is D1, 11430-11455 is D2, 11456-11463 and 11472-11479 are s
   11510-11525.
 - **What it does not change.** D1 confirmatory 11410-11417 and reserve 11418-11425 stay held. 11400-11407 stays exposed
   and on the spent ledger. No seed is run by this amendment. Draft PR 25: UNCERTIFIED, NOT TO MERGE.
+
+## DATED PRE-DATA AMENDMENT 2026-12-05 (AMD-5): the label arms' reader limit, the D1 confirmatory hold and the dev pause
+
+Appended 2026-12-05 by the G5 build session, as an append-only addition. Every byte above this heading is
+unchanged (zero-removed-lines: the previous file is an exact byte prefix of this one). It adds an instrument-limit
+line to every D1 record, holds the D1 confirmatory block and pauses dev runs; it changes no reader, arm or threshold.
+- **Authority.** This amendment stands on both reviewers' confirmation: cloud reviewers A and B both CONFIRMED it
+  (pre-data, reviewer-level) at 5982fc53 on branch `claude/project-thread-2qdymg`, with the text fixes folded here.
+  It is appended under Luan's standing approval of 2026-12-05 08:47Z for amendments that have been through both
+  reviewers. The draft and its review record are in g5-d1-amendments-DRAFT-1205.md in this directory.
+- **The finding it rests on.** Reviewers C and D, PR 33 branch `claude/project-thread-mk8trc`,
+  `docs/handoff/phase-b/widening/RESULT-1205.md` at cd4a1ec5: the rank-coded learner that reads the reservoir gets
+  binary features (one tick of `pool.percept`), so its rank code is almost all ties broken by index; 12-13 lines carry
+  95% of the drive after teaching at 256, 1,024 and 2,048 inputs alike.
+
+### AMD-5.1 Which D1 arms read through it (checked on this branch, from the code)
+
+- Every label-neuron arm (`g5_part_d_cells.LABEL_ARMS`: RSTDP_D, RSTDP_NOTUNE, RSTDP_BRAIN, RSTDP_BRAIN_PRODNEUTER,
+  RSTDP_BYPASS, RSTDP_BRAIN_SHUF, RSTDP_D_SHUF, RSTDP_BRAIN_LABELSHUF, RSTDP_D@reset / @neuter_carry / @neuter_reset,
+  EXPANSION_H, EXPANSION_H_TEXTS) builds `SpikingInteractionLearner(labels, n_in, seed=seed)` through `_learner`
+  (`g5_part_d_cells.py:273-276`), with defaults: n_in = the path width (PD_H = 256 on pool paths), t_post = n_in = 256.0
+  (`interaction_learning.py:399`), tau 8.0, lr 0.06, w0 0.3, input `rank_code(x)` (ties broken by index). The posed
+  reader (`readout/posed_problem.py:103`) is the same learner. The adaptor arms (DELTA, PC, SOM and their controls) are
+  not.
+- **The limit is not equal across arms.** Pool arms feed the reader exact 0/1 values (`pool_features` at TUNED T_in =
+  1; measured on fixture seed 261003, carry / reset / neuter_reset, 12 texts: values exactly {0.0, 1.0}, 29-62 of 256
+  active). EXPANSION_H feeds graded values (378 distinct on 3 texts) with about half at zero, so it carries the same tie
+  block in a smaller form. Contrasts inside D1 between those arms (pool arms against EXPANSION_H, and so the
+  stateless-S1 certificate and the H64 expansion certificate read beside them) are tilted by the reader, not only the
+  absolute numbers.
+- **The positive control does not clear it.** PD-P1 (`g5_readout_cells.pd_p1_arm`, :663) reads planted classes through
+  the same learner on the same binary pool features. A positive control passing through this reader does not show the
+  reader is adequate.
+
+### AMD-5.2 What changes (mechanical, instruments/g5_part_d_campaign.py)
+
+- **Limit line.** `INSTRUMENT_LIMIT` is written into every D1 record's provenance (P8): results are read as this
+  instrument's, not as the reservoir's capacity, citing the finding above. The frozen reader is unchanged.
+- **Confirmatory hold.** `READOUT_HOLD` makes `admit` refuse every non-dev block (D1 confirmatory 11410-11417 and its
+  reserve 11418-11425) even with the lead's go and a matching source binding. Lifting it needs a dated amendment that
+  names the readout-encoding row's decision (cloud thread "Redesign how posed problems read the reservoir") and says
+  what is re-done: any D1 pilot, dev or sizing number taken through the old reader is void for a new reader and is
+  re-taken through it.
+- **Dev pause.** `DEV_PAUSE` makes `admit` refuse dev runs that spend 11510-11525 (16 seeds, each EXPOSED on first use;
+  a read through a reader about to be redesigned would have to be taken again). Work that spends no dev seed continues:
+  fixture-seed checks, timing, plumbing, and the adaptor arms' own development. The pause is reversible; a paused dev
+  block resumes unchanged.
+- **What it does not change.** No seed is run or spent by this amendment; the seed ledgers of section 4, D.5 and
+  AMD-4 are unchanged. Draft PR 25: UNCERTIFIED, NOT TO MERGE.
