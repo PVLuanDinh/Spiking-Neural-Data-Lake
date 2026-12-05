@@ -518,7 +518,9 @@ the reservoir through a per-episode copy, never the live pool, and keep-or-reset
 
 Every posed-problem read in every arm reads a per-episode copy of `Brain.reservoir` (F32's fork), never the live pool.
 F32's registered carried-vs-reset probe read RESET at 92af39d4 (6 seeds 9100-9105 x 5 Part D cells, RSTDP_D held-out
-accuracy, mean(carried - reset) = -0.116, 2 SE 0.064). That commit is unmerged and its review is F32's; G9 takes F32's
+accuracy, mean(carried - reset) = -0.116, 2 SE 0.064). F32's addendum-1 rerun on dev seeds 9060-9070 (n 11) read mean(carried - reset) = -0.1205, SE 0.0210
+(PR 30, dc3d7394). The retirement A/B of the posed-door pools is described as "no regression shown" (underpowered
+against 0.05), never as equivalence. That commit is unmerged and its review is F32's; G9 takes F32's
 LANDED rule by reference and re-cites its commit at freeze. If F32 lands a different rule, this paragraph follows it.
 The pools that posed doors build for themselves (`readout/posed_problem.py::OwnedPartDReader` and any other door that
 constructs a reservoir) retire under F32's own build and gate (engine list item 4); G9's freeze waits on that
@@ -677,8 +679,10 @@ is Luan's own ruling. Fixed before the pilot and never revised from it. These fi
   non-inferiority and the damage check. Section 4.4's simulation sets the cap from the pilot SD; if it exceeds 69 seeds,
   delta stays 0.05 and the seed cost goes to Luan. Drift metrics take their own per-metric values, registered
   separately before the pilot. Losing position, recorded: 0.10 for superiority legs with 0.05 equivalence margins (its
-  best case: a part buying under a tenth of the chance-to-bar span is not worth carrying to millions of units; against
-  it: 0.05 is about one SD of probe noise, and 0.10 vs 0.05 is the fourfold seed-cost axis, not a noise argument).
+  best case: a part buying under a tenth of the chance-to-bar span is not worth carrying to millions of units, and 0.05
+  is about one SD of probe noise; against it: 0.10 vs 0.05 is the fourfold seed-cost axis, and the decided 0.05 is
+  fixed before the pilot with its cost reported to Luan if the cap passes 69). Corrected 2026-12-05 (reviewer nit):
+  the probe-noise point was the argument FOR 0.10, and an earlier wording listed it against.
 - **pi0 = 0.5, pi1 = 0.8.** A seed is SOLVED when every registered problem except the built-unsolvable one meets its
   predicate on the TEST split within B. The cap may exceed 18.
 - **B per problem** = the larger of (a) three fresh pause budgets (k_max = 3), converted ONCE and statically to ticks and
