@@ -1,6 +1,6 @@
 # D-1 pre-registration: new teaching for the standing percept problem (dated 2026-12-05)
 
-STATUS: PRE-DATA, r4 (reviewer folds in sections 9 to 11). Written before any T5 code exists and before any budget row for the percept problem is
+STATUS: PRE-DATA, r4 CONFIRMED by reviewers A and B at 3a3d547d (low points folded in r4.1, section 12). Written before any T5 code exists and before any budget row for the percept problem is
 written in any home, throwaway or live. Nothing here has been run; no data has been read for it. For a
 confirming read by cloud reviewers A and B before T5 runs (design T5 row: "D-1 pre-registered").
 Branch claude/project-thread-sc86l2 (draft PR 23, UNCERTIFIED, not to merge). No certification record.
@@ -173,12 +173,15 @@ A. **After a restart, a fixed spacing of 60, not the grid (r4, reviewer B).** r2
    WITHDRAWN.
    **The rule, until step 11 lands.** A process is in RESTART MODE when r21 3.3 Rule B's unreadable-origin
    event fires (a hydrated buffer, or an earlier process's opening row in the ledger) or when the ledger
-   holds any percept row at all. In restart mode the D-1 opening rule ignores the grid and any carried
+   holds any percept row at all. The test is read ONCE, at construction (the ledger fold), so the mode
+   cannot flip mid-process: a first process that opens its own first episode stays on the grid. Once a home
+   has grown, every later process on it uses restart mode until step 11; T5's runs on fresh throwaway homes
+   use the grid, so T5's results describe grid-mode growth (disclosed). In restart mode the D-1 opening rule ignores the grid and any carried
    count: it reads R = transitions buffered since the restart (counted from 0 at construction), and opens
    at most one event per 60 transitions buffered since the restart or since the last event, the first at
    R >= 60, only while the problem reads unsolved, and still at most one event per refit (section 7 item 1).
-   60 is the grid's largest gap (refit_holdout = min(60, n // 3)),
-   derived, not tuned. Since every gap of the uninterrupted grid is at most 60, each window of 60
+   60 is the grid's largest gap (refit_holdout = min(60, n // 3)), derived, not tuned; in code the spacing
+   is refit_holdout's cap itself (one constant read by both), so the two cannot differ. Since every gap of the uninterrupted grid is at most 60, each window of 60
    consecutive transitions contains at least one true boundary, and the windows are disjoint across events
    and across restarts, so a restarted process never crosses more boundaries than an uninterrupted one on
    the same stream; it may cross fewer (under-growth, disclosed: on a buffer under 180 the true gaps are
@@ -249,3 +252,9 @@ quoted in section 1; a dated note in the G3 file pointing here is owed with the 
   and opening-row counts REPORT-ONLY (D1-R10 checks the label and that nothing reads them), reds D1-R9
   (crossings, or openings on matched solved readings), D1-R9b (B's case), D1-R9c (under 60 opens nothing),
   and the cost disclosure. Reviewer A's condition A and the r3 hard-kill residual are both covered.
+
+## 12. r4.1 (both reviewers CONFIRM r4 at 3a3d547d; low points folded, no rule change)
+
+- A: once a home has grown, restart mode holds on it until step 11; T5's fresh-home runs describe grid mode.
+- B1: the restart-mode test is read once, at construction.
+- B2: the spacing of 60 is refit_holdout's cap constant in code, not a second literal.
