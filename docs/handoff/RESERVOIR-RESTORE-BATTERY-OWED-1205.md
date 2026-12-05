@@ -11,4 +11,4 @@ Owner rule 2026-12-05: no battery runs until one final full battery. UNCERTIFIED
 | reservoir record v4 definition (members, watermark replay, reds) | 4ff56aeb | full pytest (test_reservoir_record_v4, test_reservoir_joined_restore, test_recurrent_pool, every file pinning brain.py constants); run_selfchecks; citation_guard + doc_command_guard; ruff |
 | v4 fold (row kinds, ring check, P refusal, size check, in_flight format) | 9f224e2a | as the v4 line; plus test_reservoir_default_tick (restore path changed) |
 | OWED with the v4 writer: KernelTick faulted latch surfaced in brain.py (state field, refused-save count, recovery) | not built | lands with the v4 writer when PR 33 meets this branch |
-| in_flight normalisation (D, 10:46Z) | (this commit) | test_reservoir_record_v4; OWED at the meet: a red with a real Phase B ring pool (empty and non-empty) |
+| in_flight normalisation (D, 10:46Z) | 0305874f | test_reservoir_record_v4; OWED at the meet: a red with a real Phase B ring pool (empty and non-empty) |
