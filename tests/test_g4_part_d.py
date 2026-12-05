@@ -147,7 +147,7 @@ def test_registered_seeds_need_the_written_go():
 def test_distance_shuffle_keeps_in_degree_and_pathway_cells_and_ignores_distance():
     units = [unit(i, 10.0 * i, 0.0, "Layer 4" if i % 2 else "Layer 5", 1) for i in range(40)]
     by_id = {u["unit_id"]: u for u in units}
-    aff = {0: [1, 2, 3], 5: [4, 6]}
+    aff = {10: [1, 2, 3], 15: [4, 6]}
     out = d.distance_shuffle(aff, units, DEV[0])
     for post, pres in aff.items():
         cells = sorted(wiring_prior.pathway_cell(by_id[p], by_id[post]) for p in pres)
@@ -159,11 +159,37 @@ def test_distance_shuffle_keeps_in_degree_and_pathway_cells_and_ignores_distance
 
 
 def test_distance_shuffle_refuses_a_cell_without_enough_candidates():
-    units = [unit(0, 0.0, 0.0), unit(1, 0.0, 0.0, "Layer 6"), unit(2, 0.0, 0.0)]
+    units = [unit(1, 0.0, 0.0, "Layer 6"), unit(2, 0.0, 0.0), unit(0, 0.0, 0.0)]
     other_cell = unit(3, 0.0, 0.0, "Layer 6", cell=(1, 0))
     with pytest.raises(d.Infeasible):  # two L6 afferents needed, one L6 unit in the cell
-        d.distance_shuffle({0: [1, 3]}, units + [other_cell], DEV[0])
+        d.distance_shuffle({0: [1, 3]}, [other_cell] + units, DEV[0])
     assert d.distance_shuffle({0: [2]}, units, DEV[0]) == {0: [2]}
+
+
+def test_distance_shuffle_never_wires_a_unit_born_after_the_post_unit():
+    early, post, late = unit(0, 0.0, 0.0), unit(1, 0.0, 0.0), unit(2, 0.0, 0.0)
+    assert d.distance_shuffle({1: [0]}, [early, post, late], DEV[0]) == {1: [0]}
+    with pytest.raises(
+        d.Infeasible
+    ):  # the only same-cell candidate other than `early` is born later
+        d.distance_shuffle({1: [0, 2]}, [early, post, late], DEV[0])
+
+
+def test_conn_prob_even_indices_are_the_excitatory_populations():
+    for layer in ("Layer 2", "Layer 3", "Layer 4", "Layer 5", "Layer 6"):
+        assert wiring_prior.population(layer, 1) % 2 == 0
+        assert wiring_prior.population(layer, -1) % 2 == 1
+
+
+def test_twin_reads_the_pathway_cells_own_kernel():
+    pooled = dict(record(), keep="pooled", pathway_widths={})
+    new, pre = unit("n", 0.0, 0.0, "Layer 4", 1), unit("a", 100.0, 0.0, "Layer 4", 1)
+    cell = wiring_prior.pathway_cell(pre, new)
+    pooled["pathway_widths"] = {cell: [160.0, 160.0]}
+    wide, glob = d.twin_weights(new, [pre], pooled)[0], d.twin_weights(new, [pre], record())[0]
+    assert math.isclose(
+        wide / glob, math.exp(-(100.0**2) / (2 * 160.0**2) + 100.0**2 / (2 * 30.0**2))
+    )
 
 
 def test_twin_removes_layer_and_target_sign_and_keeps_distance_and_source_sign():
@@ -183,6 +209,14 @@ def test_twin_removes_layer_and_target_sign_and_keeps_distance_and_source_sign()
 
 def _row(seed, cell, state, future=False):
     return {"seed": seed, "cell": cell, "state": state, "future_solved": future}
+
+
+def test_pc_r_cells_have_no_decoys_only_comparator():
+    assert d.PC_R_CELLS == (
+        "WITNESS+D",
+        "MASKED+D",
+        "INCAPABLE+D",
+    )  # MASKED+D is the decoys-only red
 
 
 def test_pc_r_verdict_rules():

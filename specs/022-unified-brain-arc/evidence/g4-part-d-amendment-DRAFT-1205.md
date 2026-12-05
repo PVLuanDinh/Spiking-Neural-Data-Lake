@@ -271,3 +271,36 @@ inexpressible decoy is SKIPPED until d are kept, reading at most 8 x d draws (re
 only which taught texts a unit fires on, never a label, so the skip is label-free. The same rule fills the W1 world's
 decoys whenever the real learner reads them (the positive control's U). Disclosed: the kept decoys are a selected
 subset of random units (those with a clean first-crossing form), not G2's raw draw.
+
+## r7 (2026-12-05, reviewers A and B on r4 + r5; pre-data, no learner taught) -- PC-R's reds and two pre-checks
+
+**1. The decoys-only cell IS a red.** MASKED+D (witnesses silenced, decoys live) is the decoys-only cell, and it must
+stay unsolved on every seed. r5's "decoys-only reported, never a red" is withdrawn; the separate DECOYS cell is dropped
+(it carried the same information). PC-R's cells: WITNESS+D (must solve), MASKED+D and INCAPABLE+D (must stay unsolved).
+
+**2. Two pre-checks before any seed is spent on PC-R; the rule is written first.**
+ (i) Expressible share on c1d, no learner: measured (r6) on G3's fixture seeds 9900 / 9901, units only, no teaching:
+     86 / 300 and 98 / 300 expressible (29-33 %). With r6's skip rule and 8 x D draws, D = 104 needs >= 13 %: met.
+ (ii) Decoys-only solve rate at D: the MASKED+D cell taught on 8 EXPOSED dev seeds (seeds named on the board before the
+     run; the G4 block's 10516-10523 once G3's ArmLearner accepts G4's block, otherwise a G3-block dev range G3 names);
+     it reads no contrast. **Pinned share: decoys-only may solve on at most 1 of 8.**
+ Rule: if (i) fails, or (ii) solves on 2 or more of 8, the design changes by a dated line BEFORE PC-R. **The change is
+ A's: certified-incapable filler** -- every decoy kept only if C16's lift certificate (the exact certificate C16 reads
+ for its INCAPABLE pair) shows the problem stays inseparable with that filler alone, applied cumulatively as the filler
+ grows; label-free in the sense C16 uses it (it certifies capacity, it reads no outcome of a taught run). Why A's and
+ not a smaller reach (B's): a smaller reach changes the W1 world and k / budget together, which r3 G1's selection rule
+ already owns, and a smaller reach does not stop a random filler from solving; certified filler fixes exactly the red
+ that failed. If certified filler is itself infeasible (too few certifiable decoys in 8 x D draws), the positive control
+ reads REFUSED (insensitive instrument) and Luan is told.
+
+**3. No registered seed while T2 cannot run.** 10410-10417 are not spent until a grown-reads-grown port exists and the
+instrument is re-read against it (the port may change the instrument); PC-R and the U pilot run on fixture / dev seeds
+only.
+
+**4. Fixture seeds 9900-9907 (G3's C16 block) are used read-only for PC-R**, with a board note claiming them for that use.
+
+**5. Generators corrected.** `distance_shuffle` draws only from units that existed at the post unit's admission (red:
+a later-born unit is never wired). `twin_weights` reads the pathway cell's own kernel, as the fitted prior does, so a
+pooled record's per-pathway widths are kept and only the layer target and target sign are flattened; a test pins
+CONN_PROB's even indices as the excitatory populations. Their dormancy expiry moves from 2027-03-31 to **2026-12-31 or
+the Part D readings amendment, whichever is first.**

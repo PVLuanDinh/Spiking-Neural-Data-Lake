@@ -170,9 +170,11 @@ def draw_afferents(new, existing, record, k, rng):
 def distance_shuffle(afferents, units, seed):
     """Part D's degree- and pathway-preserving distance shuffle (3.3): {post id: [pre ids]} -> the same keys,
     each post unit keeping its in-degree and the multiset of pathway cells of its afferents, partners redrawn
-    uniformly (distance ignored) among the units of its map cell with that pathway cell, without replacement.
+    uniformly (distance ignored) among the units of its map cell with that pathway cell that EXISTED at the post
+    unit's admission (`units` is in admission order: planted first, then grown as admitted), without replacement.
     A pathway cell with fewer candidates than it needs is REFUSED (Infeasible)."""
     by_id = {u["unit_id"]: u for u in units}
+    order = {u["unit_id"]: i for i, u in enumerate(units)}
     rng = random.Random(zlib.crc32(b"g4d/distance-shuffle") ^ seed)
     out = {}
     for post_id in sorted(afferents):
@@ -185,7 +187,7 @@ def distance_shuffle(afferents, units, seed):
             pool = [
                 u["unit_id"]
                 for u in units
-                if u["unit_id"] != post_id
+                if order[u["unit_id"]] < order[post_id]
                 and u["position"][:2] == post["position"][:2]
                 and pathway_cell(u, post) == cell
             ]
@@ -198,8 +200,10 @@ def distance_shuffle(afferents, units, seed):
 
 def twin_weights(new, existing, record):
     """Part D's layer x sign twin (3.3): p(existing -> new) with the layer target and the target sign removed,
-    distance and source sign kept -- kernel x c(sign of the source), c(s) the mean of CONN_PROB over every
-    target population and every source population of sign s. Drawn with the same k, so degree is matched."""
+    distance and source sign kept -- the pathway cell's own kernel (as the fitted prior reads it, so a pooled
+    record keeps its per-pathway widths) x c(sign of the source), c(s) the mean of CONN_PROB over every target
+    population and every source population of sign s (CONN_PROB's even indices are excitatory, the table's
+    E/I order; pinned by a test). Drawn with the same k, so degree is matched."""
     rec = _check(record)
     c = {
         s: float(
@@ -214,7 +218,8 @@ def twin_weights(new, existing, record):
     for j, v in enumerate(existing):
         va, vd, vx, vy, _ = v["position"]
         if (ua, ud) == (va, vd):
-            out[j] = c[1 if v["sign"] > 0 else -1] * kernel_shape(rec)(np.hypot(ux - vx, uy - vy))
+            shape = kernel_shape(rec, pathway_cell(v, new))
+            out[j] = c[1 if v["sign"] > 0 else -1] * shape(np.hypot(ux - vx, uy - vy))
     return out
 
 
@@ -266,16 +271,15 @@ def positive_control(record, seeds, *, go=False, inside=0, k=K_AFFERENTS, budget
 
 
 # ---- PC-R (r5): the port control for what a W1 run hands the learner -------------------------------------
-PC_R_CELLS = ("WITNESS+D", "MASKED+D", "INCAPABLE+D", "DECOYS")
-PC_R_REDS = ("MASKED+D", "INCAPABLE+D")  # must stay unsolved; DECOYS is reported only
+PC_R_CELLS = ("WITNESS+D", "MASKED+D", "INCAPABLE+D")
+PC_R_REDS = ("MASKED+D", "INCAPABLE+D")  # must stay unsolved; MASKED+D IS the decoys-only red (r7)
 DECOY_STREAM = 8  # r6: decoy draws read per needed decoy (about 30 % are expressible on c1d)
 PC_R_D = 104  # r5: the median reached-decoy count at k = 4 on the dev diagnostic, rounded up to a multiple of k
 
 
 def pc_r_units(arm, cell, d=PC_R_D):
     """The planted units one PC-R cell installs: C16's WITNESS / MASKED / INCAPABLE pair on problem B (ids 0, 1)
-    plus the first d of G2's decoys at the arm's seed that C16's c16_embed can express (ids 2..d+1); DECOYS = decoys
-    only. r6: about 70 % of random threshold units have no first-crossing form on the taught texts, so the decoy
+    plus the first d of G2's decoys at the arm's seed that C16's c16_embed can express (ids 2..d+1). r6: about 70 % of random threshold units have no first-crossing form on the taught texts, so the decoy
     stream is read in order and an inexpressible decoy is SKIPPED (label-free: expressibility reads which taught
     texts fire, never a label); fewer than d expressible in DECOY_STREAM draws refuses the cell."""
     from snn_data_lake.instruments import delayed_cue as dc
@@ -283,7 +287,7 @@ def pc_r_units(arm, cell, d=PC_R_D):
 
     if cell not in PC_R_CELLS:
         raise ValueError(f"unknown PC-R cell {cell!r}")
-    pair = () if cell == "DECOYS" else gc.c16_units(arm, cell.split("+")[0], PROBLEM)
+    pair = gc.c16_units(arm, cell.split("+")[0], PROBLEM)
     kept = []
     for u in dc.decoy_units(sorted(set(arm.texts)), DECOY_STREAM * d, arm.seed):
         try:
