@@ -68,3 +68,25 @@ What it shows, on dev data only (no verdict):
 5. Instrument gap: the highest-utility twin's removals are recorded as 0, because the removal recorder
    wraps the class method and the twin is an instance patch. It removed the same 8 units as live in the
    standalone reproduction. Not fixed here; no decision reads that number.
+
+## P-LL harder set: the choosing read (added 2026-12-05, amendment F; rule committed first at 38afb90)
+
+Only the highest-utility-first twin was read, standalone, on dev seeds 12001-12008
+(`sleep_pruner_census.ll_twin_sweep`). Correct of 120 per seed. Raw: `g6-dev-calibration-1205/ll_twin_sweep.json`.
+
+| sigma | 12001 | 12002 | 12003 | 12004 | 12005 | 12006 | 12007 | 12008 |
+|---|---|---|---|---|---|---|---|---|
+| 0.06 to 0.25 | 120 | 120 | 120 | 120 | 120 | 120 | 120 | 120 |
+| 0.30 | 119 | 120 | 118 | 119 | 119 | 118 | 120 | 120 |
+| 0.35 | 118 | 119 | 118 | 119 | 120 | 119 | 120 | 119 |
+| 0.40 | 118 | 116 | 117 | 115 | 115 | 111 | 118 | 119 |
+| 0.50 | 96 | 110 | 108 | 110 | 102 | 104 | 107 | 109 |
+
+**Outcome under F's rule: no grid value puts the twin at or under 108 on every seed** (at 0.50 three
+seeds read 110, 110 and 109). P-LL is REFUSED as blind; no further value was tried and the live, OFF and
+random arms were not read on any harder set. `LL_SIGMA = None` in the instrument and `campaign_a` refuses
+P-LL by name.
+
+Note for whoever re-opens it: the twin falls only where noise is large enough to make ANY single-prototype
+classifier err, which is why it tracks the noise and not the prune. Raising the grid further would be a new
+rule after the read, which F forbids here.

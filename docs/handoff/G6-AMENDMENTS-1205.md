@@ -135,3 +135,6 @@ The held-out set is made harder instead. Rule, fixed here before any read:
 - After the value is pinned, the other arms are read at that value on the dev seeds once, as a report
   (it cannot move the value): a live arm that has also fallen to the twin's level leaves R2 blind, and
   P-LL is then REFUSED as blind.
+
+**F, outcome line, 2026-12-05 (after the choosing read; rule at 38afb90):** no grid value met the pinned
+level (see `G6-DEV-CALIBRATION-1205.md`, "P-LL harder set"). P-LL is REFUSED as blind. No value is pinned.

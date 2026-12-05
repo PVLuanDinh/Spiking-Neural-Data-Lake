@@ -66,7 +66,8 @@ def test_sabotage_twins_receive_the_live_arms_exact_schedule():
 
 def test_r0_needs_two_dev_seeds():
     verdicts, _ = spc.campaign_a(SEEDS, DEV[:1], runner=_fake(), controls=_ok)
-    assert all("R0" in v.words for v in verdicts.values())
+    # P-LL is refused earlier, by amendment F (no pinned harder held-out set)
+    assert all("R0" in v.words for pid, v in verdicts.items() if pid != "P-LL")
 
 
 def test_a_dead_floor_control_refuses_p_dp_only():
@@ -104,3 +105,39 @@ def test_the_floor_control_stores_a_counted_decoy_that_is_none_of_the_recalled_p
     assert all(p == decoy and r == 1 for p, r in stored), "every call writes the same seeded decoy"
     assert len(decoy) == 6 and decoy not in brain._patterns
     assert decoy == spc._dp_decoy(brain, 12001) != spc._dp_decoy(brain, 12002)
+
+
+def test_the_harder_held_out_set_keeps_the_benchmarks_shape_and_its_own_stream():
+    from snn_data_lake.sleep import lifelong_consolidation as lc
+
+    held = spc.ll_heldout(12001, 0.25)
+    assert [len(t) for t in held] == [40, 40, 40]
+    assert [sorted({y for _, y in t}) for t in held] == [[0, 1], [2, 3], [4, 5]]
+    assert all(len(x) == lc.D and all(0.0 <= v <= 1.0 for v in x) for t in held for x, _ in t)
+    assert held == spc.ll_heldout(12001, 0.25) != spc.ll_heldout(12002, 0.25)
+    assert held != spc.ll_heldout(12001, 0.30)
+
+
+def test_the_choice_is_the_easiest_value_where_the_twin_is_under_the_pin_on_every_seed():
+    sweep = {
+        0.1: {1: 120, 2: 120},
+        0.2: {1: 100, 2: 109},
+        0.3: {1: 100, 2: 108},
+        0.4: {1: 90, 2: 90},
+    }
+    assert spc.choose_ll_sigma(sweep) == 0.3
+    assert spc.choose_ll_sigma({0.1: {1: 120}, 0.5: {1: 109}}) is None, (
+        "no value: blind, none tried"
+    )
+
+
+def test_the_twin_only_sweep_reads_the_standalone_twin_and_is_repeatable():
+    sweep = spc.ll_twin_sweep([12001], grid=(0.06, 0.50))
+    assert sweep == spc.ll_twin_sweep([12001], grid=(0.06, 0.50))
+    assert sweep[0.06][12001] == 120 and sweep[0.50][12001] < 120
+
+
+def test_p_ll_is_refused_while_no_harder_set_is_pinned():
+    assert spc.LL_SIGMA is None
+    verdicts, _ = spc.campaign_a(SEEDS, DEV, runner=_fake(), controls=_ok)
+    assert verdicts["P-LL"].disposition == "REFUSED"

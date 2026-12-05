@@ -808,6 +808,60 @@ def _ll_top_utility(self):
     self._utility.reindex(keep)
 
 
+# ---- P-LL's harder held-out set (G6-AMENDMENTS-1205.md F; the rule was written before any read) ----
+LL_SIGMA_GRID = (0.06, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50)  # easiest first
+LL_TWIN_PIN = 108  # of 120: the sabotage twin must fall to this or lower on EVERY dev seed
+# The choosing read (dev seeds 12001-12008, 2026-12-05, G6-DEV-CALIBRATION-1205.md "P-LL harder set"):
+# no grid value met the pin (at 0.50 the twin reads 96-110; three seeds stay above 108). By F's rule
+# P-LL is REFUSED as blind and no further value is tried. None = no pinned sigma.
+LL_SIGMA = None
+
+
+def ll_heldout(seed, sigma):
+    """[task: [(x, class)]]: the benchmark's own prototypes and modes, 10 items per mode per class (40
+    per task), drawn with sample noise `sigma` on the instrument's own stream. Training is untouched."""
+    from snn_data_lake.sleep import lifelong_consolidation as lc
+
+    rng = random.Random(f"g6.ll_heldout:{seed}:{sigma}")
+    tasks = []
+    for t in range(lc.T):
+        test = []
+        for g in (t * lc.KPT + k for k in range(lc.KPT)):
+            for mode in range(lc.MODES):
+                p = lc._proto(g, mode)
+                for _ in range(lc.TEST_PER_MODE[mode]):
+                    test.append(
+                        ([lc._clip01(p[i] + rng.gauss(0.0, sigma)) for i in range(lc.D)], g)
+                    )
+        tasks.append(test)
+    return tasks
+
+
+def ll_twin_sweep(seeds, grid=LL_SIGMA_GRID):
+    """F's choosing read: ONLY the highest-utility-first twin, on a standalone consolidator trained as
+    the brain trains it (three tasks in order, the brain's seed). -> {sigma: {seed: correct of 120}}."""
+    from snn_data_lake.sleep import lifelong_consolidation as lc
+
+    out = {sigma: {} for sigma in grid}
+    for seed in seeds:
+        con = lc.LifelongConsolidator(dim=lc.D, budget=lc.BUDGET, seed=seed)
+        con._prune_to_budget = _ll_top_utility.__get__(con)
+        for t, task in enumerate(lc._make_tasks(seed=seed)):
+            con.learn_task(t, task["train"])
+        for sigma in grid:
+            held = ll_heldout(seed, sigma)
+            out[sigma][seed] = sum(1 for test in held for x, y in test if con.classify(x) == y)
+    return out
+
+
+def choose_ll_sigma(sweep, pin=LL_TWIN_PIN):
+    """The easiest sigma at which the twin is at or under the pin on every seed, else None (blind)."""
+    for sigma in sorted(sweep):
+        if sweep[sigma] and all(c <= pin for c in sweep[sigma].values()):
+            return sigma
+    return None
+
+
 def _arm_patches(brain, arm, run, schedule):
     from snn_data_lake.growth.ng_snn import NGSNN
 
@@ -1153,6 +1207,11 @@ def campaign_a(seeds, dev_seeds, *, runner=run_arm, ticks=TICKS, controls=contro
             clean, other = surgical_ok(by_arm["live"], by_arm[NEUTER_OF[pid]], pid)
             if not clean:
                 row["refused"].append(f"C5: neutering {pid} changed {other} on seed {seed}")
+            if pid == "P-LL" and LL_SIGMA is None:
+                row["refused"].append(
+                    "F (2026-12-05): no harder held-out set separates the sabotage twin on the dev "
+                    "seeds; P-LL is blind"
+                )
             if pid == "P-DP" and by_arm["dp_floor"].floor_calls == 0:
                 row["refused"].append(
                     f"C4: dp_floor's decoy attractor.store was never called on seed {seed}: "
