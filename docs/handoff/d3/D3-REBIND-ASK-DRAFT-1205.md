@@ -1,6 +1,6 @@
 # D3 live re-bind ask to Luan: DRAFT (not sent; blocked)
 
-Status: a draft, first written 2026-12-05 when the wake read was INCONCLUSIVE by design; re-cut for the ext-only twin after its wake PASS (A14 17:31Z and 17:35Z lines). It is
+Status: WITHDRAWN 2026-12-05 19:02Z (C+D: constant stays, twin not adopted; A14 19:02Z). Was a draft, first written 2026-12-05 when the wake read was INCONCLUSIVE by design; re-cut for the ext-only twin after its wake PASS (A14 17:31Z and 17:35Z lines). It is
 NOT asked of Luan. It may be asked only when every "Blocked until" line below is checked, and only after a D3 PASS.
 
 ## Blocked until (A14 items 5-6, Q2 decided text)

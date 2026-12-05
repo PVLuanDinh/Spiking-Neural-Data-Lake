@@ -252,4 +252,5 @@ def test_the_null_records_pending_entry_expires_mechanically():
             "specs/022-unified-brain-arc/evidence/d3-per-tick-null-record.md", []
         )
     ]
-    assert [n.retest for n in rec] == [f"PENDING since {since}"]
+    # A14 19:02Z: the record carries both rules (per-tick + ext-only twin), one re-test campaign.
+    assert [n.retest for n in rec] == [f"PENDING since {since}"] * 2

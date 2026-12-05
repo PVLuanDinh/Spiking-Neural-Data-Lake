@@ -130,11 +130,13 @@ _S6_PANEL_CORRECTION = (
 EXEMPT = {
     "d3_per_tick": (
         "scale-retest",
-        "D3 per-tick adaptive threshold, unwired after a powered null (C4 futility, E1 106 seeds); "
-        "awaiting ONE re-test on a pool of >= 2,560 units (P8 amendment item 2; A14 18:18Z/18:31Z). "
+        "D3's two threshold rules, unwired after powered nulls: the per-tick rule (C4 futility, E1) and "
+        "the ext-only twin (advantage vanishes at the brain's input spread; constant 1.0 stays, A14 "
+        "19:01Z). Both await ONE re-test campaign on a pool of >= 2,560 units under one "
+        "pre-registration (P8 amendment item 2; A14 18:18Z/18:31Z/19:02Z). "
         "Imported only by docs/handoff/d3/e1_run.py and its tests. When this row retires (the module "
         "removed on a second null, or adopted after the re-test), fold back with it: `charge_q` on "
-        "KernelLsmPool._set_thr, `_thr_rule_on`, and engine/brain.py's getattr on thr_c_q. "
+        "KernelLsmPool._set_thr, `_thr_rule_on`, and engine/brain.py's getattrs on thr_c_q / thr_ext_c_q. "
         "NULL-RECORD:specs/022-unified-brain-arc/evidence/d3-per-tick-null-record.md "
         "since=f37dd1bf2081191170876d7bf447956bb0616224",
     ),

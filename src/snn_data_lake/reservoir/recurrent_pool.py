@@ -551,16 +551,6 @@ def _lineage_host(frac_bits, p_parts):
     return int(frac_bits), int(p_parts)
 
 
-#: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
-GRADIENT_CLAIM = {
-    "KernelLsmPool._adapt_thr": (
-        "NOT_A_RULE",
-        "D3 twin: sets the pool's firing threshold from this tick's summed |external drive| (an "
-        "instantaneous input-gain normalisation, no state, no error signal); writes no weight.",
-    ),
-}
-
-
 class KernelLsmPool(LsmPool):
     """g1 hosted on KernelTick: LsmPool's network (the same draws, realization seed and index; never
     a second candidate), its recurrent weights compiled once into fixed-point bundles at the
@@ -600,16 +590,10 @@ class KernelLsmPool(LsmPool):
         frac_bits=None,
         p_parts=None,
         threads=1,
-        thr_ext_c_q=None,
         **kwargs,
     ):
         self.frac_bits, self.p_parts = _lineage_host(frac_bits, p_parts)
         self.threads = int(threads)
-        # D3 ext-only twin, draft plumbing off the live path (A14 11:15Z): None is the constant
-        # host, unchanged; an int c_q > 0 sets thr_q = max(1, (sum|ext_q| * c_q) // (live << 16))
-        if thr_ext_c_q is not None and (type(thr_ext_c_q) is not int or thr_ext_c_q < 1):
-            raise ValueError(f"REFUSED: thr_ext_c_q is a positive int (D3 A5), got {thr_ext_c_q!r}")
-        self.thr_ext_c_q = thr_ext_c_q
         self._syn = None  # compiled by the first reset_carriers, from self.pre and self.w
         self._kt = None
         self._s = None
@@ -700,35 +684,14 @@ class KernelLsmPool(LsmPool):
             self._syn = self._compile()
         self._start()
 
-    def _adapt_thr(self, ext_q):
-        """D3 twin: the pool-level threshold from this tick's integer external drive `ext_q` (in
-        quanta): S = sum |ext_q| over live units (units not left; a left unit neither adds drive
-        nor counts in the divisor) as one Python int, so P- and thread-independent; thr_q =
-        max(1, (S * c_q) // (live << 16)). A zero-drive tick (S = 0, a blank percept) keeps the
-        threshold as it stands (reviewer D: one quantum would fire every charged unit at once);
-        on a fresh pool that is the host's constant. REFUSED at thr_q >= 2**24, the float32
-        exact-integer bound. No state of its own: written into the host's `thr` array, which the
-        fingerprint and capture carry."""
-        left = getattr(self, "_left", ())
-        if left:
-            ext_q = np.delete(ext_q, sorted(left))
-        total = int(np.sum(np.abs(ext_q)))
-        if total == 0:
-            return
-        thr_q = max(1, (total * self.thr_ext_c_q) // ((self.n - len(left)) << 16))
-        if thr_q >= 2**24:
-            raise ValueError(f"REFUSED: adaptive threshold {thr_q} quanta past the float32 bound")
-        self._kt.state.arrays["thr"][:] = np.float32(thr_q / 2**self.frac_bits)
-
     def _set_thr(self, ext_q, charge_q):
         """The one point a threshold rule acts on, before each tick: `ext_q` this tick's external
-        drive, `charge_q` the recurrent charge in flight (quanta). The twin's rule reads ext_q only;
-        reservoir/d3_per_tick.py's off-live-path subclass overrides this (P8 null record)."""
-        if self.thr_ext_c_q is not None:
-            self._adapt_thr(ext_q)
+        drive, `charge_q` the recurrent charge in flight (quanta). The live pool has no threshold
+        rule (constant host); reservoir/d3_per_tick.py's off-live-path subclasses override this
+        (D3's two rules, P8 records)."""
 
     def _thr_rule_on(self):
-        return self.thr_ext_c_q is not None
+        return False
 
     def step(self, u):
         u = np.asarray(u, dtype=np.float64)
@@ -935,8 +898,7 @@ class KernelLsmPool(LsmPool):
         """Instance policy dict.
 
         What a replay's binding records of this host: policy_of at its own options and leak."""
-        policy = self.policy_of(self.frac_bits, self.p_parts, self.lam)
-        return policy if self.thr_ext_c_q is None else {**policy, "thr_ext_c_q": self.thr_ext_c_q}
+        return self.policy_of(self.frac_bits, self.p_parts, self.lam)
 
     def __deepcopy__(self, memo):
         """copy.deepcopy fails on a KernelState and on a KernelTick (each holds the numpy module as an

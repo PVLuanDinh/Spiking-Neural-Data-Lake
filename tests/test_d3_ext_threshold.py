@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from snn_data_lake.gates.replay_gate import capture, restore
+from snn_data_lake.reservoir import d3_per_tick as pt
 from snn_data_lake.reservoir import recurrent_pool as rp
 
 C_Q = 99416  # C_Q_EXT, the twin's own constant (k_ext 0.65921, A8 C2)
@@ -17,9 +18,8 @@ CONFIG = {"k": 8, "w": 0.25, "lambda": 0.9, "g": 4, "T_in": 1}
 
 
 def _pool(thr_ext_c_q=C_Q, **kw):
-    return rp.make_pool(
-        "lsm", CONFIG, rp.DEV_SEED, "carried", window=0, thr_ext_c_q=thr_ext_c_q, **kw
-    )
+    base = rp.make_pool("lsm", CONFIG, rp.DEV_SEED, "carried", window=0, **kw)
+    return base if thr_ext_c_q is None else pt.ext_only_pool(base, thr_ext_c_q)
 
 
 def _drives(count, seed=7, scale=1.0):
@@ -70,7 +70,7 @@ def test_a_zero_drive_tick_holds_the_previous_threshold():
 
 def test_the_float_twin_holds_on_a_zero_drive_tick_too():
     base = _pool(thr_ext_c_q=None)
-    twin = rp._ForwardTwin(
+    twin = pt.ExtOnlyForwardTwin(
         base.pre, base.w, base.config, "carried", base.w_in, window=0, thr_ext_c_q=C_Q
     )
     twin.reset_carriers()
@@ -126,7 +126,7 @@ def test_an_adaptive_pool_snapshots_and_resumes_byte_identically():
 
 def test_the_float_twin_follows_the_same_rule():
     base = _pool(thr_ext_c_q=None)
-    twin = rp._ForwardTwin(
+    twin = pt.ExtOnlyForwardTwin(
         base.pre, base.w, base.config, "carried", base.w_in, window=0, thr_ext_c_q=C_Q
     )
     twin.reset_carriers()
@@ -146,7 +146,7 @@ def test_a_pool_refusal_on_the_live_path_is_named_not_only_counted():
         b = make_brain(seed=0, persist=False)
         try:
             base = make_reservoir(0)
-            b.reservoir = rp.KernelLsmPool(
+            b.reservoir = pt.ExtOnlyPool(
                 base.pre, base.w, base.config, "carried", base.w_in, window=0, thr_ext_c_q=C_Q
             )
             b.reservoir.reset_carriers()
@@ -183,7 +183,7 @@ def test_a_copy_is_the_same_twin_and_a_record_of_one_refuses_on_this_build():
     )
 
     base = make_reservoir(5)
-    twin = rp.KernelLsmPool(
+    twin = pt.ExtOnlyPool(
         base.pre, base.w, base.config, "carried", base.w_in, window=0, thr_ext_c_q=C_Q
     )
     twin.reset_carriers()
@@ -207,7 +207,7 @@ def test_the_plumbing_reproduces_the_arm_the_wake_read_measured():
     from snn_data_lake.engine.brain import make_reservoir
 
     measured = make_reservoir(3)
-    plumbed = rp.KernelLsmPool(
+    plumbed = pt.ExtOnlyPool(
         measured.pre,
         measured.w,
         measured.config,
@@ -236,8 +236,10 @@ def test_the_plumbing_reproduces_the_arm_the_wake_read_measured():
 def test_no_factory_or_brain_default_turns_the_twin_on():
     from snn_data_lake.engine.brain import make_reservoir
 
-    assert make_reservoir(0).thr_ext_c_q is None
-    assert _pool(thr_ext_c_q=None).thr_ext_c_q is None
+    assert not hasattr(make_reservoir(0), "thr_ext_c_q")
+    assert not hasattr(_pool(thr_ext_c_q=None), "thr_ext_c_q")
+    with pytest.raises(TypeError):  # A14 19:01Z: the live pool carries no threshold rule at all
+        rp.make_pool("lsm", CONFIG, rp.DEV_SEED, "carried", window=0, thr_ext_c_q=C_Q)
 
 
 def test_on_constant_amplitude_input_the_twin_is_its_own_fixed_threshold_arm():
@@ -255,3 +257,39 @@ def test_on_constant_amplitude_input_the_twin_is_its_own_fixed_threshold_arm():
     for u in inputs:
         assert np.array_equal(twin.step(u), fixed.step(u))
     assert np.array_equal(twin._kt.state.arrays["thr"], level)
+
+
+def test_the_moved_twin_and_the_default_pool_fire_the_rasters_recorded_before_the_move():
+    """A14 19:01Z/19:02Z (C+D): the twin moved off the live pool byte for byte (digests recorded at
+    7e7fbc4f, rule inline in KernelLsmPool), and the default pool is a plain constant whose spikes
+    and fingerprint equal main f37dd1bf's. Brain seed 0, 100 percepts each at gains 0.3, 1, 3 from
+    default_rng(31); the forward float twin over 60 percepts at gain 1."""
+    import hashlib
+
+    from snn_data_lake.engine.brain import make_reservoir
+
+    def digest(pool, gains, count):
+        rng, h = np.random.default_rng(31), hashlib.sha256()
+        for g in gains:
+            for x in rng.random((count, rp.N_IN)):
+                h.update(pool.percept(g * x).astype(np.uint8).tobytes())
+        return h.hexdigest(), pool.fingerprint()
+
+    default = make_reservoir(0)
+    assert digest(default, (0.3, 1.0, 3.0), 100) == (
+        "dc39f2c52eba23c1a0726c341403e94c6d926af4dd22905e70cfef59b4df4b3b",
+        1515018828,
+    )
+    twin = pt.ext_only_pool(make_reservoir(0), 99416)
+    assert digest(twin, (0.3, 1.0, 3.0), 100) == (
+        "ae15cfc919bf992693238d6ce68efc3264faec19b2be621c55aedf52266de96b",
+        3574340688,
+    )
+    base = make_reservoir(0)
+    fwd = pt.ExtOnlyForwardTwin(
+        base.pre, base.w, base.config, "carried", base.w_in, window=0, thr_ext_c_q=99416
+    )
+    fwd.reset_carriers()
+    assert digest(fwd, (1.0,), 60)[0] == (
+        "7adafaeebe1b2f8129b35e24cda05637b51f95362e6e3e668c8ce26af86aab65"
+    )
