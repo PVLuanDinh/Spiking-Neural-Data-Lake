@@ -1,0 +1,307 @@
+# ruff: noqa: E501
+"""Growth-stop COPY READ (growth-stop-eps-design-1205.md section 10.2; pre-data plan
+growth-stop-copy-read-PLAN-DRAFT-1205.md r1). A twin replay, read-only, on a COPY of a home:
+
+    PYTHONPATH=src python growth_stop_copy_read_1205.py PATH/TO/COPY/OF/brain_lake.bin OUT_DIR \
+        [--seed S] [--refit-every N] [--buffer-cap N] [--eps-tol X] [--T N] [--max-learner-bytes N]
+
+The construction values default to the live Brain's (Brain(refit_every=20) -> NeurogenesisSelfImprove(
+buffer_cap=1000, eps_tol=0.28, T=15, l_max=None); the seed is the Brain's seed and MUST be given for the
+home being read). They are written in the first output line with the copy's byte size and sha256, before any fit.
+
+What it does, and nothing else:
+1. Walks the copy once, "rb", with the GAP4 step 11 tool's bounded walk (no BinLog, no repair), and folds the
+   percept events with the engine's own reader (`hydrate_transitions`, every admitted pair in lake order). The
+   fold's refusals are the engine's and are reported. The live home is never opened.
+2. Feeds the pairs, in lake order, into ONE fresh NeurogenesisSelfImprove (CPU, no Brain, no ledger, no lake, no
+   sinks, no growth gate, no online readout): each pair is buffered exactly as `observe` buffers it (same cap,
+   same eviction) and followed by one sleep tick, so a refit runs every `refit_every` pairs (the live sleep
+   schedule is not journaled; disclosed).
+3. At each refit the engine's own fit call is TWINNED: a copy of the model, with an identical generator state,
+   identical inputs and incumbent, fits under stop_rule="a3"; the engine continues on its own ("absolute") fit
+   and its own prune. Per refit: index, ticks, m, n_tr, units before, units after under each rule, whether each
+   fit ended on the eps stop, and each fit's held-out accuracy on the engine's held-out slice (report only).
+4. BLOCK = the "absolute" fit ended on the eps stop with k units and the "a3" fit ended with more than k. An "a3"
+   fit ending with FEWER units than "absolute" fails the whole read (plan 3.6).
+
+Output (OUT_DIR, outside the home): copy-read.jsonl, one JSON line per refit, then a summary line. Units added
+are per refit only, never a cumulative total. Report as "on the real stream, twin trajectory". A crash is a
+crashed row and the read is unread, never re-run with other settings."""
+
+import argparse
+import copy
+import hashlib
+import importlib.util
+import json
+import os
+import sys
+from collections import Counter
+from pathlib import Path
+
+LIVE = {"refit_every": 20, "buffer_cap": 1000, "eps_tol": 0.28, "T": 15}
+
+
+def _step11_walk():
+    spec = importlib.util.spec_from_file_location(
+        "gap4_step11_count", Path(__file__).with_name("gap4_step11_refusal_count_1205.py")
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.walk, mod.MAX_LEARNER_BYTES
+
+
+def pairs_from_copy(path, cap):
+    """(pairs, fold report, census) from a copy of a lake: every admitted pair in lake order."""
+    from snn_data_lake.substrate import home, learner_events
+
+    walk, _ = _step11_walk()
+    census, kept, next_session = walk(path, cap)
+    if kept is None:
+        raise SystemExit(f"learner-event payloads pass {cap} bytes; rerun with a larger cap")
+    real = home.load_episodes
+    home.load_episodes = lambda **_kw: kept
+    try:
+        events, scan_refusals, _ = learner_events.scan_learner_events(
+            tuple(learner_events.KIND_SPECS), path=path
+        )
+    finally:
+        home.load_episodes = real
+    return pairs_from_events(events, next_session) + (
+        {"census": census, "scan_refusals": scan_refusals},
+    )
+
+
+def pairs_from_events(events, next_session):
+    """The engine's own fold, run as the booting process would (it proves the last session's
+    prototypes), plus the strict fold's refusals for the report."""
+    from snn_data_lake.growth.neurogenesis_engine import hydrate_transitions
+
+    lenient = hydrate_transitions(
+        events, width=None, n_units=10**9, buffer_cap=10**12, current_session=next_session
+    )
+    strict = hydrate_transitions(events, width=None, n_units=None, buffer_cap=10**12)
+    fold = {
+        "pairs": len(lenient["x"]),
+        "refusals": lenient["refusals"],
+        "strict_refusals": strict["refusals"],
+        "strict_pairs": len(strict["x"]),
+        "percept_events": sum(e.get("kind") == "percept" for e in events),
+    }
+    return list(zip(lenient["x"], lenient["y"], strict=True)), fold
+
+
+def _feed(engine, x, y):
+    """`NeurogenesisSelfImprove.observe`'s buffering lines for one admitted pair (same cap, same
+    eviction, same counters); the live instrument and the sink are not part of a refit's input."""
+    engine._awake = True  # observe's wake mark: the next tick begins a new sleep (T5 commits)
+    engine._buf_x.append([float(v) for v in x])
+    engine._buf_y.append(int(y))
+    engine.transitions_buffered += 1
+    engine._appended += 1
+    if len(engine._buf_x) > engine.buffer_cap:
+        engine._buf_x.pop(0)
+        engine._buf_y.pop(0)
+    engine._categories.add(int(y))
+    engine.observed += 1
+
+
+class _Twin:
+    """Twins every NGSNN.fit the engine makes during a tick (class-level wrapper, restored on exit)."""
+
+    def __init__(self, engine):
+        self.engine, self.rows, self.active = engine, [], False
+
+    def __enter__(self):
+        from snn_data_lake.growth.ng_snn import NGSNN
+
+        self.cls, self.orig = NGSNN, NGSNN.fit
+        twin = self
+
+        def fit(model, X, y, **kw):
+            if not twin.active or getattr(model, "_copy_read_twin", False):
+                return twin.orig(model, X, y, **kw)
+            other = twin.clone(model)
+            fits = {}
+            for name, m in (("a3", other), ("absolute", model)):
+                hit = twin.watch(m)
+                twin.orig(m, X, y, **kw)
+                fits[name] = (m, hit[0])
+            twin.record(X, y, kw, fits)
+            return model
+
+        NGSNN.fit = fit
+        return self
+
+    def __exit__(self, *exc):
+        self.cls.fit = self.orig
+
+    @staticmethod
+    def clone(model):
+        import torch
+
+        other = copy.copy(model)
+        other.g = torch.Generator(device="cpu")
+        other.g.set_state(model.g.get_state())
+        other.signs = None if model.signs is None else list(model.signs)
+        other.stop_rule = "a3"
+        other._copy_read_twin = True
+        return other
+
+    @staticmethod
+    def watch(model):
+        """Record whether the fit's eps stop fired (the instance's own `_stop_reached`)."""
+        hit, real = [False], type(model)._stop_reached
+
+        def stop(E, yc_norm):
+            out = real(model, E, yc_norm)
+            hit[0] = hit[0] or out
+            return out
+
+        model._stop_reached = stop
+        return hit
+
+    def record(self, X, y, kw, fits):
+        import torch
+
+        from snn_data_lake.growth.ng_snn import marginal_holdout, refit_holdout
+
+        eng = self.engine
+        n = len(eng._buf_x)
+        _, va = marginal_holdout(eng._buf_y, refit_holdout(n))
+        x_te = torch.tensor([eng._buf_x[i] for i in va], dtype=torch.float32)
+        y_te = torch.tensor([eng._buf_y[i] for i in va], dtype=torch.long)
+        init = kw.get("init_W")
+        row = {
+            "refit": len(self.rows),
+            "ticks": eng.ticks,
+            "m": int(fits["absolute"][0].m),
+            "n_tr": int(X.shape[0]),
+            "units_before": 0 if init is None else int(init.shape[0]),
+        }
+        for name, (m, eps) in fits.items():
+            del m._stop_reached
+            row[f"units_{name}"] = int(m.W.shape[0])
+            row[f"eps_stop_{name}"] = bool(eps)
+            pred = m.decide(m._rates(x_te, m.W, m.b))
+            row[f"heldout_acc_{name}"] = (
+                float((pred.cpu() == y_te).float().mean()) if len(va) else None
+            )
+        row["block"] = row["eps_stop_absolute"] and row["units_a3"] > row["units_absolute"]
+        row["units_added"] = row["units_a3"] - row["units_absolute"] if row["block"] else 0
+        row["a3_fewer"] = row["units_a3"] < row["units_absolute"]
+        self.rows.append(row)
+
+
+def twin_replay(pairs, *, seed, refit_every, buffer_cap, eps_tol, T, twin=True):
+    """(engine, per-refit rows). twin=False runs the same loop with no wrapper (the identity red)."""
+    from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
+
+    engine = NeurogenesisSelfImprove(
+        refit_every=refit_every,
+        buffer_cap=buffer_cap,
+        eps_tol=eps_tol,
+        T=T,
+        seed=seed,
+        device="cpu",
+    )
+    if not twin:
+        for x, y in pairs:
+            _feed(engine, x, y)
+            engine.tick()
+        return engine, []
+    with _Twin(engine) as tw:
+        for x, y in pairs:
+            _feed(engine, x, y)
+            tw.active = True
+            try:
+                engine.tick()
+            finally:
+                tw.active = False
+    return engine, tw.rows
+
+
+def summary(rows):
+    """The read's summary line. Any a3-fewer row fails the read (plan 3.6)."""
+    return {
+        "summary": True,
+        "refits": len(rows),
+        "blocked_stops": sum(r["block"] for r in rows),
+        "blocks": [[r["refit"], r["units_added"]] for r in rows if r["block"]],
+        "refits_by_m": dict(sorted(Counter(r["m"] for r in rows).items())),
+        "a3_fewer": [r["refit"] for r in rows if r["a3_fewer"]],
+        "read": "FAILED: a3 ended with fewer units than absolute"
+        if any(r["a3_fewer"] for r in rows)
+        else "READ",
+        "label": "on the real stream, twin trajectory",
+    }
+
+
+def main(argv):
+    p = argparse.ArgumentParser()
+    p.add_argument("copy")
+    p.add_argument("out_dir")
+    p.add_argument("--seed", type=int, required=True)
+    p.add_argument("--refit-every", type=int, default=LIVE["refit_every"])
+    p.add_argument("--buffer-cap", type=int, default=LIVE["buffer_cap"])
+    p.add_argument("--eps-tol", type=float, default=LIVE["eps_tol"])
+    p.add_argument("--T", type=int, default=LIVE["T"])
+    p.add_argument("--max-learner-bytes", type=int, default=None)
+    a = p.parse_args(argv)
+    from snn_data_lake.substrate import home
+
+    copy_path = Path(a.copy).resolve()
+    out = Path(a.out_dir).resolve()
+    try:
+        live = Path(home.knowledge_path()).resolve().parent
+    except Exception:
+        live = None
+    if live is not None and (copy_path.is_relative_to(live) or out.is_relative_to(live)):
+        raise SystemExit("refused: the copy and the output must both be outside the live home")
+    out.mkdir(parents=True, exist_ok=False)
+    digest = hashlib.sha256()
+    with open(copy_path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    config = {
+        "seed": a.seed,
+        "refit_every": a.refit_every,
+        "buffer_cap": a.buffer_cap,
+        "eps_tol": a.eps_tol,
+        "T": a.T,
+    }
+    lines = out / "copy-read.jsonl"
+    with open(lines, "w") as f:
+        f.write(
+            json.dumps(
+                {
+                    "copy_bytes": os.path.getsize(copy_path),
+                    "copy_sha256": digest.hexdigest(),
+                    **config,
+                },
+                sort_keys=True,
+            )
+            + "\n"
+        )
+        f.flush()
+        try:
+            _, cap = _step11_walk()
+            pairs, fold, scan = pairs_from_copy(str(copy_path), a.max_learner_bytes or cap)
+            f.write(json.dumps({"fold": fold, **scan}, sort_keys=True) + "\n")
+            if not pairs:
+                f.write(
+                    json.dumps({"summary": True, "read": "NOT EXERCISED: no admitted pair"}) + "\n"
+                )
+                return
+            _, rows = twin_replay(pairs, **config)
+            for r in rows:
+                f.write(json.dumps(r, sort_keys=True) + "\n")
+            f.write(json.dumps(summary(rows), sort_keys=True) + "\n")
+        except Exception as exc:
+            f.write(
+                json.dumps({"crashed": f"{type(exc).__name__}: {exc}", "read": "UNREAD"}) + "\n"
+            )
+            raise
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

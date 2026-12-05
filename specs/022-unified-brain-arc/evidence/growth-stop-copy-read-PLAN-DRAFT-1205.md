@@ -71,3 +71,37 @@ re-run with different settings.
   units" result fails the read.
 - A+B confirm this text and the driver build sha.
 - Luan's machine, his yes, a device thread, after the first live restart (itself Luan's own ask).
+
+## 8. Driver BUILT (2026-12-05, after port step 2 closed; not run on any home)
+
+Driver: specs/022-unified-brain-arc/evidence/growth_stop_copy_read_1205.py
+(`PYTHONPATH=src python growth_stop_copy_read_1205.py COPY OUT_DIR --seed S [--refit-every 20 --buffer-cap 1000
+--eps-tol 0.28 --T 15]`). Reds: tests/test_growth_stop_copy_read.py.
+How the plan is met, and the choices the text did not fix (for A+B):
+1. Input: the copy is walked once with the GAP4 step 11 tool's bounded "rb" walk (no BinLog, no repair) and read by
+   the shared reader; pairs = `hydrate_transitions` as the booting process folds them (it proves the last
+   session's prototypes); the strict fold's refusals are reported beside it. First line: copy bytes + sha256 + the
+   construction values, before any fit. Copy or output inside the live home is refused.
+2. Construction values: the live Brain's defaults (refit_every 20, buffer_cap 1000, eps_tol 0.28, T 15, l_max None);
+   the seed is the Brain's and must be given (the copy does not record it). CHOICE: values come from the command
+   line, not from the copy.
+3. Cadence: each admitted pair is buffered exactly as `observe` buffers it (including its wake mark, so T5 sleeps
+   count) and followed by ONE sleep tick, so a refit runs every refit_every pairs. CHOICE (disclosed limit): the
+   live sleep schedule is not journaled, so the twin's refit times are not the live ones.
+4. Twin fit: a class-level wrapper on NGSNN.fit during each tick fits a copy of the engine's model (cloned generator
+   state, same inputs, same incumbent and signs) under stop_rule="a3" first, then the engine's own fit runs
+   unchanged; the engine continues on its own fit and prune. Eps stop is recorded per fit from the model's own
+   `_stop_reached`. CHOICE: the fit does not say whether a non-eps end was l_max, saturation or patience, so the row
+   records eps_stop true/false only (plan 3.4 asked eps vs l_max).
+5. Held-out accuracy per fit (report only) on the engine's slice (`marginal_holdout` at that refit), before prune.
+Reds (all pass): the twinned run equals the same loop without the twin AND a fresh engine fed through its own
+observe + tick, byte for byte (W, b, beta, trajectory, units), on two planted streams; a planted 95/5 stream after
+a constant unit lists its blocks (m = 3); a balanced 5-class stream lists none (the eps stop does fire there);
+a planted a3-fewer row fails the read; the live-home refusal.
+FINDING for A+B (pinned by test_finding_below_five_classes_a3_can_stop_before_absolute): plan 3.6 says an a3 fit
+with FEWER units is a bug. That holds only for m >= 5. Below five classes a3's first condition is LOOSER than
+"absolute" (eps x sqrt(5/m) > eps), and its centred condition can pass too: on a balanced 2-class target an RMSE of
+0.32 stops a3 (ratio 0.64 < 0.7) and not "absolute". On a real stream with m < 5 the read as written would FAIL
+on a property of the rule, not a bug. Proposed: at m < 5 an a3-fewer refit is listed as EARLIER (a live behaviour
+change counted beside the blocks, in the adoption ask), and the fail rule applies at m >= 5. The driver keeps the
+written rule until A+B decide.
