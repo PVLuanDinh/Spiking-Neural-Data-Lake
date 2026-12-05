@@ -730,3 +730,16 @@ swaps journaled write-ahead in lake order, any swap on the brain's pool refused 
 REPLAYABLE swap kind before the pilot, so its restart leg can restore the swapped matrix. A3c runs only on scratch-home
 brains (never the live home). Added to section 6 as item 23, gating the pilot: the replayable swap kind is built, and
 A3c's restart leg restores the same `input_crc`, N and fingerprint.
+
+### R1.16 Reviewer decisions of 2026-12-05 carried into G9 (pre-data, nothing run)
+
+- **Posed problem.** The canonical growth adapter accepts c1d (PR 23 6213f824: allow-list ii.xor, ii.twin, c1d;
+  i.S0C1 stays refused). ii.twin never licenses growth and ii.xor's witness is not expressible, so c1d is the only
+  problem the posed path can grow a solution for. G9 names its posed problem in its own dated pre-data line at freeze.
+  Owed before G9 leans on the posed path: a stack-on positive control there (the join pilot's attempt 4 on c1d is that
+  read if it lands; G9 cites it, or runs its own).
+- **Taught guard 2 voids a seed.** One-grower T6c piece A (PR 23 e8e4abd2) refuses every further taught pose on a home
+  holding a `taught_refusal` row with `rolled_back` false. A G9 seed whose home reaches that state is VOID (recorded,
+  not scored, not replaced silently); the record lists each voided seed.
+- **G3 budget multiplier.** The rule is in the frozen G3 plan (amendment (h), 16dc193a); its value is unset until G2's
+  repair and the O1 contest. G9's budget B waits on it (section 6 item 4).
