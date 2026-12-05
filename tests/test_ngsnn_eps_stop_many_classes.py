@@ -7,11 +7,12 @@ The xfail below is the red owed on the one-grower owner list: it turns green (an
 fails the suite until this mark is removed) the day the stop is fixed. The fix is its own design:
 it changes live growth and fingerprints. Nothing here changes the engine.
 
-OWNER: the one-grower build thread (PR 23, claude/project-thread-sc86l2). EXPIRY: 2026-12-31 (reviewer
-A: no permanent quiet red). By then the stop is fixed under its own reviewed design, or this date is
-renewed by a dated line with the reviewers' read; the last test here goes red after the date.
-Live category count when written: K = 5 on the lake copy of 2026-12-05 (the empty predictor scores
-0.447, so the stop cannot fire before growth today); K reaches 13 once 13 prototype ids exist."""
+OWNER: the one-grower build thread (PR 23, claude/project-thread-sc86l2). EXPIRY: 2026-12-31
+(reviewer A: no permanent quiet red). By then the stop is fixed under its own reviewed design, or
+the date is renewed by a dated line with the reviewers' read; the last test goes red after it.
+Live category count when written: K = 5 on the lake copy taken 2026-12-05, whose source file was
+last written 2026-10-15 (the empty predictor scores 0.447, so the stop could not fire before growth
+as of that day); K reaches 13 once 13 prototype ids exist."""
 
 import datetime
 import math

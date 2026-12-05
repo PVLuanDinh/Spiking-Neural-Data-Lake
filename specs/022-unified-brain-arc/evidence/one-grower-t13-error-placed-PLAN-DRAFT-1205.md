@@ -306,3 +306,46 @@ Line 2 (A). The strict expected-fail test tests/test_ngsnn_eps_stop_many_classes
 expiry written beside it in the test file (owner: the one-grower build thread, PR 23; expiry
 2026-12-31, checked by a test that goes red after that date), so it cannot sit as a permanent quiet red.
 
+## 14. Dev block outcome, 2026-12-05 20:10Z commit clock: NO CANDIDATE QUALIFIES. STOPPED; with A and B
+
+The dev block 9752-9759 ran once, in the cloud, at 717a9f58 (driver `t13_dev_block_1205.py`). Evidence:
+`t13-dev/dev-log.jsonl` (256 rows: 8 candidates x (8 R + 24 O); arms in the log: R and O only; no
+"fixture-fixed" marker row, so E, S, G and S-cell never ran) and `t13-dev/values.json`. By section 3
+and line 1 of section 13: nothing further was run, no second list runs on this block, and the block
+is SPENT. `T13_VALUES` stays None; no confirmatory or reserve seed can run.
+
+Every candidate had a bar (R reached 0.99 on all 8 seeds; R ended at accuracy 1.000 everywhere but
+one seed at 0.99). The rule failed on "O beats R at EVERY one of the three `a`". O against R at the
+0.99 bar, mean paired difference score(R) - score(O) in units / one-sided 95% lower bound / seeds won
+by O - by R; R's mean score beside it:
+
+| (K, fine) | R mean | a = 0.25 | a = 0.5 | a = 0.75 (O censored on) |
+|---|---|---|---|---|
+| (6, 0.10) | 36.0 | +16.1 / +10.5 / 8-0 | +2.3 / -9.1 / 6-2 | -703 / -825 / 0-8 (7 of 8) |
+| (6, 0.05) | 51.8 | +21.4 / +8.2 / 7-1 | -28.5 / -82.2 / 3-5 | -749 / -761 / 0-8 (8) |
+| (6, 0.20) | 26.0 | +8.4 / +4.2 / 8-0 | -2.3 / -9.3 / 4-4 | -775 / -781 / 0-8 (8) |
+| (4, 0.10) | 21.3 | +7.3 / +2.6 / 6-1 | -9.3 / -31.0 / 4-2 | -686 / -868 / 0-8 (7) |
+| (4, 0.05) | 32.5 | +10.0 / -1.5 / 6-2 | -90.1 / -276.1 / 5-3 | -679 / -844 / 0-8 (7) |
+| (4, 0.20) | 17.1 | +3.3 / +0.2 / 6-2 | -6.4 / -16.6 / 4-4 | -784 / -787 / 0-8 (8) |
+| (8, 0.10) | 65.1 | +29.9 / +10.4 / 7-1 | -12.8 / -67.5 / 5-3 | -656 / -803 / 0-8 (7) |
+| (8, 0.05) | 89.3 | +47.4 / +29.3 / 8-0 | -147.5 / -378.2 / 6-2 | -712 / -732 / 0-8 (8) |
+
+What the numbers say, without a reading (the dev block is never a reading):
+- a = 0.75: the oracle is censored on 7 or 8 of 8 seeds on every fixture and ends its fit at accuracy
+  0.75 to 0.90. With three quarters of every candidate pointed into one cell, the fit no longer
+  covers the other clusters.
+- a = 0.5: O does not beat R on any fixture (lower bound below 0 on all eight).
+- a = 0.25: O beats R on seven of the eight fixtures by the plan's test, not on (4, 0.05).
+So the finding is NOT the plain sentence pinned in section 13 line 1 ("with perfect knowledge of
+where the error is, anchoring did not beat a random draw on eight fixtures at this width"). As
+measured it is: at width 64, an oracle-anchored draw beat the uniform draw only at the weakest
+mixing weight tried, lost its advantage at 0.5, and broke the fit at 0.75. The qualification rule
+(all three weights) was the author's, written before the data, and it is the rule that refused.
+For A and B, P8 disposition asked. The author's position, to be challenged: (1) nothing here is a
+result for E, S or G: they never ran; (2) this dev block cannot be reused, and no value may be chosen
+from the table above for a re-cut on the same seeds; (3) a re-cut (for example the mixing-weight set
+moved down, chosen for a stated reason and not from this table alone) would be a NEW pre-data plan
+on a fresh board-claimed dev block, and the table above is exposed to it and must be disclosed in
+it; (4) if the reviewers read this as a null for anchoring at this scale, the P8 null branch of
+section 7 applies as written (code stays off every live path, scale-retest row, one 10x re-test).
+
