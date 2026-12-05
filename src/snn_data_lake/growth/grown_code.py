@@ -247,6 +247,62 @@ PORT_EPISODE_KEYS = (
 PORT_STATE_KEYS = PORT_LEARNED_KEYS + PORT_EPISODE_KEYS
 
 
+class SparseRows:
+    """A per-row episode vector that stores only rows with activity (port step 2d-i, A+B 21:56Z):
+    a dict keyed by row index; a missing row reads as `default` (0.0 for eligibility, None for spike
+    times). A value equal to the default is not stored (a negative zero IS stored, so the dense form
+    is byte-identical). Length is the row count; iteration is the dense form in row order. Memory
+    is bounded by the rows that received activity this episode, not by the population; cleared at
+    reset."""
+
+    __slots__ = ("n", "default", "items")
+
+    def __init__(self, n, default, items=None):
+        self.n, self.default, self.items = n, default, {} if items is None else items
+
+    @classmethod
+    def from_dense(cls, values, default):
+        out = cls(len(values), default)
+        for k, v in enumerate(values):
+            out[k] = v
+        return out
+
+    def _resting(self, v):
+        if self.default is None:
+            return v is None
+        return type(v) is float and v == 0.0 and math.copysign(1.0, v) > 0
+
+    def __len__(self):
+        return self.n
+
+    def __getitem__(self, k):
+        if not 0 <= k < self.n:
+            raise IndexError(k)
+        return self.items.get(k, self.default)
+
+    def __setitem__(self, k, v):
+        if not 0 <= k < self.n:
+            raise IndexError(k)
+        if self._resting(v):
+            self.items.pop(k, None)
+        else:
+            self.items[k] = v
+
+    def __iter__(self):
+        return (self.items.get(k, self.default) for k in range(self.n))
+
+    def dense(self):
+        return list(self)
+
+    def clear(self):
+        self.items.clear()
+
+    def __eq__(self, other):
+        return list(self) == list(other)
+
+    __hash__ = None
+
+
 class ReturnLearned:
     """The LEARNED half of a return port (multi-problem port step 2a): factory (provenance and
     wiring record), rows and weights. It persists with the population; episode views share it."""
@@ -390,10 +446,10 @@ class GrownReturnPort:
     weights = property(lambda self: self._learned.weights)
 
     def _episode_init(self):
-        rows = self._learned.rows
-        self.eligibility = [0.0] * len(rows)
-        self.pre = [None] * len(rows)
-        self.post = [None] * len(rows)
+        n = len(self._learned.rows)
+        self.eligibility = SparseRows(n, 0.0)
+        self.pre = SparseRows(n, None)
+        self.post = SparseRows(n, None)
         self.pending = []
         self.clock = 0.0
         self.last_event_id = None
@@ -560,18 +616,26 @@ class GrownReturnPort:
     def _validate_state(self):
         n = len(self.rows)
         _return_need(
-            all(
-                type(v) is list and len(v) == n
-                for v in (self.weights, self.eligibility, self.pre, self.post)
+            type(self.weights) is list
+            and len(self.weights) == n
+            and all(
+                type(v) is SparseRows and len(v) == n
+                for v in (self.eligibility, self.pre, self.post)
             ),
             "return state shape changed",
         )
         _return_need(
-            all(type(v) is float and math.isfinite(v) for v in self.weights + self.eligibility),
+            all(
+                type(v) is float and math.isfinite(v)
+                for v in [*self.weights, *self.eligibility.items.values()]
+            ),
             "nonfinite return state",
         )
         _return_need(
-            all(t is None or type(t) is float and math.isfinite(t) for t in self.pre + self.post),
+            all(
+                type(t) is float and math.isfinite(t)
+                for t in [*self.pre.items.values(), *self.post.items.values()]
+            ),
             "invalid spike history",
         )
         _return_need(
@@ -608,7 +672,12 @@ class GrownReturnPort:
         """The one-object form of the carrier (learned + episode, in the pre-split key order), so
         the saved tree is byte-identical to the port before step 2a."""
         flat = object.__new__(type(self))
-        flat.__dict__.update({k: copy.deepcopy(getattr(self, k)) for k in PORT_STATE_KEYS})
+        flat.__dict__.update(
+            {
+                k: v.dense() if type(v) is SparseRows else copy.deepcopy(v)
+                for k, v in ((k, getattr(self, k)) for k in PORT_STATE_KEYS)
+            }
+        )
         return flat
 
     def state_dict(self):
@@ -635,8 +704,15 @@ class GrownReturnPort:
         )
         staged = copy.deepcopy(self)
         staged._learned.weights[:] = saved["weights"]
+        _return_need(
+            all(type(saved[k]) is list for k in ("eligibility", "pre", "post")),
+            "return state shape changed",
+        )
         for k in PORT_EPISODE_KEYS:
-            setattr(staged, k, saved[k])
+            v = saved[k]
+            if k in ("eligibility", "pre", "post"):
+                v = SparseRows.from_dense(v, 0.0 if k == "eligibility" else None)
+            setattr(staged, k, v)
         staged._validate_state()
         self._learned.weights[:] = staged._learned.weights
         for k in PORT_EPISODE_KEYS:
@@ -664,9 +740,8 @@ class GrownReturnPort:
 
     def reset_context(self):
         """Journaled explicit context reset; learned weights remain, counted honestly."""
-        self.eligibility[:] = [0.0] * len(self.rows)
-        self.pre[:] = [None] * len(self.rows)
-        self.post[:] = [None] * len(self.rows)
+        for v in (self.eligibility, self.pre, self.post):
+            v.clear()
         self.pending.clear()
         self.reset_count += 1
 

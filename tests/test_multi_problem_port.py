@@ -119,8 +119,9 @@ def test_r_wiring_default_none_and_always_true_build_the_same_rows():
     keys = PORT_STATE_KEYS
     assert sorted(vars(wired)) == sorted(vars(plain))
 
-    def bytes_of(port):
-        return json.dumps({k: getattr(port, k) for k in keys if k != "factory"}, default=repr)
+    def bytes_of(port):  # the dense saved form (episode vectors are sparse since 2d-i)
+        flat = port._flat().__dict__
+        return json.dumps({k: flat[k] for k in keys if k != "factory"})
 
     assert bytes_of(wired) == bytes_of(plain)
     # and every read output: the context read at the same start, neutered and not
@@ -278,3 +279,40 @@ def test_2a_a_failed_apply_restores_the_learned_weights_in_place():
             eligible=(True,) * len(port.rows),
         )
     assert port._learned.weights is weights and weights == before
+
+
+# ---- step 2d-i: sparse episode views (A+B 21:56Z) -----------------------------------------------
+def test_2di_a_sparse_view_saves_the_dense_carrier_and_holds_only_active_rows():
+    """A: the sparse view equals the dense all-rows form byte for byte (its saved carrier is the
+    pre-split dense tree; R-SINGLE-IDENTICAL pins those bytes through a teach). B: no entry for a
+    row with no activity this episode; reset clears every entry."""
+    from snn_data_lake.growth.grown_code import SparseRows
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain, n=3)
+        _teach(brain, actor)
+        port = actor.port
+        for name, default in (("eligibility", 0.0), ("pre", None), ("post", None)):
+            vec = getattr(port, name)
+            assert type(vec) is SparseRows and len(vec) == len(port.rows)
+            dense = vec.dense()
+            assert all(v != default or v is None and default is None for v in vec.items.values())
+            assert all(dense[k] == default for k in range(len(dense)) if k not in vec.items)
+            assert SparseRows.from_dense(dense, default).items == vec.items
+        assert port.pre.items or port.post.items, "the fixture teach left no activity to check"
+        port.reset_context()
+        assert not port.eligibility.items and not port.pre.items and not port.post.items
+
+
+def test_2di_sparse_rows_keep_a_negative_zero_and_drop_only_the_resting_value():
+    from snn_data_lake.growth.grown_code import SparseRows
+
+    v = SparseRows(3, 0.0)
+    v[0], v[1], v[2] = 0.0, -0.0, 0.5
+    assert v.items == {1: -0.0, 2: 0.5} and json.dumps(v.dense()) == "[0.0, -0.0, 0.5]"
+    t = SparseRows(2, None)
+    t[0] = 1.0
+    t[0] = None
+    assert t.items == {} and t.dense() == [None, None]
+    with pytest.raises(IndexError):
+        v[3] = 1.0
