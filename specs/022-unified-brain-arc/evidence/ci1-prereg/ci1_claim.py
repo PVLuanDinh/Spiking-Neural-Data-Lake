@@ -200,7 +200,8 @@ def design(s_pilot, cap, draws=DRAWS):
     mc_se = math.sqrt(ALPHA * (1 - ALPHA) / draws)
     ok = all(v <= GATE_SLACK * ALPHA for v in guard.values()) and power >= POWER
     return {"sigma_plan": sp, "s_pilot": s_pilot, "cap": cap, "n0": n0, "looks": looks, "cs": cs, "power": power,
-            "guard_a_futility_off": guard, "null_mc_se": mc_se, "guard_ok": ok, "refused": not ok, "draws": draws, "seed": SEED}
+            "guard_a_futility_off": guard, "null_mc_se": mc_se, "guard_ok": ok, "refused": not ok,
+            "draws": draws, "seed": SEED}
 
 
 def decide(gs, des):
