@@ -60,7 +60,8 @@ def test_adopted_rows_are_labelled_ticketed_journaled_units(ledger):
         row = live[uid]
         assert row["origin"] == "born" and row["encoder"] == "multimodal percept n=64"
         assert row["placement_source"] == GR.PLACEMENT_SOURCE
-        assert row["placement_inputs"]["density_per_mm2"] == "DENSITY_FIXTURE_PER_MM2"
+        assert row["placement_inputs"]["density_per_mm2"] == 2.7e4
+        assert "fixture" in row["placement_inputs"]["density_source"]
         w, b = eng._model.W[i].tolist(), float(eng._model.b[i])
         assert row["row_digest"] == GR.row_digest(w, b)
         assert eng.placement[i] == (row["position"][4], row["layer"], row["sign"])
@@ -248,16 +249,81 @@ def _rewrite(blob, **arrays):
     return buf.getvalue()
 
 
-def test_restart_restores_against_the_ledger_and_counts_the_lag(ledger):
+def _drop_row(blob, i):
+    with np.load(io.BytesIO(blob), allow_pickle=False) as z:
+        data = {k: z[k] for k in z.files}
+    for k in (
+        "W",
+        "b",
+        "beta",
+        "batch_beta",
+        "unit_ids",
+        "place_depth",
+        "place_layer",
+        "place_sign",
+    ):
+        if k in data:
+            data[k] = np.delete(data[k], i, axis=0)
+    data["n_units"] = np.array(int(data["n_units"]) - 1)
+    buf = io.BytesIO()
+    np.savez(buf, **data)
+    return buf.getvalue()
+
+
+def test_restart_is_exact_to_the_watermark_and_reconciles_after_it(ledger):
     eng = _grown(ledger)
     blob = eng.growth_state_bytes()
-    SyntheticPerceptStream(seed=SEED + 3).drive(eng, 200)  # refits after the save: the lag
+    with np.load(io.BytesIO(blob)) as z:
+        assert int(z["ledger_watermark"]) == len(ledger.rows())
+    SyntheticPerceptStream(seed=SEED + 3).drive(eng, 300)  # refits after the save
     dst = _engine(ledger)
-    assert dst.restore_growth_state(blob)
-    assert growth_fingerprint(dst) != 0 and dst.growth_refused is None
-    assert dst.last_restore["rows"] == len(dst._unit_ids)
-    lagged = len({r["unit_id"] for r in ledger.units()} - set(dst._unit_ids))
-    assert dst.last_restore["lag_units"] == lagged
+    assert dst.restore_growth_state(blob), dst.growth_refused
+    live = _live_births(ledger)
+    # ledger and brain agree: every live birth is active, nothing retired came back
+    assert sorted(dst._unit_ids) == sorted(live)
+    rep = dst.last_restore
+    assert rep["rows"] == len(dst._unit_ids) == dst.grown_units
+    with np.load(io.BytesIO(blob)) as z:
+        saved = set(z["unit_ids"].tolist())
+    assert rep["dropped"] == len(saved - set(live))
+    assert rep["reinstalled"] == len(set(live) - saved)
+    assert rep["dropped"] + rep["reinstalled"] > 0, "the run made no change after the save"
+    for i, uid in enumerate(dst._unit_ids):
+        assert (
+            GR.row_digest(dst._model.W[i].tolist(), float(dst._model.b[i]))
+            == live[uid]["row_digest"]
+        )
+    assert dst._batch_beta.shape == dst._model.beta.shape
+    SyntheticPerceptStream(seed=SEED + 5).drive(dst, 200)  # and it keeps growing cleanly
+
+
+def test_restart_reds_a_dropped_save_and_a_retired_unit_in_the_save(ledger):
+    eng = _grown(ledger)
+    blob = eng.growth_state_bytes()
+    n_rows = len(ledger.rows())
+    dst = _engine(ledger)
+    assert not dst.restore_growth_state(_drop_row(blob, 0)), "a save that dropped a row"
+    assert "guard 2" in dst.growth_refused
+    with np.load(io.BytesIO(blob)) as z:
+        first = int(z["unit_ids"][0])
+    ledger.record_event(
+        {"kind": "unit_retire", "unit_id": first, "problem_id": GR.PERCEPT_PROBLEM, "tick": 0}
+    )
+    late_wm = _rewrite(blob, ledger_watermark=np.array(len(ledger.rows()), dtype=np.int64))
+    dst = _engine(ledger)
+    assert not dst.restore_growth_state(late_wm), (
+        "a unit retired before the watermark is in the save"
+    )
+    # the same retirement AFTER the watermark is honoured: the unit is dropped, never brought back
+    dst = _engine(ledger)
+    assert dst.restore_growth_state(blob) and first not in dst._unit_ids
+    beyond = _rewrite(blob, ledger_watermark=np.array(10**6, dtype=np.int64))
+    dst = _engine(ledger)
+    assert not dst.restore_growth_state(beyond) and "watermark" in dst.growth_refused
+    no_wm = _rewrite(blob, ledger_watermark=None)
+    dst = _engine(ledger)
+    assert not dst.restore_growth_state(no_wm)
+    assert len(ledger.rows()) == n_rows + 1, "refusals write nothing"
 
 
 def test_restart_reds_a_planted_blob_rows_divergence_and_fails_safe(ledger):
@@ -285,17 +351,17 @@ def test_restart_reds_a_planted_blob_rows_divergence_and_fails_safe(ledger):
         assert len(ledger.rows()) == n_rows, "a refused restart writes nothing (no repair row)"
 
 
-def test_a_post_cutover_blob_with_no_birth_rows_is_refused_not_migrated(ledger, tmp_path):
+def test_a_post_cutover_blob_with_no_birth_rows_is_refused_not_migrated(tmp_path):
     blob = _grown(None).growth_state_bytes()  # carries unit_ids: written after the cutover
     empty = Ledger(str(tmp_path / "empty.bin"), None)
     dst = _engine(empty)
     assert not dst.restore_growth_state(blob, migrate_legacy=True)
-    assert empty.rows() == [] and "no birth row" in dst.growth_refused
+    assert empty.rows() == [] and dst.growth_refused
 
 
 # ---- the legacy migration (copies only) ----------------------------------------------------------
 def _legacy_blob():
-    return _rewrite(_grown(None).growth_state_bytes(), unit_ids=None)
+    return _rewrite(_grown(None).growth_state_bytes(), unit_ids=None, ledger_watermark=None)
 
 
 def test_a_pre_ledger_blob_without_the_owners_go_is_refused(ledger):
@@ -304,15 +370,18 @@ def test_a_pre_ledger_blob_without_the_owners_go_is_refused(ledger):
     assert "owner's go" in dst.growth_refused and ledger.rows() == []
 
 
-def test_legacy_migration_writes_one_batch_and_a_marker(ledger):
+def test_legacy_migration_writes_the_marker_first_then_one_row_per_unit(ledger):
     blob = _legacy_blob()
     dst = _engine(ledger)
-    assert dst.restore_growth_state(blob, position=42, migrate_legacy=True)
-    legacy = [e for e in ledger.events() if e["kind"] == "legacy_unit"]
-    (marker,) = [e for e in ledger.events() if e["kind"] == "legacy_migration"]
+    assert dst.restore_growth_state(blob, position=42, migrate_legacy=True), dst.growth_refused
+    rows = ledger.rows()
+    assert rows[0]["kind"] == "legacy_migration"
+    legacy = [e for e in rows if e["kind"] == "legacy_unit"]
+    marker = rows[0]
     assert len(legacy) == marker["n_units"] == dst.grown_units
     assert [e["row_digest"] for e in legacy] == GR.model_digests(dst._model)
     assert marker["row_digests"] == [e["row_digest"] for e in legacy]
+    assert marker["unit_ids"] == [e["unit_id"] for e in legacy] == dst._unit_ids
     sha = hashlib.sha256(blob).hexdigest()
     for e in legacy:
         assert e["origin"] == "legacy" and e["ticket"] is None and e["placement"] is None
@@ -321,21 +390,54 @@ def test_legacy_migration_writes_one_batch_and_a_marker(ledger):
         assert e["code_commit"] and e["migrated_at"]
     assert ledger.units() == [], "legacy units are never born"
     assert dst._legacy_ids == set(dst._unit_ids)
-    # legacy units are reported apart from admitted growth
     SyntheticPerceptStream(seed=SEED + 4).drive(dst, 300)
     rep = dst.state()["admission"]
-    assert rep is not None and rep["legacy_units"] >= 0
+    assert rep is not None and rep["legacy_units"] <= len(dst._legacy_ids)
+    # a later save carries ids and a watermark, and restores exactly against the legacy rows
+    again = _engine(ledger)
+    assert again.restore_growth_state(dst.growth_state_bytes()), again.growth_refused
+
+
+def test_a_crash_after_row_k_is_finished_by_a_rerun(ledger, monkeypatch):
+    blob = _legacy_blob()
+    real = ledger.record_event
+    written = {"n": 0}
+
+    def crashy(row):
+        if row.get("kind") == "legacy_unit":
+            if written["n"] == 2:
+                raise OSError("power cut")
+            written["n"] += 1
+        return real(row)
+
+    monkeypatch.setattr(ledger, "record_event", crashy)
+    with pytest.raises(OSError):
+        _engine(ledger).restore_growth_state(blob, migrate_legacy=True)
+    monkeypatch.setattr(ledger, "record_event", real)
+    with pytest.raises(GR.AdmissionRefused, match="incomplete"):
+        GR.fold_percept_journal(ledger)
+    dst = _engine(ledger)
+    assert dst.restore_growth_state(blob, migrate_legacy=True), dst.growth_refused
+    rows = ledger.rows()
+    assert sum(r["kind"] == "legacy_migration" for r in rows) == 1
+    legacy = [r for r in rows if r["kind"] == "legacy_unit"]
+    assert len(legacy) == rows[0]["n_units"] == dst.grown_units
+    # an idempotent re-run writes nothing more
+    n = len(rows)
+    assert _engine(ledger).restore_growth_state(blob, migrate_legacy=True)
+    assert len(ledger.rows()) == n
 
 
 def test_legacy_reds(ledger, tmp_path):
     blob = _legacy_blob()
     dst = _engine(ledger)
     assert dst.restore_growth_state(blob, migrate_legacy=True)
-    # a second legacy batch after the marker
-    again = _engine(ledger)
-    with pytest.raises(GR.AdmissionRefused, match="already"):
-        GR.migrate_legacy_percept(again, ["d"], [[0.0]], [0.0], blob_sha256="x", blob_position=1)
-    # a count mismatch / an extra row: one more legacy row than the marker covers
+    # a migration of a different growth record after the marker
+    with pytest.raises(GR.AdmissionRefused, match="different growth record"):
+        GR.migrate_legacy_percept(
+            _engine(ledger), ["d"], [[0.0]], [0.0], blob_sha256="x", blob_position=1
+        )
+    # an extra legacy row the marker does not plan
     ledger.record_event(
         {"kind": "legacy_unit", "unit_id": 99_999, "row_digest": "zz", "problem_id": "x"}
     )
@@ -344,13 +446,20 @@ def test_legacy_reds(ledger, tmp_path):
     # a legacy row after a gated birth
     born = Ledger(str(tmp_path / "born.bin"), None)
     _grown(born, ticks=200)
-    born.record_event({"kind": "legacy_migration", "n_units": 0, "row_digests": []})
+    born.record_event({"kind": "legacy_migration", "n_units": 0, "unit_ids": [], "row_digests": []})
     with pytest.raises(GR.AdmissionRefused, match="after a gated percept birth"):
         GR.fold_percept_journal(born)
-    with pytest.raises(GR.AdmissionRefused, match="gated percept births"):
+    with pytest.raises(GR.AdmissionRefused):
         GR.migrate_legacy_percept(
             _engine(born), ["d"], [[0.0]], [0.0], blob_sha256="x", blob_position=1
         )
+    # the growth record must precede the ledger's first percept row in lake order
+    fresh = Ledger(str(tmp_path / "fresh.bin"), None)
+    with pytest.raises(GR.AdmissionRefused, match="lake order"):
+        GR.migrate_legacy_percept(
+            _engine(fresh), ["d"], [[0.0]], [0.0], blob_sha256="x", blob_position=9, ledger_start=5
+        )
+    assert fresh.rows() == []
 
 
 def test_a_persisting_brain_refuses_pre_ledger_growth_without_the_go(tmp_path):
@@ -396,6 +505,28 @@ def test_provisional_debt_reds_past_its_date_and_when_stale():
         today="2026-12-05", table={"snn_data_lake/growth/grower.py::gone": ("o", "w", "2026-12-31")}
     )
     assert stale == ["snn_data_lake/growth/grower.py::gone [stale: no such function]"]
+
+
+def test_the_battery_goes_red_after_the_provisional_expiry(monkeypatch, capsys):
+    assert G.main(["--assert"]) == 0
+    monkeypatch.setattr(G, "_today", lambda: "2027-01-01")
+    assert G.main(["--assert"]) == 1
+    assert "expired 2026-12-31" in capsys.readouterr().out
+
+
+def test_lock3_a_new_reader_of_a_placement_label_reds(tmp_path):
+    assert G.label_reader_findings() == []
+    for i, code in enumerate(
+        ["def f(r):\n    return r['position']\n", "def f(r):\n    return r.get('region')\n"]
+    ):
+        root = _tree(tmp_path / f"r{i}", {"m.py": code})
+        assert G.label_reader_findings(src_root=root, known={}) == [
+            "m.py::f [unreviewed placement-label reader]"
+        ]
+    root = _tree(tmp_path / "ok", {"m.py": "def f(r):\n    return r['layer']\n"})
+    assert G.label_reader_findings(src_root=root, known={}) == []
+    stale = G.label_reader_findings(src_root=root, known={"m.py::gone": "x"})
+    assert stale == ["m.py::gone [stale reader row]"]
 
 
 def test_the_candidate_exemption_is_one_named_function_and_stale_checked():

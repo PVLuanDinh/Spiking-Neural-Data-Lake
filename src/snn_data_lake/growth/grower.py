@@ -95,28 +95,6 @@ def check_active(ids, digests, journal):
     return len(digests) - len(set(digests))
 
 
-def check_restored(ids, digests, journal):
-    """GUARD 2 AT A RESTART. The growth blob is saved at sleep entry and on close, so it LAGS the
-    ledger: units born (or retired) by refits after the last save are in the ledger and not in the
-    blob. So the restart check is: every blob row pairs, by position, with a journaled unit of the same
-    id and digest (births ever written, retired or not, plus migrated legacy units), ids unique.
-    Journaled units absent from the blob are the lag window, COUNTED, never refused or repaired.
-    Raises AdmissionRefused; returns the lag count. (Disclosed for the reviewers: this is the restart
-    form of guard 2; the adoption form, check_active, stays exact.)"""
-    if len(ids) != len(digests):
-        raise AdmissionRefused(f"guard 2: {len(ids)} unit ids for {len(digests)} restored rows")
-    if len(set(ids)) != len(ids):
-        raise AdmissionRefused("guard 2: a unit id appears on two restored rows")
-    for i, (uid, dg) in enumerate(zip(ids, digests)):
-        if uid not in journal:
-            raise AdmissionRefused(f"guard 2: restored row {i} (unit {uid}) has no birth row")
-        if journal[uid] != dg:
-            raise AdmissionRefused(
-                f"guard 2: restored row {i} (unit {uid}) differs from its birth row"
-            )
-    return len(set(journal) - set(ids))
-
-
 def _known(engine):
     ledger = engine.unit_ledger
 
@@ -178,6 +156,7 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
     if survivors != sorted(survivors) or len(survivors) != int(model.W.shape[0]):
         raise AdmissionRefused("guard 1: the survivor mask does not describe the adopted rows")
     from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2, DENSITY_FIXTURE_SOURCE
 
     old_ids = list(engine._unit_ids)
     digests = model_digests(model)
@@ -200,7 +179,8 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
             "placement_inputs": {
                 "site": list(PERCEPT_SITE),
                 "centre_um": list(PERCEPT_CENTRE_UM),
-                "density_per_mm2": "DENSITY_FIXTURE_PER_MM2",
+                "density_per_mm2": float(DENSITY_FIXTURE_PER_MM2),
+                "density_source": DENSITY_FIXTURE_SOURCE,
             },
         }
     kept = set(survivors)
@@ -248,14 +228,19 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
     return report
 
 
-def fold_percept_journal(ledger):
-    """The ledger's percept units after a restart: ({unit_id: digest} over every birth and migrated
-    legacy unit, {unit_id: birth row}, legacy ids, retired ids). Legacy units count only when a valid
-    legacy_migration marker covers them. Raises AdmissionRefused on a legacy batch
-    whose rows and marker disagree, or a legacy row after a gated birth."""
-    rows = ledger.rows()
-    births = {r["unit_id"]: r for r in ledger.units() if r.get("problem_id") == PERCEPT_PROBLEM}
-    events = ledger.events()
+def is_percept_ledger_row(row):
+    """True for a row of the percept grower's ledger (a percept birth or retirement, or a legacy row):
+    the legacy migration's lake-order check reads where the first such row sits."""
+    kind = row.get("kind")
+    if kind in ("legacy_unit", "legacy_migration"):
+        return True
+    return kind in ("unit", "unit_retire") and row.get("problem_id") == PERCEPT_PROBLEM
+
+
+def _legacy_state(rows):
+    """(marker or None, [legacy rows in lake order]); refuses two markers, rows without a marker,
+    rows that are not a prefix of the marker's (id, digest) list, and any legacy row after a gated
+    percept birth (lake order)."""
     first_birth = next(
         (
             i
@@ -268,29 +253,55 @@ def fold_percept_journal(ledger):
         r.get("kind") in ("legacy_unit", "legacy_migration") for r in rows[first_birth:]
     ):
         raise AdmissionRefused("legacy: a legacy row after a gated percept birth")
-    retired = {
-        e["unit_id"]
-        for e in events
-        if e.get("kind") == "unit_retire" and e.get("problem_id") == PERCEPT_PROBLEM
+    markers = [r for r in rows if r.get("kind") == "legacy_migration"]
+    legacy = [r for r in rows if r.get("kind") == "legacy_unit"]
+    if len(markers) > 1:
+        raise AdmissionRefused(f"legacy: {len(markers)} migration markers (one required)")
+    if not markers:
+        if legacy:
+            raise AdmissionRefused("legacy: legacy rows with no migration marker")
+        return None, []
+    m = markers[0]
+    plan = list(zip(m["unit_ids"], m["row_digests"], strict=True))
+    got = [(r["unit_id"], r["row_digest"]) for r in legacy]
+    if m.get("n_units") != len(plan) or got != plan[: len(got)]:
+        raise AdmissionRefused(
+            "legacy: the migrated rows differ from the marker's count or digests"
+        )
+    return m, legacy
+
+
+def fold_percept_journal(ledger, upto=None):
+    """The ledger's percept state over `rows[:upto]` (all rows when None): ({unit_id: digest} of the
+    units ACTIVE at that point -- births and completed legacy units minus retirements), {unit_id: birth
+    row}, legacy ids, and the legacy marker (None without one). Refuses an incomplete legacy
+    migration (rows fewer than the marker plans: a crash mid-batch; a re-run with the owner's go
+    completes it)."""
+    rows = ledger.rows()
+    marker, legacy = _legacy_state(rows)
+    if marker is not None and len(legacy) != marker["n_units"]:
+        raise AdmissionRefused(
+            f"legacy: incomplete migration ({len(legacy)} of {marker['n_units']} rows); "
+            "a re-run with the owner's go completes it"
+        )
+    view = rows if upto is None else rows[:upto]
+    births = {
+        r["unit_id"]: r
+        for r in view
+        if r.get("kind") == "unit" and r.get("problem_id") == PERCEPT_PROBLEM
     }
-    legacy = [e for e in events if e.get("kind") == "legacy_unit"]
-    markers = [e for e in events if e.get("kind") == "legacy_migration"]
-    if legacy or markers:
-        if len(markers) != 1:
-            raise AdmissionRefused(f"legacy: {len(markers)} migration markers (one required)")
-        m = markers[0]
-        if m.get("n_units") != len(legacy) or [e["row_digest"] for e in legacy] != list(
-            m["row_digests"]
-        ):
-            raise AdmissionRefused(
-                "legacy: the migrated rows differ from the marker's count or digests"
-            )
-    journal = {u: r["row_digest"] for u, r in births.items()}
+    retired = {
+        r["unit_id"]
+        for r in view
+        if r.get("kind") == "unit_retire" and r.get("problem_id") == PERCEPT_PROBLEM
+    }
+    active = {u: r["row_digest"] for u, r in births.items() if u not in retired}
     legacy_ids = set()
-    for e in legacy:
-        journal[e["unit_id"]] = e["row_digest"]
-        legacy_ids.add(e["unit_id"])
-    return journal, births, legacy_ids, retired
+    for r in view:
+        if r.get("kind") == "legacy_unit" and r["unit_id"] not in retired:
+            active[r["unit_id"]] = r["row_digest"]
+            legacy_ids.add(r["unit_id"])
+    return active, births, legacy_ids, marker
 
 
 def _code_commit():
@@ -311,134 +322,213 @@ def _code_commit():
         return "unknown"
 
 
-def migrate_legacy_percept(engine, digests, w_rows, b_rows, *, blob_sha256, blob_position):
-    """THE one-time legacy admission of pre-ledger percept growth (record r3 section 7). Called ONLY
-    by `restore_percept` (static rule), and only when the Brain was built with
+def migrate_legacy_percept(
+    engine, digests, w_rows, b_rows, *, blob_sha256, blob_position, ledger_start=None
+):
+    """THE one-time legacy admission of pre-ledger percept growth (record r3 section 7, r4 section 9).
+    Called ONLY by `restore_percept` (static rule), and only when the Brain was built with
     migrate_legacy_growth=True.
 
     HARD STOP: this writes permanent rows into the lake once and cannot be taken back. It is built
     and tested on COPIES only. The first restart on the operator's live lake needs the owner's
     go-ahead and a backup of brain_lake.bin first; nothing in this build passes the flag.
 
-    Writes one "legacy_unit" row per blob row (origin "legacy", ticket null, problem
-    LEGACY_PROBLEM, placement absent, the blob's sha256 and lake position, the code commit and UTC
-    time), then one "legacy_migration" marker with the count and the digest list. Refuses when the
-    ledger already holds a percept birth or a marker. Returns the legacy unit ids."""
+    MARKER FIRST: one "legacy_migration" row carrying the full plan (count, unit ids, row digests, the
+    blob's sha256 and lake position, code commit, UTC time), then one "legacy_unit" row per blob row
+    (origin "legacy", ticket null, problem LEGACY_PROBLEM, placement absent). A crash after row k of n
+    leaves a marker and a k-row prefix; a re-run with the same blob finishes rows k+1..n and writes
+    nothing else (idempotent). Refuses: a gated percept birth already in the ledger; a marker whose
+    plan is not this blob's; a blob whose lake position does not precede the first ledger row
+    (`ledger_start`, when the ledger lives in the same lake). Returns the legacy unit ids."""
     import datetime
 
     ledger = engine.unit_ledger
-    if any(r.get("problem_id") == PERCEPT_PROBLEM for r in ledger.units()):
+    rows = ledger.rows()
+    if any(r.get("kind") == "unit" and r.get("problem_id") == PERCEPT_PROBLEM for r in rows):
         raise AdmissionRefused("legacy: the ledger already holds gated percept births")
-    if any(e.get("kind") in ("legacy_migration", "legacy_unit") for e in ledger.events()):
-        raise AdmissionRefused("legacy: a migration already ran on this lake")
-    first = max((r["unit_id"] for r in ledger.units()), default=-1) + 1
-    ids = list(range(first, first + len(digests)))
-    commit, when = _code_commit(), datetime.datetime.now(datetime.UTC).isoformat()
+    marker, legacy = _legacy_state(rows)
+    if marker is None:
+        if ledger_start is not None and (blob_position is None or blob_position > ledger_start):
+            raise AdmissionRefused(
+                "legacy: the growth record does not precede the ledger's first row in lake order"
+            )
+        first = max((r["unit_id"] for r in rows if "unit_id" in r), default=-1) + 1
+        marker = {
+            "kind": "legacy_migration",
+            "n_units": len(digests),
+            "unit_ids": list(range(first, first + len(digests))),
+            "row_digests": list(digests),
+            "growth_record_sha256": blob_sha256,
+            "growth_record_position": blob_position,
+            "code_commit": _code_commit(),
+            "migrated_at": datetime.datetime.now(datetime.UTC).isoformat(),
+            "expires": PROVISIONAL_EXPIRES,
+        }
+        json.dumps(marker, allow_nan=False)
+        ledger.record_event(marker)
+    elif list(marker["row_digests"]) != list(digests) or (
+        marker["growth_record_sha256"] != blob_sha256
+    ):
+        raise AdmissionRefused("legacy: a migration of a different growth record already ran")
     common = {
-        "problem_id": LEGACY_PROBLEM,
-        "origin": "legacy",
-        "ticket": None,
-        "placement": None,
-        "growth_record_sha256": blob_sha256,
-        "growth_record_position": blob_position,
-        "code_commit": commit,
-        "migrated_at": when,
+        k: marker[k]
+        for k in ("growth_record_sha256", "growth_record_position", "code_commit", "migrated_at")
     }
-    rows = [
-        {
+    done = len(legacy)
+    for uid, dg, w, t in list(zip(marker["unit_ids"], digests, w_rows, b_rows, strict=True))[done:]:
+        row = {
             "kind": "legacy_unit",
             "unit_id": uid,
             "row_digest": dg,
             "w_in": [float(x) for x in w],
             "threshold": float(t),
             "window": int(engine._T),
+            "problem_id": LEGACY_PROBLEM,
+            "origin": "legacy",
+            "ticket": None,
+            "placement": None,
             **common,
         }
-        for uid, dg, w, t in zip(ids, digests, w_rows, b_rows)
-    ]
-    for row in rows:  # all serialise before any is written (immortal rows)
         json.dumps(row, allow_nan=False)
-    for row in rows:
         ledger.record_event(row)
-    ledger.record_event(
-        {
-            "kind": "legacy_migration",
-            "n_units": len(rows),
-            "row_digests": list(digests),
-            "expires": PROVISIONAL_EXPIRES,
-            **{k: common[k] for k in ("growth_record_sha256", "growth_record_position")},
-            "code_commit": commit,
-            "migrated_at": when,
-        }
-    )
-    return ids
+    return list(marker["unit_ids"])
 
 
-def restore_percept(engine, model, blob_ids, placed, *, blob_sha256, blob_position, migrate):
+def _refuse(engine, exc):
+    engine.growth_refused = str(exc)
+    engine.growth_restore_faults += 1
+    return False
+
+
+def restore_percept(
+    engine,
+    model,
+    blob_ids,
+    placed,
+    batch_beta,
+    *,
+    watermark,
+    blob_sha256,
+    blob_position,
+    migrate,
+    ledger_start=None,
+):
     """THE restart install (one-grower T2): the only other writer of the engine's live model.
 
     No ledger (a non-persisting brain, or a bare engine): the blob's ids (or 0..n-1 for a pre-ledger
     blob) are taken as written; there are no tickets in a fresh process to check against (disclosed).
-    Ledger bound: fold the journal, then guard 2 on the blob's (id, digest) pairs. A pre-ledger blob
-    (no unit ids) is migrated only under `migrate` on a ledger with no percept birth and no marker;
-    otherwise it is refused. A refusal FAILS SAFE: nothing is installed, growth stays closed for this
-    process (engine.growth_refused names why), no repair row is written. Returns True if installed."""
+
+    Ledger bound (record r4 section 9): the blob carries the ledger WATERMARK it was saved at (the row
+    count then). Up to the watermark the check is EXACT: the blob's (id, digest) pairs are exactly the
+    units active at the watermark -- a unit missing from the blob, or a unit in it that was retired by
+    then, refuses. After the watermark: a retirement is honoured (its row is dropped, never brought
+    back); a birth is REINSTALLED from its birth row (frozen input row and bias; readout column zero
+    until the next refit re-solves it). A pre-ledger blob (no ids) is migrated only under `migrate`.
+    A refusal FAILS SAFE: nothing installed, growth closed for this process (engine.growth_refused),
+    no repair row. `batch_beta` is the engine's instrument beta (L, m) aligned with the blob rows.
+    Returns True if installed."""
+    import torch
+
     digests = model_digests(model)
     ledger = engine.unit_ledger
-    legacy_ids = set()
+    legacy_ids, labels = set(), {}
+    report = None
     if ledger is None:
         ids = list(blob_ids) if blob_ids is not None else list(range(len(digests)))
-        journal = dict(zip(ids, digests))
+        journal = dict(zip(ids, digests, strict=True))
     else:
         try:
-            journal, births, legacy_ids, _retired = fold_percept_journal(ledger)
             if blob_ids is None:
                 if not migrate:
                     raise AdmissionRefused(
                         "pre-ledger growth found: migration needs the owner's go "
                         "(migrate_legacy_growth=True, after a lake backup)"
                     )
-                w_rows = model.W.detach().cpu().tolist()
-                b_rows = model.b.detach().cpu().tolist()
                 ids = migrate_legacy_percept(
                     engine,
                     digests,
-                    w_rows,
-                    b_rows,
+                    model.W.detach().cpu().tolist(),
+                    model.b.detach().cpu().tolist(),
                     blob_sha256=blob_sha256,
                     blob_position=blob_position,
+                    ledger_start=ledger_start,
                 )
-                journal, births, legacy_ids, _retired = fold_percept_journal(ledger)
+                journal, births, legacy_ids, _m = fold_percept_journal(ledger)
+                check_active(ids, digests, journal)
+                report = {"rows": len(ids), "dropped": 0, "reinstalled": 0}
             else:
-                ids = list(blob_ids)
-            lag = check_restored(ids, digests, journal)
+                n_rows = len(ledger.rows())
+                if watermark is None or not 0 <= watermark <= n_rows:
+                    raise AdmissionRefused(
+                        f"guard 2: the growth record's ledger watermark {watermark} is not a "
+                        f"position in this ledger ({n_rows} rows)"
+                    )
+                at_wm, births, legacy_ids, _m = fold_percept_journal(ledger, upto=watermark)
+                check_active(list(blob_ids), digests, at_wm)  # EXACT up to the watermark
+                now, births, legacy_ids, _m = fold_percept_journal(ledger)
+                keep = [i for i, u in enumerate(blob_ids) if u in now]
+                new = [u for u in now if u not in at_wm]  # born after the watermark, lake order
+                for u in new:
+                    r = births[u]
+                    if row_digest(r["w_in"], r["threshold"]) != r["row_digest"]:
+                        raise AdmissionRefused(f"guard 2: birth row of unit {u} fails its digest")
+                W = model.W.detach().cpu().tolist()
+                bb = model.b.detach().cpu().tolist()
+                beta = model.beta.detach().cpu().tolist()
+                inst = batch_beta.detach().cpu().tolist()
+                m_out = int(model.beta.shape[1])
+                # the active matrix is REBUILT from kept blob rows plus journaled births (each already
+                # admitted with its ticket): a re-install, not a new unit
+                rows_w = [W[i] for i in keep] + [list(births[u]["w_in"]) for u in new]
+                rows_b = [bb[i] for i in keep] + [float(births[u]["threshold"]) for u in new]
+                zero = [0.0] * m_out
+                rows_beta = [beta[i] for i in keep] + [zero for _ in new]
+                rows_inst = [inst[i] for i in keep] + [zero for _ in new]
+                dev = model.W.device
+                model.W = torch.tensor(rows_w, dtype=torch.float32, device=dev).reshape(
+                    len(rows_w), int(model.d_in)
+                )
+                model.b = torch.tensor(rows_b, dtype=torch.float32, device=dev)
+                model.beta = torch.tensor(rows_beta, dtype=torch.float32, device=dev).reshape(
+                    len(rows_w), m_out
+                )
+                batch_beta = torch.tensor(rows_inst, dtype=torch.float32, device=dev).reshape(
+                    len(rows_w), m_out
+                )
+                placed = [placed[i] for i in keep] + [None for _ in new]
+                ids = [blob_ids[i] for i in keep] + new
+                digests = model_digests(model)
+                journal = {u: now[u] for u in ids}
+                check_active(ids, digests, journal)
+                report = {
+                    "rows": len(ids),
+                    "dropped": len(blob_ids) - len(keep),
+                    "reinstalled": len(new),
+                }
         except AdmissionRefused as exc:
-            engine.growth_refused = str(exc)
-            engine.growth_restore_faults += 1
-            return False
-        engine.last_restore = {"rows": len(ids), "lag_units": lag, "legacy_units": len(legacy_ids)}
-        journal = {u: journal[u] for u in ids}  # the live set is what the blob holds
-        placed = [
-            (births[u]["position"][4], births[u]["layer"], births[u]["sign"])
-            if u in births
-            else (placed[i] if placed is not None and i < len(placed) else None)
-            for i, u in enumerate(ids)
-        ]
-    engine._journal = journal
-    engine._legacy_ids = legacy_ids
-    if ledger is not None:  # born units' labels from their birth rows (G7 LABEL_FIELDS + origin)
+            return _refuse(engine, exc)
         from snn_data_lake.gates.unit_label_gate import LABEL_FIELDS
 
-        engine._unit_labels = {
+        labels = {
             u: {**{k: births[u][k] for k in LABEL_FIELDS}, "origin": births[u]["origin"]}
             for u in ids
             if u in births
         }
+        placed = [
+            (labels[u]["position"][4], labels[u]["layer"], labels[u]["sign"])
+            if u in labels
+            else placed[i]
+            for i, u in enumerate(ids)
+        ]
+        engine._next_batch = ledger.next_batch_id()
+    engine.last_restore = report
+    engine._journal = journal
+    engine._legacy_ids = legacy_ids
+    engine._unit_labels = labels
+    engine._batch_beta = batch_beta
     engine._model = model
     engine._unit_ids = ids
     engine._placement = placed
-    if ledger is not None:
-        engine._next_batch = ledger.next_batch_id()
     return True
 
 

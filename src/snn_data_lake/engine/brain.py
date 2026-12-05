@@ -1765,8 +1765,17 @@ class Brain:
                     from snn_data_lake.substrate.home import load_growth
 
                     blob, position = load_growth(with_position=True)
+                    start = None
+                    if self._migrate_legacy_growth:  # the legacy path's lake-order check only
+                        from snn_data_lake.growth.grower import is_percept_ledger_row
+                        from snn_data_lake.substrate.home import first_goal_row_position
+
+                        start = first_goal_row_position(is_percept_ledger_row)
                     eng.restore_growth_state(
-                        blob, position=position, migrate_legacy=self._migrate_legacy_growth
+                        blob,
+                        position=position,
+                        migrate_legacy=self._migrate_legacy_growth,
+                        ledger_start=start,
                     )
                 except Exception:  # a broken or absent record must never block brain construction
                     pass

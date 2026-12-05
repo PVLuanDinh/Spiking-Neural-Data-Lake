@@ -1731,6 +1731,26 @@ def load_growth(path=None, *, with_position=False):
     return latest_legacy
 
 
+def first_goal_row_position(match, path=None):
+    """The 1-based lake record position (load_growth's numbering) of the first _T_GOAL event row for
+    which `match(row)` is true, or None. One-grower T2's legacy migration requires the growth record it
+    migrates to precede the ledger's first row in lake order. A full replay: run only on that path."""
+    import json
+
+    pos = 0
+    for payload in _log(path).replay():
+        pos += 1
+        if payload[:1] != _T_GOAL:
+            continue
+        try:
+            row = json.loads(payload[1:].decode("utf-8"))
+        except Exception:
+            continue
+        if isinstance(row, dict) and match(row):
+            return pos
+    return None
+
+
 def banner(part, lake=True, knowledge=True):
     """One-line ASCII boot banner: which durable home this part attached to + how much it remembers."""
     bits = [f"[boot] {part} attached to durable home {home()}"]

@@ -885,13 +885,87 @@ def model_writer_findings(src_root=None, writers=None):
     return sorted(set(out))
 
 
+#: LOCK 3 of the provisional placement (record r2 section 6): no code may read a percept unit's map
+#: position, site, region or membership while its placement is provisional. Statically: every src
+#: function that reads one of these label keys (a constant subscript or .get) is listed here with why it
+#: is not a reader of a provisional percept placement; any NEW reader reds until reviewed. Shrink-only,
+#: stale-checked. BLIND SPOTS, disclosed: a key held in a variable (labels_by(records, key)), getattr,
+#: and a position unpacked by index from a row fetched elsewhere.
+PLACEMENT_LABEL_KEYS = frozenset(
+    {"position", "site", "region", "x_um", "y_um", "membership", "placement_inputs"}
+)
+KNOWN_LABEL_READERS = {
+    "snn_data_lake/gates/unit_label_gate.py::_check_position": "the admission check itself",
+    "snn_data_lake/gates/unit_label_gate.py::_check_region": "the admission check itself",
+    "snn_data_lake/gates/unit_label_gate.py::_depth": "laminar depth (position[4]), not the map site",
+    "snn_data_lake/gates/unit_label_gate.py::_self_check": "the gate's constructed reds",
+    "snn_data_lake/growth/grower.py::admit_percept": "laminar depth only (position[4])",
+    "snn_data_lake/growth/grower.py::restore_percept": "laminar depth only (position[4])",
+    "snn_data_lake/growth/growth_loop.py::Ledger._birth_row": "copies the label into the birth row",
+    "snn_data_lake/growth/wiring_prior.py::attach_probabilities": "taught grown-segment return wiring; NG-SNN percept units have input rows only and are never wired (design section 2)",
+    "snn_data_lake/growth/wiring_prior.py::xy": "taught grown-segment return wiring (as above)",
+    "snn_data_lake/infra/brain_geometry.py::main": "module geometry self-check; no unit labels",
+    "snn_data_lake/instruments/h01_distance_kernel.py::_gather": "H01 connectome records, not grown units",
+    "snn_data_lake/instruments/h01_distance_kernel.py::calibrate_bands": "H01 connectome records",
+    "snn_data_lake/instruments/h01_distance_kernel.py::read_t3": "H01 connectome records",
+    "snn_data_lake/instruments/h01_distance_kernel.py::score_h01": "H01 connectome records",
+    "snn_data_lake/instruments/h01_partb_tangential.py::calibrate_bands": "H01 Part B records",
+    "snn_data_lake/instruments/h01_partb_tangential.py::states": "H01 Part B records",
+}
+
+
+def _label_readers(root):
+    out = set()
+    for py in sorted(root.rglob("*.py")):
+        try:
+            tree = ast.parse(py.read_text(encoding="utf-8"))
+        except SyntaxError:
+            continue
+        funcs = None
+        for node in ast.walk(tree):
+            key = None
+            if (
+                isinstance(node, ast.Subscript)
+                and isinstance(node.ctx, ast.Load)
+                and isinstance(node.slice, ast.Constant)
+            ):
+                key = node.slice.value
+            elif (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "get"
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+            ):
+                key = node.args[0].value
+            if not isinstance(key, str) or key not in PLACEMENT_LABEL_KEYS:
+                continue
+            funcs = funcs if funcs is not None else _qualnames(tree)
+            enc = _enclosing(funcs, node.lineno)
+            out.add(f"{py.relative_to(root).as_posix()}::{enc[0] if enc else '<module>'}")
+    return out
+
+
+def label_reader_findings(src_root=None, known=None):
+    """New readers of a placement label key (lock 3) and stale KNOWN_LABEL_READERS rows."""
+    known = KNOWN_LABEL_READERS if known is None else known
+    found = _label_readers(_root(src_root))
+    return sorted(f"{k} [unreviewed placement-label reader]" for k in found - set(known)) + sorted(
+        f"{k} [stale reader row]" for k in set(known) - found
+    )
+
+
+def _today():
+    import datetime
+
+    return datetime.date.today().isoformat()
+
+
 def provisional_findings(today=None, src_root=None, table=None):
     """KNOWN_PROVISIONAL rows past their date (a battery past it stays red until the owner extends it
     or the debt retires) or naming a function that no longer exists (stale)."""
-    import datetime
-
     table = KNOWN_PROVISIONAL if table is None else table
-    today = today or datetime.date.today().isoformat()
+    today = today or _today()
     root = _root(src_root)
     out = []
     for key, (_owner, _why, expires) in sorted(table.items()):
@@ -955,6 +1029,10 @@ def report():
     lines.append(f"  density literals in src (GAP4 r21 6.4): {density_literal_findings()}")
     lines.append(f"  candidate computation (one named exemption): {sorted(CANDIDATE_COMPUTATION)}")
     lines.append(f"  one-writer rule (guard 1): {model_writer_findings()}")
+    lines.append(
+        f"  placement-label readers (lock 3; {len(KNOWN_LABEL_READERS)} reviewed): "
+        f"{label_reader_findings()}"
+    )
     lines.append(
         f"  provisional debt ({len(KNOWN_PROVISIONAL)} dated rows): {provisional_findings()}"
     )
@@ -1077,6 +1155,7 @@ def main(argv=None):
         + density_literal_findings()
         + model_writer_findings()
         + provisional_findings()
+        + label_reader_findings()
     )
     if "--assert" in argv and bad:
         print(f"UNIT_LABEL_GATE ASSERT FAILED: {bad}")

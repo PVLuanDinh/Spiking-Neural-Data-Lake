@@ -180,3 +180,43 @@ pinned to the operator's machine; they fail in the cloud container even on the u
   the next ledger-bound restart then refuses its blob (no births). Fails safe, disclosed.
 - **Duplicates measured.** Identical rows appear (seed 7: 2 at the last adoption of 600 ticks); counted in
   `state()["admission"]["duplicate_rows"]`.
+
+## 9. Reviewers' read of 12bc7fa9, folded (r4, 2026-12-05)
+
+- **Restart check: watermark, exact up to it (supersedes section 8's subset check).** Each growth save records
+  `ledger_watermark` = the ledger's row count at the save. At a restart, the blob's (id, digest) pairs must be
+  EXACTLY the units active at the watermark (births minus retirements up to it, plus completed legacy units): a
+  missing unit, an extra unit, or a unit retired by then refuses. After the watermark: a retirement is honoured (its
+  row is dropped, never brought back); a birth is REINSTALLED from its birth row (frozen input row and bias; readout
+  and instrument columns zero until the next refit re-solves them). So ledger and brain agree after every restart.
+  A blob with ids and no watermark, or a watermark past the ledger's end, refuses. Reds: a save that dropped a row; a
+  unit retired before the watermark still in the save; the same retirement after the watermark honoured; watermark
+  missing or beyond the ledger. Not taken: saving growth after every admission (no change to Brain's cadence). The
+  restored `acc` is the blob model's until the next refit (disclosed).
+- **The gap premise (reviewer B), answered by code read, no live data read.** `close()` runs `_close_rest`, which
+  calls `_flush_growth`; the daemon (engine/learn_daemon.py) reaches `close()` through `_shutdown` both on its
+  restart-for-a-new-commit path and through `atexit`. So a clean exit leaves a zero gap. A gap remains after a hard
+  kill (atexit does not run on SIGKILL or a Windows TerminateProcess), after a crash, and when `_flush_growth`'s bare
+  `except` swallows a save failure; that swallow is silent today (its own docstring says so). With the watermark, a
+  save that dropped rows now refuses instead of reading as lag. Which of these happens on the operator's machine is
+  NOT measured; it needs the live daemon's exits read there.
+- **Legacy migration: marker first, idempotent completion, lake order.** The `legacy_migration` row is written
+  FIRST with the full plan (count, unit ids, row digests, blob sha256 and position, commit, time), then the rows. A
+  crash after row k leaves a k-row prefix: the fold refuses it as incomplete, and a re-run with the owner's go and
+  the same blob writes rows k+1..n and nothing else; a re-run after completion writes nothing. A different blob
+  refuses. The blob's lake position must precede the first percept ledger row (Brain computes it, only on the
+  migration path, with `home.first_goal_row_position`). Reds: crash after row 2; extra unplanned legacy row; a
+  legacy row after a gated birth; a blob after the ledger's first row.
+- **Lock 3 is now a static red.** `unit_label_gate.label_reader_findings`: every src function reading a placement
+  label key (position, site, region, x_um, y_um, membership, placement_inputs) by constant subscript or `.get` is
+  listed in KNOWN_LABEL_READERS with why it does not read a provisional percept placement (16 rows: the gate's own
+  checks, laminar depth reads, the birth-row copy, taught-segment wiring, H01 instruments); a new reader reds; stale
+  rows red. Blind spots disclosed in the table's comment.
+- **Placement inputs store the number** (2.7e4) and `density_source` (placement.DENSITY_FIXTURE_SOURCE; no
+  versioned fixture record exists).
+- **Expiry test:** `test_the_battery_goes_red_after_the_provisional_expiry` (the gate's `--assert` returns 1 when the
+  date is past 2026-12-31).
+- **Placement-null depth 0.5 -> 0.2:** dated amendments appended to s1-placement-null.md and g3-t0-baseline.md;
+  both tests carry the new constant. Condition: the T0 `neuter_place` arm reproduces its recorded growth fingerprint
+  on the operator's machine, label fields aside.
+- **Duplicates:** fixed in its own commit and row (section 10).

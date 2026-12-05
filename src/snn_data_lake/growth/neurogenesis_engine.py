@@ -959,6 +959,11 @@ class NeurogenesisSelfImprove:
         # installed outside the admission (a test poking _model) has no ids and writes none.
         ids = self._unit_ids if len(self._unit_ids) == int(m.W.shape[0]) else None
         extra = {} if ids is None else {"unit_ids": np.array(ids, dtype=np.int64)}
+        # one-grower T2 (record r4 section 9): the ledger row count this save covers (the WATERMARK a
+        # restart checks exactly up to), and the next batch id (the refit seed's durable cursor)
+        if self.unit_ledger is not None:
+            extra["ledger_watermark"] = np.array(len(self.unit_ledger.rows()), dtype=np.int64)
+        extra["next_batch"] = np.array(int(self._next_batch), dtype=np.int64)
         buf = io.BytesIO()
         np.savez(
             buf,
@@ -1026,7 +1031,7 @@ class NeurogenesisSelfImprove:
         )
         return buf.getvalue()
 
-    def restore_growth_state(self, blob, *, position=None, migrate_legacy=False):
+    def restore_growth_state(self, blob, *, position=None, migrate_legacy=False, ledger_start=None):
         """Rebuild the retained substrate from `growth_state_bytes`. True if restored.
 
         Refuses rather than half-restores: a wrong format tag, a missing array or a shape that does
@@ -1066,6 +1071,8 @@ class NeurogenesisSelfImprove:
                 # optional -- absent in every blob written before `decide` had a prior to restore
                 z_pc = z["prior_class"] if "prior_class" in z else None
                 z_ids = z["unit_ids"] if "unit_ids" in z else None  # absent before the T3 cutover
+                z_wm = z["ledger_watermark"] if "ledger_watermark" in z else None
+                z_nb = z["next_batch"] if "next_batch" in z else None
         except Exception:
             return False
         if W.ndim != 2 or beta.ndim != 2 or b.ndim != 1:
@@ -1115,24 +1122,31 @@ class NeurogenesisSelfImprove:
 
         from snn_data_lake.growth.grower import restore_percept
 
+        # the instrument: the persisted batch beta when the blob carries it (L1c), else the only
+        # beta there is (a legacy blob: the online beta becomes the instrument until the next
+        # open-gate solve -- disclosed in the record); restore_percept keeps it row-aligned
+        if z_bb is not None and tuple(z_bb.shape) == tuple(beta.shape):
+            batch_beta = torch.tensor(z_bb, dtype=torch.float32, device=model.device)
+        else:
+            batch_beta = model.beta.detach().clone()
+        if z_nb is not None:
+            self._next_batch = max(self._next_batch, int(z_nb))
         if not restore_percept(
             self,
             model,
             blob_ids,
             placed,
+            batch_beta,
+            watermark=None if z_wm is None else int(z_wm),
             blob_sha256=hashlib.sha256(blob).hexdigest(),
             blob_position=position,
             migrate=migrate_legacy,
+            ledger_start=ledger_start,
         ):
             return False
-        # the instrument: the persisted batch beta when the blob carries it (L1c), else the only
-        # beta there is (a legacy blob: the online beta becomes the instrument until the next
-        # open-gate solve -- disclosed in the record)
-        if z_bb is not None and tuple(z_bb.shape) == tuple(beta.shape):
-            self._batch_beta = torch.tensor(z_bb, dtype=torch.float32, device=model.device)
-        else:
-            self._batch_beta = model.beta.detach().clone()
-        self._n_units = n_units
+        # rows after the ledger watermark may have been dropped or reinstalled (one-grower T2): the
+        # count is the installed model's; `acc` is the blob model's until the next refit (disclosed)
+        self._n_units = int(self._model.W.shape[0])
         self._acc = acc
         self.ticks = max(self.ticks, ticks)
         # (PLACEMENT came back above, through restore_percept: from the blob, DERIVED when the blob
