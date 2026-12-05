@@ -218,7 +218,8 @@ def run_task(
         if arm == "R":
             from snn_data_lake.substrate.home import save_state
 
-            save_state(REPLAY_STATE, update_replay_store(store, live, labels, seed, t, frames_of))
+            fed_live = [r for r, _lab, o in items if o == "live"]  # reviewer A #7: only what R trained on (v7 A4)
+            save_state(REPLAY_STATE, update_replay_store(store, fed_live, labels, seed, t, frames_of))
         dp, dkt = brain.state()["reservoir_ticks"] - p0, brain.reservoir._kt.tick_index - kt0
         if (
             dkt != brain.reservoir.t_in * dp
