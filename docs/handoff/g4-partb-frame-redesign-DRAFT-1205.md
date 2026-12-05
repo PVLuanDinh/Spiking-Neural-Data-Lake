@@ -120,3 +120,22 @@ is the fallback, not the first choice.
    so it cannot catch a wrong frame; frame validity rests on the soma check alone.
 10. **Hash gate:** the reader refuses any npz whose full sha256 is not the pinned one (a1d0491a...), so the rebuilt
     file holding edge arrays can never be read. (Already true of `t3._verified`; a red is added with the build.)
+
+### 7.1 r1 SIGNED by A and B (relayed 20:09Z), with three folds. Where 7.1 differs from 7, 7.1 wins.
+
+1. **Item 4, the gradient grid:** the grid covers only points within **50 um of a soma** (20 um spacing). The
+   0.05 x median rule is unchanged. The smallest gradient anywhere in the full convex hull is reported beside it as a
+   note only, because a curved sheet's hull includes empty space where a stationary point says nothing. A's 100 um is
+   recorded as the losing value.
+2. **Item 5, long pairs:** the record states D_MAX, the largest tangential distance up to which fewer than 10 % of
+   pairs are excluded by the 30-degree rule. The kernel and density are claimed only up to D_MAX, and the record says
+   the kernel says nothing beyond it. The excluded share is reported by distance bin, computed on all pairs, never on
+   edges.
+3. **Cascade order (A):** F2's validity check (cross-fitted soma statistic, whole-band order, vanishing normal,
+   30-degree share and D_MAX, noise references) runs on H01 POSITIONS FIRST, since it needs no seeds. Planted rows are
+   written only for a frame that passed. F3 reusing 10900-10947 is accepted by both: F3's rows carry F3's identity,
+   and F2's rows, if any, are kept and never overwritten.
+
+Accepted as pinned: 5 equal-count theta blocks with the bar on the cross-fitted fraction and kernel scoring on the
+single full fit; both noise references at 20 draws, median, never a bar; npz hash refusal; "the planted stage cannot
+catch a wrong frame".
