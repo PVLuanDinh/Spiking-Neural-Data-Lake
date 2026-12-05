@@ -189,13 +189,31 @@ def reservoir_carrier(pool, seed, ticks):
     }
 
 
-def restore_reservoir(rec, seed):
-    """(pool, ticks) rebuilt from `rec` onto a fresh `make_reservoir(seed)`; ValueError("REFUSED:
-    ...") for a malformed record, one bound to another build (`foreign`), or one whose restored
-    pool does not reproduce the recorded fingerprint. Nothing is installed on a refusal."""
+def reservoir_from_joins(seed, joins=()):
+    """`make_reservoir(seed)` grown by every journaled "join" row in `joins` (lake order; rows of other
+    kinds are skipped) through `KernelLsmPool.apply_join`, the one path the live join applies by
+    (growth/feed_readout.join_fed_unit). Carriers at rest. ValueError("REFUSED: ...") for a join row
+    with no journaled params (unverifiable); apply_join refuses a row for another N or one whose
+    staged params differ from the journaled ones. The born feed's handover is not rebuilt here
+    (docs/handoff/RESERVOIR-JOINED-RESTORE-1205.md C1)."""
+    pool = make_reservoir(seed)
+    for row in joins:
+        if row.get("kind") != "join":
+            continue
+        if row.get("params") is None:
+            raise ValueError(f"REFUSED: join row for unit {row.get('unit_id')} has no params")
+        pool.apply_join(row)
+    return pool
+
+
+def restore_reservoir(rec, seed, joins=()):
+    """(pool, ticks) rebuilt from `rec` onto `reservoir_from_joins(seed, joins)`; ValueError("REFUSED:
+    ...") for a malformed record, one bound to another build (`foreign`; a grown pool's record without
+    its join rows reads as foreign), or one whose restored pool does not reproduce the recorded
+    fingerprint. Nothing is installed on a refusal."""
     from snn_data_lake.gates.replay_gate import restore
 
-    pool = make_reservoir(seed)
+    pool = reservoir_from_joins(seed, joins)
     binding = _reservoir_binding(pool, seed)
     if not (isinstance(rec, dict) and set(rec) == set(binding) | _RESERVOIR_STATE_KEYS):
         raise ValueError("REFUSED: malformed reservoir record")
