@@ -1407,7 +1407,8 @@ label attachments).
 - Stream: keyed by (seed, unit_id, row, slot); no two keys share a stream, and a column never depends on the
   order units were admitted in.
 - Journal: the admit event carries the SPARSE COLUMN ITSELF (the kept (target, weight) pairs, about k of them)
-  with the law name, the key and the column's digest; never the dense matrix, and never a digest alone. (A
+  with the law name, the key, the column's digest, and the pool size and parameter fingerprint it was drawn
+  on; never the dense matrix, and never a digest alone. (A
   re-derivation after a leave would read different weight signs, because `apply_leave` zeroes the left unit's
   row, and would refuse a healthy unit.) The column is FIXED AT ADMISSION: a pool unit that joins later gets a
   zero entry. (As built the adapter strict-zips the supplied column to pool size and journals the whole matrix;
@@ -1427,6 +1428,7 @@ label attachments).
   norm-matched to the encoder's live input columns. Scale trigger: the dense law REOPENS if the join is dropped
   or reads NOT MET, if a fed unit's column outlives one sleep without joining or retiring, or if the pool
   exceeds 2,048 units (above that the dense column is refused). The pool size it was declared at is recorded.
+  The fallback's reference norm is read ONCE, at admission, and recorded (as the join contrast's A2 says).
 
 **(d2) "return": rows start at zero.** Red: within 10 rewarded episodes (the plan's stable-10 window; the
 mechanical minimum is 2) at least one return weight leaves zero, where "leaves zero" means above 1 % of the
@@ -1466,6 +1468,14 @@ Disclosed limit, NOT changed here: `grown_source` seeds candidate c at (run seed
 leaves the block, so in a 64-seed block a run at seed s can draw at most 772064 - s candidates (one at
 772063) and neighbouring run seeds share candidate streams; the join contrast must not draw candidates through
 `grown_source` on this block until that keying is replaced (the per-unit string key G3's runners use).
+**LAPSED 2026-12-05 (dated line):** PR 23 merged the landing branch (PR 18 at 469c7678, carrying R-KEY-UNIQUE
+9416996a). `grown_source` now keys each candidate by the string stream
+"g9:candidate:<seed>:<problem>:<ordinal>", so no draw is an integer seed, the block check inside
+`grown_source` is gone (the run seed is checked once, at the adapter's construction, against
+`seed_block(allowed_block)`), and neighbouring run seeds share no stream (red:
+`test_neighbouring_run_seeds_in_the_join_block_share_no_candidate_stream`). The guard sites reading the shared
+constant are therefore three plus the adapter's constructor. This also closes "fix G9 grown_source keying
+before any G9 seed".
 
 ## DATED ADDENDUM 2026-12-05 (f): rulings on C16 fold 1, C10 and C9 (reviewers A and B; pre-data)
 

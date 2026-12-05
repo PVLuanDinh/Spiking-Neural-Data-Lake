@@ -52,3 +52,18 @@ def test_the_named_block_admits_its_own_seeds_and_refuses_g3s_and_its_neighbours
             gl.CanonicalGrowthAdapter(object(), object(), seed=seed, allowed_block=JOIN)
     with pytest.raises(ValueError):
         gl.make_admission(**KW, seed=772000, allowed_block=(772000, 773000))
+
+
+def test_neighbouring_run_seeds_in_the_join_block_share_no_candidate_stream():
+    lo, hi = JOIN
+    keys = [gl.candidate_stream_key(s, "p", c) for s in range(lo, hi) for c in range(200)]
+    assert len(set(keys)) == len(keys) and not any(isinstance(k, int) for k in keys)
+    items = [((1, 2, 3), [1.0, 0.0], [0.5, 0.5]), ((3, 1, 2), [0.0, 1.0], [0.5, 0.5])]
+
+    def row(seed, ordinal):
+        key = gl.candidate_stream_key(seed, "p", ordinal)
+        return gl.trace_train([0.1] * 3, 1.0, 12, 8.0, items, 0.05, 2, seed=key)
+
+    # the old `run seed + c` keying made (s, c + 1) and (s + 1, c) the same stream
+    assert row(lo, 1) != row(lo + 1, 0) and row(lo, 0) != row(lo + 1, 0)
+    assert row(hi - 1, 5) == row(hi - 1, 5)  # the last seed of the block draws past one candidate
