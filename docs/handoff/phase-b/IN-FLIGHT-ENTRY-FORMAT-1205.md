@@ -25,7 +25,7 @@ structure_watermark, in_flight)). This note does not redefine v4. It fixes only 
 2. Refuse a non-empty `in_flight` on a pool whose spec names no autapse delays (1, 2, 3) (as PR 38 does now,
    by name), and an entry whose (pre, delay) has no self bundle in the restored table (a zero weight
    compiles no bundle).
-3. Re-route after structure replay and carriers (PR 38's order): for each entry, append the key
+3. (Not a v4 restore path; see the last section.) Live append order, for reference: for each entry, append the key
    (pre, pre mod P, delay) to ring[pre mod P][(tick_index + offset) mod (max_delay + 1)], entries taken in
    ascending (offset - delay, pre) order, which is the live route's append order (route tick first, then
    sorted fired units). Slot order cannot change any delivery (integer sums), but it keeps kernel_hex
@@ -40,9 +40,12 @@ structure_watermark, in_flight)). This note does not redefine v4. It fixes only 
 slot-absolute form. `in_flight` must NOT become a second, divergent source of state (C). kernel_hex's ring part
 depends on P while `in_flight` does not (D). The joint reading, as passed to the restore thread:
 - the restored pool's own `in_flight()` is recomputed and must equal the record's member; a mismatch refuses;
-- where P is unchanged, the rings come back from kernel_hex; where P differs, kernel_hex's rings cannot apply and
-  `in_flight` fills them (rule 3 above), then the same comparison runs.
-Which code path does this is PR 38's. Reader rule 3 above is the fill used when P differs.
+- the rings come back from the kernel capture (kernel_hex), never from `in_flight`;
+- the record's binding carries P, and a restore at a different P REFUSES by name. There is no fallback to
+  `in_flight`; restoring across P would be its own dated change with its own red.
+(Settled for v4 by C and D, coordinator relay 10:35Z; an earlier "in_flight fills the rings when P differs"
+proposal was superseded.) Reader rule 3 above is therefore NOT a restore path in v4: it states only the live
+append order a recomputation reproduces.
 
 The entry format to cite is the built one: sorted, unique `(offset, pre, delay)` int64 rows, as
 `KernelLsmPool.in_flight()` returns them (2c75c02f), serialized as a JSON list of 3-integer lists (D).
