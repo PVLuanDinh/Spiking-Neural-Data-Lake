@@ -47,7 +47,7 @@ T_in 1, g 4, k 8, lambda 0.9, w 0.25.
 - **C3 magnitude (report only)**: recurrent weights x4 and x16 against ZERO, as built otherwise.
 
 - **Join-sized cell (report, D)**: real joins on copies by the pool's own draw and apply (encoder
-  row = row 0's): six single joins (draw seeds 1-3, sign +1 and -1) and one copy with 8 joins
+  row = row 0's): the six single joins the steps 6-8 thread used (draw seeds 7-12, sign +1) and one copy with 8 joins
   (seeds 1-8, alternating sign). Per event reset as built; counted on the learner's born lines
   (an open learner reads its first n lines; joined lines lie beyond them): lines moved, answers
   changed, params_differ. NEG and ZERO are the largest possible changes; a real join re-points
@@ -92,7 +92,11 @@ seed 0: every 1-turn problem moved 0 line and 0 membrane values under NEG and ZE
 lines on 1-turn problems (ii.xor NEG 71 of 1024); C2 moved lines from T_in 2; C3 moved 0 on 1-turn
 problems. So the expected outcome is known from one seed; the eight seeds above test that it holds.
 This differs from the steps 6-8 thread's "4 percepts on one fork with no reset move 0". Neither
-figure is read as the cause until that thread reruns its four percepts with the fingerprint assert
+figure was read as the cause until that thread reran its four percepts with the fingerprint assert
 and a direct carried fork and compares, percept by percept, with C1 on fixture seed 0.
 
 Runtime: about 40 s per seed at 1 epoch; at 10 epochs expected a few minutes per seed.
+
+r2 note (19:22Z): the steps 6-8 thread found its probe never installed the negation (`_compile()`
+result not assigned to `_syn`); rerun on fixture seed 0 reproduces C1 exactly (71/1024 carried, 0/1024
+as built). The difference is the per-event reset. Join cell draws aligned to theirs (seeds 7-12).

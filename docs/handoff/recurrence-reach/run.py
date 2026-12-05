@@ -23,8 +23,9 @@ PROBLEM_IDS = (
 )
 ARMS = ("NEG", "ZERO", "ENC0")
 T_INS = (2, 4, 8)
-#: D's join-sized cell: six single signed joins (draw seeds 1-3 x sign +1/-1) and one 8-join copy
-JOIN_DRAWS = tuple((seed, sign) for seed in (1, 2, 3) for sign in (1, -1))
+#: D's join-sized cell: the six single joins the steps 6-8 thread used (draw seeds 7-12, sign +1,
+#: as tests/test_r1_solved_line_set.py::_join_one) and one 8-join copy
+JOIN_DRAWS = tuple((seed, 1) for seed in range(7, 13))
 JOIN_CHAIN = 8
 SCALES = (4, 16)
 
