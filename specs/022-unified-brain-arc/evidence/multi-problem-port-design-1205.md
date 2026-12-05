@@ -206,3 +206,26 @@ progress gate at commit, reads are report-only).
 4. **Risks, two dated facts (PR 23, six dev seeds, not this port).** The grown route is confirmed: masking
    the new units out of held reads gave zero loss at every read. The lines form and the firing form each
    held zero loss only beside the own-lines rule; alone each lost every held item.
+
+### r3 additions, part 2 (2026-12-05 17:23Z): reviewer A's confirm (no further round)
+
+Source for every count below: PR 23 at 009a536f, the "What the counts say" list (points 2, 3, 4, 7, 8) and
+the follow-up rows Ca, Fa, Fe in its one-grower fold record (evidence file one-grower-t6-fold-1205.md, on
+that branch only). Six dev seeds, a 27-unit / 180-epoch fixture; not this port. Where this part and
+"r3 additions" item 4 differ in wording, these counts are the statement.
+
+1. **Paired own-lines rule in full.** A row rewrite touches only the lines the deposit touched, or the
+   bias is frozen. Never a filler mask on the label rows alone: the nofill result, harmful alone, is why.
+2. **Precedence.** Where r3 differs from an earlier section, r3 wins. SUPERSEDED by r3 item 3: section 2
+   target property 4 and red R-REUSE in section 5.
+3. **r2 item 7's "candidate admission rule".** "No new unit reads an always-on filler line" is now the
+   source-side candidate cell in the PR 23 fixtures. It is not a port rule.
+4. **Fork before any Brain use.** The in-place trial is acceptable on the arm path only. It does not carry
+   over: a Brain trial runs on a fork (r2 item 7).
+5. **Risks, two dated facts.**
+   (i) The grown route is confirmed. With the frozen rows held and the new problem's units masked out of
+   held reads (cell B), nothing was lost at any of 1080 epoch reads; the mask is diagnostic only. The
+   drives on the empty text grew from 1.6 to 2.7 at the first epoch end to 48 to 149 at the end.
+   (ii) The lines form (cell A) held worst loss 0 on all six seeds but forbids reuse. The firing form with
+   the own-lines rule (Fe) lost 0 at every read while refusing 16 to 24 of 27 drawn units. A unit rule
+   alone (Ca, Fa) lost all 8 held items on all six seeds from the second admit on.
