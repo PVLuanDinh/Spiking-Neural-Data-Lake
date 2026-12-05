@@ -187,3 +187,26 @@ tamper or mismatch still refuses boot. Tests and the replay-hydration instrument
   nothing. To be retired in its own commit; reviewers who acked F1 are told here.
 - **Memory (step 4, tracemalloc, fresh process, above the log's residency R):** old 2,742 / 2,704 B/event at
   5k / 50k events; new 675 / 67.5 B/event, i.e. a constant ~3.4 MB (slope ~0). 500k: pending.
+
+## r3.1 deltas (2026-12-05, heads d44635c8, 692e52c9, f4e09445)
+- **Pre-mutation checks are back in pass 1 (r2 B-add 1 as written; 692e52c9).** The brain loads the checkpoint
+  first and passes its saved cursor to the scan; pass 1 records `cursor` and `cursor_prefix_digest` (the canonical
+  prefix digest at that cursor, None if the cursor is not an eligible event) in the receipt. `hydrate` checks the
+  receipt's completeness, that it was taken at the saved cursor, membership, the binding and the digest, all before
+  any change, then walks ONCE: the ids it applies are chained in its own variables and compared with the receipt's
+  `eligible_chain`/count at the end (B2 unchanged). A failure there leaves a staged learner that the brain discards.
+  Pinned by `test_checkpoint_is_checked_against_the_scans_own_cursor_digest`; mutants "receipt cursor not compared"
+  and "digest recorded at every event" both red.
+- **Walk count is 4, measured at runtime** (f4e09445, `tests/test_bounded_boot_walk_count.py`, a spy over a real
+  `make_brain(persist=True)` reopen): pass 1, learner apply, grower fold, grower settle.
+- **Grower cut held.** The grower's fold needs the percept width and the arm learner's durable `n_units`, which are
+  restored after `_r2_boot` (arm checkpoint, then the attach). Riding pass 1 would reorder `Brain.__init__`; riding
+  the learner's walk would couple the grower's proof to the hydrate stubs the replay-hydration instrument uses.
+  Decided with the coordinator: measure after piece 2's kind-check-before-decode lands, then decide.
+- **F1 retired** (d44635c8): the per-pass string memo and its test are gone.
+- **Mixed journal (A1/B2), tracemalloc above R, fresh process:** 8k events: 452 vs 2,911 B/event held (new vs old);
+  80k: held 45.2 vs 1,287.6 B/event, boot peak 135.9 vs 2,924.2 B/event, receipt 30.5 KB vs 23.2 MB, both
+  restoring 1,000 grower pairs. 800k (new only): pending. The held bound is O(sessions + id gaps + refusals ever +
+  sleep ticks), not O(1): a journal with many id gaps or refusals grows with them.
+- **Identity, old vs new by value:** IDENTICAL on clean50k, dirty2k, dup, mixed, percept, trunc, including the
+  checkpoint and bad-digest cases, after every change above.
