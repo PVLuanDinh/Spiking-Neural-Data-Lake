@@ -1043,7 +1043,8 @@ def test_canonical_adapter_rejects_noncanonical_bindings():
     subclass.stack = copy.deepcopy(learner.stack)
     with pytest.raises(ValueError, match="canonical learner class"):
         growth_loop.CanonicalGrowthAdapter(subclass, problem, seed=9900)
-    for noncanonical in (copy.deepcopy(problem), tp.PROBLEMS["c1d"]):
+    # 2026-12-05: c1d entered the closed list (A+B); a registered problem outside it is refused
+    for noncanonical in (copy.deepcopy(problem), tp.PROBLEMS["i.S0C1"], tp.PROBLEMS["ac1d"]):
         with pytest.raises(ValueError, match="registered ii.xor/ii.twin"):
             growth_loop.CanonicalGrowthAdapter(learner, noncanonical, seed=9900)
     for field, value, reason in (

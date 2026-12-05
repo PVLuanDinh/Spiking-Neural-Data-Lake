@@ -967,6 +967,10 @@ Symbols below belong to src/snn_data_lake at fbb1f38e unless a historical tree i
   The surviving generic loop and public admission APIs do not supply the registered deciding experiment.
 - **2.2 problems.** `taught_problems.Problem`, `read_split`, `solved` and `solves_stably` survive unchanged.
   `CanonicalGrowthAdapter.__init__` accepts only the exact registered ii.xor/ii.twin objects and canonical stack.
+  **Dated pre-data line 2026-12-05 (reviewers A+B; record canonical-adapter-problems-1205.md):** the adapter's
+  closed identity list is now ii.xor, ii.twin and c1d (`growth_loop.CANONICAL_PROBLEMS`). c1d entered on its C16
+  pass; every other check of the constructor is unchanged; no budget value, seed or frozen number moves; no
+  problem is named for any campaign by this line. Acceptance is not solvability (C16 ran with the stack off).
   C1-d primary and i.S0C1 secondary campaign coverage is ABSENT; ii.xor is not promoted to primary. C1-d remains
   REPRESENTABLE, NOT SHOWN LEARNABLE in the G2 record; its learned positive and C16 are prerequisites, not results.
 - **2.2/2.9 C11 retention.** `CanonicalGrowthAdapter.read_retention` reads old-task selection sets with snapshot/
