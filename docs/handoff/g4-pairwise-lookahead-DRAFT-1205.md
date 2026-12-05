@@ -1,0 +1,77 @@
+# DRAFT, pre-data -- PL, a pairwise look-ahead pick: the named fallback after O1 failed (G4 Part D thread, 2026-12-05)
+
+Status: DRAFT for reviewers A and B. Nothing runs before A+B confirm and its seeds are board-claimed. No engine code.
+Why: the O1 contest (docs/handoff/g4-selective-readout-DRAFT-1205.md section 9, head e794d00f) failed its bar
+(12/10/7 of 16 at D = 26/52/104) while dropping a witness on 13 of 48 seeds (1/13 solved). Section 7 item 3 names
+the pairwise look-ahead as the fallback when O1 fails and witnesses were dropped. Both held.
+
+## 1. What the contest says the rule must fix (three findings, in order of weight)
+
+1. **Joint units.** The c1d witnesses help only together, so any one-at-a-time score misses them (FORCED vs INC 27-0).
+2. **Fitted companions dilute.** FORCED (both witnesses + the incumbent's 7 best-fitted units) solved 13/15/11;
+   CEIL (both witnesses + 7 random) solved 14/14/15; O1 with both witnesses kept solved 28/35. Keeping both witnesses
+   and then filling to 9 with fitted units can still miss 14/16. So the rule must also STOP once the learner reads
+   validation right, not fill to m.
+3. **Cost and stability.** O1 taught a fresh copy per pick (up to 9 x 40 epochs, a median of ~10k presentations,
+   about 3x a whole attempt), and most copies had not stabilised in 40 epochs.
+
+## 2. The rule (PL)
+
+Per problem segment, before adoption, after O1's silent and duplicate drops:
+- **Score (inside the learner's cone).** For a single unit u or a pair {u, v}, the gain is the drop in the residual's
+  sum of squares from a SIGN-CONSTRAINED least-squares fit of the units' validation features to the CURRENT residual
+  (out weights >= 0 for an E unit and <= 0 for an I unit, per label: PR 43's grown-output bound). That is a 1- or
+  2-variable closed form per label, so it never credits a combination the learner cannot reach (A+B's least-squares
+  objection was about unconstrained fits over-crediting outside the cone).
+- **Residual = the learner's own.** As O1, the residual is read from a detached copy of the learner (sinks removed)
+  through the real reader. Change from O1: ONE running copy, carried across picks. After each accepted pick the
+  picked units are installed on that copy, and it is taught a further E_step = 40 epochs on its own stream (stable-10
+  early end). Teaching then accumulates, as the real loop grows units into a learner that has already learned. Total
+  copy teaching is at most 9 x 40 = 360 epochs (2,880 presentations at 8 items), about 0.9 of one attempt. That is
+  roughly a quarter of O1's cost.
+- **Step.** Let g1 be the best single gain and g2 the best pair gain over all pairs of the remaining candidates. Take
+  the pair if g2 / 2 > g1 (gain per unit added) and it fits under m, else the single. Ties go to the lower unit_ids.
+- **Stop.** Stop when (a) the running copy reads every validation presentation right (the learner already solves:
+  more units only dilute, finding 2), or (b) the best gain is under 5 % of the starting residual's sum of squares, or
+  (c) m = 9 units are kept. 5 % is a pinned pre-data value; the reason is finding 2, not a fit to data.
+- Recorded per seed: picks (single or pair), witnesses kept, stop reason, copy epochs per step and stable flags, the
+  total copy presentations, and pair-search size.
+
+**Cost at millions of neurons.** Pair scoring is C(C-1)/2 two-variable fits over V validation rows and L labels, per
+segment. C is a segment's candidate pool (K x m = 36 in G3 today; 106 at this contest's largest D), so 630 to 5,600
+tiny fits, independent of brain size. Copy teaching is at most one attempt per selection. A label's fan-in stays the
+units kept in its segment (at most m per batch). If C ever grew large, pair search would be cut to the top P singles
+plus each single's best partner. That is not needed at today's sizes and not built.
+
+**Never forget.** Admission-time only (pruning before adoption is allowed). No silencing, no deposit change, no PR 43
+amendment, no new G10 setting (m, E_step and the 5 % stop are frozen values).
+
+## 3. Contest, bar and seeds (pre-data)
+
+- c1d cells, paired by seed: P0, INC, O1 (the O1 rule exactly as contested, as the comparator PL must beat), PL,
+  CEIL. FORCED is dropped (cause already CONFIRMED). D = 26, 52, 104; 16 seeds a cell; stack off; one attempt of
+  E = 400; bars read on the future read.
+- i.S0C1 cells: N0, INC, PL, ALL. Stated weakness: in the O1 contest S0C1 barely diluted (unselected 46/48), so it can
+  show PL does no harm but not that it helps. It stays only as the "no loss" requirement. The loop-produced block
+  waits for the reseeding fix.
+- **Bars:** PL solves >= 14 of 16 at every D on c1d, AND beats INC on the exact one-sided paired test at 0.05 pooled
+  over D. Reported beside it: PL vs O1 (same test), seeds lost against INC, witnesses kept, and how often stop (a) fired.
+  S0C1: PL loses no more seeds than it wins against INC, pooled; a D where every cell solves <= 2 of 16 reads NOT
+  INFORMATIVE, and if all three do, PL is not adopted (8.4 item 2).
+- **Seeds asked:** 10800-10895, inside G4's unallocated 10600-10999 and after the exposed contest block 10704-10799.
+  c1d: D26 10800-10815, D52 10816-10831, D104 10832-10847. i.S0C1: D26 10848-10863, D52 10864-10879, D104 10880-10895.
+
+## 4. What a fail means
+
+If PL misses the bar, selection alone is closed for this learner on jointly useful units at these crowd sizes. No
+selection rule is adopted into G3, and the incumbent pick stays with its known failure disclosed. Any G3 null in an
+arm that admitted units which did not help reads INCONCLUSIVE (standing rule). The dilution question then rests on O2
+(the earned credit gate, design-complete in docs/handoff/g4-o2-credit-gate-DRAFT-1205.md) after G2's repair. If PL
+passes, a dated pre-data amendment replaces the pick in G3's targeted_source, removes the old one, and enters PL's
+copy teaching into G3's matched-epoch accounting.
+
+## 5. Relation to O2
+
+PL decides which units are ADMITTED; O2 decides which admitted units get CREDIT, and works on units that arrive
+without any pick (T2's W1 decoys). They stack: PL can pass and O2 still be needed for T2. Both are re-read after G2's
+repair. PL's stop rule (a) also cuts the fitted-companion dilution that O2 would otherwise have to absorb.

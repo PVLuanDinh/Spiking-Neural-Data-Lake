@@ -292,6 +292,8 @@ latency), t_post = 6, nine label neurons. The grown units add graded PSP drive (
 It is NOT the posed pool learner (no binary reservoir-pool features). The witnesses alone (P0) solve 48/48 on c1d,
 so the read window does not block c1d. S0C1's N0 (no units) 0/48 could include a read-window effect; this contest
 does not test the frozen read.
+Limit (G3 author, relayed 17:41Z): that reader ties its 48-50 silent input lines by index, lowest first, so which
+silent lines fall inside the t_post window depends on bucket index, not on the input.
 
 Solved on the future read, of 16 (95 % Wilson interval):
 
