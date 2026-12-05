@@ -441,6 +441,11 @@ SEL_SEEDS = {
     52: tuple(range(10454, 10462)),
     104: tuple(range(10462, 10470)),
 }
+SEL_LOOP_SEEDS = {  # loop-produced candidates: P0, L, LS (own claim); SEL_SEEDS runs P0, R, RS
+    26: tuple(range(10470, 10478)),
+    52: tuple(range(10478, 10486)),
+    104: tuple(range(10486, 10494)),
+}
 SEL_M = 9  # G3's batch: the loop admits 9 per batch
 SEL_CELLS = ("P0", "R", "RS", "L", "LS")
 
