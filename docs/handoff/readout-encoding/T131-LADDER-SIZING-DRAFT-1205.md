@@ -179,3 +179,28 @@ reading A on taught items, and the claim binding are unchanged.
   late. Teeth are judged at B60 only, as written.
 - F3: on the plain cell, E.S1's A accuracy rises during B on the smoke seed (drops of -0.045 to -0.07), so many bars
   may sit below zero. That is allowed by a one-sided upper-bound bar.
+
+**F1 DECIDED (C and D, 2026-12-05 21:28Z, two rounds, form Y). This supersedes items 2, 3 and 5 above where they
+differ. Amendment 1 is SIGNED with this text.**
+
+- **Bars: B60 only, one per rung, so 3 bars.** A rung's bar counts only if both hold:
+  - E.S1's plain-cell B accuracy at B60 is at least 0.90;
+  - the twin's teeth hold at B60 (mean drop at least 0.30 and one-sided 95% lower bound above 0.05).
+  Otherwise the rung is NOT READ. The bar itself: the one-sided 95% upper bound of E.S1's mean plain-cell drop at
+  B60 is at most 0.05.
+- **Report cells** (not judged):
+  - the B5 and B25 drops; B25 is a named cell and states whether it would have qualified (B accuracy at least 0.90
+    and twin teeth at B25), so a qualifying B25 is visible;
+  - B accuracy at all three lengths;
+  - the twin's drop and B accuracy at B5 and B25;
+  - seeds with any drop above zero, and per-item losses.
+  Negative drops are reported as they are, not clipped (F3).
+- **Sizing:** joint power 0.80 over the 3 bars (per bar 0.8^(1/3) = 0.928), with the same planning-SD rule
+  (max(0.25, 1.25 x the largest pilot SD over the 3 B60 cells)) and cap 480. This needs fewer seeds than 330:
+  244 at SD 0.25, 350 at 0.30, 476 at 0.35.
+- **Disclosure:** the change from 9 bars to 3 follows the schedule fact seen on smoke seed 7300 (a seed in no block,
+  F1), not E.S1's drops.
+- The rejected forms were C's form X (each length a bar wherever B is learned and the twin has teeth at that
+  length) and "0.90 at B60 with 9 drop bars" (B5 and B25 have no demonstrated teeth).
+- The pilot runs on this commit with no further sign-off. C and D get the sha and the pilot table, then n and the
+  block size.
