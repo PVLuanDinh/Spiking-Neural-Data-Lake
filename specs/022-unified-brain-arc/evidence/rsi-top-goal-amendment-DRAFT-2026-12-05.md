@@ -1,4 +1,4 @@
-# G10 -- compounding, self-improving, recursive; and self-directed multi-step problem solving: top-goal amendment (DRAFT r3.3)
+# G10 -- compounding, self-improving, recursive; and self-directed multi-step problem solving: top-goal amendment (DRAFT r4)
 
 > **Status: DRAFT r3 amendment. UNCERTIFIED. NOT TO MERGE. No pre-registration is frozen and no brain has been run.**
 > - r0 = commit `688ba2cb`, written 2026-12-05 statically against `origin/main` `f37dd1bf`.
@@ -14,6 +14,9 @@
 >   both reviewers now lean back to two arms, so the ARM SET IS OPEN in their round 2 (section 6, F1); ranges for
 >   the chooser's values exclude zero; D6's superseded sentence is cut. Design rule 1's cost unit has an open
 >   proposal (section 2, rule 1 note).
+> - **r4 (2026-12-05)** records the reviewers' ROUND 2 on the arm set, the chooser's values, the cost and the target
+>   form as DECIDED (both signed after arguing the other side; relayed 09:09Z): section 2a. Where an older
+>   paragraph below disagrees with section 2a, section 2a wins.
 > - "Decided" here means the plan's direction. It freezes no number: every bar, seed count and generation count is
 >   OWED by the pilot and by the G10 pre-registration, which gets its own review and freeze.
 > - Research record: `rsi-research-rounds-2026-12-05.md`. Constant census: `rsi-policy-constants-census-2026-12-05.md`.
@@ -81,7 +84,7 @@ Forgetting is read per arm. *Losing: r0's "VOID the generation".*
 | growth batch size | the growth budget multiplier, the attempt count, the three-budget limit, `k_max` |
 | teaching-to-replay ratio at sleep | the prune threshold |
 | readout learning rate | any owner-ruled constant |
-| the chooser's own three values: its learning-rule values (section 6, F1) | the exam; the safety files |
+| the chooser's own TWO values: the selector's learning rate and the settings source's step size (r4; `_W0` dropped) | the exam; the safety files |
 
 *Losing: r0's longer per-region list.*
 
@@ -99,7 +102,7 @@ and scoped to the multi-step loop. `docs/SELF_IMPROVEMENT_RESEARCH.md`'s "CANNOT
 self-improvement" is untouched; it stays true. *Losing: both lines become targets.*
 
 **Design rules, signed by both reviewers.**
-1. One primary cost, in ticks, censored at a fixed external budget no arm can change; solved rate co-primary.
+1. One primary cost: presentations until solved, counted by the scorer (r4; was ticks). The budget B stays in ticks, fixed and external, counted outside the brain. Solved rate co-primary.
 2. TUNED-FIXED is a deciding arm, with a per-generation tuned ceiling under the planted shift.
 3. Two shams, one with and one without keep-or-revert, their change sizes yoked to the paired loop run.
 4. Keep-or-revert decisions and the claim are read on disjoint problems each generation.
@@ -108,14 +111,49 @@ self-improvement" is untouched; it stays true. *Losing: both lines become target
 7. Expect "self-improving, not recursive" or INCONCLUSIVE at small counts, and say so before the run.
 8. A MET on scratch brains arms nothing on the live brain.
 
-*Rule 1 note (r3.3; PROPOSED by the author, not ruled).* Both reviewers found that nothing outside the brain counts
-ticks or enforces the budget. The proposal: the sealed cost is the number of TAUGHT PRESENTATIONS the scorer itself
-served before the first solved read, censored at a budget B in presentations that the scorer enforces
-(`instruments/sealed_exam.py` does this as of r3.3). Ticks become the examinee's own report, recorded unsealed, with
-a guard: a contrast whose winning arm reports more ticks per presentation than its twin by more than a pinned
-margin is INCONCLUSIVE ("bought with compute"), not MET. This changes the unit in rule 1 from ticks to
-presentations, so it needs both reviewers. The alternative (a tick counter the examinee cannot write) needs a
-driver that steps the brain from outside its process, which no engine door offers today.
+## 2a. Round 2, DECIDED 2026-12-05 (both reviewers signed after swapping sides; relayed 09:09Z)
+
+**Arms.** Rung 2's required contrasts: FROZEN, SHAM-SELECT, TUNED-FIXED, KNOWLEDGE-FROZEN. Rung 3: ONE-LEVEL only.
+- SHAM-SELECT = uniformly random proposals, same keep-or-revert rule, sizes yoked to the paired RSI run.
+- KNOWLEDGE-FROZEN := the selector's weights are frozen after generation 0's outcome is applied. The rung 2 sentence
+  describes it as "a selector whose weights stopped learning after generation 0", never as frozen knowledge in
+  general. Written now, before data (reviewer B): if the priced design shows this arm's seed-to-seed spread sets
+  the seed count, it moves to report-only by a dated amendment before freeze and the rung 2 sentence drops the
+  words that depend on it.
+- The untrained fixed-pick arm (r3.2's CHOOSER-FROZEN) is DROPPED: report-only still costs runs (reviewer A).
+- TUNED-FIXED = ONE fixed tuning; a fair required contrast only because the claim stream carries the planted shift.
+  The per-generation re-tuned ceiling is reported, never required.
+- *Losing:* the never-learning arm report-only from the start; one arm serving both readings (r3.3).
+
+**The chooser's values are two.** `_SELECT_LR` and the settings source's step size; ONE-LEVEL fixes those two.
+`_W0` is DROPPED from the writable set: it is used only when the weights are built and as the default for an id
+with no weight, the G10 menu is closed, so changing it later does nothing, and re-basing untried candidates would
+be a new mechanism (reviewer A, from the code). Step size: lower bound above zero, upper bound below the full
+range, changes by a fixed factor, all pinned before data. *Losing: `_W0` stays, with a re-base rule (reviewer B).*
+
+**Cost.** Primary cost = presentations until solved, counted by the scorer. The budget B stays in TICKS, fixed and
+external, counted by the driver outside the brain, sleep replay steps included; not solved inside B = unsolved.
+Solved rate stays co-primary. Ticks and units admitted are reported beside the cost. The licensed sentence says
+"from fewer presentations within the same compute budget", never "at lower cost". *Losing: ticks as the primary
+cost.* Built toward this: `instruments/sealed_exam.py` serves a teach epoch and a fresh read after each one and
+counts the presentations. OWED and not yet buildable as written: no engine door today lets a process outside the
+brain count the brain's ticks; the tick counter needs a driver that owns the brain's stepping (named for the
+generation harness). Until then the scorer's presentation cap is a backstop, not B.
+
+**Exploration.** The selector stays greedy and that is reported; the pilot prints menu coverage, run lengths per
+candidate and distinct candidates tried; lock-in is an expected failure; RSI losing to SHAM-SELECT is a real NOT
+MET. Exploration enters only by a dated amendment before freeze (its rate may become a chooser value then).
+
+**Target form.** Kind "setting": a name from the closed code-held list, a value inside its pinned range; five reds
+(name outside the list; path target; code candidate with a setting target; no settings source = main's list; the
+code firewall's refusals unchanged with settings present). BUILT on this branch in
+`infra/brain_native_selfbuild.py` (`_SETTINGS`, every range unpinned, so no setting is legal yet) with
+`tests/test_selfbuild_setting_kind.py`.
+
+**Exam.** Each sitting runs on a discarded copy of the arm's home; the read split is learning-off.
+
+**Still the owner's own yes each time:** registering a settings source on the live brain; the first such write on
+the real lake; arming self-change on the live brain.
 
 From the G9 re-cut review, carried here: candidate keys are unique across passes on one lake (ledger batch or unit
 id); G10 rounds are not G9 campaigns and spend none of G9's alpha series; G9's budget should also be a fixed
@@ -137,7 +175,7 @@ external value.
 
 ## 4. Arms, endpoints, reds, dispositions
 
-**Endpoints.** Co-primary: solved rate at the fixed budget, and cost-to-solve in ticks. Units admitted, teaching
+**Endpoints.** Co-primary: solved rate within the fixed tick budget, and presentations until solved (section 2a). Units admitted, teaching
 episodes and attempts are reported beside the cost, never summed into it. Retention: every saved problem, per arm.
 
 **Part (b) arms, paired by seed, same problems in the same order.**
@@ -148,10 +186,10 @@ episodes and attempts are reported beside the cost, never summed into it. Retent
 | AMNESIC | a fresh brain each generation | 1 |
 | FROZEN | every writable value fixed at generation 0 | 2; also the forgetting reference (D4) |
 | SHAM-RANDOM | random direction, no keep-or-revert, sizes yoked to the paired RSI run | 2 |
-| SHAM-SELECT | the real selector with learning OFF (no outcome is ever fed back, so no weight moves), same keep-or-revert rule, sizes yoked to the paired RSI run. With equal weights the selector is a deterministic round-robin by a hash of (seed, id), not a random draw. It serves the chooser-frozen reading except for step size, which is yoked rather than held at its generation-0 value (both reviewers on r3.1). **OPEN in round 2 (09:06Z):** both now lean to SHAM-SELECT = uniform random proposals with yoked sizes plus a separate never-learning-selector arm (A: required at rung 2, merged with KNOWLEDGE-FROZEN; B: report-only) | 2 |
-| TUNED-FIXED | best fixed values from an outside search at the same evaluation budget; per-generation ceiling under the shift | 2, deciding |
-| KNOWLEDGE-FROZEN | the selector's learned weights stop learning after generation 0 (its knowledge is frozen), self-change continues | 2: is the chooser's learning what helps |
-| ONE-LEVEL | the selector's weights learn; its three learning-rule values are fixed at generation 0 | 3, the pinned contrast |
+| SHAM-SELECT | uniformly random proposals with the same keep-or-revert rule, sizes yoked to the paired RSI run (round 2, section 2a) | 2 |
+| TUNED-FIXED | ONE fixed tuning from an outside search at the same evaluation budget. The per-generation re-tune is a reported ceiling, never required | 2, deciding |
+| KNOWLEDGE-FROZEN | the selector's weights are frozen after generation 0's outcome is applied; self-change continues | 2: is the chooser's learning what helps |
+| ONE-LEVEL | the selector's weights learn; its two learning-rule values (learning rate, step size) are fixed at generation 0 | 3, the pinned contrast |
 | TRANSPLANT (secondary, report-only) | the generation-k selector placed in a fresh generation-0 brain against the generation-0 selector there | 3, report only |
 
 **Part (a) arms.** The loop; a single pass (the reachable red: problems built so one pass provably fails, shown on
@@ -317,4 +355,5 @@ can close a strict-boot lake). The first write of this kind on the REAL lake is 
 - **Reviewer B / author r3:** an untrained selector picks at random, so CHOOSER-FROZEN equals SHAM-SELECT. REFUTED
   by the owed check (r3.2): the untrained selector is a fixed-order picker.
 - **Author, r3.2:** two arms, a uniform-random SHAM-SELECT beside CHOOSER-FROZEN. Ruled one arm on r3.1 (09:03Z);
-  reopened by both reviewers on r3.2 (09:06Z); open in round 2.
+  reopened by both reviewers on r3.2 (09:06Z); DECIDED in round 2 (section 2a): SHAM-SELECT uniform random, the
+  fixed-pick arm dropped.

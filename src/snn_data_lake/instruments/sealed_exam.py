@@ -7,11 +7,13 @@ command line. A sitting is G2's problem contract (`taught_problems.Problem`, unc
 
   repeat: one TEACH epoch (labels on the wire: teaching is what a learner is given), then one label-free read of
   the split, judged with the contract's own `solved`; stop at the first solved read, or when the next epoch would
-  pass the budget B.
+  pass the presentation cap.
 
-The COST is counted by the scorer itself: taught presentations served before the first solved read, censored at B.
-The examinee cannot write that counter. Ticks the examinee reports ride along as `reported_ticks`, UNSEALED, for a
-cross-check only. The scorer appends an "opened" row before the first turn and a "closed" row at the end, both
+The COST is counted by the scorer itself: taught presentations served before the first solved read (G10's primary
+cost, reviewers' round 2). The examinee cannot write that counter. The scorer stops at a presentation `cap`; that
+is a backstop, NOT G10's budget B, which is in ticks and is owed to a counter outside the brain. Ticks the examinee
+reports ride along as `reported_ticks`, UNSEALED, for a cross-check only.
+The scorer appends an "opened" row before the first turn and a "closed" row at the end, both
 hash-chained, in a store disjoint from the arm's home (the home is passed explicitly; an absent home is refused).
 The first sitting counts: a repeat (tag, problem, seed, split) is refused. The driver gets a receipt (row count,
 head digest) to record in the campaign record; `read_scores(store, receipt)` refuses a dropped tail.
@@ -28,7 +30,7 @@ examinee's word. No consumer exists yet (G10's runners are unbuilt): scaffolding
 claimed.
 
 Bare invocation (run_selfchecks): a rote examinee (a separate process that only memorises what it is taught) is
-recorded solved after one epoch (the positive control), a constant answerer is censored at B, and the reds fire:
+recorded solved after one epoch (the positive control), a constant answerer is censored at the cap, and the reds fire:
 store inside the home, home absent, tampered row, dropped tail, repeat sitting, a label on a read turn.
 Deterministic; ASCII-only prints; builds no Brain, touches no lake.
 """
@@ -111,7 +113,7 @@ def _append(store, body):
 
 
 def serve(store, home, inp, out):
-    """The scorer. The job (tag, problem, seed, split, budget) is the first line on `inp`; `tag` names the
+    """The scorer. The job (tag, problem, seed, split, cap) is the first line on `inp`; `tag` names the
     sitting (arm, generation, run seed) and is recorded verbatim."""
     store = check_sealed(store, home)
     store.mkdir(parents=True, exist_ok=True)
@@ -119,7 +121,7 @@ def serve(store, home, inp, out):
     key = {k: job[k] for k in _KEY}
     if any(all(r[k] == key[k] for k in _KEY) for r in read_scores(store)):
         raise Unsealed(f"repeat sitting {key}: the first sitting counts")
-    _append(store, dict(key, kind="opened", budget=job["budget"]))
+    _append(store, dict(key, kind="opened", cap=job["cap"]))
     problem, seed, split = tp.PROBLEMS[key["problem"]], key["seed"], key["split"]
     count = {"taught": 0, "ticks": 0}
 
@@ -135,8 +137,8 @@ def serve(store, home, inp, out):
 
     body = dict(key, kind="closed", solved=False)
     try:
-        for epoch in problem.teach_epochs(seed, job["budget"]):
-            if count["taught"] + len(epoch) > job["budget"]:
+        for epoch in problem.teach_epochs(seed, job["cap"]):
+            if count["taught"] + len(epoch) > job["cap"]:
                 break
             for episode in epoch:
                 out.write(json.dumps({"episode": True}) + "\n")
@@ -279,7 +281,7 @@ def main(argv=None):
     epoch = len(tp.PROBLEMS[pid].items(seed, "teach"))
     with tempfile.TemporaryDirectory() as tmp:
         store, home, wire = Path(tmp) / "exam", Path(tmp) / "home", []
-        job = {"tag": "rote", "problem": pid, "seed": seed, "split": split, "budget": 3 * epoch}
+        job = {"tag": "rote", "problem": pid, "seed": seed, "split": split, "cap": 3 * epoch}
         n, first = administer(store, home, job, _fixture("rote"), wire=wire)
         administer(store, home, dict(job, tag="const"), _fixture("const"))
         closed = [r for r in read_scores(store) if r["kind"] == "closed"]

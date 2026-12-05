@@ -11,8 +11,8 @@ PID, SEED, SPLIT = "i.S0C1", 9900, "validation"
 EPOCH = len(tp.PROBLEMS[PID].items(SEED, "teach"))
 
 
-def _job(tag, budget=3 * EPOCH):
-    return {"tag": tag, "problem": PID, "seed": SEED, "split": SPLIT, "budget": budget}
+def _job(tag, cap=3 * EPOCH):
+    return {"tag": tag, "problem": PID, "seed": SEED, "split": SPLIT, "cap": cap}
 
 
 def _closed(store):
@@ -38,9 +38,9 @@ def test_rote_solved_const_censored_cost_counted_by_the_scorer(tmp_path):
     assert str(store) not in "".join(wire) and str(SEED) not in "".join(wire)
 
 
-def test_budget_is_enforced_by_the_scorer(tmp_path):
+def test_presentation_cap_is_enforced_by_the_scorer(tmp_path):
     store, home = tmp_path / "exam", tmp_path / "home"
-    se.administer(store, home, _job("rote", budget=EPOCH - 1), se._fixture("rote"))
+    se.administer(store, home, _job("rote", cap=EPOCH - 1), se._fixture("rote"))
     (row,) = _closed(store)
     assert (row["solved"], row["taught"], row["censored"]) == (False, 0, True)
 

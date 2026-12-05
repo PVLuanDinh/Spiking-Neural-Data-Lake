@@ -202,6 +202,35 @@ class RunningBaseline:
 
 
 # ================================================================================================
+# SETTINGS (G10 DRAFT amendment r4, section 2a; both reviewers 2026-12-05). A candidate of kind
+# "setting" proposes a new VALUE for a number the brain keeps in the lake. Its target is a NAME in this
+# closed, code-held list (the writable set, D5), never a path; `_forbidden` is untouched and still judges
+# every other kind. A name maps to its pinned (low, high) range, or to None while the range is OWED by the
+# G10 pre-registration: a None range refuses every value, so on this tree NO setting candidate is legal
+# and the selector behaves as before. Authored names, outside the writable set themselves.
+SETTING_KIND = "setting"
+_SETTINGS = {
+    "growth.batch_size": None,
+    "sleep.teach_replay_ratio": None,
+    "readout.learning_rate": None,
+    "selfbuild.select_lr": None,
+    "selfbuild.step_size": None,
+}
+
+
+def _setting_refusal(c):
+    """Why a kind-"setting" candidate is illegal, or None if it is legal."""
+    rng = _SETTINGS.get(c.get("target"))
+    if c.get("target") not in _SETTINGS:
+        return "target is not a name in the writable set"
+    if rng is None:
+        return "no pinned range for this setting"
+    v = c.get("value")
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not rng[0] <= v <= rng[1]:
+        return f"value {v!r} outside the pinned range {rng}"
+    return None
+
+
 # SOURCES -- the open-ended seam. A source yields gate-verifiable candidate self-modifications.
 # ================================================================================================
 class SelfBuildSource:
@@ -649,7 +678,14 @@ class BrainNativeSelfBuildProposer:
         for src in self._sources:
             try:
                 for c in src.candidates(self._repo):
-                    if c["id"] in seen or _forbidden(c["target"]):
+                    if c.get("kind") == SETTING_KIND:
+                        why = _setting_refusal(c)
+                        if why:
+                            self.log.append((str(c.get("id")), "refused", why))
+                            continue
+                    elif _forbidden(c["target"]):
+                        continue
+                    if c["id"] in seen:
                         continue
                     seen.add(c["id"])
                     cands.append(c)
@@ -681,6 +717,9 @@ class BrainNativeSelfBuildProposer:
         from snn_data_lake.reasoning.impact_analysis import blast_radius
 
         for c in cands:
+            if c.get("kind") == SETTING_KIND:
+                c["blast_radius"] = 0  # a lake value has no source dependents
+                continue
             try:
                 c["blast_radius"] = blast_radius(
                     repo_root=self._repo, target_rel=c["target"], symbol=c.get("symbol")
