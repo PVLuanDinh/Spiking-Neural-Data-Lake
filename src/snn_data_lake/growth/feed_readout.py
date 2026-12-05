@@ -297,6 +297,18 @@ def join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag
     return grown, rest, applied
 
 
+def _mark(reader):
+    """A reader's state mark: `state_mark()` when it is a method (the posed reader's sha256 over its
+    weights snapshot and solved stamp, PR 48), else the value itself."""
+    mark = reader.state_mark
+    return mark() if callable(mark) else mark
+
+
+def _lines(reader):
+    """A reader's line map as a tuple; an open reader's None is no lines (PR 48 C+D 19:05Z)."""
+    return tuple(reader.line_map or ())
+
+
 def _state_digest(before, readers, params):
     """The retry key of a held join or leave (C+D 18:47Z): the before-read, each judged reader's own
     `state_mark` (a caller-supplied mark of the reader's state, such as its teach count or a weights
@@ -305,7 +317,7 @@ def _state_digest(before, readers, params):
 
     flat = (
         sorted((str(p), tuple(bool(x) for x in v)) for p, v in before.items()),
-        sorted((str(r.problem_id), repr(r.state_mark)) for r in readers),
+        sorted((str(r.problem_id), repr(_mark(r))) for r in readers),
         int(params),
     )
     return hashlib.sha256(repr(flat).encode()).hexdigest()[:16]
@@ -509,7 +521,7 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
     ledger.record_event({"kind": "leave", **record})
     applied = pool.apply_leave(record)
     for r in readers:
-        if (unit_id, "live") in tuple(r.line_map):
+        if (unit_id, "live") in _lines(r):
             r.mark_left(unit_id)
     return applied
 
@@ -529,7 +541,7 @@ def replay_reader_leaves(readers, ledger, *, pool_tag):
     ]
     marked = []
     for reader in readers:
-        states = dict(reader.line_map)
+        states = dict(_lines(reader))
         ahead = [u for u, st in states.items() if st == "left" and u not in left]
         if ahead:
             raise ValueError(

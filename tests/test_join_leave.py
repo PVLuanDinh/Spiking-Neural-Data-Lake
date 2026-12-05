@@ -554,3 +554,33 @@ def test_r4_a_crash_between_the_leave_row_and_mark_left_is_repaired_at_restore(t
     ahead.line_map = ((42, "left"),)
     with pytest.raises(ValueError, match="left with no row"):
         replay_reader_leaves([ahead], ledger, pool_tag="t")
+
+
+def test_r4_reads_a_method_state_mark_and_an_open_readers_none_line_map(tmp_path):
+    """C 19:05Z: PR 48's state_mark is a method (called, so a weights change reopens a held
+    unit) and an open reader's line_map is None (no lines); born lines are (None, "live")."""
+    from snn_data_lake.growth.feed_readout import replay_reader_leaves
+
+    ledger, live, _ = _joined_two(tmp_path)
+
+    class Posed(_Reader):
+        def __init__(self, problem_id, lines, weights):
+            super().__init__(problem_id, ())
+            self.line_map, self.weights = lines, weights
+            del self.state_mark  # the method below, not _Reader's value
+
+        def state_mark(self):  # noqa: D102 - a weights digest, as PR 48's
+            return hash(self.weights)
+
+    reader = Posed("a", ((None, "live"), (40, "live")), (1, 2))
+    open_one = Posed("b", None, ())
+    args = dict(pool_tag="t", read_held=_read_by_unit(rp.N, 2), readers=(reader, open_one))
+    assert leave_joined_unit(live, 40, ledger, **args)["verdict"] == "HOLD+VOID"
+    with pytest.raises(ValueError, match="no reader changed"):
+        leave_joined_unit(live, 40, ledger, **args)
+    reader.weights = (1, 3)  # taught further: the method's mark moves
+    assert leave_joined_unit(live, 40, ledger, **args)["verdict"] == "HOLD+VOID"
+    reader.weights, args["read_held"] = (1, 4), _read_by_unit(rp.N, None)  # taught again; now holds
+    leave_joined_unit(live, 40, ledger, **args)
+    assert reader.line_map == ((None, "live"), (40, "left")) and open_one.line_map is None
+    assert replay_reader_leaves([reader, open_one], ledger, pool_tag="t") == []
