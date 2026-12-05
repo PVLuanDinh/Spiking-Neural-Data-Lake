@@ -162,6 +162,8 @@ MEASURED_PLACEMENT_SOURCES = frozenset()
 
 #: Every site that silences grown units and whether it ENFORCES the absolute rule (condition 7). No linked unit is
 #: admitted through the growth loop until every site enforces it (reviewer C, 2026-12-05); each owner flips its row.
+#: An owner flipping a row to True MUST land a red for that site in the SAME commit (reviewers C + D, 2026-12-05).
+#: Measurement masks follow the signed wording in GROWN-CASCADE-DESIGN-1205.md section 7 (closed subtrees).
 SILENCING_SITES = {
     "growth/grown_code.py::apply_unit_row": True,
     "growth/candidate_lifecycle.py::silence_units": False,  # exempt only with a red: its copies are never saved

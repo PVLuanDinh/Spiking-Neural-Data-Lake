@@ -191,3 +191,17 @@ limit) and k = 8's flat ratio means the frozen 52-synapse drive dominates; the c
 - Open (owners elsewhere): `posed_problem.unit_rows` silently DROPS `pre` on save today (D, HIGH; owner asked to make
   it raise); a restore from a state snapshot where reader and source are both silenced must not re-apply the
   active-source check (needed when the posed format gains links).
+
+**Confirmed by C and D at 6d5610d2 (2026-12-05 10:15Z), with three remaining conditions.**
+1. An owner flipping a `SILENCING_SITES` row to "enforces" lands a red for that site in the same commit (stated
+   beside the table).
+2. D's HIGH on the posed save stays open until the steps 6-8 thread lands the `unit_rows` refusal.
+3. Snapshot restore: a one-pass check of a final-state segment would wrongly refuse a chain correctly retired leaf
+   first; the posed-format restore must replay in order or skip the active-source check for silenced readers.
+
+**Measurement masks: signed wording (reviewers C and D, 2026-12-05).** "A measurement mask on a copy may silence a
+unit only together with all of its active descendants (readers, their readers, and so on). Its result is attributed
+to that subtree, and the subtree size is reported with it. A search proposes only such closed masks. A saved mask
+must be a closed set and is applied leaf first inside one transaction. A subtree result never licenses a durable
+silencing of the root alone, and no claim credits the root alone." `candidate_lifecycle.silence_units` copies are
+exempt, with a red that a copy is never saved or journaled and a free `check_silence` assertion.
