@@ -1,5 +1,6 @@
 """G6 / T114 part (b)'s deciding-integration binding (2026-10-15 amendment A4 (b)): real mask
-domains, reversible application, measured work, A14 sets, durable once-only judgment and `campaign_b`.
+domains, reversible application, measured work, A14 sets, durable once-only judgment and
+`campaign_b`.
 Planted population on C1-d's real splits; no Brain."""
 
 import copy

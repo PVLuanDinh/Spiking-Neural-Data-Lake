@@ -58,6 +58,15 @@ from snn_data_lake.readout import taught_problems as tp
 #   scores masks before any row is written. distinct-from: growth/grown_feed.py::check_feed -- the feed's
 #   sign/finite restore check; reused here, not copied. Sites read 2026-12-05.
 
+GRADIENT_CLAIM = {
+    "PlantedReader.refit": (
+        "NOT_A_RULE",
+        "the planted fixture reader's refit hook: it counts the call and returns the population "
+        "unchanged (the planted readout is already fit). No weight moves; a real reader's refit is "
+        "the learner's own teach-only rule, declared at its own site",
+    ),
+}
+
 KINDS = ("unit", "feed", "readout", "return")
 FINAL_KIND = "g6_final_judgment"  # the durable once-only consumption row (A4 (b))
 
