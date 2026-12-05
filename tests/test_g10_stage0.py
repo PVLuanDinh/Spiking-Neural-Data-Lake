@@ -1,4 +1,4 @@
-"""G10 stage 0 (prereg 8a): the instrument runs end to end on the exposed fixture seed, small cap."""
+"""G10 stage 0 (prereg 8a): the instrument runs end to end on the exposed fixture seed."""
 
 import pytest
 
