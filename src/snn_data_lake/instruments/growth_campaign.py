@@ -1071,7 +1071,8 @@ def sequence_outcome(make_arm, make_ledger, ledger_path, **run):
         return {"state": "BETA_UNSET", "first": first, "s_b": s_b}
     read = fresh_baseline(ledger_path)
     second_arm = make_arm(second_id, first_arm)
-    if second_arm.learner is first_arm.learner:
+    # scripted fixture arms carry no learner: they run as before (run_arm)
+    if getattr(second_arm, "learner", None) is not None and second_arm.learner is first_arm.learner:
         second = run_held_arm("C1", second_arm, ledger, [first_arm], **run)
     else:
         second = run_arm("TARGETED", second_arm, ledger, **run)

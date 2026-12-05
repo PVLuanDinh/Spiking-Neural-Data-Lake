@@ -217,7 +217,12 @@ def test_r5_and_r7(tmp_path):
     assert [a["reads"] for a in arm.attempts] == [a["reads"] for a in old_arm.attempts]  # R7
     assert old_rec.state == "UNRESOLVED"
     assert rec.state == out["state"] == "LEARNING_RULE_DEFICIT"
-    assert set(out) == set(old_out) == {"solved", "future_solved", "size", "state"}  # 2.8 unchanged
+    # 2.8 unchanged; "admitted" = the disclosure-only admitted-unit count (not a 2.8 field)
+    assert (
+        set(out) - {"admitted"}
+        == set(old_out) - {"admitted"}
+        == {"solved", "future_solved", "size", "state"}
+    )
     assert gc.disposition(out, arm) == {
         "disposition": "LEARNING_RULE_DEFICIT",
         "reader_config": {"stack": "OFF"},
