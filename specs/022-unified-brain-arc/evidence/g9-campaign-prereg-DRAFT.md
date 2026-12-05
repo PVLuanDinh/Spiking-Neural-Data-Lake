@@ -667,3 +667,45 @@ Section 4's paired SDs assume the new key; a pilot run on the old key is not a P
   problems, budget B and the deltas are author choices (item 4); the transport form is the integrator's (item 14a).
   Per reviewer D, delta, pi0 and B define MET, so they go through the reviewers' C+D debate before the pilot. Items 15
   and 17 need landings on `main`, which stay Luan's asks.
+
+### R1.11 Debated values (2026-12-05; reviewers C and D, three rounds, sides swapped in round 2; pre-data)
+
+Decided at reviewer level under Luan's 2026-12-05 08:39Z research-and-debate rule and reported to Luan afterwards; none
+is Luan's own ruling. Fixed before the pilot and never revised from it. These fill section 6 item 4.
+
+- **delta = 0.05** on the normalized held-out score (chance 0, bar 1), for EVERY leg: superiority, equivalence,
+  non-inferiority and the damage check. Section 4.4's simulation sets the cap from the pilot SD; if it exceeds 69 seeds,
+  delta stays 0.05 and the seed cost goes to Luan. Drift metrics take their own per-metric values, registered
+  separately before the pilot. Losing position, recorded: 0.10 for superiority legs with 0.05 equivalence margins (its
+  best case: a part buying under a tenth of the chance-to-bar span is not worth carrying to millions of units; against
+  it: 0.05 is about one SD of probe noise, and 0.10 vs 0.05 is the fourfold seed-cost axis, not a noise argument).
+- **pi0 = 0.5, pi1 = 0.8.** A seed is SOLVED when every registered problem except the built-unsolvable one meets its
+  predicate on the TEST split within B. The cap may exceed 18.
+- **B per problem** = the larger of (a) three fresh pause budgets (k_max = 3), converted ONCE and statically to ticks and
+  teaching exchanges at the loop's registered schedule, and (b) twice the engine arm's largest ticks-to-solve and
+  exchanges over a DEV block disjoint from pilot and campaign seeds, on the frozen grower. The dev block is claimed on
+  the seed board before it runs and is never reused as pilot or campaign seeds (inside the C4 carve). B spans at least
+  one sleep after the last admission; B is never wall-clock; every arm idles to B; 10x B is runnable (the P8 re-test
+  axis). Losing positions: (a) alone; (b) alone.
+- **4B, descriptive.** The presized arm also runs at 4B on pilot seeds. Descriptive only, no alpha spent.
+- **N.** G9 freezes at the N that the reservoir input-widening result (RIW) lands. Freezing at N = 256 WITHOUT RIW's
+  result stays the one owner value R1 adds (R1.8, R1.10).
+
+### R1.12 Join timing settled (PR 31: a join happens at the first sleep review that keeps the unit)
+
+- **A10 (sleep off) also removes joins.** With no sleep there is no review, so no join; A10's contrast is therefore
+  sleep-plus-joins, and is reported under that name.
+- **Drift at the growth timepoint is NOT READ.** No join exists before the first sleep, so on a RESET copy (R1.10 D3)
+  drift at growth is zero by construction; reported "not read: join only at sleep", never as zero drift.
+- **Same-process re-read first.** After the join, a same-process re-read on a fresh copy precedes the fresh-process
+  re-solve, so a join that fails to apply in-process is separated from one that fails to replay from the lake.
+
+### R1.13 Red wording (debated)
+
+- **R-FORK-IS-COPY** compares `params_fingerprint` PLUS a checksum of `w_in` (encoder rows), the unit signs and N between
+  the fork at episode start and the live pool. Planted: R1.9 C3's seed-built fork after one join.
+- **R-ONE-POOL** (replaces R1.10's ledger proposal): collect garbage, then count live UNTAGGED pools of the base pool
+  class (every pool class, subclasses included); exactly one untagged pool may exist and it must be `brain.reservoir` by
+  identity (zero in A1, the reservoir-removed arm); plus a construction counter starting after boot (a weak-reference
+  set filled at construction is acceptable). Forks carry their tag and are counted separately. Planted: a posed door
+  that builds its own pool.
