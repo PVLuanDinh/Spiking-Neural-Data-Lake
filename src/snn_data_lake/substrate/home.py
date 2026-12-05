@@ -1501,19 +1501,6 @@ LEARNER_EVENT_KINDS = frozenset(
     {"teach", "turn", "sleep", "sleep_bout", "percept", "ctxread", "posed_problem"}
 )
 
-#: F1 (REMAINING-FIXES): low-cardinality slots whose values the strict pass shares, with every key,
-#: through one per-pass memo, so N decoded events hold one copy of "percept", "r2.v1", ... not N.
-#: Equal strings, so every byte the pass returns is unchanged. Never a per-event-unique slot.
-#: `target` and `applied_mask_digest` are listed for their live values (a few intents; "none"):
-#: a slot that turns out unique costs only memo size, never bytes.
-_SHARED_SLOTS = frozenset(
-    {
-        "kind", "stream", "session", "schema", "valid", "split", "encoder", "provenance",
-        "category", "n_protos", "proto_boot", "proto_flushed", "scope", "target",
-        "stage_index", "stage_name", "pending", "applied_mask_digest",
-    }
-)  # fmt: skip
-
 
 def is_autobiographical_episode(episode):
     return episode.get("kind") not in LEARNER_EVENT_KINDS
@@ -1565,7 +1552,7 @@ def chain_digest(digest, item):
 EMPTY_CHAIN = hashlib.sha256(b"").hexdigest()
 
 
-def _strict_record(ordinal, payload, byte_end, memo):
+def _strict_record(ordinal, payload, byte_end):
     """One record of the R2 strict pass: (row, episode or None). A refused episode carries its cause."""
     row = {
         "ordinal": ordinal,
@@ -1581,12 +1568,6 @@ def _strict_record(ordinal, payload, byte_end, memo):
         episode = unpack_episode(payload[1:])
         if pack_episode(episode) != payload[1:]:
             raise ValueError("noncanonical episode bytes")
-        episode = {
-            memo.setdefault(k, k): memo.setdefault(v, v)
-            if k in _SHARED_SLOTS and type(v) is str
-            else v
-            for k, v in episode.items()
-        }
     # F29: struct.error is a truncated payload; refuse it like any decode failure
     except (TypeError, ValueError, IndexError, OverflowError, UnicodeError, struct.error) as exc:
         row["reason"] = "episode_decode_refused"
@@ -1616,14 +1597,14 @@ def strict_episode_pass(sink):
 
     before_log = stat_record()
     log = _log()  # same canonical cache key as the common writer
-    rows_chain, count, refused, critical, memo = EMPTY_CHAIN, 0, [], [], {}
+    rows_chain, count, refused, critical = EMPTY_CHAIN, 0, [], []
     prefix, byte_end = hashlib.sha256(), len(_MAGIC)
     with log._lock:
         start = stat_record()
         for ordinal, payload in enumerate(log.replay()):
             byte_end += _LEN.size + len(payload)
             prefix.update(_LEN.pack(len(payload)) + payload)  # framed: a re-split cannot match
-            row, episode = _strict_record(ordinal, payload, byte_end, memo)
+            row, episode = _strict_record(ordinal, payload, byte_end)
             rows_chain, count = chain_digest(rows_chain, row), count + 1
             if row["reason"] == "episode_decode_refused":
                 refused.append(row)
