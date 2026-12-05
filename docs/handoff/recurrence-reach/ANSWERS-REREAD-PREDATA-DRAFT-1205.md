@@ -1,4 +1,4 @@
-# Recurrence reach, answers re-read: pre-data DRAFT r0 (2026-12-05)
+# Recurrence reach, answers re-read: pre-data DRAFT r1 (2026-12-05)
 
 UNCERTIFIED, draft PR 31. Owed by the C+D reading of RESULT-1205.md (20:14Z). Nothing built or run.
 Runs ONCE, after the T4 re-cut read names the reader (D's timing). Two blanks are filled then:
@@ -20,7 +20,9 @@ recurrent wiring (and a join-sized change of it) change answers?
 - Teaching: epochs of `learn_part_d_episode`; after each epoch an intact read of the read split
   (`read_held`, label-free). Stop at `solves_stably` (taught_problems.STABLE consecutive solved
   epoch-end reads) or at E_max = 100 epochs. Builder's choice, for C+D: E_max 100.
-- Arms as in r2: NEG, ZERO, ENC0, the six single joins (seeds 7-12) and the 8-join copy.
+- Arms as in r2: NEG, ZERO, ENC0, the six single joins (seeds 7-12) and the 8-join copy, plus
+  SAME: an identical re-read of the intact pool (r1, D). SAME must change zero answers, else that
+  seed is VOID for the problem.
 
 ## What counts
 
@@ -28,10 +30,16 @@ recurrent wiring (and a join-sized change of it) change answers?
   the read split at the stop AND ENC0 changes at least one answer. Every other cell is NOT READ and
   listed by reason (not solved / answers cannot move).
 - Per problem: **answers NOT READ** if it has fewer than 8 counted cells or they come from fewer
-  than 4 brain seeds. Otherwise **REACHES ANSWERS** if NEG or ZERO changes at least one answer in
-  every counted cell; **NO ANSWER REACH** if neither changes any answer in any counted cell;
-  **MIXED** otherwise (counts toward nothing). Builder's choices, for C+D: the 8 / 4 floors.
+  than 4 brain seeds. Otherwise (r1, C+D) **REACHES ANSWERS** if reversed wiring (NEG) changes at
+  least one answer in at least three quarters of the counted cells AND in at least one counted cell
+  on every brain seed that has any; **NO ANSWER REACH** if NEG and ZERO change no answer in any
+  counted cell; **MIXED** otherwise (counts toward nothing). The rate is always reported, NEG and
+  ZERO separately.
+- One-turn problems are a check, not a question (r1, D): any moved line or changed answer there
+  under NEG or ZERO voids the HELD BY STRUCTURE label (it is re-read before use).
 - Join-sized cell (report): answers changed by single joins and the 8-join copy in counted cells.
+  If they change no answer anywhere, a REACHES ANSWERS label reads "REACHES ANSWERS (gross wiring
+  change only; join-sized changes flip nothing)" (r1, C).
 - The label is bound to `<READER>`; a later readout-encoding change re-opens it.
 
 ## What it decides

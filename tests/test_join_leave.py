@@ -599,7 +599,7 @@ def test_the_reach_census_pins_the_measured_labels_in_one_place():
     assert set(census["blind"]) == {"ii.xor", "ii.twin", "aii", "c1d", "ac1d"}
     assert set(census["lines"]) == {"i.S0C0", "i.S1C0", "i.S0C1", "i.S1C1", "U", "U_S"}
     assert fr.read_label("ii.xor") == fr.HELD_BY_STRUCTURE == "HELD BY STRUCTURE / NOT READ"
-    assert fr.read_label("U") == fr.REPORTED_NOT_COUNTED
+    assert fr.read_label("U") == fr.LINES_ANSWERS_NOT_READ
     assert fr.read_label("a") == fr.NOT_MEASURED  # no census row: never counted as judged
     assert fr.JUDGED not in {fr.read_label(p) for p in (*census["blind"], *census["lines"], "a")}
 
@@ -641,7 +641,7 @@ def test_join_and_leave_rows_carry_read_labels_and_a_blind_loss_still_holds_and_
 
 
 def test_a_leave_row_carries_read_labels(tmp_path):
-    from snn_data_lake.growth.feed_readout import REPORTED_NOT_COUNTED
+    from snn_data_lake.growth.feed_readout import LINES_ANSWERS_NOT_READ
 
     ledger, live, _ = _joined_two(tmp_path)
     leave_joined_unit(
@@ -653,7 +653,7 @@ def test_a_leave_row_carries_read_labels(tmp_path):
         readers=(_Reader("U", ()),),
     )
     (row,) = [r for r in ledger.events() if r["kind"] == "leave"]
-    assert row["read_labels"] == {"U": REPORTED_NOT_COUNTED} and row["judged_wiring"] == []
+    assert row["read_labels"] == {"U": LINES_ANSWERS_NOT_READ} and row["judged_wiring"] == []
 
 
 def test_held_by_structure_is_pinned_to_one_turn_one_tick_reset_reads():
@@ -669,6 +669,8 @@ def test_held_by_structure_is_pinned_to_one_turn_one_tick_reset_reads():
     from snn_data_lake.readout.taught_problems import PROBLEMS
 
     assert PD_POOL_CONFIG["T_in"] == 1 and B.make_reservoir(0).t_in == 1
+    live = B.make_reservoir(0)  # D: the other half of the cause, every recurrent delay one tick
+    assert set(np.unique(live._edges(live.pre, live.w)[3]).tolist()) == {1}
     for pid in REACH_CENSUS["blind"]:
         assert {len(e) for e in next(iter(PROBLEMS[pid].teach_epochs(100, 1)))} == {1}, pid
     for pid in REACH_CENSUS["lines"]:
@@ -680,3 +682,51 @@ def test_held_by_structure_is_pinned_to_one_turn_one_tick_reset_reads():
     assert not np.any(fork._kt.state.arrays["v"]) and not np.any(fork._s) and fork.count == 0
     effect = inspect.getsource(pp.PosedActor._effect)
     assert "pool.reset_carriers()" in effect and "pool.count = 0" in effect
+
+
+def test_the_census_carries_its_measured_conditions_and_they_match_the_posed_config():
+    """C+D fold 2(a)(b): REACH_CENSUS names the conditions it was measured under; the posed path
+    as built must match them, and read_label goes NOT MEASURED when they differ (D, 2(d))."""
+    from snn_data_lake.growth import feed_readout as fr
+
+    assert fr.REACH_CENSUS["conditions"] == {"T_in": 1, "reset_per_event": True}
+    assert fr.posed_read_conditions() == fr.REACH_CENSUS["conditions"]
+    assert fr.LINES_ANSWERS_NOT_READ == "REACHES LINES, answers NOT READ"
+
+
+def test_read_label_is_not_measured_when_the_posed_conditions_differ(monkeypatch):
+    from snn_data_lake.growth import feed_readout as fr
+
+    monkeypatch.setattr(fr, "posed_read_conditions", lambda: {"T_in": 2, "reset_per_event": True})
+    assert fr.read_label("ii.xor") == fr.read_label("U") == fr.NOT_MEASURED
+
+
+def _posed_lines(pool, turns):
+    """One posed event's read lines on a reset fork, as PosedActor._effect drives the pool."""
+    from snn_data_lake.instruments import g5_readout_cells as cells
+    from snn_data_lake.readout import posed_problem as pp
+
+    fork = pp.reservoir_fork(pool)
+    fork.reset_carriers()
+    fork.count = 0
+    for t in turns:
+        f = cells.pool_features(fork, t.text)
+    return f
+
+
+def test_negated_recurrence_moves_no_line_on_a_one_turn_read_and_some_on_a_three_turn_read():
+    """C+D fold 2(c), behavioural: the census's finding on the pool as built (fixture seed 0)."""
+    from snn_data_lake.engine import brain as B
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    base = B.make_reservoir(0)
+    neg = copy.deepcopy(base)
+    neg.w = -neg.w
+    neg._syn = neg._compile(neg.pre, neg.w)
+    neg._start()
+    assert neg.params_fingerprint() != base.params_fingerprint()  # the plant took
+    for pid, moves in (("ii.xor", False), ("U", True)):
+        moved = 0
+        for ep in next(iter(PROBLEMS[pid].teach_epochs(100, 1))):
+            moved += int(np.count_nonzero(_posed_lines(base, ep) != _posed_lines(neg, ep)))
+        assert (moved > 0) == moves, (pid, moved)

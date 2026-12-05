@@ -310,7 +310,7 @@ def join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag
 #: one-turn, T_in 1, reset-per-event reads (tests/test_join_leave.py).
 JUDGED = "JUDGED"
 HELD_BY_STRUCTURE = "HELD BY STRUCTURE / NOT READ"
-REPORTED_NOT_COUNTED = "REPORTED, NOT COUNTED (sensitivity not shown)"
+LINES_ANSWERS_NOT_READ = "REACHES LINES, answers NOT READ"
 NOT_MEASURED = "NOT MEASURED (no recurrence-reach row)"
 
 #: The recurrence-reach census (docs/handoff/recurrence-reach/RESULT-1205.md, rows digest
@@ -322,15 +322,35 @@ REACH_CENSUS = {
     "answers": (),
     "lines": ("i.S0C0", "i.S1C0", "i.S0C1", "i.S1C1", "U", "U_S"),
     "blind": ("ii.xor", "ii.twin", "aii", "c1d", "ac1d"),
+    # the conditions the census was measured under (C+D fold, 20:2xZ)
+    "conditions": {"T_in": 1, "reset_per_event": True},
 }
 
 
+def posed_read_conditions():
+    """The posed read's conditions as built: the pool's read length (PD_POOL_CONFIG T_in) and
+    whether PosedActor._effect resets the fork's carriers per event."""
+    import inspect
+
+    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+    from snn_data_lake.readout.posed_problem import PosedActor
+
+    effect = inspect.getsource(PosedActor._effect)
+    return {
+        "T_in": int(PD_POOL_CONFIG["T_in"]),
+        "reset_per_event": "pool.reset_carriers()" in effect and "pool.count = 0" in effect,
+    }
+
+
 def read_label(problem_id):
-    """The (a2) label of a held read of `problem_id` by REACH_CENSUS."""
+    """The (a2) label of a held read of `problem_id` by REACH_CENSUS; NOT MEASURED for every
+    problem when the posed conditions as built differ from the census's (D)."""
+    if posed_read_conditions() != REACH_CENSUS["conditions"]:
+        return NOT_MEASURED
     if problem_id in REACH_CENSUS["answers"]:
         return JUDGED
     if problem_id in REACH_CENSUS["lines"]:
-        return REPORTED_NOT_COUNTED
+        return LINES_ANSWERS_NOT_READ
     if problem_id in REACH_CENSUS["blind"]:
         return HELD_BY_STRUCTURE
     return NOT_MEASURED
