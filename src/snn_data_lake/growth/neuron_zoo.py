@@ -365,18 +365,27 @@ KERNEL_NAMES = ("lif", "alif", "adex", "resonate", "srm", "izhikevich")
 #: Its units run LIF (recorded as LIF in the `model` field) and carry one self-edge at delay 1 from the
 #: pool's per-unit self-weight vector; the weight is uniform(-0.9, 0.9) (AutapseNeuron's w_scale) from
 #: the string key ("autapse", recording seed, unit, delay), signed by the unit's Dale sign. Delays 2-3
-#: are their own row (a ring holding a bundle across ticks has no fingerprint design yet).
+#: (AUTAPSE-DELAYS-23-DESIGN-DRAFT.md, C+D decided 2026-12-05) are opt-in per spec: autapse_delays (1, 2, 3)
+#: gives each autapse unit one self-edge per delay, each from its own key.
 AUTAPSE = "autapse"
 AUTAPSE_DELAY = 1
+AUTAPSE_DELAYS = ((1,), (1, 2, 3))  # the delay sets a spec may name
 AUTAPSE_W_SCALE = 0.9
 
 
-def autapse_weight(recording_seed, unit, sign=0):
-    """The self-weight of autapse unit `unit` of the pool built from `recording_seed`."""
-    w = random.Random(f"{AUTAPSE}|{int(recording_seed)}|{int(unit)}|{AUTAPSE_DELAY}").uniform(
+def autapse_weight(recording_seed, unit, sign=0, delay=AUTAPSE_DELAY):
+    """The self-weight of autapse unit `unit` at `delay` of the pool built from `recording_seed`."""
+    w = random.Random(f"{AUTAPSE}|{int(recording_seed)}|{int(unit)}|{int(delay)}").uniform(
         -AUTAPSE_W_SCALE, AUTAPSE_W_SCALE
     )
     return w if sign == 0 else int(sign) * abs(w)
+
+
+def autapse_row(recording_seed, unit, sign, delays):
+    """Unit `unit`'s self-weights: the delay-1 scalar for delays (1,), one per delay for (1, 2, 3)."""
+    if delays == (AUTAPSE_DELAY,):
+        return autapse_weight(recording_seed, unit, sign)
+    return [autapse_weight(recording_seed, unit, sign, d) for d in delays]
 
 
 def _fires_within(model, currents, horizon, decay=0.0):
@@ -480,10 +489,18 @@ class NeuronSpec:
     names: tuple = ("lif",)
     rule: str = "pure"
     rule_seed: int | None = None
+    #: the autapse units' self-edge delays: (1,) (debate item 2) or (1, 2, 3) (delays 2-3 row)
+    autapse_delays: tuple = (AUTAPSE_DELAY,)
 
     def __post_init__(self):
         names = tuple(self.names)
         object.__setattr__(self, "names", names)
+        delays = tuple(int(d) for d in self.autapse_delays)
+        object.__setattr__(self, "autapse_delays", delays)
+        if delays not in AUTAPSE_DELAYS:
+            raise ValueError(f"autapse_delays must be one of {AUTAPSE_DELAYS}, got {delays}")
+        if delays != (AUTAPSE_DELAY,) and AUTAPSE not in names:
+            raise ValueError("autapse_delays names the delays of autapse units; this spec has none")
         known = KERNEL_NAMES + (AUTAPSE,)
         if not names or len(set(names)) != len(names) or any(n not in known for n in names):
             raise ValueError(f"names must be distinct registered models {sorted(known)}: {names}")
@@ -518,7 +535,11 @@ class NeuronSpec:
             "fps": [behaviour_fingerprint(m) for m in self.registry(lam)],
             "rule": self.rule,
             "rule_seed": self.rule_seed,
-        }
+        } | (
+            {}
+            if self.autapse_delays == (AUTAPSE_DELAY,)
+            else {"autapse_delays": list(self.autapse_delays)}
+        )
 
 
 PURE_LIF = NeuronSpec()
@@ -526,7 +547,8 @@ PURE_LIF = NeuronSpec()
 
 def assign_models(spec, w_in, recording_seed=None):
     """THE ONE assignment function (A1.N1, A22.6, A1.N4): (each born unit's registry model id,
-    uint8; the self-weight vector, float64, or None when the spec names no autapse). Kinds are
+    uint8; the self-weights, float64: a vector for delays (1,), an (n, 3) array, column j = delay j + 1,
+    for (1, 2, 3); or None when the spec names no autapse). Kinds are
     assigned over spec.names by the spec's rule; an autapse unit's id is lif's and its self-weight
     comes from autapse_weight (born units are unsigned)."""
     import numpy as np
@@ -548,9 +570,10 @@ def assign_models(spec, w_in, recording_seed=None):
         raise ValueError(
             "REFUSED: an autapse spec keys its self-weights by the recording seed; none"
         )
-    a = spec.names.index(AUTAPSE)
+    a, delays = spec.names.index(AUTAPSE), spec.autapse_delays
+    zero = 0.0 if delays == (AUTAPSE_DELAY,) else [0.0] * len(delays)
     self_w = np.array(
-        [autapse_weight(recording_seed, u) if k == a else 0.0 for u, k in enumerate(kinds)]
+        [autapse_row(recording_seed, u, 0, delays) if k == a else zero for u, k in enumerate(kinds)]
     )
     return ids, self_w
 

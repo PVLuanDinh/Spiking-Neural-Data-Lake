@@ -164,6 +164,8 @@ def reservoir_carrier(pool, seed, ticks):
     continuation (count, boundary, last fired mask, the KernelTick runtime, the fingerprint)."""
     from snn_data_lake.gates.replay_gate import capture
 
+    if pool.in_flight() is not None:  # the v3 record has no in_flight member (v4 is PR 38's)
+        raise ValueError("REFUSED: a delay ring holds an in-flight bundle; v3 cannot carry it")
     return {
         **_reservoir_binding(pool, seed),
         "ticks": int(ticks),

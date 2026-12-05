@@ -642,14 +642,19 @@ class KernelLsmPool(LsmPool):
         units = self.n if pre is None else len(pre)
         pre, post, weight, delay = self._edges(pre, w)
         self_w = self._self_w if self_w is None else self_w
-        if self_w is not None:
-            from snn_data_lake.growth.neuron_zoo import AUTAPSE_DELAY
-
-            own = np.flatnonzero(self_w).astype(np.int64)
+        if self_w is None:
+            return Synapses(pre, post, weight, delay, units, self.p_parts, self.frac_bits)
+        delays = self._spec.autapse_delays
+        columns = self_w.reshape(len(self_w), -1)  # (n,) -> (n, 1): column j is delays[j]
+        for j, d in enumerate(delays):
+            own = np.flatnonzero(columns[:, j]).astype(np.int64)
             pre, post = np.concatenate([pre, own]), np.concatenate([post, own])
-            weight = np.concatenate([weight, self_w[own]])
-            delay = np.concatenate([delay, np.full(len(own), AUTAPSE_DELAY, np.int64)])
-        return Synapses(pre, post, weight, delay, units, self.p_parts, self.frac_bits)
+            weight = np.concatenate([weight, columns[own, j]])
+            delay = np.concatenate([delay, np.full(len(own), d, np.int64)])
+        # the ring size is the spec's, never the edges' (a delay whose weights all round off keeps it)
+        return Synapses(
+            pre, post, weight, delay, units, self.p_parts, self.frac_bits, max_delay=max(delays)
+        )
 
     def _assign_once(self):
         """The born units' model ids and self-weights, by the spec's ONE assignment function, at
@@ -670,7 +675,11 @@ class KernelLsmPool(LsmPool):
         """LsmPool's parameters, and the self-weight vector when the spec names autapse (it is in
         every params fingerprint, so a restore check covers it; absent, the dict is K's)."""
         params = super().params()
-        return params if self._self_w is None else dict(params, self_w=self._self_w)
+        if self._self_w is None:
+            return params
+        # the ring size enters only when the spec names autapse (a pool with none keeps K's dict)
+        ring = np.array([max(self._spec.autapse_delays)], dtype=np.int64)
+        return dict(params, self_w=self._self_w, max_delay=ring)
 
     def _at_boundary(self):
         super()._at_boundary()
@@ -730,8 +739,18 @@ class KernelLsmPool(LsmPool):
         posts = np.concatenate([syn.bundles[key][0] for key in keys])
         pres = np.concatenate([np.full(len(syn.bundles[key][0]), key[0], np.int64) for key in keys])
         qs = np.concatenate([syn.bundles[key][1] for key in keys])
-        order = np.lexsort((qs, pres, posts))
-        return {"edge_post": posts[order], "edge_pre": pres[order], "edge_q": qs[order]}
+        if all(key[2] == self.DELAY for key in keys):  # every delay 1: today's triples, unchanged
+            order = np.lexsort((qs, pres, posts))
+            return {"edge_post": posts[order], "edge_pre": pres[order], "edge_q": qs[order]}
+        # autapse delays 2-3: the delay is part of each edge (a staged table that moves one differs)
+        ds = np.concatenate([np.full(len(syn.bundles[key][0]), key[2], np.int64) for key in keys])
+        order = np.lexsort((ds, qs, pres, posts))
+        return {
+            "edge_post": posts[order],
+            "edge_pre": pres[order],
+            "edge_q": qs[order],
+            "edge_delay": ds[order],
+        }
 
     # -- the carriers ------------------------------------------------------------------------------
 
@@ -938,7 +957,7 @@ class KernelLsmPool(LsmPool):
             row = np.asarray(row, dtype=np.float64)
             if row.shape != (N_IN,) or not np.all(np.isfinite(row)):
                 raise ValueError(f"REFUSED: the encoder row is not {N_IN} finite values")
-        from snn_data_lake.growth.neuron_zoo import AUTAPSE, autapse_weight
+        from snn_data_lake.growth.neuron_zoo import AUTAPSE, autapse_row
 
         names = self._spec.names  # A22.5: the unit's model, absent = "lif", one of the spec's
         model = record.get("model", "lif")
@@ -948,8 +967,12 @@ class KernelLsmPool(LsmPool):
         model_ids = np.append(self._model_ids, np.uint8(self._spec.registry_names.index(base)))
         self_w = None
         if self._self_w is not None:  # the vector grows by unit N's entry; no other entry moves
-            own = autapse_weight(self._recording_seed, n, sign) if model == AUTAPSE else 0.0
-            self_w = np.append(self._self_w, own)
+            delays = self._spec.autapse_delays
+            if model == AUTAPSE:
+                own = autapse_row(self._recording_seed, n, sign, delays)
+            else:
+                own = 0.0 if self._self_w.ndim == 1 else [0.0] * len(delays)
+            self_w = np.concatenate([self._self_w, np.array([own], dtype=np.float64)])
         pre = np.array(grow_rows(self.pre.tolist(), n + 1), dtype=np.int64)
         weights = np.array(grow_rows(self.w.tolist(), n + 1), dtype=np.float64)
         pre[n], weights[n] = pre_row, w_row
@@ -958,6 +981,7 @@ class KernelLsmPool(LsmPool):
         staged_params = {"pre": pre, "w": weights}  # LsmPool.params' keys
         if self_w is not None:
             staged_params["self_w"] = self_w
+            staged_params["max_delay"] = np.array([max(self._spec.autapse_delays)], dtype=np.int64)
         staged = self.params_fingerprint(syn, staged_params)
         expected = record.get("params")
         if expected is not None and int(expected) != staged:
@@ -990,15 +1014,39 @@ class KernelLsmPool(LsmPool):
         tick index, the carriers (v float32, the last fired mask, the summed accumulators), EVERY
         array of the host's KernelState (v, thr, refrac, last_spike, sign: the refractory counter
         and the adaptive threshold are state the carriers do not name, and a host that differs only
-        in them continues differently), the parameters and the live edges. Every delay is 1, so every
-        ring slot is drained within its tick; a fingerprint taken with a bundle in flight is
-        refused."""
-        if any(slot for ring in self._kt._rings for slot in ring):
-            raise ValueError("REFUSED: a delay ring holds an in-flight bundle at a fingerprint")
+        in them continues differently), the parameters and the live edges. A k-table delay is 1, so
+        its bundles drain within their tick; an autapse self bundle of delay 2-3 may be in flight,
+        and then (only then) the in-flight triples fold in (AUTAPSE-DELAYS-23 P3, C+D decided)."""
+        if self._kt.running:
+            raise ValueError("REFUSED: a tick is running at a fingerprint")
         crc = zlib.crc32(f"count|{self.count}|tick|{self._kt.tick_index}".encode("ascii"))
         crc = _crc_arrays(self.carriers(), crc)
         crc = _crc_arrays(self._kt.state.arrays, crc)
-        return _crc_arrays(self._live_edges(), _crc_arrays(self.params(), crc))
+        crc = _crc_arrays(self._live_edges(), _crc_arrays(self.params(), crc))
+        flight = self.in_flight()
+        return crc if flight is None else _crc_arrays({"in_flight": flight}, crc)
+
+    def in_flight(self):
+        """The bundles in the delay rings as sorted unique (offset, pre, delay) rows, int64, offset =
+        ticks until delivery; None when the rings are empty. Independent of P: de-duplicated over
+        partitions (which units fired and the table's delays fix the set). CHECKED precondition: every
+        in-flight bundle is an autapse self bundle (posts = [pre]) of delay >= 2, so its contents are
+        in the live edges; anything else (a delayed non-self edge) is REFUSED."""
+        kt = self._kt
+        slots = kt.syn.max_delay + 1
+        rows = set()
+        for ring in kt._rings:
+            for index, slot in enumerate(ring):
+                for key in slot:
+                    posts = kt.syn.bundles[key][0]
+                    if key[2] < 2 or len(posts) != 1 or int(posts[0]) != key[0]:
+                        raise ValueError(
+                            f"REFUSED: in-flight bundle {key} is not a delayed self edge"
+                        )
+                    rows.add(((index - kt.tick_index) % slots, key[0], key[2]))
+        if not rows:
+            return None
+        return np.array(sorted(rows), dtype=np.int64)
 
     @classmethod
     def policy_of(cls, frac_bits, p_parts, lam):

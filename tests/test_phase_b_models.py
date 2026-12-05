@@ -737,3 +737,203 @@ def test_alif_at_beta_zero_is_lif_spike_for_spike_on_the_dev_pool(monkeypatch):
 
     lif, alif = train("lif"), train("alif")
     assert lif.sum() > 0 and np.array_equal(alif, lif)
+
+
+# ---- autapse delays 2-3 (AUTAPSE-DELAYS-23-DESIGN-DRAFT.md, C+D decided 2026-12-05) ------------
+AUT3 = NeuronSpec(("lif", "autapse"), "mixed_r", autapse_delays=(1, 2, 3))
+ZERO_K = np.zeros((rp.N, TUNED["k"]))
+CFG_EXACT = dict(TUNED, **{"lambda": 0.5, "g": 1})  # decay 0.5, 12-bit values: exact in float32
+
+
+def _aut3_exact(self_w, p_parts=None):
+    pool = _aut_pool(
+        spec=NeuronSpec(("autapse",), autapse_delays=(1, 2, 3)),
+        config=CFG_EXACT,
+        w=ZERO_K,
+        **({} if p_parts is None else {"p_parts": p_parts}),
+    )
+    pool._self_w = self_w
+    pool._syn = pool._compile()
+    pool.reset_carriers()
+    return pool
+
+
+def _exact_case():
+    n, rng = rp.N, np.random.default_rng(11)
+    explicit = np.round(rng.uniform(-0.9, 0.9, (n, 3)) * 4096) / 4096
+    explicit[0] = (0.0, 1.0, 0.0)  # unit 0 self-sustains at delay 2: a bundle in flight every tick
+    explicit[1] = (0.0, 0.0, 1.0)  # unit 1 at delay 3
+    drive = [np.round(rng.uniform(0.0, 0.6, n) * 4096) / 4096 for _ in range(200)]
+    drive[5][0] = drive[5][1] = 1.0
+    return explicit, drive
+
+
+def test_autapse_delays_spec_keys_and_shape():
+    from snn_data_lake.growth.neuron_zoo import autapse_weight
+
+    for bad in (dict(autapse_delays=(1, 2)), dict(autapse_delays=(2,))):
+        with pytest.raises(ValueError):
+            NeuronSpec(("lif", "autapse"), "mixed_r", **bad)
+    with pytest.raises(ValueError, match="has none"):
+        NeuronSpec(("lif", "alif"), "mixed_r", autapse_delays=(1, 2, 3))
+    one, three = _aut_pool(), _aut_pool(spec=AUT3)
+    assert three._self_w.shape == (rp.N, 3)
+    assert np.array_equal(three._self_w[:, 0], one._self_w)  # delay 1's key is unchanged
+    u = int(np.flatnonzero(one._self_w)[0])
+    assert list(three._self_w[u]) == [autapse_weight(rp.DEV_SEED, u, 0, d) for d in (1, 2, 3)]
+    assert len(set(three._self_w[u])) == 3  # one key per delay
+    assert "autapse_delays" not in AUT.record(0.9) and AUT3.record(0.9)["autapse_delays"] == [
+        1,
+        2,
+        3,
+    ]
+
+
+def test_r_autapse_delays_parity_exact_and_its_neuter_red():
+    """Exact spike equality, kernel unit vs AutapseNeuron(delays=(1, 2, 3)), shared explicit
+    quantized weights, a unit self-sustaining at delay 2 and one at delay 3. Neuter: delay 2-3
+    columns 0 must fail."""
+    from snn_data_lake.growth.autapse_neuron import AutapseNeuron
+
+    explicit, drive = _exact_case()
+    n = rp.N
+
+    def kernel(self_w):
+        pool = _aut3_exact(self_w)
+        return np.array([pool.step(u) for u in drive], dtype=bool)
+
+    ref = np.zeros((len(drive), n), dtype=bool)
+    for u in range(n):
+        cell = AutapseNeuron(delays=(1, 2, 3), weights=list(explicit[u]), v_threshold=1.0)
+        cell.lif.decay = 0.5
+        ref[:, u] = [bool(cell.step(x[u])) for x in drive]
+    assert ref[151::2, 0].all() and ref[152::3, 1].all(), "VOID: units 0/1 do not self-sustain"
+    assert np.array_equal(kernel(explicit), ref)
+    neuter = explicit.copy()
+    neuter[:, 1:] = 0.0
+    assert not np.array_equal(kernel(neuter), ref)
+
+
+def test_ring_size_is_the_specs_and_enters_params_only_with_autapse():
+    explicit, _ = _exact_case()
+    explicit[:, 2] = 0.0  # every delay-3 weight off: the rings keep 4 slots all the same
+    pool = _aut3_exact(explicit)
+    assert pool._syn.max_delay == 3 and len(pool._kt._rings[0]) == 4
+    assert (
+        int(pool.params()["max_delay"][0]) == 3 and int(_aut_pool().params()["max_delay"][0]) == 1
+    )
+    plain = _pool()
+    assert "max_delay" not in plain.params() and "edge_delay" not in plain._live_edges()
+    # a pool with no autapse keeps today's fingerprint formula exactly
+    import zlib
+
+    for x in rp.cycled_fixture(3):
+        plain.percept(x)
+    crc = zlib.crc32(f"count|{plain.count}|tick|{plain._kt.tick_index}".encode("ascii"))
+    crc = rp._crc_arrays(plain.carriers(), crc)
+    crc = rp._crc_arrays(plain._kt.state.arrays, crc)
+    assert plain.fingerprint() == rp._crc_arrays(
+        plain._live_edges(), rp._crc_arrays(plain.params(), crc)
+    )
+
+
+def test_staged_table_comparison_covers_the_delay():
+    explicit, _ = _exact_case()
+    a = _aut3_exact(explicit)
+    moved = explicit.copy()
+    moved[:, [1, 2]] = moved[:, [2, 1]]  # the same weights at swapped delays
+    b = _aut3_exact(moved)
+    ea, eb = a._live_edges(), b._live_edges()
+    assert "edge_delay" in ea and not np.array_equal(ea["edge_delay"], eb["edge_delay"])
+    assert a.params_fingerprint() != b.params_fingerprint()
+
+
+def test_in_flight_fingerprint_is_independent_of_p_and_sees_the_flight():
+    explicit, drive = _exact_case()
+    runs = {}
+    for p in (1, 4):
+        pool = _aut3_exact(explicit, p_parts=p)
+        chain = []
+        for u in drive[:40]:
+            pool.step(u)
+            chain.append(
+                (
+                    pool.fingerprint(),
+                    None if pool.in_flight() is None else pool.in_flight().tobytes(),
+                )
+            )
+        runs[p] = chain
+    assert runs[1] == runs[4] and any(f is not None for _, f in runs[1])
+    pool = _aut3_exact(explicit)
+    for u in drive[:10]:
+        pool.step(u)
+    before, flight = pool.fingerprint(), pool.in_flight()
+    assert flight is not None and (flight[:, 2] >= 2).all()
+    # drop one in-flight self bundle: every carrier equal, the fingerprint differs
+    for ring in pool._kt._rings:
+        for slot in ring:
+            if slot:
+                slot.pop()
+                break
+    assert pool.fingerprint() != before
+
+
+def test_a_tick_is_running_guard_and_the_carrier_refuses_a_flight(monkeypatch):
+    from snn_data_lake.engine.brain import reservoir_carrier
+
+    explicit, drive = _exact_case()
+    pool = _aut3_exact(explicit)
+    real = pool._kt._deliver_and_rotate
+    monkeypatch.setattr(pool._kt, "_deliver_and_rotate", lambda p: (pool.fingerprint(), real(p)))
+    with pytest.raises(ValueError, match="a tick is running"):
+        pool.step(drive[0])
+    assert pool._kt.running is False
+    pool = _aut3_exact(explicit)
+    for u in drive[:10]:
+        pool.step(u)
+    assert pool.in_flight() is not None
+    with pytest.raises(ValueError, match="v3 cannot carry it"):
+        reservoir_carrier(pool, 3, 10)
+
+
+def test_a_reset_copy_has_empty_rings_and_accumulators():
+    explicit, drive = _exact_case()
+    pool = _aut3_exact(explicit)
+    for u in drive[:10]:
+        pool.step(u)
+    assert pool.in_flight() is not None
+    pool.reset_carriers()
+    assert pool.in_flight() is None and not any(acc.any() for acc in pool._kt._acc)
+
+
+def test_r_join_coin_and_feed_law_over_all_three_vectors(monkeypatch):
+    from snn_data_lake.growth.neuron_zoo import autapse_weight
+
+    aut, pure = _aut_pool(spec=AUT3), _pool()
+    enc = rp.w_in(rp.DEV_SEED)[0]
+    assert aut.draw_join(1, 99, enc) == pure.draw_join(1, 99, enc)
+    before = aut._self_w.copy()
+    aut.apply_join(dict(aut.draw_join(-1, 99, enc), model="autapse"))
+    assert np.array_equal(aut._self_w[:-1], before)
+    assert list(aut._self_w[-1]) == [autapse_weight(rp.DEV_SEED, rp.N, -1, d) for d in (1, 2, 3)]
+    assert (aut._self_w[-1] < 0).all()
+    aut.apply_join(aut.draw_join(1, 100, enc))  # lif: a zero row
+    assert not aut._self_w[-1].any() and np.array_equal(aut._self_w[: rp.N], before)
+    aut, pure = _aut_pool(spec=AUT3), _pool()
+    before, seen = aut._self_w.copy(), []
+    for pool in (aut, pure):
+        monkeypatch.setattr(pool, "percept_drive", lambda d, _p=pool: seen.append(np.copy(d)))
+    feed, x = np.linspace(0.0, 0.1, rp.N), rp.cycled_fixture(1)[0]
+    aut.percept_fed(x, feed)
+    pure.percept_fed(x, feed)
+    assert np.array_equal(seen[0], seen[1]) and np.array_equal(aut._self_w, before)
+
+
+def test_a_join_keeps_todays_refusal_while_a_bundle_is_in_flight():
+    explicit, drive = _exact_case()
+    pool = _aut3_exact(explicit)
+    for u in drive[:10]:
+        pool.step(u)
+    assert pool.in_flight() is not None
+    with pytest.raises(ValueError, match="in-flight bundle at a join"):
+        pool.apply_join(pool.draw_join(1, 7, None), dry=True)

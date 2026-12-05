@@ -485,6 +485,20 @@ class KernelTick:
         over the full index space (the caller quantizes with its own frac_bits -- P1).
         Returns the fired unit indices, sorted ascending (the canonical train byte-form is
         `fired.tobytes()`)."""
+        self.running = True  # read by a host's fingerprint (AUTAPSE-DELAYS-23: "a tick is running")
+        try:
+            fired = self._tick_phases(ext_q)
+        finally:
+            self.running = False
+        obs = self.state.observer  # D11: the ONE recording flag, read once per tick
+        if obs is not None:
+            obs(self, fired)
+        return fired
+
+    #: True only inside tick()'s three phases (never while the observer runs)
+    running = False
+
+    def _tick_phases(self, ext_q):
         np = self._np
         parts = range(self.p_parts)
         if self.threads > 1:
@@ -505,9 +519,6 @@ class KernelTick:
             for p in parts:
                 self._deliver_and_rotate(p)
         self.tick_index += 1
-        obs = self.state.observer  # D11: the ONE recording flag, read once per tick
-        if obs is not None:
-            obs(self, fired)
         return fired
 
     def partition_imbalance(self):
