@@ -97,7 +97,7 @@ alone account for it.
 ## Reds (before any run)
 
 The FULL replay equals the live deposit on a planted deposit (1e-12); with every POST part off and no NACA,
-net equals asked on F to float rounding (1e-15; w + d - w is not d bit for bit); switching off intrinsic plasticity changes no weight; put-back lines exactly
+net equals asked on F to float rounding (per line |net - asked| <= 8 x machine epsilon x max(|w|, |d|); w + d - w is not d bit for bit); switching off intrinsic plasticity changes no weight; put-back lines exactly
 0.0 net on every variant; a fork leaves the digest unchanged; the label rule on planted ratios; ratio of sums
 (not mean of ratios) on planted deposits; a part that never fired keeps exactly 1.0.
 
