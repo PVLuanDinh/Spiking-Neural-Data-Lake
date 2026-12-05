@@ -47,7 +47,8 @@ def test_clipped_outside_bounds_and_safe_with_tonic_at_a_bound():
 
 @pytest.mark.xfail(
     strict=True,
-    reason="OWED R-DA-REST (dated 2026-12-05, reviewer C, docs/handoff/GAP5-BATTERY-OWED.md): "
+    reason="OWED R-DA-REST (dated 2026-12-05, fix or re-rule by 2026-12-31; reviewer C; "
+    "docs/handoff/GAP5-BATTERY-OWED.md): "
     "da_out rests at the phasic population rate (0.1326) but the conversion's zero is the tonic "
     "LEVEL (0.2); the fix is the producer's. strict: an XPASS reds, so the fix removes this mark",
 )

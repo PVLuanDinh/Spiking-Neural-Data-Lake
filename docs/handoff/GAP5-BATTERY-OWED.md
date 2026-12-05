@@ -23,7 +23,7 @@ conversion with its teaching port (V2). Decisions: specs/022-unified-brain-arc/e
 | review folds (reviewers C + D on a958d976) | bdec27c1 | test_signed_factor (clip + tonic-at-a-bound; the strict xfail R-DA-REST); the autonomous_loop dopamine suites (a failed read now increments `_da_read_failures` instead of passing silently); port_charge_probe self-check (provenance text changed, measured values unchanged) |
 
 Dated owed rows (2026-12-05, reviewer C):
-- **R-DA-REST**, the named red `tests/test_signed_factor.py::test_resting_da_out_converts_to_zero`
+- **R-DA-REST** (fix or re-rule by **2026-12-31**), the named red `tests/test_signed_factor.py::test_resting_da_out_converts_to_zero`
   (strict xfail, failing today). A resting da_out stream must convert to zero within 0.01. Today
   da_out rests at the phasic population rate (0.1326) while the conversion's zero is the tonic
   LEVEL (0.2), so it converts to about -0.34. The fix is the PRODUCER's: either the port carries

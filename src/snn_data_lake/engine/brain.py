@@ -4549,6 +4549,8 @@ class Brain:
             "rpe": round(
                 float(getattr(self.brain.arm, "_rpe", 0.0)), 4
             ),  # reward-prediction error (the dopamine signal)
+            # GAP5 (reviewers C + D): dopamine reads that failed and kept the last level, counted
+            "da_read_failures": int(getattr(self.brain.arm, "_da_read_failures", 0)),
             "map_position": (
                 list(getattr(getattr(self.brain.arm, "_allo", None), "position", ()) or ()) or None
             ),  # allocentric cognitive map

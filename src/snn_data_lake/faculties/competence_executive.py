@@ -260,7 +260,9 @@ class DopamineModulator:
         bound on that side; zero at zero RPE, symmetric. What the learner really consumes is
         this signed deviation of the LEARNING-RATE GAIN, not the [0, 1] dopamine level."""
         t = self.tonic_lr
-        g = min(self.LR_MAX, max(self.LR_MIN, float(lr_gain)))  # outside the bounds: clipped
+        # outside the bounds: clipped. A no-op on this modulator's own output (modulate and
+        # lr_of_level already land inside [LR_MIN, LR_MAX]), so no pinned number moves.
+        g = min(self.LR_MAX, max(self.LR_MIN, float(lr_gain)))
         if g == t:  # also covers a tonic sitting AT a bound (that side's span is zero)
             return 0.0
         if g > t:
