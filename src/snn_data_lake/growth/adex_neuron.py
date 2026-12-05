@@ -99,6 +99,82 @@ class AdEx:
         return [k * self.dt for k in range(n) if self.step(I)]
 
 
+# ---- D4 Phase B: the vectorized SoA form of this equation, as a kernel plug-in -----------------------
+# This module stays the equation OWNER (A1.B4). Kernel coordinates are SHIFTED to rest: v = V - E_L (mV)
+# and w (pA) both rest at 0, so a KernelState's zeroed fields are the model's rest state (a reset, a
+# fresh unit and a leave need no per-model initializer). One forward-Euler step of dt per kernel tick,
+# exactly the zoo adapter's one raw.step per call. The kernel's `decay`, `thr` and call-site `v_reset`
+# are LIF's and are not used: AdEx leaks by g_L, fires at V_peak and resets to its own V_reset. The input
+# is the kernel current in LIF units times `scale` (pA per unit; the zoo's _ADEX_SCALE until the
+# rheobase derivation of D4 s3 lands, disclosed). `w` is a slow carried field (tau_w 300 dt).
+def _adex_integrate(arrays, idx, cur, decay, params):
+    import numpy as np
+
+    p = dict(params)
+    v = arrays["v"][idx].astype(np.float64)
+    w = arrays["w"][idx].astype(np.float64)
+    arg = np.minimum((v - p["V_T"]) / p["delta_T"], _MAX_EXP_ARG)
+    exp_term = p["g_L"] * p["delta_T"] * np.exp(arg)
+    dv = (-p["g_L"] * v + exp_term - w + cur * p["scale"]) / p["C"]
+    dw = (p["a"] * v - w) / p["tau_w"]
+    arrays["v"][idx] = (v + dv * p["dt"]).astype(np.float32)
+    arrays["w"][idx] = (w + dw * p["dt"]).astype(np.float32)
+
+
+def _adex_fire(arrays, idx, params):
+    import numpy as np
+
+    v = arrays["v"][idx]
+    return (v >= dict(params)["V_peak"]) | ~np.isfinite(v)
+
+
+def _adex_reset(arrays, fired, v_reset, params):
+    p = dict(params)
+    arrays["v"][fired] = p["V_reset"]
+    arrays["w"][fired] += p["b"]  # spike-triggered adaptation increment
+
+
+def adex_model(scale=1500.0, **overrides):
+    """The AdEx kernel plug-in at the class defaults (any of them overridable), shifted to rest."""
+    from snn_data_lake.reservoir.kernel_tick import NeuronModel
+
+    c = dict(
+        C=200.0,
+        g_L=12.0,
+        E_L=-70.0,
+        V_T=-50.0,
+        delta_T=2.0,
+        a=2.0,
+        tau_w=300.0,
+        b=60.0,
+        V_reset=-58.0,
+        V_peak=0.0,
+        dt=0.1,
+    )
+    c.update(overrides)
+    e_l = c.pop("E_L")
+    for key in ("V_T", "V_reset", "V_peak"):
+        c[key] = float(c[key]) - e_l
+    params = tuple(sorted((k, float(v)) for k, v in c.items())) + (("scale", float(scale)),)
+    return NeuronModel(
+        "adex",
+        (("w", "<f4"),),
+        params,
+        _adex_integrate,
+        _adex_fire,
+        _adex_reset,
+        probe_gain=ADEX_PROBE_GAIN,
+    )
+
+
+#: the behaviour probe's current gain for AdEx (the probe's LIF-scale currents are far below AdEx's
+#: pA rheobase at the zoo scale; 100 fires 3, 7, 5 of 8 units on the three probe ticks; 300 and up fire
+#: all 8 every tick, a saturated, parameter-blind output)
+ADEX_PROBE_GAIN = 100.0
+#: THE AdEx plug-in at the class defaults and the zoo's input scale
+ADEX = adex_model()
+
+
 def _isis(spike_times):
     return [b - a for a, b in zip(spike_times, spike_times[1:])]
 

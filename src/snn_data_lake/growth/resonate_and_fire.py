@@ -52,6 +52,66 @@ class ResonateFire:
         return sum(self.step(c) for c in signal)
 
 
+# ---- D4 Phase B: the vectorized SoA form of this equation, as a kernel plug-in -----------------------
+# This module stays the equation OWNER (A1.B4). Kernel coordinates: v = x (the driven component) and
+# the model field y (the threshold component); both rest at 0, so zeroed fields are the rest state and
+# a spike resets both to 0, as ResonateFire.step does. One forward-Euler step of dt per kernel tick, the
+# zoo adapter's one raw.step per call. The kernel's `decay`, `thr` and call-site `v_reset` are LIF's and
+# are not used. The input is the kernel current in LIF units times `scale` (the zoo's _RES_SCALE until
+# the D4 s3 derivation lands, disclosed). `y` lives one oscillation (~1/(f dt) ticks), not a percept.
+def _res_integrate(arrays, idx, cur, decay, params):
+    import numpy as np
+
+    p = dict(params)
+    x = arrays["v"][idx].astype(np.float64)
+    y = arrays["y"][idx].astype(np.float64)
+    arrays["v"][idx] = (x + (p["b"] * x - p["omega"] * y + cur * p["scale"]) * p["dt"]).astype(
+        np.float32
+    )
+    arrays["y"][idx] = (y + (p["omega"] * x + p["b"] * y) * p["dt"]).astype(np.float32)
+
+
+def _res_fire(arrays, idx, params):
+    return arrays["y"][idx] >= dict(params)["threshold"]
+
+
+def _res_reset(arrays, fired, v_reset, params):
+    arrays["v"][fired] = 0.0
+    arrays["y"][fired] = 0.0
+
+
+def resonate_model(freq_hz=10.0, damping=2.0, threshold=0.3, dt=0.001, scale=130.0):
+    """The resonate-and-fire kernel plug-in (the zoo's 10 Hz cell by default)."""
+    from snn_data_lake.reservoir.kernel_tick import NeuronModel
+
+    params = (
+        ("b", -float(damping)),
+        ("dt", float(dt)),
+        ("omega", 2.0 * math.pi * float(freq_hz)),
+        ("scale", float(scale)),
+        ("threshold", float(threshold)),
+    )
+    return NeuronModel(
+        "resonate",
+        (("y", "<f4"),),
+        params,
+        _res_integrate,
+        _res_fire,
+        _res_reset,
+        probe_gain=RESONATE_PROBE_GAIN,
+        probe_v_gain=RESONATE_PROBE_V_GAIN,
+    )
+
+
+#: the behaviour probe's gains for resonate (kernel_tick.NeuronModel): y sees the drive only through x
+#: one tick later, so at v-gain 1 tick 0 fires 1 of 8 units at ANY current gain. v-gain 2 with current
+#: gain 30 fires 4, 4, 2 of 8 on the three probe ticks (v-gain 3 or current gain 1-10 leave a tick < 2).
+RESONATE_PROBE_GAIN = 30.0
+RESONATE_PROBE_V_GAIN = 2.0
+#: THE resonate plug-in, the zoo's 10 Hz cell at the zoo's input scale
+RESONATE = resonate_model()
+
+
 def _sine(freq_hz, steps, dt=0.001, amp=1.0):
     return [amp * math.sin(2.0 * math.pi * freq_hz * t * dt) for t in range(steps)]
 

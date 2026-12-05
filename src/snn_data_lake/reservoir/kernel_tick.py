@@ -220,6 +220,11 @@ class NeuronModel:
     #: that keeps >= 2 units firing on every probe tick. 1.0 (LIF) leaves the probe, and so every
     #: Phase A fingerprint, unchanged; any other value enters the crc.
     probe_gain: float = 1.0
+    #: the same rule for the probe's START state: a model whose threshold reads a field the drive reaches
+    #: only through `v` one tick later (resonate) fires one unit on tick 0 whatever the gain, so it
+    #: declares a gain on the probe's initial `v`. 1.0 leaves the probe unchanged; any other value enters
+    #: the crc.
+    probe_v_gain: float = 1.0
 
 
 def _lif_integrate(arrays, idx, cur, decay, params):
@@ -268,12 +273,14 @@ def behaviour_fingerprint(model):
     )  # Phase B: own fields at rest
     a = st.arrays
     a["thr"][:] = PROBE_THR
-    a["v"][:] = np.asarray(PROBE_V, dtype=np.float64) * PROBE_THR
+    a["v"][:] = np.asarray(PROBE_V, dtype=np.float64) * PROBE_THR * float(model.probe_v_gain)
     idx = np.arange(len(PROBE_V), dtype=np.int64)
     cur = np.asarray(PROBE_CUR, dtype=np.float64) * float(model.probe_gain)
     head = [model.name, [list(p) for p in model.params]]
     if model.probe_gain != 1.0:
         head.append(["probe_gain", float(model.probe_gain)])
+    if model.probe_v_gain != 1.0:
+        head.append(["probe_v_gain", float(model.probe_v_gain)])
     crc = zlib.crc32(json.dumps(head).encode())
     for t in range(PROBE_TICKS):
         model.integrate(a, idx, cur, PROBE_DECAY, model.params)

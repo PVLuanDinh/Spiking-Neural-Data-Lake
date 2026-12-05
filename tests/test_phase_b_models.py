@@ -210,6 +210,124 @@ def test_r4_red_neutered_adaptation_fails_parity():
     assert min(_parity(m, OWNER)) < 0.99
 
 
+# ---- R4: AdEx and resonate ports against their zoo cells (the owners behind the adapter) ---
+def _cell_parity(model, cell, drive):
+    """(recall, precision) of the kernel unit's spike ticks vs the zoo cell's, on one drive.
+    Both see the same quantized current q / 4096 the kernel integrates."""
+    q = [np.array([int(round(c * 4096))], dtype=np.int64) for c in drive]
+    ref = {t for t, x in enumerate(q) if cell.step(x[0] / 4096)}
+    st = KernelState([("u", 1)], extra_fields=list(model.fields))
+    kt = KernelTick(st, Synapses.empty(1, 1, 12, 1), 0.9, 0.0, 0, models=(model,))
+    got = {t for t, x in enumerate(q) if len(kt.tick(x))}
+    assert ref, "VOID: the reference never fired"
+    return len(ref & got) / len(ref), len(ref & got) / max(1, len(got))
+
+
+#: AdEx rheobase at the class defaults, in kernel (LIF) units: (g_L + a)(V_T - E_L - DeltaT) / scale
+_ADEX_RHEO = (12.0 + 2.0) * (20.0 - 2.0) / 1500.0
+
+
+def _adex_drives():
+    return [[k * _ADEX_RHEO] * 1000 for k in (1.2, 1.5, 2.0, 3.0)]
+
+
+def test_r4_adex_port_matches_its_zoo_cell():
+    from snn_data_lake.growth.adex_neuron import ADEX
+    from snn_data_lake.growth.neuron_zoo import _AdExCell
+
+    for d in _adex_drives():
+        assert min(_cell_parity(ADEX, _AdExCell(), d)) >= 0.99
+
+
+def test_r4_adex_long_run_drifts_at_most_one_tick():
+    """Disclosed: the kernel holds v, w in f32, the owner in f64. Over 10 000 ticks (1 s) the counts
+    agree exactly and the worst spike-time shift is 1 tick (at 2x rheobase; measured Dec 5)."""
+    from snn_data_lake.growth.adex_neuron import ADEX
+    from snn_data_lake.growth.neuron_zoo import _AdExCell
+
+    for k in (1.2, 1.5, 2.0, 3.0):
+        q = np.array([int(round(k * _ADEX_RHEO * 4096))], dtype=np.int64)
+        cell = _AdExCell()
+        ref = [t for t in range(10_000) if cell.step(q[0] / 4096)]
+        st = KernelState([("u", 1)], extra_fields=list(ADEX.fields))
+        kt = KernelTick(st, Synapses.empty(1, 1, 12, 1), 0.9, 0.0, 0, models=(ADEX,))
+        got = [t for t in range(10_000) if len(kt.tick(q))]
+        assert len(got) == len(ref) and max(abs(a - b) for a, b in zip(ref, got, strict=True)) <= 1
+
+
+def test_r4_red_adex_without_spike_adaptation_fails_parity():
+    from snn_data_lake.growth.adex_neuron import adex_model
+    from snn_data_lake.growth.neuron_zoo import _AdExCell
+
+    assert min(min(_cell_parity(adex_model(b=0.0), _AdExCell(), d)) for d in _adex_drives()) < 0.99
+
+
+def _res_drives():
+    import math
+
+    sines = [
+        [amp * math.sin(2.0 * math.pi * f * t * 0.001) for t in range(2000)]
+        for f in (5, 10, 15)
+        for amp in (0.3, 1.2)
+    ]
+    return sines + [[c] * 2000 for c in (0.1, 0.6)]
+
+
+def test_r4_resonate_port_matches_its_zoo_cell():
+    from snn_data_lake.growth.neuron_zoo import _ResonateCell
+    from snn_data_lake.growth.resonate_and_fire import RESONATE
+
+    for d in _res_drives():
+        assert min(_cell_parity(RESONATE, _ResonateCell(), d)) >= 0.99
+
+
+def test_r4_red_resonate_without_rotation_fails_parity():
+    from snn_data_lake.growth.neuron_zoo import _ResonateCell
+    from snn_data_lake.growth.resonate_and_fire import resonate_model
+
+    m = resonate_model(freq_hz=0.0)  # omega 0: x never couples into y
+    assert min(min(_cell_parity(m, _ResonateCell(), d)) for d in _res_drives()) < 0.99
+
+
+def test_every_ported_model_has_a_distinct_seeing_fingerprint():
+    from snn_data_lake.growth.neuron_zoo import kernel_models
+    from snn_data_lake.reservoir.kernel_tick import behaviour_fingerprint
+
+    fps = {k: behaviour_fingerprint(m) for k, m in kernel_models().items()}  # BLIND would raise
+    assert len(set(fps.values())) == len(fps)
+
+
+def test_four_model_mix_runs_each_group_as_if_alone():
+    """Unconnected units: a lif/alif/adex/resonate mix gives every unit the train it has in a
+    one-model kernel (group dispatch leaks nothing across models)."""
+    from snn_data_lake.growth.neuron_zoo import kernel_models
+
+    models = tuple(kernel_models().values())
+    n, kinds = 16, np.arange(16) % 4
+    drive = [np.full(n, int(0.6 * 4096), dtype=np.int64) * (1 + (np.arange(n) % 3))] * 300
+    mix = KernelTick(
+        _state(models, kinds, n), Synapses.empty(n, n, 12, 1), 0.9, 0.0, 0, models=models
+    )
+    trains = np.zeros((300, n), dtype=bool)
+    for t, x in enumerate(drive):
+        trains[t, mix.tick(x)] = True
+    for j, m in enumerate(models):
+        sel = np.flatnonzero(kinds == j)
+        alone = KernelTick(
+            _state((m,), None, len(sel)),
+            Synapses.empty(len(sel), len(sel), 12, 1),
+            0.9,
+            0.0,
+            0,
+            models=(m,),
+        )
+        ref = np.zeros((300, len(sel)), dtype=bool)
+        for t, x in enumerate(drive):
+            ref[t, alone.tick(x[sel])] = True
+        assert ref.any(), f"VOID: {m.name} never fired"
+        assert np.array_equal(trains[:, sel], ref), m.name
+
+
 # ---- the pool: spec, assignment rule, write-once model list, joins (A22.4-A22.6) ---------------
 from snn_data_lake.growth.neuron_zoo import PURE_LIF, NeuronSpec, assign_models  # noqa: E402
 from snn_data_lake.reservoir import recurrent_pool as rp  # noqa: E402
@@ -303,7 +421,7 @@ def test_join_row_model_key():
     assert "model" not in plain._kt.state.arrays
 
 
-# ---- THE reservoir: spec through make_reservoir, the v3 record's `models`, slow-field carrier -------
+# ---- THE reservoir: spec through make_reservoir, the v3 record's `models`, slow-field carrier ---
 def _live(spec=None, k=30):
     from snn_data_lake.engine.brain import make_reservoir
 

@@ -349,10 +349,12 @@ RULES = ("pure", "mixed_r", "shuf")
 
 def kernel_models():
     """name -> NeuronModel plug-in, for every model ported onto the kernel (Phase B)."""
+    from snn_data_lake.growth.adex_neuron import ADEX
     from snn_data_lake.growth.alif_neuron import ALIF
+    from snn_data_lake.growth.resonate_and_fire import RESONATE
     from snn_data_lake.reservoir.kernel_tick import LIF
 
-    return {"lif": LIF, "alif": ALIF}
+    return {"lif": LIF, "alif": ALIF, "adex": ADEX, "resonate": RESONATE}
 
 
 @dataclass(frozen=True)
