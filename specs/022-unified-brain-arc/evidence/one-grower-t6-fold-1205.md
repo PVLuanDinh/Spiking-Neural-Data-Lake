@@ -1372,3 +1372,11 @@ comparator that admitted more units is worded "better than that arm". Red: the v
 statistics and the solve rates are identical with and without the counts. On the retention cells a
 refused trial's units are retired, so `admitted` there is the units kept; born and retired counts are on
 the driver's row.
+
+**Sections 36 and 37, folds (A and B confirmed 4d7dde13, 6832ade5 and cfdacca4; relay 18:37Z), built:**
+`presized_outcome` refuses a budget below one batch by name (an empty size grid has no count);
+`emit_solved` emits only while the actor's reader holds no line map (a SOLVED problem run again adds no
+second row; the posed half is the steps 6-8 thread's); the switched-off emit and `held_items` carry a
+dated P3 row beside the code (owner of the wire: steps 6-8; dated 2026-12-05, expires 2026-12-31); the
+retention driver runs one smoke run outside the block (9950, cell a, 3 epochs) before any block seed
+and stops if it raises (plan 8a (i)).

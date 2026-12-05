@@ -232,6 +232,13 @@ that does not read silent lines), so the silent check is off in T as well: off i
 P, (b) and L. The driver writes the crashed row itself (reason recorded) and carries on; the resume keys
 on written rows, so a crashed (seed, cell) is never run again (B, 18:28Z).
 
+**(i) Dated line, 2026-12-05 (A, relay 18:37Z; pre-data): the machine preflight.** Every exception in the
+block is a crashed row that is never replaced ((h)), so one machine fault would leave the retention half
+UNREAD under the all-8 rule. The strict rule stays. Before the first block seed, on the measuring machine,
+the driver runs ONE smoke run on a seed outside the block (9950, cell a, 3 epochs; nothing is read from
+it and no row is written). If it raises, the driver stops: no block seed is run. It runs at every launch
+of the block command.
+
 ## 9. Open points
 
 None from r1 remain open. Waiting on: both reviewers' confirmation of this r2 text, the board's block, and

@@ -1133,6 +1133,8 @@ def presized_outcome(arm_name, make_arm, targeted, *, budget, batch=9, source=No
     Presized networks are constructed, never admitted, so nothing is labelled, gated or journaled (2.7)."""
     if arm_name not in ("PRESIZED_FROZEN", "PRESIZED_SELECTED"):
         raise ValueError(f"{arm_name!r} is not a presized arm")
+    if int(budget) < batch:  # an empty size grid: no network is built, nothing to count or score
+        raise ValueError(f"{arm_name}: budget {budget} is below one batch of {batch} (empty grid)")
     for size in range(batch, int(budget) + 1, batch):
         arm = make_arm()
         draw = (

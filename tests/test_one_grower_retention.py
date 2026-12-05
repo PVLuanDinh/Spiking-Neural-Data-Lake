@@ -1120,10 +1120,16 @@ def test_the_driver_writes_a_crashed_row_and_never_runs_that_seed_and_cell_again
     The runs are stubbed: no seed of the block is run here."""
     import json
 
-    driver, calls = _driver(), []
+    driver, calls, smoke, broken = _driver(), [], [], []
     seeds = list(gc.RETENTION_SEEDS)[:2]
 
-    def run(seed, cell):
+    def run(seed, cell, epochs=None):
+        if seed not in seeds:  # the preflight smoke (plan 8a (i)): outside the block, no row
+            assert (seed, cell, epochs) == driver.PREFLIGHT
+            smoke.append(1)
+            if broken:
+                raise OSError("disk")
+            return {}
         calls.append((seed, cell))
         if (seed, cell) == (seeds[0], "C1"):
             raise grower.TaughtRefused("trial fork: the trial changed uncoded attributes")
@@ -1141,4 +1147,9 @@ def test_the_driver_writes_a_crashed_row_and_never_runs_that_seed_and_cell_again
     assert (crashed["seed"], crashed["cell"]) == (seeds[0], "C1")
     assert crashed["reason"].startswith("TaughtRefused: trial fork") and "unread" in crashed
     driver.main([str(out), "--go", "stub"])  # a relaunch runs nothing again
-    assert len(calls) == 4 and len(out.read_text().splitlines()) == 4
+    assert len(calls) == 4 and len(out.read_text().splitlines()) == 4 and len(smoke) == 2
+    broken.append(1)  # a machine fault at the preflight: no block seed is run, no row is written
+    fresh = tmp_path / "fresh.jsonl"
+    with pytest.raises(SystemExit, match="preflight smoke.*no block seed was run"):
+        driver.main([str(fresh), "--go", "stub"])
+    assert len(calls) == 4 and not fresh.exists()

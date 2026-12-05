@@ -844,7 +844,11 @@ CANONICAL_PROBLEMS = ("ii.xor", "ii.twin", "c1d")
 
 #: the posed side's line-set ops (readout widening law R1). Read from readout/posed_problem.py, where
 #: the posed path owner declares them when the ops exist; until then nothing is emitted (the op would
-#: be refused by the posed source's validation and close a solve that is otherwise good)
+#: be refused by the posed source's validation and close a solve that is otherwise good).
+#: DATED P3 ROW (A, 2026-12-05 18:37Z): `emit_solved` is switched off and `held_items` has no
+#: production caller until the posed side's ops and `PosedActor.read_held` land; owner of that
+#: wire: the steps 6-8 thread (posed_problem.py, PR 30); reason "awaiting the posed line-set ops";
+#: dated 2026-12-05, expires 2026-12-31, then re-panelled for deletion (P3).
 def _line_set_ops():
     from snn_data_lake.readout import posed_problem
 
@@ -854,9 +858,13 @@ def _line_set_ops():
 def emit_solved(owner, problem_id):
     """R1: ONE journaled posed event `{"op": "solved", "problem_id"}` through the owner's common
     writer (append-first, like every op). It carries no line map: the ACTOR stamps its own line map,
-    t_post and rank-rule version when it applies the event. Returns whether it was emitted."""
+    t_post and rank-rule version when it applies the event. Emitted only while the actor's reader
+    holds no line map yet (`reader.line_map is None`). Returns whether it was emitted."""
     if "solved" not in _line_set_ops():
         return False
+    reader = getattr(owner._g9_actors.get(problem_id), "reader", None)
+    if getattr(reader, "line_map", None) is not None:
+        return False  # the posed side already holds the pin: a SOLVED problem run again adds no row
     owner._g9_apply_source({"op": "solved", "problem_id": problem_id})
     return True
 

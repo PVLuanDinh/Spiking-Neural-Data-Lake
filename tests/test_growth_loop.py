@@ -1291,12 +1291,19 @@ def test_the_solved_event_is_emitted_only_once_the_posed_side_declares_the_op(mo
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.readout import posed_problem
 
+    class Reader:
+        line_map = None
+
+    class Actor:
+        reader = Reader()
+
     class Owner:
         def __init__(self):
-            self.events = []
+            self.events, self._g9_actors = [], {"xor": Actor()}
 
         def _g9_apply_source(self, value, *, ticket=None):
             self.events.append(value)
+            Reader.line_map = ((7, "live"),)  # the actor pins its map when it applies the event
 
     owner = Owner()
     if not hasattr(posed_problem, "LINE_SET_OPS"):  # this base: the op does not exist yet
@@ -1304,6 +1311,7 @@ def test_the_solved_event_is_emitted_only_once_the_posed_side_declares_the_op(mo
     monkeypatch.setattr(posed_problem, "LINE_SET_OPS", ("solved", "reopen"), raising=False)
     assert gl.emit_solved(owner, "xor") is True
     assert owner.events == [{"op": "solved", "problem_id": "xor"}]  # no line map: the actor's
+    assert gl.emit_solved(owner, "xor") is False and len(owner.events) == 1  # pinned: no second row
 
 
 def test_held_items_reads_each_taught_episode_through_the_given_pool_copy():

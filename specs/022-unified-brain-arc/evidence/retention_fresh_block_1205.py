@@ -55,6 +55,11 @@ from snn_data_lake.readout import taught_problems as tp
 
 HELD, GROWN = tp.PROBLEMS["i.S0C0"], tp.PROBLEMS["c1d"]
 CELLS = ("C0", "C1", "F", "a", "P", "b", "L", "T", "C0s")  # the plan's running order
+PREFLIGHT = (
+    9950,
+    "a",
+    3,
+)  # (seed outside the block, cell, epochs): the machine check before the block
 AMENDMENT_I_BUILT = "5df1e388"  # the commit that built g3-growth-loop.md amendment (i) r2
 
 
@@ -222,6 +227,15 @@ def main(argv):
     done = set()
     if out.exists():
         done = {(r["seed"], r["cell"]) for r in map(json.loads, out.read_text().splitlines())}
+    # plan 8a (i) (A, 18:37Z): every exception in the block is a crashed row that is never replaced,
+    # so ONE smoke run on a seed outside the block, on this machine, comes before any block seed.
+    # A smoke that raises stops here: no block seed is run and no row is written
+    try:
+        run(*PREFLIGHT[:2], epochs=PREFLIGHT[2])
+    except Exception as exc:
+        raise SystemExit(
+            f"preflight smoke {PREFLIGHT} raised ({type(exc).__name__}: {exc}); no block seed was run"
+        ) from exc
     for cell in CELLS:
         for seed in seeds:
             if (seed, cell) not in done:
