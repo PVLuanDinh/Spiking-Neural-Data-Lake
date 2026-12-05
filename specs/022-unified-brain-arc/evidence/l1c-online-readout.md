@@ -530,7 +530,9 @@ The recorded results of sections 3-4d stand on their own code and are not re-run
 **Disclosure, seeds already seen (both heads, cloud machine, code only; margin = live_acc(DELTA) - live_acc(BATCH)
 under ClosingGate(3), 600-row chain, flip every 100):** at 0c99e9c8 (before the reseed) seeds 0-5: +0.131 +0.128
 +0.286 +0.162 +0.316 +0.259; at c2418a74: +0.243 +0.043 +0.295 +0.078 +0.240 +0.212. None of seeds 0-5 may be used to
-pick a seed or a threshold.
+pick a seed or a threshold. **Risk, stated before the run (reviewer B):** at c2418a74 one of six seeds is under 0.05 and
+another reads 0.078, so two fresh seeds have a real chance (roughly a quarter on that spread) of a miss that sends
+the claim to the owner; that is an honest risk, not a reason to change the form.
 
 **Rule (written before either seed runs).** The form is unchanged: the margin is above 0.05 on each of two seeds.
 Only the seeds change, by a fixed rule: the first two unused seeds of the next thousand, 1000 and 1001. Whatever
