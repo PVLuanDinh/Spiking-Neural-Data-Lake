@@ -179,6 +179,20 @@ def probe_b():
     KernelTick(KernelState([("probe_b", 1)]), syn, decay=0.9, v_reset=0.0, refrac_ticks=2).tick()
 
 
+def _distinct_units(model):
+    """Distinct grown units: unique rows of (W | b) by bytes. The frozen grower re-seeds NGSNN with the same seed at every
+    refit, so a byte-identical unit can be admitted twice; calibration reports this beside the raw count."""
+    import numpy as np
+
+    if model is None or model.W is None:
+        return 0
+    W = np.asarray(model.W.detach().cpu() if hasattr(model.W, "detach") else model.W, np.float64)
+    b = np.asarray(
+        model.b.detach().cpu() if hasattr(model.b, "detach") else model.b, np.float64
+    ).reshape(len(W), -1)
+    return len({row.tobytes() for row in np.hstack([W, b])})
+
+
 def home_digest(home):
     """2.19: sha256 over the sorted (relative path, size, sha256) list of every file under the cell home."""
     import hashlib
@@ -410,6 +424,9 @@ def run_task(
             "model_sha256": _model_sha(model),
             "accuracy": acc,
             "n_units": n_units,
+            "n_units_distinct": _distinct_units(
+                model
+            ),  # reviewers 12-05: refit replays one candidate stream
             "violations": ledger.violations(ci1_stream.task_classes(seed, t)),
             "fed": feed.fed,
             "feed_refusals": getattr(brain, "_neuro_feed_refusals", 0),

@@ -122,6 +122,11 @@ TABLE = (
         "EVAL-NO-OBSERVE",
         "test_ci1_eval.py::test_eval_scores_without_touching_training_state",
     ),
+    (
+        "2.19",
+        "EVAL-WRITES",
+        "test_ci1_driver.py::test_planted_red_2_19_an_eval_that_writes_into_the_cell_home",
+    ),
 )
 
 # cases with no planted proof yet: each blocks the summary until it moves into TABLE (or is ruled out in the A-section)
@@ -134,7 +139,6 @@ OWED = (
         "2.16",
         "feature-vector byte equality wake vs eval route; planted concat swap and float32 cast",
     ),
-    ("2.19", "cell-home tree hash before/after eval; planted journal write and home write"),
 )
 
 

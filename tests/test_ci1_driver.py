@@ -508,3 +508,14 @@ def test_planted_red_2_19_an_eval_that_writes_into_the_cell_home(home, monkeypat
     monkeypatch.setattr(ci1_eval, "accuracy", writing)
     with pytest.raises(ValueError, match="EVAL-WRITES"):
         _run("E_SCOPED", 1)
+
+
+def test_distinct_units_counts_a_duplicated_row_once():
+    import types
+
+    import torch
+
+    W = torch.tensor([[1.0, 2.0], [1.0, 2.0], [3.0, 4.0]])
+    assert cd._distinct_units(types.SimpleNamespace(W=W, b=torch.zeros(3))) == 2
+    assert cd._distinct_units(types.SimpleNamespace(W=W, b=torch.tensor([0.0, 1.0, 0.0]))) == 3
+    assert cd._distinct_units(None) == 0
