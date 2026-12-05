@@ -182,3 +182,34 @@ never reused confirmatorily.
 - Runner: `wg_measure.py confirm 0.8125 4 <seeds>` writes `wg_conf/<seed>.jsonl`.
 - **Seed ask:** a 62-seed confirmatory block from the board, in consumption order. The cost is under 1 minute
   for all 62 seeds on 4 workers.
+
+## 9. C+D rulings on b5c361cf (2026-12-05 22:11Z) and the reader folds
+
+**Part P reading.** Both C and D confirmed it. D recomputed the confirmed-in-band counts as 0, 4, 3 and 1 of 8 at
+w 0.25, 0.75, 0.8125 and 0.875. **Result line (C):** the criticality band (width 0.07) is narrower than the
+seed-to-seed spread of sigma_damage at a given w, so no single w is confirmed in band on 6 or more of 8 seeds.
+
+**Claim wording (C+D), fixed now.** "A pool at w 0.8125 (3.25 times TUNED's weight scale; near the criticality
+band: median sigma_damage 0.97, confirmed in band on 3 of 8 dev seeds, not confirmed in band) holds more E1
+memory than TUNED on <stream>, beyond what its firing rate explains; N 256, k 8, fixture streams."
+- Never "at criticality", "critical pool" or "because critical". Stronger recurrence is an equally open
+  explanation, and NEUTER is reported beside the claim.
+- Nothing about posed problems follows from it.
+- Changing TUNED stays Luan's decision.
+
+**Cap line.** Both confirmed it.
+
+**Reader folds** in `wg_mem_read.py`:
+- **(a, C)** At a cap with no crossing, the label is "NO-HARM NOT SHOWN (powered)" only if the mde computed from
+  C1's observed SD at the cap is <= 0.10. Otherwise the label is INCONCLUSIVE. The observed mde is printed.
+- **(b, C)** A seed whose RATE arm is UNMATCHED still counts in C1. The count is reported at every look. If more
+  than 5% of the seeds read for C2 are UNMATCHED, C2 reads NOT READ and no claim is made. The outcome is then
+  "MORE MEMORY, C2 NOT READ".
+- **(c, D)** Rows must carry the pinned hashes: recurrent_pool 7ab6619ba555, d2_sweep 245dab3010e8, e1_run
+  5ef8c05c1b73, wg_measure 71c6e8000749. Rows from a changed runner are refused.
+
+**Checked on synthetic rows:**
+- pilot rows repeated gave CLAIM;
+- 2 of 16 UNMATCHED gave C2 NOT READ;
+- a wide null (sd 0.5) gave INCONCLUSIVE, with observed mde 0.243;
+- a tight null (sd 0.15) gave NO-HARM NOT SHOWN (powered), with observed mde 0.073.
