@@ -80,7 +80,8 @@ Planning SD of d per problem, from seeds already read (no fresh seed is spent on
 - Design assumption: true mean d = 0. Joint power 0.80 for "all eight pass" needs each at 0.8^(1/8) = 0.973.
 - One-sided alpha 0.05, t-based, SD 0.25, m 0.05: **n = 320 seeds.**
 - Achieved power is reported from the observed SDs; no extension of the sample on any outcome.
-- **Seeds: a fresh block of 320 fixture seeds**, asked for only after this text is signed.
+- **Seeds: 48753-49072** (320 fixture seeds; SEEDS.md line 100, confirmatory, one read, PR 46; board of 100 lines,
+  sha256 d09ce820062fc7e2ff7acb91a31806821f15a481820487692a33b2d1f728da46).
 - Cost: measured on the smoke seed 7300 (not in the block), one full seed takes about 7 s, so 320 seeds take about 13
   minutes at 3 processes (corrected before the freeze; the earlier two-hour figure was an over-estimate).
 
