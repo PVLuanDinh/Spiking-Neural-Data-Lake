@@ -1657,3 +1657,9 @@ Entered in `growth_campaign.FAMILIES` as `RETENTION_SEEDS` and `RETENTION_RESERV
 accepts them only as the exact block and only with the written go. No seed of the block has been read;
 the plan's blocking list (G2's repaired stack and the C16 re-run on it, the runner) still stands. This
 does not touch the confirmatory block 9400-9415 or any other family.
+
+**Dated line 2026-12-05 17:39Z: amendment (j) is WITHDRAWN, nothing run.** Reviewer A found that the
+frozen widening prereg (PR 17) uses 9600-9604 for its pilot and 9610-9699 for its campaign. No seed of
+9600-9615 was run or read by G3. The block is taken out of `growth_campaign.FAMILIES` (so `preflight`
+refuses it again as unregistered), board line 77 is being withdrawn by the board thread, and the
+retention fresh-block plan's block is registered by a re-dated (j) when the board names a new one.

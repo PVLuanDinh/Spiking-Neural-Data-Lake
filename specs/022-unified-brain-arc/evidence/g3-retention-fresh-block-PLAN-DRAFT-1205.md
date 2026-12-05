@@ -41,12 +41,12 @@ block; otherwise it is not a fix (P8: no second look on the same block, no loose
 
 A freshly claimed block of 16 consecutive seeds inside G3's 9000-9999 range that is on no board line and
 was never read: 8 for the read, 8 held as reserve for the one case of section 7 (sizing), never for a
-retry. **The block: read 9600-9607, reserve 9608-9615** (board claim SEEDS.md line 77, 2026-12-05 17:27Z;
-board then 77 lines, sha256 4ab6c87ae86b53e76cdc57cc81502310cd02d61b28e87d04c1bd85b2b97e5fd8). Not
-9500-9515 (9500 was named as the fallback for G3's confirmatory block). Before the first row the runner
-prints the block's numbers and the built sha of amendment (i) (B). `growth_campaign` refuses a seed in no
-registered family, so 9600-9615 is registered there by a dated pre-data line before any run. Dev seeds 9000-9015 (amendment (h)) and
-9100-9115 are not used.
+retry. **The block: NOT YET NAMED.** 9600-9615 was claimed (board line 77, 17:27Z) and withdrawn the same
+hour before any run: the frozen widening prereg (PR 17) uses 9600-9604 and 9610-9699. Not 9500-9515
+either (9500 was named as the fallback for G3's confirmatory block). The board names a new 16-seed block;
+its numbers and the board sha are written here and registered in `growth_campaign` by a re-dated
+amendment (j) before any run. Before the first row the runner prints the block's numbers and the built
+sha of amendment (i) (B). Dev seeds 9000-9015 (amendment (h)) and 9100-9115 are not used.
 
 ## 4. Problems
 
@@ -142,6 +142,29 @@ stands. Sizing never looks at a candidate cell.
   land, the readout-side fixture switch here is replaced by the port's own rule and this plan is re-read.
 - Cost: the fork copies the whole learner per commit (owed scale row); every held item is read at every
   commit (sampling rule owed). Neither is measured by this plan.
+
+## 8a. Dated lines 2026-12-05 (relay 17:38Z): the reader's limit (caveat; the plan does not wait)
+
+Every cell but P reads through the arm path's reader: 52 text lines, graded on the 2 to 4 lines a text
+touches, every silent line tied and ordered by line index, tau 8, t_post 6 (g3-c16-port-control-1205.md
+section 8). Both forgetting routes of the fixture run through the lowest-index silent lines.
+
+(a) **Any adoption from this plan reads "on this reader's tie rule"** and is read again if the reader's
+encoding changes (the readout encoding row now being drafted for reviewers C and D).
+
+(b) **PROVISIONAL (reviewer B's addition; reviewer A has not yet seen it; not part of the plan until the
+coordinator confirms): cell T, report-only, a fixture cell in which silent lines are not READ at all**
+(not merely not deposited on). If C1 run that way shows no refused trial, the forgetting route is the tie
+rule itself, and the right fix is the reader, not an admission rule; the result then says so beside any
+adoption. It runs after the adoption cells, like L and (b), and can adopt nothing.
+
+(c) Ruling on the batch (A+B): eight excitatory and one inhibitory unit per batch stands (2.7; C0 draws
+the same way). The inhibitory unit passes the assertion too. Every cell reports, by sign, candidates
+drawn and refused, and a "source exhausted" ending names the slot that ran short, so a source limit in
+cell F is not read as the candidate failing. The cap stays 36.
+
+(d) Every held cell runs through `Grower.run` (a held loop run directly is refused), with `held=` and
+the assertion's texts built from one list of held arms.
 
 ## 9. Open points
 

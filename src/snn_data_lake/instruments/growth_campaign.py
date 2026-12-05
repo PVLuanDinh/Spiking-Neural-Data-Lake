@@ -74,20 +74,11 @@ FEED_SEEDS = tuple(range(9200, 9208))
 FEED_RESERVE_SEEDS = tuple(range(9208, 9216))
 T1_SEEDS = tuple(range(9300, 9308))  # T1 + Astra, PRESIZED included
 T1_RESERVE_SEEDS = tuple(range(9308, 9316))
-# Dated pre-data amendment 2026-12-05 (j) (g3-growth-loop.md): the retention fresh-block plan's block
-# (g3-retention-fresh-block-PLAN-DRAFT-1205.md r2, confirmed by reviewers A and B). Nothing has run.
-RETENTION_SEEDS = tuple(range(9600, 9608))  # read once
-RETENTION_RESERVE_SEEDS = tuple(range(9608, 9616))  # section 7's sizing only, never a retry
-RETENTION_BOARD_CLAIM = {
-    "file": "memory/archive/sndl-board-live/SEEDS.md",
-    "line": 77,
-    "time": "2026-12-05T17:27Z",
-    "sha256": "4ab6c87ae86b53e76cdc57cc81502310cd02d61b28e87d04c1bd85b2b97e5fd8",
-}
+# Amendment 2026-12-05 (j) registered 9600-9615 for the retention fresh-block plan and was WITHDRAWN the
+# same hour, before any run: the frozen widening prereg (PR 17) uses 9600-9604 and 9610-9699. The
+# plan's block is registered here again, by a re-dated (j), once the board names a new one.
 RED_SEEDS = tuple(range(9900, 10000))  # constructed reds and fixtures
 FAMILIES = (
-    RETENTION_SEEDS,
-    RETENTION_RESERVE_SEEDS,
     CONFIRMATORY_SEEDS,
     RESERVE_SEEDS,
     FEED_SEEDS,
@@ -595,39 +586,65 @@ def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False):
 SILENT_DRAWS = 4
 
 
-def silent_source(source, arm, held_texts, *, draws=SILENT_DRAWS):
+def held_reads(held_arms):
+    """`pose_arm(held=)` for the arms of the problems already solved on this learner. The grower's
+    retention read and `silent_source`'s texts are built from this ONE list, so the assertion covers
+    every item of every held problem by construction (A+B 2026-12-05 17:38Z)."""
+    return {arm.problem.id: arm.held_read for arm in held_arms}
+
+
+def silent_source(source, arm, held_arms, *, draws=SILENT_DRAWS):
     """The admission assertion (A+B 2026-12-05, required, provisional, necessary and never sufficient):
-    EVERY NEW UNIT IS SILENT ON EVERY HELD TEXT WHEN ADMITTED. Wraps a source; runs before any birth row
-    (the loop writes none for a candidate this refuses). A batch is still exactly `count` PASSING units
-    with the batch's one inhibitory unit last (2.7): the first count - 1 passing excitatory candidates
-    and the first passing inhibitory one, over at most `draws` draws of the inner source. Every
-    candidate drawn pays its search plus one evaluation per held text. A batch that cannot be filled
-    inside the cap admits NOTHING and still pays. Returns source(count) -> (units, evaluations, report),
-    report = draws used, candidates drawn, candidates refused (on the spend row), `exhausted` on a miss."""
+    EVERY NEW UNIT IS SILENT ON EVERY HELD TEXT WHEN ADMITTED, the batch's inhibitory unit included.
+    `held_arms` is the list `held_reads` takes: every taught text of every held problem is checked.
+    Wraps a source; runs before any birth row (the loop writes none for a candidate this refuses). A
+    batch is still exactly `count` PASSING units with the batch's one inhibitory unit last (2.7): the
+    first count - 1 passing excitatory candidates and the first passing inhibitory one, over at most
+    `draws` draws of the inner source. Every candidate drawn pays its search plus one evaluation per
+    held text. A batch that cannot be filled inside the cap admits NOTHING and still pays. Returns
+    source(count) -> (units, evaluations, report); the report (on the spend row) gives draws used and,
+    BY SIGN, candidates drawn and refused, and on a miss `exhausted` and `short` = the slot(s) that ran
+    short, so a source limit is not read as the candidate rule failing."""
     from snn_data_lake.growth.grown_code import latency
 
     learner = arm.learner
-    codes = [tuple(learner.encode(text_features(text, learner.n_in))) for text in held_texts]
+    codes = [
+        tuple(learner.encode(text_features(text, learner.n_in)))
+        for held in held_arms
+        for text in held.texts
+    ]
 
     def wrapped(count):
-        exc, inh, evals, drawn, used = [], [], 0, 0, 0
-        while used < draws and (len(exc) < count - 1 or not inh):
+        kept, drawn, evals, used = {1: [], -1: []}, {1: 0, -1: 0}, 0, 0
+        while used < draws and (len(kept[1]) < count - 1 or not kept[-1]):
             out = source(count)
             units, cost = out if isinstance(out, tuple) else (out, 0)
             if not units:
                 break  # the inner source itself ran dry
-            used, drawn, evals = (
-                used + 1,
-                drawn + len(units),
-                evals + cost + len(units) * len(codes),
-            )
+            used, evals = used + 1, evals + cost + len(units) * len(codes)
             for unit in units:
+                sign = -1 if unit.sign < 0 else 1
+                drawn[sign] += 1
                 if all(latency(unit, ranks, learner.tau) is None for ranks in codes):
-                    (inh if unit.sign < 0 else exc).append(unit)
-        report = {"draws": used, "candidates": drawn, "refused": drawn - len(exc) - len(inh)}
-        if len(exc) < count - 1 or not inh:
-            return [], evals, {**report, "exhausted": True}
-        return exc[: count - 1] + inh[:1], evals, report
+                    kept[sign].append(unit)
+        report = {
+            "draws": used,
+            "candidates": drawn[1] + drawn[-1],
+            "refused": drawn[1] + drawn[-1] - len(kept[1]) - len(kept[-1]),
+            "excitatory": {"drawn": drawn[1], "refused": drawn[1] - len(kept[1])},
+            "inhibitory": {"drawn": drawn[-1], "refused": drawn[-1] - len(kept[-1])},
+        }
+        short = [
+            name
+            for name, missing in (
+                ("excitatory", len(kept[1]) < count - 1),
+                ("inhibitory", not kept[-1]),
+            )
+            if missing
+        ]
+        if short:
+            return [], evals, {**report, "exhausted": True, "short": short}
+        return kept[1][: count - 1] + kept[-1][:1], evals, report
 
     return wrapped
 

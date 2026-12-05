@@ -442,11 +442,11 @@ def test_the_admission_assertion_admits_nine_units_silent_on_every_held_text(tmp
     g.pose_arm(
         arm,
         GROWN.id,
-        gc.silent_source(inner, arm, first.texts),
+        gc.silent_source(inner, arm, [first]),
         unit_arm="BATCH9",
         k=8,
         admission=_admission(),
-        held={HELD.id: first.held_read},
+        held=gc.held_reads([first]),
         report=arm.commit_report,
         epochs=1,
         n_codes=GROWN.n_teach_codes(SEED),
@@ -465,6 +465,10 @@ def test_the_admission_assertion_admits_nine_units_silent_on_every_held_text(tmp
     drawn = spend["candidates"]
     assert spend["units"] == 9 and spend["draws"] == drawn // 9 <= gc.SILENT_DRAWS
     assert spend["refused"] >= 9 and spend["evals"] == spend["draws"] * 7 + drawn * len(codes)
+    by_sign = spend["excitatory"], spend["inhibitory"]
+    assert sum(x["drawn"] for x in by_sign) == drawn
+    assert sum(x["refused"] for x in by_sign) == spend["refused"]
+    assert spend["inhibitory"]["drawn"] == spend["draws"]  # one inhibitory candidate per draw
 
 
 def test_a_batch_the_assertion_cannot_fill_admits_nothing_pays_and_ends_source_exhausted(tmp_path):
@@ -483,11 +487,11 @@ def test_a_batch_the_assertion_cannot_fill_admits_nothing_pays_and_ends_source_e
     g.pose_arm(
         arm,
         GROWN.id,
-        gc.silent_source(inner, arm, first.texts),
+        gc.silent_source(inner, arm, [first]),
         unit_arm="BATCH9",
         k=8,
         admission=_admission(),
-        held={HELD.id: first.held_read},
+        held=gc.held_reads([first]),
         report=arm.commit_report,
         epochs=1,
         n_codes=GROWN.n_teach_codes(SEED),
@@ -500,6 +504,9 @@ def test_a_batch_the_assertion_cannot_fill_admits_nothing_pays_and_ends_source_e
     assert spend["refused"] == 36 and spend["exhausted"] and spend["evals"] > 0
     (row,) = _rows(g.ledger, grower.DRY_KIND)
     assert row["disposition"] == "source exhausted" and row["candidates"] == 36
+    assert row["short"] == ["excitatory", "inhibitory"]  # which slot ran short, by name
+    assert row["excitatory"] == {"drawn": 32, "refused": 32}
+    assert row["inhibitory"] == {"drawn": 4, "refused": 4}
     assert not g.blocked_by_retention(GROWN.id)  # its own name, not "blocked by retention"
 
 
@@ -575,3 +582,93 @@ def test_a_re_pose_may_name_more_held_problems_and_never_fewer(tmp_path):
     _pose(again, _Scripted(), both)
     assert len(_rows(g.ledger, grower.HELD_ADDED_KIND)) == 1  # nothing appended twice
     assert len(_rows(g.ledger, grower.POSE_KIND)) == 1
+
+
+def test_the_assertion_reads_every_item_of_every_held_problem_from_the_one_held_list():
+    """A+B 17:38Z: `held=` and the assertion's texts come from one list of held arms. A candidate
+    that fires only on a text of the SECOND held problem is refused; an inhibitory one too."""
+    from snn_data_lake.growth.grown_code import latency
+    from snn_data_lake.readout.interaction_learning import text_features
+
+    learner = tp.canonical_incumbent(SEED)
+    first = gc.ArmLearner(learner, HELD, SEED)
+    second = gc.ArmLearner(learner, tp.PROBLEMS["ac1d"], SEED)
+    arm = gc.ArmLearner(learner, GROWN, SEED)
+    assert set(gc.held_reads([first, second])) == {HELD.id, "ac1d"}
+    n_in = learner.n_in
+
+    def codes(held):
+        return [tuple(learner.encode(text_features(t, n_in))) for t in held.texts]
+
+    line = next(  # a line early in one of the second problem's texts and late in every first text
+        k
+        for k in range(n_in)
+        if any(c[k] == 0 for c in codes(second)) and all(c[k] > 12 for c in codes(first))
+    )
+    loud = _unit(0, n_in, line)
+    assert all(latency(loud, c, learner.tau) is None for c in codes(first))
+    assert any(latency(loud, c, learner.tau) is not None for c in codes(second))
+
+    def inner(count):
+        return [_unit(i, n_in, line, -1 if i == count - 1 else 1) for i in range(count)]
+
+    units, _, report = gc.silent_source(inner, arm, [first, second], draws=1)(9)
+    assert units == [] and report["refused"] == 9 and report["inhibitory"]["refused"] == 1
+    units, _, report = gc.silent_source(inner, arm, [first], draws=1)(9)
+    assert len(units) == 9 and report["refused"] == 0  # the first problem alone does not see it
+
+
+def test_a_held_problems_loop_runs_only_through_the_grower(tmp_path):
+    """B 17:38Z: the per-run count and the disposition row live in Grower.run; a held loop run
+    directly (as the arm runner runs its loops today) is refused before it writes anything."""
+    items = [True]
+    g = _grower(tmp_path)
+    loop = _pose(g, _Restorable(items, lambda: None), {"old": lambda: tuple(items)})
+    with pytest.raises(grower.TaughtRefused, match="runs through Grower.run, never directly"):
+        loop.run()
+    assert not g.ledger.units() and not _rows(g.ledger, grower.COMMIT_KIND)
+    assert _pose(Grower.over_ledger(tmp_path_ledger(tmp_path)), _Scripted(), None).run()  # no held
+
+
+def tmp_path_ledger(tmp_path):
+    return gl.Ledger(tmp_path / "plain.bin", gl.BudgetValues(first=tp.FIRST_BUDGET, beta=None))
+
+
+def test_a_blocked_row_cut_short_is_written_at_the_next_pose_and_a_later_run_is_not_blocked(
+    tmp_path, monkeypatch
+):
+    """A 17:38Z: a crash between the pause row and the disposition row must not let the problem
+    slip back into beta's baseline. B 17:38Z: during a later run the old row no longer reads
+    blocked."""
+    items, seen = [True], []
+
+    def teach():
+        if g2 is not None:
+            seen.append(g2.blocked_by_retention("p"))
+        items[0] = False
+
+    g2 = None
+    g = _grower(tmp_path)
+    _pose(g, _Restorable(items, teach), {"old": lambda: tuple(items)})
+    write = g.ledger.record_event
+
+    def cut(row):
+        if row.get("kind") == grower.BLOCKED_KIND:
+            raise _Crash
+        write(row)
+
+    monkeypatch.setattr(g.ledger, "record_event", cut)
+    with pytest.raises(_Crash):
+        g.run("p")
+    monkeypatch.undo()
+    assert not _rows(g.ledger, grower.BLOCKED_KIND) and g.ledger.ledger("p").state == "UNSOLVED"
+    g2 = Grower.over_ledger(g.ledger)
+    _pose(g2, _Restorable(items, teach), {"old": lambda: tuple(items)})
+    (row,) = _rows(g.ledger, grower.BLOCKED_KIND)
+    assert row["refused_trials"] == 2 and row["budget_unspent"] == tp.FIRST_BUDGET - 18
+    assert row["written_at"].startswith("next pose") and g2.blocked_by_retention("p")
+    again = Grower.over_ledger(g.ledger)  # a second restart writes no second row
+    _pose(again, _Restorable(items, lambda: None), {"old": lambda: tuple(items)})
+    assert len(_rows(g.ledger, grower.BLOCKED_KIND)) == 1
+    g2.run("p")  # a later run (a retry under the same budget: one attempt)
+    assert seen and not any(seen)  # mid-run the old disposition does not read blocked

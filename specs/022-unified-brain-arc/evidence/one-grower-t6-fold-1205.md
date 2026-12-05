@@ -979,3 +979,27 @@ old stop rule); three scripted reds read two where they read five. New reds: a c
 resets the count and the run still ends with its one disposition row (three refusals, two commits, 45
 units); an attempt-only refused trial counts; the superset re-pose each way; a crash-rule row then a pause
 is not "blocked". The file now holds 20.
+
+## 28. Closing items on a968a63d (A and B confirmed it as built; relay 2026-12-05 17:38Z), built
+
+1. **A held loop runs only through `Grower.run`** (B). `pose_arm(held=)` returns a loop whose own `run()`
+   is refused unless the grower is running it, so the per-run count and the disposition row cannot be
+   skipped by a runner written like today's arm runner (which calls the loop directly; it passes no
+   `held=`, so it is unchanged). Red.
+2. **A disposition row cut short is written at the next pose** (A's stricter line). `_finish_blocked`:
+   if the problem's latest run ended paused and its last word is a retention-refused trial with no
+   `taught_blocked` row after it, the row is written from that run's own rows (`refused_trials` counted
+   since its run row; `written_at: next pose`). A second restart adds nothing. Red.
+3. **One list for `held=` and the assertion** (both). `growth_campaign.held_reads(held_arms)` builds
+   `held=`; `silent_source(source, arm, held_arms)` takes the same list and checks every taught text of
+   every held arm. Red: a candidate that fires only on the second held problem's text is refused; the
+   inhibitory one too. Dated line: before the multi-problem port, this check moves to the GROWER side
+   (the grower, not the caller's source, refuses a unit that fires on a held text). Not built.
+4. **`blocked_by_retention` is the disposition of the problem's LATEST run** (B): False during any run
+   (also a later one), after a later run's run row, and after a commit. Whether a problem EVER ended
+   blocked (beta's baseline) is the presence of the row.
+5. **The assertion's report is split by sign** (ruling 1): `excitatory` and `inhibitory`, each
+   `{drawn, refused}`, and on a miss `short` names the slot(s) that ran short; the same fields ride on
+   the "source exhausted" row.
+
+The retention file now holds 23 tests.

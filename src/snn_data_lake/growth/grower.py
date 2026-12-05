@@ -982,6 +982,7 @@ class Grower:
         self.problems = {"percept": percept}
         self.posed = {}  # taught problem id -> its pose row (unit_arm, k, batch, values)
         self._held = {}  # taught problem id -> its held problems' reads, baseline and boundary state
+        self._running = None  # the held problem whose loop Grower.run is running now
 
     @classmethod
     def over_ledger(cls, ledger):
@@ -990,6 +991,7 @@ class Grower:
         grower = cls.__new__(cls)
         grower.percept, grower.problems, grower.posed, grower._ledger = None, {}, {}, ledger
         grower._held = {}
+        grower._running = None
         return grower
 
     @property
@@ -1122,6 +1124,7 @@ class Grower:
         if closed is not None:
             raise TaughtRefused(closed)
         self._finish_trials(problem_id, tuple(learner.segment))
+        self._finish_blocked(problem_id)
         why = self._taught_mismatch(problem_id, tuple(learner.segment))
         if why is not None:  # the restart form of guard 2: the whole segment against the ledger
             raise TaughtRefused(f"taught guard 2, problem {problem_id!r}: {why}")
@@ -1193,6 +1196,17 @@ class Grower:
         )
         if held:
             built.before_attempt = self._open_trial
+            inner = built.run
+
+            def run():  # B 17:38Z: the per-run count and the disposition row live in Grower.run
+                if self._running != problem_id:
+                    raise TaughtRefused(
+                        f"problem {problem_id!r} holds solved problems: its loop runs through "
+                        "Grower.run, never directly"
+                    )
+                return inner()
+
+            built.run = run
         self.pose(built)
         if not rows:
             row = {"kind": POSE_KIND, "problem_id": problem_id, **entry}
@@ -1512,17 +1526,53 @@ class Grower:
                 }
             )
 
+    def _finish_blocked(self, problem_id):
+        """Crash safety for the disposition row (A 17:38Z): it is written after the pause row, so a
+        crash between the two leaves a run that ended on a retention-refused trial with no
+        `taught_blocked` row, and the problem would slip back into beta's baseline. At the next pose
+        the missing row is written from the run's own trailing rows."""
+        refused, last, paused = 0, None, False
+        for row in self.ledger.rows():
+            if row.get("problem_id") != problem_id:
+                continue
+            kind = row.get("kind")
+            if kind == "problem" and row.get("op") == "run":
+                refused, last, paused = 0, None, False
+            elif kind == "problem" and row.get("op") == "state":
+                paused = row.get("state") == "UNSOLVED"
+            elif kind == TRIAL_KIND and str(row.get("reason", "")).startswith("retention"):
+                refused, last = refused + 1, TRIAL_KIND
+            elif kind in (COMMIT_KIND, BLOCKED_KIND):
+                last = kind
+        if last == TRIAL_KIND and paused:
+            rec = self.ledger.ledger(problem_id)
+            self.ledger.record_event(
+                {
+                    "kind": BLOCKED_KIND,
+                    "problem_id": problem_id,
+                    "disposition": "blocked by retention",
+                    "refused_trials": refused,
+                    "budget_unspent": rec.budget - rec.spend_since_teach,
+                    "written_at": "next pose (the run's own row was cut short)",
+                }
+            )
+
     def blocked_by_retention(self, problem_id):
-        """The END-OF-RUN disposition "blocked by retention", read from the `taught_blocked` row and
-        nothing else (amendment (i) line 3): True while that row is the problem's latest word, i.e. no
-        commit followed it. False mid-run, and False after a crash-rule trial row and a pause."""
+        """The END-OF-RUN disposition "blocked by retention" of the problem's LATEST run, read from
+        the `taught_blocked` row and nothing else (amendment (i) line 3): True while that row is the
+        problem's latest word. False during a run (also a later run: its run row follows the old
+        disposition), after a commit, and after a crash-rule trial row and a pause. Whether a problem
+        EVER ended blocked (beta's baseline) is the presence of the row, not this read."""
+        if self._running == problem_id:
+            return False  # a run row is written at the run's first journal write, not at its start
         blocked = False
-        for row in self.ledger.events():
-            if row.get("problem_id") == problem_id and row.get("kind") in (
-                BLOCKED_KIND,
-                COMMIT_KIND,
-            ):
+        for row in self.ledger.rows():
+            if row.get("problem_id") != problem_id:
+                continue
+            if row.get("kind") in (BLOCKED_KIND, COMMIT_KIND):
                 blocked = row["kind"] == BLOCKED_KIND
+            elif row.get("kind") == "problem" and row.get("op") == "run":
+                blocked = False
         return blocked
 
     def taught_closed(self, problem_id=None):
@@ -1599,7 +1649,11 @@ class Grower:
         held = self._held.get(problem_id)
         if held is not None:
             held.update(refused=0, in_a_row=0)  # the count starts at zero in every run
-        rec = loop.run()
+        self._running = problem_id
+        try:
+            rec = loop.run()
+        finally:
+            self._running = None
         if held is not None and held["in_a_row"] and rec.state == "UNSOLVED":
             # amendment (i) line 3, both cases: the early stop, and a run that ended on a refused trial
             self.ledger.record_event(
