@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r14)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r16)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -45,6 +45,13 @@
 >   reviewers over three rounds (relayed 10:20Z). With it, a dated amendment: `sleep.teach_replay_ratio` LEAVES
 >   the menu (a code trace found no path from its only candidate site to anything a sitting reads), and
 >   `growth.batch_size` stays listed with no range until T6b. On this stack the live menu is ONE setting.
+> - **r15 (2026-12-05):** both reviewers CONFIRMED the read site as built (draft PR 44 at `936cb85`) with five
+>   conditions, folded here and built at `9a3c7d2`: the guard reads the home opened at boot; an unjudged
+>   candidate voids the seed; the rejected value's stay in the allowed set is stated; what one live setting
+>   means for power. Also stated: what blocks the pilot (section 8).
+> - **r16 (2026-12-05):** both reviewers' ruling on the blocked pilot (relayed 10:36Z): STAGE 0 runs now under
+>   reading rules written here first; it does not satisfy gate (d); one problem generator for G2 and G10,
+>   contract first; the rate's range and stage 0's KEEP count pinned (section 8).
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -207,8 +214,12 @@ by code path. The field is set once per boot and is never saved; the settings in
 state report, so receipts record them. Reds: nothing inside the brain writes the field; a static check that
 nothing else in the code writes the listed values; main is byte-identical with no source, one red per site. A
 dated P3 no-consumer row covers the field, with an expiry that ends with G10's result. None of the sites is in
-the five brainstem safety files, and nothing adapts a label neuron's rate at runtime (checked in code:
-`plasticity/r_stdp.py` reads `self.lr` and never assigns it after construction).
+the five brainstem safety files, and nothing adapts the interaction learner's or a label neuron's rate at
+runtime. Checked in code: `plasticity/r_stdp.py` reads `self.lr` and never assigns it after construction;
+`plasticity/meta_plasticity.py` does assign a neuron's rate each trial, but on its own private unit, never the
+interaction learner's; a static red lists every file that assigns a rate. BUILT for (a) on draft PR 44
+(`engine/brain.py`: the field, `adopt_harness_settings`, one conditional key in `state()`); wiring the saved
+rate found into the generation driver's receipts is OWED on draft PR 40.
 
 **(a) `readout.learning_rate`.** The record is the only source. After restore the hook sets the rate on the
 learner and on every label neuron and rebuilds the deposit quantum (it is built from the rate). Before
@@ -216,7 +227,19 @@ overwriting, it reads the SAVED rate, which must equal one of: the record's curr
 latest decision; or, on a boot whose settings come by argument (keep forks and their sittings), the argument's
 own value. Otherwise the boot refuses. The receipt records the saved rate found. Reds: a planted wrong value
 refuses; a boot after a kept change passes; a keep comparison with a changed rate completes on both sides; all
-neurons and the learner's own field end equal.
+neurons and the learner's own field end equal. The record's first row for the rate names the learner's
+constructor default as its `before` (read from the constructor, not typed twice; a red pins the two), which is
+what lets the first boot pass. Stated plainly (reviewer B): after a REJECTED change the rejected value is still
+"the fold before the latest decision" (the latest row is the revert), so it stays in the allowed set until the
+next decision. The live-home guard reads the home the brain was pointed at when it booted, not the environment
+at the time of the call (reviewer A).
+
+**An unjudged candidate voids the seed (reviewer B).** The candidate row is written before its keep
+comparison and the fold takes every row in order, so a kill between the row and its verdict would put a value
+in force that nobody judged. Keep verdicts are written beside the scores, outside the arm's root. At the start
+of every generation the binder refuses a record that holds a brain-setting candidate with no verdict, a
+rejection that was never written back, or a kept candidate that was reverted. That seed is VOID for every arm,
+like a killed sitting; it is counted and never repaired or rerun.
 
 **(b) `sleep.teach_replay_ratio`: LEAVES THE MENU (dated amendment, 2026-12-05).** The reviewers' rule: first
 trace in code, spending no compute, whether its only candidate site (the sleep tick's episode replay, 60 steps,
@@ -242,7 +265,12 @@ freeze. The same read checks that the planted shift moves the best value of at l
 does not, the stream is changed before freeze. NO live setting: rung 2 is not run and reads INCONCLUSIVE by
 design until T6b's setting exists. One live setting is enough, and then this file says so in plain words:
 **the menu is two moves (up, down), the random-pick sham is right half the time, and rung 2's power is read on
-that menu size.** Today the only candidate for live is `readout.learning_rate`.
+that menu size.** Today the only candidate for live is `readout.learning_rate`. With one setting the random-pick
+sham is nearly as good a climber as the chooser (reviewer B). If the pilot's spreads put the seeds needed above
+the design instrument's cap of 51, rung 2 reads INCONCLUSIVE by design until more settings are live. After the
+pilot both reviewers decide, on its power read, whether to freeze on one setting or wait for the batch-size
+site, because a setting cannot be added mid-campaign (reviewer A). The pilot's liveness result is for the
+readout alone: sittings teach the bare learner until the growth binding and G3's beta exist.
 
 **`growth.batch_size`.** Listed with no range until T6b binds it. It is never added mid-campaign: a later
 arrival is a new campaign on fresh seeds. The claim sentence names the settings actually writable.
@@ -442,6 +470,48 @@ null. The pilot measures both without reading a contrast.
     code-apply loop refuses any setting.
 
 ## 8. The pilot (runs before freeze; it reads no claim contrast)
+
+**What blocks the full pilot (r15).** The taught-problem set has 11 problems, each may be used by one
+generation only, and a generation needs its own TRAIN, KEEP and EXAM problems, so no stream longer than three
+generations exists until the many-problem generator is built. Beyond the stream, two more things block the
+real pilot: growth inside a sitting needs the T6b binding, and a second growing problem on one home needs G3's
+beta.
+
+### 8a. STAGE 0 (ruled by both reviewers 2026-12-05; these reading rules are written BEFORE it runs)
+
+- **What it is.** One generation per seed on a throwaway home, on one dev seed block of 16 (8 run, 8 reserve)
+  claimed on the board first and never reused for the stream pilot. Instrument: `instruments/g10_stage0.py`
+  (draft PR 44). Problems, fixed here: TRAIN `i.S0C1`; the fork's TRAIN `i.S1C1`; KEEP `i.S0C0`, `i.S1C0`,
+  `ii.twin`; EXAM `U`. Scorer cap 320 presentations; B and G loose (10,000 ticks); `teach_ticks` 1, unmeasured.
+- **Pinned before it runs.** `readout.learning_rate` range **0.02 to 0.20**, starting value 0.06 (today's).
+  The range is outside the writable set, and it is the range the outside-tuned arm (TUNED-FIXED) searches. It
+  may be narrowed by a dated amendment before freeze and is never widened after a read. KEEP problems per
+  decision = 3 FOR STAGE 0 ONLY. PROPOSED by reviewer B for the campaign (reviewer A has not objected; set by a
+  dated line after the stream pilot): the smallest of 3, 5, 8 whose keep-reversal rate under redrawn KEEP
+  problems is at or below 0.2.
+- **What it reads, and how each is read.** (1) PRICE: seconds for one generation, one home copy with its
+  hashing, one fork, one sitting; the home's size. (2) A/A: the same settings on both sides; the absolute
+  difference in mean KEEP cost per seed; the stage 0 margin by section 2's rule. (3) RATE LIVENESS: one keep
+  comparison per seed between the two ends of the range (0.02 against 0.20); the rate "moves KEEP cost" on a
+  seed if the absolute difference is above the stage 0 A/A margin. (4) Solved flags per problem (a positive
+  control that this learner can solve these problems at all).
+- **What it may NOT be used for.** Every number is labelled stage 0. Nothing is pinned into the campaign from
+  it. The A/A read and margin are PROVISIONAL and are repeated on the stream. Its liveness result does NOT
+  satisfy gate (d), which needs the campaign's own stream and the planted shift: a pass means nothing for the
+  gate. Sittings teach the bare learner with no growth, so every price is a LOWER BOUND.
+- **The one action it can trigger.** If the rate moves KEEP cost on NO seed anywhere in its range, that is
+  reported at once and the design returns to both reviewers before a generator is built for it.
+- **Exposure.** After stage 0 the eleven taught problems are EXPOSED for G10: no G10 claim run may use them.
+
+### 8b. The problem generator (ruled 2026-12-05)
+
+ONE generator serves G2 and G10. Its contract is written first and confirmed by both reviewers before any
+code: problem identity; difficulty spread; determinism by family and index; a digest of the generated set
+recorded in each plan. It is built to G2's frozen text, and any difference is a dated G2 amendment. Before any
+stream pilot: a positive control that its problems are solvable by this learner, and a check that the planted
+shift changes which rate is best. Stated plainly: the claim's author would be writing the exam's source. That
+is acceptable only because the scorer, not the author, draws the confirmatory problems, and both reviewers
+confirm the generator before it is used. This thread builds it if G2's author agrees (asked).
 
 **Order (reviewer B): the pilot's PRICE line comes first.** Before more is built on the claim runners, the pilot
 prints what one generation of one arm costs on the owner's machine, and the price of the whole campaign at the
