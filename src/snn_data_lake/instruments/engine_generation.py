@@ -12,12 +12,22 @@ THE DRIVER OWNS THE STEPPING (G10 text, PR 28 24f9461: budget B in ticks, fixed 
 driver including sleep replay steps; a problem not solved inside B is unsolved). Every brain tick goes through
 `step`, which charges a `TickBudget` BEFORE it calls `brain.tick()`; the count is the driver's own count of its
 calls, never a number the brain reports, so a brain that under-reports its ticks is still stopped at B.
-Every sleep replay step (the episode consolidator's `replay(steps)`, the value buffer's `replay(batch)`) is charged
-before it runs; a replay B cannot pay is not run and the sitting stops when that tick returns. Teaching is not a
+Every sleep replay step (the episode consolidator's `replay(steps)`, the value buffer's `replay(batch)`; the
+METERED_SITES, listed in every receipt) is charged before it runs; a replay the budget cannot pay is not run and
+the refusal is recorded. A meter that cannot charge (a moved signature, a replay outside a metered step, as in
+close()) is recorded and the driver refuses after that tick or at close. Generation wake and sleep run under a
+second fixed allowance G per generation, the same for every arm; when G is spent the generation steps no further.
+A tick is ONE call: other sleep work inside it (grower judging and refit, attractor replay, nightly skills) costs
+one tick however much it does, and is what the CPU and admitted-units records guard. Owed once settings are bound:
+the replay setting's binding site is a metered call. `teach_ticks` and "one replay step = one tick" are authored
+exchange rates (prices, not measurements) that the pre-registration must pin. Teaching is not a
 brain tick today: each taught episode is charged `teach_ticks`, a value the G10 pre-registration owes (design
 rule 1); nothing here picks it. A sitting stopped at B is censored (unsolved). Each sitting also records the
 process CPU seconds (`time.process_time`, the whole process: this driver runs in the brain's process) and the
-units admitted. Interleaving the two arms of a seed on one machine is the campaign scheduler's job (one
+units admitted; the CPU reading excludes child processes (the fresh-process read). These sittings run in the
+arm's own home; the exam through the sealed scorer on a discarded copy is the other driver's job (owed, with the
+red that the arm is unchanged after a sitting). The fresh-process read boots on a discarded copy of the home, so
+it cannot write to the carried home. Interleaving the two arms of a seed on one machine is the campaign scheduler's job (one
 process per arm, alternating), not this driver's.
 
 WHAT CARRIES. The learner's weights and caches carry through the brain's own R2 journal (every `learn_turn`
@@ -34,6 +44,7 @@ Scaffolding under P0's guard: no campaign calls it and it claims no capability. 
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -64,6 +75,25 @@ NOT_ON_PATH = {
 }
 
 WAKE, SLEEP = 0.25, 0.75  # clock phases (engine.brain._force's convention)
+
+#: The metered replay sites and the real signatures their size readers assume (parameter names after self).
+#: A boot refuses if a site is missing or a signature moved (reviewers A+B on PR 40: a meter must not fail
+#: silently inside the brain's exception-swallowing sleep tick).
+METERED_SITES = {
+    "episode_consolidator.replay": ("_episode_consolidator", ("steps",), lambda steps=100: steps),
+    "buffer.replay": (
+        "buffer",
+        ("q", "lr", "batch", "mod"),
+        lambda q, lr, batch=16, mod=1.0: batch,
+    ),
+}
+
+
+def site_signature(obj):
+    """The parameter names of a bound replay method (self excluded)."""
+    import inspect
+
+    return tuple(inspect.signature(obj.replay).parameters)
 
 
 class BudgetSpent(RuntimeError):
@@ -185,6 +215,7 @@ class CarriedLakeEngine:
         teach_ticks,
         wake_ticks=10,
         sleep_ticks=10,
+        G,
         epochs=1,
         sitting_sleep=0,
         fresh_process=True,
@@ -196,16 +227,18 @@ class CarriedLakeEngine:
         if type(teach_ticks) is not int or teach_ticks <= 0:
             raise ValueError("teach_ticks is owed by the G10 pre-registration: a positive int")
         TickBudget(B)  # validates B
+        TickBudget(
+            G
+        )  # validates G, the per-generation allowance (wake + generation sleep), same for every arm
         self.root, self.seed, self.mode = Path(root), int(seed), mode
-        self.bind, self.B, self.teach_ticks = bind, B, teach_ticks
+        self.bind, self.B, self.G, self.teach_ticks = bind, B, G, teach_ticks
         self.wake_ticks, self.sleep_ticks, self.epochs = wake_ticks, sleep_ticks, epochs
         self.sitting_sleep = sitting_sleep
         self.fresh_process = fresh_process
         self.brain, self.generation, self.budget = None, 0, None
-        self.calls, self._active = (
-            0,
-            None,
-        )  # the driver's own count of brain.tick() calls, whatever the brain reports
+        self.calls = 0  # the driver's own count of brain.tick() calls, whatever the brain reports
+        self._active, self.gen_budget = None, None
+        self.meter_faults, self.replay_refused = [], []
         self.generation_ticks, self.receipts = {}, []
         self._prev_home = os.environ.get("NORD_HOME")
 
@@ -225,6 +258,7 @@ class CarriedLakeEngine:
         if self.brain._r2_fault is not None:
             raise EngineRefused(f"boot refused R2: {self.brain._r2_fault}")
         self.generation = g
+        self.gen_budget = TickBudget(self.G)
         self._meter_replay()
         self.boot_digest = learner_digest(self.brain.brain._ixn)  # before this generation's wake
         self.boot_posed = posed_digest(self.brain)
@@ -238,25 +272,39 @@ class CarriedLakeEngine:
         swallows exceptions from replay, so the stop cannot ride on one)."""
         engine = self
 
-        def metered(real, size_of):
+        def metered(site, real, size_of):
             def call(*args, **kw):
                 budget = engine._active
-                if budget is None:
-                    raise EngineRefused("a replay ran outside a metered step")
+                if (
+                    budget is None
+                ):  # e.g. inside close(): not run, not charged, so the driver refuses
+                    engine.meter_faults.append(f"{site}: replay outside a metered step")
+                    return None
                 try:
-                    budget.charge(size_of(*args, **kw), "replay")
+                    n = size_of(*args, **kw)
+                except TypeError as exc:
+                    engine.meter_faults.append(
+                        f"{site}: call does not fit the metered signature: {exc}"
+                    )
+                    return None
+                try:
+                    budget.charge(n, "replay")
                 except BudgetSpent:
+                    engine.replay_refused.append(
+                        {"site": site, "steps": n, "why": budget.exhausted}
+                    )
                     return None
                 return real(*args, **kw)
 
             return call
 
-        cons = getattr(self.brain, "_episode_consolidator", None)
-        if cons is not None:
-            cons.replay = metered(cons.replay, lambda steps=100: steps)
-        buf = getattr(self.brain, "buffer", None)
-        if buf is not None:
-            buf.replay = metered(buf.replay, lambda q, lr, batch=16, mod=1.0: batch)
+        for site, (attr, params, size_of) in METERED_SITES.items():
+            obj = getattr(self.brain, attr, None)
+            if obj is None:
+                raise EngineRefused(f"metered site {site} is missing on this brain")
+            if site_signature(obj) != params:
+                raise EngineRefused(f"metered site {site} moved: {site_signature(obj)} != {params}")
+            obj.replay = metered(site, obj.replay, size_of)
 
     def step(self, phase, n, kind, budget=None):
         """Drive the brain `n` ticks at clock `phase`, charging `budget` (default: the sitting's) ONE tick
@@ -274,18 +322,25 @@ class CarriedLakeEngine:
                 self.brain.clock.phase = phase
                 self.calls += 1
                 modes.append(self.brain.tick())
+                self._check_meters()
                 if budget.exhausted:
                     raise BudgetSpent(budget.exhausted)
         finally:
             self._active = None
         return modes
 
+    def _check_meters(self):
+        if self.meter_faults:
+            raise EngineRefused(f"a replay meter failed: {self.meter_faults}")
+
     def _generation_step(self, phase, n, kind):
-        meter = TickBudget(10**12)  # generation ticks are recorded, not limited
-        self.step(phase, n, kind, budget=meter)
-        g = self.generation_ticks.setdefault(self.generation, {})
-        for k, v in meter.by_kind.items():
-            g[k] = g.get(k, 0) + v
+        """Generation wake/sleep under the generation's fixed allowance G: when G is spent the generation
+        steps no further (and replay G cannot pay is not run); the refusal is recorded, never raised."""
+        try:
+            self.step(phase, n, kind, budget=self.gen_budget)
+        except BudgetSpent:
+            pass
+        self.generation_ticks[self.generation] = dict(self.gen_budget.by_kind)
 
     # ---- run_stream's hooks ----
     def make_learner(self):
@@ -350,15 +405,28 @@ class CarriedLakeEngine:
         closed, posed = learner_digest(self.brain.brain._ixn), posed_digest(self.brain)
         home = self.home(g)
         self.brain.close()
+        self._check_meters()  # a replay attempted during close() was not run: refuse
         receipt = {
             "generation": g,
             "mode": self.mode,
             "home": home.name,
             "closed": closed,
             "posed": posed,
+            "G": self.G,
+            "gen_ticks": dict(self.gen_budget.by_kind),
+            "gen_refused": self.gen_budget.exhausted,
+            "replay_refused": list(self.replay_refused),
+            "metered_sites": sorted(METERED_SITES),
         }
+        self.replay_refused.clear()
         if self.fresh_process:
-            child = fresh_process_read(home, self.seed)
+            # the read boots a persisting brain, which writes: run it on a discarded copy of the home
+            copy = self.root / f".fresh-read-{home.name}-{g}"
+            shutil.copytree(home, copy)
+            try:
+                child = fresh_process_read(copy, self.seed)
+            finally:
+                shutil.rmtree(copy, ignore_errors=True)
             receipt["child"], receipt["child_posed"] = child["learner"], child["posed"]
             if child["fault"] is not None or (child["learner"], child["posed"]) != (closed, posed):
                 raise EngineRefused(f"generation {g}: fresh process differs: {child}")

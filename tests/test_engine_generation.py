@@ -41,7 +41,15 @@ def root():
 
 
 def _engine(root, mode, **kw):
-    kw = {"bind": TeachArm, "B": 400, "teach_ticks": 1, "wake_ticks": 3, "sleep_ticks": 3, **kw}
+    kw = {
+        "bind": TeachArm,
+        "B": 400,
+        "G": 10_000,
+        "teach_ticks": 1,
+        "wake_ticks": 3,
+        "sleep_ticks": 3,
+        **kw,
+    }
     return eg.carried_lake_engine(root, SEED, mode, **kw)
 
 
@@ -63,11 +71,11 @@ def test_tick_budget_refuses_before_the_spend_that_passes_b():
 
 def test_engine_refuses_without_bind_or_teach_ticks(root):
     with pytest.raises(eg.EngineRefused, match="ArmLearner refused"):
-        eg.carried_lake_engine(root, SEED, "CARRIED", bind=None, B=10, teach_ticks=1)
+        eg.carried_lake_engine(root, SEED, "CARRIED", bind=None, B=10, G=10, teach_ticks=1)
     with pytest.raises(ValueError, match="pre-registration"):
-        eg.carried_lake_engine(root, SEED, "CARRIED", bind=TeachArm, B=10, teach_ticks=0)
+        eg.carried_lake_engine(root, SEED, "CARRIED", bind=TeachArm, B=10, G=10, teach_ticks=0)
     with pytest.raises(ValueError):
-        eg.carried_lake_engine(root, SEED, "FROZEN", bind=TeachArm, B=10, teach_ticks=1)
+        eg.carried_lake_engine(root, SEED, "FROZEN", bind=TeachArm, B=10, G=10, teach_ticks=1)
 
 
 def test_carried_stream_restarts_and_the_fresh_process_reads_the_same_learner(root):
@@ -78,7 +86,11 @@ def test_carried_stream_restarts_and_the_fresh_process_reads_the_same_learner(ro
     assert [r["generation"] for r in e.receipts] == [0, 1]
     for rec in e.receipts:
         assert rec["closed"] == rec["child"] and rec["home"] == "carried"
-        assert "unit_key" in rec["not_on_path"]
+        assert "unit_key" in rec["not_on_path"] and rec["metered_sites"] == sorted(eg.METERED_SITES)
+        assert rec["gen_refused"] is None and rec["replay_refused"] == []
+    from pathlib import Path
+
+    assert sorted(p.name for p in Path(root).iterdir()) == ["carried"]  # read copies discarded
     assert e.receipts[0]["reboot"] == e.receipts[0]["closed"]
     assert e.receipts[1]["closed"] != e.receipts[0]["closed"]  # generation 1 taught on top
     for g in (0, 1):
@@ -192,3 +204,57 @@ def test_posed_door_smoke_save_and_fresh_process_restore_test_only(root):
         assert rec["posed"] == rec["child_posed"] == rec["reboot_posed"]
         assert rec["posed"] != eg.posed_digest(type("B", (), {"_g9_actors": {}})())
         assert e.brain._g9_actors["ii.xor"].state_dict()["units"]  # the admitted unit came back
+
+
+def _planted(monkeypatch):
+    from snn_data_lake.engine.brain import Brain
+
+    real = Brain._sleep_tick
+
+    def planted(self):
+        self._episode_consolidator.replay(steps=600)
+        return real(self)
+
+    monkeypatch.setattr(Brain, "_sleep_tick", planted)
+
+
+def test_red_a_planted_high_replay_ratio_is_cut_off_at_generation_sleep(root, monkeypatch):
+    """Reviewers A+B on PR 40 (HIGH): generation sleep has its own fixed allowance G."""
+    _planted(monkeypatch)
+    with _engine(root, "CARRIED", fresh_process=False, wake_ticks=0, sleep_ticks=5, G=300) as e:
+        e.make_learner()
+        e.finish()
+    rec = e.receipts[0]
+    assert rec["gen_refused"] and rec["gen_ticks"]["sleep"] < 5
+    assert rec["replay_refused"] and rec["replay_refused"][0]["steps"] == 600
+
+
+def test_metered_sites_match_the_real_replay_signatures():
+    import inspect
+
+    from snn_data_lake.sleep.episode_consolidation import EpisodeConsolidator
+    from snn_data_lake.sleep.experience_replay import ReplayBuffer
+
+    real = {
+        "episode_consolidator.replay": EpisodeConsolidator.replay,
+        "buffer.replay": ReplayBuffer.replay,
+    }
+    for site, (_attr, params, _size) in eg.METERED_SITES.items():
+        assert tuple(inspect.signature(real[site]).parameters)[1:] == params, site
+
+
+def test_red_a_moved_replay_signature_refuses_the_boot(root, monkeypatch):
+    attr, _params, size = eg.METERED_SITES["buffer.replay"]
+    monkeypatch.setitem(eg.METERED_SITES, "buffer.replay", (attr, ("q", "lr"), size))
+    with pytest.raises(eg.EngineRefused, match="moved"):
+        with _engine(root, "CARRIED", fresh_process=False) as e:
+            e.make_learner()
+
+
+def test_red_a_replay_outside_a_metered_step_is_not_silent(root):
+    with _engine(root, "CARRIED", fresh_process=False, wake_ticks=0, sleep_ticks=0) as e:
+        e.make_learner()
+        assert e.brain._episode_consolidator.replay(steps=1) is None  # not run, not charged
+        with pytest.raises(eg.EngineRefused, match="outside a metered step"):
+            e.step(eg.WAKE, 1, "wake", budget=eg.TickBudget(5))
+        e.meter_faults.clear()
