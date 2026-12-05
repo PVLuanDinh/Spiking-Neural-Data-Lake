@@ -9,8 +9,9 @@ brain seed 0 (a fixture seed the repo's tests already use); its numbers are not 
 Pools: every arm is a fresh pool from the brain's reservoir factory (`make_reservoir(seed)`; the
 adaptive arm is the same factory call with `thr_c_q`). The brain's own pool is never an arm.
 Streams: rank1, multi (probe_a3's streams on today's reservoir) and wake (A14 item 5).
-Arms (confirm): adapt, broken (thr from |ext_q| only, A3 C4 twin), const (thr 1.0), cmatch, cfix,
-ratematched (A14 item 4), best_gain and best_single (A3 B1, from the selection record).
+Arms (confirm): adapt, broken (thr from |ext_q| only, A3 C4 twin), tmatch (the twin's own cmatch,
+A8 C2 T2), const (thr 1.0), cmatch, cfix, ratematched (A14 item 4), best_gain and best_single
+(A3 B1, from the selection record).
 
 usage:
   python -I e1_run.py selfcheck
@@ -296,9 +297,11 @@ def confirm(out, sel_path, seeds, pilot=False):
                 adapt = {g: cell(s, g, "adapt", inputs, ys, kind) for g in GAINS}
                 cfix = adapt[1.0]["thr"]
                 for g in GAINS:
+                    broken = cell(s, g, "broken", inputs, ys, kind)
                     rows = {
                         "adapt": adapt[g],
-                        "broken": cell(s, g, "broken", inputs, ys, kind),
+                        "broken": broken,
+                        "tmatch": cell(s, g, broken["thr"], inputs, ys, kind),  # A8 C2 T2
                         "const": cell(s, g, 1.0, inputs, ys, kind),
                         "cmatch": cell(s, g, adapt[g]["thr"], inputs, ys, kind),
                         "cfix": cell(s, g, cfix, inputs, ys, kind),
