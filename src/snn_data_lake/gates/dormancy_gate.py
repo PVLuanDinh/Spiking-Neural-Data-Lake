@@ -1089,12 +1089,6 @@ EXEMPT = {
         "sleep/circadian_clock.py + Brain.tick after the deciding test (C13), or the input is deleted "
         "on its null and this harness with it",
     ),
-    "column_batch": (
-        "wire",
-        "specs/022 T111 (G3) P4a: the growth-unit arms COL / SINGLE / BATCH9. Its only consumer shape is "
-        "GrowthLoop(source=column_source(..), batch=batch_size(..)); this row retires at the first live-root "
-        "GrowthLoop construction that passes column_source/batch_size (an import from growth_campaign does not)",
-    ),
     "growth_campaign": (
         "permanent",
         "specs/022 T111 (G3) P4b: a governed measurement instrument (the growth campaign's score, verdict and "
@@ -1124,16 +1118,9 @@ EXEMPT = {
     ),
     # 2026-10-13 owner2106: staged_sleep_bout (now engine/staged_sleep_bout, GAP7 commit 4) is now reachable through Brain's common R2
     # bout boundary; its instrument-only exemption is retired. Automatic R3 sleep is unchanged.
-    "sleep_mask_apply": (
-        "wire",
-        "specs/022 G6 (T114) P4, evidence g6-sleep-durable-memory.md 2.16 A12 + the dated pre-data "
-        "amendment 2026-10-03 item 3 + DEPENDENCIES ruling 33: the transactional mask application -- "
-        "the `sleep_mask_prepared` producer (A12 step 1), the `sleep_mask_commit` row (step 5) and "
-        "`check_applied_mask`, whose four O_mask refusals give R2's `applied_mask_digest` sentinel "
-        "its live input. Retires when R2's learner_events imports the check (R2 is held per the 2026-10-09 "
-        "wave-1 launch #311) and the mask rows reach the live sleep path; lake-free apart from rows "
-        "written through G3's one Ledger.record_event",
-    ),
+    # 2026-12-05 one-grower T5: sleep_mask_apply's EXEMPT row is retired under its own condition -- the
+    # mask rows reach the live sleep path (growth/grower.commit_percept writes the prepared and commit
+    # rows from the percept refit). R2's learner_events import of check_applied_mask is still owed.
 }
 
 

@@ -40,7 +40,7 @@ from snn_data_lake.gates.unit_label_gate import LABEL_FIELDS, require_admissible
 from snn_data_lake.growth.grown_code import apply_unit_row
 from snn_data_lake.growth.growth_stop import GrowthStop
 from snn_data_lake.growth.learning_progress import GoalStore, fold_view
-from snn_data_lake.growth.placement import place_labeled
+from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2, place_labeled
 from snn_data_lake.substrate.home import LiveHomeRefused, assert_not_live_home
 
 GRADIENT_CLAIM = {
@@ -51,7 +51,11 @@ GRADIENT_CLAIM = {
         "and never learned (2.5, 2.9 C7). No error crosses a layer, no forward weight is transported or "
         "transposed, and the pre-registration claims no gradient (it states the update, never that it tracks "
         "one), so there is no cosine to owe; its alignment with the true gradient is neither measured nor "
-        "claimed. Re-classify as a claimant, and owe the cosine > 0.5 bar, the day any text says it tracks one",
+        "claimed. Re-classify as a claimant, and owe the cosine > 0.5 bar, the day any text says it tracks one. "
+        "Two optional arguments, both off by default (retention fresh-block plan, 2026-12-05): `masked` is a "
+        "FIXED INPUT MASK on the same rule (those lines start at zero and take no update); `negatives` adds, "
+        "after each epoch, a label-free push-down dW_i = -eta * e_i on every listed text the candidate "
+        "crosses on. That pass is a LOCAL HEURISTIC and is NOT a gradient of any stated objective",
     ),
 }
 
@@ -78,6 +82,19 @@ class BudgetValues:
     first: float  # the first positive-spend problem's budget (G2: 52, the frozen code's width)
     beta: float | None  # None until G3's dated dev amendment; the first problem needs no beta
     k_max: int = 3  # fresh budgets per problem lifetime (O2)
+
+
+#: GAP4 r21 section 12 step 5 / OD-1, under the OWNER's ruling of 2026-12-05 (Luan: "... counting new
+#: teaching on the existing episode with no lifetime cap"; record specs/022-unified-brain-arc/evidence/
+#: one-grower-d1-standing-renewal-1205.md section 3): the standing problems, exempt from k_max (O2) on
+#: every home. Exactly one id, the percept problem (growth/grower.py PERCEPT_PROBLEM); read ONLY by
+#: `Ledger.new_teaching` and, for GAP4 r21 1.2 (no row may write SOLVED), the two SOLVED writers
+#: `record_attempt` and `set_state` (static red: tests/test_one_grower_t5_commit.py). Taught problems
+#: keep k_max.
+#: DATED P3 ROW (D-716 hold, r21 7.3 (ii)): the standing branch of new_teaching has no production caller
+#: until GAP4 step 10 (the budget half: turnover renewal at the refit) lands; region growth, reason
+#: "awaiting GAP4 step 10", dated 2026-12-05, expires 2026-12-31, then re-panelled for deletion (P3).
+STANDING_PROBLEMS = frozenset({"percept"})
 
 
 @dataclass
@@ -157,6 +174,11 @@ class Ledger:
     def units(self):
         return [r for r in self._store.events() if r.get("kind") == "unit"]
 
+    def rows(self):
+        """Every row of this ledger's lake class in lake order (one-grower T2's restart fold reads the
+        ORDER of births against legacy rows)."""
+        return self._store.events()
+
     def _problem_rows(self, problem_id):
         return [
             r
@@ -191,6 +213,8 @@ class Ledger:
                 rec.n_codes, rec.budgets_drawn = int(row["n_codes"]), 1
             elif op == "teach":
                 rec.budgets_drawn += 1
+                if "budget" in row:  # a standing problem's episode carries its own allowance
+                    rec.budget = float(row["budget"])
                 rec.spend_since_teach = (
                     0  # one FRESH budget per new teaching episode, no carry-over
                 )
@@ -250,21 +274,47 @@ class Ledger:
         self._write(problem_id, "open", budget=budget, baseline=base, n_codes=int(n_codes))
         return self.ledger(problem_id)
 
-    def record_spend(self, problem_id, units, evals):
-        self._write(problem_id, "spend", units=int(units), evals=int(evals))
+    def record_spend(self, problem_id, units, evals, **report):
+        """`report`: fields the row carries and no rule reads (the admission assertion's draws used,
+        candidates drawn and candidates refused; one-grower-t6-fold-1205.md section 25 point 5)."""
+        self._write(problem_id, "spend", units=int(units), evals=int(evals), **report)
 
     def record_run(self, problem_id):
         self._write(problem_id, "run")
 
     def record_attempt(self, problem_id, solved, epochs=None):
+        if solved and problem_id in STANDING_PROBLEMS:  # GAP4 r21 1.2 / red 5d
+            raise LedgerError(f"standing problem {problem_id!r}: no row may write SOLVED")
         self._write(problem_id, "attempt", solved=bool(solved), epochs=epochs)
 
     def set_state(self, problem_id, state, evidence=None):
+        if state == "SOLVED" and problem_id in STANDING_PROBLEMS:  # GAP4 r21 1.2 / red 5d: its
+            # predicate is read each refit and gates growth; it is never persisted as a closing state
+            raise LedgerError(f"standing problem {problem_id!r}: no row may write SOLVED")
         extra = {} if evidence is None else {"evidence": evidence}
         self._write(problem_id, "state", state=state, **extra)
 
-    def new_teaching(self, problem_id):
-        """A new teaching episode of the same problem draws one fresh budget, at most k_max per lifetime."""
+    def new_teaching(self, problem_id, *, budget=None, **report):
+        """A new teaching episode of the same problem draws one fresh budget, at most k_max per lifetime.
+
+        A STANDING problem (STANDING_PROBLEMS; D-1, owner ruling 2026-12-05) has no lifetime cap: each
+        episode passes its own allowance as `budget` (refit_holdout(n) at the opening refit), which the
+        row carries and the fold reads; its first episode writes the problem's "open" row. `report` adds
+        fields the row carries and no rule reads (C at opening, the restart-mode counts)."""
+        if problem_id in STANDING_PROBLEMS:
+            if budget is None or not float(budget) > 0:
+                raise LedgerError(
+                    f"standing problem {problem_id!r}: an episode needs its allowance"
+                )
+            if problem_id not in self.problem_ids():
+                self._write(
+                    problem_id, "open", budget=float(budget), baseline=None, n_codes=0, **report
+                )
+                return
+            self._write(problem_id, "teach", budget=float(budget), **report)
+            return
+        if budget is not None or report:
+            raise LedgerError(f"problem {problem_id!r}: a taught problem's budget is fixed at open")
         rec = self.ledger(problem_id)
         if rec.budgets_drawn >= self.values.k_max:
             raise LedgerError(
@@ -280,7 +330,7 @@ class Ledger:
         unit_id = _int_id(unit_id, "unit_id")
         return any(r["unit_id"] == unit_id for r in self.units())
 
-    def record_units(self, units, labels, problem_id, batch_id, *, encoder=ENCODER):
+    def record_units(self, units, labels, problem_id, batch_id, *, encoder=ENCODER, extra=None):
         """One batch of birth rows, each carrying its unit's G7 LABEL (the journal is the one birth record that
         `classify_restored` and `check_saved` read). A duplicate id (within the batch or already journaled), a
         label that is not this problem's/batch's or a unit sign that is not its label's refuses the WHOLE batch
@@ -291,7 +341,11 @@ class Ledger:
         expires 2026-12-31 (decision row D-716; moved from 2026-12-13 by the owner, 2026-12-05): the non-default `encoder` arm has no
         production caller until GAP4 O1O7 verdict BUILD ORDER step 5 (= r11 section 12 step 6,
         the grower.py admission body) binds it; step 6 must show both the UNSOLVED and SOLVED
-        arms or the keyword is deleted, not parked."""
+        arms or the keyword is deleted, not parked.
+
+        `extra` ({unit_id: {field: value}}, optional; one-grower T3) adds fields to a unit's birth row
+        (the percept admission's row digest, placement source and placement inputs). A field the row
+        already writes is refused, so `extra` can never overwrite the birth record itself."""
         if not isinstance(encoder, str) or not encoder:  # birth rows are immortal
             raise LedgerError(
                 f"problem {problem_id!r}: encoder must be a non-empty str, got {encoder!r}"
@@ -320,6 +374,14 @@ class Ledger:
                     f"unit {u.unit_id}: its label (problem, batch, sign) is not this batch's / this unit's"
                 )
         rows = [self._birth_row(u, by_id[u.unit_id], problem_id, batch_id, encoder) for u in units]
+        for row in rows:
+            add = (extra or {}).get(row["unit_id"], {})
+            clash = sorted(set(add) & set(row))
+            if clash:
+                raise LedgerError(
+                    f"unit {row['unit_id']}: extra fields {clash} would overwrite the birth row"
+                )
+            row.update(add)
         for row in rows:  # every row serialises BEFORE any is appended (the lake is immortal)
             json.dumps(row, allow_nan=False)
         for row in rows:
@@ -406,7 +468,7 @@ class Ledger:
 #   growth/growth_stop.py -- read 2026-10-04 (the duplicate guard's hits): a drive-preference softmax, a table
 #   checksum, a metacognitive-signal source and a stop criterion; none trains a candidate unit. The softmax is
 #   REUSED from infra/_mathutils.py, not rewritten.
-def trace_train(w, threshold, window, tau, items, eta, epochs, seed):
+def trace_train(w, threshold, window, tau, items, eta, epochs, seed, *, masked=(), negatives=()):
     """THE TRACE-TRAINED CANDIDATE SOURCE (2.5; moved here from candidate_lifecycle by cp1 #19: it is the
     PROBLEM consumer's source, so it lives with that consumer, and the live lifecycle no longer
     references grown_code): one capacity candidate's input row trained on the multiclass
@@ -419,7 +481,13 @@ def trace_train(w, threshold, window, tau, items, eta, epochs, seed):
     (the window end when it does not spike), and L = sum_c B_c (y_c - p_c) with B drawn once at the candidate's
     birth from `seed`. The update is the pre-registered dW_i = -eta * L * e_i; B is drawn from a symmetric law
     (B and -B equally likely), so the sign convention does not change the rule's distribution. Returns the
-    trained row as a tuple."""
+    trained row as a tuple.
+
+    Off by default, the retention fresh-block plan's two source cells (reviewers A and B, 2026-12-05):
+    `masked` = input lines held at ZERO from the first step, never updated (a fixed input mask on the same
+    rule; cell (a)). `negatives` = rank codes of held TEXTS (never a label): after each epoch, in the given
+    order, on every one the candidate crosses inside its window, dW_i = -eta * e_i at its crossing step,
+    with the rule's own eta (cell (b); a local heuristic, not a gradient of any stated objective)."""
     import math
     import random
 
@@ -428,7 +496,8 @@ def trace_train(w, threshold, window, tau, items, eta, epochs, seed):
     rng = random.Random(seed)
     n_labels = len(items[0][1])
     feedback = [rng.gauss(0.0, 1.0) for _ in range(n_labels)]  # B: fixed at birth, never learned
-    w = list(w)
+    w = [0.0 if i in masked else x for i, x in enumerate(w)]
+    free = [i for i in range(len(w)) if i not in masked]
     for _ in range(int(epochs)):
         for ranks, y, p in items:
             unit = GrownUnit(0, tuple(w), threshold, window, 1, ())
@@ -436,8 +505,14 @@ def trace_train(w, threshold, window, tau, items, eta, epochs, seed):
             t_ref = window if t is None else t
             e = [math.exp(-(t_ref - r) / tau) if t_ref > r else 0.0 for r in ranks]
             L = sum(b * (yc - pc) for b, yc, pc in zip(feedback, y, p))
-            for i in range(len(w)):
+            for i in free:
                 w[i] += -eta * L * e[i]
+        for ranks in negatives:
+            t = latency(GrownUnit(0, tuple(w), threshold, window, 1, ()), ranks, tau)
+            if t is not None:
+                for i in free:
+                    if t > ranks[i]:
+                        w[i] -= eta * math.exp(-(t - ranks[i]) / tau)
     return tuple(w)
 
 
@@ -448,8 +523,29 @@ def label_probabilities(drives):
     return softmax(list(drives))
 
 
+#: the posed door's licence labels: which code its certificate read (see CanonicalGrowthAdapter.diagnose)
+FROZEN_ONLY_LICENCE = "frozen-only licence"
+GROWN_LICENCE = "frozen + grown segment licence"
+
 #: G3's seed block (SEEDS.md): every seed the loop hands a randomness stream stays inside it
 SEED_BLOCK = (9000, 10000)
+#: DATED 2026-12-05 (g3-growth-loop.md amendment (e); reviewers A and B): the join contrast's DECIDING block,
+#: the ONE named second block. It is accepted only when the join contrast's own caller passes it as
+#: `allowed_block`; every default stays G3's block, so G3's own arms still refuse it. No other block is accepted.
+JOIN_CONTRAST_BLOCK = (772000, 772064)
+JOIN_BOARD_CLAIM = {
+    "file": "memory/archive/sndl-board-live/SEEDS.md",
+    "line": 56,
+    "time": "2026-12-05T09:20Z",
+    "sha256": "209eb45596253df0ae4a2824b353fcef82c5b4ab79466a6064faf38e9d4baecd",
+}
+
+
+def seed_block(allowed_block=SEED_BLOCK):
+    """The [lo, hi) block a seed guard checks: G3's, or the one named second block. Anything else is refused."""
+    if allowed_block not in (SEED_BLOCK, JOIN_CONTRAST_BLOCK):
+        raise ValueError(f"REFUSED: {allowed_block!r} is not a registered seed block")
+    return allowed_block
 
 
 def candidate_stream_key(seed, problem_id, ordinal):
@@ -463,7 +559,7 @@ def candidate_stream_key(seed, problem_id, ordinal):
     return f"g9:candidate:{seed}:{problem_id}:{ordinal}"
 
 
-def make_admission(*, site, centre_um, density_per_mm2, seed):
+def make_admission(*, site, centre_um, density_per_mm2, seed, allowed_block=SEED_BLOCK):
     """The admission a GrowthLoop needs: G7's `place_labeled` with the campaign's site, centre and density (no
     defaults here: G4's Part B measures the density), each unit's role read off its Dale sign (E +1, I -1) so a
     role/sign disagreement cannot exist, then G7's gate. Returns admission(units, problem_id, batch_id, *,
@@ -471,9 +567,9 @@ def make_admission(*, site, centre_um, density_per_mm2, seed):
     what G7's creation census requires; the ticket is consumed by `grown_code.admit_rows`. `seed` has no default
     and must lie in G3's block; the per-batch stream is the block-relative sum modulo the block width, so it
     never leaves the block (a default 0 + batch 300 once reached a protected seed)."""
-    lo, hi = SEED_BLOCK
+    lo, hi = seed_block(allowed_block)
     if isinstance(seed, bool) or not isinstance(seed, int) or not lo <= seed < hi:
-        raise ValueError(f"seed {seed!r} is outside G3's block {lo}-{hi - 1}")
+        raise ValueError(f"seed {seed!r} is outside the allowed block {lo}-{hi - 1}")
 
     def admission(units, problem_id, batch_id, *, resolve_problem, known_unit):
         labels = place_labeled(
@@ -514,6 +610,8 @@ class GrowthLoop:
         *,
         admission,
         resolve_problem,
+        after_admit=None,
+        after_attempt=None,
     ):
         # The refusal stays an UNBOUND call: a subclass override of require_ready cannot
         # license a loop (tests/test_growth_loop.py pins it). Exactly the base gate: every
@@ -540,6 +638,15 @@ class GrowthLoop:
         # the admission (labels + G7's gate, `make_admission`) and the problem resolver are REQUIRED: no grown
         # unit can reach the learner without a ticket (the 2026-10-04 amendment)
         self.admission, self.resolve_problem = admission, resolve_problem
+        # one-grower T6c: the grower's taught guard 2, called right after the learner's admit with
+        # (loop, units, the segment before); None on a bare loop (tests only)
+        self.after_admit = after_admit
+        # the grower's commit, called after every attempt's teaching with (loop, epochs, solved) BEFORE
+        # the attempt row is written; False = the trial was discarded. None: no held problem named
+        self.after_attempt = after_attempt
+        self.before_attempt = None  # set by the grower beside after_attempt: the trial opens here
+        self.source_dry = False  # the source's report (or True) once it had no batch to give
+        self.stop = False  # set by the grower's commit: end this run paused (amendment (i))
         self._ran = False
 
     def _may_grow(self, rec):
@@ -563,7 +670,8 @@ class GrowthLoop:
         out = self.source(self.batch)
         # a searching source returns (units, evaluations) so the matched-search-budget controls are paid in
         # the same currency (2.6; Codex cp5 #7); a plain list evaluated nothing it can report
-        units, evals = out if isinstance(out, tuple) else (out, 0)
+        # a source that asserts at admission adds a third member, its report for the spend row
+        units, evals, report = (*out, {})[:3] if isinstance(out, tuple) else (out, 0, {})
         try:
             if (
                 units and len(units) != self.batch
@@ -587,17 +695,22 @@ class GrowthLoop:
                 labels = list(labels)
                 self.ledger.record_units(units, labels, self.problem_id, batch_id)  # write-ahead
         except (LedgerError, ValueError):  # UnitLabelRefused is a ValueError
-            self._pay_search(evals)  # a refused batch still paid its search (G7 refutation 1)
+            self._pay_search(
+                evals, report
+            )  # a refused batch still paid its search (G7 refutation 1)
             raise
         if not units:
-            self._pay_search(evals)
+            self._pay_search(evals, report)
+            self.source_dry = report or True  # the grower names the disposition "source exhausted"
             return False
         self._mark_run()
-        self.ledger.record_spend(self.problem_id, len(units), evals=evals)
+        self.ledger.record_spend(self.problem_id, len(units), evals=evals, **report)
         before = tuple(self.learner.segment)
         self.learner.admit(
             units, labels, ticket
         )  # a conforming adapter appends through grown_code.admit_rows (none exists in src yet: the learner port waits on R2's P1)
+        if self.after_admit is not None:
+            self.after_admit(self, units, before)
         if (
             not ticket.consumed
         ):  # detection after the fact: the loop cannot un-admit (2026-10-06 amendment (e))
@@ -623,14 +736,18 @@ class GrowthLoop:
             self.ledger.record_run(self.problem_id)
             self._ran = True
 
-    def _pay_search(self, evals):
+    def _pay_search(self, evals, report=None):
         if evals:
             self._mark_run()
-            self.ledger.record_spend(self.problem_id, 0, evals=evals)
+            self.ledger.record_spend(self.problem_id, 0, evals=evals, **(report or {}))
 
     def _attempt(self):
         """One attempt; a solve durably saves (P4d) before the optional sink is told."""
+        if self.before_attempt is not None:
+            self.before_attempt(self)
         solved = bool(self.learner.attempt(self.epochs))
+        if self.after_attempt is not None and not self.after_attempt(self, self.epochs, solved):
+            return False  # the trial was discarded: no attempt row (its trial row holds the epochs)
         self._mark_run()
         self.ledger.record_attempt(self.problem_id, solved, self.epochs)
         if solved:
@@ -651,9 +768,18 @@ class GrowthLoop:
                     "attempts": rec.attempts,
                 }
             )
+            self._tell_solved()
         if solved and self.solved_sink is not None:
             self.solved_sink(self.ledger.ledger(self.problem_id))
         return solved
+
+    def _tell_solved(self):
+        """Readout widening law R1 (2026-12-05): the learner's adapter is told of the solve AFTER the
+        ledger's SOLVED row and the save row are durable, so the posed side can pin the line set the
+        problem was solved at. An adapter without `on_solved` (the arm path) is told nothing."""
+        told = getattr(self.learner, "on_solved", None)
+        if told is not None:
+            told()
 
     def run(self):
         from snn_data_lake.growth.batch_reconciler import reconcile_batches
@@ -661,11 +787,13 @@ class GrowthLoop:
         reconcile_batches(self.ledger, self.problem_id)
         rec = self.ledger.open_problem(self.problem_id, self.n_codes)
         if not rec.open:
+            if rec.state == "SOLVED":  # a crash between the ledger's SOLVED row and the posed
+                self._tell_solved()  # "solved" event: told again here (the event is idempotent)
             return rec
         if self.diagnosis and self.learner.diagnose() == "DATA":
             self.ledger.set_state(self.problem_id, "CONTRADICTORY")
             return self.ledger.ledger(self.problem_id)
-        self._ran = False
+        self._ran, self.source_dry, self.stop = False, False, False
         if (
             rec.runs_this_budget > 0
         ):  # read BEFORE any write of this run: `rec` is the replayed ledger
@@ -698,10 +826,65 @@ class GrowthLoop:
                 idle += 1
             if self._attempt():
                 return self.ledger.ledger(self.problem_id)
+            if self.stop:  # amendment (i): the grower's early stop on refused trials
+                return self._paused()
 
     def _paused(self):
         self.ledger.set_state(self.problem_id, "UNSOLVED")
         return self.ledger.ledger(self.problem_id)
+
+
+#: The posed path's CLOSED identity allow-list: named registered problems only (never "any Problem", no
+#: generated or unregistered problem). ii.xor and ii.twin are the original two; ii.xor stays listed with its
+#: C16 finding (its witness is not expressible as first-crossing units: REFUSED, unread in G3). c1d entered
+#: 2026-12-05 (reviewers A+B) on its C16 pass (g3-c16-port-control-1205.md). ACCEPTANCE IS NOT SOLVABILITY:
+#: C16 passed with the stack OFF; whether the stacked learner solves c1d on the posed path is unmeasured.
+CANONICAL_PROBLEMS = ("ii.xor", "ii.twin", "c1d")
+
+
+#: the posed side's line-set ops (readout widening law R1). Read from readout/posed_problem.py, where
+#: the posed path owner declares them when the ops exist; until then nothing is emitted (the op would
+#: be refused by the posed source's validation and close a solve that is otherwise good).
+#: DATED P3 ROW (A, 2026-12-05 18:37Z): `emit_solved` is switched off and `held_items` has no
+#: production caller until the posed side's ops and `PosedActor.read_held` land; owner of that
+#: wire: the steps 6-8 thread (posed_problem.py, PR 30); reason "awaiting the posed line-set ops";
+#: dated 2026-12-05, expires 2026-12-31, then re-panelled for deletion (P3).
+def _line_set_ops():
+    from snn_data_lake.readout import posed_problem
+
+    return tuple(getattr(posed_problem, "LINE_SET_OPS", ()))
+
+
+def emit_solved(owner, problem_id):
+    """R1: ONE journaled posed event `{"op": "solved", "problem_id"}` through the owner's common
+    writer (append-first, like every op). It carries no line map: the ACTOR stamps its own line map,
+    t_post and rank-rule version when it applies the event. Emitted only while the actor's reader
+    holds no line map yet (`reader.line_map is None`). Returns whether it was emitted."""
+    if "solved" not in _line_set_ops():
+        return False
+    reader = getattr(owner._g9_actors.get(problem_id), "reader", None)
+    if getattr(reader, "line_map", None) is not None:
+        return False  # the posed side already holds the pin: a SOLVED problem run again adds no row
+    owner._g9_apply_source({"op": "solved", "problem_id": problem_id})
+    return True
+
+
+def held_items(owner, problem, seed, *, pool=None, left_units=()):
+    """R4's held-item read for one posed problem: one bool per taught episode of the problem's first
+    teach epoch, in teach order (answer == the probe's taught label), learning OFF, no event, through
+    `PosedActor.read_held` (the actor restores its own state on exit). `pool=None` reads the owner's
+    live reservoir (forked by the actor), else that pool copy, so a leave is judged before it is
+    applied. Frozen learners are read the same way: any actor in the owner's registry. `left_units`
+    (the join wrapper's after-read, PR 31) is passed through to the posed read only when given; the
+    posed side refuses it if it names a live line of that reader."""
+    kw = {"left_units": tuple(left_units)} if left_units else {}
+    actor = owner._g9_actors[problem.id]
+    (epoch,) = problem.teach_epochs(seed, 1)
+    return tuple(
+        actor.read_held([[turn.text, turn.role, None] for turn in episode], pool=pool, **kw)
+        == episode[-1].label
+        for episode in epoch
+    )
 
 
 class CanonicalGrowthAdapter:
@@ -722,9 +905,10 @@ class CanonicalGrowthAdapter:
         "cold restore/Brain integration",
     )
 
-    def __init__(self, learner, problem, *, seed):
+    def __init__(self, learner, problem, *, seed, allowed_block=SEED_BLOCK):
         # Check the namespace BEFORE any Problem access or schedule RNG.
-        if type(seed) is not int or not SEED_BLOCK[0] <= seed < SEED_BLOCK[1]:
+        lo, hi = seed_block(allowed_block)
+        if type(seed) is not int or not lo <= seed < hi:
             raise ValueError("canonical seed must be an exact int in SEED_BLOCK")
 
         from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
@@ -746,10 +930,10 @@ class CanonicalGrowthAdapter:
             raise ValueError("canonical post time required")
         if tuple(learner.responses) != tuple(_IXN_INTENTS):
             raise ValueError("canonical response order required")
-        if type(problem) is not tp.Problem or not (
-            problem is tp.PROBLEMS["ii.xor"] or problem is tp.PROBLEMS["ii.twin"]
+        if type(problem) is not tp.Problem or not any(
+            problem is tp.PROBLEMS[pid] for pid in CANONICAL_PROBLEMS
         ):
-            raise ValueError("registered ii.xor/ii.twin problem required")
+            raise ValueError("registered ii.xor/ii.twin/c1d problem required")
 
         reader = Reader(learner, history=False)
         epochs = list(problem.teach_epochs(seed, 1))
@@ -771,9 +955,11 @@ class CanonicalGrowthAdapter:
         self.last_diagnosis = None
 
     @classmethod
-    def for_brain(cls, owner, problem, *, factory, teach_schedule, projections):
+    def for_brain(
+        cls, owner, problem, *, factory, teach_schedule, projections, allowed_block=SEED_BLOCK
+    ):
         """Bind the actual canonical owner, never a lookalike or a second learner."""
-        adapter = cls(owner.brain._ixn, problem, seed=factory["seed"])
+        adapter = cls(owner.brain._ixn, problem, seed=factory["seed"], allowed_block=allowed_block)
         adapter.bind_engine(owner, factory, teach_schedule, projections)
         return adapter
 
@@ -1069,11 +1255,36 @@ class CanonicalGrowthAdapter:
         return source
 
     def diagnose(self):
+        """The certificate on the code the learner READS (dated 2026-12-05, A+B): the taught items, plus
+        the grown segment and its return queue taken from the learner's OWN context by the reader's own
+        parse -- one queue, never a second copy. With no grown unit in the context it is the frozen code
+        alone, and the row says which licence it carries."""
         from snn_data_lake.growth import capacity_certificate
+        from snn_data_lake.readout.posed_problem import _chat_context
 
+        units, afferents = (), None
+        if self.learner._g9_context is not None:
+            context, units, afferents = _chat_context(self.learner)
+            if context["problem_id"] != self.problem.id:
+                raise LedgerError(
+                    f"problem {self.problem.id!r}: the learner's context holds "
+                    f"{context['problem_id']!r}'s segment"
+                )
         self.last_diagnosis = capacity_certificate.diagnose(
-            self.learner, self._texts, self._labels, history_texts=None, units=()
+            self.learner,
+            self._texts,  # the TAUGHT items (teach epoch 1), never validation items
+            self._labels,
+            history_texts=None,
+            units=tuple(units),
+            # no context: the call the frozen-only door made, argument for argument. With one, the
+            # reader's span is built on the pre-frozen teach schedule's items (reviewer B)
+            **(
+                {}
+                if afferents is None
+                else {"afferents": afferents, "taught": (self._texts, self._labels)}
+            ),
         )
+        self.last_diagnosis.log["licence"] = GROWN_LICENCE if units else FROZEN_ONLY_LICENCE
         return self.last_diagnosis.kind
 
     def evidence(self):
@@ -1104,7 +1315,12 @@ class CanonicalGrowthAdapter:
             "log": copy.deepcopy(diagnosis.log),
             "witness": witness,
             "separator": separator,
-            "scope": "canonical-frozen-code-only",
+            "scope": (
+                "canonical-frozen-code-only"
+                if diagnosis.log.get("licence") != GROWN_LICENCE
+                else "canonical-frozen-plus-grown-segment"
+            ),
+            "licence": diagnosis.log.get("licence", FROZEN_ONLY_LICENCE),
             "missing": list(CanonicalGrowthAdapter.readiness(self)),
         }
 
@@ -1198,6 +1414,19 @@ class CanonicalGrowthAdapter:
                 ticket=ticket,
             )
 
+    def on_solved(self):
+        """R1: the loop's solve, told to the posed side as one journaled event (`emit_solved`)."""
+        binding, _ = self._require_engine()
+        with binding["owner"]._r2_lock:
+            return emit_solved(binding["owner"], self.problem.id)
+
+    def held_items(self, *, pool=None, left_units=()):
+        """R4: this problem's held items, read through `pool` (None = the live reservoir)."""
+        binding, _ = self._require_engine()
+        return held_items(
+            binding["owner"], self.problem, self.seed, pool=pool, left_units=left_units
+        )
+
     def attempt(self, epochs):
         """Resume the durable teaching cursor; never redraw an epoch after restart."""
         from snn_data_lake.readout import taught_problems as tp
@@ -1270,7 +1499,10 @@ def main():
 
     values = BudgetValues(first=52, beta=1.5)
     admission = make_admission(
-        site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=9000
+        site=(0.5 / 14, 1.5 / 4),
+        centre_um=(0.0, 0.0),
+        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        seed=9000,
     )  # fixture values
 
     def Loop(*a, **k):

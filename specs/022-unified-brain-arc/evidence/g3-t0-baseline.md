@@ -199,3 +199,14 @@ move (354 / 84), but the derived delta counts only ADDED modules (+1) and not th
 the guard's own design ("a deleted module ... reds the comparison"). Measured first on all 21 arms: NO view key moved,
 no non-view field moved, and the bare-engine pins, host/python/torch and verdicts H0a-H0e are equal. The capture's
 `base_commit` moves to the merge commit; nothing else in the capture changed but wall-clock fields.
+
+## DATED AMENDMENT 2026-12-05: the neuter constant's depth 0.5 -> 0.2 (one-grower T3)
+
+From one-grower T3 on, every adopted percept unit passes the label gate, which refuses a layer that
+disagrees with its depth: 0.5 is Layer 3's band, so `(0.5, "Layer 2", 1)` grows nothing. The neuter
+constant becomes `(0.2, "Layer 2", 1)` (0.2 is Layer 2's band). Reviewer-level (cloud reviewers A
+and B, 2026-12-05, no owner ruling needed): it stays a real null, a constant that ignores labels and
+data, and nothing reads depth except the gate. The recorded result at 0.5 stands on its own code and
+is not re-run. Condition: on the operator's machine the T0 `neuter_place` arm must reproduce its
+recorded growth fingerprint exactly, label fields aside. Record: specs/022-unified-brain-arc/evidence/
+one-grower-t2t3-admission-1205.md section 9.

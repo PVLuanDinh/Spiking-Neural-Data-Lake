@@ -412,8 +412,15 @@ class Brain:
         device="cuda",
         self_history_path=None,
         persist=None,
+        migrate_legacy_growth=False,
     ):
         self._seed = int(seed)
+        # one-grower T2 (record one-grower-t2t3-admission-1205.md r3, section 7): the owner's explicit
+        # go for the ONE-TIME migration of pre-ledger percept growth into the lake. HARD STOP: it writes
+        # permanent rows once; the first live-lake run needs the owner's go-ahead and a backup of
+        # brain_lake.bin first. Default False: a ledger-bound restart that finds pre-ledger growth
+        # fails safe (no grown model, growth closed, named in neuro state) and the lake is untouched.
+        self._migrate_legacy_growth = bool(migrate_legacy_growth)
         self.route_consumption = True
         self._route_pending = None
         self._lake_path = lake_path  # API parity; LiveBrain owns its WM lake
@@ -1743,13 +1750,37 @@ class Brain:
             # never protected it: a cold subprocess has a WIDER window than a warm in-process build.
             # It also makes NORD_PERSIST=0 a real off-switch -- the save was gated and the load was
             # not, so the documented "hermetic" mode restored state it refused to write.
+            # ONE-GROWER T2 (O-B, Luan 2026-12-05): the grower's ledger is a view over THIS Brain's
+            # owner GoalStore on THE lake (2.12a lifted for the Brain-owned instance only), bound
+            # BEFORE the restore so guard 2 checks the blob against the birth rows. A non-persisting
+            # Brain has no owner store: no ledger, and its grower journals nothing. The view carries
+            # no budget values: the percept problem writes births and retirements only (T2 + T3).
+            store = getattr(self, "_g9_store", None)
+            if self._persist and store is not None:
+                from snn_data_lake.growth.growth_loop import Ledger
+
+                eng.unit_ledger = Ledger._over_owner_store(store, None)
             if self._persist:
                 try:
                     from snn_data_lake.substrate.home import load_growth
 
-                    eng.restore_growth_state(load_growth())
+                    blob, position = load_growth(with_position=True)
+                    start = None
+                    if self._migrate_legacy_growth:  # the legacy path's lake-order check only
+                        from snn_data_lake.growth.grower import is_percept_ledger_row
+                        from snn_data_lake.substrate.home import first_goal_row_position
+
+                        start = first_goal_row_position(is_percept_ledger_row)
+                    eng.restore_growth_state(
+                        blob,
+                        position=position,
+                        migrate_legacy=self._migrate_legacy_growth,
+                        ledger_start=start,
+                    )
                 except Exception:  # a broken or absent record must never block brain construction
-                    pass
+                    # ...but a load fault must not leave growth open beside active ledger units
+                    # (reviewer A, C1 leftover): the no-blob restore closes growth in that case
+                    eng.restore_growth_state(None)
             return eng
         except Exception:
             return None
@@ -4182,6 +4213,16 @@ class Brain:
     # distinct-from: faculties/empowerment.py -- latent rollout state.
     # distinct-from: reasoning/pc_active_inference.py -- policy-model state. Phrase
     #   overlap on 'state' only; this is the ONE /api/state telemetry build. Sites read.
+    def _taught_growth_state(self):
+        g = getattr(self, "grower", None)
+        if g is None or g.ledger is None:
+            return {}
+        return {
+            "unposed_unsettled": g.unposed_unsettled(),
+            "closed": g.taught_closed(),
+            "sleeps": int(getattr(self.neuro, "_sleep_n", 0)),
+        }
+
     def state(self):
         """Telemetry for /api/state. Adds a COMPACT self_state view of the evolving self-model."""
         from snn_data_lake.engine.report_channel import _t081_top_margin
@@ -4473,6 +4514,11 @@ class Brain:
                 if self.neuro is not None
                 else {}
             ),
+            # one-grower T6c piece B (2026-12-05): taught problems the grower does NOT hold whose
+            # ledger has an unsettled batch (a crash, or a restart before the re-pose), each with
+            # its age in ledger rows (percept births inflate it) and the grower's sleep count
+            # beside it; and why taught growth is closed, if it is. Empty without a grower/ledger.
+            "taught_growth": self._taught_growth_state(),
             # rank 2b: the prototype learners' persistence, TOP-LEVEL so it is visible on a host
             # with no torch tier too -- None = restored clean or nothing to restore; a string
             # names the refused, failed or dropped record; faults = percepts a learner could not
@@ -5405,7 +5451,10 @@ class Brain:
                 return False
             from snn_data_lake.substrate.home import save_growth
 
-            save_growth(self.neuro.growth_state_bytes())
+            blob = self.neuro.growth_state_bytes()
+            if blob is None:  # a closed grower (growth_refused) writes no record (one-grower T5 F1)
+                return False
+            save_growth(blob)
             return True
         except Exception:
             return False
@@ -5877,6 +5926,10 @@ class Brain:
             )
             actor = actors[pid].expanded(value, born)
             actors[pid] = actor
+        elif op == "retire":  # one-grower T6c piece B: the unit stays out after every restart
+            _need(pid in actors, "retire before actual posed owner binding")
+            actor = actors[pid].retired(value, born)
+            actors[pid] = actor
         else:
             _need(pid in actors, "effect before actual posed owner binding")
             actor = actors[pid]
@@ -5945,6 +5998,19 @@ class Brain:
                 staged_actor = PosedActor(value["factory"], born)
             elif op == "admit":
                 staged_actor = self._g9_actors[pid].expanded(value, born)
+            elif op == "retire":
+                # one-grower T6c piece B: journaled by the SAME common writer below, then staged.
+                # Refused when any OTHER actor holds the unit (no actor reads another's unit today;
+                # this fails closed on the day unit ids are shared across problems).
+                _need(
+                    not any(
+                        value["unit_id"] in {u.unit_id for u in other.units}
+                        for key, other in self._g9_actors.items()
+                        if key != pid
+                    ),
+                    "retire of a unit another posed actor holds",
+                )
+                staged_actor = self._g9_actors[pid].retired(value, born)
             admitted = False
             try:
                 eid = self._append_learner_event(
