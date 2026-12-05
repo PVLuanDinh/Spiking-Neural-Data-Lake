@@ -48,6 +48,17 @@ not the battery.
   path applying a mask at all. Both are P4 wiring in brain.py, change the live brain's saved learner file
   (the boot loader refuses any key set but its exact five), and wait on the deciding read.
 
+- OWED, closed masks (rule signed by reviewers C and D for the grown-cascade build, draft PR 45, relayed
+  2026-12-05): "A measurement mask on a copy may silence a unit only together with all of its active
+  descendants (readers, their readers, and so on). Its result is attributed to that subtree, and the
+  subtree size is reported with it. A search proposes only such closed masks. A saved mask must be a
+  closed set and is applied leaf first inside one transaction. A subtree result never licenses a durable
+  silencing of the root alone, and no claim credits the root alone." G6's sites: the search's mask
+  application (`joint_mask_search`'s arms through `g6_mask_binding.apply_mask`) and `save_winner`. No
+  linked unit can be admitted today, so a closed mask equals a plain mask and no current result changes.
+  NOT built: to be built when PR 45's rule reaches this branch's base, as one commit that carries a red
+  for each site and flips G6's row in PR 45's SILENCING_SITES table to "enforces".
+
 ## After the stacks are composed (coordinator's merge map, ENGINE-BATTERY-OWED.md section 2i)
 
 PR 24 touches none of the heavy-overlap files (brain.py, neurogenesis_engine, interaction_learning, binlog,
