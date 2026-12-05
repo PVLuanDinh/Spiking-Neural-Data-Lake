@@ -662,13 +662,15 @@ def screen_candidate(seed, problem):
     throwaway home, the bare canonical learner, ONE direct call of the certificate with the arguments
     CanonicalGrowthAdapter passes at zero units (its taught items: the single epoch of
     teach_epochs(seed, 1) read by Reader(history=False); units=()). Never through the adapter, which
-    accepts only ii.xor/ii.twin. No teaching, growth, admission or accuracy read. Returns the kind,
-    whether a lift witness exists and its path."""
+    accepts only ii.xor/ii.twin. No teaching, growth, admission or accuracy read. The adapter's item
+    checks run first; a failure or any exception is an INELIGIBLE row with its reason. Returns the
+    kind, whether a lift witness exists and its path."""
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.growth import capacity_certificate
     from snn_data_lake.readout.taught_problems import Reader
     from snn_data_lake.substrate import home
 
+    row = {"seed": seed, "problem": problem.id, "lift_witness": False, "witness_path": None}
     with home.throwaway_home():
         owner = make_brain(seed=seed, persist=True)
         try:
@@ -677,32 +679,72 @@ def screen_candidate(seed, problem):
             reader = Reader(learner, history=False)
             texts = tuple(reader.text(episode) for episode in epoch)
             labels = tuple(episode[-1].label for episode in epoch)
+            # the adapter constructor's item checks, first (reviewer D)
+            if (
+                not texts
+                or len(texts) != len(labels)
+                or len(texts) != problem.n_teach_codes(seed)
+                or len(set(texts)) != len(texts)
+                or any(label not in learner.responses for label in labels)
+            ):
+                return {**row, "kind": "INELIGIBLE", "reason": "the adapter's item checks fail"}
             d = capacity_certificate.diagnose(learner, texts, labels, history_texts=None, units=())
             witness = getattr(d, "witness", None)
             return {
-                "seed": seed,
-                "problem": problem.id,
+                **row,
                 "kind": d.kind,
                 "lift_witness": witness is not None,
                 "witness_path": None if witness is None else witness.path,
             }
+        except Exception as error:  # an ineligible row with its reason, never a missing row
+            return {**row, "kind": "INELIGIBLE", "reason": repr(error)}
         finally:
             owner.close()
             del owner
             gc.collect()
 
 
+#: A3 r2 item 2: the screen runs on exactly the eight pilot seeds
+SCREEN_SEEDS = tuple(range(9960, 9968))
+#: A3 r2 item 3: these may be A only after a C16-form port control passes on fixture seeds
+PORT_CONTROL_OWED = frozenset({"ac1d", "aii"})
+#: A3 r2 item 4: B follows A (aii's B is its own amendment)
+B_OF = {"c1d": "ac1d", "ac1d": "c1d", "i.S0C1": "i.S0C0"}
+
+
 def screen_pick(rows_by_candidate):
     """Amendment A3 r2 item 3: the first candidate, in SCREEN_ORDER, that reads CAPACITY or
-    STATE+CAPACITY with a lift witness on EVERY screened seed (STATE alone does not count; DATA on any
-    seed excludes it). Returns its id, or None (no eligible candidate)."""
+    STATE+CAPACITY with a lift witness on each of the eight SCREEN_SEEDS (STATE alone does not
+    count; DATA on any seed excludes it). REFUSED: a candidate screened on any other seed set.
+    Returns (id, port_control_owed) or (None, False) when no candidate is eligible; a pick with
+    port_control_owed True may not become A until its C16-form port control passes."""
     for pid in SCREEN_ORDER:
         rows = rows_by_candidate.get(pid)
-        if rows and all(
-            r["kind"] in ("CAPACITY", "STATE+CAPACITY") and r["lift_witness"] for r in rows
-        ):
-            return pid
-    return None
+        if rows is None:
+            continue
+        if sorted(r["seed"] for r in rows) != list(SCREEN_SEEDS):
+            raise ValueError(f"REFUSED: {pid} was not screened on exactly {SCREEN_SEEDS}")
+        if all(r["kind"] in ("CAPACITY", "STATE+CAPACITY") and r["lift_witness"] for r in rows):
+            return pid, pid in PORT_CONTROL_OWED
+    return None, False
+
+
+def screen_report(rows_by_candidate):
+    """Report only (C, A3 r2): every candidate's kinds per seed, plus the reading note that a
+    delayed-cue candidate reading DATA on all eight seeds is "not readable without history through
+    this reader" (the screen reads with history=False, as the adapter does), not a contradiction in
+    the problem. Has no effect on screen_pick."""
+    out = {}
+    for pid, rows in rows_by_candidate.items():
+        kinds = [
+            "DATA (history absent)" if r["kind"] == "DATA" else r["kind"]
+            for r in sorted(rows, key=lambda r: r["seed"])
+        ]
+        note = None
+        if pid.startswith("i.") and kinds and all(k == "DATA (history absent)" for k in kinds):
+            note = "not readable without history through this reader"
+        out[pid] = {"kinds": kinds, "note": note}
+    return out
 
 
 def main():

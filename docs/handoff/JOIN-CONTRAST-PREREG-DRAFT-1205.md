@@ -386,3 +386,35 @@ admits a unit (docs/handoff/join-contrast-pilot/).
 
 Losing positions, recorded: a two-seed screen; defer now with no path to attempt 4; an adapter change for the pilot
 alone; S0C1 excluded; ii.xor kept as a candidate; STATE alone counting.
+
+### A3 r2 folds (reviewer C confirmed the text at b17993b, relayed 11:01Z; written before the screen runs)
+
+- **Exactly eight seeds.** `screen_pick` refuses a candidate unless it was screened on exactly 9960-9967 (three rows
+  can no longer qualify).
+- **Port control marked.** `screen_pick` returns (id, port_control_owed). A pick of ac1d or aii carries True, and the
+  screen stops there: it is not A until its C16-form port control passes on fixture seeds.
+- **Report only, no effect on the pick.** All four candidates are screened on all eight seeds, and so is the B of
+  the chosen A (`B_OF`: c1d -> ac1d, ac1d -> c1d, S0C1 -> S0C0). Their kinds are recorded (`screen_report`). The
+  screen reads items with history=False as the adapter does. So if S0C1 (a delayed-cue problem) reads DATA on all
+  eight seeds, it is recorded as "not readable without history through this reader", not as a contradiction in the
+  problem. It is still excluded from the pick by item 3.
+- **C's answers, recorded.** c1d with ac1d as B needs no C16 control, because B does not grow and the band rule is its
+  test. S0C1 -> S0C0 is acceptable as a rule. **Risk stated now:** S0C0 (label = p) is probably separable on the
+  frozen code and may sit at the ceiling or the floor at every budget. In that case B moves by debate and is never
+  loosened.
+
+### A3 r2 code folds (reviewer D confirmed the text, relayed 11:02Z; written before the screen runs)
+
+- **Exactly eight seeds** (D 1, same as C's fix): in `screen_pick` and its red.
+- **Item checks and failures** (D 2): `screen_candidate` applies the adapter constructor's item checks first: a
+  complete item set (n_teach_codes), distinct texts, and every label a known response. A failure or any exception is
+  an INELIGIBLE row with its reason, never a missing row, and is never picked.
+- **What the no-history call can read** (D): with history_texts=None the certificate returns DATA for any
+  contradiction, labelled "history absent", and can never return STATE or STATE+CAPACITY. That half of item 3 is
+  unreachable in this screen. A delayed-cue problem whose no-history texts repeat with different labels reads DATA
+  and is excluded. That is correct in effect only if the adapter also diagnoses without history, which is part of
+  the unverified equivalence the G3 thread is checking with its adapter commit. The record prints "DATA (history
+  absent)" as its own label, so an excluded candidate is never later read as a contradiction in the data.
+- **Report only**: every candidate's kinds (ac1d's included) and the chosen B's kinds sit beside the result.
+- Board: SEEDS.md line 54 = 9960-9967, EXPOSED, next use this screen and one attempt 4 (board sha256 933ee5b5...,
+  68 lines).
