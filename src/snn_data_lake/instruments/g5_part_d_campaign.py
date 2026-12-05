@@ -52,6 +52,9 @@ FIXTURE_COHORT = tuple(range(261003, 261011))  # fixture seeds (DRAFT AMD-1)
 FIXTURE_RESERVE = tuple(range(261011, 261019))  # fixture seeds, the fixture reserve
 D1_CONFIRMATORY = tuple(range(11410, 11418))  # D.5; HELD
 D1_RESERVE = tuple(range(11418, 11426))  # D.5; HELD
+#: DRAFT AMD-4 (2026-12-05): the fresh D1 dev block and its reserve A1 says is owed; PROPOSED, not claimed
+D1_DEV = tuple(range(11510, 11518))
+D1_DEV_RESERVE = tuple(range(11518, 11526))
 #: A1's ledger: spent or exposed blocks are never a cohort or a reserve again
 SPENT = (
     *range(11400, 11408),  # D1 dev, exposed (notes (b)/(d))
@@ -79,7 +82,7 @@ BOUND_SOURCES = (
     "engine/brain.py::make_reservoir",
 )
 #: the behavioural pin (reviewer fold 2026-12-05): the factory pool's draws for every registered seed
-REGISTERED_POOL_SEEDS = (*D1_CONFIRMATORY, *D1_RESERVE)
+REGISTERED_POOL_SEEDS = (*D1_CONFIRMATORY, *D1_RESERVE, *D1_DEV, *D1_DEV_RESERVE)
 SOURCE_FILES = (*BOUND_SOURCES, "instruments/g5_part_d_campaign.py")
 #: A2's committed UTF-8/LF witnesses at fbb1f38e (the amendment's source audit, not installed bytes)
 WITNESS_FBB1F38E = {

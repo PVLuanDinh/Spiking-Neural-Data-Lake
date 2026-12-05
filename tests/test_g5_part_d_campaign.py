@@ -160,7 +160,7 @@ def test_the_seed_constants_are_bound_by_value():
 
 def test_the_behavioural_pin_covers_every_registered_seed_and_detects_a_changed_pool():
     pin = cp.pool_pin()
-    assert sorted(int(s) for s in pin) == list(cp.REGISTERED_POOL_SEEDS)
+    assert sorted(int(s) for s in pin) == sorted(cp.REGISTERED_POOL_SEEDS)
     assert len(set(pin.values())) == len(pin)  # every seed draws a different pool
     assert cp.pool_pin_ok({"pool_pin": pin})
     first = str(cp.REGISTERED_POOL_SEEDS[0])

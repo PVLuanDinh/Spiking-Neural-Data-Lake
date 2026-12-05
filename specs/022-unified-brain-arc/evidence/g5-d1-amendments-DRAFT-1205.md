@@ -219,3 +219,41 @@ changing a bar should send them to the owner.
    `make_reservoir(seed)`, and PD_POOL_CONFIG == carried_state_campaign.TUNED ({k 8, w 0.25, lambda 0.9,
    g 4, T_in 1}, the config the frozen D.1 and note (e) name).
 4. AMD-2 confirmed as a reviewer-level reading: it can only refuse, never credit.
+
+## AMD-4 (DRAFT 2026-12-05) -- the fresh D1 dev block A1 says is owed
+
+**Basis in the frozen text.** The 2026-10-15 amendment, A1: "D1 dev 11400-11407 is EXPOSED ... No fresh D1 dev
+block is allocated here. A prospective registry-backed dev disposition is owed before dev execution; exposed
+seeds cannot silently become fresh again." A4: "A1's dev disposition ... precede any D1 block" and "D1 cost
+remains UNMEASURED; measure the complete configured dev campaign including certification/persistence/stamps".
+Section 4 holds "Part C / D amendments 11400-11479" for assignment by their own amendments. Inside that range no
+8 consecutive seeds are free: 11400-11407 is exposed, 11410-11425 is D1, 11430-11455 is D2, 11456-11463 and
+11472-11479 are spent, and 11464-11471 is PD-P2. Only 11408-11409 and 11426-11429 remain.
+
+**Proposed block (inside G5's 11000-11999; none of it in any set of section 4, the D amendments or Part E's E.6).**
+
+| set | seeds | use |
+|---|---|---|
+| D1 dev | 11510-11517 | the D.5 dev uses (reach and vacuity, feature and window sanity) on the AMD-1 factory pool, plus A4's measured cost of the complete configured campaign (certification, persistence, stamps). EXPOSED after use, never confirmatory |
+| D1 dev reserve | 11518-11525 | whole-seed replacement on an instrument failure only (section 4's rule, the campaign's ordered ledger) |
+
+- **Grep, 2026-12-05,** over src/, tests/, specs/, tools/ and docs/ (git grep, tracked files), digit-bounded:
+  - positive control `\b4242\b`: 30 files;
+  - `\b1151[0-7]\b`: only `tools/g4_t3_campaign.json:9639` (a float, 11511.43...) and `tools/t078_attention_schema.json`
+    (decimals 0.11511 / 0.11516 / 0.11517). None is a seed;
+  - `\b1152[0-9]\b`: only the same two JSON files (11526.98... and decimals 0.11522 / 0.11528). None is a seed;
+  - the adjacent sets 11500-11507 (spent, clean PD-P1) and 11600-11699 (Part E) do not overlap.
+- **Range check (AMD-1).** All 16 seeds lie inside the brain factory's [0, 999,999]. Their factory-pool draws differ
+  pairwise, and they are added to the campaign's behavioural pin (`REGISTERED_POOL_SEEDS`; crc32 on this tree:
+  11510 3214576453, 11511 1987528265, 11512 4124453716, 11513 336834002, 11514 144655639, 11515 4132109368,
+  11516 112669534, 11517 3461884860, 11518 2025497830, 11519 3970964285, 11520 795206401, 11521 1445602659,
+  11522 4224535204, 11523 3788171530, 11524 3433813433, 11525 593473404).
+- **Admission.** A dev run goes through the same admission as any registered block: the lead's written go, a
+  source binding that matches the working bytes, and the behavioural pin. A dev read decides no hypothesis: its
+  verdict is printed and recorded as a dev diagnostic, never as PD-R0..R3.
+- **Owed and not doable from the cloud.** The canonical board SEEDS.md and the external registry are not in the repo
+  (A1: "canonical board SEEDS.md ... not audited"). Someone with the board must grep it for 11510-11525 and claim
+  the block there before any dev run. If the board shows any of these seeds as used, this amendment is void and a
+  new block is drafted.
+- **What it does not change.** D1 confirmatory 11410-11417 and reserve 11418-11425 stay held. 11400-11407 stays
+  exposed and on the spent ledger. No seed is run by this amendment.
