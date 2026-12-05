@@ -434,6 +434,84 @@ def sweep_reading(rows):
     return {"precondition": pre, "floor": floor, "rising": rising}
 
 
+# ---- Selection measurement (selective-readout note, step 2; rule in docs/handoff/g4-selective-readout-DRAFT-1205.md)
+SEL_D = (26, 52, 104)
+SEL_SEEDS = {
+    26: tuple(range(10446, 10454)),
+    52: tuple(range(10454, 10462)),
+    104: tuple(range(10462, 10470)),
+}
+SEL_M = 9  # G3's batch: the loop admits 9 per batch
+SEL_CELLS = ("P0", "R", "RS", "L", "LS")
+
+
+def loop_candidates(arm, d):
+    """d candidates the loop itself produces: G3's targeted_source with k = 1 (each trace-trained against the
+    learner's CURRENT residual, nothing selected), drawn on the bare learner before any planted unit is
+    installed; renumbered to ids 2..d+1 beside the witnesses."""
+    from dataclasses import replace
+
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    units, _ = gc.targeted_source(arm, k=1)(d)
+    return tuple(replace(u, unit_id=2 + i) for i, u in enumerate(units))
+
+
+def select_top(arm, units, m=SEL_M):
+    """The loop's own selection rule applied to a candidate set: each unit's Eq. 6 contribution on the
+    validation presentations against the learner's current residual (targeted_source's score); the m best
+    kept, ties to the lowest unit_id."""
+    from snn_data_lake.growth.candidate_lifecycle import contribution
+    from snn_data_lake.growth.grown_code import segment_psp
+
+    val = arm.validation_rows()
+    residual = [[y - p for y, p in zip(row[1], row[2], strict=True)] for row in val]
+    tau = arm.learner.tau
+    scored = sorted(
+        units,
+        key=lambda u: (
+            -contribution([segment_psp((u,), r[0], tau, arm.t_post_g)[0] for r in val], residual),
+            u.unit_id,
+        ),
+    )
+    return tuple(scored[:m]), [u.unit_id for u in scored]
+
+
+def selection_cell(seed, d, cell, *, epochs=SWEEP_EPOCHS):
+    """One cell of the selection measurement on PROBLEM, the canonical incumbent with the stack off:
+    P0 witnesses alone; R witnesses + d random expressible decoys; RS = R's set after select_top; L witnesses
+    + d loop-produced candidates; LS = L's set after select_top. One attempt of `epochs`."""
+    from snn_data_lake.instruments import growth_campaign as gc
+    from snn_data_lake.readout import taught_problems as tp
+
+    block = SEL_LOOP_SEEDS if cell[0] == "L" else SEL_SEEDS
+    if cell == "P0":
+        block = SEL_LOOP_SEEDS if seed in SEL_LOOP_SEEDS.get(d, ()) else SEL_SEEDS
+    if cell not in SEL_CELLS or seed not in block.get(d, ()):
+        raise SeedRefused(f"selection cell ({seed}, {d}, {cell!r}) is not board-claimed")
+    learner = tp.canonical_incumbent(seed)
+    learner.stack = None
+    arm = gc.ArmLearner(learner, tp.PROBLEMS[PROBLEM], seed, allowed_block=G4_BLOCK)
+    row = {"problem": PROBLEM, "seed": seed, "d": d, "cell": cell}
+    try:
+        if cell[0] == "L":
+            units = gc.c16_units(arm, "WITNESS", PROBLEM) + loop_candidates(arm, d)
+        else:
+            units = pc_r_units(arm, "WITNESS+D", 0 if cell == "P0" else d)
+    except gc.C16Refused as refused:
+        return {**row, "state": "REFUSED", "why": str(refused)}
+    if cell.endswith("S"):
+        units, order = select_top(arm, units)
+        row["witness_ranks"] = [order.index(0), order.index(1)]
+    arm._install(units)
+    solved = arm.attempt(epochs)
+    return {
+        **row,
+        "state": "SOLVED" if solved else "UNSOLVED",
+        "epochs": arm.attempts[-1]["epochs"],
+    }
+
+
 def check_ii(rows):
     """Pre-check (ii), r8: decoys-only (MASKED+D) must solve on 0 of the 8 dev seeds; any solve -> the design
     switches to certified-incapable filler before PC-R. Returns "CLEAR", "SWITCH" or "INCOMPLETE"."""

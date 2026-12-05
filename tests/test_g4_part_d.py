@@ -272,3 +272,12 @@ def test_sweep_seeds_are_disjoint_and_refused_off_their_d():
     assert len(seeds) == len(set(seeds)) == 32
     with pytest.raises(d.SeedRefused):
         d.sweep_cell(d.SWEEP_SEEDS[8][0], 0)
+
+
+def test_selection_cells_are_refused_off_their_claimed_block():
+    with pytest.raises(d.SeedRefused):
+        d.selection_cell(d.SEL_SEEDS[26][0], 26, "L")  # loop cells live in their own block
+    with pytest.raises(d.SeedRefused):
+        d.selection_cell(d.SEL_LOOP_SEEDS[26][0], 26, "RS")
+    seeds = [s for b in (d.SEL_SEEDS, d.SEL_LOOP_SEEDS) for v in b.values() for s in v]
+    assert len(seeds) == len(set(seeds)) == 48
