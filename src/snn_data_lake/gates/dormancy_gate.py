@@ -182,6 +182,13 @@ EXEMPT = {
         "refit and evaluates last. A governed measurement instrument, not a mechanism, never reached from a live root. "
         "Consumers: tests/test_ci1_driver.py, run_selfchecks and the CI1 campaign (T130). Retire with CI1's terminal record.",
     ),
+    "ci1_preseed": (
+        "permanent",
+        "CI1's pre-seed case harness (CALIBRATION-EXPECTED s1-s2): maps each pre-seed case and red tag to its planted test "
+        "and prints anchored OK/FAIL/OWED lines plus one summary. A governed measurement instrument, not a mechanism, never "
+        "reached from a live root. Consumers: tests/test_ci1_preseed.py, run_selfchecks and the CI1 calibration script. "
+        "Retire with CI1's terminal record.",
+    ),
     "ci1_store_audit": (
         "permanent",
         "CI1's closed store-audit census (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.8): enumerates sequence-holding "
