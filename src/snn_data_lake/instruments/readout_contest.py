@@ -1,0 +1,894 @@
+"""Runner for the T131 readout-encoding dev contest.
+
+Frozen text: docs/handoff/readout-encoding/CONTEST-TEXT-DRAFT-1205.md at 91bf5b8b. The text names this
+runner at docs/handoff/readout-encoding/contest_runs.py; it lives here so the P4c ratchet governs it
+(a path change only). Errata E1 (path) and E2 (T7 (b) read on the drive):
+docs/handoff/readout-encoding/CONTEST-ERRATA-1205.md.
+
+  python -m snn_data_lake.instruments.readout_contest                  # bare: self-check on synthetic masks
+  python -m snn_data_lake.instruments.readout_contest smoke            # exposed seed 7300, short schedule; exit status only
+  python -m snn_data_lake.instruments.readout_contest run OUTDIR SEED  # one contest seed -> OUTDIR/seed_<SEED>.json, no number
+  python -m snn_data_lake.instruments.readout_contest read OUTDIR      # refuses unless all ten seed files exist; one reading
+
+T4 re-cut (docs/handoff/readout-encoding/T4-RECUT-TEXT-DRAFT-1205.md), seeds 48689-48712:
+
+  python -m snn_data_lake.instruments.readout_contest t4smoke         # seed 7300; exit status only
+  python -m snn_data_lake.instruments.readout_contest t4 OUTDIR SEED  # -> OUTDIR/t4_seed_<SEED>.json
+  python -m snn_data_lake.instruments.readout_contest t4read OUTDIR   # all 24 files, one reading
+
+Fixture seeds only (48282-48291, 48689-48712). Never opens a lake, never builds a Brain. `pools`, `texts` and
+`feats` are PR 33's fixture (docs/handoff/phase-b/widening/widening_runs.py at cd4a1ec5), copied
+unchanged."""
+
+import collections
+import hashlib
+import json
+import math
+import os
+import random
+import statistics
+import sys
+import tempfile
+
+SEEDS = tuple(range(48282, 48292))
+SMOKE_SEED = 7300
+WIDTHS = {256: 1, 1024: 4, 2048: 8}
+VOCAB = [f"w{i}" for i in range(60)]
+CANDS = {
+    "E.S1": {"scale": "raw", "bias": False},
+    "E.S2": {"scale": "step_over_active", "bias": False},
+    "Eb.S1": {"scale": "raw", "bias": True},
+    "Eb.S2": {"scale": "step_over_active", "bias": True},
+}
+EPOCHS, CAP, EVERY = 30, 60, 50
+#: Zero-spike presentations an event-code reader refused, per "arm@lines:read|teach". Report-only.
+REFUSED = collections.Counter()
+
+GRADIENT_CLAIM = {
+    "widen_r": (
+        "NOT_A_RULE",
+        "T2's red: appends k zero-weight lines to the incumbent reader and moves its read time; it "
+        "reads no error or reward and moves no existing weight",
+    ),
+}
+
+
+# ---- PR 33's fixture, unchanged ---------------------------------------------------------------
+def texts(seed, n):
+    rng, out = random.Random(seed), []
+    while len(out) < n:
+        t = " ".join(rng.choice(VOCAB) for _ in range(rng.randint(3, 6)))
+        if t not in out:
+            out.append(t)
+    return out
+
+
+def pools(seed, m):
+    from snn_data_lake.engine.brain import reservoir_recording_seed
+    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+    from snn_data_lake.reservoir.recurrent_pool import make_pool
+
+    rs = reservoir_recording_seed(seed)
+    return [
+        make_pool("lsm", PD_POOL_CONFIG, rs + 1_000_000 * j, "carried", window=0) for j in range(m)
+    ]
+
+
+def feats(ps, text):
+    import numpy as np
+
+    from snn_data_lake.instruments.g5_readout_cells import pool_features
+
+    out = []
+    for p in ps:
+        p.reset_carriers()
+        out.extend(float(v) for v in np.asarray(pool_features(p, text)))
+    return out
+
+
+# ---- learners ---------------------------------------------------------------------------------
+def make(arm, labels, n, seed, cls=None):
+    from snn_data_lake.readout.event_code import EventCodeLearner
+    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+    if arm == "R":
+        return (cls or SpikingInteractionLearner)(list(labels), n, seed=seed)
+    lr = (cls or EventCodeLearner)(list(labels), n, seed=seed, **CANDS[arm])
+    lr.tag = f"{arm}@{n}"
+    return lr
+
+
+def flipped_class():
+    from snn_data_lake.readout.event_code import EventCodeLearner
+
+    class Flipped(EventCodeLearner):  # T7 (b)'s planted red: the deposit's sign flipped
+        def _deposit(self, li, code, d):
+            return super()._deposit(li, code, -d)
+
+    return Flipped
+
+
+def counting_class():
+    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+    class Counting(
+        SpikingInteractionLearner
+    ):  # T6's red: R's weight multiplications per neuron read
+        mults = 0
+
+        def _psp(self, dt):
+            self.mults += 1
+            return super()._psp(dt)
+
+    return Counting
+
+
+def drives(lr, x):
+    code = lr.encode(x)
+    if hasattr(lr, "drives"):
+        return lr.drives(code)
+    return [lr._drive(nr, code) for nr in lr.neurons]
+
+
+def answer(lr, x):
+    """The answer, or None when an event-code reader refuses a zero-spike percept (wrong)."""
+    from snn_data_lake.readout.event_code import ZeroSpikePercept
+
+    try:
+        return lr.respond(x)
+    except ZeroSpikePercept:
+        REFUSED[lr.tag + ":read"] += 1
+        return None
+
+
+def teach_one(lr, x, y):
+    """One teaching presentation (a refused zero-spike one is skipped) -> the pre-deposit answer."""
+    from snn_data_lake.readout.event_code import ZeroSpikePercept
+
+    try:
+        return lr.interact(x, y, _record=False)
+    except ZeroSpikePercept:
+        REFUSED[lr.tag + ":teach"] += 1
+        return None
+
+
+def teach(lr, X, Y, epochs):
+    for _ in range(epochs):
+        order = list(range(len(X)))
+        lr.rng.shuffle(order)
+        for i in order:
+            teach_one(lr, X[i], Y[i])
+
+
+def acc(lr, X, Y):
+    return sum(answer(lr, x) == y for x, y in zip(X, Y, strict=True)) / len(X)
+
+
+def clone(lr, arm, labels, seed, perm=None):
+    """A fresh learner of the same arm with lr's weights, lines relabelled by perm when given."""
+    twin = make(arm, labels, lr.n_in, seed)
+    order = perm if perm is not None else range(lr.n_in)
+    for a, b in zip(twin.neurons, lr.neurons, strict=True):
+        a.w = [b.w[j] for j in order]
+    if arm != "R":
+        twin.bias_w = list(lr.bias_w)
+    return twin
+
+
+def widen_r(lr, k):
+    """T2's red: the incumbent widened by k zero lines with t_post following n."""
+    for nr in lr.neurons:
+        nr.w += [0.0] * k
+        nr.e += [0.0] * k
+        nr.t_pre += [None] * k
+        nr.n += k
+    lr.n_in += k
+    lr.t_post = float(lr.n_in)
+
+
+# ---- T0, T1, T2, T5, T6, T8 on PR 33's diagnostic task ----------------------------------------
+def lines95(lr, x):
+    code = lr.encode(x)
+    d = drives(lr, x)
+    win = lr.neurons[max(range(len(d)), key=lambda i: d[i])]
+    if hasattr(lr, "kernel"):
+        c = [abs(win.w[i] * lr.kernel) for i, t in enumerate(code) if t is not None]
+    else:
+        c = [abs(win.w[i] * lr._psp(lr.t_post - t)) for i, t in enumerate(code)]
+    tot, run = sum(c), 0.0
+    for n, v in enumerate(sorted(c, reverse=True), 1):
+        run += v
+        if run >= 0.95 * tot:
+            return n
+    return len(c)
+
+
+def diag_tests(seed, X, epochs):
+    """X: 200 items at one width. -> per-arm results of T1, T2, T5, T6, T8 (and T0 at 256)."""
+    from snn_data_lake.readout.event_code import ZeroSpikePercept
+    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+    n, labels = len(X[0]), ["A", "B", "C"]
+    rng = random.Random(seed + 1)
+    Y = [rng.choice(labels) for _ in X]
+    perm = list(range(n))
+    random.Random(seed + 5).shuffle(perm)
+    r4 = random.Random(seed + 4)
+    fills = {k: [float(r4.random() < 0.5) for _ in range(k)] for k in (1, 4, 32, 256)}
+    probe = X[:20]
+    out = {"F_median": statistics.median(sum(v != 0.0 for v in x) for x in X)}
+    for arm in ("R", *CANDS):
+        lr = make(arm, labels, n, seed)
+        before = [drives(lr, x) for x in X] if arm == "R" and n == 256 else None
+        teach(lr, X, Y, epochs)
+        res = {"lines95": statistics.median(lines95(lr, x) for x in X)}
+        base = [drives(lr, x) for x in probe]
+        twin = clone(lr, arm, labels, seed, perm)
+        res["t1_same"] = [drives(twin, [x[j] for j in perm]) for x in probe] == base
+        t2 = []
+        for k, rnd in fills.items():
+            wide = clone(lr, arm, labels, seed)
+            if arm == "R":
+                widen_r(wide, k)
+            else:
+                wide.widen(k)
+            for fill in ([0.0] * k, [1.0] * k, rnd):
+                t2.append([drives(wide, x + fill) for x in probe] == base)
+        res["t2_same"] = all(t2)
+        if arm == "R":
+            cnt = make("R", labels, n, seed, cls=counting_class())
+            for a, b in zip(cnt.neurons, lr.neurons, strict=True):
+                a.w = list(b.w)
+            cnt.respond(probe[0])
+            res["t6_mults_per_neuron"] = cnt.mults / len(cnt.neurons)
+            res["t8_answers"] = lr.respond([0.0] * n) in labels
+            if n == 256:
+                a = SpikingInteractionLearner(labels, n, seed=seed, tau=n / 32)
+                bad = SpikingInteractionLearner(labels, n, seed=seed, tau=8.5)
+                same0 = [drives(a, x) for x in X] == before
+                red0 = [drives(bad, x) for x in X] != before
+                teach(a, X, Y, epochs)
+                after = [drives(lr, x) for x in X]
+                out["T0"] = {
+                    "same": same0 and [drives(a, x) for x in X] == after,
+                    "red_fires": red0,
+                }
+        else:
+            ok = True
+            for x in probe:
+                lr.respond(x)
+                f = sum(v != 0.0 for v in x)
+                ok = ok and lr.last_read_mults == f + (1 if lr.bias else 0)
+            res["t6_ok"] = ok
+            zero, w = [0.0] * n, [list(nr.w) for nr in lr.neurons]
+            if lr.bias:
+                want = labels[max(range(len(labels)), key=lambda i: lr.bias_w[i])]
+                good = lr.respond(zero) == want
+                b0 = list(lr.bias_w)
+                lr.interact(zero, labels[0], _record=False)
+                good = good and [list(nr.w) for nr in lr.neurons] == w and lr.bias_w != b0
+            else:
+                good = True
+                for call in (lr.respond, lambda x, lr=lr: lr.interact(x, labels[0])):
+                    try:
+                        call(zero)
+                        good = False
+                    except ZeroSpikePercept:
+                        pass
+                good = good and [list(nr.w) for nr in lr.neurons] == w and not lr._replay
+            res["t8_ok"] = good
+        out[arm] = res
+    return out
+
+
+# ---- planted data (T3, T7, report cell 1) -----------------------------------------------------
+def planted(seed, X, hi, lo, shuffled=False):
+    """X: 400 pool items at one width. The planted n/8 lines go in FRONT (lowest indices)."""
+    n = len(X[0])
+    k = n // 8
+    rl, rj = random.Random(seed), random.Random(seed + 2)
+    Y = [rl.choice("AB") for _ in X]
+    J = [[float(rj.random() < (hi if "AB"[j % 2] == y else lo)) for j in range(k)] for y in Y]
+    if shuffled:
+        random.Random(seed + 3).shuffle(J)
+    full = [j + x for j, x in zip(J, X, strict=True)]
+    return (full[:200], Y[:200], full[200:], Y[200:]), k
+
+
+def ridge_acc(data):
+    import numpy as np
+
+    xtr, ytr, xte, yte = data
+    a = np.asarray(xtr, dtype=np.float64)
+    y = np.asarray([1.0 if v == "A" else -1.0 for v in ytr])
+    mu, ym = a.mean(axis=0), y.mean()
+    ac = a - mu
+    w = ac.T @ np.linalg.solve(ac @ ac.T + 1.0 * np.eye(len(a)), y - ym)  # ridge 1.0, dual form
+    pred = (np.asarray(xte, dtype=np.float64) - mu) @ w + ym  # the intercept is not penalised
+    return float(np.mean([("A" if p > 0 else "B") == t for p, t in zip(pred, yte, strict=True)]))
+
+
+def vote_acc(data, k):
+    _, _, xte, yte = data
+    ok = 0
+    for x, y in zip(xte, yte, strict=True):
+        v = sum(x[j] if j % 2 == 0 else -x[j] for j in range(k))
+        ok += (v > 0 and y == "A") or (v < 0 and y == "B")
+    return ok / len(xte)
+
+
+def trace_run(lr, data, epochs, every, last_checks=True):
+    """Teach to the cap, reading the test items every `every` presentations."""
+    xtr, ytr, xte, yte = data
+    reads, ends, done = [], [], 0
+    held = right_before = wrong_before = fixed = 0
+    changes = []
+    for ep in range(epochs):
+        order = list(range(len(xtr)))
+        lr.rng.shuffle(order)
+        for i in order:
+            x, y = xtr[i], ytr[i]
+            last = last_checks and ep == epochs - 1
+            tgt = lr.responses.index(y)
+            d0 = drives(lr, x)[tgt] if last else None
+            pre = teach_one(lr, x, y)
+            if last and pre is not None:
+                changes.append(drives(lr, x)[tgt] - d0)
+                post = answer(lr, x)
+                if pre == y:
+                    right_before += 1
+                    held += post == y
+                else:
+                    wrong_before += 1
+                    fixed += post == y
+            done += 1
+            if done % every == 0:
+                reads.append(acc(lr, xte, yte))
+        ends.append(reads[-1] if len(xtr) % every == 0 else acc(lr, xte, yte))
+    out = {"reads": reads, "epoch_ends": ends}
+    if last_checks:
+        out.update(
+            right_before=right_before,
+            held=held,
+            wrong_before=wrong_before,
+            fixed=fixed,
+            own_change=statistics.fmean(changes) if changes else None,
+            own_change_min=min(changes, default=None),
+            own_change_max=max(changes, default=None),
+        )
+        if getattr(lr, "bias", False):
+            shares = []
+            for x in xte:
+                d = drives(lr, x)
+                win = max(range(len(d)), key=lambda i: d[i])
+                shares.append(lr.bias_w[win] * lr.kernel / d[win] if d[win] else 0.0)
+            out["bias_share"] = statistics.median(shares)
+    return out
+
+
+def planted_tests(seed, X, epochs, cap, with_t7):
+    """T3 at this width; T7 and report cell 1 when with_t7 (256 and 2,048)."""
+    n = len(X[0])
+    gate, k = planted(seed, X, 0.8, 0.2)
+    shuf, _ = planted(seed, X, 0.8, 0.2, shuffled=True)
+    out = {"ridge": ridge_acc(gate), "vote": vote_acc(gate, k), "k": k}
+    r = make("R", "AB", n + k, seed)
+    teach(r, gate[0], gate[1], epochs)
+    out["R"] = {"t3": acc(r, gate[2], gate[3])}
+    flipped = flipped_class()
+    weak = None
+    if with_t7:
+        weak, _ = planted(seed, X, 0.7, 0.3)
+        out["weak_ridge"], out["weak_vote"] = ridge_acc(weak), vote_acc(weak, k)
+    for arm in CANDS:
+        lr = make(arm, "AB", n + k, seed)
+        teach(lr, gate[0], gate[1], epochs)
+        res = {"t3": acc(lr, gate[2], gate[3])}
+        lr = make(arm, "AB", n + k, seed)
+        teach(lr, shuf[0], shuf[1], epochs)
+        res["t3_shuffled"] = acc(lr, shuf[2], shuf[3])
+        if with_t7:
+            res["t7"] = trace_run(make(arm, "AB", n + k, seed), gate, cap, EVERY)
+            red = trace_run(make(arm, "AB", n + k, seed, cls=flipped), gate, cap, EVERY)
+            keys = ("right_before", "held", "own_change", "own_change_min", "own_change_max")
+            res["t7_flip"] = {q: red[q] for q in keys}
+            res["weak"] = trace_run(make(arm, "AB", n + k, seed), weak, cap, EVERY, False)
+        out[arm] = res
+    return out
+
+
+# ---- T4 regression cells ----------------------------------------------------------------------
+def pd_p1_cell(seed, arm, epochs, shuffled):
+    from snn_data_lake.instruments import g5_readout_cells as rc
+
+    rng = random.Random(seed)
+    pool = rc.pd_pool(seed, "reset")
+    n = len(rc.PD_CLASS_TEXTS)
+
+    def draw(c):
+        return f"{rc.PD_CLASS_TEXTS[c]} {rng.choice(rc.PD_FILLERS)}"
+
+    labels = [f"c{i}" for i in range(n)]
+    train = [(draw(c), c) for c in range(n) for _ in range(rc.PD_PER_CLASS)]
+    held = [(draw(c), c) for c in range(n) for _ in range(rc.PD_HELD)]
+    fx = {t: rc.pool_features(pool, t).tolist() for t, _ in train + held}
+    cls = [c for _, c in train]
+    if shuffled:
+        random.Random(seed + 6).shuffle(cls)
+    train = [(t, c) for (t, _), c in zip(train, cls, strict=True)]
+    lr = make(arm, labels, len(next(iter(fx.values()))), seed)
+    for _ in range(epochs):
+        rng.shuffle(train)
+        for t, c in train:
+            teach_one(lr, fx[t], labels[c])
+    return sum(answer(lr, fx[t]) == labels[c] for t, c in held) / len(held) >= 0.90
+
+
+def part_d_cell(seed, arm, problem_id, epochs, shuffled):
+    from snn_data_lake.instruments import g5_part_d_cells as pd
+    from snn_data_lake.readout import taught_problems as tp
+
+    problem = tp.PROBLEMS[problem_id]
+    teach_eps = pd._teach_stream(problem, seed, epochs)
+    held = list(problem.episodes(seed, "future"))
+    t_path, h_path = pd._path(seed, pd.PD_MODES["RSTDP_D"], problem, teach_eps, held)
+    labels = sorted({ep[-1].label for ep in teach_eps})
+    taught = [turns[-1].label for turns in t_path]
+    if shuffled:
+        random.Random(seed + 6).shuffle(taught)
+    lr = make(arm, labels, len(t_path[0][-1].x), seed)
+    for turns, label in zip(t_path, taught, strict=True):
+        teach_one(lr, turns[-1].x, label)
+    reads = [(answer(lr, turns[-1].x), turns[-1].label) for turns in h_path]
+    return bool(tp.solved(problem, seed, "future", reads))
+
+
+def t4_cells(seed, epochs, pd_epochs):
+    cells = {
+        "pd_p1": lambda arm, sh: pd_p1_cell(seed, arm, epochs, sh),
+        "c1d": lambda arm, sh: part_d_cell(seed, arm, "c1d", pd_epochs, sh),
+        "i.S0C1": lambda arm, sh: part_d_cell(seed, arm, "i.S0C1", pd_epochs, sh),
+    }
+    out = {}
+    for name, run in cells.items():
+        out[name] = {"R": run("R", False)}
+        for arm in CANDS:
+            out[name][arm] = {"solved": run(arm, False), "shuffled_solved": run(arm, True)}
+    return out
+
+
+# ---- report cell 2 ----------------------------------------------------------------------------
+def real_line_cell(seed, X, epochs):
+    rate = [sum(x[j] for x in X) / len(X) for j in range(128)]
+    j = min(range(128), key=lambda q: (abs(rate[q] - 0.5), q))
+    Y = ["A" if x[j] == 1.0 else "B" for x in X]
+    out = {"line": j, "rate": rate[j]}
+    for arm in ("R", *CANDS):
+        lr = make(arm, "AB", len(X[0]), seed)
+        teach(lr, X[:200], Y[:200], epochs)
+        out[arm] = acc(lr, X[200:], Y[200:])
+    return out
+
+
+# ---- one seed ---------------------------------------------------------------------------------
+def run_seed(seed, X8=None, epochs=EPOCHS, cap=CAP, pd_epochs=None, t4=True):
+    """Every test for one seed. X8: 400 items at 2,048 lines (8 pools); built if None."""
+    if X8 is None:
+        ps, items = pools(seed, 8), texts(seed, 400)
+        X8 = [feats(ps, t) for t in items]
+    REFUSED.clear()
+    with open(__file__, "rb") as f:
+        sha = hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
+    out = {"seed": seed, "runner_sha256": sha, "diag": {}, "planted": {}}
+    for n in WIDTHS:
+        X = [x[:n] for x in X8]
+        out["diag"][str(n)] = diag_tests(seed, X[:200], epochs)
+        out["planted"][str(n)] = planted_tests(seed, X, epochs, cap, n in (256, 2048))
+    out["real_line"] = real_line_cell(seed, [x[:256] for x in X8], epochs)
+    if t4:
+        from snn_data_lake.instruments.g5_part_d_cells import PD_EPOCHS
+
+        out["t4"] = t4_cells(seed, epochs, PD_EPOCHS if pd_epochs is None else pd_epochs)
+    out["refused"] = dict(sorted(REFUSED.items()))  # report-only
+    return out
+
+
+# ---- the one reading (text sections 6 and 7) --------------------------------------------------
+def first_at(reads, bar):
+    for i, a in enumerate(reads):
+        if a >= bar:
+            return (i + 1) * EVERY
+    return None
+
+
+def reading(rows):
+    """rows: the ten per-seed results -> void seeds and tests, per-arm passes, and the pick."""
+    widths = [str(n) for n in WIDTHS]
+    void = {t: set() for t in ("T1", "T2", "T3", "T4", "T5", "T7")}
+    why = []  # (test, seed, arm, width, reason) for every VOID raised by T3, T4 or T7
+    names = ("T1", "T2", "T3", "T4", "T5", "T6", "T7a", "T7b", "T7c", "T8")
+    fails = {arm: {t: [] for t in names} for arm in CANDS}
+    t0 = all(r["diag"]["256"]["T0"]["same"] and r["diag"]["256"]["T0"]["red_fires"] for r in rows)
+    counted = 0
+    for r in rows:
+        s, d, p = r["seed"], r["diag"], r["planted"]
+        if any(d[w]["R"]["t1_same"] for w in widths):
+            void["T1"].add(s)
+        if any(d[w]["R"]["t2_same"] for w in widths):
+            void["T2"].add(s)
+        if d["2048"]["R"]["lines95"] >= 0.5 * d["2048"]["F_median"]:
+            void["T5"].add(s)
+        for w in widths:
+            if p[w]["ridge"] < 0.90:  # the ceiling at ANY width voids T3 and, with it, T7
+                why += [(t, s, "RIDGE", w, "ceiling below 0.90") for t in ("T3", "T7")]
+            if p[w]["R"]["t3"] > 0.65:
+                why.append(("T3", s, "R", w, "the incumbent is above 0.65"))
+            for arm in CANDS:
+                if p[w][arm]["t3_shuffled"] > 0.65:
+                    why.append(("T3", s, arm, w, "shuffled labels above 0.65"))
+                # Erratum E2: the planted red is read on the drive, on EVERY last-epoch presentation
+                top = p[w][arm]["t7_flip"]["own_change_max"] if w in ("256", "2048") else -1.0
+                if top is None or top >= 0:
+                    why.append(("T7", s, arm, w, "sign-flipped red: a drive change not below zero"))
+        cells = {k: c for k, c in r["t4"].items() if c["R"]}
+        counted += len(cells)
+        for k, c in cells.items():
+            why += [
+                ("T4", s, a, k, "shuffled cell solved") for a in CANDS if c[a]["shuffled_solved"]
+            ]
+        cells = list(cells.values())
+        for t in ("T3", "T4", "T7"):
+            if any(x[0] == t and x[1] == s for x in why):
+                void[t].add(s)
+        for arm in CANDS:
+            f = fails[arm]
+            if not all(d[w][arm]["t1_same"] for w in widths):
+                f["T1"].append(s)
+            if not all(d[w][arm]["t2_same"] for w in widths):
+                f["T2"].append(s)
+            if not all(p[w][arm]["t3"] >= 0.90 for w in widths):
+                f["T3"].append(s)
+            if not all(c[arm]["solved"] for c in cells):
+                f["T4"].append(s)
+            grows = all(d[w][arm]["lines95"] >= 0.5 * d[w]["F_median"] for w in widths)
+            if not (grows and d["2048"][arm]["lines95"] >= 4 * d["256"][arm]["lines95"]):
+                f["T5"].append(s)
+            r_counts_n = all(d[w]["R"]["t6_mults_per_neuron"] == int(w) for w in widths)
+            if not (r_counts_n and all(d[w][arm]["t6_ok"] for w in widths)):
+                f["T6"].append(s)
+            r_answers = all(d[w]["R"]["t8_answers"] for w in widths)
+            if not (r_answers and all(d[w][arm]["t8_ok"] for w in widths)):
+                f["T8"].append(s)
+            runs = [p[w][arm]["t7"] for w in ("256", "2048")]
+            solve = [first_at(t["reads"], 0.90) for t in runs]
+            ok_a = None not in solve and (max(solve) <= 400 or max(solve) <= 2 * min(solve))
+            if not ok_a:
+                f["T7a"].append(s)
+            # Erratum E2: every last-epoch own-target drive change above zero; lost answers no bar
+            if any(t["own_change_min"] is None or t["own_change_min"] <= 0 for t in runs):
+                f["T7b"].append(s)
+            ok_c = None not in solve and all(
+                a >= 0.85
+                for t, at in zip(runs, solve, strict=True)
+                for e, a in enumerate(t["epoch_ends"], 1)
+                if e * 200 >= at
+            )
+            if not ok_c:
+                f["T7c"].append(s)
+    whole = sorted(t for t, v in void.items() if len(v) > 2)
+    if counted < 10:
+        whole = sorted({*whole, "T4"})
+    arms = {}
+    for arm in CANDS:
+        tests = {}
+        for t, bad in fails[arm].items():
+            key = t[:2]
+            tests[t] = key not in whole and not [s for s in bad if s not in void.get(key, ())]
+        arms[arm] = {"tests": tests, "adoptable": t0 and all(tests.values())}  # T0 gates every arm
+    pick = {}
+    for fam in ("E", "Eb"):
+        s1, s2 = arms[f"{fam}.S1"]["adoptable"], arms[f"{fam}.S2"]["adoptable"]
+        pick[fam] = f"{fam}.S2" if s2 else f"{fam}.S1" if s1 else None
+    return {
+        "T0": t0,
+        "void_seeds": {t: sorted(v) for t, v in void.items()},
+        "void_reasons": [list(x) for x in why],
+        "t7_lost_answers": {
+            arm: sum(
+                t["right_before"] - t["held"]
+                for r in rows
+                for w in ("256", "2048")
+                for t in (r["planted"][w][arm]["t7"], r["planted"][w][arm]["t7_flip"])
+            )
+            for arm in CANDS
+        },
+        "refused": {str(r["seed"]): r.get("refused", {}) for r in rows},
+        "void_tests": whole,
+        "t4_cells_counted": counted,
+        "arms": arms,
+        "adopt": pick["E"] or pick["Eb"],
+        "eb_result_to_owed_row": pick["Eb"] if pick["E"] else None,
+    }
+
+
+# ---- T4 re-cut (docs/handoff/readout-encoding/T4-RECUT-TEXT-DRAFT-1205.md) ----------------------
+# Added after the contest was read. Nothing above this line is changed by it.
+T4_SEEDS = tuple(range(48689, 48713))
+T4_ARMS = ("E.S1", "Eb.S1")
+T4_REPORT = ("i.S1C0", "i.S0C0")
+#: readout/event_code.py as it was read at aa4640af; the other tests are carried only while it holds.
+READER_SHA256 = "2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373"
+T_975_DF23 = 2.0687  # two-sided 95% t quantile for 24 paired seeds
+CAUTION = (
+    "held-out accuracy moves in steps of one probe in eight, so the interval is rough, and the four "
+    "intervals carry no correction; 'named as a loss' is a description, not a verdict"
+)
+
+
+def _sha(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def pd_p1_acc(seed, arm, epochs, shuffled):
+    """pd_p1_cell's own steps, returning the held-out accuracy instead of solved / unsolved."""
+    from snn_data_lake.instruments import g5_readout_cells as rc
+
+    rng = random.Random(seed)
+    pool = rc.pd_pool(seed, "reset")
+    n = len(rc.PD_CLASS_TEXTS)
+
+    def draw(c):
+        return f"{rc.PD_CLASS_TEXTS[c]} {rng.choice(rc.PD_FILLERS)}"
+
+    labels = [f"c{i}" for i in range(n)]
+    train = [(draw(c), c) for c in range(n) for _ in range(rc.PD_PER_CLASS)]
+    held = [(draw(c), c) for c in range(n) for _ in range(rc.PD_HELD)]
+    fx = {t: rc.pool_features(pool, t).tolist() for t, _ in train + held}
+    cls = [c for _, c in train]
+    if shuffled:
+        random.Random(seed + 6).shuffle(cls)
+    train = [(t, c) for (t, _), c in zip(train, cls, strict=True)]
+    lr = make(arm, labels, len(next(iter(fx.values()))), seed)
+    for _ in range(epochs):
+        rng.shuffle(train)
+        for t, c in train:
+            teach_one(lr, fx[t], labels[c])
+    return sum(answer(lr, fx[t]) == labels[c] for t, c in held) / len(held)
+
+
+def part_d_read(seed, arm, problem_id, epochs, mode="carry"):
+    """part_d_cell's walk and loop under one of G5's own pool modes -> accuracy and solved."""
+    from snn_data_lake.instruments import g5_part_d_cells as pd
+    from snn_data_lake.readout import taught_problems as tp
+
+    problem = tp.PROBLEMS[problem_id]
+    teach_eps = pd._teach_stream(problem, seed, epochs)
+    held = list(problem.episodes(seed, "future"))
+    t_path, h_path = pd._path(seed, mode, problem, teach_eps, held)
+    lr = make(arm, sorted({ep[-1].label for ep in teach_eps}), len(t_path[0][-1].x), seed)
+    for turns in t_path:
+        teach_one(lr, turns[-1].x, turns[-1].label)
+    reads = [(answer(lr, turns[-1].x), turns[-1].label) for turns in h_path]
+    return {
+        "acc": sum(a == b for a, b in reads) / len(reads),
+        "solved": bool(tp.solved(problem, seed, "future", reads)),
+    }
+
+
+def line_rates(seed):
+    """Report cell: each line's firing rate over the 400 fixture items, per width."""
+    ps, items = pools(seed, 8), texts(seed, 400)
+    X8 = [feats(ps, t) for t in items]
+    out = {}
+    for n in WIDTHS:
+        rate = [sum(x[j] for x in X8) / len(X8) for j in range(n)]
+        hist = [0] * 10
+        for r in rate:
+            hist[min(int(r * 10), 9)] += 1
+        out[str(n)] = {
+            "hist": hist,
+            "ge_0.9": sum(r >= 0.9 for r in rate),
+            "le_0.1": sum(r <= 0.1 for r in rate),
+        }
+    return out
+
+
+def t4_seed(seed, epochs=EPOCHS, pd_epochs=None, rates=True):
+    """Every T4 re-cut cell for one seed: the PD-P1 gate, the two report problems, both report cells."""
+    from snn_data_lake.instruments.g5_part_d_cells import PD_EPOCHS
+    from snn_data_lake.readout import event_code
+
+    pd_epochs = PD_EPOCHS if pd_epochs is None else pd_epochs
+    REFUSED.clear()
+    out = {
+        "seed": seed,
+        "runner_sha256": _sha(__file__),
+        "reader_sha256": _sha(event_code.__file__),
+        "pd_p1": {"R": pd_p1_acc(seed, "R", epochs, False)},
+        "report": {q: {"R": part_d_read(seed, "R", q, pd_epochs)} for q in T4_REPORT},
+        "s0c1": {},
+    }
+    for arm in T4_ARMS:
+        out["pd_p1"][arm] = {
+            "acc": pd_p1_acc(seed, arm, epochs, False),
+            "shuffled_acc": pd_p1_acc(seed, arm, epochs, True),
+        }
+        for q in T4_REPORT:
+            out["report"][q][arm] = part_d_read(seed, arm, q, pd_epochs)
+        out["s0c1"][arm] = {
+            m: part_d_read(seed, arm, "i.S0C1", pd_epochs, m) for m in ("carry", "neuter_carry")
+        }
+    if rates:
+        out["rates"] = line_rates(seed)
+    out["refused"] = dict(sorted(REFUSED.items()))
+    return out
+
+
+def t4_reading(rows):
+    """The re-cut T4 over its per-seed rows: the PD-P1 gate, then the report cells (no bar)."""
+    if len({r["runner_sha256"] for r in rows}) != 1:
+        raise SystemExit("REFUSED: the seed files were written by different runner versions")
+    if any(r["reader_sha256"] != READER_SHA256 for r in rows):
+        raise SystemExit("REFUSED: the reader file changed; nothing is carried, every test reruns")
+    counted = [r for r in rows if r["pd_p1"]["R"] >= 0.90]
+    void = {}
+    for r in counted:
+        bad = [a for a in T4_ARMS if r["pd_p1"][a]["shuffled_acc"] >= 0.90]
+        if bad:
+            void[str(r["seed"])] = f"shuffled labels solved PD-P1: {', '.join(bad)}"
+    whole = len(counted) < 10 or len(void) > 2
+    arms = {}
+    for arm in T4_ARMS:
+        live = [r for r in counted if str(r["seed"]) not in void]
+        fails = [r["seed"] for r in live if r["pd_p1"][arm]["acc"] < 0.90]
+        extra = [r["seed"] for r in rows if r not in counted and r["pd_p1"][arm]["acc"] >= 0.90]
+        arms[arm] = {
+            "t4_pass": not whole and not fails,
+            "failed_seeds": fails,
+            "solved_where_R_did_not": extra,  # fixture data, not evidence of benefit
+        }
+    report = {}
+    for q in T4_REPORT:
+        cell = {"R_acc": [r["report"][q]["R"]["acc"] for r in rows]}
+        for arm in T4_ARMS:
+            diffs = [r["report"][q][arm]["acc"] - r["report"][q]["R"]["acc"] for r in rows]
+            mean = statistics.fmean(diffs)
+            half = T_975_DF23 * statistics.stdev(diffs) / math.sqrt(len(diffs))
+            cell[arm] = {
+                "acc": [r["report"][q][arm]["acc"] for r in rows],
+                "solved_arm_not_R": sum(
+                    r["report"][q][arm]["solved"] and not r["report"][q]["R"]["solved"]
+                    for r in rows
+                ),
+                "solved_R_not_arm": sum(
+                    r["report"][q]["R"]["solved"] and not r["report"][q][arm]["solved"]
+                    for r in rows
+                ),
+                "paired_diff_mean": mean,
+                "interval_95": [mean - half, mean + half],
+                "named_as_a_loss": mean + half < 0,
+            }
+        report[q] = cell
+    s0c1 = {
+        arm: {
+            m: {
+                "solved": sum(r["s0c1"][arm][m]["solved"] for r in rows),
+                "mean_acc": statistics.fmean(r["s0c1"][arm][m]["acc"] for r in rows),
+            }
+            for m in ("carry", "neuter_carry")
+        }
+        for arm in T4_ARMS
+    }
+    rates = {
+        w: {
+            "hist_sum": [sum(r["rates"][w]["hist"][b] for r in rows) for b in range(10)],
+            "ge_0.9_per_seed": [r["rates"][w]["ge_0.9"] for r in rows],
+            "le_0.1_per_seed": [r["rates"][w]["le_0.1"] for r in rows],
+        }
+        for w in (str(n) for n in WIDTHS)
+    }
+    passed = [a for a in T4_ARMS if arms[a]["t4_pass"]]
+    return {
+        "runner_sha256": rows[0]["runner_sha256"],
+        "reader_sha256": rows[0]["reader_sha256"],
+        "counted_cells": len(counted),
+        "uncounted_seeds": [r["seed"] for r in rows if r not in counted],
+        "void_seeds": void,
+        "t4_void_as_a_whole": whole,
+        "arms": arms,
+        "dev_gate_pick": passed[0] if passed else None,  # E.S1 before Eb.S1; adopts nothing
+        "report_fixture_data_not_evidence_of_benefit": report,
+        "interval_caution": CAUTION,
+        "s0c1_recurrence_zeroed": s0c1,
+        "line_rates": rates,
+        "refused": {str(r["seed"]): r["refused"] for r in rows},
+    }
+
+
+def t4_main(argv):
+    """`t4smoke`, `t4 OUTDIR SEED` (one attempt per seed), `t4read OUTDIR` (all 24 files, one read)."""
+    if argv == ["t4smoke"]:
+        t4_seed(SMOKE_SEED, epochs=1, pd_epochs=1)
+        return 0
+    if argv[:1] == ["t4"] and len(argv) == 3 and int(argv[2]) in T4_SEEDS:
+        path = os.path.join(argv[1], f"t4_seed_{int(argv[2])}.json")
+        if os.path.exists(path):
+            raise SystemExit(f"REFUSED: {path} exists; one attempt per seed")
+        row = t4_seed(int(argv[2]))
+        with open(path, "x", encoding="ascii") as f:
+            json.dump(row, f)
+        print(f"t4 seed {argv[2]} done")
+        return 0
+    if argv[:1] == ["t4read"] and len(argv) == 2:
+        paths = [os.path.join(argv[1], f"t4_seed_{s}.json") for s in T4_SEEDS]
+        missing = [p for p in paths if not os.path.exists(p)]
+        if missing:
+            raise SystemExit(f"REFUSED: {len(missing)} of {len(T4_SEEDS)} seed files missing")
+        rows = []
+        for p in paths:
+            with open(p, encoding="ascii") as f:
+                rows.append(json.load(f))
+        out = t4_reading(rows)
+        with open(os.path.join(argv[1], "t4_reading.json"), "w", encoding="ascii") as f:
+            json.dump(out, f, indent=1)
+        print(json.dumps(out, indent=1))
+        return 0
+    return None
+
+
+def main(argv):
+    os.environ.setdefault("NORD_HOME", tempfile.mkdtemp(prefix="t131-contest-"))
+    from snn_data_lake.substrate import home
+
+    home.require_isolated_home()
+    if argv[:1] in (["t4smoke"], ["t4"], ["t4read"]):
+        done = t4_main(argv)
+        if done is not None:
+            return done
+        raise SystemExit(__doc__)
+    if argv[:1] == ["smoke"]:
+        run_seed(SMOKE_SEED, epochs=1, cap=1, pd_epochs=1)
+        return 0
+    if argv[:1] == ["run"] and len(argv) == 3 and int(argv[2]) in SEEDS:
+        path = os.path.join(argv[1], f"seed_{int(argv[2])}.json")
+        if os.path.exists(path):
+            raise SystemExit(f"REFUSED: {path} exists; one attempt per seed")
+        row = run_seed(int(argv[2]))
+        with open(path, "w", encoding="ascii") as f:
+            json.dump(row, f)
+        print(f"seed {argv[2]} done")
+        return 0
+    if argv[:1] == ["read"] and len(argv) == 2:
+        paths = [os.path.join(argv[1], f"seed_{s}.json") for s in SEEDS]
+        missing = [p for p in paths if not os.path.exists(p)]
+        if missing:
+            raise SystemExit(
+                f"REFUSED: {len(missing)} of {len(SEEDS)} seed files missing; results are read once"
+            )
+        rows = []
+        for p in paths:
+            with open(p, encoding="ascii") as f:
+                rows.append(json.load(f))
+        if len({r["runner_sha256"] for r in rows}) != 1:
+            raise SystemExit("REFUSED: the seed files were written by different runner versions")
+        out = reading(rows)
+        with open(os.path.join(argv[1], "reading.json"), "w", encoding="ascii") as f:
+            json.dump(out, f, indent=1)
+        print(json.dumps(out, indent=1))
+        return 0
+    if not argv:  # bare == self-check on synthetic masks: no pool, no contest seed
+        rng = random.Random(8900)
+        masks = [[1.0 if rng.random() < 0.115 else 0.0 for _ in range(256)] for _ in range(80)]
+        d = diag_tests(8900, masks, 1)
+        assert d["T0"] == {"same": True, "red_fires": True}, d["T0"]
+        assert not d["R"]["t1_same"] and all(d[a]["t1_same"] for a in CANDS)
+        print(
+            "self-check OK: readout_contest (synthetic masks; T0 red fires, T1 separates R from E)"
+        )
+        return 0
+    raise SystemExit(__doc__)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

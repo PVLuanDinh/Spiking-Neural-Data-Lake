@@ -1,0 +1,54 @@
+# Battery owed: readout encoding row (claude/project-thread-6ycc2d)
+
+Owner 2026-12-05 08:18Z: "Run as much as possible, leave all testing for later". Draft branch, UNCERTIFIED, not to
+merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
+
+| part | commit | ran at build | owed |
+|---|---|---|---|
+| design note r0, docs only (docs/handoff/readout-encoding/READOUT-ENCODING-DESIGN-DRAFT-1205.md) | 023515d0 | ASCII check only; no gate was run (no test runtime installed in this cloud session) | doc gates: doc_budget_gate, citation_guard, doc_command_guard --assert, sample_size_gate --assert, null_scale_gate --assert, policy_manifest; then the full battery with the landing branch |
+| note r1 (reviewers' joint decision folded, owed row 9.3) and the contest text draft c0, docs only | e0e10e1c, this commit | ASCII check only | same doc gates; full battery |
+| contest text draft c1 (second-round rulings folded), docs only | this commit | ASCII check only | same doc gates; full battery |
+| contest text c2 and the freeze (seed ranges, row id T131), docs only | 40256785, 91bf5b8b | ASCII check only | same doc gates; full battery |
+| build: readout/event_code.py (EventCodeLearner), instruments/readout_contest.py (the contest runner), tests/test_event_code.py, REGIONS + run_selfchecks + dormancy EXEMPT rows, tasks.md T131, move-gate pin 344 -> 346 | this commit | tests/test_event_code.py (5 pass); test_dormancy_expiry, test_dormancy_phantom_exempt, test_g8_move_gate, test_run_selfchecks_tools_stage, test_method_dormancy_keys, test_selfchecks, test_import_direction, test_native_ratchet (all pass); both modules' bare self-checks; dormancy_gate, gradient_claim_gate --assert, p4c_ratchet --assert, method_dormancy_gate, import_manifest, doc_command_guard --assert (all OK); ruff check + format; smoke on fixture seed 7300 (exit 0, 20 s, no number read) | full battery with the landing branch; coverage of the two new modules inside the full suite |
+| build review folded: errata file (E1 path, E2 T7 (b) on the drive), T0 gates every arm, ceiling VOID at any width, refused counts, VOID reasons, runner hash in each seed file | this commit | tests/test_event_code.py (5 pass, with planted dead-red, 1,024 ceiling, T7 (b) fail and T0 cases); both self-checks; dormancy, gradient_claim --assert, p4c --assert OK; ruff; smoke on 7300 exit 0 | full battery |
+| contest result (seed files, reading, note) and the T4 re-cut text draft r0, docs and data only | aa4640af, this commit | ASCII check; sample_size_gate (only the base's red) | doc gates; full battery |
+| T4 re-cut text draft r1 (form X as ruled by C and D), docs only | this commit | ASCII check | doc gates; full battery |
+| T4 re-cut freeze (seeds 48689-48712) and the runner's t4 mode (pd_p1_acc, part_d_read, line_rates, t4_seed, t4_reading) | 30861380, this commit | tests/test_event_code.py (6 pass: planted fail, uncounted seed, 2 and 3 VOID seeds, 9 counted cells, changed reader refused, planted loss named); self-check; t4smoke on 7300 exit 0; dormancy, gradient_claim --assert, p4c --assert OK; ruff | full battery |
+
+## Reds seen at the build, and whose they are
+
+- native_ratchet: `numpy 88 > 87` and `union 110 > 109` are this build's (the runner's ridge ceiling reader solves with numpy).
+  Logged as expected under the Dec 2 ruling that the numpy ratchet is retired (local e16e6fbe, not composed here).
+  `readout:numpy`, `readout:torch`, `readout:zlib`, `readout:union` are red on the base without this build.
+- sample_size_gate: one red on specs/022-unified-brain-arc/evidence/WAKE-STORE-ROTATION-READERS-1205.md, on the base, not this row's.
+
+## Owed lines that travel with the row
+
+- Carrier behaviour probe (owner: the steps 6-8 thread). The carrier's probe builds its twin at 256 lines on today's reader, so a
+  widened or event-code reader needs its own probe twin and its own probe vectors before any carrier is saved under it. Until then
+  such a save goes UNBOUND and a restore raises G9_PROBE_RAISED. EventCodeLearner.state_dict / load_state_dict raise
+  NotImplementedError, so no carrier can be saved under the event code from this build.
+- Text and chat readers' silent-line padding (note 9.3): owner G2's author, expiry 2026-12-31.
+- Dormancy expiry, dated 2026-12-31 (row T131): the EXEMPT rows of event_code and readout_contest carry the date in their
+  reason text, not in the mechanised field. On that date each is adopted through its own reading, kept as the row's benchmark
+  instrument, or deleted.
+- Owed before adoption or any use past fixture sizes: an O(F) deposit (today's goes through RSTDPNeuron.reward, one pass over
+  all n lines). Until then "cost follows spikes" is shown for the READ only; it is NOT shown for learning.
+- Owed before adoption (reviewer D): the subclass's deposit and read drop five things the base class does: the effect
+  boundary check, the posed actor's per-neuron teaching mask, the stack, the neuromodulator, and the chat grown-drive
+  term. The reader must refuse by name when any of them is set.
+- Low (reviewer C): E's T6 multiply counter is set by the reader itself, not counted independently.
+
+## Build choices the frozen text does not fix (for the reviewers' build review)
+
+1. Runner path. The text names docs/handoff/readout-encoding/contest_runs.py. A .py under docs/ raises the P4c ratchet (docs 17 > 16),
+   so the runner is src/snn_data_lake/instruments/readout_contest.py, registered in REGIONS. Outputs still go to the docs folder.
+2. Dormancy expiry is in the EXEMPT reason text (2026-12-31, row T131), not in the mechanised third field: tests/test_dormancy_expiry.py
+   pins exactly one keyed row (feed_readout / T117a) and a second keyed row breaks eleven of its cases.
+3. Bias line (arm Eb) starts at 0.0; its deposit is lr * d * kernel and is never divided by the active count.
+4. A zero-spike percept under arm E (refused by the reader) is counted as a wrong read, and its teaching step is skipped.
+5. A red that does not fire makes the seed VOID: T3 shuffled-label accuracy above 0.65, T4 shuffled cell solved, T7(b) flipped-sign
+   red not firing. T7(b) is judged on the last epoch.
+6. The deposit goes through RSTDPNeuron.reward (one pass over all n lines per deposit), so T6's multiply count is taken on the read,
+   not on the deposit.
+7. Bare `python -m snn_data_lake.instruments.readout_contest` is a self-check on synthetic masks (rng seed 8900, no pool, no contest seed).
