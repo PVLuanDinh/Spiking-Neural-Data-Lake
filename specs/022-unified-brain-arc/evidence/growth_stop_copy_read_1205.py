@@ -39,6 +39,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
@@ -226,6 +227,18 @@ def twin_replay(pairs, *, seed, refit_every, buffer_cap, eps_tol, T, twin=True):
     return engine, tw.rows
 
 
+def _code():
+    """The commit this driver runs from, and whether the tree differs from it."""
+    root = Path(__file__).resolve().parent
+
+    def git(*args):
+        return subprocess.run(
+            ["git", *args], cwd=root, capture_output=True, text=True, check=True
+        ).stdout.strip()
+
+    return {"code_sha": git("rev-parse", "HEAD"), "code_dirty": bool(git("status", "--porcelain"))}
+
+
 def summary(rows):
     """The read's summary line. Any a3-fewer row fails the read (plan 3.6)."""
     return {
@@ -278,6 +291,7 @@ def main(argv):
         "eps_tol": a.eps_tol,
         "T": a.T,
     }
+    code = _code()
     lines = out / "copy-read.jsonl"
     with open(lines, "w") as f:
         f.write(
@@ -286,6 +300,7 @@ def main(argv):
                     "copy_bytes": os.path.getsize(copy_path),
                     "copy_sha256": digest.hexdigest(),
                     **config,
+                    **code,
                 },
                 sort_keys=True,
             )
@@ -295,13 +310,15 @@ def main(argv):
         try:
             _, cap = _step11_walk()
             pairs, fold, scan = pairs_from_copy(str(copy_path), a.max_learner_bytes or cap)
-            f.write(json.dumps({"fold": fold, **scan}, sort_keys=True) + "\n")
+            f.write(json.dumps({"fold": fold, **scan, **code}, sort_keys=True) + "\n")
             if not pairs:
                 f.write(
-                    json.dumps({"summary": True, "read": "NOT EXERCISED: no admitted pair"}) + "\n"
+                    json.dumps({"summary": True, "read": "NOT EXERCISED: no admitted pair", **code})
+                    + "\n"
                 )
                 return
-            tag = {"seed": a.seed, "seed_source": a.seed_source}
+            # A (23:07Z): every row carries the code sha, so a row is tied to its stop rule
+            tag = {"seed": a.seed, "seed_source": a.seed_source, **code}
             # the judged run at the nominal cadence, then ONE sensitivity run at cadence 40 (A+B
             # 23:02Z: report only, judges nothing; the live sleep schedule is not journaled)
             for cadence, role in ((a.refit_every, "judged"), (SENSITIVITY_CADENCE, "report only")):
@@ -313,7 +330,8 @@ def main(argv):
                 f.write(json.dumps(s, sort_keys=True) + "\n")
         except Exception as exc:
             f.write(
-                json.dumps({"crashed": f"{type(exc).__name__}: {exc}", "read": "UNREAD"}) + "\n"
+                json.dumps({"crashed": f"{type(exc).__name__}: {exc}", "read": "UNREAD", **code})
+                + "\n"
             )
             raise
 

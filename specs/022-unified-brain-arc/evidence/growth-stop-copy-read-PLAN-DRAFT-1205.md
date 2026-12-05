@@ -119,3 +119,7 @@ written rule until A+B decide.
   the grower's refits.
 - (3) Non-eps ends (l_max, saturation, patience) are not distinguished; rows carry eps_stop true/false only.
 - (4) As built (booting-process fold; strict refusals reported beside it).
+- SIGNED by A and B at 9b71230a (23:07Z). Folds after the sign: only an a3'-fewer row fails the read; a BLOCK is
+  listed with units_added and counted (as the code at summary() always did). (A) Every row, including the first
+  line, the fold line, refusal/crash lines and both summaries, carries code_sha (git HEAD of the driver's tree) and
+  code_dirty, so a row is tied to its stop rule; red test_every_driver_row_carries_the_code_sha.

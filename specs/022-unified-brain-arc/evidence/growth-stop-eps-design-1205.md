@@ -220,3 +220,6 @@ Reds: test_a3_prime_does_not_stop_the_balanced_two_class_case_the_old_a3_stopped
 test_a3_prime_never_stops_where_absolute_does_not_for_m_2_to_20 (planted residuals across both bars plus the
 class-frequency residual; both directions exercised). The section 13 P3 line covers a3' unchanged (same trigger,
 expiry and one re-date).
+From 9b71230a on, 'a3' names the amended rule; the un-amended form was never run on any home or recorded in any
+result (checked 23:10Z: no result row in the tree names the stop rule).
+Signed by A and B at 9b71230a (23:07Z); only an a3'-fewer row fails the copy read, a BLOCK is listed and counted.

@@ -173,3 +173,30 @@ def test_the_driver_refuses_an_output_inside_the_live_home(tmp_path, monkeypatch
     with pytest.raises(SystemExit):  # no seed (or no seed source): refused before anything opens
         cr.main([str(tmp_path / "copy.bin"), str(tmp_path / "out2"), "--seed-source", "assumed"])
     assert not (tmp_path / "out2").exists()
+
+
+def test_every_driver_row_carries_the_code_sha(tmp_path, monkeypatch):
+    # A (23:07Z): a row is tied to its stop rule by the commit it ran from
+    import json
+
+    from snn_data_lake.substrate import home
+
+    cr = _driver()
+    monkeypatch.setattr(home, "knowledge_path", lambda: str(tmp_path / "home" / "x.bin"))
+    copy_ = tmp_path / "copy.bin"
+    copy_.write_bytes(b"")
+    out = tmp_path / "out"
+    with pytest.raises(SystemExit, match="not a lake file"):  # the walk refuses the empty copy
+        cr.main([str(copy_), str(out), "--seed", "0", "--seed-source", "assumed: test"])
+    rows = [json.loads(x) for x in (out / "copy-read.jsonl").read_text().splitlines()]
+    assert rows  # the header row is written before the walk
+    # and on a stream: every refit row and both summaries
+    monkeypatch.setattr(cr, "_step11_walk", lambda: (None, 0))
+    pairs = _pairs(_percepts("9505"))
+    monkeypatch.setattr(cr, "pairs_from_copy", lambda path, cap: (pairs, 0, {}))
+    out = tmp_path / "out2"
+    cr.main([str(copy_), str(out), "--seed", "0", "--seed-source", "assumed: test"])
+    more = [json.loads(x) for x in (out / "copy-read.jsonl").read_text().splitlines()]
+    assert sum("refit" in r for r in more) > 2 and sum("role" in r for r in more) == 2
+    for r in rows + more:
+        assert len(r["code_sha"]) == 40 and isinstance(r["code_dirty"], bool)
