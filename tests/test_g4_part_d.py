@@ -142,3 +142,40 @@ def test_registered_seeds_need_the_written_go():
         d.positive_control(record(), d.POSITIVE_CONTROL_SEEDS)
     with pytest.raises(d.SeedRefused):
         d.positive_control(record(), DEV[:7])  # S = 8 exactly
+
+
+def test_distance_shuffle_keeps_in_degree_and_pathway_cells_and_ignores_distance():
+    units = [unit(i, 10.0 * i, 0.0, "Layer 4" if i % 2 else "Layer 5", 1) for i in range(40)]
+    by_id = {u["unit_id"]: u for u in units}
+    aff = {0: [1, 2, 3], 5: [4, 6]}
+    out = d.distance_shuffle(aff, units, DEV[0])
+    for post, pres in aff.items():
+        cells = sorted(wiring_prior.pathway_cell(by_id[p], by_id[post]) for p in pres)
+        got = out[post]
+        assert len(got) == len(set(got)) == len(pres) and post not in got
+        assert sorted(wiring_prior.pathway_cell(by_id[p], by_id[post]) for p in got) == cells
+    assert out == d.distance_shuffle(aff, units, DEV[0])
+    assert out != d.distance_shuffle(aff, units, DEV[1])  # partners redrawn, seed-dependent
+
+
+def test_distance_shuffle_refuses_a_cell_without_enough_candidates():
+    units = [unit(0, 0.0, 0.0), unit(1, 0.0, 0.0, "Layer 6"), unit(2, 0.0, 0.0)]
+    other_cell = unit(3, 0.0, 0.0, "Layer 6", cell=(1, 0))
+    with pytest.raises(d.Infeasible):  # two L6 afferents needed, one L6 unit in the cell
+        d.distance_shuffle({0: [1, 3]}, units + [other_cell], DEV[0])
+    assert d.distance_shuffle({0: [2]}, units, DEV[0]) == {0: [2]}
+
+
+def test_twin_removes_layer_and_target_sign_and_keeps_distance_and_source_sign():
+    rec = record()
+    e4, e5 = unit("a", 0.0, 0.0, "Layer 4", 1), unit("b", 0.0, 0.0, "Layer 5", 1)
+    i4 = unit("c", 0.0, 0.0, "Layer 4", -1)
+    far = unit("e", 40.0, 0.0, "Layer 4", 1)
+    for new in (unit("n", 0.0, 0.0, "Layer 5", 1), unit("m", 0.0, 0.0, "Layer 2", -1)):
+        w = d.twin_weights(new, [e4, e5, i4, far], rec)
+        assert w[0] == w[1]  # source layer removed
+        assert w[0] != w[2]  # source sign kept
+        assert math.isclose(w[3], w[0] * math.exp(-(40.0**2) / (2 * 30.0**2)))  # distance kept
+    a = d.twin_weights(unit("n", 0.0, 0.0, "Layer 5", 1), [e4], rec)
+    b = d.twin_weights(unit("m", 0.0, 0.0, "Layer 2", -1), [e4], rec)
+    assert a[0] == b[0]  # target layer and target sign removed

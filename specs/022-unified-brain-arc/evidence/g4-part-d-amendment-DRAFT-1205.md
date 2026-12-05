@@ -201,3 +201,20 @@ on both (t 4.31, 4.57).
 **G4 -- dev seed exposure corrected.** 10508-10515 were spent on the U_reach diagnostics above and in r2 F3(d), so they
 are EXPOSED and leave the U pilot. Dev seeds now: 10500-10515 fixture tests, self-check and U_reach diagnostics
 (exposed); **10532-10555 the U pilot (S_pilot = 24)**; 10516-10531 and 10556-10599 unallocated.
+
+## Dated note 2026-12-05 (after r3) -- seeds and the Part D generators
+
+**Decoy range reconciled.** g4-wiring-prior.md 3.3 gives decoy seeds 10418-10429. 10418 and 10419 were spent as
+`decoy_units` determinism fixtures in tests/test_delayed_cue.py (EXPOSED on the board), so the registered decoys start
+at 10420 (10420-10427 one per pair, 10428-10429 dilution). Nothing else in 3.3 moves.
+
+**Board claim vs r3.** The board line (SEEDS.md line 55, 09:17Z) recorded the U pilot as 10508-10531 and 10500-10507
+as exposed. r3 G4 supersedes it: 10508-10515 are also EXPOSED (U_reach diagnostics), and the U pilot is 10532-10555.
+A correcting board line is owed before the pilot.
+
+**Part D generators built (r2 Q5), no consumer yet.** `distance_shuffle` (each post unit keeps its in-degree and the
+multiset of its afferents' pathway cells; partners redrawn uniformly within the map cell, distance ignored) and
+`twin_weights` (kernel x c(source sign), c(s) the mean of CONN_PROB over every target and every source population of
+sign s; layer target and target sign removed; drawn with the same k so degree is matched). Their consumer is the Part D
+readings' later amendment on G3's COL batch; until then they are dormant with a dated expiry of 2027-03-31 (if no
+consumer by then, they are re-read or removed under P3).

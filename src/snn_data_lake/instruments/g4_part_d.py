@@ -37,6 +37,8 @@ from snn_data_lake.growth.wiring_prior import (
     RecordRefused,
     _check,
     attach_probabilities,
+    kernel_shape,
+    pathway_cell,
     population,
 )
 from snn_data_lake.infra.paired_statistic import contrast
@@ -157,6 +159,57 @@ def draw_afferents(new, existing, record, k, rng):
         raise Infeasible(f"{new['unit_id']}: fewer than {k} positive-probability afferents")
     picks = rng.choice(len(existing), size=k, replace=False, p=w / w.sum())
     return [existing[int(i)]["unit_id"] for i in picks]
+
+
+def distance_shuffle(afferents, units, seed):
+    """Part D's degree- and pathway-preserving distance shuffle (3.3): {post id: [pre ids]} -> the same keys,
+    each post unit keeping its in-degree and the multiset of pathway cells of its afferents, partners redrawn
+    uniformly (distance ignored) among the units of its map cell with that pathway cell, without replacement.
+    A pathway cell with fewer candidates than it needs is REFUSED (Infeasible)."""
+    by_id = {u["unit_id"]: u for u in units}
+    rng = random.Random(zlib.crc32(b"g4d/distance-shuffle") ^ seed)
+    out = {}
+    for post_id in sorted(afferents):
+        post = by_id[post_id]
+        need = {}
+        for pre_id in afferents[post_id]:
+            need.setdefault(pathway_cell(by_id[pre_id], post), []).append(pre_id)
+        picks = []
+        for cell in sorted(need):
+            pool = [
+                u["unit_id"]
+                for u in units
+                if u["unit_id"] != post_id
+                and u["position"][:2] == post["position"][:2]
+                and pathway_cell(u, post) == cell
+            ]
+            if len(pool) < len(need[cell]):
+                raise Infeasible(f"post {post_id}: pathway cell {cell} has {len(pool)} candidates")
+            picks += rng.sample(sorted(pool), len(need[cell]))
+        out[post_id] = picks
+    return out
+
+
+def twin_weights(new, existing, record):
+    """Part D's layer x sign twin (3.3): p(existing -> new) with the layer target and the target sign removed,
+    distance and source sign kept -- kernel x c(sign of the source), c(s) the mean of CONN_PROB over every
+    target population and every source population of sign s. Drawn with the same k, so degree is matched."""
+    rec = _check(record)
+    c = {
+        s: float(
+            np.mean(
+                [CONN_PROB[t][p] for t in range(8) for p in range(8) if (p % 2 == 0) == (s > 0)]
+            )
+        )
+        for s in (1, -1)
+    }
+    ua, ud, ux, uy, _ = new["position"]
+    out = np.zeros(len(existing))
+    for j, v in enumerate(existing):
+        va, vd, vx, vy, _ = v["position"]
+        if (ua, ud) == (va, vd):
+            out[j] = c[1 if v["sign"] > 0 else -1] * kernel_shape(rec)(np.hypot(ux - vx, uy - vy))
+    return out
 
 
 def reach_u(units, witness, record, *, seed, k=K_AFFERENTS, budget=BUDGET, batch=BATCH):
