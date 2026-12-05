@@ -1003,3 +1003,38 @@ is not "blocked". The file now holds 20.
    the "source exhausted" row.
 
 The retention file now holds 23 tests.
+
+## 29. The held runner and cell (a)'s source (plan blocking items 4 and 5), built 2026-12-05
+
+**`growth_campaign.run_held_arm(cell, arm, ledger, held_arms, ...)`**, cells `C1`, `F`, `a`. One (seed,
+cell) run of the TARGETED arm on a learner that already holds the solved problems of `held_arms` (arms on
+the SAME learner; anything else is refused). By construction: `held=` is `held_reads(held_arms)`, the
+assertion's texts are the same list, `report=` is the arm's commit report, and the loop runs through
+`Grower.run`. C1 = no candidate rule; F = the assertion over the plain trace-trained source; (a) = the
+assertion over the masked source. It returns `run_arm`'s outcome plus `blocked_by_retention`,
+`source_exhausted`, held items lost per held problem at the end, and for (a) the lines masked and how
+many of them are the second problem's OWN word lines (a cost of the mask, reported, not hidden).
+`run_arm` itself is unchanged.
+
+**Cell (a)'s source: `targeted_source(masked=)` with `held_early_lines(arm, held_arms)`.** The masked
+lines are every line that spikes inside a unit's window (12) on any taught text of any held problem: the
+held texts' own word lines and the lowest-index silent lines. **Author's reading of "trained with input
+weights masked", for A and B:** each candidate is trace-trained as today, its weights on the masked lines
+are then set to zero BEFORE it is scored, so selection and admission see the masked unit (the training
+rule itself is not changed; no new learning verb). A unit that is zero on all those lines cannot cross on
+a held text, so in (a) the assertion refuses nothing and any difference between F and (a) is the cost or
+gain of the mask, not of refusals. Default `masked=()` changes nothing (red).
+
+**Not built, and why.** The fixture-side own-lines readout switch and cell T's switch as loop cells
+(next). The campaign driver over the block (prints the block and amendment (i)'s built sha, 5df1e388,
+before the first row). **Cell (b), negatives: PROPOSED, not built.** The trace rule has no notion of a
+negative, so (b) needs a new update. Proposal for A and B: after each training epoch, for every held text
+on which the candidate crosses inside its window, dW_i = -eta x e_i on that text's trace (push the drive
+down on the lines that made it cross); label-free, the held text's label never read. That is a new
+learning rule (it needs its own gradient-claim declaration), so it is not written until they confirm the
+rule's text. (b) is report-only and runs last, so it blocks nothing.
+
+Reds: C1 through the runner ends blocked with its one disposition row and the held problem intact; held
+arms on another learner and an unknown cell are refused; the mask is exactly the early lines, masked
+units pass the assertion with zero refused, the default source is unchanged; the retention block and the
+confirmatory block admit none of each other's seeds, and 9600-9607 is unregistered.

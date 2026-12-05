@@ -672,3 +672,46 @@ def test_a_blocked_row_cut_short_is_written_at_the_next_pose_and_a_later_run_is_
     assert len(_rows(g.ledger, grower.BLOCKED_KIND)) == 1
     g2.run("p")  # a later run (a retry under the same budget: one attempt)
     assert seen and not any(seen)  # mid-run the old disposition does not read blocked
+
+
+def _held_run(tmp_path, cell, name):
+    first, arm = _silent_arm()
+    assert first.attempt(400)
+    ledger = gl.Ledger(tmp_path / name, gl.BudgetValues(first=tp.FIRST_BUDGET, beta=None))
+    out = gc.run_held_arm(cell, arm, ledger, [first], admission=_admission(), epochs=20)
+    return out, ledger, first, arm
+
+
+def test_the_held_runner_runs_cell_c1_through_the_grower_and_reports_the_disposition(tmp_path):
+    """Plan blocking item 5: `held=` by construction, the loop through Grower.run, so the early stop
+    writes its row. Dev seed 9000, a fixture: the same run as the natural fixture above."""
+    out, ledger, first, arm = _held_run(tmp_path, "C1", "c1.bin")
+    assert out["state"] == "UNSOLVED" and out["blocked_by_retention"]
+    assert out["held_lost"] == {HELD.id: 0} and not out["source_exhausted"]
+    (pose,) = _rows(ledger, grower.POSE_KIND)
+    assert set(pose["held"]) == {HELD.id} and len(_rows(ledger, grower.BLOCKED_KIND)) == 1
+    with pytest.raises(ValueError, match="SAME learner"):
+        other = gc.ArmLearner(tp.canonical_incumbent(SEED), HELD, SEED)
+        gc.run_held_arm("C1", arm, ledger, [other], admission=_admission())
+    with pytest.raises(ValueError, match="unknown held cell"):
+        gc.run_held_arm("b", arm, ledger, [first], admission=_admission())
+
+
+def test_cell_a_masks_every_line_early_in_a_held_text_and_its_units_pass_the_assertion(tmp_path):
+    """Cell (a): candidates are zero on every line inside a unit's window in any held text, so none
+    can cross on a held text and the assertion refuses none of them."""
+    from snn_data_lake.growth.grown_code import latency
+    from snn_data_lake.readout.interaction_learning import text_features
+
+    first, arm = _silent_arm()
+    masked = gc.held_early_lines(arm, [first])
+    n_in = arm.learner.n_in
+    codes = [tuple(arm.learner.encode(text_features(t, n_in))) for t in first.texts]
+    assert masked == {k for c in codes for k, r in enumerate(c) if r < 12} and masked
+    source = gc.targeted_source(arm, train={**gc.TRAIN, "epochs": 2}, k=1, masked=masked)
+    units, evals, report = gc.silent_source(source, arm, [first])(9)
+    assert len(units) == 9 and report["refused"] == 0 and report["draws"] == 1
+    assert all(u.w_in[k] == 0.0 for u in units for k in masked)
+    assert all(latency(u, c, arm.learner.tau) is None for u in units for c in codes)
+    plain = gc.targeted_source(arm, train={**gc.TRAIN, "epochs": 2}, k=1)(9)[0]
+    assert any(u.w_in[k] != 0.0 for u in plain for k in masked)  # the default source is unchanged

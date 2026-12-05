@@ -74,9 +74,21 @@ FEED_SEEDS = tuple(range(9200, 9208))
 FEED_RESERVE_SEEDS = tuple(range(9208, 9216))
 T1_SEEDS = tuple(range(9300, 9308))  # T1 + Astra, PRESIZED included
 T1_RESERVE_SEEDS = tuple(range(9308, 9316))
-# Amendment 2026-12-05 (j) registered 9600-9615 for the retention fresh-block plan and was WITHDRAWN the
-# same hour, before any run: the frozen widening prereg (PR 17) uses 9600-9604 and 9610-9699. The
-# plan's block is registered here again, by a re-dated (j), once the board names a new one.
+# Dated pre-data amendment 2026-12-05 (j), re-dated (g3-growth-loop.md): the retention fresh-block
+# plan's block (g3-retention-fresh-block-PLAN-DRAFT-1205.md r2, confirmed by reviewers A and B). Its
+# first claim, 9600-9615, was WITHDRAWN before any run (the frozen widening prereg, PR 17, uses
+# 9600-9604 and 9610-9699). Nothing has run. The block sits beside the confirmatory block 9400-9415:
+# two distinct families, and `preflight` admits neither with a seed of the other.
+RETENTION_SEEDS = tuple(range(9440, 9448))  # read once
+RETENTION_RESERVE_SEEDS = tuple(
+    range(9448, 9456)
+)  # the plan's section 7 sizing only, never a retry
+RETENTION_BOARD_CLAIM = {
+    "file": "memory/archive/sndl-board-live/SEEDS.md",
+    "line": 80,  # line 77 (9600-9615) withdrawn 17:45Z, never run
+    "time": "2026-12-05T17:43Z",
+    "sha256": "f4d8cd34c127f222fe8d5977a586ceebba94a1ece65d46f94aa5aa6be8da6535",
+}
 RED_SEEDS = tuple(range(9900, 10000))  # constructed reds and fixtures
 FAMILIES = (
     CONFIRMATORY_SEEDS,
@@ -85,6 +97,8 @@ FAMILIES = (
     FEED_RESERVE_SEEDS,
     T1_SEEDS,
     T1_RESERVE_SEEDS,
+    RETENTION_SEEDS,
+    RETENTION_RESERVE_SEEDS,
 )
 BLOCK = (9000, 10000)
 REGISTERED = frozenset(DEV_SEEDS).union(*FAMILIES, RED_SEEDS)
@@ -528,12 +542,29 @@ def _sign(i, count):
     return 1 if i < count - 1 else -1  # a batch's LAST unit is its one inhibitory unit (2.7)
 
 
-def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False):
+def held_early_lines(arm, held_arms, window=TRAIN["window"]):
+    """The input lines that spike inside a grown unit's window on ANY taught text of ANY held problem:
+    the held texts' own word lines and the lowest-index silent lines every text carries (the reader's
+    tie rule). A unit whose input weights are zero on all of them cannot cross on a held text."""
+    learner = arm.learner
+    return frozenset(
+        k
+        for held in held_arms
+        for text in held.texts
+        for k, rank in enumerate(learner.encode(text_features(text, learner.n_in)))
+        if rank < window
+    )
+
+
+def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False, masked=()):
     """2.5 + V3: per batch slot, `k` candidates trace-trained against the learner's CURRENT residual (re-read
     at every draw), the one with the largest Eq. 6 contribution on the validation presentations kept (ties to
     the lowest unit_id); losers are never admitted. Returns source(count) -> (units, evaluations).
     `shuffle` is C10's control: at every draw the taught items' label vectors are permuted across the items
-    before trace-training (the draw's own stream); selection still reads the TRUE validation labels."""
+    before trace-training (the draw's own stream); selection still reads the TRUE validation labels.
+    `masked` (the retention plan's cell (a); default none, nothing changes): input lines whose weight
+    is set to zero in every candidate after its trace-training and BEFORE it is scored, so selection
+    and admission see the masked unit."""
     from snn_data_lake.growth.candidate_lifecycle import contribution
     from snn_data_lake.growth.grown_code import segment_psp
 
@@ -566,6 +597,8 @@ def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False):
                     t["epochs"],
                     seed=_unit_stream("candidate", arm.seed, uid),
                 )
+                if masked:
+                    row = tuple(0.0 if line in masked else w for line, w in enumerate(row))
                 unit = GrownUnit(
                     uid, row, t["threshold"], t["window"], _sign(i, count), (0.0,) * n_labels
                 )
@@ -746,6 +779,69 @@ def run_arm(
         "future_solved": solved and arm.future_solved(),
         "size": len(arm.segment) if solved else None,
         "state": state,
+    }
+
+
+#: the retention plan's loop cells that hold solved problems: candidate rule -> how its source is built
+HELD_CELLS = ("C1", "F", "a")
+
+
+def run_held_arm(
+    cell, arm, ledger, held_arms, *, unit_arm="BATCH9", unit_k=K_PRIMARY, admission=None, **loop
+):
+    """One (seed, cell) run of the retention fresh-block plan's held cells: the TARGETED arm grown on a
+    learner that already holds the solved problems of `held_arms`. BY CONSTRUCTION `held=` and the
+    admission assertion's texts come from that one list, and the loop runs through `Grower.run` (the
+    per-run stop count and the disposition rows live there). Cells: C1 no candidate rule; F the
+    admission assertion over the plain trace-trained source; (a) the assertion over the source masked
+    off `held_early_lines`. The readout-side fixture switch is the caller's (nothing in the learner
+    changes here). Returns run_arm's outcome plus the dispositions and the lines (a) masked."""
+    if cell not in HELD_CELLS:
+        raise ValueError(f"unknown held cell {cell!r}: {HELD_CELLS}")
+    if not held_arms or any(held.learner is not arm.learner for held in held_arms):
+        raise ValueError("a held cell needs held arms on the SAME learner as the grown arm")
+    if arm.hold_outputs:
+        raise ValueError("a held cell grows the TARGETED arm (outputs not held)")
+    problem = arm.problem
+    masked = held_early_lines(arm, held_arms) if cell == "a" else frozenset()
+    source = targeted_source(arm, masked=masked)
+    if cell != "C1":
+        source = silent_source(source, arm, held_arms)
+    loop.setdefault("epochs", EPOCHS)
+    grower = Grower.over_ledger(ledger)
+    grower.pose_arm(
+        arm,
+        problem.id,
+        source,
+        unit_arm=unit_arm,
+        k=unit_k,
+        gated=True,
+        admission=admission,
+        n_codes=problem.n_teach_codes(arm.seed),
+        resolve_problem=lambda pid: pid == problem.id,
+        held=held_reads(held_arms),
+        report=arm.commit_report,
+        **loop,
+    )
+    state = grower.run(problem.id).state
+    arm.terminal_readings = tuple(arm.readings)
+    solved = state == "SOLVED"
+    own = {
+        k for text in arm.texts for k, x in enumerate(text_features(text, arm.learner.n_in)) if x
+    }
+    return {
+        "solved": solved,
+        "future_solved": solved and arm.future_solved(),
+        "size": len(arm.segment) if solved else None,
+        "state": state,
+        "blocked_by_retention": grower.blocked_by_retention(problem.id),
+        "source_exhausted": any(
+            r.get("kind") == "taught_source_exhausted" and r.get("problem_id") == problem.id
+            for r in ledger.events()
+        ),
+        "held_lost": {held.problem.id: held.held_read().count(False) for held in held_arms},
+        "masked_lines": len(masked),
+        "own_word_lines_masked": len(masked & own),
     }
 
 

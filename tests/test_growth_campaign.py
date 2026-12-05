@@ -302,3 +302,27 @@ def test_the_old_block_9100_9115_is_refused_by_name_and_the_moved_block_is_9400_
         with pytest.raises(PermissionError, match="old block 9100-9115"):
             gc.preflight(list(old), go="lead, written")
     assert not set(gc.EXPOSED_F32) & gc.REGISTERED and not set(gc.WITHDRAWN) & gc.REGISTERED
+
+
+def test_the_retention_block_9440_9455_and_the_confirmatory_block_admit_none_of_each_others_seeds():
+    """Amendment (j), re-dated: two distinct families side by side; 9600-9615 is not registered."""
+    assert gc.RETENTION_SEEDS == tuple(range(9440, 9448))
+    assert gc.RETENTION_RESERVE_SEEDS == tuple(range(9448, 9456))
+    families = (
+        gc.CONFIRMATORY_SEEDS,
+        gc.RESERVE_SEEDS,
+        gc.RETENTION_SEEDS,
+        gc.RETENTION_RESERVE_SEEDS,
+    )
+    assert sum(len(f) for f in families) == len(set().union(*families)) == 32
+    for mixed in (
+        gc.CONFIRMATORY_SEEDS[:7] + gc.RETENTION_SEEDS[:1],
+        gc.RETENTION_SEEDS[:7] + gc.RESERVE_SEEDS[:1],
+        gc.RETENTION_SEEDS + gc.RETENTION_RESERVE_SEEDS[:1],
+    ):
+        with pytest.raises(PermissionError, match="not that exact block"):
+            gc.preflight(mixed, go="a written go")
+    with pytest.raises(PermissionError, match="written go"):
+        gc.preflight(gc.RETENTION_SEEDS)
+    with pytest.raises(PermissionError, match="no registered block"):
+        gc.preflight(tuple(range(9600, 9608)), go="a written go")

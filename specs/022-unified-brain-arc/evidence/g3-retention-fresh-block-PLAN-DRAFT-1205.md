@@ -41,12 +41,13 @@ block; otherwise it is not a fix (P8: no second look on the same block, no loose
 
 A freshly claimed block of 16 consecutive seeds inside G3's 9000-9999 range that is on no board line and
 was never read: 8 for the read, 8 held as reserve for the one case of section 7 (sizing), never for a
-retry. **The block: NOT YET NAMED.** 9600-9615 was claimed (board line 77, 17:27Z) and withdrawn the same
-hour before any run: the frozen widening prereg (PR 17) uses 9600-9604 and 9610-9699. Not 9500-9515
-either (9500 was named as the fallback for G3's confirmatory block). The board names a new 16-seed block;
-its numbers and the board sha are written here and registered in `growth_campaign` by a re-dated
-amendment (j) before any run. Before the first row the runner prints the block's numbers and the built
-sha of amendment (i) (B). Dev seeds 9000-9015 (amendment (h)) and 9100-9115 are not used.
+retry. **The block: read 9440-9447, reserve 9448-9455** (board claim SEEDS.md line 80, 2026-12-05 17:43Z;
+board 80 lines, sha256 f4d8cd34c127f222fe8d5977a586ceebba94a1ece65d46f94aa5aa6be8da6535, checked against
+every origin ref). An earlier claim, 9600-9615 (line 77), was withdrawn the same hour before any run: the
+frozen widening prereg (PR 17) uses 9600-9604 and 9610-9699. Registered in `growth_campaign` by the
+re-dated amendment (j), as a family distinct from the confirmatory block 9400-9415 beside it. Before the
+first row the runner prints the block's numbers and the built sha of amendment (i) (B). Dev seeds
+9000-9015 (amendment (h)) and 9100-9115 are not used.
 
 ## 4. Problems
 
