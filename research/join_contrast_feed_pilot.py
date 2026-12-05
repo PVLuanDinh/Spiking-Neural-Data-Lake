@@ -1,0 +1,138 @@
+"""FEED-only slice of the joined-vs-feed-only contrast's pilot (JOIN-CONTRAST-PREREG-DRAFT-1205.md, frozen
+sha256 a7c830b1...; amendment A1 proposed). NOT RUN: the grown unit's feed-column law (B2) is in debate, so
+`run_feed_seed` takes it as one injected function, and a missing law is REFUSED.
+
+One seed, one throwaway home, the posed path on F32's reset fork of THE reservoir:
+1. bind problem A through CanonicalGrowthAdapter.for_brain, every unit id the source can emit carrying its feed column
+   (`feed_column(seed, unit_id, pool_n)`) and its return rows (`return_rows(labels)`);
+2. grow A with GrowthLoop over the adapter's own grown_source (G3's batch shape) until A is solved or paused;
+3. if A is solved, bind problem B (no growth) and teach it in the budget grid's steps, reading B's held-out ("future")
+   accuracy after each cumulative step, then A's held-out accuracy (the guard) once at the end.
+A seed whose A is not solved reads `{"solved_a": False, ...}` and nothing else (amendment A1).
+
+Seeds: only the claimed pilot block (9960-9967) or a fixture seed the board marked; `run_feed_seed` does not check the
+board, its caller does.
+"""
+
+import gc
+
+GRID = (25, 50, 100, 200, 400)  # the frozen budget grid (prereg r2 pre-pilot text)
+BATCH = 9  # G3's batch: 8 E + 1 I (grown_source's shape)
+#: attempts the growth loop may make on A: one per admitted batch under the first budget, plus a_max idle attempts;
+#: the teaching schedule is frozen at bind and an attempt past its end is refused, so it holds them all
+ATTEMPTS = -(-52 // BATCH) + 3
+
+
+def _accuracy(reads):
+    return sum(answer == label for answer, label in reads) / len(reads)
+
+
+def _read(owner, problem, seed, split):
+    from snn_data_lake.readout import taught_problems as tp
+
+    actor = owner._g9_actors[problem.id]
+    return _accuracy(
+        tp.read_split(
+            problem,
+            seed,
+            split,
+            lambda episode: owner.read_part_d_episode(
+                problem.id,
+                episode,
+                neuron_mask=[True] * len(actor.reader.learner.neurons),
+                return_mask=[True] * (0 if actor.port is None else len(actor.port.rows)),
+                return_neutered=False,
+            ),
+        )
+    )
+
+
+def _factory(owner, problem, seed):
+    labels = list(owner.brain._ixn.responses)
+    return {
+        "problem_id": problem.id,
+        "labels": labels,
+        "seed": seed,
+        "arm": "RSTDP_BRAIN",
+        "population_origin": "born",
+        "units": [],
+        "birth_rows": [],
+        "w_feed": [[] for _ in range(owner.reservoir.n)],
+        "t_post_g": 15.0,
+        "source_signs": {label: 1 for label in labels},
+        "attachments": [],
+        "out_eligible": [],
+    }
+
+
+def _bind(owner, problem, seed, projections, epochs):
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
+
+    schedule = tuple(
+        tuple(tuple(episode) for episode in epoch) for epoch in problem.teach_epochs(seed, epochs)
+    )
+    return CanonicalGrowthAdapter.for_brain(
+        owner,
+        problem,
+        factory=_factory(owner, problem, seed),
+        teach_schedule=schedule,
+        projections=projections,
+    )
+
+
+def run_feed_seed(seed, *, feed_column, return_rows, problem_a, problem_b, epochs=400, site=None):
+    """The FEED arm on one seed (see the module docstring). `feed_column(seed, unit_id, pool_n)` returns that unit's
+    pool_n feed weights (the B2 law); `return_rows(labels)` its return rows. REFUSED: no law given."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.growth.growth_loop import BudgetValues, GrowthLoop, Ledger, make_admission
+    from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.substrate import home
+
+    if not callable(feed_column) or not callable(return_rows):
+        raise ValueError("REFUSED: the feed-column law (B2) and the return rows must be given")
+    site = site or {"site": (0.5 / 14, 1.5 / 4), "centre_um": (0.0, 0.0), "density_per_mm2": 2.7e4}
+    with home.throwaway_home():
+        owner = make_brain(seed=seed, persist=True)
+        try:
+            if owner._r2_fault is not None:
+                raise RuntimeError(f"REFUSED: the brain booted with an R2 fault: {owner._r2_fault}")
+            labels = list(owner.brain._ixn.responses)
+            n = owner.reservoir.n
+            projections = {
+                str(uid): {
+                    "feed": [float(w) for w in feed_column(seed, uid, n)],
+                    "return": return_rows(labels),
+                }
+                for uid in range(tp.FIRST_BUDGET)
+            }
+            adapter = _bind(owner, problem_a, seed, projections, epochs * ATTEMPTS)
+            ledger = Ledger(home.knowledge_path(), BudgetValues(first=tp.FIRST_BUDGET, beta=None))
+            loop = GrowthLoop(
+                adapter,
+                problem_a.id,
+                ledger,
+                adapter.grown_source(),
+                BATCH,
+                epochs=epochs,
+                n_codes=problem_a.n_teach_codes(seed),
+                admission=make_admission(seed=seed, **site),
+                resolve_problem=lambda pid: pid == problem_a.id,
+            )
+            record = loop.run()
+            out = {"seed": seed, "solved_a": record.state == "SOLVED", "state_a": record.state}
+            out["units_a"] = len(adapter.segment)
+            if not out["solved_a"]:
+                return out
+            b = _bind(owner, problem_b, seed, {}, GRID[-1])
+            taught, curve = 0, {}
+            for budget in GRID:
+                b.attempt(budget - taught)
+                taught = budget
+                curve[budget] = _read(owner, problem_b, seed, "future")
+            out["b_future_by_budget"] = curve
+            out["a_future"] = _read(owner, problem_a, seed, "future")
+            return out
+        finally:
+            owner.close()
+            del owner
+            gc.collect()

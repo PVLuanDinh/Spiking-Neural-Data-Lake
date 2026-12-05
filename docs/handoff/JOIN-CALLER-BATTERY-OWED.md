@@ -18,4 +18,5 @@ Branch claude/project-thread-a4e6s9, base main f37dd1bf. UNCERTIFIED, NOT TO MER
 | prereg FREEZE (sha256 a7c830b1467159f59e9c9eaae538f26ce9942a5e31302f3f819b0c184d85b427) | 18f32e3 | doc gates; sample_size_gate --assert on the frozen file (its P1 section is filled after the pilot by a dated amendment, which the gate must accept) |
 | join_in_transaction (r3 point 3: join on a copy, commit only if it holds) | 255ffcb | full pytest (ran test_join_leave 15 + test_join_contrast_reading: pass), ruff clean |
 | B2 feed-column options note (docs only) | ef30faf | doc gates |
-| prereg amendment A1 (FEED never solves A), proposed | (a1 commit) | doc gates |
+| prereg amendment A1 (FEED never solves A), proposed | d87a69f | doc gates |
+| FEED-only pilot slice driver (research/join_contrast_feed_pilot.py, injected B2 law, NOT RUN) | (driver commit) | full pytest (ran test_join_contrast_feed_pilot: 2 pass), ruff; p4c_ratchet / doc_command_guard if they scan research/ |
