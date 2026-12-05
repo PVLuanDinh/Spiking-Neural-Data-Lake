@@ -451,3 +451,49 @@ alone; S0C1 excluded; ii.xor kept as a candidate; STATE alone counting.
   If ac1d behaves the same way, FEED sits at the floor at every budget and the band rule finds nothing. That outcome
   is a B failure, not an A failure: the population result for A stands, attempt 4 is not counted as failed, and B
   goes back to the debate. Any re-run to size a new B needs a ruling from C and D first.
+
+## DECIDED 2026-12-05 11:33Z by reviewers C and D (three rounds, both signed): no JOIN vs FEED on one-turn posed problems (pre-data record)
+
+Trigger: a finding from the landing holder on exposed fixture seed 9000. The posed pool runs one kernel tick per
+percept, with delay-1 synapses, from a reset fork, and c1d, ac1d, ii.xor and ii.twin are one turn per episode. So a
+joined unit's recurrent synapses never deliver inside a posed read: 0 of 8,192 born feature cells changed in 12 of 12
+join configurations, while a two-turn sequence shows 1 to 62 changes. A second finding: the "one input per joined unit
+at weight 0" readout rule has no form that is both neutral at widening and learnable on the rank-coding learner.
+
+1. **Pre-data line.** On one-turn posed problems (c1d, ac1d, ii.xor, ii.twin), JOIN can only be "one added readout
+   feature per joined unit", never pool membership: there is one kernel tick from a reset fork, and delay-1 synapses
+   mean no recurrent synapse delivers before the read. JOIN vs FEED is NOT run there. 772000-772063 stay unspent. No
+   NULL-RECORD is written, and a one-turn null never counts toward dropping the join.
+2. **Attempt 4 is read as FEED-only.** It answers whether posed growth forms a population that solves c1d, and where
+   FEED sits on B (ac1d). Nothing in it speaks to the join.
+3. **In plain words.** With the join held back, grown units do not enter the live reservoir at all: fed units get no
+   wake-tick feed, and the posed path reads a reset fork. The join is the only designed route for a grown unit into
+   the live reservoir, and it is unmeasured, not rejected.
+4. **Live path.** The join stays unwired on the live path until a contrast exists. The timing rule stands (join at
+   the first sleep review that keeps the unit). The first live join is Luan's own yes.
+5. **The contrast, two rungs** (text drafted separately by this thread):
+   - **5a. Pool level, on continuous streams**, on D3's E1 harness (memory capacity on rank-1, multi and wake streams;
+     firing rate). Arms: the joined pool; a pool born at the larger size (control); the unchanged pool (baseline).
+     "Feed-only" on a continuous stream IS the unchanged pool, because fed units get no wake-tick feed, so this is
+     two treatments plus a baseline. Throwaway pools only. Dev seeds are claimed on the board through the
+     coordinator before any run, and the D3 thread reads the plan. It may report a capacity difference and gates on
+     harm; it cannot by itself license the live join as a benefit.
+   - **5b. Posed, on the existing three-turn i.\* family**, i.S0C1 first (B = S0C0 by the written rule). It needs,
+     first and from others:
+     - the adapter diagnosing with history (G3 thread, read by A and B);
+     - the landing holder confirming in code that pool state is carried across the turns of one episode, that
+       context turns step it, and whether the probe-turn read uses that turn's features alone or the whole episode's.
+     If a history-aware read would change the certificate's meaning, a new pinned two-turn problem comes under its
+     own amendment.
+6. **Readout widening law.** A widening law for the rank-coded learner is its own row (G9's widening needs it); it is
+   not this contrast.
+7. **G3 amendment (d).** It gets a dated line (the coordinator is asking the G3 thread).
+
+Losing positions: running rule L with a width control now; building the join on the live path before a contrast.
+
+**As built on PR 31 (answer to the coordinator's 11:31Z check):** no JOIN arm reader exists. The pool side is built:
+`join_fed_unit`, `join_in_transaction`, the option (c) row `inherited_encoder_row`, and `permuted_row` for JOIN-PERM.
+The reader side never was: no readout-widening rule was chosen or coded, and nothing grows a learner neuron's synapse
+count, weights, eligibility or spike-time lists. That part was to come from the landing thread's readout-width growth.
+So finding 1 bounds a design that was never run, and finding 2's build fact (widening must grow the synapse count) is
+open for row 6.
