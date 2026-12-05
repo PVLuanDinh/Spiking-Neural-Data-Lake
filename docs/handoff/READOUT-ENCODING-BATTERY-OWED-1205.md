@@ -14,6 +14,7 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 | contest result (seed files, reading, note) and the T4 re-cut text draft r0, docs and data only | aa4640af, this commit | ASCII check; sample_size_gate (only the base's red) | doc gates; full battery |
 | T4 re-cut text draft r1 (form X as ruled by C and D), docs only | this commit | ASCII check | doc gates; full battery |
 | T4 re-cut freeze (seeds 48689-48712) and the runner's t4 mode (pd_p1_acc, part_d_read, line_rates, t4_seed, t4_reading) | 30861380, this commit | tests/test_event_code.py (6 pass: planted fail, uncounted seed, 2 and 3 VOID seeds, 9 counted cells, changed reader refused, planted loss named); self-check; t4smoke on 7300 exit 0; dormancy, gradient_claim --assert, p4c --assert OK; ruff | full battery |
+| T4 fold before any seed: attempt marker + crashed VOID, live-cell floor (E3), runner hash checked against the pin line | this commit | tests/test_event_code.py (7 pass, incl. 11 counted / 2 VOID = 9 live, two crashed seeds, planted crash refuses a rerun); t4smoke exit 0; dormancy, gradient_claim, p4c, ruff OK | full battery |
 
 ## Reds seen at the build, and whose they are
 

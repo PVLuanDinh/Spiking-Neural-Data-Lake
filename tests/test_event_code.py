@@ -159,3 +159,35 @@ def test_t4_recut_cells_and_reading():
 
     with pytest.raises(SystemExit, match="reader file changed"):
         run.t4_reading(rows({5: other_reader}))
+    # Errata E3: the floor is on live cells. 11 counted with 2 VOID = 9 live -> VOID as a whole.
+    nine = run.t4_reading(rows({**dict.fromkeys(range(13), unsolved), 13: leak, 14: leak}))
+    assert nine["counted_cells"] == 11 and nine["live_cells"] == 9 and nine["t4_void_as_a_whole"]
+    # a crashed seed is VOID with its cause and counts toward the limit of 2
+    full = rows()
+    crash = run.t4_reading(full[2:], crashed=run.T4_SEEDS[:2])
+    assert (
+        crash["void_seeds"][str(run.T4_SEEDS[0])] == "crashed" and not crash["t4_void_as_a_whole"]
+    )
+    worse = run.t4_reading(rows({5: leak})[2:], crashed=run.T4_SEEDS[:2])
+    assert worse["t4_void_as_a_whole"]
+    with pytest.raises(SystemExit, match="not the pinned one"):
+        run.t4_reading(full, pin="f" * 64)
+    assert len(run.t4_pin()) == 64
+
+
+def test_t4_attempt_marker_refuses_a_rerun(tmp_path, monkeypatch):
+    run = readout_contest
+    seed = run.T4_SEEDS[0]
+
+    def crash(*a, **k):
+        raise RuntimeError("planted crash")
+
+    monkeypatch.setattr(run, "t4_seed", crash)
+    with pytest.raises(RuntimeError):
+        run.t4_main(["t4", str(tmp_path), str(seed)])
+    assert (tmp_path / f"t4_seed_{seed}.json.attempt").exists()
+    assert not (tmp_path / f"t4_seed_{seed}.json").exists()
+    with pytest.raises(SystemExit, match="was attempted"):
+        run.t4_main(["t4", str(tmp_path), str(seed)])
+    with pytest.raises(SystemExit, match="never attempted"):
+        run.t4_main(["t4read", str(tmp_path)])

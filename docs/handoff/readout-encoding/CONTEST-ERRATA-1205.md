@@ -62,3 +62,18 @@ lines only, apart from one docstring line), and the ten contest seed files keep 
   bdc142a2312aed2668161a3ca881c37bdb19eb670d2601193914baaad02ed198
 - Reader `src/snn_data_lake/readout/event_code.py`: unchanged,
   2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373
+
+## T4 re-cut: one fold before any seed (2026-12-05, reviewers C and D; no T4 seed read)
+
+- E3 (dated, reviewer D): the T4 text's "under 10 counted cells, T4 is VOID" is read on LIVE cells, counted and not VOID.
+  As first built, 11 counted with 2 VOID passed on 9 judged cells; the text's intent is at least 10 judged cells.
+- Crashes (reviewer C's condition for the run): each seed writes an attempt marker before computing; a rerun over a
+  marker is refused; the read counts a marker without a result as a VOID seed with cause "crashed", toward the limit of 2.
+  Said plainly: a crashed seed counts toward the limit of 2 VOID seeds, so a box restart during the run can void T4 as a
+  whole. The seeds run 3 at a time (each takes a few minutes), well inside the cloud's 2-hour background limit.
+- The read compares the seed files' runner hash with the pin line below, not only with each other.
+- The frozen text's title line still says "draft r1, NOT frozen"; it is not edited. The freeze is commit 30861380, the
+  file's sha256 (LF) 8bf2493a420f012ca953f57500b0a39c1c79a35b936de150e2ff30d4b0fb4a84. The result note says so.
+- This supersedes the runner pin bdc142a2... above. The read takes the last pin line.
+
+T4-RUNNER-PIN: d6db51361649e4233e7e55747d44ff748f98d2a8a54b42ee5036d7bc0e07c253

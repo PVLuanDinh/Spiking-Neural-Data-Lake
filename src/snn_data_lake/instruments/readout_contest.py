@@ -725,10 +725,28 @@ def t4_seed(seed, epochs=EPOCHS, pd_epochs=None, rates=True):
     return out
 
 
-def t4_reading(rows):
-    """The re-cut T4 over its per-seed rows: the PD-P1 gate, then the report cells (no bar)."""
+def t4_pin():
+    """The runner hash pinned in the errata file's T4-RUNNER-PIN line (the last one wins)."""
+    path = os.path.join(
+        os.path.dirname(__file__),
+        *[".."] * 3,
+        "docs/handoff/readout-encoding/CONTEST-ERRATA-1205.md",
+    )
+    with open(path, encoding="utf-8") as f:
+        pins = [ln.split()[-1] for ln in f if ln.startswith("T4-RUNNER-PIN: ")]
+    if not pins:
+        raise SystemExit("REFUSED: no T4-RUNNER-PIN line in the errata file")
+    return pins[-1]
+
+
+def t4_reading(rows, crashed=(), pin=None):
+    """The re-cut T4 over its per-seed rows: the PD-P1 gate, then the report cells (no bar).
+
+    crashed: seeds with an attempt marker and no result file. Each is a VOID seed, cause "crashed"."""
     if len({r["runner_sha256"] for r in rows}) != 1:
         raise SystemExit("REFUSED: the seed files were written by different runner versions")
+    if pin is not None and rows and rows[0]["runner_sha256"] != pin:
+        raise SystemExit("REFUSED: the seed files' runner hash is not the pinned one")
     if any(r["reader_sha256"] != READER_SHA256 for r in rows):
         raise SystemExit("REFUSED: the reader file changed; nothing is carried, every test reruns")
     counted = [r for r in rows if r["pd_p1"]["R"] >= 0.90]
@@ -737,7 +755,11 @@ def t4_reading(rows):
         bad = [a for a in T4_ARMS if r["pd_p1"][a]["shuffled_acc"] >= 0.90]
         if bad:
             void[str(r["seed"])] = f"shuffled labels solved PD-P1: {', '.join(bad)}"
-    whole = len(counted) < 10 or len(void) > 2
+    for seed in crashed:
+        void[str(seed)] = "crashed"
+    # Errata E3 (2026-12-05): the floor of 10 is on LIVE cells, counted and not VOID.
+    live_cells = sum(str(r["seed"]) not in void for r in counted)
+    whole = live_cells < 10 or len(void) > 2
     arms = {}
     for arm in T4_ARMS:
         live = [r for r in counted if str(r["seed"]) not in void]
@@ -792,7 +814,10 @@ def t4_reading(rows):
     return {
         "runner_sha256": rows[0]["runner_sha256"],
         "reader_sha256": rows[0]["reader_sha256"],
+        "runner_sha256_pinned": pin,
         "counted_cells": len(counted),
+        "live_cells": live_cells,
+        "crashed_seeds": sorted(crashed),
         "uncounted_seeds": [r["seed"] for r in rows if r not in counted],
         "void_seeds": void,
         "t4_void_as_a_whole": whole,
@@ -803,6 +828,7 @@ def t4_reading(rows):
         "s0c1_recurrence_zeroed": s0c1,
         "line_rates": rates,
         "refused": {str(r["seed"]): r["refused"] for r in rows},
+        "freeze": "T4-RECUT-TEXT-DRAFT-1205.md frozen at commit 30861380, sha256 (LF) 8bf2493a...",
     }
 
 
@@ -813,23 +839,30 @@ def t4_main(argv):
         return 0
     if argv[:1] == ["t4"] and len(argv) == 3 and int(argv[2]) in T4_SEEDS:
         path = os.path.join(argv[1], f"t4_seed_{int(argv[2])}.json")
-        if os.path.exists(path):
-            raise SystemExit(f"REFUSED: {path} exists; one attempt per seed")
+        try:  # the attempt marker is written before anything is computed; a crash leaves it behind
+            with open(path + ".attempt", "x", encoding="ascii") as f:
+                f.write("started\n")
+        except FileExistsError:
+            raise SystemExit(f"REFUSED: {path} was attempted; one attempt per seed") from None
         row = t4_seed(int(argv[2]))
         with open(path, "x", encoding="ascii") as f:
             json.dump(row, f)
         print(f"t4 seed {argv[2]} done")
         return 0
     if argv[:1] == ["t4read"] and len(argv) == 2:
-        paths = [os.path.join(argv[1], f"t4_seed_{s}.json") for s in T4_SEEDS]
-        missing = [p for p in paths if not os.path.exists(p)]
+        rows, crashed, missing = [], [], []
+        for s in T4_SEEDS:
+            p = os.path.join(argv[1], f"t4_seed_{s}.json")
+            if os.path.exists(p):
+                with open(p, encoding="ascii") as f:
+                    rows.append(json.load(f))
+            elif os.path.exists(p + ".attempt"):
+                crashed.append(s)
+            else:
+                missing.append(s)
         if missing:
-            raise SystemExit(f"REFUSED: {len(missing)} of {len(T4_SEEDS)} seed files missing")
-        rows = []
-        for p in paths:
-            with open(p, encoding="ascii") as f:
-                rows.append(json.load(f))
-        out = t4_reading(rows)
+            raise SystemExit(f"REFUSED: {len(missing)} of {len(T4_SEEDS)} seeds never attempted")
+        out = t4_reading(rows, crashed, t4_pin())
         with open(os.path.join(argv[1], "t4_reading.json"), "w", encoding="ascii") as f:
             json.dump(out, f, indent=1)
         print(json.dumps(out, indent=1))
