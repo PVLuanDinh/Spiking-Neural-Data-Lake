@@ -223,6 +223,9 @@ def test_r5_and_r7(tmp_path):
         == set(old_out) - {"admitted"}
         == {"solved", "future_solved", "size", "state"}
     )
+    # (B, 23:13Z): the disclosure field cannot vanish or change form unseen
+    for o in (out, old_out):
+        assert type(o["admitted"]) is int and o["admitted"] >= 0
     assert gc.disposition(out, arm) == {
         "disposition": "LEARNING_RULE_DEFICIT",
         "reader_config": {"stack": "OFF"},
