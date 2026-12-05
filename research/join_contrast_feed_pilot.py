@@ -21,7 +21,7 @@ import gc
 
 import numpy as np
 
-from snn_data_lake.growth.feed_readout import expected_out_degree
+from snn_data_lake.growth.feed_readout import expected_out_degree, feed_column_record
 
 GRID = (25, 50, 100, 200, 400)  # the frozen budget grid (prereg r2 pre-pilot text)
 BATCH = 9  # G3's batch: 8 E + 1 I (grown_source's shape)
@@ -91,10 +91,11 @@ def _bind(owner, problem, seed, projections, epochs):
     )
 
 
-def unit_sign(unit_id):
-    """The Dale sign grown_source gives candidate `unit_id`: every draw is one whole BATCH and its
-    LAST unit is the inhibitory one (growth_loop.grown_source, G3 3.4)."""
-    return -1 if unit_id % BATCH == BATCH - 1 else 1
+def unit_sign(ordinal):
+    """The Dale sign grown_source gives the problem's candidate `ordinal` (0 = its first): every
+    draw is one whole BATCH and its LAST unit is the inhibitory one (growth_loop.grown_source, G3
+    3.4)."""
+    return -1 if ordinal % BATCH == BATCH - 1 else 1
 
 
 def zero_return_rows(labels):
@@ -127,20 +128,22 @@ def run_feed_seed(seed, *, feed_column, return_rows, problem_a, problem_b, epoch
             degrees = {s: expected_out_degree(pool, s) for s in (1, -1)}
             if min(degrees.values()) < max(k / 2, 4):  # A2 item 2, before any seed reads
                 raise ValueError(f"REFUSED: A2 floor guard {degrees} < max(k/2, 4), k={k}")
+            ledger = Ledger(home.knowledge_path(), BudgetValues(first=tp.FIRST_BUDGET, beta=None))
+            base = ledger.next_unit_id()  # ids are lake-unique (G9 R-KEY-UNIQUE)
             columns = {
-                uid: feed_column(pool, seed, uid, unit_sign(uid)) for uid in range(MAX_UNIT_IDS)
+                uid: feed_column(pool, seed, uid, unit_sign(uid - base))
+                for uid in range(base, base + MAX_UNIT_IDS)
             }
             projections = {
                 str(uid): {"feed": [float(w) for w in col], "return": return_rows(labels)}
                 for uid, col in columns.items()
             }
             adapter = _bind(owner, problem_a, seed, projections, epochs * ATTEMPTS)
-            ledger = Ledger(home.knowledge_path(), BudgetValues(first=tp.FIRST_BUDGET, beta=None))
             loop = GrowthLoop(
                 adapter,
                 problem_a.id,
                 ledger,
-                adapter.grown_source(),
+                adapter.grown_source(ledger),
                 BATCH,
                 epochs=epochs,
                 n_codes=problem_a.n_teach_codes(seed),
@@ -154,8 +157,13 @@ def run_feed_seed(seed, *, feed_column, return_rows, problem_a, problem_b, epoch
             grown = [u.unit_id for u in adapter.segment if u.unit_id in columns]
             targets = {uid: int(np.count_nonzero(columns[uid])) for uid in grown}
             out["targets_per_unit"] = targets
-            # A2: a zero-target unit is counted, never redrawn, and void for FEED
+            out["feed_records"] = {
+                uid: feed_column_record(columns[uid], seed, uid) for uid in grown
+            }
+            # A2: a zero-target unit is counted, never redrawn; its seed leaves every paired FEED
+            # comparison and is counted
             out["void_units"] = [uid for uid, t in targets.items() if t == 0]
+            out["void_for_feed"] = bool(out["void_units"])
             if not out["solved_a"]:
                 return out
             b = _bind(owner, problem_b, seed, {}, GRID[-1])

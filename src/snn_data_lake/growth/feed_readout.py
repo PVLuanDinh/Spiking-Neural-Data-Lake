@@ -158,34 +158,72 @@ def inherited_encoder_row(unit, pool):
     return rescale_rows(padded, mean_row_norm(pool.w_in[born]))[0]
 
 
+JOIN_LAW_FEED = "join_law_feed.v1"
+
+
 def join_law_feed_column(pool, seed, unit_id, sign):
     """A grown unit's posed-path feed column by the pool's join law (JOIN-CONTRAST-PREREG-DRAFT
-    amendment A2, decided by reviewers C and D; one growth-loop binding value, cited, never stored).
-    For pool unit i, every entry of row i whose weight has the unit's sign tosses the coin
-    KernelLsmPool.draw_join uses (2/(N+1), `_retarget_p`); each hit adds |uniform(0, w)| x sign / g,
-    g the pool's input gain (external drive is multiplied by g before the kernel; recurrent weights
-    are delivered directly), so one entry at full PSP delivers one joined unit's synaptic event.
-    Entry i is drawn from numpy's default_rng([seed, unit_id, i]) alone. Returns pool.n floats."""
+    amendment A2; the binding law's home is amendment (d) of g3-growth-loop.md, settled by reviewers
+    C and D). Every pool ENTRY (row i, slot j) whose weight has the unit's sign (np.sign(w) == sign,
+    so a zero weight never matches) tosses the coin KernelLsmPool.draw_join uses (2/(N+1),
+    `_retarget_p`); a hit adds |uniform(0, w)| x sign / g to entry i of the column (hits on one row
+    add), g the pool's input gain (external drive is multiplied by g before the kernel; recurrent
+    weights are delivered directly), so one hit at full PSP delivers one joined unit's synaptic
+    event. Entry (i, j) draws coin then weight from numpy's default_rng([seed, unit_id, i, j]) alone.
+    The column is fixed at admission (`feed_column_record` journals it): a pool unit added later
+    takes a zero entry, never a re-derived one. Returns pool.n floats."""
     sign = 1 if sign > 0 else -1
     chance, bound = pool._retarget_p(), float(pool.config["w"])
     col = np.zeros(pool.n)
-    for i in range(pool.n):
-        matched = int(np.count_nonzero(np.sign(pool.w[i]) == sign))
-        rng = np.random.default_rng([int(seed), int(unit_id), i])
-        hits = rng.random(matched) < chance
-        col[i] = sign * float(np.sum(rng.uniform(0.0, bound, matched)[hits])) / float(pool.g)
+    for i, j in zip(*np.nonzero(np.sign(pool.w) == sign), strict=True):
+        rng = np.random.default_rng([int(seed), int(unit_id), int(i), int(j)])
+        if rng.random() < chance:
+            col[i] += sign * float(rng.uniform(0.0, bound)) / float(pool.g)
     return col
 
 
 def feed_column_digest(column):
-    """The digest an admit event carries in place of the column (A2 item 1)."""
+    """The column's crc32 (A2 item 1), carried with its kept pairs in `feed_column_record`."""
     return _column_crc(column)
 
 
+def feed_column_record(column, seed, unit_id):
+    """What the admit event journals for a feed column (A2 item 1): the law name, the stream key,
+    the kept (target, weight) pairs and the digest. The pairs, not the digest alone: re-deriving the
+    column after a leave would read zeroed rows."""
+    kept = [[int(i), float(column[i])] for i in np.flatnonzero(column)]
+    return {
+        "law": JOIN_LAW_FEED,
+        "key": [int(seed), int(unit_id)],
+        "pairs": kept,
+        "digest": feed_column_digest(column),
+    }
+
+
 def expected_out_degree(pool, sign):
-    """A2's floor guard: the expected number of feed targets of a unit with `sign` on this pool
-    (sign-matched entries x 2/(N+1)); it must be at least k/2 and at least 4 before any seed."""
+    """A2's floor guard: the expected number of feed targets of a unit with `sign` on this pool, the
+    measured sign-matched share of its entries x its entry count x 2/(N+1); it must be at least k/2
+    and at least 4 before any seed."""
     return int(np.count_nonzero(np.sign(pool.w) == (1 if sign > 0 else -1))) * pool._retarget_p()
+
+
+def return_fallback_weight(rule, sign):
+    """A2 item 4's fallback start value: the return port's own single-step size (R-STDP lr x a_plus)
+    carrying the source's sign."""
+    return (1 if sign > 0 else -1) * float(rule["lr"]) * float(rule["a_plus"])
+
+
+def return_start_reading(weights_by_episode, crossings, rule, sign):
+    """A2 item 4's red over the first 10 rewarded episodes. `weights_by_episode` lists the return
+    weights after each rewarded episode; `crossings` counts the target's threshold crossings in
+    them. TARGETS_SILENT: the target never crossed (the red cannot fire). MET: some weight exceeds
+    1% of `return_fallback_weight` in magnitude. RED: neither (the zero start is dropped for the
+    fallback)."""
+    if crossings < 1:
+        return "TARGETS_SILENT"
+    bar = 0.01 * abs(return_fallback_weight(rule, sign))
+    early = [w for ws in weights_by_episode[:10] for w in ws]
+    return "MET" if any(abs(w) > bar for w in early) else "RED"
 
 
 def join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag):

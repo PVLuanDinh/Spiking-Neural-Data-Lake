@@ -1,6 +1,6 @@
 """Amendment A2 (JOIN-CONTRAST-PREREG-DRAFT-1205.md, proposed): a grown unit's posed-path feed
-column by the pool's join law -- sparse, gain-corrected, derived per (seed, unit id, target index),
-never stored. Build fixtures only."""
+column by the pool's join law -- sparse, gain-corrected, one coin per sign-matched entry keyed
+(seed, unit id, row, slot), journaled as kept pairs. Build fixtures only."""
 
 import numpy as np
 import pytest
@@ -9,7 +9,10 @@ import snn_data_lake.reservoir.recurrent_pool as rp
 from snn_data_lake.growth.feed_readout import (
     expected_out_degree,
     feed_column_digest,
+    feed_column_record,
     join_law_feed_column,
+    return_fallback_weight,
+    return_start_reading,
 )
 from snn_data_lake.growth.grown_code import GrownUnit
 from snn_data_lake.growth.grown_feed import check_feed
@@ -39,24 +42,51 @@ def test_the_column_is_sparse_signed_bounded_by_w_over_g_and_deterministic(sign)
     check_feed(col[:, None], (unit,))  # Dale-side by construction
 
 
-def test_each_entry_comes_from_its_own_target_stream():
-    """Entry i depends only on (seed, unit id, i) and row i of the pool, so a pool unit added later
-    has a defined entry and a row's entry does not move when another row changes."""
+def test_each_entry_comes_from_its_own_row_slot_stream():
+    """Entry i depends only on (seed, unit id, i, slot) and row i of the pool: a row's entry does
+    not move when another row changes, and a zero weight never matches."""
     pool = _born()
     col = join_law_feed_column(pool, 9901, 7, 1)
-    pool.join(1, 9901, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N])
-    grown = join_law_feed_column(pool, 9901, 7, 1)
-    assert grown.shape == (rp.N + 1,) and np.isfinite(grown[rp.N]) and grown[rp.N] >= 0
     other = _born()
     r = int(np.flatnonzero(col)[0])
-    other.w[r] = -np.abs(other.w[r])  # one row only, and it loses every sign-matched entry
+    other.w[r] = 0.0  # one row only: zero weights match neither sign
     moved = join_law_feed_column(other, 9901, 7, 1)
-    assert moved[r] == 0.0
+    assert moved[r] == 0.0 and join_law_feed_column(other, 9901, 7, -1)[r] == 0.0
     keep = np.arange(rp.N) != r
     assert np.array_equal(moved[keep], col[keep])
     assert type(feed_column_digest(col)) is int and feed_column_digest(col) != feed_column_digest(
         moved
     )
+
+
+def test_the_record_journals_law_key_kept_pairs_and_digest():
+    col = join_law_feed_column(_born(), 9901, 7, 1)
+    rec = feed_column_record(col, 9901, 7)
+    assert rec["law"] == "join_law_feed.v1" and rec["key"] == [9901, 7]
+    assert rec["digest"] == feed_column_digest(col)
+    rebuilt = np.zeros(rp.N)
+    for i, w in rec["pairs"]:
+        rebuilt[i] = w
+    assert np.array_equal(rebuilt, col)  # the column comes back from the journal, not a re-draw
+
+
+RULE = {
+    "lr": 0.01,
+    "a_plus": 0.5,
+    "a_minus": 0.5,
+    "tau_plus": 20.0,
+    "tau_minus": 20.0,
+    "tau_e": 50.0,
+}
+
+
+def test_the_return_red_reads_one_percent_of_the_ports_own_step_after_a_crossing():
+    assert return_fallback_weight(RULE, -1) == -0.005
+    bar = 0.01 * 0.005
+    assert return_start_reading([[0.0]] * 10, 0, RULE, 1) == "TARGETS_SILENT"
+    assert return_start_reading([[0.0]] * 9 + [[2 * bar]], 1, RULE, 1) == "MET"
+    assert return_start_reading([[bar / 2]] * 10, 3, RULE, 1) == "RED"
+    assert return_start_reading([[0.0]] * 10 + [[1.0]], 3, RULE, 1) == "RED"  # past episode 10
 
 
 def test_the_floor_guard_reads_the_expected_out_degree_from_the_pool():
