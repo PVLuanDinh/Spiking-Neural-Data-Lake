@@ -40,3 +40,21 @@ Why, from the labels (not a result): the frozen 52-rank code already separates i
 or frozen + grown) ever admits a unit, while the canonical learner with its plasticity stack does not learn ii.twin
 within the schedule (as on dev seed 9000 in PR 23). The contrast needs a problem A that growth actually solves on
 the posed path.
+
+## Certificate-only screen (A3 r2, run once at 705bc9a, 2026-12-05 ~11:05Z)
+
+Per-row file: screen-705bc9a.jsonl (32 rows: 4 candidates x 9960-9967; each a fresh throwaway home, no teaching, no
+growth, no read). It took 38 s, 4 in parallel.
+
+| candidate | 9960-9967 kinds | lift witness | note |
+|---|---|---|---|
+| c1d | CAPACITY x 8 | yes x 8 (path "rational") | **picked** |
+| i.S0C1 | INELIGIBLE x 8 | - | the adapter's item checks fail (reason in rows) |
+| ac1d | SEPARABLE x 8 | - | report only; it is c1d's B |
+| aii | SEPARABLE x 8 | - | report only |
+
+Pick (`screen_pick`): **("c1d", port_control_owed=False)**. B by the rule is **ac1d**, screened above: SEPARABLE on all
+eight (report only; the band rule on attempt 4 is B's test). i.S0C1 never reached the certificate: with
+history=False its probe texts are not a complete distinct item set (the delayed cue rides on earlier turns), so it is
+an ineligible row, not a contradiction in the problem. Nothing else ran; attempt 4 waits on G3's adapter commit
+(accepts c1d and S0C1) read by reviewers A and B.
