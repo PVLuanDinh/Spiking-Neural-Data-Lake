@@ -160,3 +160,34 @@ Losing positions recorded: A's "content rule alone", B's "replay / consolidation
 Added reds: R-CHAT-OFF (a chat deposit moves no port unit by default); R-NO-GAP (no commit in the series has
 both the old refusals and the binding read absent); R-TRIAL-INVISIBLE (a unit under trial changes no held
 read before commit); R-WIRING-IDENTITY (restore with a different predicate is refused).
+
+## r3 (2026-12-05 17:18Z): folds signed by reviewers A and B, two rounds (design text only; nothing live)
+
+Source: new rows on PR 23 (a28f8e59). They showed that a unit rule alone protects nothing on a shared
+stacked learner. Numbers below are PR 23's, on dev seeds; none was measured on this port.
+
+1. **Admission assertion: necessary, never sufficient.** Required for the port's first read outside a
+   fixture: every new unit is asserted silent on every held text when it is admitted. On the PR 23 fixture
+   it protected nothing without a rule keeping teaching deposits off what held texts read. Every candidate
+   the assertion refuses is counted and reported.
+2. **What this port has and lacks.** The per-problem learners' rows are not shared (separate stack-free
+   readouts), so that route is absent for them; that protection comes from the id selecting the readout, the
+   limit already named. The shared grown outputs and return rows are a route of the same kind and are
+   UNMEASURED here; a row on the stack-free learner is owed before any statement about this port.
+3. **NEW DEFAULT RULE: a held text's units take no later deposit.** Output synapses and return rows of any
+   unit a held text reads through take NO deposit from a later problem's teaching. The freeze takes effect
+   when a problem is solved and is written as a row at that point: frozen is a fact in the lake, not
+   inferred from which actor asks. Units of a problem still being learned stay trainable. A later problem
+   reuses an old unit only by a NEW unit reading it (the PR 45 grown-reads-grown links), never by retraining
+   it, so the port's reuse depends on that work. The reuse red is rewritten: reuse goes through a link, and
+   the old unit's outputs are bit-identical afterwards. The default may be relaxed later by a dated
+   amendment if a fixture shows direct reuse passing the commit read. The binding commit read (r2 item 7)
+   stays behind the rule.
+4. **Shared learners.** Any shared learner (chat, the arm path, G10's learner) also needs the own-lines
+   deposit rule; without it every held item was lost on six of six dev seeds, with or without the assertion.
+5. **Pins.** The assertion runs before any birth row (a refused candidate spends search and leaves no
+   permanent row). A batch is exactly nine passing units. All candidates drawn to reach nine are counted as
+   evaluations on the spend row, with a stated cap on draws per batch.
+
+Not adopted: "the commit read is the only cover"; a "not fewer" progress gate at commit (withdrawn: no
+progress gate at commit, reads are report-only).
