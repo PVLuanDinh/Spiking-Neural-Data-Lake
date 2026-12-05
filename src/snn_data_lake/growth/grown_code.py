@@ -543,15 +543,18 @@ class GrownReturnPort:
             self.clock, self.last_event_id = end, event_id
             self._validate_state()
         except BaseException:
+            # the learned weights are restored IN PLACE on the learned half (step 2a: `weights` is
+            # a read-only view of it, shared with the population)
+            weights, *episode = local
+            self._learned.weights[:] = weights
             (
-                self.weights,
                 self.eligibility,
                 self.pre,
                 self.post,
                 self.pending,
                 self.clock,
                 self.last_event_id,
-            ) = local
+            ) = episode
             raise
 
     def _validate_state(self):

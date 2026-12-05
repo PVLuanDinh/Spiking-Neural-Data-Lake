@@ -245,3 +245,36 @@ def test_2a_one_views_episode_does_not_reach_anothers_read():
     assert {k: getattr(b, k) for k in PORT_EPISODE_KEYS} != {
         k: getattr(a, k) for k in PORT_EPISODE_KEYS
     }
+
+
+def test_2a_a_failed_apply_restores_the_learned_weights_in_place():
+    """Found while planning 2d (2026-12-05): apply's rollback assigned `self.weights`, a read-only
+    view since 2a, so a failing apply raised AttributeError instead of rolling back. Planted fault:
+    the last-step validation raises after a deposit; the weights list (the SAME object the
+    population holds) is back to its old values and the original error propagates."""
+    from snn_data_lake.growth.grown_code import GrownReturnPort
+
+    args = _port_args()
+    port = GrownReturnPort(*args)
+    weights = port._learned.weights
+    before = list(weights)
+    units = args[0]
+    t0 = {u.unit_id: 1 for u in units}
+
+    def boom():
+        raise RuntimeError("planted")
+
+    port._validate_state = boom
+    with pytest.raises(RuntimeError, match="planted"):
+        port.apply(
+            event_id="e1",
+            units=units,
+            packet=(port.factory["sources"][0], 0.5),
+            target_latencies=t0,
+            start=0.0,
+            end=20.0,
+            reward=1.0,
+            learn=True,
+            eligible=(True,) * len(port.rows),
+        )
+    assert port._learned.weights is weights and weights == before

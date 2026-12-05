@@ -237,3 +237,4 @@ Step 2b folds (A+B confirmed ccd72c32 from the record, 2026-12-05 21:52Z):
    distinct taught text; red over 8 epochs of every registered problem.
 3. ENTRY GATE FOR 2d (A+B): 2d does not land without these four reds: view sizing, two-actor isolation,
    mid-episode append, keyed restore.
+- 2026-12-05 (found planning 2d): GrownReturnPort.apply's exception rollback assigned the read-only weights view since 2a (AttributeError instead of rollback); fixed in place on the learned half, red test_2a_a_failed_apply_restores_the_learned_weights_in_place. A's line: if the empty-afferents red inside read_held ever fails, the freeze definition is revisited before the red is touched.
