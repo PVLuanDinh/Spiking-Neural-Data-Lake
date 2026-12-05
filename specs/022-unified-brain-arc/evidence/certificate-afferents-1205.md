@@ -35,3 +35,15 @@ license growth) were computed on a code the reader does not use.
   behaviour; it needs its own dated change, the G9 re-cut's owners and reviewers A and B. Reported to the
   coordinator.
 - The separability reader (PR 43) is separate; this change does not make UNRESOLVED readable.
+
+## Reviewers' ruling (2026-12-05 09:59Z relay): A and B CONFIRM e6942f38; folds
+
+- **(A, condition) built.** `diagnose` refuses (ValueError "REFUSED") when units are given, no queue is
+  passed, and the learner's own context holds a non-empty queue: a caller cannot pass units and forget the
+  queue. Red: `test_units_without_the_queue_are_refused_when_the_port_holds_afferents`. A call with no units
+  (the frozen code alone) is unchanged.
+- **(B) disclosed.** `ArmLearner.diagnose` now parses the context with the reader's own check, so it RAISES on
+  a malformed context where it used to read: fail-closed, intended.
+- **(B) owed.** When the first real afferent source exists, add a red that a diagnosis KIND changes because of
+  an afferent; today's reds prove only that the queue is passed.
+- The live adapter's `units=()` call is in reviewer debate; not built.

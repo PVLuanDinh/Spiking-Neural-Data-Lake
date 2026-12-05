@@ -247,6 +247,13 @@ def diagnose(learner, texts, labels, history_texts=None, units=(), afferents=Non
     carries no grown segment until the port lands after R2's P1: with grown units present and no lift
     witness, the separator cannot be verified on the real reader, so the diagnosis is UNRESOLVED (no
     growth licensed) and the log says why -- never an exact-arithmetic shadow standing in for the reader."""
+    if units and afferents is None:
+        # units without their queue would silently restore the defect (reviewer A, 2026-12-05)
+        context = getattr(learner, "_g9_context", None)
+        if context is not None and any(queue for _, queue in context["afferents"]):
+            raise ValueError(
+                "REFUSED: the learner's return port holds afferents; diagnose needs afferents= with units"
+            )
     ys = [learner.responses.index(lab) for lab in labels]
     n_lab = len(learner.responses)
     keys = current_keys(learner, texts, units, afferents)

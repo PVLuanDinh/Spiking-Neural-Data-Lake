@@ -1,6 +1,8 @@
 """The capacity certificate reads the grown segment as the real reader does: with the return port's
 afferents (dated change 2026-12-05, record certificate-afferents-1205.md). Fixture seed 9900."""
 
+import pytest
+
 from snn_data_lake.growth import capacity_certificate as cc
 from snn_data_lake.growth.grown_code import GrownUnit, latencies, segment_psp
 from snn_data_lake.instruments import growth_campaign as gc
@@ -67,3 +69,14 @@ def test_a_port_with_no_afferents_reads_the_keys_it_read_before():
         arm.learner, arm.texts, arm.segment
     )
     assert arm.diagnose() == "CAPACITY"
+
+
+def test_units_without_the_queue_are_refused_when_the_port_holds_afferents():
+    arm = _arm()
+    arm._install((_silent_unit(arm.learner.n_in),))
+    cc.diagnose(arm.learner, arm.texts, arm.labels, units=arm.segment)  # empty queue: as before
+    arm.learner._g9_context["afferents"] = [[0, [[1.0, 2.0]]]]
+    with pytest.raises(ValueError, match="REFUSED"):
+        cc.diagnose(arm.learner, arm.texts, arm.labels, units=arm.segment)
+    assert arm.diagnose() in ("CAPACITY", "UNRESOLVED")  # the arm passes the reader's queue
+    cc.diagnose(arm.learner, arm.texts, arm.labels)  # no units: the frozen code alone, as before
