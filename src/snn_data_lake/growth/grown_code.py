@@ -334,7 +334,7 @@ class GrownReturnPort:
                 and wiring.__qualname__ == wiring.__name__ != "<lambda>"
                 and wiring.__closure__ is None
                 and wiring.__defaults__ is None
-                and not wiring.__kwdefaults__
+                and wiring.__kwdefaults__ is None
                 and getattr(mod, wiring.__name__, None) is wiring,
                 "wiring must be a plain module-level function with no bound parameters",
             )

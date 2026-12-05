@@ -141,3 +141,7 @@ copy whose LEARNED part is synced to the population after each committed event? 
 belong in 2b (before any second bind) as proposed? (iii) chat publication of ALL units changes what the
 chat learner drives on even with deposits off (its drives read every unit's out weights): acceptable with
 R-CHAT-OFF, or should the chat context stay the last-operated actor's segment until a separate decision?
+Step 1 fold 2 (A, 21:22Z): `__kwdefaults__ is None` required and a callable object refused by the FunctionType
+check (reds: module-level `_kw_defaulted`, a `__call__` object). DISCLOSED LIMIT (not fixed): a module-level
+function that reads a mutable module global changes behaviour under one name; the recorded refused rows
+(`wiring_refused`) are the only guard.

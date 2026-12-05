@@ -77,6 +77,10 @@ def _never(source, unit):
     return False
 
 
+def _kw_defaulted(source, unit, *, thr=0.3):
+    return thr > 0
+
+
 def _port_args():
     """GrownReturnPort arguments from a real bound ii.xor actor (fixture units)."""
     with _private_brain() as (brain, _):
@@ -158,12 +162,18 @@ def test_r_wiring_refuses_a_predicate_its_name_does_not_identify():
     def defaulted(source, unit, keep=True):
         return keep
 
+    class Callable:
+        def __call__(self, source, unit):
+            return True
+
     for bad in (
         lambda source, unit: True,
         functools.partial(_also_always),
         nested,
         closure,
         defaulted,
+        _kw_defaulted,
+        Callable(),
     ):
         with pytest.raises(ValueError, match="plain module-level function"):
             GrownReturnPort(*args, wiring=bad)
