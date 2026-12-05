@@ -30,6 +30,13 @@ from snn_data_lake.engine.brain import make_reservoir, reservoir_recording_seed 
 from snn_data_lake.instruments.carried_state_campaign import TUNED  # noqa: E402
 from snn_data_lake.reservoir import recurrent_pool as rp  # noqa: E402
 
+
+def _check(ok, msg):
+    """C (r1 low): a red that `python -O` cannot strip."""
+    if not ok:
+        raise RuntimeError(f"RED: {msg}")
+
+
 W_GRID = (0.25, 0.375, 0.5, 0.5625, 0.625, 0.6875, 0.75, 0.8125, 0.875, 0.9375, 1.0)  # at g 4
 G_GRID = (4, 6, 8, 12, 16)  # at w 0.25
 GAIN = 1.0  # E1's input scale at the brain's own gain
@@ -59,15 +66,15 @@ def pool(seed, w=TUNED["w"], g=TUNED["g"]):
 
 def _same(a, b, seed):
     """params, config, host, encoder, state fingerprint and a 50-tick rank1 raster, bit for bit."""
-    assert a.params_fingerprint() == b.params_fingerprint(), "params_fingerprint"
-    assert dict(a.config) == dict(b.config), "config"
-    assert (a.frac_bits, a.p_parts, a.threads) == (b.frac_bits, b.p_parts, b.threads), "host"
-    assert np.array_equal(a.w_in, b.w_in), "w_in"
-    assert a.fingerprint() == b.fingerprint(), "state fingerprint"
+    _check(a.params_fingerprint() == b.params_fingerprint(), "params_fingerprint")
+    _check(dict(a.config) == dict(b.config), "config")
+    _check((a.frac_bits, a.p_parts, a.threads) == (b.frac_bits, b.p_parts, b.threads), "host")
+    _check(np.array_equal(a.w_in, b.w_in), "w_in")
+    _check(a.fingerprint() == b.fingerprint(), "state fingerprint")
     inputs, _, _, _ = e1.stream(seed, "rank1", n=50)
     ra = np.array([a.step(GAIN * x) for x in inputs])
     rb = np.array([b.step(GAIN * x) for x in inputs])
-    assert np.array_equal(ra, rb), "raster"
+    _check(np.array_equal(ra, rb), "raster")
 
 
 def parity(seed):
@@ -102,7 +109,7 @@ def band_seed(seed, out):
     _, pre0, w0 = rp._lsm_draw(rp.realization_seed("lsm", rs), rp.N, cfg["k"], cfg["w"])
     inc = sw.read(pre0, w0, cfg, rs)  # parity: the builder at TUNED reads as the D2 sweep's
     first = sigma(seed, TUNED["w"], TUNED["g"], "A")["sigma"]
-    assert inc["sigma"] == first, f"builder/sweep parity broken: {first} vs {inc['sigma']}"
+    _check(inc["sigma"] == first, f"builder/sweep parity broken: {first} vs {inc['sigma']}")
     sub = sw.read(sw.pb.self_mask(rp.N, 8), w0, cfg, rs)
     hot = rp.canonical("lsm", rp.R_B3_WITNESS["lsm"])
     _, preh, wh = rp._lsm_draw(rp.realization_seed("lsm", rs), rp.N, hot["k"], hot["w"])
@@ -129,8 +136,8 @@ def memory_seed(seed, w, g, out):
         # C+D r0 condition 2: the RATE path at threshold 1.0 IS the TUNED arm, mc, rate and raster
         raster1, _, _ = e1.run(seed, GAIN, 1.0, inputs, kind)
         ref = e1.cell(seed, GAIN, 1.0, inputs, ys, kind)
-        assert np.array_equal(raster1, tuned["raster"]), "RATE path raster != TUNED"
-        assert (ref["mc"], ref["rate"]) == (tuned["mc"], tuned["rate"]), "RATE path != TUNED"
+        _check(np.array_equal(raster1, tuned["raster"]), "RATE path raster != TUNED")
+        _check((ref["mc"], ref["rate"]) == (tuned["mc"], tuned["rate"]), "RATE path != TUNED")
         crit = run_mc(pool(seed, w, g), inputs, ys)
         c = pool(seed, w, g)
         neu = rp.KernelLsmPool(c.pre, np.zeros_like(c.w), c.config, "carried", c.w_in, window=0)

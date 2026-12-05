@@ -13,10 +13,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import d2_sweep as sw  # noqa: E402
 
-SEEDS = ()  # filled from the board line before any run
+SEEDS = tuple(range(49073, 49081))  # board SEEDS.md line 101 (sha 8a6f41a675db), dev
 IN_BAND_MIN = 6
 TUNED_W, TUNED_G = 0.25, 4  # carried_state_campaign.TUNED (checked in main)
 CENTRE = 0.985
+
+
+def _check(ok, msg):
+    """C (r1 low): a red that `python -O` cannot strip."""
+    if not ok:
+        raise RuntimeError(f"RED: {msg}")
 
 
 def pick(rows, lever, seeds):
@@ -58,14 +64,14 @@ def selfcheck():
             for kicks in ("A", "B"):
                 rows.append({"seed": seed, "lever": lever, "value": val, "kicks": kicks,
                              "sigma": sig, "pairs": 100})
-    assert pick(rows, "g", tuple(range(8)))[:2] == (TUNED_G, "IN BAND"), pick(rows, "g", range(8))
-    assert pick(rows, "w", tuple(range(8)))[:2] == (TUNED_W, "IN BAND")
+    _check(pick(rows, "g", tuple(range(8)))[:2] == (TUNED_G, "IN BAND"), pick(rows, "g", range(8)))
+    _check(pick(rows, "w", tuple(range(8)))[:2] == (TUNED_W, "IN BAND"), "planted w table")
 
 
 def main(path):
     from snn_data_lake.instruments.carried_state_campaign import TUNED
 
-    assert (TUNED["w"], TUNED["g"]) == (TUNED_W, TUNED_G)
+    _check((TUNED["w"], TUNED["g"]) == (TUNED_W, TUNED_G), "TUNED moved")
     selfcheck()
     d = Path(path)
     crashed = sorted(p.name for p in d.glob("*.part"))
