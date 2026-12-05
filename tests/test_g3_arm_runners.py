@@ -15,8 +15,8 @@ from snn_data_lake.instruments import growth_campaign as gc
 from snn_data_lake.readout import taught_problems as tp
 
 SEED = 9000
-T_POST_G = 15.0  # fixture value only (the registered value is owed)
-TRAIN = {"init": 0.1, "threshold": 1.0, "window": 12, "tau": 8.0, "eta": 0.05, "epochs": 2}
+T_POST_G = gc.T_POST_G
+TRAIN = {**gc.TRAIN, "epochs": 2}  # fixture: fewer training epochs than V5's 20, for speed
 
 
 def _learner(stack=True):
@@ -95,17 +95,17 @@ def test_held_outputs_never_learn_and_read_nothing():
 
 def test_targeted_source_trains_against_the_current_residual():
     arm = _arm("ii.xor", stack=True)
-    source = gc.targeted_source(arm, **TRAIN)
+    source = gc.targeted_source(arm, train=TRAIN, k=1)
     units, evals = source(3)
     assert [u.unit_id for u in units] == [0, 1, 2] and [u.sign for u in units] == [1, 1, -1]
-    assert evals == 3 * len(arm.texts) * TRAIN["epochs"]
+    assert evals == 3 * (len(arm.texts) * TRAIN["epochs"] + len(arm.validation_rows()))
     assert all(u.out == (0.0,) * 9 and len(u.w_in) == 52 for u in units)
     again, _ = source(1)
     assert again[0].unit_id == 3  # ids never reused
     # the residual is read through the CURRENT drives: a different segment trains a different row
     other = _arm("ii.xor", stack=True)
     other._install((GrownUnit(99, (5.0,) * 52, 1.0, 12, 1, (3.0,) + (0.0,) * 8),))
-    moved, _ = gc.targeted_source(other, **TRAIN)(3)
+    moved, _ = gc.targeted_source(other, train=TRAIN, k=1)(3)
     assert moved[0].w_in != units[0].w_in
 
 
@@ -123,7 +123,7 @@ def _ledger(tmp_path):
 
 def test_incumbent_arm_never_grows_and_scores_the_penalty(tmp_path):
     arm = _arm("ii.xor", stack=True)
-    out = gc.run_arm("INCUMBENT", arm, _ledger(tmp_path), epochs=3, incumbent_attempts=2)
+    out = gc.run_arm("INCUMBENT", arm, _ledger(tmp_path), epochs=3, incumbent_epochs=6)
     assert out == {"solved": False, "future_solved": False, "size": None, "state": "UNSOLVED"}
     assert arm.segment == () and len(arm.attempts) == 2
     assert gc.restricted_score(out, 52, 9) == 54
@@ -136,7 +136,7 @@ def test_incumbent_needs_its_attempt_count(tmp_path):
 
 def test_a_solved_incumbent_reads_future_once(tmp_path):
     arm = _arm()
-    out = gc.run_arm("INCUMBENT", arm, _ledger(tmp_path), epochs=400, incumbent_attempts=1)
+    out = gc.run_arm("INCUMBENT", arm, _ledger(tmp_path), epochs=400, incumbent_epochs=400)
     assert out["solved"] and out["future_solved"] and out["size"] == 0
 
 
@@ -147,7 +147,7 @@ def test_targeted_arm_runs_the_gated_loop_and_journals_every_unit(tmp_path):
         "TARGETED",
         arm,
         ledger,
-        source=gc.targeted_source(arm, **TRAIN),
+        source=gc.targeted_source(arm, train=TRAIN, k=1),
         batch=9,
         admission=_admission(),
         epochs=2,
@@ -166,7 +166,7 @@ def test_sham_arm_grows_but_reads_like_the_incumbent(tmp_path):
         "SHAM",
         sham,
         _ledger(tmp_path),
-        source=gc.targeted_source(sham, **TRAIN),
+        source=gc.targeted_source(sham, train=TRAIN, k=1),
         batch=9,
         admission=_admission(),
         epochs=2,
@@ -193,7 +193,119 @@ def test_sham_needs_held_outputs_and_targeted_refuses_them(tmp_path):
         )
 
 
-@pytest.mark.parametrize("arm", ["RANDOM", "PRESIZED_FROZEN", "PRESIZED_SELECTED", "COL"])
-def test_unruled_arms_are_refused_by_name(tmp_path, arm):
-    with pytest.raises(NotImplementedError if arm in gc.ARMS else ValueError):
+@pytest.mark.parametrize("arm", ["PRESIZED_FROZEN", "PRESIZED_SELECTED", "COL"])
+def test_presized_and_unknown_arms_are_refused_by_run_arm(tmp_path, arm):
+    with pytest.raises(ValueError):
         gc.run_arm(arm, _arm(), _ledger(tmp_path))
+
+
+def test_incumbent_is_taught_exactly_its_epoch_budget(tmp_path):
+    arm = _arm("ii.xor", stack=True)
+    gc.run_arm("INCUMBENT", arm, _ledger(tmp_path), epochs=4, incumbent_epochs=10)
+    assert [a["epochs"] for a in arm.attempts] == [4, 4, 2] and arm.epochs_taught == 10
+
+
+def test_selection_draws_k_per_slot_and_keeps_the_best_eq6_score():
+    from snn_data_lake.growth.candidate_lifecycle import contribution
+    from snn_data_lake.growth.grown_code import segment_psp
+
+    arm = _arm("ii.xor", stack=True)
+    units, evals = gc.targeted_source(arm, train=TRAIN, k=3)(2)
+    val = arm.validation_rows()
+    assert [u.sign for u in units] == [1, -1]
+    assert evals == 2 * 3 * (len(arm.texts) * TRAIN["epochs"] + len(val))
+    # rebuild slot 1's three candidates (ids 0-2) and check the kept one has the top score
+    all3, _ = gc.targeted_source(arm, train=TRAIN, k=1)(3)
+    residual = [[y - p for y, p in zip(r[1], r[2], strict=True)] for r in val]
+    scores = [
+        contribution([segment_psp((u,), r[0], 8.0, T_POST_G)[0] for r in val], residual)
+        for u in all3
+    ]
+    best = max(range(3), key=lambda i: (scores[i], -i))
+    assert units[0].unit_id == best and units[0].w_in == all3[best].w_in
+    assert units[1].unit_id in (3, 4, 5)
+
+
+def test_random_source_is_untrained_label_free_and_fires_on_about_half():
+    from snn_data_lake.growth.grown_code import latency
+    from snn_data_lake.readout.interaction_learning import text_features
+
+    arm = _arm("ii.xor", stack=True)
+    units = gc.random_source(arm)(9)
+    again = gc.random_source(_arm("ii.xor", stack=True))(9)
+    assert units == again  # a pure function of (seed, unit_id)
+    assert [u.sign for u in units] == [1] * 8 + [-1] and len({u.w_in for u in units}) == 9
+    codes = [list(arm.learner.encode(text_features(t, 52))) for t in arm.texts]
+    for u in units:
+        fired = sum(latency(u, c, 8.0) is not None for c in codes)
+        assert 0 < fired <= len(codes)
+        assert fired >= len(codes) / 2  # the median threshold: at least half fire
+
+
+def test_matched_epochs_follow_the_targeted_attempts_and_never_exceed_them():
+    attempts = [{"size": 0, "epochs": 30}, {"size": 9, "epochs": 400}, {"size": 18, "epochs": 12}]
+    assert gc.matched_epochs(attempts, 9) == 430
+    assert gc.matched_epochs(attempts, 18) == 442
+    assert gc.matched_epochs(attempts, 36) == 442  # no m x E above the last size (2.8)
+
+
+def test_unit_streams_are_distinct_across_seeds_and_roles():
+    """V7 red: 8 confirmatory seeds x 2 roles x 400 ids, no two units share a stream."""
+    import random
+
+    keys = [
+        gc._unit_stream(role, s, uid)
+        for s in gc.CONFIRMATORY_SEEDS
+        for role in ("candidate", "random")
+        for uid in range(400)
+    ]
+    assert len(set(keys)) == len(keys)
+    firsts = [random.Random(k).random() for k in keys]
+    assert len(set(firsts)) == len(firsts)
+    # the r1 rule's failure: seed s unit 1 must not equal seed s+1 unit 0
+    a = gc.random_source(_arm("ii.xor"))(2)[1].w_in
+    b = gc.random_source(gc.ArmLearner(_learner(), tp.PROBLEMS["ii.xor"], SEED + 1))(1)[0].w_in
+    assert a != b
+
+
+def test_presized_networks_use_the_growth_batch_layout():
+    seen = []
+
+    def spy(arm):
+        src = gc.random_source(arm)
+
+        def draw(n):
+            units = src(n)
+            seen.append([u.sign for u in units])
+            return units
+
+        return draw
+
+    targeted = _arm("ii.xor", stack=True)
+    targeted.attempt(1)
+    gc.presized_outcome(
+        "PRESIZED_FROZEN", lambda: _arm("ii.xor", stack=True), targeted, budget=18, source=spy
+    )
+    assert seen == [[1] * 8 + [-1]] * 3  # size 9: one batch; size 18: two batches
+
+
+def test_presized_solves_at_the_first_grid_size_with_matched_teaching():
+    targeted = _arm()
+    targeted.attempt(400)  # the twin solves without growth: every grid size gets its epochs
+    out = gc.presized_outcome("PRESIZED_FROZEN", lambda: _arm(), targeted, budget=52)
+    assert out == {"solved": True, "future_solved": True, "size": 9, "state": "SOLVED"}
+
+
+def test_presized_reports_unsolved_when_no_size_solves():
+    targeted = _arm("ii.xor", stack=True)
+    targeted.attempt(2)
+    out = gc.presized_outcome(
+        "PRESIZED_SELECTED",
+        lambda: _arm("ii.xor", stack=True),
+        targeted,
+        budget=18,
+        source=lambda a: gc.targeted_source(a, train=TRAIN, k=1),
+    )
+    assert out["state"] == "UNSOLVED" and gc.restricted_score(out, 52, 9) == 54
+    with pytest.raises(ValueError):
+        gc.presized_outcome("RANDOM", lambda: _arm(), targeted, budget=18)

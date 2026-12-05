@@ -1262,30 +1262,31 @@ Configuration versioning, Dale and the rebuilt isolation guards retain their con
 
 - **Owner ruling, verbatim** (Luan, project chat, 2026-12-05 01:19Z, answering the coordinator's list whose G3 item read "the six
   open G3 values, all as recommended?"): "I approve all as recommended". The options and recommendations he ruled on are
-  `G3-OPEN-VALUES-1205.md` (project files, 2026-12-05). Nothing above is edited; each item below fills a value the text above
-  leaves unstated. No G3 seed has run; the only learner reads behind this amendment are build fixtures on exposed dev seed 9000
+  `G3-OPEN-VALUES-1205.md` (project files, 2026-12-05). Nothing above is edited. V1 and V3-V6 fill values the text above
+  leaves unstated; V2 SUPERSEDES 2.8's "up to the moment the targeted arm reached that size" by the owner's ruling. No G3 seed has run; the only learner reads behind this amendment are build fixtures on exposed dev seed 9000
   (draft PR 23). Owed: confirmation by reviewers A and B before any seed of a registered family runs.
 - **V1. RANDOM GROWTH's and PRESIZED FROZEN's source (2.8 "the lifecycle's incumbent random source").** The lifecycle's draws
   are NGSNN units, not grown-segment units, so the clause has no grown-unit reading. Registered: G2/G4's random-unit rule
   (`instruments/delayed_cue.decoy_units`) expressed as a grown unit. Each unit's 52 input weights are N(0, 1), drawn from
-  `random.Random(s_u)`, where s_u = 9000 + (s - 9000 + unit_id) mod 1000 (G3's block, the targeted source's per-candidate seed
-  rule). Its window is 12 steps and its tau is the learner's. Its threshold is the median, over the taught items' frozen codes,
+  the unit's own stream (V7). Its window is 12 steps and its tau is the learner's. Its threshold is the median, over the taught items' frozen codes,
   of the unit's peak drive within its window, so it fires on about half the items. It is untrained, unselected and label-free.
   PRESIZED FROZEN is that same draw at the grid size.
 - **V2. PRESIZED exposure (2.8 "up to the moment the targeted arm reached that size").** "Reached" is read as "through the end
   of the targeted arm's attempt(s) at that size". A presized network of grid size m is taught every epoch the targeted arm
-  taught while its segment held <= m units, in the same order (the one teaching stream of seed s). Grid sizes above the
-  targeted arm's last size add E = 400 epochs per grid step: the cumulative-exposure rule m x E of D-G2-7, a disclosed reading.
-  It reads validation at each epoch end, learning OFF. It SOLVES at m when those reads hold a STABLE = 10 run, and its future
+  taught while its segment held <= m units, in the same order (the one teaching stream of seed s). A grid size above the
+  targeted arm's last size gets the targeted arm's WHOLE recorded sequence and nothing more (2.8's "m x E is not used" stands).
+  Each presized network carries its units in the growth arm's batch layout (whole batches of 8 E + 1 I). It reads validation at each epoch end, learning OFF. It SOLVES at m when those reads hold a STABLE = 10 run, and its future
   read follows once. R(presized, s) is the smallest grid size that solves and future-solves, else the failure penalty.
 - **V3. Candidate selection (2.5 "SELECT on validation presentations").** Each batch slot draws K = 4 trace-trained candidates
-  (consecutive unit_ids, each with its own seed by V1's rule). It keeps the one with the largest
+  (consecutive unit_ids, each on its own stream, V7). It keeps the one with the largest
   `candidate_lifecycle.contribution(feature, residual)` (Eq. 6, the lifecycle's one scorer). Here feature = the candidate's
   segment PSP on the validation presentations' probe codes, and residual = y one-hot minus p (D4's softmax of the CURRENT drives,
   frozen + grown) on the same presentations. Ties go to the lowest unit_id. The losing candidates are never admitted and never
-  journaled. Evaluations are reported as K x items x training epochs plus K x validation presentations per slot. PRESIZED
-  SELECTED draws from the same source against the bare learner's residual, at the targeted arm's candidate-evaluation count up
-  to that size, chosen all at once before its first epoch.
+  journaled. Evaluations are reported as K x items x training epochs plus K x validation presentations per slot, losing
+  candidates counted, for both arms. PRESIZED SELECTED picks the same way: the best of each group of K = 4 per slot, in the
+  same batch layout, each candidate trained 20 epochs against the BARE learner's residual (no grown units), all chosen at
+  once before its first epoch; at size m it spends the targeted arm's per-unit evaluations for m units. A global top m of
+  4m candidates (a stronger search) is not used.
 - **V4. Column coupling (Q-COL).** gamma = 0 for every arm read under this amendment: a batch is 8 E + 1 I uncoupled (BATCH9,
   `column_latencies` at gamma 0 equals `latency`). T1's coupled COL stays NOT RUN until Q-COL is answered (2.10 unchanged).
 - **V5. Grown read time and candidate-training values.** t_post_g = 13.0, one step after the 12-step window (the learner's own
@@ -1294,9 +1295,18 @@ Configuration versioning, Dale and the rebuilt isolation guards retain their con
   eta 0.05, 20 epochs. G3 and G9 share one set (P2).
 - **V6. INCUMBENT's teaching.** On each seed, INCUMBENT is taught as many epochs as the targeted arm actually taught on that
   seed. It runs as consecutive attempts of up to E = 400 epochs with the stable-10 early end, stopping at its first solve. It
-  runs after the targeted arm on the same seed.
-- **Disclosed limits.** V2's beyond-last-size rule and V3's scorer are this amendment's readings of the owner's "teach through
-  the end of the growing arm's attempt" and "keep the ones that help the validation set most". Candidates have no output
+  runs after the targeted arm on the same seed. It may exceed A_max = 3 attempts: A_max caps the gated loop's no-growth
+  attempts under a budget (2.6 D3), not the incumbent's matched teaching.
+- **V7. Unit streams (r2, reviewers A and B).** Every grown or presized unit's randomness (V1's weights, a candidate's
+  feedback vector B) is drawn from `random.Random("g3:<role>:<seed>:<unit_id>")`, role in {candidate, random}. A string
+  key shares no integer with any registered seed family, and no two units of different seeds or roles share a stream
+  (constructed red: the 8 confirmatory seeds x 2 roles x 400 ids give distinct keys and distinct first draws). Supersedes
+  the block-relative integer rule of the r1 text, which made consecutive seeds near-copies shifted by one unit.
+- **Revision r2 (same day, before any confirmation).** Reviewers A and B challenged r1: V2's "+400 epochs per grid step
+  above the last size" restored the m x E rule 2.8 retired, and r1's per-unit seed rule correlated paired seeds. r2 drops the
+  +400, adds V7, pins PRESIZED SELECTED's search and states INCUMBENT's attempt count. r1 is commit a3d8e085.
+- **Disclosed limits.** V3's scorer is this amendment's reading of the owner's "keep the ones that help the validation set
+  most". Candidates have no output
   synapses before admission, so "help" is read as Eq. 6 residual reduction, not as a change in reads. Reviewers may refute
   either before any registered seed. No G3 result counts before G2's stack repair (#2135): on dev seed 9000 the canonical
   learner with its plasticity stack does not solve the separable twin within E.
