@@ -1,0 +1,336 @@
+"""G6 / T114 part (b): the real reader/refit binding to the posed actors (Luan's Dec 5 ruling:
+the per-mask refit is ONE teaching pass with the brain's own rule). Two standalone born PosedActors
+on one ledger lake; no Brain. The population is NOT taught to solve its problem: mechanics only."""
+
+import copy
+
+import pytest
+
+from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
+from snn_data_lake.instruments import g6_mask_binding as g
+from snn_data_lake.instruments import g6_posed_binding as pb
+from snn_data_lake.instruments import joint_mask_search as jms
+
+
+def _factory(ledger, pid, ids, *, arm="RSTDP_BRAIN"):
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.growth.growth_loop import make_admission
+    from snn_data_lake.readout import _IXN_INTENTS
+    from snn_data_lake.readout.posed_problem import unit_rows
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    labels = tuple(_IXN_INTENTS)
+    units = tuple(GrownUnit(i, (0.1,) * 52, 0.5, 12, 1, (0.0,) * len(labels)) for i in ids)
+    ledger.open_problem(pid, PROBLEMS[pid].n_teach_codes(0))
+    admission = make_admission(
+        site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=9000
+    )
+    rows, ticket = admission(
+        units, pid, 0, resolve_problem=lambda p: p == pid, known_unit=ledger.known_unit
+    )
+    ledger.record_units(units, rows, pid, 0)
+    ledger.record_spend(pid, len(units), 3)
+    ticket.consume(rows)
+    w_feed = [[0.0] * len(units) for _ in range(256)]
+    for j in range(len(units)):
+        w_feed[j][j], w_feed[j + 7][j] = 0.3, 0.2
+    return {
+        "problem_id": pid,
+        "labels": list(labels),
+        "seed": 0,
+        "arm": arm,
+        "population_origin": "born",
+        "units": unit_rows(units),
+        "birth_rows": [r for r in ledger.birth_records().values() if r["problem_id"] == pid],
+        "w_feed": w_feed,
+        "t_post_g": 15.0,
+        "source_signs": {label: 1 for label in labels},
+        "attachments": [
+            {
+                "source": label,
+                "target": u.unit_id,
+                "sign": 1,
+                "weight": 0.2,
+                "delay": 0,
+                "receipt": "1" * 64,
+            }
+            for label in labels[:2]
+            for u in units
+        ],
+        "out_eligible": [[True] * len(labels) for _ in units],
+    }
+
+
+@pytest.fixture
+def registry(tmp_path, monkeypatch):
+    from snn_data_lake.readout.posed_problem import PosedActor
+
+    monkeypatch.setenv("NORD_HOME", str(tmp_path / "home"))
+    (tmp_path / "home").mkdir()
+    ledger = Ledger(tmp_path / "lake.bin", BudgetValues(52, None))
+    f1, f2 = _factory(ledger, "ii.xor", [0, 1]), _factory(ledger, "ii.twin", [2, 3])
+    births = ledger.birth_records()
+    actors = {"ii.xor": PosedActor(f1, births), "ii.twin": PosedActor(f2, births)}
+    return actors, births, ledger
+
+
+def test_domain_is_the_actors_real_units_feeds_readouts_and_returns(registry):
+    actors, births, _ = registry
+    bound = pb.posed_bound(actors, "ii.xor", births)
+    assert {e[1] for e in bound.domain} == {0, 1}, (
+        "the other problem's units are never in the domain"
+    )
+    # per unit: 1 unit + 2 nonzero feeds + 2 return attachments. No brain is passed, so nothing
+    # reads the label weights: all 18 readout elements LEAVE the domain, by name (fail closed).
+    assert bound.n == 2 * (1 + 2 + 2)
+    assert len(bound.excluded["readout"]) == 18
+    assert not any(e[0] == "readout" for e in bound.domain)
+    assert bound.cost(jms._full(bound.n)) == bound.n
+
+
+def test_a_registry_with_no_old_problem_is_refused(registry):
+    actors, births, _ = registry
+    with pytest.raises(g.MaskRefused, match="no old posed problem"):
+        pb.posed_bound({"ii.xor": actors["ii.xor"]}, "ii.xor", births)
+
+
+def test_only_the_brains_own_rule_arm_is_bound(registry, tmp_path):
+    from snn_data_lake.readout.posed_problem import PosedActor
+
+    actors, births, ledger = registry
+    other = PosedActor(_factory(ledger, "aii", [4], arm="RSTDP_BYPASS"), ledger.birth_records())
+    with pytest.raises(g.MaskRefused, match="RSTDP_BRAIN arm only"):
+        pb.PosedReader({**actors, "aii": other}, "aii", ledger.birth_records())
+
+
+def test_refit_teaches_a_staged_copy_and_never_the_live_actors(registry):
+    actors, births, _ = registry
+    before = {pid: copy.deepcopy(a.state_dict()) for pid, a in actors.items()}
+    bound = pb.posed_bound(actors, "ii.xor", births)
+    full = jms._full(bound.n)
+    staged = bound.reader.refit(g.apply_mask(bound.factory, bound.domain, full), bound._teach)
+    assert staged["ii.xor"] is not actors["ii.xor"]
+    assert staged["ii.xor"].teaches == sum(len(epoch) for epoch in bound._teach) > 0
+    assert staged["ii.twin"].teaches == 0, "an old problem is restored and masked, never taught"
+    bound.evaluate(full)
+    assert {pid: a.state_dict() for pid, a in actors.items()} == before
+    bound.check_reversible()
+
+
+def test_the_mask_reaches_the_staged_actor_and_a_masked_return_is_not_relearned(registry):
+    actors, births, _ = registry
+    bound = pb.posed_bound(actors, "ii.xor", births)
+    mask = list(jms._full(bound.n))
+    dom = bound.domain
+    unit1 = dom.index(("unit", 1))
+    feed0 = next(i for i, e in enumerate(dom) if e[:2] == ("feed", 0))
+    ret0 = next(i for i, e in enumerate(dom) if e[:2] == ("return", 0))
+    mask[unit1] = mask[feed0] = mask[ret0] = False
+    staged = bound.reader.refit(g.apply_mask(bound.factory, dom, mask), bound._teach)["ii.xor"]
+    assert [u.active for u in staged.units] == [True, False]
+    assert staged.feed[dom[feed0][2]][0] == 0.0
+    k = [(r["target"], r["source"]) for r in staged.port.rows].index((0, dom[ret0][2]))
+    assert staged.port.weights[k] == 0.0
+
+
+def test_reads_are_repeatable_and_silencing_every_unit_removes_all_kernel_work(registry):
+    actors, births, _ = registry
+    bound = pb.posed_bound(actors, "ii.xor", births)
+    full = jms._full(bound.n)
+    assert bound.evaluate(full) == bound.evaluate(full), "each read starts from the same state"
+    assert bound.work_per_tick(full) > 0.0
+    silenced = tuple(e[0] != "unit" for e in bound.domain)
+    assert bound.work_per_tick(silenced) == 0.0 and bound.cost(silenced) == 0
+
+
+def test_every_arm_runs_on_the_real_binding_and_final_judgments_are_durable(registry):
+    actors, births, ledger = registry
+    bound = pb.posed_bound(actors, "ii.xor", births)
+    log = g.FinalJudgmentLog(ledger)
+    res = g.run_bound_instance(bound, 0, log)
+    arms = {k for k in res if not k.startswith("_")}
+    assert arms == {"no_prune", "incumbent", "greedy", "random", "SA"}
+    assert bound.reads["future"] == bound.reads["retention_final"] == len(arms)
+    assert all(log.consumed(0, arm) for arm in arms)
+    bound.check_reversible()
+
+
+class _Ixn:
+    responses = ["A", "B"]
+
+    def __init__(self):
+        self._replay = [([float(i)], "A" if i % 2 else "B", f"k{i}") for i in range(5)]
+        self._replay.append(([9.0], 0.5, "scalar"))  # a scalar reward is not a taught pair
+
+    def respond(self, stimulus):
+        return "A" if int(stimulus[0]) % 2 else "B"
+
+
+class _LL:
+    def classify(self, x):
+        return x
+
+
+def _stub_brain(actors, ll_learned=1):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        _g9_actors=actors,
+        brain=SimpleNamespace(_ixn=_Ixn()),
+        _ll=_LL(),
+        _ll_i=ll_learned,
+        _ll_tasks=[{"test": [(i, i) for i in range(4)]}, {"test": [(0, 0)]}],
+    )
+
+
+def test_legacy_tasks_freeze_taught_pairs_and_learned_lifelong_tasks_split_by_parity():
+    from snn_data_lake.instruments import g6_legacy_adapters as la
+
+    brain = _stub_brain({})
+    tasks = la.legacy_tasks(brain)
+    assert [it[2] for it in tasks["ixn"]] == ["B", "A", "B", "A", "B"] and set(tasks) == {
+        "ixn",
+        "ll:0",
+    }
+    select, final, bound = la.legacy_task_sets({**tasks, "ll:9": [("ll", 0, 0)]})
+    assert bound == ("ixn", "ll:0"), "a one-item task cannot fill both sets and is not bound"
+    assert len(select) == 3 + 2 and len(final) == 2 + 2
+    assert all(la.read_legacy(brain, it) for it in select + final)
+    assert not la.read_legacy(brain, ("ll", 1, 2))
+
+
+class _Toy:
+    def __init__(self):
+        self.W = [[0.0, 1.0], [1.0, 0.0]]
+
+
+def _toy_adapters(la, units_at):
+    """Zero-unit overlays everywhere, a 2-unit toy at each `units_at` path -> (adapters, toys)."""
+    ads, toys = {p: la.UnitOverlay(p, [("unit", 0, [])]) for p in la.BUILDERS}, {}
+    for path in units_at:
+        toys[path] = _Toy()
+        acc = la.Accessor(toys[path], "W")
+        ads[path] = la.UnitOverlay(path, [("neuron", 2, [(acc, 0), (acc, 1)])])
+    return ads, toys
+
+
+def test_the_staged_arm_refuses_a_population_that_is_neither_judged_nor_on_the_list(
+    registry, monkeypatch
+):
+    from snn_data_lake.instruments import g6_legacy_adapters as la
+
+    actors, births, _ = registry
+    brain = _stub_brain(actors)
+    brain.brain._ixn._replay = []  # no taught pairs: the learner is unjudged, and not on the list
+    ads, _ = _toy_adapters(la, ["Brain.brain._ixn"])
+    monkeypatch.setattr(la, "adapters_for", lambda b: ads)
+    with pytest.raises(g.MaskRefused, match="neither judged nor on the list"):
+        pb.eligible_judged_bound(brain, "ii.xor", births, today="2026-12-05")
+    assert set(pb.LEFT_OUT) < set(la.BUILDERS) and "Brain.brain._ixn" not in pb.LEFT_OUT
+
+
+def test_the_staged_arm_expires_with_its_list(registry, monkeypatch):
+    from snn_data_lake.instruments import g6_legacy_adapters as la
+
+    actors, births, _ = registry
+    monkeypatch.setattr(la, "adapters_for", lambda b: _toy_adapters(la, [])[0])
+    with pytest.raises(g.MaskRefused, match="expired"):
+        pb.eligible_judged_bound(_stub_brain(actors), "ii.xor", births, today="2027-01-01")
+
+
+def test_the_staged_arm_masks_born_and_judged_units_and_watches_the_left_out_ones(
+    registry, monkeypatch
+):
+    from snn_data_lake.instruments import g6_legacy_adapters as la
+
+    actors, births, _ = registry
+    ads, toys = _toy_adapters(la, ["Brain.brain._ixn", "Brain.attractor"])
+    monkeypatch.setattr(la, "adapters_for", lambda b: ads)
+    bound = pb.eligible_judged_bound(_stub_brain(actors), "ii.xor", births, today="2026-12-05")
+    assert {e[1] for e in bound.domain if e[0] == "unit"} == {0, 1, 2, 3}
+    assert {e[1] for e in bound.domain if e[0] == "legacy"} == {"Brain.brain._ixn"}
+    assert bound.excluded["left_out"]["Brain.attractor"] == 2, (
+        "left out by name, with its unit count"
+    )
+    assert set(bound.excluded["left_out"]) == set(la.BUILDERS) - {"Brain.brain._ixn"}
+    full = list(jms._full(bound.n))
+    first = bound.evaluate(full)
+    off_old = full[:]
+    off_old[bound.domain.index(("unit", 2))] = False
+    bound.evaluate(
+        off_old
+    )  # an old problem's unit is silenced on ITS staged actor for the old-task read
+    staged = bound.reader.refit(g.apply_mask(bound.factory, bound.domain, off_old), bound._teach)
+    assert [u.active for u in staged["ii.twin"].units] == [False, True]
+    assert bound.evaluate(full) == first
+    bound.check_reversible()
+    # the guard: a left-out population whose state moves during a masked read refuses the read
+    toys["Brain.attractor"].W[0][1] = 7.0
+    with pytest.raises(g.MaskRefused, match="left-out population changed"):
+        bound.evaluate(full)
+
+
+def test_planted_red_dropping_a_label_weight_a_taught_pair_uses_fails_retention(registry):
+    from snn_data_lake.readout.posed_problem import actor_context
+
+    actors, births, _ = registry
+    brain = _stub_brain(actors)
+    ixn = brain.brain._ixn
+    ixn._replay = [([float(i)], "A", f"k{i}") for i in range(4)]
+    ixn._g9_context = actor_context(actors["ii.xor"])
+    # the chat read answers "A" only through unit 0's label weight 0 being eligible
+    ixn.respond = lambda stim: "A" if ixn._g9_context["out_eligible"][0][0] else "B"
+    bound = pb.posed_bound(actors, "ii.xor", births, brain=brain)
+    weight = bound.domain.index(("readout", 0, 0))
+    assert not bound.excluded["readout"], "a read consumes this problem's label weights: they stay"
+    full = list(jms._full(bound.n))
+    kept = bound._retention(
+        bound.reader.refit(g.apply_mask(bound.factory, bound.domain, full), bound._teach),
+        final=False,
+    )
+    dropped = full[:]
+    dropped[weight] = False
+    red = bound._retention(
+        bound.reader.refit(g.apply_mask(bound.factory, bound.domain, dropped), bound._teach),
+        final=False,
+    )
+    taught = slice(
+        len(kept) - 2, None
+    )  # the two select-set taught pairs follow the old posed episodes
+    assert all(kept[taught]) and not any(red[taught])
+    assert kept[: len(kept) - 2] == red[: len(red) - 2], (
+        "the posed old-task reads never see that weight"
+    )
+
+
+def test_label_weights_leave_the_domain_when_the_chat_learner_reads_another_problem(registry):
+    from snn_data_lake.readout.posed_problem import actor_context
+
+    actors, births, _ = registry
+    brain = _stub_brain(actors)
+    brain.brain._ixn._g9_context = actor_context(actors["ii.twin"])
+    bound = pb.posed_bound(actors, "ii.xor", births, brain=brain)
+    assert len(bound.excluded["readout"]) == 18 and bound.n == 10
+
+
+def test_a_taught_pair_read_goes_through_the_masked_grown_context(registry):
+    from snn_data_lake.readout.posed_problem import actor_context
+
+    actors, births, _ = registry
+    brain = _stub_brain(actors)
+    ixn = brain.brain._ixn
+    live = ixn._g9_context = actor_context(actors["ii.xor"])
+    seen = []
+    respond = ixn.respond
+
+    def spy(stimulus):
+        seen.append([u["active"] for u in ixn._g9_context["units"]])
+        return respond(stimulus)
+
+    ixn.respond = spy
+    bound = pb.posed_bound(actors, "ii.xor", births, brain=brain)
+    mask = list(jms._full(bound.n))
+    mask[bound.domain.index(("unit", 1))] = False
+    bound.evaluate(mask)
+    assert seen and all(row == [True, False] for row in seen), "the read saw the MASKED units"
+    assert ixn._g9_context is live, "the live grown context is put back after every read"

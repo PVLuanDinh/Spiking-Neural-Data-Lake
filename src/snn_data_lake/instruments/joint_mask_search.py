@@ -25,6 +25,7 @@ import hashlib
 import json
 import math
 import random
+import statistics
 from dataclasses import dataclass, field
 
 from snn_data_lake.growth.candidate_lifecycle import select_unearned
@@ -467,8 +468,9 @@ def arm_sa(meter, n, rng, feasibility=True):
                 cur, cur_c = prop, pc
                 if pc < best_c:
                     best, best_c = prop, pc
-        deltas.sort()
-        temp = (deltas[len(deltas) // 2] if deltas else 1.0) / math.log(2.0)
+        # A13's registered median, arithmetic (the mean of the two middle values on an even sweep);
+        # resolved per the 2026-10-15 amendment A4 (b), which flagged the sorted upper-middle pick
+        temp = (statistics.median(deltas) if deltas else 1.0) / math.log(2.0)
         alpha = (1.0 / B) ** (
             1.0 / max(1, B - meter.spent)
         )  # T0 -> T0 / B over the remaining proposals

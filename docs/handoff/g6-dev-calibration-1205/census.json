@@ -1,0 +1,98 @@
+{
+ "table": {
+  "P-DP": [
+   "AttractorNet.downscale_prune (engine.brain:3664) via _sleep_tick"
+  ],
+  "P-EY": [
+   "NGSNN.prune_unearned (growth.neurogenesis_engine:753) via _sleep_tick"
+  ],
+  "P-LAKE": [
+   "KnowledgeLog.consolidate (engine.brain:3996) via _enter_sleep",
+   "LakeConsolidation.consolidate (engine.brain:3995) via _enter_sleep"
+  ],
+  "P-LL": [
+   "LifelongConsolidator._prune_to_budget (sleep.lifelong_consolidation:293) via _enter_sleep"
+  ],
+  "P-SR": [
+   "StructuralRewiring.rewire (engine.brain:6566) via _sleep_tick"
+  ],
+  "not-a-pruner": [
+   "?.consolidate (faculties.skill_builder:104) via _enter_sleep",
+   "?.heldout_prune (growth.ng_snn:420) via _sleep_tick",
+   "RecallTrace.prune_to (engine.brain:3998) via _enter_sleep",
+   "SchemaInducer.consolidate (engine.brain:3954) via _enter_sleep"
+  ]
+ },
+ "missing": [],
+ "unresolved": 399,
+ "misses": [
+  [
+   "?",
+   "_prune_state_history"
+  ]
+ ],
+ "discovered": [
+  [
+   "?",
+   "_prune_state_history"
+  ],
+  [
+   "?",
+   "heldout_prune"
+  ],
+  [
+   "AttractorNet",
+   "downscale_prune"
+  ],
+  [
+   "KnowledgeLog",
+   "consolidate"
+  ],
+  [
+   "LakeConsolidation",
+   "consolidate"
+  ],
+  [
+   "LakeMemory",
+   "consolidate"
+  ],
+  [
+   "LifelongConsolidator",
+   "_prune_to_budget"
+  ],
+  [
+   "NGSNN",
+   "prune_unearned"
+  ],
+  [
+   "RecallTrace",
+   "prune_to"
+  ],
+  [
+   "StructuralRewiring",
+   "rewire"
+  ]
+ ],
+ "runtime": {
+  "P-DP": [
+   457,
+   108
+  ],
+  "P-EY": [
+   22,
+   2
+  ],
+  "P-LAKE": [
+   8,
+   0
+  ],
+  "P-LL": [
+   3,
+   8
+  ],
+  "P-SR": [
+   457,
+   0
+  ]
+ }
+}
