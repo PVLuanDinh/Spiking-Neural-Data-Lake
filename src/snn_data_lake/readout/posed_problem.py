@@ -63,6 +63,16 @@ LINE_SET_OPS = ("solved",)
 RANK_RULE = "rank_code v1"
 
 
+#: the `trial` of a retire on an UNSOLVED owner (retire guard, C+D 2026-12-05 20:56Z): the retire is
+#: the owner's own growth step, journaled with no trial, and its row says so.
+RETIRE_UNTRIALED = "untrialed: no loss defined: owner unsolved"
+#: the sentence every retire row carries (chat leg, C+D 2026-12-05 21:00Z)
+RETIRE_RECOVERY = (
+    "the unit's learned out weights and feed column leave the carrier and are recoverable only by"
+    " deterministic journal replay (the retire value carries only unit_id)"
+)
+
+
 class PosedRefused(ValueError):
     pass
 
@@ -719,12 +729,40 @@ def posed_source(value):
             "admission fields",
         )
     elif op == "retire":
-        # one-grower T6c piece B (2026-12-05): the unit is named by its ID, never by position
+        # one-grower T6c piece B (2026-12-05): the unit is named by its ID, never by position.
+        # `trial` (retire guard, C+D 2026-12-05 20:56Z): the judged read of a solved owner
+        # (zero lost), or UNTRIALED on an unsolved owner, so a later reader tells them apart.
+        trial, leg = value.get("trial"), value.get("chat_leg")
         need(
-            set(value) == common | {"unit_id"}
+            set(value) == common | {"unit_id", "trial", "chat_leg"}
             and type(value["unit_id"]) is int
             and value["unit_id"] >= 0,
             "retire names one unit by its id",
+        )
+        need(
+            trial == RETIRE_UNTRIALED
+            or (
+                type(trial) is dict
+                and set(trial) == {"judged", "items", "lost"}
+                and type(trial["judged"]) is list
+                and all(type(p) is str for p in trial["judged"])
+                and type(trial["items"]) is int
+                and trial["items"] > 0
+                and trial["lost"] == 0
+                and type(trial["lost"]) is int
+            ),
+            "retire trial is a zero-loss judged read or untrialed on an unsolved owner",
+        )
+        need(
+            type(leg) is dict
+            and set(leg) == {"published", "out_norm", "recovery"}
+            and (leg["published"] is None or type(leg["published"]) is str)
+            and leg["published"] != value["problem_id"]
+            and type(leg["out_norm"]) is float
+            and math.isfinite(leg["out_norm"])
+            and leg["out_norm"] >= 0.0
+            and leg["recovery"] == RETIRE_RECOVERY,
+            "retire names the chat leg (published problem, out-weight norm, recovery sentence)",
         )
     else:
         need(set(value) == common, "reset/solved fields")

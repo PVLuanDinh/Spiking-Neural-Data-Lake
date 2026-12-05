@@ -6333,6 +6333,81 @@ class Brain:
         staged._g9_context = actor_context(actor)
         staged._g9_carriers = self._g9_carrier_map(actors)
 
+    def retire_posed_unit(self, problem_id, unit_id, *, held_read=None, ledger=None):
+        """The retire guard (C+D 2026-12-05 20:56Z, rule Q; row in PR 48 BATTERY-OWED-f32.md): a
+        retire of posed actor `problem_id`'s unit `unit_id` as ONE transaction (P2, the shape of the
+        join and leave wrappers on PR 31).
+
+        - Owner SOLVED: `held_read(actor) -> (bool, ...)` reads the owner's held items (learning
+          off, no event; e.g. through `PosedActor.read_held`) on the live actor and on a staged
+          retired copy. Any item held before and lost after: REFUSED, the unit kept, one
+          `retire_refused` row in `ledger`, returned. Zero lost: the retire is journaled with
+          `trial` = {judged, items, lost: 0}. The learner is not unfrozen (its solved stamp is
+          carried to the staged actor). Only the owner is read: `_g9_apply_source` refuses a unit
+          another actor holds, and a feed is mixed only into its own actor's read on its own
+          per-episode reservoir fork, so no other reader can see the retire.
+        - Owner UNSOLVED: the owner's own growth step, journaled with no trial, `trial` =
+          RETIRE_UNTRIALED.
+        - Chat leg (C+D 21:00Z): a unit in the PUBLISHED chat context is REFUSED (a
+          `retire_refused` row) until the fixed-probe chat read is built (owed). Every retire row
+          names the published problem, the unit's out-weight norm and RETIRE_RECOVERY.
+        Every refusal writes its row to `ledger` (the grower's). First live retire is Luan's yes."""
+        import math
+
+        from snn_data_lake.readout.posed_problem import RETIRE_RECOVERY, RETIRE_UNTRIALED, _need
+
+        with self._r2_lock:
+            _need(problem_id in (self._g9_actors or {}), "retire before actual posed owner binding")
+            _need(ledger is not None, "a retire writes its refusal rows to the grower's ledger")
+            actor = self._g9_actors[problem_id]
+            units = {u.unit_id: u for u in actor.units}
+            _need(unit_id in units, "retire names a unit this actor holds, by its id")
+
+            def refuse(reason, **fields):
+                row = {"kind": "retire_refused", "problem_id": problem_id, "unit_id": unit_id}
+                ledger.record_event({**row, "reason": reason, **fields})
+                return {**row, "reason": reason, **fields}
+
+            context = self.brain._ixn._g9_context
+            published = None if context is None else context["problem_id"]
+            if context is not None and unit_id in {r["unit_id"] for r in context["units"]}:
+                # chat leg (C+D 21:00Z): owed before the first live retire is a fixed-probe chat
+                # read on the staged copy; until it is built, a published unit is not retired
+                return refuse("unit in the published chat context", published=published)
+            value = {
+                "op": "retire",
+                "problem_id": problem_id,
+                "unit_id": unit_id,
+                "chat_leg": {
+                    "published": published,
+                    "out_norm": float(math.sqrt(sum(w * w for w in units[unit_id].out))),
+                    "recovery": RETIRE_RECOVERY,
+                },
+            }
+            if actor.reader.solved is None:
+                value["trial"] = RETIRE_UNTRIALED
+            else:
+                _need(callable(held_read), "a solved owner's retire is judged: held_read required")
+                before = tuple(held_read(actor))
+                staged = actor.retired(value, self._g9_birth_records())
+                _need(staged.reader.solved == actor.reader.solved, "a retire never unfreezes")
+                after = tuple(held_read(staged))
+                _need(
+                    len(before) == len(after) > 0 and any(before),
+                    "the before and after reads cover the same held items",
+                )
+                lost = [
+                    i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b and not a
+                ]
+                if lost:
+                    return refuse("held items lost", items=len(before), lost=lost)
+                value["trial"] = {"judged": [problem_id], "items": len(before), "lost": 0}
+            self._g9_retire_pass = (problem_id, unit_id)
+            try:
+                return self._g9_apply_source(value)
+            finally:
+                self._g9_retire_pass = None
+
     def _g9_apply_source(self, value, *, ticket=None):
         """Append is BEFORE constructor/pool/reader/producer/return/authority mutation."""
         from snn_data_lake.gates.unit_label_gate import AdmissionTicket
@@ -6409,6 +6484,12 @@ class Brain:
             elif op == "admit":
                 staged_actor = self._g9_actors[pid].expanded(value, born)
             elif op == "retire":
+                # the retire guard (C+D 2026-12-05 20:56Z): only through retire_posed_unit's ONE
+                # transaction, which judges a solved owner before this append
+                _need(
+                    getattr(self, "_g9_retire_pass", None) == (pid, value["unit_id"]),
+                    "a retire goes through retire_posed_unit (the one transaction)",
+                )
                 # one-grower T6c piece B: journaled by the SAME common writer below, then staged.
                 # Refused when any OTHER actor holds the unit (no actor reads another's unit today;
                 # this fails closed on the day unit ids are shared across problems).
