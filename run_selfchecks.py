@@ -195,6 +195,7 @@ CORE = [
     "instruments.inseparable_mapping",  # G2(ii)'s generator + G-R2's construction check: A1-A5, every construction and stream red, a smoke A3/A4 on one development seed
     "instruments.growth_campaign",  # G3 P4b: failure penalty 54/53, ruling 9 vs 9a, planted verdict, preflight + child refusals
     "instruments.taught_campaign",  # G2 P3: the G-R2 reading and its 9 row reds, preflight's refusals, the presized front-end's determinism, the incumbent on S0C0 / S1C0 at 30 epochs on scratch seed 8900; no Brain
+    "instruments.sealed_exam",  # G10 design rule 5: separate scorer, sealed chained store; const NOT solved, oracle solved, 4 reds (store in home, tampered row, label on the wire, score in the ack)
     "instruments.taught_problems",  # G2 P2: the Problem contract's B9 (predicate), B11 (cost budget), B12 (learning OFF) and its 4 reds incl. the future_d refusal
     "instruments.delayed_cue",  # G2 P1: the problem generators' construction checks (B1, B2, B2-A, B10, B13, B14, witnesses) on dev seed 8000 and all 17 constructed reds; no learner taught
     "instruments.g5_readout_cells",  # T113 (G5): deterministic runner, frozen generator, the reading's NOT MET cases (Part A deleted at 2.7a)

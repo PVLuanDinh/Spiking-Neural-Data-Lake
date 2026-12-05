@@ -1,10 +1,11 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r0)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r1)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
 >   No reviewer has read this file.
 > - It implements the decisions D1-D8 and the eight design rules recorded in
->   `rsi-top-goal-amendment-DRAFT-2026-12-05.md` (r2, section 2). Where this file and that one disagree, that one wins.
+>   `rsi-top-goal-amendment-DRAFT-2026-12-05.md` (r3, sections 2 and 6). r1 of this file follows that r3: the
+>   rung of KNOWLEDGE-FROZEN, the campaign-wide harm rule, the KEEP-only reward, the built sealed scorer. Where this file and that one disagree, that one wins.
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -35,7 +36,8 @@ Nothing here licenses "general intelligence", a claim on the live brain, or a cl
   (read only by the scorer). The claim is read on EXAM, drawn from a problem family disjoint from the one the
   changes were selected on. The many-problem generator is OWED (section 10).
 - **Sealed exam.** EXAM problems and scores live in a store outside every arm's home and are scored by a separate
-  process. The brain process holds no path to it. Red 4 plants a readable copy and asserts it is refused.
+  process (`instruments/sealed_exam.py`, built 2026-12-05 on this branch: label-free turns over a pipe, a
+  hash-chained score store, an acknowledgement that carries no score). The brain process holds no path to it. Red 4 plants a readable copy and asserts it is refused.
 - **Budget.** Every problem is censored at a fixed external budget B in ticks, one value for all arms and
   generations, set by the pilot and written here before freeze. No writable value can change B.
 - **Generations.** G = OWED by the pilot, at least 3 (0, 1, 2), the fewest at which rung 3 is testable.
@@ -43,7 +45,9 @@ Nothing here licenses "general intelligence", a claim on the live brain, or a cl
 ## 3. Arms
 
 Part (b), paired by seed with identical problem order: RSI, AMNESIC, FROZEN, SHAM-RANDOM, SHAM-SELECT, TUNED-FIXED,
-ONE-LEVEL, KNOWLEDGE-FROZEN, as defined in the amendment's section 4. Both shams draw their change sizes from the
+KNOWLEDGE-FROZEN, ONE-LEVEL, and TRANSPLANT (report-only), as defined in the amendment's section 4. The chooser is
+the tree's existing learned selector with a settings source; its reward is the KEEP outcome only, with the gate
+outcome as a veto; the code-edit source holds zero candidates in every arm. Both shams draw their change sizes from the
 paired RSI run of the same seed (yoked). TUNED-FIXED's outside search gets the same number of KEEP evaluations the
 RSI arm used; under the planted shift it is re-tuned each generation (the ceiling).
 
@@ -71,8 +75,8 @@ composed head before freeze (`rsi-policy-constants-census-2026-12-05.md`, sectio
 | rung | contrasts, ALL required on both co-primaries |
 |---|---|
 | 1 | FROZEN vs AMNESIC |
-| 2 | RSI vs FROZEN; RSI vs SHAM-RANDOM; RSI vs SHAM-SELECT; RSI vs TUNED-FIXED (non-inferiority is not enough: RSI must be better under the planted shift, and not worse on the stationary stream) |
-| 3 | RSI vs ONE-LEVEL (the pinned primary); RSI vs KNOWLEDGE-FROZEN |
+| 2 | RSI vs FROZEN; RSI vs SHAM-RANDOM; RSI vs SHAM-SELECT (also the chooser-frozen reading); RSI vs KNOWLEDGE-FROZEN; RSI vs TUNED-FIXED (non-inferiority is not enough: RSI must be better under the planted shift, and not worse on the stationary stream) |
+| 3 | RSI vs ONE-LEVEL (the pinned primary). TRANSPLANT is reported, never tested. |
 
 A rung is tested only if the rung below it is MET (fixed sequence), so the rungs spend no alpha against each other.
 Inside a rung every contrast must cross (intersection-union), so no correction is taken inside a rung either; the
@@ -108,7 +112,11 @@ price is power, which section 6 sizes for.
 5. FRESH PROCESS: writable values and their change history rebuilt from the lake equal the pre-restart ones, also
    after a compaction pass.
 6. FORGETTING (D4): a planted change that destroys one saved problem in the RSI arm is detected by the retention
-   read, counted as a harm finding, and makes that generation NOT MET.
+   read, counted as a harm finding, and makes the rung's claim NOT MET for the whole campaign.
+8. NO SOURCE CHANGE: no source file changes during any arm's run (the code-edit source is empty).
+9. SELECTOR UNCHANGED WITHOUT THE SOURCE: with no settings source registered the selector behaves as on main.
+10. ARCHIVE IS THE TRUTH: with the state frame deleted, a fresh process rebuilds every current value by folding
+    the archive alone.
 7. PART (a) SINGLE PASS: on the multi-pass family the single-pass arm stays at its floor.
 
 ## 8. The pilot (runs before freeze; it reads no claim contrast)
@@ -130,9 +138,10 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 
 | item | from |
 |---|---|
-| reviewers on author findings F1-F4 (which chooser; no new record class; TRANSPLANT; the authored menu) | cloud reviewers |
+| the selector at its initial weight with learning off is exactly uniform (else SHAM-SELECT and chooser-frozen split) | this thread |
+| the archive record's fields: name, before, after, generation, source, schema version, kind | this thread |
 | the many-problem generator with TRAIN / KEEP / EXAM and disjoint families; the multi-pass family proven on the generator | with G2 (PR 19) |
-| the sealed exam store and separate scorer; the amnesic-twin and yoked-sham runners | this thread, on the engine landing stack (PRs 18, 23) |
+| the amnesic-twin and yoked-sham runners (the sealed scorer is built) | this thread, on the engine landing stack (PRs 18, 23); they also need the per-generation harness below |
 | a per-generation harness on a carried lake | G9 re-cut |
 | ranges for the four kinds of writable value; margin m; the claimed effect; B, G, seeds, cap, looks | pilot and reviewers |
 | the committed design instrument with its red | this thread |

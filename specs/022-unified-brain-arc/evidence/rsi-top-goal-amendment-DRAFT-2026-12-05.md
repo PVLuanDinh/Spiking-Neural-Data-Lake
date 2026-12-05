@@ -1,13 +1,14 @@
-# G10 -- compounding, self-improving, recursive; and self-directed multi-step problem solving: top-goal amendment (DRAFT r2)
+# G10 -- compounding, self-improving, recursive; and self-directed multi-step problem solving: top-goal amendment (DRAFT r3)
 
-> **Status: DRAFT r2 amendment. UNCERTIFIED. NOT TO MERGE. No pre-registration is frozen and no brain has been run.**
+> **Status: DRAFT r3 amendment. UNCERTIFIED. NOT TO MERGE. No pre-registration is frozen and no brain has been run.**
 > - r0 = commit `688ba2cb`, written 2026-12-05 statically against `origin/main` `f37dd1bf`.
 > - **r2 records as DECIDED (2026-12-05) the eight questions and the design rules of section 2.** Basis: both cloud
 >   reviewers' round 1 and round 2 with joint texts, relayed to this thread by the coordinator at 08:46Z and 08:47Z,
 >   under the owner's two rule messages (section 0, 08:39Z and 08:47Z). This thread did not read the reviewers'
 >   texts directly; the decisions are written from the coordinator's relay and cite it.
-> - **Three author findings made after the debate are NOT decided** and are marked so (section 6). They go to the
->   reviewers before the pre-registration uses them.
+> - **r3 (2026-12-05)** folds both reviewers' read of r2 at `0534dcbc` and their agreed ruling on author findings
+>   F1-F4, relayed by the coordinator at 08:54Z: three text fixes (D4, D6, section 10) and section 6 rewritten from
+>   "not decided" to the ruling with its conditions.
 > - "Decided" here means the plan's direction. It freezes no number: every bar, seed count and generation count is
 >   OWED by the pilot and by the G10 pre-registration, which gets its own review and freeze.
 > - Research record: `rsi-research-rounds-2026-12-05.md`. Constant census: `rsi-policy-constants-census-2026-12-05.md`.
@@ -48,7 +49,7 @@ deleting data.
 |---|---|---|---|
 | 1 | **compounding** | the brain gets cheaper at new problems because of what it kept | an AMNESIC twin that starts fresh each generation |
 | 2 | **self-improving** (self-tuning) | the loop sets a short list of its own learning settings from its own records | FROZEN, both yoked shams, and TUNED-FIXED under a planted shift |
-| 3 | **recursive** | used only if rung 2 holds and the loop also beats the twin whose chooser never improves | ONE-LEVEL and KNOWLEDGE-FROZEN, on a contrast pinned before data |
+| 3 | **recursive** | used only if rung 2 holds and the loop also beats the twin whose chooser never improves. A MET rung 3 is worded: "the brain's chooser learned to order and tune an authored menu" (r3, F4) | ONE-LEVEL, on a contrast pinned before data (KNOWLEDGE-FROZEN is pinned to rung 2 by the r3 ruling, section 6) |
 
 Self-written code is a later rung, not planned here. *Losing position: r0's self-set learning policy as the
 headline "recursive" claim.*
@@ -63,7 +64,8 @@ stays a stated direction with no row. *Losing: reporting the loop as "reasons wi
 
 **D4. Forgetting: none tolerated.** "Saved" is fixed at save time with a pre-registered margin. "Lost" is a
 deterministic read by a fresh process with learning off. A loss in the loop arm that FROZEN keeps is a harm
-finding: that generation is NOT MET, and it is counted. A loss in FROZEN too is an engine fault: the campaign stops
+finding: a harm finding in ANY generation makes the rung's claim NOT MET for the whole campaign, and it is counted
+(r3, reviewer B: "that generation NOT MET" would let a campaign drop its bad generations). A loss in FROZEN too is an engine fault: the campaign stops
 as an instrument failure and the fault goes to G9 / CI1. Sampling is monitoring only, never the claim's read.
 Forgetting is read per arm. *Losing: r0's "VOID the generation".*
 
@@ -74,12 +76,11 @@ Forgetting is read per arm. *Losing: r0's "VOID the generation".*
 | growth batch size | the growth budget multiplier, the attempt count, the three-budget limit, `k_max` |
 | teaching-to-replay ratio at sleep | the prune threshold |
 | readout learning rate | any owner-ruled constant |
-| the chooser's own three values | the exam; the safety files |
+| the chooser's own three values: its learning-rule values (section 6, F1) | the exam; the safety files |
 
 *Losing: r0's longer per-region list.*
 
-**D6. Code self-edit.** No code change now. Every G10 arm asserts it OFF. At ratification it is barred from the
-writable set. The two-writer overlap (the code path and the policy path changing the same number) is an open item
+**D6. Code self-edit.** No code change now. Every G10 arm asserts it OFF. The two-writer overlap (the code path and the policy path changing the same number) is an open item
 to settle before any self-change is armed on the live brain. Arming on the live brain is always the owner's own yes.
 
 **D7. P0.** No amendment now. Amend when the G10 pre-registration is frozen and its reds are counted, in text the
@@ -130,10 +131,11 @@ episodes and attempts are reported beside the cost, never summed into it. Retent
 | AMNESIC | a fresh brain each generation | 1 |
 | FROZEN | every writable value fixed at generation 0 | 2; also the forgetting reference (D4) |
 | SHAM-RANDOM | random direction, no keep-or-revert, sizes yoked to the paired RSI run | 2 |
-| SHAM-SELECT | random proposals with the same keep-or-revert rule, sizes yoked | 2 |
+| SHAM-SELECT | random proposals with the same keep-or-revert rule, sizes yoked. This IS the chooser-frozen arm: a selector frozen at generation 0 has no experience and picks uniformly, so one arm serves both readings and keeps this one name (section 6, F1) | 2 |
 | TUNED-FIXED | best fixed values from an outside search at the same evaluation budget; per-generation ceiling under the shift | 2, deciding |
-| ONE-LEVEL | self-change on, the chooser's own values fixed at generation 0 | 3, the pinned contrast |
-| KNOWLEDGE-FROZEN | the chooser changes, but only from generation-0 records | 3 |
+| KNOWLEDGE-FROZEN | the selector's learned weights stop learning after generation 0 (its knowledge is frozen), self-change continues | 2: is the chooser's learning what helps |
+| ONE-LEVEL | the selector's weights learn; its three learning-rule values are fixed at generation 0 | 3, the pinned contrast |
+| TRANSPLANT (secondary, report-only) | the generation-k selector placed in a fresh generation-0 brain against the generation-0 selector there | 3, report only |
 
 **Part (a) arms.** The loop; a single pass (the reachable red: problems built so one pass provably fails, shown on
 the generator first); a compute-matched single pass; random question selection; a fixed-schedule next step; carried
@@ -173,33 +175,42 @@ environment from an uncommitted script; the committed instrument is owed with th
 
 Reading: requiring every contrast holds the false-positive rate at .05 with no multiplicity correction, but a
 sample sized for one contrast gives joint power below .8 in three of four rows. The pre-registration sizes on the
-JOINT requirement per rung. Rung 2 has four contrasts and rung 3 two more, so the gap is wider than this table
+JOINT requirement per rung. Rung 2 has five contrasts and rung 3 one, so the gap is wider than this table
 shows. One seed here is a whole multi-generation run of eight arms, so the pilot's price per run decides what
 effect the machine can afford to detect (design rule 6).
 
-## 6. Author findings after the debate -- NOT DECIDED, for the reviewers
+## 6. Author findings F1-F4: RULED 2026-12-05 by both reviewers (relayed 08:54Z), with conditions
 
-**F1. A learned chooser already exists, and it is empty.** `infra/brain_native_selfbuild.py` picks which
-self-change to try with weights learned by the brain's own three-factor rule, persisted in the lake under
-`_T_SELFBUILD` (append-only, never pruned, IMMORTAL: "the self-modification archive is the rollback"). Its reward
-is the gate outcome (kept or rolled back), never a capability measurement; its candidate menu is developer-authored
-and holds zero candidates on main (`_ALL_IDS` is empty); its docstring says it "INVENTS NOTHING". Under P2, G10's
-chooser should be this one extended (a source whose candidates are the D5 values; a reward from the sealed scorer
-with the gate outcome kept as a veto), not a second proposer. Question for the reviewers: do D5's "the chooser's
-own three values" become this selector's learned weights and its three-factor rule's values? That bears on D6's
-two-writer item.
+**F1. Extend the existing chooser. AGREED.** `infra/brain_native_selfbuild.py` already selects which self-change
+to try with weights learned by the brain's own three-factor rule, persisted in the lake under `_T_SELFBUILD`; its
+menu holds zero candidates on main. G10 uses this selector and builds no second proposer (P2). Conditions:
+1. **Reward comes from the KEEP problems, never the EXAM.** The scorer returns only the KEEP outcome to the
+   chooser; the gate outcome stays a veto. (r2's "a reward from the sealed scorer" broke design rules 4 and 5.)
+2. **The rungs, pinned.** The selector's learned weights are its KNOWLEDGE: rung 2, tested by KNOWLEDGE-FROZEN.
+   D5's "the chooser's own three values" are its LEARNING-RULE values, on main `_SELECT_LR` (0.02), `_W0` (0.1) and
+   `_FUTILE_LIMIT` (3). ONE-LEVEL = weights learn, those three fixed at generation 0. Rung 3 = the brain also
+   changes those three and beats ONE-LEVEL. Reviewer A asked for a CHOOSER-FROZEN arm; reviewer B noted a selector
+   with no experience picks at random, which is SHAM-SELECT. Resolved here: they are the same arm, named SHAM-SELECT.
+   OWED check before freeze: that the selector at `_W0` with learning off is exactly uniform over the menu (ties and
+   jitter included); if it is not, the two arms are split again.
+3. **The selector is reused, not its code-patch path.** One selector, two candidate sources; G10 candidates are lake
+   values only. The code-edit source holds zero candidates in every G10 arm, with a red: no source file changes
+   during a run.
+4. **Red: with no settings source registered, the selector behaves exactly as on main** (the module runs under the
+   live daemon). Registering the settings source on the live brain is the first arming of self-change and is the
+   owner's own yes.
+5. **The fixed external budget (design rule 1) is in place before the reward changes**, because the module's own
+   warning holds: a metric reward is gamed by anything tied to a budget knob.
 
-**F2. No new lake record class is needed** (r0 proposed one). The current value of each writable value fits a
-name-keyed `_T_STATE` frame; the change history fits the `_T_SELFBUILD` archive. A superseded `_T_STATE` frame MAY
-be dropped by the existing compactor, so the archive, not the state frame, must be the never-forget carrier of the
-history; red 5 tests that. Owed check: an archive record can carry the value's name, before, after and generation.
+**F2. No new lake record type. AGREED.** The `_T_SELFBUILD` archive is the source of truth and the `_T_STATE`
+frame a cache. A fresh process rebuilds every current value by folding the archive alone, and the result equals
+the state frame; reds: the state frame deleted, and a compaction pass. Each archive record carries the setting's
+name, its before and after values, the generation, the writing source, a schema version and a kind (an unknown row
+can close a strict-boot lake). The first write of this kind on the REAL lake is a migration: the owner's own yes.
 
-**F3. A TRANSPLANT arm for rung 3** (research round 3): the generation-k chooser placed in a fresh generation-0
-brain against the generation-0 chooser there. It asks whether the chooser itself carries the gain, apart from the
-substrate it grew up with. Proposed as a secondary, not as a third required contrast.
+**F3. TRANSPLANT. AGREED as a secondary, report-only.**
 
-**F4. A counter-position nobody has answered:** the candidate menu is authored, so even a MET rung 3 reads "the
-chooser learned to order a human's menu better". A brain that writes its own menu is the later rung.
+**F4. The authored menu. AGREED: it goes in the claim sentence** (D1, rung 3) and in the disposition.
 
 ## 7. Scale (owner 2026-12-01: millions to billions of neurons)
 
@@ -246,6 +257,10 @@ chooser learned to order a human's menu better". A brain that writes its own men
 - **Author, r0:** TUNED-FIXED report-only. LOST: deciding.
 - **Author, r0:** a P0 amendment now. LOST (D7).
 - **Author, r0:** notes on both older lines. LOST in part (D8; reviewer B on the second line).
-- **Author, r0:** a new IMMORTAL record class. WITHDRAWN by the author on reading the tree (F2).
+- **Author, r0:** a new IMMORTAL record class. WITHDRAWN by the author on reading the tree (F2, agreed).
+- **Author, r2:** the chooser rewarded from the sealed scorer. LOST (F1 condition 1): KEEP problems only.
+- **Author, r2:** KNOWLEDGE-FROZEN as a rung 3 contrast. MOVED to rung 2 by the reviewers' pinning (F1 condition 2).
 - **Reviewer B, round 1:** claim compounding as part one with an amnesic twin. ADOPTED (D1).
-- **Reviewer A, round 1:** code self-edit barred from the writable set at ratification. ADOPTED (D6).
+- **Reviewer A, round 1:** code self-edit barred from the writable set at ratification. WITHDRAWN by A in round 2;
+  r2 wrongly recorded it as adopted and r3 removes it from D6.
+- **Reviewer A:** accepted rows 4 and 8 (D4, D8) as worded. A's CHOOSER-FROZEN arm is kept under the name SHAM-SELECT.
