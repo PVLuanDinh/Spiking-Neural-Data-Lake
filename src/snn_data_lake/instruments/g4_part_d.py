@@ -265,6 +265,86 @@ def positive_control(record, seeds, *, go=False, inside=0, k=K_AFFERENTS, budget
     return {"rows": rows, "contrast": v, "reading": SEPARATES if v.met else REFUSED}
 
 
+# ---- PC-R (r5): the port control for what a W1 run hands the learner -------------------------------------
+PC_R_CELLS = ("WITNESS+D", "MASKED+D", "INCAPABLE+D", "DECOYS")
+PC_R_REDS = ("MASKED+D", "INCAPABLE+D")  # must stay unsolved; DECOYS is reported only
+DECOY_STREAM = 8  # r6: decoy draws read per needed decoy (about 30 % are expressible on c1d)
+PC_R_D = 104  # r5: the median reached-decoy count at k = 4 on the dev diagnostic, rounded up to a multiple of k
+
+
+def pc_r_units(arm, cell, d=PC_R_D):
+    """The planted units one PC-R cell installs: C16's WITNESS / MASKED / INCAPABLE pair on problem B (ids 0, 1)
+    plus the first d of G2's decoys at the arm's seed that C16's c16_embed can express (ids 2..d+1); DECOYS = decoys
+    only. r6: about 70 % of random threshold units have no first-crossing form on the taught texts, so the decoy
+    stream is read in order and an inexpressible decoy is SKIPPED (label-free: expressibility reads which taught
+    texts fire, never a label); fewer than d expressible in DECOY_STREAM draws refuses the cell."""
+    from snn_data_lake.instruments import delayed_cue as dc
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    if cell not in PC_R_CELLS:
+        raise ValueError(f"unknown PC-R cell {cell!r}")
+    pair = () if cell == "DECOYS" else gc.c16_units(arm, cell.split("+")[0], PROBLEM)
+    kept = []
+    for u in dc.decoy_units(sorted(set(arm.texts)), DECOY_STREAM * d, arm.seed):
+        try:
+            kept.append(gc.c16_embed(arm, 2 + len(kept), u.w, u.fires))
+        except gc.C16Refused:
+            continue
+        if len(kept) == d:
+            return tuple(pair) + tuple(kept)
+    raise gc.C16Refused(
+        f"only {len(kept)} of {DECOY_STREAM * d} decoys are expressible, {d} needed"
+    )
+
+
+def pc_r_cell(seed, cell, *, d=PC_R_D):
+    """One PC-R run on G3's C16 fixture seeds, as C16's c16_cell: the bare learner (plasticity stack off) reads
+    the cell's planted units through the port and is taught one attempt of G3's E; future read only after a
+    validation solve."""
+    from snn_data_lake.instruments import growth_campaign as gc
+    from snn_data_lake.readout import taught_problems as tp
+
+    if seed not in gc.C16_SEEDS:
+        raise SeedRefused(
+            f"PC-R runs on G3's C16 fixture seeds {gc.C16_SEEDS[0]}-{gc.C16_SEEDS[-1]} only"
+        )
+    learner = tp.canonical_incumbent(seed)
+    learner.stack = None
+    arm = gc.ArmLearner(learner, tp.PROBLEMS[PROBLEM], seed)
+    row = {"problem": PROBLEM, "seed": seed, "cell": cell, "d": d}
+    try:
+        units = pc_r_units(arm, cell, d)
+    except gc.C16Refused as refused:
+        return {**row, "state": "REFUSED", "why": str(refused)}
+    arm._install(units)
+    solved = arm.attempt(gc.EPOCHS)
+    return {
+        **row,
+        "state": "SOLVED" if solved else "UNSOLVED",
+        "epochs": arm.attempts[-1]["epochs"],
+        "future_solved": solved and arm.future_solved(),
+    }
+
+
+def pc_r_verdict(rows):
+    """PASS iff WITNESS+D solves validation and future on every C16 seed and every red cell is UNSOLVED on every
+    seed; REFUSED iff any cell was refused; INCOMPLETE on a missing cell; else FAIL (-> positive control REFUSED)."""
+    from snn_data_lake.instruments.growth_campaign import C16_SEEDS
+
+    got = {(r["seed"], r["cell"]): r for r in rows}
+    need = [(s, c) for s in C16_SEEDS for c in ("WITNESS+D", *PC_R_REDS)]
+    if any(k not in got for k in need):
+        return "INCOMPLETE"
+    if any(got[k]["state"] == "REFUSED" for k in need):
+        return "REFUSED"
+    ok = all(
+        got[s, "WITNESS+D"]["state"] == "SOLVED" and got[s, "WITNESS+D"]["future_solved"]
+        for s in C16_SEEDS
+    )
+    ok = ok and all(got[s, c]["state"] == "UNSOLVED" for s in C16_SEEDS for c in PC_R_REDS)
+    return "PASS" if ok else "FAIL"
+
+
 def main():
     """Self-check on a synthetic Part B-shaped record and dev seeds: a narrow kernel separates, a flat one
     reads REFUSED, a registered seed is refused."""

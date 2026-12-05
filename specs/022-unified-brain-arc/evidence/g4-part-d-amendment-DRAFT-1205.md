@@ -260,3 +260,14 @@ chosen k (r3 G1) before the pilot. Measured on dev 10500-10515 at k = 4, budget 
 that reached both witnesses had reached 37-150 decoys, median 101, so D = 104 at k = 4. Disclosed: that is about 100
 random features beside the two witnesses, a much harder read than C16's two-unit cell; PC-R is exactly the check that
 the learner still finds the witnesses among them.
+
+## r6 (2026-12-05, pre-data, found while building PC-R; no learner taught) -- decoys must be expressible
+
+Building PC-R's units (no teaching, units only) on G3's fixture seeds 9900 and 9901: of 300 `decoy_units` drawn at the
+arm's seed, only 86 and 98 have a first-crossing form under `c16_embed` on c1d's taught texts (no threshold separates
+the texts a static random unit fires on from those it does not, once read as a first spike in the window). A rule that
+refuses the cell on the first inexpressible decoy refuses every cell. **Rule:** the decoy stream is read in order and an
+inexpressible decoy is SKIPPED until d are kept, reading at most 8 x d draws (refused below that). Expressibility reads
+only which taught texts a unit fires on, never a label, so the skip is label-free. The same rule fills the W1 world's
+decoys whenever the real learner reads them (the positive control's U). Disclosed: the kept decoys are a selected
+subset of random units (those with a clean first-crossing form), not G2's raw draw.

@@ -179,3 +179,26 @@ def test_twin_removes_layer_and_target_sign_and_keeps_distance_and_source_sign()
     a = d.twin_weights(unit("n", 0.0, 0.0, "Layer 5", 1), [e4], rec)
     b = d.twin_weights(unit("m", 0.0, 0.0, "Layer 2", -1), [e4], rec)
     assert a[0] == b[0]  # target layer and target sign removed
+
+
+def _row(seed, cell, state, future=False):
+    return {"seed": seed, "cell": cell, "state": state, "future_solved": future}
+
+
+def test_pc_r_verdict_rules():
+    from snn_data_lake.instruments.growth_campaign import C16_SEEDS
+
+    good = [_row(s, "WITNESS+D", "SOLVED", True) for s in C16_SEEDS]
+    reds = [_row(s, c, "UNSOLVED") for s in C16_SEEDS for c in d.PC_R_REDS]
+    assert d.pc_r_verdict(good + reds) == "PASS"
+    assert d.pc_r_verdict(good[1:] + reds) == "INCOMPLETE"
+    assert d.pc_r_verdict([_row(C16_SEEDS[0], "WITNESS+D", "UNSOLVED")] + good[1:] + reds) == "FAIL"
+    assert d.pc_r_verdict(good + reds[1:] + [_row(reds[0]["seed"], reds[0]["cell"], "SOLVED")]) == (
+        "FAIL"
+    )
+    assert d.pc_r_verdict(good + reds[1:] + [dict(reds[0], state="REFUSED")]) == "REFUSED"
+
+
+def test_pc_r_refuses_seeds_outside_g3s_fixture_block():
+    with pytest.raises(d.SeedRefused):
+        d.pc_r_cell(DEV[0], "WITNESS+D")
