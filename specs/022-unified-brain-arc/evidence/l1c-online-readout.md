@@ -562,17 +562,25 @@ Smallest gain over the bar worth detecting: 0.05 (a true mean of 0.10). One-side
 n = ((1.645 + 0.842) x 0.174 / 0.05)^2 = 75, rounded up to **N = 80**. At the seen SD (0.111) the same N detects a
 gain over the bar of 0.031.
 
-**Seeds (fixed rule).** 3000-3079, the first 80 of a fresh thousand; none run before. Seeds 0-5 and 1000-1001 are
+**Seeds (fixed rule).** 3000-3079, the first 80 of a fresh thousand; this measurement has never run them (a code
+search cannot confirm across every branch that no other study used them). Seeds 0-5 and 1000-1001 are
 history and do not enter the estimate.
 
 **Claim and decision.** Let L = mean margin - t(0.95, 79) x SD / sqrt(80) (one-sided lower 95% bound).
 - **MET** if L > 0.05: the online readout's average gain over the stale readout clears the bar; the in-tree
   test asserts L > 0.05 over the 80 seeds (moved to a slow-marked test or the evidence check; the battery's two-seed
   assert is retired by this amendment).
-- **NOT MET** if L <= 0.05: under P8 the online readout comes off every live path until ONE retest at ten times the
-  length (6000-row chain, same 80 seeds, same rule), as put to the owner. No further seed swap and no threshold
-  change.
+- **HARM** if the mean margin's upper 95% bound (mean + t(0.95, 79) x SD / sqrt(80)) is below 0: the online readout
+  is worse than the stale one; under P8 item 4 it is deleted from every live path without a retest.
+- **INCONCLUSIVE** (P8 item 4) if L <= 0.05 and the achieved minimum detectable gain over the bar at the measured
+  SD, (1.645 + 0.842) x SD / sqrt(80), is above 0.05: the run lacked the power; nothing is removed, and the result
+  goes to the owner.
+- **NOT MET** if L <= 0.05, not HARM, and the run had the power (that minimum detectable gain is at or below 0.05):
+  under P8 the online readout comes off every live path until ONE retest at ten times the length, as put to the
+  owner. The retest changes only the row count, 600 -> 6,000: the chain still flips every 100 rows, ClosingGate(3)
+  and `refit_every=1` are unchanged, the same 80 seeds, the same rule. No further seed swap and no threshold change.
 All 80 margins, the mean, SD, L, and the achieved power at the measured SD are reported whichever way it falls. A
-seed that errors is reported and counts as a miss (margin = -1), never dropped.
+seed that errors is caught, written as {seed, error, margin -1} and counts as a miss, never dropped or retried. Each
+row carries the git sha and torch version.
 
 **Review.** The sizing and seed list go to reviewers A and B before any seed runs.

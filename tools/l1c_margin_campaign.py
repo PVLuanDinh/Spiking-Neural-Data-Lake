@@ -4,6 +4,7 @@ ClosingGate(3) on the 600-row chain flipping every 100 (the in-tree test's harne
 Usage: python tools/l1c_margin_campaign.py OUT.jsonl SEED_LO SEED_HI  (half-open; resumes)."""
 
 import json
+import subprocess
 import sys
 
 import torch
@@ -28,12 +29,20 @@ def main(out, lo, hi):
             done = {json.loads(line)["seed"] for line in f}
     except FileNotFoundError:
         pass
+    sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip()
     for seed in range(lo, hi):
         if seed in done:
             continue
-        b, d = _live(seed, None), _live(seed, OnlineReadout("delta"))
+        try:
+            b, d = _live(seed, None), _live(seed, OnlineReadout("delta"))
+            row = {"seed": seed, "batch": b, "delta": d, "margin": d - b}
+        except Exception as exc:  # Amendment 5: an erroring seed is a miss, never dropped
+            row = {"seed": seed, "error": f"{type(exc).__name__}: {exc}", "margin": -1}
+        row.update(sha=sha, torch=torch.__version__)
         with open(out, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"seed": seed, "batch": b, "delta": d, "margin": d - b}) + "\n")
+            f.write(json.dumps(row) + "\n")
 
 
 if __name__ == "__main__":
