@@ -1,99 +1,117 @@
-# Join contrast rung 5a: pool level, on continuous streams. Plan DRAFT r1 (2026-12-05)
+# Join contrast rung 5a: pool level, on continuous streams. Plan r2 (2026-12-05)
 
-Status: DRAFT for reviewers C and D, and for the D3 thread to read. Nothing runs until the plan is read and the dev
-seeds are claimed on the board through the coordinator. UNCERTIFIED.
+Status: r1 (3dd0e2c) CONFIRMED by reviewers C and D with changes (a)-(g), relayed 16:45Z; r2 folds them. Nothing runs
+until the fresh dev seeds are claimed on the board through the coordinator; the D3 thread reads the plan. UNCERTIFIED.
 
-Source: the C+D decision of 2026-12-05 11:33Z, item 5a (JOIN-CONTRAST-PREREG-DRAFT-1205.md, "DECIDED ... no JOIN vs
-FEED on one-turn posed problems"). That decision bars the posed one-turn route: a joined unit's recurrent synapses
-never deliver inside a posed read. This rung asks the question where they do deliver, on a continuous stream into
-THE reservoir's own kind of pool.
+Source: the C+D decision of 2026-12-05 11:33Z, item 5a (JOIN-CONTRAST-PREREG-DRAFT-1205.md). That decision bars the
+posed one-turn route, because a joined unit's recurrent synapses never deliver inside a posed read. This rung asks
+the question where they do deliver: on a continuous stream into THE reservoir's own kind of pool.
 
 ## 1. Question and what it can and cannot say
 
-When m units JOIN the brain's reservoir pool by the pool's own join law, does the pool's memory capacity on a
-continuous stream change, and is anything harmed, compared with:
-- the unchanged pool (baseline), and
-- a pool BORN at the larger size (the width control)?
+When m units JOIN the brain's reservoir pool by the pool's own join law, is anything harmed, and does the pool's
+memory capacity on a continuous stream change? The comparisons are:
+- the same units appended with no recurrent synapses (the membership control);
+- a pool BORN at the larger size;
+- the unchanged pool.
 
-It can report a capacity difference, and it gates on harm. It cannot by itself license the live join as a benefit
-(C+D item 5a). The live join stays unwired; the first live join is Luan's own yes.
+It gates on harm and may report a capacity difference. It cannot by itself license the live join as a benefit (C+D
+item 5a). The live join stays unwired, and the first live join is Luan's own yes.
 
-"Feed-only" on a continuous stream IS the unchanged pool. Fed units get no wake-tick feed, so a FEED arm here would be
-the baseline under another name. The contrast is therefore two treatments plus a baseline.
+"Feed-only" on a continuous stream IS the unchanged pool, because fed units get no wake-tick feed. So there is no
+FEED arm here.
 
 ## 2. Pools (all throwaway; the brain's own pool is never an arm)
 
-Every pool comes from the brain's reservoir factory: `make_reservoir(seed)`, PD_POOL_CONFIG (N = 256, k = 8,
-w = 0.25, g = 4), constant threshold 1.0. D3 ruled at 11:15Z that the constant stays; its ext-only twin is not used
-here.
-- **BASE**: `make_reservoir(seed)`, unchanged, N = 256.
-- **JOIN**: the same pool, then m joins applied in order by `KernelLsmPool.join(sign_i, join_seed_i, row_i)`. Each
-  row is drawn on the pool as it stands (the coin 2/(N+1) moves sign-matched entries to the new unit, which takes k
-  synapses of its own). Signs follow G3's batch shape, the last of every 9 inhibitory (`pilot_unit_sign`).
+Every pool comes from the brain's reservoir factory: `make_reservoir(seed)`, PD_POOL_CONFIG (N = 256, k = 8, w = 0.25,
+g = 4), with the **constant threshold 1.0**.
+- **Expiry (g):** if D3's ext-only twin ships, this read is owed again.
+- **BASE:** `make_reservoir(seed)`, unchanged, N = 256.
+- **JOIN:** the same pool, then m joins applied in order by `KernelLsmPool.join(sign_i, join_seed_i, row_i)`. Each
+  join is drawn on the pool as it stands: the coin 2/(N+1) moves sign-matched entries to the new unit, which takes k
+  synapses of its own. Signs follow G3's batch shape (`pilot_unit_sign`: the last of every 9 is inhibitory).
   join_seed_i is keyed by (seed, i). Encoder rows use the seed law, `w_in(recording_seed, 256 + m)[256 + i]`
-  (prefix-stable), so JOIN and BORN-LARGE share rows 0..255+m bit for bit.
-- **BORN-LARGE**: a pool drawn at n = 256 + m by the same factory law (`_lsm_draw(realization seed, 256 + m, k, w)`,
-  `w_in(recording_seed, 256 + m)`). It has the same encoder rows as JOIN. Only the recurrent wiring differs: born
-  draw vs join retargeting.
-- **Secondary arm (named now, run only if a grown population exists): JOIN-C.** As JOIN, but with option (c) rows
-  (`inherited_encoder_row`) from real grown units, e.g. attempt 4's c1d units read from their birth rows. If no such
-  population exists, JOIN-C is not run, and nothing is said about it.
+  (prefix-stable).
+- **ISOLATED (a, D):** the same pool with the same m units appended, the same encoder rows and signs, and **no
+  recurrent synapses in or out**: no retargeting, the new units' own k entries at weight 0. Each unit is driven only
+  by its encoder row and the stream. **JOIN vs ISOLATED is the pool-membership reading.**
+- **BORN-LARGE (second control):** a pool drawn at n = 256 + m by the factory law (`_lsm_draw(realization seed,
+  256 + m, k, w)`, `w_in(recording_seed, 256 + m)`). Its encoder rows are the same as JOIN's; its recurrent wiring is
+  a fresh birth. Disclosed: C3 is "join vs a fresh birth", not "join vs the same pool born bigger" (the factory law
+  draws a new realization at a new n).
+- **JOIN-C (named, run only if a grown population exists):** JOIN with option (c) rows (`inherited_encoder_row`) from
+  real grown units (e.g. the G9 c1d dev check's units, from their birth rows). If no such population exists it is
+  not run and nothing is said about it.
 
-m: **32** (one scale point, 12.5% of N). It is the P8 scale axis: a null owes ONE 10x retest at m = 320 before any
-deletion proposal. The value is the builder's choice; the reviewers may move it.
+**m = 32** (12.5% of N; it stands). It is the P8 scale axis: a powered null owes ONE 10x retest at m = 320 before any
+deletion proposal.
 
-## 3. Streams and measures (D3's E1 harness, unchanged)
+## 3. Streams and measures (D3's E1 harness)
 
-`docs/handoff/d3/e1_run.py` (PR 34) streams and capacity function, imported or copied by name with its sha recorded:
-- **rank1** and **multi**: probe_a3's law on the pool's encoder, 600 ticks, one pool tick per input.
-- **wake**: the brain's default wake percepts, recorded from a throwaway brain, 600 percepts, targets = the first 4
-  principal components fitted on the training half.
+`docs/handoff/d3/e1_run.py` (PR 34), with its streams and capacity function imported or copied by name and its sha
+recorded.
+- **rank1** and **multi:** probe_a3's law on the pool's encoder, 600 ticks, one pool tick per input.
+- **wake:** the brain's default wake percepts, recorded from a throwaway brain, with targets = the first 4 principal
+  components fitted on the training half. Its length is fixed by the rule in section 5.
 
 Measures per (stream, seed, arm):
-- **MC**: ridge readout over the arm's whole raster, delays 1..5, train first half / test second half, ridge 1e-2,
-  summed r^2.
-- **MC-born**: the same readout over units 0..255 only (BASE's units), for JOIN and BORN-LARGE.
-- **Firing rate**: mean spikes per unit per tick, and the fraction of silent units.
+- **MC:** ridge readout over the arm's whole raster; delays 1..5; train on the first half, test on the second; ridge
+  1e-2; summed r^2.
+- **MC-born:** the same readout over units 0..255 only (BASE's units), for JOIN, ISOLATED and BORN-LARGE.
+- **Firing rate:** mean spikes per unit per tick, and the fraction of silent units.
 
-## 4. Contrasts and decision rule (paired by seed)
+## 4. Contrasts and labels (paired by seed)
 
-- **H (harm gate, primary): JOIN-born vs BASE, on MC-born.** Joining must not degrade the born units' memory: JOIN's
-  MC-born is non-inferior to BASE's MC at margin **0.10** (D3's wake margin, reused; the builder's choice). It is
-  read on every stream, and a loss on any stream fails the gate. A rate guard rides with it: JOIN's mean rate within
-  x0.5..x2 of BASE's, and no rise in silent units above 10 points.
-- **C1 (report): JOIN vs BASE, on MC.** The capacity difference from adding m units by join.
-- **C2 (report): JOIN vs BORN-LARGE, on MC.** Is a joined unit as good as a born one? JOIN below BORN-LARGE by more
-  than 0.10 reads "join wiring costs capacity vs birth".
-- Readings: H fails -> **HARM** (the join as designed degrades the pool; the live join stays unwired and the join law
-  goes back to the debate). H holds -> C1 and C2 are reported with CIs. No outcome here licenses the live join as a
-  benefit (item 1).
-- P8: a powered null on C1 (no capacity difference) writes a NULL-RECORD with axis m and owes the m = 320 retest. An
-  unpowered read is INCONCLUSIVE.
+- **H (harm gate, primary): JOIN's MC-born vs BASE's MC**, per stream, at margin **0.10** (it stands).
+  - **HARM** only on a futility stop, or when the one-sided 97.5% upper bound of (JOIN-born - BASE + 0.10) is below 0.
+  - **NO-HARM** when the one-sided 97.5% lower bound of (JOIN-born - BASE) is above -0.10.
+  - Otherwise **"NO-HARM NOT SHOWN (powered)"** when the stream was sized, and INCONCLUSIVE when it was not (b).
+  - A rate guard rides with H: JOIN's mean rate within x0.5..x2 of BASE's, and silent units up by no more than 10
+    points. A guard breach reads HARM.
+- **C1 (membership, report): JOIN vs ISOLATED, on MC.** This is what recurrent membership adds beyond the appended
+  units' own drive.
+- **C2 (report): JOIN vs BASE, on MC.** The capacity difference from adding m units by join.
+- **C3 (report): JOIN vs BORN-LARGE, on MC.** JOIN below BORN-LARGE by more than 0.10 reads "join wiring costs
+  capacity vs birth".
+- **HARM on any stream:** the join as designed degrades the pool. The live join stays unwired and the join law goes
+  back to the debate. No outcome here licenses the live join as a benefit.
+- **P8:** a powered null on C1 writes a NULL-RECORD with axis m and owes the m = 320 retest. An unpowered read is
+  INCONCLUSIVE.
 
 ## 5. Seeds and sizing
 
-- **Pilot**: 4 dev seeds (to be claimed; proposed from a free dev range, named by the coordinator). It gives the SD of
-  the paired H and C1 differences per stream. Nothing is decided on it.
-- **Sizing (P1)**: a one-sided non-inferiority paired t at alpha .05 / power .8 on H, with margin 0.10 and the pilot SD,
-  corrected over the three streams (Bonferroni, 0.05/3). The count is written as a dated line before the
-  confirmatory block is claimed. If the count exceeds a cap of 106 seeds (D3's E1 campaign cap, reused), the read is
-  INCONCLUSIVE by design.
-- **Determinism**: each cell's raster digest is recorded; two seeds re-run byte-identical before the block.
-- Cost: one 600-tick run of a 288-unit pool is CPU seconds; the wake stream needs a throwaway brain per seed
-  (~minutes).
+- **Pilot:** **4 fresh dev seeds** (f), claimed on the board through the coordinator, not D3's blocks. They give the
+  SD of the paired H, C1, C2 and C3 differences per stream. Nothing is decided on the pilot.
+- **Sizing (c):** one-sided alpha 0.025 per stream, as D3 used, with no Bonferroni. Each stream is sized so that the
+  joint power over the sized streams is 0.8; with S sized streams, per-stream power is 0.8^(1/S). The paired
+  non-inferiority n uses margin 0.10 and the pilot SD. Cap: **106 seeds** for the confirmatory block, written as a
+  dated line before the block is claimed.
+- **The wake stream, decided now (d):** D3 needed 923 seeds at 600 percepts for this margin. So wake runs at
+  **4,800 percepts from the start** (D3's long wake read length). On the pilot, any stream (wake included) whose n
+  exceeds the cap is declared **report-only before the block is claimed**: it is read, but it is not part of H's
+  label or the joint power. If no stream can be sized under the cap, the rung reads **INCONCLUSIVE by design** and
+  the block is not claimed.
+- **Seed count to claim (f):** 4 pilot seeds now; the confirmatory block (at most 106) only after the pilot's sizing
+  line.
+- **Determinism:** each cell's raster digest is recorded, and two pilot seeds are re-run byte-identical before the
+  block.
+- Cost: a 600-tick run of a 288-unit pool takes CPU seconds. Wake at 4,800 percepts needs a throwaway brain per seed:
+  D3 reports roughly 6 h for 131 seeds across 4 workers.
 
-## 6. Reds (reachable before the plan freezes)
+## 6. Reds (shown on the pilot seeds before the block)
 
-- A planted harm (JOIN with every retargeted entry's weight zeroed) fails H.
+- **(e) Planted harm:** JOIN with every retargeted entry's weight zeroed, plus the joined units' outgoing weights
+  scaled x4, must read HARM (or breach the rate guard) on the pilot seeds. If the planted harm does not fail the gate
+  there, the plan goes back to C and D before any block.
 - JOIN with m = 0 equals BASE bit for bit (raster digests).
-- BORN-LARGE rows 0..255 of w_in equal BASE's (prefix law); its recurrent draw differs (it is a new realization).
-- A join row's digest and unit_crc check pass on every applied join (join.v2).
+- ISOLATED's born units equal BASE's born units bit for bit (no synapse reaches them).
+- BORN-LARGE's w_in rows 0..255 equal BASE's (prefix law); its recurrent draw differs (a new realization).
+- Every applied join row passes its digest and unit_crc check (join.v2).
 
-## 7. Open values for C and D
+## 7. Values
 
-m = 32; margin 0.10; the rate guard bands; cap 106; JOIN-C's source; whether BORN-LARGE should also be read with its
-born units' wiring held equal to BASE (not possible by the factory law: a new realization at a new n). That last
-point is disclosed: C2 is "join vs a fresh birth", not "join vs the same pool born bigger".
+Stand: m = 32, margin 0.10, cap 106. The builder's choices, open to the reviewers: the rate-guard bands, the planted
+harm's form (zeroed retargets + x4 outgoing), and JOIN-C's source.
 
 ---
 
