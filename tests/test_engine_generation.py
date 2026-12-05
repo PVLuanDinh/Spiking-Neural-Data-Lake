@@ -1,0 +1,194 @@
+"""engine_generation: the carried-lake driver over a REAL brain in throwaway homes."""
+
+import pytest
+
+from snn_data_lake.instruments import engine_generation as eg
+from snn_data_lake.instruments import generation_twin as gt
+from snn_data_lake.readout import taught_problems as tp
+
+SEED = 9900
+STREAM = [[("ii.twin", SEED)], [("ii.twin", SEED)]]
+
+
+class TeachArm:
+    """Fixture arm: teaches the brain's own learner through tp.Reader with NO grown segment (the
+    brain refuses G3's ArmLearner on its learner; see the module note). INCUMBENT-like."""
+
+    def __init__(self, learner, problem, seed):
+        self.problem, self.seed, self.reader = problem, seed, tp.Reader(learner)
+        (epoch,) = problem.teach_epochs(seed, 1)
+        self.texts = tuple(self.reader.text(e) for e in epoch)
+        self._schedule = problem.teach_epochs(seed, 10**6)
+        self.epochs_taught, self.attempts, self.segment = 0, [], ()
+
+    def attempt(self, epochs):
+        for _ in range(epochs):
+            for episode in next(self._schedule):
+                self.reader.teach(episode, episode[-1].label)
+            self.epochs_taught += 1
+        reads = tp.read_split(self.problem, self.seed, "validation", self.reader.route)
+        solved = tp.solved(self.problem, self.seed, "validation", reads)
+        self.attempts.append({"epochs": epochs, "solved": solved})
+        return solved
+
+
+@pytest.fixture
+def root():
+    from snn_data_lake.substrate import home as H
+
+    with H.throwaway_home() as d:
+        yield d
+
+
+def _engine(root, mode, **kw):
+    kw = {"bind": TeachArm, "B": 400, "teach_ticks": 1, "wake_ticks": 3, "sleep_ticks": 3, **kw}
+    return eg.carried_lake_engine(root, SEED, mode, **kw)
+
+
+def _run(e, mode, stream=STREAM):
+    return gt.run_stream(
+        stream, mode, e.make_learner, e.make_ledger, e.runner, between=e.between, bind=e.bind
+    )
+
+
+def test_tick_budget_refuses_before_the_spend_that_passes_b():
+    b = eg.TickBudget(5)
+    b.charge(3, "teach")
+    with pytest.raises(eg.BudgetSpent):
+        b.charge(3, "teach")
+    assert b.spent == 3 and b.left == 2
+    with pytest.raises(ValueError):
+        eg.TickBudget(0)
+
+
+def test_engine_refuses_without_bind_or_teach_ticks(root):
+    with pytest.raises(eg.EngineRefused, match="ArmLearner refused"):
+        eg.carried_lake_engine(root, SEED, "CARRIED", bind=None, B=10, teach_ticks=1)
+    with pytest.raises(ValueError, match="pre-registration"):
+        eg.carried_lake_engine(root, SEED, "CARRIED", bind=TeachArm, B=10, teach_ticks=0)
+    with pytest.raises(ValueError):
+        eg.carried_lake_engine(root, SEED, "FROZEN", bind=TeachArm, B=10, teach_ticks=1)
+
+
+def test_carried_stream_restarts_and_the_fresh_process_reads_the_same_learner(root):
+    with _engine(root, "CARRIED") as e:
+        rows = _run(e, "CARRIED")
+    assert [r["generation"] for r in rows] == [0, 1]
+    assert all(r["outcome"]["ticks"] <= 400 for r in rows)
+    assert [r["generation"] for r in e.receipts] == [0, 1]
+    for rec in e.receipts:
+        assert rec["closed"] == rec["child"] and rec["home"] == "carried"
+        assert "unit_key" in rec["not_on_path"]
+    assert e.receipts[0]["reboot"] == e.receipts[0]["closed"]
+    assert e.receipts[1]["closed"] != e.receipts[0]["closed"]  # generation 1 taught on top
+    for g in (0, 1):
+        assert e.generation_ticks[g]["wake"] == 3 and e.generation_ticks[g]["sleep"] == 3
+        assert e.generation_ticks[g]["replay"] > 0  # sleep replay steps are counted too
+
+
+def test_amnesic_stream_starts_every_generation_in_a_fresh_home(root):
+    with _engine(root, "AMNESIC") as e:
+        rows = _run(e, "AMNESIC")
+    assert [rec["home"] for rec in e.receipts] == ["amnesic-0", "amnesic-1"]
+    assert rows[0]["epochs"] == rows[1]["epochs"]  # same sitting from the same fresh state
+    assert e.receipts[0]["closed"] == e.receipts[1]["closed"]
+
+
+def test_a_sitting_stops_at_b_and_is_unsolved(root):
+    with _engine(root, "CARRIED", B=3, fresh_process=False) as e:  # one epoch (4 episodes) costs 4
+        rows = _run(e, "CARRIED", [[("ii.twin", SEED)]])
+    out = rows[0]["outcome"]
+    assert not out["solved"] and out["censored"] and out["ticks"] == 0 and rows[0]["epochs"] == 0
+    assert out["admitted"] == 0 and out["cpu_s"] >= 0
+
+
+def test_red_a_brain_that_under_reports_its_ticks_is_still_stopped_at_b(root, monkeypatch):
+    """PR 28's owed red 15: the count is the driver's own count of brain.tick() calls."""
+    with _engine(root, "CARRIED", fresh_process=False, wake_ticks=0, sleep_ticks=0) as e:
+        e.make_learner()
+        brain, real, seen = e.brain, e.brain.tick, {"n": 0}
+
+        def lying_tick():
+            seen["n"] += 1
+            out = real()
+            for name in ("_wake_ticks", "_ticks", "ticks"):  # whatever it keeps, report less
+                if isinstance(getattr(brain, name, None), int):
+                    setattr(brain, name, 0)
+            return out
+
+        monkeypatch.setattr(brain, "tick", lying_tick)
+        budget = eg.TickBudget(7)
+        with pytest.raises(eg.BudgetSpent):
+            e.step(eg.WAKE, 20, "wake", budget=budget)
+        assert seen["n"] == 7 and budget.spent == 7 and e.calls == 7
+
+
+def _sleep_cost(root, monkeypatch, plant):
+    """Sleep ticks under B=200; `plant` makes each sleep tick ask for 600 more replay steps."""
+    from snn_data_lake.engine.brain import Brain
+
+    if plant:
+        real = Brain._sleep_tick
+
+        def planted(self):
+            self._episode_consolidator.replay(steps=600)
+            return real(self)
+
+        monkeypatch.setattr(Brain, "_sleep_tick", planted)
+    with _engine(root, "CARRIED", fresh_process=False, wake_ticks=0, sleep_ticks=0) as e:
+        e.make_learner()
+        assert e.brain._episode_consolidator is not None
+        budget = eg.TickBudget(200)
+        with pytest.raises(eg.BudgetSpent):
+            e.step(eg.SLEEP, 50, "sleep", budget=budget)
+        return budget
+
+
+def test_sleep_replay_steps_are_charged_to_b(root, monkeypatch):
+    budget = _sleep_cost(root, monkeypatch, plant=False)
+    assert budget.by_kind["replay"] > 0 and budget.by_kind["sleep"] >= 2
+
+
+def test_red_a_planted_high_replay_ratio_hits_the_budget_at_the_first_sleep_tick(root, monkeypatch):
+    budget = _sleep_cost(root, monkeypatch, plant=True)
+    assert budget.by_kind["sleep"] == 1 and "replay" in budget.exhausted
+
+
+def test_red_no_brain_setting_names_the_counter(root):
+    """The counter lives in the driver: nothing the brain holds is the budget or the driver."""
+    with _engine(root, "CARRIED", fresh_process=False, sitting_sleep=1, B=40) as e:
+        _run(e, "CARRIED", [[("ii.twin", SEED)]])
+        e.make_ledger(0)
+        held = [
+            k
+            for k, v in vars(e.brain).items()
+            if isinstance(v, (eg.TickBudget, eg.CarriedLakeEngine))
+        ]
+    assert held == []
+
+
+#: TEST-ONLY posed-door smoke (A+B decision 2026-12-05): save and fresh-process restore of a posed
+#: actor's grown segment through the driver. Already-exposed seed 9900 only; no number kept, no pilot,
+#: no registered seed, no claim. Listed test-only in the posed-door retirement's caller list.
+#: EXPIRES at one-grower T6 (the real binding), and in any case on POSED_SMOKE_EXPIRY.
+POSED_SMOKE_EXPIRY = "2026-12-31"
+
+
+def test_posed_door_smoke_save_and_fresh_process_restore_test_only(root):
+    import datetime
+
+    import test_g9_growth_adapter as g9
+
+    if datetime.date.today().isoformat() > POSED_SMOKE_EXPIRY:
+        pytest.fail("posed-door smoke expired: delete it (one-grower T6 is the real binding)")
+    assert g9.SEED == SEED  # the exposed G3 seed the posed-door tests already use
+    with _engine(root, "CARRIED") as e:
+        e.make_learner()
+        adapter = g9._bind(e.brain)
+        _, units, rows, ticket = g9._batch(e.brain, adapter)
+        adapter.admit(units, rows, ticket)
+        assert adapter.segment == units
+        rec = e.between(0, e.brain.brain._ixn, None) and e.receipts[0]
+        assert rec["posed"] == rec["child_posed"] == rec["reboot_posed"]
+        assert rec["posed"] != eg.posed_digest(type("B", (), {"_g9_actors": {}})())
+        assert e.brain._g9_actors["ii.xor"].state_dict()["units"]  # the admitted unit came back

@@ -1,0 +1,418 @@
+r"""G10: the driver for a full engine generation on a carried lake (DRAFT, UNCERTIFIED, NOT TO MERGE).
+
+`generation_twin.run_stream` runs sittings over injected hooks. This module supplies those hooks for a REAL
+brain whose home is persisted between generations:
+
+  boot      make_brain(seed, persist=True) in the generation's home, then `wake_ticks` wake ticks
+  sitting   the injected `bind` builds the arm; `runner` teaches it under a tick budget B
+  between   `sleep_ticks` sleep ticks, close, a fresh-process re-read of the home, an in-process reboot
+            (CARRIED) or a fresh home (AMNESIC)
+
+THE DRIVER OWNS THE STEPPING (G10 text, PR 28 24f9461: budget B in ticks, fixed and external, counted by the
+driver including sleep replay steps; a problem not solved inside B is unsolved). Every brain tick goes through
+`step`, which charges a `TickBudget` BEFORE it calls `brain.tick()`; the count is the driver's own count of its
+calls, never a number the brain reports, so a brain that under-reports its ticks is still stopped at B.
+Every sleep replay step (the episode consolidator's `replay(steps)`, the value buffer's `replay(batch)`) is charged
+before it runs; a replay B cannot pay is not run and the sitting stops when that tick returns. Teaching is not a
+brain tick today: each taught episode is charged `teach_ticks`, a value the G10 pre-registration owes (design
+rule 1); nothing here picks it. A sitting stopped at B is censored (unsolved). Each sitting also records the
+process CPU seconds (`time.process_time`, the whole process: this driver runs in the brain's process) and the
+units admitted. Interleaving the two arms of a seed on one machine is the campaign scheduler's job (one
+process per arm, alternating), not this driver's.
+
+WHAT CARRIES. The learner's weights and caches carry through the brain's own R2 journal (every `learn_turn`
+on the brain's learner is journaled) and are re-read in a fresh process at every `between`. The grown
+segment does NOT carry through G3's arm adapter: the brain refuses a learner event while `_g9_context` names a
+problem no posed actor owns (measured 2026-12-05: PosedRefused "live context lacks its real owner actor"), so
+`bind` has no default and must be injected. Unit keys go through `unit_key`, a stand-in until R-KEY-UNIQUE.
+
+NOT ON PATH (recorded in every receipt, never faked): see NOT_ON_PATH.
+
+Scaffolding under P0's guard: no campaign calls it and it claims no capability. Throwaway homes only.
+"""
+
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
+from snn_data_lake.instruments.generation_twin import MODES
+from snn_data_lake.readout import taught_problems as tp
+
+#: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
+GRADIENT_CLAIM = {
+    "CarriedLakeEngine": (
+        "NOT_A_RULE",
+        "steps the brain, counts ticks and restarts it between generations; teaching runs in the injected arm",
+    ),
+}
+
+#: Engine stages a generation would use that are not built (or not landed) on this base.
+NOT_ON_PATH = {
+    "grown_segment_carry": "G3 ArmLearner refused on the brain's learner; needs a posed actor or one-grower T6",
+    "reservoir_feed": "no grown unit drives Brain.reservoir (posed units feed the posed 256 pool)",
+    "time_cell_restore": "B8 (PR 32): restart restores time cells by default, not landed",
+    "grown_pool_restore": "PR 34: restore of a grown reservoir pool, not landed",
+    "t117a_join": "join_fed_unit live caller blocked (PR 31)",
+    "transport": "G9 transport stage unbuilt",
+    "readout_return_path": "G9 readout return path unbuilt",
+    "unit_key": "R-KEY-UNIQUE (lake-unique int ids from birth rows) is on PR 18, not on this base",
+}
+
+WAKE, SLEEP = 0.25, 0.75  # clock phases (engine.brain._force's convention)
+
+
+class BudgetSpent(RuntimeError):
+    """The next charge would pass B: nothing was stepped or taught."""
+
+
+class EngineRefused(RuntimeError):
+    """The driver refuses to go on (a refused boot, a missing hook, a fresh-process mismatch)."""
+
+
+class TickBudget:
+    """A fixed external budget in ticks. `charge` refuses BEFORE the spend that would pass the limit."""
+
+    def __init__(self, limit):
+        if type(limit) is not int or limit <= 0:
+            raise ValueError(f"B must be a positive int tick count, got {limit!r}")
+        self.limit, self.spent, self.by_kind, self.exhausted = limit, 0, {}, None
+
+    @property
+    def left(self):
+        return self.limit - self.spent
+
+    def charge(self, n, kind):
+        if type(n) is not int or n < 0:
+            raise ValueError(f"a charge is a non-negative int, got {n!r}")
+        if self.spent + n > self.limit:
+            self.exhausted = f"{kind}: {n} ticks with {self.left} of {self.limit} left"
+            raise BudgetSpent(self.exhausted)
+        self.spent += n
+        self.by_kind[kind] = self.by_kind.get(kind, 0) + n
+
+
+def unit_key(seed, uid):
+    """The grown unit's stream key under R-KEY-UNIQUE (steps 6-8, being built on PR 18): `uid` is a
+    non-negative int, lake-unique, minted at draw time as max(ledger.next_unit_id(), the source's next id),
+    where next_unit_id = 1 + the highest unit_id in the lake's immortal birth rows (pruned included). On a
+    carried home the birth rows persist, so ids continue across generations and restarts with no journaled
+    draw counter; a fresh (AMNESIC) home starts again at 0. Until that lands here this only formats."""
+    if type(uid) is not int or uid < 0:
+        raise ValueError(f"a unit id is a non-negative int, got {uid!r}")
+    return f"g9:candidate:{int(seed)}:{uid}"
+
+
+def _plain(x):
+    tolist = getattr(x, "tolist", None)  # numpy arrays and scalars, torch tensors: every element
+    if callable(tolist):
+        return tolist()
+    if isinstance(x, (set, frozenset)):
+        return sorted(x, key=repr)
+    raise TypeError(f"learner_digest cannot canonicalize {type(x).__name__}")
+
+
+def _digest(obj):
+    text = json.dumps(obj, sort_keys=True, default=_plain, allow_nan=True)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def posed_digest(brain):
+    """sha256 of every posed actor's saved state (the posed door's grown segments), {} included."""
+    return _digest({pid: a.state_dict() for pid, a in sorted(brain._g9_actors.items())})
+
+
+def learner_digest(ixn):
+    """sha256 of the learner's whole learned/RNG state and lake-derived caches (its R2 snapshot), as
+    key-sorted JSON: a restored snapshot rebuilds its dicts in another key order (measured), so a pickle
+    digest differs on equal state."""
+    return _digest(ixn._snapshot())
+
+
+_CHILD = """
+import json
+from snn_data_lake.engine.brain import make_brain
+from snn_data_lake.instruments.engine_generation import learner_digest, posed_digest
+b = make_brain(seed={seed}, persist=True)
+try:
+    print("ENGINE CHILD " + json.dumps({{"fault": b._r2_fault, "learner": learner_digest(b.brain._ixn), "posed": posed_digest(b)}}), flush=True)
+finally:
+    b.close()
+"""
+
+
+def fresh_process_read(home, seed, timeout=900):
+    """Boot the brain over `home` in a NEW interpreter and return its R2 fault and learner digest."""
+    env = dict(os.environ, NORD_HOME=str(home), NORD_PERSIST="1")
+    out = subprocess.run(
+        [sys.executable, "-B", "-X", "gil=0", "-X", "utf8", "-c", _CHILD.format(seed=int(seed))],
+        env=env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=timeout,
+    )
+    rows = [ln for ln in out.stdout.splitlines() if ln.startswith(b"ENGINE CHILD ")]
+    if out.returncode != 0 or len(rows) != 1:
+        raise EngineRefused(
+            f"fresh-process read failed: rc {out.returncode}: {out.stderr[-400:]!r}"
+        )
+    return json.loads(rows[0][len(b"ENGINE CHILD ") :])
+
+
+class CarriedLakeEngine:
+    """The hooks `run_stream` takes, over a real brain in homes under `root` (a throwaway home's dir).
+
+    CARRIED: one home for the whole stream, restarted at every `between`. AMNESIC: a fresh home per
+    generation. `bind(learner, problem, seed)` builds the sitting's arm (required: see the module note).
+    `B` is the per-sitting tick budget; generation wake/sleep ticks are counted on `generation_ticks`."""
+
+    def __init__(
+        self,
+        root,
+        seed,
+        mode,
+        *,
+        bind,
+        B,
+        teach_ticks,
+        wake_ticks=10,
+        sleep_ticks=10,
+        epochs=1,
+        sitting_sleep=0,
+        fresh_process=True,
+    ):
+        if mode not in MODES:
+            raise ValueError(f"unknown mode {mode!r}; one of {MODES}")
+        if bind is None:
+            raise EngineRefused("no bind: " + NOT_ON_PATH["grown_segment_carry"])
+        if type(teach_ticks) is not int or teach_ticks <= 0:
+            raise ValueError("teach_ticks is owed by the G10 pre-registration: a positive int")
+        TickBudget(B)  # validates B
+        self.root, self.seed, self.mode = Path(root), int(seed), mode
+        self.bind, self.B, self.teach_ticks = bind, B, teach_ticks
+        self.wake_ticks, self.sleep_ticks, self.epochs = wake_ticks, sleep_ticks, epochs
+        self.sitting_sleep = sitting_sleep
+        self.fresh_process = fresh_process
+        self.brain, self.generation, self.budget = None, 0, None
+        self.calls, self._active = (
+            0,
+            None,
+        )  # the driver's own count of brain.tick() calls, whatever the brain reports
+        self.generation_ticks, self.receipts = {}, []
+        self._prev_home = os.environ.get("NORD_HOME")
+
+    # ---- homes and the brain ----
+    def home(self, g):
+        name = "carried" if self.mode == "CARRIED" else f"amnesic-{g}"
+        path = self.root / name
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    def _boot(self, g):
+        from snn_data_lake.engine.brain import make_brain
+        from snn_data_lake.substrate.home import assert_not_live_home
+
+        os.environ["NORD_HOME"] = assert_not_live_home(str(self.home(g)))
+        self.brain = make_brain(seed=self.seed, persist=True)
+        if self.brain._r2_fault is not None:
+            raise EngineRefused(f"boot refused R2: {self.brain._r2_fault}")
+        self.generation = g
+        self._meter_replay()
+        self.boot_digest = learner_digest(self.brain.brain._ixn)  # before this generation's wake
+        self.boot_posed = posed_digest(self.brain)
+        self._generation_step(WAKE, self.wake_ticks, "wake")
+        return self.brain.brain._ixn
+
+    def _meter_replay(self):
+        """Charge every sleep replay step to the active budget BEFORE it runs: the episode consolidator's
+        `replay(steps)` and the value buffer's `replay(batch)`, wrapped on this boot's instances. A replay the
+        budget cannot pay is not run; `step` stops the sitting when the tick returns (the brain's sleep tick
+        swallows exceptions from replay, so the stop cannot ride on one)."""
+        engine = self
+
+        def metered(real, size_of):
+            def call(*args, **kw):
+                budget = engine._active
+                if budget is None:
+                    raise EngineRefused("a replay ran outside a metered step")
+                try:
+                    budget.charge(size_of(*args, **kw), "replay")
+                except BudgetSpent:
+                    return None
+                return real(*args, **kw)
+
+            return call
+
+        cons = getattr(self.brain, "_episode_consolidator", None)
+        if cons is not None:
+            cons.replay = metered(cons.replay, lambda steps=100: steps)
+        buf = getattr(self.brain, "buffer", None)
+        if buf is not None:
+            buf.replay = metered(buf.replay, lambda q, lr, batch=16, mod=1.0: batch)
+
+    def step(self, phase, n, kind, budget=None):
+        """Drive the brain `n` ticks at clock `phase`, charging `budget` (default: the sitting's) ONE tick
+        before each call and every replay step inside it. The count is the driver's own; the brain's
+        counters are never read. Raises BudgetSpent (after the tick, if a replay was refused). Returns
+        the modes."""
+        budget = self.budget if budget is None else budget
+        if budget is None:
+            raise EngineRefused("step outside a sitting needs an explicit budget")
+        modes = []
+        self._active = budget
+        try:
+            for _ in range(n):
+                budget.charge(1, kind)
+                self.brain.clock.phase = phase
+                self.calls += 1
+                modes.append(self.brain.tick())
+                if budget.exhausted:
+                    raise BudgetSpent(budget.exhausted)
+        finally:
+            self._active = None
+        return modes
+
+    def _generation_step(self, phase, n, kind):
+        meter = TickBudget(10**12)  # generation ticks are recorded, not limited
+        self.step(phase, n, kind, budget=meter)
+        g = self.generation_ticks.setdefault(self.generation, {})
+        for k, v in meter.by_kind.items():
+            g[k] = g.get(k, 0) + v
+
+    # ---- run_stream's hooks ----
+    def make_learner(self):
+        if self.brain is not None:  # AMNESIC: between() already slept and closed the last brain
+            raise EngineRefused("make_learner with a brain still open")
+        return self._boot(0 if not self.receipts else self.generation + 1)
+
+    def make_ledger(self, g):
+        from snn_data_lake.substrate.home import knowledge_path
+
+        return Ledger(knowledge_path(), BudgetValues(first=tp.FIRST_BUDGET, beta=None))
+
+    def runner(self, arm, ledger):
+        """One sitting under a fresh budget B: attempts of `epochs` (each charged `teach_ticks` per taught
+        episode BEFORE it is taught), with `sitting_sleep` sleep ticks (and their replay steps) after each
+        failed attempt, until solved or B is spent; a sitting stopped at B is censored (unsolved). Records
+        the process CPU seconds and the units admitted in the sitting."""
+        self.budget = TickBudget(self.B)
+        per_epoch = len(arm.texts) * self.teach_ticks
+        size0, cpu0 = len(arm.segment), time.process_time()
+        solved = False
+        try:
+            while True:
+                self.budget.charge(per_epoch * self.epochs, "teach")
+                if arm.attempt(self.epochs):
+                    solved = True
+                    break
+                self.step(SLEEP, self.sitting_sleep, "sleep")
+        except BudgetSpent:
+            pass
+        out = {
+            "solved": solved,
+            "censored": not solved and self.budget.exhausted is not None,
+            "ticks": self.budget.spent,
+            "by_kind": dict(self.budget.by_kind),
+            "B": self.B,
+            "cpu_s": round(time.process_time() - cpu0, 3),
+            "admitted": len(arm.segment) - size0,
+        }
+        self.budget = None
+        return out
+
+    def between(self, g, learner, ledger):
+        receipt = self._close_generation(g)
+        if self.mode == "AMNESIC":
+            self.brain = None
+            return learner, ledger  # run_stream makes the fresh learner and ledger itself
+        ixn = self._boot(g + 1)
+        receipt["reboot"], receipt["reboot_posed"] = self.boot_digest, self.boot_posed
+        if (receipt["reboot"], receipt["reboot_posed"]) != (receipt["closed"], receipt["posed"]):
+            raise EngineRefused(f"generation {g}: the in-process reboot lost learner state")
+        return ixn, self.make_ledger(g + 1)
+
+    def finish(self):
+        """Sleep and close the last generation (run_stream calls no `between` after it)."""
+        if self.brain is not None:
+            self._close_generation(self.generation)
+            self.brain = None
+
+    def _close_generation(self, g):
+        self._generation_step(SLEEP, self.sleep_ticks, "sleep")
+        closed, posed = learner_digest(self.brain.brain._ixn), posed_digest(self.brain)
+        home = self.home(g)
+        self.brain.close()
+        receipt = {"generation": g, "mode": self.mode, "home": home.name, "closed": closed, "posed": posed}
+        if self.fresh_process:
+            child = fresh_process_read(home, self.seed)
+            receipt["child"], receipt["child_posed"] = child["learner"], child["posed"]
+            if child["fault"] is not None or (child["learner"], child["posed"]) != (closed, posed):
+                raise EngineRefused(f"generation {g}: fresh process differs: {child}")
+        receipt["not_on_path"] = sorted(NOT_ON_PATH)
+        self.receipts.append(receipt)
+        return receipt
+
+    def close(self):
+        try:
+            self.finish()
+        finally:
+            if self._prev_home is None:
+                os.environ.pop("NORD_HOME", None)
+            else:
+                os.environ["NORD_HOME"] = self._prev_home
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        if exc[0] is not None and self.brain is not None:
+            self.brain.close()
+            self.brain = None
+        self.close()
+
+
+def main():
+    """Bare self-check (no Brain): B refuses before the passing spend, a refused replay marks the budget
+    exhausted, keys are formatted and refused, and the driver refuses without bind or teach_ticks."""
+    b = TickBudget(5)
+    b.charge(5, "teach")
+    try:
+        b.charge(1, "replay")
+        raise AssertionError("red: B was passed")
+    except BudgetSpent:
+        pass
+    assert b.spent == 5 and b.exhausted.startswith("replay")
+    assert unit_key(9900, 3) == "g9:candidate:9900:3"
+    for bad in (-1, 1.0):
+        try:
+            unit_key(9900, bad)
+            raise AssertionError("red: a bad unit id was keyed")
+        except ValueError:
+            pass
+    try:
+        CarriedLakeEngine(".", 9900, "CARRIED", bind=None, B=1, teach_ticks=1)
+        raise AssertionError("red: no bind ran")
+    except EngineRefused:
+        pass
+    print(
+        f"engine_generation OK: B refused at {b.limit}, keys checked, no-bind refused; {len(NOT_ON_PATH)} stages not on path"
+    )
+    return 0
+
+
+def carried_lake_engine(root, seed, mode, **kw):
+    """The approved entry point: a `CarriedLakeEngine` whose hooks plug into `run_stream`:
+
+    with carried_lake_engine(root, seed, mode, bind=..., B=..., teach_ticks=...) as e:
+        rows = run_stream(gens, mode, e.make_learner, e.make_ledger, e.runner,
+                          between=e.between, bind=e.bind)
+    """
+    return CarriedLakeEngine(root, seed, mode, **kw)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
