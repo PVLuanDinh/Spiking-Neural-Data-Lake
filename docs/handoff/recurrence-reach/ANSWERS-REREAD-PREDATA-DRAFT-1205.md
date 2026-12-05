@@ -1,8 +1,8 @@
 # Recurrence reach, answers re-read: pre-data DRAFT r1 (2026-12-05)
 
 UNCERTIFIED, draft PR 31. Owed by the C+D reading of RESULT-1205.md (20:14Z). Nothing built or run.
-Runs ONCE, after the T4 re-cut read names the reader (D's timing). One blank is filled then:
-`<READER>` (posed code commit the T4 read names). Seeds: brain seeds 48745-48752 (SEEDS.md line 98,
+Runs ONCE on today's posed reader as built (pre-data edit 2026-12-05 ~21:15Z below; this replaced
+"after the T4 re-cut read names the reader"). `<READER>` = the PR 48 commit the shared driver runs. Seeds: brain seeds 48745-48752 (SEEDS.md line 98,
 board sha256 4faf907f...e5a8e205, one read, no reserve, PENDING-REVIEW).
 
 ## Question
@@ -74,3 +74,12 @@ either text (e.g. this text's SAME arm) is void for both.
 "The read split" is named: "solved" and the epoch-end reads use the **validation** split; the future
 split is the held-out report only. The arms line now says what build point 1 already says (a SAME
 mismatch voids that brain seed for every problem). Nothing else changes.
+
+## Pre-data edit (2026-12-05 ~21:15Z, before any seed; C+D decided)
+
+The T4 re-cut is VOID again, so no reader is named by it. This re-read does not wait: it binds today's
+posed reader as built. `<READER>` = the PR 48 commit the shared driver runs, pinned in the driver and
+refused if the checkout is dirty; the census reader string (`REACH_CENSUS["reader"]`) names the same
+commit. Disclosed with the result: the label holds for that reader only, and a re-read is owed after
+any readout-encoding adoption. The run still waits on the steps 6-8 driver revision + reader and C+D's
+confirm.
