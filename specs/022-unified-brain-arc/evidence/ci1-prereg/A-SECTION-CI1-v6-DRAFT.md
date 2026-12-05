@@ -261,4 +261,5 @@ plant (R4.8) is CONFIRMED by both. Built in the cloud on synthetic fixtures only
   beside ACC. Counted from the ONE eval pass (`ci1_eval.accuracy(..., preds=)`), no second scoring.
   (d) PHASE 1 KEEP (B): the keep line must be "OLD..NEW FILES", FILES = `git diff --name-only OLD..NEW` on the build tree;
   the script recomputes it, refuses on any mismatch (printing the exact line to write) and logs every keep to done.log.
-  Stub-tested: wrong file list refused, exact line accepted.
+  Stub-tested: wrong file list refused, exact line accepted. Cloud at f14b1311: 92 CI1 tests pass; `ci1_preseed --run`
+  SUMMARY OK, 49 rows, 0 owed. Not run here: full battery, run_selfchecks, timing/pool tests, real data.
