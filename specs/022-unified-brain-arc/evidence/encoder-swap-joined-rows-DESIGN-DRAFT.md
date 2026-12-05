@@ -154,3 +154,22 @@ runs and is never extended from the result; a swap that needs more refit than on
   citing the brain's own immortal weight record (the trained encoder's record and slice) instead of copying the
   block, so a transported swap stores a reference, not the bytes. Until that bound is written, the live-home guard
   stays closed for transported swaps too.
+
+## r2.8, 2026-12-05: reviewers C/D's swap conditions, built (code 3ba465ec here; db3c3221 on PR 41)
+
+- **Commit-gated replay.** A swap row replays only when its sleep has a `sleep_mask_commit` row
+  (`recurrent_pool.committed_sleeps`), the mask's A12 rule; an uncommitted sleep's swap is rolled back on restore. The
+  commit row carries no pool tag, so the gate is keyed on sleep_id alone (disclosed).
+- **n0 at birth.** `KernelLsmPool.n0` is set once at construction; `born_units` reads it and refuses a signed unit below
+  it, or a pool with joined units and no n0. A plain LsmPool (cannot join) has n0 = n.
+- **Cadence per (pool, sleep_id).** Sleep ids must be unique across restarts (the caller passes the lake-restored sleep
+  counter). A reused id fails closed: the second swap under it is refused.
+- **Size correction.** r2.1's 131 KiB is the raw float64 bytes. The block row stores a JSON list: measured 359,659 bytes
+  (about 351 KiB) for a 256 x 64 block. Every bound above scales by about 2.7 for the stored form.
+- **Ledger scan.** `journal_swap` scans the ledger's rows once per call (cadence and block dedup); once per sleep, so
+  linear in lake rows per sleep. Disclosed, not optimized.
+- **Dormancy.** `journal_swap` has no live caller yet (the transported swap is unbuilt); it needs a dormancy disposition
+  (EXEMPT_METHOD with this note as reason) before landing, or the caller that charges it.
+- **Reds added.** Real `assert_not_live_home` (the ledger's lake inside a patched live home), restarted brain (second
+  process restores the record and still refuses a direct `replace_encoder`; a mutant without the flag goes red),
+  deepcopy fork carries the flag, in-memory ledger refused by its own name, uncommitted swap rolled back.
