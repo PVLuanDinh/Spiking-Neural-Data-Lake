@@ -51,3 +51,11 @@ G1(b) tuning campaign and is the live reservoir's config (`PD_POOL_CONFIG`).
 nothing live. It answers the one question the null leaves open: whether criticality helps this pool's memory at
 all. That answer matters more as the brain grows, because the same lever is set again at every size. The
 predicted 2,560-unit re-test is not expected to answer it.
+
+**Outcome (2026-12-05 23:21Z, C+D signed).** Luan chose option 1 (measure only).
+- At 256 units, the pool at w 0.8125 holds more E1 memory than TUNED beyond its firing rate
+  (WG-MEASURE-PREDATA-1205.md, sections 10-10b).
+- The curve read then showed memory still rising, or flat, past the criticality band up to w 2.0. That weakens
+  this option's premise (tune toward the band): the band is not a memory target for this pool.
+- Next is a weight-scale memory and stability read at N = 2,048 (WG-CURVE-PREDATA-1205.md, row (b)).
+- TUNED is unchanged.
