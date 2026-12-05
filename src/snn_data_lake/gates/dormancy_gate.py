@@ -426,6 +426,11 @@ EXEMPT = {
         "__main__ + GENN_RUN=1 on a GeNN box; nothing on the live tick trains MNIST. The gate "
         "self-check covers its codegen integrity on every box, toolchain or not",
     ),
+    "hodgkin_huxley": (
+        "permanent",
+        "equation owner kept by D4 section 3 (2026-12-05: 'hh DROP ... equation owner stays'; the zoo's "
+        "HH cell is retired, so the package re-export is its only importer; A22.10 dated correction)",
+    ),
     "heterogeneous_microcircuit": (
         "permanent",
         "PALETTE EXAMPLE: a worked demo of the basic_components composition palette (itself permanent). "
