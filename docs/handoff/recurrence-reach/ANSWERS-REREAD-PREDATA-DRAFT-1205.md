@@ -32,7 +32,8 @@ recurrent wiring (and a join-sized change of it) change answers?
 - Per problem: **answers NOT READ** if it has fewer than 8 counted cells or they come from fewer
   than 4 brain seeds. Otherwise (r1, C+D) **REACHES ANSWERS** if reversed wiring (NEG) changes at
   least one answer in at least three quarters of the counted cells AND in at least one counted cell
-  on every brain seed that has any; **NO ANSWER REACH** if NEG and ZERO change no answer in any
+  on every brain seed that has two or more counted cells (seeds with one counted cell are reported
+  and do not decide; D's amendment of C's clause, flagged: C to confirm this wording); **NO ANSWER REACH** if NEG and ZERO change no answer in any
   counted cell; **MIXED** otherwise (counts toward nothing). The rate is always reported, NEG and
   ZERO separately.
 - One-turn problems are a check, not a question (r1, D): any moved line or changed answer there
