@@ -153,6 +153,207 @@ def frame_order_refused(layer, r):
     return any(a < b for a, b in zip(med, med[1:], strict=False))
 
 
+# ---- F2, the local laminar-depth frame (docs/handoff/g4-partb-frame-redesign-DRAFT-1205.md sections 3-7.1) --------
+# Positions and bands only; never an edge. The validity check runs before any planted row (7.1 item 3).
+F2_BLOCKS = 5  # 7 item 3: equal-count polar-angle blocks for the cross-fitted check
+F2_GRAD_MIN = (
+    0.05  # 7 item 4: |grad depth| below this x its median near a soma -> REFUSED_FRAME (F2)
+)
+F2_GRID_UM, F2_NEAR_UM = 20.0, 50.0  # 7.1 item 1
+F2_ANGLE_DEG = 30.0  # 7 item 5: pairs whose endpoint normals differ by more are excluded
+F2_EXCL_MAX = (
+    0.10  # 7.1 item 2: D_MAX = lower edge of the first distance bin excluding >= 10 % of pairs
+)
+F2_REPORT_BIN_UM = (
+    25.0  # bins of the excluded-share report (pinned; the kernel's own bins stay BIN)
+)
+F2_NOISE_DRAWS = 20  # 7 item 6
+F2_SHUFFLE_GAP = 0.10  # 7 item 6 (b)
+
+
+def _poly2(xyz, mu, sd):
+    """Degree-2 features of standardised positions, no constant (the cut-points carry it): 9 columns."""
+    u = (np.asarray(xyz, float) - mu) / sd
+    x, y, z = u[:, 0], u[:, 1], u[:, 2]
+    return np.stack([x, y, z, x * x, y * y, z * z, x * y, x * z, y * z], axis=1)
+
+
+def _poly2_grad(xyz, beta, mu, sd):
+    """d(eta)/d(xyz) in um^-1 for eta = poly2(xyz) . beta."""
+    u = (np.asarray(xyz, float) - mu) / sd
+    x, y, z = u[:, 0], u[:, 1], u[:, 2]
+    b = beta
+    gx = b[0] + 2 * b[3] * x + b[6] * y + b[7] * z
+    gy = b[1] + 2 * b[4] * y + b[6] * x + b[8] * z
+    gz = b[2] + 2 * b[5] * z + b[7] * x + b[8] * y
+    return np.stack([gx / sd[0], gy / sd[1], gz / sd[2]], axis=1)
+
+
+def fit_depth(xyz, band):
+    """The pinned F2 estimator: a cumulative-logit model of band on degree-2 position features. Returns
+    {beta, cuts, mu, sd, bands}; depth = poly2 . beta rises with band index (band 0 outermost)."""
+    from scipy.optimize import minimize
+    from scipy.special import expit
+
+    xyz, band = np.asarray(xyz, float), np.asarray(band)
+    bands = np.unique(band)
+    k = np.searchsorted(bands, band)
+    mu, sd = xyz.mean(0), xyz.std(0)
+    sd = np.where(sd > 0, sd, 1.0)
+    f = _poly2(xyz, mu, sd)
+    nc = len(bands) - 1
+
+    def unpack(p):
+        return p[:9], np.cumsum(np.concatenate([[p[9]], np.exp(p[10 : 9 + nc])]))
+
+    def nll(p):
+        beta, cuts = unpack(p)
+        eta = f @ beta
+        c = np.concatenate([[-np.inf], cuts, [np.inf]])
+        hi, lo = expit(c[k + 1] - eta), expit(c[k] - eta)
+        return -np.log(np.clip(hi - lo, 1e-300, None)).sum()
+
+    p0 = np.concatenate([np.zeros(9), [-(nc - 1) / 2.0], np.zeros(nc - 1)])
+    res = minimize(nll, p0, method="L-BFGS-B", options={"maxiter": 5000})
+    beta, cuts = unpack(res.x)
+    return {
+        "beta": beta,
+        "cuts": cuts,
+        "mu": mu,
+        "sd": sd,
+        "bands": bands,
+        "converged": bool(res.success),
+    }
+
+
+def depth(model, xyz):
+    return _poly2(xyz, model["mu"], model["sd"]) @ model["beta"]
+
+
+def theta_blocks(xyz, n=F2_BLOCKS):
+    """Equal-count blocks of the polar angle about the white-matter centre (7 item 3)."""
+    th = frame(np.asarray(xyz, float))[1]
+    edges = np.quantile(th, np.linspace(0, 1, n + 1))
+    return np.clip(np.searchsorted(edges, th, side="right") - 1, 0, n - 1)
+
+
+def cross_fitted_depth(xyz, band, n=F2_BLOCKS):
+    """Each soma's depth from the fit on the other n-1 theta blocks."""
+    blk = theta_blocks(xyz, n)
+    out = np.empty(len(band))
+    for b in range(n):
+        m = fit_depth(np.asarray(xyz)[blk != b], np.asarray(band)[blk != b])
+        out[blk == b] = depth(m, np.asarray(xyz)[blk == b])
+    return out
+
+
+def _grid_near(xyz, spacing=F2_GRID_UM, near=F2_NEAR_UM):
+    from scipy.spatial import cKDTree
+
+    lo, hi = xyz.min(0) - near, xyz.max(0) + near
+    axes = [np.arange(a, b + spacing, spacing) for a, b in zip(lo, hi, strict=True)]
+    g = np.stack(np.meshgrid(*axes, indexing="ij"), axis=-1).reshape(-1, 3)
+    d, _ = cKDTree(xyz).query(g, k=1, distance_upper_bound=near)
+    return g[np.isfinite(d)], g
+
+
+def pair_angles(xyz, model, d_bins=F2_REPORT_BIN_UM, chunk=1500):
+    """7 item 5 + 7.1 item 2 on ALL soma pairs (never edges): per tangential-distance bin, pairs and pairs whose
+    endpoint normals differ by more than F2_ANGLE_DEG; d_tan uses the normal at the pair's midpoint."""
+    xyz = np.asarray(xyz, float)
+    g = _poly2_grad(xyz, model["beta"], model["mu"], model["sd"])
+    nrm = g / np.linalg.norm(g, axis=1, keepdims=True)
+    cos_max = math.cos(math.radians(F2_ANGLE_DEG))
+    n = len(xyz)
+    tot, exc = {}, {}
+    for a in range(0, n, chunk):
+        i = np.arange(a, min(a + chunk, n))
+        for bstart in range(a, n, chunk):
+            j = np.arange(bstart, min(bstart + chunk, n))
+            ii, jj = np.meshgrid(i, j, indexing="ij")
+            keep = ii < jj
+            ii, jj = ii[keep], jj[keep]
+            if not len(ii):
+                continue
+            dv = xyz[ii] - xyz[jj]
+            mid = 0.5 * (xyz[ii] + xyz[jj])
+            gm = _poly2_grad(mid, model["beta"], model["mu"], model["sd"])
+            gm /= np.linalg.norm(gm, axis=1, keepdims=True)
+            rad = (dv * gm).sum(1)
+            dt = np.linalg.norm(dv - rad[:, None] * gm, axis=1)
+            bad = (nrm[ii] * nrm[jj]).sum(1) < cos_max
+            bins = (dt // d_bins).astype(np.int64)
+            for arr, store in ((np.ones_like(bad), tot), (bad, exc)):
+                cnt = np.bincount(bins, weights=arr.astype(float))
+                for b, c in enumerate(cnt):
+                    if c:
+                        store[b] = store.get(b, 0.0) + c
+    rows = [(b * d_bins, int(tot[b]), int(exc.get(b, 0))) for b in sorted(tot)]
+    d_max = None
+    for lo_um, t, e in rows:
+        if t and e / t >= F2_EXCL_MAX:
+            d_max = lo_um
+            break
+    return {"bins": rows, "d_max_um": d_max if d_max is not None else rows[-1][0] + d_bins}
+
+
+def f2_validity(xyz, band, seed=0, pairs=True):
+    """The F2 validity check, positions and bands only (7, 7.1): cross-fitted soma statistic (the bar), in-sample
+    beside it, whole-band order on depth, vanishing normal near somata (the full-hull minimum as a note), the
+    30-degree pair report with D_MAX, and both noise references (never a bar)."""
+    import random
+
+    from scipy.special import expit
+
+    xyz, band = np.asarray(xyz, float), np.asarray(band)
+    full = fit_depth(xyz, band)
+    d_in, d_cf = depth(full, xyz), cross_fitted_depth(xyz, band)
+    cf_frac, cf_count = frame_violation(band, -d_cf)
+    in_frac, _ = frame_violation(band, -d_in)
+    order_bad = frame_order_refused(band, -d_cf)
+    near, hull = _grid_near(xyz)
+    gn = np.linalg.norm(_poly2_grad(near, full["beta"], full["mu"], full["sd"]), axis=1)
+    gh = np.linalg.norm(_poly2_grad(hull, full["beta"], full["mu"], full["sd"]), axis=1)
+    vanishing = bool((gn < F2_GRAD_MIN * np.median(gn)).any())
+    rng = random.Random(f"f2-noise:{seed}")
+    nprng = np.random.default_rng(rng.randrange(2**32))
+    cuts, bands = full["cuts"], full["bands"]
+    c = np.concatenate([[-np.inf], cuts, [np.inf]])
+    cdf = expit(c[None, :] - d_cf[:, None])
+    probs = np.diff(cdf, axis=1)
+    floor = []
+    for _ in range(F2_NOISE_DRAWS):
+        u = nprng.random(len(band))[:, None]
+        drawn = bands[(probs.cumsum(1) < u).sum(1).clip(0, len(bands) - 1)]
+        floor.append(frame_violation(drawn, -d_cf)[0])
+    k = np.searchsorted(bands, band)
+    gap = np.diff(cuts).mean() if len(cuts) > 1 else 1.0
+    near_cut = np.min(np.abs(d_cf[:, None] - cuts[None, :]), axis=1) < F2_SHUFFLE_GAP * gap
+    shuf = []
+    for _ in range(F2_NOISE_DRAWS):
+        kk = k.copy()
+        step = nprng.choice([-1, 1], size=int(near_cut.sum()))
+        kk[near_cut] = np.clip(kk[near_cut] + step, 0, len(bands) - 1)
+        shuf.append(frame_violation(bands[kk], -d_cf)[0])
+    out = {
+        "cross_fitted_fraction": cf_frac,
+        "cross_fitted_count": cf_count,
+        "in_sample_fraction": in_frac,
+        "order_refused": bool(order_bad),
+        "vanishing_normal": vanishing,
+        "grad_min_near_over_median": float(gn.min() / np.median(gn)),
+        "grad_min_hull_over_median_note": float(gh.min() / np.median(gn)),
+        "noise_floor_median": float(np.median(floor)),
+        "boundary_shuffle_median": float(np.median(shuf)),
+        "fit_converged": full["converged"],
+    }
+    if pairs:
+        out["pairs"] = pair_angles(xyz, full)
+    ok = cf_frac <= FRAME_VIOLATION_MAX and not order_bad and not vanishing
+    out["reading"] = "VALID" if ok else "REFUSED_FRAME (F2)"
+    return out
+
+
 def unit_class(layer, sign):
     return np.asarray(layer, dtype=np.int64) * 2 + (np.asarray(sign) > 0)
 

@@ -946,3 +946,64 @@ def test_workers_are_bounded_and_builds_hold_one_histogram_set_at_a_time(pop, mo
     assert peak_build[0] == 1  # the build phase (the transient peak) is serialised
     with pytest.raises(ValueError):
         pb.run_planted(pop, plan=_fan_plan(), n_edges=900, workers=0)
+
+
+# ---- F2 local laminar-depth frame (frame redesign DRAFT 7, 7.1) ----
+def _tilted_sheet(n=1500, seed=3):
+    """Bands by depth along a tilted plane; one centre's radius is NOT monotone in band."""
+    import numpy as np
+
+    from snn_data_lake.instruments import h01_distance_kernel as t3
+
+    cx, cy = t3.region_centre()
+    rng = np.random.default_rng(seed)
+    x = cx + rng.uniform(1000, 3000, n)
+    y = cy + rng.uniform(-1500, 1500, n)
+    z = rng.uniform(0, 150, n)
+    d = 0.3 * (x - cx) + 0.95 * (y - cy)  # depth mostly along y: radius mixes bands
+    d = d + rng.normal(0.0, 20.0, n)  # label noise near boundaries (no perfect separation)
+    band = np.digitize(d, np.quantile(d, [1 / 7 * i for i in range(1, 7)]))
+    return np.stack([x, y, z], axis=1), band
+
+
+def test_f2_beats_one_centre_and_reports_its_references():
+    xyz, band = _tilted_sheet()
+    single = pb.frame_violation(band, pb.frame(xyz)[0])[0]
+    out = pb.f2_validity(xyz, band, pairs=False)
+    assert out["in_sample_fraction"] < single and out["cross_fitted_fraction"] < single
+    assert out["fit_converged"] and not out["vanishing_normal"] and not out["order_refused"]
+    for key in ("noise_floor_median", "boundary_shuffle_median", "grad_min_hull_over_median_note"):
+        assert 0.0 <= out[key]
+    # the reading is the 5 % bar on the cross-fitted fraction, whatever it is
+    want = (
+        "VALID" if out["cross_fitted_fraction"] <= pb.FRAME_VIOLATION_MAX else "REFUSED_FRAME (F2)"
+    )
+    assert out["reading"] == want
+
+
+def test_f2_refuses_unordered_bands():
+    import numpy as np
+
+    xyz, _ = _tilted_sheet()
+    band = np.random.default_rng(0).integers(0, 7, len(xyz))
+    assert pb.f2_validity(xyz, band, pairs=False)["reading"] == "REFUSED_FRAME (F2)"
+
+
+def test_f2_pair_report_counts_every_pair_and_sets_d_max():
+    xyz, band = _tilted_sheet(n=200)
+    rep = pb.pair_angles(xyz, pb.fit_depth(xyz, band))
+    assert sum(t for _, t, _ in rep["bins"]) == 200 * 199 // 2
+    first_bad = next(
+        (lo for lo, t, e in rep["bins"] if t and e / t >= pb.F2_EXCL_MAX),
+        rep["bins"][-1][0] + pb.F2_REPORT_BIN_UM,
+    )
+    assert rep["d_max_um"] == first_bad
+
+
+def test_reader_refuses_an_unpinned_npz(tmp_path):
+    import numpy as np
+
+    f = tmp_path / "h01_c3_graph.npz"
+    np.savez(f, xyz_nm=np.zeros((2, 3)), layer=np.zeros(2), sign=np.ones(2))
+    with pytest.raises(t3.ArtifactRefused):
+        pb.load_pop(f)
