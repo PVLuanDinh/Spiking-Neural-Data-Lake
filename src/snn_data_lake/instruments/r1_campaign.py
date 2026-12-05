@@ -431,13 +431,30 @@ def run_seed(
     return rec
 
 
+def self_check():
+    """Brain-free: admission refuses held / mixed / outside blocks; B2 and B5 catch a planted difference."""
+    for bad in ([14100], [14000, 14100], [13999], []):
+        try:
+            admit(bad)
+        except CampaignRefused:
+            continue
+        raise AssertionError(f"admission let {bad} through")
+    assert admit([14000]) == "exposed"
+    a = ra.Row(ra.Cue("C4", {"when": "5"}), "VERIFIED", "deep", 0.0, (("when", "5"),))
+    b = ra.Row(a.cue, "VERIFIED", "deep", 0.0, (("when", "6"),))
+    assert b2([a], [a])[0] and not b2([a], [b])[0]
+    assert b5([a], [a])[0] and not b5([a], [b])[0]
+    return True
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["--child"]:
         _child_ask(argv[1])
         return 0
-    print("r1_campaign: no runnable entry here yet; the campaign CLI lands with the cost driver")
-    return 2
+    self_check()
+    print("r1_campaign self-check OK: admission refuses held/mixed/outside seeds; B2/B5 reds fire")
+    return 0
 
 
 if __name__ == "__main__":

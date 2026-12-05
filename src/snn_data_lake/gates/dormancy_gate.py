@@ -771,6 +771,12 @@ EXEMPT = {
         "storage reader at module level and is never constructed BY a brain; the brain-touching arms "
         "are owed to the campaign build arc",
     ),
+    "r1_campaign": (
+        "permanent",
+        "specs/022 T102 (R1), r1-bounded-recall.md A4: the campaign build arc's DRIVER (P3 disposition 3, "
+        "benchmark harness, permanent). It builds brains over isolated throwaway homes to MEASURE recall; "
+        "no brain constructs or calls it",
+    ),
     "lake_index": (
         "wire",
         "specs/022 T007: the derived pointer index (sqlite WAL, stdlib). EXPIRY RE-EVALUATED "
