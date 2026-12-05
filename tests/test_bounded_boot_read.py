@@ -6,6 +6,8 @@ lake in two passes and keeps chains, not lists. What this pins, each with the mu
   after the apply walk);
 - the learner's processed chain is its OWN: an event source whose apply walk skips an event is
   refused (RED, mutant (d): compare the receipt's chain with itself, not the applied ids' chain);
+- the checkpoint is checked from pass 1's receipt: a receipt taken at another cursor is refused
+  (RED: drop the receipt-cursor comparison in `hydrate`);
 - a re-walk reads only the verified prefix: a writer appending after pass 1 is harmless, a lake
   rewritten after pass 1 makes the walk raise (RED: drop the prefix check in
   `home.strict_episode_replay`).
@@ -36,8 +38,8 @@ def _state(learner):
     return json.dumps(learner.state_dict(), sort_keys=True, default=repr)
 
 
-def _scan():
-    return scan_learner_events(tuple(KIND_SPECS), strict=True, return_receipt=True)
+def _scan(cursor=None):
+    return scan_learner_events(tuple(KIND_SPECS), strict=True, return_receipt=True, cursor=cursor)
 
 
 def _hydrate(learner, events, receipt, **kw):
@@ -50,7 +52,7 @@ def test_refused_boot_leaves_the_learner_untouched():
     with home.throwaway_home():
         for seq in range(1, 6):
             home.save_episode(_turn(seq))
-        events, _, _, receipt = _scan()
+        events, _, _, receipt = _scan((1, 3))  # the boot scans at the checkpoint's cursor
         ev = list(events)
         bad = _learner()
         bad._cursor = (1, 3)
@@ -72,15 +74,42 @@ def test_refused_boot_leaves_the_learner_untouched():
         assert _state(late) == before
 
 
+def test_checkpoint_is_checked_against_the_scans_own_cursor_digest():
+    """Walk cut (c): the checkpoint cursor and its digest are checked from pass 1's receipt. RED:
+    drop the receipt-cursor comparison (a receipt taken at another cursor passes), or record the
+    digest at every eligible event rather than at the cursor (an honest checkpoint is refused)."""
+    with home.throwaway_home():
+        for seq in range(1, 6):
+            home.save_episode(_turn(seq))
+        events, _, _, other = _scan((1, 2))
+        ev = list(events)
+        learner = _learner()
+        learner._cursor = (1, 3)
+        before = _state(learner)
+        with pytest.raises(ValueError, match="not taken at the checkpoint cursor"):
+            _hydrate(learner, events, other, checkpoint_prefix_digest=prefix_digest(ev, (1, 3)))
+        assert _state(learner) == before
+        _, _, _, missing = _scan((1, 9))
+        assert json.loads(missing)["cursor_prefix_digest"] is None
+        with pytest.raises(ValueError, match="not in the eligible prefix"):
+            _hydrate(_learner_at((1, 9)), events, missing, checkpoint_prefix_digest="0" * 64)
+
+
+def _learner_at(cursor):
+    learner = _learner()
+    learner._cursor = cursor
+    return learner
+
+
 class _SkipsOnApply:
-    """Yields every event on the verify walk and drops one on the apply walk."""
+    """Drops one event from the walk it is given (the learner now walks once)."""
 
     def __init__(self, events):
         self.events, self.walks = events, 0
 
     def __iter__(self):
         self.walks += 1
-        return iter(self.events if self.walks == 1 else self.events[:2] + self.events[3:])
+        return iter(self.events[:2] + self.events[3:])
 
 
 def test_processed_chain_is_the_learners_own():
@@ -91,7 +120,7 @@ def test_processed_chain_is_the_learners_own():
         source = _SkipsOnApply(list(events))
     with pytest.raises(ValueError, match="incomplete final cursor|incomplete or mismatched"):
         _hydrate(_learner(), source, receipt)
-    assert source.walks == 2  # verified first, refused after the apply walk
+    assert source.walks == 1  # one apply walk, refused at its end (a staged learner is discarded)
 
 
 def test_rewalk_reads_only_the_verified_prefix():

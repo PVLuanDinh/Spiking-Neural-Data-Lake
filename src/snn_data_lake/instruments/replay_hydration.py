@@ -934,11 +934,17 @@ def _filtered_hydrate(drop):
         kept = [e for e in events if not drop(learner, e)]
         proof = json.loads(receipt)
         from snn_data_lake.substrate.home import EMPTY_CHAIN, chain_digest
+        from snn_data_lake.substrate.learner_events import prefix_digest
 
         chain = EMPTY_CHAIN
         for e in kept:
             chain = chain_digest(chain, e["event_id"])
         proof["eligible_chain"], proof["eligible_count"] = chain, len(kept)
+        if proof.get("cursor") is not None:  # the digest at the cursor, over what is kept
+            try:
+                proof["cursor_prefix_digest"] = prefix_digest(kept, tuple(proof["cursor"]))
+            except ValueError:
+                proof["cursor_prefix_digest"] = None
         new = json.dumps(proof, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
         return real(learner, kept, receipt=new, **kw)
 
@@ -1098,7 +1104,13 @@ def _patch_restore(role):
             learner._cursor = max(wake) if wake else None
             binding = prefix_digest(events, learner._cursor)
             probe.update(saved_cursor=cur, mutated_cursor=learner._cursor, binding_valid=True)
-            return real_hydrate(learner, events, **{**kw, "checkpoint_prefix_digest": binding})
+            proof = json.loads(kw["receipt"])  # the receipt agrees with the mutated cursor too
+            proof["cursor"] = list(learner._cursor) if learner._cursor is not None else None
+            proof["cursor_prefix_digest"] = binding if learner._cursor is not None else None
+            receipt = json.dumps(proof, sort_keys=True, separators=(",", ":"), allow_nan=False)
+            return real_hydrate(
+                learner, events, **{**kw, "receipt": receipt.encode(), "checkpoint_prefix_digest": binding}
+            )
 
         Learner.hydrate = wake_cursor
     elif role == "O_sleepskip":
