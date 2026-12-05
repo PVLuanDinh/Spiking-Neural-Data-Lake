@@ -202,3 +202,21 @@ the replay driver after port step 2d), both reviewers may re-date it ONCE, with 
 means removal with history kept. Declined means removed with history kept."
 The 95/5 constant-unit fault (10.3) stays recorded as present and unmeasured on the live stream; the count of
 blocked stops and units added must exist before any live ask.
+
+## 14. a3 AMENDED to a3' (2026-12-05 23:02Z, A and B, one round; finding from the copy-read driver build)
+
+Finding (accepted by both, each naming it their own error): "a3 can only block a stop" was false for m < 5. Its
+first condition, RMSE < eps x sqrt(5/m), is LOOSER than "absolute" below five classes; on a balanced 2-class target
+an RMSE of 0.32 stopped a3 (centred ratio 0.64 < 0.7) and not "absolute".
+DECIDED: a3' (the option value stays stop_rule="a3"; every description now reads a3').
+  B's closed form:  RMSE < eps_tol x min(1, sqrt(5/m))  AND  ||E|| / ||Y - colmean(Y)|| < eps_tol x 2.5 (= 0.700
+                    at eps_tol 0.28)
+  A's reading, the same rule: today's absolute rule AND the share-of-energy bar (a1) AND the centred ratio < 0.700.
+Properties: never stops earlier than "absolute" at any m; identical to "absolute" at m = 5 on balanced fits; at
+m >= 13 the share bar implies the absolute one, so a3' = a1 AND centred. Losing: list a3-fewer as EARLIER at m < 5.
+The 0.700 constant and the balanced five-class identity red stand. The copy-read driver keeps "a3' with fewer units
+than absolute = bug, fails the read" at every m. Any adoption ask to Luan describes a3', not a3.
+Reds: test_a3_prime_does_not_stop_the_balanced_two_class_case_the_old_a3_stopped (neither rule stops);
+test_a3_prime_never_stops_where_absolute_does_not_for_m_2_to_20 (planted residuals across both bars plus the
+class-frequency residual; both directions exercised). The section 13 P3 line covers a3' unchanged (same trigger,
+expiry and one re-date).

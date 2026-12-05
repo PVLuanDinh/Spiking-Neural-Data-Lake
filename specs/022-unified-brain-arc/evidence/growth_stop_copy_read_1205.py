@@ -18,11 +18,16 @@ What it does, and nothing else:
    same eviction) and followed by one sleep tick, so a refit runs every `refit_every` pairs (the live sleep
    schedule is not journaled; disclosed).
 3. At each refit the engine's own fit call is TWINNED: a copy of the model, with an identical generator state,
-   identical inputs and incumbent, fits under stop_rule="a3"; the engine continues on its own ("absolute") fit
+   identical inputs and incumbent, fits under a3' (option value stop_rule="a3"; design note
+   section 14); the engine continues on its own ("absolute") fit
    and its own prune. Per refit: index, ticks, m, n_tr, units before, units after under each rule, whether each
    fit ended on the eps stop, and each fit's held-out accuracy on the engine's held-out slice (report only).
-4. BLOCK = the "absolute" fit ended on the eps stop with k units and the "a3" fit ended with more than k. An "a3"
-   fit ending with FEWER units than "absolute" fails the whole read (plan 3.6).
+4. BLOCK = the "absolute" fit ended on the eps stop with k units and the a3' fit ended with more than k. An a3'
+   fit ending with FEWER units than "absolute" fails the whole read, at every m (plan 3.6; a3' never stops where
+   "absolute" does not). Non-eps ends (l_max, saturation, patience) are not distinguished.
+5. The judged run uses the nominal cadence (one refit per refit_every pairs); ONE sensitivity run at cadence 40
+   follows it, report only. Percept events carry no time, and the only time-like learner rows ("sleep") are
+   written for learner-affecting sleep ticks only, not for every grower tick, so they cannot place refits.
 
 Output (OUT_DIR, outside the home): copy-read.jsonl, one JSON line per refit, then a summary line. Units added
 are per refit only, never a cumulative total. Report as "on the real stream, twin trajectory". A crash is a
@@ -39,6 +44,7 @@ from collections import Counter
 from pathlib import Path
 
 LIVE = {"refit_every": 20, "buffer_cap": 1000, "eps_tol": 0.28, "T": 15}
+SENSITIVITY_CADENCE = 40
 
 
 def _step11_walk():
@@ -241,6 +247,9 @@ def main(argv):
     p.add_argument("copy")
     p.add_argument("out_dir")
     p.add_argument("--seed", type=int, required=True)
+    # A+B 23:02Z: where the seed came from, written into every row ("read-only from the live home's
+    # configuration: ..." or "assumed: ..."); the block list is conditional on it
+    p.add_argument("--seed-source", required=True)
     p.add_argument("--refit-every", type=int, default=LIVE["refit_every"])
     p.add_argument("--buffer-cap", type=int, default=LIVE["buffer_cap"])
     p.add_argument("--eps-tol", type=float, default=LIVE["eps_tol"])
@@ -292,10 +301,16 @@ def main(argv):
                     json.dumps({"summary": True, "read": "NOT EXERCISED: no admitted pair"}) + "\n"
                 )
                 return
-            _, rows = twin_replay(pairs, **config)
-            for r in rows:
-                f.write(json.dumps(r, sort_keys=True) + "\n")
-            f.write(json.dumps(summary(rows), sort_keys=True) + "\n")
+            tag = {"seed": a.seed, "seed_source": a.seed_source}
+            # the judged run at the nominal cadence, then ONE sensitivity run at cadence 40 (A+B
+            # 23:02Z: report only, judges nothing; the live sleep schedule is not journaled)
+            for cadence, role in ((a.refit_every, "judged"), (SENSITIVITY_CADENCE, "report only")):
+                _, rows = twin_replay(pairs, **{**config, "refit_every": cadence})
+                for r in rows:
+                    f.write(json.dumps({**r, **tag, "cadence": cadence}, sort_keys=True) + "\n")
+                s = {**summary(rows), **tag, "cadence": cadence, "role": role}
+                s["label"] += f", conditional on seed {a.seed} ({a.seed_source})"
+                f.write(json.dumps(s, sort_keys=True) + "\n")
         except Exception as exc:
             f.write(
                 json.dumps({"crashed": f"{type(exc).__name__}: {exc}", "read": "UNREAD"}) + "\n"

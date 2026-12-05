@@ -108,11 +108,9 @@ def test_a_planted_a3_with_fewer_units_fails_the_read():
     assert s["read"].startswith("FAILED") and s["a3_fewer"] == [0]
 
 
-def test_finding_below_five_classes_a3_can_stop_before_absolute():
-    """FINDING for A+B (not a design claim): with m < 5, a3's first condition is LOOSER than
-    "absolute" (eps x sqrt(5/m) > eps), so a residual with RMSE 0.32 on a balanced 2-class target
-    stops a3 (ratio 0.64 < 0.7) and not "absolute"; plan 3.6's "fewer units = bug" holds only for
-    m >= 5."""
+def test_a3_prime_does_not_stop_the_balanced_two_class_case_the_old_a3_stopped():
+    """The finding (A+B 23:02Z): with m < 5 the un-amended a3 stopped where "absolute" did not (RMSE
+    0.32 on a balanced 2-class target, centred ratio 0.64 < 0.7). Under a3' neither rule stops."""
     import torch
 
     from snn_data_lake.growth.ng_snn import NGSNN
@@ -122,10 +120,43 @@ def test_finding_below_five_classes_a3_can_stop_before_absolute():
     Y = torch.nn.functional.one_hot(y, 2).float()
     E = torch.full((n, 2), 0.32)
     yc = (Y - Y.mean(dim=0)).norm().item()
-    for rule, stops in (("absolute", False), ("a3", True)):
+    assert E.norm().item() / yc < 0.7  # the centred condition alone would pass
+    for rule in ("absolute", "a3"):
         m = NGSNN(eps_tol=0.28, device="cpu", stop_rule=rule)
         m.m = 2
-        assert m._stop_reached(E, yc) is stops
+        assert m._stop_reached(E, yc) is False, rule
+
+
+def test_a3_prime_never_stops_where_absolute_does_not_for_m_2_to_20():
+    """Property red over planted fits: for every m in 2..20 and residuals spanning both bars,
+    a3' stopping implies "absolute" stopping."""
+    import torch
+
+    from snn_data_lake.growth.ng_snn import NGSNN
+
+    g = torch.Generator().manual_seed(0)
+    stops = only_absolute = 0
+    for m in range(2, 21):
+        y = torch.randint(0, m, (60,), generator=g)
+        y[:m] = torch.arange(m)
+        Y = torch.nn.functional.one_hot(y, m).float()
+        yc = (Y - Y.mean(dim=0)).norm().item()
+        rules = {}
+        for rule in ("absolute", "a3"):
+            rules[rule] = NGSNN(eps_tol=0.28, device="cpu", stop_rule=rule)
+            rules[rule].m = m
+        for k in range(200):
+            scale = 0.02 + 0.6 * k / 200
+            E = (Y - Y.mean(dim=0)) * scale + 0.01 * torch.randn(60, m, generator=g)
+            if rules["a3"]._stop_reached(E, yc):
+                stops += 1
+                assert rules["absolute"]._stop_reached(E, yc), (m, scale)
+            elif rules["absolute"]._stop_reached(E, yc):
+                only_absolute += 1
+        constant = Y - Y.mean(dim=0)  # the class-frequency predictor's residual (ratio 1)
+        assert not rules["a3"]._stop_reached(constant, yc)
+        only_absolute += rules["absolute"]._stop_reached(constant, yc)  # true from m = 13
+    assert stops and only_absolute  # both directions exercised: the red is not vacuous
 
 
 def test_the_driver_refuses_an_output_inside_the_live_home(tmp_path, monkeypatch):
@@ -137,5 +168,8 @@ def test_the_driver_refuses_an_output_inside_the_live_home(tmp_path, monkeypatch
     lake.write_bytes(b"")
     monkeypatch.setattr(home, "knowledge_path", lambda: str(lake))
     with pytest.raises(SystemExit, match="outside the live home"):
-        cr.main([str(lake), str(tmp_path / "out"), "--seed", "0"])
+        cr.main([str(lake), str(tmp_path / "out"), "--seed", "0", "--seed-source", "assumed: test"])
     assert not (tmp_path / "out").exists()
+    with pytest.raises(SystemExit):  # no seed (or no seed source): refused before anything opens
+        cr.main([str(tmp_path / "copy.bin"), str(tmp_path / "out2"), "--seed-source", "assumed"])
+    assert not (tmp_path / "out2").exists()

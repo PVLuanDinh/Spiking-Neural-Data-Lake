@@ -105,3 +105,17 @@ with FEWER units is a bug. That holds only for m >= 5. Below five classes a3's f
 on a property of the rule, not a bug. Proposed: at m < 5 an a3-fewer refit is listed as EARLIER (a live behaviour
 change counted beside the blocks, in the adoption ask), and the fail rule applies at m >= 5. The driver keeps the
 written rule until A+B decide.
+
+## 9. A+B on the driver (2026-12-05 23:02Z): choices accepted with disclosures; rule amended to a3'
+
+- The FINDING amended the rule (design note section 14): a3' never stops where "absolute" does not, so plan 3.6
+  ("fewer units = bug, fails the read") stands at every m, as written. All rows and summaries describe a3'.
+- (1) Seed: `--seed` AND `--seed-source` are required (refused without either, before any file opens); both are
+  written into the first line, every row and every summary; the block list is stated "conditional on seed S
+  (source)". Source = read-only from the live home's configuration, or stated as assumed.
+- (2) The judged run uses a NOMINAL cadence (one refit per 20 pairs); ONE sensitivity run at cadence 40 follows,
+  role "report only", judging nothing. Timestamps: percept events carry none; the only time-like learner rows
+  ("sleep") are written for learner-affecting sleep ticks only, not for every grower tick, so they cannot place
+  the grower's refits.
+- (3) Non-eps ends (l_max, saturation, patience) are not distinguished; rows carry eps_stop true/false only.
+- (4) As built (booting-process fold; strict refusals reported beside it).
