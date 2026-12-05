@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r15)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r16)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -49,6 +49,9 @@
 >   conditions, folded here and built at `9a3c7d2`: the guard reads the home opened at boot; an unjudged
 >   candidate voids the seed; the rejected value's stay in the allowed set is stated; what one live setting
 >   means for power. Also stated: what blocks the pilot (section 8).
+> - **r16 (2026-12-05):** both reviewers' ruling on the blocked pilot (relayed 10:36Z): STAGE 0 runs now under
+>   reading rules written here first; it does not satisfy gate (d); one problem generator for G2 and G10,
+>   contract first; the rate's range and stage 0's KEEP count pinned (section 8).
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -468,15 +471,47 @@ null. The pilot measures both without reading a contrast.
 
 ## 8. The pilot (runs before freeze; it reads no claim contrast)
 
-**What blocks the full pilot today (r15, stated by the author; for the reviewers).** The taught-problem set has
-11 problems, each problem may be used by one generation only, and a generation needs its own TRAIN, KEEP and
-EXAM problems. So no stream longer than three generations can be built until the many-problem generator
-exists (section 10, owed with G2). A STAGE 0 can run now on one generation: the price line (a generation, a
-home copy and its hashing, a fork, a sitting), the A/A read, and the readout rate's liveness across its range.
-Everything that needs a stream waits for the generator: B and G quantiles over generations, the planted shift
-moving a live setting's best value, the keep-reversal rate, lock-in. Whether stage 0's liveness counts for
-gate (d), which says "on the campaign's own stream", is the reviewers' to rule. Pilot seeds are claimed on the
-board before any run.
+**What blocks the full pilot (r15).** The taught-problem set has 11 problems, each may be used by one
+generation only, and a generation needs its own TRAIN, KEEP and EXAM problems, so no stream longer than three
+generations exists until the many-problem generator is built. Beyond the stream, two more things block the
+real pilot: growth inside a sitting needs the T6b binding, and a second growing problem on one home needs G3's
+beta.
+
+### 8a. STAGE 0 (ruled by both reviewers 2026-12-05; these reading rules are written BEFORE it runs)
+
+- **What it is.** One generation per seed on a throwaway home, on one dev seed block of 16 (8 run, 8 reserve)
+  claimed on the board first and never reused for the stream pilot. Instrument: `instruments/g10_stage0.py`
+  (draft PR 44). Problems, fixed here: TRAIN `i.S0C1`; the fork's TRAIN `i.S1C1`; KEEP `i.S0C0`, `i.S1C0`,
+  `ii.twin`; EXAM `U`. Scorer cap 320 presentations; B and G loose (10,000 ticks); `teach_ticks` 1, unmeasured.
+- **Pinned before it runs.** `readout.learning_rate` range **0.02 to 0.20**, starting value 0.06 (today's).
+  The range is outside the writable set, and it is the range the outside-tuned arm (TUNED-FIXED) searches. It
+  may be narrowed by a dated amendment before freeze and is never widened after a read. KEEP problems per
+  decision = 3 FOR STAGE 0 ONLY. PROPOSED by reviewer B for the campaign (reviewer A has not objected; set by a
+  dated line after the stream pilot): the smallest of 3, 5, 8 whose keep-reversal rate under redrawn KEEP
+  problems is at or below 0.2.
+- **What it reads, and how each is read.** (1) PRICE: seconds for one generation, one home copy with its
+  hashing, one fork, one sitting; the home's size. (2) A/A: the same settings on both sides; the absolute
+  difference in mean KEEP cost per seed; the stage 0 margin by section 2's rule. (3) RATE LIVENESS: one keep
+  comparison per seed between the two ends of the range (0.02 against 0.20); the rate "moves KEEP cost" on a
+  seed if the absolute difference is above the stage 0 A/A margin. (4) Solved flags per problem (a positive
+  control that this learner can solve these problems at all).
+- **What it may NOT be used for.** Every number is labelled stage 0. Nothing is pinned into the campaign from
+  it. The A/A read and margin are PROVISIONAL and are repeated on the stream. Its liveness result does NOT
+  satisfy gate (d), which needs the campaign's own stream and the planted shift: a pass means nothing for the
+  gate. Sittings teach the bare learner with no growth, so every price is a LOWER BOUND.
+- **The one action it can trigger.** If the rate moves KEEP cost on NO seed anywhere in its range, that is
+  reported at once and the design returns to both reviewers before a generator is built for it.
+- **Exposure.** After stage 0 the eleven taught problems are EXPOSED for G10: no G10 claim run may use them.
+
+### 8b. The problem generator (ruled 2026-12-05)
+
+ONE generator serves G2 and G10. Its contract is written first and confirmed by both reviewers before any
+code: problem identity; difficulty spread; determinism by family and index; a digest of the generated set
+recorded in each plan. It is built to G2's frozen text, and any difference is a dated G2 amendment. Before any
+stream pilot: a positive control that its problems are solvable by this learner, and a check that the planted
+shift changes which rate is best. Stated plainly: the claim's author would be writing the exam's source. That
+is acceptable only because the scorer, not the author, draws the confirmatory problems, and both reviewers
+confirm the generator before it is used. This thread builds it if G2's author agrees (asked).
 
 **Order (reviewer B): the pilot's PRICE line comes first.** Before more is built on the claim runners, the pilot
 prints what one generation of one arm costs on the owner's machine, and the price of the whole campaign at the
