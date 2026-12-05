@@ -12,6 +12,8 @@ Luan (Dec 5): no batteries until a final full battery. Each part below is logged
 
 | exam side: examinee_session/examinee_argv (copy boot, settings, no child, teach charged to B), exam_copy (red: arm home unchanged), keep (before/after from one state), apply_settings hook at every boot | f3daf00b | tests/test_engine_generation.py (18 pass, cloud) |
 
+| G reserves the fixed wake+sleep ticks first; only replay refusable (red: G below wake+sleep refused; planted ratio still runs all sleep ticks) | 438be0df | tests/test_engine_generation.py (19 pass, cloud) |
+
 ## Owed beyond the battery
 
 - Re-run the tick counter and its reds against the one-grower T6 binding before any pilot. "T6" means T6b or later:
