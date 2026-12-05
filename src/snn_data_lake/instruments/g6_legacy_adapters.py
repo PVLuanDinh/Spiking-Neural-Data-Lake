@@ -46,6 +46,18 @@ from snn_data_lake.instruments.sleep_plasticity_ab import canonical_digest
 #   weight snapshots for participation; this zeroes and restores unit slices. distinct-from:
 #   instruments/sleep_pruner_census.py::_arm_patches -- neuters a pruner's call. Sites read 2026-12-05.
 
+GRADIENT_CLAIM = {
+    "_arm_learner": (
+        "NOT_A_RULE",
+        "builds the overlay over the arm learner's prototype rows (a name match on 'learner'); it reads "
+        "shapes and holds accessors, no weight moves",
+    ),
+    "adapters_for": (
+        "NOT_A_RULE",
+        "collects one overlay per legacy population of a brain; builds accessors only, no weight moves",
+    ),
+}
+
 ALIASES = {
     "Brain._plasticity": "Brain.brain._ixn",
     "Brain.neuro.online_readout": "Brain.neuro._model",

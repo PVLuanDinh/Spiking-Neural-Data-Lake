@@ -34,7 +34,7 @@ mappings are owed; no adapter is invented here). `brainstem/` and scaffolds are 
 
 READS. A `reader` object supplies the learner side: `refit(factory, teach_epochs) -> factory` (teach
 only; one refit is part of ONE evaluation, A13), `route(factory, turns) -> answer` (learning OFF, B12),
-`snapshot()` / `restore(state)` (complete reader state; a stateless reader returns None). The binding
+`snapshot(population)` / `restore(population, state)` (complete reader state; a stateless reader returns None). The binding
 never mutates the caller's factory: every mask is applied to a deep copy (`apply_mask`), and the
 complete-state digest of the population is checked unchanged after the search (reversibility).
 
@@ -188,6 +188,7 @@ def apply_mask(factory, domain, mask):
     out = copy.deepcopy(factory)
     col = _columns(out)
     in_domain = {e[1] for e in domain if e[0] == "unit"}
+    off_returns = []
     for row in out["units"]:
         uid = row["unit_id"]
         if uid in in_domain and uid not in units_on:
@@ -210,6 +211,9 @@ def apply_mask(factory, domain, mask):
             for a in out["attachments"]:
                 if a["target"] == uid and a["source"] == e[2]:
                     a["weight"] = 0.0
+            off_returns.append([uid, e[2]])
+    # an off return is NAMED, not only zeroed: a refit must not relearn it (a kept one may sit at 0.0)
+    out["masked_returns"] = sorted(off_returns)
     return out
 
 
@@ -327,17 +331,17 @@ class BoundMaskProblem:
         def route(turns):
             return self.reader.route(fac, turns)
 
-        snap = self.reader.snapshot()
-        self.reader.restore(snap)
+        snap = self.reader.snapshot(fac)
+        self.reader.restore(fac, snap)
         try:
             return tp.read_split(self.problem, self.seed, split, route)
         finally:
-            self.reader.restore(snap)
+            self.reader.restore(fac, snap)
 
     def _retention(self, fac, final):
         kw = {
-            "snapshot": self.reader.snapshot,
-            "restore": self.reader.restore,
+            "snapshot": lambda: self.reader.snapshot(fac),
+            "restore": lambda state: self.reader.restore(fac, state),
             "read_off": lambda item: self.retention_route(self.reader, fac, item),
         }
         if final:
@@ -804,10 +808,10 @@ class PlantedReader:
         self._items = {dc.combo_text("c1d", it): tuple(it) for it in dc.combo_items(dc.COMBOS)}
         self.refits = 0
 
-    def snapshot(self):
+    def snapshot(self, factory):
         return None
 
-    def restore(self, state):
+    def restore(self, factory, state):
         return None
 
     def refit(self, factory, teach_epochs):

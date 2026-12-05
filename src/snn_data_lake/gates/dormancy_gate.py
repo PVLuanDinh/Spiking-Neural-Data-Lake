@@ -1101,6 +1101,13 @@ EXEMPT = {
         "populations for g6_mask_binding's eligible domain. Pre-data: run_selfchecks and "
         "tests/test_g6_legacy_adapters.py only. Retires with g6_mask_binding at G6's P4",
     ),
+    "g6_posed_binding": (
+        "wire",
+        "specs/022 G6 (T114) part (b), 2026-10-15 pre-data amendment A4 (b) and Luan's Dec 5 ruling (one "
+        "teaching pass with the brain's own rule): binds g6_mask_binding's reader contract to staged "
+        "copies of the posed actors. Pre-data: tests/test_g6_posed_binding.py only; the deciding read "
+        "waits on a solved population. Retires with g6_mask_binding at G6's P4",
+    ),
     "column_batch": (
         "wire",
         "specs/022 T111 (G3) P4a: the growth-unit arms COL / SINGLE / BATCH9. Its only consumer shape is "
