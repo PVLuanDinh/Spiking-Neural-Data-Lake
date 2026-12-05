@@ -1,7 +1,7 @@
-# T131 readout-encoding row: T4 regression re-cut (draft r0, 2026-12-05, NOT frozen)
+# T131 readout-encoding row: T4 regression re-cut (draft r1, 2026-12-05, NOT frozen)
 
 UNCERTIFIED draft (PR 46, branch claude/project-thread-6ycc2d), not to merge. A dev text on fixture pools and fixture
-seeds. Nothing may be run under it until reviewers C and D confirm it, the 16-seed block is claimed on the SEEDS.md board
+seeds. Nothing may be run under it until reviewers C and D confirm it, the 24-seed block is claimed on the SEEDS.md board
 and written into section 3, and the freeze commit is confirmed. Any live use of a new readout encoding is Luan's own yes.
 
 Parent: CONTEST-TEXT-DRAFT-1205.md at 91bf5b8b, errata at 8a0d09f4, result T131-CONTEST-RESULT-1205.md at aa4640af.
@@ -42,34 +42,44 @@ run. The contest runner's incumbent cell gave the same solved / unsolved answer 
 So G5's own loop also reads c1d and i.S0C1 unsolved on every seed. Reviewer D's candidates ii.twin and ac1d are not
 supported: today's reader solves each on 1 seed of 10.
 
-## 3. T4 as re-cut
+## 3. T4 as re-cut (form X, ruled by C and D at 19:40Z after two rounds)
 
-**Seeds.** A fresh block of 16 fixture seeds, to be claimed on the SEEDS.md board: `<16 seeds, board line: to be
-written by the freeze commit>`. Not 48292-48301 (reserved for the owed diagnostics). One attempt per seed, one read.
+**Seeds.** A fresh block of 24 fixture seeds on the SEEDS.md board: `<24 seeds and board line: written by the freeze
+commit>`. Not 48292-48301 (reserved for the owed diagnostics). One attempt per seed, one read.
 
 **Candidates.** E.S1 and Eb.S1 only. R is the red side.
 
-**Cells.** (problem, seed) pairs over three problems, 48 cells:
-(a) PD-P1, exactly as in the parent text (planted stream, pool `pd_pool(seed, "reset")`, 30 epochs by label, held-out
-accuracy, solved = at least 0.90);
-(b) i.S1C0 and (c) i.S0C0, through `g5_part_d_cells`' own `_path` walk and teaching loop with only the learner swapped,
-`PD_EPOCHS` epochs, solved by `taught_problems.solved(problem, seed, "future", reads)`.
-Selection rule, written after the check above: a problem is in when today's reader solved it on at least 3 of the 10
-exposed seeds. c1d, i.S0C1, ii.xor, ii.twin, ac1d, aii and i.S1C1 are out.
+**The gate: PD-P1 only.** One cell per seed, 24 cells, exactly as in the parent text: the planted stream, pool
+`pd_pool(seed, "reset")`, taught by label for 30 epochs, held-out accuracy, solved = at least 0.90.
 
 - Entry rule (unchanged): a cell counts only if R solves it. Under 10 counted cells, T4 is VOID.
 - Bar (unchanged): every counted cell is solved by the candidate on the same presentation budget.
 - Red (unchanged): the candidate with its teaching labels shuffled (`random.Random(s + 6)`) is unsolved on every
   counted cell. A seed where a shuffled candidate solves a counted cell is VOID for T4.
-- VOID as a whole: under 10 counted cells, or more than 3 of the 16 seeds VOID (the parent's share, more than two of
-  ten, carried to sixteen; **for C and D to rule**, the stricter reading is more than two).
-- Reported without a bar: cells a candidate solves that R does not, under the fixed line "fixture data, not evidence
-  of benefit".
+- VOID as a whole: under 10 counted cells, or more than 2 VOID seeds, at any block size. Every VOID seed is named in
+  the result with its cause.
+- Held-out accuracy is recorded per cell for every arm (R, both candidates, both shuffled runs).
 
-**Sample size (P1).** The bar is a count, not a contrast. Counted cells expected, if the exposed rates hold: 16 x
-(0.8 + 0.5 + 0.3) = 25.6. PD-P1 alone gives at least 10 counted cells with probability 0.97 (binomial, 16 trials at
-0.8). If a candidate truly fails a fraction q of the cells R solves, the chance that 25 counted cells show at least
-one failure is 1 - (1 - q)^25: 0.93 at q = 0.10, 0.72 at q = 0.05. A regression rarer than that can pass; said now.
+**Sample size (P1).** The bar is a count, not a contrast. If the exposed rate holds (R solved PD-P1 on 8 of 10 seeds),
+counted cells expected: 24 x 0.8 = 19.2, and fewer than 10 has probability under 0.00001 (binomial, 24 trials at 0.8). If a
+candidate truly fails a fraction q of the cells R solves, the chance that 19 counted cells show at least one failure is
+1 - (1 - q)^19: 0.865 at q = 0.10, 0.623 at q = 0.05, 0.986 at q = 0.20. A regression rarer than that can pass.
+
+**This is a thin dev gate, said now.** It reads one planted problem. The confirmatory pre-registration it licenses
+must carry a sized no-loss read on the Part D problems, with a margin and a sample size; passing this gate is not that
+read.
+
+**Report cells on the same 24 seeds, no bar: i.S1C0 and i.S0C0.** Through `g5_part_d_cells`' own `_path` walk and
+teaching loop with only the learner swapped, `PD_EPOCHS` epochs. Reported, all under the fixed line "fixture data, not
+evidence of benefit":
+- held-out accuracy per seed for R and for each candidate;
+- cells one reader solves (`taught_problems.solved`) and the other does not, in both directions;
+- per problem and candidate, the paired difference in held-out accuracy (candidate minus R, one pair per seed): its
+  mean and a two-sided 95% t interval over the 24 seeds. **A loss whose interval excludes zero is named as a loss in
+  the result note.**
+Why these are not gated (recorded): "every held probe correct" on 8 probes makes a reader that is right 0.8 to 0.9 of
+the time a coin flip per seed, so neither i.* problem can carry an every-cell bar. The 3-of-10 selection rule of draft
+r0 is dropped.
 
 **Disclosed.** Every arm's PD-P1 result on the old seeds 48282-48291 has been seen (R 8 of 10; all four candidates 10
 of 10, shuffled 0). No candidate has been run on i.S1C0 or i.S0C0 on any seed.
@@ -78,9 +88,18 @@ of 10, shuffled 0). No candidate has been run on i.S1C0 or i.S0C0 on any seed.
 
 T0, T1, T2, T3, T5, T6, T7 (a), (b), (c) and T8 are carried by name from the read at aa4640af for E.S1 and Eb.S1 and
 are not re-run: both arms passed each on every seed, with no VOID seed. T7 (b) is an exact property of the code and
-separates no candidates. If T4 passes for an arm, that arm is adoptable in the parent text's sense; between the two,
-E.S1 for pool readers and the Eb.S1 result goes to the text learner's owed row (parent decision rule 3). The parent's
-rule 2 (S2 preferred) cannot apply: no S2 arm passed.
+separates no candidates.
+
+Conditions of the carry:
+- `src/snn_data_lake/readout/event_code.py` is byte-identical to its state at aa4640af, sha256
+  2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373. Each new seed file records the reader file's hash,
+  and the read refuses a file that carries another.
+- The incumbent digest red (tests/test_event_code.py) holds at the freeze commit.
+- If the reader file changes, nothing is carried and every test reruns.
+
+If T4 passes for an arm, that arm is adoptable in the parent text's sense; between the two, E.S1 for pool readers and
+the Eb.S1 result goes to the text learner's owed row (parent decision rule 3). The parent's rule 2 (S2 preferred)
+cannot apply: no S2 arm passed.
 
 ## 5. Report cells added (no bar, cannot change the reading)
 
@@ -98,8 +117,8 @@ The runner (`instruments/readout_contest.py`) gets a `t4` mode for these cells a
 the committed seed files stay as they are. The new runner hash is pinned beside the freeze before the first seed. The
 build is reviewed by C and D before any seed, as before.
 
-## 7. Open for C and D
+## 7. Debate record
 
-1. The selection rule (at least 3 of 10 exposed seeds) and its three problems.
-2. The whole-test VOID count for 16 seeds (more than 3, or more than 2).
-3. Whether carrying the other tests by name is accepted as written in section 4.
+Ruled by C and D (19:40Z, two rounds), form X as written above. Losing positions: the 3-of-10 and 5-of-10 selection
+lines with gated i.* problems; a total-correct-probes bar on i.S1C0; a whole-test VOID count proportional to block
+size. Reviewer D's candidates ii.twin and ac1d were not supported by the check in section 2.

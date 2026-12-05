@@ -11,6 +11,8 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 | contest text c2 and the freeze (seed ranges, row id T131), docs only | 40256785, 91bf5b8b | ASCII check only | same doc gates; full battery |
 | build: readout/event_code.py (EventCodeLearner), instruments/readout_contest.py (the contest runner), tests/test_event_code.py, REGIONS + run_selfchecks + dormancy EXEMPT rows, tasks.md T131, move-gate pin 344 -> 346 | this commit | tests/test_event_code.py (5 pass); test_dormancy_expiry, test_dormancy_phantom_exempt, test_g8_move_gate, test_run_selfchecks_tools_stage, test_method_dormancy_keys, test_selfchecks, test_import_direction, test_native_ratchet (all pass); both modules' bare self-checks; dormancy_gate, gradient_claim_gate --assert, p4c_ratchet --assert, method_dormancy_gate, import_manifest, doc_command_guard --assert (all OK); ruff check + format; smoke on fixture seed 7300 (exit 0, 20 s, no number read) | full battery with the landing branch; coverage of the two new modules inside the full suite |
 | build review folded: errata file (E1 path, E2 T7 (b) on the drive), T0 gates every arm, ceiling VOID at any width, refused counts, VOID reasons, runner hash in each seed file | this commit | tests/test_event_code.py (5 pass, with planted dead-red, 1,024 ceiling, T7 (b) fail and T0 cases); both self-checks; dormancy, gradient_claim --assert, p4c --assert OK; ruff; smoke on 7300 exit 0 | full battery |
+| contest result (seed files, reading, note) and the T4 re-cut text draft r0, docs and data only | aa4640af, this commit | ASCII check; sample_size_gate (only the base's red) | doc gates; full battery |
+| T4 re-cut text draft r1 (form X as ruled by C and D), docs only | this commit | ASCII check | doc gates; full battery |
 
 ## Reds seen at the build, and whose they are
 
@@ -49,5 +51,3 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 6. The deposit goes through RSTDPNeuron.reward (one pass over all n lines per deposit), so T6's multiply count is taken on the read,
    not on the deposit.
 7. Bare `python -m snn_data_lake.instruments.readout_contest` is a self-check on synthetic masks (rng seed 8900, no pool, no contest seed).
-
-| contest result (seed files, reading, note) and the T4 re-cut text draft r0, docs and data only | aa4640af, this commit | ASCII check; sample_size_gate (only the base's red) | doc gates; full battery |
