@@ -162,3 +162,11 @@ than the attribution branch in item 2; "wait for a larger joined population" (C,
 - **Recorded from the latch decision (owned by the landing thread):** after any join, leave or encoder swap, saved
   posed carriers resume at an episode boundary with a fresh reset fork at the new width (a new unit is a zero column,
   a left unit is masked).
+
+### Seed claims (board, Luan's machine)
+
+- Pilot: 9960-9967, SEEDS.md line 54, 2026-12-05 09:13Z (file sha256 abb9009648d6daa7d18942b3e95c90a3fc852645553ad743126addfabe5768ae), dev only.
+- Deciding: 772000-772063, SEEDS.md line 56, 2026-12-05 09:20Z (file sha256 209eb45596253df0ae4a2824b353fcef82c5b4ab79466a6064faf38e9d4baecd), confirmatory, read once; admitted by `feed_readout.JOIN_CONTRAST_DECIDING`.
+
+FROZEN 2026-12-05 by the record docs/handoff/FREEZE-JOIN-CONTRAST-1205.md (both reviewers confirmed r2). Text above this
+line is not edited after the freeze; any change is a dated amendment below it.
