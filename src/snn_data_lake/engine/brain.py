@@ -211,9 +211,15 @@ def _check_in_flight_entries(ring):
 
 def check_restored_in_flight(pool, member):
     """The ring state check (reviewers C and D, 10:32Z): the rings come back from the kernel
-    capture; the restored pool's own in_flight() (a pool with every delay 1 has none: []) must equal
+    capture; the restored pool's own in_flight() (None or an int array; a pool with every delay 1
+    has none: []), normalised to a list of [offset, pre, delay] lists, must equal
     the record's in_flight member, before the fingerprint is checked. REFUSED by name otherwise."""
-    have = pool.in_flight() if hasattr(pool, "in_flight") else []
+    import numpy as np
+
+    have = pool.in_flight() if hasattr(pool, "in_flight") else None
+    # Phase B's in_flight() returns None for empty rings and an int array otherwise (reviewer D):
+    # normalised to the record's form before the comparison.
+    have = [] if have is None else [[int(v) for v in row] for row in np.asarray(have).tolist()]
     if have != member:
         raise ValueError(
             f"REFUSED: the restored pool's in_flight {have!r} differs from the record's {member!r}"

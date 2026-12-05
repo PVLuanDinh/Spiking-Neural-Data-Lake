@@ -210,3 +210,21 @@ def test_restored_ring_charge_must_equal_the_records_member():
     B.check_restored_in_flight(pool, [])  # every delay is 1: nothing in flight, as recorded
     with pytest.raises(ValueError, match="REFUSED: the restored pool's in_flight"):
         B.check_restored_in_flight(pool, [[1, 5, 2]])
+
+
+class _RingPool:
+    """Stands in for Phase B's pool until both are on one branch: in_flight() is None for empty
+    rings and an int64 array of [offset, pre, delay] rows otherwise (PR 33 fe2d6ffa)."""
+
+    def __init__(self, rows):
+        self._rows = rows
+
+    def in_flight(self):
+        return None if self._rows is None else np.asarray(self._rows, dtype=np.int64)
+
+
+def test_phase_b_ring_forms_are_normalised_before_the_comparison():
+    B.check_restored_in_flight(_RingPool(None), [])
+    B.check_restored_in_flight(_RingPool([[1, 5, 2], [2, 7, 3]]), [[1, 5, 2], [2, 7, 3]])
+    with pytest.raises(ValueError, match="REFUSED: the restored pool's in_flight"):
+        B.check_restored_in_flight(_RingPool([[1, 5, 2]]), [[1, 6, 2]])
