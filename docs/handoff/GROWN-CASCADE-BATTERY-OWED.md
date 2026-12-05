@@ -79,3 +79,16 @@ Branch `claude/grown-cascade-design-1205`, stacked on PR 23 (`claude/project-thr
   birth row's link keys are unchanged. Owed: confirm at the final battery.
 - Tests: cascade, grown_code, growth_loop, reconciler, posed actor and every one-grower file pass, except
   `test_the_refit_prune_protects_pending_candidates`, which fails on PR 23's own head too.
+
+## SNDL Protocol pass (2026-12-05 ~18:20Z, Luan's 17:54Z rule; skills from claude/local-skills-1205 at 1f9034eb)
+- P3 (per-method too): `method_dormancy_gate` is clean, and `dormancy_gate` is OK. Disclosed: `grown_cascade.fit_linked` and
+  `draw_sources` are module functions with no production caller yet. No live source builds linked candidates; that
+  is the owed linked-candidate source, which comes after the gates open (measured placement, silencing sites, kept
+  binding). If those gates never open, both functions are retired (P2/P3), not parked.
+- P8: every new criterion has a reachable red. Examples: the neutered link does not fire; the deposit red fails on the old code;
+  the guard-2 red fails on the old code. Control: the unlinked byte identity and the k = 0 cost baseline.
+- P2: one cascade evaluator (`column_latencies` is reused as the column node; there is no second evaluator), and one link
+  parser (`links_from_rows`).
+- Pre-mortem: the most likely failure is a silent link drop on a path nobody reads. Paths that have been checked: posed save (now
+  carried), chat deposit (cascade-timed), guard 2 (compares links), reconciler (reads links). Not yet checked: the
+  single-unit callers listed above (they fail closed), and the G6 mask search (with its owner, under the signed wording).
