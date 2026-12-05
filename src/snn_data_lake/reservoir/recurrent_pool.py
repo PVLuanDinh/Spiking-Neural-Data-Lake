@@ -1155,11 +1155,11 @@ class KernelLsmPool(LsmPool):
         plan = self.plan_leave(unit)  # on an autapse pool, in_flight()'s precondition is checked
         if [list(map(int, cell)) for cell in record["restored"]] != plan["restored"]:
             raise ValueError("REFUSED: the leave row is not the plan the pool's joins make")
-        if (
-            self._self_w is not None
-            and record.get("self_w_zeroed", plan["self_w_zeroed"]) != (plan["self_w_zeroed"])
-        ):
-            raise ValueError("REFUSED: the leave row's zeroed self-weights are not the pool's")
+        if self._self_w is not None:  # required on an autapse pool (no such row predates it)
+            if "self_w_zeroed" not in record:
+                raise ValueError("REFUSED: a leave row on an autapse pool without self_w_zeroed")
+            if record["self_w_zeroed"] != plan["self_w_zeroed"]:
+                raise ValueError("REFUSED: the leave row's zeroed self-weights are not the pool's")
         pre, weights = self.pre.copy(), self.w.copy()
         for i, c, target in plan["restored"]:
             pre[i, c] = target

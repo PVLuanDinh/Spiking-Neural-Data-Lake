@@ -1244,3 +1244,60 @@ def test_r_a_checkpoint_saved_before_the_zoo_retirement_loads_on_the_new_learner
     assert [lrn.route_text(f"probe utterance {i}") for i in range(6)] == saved["answers"]
     with pytest.raises(TypeError):
         ixn.SpikingInteractionLearner(list(_IXN_INTENTS), 52, readout_zoo=True)
+
+
+@pytest.mark.parametrize("name", ["readout_zoo", "readout_kinds"])
+def test_r_a_checkpoint_carrying_zoo_state_refuses_by_name(name):
+    """C+D on 086bbb20: a learner saved with a zoo must not load and answer through the linear
+    read with weights learned through the zoo; refused by name, nothing adopted."""
+    import json
+    from pathlib import Path
+
+    from snn_data_lake.engine.live_brain import _IXN_INTENTS
+    from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
+    from snn_data_lake.readout import interaction_learning as ixn
+
+    saved = json.loads(
+        (Path(__file__).parent / "fixtures" / "g0c_checkpoint_pre_zoo_retirement.json").read_text()
+    )
+    saved["state"]["tree"]["attrs"][name] = "planted"
+    lrn = ixn.SpikingInteractionLearner(
+        list(_IXN_INTENTS), 52, seed=100, t_post=6, stack=PlasticityRuleStack(9, seed=100)
+    )
+    before = [list(n.w) for n in lrn.neurons]
+    with pytest.raises(ValueError, match="retired readout_zoo"):
+        lrn.load_state_dict(saved["state"])
+    assert [list(n.w) for n in lrn.neurons] == before and lrn.readout_zoo is None
+
+
+def test_r_an_autapse_leave_row_without_self_w_zeroed_refuses():
+    pool, _ = _aut3_joined((0.0, 1.0, 0.0))
+    plan = pool.plan_leave(rp.N)
+    bare = {k: v for k, v in plan.items() if k != "self_w_zeroed"}
+    with pytest.raises(ValueError, match="without self_w_zeroed"):
+        pool.apply_leave(bare, dry=True)
+
+
+def test_r_a_second_units_self_charge_survives_the_leave():
+    """D's low: the plan's in-flight filter (row field 1, pre) and the ring filter (key field 0,
+    pre) both mean the SENDING unit: a survivor's planted delay-3 charge is kept, byte for byte."""
+    pool, _ = _aut3_joined((0.0, 1.0, 0.0))
+    n, slots = rp.N, pool._kt.syn.max_delay + 1
+    key = (1, 1 % pool.p_parts, 3)  # unit 1's own delay-3 self bundle (explicit[1] = (0, 0, 1))
+    assert key in pool._kt.syn.bundles
+    for p in range(pool.p_parts):
+        for slot in pool._kt._rings[p]:
+            slot[:] = [k for k in slot if k[0] != 1]
+    pool._kt._rings[key[1]][(pool._kt.tick_index + 2) % slots].append(key)
+    before = [r for r in pool.in_flight().tolist() if r[1] != n]
+    assert [2, 1, 3] in before
+    plan = pool.plan_leave(n)
+    pool.apply_leave(dict(plan, params=pool.apply_leave(plan, dry=True)))
+    after = pool.in_flight()
+    assert after is not None and after.tolist() == before
+
+
+def test_r_the_brain_reports_leave_digests_in_state():
+    from snn_data_lake.engine.brain import Brain
+
+    assert Brain(seed=3, persist=False).state()["reservoir_leave_digests"] == []

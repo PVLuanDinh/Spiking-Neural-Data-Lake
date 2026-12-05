@@ -771,6 +771,10 @@ class SpikingInteractionLearner:
             for name in set(fresh) - set(attrs):
                 attrs[name] = fresh[name]
             tree = {"__cls__": tree["__cls__"], "attrs": attrs}
+        saved = tree.get("attrs") if type(tree.get("attrs")) is dict else {}
+        if any(saved.get(k) is not None for k in ("readout_zoo", "readout_kinds")):
+            # G8 arm (ii) retirement 2026-12-05: a zoo learner's weights must not answer linearly
+            raise ValueError("REFUSED: checkpoint carries the retired readout_zoo state")
         _merge_state(self, tree)
         return {"schema": d["schema"], "ring_dropped": dropped}
 

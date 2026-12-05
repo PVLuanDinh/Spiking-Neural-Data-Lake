@@ -1000,6 +1000,7 @@ class Brain:
         self._reservoir_width_refusals = 0  # of those, refused for a width other than N_IN
         self._reservoir_width_refused = None  # the last refused percept shape, or None
         self._reservoir_flush_failed = 0
+        self._reservoir_leave_digests = []  # leave rows whose dropped-charge digest differed at boot
         self._reservoir_restore_note = self._restore_reservoir()
         # cached where the pool changes, so state() (read off the tick thread by telemetry) never
         # computes it mid-tick -- fingerprint() refuses while a delay ring holds a bundle
@@ -4668,6 +4669,7 @@ class Brain:
             "reservoir_fingerprint": self._reservoir_fp,
             "reservoir_restore": self._reservoir_restore_note,  # None = restored from the lake
             "reservoir_flush_failed": self._reservoir_flush_failed,
+            "reservoir_leave_digests": list(self._reservoir_leave_digests),
             "prototypes_restore": self._prototypes_restore_note,
             "prototypes_refused_kept": self._prototypes_kept,
             # None = restored; else why a fresh day. Unlike `prototypes_restore`, a non-persist
@@ -5881,6 +5883,9 @@ class Brain:
             self.reservoir, self._reservoir_ticks = restore_reservoir(
                 rec, self._seed, neuron_models=self._neuron_models
             )
+            # a replayed leave whose dropped-charge digest differs is logged, never refused
+            # (AUTAPSE-DELAYS Decided (b)); it reaches state() here, not only the pool's memory
+            self._reservoir_leave_digests = list(getattr(self.reservoir, "leave_digest_log", []))
             return None
         except Exception as e:
             self._reservoir_carried = rec
