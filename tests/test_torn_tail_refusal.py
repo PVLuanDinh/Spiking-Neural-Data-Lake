@@ -56,6 +56,19 @@ def test_a_torn_append_is_cut_and_the_cut_bytes_are_kept(tmp_path, monkeypatch):
     assert open(f"{p}.torn.{valid}", "rb").read() == torn
 
 
+def test_a_length_above_the_cap_refuses_even_inside_the_last_frame(tmp_path, monkeypatch):
+    monkeypatch.setattr(binlog, "_MAX_FRAME", 1024)
+    p = _lake(tmp_path)
+    off = _frame_offset(p, 39)  # the LAST frame: remainder is far below one capped frame
+    with open(p, "r+b") as f:
+        f.seek(off)
+        f.write(_LEN.pack(5000))
+    before = open(p, "rb").read()
+    with pytest.raises(TornFrameRefused):
+        BinLog(p)
+    assert open(p, "rb").read() == before
+
+
 def test_writers_refuse_a_payload_above_the_cap(tmp_path, monkeypatch):
     monkeypatch.setattr(binlog, "_MAX_FRAME", 1024)
     p = _lake(tmp_path, n=1)
@@ -64,12 +77,15 @@ def test_writers_refuse_a_payload_above_the_cap(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         log.append(big)
     with pytest.raises(ValueError):
-        log.extend([b"\x07ok", big])
+        log.extend([b"\x07ok", bytearray(big)])
+    with pytest.raises(TypeError):
+        log.extend([b"\x07ok", "not bytes"])
+    assert log.cap_refused == 2, "every save refused for size is counted"
     assert BinLog(p).count() == 1, "extend must refuse the whole batch before writing any of it"
 
 
-def test_the_pinned_cap_is_256_mib():
-    assert binlog._MAX_FRAME == 1 << 28
+def test_the_pinned_cap_is_64_mib():
+    assert binlog._MAX_FRAME == 1 << 26
 
 
 @pytest.mark.slow

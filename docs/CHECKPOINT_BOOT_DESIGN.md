@@ -194,6 +194,19 @@ This section supersedes r1 wherever they differ.
    (`max_frame.py`), and is 256 MiB provisionally. A high cap leaves an end zone where mid-file damage
    still reads as torn; the sidecar copy is what makes that zone recoverable. Red: flip a length field
    mid-lake, file size unchanged. No build truncates below a known E under any flag. Built: 6ab53234.
+   **Fold (both reviewers' conditions, follow-up commit):** a declared length above the cap is proof of
+   damage and refuses wherever it appears, whatever the remainder; `extend` checks every payload's type
+   and size before writing any; a save refused for size is counted (`cap_refused`) and reported, and a
+   save above 1/8 of the cap is reported so the cap is revisited before it refuses. Brain-level red
+   (4742e1fa): a persisting brain on a home with mid-lake damage does not come up, lake bytes unchanged.
+   **Cap set to 64 MiB** from the owner copy read (7,998,985 frames, remainder 0 B; largest 243,941 B,
+   tag 0x07 named state, in the newest 14 MB; 82,088 B before; growth 0x03 29,701 B, delta 0x08
+   23,272 B). 275x headroom because a refused save loses state while a cut tail is kept in a sidecar;
+   a single state record near 64 MiB at Luan's scale would have to be chunked anyway. D: is NTFS
+   (Get-Volume; fsutil needs elevation).
+   **Limit, to state in the ask to Luan:** a flip to a smaller, plausible length still mis-frames the
+   rest of the file silently (the frames after it decode as garbage or as a short torn tail). Only the
+   checkpoint's prefix digest or a per-frame checksum catches that; this fix does not.
 2. **One measurement before the first checkpoint commit**: boot with the eight walks merged into one
    pass, same lake copy, keeping piece 2's bounded memory. If it meets the bar (<= 50% of today's boot)
    the checkpoint waits, with a pinned trigger to come back (a boot time on the live lake: a merged pass
