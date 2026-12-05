@@ -22,6 +22,10 @@ FIRST_SEQ = 100
 N_LEGACY_TEACH = 10
 
 _TEXT = "text_features n_in=52"
+#: DRAFT R1-CAMP-A2 (2026-12-05, pre-data): a teach target must be one of the live learner's response labels
+#: (the brain's `_ixn.responses`); "intent{q}" was refused at boot ("unbound turn effect or unknown target"),
+#: closing the writer on the INTACT arm. Pinned against the brain in tests/test_r1_campaign.py.
+TEACH_TARGETS = ("GREET", "GOAL", "MEMORY", "CONSCIOUS", "ARM")
 _DIGEST = "0" * 64
 
 
@@ -35,7 +39,7 @@ def legacy_teach_records(n=N_LEGACY_TEACH):
             "session": SESSION,
             "seq": str(q),
             "source": f"key{q}",
-            "target": f"intent{q}",
+            "target": TEACH_TARGETS[(q - 1) % len(TEACH_TARGETS)],
             "provenance": "authoritative",
             "encoder": _TEXT,
             "schema": "g0c.v1",
