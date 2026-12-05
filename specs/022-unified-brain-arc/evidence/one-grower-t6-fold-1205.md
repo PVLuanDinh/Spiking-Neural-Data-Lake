@@ -804,3 +804,70 @@ registered budget; more than six seeds; any 256-wide pool-feature learner.
 9. So the two routes are separate and each is sufficient: the frozen rows' deposits (closed by e.active,
    and needing something of that kind on any path), and grown units firing on held texts (closed by
    confinement or the firing refusal, or by masking at read as in B).
+
+## 24. Section 22 as built on the arm path (2026-12-05): trial, then commit
+
+Reviewers' rulings on the fixture first (relay 17:08Z, two rounds, signed): cell A is NOT a fix and is not
+adopted (its retention half is met; its learning half had no statistic written first). Seeds 9100-9105
+have been read three times; nothing further rests on them. What enters the port note is only the required,
+provisional admission assertion "every new unit is silent on every held text when admitted" (refusals
+counted and reported). Cell B's masking stays a diagnostic. No readout-side rule is adopted. The plan for
+any further run is pre-written and goes to A and B first (owed, after this build).
+
+**Built (replaces section 18's close-for-good on a rolled-back retention break).**
+- `Grower.pose_arm(held=, report=)`: `report` returns the NEW problem's report-only reads (the arm passes
+  `ArmLearner.commit_report`: taught items right, the solved run ending its last attempt's validation
+  reads, the smallest taught-item margin). `held=` without `report=` is refused.
+- The pose is the first COMMIT: the learner's whole learned state is snapshotted there. A batch and its teaching are a TRIAL on top of the last commit. The read straight after
+  an admit is now REPORT ONLY (kept in memory for the trial; nothing binds there).
+- `Grower._guard_retention(loop, epochs, solved)` is the commit, called through
+  `GrowthLoop(after_attempt=)` after every attempt's teaching and before its attempt row. It commits (new
+  snapshot) if every held problem reads with ZERO items lost against the pose's baseline; guard 2 already
+  ran at the admit. **There is NO progress gate** (A+B signed 17:11Z: B withdrew "not fewer"; on a plateau
+  it stops no useless batch and can refuse a useful one; any gate later is its own dated G3 amendment with
+  the line written first). Every commit writes a `taught_commit` row: the trial's unit ids, the epoch cap,
+  solved, and the report, REPORT ONLY.
+- A refused commit: the learner goes back to the last commit; one `taught_trial_refused` row (reason
+  "retention: ...", the lost positions, `teaching_undone: true`, the attempt's epoch
+  cap); `unit_retire` rows for the trial's units; the spend row stands; NO attempt row; the loop goes on to
+  its next batch inside the budget; the problem is not closed. `Grower.blocked_by_retention(pid)` reads the
+  disposition from the ledger: not solved and its last trial refused (no commit after it).
+- Closing for good stays for guard 2 and for a failed restore: a loss the learner cannot undo (no
+  `snapshot`/`restore`, or the held read not back at the baseline after it) writes the `taught_refusal`
+  row with `rolled_back: false`; the whole grower closes; home VOID.
+- Reds (`tests/test_one_grower_retention.py`, 11): the natural fixture (i.S0C0 solved, c1d grown on the same
+  learner) ends UNSOLVED and "blocked by retention" after five refused trials (45 units born and retired,
+  100 epochs taught and undone, no attempt row, the held problem at its baseline, the problem open); one
+  lost and one gained is a loss; a trial that learned nothing IS committed and its row carries the report;
+  the arm's report reads; the two VOID cases; baseline in the pose row; without `held=` no row changes.
+
+**Pinned by A and B for the admission assertion (not built here; it gets its caller in the fresh-block
+plan).** "Every new unit is silent on every held text when admitted": required, provisional, necessary and
+never sufficient (two separate routes; for any shared learner the own-lines deposit rule is also needed,
+always in its paired form: a row rewrite touches only the lines the deposit touched, or the bias is frozen;
+never "no filler deposits" alone). It runs BEFORE any birth row (a refused candidate spends search and
+leaves no permanent row); a batch is still exactly nine PASSING units; every candidate drawn to reach nine
+is counted as an evaluation on the spend row; a stated cap on draws per batch. **Proposed cap: four draws
+of nine (36 candidates) per batch; a batch that cannot reach nine inside the cap admits nothing, pays its
+evaluations, and the run pauses as it does today when the source has no batch to give.**
+
+**B's question, answered from the code: no stabilizer rewrites a grown unit's OUTPUT weights.** A grown
+output synapse changes in one place, `posed_problem.chat_grown_deposit`: `out[li] + delta`, clipped to the
+unit's sign, for the deposited label neuron only. The stack's `stabilize` is called on the label neuron's
+own frozen row (`n.w`) in `_deposit` and never sees the grown outputs. So the inhibitory trim cannot reach
+grown outputs today; a unit's output to label `li` moves only when `li` takes a deposit while the unit
+crossed on that stimulus.
+
+**New default for the multi-problem port (A+B; the steps 6-8 thread writes it):** once a problem is solved,
+a row freezes the output synapses and return rows of every unit its held texts read through; later
+teaching deposits nothing there; reuse only by a new unit reading the old one (PR 45 links).
+
+**Author's choices, stated:** a learner that cannot restore and lost nothing is committed as it is (the
+Brain adapter's case; the live path stays refused). "Blocked by retention" is read from the last trial.
+
+**Not built.** The fork as a separate object: on the arm path the trial runs in place and the committed
+state is the snapshot, so "held problems are served from the last committed state" has no server here
+(nothing else reads the learner during a trial). "A unit under trial does not drive held reads before
+commit" therefore holds only in that sense. The copy is the whole learner per commit (owed scale row).
+The admission assertion (silent on every held text) is not built: it enters the port note first.
+`run_arm` does not pass `held=`: no registered arm holds a solved problem yet.

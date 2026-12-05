@@ -46,6 +46,7 @@ def _solved_then_grown(tmp_path, arm_class=gc.ArmLearner, epochs=20):
         k=8,
         admission=_admission(),
         held={HELD.id: first.held_read},
+        report=arm.commit_report,
         epochs=epochs,
         n_codes=GROWN.n_teach_codes(SEED),
         resolve_problem=lambda pid: pid == GROWN.id,
@@ -57,31 +58,36 @@ def _rows(ledger, kind):
     return [r for r in ledger.events() if r.get("kind") == kind]
 
 
-def test_teaching_a_grown_problem_on_the_learner_that_solved_another_fires_the_binding_read(
+def test_teaching_a_grown_problem_on_the_learner_that_solved_another_is_refused_at_every_commit(
     tmp_path,
 ):
-    """The break is not planted by hand: teaching c1d moves the frozen code's shared output weights,
-    and the solved problem's items are lost. The read fires at the first grow step, the WHOLE
-    learned state goes back to the batch boundary, and the batch comes out."""
+    """The break is not planted by hand: teaching c1d moves the frozen code's shared output weights
+    and the solved problem's items are lost. Section 22: each batch and its teaching is a TRIAL; the
+    commit read refuses it, the WHOLE learned state goes back to the last commit, the trial's units
+    are retired, and the problem stays open for its next batch until its budget is spent. The run
+    ends "blocked by retention", not closed."""
     g, first, arm = _solved_then_grown(tmp_path)
-    with pytest.raises(grower.TaughtRefused, match="taught retention.*held items lost"):
-        g.run(GROWN.id)
+    assert (
+        g.run(GROWN.id).state == "UNSOLVED"
+    )  # no raise: a refused commit is an ordinary failed trial
     ledger = g.ledger
-    assert all(first.held_read())  # the solved problem reads as at the pose again
-    assert arm.segment == ()  # the batch admitted since the boundary is out
-    (row,) = _rows(ledger, grower.REFUSAL_KIND)
+    assert all(first.held_read())  # the solved problem reads as at the pose
+    assert arm.segment == ()  # every trial's batch is out
+    trials = _rows(ledger, grower.TRIAL_KIND)
     born = [r["unit_id"] for r in ledger.units()]
-    assert len(born) == 9 and row["unit_ids"] == born
-    assert row["rolled_back"] and row["teaching_undone"] and row["epochs"] == 20
-    assert row["lost"][HELD.id]  # which items, by position, never a net count
+    assert len(trials) == 5 and len(born) == 45  # five batches of nine inside the first budget (52)
+    assert [u for row in trials for u in row["unit_ids"]] == born
+    assert all(row["teaching_undone"] and row["epochs"] == 20 for row in trials)
+    assert all(row["reason"].startswith("retention") and row["lost"][HELD.id] for row in trials)
     assert sorted(r["unit_id"] for r in _rows(ledger, "unit_retire")) == born
-    kinds = [r["kind"] for r in ledger.events() if r["kind"] in ("unit_retire", row["kind"])]
-    assert kinds[0] == grower.REFUSAL_KIND  # the refusal row first
+    assert (
+        not _rows(ledger, grower.REFUSAL_KIND) and g.taught_closed(GROWN.id) is None
+    )  # still open
     assert g._taught_mismatch(GROWN.id, arm.segment) is None  # ledger and learner agree
-    # the undone attempt wrote no attempt row: a reader counting epochs must read the refusal row
-    assert ledger.ledger(GROWN.id).attempts == 0 and arm.epochs_taught == 20
-    with pytest.raises(grower.TaughtRefused, match="refused by guard 2"):
-        g.run(GROWN.id)  # the problem takes no further batch
+    # no attempt row for a discarded trial: a reader counting epochs must read the trial rows
+    rec = ledger.ledger(GROWN.id)
+    assert rec.attempts == 0 and rec.spend_units == 45 and arm.epochs_taught == 100
+    assert g.blocked_by_retention(GROWN.id)
 
 
 def test_nine_fresh_units_in_the_port_move_no_held_item(tmp_path):
@@ -132,7 +138,7 @@ def _source():
     ]
 
 
-def _pose(g, learner, held):
+def _pose(g, learner, held, report=lambda: {"right": 0}):
     return g.pose_arm(
         learner,
         "p",
@@ -141,6 +147,7 @@ def _pose(g, learner, held):
         k=8,
         admission=_admission(),
         held=held,
+        report=report if held else None,
         a_max=1,
         resolve_problem=lambda pid: pid == "p",
     )
@@ -153,7 +160,11 @@ def test_a_harmless_run_passes_and_writes_the_same_rows_as_a_run_with_no_held_pr
         )
         _pose(g, _Scripted(), held)
         g.run("p")
-        return [{k: v for k, v in r.items() if k not in ("t", "held")} for r in g.ledger.events()]
+        return [
+            {k: v for k, v in r.items() if k not in ("t", "held")}
+            for r in g.ledger.events()
+            if r.get("kind") != grower.COMMIT_KIND  # the commit rows are the only added rows
+        ]
 
     assert run("a.bin", {"old": lambda: (True, False, True)}) == run("b.bin", None)
 
@@ -177,7 +188,7 @@ def test_the_baseline_lives_in_the_pose_row_and_a_lower_re_pose_is_refused(tmp_p
     assert len(_rows(g.ledger, grower.POSE_KIND)) == 1
 
 
-def test_one_item_lost_and_one_gained_is_a_loss(tmp_path):
+def test_one_item_lost_and_one_gained_is_a_loss_and_the_trial_is_discarded(tmp_path):
     items = [True, False]
 
     def swap():
@@ -185,10 +196,53 @@ def test_one_item_lost_and_one_gained_is_a_loss(tmp_path):
 
     g = _grower(tmp_path)
     _pose(g, _Restorable(items, swap), {"old": lambda: tuple(items)})
-    with pytest.raises(grower.TaughtRefused, match=r"held items lost 'old' \[0\]"):
-        g.run("p")
-    assert items == [True, False]
-    assert _rows(g.ledger, grower.REFUSAL_KIND)[0]["rolled_back"]
+    assert g.run("p").state == "UNSOLVED"
+    assert items == [True, False]  # restored after every trial
+    trials = _rows(g.ledger, grower.TRIAL_KIND)
+    assert len(trials) == 5 and all(row["lost"] == {"old": [0]} for row in trials)
+    kinds = [
+        r["kind"] for r in g.ledger.events() if r["kind"] in (grower.TRIAL_KIND, "unit_retire")
+    ]
+    assert kinds[0] == grower.TRIAL_KIND  # the trial row first, then its retire rows
+    assert g.taught_closed("p") is None and g.blocked_by_retention("p")
+
+
+def test_a_commit_has_no_progress_gate_and_its_row_carries_the_report_only_reads(tmp_path):
+    """A+B 17:11Z: commit = zero held items lost (+ guard 2). The new problem's reads ride on the
+    commit row and gate nothing: a trial that learned nothing is still committed."""
+    items = [True]
+    g = _grower(tmp_path)
+    learner = _Restorable(items, lambda: None)
+    report = {"right": 3, "stable_run": 0, "margin": -0.5}
+    _pose(g, learner, {"old": lambda: tuple(items)}, report=lambda: report)
+    assert g.run("p").state == "UNSOLVED"
+    commits = _rows(g.ledger, grower.COMMIT_KIND)
+    assert not _rows(g.ledger, grower.TRIAL_KIND) and not g.blocked_by_retention("p")
+    assert len(learner.segment) == 45 and g.ledger.ledger("p").attempts == len(commits) >= 5
+    assert all(row["report"] == report and row["solved"] is False for row in commits)
+    assert [u for row in commits for u in row["unit_ids"]] == [u.unit_id for u in learner.segment]
+
+
+def test_the_arms_commit_report_reads_count_stable_run_and_margin():
+    arm = gc.ArmLearner(tp.canonical_incumbent(SEED), HELD, SEED)
+    assert arm.commit_report()["stable_run"] == 0
+    assert arm.attempt(400)
+    out = arm.commit_report()
+    assert out["right"] == 8 and out["stable_run"] == tp.STABLE and out["margin"] > 0
+
+
+def test_held_needs_a_report_read(tmp_path):
+    with pytest.raises(grower.AdmissionRefused, match="needs report="):
+        _grower(tmp_path).pose_arm(
+            _Scripted(),
+            "p",
+            _source(),
+            unit_arm="BATCH9",
+            k=8,
+            admission=_admission(),
+            held={"old": lambda: (True,)},
+            resolve_problem=lambda pid: pid == "p",
+        )
 
 
 @pytest.mark.parametrize("learner", ["no restore", "restore does not bring the items back"])

@@ -454,6 +454,26 @@ class ArmLearner:
             if name not in capacity_certificate._SINKS:
                 setattr(self.learner, name, value)
 
+    def commit_report(self):
+        """REPORT ONLY, for the grower's commit row (one-grower record section 24): this arm's taught
+        items right, the length of the solved run ending its last attempt's validation reads, and
+        the smallest margin over its taught items (taught label's drive minus the best other label's,
+        frozen + grown). Nothing gates on these."""
+        reads = self.attempts[-1]["reads"] if self.attempts else []
+        run = next((k for k, ok in enumerate(reversed(reads)) if not ok), len(reads))
+        learner, margins = self.learner, []
+        for text, label in zip(self.texts, self.labels, strict=True):
+            code = list(learner.encode(text_features(text, learner.n_in)))
+            drives = [learner._drive(n, code) for n in learner.neurons]
+            drives = [a + b for a, b in zip(drives, chat_grown_drives(learner, code), strict=True)]
+            own = learner.responses.index(label)
+            margins.append(drives[own] - max(d for k, d in enumerate(drives) if k != own))
+        return {
+            "right": self.retention_read(),
+            "stable_run": run,
+            "margin": round(min(margins), 6),
+        }
+
     def held_read(self):
         """Item by item, learning OFF: which of this arm's taught items the learner's CURRENT code
         (frozen + whatever the port holds) reads right. The `held=` read a later arm on the same learner
