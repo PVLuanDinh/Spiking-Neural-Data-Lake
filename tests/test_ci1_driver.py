@@ -120,6 +120,22 @@ def test_invariance_record_restored_vs_reset_pool(tmp_path, monkeypatch, planted
     if planted:
         _stub_phi_into_grower(monkeypatch)
     labels, speakers, frames_of = _data()
+    kw = dict(
+        homes=(tmp_path / "a", tmp_path / "b"),
+        set_home=lambda h: monkeypatch.setenv("NORD_HOME", str(h)),
+        frames_of=frames_of,
+        labels=labels,
+        speakers=speakers,
+        dev=cs.dev_recordings(speakers)[:20],
+        max_recordings=8,
+    )
+    if planted:  # phi stubbed into the grower input is caught first by 2.16 (R-FEAT)
+        with pytest.raises(ValueError, match="R-FEAT"):
+            cd.invariance_record(SEED, "E_SCOPED", (1, 2), **kw)
+        from snn_data_lake.instruments import ci1_eval  # then the record itself must still see it
+
+        monkeypatch.setattr(ci1_eval, "feature_equality", lambda *a: True)
+        kw["homes"] = (tmp_path / "c", tmp_path / "d")
     out = cd.invariance_record(
         SEED,
         "E_SCOPED",

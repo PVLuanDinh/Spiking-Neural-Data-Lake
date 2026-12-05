@@ -107,3 +107,26 @@ def test_scorer_red_a_narrow_beta_scores_all_20_classes_without_a_column_shift()
     acc = ci1_eval.accuracy(brain, labels, lambda r: [[0.0, 0.0]], labels)
     assert acc["all"] == 1 / 20 and acc[3] == 1.0
     assert all(acc[c] == 0.0 for c in range(20) if c != 3)
+
+
+@pytest.mark.parametrize("plant", ["none", "reversed", "float16"])
+def test_2_16_the_wake_grower_input_is_byte_equal_to_the_eval_input(brain, plant, monkeypatch):
+    """2.16 real brain: stored percept == eval tensor. No concat on this route, so the order
+    plant is a reversed frame; the dtype plant is float16."""
+    import torch
+
+    frame = _frames(9, 1)[0]
+    brain.break_chain()
+    brain.set_class_target(3)
+    brain.neuro.observe(frame, 3)
+    stored = brain.neuro._prev
+    if plant == "none":
+        assert ce.feature_equality(stored, frame)
+        return
+    real = ce.grower_input
+    bad = {"reversed": lambda f: real(f[::-1]), "float16": lambda f: real(f).to(torch.float16)}[
+        plant
+    ]
+    monkeypatch.setattr(ce, "grower_input", bad)
+    with pytest.raises(ValueError, match="R-FEAT"):
+        ce.feature_equality(stored, frame)

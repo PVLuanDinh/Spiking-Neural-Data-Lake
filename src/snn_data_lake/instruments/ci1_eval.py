@@ -13,6 +13,30 @@ process (the harness asserts it; the per-task reopen rebuilds the pool cold).
 import numpy as np
 
 
+def grower_input(frame):
+    """The tensor the eval route hands the grower's model for one frame: (1, d) float32, the same cast the grower's own
+    refit (`torch.tensor(buf_x, float32)`) and predict (`torch.tensor([prev], float32)`) apply to an observed percept."""
+    import torch
+
+    return torch.tensor(np.asarray([frame], dtype=np.float32))
+
+
+def feature_equality(observed, frame):
+    """CALIBRATION-EXPECTED 2.16: the grower's stored percept (as `observe` received it), cast as the grower casts it,
+    must be BYTE-equal to the eval route's tensor for the same frame, same order and dtype; else R-FEAT."""
+    import torch
+
+    wake = torch.tensor([list(observed)], dtype=torch.float32)
+    harness = grower_input(frame)
+    if (
+        wake.dtype != harness.dtype
+        or wake.shape != harness.shape
+        or wake.numpy().tobytes() != harness.numpy().tobytes()
+    ):
+        raise ValueError("R-FEAT: the wake-route grower input differs from the eval-route input")
+    return True
+
+
 def score_recording(brain, frames):
     """S_sum (n_classes,) for one recording, or None when the grower has no fitted model yet."""
     import torch
@@ -24,7 +48,7 @@ def score_recording(brain, frames):
     with torch.no_grad():
         for f in frames:
             brain._drive_reservoir(f)
-            x = torch.tensor(np.asarray([f], dtype=np.float32))
+            x = grower_input(f)
             s = (model._rates(x, model.W, model.b) @ model.beta)[0].cpu().numpy().astype(np.float64)
             total = s if total is None else total + s
     return total

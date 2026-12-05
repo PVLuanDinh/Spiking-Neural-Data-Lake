@@ -353,6 +353,8 @@ def run_task(
             raise ValueError(
                 "R-T1: the eval set does not span all 20 classes (a task-restricted test)"
             )
+        if not ledger.substitutions:  # 2.16 (a substitution is already red at site (i))
+            ci1_eval.feature_equality(brain.neuro._prev, feed.current)  # last observed vs last fed
         home, n_buf = os.environ["NORD_HOME"], len(brain.neuro.buffered_pairs())
         before = home_digest(home)
         acc = ci1_eval.accuracy(

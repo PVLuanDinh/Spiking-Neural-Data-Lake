@@ -113,6 +113,11 @@ TABLE = (
     ("2.14", "PRESIZE-d", "test_ci0_presize.py::test_planted_dead_draw_is_reported"),
     ("2.14", "PRESIZE-e", "test_ci0_presize.py::test_presize_waits_for_enough_rows"),
     (
+        "2.16",
+        "R-FEAT",
+        "test_ci1_eval.py::test_2_16_the_wake_grower_input_is_byte_equal_to_the_eval_input",
+    ),
+    (
         "2.17",
         "NO-RESET",
         "test_ci1_driver.py::test_planted_red_2_17_a_reset_between_eval_recordings_voids",
@@ -134,10 +139,6 @@ OWED = (
     (
         "2.14",
         "(b) 0 prune events with prune OFF and a prune-ON control below L; 2.14a-c buffer and column checks",
-    ),
-    (
-        "2.16",
-        "feature-vector byte equality wake vs eval route; planted concat swap and float32 cast",
     ),
 )
 
