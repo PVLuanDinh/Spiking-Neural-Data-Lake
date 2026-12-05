@@ -133,7 +133,7 @@ def test_run_bound_instance_equal_budgets_durable_once_and_reversible(ledger):
     rows = [r for r in ledger.events() if r["kind"] == g.FINAL_KIND]
     assert len(rows) == 2 * 5  # open + result for each of the five arms
     with pytest.raises(jms.SelectionLeak):
-        log.consume(SEED, "greedy", res["greedy"].mask, bound.judge)
+        log.consume(SEED, "greedy", res["_prepared"]["greedy"], res["greedy"].mask, bound.judge)
 
 
 def test_a_crash_after_the_open_row_still_consumes_the_read(ledger):
@@ -142,10 +142,11 @@ def test_a_crash_after_the_open_row_still_consumes_the_read(ledger):
     def crash(mask):
         raise RuntimeError("crash inside the untouched read")
 
+    row = {"sleep_id": "g6b:x", "tick": 0, "mask_digest": "0" * 64}
     with pytest.raises(RuntimeError):
-        log.consume(SEED, "SA", (1, 0), crash)
+        log.consume(SEED, "SA", row, (1, 0), crash)
     with pytest.raises(jms.SelectionLeak):
-        log.consume(SEED, "SA", (1, 0), lambda m: (True, True))
+        log.consume(SEED, "SA", row, (1, 0), lambda m: (True, True))
 
 
 def test_campaign_b_halts_on_a_failed_control(ledger):
@@ -195,3 +196,76 @@ def test_sa_temperature_uses_the_arithmetic_median(monkeypatch):
     jms.arm_sa(jms.Meter(fx, budget=8), fx.n, random.Random(1))
     assert len(calls) == 1 and len(calls[0]) == min(fx.n, 8 // 2)
     assert statistics.median([1, 2, 6, 7]) == 4.0  # the even case the upper-middle pick read as 6
+
+
+# ---- the seam to (d)'s save step (sleep_mask_apply, A12) ----------------------------------------
+def test_prepared_row_round_trips_and_refuses_a_foreign_population():
+    factory, birth, _ = g.planted_population(SEED, dup=1)
+    dom = g.solved_domain(factory, birth, "c1d")
+    mask = tuple(i % 3 != 0 for i in range(len(dom)))
+    mask = tuple(int(b) for b in mask)
+    row = g.prepared_row(dom, mask, "g6b:t", 3)
+    back = g.mask_from_prepared(dom, row)
+    assert g.apply_mask(factory, dom, back) == g.apply_mask(factory, dom, mask)
+    assert row["mask_digest"] == jms.mask_digest(row)
+    other, obirth, _ = g.planted_population(SEED, dup=2)
+    with pytest.raises(g.MaskRefused):
+        g.mask_from_prepared(g.solved_domain(other, obirth, "c1d"), row)
+
+
+def test_judgment_rows_carry_the_prepared_identity(ledger):
+    bound, _ = g.planted_bound(SEED)
+    res = g.run_bound_instance(bound, SEED, g.FinalJudgmentLog(ledger))
+    rows = [r for r in ledger.events() if r["kind"] == g.FINAL_KIND and r["stage"] == "result"]
+    for r in rows:
+        assert r["mask_digest"] == res["_prepared"][r["arm"]]["mask_digest"]
+        assert r["sleep_id"] == f"g6b:{SEED}:{r['arm']}"
+
+
+def _saved(ledger, crash_at=None):
+    from snn_data_lake.instruments import sleep_mask_apply as sma
+
+    bound, _ = g.planted_bound(SEED)
+    res = g.run_bound_instance(bound, SEED, g.FinalJudgmentLog(ledger))
+    row = res["_prepared"]["SA"]
+    pre = g.MaskedNetwork(bound.factory, bound.domain)
+    post = g.MaskedNetwork(bound.factory, bound.domain)
+    post.apply_mask(row)
+    store = {"checkpoint": pre.checkpoint()}
+    try:
+        g.save_winner(ledger, bound.factory, bound.domain, row, store=store, crash_at=crash_at)
+    except sma.InjectedCrash:
+        pass
+    restored, write = sma.restore_mask(ledger.events(), store)
+    return restored, write, pre.state(), post.state(), row
+
+
+@pytest.mark.parametrize("crash_at", range(7))
+def test_c18_every_boundary_restores_the_registered_reference(ledger, crash_at):
+    """A12's C18 on the real masked population: pre-mask for boundaries 0-4, post-mask for 5-6."""
+    from snn_data_lake.instruments import sleep_mask_apply as sma
+
+    restored, write, pre, post, row = _saved(ledger, crash_at)
+    assert restored["state"] == (pre if crash_at <= 4 else post)
+    committed = sma.mask_committed(ledger.events() + write, row["sleep_id"], row["mask_digest"])
+    assert committed == (crash_at >= 5)
+
+
+def test_save_winner_refuses_a_mask_b_never_judged(ledger):
+    factory, birth, _ = g.planted_population(SEED, dup=1)
+    dom = g.solved_domain(factory, birth, "c1d")
+    row = g.prepared_row(dom, (1,) * len(dom), "g6b:unjudged", 0)
+    store = {"checkpoint": g.MaskedNetwork(factory, dom).checkpoint()}
+    with pytest.raises(g.MaskRefused, match="never judged"):
+        g.save_winner(ledger, factory, dom, row, store=store)
+    assert not ledger.events()
+
+
+def test_the_masked_network_state_has_restore_masks_shape():
+    from snn_data_lake.instruments import sleep_mask_apply as sma
+
+    factory, birth, _ = g.planted_population(SEED, dup=1)
+    dom = g.solved_domain(factory, birth, "c1d")
+    net = g.MaskedNetwork(factory, dom)
+    assert sma._state_malformed(net.state()) is None
+    assert net.checkpoint()["applied_mask_digest"] == sma.SENTINEL

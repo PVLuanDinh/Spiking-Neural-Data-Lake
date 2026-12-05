@@ -38,6 +38,13 @@ only; one refit is part of ONE evaluation, A13), `route(factory, turns) -> answe
 never mutates the caller's factory: every mask is applied to a deep copy (`apply_mask`), and the
 complete-state digest of the population is checked unchanged after the search (reversibility).
 
+THE SEAM TO (d). Each arm's frozen winner becomes a `sleep_mask_prepared` row (`prepared_row`, through
+`sleep_mask_apply.prepare`; effective synapse bits, so the row alone fixes the masked network) BEFORE it
+is judged, and the durable judgment rows carry that row's (sleep_id, tick, mask_digest): the identity A5
+says (d) saves. `save_winner` refuses a row (b) never judged, then runs A12's `apply_transaction` with
+`MaskedNetwork` (this module's `apply_mask` behind the active-network interface) as the network; C18's
+seven boundaries restore to the registered pre/post-mask reference through `restore_mask`.
+
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.g6_mask_binding   (self-check)
 
 Builds no Brain. The self-check and tests use a planted population on C1-d's real splits; the deciding
@@ -46,10 +53,10 @@ read on G3's populations waits on T103 (2.10) and is not run here.
 
 import contextlib
 import copy
-import hashlib
-import json
 
 from snn_data_lake.instruments import joint_mask_search as jms
+from snn_data_lake.instruments import sleep_mask_apply as sma
+from snn_data_lake.instruments.sleep_plasticity_ab import canonical_digest
 from snn_data_lake.readout import taught_problems as tp
 
 # distinct-from: readout/posed_problem.py::resource_receipt -- it COUNTS an actor's actual populations for
@@ -81,9 +88,9 @@ def _need(ok, reason):
 
 
 def state_digest(factory):
-    """sha256 of the canonical JSON of the complete population carrier: the reversibility check."""
-    text = json.dumps(factory, sort_keys=True, separators=(",", ":"), default=list)
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    """sha256 of the canonical JSON of the complete population carrier: the reversibility check. The
+    repo's ONE canonical digest (R3's, which sleep_mask_apply's commit row also uses), never a copy."""
+    return canonical_digest(factory)
 
 
 # ================================================================================================
@@ -345,11 +352,19 @@ class FinalJudgmentLog:
             if r.get("kind") == FINAL_KIND and r.get("seed") == seed and r.get("arm") == arm
         ]
 
-    def consume(self, seed, arm, mask, judge):
+    def consume(self, seed, arm, prepared, mask, judge):
+        """`prepared` is the arm winner's `sleep_mask_prepared` row (`prepared_row`): the judgment is
+        recorded under its (sleep_id, tick, mask_digest), the identity (d) saves (A5)."""
         if self.consumed(seed, arm):
             raise jms.SelectionLeak(f"final judgment for seed {seed} arm {arm} already consumed")
-        digest = hashlib.sha256(bytes(mask)).hexdigest()
-        base = {"kind": FINAL_KIND, "seed": seed, "arm": arm, "mask_sha": digest}
+        base = {
+            "kind": FINAL_KIND,
+            "seed": seed,
+            "arm": arm,
+            "sleep_id": prepared["sleep_id"],
+            "tick": prepared["tick"],
+            "mask_digest": prepared["mask_digest"],
+        }
         self.ledger.record_event({**base, "stage": "open"})
         future_ok, retention_ok = judge(mask)
         self.ledger.record_event(
@@ -366,8 +381,9 @@ class FinalJudgmentLog:
 class _DurableProblem:
     """Routes `judge` through the durable log; everything else is the bound problem's."""
 
-    def __init__(self, bound, log, seed, arm):
+    def __init__(self, bound, log, seed, arm, prepared):
         self._b, self._log, self._seed, self._arm = bound, log, seed, arm
+        self._prepared = prepared
         self.n = bound.n
 
     def cost(self, mask):
@@ -380,13 +396,14 @@ class _DurableProblem:
         return self._b.work_per_tick(mask)
 
     def judge(self, mask):
-        return self._log.consume(self._seed, self._arm, mask, self._b.judge)
+        return self._log.consume(self._seed, self._arm, self._prepared, mask, self._b.judge)
 
 
-def run_bound_instance(bound, seed, log):
+def run_bound_instance(bound, seed, log, *, tick=0):
     """`joint_mask_search.run_instance`'s protocol on a bound problem, with every arm's Meter bound before
-    its judgment and every judgment consumed durably once. Returns run_instance's dict plus 'reads' (the
-    per-set read counts) and the reversibility check."""
+    its judgment and every judgment consumed durably once under its winner's prepared row (sleep_id
+    `g6b:<seed>:<arm>` at `tick`). Returns run_instance's dict plus '_prepared' {arm: row} (what (d)
+    saves), '_pre_freeze_reads' and the reversibility check."""
     import random
 
     n = bound.n
@@ -405,11 +422,12 @@ def run_bound_instance(bound, seed, log):
         masks["SA"] = (jms.arm_sa(sm, n, random.Random(f"g6.sa:{seed}")), sm)
     masks["no_prune"] = (jms._full(n), jms.Meter(bound, budget=0))
     pre_freeze = {k: bound.reads[k] for k in ("future", "retention_final")}
-    out = {}
+    out, prepared = {}, {}
     for arm, (mask, meter) in masks.items():
         meter.freeze(mask)
         bound.meter = meter
-        durable = jms.Meter(_DurableProblem(bound, log, seed, arm))
+        prepared[arm] = prepared_row(bound.domain, mask, f"g6b:{seed}:{arm}", tick)
+        durable = jms.Meter(_DurableProblem(bound, log, seed, arm, prepared[arm]))
         durable.freeze(mask)
         fut, ret = durable.judge(mask)
         out[arm] = jms.ArmResult(
@@ -417,7 +435,131 @@ def run_bound_instance(bound, seed, log):
         )
     bound.check_reversible()
     out["_B"], out["_refused"], out["_pre_freeze_reads"] = B, refused, pre_freeze
+    out["_prepared"] = prepared
     return out
+
+
+# ================================================================================================
+# the seam to (d)'s save step (sleep_mask_apply, A12): a winner mask as a prepared row, and the masked
+# population as the active network `apply_transaction` applies it to
+# ================================================================================================
+def _ref(e):
+    """One domain synapse as A12's (kind, pre, post): feed pool->unit, readout unit->label, return
+    source->unit. Unit ids are spelled as `prepare` spells them (str)."""
+    kind, uid = e[0], str(e[1])
+    if kind == "feed":
+        return ("feed", f"pool{e[2]}", uid)
+    if kind == "readout":
+        return ("readout", uid, f"label{e[2]}")
+    if kind == "return":
+        return ("return", str(e[2]), uid)
+    raise MaskRefused(
+        f"{kind} elements have no A12 synapse spelling yet (legacy adapters are owed)"
+    )
+
+
+def _effective(domain, mask):
+    on, units_on = _active(domain, mask)
+    return {e: (e in on and e[1] in units_on) for e in domain}
+
+
+def prepared_row(domain, mask, sleep_id, tick):
+    """The `sleep_mask_prepared` row for `mask` (A12 step 1, through `sleep_mask_apply.prepare`): kept and
+    pruned domain units, and every domain synapse with its EFFECTIVE bit (a synapse of a pruned unit is
+    0), so the row alone determines the masked network."""
+    eff = _effective(domain, mask)
+    units = [e for e in domain if e[0] == "unit"]
+    return sma.prepare(
+        sleep_id,
+        tick,
+        kept=[e[1] for e in units if eff[e]],
+        pruned=[e[1] for e in units if not eff[e]],
+        synapses=[(*_ref(e), int(eff[e])) for e in domain if e[0] != "unit"],
+    )
+
+
+def mask_from_prepared(domain, row):
+    """The inverse of `prepared_row`, refused unless the row names exactly this domain (a row from another
+    population cannot be applied to this one)."""
+    kept = {str(u) for u in row["kept"]}
+    pruned = {str(u) for u in row["pruned"]}
+    bits = {(str(k), str(pre), str(post)): int(b) for k, pre, post, b in row["synapses"]}
+    units = {str(e[1]) for e in domain if e[0] == "unit"}
+    refs = {_ref(e) for e in domain if e[0] != "unit"}
+    _need(kept | pruned == units and not kept & pruned, "prepared row names other units")
+    _need(set(bits) == refs, "prepared row names other synapses")
+    return tuple(int(str(e[1]) in kept) if e[0] == "unit" else bits[_ref(e)] for e in domain)
+
+
+def verdict_rows(prepared):
+    """A12 step 2: one `sleep_verdict` per domain unit, each carrying the prepared row's mask_digest."""
+    return [
+        {
+            "kind": "sleep_verdict",
+            "sleep_id": prepared["sleep_id"],
+            "mask_digest": prepared["mask_digest"],
+            "unit_id": u,
+            "verdict": side,
+        }
+        for side in ("kept", "pruned")
+        for u in prepared[side]
+    ]
+
+
+class MaskedNetwork:
+    """The born population as `sleep_mask_apply.apply_transaction`'s active network: `apply_mask(row)`
+    applies a prepared row to the population it was built from (via `apply_mask`, the search's own
+    application), `state()` is C18's complete state (membership, synapse bits, carrier digest) in the
+    shape `restore_mask` reads, `checkpoint()` the learner checkpoint step 4 stores."""
+
+    def __init__(self, factory, domain):
+        self.base, self.domain = copy.deepcopy(factory), tuple(domain)
+        self.factory = copy.deepcopy(factory)
+        self.mask = jms._full(len(self.domain))
+        self.applied = sma.SENTINEL
+
+    def apply_mask(self, prepared):
+        self.mask = mask_from_prepared(self.domain, prepared)
+        self.factory = apply_mask(self.base, self.domain, self.mask)
+        self.applied = prepared["mask_digest"]
+
+    def state(self):
+        eff = _effective(self.domain, self.mask)
+        return {
+            "members": sorted(str(e[1]) for e in self.domain if e[0] == "unit" and eff[e]),
+            "synapses": sorted([*_ref(e), int(eff[e])] for e in self.domain if e[0] != "unit"),
+            "carrier_digest": state_digest(self.factory),
+        }
+
+    def checkpoint(self):
+        # cursor None: no R2 event is read here (pre-data); the R2 cursor producer is owed to O1
+        return {
+            "applied_mask_digest": self.applied,
+            "cursor": None,
+            "state": copy.deepcopy(self.state()),
+        }
+
+
+def save_winner(ledger, factory, domain, prepared, *, store, crash_at=None):
+    """(d)'s save of (b)'s frozen winner: exactly the prepared row (b) judged under, its verdicts, the
+    apply and the commit, through `apply_transaction` (A12, C18 boundaries via `crash_at`). Refuses a row
+    the judgment log never recorded, so (d) can only save a winner (b) froze and judged (A5)."""
+    judged = [
+        r
+        for r in ledger.events()
+        if r.get("kind") == FINAL_KIND
+        and r.get("stage") == "result"
+        and r.get("mask_digest") == prepared["mask_digest"]
+    ]
+    _need(
+        judged,
+        f"mask {prepared['mask_digest']} was never judged by (b); (d) saves only (b)'s winner",
+    )
+    net = MaskedNetwork(factory, domain)
+    commit = sma.apply_transaction(
+        ledger, net, prepared, verdict_rows(prepared), store=store, crash_at=crash_at
+    )
+    return commit, net
 
 
 # ================================================================================================
@@ -702,10 +844,19 @@ def main():
         log = FinalJudgmentLog(Ledger(Path(d) / "brain_lake.bin", BudgetValues(first=52, beta=1.5)))
         res = run_bound_instance(bound, seed, log)
         try:
-            log.consume(seed, "SA", res["SA"].mask, bound.judge)
+            log.consume(seed, "SA", res["_prepared"]["SA"], res["SA"].mask, bound.judge)
             raise AssertionError("a second final judgment must be refused")
         except jms.SelectionLeak:
             pass
+        # (d)'s seam: the judged SA winner saved through A12's transaction and restored
+        row = res["_prepared"]["SA"]
+        store = {"checkpoint": MaskedNetwork(bound.factory, bound.domain).checkpoint()}
+        _, net = save_winner(log.ledger, bound.factory, bound.domain, row, store=store)
+        restored, write = sma.restore_mask(log.ledger.events(), store)
+        assert restored["state"] == net.state() and not write, (
+            "committed winner restores as applied"
+        )
+        assert sma.mask_committed(log.ledger.events(), row["sleep_id"], row["mask_digest"])
     assert res["SA"].evaluations == res["random"].evaluations == res["_B"]
     assert res["SA"].future_ok and res["SA"].retention_ok
     assert res["greedy"].cost <= res["no_prune"].cost
@@ -722,7 +873,7 @@ def main():
         f"B={res['_B']}; C no_prune {res['no_prune'].cost} incumbent {res['incumbent'].cost} greedy "
         f"{res['greedy'].cost} random {res['random'].cost} SA {res['SA'].cost} (planted minimum "
         f"{spec['minimum']}); work/tick no_prune {res['no_prune'].work_per_tick:.2f} greedy "
-        f"{res['greedy'].work_per_tick:.2f} SA {res['SA'].work_per_tick:.2f}; C9 bridge red; durable judgment refused twice; controls {sorted(fired)}"
+        f"{res['greedy'].work_per_tick:.2f} SA {res['SA'].work_per_tick:.2f}; C9 bridge red; durable judgment refused twice; SA winner saved + restored via A12; controls {sorted(fired)}"
     )
 
 
