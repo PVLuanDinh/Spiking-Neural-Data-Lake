@@ -80,8 +80,11 @@ def test_domain_is_the_actors_real_units_feeds_readouts_and_returns(registry):
     assert {e[1] for e in bound.domain} == {0, 1}, (
         "the other problem's units are never in the domain"
     )
-    # per unit: 1 unit + 2 nonzero feeds + 6 eligible readouts + 2 return attachments
-    assert bound.n == 2 * (1 + 2 + 6 + 2) + 6
+    # per unit: 1 unit + 2 nonzero feeds + 2 return attachments. No brain is passed, so nothing
+    # reads the label weights: all 18 readout elements LEAVE the domain, by name (fail closed).
+    assert bound.n == 2 * (1 + 2 + 2)
+    assert len(bound.excluded["readout"]) == 18
+    assert not any(e[0] == "readout" for e in bound.domain)
     assert bound.cost(jms._full(bound.n)) == bound.n
 
 
@@ -196,40 +199,60 @@ def test_legacy_tasks_freeze_taught_pairs_and_learned_lifelong_tasks_split_by_pa
     assert not la.read_legacy(brain, ("ll", 1, 2))
 
 
-def test_the_all_eligible_arm_is_refused_while_a_legacy_population_has_no_old_task(
+class _Toy:
+    def __init__(self):
+        self.W = [[0.0, 1.0], [1.0, 0.0]]
+
+
+def _toy_adapters(la, units_at):
+    """Zero-unit overlays everywhere, a 2-unit toy at each `units_at` path -> (adapters, toys)."""
+    ads, toys = {p: la.UnitOverlay(p, [("unit", 0, [])]) for p in la.BUILDERS}, {}
+    for path in units_at:
+        toys[path] = _Toy()
+        acc = la.Accessor(toys[path], "W")
+        ads[path] = la.UnitOverlay(path, [("neuron", 2, [(acc, 0), (acc, 1)])])
+    return ads, toys
+
+
+def test_the_staged_arm_refuses_a_population_that_is_neither_judged_nor_on_the_list(
     registry, monkeypatch
 ):
     from snn_data_lake.instruments import g6_legacy_adapters as la
 
     actors, births, _ = registry
-
-    class Toy:
-        W = [[0.0, 1.0], [1.0, 0.0]]
-
-    acc = la.Accessor(Toy(), "W")
-    toy = la.UnitOverlay("toy", [("neuron", 2, [(acc, 0), (acc, 1)])])
-    monkeypatch.setattr(la, "adapters_for", lambda brain: {"Brain.attractor": toy})
-    with pytest.raises(g.MaskRefused, match="no bound old task reads \\['Brain.attractor'\\]"):
-        pb.eligible_bound(_stub_brain(actors), "ii.xor", births)
+    brain = _stub_brain(actors)
+    brain.brain._ixn._replay = []  # no taught pairs: the learner is unjudged, and not on the list
+    ads, _ = _toy_adapters(la, ["Brain.brain._ixn"])
+    monkeypatch.setattr(la, "adapters_for", lambda b: ads)
+    with pytest.raises(g.MaskRefused, match="neither judged nor on the list"):
+        pb.eligible_judged_bound(brain, "ii.xor", births, today="2026-12-05")
+    assert set(pb.LEFT_OUT) < set(la.BUILDERS) and "Brain.brain._ixn" not in pb.LEFT_OUT
 
 
-def test_the_all_eligible_arm_masks_every_problems_born_units_and_judged_legacy_units(
+def test_the_staged_arm_expires_with_its_list(registry, monkeypatch):
+    from snn_data_lake.instruments import g6_legacy_adapters as la
+
+    actors, births, _ = registry
+    monkeypatch.setattr(la, "adapters_for", lambda b: _toy_adapters(la, [])[0])
+    with pytest.raises(g.MaskRefused, match="expired"):
+        pb.eligible_judged_bound(_stub_brain(actors), "ii.xor", births, today="2027-01-01")
+
+
+def test_the_staged_arm_masks_born_and_judged_units_and_watches_the_left_out_ones(
     registry, monkeypatch
 ):
     from snn_data_lake.instruments import g6_legacy_adapters as la
 
     actors, births, _ = registry
-
-    class Toy:
-        W = [[0.0, 1.0], [1.0, 0.0]]
-
-    acc = la.Accessor(Toy(), "W")
-    ads = {p: la.UnitOverlay(p, [("unit", 0, [])]) for p in la.BUILDERS}
-    ads["Brain.brain._ixn"] = la.UnitOverlay("toy", [("neuron", 2, [(acc, 0), (acc, 1)])])
-    monkeypatch.setattr(la, "adapters_for", lambda brain: ads)
-    bound = pb.eligible_bound(_stub_brain(actors), "ii.xor", births)
+    ads, toys = _toy_adapters(la, ["Brain.brain._ixn", "Brain.attractor"])
+    monkeypatch.setattr(la, "adapters_for", lambda b: ads)
+    bound = pb.eligible_judged_bound(_stub_brain(actors), "ii.xor", births, today="2026-12-05")
     assert {e[1] for e in bound.domain if e[0] == "unit"} == {0, 1, 2, 3}
-    assert sum(1 for e in bound.domain if e[0] == "legacy") == 2
+    assert {e[1] for e in bound.domain if e[0] == "legacy"} == {"Brain.brain._ixn"}
+    assert bound.excluded["left_out"]["Brain.attractor"] == 2, (
+        "left out by name, with its unit count"
+    )
+    assert set(bound.excluded["left_out"]) == set(la.BUILDERS) - {"Brain.brain._ixn"}
     full = list(jms._full(bound.n))
     first = bound.evaluate(full)
     off_old = full[:]
@@ -241,6 +264,53 @@ def test_the_all_eligible_arm_masks_every_problems_born_units_and_judged_legacy_
     assert [u.active for u in staged["ii.twin"].units] == [False, True]
     assert bound.evaluate(full) == first
     bound.check_reversible()
+    # the guard: a left-out population whose state moves during a masked read refuses the read
+    toys["Brain.attractor"].W[0][1] = 7.0
+    with pytest.raises(g.MaskRefused, match="left-out population changed"):
+        bound.evaluate(full)
+
+
+def test_planted_red_dropping_a_label_weight_a_taught_pair_uses_fails_retention(registry):
+    from snn_data_lake.readout.posed_problem import actor_context
+
+    actors, births, _ = registry
+    brain = _stub_brain(actors)
+    ixn = brain.brain._ixn
+    ixn._replay = [([float(i)], "A", f"k{i}") for i in range(4)]
+    ixn._g9_context = actor_context(actors["ii.xor"])
+    # the chat read answers "A" only through unit 0's label weight 0 being eligible
+    ixn.respond = lambda stim: "A" if ixn._g9_context["out_eligible"][0][0] else "B"
+    bound = pb.posed_bound(actors, "ii.xor", births, brain=brain)
+    weight = bound.domain.index(("readout", 0, 0))
+    assert not bound.excluded["readout"], "a read consumes this problem's label weights: they stay"
+    full = list(jms._full(bound.n))
+    kept = bound._retention(
+        bound.reader.refit(g.apply_mask(bound.factory, bound.domain, full), bound._teach),
+        final=False,
+    )
+    dropped = full[:]
+    dropped[weight] = False
+    red = bound._retention(
+        bound.reader.refit(g.apply_mask(bound.factory, bound.domain, dropped), bound._teach),
+        final=False,
+    )
+    taught = slice(
+        len(kept) - 2, None
+    )  # the two select-set taught pairs follow the old posed episodes
+    assert all(kept[taught]) and not any(red[taught])
+    assert kept[: len(kept) - 2] == red[: len(red) - 2], (
+        "the posed old-task reads never see that weight"
+    )
+
+
+def test_label_weights_leave_the_domain_when_the_chat_learner_reads_another_problem(registry):
+    from snn_data_lake.readout.posed_problem import actor_context
+
+    actors, births, _ = registry
+    brain = _stub_brain(actors)
+    brain.brain._ixn._g9_context = actor_context(actors["ii.twin"])
+    bound = pb.posed_bound(actors, "ii.xor", births, brain=brain)
+    assert len(bound.excluded["readout"]) == 18 and bound.n == 10
 
 
 def test_a_taught_pair_read_goes_through_the_masked_grown_context(registry):

@@ -82,17 +82,25 @@ def test_a_c5_cross_pruner_change_refuses_that_pruner():
     assert ey.disposition == "REFUSED" and any("C5" in r for r in ey.readings["refused"])
 
 
-def test_the_floor_patch_counts_its_calls():
+def test_the_floor_control_stores_a_counted_decoy_that_is_none_of_the_recalled_patterns():
+    stored = []
+
     class Attractor:
-        def sleep(self):
-            raise AssertionError("the floor patch must replace the real sleep")
+        def store(self, pattern, reps):
+            stored.append((pattern, reps))
 
     class B:
         attractor = Attractor()
+        _patterns = [frozenset(range(i * 6, i * 6 + 6)) for i in range(3)]
 
+    brain = B()
     run = spc.ArmRun(seed=12001, arm="dp_floor", ticks=0)
-    ((target, name, fn),) = spc._arm_patches(B(), "dp_floor", run, [])
-    assert target is B.attractor and name == "sleep"
-    fn()
-    fn(1, k=2)
+    ((target, name, fn),) = spc._arm_patches(brain, "dp_floor", run, [])
+    assert target is brain.attractor and name == "store"
+    fn(brain._patterns[0], 1)
+    fn(brain._patterns[1], reps=1)
     assert run.floor_calls == 2
+    decoy = stored[0][0]
+    assert all(p == decoy and r == 1 for p, r in stored), "every call writes the same seeded decoy"
+    assert len(decoy) == 6 and decoy not in brain._patterns
+    assert decoy == spc._dp_decoy(brain, 12001) != spc._dp_decoy(brain, 12002)

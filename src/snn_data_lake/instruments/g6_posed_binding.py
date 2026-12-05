@@ -16,8 +16,8 @@ journaled: a copy has no owner, so `apply` (the journaled path) is unreachable f
 
 Old tasks (A14): every OTHER posed problem of the same registry, `retention_select` = its validation
 episodes, `retention_final` = its future episodes. A registry with no other problem is REFUSED (no
-retention bound to read). `eligible_bound` adds A14's legacy tasks (the interaction learner's taught pairs,
-P-LL's tasks; index-parity split) and REFUSES while a legacy population has no bound old task.
+retention bound to read). `eligible_judged_bound` is the staged arm "eligible and judged": all-eligible
+minus the dated LEFT_OUT list, old tasks = the other posed problems and the chat learner's taught pairs.
 """
 
 from __future__ import annotations
@@ -252,17 +252,43 @@ def _route(brain):
     return route
 
 
+def _read_problem(brain):
+    """The posed problem whose units' `out` weights a bound old task READS, or None. They are read only
+    by the chat learner's taught pairs through its grown context, so: a brain, at least two taught pairs
+    (both A14 sets need one) and a grown context. Anything less reads no `out` weight."""
+    from snn_data_lake.instruments import g6_legacy_adapters as la
+
+    if brain is None:
+        return None
+    live = getattr(brain.brain._ixn, "_g9_context", None)
+    if live is None or len(la.legacy_tasks(brain)["ixn"]) < 2:
+        return None
+    return live["problem_id"]
+
+
+def _without_unread_readouts(domain, birth_records, read_pid):
+    """A (2026-12-05, fail closed): a readout element no bound read consumes LEAVES the domain, by name.
+    Returns (domain, the removed elements)."""
+    keep, gone = [], []
+    for e in domain:
+        unread = e[0] == "readout" and birth_records[e[1]]["problem_id"] != read_pid
+        (gone if unread else keep).append(e)
+    return tuple(keep), tuple(gone)
+
+
 def posed_bound(actors, problem_id, birth_records, *, brain=None):
     """The solved-problem arm (2.4 (i)) of one posed problem of a registry (`Brain._g9_actors` or a
     constructed one): real domain, real refit, real reads. With `brain`, the chat learner's taught pairs
-    are an old task too, read through the masked grown context (the readout elements' only consumer)."""
+    are an old task too, read through the masked grown context (the readout elements' only consumer).
+    Readout elements that no such read consumes are not in the domain (`bound.excluded["readout"]`)."""
     reader = PosedReader(actors, problem_id, birth_records)
     actor = actors[problem_id]
     domain = g.solved_domain(reader.base, birth_records, problem_id)  # other problems: never masked
+    domain, unread = _without_unread_readouts(domain, birth_records, _read_problem(brain))
     retention = old_task_sets(actors, problem_id)
     if brain is not None:
         retention = _with_taught_pairs(retention, brain)
-    return g.BoundMaskProblem(
+    bound = g.BoundMaskProblem(
         reader.base,
         domain,
         tp.PROBLEMS[problem_id],
@@ -273,35 +299,68 @@ def posed_bound(actors, problem_id, birth_records, *, brain=None):
         if brain is not None
         else lambda r, staged, item: r.route_old(staged, item),
     )
+    bound.excluded = {"readout": unread}
+    return bound
 
 
-def eligible_bound(brain, problem_id, birth_records):
-    """The all-eligible arm (2.4 (ii) / A3) on a real brain: born units of every posed problem plus every
-    legacy population through its whole-unit overlay. Old tasks = the other posed problems AND A14's
-    legacy tasks. REFUSED while any legacy population with units has no bound old task to judge it."""
+# B2 (2026-12-05, reviewers C and D; G6-AMENDMENTS-1205.md): the staged arm "eligible and judged" =
+# all-eligible MINUS this named list. No all-eligible claim is made from it. A path leaves the list only
+# when a learning-OFF read of it has shown a reachable red on dev seeds. Dated expiry: after it the arm
+# refuses until the list is re-read.
+LEFT_OUT = {
+    "Brain.attractor": "its part (a) read (_consolidation_acc) is at chance on all 8 dev seeds: blind",
+    "Brain.neuro._model": "its part (a) read (held-out refit accuracy) owes a reachable red first",
+    "AutonomousArm.learner (brain.brain.arm.learner)": "no old task reads it",
+    "Brain._reason": "no old task reads it",
+    "LiveBrain._pc (brain.brain._pc)": "no old task reads it",
+    "AutonomousArm.jepa (brain.brain.arm.jepa)": "no old task reads it",
+    "Brain._episode_consolidator": "no old task reads it",
+}
+LEFT_OUT_EXPIRES = "2026-12-31"
+
+
+def eligible_judged_bound(brain, problem_id, birth_records, *, today=None):
+    """The staged arm "eligible and judged" (all-eligible minus LEFT_OUT) on a real brain: born units of
+    every posed problem plus every legacy population a bound old task reads (today: the interaction
+    learner, by its taught pairs). REFUSED when a population with units is neither judged nor on the
+    list, and after the list's expiry. The left-out populations are watched: their state digest must
+    not move under any mask. `bound.excluded` names what is outside the domain, with unit counts.
+    The lifelong tasks read no masked population (`_ll` has no overlay) and are not in this arm."""
+    import datetime
+
     from snn_data_lake.instruments import g6_legacy_adapters as la
 
+    today = today or datetime.date.today().isoformat()
+    g._need(
+        today <= LEFT_OUT_EXPIRES,
+        f"the left-out list expired {LEFT_OUT_EXPIRES}: re-read it before this arm runs",
+    )
     actors = brain._g9_actors
     reader = PosedReader(actors, problem_id, birth_records)
     adapters = la.adapters_for(brain)
-    select, final, bound_tasks = la.legacy_task_sets(la.legacy_tasks(brain))
-    unjudged = sorted(
-        p for p, a in adapters.items() if a.elements() and la.JUDGED_BY.get(p) not in bound_tasks
-    )
+    taught = len(la.legacy_tasks(brain)["ixn"]) >= 2
+    judged = {p: a for p, a in adapters.items() if la.JUDGED_BY.get(p) == "ixn" and taught}
+    unjudged = sorted(p for p, a in adapters.items() if p not in judged and a.elements())
+    stray = sorted(set(unjudged) - set(LEFT_OUT))
     g._need(
-        not unjudged,
-        f"all-eligible arm refused: no bound old task reads {unjudged} (their units would drop unjudged)",
+        not stray, f"eligible-and-judged arm refused: {stray} is neither judged nor on the list"
     )
-    posed = old_task_sets(actors, problem_id)
-    retention = jms.RetentionSets(posed._select + tuple(select), posed._final + tuple(final))
-
-    return g.BoundMaskProblem(
+    watch = {p: a for p, a in adapters.items() if p not in judged}
+    domain = g.eligible_domain(reader.base, birth_records, judged, left_out=tuple(watch))
+    domain, unread = _without_unread_readouts(domain, birth_records, _read_problem(brain))
+    bound = g.BoundMaskProblem(
         reader.base,
-        g.eligible_domain(reader.base, birth_records, adapters),
+        domain,
         tp.PROBLEMS[problem_id],
         actors[problem_id].factory["seed"],
         reader,
-        retention,
+        _with_taught_pairs(old_task_sets(actors, problem_id), brain),
         retention_route=_route(brain),
-        adapters=adapters,
+        adapters=judged,
+        watch=watch,
     )
+    bound.excluded = {
+        "readout": unread,
+        "left_out": {p: len(a.elements()) for p, a in sorted(watch.items())},
+    }
+    return bound

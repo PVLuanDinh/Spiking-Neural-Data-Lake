@@ -36,6 +36,7 @@ import contextlib
 import hashlib
 import json
 import os
+import random
 import re
 import sys
 from dataclasses import asdict, dataclass, field
@@ -643,9 +644,7 @@ class ArmRun:
     sabotage_shortfall: int = (
         0  # a sabotage call that could not remove its scheduled count (disclosed)
     )
-    floor_calls: int = (
-        0  # dp_floor: calls that reached its neutered AttractorNet.sleep (C4 liveness)
-    )
+    floor_calls: int = 0  # dp_floor: calls that reached its decoy attractor.store (C4 liveness)
     digest: str = ""
 
     def finish(self):
@@ -693,6 +692,17 @@ def _work_patches(run):
 
 
 # ---- neuters, sabotage twins and the floor control (2.3; each surgical, each disclosed) ----
+def _dp_decoy(brain, seed):
+    """A seeded assembly of the stored patterns' size that is none of the brain's recalled patterns."""
+    from snn_data_lake.sleep import sleep_replay as sr
+
+    rng = random.Random(f"g6.dp_decoy:{seed}")
+    while True:
+        decoy = frozenset(rng.sample(range(sr.N), sr.K))
+        if all(decoy != frozenset(p) for p in brain._patterns):
+            return decoy
+
+
 def _scheduled(run, schedule, i):
     """The live arm's removal count for call i. A call the schedule never had (a truncated or missing
     schedule) is a MISMATCH counted in `sabotage_shortfall`, never a silent zero-removal twin."""
@@ -802,14 +812,19 @@ def _arm_patches(brain, arm, run, schedule):
     from snn_data_lake.growth.ng_snn import NGSNN
 
     if arm in ("live", "dp_floor"):
-        if (
-            arm == "dp_floor"
-        ):  # C4: no offline replay learning at all -- the instrument must read the floor
+        if arm == "dp_floor":
+            # C4, re-specified 2026-12-05 (reviewers C and D, pre-data; G6-AMENDMENTS-1205.md C): the
+            # sensitive control acts on the LIVE write, `attractor.store` at wake. Every store call
+            # writes a seeded DECOY assembly instead (same size K, none of the brain's three recalled
+            # patterns), so `_stored_any` stays true and recall reads a network that never learned
+            # them. Calls are counted: a control whose target is never called is not a control.
+            real, decoy = brain.attractor.store, _dp_decoy(brain, run.seed)
 
-            def floor(*a, **k):  # counted: a floor whose target is never called is not a control
+            def store(pattern, reps):
                 run.floor_calls += 1
+                return real(decoy, reps)
 
-            return [(brain.attractor, "sleep", floor)]
+            return [(brain.attractor, "store", store)]
         return []
     if arm == "dp_neuter":
         return [
@@ -1007,11 +1022,17 @@ def decide_pruner(pid, seeds, *, delta="registered", repeat_ok):
     if not r2.met:
         return Verdict(pid, "REFUSED", "R2: blind outcome (the sabotage twin did not lose)", r)
     if pid == "P-DP":
-        pinned = all(abs(s["floor"] - FLOOR_DP) < 1e-12 for s in seeds)
+        # C4 as re-specified 2026-12-05: live recall off chance (1/3) on EVERY seed, and live beats
+        # the decoy-store control at the plan's bar; else the P-DP read is blind.
         off = all(abs(s["live"] - FLOOR_DP) >= 1e-12 for s in seeds)
-        r["C4_floor_pinned"], r["C4_live_off_floor"] = pinned, off
-        if not (pinned and off):
-            return Verdict(pid, "REFUSED", "C4: harness-alive control failed", r)
+        c4 = superiority(
+            f"{pid} C4 live > decoy-store control", [s["live"] - s["floor"] for s in seeds]
+        )
+        r["C4_live_off_floor"], r["C4"] = off, c4
+        if not (off and c4.met):
+            return Verdict(
+                pid, "REFUSED", "C4: blind read (live at chance or not above the control)", r
+            )
     if pid == "P-LL":  # ruling 31: BOTH twins (highest-utility-first above, random here) must lose
         if not all("random" in s for s in seeds):
             return Verdict(pid, "REFUSED", "R2: the P-LL random twin is missing on some seed", r)
@@ -1134,8 +1155,8 @@ def campaign_a(seeds, dev_seeds, *, runner=run_arm, ticks=TICKS, controls=contro
                 row["refused"].append(f"C5: neutering {pid} changed {other} on seed {seed}")
             if pid == "P-DP" and by_arm["dp_floor"].floor_calls == 0:
                 row["refused"].append(
-                    f"C4: dp_floor's neutered AttractorNet.sleep was never called on seed {seed}; "
-                    "a reviewed sensitive control on the actual workload is owed (A2, 2026-10-15)"
+                    f"C4: dp_floor's decoy attractor.store was never called on seed {seed}: "
+                    "the control did not act"
                 )
             rows.append(row)
         verdicts[pid] = decide_pruner(pid, rows, repeat_ok=repeat_ok)
@@ -1148,7 +1169,8 @@ def dev_calibration(live, *, floor=None, repeats=None):
     each pruner's window completeness, P-EY's pooled held-out totals against the FROZEN T_ref (DELTA's
     1/1111: the largest dev total must equal it, else the margin no longer matches the workload and a
     further pre-data amendment is owed), R0 digest equality on `repeats` ({seed: second live ArmRun}) and
-    dp_floor liveness ({seed: ArmRun}: calls reaching the neutered AttractorNet.sleep)."""
+    dp_floor liveness ({seed: ArmRun}: calls reaching the decoy attractor.store) and the live arm's
+    pooled P-DP recall per seed (a seed at exactly 1/3 is a blind read)."""
     t_ref = round(1.0 / DELTA["P-EY"])
     out = {"seeds": sorted(live), "windows": {}, "p_ey_totals": {}, "removals": {}}
     for seed, run in sorted(live.items()):
@@ -1163,6 +1185,10 @@ def dev_calibration(live, *, floor=None, repeats=None):
     out["complete"] = all(why is None for w in out["windows"].values() for why in w.values())
     out["r0"] = {s_: live[s_].digest == r.digest for s_, r in (repeats or {}).items()}
     out["floor_calls"] = {s_: r.floor_calls for s_, r in (floor or {}).items()}
+    out["p_dp_live"] = {s_: list(outcome(r, "P-DP")[:2]) for s_, r in sorted(live.items())}
+    out["p_dp_blind_seeds"] = [
+        s_ for s_, (c, t) in out["p_dp_live"].items() if c is not None and 3 * c == t
+    ]
     return out
 
 
@@ -1257,8 +1283,19 @@ def main():
     assert idle.disposition == "RETIRE-OR-EXEMPT", idle
     worse = _decide("P-LL", _constructed("P-LL", 0.7, 0.9, 0.5, w_live=5, w_neuter=10))
     assert worse.disposition == "RETIRE-OR-EXEMPT" and not worse.readings["R4"].met, worse
-    dead = _decide("P-DP", _constructed("P-DP", 0.5, 0.4, 0.3, floor=0.4))
+    # C4 (re-specified 2026-12-05): an IDENTITY patch (control == live on every seed) must not
+    # separate; a seed whose live recall sits at chance is a blind read; a real decoy control passes C4.
+    identity = _constructed("P-DP", 0.5, 0.4, 0.3, floor=0.0)
+    for s in identity:
+        s["floor"] = s["live"]
+    dead = _decide("P-DP", identity)
     assert dead.disposition == "REFUSED" and "C4" in dead.words, dead
+    chance = _constructed("P-DP", 0.5, 0.4, 0.3, floor=FLOOR_DP)
+    chance[3]["live"] = FLOOR_DP
+    at_chance = _decide("P-DP", chance)
+    assert at_chance.disposition == "REFUSED" and "C4" in at_chance.words, at_chance
+    alive = _decide("P-DP", _constructed("P-DP", 0.5, 0.4, 0.3, floor=FLOOR_DP))
+    assert "C4" not in alive.words and alive.readings["C4"].met, alive
     nomargin = _decide("P-EY", _constructed("P-EY", 0.9, 0.8, 0.5), delta=None)
     assert nomargin.disposition == "REFUSED" and "T_ref" in nomargin.words, nomargin
     # A9: a degenerate superiority contrast is NOT MET; a degenerate R4 reads by its common value

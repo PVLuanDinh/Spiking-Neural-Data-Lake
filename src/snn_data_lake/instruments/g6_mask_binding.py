@@ -144,9 +144,11 @@ def solved_domain(factory, birth_rows, problem_id, *, resolve_problem=None):
     return _elements_for(factory, mine)
 
 
-def eligible_domain(factory, birth_rows, legacy_adapters, *, resolve_problem=None):
+def eligible_domain(factory, birth_rows, legacy_adapters, *, resolve_problem=None, left_out=()):
     """2.4 (ii) / A3 all-eligible scope: born units of every problem, plus each legacy population through
-    its adapter. REFUSED while any REQUIRED_UNMAPPED census population lacks an adapter (A6: owed)."""
+    its adapter. REFUSED while any REQUIRED_UNMAPPED census population lacks an adapter (A6: owed).
+    `left_out` names census paths a dated amendment keeps out of the domain (the staged "eligible and
+    judged" arm, G6-AMENDMENTS-1205 B2): they need no adapter here and are never masked."""
     from snn_data_lake.instruments.eligible_circuit_census import RECORDS
     from snn_data_lake.instruments.g6_legacy_adapters import ALIASES
 
@@ -155,7 +157,11 @@ def eligible_domain(factory, birth_rows, legacy_adapters, *, resolve_problem=Non
     missing = [
         p
         for p in required
-        if p != born_carrier and p not in legacy_adapters and ALIASES.get(p) not in legacy_adapters
+        if p != born_carrier
+        and p not in legacy_adapters
+        and ALIASES.get(p) not in legacy_adapters
+        and p not in left_out
+        and ALIASES.get(p) not in left_out
     ]
     _need(not missing, f"eligible-brain arm refused: no reversible adapter for {missing}")
     pids = sorted(
@@ -287,7 +293,17 @@ class BoundMaskProblem:
     Reads of judging sets before freeze are counted and refused (C26)."""
 
     def __init__(
-        self, factory, domain, problem, seed, reader, retention, *, retention_route, adapters=None
+        self,
+        factory,
+        domain,
+        problem,
+        seed,
+        reader,
+        retention,
+        *,
+        retention_route,
+        adapters=None,
+        watch=None,
     ):
         _need(
             problem.kind != "combo" or problem.id in ("c1d", "ac1d"),
@@ -304,6 +320,10 @@ class BoundMaskProblem:
         )
         self._digest = state_digest(factory)
         self._legacy_digest = {p: a.digest() for p, a in self.adapters.items()}
+        # populations LEFT OUT of the domain (never masked): their state must not move under any mask
+        self.watch = watch or {}
+        self._watch_digest = {p: a.digest() for p, a in self.watch.items()}
+        self.excluded = {}  # what is outside the domain, by name: reported with every result
         self._teach = list(problem.teach_epochs(seed, 1))
         self.reads = {"validation": 0, "future": 0, "retention_select": 0, "retention_final": 0}
         self.meter = None  # the arm's Meter, bound by `run_bound_instance` before judge
@@ -317,6 +337,11 @@ class BoundMaskProblem:
         _need(state_digest(self.factory) == self._digest, "the search mutated the population")
         now = {p: a.digest() for p, a in self.adapters.items()}
         _need(now == self._legacy_digest, "the search mutated a legacy population")
+
+    def _check_watch(self):
+        now = {p: a.digest() for p, a in self.watch.items()}
+        moved = sorted(p for p in now if now[p] != self._watch_digest[p])
+        _need(not moved, f"a left-out population changed during a masked read: {moved}")
 
     def cost(self, mask):
         return cost(self.domain, mask, self.adapters)
@@ -360,6 +385,7 @@ class BoundMaskProblem:
             self.reads["validation"] += 1
             ok = tp.solved(self.problem, self.seed, "validation", reads)
             kept = all(self._retention(fac, final=False))
+        self._check_watch()
         return ok and kept, float(sum(a == lab for a, lab in reads))
 
     def judge(self, mask):
@@ -370,7 +396,9 @@ class BoundMaskProblem:
             fac = self.reader.refit(apply_mask(self.factory, self.domain, mask), self._teach)
             self.reads["future"] += 1
             future_ok = tp.solved(self.problem, self.seed, "future", self._read(fac, "future"))
-            return future_ok, all(self._retention(fac, final=True))
+            kept = all(self._retention(fac, final=True))
+        self._check_watch()
+        return future_ok, kept
 
     def work_per_tick(self, mask):
         # A11: only the born units' kernel (`_psp`) is metered. A dropped legacy unit's saving is NOT
