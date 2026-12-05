@@ -180,7 +180,7 @@ Sample size (P1) for the amendment: eight seeds, the block's cap; SD = the fresh
 repeat-to-repeat spread, measured on the new block before any carried row; effect = C, target two standard
 errors, smallest effect 4 presentations; one look, no spending; futility as in r2.
 
-## Amendment 2 (r2, 2026-12-05: design confirmed by both reviewers with seven text changes; r2 folds three more before any seed: censoring on both sides, a weaker word for NO COST SHOWN, the seed numbers written here): a later problem with different answers
+## Amendment 2 (r3, 2026-12-05: design confirmed by both reviewers with seven text changes; r2 folded three more and r3 the reviewers' three on r2, all before any seed: censoring on both sides and on both forms of the problem, NO COST SHOWN claims no more than 'not supported', the seed numbers written here, one report line on earlier problems lost): a later problem with different answers
 
 Asked by both reviewers (17:25Z, correction 4 of the amendment 1 result): every problem so far used GOAL and
 GREET, so "what carries is a bias about which answers are in play" is a reading. This read asks whether the
@@ -219,29 +219,35 @@ Censoring cuts both ways. An unsolved sitting on the switched problem counts at 
 - A capped FRESH sitting on the switched problem makes K an UPPER BOUND. The two labels that need a lower
   limit on K, COSTS and A COST UNDER ONE PASS, are then not allowed for that cell: the label is NO COST SHOWN
   if the upper end of the interval is below 4, otherwise NOT RESOLVED.
-- Capped sittings on both sides in one cell: NOT RESOLVED.
-The counts of capped carried and capped fresh sittings and the solved share are reported per cell beside the
-label.
+- The mirror lines for the SAME-answers problem: a capped CARRIED sitting there makes K an UPPER BOUND (as a
+  capped fresh sitting on the switched problem does); a capped FRESH sitting there makes K a LOWER BOUND (as
+  a capped carried sitting on the switched problem does). The same labels are blocked.
+- A cell with K bounded on neither side (capped sittings of both kinds): NOT RESOLVED.
+The four counts of capped sittings (carried and fresh, on each form of the problem) and the solved share are
+reported per cell beside the label.
 
 The readings, named before the read:
 - NO COST SHOWN: the "which answers are in play" reading is NOT SUPPORTED: any cost of changing the answers
-  is under one pass. It is WITHDRAWN only when the interval also excludes the presentations the first read
-  attributed to carrying. Amendment 1 put that part at 4.0 plus or minus 2.1, so (the author's reading of
-  the reviewers' line, for both to confirm) "excludes" means K's upper end is below 1.9, the low end of that
-  estimate; an upper end between 1.9 and 4 is NOT SUPPORTED and no more.
+  is under one pass. This design claims no more than that; it has no "withdrawn" tier, and a sharper answer
+  would be a new, separately sized read. (Decided by both reviewers on r2. Losing position, reviewer B: keep
+  a "withdrawn" tier at an upper end below 1.9 with its power stated. Dropped because the 1.9 would import a
+  number from another block's estimate as a decision line written after that estimate was seen, and at 24
+  seeds, two SE about 2.4, it would fire only about one time in three even at a true zero.)
 - K above zero with the carried cost on the switched problem at or below FRESH `frozenfill`'s on it: the help
   is specific to the two answers and is lost when they change, with no harm.
 - K above zero with the carried cost above FRESH `frozenfill`'s: the frozen bias HARMS. "Harms" is quoted
   from that second comparison (carried minus fresh `frozenfill` on the switched problem, its paired interval
   wholly above zero), never from K alone.
 What an outcome changes: COSTS supports the "which answers are in play" reading and means frozen filler lines
-are not a general fix once answers vary; NO COST SHOWN leaves that reading unsupported (withdrawn only under
-the stricter line above).
+are not a general fix once answers vary; NO COST SHOWN leaves that reading unsupported, no more.
 
 **Reported with it:** the switched problem's cost and solved share, carried and fresh, per cell; its cost
 against FRESH `frozenfill` on the same switched problem (the fair fresh side, as amendment 1 showed); items of
 problems 0 to 9 lost at the end in each stream (expected zero under `protect.full`; reported, not judged, for
-`fillfreeze`); for the switched problem's unsolved sittings and wrong answers, WHICH label answered (GREET or
+`fillfreeze`); one line per stream for cell `a`: items of problems 0 to 9 lost at the end after the last
+problem, same-answers stream beside switched stream (the unprotected learner forgetting when new answers
+arrive; end reads are compared within a stream only, since the last problem's teaching changes them); for the
+switched problem's unsolved sittings and wrong answers, WHICH label answered (GREET or
 GOAL = the old bias answering; another label = something else).
 
 **Pre-written expectations (held weakly).** If the carried filler values encode "GREET and GOAL are the

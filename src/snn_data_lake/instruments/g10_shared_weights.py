@@ -379,6 +379,7 @@ def carried_rows(seed, world, stream, cell, n=None, switch_last=False):
                 right_then=sum(then[-1]),
                 answers=_answers(learner, pid),
                 form=forms[i],
+                stream_form=forms[-1],
                 wrong_by_label=dict(epoch["wrong"]),
             )  # fmt: skip
         )
@@ -511,12 +512,13 @@ def contrast(fresh, carried, m, stream="A"):
     return {"C": value, "two_se": se2, "m": margin, "verdict": verdict, "seeds": len(diffs)}
 
 
-def k_label(mean, two_se, carried_capped=0, fresh_capped=0):
-    """Amendment 2's label for K, from the interval mean +/- two paired SE against 0 and 4. A capped
-    carried sitting on the switched problem makes K a lower bound (no label that needs an upper limit);
-    a capped fresh one makes it an upper bound (no label that needs a lower limit)."""
-    costs = mean - two_se > 0 and not fresh_capped
-    under = mean + two_se < SMALLEST and not carried_capped
+def k_label(mean, two_se, lower_bound=0, upper_bound=0):
+    """Amendment 2's label for K, from the interval mean +/- two paired SE against 0 and 4. Capped
+    sittings that make K a lower bound (carried on the switched problem, fresh on the same-answers one)
+    allow no label that needs an upper limit; those that make it an upper bound (fresh on the switched
+    problem, carried on the same-answers one) allow no label that needs a lower limit."""
+    costs = mean - two_se > 0 and not upper_bound
+    under = mean + two_se < SMALLEST and not lower_bound
     if costs and under:
         return "A COST UNDER ONE PASS"
     if costs:
@@ -554,6 +556,18 @@ def k_reading(fresh, carried, stream="A"):
         vmean, vse = statistics.fmean(versus), _two_se(versus)
         capped = sum(not cs[s]["solved"] for s in seeds)
         fresh_capped = sum(not fs[s]["solved"] for s in seeds)
+        same_capped = sum(not cm[s]["solved"] for s in seeds)
+        same_fresh = sum(not fm[s]["solved"] for s in seeds)
+        lower, upper = capped + same_fresh, fresh_capped + same_capped
+        earlier = {
+            form: sum(
+                r["lost_end"]
+                for r in carried
+                if r["arm"] == "carried" and r["cell"] == cell and r["stream"] == stream
+                and r["index"] < last and r["stream_form"] == form
+            ) / len(seeds)
+            for form in ("same", "switched")
+        }  # fmt: skip
         wrong = {}
         for s in seeds:
             for name, count in cs[s].get("wrong_by_label", {}).items():
@@ -561,12 +575,15 @@ def k_reading(fresh, carried, stream="A"):
         out[cell] = {
             "K": mean,
             "two_se": se2,
-            "label": k_label(mean, se2, capped, fresh_capped),
+            "label": k_label(mean, se2, lower, upper),
             "seeds": len(seeds),
             "capped": capped,
-            "lower_bound": capped > 0,
             "fresh_capped": fresh_capped,
-            "upper_bound": fresh_capped > 0,
+            "same_capped": same_capped,
+            "same_fresh_capped": same_fresh,
+            "lower_bound": lower > 0,
+            "upper_bound": upper > 0,
+            "earlier_lost_end": earlier,
             "solved_share_switched": 1 - capped / len(seeds),
             "cost_switched": statistics.fmean(cs[s]["cost"] for s in seeds),
             "cost_same": statistics.fmean(cm[s]["cost"] for s in seeds),

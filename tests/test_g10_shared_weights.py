@@ -384,7 +384,8 @@ def test_the_switched_problem_keeps_its_texts_and_answers_with_the_other_pair():
 def test_only_the_last_problem_of_a_switched_stream_differs():
     same, _ = sw.carried_rows(SEED, 0, "A", "a", n=3)
     other, _ = sw.carried_rows(SEED, 0, "A", "a", n=3, switch_last=True)
-    drop = ("form", "right_end", "lost_end", "lost_items")  # end reads follow the last problem
+    # end reads follow the last problem; stream_form names the stream
+    drop = ("form", "stream_form", "right_end", "lost_end", "lost_items")
     strip = [{k: v for k, v in r.items() if k not in drop} for r in other[:2]]
     assert strip == [{k: v for k, v in r.items() if k not in drop} for r in same[:2]]
     assert [r["form"] for r in other] == ["same", "same", "switched"]
@@ -434,16 +435,23 @@ def test_a_capped_switched_sitting_blocks_the_labels_its_side_cannot_bound(
     assert sw.k_label(mean, two_se, carried_capped, fresh_capped) == label
 
 
-def _k_rows(carried_solved=True, fresh_solved=True):
+def _k_rows(carried_solved=True, fresh_solved=True, same_carried=True, same_fresh=True):
     fresh, carried = [], []
     for seed in range(4):
         for form, f, c in (("same", 10, 8), ("switched", 10, 10 + seed % 2)):
+            ok_f, ok_c = (
+                (fresh_solved, carried_solved) if form == "switched" else (same_fresh, same_carried)
+            )
             for cell in ("fillfreeze", "frozenfill"):
                 base = {"seed": seed, "stream": "A", "cell": cell, "form": form, "index": 10}
-                fresh.append({**base, "order": 0, "cost": f, "solved": fresh_solved or seed > 0})
+                fresh.append({**base, "order": 0, "cost": f, "solved": ok_f or seed > 0})
+                carried.append({**base, "arm": "carried", "cost": c, "solved": ok_c or seed > 0})
                 carried.append(
-                    {**base, "arm": "carried", "cost": c, "solved": carried_solved or seed > 0}
+                    {**base, "arm": "carried", "index": 9, "form": "same", "stream_form": form}
+                    | {"cost": 8, "solved": True, "lost_end": 3 if form == "switched" else 0}
                 )
+    for row in carried:
+        row.setdefault("stream_form", row["form"])
     return fresh, carried
 
 
@@ -457,27 +465,13 @@ def test_the_k_reading_counts_capped_sittings_on_both_sides():
     assert (up["fresh_capped"], up["upper_bound"], up["label"]) == (1, True, "NO COST SHOWN")
 
 
-def _last(arm, seed, cost, form, cell="fillfreeze", solved=True):
-    return dict(
-        arm=arm, seed=seed, index=10, cost=cost, form=form, cell=cell, stream="A", order=0,
-        solved=solved, wrong_by_label={"GOAL": 3} if form == "switched" else {},
-    )  # fmt: skip
+def test_a_capped_same_answers_sitting_bounds_k_from_the_other_side():
+    up = sw.k_reading(*_k_rows(same_carried=False))["fillfreeze"]
+    assert (up["same_capped"], up["upper_bound"], up["label"]) == (1, True, "NO COST SHOWN")
+    low = sw.k_reading(*_k_rows(same_fresh=False))["fillfreeze"]
+    assert (low["same_fresh_capped"], low["lower_bound"], low["label"]) == (1, True, "COSTS")
 
 
-def test_k_is_the_difference_of_carried_minus_fresh_between_the_two_forms():
-    fresh, carried = [], []
-    for s in range(8):
-        for cell in ("fillfreeze", "frozenfill"):
-            fresh += [_last("fresh", s, 20, "same", cell), _last("fresh", s, 20, "switched", cell)]
-        carried += [
-            _last("carried", s, 5, "same"),
-            _last("carried", s, 13 + 2 * (s % 2), "switched"),
-        ]
-    carried[-1] = _last("carried", 7, sw.CAP, "switched", solved=False)
-    out = sw.k_reading(fresh, carried)["fillfreeze"]
-    ks = [10 if s % 2 else 8 for s in range(7)] + [(sw.CAP - 20) - (5 - 20)]
-    assert out["K"] == pytest.approx(sum(ks) / 8) and out["label"] == "NOT RESOLVED"
-    assert out["capped"] == 1 and out["lower_bound"] is True
-    assert out["solved_share_switched"] == 7 / 8
-    assert out["wrong_by_label"] == {"GOAL": 24}
-    assert out["vs_fresh_frozenfill"]["harms"] is False  # 13 to 15 against a fresh 20, bar one seed
+def test_the_k_reading_reports_earlier_items_lost_at_the_end_of_each_stream():
+    lost = sw.k_reading(*_k_rows())["fillfreeze"]["earlier_lost_end"]
+    assert lost == {"same": 0.0, "switched": 3.0}

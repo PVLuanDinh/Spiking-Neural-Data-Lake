@@ -808,3 +808,4 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
   merged in): its owed lines are in `docs/handoff/G10-ENGINE-GEN-BATTERY-OWED-1205.md` on that branch.
 - On composing over the landing stack: `sealed_exam.py` imports `instruments.taught_problems` (main's path); the
   stack under draft PR 40 has it at `readout.taught_problems`.
+- (2026-12-05 18:03Z, from draft PR 23 head ecd5588e, `BATTERY-OWED-PR23-SORTED.md` group 3; nothing built) Owed by G10 before any engine-path run: name the `accept_values` red; G10's sources must learn the "retire" op; the next re-merge of PR 23 into the engine binder (draft PR 44) meets eight new ledger row kinds, a changed `trace_train` signature (`masked=`, `negatives=`), `FAMILIES` now eight, and new spend-row fields.
