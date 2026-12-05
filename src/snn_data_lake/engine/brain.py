@@ -1177,24 +1177,31 @@ class Brain:
             ) = None
 
         # ---- specs/003: the time-cell population may GROW, and may remember how wide it grew.
-        # OFF BY DEFAULT, and the default is load-bearing twice over. (1) FR-016 wants an off-switch
-        # under which live behaviour is unchanged, and this is it -- with the flag unset the clock is
-        # constructed at 64 and never grows, exactly as before. (2) An UNCONDITIONAL restore makes
-        # brain construction stop being a pure function of its seed: it reads whatever the previous
-        # process left on disk, which measured as non-deterministic construction in ~42% of trials.
-        # A gate that must be asked for cannot do that to a test run.
-        # GROWTH IS ON BY DEFAULT (changed 2026-08-02). It was opt-in for one measured reason -- an
-        # unconditional RESTORE read whatever the previous process left on disk and made brain
-        # construction non-deterministic in ~42% of trials -- and that reason belongs to the restore,
-        # not to the growth. Verified before flipping: with growth enabled, two seed-0 brains produce
-        # BYTE-IDENTICAL 300-tick state traces (width, elapsed_time, arm_stopped, map_position), so
-        # same-seed determinism survives. Growth draws no random numbers and happens only at a reset
-        # boundary the brain reaches on its own. `NORD_TIME_CELLS_GROW=0` is the off-switch.
+        # GROWTH IS ON BY DEFAULT (changed 2026-08-02): growth draws no random numbers and happens only
+        # at a reset boundary the brain reaches on its own, and two seed-0 brains produce byte-identical
+        # 300-tick state traces with it on. `NORD_TIME_CELLS_GROW=0` is the off-switch.
         self._time_cells_grow = os.environ.get("NORD_TIME_CELLS_GROW") != "0"
-        # RESTORE STAYS OPT-IN, separately, because it is the half that broke determinism: it makes
-        # construction depend on disk rather than on the seed. Enable with NORD_TIME_CELLS_RESTORE=1.
-        self._time_cells_restore = os.environ.get("NORD_TIME_CELLS_RESTORE") == "1"
+        # RESTORE IS ON WHENEVER THE BRAIN PERSISTS (B8, 2026-12-05; specs/022-unified-brain-arc/
+        # evidence/b8-restart-persist-1205.md). It was opt-in (`NORD_TIME_CELLS_RESTORE=1`, set only by
+        # learn_daemon.bat) because an unconditional restore read whatever the previous process left on
+        # disk and made construction non-deterministic in ~42% of trials while tests shared a home.
+        # Opt-in meant every other persisting brain (`python learn_daemon.py`, the chat servers) built
+        # the clock at 64 and its first earned growth overwrote the wider saved ladder (P4b). A
+        # non-persistent brain still never reads the lake, so the gates' brains stay a function of
+        # their seed. `NORD_TIME_CELLS_RESTORE=0` is the explicit off-switch. If the final battery
+        # shows this breaks determinism, this line reverts and the write guard below stays.
+        self._time_cells_restore = (
+            self._persist and os.environ.get("NORD_TIME_CELLS_RESTORE") != "0"
+        )
         self._time_cells_restore_note = "disabled"
+        # THE WRITE GUARD (B8): this process may write the ladder only if it adopted the saved one or
+        # found none. Refused (a lineage mismatch, e.g. a chat server on another seed; or a record
+        # that is there but unreadable, which `restored()` reports as "nothing persisted" and the
+        # raw-presence check below turns back into a refusal), raised or switched off means it never
+        # saw what is saved, so it must not replace it: each skipped write is counted in
+        # `time_cells_writes_held` (specs/022-unified-brain-arc/evidence/b8-restart-persist-1205.md).
+        self._time_cells_may_write = False
+        self._time_cells_writes_held = 0
         if self._time_clock is not None and self._time_cells_restore:
             # Its OWN try. NOT the handler above -- that one nulls FIVE populations, so a bad state
             # blob on disk would silently cost the brain its affect appraisal, task sets, self-model
@@ -1202,20 +1209,49 @@ class Brain:
             # own self-check would then read the previous gate run's state.
             try:
                 self._time_clock, self._time_cells_restore_note = self._time_clock.restored()
+                self._time_cells_may_write = self._time_cells_restore_note == "" or (
+                    self._time_cells_restore_note == "nothing persisted"
+                    and self._saved_absent("time_cells.json")
+                )
             except Exception as _e:
                 self._time_cells_restore_note = f"restore raised: {_e}"
-        # T038 (FR-027): the arm's coverage ledger restores under the SAME switch AND only when this
-        # brain persists -- read and write share one gate (`_flush_coverage` is persist-gated), so a
-        # non-persistent brain built inside the daemon's process (the self-build sandbox is one) stays
-        # a function of its seed and not of what the daemon left on disk. Its OWN try, like the clock's.
+        # T038 (FR-027): the arm's coverage ledger restores under the SAME switch, with the SAME write
+        # guard (B8: until 2026-12-05 this comment said "read and write share one gate", but the flush
+        # was gated on persist alone, so a brain that never read the ledger replaced it every night).
+        # Its OWN try, like the clock's.
+        self._coverage_may_write = False
+        self._coverage_writes_held = 0
         if self._persist and self._time_cells_restore:
             try:
                 from snn_data_lake.engine.autonomous_loop import COVERAGE_STATE as _CS
                 from snn_data_lake.substrate import home as _home
 
-                self.brain.arm.restore_coverage(_home.load_state(_CS, default=None))
+                _n, _why = self.brain.arm.restore_coverage(_home.load_state(_CS, default=None))
+                self._coverage_may_write = _why.startswith("restored") or (
+                    _why == "nothing persisted" and self._saved_absent(_CS)
+                )
             except Exception as _e:
                 self.brain.arm.coverage_restore_note = f"restore raised: {_e}"
+        if self._persist and not (self._time_cells_may_write and self._coverage_may_write):
+            # B8: reported at boot, not discovered later -- a refused lineage (e.g. a chat server on
+            # another seed than the daemon) or the off-switch means this process keeps neither record
+            # it did not read.
+            import sys
+
+            print(
+                "[brain] B8 write guard: this process will not save "
+                + ", ".join(
+                    n
+                    for n, ok in (
+                        ("the time-cell ladder", self._time_cells_may_write),
+                        ("the coverage ledger", self._coverage_may_write),
+                    )
+                    if not ok
+                )
+                + f" (time cells: {self._time_cells_restore_note or 'adopted'}; coverage: "
+                + f"{getattr(self.brain.arm, 'coverage_restore_note', None)})",
+                file=sys.stderr,
+            )
 
         # C1 batch-2: three MORE brain-native pure-stdlib faculties -- N-agent recursive ToM (social),
         # neuromod-fusion affect integrator with self-organized emotions (affect), counterfactual do()
@@ -1336,6 +1372,24 @@ class Brain:
                 self._prototypes_restore_note = f"restore raised: {_e}"
             if isinstance(_rec, dict):
                 self._prototypes_carried = {k: v for k, v in _rec.items() if v and not _ok.get(k)}
+        _refused_at_boot = [
+            f"{name} ({note})"
+            for name, note in (
+                ("circadian clock", self._circadian_restore_note),
+                ("growing learners", self._prototypes_restore_note),
+                ("reservoir pool", self._reservoir_restore_note),
+            )
+            if isinstance(note, str) and note.startswith("refused")
+        ]
+        if self._persist and _refused_at_boot:
+            # B8 (reviewers A+B): said at boot, not found later. Each refused record is kept under
+            # its refused-prefix name before this process's first write replaces it (R2-M1).
+            import sys
+
+            print(
+                "[brain] refused at boot, kept before any write: " + "; ".join(_refused_at_boot),
+                file=sys.stderr,
+            )
         self._attach_percept_transitions()
 
         # C1 batch-3: whole-brain integration + learned perception faculties (numpy allowed now,
@@ -2925,7 +2979,7 @@ class Brain:
                     float(self._real_novelty) > 0.5
                 ):  # a salient new stimulus starts a fresh timed interval
                     self._time_clock.reset()
-                    # AUTONOMOUS LIF GROWTH (specs/003, opt-in via NORD_TIME_CELLS_GROW=1). Here and
+                    # AUTONOMOUS LIF GROWTH (specs/003, on unless NORD_TIME_CELLS_GROW=0). Here and
                     # nowhere else: reset() has just established the only state in which a cell may
                     # be inserted (fired set empty, ramp at zero), and the brain reaches it on its
                     # own whenever something salient happens, so no growth schedule is invented.
@@ -2935,7 +2989,10 @@ class Brain:
                     if self._time_cells_grow:
                         try:
                             if self._time_clock.grow_if_earned() is not None and self._persist:
-                                self._time_clock.save()
+                                if self._time_cells_may_write:
+                                    self._time_clock.save()
+                                else:  # B8 write guard: never replace a ladder this brain never read
+                                    self._time_cells_writes_held += 1
                         except Exception:
                             pass  # counted as `time_cells_failed`; never takes the tick down
                 self._elapsed_time, self._timing_sd = self._time_clock.tick()
@@ -4377,6 +4434,11 @@ class Brain:
             "time_cells_failed": (
                 int(self._time_clock.failed) if self._time_clock is not None else 0
             ),
+            # B8: writes of the ladder / coverage ledger skipped because this brain never read the
+            # saved record (restore refused, raised or switched off). Nonzero = growth not kept.
+            "time_cells_writes_held": int(self._time_cells_writes_held),
+            "time_cells_restore_note": self._time_cells_restore_note,
+            "coverage_writes_held": int(self._coverage_writes_held),
             "time_cells_restore_refused": (
                 int(self._time_clock.restore_refused) if self._time_clock is not None else 0
             ),
@@ -5724,12 +5786,25 @@ class Brain:
             self._reservoir_flush_failed += 1
             return False
 
+    @staticmethod
+    def _saved_absent(name):
+        """B8 write guard: True only if the lake holds NO record under `name`. `load_state` answers
+        None both for "never saved" and for a record it cannot parse; only the first may be written
+        over, so an unreadable record counts as a refusal."""
+        from snn_data_lake.substrate import home as _home
+
+        return _home.load_named_state(name) is None
+
     def _flush_coverage(self):
         """T038 (FR-027): write the arm's coverage ledger into the ONE lake. Same two callers as
         `_flush_growth` -- the sleep tick and close() -- for the same reason: a single persistence
         path. The sleep-tick call is what makes a KILLED daemon keep its ledger (the P4b restart
-        red in tests/test_coverage_persistence.py); close() catches what the cadence missed."""
+        red in tests/test_coverage_persistence.py); close() catches what the cadence missed.
+        B8 write guard: a brain that did not adopt the saved ledger (or find none) writes nothing."""
         if not self._persist:
+            return False
+        if not self._coverage_may_write:
+            self._coverage_writes_held += 1
             return False
         try:
             return bool(self.brain.arm.save_coverage())

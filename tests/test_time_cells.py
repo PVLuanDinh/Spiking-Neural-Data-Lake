@@ -477,10 +477,10 @@ def test_off_switch_leaves_the_population_alone(tmp_path, monkeypatch):
     assert st["time_cells_failed"] == 0
 
 
-def test_restore_stays_opt_in(tmp_path, monkeypatch):
-    """The half that broke determinism stays behind its OWN flag. With growth on but
-    NORD_TIME_CELLS_RESTORE unset, a state blob on disk must be ignored: construction is a function
-    of the seed, not of what the previous process left behind."""
+def test_restore_is_on_when_persisting_and_has_an_off_switch(tmp_path, monkeypatch):
+    """B8 (2026-12-05): a persisting brain restores the saved width by default (it was opt-in, and a
+    default restart then overwrote the wider ladder); NORD_TIME_CELLS_RESTORE=0 still turns it off,
+    and an off brain holds its writes instead of replacing what it did not read."""
     home = _isolated_home(tmp_path, monkeypatch)
     grown = _taught_clock()
     grown.grow("interior")
@@ -490,5 +490,9 @@ def test_restore_stays_opt_in(tmp_path, monkeypatch):
     st = _live_time_cells(
         tmp_path, monkeypatch, ticks=5, NORD_TIME_CELLS_GROW="0", NORD_TIME_CELLS_RESTORE=None
     )
-    assert st["time_cells_width"] == 64, "a persisted width was adopted without the restore flag"
+    assert st["time_cells_width"] == 65, "a persisting brain did not adopt the saved width"
+    st = _live_time_cells(
+        tmp_path, monkeypatch, ticks=5, NORD_TIME_CELLS_GROW="0", NORD_TIME_CELLS_RESTORE="0"
+    )
+    assert st["time_cells_width"] == 64, "the off-switch did not stop the restore"
     assert st["time_cells_restore_refused"] == 0, "restore ran at all -- it must not have"
