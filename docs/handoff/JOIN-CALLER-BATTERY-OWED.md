@@ -46,3 +46,12 @@ Owed when the join contrast moves to a PR 23 head at or after e8e4abd2 (T6c piec
   the leave's mirror (a2) and refuses while an open reader is bound (R2 held);
   RESERVOIR_READ_SITES plus a static AST red; dormancy text. Owed: full battery, dormancy gate
   run, real-reader integration.
+- 2026-12-05 C+D confirmed PR 31 at f5d4725e. Carried for the live caller:
+  (1) The caller joins only through join_in_transaction, never join_fed_unit directly; that goes
+  in the caller's red when it is wired (C).
+  (2) For the first-live-join ask (D): growth is problem-driven and a problem at its budget stays
+  open, so under the "wait" default a brain with any standing unsolved problem never joins and
+  the JoinWaits count only grows. Read the default as "joins stay off until readout widening (R2)
+  lands", not as a short delay. The T131 result bears on taking R2 off hold.
+  (3) Low, for brain.py's owner: make_brain's docstring lists posed_code_crossing but not
+  neuron_models.
