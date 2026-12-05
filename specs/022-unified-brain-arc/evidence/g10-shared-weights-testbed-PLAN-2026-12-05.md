@@ -434,7 +434,12 @@ per seed, in presentations per problem held. Read from the mean slope over the 2
   growth across the twelve problems; the small slope, stated now);
 - NOT RESOLVED: anything else.
 Printed beside it (reviewer B's simpler contrast): mean paired cost above fresh on problems 9 to 12 minus
-that on problems 1 to 4, paired by seed, with its two-SE interval. A capped sitting counts at the cap; the
+that on problems 1 to 4, paired by seed, with its two-SE interval. The label comes from the slope
+alone; the contrast is a check (reviewer A's pin, 20:02Z): if the two disagree the reading is NOT RESOLVED.
+"Disagree", fixed now: the slope says GROWS and the contrast's interval is not wholly above zero; or the
+slope says FLAT and the contrast's interval is not wholly below 4 presentations (one pass). The number 0.33
+for FLAT is written here before any seed (reviewer B's pin): it is one pass of four presentations spread
+over the twelve problems, the plan's smallest effect expressed as a slope. A capped sitting counts at the cap; the
 count of capped sittings on problems 1 to 12 is printed, and with any capped carried sitting the slope is a
 lower bound (FLAT is then not allowed).
 The consequence sentence, fixed now (both reviewers): if COST GROWS WITH WHAT IS HELD, the sentence for the
