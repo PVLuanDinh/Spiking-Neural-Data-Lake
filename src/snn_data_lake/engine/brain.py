@@ -85,6 +85,28 @@ from snn_data_lake.sleep.sleep_replay import AttractorNet
 from snn_data_lake.sleep.sleep_replay import K as ATTR_K
 from snn_data_lake.sleep.sleep_replay import N as ATTR_N
 
+#: the fault sites of the sleep path (Brain._sleep_tick, then Brain._enter_sleep as "enter_*");
+#: a fault is counted per site (_note_sleep_fault)
+SLEEP_FAULT_SITES = (
+    "grow",
+    "drives",
+    "episode_replay",
+    "attractor",
+    "value_replay",
+    "enter_reason",
+    "enter_lifelong",
+    "enter_critic",
+    "enter_klog_open",
+    "enter_schema",
+    "enter_rose",
+    "enter_lake_consolidate",
+    "enter_skills",
+    "enter_state_save",
+    "enter_lm",
+)
+#: bound on the remembered last-fault text
+SLEEP_FAULT_TEXT_MAX = 200
+
 #: the ONE named-state record for the brain's prototype learners (rank 2b, 2026-09-02)
 PROTOTYPES_STATE = "growing_learners.json"
 #: the named sub-record (under _T_STATE) for the circadian clock: the light-schedule step, the
@@ -102,6 +124,14 @@ RESERVOIR_SCHEMA = (
     "d14.reservoir.v3"  # v3: + `models` (D4 Phase B A22.4; ONE v3 with D3's watermark)
 )
 RESERVOIR_SCHEMA_V2 = "d14.reservoir.v2"  # v2: the recording seed is offset (RESERVOIR_SEED_BASE)
+#: v3 (D4 Phase B, PR 33): v2 + `models` alone; the record this build WRITES.
+RESERVOIR_SCHEMA_V3 = RESERVOIR_SCHEMA
+#: v4, the ONE record with every pending member (reviewers C and D, 2026-12-05 10:20Z; defined here
+#: once, cited by the other branches; docs/handoff/RESERVOIR-RECORD-V4-1205.md). This build READS
+#: v4 by `reservoir_record_plan`; the writer stays v3 until the v4 writer switch, which is Luan's
+#: (a one-way door), not this branch's.
+RESERVOIR_SCHEMA_V4 = "d14.reservoir.v4"
+RESERVOIR_V4_MEMBERS = ("models", "structure_watermark", "in_flight")
 _RESERVOIR_STATE_KEYS = {"ticks", "count", "boundary", "fired", "kernel_hex", "fingerprint"}
 #: Ported from claude/d14-build (its PREREG A1.5): the reservoir's recording seed is the brain
 #: seed offset into [RESERVOIR_SEED_BASE, RESERVOIR_SEED_BASE + RESERVOIR_SEED_MAX], a range above
@@ -186,13 +216,103 @@ def reservoir_carrier(pool, seed, ticks):
     }
 
 
-def restore_reservoir(rec, seed, neuron_models=None):
-    """(pool, ticks) rebuilt from `rec` onto a fresh `make_reservoir(seed)`; ValueError("REFUSED:
-    ...") for a malformed record, one bound to another build (`foreign`), or one whose restored
-    pool does not reproduce the recorded fingerprint. Nothing is installed on a refusal."""
+def _check_in_flight_entries(ring):
+    """Phase B's in_flight entry format (PR 33 fe2d6ffa, IN-FLIGHT-ENTRY-FORMAT-1205.md): integer
+    triples [offset, pre, delay], delay 2 or 3, 1 <= offset <= delay - 1, pre >= 0, sorted
+    ascending and unique. ValueError("REFUSED: v4 in_flight entry ...") otherwise."""
+    for e in ring:
+        ok = type(e) is list and len(e) == 3 and all(type(v) is int for v in e)
+        if not (ok and e[2] in (2, 3) and 1 <= e[0] <= e[2] - 1 and e[1] >= 0):
+            raise ValueError(f"REFUSED: v4 in_flight entry {e!r} is not an [offset, pre, delay]")
+    if any(a >= b for a, b in zip(ring, ring[1:], strict=False)):
+        raise ValueError("REFUSED: v4 in_flight entry order: sorted ascending and unique")
+
+
+def check_restored_in_flight(pool, member):
+    """The ring state check (reviewers C and D, 10:32Z): the rings come back from the kernel
+    capture; the restored pool's own in_flight() (None or an int array; a pool with every delay 1
+    has none: []), normalised to a list of [offset, pre, delay] lists, must equal
+    the record's in_flight member, before the fingerprint is checked. REFUSED by name otherwise."""
+    import numpy as np
+
+    have = pool.in_flight() if hasattr(pool, "in_flight") else None
+    # Phase B's in_flight() returns None for empty rings and an int array otherwise (reviewer D):
+    # normalised to the record's form before the comparison.
+    have = [] if have is None else [[int(v) for v in row] for row in np.asarray(have).tolist()]
+    if have != member:
+        raise ValueError(
+            f"REFUSED: the restored pool's in_flight {have!r} differs from the record's {member!r}"
+        )
+
+
+def reservoir_record_plan(rec, rows, *, pool_tag):
+    """How a reservoir record's structure and ring charge restore, by its schema (the v4
+    definition): {"until_rows": watermark, "in_flight": [...]} for v4, {"until_n": size,
+    "in_flight": []} for v3 and v2. Restore order: structure replay to that point, then carriers and
+    in_flight, then the later rows. ValueError("REFUSED: ...") for an unknown schema; a v4 record
+    missing any of RESERVOIR_V4_MEMBERS, with a watermark that is not a count, or an in_flight that
+    is not a list; ring charge in flight (its content format comes from the autapse-delay branch, so
+    this build cannot place it); a v3 record on a home whose rows hold a leave of `pool_tag` (the
+    record's size cannot place the leave). `models` is checked by the binding, not here."""
+    schema = rec.get("schema") if isinstance(rec, dict) else None
+    if schema == RESERVOIR_SCHEMA_V4:
+        missing = [m for m in RESERVOIR_V4_MEMBERS if m not in rec]
+        if missing:
+            raise ValueError(f"REFUSED: a v4 reservoir record without {missing[0]!r}")
+        mark, ring = rec["structure_watermark"], rec["in_flight"]
+        if type(mark) is not int or mark < 0:
+            raise ValueError(f"REFUSED: v4 structure_watermark must be a count, got {mark!r}")
+        if type(ring) is not list:
+            raise ValueError(f"REFUSED: v4 in_flight must be a list, got {ring!r}")
+        _check_in_flight_entries(ring)
+        if ring:
+            raise ValueError(
+                "REFUSED: in-flight ring charge in the record; this build has no delay-2/3 rings "
+                "to place it"
+            )
+        return {"until_rows": mark, "in_flight": []}
+    if schema not in (RESERVOIR_SCHEMA_V2, RESERVOIR_SCHEMA_V3):
+        raise ValueError(f"REFUSED: reservoir record schema {schema!r} is not read by this build")
+    if schema == RESERVOIR_SCHEMA_V3 and any(
+        r.get("kind") == "leave" and r.get("pool") == pool_tag for r in rows
+    ):
+        raise ValueError(
+            f"REFUSED: a v3 reservoir record on a home whose journal holds a leave row for pool "
+            f"{pool_tag!r}; only a v4 structure watermark can place it"
+        )
+    fired = rec.get("fired")
+    return {"until_n": len(fired) if type(fired) is list else None, "in_flight": []}
+
+
+def reservoir_from_joins(seed, joins=(), *, pool_tag):
+    """`make_reservoir(seed)` grown by every journaled join and leave row of `pool_tag` in `joins`
+    through `KernelLsmPool.replay_structure` (its refusals apply), carriers at rest: the structure of
+    a lake that holds structure rows but no reservoir record. The born feed's handover is not rebuilt here
+    (docs/handoff/RESERVOIR-JOINED-RESTORE-1205.md C1). No Brain caller yet: the joins argument lands
+    with the join-fed live caller (T117a), stacked on the landing branch (design note 2.3)."""
+    pool = make_reservoir(seed)
+    pool.replay_structure(joins, pool_tag=pool_tag)
+    return pool
+
+
+def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None):
+    """(pool, ticks) from `rec`: `make_reservoir(seed)` grown by the join rows of `pool_tag` in `joins`
+    (required when `joins` is given) until it has
+    the record's size (len(rec["fired"])), the record's binding, carrier and fingerprint checked and
+    restored THERE, then the later join rows applied onto that running pool as the live join applies
+    them (carriers kept, each new unit at rest): a kill between a join's write-ahead row and the next
+    record flush restores, it does not brick the boot. ValueError("REFUSED: ...") for a malformed
+    record, one bound to another build (`foreign`; a grown pool's record without its join rows reads
+    as foreign), one whose restored pool does not reproduce the recorded fingerprint, or a join
+    replay that refuses. Nothing is installed on a refusal."""
     from snn_data_lake.gates.replay_gate import restore
 
     pool = make_reservoir(seed, neuron_models)
+    if joins and pool_tag is None:
+        raise ValueError("REFUSED: join rows given without the reservoir's pool tag")
+    plan = reservoir_record_plan(rec, joins, pool_tag=pool_tag)
+    point = {k: plan[k] for k in ("until_n", "until_rows") if k in plan}
+    later = pool.replay_structure(joins, pool_tag=pool_tag, **point)
     binding = _reservoir_binding(pool, seed)
     if isinstance(rec, dict) and rec.get("schema") == RESERVOIR_SCHEMA_V2 and "models" not in rec:
         # A22.4: a v2 record was written by a pure-LIF pool; it reads as one (and so a mixed brain
@@ -205,6 +325,16 @@ def restore_reservoir(rec, seed, neuron_models=None):
     from snn_data_lake.growth.neuron_zoo import refuse_unchecked
 
     refuse_unchecked(rec["models"], "a reservoir record")
+    host = rec["host"]
+    if type(host) is list and len(host) == 3 and host[1] != pool.p_parts:
+        raise ValueError(  # the capture's ring slots are keyed by partition (reviewer D, 10:33Z)
+            f"REFUSED: reservoir record saved at P={host[1]}, this pool has P={pool.p_parts}; "
+            "a restore across partition counts is not built"
+        )
+    if len(rec["fired"]) != pool.n:
+        raise ValueError(
+            f"REFUSED: the replayed pool has {pool.n} units, the record has {len(rec['fired'])}"
+        )
     foreign = [k for k, v in binding.items() if rec[k] != v]
     if foreign:
         raise ValueError(f"REFUSED: reservoir record bound to another {foreign}")
@@ -226,8 +356,10 @@ def restore_reservoir(rec, seed, neuron_models=None):
         raise ValueError(f"REFUSED: reservoir kernel capture: {type(e).__name__}: {e}") from e
     pool._s[:] = fired
     pool.count, pool.boundary = rec["count"], rec["boundary"]
+    check_restored_in_flight(pool, plan["in_flight"])
     if pool.fingerprint() != rec["fingerprint"]:
         raise ValueError("REFUSED: restored reservoir continuation differs from its fingerprint")
+    pool.replay_structure(later, pool_tag=pool_tag)
     return pool, rec["ticks"]
 
 
@@ -523,6 +655,9 @@ class Brain:
             if self._plasticity is not None:
                 self.brain._ixn.stack = self._plasticity
             if self._persist:
+                # F32: the boot replay forks posed pools from THE reservoir, so the pool exists
+                # first (its parameters are the factory's; `_restore_reservoir` below keeps them)
+                self.reservoir = make_reservoir(self._seed)
                 self._r2_boot()
 
         # ---- the evolving SELF-MODEL + introspective narrator (pure stdlib) ----
@@ -643,7 +778,7 @@ class Brain:
         #     Galton-Watson ground truth it is unbiased with sampling noise: max |err| 0.0074 at
         #     seed 0 over sigma in [0.7, 1.2], and 0.0117 across seeds 0..11 (this clause said
         #     "|err| <= 0.008" and that was one draw quoted as a bound; see the SUBSAMPLING note in
-        #     instruments/neuronal_avalanches.measured_branching_ratio for the condition under which even
+        #     reservoir/criticality_regulator.BranchingNetwork.measured_branching_ratio for the condition under which even
         #     that stops holding, which no live path here violates);
         #   * a branching ratio has a PRINCIPLED within-system reference point -- sigma = 1 is the
         #     critical point of the process itself, not an externally calibrated cutoff -- so "is my
@@ -819,7 +954,8 @@ class Brain:
         # (`make_reservoir`), restored from the lake when persisted (`_restore_reservoir`).
         # `_wake_tick` drives it with each wake percept; its output is NOT consumed yet (the
         # readout return is the next step).
-        self.reservoir = make_reservoir(self._seed, self._neuron_models)
+        if not hasattr(self, "reservoir"):  # built early when the R2 boot ran (F32)
+            self.reservoir = make_reservoir(self._seed, self._neuron_models)
         self._reservoir_ticks = 0  # wake percepts the pool took, carried across restarts
         self._reservoir_refusals = 0  # wake percepts refused (wrong shape, non-finite, raised)
         self._reservoir_width_refusals = 0  # of those, refused for a width other than N_IN
@@ -1382,6 +1518,8 @@ class Brain:
         self._lake_recall = None  # T057: the durable recall's lake half, built on first miss
         self._episode_window = []  # T057: recent lake-derived episodes (restore + own appends)
         self._episode_writes_skipped = 0  # R1 M1: F3 writes refused, no session
+        self._episode_write_faults = 0  # N6: durable episode writes that RAISED
+        self._episode_write_fault_last = None  # N6: "ExcType: message" of the last one
         self._evc_cost = 0.0
         self._evc_value = 0.0
         self._episode_retained = 0.0
@@ -1541,6 +1679,10 @@ class Brain:
         # ---- telemetry / bookkeeping ----
         self._wake_ticks = 0
         self._sleep_ticks = 0
+        # P3 shape 6 fix: a fault inside a sleep-path step (_sleep_tick, _enter_sleep) is COUNTED
+        # per site, never swallowed
+        self._sleep_faults = {k: 0 for k in SLEEP_FAULT_SITES}
+        self._sleep_fault_last = None  # "site: ExcType: text" of the most recent fault, or None
         self._nights = 0
         # Sleep consolidation of the durable lake, reported in state(). _lake_kept/_lake_pruned were
         # assigned on the tick and never initialised, so state() could not have read them before the
@@ -2663,8 +2805,24 @@ class Brain:
                                 else 64
                             )
                             del self._episode_window[:-cap]
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        # N6: counted, never silent. Not re-raised: a wake tick must not die on
+                        # a lake write (e.g. BinLogRepairDeferred while another owner holds the
+                        # home). The failed episode never entered _episode_window above.
+                        self._episode_write_faults += 1
+                        self._episode_write_fault_last = f"{type(exc).__name__}: {exc}"[:200]
+                        if self._episode_write_faults == 1:  # first only: can repeat per tick
+                            import sys
+
+                            print(
+                                (
+                                    "[brain] durable episode write failed; later faults are counted"
+                                    f' in state()["episode_write_faults"]: {type(exc).__name__}: {exc}'
+                                )
+                                .encode("ascii", "backslashreplace")
+                                .decode("ascii"),
+                                file=sys.stderr,
+                            )
 
     def propose_improvements(self, budget=6):
         """The brain autonomously PROPOSES candidate self-improvements via the OPEN-ENDED, three-factor-
@@ -3555,23 +3713,23 @@ class Brain:
         if self.neuro is not None:
             try:
                 self.grower.tick()  # GROW NG-SNN neurons (torch tier)
-            except Exception:
-                pass
+            except Exception as exc:
+                self._note_sleep_fault("grow", exc)
         if self._drives is not None:
             try:  # C2 #11: sleeping IS the energy-servicing activity ("rest" in the drive vocabulary)
                 self._drives.tick("rest")
                 self._dominant_drive = self._drives.dominant_drive()
                 self._drive_activity = "rest"
-            except Exception:
-                pass
+            except Exception as exc:
+                self._note_sleep_fault("drives", exc)
         if (
             self._episode_consolidator is not None
         ):  # C1 b4: sleep REPLAY consolidates the real episodes (no forgetting)
             try:
                 self._episode_consolidator.replay(steps=60)
                 self._episode_retained = round(float(self._episode_consolidator.retained()), 3)
-            except Exception:
-                pass
+            except Exception as exc:
+                self._note_sleep_fault("episode_replay", exc)
         if self._plasticity is not None:
             self._r2_sleep_learning()
         try:
@@ -3651,12 +3809,12 @@ class Brain:
             self._shy = self.attractor.downscale_prune()
             if self._stored_any:
                 self._consolidation_acc = self.attractor.accuracy(self._patterns, 100)
-        except Exception:
-            pass
+        except Exception as exc:
+            self._note_sleep_fault("attractor", exc)
         try:
             self.buffer.replay(self.brain.arm.q, self.brain.arm.lr)  # value only
-        except Exception:
-            pass
+        except Exception as exc:
+            self._note_sleep_fault("value_replay", exc)
         # DELETED 2026-08-05 -- the `pci` readout that stood here, and the reasons are worth keeping
         # because two of them are shapes this tree keeps re-growing.
         #
@@ -3877,8 +4035,8 @@ class Brain:
             # mastered (not the full-env held-out, which is capped low while later items are unseen).
             if self._reason_stage < env.n_items - 3 and self._reason_chunk_mastered(k):
                 self._reason_stage += 1
-        except Exception:
-            pass
+        except Exception as exc:
+            self._note_sleep_fault("enter_reason", exc)
         try:  # LIFELONG: learn a task, then RETAIN it
             # METACOG GATE: only take on a NEW task when reliable enough (learn-gate) -- don't learn
             # new material while metacognitively unsure. High-reliability regime -> gate ~open (>=0.3).
@@ -3899,16 +4057,16 @@ class Brain:
                 self._ll_i += 1
             self._ll_retention = round(self._ll.accuracy(self._ll_tasks[0]["test"]), 4)  # old-task
             self._ll_units = self._ll.n_units  # bounded by the prune budget
-        except Exception:
-            pass
+        except Exception as exc:
+            self._note_sleep_fault("enter_lifelong", exc)
         try:  # CRITICALITY: hold the substrate at the edge
             if self._critic is not None:
                 self._critic.run(
                     epochs=2, regulate=True
                 )  # homeostatic maintenance (drift correction)
                 self._criticality = round(self._critic.sigma(), 4)
-        except Exception:
-            pass
+        except Exception as exc:
+            self._note_sleep_fault("enter_critic", exc)
         # ONE KnowledgeLog and ONE replay of the symbolic lake serve BOTH sleep blocks below (Phase 1a
         # of the Rust port, 2026-10-17). Each block built its own KnowledgeLog (a fact-count pass) and
         # replayed the facts again (a second pass): on a nights%8 tick that was four full lake
@@ -3923,8 +4081,9 @@ class Brain:
 
                 klog = KnowledgeLog()
                 records = list(klog.replay())
-            except Exception:
+            except Exception as exc:
                 klog = records = None
+                self._note_sleep_fault("enter_klog_open", exc)
         if records is not None:  # SCHEMA INDUCTION (gap #5): consolidate durable episodes into
             try:  # deduped prototype/schema triples (ART firewall + DistMult gate)
                 from snn_data_lake.reasoning.schema_induction import SchemaInducer
@@ -3960,10 +4119,10 @@ class Brain:
                         rose = self._rose_serve()
                         if rose is not None:
                             rose.nightly_refit([tuple(t) for t in triples[:200]])
-                    except Exception:
-                        pass
-            except Exception:
-                pass
+                    except Exception as exc:
+                        self._note_sleep_fault("enter_rose", exc)
+            except Exception as exc:
+                self._note_sleep_fault("enter_schema", exc)
         if (
             records is not None and self._nights % 8 == 0
         ):  # SLEEP CONSOLIDATION of the symbolic durable lake:
@@ -3998,8 +4157,8 @@ class Brain:
                 self._lake_refused += 1
                 self._lake_refusal = str(exc)[:200]
                 self._lake_night = self._nights
-            except Exception:
-                pass
+            except Exception as exc:
+                self._note_sleep_fault("enter_lake_consolidate", exc)
         if self._persist:  # NIGHTLY SKILL FORMATION (bounded): one small env-budgeted
             try:  # slice/night into persistent per-domain readouts across
                 if self._skills is None:  # language/math/physics/world-kb (+open-world discovery +
@@ -4013,8 +4172,10 @@ class Brain:
                 self._skills_state = (
                     self._skills.night()
                 )  # never raises (partial dict on any sub-step failure)
-            except Exception:  # numpy absent / import failure -> stay silent, keep sleeping
+            except Exception as exc:  # silent ONLY when numpy itself is absent; all else is a fault
                 self._skills_state = None
+                if not (isinstance(exc, ModuleNotFoundError) and exc.name == "numpy"):
+                    self._note_sleep_fault("enter_skills", exc)
         if self._persist:  # DURABLE: fold the night's growth to disk (never-forget)
             # P4b (iii): the clock FIRST, so a kill right after the growth flush (R2's K1g) keeps it
             self._flush_circadian()
@@ -4033,16 +4194,16 @@ class Brain:
                         "acc": self._reason_acc,
                     },
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                self._note_sleep_fault("enter_state_save", exc)
             try:
                 lm = getattr(
                     self, "_acq_lm", None
                 )  # the acquired language organ, if built this run
                 if lm is not None:
                     lm.save()
-            except Exception:
-                pass
+            except Exception as exc:
+                self._note_sleep_fault("enter_lm", exc)
 
     def _reason_chunk_mastered(self, k):
         """True iff the held-out (non-adjacent) transitive pairs WITHIN the active first-k items are
@@ -4166,8 +4327,8 @@ class Brain:
     #   overlap on 'state' only; this is the ONE /api/state telemetry build. Sites read.
     def state(self):
         """Telemetry for /api/state. Adds a COMPACT self_state view of the evolving self-model."""
+        from snn_data_lake.engine.report_channel import _t081_top_margin
         from snn_data_lake.engine.report_channel import snapshot as _report_snapshot
-        from snn_data_lake.instruments.report_order_probe import _t081_top_margin
 
         # T081 (2026-09-16, evidence/t081-report-order.md 2.6 PASS): the ARM's bus, bound ONCE so
         # `workspace_report` and `report_order_margin` below are two readings of the SAME object
@@ -4398,8 +4559,8 @@ class Brain:
             "workspace_report": _report_snapshot(_ws),
             # T081 (C5 row report_order, CHARGED 2026-09-16): the live charge margin of the SAME bus
             # the line above snapshots -- (g_top - g_second) / g_top over the slots, the quantity the
-            # campaign's flip dose was read against. The function is IMPORTED from the instrument
-            # (`instruments/report_order_probe._t081_top_margin`), never re-implemented here: ONE
+            # campaign's flip dose was read against. The function is IMPORTED from the report channel (GAP7 commit 3)
+            # (`engine/report_channel._t081_top_margin`), never re-implemented here: ONE
             # mechanism (P2), so the number the cockpit prints and the number the probe scored come
             # from the same body. None when there is no workspace -- a brain that has not built its
             # arm has no margin, which is a state and not a 0.0. The licensed and refused sentences
@@ -4478,12 +4639,16 @@ class Brain:
             "prototype_faults": self._prototype_faults,
             "evc_cost": self._evc_cost,  # C1 b4: LEARNED cost-of-control (dopamine-gated, replaces fixed 0.1)
             "evc_value": self._evc_value,  # C1 b4: LEARNED value-of-control
+            "episode_write_faults": self._episode_write_faults,  # N6: durable writes that raised
+            "episode_write_fault_last": self._episode_write_fault_last,  # N6: last fault text
             "episode_writes_skipped": self._episode_writes_skipped,  # R1 M1: persist-brain episodes not saved because the R2 boot gave no session
             "episode_retained": self._episode_retained,  # C1 b4: durable-episode recall fraction (systems consolidation, no forgetting)
             "dominant_drive": self._dominant_drive,  # W8: the currently most-unmet homeostatic drive (interoceptive)
             "drive_activity": self._drive_activity,  # C2 #11: the drive-vocabulary activity performed (rest/explore/socialize/fidget)
             "crossmodal_handle": self._xmodal_handle,  # C2 #19: the TAUGHT bimodal object recognised this tick
             "crossmodal_faults": self._xmodal_faults,  # T080 fold: bind() calls that raised (counted, handle cleared)
+            "sleep_faults": sum(self._sleep_faults.values()),  # sleep-path steps that raised
+            "sleep_fault_last": self._sleep_fault_last,  # "site: ExcType: text" of the last one, or None
             # T080 (C5 row temporal_binding, CHARGED 2026-09-16): the fraction of the last 200 awake
             # ticks with ONE reported object for that tick's two latents; the licensed and refused
             # sentences ride in brain_telemetry.PROVENANCE beside it, and on this daemon's
@@ -5675,7 +5840,7 @@ class Brain:
             return "absent: fresh pool (the lake holds no reservoir record)"
         try:
             self.reservoir, self._reservoir_ticks = restore_reservoir(
-                rec, self._seed, self._neuron_models
+                rec, self._seed, neuron_models=self._neuron_models
             )
             return None
         except Exception as e:
@@ -5719,30 +5884,41 @@ class Brain:
             return False
 
     def _g9_birth_records(self):
-        from snn_data_lake.growth.learning_progress import GoalStore
         from snn_data_lake.readout.posed_problem import _need
-        from snn_data_lake.substrate.home import knowledge_path, require_isolated_home
 
-        require_isolated_home()
+        store = getattr(self, "_g9_store", None)  # a non-persist Brain has none (no g9 site runs)
+        _need(store is not None, "the owner goal store is absent (non-persist or refused boot)")
         records = {}
-        for row in GoalStore(knowledge_path()).events():
+        for row in store.events():
             if row.get("kind") == "unit" and row.get("origin") == "born":
                 uid = row.get("unit_id")
                 _need(type(uid) is int and uid not in records, "duplicate/malformed real birth")
                 records[uid] = row
         return records
 
+    @staticmethod
+    def _g9_build_store():
+        """The owner's ONE goal store over the default home, folded once; a failure is named."""
+        from snn_data_lake.growth.learning_progress import GoalStore
+        from snn_data_lake.substrate.home import knowledge_path
+
+        try:
+            return GoalStore(knowledge_path(), owner=True)
+        except Exception as exc:
+            raise ValueError(f"G9_OWNER_STORE_BOOT: the first goal fold failed: {exc}") from exc
+
     def _g9_reconcile(self, problem_ids):
         """Run the G3 reconciler (named refusal, no repair append) for these born populations."""
         from snn_data_lake.growth.batch_reconciler import reconcile_batches
         from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
-        from snn_data_lake.substrate.home import knowledge_path, require_isolated_home
+        from snn_data_lake.readout.posed_problem import _need
 
         problem_ids = sorted(set(problem_ids))
-        if not problem_ids:  # no posed population: nothing to reconcile, no home to guard
+        if not problem_ids:  # no posed population: nothing to reconcile
             return
-        require_isolated_home()
-        ledger = Ledger(knowledge_path(), BudgetValues(52, None))  # values unused by the fold
+        store = getattr(self, "_g9_store", None)  # callers hold self._r2_lock (apply, boot, admit)
+        _need(store is not None, "the owner goal store is absent (non-persist or refused boot)")
+        ledger = Ledger._over_owner_store(store, BudgetValues(52, None))  # values unused here
         for pid in problem_ids:
             reconcile_batches(ledger, pid)
 
@@ -5779,6 +5955,10 @@ class Brain:
         sync_actor_context(ixn, actors)
         ixn._g9_carriers = {pid: value.state_dict() for pid, value in sorted(actors.items())}
 
+    def _reservoir_of(self):
+        """The brain's CURRENT reservoir, for posed-episode forks (F32)."""
+        return self.reservoir
+
     def _g9_stage_registry(self, staged):
         from snn_data_lake.readout.posed_problem import PosedActor, _need
 
@@ -5787,12 +5967,12 @@ class Brain:
             type(saved) is dict and all(type(pid) is str for pid in saved),
             "complete typed registry carrier required",
         )
-        if not saved:  # posed events exist only in an isolated home; no carriers, no birth records
+        if not saved:  # no posed carrier to restore (a live home may hold posed events: D-558)
             return {}
         born = self._g9_birth_records()
         actors = {}
         for pid, state in sorted(saved.items()):
-            actor = PosedActor.restore(state, born)
+            actor = PosedActor.restore(state, born, self._reservoir_of)
             _need(actor.factory["problem_id"] == pid, "carrier key/posing identity")
             actors[pid] = actor
         return actors
@@ -5824,12 +6004,12 @@ class Brain:
         born = self._g9_birth_records()
         if op == "bind":
             _need(pid not in actors, "duplicate posed binding in eligible prefix")
-            actor = PosedActor(value["factory"], born)
+            actor = PosedActor(value["factory"], born, self._reservoir_of)
             actors[pid] = actor
         elif op == "admit":
             _need(pid in actors, "admission before actual posed owner binding")
             from snn_data_lake.gates.unit_label_gate import require_admissible
-            from snn_data_lake.instruments.taught_problems import PROBLEMS
+            from snn_data_lake.readout.taught_problems import PROBLEMS
 
             new_rows = [
                 r
@@ -5859,12 +6039,10 @@ class Brain:
         from snn_data_lake.gates.unit_label_gate import AdmissionTicket
         from snn_data_lake.growth.grown_code import admit_rows
         from snn_data_lake.readout.posed_problem import PosedActor, _need, posed_source
-        from snn_data_lake.substrate.home import require_isolated_home
 
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
         with self._r2_lock:
-            require_isolated_home()
             _need(self._r2_fault is None, "common all-learning latch is closed")
             _need(type(self._g9_actors) is dict, "actual registry boot not reconciled")
             _need(
@@ -5913,7 +6091,7 @@ class Brain:
             # refusal would leave an immortal event that faults every restart in `reconcile`.
             staged_actor = None
             if op == "bind":
-                staged_actor = PosedActor(value["factory"], born)
+                staged_actor = PosedActor(value["factory"], born, self._reservoir_of)
             elif op == "admit":
                 staged_actor = self._g9_actors[pid].expanded(value, born)
             admitted = False
@@ -6007,6 +6185,11 @@ class Brain:
         self._r2_percept_events = []  # P3: shared events/prototype evidence, handed to the grower once
         self._r2_pseq = 0  # P3: per-session percept counter, consumed on every write ATTEMPT
         self._g9_actors = {}
+        self._g9_store = None  # the owner-mode goal store; never lent (built below, in the try)
+        self._g9_lock_path = None  # the owner lock file; recorded only after a successful build
+        self._g9_lock_token = None  # this Brain's hold on the cross-process goal-writer lock
+        self._g9_lock_reason = None  # why the last acquire failed (None: never tried or held)
+        self._g9_unlock_error = None  # the OS unlock error text from this Brain's last release
         self._g9_apply_receipt = None
         self.brain._ixn.teach_sink = None
         self.brain._ixn.event_sink = self._record_learner_event
@@ -6024,6 +6207,11 @@ class Brain:
                 live = self.brain._ixn
                 self._r2_supported(live)
                 staged = self._r2_fresh_learner(live)
+                self._g9_store = self._g9_build_store()  # BEFORE the scan and the staged replay
+                # coupling, one site: the lock file is named from the path the store ACTUALLY opened
+                from snn_data_lake.substrate.binlog import owner_lock_path
+
+                self._g9_lock_path = owner_lock_path(self._g9_store._bin.path)
                 events, refusals, session, receipt = scan_learner_events(
                     tuple(KIND_SPECS),
                     strict=True,
@@ -6142,6 +6330,50 @@ class Brain:
             "eligible_ids"
         )
 
+    def lend_goal_handle(self):
+        """The ONE cached, path-free goal handle over the owner store (never the store itself)."""
+        from snn_data_lake.growth.goal_handle import GoalHandle
+        from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
+        from snn_data_lake.readout.posed_problem import _need
+
+        lock = getattr(self, "_r2_lock", None)
+        _need(lock is not None, "no goal handle: a non-persist Brain has no owner lock")
+        with lock:
+            handle = getattr(self, "_g9_handle", None)
+            if handle is None:
+                store = getattr(self, "_g9_store", None)
+                _need(store is not None, "no goal handle: the owner goal store is absent")
+                view = Ledger._over_owner_store(store, BudgetValues(52, None))
+                handle = self._g9_handle = GoalHandle(view, lock, self._g9_writer_refusal)
+            # Retried on every lend while this Brain holds no token (a loser can win after the
+            # holder closes); never once closed (that would leak the lake's writer slot).
+            lock_path = self._g9_lock_path
+            latched = self._r2_fault is not None  # a latched Brain does not take the writer slot
+            if self._g9_lock_token is None and not self._closed and not latched and lock_path:
+                from snn_data_lake.substrate.binlog import acquire_owner
+
+                self._g9_lock_token, self._g9_lock_reason = acquire_owner(lock_path)
+            return handle
+
+    # distinct-from: home.py -- this Brain's own write-door verdict; never acquires
+    def _g9_writer_refusal(self):
+        # None only while THIS Brain holds its own token (never the registry); else the reason text.
+        if self._g9_lock_token is not None:
+            return None
+        if self._closed:
+            return "this Brain is closed; it is read-only for goals"
+        from snn_data_lake.substrate.binlog import OWNER_HELD
+
+        why = self._g9_lock_reason
+        if why is None:
+            return "this Brain holds no goal-writer lock (latched, or no lock path); read-only"
+        if why == OWNER_HELD:
+            return (
+                "another process holds the goal-stream writer for this lake; "
+                "this Brain is read-only for goals"
+            )
+        return why
+
     def _r2_close(self, phase, cause):
         self._r2_fault = {"phase": phase, "cause": f"{type(cause).__name__}: {cause}"}
 
@@ -6189,7 +6421,8 @@ class Brain:
 
         born = self._g9_birth_records() if snapshot["posed"] else {}
         self._g9_actors = {
-            pid: PosedActor.restore(state, born) for pid, state in snapshot["posed"].items()
+            pid: PosedActor.restore(state, born, self._reservoir_of)
+            for pid, state in snapshot["posed"].items()
         }
 
     def _r2_observations(self):
@@ -6395,7 +6628,7 @@ class Brain:
 
     def _r2_run_bout(self, stages, *, rng_seed, extra_populations=None):
         """POST-DATA 2026-10-13, owner2105/2106: one append BEFORE the live bout effect."""
-        from snn_data_lake.instruments.staged_sleep_bout import (
+        from snn_data_lake.engine.staged_sleep_bout import (
             _run_bout,
             bout_payload,
             bout_progress,
@@ -6586,6 +6819,25 @@ class Brain:
                 self._report_ixn_refusal("R2 checkpoint latched until restart", exc)
                 return False
 
+    def _note_sleep_fault(self, site, exc):
+        # distinct-from: goal_handle.py -- word overlap only ("note"/"sleep"/"fault"); likewise
+        # episode_consolidation.py, perf_baseline.py, sleep_mask_apply.py, nightly_skills.py. None
+        # counts a swallowed _sleep_tick step; this is a per-site fault counter.
+        self._sleep_faults[site] = self._sleep_faults.get(site, 0) + 1
+        try:
+            text = f"{site}: {type(exc).__name__}: {exc}"
+            text = text.encode("ascii", "backslashreplace").decode("ascii")
+        except Exception:
+            text = f"{site}: {type(exc).__name__}: <unprintable>"
+        text = text[:SLEEP_FAULT_TEXT_MAX]
+        self._sleep_fault_last = text
+        try:
+            import sys
+
+            print(f"sleep tick fault {text}", file=sys.stderr)
+        except Exception:
+            pass
+
     @staticmethod
     def _report_ixn_refusal(what, exc):
         import sys
@@ -6603,6 +6855,33 @@ class Brain:
         if self._closed:
             return
         self._closed = True
+        try:
+            self._close_rest()
+        finally:
+            # UNDER _r2_lock: an in-flight door (it checks and appends under the same lock) cannot
+            # lose the OS lock between its writer_ok check and its append.
+            lock = getattr(self, "_r2_lock", None)
+            if lock is not None:
+                from snn_data_lake.substrate.binlog import release_owner
+
+                with lock:
+                    token, self._g9_lock_token = getattr(self, "_g9_lock_token", None), None
+                    self._g9_unlock_error = release_owner(token)
+                    if self._g9_unlock_error is not None:
+                        try:  # a closed or broken stderr must not make close() raise
+                            import sys
+
+                            print(
+                                f"goal owner lock unlock failed: {self._g9_unlock_error}".encode(
+                                    "ascii", "backslashreplace"
+                                ).decode("ascii"),
+                                file=sys.stderr,
+                            )
+                        except Exception:
+                            pass
+
+    # distinct-from: affect_integrator.py -- unrelated; the unchanged remainder of Brain.close
+    def _close_rest(self):
         # RESTORE the append observer we replaced (specs/022 L4 fold). Leaving it installed kept a dead
         # brain's budget accumulating bytes nothing would ever close, and left the previous brain -- if
         # any -- permanently deaf. Restoring what we found is why set_append_observer returns it.
@@ -7327,6 +7606,56 @@ def declare_ports(manifest):
         ),
     )
     manifest.declare_edge("afferent_boundary", "audition_out", "brain", "audition_in")
+    # FCC E5 (owner drawing connection 1, posed problem): the brain POSES the problems in code
+    # -- the G9 apply source above (bind_part_d_reader / learn_part_d_episode /
+    # read_part_d_episode, all keyed by problem_id) is the producer surface this OUT port
+    # names. The CONSUMER (growth_stop.declare_ports) declares the edge -- the registrant
+    # convention. PHASE 4 (reviewer condition): the live id is a STRING key into
+    # taught_problems.PROBLEMS (readout/taught_problems.py:285-294; e.g. "i.3", "c1d"),
+    # and the manifest has NO string or key dtype -- Port validates only encoding and kind,
+    # never dtype (engine/wiring_manifest.py:60, :83), and f4 is the only dtype otherwise
+    # in use. The old row (i8 + EVENT) claimed an INTEGER event-tag payload nothing
+    # carries. The honest declaration in the supported vocabulary is the repo's
+    # symbolic-token row, the broadcast_out TYPE HONESTY precedent (global_workspace's
+    # declare_ports): f4 + EVENT, where EVENT marks the payload symbolic and the f4 names
+    # NO numeric field here (nothing builds one; disclosed). A key dtype is OWED as a
+    # manifest-model finding -- not invented in this round.
+    manifest.declare_port(
+        "brain",
+        Port(
+            name="problem_out",
+            region="cortex",
+            shape=(1,),
+            dtype="f4",
+            unit="problem_id",
+            encoding="EVENT",
+            kind="OUT",
+            declaring_module="brain",
+            delivery_policy="all-or-none",
+        ),
+    )
+    # FCC E5 (connection 3, transport): the carried encoder block the drawing transports
+    # into the pool ("WEIGHTS TRANSPORTED BY THE BRAIN"; installed by the pool's
+    # replace_encoder, whose swap is wholesale). Shape DERIVED from the pool's pinned birth
+    # constants, never retyped (the vision/audition precedent above). The CONSUMER
+    # (recurrent_pool.declare_ports) declares the edge.
+    from snn_data_lake.reservoir.recurrent_pool import N_IN as _pool_inputs
+    from snn_data_lake.reservoir.recurrent_pool import N as _pool_units
+
+    manifest.declare_port(
+        "brain",
+        Port(
+            name="carried_encoder_out",
+            region="cortex",
+            shape=(_pool_units, _pool_inputs),
+            dtype="f4",
+            unit="weight",
+            encoding="VEC_DENSE",
+            kind="OUT",
+            declaring_module="brain",
+            delivery_policy="all-or-none",
+        ),
+    )
 
 
 if __name__ == "__main__":

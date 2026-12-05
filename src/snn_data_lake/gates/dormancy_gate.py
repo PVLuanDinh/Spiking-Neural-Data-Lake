@@ -307,6 +307,9 @@ EXEMPT = {
         "tools/t080_temporal_binding.json once). Wiring it to the tick would make the observer "
         "part of the observed -- the same reason ignition_instrument is not a tick faculty",
     ),
+    # SUPERSEDED 2026-11-19 (GAP7 commit 3): `_t081_top_margin` moved to engine/report_channel, so
+    # Brain.state no longer imports the probe and the module is NOT reachable any more; it carries
+    # the `report_order_probe` EXEMPT row below again. The dated history that follows is kept.
     # `report_order_probe` RETIRED from EXEMPT 2026-09-16 (T081's PASS surfaces,
     # evidence/t081-report-order.md 2.6): it is REACHABLE now, because `engine/brain.py::Brain.state`
     # imports `_t081_top_margin` from it to publish `report_order_margin`. The reason is kept here
@@ -958,6 +961,43 @@ EXEMPT = {
         "report_order_probe shape exactly, so it is `permanent`, not a wire. Pre-registration: "
         "evidence/d1-readout-staleness.md",
     ),
+    "paired_contrast": (
+        "permanent",
+        "GAP7 commit 2, DATED 2026-11-19: what remains of the seed-paired-statistic module after "
+        "the statistic itself (T_BAR, paired_t, permutation_fpr, contrast, the MITM constants) "
+        "moved to the shared infra/paired_statistic, which the live faculties import: the seeded "
+        "Monte-Carlo FPR mode (permutation_fpr_mc, mc_label; the sample sizes beyond the exact "
+        "path) and the g9 constructed-record fixture logic (evaluate_g9_primary_records, which "
+        "refuses every real or deciding purpose). A CI/run_selfchecks MEASUREMENT INSTRUMENT, "
+        "pure functions over supplied diffs and records, no brain, no lake, never on a tick: "
+        "the g5_part_d_reading shape. Consumers: run_selfchecks (its own self-check), "
+        "readout_staleness (the MC mode; itself a permanent instrument) and "
+        "tests/test_paired_contrast.py. Before the move this module was reachable only because "
+        "it HELD the statistic the faculties import; that reachability was never a charge of the "
+        "campaign half, and the row says so rather than claiming a wire. The g9 constructed-record "
+        "half (evaluate_g9_primary_records and its _g9_* fixtures) has no consumer outside "
+        "tests/test_paired_contrast.py and refuses every deciding purpose. RETIRE CONDITION: delete "
+        "that half (P2/P3 deletion) once the G9 campaign's own record reader supersedes it or it "
+        "has no test left that needs it, and drop this row when the module is the MC mode alone and "
+        "readout_staleness reaches a live path, or when the module is deleted",
+    ),
+    "report_order_probe": (
+        "permanent",
+        "RE-EXEMPTED 2026-11-19 (GAP7 commit 3): the one pure reader that made this module reachable, "
+        "`_t081_top_margin`, moved to engine/report_channel (engine code never imports an instrument, "
+        "P4d); Brain.state reads it there, so nothing live imports this module any more. The reason "
+        "retired on 2026-09-16 stands again, VERBATIM: MEASUREMENT INSTRUMENT (specs/022 T081 [US4], "
+        "the C5 row report_order): reads the LIVE arm's report channel off a SCRATCH brain "
+        "(throwaway_home, persist=False) and scores it against LESIONED CLONES of the very workspace "
+        "state that produced it -- the reported content's attractor charge zeroed on one clone, an "
+        "unreported pool's on another. THE LESION IS APPLIED TO A COPY: the live workspace is never "
+        "perturbed, and a clone's subscribers and output ring are detached, so no copy can deliver a "
+        "broadcast or write a lake byte. Its consumers are its __main__ self-check (2.4's six "
+        "reachable reds on constructed workspaces), tests/test_report_order_probe.py, and the T081 "
+        "campaign (--t081-campaign, which pins tools/t081_report_order.json once). Wiring it to the "
+        "tick would make the observer part of the observed -- the same reason ignition_instrument and "
+        "binding_instrument are not tick faculties",
+    ),
     "attention_schema": (
         "permanent",
         "specs/022 T078 Part I instrument, DATED 2026-09-15: the G3 task-binding gate (MI between "
@@ -1076,7 +1116,18 @@ EXEMPT = {
         "(its sample-size section is closed by a recorded verdict, or the pre-registration is withdrawn); then the "
         "module is deleted with its reds",
     ),
-    # 2026-10-13 owner2106: staged_sleep_bout is now reachable through Brain's common R2
+    "gap4_cap_printer": (
+        "permanent",
+        "GAP4 build step 7 (PREREG-GAP4-STANDING-PROBLEM r11 section 9.2a, OPEN-9): the entrypoint-only "
+        "sample-size tool that prints the per-condition seed cap (smallest n with 3 t(.95, n - 1) <= "
+        "sqrt(n - 1)) and the seed total, after a planted check on constructed quantile tables. It reads "
+        "no data, reuses pool_selection.t_quantile, and is run before data "
+        "(`python -m snn_data_lake.instruments.gap4_cap_printer`, reds in tests/test_gap4_cap_printer.py), "
+        "never on the live tick (P3). RETIRE CONDITION: the GAP4 pre-registration's count is frozen and its "
+        "main report is recorded, or the pre-registration is withdrawn; then the module is deleted with "
+        "its reds",
+    ),
+    # 2026-10-13 owner2106: staged_sleep_bout (now engine/staged_sleep_bout, GAP7 commit 4) is now reachable through Brain's common R2
     # bout boundary; its instrument-only exemption is retired. Automatic R3 sleep is unchanged.
     "sleep_mask_apply": (
         "wire",

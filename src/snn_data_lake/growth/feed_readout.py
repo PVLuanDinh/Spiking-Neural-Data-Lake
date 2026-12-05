@@ -12,12 +12,14 @@ on the ONE grower's Ledger), and `rebuild_joined_pool` replays those rows on a r
 its feed handover both (P4b).
 """
 
+import zlib
+
 import numpy as np
 
 from snn_data_lake.growth.growable import grow_rows
 from snn_data_lake.growth.grown_code import apply_unit_row, latencies
 from snn_data_lake.growth.grown_feed import check_feed, feed_drive, random_feed
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool
 
 
@@ -129,14 +131,36 @@ def _retire_column(pool, w, fed, j):
     return grown, tuple(fed[:j] + fed[j + 1 :])
 
 
-def join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger):
+def _column_crc(column):
+    """crc32 of a retired feed column's float64 bytes: the join row keeps this digest, not the column,
+    so the immortal ledger does not grow with N squared (T117a r3 point 7)."""
+    return zlib.crc32(np.ascontiguousarray(column, dtype=np.float64).tobytes())
+
+
+def inherited_encoder_row(unit, pool):
+    """Option (c) of JOIN-CALLER-DESIGN-1205.md (r3 point 5, r4): the encoder row a joined unit
+    inherits, its own 52 input weights zero-padded to the encoder's N_IN inputs (the fixed law of
+    instruments/g5_readout_cells.pool_features) and scaled to the born encoder rows' mean L2 norm (a
+    fixed rule, never tuned; rows of joined units are left out, so joins do not move the target).
+    Disclosed: it is a linear approximation of a unit that computed rank latencies, and on the wake
+    tick it weights percept dimensions unrelated to the text code. REFUSED: a unit with no input."""
+    from snn_data_lake.reservoir.recurrent_pool import N_IN, mean_row_norm, rescale_rows
+
+    padded = np.zeros((1, N_IN))
+    padded[0, : len(unit.w_in)] = unit.w_in
+    born = [i for i in range(pool.n) if i not in pool._joined]
+    return rescale_rows(padded, mean_row_norm(pool.w_in[born]))[0]
+
+
+def join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag):
     """An admitted fed unit becomes pool unit N (RULING items 5-7). The join follows only from
     GrowthLoop's admission: a unit with no birth row on `ledger` (Ledger.known_unit) is REFUSED, as
     is a unit that is not among the fed `units` or a feed that does not name the pool's units. The
     join row is drawn from the declared join stream with join_seed = unit_id (minted once, never
     reused, so no two joins share a stream), checked by a dry apply, journaled write-ahead as ONE
-    "join" row through Ledger.record_event (with the retired feed column and the params fingerprint
-    the dry apply staged, the re-boundary a restart checks against), then applied. The unit's
+    "join" row through Ledger.record_event (with `pool_tag`, the pool the row grows, a crc32 of the
+    retired feed column and the params fingerprint the dry apply staged, the re-boundary a restart
+    checks against), then applied. The unit's
     feed column leaves the live network; every other column keeps its entries bit for bit and gains
     a zero row for N (growable.grow_rows). Returns (w_feed, the fed units left, the applied row)."""
     if type(pool) is not KernelLsmPool:
@@ -146,16 +170,37 @@ def join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger):
     w, fed, j = _feed_column(pool, w_feed, units, unit_id)
     record = pool.draw_join(fed[j].sign, unit_id, encoder_row)
     params = pool.apply_join(record, dry=True)
-    record = dict(record, unit_id=unit_id, retired_feed=w[:, j].tolist(), params=params)
+    record = dict(
+        record, unit_id=unit_id, pool=pool_tag, retired_feed_crc=_column_crc(w[:, j]), params=params
+    )
     ledger.record_event({"kind": "join", **record})
     applied = pool.apply_join(record)
     grown, rest = _retire_column(pool, w, fed, j)
     return grown, rest, applied
 
 
-def rebuild_joined_pool(pool, w_feed, units, ledger):
+def leave_joined_unit(pool, unit_id, ledger, *, pool_tag):
+    """T117a r3 point 2: joined unit `unit_id` leaves `pool` (KernelLsmPool.plan_leave/apply_leave: a
+    reversible mask, N never shrinks). The leave row is checked by a dry apply, journaled write-ahead
+    as ONE "leave" row with `pool_tag` and the staged params, then applied; no ledger row is deleted.
+    REFUSED: a unit with no join row for this pool on `ledger`. Returns the applied row."""
+    joins = [
+        r
+        for r in ledger.events()
+        if r.get("kind") == "join" and r.get("pool") == pool_tag and r.get("unit_id") == unit_id
+    ]
+    if not joins:
+        raise ValueError(f"REFUSED: unit {unit_id!r} never joined pool {pool_tag!r}")
+    plan = pool.plan_leave(joins[0]["n"])
+    record = dict(plan, unit_id=unit_id, pool=pool_tag, params=pool.apply_leave(plan, dry=True))
+    ledger.record_event({"kind": "leave", **record})
+    return pool.apply_leave(record)
+
+
+def rebuild_joined_pool(pool, w_feed, units, ledger, *, pool_tag):
     """P4b: `pool` and its born feed (`w_feed` over the born fed `units`) rebuilt from every
-    journaled "join" row in lake order, the pool through KernelLsmPool.apply_join (the one apply
+    journaled "join" and "leave" row of `pool_tag` in lake order (a leave through
+    KernelLsmPool.apply_leave; the feed is unchanged by it), the pool through KernelLsmPool.apply_join (the one apply
     path; a row for another N is REFUSED there) and the feed by the same handover the live join
     made (RULING items 5-6, enforcer #7299 MAJOR-1). REFUSED, before that row's apply: a row with no
     journaled params (unverifiable), a joined unit that is not a fed unit, a column that is not the
@@ -165,12 +210,19 @@ def rebuild_joined_pool(pool, w_feed, units, ledger):
     drawn from another seed passes it (enforcer #7333 NIT).
     Returns (pool, w_feed, the units left)."""
     for row in ledger.events():
-        if row.get("kind") != "join":
+        if row.get("kind") not in ("join", "leave"):
+            continue
+        if "pool" not in row:  # an untagged row can never be told apart from another pool's
+            raise ValueError(f"REFUSED: untagged {row['kind']} row for unit {row.get('unit_id')}")
+        if row["pool"] != pool_tag:
             continue
         if row.get("params") is None:
             raise ValueError(f"REFUSED: join row for unit {row.get('unit_id')} has no params")
+        if row["kind"] == "leave":
+            pool.apply_leave(row)
+            continue
         w_feed, fed, j = _feed_column(pool, w_feed, units, row["unit_id"])
-        if w_feed[:, j].tolist() != row["retired_feed"] or fed[j].sign != row["sign"]:
+        if _column_crc(w_feed[:, j]) != row["retired_feed_crc"] or fed[j].sign != row["sign"]:
             raise ValueError(f"REFUSED: unit {row['unit_id']}'s born feed is not the one it left")
         pool.apply_join(row)
         w_feed, units = _retire_column(pool, w_feed, fed, j)

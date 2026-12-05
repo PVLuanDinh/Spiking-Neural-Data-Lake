@@ -1,0 +1,89 @@
+# Joined vs kept feed-only: pre-registration DRAFT r1 (T117a r3 point 6)
+
+DRAFT, 2026-12-05, cloud thread "Build the join-fed unit live caller". Nothing is frozen and nothing has run. No
+seed has been claimed. It goes to the reviewer debate (C and D) under Luan's standing rule of 2026-12-05 08:39Z.
+It decides one thing: does a fed unit that JOINS THE reservoir (decided design, JOIN-CALLER-DESIGN-1205.md r3/r4)
+do better than the same unit KEPT feed-only? If not, the join is not built into the live path (P8) and the seam is
+deleted under dormancy_gate EXEMPT["feed_readout"]'s retire clause.
+
+## 1. Why a join could matter (the hypothesis)
+
+A fed unit drives the pool only through its feed column, and only on turns of the problem it was grown for (its
+52-code drive). A joined unit is a pool unit: it receives every percept through its encoder row (option (c): its
+own 52 input weights zero-padded to 64, scale matched by a fixed rule) and recurrent input, and sends k re-pointed
+recurrent edges. So the join's claimed gain is **reuse**: a later problem learns faster or better on a pool that
+holds joined units than on a pool where the same units stay feed-only. The cost to rule out is **retention** on
+the problem the units were grown for.
+
+## 2. Arms (paired: same seed, same grown population, same teaching stream)
+
+- **FEED** (control, the engine without the join): the solved population keeps its m fed units as feed columns.
+- **JOIN**: the same m units joined in unit_id order (`join_fed_unit`, pool tag `contrast`), each with the
+  option (c) encoder row; the readout reads the new pool units with zero weight by name (r3 point 3).
+- **JOIN-RAND** (the control that is not the method): m joins with seed-law encoder rows
+  (`w_in(recording_seed, N + 1)[N]`) and random signs at the same E/I count. It separates "the pool got m more units"
+  from "the pool got THESE units".
+
+## 3. Population and problems
+
+- Problem A (grown for): a G3 posed problem that a dev seed solves with grown fed units on F32's fork of the
+  reservoir. Candidate: `ii.twin` (the canonical learner without its plasticity stack learns it in 97 epochs on dev
+  seed 9000, PR 23 memory). OPEN VALUE V-A.
+- Problem B (reuse): a second posed problem, taught after the join on the same pool, with no new growth. Candidate:
+  `ii.xor` (same input family, different labelling). OPEN VALUE V-B.
+- m: the units A's solve admitted (recorded, not chosen).
+
+## 4. Measures
+
+- **Primary (reuse)**: held-out accuracy on B after a fixed teaching budget E_B, JOIN minus FEED, paired by seed.
+- **Guard (retention)**: held-out accuracy on A after B's teaching, JOIN minus FEED; non-inferiority margin
+  OPEN VALUE V-M (recommended 0.02, the T4 margin line Luan set for one-grower).
+- **Same-process re-read** (r3 point 6): right after the joins and before any B teaching, A's held-out accuracy is
+  re-read in the same process; a drop beyond V-M is reported and stops that seed's JOIN arm (recorded as a miss).
+- **Secondary**: JOIN minus JOIN-RAND on the primary (is it these units, or just more units?).
+
+## 5. Decision rule
+
+- Build the join into the live path only if the primary is superior (paired t over S seeds, bar from
+  `infra/paired_statistic.T_BAR`, degenerate reads NOT MET, the G3 rule 9a) AND the retention guard is
+  non-inferior AND JOIN beats JOIN-RAND on the primary.
+- Otherwise: NOT MET; the join is not wired live; the seam's deletion is proposed (P8). Leave infrastructure stays
+  only if another consumer needs it (none known).
+- S = 8 seeds (G3's family size), OPEN VALUE V-S; a power check from the dev pilot sets it before freezing.
+
+## 6. Reds (each must be reachable before the freeze)
+
+- R1: a planted reuse effect is detected. Fixture: B's labels made a function of the joined units' input slots;
+  JOIN must beat FEED.
+- R2: a planted harm is caught. Fixture: joins whose re-pointed entries carry flipped weights; the retention guard
+  must fail.
+- R3: an identical-arms run (JOIN = FEED by construction, m = 0) reads NOT MET.
+- R4: the same-process re-read fires on a planted corrupt join row (unit_crc broken -> REFUSED before the write).
+
+## 7. Seeds, home, scale
+
+- Dev seeds only, from the 9900-9999 build/dev block that `feed_readout._build_seed` accepts; the exact block is
+  claimed on the coordinator's board before any run. No registered family is touched.
+- One fresh home per (seed, arm) (G3 2.12a isolation); never the live lake; the transaction copy is never flushed.
+- Runs in the cloud are fixture-sized; anything that needs Luan's machine (fingerprint pins) is listed, not run.
+
+## 8. Open values (each needs a recommendation and the debate)
+
+| id | value | recommendation |
+|---|---|---|
+| V-A | problem A | `ii.twin` |
+| V-B | problem B | `ii.xor` |
+| V-E | B's teaching budget E_B | the registered attempt (E = 400, stable-10 early end), actual epochs recorded |
+| V-M | retention margin | 0.02 |
+| V-S | seeds | 8, revised by the dev pilot's power check |
+| V-R | the encoder-row scale rule | divide the padded 52-row by its norm and multiply by `mean_row_norm` of the born encoder (`recurrent_pool.rescale_rows`), fixed |
+| V-W | readout width after a join | the Part D learner gains one input per joined unit at weight 0 (`growable.grow_rows`), by name |
+
+## 9. Dependencies
+
+- F32 landed (posed reads on THE reservoir's fork).
+- A posed population that solves A with grown fed units on a dev seed (the G3 posed-path runner; ArmLearner works on
+  the chat path, so this may need its own adapter: to be checked before the freeze).
+- PR 14 thread's encoder-swap rule (4840fd05): joined rows kept across any swap; until its journal exists, any swap on
+  Brain.reservoir is refused, so the contrast never swaps.
+- Readout width growth (V-W) touches the Part D learner (readout code owned outside this thread): a one-function ask.

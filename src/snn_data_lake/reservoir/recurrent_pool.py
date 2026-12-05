@@ -332,6 +332,24 @@ def _lsm_draw(seed, n, k, w):
 JOIN_TAG = "g3-join"
 
 
+#: T117a r3 (docs/handoff/JOIN-CALLER-DESIGN-1205.md, DECIDED): a join row journals the prior source of
+#: every entry it re-points and a unit digest; a row without this schema is a v1 row (no leave possible)
+JOIN_SCHEMA = "join.v2"
+LEAVE_SCHEMA = "leave.v1"
+
+
+def unit_crc(sign, encoder_row, model=None):
+    """crc32 of a joined unit's own fields (its Dale sign, encoder row and, when not LIF, its model
+    name), which apply_join's params fingerprint does not cover (PR 34 review point 2). The "model"
+    key is reserved for Phase B (PR 33); absent and "lif" are one meaning, so one encoding, and a row
+    without it hashes as before."""
+    row = None if encoder_row is None else [float(x) for x in encoder_row]
+    body = {"sign": int(sign), "encoder_row": row}
+    if model not in (None, "lif"):
+        body["model"] = str(model)
+    return crc_json(body)
+
+
 def join_stream(join_seed, n):
     """The declared join seed stream of the join that makes unit n: random.Random over the string
     "g3-join|<join_seed>|<n>" (a str seed is hashed by sha512, the same on every run and platform),
@@ -561,6 +579,17 @@ def _lineage_host(frac_bits, p_parts):
     return int(frac_bits), int(p_parts)
 
 
+#: structure kinds that change the pool but that `KernelLsmPool.replay_structure` does not apply yet:
+#: REFUSED by name, never passed over (reviewer C on PR 38). The encoder swap row is designed on
+#: PR 14's stack (encoder-swap note r2); remove its name here when its replay is built.
+UNBUILT_STRUCTURE_ROWS = ("reservoir_encoder_swap", "reservoir_encoder_swap_commit")
+#: The row kinds a v4 record's structure_watermark counts, declared once (reviewers C and D,
+#: 2026-12-05 10:32Z): this pool's join, leave and COMMITTED encoder-swap rows (PR 41's commit row;
+#: a pending swap row and a block row do not change the pool), in journal order. Replay still
+#: refuses the swap kinds by name until their replay is built; a change to this tuple is a new schema.
+WATERMARK_ROW_KINDS = ("join", "leave", "reservoir_encoder_swap_commit")
+
+
 class KernelLsmPool(LsmPool):
     """g1 hosted on KernelTick: LsmPool's network (the same draws, realization seed and index; never
     a second candidate), its recurrent weights compiled once into fixed-point bundles at the
@@ -622,6 +651,8 @@ class KernelLsmPool(LsmPool):
         self._s = None
         self._signs = None  # every born unit is unsigned; join() writes each joined unit's sign
         self._observer = None  # the pool-level (pool, activity) callback; see the observer property
+        self._joined = {}  # pool index -> {(row, slot): prior source} of each v2 join applied
+        self._left = set()  # pool indices of joined units that left (masked; N never shrinks)
         super().__init__(pre, w, config, form, w_in, **kwargs)
         if self._spec.scales == "matched":  # A25.4: a fitted constant, fail closed elsewhere
             from snn_data_lake.growth.neuron_zoo import MATCHED_CONFIG, MATCHED_UNITS
@@ -842,6 +873,9 @@ class KernelLsmPool(LsmPool):
 
     def step(self, u):
         u = np.asarray(u, dtype=np.float64)
+        if self._left:  # a unit that left takes no external drive (percept_fed's feed included)
+            u = u.copy()
+            u[sorted(self._left)] = 0.0
         fired = self._kt.tick(self._quantize_drive(self.g * u))
         s = np.zeros(self.n, dtype=bool)
         s[fired] = True
@@ -912,15 +946,18 @@ class KernelLsmPool(LsmPool):
         retargeted = [[int(i), int(c)] for i, c in zip(*np.nonzero(matched), strict=True)]
         retargeted = [cell for cell in retargeted if rng.random() < chance]
         record = {
+            "schema": JOIN_SCHEMA,
             "n": n,
             "sign": sign,
             "seed": int(join_seed),
             "retargeted": retargeted,
+            "prior": [int(self.pre[i, c]) for i, c in retargeted],
             "pre_row": pre_row,
             "w_row": w_row,
             "encoder_row": None if encoder_row is None else [float(x) for x in encoder_row],
             "rows_without_sign": int(np.count_nonzero(~matched.any(axis=1))),
         }
+        record["unit_crc"] = unit_crc(sign, record["encoder_row"], record.get("model"))
         return record
 
     def apply_join(self, record, *, dry=False):
@@ -962,6 +999,15 @@ class KernelLsmPool(LsmPool):
             raise ValueError("REFUSED: a retargeted entry lies outside the pool's rows and slots")
         if np.any(np.sign(self.w[cells[:, 0], cells[:, 1]]) != sign):
             raise ValueError("REFUSED: a retargeted entry's weight is not the unit's sign (C17)")
+        v2 = record.get("schema") == JOIN_SCHEMA
+        if v2:
+            prior = [int(p) for p in record["prior"]]
+            if prior != [int(self.pre[i, c]) for i, c in cells]:
+                raise ValueError("REFUSED: the journaled prior sources are not the pool's")
+            if int(record["unit_crc"]) != unit_crc(
+                sign, record.get("encoder_row"), record.get("model")
+            ):
+                raise ValueError("REFUSED: the join row's unit digest breaks its sign/encoder row")
         row = record.get("encoder_row")
         if (row is None) != (self.w_in is None):
             raise ValueError("REFUSED: an encoder row joins a pool with an encoder, and only one")
@@ -1017,9 +1063,129 @@ class KernelLsmPool(LsmPool):
             self._kt._acc[part][:] = grow_vector(old_kt._acc[part].tolist(), n + 1)
         self._kt.tick_index = old_kt.tick_index
         self._s = np.array(grow_vector(old_s.tolist(), n + 1, fill=False), dtype=bool)
+        if v2:
+            self._joined[n] = {(int(i), int(c)): p for (i, c), p in zip(cells, prior, strict=True)}
         if self.boundary is not None:
             self.boundary = self.params_fingerprint()
         return dict(record, n=n, sign=sign, boundary=self.boundary, params=staged)
+
+    # -- a joined unit leaves (T117a r3 point 2): a reversible mask, N never shrinks ----------------
+
+    def plan_leave(self, unit):
+        """The leave row for joined unit `unit`, never applied: every entry its join re-pointed that
+        still points at it goes back to its prior source, following the chain past units that left
+        (a later join that took the entry restores it at its own leave). REFUSED: a unit that is not
+        a v2-joined unit of this pool, or one that already left."""
+        if unit not in self._joined or unit in self._left:
+            raise ValueError(f"REFUSED: unit {unit} is not a joined unit that can leave")
+        restored = []
+        for (i, c), target in sorted(self._joined[unit].items()):
+            if int(self.pre[i, c]) != unit:
+                continue  # a later join holds the entry; its own leave restores it
+            # past units that left, as far as each took the entry by its own join; a left unit
+            # that holds the entry another way (drawn in a later unit's own row) ends the walk
+            while target in self._left and (i, c) in self._joined[target]:
+                target = self._joined[target][(i, c)]
+            restored.append([i, c, int(target)])
+        return {"schema": LEAVE_SCHEMA, "n": self.n, "unit": int(unit), "restored": restored}
+
+    def apply_leave(self, record, *, dry=False):
+        """Apply one leave row (the live leave and a restart's rebuild): the restored entries take
+        their prior sources back (weights kept), the unit's own row and encoder row are zeroed, and
+        its membrane, fired bit and in-flight charge go to rest, and `step` masks its external drive,
+        so it never fires again. "Reversible" means recoverable from the ledger (the join row keeps
+        the unit's row and encoder row); no path reverses a leave yet. The table
+        is recompiled and the boundary re-anchored. REFUSED, before any write: a row for another N,
+        a bundle in flight, a row that is not the plan this pool's history makes, or journaled
+        `params` that are not the staged ones. `dry` returns the staged params fingerprint."""
+        if int(record["n"]) != self.n:
+            raise ValueError(
+                f"REFUSED: the leave row is for N = {record['n']}, this pool has {self.n}"
+            )
+        if any(slot for ring in self._kt._rings for slot in ring):
+            raise ValueError("REFUSED: a delay ring holds an in-flight bundle at a leave")
+        unit = int(record["unit"])
+        plan = self.plan_leave(unit)
+        if [list(map(int, cell)) for cell in record["restored"]] != plan["restored"]:
+            raise ValueError("REFUSED: the leave row is not the plan the pool's joins make")
+        pre, weights = self.pre.copy(), self.w.copy()
+        for i, c, target in plan["restored"]:
+            pre[i, c] = target
+        weights[unit] = 0.0
+        syn = self._compile(pre, weights)
+        staged = self.params_fingerprint(syn, {"pre": pre, "w": weights})
+        expected = record.get("params")
+        if expected is not None and int(expected) != staged:
+            raise ValueError("REFUSED: the leave makes other params than its journaled fingerprint")
+        if dry:
+            return staged
+        self.pre, self.w, self._syn = pre, weights, syn
+        self._kt.syn = syn
+        if self.w_in is not None:
+            self.w_in[unit] = 0.0
+        self._kt.state.arrays["v"][unit] = 0.0
+        for part in range(self.p_parts):
+            self._kt._acc[part][unit] = 0
+        self._s[unit] = False
+        self._left.add(unit)
+        if self.boundary is not None:
+            self.boundary = self.params_fingerprint()
+        return dict(plan, boundary=self.boundary, params=staged)
+
+    def replay_structure(self, rows, *, pool_tag, until_n=None, until_rows=None):
+        """A restart's pool half of the join seam (P4b): every journaled "join" and "leave" row of
+        `pool_tag` in `rows` (lake order) applied through apply_join / apply_leave, the paths the
+        live join and leave apply by. Rows of other kinds and of other pools are passed over. REFUSED
+        by name, never skipped: a structure kind not built yet (UNBUILT_STRUCTURE_ROWS), a join or
+        leave row with no pool tag, or with no journaled params
+        (unverifiable). With `until_n` (a record without a structure watermark, read by its size):
+        replay stops once the pool has `until_n` units and the join rows after that point are
+        returned unapplied; a leave row of this pool is then REFUSED, because a leave does not
+        change N and the record's size cannot say whether it was flushed before or after it (the
+        v3 structure_watermark answers that). With `until_rows` (a v4 record's structure_watermark:
+        the count of this pool's join and leave rows applied when the record was flushed): the first
+        `until_rows` of this pool's join and leave rows are applied and the later ones (leaves
+        included) returned unapplied; a watermark past the journal's rows is REFUSED. Without
+        either, returns []. Dated 2026-12-05:
+        growth/feed_readout.rebuild_joined_pool loops the same rows for the pool and its feed; at
+        T117a its pool half is removed in favour of this method."""
+        if until_n is not None and until_rows is not None:
+            raise ValueError("REFUSED: one of until_n or until_rows, not both")
+        rest, applied = [], 0
+        for row in rows:
+            kind = row.get("kind")
+            if kind in UNBUILT_STRUCTURE_ROWS:
+                raise ValueError(
+                    f"REFUSED: a {kind!r} row changes the pool and no replay applies it"
+                )
+            if kind not in ("join", "leave"):
+                continue
+            if row.get("pool") is None:
+                raise ValueError(
+                    f"REFUSED: a {kind!r} row with no pool tag (unit {row.get('unit_id')})"
+                )
+            if row["pool"] != pool_tag:
+                continue
+            if until_n is not None and kind == "leave":
+                raise ValueError(
+                    "REFUSED: a 'leave' row needs the record's structure watermark; the record's "
+                    "size cannot place it"
+                )
+            if (until_n is not None and self.n >= until_n) or (
+                until_rows is not None and applied >= until_rows
+            ):
+                rest.append(row)
+                continue
+            if row.get("params") is None:
+                raise ValueError(f"REFUSED: {kind} row for unit {row.get('unit_id')} has no params")
+            (self.apply_join if kind == "join" else self.apply_leave)(row)
+            applied += 1
+        if until_rows is not None and applied < until_rows:
+            raise ValueError(
+                f"REFUSED: the record's structure watermark {until_rows} is past the journal's "
+                f"{applied} structure rows for pool {pool_tag!r}"
+            )
+        return rest
 
     def fingerprint(self):
         """crc32 of the complete continuation state, independent of P: the percept count and the
@@ -1972,6 +2138,72 @@ def _row(pool, activity):
 
 def _percepted(pool, drives):
     return [(*_row(pool, pool.percept_drive(u)), pool.count) for u in drives]
+
+
+# ---- manifest ------------------------------------------------------------------------------------
+
+
+def declare_ports(manifest):
+    """FCC E5 registrant: the pool's transport sink (encoder_in + edge), activity source, feed sink."""
+    from snn_data_lake.engine.wiring_manifest import Port
+
+    # Owner drawing connection 3 (transport): the brain's carried encoder block lands here.
+    # arbitrate: replace_encoder swaps W_in wholesale (above) -- two encoders cannot sum; a
+    # second carrier must win, not add. Shape from THIS module's pinned birth constants.
+    manifest.declare_port(
+        "recurrent_pool",
+        Port(
+            name="encoder_in",
+            region="cortex",
+            shape=(N, N_IN),
+            dtype="f4",
+            unit="weight",
+            encoding="VEC_DENSE",
+            kind="IN",
+            declaring_module="recurrent_pool",
+            join_policy="arbitrate",
+        ),
+    )
+    manifest.declare_edge("brain", "carried_encoder_out", "recurrent_pool", "encoder_in")
+    # Owner drawing connection 4 (reservoir): the pool's mean per-unit activity
+    # (percept_drive's `total / t_in`; percept/percept_fed are its two front doors) is the
+    # readout's feature vector. The CONSUMER (interaction_learning.declare_ports) declares
+    # that edge -- this half is only the typed source.
+    manifest.declare_port(
+        "recurrent_pool",
+        Port(
+            name="activity_out",
+            region="cortex",
+            shape=(N,),
+            dtype="f4",
+            unit="activity",
+            encoding="VEC_DENSE",
+            kind="OUT",
+            declaring_module="recurrent_pool",
+            delivery_policy="all-or-none",
+        ),
+    )
+    # Owner drawing connection 2 (feed), phase 3: the grown units' drive lands here. percept_fed
+    # ADDS the feed to the encoder drive (`W_in @ x`), so join_policy="sum" is the LITERAL
+    # mechanism, not a choice. The source (grown_feed.feed_drive_out) rides in grown_feed's
+    # REGISTRANTS row; this consumer declares its subscription and THE edge (the registrant
+    # convention). grown_feed's label comes from the annex (brain_atlas.GROWN_NEURON_ANNEX,
+    # owner D-543), so region_check resolves both endpoints without either inventing anatomy.
+    manifest.declare_port(
+        "recurrent_pool",
+        Port(
+            name="feed_in",
+            region="cortex",
+            shape=(N,),
+            dtype="f4",
+            unit="drive",
+            encoding="VEC_DENSE",
+            kind="IN",
+            declaring_module="recurrent_pool",
+            join_policy="sum",
+        ),
+    )
+    manifest.declare_edge("grown_feed", "feed_drive_out", "recurrent_pool", "feed_in")
 
 
 # ---- the self-check ------------------------------------------------------------------------------

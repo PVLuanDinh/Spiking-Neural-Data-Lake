@@ -103,6 +103,37 @@ def random_feed(w_feed, units, seed):
     return out
 
 
+# ---- manifest ------------------------------------------------------------------------------------
+
+
+def declare_ports(manifest):
+    """FCC E5 registrant (phase 3): the feed source -- the grown units' drive toward the pool."""
+    from snn_data_lake.engine.wiring_manifest import Port
+    from snn_data_lake.reservoir.recurrent_pool import N as _pool_units
+
+    # Owner drawing connection 2 (feed): feed_drive is one external drive per pool unit
+    # (w_feed @ segment_psp); the pool consumes it at percept_fed, and that consumer declares
+    # the sink and THE edge (the registrant convention). Shape DERIVED from the pool's pinned
+    # birth constant, never retyped. Region "cortex" is this module's GROWN_NEURON_ANNEX label
+    # (brain_atlas, owner D-543): the grown units are placed in H01 cortical layers with Dale
+    # signs by growth/placement.py, which the frozen atlas holds under "cortex" -- no "growth"
+    # label was invented.
+    manifest.declare_port(
+        "grown_feed",
+        Port(
+            name="feed_drive_out",
+            region="cortex",
+            shape=(_pool_units,),
+            dtype="f4",
+            unit="drive",
+            encoding="VEC_DENSE",
+            kind="OUT",
+            declaring_module="grown_feed",
+            delivery_policy="all-or-none",
+        ),
+    )
+
+
 def main():
     units = (GrownUnit(0, (0.0,), 1.0, 4, +1, (0.0,)), GrownUnit(1, (0.0,), 1.0, 4, -1, (0.0,)))
     w = np.array([[1.0, -2.0], [0.5, -1.0]])

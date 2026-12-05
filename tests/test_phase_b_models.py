@@ -487,6 +487,14 @@ def test_model_list_survives_reset_copy_and_fork():
     assert dup.fingerprint() == pool.fingerprint()
 
 
+
+def _with_model(rec, model):
+    """A join row carrying `model`, its unit digest recomputed (PR 34's unit_crc covers the model)."""
+    out = dict(rec, model=model)
+    if "unit_crc" in out:
+        out["unit_crc"] = rp.unit_crc(out["sign"], out.get("encoder_row"), model)
+    return out
+
 def test_join_row_model_key():
     pool = _pool(MIXED)
     _percepts(pool, 5)
@@ -494,9 +502,9 @@ def test_join_row_model_key():
     rec = pool.draw_join(1, 7, row)
     assert "model" not in rec  # the grower writes none (A22.5)
     with pytest.raises(ValueError):
-        pool.apply_join(dict(rec, model="nope"), dry=True)
+        pool.apply_join(_with_model(rec, "nope"), dry=True)
     a_before = pool._kt.state.arrays["a"][: rp.N].copy()
-    pool.apply_join(dict(rec, model="alif"))
+    pool.apply_join(_with_model(rec, "alif"))
     st = pool._kt.state.arrays
     assert st["model"][rp.N] == 1 and st["a"][rp.N] == 0.0
     assert np.array_equal(st["a"][: rp.N], a_before)
@@ -504,8 +512,8 @@ def test_join_row_model_key():
     assert pool._kt.state.arrays["model"][rp.N] == 1  # write-once, survives the rebuild
     plain = _pool()
     with pytest.raises(ValueError):  # a pure-LIF pool's registry holds no alif
-        plain.apply_join(dict(plain.draw_join(1, 7, row), model="alif"), dry=True)
-    plain.apply_join(dict(plain.draw_join(1, 7, row), model="lif"))
+        plain.apply_join(_with_model(plain.draw_join(1, 7, row), "alif"), dry=True)
+    plain.apply_join(_with_model(plain.draw_join(1, 7, row), "lif"))
     assert "model" not in plain._kt.state.arrays
 
 
@@ -703,7 +711,7 @@ def test_r_join_coin_never_reads_the_vector_and_join_never_repoints_it():
     assert aut.draw_join(1, 99, enc) == pure.draw_join(1, 99, enc)
     before = aut._self_w.copy()
     row = aut.draw_join(-1, 99, enc)
-    aut.apply_join(dict(row, model="autapse"))
+    aut.apply_join(_with_model(row, "autapse"))
     assert np.array_equal(aut._self_w[:-1], before)
     assert aut._self_w[-1] == autapse_weight(rp.DEV_SEED, rp.N, -1) < 0  # signed unit: its sign
     aut.apply_join(aut.draw_join(1, 100, enc))  # no model key: lif, entry 0
@@ -917,7 +925,7 @@ def test_r_join_coin_and_feed_law_over_all_three_vectors(monkeypatch):
     enc = rp.w_in(rp.DEV_SEED)[0]
     assert aut.draw_join(1, 99, enc) == pure.draw_join(1, 99, enc)
     before = aut._self_w.copy()
-    aut.apply_join(dict(aut.draw_join(-1, 99, enc), model="autapse"))
+    aut.apply_join(_with_model(aut.draw_join(-1, 99, enc), "autapse"))
     assert np.array_equal(aut._self_w[:-1], before)
     assert list(aut._self_w[-1]) == [autapse_weight(rp.DEV_SEED, rp.N, -1, d) for d in (1, 2, 3)]
     assert (aut._self_w[-1] < 0).all()

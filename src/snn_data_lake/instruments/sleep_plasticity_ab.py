@@ -58,8 +58,8 @@ from pathlib import Path
 from typing import NamedTuple
 from unittest.mock import patch
 
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast, paired_t
-from snn_data_lake.instruments.staged_sleep_bout import run_bout as g6_run_bout
+from snn_data_lake.engine.staged_sleep_bout import run_bout as g6_run_bout
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast, paired_t
 from snn_data_lake.substrate.home import lake_snapshot, live_lake_untouched
 
 S = 8  # confirmatory seeds per contrast (Part F)
@@ -322,7 +322,7 @@ def _f5_bout(b, ixn, arm, seed, red, log, observers):
     # POST-DATA amendment 2026-10-13, owner-question2105/owner-answer2106:
     # K10c admits EXACTLY this arm's one R2 bout frame; every other scratch write is RED.
     # K10a/b/d and historical records/results are unchanged.
-    from snn_data_lake.instruments.staged_sleep_bout import bout_payload
+    from snn_data_lake.engine.staged_sleep_bout import bout_payload
     from snn_data_lake.substrate.binlog import _LEN
     from snn_data_lake.substrate.learner_events import KIND_SPECS
 
@@ -705,7 +705,7 @@ class Verdict(NamedTuple):
     degenerate: bool
     t: float
     fpr: float  # operative: 2^8 flips under the ACTUAL verdict rule
-    ref_fpr: float  # reference: paired_contrast.contrast's own rate (the incumbent t-test rule)
+    ref_fpr: float  # reference: paired_statistic.contrast's own rate (the incumbent t-test rule)
     mean: float
     sd: float
     lower95: float
