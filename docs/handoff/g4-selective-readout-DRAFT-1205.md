@@ -280,3 +280,62 @@ board-claimed.
 6. **FORCED's reading rule** is in section 7 item 1 (cause confirmed iff FORCED beats INC on the exact one-sided
    paired test at 0.05 within the decoy source; else cause unconfirmed and O1 read on solved rate alone). Displaced
    picks recorded per seed.
+
+## 9. RECORD -- the O1 contest (run 2026-12-05 17:20-17:36Z on head e794d00f; Luan's go 17:19Z; SEEDS.md line 66)
+
+Rows: specs/022-unified-brain-arc/evidence/g4-part-d/o1-contest-1205.jsonl (432 cells, 0 refused, each row carries the
+head). Rule: sections 7-8 and 8.4, written before the run. Bars read on the ONE future read; validation beside it.
+
+**Readout every cell uses** (C+D's caveat, 17:35Z): G3's canonical incumbent `SpikingInteractionLearner`, stack OFF:
+52 inputs, hashed word features (graded, tie-broken), Thorpe rank-order code (one spike per input at its rank
+latency), t_post = 6, nine label neurons. The grown units add graded PSP drive (`segment_psp`) through the chat port.
+It is NOT the posed pool learner (no binary reservoir-pool features). The witnesses alone (P0) solve 48/48 on c1d,
+so the read window does not block c1d. S0C1's N0 (no units) 0/48 could include a read-window effect; this contest
+does not test the frozen read.
+
+Solved on the future read, of 16 (95 % Wilson interval):
+
+| c1d | D = 26 | D = 52 | D = 104 |
+|---|---|---|---|
+| P0 | 16 [0.81, 1] | 16 | 16 |
+| INC (incumbent top 9) | 6 [0.18, 0.61] | 6 [0.18, 0.61] | 0 [0, 0.19] |
+| O1 | 12 [0.51, 0.90] | 10 [0.39, 0.82] | 7 [0.23, 0.67] |
+| CEIL (witnesses + 7 random) | 14 [0.64, 0.97] | 14 | 15 [0.72, 0.99] |
+| FORCED (INC + both witnesses) | 13 [0.57, 0.93] | 15 | 11 [0.44, 0.86] |
+
+| i.S0C1 (random units only) | D = 26 | D = 52 | D = 104 |
+|---|---|---|---|
+| N0 | 0 | 0 | 0 |
+| INC | 13 | 15 | 16 |
+| O1 | 13 | 15 | 16 |
+| ALL (unselected) | 14 | 16 | 16 |
+
+Readings under the pre-written rule:
+- **O1 bar: NOT MET.** O1 solves 12, 10, 7 of 16, under 14 at every D. O1 does beat INC, pooled on c1d: 20 seeds won,
+  3 lost, exact one-sided p = 0.00024. Seeds lost against INC: 3 (listed in the rows).
+- **Cause: CONFIRMED.** FORCED beats INC 27 won / 0 lost (p = 7e-9). Dropping the jointly useful witnesses is what
+  breaks the incumbent pick.
+- **S0C1: informative at every D; O1 vs INC 2 won / 2 lost**, so the "no loss" requirement holds. But S0C1 barely
+  dilutes: unselected random units solve 46/48. It does not stress selection the way c1d does.
+- **Adoption: NO** (the c1d bar is unmet). O1 is not adopted into G3.
+- **Fallback qualifies:** O1 failed and dropped a witness on 2, 4 and 7 seeds at D = 26, 52, 104. Seeds where O1 kept
+  both witnesses solved 28/35; seeds with a witness dropped solved 1/13. Per section 7 item 3, the named next step is
+  the pairwise look-ahead.
+
+Mechanism and cost reports (8.4 items 4-5):
+- **Copies often did not stabilise within E_res = 40:** on c1d, 64, 86 and 95 of 144 picks at D = 26, 52, 104; on
+  S0C1, 144/144 at every D. So O1's residuals were mostly read on copies that had not stabilised; the 40-epoch pin was
+  short, as A warned.
+- **Teaching cost:** O1's copy teaching was a median of 8,960 / 10,528 / 10,976 presentations per c1d selection, and
+  2,880 on S0C1. A whole 400-epoch attempt is at most 3,200 presentations, so O1's selection cost about 3x its own
+  attempt. If O1 or a successor is adopted, this enters G3's matched-epoch accounting.
+- **Drops per seed (median):** silent 1/4/8 and duplicate 1/3/15 on c1d; duplicate 9/26/66 on S0C1 (random
+  expressible units on the i-family texts repeat few firing patterns).
+- Every O1 seed kept 9 units (stop "m"; the margin never stopped early). The least-squares diagnostic picked a
+  different set on every seed (48/48), so least squares and the learner's own residual disagree here.
+- Even with both witnesses kept, O1's nine solved 28/35 against CEIL's 43/48. The seven other units O1 kept dilute
+  more than seven random ones: they were picked for their residual fit, and co-active, fitted units share the R-STDP
+  credit. That supports O2, which is needed anyway.
+- Validation vs future (bars use future): c1d INC 20 vs 12, O1 38 vs 29, FORCED 45 vs 39, CEIL 45 vs 43.
+
+Stack off, provisional until re-read after G2's repair. Nothing here touches T2 or a G3 arm.
