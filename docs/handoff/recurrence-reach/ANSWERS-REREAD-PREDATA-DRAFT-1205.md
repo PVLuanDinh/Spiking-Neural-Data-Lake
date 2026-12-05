@@ -17,17 +17,17 @@ recurrent wiring (and a join-sized change of it) change answers?
 - Seeds: brain seeds 48745-48752 (8, fresh, board line 98), learner seeds 0, 1, 2, 3 (the factory's `seed`),
   so 32 (brain, learner) pairs per problem.
 - Problems: every entry of taught_problems.PROBLEMS (the 11 of the census).
-- Teaching: epochs of `learn_part_d_episode`; after each epoch an intact read of the read split
-  (`read_held`, label-free). Stop at `solves_stably` (taught_problems.STABLE consecutive solved
+- Teaching: epochs of `learn_part_d_episode`; after each epoch an intact read of the validation split
+  (`read_held`, label-free; the future split is the held-out report only). Stop at `solves_stably` (taught_problems.STABLE consecutive solved
   epoch-end reads) or at E_max = 100 epochs. Builder's choice, for C+D: E_max 100.
 - Arms as in r2: NEG, ZERO, ENC0, the six single joins (seeds 7-12) and the 8-join copy, plus
   SAME: an identical re-read of the intact pool (r1, D). SAME must change zero answers, else that
-  seed is VOID for the problem.
+  brain seed is VOID for every problem (build point 1 below).
 
 ## What counts
 
 - A **counted cell** is a (brain seed, learner seed, problem) where the learner is fully correct on
-  the read split at the stop AND ENC0 changes at least one answer. Every other cell is NOT READ and
+  the validation split at the stop AND ENC0 changes at least one answer. Every other cell is NOT READ and
   listed by reason (not solved / answers cannot move).
 - Per problem: **answers NOT READ** if it has fewer than 8 counted cells or they come from fewer
   than 4 brain seeds. Otherwise (r1, C+D) **REACHES ANSWERS** if reversed wiring (NEG) changes at
@@ -68,3 +68,9 @@ read.py at 379e2caf; that row's R1 cell and read-only zeroed twin are this text'
 rule (stably solved or E_max 100), learner seeds 0-3. Both texts and both readers are frozen at named
 commits and the single driver hash is confirmed by C+D before any seed. Shared void: a seed voided by
 either text (e.g. this text's SAME arm) is void for both.
+
+## Pre-data edit (2026-12-05 ~21:05Z, before any seed; C+D signed the split)
+
+"The read split" is named: "solved" and the epoch-end reads use the **validation** split; the future
+split is the held-out report only. The arms line now says what build point 1 already says (a SAME
+mismatch voids that brain seed for every problem). Nothing else changes.
