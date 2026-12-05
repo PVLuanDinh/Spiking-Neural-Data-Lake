@@ -429,3 +429,52 @@ time in `replay_located` framing and the `_read_s` / `unpack_episode` decode of 
 whole walk). Piece 2's time cost is close to its design estimate; the "per-record Python work" open question
 in the correction above is closed by this re-measure. Speeding up the recall-miss decode (an episode index,
 the research thread's suggestion) is a later piece, not owed here.
+
+## Owner-machine block B (2026-12-05: the full brain on copies of the real lake, 7,998,985 records, 3.46 GB)
+
+Old = piece 1's head 1b897f6c, new = PR 22 at 2cfd720c. Warm cache only: there is no cold-cache figure
+without a reboot.
+
+| measure | old | new | change |
+|---|---|---|---|
+| boot, `make_brain(persist=True)` | 128.2 s | 164.4 s | +36 s (+28%) |
+| RSS after boot | 6,213 MB | 1,360 MB | 4.6x less |
+| peak working set at boot | 6,292 MB | 1,361 MB | 4.6x less |
+| full lake replays during boot | 9 | 7 | strict pass 1 and 3 strict re-walks on both; BinLog opened once; catch_up rebuilt 0 times |
+| nights%4 sleep tick | 3.3 s | 7.6 s | +4.3 s |
+| peak after that tick | 6,294 MB | 1,720 MB | +360 MB during the tick |
+| replays in that tick | 2 | 1 | |
+| facts held by the tick / `GoalStore._events` | 30,452 / 0 | 30,452 / 0 | same |
+
+**Where the time goes.** Fewer walks, more time: each walk now reads the disk instead of the retired resident list.
+The resident list cost 0.2-0.6 s per pass; one full walk from disk with framing and decode costs about 3-9 s
+(the bare framing walk measured 3-4 s; the deep-recall walk with episode decode about 9 s). Seven walks at about
+5 s is the +36 s, and one decoding walk is the +4.3 s on the sleep tick. This is the price section 0 named for
+dropping the resident copy (a disk pass per walk instead of a memory pass), not a defect in the walk.
+
+**Weighed against the scale goal (millions to billions of neurons).** Both builds grow linearly with the lake, in
+different resources:
+
+- **Old:** 590 B/record of RAM for the life of the process. At 10x today's lake (80M records) that is about 47 GB
+  resident, and at 1e9 records about 590 GB. It stops booting on any machine long before the scale goal.
+- **New:** 16 B/record of RAM (1.3 GB at 80M records, 16 GB at 1e9), and boot time of about one disk walk per walk
+  site. At 80M records seven walks are about 6 minutes; at 1e9 they are over an hour.
+
+So the new build moves the limit from RAM, which is a wall, to boot time, which degrades. Neither scales on its
+own. What scales is not walking the whole lake at boot: cut the walk count (piece 1's walk cuts) and then a
+checkpointed boot plus an episode index. That is the neuroscience research thread's recommendation, and it reads
+only what changed since the last checkpoint.
+
+**Recommendation: no fix in piece 2, and an owed row.** Going back to a resident copy to win back 36 s would
+re-impose the 590 B/record wall, and reading the walks into memory once and sharing them is the same thing under
+another name. The cheaper steps (fewer walk sites, then a checkpointed boot) belong to piece 1 and to a later
+piece.
+
+- OWED ROW J2-O1 (dated 2026-12-05): boot walks the full lake 7 times. Each walk costs about 5 s per 8M records
+  from disk. Target: one walk (pass 1) plus reads that seek, then no full walk (checkpointed boot plus episode
+  index). Owner: piece 1 (walk cuts), then a new piece (checkpoint).
+- OWED ROW J2-O2 (dated 2026-12-05): the nights%4 sleep tick walks once from disk (+4.3 s per tick, +360 MB
+  transient). It falls with J2-O1's index.
+
+If Luan wants boot time held at the old figure now, that is a choice between memory and boot time, and it goes
+through research and debate first.
