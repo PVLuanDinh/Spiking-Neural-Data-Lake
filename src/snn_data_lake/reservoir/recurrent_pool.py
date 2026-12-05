@@ -57,6 +57,7 @@ that contract.
 #   gate's refusal type; nothing here steps a network
 
 import copy
+import hashlib
 import itertools
 import json
 import os
@@ -653,6 +654,7 @@ class KernelLsmPool(LsmPool):
         self._observer = None  # the pool-level (pool, activity) callback; see the observer property
         self._joined = {}  # pool index -> {(row, slot): prior source} of each v2 join applied
         self._left = set()  # pool indices of joined units that left (masked; N never shrinks)
+        self.leave_digest_log = []  # leave rows whose dropped-charge digest differed on replay
         super().__init__(pre, w, config, form, w_in, **kwargs)
         if self._spec.scales == "matched":  # A25.4: a fitted constant, fail closed elsewhere
             from snn_data_lake.growth.neuron_zoo import MATCHED_CONFIG, MATCHED_UNITS
@@ -1087,7 +1089,27 @@ class KernelLsmPool(LsmPool):
             while target in self._left and (i, c) in self._joined[target]:
                 target = self._joined[target][(i, c)]
             restored.append([i, c, int(target)])
-        return {"schema": LEAVE_SCHEMA, "n": self.n, "unit": int(unit), "restored": restored}
+        plan = {"schema": LEAVE_SCHEMA, "n": self.n, "unit": int(unit), "restored": restored}
+        if self._self_w is not None:  # autapse pools only: a pool without keeps PR 31's row shape
+            plan.update(self._leave_self_charge(unit))
+        return plan
+
+    def _leave_self_charge(self, unit):
+        """AUTAPSE-DELAYS Decided (b): what a leave of `unit` drops and zeroes. The unit's own
+        in-flight self bundles (they target the unit alone, so no survivor loses charge) as a count
+        and a digest over their canonical bytes, and the self-weights it zeroes (from the keyed
+        stream at join)."""
+        flight = self.in_flight()
+        mine = [] if flight is None else [r for r in flight.tolist() if r[1] == unit]
+        raw = np.asarray(sorted(mine), dtype="<i8").reshape(-1, 3).tobytes()
+        return {
+            "dropped": {
+                "count": len(mine),
+                "digest": hashlib.sha256(raw).hexdigest()[:16],
+                "form": "int64 little-endian [offset, pre, delay] rows, sorted",
+            },
+            "self_w_zeroed": [float(v) for v in np.atleast_1d(self._self_w[unit])],
+        }
 
     def apply_leave(self, record, *, dry=False):
         """Apply one leave row (the live leave and a restart's rebuild): the restored entries take
@@ -1102,18 +1124,30 @@ class KernelLsmPool(LsmPool):
             raise ValueError(
                 f"REFUSED: the leave row is for N = {record['n']}, this pool has {self.n}"
             )
-        if any(slot for ring in self._kt._rings for slot in ring):
-            raise ValueError("REFUSED: a delay ring holds an in-flight bundle at a leave")
         unit = int(record["unit"])
-        plan = self.plan_leave(unit)
+        if self._self_w is None and any(slot for ring in self._kt._rings for slot in ring):
+            raise ValueError("REFUSED: a delay ring holds an in-flight bundle at a leave")
+        plan = self.plan_leave(unit)  # on an autapse pool, in_flight()'s precondition is checked
         if [list(map(int, cell)) for cell in record["restored"]] != plan["restored"]:
             raise ValueError("REFUSED: the leave row is not the plan the pool's joins make")
+        if (
+            self._self_w is not None
+            and record.get("self_w_zeroed", plan["self_w_zeroed"]) != (plan["self_w_zeroed"])
+        ):
+            raise ValueError("REFUSED: the leave row's zeroed self-weights are not the pool's")
         pre, weights = self.pre.copy(), self.w.copy()
         for i, c, target in plan["restored"]:
             pre[i, c] = target
         weights[unit] = 0.0
-        syn = self._compile(pre, weights)
-        staged = self.params_fingerprint(syn, {"pre": pre, "w": weights})
+        staged_params = {"pre": pre, "w": weights}
+        self_w = None
+        if self._self_w is not None:
+            self_w = self._self_w.copy()
+            self_w[unit] = 0.0
+            ring = np.array([max(self._spec.autapse_delays)], dtype=np.int64)
+            staged_params.update(self_w=self_w, max_delay=ring)
+        syn = self._compile(pre, weights, self_w)
+        staged = self.params_fingerprint(syn, staged_params)
         expected = record.get("params")
         if expected is not None and int(expected) != staged:
             raise ValueError("REFUSED: the leave makes other params than its journaled fingerprint")
@@ -1121,6 +1155,17 @@ class KernelLsmPool(LsmPool):
             return staged
         self.pre, self.w, self._syn = pre, weights, syn
         self._kt.syn = syn
+        if self_w is not None:
+            self._self_w = self_w
+            for part_rings in self._kt._rings:  # drop the unit's own in-flight self-charge
+                for slot in part_rings:
+                    slot[:] = [key for key in slot if key[0] != unit]
+            recorded = record.get("dropped")
+            if recorded is not None and recorded != plan["dropped"]:
+                # a replay from an older record may differ: logged, never refused (Decided (b))
+                self.leave_digest_log.append(
+                    {"unit": unit, "recorded": recorded, "replayed": plan["dropped"]}
+                )
         if self.w_in is not None:
             self.w_in[unit] = 0.0
         self._kt.state.arrays["v"][unit] = 0.0

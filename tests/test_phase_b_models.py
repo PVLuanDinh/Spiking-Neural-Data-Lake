@@ -487,13 +487,13 @@ def test_model_list_survives_reset_copy_and_fork():
     assert dup.fingerprint() == pool.fingerprint()
 
 
-
 def _with_model(rec, model):
     """A join row carrying `model`, its unit digest recomputed (unit_crc covers the model)."""
     out = dict(rec, model=model)
     if "unit_crc" in out:
         out["unit_crc"] = rp.unit_crc(out["sign"], out.get("encoder_row"), model)
     return out
+
 
 def test_join_row_model_key():
     pool = _pool(MIXED)
@@ -1145,3 +1145,73 @@ def test_r_readout_zoo_is_none_on_every_live_construction():
     assert hits == [], f"a live construction passes readout_zoo: {hits}"
     move_gate = (src / "gates" / "move_gate.py").read_text("utf-8")
     assert move_gate.count("readout_zoo=True") == 1  # the one arm, in its subprocess text
+
+
+# ---- leave with autapse charge in flight (AUTAPSE-DELAYS Decided (b); where PR 33 meets PR 31) ---
+def _aut3_joined(row_w):
+    """The exact delay-1/2/3 case with one v2-joined autapse unit N whose self-weights are `row_w`
+    (it self-sustains once driven), driven until it fires."""
+    explicit, drive = _exact_case()
+    pool = _aut3_exact(explicit)
+    pool.apply_join(_with_model(pool.draw_join(1, 7, rp.w_in(rp.DEV_SEED)[0]), "autapse"))
+    pool._self_w[-1] = row_w
+    pool.w[-1] = 0.0  # its drawn row could inhibit it; the self-edge alone sustains it
+    pool._syn = pool._compile()
+    pool.reset_carriers()
+    for i in range(12):
+        u = np.append(drive[i], 1.0 if i == 5 else 0.0)
+        pool.step(u)
+    return pool, drive
+
+
+@pytest.mark.parametrize("row_w", [(1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)])
+def test_r_a_self_sustaining_unit_leaves_and_never_fires_again(row_w):
+    pool, drive = _aut3_joined(row_w)
+    n = rp.N
+    assert pool._s[n] or (pool.in_flight() is not None and n in pool.in_flight()[:, 1])
+    before = pool.in_flight()
+    survivors = [] if before is None else [r for r in before.tolist() if r[1] != n]
+    plan = pool.plan_leave(n)
+    assert plan["self_w_zeroed"] == list(row_w)
+    assert plan["dropped"]["form"] == "int64 little-endian [offset, pre, delay] rows, sorted"
+    row = pool.apply_leave(dict(plan, params=pool.apply_leave(plan, dry=True)))
+    assert row["dropped"] == plan["dropped"] and not pool._self_w[n].any()
+    left = pool.in_flight()
+    assert (
+        left is None and not survivors
+    ) or left.tolist() == survivors  # no survivor loses charge
+    for i in range(200):
+        pool.step(np.append(drive[(12 + i) % 200], 1.0))
+        assert not pool._s[n]
+    pool.fingerprint()
+
+
+def test_r_the_dropped_charge_digest_names_the_bundles_and_two_replays_agree():
+    import copy
+    import hashlib
+
+    pool, _ = _aut3_joined((0.0, 1.0, 0.0))
+    twin = copy.deepcopy(pool)
+    plan, again = pool.plan_leave(rp.N), twin.plan_leave(rp.N)
+    assert plan["dropped"] == again["dropped"]
+    mine = sorted(r for r in pool.in_flight().tolist() if r[1] == rp.N)
+    raw = np.asarray(mine, dtype="<i8").reshape(-1, 3).tobytes()
+    assert plan["dropped"]["count"] == len(mine) >= 1
+    assert plan["dropped"]["digest"] == hashlib.sha256(raw).hexdigest()[:16]
+
+
+def test_r_leave_refuses_other_zeroed_weights_and_logs_a_digest_mismatch():
+    pool, _ = _aut3_joined((0.0, 1.0, 0.0))
+    plan = pool.plan_leave(rp.N)
+    params = pool.apply_leave(plan, dry=True)
+    with pytest.raises(ValueError, match="self-weights"):
+        pool.apply_leave(dict(plan, params=params, self_w_zeroed=[0.0, 0.5, 0.0]), dry=True)
+    other = dict(plan["dropped"], digest="0" * 16)
+    pool.apply_leave(dict(plan, params=params, dropped=other))  # an older record: never refuses
+    assert pool.leave_digest_log == [{"unit": rp.N, "recorded": other, "replayed": plan["dropped"]}]
+
+
+def test_a_leave_on_a_pool_without_autapse_keeps_its_plan_shape():
+    pool = _pool()
+    pool.apply_join(pool.draw_join(1, 7, rp.w_in(rp.DEV_SEED)[0]))
+    assert set(pool.plan_leave(rp.N)) == {"schema", "n", "unit", "restored"}
