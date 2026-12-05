@@ -303,8 +303,11 @@ def join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag
     return grown, rest, applied
 
 
-#: (a2) read labels (C+D 2026-12-05 20:05Z). Each text in ONE constant, so the reading's final
-#: wording drops in here. A held read judges the wiring only on a REACHES ANSWERS problem.
+#: (a2) read labels (C+D 2026-12-05 20:05Z, 20:14Z). Each text in ONE constant, so the reading's
+#: final wording drops in here. A held read judges the wiring only on a REACHES ANSWERS problem;
+#: today none is, so a join or leave row's held read judges nothing about the wiring and may not be
+#: cited as no-harm evidence (a lost held item still holds). HELD BY STRUCTURE is pinned to
+#: one-turn, T_in 1, reset-per-event reads (tests/test_join_leave.py).
 JUDGED = "JUDGED"
 HELD_BY_STRUCTURE = "HELD BY STRUCTURE / NOT READ"
 REPORTED_NOT_COUNTED = "REPORTED, NOT COUNTED (sensitivity not shown)"
@@ -313,7 +316,7 @@ NOT_MEASURED = "NOT MEASURED (no recurrence-reach row)"
 #: The recurrence-reach census (docs/handoff/recurrence-reach/RESULT-1205.md, rows digest
 #: 5486d8ec7817), bound to the posed reader at 9ae29fd4: re-read after any readout-encoding change
 #: (T131) before it is relied on. "answers" = REACHES ANSWERS (none today), "lines" = REACHES
-#: LINES, "blind" = BLIND.
+#: LINES with answers NOT READ (no learner solved; answers re-read owed), "blind" = BLIND.
 REACH_CENSUS = {
     "reader": "9ae29fd4",
     "answers": (),

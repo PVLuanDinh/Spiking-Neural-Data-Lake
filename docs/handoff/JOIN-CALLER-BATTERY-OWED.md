@@ -64,3 +64,4 @@ Owed when the join contrast moves to a PR 23 head at or after e8e4abd2 (T6c piec
 - 2026-12-05 low (C+D): after a re-raised host fault the pool (and rebuild_joined_pool's caller's pool) is half replayed and uncompiled: unusable; no caller may catch the error and keep using it (docstring line added in _fall_back).
 - 2026-12-05 low (D): _at_rest makes a whole-pool copy before the snapshot copy, so a batched restart holds about three pools at peak.
 - 2026-12-05 (D): batch_log is in-process only; it reaches state() when the Brain wiring lands, as the leave digest log does.
+- 2026-12-05 (C+D 20:14Z): joins stay OFF the live brain until the answers re-read (recurrence-reach/ANSWERS-REREAD-PREDATA-DRAFT-1205.md, after the T4 re-cut names the reader) exists; until then a join/leave row's held read judges nothing about the wiring and is never no-harm evidence. The first live join stays Luan's own yes.

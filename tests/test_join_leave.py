@@ -654,3 +654,29 @@ def test_a_leave_row_carries_read_labels(tmp_path):
     )
     (row,) = [r for r in ledger.events() if r["kind"] == "leave"]
     assert row["read_labels"] == {"U": REPORTED_NOT_COUNTED} and row["judged_wiring"] == []
+
+
+def test_held_by_structure_is_pinned_to_one_turn_one_tick_reset_reads():
+    """C+D 20:14Z: the BLIND label holds only while a posed read of those problems is ONE turn, at
+    T_in 1, on a fork reset per event. Any change to read length or carry fails this red, and the
+    census must be re-read before the label is used again."""
+    import inspect
+
+    from snn_data_lake.engine import brain as B
+    from snn_data_lake.growth.feed_readout import REACH_CENSUS
+    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+    from snn_data_lake.readout import posed_problem as pp
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    assert PD_POOL_CONFIG["T_in"] == 1 and B.make_reservoir(0).t_in == 1
+    for pid in REACH_CENSUS["blind"]:
+        assert {len(e) for e in next(iter(PROBLEMS[pid].teach_epochs(100, 1)))} == {1}, pid
+    for pid in REACH_CENSUS["lines"]:
+        assert {len(e) for e in next(iter(PROBLEMS[pid].teach_epochs(100, 1)))} == {3}, pid
+    pool = B.make_reservoir(0)
+    for x in np.random.default_rng(1).uniform(0, 1, (3, rp.N_IN)):
+        pool.percept(x)
+    fork = pp.reservoir_fork(pool)
+    assert not np.any(fork._kt.state.arrays["v"]) and not np.any(fork._s) and fork.count == 0
+    effect = inspect.getsource(pp.PosedActor._effect)
+    assert "pool.reset_carriers()" in effect and "pool.count = 0" in effect
