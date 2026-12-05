@@ -201,6 +201,7 @@ def run_task(
             brain.tick()
             idle += 1
         brain.set_percept_origin("live")
+        p1, kt1 = brain.state()["reservoir_ticks"], brain.reservoir._kt.tick_index  # 2.11: train / eval split
         acc = ci1_eval.accuracy(
             brain,
             dev if dev is not None else ci1_stream.dev_recordings(speakers, labels),
@@ -220,15 +221,19 @@ def run_task(
 
             fed_live = [r for r, _lab, o in items if o == "live"]  # reviewer A #7: only what R trained on (v7 A4)
             save_state(REPLAY_STATE, update_replay_store(store, fed_live, labels, seed, t, frames_of))
-        dp, dkt = brain.state()["reservoir_ticks"] - p0, brain.reservoir._kt.tick_index - kt0
-        if (
-            dkt != brain.reservoir.t_in * dp
-        ):  # J5: a failed reach VOIDs the seed's arm; never recorded as counted
-            raise ValueError(
-                f"VOID: reach count failed (dKT {dkt} != T_in {brain.reservoir.t_in} x dP {dp})"
-            )
+        p2, kt2 = brain.state()["reservoir_ticks"], brain.reservoir._kt.tick_index
+        t_in = brain.reservoir.t_in
+        reach = {
+            "train": {"P": p1 - p0, "KT": kt1 - kt0},
+            "eval": {"P": p2 - p1, "KT": kt2 - kt1},
+        }  # CALIBRATION-EXPECTED 2.11: counted separately, NO merged equality
+        for phase, r in reach.items():
+            r["ok"] = r["KT"] == t_in * r["P"]
+            if not r["ok"]:  # J5: a failed reach VOIDs the seed's arm; never recorded as counted
+                raise ValueError(f"VOID: {phase} reach count failed (dKT {r['KT']} != T_in {t_in} x dP {r['P']})")
+        dp, dkt = p2 - p0, kt2 - kt0
         return {
-            "reach": {"P": dp, "KT": dkt, "ok": dkt == brain.reservoir.t_in * dp},
+            "reach": {"P": dp, "KT": dkt, "ok": True, **reach},
             "model_sha256": _model_sha(model),
             "accuracy": acc,
             "n_units": 0 if model is None or model.W is None else int(model.W.shape[0]),

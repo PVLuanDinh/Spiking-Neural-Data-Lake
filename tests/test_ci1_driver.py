@@ -147,7 +147,7 @@ def test_planted_red_an_uncounted_kernel_tick_voids_the_task(home, monkeypatch):
 
     monkeypatch.setattr(ci1_eval, "accuracy", leaky)
     labels, speakers, frames_of = _data()
-    with pytest.raises(ValueError, match="VOID: reach"):
+    with pytest.raises(ValueError, match="VOID: eval reach"):
         cd.run_task(
             SEED,
             "E_SCOPED",
