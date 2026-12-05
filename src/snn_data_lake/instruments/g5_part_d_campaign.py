@@ -36,7 +36,7 @@ ORDER OF ONE CAMPAIGN (each step fails closed; nothing later runs after a refusa
      capacity diagnostic and gets no verdict.
 
 Pre-data build: this module runs no registered seed block and opens no lake. Its fixture cohort and
-reserve are RNG seeds of fixtures (the 20261003 row), never recording seeds.
+reserve are fixture seeds (261003-261018, DRAFT AMD-1), never recording seeds.
 
   python -m snn_data_lake.instruments.g5_part_d_campaign                      # self-check (cheap reds)
   python -m snn_data_lake.instruments.g5_part_d_campaign --fixture --out F [--epochs N] [--home-parent D]
@@ -48,8 +48,8 @@ import os
 
 N_SEEDS = 8
 CELLS = ("S0C0", "S0C1", "S1C0", "S1C1", "AII")  # PD_CELLS' keys; preflight asserts they agree
-FIXTURE_COHORT = tuple(range(20261003, 20261011))  # fixture RNG seeds (the 20261003 row)
-FIXTURE_RESERVE = tuple(range(20261011, 20261019))  # fixture RNG seeds, the fixture reserve
+FIXTURE_COHORT = tuple(range(261003, 261011))  # fixture seeds (DRAFT AMD-1)
+FIXTURE_RESERVE = tuple(range(261011, 261019))  # fixture seeds, the fixture reserve
 D1_CONFIRMATORY = tuple(range(11410, 11418))  # D.5; HELD
 D1_RESERVE = tuple(range(11418, 11426))  # D.5; HELD
 #: A1's ledger: spent or exposed blocks are never a cohort or a reserve again
@@ -62,15 +62,21 @@ SPENT = (
 #: arms read beside, never as a bar
 REPORTED = ("EXPANSION_H_TEXTS", "RSTDP_D_SHUF", "RSTDP_BRAIN_LABELSHUF")
 
-#: the files whose bytes a D1 read depends on, relative to src/snn_data_lake
-SOURCE_FILES = (
+#: what a D1 read's bytes depend on, relative to src/snn_data_lake; "file::name" binds one top-level
+#: function's source segment (the brain's pool factory, DRAFT AMD-1) so an unrelated brain edit does not
+#: void the binding. This module itself is recorded in provenance, never bound: its SOURCE_BINDING
+#: constant cannot carry its own hash.
+BOUND_SOURCES = (
     "instruments/g5_part_d_adaptors.py",
     "instruments/g5_part_d_cells.py",
     "instruments/g5_part_d_reading.py",
     "instruments/g5_readout_cells.py",
     "readout/interaction_learning.py",
-    "instruments/g5_part_d_campaign.py",
+    "reservoir/recurrent_pool.py",
+    "engine/brain.py::reservoir_recording_seed",
+    "engine/brain.py::make_reservoir",
 )
+SOURCE_FILES = (*BOUND_SOURCES, "instruments/g5_part_d_campaign.py")
 #: A2's committed UTF-8/LF witnesses at fbb1f38e (the amendment's source audit, not installed bytes)
 WITNESS_FBB1F38E = {
     "instruments/g5_part_d_adaptors.py": "36f88414222056e38f4893316b22fed38cd93f9448654be6724eb11ee5c24cab",
@@ -90,13 +96,27 @@ class CampaignRefused(RuntimeError):
 # --------------------------------------------------------------------------------------------------
 # 1. admission and source identity
 # --------------------------------------------------------------------------------------------------
+def _source_bytes(root, rel):
+    import ast
+
+    path, _, name = rel.partition("::")
+    with open(os.path.join(root, path), "rb") as f:
+        raw = f.read()
+    if not name:
+        return raw
+    text = raw.decode("utf-8")
+    for node in ast.parse(text).body:
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            return ast.get_source_segment(text, node).encode("utf-8")
+    raise CampaignRefused(f"{rel}: no top-level function {name!r} to bind")
+
+
 def source_identity():
-    """file -> raw and LF-normalised sha256 of the working bytes, beside A2's fbb1f38e witness."""
+    """source -> raw and LF-normalised sha256 of the working bytes, beside A2's fbb1f38e witness."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     out = {}
     for rel in SOURCE_FILES:
-        with open(os.path.join(root, rel), "rb") as f:
-            raw = f.read()
+        raw = _source_bytes(root, rel)
         lf = hashlib.sha256(raw.replace(b"\r\n", b"\n")).hexdigest()
         out[rel] = {
             "raw": hashlib.sha256(raw).hexdigest(),
@@ -112,7 +132,7 @@ def binding_ok(binding=None):
     if not binding:
         return False
     ident = source_identity()
-    return set(binding) == set(SOURCE_FILES) and all(
+    return set(binding) == set(BOUND_SOURCES) and all(
         ident[f]["lf"] == h for f, h in binding.items()
     )
 

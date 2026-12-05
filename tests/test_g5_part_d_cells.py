@@ -5,7 +5,7 @@ The reds that must be able to fire before any D1 cell is read. Two kinds of pin 
   * the measured facts of the feature path -- what the reset form and the carried form actually
   do, what
     the episode-boundary reset restores, and that two independently built pools agree at every step.
-    Measured on fixture recording seed 20261003 (SEEDS.md's fixture-RNG row, never a recording
+    Measured on fixture seed 261003 (DRAFT AMD-1's fixture row, never a recording
     seed);
     they are what D.1 and note (e) assert.
   * the instrument reds: the same-rows halt, the wrong-width halt, note (f)'s PRODNEUTER == NOTUNE
@@ -25,7 +25,7 @@ from snn_data_lake.instruments import g5_part_d_reading as rd
 from snn_data_lake.instruments import taught_problems as tp
 from snn_data_lake.instruments.g5_readout_cells import pd_pool, pool_features
 
-FIX = 20261003  # the fixture RNG seed (SEEDS.md), never a recording seed
+FIX = 261003  # a fixture seed (DRAFT AMD-1), never a recording seed
 CUE, PROBE = "memorize the plan now", "oak fox"
 
 
@@ -118,7 +118,7 @@ def test_prodneuter_equals_notune_through_the_real_cell_path():
     learner IS the untuned learner. The committed reader asserts their equality exactly, so the
     runner
     must produce them as one learner -- measured through the real cell path, not a fixture."""
-    for seed in (FIX, 20261004):
+    for seed in (FIX, 261004):
         rec = cells.pd_cell(seed, "S0C0", epochs=4, log=lambda *_: None)
         assert rec["RSTDP_BRAIN_PRODNEUTER"] == rec["RSTDP_NOTUNE"], seed
 

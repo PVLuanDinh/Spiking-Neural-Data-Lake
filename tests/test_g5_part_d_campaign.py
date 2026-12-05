@@ -2,7 +2,7 @@
 amendment 2026-10-15 A2/A4).
 
 The A4 reds pinned at test granularity. NOTHING here reads a registered seed block: the
-fabricated records are fixtures, the real-path run uses fixture RNG seeds (the 20261003 row) at
+fabricated records are fixtures, the real-path run uses fixture seeds (261003-261018) at
 one epoch, and every live home is a decoy directory.
 """
 
@@ -133,7 +133,8 @@ def test_admission_refuses_spent_short_overlapping_and_unbound_registered_blocks
 
 
 def test_a_matching_source_binding_admits_a_registered_block_only_with_the_go():
-    binding = {f: v["lf"] for f, v in cp.source_identity().items()}
+    ident = cp.source_identity()
+    binding = {f: ident[f]["lf"] for f in cp.BOUND_SOURCES}
     assert cp.admit(cp.D1_CONFIRMATORY, cp.D1_RESERVE, True, binding=binding) == "registered"
     with pytest.raises(cp.CampaignRefused):
         cp.admit(cp.D1_CONFIRMATORY, cp.D1_RESERVE, False, binding=binding)

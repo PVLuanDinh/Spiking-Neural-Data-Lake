@@ -19,7 +19,7 @@ THE FEATURE PATH (D.1), one deterministic function of (recording seed, pool mode
     before the probe);
   * CARRY carries within an episode and resets at the episode boundary (the episode tuple is the boundary
     unit, record 10 row 7); RESET is the reset form.
-    MEASURED on this build and pinned in tests/test_g5_part_d_cells.py (fixture recording seed 20261003):
+    MEASURED on this build and pinned in tests/test_g5_part_d_cells.py (fixture seed 261003):
     on the reset form the probe turn's vector is bit-identical to a fresh pool's (stateless per turn), on
     the carried form it is not, and `reset_carriers()` at the boundary restores a fresh pool's probe
     vector. Two independently built pools on the same (seed, mode, text sequence) give identical features
@@ -57,7 +57,7 @@ WHAT THIS RUNNER DOES NOT DO
   * it never runs a registered seed block: 11410-11417 (D1 confirmatory), 11418-11425 (reserve),
     11430-11455 (D2) and 11464-11471 (planted) are all held, and 11500-11507 was spent by the clean
     PD-P1. `main` refuses a non-fixture block without --lead-go; the default is fixture RNG seeds
-    (SEEDS.md's 20261003 row: RNG seeds of fixtures, not recording seeds).
+    (261003-261010: fixture seeds inside the brain factory's range, DRAFT AMD-1; not recording seeds).
   * it never touches a Brain, the live lake, the daemon, the cockpit or the arm. Brain-free, and
     `home.require_isolated_home()` is called before any lake-binding import (record 2.6 PA9).
   * it tunes nothing: PD_EPOCHS and the adaptor hyper-parameters are build-time facts, to be frozen by the
@@ -556,7 +556,9 @@ def cert_for(cell, seed, epochs=PD_EPOCHS, reads=None):
 # --------------------------------------------------------------------------------------------------
 # SELF-CHECK: the runner's constructed reds (brain-free, fixture RNG seeds only, cheap)
 # --------------------------------------------------------------------------------------------------
-FIXTURE_SEEDS = range(20261003, 20261011)  # SEEDS.md: RNG seeds of fixtures (not recording seeds)
+FIXTURE_SEEDS = range(
+    261003, 261011
+)  # DRAFT AMD-1: fixture seeds the brain factory accepts (not recording seeds)
 
 
 def self_check():
