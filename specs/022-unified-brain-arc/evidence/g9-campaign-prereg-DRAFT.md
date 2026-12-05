@@ -487,3 +487,370 @@ Docs only: nothing run. Per-finding dispositions: `lanes/engine-1024/fold-g9-row
   These are planning numbers before the pilot measures SD (section 6 item 5); the simulation of section 4.4 sets the frozen cap.
   Each later campaign costs more seeds for the same effect, and that cost is the price of controlling one decision's false-MET
   rate at .05 overall.
+
+## Re-cut R1, 2026-12-05: THE reservoir named (DRAFT, pre-data; owes both cloud reviewers)
+
+Written by the CI1 lane at the coordinator's routing (engine list item 15). Docs only; nothing run. Code anchors read on
+the landing branch `claude/project-thread-1sesx2` (PR 18) at its 2026-12-05 head; F32 anchors on
+`claude/f32-posed-fork-1205`. Neither is on `main`, so every anchor below is re-read at freeze. Earlier sections are not
+edited; where they say "the reservoir" this section says which pool that is.
+
+**Owner ruling cited (no new owner value is picked here).** Luan, 2026-12-05 01:19Z, project chat, item 5 ("is the
+every-tick reservoir 'the' reservoir ... Recommended yes"): "I approve all as recommended". Recorded in
+`docs/handoff/RULING-THE-RESERVOIR-1205.md` (commit da71c11c). Same day, relayed by the coordinator: posed problems read
+the reservoir through a per-episode copy, never the live pool, and keep-or-reset of that copy is measured first (F32).
+
+### R1.1 Which pool every section means
+
+- THE reservoir = `Brain.reservoir`: the pool `make_reservoir(seed)` builds in `Brain.__init__` and the default tick
+  drives (since D14). It is persisted as the lake record `reservoir_pool.json` (`brain.reservoir_carrier`: binding,
+  tick count, the pool's continuation, the KernelTick runtime and the pool fingerprint) and restored in a new process
+  by `Brain._restore_reservoir` -> `restore_reservoir(rec, seed)`, which refuses a malformed or foreign record and one
+  whose restored pool does not reproduce the recorded fingerprint.
+- Section 1's "a FRESH PROCESS rebuilds the reservoir from lake records" and 3.1 red (vi) mean that restore path,
+  not a re-draw from the seed. Section 3.3's drift reads score `Brain.reservoir`'s spikes.
+- A1 ("reservoir removed") cuts `Brain.reservoir` out of the path; A2 ("feed neutered") drives `Brain.reservoir` with
+  the norm-matched random units. No arm constructs a second pool.
+- G3's feed (`growth/feed_readout.py::join_fed_unit`, gated by T117a, section 6 item 1) grows THIS pool, so the pool's
+  unit count N can rise during a run (R1.4).
+
+### R1.2 Posed episodes read a per-episode copy
+
+Every posed-problem read in every arm reads a per-episode copy of `Brain.reservoir` (F32's fork), never the live pool.
+F32's registered carried-vs-reset probe read RESET at 92af39d4 (6 seeds 9100-9105 x 5 Part D cells, RSTDP_D held-out
+accuracy, mean(carried - reset) = -0.116, 2 SE 0.064). F32's addendum-1 rerun on dev seeds 9060-9070 (n 11) read mean(carried - reset) = -0.1205, SE 0.0210
+(PR 30, dc3d7394). The retirement A/B of the posed-door pools is described as "no regression shown" (underpowered
+against 0.05), never as equivalence. That commit is unmerged and its review is F32's; G9 takes F32's
+LANDED rule by reference and re-cites its commit at freeze. If F32 lands a different rule, this paragraph follows it.
+The pools that posed doors build for themselves (`readout/posed_problem.py::OwnedPartDReader` and any other door that
+constructs a reservoir) retire under F32's own build and gate (engine list item 4); G9's freeze waits on that
+retirement, because until it lands an arm could read a second pool.
+
+### R1.3 New reds (added to section 3.4; each fires on a constructed case before any campaign seed)
+
+| Red | Fires when | Planted case |
+|---|---|---|
+| R-ONE-POOL | an A0 run holds more than one live reservoir (fork copies counted separately, by their own tag) | a posed door that builds its own pool |
+| R-FORK-ISOLATION | a posed episode changes the live `Brain.reservoir` fingerprint | an episode run on the live pool instead of the copy |
+| R-REBUILD-RECORD | the fresh-process re-solve runs on a pool not restored from `reservoir_pool.json` | the record deleted before restart: `_restore_reservoir` must report it (not silently re-draw from the seed), and red (vi) must fire |
+| R-WIDTH-FOLLOWS-N | a width check passes on a pool whose N differs from the width it checks | one `join_fed_unit` on the pool, then a 256-wide feed column |
+
+### R1.4 The pool-256 width checks are re-derived against THE reservoir
+
+Today two checks hard-code 256, the value `make_reservoir`'s N has now: `growth/growth_loop.py` ("G9_POOL256_WIDTH:
+explicit projection column required", `len(entry["feed"]) == 256`) and `readout/posed_problem.py`
+("G9_POOL256_WIDTH: explicit float64 pool256-by-grown feed"), plus G5's `PD_H = 256` in
+`instruments/g5_part_d_cells.py`. Under R1.1 the width is `Brain.reservoir`'s N at the episode, because (a) the feed
+grows the pool and (b) the reservoir input-widening row (RIW) may change N (256 or 2048). Proposal for the reviewers:
+the checks read N from the pool, and R-WIDTH-FOLLOWS-N is their red. The code change belongs to the thread that owns
+the G3 feed caller (engine list item 3); `PD_H` changes only through G5's own amendment, as the ruling note says.
+
+### R1.5 Candidate seed key
+
+Grown candidate u of base seed s draws the stream keyed `"g9:candidate:<s>:<u>"` (2ac796e6 on PR 18, unmerged; the
+old `s + u` scheme made candidate u of seed s and u-1 of seed s+1 the SAME stream, so paired seeds were near-copies).
+Section 4's paired SDs assume the new key; a pilot run on the old key is not a P1 source.
+
+### R1.6 Values this re-cut does NOT pick (flagged)
+
+- G9 seed blocks (section 6 item 12): still the integrator's claim on the board. Added constraint: every brain seed
+  lies in [0, 999999] (`brain.RESERVOIR_SEED_MAX`; `make_reservoir` refuses outside it), disjoint from SEEDS.md's
+  registered blocks and from F32's 9100-9105.
+- RIW's state at freeze (N 256 vs 2048, N_IN 64 vs 700): named as a freeze dependency beside T117a; G9 does not
+  choose it.
+- Owner items unchanged by this re-cut: the cap (#6514, section 6 item 7), the problems and budget B (item 4), the
+  (alpha)/(beta) transport form (item 14, integrator).
+
+### R1.7 Added to section 6 (owed before freeze)
+
+15. F32's fork rule landed on `main`, its commit cited in R1.2; posed-door pools retired (item 4 of the engine list).
+16. The width checks of R1.4 read N from `Brain.reservoir`, with R-WIDTH-FOLLOWS-N firing.
+17. 2ac796e6 (candidate key) on `main`.
+18. The four R1.3 reds counted RED on their planted cases.
+19. Both cloud reviewers' acks on this re-cut.
+
+### R1.8 Review fold 1 (2026-12-05; both cloud reviewers CONFIRM R1 as pre-data, with these additions)
+
+- **Grower build frozen against (A1).** G9 freezes against the ONE grower of PR 23 as landed on `main` (as described in
+  review: admission at adoption, a per-refit candidate stream, candidates wait for a later sleep), re-cited by commit at
+  freeze. A candidate still PENDING at the save is NOT part of the fresh-process recall: the restart re-solves with the
+  adopted units only, and a pending candidate that is adopted after the restart counts as regrowth (section 1 forbids it
+  in the recall leg). Any pilot P0 SD comes from that fixed grower; an SD measured on an earlier grower is not a P1 source.
+- **The copy at scale (A2).** Whether the per-episode copy shares the pool's weights and copies only running state, or
+  deep-copies the weights too, is F32's build fact, not fixed here. It is an OWED scale item (section 6 item 20): at the
+  registered N, the copy's bytes and time per episode are measured and reported beside the cost disclosure (4.2).
+- **What RESET means for G9 (A3, B4).** With a reset copy per episode, nothing accumulates in reservoir state between
+  posed problems; carry between problems runs only through grown units and lake records. So arm A1 and the drift reads
+  of 3.3 test the pool's STRUCTURE (its wiring and grown units), never its running history, and no G9 sentence credits
+  carried reservoir state.
+- **Budget B (A).** B is a fixed external value per problem, set before any seed, that the brain cannot read or change.
+  No per-generation shape is added for a later row.
+- **Candidate key unique in the lake (B1).** `"g9:candidate:<s>:<u>"` repeats if u restarts from 0 in a later pass on
+  the same lake. The key must name something unique in the lake (the ledger batch or the unit id). New red
+  **R-KEY-UNIQUE**: two passes on one lake share no candidate stream (planted: a second pass whose u restarts at 0).
+  The code change belongs to the thread that owns 2ac796e6 (PR 18); section 6 item 17 waits on it.
+- **Width after growth (B2).** R-WIDTH-FOLLOWS-N reads N from the per-episode copy, not the live pool. A readout saved
+  at an old N, once N has grown, is refused by name (never padded or truncated) and re-solved at the new N; the refusal
+  is part of R-WIDTH-FOLLOWS-N's planted case. **R-REBUILD-RECORD extended:** after one `join_fed_unit`, the
+  fresh-process restore reproduces the grown N and the grown pool's fingerprint.
+- **F32's figure per seed (B3).** At freeze R1.2 cites F32's RESET read per SEED (6 seed means), with the SE taken over
+  seeds; the 2 SE 0.064 quoted above may treat 30 cell-runs as independent and is not cited as the decision figure.
+- **Later harness reuse (B).** If a later row reuses G9's harness per generation, those runs are not G9 campaigns and
+  spend none of G9's alpha slots.
+- **Owner values (both reviewers agree):** the cap (#6514, section 6 item 7), the problems and budget B (item 4), and
+  freezing at N = 256 without RIW's result are Luan's. Seed blocks and the (alpha)/(beta) form are integrator-level.
+- Added to section 6: **20.** the copy's bytes and time per episode at the registered N; **21.** R-KEY-UNIQUE counted
+  RED on its planted case.
+- **Correction to R1.6 and the owner-values line above (author, same day, read against this file):** the cap is NOT open.
+  #6514 was answered by Luan on 2026-10-29 ("Fund more runs"; section "Owner answers, 2026-10-29"): the campaign runs to
+  the powered cap that section 4.4's simulation sets from the pilot SD, re-derived at alpha_1 (planning 18 / 39 / 69 seeds
+  at SD_upper/delta = 1 / 1.5 / 2); only paid cloud compute needs a further owner yes. Section 6 item 4 (delta, pi0/pi1,
+  r, budget B, the split rule, O3's margin) is marked "author choice" in section 6, not an owner value; it is drafted with
+  G2's registered problems and the pilot's cost, before the pilot. The one owner value R1 adds is freezing at N = 256
+  without RIW's result.
+
+### R1.9 Review fold 2 (2026-12-05; reviewer C CONFIRM at 1ddb96e4, landing code at 062796df, six conditions)
+
+- **C1. Restoring a GROWN pool is unbuilt.** `restore_reservoir` rebuilds on `make_reservoir(seed)` and requires
+  `len(fired) == pool.n` and an equal params crc, so after one `join_fed_unit` the record is refused and
+  `Brain._restore_reservoir` keeps a fresh 256-unit pool and returns only a note; `rebuild_joined_pool` has no caller in
+  Brain. R1.1's "restored in a new process" holds only for an UNGROWN pool today. Added to section 6 as item 22, GATING
+  THE PILOT: the fresh-process restore of a pool grown by `join_fed_unit` is built and reproduces the grown N and
+  fingerprint.
+- **C2. R-REBUILD-RECORD reads the restore note.** `_restore_reservoir` never raises on an absent, refused or unreadable
+  record; it returns a note. The red fails unless that note is None. Planted cases: (a) the record deleted, (b) the
+  record corrupted (one byte), (c) a pool with ONE joined unit saved and restored (must reproduce N and fingerprint once
+  item 22 lands; until then it fires RED, which is the point).
+- **C3. New red R-FORK-IS-COPY.** At episode start the fork's structure fingerprint equals the live pool's. Planted: a
+  fork built from the seed (not copied) after one join on the live pool; its fingerprint differs and the red fires.
+- **C4. Seed constraint vs G3's guard.** `GrowthLoop.__init__` and `make_admission` refuse seeds outside G3's block
+  9000-9999. G9's blocks are therefore CARVED INSIDE 9000-9999, disjoint from G3's own confirmatory and pilot seeds and
+  from F32's probe seeds; the guard is not changed by this file. The integrator claims the carve on the board (item 12).
+- **C5. Drift reads under the fork rule.** Section 3.3's probes run on a per-episode copy. Registered before data:
+  drift probes run on a RESET copy (matching R1.2's posed rule), so drift reads the pool's structure and grown units
+  across the three timepoints, not carried running state; a carried-state drift reading is out of scope for G9.
+- **C6. Feed columns when N rises.** `posed_problem.py` refuses padding, while `_retire_column` adds a zero row. Rule
+  named: when N rises by a join, existing feed columns gain ONE ZERO ROW per joined unit (the joined unit receives no
+  feed until a later solve writes it), recorded per episode; any other reshaping (padding with non-zero values,
+  truncation, transposition) is refused by name, and R-WIDTH-FOLLOWS-N's planted case checks both.
+- **Gating.** Section 6 items 15-17 and 22 gate the PILOT, not only the freeze (a pilot SD from a build without them is
+  not a P1 source).
+
+### R1.10 Review fold 2b (2026-12-05; reviewer D at 1ddb96e4: CHALLENGE on three, CONFIRM on the rest)
+
+- **D1. Grown-pool restore (with C1).** Item 22's build is: replay the join rows from the lake onto the seed pool, then
+  restore the continuation. It is OWED to the threads building the D3 -> D2 part and the `join_fed_unit` live caller
+  (design note draft PR 31), not built here. R-REBUILD-RECORD's planted cases include a record written by a joined pool.
+- **D2. What the restart leg tests under RESET (P8 item 4, disclosed).** The reservoir has no learning rule and its
+  record holds running state, not weights; a reset copy's answers depend only on the seed and the joins. So with the
+  record deleted, a re-drawn pool gives the SAME answers, and red (vi) (answers not reproduced) cannot fire on that
+  case. R-REBUILD-RECORD therefore reads `state()["reservoir_restore"]` (must be None) and the pool fingerprint, never
+  the answers. Under RESET the fresh-process re-solve tests JOIN REPLAY (structure), not the continuation. Every G9
+  scratch brain is a persisted one (`persist=True`, throwaway home): a non-persisted brain never reads the lake.
+- **D3. Drift probes (with C5).** Presenting a probe advances whatever pool it reads, so section 3.3's probes read a
+  per-episode copy, never the live pool; R-FORK-ISOLATION covers probe episodes as well as posed ones. Pinned before
+  data: RESET copy. Consequence, declared now: on a reset copy, drift at the sleep and restart timepoints is zero by
+  construction unless a join happened between them, so those cells are NOT READ when no join occurred (reported as
+  "not read: no join", never as zero drift); they are read when one or more joins occurred.
+- **R1.4 completed.** The readout learner is built at PD_H (`posed_problem.py`, about :103). Rule named: units past
+  the learner's width (unit 257 onward at N = 256) are refused by name until the learner is rebuilt at the new N, under
+  the C6 zero-row rule; no silent truncation. Three manifest ports also take the birth constant N (`engine/brain.py`
+  about :7490, `grown_feed.py` :112, `interaction_learning.py` :2760); each reads N from the pool, and
+  R-WIDTH-FOLLOWS-N's planted case touches all three. Owed to the same build threads as item 22 (section 6 item 16).
+- **R-ONE-POOL counting.** Counting mechanism, proposed: every pool construction and every fork registers in a
+  per-brain ledger by kind (`live` / `fork`), and the red reads that ledger at episode end. It covers EVERY arm; A1
+  (reservoir removed) must hold ZERO live pools. No fork tag exists in code yet: the ledger is part of item 15's build.
+- **Seed overlap, disclosed.** F32's probe seeds 9100-9105 sit inside G3's confirmatory block 9100-9107, marked
+  "read once" (`g3-growth-loop.md` about :544). Not ruled here; G3's reviewers rule (routed by the coordinator). G9's
+  carve (C4) excludes 9100-9107 in any case.
+- **Copy at scale (with A2).** A full copy per episode costs the whole pool each time; at millions of units the copy
+  shares weights and allocates running state only. Item 20 measures it; F32 owns the build.
+- **R1.6 relabelled.** Apart from freezing at N = 256 without RIW's result (R1.8, the one owner value R1 adds), none of R1.6's flags is an owner value: the cap was answered (#6514, "Fund more runs");
+  problems, budget B and the deltas are author choices (item 4); the transport form is the integrator's (item 14a).
+  Per reviewer D, delta, pi0 and B define MET, so they go through the reviewers' C+D debate before the pilot. Items 15
+  and 17 need landings on `main`, which stay Luan's asks.
+
+### R1.11 Debated values (2026-12-05; reviewers C and D, three rounds, sides swapped in round 2; pre-data)
+
+Decided at reviewer level under Luan's 2026-12-05 08:39Z research-and-debate rule and reported to Luan afterwards; none
+is Luan's own ruling. Fixed before the pilot and never revised from it. These fill section 6 item 4.
+
+- **delta = 0.05** on the normalized held-out score (chance 0, bar 1), for EVERY leg: superiority, equivalence,
+  non-inferiority and the damage check. Section 4.4's simulation sets the cap from the pilot SD; if it exceeds 69 seeds,
+  delta stays 0.05 and the seed cost goes to Luan. Drift metrics take their own per-metric values, registered
+  separately before the pilot. Losing position, recorded: 0.10 for superiority legs with 0.05 equivalence margins (its
+  best case: a part buying under a tenth of the chance-to-bar span is not worth carrying to millions of units, and 0.05
+  is about one SD of probe noise; against it: 0.10 vs 0.05 is the fourfold seed-cost axis, and the decided 0.05 is
+  fixed before the pilot with its cost reported to Luan if the cap passes 69). Corrected 2026-12-05 (reviewer nit):
+  the probe-noise point was the argument FOR 0.10, and an earlier wording listed it against.
+- **pi0 = 0.5, pi1 = 0.8.** A seed is SOLVED when every registered problem except the built-unsolvable one meets its
+  predicate on the TEST split within B. The cap may exceed 18.
+- **B per problem** = the larger of (a) three fresh pause budgets (k_max = 3), converted ONCE and statically to ticks and
+  teaching exchanges at the loop's registered schedule, and (b) twice the engine arm's largest ticks-to-solve and
+  exchanges over a DEV block disjoint from pilot and campaign seeds, on the frozen grower. The dev block is claimed on
+  the seed board before it runs and is never reused as pilot or campaign seeds (inside the C4 carve). B spans at least
+  one sleep after the last admission; B is never wall-clock; every arm idles to B; 10x B is runnable (the P8 re-test
+  axis). Losing positions: (a) alone; (b) alone.
+- **4B, descriptive.** The presized arm also runs at 4B on pilot seeds. Descriptive only, no alpha spent.
+- **N.** G9 freezes at the N that the reservoir input-widening result (RIW) lands. Freezing at N = 256 WITHOUT RIW's
+  result stays the one owner value R1 adds (R1.8, R1.10).
+
+### R1.12 Join timing settled (PR 31: a join happens at the first sleep review that keeps the unit)
+
+- **A10 (sleep off) also removes joins.** With no sleep there is no review, so no join; A10's contrast is therefore
+  sleep-plus-joins, and is reported under that name.
+- **Drift at the growth timepoint is NOT READ.** No join exists before the first sleep, so on a RESET copy (R1.10 D3)
+  drift at growth is zero by construction; reported "not read: join only at sleep", never as zero drift.
+- **Same-process re-read first.** After the join, a same-process re-read on a fresh copy precedes the fresh-process
+  re-solve, so a join that fails to apply in-process is separated from one that fails to replay from the lake.
+
+### R1.13 Red wording (debated)
+
+- **R-FORK-IS-COPY** compares `params_fingerprint` PLUS a checksum of `w_in` (encoder rows), the unit signs and N between
+  the fork at episode start and the live pool. Planted: R1.9 C3's seed-built fork after one join.
+- **R-ONE-POOL** (replaces R1.10's ledger proposal): collect garbage, then count live UNTAGGED pools of the base pool
+  class (every pool class, subclasses included); exactly one untagged pool may exist and it must be `brain.reservoir` by
+  identity (zero in A1, the reservoir-removed arm); plus a construction counter starting after boot (a weak-reference
+  set filled at construction is acceptable). Forks carry their tag and are counted separately. Planted: a posed door
+  that builds its own pool.
+
+### R1.14 No wake-tick feed for grown units (reviewers C and D, confirmed 2026-12-05)
+
+There is no every-tick feed into a grown unit. The every-tick drive (`Brain.reservoir` on the default tick) sees a grown
+unit only after its join (R1.12: at the first sleep review that keeps it), and then only through its encoder row. Before
+the join, and for any feed into it, posed reads use the actor-carried feed on the per-episode fork (`percept_fed` on the
+copy). So no G9 contrast may claim that a grown unit shapes awake ticks before its join, and A2 ("feed neutered")
+neuters the actor-carried feed on the fork, not an awake-tick feed that does not exist.
+
+### R1.15 A3c is an encoder swap on THE reservoir (reviewer D, 2026-12-05)
+
+G9's copy-transport neuter A3c installs a norm-matched random matrix as the reservoir's encoder, which is a swap on
+`Brain.reservoir`. Under the encoder-swap rule (PR 14, `encoder-swap-joined-rows-DESIGN-DRAFT.md`: joined rows kept,
+swaps journaled write-ahead in lake order, any swap on the brain's pool refused until the journal exists), A3c needs a
+REPLAYABLE swap kind before the pilot, so its restart leg can restore the swapped matrix. A3c runs only on scratch-home
+brains (never the live home). Added to section 6 as item 23, gating the pilot: the replayable swap kind is built, and
+A3c's restart leg restores the same `input_crc`, N and fingerprint.
+
+### R1.16 Reviewer decisions of 2026-12-05 carried into G9 (pre-data, nothing run)
+
+- **Posed problem.** The canonical growth adapter accepts c1d (PR 23 6213f824: allow-list ii.xor, ii.twin, c1d;
+  i.S0C1 stays refused). ii.twin never licenses growth and ii.xor's witness is not expressible, so c1d is the only
+  problem the posed path can grow a solution for. G9 names its posed problem in its own dated pre-data line at freeze.
+  Owed before G9 leans on the posed path: a stack-on positive control there (the join pilot's attempt 4 on c1d is that
+  read if it lands; G9 cites it, or runs its own).
+- **Taught guard 2 voids a seed.** One-grower T6c piece A (PR 23 e8e4abd2) refuses every further taught pose on a home
+  holding a `taught_refusal` row with `rolled_back` false. A G9 seed whose home reaches that state is VOID (recorded,
+  not scored, not replaced silently); the record lists each voided seed.
+- **G3 budget multiplier.** The rule is in the frozen G3 plan (amendment (h), 16dc193a); its value is unset until G2's
+  repair and the O1 contest. G9's budget B waits on it (section 6 item 4).
+
+### R1.17 One-turn posed problems make the reservoir's recurrence invisible (reviewers C and D, 2026-12-05; pre-data)
+
+**Fact (C and D read the episode construction, the reset and per-turn call, and the config; the fixture below is the reporting thread's, not re-run by them).** Every pinned one-turn posed problem (c1d, ac1d, ii.xor, ii.twin;
+`taught_problems._episode` builds a combo episode as ONE probe turn) resets the fork's carriers and calls
+`pool_features` once per turn (`readout/posed_problem.py` about :684-705); the pool config is TUNED with T_in = 1 and
+every pool synapse has delay 1. The pool runs one tick from rest and no recurrent synapse delivers before the read.
+On those problems the reservoir is a fixed random threshold layer over the encoder. Fixture: 0 of 8,192 born feature
+cells changed across 12 join configurations; a two-turn sequence without reset shows changes. The i.* and U families
+are three turns.
+
+**What changes in G9.**
+- **R1's "RESET means ... test the pool's STRUCTURE" is narrowed:** on a one-turn problem the readable structure is the
+  input map only (encoder rows, thresholds, and a joined unit's own encoder row as a new feature cell). Recurrent wiring
+  is NOT readable there.
+- **Structural-null legs.** Any arm or leg whose difference from A0 lies only in the reservoir's recurrent wiring is a
+  structural null on one-turn problems: A8 (rule-grown vs imposed vs random wiring) where the wiring is inside the pool,
+  A6/A7 where grown units differ only in their recurrent attachment, and section 3.3's drift reads of pool structure.
+  Since R1.16 leaves c1d (one turn) as the only growable posed problem, each such leg either (a) moves to a three-turn
+  family (i.* or U), named in its own dated pre-data line, or (b) is declared NOT READ on c1d in that line. Silence is
+  not allowed: an unlined leg on c1d VOIDs that contrast. A1 (reservoir removed) and A2 (feed neutered) change the
+  one-tick input map and stay readable on c1d.
+- **New red R-RECURRENT-VISIBLE** (added to 3.4): before a leg reads recurrent structure on a problem, a planted
+  recurrent-only change (one join, wiring only) must move at least one feature cell on that problem's episode. Planted
+  case for its red: the same change on a one-turn c1d episode must move none (the fixture's 0 of 8,192).
+
+### R1.18 Widening the rank-coded learner needs a stated law (reviewers C and D, 2026-12-05; pre-data)
+
+On this learner (rank code through exp(-(t_post - rank)/8), t_post = input count), adding an input either rescales
+every existing drive by exp(-1/8) = 0.8825 per silent added unit, or leaves the new input unreadable. G9 does not pick
+the form; the row that owns the learner's widening states it as a law before G9's freeze (section 6 item 21), with
+reds for both consequences: (i) the rescale form must leave every prior input's drive ratio unchanged and its absolute
+drive at 0.8825^k after k silent added units; (ii) the unreadable form must show the new input moves no output.
+Widening grows each neuron's synapse count together with its weight, eligibility and spike-time lists; red: after
+widening, every one of those per-neuron lists has the new length, and a planted widening that skips one list is
+refused.
+
+Added to section 6: **24.** every structural-null leg of R1.17 has its dated pre-data line (moved or NOT READ);
+R-RECURRENT-VISIBLE counted on its planted cases. **21.** the learner-widening law of R1.18 stated by its owning row,
+with its reds.
+
+### R1.19 Folds on R1.17/R1.18 (reviewers C and D, 2026-12-05; pre-data)
+
+- **What a NOT READ leg does to the verdict.** A NOT READ leg is neither met nor unmet. G9's claim sentence names every
+  leg not read and why. G9 cannot read MET on a set of legs that leaves out every recurrence leg unless the claim says
+  so in words. Draft claim sentence for that case, written for a non-specialist: *"The engine solved the posed problem
+  better than every control that was read. The test could not check whether the reservoir's internal wiring helped,
+  because the problem it was tested on gives that wiring no time to act; those parts ([legs]) were not read."*
+- **R-RECURRENT-VISIBLE, tightened (replaces R1.17's wording).** The planted wiring-only change must move at least one
+  feature cell of a unit that existed BEFORE the join (born cells only; the joined unit's own new cell does not count),
+  and it must move it at the PROBE turn: in the posed read `features` is overwritten each turn and
+  `learner.respond(features)` runs after the loop, so the learner sees the probe turn only. The planted null case (one
+  turn, c1d) must move none of those born cells. On a three-turn episode this leaves two ticks for charge to arrive:
+  visible but shallow, disclosed beside any reading.
+- **Three-turn families are VOID until the red passes there.** A leg moved to i.* or U is VOID until
+  R-RECURRENT-VISIBLE has passed on that family: no one has yet confirmed in code that context turns step the pool and
+  that state carries across turns.
+- **R1.18 reworded.** The fixture tried three rules, not two; under the third (time base held at 256) the new input is
+  unreadable and still shifts the silent tail when it fires (up to 12 of 32 answers). So: every form tried so far has
+  a side effect. The owning row states its law and a red for each consequence it has, including "prior answers
+  unchanged at widening" for any form that claims neutrality. R1.18's two-form text is superseded by this line.
+
+### R1.20 Growth legs cannot move to a three-turn family today (reviewers C and D, dated 2026-12-05, pre-data)
+
+R1.17's remedy (move a structural-null leg to i.* or U) does not reach legs that need grown units (A6, A7, and A8
+where its wiring is inside the pool). i.S0C1 with history reads STATE; the posed read uses the probe turn's features
+only; the unit source trains on probe ranks. So a grown unit cannot see context turns and no growth can serve a
+three-turn problem. **Until a unit source that reads history exists (or a two-turn c1d variant is adopted; in
+debate), A6, A7 and A8's in-pool wiring leg are NOT READ**, and R1.19's claim sentence names them with this reason.
+This line does not change A1, A2, A3c/A3a, A4 or A5.
+
+### R1.21 HOLD, dated 2026-12-05: G9 waits on the posed-problem readout row (reviewers C and D, reversible)
+
+Finding (PR 33 `claude/project-thread-mk8trc` at cd4a1ec5, `docs/handoff/phase-b/widening/RESULT-1205.md`): the
+rank-coded learner that reads the reservoir for posed problems gets binary features, so its rank code is almost all
+ties broken by index. 12-13 lines carry 95% of the drive after teaching at 256, 1,024 and 2,048 inputs alike (the
+highest-index silent units); zeroing weights outside the last 32 ranks changes 0-3 answers of 200. A wider pool cannot
+help this readout as configured.
+- **G9 does not freeze and spends no confirmatory seed** until the new readout-encoding row ("Redesign how posed
+  problems read the reservoir") decides. Its decision reaches G9 only through a dated amendment of these pins (R1.1-R1.20,
+  especially R1.4's width rule, R1.17-R1.19's recurrence legs and R1.18's widening law).
+- **The c1d population dev check (seeds 9960, 9961) still runs**, and its record carries: *"a problem may be unsolved
+  because of the read window, so units grown to fix it may be fixing the reader."*
+
+### R1.22 Recurrence census ruling, dated 2026-12-05 (reviewers C and D; doc only, nothing run)
+
+Finding (PR 31 at 063b6f3e, posed code 9ae29fd4, seeds 100-107, read by C and D): the reservoir's recurrent wiring
+cannot affect any one-turn posed problem as built. ii.xor, ii.twin, aii, c1d and ac1d are BLIND on 8 of 8 seeds,
+because the read is the first tick after a reset. On the three-turn problems (i.*, U, U_S) recurrence reaches the read
+lines; whether it changes their answers is NOT YET MEASURED, since no learner solved them.
+- **A reservoir-crediting arm counts only on a problem labelled REACHES ANSWERS.** So G9 needs at least one multi-turn
+  problem with that label before any reservoir-crediting arm can be read.
+- **Any leg that needs recurrence or a join to change a one-turn posed answer is NOT YET REACHABLE** and says so in
+  the claim sentence (R1.19), beside the legs already NOT READ under R1.20.
+- **Second dependency:** the T131 contest showed part of the "needs growth" diagnosis on c1d and i.S0C1 may come from
+  the old reader's 13-line window. The c1d eligibility screen is rerun under whichever reader R1.21's readout row
+  adopts, and the 9960/9961 dev check record carries R1.21's read-window caveat until then.
+
+**R1.22 folds (reviewers C and D confirmed 0e44ac9b, dated 2026-12-05; doc only):**
+1. **"Reservoir-crediting arm" means an arm whose contrast is the recurrent wiring, a join or leave, or carried
+   state.** An arm that removes or swaps the whole pool still changes one-turn answers, because on the first tick the
+   pool is a feed-forward projection. Such an arm stays readable on one-turn problems, but its claim sentence credits
+   the projection, not the recurrence.
+2. **NOT YET REACHABLE is a structural not-read.** It carries no null record and deletes nothing (P8's deletion on a
+   null does not apply). It re-opens when the read-length row lands or when the three-turn answers are re-read with a
+   solved learner.
+3. **The BLIND / REACHES labels are bound to the posed reader at 9ae29fd4 and to one-tick reset reads.** Any change to
+   the reader, the read length or the carry reopens them. The pinning red is PR 31's
+   `test_held_by_structure_is_pinned_to_one_turn_one_tick_reset_reads`.
+4. **NOT YET REACHABLE covers reservoir and join legs only.** A leg where a grown unit reaches the owner through its
+   feed or return port is outside this census and keeps its own status under R1.20.
