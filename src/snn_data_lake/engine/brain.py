@@ -5799,31 +5799,105 @@ class Brain:
     def _g9_publish_context(self, actor):
         from snn_data_lake.readout.posed_problem import actor_context
 
+        self._g9_set_aside(self.brain._ixn, "displaced")
         self.brain._ixn._g9_context = actor_context(actor)
         self.brain._ixn._g9_carriers = self._g9_carrier_map(self._g9_actors)
 
+    # The refusal ledger rides in the carrier map under a key no problem id may take: BESIDE the
+    # kept carriers, never inside one, and written only while a refusal exists (a checkpoint
+    # without one is byte-identical to before). A new learner attribute would refuse every
+    # existing checkpoint. Ceiling: a build older than this one refuses the whole registry on a
+    # checkpoint that holds the key.
+    _G9_LEDGER = "~refused"
+
     def _g9_carrier_map(self, actors):
-        """Every posed carrier a checkpoint must hold: each live actor's state, and each REFUSED
-        carrier exactly as it was saved (binding note item 1: a refusal never drops learning)."""
+        """Every posed carrier a checkpoint must hold: each live actor's state, each REFUSED
+        carrier exactly as it was saved (binding note item 1: a refusal never drops learning),
+        and the refusal ledger (reason, skipped events with first and last ids, skipped chat
+        syncs, and the chat context set aside for the refused problem)."""
         carriers = {pid: entry["carrier"] for pid, entry in self._g9_refused.items()}
         carriers.update((pid, actor.state_dict()) for pid, actor in actors.items())
-        return dict(sorted(carriers.items()))
+        carriers = dict(sorted(carriers.items()))
+        if self._g9_refused:
+            carriers[self._G9_LEDGER] = {
+                pid: {k: copy.deepcopy(v) for k, v in entry.items() if k != "carrier"}
+                for pid, entry in sorted(self._g9_refused.items())
+            }
+        return carriers
+
+    def _g9_set_aside(self, ixn, state):
+        """Before a refused problem's chat context leaves the learner (another problem publishes,
+        or boot withdraws it) it is saved in the ledger: chat is its writer, sync-back is skipped,
+        so nowhere else holds its updates. AT RE-SOLVE CHAT'S WEIGHTS WIN: a re-solved carrier
+        never overwrites them without a journaled row (re-solve is not built)."""
+        context = ixn._g9_context
+        if type(context) is dict and context.get("problem_id") in self._g9_refused:
+            entry = self._g9_refused[context["problem_id"]]
+            entry["context"], entry["context_state"] = copy.deepcopy(context), state
+
+    def _g9_context_validates(self, ixn, pid):
+        """A refused problem's chat context may stay live only if it checks WITHOUT the carrier:
+        typed as the learner's own record, its unit ids and fixed fields equal to the grower's
+        birth records for that problem. A constructed population has no birth rows, so it never
+        validates."""
+        from snn_data_lake.readout.posed_problem import PosedRefused, _chat_context
+
+        try:
+            _, units, _ = _chat_context(ixn)
+            born = {
+                uid: (r["w_in"], r["threshold"], r["window"], r["sign"])
+                for uid, r in self._g9_birth_records().items()
+                if r.get("problem_id") == pid
+            }
+        except (PosedRefused, KeyError):
+            return False
+        return bool(born) and born == {
+            u.unit_id: (list(u.w_in), u.threshold, u.window, u.sign) for u in units
+        }
 
     def _g9_restore_carriers(self, saved):
         """Binding note item 1: each saved posed carrier restores, or is refused BY NAME and
         alone. Returns (actors, refused); a refused entry keeps its carrier untouched."""
         from snn_data_lake.readout.posed_problem import PosedActor, PosedRefused, _need
 
+        saved = dict(saved)
+        ledger = saved.pop(self._G9_LEDGER, {})
+        _need(
+            type(ledger) is dict
+            and set(ledger) <= set(saved)
+            and all(
+                type(note) is dict
+                and set(note)
+                == {"reason", "skipped", "first", "last", "unsynced", "context", "context_state"}
+                for note in ledger.values()
+            ),
+            "posed refusal ledger fields",
+        )
         born = self._g9_birth_records() if saved else {}
         actors, refused = {}, {}
         for pid, state in sorted(saved.items()):
             kept = copy.deepcopy(state)  # before any restore code can touch it
+            note = ledger.get(pid)
+            if note and (note["skipped"] or note["unsynced"] or note["context"] is not None):
+                # something was held back for this problem: it stays refused until a re-solve,
+                # whatever its carrier would do now (any no-forgetting claim counts it as lost)
+                refused[pid] = {"carrier": kept, **copy.deepcopy(note)}
+                continue
             try:
                 actor = PosedActor.restore(state, born, self._reservoir_of)
                 _need(actor.factory["problem_id"] == pid, "carrier key/posing identity")
             except PosedRefused as exc:
                 # ponytail: re-solve is not built; the events stay in the lake for it
-                refused[pid] = {"carrier": kept, "reason": str(exc), "skipped": 0, "unsynced": 0}
+                refused[pid] = {
+                    "carrier": kept,
+                    "reason": str(exc),
+                    "skipped": 0,
+                    "first": None,
+                    "last": None,
+                    "unsynced": 0,
+                    "context": None,
+                    "context_state": None,
+                }
                 continue
             actors[pid] = actor
         return actors, refused
@@ -5866,6 +5940,14 @@ class Brain:
         )
         # no posed carrier to restore is fine (a live home may hold posed events: D-558)
         actors, self._g9_refused = self._g9_restore_carriers(saved)
+        context = staged._g9_context
+        if (
+            type(context) is dict
+            and context.get("problem_id") in self._g9_refused
+            and not self._g9_context_validates(staged, context["problem_id"])
+        ):
+            self._g9_set_aside(staged, "withdrawn")
+            staged._g9_context = None
         return actors
 
     def _g9_replay_event(self, staged, actors, event, before_checkpoint):
@@ -5896,7 +5978,10 @@ class Brain:
         pid = value["problem_id"]
         if pid in self._g9_refused:
             # never applied to a refused actor; the event stays in the lake for its re-solve
-            self._g9_refused[pid]["skipped"] += 1
+            entry = self._g9_refused[pid]
+            entry["skipped"] += 1
+            entry["first"] = entry["first"] or event["event_id"]
+            entry["last"] = event["event_id"]
             return
         op = value["op"]
         born = self._g9_birth_records()
@@ -5930,6 +6015,7 @@ class Brain:
             actor = actors[pid]
             actor._effect(value, event_id=event["event_id"])
         actor.last_event_id = event["event_id"]
+        self._g9_set_aside(staged, "displaced")
         staged._g9_context = actor_context(actor)
         staged._g9_carriers = self._g9_carrier_map(actors)
 
@@ -5944,6 +6030,7 @@ class Brain:
         with self._r2_lock:
             _need(self._r2_fault is None, "common all-learning latch is closed")
             _need(type(self._g9_actors) is dict, "actual registry boot not reconciled")
+            _need(pid != self._G9_LEDGER, "reserved posed registry key")
             entry = self._g9_refused.get(pid)
             _need(
                 entry is None,
@@ -6174,10 +6261,22 @@ class Brain:
                     for pid, actor in staged_actors.items()
                     if actor.factory["population_origin"] == "born"
                 )
+                published = staged._g9_context
                 for pid, entry in sorted(self._g9_refused.items()):
+                    kept_live = type(published) is dict and published.get("problem_id") == pid
+                    where = (
+                        "kept live (checked against its birth records)"
+                        if kept_live
+                        else f"{entry['context_state']}, saved beside the carrier"
+                        if entry["context"] is not None
+                        else "none"
+                    )
                     self._report_ixn_refusal(
-                        f"posed actor {pid} refused alone, carrier kept, "
-                        f"{entry['skipped']} later event(s) not applied",
+                        f"posed actor {pid} refused alone, carrier kept; "
+                        f"{entry['skipped']} event(s) not applied "
+                        f"(first {entry['first']}, last {entry['last']}); "
+                        f"{entry['unsynced']} chat sync(s) not written back; "
+                        f"chat context {where}; lost until re-solve",
                         ValueError(entry["reason"]),
                     )
                 for pid, actor in sorted(staged_actors.items()):

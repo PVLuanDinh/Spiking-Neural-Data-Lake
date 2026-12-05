@@ -577,6 +577,116 @@ def test_one_unrestorable_carrier_refuses_only_its_actor():
             again.close()
 
 
+def _tamper_receipt(pid):
+    """As if one bound source file had changed for this one saved carrier."""
+    from snn_data_lake.substrate import home
+
+    rec = home.load_state("interaction_learner.json")
+    carrier = rec["tree"]["attrs"]["_g9_carriers"]["items"][pid]
+    receipt = carrier["items"]["reader"]["items"]["source_receipt"]["items"]
+    receipt[sorted(receipt)[0]] = "0" * 64
+    assert home.save_state("interaction_learner.json", rec)
+
+
+def _grown_drives(brain):
+    from snn_data_lake.readout.posed_problem import chat_grown_drives
+
+    return [chat_grown_drives(brain.brain._ixn, [x] * 52) for x in (1.0, 0.5)]
+
+
+def test_a_refused_actors_chat_context_is_kept_then_saved_when_displaced():
+    """C+D fold on item 1. The refused problem's chat context stays live only because it checks
+    against the birth records; chat answers the fixed probes as before the restart; events the
+    refused actor missed are counted with their ids; when another problem publishes, the
+    displaced context (chat's own updates included) is on disk beside the carrier after the next
+    checkpoint; and a second restart leaves the carrier as saved and the counts as they were."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+    from snn_data_lake.substrate import home
+
+    def saved_carriers():
+        tree = home.load_state("interaction_learner.json")["tree"]
+        return tree["attrs"]["_g9_carriers"]["items"]
+
+    with _private_brain() as (brain, _):
+        _, _, bad = _bind(brain)
+        _bind(brain, origin="constructed", problem_id="ii.twin", first=10)
+        _teach(brain, bad)
+        for _ in range(4):
+            brain.brain.teach("hello private r2", "GREET")
+        assert brain._flush_interaction_learner()
+        probes = _grown_drives(brain)  # at the checkpoint: the missed event below is lost
+        _teach(brain, bad)  # journaled after the checkpoint: the refused actor misses it
+        missed = brain._g9_actors["ii.xor"].last_event_id
+        assert brain.brain._ixn._g9_context["problem_id"] == "ii.xor"
+        brain._r2_close("constructed_crash", RuntimeError("before checkpoint"))
+        _close_for_restart(brain)
+        _tamper_receipt("ii.xor")
+        kept = copy.deepcopy(saved_carriers()["ii.xor"])
+        again = make_brain(seed=0, persist=True)
+        try:
+            ixn = again.brain._ixn
+            entry = again._g9_refused["ii.xor"]
+            assert again._r2_fault is None and ixn._g9_context["problem_id"] == "ii.xor"
+            assert _grown_drives(again) == probes
+            live, ixn._g9_context = ixn._g9_context, None  # control: the probes read the context
+            assert _grown_drives(again) != probes
+            ixn._g9_context = live
+            assert (entry["skipped"], entry["first"], entry["last"]) == (1, missed, missed)
+            before = copy.deepcopy(ixn._g9_context)
+            again.brain.teach("hello private r2", "GREET")  # chat keeps writing the kept context
+            mine = copy.deepcopy(ixn._g9_context)
+            assert mine != before  # the update exists nowhere but in this context
+            _teach(
+                again,
+                again._g9_actors["ii.twin"],
+                next(iter(PROBLEMS["ii.twin"].teach_epochs(0, 1)))[0],
+            )
+            assert ixn._g9_context["problem_id"] == "ii.twin"
+            assert again._flush_interaction_learner()
+            assert saved_carriers()["ii.xor"] == kept
+            counts = {k: entry[k] for k in ("skipped", "first", "last", "unsynced")}
+        finally:
+            again.close()
+        third = make_brain(seed=0, persist=True)
+        try:
+            entry = third._g9_refused["ii.xor"]
+            assert third._r2_fault is None and sorted(third._g9_actors) == ["ii.twin"]
+            assert (entry["context"], entry["context_state"]) == (mine, "displaced")
+            assert {k: entry[k] for k in counts} == counts
+            assert third._flush_interaction_learner()
+            assert saved_carriers()["ii.xor"] == kept
+        finally:
+            third.close()
+
+
+def test_a_refused_context_that_cannot_validate_is_withdrawn_and_named(capsys):
+    """A constructed population has no birth rows, so its chat context cannot be checked without
+    the refused carrier: boot withdraws it, saves it beside the carrier and says so."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    with _private_brain() as (brain, _):
+        _bind(brain)
+        _, _, twin = _bind(brain, origin="constructed", problem_id="ii.twin", first=10)
+        _teach(brain, twin, next(iter(PROBLEMS["ii.twin"].teach_epochs(0, 1)))[0])
+        owned = copy.deepcopy(brain.brain._ixn._g9_context)
+        assert owned["problem_id"] == "ii.twin" and brain._flush_interaction_learner()
+        _close_for_restart(brain)
+        _tamper_receipt("ii.twin")
+        capsys.readouterr()
+        again = make_brain(seed=0, persist=True)
+        try:
+            entry = again._g9_refused["ii.twin"]
+            assert again._r2_fault is None and again.brain._ixn._g9_context is None
+            assert (entry["context"], entry["context_state"]) == (owned, "withdrawn")
+            assert "posed actor ii.twin refused alone" in capsys.readouterr().err
+            again.brain.teach("hello private r2", "GREET")
+            assert again._r2_fault is None
+        finally:
+            again.close()
+
+
 def test_named_width_refusal_leaves_writer_untouched():
     from snn_data_lake.readout.posed_problem import PosedRefused
 
