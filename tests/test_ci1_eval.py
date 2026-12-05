@@ -81,3 +81,29 @@ def test_planted_red_an_eval_through_observe_changes_the_buffer(brain):
 def test_accuracy_counts_a_none_prediction_as_a_miss(brain):
     out = ce.accuracy(brain, [0, 1], lambda r: _frames(r), {0: 3, 1: 7})
     assert out == {3: 0.0, 7: 0.0, "all": 0.0}  # no fitted model yet: every prediction is None
+
+
+def test_scorer_red_a_narrow_beta_scores_all_20_classes_without_a_column_shift():
+    """s7 SCORER RED: a width-5 beta over 20 classes gives a finite accuracy; classes >= 5 never
+    predicted, and a class below 5 is predicted at its own column (no crash, no shift)."""
+    import types
+
+    import torch
+
+    from snn_data_lake.instruments import ci1_eval
+
+    beta = torch.zeros(1, 5)
+    beta[0, 3] = 1.0  # column 3 always wins: class id 3, by id
+    model = types.SimpleNamespace(
+        W=torch.zeros(1, 2),
+        b=torch.zeros(1),
+        beta=beta,
+        _rates=lambda x, W, b: torch.ones(x.shape[0], 1),
+    )
+    brain = types.SimpleNamespace(
+        neuro=types.SimpleNamespace(_model=model), _drive_reservoir=lambda f: None
+    )
+    labels = list(range(20))
+    acc = ci1_eval.accuracy(brain, labels, lambda r: [[0.0, 0.0]], labels)
+    assert acc["all"] == 1 / 20 and acc[3] == 1.0
+    assert all(acc[c] == 0.0 for c in range(20) if c != 3)
