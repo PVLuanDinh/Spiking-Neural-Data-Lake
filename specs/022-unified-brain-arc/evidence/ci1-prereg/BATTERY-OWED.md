@@ -20,11 +20,11 @@ ruff check, p4c/p6/dependency/red_reachability asserts), ci1_preseed --run (expe
 - 2.15 journal cost, 2.18 / 2.20 memory cases | (not built as plants; process-memory cases) | run as own processes on lock turn
 - restored-vs-reset grower invariance on real data | (test exists, synthetic) | rerun on real 741_001 (lock turn)
 - CI1 full calibration 741_001..741_004 | (no code) | last in HEAVY-RUN.lock order
-- AGN 640 retest harness agn640.py + prereg r4 addendum + sim640.json | THIS COMMIT | ruff (2 docstring E501 to fix);
+- AGN 640 retest harness agn640.py + prereg r4 addendum + sim640.json | THIS COMMIT | ruff (E501 fixed in the follow-up commit);
   `agn640.py range` (band + x10/x0.1 reds, verdict OK), `agn640.py ceiling`, timing probe (lock turn);
   reviewer acks A+B; FREEZE-AGN-RETEST640.md; then seeds >= 9420 runs. Needs PYTHONPATH at res-widen-1203 9df8384d
   (make_pool n_in) until that lands.
 - Step 6 claim analysis ci1_claim.py (s5 endpoints ACC_final/F/BWT, g, VOID upper-80% bound, s9 single-bar OBF
-  sequential design with guard (a), decide at a look) | NEXT COMMIT | `ci1_claim.py selftest`; ruff; reviewer acks on the
+  sequential design with guard (a), decide at a look) | bd572869 | `ci1_claim.py selftest`; ruff; reviewer acks on the
   futility PROPOSAL (mirror of D14's bar); `design --s-pilot <calibration sd_g> --cap <owner cap>` after calibration;
   sha12 pinned in the A-section before seed 1.
