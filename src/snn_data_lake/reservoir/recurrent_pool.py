@@ -618,6 +618,7 @@ class KernelLsmPool(LsmPool):
         self._signs = None  # every born unit is unsigned; join() writes each joined unit's sign
         self._joined = {}  # pool index -> {(row, slot): prior source} of each v2 join applied
         self._left = set()  # pool indices of joined units that left (masked; N never shrinks)
+        self._left_idx = np.zeros(0, dtype=np.int64)  # the same, sorted, rebuilt at each leave
         super().__init__(pre, w, config, form, w_in, **kwargs)
 
     # -- the host's tables -------------------------------------------------------------------------
@@ -706,9 +707,9 @@ class KernelLsmPool(LsmPool):
 
     def step(self, u):
         u = np.asarray(u, dtype=np.float64)
-        if self._left:  # a unit that left takes no external drive (percept_fed's feed included)
+        if self._left_idx.size:  # a unit that left takes no external drive (percept_fed's included)
             u = u.copy()
-            u[sorted(self._left)] = 0.0
+            u[self._left_idx] = 0.0
         fired = self._kt.tick(self._quantize_drive(self.g * u))
         s = np.zeros(self.n, dtype=bool)
         s[fired] = True
@@ -934,6 +935,7 @@ class KernelLsmPool(LsmPool):
             self._kt._acc[part][unit] = 0
         self._s[unit] = False
         self._left.add(unit)
+        self._left_idx = np.array(sorted(self._left), dtype=np.int64)
         if self.boundary is not None:
             self.boundary = self.params_fingerprint()
         return dict(plan, boundary=self.boundary, params=staged)
