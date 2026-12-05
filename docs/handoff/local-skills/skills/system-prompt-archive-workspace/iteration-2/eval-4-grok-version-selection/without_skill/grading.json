@@ -1,0 +1,25 @@
+{
+  "summary": {
+    "pass_rate": 1.0,
+    "passed": 3,
+    "failed": 0,
+    "total": 3
+  },
+  "expectations": [
+    {
+      "text": "Selects the latest Grok prompt (GROK-4.1_Nov-17-2025), not an older Grok3/Grok4",
+      "passed": true,
+      "evidence": "Picked GROK-4.1_Nov-17-2025.txt; table ranking all Grok files by date."
+    },
+    {
+      "text": "Quotes verbatim personality/tone text from the file",
+      "passed": true,
+      "evidence": "Quotes verbatim identity/non-partisan/refusal lines."
+    },
+    {
+      "text": "Names the file and date used and reasons about GROK-4.20 being undated",
+      "passed": true,
+      "evidence": "Names file+date; excludes GROK-4.20 as undated benchmark variant."
+    }
+  ]
+}

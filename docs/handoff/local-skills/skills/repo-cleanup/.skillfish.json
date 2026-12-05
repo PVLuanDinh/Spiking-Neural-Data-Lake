@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "name": "repo-cleanup",
+  "owner": "nickcrew",
+  "repo": "claude-cortex",
+  "path": "skills/repo-cleanup",
+  "branch": "main",
+  "sha": "b91ea079635d3f3030bf84a7973d4f83ed76791d",
+  "source": "manual"
+}

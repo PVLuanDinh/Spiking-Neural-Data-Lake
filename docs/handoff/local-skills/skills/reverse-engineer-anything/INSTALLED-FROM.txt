@@ -1,0 +1,1 @@
+rea-agents 6.3.0 bundled skill (repo github.com/morluto/rea, MIT), installed 2026-10-10 via 'rea setup'; MCP server registered at %APPDATA%/npm/node_modules/rea-agents

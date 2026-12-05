@@ -1,0 +1,7 @@
+{
+  "expectations": [
+    {"text": "Cites at least two of Devin/Cline/Codex prompts from the corpus", "passed": true, "evidence": "Cites Devin2_09-08-2025.md, Cline.md, Codex.md, Codex_Sep-15-2025.md."},
+    {"text": "Extracts concrete agent-loop/stop-condition patterns tied to specific prompts", "passed": true, "evidence": "6 cited patterns (act-observe loop, modes, DONE/BLOCKED, verify-before-done, ask-vs-proceed, citation discipline)."},
+    {"text": "Synthesizes a borrowable loop/stop-condition template", "passed": true, "evidence": "Provides a loop+stop-conditions template."}
+  ]
+}

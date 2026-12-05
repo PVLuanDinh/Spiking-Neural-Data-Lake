@@ -1,0 +1,6 @@
+{
+  "eval_id": 4,
+  "eval_name": "grok-version-selection",
+  "prompt": "What does Grok's current system prompt say about its personality and tone? Use the latest version in the archive, and tell me which file and date you used.",
+  "assertions": []
+}

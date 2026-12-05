@@ -1,0 +1,10 @@
+{
+  "summary": {"pass_rate": 1.0, "passed": 4, "failed": 0, "total": 4},
+  "timing": {"total_duration_seconds": 407.0, "total_tokens": 71199},
+  "expectations": [
+    {"text": "References both CURSOR/Cursor_Tools.md and WINDSURF/Windsurf_Tools.md", "passed": true, "evidence": "Both filenames cited."},
+    {"text": "Names the actual edit tools (edit_file vs replace_file_content)", "passed": true, "evidence": "Both tool names present."},
+    {"text": "Includes verbatim quoted tool-schema text from the files", "passed": true, "evidence": "About 16 fenced quote blocks of schema text."},
+    {"text": "Identifies a concrete schema difference (apply-model/fuzzy markers vs exact-match ReplacementChunks)", "passed": true, "evidence": "Contrasts fuzzy existing-code markers + reapply vs exact-match ReplacementChunks."}
+  ]
+}

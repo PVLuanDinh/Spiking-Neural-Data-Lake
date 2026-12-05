@@ -1,0 +1,25 @@
+{
+  "summary": {
+    "pass_rate": 1.0,
+    "passed": 3,
+    "failed": 0,
+    "total": 3
+  },
+  "expectations": [
+    {
+      "text": "Lists at least 4 of the 5 products that ship tools in a separate file",
+      "passed": true,
+      "evidence": "Found all 5 by scanning + density check."
+    },
+    {
+      "text": "Gives correct file paths for the separate tool/function files",
+      "passed": true,
+      "evidence": "Same five correct paths."
+    },
+    {
+      "text": "Does not invent files absent from the archive",
+      "passed": true,
+      "evidence": "All cited files exist in archive."
+    }
+  ]
+}

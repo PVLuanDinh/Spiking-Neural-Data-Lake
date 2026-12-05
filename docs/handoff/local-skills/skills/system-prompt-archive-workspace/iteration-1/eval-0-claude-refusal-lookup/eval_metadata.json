@@ -1,0 +1,6 @@
+{
+  "eval_id": 0,
+  "eval_name": "claude-refusal-lookup",
+  "prompt": "What does the newest Claude system prompt actually say about how to handle harmful or refused requests? Quote the real text and tell me which file it's from.",
+  "assertions": []
+}

@@ -1,0 +1,6 @@
+{
+  "eval_id": 3,
+  "eval_name": "catalog-completeness",
+  "prompt": "Across the whole CL4R1T4S archive, which products ship their tool/function definitions in a SEPARATE file rather than inline in the main system prompt? List each product with the exact file path.",
+  "assertions": []
+}

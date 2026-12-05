@@ -1,0 +1,8 @@
+{
+  "expectations": [
+    {"text": "References both CURSOR/Cursor_Tools.md and WINDSURF/Windsurf_Tools.md", "passed": true, "evidence": "Both filenames cited."},
+    {"text": "Names the actual edit tools (edit_file vs replace_file_content)", "passed": true, "evidence": "Both tool names present."},
+    {"text": "Includes verbatim quoted tool-schema text from the files", "passed": false, "evidence": "0 fenced quote blocks — described schemas in prose without quoting the source text."},
+    {"text": "Identifies a concrete schema difference (apply-model/fuzzy markers vs exact-match ReplacementChunks)", "passed": true, "evidence": "Notes apply-model/fuzzy vs deterministic exact-match, PascalCase vs snake_case params."}
+  ]
+}

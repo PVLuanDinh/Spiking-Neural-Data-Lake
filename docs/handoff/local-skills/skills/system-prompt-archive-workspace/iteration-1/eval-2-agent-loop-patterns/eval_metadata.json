@@ -1,0 +1,6 @@
+{
+  "eval_id": 2,
+  "eval_name": "agent-loop-patterns",
+  "prompt": "I'm writing a system prompt for a coding agent. How do real shipping agents like Devin, Cline, and Codex structure the agent loop and stop conditions? Give me concrete patterns I can borrow, with citations.",
+  "assertions": []
+}

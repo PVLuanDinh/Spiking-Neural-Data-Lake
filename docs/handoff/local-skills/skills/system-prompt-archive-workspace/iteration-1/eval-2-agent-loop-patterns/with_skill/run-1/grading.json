@@ -1,0 +1,9 @@
+{
+  "summary": {"pass_rate": 1.0, "passed": 3, "failed": 0, "total": 3},
+  "timing": {"total_duration_seconds": 528.6, "total_tokens": 84726},
+  "expectations": [
+    {"text": "Cites at least two of Devin/Cline/Codex prompts from the corpus", "passed": true, "evidence": "Cites Devin2_09-08-2025.md, Cline.md, Codex.md, Codex_Sep-15-2025.md."},
+    {"text": "Extracts concrete agent-loop/stop-condition patterns tied to specific prompts", "passed": true, "evidence": "9 patterns with file+line citations; about 37 quoted passages."},
+    {"text": "Synthesizes a borrowable loop/stop-condition template", "passed": true, "evidence": "Includes a synthesized loop skeleton."}
+  ]
+}

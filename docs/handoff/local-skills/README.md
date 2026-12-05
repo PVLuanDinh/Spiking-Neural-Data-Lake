@@ -52,4 +52,6 @@ the skill text by hand. Paths in the skills that start with `~` mean the owner's
   tokens, passwords or private keys (the only password-shaped text is a `user@example.com` sample
   in a webgrab reference).
 
-The rest of the local skills inventory is added to this folder in a later commit.
+## Everything else
+
+The rest of the local skills sit beside the SNDL ones: all other user skills in `skills/` (claude.ai-synced ones in `skills/synced/`), plugin skills in `plugin-skills/<plugin>/<skill>/` (newest cached version), and slash commands in `commands/`. `INVENTORY.md` lists every one with file count and size, and every file left out with its reason. The second scan found no real secrets: only placeholders (`your_api_key_here`, `your-bearer-token`, `mysecretpassword` in a "never do this" example), one fake test key in a claude-mem test, and public author emails in font licences and one third-party README.

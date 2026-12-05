@@ -1,0 +1,6 @@
+{
+  "eval_id": 1,
+  "eval_name": "cursor-vs-windsurf-tools",
+  "prompt": "Compare how Cursor and Windsurf define their file-editing tools. What's actually different about the tool schemas?",
+  "assertions": []
+}
