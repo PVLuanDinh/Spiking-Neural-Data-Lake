@@ -18,26 +18,35 @@ TOL = 1e-9
 
 
 def same(x, y, seen=None):
-    """Deep equality of two pieces of state (floats to TOL; callables and classes skipped)."""
+    """Deep equality of two pieces of state (floats to TOL; callables skipped; cycles through objects cut)."""
     seen = set() if seen is None else seen
-    if id(x) in seen:
-        return True
-    seen.add(id(x))
-    if isinstance(x, float) and isinstance(y, (int, float)):
+    if isinstance(x, bool) or isinstance(y, bool) or x is None or y is None:
+        return x is y
+    if isinstance(x, (int, float)) and isinstance(y, (int, float)):
         return abs(x - y) <= TOL
-    if isinstance(x, (int, str, bool, type(None))):
+    if isinstance(x, str):
         return x == y
     if isinstance(x, (list, tuple)) or type(x).__name__ == "deque":
-        return len(x) == len(y) and all(same(a, b, seen) for a, b in zip(x, y, strict=True))
-    if isinstance(x, dict):
-        return x.keys() == y.keys() and all(same(x[k], y[k], seen) for k in x)
-    if callable(x) and not hasattr(x, "__dict__"):
-        return True
-    if hasattr(x, "__dict__"):
-        if y is None or not hasattr(y, "__dict__"):
+        if type(x) is not type(y) or len(x) != len(y):
             return False
-        return same({k: v for k, v in vars(x).items() if not callable(v)},
-                    {k: v for k, v in vars(y).items() if not callable(v)}, seen)  # fmt: skip
+        return all(same(a, b, seen) for a, b in zip(x, y, strict=True))
+    if isinstance(x, dict):
+        return (
+            isinstance(y, dict) and x.keys() == y.keys() and all(same(x[k], y[k], seen) for k in x)
+        )
+    if hasattr(x, "__dict__"):
+        if not hasattr(y, "__dict__"):
+            return False
+        if (id(x), id(y)) in seen:
+            return True
+        seen.add((id(x), id(y)))
+        return same(
+            {k: v for k, v in vars(x).items() if not callable(v)},
+            {k: v for k, v in vars(y).items() if not callable(v)},
+            seen,
+        )
+    if callable(x):
+        return True
     return x == y
 
 
