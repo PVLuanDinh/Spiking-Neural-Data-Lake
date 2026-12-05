@@ -1,37 +1,40 @@
-r"""G10 pre-registration (DRAFT r5), section 3: the part (b) ARM RUNNERS over a binder.
+r"""G10 pre-registration (DRAFT r7), section 3: the part (b) ARM RUNNERS over a binder.
 
 One generation of an arm: read the current settings (the fold of the arm's own archive), let the arm's CHOOSER
-propose ONE change to ONE setting, write it, ask the BINDER whether it is kept, and append a revert row if not.
-What differs between arms is only the chooser:
+propose ONE change to ONE setting, write it, and judge it. A change to a BRAIN setting is judged the same
+generation by the binder's keep-or-revert rule. A change to one of the chooser's OWN values (its learning rate,
+the step size) cannot be judged that way: it does nothing to that generation's KEEP problems (found on this
+fixture 2026-12-05; decided by both reviewers the same day). It is a TRIAL: one at a time, pending for `window`
+generations with no reward, then kept iff the mean KEEP cost over the `window` generations after it beats the
+mean over the `window` before it by more than `margin`; otherwise a revert row. No trial window may contain a
+generation in `no_trial` (the planted shift).
 
-  RSI               the tree's learned selector over the settings source; every outcome is fed back; its own two
-                    values (learning rate, step size) are on the menu
-  ONE-LEVEL         the same, with the selector's own two values off the menu and fixed at generation 0
-  KNOWLEDGE-FROZEN  the same as RSI, but the selector's weights are frozen after generation 0's outcome is applied
-  SHAM-SELECT       a uniformly random proposal over the brain's settings, the same keep-or-revert, step sizes
-                    yoked to the paired RSI run of the same seed
-  SHAM-RANDOM       (report-only) the same random proposal with NO keep-or-revert, yoked likewise
+  LOOP              the tree's learned selector over the BRAIN settings; its own two values fixed at generation 0.
+                    Rung 2 is read on this arm.
+  TWO-LEVEL         LOOP, plus trials of its own two values chosen by the same selector. Rung 3 only.
+  CHOOSER-SHAM      LOOP, plus trials of its own two values chosen at RANDOM, judged by the same window rule.
+  KNOWLEDGE-FROZEN  LOOP, with the selector's weights frozen after generation 0's outcome is applied
+  SHAM-SELECT       a uniformly random proposal over the brain's settings, the same keep-or-revert
+  SHAM-RANDOM       (report-only) the same random proposal with NO keep-or-revert
   FROZEN            no proposal: every setting stays at its generation-0 value
   TUNED-FIXED       no proposal: one fixed tuning handed in as the generation-0 values
 
-The BINDER is the only thing that touches a brain: `binder.keep(before, after, generation) -> bool` runs the
-keep-or-revert rule on that generation's KEEP problems with the gate as a veto. Here it is a FIXTURE with a planted
-best value that can shift; the engine binder (the per-generation runner on a carried lake) is another thread's and
-plugs in at the same call. AMNESIC is the generation twin's (`instruments/generation_twin.py`), not an arm here.
-Nothing here builds a Brain, teaches, sits an exam or touches a real lake; a MET needs the engine binder.
+Step sizes: LOOP never moves its step size, so the shams need no yoke to it; a sham paired with TWO-LEVEL takes
+that run's rows as `yoke` and uses its step size generation by generation.
 
-TWO FINDINGS the fixture already shows (2026-12-05; for the reviewers, both in the pre-registration's section 10):
-  (1) A change to one of the selector's OWN values has no effect on the same generation's KEEP problems. If a
-      no-worse outcome counts as kept, such changes are kept for free, earn reward, and the greedy selector
-      ping-pongs on them forever. If only a strict gain counts (as here), they are always rolled back, the
-      selector learns to avoid them, and RSI behaves as ONE-LEVEL: rung 3 has nothing to test. A change to a
-      chooser value needs its own keep rule over a WINDOW of later generations, pinned before data.
-  (2) Lock-in has a measurable length: after the shift the selector keeps proposing the move that used to work
-      until its rolled-back count matches its earlier kept run. The self-check prints that lag.
+The BINDER is the only thing that touches a brain: `keep(before, after, generation) -> bool` runs the
+keep-or-revert rule on that generation's KEEP problems (the gate is a veto), and `cost(values, generation)` is
+that generation's mean presentations on them. Here it is a FIXTURE with a planted best value that can shift; the
+engine binder plugs in at the same two calls. AMNESIC is the generation twin's, not an arm here. Nothing here
+builds a Brain, teaches, sits an exam or touches a real lake.
 
-Bare invocation (run_selfchecks), on the fixture: RSI moves a planted bad value toward the planted best while
-FROZEN stays (red 1), RSI follows a planted shift after the lag (red 2), and each twin differs from RSI only as
-named. Deterministic; ASCII-only prints.
+`lock_in(rows, shift_at)` reads a run: how many generations after the shift the first kept change came, and how
+often the selector's proposal flipped before it (the fixture check both reviewers asked for at the pinned
+learning rate).
+
+Bare invocation (run_selfchecks), on the fixture: LOOP moves a planted bad value toward the planted best while
+FROZEN stays (red 1) and follows a planted shift after a lag (red 2); TWO-LEVEL's trials are one at a time, never
+across the shift, unrewarded while pending, each closed by a verdict. Deterministic; ASCII-only prints.
 """
 
 import random
@@ -50,8 +53,9 @@ GRADIENT_CLAIM = {
 }
 
 ARMS = (
-    "RSI",
-    "ONE-LEVEL",
+    "LOOP",
+    "TWO-LEVEL",
+    "CHOOSER-SHAM",
     "KNOWLEDGE-FROZEN",
     "SHAM-SELECT",
     "SHAM-RANDOM",
@@ -59,24 +63,40 @@ ARMS = (
     "TUNED-FIXED",
 )
 CHOOSER_VALUES = ("selfbuild.select_lr", "selfbuild.step_size")
-_YOKED = ("SHAM-SELECT", "SHAM-RANDOM")
-_LEARNED = ("RSI", "ONE-LEVEL", "KNOWLEDGE-FROZEN")
+_RANDOM = ("SHAM-SELECT", "SHAM-RANDOM")
+_LEARNED = ("LOOP", "TWO-LEVEL", "CHOOSER-SHAM", "KNOWLEDGE-FROZEN")
+_TRIALS = ("TWO-LEVEL", "CHOOSER-SHAM")
 
 
-def _menu(lake, initial, factor, *, step=None, chooser_values=True):
-    """The legal settings candidates now. `step` overrides the folded step size (the yoke)."""
-    start = dict(initial)
-    if (
-        step is not None
-    ):  # a yoked arm never moves its own step size, so the initial value IS the step
-        start["selfbuild.step_size"] = step
-    out = []
-    for c in sb.SettingsSource(lake, start, factor).candidates(None):
-        if not chooser_values and c["target"] in CHOOSER_VALUES:
-            continue
-        if sb._setting_refusal(c) is None:
-            out.append(c)
-    return out
+def _menu(lake, initial, factor, *, step=None, own):
+    """The legal candidates now: the chooser's own values if `own`, else the brain's settings. `step`
+    overrides the step size for this listing (the yoke)."""
+    start, rows = sb.fold_settings(lake, initial)
+    source = sb.SettingsSource(lake, initial, factor)
+    if step is not None and step != start["selfbuild.step_size"]:
+        source = _Stepped(lake, initial, factor, step)
+    return [
+        c
+        for c in source.candidates(None)
+        if (c["target"] in CHOOSER_VALUES) == own and sb._setting_refusal(c) is None
+    ]
+
+
+class _Stepped(sb.SettingsSource):
+    """The settings source with the step size forced to the yoke's for one listing."""
+
+    def __init__(self, lake, initial, factor, step):
+        super().__init__(lake, initial, factor)
+        self._step = step
+
+    def candidates(self, repo):
+        values, _ = sb.fold_settings(self._lake_path, self._initial)
+        d = self._step / values["selfbuild.step_size"]
+        out = super().candidates(repo)
+        for c in out:
+            if c["target"] not in CHOOSER_VALUES:
+                c["value"] = c["before"] + (c["value"] - c["before"]) * d
+        return out
 
 
 class _Source(sb.SelfBuildSource):
@@ -89,62 +109,131 @@ class _Source(sb.SelfBuildSource):
         return self.menu()
 
 
-def run_arm(arm, generations, binder, lake, initial, factor, seed, *, yoke=None):
-    """Run `arm` for `generations` on its own scratch archive `lake`. Returns one row per generation:
-    {generation, id, before, after, kept, step, values}. `yoke` = the paired RSI run's rows (the shams)."""
+def _mean(xs):
+    return sum(xs) / len(xs)
+
+
+def run_arm(
+    arm,
+    generations,
+    binder,
+    lake,
+    initial,
+    factor,
+    seed,
+    *,
+    yoke=None,
+    window=None,
+    margin=None,
+    no_trial=(),
+):
+    """Run `arm` for `generations` on its own scratch archive `lake`. One row per generation:
+    {generation, id, before, after, kept, step, cost, trial, values}; `kept` is None while a trial is
+    pending, and `trial` carries a closing trial's verdict. `yoke` = a paired TWO-LEVEL run's rows."""
     if arm not in ARMS:
         raise ValueError(f"unknown arm {arm!r}")
-    if (arm in _YOKED) != (yoke is not None):
-        raise ValueError(f"{arm}: a sham needs the paired RSI run, and only a sham takes one")
+    if yoke is not None and arm not in _RANDOM:
+        raise ValueError(f"{arm}: only a sham takes a yoke")
+    if (arm in _TRIALS) != (window is not None and margin is not None):
+        raise ValueError(
+            f"{arm}: a trial arm needs window and margin, and only a trial arm takes them"
+        )
     rng = random.Random(f"g10:{arm}:{seed}")
+    own_menu = [False]  # which menu the selector sees: the brain's settings, or its own values
     selector = None
     if arm in _LEARNED:
-        both = arm != "ONE-LEVEL"
         names = [n for n, r in sb._SETTINGS.items() if r is not None and n in initial]
         ids = tuple(
-            f"{n}:{w}" for n in names if both or n not in CHOOSER_VALUES for w in ("up", "down")
+            f"{n}:{w}"
+            for n in names
+            if arm == "TWO-LEVEL" or n not in CHOOSER_VALUES
+            for w in ("up", "down")
         )
         selector = sb.BrainNativeSelfBuildProposer(
             seed=seed,
             repo=str(Path(lake).parent),
-            sources=[_Source(lambda: _menu(lake, initial, factor, chooser_values=both))],
+            sources=[_Source(lambda: _menu(lake, initial, factor, own=own_menu[0]))],
             lake_path=lake,
             ids=ids,
         )
-    rows = []
+    rows, trial = [], None
     for g in range(generations):
         before, _ = sb.fold_settings(lake, initial)
         step = yoke[g]["step"] if yoke else before["selfbuild.step_size"]
-        cand = None
         if selector is not None:
             selector._cell.lr = before[
                 "selfbuild.select_lr"
-            ]  # the selector's own value, read from the lake
+            ]  # the selector's own value, from the lake
+        row = {"generation": g, "id": None, "kept": None, "step": step, "trial": None}
+        cand, opening = None, False
+        if arm in _TRIALS and trial is None and g >= window:
+            span = range(g - window, g + window + 1)
+            if not any(x in no_trial for x in span) and g + window < generations:
+                own = _menu(lake, initial, factor, own=True)
+                if arm == "TWO-LEVEL":
+                    own_menu[0] = True
+                    cand = next(iter(selector.propose(budget=1)), None)
+                    own_menu[0] = False
+                elif own:
+                    cand = rng.choice(own)
+                opening = cand is not None
+        if cand is None and selector is not None:
             cand = next(iter(selector.propose(budget=1)), None)
-        elif arm in _YOKED:
-            menu = _menu(lake, initial, factor, step=step, chooser_values=False)
+        elif cand is None and arm in _RANDOM:
+            menu = _menu(lake, initial, factor, step=step, own=False)
             cand = rng.choice(menu) if menu else None
-        row = {"generation": g, "id": None, "kept": None, "step": step}
         if cand is not None:
             sb.record_setting(cand, cand["before"], g, arm, lake)
-            after, _ = sb.fold_settings(lake, initial)
-            kept = True if arm == "SHAM-RANDOM" else bool(binder.keep(before, after, g))
+            row.update(id=cand["id"], before=cand["before"], after=cand["value"])
+            if opening:
+                trial = {
+                    "cand": cand,
+                    "opened": g,
+                }  # pending: no reward, neither kept nor rolled back
+            else:
+                after, _ = sb.fold_settings(lake, initial)
+                kept = True if arm == "SHAM-RANDOM" else bool(binder.keep(before, after, g))
+                if not kept:
+                    sb.record_setting(
+                        dict(cand, value=cand["before"]), cand["value"], g, "revert", lake
+                    )
+                if selector is not None and (arm != "KNOWLEDGE-FROZEN" or g == 0):
+                    selector.observe(
+                        [{"id": cand["id"], "status": "kept" if kept else "rolled_back"}]
+                    )
+                row["kept"] = kept
+        values, _ = sb.fold_settings(lake, initial)
+        row["cost"] = binder.cost(values, g)
+        if trial is not None and g == trial["opened"] + window:  # the window closes: judge by cost
+            o, costs = trial["opened"], [r["cost"] for r in rows] + [row["cost"]]
+            gain = _mean(costs[o - window : o]) - _mean(costs[o + 1 : o + 1 + window])
+            kept, c = gain > margin, trial["cand"]
             if not kept:
-                back = dict(cand, value=cand["before"])
-                sb.record_setting(back, cand["value"], g, "revert", lake)
-            if selector is not None and (arm != "KNOWLEDGE-FROZEN" or g == 0):
-                status = "kept" if kept else "rolled_back"
-                selector.observe([{"id": cand["id"], "status": status}])
-            row.update(id=cand["id"], before=cand["before"], after=cand["value"], kept=kept)
-        row["values"] = sb.fold_settings(lake, initial)[0]
+                now, _ = sb.fold_settings(lake, initial)
+                back = dict(c, value=c["before"])
+                sb.record_setting(back, now[c["target"]], g, "revert", lake)
+            if arm == "TWO-LEVEL":
+                selector.observe([{"id": c["id"], "status": "kept" if kept else "rolled_back"}])
+            row["trial"] = {"id": c["id"], "opened": o, "gain": gain, "kept": kept}
+            trial = None
+            values, _ = sb.fold_settings(lake, initial)
+        row["values"] = values
         rows.append(row)
     return rows
 
 
+def lock_in(rows, shift_at):
+    """(lag, flips): generations from the shift to the first kept change after it (None if none), and how
+    many times the proposed candidate changed between consecutive generations BEFORE the shift."""
+    late = [r["generation"] for r in rows[shift_at:] if r["kept"]]
+    ids = [r["id"] for r in rows[:shift_at] if r["id"]]
+    flips = sum(a != b for a, b in zip(ids, ids[1:], strict=False))
+    return (late[0] - shift_at if late else None), flips
+
+
 class FixtureBinder:
-    """NOT an engine. One setting has a planted best value, which moves at `shift_at`; a change is kept
-    iff it brings that setting STRICTLY closer to the best value in force, so a change to any other
-    setting is rolled back (finding 1 in the module docstring)."""
+    """NOT an engine. One setting has a planted best value, which moves at `shift_at`; the KEEP cost is
+    that setting's distance from the best value in force, and a change is kept iff it lowers the cost."""
 
     def __init__(self, name, best, shifted=None, shift_at=None):
         self.name, self._best, self._shifted, self._at = name, best, shifted, shift_at
@@ -153,9 +242,11 @@ class FixtureBinder:
         late = self._at is not None and generation >= self._at
         return self._shifted if late else self._best
 
+    def cost(self, values, generation):
+        return abs(values[self.name] - self.best(generation))
+
     def keep(self, before, after, generation):
-        b = self.best(generation)
-        return abs(after[self.name] - b) < abs(before[self.name] - b)
+        return self.cost(after, generation) < self.cost(before, generation)
 
 
 FIXTURE_RANGES = {
@@ -171,33 +262,29 @@ FIXTURE_INITIAL = {
 
 
 def _selfcheck(tmp):
-    name, n, at = "readout.learning_rate", 40, 12
+    name, n, at, w = "readout.learning_rate", 60, 20, 4
     binder = FixtureBinder(name, best=0.05, shifted=0.33, shift_at=at)
 
     def run(arm, **kw):
         lake = str(Path(tmp) / f"{arm}.bin")
         return run_arm(arm, n, binder, lake, FIXTURE_INITIAL, 2.0, 7, **kw)
 
-    rsi, frozen = run("RSI"), run("FROZEN")
-
-    def gap(rows, g):
-        return abs(rows[g]["values"][name] - binder.best(g))
-
-    assert gap(rsi, at - 1) < gap(frozen, at - 1), (
-        "red 1: RSI did not recover the planted bad value"
+    loop, frozen = run("LOOP"), run("FROZEN")
+    assert loop[at - 1]["cost"] < frozen[at - 1]["cost"], (
+        "red 1: LOOP did not recover the bad value"
     )
     assert frozen[-1]["values"] == FIXTURE_INITIAL
-    assert gap(rsi, n - 1) < gap(rsi, at), "red 2: RSI did not follow the planted shift"
-    lag = next(r["generation"] for r in rsi[at:] if r["kept"]) - at
-    sham = run("SHAM-SELECT", yoke=rsi)
-    assert [r["step"] for r in sham] == [r["step"] for r in rsi]
-    one = run("ONE-LEVEL")
-    assert all(r["values"][k] == FIXTURE_INITIAL[k] for r in one for k in CHOOSER_VALUES)
-    own = [r for r in rsi if r["id"] and r["id"].split(":")[0] in CHOOSER_VALUES]
-    assert own and not any(r["kept"] for r in own), (
-        "finding 1 no longer holds: re-read the docstring"
-    )
-    return gap(rsi, at - 1), gap(frozen, at - 1), gap(rsi, n - 1), lag
+    assert loop[-1]["cost"] < loop[at]["cost"], "red 2: LOOP did not follow the planted shift"
+    assert all(r["values"][k] == FIXTURE_INITIAL[k] for r in loop for k in CHOOSER_VALUES)
+    lag, _ = lock_in(loop, at)
+    two = run("TWO-LEVEL", window=w, margin=0.0, no_trial={at})
+    opened = [r["generation"] for r in two if r["id"] and r["id"].split(":")[0] in CHOOSER_VALUES]
+    closed = [r["trial"] for r in two if r["trial"]]
+    assert opened and [t["opened"] for t in closed] == opened[: len(closed)]
+    assert all(b - a > w for a, b in zip(opened, opened[1:], strict=False)), "two trials overlapped"
+    assert not any(o - w <= at <= o + w for o in opened), "a trial window contained the shift"
+    assert all(two[o]["kept"] is None for o in opened), "a pending trial was judged early"
+    return loop[at - 1]["cost"], frozen[at - 1]["cost"], loop[-1]["cost"], lag, len(closed)
 
 
 def main():
@@ -205,13 +292,13 @@ def main():
     sb._SETTINGS.update(FIXTURE_RANGES)  # fixture ranges for this process only; the tree pins none
     try:
         with tempfile.TemporaryDirectory() as tmp:
-            a, b, c, lag = _selfcheck(tmp)
+            a, b, c, lag, trials = _selfcheck(tmp)
     finally:
         sb._SETTINGS.update(saved)
     print(
-        f"g10_arms OK (FIXTURE binder, no brain): distance to the planted best before the shift RSI {a:.3f} "
-        f"vs FROZEN {b:.3f}; RSI after the shift {c:.3f}, first kept change {lag} generations late (lock-in); sham "
-        f"yoked; ONE-LEVEL kept its chooser values; no change to a chooser value was ever kept (finding 1)"
+        f"g10_arms OK (FIXTURE binder, no brain): cost before the shift LOOP {a:.3f} vs FROZEN {b:.3f}; LOOP "
+        f"at the end {c:.3f}, first kept change {lag} generations after the shift (lock-in); TWO-LEVEL closed "
+        f"{trials} chooser-value trials, one at a time, none across the shift"
     )
     return 0
 

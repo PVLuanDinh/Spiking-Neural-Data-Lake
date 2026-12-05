@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r6)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r7)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -16,6 +16,9 @@
 > - **r5 (2026-12-05)** folds the compute limit as DECIDED at 09:14Z (amendment r4.2, section 2a).
 > - **r6 (2026-12-05)** folds both reviewers' conditions on `d4bacb7` (relayed 09:27Z) and two findings from the
 >   arm runners built on a fixture (section 3a). The findings are OPEN for the reviewers.
+> - **r7 (2026-12-05), a dated pre-freeze change:** section 3a's two findings were DECIDED by both reviewers over
+>   three rounds (relayed 09:36Z); section 3a now holds the decision and the losing positions. Arm names changed
+>   with it: LOOP (chooser values fixed; rung 2 is read on it), TWO-LEVEL and CHOOSER-SHAM (rung 3 only).
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -75,9 +78,19 @@ Nothing here licenses "general intelligence", a claim on the live brain, or a cl
   lake) is separated from the sitting's own cost. The reading does not cover child processes, and the tree has a
   growth backend that runs only in a child: a G10 arm asserts in-process growth, and a sitting whose examinee has
   any child process at its end is flagged and its guard reading is void (red built).
-- **Teaching has a tick price.** Teaching is not a brain tick in the engine today, so the generation driver
-  (draft PR 40, `instruments/engine_generation.py`) charges each taught episode `teach_ticks` against B. That
-  value is OWED here, pinned before the pilot's B is read.
+- **Tick prices, pinned here before the pilot's B is read (the teach_ticks rule is the author's, awaiting the
+  reviewers).** One sleep replay step = one tick. Teaching is not
+  a brain tick in the engine today, so the generation driver (draft PR 40, `instruments/engine_generation.py`)
+  charges each taught episode `teach_ticks` against B: `teach_ticks` = the brain's own wake ticks per routed
+  turn times the turns of one taught episode, measured once on the pilot family by the driver and written here
+  as an integer before the pilot's contrasts exist (OWED number; the RULE is pinned now).
+- **The per-generation allowance G (ticks), rule written before the pilot (the author's, awaiting the
+  reviewers).** The driver gives every arm the same
+  allowance per generation and reserves the base wake and sleep ticks, so only replay can be refused. G = the
+  reserved base ticks plus the 0.90 quantile, over all pilot generations of both pilot arms, of the replay ticks
+  a generation asked for under a loose allowance. If that quantile sits at the loose allowance the allowance was
+  too tight to read and the pilot is rerun looser; G is never stretched after data. No writable value can change
+  G or name its meter (the same reds as B).
 - **Rule for B (AGREED by both reviewers).** The pilot runs with a loose cap. B = the 0.90 quantile over ALL pilot
   sittings, pooled over both arms and all generations, an unsolved sitting counted at the loose cap. If the
   quantile sits at the cap, the family is too hard and is CHANGED before freeze; B is never stretched. Problem
@@ -98,10 +111,12 @@ Nothing here licenses "general intelligence", a claim on the live brain, or a cl
 
 ## 3. Arms
 
-Part (b), paired by seed with identical problem order: RSI, AMNESIC, FROZEN, SHAM-SELECT, TUNED-FIXED,
-KNOWLEDGE-FROZEN, ONE-LEVEL; report-only: TRANSPLANT and TUNED-PER-GENERATION. Definitions are the amendment's
-section 4. The chooser is the tree's existing learned selector with a settings source; its reward is the KEEP
-outcome only, with the gate outcome as a veto; the code-edit source holds zero candidates in every arm.
+Part (b), paired by seed with identical problem order. Rung 1: FROZEN, AMNESIC. Rung 2: LOOP against FROZEN,
+SHAM-SELECT, TUNED-FIXED, KNOWLEDGE-FROZEN. Rung 3: TWO-LEVEL against LOOP and CHOOSER-SHAM (section 3a).
+Report-only: SHAM-RANDOM, TRANSPLANT, TUNED-PER-GENERATION. The chooser is the tree's existing learned selector
+with a settings source; its reward is the KEEP outcome only, with the gate outcome as a veto; the code-edit source
+holds zero candidates in every arm. Where an older line of this file says "RSI", read LOOP for rung 2 and
+TWO-LEVEL for rung 3.
 - **SHAM-SELECT** draws proposals uniformly at random, same keep-or-revert rule, sizes yoked to the paired RSI run.
 - **KNOWLEDGE-FROZEN**: the selector's weights are frozen after generation 0's outcome is applied. If the priced
   design shows its seed-to-seed spread sets the seed count, it moves to report-only by a dated amendment before
@@ -124,24 +139,49 @@ the selector's learning rate exclude zero; ranges are authored numbers pinned be
 a writable value as a target (a static cross-check of the census against every source's target list). Their binding sites are named on the
 composed head before freeze (`rsi-policy-constants-census-2026-12-05.md`, section 3).
 
-## 3a. Two findings from the arm runners on a fixture (OPEN for the reviewers; no brain was run)
+## 3a. Judging a change to the chooser's own values, and lock-in (DECIDED 2026-12-05, both reviewers, three rounds)
 
-`instruments/g10_arms.py` runs every part (b) arm over a binder; today only a FIXTURE binder exists (one setting
-with a planted best value that moves). Two things show there already, before any engine:
+The findings (from `instruments/g10_arms.py` on a fixture, no brain): a same-generation keep rule cannot judge a
+change to the chooser's own values (kept for free under "no worse", always rolled back under "strict gain"); and
+after a planted shift the greedy selector repeats its old move for about as long as its earlier kept run.
 
-1. **A same-generation keep rule cannot judge a change to the chooser's own values.** Such a change does nothing
-   to that generation's KEEP problems. If "no worse" counts as kept, these changes are kept for free, earn reward,
-   and the greedy selector alternates between them for ever (seen: step size up, down, up, ...). If only a strict
-   gain counts, they are always rolled back, the selector learns to avoid them, and RSI behaves exactly as
-   ONE-LEVEL, so rung 3 has nothing to test. **Recommended:** brain settings keep the strict same-generation rule;
-   a change to a chooser value is judged over a WINDOW of the next W generations (kept iff the loop's kept-rate
-   over those W beats its kept-rate over the W before the change), W pinned before data, one chooser-value trial
-   open at a time. This costs generations, and G must be sized for it. Alternative: drop rung 3 from this
-   campaign and say so.
-2. **Lock-in has a length.** After the planted shift the greedy selector kept proposing the move that used to
-   work until its rolled-back count matched its earlier kept run (fixture: 12 kept generations before the shift,
-   first kept change 13 generations after it). So the "generations to adapt" between the shift and the summary
-   window (section 5) must be at least the longest kept run the pilot sees, or the window measures the lag.
+**(i) Rung 3 stays, on its own arms.**
+- Rung 2 is ALWAYS read on LOOP: the learned selector over the brain's settings, its own two values fixed at
+  generation 0. Every rung 2 contrast in section 5 is LOOP against its twin.
+- TWO-LEVEL (LOOP that also changes its own two values) exists only for rung 3, against LOOP and against
+  CHOOSER-SHAM. Rung 3 is MET only if TWO-LEVEL beats BOTH by the pinned margin.
+- A change to a chooser value is a TRIAL: one at a time; pending until its window closes (no reward, neither
+  kept nor rolled back meanwhile); judged by COST on the KEEP problems (mean presentations) over the W
+  generations after it against the W before it, never by kept-rate; kept only on a strict gain larger than a
+  pinned margin; no trial window may contain the planted shift. W and the margin are OWED, pinned before data.
+- CHOOSER-SHAM: the same loop, its chooser-value changes drawn at random, judged by the same window rule.
+- Stated expected effect, before any data: raising the selector's learning rate adapts faster after a shift.
+- A rule written BEFORE the pilot decides, from the pilot's price alone, whether the rung 3 arms run alongside
+  rung 2 or as a second campaign on fresh seeds after rung 2 is MET: **if the pilot prices TWO-LEVEL plus
+  CHOOSER-SHAM at more than P (OWED, pinned before the pilot's price is read) of the rung 2 campaign's machine
+  time, they run second.** The claims are identical in both branches. Rung 3's judging rule, sham and expected
+  effect are the ones above, written before any rung 2 contrast is read; a first campaign hands a second only
+  spreads and prices.
+
+**(ii) Lock-in: no new mechanism first.**
+- The selector's weights are clipped to 0..1, which bounds the lag at about one over its learning rate (about 50
+  generations at 0.02, about 5 at 0.2), because other candidates can be pushed to zero while the winner rises
+  to one. So the selector's STARTING learning rate is pinned from the adapt gap the campaign can afford, before
+  data.
+- Fixture check at the pinned rate, both parts (`g10_arms.lock_in`): the first new kept change after the shift
+  arrives inside the gap; and on the stationary fixture the selector does not flip its top choice more often
+  than a pinned count. *Author's note for the second part (found building it, for the reviewers):* once the
+  planted best value is reached, every proposal is rolled back and the greedy pick alternates every generation,
+  so the flip count is read only over the generations in which a gain is still to be had.
+- If no rate passes both, the fallback enters by a dated pre-freeze amendment: each generation every selector
+  weight leaks a little toward its start; active only with a settings source registered; a red that main is
+  unchanged without one; every saved selector state stays in the lake (only the current preference fades); and
+  the owner is told in those words. Last fallback: an adapt gap at least as long as the pre-shift stretch.
+- The rung 2 sentence says "after N generations to adapt". The lag window is reported beside the claim, never
+  tested.
+
+*Losing positions:* dropping rung 3; a kept-rate criterion (the author's recommendation in r6); unconditional
+staging of rung 3 (reviewer B in round 1, reviewer A in round 2); the leak as the primary fix (reviewer A, round 1).
 
 ## 4. Endpoints
 
@@ -176,8 +216,8 @@ mid-stream".
 | rung | contrasts: ALL must be better on presentations AND no worse on solved rate by d |
 |---|---|
 | 1 | FROZEN vs AMNESIC |
-| 2 | RSI vs FROZEN; RSI vs SHAM-SELECT; RSI vs KNOWLEDGE-FROZEN; RSI vs TUNED-FIXED (the one fixed tuning) |
-| 3 | RSI vs ONE-LEVEL (the pinned primary). TRANSPLANT and TUNED-PER-GENERATION are reported, never tested. |
+| 2 | LOOP vs FROZEN; LOOP vs SHAM-SELECT; LOOP vs KNOWLEDGE-FROZEN; LOOP vs TUNED-FIXED (the one fixed tuning) |
+| 3 | TWO-LEVEL vs LOOP; TWO-LEVEL vs CHOOSER-SHAM (both required, by the pinned margin). TRANSPLANT and TUNED-PER-GENERATION are reported, never tested. |
 
 A rung is tested only if the rung below it is MET (fixed sequence), so the rungs spend no alpha against each other.
 Inside a rung every contrast must cross AT THE SAME LOOK (intersection-union), so no correction is taken inside a
@@ -278,9 +318,10 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 | the driver that copies an arm's home for a sitting and discards it, with red 13 | this thread, on the generation harness (`engine_generation.py`, the G5 thread) |
 | DONE 2026-12-05: candidate kind "setting" with its reds (ranges still unpinned, so none is legal) | this thread |
 | the tick counter that enforces B, harness code in the brain's process (red 15). BLOCKS every claim run | the generation harness (`engine_generation.py`, the G5 thread) |
-| RULE on section 3a: the keep rule for a chooser value (window W) or dropping rung 3; the adapt gap from the lock-in length | both reviewers |
+| section 3a's numbers: W and the trial margin; P (the price share that sends rung 3 to a second campaign); the selector's starting learning rate from the affordable adapt gap; the pinned flip count; N generations to adapt | pilot and reviewers |
+| the two-part lock-in fixture check at the pinned rate (`g10_arms.lock_in` is built; the rate is not pinned) | this thread |
 | `teach_ticks`: the tick price of one taught episode | this thread, with the generation driver's owner |
-| the engine binder for `g10_arms` (keep-or-revert on KEEP problems under two settings) and the sitting adapter (`sealed_exam.take` over the generation driver, on a discarded home copy) | this thread, once draft PR 40 binds (it waits on one-grower T6) |
+| the engine binder for `g10_arms` over draft PR 40's `keep`, `exam_copy` and `examinee_argv` (built there at `faf53c1d` against a fake `take`); a real-take integration test when the two stacks meet | this thread, once the stacks compose (PR 40 waits on one-grower T6 for its real bind) |
 | DONE 2026-12-05: the driver reads the examinee's CPU seconds at the end of each sitting (`sealed_exam.administer`, through psutil, so it works on the owner's Windows machine; the examinee's own child processes are not counted). OWED: units admitted per sitting, and both margins from the pilot's spread | this thread, with the pilot |
 | DONE 2026-12-05 on scratch lakes: the settings source and the archive rows (name, before, after, generation, source, schema, kind) in `infra/brain_native_selfbuild.py`; the fold is the only reader, no cache frame yet; the real lake is refused in code | this thread |
 | a cache for the settings fold (today it reads the whole archive per listing); REQUIRED before any long run | this thread |

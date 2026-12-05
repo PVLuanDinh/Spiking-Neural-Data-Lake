@@ -1,4 +1,4 @@
-# G10 -- compounding, self-improving, recursive; and self-directed multi-step problem solving: top-goal amendment (DRAFT r4.2)
+# G10 -- compounding, self-improving, recursive; and self-directed multi-step problem solving: top-goal amendment (DRAFT r4.3)
 
 > **Status: DRAFT r3 amendment. UNCERTIFIED. NOT TO MERGE. No pre-registration is frozen and no brain has been run.**
 > - r0 = commit `688ba2cb`, written 2026-12-05 statically against `origin/main` `f37dd1bf`.
@@ -153,6 +153,14 @@ SHAM-RANDOM is report-only, and is dropped if the pilot prices it high.
 **The "setting" kind may not reach the code path (reviewer A's condition before any range is pinned).** A setting
 skips `_forbidden`, so it must never carry an edit function: one that does is refused by the selector, and the
 code-apply loop refuses any setting outright. Both reds are built.
+
+**Rung 3's arms and lock-in (DECIDED 09:36Z, both reviewers, three rounds; a dated pre-freeze change).** Rung 2
+is read on the loop whose chooser values are fixed (LOOP). The loop that also changes its chooser values
+(TWO-LEVEL) is used only for rung 3, against LOOP and against a chooser-level sham; a chooser-value change is a
+windowed trial judged by cost on the KEEP problems. Lock-in is met first by pinning the selector's starting
+learning rate from the affordable adapt gap; a leak of selector weights toward their start is a fallback that
+enters only by dated amendment, with the owner told. Full text and losing positions: the G10 pre-registration
+draft, section 3a. Where this file's arm table says RSI and ONE-LEVEL, read TWO-LEVEL and LOOP.
 
 **Exploration.** The selector stays greedy and that is reported; the pilot prints menu coverage, run lengths per
 candidate and distinct candidates tried; lock-in is an expected failure; RSI losing to SHAM-SELECT is a real NOT
