@@ -822,7 +822,8 @@ class PerceptProblem:
         self.mode = None  # "grid" | "restart", decided once at the first pre-fit ask
         self.allowance, self.spend = 0.0, 0
         self._last_k, self._last_r = 0, 0
-        self._c0 = None  # the last grid open's C before a restart (report only; _decide_mode)
+        self._c0 = None  # the C on the last opening row that carries one (_decide_mode)
+        self._resumed = None  # C at a readable restart, until the next opening row reports it
 
     def install(self):
         from snn_data_lake.growth.growth_stop import GrowthStop
@@ -846,23 +847,80 @@ class PerceptProblem:
         return self
 
     def _decide_mode(self):
+        """ONCE, at the first pre-fit ask (GAP4 step 11, D-1 record section 18). A first process is
+        in grid mode. A process whose boot fold READ the count (resync key found, no refused event
+        after it, not below the C on the last opening row) goes on in grid mode from that count. An
+        unreadable boot runs in restart mode and writes ONE resync row, so the next clean boot reads
+        from it. A restart with no fold at all (nothing hydrated) is restart mode with no row: nothing
+        was read, so there is nothing to correct."""
+        from snn_data_lake.growth.neurogenesis_engine import RESYNC_KIND
+
         eng = self.engine
-        restart = bool(eng._transitions_hydrated) or eng._model is not None
-        if not restart and eng.unit_ledger is not None:
-            restart = any(
-                is_percept_ledger_row(r) or r.get("problem_id") == PERCEPT_PROBLEM
-                for r in eng.unit_ledger.rows()
-            )
-        self.mode = "restart" if restart else "grid"
-        # reviewer B note 4: the last open's C, read once here (report only), never per event
-        self._c0 = None
+        rows = [] if eng.unit_ledger is None else eng.unit_ledger.rows()
+        origin = eng.transition_origin
+        restart = (
+            bool(eng._transitions_hydrated)
+            or eng._model is not None
+            or any(is_percept_ledger_row(r) or r.get("problem_id") == PERCEPT_PROBLEM for r in rows)
+        )
+        opens = [
+            row["c_at_open"]
+            for row in rows
+            if row.get("problem_id") == PERCEPT_PROBLEM
+            and row.get("op") in ("open", "teach")
+            and row.get("c_at_open") is not None
+        ]
+        self._c0 = int(opens[-1]) if opens else None
+        if not restart:
+            self.mode = "grid"
+            return
+        if origin is None:
+            self.mode = "restart"
+            return
+        c_read, c0 = int(origin["c_read"]), self._c0 or 0
+        reason = (
+            "resync key not in the journal"
+            if not origin["found"]
+            else "refused events after the key"
+            if origin["refused"]
+            else "count below the last opening row"
+            if c_read < c0
+            else None
+        )
+        if reason is None:
+            # rule 6: every boundary C had reached at boot is behind this process; the one the last
+            # opening row sits on is the running episode (allowance and spend from the ledger); a
+            # later one was read while SOLVED or not at all before the stop and counts as used up
+            self.mode = "grid"
+            self._last_k = self._crossed(c_read)
+            self._resumed = c_read
+            if self._c0 is not None and self._crossed(self._c0) == self._last_k:
+                rec = eng.unit_ledger.ledger(PERCEPT_PROBLEM)
+                self.allowance, self.spend = float(rec.budget), int(rec.spend_since_teach)
+            return
+        self.mode = "restart"
+        # rule 3a: never the fold alone. One refused event breaks at most the pair before it and the
+        # pair after it, and over-counting is the safe side: a C too high passes over boundaries and
+        # can never mint one. Only refusals after the last key count (the earlier ones are absorbed)
+        corrected = max(c0, c_read + 2 * int(origin["refused"]))
+        passed = self._crossed(corrected) - self._crossed(c_read)
+        self._last_k = 0  # _crossed keeps a floor; the grid is not read in this process
         if eng.unit_ledger is not None:
-            opens = [
-                row
-                for row in eng.unit_ledger.rows()
-                if row.get("problem_id") == PERCEPT_PROBLEM and row.get("op") in ("open", "teach")
-            ]
-            self._c0 = opens[-1].get("c_at_open") if opens else None
+            eng.unit_ledger.record_event(
+                {
+                    "kind": RESYNC_KIND,
+                    "problem_id": PERCEPT_PROBLEM,
+                    "corrected": corrected,
+                    "key": origin["key"],
+                    "reason": reason,
+                    "c_read": c_read,
+                    "c_last_open": self._c0,
+                    "refused_after_key": int(origin["refused"]),
+                    "boundaries_passed": passed,
+                    "tick": int(eng.ticks),
+                }
+            )
+            eng.transitions_buffered += corrected - c_read  # C as of now, in the corrected count
 
     def _crossed(self, c):
         """How many grid boundaries C has reached (episode_boundary is a pure function of k and cap)."""
@@ -907,7 +965,10 @@ class PerceptProblem:
             lapsed = k - self._last_k - 1
             self._last_k = k  # a crossing read while SOLVED is used up and writes no row (red 5a)
             if reading == UNSOLVED:
-                self._open(n, {"mode": "grid", "c_at_open": c, "lapsed_unopened": lapsed})
+                report = {"mode": "grid", "c_at_open": c, "lapsed_unopened": lapsed}
+                if self._resumed is not None:  # rule 5: the mode and starting C, on a row
+                    report["resumed_at_c"], self._resumed = self._resumed, None
+                self._open(n, report)
             return
         r = int(eng._appended)
         if reading == UNSOLVED and r - self._last_r >= RESTART_SPACING:

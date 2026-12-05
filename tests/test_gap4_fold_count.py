@@ -165,17 +165,26 @@ def test_above_the_cap_the_fold_total_equals_the_live_appends_and_the_capped_num
     assert len(_fold(events, current_session=3, cap=CAP)["x"]) == CAP
 
 
-def test_hydrating_a_capped_engine_restarts_c_from_the_buffer_not_from_the_live_count():
-    """Pins the measured gap above the cap: a restored engine's count is the capped length. Kills a
-    reading that treats the hydrated count as the live total. Mutant: assert restored == live."""
+def test_hydrating_a_capped_engine_reads_the_live_count_not_the_capped_buffer():
+    """CLAIM CHANGED BY STEP 11 (D-1 record section 18): before it a restored engine's count was the
+    capped buffer length; now, on a refusal-free stream, it is the count the uninterrupted engine
+    holds. Mutant: C set to len(buffer) again."""
     live, events = _drive(CAP, 2)
     restored = NeurogenesisSelfImprove(
         refit_every=4, device="cpu", seed=SEED, online_readout=None, buffer_cap=CAP
     )
     kept = restored.restore_transitions(events, n_units=N_UNITS, current_session=3)
     assert kept == len(restored._buf_x) == CAP
-    assert restored.transitions_buffered == CAP
-    assert live.transitions_buffered == 2 * (SESSION_LEN - 1) != restored.transitions_buffered
+    assert live.transitions_buffered == 2 * (SESSION_LEN - 1) == restored.transitions_buffered
+    assert restored.transitions_buffered != CAP
+    assert restored.transition_origin == {
+        "base": 0,
+        "found": True,
+        "pairs": 2 * (SESSION_LEN - 1),
+        "refused": 0,
+        "key": [2, len(events)],
+        "c_read": 2 * (SESSION_LEN - 1),
+    }
 
 
 # ---- (ii) a planted unflushed tail -------------------------------------------------------------
