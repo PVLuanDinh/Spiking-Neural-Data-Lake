@@ -276,7 +276,7 @@ cost of 4 with SD 6, and above 0.8 at SD 7; sixteen seeds would give about 0.75.
 block is the cap; futility: NOT RESOLVED is reported as such and nothing further is tried on these seeds.
 
 
-## Amendment 3 (DRAFT r0, 2026-12-05: asked by both reviewers after amendment 2's table; NOT confirmed, nothing built, no seed claimed): `combined` against `protect.full` when later problems conflict
+## Amendment 3 (DRAFT r1, 2026-12-05 19:05Z: the reviewers' rulings on r0 folded; judged cells and both co-primaries FROZEN here before the fixture "why" look reports; one value still open, marked; nothing built, no seed claimed): `combined` against `protect.full` when later problems conflict
 
 Amendment 2 showed the two freezes that held everything (`protect.full`, `fillfreeze`) do not learn a later
 problem with a different pair of answers within 320 presentations, while `combined` (fillers never trained,
@@ -285,39 +285,61 @@ on one conflicting problem only. This read judges it. It fills no rung. Everythi
 amendments 1 and 2 unchanged.
 
 **Stream (stream A's words).** Per seed, the first seven problems as generated (GREET, GOAL); then FOUR later
-problems (indices 7 to 10), each on its own all-new words, with pairs of answers drawn in a fixed order from
-the learner's own label list: 7 = pair P1, 8 = pair P2, 9 = P1 again, 10 = GREET and GOAL again. P1 and P2
-are the first two disjoint pairs of labels that are neither GREET nor GOAL (P1 = INTEROCEPT, MEMORY, as in
-amendment 2; P2 to be named from the list in r1 before any seed). So the stream has more than one conflicting
-later problem, a return to an earlier conflicting pair, and a return to the first pair. Relabelling is the
-instrument's, on its own copies; the generator and the sealed scorer are untouched.
+problems (indices 7 to 10), each on its own all-new words: 7 = pair P1, 8 = pair P2, 9 = P1 again, 10 = GREET
+and GOAL again. The pairs are named by rule, not by hand: the learner's own label list in its own order is
+GREET, INTEROCEPT, GOAL, MEMORY, ATTENTION, SAFETY, CONSCIOUS, ARM, EXPLORE; remove GREET and GOAL; P1 = the
+next two (INTEROCEPT for GREET, MEMORY for GOAL, as in amendment 2); remove them; P2 = the next two
+(ATTENTION for GREET, SAFETY for GOAL). Relabelling is the instrument's, on its own copies; the generator and
+the sealed scorer are untouched.
 
-**Cells.** Judged: `combined` and `protect.full`. Reported: `a`, `fillfreeze`, `frozenfill`. `plant.swap` on
-the unswitched stream for the retention read's visibility.
+**Cells (FROZEN).** Judged: `combined` and `protect.full`. Reported: `a`, `fillfreeze`, `frozenfill`.
+`plant.swap` on the unswitched stream for the retention read's visibility. The fixture "why" look may add at
+most ONE further cell, reported and not judged; it changes nothing else here.
 
-**Co-primaries, per judged cell (both must hold for ACCEPTED):**
-1. Zero items of every earlier problem lost at the end of the stream AND at the worst epoch, on every seed
-   (readable only if the plant loses on every seed). Earlier problems include the conflicting ones once
-   solved.
-2. Every one of the four later problems solved within the cap on at least 7 of 8 seeds' share (the plan's
-   solved line, applied per later problem; exact count fixed with the seed count in r1).
+**Co-primaries, per judged cell (FROZEN; both must hold for ACCEPTED):**
+1. RETENTION: zero items of every earlier SOLVED problem lost, at the end of the stream and at the worst
+   epoch, on every seed. Readable only if the plant loses on every seed. A later conflicting problem joins
+   the earlier problems once it is solved.
+2. LEARNING: each of the four later problems solved within the cap on at least S of 24 seeds. S IS OPEN
+   between the plan's standing 21 of 24 (reviewer A) and 23 of 24 (reviewer B); the coordinator settles it
+   and it is written here before any seed.
+   Readable rule (both reviewers): a later problem is readable only if the FRESH learner of the same cell
+   reaches the same share S on it; otherwise that problem is UNREAD (an instrument fault), not a failure of
+   the cell. Every unsolved carried sitting is listed by seed beside its fresh twin's cost.
+Labels per cell: ACCEPTED (both hold), FORGETS (1 fails), DOES NOT LEARN (2 fails), BOTH FAIL, or UNREAD for a
+co-primary that could not be read. No combined verdict across cells; the sentence for the owner names each.
 Beside them, not gating: cost on each later problem, carried minus fresh in the same cell (interval read
 against 4 presentations as in amendment 2, with its censoring rules on both sides).
-Labels per cell: ACCEPTED (both), FORGETS (1 fails), DOES NOT LEARN (2 fails), BOTH FAIL. No combined verdict
-across cells; the sentence for the owner names each.
+
+**After an unsolved problem (own line).** The stream continues: the learner goes on to the next problem as
+the capped sitting left it; nothing is rolled back and nothing of the unsolved problem is held (a cell holds a
+problem's lines only when it is solved, as built). The unsolved problem's items do NOT count as "earlier
+items" in co-primary 1. They are reported on their own line: how many were right at the end of their own
+sitting and how many of those were lost later. `protect.full` is expected to leave problems 7 and 8 unsolved
+at the cap, so this line is expected to be used.
+
+**Wording fixed now.**
+- ACCEPTED always reads "on all-new words"; reused words with different answers are outside this read.
+- If `protect.full` solves all four later problems, `combined`'s ACCEPTED is worded "no conflict shown on this
+  stream", since the stream then did not pose the conflict it was built for.
+- ACCEPTED never means "never forgets": zero losses on 24 seeds bounds the per-seed rate of any loss below
+  about 12% at 95% (1 - 0.05^(1/24) = 11.7%). A later rung-filling claim at 5% needs about 59 seeds.
+- "Not within 80 passes (320 presentations)", never "never".
 
 **Pre-written expectations (held weakly).** `combined`: ACCEPTED, later problems near fresh cost.
-`protect.full`: DOES NOT LEARN at problem 7 and 8; problem 10 (old pair again) solved. A failure of `combined`
-on the RETURN problems (9, 10) would show that holding word lines alone does not survive answers alternating.
+`protect.full`: DOES NOT LEARN at problems 7 and 8; problem 9 unsolved too; problem 10 (old pair again)
+solved. A failure of `combined` on the RETURN problems (9, 10) would show that holding word lines alone does
+not survive answers alternating.
 
 **Limits written now.** Bare learner, all-new words only (stream B's reused words stay the separate, larger
-cost amendment 1 showed; this read says nothing about them); four later problems; no growth. Growth is added
-in a later amendment once the real binding exists (the reviewers' line); nothing here is a claim about the
-engine.
+cost amendment 1 showed); four later problems; no growth. Growth is added in a later amendment once the real
+binding exists (the reviewers' line); nothing here is a claim about the engine.
 
-**Open for the reviewers before r1:** the second pair P2; whether the co-primary 2 share is 7/8-style or
-"every seed"; the seed count (the co-primaries are counts, not means: the author proposes 24 as in amendment
-2, sized in r1); whether the fixture "why" look must report first.
+**Seeds.** TWENTY-FOUR fresh dev seeds from the owner's board through the coordinator, one read, no reserve;
+numbers and board line written on a dated line here before any seed. Not claimed as of r1.
 
-Sample size (P1) for amendment 3: OWED in r1 before any seed; no seed is claimed and none may run on r0.
-
+Sample size (P1) for amendment 3: twenty-four seeds. The co-primaries are counts, not means, so no SD sizes
+them: co-primary 1 is "zero on every seed", whose reach is the 11.7% bound above; co-primary 2 is a share S
+of 24 (open, above). Effect for the report-only cost line: 4 presentations, SD about 6 (amendment 2's
+sizing). One look, no spending; the block is the cap; a co-primary that cannot be read is UNREAD and nothing
+further is tried on these seeds.
