@@ -179,3 +179,28 @@ Losing positions recorded: option B now and A later; no reader change until G2's
     until T6 (it can keep returning CAPACITY after an admission).
 12. **Cost:** the per-diagnosis cost (one LP plus one deep copy) is measured and reported before the build reaches the
     live brain. Using a LEARNING_RULE_DEFICIT reading to retire or replace a rule needs its own rounds.
+
+## 8. Second fold (A+B CONFIRM 513d6203, ~09:55Z): the span is a hard limit; the cone
+
+- **The span goes in the program.** Solve for the coefficients c in w_k = w0_k + E^T c_k (a smaller program than free
+  w). **E is built** from the problem's TAUGHT items only (the teach split the arm teaches, `problem.teach_epochs(seed,
+  1)`'s texts), one row per item, through the rule's own eligibility code: a deep copy of the learner's label neuron
+  receives `pre_spike(i, rank_i)` for every input and `post_spike(t_post)` exactly as `_deposit` does
+  (`interaction_learning.py:530-532`), and the row is that neuron's `e` (never a re-derived formula).
+- **Answer to the owed question: the coefficients are NOT free in sign; the reachable set is a cone.** The teaching
+  path (`interaction_learning.py:644-650`): on a taught item with label y, `_deposit(tgt, code, +1.0)` ALWAYS (the
+  target neuron moves by +lr * e(x)), and `_deposit(pred, code, -1.0)` only when the learner's own answer pred != y
+  (the wrongly-firing neuron moves by -lr * e(x)). With e(x) >= 0 (causal eligibility only, `r_stdp.py:141-148`) and
+  the stack OFF (no `pre_gain` sign change; NACA adds a delta proportional to the local one), each taught item can
+  only push its own label's neuron UP and other labels' neurons DOWN. So per neuron k and item x:
+  c_k,x >= 0 if y(x) = k, c_k,x <= 0 if y(x) != k. These sign bounds are added; the bound is tighter than the span.
+  (The scalar-reward path, `:651-652`, is not used by G3's teaching and is out of scope; stated, not bounded.)
+  Disclosed as NOT bounded: whether the learner ever predicts a given wrong label on x (a negative c_k,x needs pred = k
+  at some deposit). That is trajectory, not a hard limit; the cone over-approximates it, so SEPARABLE stays "expressible
+  under the rule's constraints", not "reachable by this trajectory".
+- **R3 gains** a case where a separator exists only OUTSIDE the span (and one only outside the cone). No real code is
+  known to produce one, so the case uses a MARKED stubbed eligibility (labelled in the test as a stub).
+- Point 3 takes A's box wording (folded at 57501ea8).
+- **Still in debate, not built:** whether the existing frozen-only witness (`separating_witness`, units=()) gets the
+  span/cone in this same amendment (A) or as its own dated change with an interim label and a P8 record of earlier
+  readings (B). The grown-units reader build proceeds on everything else and leaves branch 4 untouched until ruled.
