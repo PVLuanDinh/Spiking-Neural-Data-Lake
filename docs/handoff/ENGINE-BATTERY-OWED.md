@@ -22,7 +22,7 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 
 | PR | part | branch @ head | base / real stacking | owed beyond section 1 | source log |
 |---|---|---|---|---|---|
-| 14 | CI-IN: raw-frame input on CI1, encoder input map, lossless percept codec | claude/project-thread-gseyoc @bf942ef9 | main, +102/-5 at a38720e3 | carries the native_ratchet retirement (e16e6fbe) the landing branch needs; see 2e | specs/022-unified-brain-arc/evidence/ci1-prereg/BATTERY-OWED.md @4d58f68c |
+| 14 | CI-IN: raw-frame input on CI1, encoder input map, lossless percept codec | claude/project-thread-gseyoc @7528c8d6 | main, +102/-5 at a38720e3 | carries the native_ratchet retirement (e16e6fbe) the landing branch needs; see 2e | specs/022-unified-brain-arc/evidence/ci1-prereg/BATTERY-OWED.md @4d58f68c |
 | 16 | CI0 (engine step 5): task-scoped transition buffer for the grower | claude/project-thread-j9m62x @46b9d5b4 | shares PR 14's first 49 commits; +52/-5 | -- | (ask thread) |
 | 17 | Reservoir input widening: pool size, input width, fan-in as parameters | claude/project-thread-gbg03i @7fa6e890 (relayed part head 9df8384d) | shares PR 14's first 30; +37/-5 | battery_mapped.sh on the composed head; ruff, selfchecks, pytest -n 8 already done | specs/022-unified-brain-arc/evidence/riw/BATTERY-OWED-RIW.md (PR 17) |
 | 18 | Engine landing branch (main + compose + GAP4 + fixes F18-F28) | claude/project-thread-1sesx2 @062796df | main, +108/-0 at c4e693c0 | native_ratchet red until composed with PR 14; p5b red (cause not yet read); see 2f | docs/handoff/BATTERY-OWED-steps-6-8.md @062796df |
@@ -31,9 +31,10 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | 21 | docs(handoff): G3/G5/G6 status, feed options, one-grower design, reservoir ruling, this file | claude/project-thread-o9kem7 (this branch) | main | doc gates only | this file |
 | 22 | Keep the journal out of memory (bounded boot piece 2) | claude/project-thread-ibhpe5 @62248329 | shares PR 20's first 65 (incl. PR 16) | see 2h | (relayed) |
 | 23 | G3 arm runners: adapter + INCUMBENT/TARGETED/SHAM | claude/project-thread-sc86l2 @8e108b97 | landing @107 of 108 (at 7bf5379f) | see 2g; several runs owed on the owner's machine | specs/022-unified-brain-arc/evidence/BATTERY-OWED-PR23.md @8e108b97 |
-| 24 | G6 deciding-integration harness, parts (a) and (b) | claude/project-thread-b9wpb4 @165f189b | contains PR 26 | (ask thread) | (ask thread) |
-| 25 | G5 Part D1 campaign instrument | claude/project-thread-2qdymg @b270b99b | main, +12/-0, independent | see 2c | docs/handoff/G5-BATTERY-OWED-1205.md @1be9bc3 |
+| 24 | G6 deciding-integration harness, parts (a) and (b) | claude/project-thread-b9wpb4 @408a0ad | contains PR 26 | see 2j | docs/handoff/G6-BATTERY-OWED.md (PR 24) |
+| 25 | G5 Part D1 campaign instrument | claude/project-thread-2qdymg @962b217 | main, +12/-0, independent | see 2c | docs/handoff/G5-BATTERY-OWED-1205.md @1be9bc3 |
 | 26 | G6 (d) p4build rebased onto landing | claude/g6-p4build-rebased-1205 @5bc770d5 | landing @85be9325 (104 of 108) | test_g6_p4.py, test_g6_mask_committed.py, test_unit_label_gate_d20.py never run locally; dormancy fix 5bc770d5 checked (gate + 3 dormancy test files) | this file |
+| -- | T102 R1 campaign apparatus (no PR yet; G5 cloud thread) | claude/r1-campaign-1205 | (started) | (ask thread) | -- |
 | -- | Brain-side reservoir_shape switch (no PR) | claude/riw-brain-shape @44b463f9 | on origin, +32 | full battery incl. test_brain_five_arm_matches_t0, reservoir restart + rebuild gates, lake_rebuild_gate; LANDS ONLY IF A CELL PASSES | BATTERY-OWED-RIW.md |
 
 ### 2b. Journal reader parts (PR 20 / PR 22 line), relayed 2026-12-05
@@ -62,6 +63,7 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | C1 expiry, record_citable, F32 line | 56c6995, 6d4b0b5 | full battery |
 | AMD-1 appended to frozen plan | abf0042 | doc gates, policy_manifest |
 | D1 result template | 660981d | full battery |
+| AMD-4 appended (log line 273d8f5) | 962b217 | doc gates, policy_manifest |
 | draft AMD-4 dev block in the pin | b270b99 | full battery, reservoir seed-range test; board claim WRITTEN 2026-12-05 08:26Z (SEEDS.md line 46, sha256 9fddce64...) |
 
 ### 2d. Widening parts (PR 17 + riw-brain-shape), relayed 2026-12-05
@@ -84,6 +86,7 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | LT2 | 5a003c2e, ba9c6afa, 38a63c98 (cloud), f14b1311 | preseed 2.6 rows; LT2 on real 741_001 |
 | calibration script enforcement; Phase 1 sha12 pin | 6ce81389; a38720e3 | dry run + Phase 1 with CI1_HEAD, CI1_PYD_SHA12=97ad839a5cd0 |
 | 2.15 / 2.18 / 2.20, real-data invariance, full calibration 741_001..004 | -- | lock turn; calibration LAST |
+| ci1_claim reviewer folds; cap 16 in A-section r5 | 7528c8d6 | as the line below |
 | Step 6 claim analysis ci1_claim.py | bd572869 | selftest, ruff, reviewer acks on the futility proposal, design run on calibration sd_g, sha12 pinned in the A-section before seed 1 |
 | AGN 640 harness + prereg r4 addendum + sim640 | 4d58f68c | ruff, range, ceiling, timing probe (lock turn), reviewer acks, freeze |
 
@@ -123,6 +126,42 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | Coalition count from the tag counter | ab02dc29 | full battery |
 | Sleep fact-survivor list and GoalStore._events growth | none | size on the real lake (owner's machine); fix only if it matters |
 
+
+### 2j. G6 harness parts (PR 24), relayed 2026-12-05. Each owes full pytest both passes, run_selfchecks, lint-job gates, ruff
+
+| part | commit | owed beyond that |
+|---|---|---|
+| mask binding, campaign_b, A13 median, campaign_a + dp_floor guard | a51673a | -- |
+| dormancy EXEMPT row + gradient-claim declaration | b65479c | dormancy + gradient-claim gate tests |
+| seam to (d): prepared_row, MaskedNetwork, save_winner, C18 | 165f189 | needs PR 26's test_g6_p4.py |
+| dev_calibration reader | 87f5b7d | -- |
+| A6 legacy whole-unit reversible adapters (g6_legacy_adapters.py) | eadb66d | test reads live brain attribute names: red on a rename BY DESIGN |
+
+Must pass after compose: test_g6_mask_binding, test_g6_legacy_adapters, test_g6_campaign_a, test_g6_p4,
+test_joint_mask_search, test_sleep_pruner_census, dormancy + gradient-claim gate tests. Shares gates/dormancy_gate.py
+(with PR 23), __init__.py REGIONS, run_selfchecks.py; none of the heavy-overlap files.
+
+### 2k. G6 (d) save-step parts (PR 26, this thread), 160 commits over landing 85be9325, grouped by review round
+
+Every group owes the full battery; the three named files are the deciding ones. Commit ranges are first..last in
+branch order (`git log --reverse 85be9325..5bc770d5`).
+
+| part | commits | owed |
+|---|---|---|
+| A12 transaction, restore rule, committed fold, D21 applied_mask_digest carrier: reds then builds (round 1) | 15: 628796af..(round-1 commits, untagged) | test_g6_p4.py, test_g6_mask_committed.py, test_unit_label_gate_d20.py: NEVER RUN anywhere before the rebase (p4build REPORT round 8: "pytest NOT run") |
+| review round 2 folds | 26: c98ff472..879876a8 | same three files + full battery |
+| round 3 | 24: 3d5d2d37..90e13721 | same |
+| round 4 | 21: 9fd9fc40..70b507d4 | same |
+| round 5 | 28: 60e05380..c471d1e3 | same |
+| round 6 | 17: b014c211..15ec277d | same |
+| round 7 | 22: a55f8fc6..60208f8e | same |
+| round 8 + 8b (P1c bit-0 witness, contradiction test reads members) | 6: 40ce02ce..9e91356f, d2ca36a5..7c307159 | same |
+| refactors on shared R2 code: one check_cursor, event_order public (interaction_learning); lazy re-export (learner_events); canonical_digest public (sleep_plasticity_ab) | inside the rounds | R2/R3 tests that import those names; D-80 condition 1 (does D21 re-freeze R2?) still a debate |
+| dormancy fix: retire stale EXEMPT sleep_mask_apply + sleep_plasticity_ab | 5bc770d5 | dormancy gate (checked GREEN locally) + test_dormancy_expiry / phantom_exempt / test_g8_move_gate (passed locally) |
+
+Inherited base reds (from the landing branch, not PR 26's own): p5b, native_ratchet readout:zlib (clears with PR 14),
+two test_sleep_pruner_census runtime-census tests.
+
 ### 2i. Dry-run merge conflicts between stacks (git merge-tree, 2026-12-05 08:50Z; object reads only)
 
 | pair | conflicting files |
@@ -140,7 +179,7 @@ the G6 save step (learner_events, interaction_learning, binlog): compose those b
 **Owner's-machine runs owed (not battery, but needed before claims):** CI1 calibration 741_001..004 and the lock-turn
 probes (2e); G3 arm runs, T5 measuring runs + controls, step 9 flip-rate + red-3, five-arm T0 re-pins, rb6, T4 fingerprint re-pin (2g);
 the journal piece 2 real-lake measurements (2h);
-the G6 three test files (PR 26); G2 end battery then freeze (PR 19).
+the G6 three test files (PR 26) unless the cloud run on PR 26 already counts; G2 end battery then freeze (PR 19).
 
 ## 3. Land-and-test order (one composed head, one battery)
 
@@ -192,6 +231,7 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     FR-037..040): OPEN per CLAUDE.md's combined-plan handoff.
 
 ## 5. Change log
+- 2026-12-05 09:00Z: PR 24 lines (2j); PR 26 per-round lines (2k); heads PR 14 7528c8d6, PR 24 408a0ad, PR 25 962b217; R1 branch; G9 re-cut with CI1.
 - 2026-12-05 08:50Z: PR 22 lines (2h); dry-run conflicts (2i); B8 taken; G6 rulings; T4 re-pin.
 - 2026-12-05 08:45Z: CI1 step 6 claim line (bd572869); section 4 assignments.
 - 2026-12-05 08:40Z: added CI1/AGN (PR 14), landing (PR 18), G3/one-grower (PR 23) logs; heads updated.
