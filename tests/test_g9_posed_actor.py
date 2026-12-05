@@ -214,6 +214,34 @@ def test_posed_checkpoint_and_pending_event_survive_real_restart():
         assert restarted["redo"] == 1
 
 
+@pytest.mark.pool
+def test_a_real_restart_reports_a_resumed_actor_in_state_and_on_the_boot_line(capfd):
+    """Reviewer D, restart condition 1: after a NEW process boots on a carrier saved at another
+    reservoir structure, the re-read owed is in the brain's own state (the carrier every
+    checkpoint holds), with both digests, and on the boot line."""
+    from snn_data_lake.substrate import home
+
+    with _private_brain() as (brain, private):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        now = actor.reader.drive._pool.params_fingerprint()
+        assert brain._flush_interaction_learner()
+        _close_for_restart(brain)
+        rec = home.load_state("interaction_learner.json")
+        carrier = rec["tree"]["attrs"]["_g9_carriers"]["items"]["ii.xor"]
+        pool = carrier["items"]["reader"]["items"]["pool"]["items"]
+        assert pool["params_crc"] == now
+        pool["params_crc"] = now ^ 1  # as if it had been saved at another structure
+        assert home.save_state("interaction_learner.json", rec)
+        capfd.readouterr()
+        restarted = _restart(private)
+        assert restarted["fault"] is None
+        reader = restarted["semantic"]["posed"]["ii.xor"]["reader"]
+        assert reader["reread_owed"]["params"] == [now ^ 1, now] and reader["resumes"] == 1
+        line = f"posed actor ii.xor resumed on a changed reservoir, re-read owed: params {now ^ 1}"
+        assert line in capfd.readouterr().err
+
+
 def test_learning_off_read_preserves_weights_and_traces():
     from snn_data_lake.readout.taught_problems import Turn
 
