@@ -1,7 +1,7 @@
 """CI1 campaign runner (CI1 PREREG v6, frozen sha256 1ee6d48e...d408): one seed x one arm x all 10 tasks, each task in a
 NEW process on the arm's own home (P4b: close and reopen from the one lake per task).
 
-  python run_ci1.py arm --seed S --arm A --out DIR [--l-peak L] [--max-recordings K] [--plant r_p1]  -> DIR/S_A[_P].json
+  python run_ci1.py arm --seed S --arm A --out DIR [--l-peak L] [--max-recordings K] [--plant r_p1|lt2_leak] -> DIR/S_A[_P].json
   python run_ci1.py determinism --seed S --arm A --out DIR --tasks 2 [--l-peak L]       -> DIR/S_A.determinism.json (s4)
   python run_ci1.py task --seed S --arm A --t T --home H --state F                      (internal: one task)
 
@@ -102,7 +102,8 @@ def cmd_task(a):
     state = json.load(open(a.state)) if os.path.exists(a.state) else {}
     t0 = time.time()
     out = cd.run_task(a.seed, a.arm, a.t, frames_of=lambda r: np.asarray(X[r], np.float64), labels=labels,
-                      speakers=speakers, l_peak=a.l_peak, max_recordings=a.max_recordings)
+                      speakers=speakers, l_peak=a.l_peak, max_recordings=a.max_recordings,
+                      plant="lt2_leak" if a.plant == "lt2_leak" else None)  # 2.6 plant (r4 R4.16)
     # arm R's replay store is IN the arm's lake (ci1_driver.REPLAY_STATE, raw frames, v1 codec), not in this file
     out["seconds"] = round(time.time() - t0, 1)
     mem = psutil.Process().memory_info()
@@ -143,10 +144,13 @@ def cmd_arm(a):
             argv += ["--l-peak", str(size)]
         if a.max_recordings:
             argv += ["--max-recordings", str(a.max_recordings)]
+        if a.plant == "lt2_leak":
+            argv += ["--plant", "lt2_leak"]
         subprocess.run(argv, check=True)  # noqa: S603 - our interpreter, our script
     result = json.load(open(state))
     result["l_peak"] = max(t["n_units"] for t in result["tasks"])
     result["plant"] = a.plant
+    result["lt2_red"] = [i for i, t in enumerate(result["tasks"], 1) if t.get("lt2_exact") and t["lt2_exact"]["seen"]]
     json.dump(result, open(os.path.join(a.out, f"{tag}.json"), "w"), indent=1)
     print(json.dumps({"seed": a.seed, "arm": a.arm, "plant": a.plant, "l_peak": result["l_peak"],
                       "acc_final": result["tasks"][-1]["accuracy"]["all"]}))
@@ -174,7 +178,12 @@ def cmd_determinism(a):
         reps.append(_stable(json.load(open(os.path.join(a.out, f"{tag}.json")))))
     a.out = root
     diff = sorted({k for t1, t2 in zip(reps[0]["tasks"], reps[1]["tasks"], strict=True) for k in t1 if t1[k] != t2.get(k)})
-    verdict = {"seed": a.seed, "arm": a.arm, "tasks": a.tasks, "verdict": "PASS" if not diff else "HALT", "differ": diff}
+    # r4 R4.17: the per-task grower state digest (model_sha256 = sha256 over W, b, beta bytes) and the pool digest are
+    # NAMED compared fields; a missing or None value on any task would make the compare vacuous, so it HALTs too.
+    vacuous = sorted({k for rep in reps for t in rep["tasks"] for k in ("model_sha256", "pool_digest") if t.get(k) is None})
+    diff += [f"{k}:missing" for k in vacuous]
+    verdict = {"seed": a.seed, "arm": a.arm, "tasks": a.tasks, "verdict": "PASS" if not diff else "HALT", "differ": diff,
+               "named": ["model_sha256", "pool_digest", "accuracy", "n_units", "kt_end"]}
     json.dump(verdict, open(os.path.join(root, f"{a.seed}_{a.arm}.determinism.json"), "w"), indent=1)
     print(json.dumps(verdict))
     if diff:
@@ -193,6 +202,6 @@ if __name__ == "__main__":
     ap.add_argument("--l-peak", type=int, dest="l_peak")
     ap.add_argument("--max-recordings", type=int, dest="max_recordings")
     ap.add_argument("--tasks", type=int, default=10, help="tasks 1..N (s4's determinism slice uses 2)")
-    ap.add_argument("--plant", choices=("r_p1",), help="forced-difference plant cell (CALIBRATION-EXPECTED s3)")
+    ap.add_argument("--plant", choices=("r_p1", "lt2_leak"), help="plant cell (CALIBRATION-EXPECTED s3; 2.6 LT2 leak)")
     a = ap.parse_args()
     {"task": cmd_task, "arm": cmd_arm, "determinism": cmd_determinism}[a.cmd](a)
