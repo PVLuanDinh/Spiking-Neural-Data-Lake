@@ -65,9 +65,13 @@ def test_a_v4_in_flight_that_is_not_a_list_is_refused(bad):
         B.reservoir_record_plan(_v4(in_flight=bad), [], pool_tag=TAG)
 
 
-def test_charge_in_flight_is_refused_until_its_content_format_is_built():
-    with pytest.raises(ValueError, match="REFUSED: in-flight ring charge"):
-        B.reservoir_record_plan(_v4(in_flight=[[1, 5, 2]]), [], pool_tag=TAG)
+def test_charge_in_flight_is_placed_on_a_build_with_delay_rings():
+    """DATED 2026-12-05 (Phase B PR 33, after PR 38 met it): this build has autapse delay-2/3 rings,
+    so a well-formed non-empty member is placed (the rings come from kernel_hex and the restored
+    in_flight() is compared with it, check_restored_in_flight). The refusal this test held
+    ("refused until its content format is built") belonged to builds without rings."""
+    plan = B.reservoir_record_plan(_v4(in_flight=[[1, 5, 2]]), [], pool_tag=TAG)
+    assert plan["in_flight"] == [[1, 5, 2]]
 
 
 def test_a_v3_record_reads_as_watermark_by_size_and_empty_rings():
