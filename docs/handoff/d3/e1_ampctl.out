@@ -1,0 +1,8 @@
+plain multi (n 32): twin-tmatch +0.542 [+0.478, +0.607] (reference, unlabelled) | twin-const +0.375 [+0.306, +0.443] (reference, unlabelled)
+level 0.0000 (n 32): twin-tmatch +0.000 [-0.000, +0.000] VANISHES | twin-const -0.255 [-0.315, -0.196] VANISHES
+level 0.0423 (n 32): twin-tmatch +0.018 [-0.013, +0.048] VANISHES | twin-const -0.289 [-0.338, -0.239] VANISHES
+level 0.0500 (n 32): twin-tmatch +0.005 [-0.035, +0.045] VANISHES | twin-const -0.293 [-0.349, -0.237] VANISHES
+level 0.1500 (n 32): twin-tmatch +0.083 [+0.046, +0.119] INCONCLUSIVE | twin-const -0.214 [-0.269, -0.158] VANISHES
+level 0.3000 (n 32): twin-tmatch +0.169 [+0.141, +0.197] STAYS | twin-const -0.063 [-0.105, -0.021] VANISHES
+measured cut: 0.05
+beside it (read (i)): rank1 gain 1, amplitude is the signal, twin +0.751 [+0.719, +0.784]
