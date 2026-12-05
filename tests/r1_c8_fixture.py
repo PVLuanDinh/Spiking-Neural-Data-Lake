@@ -22,10 +22,23 @@ FIRST_SEQ = 100
 N_LEGACY_TEACH = 10
 
 _TEXT = "text_features n_in=52"
-#: DRAFT R1-CAMP-A2 (2026-12-05, pre-data): a teach target must be one of the live learner's response labels
-#: (the brain's `_ixn.responses`); "intent{q}" was refused at boot ("unbound turn effect or unknown target"),
-#: closing the writer on the INTACT arm. Pinned against the brain in tests/test_r1_campaign.py.
-TEACH_TARGETS = ("GREET", "GOAL", "MEMORY", "CONSCIOUS", "ARM")
+#: DRAFT R1-CAMP-A2 (2026-12-05, pre-data): a teach target must be one of the live learner's
+#: response labels; "intent{q}" was refused at boot ("unbound turn effect or unknown target"),
+#: closing the writer on the INTACT arm. All nine labels in the contract's own order (the brain's
+#: `_ixn.responses` on main), cycled over the ten rows; pinned against the brain in
+#: tests/test_r1_campaign.py. The unknown-target row is kept as its own refusal arm
+#: (`unknown_target_teach_records`).
+TEACH_TARGETS = (
+    "GREET",
+    "INTEROCEPT",
+    "GOAL",
+    "MEMORY",
+    "ATTENTION",
+    "SAFETY",
+    "CONSCIOUS",
+    "ARM",
+    "EXPLORE",
+)
 _DIGEST = "0" * 64
 
 
@@ -184,3 +197,14 @@ def refusal_arm_records(first_seq=FIRST_SEQ + 50):
     )
     out.append(("bad_identity", {**teach, "event_id": "1-999", "seq": str(first_seq + 22)}))
     return out
+
+
+def unknown_target_teach_records():
+    """R1-CAMP-A2 (reviewer B): the finding kept as a SEPARATE refusal arm on its own isolated
+    home. One otherwise-valid legacy teach row whose target ("intent3") is no live learner label.
+    Admission (`learner_events._refusal`) passes it; the boot's replay refuses it, so the expected
+    outcome is incomplete recovery, a closed writer, no installed session, and MISS for its exact
+    cue through the real consumer."""
+    row = dict(legacy_teach_records()[2])
+    row["target"] = "intent3"
+    return [row]

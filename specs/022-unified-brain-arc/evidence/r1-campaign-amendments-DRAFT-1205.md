@@ -42,3 +42,35 @@ multiple of `boots` (records would drop). 4,000 is not. Proposed reading: `n_aut
 20 None-trap and 2 collision episodes = 4,000 formed autobiographical episodes; filler 2,000 x 4,096 B; capacity 64
 (the brain's measured store, asserted at boot); counts `DEFAULT_COUNTS`. The campaign carries this as a named
 constant, `W_C`, and marks it as this amendment's proposal until both reviewers read it.
+
+## Review folds (2026-12-05; reviewers A and B both CONFIRM A1-A3, pre-data, reviewer-level)
+
+- **A1 (1), the 2026-10-06 dev smoke (2.18, line 575: "B1 B2 B5 true" on 14000).** It ran on claude/r1 on 2026-10-06,
+  before the A2 current-schema fixture existed (2026-10-15) and on the old minimal learner rows, through the generator
+  that scattered planted records. Whether its brain booted with an open writer and a session cannot be established
+  from this tree: claude/r1 is not on GitHub and main's history of the R2 same-pass receipt is grafted (the earliest
+  commit `git log -S` reaches is 2026-11-03). It is treated as possibly refused, and it is superseded either way.
+  **Per-seed precondition, in code:** `r1_campaign.run_seed` raises `SeedVoid` when any arm's brain boots with an R2
+  fault or no installed session. That seed is VOID as an instrument failure and never scored (a reserve seed replaces
+  it only under 2.8's named harness-defect rule). Red: `test_camp_a1_a_seed_that_boots_refused_is_void_and_never_scored`.
+- **A1 (2).** Every stream digest, workload digest and dev reading recorded under the old generator or the old fixture,
+  the 2026-10-06 smoke included, is SUPERSEDED by A1/A2 and may not be cited as a current-stack reading.
+- **A2, the finding kept (B).** `r1_c8_fixture.unknown_target_teach_records()` is a SEPARATE refusal arm on its own
+  isolated home: one otherwise-valid legacy teach row with target "intent3". Expected outcome: admission passes it, the
+  boot refuses it (R2 fault "unbound turn effect or unknown target"), writer closed, no session, and its exact cue is a
+  MISS through the real consumer. Test: `test_camp_a2_the_unknown_target_row_is_its_own_refusal_arm`.
+- **A2, the label rule (A, B).** All nine live labels in the contract's own order (GREET, INTEROCEPT, GOAL, MEMORY,
+  ATTENTION, SAFETY, CONSCIOUS, ARM, EXPLORE), cycled over the ten rows (row 10 = GREET). The intact-boot test pins the
+  list EQUAL to the brain's `_ixn.responses`.
+- **A2, the intact arm's state (A).** Since A2 the ten legacy rows APPLY at boot: R2 replays them and they teach the
+  interaction learner. The intact arm's learner state therefore differs from a lake without them. Recall is unaffected,
+  since the rows are excluded from the recall surface by the one predicate.
+- **A3 (A).** At `W_C` the generator on 14000 produces every count in 2.2's table without refusing or dropping
+  (C1 100, C2 100, C3 200, C4 200, C5 200, C6 200 = 100 novel + 50 None-trap + 25 ghost + 25 extra, C7 50, C8 40). It
+  forms 4,000 autobiographical episodes (3,950 distinct after the 50 cross-boot duplicates collapse), and the stream
+  holds 6,017 records. Recorded at the fixture sha256 11546f061090856bc18cdd23c7df42c1e3d4be78ccd706c64462c5e1b03c7253:
+  workload digest 5f6c195d0cea6e25aca5867d64c2c895e82001ae60c817dd966bcf4381c6d65e (pinned in
+  `test_camp_a3_w_c_yields_every_registered_class_count_and_its_pinned_digest`); the materialized lake's stream digest
+  cf998838350e53063e0844da3b762b0cf321c0ad984b4de02497e40f348b6a76.
+- **A3 (B).** No bar depends on the exact episode count: B1-B5 are per-cue counts over the same cue table, and B6 is read
+  at W_real/W_live, not W_c. The other readings of "4,000" (3,999 or 4,002 per-boot) differ by at most 22 episodes.

@@ -1,0 +1,444 @@
+"""specs/022 T102 (R1) -- the bounded-recall campaign driver: the arms through the real consumer (A4).
+
+Pre-registration: specs/022-unified-brain-arc/evidence/r1-bounded-recall.md (2.2-2.8, 2.14, 2.20, A2, A4) and
+the DRAFT amendments r1-campaign-amendments-DRAFT-1205.md. `recall_audit` stays the brain-free oracle core;
+this module is what the core's docstring calls "OWED to the campaign build arc": it writes a workload into an
+isolated home, builds the real brain over it, asks every cue of every arm through
+`Brain.recall_episode_durable`, scores the answers against the generator-side oracle and reads B1-B5.
+
+Arms (2.3, 2.20): `incumbent` (the chain unchanged); per-tier neuters `neuter_working` (an instance patch
+answering a miss), `neuter_window` (an empty `_episode_window`), `neuter_deep` (`home.load_episodes` patched
+to []); `scan_only` (working and window neutered: the deep scan alone); `successor_deep` (all three
+neutered, then the derived index, `substrate.episode_index`); `successor` (the chain with the deep scan
+neutered and the index asked in its place, under the same rule the chain applies to the scan: asked when
+the window has no qualifying answer or a contradicted one; a refusal is returned). The successor chain is
+composed HERE, instrument-side, because brain.py swaps its deep tier only on ADOPT (2.5); the composition
+is the documented substitute, not a second answering mechanism in the engine.
+
+Nothing here runs a seed by itself. `admit` refuses the held blocks (14100-14115, 14300-14315) unless a
+release record is passed or set, and every brain runs under `recall_audit.require_isolation` and the
+live-home stamp. The cost driver (B6/B7, W_real, W_live) is a later step of this arc.
+"""
+
+import contextlib
+import hashlib
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+
+from snn_data_lake.instruments import recall_audit as ra
+
+# ---- seeds (2.8, 2.14 Codex 12) ---------------------------------------------------------------------
+DEV = tuple(range(14000, 14010))  # EXPOSED
+PLANTED = tuple(range(14200, 14240))  # EXPOSED (planted reds)
+DESIGN = tuple(range(14900, 14910))  # EXPOSED (2.25 read 14901-14903)
+CONFIRMATORY = tuple(range(14100, 14108))  # RESERVED, read once at the deciding run
+RESERVE = tuple(range(14108, 14116))  # RESERVED, a named harness defect only
+SECOND = tuple(range(14300, 14308))  # RESERVED, a second implementation after a recorded KEEP
+SECOND_RESERVE = tuple(range(14308, 14316))
+EXPOSED_SEEDS = frozenset((*DEV, *PLANTED, *DESIGN))
+HELD_SEEDS = frozenset((*CONFIRMATORY, *RESERVE, *SECOND, *SECOND_RESERVE))
+#: {"campaign_done": ..., "host_release": ..., "exposure_provenance": ...} by the integrator (A1, A4,
+#: 2.14 D-d). None: no held seed runs.
+CONFIRMATORY_RELEASE = None
+
+#: DRAFT R1-CAMP-A3: 3,978 per-boot + 20 None-trap + 2 collision = 4,000 formed autobiographical episodes
+W_C = dict(
+    n_auto=3978, boots=3, n_filler=2000, filler_bytes=4096, capacity=64, counts=ra.DEFAULT_COUNTS
+)
+MIN_CONF = 1.0  # 2.4: primary, the live caller's bar
+MIN_CONF_REPORTED = 0.5
+ARMS = (
+    "incumbent",
+    "scan_only",
+    "neuter_working",
+    "neuter_window",
+    "neuter_deep",
+    "successor",
+    "successor_deep",
+)
+B2_CLASSES = ("C3", "C4", "C5", "C6")
+FIXTURE_REL = os.path.join("tests", "r1_c8_fixture.py")
+
+
+class CampaignRefused(RuntimeError):
+    """A run the registration does not license (a held seed without release, a missing fixture...)."""
+
+
+class SeedVoid(RuntimeError):
+    """R1-CAMP-A1 (reviewer A): a seed whose brain booted with an R2 fault or no installed session is VOID as
+    an instrument failure and never scored (a reserve seed replaces it only under 2.8's harness-defect rule)."""
+
+
+class ControlFailed(RuntimeError):
+    """A positive control failed: every finding after it would be a harness defect (2.6, cp4 #5)."""
+
+
+def admit(seeds, release=None):
+    """'exposed' for dev / planted / design seeds; 'held' for a reserved block with a release record;
+    anything else refuses. Held and exposed seeds never mix."""
+    seeds = [int(s) for s in seeds]
+    if not seeds or len(set(seeds)) != len(seeds):
+        raise CampaignRefused(f"seeds must be distinct and non-empty: {seeds}")
+    outside = [s for s in seeds if s not in EXPOSED_SEEDS | HELD_SEEDS]
+    if outside:
+        raise CampaignRefused(f"seeds {outside} are outside R1's registered sets (2.8)")
+    held = [s for s in seeds if s in HELD_SEEDS]
+    if not held:
+        return "exposed"
+    if len(held) != len(seeds):
+        raise CampaignRefused("held and exposed seeds never run together")
+    if (release if release is not None else CONFIRMATORY_RELEASE) is None:
+        raise CampaignRefused(
+            "a held block needs campaign DONE, a host release and exposure provenance (A1, A4, 2.14 D-d)"
+        )
+    return "held"
+
+
+# ---- the workload and its lake --------------------------------------------------------------------
+def fixture_lists():
+    """(teach, learner, sha256) from the A2 fixture file, loaded by path from the checkout (the fixture
+    lives beside its tests; the generator restates none of it)."""
+    import snn_data_lake
+
+    root = os.path.dirname(
+        os.path.dirname(os.path.dirname(os.path.abspath(snn_data_lake.__file__)))
+    )
+    path = os.path.join(root, FIXTURE_REL)
+    if not os.path.isfile(path):
+        raise CampaignRefused(f"the A2 fixture {FIXTURE_REL} is not in this checkout ({root})")
+    with open(path, "rb") as f:
+        digest = hashlib.sha256(f.read()).hexdigest()
+    spec = importlib.util.spec_from_file_location("_r1_c8_fixture", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.legacy_teach_records(), mod.distractor_events(), digest
+
+
+def workload(seed, shape=None):
+    teach, learner, _ = fixture_lists()
+    return ra.make_workload(seed, teach=teach, learner=learner, **(shape or W_C))
+
+
+def materialize(wl):
+    """Write the workload's stream, in order, into the ACTIVE isolated home's one lake (episodes through
+    `home.save_episode`, filler through the shared BinLog). Returns the watermark's stream digest."""
+    from snn_data_lake.substrate import home as H
+    from snn_data_lake.substrate.lake_bridge import stream_digest
+
+    ra.require_isolation()
+    log = H._log()
+    for r in wl.records:
+        if r.episode is None:
+            log.append(r.blob)
+        else:
+            H.save_episode(r.episode)
+    return stream_digest(H._log().replay())
+
+
+# ---- the arms ---------------------------------------------------------------------------------------
+@contextlib.contextmanager
+def _patched(obj, name, value):
+    had = name in vars(obj) if not isinstance(obj, type(os)) else hasattr(obj, name)
+    old = getattr(obj, name, None)
+    setattr(obj, name, value)
+    try:
+        yield
+    finally:
+        if had:
+            setattr(obj, name, old)
+        else:
+            delattr(obj, name)
+
+
+def _miss(*_a, **_k):
+    return {}
+
+
+@contextlib.contextmanager
+def arm_patches(brain, arm):
+    """The neuters an arm needs, installed on the instance (working, window) or the module (deep) and
+    removed on exit."""
+    from snn_data_lake.substrate import home as H
+
+    working = arm in ("neuter_working", "scan_only", "successor_deep")
+    window = arm in ("neuter_window", "scan_only", "successor_deep")
+    deep = arm in ("neuter_deep", "successor", "successor_deep")
+    with contextlib.ExitStack() as st:
+        if working:
+            st.enter_context(_patched(brain._episode_consolidator, "recall_episode", _miss))
+        if window:
+            st.enter_context(_patched(brain, "_episode_window", []))
+            st.enter_context(_patched(brain, "_lake_recall", None))
+        if deep:
+            st.enter_context(_patched(H, "load_episodes", lambda *a, **k: []))
+        yield
+
+
+def _answer(brain, arm, cue, min_conf, index):
+    """(result, tier) for one cue on one arm, through the real consumer."""
+    from snn_data_lake.engine.brain import Brain
+
+    res = Brain.recall_episode_durable(brain, dict(cue), min_conf=min_conf)
+    if arm not in ("successor", "successor_deep"):
+        return res, None
+    src = res.get("source")
+    asked = src == "miss" or (src == "lake" and res.get("contradicted"))
+    if not asked:
+        return res, ("working" if src == "working" else "window" if src == "lake" else None)
+    got = index.recall(dict(cue))
+    if got.get("source") in ("lake", "refused"):
+        return got, "deep"
+    return res, ("window" if src == "lake" else None)
+
+
+def ask(brain, arm, cues, *, min_conf=MIN_CONF, index=None):
+    """One response per cue: {"result", "tier", "seconds"}. Incumbent arms attribute tiers through
+    I2's counting wrappers; successor arms by which tier answered."""
+    if arm not in ARMS:
+        raise CampaignRefused(f"unknown arm {arm!r}")
+    if arm.startswith("successor") and index is None:
+        raise CampaignRefused(f"arm {arm} needs the derived index")
+    out = []
+    with ra._instrumented(brain) as calls, arm_patches(brain, arm):
+        for c in cues:
+            before = calls["deep"]
+            (res, tier), secs = ra.time_call(
+                lambda c=c: _answer(brain, arm, c.cue, min_conf, index)
+            )
+            if tier is None:
+                tier = ra.tier_of(res, calls["deep"] - before)
+            out.append({"result": res, "tier": tier, "seconds": secs})
+    return out
+
+
+# ---- reading the bars (2.4, 2.14 Codex 1 / D-a, 2.20) -----------------------------------------------
+def deep_required(oracle, neuter_deep_rows):
+    """D-a: the present cues the working and window tiers answered MISS on (deep neutered)."""
+    return {
+        i
+        for i, r in enumerate(neuter_deep_rows)
+        if ra._base_class(r.cue.cls) not in ra.ABSENT_CLASSES and r.outcome == "MISS"
+    }
+
+
+def b1(oracle, rows, required, faulted=False):
+    """B1 on DEEP-ATTRIBUTED answers plus the deep-required cues: L = 0 and F = 0 over C1-C8, and every
+    absent cue in that set abstained (A = 1 on C6 and C8). Returns (ok, the sub-table)."""
+    sub = [r for i, r in enumerate(rows) if r.tier == "deep" or i in required]
+    absent = [
+        r
+        for i, r in enumerate(rows)
+        if ra._base_class(r.cue.cls) in ra.ABSENT_CLASSES and (r.tier == "deep" or r.tier is None)
+    ]
+    t = ra.tally(oracle, sub + [r for r in absent if r not in sub], faulted=faulted)
+    lost = sum(v["L"] for v in t.values())
+    false = sum(v["F"] for v in t.values())
+    abst = all(v["A"] in (None, 1.0) for k, v in t.items() if k in ("C6", "C8"))
+    return lost == 0 and false == 0 and abst, t
+
+
+def b2(succ_deep_rows, scan_rows):
+    """B2: on C3-C6 the successor deep tier returns EXACTLY the scan's episode, cue by cue."""
+    bad = [
+        i
+        for i, (a, b) in enumerate(zip(succ_deep_rows, scan_rows, strict=True))
+        if ra._base_class(a.cue.cls) in B2_CLASSES and a.episode != b.episode
+    ]
+    return not bad, bad
+
+
+def restore_census(brain, oracle, capacity):
+    """Codex 25: the boot restore against the ORACLE (count and contents, newest-first recallable,
+    truncated to capacity), never against `load_episodes`. A mismatch is a reported finding."""
+    want = oracle.expected_window(capacity)
+    got = [dict(e) for e in brain._episode_window]
+    stored = [e for e in brain._episode_consolidator.episodes if e is not None]
+    return {
+        "expected": len(want),
+        "restored": brain._episodes_restored,
+        "window_equal": got == want,
+        "stored_equal": sorted(map(ra.episode_key, stored)) == sorted(map(ra.episode_key, want)),
+        "ok": brain._episodes_restored == len(want) and got == want,
+    }
+
+
+def b5(parent, child):
+    """B5: the new process returns identical (episode, tier) answers on every cue."""
+    bad = [
+        i
+        for i, (a, b) in enumerate(zip(parent, child, strict=True))
+        if (a.episode, a.tier) != (b.episode, b.tier)
+    ]
+    return not bad, bad
+
+
+# ---- C10 / B5: the same lake asked again in a NEW process ---------------------------------------------
+def _child_ask(spec_path):
+    """Child entry: build the brain over the home in NORD_HOME, ask the spec's cues on its arms, print one
+    JSON line of {arm: [[identity or None, tier], ...]} plus the restore census."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home as H
+    from snn_data_lake.substrate.episode_index import EpisodeIndex
+
+    with open(spec_path) as f:
+        spec = json.load(f)
+    ra.require_isolation()
+    cues = [ra.Cue(c, q) for c, q in spec["cues"]]
+    brain = make_brain(seed=0, persist=True)
+    try:
+        window = [dict(e) for e in brain._episode_window]
+        out = {"window": window, "restored": brain._episodes_restored, "arms": {}}
+        for arm in spec["arms"]:
+            index = EpisodeIndex(H._log(), spec["index"]) if arm.startswith("successor") else None
+            resp = ask(brain, arm, cues, min_conf=spec["min_conf"], index=index)
+            out["arms"][arm] = [
+                [list(map(list, ra.identity(r["result"]) or [])) or None, r["tier"]] for r in resp
+            ]
+            if index is not None:
+                index.close()
+    finally:
+        brain.close()
+    print("R1CHILD " + json.dumps(out))
+
+
+def ask_in_new_process(home_dir, cues, arms, index_path, min_conf=MIN_CONF, timeout=1800):
+    spec = os.path.join(home_dir, "r1_child_spec.json")
+    with open(spec, "w") as f:
+        json.dump(
+            {
+                "cues": [[c.cls, c.cue] for c in cues],
+                "arms": list(arms),
+                "index": index_path,
+                "min_conf": min_conf,
+            },
+            f,
+        )
+    env = dict(os.environ, NORD_HOME=home_dir)
+    proc = subprocess.run(
+        [sys.executable, "-m", "snn_data_lake.instruments.r1_campaign", "--child", spec],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+    line = next((x for x in proc.stdout.splitlines() if x.startswith("R1CHILD ")), None)
+    if proc.returncode != 0 or line is None:
+        raise ControlFailed(f"the C10 child failed (rc {proc.returncode}): {proc.stderr[-2000:]}")
+    out = json.loads(line[len("R1CHILD ") :])
+    for arm, resp in out["arms"].items():
+        out["arms"][arm] = [
+            ra.Row(c, None, tier, 0.0, tuple(map(tuple, ident)) if ident else None)
+            for c, (ident, tier) in zip(cues, resp, strict=True)
+        ]
+    return out
+
+
+# ---- one seed's correctness campaign (W_c) --------------------------------------------------------------
+def run_seed(
+    seed,
+    *,
+    shape=None,
+    release=None,
+    arms=ARMS,
+    min_confs=(MIN_CONF, MIN_CONF_REPORTED),
+    new_process=True,
+    log=print,
+):
+    """Inside an ACTIVE isolated home (the caller's `throwaway_home`): write the workload, run the
+    controls first (I1 on scan_only, I2, I6), then every arm at each min_conf, then C10 in a new
+    process. Returns the seed's record: tables, B1/B2/B5 readings, restore census, provenance."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home as H
+    from snn_data_lake.substrate.episode_index import EpisodeIndex
+
+    kind = admit([seed], release)
+    home_dir = str(ra.require_isolation())
+    shape = shape or W_C
+    wl = workload(seed, shape)
+    if ra.workload_digest(wl) != ra.workload_digest(workload(seed, shape)):  # I6
+        raise ControlFailed("I6: the generator is not deterministic in its seed")
+    oracle = ra.Oracle(wl.records)
+    oracle.assert_scope(H.is_autobiographical_episode)
+    lake_digest = ra.stamped(lambda: materialize(wl))
+    os.makedirs(os.path.join(home_dir, "_i2"), exist_ok=True)  # i2_check confines the parent first
+    if not ra.i2_check(os.path.join(home_dir, "_i2", "home")):
+        raise ControlFailed("I2: tier attribution failed on its constructed cues")
+    index_path = os.path.join(home_dir, "r1_episode_index.db")
+    rec = {"seed": seed, "kind": kind, "lake_digest": lake_digest, "tables": {}, "rows": {}}
+
+    def one_brain():
+        b = make_brain(seed=0, persist=True)
+        if b._r2_fault is not None or b._session is None:
+            fault, session = b._r2_fault, b._session
+            b.close()
+            raise SeedVoid(
+                f"seed {seed}: the brain booted refused (R2 fault {fault}, session {session})"
+            )
+        if b._episode_consolidator.capacity != shape["capacity"]:
+            b.close()
+            raise CampaignRefused(
+                f"the brain's store holds {b._episode_consolidator.capacity}, the shape says "
+                f"{shape['capacity']}"
+            )
+        return b
+
+    for mc in min_confs:
+        for arm in arms:
+            b = one_brain()
+            try:
+                if arm == arms[0] and mc == min_confs[0]:
+                    rec["restore"] = restore_census(b, oracle, shape["capacity"])
+                    rec["session"] = b._session
+                index = EpisodeIndex(H._log(), index_path) if arm.startswith("successor") else None
+                resp = ra.stamped(
+                    lambda b=b, arm=arm, mc=mc, ix=index: ask(
+                        b, arm, wl.cues, min_conf=mc, index=ix
+                    )
+                )
+                if index is not None:
+                    index.close()
+            finally:
+                b.close()
+            rows = ra.score_rows(oracle, wl.cues, resp)
+            rec["rows"][(arm, mc)] = rows
+            rec["tables"][f"{arm}@{mc}"] = ra.tally(oracle, rows)
+            if arm == "scan_only" and mc == MIN_CONF and not ra.i1_check(rows):
+                raise ControlFailed("I1: scan-only disagrees with the oracle on a trap-free class")
+            log(f"seed {seed} {arm}@{mc}: done")
+    rows = rec["rows"]
+    if ("neuter_deep", MIN_CONF) in rows and ("successor", MIN_CONF) in rows:
+        req = deep_required(oracle, rows[("neuter_deep", MIN_CONF)])
+        rec["B1"], rec["B1_table"] = b1(oracle, rows[("successor", MIN_CONF)], req)
+        rec["B1_incumbent"], _ = b1(oracle, rows[("incumbent", MIN_CONF)], req)
+    if ("successor_deep", MIN_CONF) in rows and ("scan_only", MIN_CONF) in rows:
+        rec["B2"], rec["B2_bad"] = b2(
+            rows[("successor_deep", MIN_CONF)], rows[("scan_only", MIN_CONF)]
+        )
+    if new_process:
+        child_arms = [a for a in ("incumbent", "successor") if (a, MIN_CONF) in rows]
+        child = ask_in_new_process(home_dir, wl.cues, child_arms, index_path)
+        rec["B5"] = all(b5(rows[(a, MIN_CONF)], child["arms"][a])[0] for a in child_arms)
+        rec["B5_window"] = child["window"] == oracle.expected_window(shape["capacity"])
+    rec["provenance"] = {
+        "workload_digest": ra.workload_digest(wl),
+        "fixture_sha256": fixture_lists()[2],
+        "shape": {k: v for k, v in shape.items() if k != "counts"},
+        "counts": dict(shape["counts"]),
+    }
+    return rec
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["--child"]:
+        _child_ask(argv[1])
+        return 0
+    print("r1_campaign: no runnable entry here yet; the campaign CLI lands with the cost driver")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
