@@ -1533,3 +1533,30 @@ before any G9 seed".
     than that arm", never "those units do not help".
 - **Incumbent unchanged.** A selective readout (design note in preparation by the G4 thread) would enter G3
   only as a NAMED CHALLENGER by its own dated amendment, never as a change to the incumbent learner.
+
+## Amendment (h), 2026-12-05 (dated, PRE-DATA): the rule that sets beta, and the c1d fallback
+
+Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). No seed has been read for it;
+`taught_problems.BETA` stays None until the read this rule describes has been taken and has passed.
+
+1. **The rule** is the text of `g3-beta-dev-amendment-DRAFT-1205.md` r3, sections 2 and 4 to 10 and 13, entered
+   here by reference at the commit that adds this amendment (the file is frozen from that commit; a change is a
+   new dated amendment). In one paragraph: configuration = G2's repaired stack, the selection rule after the O1
+   contest, TARGETED, BATCH9, E = 400, first budget 52, read through G3's arm reader; one counts-only
+   feasibility read on 9000-9007 after the repair and the contest; setting half 9000-9007 (not readable below
+   6 of 8; m = median positive first-problem spend; q = the largest i.S0C1 solo spend with unsolved seeds
+   censored at 52, a censored q is not readable; beta = the smallest value of the closed grid
+   {1.0, 1.5, 2.0, 2.5, 3.0} whose effective whole-batch size 9 x floor(beta x m / 9) is >= q; none = not set);
+   check half 9008-9015 on the real carried sequence (PASS iff at least 6 of 8 seeds give a baseline and the
+   second problem solves inside its effective budget on at least three in four of those; a retention break on
+   a check seed is a miss, and any break holds the value until both reviewers have read it; a failed check =
+   not set, no refit on 16). Not set means second growing problems stay refused; never set by hand; no
+   widening after the read. Any change to the stack, the selection rule, the unit arm or E voids the value.
+2. **The fallback, by this dated line:** if (ii) is not readable as the first problem (decided only by the
+   counts-only feasibility read), the read is taken once with c1d as the first problem.
+3. **Old spending:** spend rows stand; a problem's budget is fixed at its open row; beta applies only to
+   problems opened after the `taught_values_change` row, whose note carries the value's commit sha.
+4. **Owed before any run:** G2's repair and C16 re-run on it; the O1 contest decided; a retention read
+   (C11 or the minimal learning-off read). Owed before first use on the posed path: a check there with the
+   problems posed there.
+

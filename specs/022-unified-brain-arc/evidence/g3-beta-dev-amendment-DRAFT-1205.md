@@ -1,7 +1,8 @@
-# G3 beta: the rule that turns a dev read into the value (DRAFT r2, 2026-12-05, pre-data)
+# G3 beta: the rule that turns a dev read into the value (r3, 2026-12-05, pre-data)
 
-Status: DRAFT r2 for reviewers A and B. NOT in force: no seed has been read for it, `taught_problems.BETA`
-stays None. r1 (8afd76df) was challenged by both reviewers; r2 folds their joint fixes and the round 3 text
+Status: r3, CONFIRMED by reviewers A and B (r2 at 1e8887f9 plus their three lines) and entered in the frozen
+plan as g3-growth-loop.md amendment (h), 2026-12-05. The RULE is in force; the VALUE is not: no seed has been
+read, `taught_problems.BETA` stays None. r1 (8afd76df) was challenged by both reviewers; r2 folds their joint fixes and the round 3 text
 they signed (relays 11:00Z and 11:01Z). Numbers marked [PROPOSED] are this thread's and need their confirm
 before the rule is appended to the frozen plan. Plan text served: g3-growth-loop.md 2.7 ("`beta`
 [PROJECTION; fixed on dev seeds]") and 2.8 (the SEQUENCE family, D-G2-10).
@@ -42,9 +43,11 @@ check half 9008-9015 is not run in any form before the check itself. No stack-of
 - **Statistic (pooled, never per seed).** m = the median positive spend of the first problem over the seeds
   where it solved. q = the LARGEST i.S0C1 spend over the 8 seeds, where a seed that did not solve at 52 enters
   censored at the cap ("52 or more"). If q is a censored value, the read is not readable: beta is not set.
-- **Grid (closed, fixed here) [PROPOSED].** {1.0, 1.5, 2.0, 2.5, 3.0}. beta = the smallest grid value g with
-  g x m >= q. Ceiling 3.0: if no grid value meets it, beta is not set. The two neighbouring grid values are
-  reported beside the chosen one with their g x m.
+- **Grid (closed, fixed here; confirmed A+B).** {1.0, 1.5, 2.0, 2.5, 3.0}. Whole batches only (D5): a budget
+  of g x m buys floor(g x m / 9) batches of 9, so its EFFECTIVE size is 9 x floor(g x m / 9); the stored budget
+  is never rounded. beta = the smallest grid value g whose effective size is >= q. Ceiling 3.0: if no grid value
+  meets it, beta is not set. The two neighbouring grid values are reported beside the chosen one with their
+  g x m and effective sizes. In the check, "inside its beta x s_B budget" likewise means the effective size.
 - No widening of the grid, the seeds or the statistic after the read.
 
 ## 6. Check half: seeds 9008-9015
@@ -53,9 +56,11 @@ check half 9008-9015 is not run in any form before the check itself. No stack-of
   ledger chain, the second arm carrying the first problem's learner (beta is a budget on one home).
   Runner: `growth_campaign.sequence_outcome` with a `make_arm` that carries the learner.
 - **Retention comes first.** Because the learner is carried, a retention read of the first problem (C11, or a
-  minimal learning-off read before and after each batch of the second) must exist before this half runs; a
-  break is reported with the check.
-- **Share, written before the setting half is run [PROPOSED].** PASS iff at least 6 of 8 check seeds give a
+  minimal learning-off read before and after each batch of the second) must exist before this half runs. A
+  check seed where the first problem's retention breaks while the second is taught counts as a MISS for the
+  check (A). If retention breaks on ANY check seed, the value is not entered until both reviewers have read
+  the break (B).
+- **Share, written before the setting half is run (confirmed A+B).** PASS iff at least 6 of 8 check seeds give a
   baseline (first problem solved with positive spend) AND, among those, the second problem solves inside its
   beta x s_B budget on at least three in four (rounded up: 5 of 6, 6 of 7, 6 of 8).
 - **A failed check:** beta is NOT set, and it is not refit on all 16 seeds.
@@ -85,9 +90,8 @@ row, so a problem opened before the change keeps its budget; beta applies only t
   ceiling on a budget. The amendment reports the projected budgets of problems 2 to 10 under "every problem
   spends its whole budget" for the chosen beta. Whether a ceiling is needed is an owed scale decision.
 - **Transfer (A).** A beta read on G3's two registered problems may not transfer to G10's generated problems.
-- **K = 3 (A).** With K = 3 budgets, growth on a home stops at the fourth spending problem as A reads the
-  rule. (This thread's reading of the code: `k_max` counts fresh budgets per problem, not per home; the two
-  readings must be reconciled before G10 relies on either.)
+- **K = 3.** `k_max` counts fresh budgets per problem lifetime (`Ledger.new_teaching`), not per home; it
+  does not stop growth at a fourth spending problem. (A's earlier scale flag is withdrawn.)
 
 ## 11. Losing positions (recorded)
 
