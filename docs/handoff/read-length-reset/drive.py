@@ -275,6 +275,20 @@ def _tree():
     return git("rev-parse", "HEAD"), dirty, git("rev-parse", "HEAD:src")
 
 
+def _env():
+    """What the src-tree pin does not cover: the untracked native module (copied into src in the
+    cloud, ignored by git) and the interpreter and numpy versions."""
+    import numpy as np
+
+    import snn_data_lake
+
+    pkg = Path(snn_data_lake.__file__).resolve().parent
+    native = {
+        f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(pkg.glob("_native*"))
+    }
+    return {"native": native, "python": sys.version, "numpy": np.__version__}
+
+
 def run(argv):
     seed, out = int(argv[0]), Path(argv[1])
 
@@ -285,6 +299,7 @@ def run(argv):
     learners = [int(x) for x in opt("--learners", "0,1,2,3").split(",")]
     e_max = E_MAX
     commit, dirty, src = _tree()
+    env = _env()
     if seed not in SEEDS:
         raise SystemExit(f"refused: brain seed {seed} is not in the claimed block {SEEDS}")
     if dirty:
@@ -322,7 +337,13 @@ def run(argv):
                         "error": f"{type(exc).__name__}: {exc}"[:300],
                     }
                 row.update(
-                    commit=commit, dirty=dirty, driver=driver, e_max=e_max, stage=stage, src=src
+                    commit=commit,
+                    dirty=dirty,
+                    driver=driver,
+                    e_max=e_max,
+                    stage=stage,
+                    src=src,
+                    env=env,
                 )
                 tmp = path.with_suffix(".tmp")
                 tmp.write_text(json.dumps(row, indent=1, sort_keys=True))

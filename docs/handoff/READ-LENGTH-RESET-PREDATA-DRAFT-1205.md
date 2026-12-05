@@ -290,6 +290,23 @@ is the coordinator's and Luan's call.
   ones: any NEG or ZERO answer change or moved line voids HELD BY STRUCTURE. Flagged for the join
   thread to confirm that scope.
 
+## Pre-run fixes (C, D and the join author, 20:21Z to 20:25Z)
+
+- The reader refuses a posed tree other than READER_SRC, and mixed `env` values. Each unit file
+  records `env`: sha256 of every `_native*` file in the package (untracked, so outside the src pin;
+  copied into src in the cloud), the Python version string and the numpy version.
+- Equal-ticks accuracy difference uses each unit's last epoch, not epoch 50; the output says so.
+- Answers re-read: a refused join arm on a counted cell drops that cell from the join line only, and
+  the label then reads "join flips NOT READ on n cells", never the gross-only suffix. A refused NEG
+  or ZERO arm on a one-turn unit makes HELD BY STRUCTURE "NOT MEASURED" for that problem (now
+  reported per problem: stands, VOID or NOT MEASURED). Per problem the reader prints counted cells
+  per brain seed and the NOT BOUND, void-unit and void-seed counts beside "refused".
+- Every label has a planted reachable red in a self-check: read length (drive.py planted tables and
+  read.py's planted set), answers (NOT READ, REACHES gross-only, REACHES, REACHES with join NOT READ,
+  NO ANSWER REACH, MIXED, MIXED by the 2-cell-seed clause), HELD (stands, VOID, NOT MEASURED).
+- Owed when PR 48 and PR 31 meet (low): a red that READER_SRC equals the reader string pinned in the
+  answers re-read text (PR 31 fa499eb3).
+
 ## Sample size (P1 amendment)
 
 No measured SD exists for this quantity. This is one look on 8 dev brain seeds, accepted by C and D

@@ -36,6 +36,10 @@ def check(rows, seeds=d.SEEDS):
         raise Refused("mixed driver hashes")
     if len({r.get("src") for r in rows}) != 1:
         raise Refused("mixed posed code trees")
+    if rows and rows[0].get("src") != d.READER_SRC:
+        raise Refused(f"posed code tree {rows[0].get('src')} is not the pin {d.READER_SRC}")
+    if len({json.dumps(r.get("env"), sort_keys=True) for r in rows}) != 1:
+        raise Refused("mixed native module, python or numpy")
     for r in rows:
         if r.get("dirty") is not False:
             raise Refused(f"dirty or unknown tree: {key(r)}")
@@ -109,6 +113,7 @@ def read_length(by, void_seeds, void_units, not_bound):
             out[(group, cell)] = {
                 "label": views["equal ticks"]["label"],
                 "views": views,
+                "acc_note": "accuracy at each unit's last epoch, not epoch 50; described only",
                 "acc_diff_mean": statistics.fmean(acc) if acc else None,
                 "acc_diff_sd": statistics.stdev(acc) if len(acc) > 1 else None,
                 "epochs_median_r1_cell": (
@@ -148,17 +153,16 @@ def answers(by, void_seeds, void_units, not_bound):
     bad = void_units | not_bound
     for p in PROBLEMS:
         counted, refused = [], 0
-        for b in d.SEEDS:
-            for lr in LEARNERS:
-                k = (p, b, lr, "R1", "intact", False)
-                if b in void_seeds or k in bad:
-                    continue
-                ro = by[k]["ro"]
-                if any("refused" in ro[a] for a in ("NEG", "ZERO", "ENC0")):
-                    refused += 1
-                    continue
-                if solved_by(by[k], d.E_MAX) and ro["ENC0"]["changed"] >= 1:
-                    counted.append((b, ro))
+        units = [(p, b, lr, "R1", "intact", False) for b in d.SEEDS for lr in LEARNERS]
+        for k in units:
+            if k[1] in void_seeds or k in bad:
+                continue
+            ro = by[k]["ro"]
+            if any("refused" in ro[a] for a in ("NEG", "ZERO", "ENC0")):
+                refused += 1  # a refused NEG, ZERO or ENC0 arm drops the unit from counted cells
+                continue
+            if solved_by(by[k], d.E_MAX) and ro["ENC0"]["changed"] >= 1:
+                counted.append((k[1], ro))
         seeds = {}
         for b, _ro in counted:
             seeds[b] = seeds.get(b, 0) + 1
@@ -166,37 +170,47 @@ def answers(by, void_seeds, void_units, not_bound):
         zero = [b for b, ro in counted if ro["ZERO"]["changed"] >= 1]
         row = {
             "counted": len(counted),
+            "counted_per_brain_seed": seeds,
             "brain_seeds": len(seeds),
             "refused": refused,
+            "not_bound": sum(k in not_bound for k in units),
+            "void_units": sum(k in void_units for k in units),
+            "void_seed_units": sum(k[1] in void_seeds for k in units),
             "neg_rate": len(neg) / len(counted) if counted else None,
             "zero_rate": len(zero) / len(counted) if counted else None,
         }
         if len(counted) < 8 or len(seeds) < 4:
             row["label"] = "answers NOT READ"
         elif len(neg) >= 0.75 * len(counted) and all(b in neg for b, n in seeds.items() if n >= 2):
-            joins = sum(ro[j].get("changed", 0) >= 1 for _b, ro in counted for j in JOINS)
-            row["join_flips"] = joins
-            row["label"] = "REACHES ANSWERS" + (
-                "" if joins else " (gross wiring change only; join-sized changes flip nothing)"
-            )
+            # a refused join arm on a counted cell drops that cell from the join line only
+            join_read = [ro for _b, ro in counted if not any("refused" in ro[j] for j in JOINS)]
+            flips = sum(ro[j]["changed"] >= 1 for ro in join_read for j in JOINS)
+            row["join_flips"], row["join_not_read"] = flips, len(counted) - len(join_read)
+            if row["join_not_read"]:
+                suffix = f" (join flips NOT READ on {row['join_not_read']} cells)"
+            elif flips:
+                suffix = ""
+            else:
+                suffix = " (gross wiring change only; join-sized changes flip nothing)"
+            row["label"] = "REACHES ANSWERS" + suffix
         elif not neg and not zero:
             row["label"] = "NO ANSWER REACH"
         else:
             row["label"] = "MIXED"
         out[p] = row
-    held = True
+    held = {}
     for p in ONE_TURN:
+        moved = unmeasured = False
         for b in d.SEEDS:
             for lr in LEARNERS:
                 k = (p, b, lr, "R1", "intact", False)
                 if b in void_seeds or k in bad:
                     continue
-                ro = by[k]["ro"]
-                if any(
-                    ro[a].get("changed", 0) or ro[a].get("lines_moved", 0) for a in ("NEG", "ZERO")
-                ):
-                    held = False
-    out["one-turn HELD BY STRUCTURE"] = "stands" if held else "VOID"
+                arms = [by[k]["ro"][a] for a in ("NEG", "ZERO")]
+                unmeasured |= any("refused" in a for a in arms)
+                moved |= any(a.get("changed") or a.get("lines_moved") for a in arms)
+        held[p] = "VOID" if moved else "NOT MEASURED" if unmeasured else "stands"
+    out["one-turn HELD BY STRUCTURE"] = held
     return out
 
 
@@ -219,10 +233,10 @@ def _planted():
     """A complete stage-1 set: R1 solves every three-turn unit and no one-turn unit; R2 solves
     one-turn units early (in equal ticks too) on learners 0-1; K2 solves one-turn units late
     (equal epochs only); NEG flips one answer on every three-turn unit; joins flip nothing."""
-    rows, base = (
-        [],
-        {"driver": "x", "src": "y", "dirty": False, "e_max": d.E_MAX, "shuffled": False},
-    )
+    rows = []
+    env = {"native": {"_native.pyd": "n"}, "numpy": "2", "python": "3"}
+    base = {"driver": "x", "src": d.READER_SRC, "dirty": False, "e_max": d.E_MAX}
+    base.update(shuffled=False, env=env)
     early, late, never = [False] * 5 + [True] * 10, [False] * 60 + [True] * 10, [False] * 100
     for p in PROBLEMS:
         one = p in ONE_TURN
@@ -290,8 +304,35 @@ def selfcheck():
     assert rep["enc0_vs_r1"]["label"] == "CANDIDATE HARM", rep["enc0_vs_r1"]  # HARM is reachable
     a = rep["answers"]
     assert a["i.S1C0"]["label"].startswith("REACHES ANSWERS (gross"), a["i.S1C0"]
+    assert a["i.S1C0"]["counted_per_brain_seed"] == {b: 4 for b in d.SEEDS}
     assert a["ii.xor"]["label"] == "answers NOT READ"
-    assert a["one-turn HELD BY STRUCTURE"] == "stands"
+    assert set(a["one-turn HELD BY STRUCTURE"].values()) == {"stands"}
+    # every answers label has a planted reachable red, one three-turn problem each
+    rows = _planted()
+    for r in rows:
+        ro, p, b, lr = r.get("ro"), r["problem"], r["brain"], r["learner"]
+        if r["cell"] != "R1" or r["arm"] != "intact":
+            continue
+        if p == "i.S0C0":
+            ro["NEG"]["changed"] = 0  # nothing flips: NO ANSWER REACH
+        elif p == "i.S0C1" and lr % 2:
+            ro["NEG"]["changed"] = 0  # half the cells flip: MIXED
+        elif p == "U" and b == d.SEEDS[0]:
+            ro["NEG"]["changed"] = 0  # 28/32 flip, but one 4-cell seed none: MIXED
+        elif p == "i.S1C1" and b == d.SEEDS[0] and lr == 0:
+            ro["JOIN8"]["changed"] = 1  # a join flips: no suffix
+        elif p == "U_S" and b == d.SEEDS[0] and lr == 0:
+            ro["JOIN1.7"] = {"refused": "planted"}  # one join arm refused on a counted cell
+        elif p == "ii.twin" and b == d.SEEDS[0] and lr == 0:
+            ro["NEG"] = {"refused": "planted"}
+    a = report(rows)["answers"]
+    assert a["i.S0C0"]["label"] == "NO ANSWER REACH", a["i.S0C0"]
+    assert a["i.S0C1"]["label"] == "MIXED", a["i.S0C1"]
+    assert a["U"]["label"] == "MIXED" and a["U"]["neg_rate"] == 28 / 32, a["U"]
+    assert a["i.S1C1"]["label"] == "REACHES ANSWERS", a["i.S1C1"]
+    assert a["U_S"]["label"] == "REACHES ANSWERS (join flips NOT READ on 1 cells)", a["U_S"]
+    assert a["one-turn HELD BY STRUCTURE"]["ii.twin"] == "NOT MEASURED"
+    assert a["ii.twin"]["refused"] == 1
     # voids and NOT BOUND
     rows = _planted()
     for r in rows:
@@ -318,7 +359,10 @@ def selfcheck():
     rep = report(rows)
     assert len(rep["read_length"]["one-turn R2"]["not_bound"]) == 8
     assert rep["answers"]["i.S0C0"]["label"] == "answers NOT READ"  # every unit's latch closed
-    assert rep["answers"]["one-turn HELD BY STRUCTURE"] == "VOID"
+    assert rep["answers"]["one-turn HELD BY STRUCTURE"]["aii"] == "VOID"
+    assert (
+        rep["answers"]["i.S0C0"]["void_units"] == 32 and rep["answers"]["ii.xor"]["not_bound"] == 0
+    )
     # refusals
     for mutate, why in (
         (lambda rs: rs[0].update(dirty=True), "dirty"),
@@ -327,6 +371,8 @@ def selfcheck():
         (lambda rs: rs.append(copy.deepcopy(rs[0])), "duplicate"),
         (lambda rs: rs.pop(), "missing"),
         (lambda rs: rs[0].update(brain=1), "outside"),
+        (lambda rs: [r.update(src="y") for r in rs], "not the pin"),
+        (lambda rs: rs[0].update(env={"native": {}}), "mixed native"),
     ):
         rows = _planted()
         mutate(rows)
