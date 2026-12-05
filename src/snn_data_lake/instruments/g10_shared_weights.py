@@ -1107,6 +1107,89 @@ def extra_units_reading(rows):
     return {"label": label, "per_seed": per_seed}
 
 
+def extra_units_spikes(seed, world):
+    """Addendum 1's count, learning off for the reads: per admitted unit (the `extra` sitting rebuilt), how
+    many of the chosen problem's teach texts it spikes on, and the largest absolute change of its output
+    weights between admission and the end of the sitting; and whether the `sham` units end at exactly 0."""
+    from snn_data_lake.readout.posed_problem import units_from_rows
+
+    def run(sitting):
+        seen = {}
+
+        def before(learner, i, pid, solved):
+            if i != EXTRA_AT:
+                return {}
+            texts = [pg.text(it) for p in solved for it in pg.items(p)]
+            out = add_extra_units(
+                learner, pid, seed, hold_outputs=sitting == "sham", held_texts=texts
+            )
+            seen.update(
+                learner=learner, pid=pid, at_admit=copy.deepcopy(learner._g9_context["units"])
+            )
+            return out
+
+        carried_rows(seed, world, "B", "combined", n=EXTRA_AT + 1, before_sit=before)
+        learner = seen["learner"]
+        n = len(learner.responses)
+        return (
+            seen,
+            units_from_rows(learner._g9_context["units"], n),
+            units_from_rows(seen["at_admit"], n),
+        )
+
+    seen, end, start = run("extra")
+    learner, problem = seen["learner"], pg.problem(seen["pid"])
+    codes = [
+        list(learner.encode(text_features(pg.text(it), learner.n_in)))
+        for it in problem.items(seed, "teach")
+    ]
+    first = {u.unit_id: u for u in start}
+    per_unit = [
+        {
+            "unit_id": u.unit_id,
+            "spikes_on": sum(latency(u, c, learner.tau) is not None for c in codes),
+            "out_change": max(abs(a - b) for a, b in zip(u.out, first[u.unit_id].out, strict=True)),
+        }
+        for u in end
+    ]
+    _, sham_end, _ = run("sham")
+    return {
+        "seed": seed,
+        "world": world,
+        "teach_texts": len(codes),
+        "admitted": len(per_unit),
+        "spiking_units": sum(u["spikes_on"] > 0 for u in per_unit),
+        "moved_units": sum(u["out_change"] > 0 for u in per_unit),
+        "per_unit": per_unit,
+        "sham_outs_zero": all(w == 0.0 for u in sham_end for w in u.out),
+    }
+
+
+def spike_count_reading(per_seed):
+    """Addendum 1's outcomes: (i) inert on both seeds, (ii) spike but frozen, (iii) spike and move,
+    (iv) the seeds split."""
+    if not all(v["sham_outs_zero"] for v in per_seed.values()):
+        raise ValueError("a sham unit's output weight moved: the instrument check failed")
+
+    def outcome(v):
+        if v["spiking_units"] == 0:
+            return "i"
+        return "iii" if v["moved_units"] else "ii"
+
+    each = {s: outcome(v) for s, v in per_seed.items()}
+    kinds = set(each.values())
+    if len(kinds) > 1:
+        return {"outcome": "iv", "record": "NOT RESOLVED", "per_seed": each}
+    kind = kinds.pop()
+    record = {
+        "i": "COULD NOT BE ADDED: admitted units silent on the chosen problem under the silence rule on "
+        "reused words (admitted units inert)",
+        "ii": "INSTRUMENT FAULT: look REFUSED; fix and re-run once on the same seeds",
+        "iii": "NO MOVEMENT stands as written",
+    }[kind]
+    return {"outcome": kind, "record": record, "per_seed": each}
+
+
 def main(argv):
     if not argv:
         seed = 7  # a fixture seed and world 0: no dev seed is read by the self-check
@@ -1159,6 +1242,16 @@ def main(argv):
         fresh = _fresh_sit(seed, "combined", pid, "same", 0)
         rows = [extra_units_row(seed, world, s) for s in ("plain", "extra", "sham")]
         _append(args[0], [dict(r, fresh_cost=fresh["cost"]) for r in rows])
+    elif command == "spikes5":  # OUT: addendum 1's count on the look's two fixture seeds, read once
+        per_seed = {s: extra_units_spikes(s, w) for s, w in ((7, 0), (8900, 1))}
+        pathlib.Path(args[0]).write_text(
+            json.dumps(
+                {"per_seed": per_seed, "reading": spike_count_reading(per_seed)},
+                indent=1,
+                sort_keys=True,
+            ),
+            encoding="ascii",
+        )
     elif command == "readlook5":  # ROWS
         print(json.dumps(extra_units_reading(_load(args[0])), indent=1, sort_keys=True))
     elif command == "read":
