@@ -14,4 +14,4 @@ cloud (py3.14t) only to see red then green; they are not a battery.
 | D3 A14 draft + k probe (docs) | 41a0ab82 | citation_guard + doc_command_guard; probe is evidence tooling, not run as a gate |
 | live-path refusal named (D) | 7b3c24c8 | full pytest (test_reservoir_default_tick, test_d3_adaptive_threshold); any test pinning state() keys |
 | live-unit divisor (D) | 1600d798 | full pytest |
-| k probe both streams + results, A14 decided section | (this commit) | citation_guard + doc_command_guard |
+| k probe both streams + results, A14 decided section | 86ad4398 | citation_guard + doc_command_guard |
