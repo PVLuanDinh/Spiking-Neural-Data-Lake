@@ -52,6 +52,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from snn_data_lake.instruments import problem_generator as pg
 from snn_data_lake.instruments import taught_problems as tp
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
@@ -145,7 +146,11 @@ def serve(store, home, inp, out):
     key = {k: job[k] for k in _KEY}
     if any(all(r[k] == key[k] for k in _KEY) for r in read_scores(store)):
         raise Unsealed(f"repeat sitting {key}: the first sitting counts")
-    problem, seed, split = tp.PROBLEMS[key["problem"]], key["seed"], key["split"]
+    try:  # one world per store, and registered problems never beside generated ones
+        pg.same_home([r["problem"] for r in read_scores(store)], key["problem"])
+    except pg.Refused as exc:
+        raise Unsealed(str(exc)) from exc
+    problem, seed, split = pg.resolve(key["problem"]), key["seed"], key["split"]
     if job["cap"] < tp.STABLE * len(problem.items(seed, "teach")):
         raise Unsealed(
             f"cap {job['cap']} is below the stable run's length: no sitting could be solved"

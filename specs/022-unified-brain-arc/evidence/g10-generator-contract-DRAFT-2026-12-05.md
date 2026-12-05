@@ -1,17 +1,21 @@
-# G10 problem generator: CONTRACT (DRAFT r1, 2026-12-05)
+# G10 problem generator: CONTRACT (DRAFT r2, 2026-12-05)
 
-> **Status: DRAFT r1. Nothing here is frozen.** r0 (commit f92738b) was decided by reviewers A and B over two
-> rounds, both signed (relayed 2026-12-05 10:59Z), and read by G2's author against points A to K (relayed
-> 11:00Z: C, D, E, H, I met as written; A, B, F, G, J, K met with conditions; Q1 yes with five conditions; one
-> fact wrong, corrected below). r1 folds all of it and goes back to A, B and G2's author. UNCERTIFIED; no
-> battery run. No seed is claimed by this file; fresh dev seeds are claimed on the board first.
+> **Status: DRAFT r2. Nothing here is frozen.** r1 (commit 9aa5975) was confirmed by reviewers A and B and by
+> G2's author. r2 adds the CONVEYOR (section 2a), decided by A and B over three rounds, both signed (relayed
+> 2026-12-05 11:07Z), with G2's author's conditions; it replaces r1's three-generation table. The generator is
+> built to it (`instruments/problem_generator.py`, scratch only, no learner taught yet). r2 goes to A, B and
+> G2's author for a confirming read. UNCERTIFIED; no battery run. Dev block claimed: board line 69.
 >
 > **Names.** "G2's author" is the session that wrote the G2 plan and owns the landing branch (it writes the
 > dated line on PR 19 and the resolver port). "Luan" is the project owner (G2's open question O1 is Luan's).
 >
 > **Base and module.** The generator is built on this branch (PR 28, on main at f37dd1bf), as
 > `src/snn_data_lake/instruments/problem_generator.py`, beside `instruments/taught_problems.py`. On the landing
-> stack the same file is `readout/taught_problems.py`; the merge carries the edits across the rename.
+> stack the same file is `readout/taught_problems.py`, and its `Problem` class differs from main's (landing
+> commit 59d7e1af dropped the `dc.` prefixes inside the same three methods), so the generated branch is added
+> as the FIRST statement of each method, an early return; landing's changed lines start one line lower. The
+> merge check is the two reds of points A and B(b) (the registered-content digest and the golden digest), run
+> on the merged tree by whoever merges second.
 >
 > Stated plainly, as the reviewers required: the author of the G10 claim would be writing the source of its
 > exam. That is acceptable only because (1) the scorer, not the author, draws the confirmatory problems from
@@ -42,8 +46,10 @@ is never typed. A generator whose families must be disjoint from every registere
 **Q1. Reuse of the registered problems' buckets: YES, with B1 narrowed.** Wording (G2's author): "disjoint
 from every registered family, and from every other world, taught on the same home; inside one world sharing is
 by design and Q3's one-label-per-code rule governs it". Conditions:
-1. Mechanized. The generator exposes each id's bucket set and a same-home check. A home records the families
-   it was taught. The exam driver refuses a home whose history holds a registered problem or another world; a
+1. Mechanized. The generator exposes each id's bucket set and a same-home check. What a home was taught is
+   never a second record that could disagree: on a home with a lake it is DERIVED from the rows the home
+   already holds, keyed by problem id (that half is in G2's author's resolver port); on the exam path, which
+   has no lake of its own, it is the scorer's own sealed list of the ids sat under that store. The exam driver refuses a home whose history holds a registered problem or another world; a
    registered problem refuses a home that holds a generated one. Each refusal has a planted red. The live posed
    door gets the same refusal in G2's author's resolver port.
 2. The world map is defined on CODES (buckets): one word per bucket per world. The generated word list
@@ -61,30 +67,15 @@ SHAKE-DOWN: pilot, prices, A/A read, keep-rule mechanics.
   G10's unqualified claim sentence only after it is repeated on the growth stream. It never earns "recursive".
 - Cost on NEW codes is a co-primary beside overall cost: the rung is MET only if both hold (B's rule; A did
   not object in round 2). Order of reading: new-code cost first, overall cost second.
-- The world runs out, and this is the same ceiling the generator was meant to remove (G2's author's
-  structural point; A and B asked for the arithmetic). A world has at most 44 codes. A problem of `w` words
-  with share `s` already met spends `ceil((1 - s) * w)` new codes; the first generation has met nothing. With
-  five problems per generation (one TRAIN, three KEEP, one EXAM; the next generation's TRAIN doubles as the
-  fork's problem):
-
-  | items | words | new codes, first generation | each later one (s = 0.5) | generations inside 44 |
-  |---|---|---|---|---|
-  | 2 | 3 | 15 | 10 | 3 (35 spent) |
-  | 4 | 4 | 20 | 10 | 3 (40 spent) |
-  | 8 | 6 | 30 | 15 | 1 (the second needs 45) |
-
-  More KEEP problems per decision, or redrawn KEEP problems for the keep-reversal reading, shorten it further.
-  **So the v1 stream is THREE generations at most, at two or four items.** The exact parameters are written in
-  the G10 pre-registration before the dev read, and the dev read must show the last generation still has cost
-  to lose, or the stream is shortened.
-- Two ways out were named, and r1 takes NEITHER. (i) Later problems made wholly of met codes: a separable
-  learner answers those at first read, so cost would read zero by lookup; rejected. (ii) Multi-word items under
-  one hidden rule with EXAM texts as unseen combinations: that is the unseen-items reading, and G2's open
-  question O1 goes to Luan before it may be used; not used here. The longer stream is the growth stream.
-- Consequence, stated: three generations cannot exercise the lock-in readings or a windowed trial of the
-  chooser's own values, and give the selector two decisions. v1 is a shake-down of the machinery and a price
-  read; whether rung 2 under its qualified name is readable at all on three generations is decided by the dev
-  read and the sizing, and the expected answer is INCONCLUSIVE.
+- The world runs out: 44 codes. r1 counted every problem as spending new codes and got three generations.
+  r2's conveyor (section 2a) spends the track by TRAIN only and holds 17 generations. The private-codes design
+  (three generations) remains the fallback named in 2a.
+- Two other ways out were named and NEITHER is taken. (i) Later problems made wholly of met codes: a separable
+  learner answers those at first read, so cost would read zero by lookup. (ii) Unseen combinations under one
+  hidden rule: both reviewers and G2's author ruled it does not remove the ceiling on this learner and only
+  repeats the named floor; G2's open question O1 is not put to Luan for G10's sake.
+- v1 stays a shake-down and price read; the qualified rung is expected INCONCLUSIVE (one EXAM problem per
+  generation is a single draw; the selector may lock).
 
 **Q3. One world per stream: YES.** Each seed has its own world: world number = the seed's position in its
 claimed block (first seed 0), a rule written here before any data; the same world for every arm of that seed.
@@ -94,17 +85,95 @@ that the no-forgetting check (D4) is seen to fail; (2) the generator reports, pe
 a context word in one problem and the labelled word in another (B's interference measure, which replaced a
 separate shared-context family).
 
-**Q4. The planted shift: YES, no relabel.** The candidate list is closed here, before any dev run: (a) items
-per problem, (b) the share of items already met, (c) both together. The direction expected of each (which rate
-it should favour) is written in the pre-registration before the dev read. Required on FRESH dev seeds: a
-crossover in the best rate that is larger than the across-seed noise; otherwise TUNED-FIXED is INCONCLUSIVE.
+**Q4. The planted shift: YES, no relabel.** r1 closed the candidate list as (a) items per problem, (b) the
+share of items already met, (c) both. FINDING while building the conveyor, for the confirming read: under the
+conveyor a problem's labelled words are always unmet, so every item is a new-code item and (b) and (c) cannot
+be expressed without lookup items (way (i)); and eight items per problem needs four fresh context words per
+use of a block, which the early generations do not have. v1 therefore generates two item counts, 2 and 4, and
+ONE shift candidate remains: the item count changes at generation 8 (families `sep34` and `sep43`). The
+direction expected of each is written in the pre-registration before the dev read. Required on FRESH dev seeds:
+a crossover in the best rate larger than the across-seed noise; otherwise TUNED-FIXED is INCONCLUSIVE.
 
 **Losing positions (recorded).** A: "nothing counts before growth" (answered by the named floor and the
 qualified name). A: a separate shared-context family (replaced by B's interference measure).
 
-**Scale flags carried from the one-grower review (for the growth stream, not v1).** The beta read on G3's two
-capacity problems may not transfer to generated problems. Three budgets per home stops growth at the fourth
-spending problem.
+**Scale flag carried from the one-grower review (for the growth stream, not v1).** The beta read on G3's two
+capacity problems may not transfer to generated problems. (A second flag, "three budgets per home stops growth
+at the fourth spending problem", was WITHDRAWN by reviewer A on 2026-12-05 11:06Z: the ledger counts budgets
+drawn per problem lifetime, not per home.)
+
+## 2a. The conveyor (both reviewers, three rounds, signed 2026-12-05; G2's author's conditions folded)
+
+**The finding behind it.** The carried home is taught only the TRAIN problems. KEEP, EXAM and the fork's
+mini-generation are taught on copies that are discarded; only a verdict or a cost returns. So only TRAIN
+spends the world's codes.
+
+**The rule.** Each world has one fixed track of its 44 codes, labels alternating along it. After a short
+prefix (the first taught problem's context words) it runs in BLOCKS of two codes, one of each label. A
+problem's two labelled words are one block; its context words are met codes behind the frontier.
+
+| slot | role | sat or taught on | labelled block | context words are met by |
+|---|---|---|---|---|
+| 0 | TRAIN of generation g | the carried home | g | TRAIN through g - 1 |
+| 1, 2 | KEEP at decision g | a fork taught TRAIN through g + 1 (its mini-generation) | g + 2, g + 3 | the fork |
+| 3, 4 | REDRAW (keep-reversal reading) | as KEEP | g + 2, g + 3 | the fork |
+| 9 | EXAM of generation g | a copy of the home after TRAIN g | g + 4 | TRAIN through g |
+
+The fork's mini-generation at decision g teaches slot 0 of generation g + 1; it has no id of its own. So a
+block is EXAM-new in exactly one exam, then KEEP-new at two decisions, then the mini's, then taught by TRAIN.
+The order never reverses. There is no never-taught reserve and no shared reserve. The exam that judges
+decision g is generation g + 1's.
+
+**Stream length.** 21 blocks; the last generation is the one whose EXAM block is the last block: **17
+generations** for every v1 family (printed by the self-check, not typed).
+
+**Everything is in the id.** `gen.<family>.v1.w<world>.i<index>`, index = 10 x generation + slot. The family
+fixes every content-changing number; none is an argument. v1's closed table:
+
+| family | items per problem | shift |
+|---|---|---|
+| `sep3` | 2 (3 words) | none |
+| `sep4` | 4 (4 words) | none |
+| `sep34` | 2, then 4 from generation 8 | planted |
+| `sep43` | 4, then 2 from generation 8 | planted |
+
+Fixed for all of v1: block 2 codes, KEEP zone 2 blocks, 2 KEEP and 2 REDRAW slots, 1 EXAM slot, shift at
+generation 8. Which context window each slot takes is a per-family table of distances in the source, found by
+search so that no text of a world appears under two ids. The id set is closed: an undefined slot, an unknown
+family, a slot whose context window does not exist yet (the 4-item REDRAW slots before generations 1 and 2)
+and an index past the world's end are all refused. The track is drawn from a string-keyed stream built from
+the version and the world number, never an integer that could equal a registered seed.
+
+**Reds, from the ids alone (built, `check_conveyor` and `check_texts`, each with a planted violation seen to
+fire).** No code is new in both a KEEP, REDRAW or mini problem and the EXAM problem of the same generation. No
+EXAM-new code has appeared in any sat problem of an earlier generation. A KEEP-new code is never EXAM-new
+later. No KEEP-new code is in the mini's problem of the same decision. Every labelled word is unmet and every
+context word met, by the learner the problem is given to. No text under two ids of one world. The per-world
+witness reads every item of every id the version defines.
+
+**What must be stated and checked (reviewers).**
+1. Effective KEEP count. A decision has TWO KEEP problems on two different blocks, so the count of KEEP
+   problems and the count of independent new-code pairs agree: two. The REDRAW slots re-pair the same two
+   blocks with other context words; they are not independent of the KEEP slots and are read only as the
+   keep-reversal reading. The keep margin and that reading are sized on two.
+2. The seed is the unit. No test treats generations as independent: neighbouring generations share codes.
+3. Dev checks, pass lines written in the pre-registration before the read: late generations still have cost
+   to lose; the gap between KEEP cost and EXAM new-code cost is reported by generation; the positive control
+   and the floor check are read for TRAIN slots and sat slots separately.
+4. Exchangeability (G2's author). Chooser state, not weights, can carry outcomes on codes that return as
+   "new". (a) Named limit in the claim: **"new means unmet by the carried home, not never used by the
+   instrument"**. (b) A dev check, pass line written first: cost on a fresh learner does not depend on WHICH
+   unmet codes are used (another world's code order, same schedule), with a planted non-exchangeable code the
+   check must catch. (c) If (b) fails, the private-codes design (three generations) is the only one that may
+   carry an EXAM reading.
+5. A planted red that one sat sitting taught on a copy leaves the carried home byte-identical (learner state
+   and anything it persists). OWED on the engine binder (PR 44), where homes exist.
+6. The exercised precondition is checked; INCONCLUSIVE if the selector locks. What is guarded is a selection
+   leak, not a label leak.
+
+**Losing positions on the track.** One shared reserve past the frontier (this thread's first proposal). A
+fixed never-taught KEEP reserve (B, then A). An EXAM zone wider than one exam's codes (A). Strict private
+codes for v1 (r1's table; kept as the fallback in 4(c)).
 
 ## 3. The contract, against G2's author's points A to K
 
@@ -114,18 +183,19 @@ predicate. The eleven registered problems and every vocabulary constant stay byt
 only adds. Two reds: one pins the registered bucket dictionaries' digest; one compares the content digest
 (J's function) of the eleven registered ids at fixed seeds with a value committed BEFORE the generator's
 commit. The "one new kind" touches three methods of `Problem` in `instruments/taught_problems.py` and nothing
-else in that file: `_items` (line 74), `_episode` (line 82) and `label` (line 91) each gain one branch for kind
-`gen` that calls the generator; `__init__` (line 59) is unchanged because the id carries everything. `PROBLEMS`
+else in that file but one import line: `_items`, `_episode` and `label` each gain one branch for kind `gen`
+that calls the generator, as the method's first statement; `__init__` (line 59) is unchanged because the id carries everything. `PROBLEMS`
 is not touched; generated problems are built by `problem_generator.problem(id)`.
 
-**B. Identity from the id alone.** Id format: `gen.<family>.<version>.<world>.<index>`, for example
-`gen.sep.v1.w3.i17` (prefix `gen.`, not `g10.`: a permanent id does not name a consumer). Family names the class; version names the generator's code version; world and index are
+**B. Identity from the id alone.** (r2: the family field now carries the shape and the shift; see 2a.) Id format: `gen.<family>.<version>.<world>.<index>`, for example
+`gen.sep4.v1.w3.i170` (generation 17, slot 0) (prefix `gen.`, not `g10.`: a permanent id does not name a consumer). Family names the class; version names the generator's code version; world and index are
 whole numbers. Everything about the problem (its words, items, labels) is a pure function of the id. No run
 seed enters identity. An id is permanent and never reused; a change to the generator's output is a new
 version, and old versions stay rebuildable. A red rebuilds a problem in a fresh process from its id and
 compares content digests. Three conditions from G2's author: (a) only the canonical string is an id (fixed
 field order, no leading zeros, lower case); the parser refuses anything else, with a red; (b) each version
-commits a golden content digest for a fixed id list, and a red rebuilds and compares, which is what "old
+commits a golden content digest for a fixed id list (v1: every id of every family of world 3, at seeds 0
+and 1, committed in `tests/test_problem_generator.py`), and a red rebuilds and compares, which is what "old
 versions stay rebuildable" means; (c) ids arrive from lake rows, so world is bounded to 0 through 999 and
 index to 0 through 999, and an out-of-range id is refused. The port of the three lookups (`posed_problem.py`, `growth_loop.py`, `brain.py`)
 from a fixed dictionary to a resolver is G2's author's own commit; this thread does not edit those files, and
@@ -144,8 +214,9 @@ EXAM problems too, not only TRAIN and KEEP (reviewers' condition).
 **F. Construction checks, each with a constructed red seen to fire.** Per family: B1 (distinct buckets, at or
 above 8, ranks by position, at most six words, every text of firewall kind `reject`), with the disjointness
 clause as Q1 is ruled. "At most six words" and eight items are reconciled so: an item is a probe TEXT of two
-words, one labelled word and one context word; a problem has two labelled words (one per label) and one, two
-or four context words, so three, four or six words give two, four or eight items; B2 (a witness through the real `route_text`); B12 (a learning-off read leaves the
+words, one labelled word and one context word; a problem has two labelled words (one per label) and one or
+two context words, so three or four words give two or four items (r2: the eight-item level is not generated
+in v1, see Q4); B2 (a witness through the real `route_text`); B12 (a learning-off read leaves the
 learner's state byte-identical). No held-out-combination family is proposed, so B13 and B14 do not arise;
 accepted by G2's author for as long as every split presents the same items. The B2 witness is one weight
 setting per WORLD that reads every item of that world correctly through the real `route_text`, run for each
@@ -153,7 +224,7 @@ world used, not sampled.
 
 **G. Class declared and proven.** v1 generates ONE class: separable (the incumbent solves it with zero
 growth), measured as G2's section 2.3 measures it. Difficulty spread INSIDE that class, each level proven on
-dev seeds before use: items per problem (2, 4, 8) and the share of items already met in the stream. Each
+dev seeds before use: items per problem (2 or 4). Each
 level owes a FLOOR check (it is not free on a fresh learner: a fresh learner does not solve it at the minimum
 possible presentations) as well as the positive control. The
 capacity and state classes are named for a later version and are not generated until growth binds; when they

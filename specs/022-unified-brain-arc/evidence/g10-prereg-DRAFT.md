@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r18)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r19)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -60,6 +60,9 @@
 > - **r18 (2026-12-05):** contract r1 confirmed by both reviewers (relayed 11:04Z): growth first; G2's open
 >   question O1 is not put to Luan for G10's sake. Folded: what counts as a new-code item, the single EXAM draw,
 >   the generator's dev block, and two dated owed rows for the growth stream (section 10).
+> - **r19 (2026-12-05):** the conveyor (both reviewers, three rounds, signed; relayed 11:07Z) replaces the
+>   three-generation length in 8c: only TRAIN spends a world's codes, 17 generations, two KEEP problems per
+>   decision. Reviewer A's withdrawn flag (three budgets per home) is carried nowhere in this file.
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -558,15 +561,21 @@ Full text: `g10-generator-contract-DRAFT-2026-12-05.md` r1, section 2. Binding h
    gate (section 2b) or the shift crossover fails. It enters the unqualified claim sentence only after a repeat
    on the growth stream. Rung 3 is not read on v1.
 3. Co-primary: cost on NEW codes, read first, then overall cost. The rung is MET only if both hold.
-4. Stream length on v1 is THREE generations at most (44 codes; a first generation of five problems spends 15
-   or 20, each later one 10 at share 0.5; contract section 2 has the table), the parameters written here before
-   the dev read. Rung 2 under its qualified name is expected INCONCLUSIVE on a stream this short. The lock-in readings (3a) and the windowed trial of the
-   chooser's values cannot be exercised on a stream this short and are not read on it.
+4. Stream length on v1 is 17 generations (contract r2 section 2a, the conveyor: only TRAIN spends the world's
+   44 codes; a block of two codes is EXAM-new once, KEEP-new at two decisions, then the fork's mini, then
+   taught). Per decision: TWO KEEP problems on two different blocks (the effective count, on which the keep
+   margin is sized) and two REDRAW problems for the keep-reversal reading. One EXAM problem per generation.
+   The seed is the unit; no test treats generations as independent. Named limit in every sentence that reads
+   this stream: "new means unmet by the carried home, not never used by the instrument". Whether the lock-in
+   readings and a windowed trial are exercisable on 17 generations is decided at sizing; the qualified rung
+   stays expected INCONCLUSIVE until the dev read says otherwise.
 5. One world per seed: world number = the seed's position in its block; same world for every arm of the seed.
 6. No-forgetting on v1 reads "not tested under conflict", never MET. A planted forgetting arm (weights decayed
    between generations) must be seen to fail the check before any read; the generator's interference count
    (context word in one problem, labelled word in another) is reported.
-7. Planted shift candidates, closed: items per problem; share already met; both. Direction written before the
+7. Planted shift candidates, closed: items per problem; share already met; both. (Contract r2, Q4, for the
+   reviewers' confirming read: under the conveyor every labelled word is unmet, so only the item count, 2 or
+   4, can shift; the shift is at generation 8.) Direction written before the
    dev read (OWED here); a crossover in best rate above across-seed noise on fresh dev seeds is required, else
    TUNED-FIXED is INCONCLUSIVE. Positive control: at least 7 of 8 KEEP and EXAM problems solved inside the cap
    at some rate in range.
@@ -576,7 +585,10 @@ Full text: `g10-generator-contract-DRAFT-2026-12-05.md` r1, section 2. Binding h
 9. A NEW-CODE ITEM is an item whose LABELLED word is unmet by the carried home; the label follows that word,
    so a new context word beside a met labelled word does not make the item new. In a problem with met words,
    which of its words are the met ones (labelled or context) is fixed by the generator's rule and stated in the
-   contract before the dev read, because it changes the cost.
+   contract before the dev read, because it changes the cost. As built (contract r2): the labelled words are
+   always the unmet ones and the context words the met ones, so every item of every problem is a new-code
+   item; "cost on new codes" and overall cost then coincide on this stream, and the co-primary of item 3 is
+   one reading, not two.
 10. One EXAM problem per generation makes each generation's exam cost a single draw. This is one of the
     reasons the qualified rung is expected INCONCLUSIVE on v1 (with the three-generation length).
 11. Both reviewers (11:04Z): growth first. Unseen combinations of one linear rule would not remove the 44-code
@@ -615,6 +627,8 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 | ranges for the four kinds of writable value; margins m, d; spread w and count k; the claimed effect; B, G, seeds, cap, looks | pilot and reviewers |
 | DONE 2026-12-05: the design instrument `instruments/g10_design.py` (joint sizing by simulation; null control; red: single-contrast sizing under-powers). Its inputs (effect, margin, correlations) are still OWED by the pilot | this thread |
 | seed block claim on the board | at freeze |
+| DATED 2026-12-05, owed before the generator's dev read, each with its pass line written here first: positive control and floor check for TRAIN slots and sat slots separately; late generations still have cost to lose; the gap between KEEP cost and EXAM cost by generation; the exchangeability check (another world's code order, same schedule) with a planted non-exchangeable code; the shift's expected direction | this thread; expiry 2026-12-31 |
+| DATED 2026-12-05: a planted red on the engine binder (PR 44) that one sat sitting taught on a copy leaves the carried home byte-identical (learner state and everything it persists) | this thread, at the PR 44 re-merge; expiry 2026-12-31 |
 | DATED 2026-12-05, owed before any growth stream: a SECOND capacity problem the Brain's posed path accepts. The adapter (PR 23 at 6213f824) accepts exactly one growable problem, c1d; i.S0C1 stays refused, ii.twin never licenses growth, ii.xor is not expressible. A two-problem growth sequence on a Brain home is therefore not possible yet. Reviewer A's route: a generated capacity class through the resolver port. Not assumed to exist. Also unmeasured: whether c1d solves on the posed path with the stack on | this thread (the generated class, a later generator version) with G2's author (resolver port); expiry 2026-12-31 |
 | DATED 2026-12-05, owed before beta's first use for G10: beta is read through G3's arm runner; a check on the posed path, with the problems actually posed there, that the value transfers | G3's thread and this thread; expiry 2026-12-31 |
 
