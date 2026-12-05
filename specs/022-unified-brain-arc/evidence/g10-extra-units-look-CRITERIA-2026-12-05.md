@@ -54,3 +54,34 @@ control is worth running.
 A fixture look, not a measurement. measured SD: none (two seeds). effect: any drop in presentations on at
 least one seed. target: 2 fixture seeds. looks: one. spending: none. futility: the NO MOVEMENT rule above.
 cap: 2 seeds.
+
+## Addendum 1 (2026-12-05 ~20:15Z, written before it runs; asked by both reviewers after the look): the spike count
+
+Why. The look read plain = extra = sham to the presentation on both seeds, the signature of a check that
+could not have moved (P8 item 4). The look's NO MOVEMENT record does not stand until this count lands.
+
+What runs. The same two fixture seeds (7, world 0; 8900, world 1), the same code path as the look, the
+`extra` sitting only, rebuilt deterministically. Read, learning off, nothing else changed:
+- For each admitted unit: whether it spikes (first-spike latency inside its window, `grown_code.latency`
+  with the learner's own PSP constant, as the read path uses) on each of the chosen problem's teach texts
+  (`problem.items(seed, "teach")`, the texts the sitting teaches). Counted per unit and per seed.
+- For each admitted unit: its output weights at admission and at the end of the sitting; the change is
+  reported as the largest absolute change over its output synapses. "Moved" = that change is above 0.
+- The `sham` sitting's units are checked to have output weights exactly 0 at the end (instrument check).
+
+Outcomes, fixed now:
+- (i) Zero admitted units spike on the chosen problem's teach texts, on both seeds: record "COULD NOT BE
+  ADDED: admitted units silent on the chosen problem under the silence rule on reused words (admitted
+  units inert)". Routes to the real rung's design; the capacity control is not run, for this reason and
+  not for NO MOVEMENT.
+- (ii) Some admitted units spike, but no admitted unit's output weights move during the sitting:
+  OUTCOME PENDING the reviewers' letter vote (reviewer A: finding "admitted units fire, outputs did not
+  learn in the sitting", NO MOVEMENT stands; reviewer B: instrument fault, look REFUSED, fix, re-run once on
+  the same seeds under the same criteria). [PLACEHOLDER: the vote's result is written here before the count
+  runs.]
+- (iii) Some admitted units spike and their output weights move, yet costs are identical: NO MOVEMENT stands
+  as written.
+- (iv) The seeds split (one seed in one outcome, the other in another): both reported; NOT RESOLVED; no
+  24-seed claim.
+Reported per seed in every case: the count of admitted units spiking on the chosen problem's teach texts,
+and the output-weight change of each admitted unit.

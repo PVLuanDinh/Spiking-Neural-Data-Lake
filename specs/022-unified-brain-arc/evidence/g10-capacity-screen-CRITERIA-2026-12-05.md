@@ -38,6 +38,9 @@ LEARNING_RULE_DEFICIT with 0 admissions on all 8 seeds.
   the record says so and nothing follows.
 - Reported beside it, deciding nothing: the count of each kind per seed, positions not slowed at B, and B
   per position.
+- Reviewer A's line: wherever units are admitted on a path this screen leads to, their spike counts on the
+  target problem's teach texts are reported, so the extra-units look's blindness cannot hide there. This
+  screen itself admits none. It does not run until the extra-units spike count has landed (reviewer B).
 - Nothing else is read. No second budget, no further seed, no position outside 1 to 12.
 
 Open for the reviewers: the multiple 2 (the route line's) against a larger one; whether a CAPACITY verdict
