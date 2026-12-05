@@ -456,7 +456,10 @@ def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False):
         items, val = arm.trace_items(), arm.validation_rows()
         if shuffle:
             ys = [row[1] for row in items]
+            true = list(ys)
             random.Random(_unit_stream("c10-shuffle", arm.seed, next(draws))).shuffle(ys)
+            # reported per draw (addendum (f)): the share of items left on their own label
+            source.agreement.append(sum(a == b for a, b in zip(ys, true, strict=True)) / len(ys))
             items = [(row[0], y, row[2]) for row, y in zip(items, ys, strict=True)]
         residual = [[y - p for y, p in zip(row[1], row[2], strict=True)] for row in val]
         units = []
@@ -484,6 +487,7 @@ def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False):
             units.append(best[1])
         return units, count * k * (len(items) * t["epochs"] + len(val))
 
+    source.agreement = []
     return source
 
 
@@ -759,9 +763,13 @@ def c10_pair(
         .state
     )
     scores = {"true": future_score(true_arm), "shuffled": future_score(shuffled_arm)}
+    taught = {"true": true_arm.epochs_taught, "shuffled": shuffled_arm.epochs_taught}
     return {
         "state": "READ",
         "batches": batches,
+        "epochs": taught,
+        "shuffled_trained_less": taught["shuffled"] < taught["true"],  # flagged, never dropped
+        "agreement": list(draw.agreement),
         "true": {**out, "score": scores["true"]},
         "shuffled": {
             "state": state,

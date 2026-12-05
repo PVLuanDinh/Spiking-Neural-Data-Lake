@@ -500,9 +500,26 @@ def label_probabilities(drives):
 
 #: G3's seed block (SEEDS.md): every seed the loop hands a randomness stream stays inside it
 SEED_BLOCK = (9000, 10000)
+#: DATED 2026-12-05 (g3-growth-loop.md amendment (e); reviewers A and B): the join contrast's DECIDING block,
+#: the ONE named second block. It is accepted only when the join contrast's own caller passes it as
+#: `allowed_block`; every default stays G3's block, so G3's own arms still refuse it. No other block is accepted.
+JOIN_CONTRAST_BLOCK = (772000, 772064)
+JOIN_BOARD_CLAIM = {
+    "file": "memory/archive/sndl-board-live/SEEDS.md",
+    "line": 56,
+    "time": "2026-12-05T09:20Z",
+    "sha256": "209eb45596253df0ae4a2824b353fcef82c5b4ab79466a6064faf38e9d4baecd",
+}
 
 
-def make_admission(*, site, centre_um, density_per_mm2, seed):
+def seed_block(allowed_block=SEED_BLOCK):
+    """The [lo, hi) block a seed guard checks: G3's, or the one named second block. Anything else is refused."""
+    if allowed_block not in (SEED_BLOCK, JOIN_CONTRAST_BLOCK):
+        raise ValueError(f"REFUSED: {allowed_block!r} is not a registered seed block")
+    return allowed_block
+
+
+def make_admission(*, site, centre_um, density_per_mm2, seed, allowed_block=SEED_BLOCK):
     """The admission a GrowthLoop needs: G7's `place_labeled` with the campaign's site, centre and density (no
     defaults here: G4's Part B measures the density), each unit's role read off its Dale sign (E +1, I -1) so a
     role/sign disagreement cannot exist, then G7's gate. Returns admission(units, problem_id, batch_id, *,
@@ -510,9 +527,9 @@ def make_admission(*, site, centre_um, density_per_mm2, seed):
     what G7's creation census requires; the ticket is consumed by `grown_code.admit_rows`. `seed` has no default
     and must lie in G3's block; the per-batch stream is the block-relative sum modulo the block width, so it
     never leaves the block (a default 0 + batch 300 once reached a protected seed)."""
-    lo, hi = SEED_BLOCK
+    lo, hi = seed_block(allowed_block)
     if isinstance(seed, bool) or not isinstance(seed, int) or not lo <= seed < hi:
-        raise ValueError(f"seed {seed!r} is outside G3's block {lo}-{hi - 1}")
+        raise ValueError(f"seed {seed!r} is outside the allowed block {lo}-{hi - 1}")
 
     def admission(units, problem_id, batch_id, *, resolve_problem, known_unit):
         labels = place_labeled(
@@ -761,9 +778,10 @@ class CanonicalGrowthAdapter:
         "cold restore/Brain integration",
     )
 
-    def __init__(self, learner, problem, *, seed):
+    def __init__(self, learner, problem, *, seed, allowed_block=SEED_BLOCK):
         # Check the namespace BEFORE any Problem access or schedule RNG.
-        if type(seed) is not int or not SEED_BLOCK[0] <= seed < SEED_BLOCK[1]:
+        self._block = seed_block(allowed_block)
+        if type(seed) is not int or not self._block[0] <= seed < self._block[1]:
             raise ValueError("canonical seed must be an exact int in SEED_BLOCK")
 
         from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
@@ -810,9 +828,11 @@ class CanonicalGrowthAdapter:
         self.last_diagnosis = None
 
     @classmethod
-    def for_brain(cls, owner, problem, *, factory, teach_schedule, projections):
+    def for_brain(
+        cls, owner, problem, *, factory, teach_schedule, projections, allowed_block=SEED_BLOCK
+    ):
         """Bind the actual canonical owner, never a lookalike or a second learner."""
-        adapter = cls(owner.brain._ixn, problem, seed=factory["seed"])
+        adapter = cls(owner.brain._ixn, problem, seed=factory["seed"], allowed_block=allowed_block)
         adapter.bind_engine(owner, factory, teach_schedule, projections)
         return adapter
 
@@ -1077,7 +1097,7 @@ class CanonicalGrowthAdapter:
             onehot = [1.0 if c == label else 0.0 for c in learner.responses]
             items.append((ranks, onehot, label_probabilities(drives)))
         responses = (0.0,) * len(learner.responses)
-        lo, hi = SEED_BLOCK
+        lo, hi = self._block
         counter = 0
 
         def source(count):
@@ -1089,7 +1109,7 @@ class CanonicalGrowthAdapter:
                 if not lo <= seed < hi:  # a draw may never leave G3's seed block
                     raise LedgerError(
                         f"problem {self.problem.id!r}: candidate {counter}'s seed {seed} "
-                        f"leaves G3's block {lo}-{hi - 1}"
+                        f"leaves the allowed block {lo}-{hi - 1}"
                     )
                 row = trace_train([0.1] * learner.n_in, 1.0, 12, 8.0, items, 0.05, 20, seed=seed)
                 # the pre-registered batch shape: exactly one inhibitory unit, the LAST,

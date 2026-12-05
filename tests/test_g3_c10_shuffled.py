@@ -59,6 +59,9 @@ def test_the_shuffled_arm_admits_exactly_the_true_arms_batch_count(tmp_path):
     if got["shuffled"]["state"] != "SOLVED":
         assert len(shuffled.segment) == len(true.segment)
     assert got["d"] == got["true"]["score"] - got["shuffled"]["score"]
+    assert got["epochs"] == {"true": true.epochs_taught, "shuffled": shuffled.epochs_taught}
+    assert got["shuffled_trained_less"] == (shuffled.epochs_taught < true.epochs_taught)
+    assert got["agreement"] and all(0.0 <= a <= 1.0 for a in got["agreement"])
     assert 0.0 <= got["shuffled"]["score"] <= 1.0
 
 
