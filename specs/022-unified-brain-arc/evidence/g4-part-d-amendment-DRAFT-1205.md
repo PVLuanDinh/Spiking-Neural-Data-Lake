@@ -240,3 +240,20 @@ needs grown units whose drive includes EARLIER grown units' spikes (a causal cas
 static (time, weight) queue for G5's return path, not unit-to-unit propagation. That port is on the engine's live chat
 path, so the change is an owner-level design with its own pre-registration. Until it exists T2 reads NOT RUN
 (no port to wire), never RED and never REFUSED-by-data.
+
+## r5 (2026-12-05, reviewers A and B on r3's open point; pre-data) -- what the port reads, and its control
+
+**(a) The witnesses go THROUGH C16's embedding.** The planted witnesses and decoys are G2's static threshold units
+embedded as first-crossing grown units by `c16_embed`; a W1 relay adds no unit kind of its own to the port: the port
+reads the reached planted units themselves (r4). Therefore problem B is c1d (r4), where C16 PASSES; XOR is out.
+
+**(b) The port control for what the relay hands the learner (B's fix, adopted beside the move).** C16 tested the two
+witnesses ALONE (and decoys alone, reported). A W1 run hands the learner the witnesses TOGETHER with whatever decoys were
+reached. Precondition PC-R, on G3's C16 fixture seeds 9900-9907 (G3's block, G3's learner, read-only use), problem c1d,
+one attempt of E = 400 like C16: WITNESS+D (the two witnesses + D reached decoys, D = 2k = 8, decoys from
+`decoy_units` at the arm's seed) must solve validation and future on EVERY seed; reds that must stay unsolved on every
+seed: MASKED+D (witnesses silenced, decoys live) and INCAPABLE+D (C16's incapable pair + the same decoys). Decoys-only is
+reported (random threshold units can make a problem learnable; it is a comparator, never a red). PC-R fails -> the
+positive control reads REFUSED (insensitive instrument) before any U pilot seed is spent. D is the median reached-decoy
+count at the witnesses' reach on the dev U_reach diagnostic, rounded up to a multiple of k; it is recomputed at the
+chosen k (r3 G1) before the pilot.
