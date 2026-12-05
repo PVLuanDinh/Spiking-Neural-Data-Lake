@@ -482,7 +482,10 @@ beta.
 - **What it is.** One generation per seed on a throwaway home, on one dev seed block of 16 (8 run, 8 reserve)
   claimed on the board first and never reused for the stream pilot. Instrument: `instruments/g10_stage0.py`
   (draft PR 44). Problems, fixed here: TRAIN `i.S0C1`; the fork's TRAIN `i.S1C1`; KEEP `i.S0C0`, `i.S1C0`,
-  `ii.twin`; EXAM `U`. Scorer cap 320 presentations; B and G loose (10,000 ticks); `teach_ticks` 1, unmeasured.
+  `ii.twin`; EXAM `U`. Seeds 48210-48217 (reserve 48218-48225), board line 67, claimed 2026-12-05 10:37Z.
+  Scorer cap 320 presentations; B = 320 ticks (the same cap, at one tick per taught episode; corrected before
+  the run from a looser figure, so that an unsolvable TRAIN problem cannot run for thousands of epochs); G loose
+  (10,000 ticks); `teach_ticks` 1, unmeasured. Instrument at draft PR 44 `776e04a`.
 - **Pinned before it runs.** `readout.learning_rate` range **0.02 to 0.20**, starting value 0.06 (today's).
   The range is outside the writable set, and it is the range the outside-tuned arm (TUNED-FIXED) searches. It
   may be narrowed by a dated amendment before freeze and is never widened after a read. KEEP problems per
