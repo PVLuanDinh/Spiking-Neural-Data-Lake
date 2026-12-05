@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r16)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r22)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -52,6 +52,34 @@
 > - **r16 (2026-12-05):** both reviewers' ruling on the blocked pilot (relayed 10:36Z): STAGE 0 runs now under
 >   reading rules written here first; it does not satisfy gate (d); one problem generator for G2 and G10,
 >   contract first; the rate's range and stage 0's KEEP count pinned (section 8).
+> - **r16.1 (2026-12-05):** red 17 added to the list in section 7 (the grower's budget values have no caller
+>   in source; the test lives with the growth runners, PR 23).
+> - **r17 (2026-12-05):** both reviewers' rulings on the generator contract (relayed 10:59Z) folded as section
+>   8c: what the no-growth stream may be read as, the co-primary cost on new codes, one world per seed, the
+>   planted forgetting arm, the closed shift list.
+> - **r18 (2026-12-05):** contract r1 confirmed by both reviewers (relayed 11:04Z): growth first; G2's open
+>   question O1 is not put to Luan for G10's sake. Folded: what counts as a new-code item, the single EXAM draw,
+>   the generator's dev block, and two dated owed rows for the growth stream (section 10).
+> - **r19 (2026-12-05):** the conveyor (both reviewers, three rounds, signed; relayed 11:07Z) replaces the
+>   three-generation length in 8c: only TRAIN spends a world's codes, 17 generations, two KEEP problems per
+>   decision. Reviewer A's withdrawn flag (three budgets per home) is carried nowhere in this file.
+> - **r20 (2026-12-05):** contract r2 and generator v1 confirmed by both reviewers (relayed 11:18Z). Section 8d
+>   added: the generator's dev read, with every pass line written BEFORE the block is read. 8c gains the three
+>   rulings on the build's findings, the interference pre-write and the last-decision line. A new VOID rule
+>   (a home holding a not-rolled-back growth refusal) in section 2b.
+> - **r21 (2026-12-05):** the generator's dev read is done (`g10-generator-dev-result-2026-12-05.md`). Settled
+>   by both reviewers: v1 carries NO rung and is the engine-path shake-down and price read only; the rate's
+>   range is not widened downward; rung 1's sentence is currently false in sign on the bare learner (carried
+>   slower than fresh), tied to the shared-weights finding on PR 23. Section 8c items 1, 2 and 4 are read with
+>   this: no rung reading of any kind is taken on v1.
+> - **r22 (2026-12-05):** decided by both reviewers (three rounds, signed 11:47Z): the crossed check is NOT run
+>   on v1 (exchangeability FAILED there, final for v1, a waiver and never a pass; no EXAM reading rides the
+>   conveyor on v1); the reserve 48234-48241 stays unspent; before ANY stream's EXAM reading rides the conveyor
+>   a pre-written crossed check is required (each seed sits two worlds, each world is sat by two seeds, slots
+>   balanced, statistic and line fixed, both outcomes stated; if "hard for every seed", the cause is found
+>   before any private-codes fallback is built). v1 is reused as the shared-weights testbed
+>   (`g10-shared-weights-testbed-PLAN-2026-12-05.md`), which fills no rung. 8d amendment items 4 to 6 and 10
+>   are superseded by this.
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -233,6 +261,15 @@ what lets the first boot pass. Stated plainly (reviewer B): after a REJECTED cha
 "the fold before the latest decision" (the latest row is the revert), so it stays in the allowed set until the
 next decision. The live-home guard reads the home the brain was pointed at when it booted, not the environment
 at the time of the call (reviewer A).
+
+**A home the grower has voided voids the seed (both reviewers on one-grower T6c, PR 23 at e8e4abd2,
+2026-12-05).** If a taught batch's installed units do not match their birth rows, the ledger gets a
+`taught_refusal` row with `rolled_back` false and every further taught pose on that home is refused. A home
+holding such a row makes that seed VOID for every arm, counted and reported; the generation driver checks for
+the row before each generation (check OWED on the engine binder, PR 44). Two reading rules with it: percept
+candidate evaluations are reported as None ("not journaled") and the summed count is `evaluations_taught_only`,
+so a zero there is never read as a measurement; a fixture that hand-installs units and then runs a loop
+through the grower is refused, so fixtures journal births and spend.
 
 **An unjudged candidate voids the seed (reviewer B).** The candidate row is written before its keep
 comparison and the fold takes every row in order, so a kill between the row and its verdict would put a value
@@ -468,6 +505,11 @@ null. The pilot measures both without reading a contrast.
     names the counter; a planted high replay ratio hits B and is censored.
 16. SETTING NEVER REACHES CODE (built): a setting carrying an edit function is refused by the selector, and the
     code-apply loop refuses any setting.
+17. BUDGET VALUES HAVE NO CALLER (built by the growth runners' author on PR 23 at e682bcb8, added here at
+    their request; fire `test_nothing_in_src_calls_accept_values` in `tests/test_one_grower_t6b.py`): the one
+    path that changes the grower's budget values (`Grower.accept_values`) has no caller under `src/`, by call or
+    by name, so no settings source can reach it; a caller added later is a red. It guards the budget multiplier,
+    attempt count and k_max, which are outside the writable set.
 
 ## 8. The pilot (runs before freeze; it reads no claim contrast)
 
@@ -482,7 +524,10 @@ beta.
 - **What it is.** One generation per seed on a throwaway home, on one dev seed block of 16 (8 run, 8 reserve)
   claimed on the board first and never reused for the stream pilot. Instrument: `instruments/g10_stage0.py`
   (draft PR 44). Problems, fixed here: TRAIN `i.S0C1`; the fork's TRAIN `i.S1C1`; KEEP `i.S0C0`, `i.S1C0`,
-  `ii.twin`; EXAM `U`. Scorer cap 320 presentations; B and G loose (10,000 ticks); `teach_ticks` 1, unmeasured.
+  `ii.twin`; EXAM `U`. Seeds 48210-48217 (reserve 48218-48225), board line 67, claimed 2026-12-05 10:37Z.
+  Scorer cap 320 presentations; B = 320 ticks (the same cap, at one tick per taught episode; corrected before
+  the run from a looser figure, so that an unsolvable TRAIN problem cannot run for thousands of epochs); G loose
+  (10,000 ticks); `teach_ticks` 1, unmeasured. Instrument at draft PR 44 `776e04a`.
 - **Pinned before it runs.** `readout.learning_rate` range **0.02 to 0.20**, starting value 0.06 (today's).
   The range is outside the writable set, and it is the range the outside-tuned arm (TUNED-FIXED) searches. It
   may be narrowed by a dated amendment before freeze and is never widened after a read. KEEP problems per
@@ -502,6 +547,10 @@ beta.
 - **The one action it can trigger.** If the rate moves KEEP cost on NO seed anywhere in its range, that is
   reported at once and the design returns to both reviewers before a generator is built for it.
 - **Exposure.** After stage 0 the eleven taught problems are EXPOSED for G10: no G10 claim run may use them.
+
+**Stage 0 has run (2026-12-05): `g10-stage0-result-2026-12-05.md`.** A/A tied on all 8 seeds; the rate moved the
+KEEP cost on 6 of 8, in mixed directions, through the one KEEP problem this learner solved inside the cap; five
+of six problems were never solved. The eleven taught problems are now exposed for G10.
 
 ### 8b. The problem generator (ruled 2026-12-05)
 
@@ -526,6 +575,185 @@ changes per generation, to set G, w and k; menu coverage, run lengths per candid
 lock-in is an expected failure). It may not report RSI minus FROZEN; the script prints SDs, counts and
 prices only. From it this file fills B, G, the seed target, the cap and the looks, and the coordinator is told the
 price of the full campaign before any machine time is asked for.
+
+### 8c. What the generated no-growth stream may be read as (both reviewers, 2026-12-05)
+
+Full text: `g10-generator-contract-DRAFT-2026-12-05.md` r1, section 2. Binding here:
+
+1. The v1 stream (separable class, no growth) is a shake-down. Carried against amnesic on it is a named floor
+   ("carried weights are reused, no growth"); it fills no rung and no part of the claim sentence. Rung 1 and the
+   word "compounding" wait for a stream whose classes need growth.
+2. Rung 2 may be read on v1 only as "tunes its readout learning rate, no growth". INCONCLUSIVE if the live-knob
+   gate (section 2b) or the shift crossover fails. It enters the unqualified claim sentence only after a repeat
+   on the growth stream. Rung 3 is not read on v1.
+3. Co-primary: cost on NEW codes, read first, then overall cost. The rung is MET only if both hold.
+4. Stream length on v1 is 17 generations (contract r2 section 2a, the conveyor: only TRAIN spends the world's
+   44 codes; a block of two codes is EXAM-new once, KEEP-new at two decisions, then the fork's mini, then
+   taught). Per decision: TWO KEEP problems on two different blocks (the effective count, on which the keep
+   margin is sized) and two REDRAW problems for the keep-reversal reading. One EXAM problem per generation.
+   The seed is the unit; no test treats generations as independent. Named limit in every sentence that reads
+   this stream: "new means unmet by the carried home, not never used by the instrument". Whether the lock-in
+   readings and a windowed trial are exercisable on 17 generations is decided at sizing; the qualified rung
+   stays expected INCONCLUSIVE until the dev read says otherwise.
+5. One world per seed: world number = the seed's position in its block; same world for every arm of the seed.
+6. No-forgetting on v1 reads "not tested under conflict", never MET. A planted forgetting arm (weights decayed
+   between generations) must be seen to fail the check before any read; the generator's interference count
+   (context word in one problem, labelled word in another) is reported.
+7. Planted shift candidates, closed: items per problem; share already met; both. (Contract r2, Q4, for the
+   reviewers' confirming read: under the conveyor every labelled word is unmet, so only the item count, 2 or
+   4, can shift; the shift is at generation 8.) Direction written before the
+   dev read (OWED here); a crossover in best rate above across-seed noise on fresh dev seeds is required, else
+   TUNED-FIXED is INCONCLUSIVE. Positive control: at least 7 of 8 KEEP and EXAM problems solved inside the cap
+   at some rate in range.
+8. Fresh dev seeds are claimed on the board through the coordinator before any dev read. Claimed 2026-12-05
+   11:03Z, board line 69 ("G10 generator dev 8 + reserve 8, unspent"): dev 48226-48233, reserve 48234-48241.
+   The positive control's pass line (7 of 8) is written; its seed count is the eight dev seeds, one read.
+9. A NEW-CODE ITEM is an item whose LABELLED word is unmet by the carried home; the label follows that word,
+   so a new context word beside a met labelled word does not make the item new. In a problem with met words,
+   which of its words are the met ones (labelled or context) is fixed by the generator's rule and stated in the
+   contract before the dev read, because it changes the cost. As built (contract r2): the labelled words are
+   always the unmet ones and the context words the met ones, so every item of every problem is a new-code
+   item; "cost on new codes" and overall cost then coincide on this stream, and the co-primary of item 3 is
+   one reading, not two.
+10. One EXAM problem per generation makes each generation's exam cost a single draw. This is one of the
+    reasons the qualified rung is expected INCONCLUSIVE on v1 (with the three-generation length).
+11. Both reviewers (11:04Z): growth first. Unseen combinations of one linear rule would not remove the 44-code
+    ceiling on this learner and would only repeat the named floor, so O1 goes to Luan when G2 or G3 need it,
+    not for G10.
+
+12. The build's three findings, ruled by both reviewers (11:18Z). (a) ONE shift candidate: the item count
+    changes at generation 8. Both directions (`sep34`, `sep43`) are read on the dev seeds; the claim stream is
+    the one with the larger crossover against across-seed noise, tie to `sep34`; the other direction is
+    descriptive only; no new candidate after the read except by dated amendment on fresh seeds; if neither
+    crosses, TUNED-FIXED reads INCONCLUSIVE, which both reviewers expect and accept. (b) Levels are 2 and 4
+    items only, each with its own positive control and floor read. (c) One primary on v1: "on v1 every item is
+    a new-code item, the two readings coincide by construction and count once; the co-primary returns
+    unchanged on any stream with met labelled words."
+13. INTERFERENCE, written before the dev read (both reviewers found it independently). A problem's context
+    words are met words that already vote their own label on the carried home; in the 2-item families the
+    TRAIN and EXAM context word is always the second code of the previous block, so it always votes the same
+    label. Carried cost can therefore come out HIGHER than a fresh learner's by construction, and the
+    exchangeability check, which sits fresh learners, cannot see it. So: cost is reported per label; "carried
+    slower than amnesic" on v1 reads as the NAMED FLOOR NEGATIVE, "the stream's context words interfere",
+    reported, filling no rung either way, and it is not a finding about the brain.
+14. Because the stream does pose mild conflict, the no-forgetting check (D4) is a real read on it. The planted
+    forgetting arm stays. Item 6's wording follows what the interference count and the dev read show; it is
+    not a blanket "not tested".
+15. The last generation (16) takes no decision, so the last decision is 15 and its mini-generation is TRAIN
+    16. At the shift, decision 7's forks are taught the post-shift TRAIN 8 while its KEEP problems are still
+    the old shape; the adaptation gap is counted from decision 8.
+
+### 8d. The generator's dev read (pass lines written 2026-12-05, BEFORE the block is read; one read)
+
+**What is run.** `instruments/g10_generator_dev.py`, on the bare incumbent learner in one process (the class
+the live brain builds, with its plasticity stack; no Brain, no lake, no home). Seeds 48226-48233; the world
+of a seed is its position in the block, 0 to 7; the learner's seed and the episode order's seed are the dev
+seed. Four families (`sep3`, `sep4`, `sep34`, `sep43`), three fixed rates (0.02, 0.06, 0.20: the range's ends
+and the start value), cap 320 presentations per sitting. Each (seed, family, rate) walks its 17 generations
+as the campaign's harness will: TRAIN taught to the carried learner; EXAM sat on a copy; KEEP and REDRAW sat
+on copies of a fork first taught the next TRAIN problem; and every problem also sat on a fresh learner. Cost
+is the sealed scorer's (presentations taught when the stable run of solved reads began, with the confirming
+future read; unsolved censored at the cap). This is the learner's cost outside the engine: prices, ticks and
+the engine path belong to the stream pilot, not to this read.
+
+**Pass lines.** For each level (`sep3` = 2 items, `sep4` = 4 items) separately:
+
+| reading | unit | pass line |
+|---|---|---|
+| P1 positive control, sat slots | carried arm, KEEP and EXAM sittings pooled over seeds and generations | at the best single rate, at least 7 of 8 solved inside the cap (share >= 0.875) |
+| P1t positive control, TRAIN slots | carried arm, TRAIN sittings | same line, read separately |
+| P2 floor, sat slots; P2t floor, TRAIN slots | a fresh learner, at P1's rate | fewer than half begin their stable run at the first read (the level is not free) |
+| P3 late generations have cost to lose | carried arm, KEEP and EXAM sittings of generations 12 to 16, at P1's rate | fewer than half at the first read |
+| P4 exchangeability | fresh learner, KEEP and EXAM sittings at P1's rate, grouped by (world, labelled block) | one-way F below its 0.95 quantile; the planted block (cost set to the cap) must be caught on the same rows, or the check is void |
+| R1 KEEP cost minus EXAM cost by generation | carried arm | report only |
+| R2 carried minus fresh, per role and per label | same ids | report only; a positive value is item 13's named floor negative |
+
+For the shift, each of `sep34` and `sep43`: the best rate (lowest mean EXAM cost of the carried arm) before
+generation 8 and from it; the paired difference between those two rates, per seed, in each phase. PASS
+(a crossover): the two best rates differ, and the difference is beyond two standard errors across the eight
+seeds in BOTH phases with opposite signs. Expected direction, written now: with 2 items the high rate is
+cheapest, with 4 items a lower one, because a 4-item problem carries two met context words that vote and a
+fast rate chases them. The author holds this weakly; a crossover in the other direction still counts and is
+reported as against the written expectation.
+
+**What each outcome means.** P1 or P1t fails for a level: that level is not used; the contract returns to
+both reviewers. P2 fails: the level is free and carries no cost information; not used. P3 fails: the stream is
+shortened to the generations that pass, by dated amendment. P4 fails, or its plant is not caught: the conveyor
+may not carry an EXAM reading; the private-codes design (three generations) is the only one that may. No
+crossover in either shift family: TUNED-FIXED reads INCONCLUSIVE and v1 stays a shake-down. Nothing in this
+read fills a rung. One read: no second read on these seeds; the reserve (48234-48241) is used only by dated
+amendment.
+
+**P4 reading rule (reviewer A, relayed 2026-12-05 11:26Z; committed while the read was running and BEFORE
+any row or result of it had been looked at: only the output file's line count had been read).** The world is
+the seed's position in this block, so grouping by (world, block) also groups by seed, and a fresh learner's
+seed can move cost on its own. Therefore: if P4 passes and the planted block is caught, exchangeability holds
+with seed differences included. If P4 FAILS, the result is ambiguous between seed and code and does NOT by
+itself force the three-generation private-codes design; the reserve seeds 48234-48241 are then used once, by
+dated amendment, for a crossed check with the same learner seed under two worlds. This replaces the outcome
+table's line for a failed P4.
+
+**Also recorded before the read (reviewer A).** The shift reading has two chances (both families are read).
+The stream pilot must repeat the positive control on the engine path. Two report-only additions that touch
+no pass line: the solved share per seed behind P1 (a pooled 7 of 8 can hide one seed at zero), and the count
+of comparisons behind the shift reading.
+
+**Amendment to 8d (reviewer B's challenge merged with A's rule; relayed 2026-12-05 11:26:55Z; committed while
+the read was still running. State of knowledge at this commit: NO result of the read has been opened. Only the
+output file's line count has been looked at; no row has been printed, and no reading function has been run on
+it.)** Where this amendment and the text above differ, the amendment rules.
+
+1. **P4's method is replaced.** The one-way F over (world, block) is dropped: it groups by seed as well, and
+   costs are small capped integers with ties that an F quantile does not describe. P4 is now a PERMUTATION
+   test of the block effect INSIDE each world. Rows: fresh-learner KEEP and EXAM sittings of a level at P1's
+   rate. Statistic: the sum over worlds of the between-block sum of squares of cost. Null: block labels
+   permuted among a world's sittings, 2,000 permutations from a fixed string-keyed stream. PASS: the observed
+   statistic is at or below the 0.95 quantile of the permuted ones.
+2. **P4b, added before P4 is opened (the form G2's author asked for):** one learner seed (48226, also the
+   episode-order seed) sits, fresh, the KEEP and EXAM problems of ALL EIGHT worlds, both levels, at the three
+   rates. Statistic at P1's rate: between-world sum of squares of cost; null: world labels permuted, 2,000
+   permutations. PASS: at or below the 0.95 quantile. Exchangeability holds only if P4 and P4b both pass.
+3. **Plants.** On the same rows: the cap plant (one block's sittings set to the cap) and realistic plants
+   (one block's cost multiplied by 1.25, 1.5, 2, 3). The cap plant must be caught or the check is void. The
+   smallest multiplier caught is reported as the check's sensitivity.
+4. **If P4 or P4b fails:** before that forces the three-generation private-codes design, one crossed check
+   (the same learner seeds under two worlds each) by dated amendment on the reserve.
+5. **A shift PASS is a CANDIDATE only.** It picks and tests on the same eight seeds. The two rates it names
+   are then fixed and must repeat on the reserve 48234-48241, by dated amendment, before TUNED-FIXED may rely
+   on it. No crossover still reads INCONCLUSIVE. Both families are read (two chances); the comparison count is
+   reported.
+6. **The reserve can carry both item 4 and item 5** in one dated amendment and one read, because they are
+   disjoint readings (fresh learners on the level families; the carried arm on one shift family at two fixed
+   rates). If the reviewers want them on separate seeds, a fresh block is claimed for one.
+7. **Tie rule for "best single rate":** highest solved share, then lowest mean cost, then the start value 0.06.
+8. **P1 reporting:** solved share per seed and per generation. P1's line (at least 7 of 8) is ALSO applied to
+   generations 12 to 16 alone, with P3's outcome (the stream is shortened by dated amendment).
+9. The stream pilot repeats the positive control on the engine path.
+10. Reserve conditions (both reviewers, 11:28Z): the crossed check and the shift repeat may share the reserve
+    48234-48241 in ONE dated amendment and ONE read, if both readings and their pass lines, and the rule for
+    each seed's second world in the crossed check, are written in that amendment before any reserve seed runs;
+    neither outcome may change how the other is run or judged; reserve seeds use their own worlds by the
+    written rule (position in the claimed block: worlds 8 to 15); the reserve is spent after that read. P4b
+    rests on one learner seed and is reported as "this seed saw no world effect", not more.
+
+**Dated pre-data limit, 2026-12-05 (structural fact from reviewers C and D, checked in code by the landing
+holder; written before any engine-path run on generated problems).** A generated problem's episode is ONE
+turn (a single probe). On the engine's posed path a one-turn read resets the pool fork and reads once after a
+single kernel tick, so no recurrent pool synapse delivers before the read: there the reservoir is a fixed
+random threshold layer over the encoder, and anything that changes only its recurrent wiring is invisible.
+No G10 rung, arm or writable value on v1 depends on pool recurrence: the one live setting is the readout
+learning rate, and the growth batch size (range None until its site is bound) acts on grown units, not on
+recurrent wiring. LIMIT, stated: nothing read on v1, on either path, is evidence about pool recurrence or
+about any wiring change; a later writable value that acts through recurrent wiring cannot be judged on
+one-turn problems and needs a multi-turn family first.
+
+## Sample size for the dev read (P1)
+
+Eight seeds is the claimed block's size and its cap; it was not sized for power, and no measured SD exists
+for generated problems before this read (stage 0 measured registered problems only). The effect looked for in
+the shift reading is a sign change, with a target of two standard errors in each phase; with eight seeds that
+detects only a large crossover, which is why its absence reads INCONCLUSIVE and not as a null. One look, so no
+spending function; futility is the outcome table above (a failed positive control or floor ends the level).
 
 ## 9. Dispositions
 
@@ -552,13 +780,17 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 | DONE 2026-12-05 on scratch lakes: the settings source and the archive rows (name, before, after, generation, source, schema, kind) in `infra/brain_native_selfbuild.py`; the fold is the only reader, no cache frame yet; the real lake is refused in code | this thread |
 | a cache for the settings fold (today it reads the whole archive per listing); REQUIRED before any long run | this thread |
 | the binding sites: where the brain READS each setting from the fold (census section 3), on the composed head | this thread |
-| the many-problem generator with TRAIN / KEEP / EXAM and disjoint families; the multi-pass family proven on the generator | with G2 (PR 19) |
+| the many-problem generator with TRAIN / KEEP / EXAM and disjoint families; the multi-pass family proven on the generator | this thread (G10's own; G2's text neither contains nor owes a generator, corrected 2026-12-05 by G2's author; contract first, section 8b) |
 | the amnesic-twin and yoked-sham runners (the sealed scorer is built) | this thread, on the engine landing stack (PRs 18, 23); they also need the per-generation harness below |
 | a per-generation harness on a carried lake | G9 re-cut |
 | the shift: its generation, the adapt gap, the pinned before/after difference of the best fixed value | pilot and reviewers |
 | ranges for the four kinds of writable value; margins m, d; spread w and count k; the claimed effect; B, G, seeds, cap, looks | pilot and reviewers |
 | DONE 2026-12-05: the design instrument `instruments/g10_design.py` (joint sizing by simulation; null control; red: single-contrast sizing under-powers). Its inputs (effect, margin, correlations) are still OWED by the pilot | this thread |
 | seed block claim on the board | at freeze |
+| DATED 2026-12-05, owed before the generator's dev read, each with its pass line written here first: positive control and floor check for TRAIN slots and sat slots separately; late generations still have cost to lose; the gap between KEEP cost and EXAM cost by generation; the exchangeability check (another world's code order, same schedule) with a planted non-exchangeable code; the shift's expected direction | this thread; expiry 2026-12-31 |
+| DATED 2026-12-05: a planted red on the engine binder (PR 44) that one sat sitting taught on a copy leaves the carried home byte-identical (learner state and everything it persists) | this thread, at the PR 44 re-merge; expiry 2026-12-31 |
+| DATED 2026-12-05, owed before any growth stream: a SECOND capacity problem the Brain's posed path accepts. The adapter (PR 23 at 6213f824) accepts exactly one growable problem, c1d; i.S0C1 stays refused, ii.twin never licenses growth, ii.xor is not expressible. A two-problem growth sequence on a Brain home is therefore not possible yet. Reviewer A's route: a generated capacity class through the resolver port. Not assumed to exist. Also unmeasured: whether c1d solves on the posed path with the stack on | this thread (the generated class, a later generator version) with G2's author (resolver port); expiry 2026-12-31 |
+| DATED 2026-12-05, owed before beta's first use for G10: beta is read through G3's arm runner; a check on the posed path, with the problems actually posed there, that the value transfers | G3's thread and this thread; expiry 2026-12-31 |
 
 ## 11. Battery owed (this branch; no battery has been run on it)
 
