@@ -2413,3 +2413,129 @@ built, or the whole section moves into one module in ONE P2 merge commit with it
 f0f50385) is placed in or imported by it at the ARC6 landing. `rate_drift` (a norm ratio) is distinct-from the correlations. The
 matching dated corrections in d1-readout-staleness.md and MAP.md are on claude/g5-drifthome-1029. The launcher is told (D-70 accepted
 the original row).
+
+## DATED PRE-DATA AMENDMENT 2026-12-05 (AMD-1): D.1's substrate is the brain's every-tick reservoir
+
+Appended 2026-12-05 by the G5 build session, as an append-only addition. Every byte above this heading is
+unchanged (zero-removed-lines: the previous file is an exact byte prefix of this one). This amendment
+supersedes prospectively the D.1 and note (e) sentences it names below.
+- **Who appends.** The plan's own practice is that the lead commits dated pre-data amendments (board
+  ruling 26, line 1532). Luan named this session for the append, in Luan's own words:
+  "the G5 build append the approved amendment to the frozen G5 plan file on its draft branch" (2026-12-05
+  05:10Z, answering the coordinator's question "May the G5 build append the approved amendment to the
+  frozen G5 plan file on its draft branch?").
+- **Owner ruling on the substance.** Luan's words: "I approve all 3 as recommended" (2026-12-05 04:56Z, in
+  reply to the reservoir research-and-debate round, whose item 1 was the factory copy for D1 under
+  conditions C1-C3).
+- **Reviews.** Cloud reviewers A and B both CONFIRMED the final text at draft commit 01782fd on branch
+  `claude/project-thread-2qdymg`. Their notes (C1's mechanical expiry, the owed live posed path) were folded
+  at 56c6995 and 6d4b0b5. The draft and its review record are in g5-d1-amendments-DRAFT-1205.md in this
+  directory.
+- **Code.** 8092784 (the pool through the brain factory, fixture seeds 261003-261018), 6d4b0b5 (record_citable).
+- **Not appended here.** AMD-2 (the two refusal readings, confirmed by both reviewers as reviewer-level) and
+  AMD-3 (the source binding) stay in the draft file. The binding is re-taken after the engine landing
+  (PR 18), and no registered D1 block runs until it is. Draft PR 25: UNCERTIFIED, NOT TO MERGE.
+
+### AMD-1.0 Why this is still pre-data
+
+- No D1 confirmatory (11410-11417) or reserve (11418-11425) seed has been run or read. This rests on the
+  2026-10-15 amendment's qualified A1 audit, and nothing on this branch runs a registered block. The
+  campaign's admission refuses every registered block while `SOURCE_BINDING` is None, and it ships as None.
+- D1 dev 11400-11407 stays EXPOSED (A1). It is on the campaign's spent ledger, together with 11456-11463,
+  11472-11479 and 11500-11507.
+- Every number produced on this branch is a fixture diagnostic. The seeds were 20261003-20261018 before
+  8092784 and 261003-261018 after it. The live homes were decoy directories, and no Brain was constructed
+  beyond the pool factory.
+- Ordering disclosure: like A2, these amendments come after the code they describe (POST-implementation).
+  They are pre-data only, and they cannot retroactively satisfy implementation-before-amendment ordering.
+
+
+**OWNER RULED 2026-12-05 04:56Z.** The reservoir research-and-debate round recommended (its item 1): yes, the
+D1 test may measure on a factory copy of the reservoir, under conditions C1-C3 below. Luan's own words in
+reply: "I approve all 3 as recommended". The recommendation text is the debate round's. The approval is
+Luan's. The coordinator relayed both. Both reviewers found AMD-1 pre-data and its twins fair. AMD-1 still
+needs its dated-amendment form (appended by the lead) and both reviewers' read of this final text before any
+registered D1 block runs.
+
+**Owner ruling.** On 2026-12-05 the coordinator's list asked, as item 5: "is the every-tick reservoir 'the'
+reservoir ... Recommended yes". Luan's own words in reply: "I approve all as recommended". The question
+text is the coordinator's. The approval is Luan's. The coordinator relayed the scope as follows: the problem
+paths read from the every-tick reservoir, and their separate pools retire.
+
+**What changes (mechanism, at 8092784).** `g5_readout_cells.pd_pool(seed, mode)`:
+- The carried pool IS `engine.brain.make_reservoir(seed)`. That is the brain's own factory. It uses
+  `make_pool("lsm", PD_POOL_CONFIG, 1_000_003 + seed, "carried", window=0)` and refuses a seed outside
+  [0, 999,999]. Those are RESERVOIR_SEED_BASE = 1_000_003 and RESERVOIR_SEED_MAX = 999_999, registered here
+  by value. A change to either is a change to every D1 pool and needs its own amendment.
+- The reset, neuter_carry and neuter_reset modes are twins built from that pool's own draws (pre, w, w_in).
+  Neuter zeroes w. Each twin has the same config, window 0 and s_settle, and differs only in form. One path
+  serves fixtures, registered reads and the Brain-owned posed reader (`readout/posed_problem.py` reaches it
+  through `g5_part_d_cells._Drive`).
+
+**Frozen sentences this supersedes (prospectively; their bytes stay):**
+1. D.1: "Every pool is built once per (cell, seed) from the same draws". Replacement: built once per
+   (cell, seed) by the brain's reservoir factory, from the draws of recording seed RESERVOIR_SEED_BASE +
+   seed.
+2. Note (e), "Pool and path registered": "`pd_pool(recording_seed, mode)` builds `recurrent_pool.make_pool(
+   "lsm", TUNED, recording_seed, form, window=0)`". The config (TUNED via PD_POOL_CONFIG), the window and the
+   forms are unchanged. Only the recording seed and the factory change.
+3. Note (e), "RES_NEUTER splits into two modes": unchanged in kind. The neuter twins now come from the
+   factory pool's draws, not from a second `make_pool` call.
+4. The cell runner's fixture seeds (`FIXTURE_SEEDS`, not frozen text) move from 20261003-20261010 to
+   261003-261010, with a fixture reserve of 261011-261018. Reason: the factory refuses 20261003. Grep on
+   2026-12-05 over src, tests, specs and tools for `\b2610(0[3-9]|1[0-8])\b` gave no hit, and the positive
+   control `\b4242\b` fired in 29 files. These are fixture seeds, never recording seeds.
+
+**What stays (D.1 and note (e) unchanged):** KernelLsmPool N = 256, T_in = 1, the binary fired mask, the
+52-code zero-padded to 64 through the pool's own encoder (`pool_features`), CARRY reset at the episode
+boundary, the four modes, the S1 exact-bound clause on neuter_reset only, PD_H = 256, every arm and every
+red. Registered seeds 11410-11425 are inside the factory's range and are unchanged.
+
+**What D1 then licenses, disclosed.** The claim is: "the readout on the brain's reservoir as the brain's
+factory builds it". It is not "the readout on the live brain's running instance". The pool differs from the
+live one in three ways:
+- (a) the input is the text code through the pool's encoder, not the brain's wake percept (PR 14 replaces
+  that percept with the trained encoder);
+- (b) CARRY resets at each episode boundary, while the live pool never resets;
+- (c) it is a scratch instance per (cell, seed), not the brain's persisted instance, and the live lake is
+  never read (D.1's isolation).
+
+The owner ruled (a)-(c) as above, option A, on 2026-12-05 (see the ruling at the head of this amendment).
+
+**Owed on the live posed path (reviewer A, note 2; not settled by AMD-1).** The Brain-owned posed reader
+(`readout/posed_problem.py`) still builds its own factory copy through `g5_part_d_cells._Drive`, a separate
+pool on a production path. Luan's ruling of 2026-12-05 sets what is owed there: read a per-episode copy of
+`brain.reservoir`, never the live pool, after measuring keep-state versus reset. This is row F32 with the
+steps 6-8 thread. It is named here so it is not lost when AMD-1 freezes. AMD-1's claim (C2) never covers
+that path.
+
+**Three conditions from the research-and-debate round, APPROVED by the owner (see the ruling above).** They
+bind every D1 read under AMD-1:
+- **C1 (expiry on growth into the pool).** A D1 result read under AMD-1 holds only until growth into the pool
+  (T117a) lands on main. After that, the result is re-read on the grown pool under its own dated amendment.
+  It is not carried forward as-is.
+  The trigger cannot be missed (reviewer B, low note): every persisted D1 record carries a fixed `expires`
+  field in its provenance ("when growth into the pool (T117a) lands on main ..."). The D1 result template
+  must carry the same field, and it is checked the way P8's NULL-RECORD expiry is checked, so a later claim
+  citing an expired result fails until the result is re-read.
+  Mechanical hook (reviewer A, note 1): `g5_part_d_campaign.record_citable(path)` re-hashes every bound
+  source and refuses citation of a persisted D1 record if any differs from what the record captured. Growth
+  into the pool changes `recurrent_pool.py` or the brain factory, so T117a's landing expires every earlier
+  record. Any other bound change does too, which errs toward refusing (tests/test_g5_part_d_campaign.py pins
+  it). Named owner: the integrator who lands T117a on main checks C1 at that merge and opens the re-read
+  amendment. The result template carrying `expires` is owed with the D1 result, and it does not block
+  appending AMD-1.
+- **C2 (the claim, named exactly).** The licensed claim is "readouts on pools from the brain's factory at
+  seeds 11410-11425". Any wording that drops "from the brain's factory" or names the live brain instance
+  exceeds the claim.
+- **C3 (the seed the caller passes in).** In the D1 campaign the caller's seed is bound twice. Admission
+  accepts only the registered cohort and reserve (11410-11417 / 11418-11425) once a binding exists. The
+  behavioural pin (draft AMD-3, in g5-d1-amendments-DRAFT-1205.md) fixes each of those seeds' factory draws, so a different seed, or a changed seed
+  offset, refuses. Outside the campaign, the Brain-owned posed reader passes its own seed to the same
+  `_Drive`, and that seed is UNBOUND by this amendment. This is disclosed, and it is not covered by C2's claim.
+
+**History.** The clean PD-P1 read (11500-11507, MET) stands on its committed code (eebc223d). It ran on the
+pre-AMD-1 pool and is never rerun. The spent ledger already refuses those seeds. Note (e)'s measured facts
+were re-pinned on the factory pool at fixture seed 261003 (tests/test_g5_part_d_cells.py,
+tests/test_g5_readout_cells.py): neuter_reset equals reset bit for bit at T_in = 1, the carried pool differs
+after a cue, and the boundary reset restores a fresh probe vector.
