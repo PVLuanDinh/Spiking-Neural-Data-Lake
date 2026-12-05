@@ -1181,9 +1181,18 @@ class Brain:
         # at a reset boundary the brain reaches on its own, and two seed-0 brains produce byte-identical
         # 300-tick state traces with it on. `NORD_TIME_CELLS_GROW=0` is the off-switch.
         self._time_cells_grow = os.environ.get("NORD_TIME_CELLS_GROW") != "0"
-        # RESTORE STAYS OPT-IN, separately, because it is the half that broke determinism: it makes
-        # construction depend on disk rather than on the seed. Enable with NORD_TIME_CELLS_RESTORE=1.
-        self._time_cells_restore = os.environ.get("NORD_TIME_CELLS_RESTORE") == "1"
+        # RESTORE IS ON WHENEVER THE BRAIN PERSISTS (B8, 2026-12-05; specs/022-unified-brain-arc/
+        # evidence/b8-restart-persist-1205.md). It was opt-in (`NORD_TIME_CELLS_RESTORE=1`, set only by
+        # learn_daemon.bat) because an unconditional restore read whatever the previous process left on
+        # disk and made construction non-deterministic in ~42% of trials while tests shared a home.
+        # Opt-in meant every other persisting brain (`python learn_daemon.py`, the chat servers) built
+        # the clock at 64 and its first earned growth overwrote the wider saved ladder (P4b). A
+        # non-persistent brain still never reads the lake, so the gates' brains stay a function of
+        # their seed. `NORD_TIME_CELLS_RESTORE=0` is the explicit off-switch. If the final battery
+        # shows this breaks determinism, this line reverts and the write guard below stays.
+        self._time_cells_restore = (
+            self._persist and os.environ.get("NORD_TIME_CELLS_RESTORE") != "0"
+        )
         self._time_cells_restore_note = "disabled"
         # THE WRITE GUARD (B8): this process may write the ladder only if it adopted the saved one or
         # found none. Refused (a lineage mismatch, e.g. a chat server on another seed; or a record

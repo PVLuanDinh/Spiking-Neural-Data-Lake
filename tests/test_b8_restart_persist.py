@@ -212,10 +212,13 @@ def test_a_refused_restart_leaves_the_saved_records_byte_identical(b8):
 
 @pytest.mark.slow
 @pytest.mark.pool
-def test_restore_on_boots_at_the_saved_width(b8):
-    got = b8["arms"]["restore_on"]
-    assert got["boot"]["notes"]["time_cells_width"] == b8["wrote"]["time_cells_width"]
-    assert set(got["verdict"]["not_read"]) <= EXEMPT, got["verdict"]
+def test_a_default_persisted_restart_boots_at_the_saved_width(b8):
+    """B8 default flip: no switch needed. Every record the lake held is read (exemption: the recall
+    trace), and the clock comes back at the width the daemon saved."""
+    for arm in ("default", "restore_on"):
+        got = b8["arms"][arm]
+        assert got["boot"]["notes"]["time_cells_width"] == b8["wrote"]["time_cells_width"], arm
+        assert set(got["verdict"]["not_read"]) <= EXEMPT, (arm, got["verdict"])
 
 
 def main(argv=None):
