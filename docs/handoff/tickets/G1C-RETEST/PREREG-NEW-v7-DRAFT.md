@@ -1,0 +1,369 @@
+# G1C-NEW PRE-REGISTRATION v7 (DRAFT for review, NOT frozen; v6 sha12 8ED970977918 folded per CHALLENGE #10565 (t1110-reviewer) and the open items of #10513 (t1110-reviewer-b), see the v7 fold index at the end; earlier folds kept): carried vs settled reservoir state on the CI-IN raw-frame stream
+
+Author: g1c-new-prereg (v1-v3), t1110-builder (v4, v5, v6, v7), 2026-11-10. Replaces PREREG-NEW-DRAFT.md (reviewed REWRITE, OPENCODE-REVIEW-1109 section 5.1; left unedited). Built from seed v2
+(PREREG-SEED.md, sha12 6e29a32b87bb), D-446, D-453. Code facts read at origin/main f93f94f9 (`recurrent_pool.py` KernelLsmPool: THR 1.0, DELAY 1,
+V_RESET 0, REFRAC 0, S_SETTLE 64, WINDOW 256, `percept_drive` = mean of fired masks over T_in ticks; units that fire reset to 0). Facts not read at that sha
+are marked UNVERIFIED. Docs-only with respect to the brain: nothing was run on it, no pytest, no repo edit. Off-brain reads that WERE run and are disclosed: the delay-line probe (section 4) and read-only counts on shd_train.h5 (section 8).
+
+## 0. Placement and the disclosed prior
+- Placement (D-453 addendum 23:41:58; ROW-ORDER v15 665f02aac111): **D14 -> CI-IN -> G1C-NEW -> CI1 v1.** The pool under test is D14's pool on the CI-IN brain, so
+  no recording exists before D14 and CI-IN land. G1C-NEW runs before CI1 v1's first run; it is a cheap read that tells CI1 what the carried reservoir does with
+  history.
+- **Disclosed prior (2026-10-03, g1c-carried-state.md :471):** primary D = accuracy(Carried) - accuracy(Settled) = **-0.0074**, sd 0.0191, **t = -2.14**, S = 31
+  (8 / 22 / 1 seeds up / down / tie): carried was WORSE than settled. The stream-history reading (e1)-(e1-0) was +0.0011, sd 0.0111, NOT met, so the null was
+  worded **stream-null**: the live stream had no usable one-step history. D14 nevertheless defaults the reservoir to CARRIED. This test is NEW (different stream),
+  not a re-test of that null; that null is not scale-re-testable (D-446 item 1).
+- Disclosure: the 10-03 sd (0.0191) is the planning SD below. It comes from a different stream and is UNVERIFIED for CI-IN.
+- Data rule: SHD **TEST split is spent**; only dev-split recordings are used. A recording used to measure POOL-IR impulses is not scored.
+
+## 1. Question and claim
+Primary endpoint: D = accuracy(Carried) - accuracy(Settled), same recording, same reference readout, one value per recording (definitions in 1b). A PASS licenses
+only "carried state improves prospective prediction of the next frame's category through this fixed decoder on the CI-IN frame stream, for this one pool
+realization (one seed for all recordings)" and nothing wider. Claimed effect Delta = **0.0100** accuracy (author-stated smallest effect of interest; the owner
+may veto; it is near the 10-03 mde 0.0088 at S = 31).
+
+## 1b. Stream, target, readout, arms at a recording boundary (v5; D-239: this text is the definition, not a pointer to g1c)
+The 10-03 g1c endpoint was defined on a live 256-event percept stream with categories; a CI-IN recording is 100 frames of ONE SHD utterance with one label.
+So the words "segment", "next category" and "history" are defined here for CI-IN, as author choices (listed in 8b; the owner may veto before freeze).
+- **Percept and category.** A percept is one CI-IN frame t (t = 0..99; 10 ms bins, C channels; the build reads C from CI-IN, UNVERIFIED here, 700 for raw SHD).
+  Its category c_t is the index (0..19) of the channel group with the largest spike count in frame t (20 consecutive groups of C/20 channels, the remainder
+  to the last group; the lowest index on a tie); an all-zero frame is category 20. The SHD utterance label is NOT a target and is never read. **Frame count (v6):** every CI-IN recording is exactly 100 frames: spike bins beyond index 99 are discarded (3 of the 46 listed recordings run past 100 bins, per reviewer #10514), missing bins are silent frames (category 20); the converter and its sha are pinned in the post-freeze A-section (section 4). The share of silent frames and of trailing silent frames is reported per recording.
+  Reason: a deterministic, label-free, per-frame summary with 21 classes; UNVERIFIED that it carries prospective structure, which Gate 1 measures.
+- **Target and scored predictions.** At frame t >= 1 the readout predicts c_t from information available after frame t-1. Scored predictions per recording = frames
+  1..99 (99); a None prediction (before the first fit, or an unseen category) is a miss. accuracy = hits / 99. A "segment" is the whole recording.
+- **Reference readout (restated from G1B 2.2, the pre-existing instrument; not re-fit to this stream):** online ridge. At t >= 1 it predicts argmax(x @ W) over the
+  categories seen at the last refit, sorted ascending (first maximum wins), from x = [phi_{t-1}, 1]; phi_{t-1} = the pool's percept_drive (mean fired mask over
+  T_in ticks) after frame t-1 in the arm's form; after predicting it adds the pair (XtX += outer(x, x), Xty[c_t] += x) in float64; after every 20th pair it
+  refits W = solve(XtX + P, [Xty[k] for k in the sorted seen categories]), P = 1.0 I with 0 at the bias; one BLAS thread. **The readout is FRESH for every
+  recording and every arm** (state never crosses a recording or an arm), so it is trained only on the recording it is scored on, earlier frames only
+  (prequential), and never on any other scored recording; there is no in-sample scoring and no leakage across the 26.
+- **Arms at a recording boundary.** Both arms start every recording from the ZERO pool state (membranes 0, nothing in flight, refractory 0). Carried never resets
+  inside the recording; Settled resets before every percept (section 6). Neither carries state across recordings.
+- **Gate 1's e1 and e2 (pool-free, same ridge, same scoring; v6 changes the contrast, see section 3):** e1 predicts c_t from x = [onehot_21(c_{t-1}), 1]; e2 predicts c_t from
+  x = [onehot_21(c_{t-1}), onehot_21(c_{t-2}), 1] (the c_{t-2} block is all zero at t = 1). History-beyond-lag-1 reading per recording = accuracy(e2) - accuracy(e1).
+- **Within-recording frame shuffle** (Gate 1's red, and D_shuf in section 6): the 100 frames of the recording are permuted (whole frames move), categories are
+  RECOMPUTED from the shuffled frames, and the same readout is scored on the shuffled stream against its own c_t. The SHD label is not involved, so the shuffle
+  changes the next-frame dependency and nothing else. K = 4 shuffles per recording; the mean over the K is used.
+- **Seeds (literal, fixed here; v6):** numpy.random.SeedSequence([TAG, idx, ...]) fed to numpy.random.default_rng (PCG64). Shuffle k of a CI-IN recording: SeedSequence([303, file_index, k]), where file_index is
+  the shd_train.h5 index listed in section 8 (re-run, if allowed: TAG 1303). Gate 1 positive control, synthetic recording i = 1..13: SeedSequence([101, i]) (re-run: 1101). Gate 2 plant and red,
+  synthetic recording i = 1..26: SeedSequence([202, i]) (re-run: 2202). A synthetic recording draws c_0 (and c_1 where a plant needs it) with rng.integers(0, 20) and each frame's spikes with
+  rng.choice(channels of the category's group, size = min(20, group size), replace = False). Distinct TAGs per use, so the streams of different controls are uncorrelated.
+
+## 2. Order of readings (all fixed before any primary data; v7 changes Gate 1's role)
+1. **Gate 1** (section 3) is POOL-FREE and is computed FIRST on scored recordings 1-13, before any pool is run on a scored recording. **Since v7 it is a WORDING reading, not a gate**: it
+decides how a primary null is worded (as g1c 2.5/2.6 had it: "it only words a primary null; it is not a precondition") and never stops POOL-IR, Gate 2 or the primary. Reason (P1,
+reviewer #10565): at n = 13 it is underpowered and a gate on it would end the run on an instrument that cannot decide. 2. **POOL-IR** (section 4) on the 20 POOL-IR recordings. 3. **Gate 2**
+(section 5), the only gate besides POOL-IR's controls. 4. The **primary** (section 7) runs on pool output computed AFTER Gate 1 is read, if POOL-IR's controls and Gate 2 are valid; its looks
+(section 8) are at n = 6, 13, 19, 26 of the pool data. Gate 1 spends no primary alpha (it reads the stream, not the pool; the two readings share recordings 1-13, disclosed). A gate that fails
+does not become VOID unless its own positive control or its red fails.
+
+## 3. GATE 1 (a WORDING reading since v7, not a gate): the CI-IN stream's history BEYOND LAG 1
+- **Why the contrast changed (v6).** The readout predicts c_t from phi_{t-1}, and the Settled arm builds phi_{t-1} from frame t-1 alone (64 settle ticks on that percept), so frame t-1 is
+  visible to BOTH arms. Only history at lag 2 and beyond can separate Carried from Settled. v5's e1 - e1-0 was a lag-1 contrast that Settled already has; per reviewer #10514's own run on
+  non-dev raw SHD (not reproduced here) it reads about +0.07 to +0.15 and would nearly always read MET, licensing nothing. Gate 1 is now **accuracy(e2) - accuracy(e1)** (1b).
+- Reading: per recording, accuracy(e2) - accuracy(e1). Paired one-sided t over the first 13 scored recordings (Gate 1's n = 13), alpha = .05, one evaluation, no look structure.
+- **Threshold stated here:** MET iff t > t_crit(12) = 1.7823. If the build's T_BAR helper disagrees, the larger value is used and both are reported. If SD of the 13 differences is 0, t = 0
+  when the mean is 0 and +/- infinity by sign otherwise. Planning SD: **UNVERIFIED for this contrast**; 0.0111 (g1c :470) was measured on e1 - e1-0 on a different stream and is only a
+  placeholder. The decision uses the OBSERVED SD: mde_obs = (1.7823 + t_.80(12) 0.8726) x SD_obs / sqrt(13) (at 0.0111, 0.0082). Gate 1's smallest effect of interest is **delta_G1 =
+  0.0100** (author-set, equal in size to Delta by choice; no mapping from a history effect to a primary effect is claimed; owner window closes at freeze, 8b).
+- **Disclosed outcome probabilities (P1; reviewer #10565's opus run on NON-dev raw SHD speakers 0 and 1, 60 recordings each, 2000 draws of 13; not reproduced here; raw 10 ms SHD, 700
+  channels, not CI-IN).** e2 - e1 mean +0.0034 (SD .021) and +0.0056 (SD .049); mde_obs at n = 13 is .015 and .036, both above delta_G1 = 0.0100. Reading outcomes: INCONCLUSIVE .82 / .90, MET .09 /
+  .10, stream-null .09 / .002. So the likeliest record is "INCONCLUSIVE stream", not a stream-null; that is why Gate 1 no longer gates. v6's "mde .0082 <= delta_G1" rested on the placeholder SD
+  0.0111 and is withdrawn as a power claim.
+- **Positive control (R-b6 shape):** 13 synthetic recordings (seeds in 1b) in which c_0 and c_1 are uniform and c_t = (c_{t-2} + 1) mod 20 for t >= 2 (each frame carries 20 spikes on random
+  channels of group c_t, all channels if the group is smaller): e2 sees c_{t-2}, e1 sees only c_{t-1}. Expected accuracies are NOT asserted (v6's "about 1.0 / chance" was wrong: reviewer #10565's
+  opus measured, on a Gate 2-shaped plant, lag-1-only accuracy .247 at L = 2 and .138 at L = 3, and correct-lag accuracy .69 / .66 / .65 / .59 at L = 2 / 3 / 5 / 9). The control must read MET on
+  the registered t. If not, Gate 1 is NOT READ (blind).
+- **Reachable red:** the same 13 CI-IN recordings with frames shuffled within each recording (1b) must read NOT MET. If the shuffled stream reads MET, Gate 1 is NOT READ (the reading detects
+  something that is not history). By chance this red reads MET with probability at most about .05 under a true null, so a NOT READ can be spurious: ONE re-run on fresh shuffle seeds (TAG 1303),
+  registered here, is allowed; a second MET is NOT READ.
+- **Reported beside:** the share of silent frames (category 20) and of trailing silent frames per recording (a long silent tail predicts 20 from 20 and can inflate e1 and e2 alike), and the reading
+  with category-20 targets excluded from scoring; never decisive.
+- **Scope of the words.** Gate 1 reads the CATEGORY sequence (the 21-class frame summary of 1b), so "stream-null" below names that sequence, not the full frame content. Wording classes: **MET**
+  (history past lag 1 present in the category sequence); **stream-null** (NOT MET with mde_obs <= delta_G1); **INCONCLUSIVE stream** (NOT MET with mde_obs > delta_G1); **NOT READ** (its own control or
+  red failed). POOL-IR, Gate 2 and the primary run in every one of them.
+
+## 4. POOL-IR: the pre-registered impulse-response measurement (the ONLY source of any lag)
+No lag in this document comes from arithmetic. Not lag 1, not lag 5, not 0.9^8 = 0.43 (that figure is only the subthreshold leak per frame, a lower bound; the
+pool is R_B3, k 32, where recurrent reverberation may carry longer).
+- **Object:** D14's KernelLsmPool on the CI-IN brain (T_in = 8 kernel ticks per frame, lambda 0.9 per kernel tick as in D14 PREREG; UNVERIFIED here, the build
+  reads the values from the live config and states them). Units, k and seeds are read from the same config.
+- **Unit of measurement: kernel ticks**, reported also in frames (1 frame = T_in ticks). Lags are measured out to **64 frames** (512 ticks at T_in = 8; the span
+  is 64, not 32, so Gate 2's red in section 5 has headroom beyond L_IR).
+- **Start state (fixed here):** both pools start from the ZERO state (every membrane 0, no charge in flight, refractory 0), then BOTH receive the same
+  warm-up of W = **17** frames (136 ticks) of the real CI-IN drive taken from the frames of the impulse frame's own recording immediately before it; the state at
+  the end of the warm-up is identical in the two pools. The primary POOL-IR reading is this WARMED start (the impulse frame is at index >= 17 of its recording, so the real carried pool there is itself warm). A zero-state-start
+  impulse is also run and reported beside it; it enters only through L_IR_eff's maximum below. W is DERIVED, not picked (v5 corrects v4's W = 16, which failed its own rule): the rule is
+  W x T_in >= 14 / |ln lambda| ticks, so 14 / 0.10536 = 132.9 ticks at lambda 0.9, hence W = 17 (136 ticks; 16 x 8 = 128 < 132.9). Over 136 ticks the leak alone
+  retains 0.9^136 = 6.0e-7 of a start-state difference, below one fixed-point step 2^-16 = 1.5e-5 for frac_bits <= 16 at unit scale (16 ln 2 / |ln 0.9| = 105 ticks
+  would suffice for that; the 14 is the larger rule). Recurrent reverberation could outlast the leak; it is not assumed absent, which is why the zero-state
+  start is reported beside and the warmed and zero-state values must agree to within 1 frame (compared pairwise: zero-drive with zero-drive, driven with driven), else the pool is recorded as START-STATE DEPENDENT (not VOID; the gap measures dependence on the start state, not the warm-up length needed) and L_IR_eff takes the
+  larger of the four readings (warmed and zero-state starts, each zero-drive and driven). UNVERIFIED: the live lambda and T_in (the build reads them from the D14 config; the same line recomputes W).
+- **Impulse frame rule:** the impulse frame of a recording is the FIRST frame with index >= 17 whose drive is not all-zero (a silent frame cannot be an impulse).
+  The 17 frames immediately before it are the warm-up, so every impulse has a full W = 17 frames of its own recording before it. A recording with no non-zero
+  frame at index >= 17, within frames 0..99 (1b), is EXCLUDED and replaced by the next unused index from the 47th onward in the order of section 8 (counted and
+  reported; replacements never come from the scored 26).
+- **Protocol:** two pools from that identical warmed state, one frame-pulse apart: the IMPULSED pool receives one real CI-IN frame drive for T_in ticks at
+  frame 0, the BASE pool receives zero drive; both then receive zero drive for 64 frames. Same realization, same seed, no reset between. R = 20 impulses,
+  **one per recording, 20 distinct unscored dev recordings** (R UNVERIFIED as sufficient; the build states the measured spread).
+- **Quantity:** d(L) = fraction of pool units whose frame output (mean fired mask over that frame's T_in ticks, the value the readout sees) differs between the
+  IMPULSED and BASE pool at frame lag L (L = 1 is the frame right after the impulse frame). Also logged per tick: units whose membrane or fired bit differs.
+- **"Trace present" threshold, fixed here before data:** trace present at lag L iff d(L) >= **0.02** (at least 6 of 256 units) in at least 80% of the R impulses.
+  Rationale: below ~6 units the difference is inside what one boundary spike can produce; UNVERIFIED as a calibrated floor, which is why the controls below must
+  fire first.
+- **L_IR** = the largest L <= 64 such that trace is present at every lag 1..L (consecutive). L_IR = 0 if trace is absent already at lag 1.
+- **Driven impulse response (v5; the zero-drive reading cannot see sub-threshold charge that matters only when the next frame's drive arrives):** the identical
+  protocol, except that after the impulse frame BOTH pools receive the SAME real drive, the frames that follow the impulse frame in the impulse recording (zero
+  drive once the recording's frames end), out to 64 frames; d_driven(L) and L_IR_driven by the same 0.02 / 80% rule. **L_IR_eff = max(L_IR, L_IR_driven)** feeds
+  section 5. The delay-line controls run in the driven form too, with the same expected sets (single {5}, tapped L_IR 5). The probe ran that: with identical ongoing
+  25%-density drive on bank A in both pools, **single delay 40 reads [5]; tapped reads [1, 2, 3, 4, 5]**. Sparse-impulse controls near the cut (exact unit counts):
+  a 10-unit impulse (10 / 256 = 0.039) read present at lag 5 and a 4-unit impulse (0.0156) read absent, bracketing the 0.02 cut (arithmetic of the cut at 5.12 units; the 5-6 unit boundary itself is untested). **Sub-threshold control (v6; the driven reading must see what the zero-drive reading cannot):** bank A to B at weight 0.15 x threshold (8 delivery ticks sum to about 0.86 x threshold after decay), so an impulse alone cannot fire B: **registered pass criterion: the zero-drive reading == [] and the driven reading is non-empty with minimum lag >= 6**; read: zero-drive [], driven [6, 7, 8], the lags 7-8 being a cascade quoted as read, not asserted. Probe: PROBE OK on the f93f94f9 kernel (probe sha12 pinned in the v6 post). Disclosed: the probe's 20 impulses are random draws on a deterministic kernel, so its 80% rule is exercised, not statistically informative.
+- **Positive control (delay lines; own reads, because a lone delay at lag 5 has trace at lag 5 only and so reads L_IR = 0 under the consecutive definition):**
+  two feed-forward harness banks, bank A (receives the impulse drive) to bank B (the read bank, no outgoing edges, no recurrence: a recurrent or self-edge
+  delay line would re-fire and show trace at lags 5, 10, 15 ...). (i) **Single delay:** A to B identity edges, one delay of 40 ticks = frame lag **5**. Read:
+  the set of lags with trace present (same 0.02 / 80% rule, over bank B's units) must be exactly {5}; lags 1-4 and 6-64 absent. (ii) **Tapped delay:** A to B
+  identity edges at delays 8, 16, 24, 32, 40 ticks (frame lags 1-5). Read: the standard L_IR must be **5** and trace absent at every lag 6-64. If (i) or (ii)
+  misses, POOL-IR is blind and nothing downstream is read (VOID by instrument). Both are checked before any CI-IN impulse.
+- **Code path for a delay longer than KernelLsmPool.DELAY = 1 (read at origin/main f93f94f9, `kernel_tick.py` and `recurrent_pool.py`):** DELAY is a class
+  constant (`recurrent_pool.py` :580) and `KernelLsmPool._edges` returns `np.full(units * fan_in, self.DELAY)` (:613), so the real pool cannot carry a delay
+  of 40. The delay representation is the `delay` array of `Synapses(pre, post, weight, delay, n_units, p_parts, frac_bits, max_delay)` (`kernel_tick.py` :153):
+  bundles keyed (pre, partition, delay), per-partition rings of `max_delay + 1` slots, delays must be >= 1 and <= `max_delay` (`compile_bundles` :91 refuses
+  otherwise), delivery at tick + delay (`_route` :237). So the controls run through a **harness-built `Synapses` with delay = 8..40 handed to `KernelTick`
+  (:179) directly**, not through KernelLsmPool; subclassing KernelLsmPool to override DELAY is NOT used, because other pool code states "every delay is 1"
+  (:846, :1170). **HARNESS PROBE (v4, extended in v5):** `D:\AI-project\lanes\tickets\G1C-RETEST\pool_ir_delay_probe.py` (sha12 pinned in the v5 post), run 2026-11-10 against
+  kernel_state.py and kernel_tick.py exported from origin/main f93f94f9 (`.venv-lake` python, -I). Bank A (units 0..255, driven through `tick(ext_q)`) to bank B (units
+  256..511, read bank) by identity edges with the delays above, T_in = 8, decay 0.9, threshold 1.0, R = 20 impulses per case, 80% rule. Result: **(i) single delay 40
+  reads lags exactly [5]; (ii) tapped delays 8-40 read lags [1, 2, 3, 4, 5], L_IR 5, absent at 6-64**; the red that fires: a recurrent self-edge on bank B reads
+  lags 5..64 (more lags than {5}, asserted as a strict superset; v4 asserted only != [5]). The no-impulse twin reading 0 everywhere is a determinism check (zero by
+  construction), not a red. **Still UNVERIFIED / owed to the build:** the probe uses synthetic random frames, not CI-IN drive; the production harness (a
+  registered module with a red-first test, not a ticket-folder script) is built after this registration; **its sha; the kernel_state.py and kernel_tick.py shas; the probe sha; the live lambda, T_in, units N, k, pool seed and C; the CI-IN converter sha and its 100-frame rule; and the recomputed W are pinned in an A-section appended to this PREREG after the harness is built and acked and BEFORE any CI-IN impulse or scored datum; a
+  harness change after data is VOID** (D-239 allows code after text, not after data). Procedure: the builder appends the A-section, BOTH reviewers ack it on its own sha, and it is the only addition to this frozen text; the frozen text keeps its sha12 and the A-section names it. The impulse measurement on the real pool and the negative control below use
+  KernelLsmPool unchanged.
+- **Controls that can fire, and the attribution reading (v6).** (i) The no-impulse twin (an impulse of nothing) must read d(L) = 0 at every lag in every reading: a determinism check, zero by
+  construction, VOID if not. (ii) **Leak-only attribution, never VOID and never decisive:** the same pool with recurrent weights zeroed is run in both forms and its L_IR and L_IR_driven are
+  reported beside the full pool's; recurrent carry is attributed as the difference, not asserted. v5's bound "leak-only must read no greater than 1, else VOID" is withdrawn: zero-drive
+  leak-only has no spikes after the impulse and reads 0 by construction, and driven leak-only can legitimately keep 0.9^16 = 0.185 of a threshold at lag 2, enough to flip units near threshold,
+  so the bound had no derivation and a named cause that nothing tested.
+- **Rule when no carry is measured (L_IR_eff = 0):** this is an EMPIRICAL null of POOL-IR at the 0.02 cut, NOT "structural": P8 amendment item 4 reserves
+  structural for zero call sites, constant input or no synapses, and the pool has synapses. It is recorded with the d(L) and d_driven(L) curves and the passing
+  controls, never VOID. Gate 2 is NOT-RUN (no lag to plant). **The primary STILL RUNS** (it is the test; skipping it on an instrument that may not see the
+  mechanism would be the fault P8 names): a primary PASS is reported with the disclosure "no frame-scale carry was measured"; a primary null or futility is
+  **INCONCLUSIVE-by-instrument** (Gate 2 unchecked), not a pool-null. Reported to D14 A8.2 (owner-wait exception, D-453 item 3) as a finding to weigh, not a verdict.
+
+## 5. GATE 2: a reachable known positive inside the measured span
+- **Lag convention (v6; fixes an off-by-one both reviewers found).** POOL-IR lag L means L frames after the impulse frame. The readout predicts c_t from phi_{t-1}, and Settled already builds
+  phi_{t-1} from frame t-1 alone, so a plant at lag L_plant needs the pool to carry frame t - L_plant forward for L_plant - 1 frames: the CARRY lag is L_plant - 1. A lag-1 plant is fully visible
+  to Settled (D about 0) and would VOID a working harness. Hence **L_plant = 1 + ceil(L_IR_eff / 2)** (carry lag ceil(L_IR_eff / 2) <= L_IR_eff; L_plant >= 2), from section 4 only. UNVERIFIED
+  that half is detectable, which the run itself answers. If L_IR_eff = 0, Gate 2 is NOT-RUN per section 4. Disclosed (#10565, opus run, not reproduced): at L_plant 2-3 Settled's accuracy is already well above chance, which shrinks D and Gate 2's power; Gate 2's t is registered, not tuned.
+- **Plant (all choices fixed here, none after data):** 26 synthetic CI-IN-shaped recordings (SeedSequence([202, i]), i = 1..26; 100 frames; C channels as CI-IN). The
+  first L_plant categories are uniform over 0..19; thereafter c_t = (c_{t - L_plant} + 1) mod 20 with probability 1; each frame carries 20 spikes on random channels
+  of group c_t (all channels if the group is smaller). Instrument: the section 1b readout, Carried and Settled arms on the real pool, D per recording. **MET iff the
+  one-sided paired t of D over the 26 recordings exceeds t_crit(25) = 1.7081 (alpha .05, fixed sample, one evaluation, no looks).** "Same t bar as the primary" in v4 is
+  replaced by this. If not MET, the harness is blind (VOID).
+- **Reachable red (a constructed input that must fail):** the same plant, same n and rule, at a lag **well beyond** L_IR_eff: the red's CARRY lag is **L_red = L_IR_eff + max(8, L_IR_eff)
+  frames** (plant lag L_red + 1), accepted only if POOL-IR measured the trace GONE at carry lag L_red and at every lag from L_red to 64 (in all four readings: warmed and zero-state starts, zero-drive and driven), stated as d(L) <= **0.004**
+  (at most 1 of 256 units) in at least 80% of the R impulses. Trace present at 0.02 does not mean the trace is gone, so the margin is a measurement, not a gap in
+  frames. If no such L_red <= 64 exists, the red is the plant with the dependency REMOVED (categories iid uniform), and a long-lag plant is reported, not decisive.
+  The red must read NOT MET. If it reads MET at an L_red that met the trace-gone criterion, or on the dependency-removed plant, the harness leaks history some
+  other way (state not reset, window not pinned, readout memory) and every reading is VOID. If it reads MET at a lag where trace was not gone, that is a finding
+  about the pool, not a void. Chance: under a true null this red reads MET with probability about .05, so a VOID can be spurious: ONE re-run on fresh plant seeds
+  (TAG 2202), registered here, is allowed; a second MET is VOID. Together the two reds (this and Gate 1's) VOID a valid run about 10% of the time before the re-runs and about 0.5% after (2 x .05^2).
+- The red for the Settled arm is in section 6.
+
+## 6. The arms, and the pinned Settled window
+- **Carried:** never resets. **Settled:** resets before every percept, runs S_SETTLE = 64 uncounted ticks on the CURRENT percept's drive, then T_in = 8 counted
+  ticks (`percept_drive`, form "settled"), so it holds nothing from earlier percepts.
+- **Window pinned: window = 0 for both arms.** The code default is WINDOW = 256 and a CI-IN recording has 100 bins, so at the default the Settled arm would run
+  as Carried for every percept and never reset, making the arms identical.
+- **Red that Settled resets (constructed, must fail):** (i) with window = 256 on a 100-bin recording, Settled features must equal Carried features exactly;
+  that planted configuration must be detected and REFUSE (the arms-identical check fires). (ii) with window = 0, Settled row i must equal an independent
+  derivation (fresh KernelState, 64 settle ticks, T_in counted ticks on percept i only) and must differ from Carried in at least one row of a recording that has
+  history. Failing either is VOID.
+- **KP1 on the Settled arm (g5 B2):** Settled rebuilds the KernelTick each percept, so D14's KP1 rule TI == KT - 1 cannot hold over a window. Fixed here: Settled's
+  reach is counted **per percept**, KT_i == 64 + 8 = 72 with TI restarting at each rebuild, summed over rebuilds. The Carried arm keeps KP1 as frozen.
+- **Control that is not the method:** the Settled arm; the within-recording frame shuffle D_shuf (1b: Carried - Settled on shuffled frames, expected near 0 and
+  below the primary); and the frame-shuffled stream of Gate 1's red. **Named test (v5):** the paired one-sided t of (D - D_shuf) over the recordings used, at alpha
+  .05 against t_crit(n - 1) at the stopping n; it is a reported-beside reading and DOES NOT overturn a PASS or a pool-null. It only words the PASS: if met, the
+  PASS reads "not within-frame order" (Schreiber and Schmitz 2000: never "not history"); if not met, the PASS is reported as "advantage not separable from
+  within-frame order", still a PASS of the section 1 claim. (v4's sentence that a D not exceeding D_shuf "is not a carried-state effect" is withdrawn.) Section 10 carries the row.
+- **Attribution (neuter per part, reported, never decisive):** Carried-NoRec (recurrent weights zeroed, leak only) vs Carried vs Settled separates recurrent
+  carry from membrane leak; the 64 uncounted settle ticks are held fixed (they are the Settled arm's definition).
+
+## 7. Primary, decision, reported beside
+D per recording through the reference readout; one-sided paired t over recordings against the boundary of section 8; mean, one-sided lower bound and per-seed
+up / down / tie reported against Delta. **Harm reading:** at the stopping look t < -t_crit(n - 1) (t_crit(25) = 1.7081 at n = 26; unadjusted, descriptive, never a stop) is a measured harm of
+carried state (the 10-03 sign), reported to D14 A8.2; the sequential boundaries below are benefit-only and not simulated for harm stops (UNVERIFIED). **The harm reading never changes the disposition** (the pool is an owner-drawn part, never deleted): when it fires together with a pool-null or an INCONCLUSIVE, the disposition stands and the harm reading is reported beside it to D14 A8.2. They do co-occur: simulated at the 10-03 effect -0.0074 and SD 0.0191, pool-null .53 and harm reading .61.
+
+## 8. Sample size (P1): sequential
+- **Planning SD:** 0.0191 accuracy units, the paired SD of D on the 31 recordings of g1c (:471). **Accuracy units, not seconds** (the withdrawn draft's 1.728 s
+  was a timing figure). UNVERIFIED on CI-IN; one pre-registered re-check at look 1 reports the observed SD but never changes the cap.
+- **Deviation from seed v2 (PREREG-SEED.md :59, disclosed under P1):** the seed asks for a pilot SD measured on the NEW stream. This draft instead uses the
+  10-03 SD (a different stream) with the look-1 re-check above. Reason: the draft is written before D14 and CI-IN land, so no CI-IN recording exists to pilot on;
+  the reason weakens once CI-IN lands (POOL-IR runs on it before the primary). Consequence: if the true CI-IN SD is larger than 0.0191, mde at the cap exceeds
+  Delta and the run ends INCONCLUSIVE by the rule below, a cost and not a hidden degree of freedom. The owner may instead order the seed's pilot, which costs
+  at least 8 further unscored dev recordings (supply below rises to 54) and re-simulation of this section before freeze.
+- **Fixed-sample target** at Delta = 0.0100, one-sided .05, power .8: **n = 24** (Monte Carlo on the t statistic, 200,000 paths; exact t-power would be
+  confirmed by the build).
+- **Looks (seed blocks = recordings):** 6, 13, 19, 26. **Alpha spending:** O'Brien-Fleming-type Lan-DeMets, one-sided total .05, spend(f) = 2[1 - Phi(1.96 /
+  sqrt f)] with the one-sided z of **1.96** (2[1 - Phi(1.96)] = .05 at f = 1; the earlier text said 1.645, which spends .0999 total). Boundaries on the t statistic, **REGISTERED AS FINAL** (Monte Carlo calibrated, 200,000 paths; t1110-reviewer-b's read #10482 reproduced them; the build re-runs the
+  simulation only as an assertion, false-positive rate .05 +/- .005 and power >= .80, and never changes these values; an independent 200,000-path calibration by t1110-reviewer's opus read gave 11.4 / 2.97 / 2.23 / 1.81, and both sets satisfy the assertions): look 1 (n 6) 9.12 (no practical stop); look 2 (n 13) 3.00; look 3 (n 19) 2.18; look 4 (n 26) 1.82.
+- **Hard cap = 26**, the final look. The ratio 26 / 24 = 1.0833 is just that division, a derived number, not a sourced group-sequential inflation factor.
+  Simulated (planned SD, 100,000 paths): power at the cap **0.813**, false-positive rate under the null
+  **0.050**. Both must be re-run by the build before data; failing .8 / .05 voids the registration.
+- **Futility (non-binding):** a futility stop is taken only at a look whose mde at the planning SD is at or below Delta. Mde by look (n 6, 13, 19, 26) =
+  0.0194, 0.0132, 0.0109, **0.0093**: only look 4 qualifies (look 3's 0.0109 > 0.0100), so no early futility stop exists; look 4 stops at t < 0. These futility mdes are the fixed-sample z approximation 2.487 x SD / sqrt(n), used ONLY for futility
+  eligibility; the null decision uses mde_cap of the next bullet.
+- **Outcome probabilities, dispositions included (v6; P1; builder Monte Carlo, 200,000 paths per cell, the registered boundaries, mde_cap computed from each path's OBSERVED SD; the null row at SD 0.0191 was
+  independently reproduced by t1110-reviewer's opus read, #10514).**
+  | planning/true SD of D | true effect | PASS | pool-null | INCONCLUSIVE | harm reading (no cross) |
+  |---|---|---|---|---|---|
+  | 0.0191 | 0 | .049 | .496 | .455 | .050 |
+  | 0.0191 | +0.0100 (Delta) | .813 | .073 | .114 | .000 |
+  | 0.0191 | -0.0074 (10-03) | .000 | .532 | .468 | .608 |
+  | 0.0225 | 0 | .049 | .142 | .809 | .051 |
+  | 0.0225 | +0.0100 | .693 | .029 | .278 | .000 |
+  | 0.0300 | 0 | .049 | .003 | .947 | .050 |
+  | 0.0300 | +0.0100 | .483 | .001 | .516 | .001 |
+  A pool-null is wrongly declared at a true effect Delta with probability .073 at SD 0.0191 (the price of the mde_cap rule), disclosed.
+- **Binomial floor (v6 disclosure; P1).** A recording has 99 scored predictions, so if exactly one arm hits on a fraction q of frames the SD of per-recording D is at least sqrt(q / 99): 0.0225 at q = .05,
+  0.0318 at q = .10, above the planning 0.0191 (from a different stream of unknown unit size). The table shows the consequence: at SD 0.0225 and no effect INCONCLUSIVE is .81, at 0.0300 it is .95, and
+  the 46 recordings are spent either way. The remedy is the pilot of the seed-v2 deviation bullet above, an OWNER OPTION; the default is no pilot, and its window closes at freeze (8b).
+- **A futility stop or an uncrossed cap is NOT a null by itself.** It reports its mde (observed SD and planning SD); P8 item 4 decides: a null only if
+  **mde_cap <= Delta, else INCONCLUSIVE**, where mde_cap = (b_4 + t_.80(25)) x SD_obs / sqrt(26) = (1.82 + 0.8562) x SD_obs / 5.099, b_4 the final boundary, SD_obs the
+  paired SD of D over the recordings used (the OBSERVED SD decides; the planning-SD value is reported beside). At the planning SD 0.0191 mde_cap = **0.01002**, above Delta
+  0.0100 by 0.00002, so a pool-null at the cap needs SD_obs <= 0.019053; otherwise INCONCLUSIVE. This is deliberately conservative and is disclosed rather than tuned. At
+  a stop before 26 the same formula uses that look's own boundary and n. It stops only at a look, on a written boundary; seeds added after an unregistered look void the reading.
+  rule "one pre-registered run, its null is FINAL" from the withdrawn draft is dropped.
+- **Recording supply, NAMED (v4):** the dev pool is the SHD train file `data/SHD/shd_train.h5` speakers **10 and 11** = **1,787 recordings** (789 + 998), the dev split as CI1 PREREG fixes it (dev_ids_sha **a1faaff3475c**, recomputed 2026-11-10 read-only: sha256 of the ascending int64 file indices of speakers 10 and 11, first 12 hex = a1faaff3475c, matching CI1). Order: sort those 1,787 indices by (zlib.crc32(b'g1c-new-v4:<index>'), index) ascending. **POOL-IR = the first 20; scored recordings = the next 26 in that order (scored block k = the k-th); Gate 1's n = 13 are the first 13 of these 26 (scored blocks 1-13); replacements for any excluded recording = the 47th onward, used in order of occurrence.** A scored recording that fails CI-IN conversion, or has no non-zero frame at index >= 17 within frames 0..99, is EXCLUDED before any D is computed and replaced by the next unused index from the 47th onward (counted and reported). **A replacement occupies the SLOT of the recording it replaces** (POOL-IR slot j or scored block k), so Gate 1's n = 13 and each look's block stay the first 13 / 6 / 13 / 19 / 26 slots. Resulting lists (file indices): POOL-IR [7942, 4256, 3608, 7317, 5861, 2389, 306, 6292, 3708, 6275, 1072, 6075, 32, 1676, 2737, 6471, 6496, 2189, 106, 4156] (list sha12 **60b7a0f4fc1a**, sha256 of the int64 little-endian bytes, first 12 hex); scored [6092, 3508, 3251, 402, 3408, 6192, 7117, 7513, 3655, 1776, 5269, 5034, 1795, 7517, 3008, 6592, 6728, 2633, 2885, 5534, 36, 6071, 5938, 3355, 1823, 7417] (list sha12 **a43eb1bc2c41**). Disjoint (checked); 46 >= 46 so the supply line is met on the file as counted. Speaker mix: POOL-IR 6 of speaker 10 and 14 of speaker 11; scored 14 and 12. The crc32 order is a fixed hash, not a stratified draw, so class balance is whatever it is (POOL-IR 20 labels span 11 distinct classes; scored 26 span 13), disclosed rather than tuned. Every listed recording has non-zero spikes in 10 ms bin 17 (POOL-IR 12 to 393, scored 4 to 460 spikes; read 2026-11-10 from shd_train.h5 spike times with floor(t / 0.01)), so under the impulse rule (index >= 17) the first candidate frame is used; the CI-IN binning itself is UNVERIFIED (CI-IN does not exist yet), so this check is repeated by the build on real CI-IN frames.
+- **Consequences for the other dev users, disclosed:** (a) these 46 are spent for G1C-NEW; CI1 v1 (PREREG-DRAFT, dev reported-only) must exclude the 46 file indices or disclose the overlap; the orchestrator rules (D-467, #10468) that this is carried as an owed A-section on CI1 (A-SECTIONS-OWED) and is NOT a precondition of this freeze; if CI1 v1 freezes without it the overlap stays disclosed here. Per reviewer #10486 shd_test.h5 also holds speakers 10 and 11 (not re-read here); this PREREG reads shd_train.h5 only, so dev/test separation rests on the file boundary. (b) the default ear `models/eprop_shd.pt` saw speakers 10 and 11 (D-358, CI1 PREREG): G1C-NEW uses the CI-IN raw-frame stream and the reference readout, no pretrained ear, so no future-label contamination enters; if the build finds any ear weights in the path the registration is void. (c) which of the 1,787 recordings maps to a CI-IN recording is UNVERIFIED until CI-IN lands (one SHD sample = one CI-IN recording is assumed). (d) UNVERIFIED leakage chain: if D14's pool or the CI-IN brain was grown or tuned on any of the 46 listed recordings, the registration is void; the build checks and states it before any datum.
+
+## 8b. The author-chosen numbers, each with its reason (v5)
+Every number and definition below is the author's, not derived from data; each has its reason and what would overturn it; none is tuned on data. (v4 said "five numbers"
+and listed six rows; this is the full list.)
+| Number or choice | Value | Reason | Overturn / owner |
+|---|---|---|---|
+| Delta | 0.0100 | One accuracy point, chosen as the smallest effect of interest (a size, not a detection threshold); it sits just above the 10-03 mde 0.0088 (S = 31), a coincidence of scale, not a derivation; the 10-03 observed effect was -0.0074, so the claim is a reversal of sign. Not derivable: no cost model maps accuracy to value here. | Owner veto; a power change re-simulates section 8. |
+| delta_G1 | 0.0100 | Equal in size to Delta by choice so the gates read at one resolution; no mapping claimed. Gate 1 mde 0.0082 <= 0.0100. | Owner veto. |
+| Trace threshold | d(L) >= 0.02 in >= 80% of R | 0.02 x 256 = 5.12, i.e. >= 6 units: below ~6 units one boundary spike can change a frame mean. The 80% is the repo's usual majority-of-runs bar; neither is derived. Bracketed by the probe's sparse controls (10 units present, 4 absent). | The cut is never moved after data; if d(L) hugs it, the curve is recorded. |
+| Trace-gone cut | d(L_red) <= 0.004 | The smallest non-zero difference the quantity can take (1 of 256 units). | same |
+| R | 20 | An author choice with no derivation (a round count of impulses; the 46-recording supply was sized from it, not it from the supply); 80% of 20 is 16 impulses. The build states the measured spread; any lag decided by a 1-impulse change is reported. | Owner may order R = 40 (supply 66). |
+| W | 17 | DERIVED in section 4 from the rule W x T_in >= 14 / \|ln lambda\| (132.9 ticks, 17 x 8 = 136); the factor 14 is itself an author choice: e^-14 = 8.3e-7 sits 18x below one fixed-point step 2^-16. | The same line recomputes it if lambda or T_in differ. |
+| Warm-up agreement | 1 frame | Warmed vs zero-state L_IR within one frame, zero-drive and driven compared separately; a tolerance, not derived. | Enters only through L_IR_eff's maximum. |
+| Span | 64 frames | Twice the 32 of v2 so Gate 2's red has headroom beyond L_IR. | Owner veto. |
+| L_plant, L_red | 1 + ceil(L_IR_eff / 2) (carry lag ceil(L_IR_eff / 2)); carry lag L_IR_eff + max(8, L_IR_eff), plant lag one more | Plant inside the span, not at the edge; red far enough that trace can be shown gone. | Not moved after data. |
+| Category map | 20 channel groups + silent | Deterministic, label-free frame summary (1b). | Owner veto before freeze. |
+| Shuffles and synthetic n | K = 4; Gate 1 control 13, Gate 2 plant 26 | K as g1c's; n equal to the real Gate 1 / primary cap. | Owner veto. |
+| Looks | n = 6, 13, 19, 26 | Seed-v2 shape; boundaries registered final in section 8. | Re-simulation before any datum. |
+| Cut scaling | fractions of units | 0.02 is a fraction of units (5.12 units at N = 256, so >= 6); the trace-gone cut is one unit (1 / N = 0.004 at N = 256). Both rescale with the live N, which the A-section pins; the 6-of-256 and 1-of-256 wordings in section 4 are the N = 256 counts. | The build states the rescaled counts before data. |
+| Literal seeds | TAGs 101/1101, 202/2202, 303/1303 | Arbitrary distinct labels, fixed before data. | None. |
+| Refit period, ridge penalty | 20, 1.0 | Inherited from G1B 2.2's reference readout, a fixed estimator setting. | Not changed. |
+
+Owner windows (v6; closes reviewer #10514 B5): the veto or option windows on Delta, delta_G1, the category map, R = 20 versus 40, and the SD pilot all close at freeze. No owner reply is recorded as of v6; the orchestrator's freeze order is taken to close each with the stated default, and the freeze record cites the orchestrator's D-row for that order.
+
+## 9. What a null means: its scale axis, named in advance
+- **Wording of a primary null (v7; g1c 2.5/2.6 shape).** A primary null is a cap uncrossed with mde_cap <= Delta (section 8). Its cause is worded by Gate 1: with Gate 1 **MET** it is a
+  **pool-null at the measured scale** (the stream has history past lag 1; the pool does not turn it into an advantage); with Gate 1 **stream-null** it is a **stream-null** (names the category
+  sequence of this stream; no unit axis); with Gate 1 INCONCLUSIVE or NOT READ it is an **unworded null**: a null of unknown cause, no scale claim, retest CANDIDATE, nothing deleted.
+- A pool-null's NULL-RECORD line is written into the evidence file with: units = the pool's (256 from g1c; read from the live config), ticks per recording = 100 frames x 8 = 800 kernel ticks
+  (UNVERIFIED), seeds = recordings used (<= 26), mde_cap at the observed SD (planning-SD value 0.01002 beside it), retest state.
+- **Scale axis of a pool-null: pool units** (capacity mechanism; a 10x re-test = 10x units, 2,560). Stream length is NOT the axis (D-446: it adds precision and live-brain drift, not carry span);
+  lambda and T_in are D14's selected parameters, not scaled here. POOL-IR's L_IR and L_IR_driven are reported beside every null as the measured carry span in ticks.
+- The pool is an owner-drawn P4d part: **never deleted on a null.** A null reads retest=CANDIDATE (null-scale-triage.md); D14's default and its A8.2 owner-wait exception stand. An L_IR_eff = 0
+  result is an EMPIRICAL null of POOL-IR (section 4), not structural.
+
+## 10. Dispositions at a glance
+| Outcome | Record |
+|---|---|
+| Gate 1's positive control fails, or its red reads MET twice (one re-run allowed) | Gate 1 NOT READ (wording only); POOL-IR, Gate 2 and the primary still run |
+| POOL-IR delay-line control (single, tapped, driven, sparse or sub-threshold) misses, or the no-impulse twin reads non-zero | VOID by instrument; nothing downstream is read |
+| Warmed and zero-state L_IR differ by more than 1 frame | START-STATE DEPENDENT recorded; L_IR_eff takes the larger of the four readings; not VOID |
+| Gate 1 (e2 - e1): MET / stream-null / INCONCLUSIVE stream | recorded; words a later primary null (section 9); never stops the run |
+| L_IR_eff = 0 (controls valid) | POOL-IR empirical null; Gate 2 NOT-RUN; primary RUNS; PASS reported with the no-carry disclosure; null or futility = INCONCLUSIVE-by-instrument |
+| Gate 2 plant not MET, or its red MET twice (one re-run allowed), or the Settled red fails | VOID by instrument |
+| Primary crosses at a look | PASS (claim scoped as section 1); D - D_shuf test words it (section 6), never overturns it |
+| Cap uncrossed, mde_cap <= Delta (observed SD <= 0.019053 at n = 26), Gate 1 MET | pool-null at the named scale (section 9), nothing deleted |
+| Cap uncrossed, mde_cap <= Delta, Gate 1 stream-null | stream-null (the category sequence), nothing deleted |
+| Cap uncrossed, mde_cap <= Delta, Gate 1 INCONCLUSIVE or NOT READ | unworded null (cause unknown), nothing deleted, no scale claim |
+| Cap uncrossed, mde_cap > Delta, or fewer than 26 recordings | INCONCLUSIVE |
+| Harm reading at the stopping look (t < -t_crit(n - 1)) | reported beside the disposition to D14 A8.2; never changes it |
+| Harness or kernel sha differs from the A-section pin | VOID |
+
+## 11. Defects of OPENCODE-REVIEW-1109 section 5.1 and where each is fixed
+1 lag measured not assumed: section 4/5. 2 disclosure: section 0. 3 placement: section 0. 4 reachable red: sections 3, 5, 6. 5 scale axis: section 9. 6 memory
+shorter than one frame: section 4. 7 window pinned: section 6. 8 thresholds stated here: sections 3, 4, 5. Minor: SD in accuracy units, derived cap, no "FINAL"
+single run, per-part attribution, data rule: sections 8, 6, 0.
+
+## Fold index (v3 against v2 sha12 171ee5361743; review REVIEW-v2-171ee5361743.md)
+| Item | v2 line | What changed |
+|---|---|---|
+| title | 1 | v2 to v3, fold pointer |
+| a spending formula | 99 | z 1.645 to 1.96 in spend(f); boundaries unchanged (they already matched 1.96) |
+| b delay-line control | 53, 55 | control gets its own reads: single delay = lag set exactly {5}; tapped delay (8..40 ticks) = L_IR 5; feed-forward banks A to B so no re-firing; code path named: harness `Synapses` delay array into `KernelTick`, not KernelLsmPool (DELAY = 1, :580/:613); harness UNVERIFIED, must be built |
+| b consequence | 44, 46, 53 | span 32 to 64 frames (512 ticks) so Gate 2's red has headroom; L_IR cap 32 to 64 |
+| c Gate 2 red | 68 to 70 | L_red = L_IR + max(8, L_IR), accepted only if POOL-IR shows trace gone (d <= 0.004); fallback dependency-removed plant; MET at a not-gone lag is a pool finding, not a VOID |
+| d start state | 45 | zero state then identical 16-frame warm-up on the impulse frame's recording; zero-state start reported beside; one impulse per recording, 20 distinct recordings |
+| e seed deviation | 96 (seed :59) | disclosed as P1 deviation with reason, consequence, and owner option of the seed's pilot (+8 recordings) |
+| f Gate 1 power | 32 | no comparison to Delta; delta_G1 = 0.0100 declared for Gate 1's own contrast; disclosed 10-03 history effect +0.0011 is below mde 0.0077 |
+| Also: cap | 102 | "1.083 inflation factor" reworded: 26/24, derived, not sourced |
+| Also: supply | 111 | 20 POOL-IR + 26 scored (Gate 1 within them) = at least 46, 20 disjoint; SHD train file 8156 recordings, speakers 10 and 11 = 1787; dev subset and CI-IN unit UNVERIFIED; count command given |
+
+## v4 fold index (against v3 sha12 f07b32d57453; builder-queue items 1-4 of brief-builder.md)
+| Item | Where | What changed |
+|---|---|---|
+| 1 dev list | section 8 | named: SHD train speakers 10 and 11 (1,787; dev_ids_sha a1faaff3475c matches CI1), crc32 order, POOL-IR 20 sha12 60b7a0f4fc1a + scored 26 sha12 a43eb1bc2c41, disjoint, supply 46 met; spent-dev consequence for CI1 and the ear contamination disclosed |
+| 2 harness | section 4 | probe built and run on origin/main f93f94f9 kernel: single delay reads {5}, tapped reads L_IR 5, recurrent red fires, no-impulse red reads 0; production harness owed after freeze |
+| 3 early impulses | section 4 | impulse = first non-silent frame with index >= 16; a recording with fewer than 17 frames is excluded and replaced |
+| 4 numbers | section 4, 8b | W = 16 derived from 0.9^128; Delta, delta_G1, trace cut, trace-gone cut, R each with a stated reason and an overturn rule |
+
+## v5 fold index (against v4 sha12 CDE8F828A49B; reviewer-b CHALLENGE #10482 B1-B4 F1-F8, reviewer CHALLENGE #10486 B1-B5 F6-F14)
+| Finding | Where | What changed |
+|---|---|---|
+| rb B1, r (target undefined) | 1b new | percept = frame, category = dominant channel group (21 classes), target = next-frame category, readout and e1/e1-0 and shuffle defined here, no pointer to g1c |
+| rb B2 (readout fit/score) | 1b | fresh readout per recording and arm, prequential, no cross-recording training, no in-sample scoring |
+| rb B3, r B5 (CI1 ack) | 8 consequences | orchestrator ruling #10468 recorded: owed A-section on CI1, not a freeze precondition |
+| rb B4, r B1 (L_IR = 0 causal claim) | 4, 9, 10 | measured L_IR = 0 is an empirical null (not structural); driven impulse response added with its own controls; primary still runs; null = INCONCLUSIVE-by-instrument |
+| rb F1, r F7 (W) | 4, 8b | W = 17 (14 / |ln 0.9| = 132.9; 136 ticks); impulse index >= 17; bin 17 recounted non-zero for all 46 |
+| rb F2, r F6 (boundaries) | 8 | registered final; build asserts only |
+| rb F3 (gate order), r | 2, 3 | Gate 1 pool-free on scored 1-13 first; primary pool data only after; no alpha spent |
+| rb F4, r B4 (mde basis) | 3, 8, 9, 10 | Gate 1 mde 0.0082 t-based; null rule mde_cap = (1.82 + 0.8562) x SD_obs / sqrt(26); 0.01002 at planning SD, so SD_obs <= 0.01905 needed; disclosed |
+| rb F5, r B2 (Gate 2 plant) | 5 | n 26, lag rule, categories, 20 spikes, readout, t_crit(25) = 1.7081 one evaluation, TAG2 re-run |
+| rb F6, r F13 (missing rows) | 10 | rows for negative control, warm-up, empirical null, sha mismatch |
+| rb F7, r F9 (t_crit) | 7 | t_crit(n - 1), 1.7081 at n = 26 |
+| rb F8 (controls near the cut) | 4 | sparse 10-unit and 4-unit controls run in the probe |
+| r B3 (D_shuf) | 6, 10 | named test, reported-beside, never overturns a PASS |
+| r F8 (harness sha) | 4 | pinned in an A-section before any datum; mismatch VOID |
+| r F10, F11 | 1b, 8 | zero-state start per recording; scored-recording exclusion and replacement rule |
+| r F12 (reds VOID by chance) | 3, 5 | ~10% stated; one registered re-run each |
+| r F14 | 8 | 'Gate 1's n = 13 are the first 13 of the 26' restored |
+| notes | header, 8b, 8, probe | off-brain runs disclosed; 8b lists all author numbers; one pool realization in the claim; leakage chain (d); shd_test caveat; probe r1 asserts a strict superset; r2 relabelled a determinism check; the v4 'two L_IR agree within 1 frame' rule listed here as an earlier unlisted fold |
+
+## v6 fold index (against v5 sha12 F6EC9A1B5916; reviewer-b CHALLENGE #10513 K1-K3 F4-F10, reviewer CHALLENGE #10514 B-1, B-2, F-3 to F-10)
+| Finding | Where | What changed |
+|---|---|---|
+| rb K1, r B-1 (Gate 2 off-by-one) | 5 | lag convention stated; L_plant = 1 + ceil(L_IR_eff / 2); red's carry lag L_red, plant lag L_red + 1; trace-gone read at carry lag |
+| rb K2, r F-4 (negative control) | 4, 10 | leak-only bound withdrawn; leak-only is an attribution reading, never VOID; no-impulse twin kept as the determinism check |
+| rb K3, r F-10 (P1, binomial floor) | 8 | outcome table with INCONCLUSIVE at SD 0.0191 / 0.0225 / 0.0300; binomial-floor disclosure; the pilot stays an owner option, window closes at freeze |
+| rb F4, r B-2 (seeds) | 1b, 3, 5, 8b | literal TAGs, bit generator, index meaning, draws; distinct TAG per use |
+| rb F5, r F-5 (Gate 1 contrast) | 1b, 3, 10 | Gate 1 = e2 - e1 (history past lag 1); lag-1 e1 - e1-0 dropped; disclosed expectation NOT MET; reported-beside silent-frame share |
+| rb F6, r F-3 (sub-threshold control) | 4 | probe case at weight 0.15 x threshold: zero-drive reads none, driven reads [6, 7, 8]; PROBE OK |
+| rb F7 (replacement slot) | 8 | a replacement occupies the excluded recording's slot |
+| rb F8, r F-7 (A-section pin and procedure) | 4 | pin list extended (lambda, T_in, N, k, seed, C, converter sha, W); procedure stated |
+| rb F9, r F-9 (harm and null both fire) | 7, 10 | harm reading never changes the disposition; row added; co-occurrence simulated |
+| rb F10 | 2 | 'unless its own positive control or its red fails' |
+| r F-6 (frame count) | 1b, 4, 8 | exactly 100 frames, truncate past 99, pad silent; exclusion rule restated |
+| r F-8 (which L_IR) | 4, 10 | START-STATE DEPENDENT label; L_IR_eff = max of four readings |
+| r B5 (owner windows) | 8b | all close at freeze, defaults stand, stated |
+| notes | 3, 4, 7, 8, 8b | T_BAR mismatch rule, SD = 0 rule, bound .019053, 0.5% double-MET, sparse bracket wording, probe determinism disclosure, Delta and R wording, factor 14 flagged, boundary calibration difference disclosed, 'grower D' sentence removed |
+
+## v7 fold index (against v6 sha12 8ED970977918; reviewer CHALLENGE #10565 B1, B2, F3-F9 + notes)
+| Finding | Where | What changed |
+|---|---|---|
+| B1, F9 (Gate 1 power; does the run continue) | 2, 3, 9, 10 | Gate 1 is a WORDING reading, not a gate (g1c 2.5/2.6 shape); POOL-IR, Gate 2 and the primary always run; measured outcome probabilities disclosed (INCONCLUSIVE likeliest); the placeholder-SD power claim withdrawn; null wording matrix |
+| B2 (two plant-lag rules) | 8b | 8b row now 1 + ceil(L_IR_eff / 2) with carry lag |
+| F3 (which values agree; never decisive) | 4, 8b | pairwise (zero-drive with zero-drive, driven with driven); the zero-state reading enters only through L_IR_eff's max |
+| F4 (trace-gone readings) | 4 | all four readings |
+| F5 (sub-threshold pass criterion) | 4 | registered: zero-drive == [] and driven non-empty with min lag >= 6; probe asserts that, its comment corrected |
+| F6 (false control claims) | 3, 5 | measured ranges quoted, expectations not asserted; Settled above chance at L_plant 2-3 disclosed for Gate 2 |
+| F7 (cuts tied to N = 256) | 8b | cut-scaling row: fractions, rescaled with the live N |
+| F8 (scope of stream-null) | 3 | names the category sequence |
+| notes | 3, 5, 8b, history | 'exactly one arm hits'; red at most about .05; v5 fold-index row restored to its original .01905; the freeze record cites the orchestrator's D-row |

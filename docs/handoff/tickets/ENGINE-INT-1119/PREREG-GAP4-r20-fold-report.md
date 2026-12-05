@@ -1,0 +1,19 @@
+# PREREG-GAP4-r20-fold-report (lane gap4-prereg-r20, 2026-11-29; document lane, nothing run)
+
+Output: D:\AI-project\lanes\tickets\ENGINE-INT-1119\PREREG-GAP4-STANDING-PROBLEM.r20.md (r19 plus the changes below; DRAFT, UNFROZEN; the FREEZE LABEL slot of the r12 block is still empty; nothing says anyone froze, approved or confirmed it). r20 line = r19 line + 2.
+
+## 1. Recount (hand-counted, then compared id by id; every id matches [a-z0-9][a-z0-9-]*)
+- OPEN OWED-BEFORE-FREEZE: 6 (confirm-r20-hdr, freeze-record-readings-9-2, p1-departures-freeze-record, cond3-inputs-590, checklist-extract-11, freeze-time-compare-11). OPEN OWED-AFTER-FREEZE: 75. UNCLASSIFIED: 0. OPEN total 81.
+- DISCHARGED: 53 (r19's 52 plus confirm-r19-hdr, "superseded by confirm-r20-hdr"). Ids ever issued 134; the r20 OWED INDEX has 134 rows, each id once.
+
+## 2. Changes
+1. Pointers (the round-8 error): every pointer I added in r19 is now plain words, "(covered by the token <id> on line N)", with no token-like string. Checked by string across the whole file, not only the four flagged lines: the pointers were on r19 lines 316, 665, 671 and 676 (three pointers) and also quoted in the r19 CHANGE LOG (r19 lines 3094, 3096, 3098, 3099, 3100, 3101); all rewritten. My own first r20 change-log wording also contained a token-like string and was corrected; the file now has no "covered by (OWED" string (count 0). Because r20 shifts every line by 2 and confirm-r19-hdr is discharged, the live pointers were then renumbered and repointed: the token freeze-time-compare-11 is on r20 line 679, cond3-inputs-590 on line 617, and the pointers to the confirm token now name confirm-r20-hdr on line 4 (r20 lines 318, 667, 673, 678; checked: each target line carries the named live token). The pointers quoted in the older change logs keep the numbers of the revision they quote; this is logged in the r20 CHANGE LOG.
+2. Section 11 condition (4), r19 line 668: "(done in 4.0)" replaced by "(done in section 4: 4.0 and red 3; and in 9.2 and 9.2a)". READ-GAP4-od14-source-opus.md does give words ("(done in 4.0, with OD-14's order, switch, seed and horizon quoted there from red 3, 9.2 and 9.2a)"), but they are true only after an edit of 4.0 that was not ordered (a new paragraph at the end of 4.0); the order's fallback words match that file's verdict ("done in section 4 and 9.2 / 9.2a"), so they were used. The HYPOTHESIS tag on "the OD-14 parameter source covered by 4.0" is struck and replaced by the read file's finding (NOT covered by 4.0 alone; sourced in section 4 and in 9.2 and 9.2a; no number missing) with a pointer to the file. Its two gaps, 3a (which registered block red 3 runs on) and 3b (the total length of a red-3 run), are named as open for the orchestrator; they carry no token (not ordered), and the orchestrator may want one. These words are the lane's reading of the read file's findings, not a string copy; the r20 STATUS says so.
+3. Header: confirm-r19-hdr discharged as ordered; confirm-r20-hdr added.
+
+## 3. Every changed line of r19 and r20 (for one confirm read; r20 line = r19 line + 2)
+- Changed in r19 (r19 line, r20 line): 4 (6; the header discharge, now itself superseded), 314 (318 after pointer fix; r19 316), 584 (588), 663 (667), 669 (673), 674 (678) and the r19 status block (r20 lines 5 to 6); in r19 numbering these were r19 lines 6, 316, 586, 665, 671, 676 and 3 to 4.
+- Changed in r20 (r20 lines): 4 (the header discharge and new token), 318, 667, 673, 678 (pointers), 670 (section 11 condition (4)), the new r20 status block (lines 3 to 4), and in the history tail the r19 CHANGE LOG quotes of the pointers (r20 lines 3096 to 3103, approximately), the r20 CHANGE LOG, the r20 OWED INDEX and the renamed r19 OWED INDEX heading.
+
+## 4. Notes
+- No lens has read the r19 and r20 changed lines (confirm-r20-hdr).
