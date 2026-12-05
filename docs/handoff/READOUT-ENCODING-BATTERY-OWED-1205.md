@@ -49,3 +49,5 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 6. The deposit goes through RSTDPNeuron.reward (one pass over all n lines per deposit), so T6's multiply count is taken on the read,
    not on the deposit.
 7. Bare `python -m snn_data_lake.instruments.readout_contest` is a self-check on synthetic masks (rng seed 8900, no pool, no contest seed).
+
+| contest result (seed files, reading, note) and the T4 re-cut text draft r0, docs and data only | aa4640af, this commit | ASCII check; sample_size_gate (only the base's red) | doc gates; full battery |
