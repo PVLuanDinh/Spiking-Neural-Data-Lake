@@ -569,6 +569,12 @@ def _lineage_host(frac_bits, p_parts):
     return int(frac_bits), int(p_parts)
 
 
+#: structure kinds that change the pool but that `KernelLsmPool.replay_structure` does not apply yet:
+#: REFUSED by name, never passed over (reviewer C on PR 38). The encoder swap row is designed on
+#: PR 14's stack (encoder-swap note r2); remove its name here when its replay is built.
+UNBUILT_STRUCTURE_ROWS = ("reservoir_encoder_swap",)
+
+
 class KernelLsmPool(LsmPool):
     """g1 hosted on KernelTick: LsmPool's network (the same draws, realization seed and index; never
     a second candidate), its recurrent weights compiled once into fixed-point bundles at the
@@ -942,7 +948,8 @@ class KernelLsmPool(LsmPool):
         """A restart's pool half of the join seam (P4b): every journaled "join" and "leave" row of
         `pool_tag` in `rows` (lake order) applied through apply_join / apply_leave, the paths the
         live join and leave apply by. Rows of other kinds and of other pools are passed over. REFUSED
-        by name, never skipped: a join or leave row with no pool tag, or with no journaled params
+        by name, never skipped: a structure kind not built yet (UNBUILT_STRUCTURE_ROWS), a join or
+        leave row with no pool tag, or with no journaled params
         (unverifiable). With `until_n` (a record without a structure watermark, read by its size):
         replay stops once the pool has `until_n` units and the join rows after that point are
         returned unapplied; a leave row of this pool is then REFUSED, because a leave does not
@@ -953,6 +960,10 @@ class KernelLsmPool(LsmPool):
         rest = []
         for row in rows:
             kind = row.get("kind")
+            if kind in UNBUILT_STRUCTURE_ROWS:
+                raise ValueError(
+                    f"REFUSED: a {kind!r} row changes the pool and no replay applies it"
+                )
             if kind not in ("join", "leave"):
                 continue
             if row.get("pool") is None:
