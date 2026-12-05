@@ -432,3 +432,14 @@ No battery or certification on this branch until these pass.
 is a KNOWN RED of the PR 18 base (fails at merge base 304b40f3 on this machine); it is not this branch's and is not
 touched on PR 23 (routed to the landing thread). Guard 2 digests each row's W and b only, so a write to the
 grower's readout (beta) is invisible to it and still reaches the diagnostic's own tap check.
+
+*Dated 2026-12-05, written before the change is run (reviewers A and B agree on the writing tap):* the writing-tap red
+splits in two. (a) The W-writing tap (`_writing_tap`, 1e-3 on the incumbent's W[0, 0]) is now refused by T2's guard
+2 at the next admission: `test_the_tap_is_read_only_and_a_writing_tap_is_not` asserts that refusal, guard 2 named as
+the first catcher (the claim "a writing tap never passes" holds more strictly). (b) `check_tap_read_only`'s own red
+plants a write guard 2 does not digest: a new fault `_writing_beta_tap` adds 1e-3 to the incumbent's beta[0, 0] at
+the tap, declared in GRADIENT_CLAIM like `_corrupt_w`. The frozen G1C text (g1c-carried-state.md, Transport: "a
+writing tap must change R-b8's equality") names no element, so no pre-data note is owed there; W[0, 0] is named
+only in code. pool_selection.FAULTS keeps `writing_tap` (no campaign job runs it; one that did would now stop on
+guard 2).
+
