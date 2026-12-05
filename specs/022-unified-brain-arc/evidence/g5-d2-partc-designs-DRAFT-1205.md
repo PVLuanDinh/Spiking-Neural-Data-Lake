@@ -301,3 +301,34 @@ than three quarters of dev seeds, OR solves in the first exchange on more than t
 The trained port's weights permuted across targets WITHIN one source (so each source keeps its Dale sign), at matched
 total norm. Reported beside the primary; it says whether the learned target pattern, not just the weight mass,
 carries the effect. It does not change any verdict.
+
+## r4, 2026-12-05: conditions on r3.3 (reviewers C and D), plus C's lows
+
+**Where r4 and r3 disagree, r4 wins.**
+
+### r4.1 Rollback never removes lake rows (replaces r3.3's "lake rows the read wrote")
+
+The lake is append-only and never forgets; removing data is Luan's own call each time. So:
+- **Each read runs on a throwaway copy of the home**, discarded after the read. The kept home is never written by a read.
+  No row-removing path is added to lake code, here or anywhere.
+- **This endpoint never runs on the live home.** The harness takes its home through `assert_not_live_home`.
+- **Digest red:** the digest is taken on the KEPT home's lake (byte length plus sha256), before and after each read,
+  and must be equal. Planted break: a read that writes to the kept home instead of its copy must change it.
+
+### r4.2 The digest covers the whole carrier (replaces r3.3's "port weights", reviewer D)
+
+The digest is over the posed actor's WHOLE saved carrier (the port's weights, eligibility traces, last arrival and
+crossing per row, pending arrivals, its clock and last event id, `growth/grown_code.py::GrownReturnPort`; and the posed
+reader's reward-producer per-stimulus value estimate) plus the intent learner's snapshot and the grown output weights.
+Planted reds, each must break equality: (i) the weights' rollback dropped; (ii) one non-weight field's rollback dropped
+(the eligibility traces).
+
+### r4.3 Lows (reviewer C)
+
+- With the zero start of r3.1, the learn-switch-off arm and the neutered arm give the SAME reading (no return). They
+  differ only under r3.1's fallback start; the record says which start ran.
+- r3.2's two checks are named apart: **P-REACH** (a planted drive reaches the answer on a dev seed) and **P-CHANCE**
+  (the cell is above chance on dev). Both cells failing P-CHANCE gives NOT READ; any dev seed failing P-REACH gives
+  NOT READ.
+- r3.5's permutation does nothing for a single-target source. The record reports how many sources have two or more
+  targets; if none, the diagnostic is NOT READ.
