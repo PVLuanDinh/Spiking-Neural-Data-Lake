@@ -430,3 +430,24 @@ alone; S0C1 excluded; ii.xor kept as a candidate; STATE alone counting.
   label; the learner is byte-identical after. Stack on, zero units, there: ii.xor CAPACITY, ii.twin SEPARABLE, c1d
   CAPACITY. c1d's single construction epoch is its teach split: 32 one-turn episodes, 32 distinct texts.
 - Attempt 4 pins 6213f824 (or the head A and B confirm) once the coordinator passes their confirmation.
+
+### A3 before attempt 4 (dated 2026-12-05 ~11:07Z; written before the run)
+
+- **A = c1d, B = ac1d** (the screen's pick at 705bc9a; B by item 4's rule). Reviewer D has no objection; C has the same
+  note. Attempt 4's population commit is **PR 23 6213f824**, confirmed by A and B: growth_loop.py is taken
+  byte-identical from it (CANONICAL_PROBLEMS = ii.xor, ii.twin, c1d), and capacity_certificate.py, grown_feed.py
+  and placement.py are identical there.
+- **Other picks cannot proceed** (coordinator 11:04Z, A and B): a pick of S0C1, ac1d or aii could not go on to attempt 4
+  without its own reviewed adapter commit. The contrast would then be deferred under item 6. i.S0C1 stays refused by
+  the adapter. The screen's record of S0C1's rows stays as signed.
+- **Stack-on positive control.** Whether the stacked learner solves c1d on the posed path is unmeasured (C16 ran
+  stack-off). Attempt 4 is in effect that read, under the one-attempt cap.
+- **Guard resolution (item 9).** c1d's held-out ("future") split is **48 probe items** on every pilot seed (validation
+  32, teach epoch 32 episodes, labels GREET/GOAL). One item = 1/48 = 0.021, finer than the 0.05 margin, so the margin
+  stays 0.05 (2.4 items).
+- **B's band.** ac1d has 2 labels, so c = 0.5 and the band is [0.625, 0.875] for FEED's median B held-out accuracy
+  (48 items).
+- **B failure is not A failure** (reviewer D). ii.twin was also separable, and the stacked learner never learned it.
+  If ac1d behaves the same way, FEED sits at the floor at every budget and the band rule finds nothing. That outcome
+  is a B failure, not an A failure: the population result for A stands, attempt 4 is not counted as failed, and B
+  goes back to the debate. Any re-run to size a new B needs a ruling from C and D first.

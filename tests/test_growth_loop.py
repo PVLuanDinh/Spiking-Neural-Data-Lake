@@ -25,11 +25,15 @@ from snn_data_lake.growth.growth_loop import (
     GrowthLoop as _GrowthLoop,
 )
 from snn_data_lake.growth.growth_stop import GrowthStop
+from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
 
 VALUES = BudgetValues(first=52, beta=1.5, k_max=3)
 # FIXTURE site/centre/density (G7's test values; G4's Part B supplies the measured density)
 ADMISSION = make_admission(
-    site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=9000
+    site=(0.5 / 14, 1.5 / 4),
+    centre_um=(0.0, 0.0),
+    density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+    seed=9000,
 )
 
 
@@ -691,7 +695,10 @@ def test_the_batch_seed_never_leaves_the_g3_block(monkeypatch):
     units = _source(9)(9)
     for seed, batch in ((9999, 1), (9999, 0), (9000, 2500), (9300, 7)):
         adm = make_admission(
-            site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=seed
+            site=(0.5 / 14, 1.5 / 4),
+            centre_um=(0.0, 0.0),
+            density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+            seed=seed,
         )
         adm(units, "p", batch, resolve_problem=lambda p: True, known_unit=lambda u: False)
     assert seen == [9000, 9999, 9500, 9307] and all(9000 <= s <= 9999 for s in seen)
@@ -1036,7 +1043,8 @@ def test_canonical_adapter_rejects_noncanonical_bindings():
     subclass.stack = copy.deepcopy(learner.stack)
     with pytest.raises(ValueError, match="canonical learner class"):
         growth_loop.CanonicalGrowthAdapter(subclass, problem, seed=9900)
-    for noncanonical in (copy.deepcopy(problem), tp.PROBLEMS["c1d"]):
+    # 2026-12-05: c1d entered the closed list (A+B); a registered problem outside it is refused
+    for noncanonical in (copy.deepcopy(problem), tp.PROBLEMS["i.S0C1"], tp.PROBLEMS["ac1d"]):
         with pytest.raises(ValueError, match="registered ii.xor/ii.twin"):
             growth_loop.CanonicalGrowthAdapter(learner, noncanonical, seed=9900)
     for field, value, reason in (

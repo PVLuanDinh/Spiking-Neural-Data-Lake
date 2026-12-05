@@ -781,6 +781,14 @@ class GrowthLoop:
         return self.ledger.ledger(self.problem_id)
 
 
+#: The posed path's CLOSED identity allow-list: named registered problems only (never "any Problem", no
+#: generated or unregistered problem). ii.xor and ii.twin are the original two; ii.xor stays listed with its
+#: C16 finding (its witness is not expressible as first-crossing units: REFUSED, unread in G3). c1d entered
+#: 2026-12-05 (reviewers A+B) on its C16 pass (g3-c16-port-control-1205.md). ACCEPTANCE IS NOT SOLVABILITY:
+#: C16 passed with the stack OFF; whether the stacked learner solves c1d on the posed path is unmeasured.
+CANONICAL_PROBLEMS = ("ii.xor", "ii.twin", "c1d")
+
+
 class CanonicalGrowthAdapter:
     """Canonical diagnosis plus explicitly bound, same-writer posed operations.
 
@@ -824,10 +832,10 @@ class CanonicalGrowthAdapter:
             raise ValueError("canonical post time required")
         if tuple(learner.responses) != tuple(_IXN_INTENTS):
             raise ValueError("canonical response order required")
-        if type(problem) is not tp.Problem or not (
-            problem is tp.PROBLEMS["ii.xor"] or problem is tp.PROBLEMS["ii.twin"]
+        if type(problem) is not tp.Problem or not any(
+            problem is tp.PROBLEMS[pid] for pid in CANONICAL_PROBLEMS
         ):
-            raise ValueError("registered ii.xor/ii.twin problem required")
+            raise ValueError("registered ii.xor/ii.twin/c1d problem required")
 
         reader = Reader(learner, history=False)
         epochs = list(problem.teach_epochs(seed, 1))

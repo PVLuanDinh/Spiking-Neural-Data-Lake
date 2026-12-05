@@ -49,3 +49,11 @@
   licence**: growth_loop.py and capacity_certificate.py byte-identical to 9e00246c (grown_feed.py and placement.py
   unchanged from dda8fe07, identical at 9e00246c). Same driver call and seeds as attempt 2, each in a fresh
   `home.throwaway_home()`; the deciding run executes this same population build.
+
+## FEED-only pilot, attempt 4 (the one attempt, A3 r2): pinned build (2026-12-05, before any result)
+
+- A = c1d, B = ac1d (A3 r2 screen at 705bc9a, record f84b064). Population build = PR 23 **6213f824** (A and B
+  confirmed): growth_loop.py byte-identical; capacity_certificate.py, grown_feed.py, placement.py identical there.
+  Run commit: this record's commit. Driver `feed_readout.run_feed_pilot_seed(seed, feed_column=join_law_feed_column,
+  return_rows=zero_return_rows, problem_a=PROBLEMS["c1d"], problem_b=PROBLEMS["ac1d"])`, epochs 400, seeds
+  9960-9967, each in a fresh throwaway home. One attempt only (A3 r2 item 6); 772000-772063 untouched.
