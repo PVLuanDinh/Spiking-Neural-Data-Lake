@@ -32,7 +32,7 @@ import numpy as np
 C_Q = 98484  # FROZEN by the twelve-seed rule (A14 item 1; brain seeds 104-115, k 0.66545)
 C_Q_EXT = 99416  # A8 C2 twin constant, re-measured by the same twelve-seed rule (k_ext 0.65921)
 SELECTION_SEEDS = (362, 363, 364, 365)  # board SEEDS.md line 58 (A14 09:30Z line)
-E1_SEEDS = tuple(range(212, 228))  # board SEEDS.md line 53
+E1_SEEDS = tuple(range(212, 228)) + tuple(range(47100, 47190))  # board SEEDS.md lines 53 + 63
 GAINS = (0.1, 0.3, 1.0, 3.0, 10.0)
 STREAMS = ("rank1", "multi", "wake")
 TICKS, DELAYS, RIDGE, CH = 600, 5, 1e-2, 4
