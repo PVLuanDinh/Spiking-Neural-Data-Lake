@@ -109,3 +109,26 @@ def test_the_float_twin_follows_the_same_rule():
     want = max(1, (int(np.sum(np.abs(ext_q))) * C_Q) // (twin.n << 16))
     twin.step(u)
     assert np.all(twin._kt.state.arrays["thr"] == np.float32(want / 2**twin.frac_bits))
+
+
+def test_a_pool_refusal_on_the_live_path_is_named_not_only_counted():
+    """Reviewer D: the float-bound refusal raises inside the pool's step and Brain._drive_reservoir
+    catches it; the brain must name the reason, so a large drive cannot quietly stop the pool."""
+    from snn_data_lake.engine.brain import make_brain, make_reservoir
+    from snn_data_lake.substrate.home import throwaway_home
+
+    with throwaway_home():
+        b = make_brain(seed=0, persist=False)
+        try:
+            base = make_reservoir(0)
+            b.reservoir = rp.KernelLsmPool(
+                base.pre, base.w, base.config, "carried", base.w_in, window=0, thr_c_q=C_Q
+            )
+            b.reservoir.reset_carriers()
+            before = b.state()
+            b._drive_reservoir(np.full(rp.N_IN, 1e5))
+            after = b.state()
+        finally:
+            b.close()
+    assert after["reservoir_refusals"] == before["reservoir_refusals"] + 1
+    assert "float32 bound" in after["reservoir_last_refusal"], after["reservoir_last_refusal"]
