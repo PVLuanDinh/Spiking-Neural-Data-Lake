@@ -162,9 +162,15 @@ def stream(seed, name, n=TICKS):
 # ---- arms that are found by a rule ---------------------------------------------------------------
 
 
+PREFIX = 2400  # A14 10:59Z item 3: report-only MC on a long wake stream's first 2,400 percepts
+
+
 def cell(seed, gain, arm, inputs, ys, kind):
     raster, mthr, mdrive = run(seed, gain, arm, inputs, kind)
-    return {"mc": capacity(raster, ys), "rate": float(raster.mean()), "thr": mthr, "drive": mdrive}
+    out = {"mc": capacity(raster, ys), "rate": float(raster.mean()), "thr": mthr, "drive": mdrive}
+    if kind == "wake" and len(ys) > PREFIX:
+        out["mc_prefix2400"] = capacity(raster[:PREFIX], ys[:PREFIX])
+    return out
 
 
 def rate_matched(seed, gain, inputs, ys, kind, r_a, thr0):
