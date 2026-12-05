@@ -272,7 +272,7 @@ def silence_report(units, refused):
 
 
 def _node_latency(unit, ranks, tau, afferents):
-    return latency(unit, ranks, tau, afferents=afferents) if unit.active else None
+    return latency(unit, ranks, tau, afferents=afferents, _cascade=True) if unit.active else None
 
 
 def cascade_latencies(units, ranks, tau, *, requested=None, columns=(), afferents=None):

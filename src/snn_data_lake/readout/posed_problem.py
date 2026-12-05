@@ -411,9 +411,8 @@ def posed_source(value):
 
 
 _UNIT_KEYS = frozenset({"unit_id", "w_in", "threshold", "window", "sign", "out", "active"})
-_LINK_UNIT_KEYS = frozenset(
-    {"pre", "depth", "chain"}
-)  # grown cascade, 2026-12-05: written only when linked
+#: grown cascade, 2026-12-05: the link keys, written only for a unit with links
+_LINK_UNIT_KEYS = frozenset({"pre", "depth", "chain"})
 
 
 def unit_rows(units):
@@ -432,6 +431,8 @@ def unit_rows(units):
             "out": list(u.out),
             "active": u.active,
         }
+        # fail closed: empty links with a depth or chain would save as unlinked and restore different
+        _need(u.pre or not (u.depth or u.chain), "unit with depth or chain but no links refused")
         if u.pre:
             row["pre"], row["depth"], row["chain"] = link_rows(u), u.depth, u.chain
         rows.append(row)
@@ -1007,7 +1008,7 @@ def chat_grown_deposit(ixn, li, code, reward):
     """The existing trial-local R-STDP deposit extended to actual G3 out synapses."""
     from dataclasses import replace
 
-    from snn_data_lake.growth.grown_code import clip_to_sign, latency
+    from snn_data_lake.growth.grown_code import clip_to_sign, latencies
     from snn_data_lake.plasticity.r_stdp import accumulate_causal, reward_deltas
 
     if ixn._g9_context is None:
@@ -1015,8 +1016,10 @@ def chat_grown_deposit(ixn, li, code, reward):
     c, units, aff = _chat_context(ixn)
     n = ixn.neurons[li]
     updated = []
+    # once, cascade-aware, exactly as the read (segment_psp) times them: a linked unit's spike includes its links
+    times = latencies(units, code, ixn.tau, afferents=aff)
     for k, unit in enumerate(units):
-        t = latency(unit, code, ixn.tau, afferents=aff) if unit.active else None
+        t = times[k]
         if t is None or not c["out_eligible"][k][li]:
             updated.append(unit)
             continue

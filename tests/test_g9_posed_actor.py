@@ -620,24 +620,30 @@ def test_linked_unit_rows_one_saved_form_and_the_cascade_checker_on_restore():
 
     src, reader = _linked_pair()
     rows = unit_rows((src, reader))
+    link = rows[1]["pre"][0]
     bad_rows = [
-        [rows[0], {**rows[1], "pre": []}],  # explicit empty pre
-        [
-            {**rows[0], "pre": [], "depth": 0, "chain": 0},
-            rows[1],
-        ],  # explicit link keys on an unlinked unit
-        [rows[0], {k: v for k, v in rows[1].items() if k != "chain"}],  # pre without all its keys
-        [rows[0], {**rows[1], "extra": 1}],
-        [rows[0], {**rows[1], "pre": [{**rows[1]["pre"][0], "delay": 3}]}],  # delay not the rule's
-        [
-            rows[0],
-            {**rows[1], "pre": [{**rows[1]["pre"][0], "weight": 1}]},
-        ],  # wrong type, never coerced
-        [rows[1]],  # unknown source
+        ([rows[0], {**rows[1], "pre": []}], "non-empty pre"),  # explicit empty pre
+        ([{**rows[0], "pre": [], "depth": 0, "chain": 0}, rows[1]], "non-empty pre"),
+        ([rows[0], {k: v for k, v in rows[1].items() if k != "chain"}], "unit carrier fields"),
+        ([rows[0], {**rows[1], "extra": 1}], "unit carrier fields"),
+        ([rows[0], {**rows[1], "pre": [{**link, "delay": 3}]}], "not the rule's"),
+        ([rows[0], {**rows[1], "pre": [{**link, "weight": 1}]}], "field types"),  # never coerced
+        ([rows[1]], "unknown"),
+        ([rows[0], {**rows[1], "chain": 3}], "stored chain"),
+        ([rows[0], {**rows[1], "depth": 2}], "stored depth"),
     ]
-    for bad in bad_rows:
-        with pytest.raises(PosedRefused):
+    for bad, why in bad_rows:
+        with pytest.raises(PosedRefused, match=why):
             units_from_rows(bad, 6)
+
+
+def test_unit_rows_refuses_depth_or_chain_without_links():
+    from snn_data_lake.readout.posed_problem import PosedRefused, unit_rows
+
+    src, _ = _linked_pair()
+    for broken in (replace(src, depth=3, chain=4), replace(src, chain=2), replace(src, depth=1)):
+        with pytest.raises(PosedRefused, match="depth or chain but no links"):
+            unit_rows((broken,))
 
 
 def test_snapshot_restore_does_not_rerun_the_source_active_at_admit_check():
@@ -676,3 +682,79 @@ def test_unlinked_unit_rows_bytes_are_pinned():
     assert digest == "f1e8d826a181437280f217bd911b2142e86b997f35eca151c0627a6bdc6b7069"
     rows[1]["depth"] = 0  # control: one extra key moves the digest
     assert hashlib.sha256(json.dumps(rows).encode()).hexdigest() != digest
+
+
+def test_chat_deposit_times_a_linked_unit_by_the_cascade_like_the_read():
+    """Reviewers C + D (2026-12-05): the deposit took each unit's latency alone, so a linked unit
+    was deposited on a spike without its links while the read (segment_psp) used the cascade.
+    Through a REAL posed actor's chat context: the reader fires only through its link; the deposit
+    must use the cascade's latency."""
+    from snn_data_lake.growth.grown_cascade import Link
+    from snn_data_lake.growth.grown_code import GrownUnit, clip_to_sign, latencies
+    from snn_data_lake.plasticity.r_stdp import accumulate_causal, reward_deltas
+    from snn_data_lake.readout.posed_problem import (
+        _chat_context,
+        actor_context,
+        chat_grown_deposit,
+        units_from_rows,
+    )
+
+    with _private_brain() as (brain, private):
+        ixn = brain.brain._ixn
+        n_labels = len(ixn.responses)
+        src = GrownUnit(0, (2.0,) * 52, 1.0, 12, 1, (0.0,) * n_labels)
+        link = Link(source=0, sign=1, weight=1.5, delay=0, distance_um=0.0, um_per_step=10.0)
+        reader = GrownUnit(
+            1, (0.0,) * 52, 1.0, 12, 1, (0.0,) * n_labels, pre=(link,), depth=1, chain=2
+        )
+        routing = [  # all attached; reader return ~0: its spike comes from its link
+            {"source": label, "target": t, "sign": 1, "weight": w, "delay": 0, "receipt": "1" * 64}
+            for label in ixn.responses
+            for t, w in ((0, 0.2), (1, 1e-6))
+        ]
+        _, _, actor = _bind(brain, origin="constructed", population=(src, reader), routing=routing)
+        ixn._g9_context = actor_context(actor)
+        code = list(range(52))
+        c, units, aff = _chat_context(ixn)
+        times = latencies(units, code, ixn.tau, afferents=aff)
+        unlinked = latencies(
+            (src, replace(reader, pre=(), depth=0, chain=0)), code, ixn.tau, afferents=aff
+        )
+        assert times[1] is not None and unlinked[1] is None  # the link decides the reader's spike
+        li = 0
+        chat_grown_deposit(ixn, li, code, 1.0)
+        after = units_from_rows(ixn._g9_context["units"], n_labels)
+        n = ixn.neurons[li]
+        e = [0.0]
+        accumulate_causal(e, ((0, c["t_post_g"] - times[1]),), n.a_plus, n.tau_plus)
+        expected = clip_to_sign([reader.out[li] + reward_deltas(e, 1.0, n.lr)[0]], 1, 1)[0]
+        assert after[1].out[li] == expected != reader.out[li]
+        # owner's owed row (2026-12-05): the first commit passing a linked unit into a PosedActor
+        # lands a PosedActor-level save and a FRESH-PROCESS restore red in the same commit
+        import json
+        import subprocess
+        import sys
+
+        from snn_data_lake.readout.posed_problem import unit_rows
+
+        saved = json.loads(json.dumps(actor.state_dict()))
+        assert any("pre" in r for r in saved["units"])
+        path = private / "linked_actor.json"
+        path.write_text(json.dumps(saved))
+        script = (
+            "import json, sys\n"
+            "from snn_data_lake.readout.posed_problem import PosedActor, unit_rows\n"
+            "saved = json.loads(open(sys.argv[1]).read())\n"
+            "print(json.dumps(unit_rows(PosedActor.restore(saved, {}).units)))\n"
+        )
+        out = subprocess.run(
+            [sys.executable, "-c", script, str(path)], capture_output=True, text=True, check=True
+        )
+        assert json.loads(out.stdout.strip().splitlines()[-1]) == unit_rows(actor.units)
+        broken = copy.deepcopy(saved)
+        broken["units"][1]["pre"][0]["weight"] = 0.75
+        path.write_text(json.dumps(broken))
+        bad = subprocess.run(
+            [sys.executable, "-c", script, str(path)], capture_output=True, text=True
+        )
+        assert bad.returncode != 0 and "PosedRefused" in bad.stderr

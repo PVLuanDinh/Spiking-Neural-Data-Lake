@@ -43,3 +43,21 @@ Branch `claude/grown-cascade-design-1205`, stacked on PR 23 (`claude/project-thr
 - Journal fetch by unit id: owed on PRs 20/22 (piece 2), so restoring one unit's links does not read the whole journal.
 - First live admission of a linked unit, first live restart on this build, the one-way door (older builds refuse rows
   carrying `pre`): Luan's own yes, one later ask.
+
+## Folds of 2026-12-05 ~10:35Z (reviewers C + D on 1ba763cc, format owner's accept)
+- `chat_grown_deposit` now takes `latencies(units, ...)` once (cascade-aware, as the read does); `latency()` refuses
+  a linked unit whatever `afferents` holds unless `_cascade=True` (set only by `grown_cascade._node_latency`). Red
+  through a REAL posed actor's chat context (fails on the previous code: deposit 0.0 vs 0.0118).
+- Format owner's owed row is MET in this commit: that red passes a linked unit into a PosedActor, and the same test
+  saves the actor (`state_dict`, JSON) and restores it in a FRESH PROCESS (subprocess), equal; an altered link weight
+  in the saved file is refused there.
+- `unit_rows` refuses a unit with empty `pre` but non-zero depth or chain (red); the one-saved-form test names each
+  refusal and adds altered chain / altered depth.
+- Birth rows with links round-trip through the real lake codec (Ledger write, fresh Ledger read).
+- Single-unit callers that pass no afferents REFUSE a linked unit (fail closed) and so cannot yet carry one:
+  `growth_loop.py` trace_train (the candidate before admission, unlinked by construction), `growth_campaign.py`
+  :673 and :870, `column_batch.py` :109. Owed if any of them must ever evaluate linked units.
+- Same-segment sources (D's medium): already enforced at admission. `GrowthLoop._grow` dry-runs `apply_unit_row`
+  against `self.learner.segment`, and `check_links` refuses a source not in that segment ("unknown"; test_red2), so a
+  link can only name a unit of the reader's own segment. A cross-segment source has no carried form; one would need
+  its own plan.

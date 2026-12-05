@@ -527,3 +527,28 @@ def test_no_linked_admission_until_every_silencing_site_enforces():
     assert not all(gc.SILENCING_SITES.values())  # today: three owners have not enforced it
     with pytest.raises(ValueError, match="silencing site"):
         gc.check_wiring([_wired_b((0.0, 0.0), (3.0, 4.0))], [_label(1)], {}, lambda: {0}, UM)
+
+
+def test_latency_refuses_a_linked_unit_whatever_afferents_holds():
+    seg = _seg(_a(), _b())
+    for aff in (None, {}, {1: [(2.0, 0.5)]}):
+        with pytest.raises(ValueError, match="links"):
+            latency(seg[1], RANKS, TAU, afferents=aff)
+
+
+def test_birth_rows_with_links_round_trip_through_the_real_lake_codec(tmp_path):
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
+    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+
+    ledger = Ledger(tmp_path / "lake.bin", BudgetValues(52, None))
+    ledger.open_problem("p", 4)
+    units = (_a(), _b(distance_um=25.0))
+    labels, _ticket = make_admission(
+        site=(0.5 / 14, 1.5 / 4),
+        centre_um=(0.0, 0.0),
+        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        seed=9000,
+    )(units, "p", 0, resolve_problem=lambda p: p == "p", known_unit=ledger.known_unit)
+    ledger.record_units(units, labels, "p", 0)
+    births = Ledger(tmp_path / "lake.bin", BudgetValues(52, None)).birth_records()
+    assert tuple(gc.unit_from_birth_row(births[u.unit_id]) for u in units) == units

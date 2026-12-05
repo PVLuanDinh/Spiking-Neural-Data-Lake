@@ -205,3 +205,7 @@ to that subtree, and the subtree size is reported with it. A search proposes onl
 must be a closed set and is applied leaf first inside one transaction. A subtree result never licenses a durable
 silencing of the root alone, and no claim credits the root alone." `candidate_lifecycle.silence_units` copies are
 exempt, with a red that a copy is never saved or journaled and a free `check_silence` assertion.
+
+**Same-segment sources (reviewer D, 2026-12-05).** A link names only a unit of its reader's own segment: the growth
+loop dry-runs the admission against `learner.segment`, and `check_links` refuses any source not in it. A
+cross-segment source has no carried form in this build; carrying one would need its own plan.
