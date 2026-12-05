@@ -1514,7 +1514,18 @@ before any G9 seed".
   by this line. The registered score, penalties and statistics are unchanged; this line governs only what a
   null may be said to show.
 - **Owed before a grown-arm null can be given a cause:** a reading that tells the two cases apart (for
-  example C9's per-unit silencing on the failed arm, or a registered prune-and-retry arm), registered by its
-  own dated amendment before the data.
+  example C9's per-unit silencing on the failed arm, or an arm that silences units or prunes them BEFORE
+  adoption; removing a unit after adoption is not an option, it conflicts with the growth ledger and
+  never-forget), registered by its own dated amendment before the data.
+- **r2 folds (reviewers A and B, 2026-12-05 10:10Z; (g) CONFIRMED with these).**
+  - *Not a permanent shield (B).* An INCONCLUSIVE reading is NOT MET and counts toward nothing, "engine done"
+    included. The separating reading is an OWED ROW, due 2026-12-31 (the date the arc's other renewed
+    deadlines carry; this thread's pick). After a FIRST grown-arm null read INCONCLUSIVE under this line, no
+    further confirmatory grown-arm seed is spent until that reading is registered.
+  - *Dilution can also make a MET (A).* A comparison arm that admitted more units can fail by dilution. Every
+    contrast therefore reports each arm's admitted-unit count beside it, and where the losing arm admitted
+    more units than the winner the result's sentence says so. Disclosure only; no statistic changes.
+  - *Wording of such a MET (B).* A MET against a comparator that admitted units and failed is worded "better
+    than that arm", never "those units do not help".
 - **Incumbent unchanged.** A selective readout (design note in preparation by the G4 thread) would enter G3
   only as a NAMED CHALLENGER by its own dated amendment, never as a change to the incumbent learner.

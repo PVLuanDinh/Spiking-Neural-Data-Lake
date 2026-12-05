@@ -504,8 +504,9 @@ def label_probabilities(drives):
     return softmax(list(drives))
 
 
-#: the posed door's label while its certificate reads the frozen code alone (see CanonicalGrowthAdapter.diagnose)
+#: the posed door's licence labels: which code its certificate read (see CanonicalGrowthAdapter.diagnose)
 FROZEN_ONLY_LICENCE = "frozen-only licence"
+GROWN_LICENCE = "frozen + grown segment licence"
 
 #: G3's seed block (SEEDS.md): every seed the loop hands a randomness stream stays inside it
 SEED_BLOCK = (9000, 10000)
@@ -1148,15 +1149,36 @@ class CanonicalGrowthAdapter:
         return source
 
     def diagnose(self):
+        """The certificate on the code the learner READS (dated 2026-12-05, A+B): the taught items, plus
+        the grown segment and its return queue taken from the learner's OWN context by the reader's own
+        parse -- one queue, never a second copy. With no grown unit in the context it is the frozen code
+        alone, and the row says which licence it carries."""
         from snn_data_lake.growth import capacity_certificate
+        from snn_data_lake.readout.posed_problem import _chat_context
 
+        units, afferents = (), None
+        if self.learner._g9_context is not None:
+            context, units, afferents = _chat_context(self.learner)
+            if context["problem_id"] != self.problem.id:
+                raise LedgerError(
+                    f"problem {self.problem.id!r}: the learner's context holds "
+                    f"{context['problem_id']!r}'s segment"
+                )
         self.last_diagnosis = capacity_certificate.diagnose(
-            self.learner, self._texts, self._labels, history_texts=None, units=()
+            self.learner,
+            self._texts,  # the TAUGHT items (teach epoch 1), never validation items
+            self._labels,
+            history_texts=None,
+            units=tuple(units),
+            # no context: the call the frozen-only door made, argument for argument. With one, the
+            # reader's span is built on the pre-frozen teach schedule's items (reviewer B)
+            **(
+                {}
+                if afferents is None
+                else {"afferents": afferents, "taught": (self._texts, self._labels)}
+            ),
         )
-        # DATED 2026-12-05 (reviewers A+B): this door diagnoses the frozen code alone (units=()), so
-        # its licence cannot change after an admission. Every result row says so until the fix lands
-        # (after the separability reader); no disposition, arm number or G9 seed goes through it.
-        self.last_diagnosis.log["licence"] = FROZEN_ONLY_LICENCE
+        self.last_diagnosis.log["licence"] = GROWN_LICENCE if units else FROZEN_ONLY_LICENCE
         return self.last_diagnosis.kind
 
     def evidence(self):
@@ -1187,8 +1209,12 @@ class CanonicalGrowthAdapter:
             "log": copy.deepcopy(diagnosis.log),
             "witness": witness,
             "separator": separator,
-            "scope": "canonical-frozen-code-only",
-            "licence": FROZEN_ONLY_LICENCE,
+            "scope": (
+                "canonical-frozen-code-only"
+                if diagnosis.log.get("licence") != GROWN_LICENCE
+                else "canonical-frozen-plus-grown-segment"
+            ),
+            "licence": diagnosis.log.get("licence", FROZEN_ONLY_LICENCE),
             "missing": list(CanonicalGrowthAdapter.readiness(self)),
         }
 
