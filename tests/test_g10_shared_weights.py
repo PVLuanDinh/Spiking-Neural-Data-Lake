@@ -892,3 +892,13 @@ def test_the_screen_reading_follows_the_criteria():
     assert out["capacity_solved_alone_share"] == 0.5 and "slowness" not in out["sentence"]
     assert out["table"] == {"capacity": {"solved": 1, "unsolved": 1},
                             "other": {"solved": 4, "unsolved": 0}}  # fmt: skip
+
+
+def test_held_margins_are_read_without_changing_the_learner():
+    learner = sw.build(7, "combined")
+    pid = sw.stream_ids("B", 0)[0]
+    before = sw.learner_digest(learner)
+    margins = sw.held_margins(learner, [(pid, "same")])
+    assert len(margins) == len(pg.items(pid)) and sw.learner_digest(learner) == before
+    right = sw.right(learner, pid)
+    assert [m > 0 for m in margins] == right  # a positive margin is a right answer (no ties here)

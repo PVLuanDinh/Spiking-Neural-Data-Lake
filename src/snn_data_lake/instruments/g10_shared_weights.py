@@ -1339,6 +1339,50 @@ def screen_reading(rows):
     )
 
 
+def held_margins(learner, held):
+    """Per item of each (pid, form) in `held`, learning off: the drive of its answer minus the largest other
+    drive (frozen code plus any grown units), read through the learner's class encoder so the instrument's
+    line sets are not written."""
+    from snn_data_lake.readout.posed_problem import chat_grown_drives
+
+    encode = type(learner).encode.__get__(learner)
+    out = []
+    for pid, form in held:
+        for it in pg.items(pid):
+            code = encode(text_features(pg.text(it), learner.n_in))
+            drives = [learner._drive(n, code) for n in learner.neurons]
+            drives = [a + b for a, b in zip(drives, chat_grown_drives(learner, code), strict=True)]
+            y = learner.responses.index(_label(pid, it, form))
+            out.append(drives[y] - max(d for k, d in enumerate(drives) if k != y))
+    return out
+
+
+def margin_walk(seed, world):
+    """Stream B under `combined` with amendment 4's forms: before each sitting, the margins of every item of
+    every problem held so far (min, median, count, count at or below 0)."""
+    pids = stream_ids("B", world)[: len(A4_FORMS)]
+    form_of = dict(zip(pids, A4_FORMS, strict=True))
+    walk = []
+
+    def before(learner, i, pid, solved):
+        m = sorted(held_margins(learner, [(p, form_of[p]) for p in solved]))
+        walk.append(
+            {
+                "seed": seed,
+                "position": i,
+                "held_problems": len(solved),
+                "held_items": len(m),
+                "min": m[0] if m else None,
+                "median": statistics.median(m) if m else None,
+                "at_or_below_0": sum(v <= 0 for v in m),
+            }  # fmt: skip
+        )
+        return {}
+
+    carried_rows(seed, world, "B", "combined", forms=A4_FORMS, before_sit=before)
+    return walk
+
+
 def main(argv):
     if not argv:
         seed = 7  # a fixture seed and world 0: no dev seed is read by the self-check
@@ -1405,6 +1449,10 @@ def main(argv):
         _append(args[0], [screen_row(int(args[1]), int(args[2]), i) for i in SCREEN_AT])
     elif command == "readscreen5":  # ROWS
         print(json.dumps(screen_reading(_load(args[0])), indent=1, sort_keys=True))
+    elif (
+        command == "margins5"
+    ):  # OUT SEED WORLD: held-item margins before each sitting (report only)
+        _append(args[0], margin_walk(int(args[1]), int(args[2])))
     elif command == "readlook5":  # ROWS
         print(json.dumps(extra_units_reading(_load(args[0])), indent=1, sort_keys=True))
     elif command == "read":
