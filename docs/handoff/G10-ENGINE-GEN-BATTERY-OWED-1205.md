@@ -46,3 +46,6 @@ No battery was run. Owed to the final battery:
 - EXPECTED RED carried from PR 28: `native_ratchet` numpy 88 > 87 (`g10_design.py`), until e16e6fbe is composed.
 - NOT built, so not tested: the forked mini-generation before KEEP sittings (engine driver), the sites where
   the brain reads each setting (the fixture hook applies nothing), the settings fold cache.
+- Binder moved onto the driver at c1ef62ab and the plan at 24b5aa9 (merge 859127d): a generation now teaches its
+  TRAIN problems; KEEP forks a mini-generation per side on the next generation's TRAIN problems; each sitting
+  has its own copy of the forked state. Same three tests (about 2 min). Keep margin is zero, a placeholder.
