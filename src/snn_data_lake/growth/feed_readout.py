@@ -653,6 +653,58 @@ def run_feed_pilot_seed(
             gc.collect()
 
 
+#: amendment A3 r2 item 3: the screen's fixed candidate order (ii.xor excluded as A)
+SCREEN_ORDER = ("c1d", "i.S0C1", "ac1d", "aii")
+
+
+def screen_candidate(seed, problem):
+    """Amendment A3 r2 item 2: the certificate-only screen of one candidate on one seed. A fresh
+    throwaway home, the bare canonical learner, ONE direct call of the certificate with the arguments
+    CanonicalGrowthAdapter passes at zero units (its taught items: the single epoch of
+    teach_epochs(seed, 1) read by Reader(history=False); units=()). Never through the adapter, which
+    accepts only ii.xor/ii.twin. No teaching, growth, admission or accuracy read. Returns the kind,
+    whether a lift witness exists and its path."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.growth import capacity_certificate
+    from snn_data_lake.readout.taught_problems import Reader
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home():
+        owner = make_brain(seed=seed, persist=True)
+        try:
+            learner = owner.brain._ixn
+            (epoch,) = problem.teach_epochs(seed, 1)
+            reader = Reader(learner, history=False)
+            texts = tuple(reader.text(episode) for episode in epoch)
+            labels = tuple(episode[-1].label for episode in epoch)
+            d = capacity_certificate.diagnose(learner, texts, labels, history_texts=None, units=())
+            witness = getattr(d, "witness", None)
+            return {
+                "seed": seed,
+                "problem": problem.id,
+                "kind": d.kind,
+                "lift_witness": witness is not None,
+                "witness_path": None if witness is None else witness.path,
+            }
+        finally:
+            owner.close()
+            del owner
+            gc.collect()
+
+
+def screen_pick(rows_by_candidate):
+    """Amendment A3 r2 item 3: the first candidate, in SCREEN_ORDER, that reads CAPACITY or
+    STATE+CAPACITY with a lift witness on EVERY screened seed (STATE alone does not count; DATA on any
+    seed excludes it). Returns its id, or None (no eligible candidate)."""
+    for pid in SCREEN_ORDER:
+        rows = rows_by_candidate.get(pid)
+        if rows and all(
+            r["kind"] in ("CAPACITY", "STATE+CAPACITY") and r["lift_witness"] for r in rows
+        ):
+            return pid
+    return None
+
+
 def main():
     """Constructed rule red/control only; no trained arm or deciding seed."""
     fed = [9] * 8

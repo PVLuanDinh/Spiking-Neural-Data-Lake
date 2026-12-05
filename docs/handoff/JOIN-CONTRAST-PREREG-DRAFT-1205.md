@@ -347,7 +347,8 @@ admits a unit (docs/handoff/join-contrast-pilot/).
    `capacity_certificate.diagnose(learner, texts, labels, history_texts=None, units=())`, where
    `texts = tuple(Reader(learner, history=False).text(e) for e in epoch)`,
    `labels = tuple(e[-1].label for e in epoch)`, and `epoch` is the single epoch of
-   `problem.teach_epochs(seed, 1)`. These are the arguments the adapter passes at zero units (growth_loop.py
+   `problem.teach_epochs(seed, 1)` (built as `feed_readout.screen_candidate`; the pick is `feed_readout.screen_pick`).
+   These are the arguments the adapter passes at zero units (growth_loop.py
    `CanonicalGrowthAdapter.__init__` item construction and `diagnose` with no grown context). The record states that
    this is the adapter's reading at zero units. That equivalence is UNVERIFIED; reviewer A or B checks it. Recorded
    per seed: the kind, whether a lift witness exists (`witness is not None`) and its path.
@@ -371,6 +372,10 @@ admits a unit (docs/handoff/join-contrast-pilot/).
    stack. It carries r2 item 9's expiry line: the result is tied to the pre-repair learner by name, and a re-read is
    owed when G2's stack repair lands. If A and B do not confirm, the contrast is deferred until G2's repair:
    INCONCLUSIVE by design, no NULL-RECORD. This thread does not write the adapter change.
+   **Update (10:59Z):** reviewers A and B CONFIRMED on engine grounds that the adapter should accept c1d and S0C1,
+   as its own commit written by the G3 runners thread; its sha is pinned here once A and B have read it. Their
+   stated limit, carried here: **acceptance is not solvability.** C16 passed with the stack off, and whether the
+   stacked learner solves c1d or S0C1 on the posed path is unmeasured.
 6. **One attempt.** If fewer than half of 9960-9967 solve A in attempt 4, or no candidate is eligible, the contrast
    is deferred until G2's repair, with no further change of problem.
 7. **Sizing and disclosure.** Sizing and the band come from attempt 4 alone. Selecting A on these same seeds is

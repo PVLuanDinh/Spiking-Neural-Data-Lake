@@ -31,3 +31,18 @@ def test_return_rows_start_at_zero_with_the_source_sign():
         {"source": "a", "sign": 1, "weight": 0.0, "delay": 0},
         {"source": "b", "sign": 1, "weight": 0.0, "delay": 0},
     ]
+
+
+def _rows(kind, witness=True, n=8):
+    return [{"kind": kind, "lift_witness": witness} for _ in range(n)]
+
+
+def test_the_screen_picks_the_first_candidate_with_capacity_and_a_witness_on_every_seed():
+    assert fr.SCREEN_ORDER == ("c1d", "i.S0C1", "ac1d", "aii")
+    rows = {"c1d": _rows("SEPARABLE"), "i.S0C1": _rows("CAPACITY"), "ac1d": _rows("CAPACITY")}
+    assert fr.screen_pick(rows) == "i.S0C1"
+    one_off = _rows("CAPACITY")[:7] + [{"kind": "DATA", "lift_witness": False}]
+    assert fr.screen_pick({"c1d": one_off, "ac1d": _rows("STATE+CAPACITY")}) == "ac1d"
+    assert fr.screen_pick({"c1d": _rows("STATE")}) is None  # STATE alone does not count
+    assert fr.screen_pick({"c1d": _rows("CAPACITY", witness=False)}) is None
+    assert fr.screen_pick({"ii.xor": _rows("CAPACITY")}) is None  # excluded as A
