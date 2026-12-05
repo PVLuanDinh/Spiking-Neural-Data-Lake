@@ -419,10 +419,10 @@ def carried_rows(seed, world, stream, cell, n=None, switch_last=False, forms=Non
         put_rows = _rows_for(learner, pid, forms[i])
         try:
             out = gd.sit(learner, pid, seed, CAP, _problem(pid, forms[i]))
-        except OverflowError:  # the learner's own arithmetic ran away under this cell: void here
+        except Exception as error:  # any error in the stream: void here, a crashed summary, no rows
             return [], {
                 "arm": "summary", "seed": seed, "world": world, "stream": stream, "cell": cell,
-                "crashed": f"OverflowError at problem {i}",
+                "crashed": f"{type(error).__name__} at problem {i}",
             }  # fmt: skip
         epoch["upto"] = 0
         if cell == "replay":
@@ -694,9 +694,15 @@ def a3_carried(fresh_file, seed, world, forms=A3_FORMS):
         raise FileNotFoundError(f"{fresh_file}: the fresh rows are filed before any carried row")
     out = []
     for cell in CELLS_A3:
-        rows, summary = carried_rows(
-            seed, world, "A", cell, forms=["same"] * len(forms) if cell == PLANT else forms
-        )
+        try:
+            rows, summary = carried_rows(
+                seed, world, "A", cell, forms=["same"] * len(forms) if cell == PLANT else forms
+            )
+        except Exception as error:  # the rule: any error files a crashed summary; never run again
+            rows, summary = [], {
+                "arm": "summary", "seed": seed, "world": world, "stream": "A", "cell": cell,
+                "crashed": f"{type(error).__name__} outside a sitting",
+            }  # fmt: skip
         out += [*rows, summary]
     return out
 
@@ -733,6 +739,13 @@ def a3_reading(fresh, carried, seeds, later=4, share=A3_SHARE):
         ):
             raise ValueError(f"{cell}: the rows are not exactly the {len(seeds)} claimed seeds")
         crashed = len(down)
+        if crashed == len(seeds):  # nothing ran in this cell: nothing to read
+            out[cell] = {
+                "judged": cell in JUDGED_A3, "label": "UNREAD" if cell in JUDGED_A3 else "not judged",
+                "would_read": "UNREAD", "sentence_must_state": [], "seeds": len(seeds),
+                "crashed": crashed, "solved_by_problem": {},
+            }  # fmt: skip
+            continue
         lost_end = sum(r["lost_end"] for r in mine if r["solved"])
         worst = sum(r.get("worst_epoch_loss_solved", 0) for r in summaries)
         solved, fresh_solved, unsolved, unread, cost, filler = {}, {}, [], [], {}, {}

@@ -276,7 +276,7 @@ cost of 4 with SD 6, and above 0.8 at SD 7; sixteen seeds would give about 0.75.
 block is the cap; futility: NOT RESOLVED is reported as such and nothing further is tried on these seeds.
 
 
-## Amendment 3 (r3, 2026-12-05 19:40Z: r1 confirmed by both reviewers at 299cd58, with its judged cells and both co-primaries frozen before the fixture "why" look reported; r2 adds the one extra reported cell the look earned, with the reviewers' four lines; r3 adds the reading guards; instrument built; no seed claimed): `combined` against `protect.full` when later problems conflict
+## Amendment 3 (r4, 2026-12-05 19:45Z: r1 confirmed by both reviewers at 299cd58, with its judged cells and both co-primaries frozen before the fixture "why" look reported; r2 adds the one extra reported cell the look earned, with the reviewers' four lines; r3 adds the reading guards and r4 the crash rule; instrument built; no seed claimed): `combined` against `protect.full` when later problems conflict
 
 Amendment 2 showed the two freezes that held everything (`protect.full`, `fillfreeze`) do not learn a later
 problem with a different pair of answers within 320 presentations, while `combined` (fillers never trained,
@@ -342,6 +342,12 @@ at the cap, so this line is expected to be used.
 - A crashed stream is checked before "fails": a later problem fails only if solved plus crashed is still
   below 21; otherwise, with any crashed seed, the co-primary is UNREAD. A crashed row is never accepted. A
   loss already seen on the seeds that ran is a loss whatever crashed.
+- The crash rule (r4, reviewer A, as on the G3 block): ANY error in a carried stream, not only an arithmetic
+  overflow, files a crashed summary for that seed and cell with the error's name; the seed is never run
+  again and never replaced. If every seed of a cell crashed the cell reads UNREAD. An error in a FRESH
+  sitting files nothing, so the reading refuses the block (an instrument fault, reported as such). The
+  author's line, for the record: a process killed from outside (no summary written, e.g. the cloud's two-hour
+  limit) is not a stream error; that seed's file is run again from its start and the re-run is disclosed.
 - When the label is UNREAD but one half failed, the result note and the sentence for the owner state both
   halves separately, e.g. "forgets; learning unread".
 - "No conflict shown on this stream" is a field of the reading (true when `protect.full` solved all four

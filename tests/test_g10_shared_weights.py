@@ -621,3 +621,31 @@ def test_amendment_3_rows_cover_the_judged_and_reported_cells(tmp_path):
     rows = sw.a3_carried(filed, SEED, 0, forms=FORMS4)
     plant = [r for r in rows if r["cell"] == sw.PLANT and r["arm"] == "carried"]
     assert {r["form"] for r in plant} == {"same"} and {r["cell"] for r in rows} == set(sw.CELLS_A3)
+
+
+def test_any_error_in_a_carried_stream_files_a_crashed_summary(monkeypatch):
+    sit, calls = sw.gd.sit, []
+
+    def failing(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("not an overflow")
+        return sit(*args, **kwargs)
+
+    monkeypatch.setattr(sw.gd, "sit", failing)
+    rows, summary = sw.carried_rows(SEED, 0, "A", "a", n=3)
+    assert rows == [] and summary["crashed"] == "RuntimeError at problem 1"
+
+
+def test_a_cell_whose_every_seed_crashed_reads_unread():
+    out = sw.a3_reading(*_a3_rows(crashed=24))["combined"]
+    assert out["label"] == "UNREAD" and out["crashed"] == 24
+
+
+def test_an_error_outside_a_sitting_also_files_a_crashed_summary(monkeypatch, tmp_path):
+    filed = tmp_path / "fresh.jsonl"
+    filed.write_text("{}\n", encoding="utf-8")
+    monkeypatch.setattr(sw, "carried_rows", lambda *a, **k: 1 / 0)
+    rows = sw.a3_carried(filed, SEED, 0, forms=FORMS4)
+    assert len(rows) == len(sw.CELLS_A3)
+    assert all(r["crashed"] == "ZeroDivisionError outside a sitting" for r in rows)
