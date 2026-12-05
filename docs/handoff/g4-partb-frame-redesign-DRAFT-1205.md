@@ -139,3 +139,41 @@ is the fallback, not the first choice.
 Accepted as pinned: 5 equal-count theta blocks with the bar on the cross-fitted fraction and kernel scoring on the
 single full fit; both noise references at 20 draws, median, never a bar; npz hash refusal; "the planted stage cannot
 catch a wrong frame".
+
+## 8. RECORD -- F2's validity check on H01 positions (2026-12-05 ~20:2xZ, head dd0a8676; A+B go 20:10Z)
+
+Rows: specs/022-unified-brain-arc/evidence/g4-partb/f2-validity-1205.json. Read: positions (xyz_nm) and layer bands
+only. The hash gate (`t3._verified`) checks the full sha256 (a1d0491a..., matched) and compares the edge array's
+LENGTH to the pinned count, as the planted stage's loader always has. No edge identity, endpoint or statistic was
+used. No seed was used.
+
+| quantity | value | role |
+|---|---|---|
+| cross-fitted soma violation fraction (W = 5) | **0.364 (5,173 of 14,215)** | the bar: <= 0.05 |
+| in-sample fraction | 0.096 | reported |
+| whole-band order on depth | holds | gate |
+| vanishing normal (min near-soma gradient / median) | 0.69 (no) | gate (refuse below 0.05) |
+| full-hull minimum / median (note) | 0.68 | note only |
+| model noise floor (bands drawn from the fit, 20 draws, median) | **0.094** | reference, never a bar |
+| boundary shuffle (+/- 1 band near cut-points, 20 draws, median) | 0.42 | reference, never a bar |
+| D_MAX (first 25 um bin with >= 10 % of pairs over 30 degrees) | 825 um | claim limit if F2 had passed |
+
+**Reading: REFUSED_FRAME (F2).** The cross-fitted fraction is 0.364 against the 5 % bar. Pre-registered (section 4
+item 4, 7 item 2): no tuning, no F2'. Seeds 10350-10357 are not read under F2 (7 item 8).
+
+What the references show (not a verdict):
+- **The stated limit holds (section 4 item 5).** The fitted model's OWN noise floor is 0.094. Bands drawn from the
+  model that best explains them already violate the soma-level W = 5 statistic on 9.4 % of somata. So on H01's
+  labels the 5 % soma-level bar is out of reach for this smooth-frame family, not just for this fit. The in-sample
+  fraction (0.096) sits on that floor.
+- **Cross-fitting doubles it again** (0.364 vs 0.096). Degree-2 extrapolation from four polar-angle blocks into the
+  fifth bends the depth field, so out of sample F2 is worse than the refused single centre (0.197).
+- Mechanism, seen while building, on a synthetic tilted sheet with 20 um label noise: in-sample 0.09, noise floor
+  0.07. The statistic sits above 5 % at modest label noise. And in a thin slab (H01 is ~150 um in z), the fitted z
+  terms tilt the normals, so many pairs exceed 30 degrees even on a plane.
+
+**Cascade, next:** per section 4 item 4 and 7 item 7, Part B moves to **F3** (T3's 3-D Euclidean distance with Part
+B's pathway cells, recorded "Euclidean, not tangential", with its bias stated) by this dated line. Alternatively,
+Part B ends REFUSED and the density question goes to the owner. F3 needs its planted rows on 10900-10947 under F3's
+identity, then the ONE H01 read on 10350-10357. Its record is marked: kernel length an upper bound, density per
+volume.
