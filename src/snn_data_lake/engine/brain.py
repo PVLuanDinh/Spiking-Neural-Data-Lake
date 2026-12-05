@@ -6333,28 +6333,36 @@ class Brain:
         staged._g9_context = actor_context(actor)
         staged._g9_carriers = self._g9_carrier_map(actors)
 
-    def retire_posed_unit(self, problem_id, unit_id, *, held_read=None, ledger=None):
-        """The retire guard (C+D 2026-12-05 20:56Z, rule Q; row in PR 48 BATTERY-OWED-f32.md): a
-        retire of posed actor `problem_id`'s unit `unit_id` as ONE transaction (P2, the shape of the
-        join and leave wrappers on PR 31).
+    def retire_posed_unit(self, problem_id, unit_id, *, ledger):
+        """The retire guard (C+D 2026-12-05 20:56Z, rule Q; chat leg 21:00Z; folds 21:09Z; row in
+        PR 48 BATTERY-OWED-f32.md): a retire of posed actor `problem_id`'s unit `unit_id` as ONE
+        transaction (P2, the shape of the join and leave wrappers on PR 31).
 
-        - Owner SOLVED: `held_read(actor) -> (bool, ...)` reads the owner's held items (learning
-          off, no event; e.g. through `PosedActor.read_held`) on the live actor and on a staged
-          retired copy. Any item held before and lost after: REFUSED, the unit kept, one
-          `retire_refused` row in `ledger`, returned. Zero lost: the retire is journaled with
-          `trial` = {judged, items, lost: 0}. The learner is not unfrozen (its solved stamp is
-          carried to the staged actor). Only the owner is read: `_g9_apply_source` refuses a unit
-          another actor holds, and a feed is mixed only into its own actor's read on its own
-          per-episode reservoir fork, so no other reader can see the retire.
+        - Owner SOLVED: the transaction itself reads the owner's held items, one per taught episode
+          of the problem's first teach epoch at the factory's seed (as growth_loop.held_items), by
+          `PosedActor.read_held` (learning off, no event, the actor's own snapshot and rollback) on
+          the live actor and on a staged retired copy. No caller-supplied judge. Any item held
+          before and lost after: REFUSED, the unit kept, a `retire_refused` row. Zero lost: the
+          retire is journaled with `trial` = {judged, items, lost: 0}. The learner is not unfrozen
+          (its solved stamp is carried to the staged actor). Only the owner is read:
+          `_g9_apply_source` refuses a unit another actor holds, and a feed is mixed only into its
+          own actor's read on its own per-episode reservoir fork, so no other reader sees it.
         - Owner UNSOLVED: the owner's own growth step, journaled with no trial, `trial` =
           RETIRE_UNTRIALED.
-        - Chat leg (C+D 21:00Z): a unit in the PUBLISHED chat context is REFUSED (a
-          `retire_refused` row) until the fixed-probe chat read is built (owed). Every retire row
-          names the published problem, the unit's out-weight norm and RETIRE_RECOVERY.
-        Every refusal writes its row to `ledger` (the grower's). First live retire is Luan's yes."""
+        - Chat leg: a unit in the PUBLISHED chat context is REFUSED until the fixed-probe chat read
+          is built (owed). This comes first, so a published owner cannot retire even when unsolved.
+          Every retire row names the published problem, the unit's out-weight norm, RETIRE_RECOVERY.
+        Every refusal past the unit lookup writes a `retire_refused` row to `ledger` (the
+        grower's): published unit, stale published context, no registered held texts, a held read
+        with no item held, a lost item. First live retire is Luan's own yes.
+        P3 DISPOSITION, dated 2026-12-05 (reviewers C and D): no live caller issues a retire
+        (this method and the retire op); trigger = the first loop or owner caller that issues
+        one, which also needs the owed fixed-probe chat read; expires 2026-12-31. On lapse it is
+        removed, with history kept, never silently kept."""
         import math
 
         from snn_data_lake.readout.posed_problem import RETIRE_RECOVERY, RETIRE_UNTRIALED, _need
+        from snn_data_lake.readout.taught_problems import PROBLEMS
 
         with self._r2_lock:
             _need(problem_id in (self._g9_actors or {}), "retire before actual posed owner binding")
@@ -6374,6 +6382,8 @@ class Brain:
                 # chat leg (C+D 21:00Z): owed before the first live retire is a fixed-probe chat
                 # read on the staged copy; until it is built, a published unit is not retired
                 return refuse("unit in the published chat context", published=published)
+            if published == problem_id:
+                return refuse("stale published context: owner published, unit not listed")
             value = {
                 "op": "retire",
                 "problem_id": problem_id,
@@ -6387,15 +6397,22 @@ class Brain:
             if actor.reader.solved is None:
                 value["trial"] = RETIRE_UNTRIALED
             else:
-                _need(callable(held_read), "a solved owner's retire is judged: held_read required")
-                before = tuple(held_read(actor))
+                if problem_id not in PROBLEMS:
+                    return refuse("no registered held texts for a solved owner")
+                (epoch,) = PROBLEMS[problem_id].teach_epochs(actor.factory["seed"], 1)
+
+                def held(a):
+                    return tuple(
+                        a.read_held([[t.text, t.role, None] for t in ep]) == ep[-1].label
+                        for ep in epoch
+                    )
+
+                before = held(actor)
                 staged = actor.retired(value, self._g9_birth_records())
                 _need(staged.reader.solved == actor.reader.solved, "a retire never unfreezes")
-                after = tuple(held_read(staged))
-                _need(
-                    len(before) == len(after) > 0 and any(before),
-                    "the before and after reads cover the same held items",
-                )
+                after = held(staged)
+                if not any(before):
+                    return refuse("held read holds no item", items=len(before))
                 lost = [
                     i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b and not a
                 ]

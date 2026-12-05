@@ -144,37 +144,94 @@ def _twin_episode():
     return next(iter(PROBLEMS["ii.twin"].teach_epochs(0, 1)))[0]
 
 
-def test_a_solved_owner_losing_a_held_item_is_refused_and_keeps_the_unit():
+class _Eq:
+    """A planted answer: equal (or never equal) to every label."""
+
+    def __init__(self, equal):
+        self.equal = equal
+
+    def __eq__(self, other):
+        return self.equal
+
+    __hash__ = None
+
+
+def _plant(monkeypatch, answer):
+    """PLANTED held read (disclosed): PosedActor.read_held answers by `answer(actor, k)` for the
+    k-th read on that actor; the transaction's own comparison and loss rule run unchanged."""
+    from snn_data_lake.readout.posed_problem import PosedActor
+
+    counts = {}
+
+    def fake(self, turns, **kw):
+        k = counts.get(id(self), 0)
+        counts[id(self)] = k + 1
+        return _Eq(answer(self, k))
+
+    monkeypatch.setattr(PosedActor, "read_held", fake)
+
+
+def _items():
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    (epoch,) = PROBLEMS["ii.xor"].teach_epochs(0, 1)
+    return len(epoch)
+
+
+def test_a_solved_owner_losing_a_held_item_is_refused_and_keeps_the_unit(monkeypatch):
     with _private_brain() as (brain, _):
         ledger, xor = _solved_xor(brain)
         assert xor.reader.solved is not None
         uid, n = xor.units[0].unit_id, len(_sources())
-
-        def planted(actor):  # a planted loss: item 1 held on the live actor, lost on the copy
-            return (True, actor is xor)
-
-        with pytest.raises(PosedRefused, match="held_read required"):
-            brain.retire_posed_unit("ii.xor", uid, ledger=ledger)
-        row = brain.retire_posed_unit("ii.xor", uid, held_read=planted, ledger=ledger)
-        assert row["reason"] == "held items lost" and row["lost"] == [1] and row["items"] == 2
+        _plant(monkeypatch, lambda actor, k: actor is xor or k == 0)  # copy loses items 1..
+        row = brain.retire_posed_unit("ii.xor", uid, ledger=ledger)
+        assert row["reason"] == "held items lost" and row["items"] == _items()
+        assert row["lost"] == list(range(1, _items()))
         assert ledger.events()[-1] == row and len(_sources()) == n
         assert brain._g9_actors["ii.xor"] is xor and uid in {u.unit_id for u in xor.units}
 
 
-def test_a_solved_owner_with_zero_loss_retires_judged_and_stays_frozen():
+def test_a_solved_owner_whose_held_read_holds_nothing_is_refused_with_a_row(monkeypatch):
+    with _private_brain() as (brain, _):
+        ledger, xor = _solved_xor(brain)
+        uid, n = xor.units[0].unit_id, len(_sources())
+        _plant(monkeypatch, lambda actor, k: False)
+        row = brain.retire_posed_unit("ii.xor", uid, ledger=ledger)
+        assert row["reason"] == "held read holds no item" and ledger.events()[-1] == row
+        assert len(_sources()) == n
+
+
+def test_a_stale_published_context_is_refused_with_a_row():
+    with _private_brain() as (brain, _):
+        ledger, xor, _ = _two_actors(brain)
+        uid = xor.units[0].unit_id
+        context = dict(brain.brain._ixn._g9_context, problem_id="ii.xor")  # PLANTED stale context
+        brain.brain._ixn._g9_context = context
+        row = brain.retire_posed_unit("ii.xor", uid, ledger=ledger)
+        assert row["reason"].startswith("stale published context") and ledger.events()[-1] == row
+
+
+def test_a_solved_owner_with_zero_loss_retires_judged_and_stays_frozen(monkeypatch):
     with _private_brain() as (brain, _):
         ledger, xor = _solved_xor(brain)
         stamp, uid = xor.reader.solved, xor.units[0].unit_id
-
-        def unchanged(actor):  # zero loss by construction: the transaction's commit path
-            return (True, True, False)
-
-        assert brain.retire_posed_unit("ii.xor", uid, held_read=unchanged, ledger=ledger) is None
+        with monkeypatch.context() as m:
+            _plant(m, lambda actor, k: True)
+            assert brain.retire_posed_unit("ii.xor", uid, ledger=ledger) is None
         value = json.loads(_sources()[-1])
-        assert value["trial"] == {"judged": ["ii.xor"], "items": 3, "lost": 0}
+        assert value["trial"] == {"judged": ["ii.xor"], "items": _items(), "lost": 0}
         after = brain._g9_actors["ii.xor"]
         assert after.reader.solved == stamp and uid not in {u.unit_id for u in after.units}
-        # the real read runs on both the live and the staged actor (no event, no journal row)
+        # the real read runs on the committed actor (no event, no journal row)
         n = len(_sources())
         _held("ii.xor")(after)
         assert len(_sources()) == n and brain._r2_fault is None
+
+
+def test_the_retire_transaction_takes_no_caller_judge():
+    import inspect
+
+    from snn_data_lake.engine.brain import Brain
+
+    params = inspect.signature(Brain.retire_posed_unit).parameters
+    assert list(params) == ["self", "problem_id", "unit_id", "ledger"]
