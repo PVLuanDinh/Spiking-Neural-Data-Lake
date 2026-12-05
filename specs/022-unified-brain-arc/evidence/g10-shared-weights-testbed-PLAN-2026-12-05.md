@@ -379,6 +379,12 @@ numbers and board line written on the dated line below before any seed.
   `python -m snn_data_lake.instruments.g10_shared_weights read3 FRESH CARRIED 48665 24`
   (first seed 48665, count 24; the reading refuses any other set of seeds). Order: this line, fresh rows
   filed, carried rows, the reading.
+- Pins on the outside-kill line (both reviewers, relayed 19:30Z and 19:31Z; written here after the fresh rows
+  had run, 37 seconds with no kill and no re-run, and BEFORE any carried row; disclosed as late by that much):
+  (1) a re-run of a seed is allowed only if its file holds no row and no summary for that seed; anything of
+  that seed present is a crashed seed, not a kill; if partial rows exist for a killed seed the run stops and
+  comes back to both reviewers; (2) nothing from a killed process is looked at; (3) no re-run after the
+  reading has been opened; (4) each re-run is listed in the result note by seed with its cause.
 
 Sample size (P1) for amendment 3: twenty-four seeds. The co-primaries are counts, not means, so no SD sizes
 them: co-primary 1 is "zero on every seed", whose reach is the 11.7% bound above; co-primary 2 is a share, 21
