@@ -37,7 +37,7 @@ writable set therefore has to be a short authored list, which is what the debate
 | growth batch size | `growth/column_batch.py`, `K_PRIMARY`, read by `batch_size(arm, k)` | 8 | the growth loop on main does not import it; the binding site is on the engine landing branch (PR 18 / PR 23) and must be re-read on the composed head |
 | teaching-to-replay ratio at sleep | no single constant on main. Nearest: `sleep/sleep_consolidation.py`, `_REPLAY_BUDGET` | 16 | R2 sleep replay, where a teaching-to-replay ratio would live, is on the landing branch; OWED: name the one value there |
 | readout learning rate | `readout/interaction_learning.py`, `SpikingInteractionLearner.__init__`, `lr` | 0.06 | callers pass their own (0.08, 0.10 in self-checks); the live caller's value must be read on the composed head |
-| the chooser's own three values | undecided which three. If author finding F1 holds, the existing selector's are `infra/brain_native_selfbuild.py`: `_SELECT_LR` (0.02), `_W0`, `_FUTILE_LIMIT` | see file | for the reviewers with F1 |
+| the chooser's own values | `infra/brain_native_selfbuild.py`: `_SELECT_LR` and `_W0`; plus a NEW step size for the settings source (no site yet) | 0.02; 0.1; OWED | proposed in the amendment's section 6 (r3.1), for the reviewers to confirm. `_FUTILE_LIMIT` (3) is OUT: a circuit breaker |
 
 Decided OUT and located: `growth/growth_loop.py` `A_MAX` (3, the attempt count), `BudgetValues.k_max` (3),
 `BudgetValues.beta` (the budget multiplier), `BudgetValues.first` (52).

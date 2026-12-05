@@ -55,7 +55,9 @@ Part (a): the loop; single pass; compute-matched single pass; random question se
 carried state reset between passes; coin self-check at the same pass rate; lake recall neutered.
 
 The writable set is exactly D5's: growth batch size, teaching-to-replay ratio at sleep, readout learning rate, the
-chooser's own three values; each with a pre-registered range, OWED, global. Their binding sites are named on the
+chooser's own values (its learning rate, its initial preference, the settings source's step size; the amendment's
+section 6); each with a pre-registered range, OWED, global, and each a lake value. Red 11: no code-edit source names
+a writable value as a target (a static cross-check of the census against every source's target list). Their binding sites are named on the
 composed head before freeze (`rsi-policy-constants-census-2026-12-05.md`, section 3).
 
 ## 4. Endpoints

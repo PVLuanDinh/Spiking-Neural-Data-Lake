@@ -80,7 +80,11 @@ Forgetting is read per arm. *Losing: r0's "VOID the generation".*
 
 *Losing: r0's longer per-region list.*
 
-**D6. Code self-edit.** No code change now. Every G10 arm asserts it OFF. The two-writer overlap (the code path and the policy path changing the same number) is an open item
+**D6. Code self-edit.** No code change now. Every G10 arm asserts it OFF. **Closed 2026-12-05 by both reviewers'
+rule (relayed 08:55Z):** every number in the writable set lives in the lake (moving the two selector constants
+there is an ordinary build step, not a self-edit); no code-edit source may name any of them as a target; a static
+red cross-checks the writable-set census against every source's target list; in G10 arms only the settings source
+exists. What stays open is only the live arming. The earlier wording follows for the record: the two-writer overlap (the code path and the policy path changing the same number) is an open item
 to settle before any self-change is armed on the live brain. Arming on the live brain is always the owner's own yes.
 
 **D7. P0.** No amendment now. Amend when the G10 pre-registration is frozen and its reds are counted, in text the
@@ -187,8 +191,18 @@ menu holds zero candidates on main. G10 uses this selector and builds no second 
 1. **Reward comes from the KEEP problems, never the EXAM.** The scorer returns only the KEEP outcome to the
    chooser; the gate outcome stays a veto. (r2's "a reward from the sealed scorer" broke design rules 4 and 5.)
 2. **The rungs, pinned.** The selector's learned weights are its KNOWLEDGE: rung 2, tested by KNOWLEDGE-FROZEN.
-   D5's "the chooser's own three values" are its LEARNING-RULE values, on main `_SELECT_LR` (0.02), `_W0` (0.1) and
-   `_FUTILE_LIMIT` (3). ONE-LEVEL = weights learn, those three fixed at generation 0. Rung 3 = the brain also
+   D5's "the chooser's own three values" are its LEARNING-RULE values. **Proposed final list, read from the code
+   (r3.1, for both reviewers to confirm; "three" was r0's guess, never decided):**
+   (i) `_SELECT_LR` (0.02), the selector's three-factor learning rate;
+   (ii) `_W0` (0.1), the initial preference of an untried candidate (reviewer A: weak; it only affects untried
+   candidates and may show no effect on a small menu, and the claim says so);
+   (iii) NEW, the settings source's step size: how far one proposal moves a value, as a fraction of that value's
+   registered range (reviewer B: this is D5's meaning; it is stored in the lake).
+   Not a fourth: the selector's cell takes trace constants (`tau_e` and the STDP windows) but this path never uses
+   them, because it writes a one-hot eligibility minus its mean directly; so reviewer A's "a trace or decay constant
+   if one exists" finds none in use. OUT: `_FUTILE_LIMIT` (3), a circuit breaker, never writable, on the same side
+   as the exam and the safety files (both reviewers); the reward polarities and the [0, 1] weight clip, fixed.
+   ONE-LEVEL = weights learn, those three fixed at generation 0. Rung 3 = the brain also
    changes those three and beats ONE-LEVEL. Reviewer A asked for a CHOOSER-FROZEN arm; reviewer B noted a selector
    with no experience picks at random, which is SHAM-SELECT. Resolved here: they are the same arm, named SHAM-SELECT.
    OWED check before freeze: that the selector at `_W0` with learning off is exactly uniform over the menu (ties and
