@@ -23,6 +23,9 @@ PROBLEM_IDS = (
 )
 ARMS = ("NEG", "ZERO", "ENC0")
 T_INS = (2, 4, 8)
+#: D's join-sized cell: six single signed joins (draw seeds 1-3 x sign +1/-1) and one 8-join copy
+JOIN_DRAWS = tuple((seed, sign) for seed in (1, 2, 3) for sign in (1, -1))
+JOIN_CHAIN = 8
 SCALES = (4, 16)
 
 
@@ -47,6 +50,15 @@ def arm_pool(base, arm, *, scale=1.0, t_in=None):
         _recompile(p)
     if t_in is not None:
         p.t_in = int(t_in)
+    return p
+
+
+def joined_pool(base, draws):
+    """A copy of THE reservoir with real joins applied by the pool's own draw and apply (the
+    encoder row = row 0's, as tests/test_r1_solved_line_set.py::_join_one)."""
+    p = copy.deepcopy(base)
+    for seed, sign in draws:
+        p.apply_join(p.draw_join(sign, seed, p.w_in[0].copy()))
     return p
 
 
@@ -179,6 +191,22 @@ def problem_cells(brain, problem, seed, teach_epochs):
         }
     c0["line_values"] = len(read_eps) * n
 
+    # join-sized report cell (D): born lines only (an open learner reads its first n lines; the
+    # joined lines are beyond them), per-event reset as built, answers by the taught learner
+    def join_cell(p):
+        pc = episode_reads(p, read_eps, reset_each=True)
+        return {
+            "params_differ": bool(p.params_fingerprint() != base.params_fingerprint()),
+            "lines_moved": sum(_moved(a[0][:n], b[0][:n]) for a, b in zip(pc, pc_intact)),
+            "answers_changed": sum(
+                respond(list(a[0][:n])) != respond(list(b[0][:n])) for a, b in zip(pc, pc_intact)
+            ),
+        }
+
+    c0["JOIN1"] = {f"{seed}{'+' if sign > 0 else '-'}": join_cell(joined_pool(base, [(seed, sign)]))
+                   for seed, sign in JOIN_DRAWS}
+    c0["JOIN8"] = join_cell(joined_pool(base, [(s, 1 if s % 2 else -1) for s in range(1, JOIN_CHAIN + 1)]))
+
     # C1 carried: one fork, no reset between episodes
     c1_intact = episode_reads(base, read_eps, reset_each=False)
     c1 = {"line_values": len(read_eps) * n}
@@ -234,10 +262,15 @@ def main(argv):
         try:
             cfg = dict(brain.reservoir.config)
             for pid in PROBLEM_IDS:
+                latch_before = brain._r2_fault
                 try:
-                    rows.append(problem_cells(brain, PROBLEMS[pid], seed, epochs))
-                except Exception as exc:  # recorded, never hidden: a problem that cannot bind
-                    rows.append({"problem": pid, "error": f"{type(exc).__name__}: {exc}"})
+                    row = problem_cells(brain, PROBLEMS[pid], seed, epochs)
+                except Exception as exc:  # recorded, never hidden: NOT READ by name
+                    row = {"problem": pid, "error": f"{type(exc).__name__}: {exc}"}
+                # whether an earlier fault closed the brain's latch before this problem
+                row["r2_fault_before"] = None if latch_before is None else str(latch_before)
+                row["r2_fault_after"] = None if brain._r2_fault is None else str(brain._r2_fault)
+                rows.append(row)
         finally:
             brain.close()
     out.mkdir(parents=True, exist_ok=True)

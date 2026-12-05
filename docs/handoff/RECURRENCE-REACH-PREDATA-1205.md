@@ -1,4 +1,4 @@
-# Recurrence reach on posed reads: pre-data text (2026-12-05, r1)
+# Recurrence reach on posed reads: pre-data text (2026-12-05, r2)
 
 UNCERTIFIED, draft PR 31, not to merge. Asked by the coordinator 19:05Z (for C+D), with the
 steps 6-8 thread's facts of 19:06Z. Nothing on the measured seeds has been run.
@@ -23,7 +23,11 @@ T_in = 1 before recurrence can act?
   epoch's episodes, label-free.
 - Problems: every entry of taught_problems.PROBLEMS: ii.xor, ii.twin, aii, c1d, ac1d (1 turn per
   event), i.S0C0, i.S1C0, i.S0C1, i.S1C1, U, U_S (3 turns per event, carried within the event).
-  A problem that cannot bind is recorded with its error, never dropped.
+  A problem that errors at bind is recorded as NOT READ by name and makes the census incomplete.
+  Each row records the brain's R2 fault latch before and after it, to show whether an early fault
+  closed the latch for later problems.
+- The learner seed is 0 on every brain seed (the fixture factory), so answer counts vary by pool
+  (brain seed) only.
 
 ## Arms (copies of THE reservoir; the brain's pool is never edited)
 
@@ -41,6 +45,13 @@ T_in 1, g 4, k 8, lambda 0.9, w 0.25.
 - **C2 ticks (cause 2, T_in)**: per-event reset as built, T_in raised to 2, 4, 8 on the copy; NEG and
   ZERO against intact at the same T_in. Lines moved only (the learner was taught at T_in 1).
 - **C3 magnitude (report only)**: recurrent weights x4 and x16 against ZERO, as built otherwise.
+
+- **Join-sized cell (report, D)**: real joins on copies by the pool's own draw and apply (encoder
+  row = row 0's): six single joins (draw seeds 1-3, sign +1 and -1) and one copy with 8 joins
+  (seeds 1-8, alternating sign). Per event reset as built; counted on the learner's born lines
+  (an open learner reads its first n lines; joined lines lie beyond them): lines moved, answers
+  changed, params_differ. NEG and ZERO are the largest possible changes; a real join re-points
+  only the entries its coin moves (about 8-16 synapses).
 
 C1, C2 and C3 change the pool's regime: they are diagnostics, never "the brain as built".
 
@@ -66,11 +77,11 @@ after a reset (no earlier spike for recurrence to deliver), which neither cause 
 
 ## What it decides (proposal for C+D)
 
-A lost held item holds the join or leave on every label, BLIND included; on BLIND a loss also voids
-the label (it should be impossible). Only the claim "this read judged the wiring" is limited: it is
-made on REACHES ANSWERS problems only. On BLIND the read is labelled HELD BY STRUCTURE / NOT READ,
-pinned by a red. On REACHES LINES (C's position, D may debate) the read counts as real but its
-sensitivity is not shown.
+Merged C+D (r2): a held read counts as judged only on a REACHES ANSWERS problem, and its
+transaction row quotes that problem's join-sized cell. REACHES LINES is reported, not counted
+(sensitivity not shown). On BLIND the read is labelled HELD BY STRUCTURE / NOT READ, pinned by a
+red. A lost held item holds the join or leave on every label; on BLIND a loss also voids the label
+(it should be impossible).
 
 ## Disclosure: instrument check before this text
 
@@ -80,7 +91,8 @@ seed 0: every 1-turn problem moved 0 line and 0 membrane values under NEG and ZE
 146-1088); every 3-turn problem moved lines (NEG 220, ZERO 138 of 2048) and some answers; C1 moved
 lines on 1-turn problems (ii.xor NEG 71 of 1024); C2 moved lines from T_in 2; C3 moved 0 on 1-turn
 problems. So the expected outcome is known from one seed; the eight seeds above test that it holds.
-This differs from the steps 6-8 thread's "4 percepts on one fork with no reset move 0": their path
-should be compared with C1 before either is read as the cause.
+This differs from the steps 6-8 thread's "4 percepts on one fork with no reset move 0". Neither
+figure is read as the cause until that thread reruns its four percepts with the fingerprint assert
+and a direct carried fork and compares, percept by percept, with C1 on fixture seed 0.
 
 Runtime: about 40 s per seed at 1 epoch; at 10 epochs expected a few minutes per seed.
