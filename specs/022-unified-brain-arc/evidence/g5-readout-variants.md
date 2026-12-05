@@ -2539,3 +2539,76 @@ pre-AMD-1 pool and is never rerun. The spent ledger already refuses those seeds.
 were re-pinned on the factory pool at fixture seed 261003 (tests/test_g5_part_d_cells.py,
 tests/test_g5_readout_cells.py): neuter_reset equals reset bit for bit at T_in = 1, the carried pool differs
 after a cue, and the boundary reset restores a fresh probe vector.
+
+## DATED PRE-DATA AMENDMENT 2026-12-05 (AMD-4): the fresh D1 dev block 11510-11517 and its reserve 11518-11525
+
+Appended 2026-12-05 by the G5 build session, as an append-only addition. Every byte above this heading is
+unchanged (zero-removed-lines: the previous file is an exact byte prefix of this one). It allocates the fresh D1 dev
+block that the 2026-10-15 amendment's A1 says is owed, and supersedes section 4 and D.5 prospectively only where it
+adds that block to their ledgers.
+- **Who appends.** The plan's own practice is that the lead commits dated pre-data amendments (board ruling 26,
+  line 1532). Luan named this session for this append in Luan's own words: "I approve both as recommended"
+  (2026-12-05 08:33Z). That message answered the coordinator's recommendation that the G5 build append this second
+  G5 amendment, the fresh dev-seed block, to the frozen G5 plan on its draft branch.
+- **Reviews.** Cloud reviewers A and B both CONFIRMED the draft (pre-data, reviewer-level, no owner ruling needed)
+  at b270b99 and c8cb634 on branch `claude/project-thread-2qdymg`. Their conditions are folded below and in code at
+  a5ff837. The draft and its review record are in g5-d1-amendments-DRAFT-1205.md in this directory.
+
+### AMD-4.0 Basis in the frozen text
+
+The 2026-10-15 amendment, A1: "D1 dev 11400-11407 is EXPOSED ... No fresh D1 dev block is allocated here. A
+prospective registry-backed dev disposition is owed before dev execution; exposed seeds cannot silently become fresh
+again." A4: A1's dev disposition must "precede any D1 block", and "D1 cost remains UNMEASURED; measure the complete
+configured dev campaign including certification/persistence/stamps". Section 4 holds "Part C / D amendments
+11400-11479" for assignment by their own amendments. Inside that range no 8 consecutive seeds are free: 11400-11407 is
+exposed, 11410-11425 is D1, 11430-11455 is D2, 11456-11463 and 11472-11479 are spent, and 11464-11471 is PD-P2. Only
+11408-11409 and 11426-11429 remain.
+
+### AMD-4.1 The block (inside G5's 11000-11999; in no set of section 4, the D amendments or Part E's E.6)
+
+| set | seeds | use |
+|---|---|---|
+| D1 dev | 11510-11517 | the D.5 dev uses (reach and vacuity, feature and window sanity) on the AMD-1 factory pool, plus A4's measured cost of the complete configured campaign (certification, persistence, stamps). EXPOSED after use, never confirmatory |
+| D1 dev reserve | 11518-11525 | whole-seed replacement on an instrument failure only, drawn in order (section 4's rule, the campaign's ordered ledger) |
+
+- **Repo grep, 2026-12-05,** over src/, tests/, specs/, tools/ and docs/ (git grep, tracked files), digit-bounded:
+  positive control `\b4242\b` hit 30 files. `\b1151[0-7]\b` hit only `tools/g4_t3_campaign.json:9639` (a float,
+  11511.43...) and `tools/t078_attention_schema.json` (decimals 0.11511 / 0.11516 / 0.11517). `\b1152[0-9]\b` hit
+  only the same two JSON files (11526.98... and decimals 0.11522 / 0.11528). None is a seed. The adjacent sets
+  11500-11507 (spent, clean PD-P1) and 11600-11699 (Part E) do not overlap.
+- **Board claim.** Grepped and claimed 2026-12-05 08:26Z on Luan's machine:
+  `memory/archive/sndl-board-live/SEEDS.md` line 46. The board is not committed on its own, so the file is cited by
+  sha256 9fddce64872dc375ff51e0c0f698ac0ae5158feb47d0e057d83b708323c47849 (46 lines). SEEDS.md had no hit for
+  11510-11525; the only hits anywhere were board message ids written "#115xx" (D14-EVIDENCE.md:37,98,
+  PREREG.md:637) and the JSON values above. The line, verbatim:
+  `| 11510-11517 (dev), 11518-11525 (reserve) | G5 (T113) Part D1: fresh D1 dev block per AMD-4 (specs/022-unified-brain-arc/evidence/g5-d1-amendments-DRAFT-1205.md on PR 25, branch claude/project-thread-2qdymg b270b99b); reserve = whole-seed replacement on an instrument failure only | CLAIMED 2026-12-05 08:26Z, inside G5's own block 11000-11999; board grep 11510-11525 clean (hits were message ids #115xx only); both reviewers confirmed AMD-4 pre-data |`
+  If a later board read shows any of these seeds used before 08:26Z, this amendment is void and a new block is drafted.
+- **Range check (AMD-1).** All 16 seeds lie inside the brain factory's [0, 999,999]. Their factory-pool draws differ
+  pairwise, and they are in the campaign's behavioural pin (`REGISTERED_POOL_SEEDS`; crc32 on this tree: 11510
+  3214576453, 11511 1987528265, 11512 4124453716, 11513 336834002, 11514 144655639, 11515 4132109368, 11516 112669534,
+  11517 3461884860, 11518 2025497830, 11519 3970964285, 11520 795206401, 11521 1445602659, 11522 4224535204, 11523
+  3788171530, 11524 3433813433, 11525 593473404).
+
+### AMD-4.2 What a dev run may and may not do (mechanical, instruments/g5_part_d_campaign.py)
+
+- **Admission.** A dev run goes through the same admission as any registered block: the lead's written go, a source
+  binding that matches the working bytes (none exists yet: AMD-3 is re-taken after PR 18) and the behavioural pin.
+  Admission also refuses 11510-11525 while `DEV_BOARD_CLAIM` (which records the claim above) is None. A dev block never
+  mixes with other seeds; its cohort is 11510-11517 and its reserve 11518-11525 drawn strictly in order, only on an
+  instrument failure.
+- **It decides no hypothesis.** `verdict()` refuses any record set holding a seed of 11510-11525, so no PD-R0..R3 row
+  can be written for one. A dev run writes only `dev_diagnostic()` (the certificate and the per-arm report, no PD-R
+  key), and `result_text()` refuses a diagnostic, which carries no claim.
+- **EXPOSED on first use.** A dev run's record carries `exposed_on_use` (every accepted seed and every seed that failed
+  and was replaced). Those seeds enter the campaign's `EXPOSED` ledger by a dated commit after the run, and admission
+  refuses any seed in `EXPOSED` as it refuses `SPENT`.
+
+### AMD-4.3 Ledgers
+
+- **Section 4 seed ledger, entry added:** "D1 dev 11510-11517 (EXPOSED after use, never confirmatory); D1 dev reserve
+  11518-11525 (whole-seed replacement on an instrument failure only). AMD-4, 2026-12-05." It stands beside the other
+  held sets of section 4 and D.5.
+- **Part E stays off this block.** S.1 row 6 option (b) lets Part E widen into 11480-11599; any such widening excludes
+  11510-11525.
+- **What it does not change.** D1 confirmatory 11410-11417 and reserve 11418-11425 stay held. 11400-11407 stays exposed
+  and on the spent ledger. No seed is run by this amendment. Draft PR 25: UNCERTIFIED, NOT TO MERGE.
