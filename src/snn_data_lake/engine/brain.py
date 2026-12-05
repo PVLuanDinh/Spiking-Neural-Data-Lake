@@ -6427,6 +6427,10 @@ class Brain:
             _need(pid in actors, "retire before actual posed owner binding")
             if self._g9_population is not None:  # step 2d-ii: as recorded, on the population
                 restaged, self._g9_population = self._g9_population_retire(actors, value)
+                for refused_pid in sorted(self._g9_refused):  # their kept carriers predate it
+                    self._g9_population.retired_over.setdefault(refused_pid, []).append(
+                        value["unit_id"]
+                    )
                 actors.clear()
                 actors.update(restaged)
                 actor = actors[pid]
@@ -6515,6 +6519,10 @@ class Brain:
                 "multi_problem_port": self._g9_port_mode,
                 "actors": sorted(self._g9_actors),
                 "refused": {pid: e["reason"] for pid, e in sorted(self._g9_refused.items())},
+                # units retired while that actor was refused: its kept carrier still names them
+                "refused_missing_units": {}
+                if pop is None
+                else {p: list(pop.retired_over.get(p, [])) for p in sorted(self._g9_refused)},
                 "units": None if pop is None else len(pop.units),
                 "frozen_by": {} if pop is None else copy.deepcopy(pop.frozen_by),
                 "mid_episode_binds": [] if pop is None else copy.deepcopy(pop.mid_episode_binds),

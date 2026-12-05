@@ -350,6 +350,9 @@ ADOPTION CHECKLIST (port, flag on for a live home; each is Luan's own yes at the
 - [ ] persisted refusal count decided (item 5), with the migration question
 - [ ] 2d-ii retire on the population
 - [ ] the migration step for homes bound without the port
+- [ ] (2d-ii fold 2, dated 2026-12-05) before the first live retire on a shared population: a fixture where a
+      NON-owner problem truly holds items (the G10 testbed learner, or G3's learner after G2's repair) and the
+      retire of a unit it reads through is refused UNPLANTED
 
 ## Step 2d-ii: retire on the shared population, built (2026-12-05; A+B decision 21:56Z)
 
@@ -384,3 +387,20 @@ staging (an actor on a shared population holds units).
   published context, which under the port is the operated actor's SEGMENT (P4); a unit of another actor's
   segment is not in chat's context (and chat deposits are off). Red:
   test_the_chat_leg_rule_holds_on_the_shared_population.
+
+2d-ii CONFIRMED by A+B (22:50Z; readings (a)-(c) accepted). Folds:
+1. Chat leg red (A): test_the_chat_leg_rule_holds_on_the_shared_population retires ii.twin's unit 11 while ii.twin's
+   segment is the published context: refused "unit in the published chat context", no row, population bytes
+   unchanged. That is exactly the asked red.
+2. Unplanted non-owner refusal fixture: on the adoption checklist above, dated.
+3. (b) CORRECTED in reading: a retire row whose OWNER is refused at this boot is SKIPPED like every event of a
+   refused actor (counted in skipped, kept in the lake for re-solve); the population keeps the unit. A retire
+   whose owner is healthy replays as recorded even when another actor is refused; that refused actor's kept
+   carrier predates it, and `posed_port_report()["refused_missing_units"]` names the unit
+   (`GrownPopulation.retired_over`, in the population carrier). Red:
+   test_a_retire_replayed_over_a_refused_non_owner_is_named_in_the_port_read (both cases). frozen_by may keep the
+   id of a retired frozen unit (it is the solve row's record, never recomputed); harmless, because the deposit
+   check tests row targets against the frozen set and a retired unit has no rows.
+4. The chat probe-set trial that would allow retiring a PUBLISHED unit is not built; refusal is the stricter state
+   and stands until it is.
+Port step 2 is built end to end, flag off by default; first Brain use and any live use stay Luan's own yes.

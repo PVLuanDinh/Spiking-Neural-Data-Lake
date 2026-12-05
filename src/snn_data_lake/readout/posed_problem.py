@@ -861,6 +861,9 @@ class GrownPopulation:
         self.frozen_by = {}
         #: [[new problem, [unsolved problems mid-episode at that bind]]] (step 2d-i, counted)
         self.mid_episode_binds = []
+        #: {refused problem: [unit ids]} retires replayed while that problem's carrier was refused
+        #: (step 2d-ii, B): its kept carrier predates them, so the port read names them
+        self.retired_over = {}
 
     def freeze(self, problem_id, ids):
         self.frozen_by[problem_id] = list(ids)
@@ -882,6 +885,7 @@ class GrownPopulation:
             },
             "frozen_by": copy.deepcopy(self.frozen_by),
             "mid_episode_binds": copy.deepcopy(self.mid_episode_binds),
+            "retired_over": copy.deepcopy(self.retired_over),
         }
 
     @classmethod
@@ -892,7 +896,15 @@ class GrownPopulation:
         _need(
             type(saved) is dict
             and set(saved)
-            == {"schema", "units", "feed", "learned", "frozen_by", "mid_episode_binds"}
+            == {
+                "schema",
+                "units",
+                "feed",
+                "learned",
+                "frozen_by",
+                "mid_episode_binds",
+                "retired_over",
+            }
             and saved["schema"] == "g9.posed.population.v1"
             and type(saved["frozen_by"]) is dict
             and type(saved["mid_episode_binds"]) is list,
@@ -912,6 +924,7 @@ class GrownPopulation:
         for pid, ids in sorted(saved["frozen_by"].items()):
             out.freeze(pid, ids)
         out.mid_episode_binds = copy.deepcopy(saved["mid_episode_binds"])
+        out.retired_over = copy.deepcopy(saved["retired_over"])
         return out
 
     def restore_in_place(self, saved):
@@ -928,6 +941,7 @@ class GrownPopulation:
             _need(self.learned is None and other.learned is None, "population learned half")
         self.frozen_by, self.frozen = other.frozen_by, other.frozen
         self.mid_episode_binds = other.mid_episode_binds
+        self.retired_over = other.retired_over
 
 
 def _without(population, uid):

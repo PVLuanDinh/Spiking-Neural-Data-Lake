@@ -192,3 +192,42 @@ def test_the_chat_leg_rule_holds_on_the_shared_population():
         row = brain.retire_posed_unit("ii.twin", 11, ledger=_grower())
         assert row["reason"] == "unit in the published chat context"
         assert len(_sources()) == n and _pop(brain) == before
+
+
+def _replay_last(brain, carriers, tamper):
+    """The boot path: the last journaled posed row replays onto a registry restored from
+    `carriers` (taken before it) after `tamper` damages one carrier."""
+    from snn_data_lake.substrate import home
+    from snn_data_lake.substrate.binlog import unpack_episode
+
+    rows = [unpack_episode(r[1:]) for r in home._log().replay() if r[:1] == home._T_EPISODE]
+    event = [e for e in rows if e["kind"] == "posed_problem"][-1]
+    tamper(carriers)
+    actors, brain._g9_refused = brain._g9_restore_carriers(carriers)
+    brain._g9_replay_event(brain.brain._ixn, actors, event, False)
+    return actors
+
+
+def test_a_retire_replayed_over_a_refused_non_owner_is_named_in_the_port_read():
+    """(b), B 22:50Z: ii.xor's carrier is damaged at this boot; the retire of ii.twin's unit 11
+    replays as recorded; ii.xor stays refused and the port read names the unit its kept carrier
+    predates. Owner refused instead: the row is skipped (counted, kept for re-solve)."""
+
+    def damage(pid):
+        return lambda c: c[pid]["units"][0].__setitem__("threshold", 0.25)
+
+    for refused, missing in (("ii.xor", [11]), ("ii.twin", None)):
+        with _port_brain() as (brain, _):
+            _two(brain, solve=False)
+            _publish_xor(brain)
+            carriers = json.loads(json.dumps(brain._g9_carrier_map(brain._g9_actors)))
+            assert brain.retire_posed_unit("ii.twin", 11, ledger=_grower()) is None
+            _replay_last(brain, carriers, damage(refused))
+            ids = [u.unit_id for u in brain._g9_population.units]
+            report = brain.posed_port_report()
+            if missing:
+                assert ids == [0, 1, 2, 10]
+                assert report["refused_missing_units"] == {"ii.xor": [11]}
+            else:
+                assert ids == [0, 1, 2, 10, 11] and brain._g9_refused["ii.twin"]["skipped"] == 1
+                assert report["refused_missing_units"] == {"ii.twin": []}
