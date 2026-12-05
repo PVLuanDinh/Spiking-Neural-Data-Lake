@@ -91,3 +91,49 @@ functions are unchanged. The T4 pin above (d6db5136...) was the runner the T4 se
 file no longer has that hash, so `t4read` on those files now refuses by design (the T4 read is done).
 
 CONF-RUNNER-PIN: 124b03a6c0a9184be497acdb9413d3484b7f114efe96b4a5a934a371cc87420f
+
+## Confirmatory primary: the shuffled controls, dated pre-data lines (2026-12-05, before any seed of 48753-49072)
+
+Freeze b34a8360 and runner e8e5a92e stay byte-identical. Nothing in 48753-49072 is read before the look's outcome below
+is recorded here. Only the control may ever be amended, never the E.S1-versus-R bar.
+
+**Balance check (recorded).** On all eight problems the best constant answer on the scored split scores exactly
+1 / labels on every one of the 35 exposed seeds checked (7300, 48282-48291, 48689-48712): PD-P1 1/3 by construction;
+c1d and ac1d (48 reads), i.S0C0, i.S0C1, i.S1C0, i.S1C1 (32), aii (16) 0.500. Empirical, not proven from the generator.
+
+**What the shuffle permutes (code read).** `conf_part_d` takes the probe labels of the whole teaching stream (for c1d,
+30 epochs x 32 teach items) and permutes that list with `random.Random(seed + 6)`. It breaks the pairing of each
+presentation with its label; each label's total count is kept; item order (`Random(seed)`), the pool walk, the features
+and the read split (`Random("g2.<family>-split:<seed>")`) are untouched. PD-P1's shuffle permutes the class list of its
+training draws the same way. No path above chance in expectation was found: a constant or biased answer scores chance
+on a balanced split. One seed can read high by spread: c1d's 48 reads are 4 passes over 12 items, and each repeat is
+answered alike (0.667 = 8 of 12; probability 0.19 if the 12 were fair coins, 0.31 if only the 4 (p, q) pairs count).
+
+**Losing positions (recorded).** Run as frozen with no look. The best-constant erratum (its premise was wrong: c1d
+scores 48 reads on a balanced split, so best constant = 1 / labels).
+
+**The look (pre-data, reviewer D's form).**
+- Seeds: the 34 exposed seeds 48282-48291 and 48689-48712. Frozen runner, called from a separate script
+  (t131-look/look_shuffled_controls.py.txt, kept as text so no new module enters the tree); the script asserts the
+  runner's pinned hash and edits nothing. The frozen `conf_seed` runs only shuffled E.S1, but its own functions
+  `pd_p1_acc` and `conf_part_d` take any arm, so shuffled R needs no runner change.
+- Arms: shuffled E.S1 and shuffled R, all eight problems. Report-only.
+- Per problem and arm: mean shuffled accuracy over the 34 seeds, a two-sided 95% t interval, and chance (1 / labels).
+  **Effective n for the interval = 34 seeds.** Reads within a seed are not treated as independent (c1d's 48 reads are
+  about 12 effective, since 4 passes repeat 12 items); the interval uses the spread of per-seed means across seeds,
+  which already carries that within-seed dependence.
+- **CONTROL BROKEN** if, on any problem and for either arm, the mean is at least chance + 0.15, or the interval's lower
+  bound is above chance + 0.05: the run holds; the cause is looked for in code (first what the shuffle permutes, and
+  whether held reads share surface features with taught items); the control is amended by a dated pre-data line and
+  checked again on the same 34 seeds.
+- **CONTROL SOUND** if, on every problem and for both arms, the interval contains chance or ends below chance + 0.05:
+  run as frozen on 48753-49072.
+- **IN BETWEEN** (a mean between chance + 0.05 and chance + 0.15, and neither BROKEN clause met): run as frozen; the
+  result note names the problem as "a route around the labels, size x" (x = mean minus chance). If the route appears
+  for R too, it does not bias the paired difference. If for E.S1 only, that problem's no-loss is reported but not
+  counted toward the claim.
+- **Reviewer C's simpler threshold, mapped:** "10-seed mean at least 0.60 on c1d or ac1d = broken" is chance + 0.10.
+  Under the rule above a mean of 0.60 is IN BETWEEN by its point value, but with 34 seeds it is BROKEN through the
+  lower-bound clause whenever the per-seed SD is below about 0.14 (lower bound = 0.60 - 2.03 x SD / sqrt 34 above 0.55).
+  So the rule above calls broken everything C's threshold calls broken unless the seeds are very spread out, and also
+  catches smaller shifts that are clearly above chance.
