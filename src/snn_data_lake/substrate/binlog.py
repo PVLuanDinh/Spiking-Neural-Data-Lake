@@ -28,6 +28,7 @@ import contextlib
 import hashlib
 import os
 import struct
+import sys
 import tempfile
 import threading
 import time
@@ -43,6 +44,18 @@ _LEN = struct.Struct("<I")  # u32 little-endian per-record length prefix
 _CHUNK = 1 << 22
 _BOOT_BUF = 1 << 22  # read buffer of the boot pass, which holds its one handle for the whole pass
 _FP = 16  # bytes of sha256 kept per record for dedup (D1)
+# PINNED FRAME CAP (2026-12-05, checkpointed-boot debate, reviewers A+B): append() and extend() refuse a
+# payload above it, and the boot pass truncates a torn tail ONLY when the unreadable remainder is smaller
+# than one capped frame. Frames carry no checksum, so one damaged length field mid-lake reads exactly like
+# a torn append; without a cap the bound is the u32 length (4 GiB) and every such misread truncates.
+_MAX_FRAME = (
+    1 << 28
+)  # 256 MiB; the largest frame on the owner's lake copy must sit under it (owed read)
+
+
+class TornFrameRefused(ValueError):
+    """The boot pass met an unreadable frame with more bytes after it than one capped frame: not a torn
+    append (a crash leaves at most one partial frame), so the lake is refused rather than truncated."""
 
 
 def _fp(payload):
@@ -130,8 +143,7 @@ class BinLog:
             self._stamp = self._fingerprint()
             valid, n, fps, tags, last = self._repair_torn_tail(self._stamp[0])
             if valid < self._stamp[0]:  # a torn frame inside the stamped size: cut it, then restamp
-                with open(path, "r+b") as f:
-                    f.truncate(valid)
+                self._cut_torn_tail(valid, self._stamp[0])
                 self._stamp = self._fingerprint()
         st = os.stat(path)
         if st.st_ino == 0:  # stale(), catch_up() and the walk's file check all key on the inode
@@ -237,6 +249,33 @@ class BinLog:
                 time.sleep(0.01)
         os.replace(tmp, self.path)
 
+    def _cut_torn_tail(self, valid, end):
+        """Truncate the unreadable remainder [valid, end) only if it is smaller than one capped frame;
+        otherwise raise TornFrameRefused. The cut bytes are first copied, fsynced, to a sidecar
+        `<lake>.torn.<valid>` next to the lake, so the repair never destroys bytes. A crashed bulk
+        extend() that leaves more than one capped frame unreadable is refused too (the safe side)."""
+        remainder = end - valid
+        if remainder >= _LEN.size + _MAX_FRAME:
+            raise TornFrameRefused(
+                f"{self.path}: unreadable frame at byte {valid} with {remainder} bytes after it "
+                f"(more than one {_MAX_FRAME}-byte frame): not a torn append, boot refused"
+            )
+        side, k = f"{self.path}.torn.{valid}", 0
+        while os.path.exists(side):
+            k += 1
+            side = f"{self.path}.torn.{valid}.{k}"
+        with open(self.path, "rb") as src, open(side, "xb") as dst:
+            src.seek(valid)
+            dst.write(src.read(remainder))
+            dst.flush()
+            os.fsync(dst.fileno())
+        with open(self.path, "r+b") as f:
+            f.truncate(valid)
+        print(
+            f"[binlog] torn tail: cut {remainder} bytes at {valid}, kept in {side}",
+            file=sys.stderr,
+        )
+
     def _repair_torn_tail(self, end):
         """THE BOOT PASS: returns `(valid, count, fingerprints, tag_counts, last_payload)` for the
         complete frames inside the first `end` bytes; the caller truncates to `valid` when it is short
@@ -311,6 +350,8 @@ class BinLog:
             raise ValueError(
                 "BinLog.append: payload must be non-empty (a 0 length is a torn frame)"
             )
+        if len(payload) > _MAX_FRAME:
+            raise ValueError(f"BinLog.append: payload above the {_MAX_FRAME}-byte frame cap")
         payload = bytes(payload)
         # A BinLog is now SHARED (substrate/home.py caches one per path, because constructing one
         # costs a full tail-repair scan plus a full replay -- 708 ms on a 425 MB lake). Shared means
@@ -409,6 +450,9 @@ class BinLog:
         # consecutive constructions) `BinLog(path)` costs 1316 / 1420 / 1307 ms. The cost is a
         # function of lake SIZE, so quote the derivation, not the number -- it grows as the brain
         # learns, which is the direction that makes losing the cache worse over time, not better.
+        payloads = list(payloads)
+        if any(isinstance(p, (bytes, bytearray)) and len(p) > _MAX_FRAME for p in payloads):
+            raise ValueError(f"BinLog.extend: a payload is above the {_MAX_FRAME}-byte frame cap")
         with self._lock:
             was_current = not self.stale()  # see _restamp(): a write never blesses a stale copy
             with open(self.path, "ab") as f:
