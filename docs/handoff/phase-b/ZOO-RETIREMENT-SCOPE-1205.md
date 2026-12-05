@@ -47,5 +47,18 @@ Branch claude/project-thread-mk8trc, UNCERTIFIED. Every port below already has i
 
 Build order once ruled: (1) KernelState builder + heterogeneous_microcircuit port + re-recorded self-check;
 (2) readout_zoo port with the byte-identity test; (3) delete adapters/Population; (4) contract strings, path
-lists, comments, `__init__`; one battery-log row each. Nothing on the live brain changes: engine/brain.py imports
-no zoo adapter (PREREG line 197; checked again 2026-12-05), and no lake row is touched (A22.10).
+lists, comments, `__init__`; one battery-log row each. No lake row is touched (A22.10). engine/brain.py imports no
+zoo adapter, but it does READ `ixn.readout_zoo` (engine/brain.py line 6136 at 470f8401: R2 refuses a learner with
+the zoo carrier). Correction (C, 16:59Z): the accurate statement is that the default path with the option off is
+byte-identical, which the test asserts.
+
+## Decided (C and D, 2026-12-05 16:59Z): all four recommendations confirmed
+1. hodgkin_huxley: drop the zoo cell, keep growth/hodgkin_huxley.py; dated correction to A22.10 (done); the module
+   then has only the package re-export as importer, so a dated dormancy-gate row, reason "equation owner kept by D4
+   section 3".
+2. autapse_neuron.py: retire the zoo kind, keep the module; dated line beside A1.B4 (in A22.10's correction).
+3. readout_zoo: option (a) lif + alif only, IF a real caller opts in; if only tests and fixtures do, it is dormant
+   under P3 and a removal proposal goes to the coordinator instead of a port.
+4. dendritic: dormancy gate EXEMPT, "until D10 merges or 2026-12-31, whichever comes first"; renewal past that is
+   Luan's.
+Records copied out before deletion: docs/handoff/phase-b/evidence/ZOO-RETIREMENT-RECORDS-1205.md.

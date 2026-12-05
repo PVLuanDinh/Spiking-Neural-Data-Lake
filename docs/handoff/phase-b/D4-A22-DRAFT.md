@@ -111,6 +111,10 @@ ALIF index group costs +20% at 1e6 units vs +60-120% for per-unit parameter gath
 ## A22.10 Never forgetting
 Retiring the zoo adapters, `hodgkin_huxley`, and autapse-as-a-model deletes code, never a lake row. No assignment, join
 or model change rewrites a past row.
+**Dated correction (2026-12-05, C+D on ZOO-RETIREMENT-SCOPE-1205.md):** "`hodgkin_huxley`" here means the zoo's HH cell
+(`_HodgkinHuxleyCell`); `growth/hodgkin_huxley.py` stays as the equation owner (D4 section 3: "hh DROP ... equation
+owner stays"). Likewise A1.B4's "autapse -> RETIRED" means the zoo KIND (`_make_autapse` and its NeuronZoo entry);
+`growth/autapse_neuron.py` stays as equation owner and parity reference.
 
 ## A22.11 Debate record (reviewers C and D, two rounds, 2026-12-05; coordinator relay 09:02Z and 09:04Z)
 - E1 DECIDED: option (a), Part D's readout on a RESET fork of THE reservoir, with the within-episode disclosure and the

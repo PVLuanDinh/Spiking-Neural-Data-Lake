@@ -942,6 +942,10 @@ class KernelLsmPool(LsmPool):
             raise ValueError(f"REFUSED: the join row makes unit {record['n']}, this pool's is {n}")
         if self.lesion_record is not None:
             raise ValueError("REFUSED: a lesioned front_end pool takes no join")
+        if self._spec.scales == "matched":  # A25.10 (C+D): another size has no band check yet
+            raise ValueError(
+                "REFUSED: a matched-scales pool takes no join until that size is band-checked"
+            )
         if any(slot for ring in self._kt._rings for slot in ring):
             raise ValueError("REFUSED: a delay ring holds an in-flight bundle at a join")
         pre_row = np.asarray(record["pre_row"], dtype=np.int64)

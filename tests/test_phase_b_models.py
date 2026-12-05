@@ -1042,3 +1042,9 @@ def test_r_the_unchecked_token_reaches_no_instrument_and_the_brain_refuses_it():
     assert users == [], (
         f"the unchecked token is passed outside the zoo and the brain's guard: {users}"
     )
+
+
+def test_r_a_matched_scales_pool_refuses_a_join():
+    pool = rp.make_pool("lsm", TUNED, 46390, neuron_models=NeuronSpec(("adex",), scales="matched"))
+    with pytest.raises(ValueError, match="band-checked"):
+        pool.apply_join(pool.draw_join(1, 7, rp.w_in(46390)[0]), dry=True)
