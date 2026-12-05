@@ -723,17 +723,6 @@ class NeurogenesisSelfImprove:
         slice's own majority and persistence floors."""
         if self.growth_refused is not None:  # a refused restart closes growth (fails safe)
             return
-        # T5 (O-C, record section 4 item 5): earlier sleeps' candidates are judged BEFORE this refit,
-        # whose fit and readout solve take in the same post-birth rows that judge them
-        from snn_data_lake.growth.grower import _refuse, commit_percept
-
-        self._commit_pruned = 0
-        try:
-            crep = commit_percept(self)
-            self._commit_pruned = 0 if crep is None else int(crep["pruned"])
-        except Exception as exc:  # a failed commit write closes growth (fails safe; reviewer A C1)
-            _refuse(self, exc)
-            return
         n = len(self._buf_x)
         holdout = refit_holdout(n)
         # a prediction needs at least two categories to tell apart, and at least as many
@@ -751,6 +740,28 @@ class NeurogenesisSelfImprove:
         tr_list, va_list = marginal_holdout(self._buf_y, holdout)
         if len(va_list) < REFIT_MIN_HOLDOUT or len(tr_list) < n_cat:
             return
+        # The growth gate is read ONCE per refit, here, and both the T5 commit and the
+        # measurement-only branch below act on that one reading (reviewers A+B on f83b6e39; the
+        # commit does not change the trajectory the gate reads, so reading it first is safe).
+        closed = (
+            self._model is not None
+            and self._growth_gate is not None
+            and not self._growth_gate(self.trajectory)
+        )
+        # T5 (O-C, record section 4 item 5): earlier sleeps' candidates are judged BEFORE this refit,
+        # whose fit and readout solve take in the same post-birth rows that judge them. While the
+        # gate is CLOSED the commit is skipped (T047: a closed gate freezes units, measurement
+        # continues): due candidates stay PENDING, and every row since their birth is still
+        # post-birth when the gate reopens, so the verdict stays valid (D-1 record section 16)
+        from snn_data_lake.growth.grower import _refuse, commit_percept
+
+        self._commit_pruned = 0
+        try:
+            crep = None if closed else commit_percept(self)
+            self._commit_pruned = 0 if crep is None else int(crep["pruned"])
+        except Exception as exc:  # a failed commit write closes growth (fails safe; reviewer A C1)
+            _refuse(self, exc)
+            return
         x_tr, y_tr = x[tr_list], y[tr_list]
         x_te, y_te = x[va_list], y[va_list]
         self.baselines.append((self.ticks, *self._heldout_baselines(y, tr_list, va_list)))
@@ -764,11 +775,6 @@ class NeurogenesisSelfImprove:
         # the slot's pre-fit ask (the standing problem's predicate) is made at EVERY refit that gets here,
         # whatever the gate answered, so the flip count misses no refit; either refusal takes the ONE
         # measurement-only branch; a never-grown refusal returns with one floors row and no trajectory row.
-        closed = (
-            self._model is not None
-            and self._growth_gate is not None
-            and not self._growth_gate(self.trajectory)
-        )
         self.slot_cause = None
         refused = self.admission is not None and not self.admission("pre", 0)
         cause = (self.slot_cause or "slot") if refused else ("gate" if closed else None)
@@ -930,6 +936,13 @@ class NeurogenesisSelfImprove:
                 "replaced": bool(replaced),
                 "n_tr": int(n_tr),
                 "held": 0 if self._model is None else int(self._model.W.shape[0]),
+                # reviewer A (3): how long candidates wait, in sleeps (a closed gate is one cause);
+                # the field the OD-1 per-turnover trace reads once it is built
+                "pending": len(self._pending),
+                "pending_max_age": max(
+                    (int(self._sleep_n) - int(p["sleep"]) for p in self._pending.values()),
+                    default=0,
+                ),
             }
         )
 
@@ -1068,6 +1081,10 @@ class NeurogenesisSelfImprove:
         if self.unit_ledger is not None:
             extra["ledger_watermark"] = np.array(len(self.unit_ledger.rows()), dtype=np.int64)
         extra["next_batch"] = np.array(int(self._next_batch), dtype=np.int64)
+        # OD-9 (d), reviewer B low note: the floors row saved is the one matching trajectory[-1]
+        t_last = int(self.trajectory[-1][0]) if self.trajectory else None
+        matched = next((b for b in reversed(self.baselines) if b[0] == t_last), None)
+        floors = matched or (self.baselines[-1] if self.baselines else None)
         buf = io.BytesIO()
         np.savez(
             buf,
@@ -1117,16 +1134,13 @@ class NeurogenesisSelfImprove:
             prior_class=np.array(
                 -1 if m.prior_class_ is None else int(m.prior_class_), dtype=np.int64
             ),
-            base_majority=np.array(
-                [self.baselines[-1][1]] if self.baselines else [], dtype=np.float64
-            ),
-            base_persistence=np.array(
-                [self.baselines[-1][2]] if self.baselines else [], dtype=np.float64
-            ),
-            # GAP4 OD-9 (d) (r21 1.5, step 7, required before T2): the floors row's OWN tick, so a
-            # save off a refit tick restores a floors row that matches its trajectory row by tick
-            # (OPTIONAL member, same additive contract; an old blob restores and takes OD-9 (b))
-            floors_tick=np.array([self.baselines[-1][0]] if self.baselines else [], dtype=np.int64),
+            base_majority=np.array([floors[1]] if floors else [], dtype=np.float64),
+            base_persistence=np.array([floors[2]] if floors else [], dtype=np.float64),
+            # GAP4 OD-9 (d) (r21 1.5, step 7, required before T2): the tick of the floors row that
+            # matches trajectory[-1] (the row percept_reading reads), so a save off a refit tick
+            # restores a matched pair (OPTIONAL member, same additive contract; empty when no floors
+            # row matches, and an old blob, restore and take OD-9 (b))
+            floors_tick=np.array([floors[0]] if matched else [], dtype=np.int64),
             # L1c (2026-09-06): the DECOUPLED INSTRUMENT -- the last open-gate solve's beta -- rides
             # beside the online beta as an OPTIONAL member (same additive contract, no format bump).
             # Without it a relaunch would re-couple the growth gate to the online readout (the
@@ -1311,7 +1325,7 @@ class NeurogenesisSelfImprove:
                 # which takes OD-9 (b) at the first refit, as an old blob does
                 ft = int(ticks)
                 if z_ft is not None and len(z_ft) == 1:
-                    if any(int(z_ft[0]) == t for t, _u, _a in self.trajectory):
+                    if self.trajectory and int(z_ft[0]) == int(self.trajectory[-1][0]):
                         ft = int(z_ft[0])
                     else:
                         self.floors_tick_refused = int(z_ft[0])

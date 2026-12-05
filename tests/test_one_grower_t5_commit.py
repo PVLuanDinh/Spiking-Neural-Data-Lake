@@ -415,3 +415,70 @@ def test_a_closed_brain_grower_flushes_no_growth_record():
         finally:
             b.neuro._model = None
             b.close()
+
+
+class _Switch:
+    """A growth gate the test opens and closes (reviewers A+B on f83b6e39)."""
+
+    def __init__(self):
+        self.open, self.calls = True, 0
+
+    def __call__(self, trajectory):
+        self.calls += 1
+        return self.open
+
+
+def _commit_rows(ledger):
+    kinds = ("sleep_mask_prepared", "sleep_save", "unit_retire", "sleep_mask_commit")
+    return [r for r in ledger.rows() if r.get("kind") in kinds or r.get("op") in kinds]
+
+
+def test_a_closed_gate_skips_the_commit_and_the_reopened_gate_judges_the_full_slices(ledger):
+    """Reviewers A+B on f83b6e39 (D-1 record section 16): while the growth gate is closed the T5
+    commit is skipped: no sleep_save, mask or retire rows, the pending set unchanged, and the
+    pending age grows in the per-refit records. When the gate reopens the due groups are judged on
+    every row since their birth (the slice is not cut back to the reopening)."""
+    gate = _Switch()
+    eng = NeurogenesisSelfImprove(seed=SEED, device="cpu", growth_gate=gate)
+    eng.unit_ledger = ledger
+    stream = SyntheticPerceptStream(seed=SEED)
+    _until_pending(eng, stream)
+    pending = {u: dict(p) for u, p in eng._pending.items()}
+    rows = len(_commit_rows(ledger))
+    gate.open = False
+    n_rec = len(eng.refit_records)
+    for _ in range(4 * eng.refit_every):
+        eng.observe(*stream.next())
+        eng.tick()
+    closed = eng.refit_records[n_rec:]
+    assert closed and all(r["cause"] == "gate" and r["pruned"] == 0 for r in closed)
+    assert len(_commit_rows(ledger)) == rows, "a closed gate wrote commit rows"
+    assert {u: dict(p) for u, p in eng._pending.items()} == pending
+    assert closed[-1]["pending_max_age"] > closed[0]["pending_max_age"] >= 1
+    marks = {u: p["mark"] for u, p in pending.items()}
+    gate.open = True
+    eng.last_commit = None
+    for _ in range(4 * eng.refit_every):
+        eng.observe(*stream.next())
+        eng.tick()
+        if eng.last_commit is not None:
+            break
+    assert eng.last_commit is not None, "the reopened gate judged nothing"
+    for birth, n_post in eng.last_commit["slices"].items():
+        mark = max(m for u, m in marks.items() if pending[u]["sleep"] == birth)
+        assert n_post == min(int(eng._appended) - mark, len(eng._buf_x))
+        assert n_post > 4 * eng.refit_every, "the slice was cut back to the reopening"
+
+
+def test_a_never_grown_engine_still_ignores_a_closed_gate():
+    """Reviewer A (2): reading the gate before the commit does not change the never-grown rule:
+    an engine with no substrate grows at its first measuring refit under a closed gate."""
+    eng = NeurogenesisSelfImprove(seed=SEED, device="cpu", growth_gate=lambda t: False)
+    stream = SyntheticPerceptStream(seed=SEED)
+    for _ in range(400):
+        eng.observe(*stream.next())
+        eng.tick()
+        if eng.trajectory:
+            break
+    assert eng.trajectory and eng.trajectory[0][1] > 0
+    assert eng.refit_records[0]["cause"] is None and eng.refit_records[0]["added"] > 0

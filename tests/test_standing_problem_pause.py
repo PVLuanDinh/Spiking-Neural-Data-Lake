@@ -517,3 +517,23 @@ def test_an_explicit_path_ledger_on_the_live_home_refuses(tmp_path, monkeypatch)
     monkeypatch.setattr(home, "_default_live_home", lambda: str(tmp_path))
     with pytest.raises(home.LiveHomeRefused):
         Ledger(str(tmp_path / "l.bin"), None)
+
+
+def test_od9_d_saves_the_floors_row_matching_the_last_trajectory_row():
+    """Reviewer B low note on f83b6e39: when the last refit wrote a floors row and no trajectory
+    row, the save carries the floors row whose tick is trajectory[-1]'s, so the restore lands on a
+    matched pair (not on (b) for an unnamed reason)."""
+    import io
+
+    import numpy as np
+
+    src, _stream, _blob = _off_refit_blob()
+    t_last = src.trajectory[-1][0]
+    src.baselines.append((t_last + 3, 0.99, 0.99))  # planted: a floors row with no trajectory row
+    blob = src.growth_state_bytes()
+    with np.load(io.BytesIO(blob), allow_pickle=False) as z:
+        assert int(z["floors_tick"][0]) == t_last and float(z["base_majority"][0]) != 0.99
+    eng, _prob = _gated()
+    assert eng.restore_growth_state(blob)
+    assert eng.floors_tick_refused is None
+    assert GR.percept_reading(eng) in (GR.SOLVED, GR.UNSOLVED)

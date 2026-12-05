@@ -394,3 +394,36 @@ zero spend; those rows are expected, not a fault. (c) `refit_records` is an unbo
 `_decide_mode` plus the T5 fold walk the ledger rows: both go on piece 2's list (journal out of memory) with the
 other row walks, and neither is acceptable at the millions-of-units scale as is.
 
+
+### 16a. Second fold (reviewers A and B on f83b6e39; both CONFIRM; build changed, no test claim changed)
+
+**The growth gate is read once per refit, before the T5 commit, and a closed gate skips the commit.** The consult
+moved above `commit_percept` (after the refit's pure early returns, which read only the buffer, so a stateful gate
+is still consulted exactly where it was); the commit and the measurement-only branch act on that one reading. Under
+a closed gate due candidates stay PENDING and nothing in the substrate changes (T047: a closed gate freezes units,
+measurement continues). When the gate reopens each birth group is judged on every buffered row since its birth.
+**Causes of waiting** (disclosed): a closed gate; a refit that returns early (too few rows or one category), which
+now also skips the commit; a slice under MIN_VERDICT_SLICE; a category the model was never solved for. A wait longer
+than buffer_cap rows loses the oldest post-birth rows to eviction (the slice is capped by the buffer). Pending count
+and pending age in sleeps ride in every per-refit record (`pending`, `pending_max_age`), the field the OD-1
+per-turnover trace reads once it is built. A never-grown engine still ignores a closed gate. Reds: a closed gate
+writes no commit rows and leaves the pending set unchanged while the age grows; the reopened gate judges full
+post-birth slices; the never-grown rule holds. `test_growth_stop_wire`'s closed-gate claim passes unchanged.
+
+**B low note (fixed).** The save carries the floors row whose tick is trajectory[-1]'s (the row `percept_reading`
+reads), with an empty `floors_tick` when none matches; restore checks against trajectory[-1] only. Red: a floors row
+with no trajectory row after the last refit still saves and restores a matched pair.
+
+**THE BATTERY ON THIS BRANCH IS RED.** Traced by re-running at earlier commits (cloud machine, code only):
+- `test_online_readout` delta margin (L1c section 2.0c, online > batch-only + 0.05 on seeds 0 and 1): seed 1 reads
+  +0.043. Not T5 (identical before and after T5 on seeds 0-3; seed 4 moved +0.024 by a T5 prune, now gone under the
+  closed-gate skip). It comes from c2418a74 (each refit seeded from (seed, batch id)). Seeds 0-5 at 0c99e9c8:
+  +0.131 +0.128 +0.286 +0.162 +0.316 +0.259 (mean 0.214); at c2418a74: +0.243 +0.043 +0.295 +0.078 +0.240 +0.212
+  (mean 0.185). Two seeds up, four down; one fixed-seed red now misses. Not loosened; owed a reviewer ruling.
+- `test_memory_diagnostic`: rb6 is already red on the PR 18 base here (not this branch's). The writing-tap red is
+  refused by T2's guard 2 before the diagnostic's own check runs; guard 2 runs against the in-memory journal, so a
+  non-persisting engine does not avoid it. The two late-tap tests and the last-but-one causality cut come from
+  c2418a74: their fixture relied on the refit at event 20 leaving W unchanged (it replayed the same candidate
+  stream, the bug c2418a74 fixed); now every refit moves W (late offsets 4-19 all move it), and a mutated last
+  event no longer reaches the final W. The fixture changes are owed a reviewer ruling, not chosen here.
+No battery or certification on this branch until these pass.
