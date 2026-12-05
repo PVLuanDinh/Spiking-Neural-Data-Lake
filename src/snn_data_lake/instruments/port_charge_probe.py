@@ -508,20 +508,20 @@ def _readout_task():
     return stims, targets
 
 
-def _da_signed(rate, tonic_rate):
-    """The off-wire sign (GAP5-OPEN-VALUES-1205.md V2 A): the modulator's own LR map applied to
-    the delivered rate, then THE conversion BrainProducer.to_signed, with the tonic reference
-    from the producer's own rpe = 0 rate on the ring's f4 grid (the T029 lesson)."""
-    from types import SimpleNamespace
+def _da_signed(modulator, rate):
+    """The off-wire sign (GAP5 V2 option A, decided): the delivered rate through the modulator's
+    own LR map (lr_of_level), then THE one conversion, DopamineModulator.signed_factor, whose
+    baseline is the live nucleus's tonic. DISCLOSED: on the posed path the modulator reads
+    da_level(rpe) from the nucleus directly; the wire (da_out) carries the phasic POPULATION
+    RATE, a second readout of the same RPE, so the rate is applied here as the level."""
+    return modulator.signed_factor(modulator.lr_of_level(rate))
 
-    from snn_data_lake.faculties.competence_executive import DopamineModulator as DM
-    from snn_data_lake.instruments.g5_readout_cells import BrainProducer
 
-    def lr(level):
-        return DM.LR_MIN + (DM.LR_MAX - DM.LR_MIN) * float(level)
+def _modulator():
+    from snn_data_lake.faculties.competence_executive import DopamineModulator
+    from snn_data_lake.faculties.dopamine_nuclei import DopamineNuclei
 
-    ref = SimpleNamespace(tonic_lr=lr(tonic_rate), LR_MIN=DM.LR_MIN, LR_MAX=DM.LR_MAX)
-    return BrainProducer.to_signed(ref, lr(rate))
+    return DopamineModulator(seed=_ENGINE_SEED, nucleus=DopamineNuclei(seed=_ENGINE_SEED))
 
 
 def _tonic_rate():
@@ -539,7 +539,7 @@ def _readout_frames(n_trials=40):
     stims, targets = _readout_task()
     nucleus = DopamineNuclei(seed=_ENGINE_SEED)
     learner = SpikingInteractionLearner(["x", "y"], n_in=16, seed=_ENGINE_SEED)
-    tonic = _tonic_rate()
+    mod = _modulator()
     frames = []
     for t in range(n_trials):
         s = t % 2
@@ -547,7 +547,7 @@ def _readout_frames(n_trials=40):
         rpe = nucleus.present([("ITI", 0.0), (f"s{s}", 0.0), ("OUT", r)], learn=True)["OUT"]
         rate = float(_f4([nucleus.phasic(rpe)])[0])
         frames.append((t + 1, "dopamine_nuclei", [rate]))
-        learner.interact(stims[s], _da_signed(rate, tonic))
+        learner.interact(stims[s], _da_signed(mod, rate))
     return frames
 
 
@@ -556,12 +556,12 @@ def _consume_readout(consumer):
 
     stims, targets = _readout_task()
     learner = SpikingInteractionLearner(["x", "y"], n_in=16, seed=_ENGINE_SEED)
-    tonic = _tonic_rate()
+    mod = _modulator()
     out = []
     for i, (_t, v) in enumerate(_joined(consumer)):
         s = i % 2
         out.append(learner.respond(stims[s]) == targets[s])
-        learner.interact(stims[s], _da_signed(v[0], tonic))
+        learner.interact(stims[s], _da_signed(mod, v[0]))
     return out
 
 
@@ -682,8 +682,8 @@ _ENGINE_PROVENANCE = {
     "reservoir": "THE reservoir's per-turn activity (pool_features over two text classes) as the "
     "readout learner's taught features vs pinned zeros; second-half accuracy, live - pinned",
     "readout": "the recorded closed loop: DopamineNuclei's phasic rate (da_out) for right/wrong "
-    "answers, signed off-wire by the modulator's LR map + BrainProducer.to_signed (tonic on the f4 "
-    "grid), deposited by the learner's scalar R-STDP branch vs a pinned tonic rate; last-quarter "
+    "answers, signed off-wire by the modulator's lr_of_level + THE conversion "
+    "DopamineModulator.signed_factor (baseline = the live nucleus's tonic), deposited by the learner's scalar R-STDP branch vs a pinned tonic rate; last-quarter "
     "accuracy on targets the untrained learner misses, live - pinned",
     "return": "two grown units' returned per-intent drives (segment_psp x out row, "
     "chat_grown_drives' expression) added in the learner's response competition "

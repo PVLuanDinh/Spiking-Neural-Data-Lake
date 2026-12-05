@@ -55,9 +55,9 @@
       "measured": {
         "reads": 40,
         "n_frames": 40,
-        "response": 1.0
+        "response": 0.3
       },
-      "provenance": "replay_twice (GAP5): the recorded closed loop: DopamineNuclei's phasic rate (da_out) for right/wrong answers, signed off-wire by the modulator's LR map + BrainProducer.to_signed (tonic on the f4 grid), deposited by the learner's scalar R-STDP branch vs a pinned tonic rate; last-quarter accuracy on targets the untrained learner misses, live - pinned; the dead-stream control (every frame = the pin) held; port_charge_probe's self-check re-measures and requires `measured` to reproduce"
+      "provenance": "replay_twice (GAP5): the recorded closed loop: DopamineNuclei's phasic rate (da_out) for right/wrong answers, signed off-wire by the modulator's lr_of_level + THE conversion DopamineModulator.signed_factor (baseline = the live nucleus's tonic), deposited by the learner's scalar R-STDP branch vs a pinned tonic rate; last-quarter accuracy on targets the untrained learner misses, live - pinned; the dead-stream control (every frame = the pin) held; port_charge_probe's self-check re-measures and requires `measured` to reproduce"
     },
     {
       "diverged": true,

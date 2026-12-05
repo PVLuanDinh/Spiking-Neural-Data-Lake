@@ -244,7 +244,25 @@ class DopamineModulator:
         # update the running-mean baseline with the realised gain (so RPE stays meaningful over time)
         self._gain_sum += float(competence_gain)
         self._gain_n += 1
-        return self.LR_MIN + (self.LR_MAX - self.LR_MIN) * level
+        return self.lr_of_level(level)
+
+    def lr_of_level(self, level):
+        """THE learning-rate map: a dopamine level in [0, 1] -> lr_gain in [LR_MIN, LR_MAX]."""
+        return self.LR_MIN + (self.LR_MAX - self.LR_MIN) * float(level)
+
+    # GAP5 V2 (decided 2026-12-05, reviewers C + D, option A): ONE named conversion shared by
+    # every consumer that needs a SIGNED factor (the readout learner's scalar R-STDP branch).
+    # consolidates: instruments/g5_readout_cells.py::BrainProducer.to_signed (merge -- it now
+    # delegates here). Its baseline is the live nucleus's own tonic (tonic_lr, read at call
+    # time), never a literal.
+    def signed_factor(self, lr_gain):
+        """lr_gain -> m in [-1, +1]: the deviation from tonic_lr scaled by this modulator's OWN
+        bound on that side; zero at zero RPE, symmetric. What the learner really consumes is
+        this signed deviation of the LEARNING-RATE GAIN, not the [0, 1] dopamine level."""
+        t = self.tonic_lr
+        if lr_gain >= t:
+            return (lr_gain - t) / (self.LR_MAX - t)
+        return (lr_gain - t) / (t - self.LR_MIN)
 
 
 # ---------------------------------------------------------------------------------------------
