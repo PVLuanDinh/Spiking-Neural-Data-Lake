@@ -1372,6 +1372,24 @@ class Brain:
                 self._prototypes_restore_note = f"restore raised: {_e}"
             if isinstance(_rec, dict):
                 self._prototypes_carried = {k: v for k, v in _rec.items() if v and not _ok.get(k)}
+        _refused_at_boot = [
+            f"{name} ({note})"
+            for name, note in (
+                ("circadian clock", self._circadian_restore_note),
+                ("growing learners", self._prototypes_restore_note),
+                ("reservoir pool", self._reservoir_restore_note),
+            )
+            if isinstance(note, str) and note.startswith("refused")
+        ]
+        if self._persist and _refused_at_boot:
+            # B8 (reviewers A+B): said at boot, not found later. Each refused record is kept under
+            # its refused-prefix name before this process's first write replaces it (R2-M1).
+            import sys
+
+            print(
+                "[brain] refused at boot, kept before any write: " + "; ".join(_refused_at_boot),
+                file=sys.stderr,
+            )
         self._attach_percept_transitions()
 
         # C1 batch-3: whole-brain integration + learned perception faculties (numpy allowed now,

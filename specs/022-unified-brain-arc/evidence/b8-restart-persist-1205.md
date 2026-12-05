@@ -161,15 +161,34 @@ Updated in this PR (cloud green): test_time_cells, where `test_restore_stays_opt
   server on the same seed): the later save wins. Not built. Until it is settled the daemon is the ladder's owner. A process
   whose lineage refuses (for example a chat server on another seed) never writes the ladder, and its
   boot line says so.
-- **OWED ROW B8-O3 (dated 2026-12-05): three more records a refusing restart saves over.** On
-  another seed, `circadian_clock.json` (fresh day), `growing_learners.json` (lifelong prototypes) and
-  `reservoir_pool.json` (fresh pool) are refused at boot and then written at the first night, over
-  the saved copies. Each needs the ladder's rule. Their writers belong to the circadian, prototype and
-  reservoir rows, so this PR does not change them. The test pins them as replaced today.
+- **B8-O3, CLOSED 2026-12-05 (was: three more records a refusing restart saves over).** On another
+  seed, `circadian_clock.json` (fresh day), `growing_learners.json` (lifelong prototypes) and
+  `reservoir_pool.json` (fresh pool) are refused at boot and written at the first night. They are not
+  lost, though: the existing R2-M1 rule (`Brain._keep_refused`) keeps each refused record under its
+  own refused-prefix name before the first flush replaces it. For the learners, each refused
+  sub-store is either carried in the new record or kept. `test_a_refusing_restart_replaces_only_what_it_adopted`
+  now proves both byte for byte: the circadian and reservoir copies match the daemon's digest, and
+  every refused learner sub-store survives unchanged. The test goes red when `_keep_refused` stops
+  saving (mutant run, cloud). The reviewers' conditions are met without an expiry, because nothing
+  is left owed:
+  - a refusing process's boot line now names the refused records ("refused at boot, kept before any
+    write: ...");
+  - the working rule for the live-restart ask stands as the coordinator holds it: no second
+    persisting process on another seed against the live home. Kept copies are retried by the
+    restore, newest first (R3-M2), but two writers is B8-O2.
+- **Read-only check on Luan's machine (2026-12-05, launchers and config only).** The only real
+  launcher is the learning daemon (`learn_daemon.bat` -> `engine/learn_daemon.py`, `make_brain(seed=0)`,
+  persist on, live home, restore =1). Autostart is off, it is not running, and the lake was last
+  written 2026-10-15. No launcher runs on another seed. Two residual risks, recorded:
+  - about 100 lane worktrees hold copies of `learn_daemon.bat` that leave `NORD_HOME` at the default,
+    so one launched by hand would write the live home on seed 0 from that worktree's build;
+  - an ad-hoc script calling `make_brain()` without `NORD_HOME` or `persist=False` writes the live home
+    at its own seed.
 - **OWED ROW B8-O4 (dated 2026-12-05): a ladder format bump.** A new `STATE_FMT` makes every
   existing saved ladder refuse (fmt mismatch), so the daemon would hold its time-cell writes for
   ever. The boot line says so, but growth would stop being kept until a migration reads the old
-  format. Any format bump (B8-O1 is one) owes that migration.
+  format. Any format bump (B8-O1 is one) owes that migration, and the migration lands in the SAME
+  commit as the bump, never after it (reviewers A+B).
 - `learn_daemon.bat` still sets `NORD_TIME_CELLS_RESTORE=1`. That is now redundant and harmless; its
   REM text ("the one place it is opted into") is stale. Left for the launcher's owner.
 - Map/territory: both contradicting comments are fixed in commit 789a17d8, and the restore comment

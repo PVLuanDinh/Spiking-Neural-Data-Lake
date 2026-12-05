@@ -64,7 +64,7 @@ print("@@A@@" + json.dumps(out, sort_keys=True, default=str))
 CHILD_B = (
     LAKE_SCAN
     + """
-import json
+import ast, json
 from snn_data_lake.substrate import home
 events = []  # ("r" | "w", name) in order: the standing red is "read before the first write"
 _orig_load, _orig_save = home.load_named_state, home.save_named_state
@@ -79,6 +79,10 @@ def _save(name, blob, path=None):
 {prelude}
 home.load_named_state, home.save_named_state = _load, _save
 _, before = _scan(home)
+def _proto():  # unlogged read: the probe's own reads must not count as the brain's
+    blob = _orig_load("growing_learners.json")
+    return json.loads(blob.decode("ascii")) if blob else {{}}
+proto_before = _proto()
 from snn_data_lake.engine.brain import make_brain
 b = make_brain(seed={seed}, persist=True, device="cpu", day_period={day})
 st = b.state()
@@ -96,9 +100,21 @@ for _ in range({day} * ({nights} + 2)):
         break
 _, after = _scan(home)
 st = b.state()
+# Every sub-store of the daemon's growing_learners.json the restart REFUSED must survive: still in
+# the record (carried), or kept byte-identical under the refused prefix (_keep_refused, R2-M1).
+proto_after = _proto()
+kept = [json.loads(v.decode("ascii")) for _n, v in home.named_states("growing_learners.refused.")]
+_note = notes.get("prototypes_restore") or ""
+refused = ast.literal_eval(_note[len("refused: "):_note.index("]") + 1]) if _note.startswith(
+    "refused: ") else []  # adopted sub-stores learn on, so only REFUSED ones must survive as saved
+proto_lost = sorted(k for k in refused
+                    if proto_before.get(k) and proto_after.get(k) != proto_before[k]
+                    and proto_before[k] not in kept)
 out = {{"read_at_boot": at_boot, "events": events, "nights_run": int(b._nights) - n0,
         "notes": notes, "replaced": sorted(n for n in before if after.get(n) != before[n]),
         "writes_held": [st.get("time_cells_writes_held"), st.get("coverage_writes_held")],
+        "after": after,
+        "proto_lost": proto_lost,
         "time_cells_width_after_night": st.get("time_cells_width")}}
 print("@@B@@" + json.dumps(out, sort_keys=True, default=str))
 """
@@ -190,14 +206,14 @@ OTHER_SEED_MAY_REPLACE = {
 OTHER_SEED_MAY_REPLACE_PREFIX = (
     "skills/",
 )  # per-domain readouts, adopted with nightly_skills.json
-# OWED (B8-O3, dated 2026-12-05): REFUSED on another seed, then saved over at the first night. Not a
-# guard of this PR (their writers belong to the circadian, prototype and reservoir rows); each needs
-# the ladder's rule (write only after an adoption, or when none is saved). Pinned as replaced today,
-# so closing a hole forces this list and the record to be updated.
-OTHER_SEED_OWED = {
-    "circadian_clock.json": "refused: fresh day (record bound to another seed)",
-    "growing_learners.json": "refused: lifelong (prototypes bound to the lineage)",
-    "reservoir_pool.json": "refused: fresh pool (seed, recording_seed, params_crc, input_crc)",
+# REFUSED on another seed, then written over at the first night -- but KEPT first: each restore
+# that refuses carries the record and `Brain._keep_refused` (R2-M1) writes it under its own
+# refused-prefix name before the first flush replaces it. The test proves the kept copy holds the
+# daemon's exact bytes (reviewers A and B asked whether these were lost: they are not).
+OTHER_SEED_KEPT = {
+    "circadian_clock.json": "refused: fresh day (bound to another seed); kept, refused prefix",
+    "growing_learners.json": "refused sub-stores carried in the record or kept, refused prefix",
+    "reservoir_pool.json": "refused: fresh pool (seed-bound); kept, refused prefix",
 }
 # Same seed, unreadable guarded records: every other record is adopted, so it may be written.
 CORRUPT_MAY_REPLACE = {
@@ -262,19 +278,24 @@ def test_a_default_persisted_restart_boots_at_the_saved_width(b8):
 @pytest.mark.pool
 def test_a_refusing_restart_replaces_only_what_it_adopted(b8):
     """A read is not an adoption: in the other-seed and unreadable arms every replaced record is on
-    a written list with its reason, and the other-seed holes still open are pinned (owed, B8-O3)."""
+    a written list with its reason, and a refused record that was replaced survives byte-identical
+    under its kept name."""
     other = set(b8["arms"]["other_seed"]["boot"]["replaced"])
     unknown = {
         n
         for n in other
         if n not in OTHER_SEED_MAY_REPLACE
-        and n not in OTHER_SEED_OWED
+        and n not in OTHER_SEED_KEPT
         and not n.startswith(OTHER_SEED_MAY_REPLACE_PREFIX)
     }
     assert not unknown, f"another seed replaced records on no list: {sorted(unknown)}"
-    assert set(OTHER_SEED_OWED) <= other, (
-        "an owed hole closed: update OTHER_SEED_OWED and the record"
-    )
+    boot = b8["arms"]["other_seed"]["boot"]
+    saved = b8["wrote"]["state_last_digest"]
+    assert boot["proto_lost"] == [], boot["proto_lost"]  # learners: kept per sub-store
+    for name in set(OTHER_SEED_KEPT) - {"growing_learners.json"}:
+        if name in other:  # replaced: the daemon's bytes must survive under another name
+            kept = [n for n, d in boot["after"].items() if d == saved[name] and n != name]
+            assert kept, f"{name}: refused, replaced, and its saved bytes kept nowhere"
     corrupt = set(b8["arms"]["corrupt"]["boot"]["replaced"])
     unknown = {n for n in corrupt if n not in CORRUPT_MAY_REPLACE and not n.startswith("skills/")}
     assert not unknown, f"the unreadable arm replaced records on no list: {sorted(unknown)}"
