@@ -152,3 +152,16 @@ W_real (owner's machine). (3) [built at the next commit: `--seeds ... --out ... 
   test (`test_main_no_longer_re_forms_...`) is re-read and its finding updated, not its bars.
 - **W_live counts (A condition 3).** The W_live path checked its table against `W_REAL["counts"]`; it now checks
   against its own shape's counts (`w_live_shape(...)["counts"]`).
+- **Re-read owed when PR 32 lands (A and B).** "An unrestored boot re-forms boot 1" is an inference. When B8 lands
+  (guard 789a17d8, default flip 80483f6e), the re-read MEASURES it: a second boot with restore skipped, compared
+  field by field with boot 1.
+
+### Live-lake scan for A1/A2 (read-only, owner's machine, reported 2026-12-05 ~09:12Z)
+
+- 784,868 episode records decoded, 0 failures: 661,530 kind-less chat episodes (no target field), 119,917 sleep rows,
+  3,421 "turn" rows, each with a target among the nine live labels (GREET 2327, MEMORY 497, ARM 246, GOAL 222,
+  ATTENTION 63, SAFETY 48, EXPLORE 16, INTEROCEPT 2, CONSCIOUS 0).
+- ZERO legacy teach rows (no episode has kind "teach"; 95 records hold the bytes "teach" only as free text) and ZERO
+  rows whose target is outside the nine labels. So a strict boot would not refuse the live lake on A2's ground, and
+  A1's ordering refusal has no legacy teach rows to trip on.
+
