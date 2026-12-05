@@ -3,6 +3,7 @@ NEW process on the arm's own home (P4b: close and reopen from the one lake per t
 
   python run_ci1.py arm --seed S --arm A --out DIR [--l-peak L] [--max-recordings K] [--plant r_p1|lt2_leak] -> DIR/S_A[_P].json
   python run_ci1.py determinism --seed S --arm A --out DIR --tasks 2 [--l-peak L]       -> DIR/S_A.determinism.json (s4)
+  python run_ci1.py invariance --seed S --arm A --out DIR --tasks 2                     -> DIR/S_A.invariance.json (0b 2b)
   python run_ci1.py task --seed S --arm A --t T --home H --state F                      (internal: one task)
 
 Phase 1: E_SCOPED and E_DEFAULT on every calibration seed; LP = max E_SCOPED peak over the seeds -> P_NAIVE, R, P_SCOPED;
@@ -190,9 +191,36 @@ def cmd_determinism(a):
         raise SystemExit(f"HALT: s4 determinism differs in {diff}")
 
 
+def cmd_invariance(a):
+    """0b 2b on real data (r4 R4.19b): the arm's first tasks with the pool RESTORED vs RESET at each task start, two fresh
+    homes, one process; accuracies and grower sha256 must be equal, else HALT (R4.8's deletion of 3.4 rests on it)."""
+    import torch
+
+    from snn_data_lake.instruments import ci1_driver as cd
+
+    torch.set_num_threads(TORCH_THREADS)
+    os.environ["SNDL_LIVE_HOME_GUARD"] = "1"
+    homes = [os.path.join(a.out, f"inv_{a.seed}_{a.arm}_{n}") for n in ("restored", "reset")]
+    for h in homes:
+        os.makedirs(h, exist_ok=False)  # fresh homes only
+    for var in ("SNN_EPROP_CKPT", "SNN_PERCEPTION_PACK", "SNN_EPROP_AUDIO_CKPT", "SNN_SHD_PACK"):
+        os.environ[var] = os.path.join(a.out, "absent")
+    os.environ["NORD_HOME"] = homes[0]
+    hdr = header()
+    X, labels, speakers = load()
+    rec = cd.invariance_record(a.seed, a.arm, range(1, a.tasks + 1), homes=homes,
+                               set_home=lambda h: os.environ.__setitem__("NORD_HOME", h),
+                               frames_of=lambda r: np.asarray(X[r], np.float64), labels=labels, speakers=speakers)
+    rec["run_header"] = hdr
+    json.dump(rec, open(os.path.join(a.out, f"{a.seed}_{a.arm}.invariance.json"), "w"), indent=1, default=str)
+    print(json.dumps({"seed": a.seed, "arm": a.arm, "equal": rec["equal"]}))
+    if not rec["equal"]:
+        raise SystemExit("HALT: 0b 2b restored vs reset pool differ (R4.8's 3.4 deletion does not hold)")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=("arm", "task", "determinism"))
+    ap.add_argument("cmd", choices=("arm", "task", "determinism", "invariance"))
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--arm", required=True)
     ap.add_argument("--t", type=int)
@@ -204,4 +232,4 @@ if __name__ == "__main__":
     ap.add_argument("--tasks", type=int, default=10, help="tasks 1..N (s4's determinism slice uses 2)")
     ap.add_argument("--plant", choices=("r_p1", "lt2_leak"), help="plant cell (CALIBRATION-EXPECTED s3; 2.6 LT2 leak)")
     a = ap.parse_args()
-    {"task": cmd_task, "arm": cmd_arm, "determinism": cmd_determinism}[a.cmd](a)
+    {"task": cmd_task, "arm": cmd_arm, "determinism": cmd_determinism, "invariance": cmd_invariance}[a.cmd](a)

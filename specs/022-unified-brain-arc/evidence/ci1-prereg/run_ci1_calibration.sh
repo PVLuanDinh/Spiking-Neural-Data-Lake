@@ -3,7 +3,7 @@
 # and both reviewer acks are owed. Resumable. ORDER (r4 R4.13, enforced below):
 #   Phase 1  E_SCOPED + E_DEFAULT on all four seeds (MEASUREMENT only) -> LP / LP_D = max peaks over the seeds.
 #   Gate     every gating cell on 741_001 (presized arms, s3 plants 3.3/3.5, 2.5 E_LEAK, 2.6 LT2 leak, 0a J, s4
-#            determinism), then the script STOPS (exit 3, GATE-PENDING) until the gate is read and GATE-READ names
+#            determinism, 0b 2b restored-vs-reset invariance), then the script STOPS (exit 3, GATE-PENDING) until the gate is read and GATE-READ names
 #            this CI1_HEAD.
 #   Phase 2  every other cell on 741_002-741_004.
 # VOID RULE (r4 R4.13): a gate failure that forces a code change touching the E arms, the stream, the driver or the eval
@@ -59,6 +59,8 @@ for a in P_NAIVE R P_SCOPED; do echo "$a"; done | xargs -P 3 -I{} sh -c \
   "[ -f $G/det/${GATE_SEED}_{}.determinism.json ] || $PY run_ci1.py determinism --seed $GATE_SEED --arm {} --tasks 2 --l-peak $LP --out $G/det"
 [ -f $G/det/${GATE_SEED}_P_DEFAULT.determinism.json ] || \
   $PY run_ci1.py determinism --seed $GATE_SEED --arm P_DEFAULT --tasks 2 --l-peak $LP_D --out $G/det
+[ -f $G/det/${GATE_SEED}_E_SCOPED.invariance.json ] || \
+  $PY run_ci1.py invariance --seed $GATE_SEED --arm E_SCOPED --tasks 2 --out $G/det > $G/logs/invariance.log 2>&1  # 0b 2b once on real data
 if ! grep -qx "$CI1_HEAD" $G/GATE-READ 2>/dev/null; then
   ls $G/*.json $G/det/*.json > $G/GATE-PENDING 2>/dev/null
   echo "GATE STOP: read the 741_001 gate cells (listed in $G/GATE-PENDING: s2 cases, s3 plants, 2.5, 2.6, s4) BEFORE"

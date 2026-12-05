@@ -172,7 +172,8 @@ Build list and code head: filled in when the build closes.
   owner-ruled two-phase sizing (LP = max E_SCOPED peak over all four seeds) needs Phase 1 on every seed before any
   presized arm or plant can run. Proposed reading: Phase 1 (E_SCOPED, E_DEFAULT) is MEASUREMENT on all four seeds; every
   gating case (s2 instrument cases, s3 plants, 2.5, s4) runs on 741_001 and is read BEFORE Phase 2 starts on seeds 2-4.
-  The script does not yet enforce that stop; it is built once the reviewers pick a reading.
+  The script does not yet enforce that stop; it is built once the reviewers pick a reading. [Reading confirmed by
+  reviewers A+B 2026-12-05 and BUILT: see R4.18.]
 - R4.14 (2.6 / LT2, built; supersedes R4.6's LT2 clause) Two findings, both measured on synthetic data: (a) the frozen
   plant (a label-fit P forced past LT1) is BLIND by construction: P feeds only the pool, off the grower's route (J1), and
   the planted run gives byte-equal accuracies and LT2 (`test_2_6_lt2_label_fit_p_plant_cannot_move_the_grower`); (b) a
@@ -181,6 +182,60 @@ Build list and code head: filled in when the build closes.
   classes against the binomial (n_k, 1/20) upper 97.5% edge, every task t < 10. Proposed replacement plant, with a
   reachable red: the scorer ranks one future class first, and LT2 goes above the band on that task
   (`test_2_6_lt2_reads_above_the_band_on_a_planted_future_column`). LT2 is therefore KEPT, not deleted; the label-fit P
-  plant is deleted per P8 (no reachable red). The real-data run on 741_001 still happens on the first lock turn.
+  plant is deleted per P8 (no reachable red). The real-data run on 741_001 still happens on the first lock turn. [The scorer-rewrite plant and the
+  uncorrected band are SUPERSEDED by R4.16.]
 - R4.15 (code head) Build commits this round, after 390c62ce: 5a300ea2 (2.14), 175b0441 (3.5), a18f74aa (s4 fields),
   b4cd3ab2 (2.5 E_LEAK), 286873cc (J), 5a003c2e and the LT2 per-task fix. Pre-seed harness: 44 rows, 0 owed.
+
+## r4 round 2 (DRAFT, cloud build 2026-12-05; owes both cloud reviewers' confirming read before seed 741_001)
+Reviewers A+B (pre-data, at b74b992a), relayed by the coordinator. Deleting the label-fit P plant (R4.14) and the 3.4 phi'
+plant (R4.8) is CONFIRMED by both. Built in the cloud on synthetic fixtures only; no real seed read.
+- R4.16 (2.6 / LT2, supersedes R4.14's band and plant; R4.6's "zero targets give a zero column" is CORRECTED here)
+  (a) BAND: the per-task reading made m = 45 one-sided comparisons per arm per seed at 2.5% each with no correction. The edge
+  is now the binomial (n_k, 1/20) quantile at 1 - 0.025/m, Bonferroni over every (t, k) pair read for the arm on the seed
+  (`ci1_driver.lt2_m`: 45 for a ten-task arm on the 300 dev subset, 9 for J, which is read at t = 1 only because its task 2
+  trains all 20 classes). m and alpha_each are printed in every reading. Edges: n_k = 30 gives 7 (uncorrected 4), n_k = 10
+  gives 4 (was 2), n_k = 90 gives 12 (was 9).
+  (b) EXACT CHECK, DEVIATION FROM THE REVIEWERS' FORM, for their ruling: "every not-yet-trained class's beta column is exactly
+  zero" FALSE-REDS ON CLEAN RUNS. The grower's online delta readout (`OnlineReadout.learn`) applies a softmax gradient to
+  every column it does not freeze, and the engine freezes only classes it has seen, so never-trained columns leave zero
+  between refits. Measured on the synthetic fixture (seed 741_001, 30 recordings per task, no plant): E_SCOPED and E_DEFAULT
+  both show future columns nonzero at the end of tasks 2 and 3 (e.g. E_SCOPED task 3: 14 future columns nonzero, in two
+  groups of byte-equal columns, 0.364 and 0.287 abs max). The decision row is therefore the grower's OWN category set
+  (`NeurogenesisSelfImprove._categories`: every class it was shown as a target, restored at hydration): LT2 is RED when it
+  holds any not-yet-trained class (`ci1_driver.lt2_exact` -> `seen`). Planted red: a future class in that set
+  (`test_2_6_lt2_exact_check_reds_on_a_planted_future_category`); the drift itself is pinned by
+  `test_2_6_the_online_readout_moves_a_never_seen_column`. The beta columns are DISCLOSED per task (`beta_nonzero`,
+  `beta_patterns` = distinct byte patterns among the in-width future columns), not judged. Disclosed consequence for the
+  scorer: untrained columns move together and can win an argmax on a clean run.
+  (c) SCORER ARTIFACT: hits on a future class the grower never saw (`hits_unseen`) are reported per task and NOT counted
+  against the band; `above` reads hits - hits_unseen. So the band can only move when the exact check has fired; it is kept
+  beside it as the magnitude of a leak's behavioural effect.
+  (d) PLANT (replaces the scorer rewrite): `run_task(plant="lt2_leak")` inserts 5 training recordings of the lowest class of
+  task 3 at seeded positions into task 2's training (`ci1_driver.lt2_leak`); runner `--plant lt2_leak`, run on 741_001 as a
+  gate cell (2 tasks). Synthetic: the exact check reds on exactly that class, the ledger's input site sees it, and the
+  corrected band reads 5/9 against an edge of 4 (above) (`test_2_6_lt2_stream_leak_plant_moves_a_future_column`).
+  POWER LIMIT, stated before data: on real data n_k is about 30 per future task on the 300 dev subset, so the corrected band
+  needs >= 8 of 30 hits, i.e. at least 8 of the leaked class's ~15 dev recordings won after only 5 training recordings. Its
+  power there is UNMEASURED; 741_001's plant cell reports whether it crosses. If it does not, the record says the band cannot
+  see a 5-recording leak at n_k = 30 and LT2 rests on the exact check alone (the band is never the decision row).
+- R4.17 (s4) The determinism repeat compares a per-task GROWER STATE DIGEST: `model_sha256` = sha256 over the grower
+  model's W, b and beta bytes (little-endian float32) at task end, beside `pool_digest`, accuracies, n_units and kt_end.
+  A missing or None digest on any task of either repeat is a HALT (a vacuous compare), and the verdict names the fields.
+- R4.18 (R4.13 ordering, BUILT in `run_ci1_calibration.sh`) Phase 1 (E_SCOPED, E_DEFAULT) runs on all four seeds as
+  MEASUREMENT and fixes LP / LP_D. Then every gating cell runs on 741_001 only (presized arms, E_REFIT, F, PERMUTED,
+  3.3 E_NOGROWTH, 3.5 R-P1, 0a J, 2.5 E_LEAK, the 2.6 LT2 leak plant, the s4 determinism repeats, the 0b 2b invariance
+  record via `run_ci1.py invariance`), and the script STOPS
+  (exit 3, GATE-PENDING list) until GATE-READ names the current CI1_HEAD. Phase 2 then runs seeds 741_002-741_004.
+  VOID RULE: a gate failure that forces a code change touching the E arms, the stream, the driver or the eval path VOIDS
+  Phase 1 on all four seeds; a change touching only presized arms or plants keeps it. Enforced mechanically: Phase 1
+  records its head, and a new CI1_HEAD is refused unless the reviewers' "OLD NEW" line is in PHASE1-KEEP; gate and Phase 2
+  cells sit under h_<head12>, so a new head reruns all of them.
+- R4.19 (record notes) (a) s9's "at most 1 miss" is ruled as written (R4.2) but now counts over a SMALLER plant set (3.4
+  and the label-fit P plant deleted; LT2's plant is the stream leak), so one miss is a larger share of the plants than when
+  ruled. (b) The restored-vs-reset invariance check (0b 2b, R4.8's evidence) runs ONCE on real 741_001 in calibration (gate cell,
+  E_SCOPED tasks 1-2, `run_ci1.py invariance`, HALT if unequal) and stays in the battery
+  (`test_invariance_record_restored_vs_reset_pool`); R4.8's deletion of 3.4 holds only while that check reads equal. (c) Presized controls are sized to
+  the RAW L peak (R4.7: duplicates counted); this is conservative for g (controls get at least as many units as E's
+  distinct units), and n_units_distinct is printed beside it.
+- Code head for this round: 38a63c98 (LT2), 6ce81389 (runner, script). Tests run in the cloud: listed in the push note.
