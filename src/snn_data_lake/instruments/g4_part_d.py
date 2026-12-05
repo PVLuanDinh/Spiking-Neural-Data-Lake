@@ -542,7 +542,7 @@ CONTEST_SEEDS = {
     },
 }
 CONTEST_BLOCK = (10704, 10800)
-CONTEST_BOARD_LINE = None  # SEEDS.md line of the 10704-10799 claim; None refuses every contest cell
+CONTEST_BOARD_LINE = 66  # SEEDS.md line 66 (2026-12-05 10:36Z, board sha 7bc85bae); Luan's go 17:19Z
 CONTEST_CELLS = {"c1d": ("P0", "INC", "O1", "CEIL", "FORCED"), "i.S0C1": ("N0", "INC", "O1", "ALL")}
 CEIL_D = 7  # CEIL: the witnesses + seven random units, nine in all, no selection
 O1_E_RES = 40  # 8.2: epochs the detached copy is taught per pick (stable-10 early end)
