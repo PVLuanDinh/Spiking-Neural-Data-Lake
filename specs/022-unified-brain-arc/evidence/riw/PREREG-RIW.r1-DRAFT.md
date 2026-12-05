@@ -1,6 +1,6 @@
-# PREREG-RIW r1 DRAFT a5: reservoir input widening and pool growth (the R4 fix row)
+# PREREG-RIW r1 DRAFT a6: reservoir input widening and pool growth (the R4 fix row)
 
-Status: DRAFT a5, not frozen (a5 folds REVIEW-A/B-RIW-r1-a4.md). History: DRAFT a1, a0 (79714942a0ce, kept beside this file) drew FIX FIRST from both reviewers
+Status: DRAFT a6, not frozen (a6: leak-amp selection rule + floor control, cost rule applied, sample-size branches; a5 folded REVIEW-A/B-RIW-r1-a4.md). History: DRAFT a1, a0 (79714942a0ce, kept beside this file) drew FIX FIRST from both reviewers
 (REVIEW-A-RIW-r1.md: 5 blocking; REVIEW-B-RIW-r1.md: 5 blocking); every blocking item is folded below and tagged
 [A1..A5], [B1..B5]. Owes: both reviewers confirm the changed lines, then a FREEZE BY SHA BEFORE THE PILOT [A4]. No
 registered seed and no pilot seed runs before the freeze. Supersedes ROW-PROPOSAL.r1.md (written 2026-12-01 at
@@ -103,8 +103,14 @@ Run on the pilot seeds before any registered seed; each must fire as stated, or 
   RS(WIDTH-COPY) < DELTA_POOL / 2 (another re-embedding that adds nothing must not pass the bar). No IDENTITY red at
   (700, 256): any copy narrower than its input is lossy, so a red there would fire by construction [A-a4 adv].
 - GRADED LEAK (per cell): WIDTH-COPY plus a one-hot of the label at amplitude a (INPUT-ONLY's width at (700, 256)),
-  scored against its own base [a4, B-h1 advisory]; a set per cell on the development seed 9599 so the gain is
-  about DELTA_POOL + 0.02, recorded in the freeze. Fire: the pilot mean gain >= DELTA_POOL.
+  scored against its own base [a4, B-h1 advisory]; a set per cell on the development seed 9599 and recorded in the
+  freeze. Fire: the pilot mean gain >= DELTA_POOL.
+  a6 SELECTION RULE (written before the extension sweep; the a5 sweep 0.01-0.05 sat below where the leak registers
+  at the wider cells, DEVCHECKS-9599.md): per cell, the doubling grid {0.01, 0.02, 0.05, 0.1, 0.2, 0.4, 0.8} on seed
+  9599 (amps already run are kept, not rerun); a = the smallest amp whose gain AND the next larger amp's gain are both
+  >= DELTA_POOL + 0.02. FLOOR control: amp 1e-6 at (64, 256); its gain is the paired-difference floor and is reported
+  beside every cell's pick. If no grid amp qualifies at a cell, the leak red cannot be calibrated there: the row stops
+  before the pilot and reports; no amp is picked by judgment.
 - FAN-IN: every row of W_in at N_IN 700 has exactly 64 nonzeros, equal to the dense draw's own entries (unit test).
 - DEFAULT IDENTITY [B1]: crc32 literals taken on the PARENT sha a7b52b6e (W_in, pre, w, a 20-percept phi trajectory)
   pinned in tests/test_pool_width.py; the harness asserts its default pool equals `engine.brain.make_reservoir`'s.
@@ -112,13 +118,17 @@ Run on the pilot seeds before any registered seed; each must fire as stated, or 
 ## 6. Sample size, mechanical [A4]
 Freeze first. Pilot seeds 9600-9604, all 15 runs each, report SDs per cell and planted-red outcomes only (means are not read
 for any decision). n0 = the smallest n in {6, 8, ..., 30} at which a simulation (20,000 draws, seed 9605, normal
-differences at each cell's pilot SD, per-contrast SD = the max over the three cells) reaches power 0.8 for both
+differences at each cell's pilot SD, per-contrast SD = the max over the two PAIRED cells (64, 2048) and (700, 2048)
+[a6]; (700, 256) shares no probe draw with its REF, so it does not set n0: it is decided at the same looks and its mde
+at each look is reported, INCONCLUSIVE (P8 amendment 4) where that mde exceeds the claimed effect) reaches power 0.8 for both
 P (effect DELTA_POOL + 0.02) and A (effect DELTA_ATTR) at alpha 0.05 / 3 / 5 per look, and keeps the planted-null
 false-positive rate <= 0.05 (P1 guard). Effect DELTA_POOL + 0.02: the smallest gain that clears the bar by one
 noise-floor-sized margin (r5's SD(PROJ - AA) 0.0196). Looks at n0, 1.5 n0, 2 n0, 2.5 n0, 3 n0. STOP for decision
 [A4-a1] at the first look where every family cell is decided on P (bound above DELTA_POOL, or upper bound below it)
 and, where P passes, on A; futility counts only at a look whose mde is at or below the claimed effect; anything
-undecided at 3 n0 is INCONCLUSIVE. Seeds from 9610, hard upper bound 9699. Cross-check [A-adv]: the
+undecided at 3 n0 is INCONCLUSIVE. Seeds from 9610, hard upper bound 9699. UNREACHABLE n [a6, P1 amendment items
+1-2]: if no n <= 30 reaches power 0.8 for the paired cells, the confirmatory campaign does not start; the row reports
+the fixed-sample n the pilot SDs require and the owner decides (a larger seed budget or a lower-variance instrument). Cross-check [A-adv]: the
 (64, 256) pilot SD against r5's 15 per-seed values (disclosed, no rule).
 
 ## 7. Code (on branch claude/project-thread-gbg03i only; merged only after a full pass) [B2, B5]
@@ -150,6 +160,12 @@ exceeds 24 wall-hours or the projected cap (3 n0 seeds) exceeds 10 wall-days, N 
 before the freeze (LIN-EXP, the NULL-RECORD's N and the 10x re-test base move with it), and the a-text is re-frozen
 with only that change. Seed 9599's outputs are limited to run seconds and the graded-leak stub's gain; no arm's RS
 is written for it [A-adv-a1]. Every run records `seconds` and the device.
+a6 APPLIED (seed 9599, 12-way concurrency, CPU; logs_s1/stage1_meta.log): the 15 arms sum to about 111,030 CPU-s per
+seed; the pilot's planted reds add about 5,450 (64, 256) + 27,000 (64, 2048) + 10,800 (700, 256) + 27,000 (700,
+2048, extrapolated from (64, 2048); unmeasured) CPU-s. Pilot = 5 x ~181,280 / 12 workers = about 21 wall-hours < 24:
+N 2048 stays. Cap = 3 n0 x 111,030 / 12 = about 7.7 n0 wall-hours (n0 10: about 3.2 days; n0 30: about 9.6 days,
+both <= 10). Timings are contended (12-way), so they overstate cost; mixed harness versions in out_s1 (30852e1aac03
+for the first timing runs, later versions for WIDTH-COPY and stubs) are recorded in the freeze.
 Heavy runs wait for the AGN look in progress and take the heavy-run lock.
 
 ## 11. Harness as built (pilot/riw.py, sha256 32b3d3df448a...; a3 fold, binding where it differs from the text above)
