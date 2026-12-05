@@ -326,3 +326,46 @@ that is allowed and prompts no margin change after the re-run.
   would land in that window by position alone. **Rung 5b, the join deciding block 772000-772063,
   and any posed join contrast are on hold** until a new readout-encoding row decides (drafted in
   another cloud thread). Rung 5a is unaffected: its readout is linear over all units.
+
+## m = 320 sized read, pre-data line DRAFT (2026-12-05 17:55Z; not confirmed, nothing claimed or run)
+
+- **Arms:** the same as rung 5a, with m = 320 throughout. BASE, JOIN, ISOLATED, BORN_LARGE (n =
+  576), ZERO_REC, plant (i) on the JOIN raster, and plants (ii)/(iii) on the m = 320 JOIN. Streams
+  rank1 and multi only (wake stays out, same reason). `pool_seed_cells(seed, m=320,
+  streams=("rank1","multi"))`. Labels as in A1 item 3; the block gate is as in the confirmatory
+  line, item 8.
+- **Margins:** unchanged and frozen: rank1 0.0224, multi 0.0348. BASE does not depend on m, so
+  these are still 10% of BASE's five-gain MC.
+- **Sizing input:** the m = 320 report cells of the confirmatory block 48400-48442 (n = 43,
+  docs/handoff/join-pool-confirm/). The SD upper 80% bound factor at 43 seeds is 1.109.
+  - H SD (JOIN mc_born - BASE, five-gain mean): rank1 0.0370, multi 0.0386.
+  - C1 SD (JOIN - ISOLATED): rank1 0.0289, multi 0.0386.
+- **Form A, five-gain mean (the A1 rule as it stands):** rank1 37, multi 18, so **n = 37**. C1
+  needs no raise. Per-gain H is printed report-only.
+- **Form B, per-gain bar (the coordinator's question to C+D):** each of the 10 stream x gain
+  cells is a sized H with the stream's margin, at joint power 0.8 (0.8^(1/10) per cell). Per-gain
+  SDs at m = 320 run 0.038-0.112, against margins of 0.022-0.035.
+  - Uncapped n at the stream margin: rank1 151 / 263 / 387 / 141 / 110 at gains 0.1 / 0.3 / 1 /
+    3 / 10; multi 126 / 203 / 159 / 70 / 26.
+  - At 10% of each gain's own BASE MC: rank1 191 / 96 / 204 / 407 / 613; multi 217 / 101 / 112 /
+    81 / 35.
+  - Under cap 106, only multi at gains 3 and 10 can be sized (47, 18), so n = 55. **Every rank1
+    gain would be report-only, and rank1 carries the gate.** Form B as a powered NO-HARM is
+    infeasible under the cap. Lifting the cap to 387 seeds is about 2.2 h at 4 in parallel: two
+    chunked launches, and a cap change.
+- **Builder's recommendation, Form A+:**
+  - Size by Form A (n = 37).
+  - Add a one-sided per-gain HARM bar: if at any gain on a READ stream the upper bound of d is
+    below -margin, the stream reads **HARM AT GAIN g** and bars the live-join ask, whatever the
+    mean says.
+  - A HARM bar needs no power, so it costs no seeds. What it can do: catch a loss like rank1's
+    gain-1.0 d -0.031 if it grows past the margin at m = 320. What it can't do: show that no such
+    loss exists at any gain (that is Form B's job). Both are disclosed.
+  - The ten per-gain bars raise the false-HARM rate, which is the conservative direction for a
+    harm gate. That is disclosed too, with no correction.
+- **Carried in:** at m = 32, rank1 at gain 1.0 alone read d -0.031 [-0.056, -0.006]. At m = 320
+  on the same 43 seeds (report cells), rank1 at gain 1.0 read d -0.013 (SD 0.100).
+- **Seeds:** 37 fresh (Form A or A+), plus the claim. The cost estimate is about 2.5 min per seed
+  with m = 320 everywhere, so about 25 min at 4 in parallel, one launch. Under Form B, 55 under
+  the cap; 387 without it.
+- Unchanged: no outcome licenses the live join, which stays Luan's own yes.
