@@ -772,3 +772,81 @@ Corrections to 2.18.5 (its text above stays as written; this fold supersedes the
 3. **A_ii "no seeds of its own", withdrawn.** Stage B MET licenses only "rate > 0.2209"; it can MET with failing seeds, and one failing seed is a counterexample to A4's every-seed clause (102, 227). A_ii therefore takes its own seeds at the next alpha term, under rule 2.
 4. **Variance source, tightened.** The measured SD may not come from the block it then decides (circular), nor from a sequentially stopped block taken at face value (stop-biased). It comes from a separate pilot on the repaired brain, or from stage B only if stage B ran to the cap, and the source is named in the freeze.
 5. **Owed list, corrected.** Add O-2 (held-paths check), O-11's numbers (the rule only is written), and O-6's reds-before-campaign status; strike O-12 (ruled, D-78). New blocking items are filed in the DRAFT as O-16 to O-21.
+
+## 6. Dated PRE-DATA registration, 2026-12-05: the reuse problem `r.oak` and its twin `r.twin`
+
+Nothing above this heading is changed. Nothing here has been run on a learner. This section registers two problems
+in words only. They are NOT in `PROBLEMS` yet: entering them moves the 39-word count, the free-bucket list and the
+golden digest, so the code registration needs its own dated line with the new pins, before any gate run. Neither id
+may be a generated id (`gen.*`).
+
+Shape decided by reviewers A and B (two rounds, both signed; relayed by the coordinator 2026-12-05 17:40Z, corrected
+17:41Z). Losing positions: xor with a single shared-word twin and no fallback (A, round 1); no new xor at all and
+borrow-only (B, round 1).
+
+**6.1 What it is for.** A learner that holds `i.S0C0` (label = p, deciding words `oak` 21 / `elm` 23) is given a new
+problem in which those same two words decide the label together with a second slot. The question a reuse plan may
+ask of it: does holding `i.S0C0` change how the new problem is solved, and what does solving it cost the held
+problem. This section registers the problem, its gate and its controls. It reads no result.
+
+**6.2 `r.oak` (one shape; C1-d's own rule, 2.15.1).** One-turn episodes, text `"P[p] Q[q] R1[a] R2[b]"`, label =
+p XOR q (bit 0 -> GREET, bit 1 -> GOAL), 4 (p,q) cells x 16 distractor combos = 64 items, splits and read sizes
+exactly as 2.15.1 (teach 8 combos, validation 2, future 3, future_d 3; split stream `g2.r-oak-split:{s}`).
+- P = (`oak`, `elm`): the shared slot, both of `i.S0C0`'s deciding words.
+- Q = (`ash` 10, `axe` 12): two new words in free buckets.
+- R1 = (`cab`, `car`, `cog`, `cud`), R2 = (`dip`, `dot`, `dub`, `fir`): C1-d's distractor words, borrowed.
+- Each held word appears with both labels (`oak` is GREET with `ash`, GOAL with `axe`), so point 2 of the decided
+  shape holds and no limit is stated for it.
+- Solved predicate, STABLE and budget fields: 2.6 and 2.7 as they stand for C1-d (32 validation presentations).
+
+**6.3 `r.twin` (the control problem).** The same texts with P replaced by (`egg` 46, `oat` 36), two new words no
+problem holds; Q, R1, R2, label rule, splits and predicate identical (split stream `g2.r-twin-split:{s}`).
+
+**6.4 Word budget, disclosed (mine to settle).** The free set after C1-d and A_c1d is {10, 12, 36, 39, 46}. Three
+or five new words cannot fill two four-word distractor slots, so the distractors are borrowed from C1-d instead of
+shrunk: this keeps C1-d's split rule, its covers-teach rejection and its read sizes unchanged, so the gate and the
+controls are the ones already defined. Cost of the choice: `r.oak` and `r.twin` are VOID-unread on any learner that
+has been taught a `c1d` text (its distractor synapses would no longer be at their initial weights); `ac1d` shares no
+word with them. The four new words were picked by first fit over a fixed sorted list of 103 three-letter nouns
+(crc32 % 52, no learner): `ash` 10, `axe` 12, `egg` 46, `oat` 36. No word in the list lands in bucket 39, which
+stays free. Owed at code registration: B1 reads all four off the learner's own `encode`, and the firewall check
+that none reads as a command (2.15.1's `reject` kind). B1's reds extend as for C1-d (a collision, a word in a
+bucket below 8, a new word in a held bucket).
+
+**6.5 Why the holding learner cannot already solve it (argument; the count is owed).** Label = p XOR q is not a
+function of p alone, so the weights that solve `i.S0C0` answer two of the four (p,q) cells wrongly whatever the
+untaught Q synapses hold, and a 52-line linear reader has no line for the pair (2.3's argument, unchanged).
+Registration check, counts only, on exposed seeds 8000-8003 and never on a seed the reuse plan reads: the holding
+learner WITHOUT growth never solves `r.oak` (2.6's "never solves"). Its red: the same check on `ac1d`'s rule
+(label = p) with P = (`oak`, `elm`), which the holding learner must solve; if it does not, the check is blind.
+Second registration check, structural: no `r.oak` text equals a held text with a different label (`i.S0C0` probes
+are two words, `r.oak` texts four); the red is a planted two-word `r.oak` text.
+
+**6.6 The gate (decides whether a reuse cell is read at all).** Before any reuse cell runs, `r.oak` must pass
+G3's C16 (the port's positive control with witness, masked and incapable units) and a fresh-learner positive
+control that solves it on at least 6 of 8 seeds. `r.twin` passes the same two, separately.
+- The gate is run in the configuration the reuse cells will run in (the repaired stack). C1-d's earlier C16 pass
+  was with the stack off and is not inherited (reviewer A).
+- The gate is read before any held cell exists and is the only thing that decides. If it fails, the reuse cell is
+  unread; any other shape needs its own new dated text. A weak reuse result never reopens the shape.
+- Gate seeds: a fresh 8-seed block, claimed on the SEEDS board by the dated line that enters the code registration.
+  Not 8200-8207, not 8300-8307, not any seed a reuse plan reads.
+
+**6.7 Controls of a reuse read (each has its reachable red above or in the plan that reads).**
+- `r.twin` is never taught to the same learner as `r.oak`.
+- `r.oak` and `r.twin` each get their own fresh-learner control.
+- The read is the difference of the two "held minus fresh" differences, reported as counts per seed unless a
+  sample size is measured first (P1 amendment).
+- Reuse route tested: links (draft PR 45). Primary harm endpoint: held-text loss on `i.S0C0` (held probes answered
+  wrongly after the new problem is taught, read with learning OFF).
+- A null writes its `NULL-RECORD:` line (units, ticks, seeds, mde, re-test state) in the plan that reads.
+
+**6.8 Owed, and who owns it.** Code registration with dated pins (this author); the 6.5 counts (this author, after
+the stack repair lands); the gate runs (this author with G3's C16 instrument); the reuse plan, its seeds and its
+sample size (the G3 thread). Separate owed row, same author, logged 2026-12-05: a measured test of the incumbent
+52-line learner with and without a declared bias line (source: readout encoding note, draft PR 46 section 9.3),
+ending in a dated amendment here; expiry 2026-12-31 or the first Brain use of the multi-problem port.
+
+Raising-ambition record: axis depth; rung picked = registration with a gate that can leave the cell unread and a
+difference-of-differences control; the rung above (run the 6.5 counts now) is ruled out by "nothing run before the
+stack repair lands"; outside judge = C16 plus the fresh-learner control, neither of which is the reuse method.
