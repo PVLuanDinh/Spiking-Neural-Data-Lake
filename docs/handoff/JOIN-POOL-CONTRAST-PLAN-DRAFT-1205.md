@@ -115,37 +115,37 @@ harm's form (zeroed retargets + x4 outgoing), and JOIN-C's source.
 
 ---
 
-# Rung 5b: posed, on the three-turn i.* family. Text DRAFT r0 (2026-12-05; nothing runs, prerequisites open)
+# Rung 5b: DECIDED 2026-12-05 ~16:47Z by reviewers C and D (three rounds, both signed); supersedes the r0 draft
 
-## What the posed path does on a three-turn episode (landing holder's read-only check, relayed 11:41Z)
+1. **Nothing of 5b is built or pinned now.**
+2. **Step 1** is the small c1d population check under G9's name on Luan's machine: seeds 9960 and 9961 (9962-9963
+   only if G9 asks), pinned PR 31 21b526d / PR 23 6213f824. The invocation and expected files are in
+   docs/handoff/join-contrast-pilot/README.md. The G9/step 4 device thread runs it in the first heavy slot after the
+   widening run releases HEAVY-RUN.lock (claimed to about Dec 6 15:00Z), on a scratch home.
+3. **If that forms a population**, two fixture-only checks run on a two-turn c1d, a NEW problem id (each item shown for
+   two turns, the same text as context and then as probe):
+   - (a) **R-RECURRENT-VISIBLE:** born cells are visible at the probe turn.
+   - (b) **The repeat does not wreck the read:** report changed cells per item versus plain c1d, and whether
+     differently-labelled items become identical at the probe turn. The certificate alone cannot see this (C).
+4. **Pinning the two-turn variant** takes a dated amendment that answers the fairness objection. It needs a control
+   separating the join from delayed feed, and a win reads only as "recurrence helps at one tick on a held item".
+5. **First use** is G9's recurrence legs. The join's membership reading stays rung 5a's JOIN vs ISOLATED. G9 A6/A7, and
+   A8's in-pool wiring leg, stay NOT READ until then (the G9 thread wrote this as R1.20, PR 29 9dccd423).
 
-Checked at F32 9f57c8d3, readout/posed_problem.py `PosedActor._effect` lines 663-772; landing runs the same loop.
-- **Pool state is carried across the turns of one episode.** `pool.reset_carriers()` runs once at the start of the
-  event (line 684). Then `pool_features(pool, text, feed=feed)` runs per turn, with no reset between turns.
-- **Context turns step the pool.** Every turn is one percept, one tick, of that turn's 52-code.
-- **The read uses the PROBE turn's features alone.** `features` is overwritten each turn, and the learner sees only
-  the last turn's 256-vector. Earlier turns reach the read only through carried pool state.
-- **The grown units' feed is recomputed per turn**, not accumulated.
-- **What this allows.** On the three-turn i.* family a joined unit's outgoing synapses CAN reach born units at turns 2
-  and 3. Fixture: 1 to 62 of 8,192 born cells changed at a second turn, 0 at the first.
-- **The effect is shallow, stated now:** at most two ticks of recurrent delivery before the probe read. A null here
-  speaks only to a two-tick join, never to the join at depth.
+**Recorded for Luan (reviewer D):** after this text, the live join still has no route to a benefit licence.
 
-## Problem pair and arms
+Background kept from r0 (the landing holder's read-only check, 11:41Z): on the posed path, pool state is carried
+across the turns of one episode; context turns step it; and the read uses the probe turn's features alone. So a
+joined unit's synapses can reach born units only from the second turn on: at most two ticks on the three-turn i.*
+family, one tick on a two-turn item.
 
-A = i.S0C1 first (B = i.S0C0 by the A3 written rule). Arms as frozen r2: FEED, JOIN, JOIN-RAND, JOIN-PERM, paired by
-seed, A's growth the shared prefix (A1 condition 1), with the A2 feed law and its folds.
+## Rung 5a runner (built, not run on any claimed seed)
 
-## Prerequisites (from others, before any text freezes)
-
-1. **The adapter diagnosing with history** (G3 thread; read by A and B). Today i.S0C1 is refused by the adapter (8
-   taught episodes read as 4 texts twice under history=False). The screen's certificate call must then pass
-   history_texts as the adapter does, so STATE / STATE+CAPACITY become reachable.
-2. **A JOIN-arm reader.** On PR 31 no readout widening exists: the learner sees a 256-vector, and nothing grows a
-   neuron's synapse count (finding 2). The "readout widening law" for the rank-coded learner is its own row (C+D item
-   6). Until it exists, JOIN on the posed path can only mean pool membership seen through the born 256 features at
-   turns 2-3, and that is the only JOIN this rung would measure. Say so in the frozen text.
-3. **The certificate's meaning.** If a history-aware read would change the certificate's meaning, a new pinned
-   two-turn problem comes under its own amendment instead of i.S0C1.
-
-Nothing is drafted further until prerequisite 1 has a sha, so the screen's call can be written against it.
+`feed_readout.pool_arm` (BASE / JOIN / ISOLATED / BORN_LARGE, `planted_harm`), `pool_stream` (E1's rank1/multi law on
+each arm's own encoder), `pool_raster`, `pool_cell` (MC, MC-born, rate, silent, raster digest), and `e1_capacity`
+(copied by name from PR 34 e1_run.py at 57448fdd, file sha256 2674cd2f...ce02850). Reds in
+tests/test_join_pool_contrast.py on fixture brain seed 0: m = 0 equals BASE bit for bit; ISOLATED's born units equal
+BASE's; JOIN reaches born units; BORN_LARGE shares only the encoder prefix; the planted harm changes the born units;
+an unknown arm refuses. The wake stream's recorder (E1's `wake_percepts` at 4,800 percepts) is not yet wired, and the
+H/C1-C3 reading and sizing step are not built. Code check on fixture seed 0, multi stream: these are not data and
+decide nothing.

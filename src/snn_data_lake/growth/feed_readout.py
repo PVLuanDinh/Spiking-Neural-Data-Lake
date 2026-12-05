@@ -747,6 +747,135 @@ def screen_report(rows_by_candidate):
     return out
 
 
+# ---- join contrast rung 5a: pool level on continuous streams (JOIN-POOL-CONTRAST-PLAN-DRAFT r2) -----
+#: D3's E1 harness (PR 34 docs/handoff/d3/e1_run.py at 57448fdd, file sha256 2674cd2f...ce02850):
+#: its capacity function and its rank1/multi stream law are copied by name below
+E1_TICKS, E1_DELAYS, E1_RIDGE, E1_CH = 600, 5, 1e-2, 4
+POOL_M = 32  # plan r2 section 2: m stands at 32 (P8 axis; a powered null owes m = 320)
+POOL_ARMS = ("BASE", "JOIN", "ISOLATED", "BORN_LARGE")
+
+
+def e1_capacity(raster, ys):
+    """D3 E1's memory capacity (copied by name): ridge readout over the raster plus a bias, delays
+    1..5, train first half / test second half, summed r^2 over target channels."""
+    half = len(ys) // 2
+    feats = np.hstack([raster.astype(float), np.ones((len(ys), 1))])
+    total = 0.0
+    for j in range(ys.shape[1]):
+        for d in range(1, E1_DELAYS + 1):
+            x_tr, y_tr = feats[d:half], ys[: half - d, j]
+            x_te, y_te = feats[half + d :], ys[half : len(ys) - d, j]
+            w = np.linalg.solve(x_tr.T @ x_tr + E1_RIDGE * np.eye(x_tr.shape[1]), x_tr.T @ y_tr)
+            pred = x_te @ w
+            r = np.corrcoef(pred, y_te)[0, 1] if np.std(pred) > 0 else 0.0
+            total += float(r * r) if np.isfinite(r) else 0.0
+    return total
+
+
+def _join_rows(seed, m):
+    """The m appended units' (sign, join seed, encoder row): G3's batch-shape signs, join seeds keyed
+    by (seed, i), encoder rows by the prefix-stable seed law w_in(recording seed, 256 + m)."""
+    from snn_data_lake.engine.brain import reservoir_recording_seed
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    rows = rp.w_in(reservoir_recording_seed(seed), rp.N + m)[rp.N :]
+    return [(pilot_unit_sign(i), int(seed) * 1000 + i, rows[i]) for i in range(m)]
+
+
+def pool_arm(seed, arm, m=POOL_M, *, planted_harm=False):
+    """One throwaway pool of rung 5a (plan r2 section 2); the brain's own pool is never an arm.
+    BASE: make_reservoir(seed). JOIN: m joins by the pool's join law. ISOLATED: the same m units
+    and rows with no recurrent synapses in or out (no retargeting, their own entries at weight 0).
+    BORN_LARGE: a fresh factory draw at n = 256 + m with the same encoder rows. `planted_harm`
+    (red (e), JOIN only): every retargeted entry's weight zeroed and the joined units' own row x4."""
+    from snn_data_lake.engine.brain import make_reservoir, reservoir_recording_seed
+    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    if arm not in POOL_ARMS:
+        raise ValueError(f"REFUSED: unknown arm {arm!r}")
+    if arm == "BORN_LARGE":
+        rec = reservoir_recording_seed(seed)
+        config = rp.canonical("lsm", PD_POOL_CONFIG)
+        _, pre, weights = rp._lsm_draw(
+            rp.realization_seed("lsm", rec), rp.N + m, config["k"], config["w"]
+        )
+        return rp.POOLS["lsm"](
+            pre, weights, config, "carried", rp.w_in(rec, rp.N + m), window=0, s_settle=rp.S_SETTLE
+        )
+    pool = make_reservoir(seed)
+    if arm == "BASE":
+        return pool
+    for sign, join_seed, row in _join_rows(seed, m):
+        record = pool.draw_join(sign, join_seed, row)
+        if arm == "ISOLATED":
+            record = {
+                **record,
+                "retargeted": [],
+                "prior": [],
+                "w_row": [0.0] * len(record["w_row"]),
+            }
+        elif planted_harm:
+            cells = record["retargeted"]
+            record = {**record, "w_row": [4.0 * w for w in record["w_row"]]}
+        pool.apply_join(record)
+        if arm == "JOIN" and planted_harm:
+            for i, c in cells:
+                pool.w[i, c] = 0.0
+    if arm == "JOIN" and planted_harm:
+        pool._syn = pool._compile(pool.pre, pool.w)
+        pool._start()
+    return pool
+
+
+def pool_stream(seed, name, pool, n=E1_TICKS):
+    """D3 E1's rank1/multi law (copied by name) on this arm's own encoder: patterns drawn as 64-dim
+    inputs from default_rng(seed * 1000 + 17), drive_t = sum_j y[t, j] drive(w_in_arm, pattern_j).
+    The arm's encoder is prefix-stable, so BASE's drive is E1's exactly. Returns (inputs, ys)."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    rng = np.random.default_rng(int(seed) * 1000 + 17)
+    nch = 1 if name == "rank1" else E1_CH
+    pats = [rp.drive(pool.w_in, rng.random(rp.N_IN)) for _ in range(nch)]
+    ys = rng.random((n, nch))
+    return [sum(ys[t, j] * pats[j] for j in range(nch)) for t in range(n)], ys
+
+
+def pool_raster(pool, inputs, kind):
+    """One pool tick per input (kind "drive": pool.step; "wake": pool.percept); a (ticks, n) raster."""
+    out = []
+    for x in inputs:
+        out.append(np.asarray(pool.percept(x) if kind == "wake" else pool.step(x)) > 0)
+    return np.array(out)
+
+
+def pool_cell(seed, arm, name, inputs=None, ys=None, *, m=POOL_M, planted_harm=False):
+    """One (stream, seed, arm) cell of rung 5a: MC over the whole raster, MC over units 0..255, mean
+    rate, silent fraction and the raster digest. rank1/multi build their own stream; wake takes the
+    recorded percepts and targets."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    pool = pool_arm(seed, arm, m, planted_harm=planted_harm)
+    if name in ("rank1", "multi"):
+        inputs, ys = pool_stream(seed, name, pool)
+        kind = "drive"
+    else:
+        kind = "wake"
+    raster = pool_raster(pool, inputs, kind)
+    return {
+        "seed": seed,
+        "arm": arm,
+        "stream": name,
+        "m": m if arm != "BASE" else 0,
+        "planted_harm": planted_harm,
+        "mc": e1_capacity(raster, ys),
+        "mc_born": e1_capacity(raster[:, : rp.N], ys),
+        "rate": float(raster.mean()),
+        "silent": float(np.mean(~raster.any(axis=0))),
+        "digest": zlib.crc32(np.packbits(raster).tobytes()),
+    }
+
+
 def main():
     """Constructed rule red/control only; no trained arm or deciding seed."""
     fed = [9] * 8
