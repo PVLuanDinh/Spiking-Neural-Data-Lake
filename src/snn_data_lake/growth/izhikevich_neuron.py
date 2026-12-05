@@ -15,15 +15,22 @@ model to use for cortical spiking neurons?" (2004).
 
 
 def simulate(a, b, c, d, current=10.0, T=300.0, dt=0.1):
-    """Integrate the Izhikevich model; return the list of spike times (ms)."""
-    v, u = -65.0, b * -65.0
-    spikes = []
-    for k in range(int(T / dt)):
-        if v >= 30.0:  # spike: record peak, then reset
-            spikes.append(k * dt)
-            v, u = c, u + d
-        v += dt * (0.04 * v * v + 5 * v + 140 - u + current)
-        u += dt * (a * (b * v - u))
+    """Integrate the Izhikevich model; return the list of spike times (ms).
+
+    D4 A1.B4 / A23: the arithmetic is the SoA plug-in's (one definition), on one float64 unit in its
+    rest-shifted coordinates. The plug-in resets in the step that crosses 30 mV; this function keeps
+    its own convention of reporting that spike at the top of the NEXT step, k * dt."""
+    import numpy as np
+
+    params = (("a", a), ("b", b), ("c", c), ("d", d), ("dt", dt), ("scale", 1.0))
+    arr = {"v": np.zeros(1), "u": np.zeros(1)}  # rest: v = -65, u = b * -65
+    n, cur, spikes = int(T / dt), np.array([float(current)]), []
+    for k in range(n):
+        _izh_integrate(arr, _ONE, cur, 0.0, params)
+        if bool(_izh_fire(arr, _ONE, params)[0]):
+            _izh_reset(arr, _ONE, 0.0, params)
+            if k + 1 < n:  # reported at the top of step k + 1, as before
+                spikes.append((k + 1) * dt)
     return spikes
 
 
@@ -53,6 +60,10 @@ REGIMES = {
 # simulate() and the adapter report that spike one tick later, at the top of the next step, with the
 # identical state trajectory (R4 compares with that one-tick shift). GUARDED (opt-in kind): a state
 # that leaves the finite range or |V| > 1e6 after the step returns to rest, as the adapter does.
+#: the one-unit index the scalar delegate passes to the plug-in functions
+_ONE = slice(0, 1)
+
+
 def _izh_integrate(arrays, idx, cur, decay, params):
     import numpy as np
 
@@ -64,8 +75,8 @@ def _izh_integrate(arrays, idx, cur, decay, params):
         u = u + p["dt"] * (p["a"] * (p["b"] * v - u))
         bad = ~(np.isfinite(v) & np.isfinite(u)) | (np.abs(v) > 1.0e6)
     v[bad], u[bad] = -65.0, -65.0 * p["b"]
-    arrays["v"][idx] = (v + 65.0).astype(np.float32)
-    arrays["u"][idx] = (u + 65.0 * p["b"]).astype(np.float32)
+    arrays["v"][idx] = (v + 65.0).astype(arrays["v"].dtype)
+    arrays["u"][idx] = (u + 65.0 * p["b"]).astype(arrays["u"].dtype)
 
 
 def _izh_fire(arrays, idx, params):

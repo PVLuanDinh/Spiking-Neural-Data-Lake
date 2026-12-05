@@ -32,8 +32,6 @@ scalar step would be slower and would duplicate dynamics P2 says must have one d
 was removed is the BOAST, not the design.
 """
 
-import math
-
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
     "AdEx.step": (
@@ -77,20 +75,34 @@ class AdEx:
         self.w = 0.0
 
     def step(self, I):
-        """Advance one dt with input current I (pA); return 1 on a spike, else 0."""
-        arg = (self.V - self.V_T) / self.delta_T
-        if arg > _MAX_EXP_ARG:
-            arg = _MAX_EXP_ARG
-        exp_term = self.g_L * self.delta_T * math.exp(arg)
-        dV = (-self.g_L * (self.V - self.E_L) + exp_term - self.w + I) / self.C
-        dw = (self.a * (self.V - self.E_L) - self.w) / self.tau_w
-        self.V += dV * self.dt
-        self.w += dw * self.dt
-        if self.V >= self.V_peak or math.isinf(self.V) or math.isnan(self.V):
-            self.V = self.V_reset
-            self.w += self.b  # spike-triggered adaptation increment
-            return 1
-        return 0
+        """Advance one dt with input current I (pA); return 1 on a spike, else 0.
+
+        D4 A1.B4 / A23: the arithmetic is the SoA plug-in's (one definition), run on one float64 unit
+        in its rest-shifted coordinates (v = V - E_L); the instance's current parameters are read each
+        step, so a caller that changes one after construction is still honoured."""
+        import numpy as np
+
+        model = adex_model(
+            scale=1.0,
+            C=self.C,
+            g_L=self.g_L,
+            E_L=self.E_L,
+            V_T=self.V_T,
+            delta_T=self.delta_T,
+            a=self.a,
+            tau_w=self.tau_w,
+            b=self.b,
+            V_reset=self.V_reset,
+            V_peak=self.V_peak,
+            dt=self.dt,
+        )
+        arr = {"v": np.array([self.V - self.E_L]), "w": np.array([self.w])}
+        model.integrate(arr, _ONE, np.array([float(I)]), 0.0, model.params)
+        fired = bool(model.fire(arr, _ONE, model.params)[0])
+        if fired:
+            model.reset(arr, _ONE, 0.0, model.params)
+        self.V, self.w = float(arr["v"][0]) + self.E_L, float(arr["w"][0])
+        return 1 if fired else 0
 
     def run(self, I, ms):
         """Constant current I (pA) for `ms` milliseconds; return the list of spike times (ms)."""
@@ -107,6 +119,10 @@ class AdEx:
 # are LIF's and are not used: AdEx leaks by g_L, fires at V_peak and resets to its own V_reset. The input
 # is the kernel current in LIF units times `scale` (pA per unit; the zoo's _ADEX_SCALE until the
 # rheobase derivation of D4 s3 lands, disclosed). `w` is a slow carried field (tau_w 300 dt).
+#: the one-unit index the scalar delegate passes to the plug-in functions
+_ONE = slice(0, 1)
+
+
 def _adex_integrate(arrays, idx, cur, decay, params):
     import numpy as np
 
@@ -117,8 +133,8 @@ def _adex_integrate(arrays, idx, cur, decay, params):
     exp_term = p["g_L"] * p["delta_T"] * np.exp(arg)
     dv = (-p["g_L"] * v + exp_term - w + cur * p["scale"]) / p["C"]
     dw = (p["a"] * v - w) / p["tau_w"]
-    arrays["v"][idx] = (v + dv * p["dt"]).astype(np.float32)
-    arrays["w"][idx] = (w + dw * p["dt"]).astype(np.float32)
+    arrays["v"][idx] = (v + dv * p["dt"]).astype(arrays["v"].dtype)
+    arrays["w"][idx] = (w + dw * p["dt"]).astype(arrays["w"].dtype)
 
 
 def _adex_fire(arrays, idx, params):

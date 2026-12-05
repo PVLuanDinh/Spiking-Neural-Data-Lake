@@ -163,8 +163,7 @@ class _SRMCell:
         self.reset_state()
 
     def reset_state(self):
-        self.raw.inputs = []
-        self.raw.fires = []
+        self.raw.reset()
         self._t = 0
 
     def step(self, current):

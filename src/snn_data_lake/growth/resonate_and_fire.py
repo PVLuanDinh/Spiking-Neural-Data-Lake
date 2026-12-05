@@ -39,13 +39,23 @@ class ResonateFire:
         self.y = 0.0
 
     def step(self, current):
-        x, y = self.x, self.y
-        self.x = x + (self.b * x - self.omega * y + current) * self.dt  # rotate + decay + drive
-        self.y = y + (self.omega * x + self.b * y) * self.dt
-        if self.y >= self.threshold:  # oscillation crossed threshold -> spike
-            self.x = self.y = 0.0
-            return 1
-        return 0
+        """D4 A1.B4 / A23: the arithmetic is the SoA plug-in's (one definition), on one float64 unit."""
+        import numpy as np
+
+        params = (
+            ("b", self.b),
+            ("dt", self.dt),
+            ("omega", self.omega),
+            ("scale", 1.0),
+            ("threshold", self.threshold),
+        )
+        arr = {"v": np.array([self.x]), "y": np.array([self.y])}
+        _res_integrate(arr, _ONE, np.array([float(current)]), 0.0, params)  # rotate + decay + drive
+        fired = bool(_res_fire(arr, _ONE, params)[0])  # oscillation crossed threshold -> spike
+        if fired:
+            _res_reset(arr, _ONE, 0.0, params)
+        self.x, self.y = float(arr["v"][0]), float(arr["y"][0])
+        return 1 if fired else 0
 
     def run(self, signal):
         self.reset()
@@ -59,6 +69,10 @@ class ResonateFire:
 # zoo adapter's one raw.step per call. The kernel's `decay`, `thr` and call-site `v_reset` are LIF's and
 # are not used. The input is the kernel current in LIF units times `scale` (the zoo's _RES_SCALE until
 # the D4 s3 derivation lands, disclosed). `y` lives one oscillation (~1/(f dt) ticks), not a percept.
+#: the one-unit index the scalar delegate passes to the plug-in functions
+_ONE = slice(0, 1)
+
+
 def _res_integrate(arrays, idx, cur, decay, params):
     import numpy as np
 
@@ -66,9 +80,9 @@ def _res_integrate(arrays, idx, cur, decay, params):
     x = arrays["v"][idx].astype(np.float64)
     y = arrays["y"][idx].astype(np.float64)
     arrays["v"][idx] = (x + (p["b"] * x - p["omega"] * y + cur * p["scale"]) * p["dt"]).astype(
-        np.float32
+        arrays["v"].dtype
     )
-    arrays["y"][idx] = (y + (p["omega"] * x + p["b"] * y) * p["dt"]).astype(np.float32)
+    arrays["y"][idx] = (y + (p["omega"] * x + p["b"] * y) * p["dt"]).astype(arrays["y"].dtype)
 
 
 def _res_fire(arrays, idx, params):
