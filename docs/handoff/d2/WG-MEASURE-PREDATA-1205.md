@@ -137,3 +137,20 @@ plus the rate bisection.
 - No live brain, no lake, no posed problem.
 - No change to TUNED or the grid.
 - Nothing about D2's mask selector (it is null at 256 units).
+
+## 7. PART P RESULT (2026-12-05 22:05Z; seeds 49073-49080, board line 101; read once by wg_read.py 3b58b14dde4f)
+
+- **Parity reds A and B and the builder/sweep check** passed on all 8 seeds. Both reds fired on every seed:
+  witness 1.060-1.074, self-loop 0.084-0.176.
+- **w lever (`wg_band_read.out`): w* = 0.8125, NEAR-BAND.**
+  - No setting was confirmed in the band on 6 or more seeds. The best was w 0.75 at 4/8, then w 0.8125 at 3/8.
+  - Median sigma on kick set A rises smoothly: 0.426 at w 0.25, 0.753 at 0.5, 0.950 at 0.75, 0.974 at
+    0.8125, 1.033 at 0.875, 1.046 at 1.0.
+  - The band (width 0.07) is narrower than the seed-to-seed spread, so per-seed confirmation is split across
+    w 0.75-0.9375.
+  - By the rule, the setting nearest 0.985 by median is 0.8125. Part M runs CRIT at w 0.8125, and every claim
+    carries "NEAR-BAND".
+- **g lever: NOT REACHED.** Raising the gain lowers sigma: median 0.426 at g 4, 0.24-0.31 at g 6-16. Input
+  drive dominates the recurrence. No CRIT-G arm runs, so part M has one lever and alpha is 0.0125 per stream.
+- **Pairs:** 11 pools, all at g 12 or g 16, had 47-59 pairs, below the floor. They count as not confirmed, and
+  none sits near the band.
