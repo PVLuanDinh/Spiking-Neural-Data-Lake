@@ -103,7 +103,9 @@ def _chain():
     first = rp.N
     for seed in range(2, 200):
         probe = copy.deepcopy(live)
-        row = probe.draw_join(+1, seed, rp.w_in(B.reservoir_recording_seed(SEED), probe.n + 1)[probe.n])
+        row = probe.draw_join(
+            +1, seed, rp.w_in(B.reservoir_recording_seed(SEED), probe.n + 1)[probe.n]
+        )
         if any(int(i) == first for i, _c in np.asarray(row["retargeted"]).reshape(-1, 2)):
             rows.append(_join(live, +1, seed))
             break
@@ -177,7 +179,11 @@ def test_a_pool_not_at_rest_replays_row_by_row():
 def test_one_fingerprint_per_join_and_leave_keeps_the_boundary_value():
     pool = B.make_reservoir(SEED)
     assert pool.boundary is not None
-    for step in (lambda: _join(pool, +1, 1), lambda: _join(pool, -1, 2), lambda: _leave(pool, rp.N)):
+    for step in (
+        lambda: _join(pool, +1, 1),
+        lambda: _join(pool, -1, 2),
+        lambda: _leave(pool, rp.N),
+    ):
         row = step()
         assert pool.boundary == pool.params_fingerprint() == row["params"]
 

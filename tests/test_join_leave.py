@@ -584,3 +584,73 @@ def test_r4_reads_a_method_state_mark_and_an_open_readers_none_line_map(tmp_path
     leave_joined_unit(live, 40, ledger, **args)
     assert reader.line_map == ((None, "live"), (40, "left")) and open_one.line_map is None
     assert replay_reader_leaves([reader, open_one], ledger, pool_tag="t") == []
+
+
+# ---- (a2) read labels from the recurrence-reach census (C+D, 2026-12-05 20:05Z) ----------------
+
+
+def test_the_reach_census_pins_the_measured_labels_in_one_place():
+    """RESULT-1205.md at reader 9ae29fd4: the five 1-turn problems BLIND, the six 3-turn ones
+    REACHES LINES, none REACHES ANSWERS. The label texts live in one constant each."""
+    from snn_data_lake.growth import feed_readout as fr
+
+    census = fr.REACH_CENSUS
+    assert census["reader"] == "9ae29fd4" and census["answers"] == ()
+    assert set(census["blind"]) == {"ii.xor", "ii.twin", "aii", "c1d", "ac1d"}
+    assert set(census["lines"]) == {"i.S0C0", "i.S1C0", "i.S0C1", "i.S1C1", "U", "U_S"}
+    assert fr.read_label("ii.xor") == fr.HELD_BY_STRUCTURE == "HELD BY STRUCTURE / NOT READ"
+    assert fr.read_label("U") == fr.REPORTED_NOT_COUNTED
+    assert fr.read_label("a") == fr.NOT_MEASURED  # no census row: never counted as judged
+    assert fr.JUDGED not in {fr.read_label(p) for p in (*census["blind"], *census["lines"], "a")}
+
+
+def test_join_and_leave_rows_carry_read_labels_and_a_blind_loss_still_holds_and_voids(tmp_path):
+    from snn_data_lake.growth.feed_readout import (
+        HELD_BY_STRUCTURE,
+        NOT_MEASURED,
+        join_in_transaction,
+    )
+
+    ledger, batch = _admitted(tmp_path)
+    pool, w = _born(), _feed(rp.N, batch)
+    readers = (_Reader("ii.xor", ()), _Reader("a", ()))
+
+    def lossy(copy_, left_units):  # "should be impossible" on BLIND: a planted loss
+        return {"ii.xor": (True, copy_.n == rp.N), "a": (True,)}
+
+    out = join_in_transaction(
+        pool, w, batch, 41, _row(pool), ledger, pool_tag="t", read_held=lossy, readers=readers
+    )
+    assert out["kind"] == "join_hold"  # a loss holds on every label, BLIND included
+    assert out["read_labels"] == {"a": NOT_MEASURED, "ii.xor": HELD_BY_STRUCTURE}
+    assert out["label_void"] == ["ii.xor"]  # on BLIND a loss also voids the label
+    _grown, _rest, _record = join_in_transaction(
+        pool,
+        w,
+        batch,
+        41,
+        _row(pool),
+        ledger,
+        pool_tag="t",
+        read_held=lambda c, left: {"ii.xor": (True,), "a": (True,)},
+        readers=(_Reader("ii.xor", (), mark=1), _Reader("a", ())),
+    )
+    (row,) = [r for r in ledger.events() if r["kind"] == "join"]
+    assert row["read_labels"] == {"a": NOT_MEASURED, "ii.xor": HELD_BY_STRUCTURE}
+    assert row["judged_wiring"] == []  # no reader's read judged the wiring
+
+
+def test_a_leave_row_carries_read_labels(tmp_path):
+    from snn_data_lake.growth.feed_readout import REPORTED_NOT_COUNTED
+
+    ledger, live, _ = _joined_two(tmp_path)
+    leave_joined_unit(
+        live,
+        40,
+        ledger,
+        pool_tag="t",
+        read_held=lambda p, left: {"U": (True,)},
+        readers=(_Reader("U", ()),),
+    )
+    (row,) = [r for r in ledger.events() if r["kind"] == "leave"]
+    assert row["read_labels"] == {"U": REPORTED_NOT_COUNTED} and row["judged_wiring"] == []

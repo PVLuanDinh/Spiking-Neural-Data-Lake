@@ -1046,7 +1046,9 @@ class KernelLsmPool(LsmPool):
         weights = np.array(grow_rows(self.w.tolist(), n + 1), dtype=np.float64)
         pre[n], weights[n] = pre_row, w_row
         pre[cells[:, 0], cells[:, 1]] = n
-        if self._deferring:  # a batched replay: compile + fingerprint once at its end (_end_deferral)
+        if (
+            self._deferring
+        ):  # a batched replay: compile + fingerprint once at its end (_end_deferral)
             if dry:
                 raise ValueError("REFUSED: a dry join inside a batched replay")
             self.pre, self.w, self.n, self._signs = pre, weights, n + 1, signs
@@ -1057,7 +1059,9 @@ class KernelLsmPool(LsmPool):
                 self.w_in = np.array(grow_rows(self.w_in.tolist(), n + 1), dtype=np.float64)
                 self.w_in[n] = row
             if v2:
-                self._joined[n] = {(int(i), int(c)): p for (i, c), p in zip(cells, prior, strict=True)}
+                self._joined[n] = {
+                    (int(i), int(c)): p for (i, c), p in zip(cells, prior, strict=True)
+                }
             return dict(record, n=n, sign=sign, boundary=None, params=None)
         syn = self._compile(pre, weights, self_w)
         staged_params = {"pre": pre, "w": weights}  # LsmPool.params' keys

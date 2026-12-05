@@ -290,11 +290,55 @@ def join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag
         record, unit_id=unit_id, pool=pool_tag, retired_feed_crc=_column_crc(w[:, j]), params=params
     )
     if judged is not None:
-        record.update(judged=judged["judged"], held_read=judged["held_read"])
+        labels, wiring = _labels(judged["judged"])
+        record.update(
+            judged=judged["judged"],
+            held_read=judged["held_read"],
+            read_labels=labels,
+            judged_wiring=wiring,
+        )
     ledger.record_event({"kind": "join", **record})
     applied = pool.apply_join(record)
     grown, rest = _retire_column(pool, w, fed, j)
     return grown, rest, applied
+
+
+#: (a2) read labels (C+D 2026-12-05 20:05Z). Each text in ONE constant, so the reading's final
+#: wording drops in here. A held read judges the wiring only on a REACHES ANSWERS problem.
+JUDGED = "JUDGED"
+HELD_BY_STRUCTURE = "HELD BY STRUCTURE / NOT READ"
+REPORTED_NOT_COUNTED = "REPORTED, NOT COUNTED (sensitivity not shown)"
+NOT_MEASURED = "NOT MEASURED (no recurrence-reach row)"
+
+#: The recurrence-reach census (docs/handoff/recurrence-reach/RESULT-1205.md, rows digest
+#: 5486d8ec7817), bound to the posed reader at 9ae29fd4: re-read after any readout-encoding change
+#: (T131) before it is relied on. "answers" = REACHES ANSWERS (none today), "lines" = REACHES
+#: LINES, "blind" = BLIND.
+REACH_CENSUS = {
+    "reader": "9ae29fd4",
+    "answers": (),
+    "lines": ("i.S0C0", "i.S1C0", "i.S0C1", "i.S1C1", "U", "U_S"),
+    "blind": ("ii.xor", "ii.twin", "aii", "c1d", "ac1d"),
+}
+
+
+def read_label(problem_id):
+    """The (a2) label of a held read of `problem_id` by REACH_CENSUS."""
+    if problem_id in REACH_CENSUS["answers"]:
+        return JUDGED
+    if problem_id in REACH_CENSUS["lines"]:
+        return REPORTED_NOT_COUNTED
+    if problem_id in REACH_CENSUS["blind"]:
+        return HELD_BY_STRUCTURE
+    return NOT_MEASURED
+
+
+def _labels(judged):
+    """(read_labels, judged_wiring) for a transaction row: every judged reader's label, and the
+    readers whose read judged the wiring (REACHES ANSWERS only; the row would then quote that
+    problem's join-sized cell, which no problem needs today)."""
+    labels = {p: read_label(p) for p in judged}
+    return labels, [p for p in judged if labels[p] == JUDGED]
 
 
 def _mark(reader):
@@ -359,6 +403,9 @@ def _transaction_read(kind, pool, unit_id, ledger, *, pool_tag, read_held, reade
 
 
 def _hold(kind, ledger, unit_id, pool_tag, params, judged, digest, lost):
+    """A loss holds the join or leave on every label, BLIND included; on BLIND (where a loss
+    should be impossible) it also voids the label (`label_void`)."""
+    labels, _ = _labels(judged)
     row = {
         "kind": f"{kind}_hold",
         "verdict": "HOLD+VOID",
@@ -368,6 +415,8 @@ def _hold(kind, ledger, unit_id, pool_tag, params, judged, digest, lost):
         "judged": judged,
         "state_digest": digest,
         "lost": lost,
+        "read_labels": labels,
+        "label_void": [p for p in lost if labels.get(p) == HELD_BY_STRUCTURE],
     }
     ledger.record_event(row)
     return row
@@ -513,6 +562,7 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
     incoming = [[int(i), int(c)] for i, c in zip(*np.nonzero(pool.pre == unit), strict=True)]
     record["judged"] = judged
     record["held_read"] = {p: len(v) for p, v in sorted(before.items(), key=lambda kv: str(kv[0]))}
+    record["read_labels"], record["judged_wiring"] = _labels(judged)
     record["left_weights"] = {
         "w_row": [float(v) for v in pool.w[unit]],
         "w_in_row": None if pool.w_in is None else [float(v) for v in pool.w_in[unit]],
