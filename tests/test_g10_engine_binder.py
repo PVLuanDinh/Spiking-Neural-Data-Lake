@@ -137,6 +137,18 @@ def test_red_refusals(root, monkeypatch):
             b.keep(INITIAL, INITIAL, 0)
         with pytest.raises(gb.BinderRefused, match="not sat before"):
             b.cost(INITIAL, 0)
+        # red (reviewer B): a candidate written to the record with no verdict voids the seed
+        cand = {"kind": "setting", "target": NAME, "value": 0.2}
+        sb.record_setting(cand, 0.1, 0, "LOOP", str(b.archive))
+        rows = sb.fold_settings(str(b.archive))[1]
+        assert [r["after"] for r in gb.unjudged(rows, {})] == [0.2]
+        assert gb.unjudged(rows, {0: True}) == []  # judged and kept
+        assert gb.unjudged(rows, {0: False}) != []  # rejected but never written back
+        with pytest.raises(gb.BinderRefused, match="SEED VOID"):
+            b.begin(INITIAL, 0)
+        sb.record_setting(dict(cand, value=0.1), 0.2, 0, "revert", str(b.archive))
+        rows = sb.fold_settings(str(b.archive))[1]
+        assert gb.unjudged(rows, {0: False}) == [] and gb.unjudged(rows, {0: True}) != []
         b._ids("keep", 0)
         with pytest.raises(gb.BinderRefused, match="already used"):
             b._ids("keep", 1)

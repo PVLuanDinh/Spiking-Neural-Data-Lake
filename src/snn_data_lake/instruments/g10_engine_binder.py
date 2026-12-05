@@ -35,11 +35,13 @@ settings archive both refuse the live home.
 from __future__ import annotations
 
 import inspect
+import json
 import math
 import os
 from pathlib import Path
 
 from snn_data_lake.infra import brain_native_selfbuild as sb
+from snn_data_lake.instruments import g10_arms as ga
 from snn_data_lake.instruments import sealed_exam as se
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
@@ -81,6 +83,28 @@ def allowed_saved_rates(home, settings):
     if not settings.get(FROM_RECORD) and RATE in settings:
         allowed.add(settings[RATE])
     return allowed
+
+
+VERDICTS = "verdicts.jsonl"  # beside the scores, outside the arm's root: one line per keep verdict
+
+
+def unjudged(rows, verdicts):
+    """Brain-setting candidates in the record that nobody judged, or whose rejection was never written back
+    (reviewer B): the candidate row is written BEFORE its keep comparison, and the fold takes every row,
+    so a kill in between would put an unjudged value in force. `verdicts` maps generation -> kept. Any
+    row returned here makes the SEED VOID for every arm, like a killed sitting; it is never repaired."""
+    bad = []
+    for i, r in enumerate(rows):
+        if r["source"] in ("initial", "revert") or r["name"] in ga.CHOOSER_VALUES:
+            continue
+        g, later = r["generation"], rows[i + 1 :]
+        reverted = any(
+            x["source"] == "revert" and x["name"] == r["name"] and x["generation"] == g
+            for x in later
+        )
+        if g not in verdicts or (not verdicts[g] and not reverted) or (verdicts[g] and reverted):
+            bad.append(r)
+    return bad
 
 
 def apply_recorded(brain, settings):
@@ -128,6 +152,7 @@ class EngineBinder:
         initial,
         margin=0.0,
         redraw_problems=None,
+        judged=True,
     ):
         if engine.mode != "CARRIED" or engine.apply_settings != HOOK:
             raise BinderRefused(f"the binder needs a CARRIED engine built with the hook {HOOK}")
@@ -141,6 +166,7 @@ class EngineBinder:
         }
         self._used, self._ran, self._exam = {}, -1, {}
         self.sittings, self.training, self.forks, self.decisions = [], [], [], []
+        self.judged = judged  # False only for an arm whose verdicts are never applied (SHAM-RANDOM)
         self.archive = engine.home(0) / SETTINGS_FILE
         if not sb.fold_settings(str(self.archive))[1]:
             for name, value in initial.items():
@@ -197,6 +223,11 @@ class EngineBinder:
             return
         if generation != self._ran + 1:
             raise BinderRefused(f"generation {generation} asked after generation {self._ran}")
+        bad = unjudged(sb.fold_settings(str(self.archive))[1], self.verdicts())
+        if bad and self.judged:
+            raise BinderRefused(
+                f"SEED VOID: an unjudged or unreverted candidate is in the record: {bad}"
+            )
         e = self.engine
         e.settings = {FROM_RECORD: True, **values}
         ixn = e.make_learner()
@@ -230,9 +261,21 @@ class EngineBinder:
         self.decisions.append(row)
         return row
 
+    def verdicts(self):
+        """{generation: kept} for this arm, from the verdict file beside the scores."""
+        path = Path(self.store) / VERDICTS
+        lines = path.read_text(encoding="ascii").splitlines() if path.exists() else []
+        rows = [json.loads(x) for x in lines]
+        return {r["generation"]: r["kept"] for r in rows if r["tag"] == self.tag}
+
     def keep(self, before, after, generation):
-        """Kept iff the mean KEEP cost falls by more than the margin and no fewer problems are solved."""
-        return self._compare("keep", before, after, generation)["kept"]
+        """Kept iff the mean KEEP cost falls by more than the margin and no fewer problems are solved. The
+        verdict is written beside the scores before it is returned (see `unjudged`)."""
+        kept = self._compare("keep", before, after, generation)["kept"]
+        Path(self.store).mkdir(parents=True, exist_ok=True)
+        with open(Path(self.store) / VERDICTS, "a", encoding="ascii", newline="\n") as f:
+            f.write(json.dumps({"tag": self.tag, "generation": generation, "kept": kept}) + "\n")
+        return kept
 
     def aa_read(self, values, generation):
         """Pilot only: the same settings on both sides. Returns the absolute difference in mean KEEP cost."""

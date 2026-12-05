@@ -1,6 +1,5 @@
 """G10 prereg 2b: the brain's harness settings field and its one read site (the readout rate)."""
 
-import os
 import re
 from pathlib import Path
 
@@ -45,7 +44,7 @@ def _taught(brain):
 def test_red_no_source_is_the_same_brain_and_an_empty_source_changes_nothing(home):
     b = make_brain(seed=SEED, persist=False)
     assert b._harness_settings is None and "harness_settings" not in b.state()
-    assert b.brain._ixn.lr == gb.CONSTRUCTOR_RATE
+    assert b.brain._ixn.lr == gb.CONSTRUCTOR_RATE  # the initial row's `before` is read, not retyped
     plain = _taught(b)
     b.close()
     b = make_brain(seed=SEED, persist=False)
@@ -97,10 +96,16 @@ def test_first_boot_then_a_boot_after_a_kept_change_and_the_reds(home, monkeypat
     b.brain._ixn.neurons[0].lr = 0.3
     with pytest.raises(RuntimeError, match="not one the settings record allows"):
         gb.apply_recorded(b, {gb.FROM_RECORD: True, RATE: 0.2})
-    monkeypatch.delenv("NORD_HOME")
+    b.close()
+
+    b = make_brain(seed=SEED, persist=True)  # red: the guard reads the home opened at BOOT
+    assert b._boot_home == str(home)
+    monkeypatch.setenv("NORD_HOME", str(home / "elsewhere"))  # today's environment is not consulted
+    opened, b._boot_home = b._boot_home, ""
     with pytest.raises(LiveHomeRefused):
         b.adopt_harness_settings({}, set())
-    os.environ["NORD_HOME"] = str(home)
+    b._boot_home = opened
+    monkeypatch.setenv("NORD_HOME", str(home))
     b.close()
 
 

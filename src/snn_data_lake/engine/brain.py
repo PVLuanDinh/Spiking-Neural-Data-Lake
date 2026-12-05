@@ -418,6 +418,11 @@ class Brain:
         # G10 prereg 2b (DRAFT): the settings a HARNESS handed this boot, or None. Never saved, never
         # written by the brain itself; set once, by adopt_harness_settings, on a throwaway home only.
         self._harness_settings = None
+        import os as _os_boot
+
+        # the home this boot was pointed at (read only: no directory is made here). The guard in
+        # adopt_harness_settings refuses an unset one, which would be the live default.
+        self._boot_home = _os_boot.environ.get("NORD_HOME", "")
         # one-grower T2 (record one-grower-t2t3-admission-1205.md r3, section 7): the owner's explicit
         # go for the ONE-TIME migration of pre-ledger percept growth into the lake. HARD STOP: it writes
         # permanent rows once; the first live-lake run needs the owner's go-ahead and a backup of
@@ -4649,11 +4654,9 @@ class Brain:
         "readout.learning_rate" present, the interaction learner's SAVED rate must be one of `saved_rates`
         (else the boot is refused), then the learner and every label neuron take the new rate and the
         deposit quantum is rebuilt from it at its next use. Returns the saved rate found (or None)."""
-        import os
-
         from snn_data_lake.substrate.home import assert_not_live_home
 
-        assert_not_live_home(os.environ.get("NORD_HOME", ""))
+        assert_not_live_home(self._boot_home)  # the home opened at boot, not today's environment
         if self._harness_settings is not None:
             raise RuntimeError("harness settings are set once per boot")
         found, rate = None, settings.get("readout.learning_rate")
