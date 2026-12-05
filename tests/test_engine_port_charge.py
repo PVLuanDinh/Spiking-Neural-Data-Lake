@@ -14,6 +14,7 @@ the measured half for all six edges: each edge's replay-twice A/B
 and the committed attribution in tools/region_charge_evidence.json must reproduce exactly.
 The posed-problem edge carries a KEY (GAP5 V1, decided option A): its pin swaps in another valid
 id, and the consumer's verdicts must change (the decision's charge definition for a key edge).
+The teaching deposit (GAP5 V2, decided: its own declared port) is the seventh edge, also a key.
 """
 
 import pytest
@@ -21,7 +22,7 @@ import pytest
 from snn_data_lake.gates.manifest_gate import rebuild_from_registrants
 from snn_data_lake.instruments import port_charge_probe as pcp
 
-MEASURABLE = ("posed problem", "feed", "transport", "reservoir", "readout", "return")
+MEASURABLE = ("posed problem", "feed", "transport", "reservoir", "readout", "return", "teach")
 
 
 @pytest.fixture(scope="module")

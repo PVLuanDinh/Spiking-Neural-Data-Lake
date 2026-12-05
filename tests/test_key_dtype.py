@@ -145,3 +145,11 @@ def test_posed_problem_edge_declares_key_at_both_ends():
     m = rebuild_from_registrants()
     for k in (("brain", "problem_out"), ("growth_stop", "problem_in")):
         assert m.ports[k].dtype == "key", k
+
+
+def test_teaching_edge_declares_key_at_both_ends():
+    """GAP5 V2 (decided): the teaching deposit is a separate producer with its own port."""
+    m = rebuild_from_registrants()
+    assert ("brain", "teach_out", "interaction_learning", "teach_in") in m.edges
+    for k in (("brain", "teach_out"), ("interaction_learning", "teach_in")):
+        assert m.ports[k].dtype == "key" and m.ports[k].unit == "response_label", k
