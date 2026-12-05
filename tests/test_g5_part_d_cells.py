@@ -86,6 +86,31 @@ def test_two_independently_built_pools_agree_at_every_step():
         assert not bad, f"mode {mode} diverged at {bad}"
 
 
+def test_a_constructor_built_carried_twin_equals_the_brain_factory_pool_bit_for_bit():
+    """DRAFT AMD-1 (reviewer B's red): the twins are built from the factory pool's own draws, so a
+    constructor-built twin with form "carried" must equal the factory pool on a fixed input stream;
+    and the config is the TUNED one the frozen text names."""
+    from snn_data_lake.engine.brain import make_reservoir
+    from snn_data_lake.instruments.carried_state_campaign import TUNED
+    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+    from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool
+
+    assert PD_POOL_CONFIG == TUNED
+    factory = make_reservoir(FIX)
+    twin = KernelLsmPool(
+        factory.pre,
+        factory.w,
+        factory.config,
+        "carried",
+        factory.w_in,
+        window=0,
+        s_settle=factory.s_settle,
+    )
+    for text in (CUE, PROBE, CUE, "set a timer", PROBE):
+        assert np.array_equal(_f(factory, text), _f(twin, text))
+    assert np.array_equal(_f(pd_pool(FIX, "carry"), CUE), _f(make_reservoir(FIX), CUE))
+
+
 def test_the_label_neurons_in_is_256_and_the_runner_derives_it():
     """D.1: the pool's unit count is the label neurons' n_in. Derived from the path, never typed."""
     drive = cells._Drive(FIX, "carry", tp.PROBLEMS["i.S0C1"])

@@ -134,13 +134,38 @@ def test_admission_refuses_spent_short_overlapping_and_unbound_registered_blocks
 
 def test_a_matching_source_binding_admits_a_registered_block_only_with_the_go():
     ident = cp.source_identity()
-    binding = {f: ident[f]["lf"] for f in cp.BOUND_SOURCES}
+    binding = {"sources": {f: ident[f]["lf"] for f in cp.BOUND_SOURCES}}
     assert cp.admit(cp.D1_CONFIRMATORY, cp.D1_RESERVE, True, binding=binding) == "registered"
     with pytest.raises(cp.CampaignRefused):
         cp.admit(cp.D1_CONFIRMATORY, cp.D1_RESERVE, False, binding=binding)
-    stale = {**binding, "instruments/g5_part_d_cells.py": "0" * 64}
+    stale = {"sources": {**binding["sources"], "instruments/g5_part_d_cells.py": "0" * 64}}
     with pytest.raises(cp.CampaignRefused):
         cp.admit(cp.D1_CONFIRMATORY, cp.D1_RESERVE, True, binding=stale)
+
+
+def test_the_seed_constants_are_bound_by_value():
+    """Reviewer fold: RESERVOIR_SEED_BASE / _MAX sit outside the factory functions' segments, so
+    they are bound as their own assignment segments; editing either changes the bound hash."""
+    import snn_data_lake
+
+    root = os.path.dirname(snn_data_lake.__file__)
+    base = cp._source_bytes(root, "engine/brain.py::RESERVOIR_SEED_BASE")
+    assert base == b"RESERVOIR_SEED_BASE = 1_000_003"
+    assert cp._source_bytes(root, "engine/brain.py::RESERVOIR_SEED_MAX").startswith(
+        b"RESERVOIR_SEED_MAX = 999_999"
+    )
+    with pytest.raises(cp.CampaignRefused):
+        cp._source_bytes(root, "engine/brain.py::NO_SUCH_NAME")
+
+
+def test_the_behavioural_pin_covers_every_registered_seed_and_detects_a_changed_pool():
+    pin = cp.pool_pin()
+    assert sorted(int(s) for s in pin) == list(cp.REGISTERED_POOL_SEEDS)
+    assert len(set(pin.values())) == len(pin)  # every seed draws a different pool
+    assert cp.pool_pin_ok({"pool_pin": pin})
+    first = str(cp.REGISTERED_POOL_SEEDS[0])
+    assert not cp.pool_pin_ok({"pool_pin": {**pin, first: pin[first] ^ 1}})
+    assert not cp.pool_pin_ok({"pool_pin": {}}) and not cp.pool_pin_ok(None)
 
 
 def test_source_identity_records_both_hashes_beside_the_amendment_witness():

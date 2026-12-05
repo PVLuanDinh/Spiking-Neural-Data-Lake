@@ -7,6 +7,8 @@ none (the zero-removed-lines check). This file changes no frozen text, threshold
 Code these amendments describe: branch `claude/project-thread-2qdymg` (draft PR 25, UNCERTIFIED).
 - 2afc430: the campaign instrument (A4).
 - 8092784: the pool change (AMD-1) and the binding scope (AMD-3).
+- Reviewer fold 1 (A and B on 8a814d0): the seed constants are bound by value, a behavioural pin is added,
+  the twin-equals-factory red is added and the config is checked. Section 5.
 
 ## 0. Why this is still pre-data
 
@@ -23,6 +25,9 @@ Code these amendments describe: branch `claude/project-thread-2qdymg` (draft PR 
 
 ## AMD-1 -- D.1's substrate is the brain's every-tick reservoir
 
+**AWAITING THE OWNER'S RULING ON SECTION 4 ITEM 1.** Both reviewers found AMD-1 pre-data and its twins fair.
+Whether a factory copy is acceptable for the D1 test is Luan's to rule.
+
 **Owner ruling.** On 2026-12-05 the coordinator's list asked, as item 5: "is the every-tick reservoir 'the'
 reservoir ... Recommended yes". Luan's own words in reply: "I approve all as recommended". The question
 text is the coordinator's. The approval is Luan's. The coordinator relayed the scope as follows: the problem
@@ -30,8 +35,9 @@ paths read from the every-tick reservoir, and their separate pools retire.
 
 **What changes (mechanism, at 8092784).** `g5_readout_cells.pd_pool(seed, mode)`:
 - The carried pool IS `engine.brain.make_reservoir(seed)`. That is the brain's own factory. It uses
-  `make_pool("lsm", PD_POOL_CONFIG, RESERVOIR_SEED_BASE + seed, "carried", window=0)` and refuses a seed
-  outside [0, 999,999].
+  `make_pool("lsm", PD_POOL_CONFIG, 1_000_003 + seed, "carried", window=0)` and refuses a seed outside
+  [0, 999,999]. Those are RESERVOIR_SEED_BASE = 1_000_003 and RESERVOIR_SEED_MAX = 999_999, registered here
+  by value. A change to either is a change to every D1 pool and needs its own amendment.
 - The reset, neuter_carry and neuter_reset modes are twins built from that pool's own draws (pre, w, w_in).
   Neuter zeroes w. Each twin has the same config, window 0 and s_settle, and differs only in form. One path
   serves fixtures, registered reads and the Brain-owned posed reader (`readout/posed_problem.py` reaches it
@@ -98,8 +104,15 @@ campaign (2afc430, `g5_part_d_campaign.verdict`) applies these two rules:
 **Bound scope.**
 - A2's five files: adaptors, cells, reading, readout_cells and interaction_learning.
 - `reservoir/recurrent_pool.py`, which AMD-1 makes part of the read.
-- The brain factory's two functions, `engine/brain.py::reservoir_recording_seed` and `::make_reservoir`.
-  Each is bound by its AST source segment, so an unrelated brain.py edit does not void the binding.
+- The brain factory's two functions, `engine/brain.py::reservoir_recording_seed` and `::make_reservoir`,
+  and the two module constants they read, `RESERVOIR_SEED_BASE` and `RESERVOIR_SEED_MAX`. Each is bound by
+  its AST source segment (the function, or the assignment statement), so an unrelated brain.py edit does
+  not void the binding. `recurrent_pool.N_IN` (64) and `N` (256) are covered by the whole-file binding of
+  `reservoir/recurrent_pool.py`.
+- **Behavioural pin.** For every registered seed 11410-11425, the binding also holds the crc32 of
+  `make_reservoir(seed)`'s draws {pre, w, w_in}, computed with `recurrent_pool._crc_arrays`. The source
+  hashes are checked at admission. The pin is checked after the home is isolated, because computing it
+  imports the pool graph. Either mismatch refuses a registered block.
 
 The campaign module is recorded in every run's provenance but is not bound, because its `SOURCE_BINDING`
 constant cannot carry its own hash.
@@ -114,9 +127,16 @@ constant cannot carry its own hash.
 | instruments/g5_readout_cells.py | 129c048e3116a169a7b1a84b76307a4570830f80c1ecd5ae0aa59a938edd5bdd | differs (AMD-1 pool) |
 | readout/interaction_learning.py | f75fd677ca89adc290e266e29549215b30c641c8a0aa4f842367a9ede3445e2e | differs (already on main f37dd1bf) |
 | reservoir/recurrent_pool.py | 06e1b4375e6d2a6b38cea8514cf0ccfa2308c34871fddd3b1eb4b2b6bdeaeda2 | not witnessed |
+| engine/brain.py::RESERVOIR_SEED_BASE | 514653d3700cddfdb380ba56a30c31c43d0279418bd5a886cfcea7cdb076970d | not witnessed |
+| engine/brain.py::RESERVOIR_SEED_MAX | 6ad4ed12aa7e9b70dfd021bbc3c6040643b19a0d027ceae8cbac93c60799f21c | not witnessed |
 | engine/brain.py::reservoir_recording_seed | ef25da061b3ad6f7d881eb6c2724930ad86e6ee1bb774c75661a373de498afc0 | not witnessed |
 | engine/brain.py::make_reservoir | 8ed7a1d4972350c8873857f5de7da6639b10c70b12f7b8c55ebcf257a397dc9d | not witnessed |
-| (provenance only) instruments/g5_part_d_campaign.py | 2f86b862531e131b664838aee609f8759be6a4474669570dc404e9948ab080d1 | -- |
+| (provenance only) instruments/g5_part_d_campaign.py | 14f7165a7d0b96ae13f64d12bc390fffb1185f624b23428d68f01c02578f2e08 | -- |
+
+Behavioural pin on this tree (seed: crc32): 11410 2667571426, 11411 1830760856, 11412 251179177,
+11413 1209691562, 11414 3347589428, 11415 1282717324, 11416 4074521113, 11417 1670302535,
+11418 3033985736, 11419 3450416256, 11420 3065907350, 11421 661302383, 11422 1463743368,
+11423 2376685523, 11424 4183097036, 11425 1993776052. All sixteen differ.
 
 **Owed and disclosed.**
 - `interaction_learning.py` on main differs from A2's fbb1f38e witness. The R2/G9 changes after the
@@ -136,8 +156,27 @@ constant cannot carry its own hash.
      boundary reset). This is a new D.1 design. It needs per-seed Brains, a percept for text turns, and a
      fresh reachability check of the S1 cells without the boundary reset. It is heavier and its own
      amendment.
-2. **When the binding takes effect** (AMD-3). Option A (recommended): re-take the hashes after PR 18 lands on
-   main and bind then. Option B: bind main's bytes now and re-bind after landing (two amendments).
+2. ~~When the binding takes effect~~ RESOLVED at reviewer level (A and B, option A). The hashes and the pin
+   are re-taken after PR 18 lands. The re-take comes back for review together with the diffs of every bound
+   source between 8092784 and the landed stack (PR 18 changes interaction_learning.py and
+   recurrent_pool.py). If D1 were ever run before PR 18 lands, the hashes and the pin are taken on that
+   stack at that time.
+3. Raised by the reviewers, going to the owner with item 1: the Brain's live posed reader
+   (`readout/posed_problem.py`) reaches the same `_Drive`. It builds its own factory copy per posed actor,
+   fed the text code and reset at episode boundaries, not the instance the brain rebuilds from the lake.
+   Whether the live reader must read the running reservoir itself is a separate build row, not D1.
 
 R-a and R-b (AMD-2) are offered as reviewer-level readings of A2's own words. A reviewer who reads them as
 changing a bar should send them to the owner.
+
+## 5. Reviewer fold 1 (2026-12-05, reviewers A and B on 8a814d0)
+
+1. **Binding gap, FIXED.** RESERVOIR_SEED_BASE and RESERVOIR_SEED_MAX were outside both hashed function
+   segments. Both are now bound as assignment segments, and AMD-1 states 1_000_003 by value. The behavioural
+   pin covers the draws for all sixteen registered seeds. N_IN is covered by the file binding.
+2. **Binding timing.** Option A, as in section 4 item 2.
+3. **Twin red and config, ADDED.** tests/test_g5_part_d_cells.py: a constructor-built carried twin equals the
+   factory pool bit for bit on a fixed five-turn input stream, `pd_pool(seed, "carry")` equals
+   `make_reservoir(seed)`, and PD_POOL_CONFIG == carried_state_campaign.TUNED ({k 8, w 0.25, lambda 0.9,
+   g 4, T_in 1}, the config the frozen D.1 and note (e) name).
+4. AMD-2 confirmed as a reviewer-level reading: it can only refuse, never credit.

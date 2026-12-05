@@ -73,9 +73,13 @@ BOUND_SOURCES = (
     "instruments/g5_readout_cells.py",
     "readout/interaction_learning.py",
     "reservoir/recurrent_pool.py",
+    "engine/brain.py::RESERVOIR_SEED_BASE",
+    "engine/brain.py::RESERVOIR_SEED_MAX",
     "engine/brain.py::reservoir_recording_seed",
     "engine/brain.py::make_reservoir",
 )
+#: the behavioural pin (reviewer fold 2026-12-05): the factory pool's draws for every registered seed
+REGISTERED_POOL_SEEDS = (*D1_CONFIRMATORY, *D1_RESERVE)
 SOURCE_FILES = (*BOUND_SOURCES, "instruments/g5_part_d_campaign.py")
 #: A2's committed UTF-8/LF witnesses at fbb1f38e (the amendment's source audit, not installed bytes)
 WITNESS_FBB1F38E = {
@@ -85,7 +89,8 @@ WITNESS_FBB1F38E = {
     "instruments/g5_readout_cells.py": "6c2c0bf4aa71efa89b8b86628e09b94af284dbd0c23c4a802658b3791fa410b9",
     "readout/interaction_learning.py": "7859bacddc35eb9205de10289d94704f320d4332aa8cc04c1972ef03b5afbb17",
 }
-#: {file: LF sha256} set by the dated source-binding amendment that must precede any D1 block. None: unbound.
+#: {"sources": {source: LF sha256}, "pool_pin": {seed: crc}} set by the dated source-binding amendment that
+#: must precede any D1 block. None: unbound.
 SOURCE_BINDING = None
 
 
@@ -108,7 +113,11 @@ def _source_bytes(root, rel):
     for node in ast.parse(text).body:
         if isinstance(node, ast.FunctionDef) and node.name == name:
             return ast.get_source_segment(text, node).encode("utf-8")
-    raise CampaignRefused(f"{rel}: no top-level function {name!r} to bind")
+        if isinstance(node, ast.Assign) and any(
+            isinstance(t, ast.Name) and t.id == name for t in node.targets
+        ):
+            return ast.get_source_segment(text, node).encode("utf-8")
+    raise CampaignRefused(f"{rel}: no top-level function or constant {name!r} to bind")
 
 
 def source_identity():
@@ -128,13 +137,35 @@ def source_identity():
 
 
 def binding_ok(binding=None):
+    """The bound source hashes match the working bytes (checked at admission, before any import of the
+    pool graph). The behavioural pin is checked after isolation (`pool_pin_ok`)."""
     binding = SOURCE_BINDING if binding is None else binding
     if not binding:
         return False
+    sources = binding.get("sources", {})
     ident = source_identity()
-    return set(binding) == set(BOUND_SOURCES) and all(
-        ident[f]["lf"] == h for f, h in binding.items()
+    return set(sources) == set(BOUND_SOURCES) and all(
+        ident[f]["lf"] == h for f, h in sources.items()
     )
+
+
+def pool_pin(seeds=REGISTERED_POOL_SEEDS):
+    """seed -> crc32 of the brain factory pool's draws (pre, w, w_in) via recurrent_pool._crc_arrays.
+    Imports the pool graph: call only after the home is isolated."""
+    from snn_data_lake.engine.brain import make_reservoir
+    from snn_data_lake.reservoir.recurrent_pool import _crc_arrays
+
+    out = {}
+    for s in seeds:
+        p = make_reservoir(s)
+        out[str(s)] = _crc_arrays({"pre": p.pre, "w": p.w, "w_in": p.w_in})
+    return out
+
+
+def pool_pin_ok(binding=None):
+    binding = SOURCE_BINDING if binding is None else binding
+    want = (binding or {}).get("pool_pin")
+    return bool(want) and pool_pin([int(s) for s in want]) == want
 
 
 def admit(cohort, reserve, lead_go=False, binding=None):
@@ -399,6 +430,10 @@ def run_campaign(
     from snn_data_lake.substrate import home
 
     isolated = home.require_isolated_home(live_home)  # before the pool / cells graph is imported
+    if kind == "registered" and not pool_pin_ok():
+        raise CampaignRefused(
+            "the factory pools' draws no longer match the binding's behavioural pin"
+        )
     from snn_data_lake.instruments.g5_readout_cells import (
         LiveLakeMoved,
         load_records,
