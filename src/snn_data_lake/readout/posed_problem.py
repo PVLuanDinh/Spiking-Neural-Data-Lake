@@ -23,6 +23,14 @@ GRADIENT_CLAIM = {
 }
 
 
+#: The arms a Brain-owned posed reader may be built with (g5-readout-variants.md D.2): the incumbent
+#: RSTDP_D and the item-9 arm RSTDP_BRAIN. Every other LABEL_ARMS row is a control or a diagnostic
+#: (NOTUNE, the time-shuffled arms, PRODNEUTER, BYPASS, the pool resets/neuters, any later label-shift
+#: arm): a production reader built on one would learn from contaminated teaching (P8, a control is
+#: never the method). Membership in LABEL_ARMS is necessary, not sufficient.
+PRODUCTION_ARMS = ("RSTDP_D", "RSTDP_BRAIN")
+
+
 class PosedRefused(ValueError):
     pass
 
@@ -67,7 +75,10 @@ class OwnedPartDReader:
 
         _need(tp.PROBLEMS.get(problem.id) is problem, "unknown/custom Problem factory")
         _need(
-            type(seed) is int and type(arm) is str and arm in cells.LABEL_ARMS,
+            type(seed) is int
+            and type(arm) is str
+            and arm in cells.LABEL_ARMS
+            and arm in PRODUCTION_ARMS,
             "unknown reader seed/arm",
         )
         mode = cells.PD_MODES[arm]
@@ -310,7 +321,8 @@ def posed_source(value):
         need(
             type(f["labels"]) is list
             and tuple(f["labels"]) == _IXN_INTENTS
-            and f["arm"] in LABEL_ARMS,
+            and f["arm"] in LABEL_ARMS
+            and f["arm"] in PRODUCTION_ARMS,
             "actual canonical labels/registered arm",
         )
         units_from_rows(f["units"], len(_IXN_INTENTS))

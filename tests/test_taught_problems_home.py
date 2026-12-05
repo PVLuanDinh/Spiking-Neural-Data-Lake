@@ -252,3 +252,19 @@ def test_the_bucket_block_text_is_the_recorded_text():
     assert combos_line == "COMBOS = tuple((a, b) for a in range(4) for b in range(4))"
     text = "\n".join([*block, combos_line]) + "\n"
     assert hashlib.sha256(text.encode("utf-8")).hexdigest().startswith(RECORDED_TEXT_SHA)
+
+
+def test_a_control_arm_cannot_build_a_production_posed_reader():
+    # P8: a LABEL_ARMS row outside PRODUCTION_ARMS is a control/diagnostic, refused at the arm gate
+    from snn_data_lake.instruments.g5_part_d_cells import LABEL_ARMS
+
+    controls = [a for a in LABEL_ARMS if a not in posed_problem.PRODUCTION_ARMS]
+    assert "RSTDP_BRAIN_SHUF" in controls and "RSTDP_BRAIN_PRODNEUTER" in controls
+    for arm in controls:
+        with pytest.raises(posed_problem.PosedRefused) as refused:
+            posed_problem.OwnedPartDReader(tp.PROBLEMS["i.S0C1"], ("GREET", "GOAL"), 8000, arm)
+        assert str(refused.value) == "unknown reader seed/arm", arm
+    # control: each production arm passes the arm gate
+    for arm in posed_problem.PRODUCTION_ARMS:
+        assert arm in LABEL_ARMS
+        posed_problem.OwnedPartDReader(tp.PROBLEMS["i.S0C1"], ("GREET", "GOAL"), 8000, arm)
