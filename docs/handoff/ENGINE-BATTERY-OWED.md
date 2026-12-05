@@ -40,8 +40,8 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | 30 | F32: posed reads a RESET fork of the reservoir (steps 6-8 thread) | claude/f32-posed-fork-1205 @dc3d7394 | on landing | see 2f | -- |
 | 31 | join_fed_unit live-caller design note | claude/project-thread-a4e6s9 @aad74c9a | main | doc gates | -- |
 | 32 | B8 restart-persistence read: write guard, then restore-by-default | claude/b8-restart-persist-1205 @5115a17d | on landing | full battery; the battery must PROVE determinism (restore-by-default changes boot) | (ask thread) |
-| 33 | Phase B `models=` on K | claude/project-thread-mk8trc @92d1843d | main | full battery (ask thread) | -- |
-| 34 | D3 Change A + joined-pool restore | claude/project-thread-uuvpcs @9dcad227 | main | see its log | docs/handoff/D3-BATTERY-OWED-1205.md (PR 34) |
+| 33 | Phase B `models=` on K | claude/project-thread-mk8trc @85107c0c | main | full battery (ask thread) | -- |
+| 34 | D3 Change A + joined-pool restore | claude/project-thread-uuvpcs @09487d9b | main | see its log | docs/handoff/D3-BATTERY-OWED-1205.md (PR 34) |
 | 35 | G10 fresh-start twin | claude/g10-harness-1205 @4db463ef | on PR 23 | full battery; two gate failures INHERITED from PR 23's base | (ask thread) |
 | 36 | G4 Part D downstream arm | claude/project-thread-u43941 @fc0c152d | on PR 23 | full battery (ask thread) | -- |
 | -- | T105 annealing prereg | claude/t105-anneal-prereg-1205 | -- | doc gates (ask thread) | -- |
@@ -272,6 +272,7 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     FR-037..040): OPEN per CLAUDE.md's combined-plan handoff.
 
 ## 5. Change log
+- 2026-12-05: PR 33 head 85107c0c, PR 34 head 09487d9b; seeds: Phase B 46401-46406 + 46500-46599, D3 104-107 + 212-227, join contrast 9960-9967 (SEEDS.md lines 51-54).
 - 2026-12-05: PRs 30-36 rows; land order step 3 extended.
 - 2026-12-05: G6 lines 6-9 + posed_binding; PR 31; four new thread branches; 212 local branches pushed.
 - 2026-12-05: GAP5 correction; new cloud threads; design-rows docs branch.
