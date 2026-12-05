@@ -1619,6 +1619,272 @@ def step_reading(rows, screen):
     return dict(out, label=label)
 
 
+# ---- stabilizer attribution (criteria g10-stabilizer-attribution-CRITERIA-2026-12-05.md r1, PR 28) ---
+PARTS = ("short", "meta", "homeo", "intr", "ei", "cons", "naca")
+KEEP_CUT, TIE_BAND = 0.8, 0.1
+
+
+def _pinned_now(learner):
+    """The lines `combined`'s put-back restores at this moment (held, plus idle on the current stimulus)."""
+    return set(getattr(learner, "_fixture_held", ())) | _idle(learner)
+
+
+def _parts_off(fork, off):
+    st = fork.stack
+    for part in off:
+        if part == "naca":
+            fork.naca = None
+        else:
+            setattr(st, "_" + part, None)
+    st._pre = [a for a in (st._short,) if a is not None]
+    st._post = [a for a in (st._homeo, st._intr) if a is not None]
+
+
+def _probe(fork, why, fired):
+    """Wrappers on the FULL fork's own parts (a fork; never the learner): drive vs ceiling, trim, gates."""
+    st = fork.stack
+    if st._homeo is not None:
+        homeo, run = st._homeo, st._homeo.stabilize
+
+        def homeo_probe(ctx):
+            i, w, a = ctx["neuron_id"], ctx["weights"], ctx["activity"]
+            drive = sum(x * y for x, y in zip(w, a, strict=True))
+            why["drive"] = drive
+            why["held_drive"] = sum(w[k] * a[k] for k in why["held"])
+            why["filler_drive"] = sum(w[k] * a[k] for k in why["filler"])
+            out = run(ctx)
+            why["ceiling"] = homeo._target[i]
+            fired["homeo"] = drive > homeo._target[i]
+            return out
+
+        homeo.stabilize = homeo_probe
+    if st._ei is not None:
+        ei, apply = st._ei, st._ei.apply
+
+        def ei_probe(i, weights, drive):
+            out, inh = apply(i, weights, drive)
+            why["ei_factor"] = 1.0 - min(ei._max_trim, ei._k * inh)
+            fired["ei"] = why["ei_factor"] < 1.0
+            return out, inh
+
+        ei.apply = ei_probe
+    if st._meta is not None:
+        gate = st._meta.gate
+
+        def meta_probe(i):
+            g = gate(i)
+            why["meta_gate"], fired["meta"] = g, g < 1.0
+            return g
+
+        st._meta.gate = meta_probe
+    if st._short is not None:
+        short = st._short.stabilize
+
+        def short_probe(ctx):
+            g0 = ctx["gain"]
+            out = short(ctx)
+            why["short_gain"] = out["gain"] / g0 if g0 else None
+            fired["short"] = out["gain"] < g0
+            return out
+
+        st._short.stabilize = short_probe
+
+
+def replay_deposit(fork, li, code, d, pinned, off=(), held=(), filler=()):
+    """The same deposit replayed on a COPY of `fork` (a bare fork taken just before the live deposit) with the
+    parts in `off` switched off, then the same lines put back as `put_back` does. Returns the asked step
+    (the rule's local deltas after the PRE gain), the net change, the largest move on a put-back line, and
+    (FULL only) what each gated part did."""
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    f = cc._detached_copy(fork)
+    _parts_off(f, off)
+    why, fired = {"held": sorted(held), "filler": sorted(filler)}, {}
+    if not off:
+        _probe(f, why, fired)
+    cons = f.stack._cons
+    w = list(f.neurons[li].w)
+    cas = None if cons is None or cons._cas[li] is None else copy.deepcopy(cons._cas[li])
+    f._last = None
+    f._deposit(li, code, d)
+    asked = list(f._last[2]) if f._last and f._last[0] == li else [0.0] * len(w)
+    neuron = f.neurons[li]
+    for k in sorted(pinned):
+        neuron.w[k] = w[k]
+        if cas is not None:
+            cons._prev[li][k] = w[k]
+            cons._cas[li][k] = cas[k]
+    net = [a - b for a, b in zip(neuron.w, w, strict=True)]
+    why.pop("held"), why.pop("filler")
+    return {"asked": asked, "net": net, "pinned_net": max((abs(net[k]) for k in pinned), default=0.0),
+            "fired": fired, "why": why}  # fmt: skip
+
+
+def record_attribution(learner):
+    """Outside the live deposit: before each deposit, a bare fork; FULL and each part off replayed on copies;
+    then the live deposit, whose net change is kept for the FULL-equals-live check. Returns the log."""
+    log, seen = [], {"p": 0}
+    deposit, learn = learner._deposit, learner.learn_turn
+
+    def attributing(li, code, d):
+        pinned = _pinned_now(learner)
+        held = set(getattr(learner, "_fixture_held", ())) - _idle(learner)
+        filler = set(getattr(learner, "_fixture_filler", ()))
+        before_digest = learner_digest(learner)
+        fork = _bare_fork(learner)
+        variants = {"FULL": replay_deposit(fork, li, code, d, pinned, held=held, filler=filler)}
+        for part in PARTS:
+            variants[part] = replay_deposit(fork, li, code, d, pinned, off=(part,))
+        digest_ok = learner_digest(learner) == before_digest
+        before = list(learner.neurons[li].w)
+        out = deposit(li, code, d)
+        live = [a - b for a, b in zip(learner.neurons[li].w, before, strict=True)]
+        full = variants["FULL"]
+        log.append({
+            "p": seen["p"] + 1, "li": li, "digest_ok": digest_ok,
+            "live_gap": max(abs(a - b) for a, b in zip(full["net"], live, strict=True)),
+            "pinned_net": max(v["pinned_net"] for v in variants.values()),
+            "fired": full["fired"], "why": full["why"],
+            "classes": {"filler": sorted(filler & pinned), "held": sorted(held),
+                        "idle": sorted(pinned - filler - held)},
+            "variants": {k: {"asked": v["asked"], "net": v["net"]} for k, v in variants.items()},
+        })  # fmt: skip
+        return out
+
+    def counting(utterance, firewall_intent, feedback=None):
+        out = learn(utterance, firewall_intent, feedback=feedback)
+        seen["p"] += 1
+        return out
+
+    learner._deposit, learner.learn_turn = attributing, counting
+    return log
+
+
+def attribution_summary(deps, cost, lines):
+    """Ratios of sums over the window's deposits (the first `cost` presentations) on the step lines."""
+    window = [r for r in deps if r["p"] <= cost]
+
+    def total(name, key):
+        return sum(abs(r["variants"][name][key][k]) for r in window for k in lines
+                   if name in r["variants"])  # fmt: skip
+
+    names = sorted({n for r in window for n in r["variants"]} - {"FULL"})
+    asked, net = total("FULL", "asked"), total("FULL", "net")
+    loss = asked - net
+    keep, share, pre = {}, {}, {}
+    for n in names:
+        a_off, n_off = total(n, "asked"), total(n, "net")
+        keep[n] = net / n_off if n_off else 1.0
+        share[n] = (n_off - net) / loss if loss else 0.0
+        pre[n] = asked / a_off if a_off else 1.0
+    fired = {
+        part: sum(bool(r["fired"].get(part)) for r in window) / len(window) if window else 0.0
+        for part in ("homeo", "ei", "meta", "short")
+    }
+    return {"deposits": len(window), "asked": asked, "net": net, "loss": loss, "keep": keep,
+            "post_share": share, "pre_factor": pre, "fired_share": fired,
+            "share_sum": sum(share.values())}  # fmt: skip
+
+
+def named_part(keep_ratio):
+    """The carried-specific part with the smallest keep ratio carried/fresh (<= KEEP_CUT); parts within
+    TIE_BAND of it are named with it; none = 'none single'."""
+    cut = sorted((r, p) for p, r in keep_ratio.items() if r <= KEEP_CUT)
+    if not cut:
+        return "none single"
+    best = cut[0][0]
+    return "+".join(sorted(p for r, p in cut if r <= best * (1 + TIE_BAND)))
+
+
+def attribution_reading(rows):
+    """Checks first, then: the same named part on >= 21 of 24 = NAMED; 'none single' >= 21 = INTERACTION."""
+    bad = [(r.get("seed"), r.get("position")) for r in rows if not r["checks_ok"]]
+    counts = {}
+    for r in rows:
+        counts[r["named"]] = counts.get(r["named"], 0) + 1
+    out = {"rows": len(rows), "counts": counts}
+    if bad:
+        return dict(out, label="REFUSED", why=f"check failed at {bad}")
+    top, n = max(counts.items(), key=lambda kv: kv[1])
+    if n >= 21:
+        return dict(out, label="INTERACTION" if top == "none single" else "NAMED", named=top)
+    return dict(out, label="NOT RESOLVED")
+
+
+def _attribution_why(deps, cost):
+    window = [r for r in deps if r["p"] <= cost]
+
+    def med(key):
+        vals = [r["why"][key] for r in window if r["why"].get(key) is not None]
+        return statistics.median(vals) if vals else None
+
+    counts = {c: sorted({len(r["classes"][c]) for r in window}) for c in ("filler", "held", "idle")}
+    per_line = {}
+    for c in ("filler", "held", "idle"):
+        tot = sum(abs(r["variants"]["FULL"]["asked"][k]) for r in window for k in r["classes"][c])
+        n = sum(len(r["classes"][c]) for r in window)
+        per_line[c] = tot / n if n else None
+    asked_all = sum(abs(x) for r in window for x in r["variants"]["FULL"]["asked"])
+    pinned = sum(abs(r["variants"]["FULL"]["asked"][k]) for r in window
+                 for c in ("filler", "held", "idle") for k in r["classes"][c])  # fmt: skip
+    return {"drive": med("drive"), "ceiling": med("ceiling"), "held_drive": med("held_drive"),
+            "filler_drive": med("filler_drive"), "ei_factor": med("ei_factor"),
+            "meta_gate": med("meta_gate"), "short_gain": med("short_gain"),
+            "class_counts": counts, "asked_per_line": per_line,
+            "taken_back_share": pinned / asked_all if asked_all else None}  # fmt: skip
+
+
+def attribution_row(seed, world, i):
+    """Problem i of stream B under `combined`, carried and its fresh twin: leave-one-out per deposit."""
+    pid = stream_ids("B", world)[i]
+    problem = pg.problem(pid)
+    items = problem.items(seed, "teach")
+    texts = [pg.text(it) for it in items]
+    seen = {}
+
+    def before(learner, j, _pid, _solved):
+        if j == i:
+            words = {
+                k for t in texts for k, x in enumerate(text_features(t, learner.n_in)) if x != 0
+            }
+            seen["words"], seen["free"] = words, sorted(words - set(learner._fixture_held))
+            seen["log"] = record_attribution(learner)
+        return {}
+
+    rows, summary = carried_rows(seed, world, "B", "combined", n=i + 1, before_sit=before)
+    base = {"seed": seed, "world": world, "position": i, "id": pid}
+    if "crashed" in summary:
+        return dict(base, crashed=summary["crashed"])
+    lines, cost = seen["free"], rows[i]["cost"]
+    learner = build(seed, "combined")
+    _rows_for(learner, pid, "same")
+    flog = record_attribution(learner)
+    fresh_cost = gd.sit(learner, pid, seed, CAP, _problem(pid, "same"))["cost"]
+    twin_free = sorted(seen["words"])
+    step_lines = "same lines" if set(lines) <= set(twin_free) else "twin median"
+    flines = lines if step_lines == "same lines" else twin_free
+    arms = {}
+    for name, log, c, ln in (
+        ("carried", seen["log"], cost, lines),
+        ("fresh", flog, fresh_cost, flines),
+    ):
+        window = [r for r in log if r["p"] <= c]
+        arms[name] = dict(attribution_summary(log, c, ln), why=_attribution_why(log, c),
+                          digests_ok=all(r["digest_ok"] for r in log),
+                          live_gap=max((r["live_gap"] for r in log), default=0.0),
+                          pinned_net=max((r["pinned_net"] for r in log), default=0.0),
+                          cost=c, window_deposits=len(window))  # fmt: skip
+    ca, fr = arms["carried"], arms["fresh"]
+    ratio = {
+        p: ca["keep"][p] / fr["keep"][p] if fr["keep"][p] else float("inf") for p in ca["keep"]
+    }
+    checks_ok = all(a["digests_ok"] and a["live_gap"] <= 1e-12 and a["pinned_net"] == 0.0
+                    for a in arms.values())  # fmt: skip
+    return dict(base, carried=ca, fresh=fr, step_lines=step_lines, keep_ratio=ratio,
+                named=named_part(ratio), naca_absent=getattr(learner, "naca", None) is None,
+                checks_ok=checks_ok)  # fmt: skip
+
+
 def protected_reading(rows, screen):
     """Criteria r1's reading: checks first (unprotected verdict = the screen's; digests), then the shares."""
     was = {(r["seed"], r["position"]): r["kind"] for r in screen}
@@ -1766,6 +2032,10 @@ def main(argv):
         _append(args[0], [step_row(int(args[1]), int(args[2]), i) for i in SCREEN_AT])
     elif command == "readstep5":  # ROWS SCREEN_ROWS
         print(json.dumps(step_reading(_load(args[0]), _load(args[1])), indent=1, sort_keys=True))
+    elif command == "attr5":  # OUT SEED WORLD: leave-one-out attribution on the 12 screen sittings
+        _append(args[0], [attribution_row(int(args[1]), int(args[2]), i) for i in SCREEN_AT])
+    elif command == "readattr5":  # ROWS
+        print(json.dumps(attribution_reading(_load(args[0])), indent=1, sort_keys=True))
     elif command == "readprotect5":  # ROWS SCREEN_ROWS
         print(
             json.dumps(protected_reading(_load(args[0]), _load(args[1])), indent=1, sort_keys=True)

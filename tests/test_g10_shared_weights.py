@@ -1009,3 +1009,113 @@ def test_the_step_reading_follows_the_criteria():
     off = rows("STEP", 24, predicted_cost_ratio=7.0)
     assert sw.step_reading(off, screen)["model_warning"] is True
     assert sw.step_reading(rows("STEP", 24), screen)["model_warning"] is False
+
+
+# ---- stabilizer attribution (criteria r1, PR 28) -------------------------------------------------
+
+
+def _first_deposit():
+    """A combined learner with its next deposit's arguments captured before it is made."""
+    learner = sw.build(7, "combined")
+    learner._fixture_held |= {0, 1, 2}
+    problem = pg.problem(sw.stream_ids("B", 0)[1])
+    it = problem.items(7, "teach")[0]
+    seen = {}
+    live = learner._deposit
+
+    def grab(li, code, d):
+        if "args" not in seen:
+            seen["args"] = (li, list(code), d, sw._pinned_now(learner))
+            seen["fork"] = sw._bare_fork(learner)
+            seen["before"] = list(learner.neurons[li].w)
+        return live(li, code, d)
+
+    learner._deposit = grab
+    learner.learn_turn(pg.text(it), None, feedback=problem.label(7, it))
+    li = seen["args"][0]
+    seen["live_net"] = [a - b for a, b in zip(learner.neurons[li].w, seen["before"], strict=True)]
+    return seen
+
+
+def test_the_full_replay_equals_the_live_deposit():
+    seen = _first_deposit()
+    li, code, d, pinned = seen["args"]
+    full = sw.replay_deposit(seen["fork"], li, code, d, pinned)
+    assert max(abs(a - b) for a, b in zip(full["net"], seen["live_net"], strict=True)) <= 1e-12
+    assert full["pinned_net"] == 0.0
+
+
+def test_with_every_post_part_off_net_equals_asked_on_free_lines():
+    seen = _first_deposit()
+    li, code, d, pinned = seen["args"]
+    r = sw.replay_deposit(seen["fork"], li, code, d, pinned, off=("homeo", "intr", "ei", "cons"))
+    free = [k for k in range(len(r["net"])) if k not in pinned]
+    assert all(abs(r["net"][k] - r["asked"][k]) <= 1e-15 for k in free)  # float rounding of w+d-w
+
+
+def test_intrinsic_plasticity_moves_no_weight_and_every_variant_keeps_put_back_lines():
+    seen = _first_deposit()
+    li, code, d, pinned = seen["args"]
+    full = sw.replay_deposit(seen["fork"], li, code, d, pinned)
+    assert sw.replay_deposit(seen["fork"], li, code, d, pinned, off=("intr",))["net"] == full["net"]
+    for part in sw.PARTS:
+        assert (
+            sw.replay_deposit(seen["fork"], li, code, d, pinned, off=(part,))["pinned_net"] == 0.0
+        )
+
+
+def test_a_part_that_never_fires_keeps_exactly_one():
+    seen = _first_deposit()
+    li, code, d, pinned = seen["args"]
+    fork = seen["fork"]
+    fork.stack._homeo._target = [1e9] * len(fork.stack._homeo._target)
+    full = sw.replay_deposit(fork, li, code, d, pinned)
+    off = sw.replay_deposit(fork, li, code, d, pinned, off=("homeo",))
+    assert not full["fired"]["homeo"] and off["net"] == full["net"]
+
+
+def test_attribution_summaries_are_ratios_of_sums():
+    def dep(p, asked, full, ei):
+        v = {"FULL": {"asked": [asked, 0.0], "net": [full, 0.0]},
+             "ei": {"asked": [asked, 0.0], "net": [ei, 0.0]}}  # fmt: skip
+        return {"p": p, "variants": v, "fired": {}, "why": {}}
+
+    deps = [
+        dep(1, 1.0, 0.5, 1.0),
+        dep(2, 3.0, 0.3, 0.6),
+    ]  # fmt: skip
+    s = sw.attribution_summary(deps, cost=2, lines=[0])
+    assert s["loss"] == 4.0 - 0.8
+    assert s["keep"]["ei"] == 0.8 / 1.6  # ratio of sums, not mean(0.5, 0.5)
+    assert abs(s["post_share"]["ei"] - (1.6 - 0.8) / 3.2) < 1e-12
+    deps[1]["variants"]["ei"]["net"] = [0.3, 0.0]
+    assert sw.attribution_summary(deps, cost=2, lines=[0])["keep"]["ei"] == 0.8 / 1.3
+    assert sw.attribution_summary(deps, cost=1, lines=[0])["deposits"] == 1  # window
+
+
+def test_the_attribution_label_follows_the_criteria():
+    assert sw.named_part({"ei": 0.5, "homeo": 0.9, "cons": 1.0}) == "ei"
+    assert sw.named_part({"ei": 0.5, "homeo": 0.54, "cons": 1.0}) == "ei+homeo"
+    assert sw.named_part({"ei": 0.85, "homeo": 0.9}) == "none single"
+    rows = [{"named": "ei", "checks_ok": True} for _ in range(21)] + [
+        {"named": "homeo", "checks_ok": True} for _ in range(3)
+    ]
+    assert sw.attribution_reading(rows)["label"] == "NAMED"
+    rows = [{"named": "none single", "checks_ok": True} for _ in range(22)] + rows[:2]
+    assert sw.attribution_reading(rows)["label"] == "INTERACTION"
+    mixed = [{"named": n, "checks_ok": True} for n in ["ei"] * 12 + ["homeo"] * 12]
+    assert sw.attribution_reading(mixed)["label"] == "NOT RESOLVED"
+    bad = [dict(r) for r in mixed]
+    bad[0]["checks_ok"] = False
+    assert sw.attribution_reading(bad)["label"] == "REFUSED"
+
+
+def test_an_attribution_row_checks_out_and_names_by_the_rule():
+    row = sw.attribution_row(7, 0, 1)
+    assert row["checks_ok"] and row["named"] == sw.named_part(row["keep_ratio"])
+    for arm in ("carried", "fresh"):
+        a = row[arm]
+        assert a["pinned_net"] == 0.0 and a["live_gap"] <= 1e-12 and a["digests_ok"]
+        for part, share in a["fired_share"].items():
+            if share == 0.0 and part in a["keep"]:
+                assert a["keep"][part] == 1.0  # never fired -> keeps exactly 1.0
