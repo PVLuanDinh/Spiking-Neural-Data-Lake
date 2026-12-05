@@ -173,3 +173,33 @@ runs and is never extended from the result; a swap that needs more refit than on
 - **Reds added.** Real `assert_not_live_home` (the ledger's lake inside a patched live home), restarted brain (second
   process restores the record and still refuses a direct `replace_encoder`; a mutant without the flag goes red),
   deepcopy fork carries the flag, in-memory ledger refused by its own name, uncommitted swap rolled back.
+
+## r2.9, 2026-12-05: the swap's own commit (reviewers C/D's challenge on r2.8; code b0d56cf3 on PR 41)
+
+**Where r2.9 and r2.8 disagree, r2.9 wins.** r2.8's gate on `sleep_mask_commit` is withdrawn: that is G6's mask row,
+written only when a mask was prepared, and matched by sleep id alone.
+- **Which copy lands: PR 41's** (`claude/swap-replay-1205`, onto PR 38). PR 14's swap code is the pre-pool-tag copy
+  (its `rebuild_joined_pool` does not filter swap rows by tag) and is not folded further; it retires when PR 41 is on
+  the composed head.
+- **Order = the join's order (try, write-ahead, apply at commit).** `journal_swap` draws, tries the swap on a deepcopy
+  of the pool, writes the block row (once) and the swap row, and returns the staged swap and the trial copy; the running
+  pool is NOT changed. After retention is judged on the copy, `commit_swap` dry-applies on the running pool, writes the
+  swap's OWN `reservoir_encoder_swap_commit` row {pool, sleep_id, swap_digest (sha256 of the swap row), input_crc},
+  then applies. A failed judgment drops the staged swap: nothing to roll back, the next swap draws from the unchanged
+  encoder, and a restart never sees a gap.
+- **Replay:** a swap row is held pending and applied only at the commit row of its pool that cites its digest and
+  follows it in lake order. A commit before its swap, citing another digest, or twice is refused by name.
+- **Sleep ids unique across restarts:** the caller passes the lake-restored sleep counter; a reused (pool, sleep_id)
+  fails closed at `journal_swap` (tested with a fresh pool on the same lake).
+- **Block row fields** are `kind, sha256, rows, cols, values` (not `shape`; my earlier relay was wrong).
+- **Storage bound (replaces r2.7's figure):** measured 359,659 B per stored block at n0 = 256, N_IN = 64; about 2.9 MB at
+  n0 = 2,048 (8x), about 31 MB at 2,048 x 700. At most one block per committed or staged swap, at most one swap per
+  sleep, deduplicated by hash: the bound is sleeps x that size.
+- **Dormancy:** the three gates pass on PR 41 (`journal_swap` / `commit_swap` are not learning verbs and their module is
+  live), so no EXEMPT row is needed and none is added, since an allowlist entry for an unflagged name is itself
+  dead. Disclosed instead: both have no live caller until the transported swap is built (P3 shape: reachable, not
+  charged). The live-home guard stays closed.
+- **Reds (PR 41):** uncommitted swap leaves the running pool and both replay paths unswapped, and a same-sleep mask
+  commit does not count; a swap after a rolled-back one commits and replays with no boot refusal; sleep ids unique
+  across restarts; commit without its pending swap refused; failed commit write leaves the encoder unswapped; plus
+  r2.8's live-home, restarted-brain and deepcopy reds.
