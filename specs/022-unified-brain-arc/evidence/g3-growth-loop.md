@@ -1560,4 +1560,9 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
 4. **Owed before any run:** G2's repair and C16 re-run on it; the O1 contest decided; a retention read
    (C11 or the minimal learning-off read). Owed before first use on the posed path: a check there with the
    problems posed there.
+5. **Dated line 2026-12-05 (reviewers A+B, pre-data): the check half is BLOCKED.** G3's arm path holds one
+   problem's grown units per learner (the grown port carries one problem id; a second arm on the same learner
+   drops the first problem's units), so the carried sequence of the check half cannot be run until a
+   learner's grown port can hold more than one problem's units. That port is one design with the `wiring=`
+   hook and is built by the owner of `readout/posed_problem.py`. The rule above is unchanged; BETA stays None.
 

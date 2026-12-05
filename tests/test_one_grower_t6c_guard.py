@@ -286,3 +286,23 @@ def test_the_only_loop_construction_in_src_is_inside_pose_arm():
         )
     ]
     assert inside == ["pose_arm"] and not sites
+
+
+def test_the_arms_retention_read_is_learning_off_and_cannot_move_across_an_admit_alone():
+    """Report only. New units are born with zero output weights (every source in src builds
+    `(0.0,) * n_labels`), so the read is the same just before and just after an admit; it can move
+    only after teaching. The read leaves the learner byte-identical."""
+    arm = gc.ArmLearner(
+        tp.canonical_incumbent(SEED), tp.PROBLEMS["ii.xor"], SEED, t_post_g=gc.T_POST_G
+    )
+
+    def digest():
+        return hashlib.sha256(pickle.dumps(cc._detached_copy(arm.learner))).hexdigest()
+
+    state = digest()
+    before = arm.retention_read()
+    assert 0 <= before <= len(arm.texts) and digest() == state
+    units, _ = gc.targeted_source(arm, train={**gc.TRAIN, "epochs": 2}, k=1)(9)
+    assert all(set(u.out) == {0.0} for u in units)
+    arm._install(units)  # fixture install: only the segment changes
+    assert arm.retention_read() == before

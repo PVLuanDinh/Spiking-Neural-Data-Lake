@@ -433,6 +433,17 @@ class ArmLearner:
         """The once-only judgement after a validation solve (2.8), learning OFF."""
         return tp.solved(self.problem, self.seed, "future", self.future_reads())
 
+    def retention_read(self):
+        """REPORT ONLY (one-grower record section 16, A+B round 1): how many of the arm's own taught items
+        the current code (frozen + grown segment) reads right, learning OFF; the learner is byte-identical
+        after. It binds nothing and satisfies nothing toward lifting the live-home taught-growth refusal.
+        A newly admitted unit's output weights start at zero, so this read cannot move across an admit
+        alone; it moves only after teaching."""
+        return sum(
+            self.learner.route_text(text) == label
+            for text, label in zip(self.texts, self.labels, strict=True)
+        )
+
     def future_reads(self):
         """The future split's [(answer, label)], read ONCE per arm, learning OFF; later calls return that read."""
         if self._future is None:

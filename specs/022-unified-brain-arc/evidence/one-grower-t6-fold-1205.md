@@ -496,3 +496,24 @@ refuse useful batches. So this read may need to be report-only on the growing pr
 items of problems already SOLVED, which on the arm path today means it binds nowhere. I recommend building
 it report-only (the count before and after on every batch row's refusal-free path, kept in the arm's
 readings) and making it binding only when the port holds a solved problem beside the growing one.
+
+## 17. Retention design, round 1 (2026-12-05 11:25Z relay): agreed parts, built
+
+1. Amendment (h) stays as written; its dated line 5 records that the check half is blocked until a learner's
+   grown port can hold more than one problem's units. BETA stays None.
+2. `ArmLearner.retention_read()` built: learning off, the arm's own taught items, the learner byte-identical
+   after (red). REPORT ONLY: it binds nothing and satisfies nothing toward lifting the live-home refusal.
+3. **Starting output weights, from the code: ZERO.** Every unit source in `src` builds a new unit's `out` as
+   zeros: `targeted_source` and `random_source` (`(0.0,) * n_labels`, growth_campaign.py), the Brain
+   adapter's `grown_source` (`responses = (0.0,) * len(learner.responses)`, growth_loop.py), and C16's
+   embedded witnesses start the same way before teaching. A grown unit reaches the label drives only through
+   `out`, so a read just before and just after an admit is identical: reviewer B's challenge holds, a
+   before/after read AROUND THE ADMIT cannot fail. A break can only appear after teaching has moved the
+   outputs. Red: the count is unchanged across a fixture install of nine freshly drawn units. Section 16's
+   proposal to compare inside guard 2 is therefore withdrawn; when a binding read runs is in round 2.
+4. The multi-problem port is NOT built here: one design with the `wiring=` hook, built by the owner of
+   `readout/posed_problem.py` (the steps 6-8 thread), port first, with a single-problem byte-identical red.
+
+Still in debate, nothing built: per-problem segments vs one unit list; when the binding read runs; whether
+the Brain pose path calls the read bindingly; whether a new arm must refuse a learner that already holds
+another problem's segment.
