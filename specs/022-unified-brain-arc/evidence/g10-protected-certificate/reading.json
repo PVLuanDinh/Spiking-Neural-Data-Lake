@@ -1,0 +1,10 @@
+{
+ "asked": 24,
+ "counts": {
+  "NO SEPARATOR FOUND": 0,
+  "NOT SEPARABLE": 0,
+  "SEPARABLE": 24
+ },
+ "label": "SEPARABLE UNDER PROTECTION",
+ "positions_with_proof": []
+}
