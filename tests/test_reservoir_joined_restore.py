@@ -1,5 +1,6 @@
-"""A grown (joined) reservoir restores from its record plus its journaled join rows (P4b: a restart is not
-amnesia). Design: docs/handoff/RESERVOIR-JOINED-RESTORE-1205.md. Written red first."""
+"""A grown (joined) reservoir restores from its record plus its journaled join rows (P4b: a
+restart is not amnesia). Design: docs/handoff/RESERVOIR-JOINED-RESTORE-1205.md.
+Written red first."""
 
 import json
 
@@ -18,8 +19,9 @@ def _feed(pool, count, rng_seed):
 
 
 def _join(pool, sign, join_seed):
-    """One join as the live seam journals it (feed_readout.join_fed_unit): drawn, dry-applied for its
-    params, journaled, then applied. Returns the journaled row, JSON round-tripped like a lake row."""
+    """One join as the live seam journals it (feed_readout.join_fed_unit): drawn, dry-applied for
+    its params, journaled, then applied. Returns the journaled row, JSON round-tripped like a lake
+    row."""
     encoder_row = rp.w_in(B.reservoir_recording_seed(SEED), pool.n + 1)[pool.n]
     row = pool.draw_join(sign, join_seed, encoder_row)
     row = dict(row, unit_id=join_seed, params=pool.apply_join(row, dry=True))
