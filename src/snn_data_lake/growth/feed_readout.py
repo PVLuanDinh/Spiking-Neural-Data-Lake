@@ -287,14 +287,19 @@ def journal_swap(pool, ledger, swap, *, sleep_id, pool_tag, block=None, recordin
     return {"row": row, "blocks": blocks}, trial
 
 
-def commit_swap(pool, ledger, staged):
+def commit_swap(pool, ledger, staged, *, sleep_id):
     """Commit a staged swap after retention was judged: checked by a dry apply on the running pool,
     then its OWN commit row (rp.swap_commit_row: pool tag, sleep id, swap digest, resulting crc) is
     written, then the running pool is swapped. REFUSED: the live home, a swap whose row is not in
-    this lake, one already committed, or a running pool that is no longer the one the swap was
-    drawn on. A failed commit write leaves the encoder unswapped."""
+    this lake, one already committed, one staged in another sleep than `sleep_id` (the current
+    one), or a running pool that is no longer the one the swap was drawn on. A failed commit write
+    leaves the encoder unswapped."""
     _refuse_live_home_swap(ledger)
     row, digest = staged["row"], rp.swap_digest(staged["row"])
+    if row.get("sleep_id") != sleep_id:
+        raise ValueError(
+            f"REFUSED: this swap was staged in sleep {row.get('sleep_id')!r}, not {sleep_id!r}"
+        )
     rows = ledger.events()
     if not any(r.get("kind") == rp.SWAP_ROW and rp.swap_digest(r) == digest for r in rows):
         raise ValueError("REFUSED: this swap was never journaled in this lake")

@@ -261,9 +261,17 @@ def born_units(pool):
     return int(n0)
 
 
+SWAP_DIGEST_FIELDS = (
+    "kind", "swap", "block_sha256", "recording_seed", "tag", "n0", "n",
+    "prior_input_crc", "input_crc", "sleep_id", "pool",
+)  # fmt: skip
+
+
 def swap_digest(row):
-    """sha256 of a swap row's canonical JSON: the identity its commit row cites."""
-    return hashlib.sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()
+    """sha256 over a swap row's NAMED fields (SWAP_DIGEST_FIELDS), the identity its commit row cites;
+    a field added to the row later does not change the digest of rows already in a lake."""
+    named = {k: row.get(k) for k in SWAP_DIGEST_FIELDS}
+    return hashlib.sha256(json.dumps(named, sort_keys=True).encode()).hexdigest()
 
 
 def swap_commit_row(row):
@@ -1139,6 +1147,8 @@ class KernelLsmPool(LsmPool):
                 raise ValueError(
                     f"REFUSED: a {kind!r} row changes the pool and no replay applies it"
                 )
+            # a size-watermark read cannot place a swap of this pool (a swap leaves N unchanged):
+            # REFUSED by name; another pool's swap rows pass over; an untagged one is refused below
             if kind in (SWAP_ROW, SWAP_COMMIT_ROW) and until_n is not None:
                 if row.get("pool") == pool_tag:
                     raise ValueError(

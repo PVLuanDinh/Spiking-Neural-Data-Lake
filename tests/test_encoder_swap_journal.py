@@ -24,7 +24,7 @@ def _crc(pool):
 def _swap(pool, ledger, swap, **kw):
     """Stage then commit (retention judged kept); returns the staged swap."""
     staged, _ = journal_swap(pool, ledger, swap, **kw)
-    commit_swap(pool, ledger, staged)
+    commit_swap(pool, ledger, staged, sleep_id=kw["sleep_id"])
     return staged
 
 
@@ -85,7 +85,7 @@ def test_swap_unjournaled_write_failure_leaves_the_encoder_unswapped(tmp_path, m
     staged, _ = journal_swap(pool, ledger, "block", block=_block(pool), sleep_id=1, pool_tag="t")
     monkeypatch.setattr(ledger, "record_event", boom)
     with pytest.raises(OSError, match="planted"):
-        commit_swap(pool, ledger, staged)
+        commit_swap(pool, ledger, staged, sleep_id=1)
     assert _crc(pool) == before
 
 
@@ -162,11 +162,11 @@ def test_uncommitted_swap_leaves_the_running_pool_and_replay_unswapped(tmp_path)
     other = _born_pool()
     other.replay_structure(ledger.events(), pool_tag="t")
     assert _crc(other) == born
-    commit_swap(live, ledger, staged)
+    commit_swap(live, ledger, staged, sleep_id=1)
     assert _crc(live) == _crc(trial)
     assert _crc(rebuild_joined_pool(_born_pool(), w, batch, ledger, pool_tag="t")[0]) == _crc(live)
     with pytest.raises(ValueError, match="already committed"):
-        commit_swap(live, ledger, staged)
+        commit_swap(live, ledger, staged, sleep_id=1)
 
 
 def test_a_swap_after_a_rolled_back_one_commits_and_replays(tmp_path):
@@ -294,3 +294,13 @@ def test_a_restarted_brain_reservoir_refuses_a_direct_swap(tmp_path):
         outs.append(json.loads(r.stdout.split("@@")[-1]))
     assert outs[0][0].startswith("absent") and outs[1][0] is None, outs  # 2nd run RESTORED
     assert all("goes through journal_swap" in o for _, o in outs), outs
+
+
+def test_a_swap_commits_only_in_the_sleep_it_was_staged_in(tmp_path):
+    """D low 1: a kept staged swap cannot commit in a later sleep; its digest ignores new fields."""
+    ledger, _ = _admitted(tmp_path)
+    pool = _born_pool()
+    staged, _ = journal_swap(pool, ledger, "fresh", recording_seed=9901, sleep_id=1, pool_tag="t")
+    with pytest.raises(ValueError, match="staged in sleep 1, not 2"):
+        commit_swap(pool, ledger, staged, sleep_id=2)
+    assert rp.swap_digest(dict(staged["row"], later_field=1)) == rp.swap_digest(staged["row"])
