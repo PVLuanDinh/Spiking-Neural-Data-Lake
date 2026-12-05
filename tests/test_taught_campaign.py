@@ -10,7 +10,7 @@ import pytest
 
 from snn_data_lake.instruments import delayed_cue as dc
 from snn_data_lake.instruments import taught_campaign as tc
-from snn_data_lake.instruments import taught_problems as tp
+from snn_data_lake.readout import taught_problems as tp
 
 SCRATCH = 8900
 

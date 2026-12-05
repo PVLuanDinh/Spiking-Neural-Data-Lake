@@ -3,8 +3,6 @@
 import gc
 import os
 
-import pytest
-
 
 def _boot_and_close(monkeypatch, *, decoy):
     from snn_data_lake.engine.brain import make_brain
@@ -34,19 +32,6 @@ def test_control_persisted_brain_boots_r2_open_on_an_isolated_home(monkeypatch):
     assert _boot_and_close(monkeypatch, decoy=False) is None
 
 
-def test_birth_records_still_refused_on_the_live_home(monkeypatch):
-    from snn_data_lake.engine.brain import make_brain
-    from snn_data_lake.substrate import home
-
-    live = os.environ["NORD_HOME"]
-    monkeypatch.setenv("NORD_PERSIST", "1")
-    brain = make_brain(seed=0, persist=True)
-    try:
-        monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
-        monkeypatch.setattr(home, "_default_live_home", lambda: live)
-        with pytest.raises(home.LiveHomeRefused):
-            brain._g9_birth_records()
-    finally:
-        brain.close()
-        del brain
-        gc.collect()
+# REMOVED by owner D-558 (G9LIVE step 4): test_birth_records_still_refused_on_the_live_home pinned
+# the require_isolated_home() refusal the row deletes; its reversal is RED 1,
+# test_birth_records_fold_on_a_declared_live_home, in tests/test_g9live_live_home.py.

@@ -316,12 +316,12 @@ REGIONS = {
         "everyday_battery",
         # specs/022 T113 (G5): the retained cell HARNESS (frozen generator, reading, in-brain cell machinery, PA3/PA4/PA8/PA10 reds, persisted records); Parts A and B were deleted on their nulls (4ecc90d9 / 0fba900c keep them as run). Reuse by Part D is PENDING, so the harness is exempt-by-registration, not charged (P3); brain-free bare self-check
         "g5_readout_cells",
-        # specs/022 T113 (G5) Part D D1: the read-out-only DELTA / PC / SOM adaptors (D.2, D.4 PD-R3) -- adopted modules' own rules, never a second implementation; bare invocation is their self-check
-        "g5_part_d_adaptors",
         # specs/022 T113 (G5) Part D D1: the cell runner (feature path, D.2 arms, cert; D.1, D.5) -- fills the reader's records; bare invocation is its self-check, arguments run the fixture smoke
         "g5_part_d_cells",
         # specs/022 T113 (G5) Part D D1: the reader of the registered reds (PD-R0..R3) over per-seed accuracy records; pure functions, no pool or Brain
         "g5_part_d_reading",
+        # GAP4 build step 7 (PREREG-GAP4-STANDING-PROBLEM r11 9.2a): the cap printer, an entrypoint-only sample-size tool run before data; reuses pool_selection.t_quantile
+        "gap4_cap_printer",
         # specs/022 T111 (G3) P4b: the growth campaign's learner-independent instrument (restricted score, G-R3 verdict, seed preflight, 2.12a isolation)
         "growth_campaign",
         # specs/022 T112 (G4) T3: H01 connection probability vs soma distance -- flat / Gaussian / exponential / mixture,
@@ -341,7 +341,6 @@ REGIONS = {
         "nef_compute",
         "neuro_chip",
         "neuro_chip_stream",
-        "neuronal_avalanches",
         # the plan's seed-paired t + exact sign-flip FPR (lifted from the T063 harness, T077 2.10)
         "paired_contrast",
         # specs/022 D-R0: the Marks & Goard stability index (RDI) and its four synthetic criteria; offline, never a tick
@@ -375,10 +374,6 @@ REGIONS = {
         "snn_mnist_stdp_genn",
         # G2 / T110 P3: the taught campaign -- the canonical incumbent through G0's channel, the presized and NGSNN front-ends, the explicit-history control, B3-B8, the G-R2 reading and the driver (evidence g2-taught-problems.md 2.4, 2.5, 2.8, 2.9, 2.15)
         "taught_campaign",
-        # G2 / T110 P2: the Problem contract G3/G5/G6/G9 import -- splits as episodes, the future_d guard, the solved predicate, the budget fields, learning OFF (evidence g2-taught-problems.md 2.6, 2.7, 2.15)
-        "taught_problems",
-        # specs/022 G6 (T114) part (e): the staged sleep-bout runner (R3's run_bout), participation census, fabrication guard
-        "staged_sleep_bout",
         # specs/022 R2 (T103): the typed-replay-hydration campaign instrument -- K0-K4 twins, base-head I_K1/I_K2, the 2.4 reds, FAILWRITE (evidence r2-typed-replay-hydration.md 2.2 + the 2026-10-15 amendment)
         "replay_hydration",
         # specs/022 W3: the world-red instrument -- two-chain liveness at 4dp, category entropy, the derived refit gap (P8 #9)
@@ -445,6 +440,8 @@ REGIONS = {
         "drift_monitor",
         "nengo_bridge",
         "nir_export",
+        # GAP7 commit 2: the plan's seed-paired t + exact sign-flip FPR + contrast, moved here from instruments/paired_contrast so engine code never imports an instrument
+        "paired_statistic",
         # the always-on daemon's faculty-wiring registry -> charge_all + honest coverage report
         "region_wiring",
         # Promoted from reasoning/ 2026-08-04. Both belong in basal_ganglia because both LEARN FROM
@@ -485,6 +482,8 @@ REGIONS = {
         "dendritic_neuron",
         "feed_readout",  # G3: reservoir/direct/random latency plumbing; teaching still open.
         "function_preserving_growth",
+        # G9LIVE step 6: the owner-lent, path-free goal handle (2 doors, 6 kinds); caller at step 8
+        "goal_handle",
         "growable",
         "growing_learner",
         # specs/022 T042: one-shared-program locality + scaffold refusal (P8 #7)
@@ -535,8 +534,12 @@ REGIONS = {
         "spontaneous_activity",
     ],
     "readout": [
+        # specs/022 T113 (G5) Part D D1: the read-out-only DELTA / PC / SOM adaptors (D.2, D.4 PD-R3) -- adopted modules' own rules, never a second implementation; bare invocation is their self-check
+        "g5_part_d_adaptors",
         # PROMOTED 2026-08-11 (#10 lane 4b): function-preserving Net2Net growth + freeze; the specs/007 T022 origin copy
         "growable_readout",
+        # GAP7 commit 5: the inseparable mapping's problem vocabulary + encoder, moved here from instruments/inseparable_mapping so engine code never imports that instrument
+        "inseparable_problem",
         "interaction_learning",
         "posed_problem",
         # PROMOTED from reasoning/brain_adapters/ 2026-08-12 (#10 lane 4c): the ONE live-tick
@@ -553,6 +556,8 @@ REGIONS = {
         # Reached from sensorimotor/recognizer_bank.py. Its blocker was an UNRESTORED process-global
         # `random.seed(0)`, fixed with infra/brain_bundle.py's snapshot-seed-restore pattern.
         "snn_moe_classifier",
+        # GAP7 commit 6 (owner D-654): G2 / T110 P2, the Problem contract G3/G5/G6/G9 import (splits as episodes, the future_d guard, the solved predicate, the budget fields, learning OFF; evidence g2-taught-problems.md 2.6, 2.7, 2.15), with the problem vocabulary and Reader, moved here from instruments/taught_problems so engine code never imports that instrument
+        "taught_problems",
         "tempotron",
     ],
     "sleep": [
@@ -580,6 +585,8 @@ REGIONS = {
         "live_brain",
         # 022 T034: typed workspace-report snapshot; the broadcast's declared consumer
         "report_channel",
+        # specs/022 G6 (T114) part (e): the staged sleep-bout runner (R3's run_bout), participation census, fabrication guard; MOVED here from instruments 2026-11-19 (GAP7 commit 4: Brain and the learner replay read it)
+        "staged_sleep_bout",
         # specs/022 T011: ONE-writer multicast ring + lake journaller; bare == replay A/B + overrun red
         "signal_ring",
         # specs/022 T018: TypedPort + WiringManifest (declared anatomy); bare == five checks + five reds + NIR round-trip

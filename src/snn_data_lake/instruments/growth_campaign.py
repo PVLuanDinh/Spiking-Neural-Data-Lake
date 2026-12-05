@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 from unittest import mock
 
-from snn_data_lake.instruments import paired_contrast as pc
+from snn_data_lake.infra import paired_statistic as pc
 from snn_data_lake.substrate import home as home_mod
 
 DEV_SEEDS = tuple(

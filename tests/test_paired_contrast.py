@@ -28,9 +28,12 @@ import time
 import pytest
 
 import snn_data_lake.instruments.paired_contrast as pc
-from snn_data_lake.instruments.paired_contrast import (
+from snn_data_lake.infra import paired_statistic as fr
+from snn_data_lake.infra.paired_statistic import (
+    MITM_MAX_N,
     T_BAR,
     T_BAR_S31,
+    contrast,
     paired_t,
     permutation_fpr,
     permutation_fpr_detail,
@@ -201,7 +204,7 @@ def _red(monkeypatch, fixture, bar, mutate):
 
 def test_f_red_a_greater_equal_boundary_mutant(monkeypatch):
     def mutate(mp):
-        mp.setattr(pc, "_decide", lambda flipped, bar: paired_t(flipped) >= bar)
+        mp.setattr(fr, "_decide", lambda flipped, bar: paired_t(flipped) >= bar)
 
     got, expected = _red(monkeypatch, [3.0, 0.0], 1.0, mutate)
     assert expected == 0.0 and got == 0.5, (got, expected)
@@ -209,10 +212,10 @@ def test_f_red_a_greater_equal_boundary_mutant(monkeypatch):
 
 def test_f_red_the_bar_dropped_from_the_threshold(monkeypatch):
     fixture = [0.021, 0.034, -0.008, 0.015, 0.027, 0.011, -0.013, 0.019, 0.025, 0.002]
-    threshold = pc._threshold
+    threshold = fr._threshold
 
     def mutate(mp):
-        mp.setattr(pc, "_threshold", lambda n, bar, q: threshold(n, 0.0, q))
+        mp.setattr(fr, "_threshold", lambda n, bar, q: threshold(n, 0.0, q))
 
     got, expected = _red(monkeypatch, fixture, T_BAR, mutate)
     assert got != expected, (got, expected)
@@ -220,7 +223,7 @@ def test_f_red_the_bar_dropped_from_the_threshold(monkeypatch):
 
 def test_f_red_the_all_equal_redecision_removed(monkeypatch):
     def mutate(mp):
-        mp.setattr(pc, "_equal_flip_masks", lambda xs: ())
+        mp.setattr(fr, "_equal_flip_masks", lambda xs: ())
 
     got, expected = _red(monkeypatch, [0.5] * 8, T_BAR, mutate)
     assert got - expected == 1 / 256, (got, expected)  # exactly the one all-positive flip over
@@ -228,8 +231,8 @@ def test_f_red_the_all_equal_redecision_removed(monkeypatch):
 
 def test_f_red_the_band_redecision_removed_with_eps_zero(monkeypatch):
     def mutate(mp):
-        mp.setattr(pc, "_band_eps", lambda n, q: 0.0)
-        mp.setattr(pc, "_decide", lambda flipped, bar: False)  # the strict threshold rule alone
+        mp.setattr(fr, "_band_eps", lambda n, q: 0.0)
+        mp.setattr(fr, "_decide", lambda flipped, bar: False)  # the strict threshold rule alone
 
     got, expected = _red(monkeypatch, [0.7, -1.4], 1.0 / 3.0, mutate)
     assert expected == 0.5 and got == 0.25, (got, expected)
@@ -268,7 +271,7 @@ def test_g_a_band_of_billions_of_flips_is_refused_at_once():
     "d, bar", [([1.0, 2.0], 1e155), ([1e-100, 2e-100], 1e100), ([0.3, -0.1, 0.2], 1e30)]
 )
 def test_fold_f2_an_extreme_bar_keeps_the_threshold_finite_and_equals_the_oracle(d, bar):
-    assert pc.permutation_fpr(d, bar) == _oracle(d, bar)
+    assert permutation_fpr(d, bar) == _oracle(d, bar)
 
 
 @pytest.mark.parametrize(
@@ -276,14 +279,14 @@ def test_fold_f2_an_extreme_bar_keeps_the_threshold_finite_and_equals_the_oracle
 )
 def test_fold_f3_the_refusals_come_before_the_trivial_answers(d, bar):
     with pytest.raises(ValueError):
-        pc.permutation_fpr(d, bar)
+        permutation_fpr(d, bar)
 
 
 def test_fold_f3_a_trivial_sample_at_a_valid_bar_still_reads_zero():
     assert (
-        pc.permutation_fpr([], T_BAR)
-        == pc.permutation_fpr([0.4], T_BAR)
-        == pc.permutation_fpr([0.0] * 5, T_BAR)
+        permutation_fpr([], T_BAR)
+        == permutation_fpr([0.4], T_BAR)
+        == permutation_fpr([0.0] * 5, T_BAR)
         == 0.0
     )
 
@@ -493,7 +496,7 @@ def test_g9_constructed_independent_exact_stability_twin_and_advantage_reds(sett
         assert report["per_seed"][0]["twin_validation_stable"] is False
     if settings.get("e5") == [3] * 8:
         assert report["engine_all8"] and report["twin_future_failure_all8"] and report["degenerate"]
-        assert pc.contrast("unchanged generic positive constant", [0.25] * 8).met is True
+        assert contrast("unchanged generic positive constant", [0.25] * 8).met is True
 
 
 def test_g9_constructed_secondary_cannot_rescue_or_replace_primary_and_ties_stay():
@@ -633,7 +636,7 @@ def test_h_mc_is_seeded_by_row_and_look_and_labelled_mc():
 
 
 def test_h_mc_keeps_the_exact_path_refusal_and_the_bar_refusal():
-    d = [0.01 * (1 + i % 3) for i in range(pc.MITM_MAX_N + 1)]
+    d = [0.01 * (1 + i % 3) for i in range(MITM_MAX_N + 1)]
     with pytest.raises(ValueError):
         permutation_fpr(d)
     with pytest.raises(ValueError):
