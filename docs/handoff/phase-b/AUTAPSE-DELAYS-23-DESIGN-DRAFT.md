@@ -1,6 +1,7 @@
 # D4 Phase B: autapse delays 2 and 3 (DRAFT design, 2026-12-05, for reviewers C and D)
 
-Status: DRAFT, pre-build, pre-data. Nothing here is built. Branch claude/project-thread-mk8trc, UNCERTIFIED.
+Status: FOLDED after C and D's round 2 (three rounds, both signed; coordinator relay 2026-12-05 10:20Z). Section
+"Decided" below supersedes P4 and P5 where they differ. Pre-data. Branch claude/project-thread-mk8trc, UNCERTIFIED.
 Context: debate item 2 (DEBATE-ITEMS-2-1205.md) built delay 1 only (1b2c1c32) and made delays 2-3 their own row,
 because a delay of 2 or more leaves bundles in the KernelTick delay rings across a percept boundary, and three
 paths refuse whenever a ring holds a bundle: `KernelLsmPool.fingerprint()` (recurrent_pool.py ~988),
@@ -58,3 +59,43 @@ on shared explicit quantized weights and fixed drives, with at least one self-su
 1. P4's schema bump (v4) versus an optional v3 member.
 2. P5's narrowed refusal, in particular dropping a leaving unit's own self-charge.
 3. Whether the share-past-threshold disclosure and constant-threshold statement from item 2 carry over unchanged.
+
+## Decided (C and D, 2026-12-05 10:20Z), supersedes P4/P5 where they differ
+**(a) Schema.** v3 keeps the meaning this branch built (`models` alone). ONE v4, defined once by one owner, the
+restore thread (PR 38), in one commit this branch cites: `models`, `structure_watermark` and `in_flight` all
+required; an empty `in_flight` is valid; a v4 record missing any member is refused. A v3 record reads as watermark
+by size match with rings empty, except that a v3 record on a home whose journal holds a leave row for that pool is
+refused (red); v2 as before. The commit that cites v4 corrects the comment at engine/brain.py:102 ("ONE v3 with
+D3's watermark"). An older build refusing v4 is a one-way door in the restart plan: Luan's call. Losing: one v3
+redefined; optional members; a bump per branch.
+
+**(b) Leave.** A leaving unit's in-flight self-charge MUST be dropped and its self-weight entries zeroed. Red: a
+self-sustaining autapse unit leaves and never fires again over 200 ticks (delay 1 too; owed where PR 33 meets
+PR 31, which holds the leave path). The leave row carries a digest of the dropped charge in a stated canonical
+byte form (dtype, byte order) and the self-weight values it zeroed; on an un-leave the keyed stream wins and a
+mismatch refuses. Two replays from the same record give the same digest (red); a replay from an older record may
+differ, which is logged and never refuses. Losing: count only; digest with an equality check.
+
+**(c) Also decided.**
+- The narrowed join refusal (P5) lands together with the carry, not before.
+- Restore order: structure up to the record's size, then carriers and in_flight, then the remaining rows.
+- "Bundle contents are already in the fingerprint" is a CHECKED precondition: an in-flight bundle that is not an
+  autapse self bundle of delay >= 2 (a delayed non-self edge) refuses.
+- Ring size enters the params fingerprint only when the spec names autapse; red: a pool with no autapse keeps
+  today's fingerprint exactly.
+- The staged-table comparison covers delay and ring size.
+- A reset copy has empty rings and accumulators (red).
+- Save / restore / continue red at every offset after a spike.
+- A separate "a tick is running" guard replaces the fingerprint's ring refusal.
+- Disclosures carry over, with the share past threshold on the three-delay sum, the count of self-sustaining units
+  per delay, and the measured share that never stop firing.
+- The join-coin and feed-law reds extend to all three vectors.
+- The first live save with delays above 1 is Luan's.
+
+## Build order on this branch
+Now (needs no v4): P1 weights for delays 2-3; P2 ring size from the spec; P3 fingerprint with the checked
+precondition and the tick-running guard; ring size in params only with autapse; reset-copy red; P6 parity;
+join-coin and feed-law reds over three vectors. Until v4 lands, the reservoir carrier refuses a pool with a bundle
+in flight (today's behaviour kept), and joins keep today's refusal.
+After PR 38's v4 commit: carry/restore, the narrowed join refusal, the save/restore/continue reds, the brain.py:102
+comment. Where PR 33 meets PR 31: the leave drop, digest and its reds.

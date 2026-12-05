@@ -2,7 +2,7 @@
 
 Status: amendment text, written after the A24 dev check and fallback had read dev seeds 46390 and 46391
 (A24.7, 802eb410). Lines 1-4 were decided by reviewers C and D over three rounds and signed by both (coordinator
-relay 2026-12-05 10:18Z). Line 5 is still being settled. This text is frozen once both reviewers confirm it; the
+relay 2026-12-05 10:18Z). Line 5 (A25.5) was decided at 10:20Z. This text is frozen once both reviewers confirm it; the
 46392 read waits for that. Branch claude/project-thread-mk8trc, UNCERTIFIED.
 
 ## A25.1 The rate band covers only kinds with a derived input scale
@@ -56,11 +56,26 @@ is rejected. SRM has no scale; on 46390 it passed bars (i)-(iii) as written, and
 - Fail closed: a pool configuration with no recorded band check refuses a mixed spec that names a scaled kind
   and never reuses the literal. 2,048 units needs its own check.
 
-## A25.5 Pending (not frozen by this text)
-A relay gate for every scaled kind at its matched scale is being settled: a kind that fires on single ticks of
-input alone stays opt-in, and no contrast may credit it. Until it is settled and read, no matched scale enters the
-registry as a default. The literals may be written with provenance behind opt-in only. No follower diagnostic is
-computed until the gate's measure is settled.
+## A25.5 Relay gate (decided by C and D, three rounds, both signed; coordinator relay 2026-12-05 10:20Z)
+Written before any relay or follower diagnostic is computed.
+- **What runs.** For every scaled kind (adex, resonate; izhikevich diagnostic) at its matched literal, in its pure
+  pool's real run on the read seed, record the input each unit received on each tick (the kernel current the
+  plug-in integrates: drive plus delivered recurrent charge). Replay those inputs into the same kind with its
+  whole state reset to rest before every tick. Rest includes the slow variables: AdEx w, ALIF a, the resonator's
+  second variable y, and the refractory counter.
+- **Measure: two-sided agreement.** Spikes in both trains divided by spikes in either. A match is the same unit on
+  the same tick. Pooled over the units of a kind, with the per-unit spread and the two one-sided shares (real
+  spikes reproduced; replay spikes present in the real train) reported. 0/0 reads NOT READ, never relay.
+- **Gate.** Agreement >= 0.9 = relay at this drive. Then the matched scale does not enter the registry as a
+  default, the kind stays opt-in and named, and no mixed-against-pure contrast may credit it.
+- **LIF** is reported beside, never a condition. If LIF itself reads >= 0.9, the report says by name that the pool
+  is memoryless per tick at this drive, and a null on a mixed-against-pure contrast at that drive is INCONCLUSIVE
+  by design under P8.
+- **ALIF** is reported, not gated.
+- Any remedy (AdEx's time step, a low-rate impulse-scaled resonator) is its own dated amendment.
+- Until this gate is read and passed, no matched scale enters the registry as a default; the literals may be
+  written with provenance behind opt-in only.
+- Losing positions (this line): both arrival-count measures; an "above LIF's" condition.
 
 ## A25.6 Losing positions (recorded)
 Fit beta; a hold line taken from the first quarter of the whole run; a check on the exposed seeds only; an onset
