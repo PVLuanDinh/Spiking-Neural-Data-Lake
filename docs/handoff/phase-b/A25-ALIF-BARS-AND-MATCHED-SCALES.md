@@ -105,3 +105,38 @@ bar used as a bar.
 tests/test_phase_b_models.py::test_alif_at_beta_zero_is_lif_spike_for_spike_on_the_dev_pool: pure pools on 46390,
 1,400 cycled fixture percepts (1,400 ticks), ALIF with beta = 0 against LIF: spike trains identical (and LIF
 fires). PASS. ALIF goes on to the 46392 read. 46392 is NOT read yet.
+
+## A25.8 The 46392 read (2026-12-05 ~16:10Z, the single read; Luan chose "Run the 46392 read" on the card)
+Runner a24-dev/a25_read.py (de6e121a), data a24-dev/a25_read_46392.json. Literals as fixed in A25.3, no re-match.
+
+**Pure pools, 160 percepts, A24.3 bars.** LIF: rate 0.1757, never 0.383, over half 0.098.
+| kind | rate | never | over half | (i) | (ii) | (iii) |
+|---|---|---|---|---|---|---|
+| resonate (22422.3) | 0.1590 | 0.145 | 0 | ok | ok | ok |
+| adex (87522.7) | 0.1697 | 0.367 | 0.086 | ok | ok | ok |
+| srm (no scale) | 0.1178 | **0.488** | 0.059 | ok | ok | **FAIL** (0.488 > 0.383 + 0.10 = 0.483) |
+| izhikevich (125.8; opt-in, diagnostic) | 0.1534 | 0.000 | 0 | ok | ok | ok |
+
+**ALIF, 1,400 percepts.** A1 fires: yes. A2 silent share 0.367 vs LIF 0.383 + 0.10: pass. A3 hold: 0.01014
+(ticks 1,200-1,399) vs 0.01004 (600-799): pass. A3' fires late: yes. **ALIF PASSES.** Report only: ALIF rate 0.0114
+vs LIF 0.1757 (pure, 1,400 ticks); silent share over the steady part 0.434 vs 0.367 over all 1,400 ticks.
+
+**A24.4 mixed red (160 ticks).** LIF units 0.1356. adex 0.1464 in band; resonate 0.1496 in band; srm 0.1918 in band.
+ALIF (exempt, reported) 0.0205. Report only, 40-tick blocks: lif .139/.135/.133/.135; alif .045/.017/.010/.010;
+adex .148/.146/.147/.145; resonate .152/.147/.155/.146; srm .176/.197/.196/.199. 1,400-tick mixed run, last 200
+ticks: lif 0.133, alif 0.0097, adex 0.103, resonate 0.147, srm 0.196.
+
+**A25.5 relay gate (pure pools, 160 ticks).** Two-sided agreement (real reproduced / replay in real; per-unit
+median): adex 0.237 (0.243 / 0.901; 0.0) not relay; resonate 0.000 (0.000 / no replay spike; 0.0) not relay;
+izhikevich (diagnostic) 0.125 not relay. Beside: LIF 0.644 (not memoryless per tick at this drive). ALIF
+(reported) 0.109. No kind reads >= 0.9, so the gate does not hold any scaled kind back.
+
+**Reading under the frozen rules.**
+- adex and resonate pass their out-of-sample bars and the relay gate. Their literals may become registry defaults
+  only after the owed D4 section 3 line lands on the design-rows branch (A25.4); until then they stay behind
+  opt-in, with provenance. Nothing has been written into the registry yet.
+- ALIF passes A25.2 and may stay in mixed specs.
+- **SRM misses bar (iii) on 46392 by 0.005.** Under A25.1 and A24.3's stop rule, SRM leaves mixed specs: no
+  fallback, no exemption without a new dated amendment and both reviewers. Per A24.3 the build stops here for SRM
+  and returns to the reviewers; no code has been changed for it.
+- 46392 is now exposed.
