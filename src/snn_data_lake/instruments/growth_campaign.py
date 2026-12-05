@@ -8,21 +8,38 @@ non-inferiority reading under ruling 9a (a degenerate sample reads by its common
 isolation: one fresh home per (seed, arm), the live lake refused, one frozen ledger snapshot digest per seed that
 every paired arm must equal, and a child launched without its home that refuses to start.
 
-NOT built (blocked, stated plainly): the arm RUNNERS. They need the taught learner's grown-segment port on
-`readout/interaction_learning.py`, which waits on R2's r2.v1 checkpoint step (owner question #2), so no arm of
-2.8 has been run and no C16 reading exists. This module reads scores; it does not produce them.
+BUILT 2026-12-05 (dev and fixture seeds only; no arm of 2.8 has been run on a registered family): the arm
+runners' learner adapter `ArmLearner` over the taught learner's EXISTING grown-segment port (`_g9_context`
+read by `posed_problem.chat_grown_drives` / `chat_grown_deposit`; no second port, P2), with the registered
+attempt (E = 400, early end at the first stable-10 run of validation reads, the actual epochs recorded: the
+2026-10-15 amendment's 2.6 debt), the trace-trained `targeted_source` (2.5, against the CURRENT drives, D4),
+and `run_arm` for INCUMBENT, TARGETED and SHAM.
+
+NOT built, each waiting on a value the frozen plan does not fix (reported to the owner 2026-12-05): RANDOM and
+PRESIZED FROZEN (no random source of grown units is registered: the lifecycle's draws are NGSNN units),
+PRESIZED SELECTED (where its matched exposure ends, and the candidate pool and validation selection rule),
+COL (Q-COL's gamma), and the registered t_post_g, candidate-training values and INCUMBENT's attempt count,
+which are therefore REQUIRED arguments here with no default. C16, C9-C11 and the T1 / Astra / feed runners
+are not built either.
 
 The statistic is `paired_contrast`'s and the live-home guard `substrate/home.py`'s (P2: no second copy).
 """
 
 import hashlib
+import itertools
 import os
 import subprocess
 import sys
 from pathlib import Path
 from unittest import mock
 
+from snn_data_lake.growth import capacity_certificate
+from snn_data_lake.growth.grown_code import GrownUnit, admit_rows
+from snn_data_lake.growth.growth_loop import GrowthLoop, label_probabilities, trace_train
 from snn_data_lake.infra import paired_statistic as pc
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout.interaction_learning import text_features
+from snn_data_lake.readout.posed_problem import chat_grown_drives, unit_rows, units_from_rows
 from snn_data_lake.substrate import home as home_mod
 
 DEV_SEEDS = tuple(
@@ -253,6 +270,182 @@ def launch(argv_prefix, home, **extra):
     for k, v in extra.items():
         args += [f"--{k}", str(v)]
     return subprocess.run(args, env=env, capture_output=True, text=True, check=False)
+
+
+# ---- the arm runners (2.6, 2.8) --------------------------------------------------------------------------------
+EPOCHS = 400  # E: G2's one attempt length for every problem and arm (2.6, D-G2-7)
+#: arms whose runner is built; every other registered arm waits on a value the frozen plan does not fix
+BUILT_ARMS = ("INCUMBENT", "TARGETED", "SHAM")
+
+
+class ArmLearner:
+    """GrowthLoop's adapter (diagnose / segment / admit / attempt) over one taught learner, reading grown units
+    through the learner's own port: the segment lives in `learner._g9_context`, so `_argmax_label` adds
+    `chat_grown_drives` and `_deposit` runs `chat_grown_deposit` (learned output weights live there too).
+    `hold_outputs` is SHAM's bookkeeping: every grown output synapse is ineligible and stays at zero.
+    `t_post_g` (the grown read time) has no registered value, so it has no default."""
+
+    def __init__(self, learner, problem, seed, *, t_post_g, hold_outputs=False):
+        lo, hi = BLOCK
+        if type(seed) is not int or not lo <= seed < hi:
+            raise ValueError(f"seed {seed!r} is outside G3's block {lo}-{hi - 1}")
+        self.learner, self.problem, self.seed = learner, problem, seed
+        self.t_post_g, self.hold_outputs = float(t_post_g), bool(hold_outputs)
+        self.reader = tp.Reader(learner)
+        (epoch,) = problem.teach_epochs(seed, 1)
+        self.texts = tuple(self.reader.text(episode) for episode in epoch)
+        self.labels = tuple(episode[-1].label for episode in epoch)
+        self._schedule = problem.teach_epochs(seed, sys.maxsize)  # ONE stream; attempts continue it
+        self.epochs_taught = 0
+        self.attempts = []  # per attempt: size, epochs actually taught, epoch-end validation reads, solved
+        self.last_diagnosis = None
+        self._install(())
+
+    def _install(self, units):
+        units = tuple(sorted(units, key=lambda u: u.unit_id))
+        if any(self.t_post_g <= u.window for u in units):
+            raise ValueError(f"t_post_g {self.t_post_g} must follow every grown unit's window")
+        self.learner._g9_context = {
+            "problem_id": self.problem.id,
+            "units": unit_rows(units),
+            "afferents": [[u.unit_id, []] for u in units],
+            "t_post_g": self.t_post_g,
+            "out_eligible": [[not self.hold_outputs] * len(self.learner.responses) for _ in units],
+        }
+
+    @property
+    def segment(self):
+        return tuple(
+            units_from_rows(self.learner._g9_context["units"], len(self.learner.responses))
+        )
+
+    def diagnose(self):
+        """2.4 on the CURRENT code (frozen + grown segment); no history form (probe-only reader)."""
+        self.last_diagnosis = capacity_certificate.diagnose(
+            self.learner, self.texts, self.labels, units=self.segment
+        )
+        return self.last_diagnosis.kind
+
+    def admit(self, units, labels, ticket):
+        self._install(admit_rows(self.segment, units, labels, ticket))
+
+    def _validation_solved(self):
+        reads = tp.read_split(self.problem, self.seed, "validation", self.reader.route)
+        return tp.solved(self.problem, self.seed, "validation", reads)
+
+    def attempt(self, epochs):
+        """Teach up to `epochs` epochs of the one schedule, learning ON, reading validation learning OFF at every
+        epoch end; end early at the first STABLE consecutive solved reads. Returns whether it solved."""
+        if type(epochs) is not int or epochs <= 0:
+            raise ValueError(f"an attempt needs a positive int epoch count, got {epochs!r}")
+        reads = []
+        for _ in range(epochs):
+            for episode in next(self._schedule):
+                self.reader.teach(episode, episode[-1].label)
+            self.epochs_taught += 1
+            reads.append(self._validation_solved())
+            if tp.solves_stably(reads):
+                break
+        solved = tp.solves_stably(reads)
+        self.attempts.append(
+            {"size": len(self.segment), "epochs": len(reads), "reads": reads, "solved": solved}
+        )
+        return solved
+
+    def future_solved(self):
+        """The once-only judgement after a validation solve (2.8), learning OFF."""
+        reads = tp.read_split(self.problem, self.seed, "future", self.reader.route)
+        return tp.solved(self.problem, self.seed, "future", reads)
+
+    def trace_items(self):
+        """[(ranks, y one-hot, p)] over the taught items, p = softmax of the CURRENT drives (D4)."""
+        learner, items = self.learner, []
+        for text, label in zip(self.texts, self.labels, strict=True):
+            ranks = list(learner.encode(text_features(text, learner.n_in)))
+            drives = [learner._drive(n, ranks) for n in learner.neurons]
+            drives = [a + b for a, b in zip(drives, chat_grown_drives(learner, ranks), strict=True)]
+            onehot = [1.0 if c == label else 0.0 for c in learner.responses]
+            items.append((tuple(ranks), onehot, label_probabilities(drives)))
+        return items
+
+
+def targeted_source(arm, *, init, threshold, window, tau, eta, epochs):
+    """2.5's trace-trained candidates against the learner's CURRENT residual, re-read at every draw. A batch's
+    LAST unit is its one inhibitory unit (2.7). Candidate seeds stay inside G3's block. Validation SELECTION is
+    not built (its pool size and rule are unregistered): every candidate drawn is returned. Returns
+    source(count) -> (units, evaluations), evaluations = candidates x items x epochs."""
+    lo, hi = BLOCK
+    ids = itertools.count()
+    n_in, n_labels = arm.learner.n_in, len(arm.learner.responses)
+
+    def source(count):
+        items = arm.trace_items()
+        units = []
+        for i in range(count):
+            uid = next(ids)
+            seed = lo + (arm.seed - lo + uid) % (hi - lo)
+            row = trace_train([init] * n_in, threshold, window, tau, items, eta, epochs, seed=seed)
+            sign = 1 if i < count - 1 else -1
+            units.append(GrownUnit(uid, row, threshold, window, sign, (0.0,) * n_labels))
+        return units, len(units) * len(items) * epochs
+
+    return source
+
+
+def run_arm(
+    arm_name,
+    arm,
+    ledger,
+    *,
+    source=None,
+    batch=None,
+    admission=None,
+    epochs=EPOCHS,
+    incumbent_attempts=None,
+):
+    """One (seed, arm) run on a fresh `arm` and `ledger`; returns 2.8's outcome {solved, future_solved, size,
+    state}. INCUMBENT attempts without growth `incumbent_attempts` times (no registered count, no default);
+    TARGETED and SHAM run the certificate-gated GrowthLoop, SHAM on held outputs. Every other arm is refused."""
+    if arm_name not in ARMS:
+        raise ValueError(f"unknown arm {arm_name!r}")
+    if arm_name not in BUILT_ARMS:
+        raise NotImplementedError(
+            f"{arm_name}: its runner waits on a value the frozen plan does not fix"
+        )
+    if arm.hold_outputs != (arm_name == "SHAM"):
+        raise ValueError(f"{arm_name} needs hold_outputs={arm_name == 'SHAM'}")
+    if arm_name == "INCUMBENT":
+        if type(incumbent_attempts) is not int or incumbent_attempts <= 0:
+            raise ValueError("INCUMBENT needs a positive int incumbent_attempts")
+        for _ in range(incumbent_attempts):
+            if arm.attempt(epochs):
+                break
+        state = "SOLVED" if arm.attempts[-1]["solved"] else "UNSOLVED"
+    else:
+        problem = arm.problem
+        state = (
+            GrowthLoop(
+                arm,
+                problem.id,
+                ledger,
+                source,
+                batch,
+                gated=True,
+                epochs=epochs,
+                n_codes=problem.n_teach_codes(arm.seed),
+                admission=admission,
+                resolve_problem=lambda pid: pid == problem.id,
+            )
+            .run()
+            .state
+        )
+    solved = state == "SOLVED"
+    return {
+        "solved": solved,
+        "future_solved": solved and arm.future_solved(),
+        "size": len(arm.segment) if solved else None,
+        "state": state,
+    }
 
 
 def main():
