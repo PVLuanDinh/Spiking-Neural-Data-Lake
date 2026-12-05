@@ -1,0 +1,104 @@
+"""Row (b) confirmatory reader (WG-WIDE-PREDATA-1205.md s5-s7 and its cap line): reads
+wg_wide_block/<seed>.jsonl in the board's order. Per (w, stream), w in W1 0.8125 / W2 1.5:
+C1 = MC(w) - MC(TUNED), C2 = MC(w) - MC(RATE_w), with part M's rule (wg_mem_read.read_stream:
+looks, boundaries, futility, labels, UNMATCHED cut) at alpha 0.00625 and this row's cap line.
+Then the frozen stability lines (wg_wide_dev.stability) on the read prefix: a CLAIM on an
+UNUSABLE arm is reported as "more memory, not a usable pool".
+
+usage: python wg_wide_read.py [wg_wide_block/]
+       python wg_wide_read.py --selfcheck
+"""
+
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import wg_mem_read as rule  # noqa: E402
+import wg_wide_dev as dev  # noqa: E402
+
+ORDER = ()  # board block, filled in its own commit before any run
+ARMS = (("w1", 0.8125), ("w2", 1.5))
+STREAMS = ("rank1", "multi")
+ALPHA, SIGMA_PLAN, CAP = 0.025 / 4, 0.268, 107  # cap line (dated in the pre-data text)
+PINNED = {}  # filled with the runner hashes in the ORDER commit
+MULTI_NOTE = "multi read on a pool with ~0.32 of units saturated and ~0.47 silent at TUNED"
+
+
+def read(rows, seq):
+    rule.ALPHA, rule.SIGMA_PLAN, rule.CAP = ALPHA, SIGMA_PLAN, CAP
+    by = {(r["seed"], r["stream"]): r for r in rows}
+    seeds = []
+    for s in ORDER:  # looks read the first n_k seeds IN ORDER: stop at the first incomplete one
+        if not all((s, k) in by for k in STREAMS + ("stability",)):
+            break
+        seeds.append(s)
+    st = [r for r in rows if r["stream"] == "stability" and r["seed"] in seeds]
+    unusable = dev.stability(st, tuple(seeds)) if seeds else {}
+    out = {}
+    for name in STREAMS:
+        for tag, w in ARMS:
+            prefix = [{"crit": by[(s, name)][tag], "tuned": by[(s, name)]["tuned"],
+                       "rate_matched": by[(s, name)][f"rate_{tag}"]} for s in seeds]
+            lines, outcome = rule.read_stream(prefix, seq)
+            if outcome == "CLAIM" and unusable.get(tag):
+                outcome = "MORE MEMORY, NOT A USABLE POOL (stability line)"
+            print(f"== {name} w {w}: in-order prefix {len(prefix)}")
+            print("\n".join(lines))
+            note = f"; {MULTI_NOTE}" if name == "multi" else ""
+            print(f"{name} w {w} OUTCOME: {outcome} (N 2048, n_in 64, k_in 64, k 8{note})")
+            out[(name, tag)] = outcome
+    return out
+
+
+def load(d):
+    crashed = sorted(p.name for p in d.glob("*.part"))
+    if crashed:
+        raise SystemExit(f"REFUSED: crashed attempts present: {crashed}")
+    rows = [json.loads(x) for f in sorted(d.glob("*.jsonl")) for x in f.read_text().splitlines()]
+    keys = [(r["seed"], r["stream"], r.get("arm")) for r in rows]
+    if len(keys) != len(set(keys)):
+        raise SystemExit("REFUSED: duplicate rows")
+    if not PINNED or any(r["hashes"] != PINNED for r in rows):
+        raise SystemExit(f"REFUSED: a row's hashes differ from the pinned runner {PINNED}")
+    if any(r["seed"] not in ORDER for r in rows):
+        raise SystemExit("REFUSED: a seed outside the board's block")
+    return rows
+
+
+def selfcheck():
+    """Dev rows replayed as a block -> CLAIM on W1, W2 unusable; a planted C1 of about -0.3 on W1
+    -> HARM."""
+    global ORDER
+    seq = rule.load_seq()
+    dev_rows = [json.loads(x) for f in sorted((HERE / "wg_wide_confirm").glob("*.jsonl"))
+                for x in f.read_text().splitlines()]
+    rows = []
+    for k in range(CAP // len(dev.SEEDS) + 1):
+        for r in dev_rows:
+            rows.append({**json.loads(json.dumps(r)), "seed": r["seed"] * 1000 + k})
+    ORDER = tuple(sorted({r["seed"] for r in rows}))
+    good = read(rows, seq)
+    if good[("rank1", "w1")] != "CLAIM" or not good[("rank1", "w2")].startswith(
+            "MORE MEMORY, NOT A USABLE POOL"):
+        raise RuntimeError(f"SELFCHECK FAIL (replay): {good}")
+    for r in rows:
+        if r["stream"] in STREAMS:
+            r["w1"]["mc"] -= 1.8 if r["stream"] == "rank1" else 1.57  # C1 mean about -0.3
+    bad = read(rows, seq)
+    if not bad[("rank1", "w1")].startswith("HARM"):
+        raise RuntimeError(f"SELFCHECK FAIL (plant): {bad}")
+    print("SELFCHECK PASS")
+
+
+def main(argv):
+    if argv[:1] == ["--selfcheck"]:
+        selfcheck()
+        return 0
+    read(load(Path(argv[0]) if argv else HERE / "wg_wide_block"), rule.load_seq())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

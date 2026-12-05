@@ -1,0 +1,84 @@
+sigma w 0.25: median 0.387  in band 0/8  UB med 0.501
+sigma w 0.375: median 0.578  in band 0/8  UB med 0.691
+sigma w 0.5: median 0.750  in band 0/8  UB med 0.853
+sigma w 0.5625: median 0.816  in band 0/8  UB med 0.913
+sigma w 0.625: median 0.841  in band 1/8  UB med 0.936
+sigma w 0.6875: median 0.936  in band 3/8  UB med 1.018
+sigma w 0.75: median 0.954  in band 6/8  UB med 1.025
+sigma w 0.8125: median 1.026  in band 2/8  UB med 1.088
+sigma w 0.875: median 1.070  in band 2/8  UB med 1.123
+sigma w 0.9375: median 1.095  in band 0/8  UB med 1.152
+sigma w 1.0: median 1.101  in band 0/8  UB med 1.151
+sigma w 1.125: median 1.161  in band 0/8  UB med 1.208
+sigma w 1.25: median 1.187  in band 0/8  UB med 1.227
+sigma w 1.5: median 1.266  in band 0/8  UB med 1.306
+sigma w 2.0: median 1.307  in band 0/8  UB med 1.346
+rank1 w 0.25: mean MC 1.035  rate 0.245  sigma 0.387
+rank1 w 0.375: mean MC 1.410  rate 0.247  sigma 0.578
+rank1 w 0.5: mean MC 1.790  rate 0.249  sigma 0.750
+rank1 w 0.5625: mean MC 1.966  rate 0.251  sigma 0.816
+rank1 w 0.625: mean MC 2.126  rate 0.253  sigma 0.841
+rank1 w 0.6875: mean MC 2.284  rate 0.254  sigma 0.936
+rank1 w 0.75: mean MC 2.412  rate 0.256  sigma 0.954
+rank1 w 0.8125: mean MC 2.546  rate 0.258  sigma 1.026
+rank1 w 0.875: mean MC 2.661  rate 0.260  sigma 1.070
+rank1 w 0.9375: mean MC 2.765  rate 0.262  sigma 1.095
+rank1 w 1.0: mean MC 2.876  rate 0.264  sigma 1.101
+rank1 w 1.125: mean MC 3.021  rate 0.268  sigma 1.161
+rank1 w 1.25: mean MC 3.149  rate 0.273  sigma 1.187
+rank1 w 1.5: mean MC 3.269  rate 0.283  sigma 1.266
+rank1 w 2.0: mean MC 3.302  rate 0.303  sigma 1.307
+rank1: peak w 2.0; MC(peak) - MC(top) +0.000, 2 SE 0.000 -> STILL RISING OR FLAT AT THE TOP (stronger-recurrence reading)
+multi w 0.25: mean MC 1.604  rate 0.415  sigma 0.387
+multi w 0.375: mean MC 1.851  rate 0.415  sigma 0.578
+multi w 0.5: mean MC 2.163  rate 0.415  sigma 0.750
+multi w 0.5625: mean MC 2.290  rate 0.415  sigma 0.816
+multi w 0.625: mean MC 2.443  rate 0.415  sigma 0.841
+multi w 0.6875: mean MC 2.607  rate 0.415  sigma 0.936
+multi w 0.75: mean MC 2.725  rate 0.415  sigma 0.954
+multi w 0.8125: mean MC 2.874  rate 0.414  sigma 1.026
+multi w 0.875: mean MC 2.993  rate 0.414  sigma 1.070
+multi w 0.9375: mean MC 3.081  rate 0.414  sigma 1.095
+multi w 1.0: mean MC 3.236  rate 0.414  sigma 1.101
+multi w 1.125: mean MC 3.477  rate 0.413  sigma 1.161
+multi w 1.25: mean MC 3.696  rate 0.413  sigma 1.187
+multi w 1.5: mean MC 4.177  rate 0.412  sigma 1.266
+multi w 2.0: mean MC 4.902  rate 0.410  sigma 1.307
+multi: peak w 2.0; MC(peak) - MC(top) +0.000, 2 SE 0.000 -> STILL RISING OR FLAT AT THE TOP (stronger-recurrence reading)
+rank1 w1 C1: mean +1.512 sd 0.076 neg 0/8
+rank1 w1 C2: mean +1.482 sd 0.063 neg 0/8
+rank1 w2 C1: mean +2.235 sd 0.076 neg 0/8
+rank1 w2 C2: mean +2.078 sd 0.065 neg 0/8
+multi w1 C1: mean +1.270 sd 0.118 neg 0/8
+multi w1 C2: mean +1.260 sd 0.125 neg 0/8
+multi w2 C1: mean +2.572 sd 0.268 neg 0/8
+multi w2 C2: mean +2.594 sd 0.262 neg 0/8
+rate arms UNMATCHED: 0 of 32
+stability tuned saturated: median 0.3171
+stability tuned silent: median 0.4834
+stability tuned wake_saturated: median 0.0059
+stability tuned block_drift: median 0.0027
+stability tuned wake_rate: median 0.1820
+stability tuned repeat_hamming: median 0.0003
+stability tuned: zero-input rate >= 1% at tick 200 on seeds []
+stability tuned: wake saturated > 0.10 on seeds []
+stability w1 saturated: median 0.3149
+stability w1 silent: median 0.4810
+stability w1 wake_saturated: median 0.0081
+stability w1 block_drift: median 0.0024
+stability w1 wake_rate: median 0.1975
+stability w1 repeat_hamming: median 0.0005
+stability w1: zero-input rate >= 1% at tick 200 on seeds []
+stability w1: wake saturated > 0.10 on seeds []
+stability w1: usable
+stability w2 saturated: median 0.3074
+stability w2 silent: median 0.4756
+stability w2 wake_saturated: median 0.0188
+stability w2 block_drift: median 0.0023
+stability w2 wake_rate: median 0.2345
+stability w2 repeat_hamming: median 0.0008
+stability w2: zero-input rate >= 1% at tick 200 on seeds [49387, 49388, 49389, 49390, 49391, 49392, 49393, 49394]
+stability w2: wake saturated > 0.10 on seeds []
+stability w2: UNUSABLE (runaway)
+CAP LINE (proposed) guard(delta 0.10, sigma_plan 0.268, alpha 0.00625 m 2)
+{"d": 0.37301598096013855, "target": 0.9, "n_fixed": 106, "n_cap": 107, "IF": 1.009433962264151, "looks": [27, 54, 81, 107], "bounds_t": [7.2572, 3.9265, 3.0267, 2.5797], "null_reject": 0.00645, "null_reject_t5": 0.00645, "power": 0.9016, "power_t5": 0.8978, "alt_outcomes": {"efficacy": 0.9016, "futility": 0.0, "cap_null": 0.0984, "cap_inconclusive": 0.0}, "null_outcomes": {"efficacy": 0.00645, "futility": 0.0, "cap_null": 0.99355, "cap_inconclusive": 0.0}, "null_outcomes_t5": {"efficacy": 0.00645, "futility": 0.0, "cap_null": 0.99355, "cap_inconclusive": 0.0}, "GUARD": "PASS"}

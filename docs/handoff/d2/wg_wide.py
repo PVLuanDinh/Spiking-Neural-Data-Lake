@@ -3,6 +3,7 @@ Measure only.
 
   python wg_wide.py curve   <seed> [...]  # part 1: MC, rate, sigma at every w (dev, report only)
   python wg_wide.py confirm <seed> [...]  # part 2: TUNED, W1, W2, RATE_1, RATE_2 + stability
+  python wg_wide.py block   <seed> [...]  # the same on the confirmatory block -> wg_wide_block/
 
 Pools: widening's 64_2048 cell law (PR 17 83a424b8: n 2048, n_in 64, k_in 64), TUNED
 config with only w changed, built by one builder (`_lsm_draw` at the arm's w +
@@ -217,7 +218,8 @@ def confirm_seed(seed, out):
 
 
 def main(argv):
-    fn = {"curve": curve_seed, "confirm": confirm_seed}.get(argv[0])
+    # block = the confirmatory block (its own dir; same function as the dev pilot's confirm)
+    fn = {"curve": curve_seed, "confirm": confirm_seed, "block": confirm_seed}.get(argv[0])
     if fn is None:
         raise SystemExit(__doc__)
     wm._per_seed(f"wg_wide_{argv[0]}", [int(s) for s in argv[1:]], fn)

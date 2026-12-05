@@ -162,3 +162,58 @@ per worker, about 6 GB for 4 workers of 15 GB.
   arms, and wake rate 0.18 / 0.19 / 0.23 (TUNED / W1 / W2). W1 and W2 were fixed by C+D before it ran. The
   usability rule above was changed from absolute to relative after seeing TUNED's saturation (disclosed so C+D
   can judge it).
+
+## 12. DEV RESULT (report only) and the CAP LINE (2026-12-06 ~00:00Z; seeds 49387-49394, board L104)
+
+Run once on the 8 dev seeds with the runner at 5cb86f70 (4 detached workers, all 16 files complete, no crash).
+Read with `wg_wide_dev.py` (committed at 478b2740 before the rows existed, checked on made-up rows); output
+`wg_wide_dev.out`. After the rows, the reader was changed only so its stability step returns the verdicts and
+takes the seed list (needed by the block reader); the printed numbers are unchanged, the "(dev)" suffix dropped.
+
+**Curve at 2,048 (part 1).**
+- sigma: median 0.954 at w 0.75 (6/8 in band), 1.026 at w 0.8125 (2/8 in band), 1.307 at w 2.0. The band sits at
+  about w 0.75 here, a little below 256's 0.8125.
+- rank1 MC rises at every step, 1.035 (w 0.25) to 3.269 (w 1.5) and 3.302 (w 2.0); rate creeps 0.245 to 0.303.
+- multi MC rises at every step, 1.604 to 4.902 (w 2.0), at a flat rate (0.415 to 0.410). Multi is read on a pool
+  with about 0.32 of units saturated and 0.48 silent at TUNED.
+- Both streams: STILL RISING OR FLAT AT THE TOP (stronger-recurrence reading), as at 256.
+
+**Part 2 pilot (8 seeds; every contrast positive on 8/8 seeds; 0 of 32 rate arms UNMATCHED):**
+
+| stream | w | C1 mean (sd) | C2 mean (sd) |
+|---|---|---|---|
+| rank1 | 0.8125 | +1.512 (0.076) | +1.482 (0.063) |
+| rank1 | 1.5 | +2.235 (0.076) | +2.078 (0.065) |
+| multi | 0.8125 | +1.270 (0.118) | +1.260 (0.125) |
+| multi | 1.5 | +2.572 (0.268) | +2.594 (0.262) |
+
+**Stability (frozen lines), dev:**
+- **W2 = 1.5 is UNUSABLE (runaway) on 8 of 8 seeds:** after the inputs stop it keeps firing by itself, 11-18% of
+  units at zero-input tick 200 after wake on all 8 seeds, and after multi on 7 of 8. TUNED and W1 fall below 1%
+  within 1-5 ticks on every seed.
+- W1 = 0.8125 passes every line: saturated 0.315 vs TUNED 0.317, wake saturated 0.008 vs 0.006, block drift
+  0.0024 vs 0.0027, wake rate x1.09.
+- No arm crosses the wake 0.10 line (TUNED's median 0.006).
+
+**CAP LINE (proposed, for C+D before any confirmatory seed)** (`wg_wide_dev.out`):
+- `seq_design_r3.guard(delta 0.10, sigma_plan 0.268, alpha 0.00625, m 2)`; sigma_plan = the largest pilot SD of the
+  eight contrasts (C1 multi at W2).
+- Result: n_fixed 106, **cap 107, looks 27 / 54 / 81 / 107**, t bounds 7.257 / 3.927 / 3.027 / 2.580; null reject
+  0.00645 (t5 0.00645), power 0.902 (t5 0.898). **GUARD PASS.**
+- Disclosed: with sigma_plan 0.268 the futility stop is armed at no look before the cap (mde 0.183 / 0.126 / 0.101
+  at looks 1-3, above delta 0.10), so HARM can only be read at the cap.
+- Reader `wg_wide_read.py`: part M's rule (`wg_mem_read.read_stream`) per (w, stream) at this line, then the frozen
+  stability lines on the read prefix. A CLAIM on an UNUSABLE arm reads "MORE MEMORY, NOT A USABLE POOL". ORDER and
+  PINNED are empty until the board line, filled in their own commit. Selfcheck (`--selfcheck`, under -O): dev rows
+  replayed as a 112-seed block give CLAIM at W1 and "not a usable pool" at W2 on both streams; a planted C1 of
+  about -0.3 on W1 gives HARM (cap, upper bound < 0).
+- Runner: `wg_wide.py block <seeds>` writes `wg_wide_block/` (same function as the dev confirm; own directory). This
+  mode name is the only runner change since the dev rows, so block rows carry a new wg_wide hash (pinned in the ORDER
+  commit).
+- Sizing: the 8 dev seeds took about 16 min for both parts on 4 workers; the block (confirm only) is about 2.8 min
+  per seed per worker, so 107 seeds take about 75 min on 4 workers. Same place: this cloud container, no lock.
+
+**Question for C+D (W2).** W2 already fails the frozen runaway line on 8/8 dev seeds, so its confirmatory outcome
+can be at most "more memory, not a usable pool". Recommended: keep W2 in the block as registered (no change after
+dev rows; its memory and stability are reported). The other option, dropping W2 by a dated amendment, would put
+alpha back to 0.0125 per stream for W1 and shrink the cap, but it is a design change made after seeing dev rows.

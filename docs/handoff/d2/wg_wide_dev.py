@@ -68,34 +68,37 @@ def pilot(rows):
     return max(sds)
 
 
-def stability(rows):
+def stability(rows, seeds=SEEDS):
     st = [r for r in rows if r["stream"] == "stability"]
     arm = {a: {r["seed"]: r for r in st if r["arm"] == a} for a in ("tuned", "w1", "w2")}
+    out = {}
     for a in ("tuned", "w1", "w2"):
         rs = arm[a]
         keys = ("saturated", "silent", "wake_saturated", "block_drift", "wake_rate")
         for k in keys + ("repeat_hamming",):
-            print(f"stability {a} {k}: median {np.median([rs[s][k] for s in SEEDS]):.4f}")
-        hot = [s for s in SEEDS if max(rs[s]["quiet_multi"]["rate_last"],
+            print(f"stability {a} {k}: median {np.median([rs[s][k] for s in seeds]):.4f}")
+        hot = [s for s in seeds if max(rs[s]["quiet_multi"]["rate_last"],
                                        rs[s]["quiet_wake"]["rate_last"]) >= QUIET_LINE]
         print(f"stability {a}: zero-input rate >= 1% at tick 200 on seeds {hot}")
-        over = [s for s in SEEDS if rs[s]["wake_saturated"] > WAKE_SAT_ABS]
+        over = [s for s in seeds if rs[s]["wake_saturated"] > WAKE_SAT_ABS]
         print(f"stability {a}: wake saturated > 0.10 on seeds {over}")
         if a == "tuned":
             hot_tuned = hot
             continue
         why = []
         for k, cut in REL.items():
-            d = np.median([rs[s][k] - arm["tuned"][s][k] for s in SEEDS])
+            d = np.median([rs[s][k] - arm["tuned"][s][k] for s in seeds])
             why += [f"{k} +{d:.4f} > {cut}"] if d > cut else []
-        x = np.median([rs[s]["wake_rate"] / arm["tuned"][s]["wake_rate"] for s in SEEDS])
+        x = np.median([rs[s]["wake_rate"] / arm["tuned"][s]["wake_rate"] for s in seeds])
         why += [f"wake rate x{x:.2f}"] if x > WAKE_RATE_X else []
-        if sum(s not in hot_tuned for s in hot) > QUIET_SHARE * len(SEEDS):
+        if sum(s not in hot_tuned for s in hot) > QUIET_SHARE * len(seeds):
             why.append("runaway")
-        if np.median([rs[s]["wake_saturated"] for s in SEEDS]) > WAKE_SAT_ABS:
+        if np.median([rs[s]["wake_saturated"] for s in seeds]) > WAKE_SAT_ABS:
             why.append("wake saturated > 0.10")
         verdict = "UNUSABLE (" + "; ".join(why) + ")" if why else "usable"
-        print(f"stability {a}: {verdict} (dev)")
+        print(f"stability {a}: {verdict}")
+        out[a] = bool(why)
+    return out
 
 
 def main():
