@@ -934,6 +934,15 @@ VALUES_KIND = "taught_values_change"
 
 #: a taught batch taken out by guard 2 (reason, unit ids, whether the learner's segment was put back)
 REFUSAL_KIND = "taught_refusal"
+TRIAL_KIND = "taught_trial_refused"  # an ordinary failed trial: the problem stays open
+COMMIT_KIND = "taught_commit"  # a committed trial, with the new problem's report-only reads
+BLOCKED_KIND = "taught_blocked"  # the end-of-run disposition "blocked by retention" (amendment (i))
+HELD_ADDED_KIND = "taught_held_added"  # a re-pose that names MORE held problems: their baselines
+#: g3-growth-loop.md amendment (i), 2026-12-05: retention-refused trials IN A ROW that end a run. A
+#: chosen, declared value (the smallest count that is more than one batch); moved only by a new dated
+#: amendment written before the data it would apply to.
+REFUSED_IN_A_ROW = 2
+DRY_KIND = "taught_source_exhausted"  # the run ended because the source had no batch to give
 #: the birth fields of a taught unit that never change after admission (`out` learns; `active` falls on a
 #: silence or retire). `threshold` is one of them (A+B ruling 2026-12-05): no code path moves a grown unit's
 #: threshold after birth, and grown_code already refuses a restored unit whose threshold differs from its
@@ -973,6 +982,7 @@ class Grower:
         self.problems = {"percept": percept}
         self.posed = {}  # taught problem id -> its pose row (unit_arm, k, batch, values)
         self._held = {}  # taught problem id -> its held problems' reads, baseline and boundary state
+        self._running = None  # the held problem whose loop Grower.run is running now
 
     @classmethod
     def over_ledger(cls, ledger):
@@ -981,6 +991,7 @@ class Grower:
         grower = cls.__new__(cls)
         grower.percept, grower.problems, grower.posed, grower._ledger = None, {}, {}, ledger
         grower._held = {}
+        grower._running = None
         return grower
 
     @property
@@ -1064,7 +1075,19 @@ class Grower:
             raise AdmissionRefused(f"problem {loop.problem_id!r} is already held by the grower")
         self.problems[loop.problem_id] = loop
 
-    def pose_arm(self, learner, problem_id, source, *, unit_arm, k, admission, held=None, **loop):
+    def pose_arm(
+        self,
+        learner,
+        problem_id,
+        source,
+        *,
+        unit_arm,
+        k,
+        admission,
+        held=None,
+        report=None,
+        **loop,
+    ):
         """One-grower T6b: build a taught problem's loop HERE, on the grower's own ledger, and hold it. The
         batch is `column_batch.batch_size(unit_arm, k)`; `loop` carries GrowthLoop's other arguments. The
         first pose writes one `taught_pose` row; a later pose naming another arm or k is refused. Every
@@ -1100,6 +1123,8 @@ class Grower:
         closed = self.taught_closed(problem_id)
         if closed is not None:
             raise TaughtRefused(closed)
+        self._finish_trials(problem_id, tuple(learner.segment))
+        self._finish_blocked(problem_id)
         why = self._taught_mismatch(problem_id, tuple(learner.segment))
         if why is not None:  # the restart form of guard 2: the whole segment against the ledger
             raise TaughtRefused(f"taught guard 2, problem {problem_id!r}: {why}")
@@ -1108,11 +1133,14 @@ class Grower:
         # (A, 2026-12-05): a re-pose reads against the recorded one, never a retaken (lower) one
         baseline = {pid: [bool(x) for x in read()] for pid, read in (held or {}).items()}
         if rows:
-            recorded = rows[0].get("held") or {}
-            if set(recorded) != set(baseline):
+            recorded = dict(rows[0].get("held") or {})
+            for r in ledger.events():  # held problems added by a later re-pose (section 27)
+                if r.get("kind") == HELD_ADDED_KIND and r.get("problem_id") == problem_id:
+                    recorded.update(r["held"])
+            if not set(recorded) <= set(baseline):
                 raise AdmissionRefused(
                     f"problem {problem_id!r} was posed holding {sorted(recorded)}: a re-pose names "
-                    "the same held problems"
+                    "the same held problems or more, never fewer"
                 )
             for pid, old in recorded.items():
                 now = baseline[pid]
@@ -1121,13 +1149,28 @@ class Grower:
                         f"problem {problem_id!r}: held problem {pid!r} reads lower than the "
                         "baseline recorded at its pose"
                     )
-            baseline = recorded
+            added = {pid: items for pid, items in baseline.items() if pid not in recorded}
+            if added and report is not None:  # (no report: refused just below, nothing written)
+                ledger.record_event(
+                    {"kind": HELD_ADDED_KIND, "problem_id": problem_id, "held": added}
+                )
+            baseline = {**recorded, **added}
         if held:
+            if report is None:
+                raise AdmissionRefused(
+                    "held= needs report=: every commit row carries the new problem's reads"
+                )
             self._held[problem_id] = {
                 "reads": dict(held),
                 "baseline": {pid: tuple(items) for pid, items in baseline.items()},
+                "report": report,
+                # the LAST COMMITTED state (the pose is the first commit)
                 "state": self._snapshot(learner),
-                "since": (),
+                "since": (),  # the units admitted since the last commit: the trial
+                "open": False,  # True from the first admit or attempt after a commit until the next
+                "trial_reads": [],  # report only: held items lost at each admit of the trial
+                "refused": 0,  # retention-refused trials in the current run
+                "in_a_row": 0,  # of those, since the run's last commit
             }
 
         def admit(*args, **kwargs):
@@ -1136,8 +1179,8 @@ class Grower:
             if closed is not None:
                 raise TaughtRefused(closed)
             out = None if admission is None else admission(*args, **kwargs)
-            if problem_id in self._held:  # the batch boundary: the learned state a loss restores
-                self._held[problem_id].update(state=self._snapshot(learner), since=())
+            if problem_id in self._held:
+                self._held[problem_id]["open"] = True  # the trial opens before the learner's admit
             return out
 
         built = GrowthLoop(
@@ -1151,6 +1194,19 @@ class Grower:
             after_attempt=self._guard_retention if held else None,
             **loop,
         )
+        if held:
+            built.before_attempt = self._open_trial
+            inner = built.run
+
+            def run():  # B 17:38Z: the per-run count and the disposition row live in Grower.run
+                if self._running != problem_id:
+                    raise TaughtRefused(
+                        f"problem {problem_id!r} holds solved problems: its loop runs through "
+                        "Grower.run, never directly"
+                    )
+                return inner()
+
+            built.run = run
         self.pose(built)
         if not rows:
             row = {"kind": POSE_KIND, "problem_id": problem_id, **entry}
@@ -1251,9 +1307,10 @@ class Grower:
         if why is None and [u for u in after if u.unit_id in old] != list(before):
             why = "an incumbent unit changed during the admission"
         if why is None:
-            if pid in self._held:
-                self._held[pid]["since"] = tuple(units)
-                self._guard_retention(loop)
+            if pid in self._held:  # under trial: the read here is REPORT ONLY (binding at commit)
+                held = self._held[pid]
+                held["since"] = (*held["since"], *units)
+                held["trial_reads"].append(self._retention_loss(pid))
             return
         restore = getattr(loop.learner, "_install", None)
         if restore is not None:
@@ -1309,39 +1366,214 @@ class Grower:
                 lost[other] = gone
         return lost or None
 
-    def _guard_retention(self, loop, epochs=0):
-        """The binding read on every problem the caller named as HELD (solved on this learner): zero
-        items lost against the baseline taken at the pose. Runs straight after an admit and after every
-        attempt (on the arm path the attempt's end is both the grow step and the close of the batch's
-        trial). On a loss: where the learner can restore its WHOLE learned state to the last batch
-        boundary (`snapshot`/`restore`) and the held read is then back at the baseline, the batch
-        admitted since the boundary comes out (`rolled_back: true`, `teaching_undone` with the
-        attempt's epoch cap: a reader counting epochs must read this row, the attempt row is not
-        written). Otherwise nothing is taken out: `rolled_back: false`, the whole grower closes and
-        the home is VOID."""
-        pid = loop.problem_id
+    def _guard_retention(self, loop, epochs, solved):
+        """The COMMIT (record sections 22 and 24, A+B signed): called after every attempt's teaching,
+        before its attempt row. A batch and its teaching are a TRIAL on top of the last committed
+        state. The trial is committed if the item-by-item read of every held problem shows zero loss
+        against the pose's baseline (guard 2 already ran at the admit). There is NO progress gate (A+B,
+        2026-12-05 17:11Z; a gate would be its own dated G3 amendment): the commit row carries the
+        caller's reads of the new problem, REPORT ONLY. Returns True on a commit.
+
+        A refused commit is an ordinary failed trial, not a fault: the learner's WHOLE learned state
+        goes back to the last commit, one `taught_trial_refused` row records the reason and the
+        attempt's epoch cap (the attempt row is not written: a reader counting epochs reads this row),
+        the trial's units get `unit_retire` rows, their spend row stands and the problem STAYS OPEN for
+        its next batch inside its budget. Returns False.
+
+        Closing for good stays for a failed restore: a loss the learner cannot undo (no
+        `snapshot`/`restore`, or a restore after which the held read is not back at the baseline) is
+        `rolled_back: false`, the whole grower closes and the home is VOID."""
+        pid, held = loop.problem_id, self._held[loop.problem_id]
         lost = self._retention_loss(pid)
-        if lost is None:
-            return
-        held = self._held[pid]
         restore = getattr(loop.learner, "restore", None)
-        rolled_back = False
-        if restore is not None and held["state"] is not None:
-            restore(held["state"])
-            rolled_back = self._retention_loss(pid) is None
-        why = "retention break: held items lost " + ", ".join(
+        can_restore = restore is not None and held["state"] is not None
+        if lost is None:
+            self.ledger.record_event(
+                {
+                    "kind": COMMIT_KIND,
+                    "problem_id": pid,
+                    "unit_ids": [int(u.unit_id) for u in held["since"]],
+                    "epochs": int(epochs),
+                    "solved": bool(solved),
+                    "report": dict(held["report"]()),
+                }
+            )
+            held.update(
+                state=self._snapshot(loop.learner), since=(), trial_reads=[], open=False, in_a_row=0
+            )
+            return True
+        why = "retention: held items lost " + ", ".join(
             f"{other!r} {items}" for other, items in sorted(lost.items())
         )
-        self._refuse_taught(
-            pid,
-            held["since"],
-            why,
-            rolled_back,
-            "taught retention",
-            lost={other: list(items) for other, items in lost.items()},
-            teaching_undone=rolled_back,
-            epochs=int(epochs),
+        units = held["since"]
+        lost_rows = {other: list(items) for other, items in lost.items()}
+        if can_restore:
+            restore(held["state"])
+        if not can_restore or self._retention_loss(pid) is not None:
+            self._refuse_taught(
+                pid,
+                units,
+                why,
+                False,
+                "taught retention",
+                lost=lost_rows,
+                teaching_undone=False,
+                epochs=int(epochs),
+            )
+        ledger = self.ledger
+        ledger.record_event(
+            {
+                "kind": TRIAL_KIND,
+                "problem_id": pid,
+                "unit_ids": [int(u.unit_id) for u in units],
+                "reason": why,
+                "lost": lost_rows,
+                "teaching_undone": True,
+                "epochs": int(epochs),
+            }
         )
+        for unit in units:
+            ledger.record_event(
+                {
+                    "kind": "unit_retire",
+                    "problem_id": pid,
+                    "unit_id": int(unit.unit_id),
+                    "reason": "taught trial refused",
+                }
+            )
+        held.update(
+            since=(),
+            trial_reads=[],
+            open=False,
+            refused=held["refused"] + 1,
+            in_a_row=held["in_a_row"] + 1,
+        )
+        if held["in_a_row"] >= REFUSED_IN_A_ROW:
+            loop.stop = True  # the run ends paused; `run` writes the disposition row
+        return False
+
+    def _open_trial(self, loop):
+        self._held[loop.problem_id]["open"] = True
+
+    def read_held(self, problem_id, other):
+        """THE way anything but the commit reads a held problem `other` of the posed `problem_id`:
+        refused while a trial is open (the learner then holds uncommitted units and teaching, and no
+        judged number may be read from a held problem mid-trial; A+B 2026-12-05 17:17Z). On the arm
+        path the trial runs in place, so outside a trial the learner IS the last committed state."""
+        held = self._held[problem_id]
+        if held["open"]:
+            raise TaughtRefused(
+                f"problem {problem_id!r}: held problem {other!r} read while a trial is open"
+            )
+        return tuple(bool(x) for x in held["reads"][other]())
+
+    def _finish_trials(self, problem_id, segment):
+        """Crash safety at a pose of a problem posed with held problems (its pose row carries `held`).
+        (a) Births with no `taught_commit` and no `taught_trial_refused` row after them are an
+        UNFINISHED trial (a crash between an admit and its commit): one trial row is written for them
+        and they are retired, so the problem comes back at its last commit. (b) A refused trial whose
+        retire rows were cut short gets them finished from the row's own unit ids. Either way the
+        units must already be OUT of the learner: a learner still holding them is refused (the caller
+        restores the last committed state first; no row is written)."""
+        ledger = self.ledger
+        retired, pending, refused, posed = set(), [], [], False
+        for row in ledger.rows():
+            if row.get("problem_id") != problem_id:
+                continue
+            kind = row.get("kind")
+            if kind == POSE_KIND:
+                posed, pending = "held" in row, []
+            elif kind == HELD_ADDED_KIND:  # births before it were not trials of a held pose
+                posed, pending = True, []
+            elif kind == "unit":
+                pending.append(row["unit_id"])
+            elif kind == COMMIT_KIND:
+                pending = []
+            elif kind == TRIAL_KIND:
+                pending = []
+                refused.extend(row["unit_ids"])
+            elif kind == "unit_retire":
+                retired.add(row["unit_id"])
+        if not posed:
+            return
+        inside = {u.unit_id for u in segment}
+        unfinished = [u for u in pending if u not in retired]
+        owed = [u for u in refused if u not in retired]
+        if inside & set(unfinished + owed):
+            raise TaughtRefused(
+                f"problem {problem_id!r}: the learner holds units of an unfinished or refused trial "
+                f"{sorted(inside & set(unfinished + owed))}; restore the last committed state first"
+            )
+        if unfinished:
+            ledger.record_event(
+                {
+                    "kind": TRIAL_KIND,
+                    "problem_id": problem_id,
+                    "unit_ids": unfinished,
+                    "reason": "unfinished trial: no commit row after its births (crash)",
+                    "lost": {},
+                    "teaching_undone": True,
+                    "epochs": None,
+                }
+            )
+        for uid in owed + unfinished:
+            ledger.record_event(
+                {
+                    "kind": "unit_retire",
+                    "problem_id": problem_id,
+                    "unit_id": int(uid),
+                    "reason": "taught trial refused",
+                }
+            )
+
+    def _finish_blocked(self, problem_id):
+        """Crash safety for the disposition row (A 17:38Z): it is written after the pause row, so a
+        crash between the two leaves a run that ended on a retention-refused trial with no
+        `taught_blocked` row, and the problem would slip back into beta's baseline. At the next pose
+        the missing row is written from the run's own trailing rows."""
+        refused, last, paused = 0, None, False
+        for row in self.ledger.rows():
+            if row.get("problem_id") != problem_id:
+                continue
+            kind = row.get("kind")
+            if kind == "problem" and row.get("op") == "run":
+                refused, last, paused = 0, None, False
+            elif kind == "problem" and row.get("op") == "state":
+                paused = row.get("state") == "UNSOLVED"
+            elif kind == TRIAL_KIND and str(row.get("reason", "")).startswith("retention"):
+                refused, last = refused + 1, TRIAL_KIND
+            elif kind in (COMMIT_KIND, BLOCKED_KIND):
+                last = kind
+        if last == TRIAL_KIND and paused:
+            rec = self.ledger.ledger(problem_id)
+            self.ledger.record_event(
+                {
+                    "kind": BLOCKED_KIND,
+                    "problem_id": problem_id,
+                    "disposition": "blocked by retention",
+                    "refused_trials": refused,
+                    "budget_unspent": rec.budget - rec.spend_since_teach,
+                    "written_at": "next pose (the run's own row was cut short)",
+                }
+            )
+
+    def blocked_by_retention(self, problem_id):
+        """The END-OF-RUN disposition "blocked by retention" of the problem's LATEST run, read from
+        the `taught_blocked` row and nothing else (amendment (i) line 3): True while that row is the
+        problem's latest word. False during a run (also a later run: its run row follows the old
+        disposition), after a commit, and after a crash-rule trial row and a pause. Whether a problem
+        EVER ended blocked (beta's baseline) is the presence of the row, not this read."""
+        if self._running == problem_id:
+            return False  # a run row is written at the run's first journal write, not at its start
+        blocked = False
+        for row in self.ledger.rows():
+            if row.get("problem_id") != problem_id:
+                continue
+            if row.get("kind") in (BLOCKED_KIND, COMMIT_KIND):
+                blocked = row["kind"] == BLOCKED_KIND
+            elif row.get("kind") == "problem" and row.get("op") == "run":
+                blocked = False
+        return blocked
 
     def taught_closed(self, problem_id=None):
         """None, or why taught growth is closed, read from the LEDGER (so it survives a restart): any
@@ -1413,7 +1645,38 @@ class Grower:
         if closed is not None:
             raise TaughtRefused(closed)
         self._require_open()
-        return self.problems[problem_id].run()
+        loop = self.problems[problem_id]
+        held = self._held.get(problem_id)
+        if held is not None:
+            held.update(refused=0, in_a_row=0)  # the count starts at zero in every run
+        self._running = problem_id
+        try:
+            rec = loop.run()
+        finally:
+            self._running = None
+        if held is not None and held["in_a_row"] and rec.state == "UNSOLVED":
+            # amendment (i) line 3, both cases: the early stop, and a run that ended on a refused trial
+            self.ledger.record_event(
+                {
+                    "kind": BLOCKED_KIND,
+                    "problem_id": problem_id,
+                    "disposition": "blocked by retention",
+                    "refused_trials": held["refused"],
+                    "budget_unspent": rec.budget - rec.spend_since_teach,
+                }
+            )
+        if loop.source_dry and rec.state == "UNSOLVED":
+            # its OWN disposition (A+B 2026-12-05 17:17Z): not the plain pause, not "blocked by
+            # retention"; the row carries the source's report (draws, candidates, refused) if it gave one
+            self.ledger.record_event(
+                {
+                    "kind": DRY_KIND,
+                    "problem_id": problem_id,
+                    "disposition": "source exhausted",
+                    **(loop.source_dry if isinstance(loop.source_dry, dict) else {}),
+                }
+            )
+        return rec
 
     def observe(self, features, category):
         if self.percept is None:

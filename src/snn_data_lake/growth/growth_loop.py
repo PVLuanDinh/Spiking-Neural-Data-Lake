@@ -51,7 +51,11 @@ GRADIENT_CLAIM = {
         "and never learned (2.5, 2.9 C7). No error crosses a layer, no forward weight is transported or "
         "transposed, and the pre-registration claims no gradient (it states the update, never that it tracks "
         "one), so there is no cosine to owe; its alignment with the true gradient is neither measured nor "
-        "claimed. Re-classify as a claimant, and owe the cosine > 0.5 bar, the day any text says it tracks one",
+        "claimed. Re-classify as a claimant, and owe the cosine > 0.5 bar, the day any text says it tracks one. "
+        "Two optional arguments, both off by default (retention fresh-block plan, 2026-12-05): `masked` is a "
+        "FIXED INPUT MASK on the same rule (those lines start at zero and take no update); `negatives` adds, "
+        "after each epoch, a label-free push-down dW_i = -eta * e_i on every listed text the candidate "
+        "crosses on. That pass is a LOCAL HEURISTIC and is NOT a gradient of any stated objective",
     ),
 }
 
@@ -270,8 +274,10 @@ class Ledger:
         self._write(problem_id, "open", budget=budget, baseline=base, n_codes=int(n_codes))
         return self.ledger(problem_id)
 
-    def record_spend(self, problem_id, units, evals):
-        self._write(problem_id, "spend", units=int(units), evals=int(evals))
+    def record_spend(self, problem_id, units, evals, **report):
+        """`report`: fields the row carries and no rule reads (the admission assertion's draws used,
+        candidates drawn and candidates refused; one-grower-t6-fold-1205.md section 25 point 5)."""
+        self._write(problem_id, "spend", units=int(units), evals=int(evals), **report)
 
     def record_run(self, problem_id):
         self._write(problem_id, "run")
@@ -462,7 +468,7 @@ class Ledger:
 #   growth/growth_stop.py -- read 2026-10-04 (the duplicate guard's hits): a drive-preference softmax, a table
 #   checksum, a metacognitive-signal source and a stop criterion; none trains a candidate unit. The softmax is
 #   REUSED from infra/_mathutils.py, not rewritten.
-def trace_train(w, threshold, window, tau, items, eta, epochs, seed):
+def trace_train(w, threshold, window, tau, items, eta, epochs, seed, *, masked=(), negatives=()):
     """THE TRACE-TRAINED CANDIDATE SOURCE (2.5; moved here from candidate_lifecycle by cp1 #19: it is the
     PROBLEM consumer's source, so it lives with that consumer, and the live lifecycle no longer
     references grown_code): one capacity candidate's input row trained on the multiclass
@@ -475,7 +481,13 @@ def trace_train(w, threshold, window, tau, items, eta, epochs, seed):
     (the window end when it does not spike), and L = sum_c B_c (y_c - p_c) with B drawn once at the candidate's
     birth from `seed`. The update is the pre-registered dW_i = -eta * L * e_i; B is drawn from a symmetric law
     (B and -B equally likely), so the sign convention does not change the rule's distribution. Returns the
-    trained row as a tuple."""
+    trained row as a tuple.
+
+    Off by default, the retention fresh-block plan's two source cells (reviewers A and B, 2026-12-05):
+    `masked` = input lines held at ZERO from the first step, never updated (a fixed input mask on the same
+    rule; cell (a)). `negatives` = rank codes of held TEXTS (never a label): after each epoch, in the given
+    order, on every one the candidate crosses inside its window, dW_i = -eta * e_i at its crossing step,
+    with the rule's own eta (cell (b); a local heuristic, not a gradient of any stated objective)."""
     import math
     import random
 
@@ -484,7 +496,8 @@ def trace_train(w, threshold, window, tau, items, eta, epochs, seed):
     rng = random.Random(seed)
     n_labels = len(items[0][1])
     feedback = [rng.gauss(0.0, 1.0) for _ in range(n_labels)]  # B: fixed at birth, never learned
-    w = list(w)
+    w = [0.0 if i in masked else x for i, x in enumerate(w)]
+    free = [i for i in range(len(w)) if i not in masked]
     for _ in range(int(epochs)):
         for ranks, y, p in items:
             unit = GrownUnit(0, tuple(w), threshold, window, 1, ())
@@ -492,8 +505,14 @@ def trace_train(w, threshold, window, tau, items, eta, epochs, seed):
             t_ref = window if t is None else t
             e = [math.exp(-(t_ref - r) / tau) if t_ref > r else 0.0 for r in ranks]
             L = sum(b * (yc - pc) for b, yc, pc in zip(feedback, y, p))
-            for i in range(len(w)):
+            for i in free:
                 w[i] += -eta * L * e[i]
+        for ranks in negatives:
+            t = latency(GrownUnit(0, tuple(w), threshold, window, 1, ()), ranks, tau)
+            if t is not None:
+                for i in free:
+                    if t > ranks[i]:
+                        w[i] -= eta * math.exp(-(t - ranks[i]) / tau)
     return tuple(w)
 
 
@@ -622,9 +641,12 @@ class GrowthLoop:
         # one-grower T6c: the grower's taught guard 2, called right after the learner's admit with
         # (loop, units, the segment before); None on a bare loop (tests only)
         self.after_admit = after_admit
-        # the grower's binding retention read, called after every attempt's teaching with (loop, epochs)
-        # BEFORE the attempt row is written; None when the caller named no held problem
+        # the grower's commit, called after every attempt's teaching with (loop, epochs, solved) BEFORE
+        # the attempt row is written; False = the trial was discarded. None: no held problem named
         self.after_attempt = after_attempt
+        self.before_attempt = None  # set by the grower beside after_attempt: the trial opens here
+        self.source_dry = False  # the source's report (or True) once it had no batch to give
+        self.stop = False  # set by the grower's commit: end this run paused (amendment (i))
         self._ran = False
 
     def _may_grow(self, rec):
@@ -648,7 +670,8 @@ class GrowthLoop:
         out = self.source(self.batch)
         # a searching source returns (units, evaluations) so the matched-search-budget controls are paid in
         # the same currency (2.6; Codex cp5 #7); a plain list evaluated nothing it can report
-        units, evals = out if isinstance(out, tuple) else (out, 0)
+        # a source that asserts at admission adds a third member, its report for the spend row
+        units, evals, report = (*out, {})[:3] if isinstance(out, tuple) else (out, 0, {})
         try:
             if (
                 units and len(units) != self.batch
@@ -672,13 +695,16 @@ class GrowthLoop:
                 labels = list(labels)
                 self.ledger.record_units(units, labels, self.problem_id, batch_id)  # write-ahead
         except (LedgerError, ValueError):  # UnitLabelRefused is a ValueError
-            self._pay_search(evals)  # a refused batch still paid its search (G7 refutation 1)
+            self._pay_search(
+                evals, report
+            )  # a refused batch still paid its search (G7 refutation 1)
             raise
         if not units:
-            self._pay_search(evals)
+            self._pay_search(evals, report)
+            self.source_dry = report or True  # the grower names the disposition "source exhausted"
             return False
         self._mark_run()
-        self.ledger.record_spend(self.problem_id, len(units), evals=evals)
+        self.ledger.record_spend(self.problem_id, len(units), evals=evals, **report)
         before = tuple(self.learner.segment)
         self.learner.admit(
             units, labels, ticket
@@ -710,16 +736,18 @@ class GrowthLoop:
             self.ledger.record_run(self.problem_id)
             self._ran = True
 
-    def _pay_search(self, evals):
+    def _pay_search(self, evals, report=None):
         if evals:
             self._mark_run()
-            self.ledger.record_spend(self.problem_id, 0, evals=evals)
+            self.ledger.record_spend(self.problem_id, 0, evals=evals, **(report or {}))
 
     def _attempt(self):
         """One attempt; a solve durably saves (P4d) before the optional sink is told."""
+        if self.before_attempt is not None:
+            self.before_attempt(self)
         solved = bool(self.learner.attempt(self.epochs))
-        if self.after_attempt is not None:
-            self.after_attempt(self, self.epochs)
+        if self.after_attempt is not None and not self.after_attempt(self, self.epochs, solved):
+            return False  # the trial was discarded: no attempt row (its trial row holds the epochs)
         self._mark_run()
         self.ledger.record_attempt(self.problem_id, solved, self.epochs)
         if solved:
@@ -754,7 +782,7 @@ class GrowthLoop:
         if self.diagnosis and self.learner.diagnose() == "DATA":
             self.ledger.set_state(self.problem_id, "CONTRADICTORY")
             return self.ledger.ledger(self.problem_id)
-        self._ran = False
+        self._ran, self.source_dry, self.stop = False, False, False
         if (
             rec.runs_this_budget > 0
         ):  # read BEFORE any write of this run: `rec` is the replayed ledger
@@ -787,6 +815,8 @@ class GrowthLoop:
                 idle += 1
             if self._attempt():
                 return self.ledger.ledger(self.problem_id)
+            if self.stop:  # amendment (i): the grower's early stop on refused trials
+                return self._paused()
 
     def _paused(self):
         self.ledger.set_state(self.problem_id, "UNSOLVED")
