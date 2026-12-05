@@ -145,6 +145,9 @@ def _reservoir_binding(pool, seed):
         "params_crc": pool.params_fingerprint(),
         "input_crc": _crc_arrays({"w_in": pool.w_in}),
         "host": [pool.frac_bits, pool.p_parts, pool.threads],
+        # D3 twin (reviewer C): the threshold rule is part of what the pool is; bound only when set,
+        # so every constant-host record is unchanged
+        **({} if pool.thr_ext_c_q is None else {"thr_ext_c_q": pool.thr_ext_c_q}),
     }
 
 
@@ -175,6 +178,8 @@ def restore_reservoir(rec, seed):
 
     pool = make_reservoir(seed)
     binding = _reservoir_binding(pool, seed)
+    if isinstance(rec, dict) and "thr_ext_c_q" in rec:  # this build restores the constant host only
+        raise ValueError(f"REFUSED: reservoir record bound to thr_ext_c_q {rec['thr_ext_c_q']!r}")
     if not (isinstance(rec, dict) and set(rec) == set(binding) | _RESERVOIR_STATE_KEYS):
         raise ValueError("REFUSED: malformed reservoir record")
     foreign = [k for k, v in binding.items() if rec[k] != v]

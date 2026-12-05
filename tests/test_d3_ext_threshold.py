@@ -54,10 +54,30 @@ def test_the_threshold_moves_with_the_drive_scale():
     assert hi._kt.state.arrays["thr"][0] > 5 * lo._kt.state.arrays["thr"][0]
 
 
-def test_a_zero_drive_floors_the_threshold_at_one_quantum():
+def test_a_zero_drive_tick_holds_the_previous_threshold():
+    """Reviewer D: with S = 0 the formula gives one quantum, so every unit with any positive charge
+    would fire at once on a blank percept. A zero-drive tick keeps the threshold as it stands; on a
+    fresh pool that is the host's constant."""
     pool = _pool()
     pool.step(np.zeros(pool.n))
-    assert pool._kt.state.arrays["thr"][0] == np.float32(1 / 2**pool.frac_bits)
+    assert np.all(pool._kt.state.arrays["thr"] == np.float32(rp.LSM_THRESH))
+    for u in _drives(4):
+        pool.step(u)
+    held = pool._kt.state.arrays["thr"].copy()
+    pool.step(np.zeros(pool.n))
+    assert np.array_equal(pool._kt.state.arrays["thr"], held)
+
+
+def test_the_float_twin_holds_on_a_zero_drive_tick_too():
+    base = _pool(thr_ext_c_q=None)
+    twin = rp._ForwardTwin(
+        base.pre, base.w, base.config, "carried", base.w_in, window=0, thr_ext_c_q=C_Q
+    )
+    twin.reset_carriers()
+    twin.step(_drives(1)[0])
+    held = twin._kt.state.arrays["thr"].copy()
+    twin.step(np.zeros(twin.n))
+    assert np.array_equal(twin._kt.state.arrays["thr"], held)
 
 
 def test_a_drive_past_the_float32_exact_bound_is_refused():
@@ -139,17 +159,46 @@ def test_a_pool_refusal_on_the_live_path_is_named_not_only_counted():
     assert "float32 bound" in after["reservoir_last_refusal"], after["reservoir_last_refusal"]
 
 
-def test_the_mean_is_over_live_units_so_a_left_unit_does_not_lower_the_threshold():
-    """Reviewer D: N counts units that left; the divisor is the live count. `_left` is the set
-    PR 31's apply_leave writes (on main no pool has one); set here only to pin the divisor."""
+def test_a_left_units_drive_is_not_in_the_sum():
+    """Reviewer D: a left unit takes no part in the pool, so its encoder drive must not raise the
+    threshold either: the sum and the divisor are both over live units."""
     pool = _pool()
     pool._left = {0, 1, 2, 3}
     u = _drives(1)[0]
     ext_q = pool._quantize_drive(pool.g * np.asarray(u))
-    s = int(np.sum(np.abs(ext_q)))
+    s = int(np.sum(np.abs(ext_q[4:])))
     want = max(1, (s * C_Q) // ((pool.n - 4) << 16))
     pool.step(u)
     assert pool._kt.state.arrays["thr"][0] == np.float32(want / 2**pool.frac_bits)
+
+
+def test_a_copy_is_the_same_twin_and_a_record_of_one_refuses_on_this_build():
+    """Reviewer C: the constant is part of what a pool is. A fork (deepcopy, as the posed fork does)
+    keeps it and fires the same spikes; the reservoir record binds it, and since this build restores
+    the constant host only, a twin's record is refused, never restored as a constant pool."""
+    from snn_data_lake.engine.brain import (
+        make_reservoir,
+        reservoir_carrier,
+        restore_reservoir,
+    )
+
+    base = make_reservoir(5)
+    twin = rp.KernelLsmPool(
+        base.pre, base.w, base.config, "carried", base.w_in, window=0, thr_ext_c_q=C_Q
+    )
+    twin.reset_carriers()
+    rng = np.random.default_rng(2)
+    for x in rng.random((20, rp.N_IN)):
+        twin.percept(x)
+    fork = copy.deepcopy(twin)
+    assert fork.thr_ext_c_q == C_Q
+    for x in rng.random((20, rp.N_IN)):
+        assert np.array_equal(twin.percept(x), fork.percept(x))
+    rec = reservoir_carrier(twin, 5, 40)
+    assert rec["thr_ext_c_q"] == C_Q
+    assert "thr_ext_c_q" not in reservoir_carrier(base, 5, 0)  # constant records unchanged
+    with pytest.raises(ValueError, match="REFUSED: .*thr_ext_c_q"):
+        restore_reservoir(rec, 5)
 
 
 def test_the_plumbing_reproduces_the_arm_the_wake_read_measured():
