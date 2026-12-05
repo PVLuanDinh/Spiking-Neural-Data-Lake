@@ -90,6 +90,61 @@ def _source_receipt():
     return result
 
 
+PROBE_VECTORS = 4  # frozen with carrier item 2; a change is a new carrier schema
+
+
+def _probe_host():
+    import platform
+    import sys
+
+    return [sys.platform, platform.machine(), platform.python_version()]
+
+
+def behaviour_digest(reader):
+    """Carrier binding item 2: what this reader's learner DOES, hashed. Runs on a twin built by
+    the factory and loaded from the learner's snapshot, never on the learner that serves. Fixed
+    seeded vectors (not pool output) are encoded and driven through every label neuron, one teach
+    step is applied in the arm's own form, and the drives and weights after it are read again.
+
+    Necessary, never sufficient. Of the nine receipt files it exercises interaction_learning,
+    plasticity.r_stdp, g5_part_d_cells (the learner factory) and g5_readout_cells (the outcome
+    values; on a producer arm the producer's factor). It does NOT exercise recurrent_pool, replay_gate,
+    grown_code, grown_feed, or this file's own turn loop: a change there with these four
+    unchanged reads "probe equal" (pinned by a test)."""
+    import random
+
+    from snn_data_lake.instruments import g5_part_d_cells as cells
+    from snn_data_lake.instruments.g5_readout_cells import PD_OUTCOME
+
+    twin = cells._learner(reader.labels, cells.PD_H, reader.seed)
+    twin._restore_snapshot(reader.learner._snapshot())
+    producer = copy.deepcopy(reader.producer)
+    rng = random.Random(f"g9.probe.v3.{cells.PD_H}")
+    vectors = [[rng.random() for _ in range(cells.PD_H)] for _ in range(PROBE_VECTORS)]
+    out = []
+
+    def read():
+        for v in vectors:
+            code = twin.encode(v)
+            out.append([float(t) for t in code])
+            out.append([float(twin._drive(n, code)) for n in twin.neurons])
+
+    read()
+    label, answer = reader.labels[0], twin.respond(vectors[0])
+    outcome = PD_OUTCOME[0] if answer == label else PD_OUTCOME[1]
+    feedback = label
+    if producer is not None:
+        feedback = float(producer.factor("g9.probe", outcome))
+    elif reader.arm == "RSTDP_BYPASS":
+        feedback = float(outcome)
+    if reader.arm != "RSTDP_NOTUNE":
+        twin._g9_neuron_mask = [True] * len(twin.neurons)
+        twin.interact(vectors[0], feedback, _record=False)
+    read()
+    out.append([[float(w) for w in n.w] for n in twin.neurons])
+    return hashlib.sha256(json.dumps(out, separators=(",", ":")).encode()).hexdigest()
+
+
 class OwnedPartDReader:
     """An actual Brain-owned Part D label reader; no second neural rule or encoder.
 
@@ -148,12 +203,17 @@ class OwnedPartDReader:
         #: ponytail: nothing clears it yet; the retention read that may is PR 23's, and no
         #: "solved" state exists on a posed actor here for it to gate.
         self.reread_owed = None
+        #: receipt files whose hash differed at the last restore (reported, never a refusal),
+        #: and what the behaviour probe said then: None, "equal" or "host changed"
+        self.code_changed, self.probe = [], None
         self.producer = None
         if arm in ("RSTDP_BRAIN", "RSTDP_BRAIN_SHUF", "RSTDP_BRAIN_PRODNEUTER"):
             self.producer = BrainProducer(seed, neutered=arm == "RSTDP_BRAIN_PRODNEUTER")
 
-    def state_dict(self):
+    def state_dict(self, bind=False):
         """Canonical learner codec + the existing replay gate's kernel carrier.
+
+        `bind=True` (the checkpoint writer only, never per event) stamps the behaviour digest.
 
         Parameters/encoder are fixed factory inputs in THIS slice. Transferred/
         grown pool tables require their own actual transport carrier extension.
@@ -174,8 +234,10 @@ class OwnedPartDReader:
             # v1 is refused, not upcast: a read-only byte scan of the live lake on 2026-12-05
             # (brain_lake.bin, 3456242033 bytes, mtime 2026-10-15, opened "rb" only) found 0
             # carriers at any posed schema; the same scan found the one carrier on a scratch home.
-            "schema": "g9.part_d.owner.v2",
+            # v2 (file-hash equality, no behaviour field) is refused the same way.
+            "schema": "g9.part_d.owner.v3",
             "source_receipt": _source_receipt(),
+            "behaviour": self._bound() if bind else None,
             "problem_id": self.problem_id,
             "labels": list(self.labels),
             "seed": self.seed,
@@ -196,6 +258,22 @@ class OwnedPartDReader:
             "reread_owed": copy.deepcopy(self.reread_owed),
         }
 
+    def _bound(self):
+        """The behaviour binding for a checkpoint. A fault in the probe itself must not stop
+        checkpointing: the carrier is written UNBOUND and said so, and an unbound carrier is
+        refused at restore only if a source file changed."""
+        try:
+            return {"digest": behaviour_digest(self), "host": _probe_host()}
+        except Exception as exc:
+            import sys
+
+            print(
+                f"posed carrier {self.problem_id} saved UNBOUND, behaviour probe raised: "
+                f"{type(exc).__name__}: {exc}",
+                file=sys.stderr,
+            )
+            return None
+
     def load_state_dict(self, saved):
         """Stage whole real instances before installing any of them."""
         from snn_data_lake.readout import taught_problems as tp
@@ -208,6 +286,7 @@ class OwnedPartDReader:
             == {
                 "schema",
                 "source_receipt",
+                "behaviour",
                 "problem_id",
                 "labels",
                 "seed",
@@ -221,17 +300,56 @@ class OwnedPartDReader:
             "malformed posed carrier",
         )
         _need(
-            saved["schema"] == "g9.part_d.owner.v2"
-            and saved["source_receipt"] == _source_receipt()
+            saved["schema"] == "g9.part_d.owner.v3"
             and (saved["problem_id"], saved["labels"], saved["seed"], saved["arm"])
             == (self.problem_id, list(self.labels), self.seed, self.arm),
             "posed factory/label identity changed",
+        )
+        was_files, bound = saved["source_receipt"], saved["behaviour"]
+        _need(
+            type(was_files) is dict
+            and all(type(k) is str and type(v) is str for k, v in was_files.items())
+            and (
+                bound is None
+                or type(bound) is dict
+                and set(bound) == {"digest", "host"}
+                and type(bound["digest"]) is str
+                and type(bound["host"]) is list
+            ),
+            "malformed code binding",
+        )
+        now_files = _source_receipt()
+        changed = sorted(
+            k for k in set(was_files) | set(now_files) if was_files.get(k) != now_files.get(k)
+        )
+        # an in-process rollback carries no digest and can see no code change; a disk checkpoint
+        # always carries one, so stripping it is not a way past a changed file
+        _need(
+            bound is not None or not changed,
+            "G9_CODE_CHANGED_UNBOUND: source files changed and no behaviour digest was saved",
         )
         staged = type(self)(
             tp.PROBLEMS[self.problem_id], self.labels, self.seed, self.arm, self.reservoir_of
         )
         staged.learner._restore_snapshot(saved["learner"])
         _merge_state(staged.producer, saved["producer"])
+        probe = None
+        if bound is not None:
+            try:
+                digest = behaviour_digest(staged)
+            except Exception as exc:  # the probe's own fault is named apart from a real change
+                raise PosedRefused(f"G9_PROBE_RAISED: {type(exc).__name__}: {exc}") from exc
+            if bound["host"] != _probe_host():
+                # a named disposition, not a refusal: floats are bit-stable on ONE host only.
+                # ponytail: counted and printed at boot; a code change can ride in on a host
+                # change unseen, so the campaign driver voids on it (item 4)
+                probe = "host changed"
+            else:
+                _need(
+                    digest == bound["digest"],
+                    "G9_BEHAVIOUR_CHANGED: the saved learner no longer answers the probe as saved",
+                )
+                probe = "equal"
         p = saved["pool"]
         _need(
             type(p) is dict
@@ -268,6 +386,7 @@ class OwnedPartDReader:
         staged.structure_resumes = saved["resumes"] + int(was != now)
         staged.reread_owed = owed
         self.structure_resumes, self.reread_owed = staged.structure_resumes, owed
+        self.code_changed, self.probe = changed, probe
         self.drive, self.learner, self.producer = staged.drive, staged.learner, staged.producer
 
     def snapshot(self):
@@ -791,13 +910,13 @@ class PosedActor:
         self.clock, self.last_event_id = end, event_id
         return answer
 
-    def state_dict(self):
+    def state_dict(self, bind=False):
         return {
             "schema": "g9.posed.actor.v1",
             "factory": copy.deepcopy(self.factory),
             "units": unit_rows(self.units),
             "feed": copy.deepcopy(self.feed),
-            "reader": self.reader.state_dict(),
+            "reader": self.reader.state_dict(bind=bind),
             "port": None if self.port is None else self.port.state_dict(),
             "clock": self.clock,
             "event": self.last_event_id,

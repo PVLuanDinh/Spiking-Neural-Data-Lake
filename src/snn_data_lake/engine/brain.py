@@ -5810,13 +5810,13 @@ class Brain:
     # checkpoint that holds the key.
     _G9_LEDGER = "~refused"
 
-    def _g9_carrier_map(self, actors):
+    def _g9_carrier_map(self, actors, bind=False):
         """Every posed carrier a checkpoint must hold: each live actor's state, each REFUSED
         carrier exactly as it was saved (binding note item 1: a refusal never drops learning),
         and the refusal ledger (reason, skipped events with first and last ids, skipped chat
         syncs, and the chat context set aside for the refused problem)."""
         carriers = {pid: entry["carrier"] for pid, entry in self._g9_refused.items()}
-        carriers.update((pid, actor.state_dict()) for pid, actor in actors.items())
+        carriers.update((pid, actor.state_dict(bind=bind)) for pid, actor in actors.items())
         carriers = dict(sorted(carriers.items()))
         if self._g9_refused:
             carriers[self._G9_LEDGER] = {
@@ -6329,6 +6329,27 @@ class Brain:
                     if actor.factory["population_origin"] == "born"
                 )
                 self._g9_report_refusals(staged)
+                moved = {
+                    pid: actor.reader
+                    for pid, actor in sorted(staged_actors.items())
+                    if actor.reader.code_changed or actor.reader.probe == "host changed"
+                }
+                if moved:
+                    import sys
+
+                    files = sorted({f for r in moved.values() for f in r.code_changed})
+                    print(
+                        f"posed carriers: {len(files)} source file hash mismatch(es) "
+                        f"({', '.join(files) or 'none'}) across {len(moved)} actor(s)",
+                        file=sys.stderr,
+                    )
+                    for pid, r in moved.items():
+                        print(
+                            f"posed actor {pid}: "
+                            + ("code changed, " if r.code_changed else "code unchanged, ")
+                            + f"probe {r.probe}",
+                            file=sys.stderr,
+                        )
                 for pid, actor in sorted(staged_actors.items()):
                     owed = actor.reader.reread_owed
                     if owed is not None:  # the boot names every resumed posed actor
@@ -6868,6 +6889,9 @@ class Brain:
                 )
                 return False
             try:
+                # the ONE disk writer of posed carriers stamps each live actor's behaviour
+                # digest here (binding item 2); per-event carrier maps carry none
+                self.brain._ixn._g9_carriers = self._g9_carrier_map(self._g9_actors, bind=True)
                 requested = {
                     **self.brain._ixn.state_dict(),
                     "rewirer": None if self._rewirer is None else self._rewirer.state_dict(),

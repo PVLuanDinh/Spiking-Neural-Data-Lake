@@ -570,8 +570,8 @@ def test_one_unrestorable_carrier_refuses_only_its_actor():
         _close_for_restart(brain)
         rec = home.load_state("interaction_learner.json")
         carrier = rec["tree"]["attrs"]["_g9_carriers"]["items"]["ii.xor"]
-        receipt = carrier["items"]["reader"]["items"]["source_receipt"]["items"]
-        receipt[sorted(receipt)[0]] = "0" * 64  # as if one bound source file had changed
+        # as if this carrier's learner no longer behaves the way it did when it was saved
+        carrier["items"]["reader"]["items"]["behaviour"]["items"]["digest"] = "0" * 64
         assert home.save_state("interaction_learner.json", rec)
         kept = copy.deepcopy(saved_carriers()["ii.xor"])
         again = make_brain(seed=0, persist=True)
@@ -580,7 +580,7 @@ def test_one_unrestorable_carrier_refuses_only_its_actor():
             assert sorted(again._g9_refused) == ["ii.xor"] and sorted(again._g9_actors) == [
                 "ii.twin"
             ]
-            assert "identity changed" in again._g9_refused["ii.xor"]["reason"]
+            assert "G9_BEHAVIOUR_CHANGED" in again._g9_refused["ii.xor"]["reason"]
             assert again._g9_refused_unit_ids() == {0, 1}  # an admission may not reuse them
             before = _semantic(again)
             twin = again._g9_actors["ii.twin"]
@@ -605,14 +605,13 @@ def test_one_unrestorable_carrier_refuses_only_its_actor():
             again.close()
 
 
-def _tamper_receipt(pid):
-    """As if one bound source file had changed for this one saved carrier."""
+def _tamper_behaviour(pid):
+    """As if this one saved carrier's learner no longer behaved as it did when it was saved."""
     from snn_data_lake.substrate import home
 
     rec = home.load_state("interaction_learner.json")
     carrier = rec["tree"]["attrs"]["_g9_carriers"]["items"][pid]
-    receipt = carrier["items"]["reader"]["items"]["source_receipt"]["items"]
-    receipt[sorted(receipt)[0]] = "0" * 64
+    carrier["items"]["reader"]["items"]["behaviour"]["items"]["digest"] = "0" * 64
     assert home.save_state("interaction_learner.json", rec)
 
 
@@ -731,7 +730,7 @@ def test_an_admission_the_refused_actor_missed_withdraws_its_chat_context():
         _admit(brain, ledger, bad)
         brain._r2_close("constructed_crash", RuntimeError("after admitted birth"))
         _close_for_restart(brain)
-        _tamper_receipt("ii.xor")
+        _tamper_behaviour("ii.xor")
         again = make_brain(seed=0, persist=True)
         try:
             entry = again._g9_refused["ii.xor"]
@@ -754,9 +753,8 @@ def test_a_refused_actor_with_nothing_held_back_returns_by_name(capsys):
         assert brain._flush_interaction_learner()
         _close_for_restart(brain)
         rec, carrier = _saved("ii.xor")
-        receipt = carrier["reader"]["items"]["source_receipt"]["items"]
-        name = sorted(receipt)[0]
-        real, receipt[name] = receipt[name], "0" * 64
+        bound = carrier["reader"]["items"]["behaviour"]["items"]
+        real, bound["digest"] = bound["digest"], "0" * 64
         assert home.save_state("interaction_learner.json", rec)
         again = make_brain(seed=0, persist=True)
         try:
@@ -765,7 +763,7 @@ def test_a_refused_actor_with_nothing_held_back_returns_by_name(capsys):
         finally:
             again.close()
         rec, carrier = _saved("ii.xor")
-        carrier["reader"]["items"]["source_receipt"]["items"][name] = real
+        carrier["reader"]["items"]["behaviour"]["items"]["digest"] = real
         assert home.save_state("interaction_learner.json", rec)
         capsys.readouterr()
         third = make_brain(seed=0, persist=True)
@@ -810,7 +808,7 @@ def test_a_refused_actors_chat_context_is_kept_then_saved_when_displaced():
         assert brain.brain._ixn._g9_context["problem_id"] == "ii.xor"
         brain._r2_close("constructed_crash", RuntimeError("before checkpoint"))
         _close_for_restart(brain)
-        _tamper_receipt("ii.xor")
+        _tamper_behaviour("ii.xor")
         kept = copy.deepcopy(saved_carriers()["ii.xor"])
         again = make_brain(seed=0, persist=True)
         try:
@@ -862,7 +860,7 @@ def test_a_refused_context_that_cannot_validate_is_withdrawn_and_named(capsys):
         owned = copy.deepcopy(brain.brain._ixn._g9_context)
         assert owned["problem_id"] == "ii.twin" and brain._flush_interaction_learner()
         _close_for_restart(brain)
-        _tamper_receipt("ii.twin")
+        _tamper_behaviour("ii.twin")
         capsys.readouterr()
         again = make_brain(seed=0, persist=True)
         try:
@@ -1102,3 +1100,147 @@ def test_a_posed_episode_reads_a_fork_and_leaves_the_live_reservoir_untouched():
         before = brain.reservoir.fingerprint()
         _teach(brain, actor)
         assert brain.reservoir.fingerprint() == before
+
+
+def _saved_one_actor(brain):
+    """One taught, checkpointed actor, closed as a restart would find it."""
+    _, _, actor = _bind(brain)
+    _teach(brain, actor)
+    assert brain._flush_interaction_learner()
+    _close_for_restart(brain)
+
+
+def _change_one_file_hash():
+    from snn_data_lake.substrate import home
+
+    rec, carrier = _saved("ii.xor")
+    receipt = carrier["reader"]["items"]["source_receipt"]["items"]
+    name = sorted(receipt)[0]
+    receipt[name] = "0" * 64
+    assert home.save_state("interaction_learner.json", rec)
+    return name
+
+
+def test_a_changed_source_file_with_an_equal_probe_keeps_the_actor_and_is_counted(capsys):
+    """Carrier binding item 2. A source file hash that differs no longer refuses: the saved
+    learner still answers the probe as saved, so the actor is kept and learns, and the boot
+    line counts the mismatch and names the actor. On the commit before this one it is refused."""
+    from snn_data_lake.engine.brain import make_brain
+
+    with _private_brain() as (brain, _):
+        _saved_one_actor(brain)
+        name = _change_one_file_hash()
+        capsys.readouterr()
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert again._r2_fault is None and not again._g9_refused
+            reader = again._g9_actors["ii.xor"].reader
+            assert reader.code_changed == [name] and reader.probe == "equal"
+            err = capsys.readouterr().err
+            assert (
+                f"posed carriers: 1 source file hash mismatch(es) ({name}) across 1 actor(s)" in err
+            )
+            assert "posed actor ii.xor: code changed, probe equal" in err
+            _teach(again, again._g9_actors["ii.xor"])
+            assert again._r2_fault is None and again._flush_interaction_learner()
+        finally:
+            again.close()
+
+
+def test_a_learner_that_no_longer_behaves_as_saved_is_refused_with_its_files_unchanged(
+    monkeypatch,
+):
+    """The probe's reachable red: every file hash is as saved, the drive rule is not."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+    with _private_brain() as (brain, _):
+        _saved_one_actor(brain)
+        drive = SpikingInteractionLearner._drive
+        monkeypatch.setattr(
+            SpikingInteractionLearner, "_drive", lambda self, *a, **k: 2.0 * drive(self, *a, **k)
+        )
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert again._r2_fault is None and sorted(again._g9_refused) == ["ii.xor"]
+            assert "G9_BEHAVIOUR_CHANGED" in again._g9_refused["ii.xor"]["reason"]
+        finally:
+            again.close()
+
+
+def test_the_probe_does_not_see_the_pool_and_says_so(monkeypatch):
+    """Stated limit, pinned: with every pool method broken the probe still returns the same
+    digest, so a pool change with the learner files unchanged reads 'probe equal'."""
+    from snn_data_lake.readout.posed_problem import behaviour_digest
+    from snn_data_lake.reservoir import recurrent_pool
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        before = behaviour_digest(actor.reader)
+
+        def broken(*args, **kwargs):
+            raise AssertionError("the probe reached the pool")
+
+        for name, value in vars(recurrent_pool._Pool).items():
+            if callable(value) and not name.startswith("__"):
+                monkeypatch.setattr(recurrent_pool._Pool, name, broken)
+        assert behaviour_digest(actor.reader) == before
+
+
+def test_the_probe_runs_at_checkpoint_write_and_never_per_event(monkeypatch):
+    from snn_data_lake.readout import posed_problem
+
+    calls, real = [], posed_problem.behaviour_digest
+
+    def counted(reader):
+        calls.append(reader.problem_id)
+        return real(reader)
+
+    monkeypatch.setattr(posed_problem, "behaviour_digest", counted)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _bind(brain, origin="constructed", problem_id="ii.twin", first=10)
+        for _ in range(3):
+            _teach(brain, actor)
+        assert calls == []
+        assert brain._flush_interaction_learner()
+        assert sorted(calls) == ["ii.twin", "ii.xor"]
+
+
+def test_a_probe_fault_at_save_writes_the_carrier_unbound_and_checkpointing_goes_on(
+    monkeypatch, capsys
+):
+    """An unbound carrier restores while its files are as saved and is refused, alone and by
+    name, once one of them differs: nothing then says the learner still behaves as saved."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout import posed_problem
+    from snn_data_lake.substrate import home
+
+    def raising(reader):
+        raise ZeroDivisionError("planted")
+
+    with _private_brain() as (brain, _):
+        with monkeypatch.context() as m:
+            m.setattr(posed_problem, "behaviour_digest", raising)
+            _saved_one_actor(brain)
+        assert brain._r2_fault is None
+        assert "posed carrier ii.xor saved UNBOUND" in capsys.readouterr().err
+        assert _saved("ii.xor")[1]["reader"]["items"]["behaviour"] is None
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert not again._g9_refused and again._g9_actors["ii.xor"].reader.probe is None
+        finally:
+            again.close()
+        # a healthy probe binds it again at the next checkpoint (the close above wrote one)
+        rec, carrier = _saved("ii.xor")
+        assert carrier["reader"]["items"]["behaviour"] is not None
+        carrier["reader"]["items"]["behaviour"] = None
+        assert home.save_state("interaction_learner.json", rec)
+        _change_one_file_hash()
+        third = make_brain(seed=0, persist=True)
+        try:
+            assert third._r2_fault is None
+            assert "G9_CODE_CHANGED_UNBOUND" in third._g9_refused["ii.xor"]["reason"]
+        finally:
+            third.close()
