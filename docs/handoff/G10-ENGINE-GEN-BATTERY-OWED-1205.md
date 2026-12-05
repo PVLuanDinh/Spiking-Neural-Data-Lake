@@ -32,3 +32,15 @@ Luan (Dec 5): no batteries until a final full battery. Each part below is logged
 - Swap the fixture binder for the T6 binding; delete the posed-door smoke at T6.
 - Move-gate pin 346 collides with PR 25 (+1) and PR 27 (+1): each later landing re-pins.
 - unit_key follows R-KEY-UNIQUE once PR 18's ids land on this stack.
+
+## Engine binder (branch claude/g10-engine-binder-1205, stacked on PR 40 at 19f2c196 + PR 28 at dbdb8f5)
+
+No battery was run. Owed to the final battery:
+- `tests/test_g10_engine_binder.py` (3 tests, about 55 s: real three-process sittings on a throwaway brain) and
+  the self-check `python -m snn_data_lake.instruments.g10_engine_binder`.
+- The merge of PR 28 into this stack: `sealed_exam.py` and its test import `readout.taught_problems` here
+  (`instruments.taught_problems` on main); re-run `tests/test_sealed_exam.py`, `tests/test_g10_arms.py`,
+  `tests/test_selfbuild_setting_kind.py`, `tests/test_p4b_sidecar_migration.py`, `tests/test_engine_generation.py`.
+- EXPECTED RED carried from PR 28: `native_ratchet` numpy 88 > 87 (`g10_design.py`), until e16e6fbe is composed.
+- NOT built, so not tested: the forked mini-generation before KEEP sittings (engine driver), the sites where
+  the brain reads each setting (the fixture hook applies nothing), the settings fold cache.
