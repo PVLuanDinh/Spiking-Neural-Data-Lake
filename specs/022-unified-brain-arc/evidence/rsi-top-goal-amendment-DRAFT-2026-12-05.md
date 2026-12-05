@@ -1,4 +1,4 @@
-# G10 -- compounding, self-improving, recursive; and self-directed multi-step problem solving: top-goal amendment (DRAFT r4)
+# G10 -- compounding, self-improving, recursive; and self-directed multi-step problem solving: top-goal amendment (DRAFT r4.1)
 
 > **Status: DRAFT r3 amendment. UNCERTIFIED. NOT TO MERGE. No pre-registration is frozen and no brain has been run.**
 > - r0 = commit `688ba2cb`, written 2026-12-05 statically against `origin/main` `f37dd1bf`.
@@ -10,7 +10,7 @@
 >   F1-F4, relayed by the coordinator at 08:54Z: three text fixes (D4, D6, section 10) and section 6 rewritten from
 >   "not decided" to the ruling with its conditions.
 > - **r3.3 (2026-12-05)** folds both reviewers' read of r3.1 at `d8277630` (relayed 09:02Z and 09:03Z): SHAM-SELECT
->   as one arm, the real selector with learning off and sizes yoked. A later relay (09:06Z, round 1 on r3.2) says
+>   as one arm (superseded: section 2a makes it uniform random). A later relay (09:06Z, round 1 on r3.2) says
 >   both reviewers now lean back to two arms, so the ARM SET IS OPEN in their round 2 (section 6, F1); ranges for
 >   the chooser's values exclude zero; D6's superseded sentence is cut. Design rule 1's cost unit has an open
 >   proposal (section 2, rule 1 note).
@@ -132,7 +132,9 @@ be a new mechanism (reviewer A, from the code). Step size: lower bound above zer
 range, changes by a fixed factor, all pinned before data. *Losing: `_W0` stays, with a re-base rule (reviewer B).*
 
 **Cost.** Primary cost = presentations until solved, counted by the scorer. The budget B stays in TICKS, fixed and
-external, counted by the driver outside the brain, sleep replay steps included; not solved inside B = unsolved.
+external, sleep replay steps included; not solved inside B = unsolved. WHERE the count lives is not settled
+(r4.1): reviewer B corrected that a driver cannot see ticks across the three-process layout; the compute limit is
+with both reviewers and is not folded here.
 Solved rate stays co-primary. Ticks and units admitted are reported beside the cost. The licensed sentence says
 "from fewer presentations within the same compute budget", never "at lower cost". *Losing: ticks as the primary
 cost.* Built toward this: `instruments/sealed_exam.py` serves a teach epoch and a fresh read after each one and
@@ -260,7 +262,7 @@ menu holds zero candidates on main. G10 uses this selector and builds no second 
    is not.** `propose` is a pure function of the selector's seed and the menu: with equal weights the order is the
    blast radius, then a hash of (seed, id), so it returns the SAME candidate on every call until an outcome moves a
    weight (`tests/test_selfbuild_selector_untrained.py`, run in the cloud environment). r3.2 split the arms in
-   two on that finding. **RULED by both reviewers (r3.3): one arm.** SHAM-SELECT is the real selector with
+   two on that finding. **Ruled one arm on r3.1, then SUPERSEDED by round 2 (section 2a): SHAM-SELECT is uniform random and the fixed-pick arm is dropped.** The r3.1 text follows for the record: SHAM-SELECT is the real selector with
    learning off, sizes yoked; "random proposals" is dropped from its row; the check is "learning off moves no
    weight" (a fourth test in that file). Conditions on the chooser's values (both reviewers): the registered ranges
    for the step size and `_SELECT_LR` exclude zero (a zero step lets the loop switch itself off); registered ranges

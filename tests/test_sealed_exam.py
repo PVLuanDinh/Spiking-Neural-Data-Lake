@@ -11,7 +11,10 @@ PID, SEED, SPLIT = "i.S0C1", 9900, "validation"
 EPOCH = len(tp.PROBLEMS[PID].items(SEED, "teach"))
 
 
-def _job(tag, cap=3 * EPOCH):
+CAP = 12 * EPOCH
+
+
+def _job(tag, cap=CAP):
     return {"tag": tag, "problem": PID, "seed": SEED, "split": SPLIT, "cap": cap}
 
 
@@ -24,9 +27,11 @@ def test_rote_solved_const_censored_cost_counted_by_the_scorer(tmp_path):
     n, _ = se.administer(store, home, _job("rote"), se._fixture("rote"), wire=wire)
     se.administer(store, home, _job("const"), se._fixture("const"))
     rote, const = _closed(store)
-    assert (rote["solved"], rote["taught"], rote["censored"]) == (True, EPOCH, False)
-    assert (const["solved"], const["taught"], const["censored"]) == (False, 3 * EPOCH, True)
-    assert n == EPOCH
+    # solved = a STABLE run of solved reads plus a confirming read; the cost is where that run began
+    assert (rote["solved"], rote["presentations"], rote["confirmed"]) == (True, EPOCH, True)
+    assert rote["taught"] == n == tp.STABLE * EPOCH
+    assert (const["solved"], const["presentations"], const["taught"]) == (False, None, CAP)
+    assert const["censored"]
     # the examinee's wire: labels on teach turns only; no seed, no score, no path
     sent = [json.loads(line) for line in wire]
     assert not any("label" in m for m in sent if m.get("phase") == "read")
@@ -41,8 +46,11 @@ def test_rote_solved_const_censored_cost_counted_by_the_scorer(tmp_path):
 def test_presentation_cap_is_enforced_by_the_scorer(tmp_path):
     store, home = tmp_path / "exam", tmp_path / "home"
     se.administer(store, home, _job("rote", cap=EPOCH - 1), se._fixture("rote"))
-    (row,) = _closed(store)
-    assert (row["solved"], row["taught"], row["censored"]) == (False, 0, True)
+    se.administer(store, home, _job("short", cap=(tp.STABLE - 1) * EPOCH), se._fixture("rote"))
+    none, short = _closed(store)
+    assert (none["solved"], none["taught"], none["censored"]) == (False, 0, True)
+    # red: nine solved reads are a first passage, not "solves"
+    assert (short["solved"], short["taught"]) == (False, (tp.STABLE - 1) * EPOCH)
 
 
 def test_store_and_home_must_be_disjoint_and_home_given(tmp_path):
@@ -53,6 +61,9 @@ def test_store_and_home_must_be_disjoint_and_home_given(tmp_path):
     with pytest.raises(se.Unsealed):
         se.check_sealed(tmp_path / "exam", None)
     assert se.check_sealed(tmp_path / "exam", tmp_path / "home")
+    with pytest.raises(se.Unsealed):  # the discarded copy the sitting runs on counts too
+        se.check_sealed(tmp_path / "copy" / "exam", [tmp_path / "home", tmp_path / "copy"])
+    assert se.check_sealed(tmp_path / "exam", [tmp_path / "home", tmp_path / "copy"])
 
 
 def test_tampered_row_refused(tmp_path):
@@ -96,3 +107,21 @@ def test_abandoned_sitting_is_opened_then_recorded_not_solved(tmp_path):
     assert opened["kind"] == "opened" and closed["solved"] is False and closed["abandoned"]
     with pytest.raises(se.Unsealed):  # an abandoned sitting cannot be retaken
         se.administer(store, home, _job("quit"), se._fixture("rote"))
+
+
+def test_a_killed_sitting_is_void_and_cannot_be_retaken(tmp_path):
+    store, home = tmp_path / "exam", tmp_path / "home"
+    store.mkdir()
+    se._append(store, dict(_job("killed"), kind="opened"))  # the scorer died after opening
+    (void,) = se.void_sittings(se.read_scores(store))
+    assert void["tag"] == "killed"
+    with pytest.raises(se.Unsealed):
+        se.administer(store, home, _job("killed"), se._fixture("rote"))
+
+
+def test_two_homes_reach_the_scorer(tmp_path):
+    store, homes = tmp_path / "exam", [tmp_path / "home", tmp_path / "copy"]
+    se.administer(store, homes, _job("rote"), se._fixture("rote"))
+    assert _closed(store)[0]["solved"]
+    with pytest.raises(se.Unsealed):
+        se.administer(tmp_path / "copy" / "exam", homes, _job("x"), se._fixture("rote"))

@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r3)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r4)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -11,6 +11,9 @@
 >   reviewers' round 2), the claim stream (section 5), the rule for B (section 2).
 > - **r3 (2026-12-05)** folds the reviewers' round 2 (amendment r4, section 2a): arm set, two chooser values, cost
 >   in presentations with B in ticks, sentences reworded. Still PROPOSED: the rule for B (section 2).
+> - **r4 (2026-12-05)** folds what both reviewers AGREED on r2 (relayed 09:13Z): claim stream, rule for B, the
+>   scorer's stable-solve rule, killed sittings, stale text. NOT folded, pending their sign: where the compute
+>   limit is counted (section 2, Budget).
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -54,13 +57,25 @@ Nothing here licenses "general intelligence", a claim on the live brain, or a cl
   across arms; nothing the brain learns or infers from the exam (including the stop that reveals it was solved)
   reaches the arm's lake, its chooser or the next generation. Price: one home copy per sitting, which grows with
   the lake; the pilot prices it.
-- **Budget (round 2).** B is in TICKS, fixed and external, one value for all arms and generations, counted by the
-  driver outside the brain, sleep replay steps included; not solved inside B = unsolved. No writable value can
-  change B. OWED: the outside tick counter (no engine door offers one today; it belongs to the driver that owns the
-  brain's stepping in the generation harness). The scorer's own presentation cap is a backstop only. **Rule for B
-  (PROPOSED), written before the pilot:** the pilot runs with a loose budget (10 times the tick count G2's budget
-  rule gives for the pilot family); B = the 0.90 quantile of ticks to the first solved read, pooled over both
-  pilot arms and all pilot generations, solved sittings only. The 0.90 is authored and pinned here.
+- **Budget (round 2).** B is a compute limit in TICKS, fixed, one value for all arms and generations, sleep replay
+  steps included; not solved inside B = unsolved. No writable value can change B. **NOT SETTLED (pending both
+  reviewers' sign): where the ticks are counted.** A driver outside the brain cannot see them across the three
+  processes (reviewer B), so the proposal on the table is harness code inside the brain's process, outside the
+  writable set, with guards; this file folds it only when signed. The scorer's presentation cap is a backstop.
+- **Rule for B (AGREED by both reviewers).** The pilot runs with a loose cap. B = the 0.90 quantile over ALL pilot
+  sittings, pooled over both arms and all generations, an unsolved sitting counted at the loose cap. If the
+  quantile sits at the cap, the family is too hard and is CHANGED before freeze; B is never stretched. Problem
+  families are matched in difficulty by the generator's settings, which are pinned with the family. The 0.90 is
+  authored and pinned here.
+- **What "solved" means in a sitting (reviewer A).** Not the first solved read (a first-passage test favours
+  noisy settings, so a higher readout learning rate could score as improvement). Solved = the problem contract's
+  `solves_stably` (solved at each of the last 10 epoch-end reads, a fresh read index per epoch) plus one
+  confirming read of the `future` split. Presentations are counted to where the stable run began. Built.
+- **A killed sitting** (an "opened" row with no "closed" row) makes that seed VOID for every arm; it is counted
+  and never retaken. One exam store per run, one scorer at a time. The store is disjoint from the arm's home AND
+  from the copied home. Limit stated: the seal is that the brain is never told the path or the seed.
+- **What the exam measures.** Its positive control is a rote memoriser, so it measures how fast a problem is
+  LEARNED. No licensed sentence speaks of generalisation.
 - **Generations.** G is set by the pilot from the chooser-exercised precondition (section 5): the smallest G at
   which the median pilot seed shows the pinned number of kept changes to a chooser value. No floor is asserted
   here; three generations is too few at a selector learning rate of 0.02 (reviewer A).
@@ -112,11 +127,17 @@ composed head before freeze (`rsi-policy-constants-census-2026-12-05.md`, sectio
 
 ## 5. Pinned contrasts (fixed here before data; one-sided, RSI better)
 
-**The claim stream (round 2: TUNED-FIXED is a fair required contrast only on a stream that carries the shift).** One stream: the PLANTED-SHIFT stream, on which the best values of the writable
-settings move at a pinned generation. Reason: on a stationary stream one tuned fixed value wins by construction
-(the project's L8 record), so a claim there cannot be met honestly. The stationary stream is red 3 (the planted
-null) only; it carries no claim and so needs no "not worse" margin. The licensed sentence for rung 2 therefore
-ends "... when the best settings were made to change mid-stream".
+**The claim stream (AGREED by both reviewers).** One stream: the PLANTED-SHIFT stream, on which the best values of
+the writable settings move at a pinned generation. On a stationary stream one tuned fixed value wins by construction
+(the project's L8 record), so the stationary stream is red 3 only and carries no claim; RSI vs TUNED-FIXED on it is
+reported beside red 3, untested. The rung 2 sentence ends "... when the best settings were made to change
+mid-stream".
+- TUNED-FIXED is the strongest SINGLE setting: tuned over the whole stream, the generations after the shift
+  included.
+- Generator check before data: the best fixed value before the shift and after it differ by at least a pinned
+  amount (OWED), or the stream carries no shift worth the name and is rebuilt.
+- The shift generation is pinned relative to the summary window (the later generations), with a stated number of
+  generations to adapt (OWED) between the shift and the window's start.
 
 | rung | contrasts: ALL must be better on presentations AND no worse on solved rate by d |
 |---|---|
@@ -142,7 +163,7 @@ null. The pilot measures both without reading a contrast.
   SD is reported, and a contrast whose SD exceeds the borrowed bound makes its rung INCONCLUSIVE at that cap
   rather than re-sized after data.
 - **Effect** the claim needs: OWED, set before the pilot's contrast values are read, as the smallest difference in
-  solved rate and in ticks worth claiming; the pilot supplies only SDs and prices.
+  solved rate and in presentations worth claiming; the pilot supplies only SDs and prices.
 - **Target:** the fixed-sample seed count at power .8 for the JOINT requirement of the rung (all its contrasts on
   both co-primaries), one-sided alpha .05, computed by simulation with the pilot's SDs and correlations.
 - **Looks:** three, at one third, two thirds and all of the cap.
@@ -207,7 +228,7 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 
 | item | from |
 |---|---|
-| DONE 2026-12-05: the untrained selector is NOT uniform (a fixed pick per seed); ruled one arm, SHAM-SELECT = the real selector with learning off | both reviewers |
+| DONE 2026-12-05: the untrained selector is NOT uniform (a fixed pick per seed); round 2: SHAM-SELECT = uniform random, the fixed-pick arm dropped | both reviewers |
 | RULE on what is still PROPOSED: rule for B; the "no worse by d" reading of the co-primary; SHAM-RANDOM report-only | both reviewers |
 | the driver that copies an arm's home for a sitting and discards it, with red 13 | this thread, on the generation harness (`engine_generation.py`, the G5 thread) |
 | DONE 2026-12-05: candidate kind "setting" with its reds (ranges still unpinned, so none is legal) | this thread |
@@ -217,6 +238,7 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 | the many-problem generator with TRAIN / KEEP / EXAM and disjoint families; the multi-pass family proven on the generator | with G2 (PR 19) |
 | the amnesic-twin and yoked-sham runners (the sealed scorer is built) | this thread, on the engine landing stack (PRs 18, 23); they also need the per-generation harness below |
 | a per-generation harness on a carried lake | G9 re-cut |
+| the shift: its generation, the adapt gap, the pinned before/after difference of the best fixed value | pilot and reviewers |
 | ranges for the four kinds of writable value; margins m, d; spread w and count k; the claimed effect; B, G, seeds, cap, looks | pilot and reviewers |
 | the committed design instrument with its red | this thread |
 | seed block claim on the board | at freeze |
