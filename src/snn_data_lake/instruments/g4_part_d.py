@@ -349,6 +349,15 @@ def pc_r_verdict(rows):
     return "PASS" if ok else "FAIL"
 
 
+def check_ii(rows):
+    """Pre-check (ii), r8: decoys-only (MASKED+D) must solve on 0 of the 8 dev seeds; any solve -> the design
+    switches to certified-incapable filler before PC-R. Returns "CLEAR", "SWITCH" or "INCOMPLETE"."""
+    got = {r["seed"]: r for r in rows if r["cell"] == "MASKED+D"}
+    if set(got) != set(CHECK_II_SEEDS) or any(r["state"] == "REFUSED" for r in got.values()):
+        return "INCOMPLETE"
+    return "SWITCH" if any(r["state"] == "SOLVED" for r in got.values()) else "CLEAR"
+
+
 def main():
     """Self-check on a synthetic Part B-shaped record and dev seeds: a narrow kernel separates, a flat one
     reads REFUSED, a registered seed is refused."""

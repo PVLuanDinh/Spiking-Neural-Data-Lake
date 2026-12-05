@@ -236,3 +236,12 @@ def test_pc_r_verdict_rules():
 def test_pc_r_refuses_seeds_outside_g3s_fixture_block():
     with pytest.raises(d.SeedRefused):
         d.pc_r_cell(DEV[0], "WITNESS+D")
+
+
+def test_check_ii_reads_any_decoys_only_solve_as_a_switch():
+    clear = [_row(s, "MASKED+D", "UNSOLVED") for s in d.CHECK_II_SEEDS]
+    assert d.check_ii(clear) == "CLEAR"
+    assert d.check_ii(clear[1:] + [_row(d.CHECK_II_SEEDS[0], "MASKED+D", "SOLVED")]) == "SWITCH"
+    assert d.check_ii(clear[1:]) == "INCOMPLETE"
+    with pytest.raises(d.SeedRefused):
+        d.pc_r_cell(d.CHECK_II_SEEDS[0], "WITNESS+D")

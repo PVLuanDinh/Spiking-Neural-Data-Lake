@@ -314,3 +314,8 @@ the Part D readings amendment, whichever is first.**
   threshold (units only, no learner, no fresh seeds asked for).
 - **Selection disclosed** (B): skipping inexpressible decoys makes the decoy set a selected subset of G2's random draw;
   the same subset, by the same rule, fills every cell and both arms.
+
+**Carried from G3 (PR 23 ef7c6dce), 2026-12-05:** the C16 verdict PC-R leans on is bound to the canonical incumbent with
+its plasticity stack OFF, and `c16_embed` sets thresholds from taught texts only; PC-R and pre-check (ii) run under
+exactly that condition. G3's `ArmLearner(..., allowed_block=(10400, 10600))` admits G4's claimed block; pre-check (ii)
+runs MASKED+D on 10516-10523 (exposed dev, board-claimed) and nothing else on those seeds.
