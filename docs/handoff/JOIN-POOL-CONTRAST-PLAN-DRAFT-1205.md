@@ -429,3 +429,17 @@ gain=)`, per-gain plant (i) values (`permute_mc_born_by_gain`), `pool_seed_cells
 red (one-gain read, m filter, binding per-gain guard). The driver and frozen reader
 (docs/handoff/join-pool-m320/) are written after the claim names the block; nothing runs before
 C+D confirm this line and the claim lands.
+
+### Cap escalation for the m = 320 read (2026-12-05 18:00Z, written before the block is claimed; C+D confirmed r2 and said lift, 17:59Z)
+
+- The cap of 106 was a cost bound carried over from D3's campaign. Here the cost is minutes
+  (about 65 s per seed).
+- It was lifted **after** the sizing showed which read fell outside it: rank1 gain 1.0, which
+  needs 165.
+- **165 is the cap for this read only.** With S = 4, all four co-primary reads are sized at joint
+  power 0.8, so **n = 165**.
+- **No further raise** once any seed of the block has run. A stream that still falls short reads
+  NOT SHOWN.
+- The driver refuses any seed outside the claimed block, and the reader's sha is frozen before the
+  run.
+- D accepts the margins frozen from the 43-seed BASE arm (no JOIN data used).
