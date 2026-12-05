@@ -1024,7 +1024,11 @@ def _pairs(cells, stream, arm, plant):
             continue
         if c["arm"] == "BASE" and not c.get("plant"):
             by.setdefault(c["seed"], {})["BASE"] = c
-        elif c["arm"] == arm and (c.get("plant") or None) == (list(plant) if plant else None):
+        elif (
+            c["arm"] == arm
+            and (c.get("plant") or None) == (list(plant) if plant else None)
+            and c.get("m", POOL_M) in (0, POOL_M)  # m = 320 report cells never enter a paired read
+        ):
             by.setdefault(c["seed"], {})["T"] = c
     return [v for _, v in sorted(by.items()) if set(v) == {"BASE", "T"}]
 
@@ -1082,6 +1086,17 @@ def pool_h_reading(cells, stream, margin, *, arm="JOIN", plant=None, measure="mc
         "guard_by_gain": by_gain,
         **_bounds(d),
     }
+
+
+def pool_h_by_gain(cells, stream, margin):
+    """Confirmatory pre-data item 7 (report-only): H's d = JOIN mc_born - BASE mc at each gain
+    separately, with its bounds and capacity label against the same margin."""
+    pairs = _pairs(cells, stream, "JOIN", None)
+    out = {}
+    for i, g in enumerate(POOL_GAINS):
+        d = [v["T"]["mc_born_by_gain"][i] - v["BASE"]["mc_by_gain"][i] for v in pairs]
+        out[str(g)] = {"label": harm_label(d, margin), **_bounds(d)}
+    return out
 
 
 def _bounds(d, alpha=POOL_ALPHA):
@@ -1206,10 +1221,14 @@ def pool_host():
     }
 
 
-def pool_seed_cells(seed, *, m=POOL_M, streams=("rank1", "multi", "wake")):
+POOL_REPORT_M = 320  # confirmatory item 6: JOIN and ISOLATED at m = 320, report-only spread
+
+
+def pool_seed_cells(seed, *, m=POOL_M, streams=("rank1", "multi", "wake"), report_m=()):
     """Every rung 5a cell of one seed (amendment A1): per stream BASE, JOIN (with plant (i) doses),
     ISOLATED, BORN_LARGE, ZERO_REC, the raw-input readout, plant (ii) at each dose and plant (iii)
-    at each scale, all at the five gains. Wake is recorded once (4,800 percepts) and shared by every
+    at each scale, all at the five gains; `report_m` adds JOIN and ISOLATED at those m
+    (report-only; paired reads skip them). Wake is recorded once (4,800 percepts) and shared by every
     arm; a WAKE_SHORT seed returns its note in place of the wake cells. Runs only on seeds the
     caller took from the board."""
     cells = []
@@ -1226,6 +1245,9 @@ def pool_seed_cells(seed, *, m=POOL_M, streams=("rank1", "multi", "wake")):
         cells.append(raw_input_cell(seed, name, xs, ys))
         for plant in [("mech", f) for f in PLANT_MECH] + [("scale", x) for x in PLANT_SCALE]:
             cells.append(pool_cell(seed, "JOIN", name, xs, ys, m=m, plant=plant))
+        for big in report_m:
+            for arm in ("JOIN", "ISOLATED"):
+                cells.append(pool_cell(seed, arm, name, xs, ys, m=big))
     return cells
 
 

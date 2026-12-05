@@ -275,3 +275,46 @@ precondition and plant reds are judged on the capacity label, `harm_from` says M
 rate/silent per seed and gain are printed beside the guard, with per-gain breaches marked
 (report-only). C's note: rank1's margin may come out near 0.03 and go report-only under the cap;
 that is allowed and prompts no margin change after the re-run.
+
+## Confirmatory pre-data line (2026-12-05 17:35Z; C+D confirmed the re-run e89a0731 at 17:31Z)
+
+1. **Sizing as numbers.**
+   - n = 43, seeds **48400-48442** (SEEDS.md line 78, claimed 17:32Z; board 78 lines, sha256
+     2538162542840ea105ca8c81d0e2ef466c02ba29b6124638b9c86b97cc9e51d0). Pilot seeds 48310-48317
+     are excluded.
+   - Margins frozen from the re-run pilot's BASE arm: rank1 **0.0224** (0.022427042924816665),
+     multi **0.0348** (0.03481107064181281). Both are 10% of BASE's five-gain MC.
+2. **Wake is not part of H.** Zeroing recurrence raises wake MC by 0.57, and the raw input (15.8)
+   beats the pool (13.97), so the measure reads input passing through, not wiring. Wake is
+   **dropped from this run** (not recorded); the re-run pilot's wake cells stay on record.
+3. **Floors as measured at eight seeds.**
+   - The gate can show a capacity loss beyond 10%.
+   - It cannot show wiring damage at the size a 32-unit join makes: zeroing 12.5% of born
+     recurrent entries costs 0.018 on rank1 and 0.009 on multi, both inside the margin.
+   - On multi, removing half of all recurrent entries into born units costs 0.026, inside 0.035.
+     So a NO-HARM on multi cannot exclude a loss of half the recurrent entries.
+   - **rank1 carries the gate.**
+4. Plant (ii) at 100% and the precondition are the same measurement (identical to the last
+   digit: with every entry into units 0-255 zeroed, those units see only their drive, as in
+   ZERO_REC), so they count as **one red, not two**.
+5. **Expected outcome, stated up front:** NO-HARM at m = 32 is close to foregone. It reads only
+   as "32 joins cost less than 10% of capacity on two synthetic streams".
+6. **The m = 320 read is owed before any live-join ask, whatever label comes out** (C's rule; the
+   stricter one). JOIN and ISOLATED at m = 320 run in this block as report-only cells, to give
+   the spread for a later sized read. Paired reads skip them.
+   - Timing on fixture seed 0: about 15 s per m = 320 cell over five gains. The full drive-only
+     seed costs an estimated 1.5-2 min, so 43 seeds at 4 in parallel take about 20 min, inside
+     the 2-hour cloud limit in one launch, restart-safe through per-seed done markers.
+7. **H per gain** is printed report-only (`pool_h_by_gain`): on multi, recurrence matters only at
+   the three lower gains, so the five-gain mean dilutes the read.
+8. **Reading code frozen before the block:**
+   - docs/handoff/join-pool-confirm/read.py and feed_readout at this commit.
+   - The driver is docs/handoff/join-pool-confirm/one.py; it refuses any seed outside
+     48400-48442.
+   - On the block, each stream's gate also needs the precondition (ZERO_REC capacity HARM) and
+     plant (i) at 100% to read HARM again, else that stream is NOT READ.
+   - The labels are A1 item 3's. C1's reading is as in the plan, at n = 43.
+- Report-only lead, not this rung's: scaling the retargeted entries raises capacity sharply (+0.7
+  at x64, three times BASE on rank1). The pool may be weakly coupled as drawn. This goes to the
+  reservoir/criticality row owners.
+- **No outcome of this run licenses the live join, which stays Luan's own yes.**

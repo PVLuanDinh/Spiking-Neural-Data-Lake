@@ -171,3 +171,15 @@ def test_every_arm_feeds_born_units_bases_drive_bit_for_bit():
             got, ys = fr.pool_stream(0, name, fr.pool_arm(0, arm, 4), n=20)
             assert np.array_equal(ys, ys0)
             assert all(np.array_equal(g[: rp.N], r) for g, r in zip(got, ref, strict=True))
+
+
+def test_m320_report_cells_stay_out_of_paired_reads_and_h_prints_per_gain():
+    cells = _cells("multi", -0.3)
+    for c in cells:
+        c["m"] = 0 if c["arm"] == "BASE" else fr.POOL_M
+        c["mc_by_gain"] = [c["mc"]] * 5
+        c["mc_born_by_gain"] = [c["mc_born"]] * 5
+    big = [{**c, "m": fr.POOL_REPORT_M, "mc_born": 9.0} for c in cells if c["arm"] == "JOIN"]
+    assert fr.pool_h_reading(cells + big, "multi", fr.POOL_MARGIN)["label"] == "HARM"
+    per = fr.pool_h_by_gain(cells, "multi", fr.POOL_MARGIN)
+    assert list(per) == [str(g) for g in fr.POOL_GAINS] and per["1.0"]["label"] == "HARM"
