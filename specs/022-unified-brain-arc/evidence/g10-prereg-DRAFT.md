@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r13)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r14)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -41,6 +41,10 @@
 > - **r13 (2026-12-05):** r12 was CONFIRMED by both reviewers at `dd45f73` (relayed 10:11Z). Folded from their
 >   notes: what a pilot may read before the setting read sites exist; the last generation makes no decision;
 >   KEEP sittings take their settings by argument and their rows say so.
+> - **r14 (2026-12-05), a dated pre-freeze change:** new section 2b, the setting read sites, DECIDED by both
+>   reviewers over three rounds (relayed 10:20Z). With it, a dated amendment: `sleep.teach_replay_ratio` LEAVES
+>   the menu (a code trace found no path from its only candidate site to anything a sitting reads), and
+>   `growth.batch_size` stays listed with no range until T6b. On this stack the live menu is ONE setting.
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -56,7 +60,7 @@ over rounds of self-change, so a 10x re-test means 10x generations, same endpoin
 | rung | word | licensed sentence on MET |
 |---|---|---|
 | 1 | compounding | "On this problem family at this scale, a brain that kept what it learned solved later problems from fewer presentations, within the same compute budget, than a brain that started fresh." |
-| 2 | self-improving | "... and a brain that set its own learning settings from its own records beat the same brain with fixed settings, with randomly chosen changes, with a selector whose weights stopped learning after generation 0, and with the best single fixed settings an outside search found, when the best settings were made to change mid-stream. Each exam was sat within the same compute budget; choosing its settings cost the loop about X times the fixed-settings brain's compute per generation (X is the measured figure), and every arm that chose was given the same." |
+| 2 | self-improving | "... and a brain that set its own learning settings (named: the settings actually writable in the run) from its own records beat the same brain with fixed settings, with randomly chosen changes, with a selector whose weights stopped learning after generation 0, and with the best single fixed settings an outside search found, when the best settings were made to change mid-stream. Each exam was sat within the same compute budget; choosing its settings cost the loop about X times the fixed-settings brain's compute per generation (X is the measured figure), and every arm that chose was given the same." |
 | 3 | recursive | "... and it beat the same loop whose chooser never improved." Stated with its limit: the candidate menu and the keep-or-revert rule were written by people. |
 | part (a) | self-directed multi-step problem solving | "The brain solved problems that one pass provably cannot, by posing, stepping, checking and deciding with no teacher per step." Never worded as reasoning like a language model. |
 
@@ -192,6 +196,63 @@ Nothing here licenses "general intelligence", a claim on the live brain, or a cl
 - **Generations.** G is set by the pilot from the chooser-exercised precondition (section 5): the smallest G at
   which the median pilot seed shows the pinned number of kept changes to a chooser value. No floor is asserted
   here; three generations is too few at a selector learning rate of 0.02 (reviewer A).
+
+## 2b. Where the brain reads its settings (DECIDED 2026-12-05, both reviewers, three rounds)
+
+**Mechanism.** The brain has one field, default None, holding the settings as a dict. Each site reads
+`field[name]` if the field is set, else its present literal. Only the harness hook sets the field, on throwaway
+homes; the hook refuses the live home. **The first time this field is set on the live home is the owner's own
+yes.** Every arm goes through the field, FROZEN included (FROZEN sets the initial values), so arms never differ
+by code path. The field is set once per boot and is never saved; the settings in use appear in the brain's
+state report, so receipts record them. Reds: nothing inside the brain writes the field; a static check that
+nothing else in the code writes the listed values; main is byte-identical with no source, one red per site. A
+dated P3 no-consumer row covers the field, with an expiry that ends with G10's result. None of the sites is in
+the five brainstem safety files, and nothing adapts a label neuron's rate at runtime (checked in code:
+`plasticity/r_stdp.py` reads `self.lr` and never assigns it after construction).
+
+**(a) `readout.learning_rate`.** The record is the only source. After restore the hook sets the rate on the
+learner and on every label neuron and rebuilds the deposit quantum (it is built from the rate). Before
+overwriting, it reads the SAVED rate, which must equal one of: the record's current fold; the fold before its
+latest decision; or, on a boot whose settings come by argument (keep forks and their sittings), the argument's
+own value. Otherwise the boot refuses. The receipt records the saved rate found. Reds: a planted wrong value
+refuses; a boot after a kept change passes; a keep comparison with a changed rate completes on both sides; all
+neurons and the learner's own field end equal.
+
+**(b) `sleep.teach_replay_ratio`: LEAVES THE MENU (dated amendment, 2026-12-05).** The reviewers' rule: first
+trace in code, spending no compute, whether its only candidate site (the sleep tick's episode replay, 60 steps,
+`engine/brain.py`) can change the interaction learner's weights, anything a sitting reads, or anything the
+forgetting check reads. No path means it leaves the menu. THE TRACE: the episode consolidator is its own
+object with its own weights; replay changes only those. Its readers are a retained-fraction readout, the
+durable episode recall, and a sentence in the chat reply. The interaction learner and the taught-problem reader
+(`readout/taught_problems.py`, `Reader`) never reference it, and the forgetting check reads through that same
+reader. No path. So the name stays in the code's list with NO range (every value refused), no site is built,
+and no claim sentence names it. For the record, the sleep step that DOES act on the interaction learner is the
+R2 sleep step (`_r2_sleep_step`); no setting is proposed there now. Had a path existed, the decided form was a
+"replay-steps scale" (a multiplier on 60; zero steps excluded; a candidate that leaves the rounded count
+unchanged refused before any keep comparison; the forgetting check sensitive to low values).
+
+**(c) Budget G.** The signed rule for G is unchanged (sized at today's values). A setting's range is pinned
+before data and ends where G binds; the pilot reports, per setting that spends ticks, the highest value not cut
+short in at least 90 percent of generations. (No live setting spends ticks on this stack.)
+
+**(d) The live-knob gate (written before the pilot; read on the campaign's own stream, dev seeds, throwaway
+homes).** A setting is LIVE if moving it across its pinned range changes KEEP cost by more than the A/A margin
+on a majority of the pilot's seeds. A setting that is not live leaves the menu by dated amendment before
+freeze. The same read checks that the planted shift moves the best value of at least one live setting; if it
+does not, the stream is changed before freeze. NO live setting: rung 2 is not run and reads INCONCLUSIVE by
+design until T6b's setting exists. One live setting is enough, and then this file says so in plain words:
+**the menu is two moves (up, down), the random-pick sham is right half the time, and rung 2's power is read on
+that menu size.** Today the only candidate for live is `readout.learning_rate`.
+
+**`growth.batch_size`.** Listed with no range until T6b binds it. It is never added mid-campaign: a later
+arrival is a new campaign on fresh seeds. The claim sentence names the settings actually writable.
+
+**Order.** Read sites off by default with the byte-identical red; then the pilot (A/A margin and liveness);
+then freeze.
+
+*Losing positions:* overwrite-only at boot; refuse unless the saved rate equals the current fold; a
+whole-number step count; G sized at the top of the range; the gate read on a fixture; "fewer than two live
+settings means REFUSED"; a report-only gate.
 
 ## 3. Arms
 
