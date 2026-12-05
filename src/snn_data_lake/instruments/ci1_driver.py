@@ -218,6 +218,27 @@ def past_columns(model, seed, t, rows=None):
     )
 
 
+def drop_growth_records(src_home, dst_home):
+    """Plant 3.5 / R-P1: copy the cell home and drop every grower/readout lake record (_T_GROWTH and
+    _T_GROWTH_DELTA; the readout state rides inside the growth blob). The lake has no delete API, so the
+    COPY is rewritten through BinLog.rewrite; the source home is never touched. Returns the number of
+    records dropped and refuses 0 (a plant that drops nothing is blind by construction)."""
+    import shutil
+
+    from snn_data_lake.substrate.binlog import BinLog
+    from snn_data_lake.substrate.home import _T_GROWTH, _T_GROWTH_DELTA
+
+    shutil.copytree(src_home, dst_home)
+    log = BinLog(os.path.join(dst_home, "brain_lake.bin"), dedup=False)
+    payloads = list(log.replay())
+    keep = [p for p in payloads if p[:1] not in (_T_GROWTH, _T_GROWTH_DELTA)]
+    dropped = len(payloads) - len(keep)
+    if not dropped:
+        raise ValueError("R-P1 plant: no grower/readout record to drop (blind by construction)")
+    log.rewrite(keep)
+    return dropped
+
+
 def home_digest(home):
     """2.19: sha256 over the sorted (relative path, size, sha256) list of every file under the cell home."""
     import hashlib

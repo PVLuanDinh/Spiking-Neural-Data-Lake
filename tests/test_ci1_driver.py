@@ -609,3 +609,41 @@ def test_2_14_b_a_prune_on_control_holds_fewer_than_l_units(home, monkeypatch):
     )
     with pytest.raises(ValueError, match=r"R-S1: P_DEFAULT printed L 8 but holds [0-7] units"):
         _run("P_DEFAULT", 1, l_peak=8)
+
+
+def test_plant_3_5_r_p1_dropping_the_growth_records_loses_old_classes(tmp_path, monkeypatch):
+    """3.5 / R-P1: one task-1 home reopened at task 2 with and without its grower/readout records;
+    old-class accuracy must fall on the dropped copy (the lake carries what task 1 learned)."""
+    for var in ("SNN_EPROP_CKPT", "SNN_PERCEPTION_PACK", "SNN_EPROP_AUDIO_CKPT", "SNN_SHD_PACK"):
+        monkeypatch.setenv(var, os.path.join(str(tmp_path), "absent"))
+    kept, dropped = str(tmp_path / "kept"), str(tmp_path / "dropped")
+    os.makedirs(kept)
+    monkeypatch.setenv("NORD_HOME", kept)
+    _run("E_SCOPED", 1)
+    assert cd.drop_growth_records(kept, dropped) > 0
+    old = sorted(cs.task_classes(SEED, 1))
+    labels, speakers, frames_of = _data()
+    dev = [r for r in cs.dev_recordings(speakers) if int(labels[r]) in old][:8]
+    accs = {}
+    for name, h in (("kept", kept), ("dropped", dropped)):
+        monkeypatch.setenv("NORD_HOME", h)
+        acc = cd.run_task(
+            SEED,
+            "E_SCOPED",
+            2,
+            frames_of=frames_of,
+            labels=labels,
+            speakers=speakers,
+            dev=dev,
+            max_recordings=4,
+        )["accuracy"]
+        accs[name] = np.mean([acc[c] for c in old if c in acc])
+    assert accs["dropped"] < accs["kept"], accs
+
+
+def test_plant_3_5_refuses_a_home_with_no_growth_record(tmp_path):
+    src = tmp_path / "empty"
+    src.mkdir()
+    (src / "brain_lake.bin").write_bytes(b"")
+    with pytest.raises(ValueError, match="R-P1 plant"):
+        cd.drop_growth_records(str(src), str(tmp_path / "copy"))
