@@ -264,6 +264,8 @@ class OwnedPartDReader:
         refused at restore only if a source file changed."""
         try:
             return {"digest": behaviour_digest(self), "host": _probe_host()}
+        except (MemoryError, OSError):  # a host fault is not a probe fault (reviewer C's rule)
+            raise
         except Exception as exc:
             import sys
 
@@ -337,12 +339,20 @@ class OwnedPartDReader:
         if bound is not None:
             try:
                 digest = behaviour_digest(staged)
+            except (MemoryError, OSError):  # a host fault closes the latch, as at restore
+                raise
             except Exception as exc:  # the probe's own fault is named apart from a real change
                 raise PosedRefused(f"G9_PROBE_RAISED: {type(exc).__name__}: {exc}") from exc
             if bound["host"] != _probe_host():
-                # a named disposition, not a refusal: floats are bit-stable on ONE host only.
-                # ponytail: counted and printed at boot; a code change can ride in on a host
-                # change unseen, so the campaign driver voids on it (item 4)
+                # floats are bit-stable on ONE host only, so the digest cannot be compared.
+                # With the files as saved that is a named disposition, counted and printed at
+                # boot. With a file changed too, nothing says the learner still behaves as
+                # saved: refused, exactly as an unbound carrier is.
+                _need(
+                    not changed,
+                    "G9_HOST_AND_CODE_CHANGED: source files changed and the saved behaviour "
+                    "digest is from another host",
+                )
                 probe = "host changed"
             else:
                 _need(

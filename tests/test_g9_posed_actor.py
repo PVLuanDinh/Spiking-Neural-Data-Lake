@@ -1182,9 +1182,12 @@ def test_the_probe_does_not_see_the_pool_and_says_so(monkeypatch):
         def broken(*args, **kwargs):
             raise AssertionError("the probe reached the pool")
 
-        for name, value in vars(recurrent_pool._Pool).items():
-            if callable(value) and not name.startswith("__"):
-                monkeypatch.setattr(recurrent_pool._Pool, name, broken)
+        pool = type(actor.reader.drive._pool)
+        assert issubclass(pool, recurrent_pool._Pool)
+        for cls in pool.__mro__[:-1]:  # the actor's own pool class and every base of it
+            for name, value in list(vars(cls).items()):
+                if callable(value) and not name.startswith("__"):
+                    monkeypatch.setattr(cls, name, broken)
         assert behaviour_digest(actor.reader) == before
 
 
@@ -1206,6 +1209,10 @@ def test_the_probe_runs_at_checkpoint_write_and_never_per_event(monkeypatch):
         assert calls == []
         assert brain._flush_interaction_learner()
         assert sorted(calls) == ["ii.twin", "ii.xor"]
+        # a healthy flush on a producer arm binds: no silent unbound save
+        assert actor.reader.producer is not None
+        for pid in calls:
+            assert _saved(pid)[1]["reader"]["items"]["behaviour"]["items"]["digest"]
 
 
 def test_a_probe_fault_at_save_writes_the_carrier_unbound_and_checkpointing_goes_on(
@@ -1244,3 +1251,73 @@ def test_a_probe_fault_at_save_writes_the_carrier_unbound_and_checkpointing_goes
             assert "G9_CODE_CHANGED_UNBOUND" in third._g9_refused["ii.xor"]["reason"]
         finally:
             third.close()
+
+
+def test_a_teach_rule_that_changed_is_refused_with_its_files_unchanged(monkeypatch):
+    """The probe's teach leg has its own red: reads are untouched, the deposit is doubled."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+    with _private_brain() as (brain, _):
+        _saved_one_actor(brain)
+        deposit = SpikingInteractionLearner._deposit
+        monkeypatch.setattr(
+            SpikingInteractionLearner,
+            "_deposit",
+            lambda self, li, code, d: deposit(self, li, code, 2.0 * d),
+        )
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert again._r2_fault is None
+            assert "G9_BEHAVIOUR_CHANGED" in again._g9_refused["ii.xor"]["reason"]
+        finally:
+            again.close()
+
+
+def _change_saved_host():
+    from snn_data_lake.substrate import home
+
+    rec, carrier = _saved("ii.xor")
+    carrier["reader"]["items"]["behaviour"]["items"]["host"] = ["another", "host", "0.0.0"]
+    assert home.save_state("interaction_learner.json", rec)
+
+
+def test_a_digest_from_another_host_keeps_the_actor_only_while_its_files_are_as_saved(capsys):
+    from snn_data_lake.engine.brain import make_brain
+
+    with _private_brain() as (brain, _):
+        _saved_one_actor(brain)
+        _change_saved_host()
+        capsys.readouterr()
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert not again._g9_refused
+            assert again._g9_actors["ii.xor"].reader.probe == "host changed"
+            assert "posed actor ii.xor: code unchanged, probe host changed" in (
+                capsys.readouterr().err
+            )
+        finally:
+            again.close()
+        # the close above bound it on this host again; plant the other host once more
+        _change_saved_host()
+        _change_one_file_hash()
+        third = make_brain(seed=0, persist=True)
+        try:
+            assert third._r2_fault is None
+            assert "G9_HOST_AND_CODE_CHANGED" in third._g9_refused["ii.xor"]["reason"]
+        finally:
+            third.close()
+
+
+def test_a_host_fault_in_the_probe_is_not_swallowed_at_save(monkeypatch):
+    from snn_data_lake.readout import posed_problem
+
+    def no_memory(reader):
+        raise MemoryError()
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        with monkeypatch.context() as m:
+            m.setattr(posed_problem, "behaviour_digest", no_memory)
+            with pytest.raises(MemoryError):
+                actor.reader.state_dict(bind=True)
