@@ -169,6 +169,16 @@ SEEDS.md at 93 lines, sha256 70a2a4be8dd1e422dd5e9640ba4d65dc5a79d24ac82f51b53b9
 18:56Z). The 0.02 accuracy margin is accepted. One `a` from the three stated values, the same in every
 anchored arm and in the 10x re-test. Fit level accepted.
 
+## 9a. Named dependency, dated 2026-12-05 (reviewers C and D, relay 19:26Z; logged only)
+
+The T131 readout-encoding contest (PR 46 at aa4640af) found that event-code readers solve problems today's
+reader does not (i.S0C1 10 of 10 against 0 of 10), so part of a diagnosed "capacity deficit" may be the
+old reader. This benchmark runs at the fit level on the percept grower's own readout solve and does not
+go through the posed reader, so its readings do not wait on that row. The dependency is on what follows a
+MET: the engine-level comparison named in section 7, and any claim that a grown unit was NEEDED, must be
+run under whichever reader is adopted, with the eligibility screen rerun under it, or the draw may be
+credited for the reader's gain. Nothing is adopted today.
+
 ## 10. Pre-mortem (how this could mislead)
 
 - The fixture could favour anchoring by construction. Guard: the unplanted twin and arm S.
