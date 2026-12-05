@@ -83,3 +83,40 @@ is the fallback, not the first choice.
 2. Should the validity check on F2 also report the fraction under a per-band jitter control (labels shuffled within
    +/- one band near boundaries) as a disclosed reference, never a bar?
 3. Is F3 an acceptable fallback for the W1 prior, or should Part B end REFUSED if F2 fails?
+
+## 7. r1 (2026-12-05, after round 1 of A and B, relayed 20:07Z). Where r1 differs from sections 1-6, r1 wins.
+
+1. **Degree 2, pinned; no degree 3 later.** Reason (B's correction of section 3): degree 2 is one pinned family that
+   CONTAINS the refused single-centre frame and F1 (ordering by r^2 equals ordering by r, and r^2 about any centre is
+   a degree-2 polynomial in x, y), fitted once. F1 is not rejected as "tuning"; it is inside F2's family.
+2. **Fork line (A):** F2 was chosen after the 0.197 result. That is tolerable because F2 is fitted from positions and
+   bands only, the edge statistic stays unread, the bar and W are unchanged, and only ONE redesign is allowed: F2
+   failing goes to the cascade, never to an F2'. (B: this is a fork on the gate, not on the outcome.)
+3. **Out-of-sample validity check.** Spatially blocked cross-fitting: 5 blocks cut at equal-count quantiles of the
+   polar angle theta about the white-matter centre (the tangential extent), pinned now. Each soma's depth comes from
+   the fit on the other 4 blocks. The 5 % bar and W = 5 apply to the CROSS-FITTED fraction; the in-sample fraction is
+   reported beside it. The kernel scoring itself uses the single full fit (the frame is fitted once).
+4. **Vanishing normal (B):** on a pinned grid (20 um spacing) over the convex hull of the somata, if |grad depth|
+   falls below **0.05 x its median** anywhere, the result is REFUSED_FRAME (F2).
+5. **Long pairs on a curved sheet (B):** for every pair the angle between the two endpoint normals is computed. Pairs
+   above **30 degrees** are excluded from the fit, and their count and share are reported, before any edge is read
+   (the share is computed on all pairs, not on edges).
+6. **Noise references, reported, never a bar:**
+   - (a) Model noise floor (B): bands drawn from the fitted model's own probabilities, the statistic computed on
+     them, 20 draws, median reported. If it is above 5 %, the stated limit of section 4 item 5 is shown to hold.
+   - (b) Boundary shuffle (A): somata whose cross-fitted depth lies within the nearest 10 % of the depth gap to a
+     cut-point get labels shuffled by +/- 1 band, 20 draws, median reported.
+7. **F3 only as a labelled fallback,** recorded as "Euclidean, not tangential", with its bias stated in the record:
+   the short-range kernel is flattened up to roughly the radial gap between the two bands; Euclidean distance is never
+   smaller than tangential, so its kernel length is an upper bound; density is per VOLUME, not per sheet area. W1 may
+   read an F3 record only marked as such.
+   - **F3 planted block:** 10900-10947 again, with the stated reason. F3 runs only if F2 FAILED, so the two never
+     both read H01. The planted worlds are synthetic draws on positions, with no H01 edge information. The same seeds
+     give paired planted worlds across the two frames, which makes their planted rows comparable. (If the reviewers
+     prefer fresh seeds, the coordinator claims a block by dated line.)
+8. **Seeds 10350-10357 are read ONCE, under exactly one frame.** If F2 passes and the H01 read runs, F3 never runs on
+   H01. If F2 fails, F3 gets those seeds, and F2 never reads them.
+9. **Planted re-run for F2 on 10900-10947.** The record says the planted stage plants edges in the frame it measures,
+   so it cannot catch a wrong frame; frame validity rests on the soma check alone.
+10. **Hash gate:** the reader refuses any npz whose full sha256 is not the pinned one (a1d0491a...), so the rebuilt
+    file holding edge arrays can never be read. (Already true of `t3._verified`; a red is added with the build.)
