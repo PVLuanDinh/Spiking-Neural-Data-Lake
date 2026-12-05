@@ -1,6 +1,6 @@
 # D-1 pre-registration: new teaching for the standing percept problem (dated 2026-12-05)
 
-STATUS: PRE-DATA. Written before any T5 code exists and before any budget row for the percept problem is
+STATUS: PRE-DATA, r2 (reviewer folds in section 9). Written before any T5 code exists and before any budget row for the percept problem is
 written in any home, throwaway or live. Nothing here has been run; no data has been read for it. For a
 confirming read by cloud reviewers A and B before T5 runs (design T5 row: "D-1 pre-registered").
 Branch claude/project-thread-sc86l2 (draft PR 23, UNCERTIFIED, not to merge). No certification record.
@@ -67,13 +67,23 @@ the live lake included (the live lake follows from O-B, ruled 01:19Z the same da
 owner-tagged value (O2) for one problem, made by the owner. It replaces D-720a's throwaway-home exemption
 with the owner's own word; D-720a's HYPOTHESIS tag on scope is moot for this problem.
 
-**Unchanged.** Every taught problem keeps k_max = 3. No other problem id is exempt. The exemption is a named
-constant set holding the one id, not a parameter.
+**Unchanged.** Every taught problem keeps k_max = 3. No other problem id is exempt. The exemption is one named
+module constant in growth_loop.py holding exactly `{"percept"}`, read only by `new_teaching`; a static red
+fails if the set gains a second id or if any other function reads it (section 5, D1-R7).
 
-**What still bounds growth.** Per episode: the allowance (at most 60 units per boundary at a full buffer)
-and the whole-batch stop. Per unit: earn-your-place pruning at refit and the commit-or-prune at the next
-sleep (section 4). Across problems: the retention check at every commit (design, Retention). There is no
-ceiling on lifetime units, which is the owner's stated target (millions to billions of neurons).
+**What still bounds growth (r2, reviewer B point 2).** Removing the lifetime cap makes lifetime BIRTHS
+unlimited; it does not make the ACTIVE percept population unlimited. `NGSNN.fit` derives l_max from the
+training rows (l_max = n_tr) and grows only while W has fewer rows than l_max, inherited units included, so
+the active percept network stays capped near the training rows of one refit (buffer_cap minus the holdout,
+under 1,000 at the default buffer_cap of 1000). Under this rule growth past that point is prune-and-regrow
+churn: each event can admit up to its allowance (at most 60 units at a full buffer), pruning removes units
+from the active network, and every birth row stays in the lake for good (about 64 floats per unit). Per
+episode: the allowance and the whole-batch stop. Per unit: earn-your-place pruning at refit and the
+commit-or-prune at the next sleep (section 4). Across problems: the retention check at every commit.
+**Owed, separate decision (not taken here):** moving the active cap (buffer_cap, or how l_max is derived)
+is what would let the active percept network grow toward the owner's scale target; it is named as owed and
+goes to Luan as a scale question. Lake growth from churn (birth rows per turnover) is read in the OD-1
+trace below.
 
 **Consequences named.** (a) r21 3.4's option (c), "a derived bound", is no longer owed as a lifetime bound:
 the owner ruled the cap out. (b) r21 3.4's per-turnover unit trace (OD-1, retained / added / pruned /
@@ -97,7 +107,20 @@ birth it, on data that did not fit it. Under O-C, for the percept problem:
    (transitions with pseq above the birth high-water mark) and writes one `sleep_save` row per candidate,
    `{sleep_id, mask_digest, verdict: kept|pruned}` (the first `sleep_save` writer in src). A pruned unit
    leaves the active network through a `unit_retire` row; its birth row stays (P4d).
-4. A candidate still PENDING at a restart is restored as PENDING, exactly (design T5 red).
+4. A candidate still PENDING at a restart is restored as PENDING, exactly (design T5 red), including a
+   candidate that has stayed PENDING across two or more sleeps. The birth sleep id and the pseq
+   high-water mark live on the birth row, so PENDING state survives the watermark reinstall path (a unit
+   born after the watermark is rebuilt from its birth row).
+5. **Order at sleep k' (r2, reviewer A condition B).** The commit-or-prune of earlier candidates runs
+   BEFORE the refit of sleep k'. The k' refit's fit and readout solve take in the same post-birth
+   transitions that judge the earlier candidates, so judging after it would judge them on data that fit
+   the network around them.
+6. **Empty or tiny slice (r2, reviewer A condition C).** A verdict needs a post-birth slice of at least
+   10 transitions: `heldout_prune`'s own window is n_val = max(8, 0.2 N) held-out rows plus at least 2
+   training rows, so 10 is the smallest N at which it can judge at all (derived from the code, fixed here
+   before data, not tuned). Below 10, and whenever `heldout_prune` returns its "too few rows" result
+   (PruneResult(None, 0)), the candidate gets NO verdict: it stays PENDING, no `sleep_save` row is
+   written, and its spend stays counted. "Too few rows" is never read as "kept".
 
 ## 5. Reachable reds (P8 item 1) and controls
 
@@ -114,26 +137,48 @@ Each red is a test that goes red on a planted violation and green on the rule; a
 | D1-R6 | a pruned candidate refunds spend | spend unchanged by the prune |
 | OC-R1 | a candidate committed or pruned by its own birth sleep | refused |
 | OC-R2 | a candidate judged on a slice containing pseq <= its birth high-water mark | refused |
-| OC-R3 | a restart with PENDING candidates restores a different set or state | exact |
+| OC-R3 | a restart with PENDING candidates (one sleep old, and two sleeps old; born before and after the watermark) restores a different set or state | exact |
+| OC-R4 | a planted order runs the k' refit before the prune of sleep k's candidates | refused |
+| OC-R5 | a post-birth slice under 10 transitions, or heldout_prune's "too few rows", writes a verdict | no verdict, PENDING, spend counted |
+| D1-R7 | static: the exemption set gains a second id, or a function other than new_teaching reads it | gate red |
+| D1-R8 | restart, then refit: a teach row is written | no row (section 6, A) |
+| D1-R9 | the same transition stream with and without mid-stream restarts (throwaway homes): the restarted run opens more episodes | restarted count <= uninterrupted count |
 
 Controls (design T5 row): prune-random at matched count must lose held-out retention to the earned prune;
 a no-grace arm (commit at the birth sleep) as the comparison for #3423's cost. The OD-1 trace runs beside
 them, report-only. T5's endpoint (held-out accuracy and committed units per seed vs T1) is T5's own row and
 is not set here; T5's measuring runs queue for Luan's machine.
 
-## 6. Prerequisite named: the restart-surviving C (r21 build step 11)
+## 6. Restarts before r21 build step 11 (r2: reviewers A and B, one rule)
 
 r21 3.3a item 12 makes the restart-surviving count and its same-next-boundary red REQUIRED before plan step
-T2. They are not built: at hydration the engine sets C to the buffer length
-(neurogenesis_engine.py, `transitions_buffered = len(self._buf_x)`), so a restart re-phases the grid. T2 + T3
-were built without it; that is harmless there, because T2 + T3 write no budget rows. Under D-1 the grid
-places every budget, so **step 11 must land before the first percept budget row on any home that
-restarts**. Until it lands, r21's lapse fallback (3.3a item 10) applies at the first slot-reaching refit of
-a restarted process: the open episode lapses and counting restarts from the buffer. This is disclosed, not
-fixed here; the reviewers are asked whether T5 may land with the lapse fallback only (it starves growth on
-a home that restarts more often than once per turnover, r21 3.3a item 12 "not verified").
+T2. They are not built: at hydration the engine sets C to the buffer length (`transitions_buffered =
+len(self._buf_x)`, capped at buffer_cap), so a restart re-phases the grid. T2 + T3 write no budget rows, so
+it did not matter there; under D-1 the grid places every budget, and both reviewers showed it can CREATE
+budgets, not only lapse one: a hydrated C can read the latest boundary as freshly crossed (A), and a small
+or empty buffer at restart drops C into the dense early grid (9, 12, 16, 21 ...), so a restarting process
+would open more events per transition than one that does not (B; growth would then depend on restart
+frequency, against P4b). The one rule, until step 11 lands:
 
-## 7. Author readings put to the reviewers (not ruled by the owner, not fixed by r21)
+A. **The budget count after a restart is a lower bound, never the buffer length.** The D-1 opening rule does
+   not read C after a restart. It reads C_d1 = c0 + (transitions buffered since the restart), where c0 is C
+   at opening on the last percept opening row in the ledger (r21 3.9 writes it; 0 if none). The engine's C
+   (`transitions_buffered`) is unchanged for every other GAP4 use. Since the uninterrupted count is at least
+   c0 plus the transitions since the restart, C_d1 never exceeds it, and the grid is monotone, so a
+   restarted process crosses no more boundaries than an uninterrupted one on the same stream (it may cross
+   fewer: under-growth, disclosed). At the restart itself C_d1 = c0, which is past the boundary that row
+   opened, so the restart opens nothing: an episode opens only when C_d1 crosses a boundary strictly after
+   the restart (reviewer A's condition A falls out of B's guard). The open episode's unspent allowance
+   lapses at the restart (r21 3.3a item 10).
+B. **Departure named.** For the opening count only, this replaces r21 3.3a item 10's C := len(buffer) with
+   the ledger lower bound above (r21 3.3a item 12 names a ledger field as a candidate home of C). It is an
+   interim rule that step 11 retires.
+C. **Where it may run.** T5's code, and throwaway-home runs with restarts (D1-R8, D1-R9), may go ahead under
+   A. **No percept budget row is written on the live brain's home until step 11 lands** (reviewer A): the
+   live brain restarts, and A is under-growth there by construction. (The live brain is also still behind
+   the legacy-migration hard stop: Luan's go and a brain_lake.bin backup first.)
+
+## 7. Author readings (CONFIRMED by reviewers A and B on d80a13f6)
 
 1. **Several boundaries between two refits.** At a small buffer (9, 12, 16, 21 ...) one wake can cross
    more than one boundary before the next refit. Reading: one event per refit at most; the boundaries
@@ -151,3 +196,15 @@ It runs nothing, writes no lake row, changes no frozen text other than naming th
 and decides nothing about the legacy migration (still a hard stop: Luan's go and a brain_lake.bin backup
 first) or about which reservoir. G3 2.6 / O2 is amended for the percept problem only, by the owner's ruling
 quoted in section 1; a dated note in the G3 file pointing here is owed with the T5 commit.
+
+## 9. r2 change log (reviewer reads of d80a13f6, 2026-12-05)
+
+- Reviewer A: CONFIRM with conditions A, B, C; the three author readings confirmed; the exemption made a
+  static red. Folded: section 3 (D1-R7), section 4 items 4-6, section 5 (OC-R3 widened, OC-R4, OC-R5,
+  D1-R7, D1-R8), section 6.
+- Reviewer B: CHALLENGE 1 (restart frequency must not change growth): folded as section 6 A, reconciled with
+  A's condition A into one rule, red D1-R9. CHALLENGE 2 (the active population is capped by NGSNN's
+  l_max = n_tr, not unlimited): section 3 rewritten; moving the active cap named as a separate, owed
+  decision for Luan.
+- Reviewer A's C1 leftover (a lake read fault at construction left growth open) is fixed in code at
+  176b3a9e with a brain-level red; not part of this record.
