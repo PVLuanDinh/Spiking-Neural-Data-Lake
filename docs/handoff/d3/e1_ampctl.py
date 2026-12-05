@@ -18,8 +18,8 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import e1_run  # noqa: E402
 
-CONTROL_SEEDS = ()  # board line for the 32 dev seeds, filled when the coordinator passes it
-WAKE_W = None  # the wake median per-tick CV from e1_ampspread.py (A14 18:02Z item 2), written first
+CONTROL_SEEDS = tuple(range(47420, 47452))  # board SEEDS.md line 87 (sha 0651f770...)
+WAKE_W = 0.0423  # the wake median per-tick CV, e1_ampspread.out (A14 RULE 2 RESULT)
 LEVELS = (0.0, 0.05, 0.15, 0.30)  # + WAKE_W, appended in main once written
 
 
