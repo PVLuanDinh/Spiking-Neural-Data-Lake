@@ -17,6 +17,8 @@ Cells, in the plan's running order:
   b   F with the held texts as label-free negatives in the source. Report only; runs after P.
   L   the own-lines readout switch + units confined to c1d's own word lines. Report only.
   T   C1 on a reader in which silent lines are not read at all. Report only.
+  C0s c1d alone on a fresh learner with the own-lines readout switch ON (C0 has it off). Report only:
+      it shows whether the switch alone moves c1d's learning; it decides nothing.
 
 Fixture-side switches (nothing in the incumbent learner changes; each patches ONE learner object):
   own_lines(learner)      the paired form: after the whole deposit (stabilizers included) every line whose
@@ -49,7 +51,7 @@ from snn_data_lake.instruments import growth_campaign as gc
 from snn_data_lake.readout import taught_problems as tp
 
 HELD, GROWN = tp.PROBLEMS["i.S0C0"], tp.PROBLEMS["c1d"]
-CELLS = ("C0", "C1", "F", "a", "P", "b", "L", "T")  # the plan's running order
+CELLS = ("C0", "C1", "F", "a", "P", "b", "L", "T", "C0s")  # the plan's running order
 AMENDMENT_I_BUILT = "5df1e388"  # the commit that built g3-growth-loop.md amendment (i) r2
 
 
@@ -146,7 +148,9 @@ def run(seed, cell, *, epochs=gc.EPOCHS):
     }
     with tempfile.TemporaryDirectory() as home:
         ledger = gl.Ledger(Path(home) / "l.bin", gl.BudgetValues(first=tp.FIRST_BUDGET, beta=None))
-        if cell == "C0":
+        if cell in ("C0", "C0s"):
+            if cell == "C0s":
+                own_lines(learner)
             arm = gc.ArmLearner(learner, GROWN, seed)
             out = gc.run_arm("TARGETED", arm, ledger, admission=admission, epochs=epochs)
         else:

@@ -175,6 +175,32 @@ on, dW_i = -eta x e_i with the rule's own eta, label-free, counted in the search
 not a gradient. F, (a), (b) and L run only with the own-lines readout switch on; C1 and T only without.
 The driver is `retention_fresh_block_1205.py` (record section 30).
 
+(f) Dated 2026-12-05 17:57Z (A+B on fc173e80; written before the block is read).
+
+**Unread-seed rule (A).** A seed is READABLE in a held cell when that cell's learner solved the held
+problem on it (otherwise the row says "unread"). A candidate cell needs at least 6 readable seeds of the
+8, or the cell is unread. The retention line means zero retention-refused trials on EVERY readable seed
+(and no held item wrong at an epoch-end read inside a trial on any of them). The learning line is paired
+only on seeds readable in the cell AND run in C0, and the result states that count.
+
+**The masked word, named (B).** One of c1d's own word lines sits inside the mask of (a) and L: the word
+is **cog** (slot R1, a distractor), on input line 8. The mask of (a) is lines 0 to 9, the same on every
+seed (the word-to-line map and the tie order do not depend on the seed; checked by construction on seeds
+9000, 9440 and 9950, no teaching, no read). The four deciding words are open in both cells: awl 27,
+bat 11, bee 29, bun 48. So (a) and L do not hide a word the label depends on; they hide one of the four
+R1 distractors, which the label ignores. A learning miss in (a) or L is therefore not an index accident
+of a deciding word, and no different second problem is needed on that account. Held word lines: oak 21,
+elm 23, fox 50, owl 49 (open in (a), closed in L).
+
+**Cell C0s (B), report-only:** c1d alone on a fresh learner with the own-lines readout switch ON. C0
+teaches c1d with the switch off, so without this row a learning miss in F or (a) could come from the
+switch alone. It runs last and decides nothing.
+
+**Kept fixed now that the smoke has been seen:** the cap stays 36; the adoption order stays (a) then F.
+On fixture seed 9950 the (a) and L rows were identical in every read; on a pair that shares no word
+that is expected (record section 30), it is the reason a tie between them says nothing, and an adopted
+(a) says nothing yet about reuse.
+
 ## 9. Open points
 
 None from r1 remain open. Waiting on: both reviewers' confirmation of this r2 text, the board's block, and
