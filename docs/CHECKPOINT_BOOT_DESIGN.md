@@ -217,8 +217,11 @@ This section supersedes r1 wherever they differ.
    cloud brain shows the nightly skills' `skills/<domain>.npz` arrays at 3.3-6.0 MB (world-kb 5.98 MB),
    none of which appear on the owner copy (largest 0x07 there 243,941 B). So the live brain's first
    nightly-skills save on this code path writes records about 25x the copy's largest; 64 MiB still
-   holds them about 11x, and world-kb sits near the 8 MiB report line. The owner copy's tripled record
-   (82 KB -> 244 KB) is named by the same script, run on the copy (owed, read-only).
+   holds them about 11x, and world-kb sits near the 8 MiB report line. Correction: no record tripled.
+   The same script on the owner copy shows two different states interleaved in the largest-frame list:
+   `interaction_learner.json` (243,941 B, 5 records) and `growing_learners.json` (82,060-82,088 B, 5
+   records); no named state grows across its writes. 5 records per nightly state is consistent with
+   the 8th-night prune below.
    **For the ask to Luan (B's medium):** after a real power loss, a torn tail will often hold stale
    bytes whose length reads above the cap, so boot refuses where it used to cut, and recovering can
    need the one-shot override. Safe direction, but a crash can now stop the brain until Luan answers.
@@ -250,3 +253,19 @@ This section supersedes r1 wherever they differ.
 
 Losing positions, recorded: not now / report-only (Q1); refusal when a rewrite retires the checkpoint;
 a plain every-16th audit without the first-use audit (Q2).
+
+## Owed rows from the torn-tail rounds (dated 2026-12-05, on the scale list; not part of PR 42)
+- **CB-O1, named state in pieces.** Whole-snapshot named-state records (`skills/<domain>.npz` at 3-6 MB
+  on a cloud brain, `interaction_learner.json` 244 KB) grow with what the brain knows; each save costs
+  the full size and the hard stop is a refused save, which is a forgetting event. Write them in chunks
+  or as a full record plus changes. Design round with both reviewers before any build.
+- **CB-O2, what the first warning triggers** (reviewer A). The first `lake_cap_warned` on any real home
+  opens a dated CB-O1 build row for that record, so the response exists before a save is refused.
+- **Fact settled from the code (A and B read it differently).** Both are half right.
+  `NightlySkills.night()` studies ONE domain per night (`_select`), then `save()` offers every built
+  domain's npz, and `save_named_state` skips a byte-identical blob, so a night writes a full new copy of
+  the studied domain (plus `open_world` if its centroids moved), not all four (B's 20-25 MB/night
+  assumed all four). Superseded copies are kept until the night block's `klog.consolidate` on
+  `_nights % 8 == 0`, whose `_prune_state_history` keeps only the last record per name (A). So between
+  prunes up to 8 copies of the studied domains accumulate (about 8 x 6 MB at today's sizes), and a
+  refused or skipped consolidation night lets them accumulate further.
