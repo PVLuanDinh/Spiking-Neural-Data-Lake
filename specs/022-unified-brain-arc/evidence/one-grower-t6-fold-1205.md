@@ -1323,3 +1323,40 @@ Brain use.
 now writes the crashed row itself per (seed, cell) and carries on, so a relaunch cannot re-run it (red,
 runs stubbed); plan 8a (h) names cell T beside C1 (T runs C1's path, silent check off); the mid-trial
 fault flag is set before the copy is dropped; the re-pose refusal names every changed held problem.
+
+## 36. Readout widening law R1 and R4, the growth loop's side, built on test doubles (2026-12-05)
+
+Source: Phase B's handoff note (docs/handoff/phase-b/R1-R3-R4-HANDOFF-1205.md on
+claude/project-thread-mk8trc at c214b1dc) and the posed path owner's proposed signatures (relay 18:24Z).
+The posed side (the ops, their validation, effect and replay, `PosedActor.read_held`, the line map) is the
+steps 6-8 thread's and does not exist on this base. Nothing here was run against a Brain.
+
+- **R1, the solve.** `GrowthLoop._attempt` tells the learner's adapter (`on_solved()`, optional) after the
+  ledger's SOLVED row and the save row are durable and before the sink. `GrowthLoop.run` on a problem the
+  ledger already reads SOLVED tells it again and teaches nothing (a crash between the ledger row and the
+  posed event; the event is idempotent on the posed side: equal map = no-op, different map refuses).
+  `CanonicalGrowthAdapter.on_solved` calls `growth_loop.emit_solved(owner, pid)`, which appends ONE posed
+  event `{"op": "solved", "problem_id"}` through the owner's common writer. It carries no line map: the
+  actor stamps its own map, t_post and rank-rule version when it applies the event.
+- **The emit is OFF until the posed side declares the op.** `emit_solved` reads
+  `posed_problem.LINE_SET_OPS` and emits only when "solved" is in it; on this base the name does not
+  exist, so nothing is emitted (the op would be refused by the posed source's validation). The steps 6-8
+  thread declares `LINE_SET_OPS = ("solved", "reopen")` in the commit that builds the ops; the red here
+  covers both states. The arm path (`ArmLearner`) has no `on_solved` and emits nothing.
+- **Reopen: NOT built, and my earlier answer is corrected.** The loop has no route that teaches a SOLVED
+  taught problem again: `run` returns at once on a closed problem, and `Ledger.new_teaching` (which has no
+  taught caller in src) leaves a SOLVED state SOLVED and closed. So nothing in the loop can emit "reopen"
+  today; the posed side's refusal of a teach on a solved actor is the whole rule. A reopen route would be
+  a new loop feature with its own design (budget, k_max, the held read at the reopen).
+- **R4, the held read.** `growth_loop.held_items(owner, problem, seed, *, pool=None)` returns one bool per
+  taught episode of the problem's first teach epoch, in teach order (answer == the probe's taught label),
+  through `PosedActor.read_held(turns, pool=pool)`; `pool=None` is the live reservoir, forked by the
+  actor. `CanonicalGrowthAdapter.held_items(*, pool=None)` is the same for the adapter's own problem. A
+  module-level function, because a leave reads every solved problem, frozen learners included, and those
+  have no bound adapter. Arm-path learners read text lines, not the pool, and are not part of this read.
+- **R3, the owner mask: NOT built.** The line map is stamped by the actor at the solve, and the posed
+  side refuses a map holding a unit whose owner is the reader's own problem. What the adapter's
+  projection (the feed columns and return rows it appends at an admit) must mask is not stated precisely
+  enough to build without guessing; asked.
+
+Reds: tests/test_growth_loop.py (three, on doubles). Gates run: dormancy, method dormancy.

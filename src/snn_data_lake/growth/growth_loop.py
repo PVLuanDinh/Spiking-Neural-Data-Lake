@@ -768,9 +768,18 @@ class GrowthLoop:
                     "attempts": rec.attempts,
                 }
             )
+            self._tell_solved()
         if solved and self.solved_sink is not None:
             self.solved_sink(self.ledger.ledger(self.problem_id))
         return solved
+
+    def _tell_solved(self):
+        """Readout widening law R1 (2026-12-05): the learner's adapter is told of the solve AFTER the
+        ledger's SOLVED row and the save row are durable, so the posed side can pin the line set the
+        problem was solved at. An adapter without `on_solved` (the arm path) is told nothing."""
+        told = getattr(self.learner, "on_solved", None)
+        if told is not None:
+            told()
 
     def run(self):
         from snn_data_lake.growth.batch_reconciler import reconcile_batches
@@ -778,6 +787,8 @@ class GrowthLoop:
         reconcile_batches(self.ledger, self.problem_id)
         rec = self.ledger.open_problem(self.problem_id, self.n_codes)
         if not rec.open:
+            if rec.state == "SOLVED":  # a crash between the ledger's SOLVED row and the posed
+                self._tell_solved()  # "solved" event: told again here (the event is idempotent)
             return rec
         if self.diagnosis and self.learner.diagnose() == "DATA":
             self.ledger.set_state(self.problem_id, "CONTRADICTORY")
@@ -829,6 +840,40 @@ class GrowthLoop:
 #: 2026-12-05 (reviewers A+B) on its C16 pass (g3-c16-port-control-1205.md). ACCEPTANCE IS NOT SOLVABILITY:
 #: C16 passed with the stack OFF; whether the stacked learner solves c1d on the posed path is unmeasured.
 CANONICAL_PROBLEMS = ("ii.xor", "ii.twin", "c1d")
+
+
+#: the posed side's line-set ops (readout widening law R1). Read from readout/posed_problem.py, where
+#: the posed path owner declares them when the ops exist; until then nothing is emitted (the op would
+#: be refused by the posed source's validation and close a solve that is otherwise good)
+def _line_set_ops():
+    from snn_data_lake.readout import posed_problem
+
+    return tuple(getattr(posed_problem, "LINE_SET_OPS", ()))
+
+
+def emit_solved(owner, problem_id):
+    """R1: ONE journaled posed event `{"op": "solved", "problem_id"}` through the owner's common
+    writer (append-first, like every op). It carries no line map: the ACTOR stamps its own line map,
+    t_post and rank-rule version when it applies the event. Returns whether it was emitted."""
+    if "solved" not in _line_set_ops():
+        return False
+    owner._g9_apply_source({"op": "solved", "problem_id": problem_id})
+    return True
+
+
+def held_items(owner, problem, seed, *, pool=None):
+    """R4's held-item read for one posed problem: one bool per taught episode of the problem's first
+    teach epoch, in teach order (answer == the probe's taught label), learning OFF, no event, through
+    `PosedActor.read_held` (the actor restores its own state on exit). `pool=None` reads the owner's
+    live reservoir (forked by the actor), else that pool copy, so a leave is judged before it is
+    applied. Frozen learners are read the same way: any actor in the owner's registry."""
+    actor = owner._g9_actors[problem.id]
+    (epoch,) = problem.teach_epochs(seed, 1)
+    return tuple(
+        actor.read_held([[turn.text, turn.role, None] for turn in episode], pool=pool)
+        == episode[-1].label
+        for episode in epoch
+    )
 
 
 class CanonicalGrowthAdapter:
@@ -1357,6 +1402,17 @@ class CanonicalGrowthAdapter:
                 },
                 ticket=ticket,
             )
+
+    def on_solved(self):
+        """R1: the loop's solve, told to the posed side as one journaled event (`emit_solved`)."""
+        binding, _ = self._require_engine()
+        with binding["owner"]._r2_lock:
+            return emit_solved(binding["owner"], self.problem.id)
+
+    def held_items(self, *, pool=None):
+        """R4: this problem's held items, read through `pool` (None = the live reservoir)."""
+        binding, _ = self._require_engine()
+        return held_items(binding["owner"], self.problem, self.seed, pool=pool)
 
     def attempt(self, epochs):
         """Resume the durable teaching cursor; never redraw an epoch after restart."""
