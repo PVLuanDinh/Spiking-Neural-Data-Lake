@@ -23,7 +23,7 @@ section 2.7 (the runner, its carriers, G6's own (e) instruments), 2.11 (C16, C17
   last three only when the caller supplies `validate` / `wake_request`). The runner never ticks the brain,
   never advances wake chronology and never issues a motor command (asserted on `brain._step`).
 
-  PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.staged_sleep_bout   (self-check, brain-free)
+  PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.engine.staged_sleep_bout   (self-check, brain-free)
 """
 
 import json

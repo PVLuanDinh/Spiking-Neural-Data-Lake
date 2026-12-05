@@ -231,13 +231,42 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # ophys_ingest, c868f86f moves d_r0_part_a and ophys_layout from tools/ into src; all four are
     # REGIONS rows only (never LEGACY_REGIONS), each differing from its region, and neither commit
     # re-pinned: 336 + 4 = 340 (re-derived by import on e20f11b3; exactly _MOVED's new members).
+    # 2026-11-19/GAP7 commit 2: infra.paired_statistic (the seed-paired statistic, moved out of
+    # instruments/paired_contrast) is a REGIONS row only (never LEGACY_REGIONS, so _LEGACY and the
+    # moved set above are untouched) and differs from its region, so _MOVED gains exactly that name:
+    # 340 + 1 = 341 (derived statically from the REGIONS diff; the orchestrator's run measured 341).
+    # 2026-11-19/GAP7 commit 10: instruments.neuronal_avalanches was merged into
+    # reservoir.criticality_regulator and its file deleted, so its REGIONS row left (LEGACY_REGIONS
+    # is frozen and keeps the old label, as for spiking_lm_serve): _MOVED loses exactly that name,
+    # 341 - 1 = 340 (derived statically from the REGIONS diff; nothing else changed).
+    # 2026-11-23, the integrator's single re-pin at the G9LIVE + GAP7 landing (merge 27fc8f2d):
+    # G9LIVE registers exactly one new module, growth.goal_handle, a REGIONS row only (never
+    # LEGACY_REGIONS) that differs from its region, and the G9LIVE lane did not re-pin. Measured by
+    # import, not assumed: base 565cf4e1 imports 340, the G9LIVE head 3784e145 imports 341, the
+    # GAP7 head 7dd7dd52 imports 340, the merged head imports 341; the set difference merged minus
+    # base is exactly goal_handle and paired_statistic added and neuronal_avalanches removed:
+    # 340 + 1 = 341.
+    # 2026-11-23/GAP7 commit 5, added on top of the landing's 341 above (not a restated total):
+    # readout.inseparable_problem (the inseparable mapping's problem vocabulary and encoder, moved
+    # out of instruments/inseparable_mapping) is one more REGIONS-only moved name (never
+    # LEGACY_REGIONS) that differs from its region. Measured by import on the compose tree
+    # 2026-11-29: 342; the set difference against int3 679990d3 is exactly inseparable_problem, so
+    # commits 6-7 add no moved name: 341 + 1 = 342.
     # 2026-11-15/final project (P4c): allen_drift is a REGIONS row only (moved from tools/; the two
     # research studies folded into d_r0_part_a and representational_drift); ophys_layout retired
     # (its condition: read_field supplied): 340 + 1 - 1 = 340 (re-derived by import).
     # 2026-11-29/D14: gates.reservoir_rebuild_gate is a REGIONS row only (never LEGACY_REGIONS),
     # differing from its region, so _MOVED gains exactly that name: 340 + 1 = 341 (measured on
     # the merge of origin/main 64fe17cb).
-    assert len(S._MOVED) == 341 and "claustrum" not in S._MOVED
+    # 2026-12-03, landing int3 + the parked stacks (compose 9f96e701) onto origin/main cefb75a6:
+    # both histories above are kept. Measured by import on the merged tree, not summed: 343. The set
+    # difference merged minus compose is exactly allen_drift and reservoir_rebuild_gate added and
+    # ophys_layout removed (origin/main's two entries above): 342 + 2 - 1 = 343.
+    # Then the GAP4 lane merge (490de9a3) adds instruments.gap4_cap_printer, a REGIONS-only moved
+    # name: measured by import 344, set difference exactly gap4_cap_printer: 343 + 1 = 344.
+    # 2026-12-05, PR 33 (draft only): readout.block_rank is a REGIONS-only moved name (dated EXEMPT
+    # row, no caller): measured by import 345, set difference exactly block_rank: 344 + 1 = 345.
+    assert len(S._MOVED) == 345 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

@@ -375,8 +375,6 @@ class SpikingInteractionLearner:
         t_post=None,
         naca=None,
         stack=None,
-        readout_zoo=None,
-        readout_kinds=None,
     ):
         self.responses = list(responses)  # response label names (intents / actions)
         self.n_in = int(n_in)
@@ -453,11 +451,11 @@ class SpikingInteractionLearner:
         # OFF -> the learning path is BYTE-IDENTICAL to today. It stabilizes plasticity only and adds NO
         # actuator route (this router stays intent-recognition only).
         self.stack = stack
-        # OPT-IN heterogeneous spiking readout (NeuronZoo, duck-typed): feeds each neuron's membrane read
-        # through a small point-neuron POOL. None -> the linear membrane read is BYTE-IDENTICAL. The
-        # enabled path is NOT byte-identical (re-baseline routing before enabling); intent-recognition only.
-        self.readout_zoo = readout_zoo
-        self.readout_kinds = readout_kinds
+        # RETIRED 2026-12-05 (Luan's yes, docs/handoff/phase-b/G8-ARM-II-RETIREMENT-1205.md): the opt-in
+        # zoo readout is deleted. These two fields stay, inert and always None, ONLY to keep the saved
+        # G0(c) checkpoint's attribute set (_merge_state requires it equal to a fresh learner's).
+        self.readout_zoo = None
+        self.readout_kinds = None
 
     def encode(self, stimulus):
         """Spike-encode a stimulus into a SPIKE TRAIN: one spike per input synapse at a discrete
@@ -478,26 +476,7 @@ class SpikingInteractionLearner:
         v = 0.0
         for i, t in enumerate(code):
             v += neuron.w[i] * self._psp(self.t_post - t)
-        if self.readout_zoo is None:
-            return v  # BYTE-IDENTICAL linear membrane read (default)
-        # OPT-IN heterogeneous spiking readout: pass the membrane read v through a small cached pool of
-        # point neurons; the pool's total spike count is the decision variable. Not byte-identical.
-        pool = getattr(neuron, "_zoo_pool", None)
-        if pool is None:
-            from snn_data_lake.growth.neuron_zoo import SAFE_KINDS, sample_population
-
-            pool = sample_population(
-                8,
-                seed=self.seed * 7919 + self.neurons.index(neuron),
-                kinds=self.readout_kinds or SAFE_KINDS,
-            )
-            neuron._zoo_pool = pool
-        total = 0
-        for cell in pool:
-            cell.reset_state()
-            for _ in range(32):
-                total += cell.step(v)
-        return float(total)
+        return v  # BYTE-IDENTICAL linear membrane read (default)
 
     def _argmax_label(self, code):
         drives = [self._drive(n, code) for n in self.neurons]
@@ -792,6 +771,10 @@ class SpikingInteractionLearner:
             for name in set(fresh) - set(attrs):
                 attrs[name] = fresh[name]
             tree = {"__cls__": tree["__cls__"], "attrs": attrs}
+        saved = tree.get("attrs") if type(tree.get("attrs")) is dict else {}
+        if any(saved.get(k) is not None for k in ("readout_zoo", "readout_kinds")):
+            # G8 arm (ii) retirement 2026-12-05: a zoo learner's weights must not answer linearly
+            raise ValueError("REFUSED: checkpoint carries the retired readout_zoo state")
         _merge_state(self, tree)
         return {"schema": d["schema"], "ring_dropped": dropped}
 
@@ -890,7 +873,7 @@ class SpikingInteractionLearner:
                     self._redo_count += 1
                     redone += 1
             elif kind == "sleep_bout":
-                from snn_data_lake.instruments.staged_sleep_bout import (
+                from snn_data_lake.engine.staged_sleep_bout import (
                     bout_progress,
                     decode_bout,
                     learner_bout,
@@ -2748,6 +2731,89 @@ def _conversation_generalization_selfcheck():
     if brain.arm.lake_wm is not None:  # brain never ticked -> usually no lake file
         brain.arm.lake_wm.close(remove=True)
     return base_fw_acc, before, ss_acc, fb_acc, ctl_acc, blind_ss, blind_fb
+
+
+# ---- manifest ------------------------------------------------------------------------------------
+
+
+def declare_ports(manifest):
+    """FCC E5 registrant: the readout's three IN ports (features_in, reward_in, grown_drive_in)."""
+    from snn_data_lake.engine.wiring_manifest import Port
+    from snn_data_lake.readout import _IXN_INTENTS
+    from snn_data_lake.reservoir.recurrent_pool import N as _pool_units
+
+    # Owner drawing connection 4 (reservoir): the pool's 256-vector mean activity is the
+    # feature vector `respond(features)` consumes (shaped per turn by g5_readout_cells'
+    # pool_features on the posed path). Shape DERIVED from the pool's pinned birth constant,
+    # never retyped. sum: features are one pool's mean activity, added across carriers.
+    manifest.declare_port(
+        "interaction_learning",
+        Port(
+            name="features_in",
+            region="cortex",
+            shape=(_pool_units,),
+            dtype="f4",
+            unit="activity",
+            encoding="VEC_DENSE",
+            kind="IN",
+            declaring_module="interaction_learning",
+            join_policy="sum",
+        ),
+    )
+    manifest.declare_edge("recurrent_pool", "activity_out", "interaction_learning", "features_in")
+    # Owner drawing connection 5 (readout): the RPE third factor gating this learner's
+    # R-STDP (the reward that tunes the readout; dopamine_nuclei.da_out is ALREADY declared,
+    # T029). The consumer declares its subscription and THE edge -- the registrant
+    # convention. The modulator hop (competence_executive.DopamineModulator) is disclosed in
+    # DESIGN-E5.md section 3.5 and is NOT a manifest hop.
+    # PHASE 4 (reviewer condition) -- THE UNIT, stated with file:line, not smoothed: da_out
+    # is the [0,1] phasic DA level (da_level rectifies and clips,
+    # faculties/dopamine_nuclei.py:126-129), so "level01" is TRUE OF THE WIRE at both ends,
+    # and check_types enforces unit EQUALITY along the edge (engine/wiring_manifest.py:
+    # 202-223) -- a consumer-only "signed" unit reds the edge, and inventing a unit is
+    # refused. OFF the wire, the deposit's third factor is SIGNED: the posed-path producer
+    # converts the modulator's output in BrainProducer.to_signed
+    # (instruments/g5_readout_cells.py:619-623, applied at :639) to [-1,+1], and this
+    # module's own interact TEACHING branch (the method above) deposits -1.0 directly --
+    # values level01 cannot carry. The manifest has no signed unit and no way to name a
+    # hop, so the MISMATCH stays disclosed (here and in LANE-REPORT-E5.md) as a FINDING:
+    # this row names the WIRE's payload; the sign is added beyond the port, off the
+    # manifest.
+    manifest.declare_port(
+        "interaction_learning",
+        Port(
+            name="reward_in",
+            region="cortex",
+            shape=(1,),
+            dtype="f4",
+            unit="level01",
+            encoding="SCALAR_DENSE",
+            kind="IN",
+            declaring_module="interaction_learning",
+            join_policy="sum",
+        ),
+    )
+    manifest.declare_edge("dopamine_nuclei", "da_out", "interaction_learning", "reward_in")
+    # Owner drawing connection 6 (return), phase 3: the grown units' drives back into the brain's
+    # own learner (the G9 context: chat_grown_drives computes one drive per chat intent). sum:
+    # one accumulated drive per intent slot. grown_code's label comes from the annex
+    # (brain_atlas.GROWN_NEURON_ANNEX, owner D-543); this consumer declares its subscription and
+    # THE edge (the registrant convention). Shape DERIVED from the intents table, never retyped.
+    manifest.declare_port(
+        "interaction_learning",
+        Port(
+            name="grown_drive_in",
+            region="cortex",
+            shape=(len(_IXN_INTENTS),),
+            dtype="f4",
+            unit="drive",
+            encoding="VEC_DENSE",
+            kind="IN",
+            declaring_module="interaction_learning",
+            join_policy="sum",
+        ),
+    )
+    manifest.declare_edge("grown_code", "return_out", "interaction_learning", "grown_drive_in")
 
 
 def main():

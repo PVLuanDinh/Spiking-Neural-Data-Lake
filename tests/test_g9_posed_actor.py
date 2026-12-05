@@ -10,8 +10,8 @@ from test_r2_replay_hydration import _close_for_restart, _private_brain, _restar
 def _bind(brain, *, n=2, origin="born", arm="RSTDP_BRAIN", population=None, routing=None):
     from snn_data_lake.growth.grown_code import GrownUnit
     from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
-    from snn_data_lake.instruments.taught_problems import PROBLEMS
     from snn_data_lake.readout.posed_problem import unit_rows
+    from snn_data_lake.readout.taught_problems import PROBLEMS
     from snn_data_lake.substrate import home
 
     problem = PROBLEMS["ii.xor"]
@@ -77,7 +77,7 @@ def _bind(brain, *, n=2, origin="born", arm="RSTDP_BRAIN", population=None, rout
 
 
 def _episode():
-    from snn_data_lake.instruments.taught_problems import PROBLEMS
+    from snn_data_lake.readout.taught_problems import PROBLEMS
 
     return next(iter(PROBLEMS["ii.xor"].teach_epochs(0, 1)))[0]
 
@@ -150,7 +150,7 @@ def test_posed_checkpoint_and_pending_event_survive_real_restart():
 
 
 def test_learning_off_read_preserves_weights_and_traces():
-    from snn_data_lake.instruments.taught_problems import Turn
+    from snn_data_lake.readout.taught_problems import Turn
 
     with _private_brain() as (brain, _):
         _, _, actor = _bind(brain)
@@ -178,12 +178,15 @@ def test_complete_actor_carrier_keeps_real_replay_ring_and_clock_join():
         expected = actor.reader.learner._snapshot()
         assert actor.reader.learner._replay_ids == [actor.last_event_id]
         saved = actor.state_dict()
-        restored = PosedActor.restore(saved, brain._g9_birth_records())
+        restored = PosedActor.restore(saved, brain._g9_birth_records(), brain._reservoir_of)
         assert restored.reader.learner._snapshot() == expected
+        # F32: the carrier is bound to THE reservoir's parameters; a factory pool cannot take it
+        with pytest.raises(PosedRefused, match="not reconstructible"):
+            PosedActor.restore(saved, brain._g9_birth_records())
         broken = copy.deepcopy(saved)
         broken["clock"] += 1.0
         with pytest.raises(PosedRefused, match="G9_RETURN_CLOCK_JOIN"):
-            PosedActor.restore(broken, brain._g9_birth_records())
+            PosedActor.restore(broken, brain._g9_birth_records(), brain._reservoir_of)
 
 
 def test_real_resource_unit_and_silencing_reds():
@@ -532,7 +535,7 @@ def test_learned_return_changes_brains_own_next_answer_untrained_and_random_do_n
 
 def _malformed_teaches(actor):
     """Deterministic input errors that the actor itself refuses (finding A1)."""
-    from snn_data_lake.instruments.taught_problems import Turn
+    from snn_data_lake.readout.taught_problems import Turn
 
     width, rows = len(actor.reader.learner.neurons), len(actor.port.rows)
     episode = _episode()
@@ -575,3 +578,16 @@ def test_malformed_effect_is_refused_before_append_and_restart_recovers():
         restarted = _restart(private)
         assert restarted["fault"] is None
         assert restarted["semantic"] == expected
+
+
+def test_a_posed_episode_reads_a_fork_and_leaves_the_live_reservoir_untouched():
+    """F32 (owner 2026-12-05 04:56Z): the actor's pool is a fork of THE reservoir (same parameters,
+    not the same object); a whole taught posed episode leaves the live pool's state unchanged."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        pool = actor.reader.drive._pool
+        assert pool is not brain.reservoir
+        assert pool.params_fingerprint() == brain.reservoir.params_fingerprint()
+        before = brain.reservoir.fingerprint()
+        _teach(brain, actor)
+        assert brain.reservoir.fingerprint() == before
