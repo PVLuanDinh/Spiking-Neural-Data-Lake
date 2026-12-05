@@ -138,8 +138,10 @@ Overall, applied in this order:
 | CROSSES BAND | any seed is CROSS, and the label is not REACHES | returns to C+D with the table |
 | INCONCLUSIVE | anything else | goes to C+D; no build |
 
-What CROSSES BAND leads to is still in debate between C and D (r1 fold, 19:36Z): it stays its own outcome
-returning to C+D here until their signed form arrives; no sweep seed runs before that.
+DECIDED (C+D, round 3, 19:37Z; letters differed, so the stated tie rule applied): CROSSES BAND is always its
+own outcome and returns to the reviewers. It never counts as REACHES. Losing position, recorded: the merged form
+(CROSS on 6 or more of 8 seeds counts as REACHES if the above-band candidate re-reads above 1.02 on kick set B
+with 60+ pairs), signed by C, withdrawn by D. `d2_read.py` already applies it this way.
 
 The climb's A read is selected upward, which makes NULL harder to reach. That bias is in the conservative
 direction.
