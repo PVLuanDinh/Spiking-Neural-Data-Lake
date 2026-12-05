@@ -1,4 +1,4 @@
-# G10 extra-units fixture look: criteria (2026-12-05, written before the look; awaiting both reviewers)
+# G10 extra-units fixture look: criteria (2026-12-05, written before the look; confirmed by both reviewers 19:59Z with two pins, folded here before the look runs)
 
 UNCERTIFIED draft, not to merge. A fixture look for Amendment 5 r1, Part 1(a), of
 `g10-shared-weights-testbed-PLAN-2026-12-05.md`. Report only. Claims nothing toward G10. No board seed.
@@ -34,11 +34,17 @@ control is worth running.
 
 ## The reading, fixed now
 
-- NO MOVEMENT: on BOTH seeds the chosen problem's cost under `extra` is equal to or higher than under
-  `plain` (in presentations; a capped sitting counts as 320). Then the capacity control is not run and the
-  record reads "not pursued, two fixture seeds". Never "capacity does not help". Not a null under P8.
-- Otherwise (cost lower under `extra` on at least one seed): the capacity control goes ahead, sized from the
-  costs printed here.
+- COULD NOT BE ADDED (reviewer A's pin, checked first): if every unit is refused by the silence rule on BOTH
+  seeds, the record reads "capacity could not be added under the silence rule on reused words", not "no
+  movement". That finding goes straight to the real rung's design; the control is not run.
+- NO MOVEMENT: on neither seed is the chosen problem's cost under `extra` at least 4 presentations (one
+  pass) lower than under `plain` (reviewer B's pin: a drop of 1 to 3 is single-sitting noise; a capped
+  sitting counts as 320; a seed with every unit refused counts as not lower). Then the capacity control is
+  not run and the record reads "not pursued, two fixture seeds". Never "capacity does not help". Not a null
+  under P8.
+- Otherwise (cost under `extra` at least 4 lower than `plain` on at least one seed): the capacity control
+  goes ahead. Its size is not set here (still with the reviewers); no board seed until it is settled.
+- Refused and admitted unit counts are printed per seed in every case.
 - Reported beside it, deciding nothing: `sham` cost; `extra` minus `sham`; units admitted and refused;
   earlier solved items lost at the chosen problem's end under each sitting; the fresh twin's cost.
 - Nothing else is read. No second position, no second k, no further seed is tried after seeing the costs.

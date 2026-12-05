@@ -522,7 +522,9 @@ sized from the look's spread, written here with the board line before any seed).
   control can be built now on the PR 44 stack. The stream is stream B up to and including the chosen
   problem; it ends there, because a later problem on a learner whose port holds another problem's units is
   refused by the one-problem port. If the reviewers want the stream to continue past the chosen problem,
-  the control waits for the port and nothing is built.
+  the control waits for the port and nothing is built. ACCEPTED by both reviewers (19:59Z). Limits: the
+  control's label speaks for that one problem only (its cost and items lost at its end); nothing about later
+  problems, the problems 1-12 mean, the plateau or the route line.
 - Cells: `combined` (reported), `combined.capacity` (JUDGED: `combined`, and the chosen problem gets one
   batch of k units whose outputs learn), `combined.sham` (the judged comparator: the same units with every
   output weight held at zero, the existing `hold_outputs`), `plant.swap`.
@@ -568,6 +570,11 @@ capacity control reads CAPACITY LOWERS THE COST.
   first choice of port owner.
 - No plateau claim in either part (amendment 4's owed line 2). May not be said whatever the result:
   "scales", "never forgets", "recursive", "growth" for Part 1, anything about the engine or live learner.
+
+Part 1 look criteria CONFIRMED by both reviewers 19:59Z with two pins (a drop counts only at 4 or more
+presentations; all units refused on both seeds = "capacity could not be added under the silence rule on
+reused words"). Control sizing is still in debate (reviewer A: effect 4, SD scaled by 1.353; reviewer B:
+effect 20, bars at -20, INCONCLUSIVE if the minimum detectable effect is above 20); left blank here.
 
 Sample size (P1), Part 1(b): measured SD: owed to the look (two fixture seeds give a spread, not an SD; the
 count is sized from it and from amendment 4's per-seed spread, and written here before any seed). effect: 4
