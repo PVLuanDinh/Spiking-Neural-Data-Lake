@@ -58,3 +58,15 @@ eight (report only; the band rule on attempt 4 is B's test). i.S0C1 never reache
 history=False its probe texts are not a complete distinct item set (the delayed cue rides on earlier turns), so it is
 an ineligible row, not a contradiction in the problem. Nothing else ran; attempt 4 waits on G3's adapter commit
 (accepts c1d and S0C1) read by reviewers A and B.
+
+## Attempt 4 (21b526d, population build PR 23 6213f824, A = c1d, B = ac1d): STOPPED by the cloud runner, no result
+
+Launched 2026-12-05 11:06Z on 9960-9967, 4 in parallel, each in a fresh throwaway home. At 13:06Z the cloud session's
+background-command limit (2 h, the maximum allowed) killed the batch. The first wave (9960-9963) was still running at
+full CPU, its lakes growing (about 8.5 MB each). The second wave (9964-9967) never started. No seed wrote a result
+file. Nothing was read or opened: no solve state, unit count, B accuracy or guard. Under the one-attempt cap (A3 r2
+item 6) this attempt is aborted by infrastructure, not failed. Whether it counts as the one attempt, and where a
+re-run may execute (a host without a 2 h limit), is for reviewers C and D.
+
+Cost seen: attempts 2-3 (no growth) took about 9 min per seed. c1d grows, and a seed takes more than 2 h, so at 4 in
+parallel the eight seeds need more than 4 h of wall time.
