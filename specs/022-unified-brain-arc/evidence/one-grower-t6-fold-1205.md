@@ -707,8 +707,12 @@ items are lost; any cell on more than 6 seeds.
    failed restore.
 3. A commit must also show PROGRESS on the new problem, not only zero loss ("nothing lost" may be "nothing
    learned").
-4. **Candidate fix, not adopted: an admission content rule.** Form to test: hard on filler lines (no new
-   unit reads an always-on line), soft elsewhere (the commit read decides). Adopted only if its fixture
+4. **Candidate fix, not adopted: an admission content rule.** Form to test (CHANGED by both reviewers,
+   relay 17:04Z, after the G10 testbed on PR 28): the FIRING form, "a new unit is silent on every held
+   text" (checked through a per-line index), not the lines form "reads no held or filler line": a unit
+   that needs a met word together with a new word is the unit reuse requires. Removing filler deposits is
+   NOT a fix (on the G10 testbed it made things far worse). The earlier wording was: hard on filler lines
+   (no new unit reads an always-on line), soft elsewhere (the commit read decides). Adopted only if its fixture
    cell holds worst loss 0 on all six seeds AND c1d learns no worse than its fresh control. If adopted, the
    note states its limit (52 input lines; it forbids reuse of lines a held problem uses; it cannot be the
    last rule).
@@ -719,3 +723,61 @@ No refusal rate is to be quoted from the six count-only seeds.
 
 Withdrawn in round 2 by both reviewers: the wake-rest cascade and replay as the mechanism here.
 Build order (this thread's): after the fixture additions (script rows v4 and v5).
+
+## 23. The mechanism fixture, additions (2026-12-05; counts only, diagnostic, no claim, no cell adopted)
+
+Rows appended to `retention-forgetting-fixture-1205.jsonl` (now 168): the posed-door cell (pre-stated
+4c547ea1), per-item rows and the c1d-alone controls (6ec22f23), the round-2 rows (0f89bece). Seeds 9100 to
+9105 in order. The learner has NINE label neurons; i.S0C0 and c1d both answer GREET or GOAL; i.S0C0's 8
+items are 4 texts twice ("oak ..." GREET, "elm ..." GOAL), so 4 of 8 is one label's items.
+
+| row | lost at end | worst at any epoch | lost at the 3 admits | lost at the 3 round ends | c1d right of 32, before -> end |
+|---|---|---|---|---|---|
+| a as found | 4 4 4 4 4 4 | 4 4 4 4 4 4 | 0,4,4 on all six | 4,4,4 on all six | 14->16 16->16 16->28 16->16 20->16 16->28 |
+| d.row | 0 0 0 0 4 4 | 4 4 4 4 4 4 | 0,0,0 x3; 0,0,2; 0,0,2; 0,0,4 | 0,0,0 x3; 0,2,0; 0,2,4; 0,4,4 | 16 22 16 16 16 22 at end |
+| e.active | 0 0 0 0 4 4 | 4 4 4 4 4 4 | 0,0,4; 0,0,0; 0,0,4; 0,0,4; 0,0,0; 0,0,0 | 0,4,0; 0,0,0; 0,4,0; 0,4,0; 0,0,4; 0,0,4 | 16 25 16 16 16 27 at end |
+| g combined | same as e.active on every seed | | | | |
+| A: e.active + confined units | 0 0 0 0 0 0 | 0 0 0 0 0 0 | 0,0,0 on all six | 0,0,0 on all six | 14->29 16->29 16->32 16->24 20->23 16->16 |
+| B: d.row, units masked out of held reads | 0 0 0 0 0 0 | 0 0 0 0 0 0 | 0,0,0 on all six | 0,0,0 on all six | 16 22 16 16 16 22 at end |
+| c1d alone, stack on (fresh control) | | | | | 10->32 3->19 1->22 2->16 2->16 0->16 |
+| c1d alone, stack off | | | | | 10->17 3->32 1->22 2->16 2->16 0->29 |
+| posed-door learner (no stack, t_post 52) | 4 4 0 0 0 0 | 4 4 4 4 4 4 | | | 16 16 20 16 16 16 at end |
+
+Notes on the rows: the "before" count of a carried cell is read after i.S0C0 was taught, the fresh
+control's before any teaching, so the two "before" columns are not the same thing. The posed-door learner
+did not solve i.S0C0 (4 4 4 4 4 4 right of 8 at baseline, 6 on 9101): on the text code it is no retention
+testbed. Stable c1d validation run: 0 of 6 for the fresh control with the stack on, 1 of 6 with it off,
+0 of 6 in A and B.
+
+**What the counts say (the author's reading; A and B decide).**
+1. **One label swings.** At every epoch end with a loss the lost items carry ONE label (mixed at 2 of 2160
+   epoch reads, both with consolidation off). In cell a c1d's 32 items are answered with one constant label
+   at 131 to 153 of 180 epoch ends on five seeds (31 on 9105), and the lost held label is the opposite of
+   the label c1d is mostly being answered with at 155 to 172 of about 178 loss epochs on those five (93 of
+   167 on 9105). At the end of cell a the GREET-minus-GOAL drive has the same sign and nearly the same size
+   on all four held texts: one neuron wins every text.
+2. **The always-on input grows.** The GREET and GOAL drives on the empty text (every line a filler) end at
+   48 to 149 in cells a, d.row, e.active, g and B, against about 2 before; in cell A they end at 2 to 38.
+3. **The grown route is confirmed (cell B):** with the frozen rows held and c1d's units masked out of the
+   held reads, nothing is lost at any of the 1080 epoch reads. d.row without the mask loses 4 at some
+   epoch on all six seeds.
+4. **Cell A holds worst loss 0 on all six seeds, at every one of 1080 epoch reads, at every admit and
+   every round end,** and c1d ends at 29 29 32 24 23 16 against its fresh control's 32 19 22 16 16 16
+   (higher on four seeds, equal on one, lower on 9100). What cell A is: deposits and stabilizers on the
+   taught item's own lines only (e.active), PLUS units confined to c1d's own word lines and off every
+   line inside their window in a held text. It is the LINES form, with a frozen-row rule beside it; it is
+   not an admission rule alone. **The firing refusal removed 0 units on every seed** (after the confinement
+   no unit crossed on a held text), so the FIRING form by itself is untested here: that needs a cell with
+   the firing refusal and no confinement.
+5. **The commit-shaped (end-of-trial) read** passes d.row, e.active and g on four of six seeds although each
+   of them lost 4 items at some epoch on all six. A check at commit alone would have accepted those four
+   runs; whether that is acceptable is exactly section 22 line 1's "a unit under trial does not drive held
+   reads before commit".
+6. **c1d at this budget sits at the known limit.** Alone on a fresh learner with the stack on it ends at 16
+   of 32 on three seeds and never holds a stable run; cell a carried is no worse than that. So "c1d barely
+   learns" is not a second, carried-learner finding; it is the 27-unit / 180-epoch fixture budget (the
+   registered arm has 52 units and 400 epochs per attempt) on a learner whose stack repair is G2's.
+
+**Not run:** the firing form alone; cell A without e.active (confined units on the as-found learner); the
+registered budget; more than six seeds; any 256-wide pool-feature learner.
+
