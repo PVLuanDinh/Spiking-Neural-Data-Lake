@@ -185,6 +185,11 @@ wrong at an epoch-end read inside a trial") is read only when all 8 seeds are re
 the retention half is UNREAD for that cell, and an unread half adopts nothing. The learning line is
 paired only on seeds readable in the cell AND run in C0, the result states that count, and it needs at
 least 6 such seeds or the learning half is unread.
+Two lines kept from the confirmation (A and B, 17:59Z): with fewer than 8 seeds in the learning half the
+"at most one exception" allowance stays at ONE and does not scale (B); when a seed's held problem is
+unsolved and the retention half is therefore unread for a cell, the result says "unread", never "failed"
+(A). Recorded losing position: a six-seed floor for the retention half (A), given up for the stricter
+all-8 reading.
 
 **The masked word, named (B).** One of c1d's own word lines sits inside the mask of (a) and L: the word
 is **cog** (slot R1, a distractor), on input line 8. The mask of (a) is lines 0 to 9, the same on every
