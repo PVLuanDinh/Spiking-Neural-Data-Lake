@@ -308,3 +308,18 @@ stays while CI1's frozen path imports it" acceptable as a dated item?
   could be run only as a labelled feasibility read that sets nothing.
 - **For G10 meanwhile:** no path grows a second problem on one home without beta. A G10 sitting design that
   needs growth on several problems before the amendment would need its own ruling, not a default here.
+
+## 12. Folds on `accept_values` (2026-12-05 10:53Z relay; A+B confirmed 6f99bcd0)
+
+1. Static red `test_nothing_in_src_calls_accept_values` (call or name string): no settings source can reach
+   it. The reviewers asked for it to be named "in the same list as the code firewall"; that list is not on
+   this branch (it is G10's, PR 35), so the G10 thread adds this test's name to it when it re-merges. Owed.
+2. Refused while any taught problem has an unsettled batch (sized under the old values). Red.
+3. Refused on a ledger with no pose row. Red.
+4. The restore red now plants a `taught_values_change` row after the watermark as well as the pose rows.
+5. On the brain's grower the ledger's values are set only after every refusal has passed. The change row
+   carries `record` (the amendment's file path or commit) beside the dated note; an empty one is refused.
+6. **Live-restart ask, both row kinds.** T6c's record must name `taught_pose` AND `taught_values_change`:
+   the first live pose and the first use of `accept_values` on the live home are each the owner's own yes.
+7. For section 11 (A): G3's beta amendment must also say how units spent under the old values count once
+   beta is set, and its dated note carries the amendment's commit sha.

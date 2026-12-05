@@ -981,26 +981,41 @@ class Grower:
         ledger = self.ledger
         return None if ledger.values is None else dataclasses.asdict(ledger.values)
 
-    def accept_values(self, dated):
+    def accept_values(self, dated, record):
         """The path for a dated change of the budget values (G3's dev amendment setting beta): on the
         brain's grower the ledger takes the frozen constants as they now stand; on a ledger-only grower
         the caller's ledger already carries them. Writes ONE `taught_values_change` row (from, to,
-        `dated` = the amendment's date and name); a problem posed under the old values may then be
-        posed again under the new ones. Refuses an empty note, the live home, and a change to nothing."""
+        `dated` = the amendment's date and name, `record` = its file path or commit); a problem posed
+        under the old values may then be posed again under the new ones. Refuses: an empty note or
+        record, the live home, a ledger with no pose row, any problem with an unsettled batch (it was
+        sized under the old values: settle first), and a change to nothing. NO caller in src (static red,
+        tests/test_one_grower_t6b.py): a settings source must never reach it."""
         ledger = self.ledger
-        if ledger is None or not isinstance(dated, str) or not dated.strip():
-            raise AdmissionRefused("a values change needs a ledger and its dated amendment note")
+        if ledger is None or not all(isinstance(v, str) and v.strip() for v in (dated, record)):
+            raise AdmissionRefused(
+                "a values change needs a ledger, its dated amendment note and the amendment's record"
+            )
         self._refuse_live_home()
-        if self.percept is not None:
-            ledger.values = taught_values()
         rows = [r for r in ledger.events() if r.get("kind") in (POSE_KIND, VALUES_KIND)]
-        last = None if not rows else rows[-1]["to" if rows[-1]["kind"] == VALUES_KIND else "values"]
-        to = self._values_in_force()
+        if not rows:
+            raise AdmissionRefused(
+                "no taught problem was ever posed on this ledger: nothing to change"
+            )
+        owed = [p for p in ledger.problem_ids() if p != PERCEPT_PROBLEM and ledger.unsettled(p)]
+        if owed:
+            raise AdmissionRefused(f"unsettled batches under the old values: {owed}; settle first")
+        last = rows[-1]["to" if rows[-1]["kind"] == VALUES_KIND else "values"]
+        to = taught_values() if self.percept is not None else ledger.values
+        to = None if to is None else dataclasses.asdict(to)
         if last == to:
             raise AdmissionRefused(
                 "the values in force are the last recorded ones: nothing changed"
             )
-        ledger.record_event({"kind": VALUES_KIND, "from": last, "to": to, "dated": dated})
+        if self.percept is not None:
+            ledger.values = taught_values()
+        ledger.record_event(
+            {"kind": VALUES_KIND, "from": last, "to": to, "dated": dated, "record": record}
+        )
 
     def pose(self, loop):
         """One-grower T6 (first step): a taught problem's grow-attempt loop joins THE grower. It must write

@@ -251,7 +251,7 @@ def test_pose_taught_refuses_the_live_home_and_other_budget_values(monkeypatch):
             with pytest.raises(AdmissionRefused, match="live home"):  # the one constructor itself
                 g.pose_arm(_arm(), PID, lambda n: [], unit_arm="BATCH9", k=8, admission=None)
             with pytest.raises(AdmissionRefused, match="live home"):
-                g.accept_values("2026-12-05 planted")
+                g.accept_values("2026-12-05 planted", "planted.md")
         with pytest.raises(
             Exception, match="admitted population origin"
         ):  # a refused owner binding
@@ -375,13 +375,27 @@ def test_a_dated_values_change_row_lets_a_held_problem_be_posed_again(tmp_path):
     with pytest.raises(AdmissionRefused, match="same arm, k and values"):
         later.pose_arm(_arm(), PID, lambda n: [], **kw)
     with pytest.raises(AdmissionRefused, match="dated amendment note"):
-        later.accept_values(" ")
-    later.accept_values("2026-12-05 planted amendment: beta 1.5")
+        later.accept_values(" ", "planted.md")
+    with pytest.raises(AdmissionRefused, match="amendment's record"):
+        later.accept_values("2026-12-05 planted", "")
+    with pytest.raises(
+        AdmissionRefused, match="nothing to change"
+    ):  # A: no pose row, no change row
+        fresh = gl.Ledger(tmp_path / "fresh.bin", gl.BudgetValues(first=tp.FIRST_BUDGET, beta=1.5))
+        Grower.over_ledger(fresh).accept_values("2026-12-05 planted", "planted.md")
+    later.ledger.open_problem(PID, 4)
+    crash = dict(unit_id=0, problem_id=PID, batch_id=0)
+    later.ledger._append_raw({"kind": "unit", **crash})  # births journaled, spend row missing
+    with pytest.raises(AdmissionRefused, match="unsettled batches under the old values"):
+        later.accept_values("2026-12-05 planted", "planted.md")
+    later.ledger.record_spend(PID, 1, 0)
+    later.accept_values("2026-12-05 planted amendment: beta 1.5", "planted.md@0000000")
     with pytest.raises(AdmissionRefused, match="nothing changed"):
-        later.accept_values("2026-12-05 again")
+        later.accept_values("2026-12-05 again", "planted.md")
     later.pose_arm(_arm(), PID, lambda n: [], **kw)
     change = [r for r in later.ledger.rows() if r.get("kind") == grower.VALUES_KIND]
     assert len(change) == 1 and change[0]["from"]["beta"] is None and change[0]["to"]["beta"] == 1.5
+    assert change[0]["record"] == "planted.md@0000000"
     assert len([r for r in later.ledger.rows() if r.get("kind") == grower.POSE_KIND]) == 1
     old = Grower.over_ledger(_ledger(path))  # the OLD values after the change: refused
     with pytest.raises(AdmissionRefused, match="same arm, k and values"):
@@ -409,6 +423,9 @@ def test_percept_restore_and_its_watermark_ignore_taught_pose_rows(tmp_path):
         blob = eng.growth_state_bytes()
         if taught_rows:
             g.pose_arm(_arm(), "after", lambda n: [], **kw)
+            ledger.values = gl.BudgetValues(first=tp.FIRST_BUDGET, beta=1.5)
+            g.accept_values("2026-12-05 planted", "planted.md")  # a change row after the watermark
+            ledger.values = None
         for _ in range(60):
             eng.observe(*stream.next())
             eng.tick()
@@ -422,3 +439,19 @@ def test_percept_restore_and_its_watermark_ignore_taught_pose_rows(tmp_path):
 
     plain, with_rows = run(0), run(1)
     assert with_rows == plain and plain[2] > 0
+
+
+def test_nothing_in_src_calls_accept_values():
+    """B: budget values are not a writable setting. The only path that changes them has no caller in
+    src, so no settings source (G10's included) can reach it; a caller added later reds here."""
+    callers = []
+    for p in SRC.rglob("*.py"):
+        text = p.read_text(encoding="utf-8")
+        if "accept_values" not in text:
+            continue
+        for n in ast.walk(ast.parse(text)):
+            if isinstance(n, ast.Call) and getattr(n.func, "attr", None) == "accept_values":
+                callers.append(p.relative_to(SRC).as_posix())
+            if isinstance(n, ast.Constant) and n.value == "accept_values":  # getattr by name
+                callers.append(p.relative_to(SRC).as_posix())
+    assert callers == []
