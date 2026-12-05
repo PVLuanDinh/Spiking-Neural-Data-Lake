@@ -703,12 +703,16 @@ class KernelLsmPool(LsmPool):
     def _adapt_thr(self, drive_q):
         """D3: the pool-level threshold from this tick's integer drive `drive_q` (what each unit
         takes in this tick, in quanta): S = sum |drive_q| as one Python int, so P- and
-        thread-independent; thr_q = max(1, (S * c_q) // (n << 16)), floor 1 quantum (a zero drive
+        thread-independent; thr_q = max(1, (S * c_q) // (live << 16)), live = units not left, floor 1 quantum (a zero drive
         never sets thr to 0). REFUSED at thr_q >= 2**24, the float32 exact-integer bound. No
         state of its own: written into the host's `thr` array, which the fingerprint and the
         replay capture already carry."""
         total = int(np.sum(np.abs(drive_q)))
-        thr_q = max(1, (total * self.thr_c_q) // (self.n << 16))
+        # the mean is over LIVE units (reviewer D): a unit that left (PR 31's leave rows, the set
+        # `_left`, which only apply_leave writes) takes no drive, so it must not lower the threshold.
+        # A pool with no leave machinery or no leaves has every unit live.
+        live = self.n - len(getattr(self, "_left", ()))
+        thr_q = max(1, (total * self.thr_c_q) // (live << 16))
         if thr_q >= 2**24:
             raise ValueError(f"REFUSED: adaptive threshold {thr_q} quanta past the float32 bound")
         self._kt.state.arrays["thr"][:] = np.float32(thr_q / 2**self.frac_bits)

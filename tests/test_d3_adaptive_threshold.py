@@ -132,3 +132,16 @@ def test_a_pool_refusal_on_the_live_path_is_named_not_only_counted():
             b.close()
     assert after["reservoir_refusals"] == before["reservoir_refusals"] + 1
     assert "float32 bound" in after["reservoir_last_refusal"], after["reservoir_last_refusal"]
+
+
+def test_the_mean_is_over_live_units_so_a_left_unit_does_not_lower_the_threshold():
+    """Reviewer D: N counts units that left; the divisor is the live count. `_left` is the set
+    PR 31's apply_leave writes (on main no pool has one); set here only to pin the divisor."""
+    pool = _pool()
+    pool._left = {0, 1, 2, 3}
+    u = _drives(1)[0]
+    ext_q = pool._quantize_drive(pool.g * np.asarray(u))
+    s = int(np.sum(np.abs(pool.acc + ext_q)))
+    want = max(1, (s * C_Q) // ((pool.n - 4) << 16))
+    pool.step(u)
+    assert pool._kt.state.arrays["thr"][0] == np.float32(want / 2**pool.frac_bits)
