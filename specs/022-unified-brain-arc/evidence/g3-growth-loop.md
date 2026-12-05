@@ -1257,3 +1257,46 @@ Configuration versioning, Dale and the rebuilt isolation guards retain their con
   size. Neither is a cap. The refusal at growth/feed_readout.py:89-90 is REMOVED at 19bc62b2 with its three pinning tests re-pointed in
   that commit. Still OWED: the fed-unit-joins-the-reservoir build (design options A-E in lanes/engine-1024/g3-grow-row/REPORT.md, under
   the owner's research-and-debate order) and a second hard N = 256 in reservoir/recurrent_pool.py _encoder_shaped (:185-189).
+
+## DATED PRE-DATA AMENDMENT 2026-12-05 (six arm-runner values the registration left open; owner-ruled; no G3 data read)
+
+- **Owner ruling, verbatim** (Luan, project chat, 2026-12-05 01:19Z, answering the coordinator's list whose G3 item read "the six
+  open G3 values, all as recommended?"): "I approve all as recommended". The options and recommendations he ruled on are
+  `G3-OPEN-VALUES-1205.md` (project files, 2026-12-05). Nothing above is edited; each item below fills a value the text above
+  leaves unstated. No G3 seed has run; the only learner reads behind this amendment are build fixtures on exposed dev seed 9000
+  (draft PR 23). Owed: confirmation by reviewers A and B before any seed of a registered family runs.
+- **V1. RANDOM GROWTH's and PRESIZED FROZEN's source (2.8 "the lifecycle's incumbent random source").** The lifecycle's draws
+  are NGSNN units, not grown-segment units, so the clause has no grown-unit reading. Registered: G2/G4's random-unit rule
+  (`instruments/delayed_cue.decoy_units`) expressed as a grown unit. Each unit's 52 input weights are N(0, 1), drawn from
+  `random.Random(s_u)`, where s_u = 9000 + (s - 9000 + unit_id) mod 1000 (G3's block, the targeted source's per-candidate seed
+  rule). Its window is 12 steps and its tau is the learner's. Its threshold is the median, over the taught items' frozen codes,
+  of the unit's peak drive within its window, so it fires on about half the items. It is untrained, unselected and label-free.
+  PRESIZED FROZEN is that same draw at the grid size.
+- **V2. PRESIZED exposure (2.8 "up to the moment the targeted arm reached that size").** "Reached" is read as "through the end
+  of the targeted arm's attempt(s) at that size". A presized network of grid size m is taught every epoch the targeted arm
+  taught while its segment held <= m units, in the same order (the one teaching stream of seed s). Grid sizes above the
+  targeted arm's last size add E = 400 epochs per grid step: the cumulative-exposure rule m x E of D-G2-7, a disclosed reading.
+  It reads validation at each epoch end, learning OFF. It SOLVES at m when those reads hold a STABLE = 10 run, and its future
+  read follows once. R(presized, s) is the smallest grid size that solves and future-solves, else the failure penalty.
+- **V3. Candidate selection (2.5 "SELECT on validation presentations").** Each batch slot draws K = 4 trace-trained candidates
+  (consecutive unit_ids, each with its own seed by V1's rule). It keeps the one with the largest
+  `candidate_lifecycle.contribution(feature, residual)` (Eq. 6, the lifecycle's one scorer). Here feature = the candidate's
+  segment PSP on the validation presentations' probe codes, and residual = y one-hot minus p (D4's softmax of the CURRENT drives,
+  frozen + grown) on the same presentations. Ties go to the lowest unit_id. The losing candidates are never admitted and never
+  journaled. Evaluations are reported as K x items x training epochs plus K x validation presentations per slot. PRESIZED
+  SELECTED draws from the same source against the bare learner's residual, at the targeted arm's candidate-evaluation count up
+  to that size, chosen all at once before its first epoch.
+- **V4. Column coupling (Q-COL).** gamma = 0 for every arm read under this amendment: a batch is 8 E + 1 I uncoupled (BATCH9,
+  `column_latencies` at gamma 0 equals `latency`). T1's coupled COL stays NOT RUN until Q-COL is answered (2.10 unchanged).
+- **V5. Grown read time and candidate-training values.** t_post_g = 13.0, one step after the 12-step window (the learner's own
+  read sits one step after its last input rank). Candidate training adopts the G9 source's values unchanged
+  (`CanonicalGrowthAdapter.grown_source`): initial weight 0.1 per synapse, threshold 1.0, window 12, tau 8.0 (the learner's),
+  eta 0.05, 20 epochs. G3 and G9 share one set (P2).
+- **V6. INCUMBENT's teaching.** On each seed, INCUMBENT is taught as many epochs as the targeted arm actually taught on that
+  seed. It runs as consecutive attempts of up to E = 400 epochs with the stable-10 early end, stopping at its first solve. It
+  runs after the targeted arm on the same seed.
+- **Disclosed limits.** V2's beyond-last-size rule and V3's scorer are this amendment's readings of the owner's "teach through
+  the end of the growing arm's attempt" and "keep the ones that help the validation set most". Candidates have no output
+  synapses before admission, so "help" is read as Eq. 6 residual reduction, not as a change in reads. Reviewers may refute
+  either before any registered seed. No G3 result counts before G2's stack repair (#2135): on dev seed 9000 the canonical
+  learner with its plasticity stack does not solve the separable twin within E.
