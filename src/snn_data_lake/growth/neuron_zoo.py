@@ -351,17 +351,26 @@ def kernel_models():
     """name -> NeuronModel plug-in, for every model ported onto the kernel (Phase B)."""
     from snn_data_lake.growth.adex_neuron import ADEX
     from snn_data_lake.growth.alif_neuron import ALIF
+    from snn_data_lake.growth.izhikevich_neuron import izhikevich_model
     from snn_data_lake.growth.resonate_and_fire import RESONATE
+    from snn_data_lake.growth.srm_neuron import srm_model
     from snn_data_lake.reservoir.kernel_tick import LIF
 
-    return {"lif": LIF, "alif": ALIF, "adex": ADEX, "resonate": RESONATE}
+    return {
+        "lif": LIF,
+        "alif": ALIF,
+        "adex": ADEX,
+        "resonate": RESONATE,
+        "srm": srm_model(),
+        "izhikevich": izhikevich_model(),
+    }
 
 
 @dataclass(frozen=True)
 class NeuronSpec:
     """A pool's neuron-model choice (A22.6). `pure`: one model, every unit. `mixed_r`: born units
     ranked by their encoder row's L2 norm (ascending, ties by index), split into len(names)
-    equal-count bands, band j -> names[j]. `shuf`: mixed_r's per-model counts, assigned by a
+    equal-count bands, band j -> names[j] (SAFE ports only; an opt-in kind runs pure). `shuf`: mixed_r's per-model counts, assigned by a
     permutation seeded with `rule_seed` (A22.2: recording seed + 7_000_000), the non-method control."""
 
     names: tuple = ("lif",)
@@ -380,6 +389,10 @@ class NeuronSpec:
             raise ValueError("a pure spec has exactly one model, a mixed one two or more")
         if (self.rule == "shuf") != (self.rule_seed is not None):
             raise ValueError("rule_seed is shuf's permutation seed, and only shuf's")
+        if self.rule != "pure" and any(n in OPTIN_KINDS for n in names):
+            raise ValueError(
+                f"mixed bands take SAFE ports only (A22.6); opt-in {OPTIN_KINDS} is pure-only"
+            )
 
     def registry(self):
         known = kernel_models()

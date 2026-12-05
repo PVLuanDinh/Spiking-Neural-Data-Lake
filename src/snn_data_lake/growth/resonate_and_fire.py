@@ -99,7 +99,7 @@ def resonate_model(freq_hz=10.0, damping=2.0, threshold=0.3, dt=0.001, scale=130
         _res_fire,
         _res_reset,
         probe_gain=RESONATE_PROBE_GAIN,
-        probe_v_gain=RESONATE_PROBE_V_GAIN,
+        probe_start=(("v", RESONATE_PROBE_V_GAIN),),
     )
 
 

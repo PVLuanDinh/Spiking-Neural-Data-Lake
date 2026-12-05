@@ -87,6 +87,66 @@ def run(neuron, T, drive):
     return list(neuron.fires)
 
 
+# ---- D4 Phase B: the vectorized SoA form of this equation, as a kernel plug-in -----------------------
+# This module stays the equation OWNER (A1.B4). eps and eta are exponentials, so the sums in potential()
+# are exact recursions: psp_m and psp_s hold sum w e^{-(t-ti)/tau}, eta_r holds sum e^{-(t-tf)/tau_r}.
+# Each tick: decay the three traces one step, v = rest + psp_m - psp_s - eta0 eta_r (the potential from
+# inputs and fires BEFORE this tick, as potential(t) reads ti < t), then add this tick's input to both
+# psp traces. A fire adds 1 to eta_r (the soft eta reset); v is recomputed each tick, never reset. The
+# input is the kernel current as one weighted input per tick, the zoo adapter's contract.
+def _srm_integrate(arrays, idx, cur, decay, params):
+    import numpy as np
+
+    p = dict(params)
+    m = arrays["psp_m"][idx].astype(np.float64) * p["dm"]
+    s = arrays["psp_s"][idx].astype(np.float64) * p["ds"]
+    r = arrays["eta_r"][idx].astype(np.float64) * p["dr"]
+    arrays["v"][idx] = (p["rest"] + m - s - p["eta0"] * r).astype(np.float32)
+    arrays["psp_m"][idx] = (m + cur).astype(np.float32)
+    arrays["psp_s"][idx] = (s + cur).astype(np.float32)
+    arrays["eta_r"][idx] = r.astype(np.float32)
+
+
+def _srm_fire(arrays, idx, params):
+    return arrays["v"][idx] >= dict(params)["thresh"]
+
+
+def _srm_reset(arrays, fired, v_reset, params):
+    arrays["eta_r"][fired] += 1.0
+
+
+def srm_model(tau_m=8.0, tau_s=2.0, tau_r=6.0, eta0=2.0, thresh=1.0, rest=0.0):
+    """The SRM kernel plug-in at SRMNeuron's defaults."""
+    from snn_data_lake.reservoir.kernel_tick import NeuronModel
+
+    params = (
+        ("dm", math.exp(-1.0 / tau_m)),
+        ("dr", math.exp(-1.0 / tau_r)),
+        ("ds", math.exp(-1.0 / tau_s)),
+        ("eta0", float(eta0)),
+        ("rest", float(rest)),
+        ("thresh", float(thresh)),
+    )
+    fields = (("psp_m", "<f4"), ("psp_s", "<f4"), ("eta_r", "<f4"))
+    return NeuronModel(
+        "srm",
+        fields,
+        params,
+        _srm_integrate,
+        _srm_fire,
+        _srm_reset,
+        probe_gain=SRM_PROBE_GAIN,
+        probe_start=(("psp_m", SRM_PROBE_PSP),),
+    )
+
+
+#: the behaviour probe's gains for SRM (kernel_tick.NeuronModel): v is recomputed from the traces, so
+#: the probe's start v is never read and tick 0 fires none; psp_m starting at 0.5 PROBE_V with current
+#: gain 3 fires 4, 5, 4 of 8 units on the three probe ticks (30 and up fire all 8 after tick 0)
+SRM_PROBE_GAIN = 3.0
+SRM_PROBE_PSP = 0.5
+
+
 def main():
     srm = SRMNeuron()
 

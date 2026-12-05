@@ -289,6 +289,91 @@ def test_r4_red_resonate_without_rotation_fails_parity():
     assert min(min(_cell_parity(m, _ResonateCell(), d)) for d in _res_drives()) < 0.99
 
 
+def _one_unit(model, drive):
+    q = [np.array([int(round(c * 4096))], dtype=np.int64) for c in drive]
+    st = KernelState([("u", 1)], extra_fields=list(model.fields))
+    kt = KernelTick(st, Synapses.empty(1, 1, 12, 1), 0.9, 0.0, 0, models=(model,))
+    return [t for t, x in enumerate(q) if len(kt.tick(x))]
+
+
+def test_r4_srm_port_matches_its_zoo_cell():
+    from snn_data_lake.growth.neuron_zoo import _SRMCell
+    from snn_data_lake.growth.srm_neuron import srm_model
+
+    rng = np.random.default_rng(1)
+    for d in [[c] * 600 for c in (0.2, 0.3, 0.6)] + [list(rng.random(600) * 0.6)]:
+        assert min(_cell_parity(srm_model(), _SRMCell(), d)) >= 0.99
+
+
+def test_r4_red_srm_without_eta_fails_parity():
+    from snn_data_lake.growth.neuron_zoo import _SRMCell
+    from snn_data_lake.growth.srm_neuron import srm_model
+
+    d = [0.3] * 600
+    assert min(_cell_parity(srm_model(eta0=0.0), _SRMCell(), d)) < 0.99
+
+
+def test_r4_izhikevich_port_matches_its_zoo_cell():
+    """The adapter reports a spike at the top of the NEXT step (same state trajectory), so its
+    ticks shift by -1. Disclosed: at dt 0.5 the post-crossing overshoot feeds u, so a state
+    difference grows ~20x per spike (measured Dec 5: f64 shifting alone drifts 11 ticks over
+    10 000 ticks at drive 0.1). So exact timing holds at strong drive; at weak drive the counts
+    agree over 10 000 ticks, and one step from equal states agrees to f32 rounding."""
+    from snn_data_lake.growth.izhikevich_neuron import izhikevich_model
+    from snn_data_lake.growth.neuron_zoo import _IzhikevichCell
+
+    m = izhikevich_model()
+    for c in (0.1, 0.2, 0.4, 1.0):
+        cell = _IzhikevichCell()
+        q = int(round(c * 4096)) / 4096
+        ref = [t - 1 for t in range(10_001) if cell.step(q)]  # its report of tick 9999 is at 10 000
+        got = _one_unit(m, [c] * 10_000)
+        assert ref and len(got) == len(ref), c
+        if c >= 0.4:
+            assert got == ref, c
+    cell = _IzhikevichCell()
+    for _ in range(7):
+        cell.step(0.3)
+    a = {"v": np.array([cell.v + 65.0], np.float32), "u": np.array([cell.u + 13.0], np.float32)}
+    cell.step(0.3)
+    m.integrate(a, np.arange(1), np.array([0.3]), 0.9, m.params)
+    assert abs(a["v"][0] - 65.0 - cell.v) < 1e-4 and abs(a["u"][0] - 13.0 - cell.u) < 1e-4
+
+
+def test_r4_red_izhikevich_without_recovery_jump_fails():
+    from snn_data_lake.growth.izhikevich_neuron import izhikevich_model
+    from snn_data_lake.growth.neuron_zoo import _IzhikevichCell
+
+    m = izhikevich_model()
+    m = NeuronModel(
+        m.name,
+        m.fields,
+        tuple((k, 0.0 if k == "d" else x) for k, x in m.params),
+        m.integrate,
+        m.fire,
+        m.reset,
+        m.probe_gain,
+    )
+    cell = _IzhikevichCell()
+    ref = [t for t in range(2000) if cell.step(0.2)]
+    assert len(_one_unit(m, [0.2] * 2000)) != len(ref)
+
+
+def test_izhikevich_guard_returns_a_diverged_unit_to_rest():
+    from snn_data_lake.growth.izhikevich_neuron import izhikevich_model
+
+    m = izhikevich_model()
+    a = {"v": np.array([np.inf, 1.0e7, 0.0], np.float32), "u": np.zeros(3, np.float32)}
+    m.integrate(a, np.arange(3), np.zeros(3), 0.9, m.params)
+    assert np.isfinite(a["v"]).all() and a["v"][0] == 0.0 and a["v"][1] == 0.0
+
+
+def test_opt_in_kind_runs_pure_only():
+    NeuronSpec(names=("izhikevich",))
+    with pytest.raises(ValueError, match="SAFE"):
+        NeuronSpec(names=("lif", "izhikevich"), rule="mixed_r")
+
+
 def test_every_ported_model_has_a_distinct_seeing_fingerprint():
     from snn_data_lake.growth.neuron_zoo import kernel_models
     from snn_data_lake.reservoir.kernel_tick import behaviour_fingerprint
@@ -297,13 +382,14 @@ def test_every_ported_model_has_a_distinct_seeing_fingerprint():
     assert len(set(fps.values())) == len(fps)
 
 
-def test_four_model_mix_runs_each_group_as_if_alone():
-    """Unconnected units: a lif/alif/adex/resonate mix gives every unit the train it has in a
+def test_every_model_mix_runs_each_group_as_if_alone():
+    """Unconnected units: a mix of every ported model gives every unit the train it has in a
     one-model kernel (group dispatch leaks nothing across models)."""
     from snn_data_lake.growth.neuron_zoo import kernel_models
 
     models = tuple(kernel_models().values())
-    n, kinds = 16, np.arange(16) % 4
+    n = 4 * len(models)
+    kinds = np.arange(n) % len(models)
     drive = [np.full(n, int(0.6 * 4096), dtype=np.int64) * (1 + (np.arange(n) % 3))] * 300
     mix = KernelTick(
         _state(models, kinds, n), Synapses.empty(n, n, 12, 1), 0.9, 0.0, 0, models=models
