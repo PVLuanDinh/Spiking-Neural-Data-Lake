@@ -58,6 +58,19 @@ v3 cell (asked by the stack's owner, relay 2026-12-05 16:45Z; pushed before it r
              stack), here 52 wide on the text code (the door's own is 256 wide over pool features, not run).
              It differs from f.stack only in the class-default t_post.
 
+v4 rows (asked by the coordinator for A and B's round 2, relay 2026-12-05 16:47Z; pushed before they ran):
+  items.<cell>   for cells a, d (d.row) and f.consolidation: the SAME run again (the runs are
+                 deterministic; the row repeats the first row's counts so a difference would show), with
+                 extra learning-off reads: `lost_by_epoch` = positions of the held items read wrong at each
+                 epoch end (baseline-right only); `labels` = the 8 held items' labels; `drives_before` /
+                 `drives_end` = per held item [GREET drive, GOAL drive, largest other label's drive],
+                 frozen + grown, just before c1d's first unit and at the end.
+  c1d.alone      control: c1d with NO held problem first, cell a's learner and settings (27 units, 180
+                 epochs). c1d.alone.f.stack: the same with the stack off.
+Note on the settings: 27 units / 180 epochs (3 x [9 units, 60 epochs]) is THIS FIXTURE'S choice, not the
+frozen G3 arm setting (batch 9 through the gated loop with a diagnosis each turn, up to 400 epochs per
+attempt with a stable-10 early end, first budget 52). The fixture runs no diagnosis and no gate.
+
 Disclosures: the mechanics were smoke-run once on exposed seed 8900 at 1 round x 3 epochs (does it run;
 no count kept). The finding that started this (record section 18) was seen on dev seed 9000 inside a
 test fixture: it read i.S0C0's items and c1d's CAPACITY diagnosis there, never a grown size at solve,
@@ -83,6 +96,7 @@ PARTS = ("short_term", "homeostatic", "intrinsic", "metaplastic", "ei", "consoli
 CELLS = ("a", "b", "c", "d", "e", "f.stack", "f.tail", *(f"f.{p}" for p in PARTS))
 CELLS_V2 = ("b0", "d.syn", "g")
 CELLS_V3 = ("posed",)
+CELLS_V4 = ("items.a", "items.d", "items.f.consolidation", "c1d.alone", "c1d.alone.f.stack")
 
 
 def build(seed, cell):
@@ -175,13 +189,60 @@ def tail_excluded(learner):
     learner._deposit, learner.stack.stabilize = noting, trimmed
 
 
+def drives(learner, arm):
+    """Per item of `arm`: [GREET drive, GOAL drive, largest other label's drive], frozen + grown."""
+    from snn_data_lake.readout.interaction_learning import text_features
+    from snn_data_lake.readout.posed_problem import chat_grown_drives
+
+    out = []
+    for text in arm.texts:
+        code = list(learner.encode(text_features(text, learner.n_in)))
+        d = [learner._drive(n, code) for n in learner.neurons]
+        d = [x + y for x, y in zip(d, chat_grown_drives(learner, code), strict=True)]
+        named = [d[learner.responses.index(lab)] for lab in ("GREET", "GOAL")]
+        rest = max(
+            x for lab, x in zip(learner.responses, d, strict=True) if lab not in ("GREET", "GOAL")
+        )
+        out.append([round(x, 4) for x in (*named, rest)])
+    return out
+
+
+def run_alone(seed, cell):
+    """Control: c1d with no held problem first."""
+    learner = build(seed, cell[len("c1d.alone") + 1 :] or "a")
+    arm = gc.ArmLearner(learner, GROWN, seed, allowed_block=(seed, seed + 1))
+    before, source, reads = arm.retention_read(), gc.targeted_source(arm), []
+    for _ in range(ROUNDS):
+        units, _evals = source(BATCH)
+        arm._install((*arm.segment, *units))
+        for _ in range(EPOCHS):
+            for episode in next(arm._schedule):
+                arm.reader.teach(episode, episode[-1].label)
+            reads.append(arm._validation_solved())
+    return {
+        "seed": seed,
+        "cell": cell,
+        "stack": learner.stack is not None,
+        "c1d_right_before": before,
+        "c1d_right_of_32": arm.retention_read(),
+        "c1d_validation_stable": bool(gc._stable_run(reads)),
+        "c1d_first_solved_epoch": next((k + 1 for k, ok in enumerate(reads) if ok), None),
+        "units": len(arm.segment),
+    }
+
+
 def run(seed, cell):
+    if cell.startswith("c1d.alone"):
+        return run_alone(seed, cell)
+    detail = cell.startswith("items.")
+    name, cell = cell, cell[len("items.") :] if detail else cell
     learner = build(seed, cell)
     track_active(learner)
     block = (seed, seed + 1)
     first = gc.ArmLearner(learner, HELD, seed, allowed_block=block)
     solved = first.attempt(400)
     base = first.held_read()
+    extra = {}
     if cell in ("b", "b0"):
         for li, neuron in enumerate(learner.neurons):
             settled = learner.stack.relax(li, benna_fusi.RELAX)
@@ -202,6 +263,10 @@ def run(seed, cell):
     guard = protected_lines(learner, first) if cell in ("d.syn", "g") else frozenset()
     arm = gc.ArmLearner(learner, GROWN, seed, allowed_block=block)
     c1d_before = arm.retention_read()
+    if detail:
+        extra.update(
+            labels=list(first.labels), drives_before=drives(learner, first), lost_by_epoch=[]
+        )
 
     def idle():
         return {k for k, on in enumerate(learner._fixture_active) if not on}
@@ -230,11 +295,18 @@ def run(seed, cell):
                     first.reader.teach(held, held[-1].label)
             now = first.held_read()
             worst = max(worst, sum(was > is_ for was, is_ in zip(base, now, strict=True)))
+            if detail:
+                extra["lost_by_epoch"].append(
+                    [k for k, (was, is_) in enumerate(zip(base, now, strict=True)) if was > is_]
+                )
             reads.append(arm._validation_solved())
     now = first.held_read()
+    if detail:
+        extra["drives_end"] = drives(learner, first)
     return {
+        **extra,
         "seed": seed,
-        "cell": cell,
+        "cell": name,
         "stack": learner.stack is not None,
         "s0c0_solved": bool(solved),
         "s0c0_epochs": first.attempts[-1]["epochs"],
@@ -252,8 +324,8 @@ def run(seed, cell):
 
 if __name__ == "__main__":
     out, rest = sys.argv[1], sys.argv[2:]
-    cells = {"v2": CELLS_V2, "v3": CELLS_V3}.get(rest[0], CELLS)
-    seeds = [int(s) for s in rest if s not in ("v2", "v3")]
+    cells = {"v2": CELLS_V2, "v3": CELLS_V3, "v4": CELLS_V4}.get(rest[0], CELLS)
+    seeds = [int(s) for s in rest if s not in ("v2", "v3", "v4")]
     with open(out, "a", encoding="utf-8") as sink:
         for seed in seeds:
             for cell in cells:
