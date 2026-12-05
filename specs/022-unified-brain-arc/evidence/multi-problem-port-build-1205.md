@@ -238,3 +238,37 @@ Step 2b folds (A+B confirmed ccd72c32 from the record, 2026-12-05 21:52Z):
 3. ENTRY GATE FOR 2d (A+B): 2d does not land without these four reds: view sizing, two-actor isolation,
    mid-episode append, keyed restore.
 - 2026-12-05 (found planning 2d): GrownReturnPort.apply's exception rollback assigned the read-only weights view since 2a (AttributeError instead of rollback); fixed in place on the learned half, red test_2a_a_failed_apply_restores_the_learned_weights_in_place. A's line: if the empty-afferents red inside read_held ever fails, the freeze definition is revisited before the red is touched.
+
+## Step 2d-i: part 1 built, carrier/rollback plan r1 for A+B before part 2 (2026-12-05)
+
+Part 1 built (53c9653d): sparse episode views. `grown_code.SparseRows` (one form for both reviewers: a map keyed
+by ROW index holding only rows with activity this episode, missing = resting value, negative zero stored, cleared
+at reset); the saved carrier stays the dense pre-split tree. Reds: sparse equals the dense form and holds no
+resting entry, reset clears it; negative zero kept. Also fixed (c0f3f5b4): apply's rollback after 2a.
+
+Part 2 (second bind joins the population) changes the posed carrier map and rollback. Read in code at 53c9653d:
+- Each actor carrier (`PosedActor.state_dict`) holds units, feed and the port; `Brain._g9_restore_carriers`
+  restores each carrier ALONE and refuses a damaged one by name, the others untouched (binding note item 1).
+- `Brain._g9_snapshot/_g9_restore` snapshot and roll back each actor's units, feed and port separately.
+- `actor_context` publishes `actor.units` and `sync_actor_context` writes `actor.units = updated`.
+With one shared population each of these would copy, restore or overwrite the WHOLE population per actor.
+Proposed (flag on only; flag off byte-identical):
+P1. Carrier map: ONE population carrier under a reserved key (beside `~refused`, never inside an actor carrier):
+    units, feed, the learned half (rows, weights, factory) and `frozen_by` {problem: ids}. An actor carrier keeps
+    its factory (its segment), reader, its episode view (dense on save, over all rows), clock, counts; its units
+    and feed fields hold its SEGMENT only (checked against the population at restore).
+P2. Restore order: population first, then each actor attaches to it. A damaged POPULATION carrier refuses every
+    actor (the port is refused whole, named). A damaged ACTOR carrier refuses that actor alone, as today; its
+    segment stays in the population (its units keep driving the other actors' reads), and the refusal names it.
+P3. Snapshot/rollback: the Brain snapshot takes the population once; an actor rollback restores its reader,
+    view, clock and counts only. One writer to the population: the Brain's apply path.
+P4. Chat stays on the operated actor's SEGMENT (A+B (iii)): `actor_context` publishes the segment's units and
+    their afferents; `sync_actor_context` writes back per unit id into the population (chat deposits are off, so
+    out weights do not move; the write-back keeps one writer).
+P5. An append grows every existing view's row count (sparse: no memory), and guard 2 checks the population
+    prefix (units, feed columns, rows, weights, frozen sets) unchanged. New unit ids must exceed every held id
+    (append order = id order); otherwise refused.
+P6. Retire under the port with two or more actors: every unit is read by every actor, so "another posed actor
+    holds" refuses every retire until 2d-ii, as decided.
+Question for A+B: is P2's refusal split right (population damaged = whole port refused; actor damaged = that actor
+refused, its units still driving others), or should a damaged actor carrier also refuse the port?
