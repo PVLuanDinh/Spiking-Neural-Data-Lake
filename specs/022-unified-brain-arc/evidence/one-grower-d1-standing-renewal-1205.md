@@ -490,7 +490,7 @@ starvation.** That read (per registered seed and condition, on the step 10 engin
 full buffer before T2) belongs with step 9's runs on Luan's machine. Disposition if seen stays r21's: the
 budget half is held for engines with no retained model and the state-keyed form goes to the panel.
 
-## 18. GAP4 step 11 (a restart-surviving C): the settled rule and the build lines. NOT BUILT (2026-12-05)
+## 18. GAP4 step 11 (a restart-surviving C): the settled rule and the build lines (2026-12-05; built, see 18a)
 
 Waits on the read-only refusal count from a copy of the real lake (tool:
 `gap4_step11_refusal_count_1205.py`, same folder; reviewers A and B, 18:37Z). Nothing below is code.
@@ -584,3 +584,64 @@ checkpointed boot gives the same C as a full walk.
 **Not in scope:** any percept budget row on the live home (Luan's own yes), fingerprints.
 An uncommitted first draft (plain fold total, no resync row) is set aside at
 /mnt/project-files/g3/gap4-step11-WIP-not-reviewed.patch; it is not this rule.
+
+## 18a. Step 11 as built (2026-12-05 ~19:10Z; for reviewers A and B)
+
+**The measure-first count, read NOT EXERCISED.** The tool (r2, at ccb72b5e) ran on the read-only copy of
+the real lake (3,456,242,033 bytes, sha256 prefix 695d01cfd0f3ae2c, unchanged by the run): 7,998,985
+frames, no torn tail, learner events sleep 119,917 and turn 3,421, ZERO percept events, no scan refusal.
+With no percept event the fold starts at C = 0 by construction, so "refuses nothing" says nothing about
+real percept history: the reading is NOT EXERCISED, not "no refusals". Under rule 3a a refusal does not
+change the home, so the build went ahead (A and B, no objection, 18:55Z).
+**Owed, dated 2026-12-05:** repeat the count when the live home first holds percept events.
+
+**Built.**
+- `hydrate_transitions(..., after=None)` also returns `total` (every admitted pair), `key` ([session, seq]
+  of the last percept event that passed its own checks) and `since` = {pairs, refused} over the events
+  after the key `after`, or None when that key is not in the events. A pair belongs to its later event,
+  so the straddling pair is counted after the key, once. `refused` counts refused percept events (the
+  rows a session-level witness conflict refuses are counted as rows; a repeated id or a sequence
+  regression counts as one event and breaks no pair).
+- `restore_transitions` reads the last `percept_resync` row from the engine's ledger (bound before this
+  pass by `Brain._make_neuro`; no brain.py edit) and sets C AS READ = that row's corrected count + the
+  pairs after its key (no row: the whole-history fold). `transition_origin` holds what was read; it is
+  kept out of `state()`. CLAIM CHANGED: step 3b pinned C after hydration to the capped buffer length;
+  three tests that pinned it now pin the pair count and say so.
+- `PerceptProblem._decide_mode`, once, at the first pre-fit ask: a first process is grid; a readable boot
+  (key found, no refused event after it, C as read not below the C on the last opening row that carries
+  one) is grid from C as read, with rule 6 (boundaries reached at boot are behind; the running episode's
+  allowance and spend come from the ledger; `resumed_at_c` on the next opening row); an unreadable boot
+  is restart mode and writes ONE `percept_resync` row {corrected, key, reason, c_read, c_last_open,
+  refused_after_key, boundaries_passed, tick} through `Ledger.record_event`.
+  corrected = max(C on the last opening row, C as read + 2 x refused events after the key).
+- `RESYNC_KIND` is declared in neurogenesis_engine.py with its record class: a row on GoalStore's
+  _T_GOAL class, IMMORTAL, no new lake tag; the one-way door is stated there.
+- `install()` still refuses the live owner store. Nothing ran on or wrote a real lake.
+
+**Choices this build made that the rule did not fix (for the reviewers to rule).**
+1. A resync key not found: C as read = the last corrected count alone (no pair can be counted after a
+   key that is not there), so corrected = max(last opening row's C, last corrected count). This can run
+   BELOW the true count (the unsafe side: a boundary crossed while SOLVED can be crossed once more, the
+   disclosed residual's kind). The alternative, adding the whole fold total, over-counts by the whole
+   history before the key. Left as the lower form, flagged.
+2. A restart with NO fold at all (hydration did not run or raised) is restart mode with NO resync row:
+   nothing was read, and a row with a null key would make the next boot count the whole history on top
+   of the corrected count.
+3. The tighter k + 1 count for a run of refused events is NOT built (pin 2 allows it; 2 per event is the
+   form in code).
+4. "C on the last opening row" = the last opening row that CARRIES a C (restart-mode rows carry none).
+5. A clean restart runs one pair behind the uninterrupted twin (the pair that would join the two
+   processes is never formed: a session's first percept has no predecessor). Same boundaries opened in
+   the test; the offset is one per restart and is on the late side.
+
+**Reds (tests/test_gap4_step11_resync.py, 9, fixture ledger, reading held UNSOLVED):** clean restart
+opens the same boundaries as the uninterrupted twin with refusals == {} as its control; a restart inside
+an episode keeps its allowance and spend; a lost tail under a durable opening row resyncs once and never
+opens more than the twin; kill, restart, clean restart is back on the grid with no boundary opened twice;
+a refusal after the key adds 2 once and is absorbed at the next boot; a missing key never counts from the
+start; the straddling pair; every fold of the ledger ignores a resync row; no row for a first process or
+a restart with no fold.
+**Not built / owed:** the old-blob lapse red and the hydrated OD-9 variant at engine level named in the
+build lines; the windowed-boot line (PR 20 / PR 42); the fingerprints.
+**Found, not from this build:** `test_restart_hydrated_buffer_and_next_refit_equal_the_uninterrupted_twin`
+(tests/test_r2_p3_percept_transitions.py) fails in the cloud with and without this change.
