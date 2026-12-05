@@ -795,7 +795,7 @@ PL_SEEDS = {
     },
 }
 PL_BLOCK = (10800, 10896)
-PL_BOARD_LINE = None  # SEEDS.md line of the 10800-10895 claim; None refuses every PL cell
+PL_BOARD_LINE = 81  # SEEDS.md line 81 (board sha f1bf0119); Luan's "Yes" 2026-12-05 17:57Z
 PL_CELLS = {"c1d": ("P0", "INC", "O1", "PL", "CEIL"), "i.S0C1": ("N0", "INC", "PL", "ALL")}
 PL_E_STEP = (
     40  # epochs the ONE running copy is taught after each accepted pick (stable-10 early end)

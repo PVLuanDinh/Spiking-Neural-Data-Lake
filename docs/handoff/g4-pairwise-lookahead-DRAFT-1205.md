@@ -120,3 +120,10 @@ it wins.
    one bar and ignored on the other.
 3. The later read on the reserve 10896-10943 has cells but no bar yet. Its bar and outcomes must be a dated text that
    both reviewers confirm before any of 10896-10943 is read.
+
+### 6.9 Dated pre-data line (2026-12-05 18:06Z): board lines
+
+- 10800-10895 CLAIMED as dev, SEEDS.md line 81 (board sha f1bf0119...). Luan's "Yes" (17:57Z) to running this contest.
+- The reserve for the later loop-produced read MOVES from 10896-10943 to **10950-10997** (D26 10950-10965, D52
+  10966-10981, D104 10982-10997), SEEDS.md line 82, RESERVED, not to run before G2's repair. 10896-10943 overlapped
+  10900-10949, which g4-wiring-prior.md names as the G4 Part B repair re-run block; that reservation stands.
