@@ -43,7 +43,7 @@ from snn_data_lake.infra import brain_native_selfbuild as sb
 from snn_data_lake.instruments import sealed_exam as se
 from snn_data_lake.readout import taught_problems as tp
 
-KEEP_SPLIT = "validation"
+SPLIT = "validation"
 SIDES = ("before", "after")
 SETTINGS_FILE = "g10_settings.bin"
 FROM_RECORD = "from_record"  # on an exam sitting's command line: fold the copy's record and compare
@@ -135,13 +135,14 @@ class EngineBinder:
             "tag": f"{self.tag}:g{g}:{role}",
             "problem": problem,
             "seed": self.engine.seed,
-            "split": KEEP_SPLIT,
+            "split": SPLIT,
             "cap": self.cap,
         }
         argv = self.engine.examinee_argv(copy, settings)
         _, receipt = se.administer(self.store, self.engine.scorer_homes(), job, argv)
         closed = se.read_scores(self.store, {k: receipt[k] for k in ("rows", "head")})[-1]
-        row = dict(closed, role=role, generation=g, settings=dict(settings))
+        source = "record" if settings.get(FROM_RECORD) else "argument"
+        row = dict(closed, role=role, generation=g, settings=dict(settings), settings_from=source)
         row.update({k: receipt[k] for k in receipt if k.startswith("examinee_")})
         self.sittings.append(row)
         return row

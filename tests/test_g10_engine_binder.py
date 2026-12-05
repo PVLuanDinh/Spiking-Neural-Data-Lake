@@ -88,6 +88,7 @@ def test_exam_before_the_decision_then_keep_and_an_aa_read_on_fresh_copies(root)
     ]
     exam = b.sittings[0]
     assert exam["trained_under"] == exam["examined_under"] == INITIAL and exam["taught"] > 0
+    assert [r["settings_from"] for r in b.sittings] == ["record"] + ["argument"] * 4
     assert 0 < cost <= b.cap and all(r["examinee_children"] == 0 for r in b.sittings)
     assert [r["problem"] for r in b.training] == [IDS[4]]  # generation 0 taught its TRAIN problem
     assert [(f["kind"], f["side"]) for f in b.forks] == [
@@ -151,14 +152,14 @@ def test_red_refusals(root, monkeypatch):
             gb.EngineBinder(e, root / "scores", "t", None, None, None, 1, INITIAL)
 
 
-def test_run_arm_drives_two_generations_through_the_engine_binder(root):
+def test_run_arm_drives_generations_through_the_engine_binder(root):
     with _engine(root) as e:
         b = _binder(e, root, lambda g: [IDS[g]], lambda g: [IDS[2 + g]])
         rows = ga.run_arm("LOOP", 2, b, str(b.archive), INITIAL, 2.0, 7)
-    assert [r["generation"] for r in rows] == [0, 1] and all(r["id"] for r in rows)
-    assert all(
-        r["kept"] is False and r["values"] == INITIAL for r in rows
-    )  # the hook applies nothing
+    assert [r["id"] is None for r in rows] == [False, True]  # the last generation makes no decision
+    assert rows[0]["kept"] is False and all(
+        r["values"] == INITIAL for r in rows
+    )  # hook applies nothing
     assert len(e.receipts) == 2  # one engine generation per arm generation
-    assert [r["role"] for r in b.sittings] == ["exam", "keep-before", "keep-after"] * 2
-    assert [r["problem"] for r in b.training] == IDS[4:6] and len(b.forks) == 4
+    assert [r["role"] for r in b.sittings] == ["exam", "keep-before", "keep-after", "exam"]
+    assert [r["problem"] for r in b.training] == IDS[4:6] and len(b.forks) == 2
