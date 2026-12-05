@@ -709,3 +709,11 @@ is Luan's own ruling. Fixed before the pilot and never revised from it. These fi
   identity (zero in A1, the reservoir-removed arm); plus a construction counter starting after boot (a weak-reference
   set filled at construction is acceptable). Forks carry their tag and are counted separately. Planted: a posed door
   that builds its own pool.
+
+### R1.14 No wake-tick feed for grown units (reviewers C and D, confirmed 2026-12-05)
+
+There is no every-tick feed into a grown unit. The every-tick drive (`Brain.reservoir` on the default tick) sees a grown
+unit only after its join (R1.12: at the first sleep review that keeps it), and then only through its encoder row. Before
+the join, and for any feed into it, posed reads use the actor-carried feed on the per-episode fork (`percept_fed` on the
+copy). So no G9 contrast may claim that a grown unit shapes awake ticks before its join, and A2 ("feed neutered")
+neuters the actor-carried feed on the fork, not an awake-tick feed that does not exist.
