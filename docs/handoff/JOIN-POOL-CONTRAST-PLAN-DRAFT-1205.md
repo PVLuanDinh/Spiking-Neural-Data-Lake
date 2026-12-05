@@ -443,3 +443,6 @@ C+D confirm this line and the claim lands.
 - The driver refuses any seed outside the claimed block, and the reader's sha is frozen before the
   run.
 - D accepts the margins frozen from the 43-seed BASE arm (no JOIN data used).
+- Block claimed 18:06Z: **48500-48664** (165 seeds), SEEDS.md line 86; board 87 lines, sha256
+  f1bf01196bae279ed2227e8c678432377c0d44a82b39dc0338db2aeeed4032f9. BLOCK is set in the driver and
+  reader at this commit; nothing has run on the block.

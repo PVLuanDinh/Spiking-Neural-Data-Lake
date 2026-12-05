@@ -7,7 +7,7 @@ from pathlib import Path
 
 from snn_data_lake.growth import feed_readout as fr
 
-BLOCK = None  # set with the driver's BLOCK in the claim commit
+BLOCK = range(48500, 48665)  # SEEDS.md line 86, 165 seeds, claimed 18:06Z
 N = 165
 M = fr.POOL_REPORT_M
 #: P1 margins: frozen from the A1 re-run pilot's BASE arm (10% of the five-gain MC)
