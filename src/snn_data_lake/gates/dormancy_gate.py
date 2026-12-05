@@ -188,10 +188,6 @@ EXEMPT = {
         "permanent",
         "G1(c)'s campaign driver (a governed benchmark; evidence g1c-carried-state.md 2.13); it recorded G1(c)'s RED (g1c 3.2) and stays as that record's re-runnable benchmark; consumers: its CLI and tests/test_carried_state_driver.py",
     ),
-    "sleep_plasticity_ab": (
-        "permanent",
-        "R3 / T104's sleep-plasticity campaign (a governed benchmark on scratch-home brains, never the live tick; its record is evidence/r3-replay-growth-composition.md section 5); consumers: its CLI and tests/test_sleep_plasticity_ab.py",
-    ),
     "h01_distance_kernel": (
         "permanent",
         "specs/022 T112 (G4) T3, DATED 2026-10-04: the pre-registered H01 distance-kernel instrument "
@@ -1124,16 +1120,6 @@ EXEMPT = {
     ),
     # 2026-10-13 owner2106: staged_sleep_bout (now engine/staged_sleep_bout, GAP7 commit 4) is now reachable through Brain's common R2
     # bout boundary; its instrument-only exemption is retired. Automatic R3 sleep is unchanged.
-    "sleep_mask_apply": (
-        "wire",
-        "specs/022 G6 (T114) P4, evidence g6-sleep-durable-memory.md 2.16 A12 + the dated pre-data "
-        "amendment 2026-10-03 item 3 + DEPENDENCIES ruling 33: the transactional mask application -- "
-        "the `sleep_mask_prepared` producer (A12 step 1), the `sleep_mask_commit` row (step 5) and "
-        "`check_applied_mask`, whose four O_mask refusals give R2's `applied_mask_digest` sentinel "
-        "its live input. Retires when R2's learner_events imports the check (R2 is held per the 2026-10-09 "
-        "wave-1 launch #311) and the mask rows reach the live sleep path; lake-free apart from rows "
-        "written through G3's one Ledger.record_event",
-    ),
 }
 
 
