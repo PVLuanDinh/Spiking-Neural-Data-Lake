@@ -34,7 +34,7 @@ import statistics
 from dataclasses import dataclass, field
 
 from snn_data_lake.faculties.global_workspace import GlobalWorkspace
-from snn_data_lake.instruments.paired_contrast import contrast
+from snn_data_lake.infra.paired_statistic import contrast
 from snn_data_lake.instruments.sleep_pruner_census import N_SEEDS
 
 # distinct-from: faculties/global_workspace.py::next_baseline -- REUSED here (imported), not re-spelled.

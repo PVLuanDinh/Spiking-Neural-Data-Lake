@@ -7,7 +7,7 @@ from snn_data_lake.growth.growth_loop import (
     CanonicalGrowthAdapter,
     Ledger,
 )
-from snn_data_lake.instruments import taught_problems as tp
+from snn_data_lake.readout import taught_problems as tp
 
 REFUSAL = "BETA is unset until the dated pre-data amendment enters G3's value"
 

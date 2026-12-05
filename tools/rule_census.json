@@ -263,11 +263,6 @@
    "governed": true,
    "kind": "APPROXIMATES_GRADIENT"
   },
-  "instruments/g5_part_d_adaptors.py::DeltaAdaptor.learn": {
-   "disposition": "delegated -- G9 Item 0 (2026-10-13): forwards to readout/online_readout.py::OnlineReadout.learn, the existing single-sample output-local delta rule; no independent arithmetic, hidden error or forward-weight transport",
-   "governed": true,
-   "kind": "LOCAL"
-  },
   "instruments/prior_drift_harness.py::fit_readout": {
    "disposition": "direct-solve -- no dw stream to compose (T050 census category)",
    "governed": true,
@@ -400,6 +395,11 @@
   },
   "plasticity/valence_stdp.py::ValenceLearner.learn": {
    "disposition": "needs-pre-collapse -- T050 census (sign-conditional dispatch)",
+   "governed": true,
+   "kind": "LOCAL"
+  },
+  "readout/g5_part_d_adaptors.py::DeltaAdaptor.learn": {
+   "disposition": "delegated -- G9 Item 0 (2026-10-13): forwards to readout/online_readout.py::OnlineReadout.learn, the existing single-sample output-local delta rule; no independent arithmetic, hidden error or forward-weight transport",
    "governed": true,
    "kind": "LOCAL"
   },
