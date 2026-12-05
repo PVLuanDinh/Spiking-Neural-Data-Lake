@@ -22,8 +22,8 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 
 | PR | part | branch @ head | base / real stacking | owed beyond section 1 | source log |
 |---|---|---|---|---|---|
-| 14 | CI-IN: raw-frame input on CI1, encoder input map, lossless percept codec | claude/project-thread-gseyoc @7528c8d6 | main, +102/-5 at a38720e3 | carries the native_ratchet retirement (e16e6fbe) the landing branch needs; see 2e | specs/022-unified-brain-arc/evidence/ci1-prereg/BATTERY-OWED.md @4d58f68c |
-| 16 | CI0 (engine step 5): task-scoped transition buffer for the grower | claude/project-thread-j9m62x @46b9d5b4 | shares PR 14's first 49 commits; +52/-5 | -- | (ask thread) |
+| 14 | CI-IN: raw-frame input on CI1, encoder input map, lossless percept codec | claude/project-thread-gseyoc @729ed3a2 | main, +102/-5 at a38720e3 | carries the native_ratchet retirement (e16e6fbe) the landing branch needs; see 2e | specs/022-unified-brain-arc/evidence/ci1-prereg/BATTERY-OWED.md @4d58f68c |
+| 16 | CI0 (engine step 5): task-scoped transition buffer for the grower | claude/project-thread-j9m62x @46b9d5b4 | shares PR 14's first 49 commits; +52/-5 | end battery GREEN on cd4672b1; re-run only on the composed head; see 2l | (relayed) |
 | 17 | Reservoir input widening: pool size, input width, fan-in as parameters | claude/project-thread-gbg03i @7fa6e890 (relayed part head 9df8384d) | shares PR 14's first 30; +37/-5 | battery_mapped.sh on the composed head; ruff, selfchecks, pytest -n 8 already done | specs/022-unified-brain-arc/evidence/riw/BATTERY-OWED-RIW.md (PR 17) |
 | 18 | Engine landing branch (main + compose + GAP4 + fixes F18-F28) | claude/project-thread-1sesx2 @062796df | main, +108/-0 at c4e693c0 | native_ratchet red until composed with PR 14; p5b red (cause not yet read); see 2f | docs/handoff/BATTERY-OWED-steps-6-8.md @062796df |
 | 19 | G2 A_ii stack-repair pre-registration + instruments | claude/g2-aii-fold5-1204 @beec9e5b | main, +23/-1, independent | G2 end battery (battery_g2.sh) THEN freeze marker; freeze must precede any G2 data | memory project-engine-steps-6-8 |
@@ -127,6 +127,23 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | Sleep fact-survivor list and GoalStore._events growth | none | size on the real lake (owner's machine); fix only if it matters |
 
 
+
+### 2l. CI0 parts (PR 16), relayed 2026-12-05. Unchanged since its green end battery on cd4672b1
+
+| part | commit | extra owed on the composed head |
+|---|---|---|
+| CI0-0 grower_kwargs + l_max | fa3c6b82 | none |
+| CI0-3a prune switch | f2e06190 | none |
+| CI0-1b presize | 68f3c509 | none |
+| CI0-3 lazy-decode hydration | ef4c6468 | test_ci0_hydration_lazy if F1's compact-reader commit (b8a9d6f3) touches hydrate_transitions or load_episodes |
+| CI0-4 task-scoped buffer | 248ebec0 | none |
+| CI0-4 journaled scope | e9e033ee | test_ci0_scope_journal + R2/learner_events if F1 changes the writer or reader |
+| CI0-4b pair origin + follow-ups | 61829657, c34b7476, becbddfa | test_ci0_origin if CI1's replay-skip code changes |
+| CI0-5 scoped refit | 507fbf85 | none |
+| CI0-6 masked online rule | afa42424 | none |
+| CI0-7 seen-set vocabulary | e0898dbb | none |
+| CI0 stack composition | merge with main / PR 14 | full battery; null_scale_gate (step 4's AGN NULL-RECORD expires once main is merged in, so the AGN 640 re-test must LAND FIRST); policy_manifest --assert/--certify with PYTHONPATH on the worktree src; test_grower five_arm (census keys) |
+
 ### 2j. G6 harness parts (PR 24), relayed 2026-12-05. Each owes full pytest both passes, run_selfchecks, lint-job gates, ruff
 
 | part | commit | owed beyond that |
@@ -186,7 +203,8 @@ the G6 three test files (PR 26) unless the cloud run on PR 26 already counts; G2
 The PRs form two stacks plus three independent rows; they were cut from different heads, so "stacked on" in a PR title
 is not ancestry (counted by merge-base above).
 
-1. **CI line onto main:** PR 14 (owner approved 2026-12-05: PR 14 lands before the combined engine work) -> PR 16 (CI0)
+1. **CI line onto main:** (ordering constraint from 2l: the AGN 640 re-test on PR 14 lands before main is merged into
+   the CI0 line, or null_scale_gate reds on the expired AGN NULL-RECORD.) PR 14 (owner approved 2026-12-05: PR 14 lands before the combined engine work) -> PR 16 (CI0)
    -> PR 20 -> PR 22 (journal). PR 17 (widening) forks off PR 14's commit 30, so it merges onto this line after PR 14.
    riw-brain-shape only if its cell passes.
 2. **Engine line:** PR 18 (landing) re-merged onto step 1's head. That clears native_ratchet (retired on PR 14).
@@ -200,6 +218,9 @@ is not ancestry (counted by merge-base above).
 Conflict risk worth reading before composing (not yet checked): PR 17 vs PR 23 both touch the reservoir/pool shape;
 PR 25 (AMD-1, pool through the brain factory) vs the reservoir ruling (posed path = per-episode deepcopy of
 brain.reservoir, F32); PR 22/20 vs PR 26 (both touch the journal/learner_events read path).
+
+**Expected new top row:** recursive self-improvement plan amendment (cloud thread "Add recursive self-improvement to the
+engine plan"; Luan made it the top goal). Row added when it reports.
 
 ## 4. Engine-plan parts no open PR builds (for assignment; whether a thread is already on it is the coordinator's call)
 
@@ -231,6 +252,7 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     FR-037..040): OPEN per CLAUDE.md's combined-plan handoff.
 
 ## 5. Change log
+- 2026-12-05 09:05Z: PR 16 lines (2l) + AGN-first ordering constraint; PR 14 729ed3a2; RSI top row expected.
 - 2026-12-05 09:00Z: PR 24 lines (2j); PR 26 per-round lines (2k); heads PR 14 7528c8d6, PR 24 408a0ad, PR 25 962b217; R1 branch; G9 re-cut with CI1.
 - 2026-12-05 08:50Z: PR 22 lines (2h); dry-run conflicts (2i); B8 taken; G6 rulings; T4 re-pin.
 - 2026-12-05 08:45Z: CI1 step 6 claim line (bd572869); section 4 assignments.
