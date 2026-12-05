@@ -8,7 +8,7 @@ over hydrate, decode error on a re-walk reads as a prefix change). Written in a 
 owner's machine; claude-mem (local plugin) was not reachable, so the repo's records were used. Code claims were read
 at 2d295b60. Timings marked "cloud" are from a synthetic lake on Python 3.13 (no 3.14t, no torch): ratio guides only.
 
-r1 folded cloud reviewers A and B (both CHALLENGE) on r0 (9ea04651); r2 folds reviewer B's CONFIRM-with-holes on r1
+r1 folded cloud reviewers A and B (both CHALLENGE) on r0 (9ea04651); r2 folds reviewers A and B (both CONFIRM with holes) on r1
 (b1988754). Fold logs are at the end.
 
 ## 0. For Luan: what this changes (read before the build)
@@ -17,7 +17,7 @@ The lake (`brain_lake.bin`) stops being held in memory. Today the shared reader 
 (measured 594 B per record, 1.19x the lake on disk). After this piece it holds a 16-byte fingerprint per record for the
 duplicate check, and every read goes to disk.
 
-Five things change that are yours to see:
+Six things change that are yours to see:
 
 1. **The duplicate check becomes probabilistic.** Today a write is skipped only if a byte-identical record exists. After
    this, it is skipped if a record with the same 128-bit fingerprint exists. If two different records ever share one,
@@ -52,11 +52,15 @@ Five things change that are yours to see:
    log lock, just before it swaps the file in (M1). Writes wait only for that last step (milliseconds plus one fsync),
    not for the whole compaction. The alternative, holding the lock for the whole compaction, stalls every write for
    about 6 s on today's lake and minutes at a billion records; not recommended.
+6. **A deep recall that runs during a compaction no longer reads a half-swapped file.** It retries once after the swap
+   (the read raises on a swapped file, section 6). Without the retry it would answer "no lake match" for that one call.
 
 Cost (estimate; measured on your machine before the landing ask): each full read of the lake costs about 0.4 us per
 record more (owner box 2026-10-17: 2.9-3.5 s from disk vs 0.2-0.6 s from memory on 8.0M records; cloud: 0.38 s vs
 0.03 s per 1M). About 3 s per walk on today's 3.46 GB lake, +1 s on a cold cache (reviewer B). Boot: roughly +30 s
-before cuts, roughly +15 s with C1 and C2. Deep recall miss: +3 s. Every fourth sleep night: about +15 s.
+before cuts, roughly +15 s with C1 and C2, plus about 3 s for each posed bind or admit event in the journal (goal-store
+walks; C5 cuts that to one walk per boot). Deep recall miss: +3 s. Every fourth sleep night: about +15 s.
+At a billion records: about 16 GB steady, 32 GB at a merge, about 7 minutes per walk.
 
 Memory after this piece (all of section 3 plus fixes M1-M3 in section 5): steady 16 B per record plus about 80 B per
 record written since the last merge; peaks of about 32 B per record during a merge or a compaction. On today's 8.0M
@@ -123,7 +127,8 @@ the next read. The walk stops at the file size seen when it started (the snapsho
 with today's torn-frame rules (short head, zero length, short payload stop it; nothing is repaired). If the inode
 changed between chunks (a `rewrite`, which always replaces the file), or the file is now smaller than at the walk's
 start (an in-place truncation, such as another process's torn-tail repair; reviewer B, Low 3), the walk raises "lake
-changed during walk" instead of mixing bytes. Both come from the one `fstat` the chunk read already makes. Residual: an
+changed during walk" instead of mixing bytes. Both come from the one `fstat` the chunk read already makes. Construction refuses
+a file whose `st_ino` is 0 (reviewer A, Low), since both this check and `stale()` rely on the inode. Residual: an
 in-place edit that keeps the inode and does not shrink the file, the blind spot `stale()` already states; checked boot
 re-walks still catch it by their digest. Because no handle is open while a caller works on a record, and `rewrite` holds `_lock`
 around `os.replace`, a compaction can no longer collide with a walk on Windows, nested walks hold nothing, and a caller
@@ -162,8 +167,9 @@ Memory fixes (in scope, because without them the process peak is not bounded; re
   pass B: stream every record that survives), chained with the fact survivors. Residual, named: the caller's fact list
   (`klog.consolidate(list(klog.replay()))`, `brain.py` sleep `records = list(klog.replay())`) and the immortal check's
   key set are O(facts) as dicts. Not fixed here (it is the sleep policy's interface); measured and reported.
-  **Locking (reviewer B, Medium 2): tail carry-over.** The two walks and the streaming write run WITHOUT `_lock`, over
-  the snapshot (size S, inode I) taken at the first walk's start. Then, under `_lock`: if the path's inode is no longer
+  **Locking (reviewers A and B, Medium 2): tail carry-over.** The two walks and the streaming write run WITHOUT
+  `_lock`, over one snapshot (size S, inode I) taken at pass A's start; pass B stops at S too, so a state record
+  appended between the passes is carried over below rather than judged by pass A's last-per-name map. Then, under `_lock`: if the path's inode is no longer
   I, or its size is below S, the compaction aborts (temp file removed, lake untouched, reported). Otherwise every
   complete frame from S to the current end is appended to the temp file unchanged (these are records written during
   the compaction; keeping them is the safe direction), their fingerprints join the new base, then fsync and
@@ -171,7 +177,10 @@ Memory fixes (in scope, because without them the process peak is not bounded; re
   cut). This closes today's hole (a record appended between consolidate's read and rewrite's replace is dropped) for
   writers on this instance, on the dedup=False `GoalStore` instance and in other processes alike, because it works from
   the file's size, not from who holds the lock. Lock held for the tail copy, one fsync and the replace. Rejected:
-  holding `_lock` for the whole compaction (closes the hole, but stalls every write about 6 s today, minutes at 1e9).
+  holding `_lock` for the whole compaction (closes the hole for this instance only, since `GoalStore` appends through
+  its own instance and lock; and stalls every write about 6 s today, minutes at 1e9). Today the hole is latent because
+  sleep and growth share the tick thread (reviewer A); streaming would widen it to a full disk walk, so it is closed
+  here, not deferred.
 - **M2, `load_episodes(limit=n)` keeps a `deque(maxlen=n)`** instead of decoding everything and slicing. Boot's
   `_restore_episodes` then holds `cap` episodes, not the lake's. The no-limit callers (deep recall) are unchanged.
 
@@ -184,6 +193,10 @@ Walk cuts:
   change.
 - **C3, grower inside the learner's walks** (reviewer A of piece 1). Saves 2 walks. Depends on piece 1's disposition;
   this piece does not need it.
+- **C5, birth records cached for one hydrate** (reviewer A). `_g9_birth_records` builds a fresh `GoalStore` (a full
+  walk) per posed bind/admit event during the boot apply walk. The brain holds the log lock over hydrate, so nothing on
+  this instance writes birth rows meanwhile (inferred; the walk counter in build step 1 confirms it, and the cache is
+  dropped if the goal instance's size changes). Cache the result for the length of one hydrate: g walks become 1.
 - **C4, tail catch-up instead of a rebuild** (reviewers A and B, Medium). When `stale()` fails only because the file
   grew (same inode, size larger, and `_last` still sits exactly before the old end), `_log()` reads only the new frames,
   adds their fingerprints, updates `_last`, `_count`, tag counts and the stamp, instead of rebuilding. Without it, every
@@ -195,7 +208,7 @@ Walk cuts:
   mid-append or crashed there, and `_log()` does the full rebuild instead, so `_repair_torn_tail` runs exactly as it
   does today.
 
-Recommended for this build: D1-D5, M1, M2, C1, C2, C4. C3 only if piece 1 takes it.
+Recommended for this build: D1-D5, M1, M2, C1, C2, C4, C5. C3 only if piece 1 takes it.
 
 Ruled out as cuts: a resident offset list (does not cut walks); a one-walk boot fan-out (every boot reader as a sink of
 pass 1: 2 walks, but couples state index, growth, episodes and learner and reorders brain construction; the next rung if
@@ -211,8 +224,9 @@ the measured boot is too slow).
   another process makes the instance stale and it is rebuilt. Either way a checked re-walk refuses at its end.
 - During a walk: D2 raises at the next chunk (inode changed). Today a disk walk would finish reading the old file through
   its open handle and a resident walk would finish the old list; both give old data. The new raise is visible to readers
-  that run beside a sleep compaction on another thread; the one live one is the deep recall tier, which catches it and
-  falls back to "no lake match" for that call. Stated as a behaviour change; the build tests it.
+  that run beside a sleep compaction on another thread; the one live one is the deep recall tier, which retries the walk
+  once on "lake changed during walk" (after the swap, the new file reads cleanly) and only then falls back to "no lake
+  match". Section 0 item 6; the build tests it.
 - Windows: no handle is open across a yield (D2). On the same instance a chunk read and `os.replace` both hold `_lock`,
   so they cannot overlap. A walk on another instance (the dedup=False `GoalStore` one, or another process) holds a
   handle only for one 4 MiB read, milliseconds against `_replace`'s 5 s retry. Red: a Windows test that a compaction during a walk (and during a nested walk) succeeds, and the walk
@@ -245,8 +259,9 @@ Time is the harder limit: every walk is linear in records. At 1e9 records one wa
 - **Boot from a stored offset** (BOUNDED_BOOT_DESIGN stage 2): reads only records after a checked offset; changes the
   replay-proof rule (section 0 item 3). Luan's call when a measured boot is too slow.
 - **Dedup at that scale:** narrower dedup scope (section 0 item 4) or an on-disk fingerprint index merged at sleep.
-- **Goal store rows** (`GoalStore._events`, one per born unit among others): resident per construction, constructed per
-  posed event. A billion born units means a billion resident rows per construction. Its own design, after this piece.
+- **Goal store rows** (`GoalStore._events`, one per born unit among others): resident per construction. A billion born
+  units means a billion resident rows per construction. **The next named memory row, with a trigger:** start its design
+  when goal-store rows exceed 1% of the fingerprint memory (the build reports both sizes).
 
 ## 9. What stays resident after this piece (process peak)
 
@@ -284,7 +299,9 @@ terms, and the build reports them separately.
 - **Compaction reds.** A record appended by another thread (and by the dedup=False instance, and by a second process)
   between consolidate's first walk and its replace survives the compaction (today's code: red, the record is dropped);
   a rewrite or truncation by another writer during the compaction aborts it with the lake untouched; a walk that sees
-  the file shrink between chunks raises.
+  the file shrink between chunks raises; a `_T_STATE` record appended between pass A and pass B survives.
+- **Recall retry red.** A deep recall walking during a compaction finds an episode that is in both the old and the new
+  file (without the retry: "no lake match", red).
 - **Walk reds (Windows, owner machine).** A compaction during a walk and during a nested walk succeeds; the walk raises
   rather than mixing files; a caller that raises mid-walk leaves no open handle.
 - **Memory.** Residency R right after `home._log()` in a fresh process, 5k/50k/500k: R <= 20 B per record; peak during
@@ -298,7 +315,7 @@ terms, and the build reports them separately.
 ## 12. Build order (after Luan's read of section 0)
 
 1. Walk and rebuild counters (test-only hook) and a live count on the owner machine. 2. D3. 3. D2 (chunked walk) with the
-identity and Windows reds. 4. D1 + removal of `_payloads`, dedup reds. 5. C4. 6. M1. 7. M2. 8. C2. 9. C1 unless piece 1
+identity and Windows reds. 4. D1 + removal of `_payloads`, dedup reds. 5. C4. 6. M1. 7. M2 and the recall retry. 8. C2 and C5. 9. C1 unless piece 1
 took it. 10. Memory and cost runs (owner box, heavy-run lock). One change per commit; full battery once at the end.
 
 ## Fold log (r1)
@@ -316,9 +333,15 @@ took it. 10. Memory and cost runs (owner box, heavy-run lock). One change per co
   piece 1 (r0 section 6 item 3 dropped).
 - B addition (`_g9_birth_records` per posed event) -> section 2 and g in section 4.
 
-## Fold log (r2, reviewer B on r1: CONFIRM with three holes)
+## Fold log (r2, reviewers A and B on r1: CONFIRM with holes)
 
 - B Medium 1 (C4 must not adopt a torn tail) -> C4 rebuilds unless the new tail ends on a complete frame; red added.
 - B Medium 2 (compaction lock; existing drop-a-late-write hole) -> tail carry-over under `_lock` at the end of M1;
   section 0 item 5 for Luan; whole-compaction lock rejected with its cost; reds added.
 - B Low 3 (in-place change keeps the inode) -> D2 also refuses a walk when the file shrank; residual stated.
+- A M1 (goal store appends through its own instance; pass B must stop at pass A's end) -> one snapshot S for both
+  passes; carry-over works from the file size, so it covers the goal instance; whole-compaction lock rejected for that
+  reason too. A's re-stat-and-copy fix and B's hold-the-lock option weighed; carry-over (A's) chosen.
+- A section 0 adds -> item 6 (recall during compaction, now a single retry), goal-store boot cost, billion-record line.
+- A goal store deferral conditions -> trigger in section 8; C5 caches birth records for one hydrate.
+- A Low (`st_ino` 0) -> construction refuses it.
