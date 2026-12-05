@@ -88,6 +88,12 @@ Cells: v5.a, v5.d (d.row), v5.e (e.active), v5.g as defined above, and
   v5.B   d.row, and the held problem's reads are taken with c1d's units masked out (the port absent
          for that read only). A worst loss of 0 would confirm the grown route.
 
+v6 rows (the author's follow-up to cell A, 2026-12-05 ~17:10Z; pushed before they ran; same v5 reads):
+  v5.Ca  cell A's confined units on the AS-FOUND learner (cell a's deposits; no e.active)
+  v5.Fa  the FIRING form alone on the as-found learner: units are NOT confined; a unit that crosses on
+         any held text is refused (not installed; `refused_units`), so fewer than 27 may be installed
+  v5.Fe  the firing form alone, with e.active's deposits
+
 Disclosures: the mechanics were smoke-run once on exposed seed 8900 at 1 round x 3 epochs (does it run;
 no count kept). The finding that started this (record section 18) was seen on dev seed 9000 inside a
 test fixture: it read i.S0C0's items and c1d's CAPACITY diagnosis there, never a grown size at solve,
@@ -114,6 +120,7 @@ CELLS = ("a", "b", "c", "d", "e", "f.stack", "f.tail", *(f"f.{p}" for p in PARTS
 CELLS_V2 = ("b0", "d.syn", "g")
 CELLS_V3 = ("posed",)
 CELLS_V5 = ("v5.a", "v5.d", "v5.e", "v5.g", "v5.A", "v5.B")
+CELLS_V6 = ("v5.Ca", "v5.Fa", "v5.Fe")
 CELLS_V4 = ("items.a", "items.d", "items.f.consolidation", "c1d.alone", "c1d.alone.f.stack")
 
 
@@ -256,7 +263,7 @@ def run_v5(seed, cell):
     from snn_data_lake.readout.interaction_learning import text_features
 
     kind = cell[3:]
-    learner = build(seed, {"A": "e", "B": "d"}.get(kind, kind))
+    learner = build(seed, {"A": "e", "B": "d", "Ca": "a", "Fa": "a", "Fe": "e"}.get(kind, kind))
     track_active(learner)
     block = (seed, seed + 1)
     first = gc.ArmLearner(learner, HELD, seed, allowed_block=block)
@@ -274,7 +281,7 @@ def run_v5(seed, cell):
 
     if kind in ("d", "B"):
         grown_only(learner)
-    elif kind in ("e", "A"):
+    elif kind in ("e", "A", "Fe"):
         put_back(learner, idle)
     elif kind == "g":
         put_back(learner, lambda: idle() | guard)
@@ -311,9 +318,10 @@ def run_v5(seed, cell):
         kept = []
         for unit in units:
             near = {k for ranks in held_codes for k, t in enumerate(ranks) if t < unit.window}
-            unit = replace(
-                unit, w_in=tuple(w if k in own - near else 0.0 for k, w in enumerate(unit.w_in))
-            )
+            if kind in ("A", "Ca"):
+                unit = replace(
+                    unit, w_in=tuple(w if k in own - near else 0.0 for k, w in enumerate(unit.w_in))
+                )
             if any(latency(unit, ranks, learner.tau) is not None for ranks in held_codes):
                 refused += 1
             else:
@@ -326,7 +334,9 @@ def run_v5(seed, cell):
     reads = []
     for _ in range(ROUNDS):
         units, _evals = source(BATCH)
-        arm._install((*arm.segment, *(confined(units) if kind == "A" else units)))
+        arm._install(
+            (*arm.segment, *(confined(units) if kind in ("A", "Ca", "Fa", "Fe") else units))
+        )
         row["lost_at_admit"].append(lost())
         for _ in range(EPOCHS):
             for episode in next(arm._schedule):
@@ -448,7 +458,7 @@ def run(seed, cell):
 
 if __name__ == "__main__":
     out, rest = sys.argv[1], sys.argv[2:]
-    sets = {"v2": CELLS_V2, "v3": CELLS_V3, "v4": CELLS_V4, "v5": CELLS_V5}
+    sets = {"v2": CELLS_V2, "v3": CELLS_V3, "v4": CELLS_V4, "v5": CELLS_V5, "v6": CELLS_V6}
     cells = sets.get(rest[0], CELLS)
     seeds = [int(s) for s in rest if s not in sets]
     with open(out, "a", encoding="utf-8") as sink:
