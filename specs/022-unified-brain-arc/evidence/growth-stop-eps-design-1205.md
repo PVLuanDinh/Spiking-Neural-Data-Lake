@@ -183,3 +183,21 @@ on adoption or 2026-12-31, whichever comes first. If adopted it gets its caller 
 under that ask. If not, it is removed, with history kept, never silently kept. The same line sits beside
 the option in `growth/ng_snn.py`.
 
+
+## 13. Copy check status (2026-12-05 ~21:55Z, after Luan's yes at 21:44Z)
+
+NOT EXERCISED on Luan's lake (not "zero blocks"): (1) the GAP4 step 11 count tool, run read-only on the copy of
+Luan's lake on his machine earlier on 2026-12-05 (3,456,242,033 bytes, sha256 prefix 695d01cfd0f3ae2c), found ZERO
+journaled percept events; the lake was last written 2026-10-15, before percept transitions were journaled.
+(2) The 86,095 `_T_GROWTH` frames hold W, b, beta, m_out, n_units and the trajectory tail, no training pairs;
+both stop rules need the residual on the fit's own rows. The section 10.2 read therefore runs at the first point
+the live home holds journaled percept events (after the first live restart on a build that journals percepts,
+Luan's own ask). Its replay driver (journaled transitions through a fresh engine, fit "absolute" vs "a3" at each
+refit, every block listed with the units it adds) is built after port step 2d and read by A+B before that ask.
+
+PROPOSED P3 rewording (for A+B; the section 12 trigger cannot fire before a live restart):
+`stop_rule="a3"`, no live caller; trigger = Luan's adoption after the section 10.2 copy read, which needs a home
+holding journaled percept events (first possible after the first live restart on a percept-journaling build);
+expires 2026-12-31 or at Luan's answer, whichever comes first; if the restart has not happened by 2026-12-31 the
+line is re-dated by the reviewers with this reason recorded, never silently kept; if declined, removed with
+history kept.
