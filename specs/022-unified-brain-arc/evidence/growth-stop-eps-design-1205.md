@@ -1,4 +1,7 @@
-# Percept grower's train-RMSE stop: DESIGN NOTE, PRE-DATA DRAFT r1, 2026-12-05 (~20:45Z commit clock)
+# Percept grower's train-RMSE stop: DESIGN NOTE, PRE-DATA DRAFT r2, 2026-12-05 (~20:55Z commit clock)
+
+r1 at 66c20e16: option (a) confirmed by A and B with conditions; r2 folds them in section 9. Where
+section 9 and sections 1-8 differ, section 9 wins.
 
 Status: design text only, for reviewers A and B. Nothing here is built, measured on the live stream or
 in force. Any change on the live path (the percept grower inside the Brain) is Luan's own yes, and so is
@@ -86,3 +89,45 @@ window, not the highest id + 1 (empty columns cost memory and the readout solve 
 ## 8. Not in scope
 
 No change to `neurogenesis_engine`'s eps value, the earned-capacity stop, or any live path in this note.
+
+## 9. r2 folds (reviewers A and B on r1; design text only)
+
+9.1 (A) Why rho = 0.28 x sqrt(5) = 0.626: byte identity of the stop decision at live m = 5 is the ONLY
+    reason. No other property of the stop picked it.
+9.2 (A) m stays highest id + 1 for now. Counting only the ids present would break that identity and move
+    live behaviour; it is a SEPARATE later item with its own red (section 7's note is that item).
+9.3 (A) The real-stream check (section 6) reports HELD-OUT ACCURACY AT THE STOP, beside the unit count
+    it stopped at (the item owed since T13's smoke), for the engine's stop and for stop-off.
+9.4 (B) Can the network fit a constant before or at its first unit? Read from code:
+    - Before the first unit: NO. `E = Y[tr_idx].clone()` (`ng_snn.py` ~588) and the readout is `S @ beta`
+      (`_solve_beta`, ~420) with no bias column, so the empty network predicts zero and its ratio
+      ||E|| / ||Y|| is exactly 1. Under (a) the stop cannot fire before the first unit on ANY stream,
+      balanced or not.
+    - AT the first unit: YES. `candidate_lifecycle.draw_and_score` (lines ~59-64) refuses a zero-variance
+      (constant) candidate only once a unit exists, and `select_block` (~92) keeps at most one, and only
+      as the first unit (L3). A constant first unit gives the readout a bias, i.e. the class-frequency
+      predictor. Its empty-relative ratio at two classes is 0.707 (50/50), 0.648 (70/30), 0.424 (90/10),
+      0.308 (95/5). So under (a) with rho 0.626, an unbalanced stream (from about 70/30 at m = 2) can stop
+      growth after ONE constant unit. Today's absolute rule does the same from about 95/5 at m = 2 (the
+      frequency predictor's RMS there is 0.218 < 0.28): the fault exists today, and plain (a) widens it
+      for small m.
+9.5 Options for B's red, with the cost of each:
+    (a1) plain (a), rho 0.626: identical at m = 5 by construction, FAILS the unbalanced red at one unit.
+    (a2) relative to the best constant predictor: stop when ||E|| / ||Y - colmean(Y)|| < rho_c. A
+         frequency predictor scores exactly 1, so it can never fire on a constant. It is NOT
+         decision-identical at m = 5 (the denominator depends on the class frequencies of each fit), so
+         live behaviour may move.
+    (a3) both conditions: stop only when (a1) holds AND ||E|| / ||Y - colmean(Y)|| < rho_c, with
+         rho_c = 0.626 x sqrt(5 / 4) = 0.700 (the value the centred ratio takes when the (a1) ratio is
+         0.626 on a perfectly balanced 5-class fit, since ||Y - colmean||^2 = N (1 - 1/m) there). The
+         second condition can only BLOCK a stop that (a1), and today's rule at m = 5, would allow, and it
+         binds only as the fit's class frequencies move away from balance. Identity at m = 5 therefore
+         holds exactly on balanced fits and is NOT guaranteed on the live stream; whether the live
+         fingerprints move is read on Luan's machine (red 2), and a move is a live change (his yes anyway).
+    Author's recommendation: (a3). It keeps (a)'s identity where the stream is balanced and passes B's red.
+    If A and B prefer exact identity over the red, (a1) with the red written as a KNOWN expected-fail.
+9.6 Reds added: (5) a heavily unbalanced fixture (two classes, 95/5, and five classes, 80/5/5/5/5) shows
+    NO stop before the first unit (holds today and under every option, per 9.4) AND no stop at a network
+    whose only unit is constant (fails today at 95/5 and under (a1); passes under (a2) and (a3)). (6) For
+    (a3): on a balanced 5-class fixture the stop decisions of (a1) and (a3) are identical at every block.
+
