@@ -82,3 +82,5 @@ exemption's expiry has in effect arrived; the later deletion follows the coordin
 retirement NOTE in the G8 plan that does not edit the pass condition, a loud refusal to restore any checkpoint
 carrying zoo state with a red, never saved over (G8 F8), a read-only check that the live home holds no zoo
 checkpoint), and is named to Luan first. Not done on this branch.
+
+**SUPERSEDED 2026-12-05 (after 17:36Z):** Luan said yes to deleting the readout_zoo code and retiring G8 arm (ii); the dated P3 exemption and its red are removed. Record: docs/handoff/phase-b/G8-ARM-II-RETIREMENT-1205.md (the two attributes stay as inert None fields for the checkpoint shape).

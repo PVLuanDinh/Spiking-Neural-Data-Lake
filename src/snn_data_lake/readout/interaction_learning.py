@@ -375,8 +375,6 @@ class SpikingInteractionLearner:
         t_post=None,
         naca=None,
         stack=None,
-        readout_zoo=None,
-        readout_kinds=None,
     ):
         self.responses = list(responses)  # response label names (intents / actions)
         self.n_in = int(n_in)
@@ -453,11 +451,11 @@ class SpikingInteractionLearner:
         # OFF -> the learning path is BYTE-IDENTICAL to today. It stabilizes plasticity only and adds NO
         # actuator route (this router stays intent-recognition only).
         self.stack = stack
-        # OPT-IN heterogeneous spiking readout (NeuronZoo, duck-typed): feeds each neuron's membrane read
-        # through a small point-neuron POOL. None -> the linear membrane read is BYTE-IDENTICAL. The
-        # enabled path is NOT byte-identical (re-baseline routing before enabling); intent-recognition only.
-        self.readout_zoo = readout_zoo
-        self.readout_kinds = readout_kinds
+        # RETIRED 2026-12-05 (Luan's yes, docs/handoff/phase-b/G8-ARM-II-RETIREMENT-1205.md): the opt-in
+        # zoo readout is deleted. These two fields stay, inert and always None, ONLY to keep the saved
+        # G0(c) checkpoint's attribute set (_merge_state requires it equal to a fresh learner's).
+        self.readout_zoo = None
+        self.readout_kinds = None
 
     def encode(self, stimulus):
         """Spike-encode a stimulus into a SPIKE TRAIN: one spike per input synapse at a discrete
@@ -478,26 +476,7 @@ class SpikingInteractionLearner:
         v = 0.0
         for i, t in enumerate(code):
             v += neuron.w[i] * self._psp(self.t_post - t)
-        if self.readout_zoo is None:
-            return v  # BYTE-IDENTICAL linear membrane read (default)
-        # OPT-IN heterogeneous spiking readout: pass the membrane read v through a small cached pool of
-        # point neurons; the pool's total spike count is the decision variable. Not byte-identical.
-        pool = getattr(neuron, "_zoo_pool", None)
-        if pool is None:
-            from snn_data_lake.growth.neuron_zoo import SAFE_KINDS, sample_population
-
-            pool = sample_population(
-                8,
-                seed=self.seed * 7919 + self.neurons.index(neuron),
-                kinds=self.readout_kinds or SAFE_KINDS,
-            )
-            neuron._zoo_pool = pool
-        total = 0
-        for cell in pool:
-            cell.reset_state()
-            for _ in range(32):
-                total += cell.step(v)
-        return float(total)
+        return v  # BYTE-IDENTICAL linear membrane read (default)
 
     def _argmax_label(self, code):
         drives = [self._drive(n, code) for n in self.neurons]

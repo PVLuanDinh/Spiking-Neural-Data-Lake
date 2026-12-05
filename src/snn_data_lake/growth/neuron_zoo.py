@@ -11,8 +11,6 @@ one contract:
     neuron.reset_state()                     # back to the model's rest state
 
     make_neuron(kind, seed) -> neuron        # build one cell of a named kind
-    sample_population(n, seed, kinds=...) -> [neuron, ...]   # build a mixed pool
-    Population(cells).step(currents) -> [0/1, ...]           # advance the WHOLE pool one timestep
 
 The zoo REUSES (import + adapt, never rewrite) the repo's own neuron models:
   * growth.lif_neuron.LIFNeuron        -- leaky integrate-and-fire      (native step/reset_state)
@@ -228,7 +226,6 @@ def _make_autapse(seed=0):
 # --------------------------------------------------------------------------------------------------
 # kind sets
 # --------------------------------------------------------------------------------------------------
-DEFAULT_KINDS = ("lif",)  # a default pool is homogeneous LIF = byte-identical to today
 SAFE_KINDS = (
     "lif",
     "alif",
@@ -244,8 +241,8 @@ ALL_KINDS = SAFE_KINDS + OPTIN_KINDS
 
 class NeuronZoo:
     """A registry of heterogeneous point/reduced neuron models behind one uniform step()/reset_state()
-    contract. make(kind, seed) builds one; sample(n, seed, kinds) builds a mixed pool. The default
-    kind set is homogeneous LIF, so the default pool is byte-identical to a direct LIFNeuron pool."""
+    contract. make(kind, seed) builds one. (sample() and sample_population, whose only consumer was the
+    retired readout_zoo, were deleted 2026-12-05: G8-ARM-II-RETIREMENT-1205.md.)"""
 
     def __init__(self):
         self._builders = {
@@ -273,21 +270,6 @@ class NeuronZoo:
                 f"unknown neuron kind {kind!r}; known: {sorted(self._builders)}"
             ) from None
         return builder(seed=seed)
-
-    def sample(self, n, seed=0, kinds=DEFAULT_KINDS):
-        """Build a pool of n neurons, cycling deterministically through `kinds` (round-robin). With the
-        default kinds=('lif',) the pool is homogeneous LIF -> byte-identical to a direct LIFNeuron pool.
-        Each neuron gets a distinct sub-seed derived from `seed` (matters for the kinds that use RNG)."""
-        if n < 0:
-            raise ValueError(f"population size must be >= 0 (got {n})")
-        if not kinds:
-            raise ValueError("kinds must be a non-empty sequence of kind names")
-        rng = random.Random(seed)  # reserved for future jitter; determinism anchor
-        pool = []
-        for i in range(n):
-            kind = kinds[i % len(kinds)]  # round-robin -> balanced, deterministic mix
-            pool.append(self.make(kind, seed=seed * 1000 + i + rng.randint(0, 0)))
-        return pool
 
 
 # --------------------------------------------------------------------------------------------------
@@ -600,12 +582,6 @@ def make_neuron(kind, seed=0):
     return _ZOO.make(kind, seed=seed)
 
 
-def sample_population(n, seed=0, kinds=DEFAULT_KINDS):
-    """Build a mixed pool of n neurons. Default kinds=('lif',) -> homogeneous, byte-identical to a
-    direct LIFNeuron pool. See NeuronZoo.sample."""
-    return _ZOO.sample(n, seed=seed, kinds=kinds)
-
-
 # --------------------------------------------------------------------------------------------------
 # THE POPULATION UPDATE (Population, its serial-vs-threads race, _worker_ladder) is RETIRED
 # (2026-12-05, D4 section 3 "DROP": superseded by KernelTick partitions + threads). Its measured
@@ -616,6 +592,11 @@ def sample_population(n, seed=0, kinds=DEFAULT_KINDS):
 # --------------------------------------------------------------------------------------------------
 # self-check (deterministic asserts, ASCII-only)
 # --------------------------------------------------------------------------------------------------
+def _pool(n, seed, kinds):
+    """The self-check's round-robin pool (what the retired sample_population built)."""
+    return [make_neuron(kinds[i % len(kinds)], seed=seed * 1000 + i) for i in range(n)]
+
+
 def _train(neuron, currents):
     """Drive one neuron with a current stream from rest; return its 0/1 spike train."""
     neuron.reset_state()
@@ -627,7 +608,7 @@ def main():
     currents = [drive_c] * T
 
     # 1. HETEROGENEITY: one common drive into a MIXED, default-safe pool -> DIFFERENT firing patterns.
-    het = sample_population(len(SAFE_KINDS) * 2, seed=3, kinds=SAFE_KINDS)
+    het = _pool(len(SAFE_KINDS) * 2, 3, SAFE_KINDS)
     trains = [_train(nu, currents) for nu in het]
     counts = [sum(tr) for tr in trains]
     all_bits_binary = all(s in (0, 1) for tr in trains for s in tr)
@@ -639,7 +620,7 @@ def main():
         per_kind[k] = sum(_train(nu, currents))
 
     # 2. BYTE-IDENTICAL HOMOGENEOUS LIF: default pool must equal a direct LIFNeuron pool, bit for bit.
-    homo = sample_population(6, seed=3)  # default kinds = ('lif',)
+    homo = _pool(6, 3, ("lif",))
     homo_trains = [_train(nu, currents) for nu in homo]
     direct_trains = [_train(LIFNeuron(), currents) for _ in range(6)]
     byte_identical = homo_trains == direct_trains
@@ -669,10 +650,7 @@ def main():
     izhi_spikes = sum(_train(make_neuron("izhikevich", seed=1), [0.5] * 400))
 
     # 4. DETERMINISM: same seed + same drive -> byte-identical pool trains.
-    het_again = [
-        _train(nu, currents)
-        for nu in sample_population(len(SAFE_KINDS) * 2, seed=3, kinds=SAFE_KINDS)
-    ]
+    het_again = [_train(nu, currents) for nu in _pool(len(SAFE_KINDS) * 2, 3, SAFE_KINDS)]
     deterministic = het_again == trains
 
     print("=" * 74)

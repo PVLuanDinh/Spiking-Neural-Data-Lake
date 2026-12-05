@@ -15,12 +15,8 @@ def block_rank_code(x, born):
 
 class BlockRankLearner(SpikingInteractionLearner):
     def __init__(self, responses, n_in, **kw):
-        if (
-            kw.get("stack") is not None
-            or kw.get("readout_zoo") is not None
-            or kw.get("naca") is not None
-        ):
-            raise ValueError("BLOCK_RANK: stack, naca and readout_zoo have no widening rule yet")
+        if kw.get("stack") is not None or kw.get("naca") is not None:
+            raise ValueError("BLOCK_RANK: stack and naca have no widening rule yet")
         super().__init__(responses, n_in, **kw)
         self.born = self.n_in
 

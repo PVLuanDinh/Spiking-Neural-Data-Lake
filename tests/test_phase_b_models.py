@@ -1125,28 +1125,6 @@ def test_r_a_matched_scales_pool_refuses_a_join():
         pool.apply_join(pool.draw_join(1, 7, rp.w_in(46390)[0]), dry=True)
 
 
-def test_r_readout_zoo_is_none_on_every_live_construction():
-    """Plan reviewers A+B (2026-12-05 17:08Z, option 2): readout_zoo, G8 R-L1 arm (ii), sample_population
-    and the zoo cells it uses stay under a dated P3 exemption (expiry: G8's close or the final battery,
-    whichever first). Red: no learner construction under src/ passes readout_zoo, except the G8 gate's
-    own arm (gates/move_gate.py, inside its R-L1 subprocess text)."""
-    import ast
-    import pathlib
-
-    src = pathlib.Path(rp.__file__).resolve().parents[1]
-    hits = []
-    for path in src.rglob("*.py"):
-        text = path.read_text("utf-8")
-        if "readout_zoo" not in text:
-            continue
-        for node in ast.walk(ast.parse(text)):
-            if isinstance(node, ast.Call) and any(k.arg == "readout_zoo" for k in node.keywords):
-                hits.append(f"{path.relative_to(src)}:{node.lineno}")
-    assert hits == [], f"a live construction passes readout_zoo: {hits}"
-    move_gate = (src / "gates" / "move_gate.py").read_text("utf-8")
-    assert move_gate.count("readout_zoo=True") == 1  # the one arm, in its subprocess text
-
-
 # ---- leave with autapse charge in flight (AUTAPSE-DELAYS Decided (b); where PR 33 meets PR 31) ---
 def _aut3_joined(row_w):
     """The exact delay-1/2/3 case with one v2-joined autapse unit N whose self-weights are `row_w`
@@ -1215,3 +1193,28 @@ def test_a_leave_on_a_pool_without_autapse_keeps_its_plan_shape():
     pool = _pool()
     pool.apply_join(pool.draw_join(1, 7, rp.w_in(rp.DEV_SEED)[0]))
     assert set(pool.plan_leave(rp.N)) == {"schema", "n", "unit", "restored"}
+
+
+def test_r_a_checkpoint_saved_before_the_zoo_retirement_loads_on_the_new_learner():
+    """G8 arm (ii) retirement (2026-12-05): readout_zoo/readout_kinds stay as inert None fields so
+    a G0(c) checkpoint saved before the retirement (both attributes present, fixture written at
+    e543205c) restores and answers as it did."""
+    import json
+    from pathlib import Path
+
+    from snn_data_lake.engine.live_brain import _IXN_INTENTS
+    from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
+    from snn_data_lake.readout import interaction_learning as ixn
+
+    saved = json.loads(
+        (Path(__file__).parent / "fixtures" / "g0c_checkpoint_pre_zoo_retirement.json").read_text()
+    )
+    assert {"readout_zoo", "readout_kinds"} <= set(saved["state"]["tree"]["attrs"])
+    lrn = ixn.SpikingInteractionLearner(
+        list(_IXN_INTENTS), 52, seed=100, t_post=6, stack=PlasticityRuleStack(9, seed=100)
+    )
+    lrn.load_state_dict(saved["state"])
+    assert lrn.readout_zoo is None and lrn.readout_kinds is None
+    assert [lrn.route_text(f"probe utterance {i}") for i in range(6)] == saved["answers"]
+    with pytest.raises(TypeError):
+        ixn.SpikingInteractionLearner(list(_IXN_INTENTS), 52, readout_zoo=True)
