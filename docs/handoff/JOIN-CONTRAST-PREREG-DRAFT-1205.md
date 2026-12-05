@@ -327,3 +327,35 @@ Both reviewers confirmed A1 and A2 at 7e37514 (file sha256 d3171304...), text an
 - **Cause.** A null in an arm that admitted units reads INCONCLUSIVE as to cause (G3 addendum (g)); the contrast says
   nothing about the growth licence itself.
 - **Usability.** C and D rule on whether attempt 3's population is usable before any deciding seed.
+
+## DRAFT PRE-DATA AMENDMENT A3 (2026-12-05, proposed, NOT confirmed; nothing run): choosing a new problem A
+
+Why: attempt 3 (a0fe9fe, 9e00246c) read REFUSED, "no grown population". ii.twin is SEPARABLE on the frozen code, so no
+licence admits a unit (docs/handoff/join-contrast-pilot/). A1's V-A branch sends problem A back to the debate. This
+text is written before any screen and is in debate with reviewers C and D (round 1).
+
+1. **"Growth can help" (the screen's pass).** The adapter's own diagnosis licenses growth: on the taught items, before
+   any teaching, `CanonicalGrowthAdapter.diagnose()` at the pinned population build (9e00246c) reads **CAPACITY,
+   STATE or STATE+CAPACITY**. These are exactly the kinds under which `GrowthLoop` grows (growth_loop.py module
+   docstring, CERTIFICATE-GATED). SEPARABLE fails: a separator exists on the frozen code, so the loop never grows and
+   can only end LEARNING_RULE_DEFICIT. So does UNRESOLVED (nothing licensed) and DATA (contradictory: nothing grown or
+   taught). The pass is necessary only. It does not show that growth will SOLVE A; the pilot's A1 rule (at least half
+   of 9960-9967 solve A) still decides that.
+2. **The screen.** Per candidate, on the seed C and D allow (one of 9960-9967 or a named fixture seed): a fresh
+   throwaway home, `make_brain`, bind the candidate through `CanonicalGrowthAdapter.for_brain` exactly as the pilot
+   driver binds A (A2 projections), call `diagnose()` once, and record the kind, the licence label and the witness
+   path. No teaching, no growth, no admission, no accuracy or solve read. One call per candidate, no repeats.
+3. **Selection rule.** Candidates are screened in this fixed order: **c1d, ac1d, aii, ii.xor**. A is the FIRST
+   candidate that passes item 1, and the rest are not screened. The order is a stated choice (the builder's): c1d
+   first because G3's C16 control already ran it through the posed port (c1d PASS), then its antonym family, then aii,
+   then ii.xor last because it is B today. If none passes, the contrast stays REFUSED and V-A returns to the debate
+   (option (b), a learner setting, belongs to G2's stack repair, not this thread).
+4. **B follows A, by a fixed rule.** B must differ from A and is taught with no growth:
+   A = c1d -> B = ac1d; A = ac1d -> B = c1d; A = aii -> B = ii.xor; A = ii.xor -> B = ii.twin.
+   This keeps B in A's input family where one exists. B's budget comes from the frozen band rule (grid
+   {25, 50, 100, 200, 400}, FEED median inside [c + 0.25(1 - c), c + 0.75(1 - c)]), c = 1 / B's label count.
+5. **Guard resolution.** Once A is chosen, its held-out item count is written here before the pilot. If one item is
+   coarser than the 0.05 margin, the margin is restated in items (frozen r2 item 3).
+6. **Unchanged.** Everything else stands as frozen and re-dated: arms, primary, P1, P8 branches, A1/A2 and their
+   folds, the 9e00246c population build, the pilot rules, the coverage check, and the deciding block left unspent
+   until C and D rule the population usable.
