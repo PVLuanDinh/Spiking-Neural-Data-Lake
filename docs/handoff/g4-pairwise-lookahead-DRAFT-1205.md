@@ -118,8 +118,9 @@ it wins.
    **AT THE BAR, NOT BEATING INC**: not a pass, not adopted.
 2. The paired tests (PL vs INC, PL vs O1) pool the INFORMATIVE sizes only, so a size CEIL rules out is not counted on
    one bar and ignored on the other.
-3. The later read on the reserve 10896-10943 has cells but no bar yet. Its bar and outcomes must be a dated text that
-   both reviewers confirm before any of 10896-10943 is read.
+3. The later read on the reserve **10950-10997** (moved by 6.9) has cells but no bar yet. Its bar and outcomes must be a
+   dated text that both reviewers confirm before any of 10950-10997 is read. 10896-10899 and 10944-10949 are not
+   claimed by this note. (Wording fixed 2026-12-05 18:09Z on reviewer A's read.)
 
 ### 6.9 Dated pre-data line (2026-12-05 18:06Z): board lines
 
@@ -127,3 +128,53 @@ it wins.
 - The reserve for the later loop-produced read MOVES from 10896-10943 to **10950-10997** (D26 10950-10965, D52
   10966-10981, D104 10982-10997), SEEDS.md line 82, RESERVED, not to run before G2's repair. 10896-10943 overlapped
   10900-10949, which g4-wiring-prior.md names as the G4 Part B repair re-run block; that reservation stands.
+
+## 7. RECORD -- the PL contest (run 2026-12-05 18:08-18:3xZ on head bbcc989e; SEEDS.md line 81; Luan's "Yes" 17:57Z)
+
+Rows: specs/022-unified-brain-arc/evidence/g4-part-d/pl-contest-1205.jsonl (432 cells, 0 refused, head in every row).
+Readout: as the O1 record (canonical incumbent, stack off, 52 inputs, rank code, t_post 6; silent lines tied by index).
+Bars on the ONE future read. Solved of 16:
+
+| c1d | D = 26 | D = 52 | D = 104 |
+|---|---|---|---|
+| P0 | 16 | 16 | 16 |
+| CEIL (positive control) | **15** | 12 | 10 |
+| INC | 11 | 2 | 4 |
+| O1 | 13 | 6 | 6 |
+| PL | 14 | 15 | 11 |
+
+| i.S0C1 | D = 26 | D = 52 | D = 104 |
+|---|---|---|---|
+| N0 | 0 | 0 | 0 |
+| INC | 15 | 15 | 16 |
+| PL | 13 | 12 | 15 |
+| ALL | 15 | 15 | 16 |
+
+**Outcome: UNREAD (no verdict).** CEIL reached 14 only at D = 26, so fewer than two sizes are informative (6 item 2).
+At the one informative size, PL vs INC is 5 won / 2 lost (p = 0.23). Per 6 item 3, PL is not re-run with changed
+values, and no further selection rule is contested on this learner before G2's repair. **S0C1 no-loss requirement:
+NOT MET.** PL lost 6 seeds to INC and won 0, so PL harms S0C1. **Candidate: no.**
+
+What the rows show (descriptive, not a verdict):
+- **The pair step never fired.** PL took 0 pairs on all 96 PL seeds, and never took the witness pair. The
+  sign-constrained pair gain never beat twice the best single gain. So this contest did not test "pairwise look-ahead"
+  at all; the pairs-only claim is untested.
+- **What moved c1d was stop-when-right.** On c1d, PL kept 2 to 7 units (median 2-3) and stopped "right" on 39 of 48
+  seeds, with ONE witness kept on 45 of 48. A small set (one witness plus one or two units) that the learner already
+  reads right, read fresh, solved 40/48. CEIL solved 37/48 and INC 17/48. Finding 2 of section 1 (fitted
+  companions dilute) is consistent: keeping fewer units helped more than finding the pair did.
+- **What hurt S0C1 was the 5 % stop.** On S0C1, PL always stopped after ONE unit (the second pick's gain was under
+  5 % of the starting residual), and one unit is often not enough (40/48 vs ALL 46/48).
+- **The score is near chance (report-only null).** The median best pair gain on a row-shuffled residual (10.7-11.0 on
+  c1d, 10.0-10.5 on S0C1) is as large as or larger than the real first pick's gain (9.6-9.7 and 5.0). The label-
+  permuted whole pick took no pairs either. The cone gain, as pinned, carries little signal at these sizes.
+- **Copies:** 121 of 141 c1d steps and 48/48 S0C1 steps had not stabilised within 40 epochs. All kept units were E
+  (no I unit was ever kept). Total presentations, median per cell: PL 4,624 on c1d (copy plus attempt; O1 11,296,
+  INC 12,800, CEIL 928).
+- CEIL fell from 14/14/15 on the O1 block to 15/12/10 here. Between-block variation at n = 16 is large, which is why
+  the positive control gates the read.
+
+Reading for the design question (not a verdict): on this learner, the reliable lever seen in two contests is HOW FEW
+units the readout must share credit with, not which pair is found. That points to O2 (credit gate) and the decided
+segment-size procedure after G2's repair, not to another selection rule; 6 item 3 already closes selection contests
+until then. Stack off, provisional.
