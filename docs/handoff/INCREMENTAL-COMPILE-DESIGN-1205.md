@@ -1,6 +1,8 @@
-# Incremental compile + per-chunk table audit: design note r0 (2026-12-05)
+# Incremental compile + per-chunk table audit: design note r1 (2026-12-05)
 
-UNCERTIFIED, draft PR 31, design only: no code until reviewers C and D rule. Owed by the v5 design
+UNCERTIFIED, draft PR 31, design only: no code until reviewers C and D confirm r1. r1 folds C+D
+round 1 (all five items agreed; (c) replaced by the edge-digest sum, section 5). No record change, no
+live change. Owed by the v5 design
 (POOL-FINGERPRINT-V5-DESIGN-1205.md sections 8 and 11 item 3): needed before 10^6 units, where joins
 are refused until the per-chunk table audit exists. Weighed against Luan's millions-to-billions goal.
 
@@ -54,6 +56,18 @@ patch it can instead patch per row (each O(k)) and never run the full compile. R
 restart the full compile stays (one O(E) pass, part of the unavoidable boot pass); live joins and
 leaves patch.
 
+**Round 1 conditions (C+D, r1).**
+- The patch runs on the sleep-transaction copy, never on the live pool.
+- Autapse spikes in flight at delays 2-3 under bundles the patch changes or deletes follow the rule the
+  full compile enforces today. Red: a spike held in flight across a join (and across a leave) is
+  delivered exactly as after a full compile.
+- The patch refuses any change to a table-wide value (a delay above the table's `max_delay`, which
+  needs new ring sizes; a `frac_bits` change) and falls back to a full compile, logged. Red per case.
+- D verified the precondition: `compile_bundles` quantises q = rint(w * 2^frac_bits) with a fixed
+  `frac_bits`, so a segment recomputed from row i is exact.
+- Red chains also include a join re-pointing an entry an earlier join already re-pointed, and a leave
+  in the middle of a chain.
+
 ## 4. Kernel state growth
 
 Replace the list round trips with capacity-doubling arrays: each state array and accumulator is
@@ -62,6 +76,15 @@ moves the view; capacity doubles when full (amortised O(1) per join; one O(N) co
 `grow_rows` stays the definition of what a new row holds (zero feed row etc.); the arrays only change
 how it is stored. Red: after a join chain the state arrays equal today's grown arrays byte for byte,
 and `fingerprint()` is unchanged.
+
+Round 1 conditions (C+D, r1):
+- Red: nothing holds a stale reference or view across a doubling, including the kernel's partition
+  workers and every caller.
+- Pool copies (the transaction copy, the at-rest probe) take the live view only; if any copies the
+  capacity, its up-to-2x peak goes in the scale line.
+- The record and the fingerprint serialise the live view only, never the capacity.
+- Scale note: a transaction still copies the whole pool (O(N) per transaction); the patch does not
+  remove that.
 
 ## 5. Per-chunk table audit (replaces the flush table digest; v5 section 11 item 3)
 
@@ -73,16 +96,28 @@ compares an order-free sum of edge digests `H(target, source, q, delay)` read fr
 same sum computed from the rows (weights quantised by the same helper as the compile). Cost O(chunk x
 (k + log out-degree)).
 
-**Edge-count check.** Reading through the rows never visits an entry whose post is i in a bundle of a
-source that row i does not list (a stray extra edge). So the scrub also counts entries per source
-chunk: the bundles of sources in chunk c hold `sum len(posts)` entries, compared with a maintained
-out-degree array `outdeg[p]` summed over the chunk. `outdeg` is updated by the patch from the touched
-rows, and is checked in full against the rows at boot (inside the boot pass that already re-digests
-every row). A stray edge then shows as a count mismatch in its source's chunk. Cost O(bundles of the
-chunk's sources).
+**Edge-digest sum (r1, settled by C+D; replaces r0's out-degree count).** Per source chunk, keep an
+order-free edge-digest sum over (source, target, q, delay), with q quantised exactly as the compile
+does, one digest per entry, so repeated entries stay distinct (the sum is additive mod 2^256 as in v5,
+so two equal entries add twice rather than cancel). It is updated from the touched rows in O(k) and
+checked in full at boot against both the rows and the compiled table. No separate out-degree count.
+Slot and raw weight are left out because the compiled table stores neither.
+
+Reading through the rows never visits a stray entry (post i in a bundle of a source that row i does
+not list); the per-source-chunk sum, read from the table's bundles of the chunk's sources, does.
+
+Limit (stated): the sum is maintained by the same patch that writes the table. So the scrub covers
+writes outside the patch; the byte-identity red covers patch bugs in tests; and the boot pass covers
+both, once per restart.
+
+Losing position, recorded: D's out-degree count with a stated limit. Not chosen because a count misses
+a stray edge paired with a missing one, and a wrong weight or delay.
 
 **Retirement.** When this audit lands, the flush table digest retires (v5 r1: joins are refused past
-10^6 units until then).
+10^6 units until then). From then on the scrub is the runtime guard, not only the tests.
+
+**Boot (r1, d).** The full compile at boot also feeds the table-vs-rows check (rows' sums vs the
+compiled table's sums, per chunk), so each restart proves they agree.
 
 ## 6. Cost (single core, Python, k = 8)
 
@@ -92,7 +127,7 @@ chunk's sources).
 | 10^6 | ~4-5 s | < 1 ms | ~0.1 s |
 | 10^9 | > 1 h | < 1 ms | ~0.1 s |
 
-The boot pass stays O(N) (load, re-digest, compile once, outdeg check). Joins per transaction at 10^9
+The boot pass stays O(N) (load, re-digest, compile once, edge-digest check against rows and table). Joins per transaction at 10^9
 (many units per transaction, v5 item 13) are unaffected by this note.
 
 ## 7. Not here
@@ -101,9 +136,10 @@ No record-format change and no live-brain change: the patch produces the same ta
 does. The memory form at 10^9 (int32 sources, quantised weights, the encoder) is a separate row. The
 native row-digest loop (before about 10^7) is owed under P5b.
 
-## 8. Ask
+## 8. Decided (C+D round 1, 2026-12-05 ~21:00Z)
 
-C+D: rule on (a) segment patching from rows with the byte-identity red as the one-compiler guard,
-(b) rows as the reverse index (no separately kept index) for the per-chunk audit, (c) the outdeg
-edge-count check verified in full at boot, (d) full compile kept at boot, patching for live joins and
-leaves, (e) capacity-doubling state arrays.
+(a) segment patching from rows with the byte-identity red as the one-compiler guard, plus the section
+3 conditions; (b) rows as the reverse index, no separately kept index (D withdraws the reverse-index
+wording it signed in v5 r1); (c) per-source-chunk edge-digest sum (section 5), not an out-degree
+count; (d) full compile at boot feeding the table-vs-rows check, patching for live joins and leaves;
+(e) capacity-doubling state arrays with the section 4 conditions. Build waits on C+D confirming r1.
