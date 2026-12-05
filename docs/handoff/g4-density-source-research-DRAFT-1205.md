@@ -80,3 +80,34 @@ Conditions (all six in force):
    same kernel.
 6. **Nothing reads it today.** A live read of the density and the first live write of positions stay the owner's own
    yes.
+
+### ADOPTION folds (A+B, relayed 23:07Z and 23:13Z)
+
+1. **Name.** The src call sites (grower.label_percept and the birth row, growth_loop, batch_reconciler, the gate's
+   self-check) use `DENSITY_ASSUMED_PER_MM2` / `DENSITY_ASSUMED_SOURCE`. `DENSITY_FIXTURE_PER_MM2` is a deprecated
+   tests-only alias with a dated removal line (renamed in the test importers after PR 23 merges, at the latest
+   2026-12-31). A red refuses any src use of the old name outside its own definition.
+2. **Red (A):** `test_the_density_change_moves_only_the_disc_radius`. place_labeled's (depth, layer, sign) are
+   byte-identical at 2.7e4 and 1.1e5. Only x and y move, by sqrt(2.7e4 / 1.1e5) = 0.495, because density enters only
+   radius_um and the x/y offsets come from their own RNG stream.
+3. **Re-pin before data (dated note, 2026-12-05).** Birth-row x and y and `placement_inputs.density_per_mm2` /
+   `density_source` change. What includes them:
+   - **Cloud-visible:** none of the 45 test files that touch placement pins a value that moved, except the birth-row
+     assertion in test_one_grower_admission (updated). growth_fingerprint (the T0/T1 and test_grower fingerprints)
+     is a crc over W / b / beta plus counters, with no positions or density, and (depth, layer, sign) do not move,
+     so the T0 placement record does not move either.
+   - **Machine-pinned (Luan's machine; cannot be checked here), RE-PIN BEFORE DATA, never silently:** any G9 dev
+     fingerprint or golden that serialises percept label records (position x_um / y_um) or birth rows; any
+     lake-level digest over birth rows; journal or replay goldens that include `placement_inputs`. No birth row with
+     the old density exists on the real lake (the first live admission is still Luan's yes).
+4. **Earlier results are unchanged.** G3, G6 and G7 results that placed units were measured at the 2.7e4 fixture and
+   say so; nothing measured is re-read under 1.1e5.
+5. **Pre-existing failures:** in BATTERY-OWED-PR23.md (19 tests, base b2bbf8f0, owners and causes).
+6. **Readers of x / y, stated exactly (G3's check of the stack, 23:13Z):** there is **one reader in code: PR 45's
+   grown_cascade.link_distance_um** (hypot of x_um / y_um), whose one caller check_wiring requires
+   delay = floor(distance / um_per_step). It refuses every placement whose source is not registered in
+   MEASURED_PLACEMENT_SOURCES. That set is empty, and this source string ("... density assumed, not measured") is not
+   in it, so no link or delay can exist today. (On PR 23 head ebc22ab2 the module is absent: it lives on open PR 45,
+   based on PR 23.) Other src readers: wiring_prior.py (dormant; refuses non-Part-B records) and unit_organization
+   (layer term only). **If the density were ever registered as measured, distances scale by 0.495 and delays roughly
+   halve.** An assumed density must not be registered as measured.

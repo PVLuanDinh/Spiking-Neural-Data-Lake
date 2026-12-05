@@ -40,7 +40,7 @@ from snn_data_lake.gates.unit_label_gate import LABEL_FIELDS, require_admissible
 from snn_data_lake.growth.grown_code import apply_unit_row
 from snn_data_lake.growth.growth_stop import GrowthStop
 from snn_data_lake.growth.learning_progress import GoalStore, fold_view
-from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2, place_labeled
+from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2, place_labeled
 from snn_data_lake.substrate.home import LiveHomeRefused, assert_not_live_home
 
 GRADIENT_CLAIM = {
@@ -1501,7 +1501,7 @@ def main():
     admission = make_admission(
         site=(0.5 / 14, 1.5 / 4),
         centre_um=(0.0, 0.0),
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2,
         seed=9000,
     )  # fixture values
 

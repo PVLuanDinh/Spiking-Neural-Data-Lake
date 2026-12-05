@@ -123,7 +123,7 @@ def label_percept(engine, *, n_before, n_after_fit, survivors, inherited):
     survivors' records then take fresh unit ids in row order. Region "cortex", site and density are the
     PROVISIONAL fixture (record r2 section 6). Returns (labels, ticket, batch_id)."""
     from snn_data_lake.gates.unit_label_gate import require_admissible
-    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2, place_labeled
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2, place_labeled
 
     batch_id = engine._batch_cursor()
     n_new = n_after_fit - inherited
@@ -136,7 +136,7 @@ def label_percept(engine, *, n_before, n_after_fit, survivors, inherited):
         batch_id=batch_id,
         seed=(engine.seed * 1_000_003) + n_before,
         centre_um=PERCEPT_CENTRE_UM,
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2,
     )
     first = engine._next_unit_id()
     new_rows = [i for i in survivors if i >= inherited]
@@ -166,7 +166,7 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
     if survivors != sorted(survivors) or len(survivors) != int(model.W.shape[0]):
         raise AdmissionRefused("guard 1: the survivor mask does not describe the adopted rows")
     from snn_data_lake.growth.grown_code import GrownUnit
-    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2, DENSITY_FIXTURE_SOURCE
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2, DENSITY_ASSUMED_SOURCE
 
     old_ids = list(engine._unit_ids)
     digests = model_digests(model)
@@ -192,8 +192,8 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
             "placement_inputs": {
                 "site": list(PERCEPT_SITE),
                 "centre_um": list(PERCEPT_CENTRE_UM),
-                "density_per_mm2": float(DENSITY_FIXTURE_PER_MM2),
-                "density_source": DENSITY_FIXTURE_SOURCE,
+                "density_per_mm2": float(DENSITY_ASSUMED_PER_MM2),
+                "density_source": DENSITY_ASSUMED_SOURCE,
             },
         }
     kept = set(survivors)

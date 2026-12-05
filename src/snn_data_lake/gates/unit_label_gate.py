@@ -37,7 +37,7 @@ from collections.abc import Mapping
 from snn_data_lake.growth.arealization import NEUROMERES, REGION_COORDS, ZONES
 from snn_data_lake.growth.growth_program import GROWABLE
 from snn_data_lake.growth.placement import (
-    DENSITY_FIXTURE_PER_MM2,
+    DENSITY_ASSUMED_PER_MM2,
     DEPTH_BANDS,
     LAYER_NAMES,
     label_of,
@@ -994,7 +994,7 @@ def provisional_findings(today=None, src_root=None, table=None):
 #   live-home write, a transposed operand); this reads one keyword's argument. Sites read.
 def density_literal_findings(src_root=None):
     """GAP4 r21 6.4 (code condition C5, r8 R3): in src no numeric literal is passed as
-    `density_per_mm2`; every call passes placement.DENSITY_FIXTURE_PER_MM2 or a record reference. A
+    `density_per_mm2`; every call passes placement.DENSITY_ASSUMED_PER_MM2 or a record reference. A
     STATIC check, because the fixture and a production 2.7e4 are the same float. Any spelling is
     refused (2.7e4, 27000.0, 2.7e+4, 27_000, -x, a literal expression). Returns ["rel:line"]."""
     root = _root(src_root)
@@ -1083,7 +1083,7 @@ def _self_check():
         batch_id=0,
         seed=13015,
         centre_um=(0.0, 0.0),
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2,
         roles=("E",) * 8 + ("I",),
     )
     good = recs[0]

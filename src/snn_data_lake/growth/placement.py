@@ -458,7 +458,9 @@ DENSITY_ASSUMED_SOURCE = (
     "assumed, not measured: Pakkenberg & Gundersen 1997 neocortical neurons (21e9, sex midpoint) / "
     "Van Essen et al. 2012 midthickness area (2 x 973 cm^2); A+B 2026-12-05; range 0.8-1.2e5 (report only)"
 )
-#: the retired fixture's NAME, kept so existing importers merge cleanly; it carries the ADOPTED value
+#: DEPRECATED, TESTS ONLY (A+B 2026-12-05): the retired fixture's NAME, kept so about 30 test importers merge
+#: cleanly; no src file may use it (red: tests/test_one_grower_admission.py). DATED REMOVAL LINE: removed by a
+#: rename of the test importers after PR 23 merges, at the latest 2026-12-31.
 DENSITY_FIXTURE_PER_MM2 = DENSITY_ASSUMED_PER_MM2
 DENSITY_FIXTURE_SOURCE = DENSITY_ASSUMED_SOURCE
 
