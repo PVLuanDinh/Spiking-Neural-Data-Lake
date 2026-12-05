@@ -1374,6 +1374,13 @@ def ladder_reading(rows, crashed=(), pin=None):
                 teeth(q), b_acc_mean=statistics.fmean(c["b_acc_at"][q] for c in twin)
             )
         bar = rung["lengths"][last]
+        kept = [c["drop"][last] for c in plain if c["b_acc_at"][last] >= LADDER_B_LEARNED]
+        bar["seeds_b_below_090"] = len(plain) - len(kept)
+        if len(kept) > 1:  # report only (D): the B60 bar without the seeds that did not learn B
+            m, sd = _mean_sd(kept)
+            bar["upper_95_without_those_seeds"] = m + _t_quantile(
+                0.95, len(kept) - 1
+            ) * sd / math.sqrt(len(kept))
         b_ok = bar["b_acc_mean"] >= LADDER_B_LEARNED
         t_ok = rung["twin"][last]["hold"]
         if not b_ok:
@@ -1414,6 +1421,10 @@ def ladder_one(outdir, seed, seeds):
     if os.path.exists(path) or os.path.exists(path + ".crash"):
         raise SystemExit(f"REFUSED: {path} already finished or crashed; one attempt per seed")
     if os.path.exists(path + ".attempt"):
+        if os.path.exists(path + ".cutoffs"):  # a second cut-off of the same seed is a crash (C)
+            with open(path + ".crash", "x", encoding="ascii") as f:
+                f.write("second cut-off of the same seed\n")
+            raise SystemExit(f"REFUSED: {path} was cut off twice; written as a crash")
         with open(path + ".cutoffs", "a", encoding="ascii") as f:
             f.write("cut off; re-run from the start\n")
     with open(path + ".attempt", "w", encoding="ascii") as f:
@@ -1432,6 +1443,7 @@ def ladder_one(outdir, seed, seeds):
 def ladder_drive(outdir, seconds, procs):
     """Run unfinished, uncrashed block seeds, `procs` at a time; start none after `seconds` minus 20
     minutes and kill any still running at `seconds` (a cut-off, re-run by the next piece)."""
+    import shutil
     import subprocess
     import time
 
@@ -1443,29 +1455,45 @@ def ladder_drive(outdir, seconds, procs):
         and not os.path.exists(os.path.join(outdir, f"ladder_seed_{s}.json.crash"))
     ]
     start, running = time.monotonic(), []
+
+    def reap(procs_now, kill=False):
+        alive = []
+        for p, home_dir in procs_now:
+            if kill and p.poll() is None:
+                p.kill()
+                p.wait()
+            if p.poll() is None:
+                alive.append((p, home_dir))
+            else:  # the child's home is removed when it exits (C)
+                shutil.rmtree(home_dir, ignore_errors=True)
+        return alive
+
     while todo or running:
-        running = [p for p in running if p.poll() is None]
+        running = reap(running)
         left = seconds - (time.monotonic() - start)
         if left <= 0:
-            for p in running:
-                p.kill()
+            running = reap(running, kill=True)
             break
         while todo and len(running) < procs and left > 20 * 60:
             s = todo.pop(0)
             log = open(os.path.join(outdir, f"log_{s}.txt"), "w", encoding="ascii")
+            home_dir = tempfile.mkdtemp(prefix="t131-ladder-")
             running.append(
-                subprocess.Popen(
-                    [
-                        sys.executable,
-                        "-m",
-                        "snn_data_lake.instruments.readout_contest",
-                        "ladder",
-                        outdir,
-                        str(s),
-                    ],
-                    stdout=log,
-                    stderr=subprocess.STDOUT,
-                    env={**os.environ, "NORD_HOME": tempfile.mkdtemp(prefix="t131-ladder-")},
+                (
+                    subprocess.Popen(
+                        [
+                            sys.executable,
+                            "-m",
+                            "snn_data_lake.instruments.readout_contest",
+                            "ladder",
+                            outdir,
+                            str(s),
+                        ],
+                        stdout=log,
+                        stderr=subprocess.STDOUT,
+                        env={**os.environ, "NORD_HOME": home_dir},
+                    ),
+                    home_dir,
                 )
             )
         if not todo and not running:

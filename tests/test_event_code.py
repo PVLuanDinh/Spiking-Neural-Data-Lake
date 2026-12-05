@@ -332,6 +332,9 @@ def test_ladder_block_reading_rules_and_attempts(tmp_path, monkeypatch):
     )
     out = rc.ladder_reading([row(i, b60=0.85) for i in range(rc.LADDER_N)])
     assert out["rungs"]["256"]["status"] == "NOT READ (B not learned)"
+    mixed = [row(i, b60=0.85 if i < 10 else 1.0) for i in range(rc.LADDER_N)]
+    bar = rc.ladder_reading(mixed)["rungs"]["256"]["lengths"]["60"]
+    assert bar["seeds_b_below_090"] == 10 and "upper_95_without_those_seeds" in bar
     # a planted loss at the bar fails
     out = rc.ladder_reading([row(i, loss=0.08) for i in range(rc.LADDER_N)])
     assert out["rungs"]["256"]["status"] == "FAIL" and out["claim_binds_to"] is None
@@ -353,6 +356,12 @@ def test_ladder_block_reading_rules_and_attempts(tmp_path, monkeypatch):
     monkeypatch.setattr(rc, "ladder_seed", lambda s, with_r: {"seed": s, "with_r": with_r})
     rc.ladder_one(str(tmp_path), 101, seeds)
     assert (tmp_path / "ladder_seed_101.json.cutoffs").exists()
+    # a second cut-off of the same seed is written as a crash (C's fold)
+    (tmp_path / "ladder_seed_102.json.attempt").write_text("started\n")
+    (tmp_path / "ladder_seed_102.json.cutoffs").write_text("cut off; re-run from the start\n")
+    with pytest.raises(SystemExit, match="cut off twice"):
+        rc.ladder_one(str(tmp_path), 102, seeds)
+    assert (tmp_path / "ladder_seed_102.json.crash").exists()
     assert '"with_r": true' in (tmp_path / "ladder_seed_101.json").read_text()
     rc.ladder_one(str(tmp_path), 100 + 30, seeds)
     assert '"with_r": false' in (tmp_path / "ladder_seed_130.json").read_text()

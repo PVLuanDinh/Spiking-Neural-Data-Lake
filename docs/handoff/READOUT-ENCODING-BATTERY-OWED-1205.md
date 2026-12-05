@@ -26,6 +26,7 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 | ladder amendment 1 draft (section 8; E.S1-own-drop bar, conflict teeth twin, B learned, R report on first 24); conflict twin in ladder_data/ladder_cell, per-item losses, B accuracy per length; pilot = E.S1 plain + twin | 170da4a9..this commit | tests/test_event_code.py (10 pass, ladder test extended to the twin); smoke seed 7300 full schedule at 256 and 2,048; ruff OK | full battery |
 | ladder E.S1-only pilot rows (34 exposed seeds) + read; dated sizing line section 9 (n = 244) | c0c3b583..this commit | ASCII check | doc gates; full battery |
 | ladder block runner (ladder_seed, ladder_reading, ladder_one, ladder_drive, ladder_run_main; seeds from errata LADDER-SEEDS), pin 037ea98e, C+D sentences in the reader | eeb5415d..this commit | tests/test_event_code.py (11 pass, new: ladder reading pass / no teeth / B not learned / planted loss / 12 vs 13 crashes / wrong pin, crash + cut-off attempts); real-pool smoke of ladder_seed at 256; ruff OK; driver not exercised end to end | full battery |
+| ladder build folds (second cut-off = crash, B<0.90 seed count + bar without them, child home removed), errata dated lines, new pin a30e23fe | 70f42226..this commit | tests/test_event_code.py (11 pass, ladder test extended); ruff OK | full battery |
 
 ## Reds seen at the build, and whose they are
 

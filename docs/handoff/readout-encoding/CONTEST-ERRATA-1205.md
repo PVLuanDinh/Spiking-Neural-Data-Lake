@@ -166,3 +166,19 @@ ce8a1c100741da22e0c1422792c0a856c3bc55ea6bcb9d72eb3c4c055809b022. Read command a
 LADDER-RUNNER-PIN build.
 
 LADDER-SEEDS: 49143-49386
+
+**Ladder build review folds (2026-12-05 23:00Z, reviewers C and D; written before any block seed).**
+- Cut-offs: a second cut-off of the same seed is written as `.crash` and counts against the 5% rule (C).
+- B learned = MEAN plain B accuracy at B60, with the minimum reported (both). Report only: the number of seeds with B
+  accuracy below 0.90 at B60, and the B60 bar recomputed without those seeds (D).
+- **A reading, stated so it is visible:** the claim binds to "the largest rung with every rung below it passed". This
+  is stricter than the frozen wording ("bound to the largest rung passed"). A NOT READ or FAIL at a lower rung stops
+  the claim there, even if a wider rung passes (D).
+- The driver is accepted unexercised. Piece 1 is its exercise (C): after piece 1, check that the count of finished
+  files, `.attempt` files and `.cutoffs` lines matches the driver's printout before piece 2 starts.
+- **No-edit fallback (D):** the driver lives in the pinned file. If it faults, misbehaves or leaves seeds unscheduled,
+  the remaining seeds run by hand through the tested per-seed entry (`ladder OUTDIR SEED`), with the pinned runner
+  unchanged. The driver is never fixed mid-run.
+- Each child's temporary home is removed when the child exits (C).
+
+LADDER-RUNNER-PIN: a30e23fe2c75cbd3dc63c16e786c61db9550b0f7ccc6cba6881452bc3da82a52
