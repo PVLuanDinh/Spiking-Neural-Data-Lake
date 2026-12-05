@@ -1273,7 +1273,9 @@ class KernelLsmPool(LsmPool):
         """After a refused or mismatched batch: host faults are re-raised, never retried on a second
         whole-pool copy (C+D 19:45Z); anything else restores the start and is logged with its
         reason, for the row-by-row replay that names the row. The swap is in place, so references a
-        caller held to the pool's old internal arrays are stale after it (fine at restart)."""
+        caller held to the pool's old internal arrays are stale after it (fine at restart). After a
+        re-raised host fault the pool is half replayed and uncompiled: unusable, and no caller may
+        catch the error and keep using it."""
         self._deferring = False
         if isinstance(exc, (MemoryError, OSError)):
             raise exc
