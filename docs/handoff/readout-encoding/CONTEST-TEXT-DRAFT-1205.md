@@ -5,7 +5,7 @@ the seed ranges below are filled from the board. Until then nothing runs. Writte
 (two rounds, sides swapped, relayed 17:49Z) and their merged rulings on draft c0 (relayed 17:56Z) and the design note beside it
 (`READOUT-ENCODING-DESIGN-DRAFT-1205.md`). Where the two differ, this text governs the contest.
 
-Draft branch claude/project-thread-6ycc2d only (PR 46, UNCERTIFIED, not to merge). Fixture seeds only. The runner
+Row id: T131. Draft branch claude/project-thread-6ycc2d only (PR 46, UNCERTIFIED, not to merge). Fixture seeds only. The runner
 never opens a lake and never builds a Brain. One attempt: a different bar, arm, parameter or seed afterwards is a new
 dated text and counts as the attempt.
 
@@ -95,8 +95,8 @@ of 3-6 words from a 60-word vocabulary; each pool reset before each item. Teachi
 shuffled by the learner's own rng, 30 epochs unless a test says otherwise. Every candidate and R get the same
 presentation budget in every test.
 
-- Contest seeds: **[RANGE-1: 10 fresh fixture seeds, to be filled from the board]**.
-- Diagnostic seeds (note 9.2, not part of this contest): [RANGE-2].
+- Contest seeds: **48282-48291** (board SEEDS.md line 83, dev contest; board at 87 lines, sha256 f1bf0119...ed4032f9).
+- Diagnostic seeds (note 9.2, not part of this contest): 48292-48301 (board SEEDS.md line 84).
 - Smoke: 7300 (exposed).
 
 ## 6. Tests and bars
