@@ -1,51 +1,108 @@
-# G3 beta: the rule that turns a dev read into the value (DRAFT, 2026-12-05, pre-data)
+# G3 beta: the rule that turns a dev read into the value (DRAFT r2, 2026-12-05, pre-data)
 
-Status: DRAFT for reviewers A and B. NOT an amendment yet: nothing here is in force, no seed has been read for
-it, `taught_problems.BETA` stays None. Written by the G3 runners thread as its recommendation; every number
-marked [PROPOSED] is a choice the reviewers settle before any read. Plan text it serves: g3-growth-loop.md 2.7
-("`beta` [PROJECTION; fixed on dev seeds]") and 2.8 (the SEQUENCE family, D-G2-10).
+Status: DRAFT r2 for reviewers A and B. NOT in force: no seed has been read for it, `taught_problems.BETA`
+stays None. r1 (8afd76df) was challenged by both reviewers; r2 folds their joint fixes and the round 3 text
+they signed (relays 11:00Z and 11:01Z). Numbers marked [PROPOSED] are this thread's and need their confirm
+before the rule is appended to the frozen plan. Plan text served: g3-growth-loop.md 2.7 ("`beta`
+[PROJECTION; fixed on dev seeds]") and 2.8 (the SEQUENCE family, D-G2-10).
 
 ## 1. Why a rule is owed
 
 The plan fixes the mechanism (a later problem's budget = beta x the median positive spend of solved problems)
-and says the value is fixed on dev seeds. It does not say which read, which statistic, or what happens when
-the read cannot be taken. Without a rule written first, any beta is a number picked after seeing spends.
+and says the value is fixed on dev seeds. It gives no read, statistic or fallback. Without a rule written
+first, any beta is a number picked after seeing spends.
 
-## 2. The rule [PROPOSED]
+## 2. Configuration (recorded with the read)
 
-- **Seeds.** The exposed dev seeds 9000-9015 (all 16). No confirmatory or reserve seed.
-- **Learner and arm.** The confirmatory configuration as it will run: G2's repaired stack, the selection rule
-  in force after G4's O1 contest, TARGETED, unit arm BATCH9, E = 400, the first budget 52.
-- **Read.** Per seed, two SOLO runs on fresh homes: (ii) and (i) S0C1, each as a first problem (budget 52).
-  Recorded per run: state, spend in units. No sequence run enters the rule (a sequence needs beta).
-- **Statistic.** m = median spend of (ii) over the seeds where it solved with positive spend; q = the 0.90
-  quantile (nearest rank) of (i) S0C1's spend over the seeds where it solved. beta = q / m, rounded UP to the
-  next multiple of 0.5, never below 1.0.
-- **Why this shape.** In the SEQUENCE reading the second problem's budget is beta x s_B of that seed. The rule
-  asks that a typical first spend, scaled, covers what the second problem needed solo on nine dev seeds in ten.
-  It is a pacing value, not a sufficiency claim (2.15.6).
-- **Not readable (P8).** If fewer than 8 of 16 seeds solve (ii) with positive spend, or fewer than 8 solve
-  (i) S0C1 at 52, beta is NOT set. The amendment then records the counts and stops; the SEQUENCE family and
-  every multi-problem home stay closed, and the question goes back to the plan's owner.
-- **Units spent under the old values.** Spend rows stand as written. A problem's budget is fixed at its open
-  row, so a problem opened before the change keeps its budget; beta applies only to problems opened after the
-  `taught_values_change` row. No budget is recomputed.
-- **Entering the value.** One commit sets `taught_problems.BETA`; the dated note of the change row carries
-  that commit's sha (`Grower.accept_values(dated, record)`).
+The confirmatory configuration as it will run: G2's repaired stack, the selection rule in force after G4's O1
+contest, TARGETED, unit arm BATCH9, E = 400, first budget 52. The code sha of the read is recorded in the
+amendment. **Void and read again:** any later change to the stack, the selection rule, the unit arm or E voids
+beta; it returns to unset (second growing problems refused) until the read is repeated under this same rule.
 
-## 3. What must be true before the read
+## 3. The first problem, and the pre-written fallback
 
-1. G2's stack repair landed and C16 re-run on it (C16's verdict is bound to the stack-off learner).
-2. The O1 contest decided, and its outcome entered in G3 by its own dated amendment if it wins.
-3. This rule confirmed by A and B and appended to the frozen plan as a dated amendment, before the first run.
-4. Runner: `growth_campaign.sequence_outcome` (built on fixtures, tests/test_g3_sequence.py) is for the
-   SEQUENCE reading AFTER beta is set; the dev read itself uses `run_arm` solo.
+The first problem is (ii) = ii.xor. It will likely never qualify (ii.twin is separable; ii.xor's witness is not
+expressible, C16; the stacked learner did not learn (ii) on seed 9000). So, written now, pre-data, to be
+entered by its own dated plan line: **if (ii) is not readable, the read is taken once with c1d as the first
+problem.** Which applies is decided only by the feasibility read of section 4. The second problem is i.S0C1.
+(Reported to the owner after, under the standing rule; not asked.)
 
-## 4. Open questions for the reviewers
+## 4. The feasibility read (signed, round 3)
 
-- Is 0.90 / median / 0.5 steps the right statistic, or should beta be the per-seed ratio's quantile?
-- All 16 seeds or 9000-9007 only (9008-9015 are F_bound's)? Both sets are already exposed.
-- Does the second arm in the SEQUENCE reading carry the first problem's learner (retention then matters,
-  C11) or start fresh? `sequence_outcome` leaves it to the caller; the amendment must fix it.
-- A stack-off, pre-O1 feasibility read could be taken now on these seeds. Recommendation: do not; it would
-  expose spends under a configuration that is not the confirmatory one and tempt a pick.
+One counts-only read, after G2's repair and the O1 contest, on the setting half 9000-9007 only: how many seeds
+solve each problem with positive spend. No spend value is printed or stored; its throwaway homes and ledgers
+are discarded after the counts are taken. It decides only which first problem applies under section 3. The
+check half 9008-9015 is not run in any form before the check itself. No stack-off read before the repair.
+
+## 5. Setting half: seeds 9000-9007
+
+- **Read.** Per seed, two SOLO runs on fresh homes, each as a first problem at budget 52: the first problem
+  and i.S0C1. Recorded: state and spend in units.
+- **Not readable.** Fewer than 6 of 8 seeds solve the first problem with positive spend: beta is not set.
+- **Statistic (pooled, never per seed).** m = the median positive spend of the first problem over the seeds
+  where it solved. q = the LARGEST i.S0C1 spend over the 8 seeds, where a seed that did not solve at 52 enters
+  censored at the cap ("52 or more"). If q is a censored value, the read is not readable: beta is not set.
+- **Grid (closed, fixed here) [PROPOSED].** {1.0, 1.5, 2.0, 2.5, 3.0}. beta = the smallest grid value g with
+  g x m >= q. Ceiling 3.0: if no grid value meets it, beta is not set. The two neighbouring grid values are
+  reported beside the chosen one with their g x m.
+- No widening of the grid, the seeds or the statistic after the read.
+
+## 6. Check half: seeds 9008-9015
+
+- **Read.** The real carried SEQUENCE with the set value: the first problem, then i.S0C1 on the SAME home and
+  ledger chain, the second arm carrying the first problem's learner (beta is a budget on one home).
+  Runner: `growth_campaign.sequence_outcome` with a `make_arm` that carries the learner.
+- **Retention comes first.** Because the learner is carried, a retention read of the first problem (C11, or a
+  minimal learning-off read before and after each batch of the second) must exist before this half runs; a
+  break is reported with the check.
+- **Share, written before the setting half is run [PROPOSED].** PASS iff at least 6 of 8 check seeds give a
+  baseline (first problem solved with positive spend) AND, among those, the second problem solves inside its
+  beta x s_B budget on at least three in four (rounded up: 5 of 6, 6 of 7, 6 of 8).
+- **A failed check:** beta is NOT set, and it is not refit on all 16 seeds.
+
+## 7. When beta is not set
+
+No positive-spend baseline, a censored q, nothing on the grid, or a failed check: beta stays unset, second
+growing problems stay refused, the SEQUENCE reading is INCONCLUSIVE / REFUSED. It is never set by hand.
+
+## 8. Entering the value, and old spending
+
+One commit sets `taught_problems.BETA`; the change row's dated note carries that commit's sha
+(`Grower.accept_values(dated, record)`). Spend rows stand as written. A problem's budget is fixed at its open
+row, so a problem opened before the change keeps its budget; beta applies only to problems opened after the
+`taught_values_change` row. No budget is recomputed.
+
+## 9. Beta is not a setting the brain can write
+
+`BETA` is assigned in one place, `readout/taught_problems.py`, and `Grower.accept_values` has no caller in
+`src`. Static reds: `tests/test_g3_sequence.py::test_beta_is_assigned_only_in_taught_problems` and
+`tests/test_one_grower_t6b.py::test_nothing_in_src_calls_accept_values`.
+
+## 10. Scale: what this value does not settle
+
+- **Creep over a long sequence.** Each later budget is beta x the median positive solved spend. If problems
+  spend up to their budgets, the median rises and with beta above 1 the budgets rise with it; the plan sets no
+  ceiling on a budget. The amendment reports the projected budgets of problems 2 to 10 under "every problem
+  spends its whole budget" for the chosen beta. Whether a ceiling is needed is an owed scale decision.
+- **Transfer (A).** A beta read on G3's two registered problems may not transfer to G10's generated problems.
+- **K = 3 (A).** With K = 3 budgets, growth on a home stops at the fourth spending problem as A reads the
+  rule. (This thread's reading of the code: `k_max` counts fresh budgets per problem, not per home; the two
+  readings must be reconciled before G10 relies on either.)
+
+## 11. Losing positions (recorded)
+
+All 16 seeds with no split (A first, then B). No feasibility read at all (B first, then A). Any read before
+G2's repair. The per-seed ratio's quantile (r1's alternative). r1's 0.90 quantile with unsolved seeds dropped.
+
+## 12. What must be true before any run
+
+1. G2's stack repair landed and C16 re-run on it. 2. The O1 contest decided and entered in G3 if it wins.
+3. A retention read exists. 4. This rule, with its [PROPOSED] grid and share confirmed, appended to the
+frozen plan as a dated amendment, and section 3's fallback entered by its own dated line.
+
+## 13. Which path reads the value (A+B, 11:04Z; does not reopen the signed rule)
+
+Beta is read through G3's ARM reader and runner (`ArmLearner`, `run_arm`, `sequence_outcome`), both the solo
+runs and the carried check sequence. It is not read on the Brain's posed path. Before its first use on the
+posed path (in practice G10's growth stream with generated capacity problems) a check on that path, with the
+problems actually posed there, is owed.

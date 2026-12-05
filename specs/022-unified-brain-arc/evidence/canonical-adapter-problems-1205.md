@@ -52,3 +52,13 @@ before G9 or the join contrast leans on it.
 
 tests/test_canonical_adapter_problems.py (15), test_taught_problems_home.py, test_growth_loop.py adapter
 tests, test_g9_growth_adapter.py, test_canonical_adapter_ready.py; ruff. Not run: the full battery.
+
+## Reviewers' read (2026-12-05 11:04Z)
+
+6213f824 CONFIRMED by A (read the diffs and this record) and B (from the summary; did not read the diff).
+i.S0C1 stays refused; if it is wanted on the posed path later it gets its own reviewed commit with a stated
+rule for repeated texts. Added lines:
+- **Two readers, one difference (B).** G3's arm reader accepts a taught set with repeated texts (i.S0C1's 8
+  episodes read as 4 texts twice); the adapter does not (distinct texts equal to the taught codes).
+- **One growable problem.** The Brain's posed path now has exactly one problem growth can solve (c1d). A
+  two-problem growth sequence on a Brain home is not possible yet. The stack-on positive control is still owed.

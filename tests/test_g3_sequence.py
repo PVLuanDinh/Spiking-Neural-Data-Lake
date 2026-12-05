@@ -87,3 +87,32 @@ def test_with_beta_unset_the_second_problem_is_never_opened(tmp_path):
     out, ledger = _run(tmp_path, beta=None, first_at=18)
     assert out["state"] == "BETA_UNSET" and out["s_b"] == 18
     assert "i.S0C1" not in ledger.problem_ids()
+
+
+def test_beta_is_assigned_only_in_taught_problems():
+    """Beta is never a setting the brain can write: one module assigns the name, nothing sets it on
+    the module from outside (draft rule section 9)."""
+    import ast
+    from pathlib import Path
+
+    src = Path(gc.__file__).resolve().parents[1]
+    writers, tp_name = [], "taught_problems"
+    for p in src.rglob("*.py"):
+        text = p.read_text(encoding="utf-8")
+        if "BETA" not in text:
+            continue
+        for n in ast.walk(ast.parse(text)):
+            targets = n.targets if isinstance(n, ast.Assign) else []
+            targets += [n.target] if isinstance(n, (ast.AugAssign, ast.AnnAssign)) else []
+            for t in (
+                targets
+            ):  # `x.BETA = ...` anywhere; a bare `BETA = ...` where the module is in reach
+                own = (
+                    isinstance(t, ast.Name) and "taught_problems" not in text and p.stem != tp_name
+                )
+                if getattr(t, "id", getattr(t, "attr", None)) == "BETA" and not own:
+                    writers.append(p.relative_to(src).as_posix())
+            if isinstance(n, ast.Call) and getattr(n.func, "id", None) == "setattr":
+                if any(isinstance(a, ast.Constant) and a.value == "BETA" for a in n.args):
+                    writers.append(p.relative_to(src).as_posix())
+    assert writers == ["readout/taught_problems.py"]
