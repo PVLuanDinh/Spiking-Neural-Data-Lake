@@ -1029,18 +1029,59 @@ def _pairs(cells, stream, arm, plant):
     return [v for _, v in sorted(by.items()) if set(v) == {"BASE", "T"}]
 
 
+def _guard_breach(base, t):
+    return bool(
+        not 0.5 * base["rate"] <= t["rate"] <= 2.0 * base["rate"]
+        or t["silent"] - base["silent"] > 0.10
+    )
+
+
 def pool_h_reading(cells, stream, margin, *, arm="JOIN", plant=None, measure="mc_born"):
     """H (or a plant / the precondition) on one stream over paired seeds: d = arm's `measure` -
-    BASE's MC. The rate guard (arm rate outside x0.5..x2 of BASE's, or silent units up > 10 points,
-    on the five-gain means) applies to the JOIN arm and its plants; ZERO_REC is read on MC alone."""
+    BASE's MC. Returns the capacity-only label ("capacity_label", item 3 without the guard; the
+    precondition and plant reds are judged on it), the guard result ("guard": breach on the five-gain
+    means of rate and silent fraction, JOIN and its plants only; ZERO_REC is read on MC alone), the
+    H label with the guard first ("label"), where a HARM came from ("harm_from": "guard", "MC" or
+    None), and per seed and gain the rate and silent fraction of both arms with any per-gain breach
+    (report-only: a breach at one gain can hide in a mean dominated by gain 10)."""
     pairs = _pairs(cells, stream, arm, plant)
-    breach = arm == "JOIN" and any(
-        not 0.5 * v["BASE"]["rate"] <= v["T"]["rate"] <= 2.0 * v["BASE"]["rate"]
-        or v["T"]["silent"] - v["BASE"]["silent"] > 0.10
-        for v in pairs
-    )
+    guarded = arm == "JOIN"
+    breach = guarded and any(_guard_breach(v["BASE"], v["T"]) for v in pairs)
     d = [v["T"][measure] - v["BASE"]["mc"] for v in pairs]
-    return {"d": d, "label": harm_label(d, margin, guard_breach=breach), **_bounds(d)}
+    cap = harm_label(d, margin)
+    by_gain = []
+    for v in pairs:
+        b, t = v["BASE"], v["T"]
+        for g, br, tr, bs, ts in zip(
+            b.get("gains", []),
+            b.get("rate_by_gain", []),
+            t.get("rate_by_gain", []),
+            b.get("silent_by_gain", []),
+            t.get("silent_by_gain", []),
+            strict=False,
+        ):
+            by_gain.append(
+                {
+                    "seed": b["seed"],
+                    "gain": g,
+                    "rate_base": br,
+                    "rate": tr,
+                    "silent_base": bs,
+                    "silent": ts,
+                    "breach": guarded
+                    and _guard_breach({"rate": br, "silent": bs}, {"rate": tr, "silent": ts}),
+                }
+            )
+    harm_from = "guard" if breach else ("MC" if cap == "HARM" else None)
+    return {
+        "d": d,
+        "capacity_label": cap,
+        "guard": breach,
+        "label": "HARM" if breach else cap,
+        "harm_from": harm_from,
+        "guard_by_gain": by_gain,
+        **_bounds(d),
+    }
 
 
 def _bounds(d, alpha=POOL_ALPHA):

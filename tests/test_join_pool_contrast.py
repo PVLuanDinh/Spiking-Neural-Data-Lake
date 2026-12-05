@@ -114,6 +114,12 @@ def test_the_labels_follow_the_amended_order():
     assert lab(_cells("multi", -0.05)) == "LOSS WITHIN MARGIN"
     assert lab(_cells("multi", -0.05, noise=0.2)) == "NOT SHOWN"
     assert lab(_cells("multi", 0.0, rate=0.1)) == "HARM"
+    breach = fr.pool_h_reading(_cells("multi", 0.0, rate=0.1), "multi", m)
+    assert (
+        breach["guard"] and breach["capacity_label"] == "NO-HARM" and breach["harm_from"] == "guard"
+    )
+    loss = fr.pool_h_reading(_cells("multi", -0.3), "multi", m)
+    assert not loss["guard"] and loss["capacity_label"] == "HARM" and loss["harm_from"] == "MC"
     assert lab(_cells("multi", 0.0, silent=0.6)) == "HARM"
     with pytest.raises(ValueError, match="REFUSED"):
         lab(_cells("multi", 0.0, n=1))

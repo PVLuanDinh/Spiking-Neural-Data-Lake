@@ -267,3 +267,11 @@ Runner (feed_readout, this commit):
   nested and keeps column rates, gain 1.0 = the gain-free raster, label order, margin rule, the
   1.73/1.35 factors, sizing floor/C1 raise/REPORT_ONLY.
 - Nothing has run on 48310-48317.
+
+A1 confirmed by C+D 17:15Z (text at 7c150a2a; the five builder choices accepted). Re-run started 17:16Z at
+7c150a2a on 48310-48317. Reading fix owed by C+D, made before any row was read (it changes no
+recorded row): pool_h_reading now returns the capacity-only label and the guard result separately. The
+precondition and plant reds are judged on the capacity label, `harm_from` says MC or guard, and
+rate/silent per seed and gain are printed beside the guard, with per-gain breaches marked
+(report-only). C's note: rank1's margin may come out near 0.03 and go report-only under the cap;
+that is allowed and prompts no margin change after the re-run.
