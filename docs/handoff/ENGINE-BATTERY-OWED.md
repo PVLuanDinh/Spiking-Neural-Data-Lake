@@ -45,7 +45,7 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | 35 | G10 fresh-start twin | claude/g10-harness-1205 @4db463ef | on PR 23 | full battery; two gate failures INHERITED from PR 23's base | (ask thread) |
 | 36 | G4 Part D downstream arm | claude/project-thread-u43941 @02f30f4a (seeds: SEEDS.md line 55) | on PR 23 | full battery (ask thread) | -- |
 | 37 | G5 D2 + Part C designs against the reservoir (docs, pre-data) | claude/g5-d2c-1205 @ed7bea86 | on PR 25 | doc gates | -- |
-| 38 | Reservoir restore of joined and left units | claude/reservoir-restore-1205 @ae2c0c41 | on PR 31 | full battery; restore must be byte-exact across restart (ask thread) | (ask thread) |
+| 38 | Reservoir restore of joined and left units | claude/reservoir-restore-1205 @ae2c0c41 | on PR 31 | full battery (owed checks: ask thread) | (ask thread) |
 | -- | T105 annealing prereg | claude/t105-anneal-prereg-1205 | -- | doc gates (ask thread) | -- |
 | -- | 212 formerly local-only branches (history; not engine rows) | see docs/handoff/LOCAL-BRANCHES-PUSHED-1205.md | -- | none unless a row adopts one | -- |
 | 28 | G10 recursive self-improvement plan amendment (new TOP row; in reviewer debate, nothing decided) | claude/project-thread-zyf1rq @74132470 (incl. 069ce2a) | -- | doc gates; build rows owed once decided | -- |
