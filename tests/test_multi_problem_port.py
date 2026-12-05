@@ -1,8 +1,8 @@
-"""Multi-problem posed port, build step 1 (design: multi-problem-port-design-1205.md on PR 30, confirmed
-by reviewers A and B at b86631ef; build record specs/022-unified-brain-arc/evidence/
-multi-problem-port-build-1205.md). R-SINGLE-IDENTICAL first: one problem, default wiring, the actor's
-answers and full state are byte-identical to the single-actor build before the port existed. The
-golden digest below was computed on PR 23 at ddbd7ebd (before any port code) by `_trace` itself."""
+"""Multi-problem posed port, build step 1 (design: multi-problem-port-design-1205.md on PR 30,
+confirmed by reviewers A and B at b86631ef; build record multi-problem-port-build-1205.md).
+R-SINGLE-IDENTICAL first: one problem, default wiring, the actor's answers and full state are
+byte-identical to the single-actor build before the port existed. The golden digest below was
+computed on PR 23 at ddbd7ebd (before any port code) by `_trace` itself."""
 
 import hashlib
 import json
@@ -11,7 +11,7 @@ from test_g9_posed_actor import _admit, _bind, _episode, _teach
 from test_r2_replay_hydration import _private_brain
 
 #: sha256 of `_trace` on PR 23 ddbd7ebd, the last commit with no port code (computed twice, equal;
-#: cloud value: float formatting is platform-stable, but re-check it on Luan's machine before relying on it)
+#: a cloud value: re-check it on Luan's machine before relying on it there)
 GOLDEN = "c4987487ccc64479ab7d570fa03dd216284910e8f5ad071126c20bec085418be"
 
 

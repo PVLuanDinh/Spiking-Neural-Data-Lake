@@ -1207,7 +1207,7 @@ class PosedActor:
         factory["w_feed"] = [row[:k] + row[k + 1 :] for row in factory["w_feed"]]
         factory["attachments"] = [r for r in factory["attachments"] if r["target"] != uid]
         del factory["out_eligible"][k]
-        staged = type(self)(factory, birth_records)
+        staged = type(self)(factory, birth_records, self.reader.reservoir_of)
         _need(
             unit_rows(staged.units) == [r for r in unit_rows(self.units) if r["unit_id"] != uid]
             and staged.feed == [row[:k] + row[k + 1 :] for row in self.feed],
