@@ -938,6 +938,42 @@ class KernelLsmPool(LsmPool):
             self.boundary = self.params_fingerprint()
         return dict(plan, boundary=self.boundary, params=staged)
 
+    def replay_structure(self, rows, *, pool_tag, until_n=None):
+        """A restart's pool half of the join seam (P4b): every journaled "join" and "leave" row of
+        `pool_tag` in `rows` (lake order) applied through apply_join / apply_leave, the paths the
+        live join and leave apply by. Rows of other kinds and of other pools are passed over. REFUSED
+        by name, never skipped: a join or leave row with no pool tag, or with no journaled params
+        (unverifiable). With `until_n` (a record without a structure watermark, read by its size):
+        replay stops once the pool has `until_n` units and the join rows after that point are
+        returned unapplied; a leave row of this pool is then REFUSED, because a leave does not
+        change N and the record's size cannot say whether it was flushed before or after it (the
+        v3 structure_watermark answers that). Without `until_n`, returns []. Dated 2026-12-05:
+        growth/feed_readout.rebuild_joined_pool loops the same rows for the pool and its feed; at
+        T117a its pool half is removed in favour of this method."""
+        rest = []
+        for row in rows:
+            kind = row.get("kind")
+            if kind not in ("join", "leave"):
+                continue
+            if row.get("pool") is None:
+                raise ValueError(
+                    f"REFUSED: a {kind!r} row with no pool tag (unit {row.get('unit_id')})"
+                )
+            if row["pool"] != pool_tag:
+                continue
+            if until_n is not None and kind == "leave":
+                raise ValueError(
+                    "REFUSED: a 'leave' row needs the record's structure watermark; the record's "
+                    "size cannot place it"
+                )
+            if until_n is not None and self.n >= until_n:
+                rest.append(row)
+                continue
+            if row.get("params") is None:
+                raise ValueError(f"REFUSED: {kind} row for unit {row.get('unit_id')} has no params")
+            (self.apply_join if kind == "join" else self.apply_leave)(row)
+        return rest
+
     def fingerprint(self):
         """crc32 of the complete continuation state, independent of P: the percept count and the
         tick index, the carriers (v float32, the last fired mask, the summed accumulators), EVERY

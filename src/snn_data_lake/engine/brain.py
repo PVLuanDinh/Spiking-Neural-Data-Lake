@@ -189,31 +189,34 @@ def reservoir_carrier(pool, seed, ticks):
     }
 
 
-def reservoir_from_joins(seed, joins=()):
-    """`make_reservoir(seed)` grown by every journaled "join" row in `joins` (lake order; rows of other
-    kinds are skipped) through `KernelLsmPool.apply_join`, the one path the live join applies by
-    (growth/feed_readout.join_fed_unit). Carriers at rest. ValueError("REFUSED: ...") for a join row
-    with no journaled params (unverifiable); apply_join refuses a row for another N or one whose
-    staged params differ from the journaled ones. The born feed's handover is not rebuilt here
-    (docs/handoff/RESERVOIR-JOINED-RESTORE-1205.md C1)."""
+def reservoir_from_joins(seed, joins=(), *, pool_tag):
+    """`make_reservoir(seed)` grown by every journaled join and leave row of `pool_tag` in `joins`
+    through `KernelLsmPool.replay_structure` (its refusals apply), carriers at rest: the structure of
+    a lake that holds structure rows but no reservoir record. The born feed's handover is not rebuilt here
+    (docs/handoff/RESERVOIR-JOINED-RESTORE-1205.md C1). No Brain caller yet: the joins argument lands
+    with the join-fed live caller (T117a), stacked on the landing branch (design note 2.3)."""
     pool = make_reservoir(seed)
-    for row in joins:
-        if row.get("kind") != "join":
-            continue
-        if row.get("params") is None:
-            raise ValueError(f"REFUSED: join row for unit {row.get('unit_id')} has no params")
-        pool.apply_join(row)
+    pool.replay_structure(joins, pool_tag=pool_tag)
     return pool
 
 
-def restore_reservoir(rec, seed, joins=()):
-    """(pool, ticks) rebuilt from `rec` onto `reservoir_from_joins(seed, joins)`; ValueError("REFUSED:
-    ...") for a malformed record, one bound to another build (`foreign`; a grown pool's record without
-    its join rows reads as foreign), or one whose restored pool does not reproduce the recorded
-    fingerprint. Nothing is installed on a refusal."""
+def restore_reservoir(rec, seed, joins=(), *, pool_tag=None):
+    """(pool, ticks) from `rec`: `make_reservoir(seed)` grown by the join rows of `pool_tag` in `joins`
+    (required when `joins` is given) until it has
+    the record's size (len(rec["fired"])), the record's binding, carrier and fingerprint checked and
+    restored THERE, then the later join rows applied onto that running pool as the live join applies
+    them (carriers kept, each new unit at rest): a kill between a join's write-ahead row and the next
+    record flush restores, it does not brick the boot. ValueError("REFUSED: ...") for a malformed
+    record, one bound to another build (`foreign`; a grown pool's record without its join rows reads
+    as foreign), one whose restored pool does not reproduce the recorded fingerprint, or a join
+    replay that refuses. Nothing is installed on a refusal."""
     from snn_data_lake.gates.replay_gate import restore
 
-    pool = reservoir_from_joins(seed, joins)
+    size = len(rec["fired"]) if isinstance(rec, dict) and type(rec.get("fired")) is list else None
+    pool = make_reservoir(seed)
+    if joins and pool_tag is None:
+        raise ValueError("REFUSED: join rows given without the reservoir's pool tag")
+    later = pool.replay_structure(joins, pool_tag=pool_tag, until_n=size)
     binding = _reservoir_binding(pool, seed)
     if not (isinstance(rec, dict) and set(rec) == set(binding) | _RESERVOIR_STATE_KEYS):
         raise ValueError("REFUSED: malformed reservoir record")
@@ -240,6 +243,7 @@ def restore_reservoir(rec, seed, joins=()):
     pool.count, pool.boundary = rec["count"], rec["boundary"]
     if pool.fingerprint() != rec["fingerprint"]:
         raise ValueError("REFUSED: restored reservoir continuation differs from its fingerprint")
+    pool.replay_structure(later, pool_tag=pool_tag)
     return pool, rec["ticks"]
 
 
