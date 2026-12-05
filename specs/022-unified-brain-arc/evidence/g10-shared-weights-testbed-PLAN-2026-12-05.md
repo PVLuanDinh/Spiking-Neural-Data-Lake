@@ -572,6 +572,25 @@ binding.
 (c) "Grow when slow" as a grower policy is its own design row with its own review, proposable only if the
 capacity control reads CAPACITY LOWERS THE COST.
 
+### Owed by Part 2(b)'s text before any run (both reviewers, 20:17Z, from the extra-units look and its count)
+
+1. Activity check at admission: a unit counts as admitted only if it spikes on at least one of the target
+   problem's teach texts AND stays silent on held texts and filler-only text; refusals under each rule are
+   counted separately; the number of ACTIVE admitted units is reported; zero active = COULD NOT BE ADDED,
+   not a growth result.
+2. The text states how a candidate can fire on the target without firing on held texts when the words are
+   shared: only a unit responding to a combination or order of words (for example one reading other units
+   through PR 45's links) can. If no such source exists, it says plainly that the rung cannot add usable
+   units on reused words. The alternative, protection on the readout side (held answers' output rows frozen
+   under the port's paired own-lines rule instead of input silence), is a design choice for 2(b)'s own
+   debate round.
+3. Planted positive control (reviewer A): on the look's seed 7, unit 31 fired and its outputs moved 0.773,
+   yet the cost was exactly unchanged, so even a working unit did not touch the answer path (reviewer B: one
+   unit adds too little to say anything). A unit built to carry target-relevant input must lower the cost
+   on the fixture seeds, or the rung is REFUSED as blind before any board seed.
+4. Scale: if the silence rule refuses most candidates on reused inputs at this size (14 of 18 here), it will
+   refuse more as the held set grows.
+
 ### Rulings recorded
 
 - Port: none is built in the G10 stack. One design (the multi-problem port design confirmed on PR 30), one

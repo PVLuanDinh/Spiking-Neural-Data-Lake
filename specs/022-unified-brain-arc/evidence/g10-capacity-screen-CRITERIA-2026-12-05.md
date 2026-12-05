@@ -1,4 +1,4 @@
-# G10 certificate-only screen: criteria (2026-12-05, r1 for both reviewers to sign; nothing built or run)
+# G10 certificate-only screen: criteria (2026-12-05, r1 SIGNED by both reviewers 20:17Z with the added sentence accepted; reviewer A's mirror line folded before the run)
 
 UNCERTIFIED draft, not to merge. Amendment 5 r1, Part 2(a), of `g10-shared-weights-testbed-PLAN-2026-12-05.md`.
 Report only; claims nothing toward G10; no board seed. No unit is admitted; nothing here is growth. r1 =
@@ -27,7 +27,8 @@ LEARNING_RULE_DEFICIT with 0 admissions on all 8 seeds.
   `learner._g9_neuron_mask is None`, and a static check (in the build's tests) that
   `capacity_certificate.py` names none of `_fixture_held`, `_fixture_active`, `put_back`.
   - Both true: the held lines are invisible to the certificate. Then DOES NOT SAY CAPACITY reads "the
-    diagnosis as built does not see this protection (held lines invisible to the certificate)", and SAYS
+    diagnosis as built does not see this protection (held lines invisible to the certificate); so a DOES NOT
+    SAY CAPACITY cannot clear the protection either" (reviewer A's mirror line), and SAYS
     CAPACITY carries the line "the verdict was reached without seeing the protection that slows the
     problem".
   - Either false: DOES NOT SAY CAPACITY reads "the growth rule as built answers incapacity, not cost (two
