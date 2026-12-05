@@ -1466,6 +1466,8 @@ def test_every_persisting_brain_caller_is_listed_with_its_campaign_disposition()
         s + "gates/move_gate.py": ("true", False),
         s + "gates/perf_baseline.py": ("env", False),
         s + "gates/replication_guard.py": ("env", False),
+        # the FEED pilot and the certificate screen (join contrast): throwaway homes, no restart
+        s + "growth/feed_readout.py": ("true", False),
         s + "infra/brain_bundle.py": ("env", False),
         s + "infra/brain_telemetry.py": ("env", False),
         s + "infra/device.py": ("env", False),

@@ -77,6 +77,7 @@ from snn_data_lake.reservoir.kernel_tick import (
     _quantise,
     apply_patch,
     plan_patch,
+    share_table,
 )
 
 #: gradient_claim_gate declarations (module scope, literal, never imported). The census enumerates
@@ -1789,10 +1790,14 @@ class KernelLsmPool(LsmPool):
     def __deepcopy__(self, memo):
         """copy.deepcopy fails on a KernelState and on a KernelTick (each holds the numpy module as an
         attribute: TypeError, cannot pickle 'module' object), so the copy is rebuilt: the table is
-        deep-copied (its bundles are not shared), a fresh KernelState and KernelTick are built over
+        copied (see the dated note: its read-only bundle arrays are shared), a fresh KernelState and KernelTick are built over
         the copy, and the runtime (the state arrays, the tick index, the integer accumulators and the
         ring slots) is carried over by the replay gate's own capture and restore, the one
-        serialization of a kernel's runtime."""
+        serialization of a kernel's runtime. DATED NOTE 2026-12-05 (C+D, incremental compile (i)):
+        the table is no longer deep-copied: the copy shares the read-only bundle arrays
+        (kernel_tick.share_table), a shallow bundles dict and fresh by_pre lists; every other
+        array (pre, w, w_in, self weights, kernel state) is still deep-copied. Transaction copies,
+        posed forks (reservoir_fork) and the at-rest probe all take this path."""
         from snn_data_lake.gates.replay_gate import capture, restore
 
         held = self._kt.state.observer
@@ -1806,7 +1811,7 @@ class KernelLsmPool(LsmPool):
         for key, value in self.__dict__.items():
             if key not in host:
                 setattr(dup, key, copy.deepcopy(value, memo))
-        dup._syn = copy.deepcopy(self._syn, memo)
+        dup._syn = share_table(self._syn)  # read-only bundle arrays shared (C+D (i))
         dup._start()
         restore(capture(self._kt, {}), dup._kt)
         dup._s = self._s.copy()
@@ -2009,8 +2014,13 @@ def _write_live_after_boundary(pool):
 
     def _at_boundary(self):
         base._at_boundary(self)
-        quantized = self._syn.bundles[sorted(self._syn.bundles)[0]][1]
+        # bundle arrays are read-only since 2026-12-05 (C+D, incremental compile (i)): the plant
+        # rebinds one bundle to a re-weighted copy, still a live write the stored w never sees
+        key = sorted(self._syn.bundles)[0]
+        posts, quantized = self._syn.bundles[key]
+        quantized = quantized.copy()
         quantized[0] = quantized[0] + 1
+        self._syn.bundles[key] = (posts, quantized)
 
     return _fault(pool, "write_live_after_boundary", _at_boundary=_at_boundary)
 

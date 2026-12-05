@@ -378,3 +378,67 @@ def test_a_join_grows_every_array_as_the_list_round_trip_did(autapse):
         assert pool._kt._acc[part].tobytes() == ref.tobytes()
     ref_s = np.array(grow_vector(old._s.tolist(), n + 1, fill=False), dtype=bool)
     assert pool._s.tobytes() == ref_s.tobytes() and pool._s.dtype == bool
+
+
+# ---- (i) shared read-only bundle arrays in copies (C+D 2026-12-05 ~22:00Z) ----------------------
+
+
+def test_every_compiled_and_patched_bundle_array_is_read_only():
+    pool = _make(2, autapse=3)
+    for posts, qs in pool._syn.bundles.values():
+        assert not posts.flags.writeable and not qs.flags.writeable
+    with pytest.raises(ValueError, match="read-only"):
+        next(iter(pool._syn.bundles.values()))[0][0] = 7
+    trial = copy.deepcopy(pool)
+    rec = trial.apply_join(_join_row(trial, +1, 1, "autapse"))
+    syn, _o, _n = pool._patched(
+        copy.deepcopy(pool)._syn, rec["rows_touched"], trial.pre, trial.w, trial._self_w
+    )
+    assert all(not a.flags.writeable for v in syn.bundles.values() for a in v)
+
+
+def test_a_held_then_dropped_transaction_leaves_the_live_table_byte_identical():
+    pool = _make(2, autapse=3)
+    _fly(pool)
+    live = {k: (p.tobytes(), q.tobytes()) for k, (p, q) in pool._syn.bundles.items()}
+    by_pre = {p: list(v) for p, v in pool._syn.by_pre.items()}
+    trial = copy.deepcopy(pool)  # the transaction copy shares the read-only arrays
+    rec = trial.apply_join(_join_row(trial, +1, 1, "autapse"))  # full compile on the copy
+    trial._patched(trial._syn, rec["rows_touched"], trial.pre, trial.w, trial._self_w)
+    held = copy.deepcopy(trial)
+    held.apply_leave(_leave_row(held, held.n - 1))
+    del trial, held  # dropped
+    assert {k: (p.tobytes(), q.tobytes()) for k, (p, q) in pool._syn.bundles.items()} == live
+    assert pool._syn.by_pre == by_pre and pool._syn.n_units == pool.n
+
+
+#: handoff runners scanned beside src (C): in-place writes to a bundle array
+RUNNER_DIRS = ("docs/handoff",)
+
+
+def test_no_source_writes_into_a_bundle_array_in_place():
+    """C's static scan: an assignment or augmented assignment whose target subscripts something
+    reached through `.bundles` (e.g. `syn.bundles[k][1][0] += 1`). Limit: a write through a name
+    bound from a bundle earlier is not seen statically; the read-only flag raises on it at run
+    time."""
+    roots = [SRC] + [SRC.parents[1] / d for d in RUNNER_DIRS]
+    found = []
+    for root in roots:
+        for path in root.rglob("*.py"):
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+            except SyntaxError:
+                continue
+            for node in ast.walk(tree):
+                targets = (
+                    node.targets
+                    if isinstance(node, ast.Assign)
+                    else [node.target]
+                    if isinstance(node, ast.AugAssign)
+                    else []
+                )
+                for t in targets:
+                    if isinstance(t, ast.Subscript) and isinstance(t.value, ast.Subscript):
+                        if ".bundles" in ast.unparse(t.value):
+                            found.append(f"{path}:{node.lineno}")
+    assert not found, found

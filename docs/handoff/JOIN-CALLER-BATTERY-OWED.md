@@ -94,3 +94,8 @@ Owed when the join contrast moves to a PR 23 head at or after e8e4abd2 (T6c piec
   apply_join (the join row is journaled, not ticketed): for the gate owner, not changed here.
 - 2026-12-05 (C low on fa499eb3), when PR 31 and PR 48 meet: extend the census pinning red to assert
   REACH_CENSUS["reader"] is a prefix of READER_SRC in docs/handoff/read-length-reset/drive.py.
+- 2026-12-05 ~22:20Z (i) shared read-only bundle arrays: reservoir/kernel/join/phase-b/posed-actor
+  suites pass in the cloud except tests/test_kernel_recflag.py (3 reds, also red on the base without
+  this commit: goldens pinned to Luan's machine). test_g9_posed_actor's persisting-Brain census was red
+  on the base (feed_readout's FEED pilot and certificate screen build make_brain(persist=True) in a
+  throwaway home since 64f5aa68): listed now as ("true", False). Full battery owed.

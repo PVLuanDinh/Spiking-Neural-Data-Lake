@@ -145,6 +145,28 @@ def _quantise(weight, frac_bits):
     return np.rint(np.asarray(weight, dtype=np.float64) * (1 << int(frac_bits))).astype(np.int64)
 
 
+def _frozen(posts, q):
+    """A bundle's (posts, q), set read-only (C+D, 2026-12-05): a transaction copy and a posed fork
+    share the bundle arrays, so an in-place write must raise instead of reaching the live table. A
+    reservoir learning rule that writes weights would need real copy-on-write; this flag makes that
+    announce itself."""
+    posts.flags.writeable = False
+    q.flags.writeable = False
+    return posts, q
+
+
+def share_table(syn):
+    """A copy of `syn` that SHARES the read-only bundle arrays: a shallow dict of bundles and fresh
+    `by_pre` lists, so a patch or a recompile of the copy replaces tuples and never reaches the
+    original (C+D (i): only the bundle arrays are shared)."""
+    import copy
+
+    dup = copy.copy(syn)
+    dup.bundles = dict(syn.bundles)
+    dup.by_pre = {p: list(entries) for p, entries in syn.by_pre.items()}
+    return dup
+
+
 def compile_bundles(pre, post, weight, delay, n_units, p_parts, frac_bits, max_delay=None):
     """THE ONE BUNDLE COMPILER (specs/022 T066, P2). Factored out of `Synapses.__init__` so the
     constructor and the pager's per-block page-in share one compiler rather than two that drift:
@@ -173,7 +195,7 @@ def compile_bundles(pre, post, weight, delay, n_units, p_parts, frac_bits, max_d
         for a, b in zip(starts[:-1], starts[1:]):
             k = (int(keys[a, 0]), int(keys[a, 1]), int(keys[a, 2]))
             sel = order[a:b]
-            bundles[k] = (post[sel].copy(), q[sel].copy())
+            bundles[k] = _frozen(post[sel].copy(), q[sel].copy())
     #: pre -> [(partition, delay, key)] for O(out-bundles) routing on a spike
     by_pre: dict[int, list[tuple[int, int, tuple]]] = {}
     for k in bundles:
@@ -227,7 +249,7 @@ def plan_patch(syn, touched, old_edges, new_edges, n_units, frac_bits):
         order = np.argsort(merged_posts, kind="stable")
         merged_posts = merged_posts[order].astype(np.int64)
         merged_q = merged_q[order].astype(np.int64)
-        value = (merged_posts, merged_q) if len(merged_posts) else None
+        value = _frozen(merged_posts, merged_q) if len(merged_posts) else None
         old = syn.bundles.get(key)
         same = (old is None and value is None) or (
             old is not None

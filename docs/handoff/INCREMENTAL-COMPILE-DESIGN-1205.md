@@ -40,8 +40,9 @@ the change, the patch:
 
 Autapse self edges are bundles (i, i % P, d), one per delay, patched the same way from `self_w[i]`.
 Cost per join: about (k + r) segments, each O(k + log out-degree) plus the bundle array shift
-(average out-degree k): estimated well under a millisecond at any N, independent of N. Not measured
-yet; the build measures it.
+(average out-degree k): estimated well under a millisecond at any N. MEASURED at the build
+(2026-12-05, docs/handoff/join-scale/tx-cost-1205.jsonl): 9-17 ms wall (3-5 ms profiled; the rest
+is GC noise), roughly flat in N from 2,560 to 102,400; the estimate was wrong.
 
 **One compiler (P2).** The patch must not become a second compiler that drifts. Proposed: factor
 `compile_bundles`' quantisation and refusals (parallel arrays, endpoints in range, delay >= 1 and <=
@@ -123,9 +124,9 @@ compiled table's sums, per chunk), so each restart proves they agree.
 
 | | full compile per join (today) | patch per join (estimate) | per-chunk audit per chunk (estimate) |
 |---|---|---|---|
-| 10^5 | ~0.45 s | < 1 ms | ~0.1 s |
-| 10^6 | ~4-5 s | < 1 ms | ~0.1 s |
-| 10^9 | > 1 h | < 1 ms | ~0.1 s |
+| 10^5 | ~0.45 s | 9-17 ms wall (measured to 10^5, flat) | ~0.1 s |
+| 10^6 | ~4-5 s | 9-17 ms wall (measured to 10^5, flat) | ~0.1 s |
+| 10^9 | > 1 h | 9-17 ms wall (measured to 10^5, flat) | ~0.1 s |
 
 The boot pass stays O(N) (load, re-digest, compile once, edge-digest check against rows and table). Joins per transaction at 10^9
 (many units per transaction, v5 item 13) are unaffected by this note.
@@ -143,3 +144,21 @@ native row-digest loop (before about 10^7) is owed under P5b.
 wording it signed in v5 r1); (c) per-source-chunk edge-digest sum (section 5), not an out-degree
 count; (d) full compile at boot feeding the table-vs-rows check, patching for live joins and leaves;
 (e) capacity-doubling state arrays with the section 4 conditions. Build waits on C+D confirming r1.
+
+## 9. Built, and the plan change for (e) (2026-12-05 ~22:00Z, C+D agreed)
+
+Library at PR 31 2490c3d8 + lows d4ffa40f (confirmed). Measured a transaction (tx-cost-1205.jsonl,
+single core, k = 8, seconds at 2,560 / 25,600 / 102,400): pool deepcopy 0.035 / 0.25 / 1.00, of which
+the table's deepcopy 0.017 / 0.19 / 0.85; full compile 0.015 / 0.10 / 0.45; apply_join 0.033 / 0.47 /
+1.89 (list round trips ~0.6 at 10^5); kernel state rebuild 0.0003 / 0.002 / 0.016. So:
+
+- (ii) built (0abe58e4, confirmed): growable.grow_array replaces the list round trips, byte-identical.
+- Capacity doubling: OWED, trigger = copy-free transactions (until then the copy's O(N) dominates).
+- (i) shared read-only bundle arrays (own sha): every compiled or patched bundle array is read-only;
+  a pool copy shares ONLY the bundle arrays (shallow bundles dict, fresh by_pre lists); pre, w, w_in,
+  self weights and kernel state stay deep-copied. Reach: every KernelLsmPool deepcopy takes this path
+  -- the sleep-transaction copy, posed forks (readout/posed_problem.reservoir_fork) and the at-rest
+  probe. The one no-shared-memory red (tests/test_recurrent_pool.py, the copy's bundles share no
+  memory) was changed on purpose with the reason written beside it; two planted live-write reds now
+  rebind a re-weighted copy instead of writing in place. Scale note: a reservoir learning rule that
+  writes weights needs real copy-on-write; the read-only flag makes that announce itself.
