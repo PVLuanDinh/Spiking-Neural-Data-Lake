@@ -1340,3 +1340,14 @@ def test_held_items_reads_each_taught_episode_through_the_given_pool_copy():
     assert seen[0][0] == tuple((t.text, t.role, None) for t in epoch[0])
     gl.held_items(Owner(), problem, seed)
     assert seen[-1][1] is None  # the live reservoir, forked by the actor
+
+    left = []
+
+    class Later(Actor):  # the posed side once it takes the join wrapper's keyword (PR 31)
+        def read_held(self, turns, *, pool=None, left_units=()):
+            left.append(left_units)
+            return None
+
+    Owner._g9_actors = {problem.id: Later()}
+    gl.held_items(Owner(), problem, seed, pool=pool, left_units=[7])
+    assert left == [(7,)] * len(epoch)  # passed through; without it the keyword is not sent (above)

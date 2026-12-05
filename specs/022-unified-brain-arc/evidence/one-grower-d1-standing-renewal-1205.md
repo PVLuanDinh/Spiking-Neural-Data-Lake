@@ -516,11 +516,47 @@ is not a pure function of the journal (B).
    row, never a count from the start. A pair that straddles the key (the event at the key and the first
    event after it) is counted ONCE: it belongs to the events after the key, and the corrected count
    holds only pairs whose later event is at or before the key. The red plants exactly that pair.
+   Wording (B): when the opening row's C was the larger of the two, the corrected count is "C as of the
+   key", a carried number, not a count of pairs found in the journal. Build note (B): the fold reads the
+   key event itself as the first half of the straddling pair and counts no pair that ENDS at the key.
 5. The mode (grid or restart), the starting C and the reason for a fallback are decided once, at
    construction of the slot's first ask, written on a row, and never change inside a process (A).
 6. In grid mode after a restart: every boundary C has already reached is behind the process; the one the
    last opening row sits on is the running episode (allowance and spend folded from the ledger); any
    later one counts as used up.
+
+
+**Folds after the confirmation of this section (A and B, 18:46Z).**
+- Rule 3a (A's fix, signed by B 18:47Z; the count form settled by both 18:48Z). With no resync row C is
+  the whole-history fold, so one old refusal anywhere would make C unreadable at every boot with nothing
+  writing a resync row: restart mode for good. So EVERY unreadable boot writes a resync row, in restart
+  mode, whatever made it unreadable (at most one per boot); the next clean boot reads from it.
+  Corrected count, B's preferred form with A's pins, the form to BUILD:
+  corrected = max(the C on the last opening row; C as read at this boot + 2 per refused event AFTER the
+  last resync key), where C as read = the last corrected count + the pairs folded after its key (with no
+  resync row: the whole-history fold and every refusal in it). Never the fold alone: a refusal only
+  removes pairs, so the fold is at or below the true count, and one refused event breaks at most the
+  pair before it and the pair after it. Over-counting is the safe side: a C too high passes over
+  boundaries (each a growth episode the brain never gets) and can never mint one; this closes the
+  residual for the refusal case, which stays open only for a lost tail. Pin 1 (A): only refusals after
+  the last key count; those before it are already absorbed, else each new resync adds 2 again per old
+  refusal and C drifts upward. Red: two resyncs in a row with one old refusal add its 2 once. Pin 2 (A):
+  the resync row records how many boundaries the correction passed over; if a long refused stretch
+  makes that large, the tighter count is allowed (a run of k refused events in a row breaks k + 1 pairs,
+  not 2k). The refusal-count tool's reading line says "a refusal means the first boot resyncs", not "the
+  fold cannot be the home".
+- The `percept_resync` row lives on the standing problem's ledger (confirmed by both), on these
+  conditions: its record class is declared where the kind is introduced, as POLICIES requires (IMMORTAL
+  recommended by B: later boots count from it); at most ONE resync row per boot (A); a red that every
+  existing fold and every strict reader of that ledger knows or ignores the new kind BEFORE the first row
+  can exist (both); an older build meeting this kind is a one-way door, stated here (B): once a home
+  holds a resync row, a build from before this step must not be booted on it; the first write on the live
+  home belongs in Luan's single live-restart ask (not reachable today: `install()` refuses the live
+  owner store).
+- Starvation check (section 17), condition before any registered read (A): each read also reports how
+  many refits were eligible (recorded n >= 180, no retained model); zero eligible reads NOT EXERCISED,
+  never "not seen". Built as `grower.starvation_reading`. The new `n` field against the fingerprints is
+  owed on Luan's machine.
 
 **Disclosed residual (A, B agrees).** A lost tail holding only a boundary crossed while SOLVED leaves no
 row, so that boundary can be crossed once more.
@@ -533,7 +569,7 @@ every opening is a sync point; a ledger field, back to A and B before building.
 **Build lines.** `hydrate_transitions` returns the total and, per admitted pair, its later event's key,
 and takes an optional "count after this key" argument; `restore_transitions` sets C and a readable flag;
 `PerceptProblem` decides the mode once, folds the running episode, writes the resync row (a new
-`percept_resync` kind on the standing problem's ledger; reviewers to confirm the row lives there);
+`percept_resync` kind on the standing problem's ledger, conditions in the folds above);
 C stays out of `state()`; no brain.py edit; `install()` keeps refusing the live owner store.
 **Reds, own commit:** same-next-boundary against an uninterrupted twin with refusals == {} as its own
 control; tail lost with the opening row durable: the hard-killed twin opens no more episodes than the
@@ -542,7 +578,8 @@ opened twice; the same with the kill also leaving a hindsight refusal; a missing
 straddling pair; the old-blob lapse; the hydrated OD-9 variant at engine level.
 **Owed, dated 2026-12-05:** when a boot stops walking the whole history (bounded boot PR 20, checkpoint
 boot PR 42), the fold must know whether its events start at the start of history or at a resync key and
-read unreadable otherwise; the count since the key becomes a checkpoint member, with a red that a
+read unreadable otherwise; the window it is given must INCLUDE the key event (the first half of the
+straddling pair); the count since the key becomes a checkpoint member, with a red that a
 checkpointed boot gives the same C as a full walk.
 **Not in scope:** any percept budget row on the live home (Luan's own yes), fingerprints.
 An uncommitted first draft (plain fold total, no resync row) is set aside at

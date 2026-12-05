@@ -762,6 +762,16 @@ def starvation_seen(refit_records):
     )
 
 
+def starvation_reading(refit_records):
+    """One registered starvation read: (eligible, reading). `eligible` counts the refits with NO
+    retained model at a recorded n of STARVATION_N or more; with none the read is NOT EXERCISED,
+    never "not seen" (reviewer A, D-1 record section 18 folds)."""
+    eligible = sum(not r["retained"] and r["n"] >= STARVATION_N for r in refit_records)
+    if not eligible:
+        return 0, "NOT EXERCISED"
+    return eligible, "SEEN" if starvation_seen(refit_records) else "NOT SEEN"
+
+
 def percept_reading(engine):
     """GAP4 r21 1.1 / 1.5: the standing percept problem's reading at a refit decision point.
 

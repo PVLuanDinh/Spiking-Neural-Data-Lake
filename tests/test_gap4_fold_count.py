@@ -200,3 +200,46 @@ def test_control_the_same_tail_with_a_flushed_count_is_counted_by_both():
     out = _fold(events, current_session=5)
     assert live.transitions_buffered == len(out["x"]) == 28
     assert out["refusals"] == {}
+
+
+# ---- step 11, measure first: the read-only bounded count tool ---------------------------------
+def test_the_refusal_count_tool_reads_a_torn_lake_without_touching_it(tmp_path, capsys):
+    """The tool walks the file itself (no BinLog: no resident payloads, no tail repair). On a lake
+    with a torn tail it leaves every byte as it was, reports the torn bytes, and its fold equals
+    the fold over the same events; under a cap smaller than the events it gives a census only."""
+    import hashlib
+    import importlib.util
+    import json
+    from pathlib import Path
+
+    from snn_data_lake.substrate import home
+
+    spec = importlib.util.spec_from_file_location(
+        "step11_count",
+        Path(__file__).parents[1]
+        / "specs/022-unified-brain-arc/evidence/gap4_step11_refusal_count_1205.py",
+    )
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    _eng, events = _drive(ABOVE, 2)
+    lake = tmp_path / "copy.bin"
+    for event in events:
+        assert home.save_episode(event, path=str(lake))
+    with open(lake, "ab") as f:
+        f.write(b"\x40\x00\x00\x00torn")  # a frame that promises 64 bytes and holds 4
+    before = hashlib.sha256(lake.read_bytes()).hexdigest()
+    tool.main([str(lake)])
+    out = json.loads(capsys.readouterr().out)
+    assert hashlib.sha256(lake.read_bytes()).hexdigest() == before
+    assert out["census"]["bytes_after_last_whole_frame"] == 8
+    assert out["census"]["frames"] == len(events) and out["events"] == {"percept": len(events)}
+    direct = hydrate_transitions(
+        events, width=None, n_units=10**9, buffer_cap=10**9, current_session=out["next_session"]
+    )
+    assert out["next_session"] == 3
+    assert out["fold"]["lenient"]["total_pairs"] == len(direct["x"]) > 0
+    assert out["fold"]["lenient"]["refusals"] == dict(direct["refusals"])
+    tool.main([str(lake), "1"])
+    capped = json.loads(capsys.readouterr().out)
+    assert capped["fold"] is None and capped["census"] == out["census"]
+    assert hashlib.sha256(lake.read_bytes()).hexdigest() == before

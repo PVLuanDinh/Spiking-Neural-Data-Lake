@@ -869,16 +869,19 @@ def emit_solved(owner, problem_id):
     return True
 
 
-def held_items(owner, problem, seed, *, pool=None):
+def held_items(owner, problem, seed, *, pool=None, left_units=()):
     """R4's held-item read for one posed problem: one bool per taught episode of the problem's first
     teach epoch, in teach order (answer == the probe's taught label), learning OFF, no event, through
     `PosedActor.read_held` (the actor restores its own state on exit). `pool=None` reads the owner's
     live reservoir (forked by the actor), else that pool copy, so a leave is judged before it is
-    applied. Frozen learners are read the same way: any actor in the owner's registry."""
+    applied. Frozen learners are read the same way: any actor in the owner's registry. `left_units`
+    (the join wrapper's after-read, PR 31) is passed through to the posed read only when given; the
+    posed side refuses it if it names a live line of that reader."""
+    kw = {"left_units": tuple(left_units)} if left_units else {}
     actor = owner._g9_actors[problem.id]
     (epoch,) = problem.teach_epochs(seed, 1)
     return tuple(
-        actor.read_held([[turn.text, turn.role, None] for turn in episode], pool=pool)
+        actor.read_held([[turn.text, turn.role, None] for turn in episode], pool=pool, **kw)
         == episode[-1].label
         for episode in epoch
     )
@@ -1417,10 +1420,12 @@ class CanonicalGrowthAdapter:
         with binding["owner"]._r2_lock:
             return emit_solved(binding["owner"], self.problem.id)
 
-    def held_items(self, *, pool=None):
+    def held_items(self, *, pool=None, left_units=()):
         """R4: this problem's held items, read through `pool` (None = the live reservoir)."""
         binding, _ = self._require_engine()
-        return held_items(binding["owner"], self.problem, self.seed, pool=pool)
+        return held_items(
+            binding["owner"], self.problem, self.seed, pool=pool, left_units=left_units
+        )
 
     def attempt(self, epochs):
         """Resume the durable teaching cursor; never redraw an epoch after restart."""
