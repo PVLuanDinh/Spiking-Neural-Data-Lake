@@ -37,10 +37,10 @@ import numpy as np
 _MAGIC = b"SNDLBIN1"  # 8-byte file magic: a raw-binary knowledge log, format v1
 _LEN = struct.Struct("<I")  # u32 little-endian per-record length prefix
 # Bytes per disk read of a walk (D2): no handle is held while a record is out, so every chunk reopens the
-# file. 4 MiB until 2026-12-05: on the owner's machine a full walk of the 8M-record lake then took 86.4 s
-# (deep-recall miss) against about 3 s for one sequential read, so the cost is per reopen, not per byte.
-# 64 MiB is 16x fewer reopens for a transient that does not grow with the lake.
-_CHUNK = 1 << 26
+# file. Kept at 4 MiB: raised to 64 MiB on 2026-12-05 on the guess that reopens were the owner machine's
+# cost, and that guess was refuted the same day (walk_bench.py on the 8M-record lake: open+fstat+close
+# 0.03-0.05 ms; a full framing walk 3.6-3.8 s at 4 MiB, 3.1-3.8 s at 64 MiB, 2.3-5.0 s on one handle).
+_CHUNK = 1 << 22
 _BOOT_BUF = 1 << 22  # read buffer of the boot pass, which holds its one handle for the whole pass
 _FP = 16  # bytes of sha256 kept per record for dedup (D1)
 

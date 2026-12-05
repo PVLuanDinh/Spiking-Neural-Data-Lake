@@ -121,7 +121,7 @@ keys, reviewer B). Cost per write: lookup 2.2 us, sha256 0.6 us (cloud) against 
 gains about 0.6 us per record of hashing plus the sort: about +7 s on 8.0M records (owed a measurement).
 
 **D2. No resident list; chunked disk walk, no handle held across a yield.** `_payloads` is deleted. The disk walk
-reads one chunk (64 MiB as folded; 4 MiB in r2, see the owner-machine fold below) at a time by offset: under `_lock` it opens the file, checks the inode against the walk's
+reads one chunk (4 MiB) at a time by offset: under `_lock` it opens the file, checks the inode against the walk's
 start, reads, and closes; only then does it hand out that chunk's records. A frame that spans chunks is carried into
 the next read. The walk stops at the file size seen when it started (the snapshot a resident list gives readers today),
 with today's torn-frame rules (short head, zero length, short payload stop it; nothing is repaired). If the inode
@@ -229,7 +229,7 @@ the measured boot is too slow).
   match". Section 0 item 6; the build tests it.
 - Windows: no handle is open across a yield (D2). On the same instance a chunk read and `os.replace` both hold `_lock`,
   so they cannot overlap. A walk on another instance (the dedup=False `GoalStore` one, or another process) holds a
-  handle only for one chunk read (64 MiB as folded), well under `_replace`'s 5 s retry. Red: a Windows test that a compaction during a walk (and during a nested walk) succeeds, and the walk
+  handle only for one 4 MiB read, milliseconds against `_replace`'s 5 s retry. Red: a Windows test that a compaction during a walk (and during a nested walk) succeeds, and the walk
   raises rather than mixing files.
 
 ## 7. The logged corrupt-event bug (noted, not fixed)
@@ -398,3 +398,17 @@ walk's time goes there (per reopen or per byte, and the chunk size that stops pa
 construction and deep-recall miss again at the new head. If 64 MiB still leaves a walk far above one sequential read,
 the remaining choice is holding one handle across yields (opened with FILE_SHARE_DELETE on Windows so a compaction's
 rename still succeeds) against keeping reopens: that is a design choice and goes through research and debate.
+
+**Correction, same day (walk_bench.py on the machine, two runs).** The reopen hypothesis is REFUTED: a bare
+open+fstat+close costs 0.03-0.05 ms, and a full framing walk of the 8M-record lake takes 3.6/3.8 s at 4 MiB
+(826 opens), 3.1/3.8 s at 64 MiB and 5.0/2.3 s on one handle. IO is about 3-4 s at any chunk size, so the 146 s
+construction and 86 s recall miss are per-record Python work in the new code on that machine, which the cloud box
+does not reproduce (new code there: about 2 us per record). Change 2 is reverted (chunk back to 4 MiB: 64 MiB
+bought nothing measurable). Change 1 stays (one read of the file instead of two at construction). The per-record
+cause is open until the machine's cProfile of one construction at b8f4b459; Windows-specific costs (hashlib on
+OpenSSL, free-threaded object churn) are candidates, not findings.
+
+**Compaction and Windows tests on the machine (block A).** Compaction on the real copy: 340.6 s, peak +145.8 MB
+(18.2 B/record against the design's 40), 30,452 facts kept. Windows tests pass with one skip: the open-handle
+check needed /proc, so "no handle open at any yield" was not checked on Windows. The test now also runs there,
+by renaming the lake away and back at every yield (a rename fails on Windows while any handle is open).

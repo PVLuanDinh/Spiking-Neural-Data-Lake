@@ -98,36 +98,48 @@ def test_empty_and_wrong_magic_files_yield_nothing(tmp_path):
     assert list(_bare(str(tmp_path / "missing.bin")).replay()) == []
 
 
-def _fds_on(p):
-    target = os.path.realpath(p)
-    n = 0
-    for fd in os.listdir("/proc/self/fd"):
-        try:
-            n += os.path.realpath(os.readlink(f"/proc/self/fd/{fd}")) == target
-        except OSError:
-            pass
-    return n
+def _open_handles_on(p):
+    """Handles this process holds on `p`. Linux counts them in /proc; elsewhere (Windows, where the
+    collision lives) the lake is renamed away and back: CPython opens without FILE_SHARE_DELETE, so
+    a rename fails while any handle is open, and a failure counts as one."""
+    if os.path.isdir("/proc/self/fd"):
+        target, n = os.path.realpath(p), 0
+        for fd in os.listdir("/proc/self/fd"):
+            try:
+                n += os.path.realpath(os.readlink(f"/proc/self/fd/{fd}")) == target
+            except OSError:
+                pass
+        return n
+    if os.name != "nt":
+        pytest.skip("needs /proc (Linux) or Windows rename semantics to see an open handle")
+    try:
+        os.replace(p, p + ".probe")
+    except PermissionError:
+        return 1
+    os.replace(p + ".probe", p)
+    return 0
 
 
-@pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="needs /proc to count open handles")
 def test_no_handle_is_open_while_a_record_is_handed_out(tmp_path, monkeypatch):
     """The Windows compaction collision (reviewers A+B, High): a walk's handle stayed open while
     its caller worked on a record. Now no handle on the lake is open at any yield, nested walks
-    included, and a caller that abandons a walk leaves none behind."""
+    included, and a caller that abandons a walk leaves none behind. Checked on Linux through /proc
+    and on Windows by renaming the lake at every yield (the machine run of 2026-12-05 skipped the
+    /proc-only version, so the property was unchecked exactly where it matters)."""
     monkeypatch.setattr(bl, "_CHUNK", 8)
     a = BinLog(p := str(tmp_path / "lake.bin"))
     a.extend([b"rec%03d" % i for i in range(30)])
     seen = []
     for _rec in a.replay():
-        seen.append(_fds_on(p))
+        seen.append(_open_handles_on(p))
         for _inner in a.replay():
-            seen.append(_fds_on(p))
+            seen.append(_open_handles_on(p))
             break
     assert seen and max(seen) == 0, seen
     walk = a.replay()
     next(walk)
     del walk
-    assert _fds_on(p) == 0
+    assert _open_handles_on(p) == 0
 
 
 def test_walk_ends_at_the_size_it_began_with(tmp_path):
