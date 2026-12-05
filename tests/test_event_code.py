@@ -101,3 +101,61 @@ def test_runner_paths_and_reading_on_synthetic_masks():
     assert not weak["arms"]["Eb.S2"]["tests"]["T7b"] and weak["arms"]["E.S2"]["tests"]["T7b"]
     t0 = edited(("diag", "256", "T0"), {"same": False, "red_fires": True})  # T0 gates every arm
     assert not t0["T0"] and not any(a["adoptable"] for a in t0["arms"].values())
+
+
+def test_t4_recut_cells_and_reading():
+    run = readout_contest
+    assert run._sha(ec.__file__) == run.READER_SHA256, "the reader file changed: nothing is carried"
+    row = run.t4_seed(8900, epochs=1, pd_epochs=1, rates=False)
+    assert row["reader_sha256"] == run.READER_SHA256 and set(row["s0c1"]) == set(run.T4_ARMS)
+    # the accuracy twin agrees with the contest's own cell, which the t4 mode does not touch
+    for arm in ("R", "E.S1"):
+        assert (run.pd_p1_acc(8900, arm, 1, False) >= 0.90) == run.pd_p1_cell(8900, arm, 1, False)
+    rates = {str(n): {"hist": [n] + [0] * 9, "ge_0.9": 0, "le_0.1": n} for n in run.WIDTHS}
+
+    def rows(edit=()):
+        edit, out = dict(edit), []
+        for i, s in enumerate(run.T4_SEEDS):
+            r = copy.deepcopy({**row, "seed": s, "rates": rates})
+            r["pd_p1"] = {"R": 1.0, **{a: {"acc": 1.0, "shuffled_acc": 0.5} for a in run.T4_ARMS}}
+            for q in run.T4_REPORT:
+                r["report"][q]["R"]["acc"] = 0.75 + 0.125 * (i % 2)
+                for a in run.T4_ARMS:
+                    r["report"][q][a]["acc"] = 0.5
+            if i in edit:
+                edit[i](r)
+            out.append(r)
+        return out
+
+    clean = run.t4_reading(rows())
+    assert clean["counted_cells"] == 24 and not clean["t4_void_as_a_whole"]
+    assert clean["dev_gate_pick"] == "E.S1" and all(a["t4_pass"] for a in clean["arms"].values())
+    loss = clean["report_fixture_data_not_evidence_of_benefit"]["i.S1C0"]["Eb.S1"]
+    assert loss["named_as_a_loss"] and loss["interval_95"][1] < 0  # a planted loss is named
+
+    def fail(r):
+        r["pd_p1"]["E.S1"]["acc"] = 0.8
+
+    def unsolved(r):
+        r["pd_p1"]["R"] = 0.8
+
+    def leak(r):
+        r["pd_p1"]["Eb.S1"]["shuffled_acc"] = 0.95
+
+    one = run.t4_reading(rows({3: fail, 4: unsolved}))
+    assert not one["arms"]["E.S1"]["t4_pass"] and one["arms"]["Eb.S1"]["t4_pass"]
+    assert one["counted_cells"] == 23 and one["dev_gate_pick"] == "Eb.S1"
+    assert one["arms"]["E.S1"]["failed_seeds"] == [run.T4_SEEDS[3]]
+    assert one["uncounted_seeds"] == [run.T4_SEEDS[4]]
+    two = run.t4_reading(rows({0: leak, 1: leak}))  # two VOID seeds do not void the test
+    assert len(two["void_seeds"]) == 2 and not two["t4_void_as_a_whole"]
+    three = run.t4_reading(rows({0: leak, 1: leak, 2: leak}))
+    assert three["t4_void_as_a_whole"] and three["dev_gate_pick"] is None
+    few = run.t4_reading(rows(dict.fromkeys(range(15), unsolved)))  # 9 counted cells
+    assert few["counted_cells"] == 9 and few["t4_void_as_a_whole"]
+
+    def other_reader(r):
+        r["reader_sha256"] = "0" * 64
+
+    with pytest.raises(SystemExit, match="reader file changed"):
+        run.t4_reading(rows({5: other_reader}))

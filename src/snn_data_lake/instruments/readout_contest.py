@@ -10,13 +10,20 @@ docs/handoff/readout-encoding/CONTEST-ERRATA-1205.md.
   python -m snn_data_lake.instruments.readout_contest run OUTDIR SEED  # one contest seed -> OUTDIR/seed_<SEED>.json, no number
   python -m snn_data_lake.instruments.readout_contest read OUTDIR      # refuses unless all ten seed files exist; one reading
 
-Fixture seeds only (48282-48291). Never opens a lake, never builds a Brain. `pools`, `texts` and
+T4 re-cut (docs/handoff/readout-encoding/T4-RECUT-TEXT-DRAFT-1205.md), seeds 48689-48712:
+
+  python -m snn_data_lake.instruments.readout_contest t4smoke         # seed 7300; exit status only
+  python -m snn_data_lake.instruments.readout_contest t4 OUTDIR SEED  # -> OUTDIR/t4_seed_<SEED>.json
+  python -m snn_data_lake.instruments.readout_contest t4read OUTDIR   # all 24 files, one reading
+
+Fixture seeds only (48282-48291, 48689-48712). Never opens a lake, never builds a Brain. `pools`, `texts` and
 `feats` are PR 33's fixture (docs/handoff/phase-b/widening/widening_runs.py at cd4a1ec5), copied
 unchanged."""
 
 import collections
 import hashlib
 import json
+import math
 import os
 import random
 import statistics
@@ -604,11 +611,242 @@ def reading(rows):
     }
 
 
+# ---- T4 re-cut (docs/handoff/readout-encoding/T4-RECUT-TEXT-DRAFT-1205.md) ----------------------
+# Added after the contest was read. Nothing above this line is changed by it.
+T4_SEEDS = tuple(range(48689, 48713))
+T4_ARMS = ("E.S1", "Eb.S1")
+T4_REPORT = ("i.S1C0", "i.S0C0")
+#: readout/event_code.py as it was read at aa4640af; the other tests are carried only while it holds.
+READER_SHA256 = "2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373"
+T_975_DF23 = 2.0687  # two-sided 95% t quantile for 24 paired seeds
+CAUTION = (
+    "held-out accuracy moves in steps of one probe in eight, so the interval is rough, and the four "
+    "intervals carry no correction; 'named as a loss' is a description, not a verdict"
+)
+
+
+def _sha(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def pd_p1_acc(seed, arm, epochs, shuffled):
+    """pd_p1_cell's own steps, returning the held-out accuracy instead of solved / unsolved."""
+    from snn_data_lake.instruments import g5_readout_cells as rc
+
+    rng = random.Random(seed)
+    pool = rc.pd_pool(seed, "reset")
+    n = len(rc.PD_CLASS_TEXTS)
+
+    def draw(c):
+        return f"{rc.PD_CLASS_TEXTS[c]} {rng.choice(rc.PD_FILLERS)}"
+
+    labels = [f"c{i}" for i in range(n)]
+    train = [(draw(c), c) for c in range(n) for _ in range(rc.PD_PER_CLASS)]
+    held = [(draw(c), c) for c in range(n) for _ in range(rc.PD_HELD)]
+    fx = {t: rc.pool_features(pool, t).tolist() for t, _ in train + held}
+    cls = [c for _, c in train]
+    if shuffled:
+        random.Random(seed + 6).shuffle(cls)
+    train = [(t, c) for (t, _), c in zip(train, cls, strict=True)]
+    lr = make(arm, labels, len(next(iter(fx.values()))), seed)
+    for _ in range(epochs):
+        rng.shuffle(train)
+        for t, c in train:
+            teach_one(lr, fx[t], labels[c])
+    return sum(answer(lr, fx[t]) == labels[c] for t, c in held) / len(held)
+
+
+def part_d_read(seed, arm, problem_id, epochs, mode="carry"):
+    """part_d_cell's walk and loop under one of G5's own pool modes -> accuracy and solved."""
+    from snn_data_lake.instruments import g5_part_d_cells as pd
+    from snn_data_lake.readout import taught_problems as tp
+
+    problem = tp.PROBLEMS[problem_id]
+    teach_eps = pd._teach_stream(problem, seed, epochs)
+    held = list(problem.episodes(seed, "future"))
+    t_path, h_path = pd._path(seed, mode, problem, teach_eps, held)
+    lr = make(arm, sorted({ep[-1].label for ep in teach_eps}), len(t_path[0][-1].x), seed)
+    for turns in t_path:
+        teach_one(lr, turns[-1].x, turns[-1].label)
+    reads = [(answer(lr, turns[-1].x), turns[-1].label) for turns in h_path]
+    return {
+        "acc": sum(a == b for a, b in reads) / len(reads),
+        "solved": bool(tp.solved(problem, seed, "future", reads)),
+    }
+
+
+def line_rates(seed):
+    """Report cell: each line's firing rate over the 400 fixture items, per width."""
+    ps, items = pools(seed, 8), texts(seed, 400)
+    X8 = [feats(ps, t) for t in items]
+    out = {}
+    for n in WIDTHS:
+        rate = [sum(x[j] for x in X8) / len(X8) for j in range(n)]
+        hist = [0] * 10
+        for r in rate:
+            hist[min(int(r * 10), 9)] += 1
+        out[str(n)] = {
+            "hist": hist,
+            "ge_0.9": sum(r >= 0.9 for r in rate),
+            "le_0.1": sum(r <= 0.1 for r in rate),
+        }
+    return out
+
+
+def t4_seed(seed, epochs=EPOCHS, pd_epochs=None, rates=True):
+    """Every T4 re-cut cell for one seed: the PD-P1 gate, the two report problems, both report cells."""
+    from snn_data_lake.instruments.g5_part_d_cells import PD_EPOCHS
+    from snn_data_lake.readout import event_code
+
+    pd_epochs = PD_EPOCHS if pd_epochs is None else pd_epochs
+    REFUSED.clear()
+    out = {
+        "seed": seed,
+        "runner_sha256": _sha(__file__),
+        "reader_sha256": _sha(event_code.__file__),
+        "pd_p1": {"R": pd_p1_acc(seed, "R", epochs, False)},
+        "report": {q: {"R": part_d_read(seed, "R", q, pd_epochs)} for q in T4_REPORT},
+        "s0c1": {},
+    }
+    for arm in T4_ARMS:
+        out["pd_p1"][arm] = {
+            "acc": pd_p1_acc(seed, arm, epochs, False),
+            "shuffled_acc": pd_p1_acc(seed, arm, epochs, True),
+        }
+        for q in T4_REPORT:
+            out["report"][q][arm] = part_d_read(seed, arm, q, pd_epochs)
+        out["s0c1"][arm] = {
+            m: part_d_read(seed, arm, "i.S0C1", pd_epochs, m) for m in ("carry", "neuter_carry")
+        }
+    if rates:
+        out["rates"] = line_rates(seed)
+    out["refused"] = dict(sorted(REFUSED.items()))
+    return out
+
+
+def t4_reading(rows):
+    """The re-cut T4 over its per-seed rows: the PD-P1 gate, then the report cells (no bar)."""
+    if len({r["runner_sha256"] for r in rows}) != 1:
+        raise SystemExit("REFUSED: the seed files were written by different runner versions")
+    if any(r["reader_sha256"] != READER_SHA256 for r in rows):
+        raise SystemExit("REFUSED: the reader file changed; nothing is carried, every test reruns")
+    counted = [r for r in rows if r["pd_p1"]["R"] >= 0.90]
+    void = {}
+    for r in counted:
+        bad = [a for a in T4_ARMS if r["pd_p1"][a]["shuffled_acc"] >= 0.90]
+        if bad:
+            void[str(r["seed"])] = f"shuffled labels solved PD-P1: {', '.join(bad)}"
+    whole = len(counted) < 10 or len(void) > 2
+    arms = {}
+    for arm in T4_ARMS:
+        live = [r for r in counted if str(r["seed"]) not in void]
+        fails = [r["seed"] for r in live if r["pd_p1"][arm]["acc"] < 0.90]
+        extra = [r["seed"] for r in rows if r not in counted and r["pd_p1"][arm]["acc"] >= 0.90]
+        arms[arm] = {
+            "t4_pass": not whole and not fails,
+            "failed_seeds": fails,
+            "solved_where_R_did_not": extra,  # fixture data, not evidence of benefit
+        }
+    report = {}
+    for q in T4_REPORT:
+        cell = {"R_acc": [r["report"][q]["R"]["acc"] for r in rows]}
+        for arm in T4_ARMS:
+            diffs = [r["report"][q][arm]["acc"] - r["report"][q]["R"]["acc"] for r in rows]
+            mean = statistics.fmean(diffs)
+            half = T_975_DF23 * statistics.stdev(diffs) / math.sqrt(len(diffs))
+            cell[arm] = {
+                "acc": [r["report"][q][arm]["acc"] for r in rows],
+                "solved_arm_not_R": sum(
+                    r["report"][q][arm]["solved"] and not r["report"][q]["R"]["solved"]
+                    for r in rows
+                ),
+                "solved_R_not_arm": sum(
+                    r["report"][q]["R"]["solved"] and not r["report"][q][arm]["solved"]
+                    for r in rows
+                ),
+                "paired_diff_mean": mean,
+                "interval_95": [mean - half, mean + half],
+                "named_as_a_loss": mean + half < 0,
+            }
+        report[q] = cell
+    s0c1 = {
+        arm: {
+            m: {
+                "solved": sum(r["s0c1"][arm][m]["solved"] for r in rows),
+                "mean_acc": statistics.fmean(r["s0c1"][arm][m]["acc"] for r in rows),
+            }
+            for m in ("carry", "neuter_carry")
+        }
+        for arm in T4_ARMS
+    }
+    rates = {
+        w: {
+            "hist_sum": [sum(r["rates"][w]["hist"][b] for r in rows) for b in range(10)],
+            "ge_0.9_per_seed": [r["rates"][w]["ge_0.9"] for r in rows],
+            "le_0.1_per_seed": [r["rates"][w]["le_0.1"] for r in rows],
+        }
+        for w in (str(n) for n in WIDTHS)
+    }
+    passed = [a for a in T4_ARMS if arms[a]["t4_pass"]]
+    return {
+        "runner_sha256": rows[0]["runner_sha256"],
+        "reader_sha256": rows[0]["reader_sha256"],
+        "counted_cells": len(counted),
+        "uncounted_seeds": [r["seed"] for r in rows if r not in counted],
+        "void_seeds": void,
+        "t4_void_as_a_whole": whole,
+        "arms": arms,
+        "dev_gate_pick": passed[0] if passed else None,  # E.S1 before Eb.S1; adopts nothing
+        "report_fixture_data_not_evidence_of_benefit": report,
+        "interval_caution": CAUTION,
+        "s0c1_recurrence_zeroed": s0c1,
+        "line_rates": rates,
+        "refused": {str(r["seed"]): r["refused"] for r in rows},
+    }
+
+
+def t4_main(argv):
+    """`t4smoke`, `t4 OUTDIR SEED` (one attempt per seed), `t4read OUTDIR` (all 24 files, one read)."""
+    if argv == ["t4smoke"]:
+        t4_seed(SMOKE_SEED, epochs=1, pd_epochs=1)
+        return 0
+    if argv[:1] == ["t4"] and len(argv) == 3 and int(argv[2]) in T4_SEEDS:
+        path = os.path.join(argv[1], f"t4_seed_{int(argv[2])}.json")
+        if os.path.exists(path):
+            raise SystemExit(f"REFUSED: {path} exists; one attempt per seed")
+        row = t4_seed(int(argv[2]))
+        with open(path, "x", encoding="ascii") as f:
+            json.dump(row, f)
+        print(f"t4 seed {argv[2]} done")
+        return 0
+    if argv[:1] == ["t4read"] and len(argv) == 2:
+        paths = [os.path.join(argv[1], f"t4_seed_{s}.json") for s in T4_SEEDS]
+        missing = [p for p in paths if not os.path.exists(p)]
+        if missing:
+            raise SystemExit(f"REFUSED: {len(missing)} of {len(T4_SEEDS)} seed files missing")
+        rows = []
+        for p in paths:
+            with open(p, encoding="ascii") as f:
+                rows.append(json.load(f))
+        out = t4_reading(rows)
+        with open(os.path.join(argv[1], "t4_reading.json"), "w", encoding="ascii") as f:
+            json.dump(out, f, indent=1)
+        print(json.dumps(out, indent=1))
+        return 0
+    return None
+
+
 def main(argv):
     os.environ.setdefault("NORD_HOME", tempfile.mkdtemp(prefix="t131-contest-"))
     from snn_data_lake.substrate import home
 
     home.require_isolated_home()
+    if argv[:1] in (["t4smoke"], ["t4"], ["t4read"]):
+        done = t4_main(argv)
+        if done is not None:
+            return done
+        raise SystemExit(__doc__)
     if argv[:1] == ["smoke"]:
         run_seed(SMOKE_SEED, epochs=1, cap=1, pd_epochs=1)
         return 0

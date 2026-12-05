@@ -52,3 +52,13 @@ for T7 as well" now holds at any width, 1,024 included (the first build looked a
   c97e1aafb1d74bdb7598c5881927702cff4ad79c2ba1821e62d1080cbfe45ad3
 - Reader `src/snn_data_lake/readout/event_code.py`: sha256
   2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373
+
+## Pinned before the first T4 re-cut seed (text frozen at 30861380)
+
+The runner gained a `t4` mode after the contest was read; the contest's own functions are unchanged (the diff adds
+lines only, apart from one docstring line), and the ten contest seed files keep the hash they were written under.
+
+- Runner `src/snn_data_lake/instruments/readout_contest.py` with the t4 mode: sha256 (LF line endings)
+  bdc142a2312aed2668161a3ca881c37bdb19eb670d2601193914baaad02ed198
+- Reader `src/snn_data_lake/readout/event_code.py`: unchanged,
+  2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373
