@@ -1123,22 +1123,31 @@ def decide_pruner(pid, seeds, *, delta="registered", repeat_ok):
             return Verdict(pid, "REFUSED", "R2: blind outcome (the random twin did not lose)", r)
     d = [s["live"] - s["neuter"] for s in seeds]
     r3 = superiority(f"{pid} R3 benefit", d)
-    benefit_read = True
+    benefit_read, benefit_why = True, ""
     if pid == "P-DP":
-        # pre-data line (b), 2026-12-05: a seed whose OFF arm is AT the ceiling cannot show a benefit,
-        # so R3 is read only on the seeds where OFF is below it, at the bar of THEIR degrees of
-        # freedom; fewer than DP_BENEFIT_MIN such seeds leaves the benefit half INCONCLUSIVE (P8 item
-        # 4: not a null). R2, C4, R4 and E are read on all eight seeds as before.
-        below = [s for s in seeds if s["neuter"] < 1.0 - 1e-12]
-        r["R3_seeds_below_ceiling"] = [s["seed"] for s in below]
-        benefit_read = len(below) >= DP_BENEFIT_MIN
-        if benefit_read:
-            r3 = superiority(
-                f"{pid} R3 benefit (OFF below the ceiling, n = {len(below)})",
-                [s["live"] - s["neuter"] for s in below],
-                T_BAR_BY_N[len(below)],
-            )
+        # amendment H (b) as merged by reviewers A and B, 2026-12-05: a seed is READABLE for the
+        # benefit half if EITHER arm is below the ceiling (symmetric: selecting on OFF alone would
+        # favour live). Primary read = the readable subset at the bar of ITS degrees of freedom; the
+        # all-eight read at T_BAR is reported beside it. Fewer than DP_BENEFIT_MIN readable seeds, or
+        # the two reads disagreeing, leaves the benefit half INCONCLUSIVE (P8 item 4: not a null).
+        # R2, C4, R4 and E are read on all eight seeds as before.
+        ceil = 1.0 - 1e-12
+        sub = [s for s in seeds if s["neuter"] < ceil or s["live"] < ceil]
+        r["R3_readable_seeds"], r["R3_all_seeds"] = [s["seed"] for s in sub], r3
+        if len(sub) < DP_BENEFIT_MIN:
+            benefit_read = False
+            benefit_why = f"{len(sub)} readable seeds, {DP_BENEFIT_MIN} needed"
         else:
+            primary = superiority(
+                f"{pid} R3 benefit (readable seeds, n = {len(sub)})",
+                [s["live"] - s["neuter"] for s in sub],
+                T_BAR_BY_N[len(sub)],
+            )
+            if primary.met != r3.met:
+                benefit_read = False
+                benefit_why = "the readable-subset read and the all-eight read disagree"
+            r3 = primary
+        if not benefit_read:
             r3 = r3._replace(met=False)
     r4 = non_inferiority(f"{pid} R4 non-inferiority (delta {delta:.6g})", d, delta)
     e = superiority(
@@ -1152,9 +1161,8 @@ def decide_pruner(pid, seeds, *, delta="registered", repeat_ok):
         return Verdict(
             pid,
             "INCONCLUSIVE",
-            f"R4 met (no harm shown) and no measured saving; the benefit half is INCONCLUSIVE: OFF is "
-            f"below the ceiling on {len(r['R3_seeds_below_ceiling'])} seeds, {DP_BENEFIT_MIN} needed "
-            "(not a null, P8 item 4)",
+            f"R4 met (no harm shown) and no measured saving; the benefit half is INCONCLUSIVE "
+            f"({benefit_why}). Not a null (P8 item 4); counts toward nothing; a dated owed row follows",
             r,
         )
     why = (

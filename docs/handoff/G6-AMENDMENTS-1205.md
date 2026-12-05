@@ -229,3 +229,22 @@ Disclosures:
 - `INCONCLUSIVE` is a new disposition word beside KEEP, RETIRE-OR-EXEMPT, INERT and REFUSED.
 - If the campaign lands P-DP at retire-or-exempt, POLICIES P8 exempts (does not delete), and that is
   reported to Luan then.
+
+**H, ruling row, 2026-12-05 (reviewers A and B, both; judged from the builder's summary, the text not read
+by either):**
+
+- Minimum of 5 readable seeds: CONFIRMED.
+- (b) REPLACED by a signed merge, built: a seed is READABLE if EITHER arm (live or OFF) is below the
+  ceiling. Selecting on OFF alone favours live (reviewer B's point, conceded by A). Primary read = the
+  readable subset at its own t bar (the table above). The all-eight read at 1.895 is reported beside it
+  (`R3_all_seeds`). If the two disagree in verdict, the benefit half reads INCONCLUSIVE. Losing positions,
+  recorded: the subset chosen on OFF alone (the builder's first text above); all eight as the only read.
+- `INCONCLUSIVE` as a P-DP disposition: CONFIRMED. It counts toward nothing, and carries a dated owed row
+  so it is not a permanent resting place (owed log, this date).
+- **Expected on dev.** Re-counted under the symmetric rule on the provisional fixed-brain dev read (OFF
+  equals live on every seed): 3 of 8 seeds are readable (12001, 12003, 12006). At this difficulty the
+  P-DP benefit half is expected to read INCONCLUSIVE. This is written before the campaign.
+- Option left open by the reviewers, NOT taken here: raise P-DP's difficulty by its own dated pre-data
+  line so OFF sits below the ceiling, the level chosen by reading the OFF arm alone on fresh,
+  board-claimed dev seeds. The builder defers it until the final landing head is pinned (every P-DP
+  number moves with the head) and will propose it then, with seeds, or record that it is declined.

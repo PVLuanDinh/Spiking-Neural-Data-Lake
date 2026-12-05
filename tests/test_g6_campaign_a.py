@@ -167,8 +167,8 @@ def _dp_rows(neuter, live_gain):
 def test_dp_benefit_half_is_inconclusive_when_off_is_at_the_ceiling():
     rows = _dp_rows([1.0] * 4 + [0.9] * 4, 0.02)  # 4 below the ceiling, DP_BENEFIT_MIN = 5 needed
     v = spc.decide_pruner("P-DP", rows, repeat_ok=True)
-    assert v.disposition == "INCONCLUSIVE" and "not a null" in v.words, v
-    assert len(v.readings["R3_seeds_below_ceiling"]) == 4 and v.readings["R4"].met
+    assert v.disposition == "INCONCLUSIVE" and "Not a null" in v.words, v
+    assert len(v.readings["R3_readable_seeds"]) == 4 and v.readings["R4"].met
 
 
 def test_dp_benefit_half_is_read_on_the_below_ceiling_seeds_at_their_own_bar():
@@ -185,3 +185,17 @@ def test_arm_run_marks_removals_not_recorded_and_carries_the_pair_count():
     fields = {f.name for f in spc.ArmRun.__dataclass_fields__.values()}
     assert {"removals_not_recorded", "dp_nonzero_pairs"} <= fields
     assert spc.ARM_PRUNER["dp_sabotage"] == "P-DP" and "live" not in spc.ARM_PRUNER
+
+
+def test_dp_readable_seed_is_symmetric_and_a_disagreement_is_inconclusive():
+    rows = _dp_rows([1.0] * 4 + [0.9] * 4, 0.02)
+    rows[0]["live"] = 0.98  # OFF at the ceiling, live below it: readable (not selected on OFF alone)
+    v = spc.decide_pruner("P-DP", rows, repeat_ok=True)
+    assert len(v.readings["R3_readable_seeds"]) == 5 and "R3_all_seeds" in v.readings
+    # subset of five met, all eight (three zero ties dilute it) not met -> the halves disagree
+    rows = _dp_rows([1.0] * 3 + [0.9] * 5, 0.02)
+    for row, gain in zip(rows[3:], (0.0, 0.0, 0.01, 0.01, 0.02)):
+        row["live"] = row["neuter"] + gain
+    v = spc.decide_pruner("P-DP", rows, repeat_ok=True)
+    assert not v.readings["R3_all_seeds"].met and len(v.readings["R3_readable_seeds"]) == 5
+    assert v.disposition == "INCONCLUSIVE" and "disagree" in v.words, v

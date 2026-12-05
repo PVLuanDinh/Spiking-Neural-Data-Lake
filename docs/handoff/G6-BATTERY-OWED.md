@@ -67,6 +67,13 @@ not the battery.
   G is text only: the training-mixture held-out set, the extended ladder and the 72 gate are NOT built
   (they are built, with reds, after the final landing head is named and seeds 12041-12048 are claimed).
 
+- OWED, dated 2026-12-05 (amendment H ruling row). The readable-seed rule is the reviewers' merge (either
+  arm below the ceiling; subset primary, all-eight beside it, disagreement = INCONCLUSIVE). If the
+  campaign reads P-DP `INCONCLUSIVE`, that is not a resting place: owed then, by 2026-12-31, either a
+  dated pre-data line raising P-DP's difficulty (level chosen on the OFF arm alone, fresh claimed dev
+  seeds) and a re-read, or a recorded decision by both reviewers to leave it. The builder proposes the
+  difficulty line once the landing head is pinned.
+
 ## After the stacks are composed (coordinator's merge map, ENGINE-BATTERY-OWED.md section 2i)
 
 PR 24 touches none of the heavy-overlap files (brain.py, neurogenesis_engine, interaction_learning, binlog,
