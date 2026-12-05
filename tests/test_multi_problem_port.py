@@ -10,9 +10,10 @@ import json
 from test_g9_posed_actor import _admit, _bind, _episode, _teach
 from test_r2_replay_hydration import _private_brain
 
-#: sha256 of `_trace` (source receipts dropped) with no port code: equal twice on 7d25db27 (before
-#: the PR 48 merge) and on 71b99aeb (after it and the retire fix), so neither changed this path.
-#: The first golden (c4987487...) hashed source receipts and went red on the retire fix alone.
+#: sha256 of `_trace` (source receipts dropped), recorded 2026-12-05 on 7d25db27 (after the PR 48
+#: merge, before any port code); equal on 71b99aeb, so the retire fix changed nothing on this path
+#: (merge invariance is NOT shown: both commits sit on merge cb5c50db). The first golden
+#: (c4987487...) hashed source receipts and went red on the retire fix alone.
 #: A cloud value: re-check it on Luan's machine before relying on it there.
 GOLDEN = "30ebdfec041cde8d71e58c29b7e0fd64501ebadd91ac2252d5ceb9672f4969f0"
 

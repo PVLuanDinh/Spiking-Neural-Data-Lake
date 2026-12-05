@@ -732,6 +732,9 @@ def posed_source(value):
 
 
 def unit_rows(units):
+    units = sorted(units, key=lambda u: u.unit_id)
+    for u in units:  # rows carry no links: a linked unit would be saved as an unlinked one
+        _need(not getattr(u, "pre", ()), "linked unit refused: unit rows carry no links")
     return [
         {
             "unit_id": u.unit_id,
@@ -742,7 +745,7 @@ def unit_rows(units):
             "out": list(u.out),
             "active": u.active,
         }
-        for u in sorted(units, key=lambda u: u.unit_id)
+        for u in units
     ]
 
 
