@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r16)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r16.1)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -52,6 +52,8 @@
 > - **r16 (2026-12-05):** both reviewers' ruling on the blocked pilot (relayed 10:36Z): STAGE 0 runs now under
 >   reading rules written here first; it does not satisfy gate (d); one problem generator for G2 and G10,
 >   contract first; the rate's range and stage 0's KEEP count pinned (section 8).
+> - **r16.1 (2026-12-05):** red 17 added to the list in section 7 (the grower's budget values have no caller
+>   in source; the test lives with the growth runners, PR 23).
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -468,6 +470,11 @@ null. The pilot measures both without reading a contrast.
     names the counter; a planted high replay ratio hits B and is censored.
 16. SETTING NEVER REACHES CODE (built): a setting carrying an edit function is refused by the selector, and the
     code-apply loop refuses any setting.
+17. BUDGET VALUES HAVE NO CALLER (built by the growth runners' author on PR 23 at e682bcb8, added here at
+    their request; fire `test_nothing_in_src_calls_accept_values` in `tests/test_one_grower_t6b.py`): the one
+    path that changes the grower's budget values (`Grower.accept_values`) has no caller under `src/`, by call or
+    by name, so no settings source can reach it; a caller added later is a red. It guards the budget multiplier,
+    attempt count and k_max, which are outside the writable set.
 
 ## 8. The pilot (runs before freeze; it reads no claim contrast)
 

@@ -108,6 +108,22 @@ fixed sorted word list, recorded.
 4. If an EXAM family is ever read as a G2 generalization claim, G2's open owner question O1 goes to the owner
    first. G10 reads EXAM only as cost to solve a new problem.
 
+## Sample size (P1)
+
+This contract reads no data and sizes no claim. Its two dev measurements in section 4 (the positive control
+and the shift check) are descriptive reads on a dev seed block that is not yet claimed; neither is a claim
+contrast. Stated so that nothing is left implied:
+
+- Measured SD: none exists for generated problems. Stage 0 measured the registered problems only (eight seeds,
+  five of six problems unsolved inside the presentation cap), which says nothing about a generated family.
+- Effect and target: no effect is tested here. The positive control's pass line ("most problems solved at some
+  rate in the range") is a number OWED in the G10 pre-registration before the dev block is read.
+- Looks and spending: no sequential test, so no spending function; each dev measurement is read once, on a
+  seed count written in the pre-registration before the read.
+- Futility: if the positive control fails on the dev block, the family is not used and the contract returns to
+  both reviewers; no second read on the same seeds.
+- Cap: the dev block's size is its cap, fixed when the block is claimed.
+
 ## 5. What this contract does not do
 
 It claims no seed, writes no code, changes no registered problem, and sets no campaign value. The numbers it
