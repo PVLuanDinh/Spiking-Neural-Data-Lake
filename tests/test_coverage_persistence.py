@@ -32,7 +32,7 @@ CTX = dict(visual=0.55, temperature=24.0, audio=0.3, distance=0.6)
 _CHILD = r"""
 import json, os, sys
 os.environ["NORD_HOME"] = sys.argv[1]
-os.environ.pop("NORD_TIME_CELLS_RESTORE", None)
+os.environ["NORD_TIME_CELLS_RESTORE"] = "1"  # B8 write guard: only a brain that read may flush
 from snn_data_lake.engine.autonomous_loop import COVERAGE_STATE
 from snn_data_lake.engine.brain import make_brain
 from snn_data_lake.substrate import home
