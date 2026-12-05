@@ -318,3 +318,11 @@ that is allowed and prompts no margin change after the re-run.
   at x64, three times BASE on rank1). The pool may be weakly coupled as drawn. This goes to the
   reservoir/criticality row owners.
 - **No outcome of this run licenses the live join, which stays Luan's own yes.**
+
+- 17:35Z: C and D both confirmed d11e0c59; confirmatory run launched 17:35Z at d11e0c59.
+- **HOLD (C+D, 17:35Z):** the posed learner's readout was measured to read only about a dozen of its
+  256 lines, the highest-index silent ones (PR 33 cd4a1ec5,
+  docs/handoff/phase-b/widening/RESULT-1205.md). Joined units have the highest indices, so they
+  would land in that window by position alone. **Rung 5b, the join deciding block 772000-772063,
+  and any posed join contrast are on hold** until a new readout-encoding row decides (drafted in
+  another cloud thread). Rung 5a is unaffected: its readout is linear over all units.
