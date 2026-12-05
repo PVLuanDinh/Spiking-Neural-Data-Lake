@@ -2,8 +2,9 @@
 
 UNCERTIFIED draft, not to merge. Report-only: changes no label of amendment 2, fills no rung, decides
 nothing. Unread by the reviewers. Criteria: `g10-switched-answers-why-look-CRITERIA-2026-12-05.md` (confirmed
-by both reviewers at c89303e; the reads are unchanged since). Script committed before its launch:
-`g10-switched-answers-why-look/look.py`; ONE launch (40 s), every result printed:
+by both reviewers at c89303e; the reads are unchanged since). The look's script was committed before its launch (commits e4cbec4 and the one after it) and RETIRED from
+the tree after it, because the P4c ratchet allows no script outside the governed tree; it stays readable in
+the branch history at bc64565 under the look's folder. ONE launch (40 s), every result printed:
 `g10-switched-answers-why-look/printed.jsonl` (24 lines) and `rows.json`. Fixture seeds 7 and 8900, world 0,
 three problems, the third with INTEROCEPT and MEMORY. No dev seed was read.
 
