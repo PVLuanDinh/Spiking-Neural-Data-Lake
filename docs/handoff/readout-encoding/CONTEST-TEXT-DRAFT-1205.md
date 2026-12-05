@@ -1,4 +1,4 @@
-# Readout encoding dev contest: the text to be frozen (DRAFT c1, 2026-12-05, pre-data)
+# Readout encoding dev contest: the text to be frozen (DRAFT c2, 2026-12-05, pre-data)
 
 Status: DRAFT for confirmation by reviewers C and D. It becomes the frozen text at the commit sha they confirm, once
 the seed ranges below are filled from the board. Until then nothing runs. Written from the reviewers' joint decision
@@ -154,7 +154,8 @@ T5.
 **T6 cost (R6).** A counter of weight multiplications per read. Bar: equal to F (F + 1 for Eb) on every read. Red: R
 counts n.
 
-**T7 scale.** On T3's gate data, at 256 and at 2,048. Teaching always runs to the cap of 60 epochs (12,000
+**T7 scale.** On T3's gate data, at 256 and at 2,048. A seed that is VOID for T3 through the ceiling is VOID for T7
+as well. Teaching always runs to the cap of 60 epochs (12,000
 presentations). The test items are read every 50 presentations; "presentations to solve" is the first such read at
 which test accuracy is at least 0.90.
 - (a) Bar: both widths solve within the cap; and when the larger of the two counts is above 400, it is at most twice
@@ -223,5 +224,4 @@ version in every carrier.
 
 Round on draft c0: C: a minimum-norm ceiling; 0.7 / 0.3 as the gate; "any VOID test means no arm adoptable" as a
 blanket rule. D: S1 first by fewest parts; 0.9 / 0.1 as the gate. Author (c0): S1 first; the minimum-norm ceiling;
-reading test items once per epoch. Open at the time of writing: C signed 0.9 / 0.1 before seeing D's 0.8 / 0.2 and
-has been asked to object if 0.8 / 0.2 is not signable.
+reading test items once per epoch. The gate at 0.8 against 0.2 is signed by both C and D.
