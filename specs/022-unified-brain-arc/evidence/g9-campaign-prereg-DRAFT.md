@@ -840,3 +840,17 @@ lines; whether it changes their answers is NOT YET MEASURED, since no learner so
 - **Second dependency:** the T131 contest showed part of the "needs growth" diagnosis on c1d and i.S0C1 may come from
   the old reader's 13-line window. The c1d eligibility screen is rerun under whichever reader R1.21's readout row
   adopts, and the 9960/9961 dev check record carries R1.21's read-window caveat until then.
+
+**R1.22 folds (reviewers C and D confirmed 0e44ac9b, dated 2026-12-05; doc only):**
+1. **"Reservoir-crediting arm" means an arm whose contrast is the recurrent wiring, a join or leave, or carried
+   state.** An arm that removes or swaps the whole pool still changes one-turn answers, because on the first tick the
+   pool is a feed-forward projection. Such an arm stays readable on one-turn problems, but its claim sentence credits
+   the projection, not the recurrence.
+2. **NOT YET REACHABLE is a structural not-read.** It carries no null record and deletes nothing (P8's deletion on a
+   null does not apply). It re-opens when the read-length row lands or when the three-turn answers are re-read with a
+   solved learner.
+3. **The BLIND / REACHES labels are bound to the posed reader at 9ae29fd4 and to one-tick reset reads.** Any change to
+   the reader, the read length or the carry reopens them. The pinning red is PR 31's
+   `test_held_by_structure_is_pinned_to_one_turn_one_tick_reset_reads`.
+4. **NOT YET REACHABLE covers reservoir and join legs only.** A leg where a grown unit reaches the owner through its
+   feed or return port is outside this census and keeps its own status under R1.20.
