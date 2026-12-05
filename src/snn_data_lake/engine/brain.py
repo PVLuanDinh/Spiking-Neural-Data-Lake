@@ -6109,11 +6109,6 @@ class Brain:
                 live = self.brain._ixn
                 self._r2_supported(live)
                 staged = self._r2_fresh_learner(live)
-                events, refusals, session, receipt = scan_learner_events(
-                    tuple(KIND_SPECS),
-                    strict=True,
-                    return_receipt=True,
-                )
                 checkpoint = load_state("interaction_learner.json")
                 rewirer, saved_observations = None, None
                 checkpoint_prefix_digest = None
@@ -6148,11 +6143,19 @@ class Brain:
                     saved_observations = self._r2_validate_observations(
                         checkpoint["sleep_observations"]
                     )
+                # Bounded boot: the scan runs after the checkpoint so its one verifying pass also
+                # checks the saved cursor and the prefix digest there (design r2 B-add 1).
+                events, refusals, session, receipt = scan_learner_events(
+                    tuple(KIND_SPECS),
+                    strict=True,
+                    return_receipt=True,
+                    cursor=staged._cursor,
+                )
                 staged_actors = self._g9_stage_registry(staged)
                 # Bounded boot: hydrate re-reads the lake; writers stay frozen from here to its end, so
                 # every walk (and every replayed effect) sees the bytes the scan verified. The scan
                 # itself took the lock for its own pass; a sleep rewrite between the two would make
-                # the verify walk refuse before any effect runs.
+                # the apply walk refuse at its end, and a staged learner that fails is discarded.
                 from snn_data_lake.substrate.home import _log
 
                 with _log()._lock:

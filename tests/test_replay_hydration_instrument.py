@@ -345,15 +345,23 @@ def _scan():
     return scan_learner_events(tuple(KIND_SPECS), strict=True, return_receipt=True)
 
 
-def _receipt(*ids):
-    """A complete receipt over `ids` in the reader's chained form (bounded boot)."""
+def _receipt(*ids, cursor=None, at=None):
+    """A complete receipt over `ids` in the reader's chained form (bounded boot); `cursor` and `at`
+    are the checkpoint cursor the scan was taken at and the prefix digest there."""
     from snn_data_lake.substrate.home import EMPTY_CHAIN, chain_digest
 
     chain = EMPTY_CHAIN
     for eid in ids:
         chain = chain_digest(chain, eid)
     return json.dumps(
-        {"complete": True, "eligible_chain": chain, "eligible_count": len(ids)}
+        {
+            "complete": True,
+            "eligible_chain": chain,
+            "eligible_count": len(ids),
+            "cursor": cursor,
+            "cursor_prefix_digest": at,
+            "final_cursor": [int(n) for n in ids[-1].split("-")] if ids else None,
+        }
     ).encode()
 
 
@@ -528,7 +536,7 @@ def test_cursor_foreign_step_exception_is_invalid_not_a_red(monkeypatch, foreign
         return obj
 
     kw = {
-        "receipt": _receipt("1-1", "1-2"),
+        "receipt": _receipt("1-1", "1-2", cursor=[1, 2], at=prefix_digest(events, (1, 2))),
         "sleep_step": {"rewirer": None, "step": broken},
         "checkpoint_prefix_digest": prefix_digest(events, (1, 2)),
     }

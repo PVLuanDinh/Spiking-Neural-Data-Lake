@@ -832,7 +832,6 @@ class SpikingInteractionLearner:
     ):
         """One staged COMPLETE prefix; errors propagate and never install partial progress."""
         import json
-        from collections.abc import Iterator
 
         from snn_data_lake.substrate.home import EMPTY_CHAIN, chain_digest
         from snn_data_lake.substrate.learner_events import (
@@ -846,38 +845,25 @@ class SpikingInteractionLearner:
 
         if self._hydrated:
             raise ValueError("R2 hydration is once per staged learner")
-        if isinstance(events, Iterator):  # a verify walk, then an apply walk
-            raise TypeError("R2 hydration needs a re-iterable event source")
         proof = json.loads(receipt)
         saved_cursor = self._cursor
-        # Bounded boot: a VERIFY walk before anything changes (Round 5, 2026-10-13, #2112: covered
-        # content is verified BEFORE rebuilding caches, installing a cursor, or rearming). Its id
-        # chain is this learner's own, compared with the reader's, never copied from it.
-        ids_chain, n_ids, expected, digest, at_cursor = (
-            EMPTY_CHAIN,
-            0,
-            None,
-            EMPTY_PREFIX_DIGEST,
-            None,
-        )
-        for event in events:
-            ids_chain, n_ids = chain_digest(ids_chain, event["event_id"]), n_ids + 1
-            expected = _event_order(event["event_id"])
-            if saved_cursor is not None and at_cursor is None:
-                digest = advance_prefix_digest(digest, event)
-                if expected == saved_cursor:
-                    at_cursor = digest
-        if not proof.get("complete") or (ids_chain, n_ids) != (
-            proof.get("eligible_chain"),
-            proof.get("eligible_count"),
-        ):
+        # Bounded boot: every check before a change comes from the reader's one verifying pass (the
+        # receipt); the ids actually applied are chained HERE, in this learner's own variables, and
+        # compared with the reader's chain at the end (Round 5, 2026-10-13, #2112: covered content
+        # is verified BEFORE caches, cursor or rearm; a staged learner that fails is discarded).
+        if not proof.get("complete"):
             raise ValueError("R2 incomplete or mismatched same-pass receipt")
+        final = proof.get("final_cursor")
+        expected = tuple(final) if final is not None else None
         if saved_cursor is not None and (
             type(saved_cursor) is not tuple
             or len(saved_cursor) != 2
             or any(type(n) is not int or n < 0 for n in saved_cursor)
         ):
             raise ValueError("R2 malformed checkpoint cursor")
+        if saved_cursor is not None and proof.get("cursor") != list(saved_cursor):
+            raise ValueError("R2 receipt was not taken at the checkpoint cursor")
+        at_cursor = proof.get("cursor_prefix_digest")
         if saved_cursor is not None and at_cursor is None:
             raise ValueError("R2 checkpoint cursor is not in the eligible prefix")
         if saved_cursor is not None and checkpoint_prefix_digest is None:
@@ -982,7 +968,10 @@ class SpikingInteractionLearner:
         live = set(self._replay_ids)
         if any(eid not in live for eid in self._replay_counts):
             raise ValueError("R2 replay counts refer outside the rebuilt ring")
-        if self._cursor != expected or (processed, n_processed) != (ids_chain, n_ids):
+        if self._cursor != expected or (processed, n_processed) != (
+            proof.get("eligible_chain"),
+            proof.get("eligible_count"),
+        ):
             raise ValueError("R2 incomplete final cursor")
         self._hydrated = True
         self._hydration_count += 1

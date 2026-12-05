@@ -401,10 +401,13 @@ def scan_learner_events(
     allow_instrument=False,
     strict=False,
     return_receipt=False,
+    cursor=None,
 ):
     """Compatibility reader (a list), or the strict boot read: PASS 1 streams the lake once into a
     receipt (per-record lists kept as chains + counts, refusals in full) and the events come back as
-    a `StrictEvents` re-iterable, never a list."""
+    a `StrictEvents` re-iterable, never a list. `cursor` (strict only) is the learner checkpoint's
+    saved order: the receipt then also carries the prefix digest at it (None if absent), so the
+    learner checks its checkpoint without a walk of its own."""
     kinds = tuple(kinds)
     if any(k not in KIND_SPECS for k in kinds):
         raise ValueError("no learner-event schema for requested kind")
@@ -436,7 +439,7 @@ def scan_learner_events(
     if path is not None and Path(path).resolve() != Path(_home.knowledge_path()).resolve():
         raise ValueError("R2 strict read must bind the active canonical home lake")
     acc = {"classified": _home.EMPTY_CHAIN, "n_classified": 0, "eligible": _home.EMPTY_CHAIN}
-    acc.update(n_eligible=0, refused=[], critical=[])
+    acc.update(n_eligible=0, refused=[], critical=[], digest=EMPTY_PREFIX_DIGEST, at_cursor=None)
 
     def sink(row, episode):
         if episode is None:
@@ -449,6 +452,10 @@ def scan_learner_events(
         if event is not None:
             acc["eligible"] = _home.chain_digest(acc["eligible"], event["event_id"])
             acc["n_eligible"] += 1
+            if cursor is not None and acc["at_cursor"] is None:
+                acc["digest"] = advance_prefix_digest(acc["digest"], event)
+                if _order(event) == cursor:
+                    acc["at_cursor"] = acc["digest"]
             return
         acc["refused"].append(crow)
         if crow["reason"] not in ("invalid", "heldout", "instrument"):
@@ -466,6 +473,8 @@ def scan_learner_events(
             "classified_count": acc["n_classified"],
             "refused_classified_rows": acc["refused"],
             "critical_event_ordinals": acc["critical"],
+            "cursor": cursor,
+            "cursor_prefix_digest": acc["at_cursor"],
             "complete": proof["complete"] and not acc["critical"],
         }
     )
