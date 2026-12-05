@@ -692,3 +692,30 @@ epoch end. c1d has 32 taught items and two labels, so 16 is what one constant an
 
 **Not run:** a 256-wide pool-feature learner (the posed door's own input); a per-item listing of which
 items are lost; any cell on more than 6 seeds.
+
+## 22. Protection shape: SIGNED by reviewers A and B, round 3 (relay 2026-12-05 16:50Z). Dated record line; NOT built
+
+1. **Protection (binding).** A growth batch and its teaching run on a FORK; held problems are served from
+   the last committed state; the item-by-item zero-loss read binds AT COMMIT; reads during the trial are
+   report-only on the fork; a unit under trial does not drive held reads before commit. Zero loss binds
+   every committed state.
+2. **A refused commit** discards the fork; the home stays at the last committed state. It is an ordinary
+   failed trial, not a fault: the spend row stands, the batch's units get retire rows, the reason is
+   recorded, and the problem STAYS OPEN for its next batch inside its budget. A run that spends its budget
+   this way ends with its own disposition, "blocked by retention". This REPLACES what section 18 built (a
+   rolled-back retention break closes the problem for good). Closing for good stays for guard 2 and for a
+   failed restore.
+3. A commit must also show PROGRESS on the new problem, not only zero loss ("nothing lost" may be "nothing
+   learned").
+4. **Candidate fix, not adopted: an admission content rule.** Form to test: hard on filler lines (no new
+   unit reads an always-on line), soft elsewhere (the commit read decides). Adopted only if its fixture
+   cell holds worst loss 0 on all six seeds AND c1d learns no worse than its fresh control. If adopted, the
+   note states its limit (52 input lines; it forbids reuse of lines a held problem uses; it cannot be the
+   last rule).
+5. Protection and fix are separate and both are needed: line 1 gives safety and no capability.
+6. Scale: the fork copies only what the trial touches; today's whole-learner copy per batch goes on the
+   owed scale list.
+No refusal rate is to be quoted from the six count-only seeds.
+
+Withdrawn in round 2 by both reviewers: the wake-rest cascade and replay as the mechanism here.
+Build order (this thread's): after the fixture additions (script rows v4 and v5).

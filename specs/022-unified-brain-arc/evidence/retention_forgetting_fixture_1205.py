@@ -71,6 +71,23 @@ Note on the settings: 27 units / 180 epochs (3 x [9 units, 60 epochs]) is THIS F
 frozen G3 arm setting (batch 9 through the gated loop with a diagnosis each turn, up to 400 epochs per
 attempt with a stable-10 early end, first budget 52). The fixture runs no diagnosis and no gate.
 
+v5 rows (reviewers A and B, round 2, relay 2026-12-05 16:49Z; pushed before they ran). Diagnostic only:
+no cell is adopted from this, no non-zero bound, nothing here is a claim about the Brain's posed path.
+Each v5 row is one run with learning-off reads added at every epoch end:
+  lost_by_epoch    positions of the held items read wrong (baseline-right only); `labels` gives their labels
+  share_by_epoch   how many of c1d's 32 taught items are answered [GREET, GOAL, any other label]
+  bias_by_epoch    [GREET drive, GOAL drive] (frozen + grown) on the EMPTY text: every line is a filler
+  lost_at_admit    held items lost straight after each of the 3 unit installs (the signed "admit" point)
+  lost_at_round_end  held items lost after each round's 60 epochs (the signed "grow step" / window close)
+  lost_end is the end-of-trial read (the commit-shaped read); lost_worst the worst at any epoch end.
+Cells: v5.a, v5.d (d.row), v5.e (e.active), v5.g as defined above, and
+  v5.A   e.active, and every c1d unit is CONFINED before its install: its input weights are zeroed on every
+         line that is not one of c1d's own word lines, and on every line whose rank is inside the unit's
+         window (12) in any held text; a unit that still crosses on any held text is REFUSED (not
+         installed; `refused_units` counts them): "silent on every held text" asserted at admission
+  v5.B   d.row, and the held problem's reads are taken with c1d's units masked out (the port absent
+         for that read only). A worst loss of 0 would confirm the grown route.
+
 Disclosures: the mechanics were smoke-run once on exposed seed 8900 at 1 round x 3 epochs (does it run;
 no count kept). The finding that started this (record section 18) was seen on dev seed 9000 inside a
 test fixture: it read i.S0C0's items and c1d's CAPACITY diagnosis there, never a grown size at solve,
@@ -96,6 +113,7 @@ PARTS = ("short_term", "homeostatic", "intrinsic", "metaplastic", "ei", "consoli
 CELLS = ("a", "b", "c", "d", "e", "f.stack", "f.tail", *(f"f.{p}" for p in PARTS))
 CELLS_V2 = ("b0", "d.syn", "g")
 CELLS_V3 = ("posed",)
+CELLS_V5 = ("v5.a", "v5.d", "v5.e", "v5.g", "v5.A", "v5.B")
 CELLS_V4 = ("items.a", "items.d", "items.f.consolidation", "c1d.alone", "c1d.alone.f.stack")
 
 
@@ -231,7 +249,113 @@ def run_alone(seed, cell):
     }
 
 
+def run_v5(seed, cell):
+    from dataclasses import replace
+
+    from snn_data_lake.growth.grown_code import latency
+    from snn_data_lake.readout.interaction_learning import text_features
+
+    kind = cell[3:]
+    learner = build(seed, {"A": "e", "B": "d"}.get(kind, kind))
+    track_active(learner)
+    block = (seed, seed + 1)
+    first = gc.ArmLearner(learner, HELD, seed, allowed_block=block)
+    solved = first.attempt(400)
+    base = first.held_read()
+    guard = protected_lines(learner, first) if kind == "g" else frozenset()
+    arm = gc.ArmLearner(learner, GROWN, seed, allowed_block=block)
+    c1d_before = arm.retention_read()
+
+    def code(text):
+        return list(learner.encode(text_features(text, learner.n_in)))
+
+    def idle():
+        return {k for k, on in enumerate(learner._fixture_active) if not on}
+
+    if kind in ("d", "B"):
+        grown_only(learner)
+    elif kind in ("e", "A"):
+        put_back(learner, idle)
+    elif kind == "g":
+        put_back(learner, lambda: idle() | guard)
+
+    def lost():
+        port = learner._g9_context
+        if kind == "B":
+            learner._g9_context = None
+        try:
+            now = first.held_read()
+        finally:
+            learner._g9_context = port
+        return [k for k, (was, is_) in enumerate(zip(base, now, strict=True)) if was > is_]
+
+    def share():
+        answers = [learner.route_text(text) for text in arm.texts]
+        greet, goal = answers.count("GREET"), answers.count("GOAL")
+        return [greet, goal, len(answers) - greet - goal]
+
+    def bias():
+        from snn_data_lake.readout.posed_problem import chat_grown_drives
+
+        ranks = code("")
+        d = [learner._drive(n, ranks) for n in learner.neurons]
+        d = [x + y for x, y in zip(d, chat_grown_drives(learner, ranks), strict=True)]
+        return [round(d[learner.responses.index(lab)], 4) for lab in ("GREET", "GOAL")]
+
+    held_codes = [code(text) for text in first.texts]
+    own = {k for text in arm.texts for k, x in enumerate(text_features(text, learner.n_in)) if x}
+    refused = 0
+
+    def confined(units):
+        nonlocal refused
+        kept = []
+        for unit in units:
+            near = {k for ranks in held_codes for k, t in enumerate(ranks) if t < unit.window}
+            unit = replace(
+                unit, w_in=tuple(w if k in own - near else 0.0 for k, w in enumerate(unit.w_in))
+            )
+            if any(latency(unit, ranks, learner.tau) is not None for ranks in held_codes):
+                refused += 1
+            else:
+                kept.append(unit)
+        return kept
+
+    source = gc.targeted_source(arm)
+    row = {k: [] for k in ("lost_by_epoch", "share_by_epoch", "bias_by_epoch")}
+    row.update(lost_at_admit=[], lost_at_round_end=[])
+    reads = []
+    for _ in range(ROUNDS):
+        units, _evals = source(BATCH)
+        arm._install((*arm.segment, *(confined(units) if kind == "A" else units)))
+        row["lost_at_admit"].append(lost())
+        for _ in range(EPOCHS):
+            for episode in next(arm._schedule):
+                arm.reader.teach(episode, episode[-1].label)
+            row["lost_by_epoch"].append(lost())
+            row["share_by_epoch"].append(share())
+            row["bias_by_epoch"].append(bias())
+            reads.append(arm._validation_solved())
+        row["lost_at_round_end"].append(row["lost_by_epoch"][-1])
+    return {
+        **row,
+        "seed": seed,
+        "cell": cell,
+        "labels": list(first.labels),
+        "s0c0_solved": bool(solved),
+        "base_right": sum(base),
+        "lost_end": len(row["lost_by_epoch"][-1]),
+        "lost_worst": max(len(x) for x in row["lost_by_epoch"]),
+        "c1d_right_before": c1d_before,
+        "c1d_right_of_32": arm.retention_read(),
+        "c1d_validation_stable": bool(gc._stable_run(reads)),
+        "units": len(arm.segment),
+        "refused_units": refused,
+    }
+
+
 def run(seed, cell):
+    if cell.startswith("v5."):
+        return run_v5(seed, cell)
     if cell.startswith("c1d.alone"):
         return run_alone(seed, cell)
     detail = cell.startswith("items.")
@@ -324,8 +448,9 @@ def run(seed, cell):
 
 if __name__ == "__main__":
     out, rest = sys.argv[1], sys.argv[2:]
-    cells = {"v2": CELLS_V2, "v3": CELLS_V3, "v4": CELLS_V4}.get(rest[0], CELLS)
-    seeds = [int(s) for s in rest if s not in ("v2", "v3", "v4")]
+    sets = {"v2": CELLS_V2, "v3": CELLS_V3, "v4": CELLS_V4, "v5": CELLS_V5}
+    cells = sets.get(rest[0], CELLS)
+    seeds = [int(s) for s in rest if s not in sets]
     with open(out, "a", encoding="utf-8") as sink:
         for seed in seeds:
             for cell in cells:
