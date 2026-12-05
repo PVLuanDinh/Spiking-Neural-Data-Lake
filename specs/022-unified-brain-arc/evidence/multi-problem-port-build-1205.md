@@ -336,12 +336,47 @@ CONFIRMED except reading (2). Dispositions:
    message (B); a persisted count is listed with the port's live-adoption and migration questions (A).
 6. ADOPTION GATE (dated 2026-12-05, on the adoption checklist and the scale list): a sparse saved form of each
    shared actor's view, or delta reads, is required before any scale run of the port and before the adoption ask.
-   Accepted on fixtures only until then. (A's point 6 continues "shared-actor carriers have no golden pinning
-   them"; the rest to be restated by A with the fix review.)
+   Accepted on fixtures only until then. (A's point 6 in full is on the checklist below.) The fix of (2) was
+   CONFIRMED by A+B 22:39Z; 2d-i is closed.
 
 ADOPTION CHECKLIST (port, flag on for a live home; each is Luan's own yes at the end):
-- [ ] sparse saved view or delta reads (item 6 above)
+- [ ] sparse saved view or delta reads (item 6 above). A's point 6 in full (22:39Z): shared-actor carriers have no
+      golden pinning them, so a sparse saved form (only rows with non-resting episode state, or delta reads) costs
+      no identity; only single-actor carriers (flag off, or flag on with one actor) stay dense, to keep
+      R-SINGLE-IDENTICAL at golden 30ebdfec. Red owed with it: the sparse save restores byte-identical to the
+      dense save on the two-problem fixture. B's note (no change): replay skips the silence check, so it relies on
+      replay being deterministic; guard 2 still catches any old weight moving.
 - [ ] admission onto a shared population (item 1)
 - [ ] persisted refusal count decided (item 5), with the migration question
 - [ ] 2d-ii retire on the population
 - [ ] the migration step for homes bound without the port
+
+## Step 2d-ii: retire on the shared population, built (2026-12-05; A+B decision 21:56Z)
+
+Flag on with a shared population only (flag off, and flag on with one actor, keep the per-actor retire unchanged).
+- The transaction (`Brain.retire_posed_unit`, still the only route) stages the retire as NEW objects:
+  `posed_problem._without` (the population without the unit: unit row, feed column, return rows and their
+  weights, port-factory entries leave together; frozen_by stays as the solve rows wrote it) and
+  `PosedActor.retired_onto` for EVERY actor (the owner's factory drops the unit as `retired` does; each actor
+  keeps its reader and its episode entries for every kept row by (source, target)). A staging refusal is a
+  `retire_refused` row ("retire cannot be staged").
+- Binding read over EVERY SOLVED actor, item by item (epoch-1 texts at the factory seed, read_held on the live
+  and on the staged actor); any held item lost on any solved problem = refused, row with lost {problem: items}.
+  A judged problem whose held read holds no item = refused. Trial row = {judged: all solved, items: total,
+  lost: 0}; RETIRE_UNTRIALED only when no actor is solved. The unit must be in the owner's segment.
+- Same commit: the "another posed actor holds" refusal is lifted on the shared population (and P6's refusal).
+  Condition 1 holds (a refused actor refuses every retire, before staging).
+- R-NO-GAP: the staged registry the read judged is the one installed at commit (same lock; no restaging in
+  apply); replay applies the retire row as recorded (`_g9_population_retire` on the replayed registry), and a
+  restart after it gives the same population and carrier bytes.
+- Reds (tests/test_multi_problem_port_2dii.py, 7): R-RETIRE-SHARED (unit gone from population and every view,
+  kept weights bit-identical, solved owner-other's real held answers unchanged); a loss on a NON-owner solved
+  problem refuses (planted read, disclosed as in test_retire_guard: the fixture learner holds no item after one
+  teach); R-NO-GAP (identity of installed objects + restart replay byte-equal); owner segment; bare retire still
+  refused; untrialed when nothing is solved; condition 1 after 2d-ii. 2d-i's retire refusal red became an
+  admission-only red.
+Readings for A+B: (a) the judged held reads are planted on fixtures (no fixture learner holds items); the
+read path itself is the retire guard's, unchanged. (b) A retire whose unit belongs to an actor refused at a LATER
+boot replays on the population and live actors; the refused carrier is kept as saved (it then names a unit the
+population no longer holds and stays refused until re-solve). (c) Retiring an owner's last unit is refused by
+staging (an actor on a shared population holds units).

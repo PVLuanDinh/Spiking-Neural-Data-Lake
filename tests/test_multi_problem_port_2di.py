@@ -392,20 +392,15 @@ def test_a_join_whose_units_fire_on_a_solved_problems_texts_is_refused_and_count
         assert brain.posed_port_report()["bind_refused_not_silent_session_only"] == 1
 
 
-def test_admission_and_retire_on_a_shared_population_are_refused():
+def test_admission_on_a_shared_population_is_refused():
+    """(Retire on the shared population is step 2d-ii: tests/test_multi_problem_port_2dii.py.)"""
     from test_g9_posed_actor import _admit
-
-    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
-    from snn_data_lake.substrate import home
 
     with _port_brain() as (brain, _):
         ledger, a, _ = _two(brain, solve=False)
         n = len(_sources())
         with pytest.raises(PosedRefused, match="admit on a shared population"):
             _admit(brain, ledger, a)
-        grower = Ledger(home.knowledge_path(), BudgetValues(52, None))
-        row = brain.retire_posed_unit("ii.xor", 0, ledger=grower)
-        assert row["reason"] == "shared population: retire waits for step 2d-ii"
         assert len(_sources()) == n
 
 

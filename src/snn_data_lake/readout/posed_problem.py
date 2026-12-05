@@ -930,6 +930,29 @@ class GrownPopulation:
         self.mid_episode_binds = other.mid_episode_binds
 
 
+def _without(population, uid):
+    """Port step 2d-ii: a NEW population without unit `uid`. Its unit row, feed column, return
+    rows (with their weights) and port-factory entries leave together; every other entry keeps its
+    bytes and order. `frozen_by` is the solve rows' record and stays as written."""
+    out = type(population).from_state(population.state())
+    ids = [u.unit_id for u in out.units]
+    _need(uid in ids, "retire names a unit the population holds, by its id")
+    k = ids.index(uid)
+    out.units = out.units[:k] + out.units[k + 1 :]
+    out.feed = [row[:k] + row[k + 1 :] for row in out.feed]
+    lr = out.learned
+    keep = [i for i, r in enumerate(lr.rows) if r["target"] != uid]
+    lr.rows[:] = [lr.rows[i] for i in keep]
+    lr.weights[:] = [lr.weights[i] for i in keep]
+    f = lr.factory
+    f["targets"] = [t for t in f["targets"] if t != uid]
+    f["birth_rows"] = [p for p in f["birth_rows"] if p[0] != uid]
+    f["attachments"] = [a for a in f["attachments"] if a["target"] != uid]
+    if "wiring_refused" in f:
+        f["wiring_refused"] = [p for p in f["wiring_refused"] if p[1] != uid]
+    return out
+
+
 def population_prefix_holds(before, population):
     """Guard 2 over the whole population (step 2d-i P5): after an append, every held unit, feed
     column, return row, weight (bit for bit), factory entry and freeze row is unchanged."""
@@ -1545,6 +1568,41 @@ class PosedActor:
             for attr in ("clock", "last_event_id", "reset_count"):
                 setattr(staged.port, attr, getattr(self.port, attr))
             staged.port._validate_state()
+        staged.clock, staged.last_event_id = self.clock, self.last_event_id
+        staged.reads, staged.teaches = self.reads, self.teaches
+        staged.return_neutered = self.return_neutered
+        return staged
+
+    def retired_onto(self, value, birth_records, population):
+        """Port step 2d-ii: this actor restaged on `population` (the population without the retired
+        unit). The owner's factory drops the unit exactly as `retired` does; every actor keeps its
+        reader and its episode entries for every kept row, matched by (source, target)."""
+        uid = value["unit_id"]
+        factory = copy.deepcopy(self.factory)
+        seg = self.segment_ids()
+        if uid in seg:
+            _need(factory["population_origin"] == "born", "constructed control retires nothing")
+            k = seg.index(uid)
+            for key in ("units", "birth_rows"):
+                factory[key] = [r for r in factory[key] if r["unit_id"] != uid]
+            factory["w_feed"] = [row[:k] + row[k + 1 :] for row in factory["w_feed"]]
+            factory["attachments"] = [r for r in factory["attachments"] if r["target"] != uid]
+            del factory["out_eligible"][k]
+        staged = type(self)(
+            factory, birth_records, self.reader.reservoir_of, population, attach=True
+        )
+        staged.reader.load_state_dict(self.reader.state_dict())
+        old_index = {(r["source"], r["target"]): i for i, r in enumerate(self.port.rows)}
+        new_index = {}
+        for new_k, r in enumerate(staged.port.rows):
+            old_k = old_index[(r["source"], r["target"])]
+            new_index[old_k] = new_k
+            for attr in ("eligibility", "pre", "post"):
+                getattr(staged.port, attr)[new_k] = getattr(self.port, attr)[old_k]
+        staged.port.pending = [(new_index[i], t) for i, t in self.port.pending if i in new_index]
+        for attr in ("clock", "last_event_id", "reset_count"):
+            setattr(staged.port, attr, getattr(self.port, attr))
+        staged.port._validate_state()
         staged.clock, staged.last_event_id = self.clock, self.last_event_id
         staged.reads, staged.teaches = self.reads, self.teaches
         staged.return_neutered = self.return_neutered

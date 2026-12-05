@@ -6425,8 +6425,14 @@ class Brain:
             actors[pid] = actor
         elif op == "retire":  # one-grower T6c piece B: the unit stays out after every restart
             _need(pid in actors, "retire before actual posed owner binding")
-            actor = actors[pid].retired(value, born)
-            actors[pid] = actor
+            if self._g9_population is not None:  # step 2d-ii: as recorded, on the population
+                restaged, self._g9_population = self._g9_population_retire(actors, value)
+                actors.clear()
+                actors.update(restaged)
+                actor = actors[pid]
+            else:
+                actor = actors[pid].retired(value, born)
+                actors[pid] = actor
         else:
             _need(pid in actors, "effect before actual posed owner binding")
             actor = actors[pid]
@@ -6543,7 +6549,12 @@ class Brain:
         removed, with history kept, never silently kept."""
         import math
 
-        from snn_data_lake.readout.posed_problem import RETIRE_RECOVERY, RETIRE_UNTRIALED, _need
+        from snn_data_lake.readout.posed_problem import (
+            RETIRE_RECOVERY,
+            RETIRE_UNTRIALED,
+            PosedRefused,
+            _need,
+        )
         from snn_data_lake.readout.taught_problems import PROBLEMS
 
         with self._r2_lock:
@@ -6560,8 +6571,9 @@ class Brain:
 
             if self._g9_port_mode and self._g9_refused:  # step 2d-i condition (1)
                 return refuse("a posed actor is refused", refused=sorted(self._g9_refused))
-            if self._g9_population is not None:  # step 2d-i P6: every unit drives every read
-                return refuse("shared population: retire waits for step 2d-ii")
+            shared = self._g9_population is not None
+            if shared:  # step 2d-ii: the owner is the problem whose segment holds the unit
+                _need(unit_id in actor.segment_ids(), "retire names a unit of its owner's segment")
             context = self.brain._ixn._g9_context
             published = None if context is None else context["problem_id"]
             if context is not None and unit_id in {r["unit_id"] for r in context["units"]}:
@@ -6580,7 +6592,40 @@ class Brain:
                     "recovery": RETIRE_RECOVERY,
                 },
             }
-            if actor.reader.solved is None:
+            if shared:
+                # port step 2d-ii (A+B 21:56Z): every unit drives every actor's reads, so the
+                # binding read covers EVERY SOLVED actor, item by item, on the staged population
+                # (the population without the unit, every actor restaged on it). The staged
+                # objects judged here are the objects installed at commit (R-NO-GAP).
+                solved = sorted(
+                    p for p, a in self._g9_actors.items() if a.reader.solved is not None
+                )
+                try:
+                    staged = self._g9_population_retire(self._g9_actors, value)
+                except PosedRefused as exc:
+                    return refuse(f"retire cannot be staged: {exc}")
+                items, lost = 0, {}
+                for pid in solved:
+                    if pid not in PROBLEMS:
+                        return refuse("no registered held texts for a solved problem", judged=pid)
+                    live, copy_ = self._g9_actors[pid], staged[0][pid]
+                    _need(copy_.reader.solved == live.reader.solved, "a retire never unfreezes")
+                    (epoch,) = PROBLEMS[pid].teach_epochs(live.factory["seed"], 1)
+                    before = self._g9_held(live, epoch)
+                    after = self._g9_held(copy_, epoch)
+                    if not any(before):
+                        return refuse("held read holds no item", judged=pid, items=len(before))
+                    items += len(before)
+                    gone = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b > a]
+                    if gone:
+                        lost[pid] = gone
+                if lost:
+                    return refuse("held items lost", items=items, lost=lost)
+                value["trial"] = (
+                    {"judged": solved, "items": items, "lost": 0} if solved else RETIRE_UNTRIALED
+                )
+                self._g9_retire_staged = staged
+            elif actor.reader.solved is None:
                 value["trial"] = RETIRE_UNTRIALED
             else:
                 if problem_id not in PROBLEMS:
@@ -6609,7 +6654,22 @@ class Brain:
             try:
                 return self._g9_apply_source(value)
             finally:
-                self._g9_retire_pass = None
+                self._g9_retire_pass = self._g9_retire_staged = None
+
+    @staticmethod
+    def _g9_held(actor, epoch):
+        return tuple(
+            actor.read_held([[t.text, t.role, None] for t in ep]) == ep[-1].label for ep in epoch
+        )
+
+    def _g9_population_retire(self, actors, value):
+        """Port step 2d-ii: (staged actors, staged population) for a retire on the shared population:
+        new objects only; the live registry is untouched until the commit installs them."""
+        from snn_data_lake.readout.posed_problem import _without
+
+        population = _without(self._g9_population, value["unit_id"])
+        born = self._g9_birth_records()
+        return {p: a.retired_onto(value, born, population) for p, a in actors.items()}, population
 
     def _g9_apply_source(self, value, *, ticket=None):
         """Append is BEFORE constructor/pool/reader/producer/return/authority mutation."""
@@ -6641,12 +6701,13 @@ class Brain:
             _need(type(self._g9_actors) is dict, "actual registry boot not reconciled")
             _need(pid not in (self._G9_LEDGER, self._G9_POPULATION), "reserved posed registry key")
             if self._g9_port_mode and op in ("admit", "retire"):
+                # (2d-ii: a retire on the shared population goes through the transaction below)
                 # step 2d-i: every unit drives every actor's reads, so neither may change the
                 # population yet (retire: 2d-ii; admission onto a shared population: own step);
                 # condition (1): while any actor is refused, every retire is refused
                 _need(
-                    self._g9_population is None,
-                    f"multi-problem port: {op} on a shared population waits for its own step",
+                    self._g9_population is None or op == "retire",
+                    "multi-problem port: admit on a shared population waits for its own step",
                 )
                 _need(
                     op != "retire" or not self._g9_refused,
@@ -6731,15 +6792,24 @@ class Brain:
                 # one-grower T6c piece B: journaled by the SAME common writer below, then staged.
                 # Refused when any OTHER actor holds the unit (no actor reads another's unit today;
                 # this fails closed on the day unit ids are shared across problems).
-                _need(
-                    not any(
-                        value["unit_id"] in {u.unit_id for u in other.units}
-                        for key, other in self._g9_actors.items()
-                        if key != pid
-                    ),
-                    "retire of a unit another posed actor holds",
-                )
-                staged_actor = self._g9_actors[pid].retired(value, born)
+                staged_registry = getattr(self, "_g9_retire_staged", None)
+                if self._g9_population is not None:
+                    # step 2d-ii: lifted on the shared population (every actor was judged); the
+                    # transaction's staged registry is installed as judged (R-NO-GAP)
+                    _need(
+                        staged_registry is not None, "a shared retire carries its staged registry"
+                    )
+                    staged_actor = staged_registry[0][pid]
+                else:
+                    _need(
+                        not any(
+                            value["unit_id"] in {u.unit_id for u in other.units}
+                            for key, other in self._g9_actors.items()
+                            if key != pid
+                        ),
+                        "retire of a unit another posed actor holds",
+                    )
+                    staged_actor = self._g9_actors[pid].retired(value, born)
             admitted = False
             try:
                 eid = self._append_learner_event(
@@ -6752,7 +6822,11 @@ class Brain:
                     "problem_id": pid,
                     "source_sha256": hashlib.sha256(source.encode()).hexdigest(),
                 }
-                if staged_actor is not None:
+                if op == "retire" and self._g9_population is not None:
+                    self._g9_actors = dict(staged_registry[0])
+                    self._g9_population = staged_registry[1]
+                    actor, answer = staged_actor, None
+                elif staged_actor is not None:
                     actor = staged_actor
                     self._g9_actors[pid] = actor
                     answer = None
