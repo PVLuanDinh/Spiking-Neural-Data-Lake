@@ -4,7 +4,7 @@ Criteria r1: g10-free-step-look-CRITERIA-2026-12-05.md (PR 28 11a945fe), confirm
 the run. Build: PR 44 780757f1 (`step5 OUT SEED WORLD`, `readstep5 ROWS SCREEN_ROWS`). Run once on the 24
 screen sittings (fixture seeds 7 / world 0 and 8900 / world 1, stream B under `combined`, positions 1-12),
 each beside its fresh twin. Rows: g10-free-step-look/rows.jsonl; reading: g10-free-step-look/reading.json.
-Fills no rung. Report only. AWAITING reviewers A+B's reading.
+Fills no rung. Report only. SIGNED by reviewers A and B (Dec 5 23:38Z; both recomputed from the rows).
 
 ## Checks
 
@@ -54,7 +54,30 @@ row 2's test, and the distance half is not addressed by a step change.
 - Fresh costs on seed 8900 are 4-8 presentations (one sitting's fresh start already a witness), which
   makes its ratios large.
 
-## What the written rule opens
+## Reading (reviewers A+B, signed)
+
+The frozen label STEP SIZE IS THE CAUSE keeps its name but never stands alone. Signed sentence: "Frozen
+label; 22/24, every one BOTH and none STEP alone. Step size is a cause, not the cause: the free step is
+0.21-0.42 of fresh's on every BOTH sitting, AND the distance to the nearest setting is 2.2-15.3 times
+fresh's on every sitting. A step fix addresses only the first half. The distance-over-step model
+over-predicts cost on all 24, within 2x on 11 of 12 for seed 7 but only 1 of 12 for seed 8900 (overshoot
+2-4.8x), so neither factor is a quantitative account, least of all on seed 8900."
+
+Recorded, deciding nothing: put-back is not what shrinks the free step (its share, 0.8649 carried / 0.7457
+fresh, is constant to machine precision, so it is set by line counts); the stabilizers are (net over asked
+on free lines 0.33-0.62 carried vs 0.83-0.96 fresh).
+
+Row 2, decided by both: plain free-step scaling is DROPPED (a larger step would be fought by the same
+stabilizers). First a stabilizer attribution read (g10-stabilizer-attribution-CRITERIA-2026-12-05.md,
+written before it runs); then row 2 = the fix to the interaction it names (that stabilizer acts on, or is
+computed over, free lines only), reusing existing parts (P2), judged against the route line (at most 2x
+fresh on problems 1-12, both co-primaries, 0 lost), claiming only the step half. The distance half is its
+own later row. Two views recorded: A, where the free lines start relative to the setting they must reach;
+B, a shortage of free lines (2 per label), the half that more free lines (growth) would shorten, so "grow
+when slow" stays open as row 3 and may claim only that half. Any stabilizer change that reaches the live
+chat learner is Luan's own yes.
+
+## What the written rule opened (superseded by the reading above)
 
 STEP SIZE IS THE CAUSE opens the drafting of row 2 (one pre-registered learning-side candidate, its own
 criteria and review). The lead and the BOTH finding are for the reviewers to weigh in choosing that
