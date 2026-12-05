@@ -393,6 +393,27 @@ def report(records, log=print):
         log(f"  scalar f_material min {min(fm):.3f}  label f min {min(lf):.3f}")
 
 
+#: AMD-1 C2: the only wording a D1 result may claim
+D1_CLAIM = "readouts on pools from the brain's factory at seeds 11410-11425"
+D1_EXPIRES = "when growth into the pool (T117a) lands on main; re-read under its own amendment"
+
+
+def result_text(path, v):
+    """The D1 result record template (AMD-1 C1/C2): the claim in its exact words, the records' sha256,
+    the fixed expiry and a reminder that record_citable(path) must pass before any citation."""
+    with open(path + ".sha256") as f:
+        digest = f.read().strip()
+    lines = [
+        "# G5 Part D1 result",
+        f"claim: {D1_CLAIM}",
+        f"expires: {D1_EXPIRES}",
+        f"records: {os.path.basename(path)} sha256 {digest}",
+        "citable only while g5_part_d_campaign.record_citable(records) returns (True, [])",
+        f"verdict: {v}",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 # --------------------------------------------------------------------------------------------------
 # the campaign
 # --------------------------------------------------------------------------------------------------
@@ -484,7 +505,7 @@ def run_campaign(
             "source_binding": SOURCE_BINDING,
             "controls_ran_first": True,
             # AMD-1 C1: every D1 record names its own expiry, so a later citation can be refused
-            "expires": "when growth into the pool (T117a) lands on main; re-read under its own amendment",
+            "expires": D1_EXPIRES,
         }
         payload = {"records": records, "provenance": provenance}
         digest = write_records(out_path, payload, [], ledger)
@@ -787,7 +808,9 @@ def main(argv=None):
     parent = argv[argv.index("--home-parent") + 1] if "--home-parent" in argv else None
     with home.throwaway_home(parent=parent):
         v = run_campaign(cohort, reserve, out, epochs=epochs, lead_go="--lead-go" in argv)
-    print(f"D1 verdict: {v}")
+    with open(out + ".result.md", "w") as f:
+        f.write(result_text(out, v))
+    print(f"D1 verdict: {v}  (result record {out}.result.md)")
     return 0
 
 

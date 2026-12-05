@@ -262,6 +262,8 @@ def test_an_instrument_failure_is_replaced_whole_and_persisted_with_the_ledger(d
     assert prov["source_binding"] is None
     assert "T117a" in prov["expires"]  # AMD-1 C1's expiry rides on every record
     assert cp.record_citable(out) == (True, [])
+    text = cp.result_text(out, v)
+    assert cp.D1_CLAIM in text and "T117a" in text and "sha256" in text
 
 
 def test_a_record_stops_being_citable_once_a_bound_source_changes(decoy, monkeypatch):
