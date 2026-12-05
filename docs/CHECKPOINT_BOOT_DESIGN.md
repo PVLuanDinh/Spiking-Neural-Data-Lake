@@ -207,6 +207,21 @@ This section supersedes r1 wherever they differ.
    **Limit, to state in the ask to Luan:** a flip to a smaller, plausible length still mis-frames the
    rest of the file silently (the frames after it decode as garbage or as a short torn tail). Only the
    checkpoint's prefix digest or a per-frame checksum catches that; this fix does not.
+   **Lows folded (A+B on 4afa73ea):** refused and near-cap saves are counted process-wide
+   (`binlog.CAP_EVENTS`) and surface in `Brain.state()` as `lake_cap_refused` / `lake_cap_warned`.
+   The other frame readers (`replay_located`, `read_at`, `rewrite`) do not check the cap, and need not:
+   they read only bytes inside the stamped size that construction's boot pass already walked, so
+   construction is the gate; `catch_up`, the one reader that adopts bytes the boot pass never saw, now
+   returns False on a length above the cap, which hands the decision to a rebuild (the boot gate).
+   **Which records are large:** `state_record_sizes.py` (read-only, per 0x07 name) on a 300-tick
+   cloud brain shows the nightly skills' `skills/<domain>.npz` arrays at 3.3-6.0 MB (world-kb 5.98 MB),
+   none of which appear on the owner copy (largest 0x07 there 243,941 B). So the live brain's first
+   nightly-skills save on this code path writes records about 25x the copy's largest; 64 MiB still
+   holds them about 11x, and world-kb sits near the 8 MiB report line. The owner copy's tripled record
+   (82 KB -> 244 KB) is named by the same script, run on the copy (owed, read-only).
+   **For the ask to Luan (B's medium):** after a real power loss, a torn tail will often hold stale
+   bytes whose length reads above the cap, so boot refuses where it used to cut, and recovering can
+   need the one-shot override. Safe direction, but a crash can now stop the brain until Luan answers.
 2. **One measurement before the first checkpoint commit**: boot with the eight walks merged into one
    pass, same lake copy, keeping piece 2's bounded memory. If it meets the bar (<= 50% of today's boot)
    the checkpoint waits, with a pinned trigger to come back (a boot time on the live lake: a merged pass

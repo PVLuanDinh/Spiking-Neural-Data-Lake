@@ -52,9 +52,16 @@ _FP = 16  # bytes of sha256 kept per record for dedup (D1)
 # the newest 14 MB; 82,088 B before that), so 275x headroom. A refused save loses state (unrecoverable);
 # a cut tail inside the last cap bytes is kept in a sidecar (recoverable), so headroom beats tightness.
 _MAX_FRAME = 1 << 26
-_WARN_FRAME = (
-    _MAX_FRAME // 8
-)  # a save above this is reported, so the cap is revisited before it refuses
+# A save above 1/8 of the cap is reported, so the cap is revisited before it ever refuses one.
+_WARN_FRAME = _MAX_FRAME // 8
+# Process-wide (a cached BinLog is replaced when stale, so per-instance counts would reset): read by
+# Brain.state() as lake_cap_refused / lake_cap_warned.
+CAP_EVENTS = {"refused": 0, "warned": 0}
+
+
+def _warn_near_cap(size):
+    CAP_EVENTS["warned"] += 1
+    print(f"[binlog] {size}-byte save is above 1/8 of the frame cap", file=sys.stderr)
 
 
 class TornFrameRefused(ValueError):
@@ -257,6 +264,7 @@ class BinLog:
     def _refuse_over_cap(self, who, size):
         """A save above the frame cap: counted (`cap_refused`), reported on stderr, then refused."""
         self.cap_refused += 1
+        CAP_EVENTS["refused"] += 1
         print(
             f"[binlog] {who} refused: {size}-byte payload above the {_MAX_FRAME}-byte frame cap "
             f"({self.cap_refused} refused so far)",
@@ -373,9 +381,7 @@ class BinLog:
         if len(payload) > _MAX_FRAME:
             self._refuse_over_cap("append", len(payload))
         if len(payload) > _WARN_FRAME:
-            print(
-                f"[binlog] {len(payload)}-byte save is above 1/8 of the frame cap", file=sys.stderr
-            )
+            _warn_near_cap(len(payload))
         payload = bytes(payload)
         # A BinLog is now SHARED (substrate/home.py caches one per path, because constructing one
         # costs a full tail-repair scan plus a full replay -- 708 ms on a 425 MB lake). Shared means
@@ -481,7 +487,7 @@ class BinLog:
         if big > _MAX_FRAME:
             self._refuse_over_cap("extend", big)
         if big > _WARN_FRAME:
-            print(f"[binlog] {big}-byte save is above 1/8 of the frame cap", file=sys.stderr)
+            _warn_near_cap(big)
         with self._lock:
             was_current = not self.stale()  # see _restamp(): a write never blesses a stale copy
             with open(self.path, "ab") as f:
@@ -673,8 +679,8 @@ class BinLog:
                 if i + _LEN.size > len(tail):
                     return False
                 (n,) = _LEN.unpack_from(tail, i)
-                if n == 0 or i + _LEN.size + n > len(tail):
-                    return False  # torn or half-written: the rebuild repairs it
+                if n == 0 or n > _MAX_FRAME or i + _LEN.size + n > len(tail):
+                    return False  # torn, half-written or damaged: the rebuild's boot gate decides
                 new.append(tail[i + _LEN.size : i + _LEN.size + n])
                 i += _LEN.size + n
             for payload in new:

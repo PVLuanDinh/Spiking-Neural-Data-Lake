@@ -81,6 +81,7 @@ def test_writers_refuse_a_payload_above_the_cap(tmp_path, monkeypatch):
     with pytest.raises(TypeError):
         log.extend([b"\x07ok", "not bytes"])
     assert log.cap_refused == 2, "every save refused for size is counted"
+    assert binlog.CAP_EVENTS["refused"] >= 2, "and counted process-wide for Brain.state()"
     assert BinLog(p).count() == 1, "extend must refuse the whole batch before writing any of it"
 
 
@@ -104,7 +105,8 @@ def test_a_persisting_brain_does_not_come_up_on_a_mid_lake_flip(tmp_path, monkey
     for _ in range(50):
         brain.tick()
     p = home.knowledge_path()
-    make_brain(persist=True)  # control: the intact lake boots
+    state = make_brain(persist=True).state()  # control: the intact lake boots
+    assert state["lake_cap_refused"] > 0, "saves refused under the patched cap reach state()"
     off = _frame_offset(p, 1)
     with open(p, "r+b") as f:
         f.seek(off)
