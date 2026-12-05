@@ -22,6 +22,10 @@ ADMISSION = make_admission(
 )
 
 
+def NO_SOLVED(_pool):  # noqa: N802 - a read over no solved problem (fixtures with none)
+    return {}
+
+
 def _born():
     _, pre, w = rp._lsm_draw(rp.realization_seed("lsm", rp.DEV_SEED), rp.N, TUNED["k"], TUNED["w"])
     return KernelLsmPool(pre, w, TUNED, w_in=rp.w_in(rp.DEV_SEED), window=0)
@@ -132,7 +136,7 @@ def test_leave_is_journaled_write_ahead_and_rebuilt_on_restart(tmp_path):
     live, w = _born(), _feed(rp.N, batch)
     w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
     w, rest, _ = join_fed_unit(live, w, rest, 42, _row(live), ledger, pool_tag="t")
-    leave_joined_unit(live, 40, ledger, pool_tag="t")
+    leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=NO_SOLVED)
     kinds = [r["kind"] for r in ledger.events() if r["kind"] in ("join", "leave")]
     assert kinds == ["join", "join", "leave"]
     assert any(r["unit_id"] == 40 for r in ledger.units())  # its birth row stays
@@ -141,7 +145,7 @@ def test_leave_is_journaled_write_ahead_and_rebuilt_on_restart(tmp_path):
     assert pool.params_fingerprint() == live.params_fingerprint()
     assert np.array_equal(pool.w_in, live.w_in) and np.array_equal(feed, w)
     with pytest.raises(ValueError, match="REFUSED"):  # a unit that never joined cannot leave
-        leave_joined_unit(live, 41, ledger, pool_tag="t")
+        leave_joined_unit(live, 41, ledger, pool_tag="t", read_held=NO_SOLVED)
 
 
 def test_join_row_stores_a_digest_of_the_retired_feed_column(tmp_path):
@@ -158,7 +162,7 @@ def test_join_and_leave_rows_carry_a_pool_tag_and_rebuild_reads_only_theirs(tmp_
     ledger, batch = _admitted(tmp_path)
     live, w = _born(), _feed(rp.N, batch)
     w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="brain.reservoir")
-    leave_joined_unit(live, 40, ledger, pool_tag="brain.reservoir")
+    leave_joined_unit(live, 40, ledger, pool_tag="brain.reservoir", read_held=NO_SOLVED)
     rows = [r for r in ledger.events() if r["kind"] in ("join", "leave")]
     assert [r["pool"] for r in rows] == ["brain.reservoir"] * 2
     other, _, _ = rebuild_joined_pool(_born(), _feed(rp.N, batch), batch, ledger, pool_tag="other")
@@ -297,3 +301,85 @@ def test_a_join_commits_only_if_the_copy_holds(tmp_path):
     assert pool.n == rp.N + 1 and pool.params_fingerprint() == twin.params_fingerprint()
     assert [r["unit_id"] for r in ledger.events() if r["kind"] == "join"] == [41]
     assert [u.unit_id for u in rest] == [40, 42] and record["unit_id"] == 41
+
+
+class _Reader:
+    """A posed reader stand-in: a line map by unit id and mark_left, as the steps 6-8 thread
+    proposed (18:24Z)."""
+
+    def __init__(self, problem_id, unit_ids):
+        self.problem_id = problem_id
+        self.line_map = tuple((u, "live") for u in unit_ids)
+        self.marked = []
+
+    def mark_left(self, unit_id):
+        self.line_map = tuple((u, "left" if u == unit_id else s) for u, s in self.line_map)
+        self.marked.append(unit_id)
+
+
+def _joined_two(tmp_path):
+    ledger, batch = _admitted(tmp_path)
+    live, w = _born(), _feed(rp.N, batch)
+    w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
+    join_fed_unit(live, w, rest, 42, _row(live), ledger, pool_tag="t")
+    return ledger, live, batch
+
+
+def _read_by_unit(unit_n, lose_item):
+    """Held items as a function of whether pool unit `unit_n` has left: item `lose_item` of
+    problem "a" is held only while the unit is live (None: nothing is lost)."""
+
+    def read(pool):
+        present = unit_n not in pool._left
+        return {"a": (True, True, present or lose_item is None), "b": (True, False)}
+
+    return read
+
+
+def test_r4_a_leave_that_loses_one_held_item_is_not_applied(tmp_path):
+    ledger, live, batch = _joined_two(tmp_path)
+    reader = _Reader("a", (40, 42))
+    before = live.params_fingerprint()
+    row = leave_joined_unit(
+        live, 40, ledger, pool_tag="t", read_held=_read_by_unit(rp.N, 2), readers=(reader,)
+    )
+    assert row["verdict"] == "HOLD+VOID" and row["lost"] == {"a": [2]}
+    assert live.params_fingerprint() == before and rp.N not in live._left
+    assert not [r for r in ledger.events() if r["kind"] == "leave"]
+    assert [r["kind"] for r in ledger.events()][-1] == "leave_hold"
+    assert reader.marked == [] and (40, "live") in reader.line_map
+
+
+def test_r4_a_clean_leave_commits_marks_the_line_left_and_keeps_its_weights(tmp_path):
+    ledger, live, batch = _joined_two(tmp_path)
+    reader, other = _Reader("a", (40, 42)), _Reader("b", (42,))
+    w_row = live.w[rp.N].copy()
+    leave_joined_unit(
+        live, 40, ledger, pool_tag="t", read_held=_read_by_unit(rp.N, None), readers=(reader, other)
+    )
+    (row,) = [r for r in ledger.events() if r["kind"] == "leave"]
+    assert rp.N in live._left and row["held_read"] == {"a": 3, "b": 2}
+    assert np.allclose(row["left_weights"]["w_row"], w_row) and not live.w[rp.N].any()
+    assert len(row["left_weights"]["w_in_row"]) == live.w_in.shape[1]
+    assert reader.line_map == ((40, "left"), (42, "live")) and other.marked == []
+    pool, _, _ = rebuild_joined_pool(_born(), _feed(rp.N, batch), batch, ledger, pool_tag="t")
+    assert pool.params_fingerprint() == live.params_fingerprint()
+
+
+def test_r4_a_frozen_reader_holding_the_unit_must_be_in_the_read(tmp_path):
+    ledger, live, batch = _joined_two(tmp_path)
+    frozen = _Reader("frozen", (40,))
+    before = live.params_fingerprint()
+    with pytest.raises(ValueError, match="REFUSED: readers holding unit 40 not in the read"):
+        leave_joined_unit(
+            live, 40, ledger, pool_tag="t", read_held=_read_by_unit(rp.N, None), readers=(frozen,)
+        )
+    assert live.params_fingerprint() == before and not [
+        r for r in ledger.events() if r["kind"] in ("leave", "leave_hold")
+    ]
+
+    def uneven(pool):
+        return {"a": (True,) * (2 if rp.N in pool._left else 3)}
+
+    with pytest.raises(ValueError, match="REFUSED: the before and after reads"):
+        leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=uneven)

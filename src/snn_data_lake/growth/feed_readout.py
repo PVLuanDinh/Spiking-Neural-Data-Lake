@@ -312,11 +312,26 @@ def join_in_transaction(pool, w_feed, units, unit_id, encoder_row, ledger, *, po
     return join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, pool_tag=pool_tag)
 
 
-def leave_joined_unit(pool, unit_id, ledger, *, pool_tag):
-    """T117a r3 point 2: joined unit `unit_id` leaves `pool` (KernelLsmPool.plan_leave/apply_leave: a
-    reversible mask, N never shrinks). The leave row is checked by a dry apply, journaled write-ahead
-    as ONE "leave" row with `pool_tag` and the staged params, then applied; no ledger row is deleted.
-    REFUSED: a unit with no join row for this pool on `ledger`. Returns the applied row."""
+def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers=()):
+    """T117a r3 point 2 + R4 (docs/handoff/phase-b/R1-R3-R4-HANDOFF-1205.md): joined unit `unit_id`
+    leaves `pool` as ONE copy-read-commit transaction. The leave row is staged by a dry apply and
+    applied to a deep copy; `read_held(p) -> {problem_id: (bool, ...)}` reads every solved
+    problem's held items through a pool (the caller binds the solved set and the readers, learning
+    off, no event) once on a copy of the pool before and once on the left copy. Every reader in
+    `readers` (objects with `problem_id`, `line_map` = ((unit_id, "live" | "left"), ...) and
+    `mark_left(unit_id)`) whose line map holds the unit live, frozen learners included, must be in
+    both reads, and the two reads must cover the same problems with the same item counts.
+    - An item held before and lost after (any one): HOLD + VOID. One "leave_hold" row (the lost items
+      by problem) is journaled; the pool and the readers are untouched; that row is returned.
+    - Zero lost: ONE "leave" row is journaled write-ahead (pool tag, staged params, the read's item
+      counts, and the unit's pool-side weights, w row, encoder row and incoming entries, under
+      `left_weights`: moved aside by unit id, never erased, P4b), applied to the live pool through
+      KernelLsmPool.apply_leave, and mark_left(unit_id) is called on each reader holding the unit.
+    REFUSED before any write: a unit with no join row for this pool on `ledger`; a reader holding the
+    unit live whose problem is missing from either read; reads over different problems or counts.
+    Returns the applied row or the hold row."""
+    import copy
+
     joins = [
         r
         for r in ledger.events()
@@ -324,10 +339,46 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag):
     ]
     if not joins:
         raise ValueError(f"REFUSED: unit {unit_id!r} never joined pool {pool_tag!r}")
-    plan = pool.plan_leave(joins[0]["n"])
+    unit = joins[0]["n"]
+    plan = pool.plan_leave(unit)
     record = dict(plan, unit_id=unit_id, pool=pool_tag, params=pool.apply_leave(plan, dry=True))
+    left_copy = copy.deepcopy(pool)
+    left_copy.apply_leave(record)
+    before, after = read_held(copy.deepcopy(pool)), read_held(left_copy)
+    holding = [r for r in readers if (unit_id, "live") in tuple(r.line_map)]
+    missing = sorted({r.problem_id for r in holding} - (set(before) & set(after)), key=str)
+    if missing:
+        raise ValueError(f"REFUSED: readers holding unit {unit_id!r} not in the read: {missing}")
+    if set(before) != set(after) or any(len(before[p]) != len(after[p]) for p in before):
+        raise ValueError("REFUSED: the before and after reads cover different items")
+    lost = {
+        p: [i for i, (b, a) in enumerate(zip(before[p], after[p], strict=True)) if b and not a]
+        for p in sorted(before, key=str)
+    }
+    lost = {p: v for p, v in lost.items() if v}
+    if lost:
+        hold = {
+            "kind": "leave_hold",
+            "verdict": "HOLD+VOID",
+            "unit_id": unit_id,
+            "pool": pool_tag,
+            "params": record["params"],
+            "lost": lost,
+        }
+        ledger.record_event(hold)
+        return hold
+    incoming = [[int(i), int(c)] for i, c in zip(*np.nonzero(pool.pre == unit), strict=True)]
+    record["held_read"] = {p: len(v) for p, v in sorted(before.items(), key=lambda kv: str(kv[0]))}
+    record["left_weights"] = {
+        "w_row": [float(v) for v in pool.w[unit]],
+        "w_in_row": None if pool.w_in is None else [float(v) for v in pool.w_in[unit]],
+        "incoming": [[i, c, float(pool.w[i, c])] for i, c in incoming],
+    }
     ledger.record_event({"kind": "leave", **record})
-    return pool.apply_leave(record)
+    applied = pool.apply_leave(record)
+    for r in holding:
+        r.mark_left(unit_id)
+    return applied
 
 
 def rebuild_joined_pool(pool, w_feed, units, ledger, *, pool_tag):
