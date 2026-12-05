@@ -473,9 +473,18 @@ Nothing here is a claim about the engine, the live learner, or growth.
 `frozenfill` kept report-only; the return-cost fixture look does NOT report first: this amendment is frozen
 before it and takes no cell from it.
 
-**Seeds.** TWENTY-FOUR fresh dev seeds from the owner's board through the coordinator (the author proposes no
-numbers: the board is not in the repository); one read, no reserve; the dated line carries the board line and
-the exact read command before any seed.
+**Seeds.** TWENTY-FOUR fresh dev seeds from the owner's board through the coordinator; one read, no reserve.
+- Seed block (dated line, 2026-12-05 20:50Z, written before any seed ran): dev seeds 48721-48744, claimed on
+  the owner's board, SEEDS.md line 97 (DEV, one read, no reserve; order keys 148721-148744; board 97 lines,
+  sha256 fbc063740c3408ab7a55be1bb8f8f72d782dee0f03531df05388c4bc66ddfbe1). The world of a seed is its
+  position in the block. The reading is opened once, with exactly this command on the two filed row files:
+  `python -m snn_data_lake.instruments.g10_shared_weights read4 FRESH CARRIED 48721 24`
+  (first seed 48721, count 24; the reading refuses any other set of seeds). Order: this line, fresh rows
+  filed, carried rows, the reading. Amendment 3's crash rule and outside-kill pins apply unchanged (any
+  error in a carried stream = a crashed summary, never re-run; a re-run only for a killed process whose file
+  holds no row and no summary of that seed, never after the reading is opened, each listed by seed with its
+  cause; partial rows of a killed seed stop the run and go back to both reviewers). No seed runs before both
+  reviewers confirm the instrument fold at 271ad38.
 
 Sample size (P1) for amendment 4: twenty-four seeds, as amendment 3: the co-primaries are counts (zero losses
 on every seed, reach 11.7% at 95%; 21 of 24 solved per later problem). Measured SD for the report-only cost
