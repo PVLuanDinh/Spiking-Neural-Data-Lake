@@ -78,3 +78,7 @@ Both reviewers agree in kind: never re-timed once units are held; refusal is the
 Reds owed from this step, for the code steps: bind refuses a factory value other than 15.0; a second bind
 row with another value refuses the port; a window that does not fit is refused and counted in the read;
 the 13-vs-15 silence red (item 4); the frozen-source link red (item 6, after PR 45).
+Signed by A and B at 14d097c9 as written. Notes kept for the PR 45 stack: frozen units are kept units, so
+"KEPT only" excludes provisional units of open problems and retired units, not frozen ones (A). Low wording
+pin (A), to fold when PR 45 is stacked: "exceed every admitted window by at least 1" also covers a chained
+reader's effective window (the chain must fit too; item 3 already counts a misfit as a refusal).
