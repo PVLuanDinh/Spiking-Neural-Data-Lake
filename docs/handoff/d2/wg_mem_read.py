@@ -25,7 +25,7 @@ import numpy as np
 from scipy import stats
 
 HERE = Path(__file__).resolve().parent
-ORDER = ()  # the confirmatory block from the board, in consumption order (filled before any run)
+ORDER = tuple(range(49081, 49143))  # board SEEDS.md line 102 (sha c78401d44c0e), ascending
 W_STAR, G_STAR = 0.8125, 4
 ALPHA, DELTA, SIGMA_PLAN, CAP = 0.0125, 0.10, 0.215, 62
 STREAMS = ("rank1", "multi")
