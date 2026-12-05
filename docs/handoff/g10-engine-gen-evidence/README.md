@@ -11,7 +11,11 @@ absolute cloud path; edit that line for another checkout.
   with bind=True.
 - `taught_fresh_restore.py`: runs the T6b taught binding for two generations (ii.xor, then ii.twin,
   B=60) with the fresh-process read on. Result at 4749f212: closed==child and posed==child in both
-  generations. No unit was admitted, so no grown segment was exercised.
+  generations, with 45 units admitted in each generation (an earlier note said none were admitted;
+  that was wrong, the script had printed a missing key).
 
 The ruling (stamp a copy, or the digest excludes the stamp) is with reviewers C+D. Nothing has been
 changed yet.
+- `repose_factory_diff.py`: diffs the restored actor's factory against the fixture's fresh one
+  after a restart, then re-poses with the restored factory. Result: the restored factory carries the
+  45 admitted units and engine_binding. The re-pose is accepted.

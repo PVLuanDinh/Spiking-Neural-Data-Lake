@@ -416,6 +416,8 @@ TAUGHT_STREAM = [[("ii.xor", SEED)], [("ii.twin", SEED)]]
 
 def _taught_pose(brain, problem, seed):
     """Fixture pose values (test_one_grower_t6b's shape); the real ones are owed by the prereg."""
+    import copy
+
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
 
@@ -434,6 +436,8 @@ def _taught_pose(brain, problem, seed):
         "attachments": [],
         "out_eligible": [],
     }
+    if problem.id in brain._g9_actors:  # a re-pose after a restart takes the factory as restored
+        factory = copy.deepcopy(brain._g9_actors[problem.id].factory)
     ret = [{"source": lab, "sign": 1, "weight": 0.2, "delay": 0} for lab in labels]
     return {
         "factory": factory,
@@ -534,6 +538,42 @@ def test_red_a_fork_does_not_move_the_arm_on_the_taught_binding(root):
         assert plain.receipts[1][k] == kept.receipts[1][k], k
     fork = kept.receipts[0]["selection"]["fork"]["before"]
     assert fork["receipt"]["fork"] is True and fork["ticks"] > 0
+
+
+def test_taught_binding_save_and_fresh_process_restore_with_admitted_units(root):
+    """T6b red (C+D, Dec 5): a generation that ADMITS units on the real binding is read back by a
+    fresh process with closed == child and posed == child, for every generation."""
+    with _taught(root, B=60) as e:
+        for g, pid in enumerate(("ii.xor", "ii.twin")):
+            if g == 0:
+                e.make_learner()
+            sitting = e.bind(e.brain.brain._ixn, gt.tp.PROBLEMS[pid], SEED)
+            out = e.runner(sitting, e.make_ledger(g))
+            assert out["admitted"] > 0 and e.brain._g9_actors[pid].factory["units"]
+            if g == 0:
+                e.between(0, e.brain.brain._ixn, None)
+    assert [r["generation"] for r in e.receipts] == [0, 1]
+    for r in e.receipts:
+        assert r["closed"] == r["child"] and r["posed"] == r["child_posed"]
+
+
+def test_taught_re_pose_after_restart_takes_the_restored_factory(root):
+    """CONFIG_DRIFT row (Dec 5): re-posing a held problem after a restart with the fixture's FRESH
+    factory was refused ("restored factory differs": the restored one carries the admitted units);
+    with the factory as restored the grower accepts it, and the fresh one is still refused."""
+    from snn_data_lake.readout.posed_problem import PosedRefused
+
+    xor = gt.tp.PROBLEMS["ii.xor"]
+    with _taught(root, B=60, fresh_process=False) as e:
+        e.make_learner()
+        e.runner(e.bind(e.brain.brain._ixn, xor, SEED), e.make_ledger(0))
+        e.between(0, e.brain.brain._ixn, None)
+        brain = e.brain
+        assert brain._g9_actors["ii.xor"].factory["units"]
+        stale = _taught_pose(type("B", (), {"brain": brain.brain, "_g9_actors": {}})(), xor, SEED)
+        with pytest.raises(PosedRefused, match="restored factory differs"):
+            brain.grower.pose_taught(brain, xor, **stale)
+        assert brain.grower.pose_taught(brain, xor, **_taught_pose(brain, xor, SEED)) is not None
 
 
 def test_red_a_taught_refusal_not_rolled_back_voids_the_seed(root, monkeypatch):

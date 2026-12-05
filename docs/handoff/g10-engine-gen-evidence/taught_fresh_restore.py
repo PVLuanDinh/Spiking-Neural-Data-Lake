@@ -10,7 +10,7 @@ with H.throwaway_home() as root:
             led = e.make_ledger(g)
             s = e.bind(e.brain.brain._ixn, gt.tp.PROBLEMS[("ii.xor","ii.twin")[g]], SEED)
             out = e.runner(s, led)
-            print("gen", g, "state", out["state"], "ticks", out["ticks"], "units", out.get("units"))
+            print("gen", g, "state", out["state"], "ticks", out["ticks"], "admitted", out["admitted"], "actor units", len(e.brain._g9_actors[s.problem_id if hasattr(s,"problem_id") else ("ii.xor","ii.twin")[g]].factory["units"]))
             if g == 0:
                 e.between(0, e.brain.brain._ixn, None)
     for r in e.receipts:
