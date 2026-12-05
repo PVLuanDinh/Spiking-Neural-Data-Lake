@@ -78,3 +78,23 @@ same fork at the same budget), no new seeds.
 
 A fixture look, not a measurement. measured SD: none. effect: a verdict change on a sitting. target: the 24
 screen sittings. looks: one. spending: none. futility: MIXED reads NOT RESOLVED. cap: 2 seeds, 24 sittings.
+
+## Addendum 1: proof rule form Z (reviewers A+B, Dec 5, two rounds; written before any sitting is read)
+
+Built on PR 44 at 4ee3e9c (capacity_certificate.judge_proof, identical_pair, protected_proof).
+
+- The Farkas vector is re-checked apart from the LP: lam >= 0 (within tol), sums to 1, residual
+  max|A^T lam| <= tol x scale (tol 1e-9; scale = the largest entry of A or b).
+- lam.b must be <= 0. A positive lam.b, even inside tolerance, is not a proof.
+- A lam.b within 100 x tol x scale of zero counts as a proof only on a structural boundary found on the rows
+  themselves: two items with different labels that are identical under protection, meaning equal inputs on
+  every label's free lines AND equal held-line drive on every label. Equal free lines alone does not count,
+  because the held drive can still separate the two items (reviewer A's precision).
+- Anything else reads NO SEPARATOR FOUND (counts only toward NOT RESOLVED).
+- lam.b and the residual are written on every proof row.
+- Reds: positive lam.b inside tolerance -> not a proof; spurious ray (residual above tolerance) -> not a
+  proof; negative lam entry -> not a proof; near-zero band counts only with the structural flag; identical
+  texts with different labels under protection -> structural proof; equal free lines with different held
+  drive -> not structural.
+- Losing positions: A's rule as written (any lam.b <= 0 counts); B's gap rule as written (the boundary
+  never counts).
