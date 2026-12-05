@@ -1351,3 +1351,35 @@ def test_held_items_reads_each_taught_episode_through_the_given_pool_copy():
     Owner._g9_actors = {problem.id: Later()}
     gl.held_items(Owner(), problem, seed, pool=pool, left_units=[7])
     assert left == [(7,)] * len(epoch)  # passed through; without it the keyword is not sent (above)
+
+
+def test_no_growth_side_code_writes_a_posed_readers_line_set_at_an_admit():
+    """R3 (C+D, 2026-12-05), the admit half, static: nothing is masked or widened at an admit, so no
+    growth-side module assigns a reader's `line_map`, and the only line-set op the growth side can
+    emit is `emit_solved`'s. The join half and the live red belong to the posed side."""
+    import ast
+    from pathlib import Path
+
+    import snn_data_lake.growth as growth
+    from snn_data_lake.instruments import growth_campaign
+
+    files = [*Path(growth.__file__).parent.glob("*.py"), Path(growth_campaign.__file__)]
+    assert len(files) > 3
+    stores, readers = [], []
+    for path in files:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in ast.walk(tree):
+            if not isinstance(fn, ast.FunctionDef):
+                continue
+            for node in ast.walk(fn):
+                if isinstance(node, ast.Attribute) and node.attr == "line_map":
+                    if not isinstance(node.ctx, ast.Load):
+                        stores.append((path.name, fn.name))
+                if isinstance(node, ast.Name) and node.id == "_line_set_ops":
+                    readers.append((path.name, fn.name))
+                if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "setattr":
+                    target = node.args[1] if len(node.args) > 1 else None
+                    if isinstance(target, ast.Constant) and target.value == "line_map":
+                        stores.append((path.name, fn.name))
+    assert stores == []
+    assert readers == [("growth_loop.py", "emit_solved")]
