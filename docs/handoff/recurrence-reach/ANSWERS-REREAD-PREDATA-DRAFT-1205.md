@@ -53,3 +53,9 @@ joins stay off the live brain, and the first live join is Luan's own yes.
 
 Pool config and F32's reset are unchanged. The read-length (1 vs 2) x reset-vs-carried measurement
 on posed accuracy is the posed-path owner's row.
+
+## Confirmed (C+D, 2026-12-05 ~20:40Z); build points for the driver (D)
+
+1. If SAME's identical re-reads differ, the read is not deterministic: that brain seed is VOID for
+   every problem, not only the one where it differed.
+2. Each row records the posed code hash read from the tree (as the D2 sweep does).
