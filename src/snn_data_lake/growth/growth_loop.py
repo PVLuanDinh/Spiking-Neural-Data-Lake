@@ -40,7 +40,7 @@ from snn_data_lake.gates.unit_label_gate import LABEL_FIELDS, require_admissible
 from snn_data_lake.growth.grown_code import apply_unit_row
 from snn_data_lake.growth.growth_stop import GrowthStop
 from snn_data_lake.growth.learning_progress import GoalStore, fold_view
-from snn_data_lake.growth.placement import place_labeled
+from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2, place_labeled
 from snn_data_lake.substrate.home import LiveHomeRefused, assert_not_live_home
 
 GRADIENT_CLAIM = {
@@ -78,6 +78,19 @@ class BudgetValues:
     first: float  # the first positive-spend problem's budget (G2: 52, the frozen code's width)
     beta: float | None  # None until G3's dated dev amendment; the first problem needs no beta
     k_max: int = 3  # fresh budgets per problem lifetime (O2)
+
+
+#: GAP4 r21 section 12 step 5 / OD-1, under the OWNER's ruling of 2026-12-05 (Luan: "... counting new
+#: teaching on the existing episode with no lifetime cap"; record specs/022-unified-brain-arc/evidence/
+#: one-grower-d1-standing-renewal-1205.md section 3): the standing problems, exempt from k_max (O2) on
+#: every home. Exactly one id, the percept problem (growth/grower.py PERCEPT_PROBLEM); read ONLY by
+#: `Ledger.new_teaching` and, for GAP4 r21 1.2 (no row may write SOLVED), the two SOLVED writers
+#: `record_attempt` and `set_state` (static red: tests/test_one_grower_t5_commit.py). Taught problems
+#: keep k_max.
+#: DATED P3 ROW (D-716 hold, r21 7.3 (ii)): the standing branch of new_teaching has no production caller
+#: until GAP4 step 10 (the budget half: turnover renewal at the refit) lands; region growth, reason
+#: "awaiting GAP4 step 10", dated 2026-12-05, expires 2026-12-31, then re-panelled for deletion (P3).
+STANDING_PROBLEMS = frozenset({"percept"})
 
 
 @dataclass
@@ -157,6 +170,11 @@ class Ledger:
     def units(self):
         return [r for r in self._store.events() if r.get("kind") == "unit"]
 
+    def rows(self):
+        """Every row of this ledger's lake class in lake order (one-grower T2's restart fold reads the
+        ORDER of births against legacy rows)."""
+        return self._store.events()
+
     def _problem_rows(self, problem_id):
         return [
             r
@@ -191,6 +209,8 @@ class Ledger:
                 rec.n_codes, rec.budgets_drawn = int(row["n_codes"]), 1
             elif op == "teach":
                 rec.budgets_drawn += 1
+                if "budget" in row:  # a standing problem's episode carries its own allowance
+                    rec.budget = float(row["budget"])
                 rec.spend_since_teach = (
                     0  # one FRESH budget per new teaching episode, no carry-over
                 )
@@ -257,14 +277,38 @@ class Ledger:
         self._write(problem_id, "run")
 
     def record_attempt(self, problem_id, solved, epochs=None):
+        if solved and problem_id in STANDING_PROBLEMS:  # GAP4 r21 1.2 / red 5d
+            raise LedgerError(f"standing problem {problem_id!r}: no row may write SOLVED")
         self._write(problem_id, "attempt", solved=bool(solved), epochs=epochs)
 
     def set_state(self, problem_id, state, evidence=None):
+        if state == "SOLVED" and problem_id in STANDING_PROBLEMS:  # GAP4 r21 1.2 / red 5d: its
+            # predicate is read each refit and gates growth; it is never persisted as a closing state
+            raise LedgerError(f"standing problem {problem_id!r}: no row may write SOLVED")
         extra = {} if evidence is None else {"evidence": evidence}
         self._write(problem_id, "state", state=state, **extra)
 
-    def new_teaching(self, problem_id):
-        """A new teaching episode of the same problem draws one fresh budget, at most k_max per lifetime."""
+    def new_teaching(self, problem_id, *, budget=None, **report):
+        """A new teaching episode of the same problem draws one fresh budget, at most k_max per lifetime.
+
+        A STANDING problem (STANDING_PROBLEMS; D-1, owner ruling 2026-12-05) has no lifetime cap: each
+        episode passes its own allowance as `budget` (refit_holdout(n) at the opening refit), which the
+        row carries and the fold reads; its first episode writes the problem's "open" row. `report` adds
+        fields the row carries and no rule reads (C at opening, the restart-mode counts)."""
+        if problem_id in STANDING_PROBLEMS:
+            if budget is None or not float(budget) > 0:
+                raise LedgerError(
+                    f"standing problem {problem_id!r}: an episode needs its allowance"
+                )
+            if problem_id not in self.problem_ids():
+                self._write(
+                    problem_id, "open", budget=float(budget), baseline=None, n_codes=0, **report
+                )
+                return
+            self._write(problem_id, "teach", budget=float(budget), **report)
+            return
+        if budget is not None or report:
+            raise LedgerError(f"problem {problem_id!r}: a taught problem's budget is fixed at open")
         rec = self.ledger(problem_id)
         if rec.budgets_drawn >= self.values.k_max:
             raise LedgerError(
@@ -280,7 +324,7 @@ class Ledger:
         unit_id = _int_id(unit_id, "unit_id")
         return any(r["unit_id"] == unit_id for r in self.units())
 
-    def record_units(self, units, labels, problem_id, batch_id, *, encoder=ENCODER):
+    def record_units(self, units, labels, problem_id, batch_id, *, encoder=ENCODER, extra=None):
         """One batch of birth rows, each carrying its unit's G7 LABEL (the journal is the one birth record that
         `classify_restored` and `check_saved` read). A duplicate id (within the batch or already journaled), a
         label that is not this problem's/batch's or a unit sign that is not its label's refuses the WHOLE batch
@@ -291,7 +335,11 @@ class Ledger:
         expires 2026-12-31 (decision row D-716; moved from 2026-12-13 by the owner, 2026-12-05): the non-default `encoder` arm has no
         production caller until GAP4 O1O7 verdict BUILD ORDER step 5 (= r11 section 12 step 6,
         the grower.py admission body) binds it; step 6 must show both the UNSOLVED and SOLVED
-        arms or the keyword is deleted, not parked."""
+        arms or the keyword is deleted, not parked.
+
+        `extra` ({unit_id: {field: value}}, optional; one-grower T3) adds fields to a unit's birth row
+        (the percept admission's row digest, placement source and placement inputs). A field the row
+        already writes is refused, so `extra` can never overwrite the birth record itself."""
         if not isinstance(encoder, str) or not encoder:  # birth rows are immortal
             raise LedgerError(
                 f"problem {problem_id!r}: encoder must be a non-empty str, got {encoder!r}"
@@ -320,6 +368,14 @@ class Ledger:
                     f"unit {u.unit_id}: its label (problem, batch, sign) is not this batch's / this unit's"
                 )
         rows = [self._birth_row(u, by_id[u.unit_id], problem_id, batch_id, encoder) for u in units]
+        for row in rows:
+            add = (extra or {}).get(row["unit_id"], {})
+            clash = sorted(set(add) & set(row))
+            if clash:
+                raise LedgerError(
+                    f"unit {row['unit_id']}: extra fields {clash} would overwrite the birth row"
+                )
+            row.update(add)
         for row in rows:  # every row serialises BEFORE any is appended (the lake is immortal)
             json.dumps(row, allow_nan=False)
         for row in rows:
@@ -448,8 +504,28 @@ def label_probabilities(drives):
     return softmax(list(drives))
 
 
+#: the posed door's label while its certificate reads the frozen code alone (see CanonicalGrowthAdapter.diagnose)
+FROZEN_ONLY_LICENCE = "frozen-only licence"
+
 #: G3's seed block (SEEDS.md): every seed the loop hands a randomness stream stays inside it
 SEED_BLOCK = (9000, 10000)
+#: DATED 2026-12-05 (g3-growth-loop.md amendment (e); reviewers A and B): the join contrast's DECIDING block,
+#: the ONE named second block. It is accepted only when the join contrast's own caller passes it as
+#: `allowed_block`; every default stays G3's block, so G3's own arms still refuse it. No other block is accepted.
+JOIN_CONTRAST_BLOCK = (772000, 772064)
+JOIN_BOARD_CLAIM = {
+    "file": "memory/archive/sndl-board-live/SEEDS.md",
+    "line": 56,
+    "time": "2026-12-05T09:20Z",
+    "sha256": "209eb45596253df0ae4a2824b353fcef82c5b4ab79466a6064faf38e9d4baecd",
+}
+
+
+def seed_block(allowed_block=SEED_BLOCK):
+    """The [lo, hi) block a seed guard checks: G3's, or the one named second block. Anything else is refused."""
+    if allowed_block not in (SEED_BLOCK, JOIN_CONTRAST_BLOCK):
+        raise ValueError(f"REFUSED: {allowed_block!r} is not a registered seed block")
+    return allowed_block
 
 
 def candidate_stream_key(seed, problem_id, ordinal):
@@ -463,7 +539,7 @@ def candidate_stream_key(seed, problem_id, ordinal):
     return f"g9:candidate:{seed}:{problem_id}:{ordinal}"
 
 
-def make_admission(*, site, centre_um, density_per_mm2, seed):
+def make_admission(*, site, centre_um, density_per_mm2, seed, allowed_block=SEED_BLOCK):
     """The admission a GrowthLoop needs: G7's `place_labeled` with the campaign's site, centre and density (no
     defaults here: G4's Part B measures the density), each unit's role read off its Dale sign (E +1, I -1) so a
     role/sign disagreement cannot exist, then G7's gate. Returns admission(units, problem_id, batch_id, *,
@@ -471,9 +547,9 @@ def make_admission(*, site, centre_um, density_per_mm2, seed):
     what G7's creation census requires; the ticket is consumed by `grown_code.admit_rows`. `seed` has no default
     and must lie in G3's block; the per-batch stream is the block-relative sum modulo the block width, so it
     never leaves the block (a default 0 + batch 300 once reached a protected seed)."""
-    lo, hi = SEED_BLOCK
+    lo, hi = seed_block(allowed_block)
     if isinstance(seed, bool) or not isinstance(seed, int) or not lo <= seed < hi:
-        raise ValueError(f"seed {seed!r} is outside G3's block {lo}-{hi - 1}")
+        raise ValueError(f"seed {seed!r} is outside the allowed block {lo}-{hi - 1}")
 
     def admission(units, problem_id, batch_id, *, resolve_problem, known_unit):
         labels = place_labeled(
@@ -722,9 +798,10 @@ class CanonicalGrowthAdapter:
         "cold restore/Brain integration",
     )
 
-    def __init__(self, learner, problem, *, seed):
+    def __init__(self, learner, problem, *, seed, allowed_block=SEED_BLOCK):
         # Check the namespace BEFORE any Problem access or schedule RNG.
-        if type(seed) is not int or not SEED_BLOCK[0] <= seed < SEED_BLOCK[1]:
+        lo, hi = seed_block(allowed_block)
+        if type(seed) is not int or not lo <= seed < hi:
             raise ValueError("canonical seed must be an exact int in SEED_BLOCK")
 
         from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
@@ -771,9 +848,11 @@ class CanonicalGrowthAdapter:
         self.last_diagnosis = None
 
     @classmethod
-    def for_brain(cls, owner, problem, *, factory, teach_schedule, projections):
+    def for_brain(
+        cls, owner, problem, *, factory, teach_schedule, projections, allowed_block=SEED_BLOCK
+    ):
         """Bind the actual canonical owner, never a lookalike or a second learner."""
-        adapter = cls(owner.brain._ixn, problem, seed=factory["seed"])
+        adapter = cls(owner.brain._ixn, problem, seed=factory["seed"], allowed_block=allowed_block)
         adapter.bind_engine(owner, factory, teach_schedule, projections)
         return adapter
 
@@ -1074,6 +1153,10 @@ class CanonicalGrowthAdapter:
         self.last_diagnosis = capacity_certificate.diagnose(
             self.learner, self._texts, self._labels, history_texts=None, units=()
         )
+        # DATED 2026-12-05 (reviewers A+B): this door diagnoses the frozen code alone (units=()), so
+        # its licence cannot change after an admission. Every result row says so until the fix lands
+        # (after the separability reader); no disposition, arm number or G9 seed goes through it.
+        self.last_diagnosis.log["licence"] = FROZEN_ONLY_LICENCE
         return self.last_diagnosis.kind
 
     def evidence(self):
@@ -1105,6 +1188,7 @@ class CanonicalGrowthAdapter:
             "witness": witness,
             "separator": separator,
             "scope": "canonical-frozen-code-only",
+            "licence": FROZEN_ONLY_LICENCE,
             "missing": list(CanonicalGrowthAdapter.readiness(self)),
         }
 
@@ -1270,7 +1354,10 @@ def main():
 
     values = BudgetValues(first=52, beta=1.5)
     admission = make_admission(
-        site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=9000
+        site=(0.5 / 14, 1.5 / 4),
+        centre_um=(0.0, 0.0),
+        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        seed=9000,
     )  # fixture values
 
     def Loop(*a, **k):
