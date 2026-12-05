@@ -183,3 +183,43 @@ on adoption or 2026-12-31, whichever comes first. If adopted it gets its caller 
 under that ask. If not, it is removed, with history kept, never silently kept. The same line sits beside
 the option in `growth/ng_snn.py`.
 
+
+## 13. Copy check status (2026-12-05 ~21:55Z, after Luan's yes at 21:44Z)
+
+NOT EXERCISED on Luan's lake (not "zero blocks"): (1) the GAP4 step 11 count tool, run read-only on the copy of
+Luan's lake on his machine earlier on 2026-12-05 (3,456,242,033 bytes, sha256 prefix 695d01cfd0f3ae2c), found ZERO
+journaled percept events; the lake was last written 2026-10-15, before percept transitions were journaled.
+(2) The 86,095 `_T_GROWTH` frames hold W, b, beta, m_out, n_units and the trajectory tail, no training pairs;
+both stop rules need the residual on the fit's own rows. The section 10.2 read therefore runs at the first point
+the live home holds journaled percept events (after the first live restart on a build that journals percepts,
+Luan's own ask). Its replay driver (journaled transitions through a fresh engine, fit "absolute" vs "a3" at each
+refit, every block listed with the units it adds) is built after port step 2d and read by A+B before that ask.
+
+P3 LINE (A+B merged text, 2026-12-05 21:53Z; replaces section 12's trigger and expiry):
+"a3: trigger = a home holding journaled percept events. Expires 2026-12-31 or at Luan's answer, whichever comes
+first. If the trigger is still blocked then by a named dependency (no home holding journaled percept events, or
+the replay driver after port step 2d), both reviewers may re-date it ONCE, with the reason recorded. A second lapse
+means removal with history kept. Declined means removed with history kept."
+The 95/5 constant-unit fault (10.3) stays recorded as present and unmeasured on the live stream; the count of
+blocked stops and units added must exist before any live ask.
+
+## 14. a3 AMENDED to a3' (2026-12-05 23:02Z, A and B, one round; finding from the copy-read driver build)
+
+Finding (accepted by both, each naming it their own error): "a3 can only block a stop" was false for m < 5. Its
+first condition, RMSE < eps x sqrt(5/m), is LOOSER than "absolute" below five classes; on a balanced 2-class target
+an RMSE of 0.32 stopped a3 (centred ratio 0.64 < 0.7) and not "absolute".
+DECIDED: a3' (the option value stays stop_rule="a3"; every description now reads a3').
+  B's closed form:  RMSE < eps_tol x min(1, sqrt(5/m))  AND  ||E|| / ||Y - colmean(Y)|| < eps_tol x 2.5 (= 0.700
+                    at eps_tol 0.28)
+  A's reading, the same rule: today's absolute rule AND the share-of-energy bar (a1) AND the centred ratio < 0.700.
+Properties: never stops earlier than "absolute" at any m; identical to "absolute" at m = 5 on balanced fits; at
+m >= 13 the share bar implies the absolute one, so a3' = a1 AND centred. Losing: list a3-fewer as EARLIER at m < 5.
+The 0.700 constant and the balanced five-class identity red stand. The copy-read driver keeps "a3' with fewer units
+than absolute = bug, fails the read" at every m. Any adoption ask to Luan describes a3', not a3.
+Reds: test_a3_prime_does_not_stop_the_balanced_two_class_case_the_old_a3_stopped (neither rule stops);
+test_a3_prime_never_stops_where_absolute_does_not_for_m_2_to_20 (planted residuals across both bars plus the
+class-frequency residual; both directions exercised). The section 13 P3 line covers a3' unchanged (same trigger,
+expiry and one re-date).
+From 9b71230a on, 'a3' names the amended rule; the un-amended form was never run on any home or recorded in any
+result (checked 23:10Z: no result row in the tree names the stop rule).
+Signed by A and B at 9b71230a (23:07Z); only an a3'-fewer row fails the copy read, a BLOCK is listed and counted.

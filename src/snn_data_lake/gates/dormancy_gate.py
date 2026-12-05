@@ -1102,6 +1102,12 @@ EXEMPT = {
         "sleep/circadian_clock.py + Brain.tick after the deciding test (C13), or the input is deleted "
         "on its null and this harness with it",
     ),
+    "g4_part_d": (
+        "permanent",
+        "specs/022 T112 (G4) Part D / T2: a governed measurement instrument (DRAFT amendment "
+        "g4-part-d-amendment-DRAFT-1205.md): the W1 afferent draw and T2's positive control; consumers: "
+        "run_selfchecks (bare self-check, synthetic record) and tests/test_g4_part_d.py; never on a tick",
+    ),
     "growth_campaign": (
         "permanent",
         "specs/022 T111 (G3) P4b: a governed measurement instrument (the growth campaign's score, verdict and "

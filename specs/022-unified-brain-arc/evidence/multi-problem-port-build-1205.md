@@ -82,3 +82,353 @@ Signed by A and B at 14d097c9 as written. Notes kept for the PR 45 stack: frozen
 "KEPT only" excludes provisional units of open problems and retired units, not frozen ones (A). Low wording
 pin (A), to fold when PR 45 is stacked: "exceed every admitted window by at least 1" also covers a chained
 reader's effective window (the chain must fit too; item 3 already counts a misfit as a refusal).
+
+## Step 1. The port object with default wiring (2026-12-05, PR 23)
+
+Built (no Brain change, nothing live):
+- `readout/posed_problem.py::GrownPopulation`: the units, the pool-by-unit feed and the return port in one
+  object. `PosedActor.units/feed/port` are properties over `actor.population`, so every existing reader and
+  writer (growth_loop, brain, joint_mask_search) works unchanged. Each actor still builds its own population;
+  step 2 makes the Brain own one that every actor views.
+- `growth/grown_code.py::GrownReturnPort(..., wiring=None)`: None = today's rule and adds no state key. A
+  predicate `(source_id, unit) -> bool` is consulted once per attachment at row creation, never at a read;
+  its identity (module:qualname) and the rows it refused are recorded in the port factory, so
+  `load_state_dict` (which compares factories) refuses a carrier saved under another predicate. An
+  all-refusing predicate is refused ("wiring refused every return row"). No posed caller passes a predicate.
+Reds (tests/test_multi_problem_port.py): R-SINGLE-IDENTICAL green at golden 30ebdfec (unchanged);
+R-WIRING-DEFAULT; R-WIRING-IDENTITY. Departure to flag: r2 asks "wiring=None and an always-true function
+give byte-identical ports"; with the identity recorded (also r2), the always-true port equals None's except
+those two recorded keys; the red states that form.
+Step 1 folds (A+B confirmed a036f1ec, 2026-12-05 21:20Z; departure accepted): (1) R-WIRING-DEFAULT asserts every
+port attribute and every factory key except `wiring` / `wiring_refused` byte-identical, and the context read
+(neutered and not) identical. (2) A's form (a): a predicate must be a plain module-level function with no
+bound parameters (no lambda, partial, closure, nested function or default); red
+`test_r_wiring_refuses_a_predicate_its_name_does_not_identify`. (3) B: the recorded identity is the name only,
+so a change to a predicate's body needs a NEW name (a renamed predicate is then refused at restore).
+
+## Step 2 plan r0 (2026-12-05, for A+B before any step-2 code; read in code at PR 23 2b27ca3b)
+
+Facts that the design's section 4 does not settle:
+- F1. `GrownReturnPort` holds two kinds of state in one object: LEARNED (rows, weights) and EPISODE
+  (pending arrivals, eligibility, pre/post spike times, clock, last_event_id, reset_count). Each actor's
+  `_effect` drives the episode state on its own clock (`port.context(units, actor.clock)`, `reset_context` at
+  `reset`). One shared port object would let actor A's episode state leak into actor B's read.
+- F2. `PosedActor.__init__` builds its feed as pool x its OWN units from `factory["w_feed"]`, and the return
+  port from `factory["attachments"]`; the factory is the bind row (immortal). A second bind's factory brings
+  only its own segment.
+- F3. R4's rollback red pins `reader.return_port is actor.port` (steps 6-8 note); `retired()` keeps the
+  factory `t_post_g`, which is what keeps kept units' phi identical (steps 6-8 note).
+- F4. The freeze at solve (r3 item 3) has no code yet: nothing today stops problem B's teaching from
+  depositing on A's units, because no actor reads another's units.
+
+Proposed sub-steps (each with the single-problem identity red green before it is committed):
+- 2a. Split the port: LEARNED part (rows, weights, wiring record) moves to the population; EPISODE part stays
+  per actor (a view object with pending/eligibility/pre/post/clock). `reader.return_port` keeps pointing at the
+  actor's view; red: rollback keeps `reader.return_port is actor.port`.
+- 2b. The Brain owns ONE GrownPopulation; a bind or admit APPENDS that problem's units, feed columns and
+  return rows (guard 2 over the whole population: no old unit, column, row or weight moves); each actor's
+  factory stays its own segment (bookkeeping). `t_post_g` pinned 15.0, refused at bind otherwise (step 0c).
+  Before any second problem binds, the freeze row at solve: units firing on any taught text of the solved
+  problem are listed on the solve row; the port refuses a deposit on their out synapses and return rows
+  from any other problem's teaching.
+- 2c. Chat: `_g9_publish_context` publishes the population (all units); chat deposits onto population
+  units OFF by default (R-CHAT-OFF); `sync_actor_context` writes back to the population.
+- 2d. Retire on the population: the transaction reads EVERY solved actor (the binding read), and the
+  "another posed actor holds" refusal is lifted in the SAME commit (R-RETIRE-SHARED, R-NO-GAP). Until 2d,
+  a second bind sharing units is refused, so there is no commit with neither guard.
+Questions: (i) is the learned/episode split in 2a the right cut, or should each actor keep a whole port
+copy whose LEARNED part is synced to the population after each committed event? (ii) does the freeze row
+belong in 2b (before any second bind) as proposed? (iii) chat publication of ALL units changes what the
+chat learner drives on even with deposits off (its drives read every unit's out weights): acceptable with
+R-CHAT-OFF, or should the chat context stay the last-operated actor's segment until a separate decision?
+Step 1 fold 2 (A, 21:22Z): `__kwdefaults__ is None` required and a callable object refused by the FunctionType
+check (reds: module-level `_kw_defaulted`, a `__call__` object). DISCLOSED LIMIT (not fixed): a module-level
+function that reads a mutable module global changes behaviour under one name; the recorded refused rows
+(`wiring_refused`) are the only guard.
+
+## Step 2 decided (A+B 2026-12-05 21:22Z) and step 2a build
+
+Decided: (i) the learned/episode split (losing: whole port copy per actor); (ii) the freeze row in 2b before any
+second bind (freeze set by a deterministic learning-off read on a fork with the admission assertion on, ids on the
+solve row, read never recomputed, second bind refused while any solved problem lacks one; covers chat deposits);
+(iii) chat stays on the last-operated actor's segment (losing: publish all units; that is its own opt-in row and
+Luan's yes on live chat). Order 2a, 2b, 2d; a second bind sharing units refused until 2d.
+
+2a built: `grown_code.ReturnLearned` (factory, rows, weights) = the learned half, `population.learned`;
+`GrownReturnPort` = the actor's EPISODE view (eligibility, pre, post, pending, clock, last_event_id,
+reset_count) with read-only `factory/rows/weights` over `_learned`; `view()` gives a second view on the same
+learned half. `state_dict` writes the pre-split one-object tree (`PORT_STATE_KEYS`, same class name, same key
+order), so R-SINGLE-IDENTICAL stays green at 30ebdfec; `load_state_dict` merges into that flat form, checks
+provenance, then writes weights in place on the learned half and the episode fields on the view.
+Reds: view holds no learned value (static) and `population.learned is port._learned`; carrier keys listed in
+order; one view's episode does not reach another's read (port level, planted arrival; actor-level form with 2b);
+the steps 6-8 rollback red (`reader.return_port is actor.port`) stays green.
+NOT folded, for A+B: B's "episode view never persisted and reset on restore". Today the actor carrier persists
+the port's episode state (pending arrivals across the events of one episode), the golden pins those bytes, and
+`test_posed_checkpoint_and_pending_event_survive_real_restart` requires a pending event to survive a real
+restart. Not persisting it would change restart behaviour mid-episode. Kept as today; asked.
+A's "view sized only to the units the actor drives" lands with 2b (in 2a a view's rows are its own segment's).
+
+## Step 2b build (A+B option P, 2026-12-05 21:36Z)
+
+Built: `Brain(multi_problem_port=False)` (opt-in; P3 line in `Brain.__init__`, expiry 2026-12-31 with a static
+check; census red: no src call passes the flag except False). Flag on: the bind row carries `population: true`
+(flag-off rows unchanged); a second bind is refused until 2d; t_post_g pinned 15.0 at bind; the solve row carries
+`frozen` = `PosedActor.freeze_set()` (units firing on any turn of the first teach epoch, learning off, no return
+context), applied to `population.frozen` by the effect and read back from the row at a checkpoint boot (never
+recomputed); the chat context is the operated actor's segment as today with the output mask all off (R-CHAT-OFF:
+chat_grown_deposit honours the mask; drives do not read it). Boot refuses a mismatch both ways
+(MULTI_PROBLEM_PORT_MISMATCH; the off-to-on message names the migration step, Luan's yes); a home with no bind row
+takes the constructor's value. The explicit migration step is NOT built (refusal only).
+Reds: tests/test_multi_problem_port_2b.py (flag-on R-SINGLE-IDENTICAL at the same golden; bind record + second
+bind refused + t_post_g pin; freeze row + restart read-back; flag-off rows unchanged; mismatch both ways + no-row
+control; chat drives unchanged and chat deposit moves nothing; episode carrier naming an absent row refused;
+census; expiry). Flag off: the posed/grown/retire/one-grower/gate group passes unchanged.
+Deferred to 2d with reasons (each needs two actors on one population, which 2b refuses): A's view sizing to the
+units the actor drives, the two-actor isolation red, B's mid-episode-append red, A's keyed episode restore (today's
+carriers are keyed by problem id in the registry; its red comes with the second actor). The freeze set has no
+deposit consumer yet in 2b (no second problem; chat deposits are off); the consumer lands with 2d.
+Single closing commit (P2): if Luan adopts, the commit that turns the flag on for live homes retires the per-actor
+path and carries the real-lake migration; if declined or lapsed, the commit that removes the True path.
+
+## Step 2d plan r0 (2026-12-05, for A+B before 2d code; read at PR 23 c4ef548f)
+
+2d is where a second bind first shares the population, so it carries most of the port, not only the retire.
+Proposed content (flag on only; flag off untouched):
+1. Second bind APPENDS: its born units, feed columns (pool x new units) and return rows join the Brain-owned
+   population under guard 2 over the whole population (no old unit, column, row, weight or trace moves); its
+   factory stays its own segment (bookkeeping); refused while any solved problem lacks its freeze row; every new
+   unit asserted silent on every held text of every solved problem before any birth row (r3 item 1), refusals
+   counted.
+2. Every actor reads EVERY committed unit (target property 1): its `_effect` latencies, PSPs and feed run over
+   the population, summed in unit-id order (r2 item 8). The per-problem learner (9 label neurons) is still
+   chosen by problem id (r2 item 1).
+3. Deposits: a teach of problem P deposits on out synapses and return rows of units NOT in any other problem's
+   recorded freeze set; a frozen unit's out weights and return rows take no deposit from P (the freeze row is
+   read, never recomputed). Chat deposits stay off.
+4. Episode view per actor (A's sizing): rows whose target is a unit the actor's reads cross? or its own segment
+   plus linked sources? See Q1.
+5. Retire on the population: the transaction reads every SOLVED actor (binding, item by item); the "another
+   posed actor holds" refusal is lifted in the same commit (R-RETIRE-SHARED, R-NO-GAP).
+6. Reds: R-ALL-DRIVE, R-ID-NEVER-SELECTS (static scan with a planted positive + relabel dynamic), R-GUARD-2-ALL,
+   R-TRIAL-INVISIBLE where it applies, two-actor isolation, mid-episode append, keyed restore, R-RETIRE-SHARED,
+   R-NO-GAP, the freeze red (teaching B leaves every frozen unit's out weights/rows bit-identical and A's held
+   answers unchanged).
+Questions:
+Q1 (A's view sizing vs property 1). Every actor's read crosses every committed unit, and a unit's latency reads
+   its return afferents, so a read of A needs the episode arrivals of rows targeting B's units too. Is the view
+   sized to ALL rows (every unit drives), or to its own segment + linked sources, with B's units read with no
+   return context in A's episode?
+Q2 (B's mid-episode-append red vs property 1). If A saved mid-episode and B then appends units, A's later
+   reads include B's units by design (property 1), so they are byte-identical to the no-append case only where
+   B's units are silent on A's texts. Is the red "byte-identical on A's held/taught texts" (what the admission
+   assertion guarantees), or something else?
+Q3 Should the two-problem fixture reds (design build-order step 3) land in 2d as above, or should 2d stay
+   "retire + lift" and the append be its own step between 2b and 2d?
+
+Step 2b folds (A+B confirmed ccd72c32 from the record, 2026-12-05 21:52Z):
+1. Freeze set and return context: pinned as a code fact, not changed: a held read resets the return context and
+   `_effect` reads the afferents once per event before its turn loop, so every held read runs with empty
+   arrivals. Red: the crossings recorded inside real `read_held` reads over the taught episodes equal
+   `freeze_set()` (and every afferent seen there is empty), with a never-crossing unit left out ({0, 1} of 3).
+   A's planted "fires only with return context" unit cannot fire inside a held read by that fact, so the red
+   is stated on the held read itself; if A+B still want the union with teaching-time arrivals, say so.
+2. Texts: every teach epoch is the same items reordered (only U_S's labels change), so epoch 1 holds every
+   distinct taught text; red over 8 epochs of every registered problem.
+3. ENTRY GATE FOR 2d (A+B): 2d does not land without these four reds: view sizing, two-actor isolation,
+   mid-episode append, keyed restore.
+- 2026-12-05 (found planning 2d): GrownReturnPort.apply's exception rollback assigned the read-only weights view since 2a (AttributeError instead of rollback); fixed in place on the learned half, red test_2a_a_failed_apply_restores_the_learned_weights_in_place. A's line: if the empty-afferents red inside read_held ever fails, the freeze definition is revisited before the red is touched.
+
+## Step 2d-i: part 1 built, carrier/rollback plan r1 for A+B before part 2 (2026-12-05)
+
+Part 1 built (53c9653d): sparse episode views. `grown_code.SparseRows` (one form for both reviewers: a map keyed
+by ROW index holding only rows with activity this episode, missing = resting value, negative zero stored, cleared
+at reset); the saved carrier stays the dense pre-split tree. Reds: sparse equals the dense form and holds no
+resting entry, reset clears it; negative zero kept. Also fixed (c0f3f5b4): apply's rollback after 2a.
+
+Part 2 (second bind joins the population) changes the posed carrier map and rollback. Read in code at 53c9653d:
+- Each actor carrier (`PosedActor.state_dict`) holds units, feed and the port; `Brain._g9_restore_carriers`
+  restores each carrier ALONE and refuses a damaged one by name, the others untouched (binding note item 1).
+- `Brain._g9_snapshot/_g9_restore` snapshot and roll back each actor's units, feed and port separately.
+- `actor_context` publishes `actor.units` and `sync_actor_context` writes `actor.units = updated`.
+With one shared population each of these would copy, restore or overwrite the WHOLE population per actor.
+Proposed (flag on only; flag off byte-identical):
+P1. Carrier map: ONE population carrier under a reserved key (beside `~refused`, never inside an actor carrier):
+    units, feed, the learned half (rows, weights, factory) and `frozen_by` {problem: ids}. An actor carrier keeps
+    its factory (its segment), reader, its episode view (dense on save, over all rows), clock, counts; its units
+    and feed fields hold its SEGMENT only (checked against the population at restore).
+P2. Restore order: population first, then each actor attaches to it. A damaged POPULATION carrier refuses every
+    actor (the port is refused whole, named). A damaged ACTOR carrier refuses that actor alone, as today; its
+    segment stays in the population (its units keep driving the other actors' reads), and the refusal names it.
+P3. Snapshot/rollback: the Brain snapshot takes the population once; an actor rollback restores its reader,
+    view, clock and counts only. One writer to the population: the Brain's apply path.
+P4. Chat stays on the operated actor's SEGMENT (A+B (iii)): `actor_context` publishes the segment's units and
+    their afferents; `sync_actor_context` writes back per unit id into the population (chat deposits are off, so
+    out weights do not move; the write-back keeps one writer).
+P5. An append grows every existing view's row count (sparse: no memory), and guard 2 checks the population
+    prefix (units, feed columns, rows, weights, frozen sets) unchanged. New unit ids must exceed every held id
+    (append order = id order); otherwise refused.
+P6. Retire under the port with two or more actors: every unit is read by every actor, so "another posed actor
+    holds" refuses every retire until 2d-ii, as decided.
+Question for A+B: is P2's refusal split right (population damaged = whole port refused; actor damaged = that actor
+refused, its units still driving others), or should a damaged actor carrier also refuse the port?
+
+## Step 2d-i part 2: built (2026-12-05; plan r1 + conditions 1-4 confirmed by A+B 22:09Z)
+
+Flag on only; flag off is byte-identical (golden 30ebdfec, flag-on single actor too: nothing changes until a
+second problem binds). Code: `Brain._g9_port_join`, `Brain.posed_port_report`, `GrownPopulation.state /
+from_state / restore_in_place / freeze`, `population_prefix_holds`, `PosedActor(population=, attach=)`,
+`GrownReturnPort.view_on / episode_state / load_episode_state`.
+- Join: checks before any write (no actor refused; every solved problem has its freeze row; every new unit silent
+  on every solved problem's epoch-1 taught texts by freeze_set's latency function, refusal counted); append
+  (ids above every held id); every view grown; guard 2 over the population prefix (bit-exact weights); unsolved
+  actors mid-episode at the bind recorded in the population carrier (`mid_episode_binds`).
+- P1 carrier: `~population` (units, feed, learned half, frozen_by, mid_episode_binds) written only once a second
+  problem has joined; actor carriers then use schema g9.posed.actor.shared.v1 (segment units/feed, episode view
+  dense over all rows, no learned half). P2: population first (damaged = every actor refused, named), actors
+  attach (damaged actor refused alone; its segment stays, frozen per frozen_by). P3: the Brain snapshot takes the
+  population once, before the actors (also a lone flag-on actor's, since a join appends into it); a shared actor's
+  rollback restores reader, view, clock and counts only. P4: chat publishes the operated actor's segment; sync
+  writes back per unit id. P6 + condition 1: admit and retire refused on a shared population; every retire
+  refused while any actor is refused (both in `_g9_apply_source` and as `retire_refused` rows in the transaction).
+- Reds (tests/test_multi_problem_port_2di.py, 17): join + R-ALL-DRIVE; R-ID-NEVER-SELECTS static (planted
+  positive) and relabel (ids 10,11 vs 20,21: every answer equal); R-GUARD-2-ALL (+ planted sign-of-zero change
+  refused); freeze (frozen rows bit-identical and held answers unchanged; control with nothing frozen moves them);
+  two-actor isolation; sparse == dense on the two-problem fixture; mid-episode append, solved (held reads
+  identical, also after restart) and unsolved (old entries kept, new rows resting, counted, restart byte-equal);
+  keyed restore (swapped carriers refused by name; an entry for an absent row refused); damaged population;
+  split (conditions 1, 2, 4); condition 3 (failed event after a deposit: population bytes unchanged); a join failing
+  after the append rolls back; non-silent join refused + counted; admit/retire refused; chat segment.
+- 2b's "second bind refused" leg removed from its red (lifted by this decision); the t_post_g pin stays.
+DEPARTURES / readings for A+B:
+1. Admission onto a shared population is refused (not in plan r1; needs its own step: segment growth inside a
+   shared population).
+2. A second bind while an actor is refused: refused at apply. At REPLAY (refused at this boot, bind applied when it
+   was not) the boot refuses whole (fail closed) rather than refusing the new actor alone.
+3. "Counted in every port read" (condition 2) read as: `Brain.posed_port_report()` names every refused actor with
+   its reason, and the boot's refusal lines; held reads themselves carry no count.
+4. Unsolved mid-episode "next reads equal a fresh read with B's units" read as: the view keeps every old-row entry
+   byte for byte, the new rows start resting, and the next read runs on the whole population (no separate fresh
+   twin is compared). Say if a twin comparison is wanted.
+5. The non-silent-join refusal count is session-only (refused before any append, so no row exists).
+6. Scale: each shared actor's saved view is dense over all rows (O(actors x rows)), as P1 said; owed with delta
+   reads.
+
+## Step 2d-i part 2: A+B read (2026-12-05 22:33Z) and the fix of reading (2)
+
+CONFIRMED except reading (2). Dispositions:
+1. OWED STEP (dated 2026-12-05): admission onto a shared population is its own step, a named dependency of
+   G10 Part 2(b). Until it lands, a bound problem on a shared population cannot grow: a stated limit of the port.
+2. FIXED: boot replays what apply decided. A bind row exists only because apply accepted the bind, so replay
+   applies it as recorded (`_g9_port_join(replay=True)`: the refused-actor and silence checks are not taken again;
+   id order, one vocabulary and guard 2 still hold). An actor whose carrier is damaged NOW is refused alone (its
+   units keep driving, frozen per frozen_by); the home does not lock. If the population the bind joined sits inside
+   a carrier refused at this boot (one earlier actor, no population carrier yet), the new actor is refused alone,
+   by name. The whole boot refuses only on the log's own order: a bind row after a refusal the checkpoint's
+   ledger already recorded (`_g9_refused_logged`). Reds: healthy-then-damaged carrier + later valid bind row
+   boots with that actor alone refused (and the population holds the new units); population in a damaged carrier
+   = new actor refused alone, refused again at the next boot; bind row after a recorded refusal = whole boot
+   refuses.
+3. CONDITION (B): every instrument that reads the port (G3, G10) writes `posed_port_report()` into its result
+   rows. No instrument reads the port yet; this line binds the first one.
+4. Accepted; no fresh-twin comparison.
+5. The report key is `bind_refused_not_silent_session_only` (A); the refusing call raises with the count in its
+   message (B); a persisted count is listed with the port's live-adoption and migration questions (A).
+6. ADOPTION GATE (dated 2026-12-05, on the adoption checklist and the scale list): a sparse saved form of each
+   shared actor's view, or delta reads, is required before any scale run of the port and before the adoption ask.
+   Accepted on fixtures only until then. (A's point 6 in full is on the checklist below.) The fix of (2) was
+   CONFIRMED by A+B 22:39Z; 2d-i is closed.
+
+ADOPTION CHECKLIST (port, flag on for a live home; each is Luan's own yes at the end):
+- [ ] sparse saved view or delta reads (item 6 above). A's point 6 in full (22:39Z): shared-actor carriers have no
+      golden pinning them, so a sparse saved form (only rows with non-resting episode state, or delta reads) costs
+      no identity; only single-actor carriers (flag off, or flag on with one actor) stay dense, to keep
+      R-SINGLE-IDENTICAL at golden 30ebdfec. Red owed with it: the sparse save restores byte-identical to the
+      dense save on the two-problem fixture. B's note (no change): replay skips the silence check, so it relies on
+      replay being deterministic; guard 2 still catches any old weight moving.
+- [ ] admission onto a shared population (item 1)
+- [ ] persisted refusal count decided (item 5), with the migration question
+- [ ] 2d-ii retire on the population
+- [ ] the migration step for homes bound without the port
+- [ ] (2d-ii fold 2, dated 2026-12-05) before the first live retire on a shared population: a fixture where a
+      NON-owner problem truly holds items (the G10 testbed learner, or G3's learner after G2's repair) and the
+      retire of a unit it reads through is refused UNPLANTED
+
+## Step 2d-ii: retire on the shared population, built (2026-12-05; A+B decision 21:56Z)
+
+Flag on with a shared population only (flag off, and flag on with one actor, keep the per-actor retire unchanged).
+- The transaction (`Brain.retire_posed_unit`, still the only route) stages the retire as NEW objects:
+  `posed_problem._without` (the population without the unit: unit row, feed column, return rows and their
+  weights, port-factory entries leave together; frozen_by stays as the solve rows wrote it) and
+  `PosedActor.retired_onto` for EVERY actor (the owner's factory drops the unit as `retired` does; each actor
+  keeps its reader and its episode entries for every kept row by (source, target)). A staging refusal is a
+  `retire_refused` row ("retire cannot be staged").
+- Binding read over EVERY SOLVED actor, item by item (epoch-1 texts at the factory seed, read_held on the live
+  and on the staged actor); any held item lost on any solved problem = refused, row with lost {problem: items}.
+  A judged problem whose held read holds no item = refused. Trial row = {judged: all solved, items: total,
+  lost: 0}; RETIRE_UNTRIALED only when no actor is solved. The unit must be in the owner's segment.
+- Same commit: the "another posed actor holds" refusal is lifted on the shared population (and P6's refusal).
+  Condition 1 holds (a refused actor refuses every retire, before staging).
+- R-NO-GAP: the staged registry the read judged is the one installed at commit (same lock; no restaging in
+  apply); replay applies the retire row as recorded (`_g9_population_retire` on the replayed registry), and a
+  restart after it gives the same population and carrier bytes.
+- Reds (tests/test_multi_problem_port_2dii.py, 7): R-RETIRE-SHARED (unit gone from population and every view,
+  kept weights bit-identical, solved owner-other's real held answers unchanged); a loss on a NON-owner solved
+  problem refuses (planted read, disclosed as in test_retire_guard: the fixture learner holds no item after one
+  teach); R-NO-GAP (identity of installed objects + restart replay byte-equal); owner segment; bare retire still
+  refused; untrialed when nothing is solved; condition 1 after 2d-ii. 2d-i's retire refusal red became an
+  admission-only red.
+Readings for A+B: (a) the judged held reads are planted on fixtures (no fixture learner holds items); the
+read path itself is the retire guard's, unchanged. (b) A retire whose unit belongs to an actor refused at a LATER
+boot replays on the population and live actors; the refused carrier is kept as saved (it then names a unit the
+population no longer holds and stays refused until re-solve). (c) Retiring an owner's last unit is refused by
+staging (an actor on a shared population holds units).
+- Chat leg on the shared path (asked 22:49Z): HOLDS. The published-context refusal runs before staging, on the
+  published context, which under the port is the operated actor's SEGMENT (P4); a unit of another actor's
+  segment is not in chat's context (and chat deposits are off). Red:
+  test_the_chat_leg_rule_holds_on_the_shared_population.
+
+2d-ii CONFIRMED by A+B (22:50Z; readings (a)-(c) accepted). Folds:
+1. Chat leg red (A): test_the_chat_leg_rule_holds_on_the_shared_population retires ii.twin's unit 11 while ii.twin's
+   segment is the published context: refused "unit in the published chat context", no row, population bytes
+   unchanged. That is exactly the asked red.
+2. Unplanted non-owner refusal fixture: on the adoption checklist above, dated.
+3. (b) CORRECTED in reading: a retire row whose OWNER is refused at this boot is SKIPPED like every event of a
+   refused actor (counted in skipped, kept in the lake for re-solve); the population keeps the unit. A retire
+   whose owner is healthy replays as recorded even when another actor is refused; that refused actor's kept
+   carrier predates it, and `posed_port_report()["refused_missing_units"]` names the unit
+   (`GrownPopulation.retired_over`, in the population carrier). Red:
+   test_a_retire_replayed_over_a_refused_non_owner_is_named_in_the_port_read (both cases). frozen_by may keep the
+   id of a retired frozen unit (it is the solve row's record, never recomputed); harmless, because the deposit
+   check tests row targets against the frozen set and a retired unit has no rows.
+4. The chat probe-set trial that would allow retiring a PUBLISHED unit is not built; refusal is the stricter state
+   and stands until it is.
+Port step 2 is built end to end, flag off by default; first Brain use and any live use stay Luan's own yes.
+
+2d-ii reading (b) CHALLENGED by A+B (22:51Z) and FIXED: population-changing rows ALWAYS replay as recorded,
+whatever the owner's carrier state; only the refused actor's own state (reader, episode, teaching, the solve
+stamp) is skipped and counted. In `_g9_replay_event`, with a shared population and a refused owner:
+- retire: the unit leaves the population and every live actor (`_g9_population_retire`), retired_over names it
+  for every refused actor, the refused owner's kept carrier predates it and stays refused until re-solve.
+- freeze (solve row with `frozen`): frozen_by takes it; the actor-local half is skipped and counted.
+Audit of the other population-changing kinds (A):
+- bind: cannot name a refused problem after a checkpoint (its carrier exists, so the problem was bound before
+  the checkpoint; a second bind of it is refused as a duplicate). A bind of a NEW problem while another is refused
+  replays as recorded (fix of reading (2)).
+- admission: refused at apply on a shared population, so no admit row exists for a shared actor; on a flag-on
+  single actor (no shared population) the population is the actor's own and skipping it is actor-local.
+Reds: test_a_retire_replayed_over_a_refused_carrier_is_applied_and_named_in_the_port_read (owner and non-owner
+refused); test_a_solved_non_owner_taught_after_the_retire_reads_the_same_with_the_owner_refused (A: held answers
+byte-identical, unit absent; B: population bytes equal before/after the boot apart from retired_over naming the
+unit, no actor drives it); test_a_freeze_row_replays_into_the_population_with_its_owner_refused. The boot path is
+driven directly (restore of a tampered checkpoint map + `_g9_replay_event` over the later rows), as in the 2d-i
+replay reds.
+
+Port step 2 CLOSED (A+B 22:57Z, fd580eea). Folds:
+1. INVARIANT (A): every check that asks "which problems are solved" (the bind silence assertion, the retire's
+   binding read) either reads solved status from the lake's solve rows or is refused while any actor is refused.
+   Today the second holds: condition 1 refuses every retire, reading (2) refuses every bind at apply, admission on
+   a shared population is refused. So a skipped solve stamp (actor-local half of a refused actor's solve row) can
+   never make a solved problem look unsolved to a guard. Any new consumer of "solved" must honour this.
+2. (B) The "population inside a damaged carrier" red now has a case with a unit ADMITTED before the second bind
+   (test_replay_population_in_a_damaged_carrier_with_units_admitted_before_the_second_bind).

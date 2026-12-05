@@ -37,7 +37,7 @@ from collections.abc import Mapping
 from snn_data_lake.growth.arealization import NEUROMERES, REGION_COORDS, ZONES
 from snn_data_lake.growth.growth_program import GROWABLE
 from snn_data_lake.growth.placement import (
-    DENSITY_FIXTURE_PER_MM2,
+    DENSITY_ASSUMED_PER_MM2,
     DEPTH_BANDS,
     LAYER_NAMES,
     label_of,
@@ -453,10 +453,13 @@ CANDIDATE_COMPUTATION = {
 KNOWN_PROVISIONAL = {
     "snn_data_lake/growth/grower.py::label_percept": (
         "G4 Part B",
-        "percept units are placed at the G7 D6 FIXTURE site and density, marked "
-        "'provisional: G7 D6 fixture' in every birth row; no reader of their map position or "
-        "region is allowed until Part B records a density",
-        "2026-12-31",
+        "percept units are placed at the G7 D6 FIXTURE site at the ADOPTED density (2026-12-05, "
+        "placement.DENSITY_ASSUMED_PER_MM2, assumed, not measured; G4 Part B ended REFUSED), marked "
+        "in every birth row; still provisional: the site and centre, and no reader of their map "
+        "position or region is allowed until the owner's yes to a live read. The density trigger "
+        "of the 2026-12-05 dated line FIRED, so no runtime growth stop applies; on this date the "
+        "battery reds until the site's source is settled or the row is re-dated",
+        "2027-01-31",
     ),
     "snn_data_lake/growth/grower.py::migrate_legacy_percept": (
         "one-grower T2",
@@ -907,6 +910,10 @@ KNOWN_LABEL_READERS = {
     "snn_data_lake/growth/grown_cascade.py::link_distance_um": "the declared distance law (2026-12-05, reviewer D); its one caller, check_wiring, calls it only after both ends pass the MEASURED placement-source check",
     "snn_data_lake/growth/wiring_prior.py::attach_probabilities": "taught grown-segment return wiring; NG-SNN percept units have input rows only and are never wired (design section 2)",
     "snn_data_lake/growth/wiring_prior.py::xy": "taught grown-segment return wiring (as above)",
+    "snn_data_lake/instruments/g4_part_d.py::distance_shuffle": "G4 Part D generator: map cell of fixture/G3-runner units for the shuffle; never a percept unit",
+    "snn_data_lake/instruments/g4_part_d.py::twin_weights": "G4 Part D generator: twin wiring weights over fixture/G3-runner units (as attach_probabilities); never a percept unit",
+    "snn_data_lake/instruments/g4_part_d.py::planted_world": "G4 T2 fixture: sets the two planted witnesses' laminar depth (position[4]), never a percept unit",
+    "snn_data_lake/instruments/g4_part_d.py::shuffle_positions": "G4 T2 POS-SHUFFLED arm: permutes planted witness/decoy fixture positions, never a percept unit",
     "snn_data_lake/infra/brain_geometry.py::main": "module geometry self-check; no unit labels",
     "snn_data_lake/instruments/h01_distance_kernel.py::_gather": "H01 connectome records, not grown units",
     "snn_data_lake/instruments/h01_distance_kernel.py::calibrate_bands": "H01 connectome records",
@@ -988,7 +995,7 @@ def provisional_findings(today=None, src_root=None, table=None):
 #   live-home write, a transposed operand); this reads one keyword's argument. Sites read.
 def density_literal_findings(src_root=None):
     """GAP4 r21 6.4 (code condition C5, r8 R3): in src no numeric literal is passed as
-    `density_per_mm2`; every call passes placement.DENSITY_FIXTURE_PER_MM2 or a record reference. A
+    `density_per_mm2`; every call passes placement.DENSITY_ASSUMED_PER_MM2 or a record reference. A
     STATIC check, because the fixture and a production 2.7e4 are the same float. Any spelling is
     refused (2.7e4, 27000.0, 2.7e+4, 27_000, -x, a literal expression). Returns ["rel:line"]."""
     root = _root(src_root)
@@ -1077,7 +1084,7 @@ def _self_check():
         batch_id=0,
         seed=13015,
         centre_um=(0.0, 0.0),
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2,
         roles=("E",) * 8 + ("I",),
     )
     good = recs[0]

@@ -8,6 +8,7 @@ paths (2.12a); the one persisting-brain red runs under throwaway_home. No live l
 import hashlib
 import io
 import json
+import math
 
 import numpy as np
 import pytest
@@ -60,8 +61,8 @@ def test_adopted_rows_are_labelled_ticketed_journaled_units(ledger):
         row = live[uid]
         assert row["origin"] == "born" and row["encoder"] == "multimodal percept n=64"
         assert row["placement_source"] == GR.PLACEMENT_SOURCE
-        assert row["placement_inputs"]["density_per_mm2"] == 2.7e4
-        assert "fixture" in row["placement_inputs"]["density_source"]
+        assert row["placement_inputs"]["density_per_mm2"] == 1.1e5  # adopted 2026-12-05
+        assert "assumed, not measured" in row["placement_inputs"]["density_source"]
         w, b = eng._model.W[i].tolist(), float(eng._model.b[i])
         assert row["row_digest"] == GR.row_digest(w, b)
         assert eng.placement[i] == (row["position"][4], row["layer"], row["sign"])
@@ -578,8 +579,10 @@ def test_density_literal_red_and_the_real_tree(tmp_path):
 
 def test_provisional_debt_reds_past_its_date_and_when_stale():
     assert G.provisional_findings(today="2026-12-05") == []
-    late = G.provisional_findings(today="2027-01-01")
+    late = G.provisional_findings(today="2027-02-01")
     assert len(late) == len(G.KNOWN_PROVISIONAL) and all("expired" in f for f in late)
+    # the placement row was re-dated once (Part B REFUSED): only the legacy row lapses in January
+    assert len(G.provisional_findings(today="2027-01-01")) == 1
     stale = G.provisional_findings(
         today="2026-12-05", table={"snn_data_lake/growth/grower.py::gone": ("o", "w", "2026-12-31")}
     )
@@ -636,3 +639,35 @@ def test_each_refit_draws_from_its_own_candidate_seed(ledger, monkeypatch):
     blob = eng.growth_state_bytes()
     with np.load(io.BytesIO(blob)) as z:
         assert int(z["next_batch"]) == eng._next_batch >= ledger.next_batch_id()
+
+
+def test_the_density_change_moves_only_the_disc_radius():
+    """A's red (2026-12-05 density adoption): (depth, layer, sign) are byte-identical at the retired
+    2.7e4 and the adopted 1.1e5; density enters only radius_um, and the x/y offsets come from their
+    own RNG stream, so only x and y move (by the radius ratio sqrt(2.7e4 / 1.1e5))."""
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2, place_labeled
+
+    kw = dict(
+        unit_ids=list(range(40)), region="cortex", site=GR.PERCEPT_SITE, problem_id="percept",
+        batch_id=0, seed=9000, centre_um=(0.0, 0.0),
+    )  # fmt: skip
+    old = place_labeled(40, density_per_mm2=2.7e4, **kw)
+    new = place_labeled(40, density_per_mm2=DENSITY_ASSUMED_PER_MM2, **kw)
+    key = lambda r: (r["position"][4], r["layer"], r["sign"])  # noqa: E731
+    assert [repr(key(r)) for r in old] == [repr(key(r)) for r in new]
+    ratio = math.sqrt(2.7e4 / DENSITY_ASSUMED_PER_MM2)
+    for a, b in zip(old, new, strict=True):
+        assert math.isclose(b["position"][2], a["position"][2] * ratio, rel_tol=1e-9, abs_tol=1e-9)
+        assert math.isclose(b["position"][3], a["position"][3] * ratio, rel_tol=1e-9, abs_tol=1e-9)
+
+
+def test_no_src_file_uses_the_deprecated_fixture_name():
+    import pathlib
+
+    src = pathlib.Path(GR.__file__).resolve().parents[1]
+    hits = [
+        p.relative_to(src).as_posix()
+        for p in src.rglob("*.py")
+        if "DENSITY_FIXTURE" in p.read_text(encoding="utf-8")
+    ]
+    assert hits == ["growth/placement.py"]  # the alias's own definition

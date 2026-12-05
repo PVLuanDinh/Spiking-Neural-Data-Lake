@@ -275,10 +275,96 @@ def _return_need(value, reason):
         raise ValueError("G9 return refused: " + reason)
 
 
+#: the return carrier's keys in the pre-split order (step 2a keeps the saved tree byte-identical)
+PORT_LEARNED_KEYS = ("factory", "rows", "weights")
+PORT_EPISODE_KEYS = (
+    "eligibility",
+    "pre",
+    "post",
+    "pending",
+    "clock",
+    "last_event_id",
+    "reset_count",
+)
+PORT_STATE_KEYS = PORT_LEARNED_KEYS + PORT_EPISODE_KEYS
+
+
+class SparseRows:
+    """A per-row episode vector that stores only rows with activity (port step 2d-i, A+B 21:56Z):
+    a dict keyed by row index; a missing row reads as `default` (0.0 for eligibility, None for spike
+    times). A value equal to the default is not stored (a negative zero IS stored, so the dense form
+    is byte-identical). Length is the row count; iteration is the dense form in row order. Memory
+    is bounded by the rows that received activity this episode, not by the population; cleared at
+    reset."""
+
+    __slots__ = ("n", "default", "items")
+
+    def __init__(self, n, default, items=None):
+        self.n, self.default, self.items = n, default, {} if items is None else items
+
+    @classmethod
+    def from_dense(cls, values, default):
+        out = cls(len(values), default)
+        for k, v in enumerate(values):
+            out[k] = v
+        return out
+
+    def _resting(self, v):
+        if self.default is None:
+            return v is None
+        return type(v) is float and v == 0.0 and math.copysign(1.0, v) > 0
+
+    def __len__(self):
+        return self.n
+
+    def __getitem__(self, k):
+        if not 0 <= k < self.n:
+            raise IndexError(k)
+        return self.items.get(k, self.default)
+
+    def __setitem__(self, k, v):
+        if not 0 <= k < self.n:
+            raise IndexError(k)
+        if self._resting(v):
+            self.items.pop(k, None)
+        else:
+            self.items[k] = v
+
+    def __iter__(self):
+        return (self.items.get(k, self.default) for k in range(self.n))
+
+    def dense(self):
+        return list(self)
+
+    def clear(self):
+        self.items.clear()
+
+    def __eq__(self, other):
+        return list(self) == list(other)
+
+    __hash__ = None
+
+
+class ReturnLearned:
+    """The LEARNED half of a return port (multi-problem port step 2a): factory (provenance and
+    wiring record), rows and weights. It persists with the population; episode views share it."""
+
+    def __init__(self, factory, rows, weights):
+        self.factory, self.rows, self.weights = factory, rows, weights
+
+
 class GrownReturnPort:
     """Plastic afferents on ACTUAL born targets; the frozen input/out tables remain distinct."""
 
-    def __init__(self, units, birth_rows, source_ids, source_signs, attachments, rule):
+    def __init__(self, units, birth_rows, source_ids, source_signs, attachments, rule, wiring=None):
+        """`wiring` (multi-problem port design r2 item 2, PR 30 b86631ef): None = today's rule (any
+        attached source to any target). Else a pure function `(source_id, unit) -> bool`, consulted
+        ONCE per attachment here, when the return row is created, never at a read. Its identity
+        (module:qualname) and the rows it refused are recorded in `factory`, so a restore with a
+        different predicate is refused (`load_state_dict` compares factories). Only a plain
+        module-level function is accepted, so the name identifies it; a changed body needs a new
+        name. The None path adds
+        no key: its state is byte-identical to the port before the hook."""
         units = tuple(sorted(units, key=lambda u: u.unit_id))
         ids = tuple(u.unit_id for u in units)
         _return_need(units and len(ids) == len(set(ids)), "actual unique targets required")
@@ -355,8 +441,33 @@ class GrownReturnPort:
             )
             rows.append(dict(row))
             seen.add(key)
+        refused = []
+        if wiring is not None:
+            import sys
+            import types
+
+            # a recorded name must identify the predicate (A, 2026-12-05): only a plain module-level
+            # function with no bound parameters (no lambda, partial, closure, nested or default)
+            mod = sys.modules.get(getattr(wiring, "__module__", None))
+            _return_need(
+                type(wiring) is types.FunctionType
+                and wiring.__qualname__ == wiring.__name__ != "<lambda>"
+                and wiring.__closure__ is None
+                and wiring.__defaults__ is None
+                and wiring.__kwdefaults__ is None
+                and getattr(mod, wiring.__name__, None) is wiring,
+                "wiring must be a plain module-level function with no bound parameters",
+            )
+            by_id = {u.unit_id: u for u in units}
+            kept = []
+            for row in rows:
+                (kept if wiring(row["source"], by_id[row["target"]]) is True else refused).append(
+                    row
+                )
+            _return_need(kept, "wiring refused every return row: no return projection")
+            rows = kept
         _return_need(set(r["target"] for r in rows) == set(ids), "every target must be attached")
-        self.factory = {
+        factory = {
             "sources": list(source_ids),
             "signs": dict(source_signs),
             "targets": list(ids),
@@ -364,11 +475,23 @@ class GrownReturnPort:
             "attachments": copy.deepcopy(rows),
             "rule": dict(rule),
         }
-        self.rows = rows
-        self.weights = [r["weight"] for r in rows]
-        self.eligibility = [0.0] * len(rows)
-        self.pre = [None] * len(rows)
-        self.post = [None] * len(rows)
+        if wiring is not None:
+            factory["wiring"] = f"{wiring.__module__}:{wiring.__qualname__}"
+            factory["wiring_refused"] = [[r["source"], r["target"]] for r in refused]
+        self._learned = ReturnLearned(factory, rows, [r["weight"] for r in rows])
+        self._episode_init()
+
+    # port build step 2a (A+B 2026-12-05 21:22Z): the LEARNED half lives in `_learned` (persists
+    # with the population); this object is the actor's EPISODE view and holds no learned value.
+    factory = property(lambda self: self._learned.factory)
+    rows = property(lambda self: self._learned.rows)
+    weights = property(lambda self: self._learned.weights)
+
+    def _episode_init(self):
+        n = len(self._learned.rows)
+        self.eligibility = SparseRows(n, 0.0)
+        self.pre = SparseRows(n, None)
+        self.post = SparseRows(n, None)
         self.pending = []
         self.clock = 0.0
         self.last_event_id = None
@@ -518,32 +641,43 @@ class GrownReturnPort:
             self.clock, self.last_event_id = end, event_id
             self._validate_state()
         except BaseException:
+            # the learned weights are restored IN PLACE on the learned half (step 2a: `weights` is
+            # a read-only view of it, shared with the population)
+            weights, *episode = local
+            self._learned.weights[:] = weights
             (
-                self.weights,
                 self.eligibility,
                 self.pre,
                 self.post,
                 self.pending,
                 self.clock,
                 self.last_event_id,
-            ) = local
+            ) = episode
             raise
 
     def _validate_state(self):
         n = len(self.rows)
         _return_need(
-            all(
-                type(v) is list and len(v) == n
-                for v in (self.weights, self.eligibility, self.pre, self.post)
+            type(self.weights) is list
+            and len(self.weights) == n
+            and all(
+                type(v) is SparseRows and len(v) == n
+                for v in (self.eligibility, self.pre, self.post)
             ),
             "return state shape changed",
         )
         _return_need(
-            all(type(v) is float and math.isfinite(v) for v in self.weights + self.eligibility),
+            all(
+                type(v) is float and math.isfinite(v)
+                for v in [*self.weights, *self.eligibility.items.values()]
+            ),
             "nonfinite return state",
         )
         _return_need(
-            all(t is None or type(t) is float and math.isfinite(t) for t in self.pre + self.post),
+            all(
+                type(t) is float and math.isfinite(t)
+                for t in [*self.pre.items.values(), *self.post.items.values()]
+            ),
             "invalid spike history",
         )
         _return_need(
@@ -576,11 +710,23 @@ class GrownReturnPort:
             "invalid return event identity",
         )
 
+    def _flat(self):
+        """The one-object form of the carrier (learned + episode, in the pre-split key order), so
+        the saved tree is byte-identical to the port before step 2a."""
+        flat = object.__new__(type(self))
+        flat.__dict__.update(
+            {
+                k: v.dense() if type(v) is SparseRows else copy.deepcopy(v)
+                for k, v in ((k, getattr(self, k)) for k in PORT_STATE_KEYS)
+            }
+        )
+        return flat
+
     def state_dict(self):
         from snn_data_lake.readout.interaction_learning import _encode_state
 
         self._validate_state()
-        return {"schema": "g9.return.v1", "tree": _encode_state(self)}
+        return {"schema": "g9.return.v1", "tree": _encode_state(self._flat())}
 
     def load_state_dict(self, carrier):
         from snn_data_lake.readout.interaction_learning import _merge_state
@@ -591,15 +737,94 @@ class GrownReturnPort:
             and carrier["schema"] == "g9.return.v1",
             "return carrier schema",
         )
-        staged = copy.deepcopy(self)
-        _merge_state(staged, carrier["tree"])
+        flat = self._flat()
+        _merge_state(flat, carrier["tree"])
+        saved = flat.__dict__
         _return_need(
-            staged.factory == self.factory and staged.rows == self.rows,
+            saved["factory"] == self.factory and saved["rows"] == self.rows,
             "carrier factory/source/target/attachment provenance changed",
         )
+        staged = copy.deepcopy(self)
+        staged._learned.weights[:] = saved["weights"]
+        _return_need(
+            all(type(saved[k]) is list for k in ("eligibility", "pre", "post")),
+            "return state shape changed",
+        )
+        for k in PORT_EPISODE_KEYS:
+            v = saved[k]
+            if k in ("eligibility", "pre", "post"):
+                v = SparseRows.from_dense(v, 0.0 if k == "eligibility" else None)
+            setattr(staged, k, v)
         staged._validate_state()
-        self.__dict__.clear()
-        self.__dict__.update(staged.__dict__)
+        self._learned.weights[:] = staged._learned.weights
+        for k in PORT_EPISODE_KEYS:
+            setattr(self, k, getattr(staged, k))
+
+    def _episode_flat(self):
+        flat = object.__new__(type(self))
+        flat.__dict__.update(
+            {
+                k: v.dense() if type(v) is SparseRows else copy.deepcopy(v)
+                for k, v in ((k, getattr(self, k)) for k in PORT_EPISODE_KEYS)
+            }
+        )
+        return flat
+
+    def episode_state(self):
+        """The EPISODE half alone (port step 2d-i P1: an actor carrier on a shared population; the
+        learned half rides once, in the population carrier). Dense on save, over every row."""
+        from snn_data_lake.readout.interaction_learning import _encode_state
+
+        self._validate_state()
+        return {"schema": "g9.return.episode.v1", "tree": _encode_state(self._episode_flat())}
+
+    def load_episode_state(self, carrier):
+        """Restore the episode half only; the learned half is never written. Refuses a carrier
+        whose entries name a row this population lacks (or omit one it holds)."""
+        from snn_data_lake.readout.interaction_learning import _merge_state
+
+        _return_need(
+            type(carrier) is dict
+            and set(carrier) == {"schema", "tree"}
+            and carrier["schema"] == "g9.return.episode.v1",
+            "return episode carrier schema",
+        )
+        flat = self._episode_flat()
+        _merge_state(flat, carrier["tree"])
+        saved = flat.__dict__
+        n = len(self.rows)
+        _return_need(
+            all(
+                type(saved[k]) is list and len(saved[k]) == n
+                for k in ("eligibility", "pre", "post")
+            ),
+            "episode carrier names a row the population lacks",
+        )  # a pending entry naming an absent row is refused by _validate_state below
+        staged = object.__new__(type(self))
+        staged._learned = self._learned
+        for k in PORT_EPISODE_KEYS:
+            v = saved[k]
+            if k in ("eligibility", "pre", "post"):
+                v = SparseRows.from_dense(v, 0.0 if k == "eligibility" else None)
+            setattr(staged, k, v)
+        staged._validate_state()
+        for k in PORT_EPISODE_KEYS:
+            setattr(self, k, getattr(staged, k))
+
+    def view(self):
+        """A second EPISODE view on the same learned half, with fresh episode state."""
+        other = object.__new__(type(self))
+        other._learned = self._learned
+        other._episode_init()
+        return other
+
+    def view_on(self, learned):
+        """An episode view of this port's kind on another learned half (port step 2d-i: the
+        population's), with fresh episode state sized to that half's rows."""
+        other = object.__new__(type(self))
+        other._learned = learned
+        other._episode_init()
+        return other
 
     def eligible_circuits(self):
         """Explicit G6-facing source-owned identities, not a whole-Brain census."""
@@ -616,9 +841,8 @@ class GrownReturnPort:
 
     def reset_context(self):
         """Journaled explicit context reset; learned weights remain, counted honestly."""
-        self.eligibility[:] = [0.0] * len(self.rows)
-        self.pre[:] = [None] * len(self.rows)
-        self.post[:] = [None] * len(self.rows)
+        for v in (self.eligibility, self.pre, self.post):
+            v.clear()
         self.pending.clear()
         self.reset_count += 1
 

@@ -266,7 +266,9 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # name: measured by import 344, set difference exactly gap4_cap_printer: 343 + 1 = 344.
     # 2026-12-05, PR 33 (draft only): readout.block_rank is a REGIONS-only moved name (dated EXEMPT
     # row, no caller): measured by import 345, set difference exactly block_rank: 344 + 1 = 345.
-    assert len(S._MOVED) == 345 and "claustrum" not in S._MOVED
+    # 2026-12-05/G4 Part D (PR 36 merging PR 23): instruments.g4_part_d is a REGIONS row only,
+    # differing from its region, so _MOVED gains exactly that name: 345 + 1 = 346.
+    assert len(S._MOVED) == 346 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

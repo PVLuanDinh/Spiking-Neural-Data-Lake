@@ -63,6 +63,16 @@ LINE_SET_OPS = ("solved",)
 RANK_RULE = "rank_code v1"
 
 
+#: the `trial` of a retire on an UNSOLVED owner (retire guard, C+D 2026-12-05 20:56Z): the retire is
+#: the owner's own growth step, journaled with no trial, and its row says so.
+RETIRE_UNTRIALED = "untrialed: no loss defined: owner unsolved"
+#: the sentence every retire row carries (chat leg, C+D 2026-12-05 21:00Z)
+RETIRE_RECOVERY = (
+    "the unit's learned out weights and feed column leave the carrier and are recoverable only by"
+    " deterministic journal replay (the retire value carries only unit_id)"
+)
+
+
 class PosedRefused(ValueError):
     pass
 
@@ -576,7 +586,13 @@ def posed_source(value):
     common = {"op", "problem_id"}
     need(type(value.get("problem_id")) is str and value["problem_id"], "problem identity")
     if op == "bind":
-        need(set(value) == common | {"factory"}, "bind fields")
+        # `population` (port step 2b, A+B 2026-12-05 21:36Z): present, and True, only on a bind made
+        # by a Brain constructed with multi_problem_port=True; a flag-off bind row is unchanged
+        need(
+            set(value) == common | {"factory"}
+            or (set(value) == common | {"factory", "population"} and value["population"] is True),
+            "bind fields",
+        )
         f = value["factory"]
         need(
             type(f) is dict
@@ -719,12 +735,51 @@ def posed_source(value):
             "admission fields",
         )
     elif op == "retire":
-        # one-grower T6c piece B (2026-12-05): the unit is named by its ID, never by position
+        # one-grower T6c piece B (2026-12-05): the unit is named by its ID, never by position.
+        # `trial` (retire guard, C+D 2026-12-05 20:56Z): the judged read of a solved owner
+        # (zero lost), or UNTRIALED on an unsolved owner, so a later reader tells them apart.
+        trial, leg = value.get("trial"), value.get("chat_leg")
         need(
-            set(value) == common | {"unit_id"}
+            set(value) == common | {"unit_id", "trial", "chat_leg"}
             and type(value["unit_id"]) is int
             and value["unit_id"] >= 0,
             "retire names one unit by its id",
+        )
+        need(
+            trial == RETIRE_UNTRIALED
+            or (
+                type(trial) is dict
+                and set(trial) == {"judged", "items", "lost"}
+                and type(trial["judged"]) is list
+                and all(type(p) is str for p in trial["judged"])
+                and type(trial["items"]) is int
+                and trial["items"] > 0
+                and trial["lost"] == 0
+                and type(trial["lost"]) is int
+            ),
+            "retire trial is a zero-loss judged read or untrialed on an unsolved owner",
+        )
+        need(
+            type(leg) is dict
+            and set(leg) == {"published", "out_norm", "recovery"}
+            and (leg["published"] is None or type(leg["published"]) is str)
+            and leg["published"] != value["problem_id"]
+            and type(leg["out_norm"]) is float
+            and math.isfinite(leg["out_norm"])
+            and leg["out_norm"] >= 0.0
+            and leg["recovery"] == RETIRE_RECOVERY,
+            "retire names the chat leg (published problem, out-weight norm, recovery sentence)",
+        )
+    elif op == "solved" and "frozen" in value:
+        # port step 2b: the freeze set written on the solve row (flag-on Brains only); read, never
+        # recomputed, by every later deposit check
+        frozen = value["frozen"]
+        need(
+            set(value) == common | {"frozen"}
+            and type(frozen) is list
+            and all(type(u) is int and u >= 0 for u in frozen)
+            and frozen == sorted(set(frozen)),
+            "solve row freeze set: sorted distinct unit ids",
         )
     else:
         need(set(value) == common, "reset/solved fields")
@@ -820,11 +875,180 @@ def units_from_rows(rows, label_count):
     return tuple(units)
 
 
+#: an actor carrier on a shared population (step 2d-i P1): its segment and its episode view only
+SHARED_ACTOR_SCHEMA = "g9.posed.actor.shared.v1"
+
+
+class GrownPopulation:
+    """The multi-problem port's population (design PR 30 b86631ef, build steps 1 and 2a): the grown
+    units, the pool-by-unit feed and the LEARNED half of the return port (`learned`, a
+    grown_code.ReturnLearned: rows and weights), in ONE object. The episode state of the return
+    port is the actor's own view (`actor.port`), never here. Each actor still builds its own
+    population, with the port's default wiring, so one problem is byte-identical to the build
+    before it (R-SINGLE-IDENTICAL); step 2b makes the Brain own one population that every actor
+    reads. Nothing here branches on a problem id."""
+
+    def __init__(self):
+        self.units, self.feed, self.learned = (), [], None
+        #: unit ids frozen by solve rows (port step 2b; flag-on Brains only, empty otherwise)
+        self.frozen = frozenset()
+        #: {problem_id: [ids]} per solve row (step 2d-i); `frozen` is their union
+        self.frozen_by = {}
+        #: [[new problem, [unsolved problems mid-episode at that bind]]] (step 2d-i, counted)
+        self.mid_episode_binds = []
+        #: {refused problem: [unit ids]} retires replayed while that problem's carrier was refused
+        #: (step 2d-ii, B): its kept carrier predates them, so the port read names them
+        self.retired_over = {}
+
+    def freeze(self, problem_id, ids):
+        self.frozen_by[problem_id] = list(ids)
+        self.frozen = frozenset(u for v in self.frozen_by.values() for u in v)
+
+    def state(self):
+        """The ONE population carrier (step 2d-i P1): units, feed, the learned half, frozen_by."""
+        learned = self.learned
+        return {
+            "schema": "g9.posed.population.v1",
+            "units": unit_rows(self.units),
+            "feed": copy.deepcopy(self.feed),
+            "learned": None
+            if learned is None
+            else {
+                "factory": copy.deepcopy(learned.factory),
+                "rows": copy.deepcopy(learned.rows),
+                "weights": list(learned.weights),
+            },
+            "frozen_by": copy.deepcopy(self.frozen_by),
+            "mid_episode_binds": copy.deepcopy(self.mid_episode_binds),
+            "retired_over": copy.deepcopy(self.retired_over),
+        }
+
+    @classmethod
+    def from_state(cls, saved):
+        from snn_data_lake.growth.grown_code import ReturnLearned
+        from snn_data_lake.readout import _IXN_INTENTS
+
+        _need(
+            type(saved) is dict
+            and set(saved)
+            == {
+                "schema",
+                "units",
+                "feed",
+                "learned",
+                "frozen_by",
+                "mid_episode_binds",
+                "retired_over",
+            }
+            and saved["schema"] == "g9.posed.population.v1"
+            and type(saved["frozen_by"]) is dict
+            and type(saved["mid_episode_binds"]) is list,
+            "complete population carrier",
+        )
+        out = cls()
+        out.units = units_from_rows(saved["units"], len(_IXN_INTENTS))
+        out.feed = copy.deepcopy(saved["feed"])
+        lr = saved["learned"]
+        out.learned = (
+            None
+            if lr is None
+            else ReturnLearned(
+                copy.deepcopy(lr["factory"]), copy.deepcopy(lr["rows"]), list(lr["weights"])
+            )
+        )
+        for pid, ids in sorted(saved["frozen_by"].items()):
+            out.freeze(pid, ids)
+        out.mid_episode_binds = copy.deepcopy(saved["mid_episode_binds"])
+        out.retired_over = copy.deepcopy(saved["retired_over"])
+        return out
+
+    def restore_in_place(self, saved):
+        """Roll the population back to `saved` (a `state()`), keeping the learned half's identity
+        (every actor's view holds it)."""
+        other = type(self).from_state(saved)
+        self.units, self.feed = other.units, other.feed
+        if self.learned is not None and other.learned is not None:
+            self.learned.factory.clear()
+            self.learned.factory.update(other.learned.factory)
+            self.learned.rows[:] = other.learned.rows
+            self.learned.weights[:] = other.learned.weights
+        else:
+            _need(self.learned is None and other.learned is None, "population learned half")
+        self.frozen_by, self.frozen = other.frozen_by, other.frozen
+        self.mid_episode_binds = other.mid_episode_binds
+        self.retired_over = other.retired_over
+
+
+def _without(population, uid):
+    """Port step 2d-ii: a NEW population without unit `uid`. Its unit row, feed column, return
+    rows (with their weights) and port-factory entries leave together; every other entry keeps its
+    bytes and order. `frozen_by` is the solve rows' record and stays as written."""
+    out = type(population).from_state(population.state())
+    ids = [u.unit_id for u in out.units]
+    _need(uid in ids, "retire names a unit the population holds, by its id")
+    k = ids.index(uid)
+    out.units = out.units[:k] + out.units[k + 1 :]
+    out.feed = [row[:k] + row[k + 1 :] for row in out.feed]
+    lr = out.learned
+    keep = [i for i, r in enumerate(lr.rows) if r["target"] != uid]
+    lr.rows[:] = [lr.rows[i] for i in keep]
+    lr.weights[:] = [lr.weights[i] for i in keep]
+    f = lr.factory
+    f["targets"] = [t for t in f["targets"] if t != uid]
+    f["birth_rows"] = [p for p in f["birth_rows"] if p[0] != uid]
+    f["attachments"] = [a for a in f["attachments"] if a["target"] != uid]
+    if "wiring_refused" in f:
+        f["wiring_refused"] = [p for p in f["wiring_refused"] if p[1] != uid]
+    return out
+
+
+def population_prefix_holds(before, population):
+    """Guard 2 over the whole population (step 2d-i P5): after an append, every held unit, feed
+    column, return row, weight (bit for bit), factory entry and freeze row is unchanged."""
+    import struct
+
+    after = population.state()
+    n, lb, la = len(before["units"]), before["learned"], after["learned"]
+    r = len(lb["rows"])
+    grown = ("targets", "birth_rows", "attachments")
+    _need(
+        after["units"][:n] == before["units"]
+        and all(a[:n] == b for a, b in zip(after["feed"], before["feed"], strict=True))
+        and la["rows"][:r] == lb["rows"]
+        and struct.pack(f"{r}d", *la["weights"][:r]) == struct.pack(f"{r}d", *lb["weights"])
+        and all(la["factory"][k][: len(lb["factory"][k])] == lb["factory"][k] for k in grown)
+        and all(la["factory"][k] == v for k, v in lb["factory"].items() if k not in grown)
+        and after["frozen_by"] == before["frozen_by"],
+        "guard 2: an append moved a held unit, feed column, row, weight or freeze row",
+    )
+
+
+def _population_field(name):
+    return property(
+        lambda self: getattr(self.population, name),
+        lambda self, value: setattr(self.population, name, value),
+    )
+
+
 class PosedActor:
     """Real pool, Part D reader, actual grown segment/feed and plastic return state."""
 
-    def __init__(self, factory, birth_records, reservoir_of):
+    # the actor's units and feed live in its GrownPopulation (port build step 1); its return
+    # port is its own EPISODE view whose learned half is `population.learned` (step 2a)
+    units = _population_field("units")
+    feed = _population_field("feed")
+
+    def __init__(self, factory, birth_records, reservoir_of, population=None, *, attach=False):
+        """`population` (multi-problem port step 2d-i, flag-on Brains only): the Brain's shared
+        population. The actor is built on its own segment as before, then JOINS it: appended
+        (`attach=False`, a bind) or checked already present (`attach=True`, a restore)."""
         import numpy as np
+
+        self.population = GrownPopulation()
+        #: True once this actor's segment sits in a population another actor joined (step 2d-i):
+        #: its carrier then holds its segment and episode view only (P1), its rollback leaves the
+        #: population to the Brain's one snapshot (P3)
+        self.shared = False
 
         from snn_data_lake.growth.grown_code import GrownReturnPort
         from snn_data_lake.growth.grown_feed import check_feed
@@ -916,20 +1140,90 @@ class PosedActor:
             )
         else:
             _need(not factory["attachments"], "empty pre-growth segment cannot have return targets")
+        self.population.learned = None if self.port is None else self.port._learned
+        if population is not None:
+            self._join(population, attach)
         self.reader.return_port = self.port  # state_mark's digest covers the port's weights
         self.clock = 0.0
         self.last_event_id = None
         self.return_neutered = False
         self.reads = self.teaches = 0
 
+    def segment_ids(self):
+        """This actor's own units (its factory segment; bookkeeping under the port)."""
+        return [r["unit_id"] for r in self.factory["units"]]
+
+    def segment_units(self):
+        ids = set(self.segment_ids())
+        return tuple(u for u in self.units if u.unit_id in ids)
+
+    def segment_feed(self):
+        ids = set(self.segment_ids())
+        cols = [k for k, u in enumerate(self.units) if u.unit_id in ids]
+        return [[row[k] for k in cols] for row in self.feed]
+
+    def _join(self, shared, attach):
+        """Step 2d-i P5: every check BEFORE any write; then append (or verify on restore)."""
+        own_units, own_feed, own = self.population.units, self.population.feed, self.port
+        _need(own is not None and shared.learned is not None, "port actors hold units")
+        sl, ol = shared.learned, own._learned
+        _need(
+            all(sl.factory[k] == ol.factory[k] for k in ("sources", "signs", "rule"))
+            and sl.factory.get("wiring") == ol.factory.get("wiring"),
+            "one return source vocabulary, sign set, rule and wiring per population",
+        )
+        own_ids = [u.unit_id for u in own_units]
+        if attach:
+            by_id = {u.unit_id: u for u in shared.units}
+            col = {u.unit_id: k for k, u in enumerate(shared.units)}
+            held = {r["target"] for r in sl.rows}
+            _need(
+                all(by_id.get(u.unit_id) == u for u in own_units)
+                and set(own_ids) <= held
+                and all(r in sl.rows for r in ol.rows)
+                and all(
+                    [row[col[i]] for i in own_ids] == mine
+                    for row, mine in zip(shared.feed, own_feed, strict=True)
+                ),
+                "actor segment differs from the population carrier",
+            )
+        else:
+            _need(
+                min(own_ids) > max((u.unit_id for u in shared.units), default=-1),
+                "port append: new unit ids must exceed every held id (append order = id order)",
+            )
+            _need(len(shared.feed) == len(own_feed), "one pool width per population")
+            shared.units = tuple(shared.units) + tuple(own_units)
+            shared.feed = [a + b for a, b in zip(shared.feed, own_feed, strict=True)]
+            for key in ("targets", "birth_rows", "attachments"):
+                sl.factory[key].extend(copy.deepcopy(ol.factory[key]))
+            sl.rows.extend(ol.rows)
+            sl.weights.extend(ol.weights)
+        self.population = shared
+        self.port = own.view_on(sl)
+        self.shared = True
+
+    def grow_view(self):
+        """After an append, this actor's episode view spans the new rows (sparse: no memory)."""
+        if self.port is not None:
+            for v in (self.port.eligibility, self.port.pre, self.port.post):
+                v.n = len(self.port.rows)
+
     def snapshot(self):
+        if self.shared:  # P3: the population (units, feed, learned half) is the Brain's snapshot
+            port = self.port.episode_state()
+            units = feed = None
+        else:
+            port = None if self.port is None else self.port.state_dict()
+            units, feed = self.units, copy.deepcopy(self.feed)
         return {
+            "shared": self.shared,
             "factory": copy.deepcopy(self.factory),
             "neutered": self.return_neutered,
             "reader": self.reader.snapshot(),
-            "port": None if self.port is None else self.port.state_dict(),
-            "units": self.units,
-            "feed": copy.deepcopy(self.feed),
+            "port": port,
+            "units": units,
+            "feed": feed,
             "clock": self.clock,
             "event": self.last_event_id,
             "reads": self.reads,
@@ -939,9 +1233,13 @@ class PosedActor:
     def rollback(self, snap):
         self.factory, self.return_neutered = snap["factory"], snap["neutered"]
         self.reader.rollback(snap["reader"])
-        if self.port is not None:
-            self.port.load_state_dict(snap["port"])
-        self.units, self.feed = snap["units"], snap["feed"]
+        self.shared = snap["shared"]  # a failed join rolls an actor back to its own population
+        if self.shared:
+            self.port.load_episode_state(snap["port"])
+        else:
+            if self.port is not None:
+                self.port.load_state_dict(snap["port"])
+            self.units, self.feed = snap["units"], snap["feed"]
         self.clock, self.last_event_id = snap["clock"], snap["event"]
         self.reads, self.teaches = snap["reads"], snap["teaches"]
 
@@ -1020,6 +1318,8 @@ class PosedActor:
         if value["op"] == "solved":
             self.validate_effect(value)
             self.reader.solved = self.reader.line_stamp()
+            if "frozen" in value:  # port step 2b: the recorded set, never recomputed
+                self.population.freeze(self.factory["problem_id"], value["frozen"])
             self.last_event_id = event_id
             return None
         _need(
@@ -1120,11 +1420,47 @@ class PosedActor:
                 end=end,
                 reward=reward,
                 learn=value["op"] == "teach" and self.reader.arm != "RSTDP_NOTUNE",
-                eligible=tuple(value["return_mask"]),
+                eligible=tuple(
+                    m and r["target"] not in self.population.frozen
+                    for m, r in zip(value["return_mask"], self.port.rows, strict=True)
+                )
+                if self.population.frozen
+                else tuple(value["return_mask"]),
                 neutered=value["return_neutered"],
             )
         self.clock, self.last_event_id = end, event_id
         return answer
+
+    def freeze_set(self):
+        """Port step 2b (A+B 21:22Z; folds 21:52Z): the unit ids that fire on any taught text of
+        this problem under the conditions a held read uses, by the same latency function the reads
+        use. Pure: no state moves. Written on the solve row; never recomputed.
+        - Return context: a held read (`read_held`) calls `port.reset_context()` first, and `_effect`
+          reads the afferents ONCE per event, before its turn loop, so every held read runs with
+          empty arrivals; `afferents={}` is that condition (pinned by a red that compares this set
+          with the crossings recorded inside real held reads).
+        - Texts: every epoch of `teach_epochs` is the same teach items in another order (only the
+          order, and for U_S the label, changes), so the first epoch holds every distinct taught
+          text (pinned by a red over 8 epochs of every registered problem)."""
+        return self.fires_on_taught(self.units)
+
+    def fires_on_taught(self, units):
+        """The ids among `units` that cross on any taught text of this problem under held-read
+        conditions (freeze_set's function; also step 2d-i's admission assertion: a second bind's
+        units must be silent on every solved problem's taught texts)."""
+        from snn_data_lake.growth.grown_code import latencies
+        from snn_data_lake.readout import inseparable_problem as ip
+        from snn_data_lake.readout import taught_problems as tp
+
+        if not units:
+            return []
+        (epoch,) = tp.PROBLEMS[self.factory["problem_id"]].teach_epochs(self.factory["seed"], 1)
+        tau, fired = self.reader.learner.tau, set()
+        for episode in epoch:
+            for turn in episode:
+                crossing = latencies(units, ip.ranks(turn.text), tau, afferents={})
+                fired |= {u.unit_id for u, t in zip(units, crossing, strict=True) if t is not None}
+        return sorted(fired)
 
     def read_held(self, turns, *, pool=None, left_units=(), return_neutered=False):
         """R4's read: this actor's answer to one label-free episode with learning OFF, on a
@@ -1155,13 +1491,19 @@ class PosedActor:
             self.rollback(snap)
 
     def state_dict(self, bind=False):
+        if self.shared:  # step 2d-i P1: segment + episode view; the population rides once beside
+            schema, units, feed = SHARED_ACTOR_SCHEMA, self.segment_units(), self.segment_feed()
+            port = self.port.episode_state()
+        else:
+            schema, units, feed = "g9.posed.actor.v1", self.units, copy.deepcopy(self.feed)
+            port = None if self.port is None else self.port.state_dict()
         return {
-            "schema": "g9.posed.actor.v1",
+            "schema": schema,
             "factory": copy.deepcopy(self.factory),
-            "units": unit_rows(self.units),
-            "feed": copy.deepcopy(self.feed),
+            "units": unit_rows(units),
+            "feed": feed,
             "reader": self.reader.state_dict(bind=bind),
-            "port": None if self.port is None else self.port.state_dict(),
+            "port": port,
             "clock": self.clock,
             "event": self.last_event_id,
             "neutered": self.return_neutered,
@@ -1280,8 +1622,46 @@ class PosedActor:
         staged.return_neutered = self.return_neutered
         return staged
 
+    def retired_onto(self, value, birth_records, population):
+        """Port step 2d-ii: this actor restaged on `population` (the population without the retired
+        unit). The owner's factory drops the unit exactly as `retired` does; every actor keeps its
+        reader and its episode entries for every kept row, matched by (source, target)."""
+        uid = value["unit_id"]
+        factory = copy.deepcopy(self.factory)
+        seg = self.segment_ids()
+        if uid in seg:
+            _need(factory["population_origin"] == "born", "constructed control retires nothing")
+            k = seg.index(uid)
+            for key in ("units", "birth_rows"):
+                factory[key] = [r for r in factory[key] if r["unit_id"] != uid]
+            factory["w_feed"] = [row[:k] + row[k + 1 :] for row in factory["w_feed"]]
+            factory["attachments"] = [r for r in factory["attachments"] if r["target"] != uid]
+            del factory["out_eligible"][k]
+        staged = type(self)(
+            factory, birth_records, self.reader.reservoir_of, population, attach=True
+        )
+        staged.reader.load_state_dict(self.reader.state_dict())
+        old_index = {(r["source"], r["target"]): i for i, r in enumerate(self.port.rows)}
+        new_index = {}
+        for new_k, r in enumerate(staged.port.rows):
+            old_k = old_index[(r["source"], r["target"])]
+            new_index[old_k] = new_k
+            for attr in ("eligibility", "pre", "post"):
+                getattr(staged.port, attr)[new_k] = getattr(self.port, attr)[old_k]
+        staged.port.pending = [(new_index[i], t) for i, t in self.port.pending if i in new_index]
+        for attr in ("clock", "last_event_id", "reset_count"):
+            setattr(staged.port, attr, getattr(self.port, attr))
+        staged.port._validate_state()
+        staged.clock, staged.last_event_id = self.clock, self.last_event_id
+        staged.reads, staged.teaches = self.reads, self.teaches
+        staged.return_neutered = self.return_neutered
+        return staged
+
     @classmethod
-    def restore(cls, saved, birth_records, reservoir_of, accept_code_change=False):
+    def restore(cls, saved, birth_records, reservoir_of, accept_code_change=False, population=None):
+        """`population` (step 2d-i P2): the restored shared population; the actor ATTACHES to it
+        (its segment must already be there) and its carrier must be the shared form, and the
+        shared form restores only with one."""
 
         _need(
             type(saved) is dict
@@ -1299,17 +1679,25 @@ class PosedActor:
                 "reads",
                 "teaches",
             }
-            and saved["schema"] == "g9.posed.actor.v1",
+            and saved["schema"]
+            == ("g9.posed.actor.v1" if population is None else SHARED_ACTOR_SCHEMA),
             "complete actor carrier",
         )
-        staged = cls(saved["factory"], birth_records, reservoir_of)
+        if population is None:
+            staged = cls(saved["factory"], birth_records, reservoir_of)
+            units, feed = staged.units, staged.feed
+        else:
+            staged = cls(saved["factory"], birth_records, reservoir_of, population, attach=True)
+            units, feed = staged.segment_units(), staged.segment_feed()
         _need(
-            unit_rows(staged.units) == saved["units"] and staged.feed == saved["feed"],
+            unit_rows(units) == saved["units"] and feed == saved["feed"],
             "admitted population/feed differs from the saved factory",
         )
         staged.reader.load_state_dict(saved["reader"], accept_code_change=accept_code_change)
         _need((staged.port is None) == (saved["port"] is None), "missing actual return carrier")
-        if staged.port is not None:
+        if staged.shared:
+            staged.port.load_episode_state(saved["port"])
+        elif staged.port is not None:
             staged.port.load_state_dict(saved["port"])
         _need(
             type(saved["neutered"]) is bool
@@ -1335,14 +1723,16 @@ class PosedActor:
 
 def actor_context(actor):
     """Primitive learned carrier shared with the ACTUAL 52-input Brain chat learner."""
+    seg = actor.segment_units()  # the operated actor's SEGMENT (port step 2d-i P4; = all, flag off)
     aff = (
         {}
         if actor.port is None
         else actor.port.context(actor.units, actor.clock, neutered=actor.return_neutered)
     )
+    aff = {u.unit_id: aff[u.unit_id] for u in seg if u.unit_id in aff}
     return {
         "problem_id": actor.factory["problem_id"],
-        "units": unit_rows(actor.units),
+        "units": unit_rows(seg),
         "afferents": [[uid, [[t, w] for t, w in aff[uid]]] for uid in sorted(aff)],
         "t_post_g": actor.factory["t_post_g"],
         "out_eligible": copy.deepcopy(actor.factory["out_eligible"]),
@@ -1359,19 +1749,22 @@ def sync_actor_context(ixn, actors):
     _need(pid in actors, "live context lacks its real owner actor")
     actor = actors[pid]
     updated = units_from_rows(context["units"], len(ixn.responses))
+    seg = actor.segment_units()
     _need(
-        len(updated) == len(actor.units)
+        len(updated) == len(seg)
         and all(
             (a.unit_id, a.w_in, a.threshold, a.window, a.sign, a.active)
             == (b.unit_id, b.w_in, b.threshold, b.window, b.sign, b.active)
-            for a, b in zip(actor.units, updated, strict=True)
+            for a, b in zip(seg, updated, strict=True)
         ),
         "chat changed immutable population",
     )
-    actor.units = updated
+    # written back per unit id (port step 2d-i P4; the whole population when the flag is off)
+    by_id = {u.unit_id: u for u in updated}
+    actor.units = tuple(by_id.get(u.unit_id, u) for u in actor.units)
     actor.factory["units"] = unit_rows(updated)
     if actor.port is not None:
-        actor.port.validate_population(updated)
+        actor.port.validate_population(actor.units)
 
 
 def _chat_context(ixn):

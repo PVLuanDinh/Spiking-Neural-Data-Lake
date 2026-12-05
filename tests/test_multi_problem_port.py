@@ -2,11 +2,12 @@
 confirmed by reviewers A and B at b86631ef; build record multi-problem-port-build-1205.md).
 R-SINGLE-IDENTICAL first: one problem, default wiring, the actor's answers and full state are
 byte-identical to the single-actor build before the port existed. The golden digest below was
-computed on PR 23 at ddbd7ebd (before any port code) by `_trace` itself."""
+recorded before any port code by `_trace` itself (see GOLDEN)."""
 
 import hashlib
 import json
 
+import pytest
 from test_g9_posed_actor import _admit, _bind, _episode, _teach
 from test_r2_replay_hydration import _private_brain
 
@@ -28,13 +29,13 @@ def _no_receipt(value):
     return value
 
 
-def _trace():
+def _trace(private=None):
     """Bind ii.xor (2 born units), teach twice, read once with learning off, admit one unit, teach
     again: every answer and the actor's full state_dict after each step, as one canonical string."""
     from snn_data_lake.readout.taught_problems import Turn
 
     out = []
-    with _private_brain() as (brain, _):
+    with (private or _private_brain)() as (brain, _):
         ledger, _factory, actor = _bind(brain)
 
         def snap(tag, answer=None):
@@ -62,3 +63,256 @@ def _trace():
 def test_r_single_identical_one_problem_default_wiring():
     digest = hashlib.sha256(_trace().encode()).hexdigest()
     assert GOLDEN is not None and digest == GOLDEN, digest
+
+
+def _always(source, unit):
+    return True
+
+
+def _also_always(source, unit):
+    return True
+
+
+def _never(source, unit):
+    return False
+
+
+def _kw_defaulted(source, unit, *, thr=0.3):
+    return thr > 0
+
+
+def _port_args():
+    """GrownReturnPort arguments from a real bound ii.xor actor (fixture units)."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        f = actor.port.factory
+        return (
+            actor.units,
+            dict(f["birth_rows"]),
+            tuple(f["sources"]),
+            dict(f["signs"]),
+            f["attachments"],
+            f["rule"],
+        )
+
+
+def test_r_wiring_default_none_and_always_true_build_the_same_rows():
+    """R-WIRING-DEFAULT (design r2 item 2). wiring=None adds nothing to the port's state (the None
+    path is the R-SINGLE-IDENTICAL path). An always-true predicate keeps every row: state equal to
+    None's except the two keys r2 requires it to record (its identity, the rows it refused = []).
+    An always-false predicate yields no return rows and says so."""
+    from snn_data_lake.growth.grown_code import GrownReturnPort
+
+    args = _port_args()
+    plain = GrownReturnPort(*args)
+    default = GrownReturnPort(*args, wiring=None)
+    wired = GrownReturnPort(*args, wiring=_always)
+    assert default.state_dict() == plain.state_dict() and "wiring" not in plain.factory
+    assert (
+        wired.factory["wiring"] == f"{__name__}:_always" and wired.factory["wiring_refused"] == []
+    )
+    # every state key except the two recorded identity keys is byte-identical (A+B fold 1)
+    rest = {k: v for k, v in wired.factory.items() if k not in ("wiring", "wiring_refused")}
+    assert json.dumps(rest, sort_keys=True) == json.dumps(plain.factory, sort_keys=True)
+    from snn_data_lake.growth.grown_code import PORT_STATE_KEYS
+
+    keys = PORT_STATE_KEYS
+    assert sorted(vars(wired)) == sorted(vars(plain))
+
+    def bytes_of(port):  # the dense saved form (episode vectors are sparse since 2d-i)
+        flat = port._flat().__dict__
+        return json.dumps({k: flat[k] for k in keys if k != "factory"})
+
+    assert bytes_of(wired) == bytes_of(plain)
+    # and every read output: the context read at the same start, neutered and not
+    for neutered in (False, True):
+        a = plain.context(args[0], 0.0, neutered=neutered)
+        assert json.dumps(wired.context(args[0], 0.0, neutered=neutered)) == json.dumps(a)
+    with pytest.raises(ValueError, match="wiring refused every return row"):
+        GrownReturnPort(*args, wiring=_never)
+
+
+def test_r_wiring_identity_restore_with_another_predicate_is_refused():
+    """R-WIRING-IDENTITY (design r2): restore refuses a carrier saved under a different predicate,
+    in both directions, and accepts its own."""
+    from snn_data_lake.growth.grown_code import GrownReturnPort
+
+    args = _port_args()
+    wired = GrownReturnPort(*args, wiring=_always)
+    GrownReturnPort(*args, wiring=_always).load_state_dict(wired.state_dict())  # control
+    for other in (GrownReturnPort(*args), GrownReturnPort(*args, wiring=_also_always)):
+        with pytest.raises(ValueError, match="provenance changed"):
+            other.load_state_dict(wired.state_dict())
+
+
+def test_r_wiring_refuses_a_predicate_its_name_does_not_identify():
+    """A's pin (2026-12-05): a lambda, a partial, a closure, a nested function or one with a
+    default carries parameters `module:qualname` does not record, so each is refused."""
+    import functools
+
+    from snn_data_lake.growth.grown_code import GrownReturnPort
+
+    args = _port_args()
+
+    def nested(source, unit):
+        return True
+
+    flag = True
+
+    def closure(source, unit):
+        return flag
+
+    def defaulted(source, unit, keep=True):
+        return keep
+
+    class Callable:
+        def __call__(self, source, unit):
+            return True
+
+    for bad in (
+        lambda source, unit: True,
+        functools.partial(_also_always),
+        nested,
+        closure,
+        defaulted,
+        _kw_defaulted,
+        Callable(),
+    ):
+        with pytest.raises(ValueError, match="plain module-level function"):
+            GrownReturnPort(*args, wiring=bad)
+    GrownReturnPort(*args, wiring=_always)  # control
+
+
+# ---- step 2a: the return port's learned half and the actor's episode view (A+B 21:22Z) ----------
+def test_2a_the_episode_view_holds_no_learned_value():
+    """B: static red on the view's fields; the learned half holds only learned fields, and it is
+    the population's (one object, not a copy)."""
+    from snn_data_lake.growth.grown_code import PORT_EPISODE_KEYS, PORT_LEARNED_KEYS
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        port = actor.port
+        assert set(vars(port)) == {"_learned", *PORT_EPISODE_KEYS}
+        assert set(vars(port._learned)) == set(PORT_LEARNED_KEYS)
+        assert actor.population.learned is port._learned
+        assert actor.reader.return_port is port
+
+
+def test_2a_the_saved_port_is_the_pre_split_carrier_key_for_key():
+    """A: view state + learned state = the old port's carrier, keys listed in the pre-split order
+    (the bytes are pinned by R-SINGLE-IDENTICAL, whose golden predates the split)."""
+    from snn_data_lake.growth.grown_code import PORT_STATE_KEYS
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        tree = actor.port.state_dict()["tree"]
+        assert tree["__cls__"] == "snn_data_lake.growth.grown_code.GrownReturnPort"
+        assert list(tree["attrs"]) == list(PORT_STATE_KEYS)
+        assert PORT_STATE_KEYS == (
+            "factory",
+            "rows",
+            "weights",
+            "eligibility",
+            "pre",
+            "post",
+            "pending",
+            "clock",
+            "last_event_id",
+            "reset_count",
+        )
+
+
+def test_2a_one_views_episode_does_not_reach_anothers_read():
+    """B: a second view on the same learned half reads byte-identically whether or not the first
+    view's episode state moved in between (planted arrival and trace on the first view; the
+    two-actor form of this red comes with step 2b)."""
+    args = _port_args()
+    from snn_data_lake.growth.grown_code import PORT_EPISODE_KEYS, GrownReturnPort
+
+    a = GrownReturnPort(*args)
+    b = a.view()
+    assert b._learned is a._learned
+    assert all(
+        getattr(a, k) is not getattr(b, k) for k in ("eligibility", "pre", "post", "pending")
+    )
+    units = args[0]
+    before = json.dumps(b.context(units, 0.0))
+    a.pending.append((0, 1.0))  # PLANTED: an arrival in A's episode
+    a.eligibility[0] = 0.5
+    a.clock = 3.0
+    assert json.dumps(b.context(units, 0.0)) == before
+    assert {k: getattr(b, k) for k in PORT_EPISODE_KEYS} != {
+        k: getattr(a, k) for k in PORT_EPISODE_KEYS
+    }
+
+
+def test_2a_a_failed_apply_restores_the_learned_weights_in_place():
+    """Found while planning 2d (2026-12-05): apply's rollback assigned `self.weights`, a read-only
+    view since 2a, so a failing apply raised AttributeError instead of rolling back. Planted fault:
+    the last-step validation raises after a deposit; the weights list (the SAME object the
+    population holds) is back to its old values and the original error propagates."""
+    from snn_data_lake.growth.grown_code import GrownReturnPort
+
+    args = _port_args()
+    port = GrownReturnPort(*args)
+    weights = port._learned.weights
+    before = list(weights)
+    units = args[0]
+    t0 = {u.unit_id: 1 for u in units}
+
+    def boom():
+        raise RuntimeError("planted")
+
+    port._validate_state = boom
+    with pytest.raises(RuntimeError, match="planted"):
+        port.apply(
+            event_id="e1",
+            units=units,
+            packet=(port.factory["sources"][0], 0.5),
+            target_latencies=t0,
+            start=0.0,
+            end=20.0,
+            reward=1.0,
+            learn=True,
+            eligible=(True,) * len(port.rows),
+        )
+    assert port._learned.weights is weights and weights == before
+
+
+# ---- step 2d-i: sparse episode views (A+B 21:56Z) -----------------------------------------------
+def test_2di_a_sparse_view_saves_the_dense_carrier_and_holds_only_active_rows():
+    """A: the sparse view equals the dense all-rows form byte for byte (its saved carrier is the
+    pre-split dense tree; R-SINGLE-IDENTICAL pins those bytes through a teach). B: no entry for a
+    row with no activity this episode; reset clears every entry."""
+    from snn_data_lake.growth.grown_code import SparseRows
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain, n=3)
+        _teach(brain, actor)
+        port = actor.port
+        for name, default in (("eligibility", 0.0), ("pre", None), ("post", None)):
+            vec = getattr(port, name)
+            assert type(vec) is SparseRows and len(vec) == len(port.rows)
+            dense = vec.dense()
+            assert all(v != default or v is None and default is None for v in vec.items.values())
+            assert all(dense[k] == default for k in range(len(dense)) if k not in vec.items)
+            assert SparseRows.from_dense(dense, default).items == vec.items
+        assert port.pre.items or port.post.items, "the fixture teach left no activity to check"
+        port.reset_context()
+        assert not port.eligibility.items and not port.pre.items and not port.post.items
+
+
+def test_2di_sparse_rows_keep_a_negative_zero_and_drop_only_the_resting_value():
+    from snn_data_lake.growth.grown_code import SparseRows
+
+    v = SparseRows(3, 0.0)
+    v[0], v[1], v[2] = 0.0, -0.0, 0.5
+    assert v.items == {1: -0.0, 2: 0.5} and json.dumps(v.dense()) == "[0.0, -0.0, 0.5]"
+    t = SparseRows(2, None)
+    t[0] = 1.0
+    t[0] = None
+    assert t.items == {} and t.dense() == [None, None]
+    with pytest.raises(IndexError):
+        v[3] = 1.0
