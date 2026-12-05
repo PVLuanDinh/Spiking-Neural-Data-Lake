@@ -504,6 +504,9 @@ def label_probabilities(drives):
     return softmax(list(drives))
 
 
+#: the posed door's label while its certificate reads the frozen code alone (see CanonicalGrowthAdapter.diagnose)
+FROZEN_ONLY_LICENCE = "frozen-only licence"
+
 #: G3's seed block (SEEDS.md): every seed the loop hands a randomness stream stays inside it
 SEED_BLOCK = (9000, 10000)
 #: DATED 2026-12-05 (g3-growth-loop.md amendment (e); reviewers A and B): the join contrast's DECIDING block,
@@ -1150,6 +1153,10 @@ class CanonicalGrowthAdapter:
         self.last_diagnosis = capacity_certificate.diagnose(
             self.learner, self._texts, self._labels, history_texts=None, units=()
         )
+        # DATED 2026-12-05 (reviewers A+B): this door diagnoses the frozen code alone (units=()), so
+        # its licence cannot change after an admission. Every result row says so until the fix lands
+        # (after the separability reader); no disposition, arm number or G9 seed goes through it.
+        self.last_diagnosis.log["licence"] = FROZEN_ONLY_LICENCE
         return self.last_diagnosis.kind
 
     def evidence(self):
@@ -1181,6 +1188,7 @@ class CanonicalGrowthAdapter:
             "witness": witness,
             "separator": separator,
             "scope": "canonical-frozen-code-only",
+            "licence": FROZEN_ONLY_LICENCE,
             "missing": list(CanonicalGrowthAdapter.readiness(self)),
         }
 
