@@ -687,27 +687,27 @@ def a3_fresh(seed, world, forms=A3_FORMS, later=4):
     ]
 
 
-def a3_carried(fresh_file, seed, world, forms=A3_FORMS):
+def a3_carried(fresh_file, seed, world, forms=A3_FORMS, stream="A", cells=CELLS_A3):
     """Amendment 3's carried rows for one seed: every cell on the stream with its later problems in their
     forms; the plant on the unswitched stream. Refuses before the fresh rows are filed."""
     if not pathlib.Path(fresh_file).is_file():
         raise FileNotFoundError(f"{fresh_file}: the fresh rows are filed before any carried row")
     out = []
-    for cell in CELLS_A3:
+    for cell in cells:
         try:
             rows, summary = carried_rows(
-                seed, world, "A", cell, forms=["same"] * len(forms) if cell == PLANT else forms
+                seed, world, stream, cell, forms=["same"] * len(forms) if cell == PLANT else forms
             )
         except Exception as error:  # the rule: any error files a crashed summary; never run again
             rows, summary = [], {
-                "arm": "summary", "seed": seed, "world": world, "stream": "A", "cell": cell,
+                "arm": "summary", "seed": seed, "world": world, "stream": stream, "cell": cell,
                 "crashed": f"{type(error).__name__} outside a sitting",
             }  # fmt: skip
         out += [*rows, summary]
     return out
 
 
-def a3_reading(fresh, carried, seeds, later=4, share=A3_SHARE):
+def a3_reading(fresh, carried, seeds, later=4, share=A3_SHARE, judged=JUDGED_A3):
     """Amendment 3, per cell. Co-primary 1: zero items of earlier SOLVED problems lost at the end and at
     the worst epoch on every seed (readable only if the plant loses on every seed). Co-primary 2: each
     later problem solved on the share of the CLAIMED seeds (a problem is readable only if the fresh twin
@@ -741,7 +741,7 @@ def a3_reading(fresh, carried, seeds, later=4, share=A3_SHARE):
         crashed = len(down)
         if crashed == len(seeds):  # nothing ran in this cell: nothing to read
             out[cell] = {
-                "judged": cell in JUDGED_A3, "label": "UNREAD" if cell in JUDGED_A3 else "not judged",
+                "judged": cell in judged, "label": "UNREAD" if cell in judged else "not judged",
                 "would_read": "UNREAD", "sentence_must_state": [], "seeds": len(seeds),
                 "crashed": crashed, "solved_by_problem": {},
             }  # fmt: skip
@@ -799,8 +799,8 @@ def a3_reading(fresh, carried, seeds, later=4, share=A3_SHARE):
         if label == "UNREAD" and learns is False:
             state.append("a later problem was not learned on the share of seeds")
         out[cell] = {
-            "judged": cell in JUDGED_A3,
-            "label": label if cell in JUDGED_A3 else "not judged",
+            "judged": cell in judged,
+            "label": label if cell in judged else "not judged",
             "would_read": label,
             "sentence_must_state": state,
             "seeds": len(seeds),
@@ -829,6 +829,104 @@ def a3_reading(fresh, carried, seeds, later=4, share=A3_SHARE):
         cell["no_conflict_shown"] = (
             None if full is None else all(n >= need for n in full["solved_by_problem"].values())
         )
+    return out
+
+
+# Amendment 4: stream B (reused words), problems 13 to 16 the later four; `combined` alone is judged.
+A4_FORMS = ("same",) * 13 + ("switched", "p2", "switched", "same")
+CELLS_A4 = ("combined", "protect.full", "a", "frozenfill", "plant.swap")
+SCALE_AT, FLAT_BELOW = (
+    range(1, 13),
+    0.33,
+)  # same-answers problems 1 to 12; one pass of 4 over twelve
+
+
+def a4_fresh(seed, world, forms=A4_FORMS):
+    """Amendment 4's fresh rows for one seed: every problem of the stream alone, in its form, on a fresh
+    learner of every cell but the plant (problems 1 to 12 feed the scale reading, the last four the
+    co-primaries)."""
+    return [
+        row for cell in CELLS_A4[:-1] for row in fresh_rows(seed, world, "B", cell, 0, forms=forms)
+    ]
+
+
+def a4_carried(fresh_file, seed, world, forms=A4_FORMS):
+    return a3_carried(fresh_file, seed, world, forms, "B", CELLS_A4)
+
+
+def scale_label(slope, slope_2se, contrast, contrast_2se, capped_carried):
+    """Amendment 4's scale label, from the mean per-seed slope alone; the late-minus-early contrast can
+    only veto it (a disagreement is NOT RESOLVED). A capped carried sitting makes the slope a lower
+    bound, so FLAT is then not allowed."""
+    if slope - slope_2se > 0:
+        return "COST GROWS WITH WHAT IS HELD" if contrast - contrast_2se > 0 else "NOT RESOLVED"
+    if slope + slope_2se < FLAT_BELOW and not capped_carried:
+        return "FLAT" if contrast + contrast_2se < SMALLEST else "NOT RESOLVED"
+    return "NOT RESOLVED"
+
+
+def scale_reading(fresh, carried, seeds, cell="combined"):
+    """Per seed, the least-squares slope of (carried minus fresh cost) against the problem's position on
+    the same-answers problems 1 to 12, and the contrast problems 9-12 minus 1-4. Refuses unless every
+    claimed seed has every sitting; a crashed seed makes it UNREAD."""
+    seeds = sorted(seeds)
+    crashed = [
+        r["seed"] for r in carried if r["arm"] == "summary" and r["cell"] == cell and "crashed" in r
+    ]
+    if crashed:
+        return {"label": "UNREAD", "crashed": len(crashed)}
+    at = {
+        arm: {
+            (r["seed"], r["index"]): r
+            for r in rows
+            if r["cell"] == cell and r["arm"] == arm and r["index"] in SCALE_AT
+        }
+        for arm, rows in (("fresh", fresh), ("carried", carried))
+    }
+    want = sorted((s, i) for s in seeds for i in SCALE_AT)
+    if sorted(at["fresh"]) != want or sorted(at["carried"]) != want:
+        raise ValueError(f"{cell}: the scale rows are not exactly the {len(seeds)} claimed seeds")
+    xs = list(SCALE_AT)
+    mean_x = statistics.fmean(xs)
+    slopes, contrasts = [], []
+    for s in seeds:
+        ys = [at["carried"][s, i]["cost"] - at["fresh"][s, i]["cost"] for i in xs]
+        mean_y = statistics.fmean(ys)
+        slopes.append(
+            sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys, strict=True))
+            / sum((x - mean_x) ** 2 for x in xs)
+        )
+        contrasts.append(statistics.fmean(ys[8:12]) - statistics.fmean(ys[0:4]))
+    capped = {arm: sum(not r["solved"] for r in at[arm].values()) for arm in at}
+    slope, contrast = statistics.fmean(slopes), statistics.fmean(contrasts)
+    return {
+        "label": scale_label(
+            slope, _two_se(slopes), contrast, _two_se(contrasts), capped["carried"]
+        ),
+        "slope": slope,
+        "slope_two_se": _two_se(slopes),
+        "slope_sd": statistics.stdev(slopes) if len(slopes) > 1 else 0.0,
+        "contrast_late_minus_early": contrast,
+        "contrast_two_se": _two_se(contrasts),
+        "capped_carried": capped["carried"],
+        "capped_fresh": capped["fresh"],
+        "slope_is_a_lower_bound": capped["carried"] > 0,
+        "excess_by_problem": {
+            str(i): statistics.fmean(
+                at["carried"][s, i]["cost"] - at["fresh"][s, i]["cost"] for s in seeds
+            )
+            for i in xs
+        },
+    }
+
+
+def a4_reading(fresh, carried, seeds):
+    """Amendment 4: amendment 3's co-primaries on the last four problems with `combined` alone judged,
+    and the scale reading for `combined` beside them (it gates nothing)."""
+    last = max(r["index"] for r in carried if r["arm"] == "carried")
+    late = [r for r in fresh if r["index"] > last - 4]
+    out = a3_reading(late, carried, seeds, judged=("combined",))
+    out["combined"]["scale"] = scale_reading(fresh, carried, seeds)
     return out
 
 
@@ -929,6 +1027,15 @@ def main(argv):
         seeds = range(int(args[2]), int(args[2]) + int(args[3]))
         print(
             json.dumps(a3_reading(_load(args[0]), _load(args[1]), seeds), indent=1, sort_keys=True)
+        )
+    elif command == "fresh4":  # OUT SEED WORLD
+        _append(args[0], a4_fresh(int(args[1]), int(args[2])))
+    elif command == "carried4":  # FRESH OUT SEED WORLD
+        _append(args[1], a4_carried(args[0], int(args[2]), int(args[3])))
+    elif command == "read4":  # FRESH CARRIED FIRST_SEED COUNT
+        seeds = range(int(args[2]), int(args[2]) + int(args[3]))
+        print(
+            json.dumps(a4_reading(_load(args[0]), _load(args[1]), seeds), indent=1, sort_keys=True)
         )
     elif command == "read":
         m = json.loads(pathlib.Path(args[2]).read_text(encoding="ascii"))

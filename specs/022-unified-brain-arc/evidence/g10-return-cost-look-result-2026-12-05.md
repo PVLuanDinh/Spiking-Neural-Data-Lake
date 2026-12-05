@@ -51,6 +51,14 @@ found, because the fixtures do not show the cost. Under the criteria's futility 
 tried here. Finding the piece needs a read that can see one pass: a separately pre-registered read on board
 seeds (the same seven variants, paired by seed), if the reviewers think +3.8 is worth it.
 
+## Owed line (2026-12-05 20:10Z, both reviewers, relayed by the coordinator)
+
+Both reviewers accept this look as a fair null that met its futility line. The paired read on board seeds is
+DEFERRED. OWED: the +3.8 return cost is unexplained; the stabilizer-stack state it lives in is what G2's
+stack repair changes, so the return cost is re-measured FIRST after G2's repair lands; the seven per-piece
+variants may ride as reported cells on a later block at no extra seed cost; the read is brought forward only
+if a later result shows the return cost growing with the number of returns or of problems held.
+
 ## Sample size (P1)
 
 Two fixture seeds; no inferential claim. Measured SD: none taken. Effect: none claimed. Target: none. Looks:

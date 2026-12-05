@@ -649,3 +649,69 @@ def test_an_error_outside_a_sitting_also_files_a_crashed_summary(monkeypatch, tm
     rows = sw.a3_carried(filed, SEED, 0, forms=FORMS4)
     assert len(rows) == len(sw.CELLS_A3)
     assert all(r["crashed"] == "ZeroDivisionError outside a sitting" for r in rows)
+
+
+# ---- amendment 4: reused words (stream B), the scale reading ----
+
+
+@pytest.mark.parametrize(
+    ("slope", "contrast", "capped", "label"),
+    [
+        ((2.0, 0.5), (16.0, 4.0), 0, "COST GROWS WITH WHAT IS HELD"),
+        ((2.0, 0.5), (16.0, 4.0), 3, "COST GROWS WITH WHAT IS HELD"),  # a lower bound still grows
+        ((2.0, 0.5), (1.0, 4.0), 0, "NOT RESOLVED"),  # the contrast is not wholly above zero
+        ((0.0, 0.2), (0.5, 1.0), 0, "FLAT"),
+        ((0.0, 0.2), (0.5, 1.0), 1, "NOT RESOLVED"),  # a capped carried sitting: no upper limit
+        ((0.0, 0.2), (3.0, 2.0), 0, "NOT RESOLVED"),  # the contrast reaches one pass
+        ((0.2, 0.2), (0.5, 1.0), 0, "NOT RESOLVED"),  # 0.4 is not below 0.33
+    ],
+)
+def test_the_scale_label_comes_from_the_slope_and_the_contrast_can_only_veto(
+    slope, contrast, capped, label
+):
+    assert sw.scale_label(*slope, *contrast, capped) == label
+
+
+def _a4_rows(excess=lambda i: 2.0 * i, drop=None):
+    fresh, carried = [], []
+    for seed in range(24):
+        for index in range(17):
+            base = {"seed": seed, "stream": "B", "index": index, "cell": "combined"}
+            fresh.append({**base, "arm": "fresh", "cost": 8, "solved": True})
+            if (seed, index) == drop:
+                continue
+            cost = 8 + excess(index) + (seed % 2)
+            carried.append(
+                {**base, "arm": "carried", "cost": cost, "solved": True, "lost_end": 0}
+                | {"right_then": 4, "filler_weight": {"GREET": 1.0}}
+            )
+            carried.append({**base, "arm": "carried", "cell": sw.PLANT, "cost": 8}
+                           | {"solved": True, "lost_end": 1})  # fmt: skip
+        carried.append({"arm": "summary", "seed": seed, "stream": "B", "cell": "combined",
+                        "worst_epoch_loss_solved": 0})  # fmt: skip
+    return fresh, carried, range(24)
+
+
+def test_the_scale_reading_is_the_mean_per_seed_slope_on_problems_1_to_12():
+    scale = sw.a4_reading(*_a4_rows())["combined"]["scale"]
+    assert scale["slope"] == pytest.approx(2.0) and scale["label"] == "COST GROWS WITH WHAT IS HELD"
+    assert scale["contrast_late_minus_early"] == pytest.approx(16.0)
+    assert (scale["capped_carried"], scale["capped_fresh"]) == (0, 0)
+    flat = sw.a4_reading(*_a4_rows(excess=lambda i: 3.0))["combined"]
+    assert flat["scale"]["label"] == "FLAT" and flat["label"] == "ACCEPTED" and flat["judged"]
+
+
+def test_the_amendment_4_reading_refuses_a_missing_sitting():
+    with pytest.raises(ValueError, match="claimed seeds"):
+        sw.a4_reading(*_a4_rows(drop=(3, 5)))
+
+
+def test_amendment_4_rows_are_stream_b_with_the_later_problems_in_their_forms(tmp_path):
+    fresh = sw.a4_fresh(SEED, 0, forms=FORMS4)
+    assert {r["stream"] for r in fresh} == {"B"}
+    assert {r["cell"] for r in fresh} == set(sw.CELLS_A4) - {sw.PLANT}
+    assert [r["form"] for r in fresh if r["cell"] == "combined"] == FORMS4
+    filed = tmp_path / "fresh.jsonl"
+    filed.write_text("{}\n", encoding="utf-8")
+    rows = sw.a4_carried(filed, SEED, 0, forms=FORMS4)
+    assert {r["cell"] for r in rows} == set(sw.CELLS_A4) and {r["stream"] for r in rows} == {"B"}

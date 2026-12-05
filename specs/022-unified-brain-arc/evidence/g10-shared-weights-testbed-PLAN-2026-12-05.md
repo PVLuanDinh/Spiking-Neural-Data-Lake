@@ -392,7 +392,7 @@ of 24. Effect for the report-only cost line: 4 presentations, SD about 6 (amendm
 sizing). One look, no spending; the block is the cap; a co-primary that cannot be read is UNREAD and nothing
 further is tried on these seeds.
 
-## Amendment 4 (DRAFT r1, 2026-12-05 20:10Z: both reviewers found r0 sound; their five rulings folded; FROZEN here before the return-cost fixture look runs, and it takes no cell from that look; nothing built, no seed claimed): `combined` on REUSED words with conflicting answers (stream B)
+## Amendment 4 (r1, 2026-12-05 20:10Z: both reviewers found r0 sound; their five rulings folded; frozen before the return-cost fixture look ran, and it takes no cell from that look; r1 CONFIRMED by both reviewers at 1948ab1; instrument built 20:35Z, commands `fresh4`, `carried4`, `read4`; no seed claimed): `combined` on REUSED words with conflicting answers (stream B)
 
 Amendment 3 judged `combined` on all-new words only. Stream B (`sep4` TRAIN, 17 problems) reuses words: a
 later problem's context words were met in earlier problems. The earlier reads on stream B used GREET and GOAL
@@ -441,7 +441,8 @@ slope says FLAT and the contrast's interval is not wholly below 4 presentations 
 for FLAT is written here before any seed (reviewer B's pin): it is one pass of four presentations spread
 over the twelve problems, the plan's smallest effect expressed as a slope. A capped sitting counts at the cap; the
 count of capped sittings on problems 1 to 12 is printed, and with any capped carried sitting the slope is a
-lower bound (FLAT is then not allowed).
+lower bound (FLAT is then not allowed). The capped counts (carried and fresh) are stated next to the scale label in
+the result note (reviewer A).
 The consequence sentence, fixed now (both reviewers): if COST GROWS WITH WHAT IS HELD, the sentence for the
 owner says that the protection's cost grows with the number of problems held, that it does not scale on a
 fixed set of lines, that this is the measured case for growth, and that `combined` is not named a route on
