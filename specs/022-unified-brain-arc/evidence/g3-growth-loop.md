@@ -1579,3 +1579,9 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
    problem's non-empty segment (built). No beta is set from the setting half alone. Fixture finding
    (seed 9000, not a reading): teaching c1d on a learner whose frozen code solved i.S0C0 loses all 8 of
    its taught items through the shared frozen readout (one-grower-t6-fold-1205.md section 18).
+7. **Disclosure 2026-12-05 (asked by reviewer B):** the retention fixture test
+   (`tests/test_one_grower_retention.py`) uses dev seed 9000, a seed of this amendment's setting half. It
+   teaches i.S0C0, poses c1d, draws one batch of nine units with 2 training epochs and teaches 20 epochs;
+   what was seen is i.S0C0's item reads and c1d's CAPACITY diagnosis. No grown size at solve was read (c1d
+   did not solve), so the setting-half quantity is untouched. The mechanism fixture that follows runs on
+   exposed seeds 9100-9105 only (`retention_forgetting_fixture_1205.py`).
