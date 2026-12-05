@@ -53,3 +53,31 @@ this read. The P8 axis is units at 10x.
 **Dependency, either width.** This branch's pool and encoder are fixed at 256 units: `rp.N = 256` and `w_in`
 draws 256 rows. A wider pool needs the widening branch's wide pool and encoder code (PR 17). So row (b) is built
 on top of that code, or after it lands. Its pre-data text names the code sha it runs on.
+
+## r1 folds (C+D, 2026-12-05 23:18Z) for row (a). Row (b) was ruled at the same time.
+
+**Row (a) changes.**
+- **Grid past w 1.0.** The grid now adds 1.125, 1.25, 1.5 and 2.0, the union of C's and D's lists. Each new w
+  gets a report-only part P band read (kick sets A and B) on the same 8 spent dev seeds, written in the same
+  per-seed file.
+- **sigma source.** `sigma_medians` reads `wg_band/` for the original grid and this run's sigma rows for the new
+  points (D). The reading rule uses the new top, w 2.0.
+- **Peak rule (C).**
+  - The peak is taken on the 8-seed mean curve.
+  - PEAKS THEN FALLS needs both:
+    1. MC(peak) - MC(w 2.0), paired over seeds, above 2 SE;
+    2. the next two grid points past the peak each below the peak.
+  - Anything else is STILL RISING OR FLAT.
+- **Low peak (C).** A peak whose median sigma is below 0.9 is named "NEITHER (peak well below the band)".
+  It is not forced into either reading.
+- **Firing rate (D).** The rate is printed beside MC and sigma at every w. This is descriptive only: a peak that
+  follows the rate is not a criticality reading.
+- **Checked on planted curves:**
+  - a rising curve reads STILL RISING;
+  - a curve peaking at w 0.9375 and falling reads PEAKS THEN FALLS;
+  - the same curve with sigma 0.8 at its peak reads NEITHER.
+
+**Row (b), ruled.** The read is at N = 2,048, with a report-only 2,560 point inside the D3/D2 campaign. D's
+losing position (2,560 only: one campaign, one pre-registration) is recorded. The read gets its own pre-data
+text once PR 17's wide pool and encoder code is on this branch. That text names the code sha and re-reads part
+P's band rule at that width, because w* at 2,048 need not be 0.8125.
