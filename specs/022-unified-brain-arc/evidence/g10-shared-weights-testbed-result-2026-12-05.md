@@ -68,10 +68,19 @@ Beside it:
 1. **On all-new words (stream A) the cost and the forgetting both go through the shared always-on filler
    lines and the row rewrites, and a hard freeze of everything a held text reads removes both.** With
    `protect.full` the carried learner loses nothing, solves everything, and is about 16 presentations faster
-   than a fresh learner: the first measurement here in which carrying earlier learning HELPS. This is the
-   only accepted cell.
+   than a fresh learner. This is the only accepted cell. **Corrected after both reviewers' read (17:03Z,
+   reviewer B's challenge): this does NOT yet show that carrying helps.** On stream A every word is new, so
+   nothing earlier can be reused by construction; the carried `protect.full` learner differs from its fresh
+   partner by having its filler lines frozen, and a fresh learner with no filler deposits already costs 10.9
+   against 19.8 as found. So the wording that stands is: frozen held knowledge cost nothing and the frozen
+   learner was faster; whether that is carried learning (reviewer A: a frozen "these seven answers are never
+   right" bias, real transfer) or only the effect of fixed filler lines is NOT separated. The control that
+   separates them (a fresh learner with filler lines frozen from the start, beside `protect.full` carried)
+   needs a new dev block by dated amendment.
 2. **The loss is one label swinging**, as on the PR 23 fixture: in `a` and `noconsol` nearly every seed's
    lost items carry a single label.
+   Reviewer A adds: with all three row rewrites off nothing is lost on A although filler deposits are on, so
+   it is the rewrites acting on rows with always-on lines that swing the label.
 3. **It is not the consolidation step and not rest.** `noconsol` still loses (134, 236) and `rest` loses
    more, agreeing with the PR 23 finding. With all three row rewrites off (`norescale`) nothing is lost on A
    and the carried learner is as fast as fresh, but the learner is numerically unstable (4 crashes of 16
