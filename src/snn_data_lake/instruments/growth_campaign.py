@@ -1483,6 +1483,43 @@ def c16_campaign(out_path, *, problems=tuple(C16_PROBLEMS), seeds=C16_SEEDS):
     return c16_verdict(rows)
 
 
+def harness_sha():
+    """The campaign's own code identity: this driver and the growth loop it runs, one sha256."""
+    from snn_data_lake.growth import growth_loop
+
+    digest = hashlib.sha256()
+    for path in (Path(__file__), Path(growth_loop.__file__)):
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def void_on_crossing(owner, saved_harness):
+    """Posed carrier binding rule D. A restart inside a campaign run is VOID when the code moved
+    under it: the harness sha recorded at the run's start differs from now, a posed actor was
+    refused at restore (the default for a changed receipt file), a kept actor's carrier counts a
+    code crossing (a boot that opted in kept it across a changed file; the count is saved, so it
+    survives later flushes), or its digest is from another host. The ONE shared check: every
+    caller of a persisting Brain that reads campaign numbers calls it after every boot of a run
+    it resumes (a static test lists those callers). It reads, it changes nothing."""
+    why = []
+    now = harness_sha()
+    if saved_harness != now:
+        why.append(f"harness sha at start {saved_harness!r} is now {now}")
+    for pid, entry in sorted(owner._g9_refused.items()):
+        why.append(f"posed actor {pid} was refused at restore ({entry['reason']})")
+    for pid, actor in sorted(owner._g9_actors.items()):
+        reader = actor.reader
+        if reader.code_crossings:
+            why.append(
+                f"posed actor {pid}: kept across {reader.code_crossings} code crossing(s)"
+                + (f" ({', '.join(reader.code_changed)})" if reader.code_changed else "")
+            )
+        if reader.probe == "host changed":
+            why.append(f"posed actor {pid}: saved on another host")
+    if why:
+        raise PermissionError("campaign run VOID: " + "; ".join(why))
+
+
 def main():
     """Self-check: the penalty grid, the restricted score, ruling 9 vs 9a on a degenerate sample, the verdict
     on a planted pass, preflight's refusals and the child's refusal without a home."""
