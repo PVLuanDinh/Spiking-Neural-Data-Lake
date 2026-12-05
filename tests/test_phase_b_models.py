@@ -997,3 +997,43 @@ def test_matched_scales_are_opt_in_and_fail_closed_off_their_configuration():
         nz.kernel_models(0.8, "matched")
     with pytest.raises(ValueError):
         NeuronSpec(("adex",), scales="fitted")
+
+
+def test_r_a_mixed_spec_with_a_scaled_kind_needs_matched_scales():
+    """D4 A25.4 (C+D 16:51Z): derived scales failed the band, so they are no passing default."""
+    from snn_data_lake.growth.neuron_zoo import UNCHECKED
+
+    for names in (("lif", "adex"), ("lif", "resonate"), ("lif", "alif", "adex", "resonate")):
+        with pytest.raises(ValueError, match="A25.4"):
+            NeuronSpec(names, "mixed_r")
+        NeuronSpec(names, "mixed_r", scales="matched")
+        NeuronSpec(names, "mixed_r", scales=UNCHECKED)  # mechanics tests and gate fixtures only
+    NeuronSpec(("adex",))  # a pure pool is not a mixed spec
+    pool = rp.make_pool(
+        "lsm", TUNED, 46390, neuron_models=NeuronSpec(("lif", "adex"), "mixed_r", scales="matched")
+    )
+    assert pool._kt.state.arrays["model"].any()
+
+
+def test_r_the_unchecked_token_reaches_no_instrument_and_the_brain_refuses_it():
+    import pathlib
+
+    from snn_data_lake.engine.brain import make_reservoir
+    from snn_data_lake.growth.neuron_zoo import UNCHECKED
+
+    with pytest.raises(ValueError, match="unchecked"):
+        make_reservoir(3, neuron_models=NeuronSpec(("lif", "adex"), "mixed_r", scales=UNCHECKED))
+    import re
+
+    src = pathlib.Path(rp.__file__).resolve().parents[1]
+    allowed = {src / "growth" / "neuron_zoo.py", src / "engine" / "brain.py"}
+    reach = re.compile(
+        re.escape(UNCHECKED)
+        + r"|neuron_zoo import[^\n]*\bUNCHECKED\b|\b(nz|neuron_zoo)\.UNCHECKED\b"
+    )
+    users = [
+        p for p in src.rglob("*.py") if p not in allowed and reach.search(p.read_text("utf-8"))
+    ]
+    assert users == [], (
+        f"the unchecked token is passed outside the zoo and the brain's guard: {users}"
+    )

@@ -132,6 +132,8 @@ def make_reservoir(seed, neuron_models=None):
     from snn_data_lake.reservoir.recurrent_pool import N_IN, make_pool
 
     host = {} if neuron_models is None else {"neuron_models": neuron_models}
+    if neuron_models is not None and neuron_models.scales == "derived-unchecked":
+        raise ValueError("REFUSED: the brain's reservoir takes no unchecked scales (D4 A25.4)")
     if neuron_models is not None and max(neuron_models.autapse_delays) > 1:
         # a delay-2/3 bundle is in flight nearly every tick and v3 cannot carry it, so the reservoir
         # would silently never save (reservoir_carrier refuses; _flush_reservoir swallows it) until

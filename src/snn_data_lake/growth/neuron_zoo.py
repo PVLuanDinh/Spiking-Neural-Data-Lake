@@ -467,7 +467,11 @@ def derived_scales(lam):
 MATCHED_SCALES = {"adex": 87522.70507609844, "resonate": 22422.31069673062}
 MATCHED_CONFIG = {"k": 8, "w": 0.25, "lambda": 0.9, "g": 4, "T_in": 1}  # TUNED
 MATCHED_UNITS = 256
-SCALE_READINGS = ("derived", "matched")
+#: "derived-unchecked": the ONE explicit token for mechanics tests and gate fixtures that need a mixed spec
+#: with a scaled kind at the derived scales (C+D, 2026-12-05 16:51Z). The brain's reservoir factory refuses
+#: it, and a static red shows no instrument or registered read passes it.
+UNCHECKED = "derived-unchecked"
+SCALE_READINGS = ("derived", "matched", UNCHECKED)
 
 
 @functools.cache
@@ -513,7 +517,8 @@ class NeuronSpec:
     rule_seed: int | None = None
     #: the autapse units' self-edge delays: (1,) (debate item 2) or (1, 2, 3) (delays 2-3 row)
     autapse_delays: tuple = (AUTAPSE_DELAY,)
-    #: the scaled ports' input scales: "derived" (A24) or "matched" (A25.4, MATCHED_CONFIG pools only)
+    #: the scaled ports' input scales: "derived" (A24), "matched" (A25.4, MATCHED_CONFIG pools only) or
+    #: UNCHECKED (derived, for mechanics tests and gate fixtures only)
     scales: str = "derived"
 
     def __post_init__(self):
@@ -540,6 +545,15 @@ class NeuronSpec:
             raise ValueError(
                 f"mixed bands refuse {sorted(MIXED_REFUSED)}: SRM missed A24.3 bar (iii) on seed 46392 "
                 "(never-share 0.488 > LIF 0.383 + 0.10; D4 A25.8, 2026-12-05); a pure SRM pool is allowed"
+            )
+        if (
+            self.rule != "pure"
+            and self.scales == "derived"
+            and any(n in MATCHED_SCALES for n in names)
+        ):
+            raise ValueError(
+                "REFUSED: a mixed spec naming a scaled kind needs scales='matched' (D4 A25.4): the "
+                "derived scales failed A24.3's band at ordinary drive (A24.7)"
             )
         if self.rule != "pure" and any(n in OPTIN_KINDS for n in names):
             raise ValueError(
