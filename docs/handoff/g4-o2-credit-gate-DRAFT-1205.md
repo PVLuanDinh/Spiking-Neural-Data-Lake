@@ -264,3 +264,13 @@ shows once AND's drive is in the read.
 
 Accepted as written by both (unchanged): sign test, decoy bar <= 24 over 16 seeds, the single admission row carrying
 earned labels with its dated line, the exposing-case precondition, the 10 % error null, equal counted sleeps.
+
+### 7.6 R_MAX SIGNED by A and B (relayed 10:42Z)
+
+Probation is capped at **THREE windows in total** (the first window + at most two extension rounds), pinned pre-data.
+A batch's rounds also end after a round in which nothing new is adopted. The chance-earning bound is computed for
+three windows: D_max x L x 3 x P(earn within a window) <= 1. Reported per batch: rounds used, total probation epochs,
+and the count of units pruned at the cap while their batch was still earning. Raising the cap is a dated amendment.
+Spend: a unit pruned in probation COUNTS as spend (its evaluation used budget; no free tries), as written in 7.1
+unless A objects on reading. Losing positions recorded: A's one extension; B's cap at the batch size. Measurement
+stays after G2's repair.
