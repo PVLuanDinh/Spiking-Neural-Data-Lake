@@ -16,6 +16,7 @@ usage:
   python -I e1_run.py selfcheck
   python -I e1_run.py select  <out.jsonl> <seed> [...]
   python -I e1_run.py confirm <out.jsonl> <selection.json> <seed> [...]
+  python -I e1_run.py pilot   <out.jsonl> <selection.json> <seed> [...]  (A8 B1(b) pilot)
 """
 
 import json
@@ -27,6 +28,7 @@ import tempfile
 import numpy as np
 
 C_Q = 98484  # FROZEN by the twelve-seed rule (A14 item 1; brain seeds 104-115, k 0.66545)
+C_Q_EXT = 99416  # A8 C2 twin constant, re-measured by the same twelve-seed rule (k_ext 0.65921)
 SELECTION_SEEDS = (362, 363, 364, 365)  # board SEEDS.md line 58 (A14 09:30Z line)
 E1_SEEDS = tuple(range(212, 228))  # board SEEDS.md line 53
 GAINS = (0.1, 0.3, 1.0, 3.0, 10.0)
@@ -71,7 +73,7 @@ def run(seed, gain, arm, inputs, kind):
         ext = pool._quantize_drive(pool.g * np.asarray(u, dtype=np.float64))
         rec["drive"].append(float(np.abs(pool.acc + ext).sum()) / (pool.n * scale))
         if arm == "broken":  # A3 C4: the same formula with S = sum |ext_q|, a test twin only
-            thr_q = max(1, (int(np.abs(ext).sum()) * C_Q) // (pool.n << 16))
+            thr_q = max(1, (int(np.abs(ext).sum()) * C_Q_EXT) // (pool.n << 16))
             thr_arr[:] = np.float32(thr_q / scale)
         out = _o(u)
         rec["thr"].append(float(thr_arr.mean()))
@@ -211,6 +213,7 @@ def host():
             "machine": platform.machine(),
             "processor": platform.processor() or platform.platform(),
             "c_q": C_Q,
+            "c_q_ext": C_Q_EXT,
         }
     }
 
@@ -271,8 +274,11 @@ def select(out, seeds):
     return 0
 
 
-def confirm(out, sel_path, seeds):
-    _refuse(seeds, E1_SEEDS, "E1")
+def confirm(out, sel_path, seeds, pilot=False):
+    if pilot:
+        _refuse(seeds, SELECTION_SEEDS, "pilot")
+    else:
+        _refuse(seeds, E1_SEEDS, "E1")
     with open(sel_path) as fh:
         sel = json.load(fh)
     if sel["c_q"] != C_Q:
@@ -332,6 +338,8 @@ def main(argv):
         return select(argv[1], [int(s) for s in argv[2:]])
     if argv[:1] == ["confirm"]:
         return confirm(argv[1], argv[2], [int(s) for s in argv[3:]])
+    if argv[:1] == ["pilot"]:
+        return confirm(argv[1], argv[2], [int(s) for s in argv[3:]], pilot=True)
     raise SystemExit(__doc__)
 
 
