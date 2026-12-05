@@ -52,6 +52,12 @@ v2 cells (same protocol; extra column c1d_right_before = c1d taught items right 
 Guard (5): a cell that stops forgetting by stopping learning does not count. No threshold is invented
 here: c1d_right_of_32 and c1d_right_before are reported beside cell a's on the same seed.
 
+v3 cell (asked by the stack's owner, relay 2026-12-05 16:45Z; pushed before it ran):
+  posed      the "posed-door learner": the class the live posed door builds
+             (`g5_part_d_cells._learner`: SpikingInteractionLearner(labels, n_in, seed), class defaults, NO
+             stack), here 52 wide on the text code (the door's own is 256 wide over pool features, not run).
+             It differs from f.stack only in the class-default t_post.
+
 Disclosures: the mechanics were smoke-run once on exposed seed 8900 at 1 round x 3 epochs (does it run;
 no count kept). The finding that started this (record section 18) was seen on dev seed 9000 inside a
 test fixture: it read i.S0C0's items and c1d's CAPACITY diagnosis there, never a grown size at solve,
@@ -76,9 +82,16 @@ ROUNDS, BATCH, EPOCHS = 3, 9, 60
 PARTS = ("short_term", "homeostatic", "intrinsic", "metaplastic", "ei", "consolidation")
 CELLS = ("a", "b", "c", "d", "e", "f.stack", "f.tail", *(f"f.{p}" for p in PARTS))
 CELLS_V2 = ("b0", "d.syn", "g")
+CELLS_V3 = ("posed",)
 
 
 def build(seed, cell):
+    if cell == "posed":
+        from snn_data_lake.instruments.g5_part_d_cells import _learner
+        from snn_data_lake.readout import _IXN_INTENTS
+        from snn_data_lake.readout import inseparable_problem as ip
+
+        return _learner(_IXN_INTENTS, ip.N_IN, seed)
     learner = tp.canonical_incumbent(seed)
     if cell == "f.stack":
         learner.stack = None
@@ -239,8 +252,8 @@ def run(seed, cell):
 
 if __name__ == "__main__":
     out, rest = sys.argv[1], sys.argv[2:]
-    cells = CELLS_V2 if rest[0] == "v2" else CELLS
-    seeds = [int(s) for s in rest if s != "v2"]
+    cells = {"v2": CELLS_V2, "v3": CELLS_V3}.get(rest[0], CELLS)
+    seeds = [int(s) for s in rest if s not in ("v2", "v3")]
     with open(out, "a", encoding="utf-8") as sink:
         for seed in seeds:
             for cell in cells:
