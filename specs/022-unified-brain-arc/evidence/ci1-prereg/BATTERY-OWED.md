@@ -42,3 +42,6 @@ ruff check, p4c/p6/dependency/red_reachability asserts), ci1_preseed --run (expe
   in-memory ledger refused by name. Reds: real live-home guard, restarted brain (two processes, mutant goes red),
   deepcopy fork, uncommitted rollback. Swap + feed + restart tests green locally. OWED: full battery; PR 41 is the form
   that lands (PR 14's swap code is the pre-pool-tag copy and retires once PR 41 is on the composed head).
+- Swap own-commit fold (PR 41 b0d56cf3, note r2.9 26dc6769): journal_swap stages on a copy, commit_swap writes the
+  swap's own commit row then applies; replay applies a swap only at its own following commit row. OWED: full battery.
+- G5 D2 home-copy cost (PR 37 r4.4): measure lake-size x reads, or per-seed copy with its red, before any campaign run.
