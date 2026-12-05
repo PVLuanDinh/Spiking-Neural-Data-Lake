@@ -354,6 +354,7 @@ class ArmLearner:
         self.epochs_taught = 0
         self.attempts = []  # per attempt: size, epochs actually taught, epoch-end validation reads, solved
         self.last_diagnosis = None
+        self.readings = []  # every diagnosis kind with its reader log, in order (the disposition rule reads them)
         self._future = None  # the ONE future read (2.8), kept so C10's score re-reads nothing
         self._install(())
 
@@ -382,6 +383,13 @@ class ArmLearner:
             afferents = _chat_context(self.learner)[2]
         self.last_diagnosis = capacity_certificate.diagnose(
             self.learner, self.texts, self.labels, units=self.segment, afferents=afferents
+        )
+        self.readings.append(
+            {
+                "kind": self.last_diagnosis.kind,
+                "size": len(self.segment),
+                "log": dict(self.last_diagnosis.log or {}),
+            }
         )
         return self.last_diagnosis.kind
 
@@ -591,6 +599,32 @@ def run_arm(
         "future_solved": solved and arm.future_solved(),
         "size": len(arm.segment) if solved else None,
         "state": state,
+    }
+
+
+#: Reader note 7.7: every reading is bound to the configuration it ran on and counts toward no G3 claim or rule
+#: decision until the stack-ON constraint list is re-derived by a dated amendment.
+READER_CONFIG = {"stack": "OFF"}
+
+
+def disposition(outcome, arm):
+    """Reader note 7.8: a LEARNING_RULE_DEFICIT counts only if EVERY idle turn (the A_MAX idle readings and the
+    terminal one) read SEPARABLE, else it is disposed UNRESOLVED. A deficit read on the frozen code alone (no
+    grown segment) is labelled interim: its witness is the frozen-only program, replaced by a later amendment
+    (A+B round 3). The loop's state and 2.8's outcome are never rewritten (R7): this is a label beside them,
+    read from `run_arm`'s outcome and the arm's own readings."""
+    state, readings = outcome["state"], arm.readings
+    label = state
+    if state == "LEARNING_RULE_DEFICIT":
+        idle = readings[-(A_MAX + 1) :]
+        if len(idle) < A_MAX + 1 or any(r["kind"] != "SEPARABLE" for r in idle):
+            label = "UNRESOLVED"
+        elif all(r["size"] == 0 for r in idle):
+            label = "LEARNING_RULE_DEFICIT (frozen-only witness, interim)"
+    return {
+        "disposition": label,
+        "reader_config": dict(READER_CONFIG),
+        "counts_toward_claim": False,
     }
 
 

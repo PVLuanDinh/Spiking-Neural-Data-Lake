@@ -213,9 +213,11 @@ def test_diagnose_reads_the_grown_segment():
     learner = _learner()
     unit = _two_synapse_unit(learner)
     assert diagnose(learner, TEXTS, XOR).kind == "CAPACITY"
-    d = diagnose(learner, TEXTS, XOR, units=(unit,))
-    assert d.kind != "CAPACITY"  # the capable unit removes the lift witness on the current code
-    assert d.kind == "UNRESOLVED" and "reader" in d.log.get("separator", "")
+    # the capable unit removes the lift witness, so branch 3 runs: since the grown-segment reader
+    # (DRAFT g3-separability-reader-1205, R6) it reads the learner's OWN segment, so units the
+    # learner does not carry are refused (no shadow segment); reds: test_g3_separability_reader
+    with pytest.raises(ValueError, match="shadow"):
+        diagnose(learner, TEXTS, XOR, units=(unit,))
 
 
 def test_diagnose_keeps_capacity_under_an_incapable_unit():

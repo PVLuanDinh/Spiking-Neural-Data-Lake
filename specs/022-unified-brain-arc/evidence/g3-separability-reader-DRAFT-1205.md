@@ -204,3 +204,54 @@ Losing positions recorded: option B now and A later; no reader change until G2's
 - **Still in debate, not built:** whether the existing frozen-only witness (`separating_witness`, units=()) gets the
   span/cone in this same amendment (A) or as its own dated change with an interim label and a P8 record of earlier
   readings (B). The grown-units reader build proceeds on everything else and leaves branch 4 untouched until ruled.
+
+## 9. Round 3 (A+B, ~10:03Z) and the build
+
+**Frozen-only witness (branch 4): settled.** The reader note keeps branch 4 byte-identical with an interim label; a
+follow-on dated amendment replaces it with the same span-bounded program as the reader, with a P8 record of the
+earlier readings. Losing position recorded: change the witness inside this note. In the build the label lives in
+the G3 disposition: a deficit read with no grown segment is disposed `LEARNING_RULE_DEFICIT (frozen-only witness,
+interim)` (`growth_campaign.disposition`); the posed door's diagnosis carries `"frozen-only licence"` (G3 thread,
+PR 23 dda8fe07).
+
+**P8 record of earlier readings (for the follow-on amendment).** Checked from the code path, not from each run's
+log. Only two callers reach `capacity_certificate.diagnose`: `CanonicalGrowthAdapter.diagnose`
+(`growth/growth_loop.py:1153`) and `ArmLearner.diagnose` (`instruments/growth_campaign.py:384`). Through the live
+adapter no separable-branch diagnosis could run on a Brain carrying the event sink since 18ca5695 (2026-10-13;
+the probe's deepcopy raised on the Brain's RLock until PR 23 92519df5), so no rule-deficit reading exists there
+from that point. Bare-learner readings committed on the branch: `evidence/g3-c16/rows.jsonl` (144 rows: 38
+CAPACITY, 35 UNRESOLVED = the pre-reader branch 3 "no grown-segment reader yet", no SEPARABLE) and
+`rows-horizon.jsonl` (48 rows, 32 CAPACITY). No committed row reads SEPARABLE or LEARNING_RULE_DEFICIT. The 35
+pre-reader UNRESOLVED rows stay as recorded (VOID for cause, not re-read).
+
+**Closed before the build (B, round 3):**
+
+- **NACA.** The cone holds only without the neuromodulatory correction: `_deposit` tests `self.naca`
+  (`interaction_learning.py:545-553`) apart from `self.stack`, and its correction `-f * delta` flips the net
+  deposit's sign when f > 1. Every G3 arm has none: `canonical_incumbent` builds `SpikingInteractionLearner(...)`
+  with no `naca=` (`readout/taught_problems.py:516-518`; default `naca=None`, `interaction_learning.py:376,448`),
+  and no SpikingInteractionLearner in `src/` is built with one. The reader still checks: with a NACA object present
+  it drops the sign bounds and keeps only the span (`log["bounds"] = "span only (NACA present)"`), red included.
+- **E against the real teach path.** A red checks that each row of E equals the eligibility the real deposit
+  leaves in `_last` for that item and its target neuron.
+- **Grown outputs are bounded by sign only**, not by an affine span: `clip_to_sign` runs at every deposit, so the
+  reachable set of out_u,k is the sign half-line (fixed where held, inactive or silent).
+
+**Built (DRAFT, uncertified):** `capacity_certificate.grown_separator` (branch 3), `READER` pins (HiGHS dual
+simplex, 1 thread, tol 1e-9, box 1e4, margin cap 1.0, floor 1e-6 x feature scale), solver version, return-rows
+digest and bounds kind in every log; `growth_campaign.ArmLearner.readings` and `disposition()` (7.7, 7.8). Point 9:
+the G3 thread has since fixed `current_keys` to read afferents (PR 23 e6942f38, its own dated change) and
+`diagnose` refuses units without their queue (be5c56c9); the reader also refuses afferents that are not the
+learner's own queue. G3 arms carry an empty return port (red). Reds in `tests/test_g3_separability_reader.py`:
+R1 (learner bytes), R2, R3 (SHAM, Dale, outside the span, outside the cone), R4, R5, R6, R7, R8, NACA, E-vs-teach,
+lake bytes and no sink call on a REAL Brain's learner, disposition rule. `test_capacity_certificate`'s
+`test_diagnose_reads_the_grown_segment` now expects R6's refusal (a shadow segment), the one existing pin moved.
+
+**Finding (copy hygiene).** `copy.deepcopy`'s memo cannot strip a plain function sink: functions are atomic and
+are returned before the memo is read, so a copy would SHARE a lambda/closure sink. The reader's copy sets every
+sink to None after copying (red). `separating_witness`'s copy (G3 thread's 92519df5) strips the Brain's bound
+method correctly but would share a plain-function sink; reported to its owner, not changed here.
+
+**Point 12, cost (cloud box, 4 cores, one diagnosis):** c1d with the 2-unit witness (32 taught items, 9 labels):
+0.30 s for one LP plus one deep copy. The LP has K x (N + U) + 1 variables and N x (K - 1) rows, so it grows with
+taught items times labels, not with the lake; re-measure before the build reaches the live brain.
