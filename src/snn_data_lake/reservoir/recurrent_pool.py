@@ -984,8 +984,15 @@ class KernelLsmPool(LsmPool):
     def host_policy(self):
         """Instance policy dict.
 
-        What a replay's binding records of this host: policy_of at its own options and leak."""
-        return self.policy_of(self.frac_bits, self.p_parts, self.lam)
+        What a replay's binding records of this host: policy_of at its own options and leak. D4
+        Phase B (R-b7): a pool on any spec but pure LIF also names it (names, behaviour fingerprints,
+        rule, seed), so it never equals the lineage's policy; the pure-LIF default's dict is K's."""
+        from snn_data_lake.growth.neuron_zoo import PURE_LIF
+
+        policy = self.policy_of(self.frac_bits, self.p_parts, self.lam)
+        if self._spec != PURE_LIF:
+            policy["models"] = self._spec.record()
+        return policy
 
     def __deepcopy__(self, memo):
         """copy.deepcopy fails on a KernelState and on a KernelTick (each holds the numpy module as an

@@ -545,3 +545,21 @@ def test_pure_reservoir_record_and_v2_read_as_pure_lif():
     assert back.fingerprint() == pool.fingerprint()
     with pytest.raises(ValueError):  # a v2 record is pure LIF: a mixed brain refuses it
         restore_reservoir(v2, 3, neuron_models=MIXED)
+
+
+def test_host_policy_names_a_non_default_spec_only():
+    pure = _pool()
+    assert "models" not in pure.host_policy()
+    mixed = _pool(NeuronSpec(names=("lif", "alif"), rule="mixed_r"))
+    pol = mixed.host_policy()
+    assert pol["models"] == mixed._spec.record()
+    assert {k: v for k, v in pol.items() if k != "models"} == pure.host_policy()
+
+
+def test_determinism_gate_mixed_arm_is_byte_equal_and_its_vacuity_red_fires(monkeypatch):
+    from snn_data_lake.gates import determinism_gate as g
+
+    ok, v_c, v_ermv, detail = g.thread_sweep(16, threads=(1, 4), mixed=True)
+    assert ok and v_c == 0.0 and v_ermv == 0.0, detail
+    monkeypatch.setattr(g, "MIXED_TICKS", 40)  # AdEx and resonate never fire: VOID-as-red
+    assert not g.thread_sweep(16, threads=(1, 4), mixed=True)[0]
