@@ -229,3 +229,38 @@ new field. **The first live restart on it is Luan's own yes**, like the legacy m
 Arms INC-DEP, O2 (r3: sign test + probation), SEG. Bars: c1d as section 4 (on the future read); S0C1 per r2 5.3;
 exposing case per r2 5.1 with the 6.5 precondition; decoy-earn bar 6.3; retention (any failure is harm). Recorded:
 probation outcomes per unit (adopted or pruned, earned labels, wait), sleep count per attempt.
+
+## 7. r4 (2026-12-05, A+B CONFIRM probation, relayed 10:41Z; the shared hole folded). Where r4 differs, r4 wins.
+
+The hole both reviewers found: with no drive during the window, every unit of a batch is tested against the
+pre-batch residual. In the planted case AND earns, but p and q are pruned at the same review, because their use only
+shows once AND's drive is in the read.
+
+1. **Extension rounds.** After a review adopts at least one unit, the batch's unearned units are NOT pruned yet. They
+   get a further window with the newly adopted units' drive in the read, and are then adopted or pruned. Rounds are
+   capped at R_MAX (a pinned number, to be settled between A and B by the coordinator: A says 1 extension, B says
+   rounds until one adopts nothing, capped at the batch size; the text takes the number when it comes). A round in
+   which nothing new is adopted ends the batch, and the rest are pruned. The chance-earning bound of r3 6.3 is
+   multiplied by the possible rounds: D_max x L x (1 + R_MAX) x P(earn within a window) <= 1. The exposing case puts all
+   three planted units {p, q, AND} in ONE batch, and passes only if p and q are adopted in an extension round.
+   **Spend:** a unit pruned in probation counts as spend (it was admitted and consumed a ticket and its window).
+   Candidates the selection rejected before admission do not count, as in G3 today.
+2. **Labels decided once** stays. Added: a read-only SHADOW trace on adopted units' unearned labels. It changes no
+   bit, drive or deposit, and reports per unit and label whether and when the label would have earned later. It is
+   saved with the run record, not in the lake.
+3. **Sparse-firing units.** The window counts the unit's SPIKING trials (W = 64), and the epoch cap is lengthened
+   until a truly useful unit reaches it: the null script also simulates a useful unit (spike correlated with the
+   label error at the planted case's measured strength) at spike rates of 1/4 and 1/2, and the cap is set to the
+   smallest epoch count at which such a unit earns with probability >= 0.9 at rate 1/4. theta is calibrated for the
+   spike count actually reached at the cap, not for 64. The planted case uses its units' realistic firing rates (as
+   built on the C16 port, reported).
+4. **Probation-pending turns do not count toward the loop's idle limit** (A_MAX) that ends a run. A unit can wait up
+   to 50 epochs for its review. New red R-IDLE: a fixture whose only units are on probation for longer than A_MAX
+   turns does not end UNRESOLVED or LEARNING_RULE_DEFICIT before its review.
+5. **T2 case (existing units through a new link).** In T2 the decoys are EXISTING units reached through a new W1
+   afferent link. There, probation applies to the LINK: the link carries nothing to the new unit during its window,
+   and "pruned" means the link is not formed, while the source unit stays (it has its own readers and its own adoption).
+   The ledger row in that case is the link's, and never a silencing of the source unit.
+
+Accepted as written by both (unchanged): sign test, decoy bar <= 24 over 16 seeds, the single admission row carrying
+earned labels with its dated line, the exposing-case precondition, the 10 % error null, equal counted sleeps.
