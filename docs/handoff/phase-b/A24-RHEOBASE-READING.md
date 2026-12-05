@@ -88,3 +88,39 @@ justification, reviewed.
 
 ## A24.6 Losing position (recorded)
 Keep the literal "(thr)" reading and mark the mixed pool NOT READY under a fresh prereg.
+
+## A24.7 Result (2026-12-05, run after A24.3-A24.4 were frozen; data: docs/handoff/phase-b/a24-dev/)
+Runner `a24-dev/a24_dev_check.py` (seed 46390) and `a24-dev/a24_fallback.py` (46390 + 46391). Pure pools, TUNED,
+160 cycled fixture percepts (T_in 1), no added drive. Rate = spikes per unit per tick.
+
+**Derived scales (A24.2) on 46390, pure pools.** LIF: rate 0.1428, never 0.453, over-half 0.066.
+| kind | rate | never | over half | (i) band | (ii) abs | (iii) never |
+|---|---|---|---|---|---|---|
+| resonate (94.40) | 0.0238 | 0.578 | 0 | FAIL | ok | FAIL |
+| alif (no scale) | 0.0180 | 0.434 | 0 | FAIL | ok | ok |
+| adex (2348.3) | 0.0081 | 0.648 | 0 | FAIL | ok | FAIL |
+| srm (no scale) | 0.0946 | 0.531 | 0.016 | ok | ok | ok |
+| izhikevich (34.52; opt-in, not parity-certified at f32) | 0.0194 | 0.418 | 0 | FAIL | ok | ok |
+
+Scales beside each other (A24.5): adex derived 2348.3 / zoo 1500 / literal 234.8 / impulse-matched 50115;
+resonate 94.40 / 130 / 9.44 / 300.2; izhikevich 34.52 / 55 / 3.45 / 26.26. LIF rheobase at 0.9 = 0.1000.
+
+**Fallback (rate-matched, 6 x 64-way sectioning on the scale).**
+| kind | scale 46390 | scale 46391 | rel. diff | bars after (both seeds) |
+|---|---|---|---|---|
+| resonate | 23008 | 21851 | 5.3% (within 10%) | all pass; never 0.15 |
+| adex | 88689 | 86371 | 2.7% (within 10%) | all pass; never 0.44 / 0.41 |
+| izhikevich (diagnostic, opt-in) | 125.2 | 126.5 | 1.0% | all pass; never ~0 |
+| alif | no input scale: the fallback cannot reach it | | | (i) still FAILS: 0.0180 vs LIF 0.1428 (46390), 0.0181 vs 0.1462 (46391) |
+
+**A24.4 mixed red** (mixed_r over lif, alif, adex, resonate, srm on 46390, matched scales for adex and resonate):
+LIF units 0.1381; srm 0.1468 in band; resonate 0.1218 in band; adex 0.0960 in band; **alif 0.0180 OUT of band**
+(below 0.5 x 0.1381). At the derived scales the same mixed pool had adex 0.0050, resonate 0.0206, alif 0.0183
+out of band and srm 0.1495 in band.
+
+**Reading under A24's own order.** The derived reading fails at ordinary drive for every scaled port. The
+single named fallback brings resonate and adex (and izhikevich, diagnostic) inside all three bars on both dev
+seeds, agreeing within 10%. ALIF is outside bar (i) by about 8x and has no input scale, so the fallback does not
+apply to it, and the mixed red fails on ALIF alone. **Per A24.3, the build stops here and returns to the
+reviewers.** No matched scale is written into the registry until they rule. Dev seeds 46390 and 46391 are now
+exposed (diagnostic, dev block only).
