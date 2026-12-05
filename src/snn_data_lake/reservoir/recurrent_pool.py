@@ -553,6 +553,11 @@ def _lineage_host(frac_bits, p_parts):
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
+    "KernelLsmPool._adapt_thr_per_tick": (
+        "NOT_A_RULE",
+        "D3: sets the pool's firing threshold from this tick's summed |drive| (an instantaneous "
+        "homeostatic level, no state, no error signal); writes no weight.",
+    ),
     "KernelLsmPool._adapt_thr": (
         "NOT_A_RULE",
         "D3 twin: sets the pool's firing threshold from this tick's summed |external drive| (an "
@@ -601,6 +606,7 @@ class KernelLsmPool(LsmPool):
         p_parts=None,
         threads=1,
         thr_ext_c_q=None,
+        thr_c_q=None,
         **kwargs,
     ):
         self.frac_bits, self.p_parts = _lineage_host(frac_bits, p_parts)
@@ -610,6 +616,15 @@ class KernelLsmPool(LsmPool):
         if thr_ext_c_q is not None and (type(thr_ext_c_q) is not int or thr_ext_c_q < 1):
             raise ValueError(f"REFUSED: thr_ext_c_q is a positive int (D3 A5), got {thr_ext_c_q!r}")
         self.thr_ext_c_q = thr_ext_c_q
+        # D3 Change B, the per-tick rule as measured (null record specs/022-unified-brain-arc/evidence/
+        # d3-per-tick-null-record.md; P8 amendment: kept off every live path until its 10x re-test).
+        # None is the constant host; an int c_q > 0 sets thr_q = max(1, (S * c_q) // (n << 16)), S =
+        # sum |acc + ext_q|, every tick (A3/A5). Exclusive with thr_ext_c_q.
+        if thr_c_q is not None and (type(thr_c_q) is not int or thr_c_q < 1):
+            raise ValueError(f"REFUSED: thr_c_q is a positive int (D3 A5), got {thr_c_q!r}")
+        if thr_c_q is not None and thr_ext_c_q is not None:
+            raise ValueError("REFUSED: thr_c_q and thr_ext_c_q are exclusive (D3, A14 18:18Z)")
+        self.thr_c_q = thr_c_q
         self._syn = None  # compiled by the first reset_carriers, from self.pre and self.w
         self._kt = None
         self._s = None
@@ -720,9 +735,30 @@ class KernelLsmPool(LsmPool):
             raise ValueError(f"REFUSED: adaptive threshold {thr_q} quanta past the float32 bound")
         self._kt.state.arrays["thr"][:] = np.float32(thr_q / 2**self.frac_bits)
 
+    def _adapt_thr_per_tick(self, drive_q):
+        """D3: the pool-level threshold from this tick's integer drive `drive_q` (what each unit
+        takes in this tick, in quanta): S = sum |drive_q| as one Python int, so P- and
+        thread-independent; thr_q = max(1, (S * c_q) // (live << 16)), live = units not left, floor 1
+        quantum (a zero drive never sets thr to 0). REFUSED at thr_q >= 2**24, the float32
+        exact-integer bound. No state of its own: written into the host's `thr` array, which the
+        fingerprint and the replay capture already carry. Restored as measured (A14 18:18Z): unlike
+        the twin's rule it has no zero-drive hold and its sum still counts left units' drive (only
+        the divisor is live); neither ever acted in the measured runs (no leaves, no zero drive)."""
+        total = int(np.sum(np.abs(drive_q)))
+        # the mean is over LIVE units (reviewer D): a unit that left (PR 31's leave rows, the set
+        # `_left`, which only apply_leave writes) takes no drive, so it must not lower the threshold.
+        # A pool with no leave machinery or no leaves has every unit live.
+        live = self.n - len(getattr(self, "_left", ()))
+        thr_q = max(1, (total * self.thr_c_q) // (live << 16))
+        if thr_q >= 2**24:
+            raise ValueError(f"REFUSED: adaptive threshold {thr_q} quanta past the float32 bound")
+        self._kt.state.arrays["thr"][:] = np.float32(thr_q / 2**self.frac_bits)
+
     def step(self, u):
         u = np.asarray(u, dtype=np.float64)
         ext_q = self._quantize_drive(self.g * u)
+        if self.thr_c_q is not None:  # read before the tick: _propagate zeroes the accumulators
+            self._adapt_thr_per_tick(self.acc + ext_q)
         if self.thr_ext_c_q is not None:
             self._adapt_thr(ext_q)
         fired = self._kt.tick(ext_q)
@@ -926,6 +962,8 @@ class KernelLsmPool(LsmPool):
 
         What a replay's binding records of this host: policy_of at its own options and leak."""
         policy = self.policy_of(self.frac_bits, self.p_parts, self.lam)
+        if self.thr_c_q is not None:
+            policy = {**policy, "thr_c_q": self.thr_c_q}
         return policy if self.thr_ext_c_q is None else {**policy, "thr_ext_c_q": self.thr_ext_c_q}
 
     def __deepcopy__(self, memo):
@@ -1218,6 +1256,11 @@ class _FloatTwin(KernelLsmPool):
         ext_q = self._quantize_drive(self.g * u)
         injected = ext_q / float(2**self.frac_bits) + delivered
         thr = self.THR
+        if self.thr_c_q is not None:  # D3: the host's rule on the twin's integer drive
+            self._adapt_thr_per_tick(
+                np.rint(delivered * 2**self.frac_bits).astype(np.int64) + ext_q
+            )
+            thr = self._kt.state.arrays["thr"]
         if self.thr_ext_c_q is not None:  # D3 twin: the host's rule on the same integer drive
             self._adapt_thr(ext_q)
             thr = self._kt.state.arrays["thr"]

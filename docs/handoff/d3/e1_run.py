@@ -35,6 +35,7 @@ C_Q_EXT = 99416  # A8 C2 twin constant, re-measured by the same twelve-seed rule
 SELECTION_SEEDS = (362, 363, 364, 365)  # board SEEDS.md line 58 (A14 09:30Z line)
 E1_SEEDS = tuple(range(212, 228)) + tuple(range(47100, 47190))  # board SEEDS.md lines 53 + 63
 WAKE_READ_SEEDS = tuple(range(47200, 47331))  # board SEEDS.md line 70 (amended 11:25Z)
+SPENT_SEEDS = frozenset(E1_SEEDS + WAKE_READ_SEEDS + SELECTION_SEEDS)  # A14 18:18Z item 7
 GAINS = (0.1, 0.3, 1.0, 3.0, 10.0)
 STREAMS = ("rank1", "multi", "wake")
 TICKS, DELAYS, RIDGE, CH = 600, 5, 1e-2, 4
@@ -48,13 +49,22 @@ RM_STEP, RM_TOL, RM_BISECT, RM_MAX, RM_UNMATCHED = 2 ** (1 / 8), 0.005, 8, 20, 0
 
 
 def _pool(seed, adaptive):
-    from snn_data_lake.engine.brain import make_reservoir
+    from snn_data_lake.engine.brain import make_reservoir, reservoir_recording_seed
+    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+    from snn_data_lake.reservoir import recurrent_pool as rp
 
     if not adaptive:
         return make_reservoir(seed)
-    # the per-tick method's code was removed (D3-PER-TICK-NULL-RECORD-1205.md); its rows in the
-    # records were made at 89e4be28, where this arm still runs
-    raise ValueError("REFUSED: the per-tick method was removed after its null record; run 89e4be28")
+    # A14 18:18Z: the per-tick arm refuses the spent blocks (its null record); the 10x re-test's own
+    # pre-registration names fresh seeds and its own runner
+    if seed in SPENT_SEEDS:
+        raise ValueError(f"REFUSED: seed {seed} is a spent D3 block for the per-tick arm")
+    pool = rp.make_pool(
+        "lsm", PD_POOL_CONFIG, reservoir_recording_seed(seed), "carried", window=0, thr_c_q=C_Q
+    )
+    if not np.array_equal(pool.w_in, make_reservoir(seed).w_in):
+        raise ValueError("REFUSED: adaptive arm is not the brain's reservoir factory")
+    return pool
 
 
 def run(seed, gain, arm, inputs, kind):

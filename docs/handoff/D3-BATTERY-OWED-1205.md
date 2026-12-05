@@ -21,3 +21,9 @@ cloud (py3.14t) only to see red then green; they are not a battery.
   ext-only twin plumbed as KernelLsmPool(thr_ext_c_q=...) off the live path (tests/test_d3_ext_threshold.py, 17 pass,
   incl. spike-for-spike parity with the wake read's measured arm). Owed in the final battery: full suite +
   run_selfchecks + gradient_claim_gate on this head; e1_run.py selfcheck now refuses (it builds the removed arm).
+- OWED, dated 2026-12-05 (P8 amendment item 2, A14 18:18Z): the per-tick rule's ONE 10x re-test on the units axis (a
+  pool of >= 2,560 units), same endpoint (E1 C4 / F_M), bar and control, fresh seeds by its own pre-registration;
+  NULL-RECORD in specs/022-unified-brain-arc/evidence/d3-per-tick-null-record.md (retest PENDING since f37dd1bf).
+  Must exist (RETEST-RECORD, or the method's removal on a second null) before the next pushed arc. dormancy_gate
+  EXEMPT cannot carry it: recurrent_pool is reachable (UNCONSUMED row), so a scale-retest row there is the
+  stale-exemption red; the off-live-path guard is test_no_source_module_turns_the_per_tick_rule_on instead.
