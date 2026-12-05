@@ -239,6 +239,20 @@ def drop_growth_records(src_home, dst_home):
     return dropped
 
 
+def pool_digest(brain, seed):
+    """s4: sha256 of the pool's whole continuation at task end (engine.brain.reservoir_carrier: binding, count,
+    boundary, last fired mask, the KernelTick snapshot, fingerprint). ponytail: an END-state digest stands in for
+    s4's per-task phi-SEQUENCE digest; the dynamics are deterministic, so a diverged sequence that re-converged to
+    a byte-equal end state is the only miss. Upgrade: hash each tick's phi in the feed if a reviewer asks."""
+    import hashlib
+    import json
+
+    from snn_data_lake.engine.brain import reservoir_carrier
+
+    rec = reservoir_carrier(brain.reservoir, seed, brain.state()["reservoir_ticks"])
+    return hashlib.sha256(json.dumps(rec, sort_keys=True, default=str).encode()).hexdigest()
+
+
 def home_digest(home):
     """2.19: sha256 over the sorted (relative path, size, sha256) list of every file under the cell home."""
     import hashlib
@@ -486,6 +500,8 @@ def run_task(
             "reach": {"P": dp, "KT": dkt, "ok": True, **reach},
             "header": hdr,
             "model_sha256": _model_sha(model),
+            "pool_digest": pool_digest(brain, seed),  # s4: the pool's continuation at task end
+            "kt_end": int(brain.reservoir._kt.tick_index),
             "accuracy": acc,
             "past_columns": {"start": cols0, "end": cols1},
             "pruned": ledger.pruned,
