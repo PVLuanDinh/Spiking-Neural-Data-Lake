@@ -1,5 +1,7 @@
 # One-grower T13: an error-directed candidate draw. PRE-DATA PLAN, r4, 2026-12-05 20:10Z commit clock
 
+CLOSED 2026-12-05: UNSIZED at width 64 (section 18). Nothing below is in force for a new run.
+
 Status: r4, OUT FOR REVIEWERS A AND B; in force only from their confirmation of this commit AND a fresh
 dev block on the board. r3 (confirmed at f2ae8da3) ran its dev block once and REFUSED (sections 14 and
 15). r4 is the ONE re-cut the reviewers allow (section 15, term 3); it changes only the weight set, how
@@ -431,4 +433,39 @@ to its P8/P3 disposition under term 3's spirit); (ii) a larger smallest effect f
 (not from these numbers) and re-sized; (iii) a confirmatory N above 32 accepted (needs a much larger
 board block). The author's lean: (i), since the spread is the measured property of this benchmark and
 choosing an effect after seeing it would be fitted.
+
+## 18. CLOSING RECORD, 2026-12-05 (~20:40Z commit clock). T13 closes at width 64: UNSIZED
+
+Decided by reviewers A and B in round 1 (same position, option (i) of section 17), on the values line at
+2fe51a51.
+1. Record sentence: "error-directed draw at width 64 on this benchmark: UNSIZED. The cost's paired spread
+   (SD about 33, from single-seed tails) makes a 10% effect unmeasurable at any affordable N." NOT A NULL:
+   P8 item 4, no NULL-RECORD, no deletion clock. Nothing was tested about E (no confirmatory seed ran).
+2. N, stated: normal form (z_.95 + z_.93)^2 x (SD_up / effect)^2 = (1.645 + 1.476)^2 x (44.4 / 3.75)^2
+   = 9.74 x 140.2 = about 1,366 seeds; the plan's own t-form (`t13_size`, iterated without its 200
+   limit) gives 1,368. For comparison only, a 50% share of O's dev gain as the effect (8.4 units) would
+   still need 274 seeds by the same t-form (the relay quoted about 170; 274 is this computation with
+   SD_up 44.4).
+3. Why not (ii) or (iii): any effect chosen now is fitted to these numbers; an N in the hundreds or more
+   is out of proportion for a width-64 benchmark, and the 10x re-test would multiply it.
+4. The anchored code had no consumer and goes to its P3 dormancy disposition NOW (not on its
+   2026-12-31 exemption date), with history kept: `candidate_lifecycle.draw_and_score(move=)`,
+   `NGSNN.fit(anchor=)` and `stop_` are returned to their form at 4f71b81c (byte-identical files), and
+   the benchmark's T13 section and its seed blocks are removed from `instruments/growth_campaign.py`
+   (identical to 4f71b81c again); `tests/test_t13_error_placed.py` is removed with the code it tested.
+   It was NOT removed as a null. The last commit holding all of it is 2fe51a51. The two evidence
+   scripts stay, marked closed, as the record of what ran. Dormancy, method-dormancy, gradient-claim
+   and null-scale gates read the same before and after the removal.
+5. Oracle observation (A's wording; B agrees in kind): "Dev observation, not a reading: at width 64 on
+   one fixture, an oracle anchor that knows the planted cell reached the 0.99 bar with 16.8 fewer units
+   than the random draw (lower bound +4.2, 6-1, 8 dev seeds; also ahead at 0.1 and 0.2). It shows room
+   for placement on this benchmark. It says nothing about the error-directed draw E." Never to be cited
+   as confirmatory or as "anchoring helps": `a` was chosen on the same seeds.
+6. One re-cut only still holds: anything further is a NEW design row with its own reason and a test
+   robust to the tails, fixed before any data, inheriting BOTH dev blocks (9752-9759 and 9760-9767) as
+   exposed. Not an r5.
+7. Seeds: confirmatory 9720-9743 (L92) and reserve 9744-9751 (L93) are RELEASED UNSPENT (never run);
+   9752-9759 (L91) and 9760-9767 (L99) are spent dev blocks. The board marks them (coordinator).
+Unchanged by the close: the engine finding on the train-RMSE stop (owner list, its own expected-fail
+test and owed checks) and the named dependency of section 9a.
 

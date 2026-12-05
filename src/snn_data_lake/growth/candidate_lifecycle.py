@@ -39,24 +39,16 @@ def eq6(Sp, E, enorm, reg_eps):
     return C, score, spn
 
 
-def draw_and_score(model, d, Xsel, Esel, enorm, thresh, n_units, move=None):
+def draw_and_score(model, d, Xsel, Esel, enorm, thresh, n_units):
     """Draw the whole multi-scale candidate POOL on the model's CPU generator, evaluate it in one vectorized LIF
     pass over the scoring rows, and score it against the residual Esel. RNG consumption is unchanged from the
-    pre-factoring `NGSNN.fit` (one rand(P, d) and one rand(P) per scale, in scale order).
-
-    `move(Wp, Lam)` (one-grower T13, plan one-grower-t13-error-placed-PLAN-DRAFT-1205.md): an opt-in map of
-    the uniform draw before it is scored; the draw itself (count, order, generator) is the same with or
-    without it. None, the default and the only value any live path passes, leaves every line as it was.
-    P3 DISPOSITION: benchmark exemption, dated 2026-12-05, expires 2026-12-31: read only by the T13
-    benchmark in instruments/growth_campaign.py; on a null it leaves under the plan's section 7."""
+    pre-factoring `NGSNN.fit` (one rand(P, d) and one rand(P) per scale, in scale order)."""
     poolW, poolb, poolscore, poolpass, poolzero = [], [], [], [], []
     for Lam in model.lambdas:  # multi-scale candidate search (Alg. 1)
         P = model.t_cand
         # drawn on the CPU stream (see NGSNN.__init__), then moved -- seed decides, hardware does not
         Wp = ((torch.rand(P, d, generator=model.g) * 2 - 1) * Lam).to(model.device)  # (P,d)
         bp = ((torch.rand(P, generator=model.g) * 2 - 1) * Lam).to(model.device)  # (P,)
-        if move is not None:
-            Wp = move(Wp, Lam)
         Sp = model._rates(Xsel, Wp, bp)  # (Nsel, P) candidate responses
         C, score, spn = eq6(Sp, Esel, enorm, model.reg_eps)
         passes = (C >= thresh).all(dim=1)  # (P,) meets consistency criterion

@@ -525,7 +525,7 @@ class NGSNN:
         self.beta = self._solve_beta(S[tr_idx][:, keep], Y[tr_idx])  # re-solve: beta must match W
         return res.n_drop
 
-    def fit(self, X, y, delta=1, score_subsample=None, init_W=None, init_b=None, anchor=None):
+    def fit(self, X, y, delta=1, score_subsample=None, init_W=None, init_b=None):
         """Grow the classifier on X (spike sequence {0,1}^(N,T,d_in) or features [0,1]^(N,d_in)) with
         integer labels y (N,). Greedy matching pursuit under the contribution criterion (Alg. 1),
         analytical beta after each block (Alg. 2), until train RMSE < eps_tol or l_max (Alg. 3).
@@ -535,12 +535,7 @@ class NGSNN:
         the accepted neurons' S columns always span every row. When capacity is derived (l_max=None)
         the growth solve fits the training rows of a marginal-covering split (marginal_holdout; the
         withheld ~20 % cover the category marginal) and the withheld rows decide when to stop; the
-        shipped readout is then refit on all of them.
-
-        `anchor` (one-grower T13, benchmark only; None on every live path): called once per block
-        with (scoring rows, their residual, their response matrix), it returns the `move` handed to
-        the candidate draw. `stop_` records why growth ended: "eps", "saturated", "patience" or
-        "cap"."""
+        shipped readout is then refit on all of them."""
         X = X.to(self.device).float()
         N = X.shape[0]
         d = X.shape[2] if X.ndim == 3 else X.shape[1]  # sequence (N,T,d) or features (N,d)
@@ -665,10 +660,8 @@ class NGSNN:
         # one unit per fitted row the readout is underdetermined regardless.
         l_max = self.l_max if self.l_max is not None else n_tr
         best_L, best_val, stale = 0, float("inf"), 0
-        self.stop_ = "cap"
         while W.shape[0] < l_max:
             if E.pow(2).mean().sqrt().item() < self.eps_tol:  # train RMSE target reached (Alg. 3)
-                self.stop_ = "eps"
                 break
             Esel = E[sel] if use_sub else E  # residual on the scoring rows
             thresh = 1.0 - self.r - self._eta(W.shape[0])  # Eq. 7 acceptance bar (consistency)
@@ -685,18 +678,13 @@ class NGSNN:
             # stream (s2 v2) before constant candidates were excluded once any unit exists, and the first
             # form admitted a DEAD unit whose all-zero readout answered class 0 (accuracy 0.0 against a
             # majority floor of 0.3-0.7); both tests are exact equalities on the scoring rows (P1).
-            move = None
-            if anchor is not None:
-                Ssel = S[tr_idx][sel] if use_sub else S[tr_idx]
-                move = anchor(Xsel, Esel, Ssel)
-            pool = _lc.draw_and_score(self, d, Xsel, Esel, enorm, thresh, int(W.shape[0]), move)
+            pool = _lc.draw_and_score(self, d, Xsel, Esel, enorm, thresh, int(W.shape[0]))
             self.candidates_drawn += int(
                 pool.W.shape[0]
             )  # T3 guard 4: candidates computed, reported
             allW, allb = pool.W, pool.b
             keep = _lc.select_block(pool, delta, l_max - W.shape[0], int(W.shape[0]))
             if not keep:  # nothing contributes -> saturate
-                self.stop_ = "saturated"
                 break
             newW = allW[keep]
             newb = allb[keep]
@@ -726,7 +714,6 @@ class NGSNN:
                 else:
                     stale += 1
                     if stale >= self.patience:  # no held-out gain for this long -> stop
-                        self.stop_ = "patience"
                         break
 
         # roll back to the width that was actually best on held-out data, so the units that only

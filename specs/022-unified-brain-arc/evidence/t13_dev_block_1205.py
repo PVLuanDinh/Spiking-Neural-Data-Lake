@@ -1,5 +1,9 @@
 # ruff: noqa: E501
-"""One-grower T13, the DEV BLOCK (r4: growth_campaign.T13_DEV_SEEDS, fresh seeds from the board; r3's
+"""CLOSED 2026-12-05 (plan section 18): T13 closed UNSIZED at width 64 and the code this script calls
+was removed (P3, history kept). It runs only at the commit that produced its evidence: the r3 dev block at
+717a9f58, the r4 dev block at 6ea78d98, the smoke at f2ae8da3. Kept as the record of what ran.
+
+One-grower T13, the DEV BLOCK (r4: growth_campaign.T13_DEV_SEEDS, fresh seeds from the board; r3's
 9752-9759 are spent): sizing and fixed values only, never a reading.
 Plan: one-grower-t13-error-placed-PLAN-DRAFT-1205.md, r4. Runs in the cloud.
 
