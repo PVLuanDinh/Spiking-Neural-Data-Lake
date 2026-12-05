@@ -1104,10 +1104,28 @@ class Grower:
         if why is not None:  # the restart form of guard 2: the whole segment against the ledger
             raise TaughtRefused(f"taught guard 2, problem {problem_id!r}: {why}")
 
-        if held:  # the binding retention read: the baseline is taken HERE, at the pose
+        # the binding retention read. The baseline is taken at the FIRST pose and lives in the pose row
+        # (A, 2026-12-05): a re-pose reads against the recorded one, never a retaken (lower) one
+        baseline = {pid: [bool(x) for x in read()] for pid, read in (held or {}).items()}
+        if rows:
+            recorded = rows[0].get("held") or {}
+            if set(recorded) != set(baseline):
+                raise AdmissionRefused(
+                    f"problem {problem_id!r} was posed holding {sorted(recorded)}: a re-pose names "
+                    "the same held problems"
+                )
+            for pid, old in recorded.items():
+                now = baseline[pid]
+                if len(now) != len(old) or any(a > b for a, b in zip(old, now)):
+                    raise TaughtRefused(
+                        f"problem {problem_id!r}: held problem {pid!r} reads lower than the "
+                        "baseline recorded at its pose"
+                    )
+            baseline = recorded
+        if held:
             self._held[problem_id] = {
                 "reads": dict(held),
-                "baseline": {pid: tuple(bool(x) for x in read()) for pid, read in held.items()},
+                "baseline": {pid: tuple(items) for pid, items in baseline.items()},
                 "state": self._snapshot(learner),
                 "since": (),
             }
@@ -1135,7 +1153,10 @@ class Grower:
         )
         self.pose(built)
         if not rows:
-            ledger.record_event({"kind": POSE_KIND, "problem_id": problem_id, **entry})
+            row = {"kind": POSE_KIND, "problem_id": problem_id, **entry}
+            if held:
+                row["held"] = baseline
+            ledger.record_event(row)
         self.posed[problem_id] = entry
         return built
 

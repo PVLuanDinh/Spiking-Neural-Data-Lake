@@ -153,9 +153,28 @@ def test_a_harmless_run_passes_and_writes_the_same_rows_as_a_run_with_no_held_pr
         )
         _pose(g, _Scripted(), held)
         g.run("p")
-        return [{k: v for k, v in r.items() if k != "t"} for r in g.ledger.events()]
+        return [{k: v for k, v in r.items() if k not in ("t", "held")} for r in g.ledger.events()]
 
     assert run("a.bin", {"old": lambda: (True, False, True)}) == run("b.bin", None)
+
+
+def test_the_baseline_lives_in_the_pose_row_and_a_lower_re_pose_is_refused(tmp_path):
+    """A (2026-12-05): a baseline retaken after a restart would accept a loss silently."""
+    items = [True, False, True]
+    g = _grower(tmp_path)
+    _pose(g, _Scripted(), {"old": lambda: tuple(items)})
+    (row,) = _rows(g.ledger, grower.POSE_KIND)
+    assert row["held"] == {"old": [True, False, True]}
+    fresh = Grower.over_ledger(g.ledger)  # a restart: the grower's memory is gone
+    with pytest.raises(grower.AdmissionRefused, match="names the same held problems"):
+        _pose(fresh, _Scripted(), None)
+    items[0] = False
+    with pytest.raises(grower.TaughtRefused, match="reads lower than the baseline recorded"):
+        _pose(fresh, _Scripted(), {"old": lambda: tuple(items)})
+    items[:] = [True, True, True]  # a gain is not a loss; the RECORDED baseline stays in force
+    _pose(fresh, _Scripted(), {"old": lambda: tuple(items)})
+    assert fresh._held["p"]["baseline"] == {"old": (True, False, True)}
+    assert len(_rows(g.ledger, grower.POSE_KIND)) == 1
 
 
 def test_one_item_lost_and_one_gained_is_a_loss(tmp_path):

@@ -623,3 +623,16 @@ the adapter retires the refused batch's units through this op, the ledger's `uni
 "rolled back" may be said for guard 2 (segment only). For a RETENTION loss a retire is not a full learned-
 state restore (decided line 5), so that case stays HOLD + VOID until the Brain has a full-state restore.
 First live use of a retire on the real lake is a new row kind there: Luan's own yes.
+
+## 20. Retention build conditions from A and B (relay 2026-12-05 11:37Z), built
+
+- **(A) The baseline lives in the pose row.** `pose_arm(held=)` writes the item-by-item baseline into the
+  `taught_pose` row (`held`). A re-pose reads the held problems again and is REFUSED if any item right in
+  the recorded baseline now reads wrong; the recorded baseline stays in force (a gain does not raise it); a
+  re-pose that names other held problems, or none, is refused. Reds in `tests/test_one_grower_retention.py`.
+- **(B) `held=` is opt-in today.** The live-lift ask must make it mandatory: no taught pose on the live home
+  without the list of solved problems on that learner. Logged for the T6c record's live-lift lines.
+- The zero bound stays (A and B: never-forgetting is not traded). Which mechanism lets a second problem be
+  taught at all is the fixture `retention_forgetting_fixture_1205.py` (pre-stated at 76094e33); its table
+  goes in section 21.
+
