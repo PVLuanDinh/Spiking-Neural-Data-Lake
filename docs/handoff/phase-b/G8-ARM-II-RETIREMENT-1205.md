@@ -18,6 +18,16 @@ No live path ever constructs a learner with `readout_zoo` (the static red that c
 the option was kept only so arm (ii) could run, under a dated P3 exemption (plan reviewers A+B, 17:08Z) whose expiry
 (G8's close or the final battery) had in effect arrived, since G8 is closed.
 
+## P8 disposition (checked 2026-12-05 ~18:20Z)
+Never measured, unused code: NOT a null, so the P8 amendment (no deletion of a null without a 10x re-test) does not
+apply; P3 disposition 2 (retired, no honest consumer) does. In this tree and the fetched git history, no NULL-RECORD
+or evidence file reads readout_zoo's effect as a readout method; G8 arm (ii) measured checkpoint continuity only. A
+read-only search on Luan's machine (lanes/tickets, both memory dirs incl. archive and board messages, research/, rows/,
+claude-mem; coordinator relay 18:22Z) found no measured result either: only wiring/opt-in notes (the v327-v328 delta:
+default-off byte-identical verified, enabled paths kept opt-in pending a held-out routing re-baseline that was never
+recorded), null state fields in g0c campaign JSONs, checkpoint walk lists, D4 PREREG port plans and board reviews of
+its refusal in posed_problem.py.
+
 ## What was deleted, and what was KEPT
 Deleted:
 - `readout/interaction_learning.py`: the constructor arguments `readout_zoo=` and `readout_kinds=`, and `_drive`'s
