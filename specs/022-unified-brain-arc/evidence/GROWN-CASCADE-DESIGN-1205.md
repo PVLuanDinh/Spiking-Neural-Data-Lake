@@ -100,3 +100,63 @@ journal. B stays the named next step if recurrence is ever pre-registered.
 3. Whether a link's weight ever learns. Recommended: no in this build; plasticity gets its own pre-registration.
 4. Whether `pre` may name planted (non-grown) sources. Recommended: no, grown ids only. Planted witnesses reach the
    learner through C16's embedding (G4 r4/r5).
+
+## 7. DECISION RECORD (reviewers C + D, two rounds, relayed 2026-12-05 09:36Z): option A, with conditions
+
+Decided under Luan's standing rule of 08:39Z / 08:47Z (research + two-reviewer debate, approved as recommended).
+Built on draft branch `claude/grown-cascade-design-1205` (stacked on PR 23), fixtures and dev seeds only.
+
+1. **Columns are nodes.** A column is ONE node in the order and is evaluated step by step inside (`column_latencies`,
+   unchanged). Links run between nodes and are acyclic. A column's members share one depth.
+2. **Kept sources only.** A link may name only a unit that its sleep review has KEPT and that is active. A candidate
+   still awaiting its sleep verdict can never be a source.
+3. **Admission order.** Links are drawn first. Their weights are FITTED at admission under the sign rule (a link's
+   sign is its source's sign), on taught data only, the same way in every arm of a wiring contrast, then frozen.
+   The threshold crossing is fitted with afferent input included. The verdict and admission guards run on the linked
+   unit.
+4. **Where links live.** In the one-grower birth rows (PR 23), inside their digest. The evaluator reads a unit's links
+   through one accessor. Field names are shared with the return port: `source, sign, weight, delay`.
+5. **Evaluate only what is asked.** Only the requested units and their ancestors are evaluated, level by level, from
+   a depth stored at admission. A red checks stored depth == recomputed depth. Cost is restated below and measured
+   on that path (red 8).
+6. **Window, delay and placement.** A link whose delay or depth cannot land inside the target's window is refused at
+   admission. Delay is an integer >= 0 from a stated rule on the wiring record, never hand-set. No linked unit is
+   admitted on map positions still marked provisional.
+7. **Silencing (ABSOLUTE).** Silencing a unit that any active unit links to is refused (red), with a per-unit reader
+   count. A subtree can be retired leaf first. The percept commit and the signed prune must apply the same rule
+   (owners named to the coordinator). From the first run, report the share of active units with at least one reader
+   and the count of silencings refused. The named relaxation (silencing allowed after a journaled retention read
+   covering every saved problem with a descendant of the unit among its solved units, at the save-time margin,
+   refused if it cannot be computed) enters only by its own dated amendment, and its first live use is Luan's.
+8. **Not in this build.** No link learning. No planted sources. Journal fetch by unit id is owed on PRs 20/22.
+
+**Stated rules (builder's, under the conditions above).**
+- Delay rule: `delay = floor(distance_um / um_per_step)`. Each link carries its receipt (`distance_um`, `um_per_step`),
+  and the check recomputes the delay and refuses a mismatch. The growth loop checks `distance_um` against the two
+  units' birth-row positions (`math.dist`). `um_per_step` is a value on the wiring record, with no default here: no
+  measured conduction value exists in the repo yet.
+- Depth and window limit. A root spikes at step >= 1. A spike at t acts from t + delay + 1 (psp(0) = 0). So the
+  earliest step at which the deepest chain into a unit can act is `chain(u) = max over links (chain(src) + delay + 1)`,
+  with roots at 1. A link is refused when `chain(src) + delay + 1 > window(target)`. With delay 0 the depth limit is
+  therefore `depth <= window - 1` (11 for the registered window of 12).
+- Cost. Evaluating a set R of requested units touches R and its ancestors only. With at most k links per unit, the
+  reach is bounded by `|R| x (k^(D+1) - 1) / (k - 1)` (at most `|R| x (D + 1) x k^D`), D = the deepest stored depth
+  in R, independent of the population size N. Per touched unit the cost is O(W x (52 + k)). The full-segment calls
+  (`latencies`, `segment_psp`) touch all N once (level by level, every unit at most once), so they stay
+  O(N x W x (52 + k)). Red 8 measures both paths.
+- Kept. Today no row kind in the lake says "kept by its sleep review" for a grown unit, so the growth loop takes a
+  `kept` reader from its caller and refuses a linked batch without one. Binding it to the sleep verdict is owed with
+  the join-at-first-survival wiring (PR 31) and T6. Restore does not re-check "kept" (it is a fact at admission).
+- Threshold. Today's sources use the registered constant threshold 1.0 and train `w_in`. "Fitted with afferent input
+  included" is read as: the fit's crossing step (t_ref) is computed on the drive WITH the links' arrivals; the
+  threshold value itself is not newly fitted. Disclosed; a fitted threshold would be a new rule.
+
+**Losing positions (kept for the record).**
+- B, a journaled link table with cycles: unbounded cost, and no pre-registered need for recurrence.
+- C, return-port sources: the port is per context, on a path being retired.
+- A retention-read exception to the silencing rule in the first build (A's round 2 position): enters only by its
+  own dated amendment.
+- Links with unfitted (drawn) weights.
+
+**Still Luan's, in one later ask.** The first live admission of a linked unit; the first live restart on this build;
+the one-way door (older builds refuse rows carrying `pre`). Recurrence or learned links is a new plan.
