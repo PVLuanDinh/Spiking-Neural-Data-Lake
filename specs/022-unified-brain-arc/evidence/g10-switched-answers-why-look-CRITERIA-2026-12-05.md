@@ -66,5 +66,8 @@ It may say which of the fixed readings above was seen on two fixture seeds. It m
 label, claim anything for dev seeds, or propose a rule as shown; a rule suggested by it is a candidate for a
 separately pre-registered read.
 
-Sample size (P1): two fixture seeds, no inferential claim, no interval; every statement is "seen on both",
-"seen on one" or "not seen".
+## Sample size (P1)
+
+(Heading added 19:06Z for the sample-size gate, after both reviewers confirmed the text at c89303e and before
+any run; the words below are unchanged.) Two fixture seeds, no inferential claim, no interval; every
+statement is "seen on both", "seen on one" or "not seen".
