@@ -1,0 +1,123 @@
+# DRAFT (NOT FROZEN) -- G4 Part D and T2: the dated pre-data amendment owed by g4-wiring-prior.md 3.3
+
+Status: DRAFT, 2026-12-05, written by the cloud thread "Build the G4 downstream arm" for reviewers A and B. It is
+appended to `g4-wiring-prior.md` (additive, the parent an exact byte prefix) only after both reviewers confirm it.
+Pre-data: no Part D or T2 number exists; seeds 10400-10499 are unspent (grep of src/ and tests/ on 4a5af214: only
+`tests/test_delayed_cue.py` uses 10418 and 10419 as `decoy_units` determinism fixtures -- decoy WEIGHTS, never an
+outcome; disclosed, and those two seeds are therefore NOT used for any registered decoy draw below).
+
+Pointers (no frozen passage is edited): 3.3 says "Exact numbers are frozen in the Part D amendment"; this is that
+amendment. Run gates stay 2.14 A13. Owner context: the arm was re-pointed by owner decision C (tasks.md T112, DATED
+2026-09-25): "the downstream arm is the attachment of T111's grown neurons on the anatomical map".
+
+## 0. What blocks a RUN (none of it blocks the build on fixtures)
+
+| block | owner | state 2026-12-05 |
+|---|---|---|
+| Part B's tangential record `tools/g4_partb_campaign.json` (A13: every kernel arm) | G4 | instrument + writer built (`instruments/h01_partb_tangential.py`); NEVER run; "the first Part B RUN waits for the lead's written go"; needs `data/h01/h01_c3_graph.npz` (gitignored) |
+| G3's C16 (the grown-segment port reads `witness_units` and solves B) = T2's precondition | G3 | registered (g3-growth-loop.md C16), NOT built (`growth_campaign.py` docstring) |
+| a wiring hook in G3's runner (`run_arm` takes no attachment argument today) | G3 | D-G4-1 agreed "the prior as an arm argument"; not built; G4 never edits `growth_campaign.py` |
+| G3's grown populations on registered seeds | G3 | arms built on PR 23; no registered run |
+
+Part B is ALSO the piece that "records a density" for the one-grower build (PR 23's `KNOWN_PROVISIONAL` row
+`grower.py::label_percept`, dated 2026-12-31) and for `placement.DENSITY_FIXTURE_PER_MM2`. Part D only CONSUMES it.
+
+## 1. D-W: the wiring site (the design gap; question 1 for the reviewers)
+
+G3's grown units read the frozen 52-rank code and write to label neurons; no grown unit reads another unit, so the
+attachment rule has no caller in G3 (3.3's own D5 concession). Part D needs one. Options:
+
+- **W1 (recommended): afferent draw at admission.** A grown unit u, once admitted with its label record, draws k
+  afferents WITHOUT replacement from the existing units of its map cell (planted units and earlier grown units),
+  with probability proportional to `wiring_prior.attach_probabilities(existing, [u], record)[:, 0]` --
+  existing PRESYNAPTIC, u postsynaptic, so the layer term is `CONN_PROB[pop(u)][pop(v)]` (the directed table read
+  the right way round; the module's own docstring names u -> v as pre -> post). Edges are written once, at
+  admission, and never redrawn (P4b: an admitted unit's wiring is history, not a resample). Why: it is the
+  smallest mechanism that lets the kernel matter, it is exactly 3.3's positive-control shape ("a feature that needs
+  specific earlier grown units that are spatially clustered to combine"), and it costs O(units in the cell) per
+  birth, so at millions of units the cost is bounded by cell occupancy, not by brain size.
+- W2: exact-M undirected graph over the finished population (`unit_organization.sample_exact_m`, G7's T4
+  sampler). Reuses code, but it is post-hoc (not attachment at admission) and undirected, so the directed layer
+  table is symmetrised away. It is Part E's construction, not T2's.
+- W3: efferent draw (new unit presynaptic, `attach_probabilities([u], existing)`, the module's literal
+  orientation). The learner's port would gain nothing from it: the new unit's INPUTS stay the frozen code. Refused
+  for T2.
+
+Under W1 a grown unit is a RELAY of its afferents for the learner's port (it fires iff one of its planted or grown
+afferents fires; the port reads every grown unit). k = 4 (session choice, disclosed: the median G3 COL column has
+8 E units; k = 4 keeps a single unit from reaching the whole cluster in one draw at the cluster's size).
+
+## 2. T2's positive control (3.3 D5), exact numbers
+
+- Problem B = G2's (ii) XOR (`inseparable_mapping` / `delayed_cue.witness_units("ii")`, pinned to `check_a5`).
+  The two witnesses are placed as excitatory cortex units (`place_labeled(..., roles=("E", "E"))`) in a disc at
+  the growth site at Part B's tangential density; decoys (`delayed_cue.decoy_units`, excitatory) fill a disc
+  sheet around the same centre at the same density.
+- Sheet size: total planted units N = the smallest of {1000, 2000, 4000} whose disc DIAMETER at Part B's density
+  is at least 6 x the record's tangential sigma (Part E's rule, 3.4, applied here so both parts share one
+  substrate rule).
+- Arms (paired by seed): CORRECT = the record's kernel on the placed positions; POS-SHUFFLED = the same units with
+  witness and decoy positions permuted together (layers and signs stay with the unit; the grown units' site and
+  positions are unchanged).
+- Endpoint (confirmatory): G3's U (admitted grown units until G2's solved predicate holds on validation then on
+  future presentations, learning OFF), censored at budget + batch, through G3's runner with the W1 hook.
+  Budget 64 grown units, batch 1 (session choice: at k = 4, 64 units draw 256 afferents, a quarter of the
+  smallest sheet).
+- Mechanical endpoint (reported beside, never deciding): U_reach = grown units until the union of the grown
+  units' planted afferents holds both witnesses (the learner-free part of the chain; it is what the instrument
+  built on fixtures measures, and the dev power pilot reads it).
+- Bar: `infra.paired_statistic.contrast` on d_s = U(POS-SHUFFLED) - U(CORRECT), S = 8, T_BAR 1.895; its
+  degenerate rule (a zero-variance sample is MET iff its common value is > 0, disclosed: this is NOT
+  `unit_organization.judge`'s ruling-9 rule). SEPARATES iff MET.
+- Reading: SEPARATES -> T2 may run. Otherwise T2 reads **REFUSED (insensitive instrument)**: nothing deleted, owner told.
+- Seeds: world + growth 10410-10417 (one per pair, shared by both arms; the shuffle permutation from the stream
+  `crc32("g4d/shuffle") ^ seed`); decoy weights 10420-10427 (one per pair; 10418-10419 skipped, see the status line);
+  dilution decoys 10428-10429 + reserve.
+- Dilution series, reported only: decoys placed INSIDE the cluster disc at 1:1, 1:4, 1:16 witness:decoy, same
+  arms, same seeds; it locates the detection floor.
+
+## 3. T2 (3.3), exact numbers
+
+Arms, paired on 10400-10407: H01 (the record's kernel, positions as placed), POS-SHUFFLED H01 (as in 2), GENERIC
+(`CONN_PROB` without distance: kernel identically 1 within the cell). Endpoint U as in 2, on G3's taught-learner
+problems through G3's runner with the W1 hook. Red (only after the positive control SEPARATED): H01 vs
+POS-SHUFFLED not MET -> the H01 prior is reverted and the map part of C deleted, owner told (g7 section 6, P4d).
+H01 vs GENERIC reported. T063 cited, its pin not reused (H-R1).
+
+## 4. Part D's downstream readings (silence, saturation, temporal discrimination, cost): question 5
+
+3.3 names three wirings (fitted prior; a degree- and pathway-preserving distance shuffle; the layer x sign prior vs
+its degree-, distance- and source-sign-matched twin with layer and target-sign preferences removed) and four
+measures. Under W1 the grown units are relays with no dynamics of their own, so silence / saturation / temporal
+discrimination have no honest reading on G3's present segment. **Recommended:** build the three wiring
+generators now (on W1's afferent edges: the distance shuffle keeps each unit's in-degree and the multiset of
+pathway cells of its afferents and redraws partners ignoring distance; the twin keeps degree, the distance
+kernel and the source sign and flattens the layer target and target sign), and read the four measures on G3's
+COL batch once T1-struct's E<->I column wiring exists (G3 2.7), seeds 10430-10437 (reserve 10438-10445).
+Their exact measure definitions are a later dated amendment, before any Part D run.
+
+## 5. What a PASS licenses, and does not
+
+The positive control SEPARATING licenses only "on a constructed problem whose solution needs spatially clustered
+units, this instrument can see the kernel". T2 MET licenses "growth with the H01 prior reaches G3's solved
+predicate with fewer admitted units than the same prior with positions shuffled", on G3's problems, at G3's
+budget. Never a biological law, never a claim about the live brain's percept units (those stay provisional
+until Part B's record, PR 23).
+
+## 6. Checks owed, each with a constructed red (fixture build)
+
+(a) direction: the afferent draw reads `CONN_PROB[post][pre]` with the new unit as post (a swapped call reds);
+(b) cross-cell: no afferent from another map cell; (c) the shuffle permutes witness and decoy positions together
+and moves no layer, sign or unit id; (d) a flat-kernel record (sigma -> infinity) makes the positive control NOT
+separate (the reading prints REFUSED, never RED); a narrow correct kernel makes it separate; (e) censoring at
+budget + batch; (f) determinism per seed; (g) fewer positive-probability candidates than k is REFUSED, never
+padded.
+
+## 7. Questions for reviewers A and B
+
+1. D-W: W1 (afferent draw at admission, relay units) as the wiring site?
+2. Problem (ii) XOR rather than S0C1 for the positive control?
+3. k = 4, budget 64, batch 1?
+4. U_reach reported beside, never deciding?
+5. Part D's dynamic readings deferred to G3's COL batch (later amendment), generators built now?
+6. The W1 hook belongs in G3's runner (G3's file): G4 asks the G3 thread (PR 23) for `run_arm(..., wiring=)`.

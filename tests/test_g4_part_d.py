@@ -1,0 +1,130 @@
+"""G4 Part D / T2's positive control on fixtures (g4-part-d-amendment-DRAFT-1205.md, 1, 2, 6).
+
+Every record here is a SYNTHETIC Part B-shaped dict (no H01 file, no Part B run); every seed is
+from G4's generator-development block 10500-10599 (3.4), never the registered 10400-10499.
+"""
+
+import math
+
+import pytest
+
+from snn_data_lake.growth import wiring_prior
+from snn_data_lake.instruments import g4_part_d as d
+from snn_data_lake.reservoir.cortical_microcircuit import CONN_PROB
+
+DEV = tuple(range(10500, 10508))
+
+
+def record(sigma=30.0, density=2.7e4):
+    return {
+        "source": "part_b",
+        "frame": "tangential",
+        "a": 1.0,
+        "sigma_um": sigma,
+        "c": 0.0,
+        "lambda_um": 100.0,
+        "density_per_mm2": {"pooled": density},
+    }
+
+
+def unit(uid, x, y, layer="Layer 4", sign=1, cell=(0, 0)):
+    return {"unit_id": uid, "position": (cell[0], cell[1], x, y, 0.5), "layer": layer, "sign": sign}
+
+
+def test_density_comes_from_the_record_and_a_record_without_it_is_refused():
+    assert d.density(record(density=1.5e4)) == 1.5e4
+    rec = record()
+    del rec["density_per_mm2"]
+    with pytest.raises(wiring_prior.RecordRefused):
+        d.density(rec)
+    with pytest.raises(wiring_prior.RecordRefused):
+        d.density(dict(record(), frame="3d"))
+
+
+def test_sheet_size_is_the_smallest_listed_n_whose_diameter_covers_six_sigma():
+    # 1000 units at 2.7e4/mm^2: diameter 2 * sqrt(1000 / (2.7e4 pi)) mm = 217 um
+    assert d.sheet_size(record(sigma=30.0)) == 1000  # 6 sigma = 180 um
+    assert d.sheet_size(record(sigma=43.0)) == 2000  # 258 um > 217, 2000 units -> 307 um
+    with pytest.raises(d.Infeasible):
+        d.sheet_size(record(sigma=200.0))  # 1200 um: not even 4000 units cover it
+
+
+def test_afferent_weights_read_conn_prob_with_the_new_unit_as_postsynaptic():
+    new = unit("n", 0.0, 0.0, "Layer 5", 1)
+    old = [unit("a", 0.0, 0.0, "Layer 4", 1), unit("b", 0.0, 0.0, "Layer 5", 1)]
+    w = d.afferent_weights(new, old, record())
+    # L4e (pop 2) -> L5e (pop 4): CONN_PROB[4][2]; the swapped read would be CONN_PROB[2][4]
+    assert w[0] == CONN_PROB[4][2] and CONN_PROB[4][2] != CONN_PROB[2][4]
+    assert w[1] == CONN_PROB[4][4]
+
+
+def test_no_afferent_from_another_map_cell():
+    new = unit("n", 0.0, 0.0)
+    old = [unit("a", 0.0, 0.0, cell=(1, 0)), unit("b", 0.0, 0.0)]
+    assert d.afferent_weights(new, old, record())[0] == 0.0
+
+
+def test_fewer_positive_candidates_than_k_is_refused_never_padded():
+    import numpy as np
+
+    new = unit("n", 0.0, 0.0)
+    old = [unit("a", 0.0, 0.0), unit("b", 0.0, 0.0, cell=(1, 0))]
+    with pytest.raises(d.Infeasible):
+        d.draw_afferents(new, old, record(), 2, np.random.default_rng(0))
+
+
+def test_world_places_two_witnesses_at_the_site_and_fills_the_sheet():
+    w = d.planted_world(record(), seed=DEV[0])
+    ids = [u["unit_id"] for u in w["units"]]
+    assert len(ids) == d.sheet_size(record()) == len(set(ids))
+    assert w["witness"] == ("w0", "w1") and set(w["witness"]) <= set(ids)
+    xy = {u["unit_id"]: u["position"][2:4] for u in w["units"]}
+    assert all(math.hypot(*xy[i]) < 10.0 for i in w["witness"])  # a ~5 um cluster at the centre
+    assert all(u["sign"] > 0 for u in w["units"])
+
+
+def test_shuffle_moves_positions_only_and_moves_witnesses_with_decoys():
+    w = d.planted_world(record(), seed=DEV[0])
+    s = d.shuffle_positions(w["units"], DEV[0])
+    keep = ("unit_id", "layer", "sign", "batch_id", "problem_id")
+    assert [{k: u[k] for k in keep} for u in s] == [{k: u[k] for k in keep} for u in w["units"]]
+    assert sorted(u["position"] for u in s) == sorted(u["position"] for u in w["units"])
+    moved = {
+        u["unit_id"] for u, v in zip(s, w["units"], strict=True) if u["position"] != v["position"]
+    }
+    assert set(w["witness"]) <= moved
+    assert s == d.shuffle_positions(w["units"], DEV[0])  # deterministic per seed
+
+
+def test_reach_is_censored_at_budget_plus_batch_when_the_witnesses_are_out_of_reach():
+    w = d.planted_world(record(), seed=DEV[0])
+    far = [
+        dict(u, position=(9, 9, *u["position"][2:])) if u["unit_id"] in w["witness"] else u
+        for u in w["units"]
+    ]
+    out = d.reach_u(far, w["witness"], record(), seed=DEV[0], budget=8)
+    assert out == {"u": 9, "censored": True}
+
+
+def test_reach_is_deterministic_per_seed():
+    w = d.planted_world(record(), seed=DEV[1])
+    a = d.reach_u(w["units"], w["witness"], record(), seed=DEV[1])
+    assert a == d.reach_u(w["units"], w["witness"], record(), seed=DEV[1])
+
+
+def test_positive_control_separates_on_a_narrow_kernel():
+    out = d.positive_control(record(sigma=30.0), DEV)
+    assert out["reading"] == "SEPARATES", out
+
+
+def test_positive_control_is_refused_never_red_on_a_flat_kernel():
+    # the same world (sigma 30 sizes the sheet); the kernel: a pure exponential, 1e9 um long (flat)
+    out = d.positive_control(dict(record(), a=0.0, c=1.0, lambda_um=1e9), DEV)
+    assert out["reading"] == "REFUSED (insensitive instrument)", out
+
+
+def test_registered_seeds_need_the_written_go():
+    with pytest.raises(d.SeedRefused):
+        d.positive_control(record(), d.POSITIVE_CONTROL_SEEDS)
+    with pytest.raises(d.SeedRefused):
+        d.positive_control(record(), DEV[:7])  # S = 8 exactly

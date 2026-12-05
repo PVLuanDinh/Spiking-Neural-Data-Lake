@@ -905,6 +905,7 @@ KNOWN_LABEL_READERS = {
     "snn_data_lake/growth/growth_loop.py::Ledger._birth_row": "copies the label into the birth row",
     "snn_data_lake/growth/wiring_prior.py::attach_probabilities": "taught grown-segment return wiring; NG-SNN percept units have input rows only and are never wired (design section 2)",
     "snn_data_lake/growth/wiring_prior.py::xy": "taught grown-segment return wiring (as above)",
+    "snn_data_lake/instruments/g4_part_d.py::shuffle_positions": "G4 T2 POS-SHUFFLED arm: permutes planted witness/decoy fixture positions, never a percept unit",
     "snn_data_lake/infra/brain_geometry.py::main": "module geometry self-check; no unit labels",
     "snn_data_lake/instruments/h01_distance_kernel.py::_gather": "H01 connectome records, not grown units",
     "snn_data_lake/instruments/h01_distance_kernel.py::calibrate_bands": "H01 connectome records",

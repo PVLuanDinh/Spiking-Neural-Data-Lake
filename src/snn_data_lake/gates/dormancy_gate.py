@@ -1095,6 +1095,12 @@ EXEMPT = {
         "GrowthLoop(source=column_source(..), batch=batch_size(..)); this row retires at the first live-root "
         "GrowthLoop construction that passes column_source/batch_size (an import from growth_campaign does not)",
     ),
+    "g4_part_d": (
+        "permanent",
+        "specs/022 T112 (G4) Part D / T2: a governed measurement instrument (DRAFT amendment "
+        "g4-part-d-amendment-DRAFT-1205.md): the W1 afferent draw and T2's positive control; consumers: "
+        "run_selfchecks (bare self-check, synthetic record) and tests/test_g4_part_d.py; never on a tick",
+    ),
     "growth_campaign": (
         "permanent",
         "specs/022 T111 (G3) P4b: a governed measurement instrument (the growth campaign's score, verdict and "
