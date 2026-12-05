@@ -597,3 +597,27 @@ def test_unit_rows_refuses_a_linked_unit_and_restore_refuses_link_keys():
         unit_rows((unit, linked))
     with pytest.raises(PosedRefused, match="unit carrier fields"):
         units_from_rows([{**rows[0], "pre": []}], 6)
+
+
+def test_unlinked_unit_rows_bytes_are_pinned():
+    """The saved form of an unlinked unit, pinned on the code of 2026-12-05 (no link keys):
+    seven keys in this order, units sorted by id. A format change that adds optional link keys must
+    leave these bytes alone. The digest was computed on the parent of the refusal commit."""
+    import hashlib
+    import json
+
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.readout.posed_problem import unit_rows
+
+    w_in, out = tuple(i / 64 for i in range(52)), (0.5, -0.25, 0.0, 1.0, 0.125, 2.0)
+    units = (
+        GrownUnit(3, w_in, 0.75, 12, -1, out, False),
+        GrownUnit(1, (0.1,) * 52, 0.5, 12, 1, (0.0,) * 6),
+    )
+    rows = unit_rows(units)
+    assert [r["unit_id"] for r in rows] == [1, 3]
+    assert list(rows[0]) == ["unit_id", "w_in", "threshold", "window", "sign", "out", "active"]
+    digest = hashlib.sha256(json.dumps(rows).encode()).hexdigest()
+    assert digest == "f1e8d826a181437280f217bd911b2142e86b997f35eca151c0627a6bdc6b7069"
+    rows[1]["depth"] = 0  # control: one extra key moves the digest
+    assert hashlib.sha256(json.dumps(rows).encode()).hexdigest() != digest
