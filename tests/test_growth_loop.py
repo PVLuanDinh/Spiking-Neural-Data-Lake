@@ -1247,6 +1247,6 @@ def test_adjacent_base_seeds_share_no_candidate_stream():
 
     old = [random.Random(9100 + 1).random(), random.Random(9101 + 0).random()]
     assert old[0] == old[1]  # the defect, as the old scheme computed it
-    assert random.Random(key(9100, 1)).random() != random.Random(key(9101, 0)).random()
-    keys = {key(s, u) for s in range(9100, 9110) for u in range(10)}
-    assert len(keys) == 100 and all(type(k) is str for k in keys)
+    assert random.Random(key(9100, "p", 1)).random() != random.Random(key(9101, "p", 0)).random()
+    keys = {key(s, p, u) for s in range(9100, 9110) for p in ("p", "q") for u in range(10)}
+    assert len(keys) == 200 and all(type(k) is str for k in keys)
