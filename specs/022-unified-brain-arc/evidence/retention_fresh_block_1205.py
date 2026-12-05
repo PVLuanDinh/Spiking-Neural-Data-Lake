@@ -20,7 +20,8 @@ Cells, in the plan's running order:
   C0s c1d alone on a fresh learner with the own-lines readout switch ON (C0 has it off). Report only:
       it shows whether the switch alone moves c1d's learning; it decides nothing.
 
-Fixture-side switches (nothing in the incumbent learner changes; each patches ONE learner object):
+Fixture-side switches (nothing in the incumbent learner changes; each puts a subclass on ONE learner
+object, never on the base class, so the trial fork's copy carries it; dated 2026-12-05, A+B 18:08Z):
   own_lines(learner)      the paired form: after the whole deposit (stabilizers included) every line whose
                           feature was zero in the taught stimulus is put back on the deposited neuron, with
                           its consolidation cascade and reference weight. Switched on AFTER the held problem
@@ -42,6 +43,7 @@ import copy
 import json
 import sys
 import tempfile
+import weakref
 from pathlib import Path
 
 from snn_data_lake.growth import grower
@@ -55,21 +57,34 @@ CELLS = ("C0", "C1", "F", "a", "P", "b", "L", "T", "C0s")  # the plan's running 
 AMENDMENT_I_BUILT = "5df1e388"  # the commit that built g3-growth-loop.md amendment (i) r2
 
 
+def _switch(learner, **methods):
+    """Put a subclass on THIS ONE learner object (never on the base class: that would switch every
+    learner in the process). The trial fork's copy keeps the object's class, so the switch is on the
+    trial exactly as on the committed learner; the codec names the class by the base's own name."""
+    base = type(learner)
+    names = {"__module__": base.__module__, "__qualname__": base.__qualname__}
+    learner.__class__ = type(base.__name__, (base,), {**methods, **names})
+
+
+_ACTIVE = (
+    weakref.WeakKeyDictionary()
+)  # per learner object: the taught stimulus's word lines, one turn
+
+
 def own_lines(learner):
-    encode, deposit = learner.encode, learner._deposit
+    base = type(learner)
 
-    def remembering(stimulus):
-        learner._fixture_active = [x != 0 for x in stimulus]
-        return encode(stimulus)
+    def encode(self, stimulus):
+        _ACTIVE[self] = [x != 0 for x in stimulus]
+        return base.encode(self, stimulus)
 
-    def kept(li, code, d):
-        # resolved at call time: a restore replaces the learner's stack object
-        cons = None if learner.stack is None else learner.stack._cons
-        neuron = learner.neurons[li]
-        idle = [k for k, on in enumerate(learner._fixture_active) if not on]
+    def _deposit(self, li, code, d):
+        cons = None if self.stack is None else self.stack._cons
+        neuron = self.neurons[li]
+        idle = [k for k, on in enumerate(_ACTIVE[self]) if not on]
         w = list(neuron.w)
         cas = None if cons is None or cons._cas[li] is None else copy.deepcopy(cons._cas[li])
-        out = deposit(li, code, d)
+        out = base._deposit(self, li, code, d)
         for k in idle:
             neuron.w[k] = w[k]
             if cons is not None:
@@ -78,19 +93,20 @@ def own_lines(learner):
                     cons._cas[li][k] = cas[k]
         return out
 
-    learner.encode, learner._deposit = remembering, kept
-    setattr(learner, gc.OWN_LINES_ATTR, True)  # the runner refuses F, a, b and L without it
+    # the runner refuses F, a, b and L without the attribute
+    _switch(learner, encode=encode, _deposit=_deposit, **{gc.OWN_LINES_ATTR: True})
 
 
 def silent_unread(learner):
-    encode = learner.encode
+    base = type(learner)
 
-    def reading(stimulus):
+    def encode(self, stimulus):
         return [
-            learner.n_in if x == 0 else r for x, r in zip(stimulus, encode(stimulus), strict=True)
+            self.n_in if x == 0 else r
+            for x, r in zip(stimulus, base.encode(self, stimulus), strict=True)
         ]
 
-    learner.encode = reading
+    _switch(learner, encode=encode)
 
 
 def build(seed, cell):
@@ -167,7 +183,7 @@ def run(seed, cell, *, epochs=gc.EPOCHS):
             wrong, reading = [], arm._validation_solved
 
             def epoch_end():  # report only: held items read wrong at every epoch end inside a trial
-                now = first.held_read()
+                now = first.held_read(arm.learner)  # the trial's state while one is open
                 wrong.append(sum(was and not is_ for was, is_ in zip(base, now, strict=True)))
                 return reading()
 
