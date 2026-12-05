@@ -1,0 +1,37 @@
+# G6 part (a): dev calibration read, 2026-12-05 (UNCERTIFIED, cloud run, dev seeds only)
+
+A2 of the 2026-10-15 pre-data amendment asks to "validate [the old dev calibration] on permitted dev data
+without quietly moving a fixed margin/window". This is that read. It moves nothing and is no verdict.
+
+- Code: `sleep_pruner_census.dev_calibration` at 87f5b7d, run on branch head 3646ef4.
+- Runs: live arm and dp_floor arm on the eight (a) dev seeds 12001-12008 (the plan's seed table), 900
+  ticks each; a second live run on 12001 and 12002 for R0. Cloud box, 4 cores, a private NORD_HOME per run.
+- Raw reader output: `g6-dev-calibration-1205/result.json`; runtime census: `census.json`.
+
+| check | result |
+|---|---|
+| windows complete (P-DP, P-EY, P-LL), all 8 seeds | yes |
+| P-EY pooled held-out totals | 1070, 1060, 1108, 1057, 1081, 1111, 1064, 1076 |
+| frozen T_ref (1 / DELTA[P-EY]) | 1111 |
+| largest dev total | 1111 (seed 12006): the frozen margin HOLDS, no amendment owed |
+| R0 (repeat digest equal), seeds 12001, 12002 | equal on both |
+| removals per run | P-DP 108 on every seed; P-EY 1 to 4; P-LL 8 on every seed; P-SR 0; P-LAKE 0 |
+| dp_floor calls reaching its neutered `AttractorNet.sleep` | 0 on all 8 seeds |
+| P-LL held-out reads | 40 of 40 on all three tasks, every seed |
+
+## What follows
+
+1. **P-EY margin**: holds as frozen. Nothing to amend.
+2. **dp_floor is dead on every seed** (0 calls). This confirms A2's reading on the real tick path: the
+   floor control never fires, so `campaign_a` refuses P-DP (`floor_calls == 0`). P-DP has no verdict until
+   the reviewed sensitive control A2 asks for exists. Owed, not built here.
+3. **P-LL sits at its ceiling** (40/40 everywhere). A sabotage twin can only be seen if removing the wrong
+   prototypes lowers this number; with the live arm at the ceiling there is no room to see a benefit, only
+   harm. Whether the sabotage twins (random, highest-utility) move it is not read here: that is the
+   campaign's own C-check on its seeds. Flag for the reviewers before the deciding read.
+4. P-EY removes 1 to 4 units per 900-tick run: its efficiency contrast rests on very few removals.
+
+## Not done
+
+No sabotage, OFF or twin arm was run (those are the campaign's, on its own seeds after T103). No test
+battery was run on this code (see G6-BATTERY-OWED.md).
