@@ -158,6 +158,36 @@ def inherited_encoder_row(unit, pool):
     return rescale_rows(padded, mean_row_norm(pool.w_in[born]))[0]
 
 
+def join_law_feed_column(pool, seed, unit_id, sign):
+    """A grown unit's posed-path feed column by the pool's join law (JOIN-CONTRAST-PREREG-DRAFT
+    amendment A2, decided by reviewers C and D; one growth-loop binding value, cited, never stored).
+    For pool unit i, every entry of row i whose weight has the unit's sign tosses the coin
+    KernelLsmPool.draw_join uses (2/(N+1), `_retarget_p`); each hit adds |uniform(0, w)| x sign / g,
+    g the pool's input gain (external drive is multiplied by g before the kernel; recurrent weights
+    are delivered directly), so one entry at full PSP delivers one joined unit's synaptic event.
+    Entry i is drawn from numpy's default_rng([seed, unit_id, i]) alone. Returns pool.n floats."""
+    sign = 1 if sign > 0 else -1
+    chance, bound = pool._retarget_p(), float(pool.config["w"])
+    col = np.zeros(pool.n)
+    for i in range(pool.n):
+        matched = int(np.count_nonzero(np.sign(pool.w[i]) == sign))
+        rng = np.random.default_rng([int(seed), int(unit_id), i])
+        hits = rng.random(matched) < chance
+        col[i] = sign * float(np.sum(rng.uniform(0.0, bound, matched)[hits])) / float(pool.g)
+    return col
+
+
+def feed_column_digest(column):
+    """The digest an admit event carries in place of the column (A2 item 1)."""
+    return _column_crc(column)
+
+
+def expected_out_degree(pool, sign):
+    """A2's floor guard: the expected number of feed targets of a unit with `sign` on this pool
+    (sign-matched entries x 2/(N+1)); it must be at least k/2 and at least 4 before any seed."""
+    return int(np.count_nonzero(np.sign(pool.w) == (1 if sign > 0 else -1))) * pool._retarget_p()
+
+
 def join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag):
     """An admitted fed unit becomes pool unit N (RULING items 5-7). The join follows only from
     GrowthLoop's admission: a unit with no birth row on `ledger` (Ledger.known_unit) is REFUSED, as

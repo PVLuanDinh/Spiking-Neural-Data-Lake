@@ -4,7 +4,7 @@ debate, so `run_feed_seed` takes it as one injected function, and a missing law 
 
 One seed, one throwaway home, the posed path on F32's reset fork of THE reservoir:
 1. bind problem A through CanonicalGrowthAdapter.for_brain, every unit id the source can emit
-   carrying its feed column (`feed_column(seed, unit_id, pool_n)`) and return rows
+   carrying its feed column (`feed_column(pool, seed, unit_id, sign)`) and return rows
    (`return_rows(labels)`);
 2. grow A with GrowthLoop over the adapter's own grown_source (G3's batch shape) until A is
    solved or paused;
@@ -19,11 +19,19 @@ Seeds: only the claimed pilot block (9960-9967) or a fixture seed the board mark
 
 import gc
 
+import numpy as np
+
+from snn_data_lake.growth.feed_readout import expected_out_degree
+
 GRID = (25, 50, 100, 200, 400)  # the frozen budget grid (prereg r2 pre-pilot text)
 BATCH = 9  # G3's batch: 8 E + 1 I (grown_source's shape)
 #: attempts the growth loop may make on A: one per admitted batch under the first budget, plus
 #: a_max idle attempts; the schedule is frozen at bind and an attempt past its end is refused
 ATTEMPTS = -(-52 // BATCH) + 3
+#: unit ids that carry a projection: one whole BATCH per attempt (grown_source's counter advances
+#: per drawn candidate, admitted or not); a later id is refused by the adapter
+#: (G9_PROJECTION_REQUIRED)
+MAX_UNIT_IDS = ATTEMPTS * BATCH
 
 
 def _accuracy(reads):
@@ -83,10 +91,23 @@ def _bind(owner, problem, seed, projections, epochs):
     )
 
 
+def unit_sign(unit_id):
+    """The Dale sign grown_source gives candidate `unit_id`: every draw is one whole BATCH and its
+    LAST unit is the inhibitory one (growth_loop.grown_source, G3 3.4)."""
+    return -1 if unit_id % BATCH == BATCH - 1 else 1
+
+
+def zero_return_rows(labels):
+    """A2 item 4: a grown unit's return rows start at zero, one per label, each with its source's
+    sign (_factory's source_signs: +1)."""
+    return [{"source": label, "sign": 1, "weight": 0.0, "delay": 0} for label in labels]
+
+
 def run_feed_seed(seed, *, feed_column, return_rows, problem_a, problem_b, epochs=400, site=None):
-    """The FEED arm on one seed (module docstring). `feed_column(seed, unit_id, pool_n)` returns
-    that unit's pool_n feed weights (the B2 law); `return_rows(labels)` its return rows. REFUSED:
-    no law given."""
+    """The FEED arm on one seed (module docstring). `feed_column(pool, seed, unit_id, sign)` returns
+    that unit's pool.n feed weights (the B2 law, A2: feed_readout.join_law_feed_column);
+    `return_rows(labels)` its return rows (A2: zero_return_rows). REFUSED: no law given, or the A2
+    floor guard fails on the bound pool."""
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.growth.growth_loop import BudgetValues, GrowthLoop, Ledger, make_admission
     from snn_data_lake.readout import taught_problems as tp
@@ -101,13 +122,17 @@ def run_feed_seed(seed, *, feed_column, return_rows, problem_a, problem_b, epoch
             if owner._r2_fault is not None:
                 raise RuntimeError(f"REFUSED: the brain booted with an R2 fault: {owner._r2_fault}")
             labels = list(owner.brain._ixn.responses)
-            n = owner.reservoir.n
+            pool = owner.reservoir
+            k = pool.pre.shape[1]
+            degrees = {s: expected_out_degree(pool, s) for s in (1, -1)}
+            if min(degrees.values()) < max(k / 2, 4):  # A2 item 2, before any seed reads
+                raise ValueError(f"REFUSED: A2 floor guard {degrees} < max(k/2, 4), k={k}")
+            columns = {
+                uid: feed_column(pool, seed, uid, unit_sign(uid)) for uid in range(MAX_UNIT_IDS)
+            }
             projections = {
-                str(uid): {
-                    "feed": [float(w) for w in feed_column(seed, uid, n)],
-                    "return": return_rows(labels),
-                }
-                for uid in range(tp.FIRST_BUDGET)
+                str(uid): {"feed": [float(w) for w in col], "return": return_rows(labels)}
+                for uid, col in columns.items()
             }
             adapter = _bind(owner, problem_a, seed, projections, epochs * ATTEMPTS)
             ledger = Ledger(home.knowledge_path(), BudgetValues(first=tp.FIRST_BUDGET, beta=None))
@@ -125,6 +150,12 @@ def run_feed_seed(seed, *, feed_column, return_rows, problem_a, problem_b, epoch
             record = loop.run()
             out = {"seed": seed, "solved_a": record.state == "SOLVED", "state_a": record.state}
             out["units_a"] = len(adapter.segment)
+            out["expected_out_degree"] = degrees
+            grown = [u.unit_id for u in adapter.segment if u.unit_id in columns]
+            targets = {uid: int(np.count_nonzero(columns[uid])) for uid in grown}
+            out["targets_per_unit"] = targets
+            # A2: a zero-target unit is counted, never redrawn, and void for FEED
+            out["void_units"] = [uid for uid, t in targets.items() if t == 0]
             if not out["solved_a"]:
                 return out
             b = _bind(owner, problem_b, seed, {}, GRID[-1])

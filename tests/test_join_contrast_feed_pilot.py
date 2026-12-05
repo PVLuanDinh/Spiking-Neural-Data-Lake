@@ -24,3 +24,16 @@ def test_the_grid_is_the_frozen_one_and_the_schedule_holds_every_attempt():
 
     assert pilot.GRID == (25, 50, 100, 200, 400)
     assert pilot.ATTEMPTS >= -(-52 // pilot.BATCH) + A_MAX
+
+
+def test_unit_sign_follows_grown_sources_batch_shape():
+    signs = [pilot.unit_sign(uid) for uid in range(2 * pilot.BATCH)]
+    assert signs == ([1] * (pilot.BATCH - 1) + [-1]) * 2
+
+
+def test_return_rows_start_at_zero_with_the_source_sign():
+    rows = pilot.zero_return_rows(["a", "b"])
+    assert rows == [
+        {"source": "a", "sign": 1, "weight": 0.0, "delay": 0},
+        {"source": "b", "sign": 1, "weight": 0.0, "delay": 0},
+    ]
