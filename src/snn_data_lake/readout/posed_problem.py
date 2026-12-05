@@ -268,8 +268,14 @@ class OwnedPartDReader:
         return False
 
     def state_mark(self):
-        """A cheap mark of this reader's learned state, for a caller's retry digest."""
-        blob = json.dumps([self.learner._snapshot(), self.solved], sort_keys=True, default=repr)
+        """A digest of every weight this reader's answer depends on, for a caller's retry key:
+        the learner's, the solved stamp, and its actor's return port's (it shapes the feed; the
+        port's running context is not a weight and is left out, so a read does not move it)."""
+        port = getattr(self, "return_port", None)
+        blob = json.dumps(
+            [self.learner._snapshot(), self.solved, None if port is None else port.weights],
+            sort_keys=True,
+        )
         return hashlib.sha256(blob.encode()).hexdigest()
 
     def lines(self, features):
@@ -860,6 +866,7 @@ class PosedActor:
             )
         else:
             _need(not factory["attachments"], "empty pre-growth segment cannot have return targets")
+        self.reader.return_port = self.port  # state_mark's digest covers the port's weights
         self.clock = 0.0
         self.last_event_id = None
         self.return_neutered = False
@@ -1073,15 +1080,12 @@ class PosedActor:
         """R4's read: this actor's answer to one label-free episode with learning OFF, on a
         reset fork of `pool` (a staged copy, e.g. one with a leave applied) or of THE reservoir.
         No event, no journal row; every carrier it touched is rolled back. `left_units` names
-        the units the copy has left: the pool copy already carries the whole effect, so one that
-        is still a LIVE line of this reader is refused by name."""
-        live = {u for u, state in self.reader.line_map or () if state == "live"}
-        _need(
-            not live & set(left_units),
-            "READOUT_LINE_MAP_MISMATCH: a unit the copy left is still a live line of this reader",
-        )
+        the units the copy has left: the read is taken as if each were already marked left
+        (the leave wrapper judges BEFORE it commits mark_left), and the marks roll back too."""
         snap = self.snapshot()
         try:
+            for unit_id in left_units:
+                self.reader.mark_left(unit_id)
             self.reader.drive._pool = reservoir_fork(
                 self.reader.reservoir_of() if pool is None else pool
             )

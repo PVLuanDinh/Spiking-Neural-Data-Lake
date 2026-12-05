@@ -3,7 +3,7 @@
 import copy
 
 import pytest
-from test_g9_posed_actor import _bind, _episode, _teach
+from test_g9_posed_actor import _admit, _bind, _episode, _teach
 from test_r2_replay_hydration import _close_for_restart, _private_brain
 
 
@@ -169,7 +169,7 @@ def test_the_solved_line_set_survives_a_boot_from_the_carrier_and_from_the_journ
         _teach(brain, actor)
         assert brain._flush_interaction_learner()
         _solve(brain)  # after the checkpoint: a boot replays it from the journal
-        stamp = copy.deepcopy(actor.reader.solved)
+        stamp, mark = copy.deepcopy(actor.reader.solved), actor.reader.state_mark()
         if flushed:
             assert brain._flush_interaction_learner()
         _close_for_restart(brain)
@@ -177,6 +177,7 @@ def test_the_solved_line_set_survives_a_boot_from_the_carrier_and_from_the_journ
         try:
             assert again._r2_fault is None and not again._g9_refused
             assert again._g9_actors["ii.xor"].reader.solved == stamp
+            assert again._g9_actors["ii.xor"].reader.state_mark() == mark  # survives the restart
         finally:
             again.close()
 
@@ -196,8 +197,6 @@ def _state(actor):
 def test_a_join_and_an_admit_leave_every_posed_readers_state_and_line_set_unchanged():
     """R1 red (a1) and C's R3 red: across a join the reader is byte-identical (line set, weights,
     read time, answers on fixed vectors). Answers through the pool are the join transaction's."""
-    from test_g9_posed_actor import _admit
-
     from snn_data_lake.readout.posed_problem import pool_readers
 
     with _private_brain() as (brain, _):
@@ -215,9 +214,21 @@ def test_a_join_and_an_admit_leave_every_posed_readers_state_and_line_set_unchan
         assert pool_readers(brain) == [after.reader]
 
 
-def test_a_held_read_on_a_pool_copy_changes_nothing_and_appends_nothing():
-    from snn_data_lake.readout.posed_problem import PosedRefused
+def test_the_state_mark_moves_on_a_teach_and_on_a_return_port_change():
+    with _private_brain() as (brain, _):
+        ledger, _, actor = _bind(brain)
+        first = actor.reader.state_mark()
+        _teach(brain, actor)
+        taught = actor.reader.state_mark()
+        assert taught != first
+        _admit(brain, ledger, actor)
+        after = brain._g9_actors["ii.xor"]
+        mark = after.reader.state_mark()
+        after.port.weights[0] += 1.0
+        assert after.reader.state_mark() != mark  # a port weight alone moves it
 
+
+def test_a_held_read_on_a_pool_copy_changes_nothing_and_appends_nothing(monkeypatch):
     with _private_brain() as (brain, _):
         _, _, actor = _bind(brain)
         _teach(brain, actor)
@@ -226,6 +237,9 @@ def test_a_held_read_on_a_pool_copy_changes_nothing_and_appends_nothing():
         seq, before, snap = brain._r2_seq, _state(actor), actor.state_dict()
         live = brain.reservoir.params_fingerprint()
         here = actor.read_held(turns)
+        assert actor.state_dict() == snap  # no residue, the return port's context included
+        assert actor.read_held(turns, return_neutered=True) in actor.reader.labels
+        assert actor.state_dict() == snap
         assert here == _read(brain, actor)  # the control: the journaled read answers the same
         seq = brain._r2_seq
         copy_pool = copy.deepcopy(brain.reservoir)
@@ -236,10 +250,16 @@ def test_a_held_read_on_a_pool_copy_changes_nothing_and_appends_nothing():
         assert brain.reservoir.n == 256 and _state(actor) == before
         assert actor.reader.drive._pool.n == 256  # the actor's own fork came back
         assert actor.reader.mark_left(5) is False and _state(actor) == before
-        del snap
         actor.reader.solved["joined"].append([5, "live"])  # a planted joined line
-        with pytest.raises(PosedRefused, match="READOUT_LINE_MAP_MISMATCH"):
-            actor.read_held(turns, left_units=(5,))
+        planted, marks = actor.state_dict(), []
+        mark_left = type(actor.reader).mark_left
+        monkeypatch.setattr(
+            type(actor.reader), "mark_left", lambda r, u: marks.append(u) or mark_left(r, u)
+        )
+        # named: read as if already left, and the mark is rolled back with everything else
+        assert actor.read_held(turns, left_units=(5,)) in actor.reader.labels
+        assert marks == [5] and actor.state_dict() == planted
+        assert actor.reader.line_map[-1] == (5, "live")
         assert actor.reader.mark_left(5) is True
         assert actor.reader.line_map[-1] == (5, "left")
 
