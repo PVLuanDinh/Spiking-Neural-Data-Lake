@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r20)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r20.1)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -670,6 +670,20 @@ may not carry an EXAM reading; the private-codes design (three generations) is t
 crossover in either shift family: TUNED-FIXED reads INCONCLUSIVE and v1 stays a shake-down. Nothing in this
 read fills a rung. One read: no second read on these seeds; the reserve (48234-48241) is used only by dated
 amendment.
+
+**P4 reading rule (reviewer A, relayed 2026-12-05 11:26Z; committed while the read was running and BEFORE
+any row or result of it had been looked at: only the output file's line count had been read).** The world is
+the seed's position in this block, so grouping by (world, block) also groups by seed, and a fresh learner's
+seed can move cost on its own. Therefore: if P4 passes and the planted block is caught, exchangeability holds
+with seed differences included. If P4 FAILS, the result is ambiguous between seed and code and does NOT by
+itself force the three-generation private-codes design; the reserve seeds 48234-48241 are then used once, by
+dated amendment, for a crossed check with the same learner seed under two worlds. This replaces the outcome
+table's line for a failed P4.
+
+**Also recorded before the read (reviewer A).** The shift reading has two chances (both families are read).
+The stream pilot must repeat the positive control on the engine path. Two report-only additions that touch
+no pass line: the solved share per seed behind P1 (a pooled 7 of 8 can hide one seed at zero), and the count
+of comparisons behind the shift reading.
 
 ## Sample size for the dev read (P1)
 
