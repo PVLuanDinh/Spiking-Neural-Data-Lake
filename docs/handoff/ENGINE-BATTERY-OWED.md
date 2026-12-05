@@ -29,7 +29,7 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | 19 | G2 A_ii stack-repair pre-registration + instruments | claude/g2-aii-fold5-1204 @beec9e5b | main, +23/-1, independent | G2 end battery (battery_g2.sh) THEN freeze marker; freeze must precede any G2 data | memory project-engine-steps-6-8 |
 | 20 | Journal reader memory: F1, F29, bounded boot piece 1 | claude/project-thread-mfc9fg @1b897f6c | contains PR 16 | see 2b | docs/BATTERY_OWED.md @1b897f6c |
 | 21 | docs(handoff): G3/G5/G6 status, feed options, one-grower design, reservoir ruling, this file | claude/project-thread-o9kem7 (this branch) | main | doc gates only | this file |
-| 22 | Keep the journal out of memory (bounded boot piece 2) | claude/project-thread-ibhpe5 @62248329 | shares PR 20's first 65 (incl. PR 16) | (ask thread) | (ask thread) |
+| 22 | Keep the journal out of memory (bounded boot piece 2) | claude/project-thread-ibhpe5 @62248329 | shares PR 20's first 65 (incl. PR 16) | see 2h | (relayed) |
 | 23 | G3 arm runners: adapter + INCUMBENT/TARGETED/SHAM | claude/project-thread-sc86l2 @8e108b97 | landing @107 of 108 (at 7bf5379f) | see 2g; several runs owed on the owner's machine | specs/022-unified-brain-arc/evidence/BATTERY-OWED-PR23.md @8e108b97 |
 | 24 | G6 deciding-integration harness, parts (a) and (b) | claude/project-thread-b9wpb4 @165f189b | contains PR 26 | (ask thread) | (ask thread) |
 | 25 | G5 Part D1 campaign instrument | claude/project-thread-2qdymg @b270b99b | main, +12/-0, independent | see 2c | docs/handoff/G5-BATTERY-OWED-1205.md @1be9bc3 |
@@ -109,8 +109,37 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | Red-test fixes: late taps, guard-2 writing tap, causality reach, rb6 note | 85d1c6be, b9664171 | full suite; rb6 on the owner's machine (cloud-environment red) |
 | L1c Amendment 5: 80-seed re-measure (MET, lower bound +0.184); test becomes an evidence check | 49aaf7d5, 3ed1d568, 7bf5379f, 8e108b97 | full suite |
 
+
+### 2h. Journal piece 2 parts (PR 22), relayed 2026-12-05
+
+| part | commits | owed |
+|---|---|---|
+| Piece 2 design r0-r2 | 9ea04651, b1988754, cafb0560, 0fdf365a | citation_guard + doc_command_guard |
+| BinLog out of memory (D1-D3, C2, C4, M1) | 7d7d8621 | full battery; real-lake resident memory and construction peak; Windows compaction-during-walk test (owner's machine) |
+| home: catch-up, fact counts by tag, streamed compaction, bounded load_episodes | 61515b03 | full battery; nights%4 sleep tick (owner's machine) |
+| R2 kind check before decode | e2f2f7c6 | full battery; fresh-process reopen walk count, boot time old vs new, warm and cold cache (owner's machine) |
+| Deep-recall retry, birth-record cache (C5) | 0c73e4e8 | full battery; deep-recall miss latency (owner's machine) |
+| Tests and as-built design | 0cbb469d, 62248329 | full battery |
+| Coalition count from the tag counter | ab02dc29 | full battery |
+| Sleep fact-survivor list and GoalStore._events growth | none | size on the real lake (owner's machine); fix only if it matters |
+
+### 2i. Dry-run merge conflicts between stacks (git merge-tree, 2026-12-05 08:50Z; object reads only)
+
+| pair | conflicting files |
+|---|---|
+| PR 14 (CI line) x PR 18 (landing) | growth/neurogenesis_engine.py, substrate/learner_events.py, tests/test_g8_move_gate.py, tests/test_grower.py, tools/policy_certification.json |
+| PR 17 (widening) x PR 23 (G3) | engine/brain.py, tests/test_g8_move_gate.py, tests/test_grower.py, tools/policy_certification.json |
+| PR 22 (journal 2) x PR 26 (G6 d) | engine/brain.py, growth/neurogenesis_engine.py, readout/interaction_learning.py, substrate/binlog.py, substrate/learner_events.py, tests/test_g8_move_gate.py, tests/test_grower.py, tools/doc_reader_map.json, tools/policy_certification.json |
+| PR 25 (G5) x PR 18 (landing) | tests/test_g8_move_gate.py |
+| PR 23 (G3) x PR 24 (G6 harness) | gates/dormancy_gate.py |
+
+policy_certification.json conflicts are moot (rewritten by certify). test_g8_move_gate.py and test_grower.py collide in
+almost every pair: expect pinned-count / fingerprint re-pins at compose time. The heaviest pair is the journal line vs
+the G6 save step (learner_events, interaction_learning, binlog): compose those by hand with both owners' tests.
+
 **Owner's-machine runs owed (not battery, but needed before claims):** CI1 calibration 741_001..004 and the lock-turn
-probes (2e); G3 arm runs, T5 measuring runs + controls, step 9 flip-rate + red-3, five-arm T0 re-pins, rb6 (2g);
+probes (2e); G3 arm runs, T5 measuring runs + controls, step 9 flip-rate + red-3, five-arm T0 re-pins, rb6, T4 fingerprint re-pin (2g);
+the journal piece 2 real-lake measurements (2h);
 the G6 three test files (PR 26); G2 end battery then freeze (PR 19).
 
 ## 3. Land-and-test order (one composed head, one battery)
@@ -138,7 +167,8 @@ brain.reservoir, F32); PR 22/20 vs PR 26 (both touch the journal/learner_events 
 **Assignments relayed 2026-12-05 08:30Z:** 1 step 6 claim arm -> CI1 thread (PR 14, built bd572869); 2 one-grower T4
 (in progress) and T6-T13 -> G3 thread (PR 23); 4 F32 / posed-door pools -> steps 6-8 thread; 5 G6 (c)/(e) -> G6
 thread; 6 R2 T103 + 16 T101-T107 -> offered to the G5 cloud thread; 14 CI2 -> CI1 thread; the rest (3, 7-13, 15)
-offered to the journal piece 2 cloud thread, pick pending.
+offered to the journal piece 2 cloud thread; it took 13 (B8, new branch off the landing). G6 has Luan's two rulings
+(whole units with a reversible overlay; one teaching pass with the brain's own rule), building on PR 24. T4 in build on PR 23.
 
 From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks:
 
@@ -162,6 +192,7 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     FR-037..040): OPEN per CLAUDE.md's combined-plan handoff.
 
 ## 5. Change log
+- 2026-12-05 08:50Z: PR 22 lines (2h); dry-run conflicts (2i); B8 taken; G6 rulings; T4 re-pin.
 - 2026-12-05 08:45Z: CI1 step 6 claim line (bd572869); section 4 assignments.
 - 2026-12-05 08:40Z: added CI1/AGN (PR 14), landing (PR 18), G3/one-grower (PR 23) logs; heads updated.
 - 2026-12-05 08:30Z: created from 11 open draft PRs + 3 relayed thread logs (widening, journal reader, G5).
