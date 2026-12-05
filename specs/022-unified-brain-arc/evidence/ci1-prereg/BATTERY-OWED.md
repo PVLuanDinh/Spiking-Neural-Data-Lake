@@ -24,3 +24,7 @@ ruff check, p4c/p6/dependency/red_reachability asserts), ci1_preseed --run (expe
   `agn640.py range` (band + x10/x0.1 reds, verdict OK), `agn640.py ceiling`, timing probe (lock turn);
   reviewer acks A+B; FREEZE-AGN-RETEST640.md; then seeds >= 9420 runs. Needs PYTHONPATH at res-widen-1203 9df8384d
   (make_pool n_in) until that lands.
+- Step 6 claim analysis ci1_claim.py (s5 endpoints ACC_final/F/BWT, g, VOID upper-80% bound, s9 single-bar OBF
+  sequential design with guard (a), decide at a look) | NEXT COMMIT | `ci1_claim.py selftest`; ruff; reviewer acks on the
+  futility PROPOSAL (mirror of D14's bar); `design --s-pilot <calibration sd_g> --cap <owner cap>` after calibration;
+  sha12 pinned in the A-section before seed 1.
