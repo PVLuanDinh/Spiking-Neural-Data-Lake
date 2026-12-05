@@ -10,6 +10,8 @@ Luan (Dec 5): no batteries until a final full battery. Each part below is logged
 
 | PR 40 review folds: generation allowance G (red: planted high ratio cut off at generation sleep), meter faults refused (moved signature, replay outside a metered step), metered sites in receipts, fresh-process read on a discarded copy | 5bccc020 | tests/test_engine_generation.py (14 pass, cloud) |
 
+| exam side: examinee_session/examinee_argv (copy boot, settings, no child, teach charged to B), exam_copy (red: arm home unchanged), keep (before/after from one state), apply_settings hook at every boot | f3daf00b | tests/test_engine_generation.py (18 pass, cloud) |
+
 ## Owed beyond the battery
 
 - Re-run the tick counter and its reds against the one-grower T6 binding before any pilot. "T6" means T6b or later:
