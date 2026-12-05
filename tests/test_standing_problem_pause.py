@@ -162,16 +162,71 @@ def test_od9_a_planted_unmatched_row_refuses_and_the_next_refit_reads_matched():
     assert GR.percept_reading(eng) in (GR.SOLVED, GR.UNSOLVED), "the pair is not matched"
 
 
-def test_od9_a_restored_engine_off_a_refit_tick_grows_nothing_at_its_first_passing_refit():
-    """OD-9 restored-engine red (OPEN-15 (b): no hydration). Guard first: the restored trajectory
-    row is unmatched. The first refit that passes the early returns grows nothing and appends
-    exactly one trajectory row; the refit after it decides normally."""
+def _off_refit_blob():
     src, _ = _gated()
     stream = SyntheticPerceptStream(seed=SEED)
     for _ in range(205):  # 205 is not a multiple of refit_every: the save falls off a refit tick
         src.observe(*stream.next())
         src.tick()
-    blob = src.growth_state_bytes()
+    return src, stream, src.growth_state_bytes()
+
+
+def _blob_with(blob, **members):
+    """The blob with members replaced (None drops one): an old blob, or a planted member."""
+    import io
+
+    import numpy as np
+
+    with np.load(io.BytesIO(blob), allow_pickle=False) as z:
+        d = {k: z[k] for k in z.files}
+    for k, v in members.items():
+        if v is None:
+            d.pop(k, None)
+        else:
+            d[k] = v
+    out = io.BytesIO()
+    np.savez(out, **d)
+    return out.getvalue()
+
+
+def test_od9_d_off_refit_save_restores_a_matched_pair_and_never_reads_unmatched():
+    """OD-9 (d) (reviewer B note 1): the floors row's own tick rides in the blob, so a save off a
+    refit tick restores a MATCHED pair: restore, refit, the reading is SOLVED or UNSOLVED, never
+    UNMATCHED; and the restored floors tick names the restored trajectory row."""
+    _src, stream, blob = _off_refit_blob()
+    eng, prob = _gated()
+    assert eng.restore_growth_state(blob)
+    assert eng.floors_tick_refused is None
+    assert eng.baselines[-1][0] == eng.trajectory[-1][0]
+    assert GR.percept_reading(eng) in (GR.SOLVED, GR.UNSOLVED)
+    for _ in range(200):
+        eng.observe(*stream.next())
+        eng.tick()
+        if prob.readings:
+            break
+    assert prob.readings, "no refit passed the early returns after the restore"
+    assert all(r != GR.UNMATCHED for _t, r in prob.readings)
+
+
+def test_od9_d_a_floors_tick_naming_no_trajectory_row_is_refused():
+    """OD-9 (d), the named (c) case: a saved floors tick that matches no restored trajectory tick
+    is refused (recorded, not trusted); the floors row takes the save tick and OD-9 (b) applies."""
+    import numpy as np
+
+    _src, _stream, blob = _off_refit_blob()
+    eng, _prob = _gated()
+    assert eng.restore_growth_state(_blob_with(blob, floors_tick=np.array([10**6], dtype=np.int64)))
+    assert eng.floors_tick_refused == 10**6
+    assert GR.percept_reading(eng) == GR.UNMATCHED
+
+
+def test_od9_a_restored_engine_off_a_refit_tick_grows_nothing_at_its_first_passing_refit():
+    """OD-9 restored-engine red (OPEN-15 (b): no hydration), on an OLD blob (no floors_tick
+    member, written before OD-9 (d)). Guard first: the restored trajectory row is unmatched. The
+    first refit that passes the early returns grows nothing and appends exactly one trajectory
+    row; the refit after it decides normally."""
+    _src, stream, blob = _off_refit_blob()
+    blob = _blob_with(blob, floors_tick=None)
     eng, prob = _gated()
     assert eng.restore_growth_state(blob)
     assert GR.percept_reading(eng) == GR.UNMATCHED, "guard: the restored row should be unmatched"
@@ -417,16 +472,48 @@ def test_d1_r10_no_rule_reads_the_report_only_counts():
     assert text.count('"c0_lower_bound"') == 1 and text.count('"since_restart"') == 1
 
 
-def test_the_standing_slot_refuses_the_live_brain_before_step_11():
-    """D-1 record 6 C: the slot is not installed over the brain's owner store (the live home)."""
+def test_the_standing_slot_installs_over_a_brain_on_a_throwaway_home():
+    """Reviewer A G1: the step-11 guard is keyed on the lake, not the store kind. A Brain's owner
+    store inside a throwaway home installs the slot."""
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.substrate import home
 
     with home.throwaway_home():
         b = make_brain(seed=7, persist=True)
         try:
+            prob = GR.PerceptProblem(b.neuro).install()
+            assert b.neuro.admission == prob.slot
+        finally:
+            b.close()
+
+
+def test_the_standing_slot_refuses_an_owner_store_on_the_live_home(monkeypatch):
+    """D-1 record 6 C (reviewer A G1): no percept budget row on the live home's lake before step
+    11. The live home is pointed at the Brain's home (simulated); the install refuses and the
+    engine keeps no admission slot."""
+    import os
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home():
+        b = make_brain(seed=7, persist=True)
+        try:
+            lake_dir = os.path.dirname(os.path.realpath(b.neuro.unit_ledger._store._bin.path))
+            monkeypatch.setattr(home, "_default_live_home", lambda: lake_dir)
             with pytest.raises(GR.AdmissionRefused, match="step 11"):
                 GR.PerceptProblem(b.neuro).install()
             assert b.neuro.admission is None
         finally:
+            monkeypatch.undo()
             b.close()
+
+
+def test_an_explicit_path_ledger_on_the_live_home_refuses(tmp_path, monkeypatch):
+    """Reviewer A G1, the other half: an explicit-path Ledger is refused on the live home at
+    construction (_refuse_path), so it can never carry the slot there."""
+    from snn_data_lake.substrate import home
+
+    monkeypatch.setattr(home, "_default_live_home", lambda: str(tmp_path))
+    with pytest.raises(home.LiveHomeRefused):
+        Ledger(str(tmp_path / "l.bin"), None)

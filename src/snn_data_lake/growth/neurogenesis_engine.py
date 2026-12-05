@@ -504,6 +504,9 @@ class NeurogenesisSelfImprove:
         self.refit_records = []  # GAP4 step 7/8 per-refit records (instrument; see _refit_record)
         self.slot_cause = None  # the slot's named reason for its last refusal, if it gave one
         self._commit_pruned = 0  # this refit's T5 commit prunes (for the per-refit record)
+        self.floors_tick_refused = (
+            None  # OD-9 (c): a saved floors tick that named no trajectory row
+        )
         self.transition_refusals = {}  # the last hydration's refusal tally, by reason
         self.transition_write_refusals = 0  # observations refused because the sink did not land
         self._transitions_hydrated = False
@@ -1120,6 +1123,10 @@ class NeurogenesisSelfImprove:
             base_persistence=np.array(
                 [self.baselines[-1][2]] if self.baselines else [], dtype=np.float64
             ),
+            # GAP4 OD-9 (d) (r21 1.5, step 7, required before T2): the floors row's OWN tick, so a
+            # save off a refit tick restores a floors row that matches its trajectory row by tick
+            # (OPTIONAL member, same additive contract; an old blob restores and takes OD-9 (b))
+            floors_tick=np.array([self.baselines[-1][0]] if self.baselines else [], dtype=np.int64),
             # L1c (2026-09-06): the DECOUPLED INSTRUMENT -- the last open-gate solve's beta -- rides
             # beside the online beta as an OPTIONAL member (same additive contract, no format bump).
             # Without it a relaunch would re-couple the growth gate to the online readout (the
@@ -1198,6 +1205,7 @@ class NeurogenesisSelfImprove:
                 # optional -- absent in every blob written before rank 2's floors
                 z_bm = z["base_majority"] if "base_majority" in z else None
                 z_bp = z["base_persistence"] if "base_persistence" in z else None
+                z_ft = z["floors_tick"] if "floors_tick" in z else None  # OD-9 (d)
                 z_bb = z["batch_beta"] if "batch_beta" in z else None  # L1c: OPTIONAL
                 # optional -- absent in every blob written before `decide` had a prior to restore
                 z_pc = z["prior_class"] if "prior_class" in z else None
@@ -1297,7 +1305,17 @@ class NeurogenesisSelfImprove:
         # them (a pre-rank-2 blob carries none, and nothing is fabricated in their place)
         try:
             if z_bm is not None and z_bp is not None and len(z_bm) == len(z_bp) == 1:
-                self.baselines = [(int(ticks), float(z_bm[0]), float(z_bp[0]))]
+                # OD-9 (d): stamp the floors row with its saved own tick when that tick names a
+                # restored trajectory row; a member that matches no trajectory tick is REFUSED (the
+                # named (c) case: the member is dropped, never trusted) and the save tick is used,
+                # which takes OD-9 (b) at the first refit, as an old blob does
+                ft = int(ticks)
+                if z_ft is not None and len(z_ft) == 1:
+                    if any(int(z_ft[0]) == t for t, _u, _a in self.trajectory):
+                        ft = int(z_ft[0])
+                    else:
+                        self.floors_tick_refused = int(z_ft[0])
+                self.baselines = [(ft, float(z_bm[0]), float(z_bp[0]))]
         except Exception:
             pass
         return True

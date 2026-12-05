@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # annotation only (no torch import at run time); the sleep-pruner census reads it
@@ -776,17 +777,25 @@ class PerceptProblem:
         self.mode = None  # "grid" | "restart", decided once at the first pre-fit ask
         self.allowance, self.spend = 0.0, 0
         self._last_k, self._last_r = 0, 0
+        self._c0 = None  # the last grid open's C before a restart (report only; _decide_mode)
 
     def install(self):
         from snn_data_lake.growth.growth_stop import GrowthStop
 
         led = self.engine.unit_ledger
         if led is not None and getattr(led, "_path", "") is None:
-            # D-1 record section 6 C: no percept budget row on the live brain's home (its owner store)
-            # until GAP4 step 11 (a restart-surviving C) lands
-            raise AdmissionRefused(
-                "the standing slot is not installed on the live brain before step 11"
-            )
+            # D-1 record section 6 C (reviewer A G1): no percept budget row on the LIVE home's lake
+            # until GAP4 step 11 (a restart-surviving C) lands. Keyed on the lake, not the store
+            # kind: an owner store inside a throwaway home installs; an explicit-path Ledger is
+            # already refused on the live home by _refuse_path
+            from snn_data_lake.substrate.home import LiveHomeRefused, assert_not_live_home
+
+            try:
+                assert_not_live_home(os.path.dirname(os.path.realpath(led._store._bin.path)))
+            except LiveHomeRefused as exc:
+                raise AdmissionRefused(
+                    f"the standing slot is not installed on the live home before step 11 ({exc})"
+                ) from exc
         self._stop = GrowthStop()
         self.engine.admission = self.slot
         return self
@@ -800,6 +809,15 @@ class PerceptProblem:
                 for r in eng.unit_ledger.rows()
             )
         self.mode = "restart" if restart else "grid"
+        # reviewer B note 4: the last open's C, read once here (report only), never per event
+        self._c0 = None
+        if eng.unit_ledger is not None:
+            opens = [
+                row
+                for row in eng.unit_ledger.rows()
+                if row.get("problem_id") == PERCEPT_PROBLEM and row.get("op") in ("open", "teach")
+            ]
+            self._c0 = opens[-1].get("c_at_open") if opens else None
 
     def _crossed(self, c):
         """How many grid boundaries C has reached (episode_boundary is a pure function of k and cap)."""
@@ -849,18 +867,12 @@ class PerceptProblem:
         r = int(eng._appended)
         if reading == UNSOLVED and r - self._last_r >= RESTART_SPACING:
             self._last_r = r
-            c0 = None
-            if eng.unit_ledger is not None:
-                opens = [
-                    row
-                    for row in eng.unit_ledger.rows()
-                    if row.get("problem_id") == PERCEPT_PROBLEM
-                    and row.get("op") in ("open", "teach")
-                ]
-                c0 = opens[-1].get("c_at_open") if opens else None
             self._open(
                 n,
-                {"mode": "restart", "report_only": {"since_restart": r, "c0_lower_bound": c0}},
+                {
+                    "mode": "restart",
+                    "report_only": {"since_restart": r, "c0_lower_bound": self._c0},
+                },
             )
 
     def slot(self, ask, n):

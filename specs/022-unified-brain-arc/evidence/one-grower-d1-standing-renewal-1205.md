@@ -358,5 +358,39 @@ live-brain guard.
 
 **Owed, not built:** r21 step 9's flip-rate report and the red-3 pass over the existence block 18000-18016 (runs,
 Luan's machine); step 7's starvation existence check, so the starvation-detector positive control and negative twin
-(r21 4) are not built; OD-9 (d) (the floors tick as a blob member, r21 step 7, required before T2); step 11; the
-budget-binding search of r21 8.4.
+(r21 4) are not built; OD-9 (d) (the floors tick as a blob member, r21 step 7, required before T2; built in section
+16); step 11; the budget-binding search of r21 8.4.
+
+## 16. Steps 8 and 10 review folds (reviewers A and B on 3ce3d80a; both CONFIRM, two fixes, two notes)
+
+**A G1 (fixed): the step-11 guard is keyed on the lake.** `install()` refused any owner-store ledger, so a Brain in
+a throwaway home could not install the slot, and the guard named the store kind, not the home. It now resolves the
+owner store's lake file and runs THE shared guard (`assert_not_live_home`) on its directory; a LiveHomeRefused
+becomes AdmissionRefused. An explicit-path Ledger is already refused on the live home at construction
+(`_refuse_path`). Reds: a Brain on a throwaway home installs; an owner store on the live home refuses (the live home
+pointed at the Brain's home); an explicit-path Ledger on the live home refuses.
+
+**B note 1 (fixed): OD-9 (d), the floors tick rides in the blob.** `growth_state_bytes` writes the floors row's
+own tick as an OPTIONAL member (`floors_tick`, same additive contract, no format bump). Restore stamps the floors
+row with it when it names a restored trajectory tick; a member naming no trajectory tick is refused
+(`floors_tick_refused` holds it, the member is not trusted, the save tick is used and OD-9 (b) applies, as for an
+old blob). Reds: an off-refit save restores a matched pair, and restore then refit reads SOLVED or UNSOLVED, never
+UNMATCHED; a planted floors tick is refused and reads UNMATCHED; the existing restored-engine red now runs on an old
+blob (member stripped) and still takes (b). This lands before any restart-mode run.
+
+**B note 4 (fixed): the restart report's c0 is read once.** `_decide_mode`'s one walk caches the last open's
+`c_at_open` (`_c0`); the restart branch no longer walks the ledger per event. It is report only.
+
+**B2 (disclosed, not moved): spend is written at the post ask, before labelling.** A batch that the slot admits is
+spent before the units are labelled and journaled; a unit refused after that (label gate, or a later commit prune)
+refunds nothing. The error direction is UNDER-growth within an episode (the allowance is used up by units that never
+enter, or leave), never over-growth. Moving the spend after labelling would split the admission across two sites;
+kept as built, named here for the T5 runs to read.
+
+**A's lows (disclosed).** (a) The mode is decided at the first PRE-FIT ask, not at install: a percept row or a
+restored model that appears before that ask turns restart mode on (conservative: restart mode opens no more than
+grid mode). (b) The opening rule runs on refits whose growth gate is closed, so an episode can open and lapse with
+zero spend; those rows are expected, not a fault. (c) `refit_records` is an unbounded in-memory list, and
+`_decide_mode` plus the T5 fold walk the ledger rows: both go on piece 2's list (journal out of memory) with the
+other row walks, and neither is acceptable at the millions-of-units scale as is.
+
