@@ -44,3 +44,12 @@ paired t on d = true minus shuffled over the seeds (`superiority`), not built in
 1. R1: plain permutation, or a derangement / label-balanced shuffle?
 2. R5: unmatched exposure with early end, or matched epochs?
 3. R4: is REFUSED the right reading for a seed whose true arm admitted nothing?
+
+## Reviewers' ruling (2026-12-05 09:36Z relay), folded
+
+Q1 plain permutation; each draw's agreement with the true labels is reported (`c10_pair` -> `agreement`).
+Q2 unmatched exposure with the early end; epochs per arm reported (`epochs`) and a seed where the shuffled arm
+trained less is flagged (`shuffled_trained_less`). Q3 REFUSED is right; the comparison is over pairs (seeds
+where growth happened); the minimum number of pairs, below which C10 reads INCONCLUSIVE, and any replacement
+rule are fixed by the sizing pilot's dated note before a confirmatory read. Text: `g3-growth-loop.md`
+addendum 2026-12-05 (f).

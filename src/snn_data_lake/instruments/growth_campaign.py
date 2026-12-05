@@ -43,7 +43,12 @@ from snn_data_lake.infra import paired_statistic as pc
 from snn_data_lake.instruments import delayed_cue as dc
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.readout.interaction_learning import text_features
-from snn_data_lake.readout.posed_problem import chat_grown_drives, unit_rows, units_from_rows
+from snn_data_lake.readout.posed_problem import (
+    _chat_context,
+    chat_grown_drives,
+    unit_rows,
+    units_from_rows,
+)
 from snn_data_lake.substrate import home as home_mod
 
 DEV_SEEDS = tuple(
@@ -372,8 +377,11 @@ class ArmLearner:
 
     def diagnose(self):
         """2.4 on the CURRENT code (frozen + grown segment); no history form (probe-only reader)."""
+        afferents = None  # the reader's own queue, parsed by the reader's own check
+        if self.learner._g9_context is not None:
+            afferents = _chat_context(self.learner)[2]
         self.last_diagnosis = capacity_certificate.diagnose(
-            self.learner, self.texts, self.labels, units=self.segment
+            self.learner, self.texts, self.labels, units=self.segment, afferents=afferents
         )
         return self.last_diagnosis.kind
 
@@ -456,7 +464,10 @@ def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False):
         items, val = arm.trace_items(), arm.validation_rows()
         if shuffle:
             ys = [row[1] for row in items]
+            true = list(ys)
             random.Random(_unit_stream("c10-shuffle", arm.seed, next(draws))).shuffle(ys)
+            # reported per draw (addendum (f)): the share of items left on their own label
+            source.agreement.append(sum(a == b for a, b in zip(ys, true, strict=True)) / len(ys))
             items = [(row[0], y, row[2]) for row, y in zip(items, ys, strict=True)]
         residual = [[y - p for y, p in zip(row[1], row[2], strict=True)] for row in val]
         units = []
@@ -484,6 +495,7 @@ def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False):
             units.append(best[1])
         return units, count * k * (len(items) * t["epochs"] + len(val))
 
+    source.agreement = []
     return source
 
 
@@ -759,9 +771,13 @@ def c10_pair(
         .state
     )
     scores = {"true": future_score(true_arm), "shuffled": future_score(shuffled_arm)}
+    taught = {"true": true_arm.epochs_taught, "shuffled": shuffled_arm.epochs_taught}
     return {
         "state": "READ",
         "batches": batches,
+        "epochs": taught,
+        "shuffled_trained_less": taught["shuffled"] < taught["true"],  # flagged, never dropped
+        "agreement": list(draw.agreement),
         "true": {**out, "score": scores["true"]},
         "shuffled": {
             "state": state,

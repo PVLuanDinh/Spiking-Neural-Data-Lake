@@ -152,7 +152,7 @@ def _trace_row(adapter, index):
         _frozen_items(adapter),
         0.05,
         20,
-        seed=growth_loop.candidate_stream_key(adapter.seed, index),
+        seed=growth_loop.candidate_stream_key(adapter.seed, adapter.problem.id, index),
     )
 
 
@@ -166,18 +166,18 @@ def test_the_loop_grows_trace_trained_candidates_through_the_bound_adapter():
 
     with _owner() as (brain, _):
         adapter = _bind(brain, epochs=8, population=45)
-        units, evals = adapter.grown_source()(2)
+        ledger = Ledger(home.knowledge_path(), BudgetValues(52, None))
+        units, evals = adapter.grown_source(ledger)(2)
         assert len(units) == 2 and evals > 0
         assert tuple(units[0].w_in) == _trace_row(adapter, 0)
         assert tuple(units[1].w_in) == _trace_row(adapter, 1)
         assert units[0].w_in != units[1].w_in and units[0].w_in != (0.1,) * 52
         assert [u.sign for u in units] == [1, -1]
-        ledger = Ledger(home.knowledge_path(), BudgetValues(52, None))
         loop = growth_loop.GrowthLoop(
             adapter,
             adapter.problem.id,
             ledger,
-            adapter.grown_source(),
+            adapter.grown_source(ledger),
             9,
             # diagnosis=False: the chat learner's certificate is orthogonal to the engine
             # path (actor teaching never touches it), and a fresh learner's kind is not
@@ -204,8 +204,12 @@ def test_the_loop_grows_trace_trained_candidates_through_the_bound_adapter():
 def test_a_single_candidate_draw_marks_its_one_unit_inhibitory_the_last():
     """Round 2 (review fix 1): count == 1 draws ONE inhibitory unit, the LAST of one (3.4)."""
     with _owner() as (brain, _):
+        from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
+        from snn_data_lake.substrate import home
+
         adapter = _bind(brain)
-        units, evals = adapter.grown_source()(1)
+        ledger = Ledger(home.knowledge_path(), BudgetValues(52, None))
+        units, evals = adapter.grown_source(ledger)(1)
         assert len(units) == 1
         # the pre-registered batch shape holds for EVERY count >= 1: a single-unit
         # batch is its own last unit, so it is the one inhibitory unit (DESIGN-E2b 3.4).
@@ -213,6 +217,69 @@ def test_a_single_candidate_draw_marks_its_one_unit_inhibitory_the_last():
         assert units[0].sign == -1
         assert tuple(units[0].w_in) == _trace_row(adapter, 0)
         assert evals == 20 * len(adapter._texts)  # candidates x items x epochs
+
+
+def test_a_second_pass_on_one_lake_shares_no_unit_id_and_no_candidate_stream():
+    """G9 R-KEY-UNIQUE. Planted: a second source on a lake that already holds births. Red on the
+    old source: its counter restarts at 0, so unit 0 and stream "g9:candidate:<s>:0" repeat (and
+    the ledger refuses the batch as already born). Second red: with lake-unique ids but the old
+    id-keyed projection lookup, admit refuses G9_PROJECTION_REQUIRED (the campaign froze "0").
+    Third red (G10 twins): keyed by the lake-unique id, the same problem and seed draw DIFFERENT
+    candidates on two lakes whose prior birth counts differ."""
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
+    from snn_data_lake.substrate import home
+
+    with _owner() as (brain, _):  # lake A: no prior births
+        adapter = _bind(brain)
+        ledger = Ledger(home.knowledge_path(), BudgetValues(52, None))
+        fresh = adapter.grown_source(ledger)(1)[0][0]
+        assert fresh.unit_id == 0
+    with _owner() as (brain, _):  # lake B: one prior birth, by another problem
+        adapter = _bind(brain)  # projections frozen for ordinal "0" only
+        ledger = Ledger(home.knowledge_path(), BudgetValues(52, None))
+        admission = make_admission(
+            site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=SEED
+        )
+        # an earlier pass: ANOTHER problem's unit 0 is already born in this lake
+        ledger.open_problem("ii.twin", 4)
+        first = GrownUnit(0, (0.1,) * 52, 0.5, 12, 1, (0.0,) * len(brain.brain._ixn.responses))
+        rows, _ = admission(
+            (first,),
+            "ii.twin",
+            ledger.next_batch_id(),
+            resolve_problem=lambda p: p == "ii.twin",
+            known_unit=ledger.known_unit,
+        )
+        ledger.record_units((first,), rows, "ii.twin", ledger.next_batch_id())
+        assert ledger.next_unit_id() == 1
+
+        pid = adapter.problem.id
+        units, _ = adapter.grown_source(ledger)(1)
+        assert [u.unit_id for u in units] == [1]  # the identity is lake-unique
+        # ... and the candidate is lake A's: another problem's births move no draw
+        assert tuple(units[0].w_in) == tuple(fresh.w_in) == _trace_row(adapter, 0)
+        ledger.open_problem(pid, adapter.problem.n_teach_codes(SEED))
+        rows, ticket = admission(
+            tuple(units),
+            pid,
+            ledger.next_batch_id(),
+            resolve_problem=lambda p: p == pid,
+            known_unit=ledger.known_unit,
+        )
+        ledger.record_units(units, rows, pid, ledger.next_batch_id())
+        ledger.record_spend(pid, 1, 3)
+        adapter.admit(units, rows, ticket)  # ordinal 0 of ITS problem: the frozen column
+        assert [u.unit_id for u in adapter.segment] == [1]
+        # a third source after that birth continues again; the same source never re-mints
+        again = adapter.grown_source(ledger)
+        second = again(2)[0]
+        assert [u.unit_id for u in second] == [2, 3]
+        # the SAME problem's second pass shares no stream with its first (ordinals 1, 2)
+        assert [tuple(u.w_in) for u in second] == [_trace_row(adapter, 1), _trace_row(adapter, 2)]
+        assert _trace_row(adapter, 0) not in [tuple(u.w_in) for u in second]
+        third = again(1)[0]  # unborn draws still advance this source
+        assert [u.unit_id for u in third] == [4] and tuple(third[0].w_in) == _trace_row(adapter, 3)
 
 
 # ---- piece "retention_select" (RED on base) -------------------------------------------------

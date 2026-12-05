@@ -393,6 +393,12 @@ class Ledger:
         problems and restarts, so `labels_by(records, "batch_id")` never merges two columns."""
         return max((r["batch_id"] for r in self.units()), default=-1) + 1
 
+    def next_unit_id(self):
+        """One past the highest unit id in the immortal birth rows (pruned units included): a new
+        source, loop, problem or process on this lake continues past every unit ever born, so no id
+        and no candidate stream key repeats in one lake (G9 R-KEY-UNIQUE)."""
+        return max((r["unit_id"] for r in self.units()), default=-1) + 1
+
     def birth_records(self):
         """{unit_id: birth row} over every unit ever born (immortal, pruned included): classify_restored's journal."""
         return {r["unit_id"]: r for r in self.units()}
@@ -507,16 +513,37 @@ def label_probabilities(drives):
 
 #: G3's seed block (SEEDS.md): every seed the loop hands a randomness stream stays inside it
 SEED_BLOCK = (9000, 10000)
+#: DATED 2026-12-05 (g3-growth-loop.md amendment (e); reviewers A and B): the join contrast's DECIDING block,
+#: the ONE named second block. It is accepted only when the join contrast's own caller passes it as
+#: `allowed_block`; every default stays G3's block, so G3's own arms still refuse it. No other block is accepted.
+JOIN_CONTRAST_BLOCK = (772000, 772064)
+JOIN_BOARD_CLAIM = {
+    "file": "memory/archive/sndl-board-live/SEEDS.md",
+    "line": 56,
+    "time": "2026-12-05T09:20Z",
+    "sha256": "209eb45596253df0ae4a2824b353fcef82c5b4ab79466a6064faf38e9d4baecd",
+}
 
 
-def candidate_stream_key(seed, unit_id):
-    """One grown candidate's RNG stream, "g9:candidate:<seed>:<unit_id>" (G3's V7 keying, PR 23
-    7908a41f). A string key shares no integer with any registered seed, so paired base seeds s and
-    s+1 never draw near-copies shifted by one unit, as the old `seed + counter` did."""
-    return f"g9:candidate:{seed}:{unit_id}"
+def seed_block(allowed_block=SEED_BLOCK):
+    """The [lo, hi) block a seed guard checks: G3's, or the one named second block. Anything else is refused."""
+    if allowed_block not in (SEED_BLOCK, JOIN_CONTRAST_BLOCK):
+        raise ValueError(f"REFUSED: {allowed_block!r} is not a registered seed block")
+    return allowed_block
 
 
-def make_admission(*, site, centre_um, density_per_mm2, seed):
+def candidate_stream_key(seed, problem_id, ordinal):
+    """One grown candidate's RNG stream, "g9:candidate:<seed>:<problem_id>:<ordinal>" (after G3's
+    V7 keying, PR 23 7908a41f). A string key shares no integer with any registered seed, so paired
+    base seeds s and s+1 never draw near-copies shifted by one unit, as the old `seed + counter`
+    did. `ordinal` counts the problem's OWN candidates (0 = its first; it continues past the
+    problem's immortal births), so the key never repeats in one lake (G9 R-KEY-UNIQUE) and never
+    depends on what OTHER problems bore there: paired arms on lakes with different prior birth
+    counts draw the same candidates. The lake-unique unit id is an identity only, never a seed."""
+    return f"g9:candidate:{seed}:{problem_id}:{ordinal}"
+
+
+def make_admission(*, site, centre_um, density_per_mm2, seed, allowed_block=SEED_BLOCK):
     """The admission a GrowthLoop needs: G7's `place_labeled` with the campaign's site, centre and density (no
     defaults here: G4's Part B measures the density), each unit's role read off its Dale sign (E +1, I -1) so a
     role/sign disagreement cannot exist, then G7's gate. Returns admission(units, problem_id, batch_id, *,
@@ -524,9 +551,9 @@ def make_admission(*, site, centre_um, density_per_mm2, seed):
     what G7's creation census requires; the ticket is consumed by `grown_code.admit_rows`. `seed` has no default
     and must lie in G3's block; the per-batch stream is the block-relative sum modulo the block width, so it
     never leaves the block (a default 0 + batch 300 once reached a protected seed)."""
-    lo, hi = SEED_BLOCK
+    lo, hi = seed_block(allowed_block)
     if isinstance(seed, bool) or not isinstance(seed, int) or not lo <= seed < hi:
-        raise ValueError(f"seed {seed!r} is outside G3's block {lo}-{hi - 1}")
+        raise ValueError(f"seed {seed!r} is outside the allowed block {lo}-{hi - 1}")
 
     def admission(units, problem_id, batch_id, *, resolve_problem, known_unit):
         labels = place_labeled(
@@ -780,9 +807,10 @@ class CanonicalGrowthAdapter:
         "cold restore/Brain integration",
     )
 
-    def __init__(self, learner, problem, *, seed):
+    def __init__(self, learner, problem, *, seed, allowed_block=SEED_BLOCK):
         # Check the namespace BEFORE any Problem access or schedule RNG.
-        if type(seed) is not int or not SEED_BLOCK[0] <= seed < SEED_BLOCK[1]:
+        lo, hi = seed_block(allowed_block)
+        if type(seed) is not int or not lo <= seed < hi:
             raise ValueError("canonical seed must be an exact int in SEED_BLOCK")
 
         from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
@@ -829,9 +857,11 @@ class CanonicalGrowthAdapter:
         self.last_diagnosis = None
 
     @classmethod
-    def for_brain(cls, owner, problem, *, factory, teach_schedule, projections):
+    def for_brain(
+        cls, owner, problem, *, factory, teach_schedule, projections, allowed_block=SEED_BLOCK
+    ):
         """Bind the actual canonical owner, never a lookalike or a second learner."""
-        adapter = cls(owner.brain._ixn, problem, seed=factory["seed"])
+        adapter = cls(owner.brain._ixn, problem, seed=factory["seed"], allowed_block=allowed_block)
         adapter.bind_engine(owner, factory, teach_schedule, projections)
         return adapter
 
@@ -1083,8 +1113,11 @@ class CanonicalGrowthAdapter:
         after = sum(answer == label for answer, label in self.read_retention(problem_id))
         return retention_ok(before, after, f_bound)
 
-    def grown_source(self):
-        """A fresh independent draw of trace-trained candidates from the frozen items."""
+    def grown_source(self, ledger):
+        """A fresh independent draw of trace-trained candidates from the frozen items. Unit ids are
+        minted at draw time past every unit ever born in `ledger`'s lake, and each candidate's stream
+        is keyed by its ordinal among THIS problem's candidates (G9 R-KEY-UNIQUE): a second source on
+        one lake shares no id and no stream with the first; other problems' births move no draw."""
         from snn_data_lake.growth.grown_code import GrownUnit
         from snn_data_lake.readout.interaction_learning import text_features
 
@@ -1096,22 +1129,29 @@ class CanonicalGrowthAdapter:
             onehot = [1.0 if c == label else 0.0 for c in learner.responses]
             items.append((ranks, onehot, label_probabilities(drives)))
         responses = (0.0,) * len(learner.responses)
-        counter = 0
+        pid = self.problem.id
+        counter = ordinal = 0
 
         def source(count):
-            """One draw; ids and per-candidate seeds advance this source's own counter."""
-            nonlocal counter
+            """One draw; ids continue past the lake's births, stream ordinals past the problem's."""
+            nonlocal counter, ordinal
+            # ponytail: a batch drawn but refused before its birth rows leaves no row, so a NEW source
+            # at the same seed re-mints its ids and redraws its candidates (this source's own counters
+            # still advance); a journaled draw counter is the upgrade if a carried lake needs it
+            counter = max(counter, ledger.next_unit_id())
+            ordinal = max(ordinal, sum(r["problem_id"] == pid for r in ledger.units()))
             units = []
             for i in range(int(count)):
                 # a string stream key: no draw can land on a registered integer seed (the old
                 # `self.seed + counter` block check is moot; self.seed is checked at __init__)
-                key = candidate_stream_key(self.seed, counter)
+                key = candidate_stream_key(self.seed, pid, ordinal)
                 row = trace_train([0.1] * learner.n_in, 1.0, 12, 8.0, items, 0.05, 20, seed=key)
                 # the pre-registered batch shape: exactly one inhibitory unit, the LAST,
                 # for EVERY count >= 1 -- a single-unit draw is its own last unit (3.4)
                 sign = 1 if i < count - 1 else -1
                 units.append(GrownUnit(counter, row, 1.0, 12, sign, responses))
                 counter += 1
+                ordinal += 1
             return units, len(units) * len(items) * 20  # candidates x items x epochs of search
 
         return source
@@ -1222,8 +1262,11 @@ class CanonicalGrowthAdapter:
             )
             feed = copy.deepcopy(actor.feed)
             attachments = copy.deepcopy(actor.factory["attachments"])
+            # projections are frozen before any id is minted, so they are keyed by the unit's ORDINAL
+            # among this problem's immortal births (0 = its first), not by its lake-unique id
+            order = sorted(i for i, r in born.items() if r["problem_id"] == self.problem.id)
             for unit in new:
-                entry = config["projections"].get(str(unit.unit_id))
+                entry = config["projections"].get(str(order.index(unit.unit_id)))
                 _need(entry is not None, "G9_PROJECTION_REQUIRED: source-owned column absent")
                 for row, weight in zip(feed, entry["feed"], strict=True):
                     row.append(weight)
