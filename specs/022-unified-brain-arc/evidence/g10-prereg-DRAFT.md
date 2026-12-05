@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r20.2)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r20.3)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -716,6 +716,23 @@ it.)** Where this amendment and the text above differ, the amendment rules.
 8. **P1 reporting:** solved share per seed and per generation. P1's line (at least 7 of 8) is ALSO applied to
    generations 12 to 16 alone, with P3's outcome (the stream is shortened by dated amendment).
 9. The stream pilot repeats the positive control on the engine path.
+10. Reserve conditions (both reviewers, 11:28Z): the crossed check and the shift repeat may share the reserve
+    48234-48241 in ONE dated amendment and ONE read, if both readings and their pass lines, and the rule for
+    each seed's second world in the crossed check, are written in that amendment before any reserve seed runs;
+    neither outcome may change how the other is run or judged; reserve seeds use their own worlds by the
+    written rule (position in the claimed block: worlds 8 to 15); the reserve is spent after that read. P4b
+    rests on one learner seed and is reported as "this seed saw no world effect", not more.
+
+**Dated pre-data limit, 2026-12-05 (structural fact from reviewers C and D, checked in code by the landing
+holder; written before any engine-path run on generated problems).** A generated problem's episode is ONE
+turn (a single probe). On the engine's posed path a one-turn read resets the pool fork and reads once after a
+single kernel tick, so no recurrent pool synapse delivers before the read: there the reservoir is a fixed
+random threshold layer over the encoder, and anything that changes only its recurrent wiring is invisible.
+No G10 rung, arm or writable value on v1 depends on pool recurrence: the one live setting is the readout
+learning rate, and the growth batch size (range None until its site is bound) acts on grown units, not on
+recurrent wiring. LIMIT, stated: nothing read on v1, on either path, is evidence about pool recurrence or
+about any wiring change; a later writable value that acts through recurrent wiring cannot be judged on
+one-turn problems and needs a multi-turn family first.
 
 ## Sample size for the dev read (P1)
 
