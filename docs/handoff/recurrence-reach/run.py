@@ -170,6 +170,7 @@ def problem_cells(brain, problem, seed, teach_epochs):
         ans, lines = held(p)
         pc = episode_reads(p, read_eps, reset_each=True)
         c0[arm] = {
+            "params_differ": bool(p.params_fingerprint() != base.params_fingerprint()),
             "lines_moved": sum(_moved(a, b) for a, b in zip(lines, intact_lines)),
             "answers_changed": sum(a != b for a, b in zip(ans, intact_ans)),
             "v_moved": sum(_moved(a[1]["v"], b[1]["v"]) for a, b in zip(pc, pc_intact)),

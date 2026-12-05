@@ -1,4 +1,4 @@
-# Recurrence reach on posed reads: pre-data text (2026-12-05, r0)
+# Recurrence reach on posed reads: pre-data text (2026-12-05, r1)
 
 UNCERTIFIED, draft PR 31, not to merge. Asked by the coordinator 19:05Z (for C+D), with the
 steps 6-8 thread's facts of 19:06Z. Nothing on the measured seeds has been run.
@@ -48,10 +48,16 @@ C1, C2 and C3 change the pool's regime: they are diagnostics, never "the brain a
 
 The pool is deterministic, so one moved value is a real difference. Per problem, over seeds 100-107:
 
-- **VOID** on a seed if ENC0 moves 0 line values (the measure cannot see a change there).
-- **BLIND** if NEG and ZERO move 0 line values and 0 membrane values on every valid seed.
+- **VOID** on a seed, for a problem, if ENC0 moves 0 line values (the measure cannot see a change),
+  OR if NEG or ZERO is not shown to act: its pool fingerprint must differ from the intact pool's
+  (`params_differ`, recorded in C0) and it must move at least 1 line value in the C2 T_in 2 cell.
+  A seed that fails this is VOID, never BLIND (r1, reviewer C item 1).
+- **BLIND** if NEG and ZERO move 0 line values and 0 membrane values on every valid seed: blind as
+  built, although the arm acts in a changed regime (T_in 2).
 - **REACHES LINES** if NEG or ZERO moves at least 1 line value on every valid seed.
 - **REACHES ANSWERS** if, in addition, NEG or ZERO changes at least 1 probe answer on every valid seed.
+- REACHES ANSWERS is bound to the reader at 9ae29fd4 (it reads a window of about two dozen lines);
+  it is re-read after any readout-encoding change (T131) before it is relied on (r1, C item 2).
 - **MIXED** otherwise (reported per seed, counts toward nothing).
 
 Cause reading, for a BLIND problem only: C1 alone restoring REACHES LINES names the reset; C2 at
@@ -60,9 +66,11 @@ after a reset (no earlier spike for recurrence to deliver), which neither cause 
 
 ## What it decides (proposal for C+D)
 
-R4's (a2) held read counts as a judged read only on a REACHES ANSWERS problem. On BLIND it is
-labelled HELD BY STRUCTURE / NOT READ, pinned by a red. REACHES LINES alone: held read is reported
-but not counted until C+D rule.
+A lost held item holds the join or leave on every label, BLIND included; on BLIND a loss also voids
+the label (it should be impossible). Only the claim "this read judged the wiring" is limited: it is
+made on REACHES ANSWERS problems only. On BLIND the read is labelled HELD BY STRUCTURE / NOT READ,
+pinned by a red. On REACHES LINES (C's position, D may debate) the read counts as real but its
+sensitivity is not shown.
 
 ## Disclosure: instrument check before this text
 
