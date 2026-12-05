@@ -1,4 +1,7 @@
-# Reservoir weight scale and gain, measure only: pre-data text r0 (for reviewers C+D, 2026-12-05)
+# Reservoir weight scale and gain, measure only: pre-data text r1 (for reviewers C+D, 2026-12-05)
+
+r1 (21:58Z) folds C+D's seven conditions on r0 (f2d6078f): one builder with parity reds, a RATE path red, the
+g-lever mapping fix, multiplicity over levers, a scale line, units, and per-seed files with attempt markers.
 
 **Owner approval.** Luan, 2026-12-05 21:44Z, "Yes I approve it". This answers the coordinator's 20:54Z
 question, which included "measure the reservoir weight scale and gain on test seeds only". That approval is
@@ -9,7 +12,11 @@ grid and every saved reservoir record stay as they are.
 
 **What follows from the result.** Adopting any setting needs its own pre-registered campaign and Luan's own yes.
 
-**Scripts:** `wg_measure.py` (band and memory) and `wg_read.py` (part P's rule), beside this file. Their shas
+**Scripts:** `wg_measure.py` (band and memory) and `wg_read.py` (part P's rule, with a planted-table red), beside
+this file. Rows go to `wg_band/<seed>.jsonl` and `wg_memory/<seed>.jsonl`. Each seed is written as `<seed>.part`
+and renamed only when it completes. A seed with a leftover `.part`, or already complete, is refused, so a crashed
+seed is never counted. The reader also refuses while any `.part` exists (r1, condition 7). Red rows carry their own
+kick-set key. Their shas
 are in the commit message.
 
 ## 1. The levers and the pools
@@ -17,12 +24,19 @@ are in the commit message.
 - **The pool.** Each arm starts from the brain's own reservoir, `make_reservoir(seed)` (TUNED: k 8, w 0.25,
   lambda 0.9, g 4, T_in 1, constant threshold 1.0). Only one thing is changed per arm.
 - **Weight scale w.** The pool's own recurrent weights are scaled by w / 0.25. `_lsm_draw` draws its weights
-  as uniform(-w, w) from one stream, so the scaled weights are the same draw at the new w, with the same mask
-  (checked: `pre` equal, weights x2 at w 0.5).
+  as uniform(-w, w) from one stream, so a draw at a new w has the same mask, and Red B checks it against
+  `make_pool` at w 0.5.
 - **Gain g.** g is the multiplier on the external drive. Mask, weights and encoder are unchanged.
-- **Pools are built directly.** `make_pool` refuses values outside G1(b)'s grid (w 0.25/0.5/1.0, g 1/2/4/8),
-  so pools are built as `KernelLsmPool(pre, w_scaled, cfg, "carried", w_in, window=0)`. The TUNED arm IS
-  `make_reservoir(seed)`.
+- **One builder for every arm, TUNED included (r1, C+D condition 1).** Each pool is
+  `KernelLsmPool(pre, weights, cfg, "carried", w_in(rs), window=0)`, drawn by the brain reservoir's own law
+  (`_lsm_draw` on its realization seed at the arm's w; same mask at any w) with the brain's encoder. It is built
+  directly because `make_pool` refuses values outside G1(b)'s grid (w 0.25/0.5/1.0, g 1/2/4/8).
+- **Parity reds, on every seed before part P and part M (`parity()`):**
+  - **Red A:** the builder at (w 0.25, g 4) equals `make_reservoir(seed)` on params_fingerprint, config, host,
+    w_in, state fingerprint and a 50-tick rank1 raster, bit for bit.
+  - **Red B:** at the grid values w 0.5 and g 8 the builder equals `make_pool` the same way.
+  - A smoke on fixture seeds 0 and 7 passed. A planted w of 0.5000001 fails on params_fingerprint, so the red
+    is reachable.
 - **Disclosed: these settings are off the grid.** That is why this is measurement only. Adopting one would
   also need the grid changed.
 - **Disclosed: what TUNED was chosen on.** G1(b) picked TUNED by its D (carried minus settled) and D_task
@@ -74,9 +88,11 @@ from `e1_run.capacity`). The wake MC is not used: it reads input pass-through, n
 - **TUNED:** `make_reservoir(seed)`.
 - **CRIT:** w* (or g*) from part P.
 - **RATE:** TUNED weights with a constant threshold matched to CRIT's firing rate, using E1's own rule
-  (`e1_run.rate_matched`; UNMATCHED is flagged).
+  (`e1_run.rate_matched`; UNMATCHED is flagged). **RATE path red (r1, condition 2):** on every seed and stream,
+  E1's path at threshold 1.0 (`e1_run.run` / `e1_run.cell`) equals the builder's TUNED arm on raster, MC and
+  rate exactly. Otherwise the seed stops.
 - **NEUTER:** CRIT with recurrence zeroed. Report only.
-- If both levers pass part P, each lever is its own CRIT arm and its own family of contrasts.
+- If both levers pass part P, each lever is its own CRIT arm, and alpha is split as below.
 
 **Contrasts, one-sided, per stream.**
 - **C1 (memory):** d = MC(CRIT) - MC(TUNED).
@@ -89,8 +105,11 @@ C1 crosses and C2 does not, the label is "more memory, not shown to be beyond th
 below 0. Anything else that does not cross is NO-HARM NOT SHOWN (powered) or INCONCLUSIVE, by the P8
 amendment's mde rule.
 
-**Sequential design.** `docs/handoff/d3/seq_design_r3.py` (edb169deba08), alpha 0.025 split over the two streams
-(Bonferroni, 0.0125 each), delta 0.10 (E1's margin), power 0.8.
+**Sequential design.** `docs/handoff/d3/seq_design_r3.py` (edb169deba08), power 0.8.
+- **Alpha:** 0.025 split by Bonferroni over levers x streams: 0.0125 per stream with one lever, 0.00625 with
+  both (r1, condition 4).
+- **Delta:** 0.10, E1's margin, in MC units. It is an absolute difference, not relative (r1, condition 6).
+  TUNED's rank1 MC was about 0.27 on the smoke seed, so 0.10 is a large relative change there.
 
 **Planning SD.** The planning SD comes from a pilot of part M on part P's 8 seeds. Those rows are dev, report
 only, and those seeds are not reused confirmatorily. The cap and looks are then fixed in one dated line here,
@@ -102,6 +121,8 @@ plus the rate bisection.
 
 ## 5. What a result does and does not license
 
+- **Scale (r1, condition 5):** every claim binds to N = 256, k = 8. A wider pool (2,048, or larger) needs its
+  own band read: w* need not transfer.
 - **A positive C1+C2** says only that a pool at w* (or g*) holds more E1 memory than TUNED on these streams. It
   does not say the posed problems improve. The posed-problem read is only on problems the PR 31 census labels
   REACHES ANSWERS, in a later pre-registration.

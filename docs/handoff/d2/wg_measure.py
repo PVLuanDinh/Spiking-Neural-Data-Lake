@@ -6,9 +6,10 @@ Nothing live changes.
   python wg_measure.py band    <seed> [...]   # part P: sigma_damage over the w and g grids
   python wg_measure.py memory  <w> <g> <seed> [...]   # part M: E1 rank1/multi MC, arms per seed
 
-Seeds are BRAIN seeds; pools come from the brain's own factory path (make_pool on
-reservoir_recording_seed(seed)), with only w or g changed. Rows append to wg_band.jsonl /
-wg_memory.jsonl here, each with the hashes of the files it read.
+Seeds are BRAIN seeds. Every arm comes from one builder (the brain reservoir's draw law on
+reservoir_recording_seed(seed)) with only w or g changed; parity() pins it to make_reservoir.
+Rows go to wg_band/<seed>.jsonl and wg_memory/<seed>.jsonl here (written as .part, renamed when
+the seed completes), with file hashes.
 """
 
 import hashlib
@@ -46,16 +47,37 @@ def hashes():
 
 
 def pool(seed, w=TUNED["w"], g=TUNED["g"]):
-    """The brain's reservoir (make_reservoir) with only the weight scale or the gain changed. Built
-    from that pool's own mask, weights and encoder, because make_pool refuses values outside G1(b)'s
-    grid (w 0.25/0.5/1.0, g 1/2/4/8); `_lsm_draw` weights are uniform(-w, w), so scaling them by
-    w / 0.25 is the same draw at the new w."""
-    base = make_reservoir(seed)
-    if (w, g) == (TUNED["w"], TUNED["g"]):
-        return base
-    scaled = base.w * (w / TUNED["w"])
+    """ONE builder for every arm, TUNED included (C+D r0 condition 1): the brain reservoir's
+    draw law (`_lsm_draw` on its realization seed, uniform(-w, w), same mask at any w) and its
+    encoder, with only w or g changed. Built directly because make_pool refuses values off
+    G1(b)'s grid (w 0.25/0.5/1.0, g 1/2/4/8); parity() pins it to make_reservoir and make_pool."""
+    rs = reservoir_recording_seed(seed)
+    _, pre, wts = rp._lsm_draw(rp.realization_seed("lsm", rs), rp.N, TUNED["k"], w)
     cfg = {**TUNED, "w": w, "g": g}
-    return rp.KernelLsmPool(base.pre, scaled, cfg, "carried", base.w_in, window=0)
+    return rp.KernelLsmPool(pre, wts, cfg, "carried", rp.w_in(rs), window=0)
+
+
+def _same(a, b, seed):
+    """params, config, host, encoder, state fingerprint and a 50-tick rank1 raster, bit for bit."""
+    assert a.params_fingerprint() == b.params_fingerprint(), "params_fingerprint"
+    assert dict(a.config) == dict(b.config), "config"
+    assert (a.frac_bits, a.p_parts, a.threads) == (b.frac_bits, b.p_parts, b.threads), "host"
+    assert np.array_equal(a.w_in, b.w_in), "w_in"
+    assert a.fingerprint() == b.fingerprint(), "state fingerprint"
+    inputs, _, _, _ = e1.stream(seed, "rank1", n=50)
+    ra = np.array([a.step(GAIN * x) for x in inputs])
+    rb = np.array([b.step(GAIN * x) for x in inputs])
+    assert np.array_equal(ra, rb), "raster"
+
+
+def parity(seed):
+    """Red A: the builder at TUNED equals make_reservoir(seed). Red B: at grid values w 0.5 and g 8
+    it equals make_pool. Run on every seed before part P and part M."""
+    rs = reservoir_recording_seed(seed)
+    _same(pool(seed), make_reservoir(seed), seed)
+    for w, g in ((0.5, TUNED["g"]), (TUNED["w"], 8)):
+        ref = rp.make_pool("lsm", {**TUNED, "w": w, "g": g}, rs, "carried", window=0)
+        _same(pool(seed, w, g), ref, seed)
 
 
 def sigma(seed, w, g, kicks):
@@ -64,67 +86,85 @@ def sigma(seed, w, g, kicks):
     return {"sigma": sw.ratio(kt), "ub": sw.upper_bound(kt, seed), "pairs": sum(map(len, kt))}
 
 
-def band(seeds, out):
-    """Part P: every grid setting on every seed, kick sets A and B, plus the two reds."""
+def band_seed(seed, out):
+    """Part P on one seed: every grid setting, kick sets A and B, plus the two reds."""
     hs = hashes()
-    for seed in seeds:
-        settings = [("w", w, w, TUNED["g"]) for w in W_GRID] + [
-            ("g", g, TUNED["w"], g) for g in G_GRID[1:]
-        ]
-        for lever, val, w, g in settings:
-            for kicks in ("A", "B"):
-                row = {"seed": seed, "lever": lever, "value": val, "kicks": kicks}
-                out.write(json.dumps({**row, **sigma(seed, w, g, kicks), "hashes": hs}) + "\n")
-                out.flush()
-        rs = reservoir_recording_seed(seed)
-        cfg = rp.canonical("lsm", TUNED)
-        _, pre0, w0 = rp._lsm_draw(rp.realization_seed("lsm", rs), rp.N, cfg["k"], cfg["w"])
-        inc = sw.read(pre0, w0, cfg, rs)  # parity: the factory pool at TUNED reads as the sweep's
-        first = sigma(seed, TUNED["w"], TUNED["g"], "A")["sigma"]
-        assert inc["sigma"] == first, f"factory/sweep parity broken: {first} vs {inc['sigma']}"
-        sub = sw.read(sw.pb.self_mask(rp.N, 8), w0, cfg, rs)
-        hot = rp.canonical("lsm", rp.R_B3_WITNESS["lsm"])
-        _, preh, wh = rp._lsm_draw(rp.realization_seed("lsm", rs), rp.N, hot["k"], hot["w"])
-        sup = sw.read(preh, wh, hot, rs)
-        for name, r in ((sw.REDS[0], sub), (sw.REDS[1], sup)):
-            row = {"seed": seed, "lever": "red", "value": name, **r, "hashes": hs}
-            out.write(json.dumps(row) + "\n")
+    parity(seed)
+    settings = [("w", w, w, TUNED["g"]) for w in W_GRID] + [
+        ("g", g, TUNED["w"], g) for g in G_GRID[1:]
+    ]
+    for lever, val, w, g in settings:
+        for kicks in ("A", "B"):
+            row = {"seed": seed, "lever": lever, "value": val, "kicks": kicks}
+            out.write(json.dumps({**row, **sigma(seed, w, g, kicks), "hashes": hs}) + "\n")
+    rs = reservoir_recording_seed(seed)
+    cfg = rp.canonical("lsm", TUNED)
+    _, pre0, w0 = rp._lsm_draw(rp.realization_seed("lsm", rs), rp.N, cfg["k"], cfg["w"])
+    inc = sw.read(pre0, w0, cfg, rs)  # parity: the builder at TUNED reads as the D2 sweep's
+    first = sigma(seed, TUNED["w"], TUNED["g"], "A")["sigma"]
+    assert inc["sigma"] == first, f"builder/sweep parity broken: {first} vs {inc['sigma']}"
+    sub = sw.read(sw.pb.self_mask(rp.N, 8), w0, cfg, rs)
+    hot = rp.canonical("lsm", rp.R_B3_WITNESS["lsm"])
+    _, preh, wh = rp._lsm_draw(rp.realization_seed("lsm", rs), rp.N, hot["k"], hot["w"])
+    sup = sw.read(preh, wh, hot, rs)
+    for name, r in ((sw.REDS[0], sub), (sw.REDS[1], sup)):  # r carries kicks "A" (D: own key)
+        row = {"seed": seed, "lever": "red", "value": name, **r, "hashes": hs}
+        out.write(json.dumps(row) + "\n")
 
 
 def run_mc(p, inputs, ys):
     s = np.array([p.step(GAIN * x) > 0 for x in inputs])
-    return {"mc": e1.capacity(s, ys), "rate": float(s.mean())}
+    return {"mc": e1.capacity(s, ys), "rate": float(s.mean()), "raster": s}
 
 
-def memory(w, g, seeds, out):
-    """Part M arms per seed and stream: TUNED, CRIT (w, g), RATE (TUNED weights, constant threshold
+def memory_seed(seed, w, g, out):
+    """Part M on one seed, per stream: TUNED, CRIT (w, g), RATE (TUNED weights, constant threshold
     matched to CRIT's rate by E1's rule), NEUTER (CRIT with recurrence zeroed, report only)."""
     hs = hashes()
+    parity(seed)
+    keep = ("mc", "rate", "level", "residual", "UNMATCHED")
+    for name in STREAMS:
+        inputs, ys, kind, _ = e1.stream(seed, name)
+        tuned = run_mc(pool(seed), inputs, ys)
+        # C+D r0 condition 2: the RATE path at threshold 1.0 IS the TUNED arm, mc, rate and raster
+        raster1, _, _ = e1.run(seed, GAIN, 1.0, inputs, kind)
+        ref = e1.cell(seed, GAIN, 1.0, inputs, ys, kind)
+        assert np.array_equal(raster1, tuned["raster"]), "RATE path raster != TUNED"
+        assert (ref["mc"], ref["rate"]) == (tuned["mc"], tuned["rate"]), "RATE path != TUNED"
+        crit = run_mc(pool(seed, w, g), inputs, ys)
+        c = pool(seed, w, g)
+        neu = rp.KernelLsmPool(c.pre, np.zeros_like(c.w), c.config, "carried", c.w_in, window=0)
+        neuter = run_mc(neu, inputs, ys)
+        rate = e1.rate_matched(seed, GAIN, inputs, ys, kind, crit["rate"], 1.0)
+        arms = {"tuned": tuned, "crit": crit, "neuter": neuter}
+        row = {"seed": seed, "stream": name, "w": w, "g": g}
+        row.update({k: {"mc": v["mc"], "rate": v["rate"]} for k, v in arms.items()})
+        row["rate_matched"] = {k: rate[k] for k in keep}
+        out.write(json.dumps({**row, "hashes": hs}) + "\n")
+
+
+def _per_seed(kind, seeds, fn):
+    """D (r0 low): one file per seed, written as <seed>.part and renamed on completion. A seed with
+    a .part left by a crash, or already complete, is refused (it cannot be counted twice)."""
+    d = HERE / kind
+    d.mkdir(exist_ok=True)
     for seed in seeds:
-        for name in STREAMS:
-            inputs, ys, kind, _ = e1.stream(seed, name)
-            tuned = run_mc(pool(seed), inputs, ys)
-            crit = run_mc(pool(seed, w, g), inputs, ys)
-            c = pool(seed, w, g)
-            neu = rp.KernelLsmPool(c.pre, np.zeros_like(c.w), c.config, "carried", c.w_in, window=0)
-            neuter = run_mc(neu, inputs, ys)
-            rate = e1.rate_matched(seed, GAIN, inputs, ys, kind, crit["rate"], 1.0)
-            keep = ("mc", "rate", "level", "residual", "UNMATCHED")
-            row = {"seed": seed, "stream": name, "w": w, "g": g, "tuned": tuned, "crit": crit,
-                   "rate_matched": {k: rate[k] for k in keep}, "neuter": neuter, "hashes": hs}
-            out.write(json.dumps(row) + "\n")
-            out.flush()
+        part, done = d / f"{seed}.part", d / f"{seed}.jsonl"
+        if part.exists() or done.exists():
+            raise SystemExit(f"REFUSED: {kind} seed {seed} already attempted ({part.name})")
+        with part.open("w", newline="\n") as f:
+            fn(seed, f)
+        part.rename(done)
 
 
 def main(argv):
     mode = argv[0]
     if mode == "band":
-        with (HERE / "wg_band.jsonl").open("a", newline="\n") as f:
-            band([int(s) for s in argv[1:]], f)
+        _per_seed("wg_band", [int(s) for s in argv[1:]], band_seed)
     elif mode == "memory":
-        with (HERE / "wg_memory.jsonl").open("a", newline="\n") as f:
-            g = float(argv[2])
-            memory(float(argv[1]), int(g) if g.is_integer() else g, [int(s) for s in argv[3:]], f)
+        w, g = float(argv[1]), float(argv[2])
+        g = int(g) if g.is_integer() else g
+        _per_seed("wg_memory", [int(s) for s in argv[3:]], lambda s, f: memory_seed(s, w, g, f))
     else:
         raise SystemExit(__doc__)
     return 0

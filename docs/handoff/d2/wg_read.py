@@ -1,7 +1,7 @@
 """Part P reader (WG-MEASURE-PREDATA-1205.md s3): picks w* and g* from wg_band.jsonl by the rule
 fixed before data. Refuses duplicate rows, mixed hashes, a seed list other than SEEDS, failing reds.
 
-Usage: python wg_read.py [wg_band.jsonl]
+Usage: python wg_read.py [wg_band/]   (reads the completed <seed>.jsonl files; a .part refuses)
 """
 
 import json
@@ -15,6 +15,7 @@ import d2_sweep as sw  # noqa: E402
 
 SEEDS = ()  # filled from the board line before any run
 IN_BAND_MIN = 6
+TUNED_W, TUNED_G = 0.25, 4  # carried_state_campaign.TUNED (checked in main)
 CENTRE = 0.985
 
 
@@ -23,8 +24,11 @@ def pick(rows, lever, seeds):
     lo, hi = sw.BAND
     by = defaultdict(dict)
     for r in rows:
-        if r["lever"] == lever or (r["lever"] == "w" and r["value"] == 0.25 and lever == "g"):
+        if r["lever"] == lever:
             by[r["value"]].setdefault(r["seed"], {})[r["kicks"]] = r
+        elif lever == "g" and r["lever"] == "w" and r["value"] == TUNED_W:
+            # D (r0): the TUNED point is g = TUNED_G on the g lever, never "g = 0.25"
+            by[TUNED_G].setdefault(r["seed"], {})[r["kicks"]] = r
     table = {}
     for v, per in sorted(by.items()):
         ok = sum(
@@ -46,8 +50,30 @@ def pick(rows, lever, seeds):
     return near, "NEAR-BAND", table
 
 
+def selfcheck():
+    """Red on a planted table: a TUNED winner on the g lever reads g* = 4, never 0.25."""
+    rows = []
+    for seed in range(8):
+        for lever, val, sig in (("w", TUNED_W, 0.98), ("g", 8, 0.5), ("w", 0.5, 0.5)):
+            for kicks in ("A", "B"):
+                rows.append({"seed": seed, "lever": lever, "value": val, "kicks": kicks,
+                             "sigma": sig, "pairs": 100})
+    assert pick(rows, "g", tuple(range(8)))[:2] == (TUNED_G, "IN BAND"), pick(rows, "g", range(8))
+    assert pick(rows, "w", tuple(range(8)))[:2] == (TUNED_W, "IN BAND")
+
+
 def main(path):
-    rows = [json.loads(x) for x in Path(path).read_text().splitlines() if x.strip()]
+    from snn_data_lake.instruments.carried_state_campaign import TUNED
+
+    assert (TUNED["w"], TUNED["g"]) == (TUNED_W, TUNED_G)
+    selfcheck()
+    d = Path(path)
+    crashed = sorted(p.name for p in d.glob("*.part"))
+    if crashed:
+        raise SystemExit(f"REFUSED: crashed attempts present: {crashed}")
+    rows = []
+    for f in sorted(d.glob("*.jsonl")):
+        rows += [json.loads(x) for x in f.read_text().splitlines() if x.strip()]
     keys = [(r["seed"], r["lever"], r["value"], r.get("kicks")) for r in rows]
     if len(keys) != len(set(keys)):
         raise SystemExit("REFUSED: duplicate rows")
@@ -75,4 +101,4 @@ def main(path):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).with_name("wg_band.jsonl")))
+    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).with_name("wg_band")))
