@@ -1,0 +1,68 @@
+--- evidence/pilot.18faf4570786.py	2026-11-07 16:28:38.348804700 -0600
++++ pilot.py	2026-11-07 16:31:18.423690000 -0600
+@@ -620,6 +620,27 @@
+     return log, dict(teach_box), eval_child_stats(state, births, 9048, pid, gc)
+ 
+ 
++def _decider_cells(check, r2, tree, gc):
++    """T4/T5 (reviewer-4 #9829/#9833): the DECIDING eval-child cells for both pilot problems on one tree, run LAST so that
++    nothing here can hide a plant. A Void in a cell is reported per A3.3 (the A8.4 reading for that problem) and the loop goes
++    on; any OTHER exception is a harness defect and prints a FAIL line (PILOT-EXPECTED D.2) instead of killing the run."""
++    role = "decider per Amendment 3" if tree == "WT" else "context, not the decider"
++    for pid in ("ii.xor", "ii.twin"):
++        try:
++            log2, _teach, ev2 = kp_and_eval_child_stats(r2, tree, pid, gc)
++        except Void as exc:
++            check(True, f"A8.4 VOID on {tree}/{pid} (decider cell, reported per A3.3; this problem's decider is VOID): {exc}")
++            continue
++        except Exception as exc:  # noqa: BLE001 - a harness defect must FAIL loudly, not abort the remaining cells
++            check(False, f"CRASH in decider cell {tree}/{pid}: {type(exc).__name__}: {exc}")
++            continue
++        check(
++            log2["born_out_max"] == 0.0 and log2["deposit_calls"] >= 1 and log2["out_max"] > 0.0,
++            f"A8.4 KP-out ({tree}, {pid}, decider cell train): {log2}",
++        )
++        check(ev2["calls"] > 0, f"T4 EVAL-CHILD stats ({tree}, {pid}; S*={s_star(ev2)}; {role}): {ev2}")
++
++
+ def s_star(box):
+     """Condition S*: first-step saturation under the tree's own rule AND the basal drive alone also crosses at t = 1."""
+     return first_step_saturated(box) and box["t1_basal_cross"] == box["t1"]
+@@ -1440,13 +1461,6 @@
+     )
+     check(drive_stats["calls"] > 0, f"E-ID drive stats (WT, KP-out cell; read per PILOT-EXPECTED E-ID): {drive_stats}")
+     check(eval_wt.get("calls", 0) > 0, f"T3 eval-read stats (WT, TRAIN brain, 4 intact reads; CONTEXT only, A2.3/A3): {eval_wt}")
+-    for pid in ("ii.xor", "ii.twin"):  # T4 (reviewer-4 #9829): the DECIDING cells, read in a fresh eval brain
+-        log2, teach2, ev2 = kp_and_eval_child_stats(r2, "WT", pid, gc_wt)
+-        check(
+-            log2["born_out_max"] == 0.0 and log2["deposit_calls"] >= 1 and log2["out_max"] > 0.0,
+-            f"A8.4 KP-out (WT, {pid}, decider cell train): {log2}",
+-        )
+-        check(ev2["calls"] > 0, f"T4 EVAL-CHILD stats (WT, {pid}; S*={s_star(ev2)}; decider per Amendment 3): {ev2}")
+ 
+     def other_owner(b, pid, ep):  # (i) plant: the chat learner carries another actor's context
+         b.brain._ixn._g9_context["problem_id"] = "ii.twin"
+@@ -1490,6 +1504,7 @@
+     check(restored_original(), "restored: original learn_turn is back after the (ii) cell (class-level plant undone)")
+     need(lambda: cell(before=skip_sync), "A8.9(iii)", "A8.9 (iii): the sync skipped")
+     check(restored_original(), "restored: original _g9_sync_context is back after the (iii) cell (class-level plant undone)")
++    _decider_cells(check, r2, "WT", gc_wt)  # last: nothing in the decider cells can hide a plant (reviewer-4 T5 #9833)
+ 
+ 
+ def selfcheck():
+@@ -1541,14 +1556,8 @@
+     )
+     check(drive_stats["calls"] > 0, f"E-ID drive stats (CTL, KP-out cell; read per PILOT-EXPECTED E-ID): {drive_stats}")
+     check(eval_ctl.get("calls", 0) > 0, f"T3 eval-read stats (CTL, TRAIN brain, 4 intact reads; CONTEXT only): {eval_ctl}")
+-    for pid in ("ii.xor", "ii.twin"):  # T4: the same decider cells on the control tree, reported beside, not deciding
+-        log2, teach2, ev2 = kp_and_eval_child_stats(r2, "CTL", pid, gc_ctl)
+-        check(
+-            log2["born_out_max"] == 0.0 and log2["deposit_calls"] >= 1 and log2["out_max"] > 0.0,
+-            f"A8.4 KP-out (CTL, {pid}, decider cell train): {log2}",
+-        )
+-        check(ev2["calls"] > 0, f"T4 EVAL-CHILD stats (CTL, {pid}; S*={s_star(ev2)}; context, not the decider): {ev2}")
+     need(lambda: cell(chat_teach=None), "A8.4", "item 18 on CTL: the A8.1 call removed -> 0 calls / out 0")
++    _decider_cells(check, r2, "CTL", gc_ctl)  # last, as on WT (context cells, not the decider)
+ 
+ 
+ def selfcheck_ctl():

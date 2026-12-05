@@ -1,0 +1,537 @@
+﻿diff --git "a/evidence\\pilot.103252c932e9.py" "b/evidence\\pilot.c5df257d80fb.py"
+index 82e5907..d1cdde5 100644
+--- "a/evidence\\pilot.103252c932e9.py"
++++ "b/evidence\\pilot.c5df257d80fb.py"
+@@ -574,4 +574,186 @@ def count_drive(gc):
+ 
+ 
++# ---------------------------------------------------------------- A5 / A6: P1 shadow, P2 plants, floor, classifier
++#: A5.5 / C9: a return weight below this is "not learning" (a CONTROL magnitude from run 2's spread, not an analysis threshold).
++RETURN_FLOOR = 1e-9
++#: A5.3 / C4 / C5: the P2 forced-difference magnitude (a CONTROL derived from run 2's max A of 0.040; DIAGNOSTIC only, A5.6).
++PLANT_K = 12.5
++
++
++def floor_verdict(return_weight_max):
++    """A5.5 / C9: PASS when the return weight clears the floor, else VOID for this decider (not REVERT)."""
++    return "PASS" if return_weight_max >= RETURN_FLOOR else "VOID (not learning)"
++
++
++def _first_cross(unit, drive):
++    """The first t in 1..window where `drive(t)` reaches the unit's threshold (None if never): `latency`'s own loop."""
++    for t in range(1, unit.window + 1):
++        if drive(t) >= unit.threshold:
++            return t
++    return None
++
++
++@contextlib.contextmanager
++def shadow_latency(gc, tree):
++    """A5.2 / C1: wrap the MODULE attribute `gc.latency` (restored in `finally`; module level only, an instance attribute
++    holding a function crashes the R2 snapshot). Per call it computes the ACTUAL result with the original and, on the same
++    arguments, L_basal / L_apical / L_additive from the counter's OWN rule copies, which use `gc._psp` DIRECTLY and NEVER
++    `gc._drive` (else they would inflate `count_drive.calls` and break the coverage identity spuriously, A6.6)."""
++    original = gc.latency
++    own = "apical" if tree == "WT" else "additive"  # the shadow of THIS tree's own rule must equal the actual latency
++    box = {
++        "n_eval": 0,
++        "n_diff_rules": 0,
++        "n_moved_apical": 0,
++        "n_moved_additive": 0,
++        "n_own_mismatch": 0,
++        "margin_min": None,
++        "a_over_theta_max": 0.0,
++        "steps_total": 0,
++        "latencies": [],
++    }
++
++    def shadowed(unit, ranks, tau, *, afferents=None):
++        actual = original(unit, ranks, tau, afferents=afferents)
++        queue = () if afferents is None else afferents.get(unit.unit_id, ())
++        theta = unit.threshold
++
++        def b_at(t):
++            return sum(w * gc._psp(t - r, tau) for w, r in zip(unit.w_in, ranks, strict=False) if w != 0.0)
++
++        def a_at(t):
++            return sum(w * gc._psp(t - arrival, tau) for arrival, w in queue)
++
++        l_basal = _first_cross(unit, b_at)
++        if queue:
++            l_apical = _first_cross(unit, lambda t: b_at(t) * (1.0 + math.tanh(a_at(t) / theta)))
++            l_additive = _first_cross(unit, lambda t: b_at(t) + a_at(t))
++        else:  # no return: both rules reduce to the basal drive bit for bit (A = 0)
++            l_apical = l_additive = l_basal
++        steps = actual if actual is not None else unit.window
++        for t in range(1, (l_basal if l_basal is not None else unit.window + 1)):
++            m = (theta - b_at(t)) / theta
++            box["margin_min"] = m if box["margin_min"] is None else min(box["margin_min"], m)
++        if queue:
++            box["a_over_theta_max"] = max(box["a_over_theta_max"], max(abs(a_at(t)) for t in range(1, steps + 1)) / theta)
++        box["n_eval"] += 1
++        box["steps_total"] += steps
++        box["n_diff_rules"] += l_apical != l_additive
++        box["n_moved_apical"] += l_apical != l_basal
++        box["n_moved_additive"] += l_additive != l_basal
++        box["n_own_mismatch"] += (l_apical if own == "apical" else l_additive) != actual
++        box["latencies"].append(-1 if actual is None else actual)
++        return actual
++
++    gc.latency = shadowed
++    try:
++        yield box
++    finally:
++        gc.latency = original
++
++
++def shadow_report(shadow_box, drive_box):
++    """The JSON-able cell record: the shadow counters, `latency_digest` (C2: the file's `digest()` of the ordered ACTUAL
++    integer latency vector, None as -1) and the C3 coverage identity (the shadow's steps_total == count_drive's calls)."""
++    rep = {k: v for k, v in shadow_box.items() if k != "latencies"}
++    rep["latency_digest"] = digest(list(shadow_box["latencies"]))
++    rep["calls"] = drive_box["calls"]
++    rep["coverage_ok"] = shadow_box["steps_total"] == drive_box["calls"]
++    return rep
++
++
++@contextlib.contextmanager
++def negated_return_context(k=-PLANT_K):
++    """A6.1 / C5: the K = -12.5 CONTEXT-LEVEL plant: a CLASS-level wrap of `GrownReturnPort.context` multiplying the returned
++    afferent weights by k, restored in `finally`. A stored negative weight is refused (`_validate_state`, grown_code.py :545);
++    `context` is read-only so this never touches learning, and `neutered=True` returns empty queues (a no-op there)."""
++    from snn_data_lake.growth.grown_code import GrownReturnPort
++
++    original = GrownReturnPort.context
++
++    def planted(self, units, start, *, neutered=False):
++        result = original(self, units, start, neutered=neutered)
++        return {uid: [(arrival, w * k) for arrival, w in queue] for uid, queue in result.items()}
++
++    GrownReturnPort.context = planted
++    try:
++        yield
++    finally:
++        GrownReturnPort.context = original
++
++
++A5_CELL_KEYS = (
++    "n_eval",
++    "n_diff_rules",
++    "n_moved_apical",
++    "n_moved_additive",
++    "margin_min",
++    "a_over_theta_max",
++    "steps_total",
++    "calls",
++    "latency_digest",
++    "n_own_mismatch",
++    "coverage_ok",
++)
++
++
++def a5_rows(wt, ctl):
++    """A5.4 as pinned by A6.2 / A6.3 / A6.4: the rows whose condition holds, from two trees' cell dicts (no brain).
++    `cells` keys: kp_out/<pid>, eval_child/<pid>, plant_pos/eval_child (both trees), plant_neg/eval_child (WT only)."""
++    wc, cc = wt["cells"], ctl["cells"]
++    learned = [k for k in ("eval_child/ii.xor", "eval_child/ii.twin") if k in wc and k in cc]
++    pos_w, pos_c, neg_w = wc["plant_pos/eval_child"], cc["plant_pos/eval_child"], wc["plant_neg/eval_child"]
++    base_w = wc["eval_child/ii.xor"]
++    instrument_bad = any(
++        c.get("n_own_mismatch", 0) != 0 or c.get("coverage_ok") is False for cells in (wc, cc) for c in cells.values()
++    )
++    pos_equal = pos_w["latency_digest"] == pos_c["latency_digest"]
++    neg_equal = neg_w["latency_digest"] == base_w["latency_digest"]
++    learned_nd_pos = any(cells[k]["n_diff_rules"] > 0 for k in learned for cells in (wc, cc))
++    learned_nd_zero = all(cells[k]["n_diff_rules"] == 0 for k in learned for cells in (wc, cc))
++    learned_identical = all(wc[k]["latency_digest"] == cc[k]["latency_digest"] for k in learned)
++    row4 = instrument_bad
++    row2 = pos_equal and pos_w["n_intact_ne_neutered"] == 0 and neg_equal
++    row3 = learned_nd_pos and learned_identical
++    row1 = (
++        not pos_equal
++        and pos_w["n_diff_rules"] > 0
++        and pos_w["n_intact_ne_neutered"] >= 1
++        and neg_w["n_moved_apical"] > 0
++        and not neg_equal
++        and learned_nd_zero
++    )
++    return [n for n, ok in ((1, row1), (2, row2), (3, row3), (4, row4)) if ok]
++
++
++def a5_outcome(rows_true):
++    """A6.4 (single-valued): row 4 holds -> 4 whatever else; else exactly one of rows 1-3 -> that row; otherwise 5."""
++    if 4 in rows_true:
++        return 4
++    if len(rows_true) == 1:
++        return rows_true[0]
++    return 5
++
++
++def a5_rows_line(rows_true):
++    """A6.4: the line naming EVERY row whose condition holds (printed before the outcome)."""
++    return "A5 rows true: " + (",".join(str(n) for n in rows_true) if rows_true else "none")
++
++
++def classify_a5(wt, ctl):
++    """C8: print `A5 rows true: <list>` then `A5 OUTCOME: <n>`; returns (rows_true, outcome)."""
++    rows_true = a5_rows(wt, ctl)
++    outcome = a5_outcome(rows_true)
++    print(a5_rows_line(rows_true), flush=True)
++    print(f"A5 OUTCOME: {outcome}", flush=True)
++    return rows_true, outcome
++
++
++def a5_row5_gate(rows_true, outcome):
++    if outcome == 5:
++        raise Void(f"VOID: A5.4 row 5 UNCLASSIFIED (rows true: {rows_true or 'none'}): HALT, post to reviewer-4")
++    return outcome
++
++
+ def eval_read_stats(brain, actor, gc):
+     """T3 (reviewer-4 #9809): the count_drive counters over ONE intact eval read per on-target text, through the pilot's own
+@@ -582,5 +764,5 @@ def eval_read_stats(brain, actor, gc):
+ 
+ 
+-def eval_child_stats(state, births, seed, pid, gc):
++def eval_child_stats(state, births, seed, pid, gc, tree="WT", plant=None):
+     """T4 (reviewer-4 #9829): the DECIDING T3 cell. Mirrors what `child_eval` -> `_eval` does for the intact arm: a FRESH
+     make_brain(seed) in its own throwaway home, the trained actor transplanted with `PosedActor.restore`, and every on-target
+@@ -597,13 +779,25 @@ def eval_child_stats(state, births, seed, pid, gc):
+             actor = PosedActor.restore(state, births)
+             reader = make_reader(brain, actor, pid, False, False, gc)
+-            with count_drive(gc) as box:
+-                for t, i, text, _label in on_items(problem(pid), seed):
+-                    reader(text, event_id(seed, pid, "on", t, i))
++            neutered_reader = make_reader(brain, actor, pid, True, False, gc)
++            items = list(on_items(problem(pid), seed))
++            intact = []
++            # nesting fixed (C3): count_drive outside, shadow inside; the optional -12.5 context plant is innermost
++            with count_drive(gc) as box, shadow_latency(gc, tree) as shadow, contextlib.ExitStack() as stack:
++                if plant == "neg":
++                    stack.enter_context(negated_return_context())
++                for t, i, text, _label in items:
++                    intact.append(reader(text, event_id(seed, pid, "on", t, i))[0])
++            # C6: the NEUTERED brain answers, read outside the counters so they never enter the latency vector
++            neutered = [neutered_reader(text, event_id(seed, pid, "on", t, i))[0] for t, i, text, _label in items]
+         finally:
+             brain.close()
+-    return dict(box)
++    return {
++        **box,
++        **shadow_report(shadow, box),
++        "n_intact_ne_neutered": sum(a != b for a, b in zip(intact, neutered, strict=True)),
++    }
+ 
+ 
+-def kp_and_eval_child_stats(r2, tree, pid, gc):
++def kp_and_eval_child_stats(r2, tree, pid, gc, scale_return=None, plant=None):
+     """Train the pilot fixture of `pid` on this tree through the A8.1 route (KP-out + A8.9 rules hold, else Void), transport
+     the state exactly as `child_train` does (pickle), and read it in a fresh eval brain (`eval_child_stats`).
+@@ -612,11 +806,12 @@ def kp_and_eval_child_stats(r2, tree, pid, gc):
+     with r2._private_brain() as (brain, _):
+         bind(brain, prob, 9048)
+-        with count_drive(gc) as teach_box:
+-            actor, log = teach_cell(brain, prob, 9048, pid, tree)
++        with count_drive(gc) as teach_box, shadow_latency(gc, tree) as teach_shadow:
++            actor, log = teach_cell(brain, prob, 9048, pid, tree, scale_return=scale_return)
+         state = actor.state_dict()
+         births = {r["unit_id"]: r for r in state["factory"]["birth_rows"]}
+         # in-process round trip of this harness's OWN freshly built state (same transport as child_train); nothing untrusted is loaded
+         state, births = pickle.loads(pickle.dumps((state, births)))
+-    return log, dict(teach_box), eval_child_stats(state, births, 9048, pid, gc)
++    teach_report = {**teach_box, **shadow_report(teach_shadow, teach_box)}
++    return log, teach_report, eval_child_stats(state, births, 9048, pid, gc, tree, plant=plant)
+ 
+ 
+@@ -626,7 +821,8 @@ def _decider_cells(check, r2, tree, gc):
+     on; any OTHER exception is a harness defect and prints a FAIL line (PILOT-EXPECTED D.2) instead of killing the run."""
+     role = "decider per Amendment 3" if tree == "WT" else "context, not the decider"
++    cells = {}
+     for pid in ("ii.xor", "ii.twin"):
+         try:
+-            log2, _teach, ev2 = kp_and_eval_child_stats(r2, tree, pid, gc)
++            log2, teach2, ev2 = kp_and_eval_child_stats(r2, tree, pid, gc)
+         except Void as exc:
+             check(True, f"A8.4 VOID on {tree}/{pid} (decider cell, reported per A3.3; this problem's decider is VOID): {exc}")
+@@ -640,4 +836,88 @@ def _decider_cells(check, r2, tree, gc):
+         )
+         check(ev2["calls"] > 0, f"T4 EVAL-CHILD stats ({tree}, {pid}; S*={s_star(ev2)}; {role}): {ev2}")
++        cells[f"eval_child/{pid}"] = {**ev2, "out_digest": log2["out_digest"], "out_max": log2["out_max"], "return_weight_max": log2["return_weight_max"]}
++        if pid == "ii.xor":  # A5 C7: the unplanted KP-out cell is the xor one
++            check(
++                teach2["coverage_ok"] and teach2["n_own_mismatch"] == 0,
++                f"A5 shadow stats ({tree}, ii.xor, KP-out cell; coverage identity and own-rule shadow == actual): "
++                f"{ {k: teach2[k] for k in A5_CELL_KEYS} }",
++            )
++            cells["kp_out/ii.xor"] = {**teach2, "out_digest": log2["out_digest"], "out_max": log2["out_max"], "return_weight_max": log2["return_weight_max"]}
++        check(
++            ev2["coverage_ok"] and ev2["n_own_mismatch"] == 0,
++            f"A5 shadow stats ({tree}, {pid}, eval-child cell; coverage identity and own-rule shadow == actual): "
++            f"{ {k: ev2[k] for k in A5_CELL_KEYS} }",
++        )
++        check(ev2["n_eval"] > 0, f"A5 intact-vs-neutered answers ({tree}, {pid}): n_intact_ne_neutered={ev2['n_intact_ne_neutered']} (reported)")
++        rw = log2["return_weight_max"]
++        check(True, f"A5.5 floor ({tree}, {pid}): return_weight_max={rw!r} -> {floor_verdict(rw)} (RETURN_FLOOR={RETURN_FLOOR})")
++    return cells
++
++
++def _a5_plants(check, r2, tree, gc, cells):
++    """A5.3 P2 forced difference, DIAGNOSTIC only (A5.6): K = +12.5 on both trees, K = -12.5 (context-level) on WT. Plant cells
++    carry a `diag` flag and a [DIAG] prefix; no planted number enters any pilot reading or the A3.1 decider."""
++    try:
++        log_p, teach_p, ev_p = kp_and_eval_child_stats(r2, tree, "ii.xor", gc, scale_return=PLANT_K)
++    except Void as exc:
++        check(False, f"[DIAG] A5 P2 +12.5 plant ({tree}) VOID: {exc}")
++        return
++    base = cells.get("kp_out/ii.xor")
++    ratio_ok = base is not None and math.isclose(log_p["return_weight_max"], base["return_weight_max"] * PLANT_K, rel_tol=1e-12)
++    check(
++        ratio_ok and teach_p["coverage_ok"] and teach_p["n_own_mismatch"] == 0,
++        f"[DIAG] A5 P2 +12.5 KP-out ({tree}): return_weight_max={log_p['return_weight_max']!r} = {PLANT_K} x the unplanted cell's (exact within float); "
++        f"{ {k: teach_p[k] for k in A5_CELL_KEYS} }",
++    )
++    check(
++        ev_p["n_eval"] > 0 and ev_p["coverage_ok"] and ev_p["n_own_mismatch"] == 0,
++        f"[DIAG] A5 P2 +12.5 eval-child stats ({tree}): { {k: ev_p[k] for k in A5_CELL_KEYS} }",
++    )
++    check(True, f"[DIAG] A5 P2 +12.5 intact != neutered ({tree}): n_intact_ne_neutered={ev_p['n_intact_ne_neutered']} (the A5.3 expectation is >= 1; a reading, not a requirement)")
++    cells["plant_pos/kp_out"] = {**teach_p, "diag": True}
++    cells["plant_pos/eval_child"] = {**ev_p, "diag": True, "return_weight_max": log_p["return_weight_max"]}
++    if tree != "WT":
++        return
++    try:
++        _log_n, _teach_n, ev_n = kp_and_eval_child_stats(r2, tree, "ii.xor", gc, plant="neg")
++    except Void as exc:
++        check(False, f"[DIAG] A5 P2 -12.5 plant ({tree}) VOID: {exc}")
++        return
++    base_ev = cells.get("eval_child/ii.xor")
++    check(
++        ev_n["n_eval"] > 0 and ev_n["coverage_ok"] and ev_n["n_own_mismatch"] == 0,
++        f"[DIAG] A5 P2 -12.5 eval-child stats ({tree}, context-level plant): { {k: ev_n[k] for k in A5_CELL_KEYS} }",
++    )
++    moved = ev_n["n_moved_apical"] > 0 and base_ev is not None and ev_n["latency_digest"] != base_ev["latency_digest"]
++    check(
++        True,
++        f"[DIAG] A5 P2 -12.5 loses crossings ({tree}): n_moved_apical={ev_n['n_moved_apical']}, digest differs from the unplanted "
++        f"WT eval-child cell: {moved} (A5.3 expects both; a reading, not a requirement)",
++    )
++    cells["plant_neg/eval_child"] = {**ev_n, "diag": True}
++    from snn_data_lake.growth.grown_code import GrownReturnPort
++
++    check(
++        GrownReturnPort.context.__name__ == "context",
++        "restored: original GrownReturnPort.context is back after the -12.5 cell (class-level plant undone)",
++    )
++
++
++def _a5_write(check, tree, cells):
++    """C7: `a5_cells_<tree>_<sha12 of this pilot.py>.json`, written by atomic rename, then re-read and its sha12 printed."""
++    here = os.path.dirname(os.path.abspath(__file__))
++    with open(os.path.abspath(__file__), "rb") as fh:
++        me = hashlib.sha256(fh.read()).hexdigest()[:12]
++    path = os.path.join(here, f"a5_cells_{tree}_{me}.json")
++    tmp = path + ".tmp"
++    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
++        json.dump({"tree": tree, "pilot_sha12": me, "cells": cells}, fh, sort_keys=True, indent=1)
++        fh.write("\n")
++    os.replace(tmp, path)
++    with open(path, "rb") as fh:
++        got = hashlib.sha256(fh.read()).hexdigest()[:12]
++    with open(path, encoding="utf-8") as fh:
++        back = json.load(fh)
++    check(back["cells"].keys() == cells.keys(), f"A5 cells written: {path} sha12 {got}")
+ 
+ 
+@@ -684,5 +964,5 @@ def context_units(brain):
+ 
+ 
+-def teach_cell(brain, prob, seed, pid, tree, *, chat_teach=chat_out_teach):
++def teach_cell(brain, prob, seed, pid, tree, *, chat_teach=chat_out_teach, scale_return=None):
+     """The shared TRAIN of one (tree, seed, problem): the Part D teach episodes, then (A8.1) the chat out-teach.
+     `chat_teach=None` is the planted run with the A8.1 call removed (selfcheck item 18). Returns the actor and the
+@@ -704,4 +984,6 @@ def teach_cell(brain, prob, seed, pid, tree, *, chat_teach=chat_out_teach):
+                     chat_teach(brain, pid, ep)
+                     actor = brain._g9_actors[pid]
++    if scale_return is not None:  # A5.3 / C4 P2 plant (DIAGNOSTIC): the sign of a row is unchanged, so grown_code.py :545 holds
++        actor.port.weights[:] = [w * scale_return for w in actor.port.weights]
+     require_out_travels(actor.units, context_units(brain))  # A8.9 (iii), first: a skipped sync would also read out = 0
+     out_max = out_max_of(actor.units)
+@@ -1346,4 +1628,56 @@ def _drive_wrap_known_positive(check, gc, tree):
+ 
+ 
++def _shadow_known_positive(check, gc, tree):
++    """A5.2 / C1-C3 KNOWN POSITIVES on constructed units (no brain): five OK lines per tree."""
++    from snn_data_lake.growth.grown_code import GrownUnit
++
++    e1 = math.exp(-1.0)
++    # B(1) = 0.45, theta = 0.5, A(1) = 0.052: the apical gain 1 + tanh(0.104) = 1.1036 gives D = 0.4966 (MISSES), the additive
++    # rule gives 0.502 (CROSSES), so n_diff_rules must read exactly 1 (this is THE reachable red of PILOT-BUILD-PLAN s4)
++    unit = GrownUnit(0, (0.45 / e1,) + (0.0,) * 51, 0.5, 3, 1, (0.0,) * 9)
++    aff = {0: [(0.0, 0.052 / e1)]}
++    low = GrownUnit(0, (0.1,) * 52, 1e-9, 12, 1, (0.0,) * 9)  # basal crosses at t = 1
++    with count_drive(gc) as db, shadow_latency(gc, tree) as sb:
++        gc.latency(unit, (0,), 1.0, afferents=aff)
++        one = dict(sb)
++        gc.latency(unit, (0,), 1.0, afferents={})
++        gc.latency(unit, (0,), 1.0)
++        gc.latency(low, (0, 1, 2), 1.0, afferents={0: [(0.0, 0.5)]})
++    check(
++        sb["n_eval"] == 4 and sb["n_own_mismatch"] == 0 and db["calls"] == sb["steps_total"],
++        f"A5.2 shadow of the tree's OWN rule == actual on every constructed evaluation ({tree}): n_eval={sb['n_eval']}, mismatch={sb['n_own_mismatch']}",
++    )
++    with shadow_latency(gc, tree) as neg:
++        gc.latency(low, (0, 1, 2), 1.0, afferents={0: [(0.0, -50.0)]})  # a hand-built NEGATIVE A loses the basal crossing
++    check(
++        one["n_diff_rules"] == 1 and neg["n_moved_apical"] > 0,
++        f"A5.2 constructed unit (B=0.45, theta=0.5, A=0.052): n_diff_rules == {one['n_diff_rules']} (want 1) and a negative A moves "
++        f"the apical latency (n_moved_apical={neg['n_moved_apical']}) ({tree})",
++    )
++    d3, d3b, d3c = digest([1, 2, 3]), digest([1, 2, 3]), digest([1, 2, 4])
++    check(
++        d3 == d3b and d3 != d3c and digest([1, -1, 3]) != d3,
++        f"A5 latency_digest sensitivity ({tree}): equal vectors equal, one changed latency (and a None as -1) differs",
++    )
++    e_u = GrownUnit(0, (0.1,) * 52, 0.5, 12, 1, (0.0,) * 9)
++    i_u = GrownUnit(1, (0.1,) * 52, 0.5, 12, -1, (0.0,) * 9)
++    with count_drive(gc) as db2, shadow_latency(gc, tree) as sb2:
++        gc.latency(e_u, (0, 1, 2), 1.0, afferents=aff)
++        held = sb2["steps_total"] == db2["calls"] > 0
++        gc.column_latencies([e_u, i_u], (0, 1, 2), 1.0, 0.0)  # drives `_drive` itself, bypassing `latency`
++        broken = sb2["steps_total"] != db2["calls"]
++    check(
++        held and broken,
++        f"A5 coverage identity ({tree}): holds on a direct latency call and reads BROKEN after a column_latencies call "
++        f"(steps_total={sb2['steps_total']} != calls={db2['calls']})",
++    )
++    with count_drive(gc) as db3, shadow_latency(gc, tree) as sb3:
++        pass
++    check(
++        db3["calls"] == 0 and sb3["n_eval"] == 0 and gc.latency.__name__ == "latency",
++        f"A5 C3 note ({tree}): shadow ON with NO actual latency call leaves count_drive.calls at 0, and latency is restored",
++    )
++
++
+ def _selfcheck_a8(check, brain=True):
+     """A8 items 17-19 and A8.9 (i)-(iii): every red SHOWN firing. Synthetic part first, then the real-brain plants."""
+@@ -1405,4 +1739,5 @@ def _selfcheck_a8(check, brain=True):
+ 
+     _drive_wrap_known_positive(check, gc_wt, "WT")
++    _shadow_known_positive(check, gc_wt, "WT")
+     if brain:
+         _selfcheck_a8_brain(check, need)
+@@ -1505,5 +1840,7 @@ def _selfcheck_a8_brain(check, need):
+     need(lambda: cell(before=skip_sync), "A8.9(iii)", "A8.9 (iii): the sync skipped")
+     check(restored_original(), "restored: original _g9_sync_context is back after the (iii) cell (class-level plant undone)")
+-    _decider_cells(check, r2, "WT", gc_wt)  # last: nothing in the decider cells can hide a plant (reviewer-4 T5 #9833)
++    cells = _decider_cells(check, r2, "WT", gc_wt)  # last: nothing in the decider cells can hide a plant (reviewer-4 T5 #9833)
++    _a5_plants(check, r2, "WT", gc_wt, cells)  # A5.3 P2 plants, DIAGNOSTIC (A5.6): after the deciders, class-level, restored
++    _a5_write(check, "WT", cells)
+ 
+ 
+@@ -1549,4 +1886,5 @@ def _selfcheck_a8_ctl(check):
+ 
+     _drive_wrap_known_positive(check, gc_ctl, "CTL")
++    _shadow_known_positive(check, gc_ctl, "CTL")
+     eval_ctl, drive_stats = {}, {}
+     _, log = cell(gc=gc_ctl, drive_out=drive_stats, after=lambda b, a: eval_ctl.update(eval_read_stats(b, a, gc_ctl)))
+@@ -1558,5 +1896,7 @@ def _selfcheck_a8_ctl(check):
+     check(eval_ctl.get("calls", 0) > 0, f"T3 eval-read stats (CTL, TRAIN brain, 4 intact reads; CONTEXT only): {eval_ctl}")
+     need(lambda: cell(chat_teach=None), "A8.4", "item 18 on CTL: the A8.1 call removed -> 0 calls / out 0")
+-    _decider_cells(check, r2, "CTL", gc_ctl)  # last, as on WT (context cells, not the decider)
++    cells = _decider_cells(check, r2, "CTL", gc_ctl)  # last, as on WT (context cells, not the decider)
++    _a5_plants(check, r2, "CTL", gc_ctl, cells)
++    _a5_write(check, "CTL", cells)
+ 
+ 
+@@ -1583,6 +1923,84 @@ def selfcheck_ctl():
+ 
+ 
++def _c(digest_="L", nd=0, ap=0, ad=0, ne=0, own=0, cov=True):
++    """A constructed A5 cell record (the classifier's synthetic table; no brain)."""
++    return {
++        "n_eval": 4,
++        "n_diff_rules": nd,
++        "n_moved_apical": ap,
++        "n_moved_additive": ad,
++        "margin_min": 0.9,
++        "a_over_theta_max": 0.08,
++        "steps_total": 36,
++        "calls": 36,
++        "latency_digest": digest_,
++        "n_own_mismatch": own,
++        "coverage_ok": cov,
++        "n_intact_ne_neutered": ne,
++    }
++
++
++def _trees(learned_nd=0, pos_w=None, pos_c=None, neg=None, own=0, learned_ctl=None):
++    """Two constructed trees' cell dicts: unplanted learned-scale eval-child cells plus the P2 plant cells."""
++    wt = {f"eval_child/{p}": _c("L", nd=learned_nd, own=own) for p in ("ii.xor", "ii.twin")}
++    ctl = {f"eval_child/{p}": learned_ctl or _c("L", nd=learned_nd) for p in ("ii.xor", "ii.twin")}
++    wt["plant_pos/eval_child"], ctl["plant_pos/eval_child"] = pos_w, pos_c
++    wt["plant_neg/eval_child"] = neg
++    return {"cells": wt}, {"cells": ctl}
++
++
++def _classify_table(check):
++    """C8's synthetic table: rows 1-5 reached by constructed inputs, the two row-5 plants, the rows-true print, row 4 + row 2."""
++    need = _need_red(check)
++    row1 = _trees(pos_w=_c("Pw", nd=2, ne=3), pos_c=_c("Pc"), neg=_c("N", ap=4))
++    row2 = _trees(pos_w=_c("P"), pos_c=_c("P"), neg=_c("L"))
++    row3 = _trees(learned_nd=1, pos_w=_c("Pw"), pos_c=_c("Pc"), neg=_c("N"))
++    row4 = _trees(pos_w=_c("Pw"), pos_c=_c("Pc"), neg=_c("N"), own=1)
++    overlap = _trees(learned_nd=1, pos_w=_c("P"), pos_c=_c("P"), neg=_c("L"))  # rows 2 and 3 both true
++    none = _trees(pos_w=_c("Pw"), pos_c=_c("Pc"), neg=_c("N"))  # no row true
++    row42 = _trees(pos_w=_c("P"), pos_c=_c("P"), neg=_c("L"), own=1)  # row 2 AND row 4 true
++    for n, trees in ((1, row1), (2, row2), (3, row3), (4, row4), (5, overlap)):
++        rows = a5_rows(*trees)
++        check(a5_outcome(rows) == n, f"A5.4 row {n} reached by a constructed input: rows true {rows}, outcome {a5_outcome(rows)}")
++    for what, trees in (("rows 2 and 3 both true", overlap), ("no row true", none)):
++        rows = a5_rows(*trees)
++        need(lambda r=rows: a5_row5_gate(r, a5_outcome(r)), "A5.4 row 5", f"UNCLASSIFIED plant: {what}")
++    rows = a5_rows(*overlap)
++    check(a5_rows_line(rows) == "A5 rows true: 2,3", f"A5 rows-true print lists EXACTLY the true rows on an overlap input: {a5_rows_line(rows)!r}")
++    rows = a5_rows(*row42)
++    check(
++        a5_rows_line(rows) == "A5 rows true: 2,4" and a5_outcome(rows) == 4,
++        f"A5.4 row 4 pre-empts and reads 4 whatever else holds: {a5_rows_line(rows)!r} -> OUTCOME {a5_outcome(rows)}",
++    )
++
++
++def classify_main(wt_path, ctl_path):
++    """`--classify-a5 WT.json CTL.json`: the synthetic table first, then the pure classifier over the two trees' cell files."""
++    check = _Check()
++    _classify_table(check)
++    with open(wt_path, encoding="utf-8") as fh:
++        wt = json.load(fh)
++    with open(ctl_path, encoding="utf-8") as fh:
++        ctl = json.load(fh)
++    try:
++        rows_true, outcome = classify_a5(wt, ctl)
++    except KeyError as exc:  # a required cell is missing (e.g. a decider cell VOIDed): UNCLASSIFIED, never a classification
++        print(f"A5 required cell missing: {exc}; A5.4 row 5 UNCLASSIFIED", flush=True)
++        print(a5_rows_line([]), flush=True)
++        rows_true, outcome = [], 5
++        print(f"A5 OUTCOME: {outcome}", flush=True)
++    verdict = "OK" if not check.fails else "FAIL"
++    summary = {"classify_a5": verdict, "rows_true": rows_true, "outcome": outcome, "fails": check.fails}
++    if outcome != 1:
++        summary["summary"] = "HALT"  # A6.5: outcomes 2-5 exit VOID_RC (3) with summary HALT
++    print(json.dumps(summary), flush=True)
++    if check.fails:
++        return 1
++    return 0 if outcome == 1 else VOID_RC
++
++
+ def main():
+     ap = argparse.ArgumentParser()
++    ap.add_argument("--classify-a5", nargs=2, metavar=("WT_JSON", "CTL_JSON"))
+     ap.add_argument("--selfcheck", action="store_true")
+     ap.add_argument("--selfcheck-ctl", action="store_true")
+@@ -1594,4 +2012,6 @@ def main():
+     a = ap.parse_args()
+     try:
++        if a.classify_a5:
++            return classify_main(*a.classify_a5)
+         if a.selfcheck:
+             return selfcheck()

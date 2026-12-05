@@ -1,0 +1,85 @@
+{
+ "a_over_theta_max_in_window": {
+  "0": 0.3115203132285691,
+  "1": 0.3115203132285691
+ },
+ "birth_row_source": "test_g9_posed_actor._bind fixture (constructed GrownUnit theta=0.5), not organic growth",
+ "delta_bind_to_read": {
+  "GrownReturnPort.context": 4,
+  "_apical_gain": 64,
+  "_drive": 64,
+  "criticality_regulator": 0
+ },
+ "delta_bind_to_teach": {
+  "GrownReturnPort.context": 2,
+  "_apical_gain": 36,
+  "_drive": 36,
+  "criticality_regulator": 0
+ },
+ "known_positives": {
+  "context_calls_after_teach": 2,
+  "criticality_regulator_calls": 5211
+ },
+ "nord_home": "C:\\Users\\vinhl\\AppData\\Local\\Temp\\selfcheck_home_v5gbnuzt",
+ "peak_rss_mb": 1514.90625,
+ "phases": {
+  "after_bind": {
+   "GrownReturnPort.context": 1,
+   "_apical_gain": 0,
+   "_drive": 0,
+   "criticality_regulator": 5211
+  },
+  "after_make_brain": {
+   "GrownReturnPort.context": 0,
+   "_apical_gain": 0,
+   "_drive": 0,
+   "criticality_regulator": 1595
+  },
+  "after_read": {
+   "GrownReturnPort.context": 5,
+   "_apical_gain": 64,
+   "_drive": 64,
+   "criticality_regulator": 5211
+  },
+  "after_teach": {
+   "GrownReturnPort.context": 3,
+   "_apical_gain": 36,
+   "_drive": 36,
+   "criticality_regulator": 5211
+  },
+  "after_ticks": {
+   "GrownReturnPort.context": 0,
+   "_apical_gain": 0,
+   "_drive": 0,
+   "criticality_regulator": 5211
+  }
+ },
+ "problem": "ii.xor",
+ "return_weights_after_read": {
+  "max": 0.20000000000000234,
+  "min": 0.2,
+  "n": 18,
+  "nonzero": 18
+ },
+ "schema": "d10.p3.v1",
+ "snn_data_lake_file": "D:\\AI-project/lanes/b2-d10-1106\\src\\snn_data_lake\\__init__.py",
+ "tanh_gain_at_max_a": {
+  "0": 1.3018195506679457,
+  "1": 1.3018195506679457
+ },
+ "theta_birth_rows": {
+  "max": 0.5,
+  "median": 0.5,
+  "min": 0.5,
+  "n": 2
+ },
+ "theta_bound_units": [
+  0.5,
+  0.5
+ ],
+ "ticks": 800,
+ "verdict": "OK",
+ "void_reasons": [],
+ "wall_s": 95.17,
+ "worktree": "D:/AI-project/lanes/b2-d10-1106"
+}

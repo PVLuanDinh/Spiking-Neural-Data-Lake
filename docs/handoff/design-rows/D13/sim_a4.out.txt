@@ -1,0 +1,94 @@
+{
+ "B1": {
+  "concave_sqrt_delta0": {
+   "accepted": 0.03125,
+   "naive_dadjM_minus_dadjT_accepted": 0.05175,
+   "mean_two_arm": -0.165,
+   "refused_seed_frac": 0.0149
+  },
+  "concave_sqrt_delta3": {
+   "accepted": 1,
+   "naive_dadjM_minus_dadjT_accepted": 1,
+   "mean_two_arm": 2.84,
+   "refused_seed_frac": 0.015
+  },
+  "convex_sq_delta0": {
+   "accepted": 0.0275,
+   "naive_dadjM_minus_dadjT_accepted": 0.0545,
+   "mean_two_arm": -0.157,
+   "refused_seed_frac": 0.0148
+  },
+  "convex_sq_delta3": {
+   "accepted": 0.99975,
+   "naive_dadjM_minus_dadjT_accepted": 1,
+   "mean_two_arm": 2.835,
+   "refused_seed_frac": 0.0148
+  },
+  "linear_delta0": {
+   "accepted": 0.02375,
+   "naive_dadjM_minus_dadjT_accepted": 0.0495,
+   "mean_two_arm": -0.154,
+   "refused_seed_frac": 0.0146
+  },
+  "linear_delta3": {
+   "accepted": 0.99975,
+   "naive_dadjM_minus_dadjT_accepted": 1,
+   "mean_two_arm": 2.837,
+   "refused_seed_frac": 0.0158
+  }
+ },
+ "control": {
+  "concave_sqrt": {
+   "accepted": 0.014,
+   "computed_frac": 0.99
+  },
+  "convex_sq": {
+   "accepted": 0.011,
+   "computed_frac": 0.9898
+  },
+  "linear": {
+   "accepted": 0.0128,
+   "computed_frac": 0.9901
+  },
+  "concave_sqrt_NEUTERED": {
+   "accepted": 0.057,
+   "computed_frac": 0.99
+  },
+  "convex_sq_NEUTERED": {
+   "accepted": 0.0312,
+   "computed_frac": 0.99
+  },
+  "linear_NEUTERED": {
+   "accepted": 0.0554,
+   "computed_frac": 0.9903
+  }
+ },
+ "constructed": {
+  "correction_on": {
+   "refused": "fewer than 3 levels per side"
+  },
+  "correction_neutered": {
+   "refused": "fewer than 3 levels per side"
+  }
+ },
+ "C1": {
+  "p0.01": {
+   "n4": 0.03940399,
+   "n8": 5.4611965e-9,
+   "n12": 2.1411383500000004e-16,
+   "n16": 5.445451450000002e-24
+  },
+  "p0.02": {
+   "n4": 0.07763183999999998,
+   "n8": 1.7039270400000002e-7,
+   "n12": 1.0666735616000001e-13,
+   "n16": 4.3366708019200007e-20
+  },
+  "p0.05": {
+   "n4": 0.18549375,
+   "n8": 0.000015404882812500003,
+   "n12": 3.7427612304687513e-10,
+   "n16": 5.92752838134766e-15
+  }
+ }
+}

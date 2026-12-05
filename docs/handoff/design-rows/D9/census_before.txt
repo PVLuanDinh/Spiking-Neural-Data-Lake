@@ -1,0 +1,37 @@
+module: D:\AI-project\lanes\b2-d9-1106\src\snn_data_lake\gates\null_scale_gate.py
+# --census, gate unchanged at 2f5a9c22 (sha256 79cc1eb2f324), worktree incl. untracked d9 file
+    ("specs/022-unified-brain-arc/evidence/c0-everyday-battery.md", "2b7b457e999a"),  # line 3
+    ("specs/022-unified-brain-arc/evidence/g5-readout-variants.md", "972ae33ba3a3"),  # line 579
+    ("specs/022-unified-brain-arc/evidence/g5-readout-variants.md", "6a37684ba1a2"),  # line 1054
+    ("specs/022-unified-brain-arc/evidence/g5-readout-variants.md", "f775c9b65d2e"),  # line 1268
+    ("specs/022-unified-brain-arc/evidence/g6-sleep-durable-memory.md", "5b5293c96aa6"),  # line 180
+    ("specs/022-unified-brain-arc/evidence/g6-sleep-durable-memory.md", "c52cb3e92600"),  # line 369
+    ("specs/022-unified-brain-arc/evidence/insula-level-arms-production.md", "ab9c69434dc7"),  # line 165
+    ("specs/022-unified-brain-arc/evidence/insula-p8-engine-reach.md", "ea385a5d26d5"),  # line 10
+    ("specs/022-unified-brain-arc/evidence/insula-p8-engine-reach.md", "f3ffa203b1d7"),  # line 70
+    ("specs/022-unified-brain-arc/evidence/jepa-live-floor.md", "aec6060c978b"),  # line 593
+    ("specs/022-unified-brain-arc/evidence/l-exit.md", "c466ec73c3b6"),  # line 17
+    ("specs/022-unified-brain-arc/evidence/l1b-synaptic-online.md", "c2d13723a832"),  # line 322
+    ("specs/022-unified-brain-arc/evidence/l1b-synaptic-online.md", "8a7ac8989836"),  # line 350
+    ("specs/022-unified-brain-arc/evidence/l2-grow-on-plateau.md", "a6b0e7a61c88"),  # line 3
+    ("specs/022-unified-brain-arc/evidence/l2-grow-on-plateau.md", "9afba4db4f5a"),  # line 8
+    ("specs/022-unified-brain-arc/evidence/p8-null-scale-gate.md", "1cb0a5cc7e06"),  # line 3
+    ("specs/022-unified-brain-arc/evidence/r1-bounded-recall.md", "9c1189e1fd1c"),  # line 101
+    ("specs/022-unified-brain-arc/evidence/r3-replay-growth-composition.md", "2d4c0d656797"),  # line 18
+    ("specs/022-unified-brain-arc/evidence/s0-exit.md", "accb2e772aa0"),  # line 173
+    ("specs/022-unified-brain-arc/evidence/s0-exit.md", "921dcde40836"),  # line 209
+    ("specs/022-unified-brain-arc/evidence/s3-neuron-pager.md", "ff26b6b3cdaf"),  # line 3
+    ("specs/022-unified-brain-arc/evidence/s4-lake-compactor.md", "5b5edb284961"),  # line 3
+    ("specs/022-unified-brain-arc/evidence/s4-lake-compactor.md", "0f636bff2344"),  # line 316
+    ("specs/022-unified-brain-arc/evidence/s5-paging-null.md", "01cb45021e8a"),  # line 156
+    ("specs/022-unified-brain-arc/evidence/s5-paging-null.md", "b9f3a73eb473"),  # line 298
+    ("specs/022-unified-brain-arc/evidence/s5-paging-null.md", "71dae1592a93"),  # line 510
+    ("specs/022-unified-brain-arc/evidence/s5-paging-null.md", "a9a3aa842cde"),  # line 752
+    ("specs/022-unified-brain-arc/evidence/sc-012a-width.md", "114c3fddb61a"),  # line 269
+    ("specs/022-unified-brain-arc/evidence/t069-cerebellar-rule.md", "948a3b350b92"),  # line 109
+    ("specs/022-unified-brain-arc/evidence/trainer-retirement.md", "8361c2027d5d"),  # line 66
+    ("specs/022-unified-brain-arc/evidence/trainer-retirement.md", "7c121e85fd83"),  # line 223
+    ("specs/022-unified-brain-arc/evidence/trajectory-audit-2026-09-01.md", "58d3a54f653f"),  # line 433
+    ("specs/022-unified-brain-arc/evidence/trajectory-audit-2026-09-01.md", "f1104c223cfa"),  # line 454
+    ("specs/022-unified-brain-arc/evidence/trajectory-audit-2026-09-01.md", "b7994c2b2f50"),  # line 654
+rc=0

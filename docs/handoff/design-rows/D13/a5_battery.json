@@ -1,0 +1,214 @@
+{
+ "seq_design_sha12": "0fbdedf730f6",
+ "delta_pp": 5.0,
+ "alpha_f": 0.025,
+ "shapes": {
+  "concave": {
+   "refused_seed_frac": 0.014953846153846206,
+   "mean_value": -0.14975509659362896,
+   "sd_value": 1.9796590358649424,
+   "sigma_plan": 3.42481013204635,
+   "caps": {
+    "4": {
+     "campaigns": 4000,
+     "looks": [
+      4
+     ],
+     "false_accept": 0.01475,
+     "crossed_ignoring_futility": 0.01475,
+     "mcse_at_05": 0.0034460121880225555,
+     "above_05": false
+    },
+    "8": {
+     "campaigns": 4000,
+     "looks": [
+      4,
+      8
+     ],
+     "false_accept": 0.01425,
+     "crossed_ignoring_futility": 0.01425,
+     "mcse_at_05": 0.0034460121880225555,
+     "above_05": false
+    },
+    "16": {
+     "campaigns": 4000,
+     "looks": [
+      4,
+      8,
+      12,
+      16
+     ],
+     "false_accept": 0.012,
+     "crossed_ignoring_futility": 0.012,
+     "mcse_at_05": 0.0034460121880225555,
+     "above_05": false
+    },
+    "32": {
+     "campaigns": 4000,
+     "looks": [
+      8,
+      16,
+      24,
+      32
+     ],
+     "false_accept": 0.00725,
+     "crossed_ignoring_futility": 0.0075,
+     "mcse_at_05": 0.0034460121880225555,
+     "above_05": false
+    },
+    "64": {
+     "campaigns": 2031,
+     "looks": [
+      16,
+      32,
+      48,
+      64
+     ],
+     "false_accept": 0.0034465780403741997,
+     "crossed_ignoring_futility": 0.003938946331856229,
+     "mcse_at_05": 0.0048360618115773045,
+     "above_05": false
+    }
+   }
+  },
+  "convex": {
+   "refused_seed_frac": 0.014746153846153853,
+   "mean_value": -0.16149224768279172,
+   "sd_value": 1.9779038813453684,
+   "sigma_plan": 3.4217737147274874,
+   "caps": {
+    "4": {
+     "campaigns": 4000,
+     "looks": [
+      4
+     ],
+     "false_accept": 0.0205,
+     "crossed_ignoring_futility": 0.0205,
+     "mcse_at_05": 0.0034460121880225555,
+     "above_05": false
+    },
+    "8": {
+     "campaigns": 4000,
+     "looks": [
+      4,
+      8
+     ],
+     "false_accept": 0.0155,
+     "crossed_ignoring_futility": 0.0155,
+     "mcse_at_05": 0.0034460121880225555,
+     "above_05": false
+    },
+    "16": {
+     "campaigns": 4000,
+     "looks": [
+      4,
+      8,
+      12,
+      16
+     ],
+     "false_accept": 0.01275,
+     "crossed_ignoring_futility": 0.013,
+     "mcse_at_05": 0.0034460121880225555,
+     "above_05": false
+    },
+    "32": {
+     "campaigns": 4000,
+     "looks": [
+      8,
+      16,
+      24,
+      32
+     ],
+     "false_accept": 0.0075,
+     "crossed_ignoring_futility": 0.00925,
+     "mcse_at_05": 0.0034460121880225555,
+     "above_05": false
+    },
+    "64": {
+     "campaigns": 2031,
+     "looks": [
+      16,
+      32,
+      48,
+      64
+     ],
+     "false_accept": 0.006400787789266372,
+     "crossed_ignoring_futility": 0.006893156080748399,
+     "mcse_at_05": 0.0048360618115773045,
+     "above_05": false
+    }
+   }
+  },
+  "linear": {
+   "refused_seed_frac": 0.014646153846153864,
+   "mean_value": -0.15825829072177358,
+   "sd_value": 1.976234641482504,
+   "sigma_plan": 3.418885929764732,
+   "caps": {
+    "4": {
+     "campaigns": 4000,
+     "looks": [
+      4
+     ],
+     "false_accept": 0.0155,
+     "crossed_ignoring_futility": 0.0155,
+     "mcse_at_05": 0.0034460121880225555,
+     "above_05": false
+    },
+    "8": {
+     "campaigns": 4000,
+     "looks": [
+      4,
+      8
+     ],
+     "false_accept": 0.0155,
+     "crossed_ignoring_futility": 0.0155,
+     "mcse_at_05": 0.0034460121880225555,
+     "above_05": false
+    },
+    "16": {
+     "campaigns": 4000,
+     "looks": [
+      4,
+      8,
+      12,
+      16
+     ],
+     "false_accept": 0.0135,
+     "crossed_ignoring_futility": 0.0135,
+     "mcse_at_05": 0.0034460121880225555,
+     "above_05": false
+    },
+    "32": {
+     "campaigns": 4000,
+     "looks": [
+      8,
+      16,
+      24,
+      32
+     ],
+     "false_accept": 0.0125,
+     "crossed_ignoring_futility": 0.013,
+     "mcse_at_05": 0.0034460121880225555,
+     "above_05": false
+    },
+    "64": {
+     "campaigns": 2031,
+     "looks": [
+      16,
+      32,
+      48,
+      64
+     ],
+     "false_accept": 0.004923682914820286,
+     "crossed_ignoring_futility": 0.0054160512063023145,
+     "mcse_at_05": 0.0048360618115773045,
+     "above_05": false
+    }
+   }
+  }
+ },
+ "worst_false_accept": 0.0205,
+ "verdict": "HAND-OFF OK (<= 0.05)",
+ "wall_s": 2753.761331319809
+}

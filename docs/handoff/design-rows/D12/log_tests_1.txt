@@ -1,0 +1,187 @@
+...EEEE......EEE....                                                     [100%]
+=================================== ERRORS ====================================
+_______________________ ERROR at setup of test_p1_green _______________________
+
+    @pytest.fixture(scope="module")
+    def enc():
+>       return R.load_e2_encoder("E2-G_s0", out_dir=os.path.join(HERE, "out", "test_ckpt"))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_shd_robustness.py:26: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+tag = 'E2-G_s0'
+out_dir = 'D:\\AI-project\\lanes\\tickets\\DESIGN-ROWS-1106\\D12\\out\\test_ckpt'
+
+    def load_e2_encoder(tag, out_dir=None):
+        """Bare E2 best.pt + its log head -> {"model","config"} -> EpropAudioEncoder.load. Asserts the run's logged best_sha."""
+        d = os.path.join(E2OUT, tag)
+        lines = [json.loads(x) for x in open(os.path.join(d, "log.jsonl"), encoding="utf-8")]
+        head = lines[0]
+        best = [r["best_sha"] for r in lines if "best_sha" in r][-1]
+        assert head.get("dmech") is None and head.get("xmech") is None, "delay/xmech nets go through E2-PORT (A1 Q1)"
+>       assert head.get("primary", "dev_sum") == "dev_sum" and head.get("frames", "A") == "A"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError
+
+shd_robustness.py:319: AssertionError
+_____________ ERROR at setup of test_r1_r2_fail_p1[noop_perturb] ______________
+
+    @pytest.fixture(scope="module")
+    def enc():
+>       return R.load_e2_encoder("E2-G_s0", out_dir=os.path.join(HERE, "out", "test_ckpt"))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_shd_robustness.py:26: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+tag = 'E2-G_s0'
+out_dir = 'D:\\AI-project\\lanes\\tickets\\DESIGN-ROWS-1106\\D12\\out\\test_ckpt'
+
+    def load_e2_encoder(tag, out_dir=None):
+        """Bare E2 best.pt + its log head -> {"model","config"} -> EpropAudioEncoder.load. Asserts the run's logged best_sha."""
+        d = os.path.join(E2OUT, tag)
+        lines = [json.loads(x) for x in open(os.path.join(d, "log.jsonl"), encoding="utf-8")]
+        head = lines[0]
+        best = [r["best_sha"] for r in lines if "best_sha" in r][-1]
+        assert head.get("dmech") is None and head.get("xmech") is None, "delay/xmech nets go through E2-PORT (A1 Q1)"
+>       assert head.get("primary", "dev_sum") == "dev_sum" and head.get("frames", "A") == "A"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError
+
+shd_robustness.py:319: AssertionError
+___________ ERROR at setup of test_r1_r2_fail_p1[inverted_perturb] ____________
+
+    @pytest.fixture(scope="module")
+    def enc():
+>       return R.load_e2_encoder("E2-G_s0", out_dir=os.path.join(HERE, "out", "test_ckpt"))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_shd_robustness.py:26: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+tag = 'E2-G_s0'
+out_dir = 'D:\\AI-project\\lanes\\tickets\\DESIGN-ROWS-1106\\D12\\out\\test_ckpt'
+
+    def load_e2_encoder(tag, out_dir=None):
+        """Bare E2 best.pt + its log head -> {"model","config"} -> EpropAudioEncoder.load. Asserts the run's logged best_sha."""
+        d = os.path.join(E2OUT, tag)
+        lines = [json.loads(x) for x in open(os.path.join(d, "log.jsonl"), encoding="utf-8")]
+        head = lines[0]
+        best = [r["best_sha"] for r in lines if "best_sha" in r][-1]
+        assert head.get("dmech") is None and head.get("xmech") is None, "delay/xmech nets go through E2-PORT (A1 Q1)"
+>       assert head.get("primary", "dev_sum") == "dev_sum" and head.get("frames", "A") == "A"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError
+
+shd_robustness.py:319: AssertionError
+_____________ ERROR at setup of test_r3_passes_p1_but_fails_reach _____________
+
+    @pytest.fixture(scope="module")
+    def enc():
+>       return R.load_e2_encoder("E2-G_s0", out_dir=os.path.join(HERE, "out", "test_ckpt"))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_shd_robustness.py:26: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+tag = 'E2-G_s0'
+out_dir = 'D:\\AI-project\\lanes\\tickets\\DESIGN-ROWS-1106\\D12\\out\\test_ckpt'
+
+    def load_e2_encoder(tag, out_dir=None):
+        """Bare E2 best.pt + its log head -> {"model","config"} -> EpropAudioEncoder.load. Asserts the run's logged best_sha."""
+        d = os.path.join(E2OUT, tag)
+        lines = [json.loads(x) for x in open(os.path.join(d, "log.jsonl"), encoding="utf-8")]
+        head = lines[0]
+        best = [r["best_sha"] for r in lines if "best_sha" in r][-1]
+        assert head.get("dmech") is None and head.get("xmech") is None, "delay/xmech nets go through E2-PORT (A1 Q1)"
+>       assert head.get("primary", "dev_sum") == "dev_sum" and head.get("frames", "A") == "A"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError
+
+shd_robustness.py:319: AssertionError
+__________ ERROR at setup of test_predict_signature_takes_no_labels ___________
+
+    @pytest.fixture(scope="module")
+    def enc():
+>       return R.load_e2_encoder("E2-G_s0", out_dir=os.path.join(HERE, "out", "test_ckpt"))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_shd_robustness.py:26: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+tag = 'E2-G_s0'
+out_dir = 'D:\\AI-project\\lanes\\tickets\\DESIGN-ROWS-1106\\D12\\out\\test_ckpt'
+
+    def load_e2_encoder(tag, out_dir=None):
+        """Bare E2 best.pt + its log head -> {"model","config"} -> EpropAudioEncoder.load. Asserts the run's logged best_sha."""
+        d = os.path.join(E2OUT, tag)
+        lines = [json.loads(x) for x in open(os.path.join(d, "log.jsonl"), encoding="utf-8")]
+        head = lines[0]
+        best = [r["best_sha"] for r in lines if "best_sha" in r][-1]
+        assert head.get("dmech") is None and head.get("xmech") is None, "delay/xmech nets go through E2-PORT (A1 Q1)"
+>       assert head.get("primary", "dev_sum") == "dev_sum" and head.get("frames", "A") == "A"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError
+
+shd_robustness.py:319: AssertionError
+______________ ERROR at setup of test_call_record_rejects_labels ______________
+
+    @pytest.fixture(scope="module")
+    def enc():
+>       return R.load_e2_encoder("E2-G_s0", out_dir=os.path.join(HERE, "out", "test_ckpt"))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_shd_robustness.py:26: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+tag = 'E2-G_s0'
+out_dir = 'D:\\AI-project\\lanes\\tickets\\DESIGN-ROWS-1106\\D12\\out\\test_ckpt'
+
+    def load_e2_encoder(tag, out_dir=None):
+        """Bare E2 best.pt + its log head -> {"model","config"} -> EpropAudioEncoder.load. Asserts the run's logged best_sha."""
+        d = os.path.join(E2OUT, tag)
+        lines = [json.loads(x) for x in open(os.path.join(d, "log.jsonl"), encoding="utf-8")]
+        head = lines[0]
+        best = [r["best_sha"] for r in lines if "best_sha" in r][-1]
+        assert head.get("dmech") is None and head.get("xmech") is None, "delay/xmech nets go through E2-PORT (A1 Q1)"
+>       assert head.get("primary", "dev_sum") == "dev_sum" and head.get("frames", "A") == "A"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError
+
+shd_robustness.py:319: AssertionError
+___________ ERROR at setup of test_blindness_green_and_planted_leak ___________
+
+    @pytest.fixture(scope="module")
+    def enc():
+>       return R.load_e2_encoder("E2-G_s0", out_dir=os.path.join(HERE, "out", "test_ckpt"))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_shd_robustness.py:26: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+tag = 'E2-G_s0'
+out_dir = 'D:\\AI-project\\lanes\\tickets\\DESIGN-ROWS-1106\\D12\\out\\test_ckpt'
+
+    def load_e2_encoder(tag, out_dir=None):
+        """Bare E2 best.pt + its log head -> {"model","config"} -> EpropAudioEncoder.load. Asserts the run's logged best_sha."""
+        d = os.path.join(E2OUT, tag)
+        lines = [json.loads(x) for x in open(os.path.join(d, "log.jsonl"), encoding="utf-8")]
+        head = lines[0]
+        best = [r["best_sha"] for r in lines if "best_sha" in r][-1]
+        assert head.get("dmech") is None and head.get("xmech") is None, "delay/xmech nets go through E2-PORT (A1 Q1)"
+>       assert head.get("primary", "dev_sum") == "dev_sum" and head.get("frames", "A") == "A"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError
+
+shd_robustness.py:319: AssertionError
+=========================== short test summary info ===========================
+ERROR test_shd_robustness.py::test_p1_green - AssertionError
+ERROR test_shd_robustness.py::test_r1_r2_fail_p1[noop_perturb] - AssertionError
+ERROR test_shd_robustness.py::test_r1_r2_fail_p1[inverted_perturb] - Assertio...
+ERROR test_shd_robustness.py::test_r3_passes_p1_but_fails_reach - AssertionError
+ERROR test_shd_robustness.py::test_predict_signature_takes_no_labels - Assert...
+ERROR test_shd_robustness.py::test_call_record_rejects_labels - AssertionError
+ERROR test_shd_robustness.py::test_blindness_green_and_planted_leak - Asserti...
+13 passed, 7 errors in 6.57s
+rc=1

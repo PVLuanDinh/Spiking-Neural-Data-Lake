@@ -1,0 +1,94 @@
+{
+ "constructed": {
+  "refused": "fewer than 3 levels per side"
+ },
+ "control": {
+  "sqrt_s0.0137": {
+   "accepted": 0.0035,
+   "refusals": {
+    "local quadratic lack of fit (chi2_3 > .99 quantile)": 545
+   },
+   "mean_corr_pp": 0.267
+  },
+  "sqrt_s0.012": {
+   "accepted": 0.008,
+   "refusals": {
+    "local quadratic lack of fit (chi2_3 > .99 quantile)": 488
+   },
+   "mean_corr_pp": 0.264
+  },
+  "sqrt_s0.008": {
+   "accepted": 0.0055,
+   "refusals": {
+    "local quadratic lack of fit (chi2_3 > .99 quantile)": 543
+   },
+   "mean_corr_pp": 0.253
+  },
+  "log1p4_s0.0137": {
+   "accepted": 0.0055,
+   "refusals": {
+    "local quadratic lack of fit (chi2_3 > .99 quantile)": 538
+   },
+   "mean_corr_pp": 0.283
+  },
+  "log1p4_s0.012": {
+   "accepted": 0.004,
+   "refusals": {
+    "local quadratic lack of fit (chi2_3 > .99 quantile)": 564
+   },
+   "mean_corr_pp": 0.276
+  },
+  "log1p4_s0.008": {
+   "accepted": 0.008,
+   "refusals": {
+    "local quadratic lack of fit (chi2_3 > .99 quantile)": 547
+   },
+   "mean_corr_pp": 0.259
+  },
+  "linear_s0.0137": {
+   "accepted": 0.007,
+   "refusals": {
+    "local quadratic lack of fit (chi2_3 > .99 quantile)": 553
+   },
+   "mean_corr_pp": 0.239
+  },
+  "linear_s0.012": {
+   "accepted": 0.004,
+   "refusals": {
+    "local quadratic lack of fit (chi2_3 > .99 quantile)": 572
+   },
+   "mean_corr_pp": 0.24
+  },
+  "linear_s0.008": {
+   "accepted": 0.008,
+   "refusals": {
+    "local quadratic lack of fit (chi2_3 > .99 quantile)": 576
+   },
+   "mean_corr_pp": 0.24
+  }
+ },
+ "power_3pp_sqrt_s0137": {
+  "power": 1,
+  "mean_corr_pp": 0.085
+ },
+ "kp": {
+  "s0": {
+   "rB": 0.20091137818270846,
+   "aB": 52.65808617795188,
+   "truth_c": -2328,
+   "truth_aA": 43.91,
+   "frac_dadj_pos": 0.9915,
+   "refused": 17,
+   "mean_dadj": 8.56
+  },
+  "s1": {
+   "rB": 0.18450663647174034,
+   "aB": 55.17627308337997,
+   "truth_c": -2159,
+   "truth_aA": 43.2,
+   "frac_dadj_pos": 0.9915,
+   "refused": 17,
+   "mean_dadj": 11.82
+  }
+ }
+}

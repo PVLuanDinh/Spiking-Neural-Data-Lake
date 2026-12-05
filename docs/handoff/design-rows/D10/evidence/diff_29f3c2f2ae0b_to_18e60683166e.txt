@@ -1,0 +1,245 @@
+--- evidence/pilot.29f3c2f2ae0b.py	2026-11-07 16:18:36.056505800 -0600
++++ pilot.py	2026-11-07 16:24:39.330841000 -0600
+@@ -521,6 +521,71 @@
+         posed_problem.chat_grown_deposit = original
+ 
+ 
++@contextlib.contextmanager
++def count_drive(gc):
++    """E-ID instrument (g5-reviewer #9782): a test-only wrap of grown_code._drive that COUNTS, never changes, a call.
++    Records over every _drive call inside the block: calls, calls with a return context (afferents not None), calls whose
++    queue for the unit is non-empty, max |A| (the apical/return potential, same PSP kernel), and, at t == 1, how many
++    calls the BASAL drive alone already crosses the threshold (t1_basal_cross of t1): when every first-step call
++    crosses on basal alone, the integer first-crossing latency cannot differ between the apical and the additive rule."""
++    original = gc._drive
++    box = {
++        "calls": 0,
++        "with_aff": 0,
++        "nonempty": 0,
++        "max_abs_A": 0.0,
++        "min_signed_A": None,  # reviewer-4 T1 #9809: the SIGN of A matters (A < 0 can pull a basal crossing below threshold)
++        "max_signed_A": None,
++        "t1": 0,
++        "t1_basal_cross": 0,
++        "t1_cross_actual": 0,  # t == 1 calls whose RETURNED value (the tree's own rule) is >= threshold
++        "basal_mismatch": 0,  # reviewer-2 #9819: my recomputed basal sum vs _drive's own afferents=None result (must stay 0)
++    }
++
++    def counted(unit, ranks, tau, t, *, afferents=None):
++        box["calls"] += 1
++        if afferents is not None:
++            box["with_aff"] += 1
++            queue = afferents.get(unit.unit_id, ())
++            if queue:
++                box["nonempty"] += 1
++                a = sum(w * gc._psp(t - arrival, tau) for arrival, w in queue)
++                box["max_abs_A"] = max(box["max_abs_A"], abs(a))
++                lo, hi = box["min_signed_A"], box["max_signed_A"]
++                box["min_signed_A"] = a if lo is None else min(lo, a)
++                box["max_signed_A"] = a if hi is None else max(hi, a)
++        value = original(unit, ranks, tau, t, afferents=afferents)
++        if t == 1:
++            box["t1"] += 1
++            base = sum(w * gc._psp(t - r, tau) for w, r in zip(unit.w_in, ranks) if w != 0.0)
++            if base != original(unit, ranks, tau, t):  # the counter's own basal arithmetic must equal _drive's, bit for bit
++                box["basal_mismatch"] += 1
++            if base >= unit.threshold:
++                box["t1_basal_cross"] += 1
++            if value >= unit.threshold:
++                box["t1_cross_actual"] += 1
++        return value
++
++    gc._drive = counted
++    try:
++        yield box
++    finally:
++        gc._drive = original
++
++
++def eval_read_stats(brain, actor, gc):
++    """T3 (reviewer-4 #9809): the count_drive counters over ONE intact eval read per on-target text, through the pilot's own
++    observable (`brain_answer`, intact context). The reads are rolled back by brain_answer, so the trained state is unchanged."""
++    with count_drive(gc) as box:
++        answers = [brain_answer(brain, actor, x, False) for x in on_texts()]
++    return {**box, "reads": len(answers), "answers": answers}
++
++
++def first_step_saturated(box):
++    """Condition S: EVERY latency evaluation ended at t = 1 under the tree's own rule (calls == t1 == t1_cross_actual > 0)."""
++    return box["t1"] > 0 and box["calls"] == box["t1"] == box["t1_cross_actual"]
++
++
+ def chat_out_teach(brain, pid, episode):
+     """A8.1 (item 17): after one teach episode, one `brain.brain._ixn.learn_turn(text, label, feedback=label)` per
+     turn of that episode. No other call site; nothing in `_eval`. A8.9 (i) is asserted immediately before each
+@@ -1159,6 +1224,62 @@
+     return need
+ 
+ 
++def _drive_wrap_known_positive(check, gc, tree):
++    """Known positive for the E-ID counter (it must SEE a non-zero A before a zero is believed) and the passthrough check."""
++    from snn_data_lake.growth.grown_code import GrownUnit
++
++    unit = GrownUnit(0, (0.1,) * 52, 0.5, 12, 1, (0.0,) * 9)
++    ranks = (0, 1, 2)
++    aff = {0: [(0.0, 0.5)]}
++    plain = gc._drive(unit, ranks, 1.0, 3, afferents=aff)
++    with count_drive(gc) as seen:
++        wrapped = gc._drive(unit, ranks, 1.0, 3, afferents=aff)
++    check(wrapped == plain, f"E-ID counter ({tree}): the wrap is a pass-through (same value {plain!r})")
++    check(
++        seen["calls"] == 1 and seen["with_aff"] == 1 and seen["nonempty"] == 1 and seen["max_abs_A"] > 0.0,
++        f"E-ID counter ({tree}) KNOWN POSITIVE: a planted 1-arrival queue reads |A| > 0: {seen}",
++    )
++    with count_drive(gc) as seen0:
++        gc._drive(unit, ranks, 1.0, 1, afferents={})
++        gc._drive(unit, ranks, 1.0, 1)
++    check(
++        seen0["calls"] == 2 and seen0["nonempty"] == 0 and seen0["max_abs_A"] == 0.0 and seen0["t1"] == 2,
++        f"E-ID counter ({tree}): an empty queue / no context reads A = 0 and counts both t=1 calls: {seen0}",
++    )
++    check(gc._drive.__name__ == "_drive", f"E-ID counter ({tree}): the original _drive is restored after the wrap")
++    # T1 (reviewer-4 #9809): basal crossing at t=1 does NOT imply crossing under the tree's own rule when A < 0. KNOWN POSITIVE:
++    # a unit whose basal drive crosses at t=1 but whose planted strongly NEGATIVE return pulls the actual drive below threshold.
++    low = GrownUnit(0, (0.1,) * 52, 1e-9, 12, 1, (0.0,) * 9)
++    with count_drive(gc) as neg:
++        gc._drive(low, ranks, 1.0, 1, afferents={0: [(0.0, -50.0)]})
++    check(
++        neg["t1"] == 1
++        and neg["t1_basal_cross"] == 1
++        and neg["t1_cross_actual"] == 0
++        and neg["min_signed_A"] is not None
++        and neg["min_signed_A"] < 0.0,
++        f"E-ID counter ({tree}) T1 KNOWN POSITIVE: basal crosses at t=1, a planted negative A makes the ACTUAL drive miss: {neg}",
++    )
++    with count_drive(gc) as pos:
++        gc._drive(low, ranks, 1.0, 1, afferents={0: [(0.0, 0.5)]})
++    check(
++        pos["t1_basal_cross"] == 1 and pos["t1_cross_actual"] == 1 and pos["min_signed_A"] > 0.0,
++        f"E-ID counter ({tree}): a positive A keeps the t=1 crossing, min_signed_A > 0: {pos}",
++    )
++    # reviewer-2 #9819 consistency: with NO return (None or an empty queue) the counter's basal-crossing score must equal the
++    # real _drive result's crossing on every t=1 call, and its recomputed basal sum must equal _drive's bit for bit.
++    with count_drive(gc) as plain_calls:
++        for thr_unit in (unit, low):
++            gc._drive(thr_unit, ranks, 1.0, 1)
++            gc._drive(thr_unit, ranks, 1.0, 1, afferents={})
++    check(
++        plain_calls["t1"] == 4
++        and plain_calls["basal_mismatch"] == 0
++        and plain_calls["t1_basal_cross"] == plain_calls["t1_cross_actual"] == 2,
++        f"E-ID counter ({tree}) consistency: no-return t=1 calls, basal score == real crossing (2 of 4 cross), 0 mismatch: {plain_calls}",
++    )
++
++
+ def _selfcheck_a8(check, brain=True):
+     """A8 items 17-19 and A8.9 (i)-(iii): every red SHOWN firing. Synthetic part first, then the real-brain plants."""
+     from types import SimpleNamespace as NS
+@@ -1215,6 +1336,9 @@
+     need(lambda: arm_out_log(saved, NS(units=[unit(0.0, 0.02 + 1e-17)], port=actor.port), "plant"), "A8.2", "per-arm out perturbed")
+     zero = NS(units=[unit(0.0, 0.0)], port=actor.port)
+     need(lambda: arm_out_log(digest(out_rows(zero.units)), zero, "zero"), "A8.5", "out = 0 cell is VOID, not REVERT")
++    from snn_data_lake.growth import grown_code as gc_wt
++
++    _drive_wrap_known_positive(check, gc_wt, "WT")
+     if brain:
+         _selfcheck_a8_brain(check, need)
+ 
+@@ -1228,22 +1352,50 @@
+     prob = problem("ii.xor")
+     restores = []  # undo callables for class-level plants (see skip_sync)
+ 
+-    def cell(chat_teach=chat_out_teach, before=None):
++    originals = {}  # the class attributes the plants replace, captured BEFORE any plant (reviewer-4 #9770)
++
++    def restored_original():
++        """True when the class-level plants were undone: the very same function objects are back."""
++        return (
++            type(originals["brain"]).__dict__["_g9_sync_context"] is originals["sync"]
++            and type(originals["ixn"]).__dict__["learn_turn"] is originals["learn"]
++        )
++
++    def cell(chat_teach=chat_out_teach, before=None, after=None, gc=None, drive_out=None):
+         try:
+             with r2._private_brain() as (brain, _):
++                if not originals:
++                    originals.update(
++                        brain=brain,
++                        ixn=brain.brain._ixn,
++                        sync=type(brain).__dict__["_g9_sync_context"],
++                        learn=type(brain.brain._ixn).__dict__["learn_turn"],
++                    )
+                 bind(brain, prob, 9048)
+                 if before:
+                     before(brain)
+-                return teach_cell(brain, prob, 9048, "ii.xor", "WT", chat_teach=chat_teach)
++                with contextlib.ExitStack() as stack:  # the drive counter spans the TEACH only, never the eval reads below
++                    drv = stack.enter_context(count_drive(gc)) if gc is not None else None
++                    result = teach_cell(brain, prob, 9048, "ii.xor", "WT", chat_teach=chat_teach)
++                if drv is not None:
++                    drive_out.update(drv)
++                if after:
++                    after(brain, result[0])
++                return result
+         finally:
+             while restores:  # undo any class-level plant, even when the cell VOIDs
+                 restores.pop()()
+ 
+-    _, log = cell()
++    from snn_data_lake.growth import grown_code as gc_wt
++
++    eval_wt, drive_stats = {}, {}
++    _, log = cell(gc=gc_wt, drive_out=drive_stats, after=lambda b, a: eval_wt.update(eval_read_stats(b, a, gc_wt)))
+     check(
+         log["deposit_calls"] >= 1 and log["out_max"] > 0.0,
+         f"A8.4 KP-out (WT, the pilot fixture through the A8.1 route): {log}",
+     )
++    check(drive_stats["calls"] > 0, f"E-ID drive stats (WT, KP-out cell; read per PILOT-EXPECTED E-ID): {drive_stats}")
++    check(eval_wt.get("calls", 0) > 0, f"T3 eval-read stats (WT, 4 intact on-target reads; read per Amendment 2): {eval_wt}")
+ 
+     def other_owner(b, pid, ep):  # (i) plant: the chat learner carries another actor's context
+         b.brain._ixn._g9_context["problem_id"] = "ii.twin"
+@@ -1284,7 +1436,9 @@
+     need(lambda: cell(chat_teach=None), "A8.4", "item 18: the A8.1 call removed -> 0 calls / out 0")
+     need(lambda: cell(chat_teach=other_owner), "A8.9(i)", "item 17 / A8.9 (i): another problem's context")
+     need(lambda: cell(chat_teach=moves_return), "A8.9(ii)", "A8.9 (ii): a return-weight move inside A8.1")
++    check(restored_original(), "restored: original learn_turn is back after the (ii) cell (class-level plant undone)")
+     need(lambda: cell(before=skip_sync), "A8.9(iii)", "A8.9 (iii): the sync skipped")
++    check(restored_original(), "restored: original _g9_sync_context is back after the (iii) cell (class-level plant undone)")
+ 
+ 
+ def selfcheck():
+@@ -1313,16 +1467,29 @@
+     need = _need_red(check)
+     prob = problem("ii.xor")
+ 
+-    def cell(chat_teach=chat_out_teach):
++    def cell(chat_teach=chat_out_teach, after=None, gc=None, drive_out=None):
+         with r2._private_brain() as (brain, _):
+             bind(brain, prob, 9048)
+-            return teach_cell(brain, prob, 9048, "ii.xor", "CTL", chat_teach=chat_teach)
+-
+-    _, log = cell()
++            with contextlib.ExitStack() as stack:  # the drive counter spans the TEACH only, never the eval reads below
++                drv = stack.enter_context(count_drive(gc)) if gc is not None else None
++                result = teach_cell(brain, prob, 9048, "ii.xor", "CTL", chat_teach=chat_teach)
++            if drv is not None:
++                drive_out.update(drv)
++            if after:
++                after(brain, result[0])
++            return result
++
++    from snn_data_lake.growth import grown_code as gc_ctl
++
++    _drive_wrap_known_positive(check, gc_ctl, "CTL")
++    eval_ctl, drive_stats = {}, {}
++    _, log = cell(gc=gc_ctl, drive_out=drive_stats, after=lambda b, a: eval_ctl.update(eval_read_stats(b, a, gc_ctl)))
+     check(
+         log["born_out_max"] == 0.0 and log["deposit_calls"] >= 1 and log["out_max"] > 0.0,
+         f"A8.4 KP-out (CTL, the pilot fixture through the A8.1 route, out moved by teaching): {log}",
+     )
++    check(drive_stats["calls"] > 0, f"E-ID drive stats (CTL, KP-out cell; read per PILOT-EXPECTED E-ID): {drive_stats}")
++    check(eval_ctl.get("calls", 0) > 0, f"T3 eval-read stats (CTL, 4 intact on-target reads; read per Amendment 2): {eval_ctl}")
+     need(lambda: cell(chat_teach=None), "A8.4", "item 18 on CTL: the A8.1 call removed -> 0 calls / out 0")
+ 
+ 

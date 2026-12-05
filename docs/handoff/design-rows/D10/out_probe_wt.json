@@ -1,0 +1,118 @@
+{
+ "cell": {
+  "actor_reader_learner_is_brain_ixn": false,
+  "actor_reader_learner_type": "SpikingInteractionLearner",
+  "chat_grown_deposit_calls": 0,
+  "chat_grown_deposit_rows": [],
+  "deposit_by_brain_ixn": 0,
+  "deposit_calls": 4,
+  "deposit_d_values": [
+   -1.0,
+   1.0
+  ],
+  "deposit_learners_n_in": [
+   256
+  ],
+  "deposit_with_context": 0,
+  "out_max_after_teach_actor": 0.0,
+  "out_max_after_teach_published_context": 0.0,
+  "out_max_at_bind": 0.0,
+  "port_weight_max_after_teach": 0.05157086343482485,
+  "problem": "ii.xor",
+  "seed": 9048,
+  "teaches": 4
+ },
+ "kp1_437_teach": {
+  "chat_grown_deposit_calls": 0,
+  "chat_grown_deposit_rows": [],
+  "deposit_by_brain_ixn": 0,
+  "deposit_calls": 1,
+  "deposit_d_values": [
+   -1.0
+  ],
+  "deposit_learners_n_in": [
+   256
+  ],
+  "deposit_with_context": 0,
+  "out_after_actor": [
+   [
+    10000.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  ],
+  "out_before": [
+   [
+    10000.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  ],
+  "port_weight_max_after": 1.1055751288341373e-15
+ },
+ "kp2_chat_learn_turn": {
+  "chat_grown_deposit_calls": 1,
+  "chat_grown_deposit_rows": [
+   {
+    "eligible": [
+     true,
+     true
+    ],
+    "latency": [
+     9,
+     9
+    ],
+    "li": 0,
+    "out_after": 0.028341993164460882,
+    "out_before": 0.0,
+    "reward": 1.0
+   }
+  ],
+  "deposit_by_brain_ixn": 1,
+  "deposit_calls": 1,
+  "deposit_d_values": [
+   1.0
+  ],
+  "deposit_learners_n_in": [
+   52
+  ],
+  "deposit_with_context": 1,
+  "error": "",
+  "out_max_published_context_after": 0.028341993164460882
+ },
+ "tree": "D:/AI-project/lanes/b2-d10-1106"
+}

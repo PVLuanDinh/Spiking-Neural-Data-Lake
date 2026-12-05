@@ -1,0 +1,14 @@
+P8 NULL-SCALE GATE -- every null names its scale; deletion on a null waits for a re-test
+  files scanned: 147
+  statements: 34
+  grandfathered: 33
+  NULL-RECORDs: 15
+  RETEST-RECORDs: 0
+  R-UNRECORDED skips by name: specs/022-unified-brain-arc/evidence/p8-null-scale-gate.md, specs/022-unified-brain-arc/evidence/null-scale-triage.md
+  STRUCTURAL (printed for review): specs/022-unified-brain-arc/evidence/d9-copy-init-structural-null.md:28 copy-and-rescale init for grown units (D9): STRUCTURAL: the threshold-placing copy gain is idempotent, so every copy after the first block duplicates an earlier unit's rate column
+  STRUCTURAL (printed for review): specs/022-unified-brain-arc/evidence/null-scale-triage.md:107 faculty-to-faculty workspace route (SC-001): STRUCTURAL: the language subscriber's broadcast was byte-identical to the action one on 20 of 20 ticks and has zero call sites
+  STRUCTURAL (printed for review): specs/022-unified-brain-arc/evidence/null-scale-triage.md:121 lake compactor and block tier (collateral of the pager removal): STRUCTURAL: the compactor's pager-dependent halves had no non-pager consumer, checked by a positive-controlled grep
+  STRUCTURAL (printed for review): specs/022-unified-brain-arc/evidence/null-scale-triage.md:193 linear two-level H-JEPA core module (v3.13): STRUCTURAL: both levels use spectrally contractive linear predictors that saturate to a fixed point under multi-step rollout
+  HARM (printed for review): specs/022-unified-brain-arc/evidence/null-scale-triage.md:64 reservoir build of the live latent floor (commit D, not landed): NOT-NEEDED: harm the planted k=1 order read failed on every seed, 1.61 / 5.87 / 18.9 at 10 cycles
+  LIMIT: the gate cannot judge a STRUCTURAL argument (it checks only that the record's paragraph holds prose), whether a NOT-NEEDED: harm claim passed its pre-registered bar, or whether a re-test used the right axis; all three stay review-enforced. Scoping is spec-literal: a section runs from its heading (# or setext === / ---) to the next heading of the same or higher level, so one NULL-RECORD of any method covers every statement in its section, a record under a sub-heading included.
+null_scale_gate assert OK

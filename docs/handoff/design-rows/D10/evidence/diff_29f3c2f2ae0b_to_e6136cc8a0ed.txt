@@ -1,0 +1,38 @@
+--- evidence/pilot.29f3c2f2ae0b.py	2026-11-07 16:18:36.056505800 -0600
++++ pilot.py	2026-11-07 16:17:57.377687500 -0600
+@@ -1228,9 +1228,25 @@
+     prob = problem("ii.xor")
+     restores = []  # undo callables for class-level plants (see skip_sync)
+ 
++    originals = {}  # the class attributes the plants replace, captured BEFORE any plant (reviewer-4 #9770)
++
++    def restored_original():
++        """True when the class-level plants were undone: the very same function objects are back."""
++        return (
++            type(originals["brain"]).__dict__["_g9_sync_context"] is originals["sync"]
++            and type(originals["ixn"]).__dict__["learn_turn"] is originals["learn"]
++        )
++
+     def cell(chat_teach=chat_out_teach, before=None):
+         try:
+             with r2._private_brain() as (brain, _):
++                if not originals:
++                    originals.update(
++                        brain=brain,
++                        ixn=brain.brain._ixn,
++                        sync=type(brain).__dict__["_g9_sync_context"],
++                        learn=type(brain.brain._ixn).__dict__["learn_turn"],
++                    )
+                 bind(brain, prob, 9048)
+                 if before:
+                     before(brain)
+@@ -1284,7 +1300,9 @@
+     need(lambda: cell(chat_teach=None), "A8.4", "item 18: the A8.1 call removed -> 0 calls / out 0")
+     need(lambda: cell(chat_teach=other_owner), "A8.9(i)", "item 17 / A8.9 (i): another problem's context")
+     need(lambda: cell(chat_teach=moves_return), "A8.9(ii)", "A8.9 (ii): a return-weight move inside A8.1")
++    check(restored_original(), "restored: original learn_turn is back after the (ii) cell (class-level plant undone)")
+     need(lambda: cell(before=skip_sync), "A8.9(iii)", "A8.9 (iii): the sync skipped")
++    check(restored_original(), "restored: original _g9_sync_context is back after the (iii) cell (class-level plant undone)")
+ 
+ 
+ def selfcheck():

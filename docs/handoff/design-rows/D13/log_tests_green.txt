@@ -1,0 +1,9 @@
+............                                                             [100%]
+============================== warnings summary ===============================
+test_rate_knee.py::test_branch_refusals
+  D:\AI-project\lanes\tickets\DESIGN-ROWS-1106\D13\rate_knee.py:151: ConstantInputWarning: An input array is constant; the correlation coefficient is not defined.
+    rho = stats.spearmanr(params, rates)[0]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+12 passed, 1 warning in 3.78s
+rc=0

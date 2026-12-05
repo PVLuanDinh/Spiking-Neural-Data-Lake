@@ -1,0 +1,64 @@
+--- evidence/pilot.f49a8c5d5f0a.py	2026-11-07 16:16:53.079409600 -0600
++++ evidence/pilot.29f3c2f2ae0b.py	2026-11-07 16:18:36.056505800 -0600
+@@ -1226,13 +1226,18 @@
+     import test_r2_replay_hydration as r2
+ 
+     prob = problem("ii.xor")
++    restores = []  # undo callables for class-level plants (see skip_sync)
+ 
+     def cell(chat_teach=chat_out_teach, before=None):
+-        with r2._private_brain() as (brain, _):
+-            bind(brain, prob, 9048)
+-            if before:
+-                before(brain)
+-            return teach_cell(brain, prob, 9048, "ii.xor", "WT", chat_teach=chat_teach)
++        try:
++            with r2._private_brain() as (brain, _):
++                bind(brain, prob, 9048)
++                if before:
++                    before(brain)
++                return teach_cell(brain, prob, 9048, "ii.xor", "WT", chat_teach=chat_teach)
++        finally:
++            while restores:  # undo any class-level plant, even when the cell VOIDs
++                restores.pop()()
+ 
+     _, log = cell()
+     check(
+@@ -1244,23 +1249,29 @@
+         b.brain._ixn._g9_context["problem_id"] = "ii.twin"
+         chat_out_teach(b, pid, ep)
+ 
++    # Plants (ii) and (iii) patch the CLASS, never an instance: the R2 snapshot encodes every instance attribute of the chat
++    # learner and refuses a function ("unsupported checkpoint value: builtins.function"); run 1 of this selfcheck crashed
++    # exactly there (PILOT-EXPECTED D.2: a non-Void exception is a harness defect, fixed on a new sha, whole run repeated).
+     def moves_return(b, pid, ep):  # (ii) plant: a return-weight change inside the A8.1 learn_turn calls
+-        ixn = b.brain._ixn
+-        real = ixn.learn_turn
++        cls = type(b.brain._ixn)
++        real = cls.learn_turn
+ 
+-        def learn(*a, **k):
+-            r = real(*a, **k)
++        def learn(self, *a, **k):
++            r = real(self, *a, **k)
+             b._g9_actors[pid].port.weights[0] += 0.25
+             return r
+ 
+-        ixn.learn_turn = learn
++        cls.learn_turn = learn
+         try:
+             chat_out_teach(b, pid, ep)
+         finally:
+-            del ixn.learn_turn
++            cls.learn_turn = real
+ 
+-    def skip_sync(b):  # (iii) plant: the sync after learn_turn never runs
+-        b._g9_sync_context = lambda **kw: None
++    def skip_sync(b):  # (iii) plant: the sync after learn_turn never runs (class-level; restored by cell())
++        cls = type(b)
++        real = cls._g9_sync_context
++        cls._g9_sync_context = lambda self, **kw: None
++        restores.append(lambda: setattr(cls, "_g9_sync_context", real))
+ 
+     def born_nonzero(b):  # D-411 item 7 plant: a birth-made out, so KP-out could pass without any teaching
+         from dataclasses import replace

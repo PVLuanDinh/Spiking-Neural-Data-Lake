@@ -1,0 +1,24 @@
+start 20:01:34
+{
+ "constructed_case": "REFUSED",
+ "m_eq_t_concave": 0.021,
+ "m_eq_t_convex": 0.027,
+ "m_eq_t_linear": 0.0295,
+ "m_eq_t_accept_rate": 0.0295,
+ "m_plus_3_concave": 1.0,
+ "m_plus_3_convex": 0.999,
+ "m_plus_3_linear": 1.0,
+ "m_plus_3_accept_rate": 0.999,
+ "control_concave": 0.014,
+ "control_convex": 0.013,
+ "control_linear": 0.009,
+ "control_accept_rate": 0.014,
+ "control_computed_frac": 0.9905625,
+ "control_neutered_concave": 0.058,
+ "control_neutered_convex": 0.032,
+ "control_neutered_linear": 0.047,
+ "control_neutered_accept_rate": 0.058,
+ "control_neutered_computed_frac": 0.9895208333333333
+}
+rc=0
+end 20:02:06

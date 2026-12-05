@@ -1,0 +1,85 @@
+--- evidence/pilot.18e60683166e.py	2026-11-07 16:25:39.046733300 -0600
++++ pilot.py	2026-11-07 16:28:38.348804700 -0600
+@@ -581,6 +581,50 @@
+     return {**box, "reads": len(answers), "answers": answers}
+ 
+ 
++def eval_child_stats(state, births, seed, pid, gc):
++    """T4 (reviewer-4 #9829): the DECIDING T3 cell. Mirrors what `child_eval` -> `_eval` does for the intact arm: a FRESH
++    make_brain(seed) in its own throwaway home, the trained actor transplanted with `PosedActor.restore`, and every on-target
++    item read through `make_reader` (brain answer AND the actor's own read), so the return context (A, the pending queue) is the
++    TRANSPLANTED one, not the live train brain's. The count_drive counters span exactly those reads."""
++    from snn_data_lake.engine import brain as brain_mod
++    from snn_data_lake.readout.posed_problem import PosedActor
++    from snn_data_lake.substrate import home
++
++    with home.throwaway_home():
++        home.require_isolated_home()
++        brain = brain_mod.make_brain(seed=seed, persist=True)
++        try:
++            actor = PosedActor.restore(state, births)
++            reader = make_reader(brain, actor, pid, False, False, gc)
++            with count_drive(gc) as box:
++                for t, i, text, _label in on_items(problem(pid), seed):
++                    reader(text, event_id(seed, pid, "on", t, i))
++        finally:
++            brain.close()
++    return dict(box)
++
++
++def kp_and_eval_child_stats(r2, tree, pid, gc):
++    """Train the pilot fixture of `pid` on this tree through the A8.1 route (KP-out + A8.9 rules hold, else Void), transport
++    the state exactly as `child_train` does (pickle), and read it in a fresh eval brain (`eval_child_stats`).
++    Returns (the KP-out log, the TEACH-only counters, the EVAL-CHILD counters)."""
++    prob = problem(pid)
++    with r2._private_brain() as (brain, _):
++        bind(brain, prob, 9048)
++        with count_drive(gc) as teach_box:
++            actor, log = teach_cell(brain, prob, 9048, pid, tree)
++        state = actor.state_dict()
++        births = {r["unit_id"]: r for r in state["factory"]["birth_rows"]}
++        # in-process round trip of this harness's OWN freshly built state (same transport as child_train); nothing untrusted is loaded
++        state, births = pickle.loads(pickle.dumps((state, births)))
++    return log, dict(teach_box), eval_child_stats(state, births, 9048, pid, gc)
++
++
++def s_star(box):
++    """Condition S*: first-step saturation under the tree's own rule AND the basal drive alone also crosses at t = 1."""
++    return first_step_saturated(box) and box["t1_basal_cross"] == box["t1"]
++
++
+ def first_step_saturated(box):
+     """Condition S: EVERY latency evaluation ended at t = 1 under the tree's own rule (calls == t1 == t1_cross_actual > 0)."""
+     return box["t1"] > 0 and box["calls"] == box["t1"] == box["t1_cross_actual"]
+@@ -1395,7 +1439,14 @@
+         f"A8.4 KP-out (WT, the pilot fixture through the A8.1 route): {log}",
+     )
+     check(drive_stats["calls"] > 0, f"E-ID drive stats (WT, KP-out cell; read per PILOT-EXPECTED E-ID): {drive_stats}")
+-    check(eval_wt.get("calls", 0) > 0, f"T3 eval-read stats (WT, 4 intact on-target reads; read per Amendment 2): {eval_wt}")
++    check(eval_wt.get("calls", 0) > 0, f"T3 eval-read stats (WT, TRAIN brain, 4 intact reads; CONTEXT only, A2.3/A3): {eval_wt}")
++    for pid in ("ii.xor", "ii.twin"):  # T4 (reviewer-4 #9829): the DECIDING cells, read in a fresh eval brain
++        log2, teach2, ev2 = kp_and_eval_child_stats(r2, "WT", pid, gc_wt)
++        check(
++            log2["born_out_max"] == 0.0 and log2["deposit_calls"] >= 1 and log2["out_max"] > 0.0,
++            f"A8.4 KP-out (WT, {pid}, decider cell train): {log2}",
++        )
++        check(ev2["calls"] > 0, f"T4 EVAL-CHILD stats (WT, {pid}; S*={s_star(ev2)}; decider per Amendment 3): {ev2}")
+ 
+     def other_owner(b, pid, ep):  # (i) plant: the chat learner carries another actor's context
+         b.brain._ixn._g9_context["problem_id"] = "ii.twin"
+@@ -1489,7 +1540,14 @@
+         f"A8.4 KP-out (CTL, the pilot fixture through the A8.1 route, out moved by teaching): {log}",
+     )
+     check(drive_stats["calls"] > 0, f"E-ID drive stats (CTL, KP-out cell; read per PILOT-EXPECTED E-ID): {drive_stats}")
+-    check(eval_ctl.get("calls", 0) > 0, f"T3 eval-read stats (CTL, 4 intact on-target reads; read per Amendment 2): {eval_ctl}")
++    check(eval_ctl.get("calls", 0) > 0, f"T3 eval-read stats (CTL, TRAIN brain, 4 intact reads; CONTEXT only): {eval_ctl}")
++    for pid in ("ii.xor", "ii.twin"):  # T4: the same decider cells on the control tree, reported beside, not deciding
++        log2, teach2, ev2 = kp_and_eval_child_stats(r2, "CTL", pid, gc_ctl)
++        check(
++            log2["born_out_max"] == 0.0 and log2["deposit_calls"] >= 1 and log2["out_max"] > 0.0,
++            f"A8.4 KP-out (CTL, {pid}, decider cell train): {log2}",
++        )
++        check(ev2["calls"] > 0, f"T4 EVAL-CHILD stats (CTL, {pid}; S*={s_star(ev2)}; context, not the decider): {ev2}")
+     need(lambda: cell(chat_teach=None), "A8.4", "item 18 on CTL: the A8.1 call removed -> 0 calls / out 0")
+ 
+ 

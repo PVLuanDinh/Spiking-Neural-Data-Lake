@@ -1,0 +1,667 @@
+preflight: locks absent, free RAM 4494 MB, 21:01:29
+===== -m snn_data_lake.gates.dormancy_gate --assert (start 21:01:29)
+==================================================================
+DORMANCY GATE -- Policy 3: no brain module may be silently dormant
+==================================================================
+brain modules 353  reachable 270  exempt 83  dormant 0
+NOTE: reachability counts 173 in-package imports that sit inside a conditional. This gate is PERMISSIVE by construction -- an import under a never-taken guard still confers reachability. See conditional_import_count().
+==================================================================
+native_dormancy[d]: native/ PRESENT (8 .rs files); 0 finding(s)
+  BLIND SPOTS: macro bodies are opaque tokens (calls inside vec!/azip!/s! are not seen as calls); names resolve by last path segment within a crate (aliases/paths approximate); all #[cfg] items parsed regardless of features; #[cfg_attr(.., pyclass(..))] wrapped PyO3 attributes are not read; #[cfg(test)] on a let/expression STATEMENT inside a production fn is not marked cfg_test (only test fns, test mods and test-gated items are), so that test-only call counts as a wire (over-count only); macro_rules!/proc-macro/build.rs generated code is invisible; export map: m.add("X", ..), add_wrapped(wrap_pymodule!(..)) and nested declarative #[pymodule] mods are not resolved (nested names are flattened to the top level); export map bindings: only `let` and plain `=` assignments to a bare name are tracked; for / if-let / match / closure parameters and typed or destructured patterns are not, so a wrapper rebound by one keeps the earlier binding; an assignment inside an inner block or branch is read with let visibility (not seen outside that block); production fixpoint: a file seeded production (under src/) that is ALSO loaded through `#[path]` is not treated as a mod-rs file, so a `#[path]` inside its inline module resolves under <stem>/ (fixture: lib.rs `#[path = "shared.rs"] pub mod shared;` + shared.rs `mod q { #[path = "../../tests/reference.rs"] pub mod reference; }` leaves tests/reference.rs test code); export map, known wrong (Codex r7, evidence/codex7-repro.log): an assignment whose block RHS creates and discards a wrapper (`f = { let _u = wrap(decay)?; f };`) binds the discarded wrapper; binding convention for sndl-python: declarative `#[pymodule_export]` only, no wrapper handles; native_dormancy: two inline modules with the same child name loaded through `#[path]` resolve an unqualified reference to the FIRST declared child (Codex r7 reader 2; prediction, not run); python refs: importlib.import_module / getattr(_native, name) are dynamic (getattr gives <module>); a .py that fails to parse is skipped here (ruff/import gates red it); exits (schema 3): only the fn body's own tail is a tail exit (a nested block's tail is not), a `return` inside a closure is attributed to the enclosing fn, and a `?` early return is no exit fact; binops are syntax only (a call through a non-path callee `(f)()` is neither a call nor a binop fact); liveness is per file, not per item (a live export's file reaches its modules); a use, call or path inside an inline mod resolves from the file's module (the file's own children, then its use aliases, then any inline module's children; the first-declared inline module wins a shared child name); trait dispatch and generics match a caller by last segment name; a Python facade re-export (`from ._native import f` in a live module that never calls it, used elsewhere through that module) gives a false M1: loads are read only from _native-referencing modules
+  REPORT unreferenced pub fn choice (sndl-core/src/rng/pyrandom.rs:110)
+STANDING TODO -- 11 non-permanent exemption(s) still open (module-gate arm, US1 audit B3; report-only):
+    column_batch (wire)
+    everyday_battery (wire)
+    feed_readout (wire)
+    h01_ingest (wire)
+    lake_index (wire)
+    microcircuit (wire)
+    mossy_relay (wire)
+    sleep_mask_apply (wire)
+    sleep_pressure (wire)
+    unit_organization (wire)
+    wiring_prior (wire)
+dormancy gate OK: every brain module is reachable from a live path or explicitly exempt
+===== rc=0 :: -m snn_data_lake.gates.dormancy_gate --assert (end 21:01:58)
+preflight: locks absent, free RAM 4521 MB, 21:01:58
+===== -m snn_data_lake.gates.method_dormancy_gate --assert (start 21:01:58)
+==============================================================================
+METHOD DORMANCY GATE -- Policy 3, per-METHOD amendment
+==============================================================================
+update-rule definitions scanned : 86
+EXEMPT_METHOD entries           : 13
+dormant (asserted)              : 0
+uncertain (hand-adjudicated)    : 23
+  UNCERTAIN engine.brain.py:5722 Brain.learn_part_d_episode()  [name-matched in: growth.growth_loop]
+  UNCERTAIN faculties.affective_appraisal.py:141 AffectiveAppraisal.learn()  [name-matched in: engine.brain]
+  UNCERTAIN faculties.cortisol.py:55 Cortisol.learn_rate_scale()  [name-matched in: engine.autonomous_loop, sensorimotor.signal_loop]
+  UNCERTAIN faculties.developmental_envelope.py:63 DevelopmentalEnvelope.update()  [name-matched in: engine.autonomous_loop]
+  UNCERTAIN faculties.drive_reduction.py:246 DriveReductionLearner.train()  [name-matched in: faculties.autotelic_goals, faculties.self_improvement_suite]
+  UNCERTAIN faculties.forward_model.py:120 ForwardModel.update()  [name-matched in: faculties.jepa_world_model, sensorimotor.efferent_boundary]
+  UNCERTAIN faculties.intrinsic_motivation.py:163 CuriosityDrive.learning_progress_abs()  [name-matched in: growth.learning_progress]
+  UNCERTAIN faculties.jepa_world_model.py:299 JepaWorldModel.train_step()  [name-matched in: engine.autonomous_loop]
+  UNCERTAIN faculties.kb_ranking.py:130 DistMult.train_epoch()  [name-matched in: reasoning.reasoning_cortex, reasoning.schema_induction, sleep.nightly_skills]
+  UNCERTAIN faculties.latent_q.py:119 LatentQ.update()  [name-matched in: engine.autonomous_loop, faculties.brain_decision, faculties.mlp_q]
+  UNCERTAIN faculties.latent_q.py:182 _TabularQ.update()  [name-matched in: engine.autonomous_loop, faculties.brain_decision, faculties.mlp_q]
+  UNCERTAIN faculties.learned_attention.py:166 LearnedAttention.learn()  [name-matched in: engine.brain]
+  UNCERTAIN faculties.prefrontal_executive.py:483 PrefrontalExecutive.update()  [name-matched in: engine.autonomous_loop, faculties.autotelic_goals, faculties.jepa_world_model, instruments.rpe_charge]
+  UNCERTAIN faculties.region_coherence.py:259 RegionCoherence.update()  [name-matched in: engine.brain]
+  UNCERTAIN faculties.rose_language.py:563 RoseLanguage.nightly_refit()  [name-matched in: engine.brain]
+  UNCERTAIN faculties.time_cells.py:241 TimeCellClock.learn_interval()  [name-matched in: engine.brain]
+  UNCERTAIN growth.ng_snn.py:392 NGSNN.fit()  [name-matched in: growth.neurogenesis_engine]
+  UNCERTAIN plasticity.intrinsic_plasticity.py:46 IntrinsicPlasticity.adapt()  [name-matched in: plasticity.homeostatic_plasticity_stack]
+  UNCERTAIN plasticity.valence_stdp.py:80 ValenceLearner.learn()  [name-matched in: engine.autonomous_loop, faculties.drive_reduction, instruments.rpe_charge, sensorimotor.signal_loop]
+  UNCERTAIN readout.online_readout.py:91 OnlineReadout.learn()  [name-matched in: growth.neurogenesis_engine, instruments.g5_part_d_adaptors, instruments.g5_readout_cells]
+  UNCERTAIN readout.predictive_coding.py:284 PredictiveCodingNetwork.learn()  [name-matched in: faculties.language_acquisition, instruments.g5_part_d_adaptors]
+  UNCERTAIN substrate.home.py:890 KnowledgeLog.consolidate()  [name-matched in: engine.brain, reasoning.spike_chat_lake, sleep.lake_consolidation, sleep.nightly_skills]
+  UNCERTAIN substrate.proximity_replay.py:207 LakeMemory.consolidate()  [name-matched in: faculties.skill_builder, reasoning.spike_chat_lake, sleep.nightly_skills]
+  STANDING TODO -- non-permanent exemptions still open:
+    consolidate (wire: AffectiveEpisodicStore.consolidate (faculties/affective_memory.py:173) -- amygdala-weighted replay sampling whose only callers are inside its own main(). The module IS live, but its one cross-module importer (engine/autonomous_loop.py:41) calls .store() and never this. Open P3 work: wire it into the sleep replay and prove the charge with a neuter-A/B, or retire it. Held as an OPEN exemption so this gate reports it as a standing TODO instead of hiding it. ADJUDICATED 2026-07-31 (runtime, adversarially reviewed): still dead, and the disposition should become RETIRE rather than wire -- the promised wiring is not a call site but a three-file redesign of Episode + ReplayBuffer, and the prioritised-replay capability it was built for has no consumer today. PORT CHECK (Phase D): the CLASS is live -- constructed at engine/autonomous_loop.py:1548, which calls .store() and never this -- so retiring the method does not touch the store. What blocks deletion is P2: amygdala-weighted prioritised replay is a capability with no home elsewhere, and it must be ported before the method goes)
+    engine.brain.Brain.learn_part_d_episode (wire: G9 Round 4: tested same-writer typed teaching API with the ordinary real CanonicalGrowthAdapter caller bound. RetentionSets select consumer bound; final read refused (G9_RETENTION_FINAL_UNRECORDED) until durable consumption exists. Automatic source/search admission, deciding retention feasibility and durable final-read state across rebinding, and G6 deciding mask/progress remain unbuilt. Canonical readiness still refuses. Retire this OPEN row only when those deciding consumers are bound and their charge controls pass; ordinary-call tests do not prove live charge.)
+    faculties.developmental_envelope.DevelopmentalEnvelope.update (wire: DevelopmentalEnvelope.update -- dormant twice over: never called on any live path, and discarded even under its opt-in flag. PORT CHECK: the class IS live, constructed at engine/autonomous_loop.py:1570, so this is a dead method on a live object rather than a dead module. The anneal mechanism is real and self-check-proven (monotone, deterministic RNG), which is why the disposition is wire rather than retire -- but wiring it must be a real consumer of the envelope, never a call added to satisfy this gate (P3))
+    faculties.latent_q.LatentQ.update (wire: LatentQ.update -- never called on a live path while the module is imported at engine/autonomous_loop.py:30, the exact shape the per-method amendment was written for. PORT CHECK surfaces a P2 question rather than a P3 one: faculties/mlp_q.py documents itself as the NONLINEAR counterpart 'once described as a strict upgrade that made LatentQ retirable', and its own docstring walks that claim back. So the honest next step is to settle which of the two survives on a benchmark, not to wire the loser)
+    reservoir.spontaneous_activity.SpontaneousActivity.fit_to_traces (wire: specs/022 T045: closed-form AR(1) theta fit (DIRECT_SOLVE under the class-qualified GRADIENT_CLAIM key) -- the LEARNABLE arm of the spontaneous bootstrap. The bootstrap is live ONLY where the torch perception tier is armed (the eprop checkpoint is gitignored, so a fresh clone and CI never fire the wire; tests/test_spontaneous_bootstrap.py pins the CODE PATH with a stub encoder, not the deployment -- T045 panel). The fit's callers today are the module's own main(), which every gate run executes. The dated wire: feeding REAL percept traces into the fit -- no task id in specs/022 tasks.md names it yet, stated plainly, AND that wire owes its own A/B first: the panel measured a small fitted theta DEGRADING the alignment criterion (Oja is order-blind; smooth real traces fit small theta), so a trace-fit landing without the A/B would silently worsen the one measured outcome)
+self-check OK: 86 update rules, none dormant, 23 UNCERTAIN reported not asserted
+native_dormancy[m]: native/ PRESENT (8 .rs files); 0 finding(s)
+  BLIND SPOTS: macro bodies are opaque tokens (calls inside vec!/azip!/s! are not seen as calls); names resolve by last path segment within a crate (aliases/paths approximate); all #[cfg] items parsed regardless of features; #[cfg_attr(.., pyclass(..))] wrapped PyO3 attributes are not read; #[cfg(test)] on a let/expression STATEMENT inside a production fn is not marked cfg_test (only test fns, test mods and test-gated items are), so that test-only call counts as a wire (over-count only); macro_rules!/proc-macro/build.rs generated code is invisible; export map: m.add("X", ..), add_wrapped(wrap_pymodule!(..)) and nested declarative #[pymodule] mods are not resolved (nested names are flattened to the top level); export map bindings: only `let` and plain `=` assignments to a bare name are tracked; for / if-let / match / closure parameters and typed or destructured patterns are not, so a wrapper rebound by one keeps the earlier binding; an assignment inside an inner block or branch is read with let visibility (not seen outside that block); production fixpoint: a file seeded production (under src/) that is ALSO loaded through `#[path]` is not treated as a mod-rs file, so a `#[path]` inside its inline module resolves under <stem>/ (fixture: lib.rs `#[path = "shared.rs"] pub mod shared;` + shared.rs `mod q { #[path = "../../tests/reference.rs"] pub mod reference; }` leaves tests/reference.rs test code); export map, known wrong (Codex r7, evidence/codex7-repro.log): an assignment whose block RHS creates and discards a wrapper (`f = { let _u = wrap(decay)?; f };`) binds the discarded wrapper; binding convention for sndl-python: declarative `#[pymodule_export]` only, no wrapper handles; native_dormancy: two inline modules with the same child name loaded through `#[path]` resolve an unqualified reference to the FIRST declared child (Codex r7 reader 2; prediction, not run); python refs: importlib.import_module / getattr(_native, name) are dynamic (getattr gives <module>); a .py that fails to parse is skipped here (ruff/import gates red it); exits (schema 3): only the fn body's own tail is a tail exit (a nested block's tail is not), a `return` inside a closure is attributed to the enclosing fn, and a `?` early return is no exit fact; binops are syntax only (a call through a non-path callee `(f)()` is neither a call nor a binop fact); liveness is per file, not per item (a live export's file reaches its modules); a use, call or path inside an inline mod resolves from the file's module (the file's own children, then its use aliases, then any inline module's children; the first-declared inline module wins a shared child name); trait dispatch and generics match a caller by last segment name; a Python facade re-export (`from ._native import f` in a live module that never calls it, used elsewhere through that module) gives a false M1: loads are read only from _native-referencing modules
+  REPORT unreferenced pub fn choice (sndl-core/src/rng/pyrandom.rs:110)
+===== rc=0 :: -m snn_data_lake.gates.method_dormancy_gate --assert (end 21:02:22)
+preflight: locks absent, free RAM 3766 MB, 21:02:23
+LOW RAM
+preflight: locks absent, free RAM 3824 MB, 21:02:53
+LOW RAM
+preflight: locks absent, free RAM 3889 MB, 21:03:24
+LOW RAM
+preflight: locks absent, free RAM 3701 MB, 21:03:55
+LOW RAM
+preflight: locks absent, free RAM 3614 MB, 21:04:25
+LOW RAM
+preflight: locks absent, free RAM 3866 MB, 21:04:56
+LOW RAM
+preflight: locks absent, free RAM 3919 MB, 21:05:26
+LOW RAM
+preflight: locks absent, free RAM 4410 MB, 21:05:57
+===== -m snn_data_lake.gates.import_manifest --assert (start 21:05:57)
+==============================================================================
+CROSS-TIER IMPORT MANIFEST (governed -> ungoverned, Policy 3)
+==============================================================================
+  [    ok] reasoning
+             <- infra/self_mod_harness.py:101
+             <- instruments/snn_mnist_stdp_genn.py:128
+             <- instruments/snn_mnist_stdp_genn.py:129
+             <- reservoir/recurrent_pool.py:1047
+  [    ok] reasoning.godel_machine
+             <- infra/self_mod_harness.py:102
+  [    ok] reasoning.impact_analysis
+             <- infra/brain_native_selfbuild.py:681
+  [    ok] reasoning.schema_induction
+             <- engine/brain.py:3745
+  [    ok] reasoning.self_improve
+             <- infra/self_mod_harness.py:103
+  [    ok] reasoning.spike_chat_lake
+             <- engine/live_brain.py:878
+  [    ok] reasoning.spiking_som
+             <- instruments/g5_part_d_adaptors.py:249
+  [    ok] reasoning.weight_perturbation
+             <- gates/gradient_claim_gate.py:1801
+
+8 ungoverned modules are load-bearing for the governed tiers, 11 call sites.
+None of them is covered by ruff, brain_atlas parity, the dormancy gate, or the coverage gate.
+
+RUST HALF: native/ PRESENT; 1 governed module(s) reference _native (1 names).
+  blind spots: macro bodies are opaque tokens (calls inside vec!/azip!/s! are not seen as calls); names resolve by last path segment within a crate (aliases/paths approximate); all #[cfg] items parsed regardless of features; #[cfg_attr(.., pyclass(..))] wrapped PyO3 attributes are not read; #[cfg(test)] on a let/expression STATEMENT inside a production fn is not marked cfg_test (only test fns, test mods and test-gated items are), so that test-only call counts as a wire (over-count only); macro_rules!/proc-macro/build.rs generated code is invisible; export map: m.add("X", ..), add_wrapped(wrap_pymodule!(..)) and nested declarative #[pymodule] mods are not resolved (nested names are flattened to the top level); export map bindings: only `let` and plain `=` assignments to a bare name are tracked; for / if-let / match / closure parameters and typed or destructured patterns are not, so a wrapper rebound by one keeps the earlier binding; an assignment inside an inner block or branch is read with let visibility (not seen outside that block); production fixpoint: a file seeded production (under src/) that is ALSO loaded through `#[path]` is not treated as a mod-rs file, so a `#[path]` inside its inline module resolves under <stem>/ (fixture: lib.rs `#[path = "shared.rs"] pub mod shared;` + shared.rs `mod q { #[path = "../../tests/reference.rs"] pub mod reference; }` leaves tests/reference.rs test code); export map, known wrong (Codex r7, evidence/codex7-repro.log): an assignment whose block RHS creates and discards a wrapper (`f = { let _u = wrap(decay)?; f };`) binds the discarded wrapper; binding convention for sndl-python: declarative `#[pymodule_export]` only, no wrapper handles; native_dormancy: two inline modules with the same child name loaded through `#[path]` resolve an unqualified reference to the FIRST declared child (Codex r7 reader 2; prediction, not run); python refs: importlib.import_module / getattr(_native, name) are dynamic (getattr gives <module>); a .py that fails to parse is skipped here (ruff/import gates red it); exits (schema 3): only the fn body's own tail is a tail exit (a nested block's tail is not), a `return` inside a closure is attributed to the enclosing fn, and a `?` early return is no exit fact; binops are syntax only (a call through a non-path callee `(f)()` is neither a call nor a binop fact)
+  own blind spots: dynamic getattr(_native, name); names re-exported through a non-governed module
+self-check OK: all 8 cross-tier targets import
+===== rc=0 :: -m snn_data_lake.gates.import_manifest --assert (end 21:06:04)
+preflight: locks absent, free RAM 4431 MB, 21:06:05
+===== -m snn_data_lake.gates.replication_guard (start 21:06:05)
+==================================================================
+REPLICATION GUARD -- Policy 4: there is only ONE brain (no re-implementation)
+==================================================================
+  Brain          defined in 1 site(s)
+  LiveBrain      defined in 1 site(s)
+  AutonomousArm  defined in 1 site(s)
+  native/: native/ PRESENT (8 .rs files)
+  Rust BLIND SPOTS: macro bodies are opaque tokens (calls inside vec!/azip!/s! are not seen as calls); names resolve by last path segment within a crate (aliases/paths approximate); all #[cfg] items parsed regardless of features; #[cfg_attr(.., pyclass(..))] wrapped PyO3 attributes are not read; #[cfg(test)] on a let/expression STATEMENT inside a production fn is not marked cfg_test (only test fns, test mods and test-gated items are), so that test-only call counts as a wire (over-count only); macro_rules!/proc-macro/build.rs generated code is invisible; export map: m.add("X", ..), add_wrapped(wrap_pymodule!(..)) and nested declarative #[pymodule] mods are not resolved (nested names are flattened to the top level); export map bindings: only `let` and plain `=` assignments to a bare name are tracked; for / if-let / match / closure parameters and typed or destructured patterns are not, so a wrapper rebound by one keeps the earlier binding; an assignment inside an inner block or branch is read with let visibility (not seen outside that block); production fixpoint: a file seeded production (under src/) that is ALSO loaded through `#[path]` is not treated as a mod-rs file, so a `#[path]` inside its inline module resolves under <stem>/ (fixture: lib.rs `#[path = "shared.rs"] pub mod shared;` + shared.rs `mod q { #[path = "../../tests/reference.rs"] pub mod reference; }` leaves tests/reference.rs test code); export map, known wrong (Codex r7, evidence/codex7-repro.log): an assignment whose block RHS creates and discards a wrapper (`f = { let _u = wrap(decay)?; f };`) binds the discarded wrapper; binding convention for sndl-python: declarative `#[pymodule_export]` only, no wrapper handles; native_dormancy: two inline modules with the same child name loaded through `#[path]` resolve an unqualified reference to the FIRST declared child (Codex r7 reader 2; prediction, not run); python refs: importlib.import_module / getattr(_native, name) are dynamic (getattr gives <module>); a .py that fails to parse is skipped here (ruff/import gates red it); exits (schema 3): only the fn body's own tail is a tail exit (a nested block's tail is not), a `return` inside a closure is attributed to the enclosing fn, and a `?` early return is no exit fact; binops are syntax only (a call through a non-path callee `(f)()` is neither a call nor a binop fact); `m.add("Brain", ..)` string aliases are not in the rust_facts export map; cfg(test) items and test files are not scanned (the Python half never scanned tests/ either); exports resolve in views (each #[pymodule] file paired with every other file, each with all the non-#[pymodule] files, and the whole tree); inside one view rust_facts keeps ONE entry per Python name and one #[pyclass] per Rust name, so an export that collides in every view that sees it keeps the later file (two exports of one Python name in ONE file; a registration chain through a #[pymodule]-carrying helper that collides with another export of that name)
+==================================================================
+replication guard OK: one canonical Brain/LiveBrain/AutonomousArm
+REPLICATION GUARD self-check
+  reds fired: Python replica x1; Rust RED arm x3 (cfg(test) Brain not counted); repaired twin 0; cross-file export x1, twin 0; two files exporting one name x2; helper-registered x1, twin 0;
+  RustFactsUnavailable -> failure. self-check OK
+===== rc=0 :: -m snn_data_lake.gates.replication_guard (end 21:06:10)
+preflight: locks absent, free RAM 4120 MB, 21:06:10
+===== tools/p4c_ratchet.py --assert (start 21:06:10)
+============================================================================================
+p4c_ratchet -- builds OUTSIDE the governed tree (P4c). The count may only go DOWN.
+============================================================================================
+Rust half: native/ PRESENT (8 .rs files; NATIVE_TIER ('sndl-core', 'sndl-python')); governed = NATIVE_TIER ('sndl-core', 'sndl-python') crate + reachable in its mod tree
+zone                                       live  baseline   delta
+--------------------------------------------------------------------------------------------
+<repo root>                                   2         2      +0
+docs                                         16        16      +0
+integrations                                  8         8      +0
+research                                     24        24      +0
+src/snn_data_lake/<toplevel>                  2         2      +0
+src/snn_data_lake/reasoning                  40        40      +0
+tools                                        30        30      +0
+training                                      4         4      +0
+--------------------------------------------------------------------------------------------
+TOTAL ungoverned                            126       126
+
+EXCLUDED (documented in the module docstring; reported so it is never silent):
+    **/__init__.py         21   package scaffolding, not a build
+    tests/**              248   the instrument that measures a build, not a build
+    tools/rsfacts/**        2   the gate toolchain's own build (rust_facts' syn CLI): named, not scanned
+    native/** test code     1   Rust test code per rust_facts.test_file_flags: the instrument, not a build
+
+NOTE (not asserted, outside this gate's lane): 4 REGIONS/TORCH_TIER
+     entries name a file that does not exist:
+       native/sndl-core/src/prefrontal_executive.rs::tests
+       native/sndl-core/src/rng/mod.rs::mutants
+       native/sndl-core/src/rng/parity.rs::tests
+       native/sndl-python/src/lib.rs::_native
+
+gate OK: 126 ungoverned builds, no zone above its baseline (backlog may only fall)
+===== rc=0 :: tools/p4c_ratchet.py --assert (end 21:06:11)
+preflight: locks absent, free RAM 4163 MB, 21:06:12
+===== -m snn_data_lake.gates.p5b_gate --assert (start 21:06:12)
+P5b GATE -- every native module cites a pre-registration recording all six criteria with numbers
+  modules 7, cited 2, grandfathered 5, test files 1, reds 0
+  LIMIT: the gate counts a MET verdict and a number per criterion (a digit left after issue numbers, dates, shas and path tokens are stripped); it cannot judge whether the evidence is true. That stays review-enforced. Ids that carry digits (T018, B2, PFC-NEUTER-1023) count as numbers; evidence written only as ratios with `/` reds R-NONUMBER (fail closed); nothing checks that a record predates its module. An [[example]]/[[test]]/[[bench]] target inside its own directory is not a module, even as a cdylib. Registry and git dependencies are P7's (dependency_ledger), not checked here; a ctypes/cffi load of a system library at runtime is not seen; the #[path]/include! scan is textual (a commented-out attribute reds, fail closed), resolves against the file's own directory (Rust's base for a #[path] inside a nested inline module differs), and does not scan include_str!/include_bytes! (data, not code); the extension build itself is pinned in infra/native_build.py (MANIFEST = native/sndl-python/Cargo.toml) and this gate does not read that file; a .cargo/config in a directory above the repo or in CARGO_HOME is not seen; a compiled language outside the extension list whose source is text (Nim, D, V, ...) is not seen, and a JVM .class reads as Mach-O fat (shared magic, fail closed).
+p5b_gate assert OK
+===== rc=0 :: -m snn_data_lake.gates.p5b_gate --assert (end 21:06:13)
+preflight: locks absent, free RAM 3758 MB, 21:06:13
+LOW RAM
+preflight: locks absent, free RAM 3954 MB, 21:06:44
+LOW RAM
+preflight: locks absent, free RAM 3896 MB, 21:07:15
+LOW RAM
+preflight: locks absent, free RAM 3940 MB, 21:07:45
+LOW RAM
+preflight: locks absent, free RAM 5465 MB, 21:08:16
+===== tools/p6_gate.py --assert (start 21:08:16)
+==================================================================================================
+P6 GATE -- workspace write:read topology + connectome diff, over src/snn_data_lake/
+==================================================================================================
+root: D:\AI-project\lanes\d12-1106
+scanned 411 of 411 .py files parsed
+workspace classes tracked: 2 (GlobalWorkspace, ReentrantWorkspace)
+
+--- WORKSPACE INSTANCES (each construction is a SEPARATE object; a faculty's submit is
+    invisible to any faculty holding a different instance) ---
+  engine/autonomous_loop.py                            [ACTION ] workspace=GlobalWorkspace@:365
+  engine/brain.py                                      [FACULTY] _reentrant=ReentrantWorkspace@:937
+  faculties/access_consciousness.py                    [FACULTY] _ws=GlobalWorkspace@:288
+  faculties/global_workspace.py                        [BUS    ] ws=GlobalWorkspace@:2195, _defaults=GlobalWorkspace@:2295, b_ws=GlobalWorkspace@:2324, g_ws=GlobalWorkspace@:2372, over_ws=GlobalWorkspace@:2385, w_ws=GlobalWorkspace@:2402, s_ws=GlobalWorkspace@:2406, n_ws=GlobalWorkspace@:2411, r_ws=GlobalWorkspace@:2418, d_ws=GlobalWorkspace@:2429, c_ws=GlobalWorkspace@:2447, ws=GlobalWorkspace@:2465, det_probe=GlobalWorkspace@:2477, one_slot_ws=GlobalWorkspace@:2566, nocap=GlobalWorkspace@:2583, _grips=GlobalWorkspace@:2791, _sat_ws=GlobalWorkspace@:2803, _frees=GlobalWorkspace@:2813, _w_alone=GlobalWorkspace@:2933, k=GlobalWorkspace@:3047, quiet=GlobalWorkspace@:3066, g_ws=GlobalWorkspace@:3122, w=GlobalWorkspace@:3177, bw=GlobalWorkspace@:3210, flat=GlobalWorkspace@:3246, p_ws=GlobalWorkspace@:3259, w=GlobalWorkspace@:3410, ord_ws=GlobalWorkspace@:3439, e_ws=GlobalWorkspace@:3489, red_ws=GlobalWorkspace@:3522, e2_ws=GlobalWorkspace@:3540, e3_ws=GlobalWorkspace@:3591, e3_red_ws=GlobalWorkspace@:3601, d_ws=GlobalWorkspace@:3618, z_ws=GlobalWorkspace@:3636, s_ws2=GlobalWorkspace@:3643, nd_ws=GlobalWorkspace@:3663, ctl=GlobalWorkspace@:3674, imm=GlobalWorkspace@:3766, ws=GlobalWorkspace@:3852, rc_ws=GlobalWorkspace@:3924
+  faculties/reentrant_workspace.py                     [BUS    ] ws=ReentrantWorkspace@:738, ws=ReentrantWorkspace@:780, ws_alone=ReentrantWorkspace@:825, w=ReentrantWorkspace@:834, w=ReentrantWorkspace@:873, _contam=ReentrantWorkspace@:899, _clean=ReentrantWorkspace@:904, ws_b=ReentrantWorkspace@:933, ws_r=ReentrantWorkspace@:942, ws_h=ReentrantWorkspace@:957, ws=ReentrantWorkspace@:968, ws=ReentrantWorkspace@:1045, ws=ReentrantWorkspace@:1064, ws=ReentrantWorkspace@:1078, ws=ReentrantWorkspace@:1102, ws=ReentrantWorkspace@:1127, _gws=ReentrantWorkspace@:1292, swp=ReentrantWorkspace@:1328, swp2=ReentrantWorkspace@:1373, ws=ReentrantWorkspace@:1504
+  instruments/developmental_loop_brain.py              [FACULTY] workspace=GlobalWorkspace@:304, workspace=GlobalWorkspace@:528
+  instruments/report_order_probe.py                    [FACULTY] ws=GlobalWorkspace@:660
+  reasoning/rpm_solver.py                              [FACULTY] ws=GlobalWorkspace@:370, shared=GlobalWorkspace@:740, ws_co=GlobalWorkspace@:765, ws_full=GlobalWorkspace@:837, ws_imp=GlobalWorkspace@:859
+  reasoning/train_of_thought.py                        [FACULTY] ws=GlobalWorkspace@:106, ws=GlobalWorkspace@:115, shared=GlobalWorkspace@:302
+
+  75 instantiation sites across 9 modules
+  14 of 75 sites, across 7 modules, are in modules whose declared ROLE is not BUS -- that many PRIVATE, mutually invisible buses
+  NOTE the SITE count is reported and NEVER asserted: it rose on the two commits that did this project's
+  actual P6 work, because a bus self-check building throwaway instances is not more private buses. The
+  MODULE count is the ratchet.
+
+--- PER-MODULE TOPOLOGY ---
+  module                                               role       W   R  sub  owns
+  engine/autonomous_loop.py                            ACTION     3   0    0  yes
+  engine/brain.py                                      FACULTY    3   3    1  yes
+  engine/live_brain.py                                 ACTION     0   2    0  NO (reaches into another module's instance)
+  engine/report_channel.py                             FACULTY    0   1    0  NO (reaches into another module's instance)
+  faculties/access_consciousness.py                    FACULTY    2   7    1  yes
+  faculties/global_workspace.py                        BUS       44  48    7  yes
+  faculties/interoceptive_integration.py               FACULTY    0   1    0  NO (reaches into another module's instance)
+  faculties/reentrant_workspace.py                     BUS       28   6   10  yes
+  instruments/developmental_loop_brain.py              FACULTY    2   0    0  yes
+  instruments/ignition_instrument.py                   FACULTY    4   0    0  NO (reaches into another module's instance)
+  instruments/report_order_probe.py                    FACULTY    1   2    1  yes
+  reasoning/rpm_solver.py                              FACULTY    5   6    0  yes
+  reasoning/spike_chat_lake.py                         FACULTY    1   2    0  NO (reaches into another module's instance)
+  reasoning/train_of_thought.py                        FACULTY    6   2    1  yes
+
+==================================================================================================
+P6 TOPOLOGY -- HALF ONE: does a faculty CONSUME another faculty's output? (condition b)
+==================================================================================================
+  writes  : 99 across 11 modules
+  reads   : 80 across 11 modules
+  subscribe registrations: 21  (NOT counted as reads -- registering is not consuming)
+  72 of 99 writes are inside the 2 bus modules' own self-checks, so real broadcast is 27 of 99 writes
+
+  self-reads     : 62 of 80  (a module reading an instance it built)
+  cross-module   : 3 of 80
+      engine/live_brain.py:362  self.arm.workspace.snapshot  <- instance owned by engine/autonomous_loop.py
+        reader role ACTION: the tick driver: owns tick() and constructs the AutonomousArm it ticks
+      engine/live_brain.py:492  self.arm.workspace.snapshot  <- instance owned by engine/autonomous_loop.py
+        reader role ACTION: the tick driver: owns tick() and constructs the AutonomousArm it ticks
+      faculties/interoceptive_integration.py:231  brain.reentrant.broadcast_to  <- instance owned by engine/brain.py
+        reader role FACULTY: not the bus and not the action path
+  unattributable : 15 of 80  (receiver token bound in more than one module; reported, never counted as a self-read)
+      engine/brain.py:4212  _ws.snapshot
+      engine/brain.py:6850  ws.broadcast
+      engine/report_channel.py:105  workspace.broadcast
+      faculties/access_consciousness.py:819  ac.workspace.broadcast_all
+      faculties/access_consciousness.py:1036  strong.workspace.broadcast_all
+      faculties/access_consciousness.py:1660  strong.workspace.broadcast_all
+      faculties/global_workspace.py:1352  self.current
+      faculties/global_workspace.py:2037  self.current
+      faculties/global_workspace.py:2040  self.broadcast_all
+      faculties/global_workspace.py:2119  self.current
+      faculties/global_workspace.py:2122  self.broadcast_all
+      instruments/report_order_probe.py:618  ws.current
+      instruments/report_order_probe.py:909  ws.snapshot
+      reasoning/spike_chat_lake.py:1072  ws.snapshot
+      reasoning/spike_chat_lake.py:1626  ws.snapshot
+
+  named subscribers registered: 6; drained by a broadcast_to/inbox read: 2 of 6
+      NEVER DRAINED  'language'  registered at engine/brain.py:968, faculties/reentrant_workspace.py:836
+      NEVER DRAINED  'loser'  registered at faculties/reentrant_workspace.py:1129 (bus self-check control)
+      NEVER DRAINED  'subbed'  registered at faculties/reentrant_workspace.py:943 (bus self-check control)
+      NEVER DRAINED  'winner'  registered at faculties/reentrant_workspace.py:1128 (bus self-check control)
+
+  FACULTY-to-FACULTY reads (BOTH endpoints FACULTY): 1
+  ... under the OLD one-sided filter (reader role only): 1  -- the difference is
+      a faculty reading the ACTION path's bus, which P6 calls the DEFECT, not the satisfaction.
+
+--------------------------------------------------------------------------------------------------
+  WRITERS READ BY NOBODY: 7 of 11 writer modules
+--------------------------------------------------------------------------------------------------
+    faculties/access_consciousness.py                    [FACULTY] 2 write(s) at :486, :768
+      writes into: faculties/access_consciousness.py
+    instruments/developmental_loop_brain.py              [FACULTY] 2 write(s) at :338, :561
+      writes into: instruments/developmental_loop_brain.py
+    instruments/ignition_instrument.py                   [FACULTY] 4 write(s) at :133, :134, :329, :331
+      writes into: UNATTRIBUTABLE
+    instruments/report_order_probe.py                    [FACULTY] 1 write(s) at :686
+      writes into: UNATTRIBUTABLE
+    reasoning/rpm_solver.py                              [FACULTY] 5 write(s) at :373, :768, :770, :841, :865
+      writes into: reasoning/rpm_solver.py
+    reasoning/spike_chat_lake.py                         [FACULTY] 1 write(s) at :1153
+      writes into: UNATTRIBUTABLE
+    reasoning/train_of_thought.py                        [FACULTY] 6 write(s) at :127, :164, :172, :199, :337, :344
+      writes into: reasoning/train_of_thought.py
+
+    3 of these are counted ONLY because this static walk cannot attribute
+    the instance they write into -- the residual false-red channel of this ceiling, not a finding
+    about the tree: instruments/ignition_instrument.py, instruments/report_order_probe.py, reasoning/spike_chat_lake.py
+
+==================================================================================================
+P6 TOPOLOGY -- HALF TWO: is the route TYPED AND DECLARED? (condition a) -- connectome diff
+==================================================================================================
+  connectome.py: 43 nodes / 91 edges across 16 regions (5 effector edges have no region and are dropped)
+  declared: 47 directed region pairs -> 40 undirected
+  imported: 47 directed region pairs -> 32 undirected
+  Rust half: native/ PRESENT (8 .rs files) -> 1 directed Rust region pairs (0 between connectome regions, counted above), 0 pairs via _native exports
+  NATIVE TARGETS UNMAPPED: 0 (printed, never dropped; import_manifest asserts them)
+  NATIVE EXPORTS ATTRIBUTED: 2 (exports in no connectome region -> the regions of their Python users; printed, never dropped)
+      <no regioned Python module>: _native.panic_probe (crate-root export; its body reaches no regioned Rust module)
+      faculties/prefrontal_executive.py: _native.pfc_decide (crate-root export; its body reaches cortex, rng)
+  Rust blind spots: macro bodies are opaque tokens (calls inside vec!/azip!/s! are not seen as calls); names resolve by last path segment within a crate (aliases/paths approximate); all #[cfg] items parsed regardless of features; #[cfg_attr(.., pyclass(..))] wrapped PyO3 attributes are not read; #[cfg(test)] on a let/expression STATEMENT inside a production fn is not marked cfg_test (only test fns, test mods and test-gated items are), so that test-only call counts as a wire (over-count only); macro_rules!/proc-macro/build.rs generated code is invisible; export map: m.add("X", ..), add_wrapped(wrap_pymodule!(..)) and nested declarative #[pymodule] mods are not resolved (nested names are flattened to the top level); export map bindings: only `let` and plain `=` assignments to a bare name are tracked; for / if-let / match / closure parameters and typed or destructured patterns are not, so a wrapper rebound by one keeps the earlier binding; an assignment inside an inner block or branch is read with let visibility (not seen outside that block); production fixpoint: a file seeded production (under src/) that is ALSO loaded through `#[path]` is not treated as a mod-rs file, so a `#[path]` inside its inline module resolves under <stem>/ (fixture: lib.rs `#[path = "shared.rs"] pub mod shared;` + shared.rs `mod q { #[path = "../../tests/reference.rs"] pub mod reference; }` leaves tests/reference.rs test code); export map, known wrong (Codex r7, evidence/codex7-repro.log): an assignment whose block RHS creates and discards a wrapper (`f = { let _u = wrap(decay)?; f };`) binds the discarded wrapper; binding convention for sndl-python: declarative `#[pymodule_export]` only, no wrapper handles; native_dormancy: two inline modules with the same child name loaded through `#[path]` resolve an unqualified reference to the FIRST declared child (Codex r7 reader 2; prediction, not run); python refs: importlib.import_module / getattr(_native, name) are dynamic (getattr gives <module>); a .py that fails to parse is skipped here (ruff/import gates red it); exits (schema 3): only the fn body's own tail is a tail exit (a nested block's tail is not), a `return` inside a closure is attributed to the enclosing fn, and a `?` early return is no exit fact; binops are syntax only (a call through a non-path callee `(f)()` is neither a call nor a binop fact); a path into ANOTHER crate (`sndl_core::x`) from a regioned file resolves only when that crate's root is in the facts; a `#[path]`-relocated file keeps the region of its on-disk directory; an export in no connectome region (the binding's own #[pyfunction] in a crate root or a binding submodule) is attributed to its Python users' regions by what its body CALLS through the file's `use` aliases, following same-file FREE helpers called by bare name (the last non-test fn of that name wins); a #[pyclass] reaches through the fns of every production #[pymethods] impl, in any file, whose self type's LAST path segment is its Rust name (a same-named type elsewhere is conflated, a `type` alias as the self type is missed); a non-call path in its body (a struct literal, a const), a helper called by a qualified path or a method call (`self.helper()`) or defined in another file, and a `*` import's uses are not read; a binding file's own `use` that no export body calls forms no connectome pair (a crate root has no region, a binding submodule's is no connectome region); a #[pyclass] DEFINED in a regioned file (src/<region>.rs) whose #[pymethods] impl sits in a binding file is not read for reach: its pair from the binding body is dropped and nothing prints (B4 re-review E1); `use` inside an inline mod resolves from the file's module (native_dormancy._Tree); a `pub use` re-export met mid-path, or a path revisiting a module already walked, counts the walked chain; a file in no mod tree still counts (an unresolved `#[path]` include must not escape); `reach` follows the LAST same-name declaration; `#[cfg_attr(test, path = ..)]` is one declaration; in a lib+bin crate `crate::` from the bin resolves against lib.rs
+  Python-side blind spots: dynamic getattr(_native, name); names re-exported through a non-governed module; a `_native` name re-exported through another module (`snn_data_lake/__init__.py`, a facade) counts only that module's own use, never its importers': a top-level module belongs to no region, so an export used only that way prints as `<no regioned Python module>`; a `_native` SUBMODULE path (`from snn_data_lake._native.sub import x`, `import snn_data_lake._native.sub`) is printed UNMAPPED, never mapped
+  UNDIRECTED because an import is a REACH, not a signal direction: 13 of the directed
+  mismatches are the exact REVERSE of a declared edge, so a directed diff measures that artifact.
+
+  FINDING 1 -- declared route, NO import path in either direction: 19 of 40
+    (no code path exists, so the declaration provably carries nothing)
+      amygdala <-> hippocampus
+      amygdala <-> hypothalamus
+      amygdala <-> medulla
+      amygdala <-> olfactory
+      amygdala <-> thalamus
+      basal_ganglia <-> thalamus
+      cerebellum <-> medulla
+      cerebellum <-> thalamus
+      cortex <-> epithalamus
+      cortex <-> olfactory
+      epithalamus <-> midbrain
+      hippocampus <-> hypothalamus
+      hypothalamus <-> pons
+      hypothalamus <-> thalamus
+      medulla <-> neuromodulation
+      midbrain <-> thalamus
+      neuromodulation <-> pons
+      neuromodulation <-> thalamus
+      pons <-> thalamus
+
+  FINDING 2 -- regions that reach each other in code with NO declared route: 11 of 32
+    (P6 condition (a) exactly: reachable, but not through a TYPED DECLARED route)
+      basal_ganglia <-> brainstem   (imports: brainstem->basal_ganglia)
+      brainstem <-> cerebellum   (imports: brainstem->cerebellum, cerebellum->brainstem)
+      brainstem <-> claustrum   (imports: brainstem->claustrum)
+      brainstem <-> epithalamus   (imports: brainstem->epithalamus)
+      brainstem <-> hippocampus   (imports: brainstem->hippocampus, hippocampus->brainstem)
+      brainstem <-> medulla   (imports: brainstem->medulla)
+      brainstem <-> neuromodulation   (imports: brainstem->neuromodulation, neuromodulation->brainstem)
+      brainstem <-> thalamus   (imports: brainstem->thalamus)
+      cerebellum <-> cortex   (imports: cerebellum->cortex, cortex->cerebellum)
+      cortex <-> hypothalamus   (imports: cortex->hypothalamus, hypothalamus->cortex)
+      hypothalamus <-> neuromodulation   (imports: neuromodulation->hypothalamus)
+
+    8 of 11 have `brainstem` as an endpoint -- the single action gate reaching
+    faculties directly. That is the defect P6 names, found from the structural side.
+  MANIFEST-SOURCED WALK (T023, report-only -- the ratchet verdict never reads this):
+    declared port-to-port edges :   20   vs measured faculty-to-faculty reads : 1
+    declared typed ports        :   38   (no AST analogue -- the declared surface itself)
+    declared REF escape hatches :    0   (audited census)
+
+==================================================================================================
+P6 CRITERIA -- ratchets. Baseline DERIVED at 4fc5fb1c on 2026-08-06, zero slack.
+==================================================================================================
+  [OK ] cross_module_reads               3 >= 3    reads that reach an instance owned by another module must not fall
+  [OK ] private_instance_modules         7 <= 7    modules holding a PRIVATE workspace instance must not rise
+  [OK ] undeclared_import_pairs         11 <= 11   region pairs that import each other with NO declared connectome route must not rise
+  [OK ] unimplemented_declared_pairs    19 <= 19   declared connectome routes with NO import path in either direction must not rise
+  [OK ] unread_writer_modules            7 <= 7    writer modules writing only into instances nobody else reads must not rise
+
+  faculty-to-faculty reads = 1 (moved off 0 at T039h). FLOOR + IDENTITY pinned by
+  tests/test_interoceptive_specialist.py::test_the_faculty_to_faculty_count_is_no_longer_zero,
+  which reds if the read disappears or re-resolves to a non-faculty owner.
+  NOT ASSERTED: private instance SITES = 14, raw reads = 80, raw writes = 99.
+  The site count fires on the FIX (measured: it rises on 2 of the 5 steps across the 6 commits swept in
+  this file's header, both of them P6 work). The raw read count is +157% an artifact of one name added
+  to the API table. Neither is a quantity a ratchet may hold.
+
+  P6 GATE OK: all 5 ratchets hold.
+===== rc=0 :: tools/p6_gate.py --assert (end 21:08:29)
+preflight: locks absent, free RAM 5683 MB, 21:08:29
+===== tools/dependency_ledger.py --assert (start 21:08:29)
+==============================================================================
+dependency_ledger -- every import declared, every declaration used (P7)
+==============================================================================
+scanned 411 files under src/, 31 distributions in pyproject
+
+--- UNDECLARED: imported under src/ but absent from pyproject ---
+  (none)
+
+--- UNUSED: declared in pyproject, imported nowhere under src/ ---
+  (none)
+
+--- MISDESCRIBED: pyproject's prose about its dependencies vs its own lists ---
+  (none)
+
+--- UNUSED CRATES: declared in a tracked Cargo.toml, named by no Rust source ---
+  EXEMPT proc-macro2: tools/rsfacts declares proc-macro2 ONLY to switch on its `span-locations` feature (syn's line/column numbers come from it, and rsfacts prints lines); the crate is never named in source, so no `use` or path can mark it used. Removing the declaration silently drops every fact's line number.
+
+UNDECLARED: 0   UNUSED: 0   MISDESCRIBED: 0   EXEMPT: 1   ALL_EXCLUDES: 7
+CRATES UNUSED: 0   EXEMPT_CRATES: 1
+  EXEMPT pillow: TRANSITIVE, declared explicitly on purpose. `[hf] = datasets, huggingface-hub, pillow` -- `datasets` needs pillow to decode Image features, which sensorimotor/hf_stream.py streams. SEPARATELY TRACKED (specs/010 T021): substrate/arm_view.py::encode_png() hand-writes a PNG encoder while pillow sits declared here, which docs/POLICIES.md names as P7 incident #4 (the 'hand-written PNG encoder' row of P7's incident table). Adopting pillow there and DELETING the hand-rolled encoder is the P7+P2 move; it needs a measurement of what it buys, so it is not done here. Both citations were LINE numbers until 2026-08-04 and both had rotted -- `arm_view.py:46-74` landed on the frame-size constants and `POLICIES.md:819` on a P6 paragraph. Named by SYMBOL and by SECTION only: the 2026-08-04 correction still carried 'the def is at :55', and by the next morning encode_png had moved to :59 under an unrelated edit -- a replacement line cite rots on the same timescale as the one it replaced, which is the argument for not writing one at all.
+
+gate OK: every import is declared, every declaration is used, prose matches lists
+===== rc=0 :: tools/dependency_ledger.py --assert (end 21:08:43)
+preflight: locks absent, free RAM 5753 MB, 21:08:43
+===== tools/red_reachability.py --assert (start 21:08:43)
+==============================================================================
+red_reachability -- a criterion that cannot fail is not a measurement (P8)
+==============================================================================
+scanned 411 files under src/, found 30 criteria
+native/ PRESENT (8 .rs files); Rust criteria 0
+  Rust BLIND SPOTS: macro bodies are opaque tokens (calls inside vec!/azip!/s! are not seen as calls); names resolve by last path segment within a crate (aliases/paths approximate); all #[cfg] items parsed regardless of features; #[cfg_attr(.., pyclass(..))] wrapped PyO3 attributes are not read; #[cfg(test)] on a let/expression STATEMENT inside a production fn is not marked cfg_test (only test fns, test mods and test-gated items are), so that test-only call counts as a wire (over-count only); macro_rules!/proc-macro/build.rs generated code is invisible; export map: m.add("X", ..), add_wrapped(wrap_pymodule!(..)) and nested declarative #[pymodule] mods are not resolved (nested names are flattened to the top level); export map bindings: only `let` and plain `=` assignments to a bare name are tracked; for / if-let / match / closure parameters and typed or destructured patterns are not, so a wrapper rebound by one keeps the earlier binding; an assignment inside an inner block or branch is read with let visibility (not seen outside that block); production fixpoint: a file seeded production (under src/) that is ALSO loaded through `#[path]` is not treated as a mod-rs file, so a `#[path]` inside its inline module resolves under <stem>/ (fixture: lib.rs `#[path = "shared.rs"] pub mod shared;` + shared.rs `mod q { #[path = "../../tests/reference.rs"] pub mod reference; }` leaves tests/reference.rs test code); export map, known wrong (Codex r7, evidence/codex7-repro.log): an assignment whose block RHS creates and discards a wrapper (`f = { let _u = wrap(decay)?; f };`) binds the discarded wrapper; binding convention for sndl-python: declarative `#[pymodule_export]` only, no wrapper handles; native_dormancy: two inline modules with the same child name loaded through `#[path]` resolve an unqualified reference to the FIRST declared child (Codex r7 reader 2; prediction, not run); python refs: importlib.import_module / getattr(_native, name) are dynamic (getattr gives <module>); a .py that fails to parse is skipped here (ruff/import gates red it); exits (schema 3): only the fn body's own tail is a tail exit (a nested block's tail is not), a `return` inside a closure is attributed to the enclosing fn, and a `?` early return is no exit fact; binops are syntax only (a call through a non-path callee `(f)()` is neither a call nor a binop fact); a Rust criterion is NO_RED only when it owns no fact (call, method call, index, assign, let, for, macro) and either has no formal input or names none of them at its ONLY exit (schema 3 exit facts), so a literal FAILURE and a single-segment const/static read also count as a literal result; a call through a non-path callee `(f)()` is no fact; a Rust criterion with a receiver (a field read has no fact) or with two or more exits is UNPROVEN whether or not its body reads its inputs; a Python wrapper takes the Rust verdict only through a call whose callee NAME is a `_native` name of that module (python_native_refs); an alias or a helper in between leaves it UNPROVEN; tools/rsfacts is gate tooling, outside the brain rules
+
+--- NO_RED: supported missing-input or invariant-success defects ---
+  (none)
+
+--- TAUTOLOGICAL ASSERTS: assert on a verdict the same scope just computed ---
+  (none)
+
+--- FORMAL INPUT LOADS (syntactic use; not proof of reachable RED) ---
+  arm_config.present                           (d, ir)
+  so101_arm.probe_contact                      (qpos)
+  so101_arm._verdict                           (d, m)
+  brain._growth_gate_verdict                   (trajectory)
+  agency_monitor.t079_verdict                  (got, refusals)
+  counterfactual_sim.probe_error               (sim)
+  dopamine_nuclei.present                      (learn, trial)
+  amdahl_gate._verdict                         (band, tol)
+  binding_instrument.t080_verdict              (got, refusals)
+  delayed_cue.probe_text                       (item)
+  eligible_circuit_census.named_minimums_present (records)
+  everyday_battery.c0_verdict                  (c, h, k, p, s)
+  h01_distance_kernel.verdict                  (K, a, cands, planted_ok, region_valid, sb, sn, sr, sz, upgraded_from)
+  prior_drift_harness.verdict                  (k, results, wrong_valid)
+  prior_drift_harness.format_verdict           (v)
+  recall_audit.load_verdict                    (after, before, tol)
+  replay_hydration.verdict                     (per_seed, seeds)
+  report_order_probe.t081_verdict              (got, refusals)
+  representational_drift.aa_stability_verdict  (dose, fn, n)
+  representational_drift.planted_drift_dose_verdict (fn, n, ref)
+  representational_drift.mov_vs_mov_control_verdict (drift_a, n, seed)
+  representational_drift.author_agreement_verdict (ceil, ours, self_mad, theirs)
+  rpe_charge.tier_verdict                      (requested, st)
+  rpe_charge.verdict                           (key, tail)
+  sleep_plasticity_ab.verdict                  (diffs, kind, name, seeds)
+  competitive_learning.present                 (learn, rate_vector, reset_before, rng, steps, sup_current, sup_unit)
+  interaction_learning.g0_verdict              (results)
+  interaction_learning.g0b_verdict             (results)
+  interaction_learning.g0c_verdict             (results)
+  lake_migrate._verdict                        (report)
+
+--- UNPROVEN: no supported defect established; reachable RED still requires evidence ---
+  arm_config.present                           external/unsupported control
+  so101_arm.probe_contact                      global/nonlocal binding
+  so101_arm._verdict                           external/unsupported control
+  brain._growth_gate_verdict                   external/unsupported control
+  agency_monitor.t079_verdict                  external/unsupported control
+  counterfactual_sim.probe_error               external/unsupported control
+  dopamine_nuclei.present                      external/unsupported control
+  amdahl_gate._verdict                         external/unsupported control
+  binding_instrument.t080_verdict              external/unsupported control
+  delayed_cue.probe_text                       input use observed; reachability unproven
+  eligible_circuit_census.named_minimums_present explicit refusal/yield path
+  everyday_battery.c0_verdict                  external/unsupported control
+  h01_distance_kernel.verdict                  external/unsupported control
+  prior_drift_harness.verdict                  external/unsupported control
+  prior_drift_harness.format_verdict           external/unsupported control
+  recall_audit.load_verdict                    input use observed; reachability unproven
+  replay_hydration.verdict                     nested scope may access formal input
+  report_order_probe.t081_verdict              external/unsupported control
+  representational_drift.aa_stability_verdict  input use observed; reachability unproven
+  representational_drift.planted_drift_dose_verdict external/unsupported control
+  representational_drift.mov_vs_mov_control_verdict input use observed; reachability unproven
+  representational_drift.author_agreement_verdict input use observed; reachability unproven
+  rpe_charge.tier_verdict                      input use observed; reachability unproven
+  rpe_charge.verdict                           external/unsupported control
+  sleep_plasticity_ab.verdict                  explicit refusal/yield path
+  competitive_learning.present                 external/unsupported control
+  interaction_learning.g0_verdict              external/unsupported control
+  interaction_learning.g0b_verdict             external/unsupported control
+  interaction_learning.g0c_verdict             input use observed; reachability unproven
+  lake_migrate._verdict                        input use observed; reachability unproven
+
+--- NO FORMAL INPUTS (global/call-backed cases may remain UNPROVEN) ---
+
+NO_RED: 0   TAUTOLOGICAL: 0   READS_SYSTEM: 30   EXEMPT: 0   UNPROVEN: 30   NO_FORMAL: 0
+
+  NOTE: this gate detects bounded static defects. Input loads and exit 0 do not prove
+  reachable RED or meaningful measurement. UNPROVEN needs constructed controls and review.
+
+gate OK: no supported defect found; reachability UNPROVEN
+===== rc=0 :: tools/red_reachability.py --assert (end 21:08:46)
+preflight: locks absent, free RAM 5808 MB, 21:08:46
+===== -m snn_data_lake.gates.null_scale_gate --assert (start 21:08:46)
+P8 NULL-SCALE GATE -- every null names its scale; deletion on a null waits for a re-test
+  files scanned: 146
+  statements: 34
+  grandfathered: 33
+  NULL-RECORDs: 14
+  RETEST-RECORDs: 0
+  R-UNRECORDED skips by name: specs/022-unified-brain-arc/evidence/p8-null-scale-gate.md, specs/022-unified-brain-arc/evidence/null-scale-triage.md
+  STRUCTURAL (printed for review): specs/022-unified-brain-arc/evidence/null-scale-triage.md:107 faculty-to-faculty workspace route (SC-001): STRUCTURAL: the language subscriber's broadcast was byte-identical to the action one on 20 of 20 ticks and has zero call sites
+  STRUCTURAL (printed for review): specs/022-unified-brain-arc/evidence/null-scale-triage.md:121 lake compactor and block tier (collateral of the pager removal): STRUCTURAL: the compactor's pager-dependent halves had no non-pager consumer, checked by a positive-controlled grep
+  STRUCTURAL (printed for review): specs/022-unified-brain-arc/evidence/null-scale-triage.md:193 linear two-level H-JEPA core module (v3.13): STRUCTURAL: both levels use spectrally contractive linear predictors that saturate to a fixed point under multi-step rollout
+  HARM (printed for review): specs/022-unified-brain-arc/evidence/null-scale-triage.md:64 reservoir build of the live latent floor (commit D, not landed): NOT-NEEDED: harm the planted k=1 order read failed on every seed, 1.61 / 5.87 / 18.9 at 10 cycles
+  LIMIT: the gate cannot judge a STRUCTURAL argument, whether a NOT-NEEDED: harm claim passed its pre-registered bar, or whether a re-test used the right axis; all three stay review-enforced. Scoping is spec-literal: a section runs from its heading (# or setext === / ---) to the next heading of the same or higher level, so one NULL-RECORD of any method covers every statement in its section, a record under a sub-heading included.
+null_scale_gate assert OK
+===== rc=0 :: -m snn_data_lake.gates.null_scale_gate --assert (end 21:08:47)
+preflight: locks absent, free RAM 5785 MB, 21:08:48
+===== -m snn_data_lake.gates.eprop_transport_gate (start 21:08:48)
+==============================================================================
+E-PROP TRANSPORT GATE -- a transposed weight may not reach a weight update
+==============================================================================
+scanned 411 modules under src/snn_data_lake/
+
+--- GOVERNED TIER (asserted) ---
+  (none)
+
+--- OUTSIDE THE GOVERNED TIER (reported, not asserted) ---
+  (none)
+
+--- EXEMPT (owner-granted, read from GRADIENT_CLAIM; each must match a real finding) ---
+  reasoning.gf.train:1857   w2 transposed -> updates w1   [ungoverned]
+      not a learning rule this project is trying to make good -- it is the Gc arm that main_sl() requires to LOSE (in-dist 100%, OOD 25% against the inducer's 100%). Owner-adjudicated 2026-08-15 and exempted in eprop_transport_gate.EXEMPT, which FR-019 retires INTO this registry so exactly one hand-maintained record of the disposition survives. Do NOT port it to e-prop: a weaker learner would satisfy mdl_ok < ind_ok for the wrong reason
+
+--- INDEX-SWAP TRANSPOSE (the loop spelling; governed half asserted) ---
+  ungoverned reasoning.eprop:248   Wrec: writes [j][k], reads [k][j]
+
+--- W6 SYMMETRIC SPELLING: error x forward weight (REPORT-ONLY, not asserted) ---
+  governed   plasticity.eprop_kernel:371   err x W_out
+  ungoverned reasoning.eprop:214   err x Wout
+  ungoverned reasoning.eprop:244   dy x Wout
+  governed   sensorimotor.eprop_nmnist:323   err x W_out
+  governed   sensorimotor.eprop_shd:313   err x W_out
+  root       training/eprop_lm.py:176   err x wout
+  root       training/eprop_lm_alif.py:242   err x wout
+  root       training/eprop_lm_alif.py:245   up x W_ff
+  W6 governed/ungoverned/root: 3/2/3
+  W6 taint follows plain aliases and arithmetic (x = err, -err, err * 2, err[:, 0], a, b = err, 1,
+  s += err) in ONE function, in execution order. It does NOT follow calls (tanh/relu),
+  comprehensions (list/dict/set), a walrus, a for-loop target, a starred unpack past the first
+  slot, loop-carried flow, a may-taint cleared on one branch, or a value
+  handed to another function (by design). F.linear(err, W) with W in the non-transposed layout
+  may be a false positive.
+  Name-driven hits are possible too: a lambda parameter or a `with ... as err2` target named like an
+  error fires on the name alone (harmless while W6 is report-only).
+  W6 reads NAMES: a renamed error variable or a neutral weight name is invisible to it, and it
+  also fires on an error carried into an ACTIVATION (the predictive_coding class). It is a floor,
+  not the count, and it must not be promoted to --assert without a weight-update-target test.
+
+GOVERNED: 0   UNGOVERNED: 0   EXEMPT: 1   SWAP gov/ung: 0/1
+
+  BLIND SPOT, stated so a green is not over-read. The FIRST rule keys on an EXPLICIT
+  transpose, and the transport retired from faculties/mlp_q.py was spelled by
+  SINGLE-ROW INDEXING -- 'w2i = W2[a]' then 'dh = err * w2i[j]' -- with no '.T' and no
+  reversed index PAIR, so neither rule here catches that spelling. The wider rule that
+  would was built, scored 59 findings including mlp_q's own SHIPPED fix, and was
+  rejected -- see this module's docstring.
+
+  WHAT THE SECOND RULE CLOSED, 2026-08-15: an explicit transpose is an ARRAY-LIBRARY
+  spelling, and reasoning/eprop.py hand-rolls reverse-mode BPTT in pure math/random
+  loops with NO numpy and NO '.T' anywhere. That file was invisible to this walk
+  entirely -- not a finding, not a census entry. INDEX-SWAP now sees it. It is not a
+  violation (Net.grad_bptt is the independent gradient the invariant's own cosine
+  clause REQUIRES) and it is ungoverned, so it REPORTS; but a module hand-rolling
+  backprop in loops no longer passes this gate silently on the day it is promoted.
+
+--- RUST: native/ (ALL governed, asserted) ---
+  native/ PRESENT (8 .rs files)
+  RUST findings: 0
+  RUST BLIND SPOTS: macro bodies (azip!, vec![w.t()]) are opaque tokens; row()/column()/index_axis element reads -- the mlp_q analogue -- are not a transpose here; flow stays inside ONE fn (cross-fn flow is invisible); same-named fns in one file share taint; flat w[a * N + b] indexing; a weight aliased to a differently-named local is not weight-ish; a tuple `let` taints every name it binds; tr_mul/ad_mul and the writers (gemv_tr, gemm_tr, gemm_ad, gemv_ad, tr_copy_from, ad_copy_from) taint through a weight-ish ARGUMENT NAME at the positions `_RS_TRANSPOSE_ARG_AT` lists (tr_mul transposes its RECEIVER; the weight argument is the same e^T W product); only the writers taint their receiver (a bare `y` that aliases a weight is invisible); taint is scoped by rsfacts' block path on lets and method calls; an ASSIGNMENT carries none, so its scope is inferred from the lets/calls inside its RHS and the nearest one before it: a shadow in a sibling block that closes right before an assignment still hides the outer name there; names inside a nested block of an RHS read the deepest inner scope; a `let` whose init holds a block is read at its START (its inner events come later), so a writer temporary discarded inside a `let` block still taints the let; only an ASSIGNMENT's RHS is cut to the value its blocks produce (their tail expressions); PROVISIONAL (R0.2 frozen at fold 5, PREREG addendum 8): the taint model is per-fn with inferred scopes, and these shapes are KNOWN FALSE GREENS (evidence/codex7-repro.log, sweep-fold5): a writer inside an inner block whose receiver is used after the block; if/else branches of one RHS (the first deepest scope is read for both); a `loop { break <transposed> }` value; an outer tainted name used after a block that shadowed it (`self.w3 += &d`). Re-panel this Rust half, or replace it with scoped dataflow, BEFORE any Rust code that updates weights lands (L5 trainers are paused, plan section 12)
+  rust_facts BLIND SPOTS: macro bodies are opaque tokens (calls inside vec!/azip!/s! are not seen as calls); names resolve by last path segment within a crate (aliases/paths approximate); all #[cfg] items parsed regardless of features; #[cfg_attr(.., pyclass(..))] wrapped PyO3 attributes are not read; #[cfg(test)] on a let/expression STATEMENT inside a production fn is not marked cfg_test (only test fns, test mods and test-gated items are), so that test-only call counts as a wire (over-count only); macro_rules!/proc-macro/build.rs generated code is invisible; export map: m.add("X", ..), add_wrapped(wrap_pymodule!(..)) and nested declarative #[pymodule] mods are not resolved (nested names are flattened to the top level); export map bindings: only `let` and plain `=` assignments to a bare name are tracked; for / if-let / match / closure parameters and typed or destructured patterns are not, so a wrapper rebound by one keeps the earlier binding; an assignment inside an inner block or branch is read with let visibility (not seen outside that block); production fixpoint: a file seeded production (under src/) that is ALSO loaded through `#[path]` is not treated as a mod-rs file, so a `#[path]` inside its inline module resolves under <stem>/ (fixture: lib.rs `#[path = "shared.rs"] pub mod shared;` + shared.rs `mod q { #[path = "../../tests/reference.rs"] pub mod reference; }` leaves tests/reference.rs test code); export map, known wrong (Codex r7, evidence/codex7-repro.log): an assignment whose block RHS creates and discards a wrapper (`f = { let _u = wrap(decay)?; f };`) binds the discarded wrapper; binding convention for sndl-python: declarative `#[pymodule_export]` only, no wrapper handles; native_dormancy: two inline modules with the same child name loaded through `#[path]` resolve an unqualified reference to the FIRST declared child (Codex r7 reader 2; prediction, not run); python refs: importlib.import_module / getattr(_native, name) are dynamic (getattr gives <module>); a .py that fails to parse is skipped here (ruff/import gates red it); exits (schema 3): only the fn body's own tail is a tail exit (a nested block's tail is not), a `return` inside a closure is attributed to the enclosing fn, and a `?` early return is no exit fact; binops are syntax only (a call through a non-path callee `(f)()` is neither a call nor a binop fact)
+  tools/rsfacts is gate tooling, out of scope for brain rules (named, not scanned).
+
+gate OK
+E-PROP TRANSPORT GATE self-check
+  RED    jepa PRE-FIX -- Wz^T gp into the predictor's own gradient (closed 2026-08-04)
+  RED    the same, spelled .t() -- an import style may not evade a rule
+  green  predictive_coding LIVE -- w1.T feeds an ACTIVATION, adjudicated NOT a violation
+  green  predictive_coding's weight rule -- local Hebbian outer product, no transpose in it
+  green  a forward matmul through a transposed weight -- reads, never updates
+  green  transposing an INPUT, not a weight
+  BLIND  mlp_q PRE-FIX -- transposed by INDEXING, no '.T' in the source
+  RED    a weight written [j][k] and read [k][j] -- the loop-spelled transpose
+  green  a symmetry validator comparing both orders -- enforces, never transports
+  RED    W6 symmetric `err @ W_out`
+  RED    W6 symmetric `err @ w.T`
+  RED    W6 scalar `Wout[j] * err[t]`
+  green  W6 fixed random feedback `delta @ B.T`
+  green  W6 a forward matmul `x @ W.T`
+  BLIND   W6 a renamed error variable `e2 @ W_out` -- disclosed, not asserted
+  BLIND   W6 a neutral weight name `err @ M` -- disclosed, not asserted
+  BLIND   W6 error through a call `h = tanh(err); h @ W_out` -- disclosed, not asserted
+  BLIND   W6 a walrus `(h := err) @ W_out` -- disclosed, not asserted
+  BLIND   W6 a conditional reassignment `x = err; if c: x = 0; x @ W_out` (a clean branch clears the may-taint) -- disclosed, not asserted
+  BLIND   W6 a cross-function chain `h = a(err); h @ W_out` (taint stays inside one function, by design) -- disclosed, not asserted
+  BLIND   W6 a sink in another function `lin(err, W)` whose body is `x @ W_out` (by design) -- disclosed, not asserted
+  BLIND   W6 error through a comprehension `h = [e * 2 for e in err]; h @ W_out` -- disclosed, not asserted
+  BLIND   W6 a for-loop target `for e in errs: e @ W_out` -- disclosed, not asserted
+  BLIND   W6 a for-loop tuple target `for a, b in zip(err, xs): a @ W_out` -- disclosed, not asserted
+  BLIND   W6 a starred unpack past the first slot `a, *b = 1, err, 2; b @ W_out` -- disclosed, not asserted
+  BLIND   W6 a dict comprehension `{k: v for k, v in err.items()}; @ W_out` -- disclosed, not asserted
+  BLIND   W6 a set comprehension `{e for e in err}; @ W_out` -- disclosed, not asserted
+  RED    W6 layer chain `up = P * lsig; lsig[0] = up @ W_ff[1]`
+  RED    W6 `F.linear(err, W_out.t())`
+  RED    W6 method receiver `err.matmul(W_out)`
+  RED    W6 method receiver `err.mm(W_out)`
+  RED    W6 method receiver `err.dot(Wout)`
+  RED    W6 keyword operands `torch.matmul(input=err, other=W_out)`
+  RED    W6 keyword operands `F.linear(input=err, weight=W_out)`
+  RED    W6 functional transpose `err @ torch.transpose(W_out, 0, 1)`
+  RED    W6 taint stays inside one function: exactly 1 site, the forward product elsewhere is clean
+  RED    W6 taint is in execution order: exactly 1 site, the product BEFORE the transport is clean
+  RED    W6 a clean reassignment clears the taint: exactly 1 site
+  RED    W6 alias `x = err; x @ W_out`
+  RED    W6 alias chain `x = err; y = x; y @ W_out`
+  RED    W6 scaled `x = err * 2; x @ W_out`
+  RED    W6 negated `x = -err; x @ W_out`
+  RED    W6 sliced `x = err[:, 0]; x @ W_out`
+  RED    W6 annotated `x: int = err; x @ W_out`
+  RED    W6 aug-assign `s = 0; s += err; s @ W_out`
+  green  W6 a tuple unpack carries per destination: `a, b = err, x; b @ W.T` is clean
+  RED    W6 a tuple unpack still carries its own destination: `a, b = err, x; a @ W_out`
+  green  W6 a call is not followed: `x = err; h = reset(x); h @ W.T` is clean
+  green  W6 a lambda is its own scope: `x = err; lambda x: x @ W.T` is clean
+  green  W6 a clean ANNOTATED reassignment clears: `h = err; h: object = x; h @ W.T`
+  RED    W6 a tuple unpack reads the PRE-assignment taint: `a = err; a, b = x, a; b @ W` carries a into b
+  RED    W6 a product in one destination's source does not taint its sibling: `a, b = err @ W_out, x; b @ W.T`
+  RED    W6 an augmented product `lsig = err; lsig *= Wout[j]`
+  RED    W6 tuple unpack `a, b = err, 1; a @ W_out`
+  BLIND   W6 a LOOP-CARRIED taint (the value is tainted only on the NEXT iteration) -- disclosed, not asserted
+  RED    W6 fires on a frozen reconstruction of eprop_kernel's symmetric spelling
+  RED    W6 scan_signals finds a planted fixture learner (the scanner itself, not the detector)
+  report W6 live tree (a FLOOR): 5 package site(s), 1 in plasticity/eprop_kernel.py (0 there is the expected state AFTER the 17a conversion, not a failure)
+  green  registry exemptions: 1 entry(ies), every one still matching a real finding
+  RED    a planted exemption matching no finding -- staleness check fires
+  RED    Rust ['T1', 'T2']; green twin 0; live: native/ PRESENT (8 .rs files)
+  RED    Rust fold-1 ['T1', 'T1', 'T1']; green twin 0
+  RED    Rust fold-3 ['T1', 'T1', 'T1', 'T1', 'T1']; green twin 0
+  RED    Rust fold-4 ['T1', 'T1', 'T1']; green twin 0
+  RED    Rust fold-5 ['T1', 'T1', 'T1', 'T1', 'T1', 'T1', 'T1', 'T1']; green twin 0
+self-check OK: 6 constructed cases, 411 modules scanned, 0 governed
+===== rc=0 :: -m snn_data_lake.gates.eprop_transport_gate (end 21:09:39)
+preflight: locks absent, free RAM 5361 MB, 21:09:40
+===== -m snn_data_lake.gates.gradient_claim_gate (start 21:09:40)
+GRADIENT-CLAIM CENSUS
+  files parsed         : 419
+  rules seen  GOVERNED : 212        <- the ASSERT scope
+  rules seen  ungov.   : 34        <- reported, never asserted
+  rules seen  TOTAL    : 246
+  Rust                 : native/ PRESENT (8 .rs files, 0 Rust rule rows)
+  Rust BLIND SPOTS     : macro bodies are opaque tokens (calls inside vec!/azip!/s! are not seen as calls); names resolve by last path segment within a crate (aliases/paths approximate); all #[cfg] items parsed regardless of features; #[cfg_attr(.., pyclass(..))] wrapped PyO3 attributes are not read; #[cfg(test)] on a let/expression STATEMENT inside a production fn is not marked cfg_test (only test fns, test mods and test-gated items are), so that test-only call counts as a wire (over-count only); macro_rules!/proc-macro/build.rs generated code is invisible; export map: m.add("X", ..), add_wrapped(wrap_pymodule!(..)) and nested declarative #[pymodule] mods are not resolved (nested names are flattened to the top level); export map bindings: only `let` and plain `=` assignments to a bare name are tracked; for / if-let / match / closure parameters and typed or destructured patterns are not, so a wrapper rebound by one keeps the earlier binding; an assignment inside an inner block or branch is read with let visibility (not seen outside that block); production fixpoint: a file seeded production (under src/) that is ALSO loaded through `#[path]` is not treated as a mod-rs file, so a `#[path]` inside its inline module resolves under <stem>/ (fixture: lib.rs `#[path = "shared.rs"] pub mod shared;` + shared.rs `mod q { #[path = "../../tests/reference.rs"] pub mod reference; }` leaves tests/reference.rs test code); export map, known wrong (Codex r7, evidence/codex7-repro.log): an assignment whose block RHS creates and discards a wrapper (`f = { let _u = wrap(decay)?; f };`) binds the discarded wrapper; binding convention for sndl-python: declarative `#[pymodule_export]` only, no wrapper handles; native_dormancy: two inline modules with the same child name loaded through `#[path]` resolve an unqualified reference to the FIRST declared child (Codex r7 reader 2; prediction, not run); python refs: importlib.import_module / getattr(_native, name) are dynamic (getattr gives <module>); a .py that fails to parse is skipped here (ruff/import gates red it); exits (schema 3): only the fn body's own tail is a tail exit (a nested block's tail is not), a `return` inside a closure is attributed to the enclosing fn, and a `?` early return is no exit fact; binops are syntax only (a call through a non-path callee `(f)()` is neither a call nor a binop fact); Rust facts are owned by their innermost enclosing fn (`fn_id`); a closure's facts belong to the fn around it; CLAIM signals are lexical (one intra-crate hop by last path segment); a renamed re-export is missed; GRADIENT_CLAIM is read per file, like the Python per-module constant; tools/rsfacts is gate tooling, outside the brain rules; an optimizer-step receiver must spell opt/optim*; an optimizer step is an `x = ..step(..)` assign to a model/weight-ish target or `.step` on an optim* receiver; `let m = o.step(..)` is not seen; a stepper NESTED as an inner fn and called from an EXACT_GRADIENT fn is owned by the inner fn, not seen (re-panel A); `optim` is matched as a substring: `self.optimal_schedule.step()` counts as an optimizer step (re-panel A)
+  classified local     : 84    governed   84    all
+  classified claimant  : 17    governed   20    all
+  classified reference : 1     governed   2     all
+  classified control   : 5     governed   6     all
+  classified NOT-A-RULE: 101   governed   105   all
+  classified DIRECT-SOLVE: 4     governed   4     all
+      ^ NOT-A-RULE measures ENUMERATION IMPRECISION, not tree health: it counts
+        symbols the recall-biased walk captured that are not learning rules at all.
+        A RISING count means the heuristic wants tightening, never that code got worse.
+  MISSING DECLARATION  : 0     governed   5     all   (ratchet, baseline 0, SATISFIED)
+  UNDETERMINABLE       : 0     governed   20    all   (ratchet, baseline 0, SATISFIED)
+  PHANTOM DECLARATION  : 0     governed   0     all   (ABSOLUTE 0, asserted ALL-scope -- a declared key with no code)
+  unclassified         : 0     governed   0     all   (ABSOLUTE 0, asserted ALL-scope -- a state outside the declared table; must be 0)
+  parse failures       : 0
+  wall-clock           : 4.375s   (reported, NEVER asserted -- FR-013a)
+  a green ratchet means NO WORSE. It never means the scope is correct.
+gate OK: governed tier within every bound, PHANTOM asserted ALL-scope (NO WORSE -- not 'the scope is correct')
+===== rc=0 :: -m snn_data_lake.gates.gradient_claim_gate (end 21:09:44)
+preflight: locks absent, free RAM 6018 MB, 21:09:45
+===== -m snn_data_lake.gates.determinism_gate --assert (start 21:09:45)
+determinism gate [assert] trains BYTE-EQUAL (T=1..16 at P=8, counts=631); V_c=0.0 V_ermv=0.0; broken control: f32 order arms diverged, int64 arms agreed; frac_bits=12 (measured)
+===== rc=0 :: -m snn_data_lake.gates.determinism_gate --assert (end 21:09:46)
+preflight: locks absent, free RAM 5393 MB, 21:09:47
+===== -m snn_data_lake.gates.replay_gate --assert (start 21:09:47)
+G5 replay gate [assert] continuation BYTE-IDENTICAL; omit-positions REFUSED; re-seeded control diverged as it must; parameter mismatch REFUSED
+===== rc=0 :: -m snn_data_lake.gates.replay_gate --assert (end 21:09:47)
+ALL GATES DONE 21:09:47
