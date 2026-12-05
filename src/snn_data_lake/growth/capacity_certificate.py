@@ -216,8 +216,7 @@ def separating_witness(learner, texts, labels, margin=1.0):
     if res.status != 0:
         return None
     w = res.x.reshape(n_lab, d)
-    sink = getattr(learner, "event_sink", None)
-    probe = copy.deepcopy(learner, {} if sink is None else {id(sink): None})
+    probe = _detached_copy(learner)  # every sink out, plain-function sinks included
     for li, neuron in enumerate(probe.neurons):
         neuron.w = [float(v) for v in w[li]]
     reads = [probe.route_text(t) for t in texts]
