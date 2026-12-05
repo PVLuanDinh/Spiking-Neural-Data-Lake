@@ -721,3 +721,19 @@ def test_r_feed_law_never_reads_or_repoints_the_vector(monkeypatch):
     aut.percept_fed(x, feed)
     pure.percept_fed(x, feed)
     assert np.array_equal(seen[0], seen[1]) and np.array_equal(aut._self_w, before)
+
+
+# ---- A25.2 unit red: ALIF at beta 0 is LIF spike for spike on the dev pool ---------------------
+def test_alif_at_beta_zero_is_lif_spike_for_spike_on_the_dev_pool(monkeypatch):
+    from snn_data_lake.growth import neuron_zoo as nz
+    from snn_data_lake.growth.alif_neuron import alif_model
+
+    real = nz.kernel_models
+    monkeypatch.setattr(nz, "kernel_models", lambda lam: dict(real(lam), alif=alif_model(beta=0.0)))
+
+    def train(name):
+        pool = rp.make_pool("lsm", TUNED, 46390, neuron_models=NeuronSpec((name,), "pure"))
+        return np.stack([pool.percept(x) for x in rp.cycled_fixture(1400)])
+
+    lif, alif = train("lif"), train("alif")
+    assert lif.sum() > 0 and np.array_equal(alif, lif)

@@ -100,3 +100,8 @@ Written before any relay or follower diagnostic is computed.
 ## A25.6 Losing positions (recorded)
 Fit beta; a hold line taken from the first quarter of the whole run; a check on the exposed seeds only; an onset
 bar used as a bar.
+
+## A25.7 Beta-0 unit red, run before the 46392 read (2026-12-05)
+tests/test_phase_b_models.py::test_alif_at_beta_zero_is_lif_spike_for_spike_on_the_dev_pool: pure pools on 46390,
+1,400 cycled fixture percepts (1,400 ticks), ALIF with beta = 0 against LIF: spike trains identical (and LIF
+fires). PASS. ALIF goes on to the 46392 read. 46392 is NOT read yet.
