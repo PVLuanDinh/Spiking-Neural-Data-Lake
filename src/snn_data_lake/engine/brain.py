@@ -4213,6 +4213,16 @@ class Brain:
     # distinct-from: faculties/empowerment.py -- latent rollout state.
     # distinct-from: reasoning/pc_active_inference.py -- policy-model state. Phrase
     #   overlap on 'state' only; this is the ONE /api/state telemetry build. Sites read.
+    def _taught_growth_state(self):
+        g = getattr(self, "grower", None)
+        if g is None or g.ledger is None:
+            return {}
+        return {
+            "unposed_unsettled": g.unposed_unsettled(),
+            "closed": g.taught_closed(),
+            "sleeps": int(getattr(self.neuro, "_sleep_n", 0)),
+        }
+
     def state(self):
         """Telemetry for /api/state. Adds a COMPACT self_state view of the evolving self-model."""
         from snn_data_lake.engine.report_channel import _t081_top_margin
@@ -4504,6 +4514,11 @@ class Brain:
                 if self.neuro is not None
                 else {}
             ),
+            # one-grower T6c piece B (2026-12-05): taught problems the grower does NOT hold whose
+            # ledger has an unsettled batch (a crash, or a restart before the re-pose), each with
+            # its age in ledger rows (percept births inflate it) and the grower's sleep count
+            # beside it; and why taught growth is closed, if it is. Empty without a grower/ledger.
+            "taught_growth": self._taught_growth_state(),
             # rank 2b: the prototype learners' persistence, TOP-LEVEL so it is visible on a host
             # with no torch tier too -- None = restored clean or nothing to restore; a string
             # names the refused, failed or dropped record; faults = percepts a learner could not
