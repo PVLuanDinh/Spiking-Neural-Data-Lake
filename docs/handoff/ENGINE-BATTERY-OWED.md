@@ -37,10 +37,13 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | 27 | T102 R1 campaign apparatus (G5 cloud thread) | claude/r1-campaign-1205 @bef8513 | (ask thread) | see its log | docs/handoff/R1-BATTERY-OWED-1205.md (PR 27) |
 | 29 | G9 prereg re-cut (CI1 thread), docs only | claude/g9-recut-1205 @1ddb96e4 | on claude/g9-prereg-1029 @631baa85 | doc gates | -- |
 | -- | Design-row + ticket plan text for cloud readers (docs only, NEVER land: its lane .py files fail ruff) | claude/design-rows-docs-1205 @fceb799e | origin/main | none (not for main) | docs/handoff/design-rows/README.md |
-| 31 | join_fed_unit live-caller design note | (see PR 31) | -- | doc gates | -- |
-| -- | D3 + joined-pool restore | claude/project-thread-uuvpcs | off landing | (ask thread) | -- |
-| -- | Phase B models= on K | claude/project-thread-mk8trc | -- | (ask thread) | -- |
-| -- | G4 Part D downstream arm | claude/project-thread-u43941 | -- | (ask thread) | -- |
+| 30 | F32: posed reads a RESET fork of the reservoir (steps 6-8 thread) | claude/f32-posed-fork-1205 @dc3d7394 | on landing | see 2f | -- |
+| 31 | join_fed_unit live-caller design note | claude/project-thread-a4e6s9 @aad74c9a | main | doc gates | -- |
+| 32 | B8 restart-persistence read: write guard, then restore-by-default | claude/b8-restart-persist-1205 @5115a17d | on landing | full battery; the battery must PROVE determinism (restore-by-default changes boot) | (ask thread) |
+| 33 | Phase B `models=` on K | claude/project-thread-mk8trc @92d1843d | main | full battery (ask thread) | -- |
+| 34 | D3 Change A + joined-pool restore | claude/project-thread-uuvpcs @9dcad227 | main | see its log | docs/handoff/D3-BATTERY-OWED-1205.md (PR 34) |
+| 35 | G10 fresh-start twin | claude/g10-harness-1205 @4db463ef | on PR 23 | full battery; two gate failures INHERITED from PR 23's base | (ask thread) |
+| 36 | G4 Part D downstream arm | claude/project-thread-u43941 @fc0c152d | on PR 23 | full battery (ask thread) | -- |
 | -- | T105 annealing prereg | claude/t105-anneal-prereg-1205 | -- | doc gates (ask thread) | -- |
 | -- | 212 formerly local-only branches (history; not engine rows) | see docs/handoff/LOCAL-BRANCHES-PUSHED-1205.md | -- | none unless a row adopts one | -- |
 | 28 | G10 recursive self-improvement plan amendment (new TOP row; in reviewer debate, nothing decided) | (see PR 28) | -- | doc gates; build rows owed once decided | -- |
@@ -106,7 +109,7 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | posed reader limited to PRODUCTION_ARMS | 304b40f3 | full battery |
 | T0 five-arm test admits post-T0 fault keys (_ADDED_KEYS) | c4e693c0 | full battery |
 | G9 candidate stream key ("g9:candidate:<seed>:<unit>") | 2ac796e6 | test_fcc_e2b_pieces (Brain-level _trace_row tests) + full battery |
-| F32: posed reads a RESET fork of the reservoir | c3160c94 on claude/f32-posed-fork-1205 @29115874 (LOCAL, push awaits Luan) | full battery; run_selfchecks (boot order changed); test_grower five-arm T0; replay_hydration instrument |
+| F32: posed reads a RESET fork of the reservoir | c3160c94 on claude/f32-posed-fork-1205 (PR 30, @dc3d7394) | full battery; run_selfchecks (boot order changed); test_grower five-arm T0; replay_hydration instrument |
 | F32 carried-vs-reset probe (chose RESET) | a292a585, 92af39d4 | none |
 
 ### 2g. G3 / one-grower parts (PR 23), read from its log 2026-12-05
@@ -220,7 +223,9 @@ is not ancestry (counted by merge-base above).
    riw-brain-shape only if its cell passes.
 2. **Engine line:** PR 18 (landing) re-merged onto step 1's head. That clears native_ratchet (retired on PR 14).
    p5b red must be read before the battery.
-3. **Rows on the landing:** PR 26 (G6 d) -> PR 24 (G6 harness, stacked on 26); PR 23 (G3 runners). Each must be
+3. **Rows on the landing:** PR 26 (G6 d) -> PR 24 (G6 harness, stacked on 26); PR 23 (G3 runners) -> PR 35 (G10
+   twin) and PR 36 (G4 Part D), both on PR 23; PR 30 (F32) and PR 32 (B8), both on the landing. PRs 33 and 34 are
+   on main and join at step 4. Each must be
    re-based or merged onto step 2's head (all three were cut from older landing heads: 85be9325 / landing@107).
 4. **Independent rows, onto the same head:** PR 19 (G2; its own end battery and freeze come FIRST, separately, because
    a freeze record is not a code landing), PR 25 (G5 D1), PR 21 (docs).
@@ -267,6 +272,7 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     FR-037..040): OPEN per CLAUDE.md's combined-plan handoff.
 
 ## 5. Change log
+- 2026-12-05: PRs 30-36 rows; land order step 3 extended.
 - 2026-12-05: G6 lines 6-9 + posed_binding; PR 31; four new thread branches; 212 local branches pushed.
 - 2026-12-05: GAP5 correction; new cloud threads; design-rows docs branch.
 - 2026-12-05: PR 28 (G10 RSI, top row) and PR 29 (G9 re-cut).
