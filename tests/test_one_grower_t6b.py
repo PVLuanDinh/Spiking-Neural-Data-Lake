@@ -394,6 +394,9 @@ def test_a_dated_values_change_row_lets_a_held_problem_be_posed_again(tmp_path):
     later.accept_values("2026-12-05 planted amendment: beta 1.5", "planted.md@0000000")
     with pytest.raises(AdmissionRefused, match="nothing changed"):
         later.accept_values("2026-12-05 again", "planted.md")
+    with pytest.raises(AdmissionRefused, match="born units .0. are not in the segment"):
+        later.pose_arm(_arm(), PID, lambda n: [], **kw)  # guard 2's restart form (T6c)
+    later.ledger.record_event({"kind": "unit_retire", "problem_id": PID, "unit_id": 0})
     later.pose_arm(_arm(), PID, lambda n: [], **kw)
     change = [r for r in later.ledger.rows() if r.get("kind") == grower.VALUES_KIND]
     assert len(change) == 1 and change[0]["from"]["beta"] is None and change[0]["to"]["beta"] == 1.5

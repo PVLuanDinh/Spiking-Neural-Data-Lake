@@ -591,6 +591,7 @@ class GrowthLoop:
         *,
         admission,
         resolve_problem,
+        after_admit=None,
     ):
         # The refusal stays an UNBOUND call: a subclass override of require_ready cannot
         # license a loop (tests/test_growth_loop.py pins it). Exactly the base gate: every
@@ -617,6 +618,9 @@ class GrowthLoop:
         # the admission (labels + G7's gate, `make_admission`) and the problem resolver are REQUIRED: no grown
         # unit can reach the learner without a ticket (the 2026-10-04 amendment)
         self.admission, self.resolve_problem = admission, resolve_problem
+        # one-grower T6c: the grower's taught guard 2, called right after the learner's admit with
+        # (loop, units, the segment before); None on a bare loop (tests only)
+        self.after_admit = after_admit
         self._ran = False
 
     def _may_grow(self, rec):
@@ -675,6 +679,8 @@ class GrowthLoop:
         self.learner.admit(
             units, labels, ticket
         )  # a conforming adapter appends through grown_code.admit_rows (none exists in src yet: the learner port waits on R2's P1)
+        if self.after_admit is not None:
+            self.after_admit(self, units, before)
         if (
             not ticket.consumed
         ):  # detection after the fact: the loop cannot un-admit (2026-10-06 amendment (e))

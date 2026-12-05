@@ -925,6 +925,27 @@ POSE_KIND = "taught_pose"
 VALUES_KIND = "taught_values_change"
 
 
+#: a taught batch taken out by guard 2 (reason, unit ids, whether the learner's segment was put back)
+REFUSAL_KIND = "taught_refusal"
+#: the birth fields of a taught unit that never change after admission (threshold may adapt, `out` learns,
+#: `active` falls on a silence or retire)
+TAUGHT_BIRTH_FIELDS = ("unit_id", "w_in", "window", "sign")
+
+
+def _unit_fields(unit):
+    return {
+        "unit_id": int(unit.unit_id),
+        "w_in": [float(x) for x in unit.w_in],
+        "window": int(unit.window),
+        "sign": int(unit.sign),
+    }
+
+
+def _birth_bytes(row):
+    """The immutable birth fields as the lake stores them (the birth row's own JSON encoding)."""
+    return json.dumps({f: row[f] for f in TAUGHT_BIRTH_FIELDS}, sort_keys=True).encode()
+
+
 def taught_values():
     """The budget values a taught problem runs under on the brain's ledger: the frozen constants only
     (first = taught_problems.FIRST_BUDGET, beta unset until G3's dated dev amendment). Never an argument."""
@@ -941,6 +962,7 @@ class Grower:
         self.percept = percept
         self.problems = {"percept": percept}
         self.posed = {}  # taught problem id -> its pose row (unit_arm, k, batch, values)
+        self.refused = {}  # taught problem id -> why guard 2 closed it on this grower
 
     @classmethod
     def over_ledger(cls, ledger):
@@ -948,6 +970,7 @@ class Grower:
         holds taught problems only; the percept entry points `observe` and `tick` refuse."""
         grower = cls.__new__(cls)
         grower.percept, grower.problems, grower.posed, grower._ledger = None, {}, {}, ledger
+        grower.refused = {}
         return grower
 
     @property
@@ -1064,12 +1087,27 @@ class Grower:
                 f"problem {problem_id!r} was posed as {was}: a re-pose names the same arm, k and values"
             )
 
+        why = self._taught_mismatch(problem_id, tuple(learner.segment))
+        if why is not None:  # the restart form of guard 2: the whole segment against the ledger
+            raise AdmissionRefused(f"taught guard 2, problem {problem_id!r}: {why}")
+
         def admit(*args, **kwargs):
             self._require_open()
+            if problem_id in self.refused:
+                raise AdmissionRefused(
+                    f"taught guard 2 closed {problem_id!r}: {self.refused[problem_id]}"
+                )
             return None if admission is None else admission(*args, **kwargs)
 
         built = GrowthLoop(
-            learner, problem_id, ledger, source, entry["batch"], admission=admit, **loop
+            learner,
+            problem_id,
+            ledger,
+            source,
+            entry["batch"],
+            admission=admit,
+            after_admit=self._guard_taught,
+            **loop,
         )
         self.pose(built)
         if not rows:
@@ -1116,6 +1154,92 @@ class Grower:
             ledger.values = before
             raise
 
+    # ---- one-grower T6c piece A: the taught guard 2 and the one growth count ----
+    def _taught_mismatch(self, problem_id, segment):
+        """None, or why `segment` (the learner's grown units for `problem_id`) disagrees with the ledger.
+        Only the birth fields that never change after admission are compared (`TAUGHT_BIRTH_FIELDS`),
+        exact on the stored bytes; `threshold`, `out` and `active` may move after birth. A unit with a
+        `unit_retire` row must be inactive or absent; every other born unit must be in the segment."""
+        ledger = self.ledger
+        born = {r["unit_id"]: r for r in ledger.units() if r["problem_id"] == problem_id}
+        retired = {
+            r["unit_id"]
+            for r in ledger.events()
+            if r.get("kind") == "unit_retire" and r.get("problem_id") == problem_id
+        }
+        seen = set()
+        for unit in segment:
+            row = born.get(unit.unit_id)
+            if row is None:
+                return f"unit {unit.unit_id} is in the segment with no birth row"
+            if unit.unit_id in seen:
+                return f"unit {unit.unit_id} is in the segment twice"
+            seen.add(unit.unit_id)
+            if _birth_bytes(_unit_fields(unit)) != _birth_bytes(row):
+                return f"unit {unit.unit_id} differs from its birth row"
+            if unit.unit_id in retired and unit.active:
+                return f"unit {unit.unit_id} is retired in the ledger and active in the segment"
+        missing = sorted(set(born) - retired - seen)
+        return f"born units {missing} are not in the segment" if missing else None
+
+    def _guard_taught(self, loop, units, before):
+        """Taught guard 2, right after the learner's admit: the learner's segment must agree with the
+        ledger, and be the segment before plus exactly this batch. On a mismatch the batch comes OUT:
+        the segment is put back where the learner can restore one (`_install`; the Brain's adapter cannot,
+        which is recorded and closes the problem), `unit_retire` rows are written for the batch so ledger
+        and learner agree, one `taught_refusal` row names the reason, and the problem takes no further
+        batch on this grower. The ticket is spent and the batch's spend row STANDS (births are immortal:
+        the budget was paid). Raises AdmissionRefused."""
+        pid, ledger = loop.problem_id, self.ledger
+        after, old = tuple(loop.learner.segment), {u.unit_id for u in before}
+        why = self._taught_mismatch(pid, after)
+        if why is None and sorted(u.unit_id for u in after if u.unit_id not in old) != sorted(
+            u.unit_id for u in units
+        ):
+            why = "the segment did not grow by exactly the admitted batch"
+        if why is None and [u for u in after if u.unit_id in old] != list(before):
+            why = "an incumbent unit changed during the admission"
+        if why is None:
+            return
+        restore = getattr(loop.learner, "_install", None)
+        if restore is not None:
+            restore(before)
+        for unit in units:
+            ledger.record_event(
+                {
+                    "kind": "unit_retire",
+                    "problem_id": pid,
+                    "unit_id": int(unit.unit_id),
+                    "reason": "taught guard 2",
+                }
+            )
+        ledger.record_event(
+            {
+                "kind": REFUSAL_KIND,
+                "problem_id": pid,
+                "unit_ids": [int(u.unit_id) for u in units],
+                "reason": why,
+                "rolled_back": restore is not None,
+            }
+        )
+        self.refused[pid] = why
+        raise AdmissionRefused(f"taught guard 2, problem {pid!r}: {why}")
+
+    def counts(self):
+        """The grower's ONE growth count from its ledger: percept and taught as separate fields plus the
+        sum; units born and candidate evaluations paid, refused batches included (their births are
+        immortal rows and their search was paid). Percept evaluations are whatever its spend rows hold."""
+        ledger = self.ledger
+        out = {k: {"units": 0, "evaluations": 0} for k in ("percept", "taught")}
+        if ledger is not None:
+            for row in ledger.units():
+                out["percept" if row["problem_id"] == PERCEPT_PROBLEM else "taught"]["units"] += 1
+            for pid in ledger.problem_ids():
+                kind = "percept" if pid == PERCEPT_PROBLEM else "taught"
+                out[kind]["evaluations"] += ledger.ledger(pid).spend_evals
+        out["sum"] = {f: out["percept"][f] + out["taught"][f] for f in ("units", "evaluations")}
+        return out
+
     def unposed_unsettled(self):
         """Taught problems the grower does NOT hold whose ledger has an unsettled batch (births journaled,
         spend row missing: a crash, or a restart before the re-pose), each with its age in ledger rows
@@ -1143,6 +1267,10 @@ class Grower:
         """Run one posed taught problem's loop; the standing percept problem grows on `tick`, never here."""
         if problem_id == "percept" or problem_id not in self.problems:
             raise AdmissionRefused(f"no posed taught problem {problem_id!r}")
+        if problem_id in self.refused:
+            raise AdmissionRefused(
+                f"taught guard 2 closed {problem_id!r}: {self.refused[problem_id]}"
+            )
         self._require_open()
         return self.problems[problem_id].run()
 
