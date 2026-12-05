@@ -590,10 +590,16 @@ class KernelLsmPool(LsmPool):
         frac_bits=None,
         p_parts=None,
         threads=1,
+        thr_c_q=None,
         **kwargs,
     ):
         self.frac_bits, self.p_parts = _lineage_host(frac_bits, p_parts)
         self.threads = int(threads)
+        # D3 Change B, opt-in during the experiment only (PREREG A2): None is the constant host,
+        # unchanged; an int c_q > 0 sets thr_q = max(1, (S * c_q) // (n << 16)) every tick (A3/A5)
+        if thr_c_q is not None and (type(thr_c_q) is not int or thr_c_q < 1):
+            raise ValueError(f"REFUSED: thr_c_q is a positive int (D3 A5), got {thr_c_q!r}")
+        self.thr_c_q = thr_c_q
         self._syn = None  # compiled by the first reset_carriers, from self.pre and self.w
         self._kt = None
         self._s = None
@@ -684,9 +690,25 @@ class KernelLsmPool(LsmPool):
             self._syn = self._compile()
         self._start()
 
+    def _adapt_thr(self, drive_q):
+        """D3: the pool-level threshold from this tick's integer drive `drive_q` (what each unit
+        takes in this tick, in quanta): S = sum |drive_q| as one Python int, so P- and
+        thread-independent; thr_q = max(1, (S * c_q) // (n << 16)), floor 1 quantum (a zero drive
+        never sets thr to 0). REFUSED at thr_q >= 2**24, the float32 exact-integer bound. No
+        state of its own: written into the host's `thr` array, which the fingerprint and the
+        replay capture already carry."""
+        total = int(np.sum(np.abs(drive_q)))
+        thr_q = max(1, (total * self.thr_c_q) // (self.n << 16))
+        if thr_q >= 2**24:
+            raise ValueError(f"REFUSED: adaptive threshold {thr_q} quanta past the float32 bound")
+        self._kt.state.arrays["thr"][:] = np.float32(thr_q / 2**self.frac_bits)
+
     def step(self, u):
         u = np.asarray(u, dtype=np.float64)
-        fired = self._kt.tick(self._quantize_drive(self.g * u))
+        ext_q = self._quantize_drive(self.g * u)
+        if self.thr_c_q is not None:  # read before the tick: _propagate zeroes the accumulators
+            self._adapt_thr(self.acc + ext_q)
+        fired = self._kt.tick(ext_q)
         s = np.zeros(self.n, dtype=bool)
         s[fired] = True
         self._s = s
@@ -886,7 +908,8 @@ class KernelLsmPool(LsmPool):
         """Instance policy dict.
 
         What a replay's binding records of this host: policy_of at its own options and leak."""
-        return self.policy_of(self.frac_bits, self.p_parts, self.lam)
+        policy = self.policy_of(self.frac_bits, self.p_parts, self.lam)
+        return policy if self.thr_c_q is None else {**policy, "thr_c_q": self.thr_c_q}
 
     def __deepcopy__(self, memo):
         """copy.deepcopy fails on a KernelState and on a KernelTick (each holds the numpy module as an
@@ -1175,9 +1198,14 @@ class _FloatTwin(KernelLsmPool):
         width = terms.shape[1]
         order = _unseeded_permutation(width) if self.ORDER == "unseeded" else np.arange(width)
         delivered = np.cumsum(terms[:, order], axis=1, dtype=np.float32)[:, -1]
-        injected = self._quantize_drive(self.g * u) / float(2**self.frac_bits) + delivered
+        ext_q = self._quantize_drive(self.g * u)
+        injected = ext_q / float(2**self.frac_bits) + delivered
+        thr = self.THR
+        if self.thr_c_q is not None:  # D3: the host's rule on the twin's integer drive
+            self._adapt_thr(np.rint(delivered * 2**self.frac_bits).astype(np.int64) + ext_q)
+            thr = self._kt.state.arrays["thr"]
         v = (self.v * self.lam + injected).astype(np.float32)  # the host's dtype path
-        fired = v >= self.THR
+        fired = v >= thr
         self.v = np.where(fired, np.float32(self.V_RESET), v)
         self._s = fired
         self._kt.tick_index += 1
