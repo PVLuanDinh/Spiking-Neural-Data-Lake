@@ -1,6 +1,6 @@
-# G10 shared-weights testbed, amendment 2: result (2026-12-05) — UNREAD BY THE REVIEWERS
+# G10 shared-weights testbed, amendment 2: result (2026-12-05) — table confirmed by both reviewers (18:57Z)
 
-UNCERTIFIED draft, not to merge. Fills no rung. Dev read; the author's table, not a signed reading.
+UNCERTIFIED draft, not to merge. Fills no rung. Dev read; no disposition follows from it.
 
 Plan: `g10-shared-weights-testbed-PLAN-2026-12-05.md`, Amendment 2 r3 (confirmed by both reviewers at 78bb0fd).
 Seeds: dev 48258-48281 (owner's board, SEEDS.md line 85), written into the plan at db3141c before any seed;
@@ -70,7 +70,23 @@ Per seed, K ran from 284 to 336 in both judged cells (median 314 and 316).
   pair's lead, and whether the lead is a fixed gap or one the freeze keeps restoring). The same thing shows on
   the fixture seed 7 with three problems (320, unsolved, wrong answers GREET and GOAL only), so a look on
   fixture seeds, criteria written first, is possible without another dev seed.
-- No summary of this read has gone to the owner; that waits for the reviewers' signed sentence.
 
 Sample size (P1): as the plan's amendment 2 section: 24 seeds, sized on SD 6 for an effect of 4; the observed
 effect is two orders larger than the smallest effect and every seed agrees.
+
+## Reviewers' confirmation and notes (2026-12-05 18:57Z, relayed by the coordinator)
+
+Both reviewers CONFIRM the table at a45653b; each recomputed K from the filed rows (reviewer A from all 4,608).
+COSTS as a lower bound in both judged cells; the "harms" line is met. Their notes, folded:
+- (A) `reading.json` now marks the three reported cells "not judged" (a `judged` flag; the label function is
+  applied to the two judged cells only). The file was regenerated from the same rows after the read; no number
+  changed. The table above already said "not judged".
+- (B) The "2 SE" beside K in the judged cells is NOT an interval on K: the carried switched cost is the cap on
+  every seed, so the figure is only the spread of the other three terms. K is a lower bound with no upper end.
+- Wording: "not within 80 passes (320 presentations)", never "never".
+- (B) Amendment 1's "gain from carrying" (about 4 presentations) was a lean toward the old pair of answers; it
+  is not credited as carried knowledge.
+- No disposition follows: a dev read that fills no rung.
+Next, asked by both: a fixture-seed "why" look with criteria written first
+(`g10-switched-answers-why-look-CRITERIA-2026-12-05.md`), and a draft of the next judged read (Amendment 3 in
+the plan file).

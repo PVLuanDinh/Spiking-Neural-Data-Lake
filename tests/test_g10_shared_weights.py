@@ -494,3 +494,9 @@ def test_amendment_2_carried_rows_plant_on_the_same_answers_stream_only(tmp_path
     assert (sw.PLANT, "same") in streams and (sw.PLANT, "switched") not in streams
     assert len(streams) == 2 * (len(sw.CELLS_A2) - 1) + 1
     assert all("stream_form" in r for r in rows if r["arm"] == "summary")
+
+
+def test_only_the_two_judged_cells_get_a_label_in_the_k_reading():
+    out = sw.k_reading(*_k_rows())
+    assert out["fillfreeze"]["judged"] and out["fillfreeze"]["label"] != "not judged"
+    assert not out["frozenfill"]["judged"] and out["frozenfill"]["label"] == "not judged"

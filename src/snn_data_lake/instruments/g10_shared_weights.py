@@ -512,6 +512,9 @@ def contrast(fresh, carried, m, stream="A"):
     return {"C": value, "two_se": se2, "m": margin, "verdict": verdict, "seeds": len(diffs)}
 
 
+JUDGED_A2 = ("fillfreeze", "protect.full")  # amendment 2: the two cells that carried the gain
+
+
 def k_label(mean, two_se, lower_bound=0, upper_bound=0):
     """Amendment 2's label for K, from the interval mean +/- two paired SE against 0 and 4. Capped
     sittings that make K a lower bound (carried on the switched problem, fresh on the same-answers one)
@@ -575,7 +578,8 @@ def k_reading(fresh, carried, stream="A"):
         out[cell] = {
             "K": mean,
             "two_se": se2,
-            "label": k_label(mean, se2, lower, upper),
+            "judged": cell in JUDGED_A2,
+            "label": k_label(mean, se2, lower, upper) if cell in JUDGED_A2 else "not judged",
             "seeds": len(seeds),
             "capped": capped,
             "fresh_capped": fresh_capped,
