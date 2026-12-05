@@ -24,6 +24,7 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 | ladder draft section 7 (C+D conditions, pre-data); pilot rows carry reader sha, written with mode x; pilot read prints floor/teeth/B-learned inputs | 3cfb406f..this commit | tests/test_event_code.py (10 pass); laddersmoke exit 0; ruff OK | full battery |
 | ladder dev pilot rows (3 exposed seeds; floor rule fired, pilot stopped) + note | a68b9b8d..this commit | ASCII check | doc gates; full battery |
 | ladder amendment 1 draft (section 8; E.S1-own-drop bar, conflict teeth twin, B learned, R report on first 24); conflict twin in ladder_data/ladder_cell, per-item losses, B accuracy per length; pilot = E.S1 plain + twin | 170da4a9..this commit | tests/test_event_code.py (10 pass, ladder test extended to the twin); smoke seed 7300 full schedule at 256 and 2,048; ruff OK | full battery |
+| ladder E.S1-only pilot rows (34 exposed seeds) + read; dated sizing line section 9 (n = 244) | c0c3b583..this commit | ASCII check | doc gates; full battery |
 
 ## Reds seen at the build, and whose they are
 

@@ -204,3 +204,35 @@ differ. Amendment 1 is SIGNED with this text.**
   length) and "0.90 at B60 with 9 drop bars" (B5 and B25 have no demonstrated teeth).
 - The pilot runs on this commit with no further sign-off. C and D get the sha and the pilot table, then n and the
   block size.
+
+## 9. Dated sizing line (2026-12-05 ~22:50Z, after the E.S1-only pilot; no fresh seed read)
+
+The pilot ran on all 34 exposed seeds (48282-48291, 48689-48712), E.S1 on the plain cell and on the conflict twin, at
+256, 2,048 and 16,384, under the commit with amendment 1 signed (c0c3b583). It ran as two pieces of 17, with 0
+crashes and 0 refused presentations. Runner sha256 6681a9af... and reader 2e123eeb... are in every row. Rows:
+t131-ladder-pilot2/; read: t131-ladder-pilot2/pilot_read.json. Planning numbers only; no bar is judged.
+
+| rung | plain drop B60: mean / SD | seeds with any drop / items lost (B60) | min plain B acc at B60 | twin drop B60: mean / lower bound | teeth |
+|---|---|---|---|---|---|
+| 256 | +0.017 / 0.034 | 23 / 167 | 0.97 | 0.946 / 0.933 | hold |
+| 2,048 | +0.001 / 0.011 | 6 / 17 | 0.985 | 0.969 / 0.955 | hold |
+| 16,384 | +0.002 / 0.013 | 3 / 20 | 0.995 | 0.971 / 0.955 | hold |
+
+- Report cells:
+  - B5 and B25 plain drops are -0.008 to -0.001 at every rung (A improves during B).
+  - Plain B accuracy at B5 is 0.47-0.56 at its minimum; at B25 it is 0.92 / 0.98 / 0.995.
+  - The twin's mean drop at B25 is 0.082 / 0.039 / 0.030, far below 0.30, so **no B25 cell would have qualified**:
+    the twin forgets only between B25 and B60.
+  - The largest single plain drop at B60 is 0.12 at 256, 0.055 at 2,048 and 0.07 at 16,384.
+- Floor and teeth checks: the floor rule no longer applies, because R is report-only (amendment 1). Teeth hold at
+  every rung with a wide margin. B was learned at every rung at B60.
+- **Planning SD = max(0.25, 1.25 x 0.034) = 0.25.** The measured SDs are far below the floor value, so the 0.25 floor
+  decides.
+- **n = 244 seeds** (joint power 0.80 over the 3 B60 bars, per bar 0.928, one-sided alpha 0.05, margin 0.05, true
+  drop 0, t-based). This is under the 480 cap and fewer than the 330 of d0.
+- **Block: 244 fresh seeds, to be claimed on the board by the coordinator.** R runs report-only on the block's first
+  24 seeds.
+- Cost: E.S1 plain plus twin takes about 6.6 minutes of wall time per seed at 3 processes, so about 9 hours for 244
+  seeds. R on 24 seeds adds about 1.5 hours. It runs in pieces under 2 hours (section 7, item 3).
+- Before any block seed: a runner `ladder` mode is built (attempt markers, the driver that skips exited seeds,
+  NOT READ rules, B25 named cell, R subsample) with its own pin line, and it goes to build review by C and D.
