@@ -340,3 +340,14 @@ Also fixed since r6: `_FloatTwin.step` (the R-b3 red's twin) now passes its driv
 - Owed when a non-LIF model first exists on a pool (Phase B thread, PR 33): `apply_leave` rests every extra
   KernelState field of the leaving unit, "every state array except thr, sign and model is set to the field's rest
   value". No change now: a LIF pool has none.
+
+## r8, 2026-12-05 09:30Z: CORRECTION to r6/r7 item 1
+
+r6 and r7 said no ratification of "growth INTO the reservoir awaits an owner-ratified target" (POLICIES.md:51) was
+found. That was wrong. specs/022-unified-brain-arc/evidence/g3-growth-loop.md, DATED ADDENDUM 2026-10-29 (owner growth
+target for the N > 256 arm), records the owner's answer verbatim ("Grow steadily to build new neurons to eventually gain
+cognition and consciousness", transcript e49a47ce) and the launcher's binding reading: steady growth, no ceiling on N;
+tested N values are measurement points; the pool's determinism red re-runs at every tested N. It annotates the 2.10 arm
+"a fed unit becomes a reservoir unit". So item 1 of r7 is not an open owner item. Still owed under that addendum: the N
+values the arm measures at, named in a dated line before any seed runs, and the determinism red at each. POLICIES.md:51's
+own text was not updated to point at the addendum. Item 2 (the layer-blind draw against P4d's wiring rules) stands.
