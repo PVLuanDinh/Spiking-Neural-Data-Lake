@@ -179,7 +179,7 @@ def episode_boundary(k, buffer_cap):
     REFUSED (ValueError) below the domain: k < 1, or buffer_cap < 9, where the step
     refit_holdout(min(B, buffer_cap)) is 0 at a cap of 2 or less and the grid would never advance.
     P3 DISPOSITION: EXEMPT (owner: decision row D-715; date 2026-11-29),
-    expires 2026-12-13 (decision row D-716), test-reachable only, until r11 section 12 step 5
+    expires 2026-12-31 (decision row D-716; moved from 2026-12-13 by the owner, 2026-12-05), test-reachable only, until r11 section 12 step 5
     (the standing family's opening rule in growth_loop.py) calls it. If that step does not read
     it, it is deleted, not parked."""
     if k < 1:

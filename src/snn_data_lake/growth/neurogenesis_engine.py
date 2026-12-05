@@ -447,7 +447,7 @@ class NeurogenesisSelfImprove:
         #: restore_transitions sets it to the hydrated buffer length (the buffer is filled
         #: without passing the append). Nothing reads it yet.
         #: P3 DISPOSITION: EXEMPT (owner: decision row D-712; date 2026-11-29),
-        #: expires 2026-12-13 (decision row D-716), written on the live path at every append,
+        #: expires 2026-12-31 (decision row D-716; moved from 2026-12-13 by the owner, 2026-12-05), written on the live path at every append,
         #: read by tests only (P3 shape 4), until r11 section 12 step 5 (the standing family's
         #: opening rule in growth_loop.py) reads it. If that step does not read it, it is
         #: deleted, not parked.
@@ -460,7 +460,7 @@ class NeurogenesisSelfImprove:
         #: refit: nothing grows, and a retained model is still measured. None = no slot, today's
         #: refit unchanged. Set after construction, like `transition_sink`.
         #: P3 DISPOSITION: EXEMPT (owner: decision row D-702; date 2026-11-29),
-        #: expires 2026-12-13 (decision row D-716), test-reachable only until GAP4 O1O7 verdict
+        #: expires 2026-12-31 (decision row D-716; moved from 2026-12-13 by the owner, 2026-12-05), test-reachable only until GAP4 O1O7 verdict
         #: BUILD ORDER step 5 (= r11 section 12 step 6, the grower.py admission body) binds it
         #: and plan step T2 binds a production setter; T2 retires it. If step 6 cannot
         #: show both the UNSOLVED and SOLVED arms, the slot is deleted, not parked.
