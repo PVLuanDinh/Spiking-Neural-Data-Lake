@@ -1,4 +1,4 @@
-# G10 shared-weights testbed, amendment 4: result (2026-12-05) — awaiting the reviewers' reading
+# G10 shared-weights testbed, amendment 4: result (2026-12-05) — table confirmed by both reviewers (19:49Z)
 
 UNCERTIFIED draft, not to merge. Fills no rung. Dev read; no disposition follows from it.
 
@@ -97,3 +97,29 @@ As the plan's amendment 4 section. measured SD: per-seed slope SD 1.00. effect: 
 counts (zero losses on every seed; 21 of 24 solved per later problem); scale band 0 to 0.33 per problem.
 target: 24 seeds, as claimed. looks: one. spending: none (single read). futility: none. cap: 24 seeds, no
 reserve.
+
+## The reviewers' reading (2026-12-05 19:49Z, both, relayed by the coordinator)
+
+Both reviewers recomputed every figure from the filed rows before seeing the table above; all match.
+
+- `combined` ACCEPTED on stream B's reused words. Dev read, fills no rung, no disposition.
+- Scale label by the frozen rule: COST GROWS WITH WHAT IS HELD. The label is not changed.
+- Required qualifier, POST HOC (computed by the reviewers after the reading was opened, not a pre-written
+  reading): the excess rises over problems 1-4 (about +17.6 per problem, 2 SE 2.2) and does not rise over
+  problems 4-12 (slope about -1.6, 2 SE 0.8). The linear rule could not tell "keeps growing" from "rises then
+  levels off"; that is a fault in the rule (reviewer A's own statement about the rule A confirmed).
+- The sentence that stands (A's wording, B's addition): "On 24 of 24 seeds, on reused words, the learner that
+  never trains its always-on lines and holds the words of solved problems kept every earlier item and learned
+  all four later problems with changed answers, at about 2 to 4 times a fresh learner's cost on those four,
+  rising with each one, and about 7 times on the twelve problems before them; that cost rose over the first
+  few problems held and was not seen to keep rising after."
+- Consequence stands as frozen: `combined` is not named a route on reused inputs until the growth rung is
+  read. The ground is the sevenfold cost, not unbounded growth.
+- May not be said: "scales"; "levels off" as a result; "does not scale"; "never forgets" (0 on 24 seeds bounds
+  the per-seed loss rate below about 12%); anything about the engine.
+
+Owed lines:
+
+1. The later problems cost far less than the same-answer problems before them (16 against 80) and climb 16,
+   25, 39, 44 from problem 13 to 16. Unexplained; the trend to watch at the growth rung.
+2. A plateau claim needs a longer stream and a rule, written first, that can tell a plateau from a climb.
