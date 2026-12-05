@@ -44,7 +44,7 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | 34 | D3 Change A + joined-pool restore | claude/project-thread-uuvpcs @769c5f85 (new: 91d7a31d, 769c5f85; seeds 104-107, 212-227) | main | see its log | docs/handoff/D3-BATTERY-OWED-1205.md (PR 34) |
 | 35 | G10 fresh-start twin | claude/g10-harness-1205 @4db463ef | on PR 23 | full battery; two gate failures INHERITED from PR 23's base | (ask thread) |
 | 36 | G4 Part D downstream arm | claude/project-thread-u43941 @ffc2c12b (seeds: SEEDS.md line 55, amended: U pilot 10532-10555, 10500-10515 exposed) | on PR 23 | full battery (ask thread) | -- |
-| 37 | G5 D2 + Part C designs against the reservoir (docs, pre-data) | claude/g5-d2c-1205 @ed7bea86 | on PR 25 | doc gates | -- |
+| 37 | G5 D2 + Part C designs against the reservoir (docs, pre-data); pushed from local worktree lanes/g5-d2c-1205 by project thread cmsg_018UKUPPYYZNVrSXgeLzh2tBXi9WYx8n5XDJN9jUPfHRwX (per PR body), not the G5 cloud thread | claude/g5-d2c-1205 @8c90860b | on PR 25 | doc gates | -- |
 | 38 | Reservoir restore of joined and left units | claude/reservoir-restore-1205 @ae2c0c41 | on PR 31 | full battery (owed checks: ask thread) | (ask thread) |
 | 39 | GAP5 rest: measured charge on the engine edges, key dtype, shared signed conversion | claude/project-thread-7j1l56 @cc9cd3fa (incl. a958d976, a1b0b15a) | on landing (PR 18) | per-commit list | docs/handoff/GAP5-BATTERY-OWED.md (PR 39) |
 | -- | T105 annealing prereg | claude/t105-anneal-prereg-1205 | -- | doc gates (ask thread) | -- |
