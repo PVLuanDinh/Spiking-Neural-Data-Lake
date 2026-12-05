@@ -23,6 +23,8 @@ import tempfile
 
 import numpy as np
 
+EXT = []  # mean|ext_q| per step (A8 C2's k_ext basis for the ext-only twin's C_Q_EXT)
+
 
 def _wrap(pool, md, rates):
     orig = pool.step
@@ -31,6 +33,7 @@ def _wrap(pool, md, rates):
     def step(u):
         ext = pool._quantize_drive(pool.g * np.asarray(u, dtype=np.float64))
         md.append(float(np.abs(pool.acc + ext).sum()) / (pool.n * scale))
+        EXT.append(float(np.abs(ext).sum()) / (pool.n * scale))
         out = orig(u)
         rates.append(float(out.mean()))
         return out
@@ -98,14 +101,16 @@ def main(argv):
     print(host())
     rows = []
     for seed in seeds:
+        EXT.clear()
         if stream == "wake":
             mean_md, sd_md, rate, steps, n_in = run_wake(seed, ticks)
         else:
             mean_md, sd_md, rate, steps, n_in = run_posed(seed)
-        rows.append((mean_md, rate))
+        rows.append((mean_md, rate, np.mean(EXT)))
         print(
             f"{stream} seed {seed}: inputs {n_in} pool steps {steps} "
-            f"mean|drive| {mean_md:.5f} (step sd {sd_md:.5f}) const-THR rate {rate:.4f}"
+            f"mean|drive| {mean_md:.5f} (step sd {sd_md:.5f}) const-THR rate {rate:.4f} "
+            f"mean|ext| {np.mean(EXT):.5f}"
         )
     a = np.array(rows)
     sd = a[:, 0].std(ddof=1) if len(a) > 1 else float("nan")
@@ -113,6 +118,11 @@ def main(argv):
     print(
         f"{stream} ALL: mean|drive| {k:.5f} sd_seed {sd:.5f} ({100 * sd / k:.2f}% of k) "
         f"rate {a[:, 1].mean():.4f} -> k = {k:.5f}, c_q = {round(2**16 / k)}"
+    )
+    ke, sde = a[:, 2].mean(), (a[:, 2].std(ddof=1) if len(a) > 1 else float("nan"))
+    print(
+        f"{stream} ALL ext-only: mean|ext| {ke:.5f} sd_seed {sde:.5f} ({100 * sde / ke:.2f}%) "
+        f"-> k_ext = {ke:.5f}, c_q_ext = {round(2**16 / ke)}"
     )
     return 0
 
