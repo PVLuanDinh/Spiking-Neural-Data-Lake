@@ -170,7 +170,10 @@ A. **The budget count after a restart is a lower bound, never the buffer length.
    second time and open an episode the uninterrupted run skipped. **Every opening row records C_d1**, never
    the engine's `transitions_buffered` (which after a restart starts from the buffer length and can exceed
    the true count, breaking the lower bound at the next restart). In a process with no restart, C_d1 equals
-   C. The engine's C
+   C. **Residual, disclosed (reviewer A on r3):** the blob holds C_d1 only as of its last save, so after a
+   hard kill or crash, a boundary crossed while SOLVED since that save can be crossed once more after the
+   restart and may open one episode an uninterrupted run skipped. A clean exit saves through close() and
+   closes this; it is not fixed for the hard-kill case. The engine's C
    (`transitions_buffered`) is unchanged for every other GAP4 use. Since the uninterrupted count is at least
    c0 plus the transitions since the restart, C_d1 never exceeds it, and the grid is monotone, so a
    restarted process crosses no more boundaries than an uninterrupted one on the same stream (it may cross
@@ -225,3 +228,4 @@ quoted in section 1; a dated note in the G3 file pointing here is owed with the 
   solved (no row) could be crossed again; c0 now also takes C_d1 saved in the growth blob (a new optional blob
   member, same additive contract as the T3 members), and D1-R9 plants that case. (2) Opening rows record
   C_d1, red D1-R10.
+- r3 confirmed by reviewer A at 397657da; the hard-kill residual added to section 6 A as a disclosure.
