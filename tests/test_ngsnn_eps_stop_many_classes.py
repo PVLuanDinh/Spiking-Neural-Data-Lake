@@ -5,8 +5,15 @@ default eps_tol 0.28 from K = 13 up, so the fit ends before one unit is grown.
 
 The xfail below is the red owed on the one-grower owner list: it turns green (and, being strict,
 fails the suite until this mark is removed) the day the stop is fixed. The fix is its own design:
-it changes live growth and fingerprints. Nothing here changes the engine."""
+it changes live growth and fingerprints. Nothing here changes the engine.
 
+OWNER: the one-grower build thread (PR 23, claude/project-thread-sc86l2). EXPIRY: 2026-12-31 (reviewer
+A: no permanent quiet red). By then the stop is fixed under its own reviewed design, or this date is
+renewed by a dated line with the reviewers' read; the last test here goes red after the date.
+Live category count when written: K = 5 on the lake copy of 2026-12-05 (the empty predictor scores
+0.447, so the stop cannot fire before growth today); K reaches 13 once 13 prototype ids exist."""
+
+import datetime
 import math
 
 import pytest
@@ -14,6 +21,7 @@ import torch
 
 from snn_data_lake.growth.ng_snn import NGSNN
 
+EXPIRY = datetime.date(2026, 12, 31)
 ENGINE_EPS = 0.28  # neurogenesis_engine's default, passed to every NGSNN it builds
 
 
@@ -44,3 +52,9 @@ def test_thirteen_separable_classes_grow_at_least_one_unit():
     model = NGSNN(l_max=None, eps_tol=ENGINE_EPS, T=15, device="cpu", seed=1)
     model.fit(x, y)
     assert model.W.shape[0] >= 1, "the fit ended with no unit on a separable 13-class problem"
+
+
+def test_the_expected_fail_has_not_outlived_its_expiry():
+    assert datetime.date.today() <= EXPIRY, (
+        "the eps-stop red is past its expiry: fix it or renew it"
+    )

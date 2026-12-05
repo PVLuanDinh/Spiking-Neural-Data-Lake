@@ -291,3 +291,18 @@ beat random reads REFUSED, never as a result.
 Engine finding routed separately (not T13's): with one-hot targets over K categories the empty
 predictor's RMS error is sqrt(1 / K), below 0.28 from K = 13, so the engine's stop can fire before one
 unit is grown (owner list; test in tests/test_ngsnn_eps_stop_many_classes.py).
+
+## 13. Dated lines after the confirmation (2026-12-05 19:50Z commit clock; before any dev seed)
+
+r3 CONFIRMED by reviewers A and B at f2ae8da3 (relay received 19:39Z): r3 is in force. Rulings: the bar
+is "at least 7 of the 8 dev seeds" as the file says; the 9950 disclosure is sufficient; the clock note
+is accepted.
+Line 1 (B's pin; A agrees the stop-and-return rule must be followed). If NONE of the eight fixture
+candidates of section 3 qualifies, that is not a quiet REFUSED followed by a longer list. It is a FINDING
+with its scale: "with perfect knowledge of where the error is, anchoring did not beat a random draw on
+eight fixtures at width 64". It goes to A and B for a P8 disposition, and NO second candidate list runs
+on the spent dev block 9752-9759.
+Line 2 (A). The strict expected-fail test tests/test_ngsnn_eps_stop_many_classes.py has an owner and an
+expiry written beside it in the test file (owner: the one-grower build thread, PR 23; expiry
+2026-12-31, checked by a test that goes red after that date), so it cannot sit as a permanent quiet red.
+
