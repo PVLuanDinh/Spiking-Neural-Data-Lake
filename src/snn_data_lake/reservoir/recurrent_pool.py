@@ -327,11 +327,16 @@ JOIN_SCHEMA = "join.v2"
 LEAVE_SCHEMA = "leave.v1"
 
 
-def unit_crc(sign, encoder_row):
-    """crc32 of a joined unit's own fields (its Dale sign and encoder row), which apply_join's params
-    fingerprint does not cover (PR 34 review point 2)."""
+def unit_crc(sign, encoder_row, model=None):
+    """crc32 of a joined unit's own fields (its Dale sign, encoder row and, when not LIF, its model
+    name), which apply_join's params fingerprint does not cover (PR 34 review point 2). The "model"
+    key is reserved for Phase B (PR 33); absent and "lif" are one meaning, so one encoding, and a row
+    without it hashes as before."""
     row = None if encoder_row is None else [float(x) for x in encoder_row]
-    return crc_json({"sign": int(sign), "encoder_row": row})
+    body = {"sign": int(sign), "encoder_row": row}
+    if model not in (None, "lif"):
+        body["model"] = str(model)
+    return crc_json(body)
 
 
 def join_stream(join_seed, n):
@@ -701,6 +706,9 @@ class KernelLsmPool(LsmPool):
 
     def step(self, u):
         u = np.asarray(u, dtype=np.float64)
+        if self._left:  # a unit that left takes no external drive (percept_fed's feed included)
+            u = u.copy()
+            u[sorted(self._left)] = 0.0
         fired = self._kt.tick(self._quantize_drive(self.g * u))
         s = np.zeros(self.n, dtype=bool)
         s[fired] = True
@@ -782,7 +790,7 @@ class KernelLsmPool(LsmPool):
             "encoder_row": None if encoder_row is None else [float(x) for x in encoder_row],
             "rows_without_sign": int(np.count_nonzero(~matched.any(axis=1))),
         }
-        record["unit_crc"] = unit_crc(sign, record["encoder_row"])
+        record["unit_crc"] = unit_crc(sign, record["encoder_row"], record.get("model"))
         return record
 
     def apply_join(self, record, *, dry=False):
@@ -825,7 +833,9 @@ class KernelLsmPool(LsmPool):
             prior = [int(p) for p in record["prior"]]
             if prior != [int(self.pre[i, c]) for i, c in cells]:
                 raise ValueError("REFUSED: the journaled prior sources are not the pool's")
-            if int(record["unit_crc"]) != unit_crc(sign, record.get("encoder_row")):
+            if int(record["unit_crc"]) != unit_crc(
+                sign, record.get("encoder_row"), record.get("model")
+            ):
                 raise ValueError("REFUSED: the join row's unit digest breaks its sign/encoder row")
         row = record.get("encoder_row")
         if (row is None) != (self.w_in is None):
@@ -878,7 +888,9 @@ class KernelLsmPool(LsmPool):
         for (i, c), target in sorted(self._joined[unit].items()):
             if int(self.pre[i, c]) != unit:
                 continue  # a later join holds the entry; its own leave restores it
-            while target in self._left:
+            # past units that left, as far as each took the entry by its own join; a left unit
+            # that holds the entry another way (drawn in a later unit's own row) ends the walk
+            while target in self._left and (i, c) in self._joined[target]:
                 target = self._joined[target][(i, c)]
             restored.append([i, c, int(target)])
         return {"schema": LEAVE_SCHEMA, "n": self.n, "unit": int(unit), "restored": restored}
@@ -886,7 +898,9 @@ class KernelLsmPool(LsmPool):
     def apply_leave(self, record, *, dry=False):
         """Apply one leave row (the live leave and a restart's rebuild): the restored entries take
         their prior sources back (weights kept), the unit's own row and encoder row are zeroed, and
-        its membrane, fired bit and in-flight charge go to rest, so it never fires again. The table
+        its membrane, fired bit and in-flight charge go to rest, and `step` masks its external drive,
+        so it never fires again. "Reversible" means recoverable from the ledger (the join row keeps
+        the unit's row and encoder row); no path reverses a leave yet. The table
         is recompiled and the boundary re-anchored. REFUSED, before any write: a row for another N,
         a bundle in flight, a row that is not the plan this pool's history makes, or journaled
         `params` that are not the staged ones. `dry` returns the staged params fingerprint."""

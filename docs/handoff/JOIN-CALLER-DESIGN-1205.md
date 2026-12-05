@@ -282,3 +282,31 @@ First run on the live brain stays Luan's own yes.
 - Join-row format for PR 34's reader (C and D): a pool tag on every join and leave row; a digest covering the joined
   unit's sign and encoder row (`unit_crc`); leave rows refused by name by any reader that does not apply them; the
   optional "model" key stays reserved for Phase B (PR 33).
+
+## r5, 2026-12-05 09:10Z: reviewer fixes on the leave infrastructure (C and D at 8df6b749, both CONFIRM the design)
+
+Fixed, each with a red that fails on 8df6b749 and passes after:
+
+1. The leave walk raised KeyError on a reachable history (C's and D's cases, a left unit that holds the entry
+   through a later unit's DRAWN row, not its own join). The walk now stops at a left unit whose join map has no
+   entry for the cell; the entry goes back to that silent unit.
+2. A left unit could fire again through `percept_fed`'s external feed (the posed path). `KernelLsmPool.step` now masks
+   the external drive of every left unit.
+3. `rebuild_joined_pool` skipped untagged rows; an untagged join or leave row is now REFUSED by name.
+4. "Restores the earlier pool" is defined by behaviour (N stays larger, so fingerprints cannot match): the born units'
+   spike trains equal a never-joined twin's on the same input, and a left unit never fires.
+
+Also folded (Phase B thread, PR 33): `unit_crc(sign, encoder_row, model=None)`. Absent and "lif" hash alike and as
+before; another model name enters the digest. PR 31 writes no "model" key; it stays reserved.
+
+Disclosed, not conditions:
+- Each leave scans the whole ledger for its join row (a scale cost, like `known_unit`).
+- A leave rests the membrane, the in-flight charge and the fired bit, not other kernel state fields (matters for
+  Phase B's slow fields).
+- A new joiner can still draw a left unit as a source; that entry delivers nothing, because the left unit never fires.
+- "Reversible" means recoverable from the ledger: the join row keeps the unit's row and encoder row. No path reverses
+  a leave yet.
+
+Restack (coordinator, 09:08Z): the D3 thread moves its restore commits onto this branch's head and adds leave replay
+in lake order, pool-tag filtering and reads by schema. The reservoir record field is `structure_watermark` (count of
+this pool's join, leave and reservoir_encoder_swap rows applied at flush, in lake order).

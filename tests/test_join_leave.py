@@ -47,15 +47,28 @@ def _feed(rows, batch):
     return magnitude * np.array([u.sign for u in sorted(batch, key=lambda u: u.unit_id)])
 
 
+def _spikes(pool, percepts, feed=None):
+    """Every tick's fired mask over `percepts` (the pool's observer sees settling ticks too)."""
+    seen, observer = [], pool.observer
+    pool.observer = lambda _, activity: seen.append(np.asarray(activity).copy())
+    try:
+        for x in percepts:
+            pool.percept(x) if feed is None else pool.percept_fed(x, feed)
+    finally:
+        pool.observer = observer
+    return np.array(seen)
+
+
 def _restored_to_born(pool, born):
-    """The earlier pool, restored: every born row bit for bit, every joined unit masked (no entry
-    points at it, its own row and encoder row are zero), so the born units run as before."""
+    """ "Restores the earlier pool" by behaviour (N stays larger, so fingerprints cannot match): the
+    born units' spike trains equal a never-joined twin's on the same input, a unit that left never
+    fires, and the born rows are back bit for bit."""
     n = born.n
     assert np.array_equal(pool.pre[:n], born.pre) and np.array_equal(pool.w[:n], born.w)
-    assert np.array_equal(pool.w_in[:n], born.w_in)
-    assert not np.any(pool.pre[:n] >= n) and not np.any(pool.w[n:]) and not np.any(pool.w_in[n:])
-    for x in rp.random_percepts(9900, 6):
-        np.testing.assert_array_equal(pool.percept(x)[:n], born.percept(x))
+    percepts = rp.random_percepts(9900, 6)
+    joined, twin = _spikes(pool, percepts), _spikes(born, percepts)
+    np.testing.assert_array_equal(joined[:, :n], twin)
+    assert twin.any() and not joined[:, sorted(pool._left)].any()
 
 
 def test_join_row_journals_prior_sources_and_a_version():
@@ -166,3 +179,72 @@ def test_join_row_digest_covers_the_unit_sign_and_encoder_row(tmp_path):
     with pytest.raises(ValueError, match="REFUSED"):
         pool.apply_join(dict(row, encoder_row=[x * 2 for x in row["encoder_row"]]))
     assert pool.n == rp.N
+
+
+CHAIN = {"k": 2, "w": 0.25, "lambda": 0.9, "g": 4, "T_in": 1}
+ROW = [0.01] * 64
+
+
+def _small():
+    _, pre, w = rp._lsm_draw(9900, 4, 2, 0.25)
+    return KernelLsmPool(pre, w, CHAIN, w_in=np.full((4, 64), 0.01), window=0)
+
+
+def test_leave_walk_stops_at_a_left_unit_that_holds_the_entry_by_a_drawn_row():
+    """Reviewer D's history: A joins; B joins and its own row draws A; A leaves; C joins and
+    re-points that drawn entry (prior = A); C leaves. A never took the entry by its own join, so
+    the walk ends at A. (Seeds found by a search over 9900-9929, pinned here.)"""
+    pool = _small()
+    a = pool.n
+    pool.join(1, 9900, ROW)
+    assert a in pool.join(1, 9903, ROW)["pre_row"]
+    pool.apply_leave(pool.plan_leave(a))
+    record = pool.join(1, 9901, ROW)
+    assert [a + 1, 0] in record["retargeted"]
+    pool.apply_leave(pool.plan_leave(a + 2))
+    assert pool.pre[a + 1, 0] == a  # back on its drawn source, which no longer fires
+
+
+def test_leave_walk_stops_in_reviewer_cs_order():
+    """Reviewer C's history: T joins; U's own row draws T; V re-points that entry; T leaves; V
+    leaves -> V can leave (it used to raise KeyError)."""
+    pool = _small()
+    t = pool.n
+    pool.join(1, 9900, ROW)
+    assert t in pool.join(1, 9903, ROW)["pre_row"]
+    pool.join(1, 9900, ROW)
+    pool.apply_leave(pool.plan_leave(t))
+    pool.apply_leave(pool.plan_leave(t + 2))
+    assert pool._left == {t, t + 2}
+
+
+def test_a_left_unit_never_fires_even_when_fed_directly():
+    """Reviewer D: the posed path drives the pool through percept_fed; a unit that left takes
+    no external drive."""
+    pool = _born()
+    pool.join(1, 9901, _row(pool))
+    pool.apply_leave(pool.plan_leave(rp.N))
+    feed = np.zeros(pool.n)
+    feed[rp.N] = 50.0  # far over threshold
+    spikes = _spikes(pool, rp.random_percepts(9900, 4), feed)
+    assert not spikes[:, rp.N].any()
+
+
+def test_rebuild_refuses_an_untagged_row_by_name(tmp_path):
+    """Reviewer C: an untagged join or leave row is REFUSED, never skipped."""
+    ledger, batch = _admitted(tmp_path)
+    live, w = _born(), _feed(rp.N, batch)
+    join_fed_unit(live, w, batch, 41, _row(live), ledger, pool_tag="t")
+    bare = Ledger(tmp_path / "bare.bin", VALUES)
+    (row,) = [r for r in ledger.events() if r["kind"] == "join"]
+    bare.record_event({k: v for k, v in row.items() if k != "pool"})
+    with pytest.raises(ValueError, match="REFUSED: untagged join"):
+        rebuild_joined_pool(_born(), _feed(rp.N, batch), batch, bare, pool_tag="t")
+
+
+def test_unit_digest_reserves_the_model_key_without_moving_lif_rows():
+    """Phase B (PR 33): absent and "lif" hash alike, and as before; another name moves it."""
+    row = [0.5] * 64
+    assert rp.unit_crc(1, row) == rp.unit_crc(1, row, "lif") == rp.unit_crc(1, row, None)
+    assert rp.unit_crc(1, row, "izhikevich") != rp.unit_crc(1, row)
+    assert rp.unit_crc(1, row) == rp.crc_json({"sign": 1, "encoder_row": row})

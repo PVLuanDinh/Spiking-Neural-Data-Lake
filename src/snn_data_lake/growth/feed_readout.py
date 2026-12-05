@@ -195,7 +195,11 @@ def rebuild_joined_pool(pool, w_feed, units, ledger, *, pool_tag):
     drawn from another seed passes it (enforcer #7333 NIT).
     Returns (pool, w_feed, the units left)."""
     for row in ledger.events():
-        if row.get("kind") not in ("join", "leave") or row.get("pool") != pool_tag:
+        if row.get("kind") not in ("join", "leave"):
+            continue
+        if "pool" not in row:  # an untagged row can never be told apart from another pool's
+            raise ValueError(f"REFUSED: untagged {row['kind']} row for unit {row.get('unit_id')}")
+        if row["pool"] != pool_tag:
             continue
         if row.get("params") is None:
             raise ValueError(f"REFUSED: join row for unit {row.get('unit_id')} has no params")
