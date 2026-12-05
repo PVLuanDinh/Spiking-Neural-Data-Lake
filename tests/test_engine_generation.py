@@ -300,15 +300,43 @@ def test_red_the_arm_home_must_be_unchanged_after_an_exam_sitting(root):
                 (e.home(0) / "planted").write_bytes(b"x")
 
 
-def test_keep_sits_before_and_after_from_the_same_state(root):
+def test_keep_forks_a_mini_generation_then_sits_from_the_same_state(root):
     with _engine(root, "CARRIED", fresh_process=False) as e:
         e.make_learner()
         e.finish()
-        got = e.keep(
-            0, ["ii.twin", "ii.xor"], {"r": 1}, {"r": 2}, lambda c, s, p: (s, p, eg.home_digest(c))
-        )
-    assert [x[:2] for x in got["before"]] == [({"r": 1}, "ii.twin"), ({"r": 1}, "ii.xor")]
-    assert [x[2] for x in got["before"]] == [x[2] for x in got["after"]]  # one state, two settings
+        seen = []
+
+        def sit(copy, settings, problem, homes):
+            seen.append(homes)
+            return (settings, problem, eg.home_digest(copy))
+
+        got = e.keep(0, ["ii.twin", "ii.xor"], None, None, sit, mini=[("ii.twin", SEED)])
+    assert [x[1] for x in got["before"]] == ["ii.twin", "ii.xor"]
+    assert [x[2] for x in got["before"]] == [x[2] for x in got["after"]]  # one state, equal forks
+    for side in ("before", "after"):
+        fork = got["fork"][side]
+        assert (
+            len(fork["rows"]) == 1 and fork["calls"] > 0
+        )  # the mini-generation ran and was counted
+        assert fork["receipt"]["gen_ticks"]["sleep"] == 3  # with generation sleep, under the same G
+    assert all(h == (eg.Path(root),) for h in seen)  # the scorer gets the ROOT
+    assert sorted(p.name for p in eg.Path(root).iterdir()) == ["carried"]  # copies discarded
+
+
+def test_in_process_growth_refuses_selfmod_and_the_brian2_child(monkeypatch):
+    from snn_data_lake.growth import brian2_backend
+
+    real = brian2_backend._reference_result
+    prev = eg.in_process_growth()
+    try:
+        with pytest.raises(eg.EngineRefused, match="child process"):
+            brian2_backend._reference_result({})
+    finally:
+        eg.restore_growth_backend(prev)
+    assert brian2_backend._reference_result is real
+    monkeypatch.setenv("NORD_SELFMOD", "1")
+    with pytest.raises(eg.EngineRefused, match="NORD_SELFMOD"):
+        eg.in_process_growth()
 
 
 def _fake_take(turns):
