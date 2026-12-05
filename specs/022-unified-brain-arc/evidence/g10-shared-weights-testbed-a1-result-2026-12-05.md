@@ -58,6 +58,44 @@ end, summed over eight seeds. Each problem has 4 items, so 4 presentations is th
    way.
 4. Anchors agree with the first read on new seeds: `a` +14.6 and 103 lost; `protect.full` -15.6.
 
+## Corrections after both reviewers' read (17:25Z; both CONFIRM the read and the TRANSFERS verdict)
+
+These lines govern wherever the text above says more. Reviewer A recomputed C from the committed rows: -4.0,
+two SE 2.07, seven of eight seeds negative and one at zero; with fresh `combined` as the fresh side, -3.95.
+
+1. **The margin was blind.** m was 0.0 because a fresh single-problem learner does not depend on episode
+   order (and costs come in whole epochs of four), so the repeat spread could not size anything. The
+   interval alone carried the verdict (P8 item 4), and C sits AT the plan's smallest effect of 4.
+2. **The `frozenfill` pre-written line is NOT MET, and stands as not met beside the verdict.** Carried
+   `frozenfill` was expected within its margin and was +24.8 slower. The author's argument (C's fresh side is
+   a one-problem learner with nothing earlier to disturb) is recorded next to it and is not a ruling.
+3. **The split is the main result.** Of the apparent gain of about 16 presentations, about 11 to 12 is the
+   effect of fixed filler lines and about 4 (range roughly 2 to 6; the cost floor is 4) is carried. The gain
+   is complete at the second problem and flat afterwards: a ONE-TIME effect, not compounding.
+4. **"A bias about which answers are in play" is a reading, not a measured fact.** Every problem here uses
+   GOAL and GREET; no cell offers a later problem with a different answer, and no cell shuffles the carried
+   filler values across answer rows. Untested with different answers.
+5. **"Nothing is forgotten" holds only on all-new words.** On reused words `fillfreeze` lost 156 items.
+   `protect.full`'s 20 lost items on stream B all sit inside the 12 sittings it never solved (recounted from
+   the rows: 20 lost in unsolved problems, 0 in solved ones): unsolved, not forgetting.
+6. **`fillfreeze`'s -6.8 on stream B is against the as-found fresh learner**, the confound amendment 1
+   removed on stream A. Against fresh `frozenfill` it is +3.2 slower (two SE 1.9; the reviewers' own figure
+   was 3.3 and 2.05) and it forgets. On reused words carrying did not help in any cell. Point 2 of "What else
+   it shows" is withdrawn in that form; "the case for growth" reads "a reason to test growth": nothing here
+   grew.
+7. **As built, carrying is still slower (+14.6) and forgets (103 items).** The gain appears only with two
+   changes that are not in the brain.
+
+The sentence both reviewers sign for the owner: "As built, a learner that carries earlier problems is still
+slower on the next one and forgets. In a test setup with two changes that are not in the brain (the always-on
+bias frozen after the first problem, and stabilizing confined to the lines being taught), on problems with
+all-new words and the same two answers, it forgot nothing and learned later problems one pass sooner than a
+fair fresh learner, about 5 presentations against 9. Most of the earlier apparent gain was an effect of fixed
+lines, not learning, and the carried part is a one-time effect that does not compound. What carries is not
+content, and it is untested with different answers. On problems that reuse known words, carrying did not help
+in any cell, and the one cell that kept up forgot earlier items. Growth is the untested next candidate. This
+is a development read that fills no rung, and nothing is adopted into the brain."
+
 ## A reading of the amendment's text that the builder had to choose (disclosed)
 
 The amendment described `frozenfill`'s filler lines as "every line that carries no word of the text being
