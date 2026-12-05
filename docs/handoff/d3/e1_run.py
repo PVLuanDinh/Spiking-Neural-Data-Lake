@@ -18,7 +18,8 @@ usage:
   python -I e1_run.py select  <out.jsonl> <seed> [...]
   python -I e1_run.py confirm <out.jsonl> <selection.json> <seed> [...]
   python -I e1_run.py pilot   <out.jsonl> <selection.json> <seed> [...]  (A8 B1(b) pilot)
-  python -I e1_run.py wakepilot <out.jsonl> <wake percepts> <seed> [...]  (A14 item 4)
+  python -I e1_run.py wakepilot <out.jsonl> <percepts> [--arms broken,adapt] <seed> [...]
+  python -I e1_run.py wakeread  <out.jsonl> <percepts> [--arms broken,adapt] <seed> [...]
 """
 
 import json
@@ -33,6 +34,7 @@ C_Q = 98484  # FROZEN by the twelve-seed rule (A14 item 1; brain seeds 104-115, 
 C_Q_EXT = 99416  # A8 C2 twin constant, re-measured by the same twelve-seed rule (k_ext 0.65921)
 SELECTION_SEEDS = (362, 363, 364, 365)  # board SEEDS.md line 58 (A14 09:30Z line)
 E1_SEEDS = tuple(range(212, 228)) + tuple(range(47100, 47190))  # board SEEDS.md lines 53 + 63
+WAKE_READ_SEEDS = ()  # the long wake read (A14 10:59Z): empty until its board line is passed
 GAINS = (0.1, 0.3, 1.0, 3.0, 10.0)
 STREAMS = ("rank1", "multi", "wake")
 TICKS, DELAYS, RIDGE, CH = 600, 5, 1e-2, 4
@@ -321,12 +323,14 @@ def confirm(out, sel_path, seeds, pilot=False):
     return 0
 
 
-def wakepilot(out, n, seeds):
-    """A14 09:43Z item 4 / 09:46Z (2): the wake stream at length n on the pilot seeds only, with the
-    arms the wake read uses (adapt, const, ratematched); each cell's rows tagged with the length."""
-    _refuse(seeds, SELECTION_SEEDS, "wake pilot")
+def wakepilot(out, n, seeds, arms=("adapt",), allowed=None, what="wake pilot"):
+    """A14 09:43Z item 4 / 09:46Z (2) / 11:15Z item 4: the wake stream at length n. `arms[0]` is the
+    gating adaptive arm ("broken" = the ext-only twin since 11:15Z), written with const and
+    "ratematched" (matched to its rate); any further arm runs report-only with its own
+    "ratematched_<arm>". Pilot seeds only unless `allowed` names a claimed block."""
+    _refuse(seeds, SELECTION_SEEDS if allowed is None else allowed, what)
     with open(out, "w") as fh:
-        _write(fh, {**host(), "wake_percepts": n})
+        _write(fh, {**host(), "wake_percepts": n, "wake_arm": arms[0], "report_arms": arms[1:]})
         for s in seeds:
             inputs, ys, kind, note = stream(s, "wake", n)
             if inputs is None:
@@ -334,14 +338,14 @@ def wakepilot(out, n, seeds):
                 continue
             _write(fh, {"stream": "wake", "seed": s, "arm": "stream_note", **note})
             for g in GAINS:
-                a = cell(s, g, "adapt", inputs, ys, kind)
-                rows = {
-                    "adapt": a,
-                    "const": cell(s, g, 1.0, inputs, ys, kind),
-                    "ratematched": rate_matched(s, g, inputs, ys, kind, a["rate"], a["thr"]),
-                }
-                for arm, r in rows.items():
-                    _write(fh, {"stream": "wake", "gain": g, "seed": s, "arm": arm, **r})
+                rows = {"const": cell(s, g, 1.0, inputs, ys, kind)}
+                for i, arm in enumerate(arms):
+                    a = cell(s, g, arm, inputs, ys, kind)
+                    rm = rate_matched(s, g, inputs, ys, kind, a["rate"], a["thr"])
+                    rows[arm] = a
+                    rows["ratematched" if i == 0 else f"ratematched_{arm}"] = rm
+                for name, r in rows.items():
+                    _write(fh, {"stream": "wake", "gain": g, "seed": s, "arm": name, **r})
     return 0
 
 
@@ -370,8 +374,14 @@ def main(argv):
         return select(argv[1], [int(s) for s in argv[2:]])
     if argv[:1] == ["confirm"]:
         return confirm(argv[1], argv[2], [int(s) for s in argv[3:]])
-    if argv[:1] == ["wakepilot"]:
-        return wakepilot(argv[1], int(argv[2]), [int(s) for s in argv[3:]])
+    if argv[:1] in (["wakepilot"], ["wakeread"]):
+        # --arms broken,adapt : the gating arm first (A14 11:15Z: the twin), the rest report-only
+        arms = ("adapt",)
+        if "--arms" in argv:
+            arms = tuple(argv[argv.index("--arms") + 1].split(","))
+        rest = [a for a in argv[3:] if a != "--arms" and "," not in a and not a.isalpha()]
+        allowed = WAKE_READ_SEEDS if argv[0] == "wakeread" else None
+        return wakepilot(argv[1], int(argv[2]), [int(x) for x in rest], arms, allowed, argv[0])
     if argv[:1] == ["pilot"]:
         return confirm(argv[1], argv[2], [int(s) for s in argv[3:]], pilot=True)
     raise SystemExit(__doc__)

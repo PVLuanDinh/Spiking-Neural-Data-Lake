@@ -89,7 +89,10 @@ def main(argv):
                 break
             fut_ok = k < len(ns) - 1 and seq.mde(n, sig, ALPHA) <= delta
             if fut_ok and x.mean() < (-MARGIN if ni else 0.0):
-                out = f"FUTILITY STOP ({note})"
+                mde = seq.mde(n, sig, ALPHA)
+                out = (
+                    f"FUTILITY STOP ({note}; detectable effect mde {mde:.4f} vs delta {delta:.4f})"
+                )
                 break
         if out is None:
             kind = "NULL" if seq.mde(ns[-1], sig, ALPHA) <= delta else "INCONCLUSIVE"

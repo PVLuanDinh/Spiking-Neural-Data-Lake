@@ -89,6 +89,8 @@ def sized(seq_design, label, delta, sigma, m, reps, ni):
 
 def main(argv):
     mc, drive = load(argv[0])
+    with open(argv[0]) as fh:  # a wake file names its adaptive arm (A14 11:14Z: the twin may be it)
+        wake_arm = json.loads(fh.readline()).get("wake_arm", "adapt")
     seq_design = load_seq(argv[1])
     reps = int(argv[2]) if len(argv) > 2 else seq_design.REPS
     seeds = sorted({k[3] for k in mc})
@@ -136,10 +138,10 @@ def main(argv):
     if caps:
         print(f"E1 CAMPAIGN CAP = {max(caps.values())} (max over contrasts)")
     for b in ("const", "ratematched"):
-        x = per_seed(mc, "wake", "adapt", b, seeds)
+        x = per_seed(mc, "wake", wake_arm, b, seeds)
         print(f"wake pilot d_{b}: per-seed {np.round(x, 4).tolist()} mean {np.mean(x):+.4f}")
     # A14 09:43Z item 4: the wake rate-matched contrast, same rule, m = 2 (both wake contrasts)
-    x = per_seed(mc, "wake", "adapt", "ratematched", seeds)
+    x = per_seed(mc, "wake", wake_arm, "ratematched", seeds)
     sd = float(np.std(x, ddof=1))
     label = f"WAKE RM wake  adapt-ratematched: mean {np.mean(x):+.4f} sd {sd:.4f} "
     # n_cap >= n_fixed by construction, so a wake n_fixed above the campaign cap already does not
