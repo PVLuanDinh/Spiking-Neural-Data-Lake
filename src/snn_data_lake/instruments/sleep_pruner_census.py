@@ -1142,6 +1142,30 @@ def campaign_a(seeds, dev_seeds, *, runner=run_arm, ticks=TICKS, controls=contro
     return verdicts, runs
 
 
+def dev_calibration(live, *, floor=None, repeats=None):
+    """A2 (2026-10-15): "validate [the old dev calibration] on permitted dev data without quietly moving a
+    fixed margin/window". Reads live-arm runs on the dev seeds ({seed: ArmRun}) and reports, never moves:
+    each pruner's window completeness, P-EY's pooled held-out totals against the FROZEN T_ref (DELTA's
+    1/1111: the largest dev total must equal it, else the margin no longer matches the workload and a
+    further pre-data amendment is owed), R0 digest equality on `repeats` ({seed: second live ArmRun}) and
+    dp_floor liveness ({seed: ArmRun}: calls reaching the neutered AttractorNet.sleep)."""
+    t_ref = round(1.0 / DELTA["P-EY"])
+    out = {"seeds": sorted(live), "windows": {}, "p_ey_totals": {}, "removals": {}}
+    for seed, run in sorted(live.items()):
+        out["windows"][seed] = {pid: outcome(run, pid)[2] for pid in AB_SCOPE}
+        c, t, _ = outcome(run, "P-EY")
+        out["p_ey_totals"][seed] = t
+        out["removals"][seed] = {p_: sum(n for _, n in rows) for p_, rows in run.removals.items()}
+    totals = [t for t in out["p_ey_totals"].values() if t is not None]
+    out["t_ref_frozen"] = t_ref
+    out["t_ref_measured"] = max(totals) if totals else None
+    out["t_ref_holds"] = out["t_ref_measured"] == t_ref
+    out["complete"] = all(why is None for w in out["windows"].values() for why in w.values())
+    out["r0"] = {s_: live[s_].digest == r.digest for s_, r in (repeats or {}).items()}
+    out["floor_calls"] = {s_: r.floor_calls for s_, r in (floor or {}).items()}
+    return out
+
+
 # ================================================================================================
 # self-check (brain-free): the census finds the registered table and its two C1 reds fire; the removal
 # extractors read planted counts (C2); the decision reads every branch on constructed readings; the
