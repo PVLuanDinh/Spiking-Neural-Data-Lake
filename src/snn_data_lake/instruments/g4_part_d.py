@@ -25,6 +25,7 @@ import zlib
 
 import numpy as np
 
+from snn_data_lake.gates.unit_label_gate import require_admissible
 from snn_data_lake.growth.placement import place_labeled
 from snn_data_lake.growth.wiring_prior import RecordRefused, _check, attach_probabilities
 from snn_data_lake.infra.paired_statistic import contrast
@@ -38,7 +39,7 @@ SHEET_SIZES = (1000, 2000, 4000)  # Part E's substrate rule (3.4), shared by the
 K_AFFERENTS = 4  # draft section 1, a session choice
 BUDGET = 64  # draft section 2, a session choice
 BATCH = 1
-SITE = (0, 0)
+SITE = (0.5 / 14, 1.5 / 4)  # the cortex cell G3's growth_loop self-check uses
 CENTRE_UM = (0.0, 0.0)
 SEPARATES, REFUSED = "SEPARATES", "REFUSED (insensitive instrument)"
 
@@ -49,6 +50,10 @@ class Infeasible(ValueError):
 
 class SeedRefused(ValueError):
     """A registered seed without the written go, or not exactly S paired seeds."""
+
+
+def _is_ii(problem_id):
+    return problem_id == "ii"
 
 
 def density(record):
@@ -71,30 +76,32 @@ def sheet_size(record):
 
 
 def planted_world(record, *, seed, inside=0):
-    """Label records of the planted sheet: witnesses w0, w1 (plus `inside` decoys, the dilution series) in a
-    disc at the site centre, and decoys d* filling a disc sheet of sheet_size(record) units at the same
+    """Label records of the planted sheet: witnesses 0 and 1 (plus `inside` decoys, the dilution series) in a
+    disc at the site centre, and decoys filling a disc sheet of sheet_size(record) units at the same
     density. Every planted unit is an excitatory cortex unit (roles "E"). Disclosed: the two discs overlap,
     so the density inside the cluster disc is the record's plus the cluster's."""
     rho, n = density(record), sheet_size(record)
     n_in = 2 + int(inside)
     if n_in >= n:
         raise Infeasible(f"{n_in} cluster units do not fit a sheet of {n}")
-    ids_in = ["w0", "w1"] + [f"c{i}" for i in range(int(inside))]
+    ids_in = list(range(n_in))  # 0 and 1 are the witnesses (G7 unit_ids are non-negative ints)
     common = dict(
         region="cortex", site=SITE, problem_id="ii", centre_um=CENTRE_UM, density_per_mm2=rho
     )
     cluster = place_labeled(
-        n_in, unit_ids=ids_in, batch_id="g4d-cluster", seed=seed, roles=("E",) * n_in, **common
+        n_in, unit_ids=ids_in, batch_id=0, seed=seed, roles=("E",) * n_in, **common
     )
     sheet = place_labeled(
         n - n_in,
-        unit_ids=[f"d{i}" for i in range(n - n_in)],
-        batch_id="g4d-sheet",
+        unit_ids=list(range(n_in, n)),
+        batch_id=1,
         seed=seed ^ zlib.crc32(b"g4d/sheet"),
         roles=("E",) * (n - n_in),
         **common,
     )
-    return {"units": cluster + sheet, "witness": ("w0", "w1")}
+    units = cluster + sheet
+    require_admissible(units, resolve_problem=_is_ii, known_unit=lambda uid: False)  # G7 admission
+    return {"units": units, "witness": (0, 1)}
 
 
 def shuffle_positions(units, seed):
@@ -106,9 +113,10 @@ def shuffle_positions(units, seed):
     return [dict(u, position=units[j]["position"]) for u, j in zip(units, order)]
 
 
-def afferent_weights(new, existing, record):
-    """p(existing -> new) per existing unit: CONN_PROB[pop(new)][pop(v)] x kernel x (1 + beta m)."""
-    return attach_probabilities(existing, [new], record)[:, 0]
+def afferent_weights(new, existing, record, partners=None):
+    """p(existing -> new) per existing unit: CONN_PROB[pop(new)][pop(v)] x kernel x (1 + beta m). W1 as
+    registered passes no partners, so the shared-partner term is off until Part B2's record (r2 lows)."""
+    return attach_probabilities(existing, [new], record, partners)[:, 0]
 
 
 def draw_afferents(new, existing, record, k, rng):
@@ -125,11 +133,11 @@ def reach_u(units, witness, record, *, seed, k=K_AFFERENTS, budget=BUDGET, batch
     time) until the union of their planted afferents holds every witness; censored at budget + batch."""
     grown = place_labeled(
         budget,
-        unit_ids=[f"g{i}" for i in range(budget)],
+        unit_ids=list(range(len(units), len(units) + budget)),
         region="cortex",
         site=SITE,
         problem_id="ii",
-        batch_id="g4d-grown",
+        batch_id=2,
         seed=seed ^ zlib.crc32(b"g4d/grown"),
         centre_um=CENTRE_UM,
         density_per_mm2=density(record),
@@ -137,6 +145,7 @@ def reach_u(units, witness, record, *, seed, k=K_AFFERENTS, budget=BUDGET, batch
     )
     rng = np.random.default_rng(seed)
     planted = {u["unit_id"] for u in units}
+    require_admissible(grown, resolve_problem=_is_ii, known_unit=planted.__contains__)
     pool, reached, need = list(units), set(), set(witness)
     for t, g in enumerate(grown):
         reached |= planted & set(draw_afferents(g, pool, record, k, rng))

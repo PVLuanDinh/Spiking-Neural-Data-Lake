@@ -121,3 +121,53 @@ padded.
 4. U_reach reported beside, never deciding?
 5. Part D's dynamic readings deferred to G3's COL batch (later amendment), generators built now?
 6. The W1 hook belongs in G3's runner (G3's file): G4 asks the G3 thread (PR 23) for `run_arm(..., wiring=)`.
+
+## r2 FOLDS (2026-12-05, reviewers A and B round 1; W1 CONFIRMED by both with these changes). Where r2 and the text above disagree, r2 governs.
+
+**F1 (A, high) -- section 3's red.** Replace "the H01 prior is reverted and the map part of C deleted" with: H01 vs
+POS-SHUFFLED not MET (after the positive control SEPARATED and F2's check passed) writes a NULL-RECORD for the map part
+of C; the map part goes OFF THE LIVE PATH (never deleted: the P8 null-scale amendment, item 4, protects owner-drawn
+parts); ONE re-test at 10x on the units axis (budget 640) under its own dated prereg; the owner (Luan) is told. This
+is a dated change to the T2 deletion wording frozen in g7-unit-label-gate.md section 6 and g4-wiring-prior.md 3.3; this
+amendment is its dated record.
+
+**F2 (A + B, high) -- why position should matter on T2's problems.** On G3's taught problems the existing population a
+grown unit can draw from is: the planted units (none on G3's problems), the frozen 52-rank code (not map-placed, so no
+kernel applies), and earlier grown units, all placed by `place_labeled` in ONE disc at ONE site. A solution needs the
+grown units whose label weights are non-zero in the solved segment. If those units are not spatially clustered within
+the site disc, H01 vs POS-SHUFFLED is null BY CONSTRUCTION. Pre-data check C-SP, run on dev seeds before any T2 seed:
+on TARGETED's solved segments (G3's runner, dev seeds), the needed units' mean pairwise tangential distance divided by
+that of an equal number of units drawn uniformly from the same segment. If that ratio is not below the detection floor
+the positive control's dilution series located (the largest witness:decoy dilution that still SEPARATES), T2 reads
+**REFUSED (positions carry no information on these problems)**, never RED. The positive control's dilution series
+therefore becomes a precondition, not a report.
+
+**F3 (A + B) -- power and the endpoint.** (a) The relay: a grown unit exposes its k afferents' fire bits to the
+learner's port as k separate features (NOT their OR: an OR relay may hide XOR's two witnesses in one feature). (b) S is
+sized on U, not U_reach: before 10410-10417, U is measured through G3's runner with the W1 hook on dev seeds 10508-10531
+(S_pilot = 24) and S is the smallest even S >= 8 giving power 0.8 at T_BAR on the pilot's mean and SD (the bar
+re-read for that S). (c) A REFUSED positive-control reading is FINAL for 10410-10417; a re-run takes the reserve under
+its own dated line. (d) Dev finding, U_reach on the synthetic record (sigma 30 um, 2.7e4/mm^2, budget 64), dev seeds:
+k = 2 REFUSED (t 1.00), k = 4 SEPARATES on 10500-10507 (t 2.29) but REFUSED on 10508-10515 (t 1.00), k = 8 SEPARATES
+(t 4.84). Cause read: CORRECT is often censored because the witnesses' and grown units' layers are drawn from H01's
+P(layer | E) and many CONN_PROB[post][pre] cells are small, so a witness in a weakly targeted layer is rarely drawn.
+**k = 4 at budget 64 is underpowered.** Proposal for the reviewers: k and budget are chosen on the U pilot (b), from
+{4, 8} x {64, 128}, the smallest pair with power >= 0.8, disclosed as a dev-seed choice; never tuned on 10400-10499.
+
+**F4 (A + B) -- W1's place (P2).** W1 is an INSTRUMENT ARM in G3's runner, not the engine's live join rule. On any path
+with a sleep review (PR 31's rule), the draw happens at the first review that KEEPS the unit, and candidates exclude
+pending units. The afferent pool = planted units + grown units already kept. An afferent whose source is later retired
+stays as history: never redrawn, and counted in every report (P4b).
+
+**Section 7 answers recorded.** Q1 W1 yes with F1-F4. Q2 XOR yes, subject to F3. Q3 k, budget, batch are disclosed
+dev choices (F3 d), k = 2 and 8 reported. Q4 yes. Q5 yes; when the three generators are built they carry a dated
+no-consumer expiry in the dormancy table. Q6 yes; G3's hook `run_arm(..., wiring=None)` defaults to none, with a red
+that wiring=None leaves every existing arm byte-identical.
+
+**Lows folded.** Dev seeds named: 10500-10507 the fixture tests and self-check (exposed), 10508-10531 the U pilot,
+10532-10599 unallocated. Before any run the whole tree is grepped for 10400-10599 (positive control: the grep must
+find tests/test_delayed_cue.py's 10418) and the block is claimed on the seed board through the coordinator. W1 as
+built passes NO partner sets, so the shared-partner term is OFF (beta inert) until Part B2's record; a red pins that
+the beta term, when partners are passed, reads (1 + beta m) on the existing -> new orientation. Per-birth cost is
+bounded only if map-cell occupancy is; at millions of units a kernel cutoff (the distance where the record's shape
+falls below a stated mass) is owed, under its own dated line, before any brain-scale use.

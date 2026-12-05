@@ -58,6 +58,17 @@ def test_afferent_weights_read_conn_prob_with_the_new_unit_as_postsynaptic():
     assert w[1] == CONN_PROB[4][4]
 
 
+def test_shared_partner_term_reads_on_the_existing_to_new_orientation():
+    new = unit("n", 0.0, 0.0, "Layer 5", 1)
+    old = [unit("a", 0.0, 0.0, "Layer 4", 1)]
+    shared = {"n": {"q1", "q2"}, "a": {"q1", "q2"}}
+    w = d.afferent_weights(new, old, dict(record(), beta=0.5), partners=shared)
+    assert math.isclose(
+        w[0], CONN_PROB[4][2] * (1.0 + 0.5 * 2)
+    )  # the swapped call: CONN_PROB[2][4]
+    assert d.afferent_weights(new, old, dict(record(), beta=0.5))[0] == CONN_PROB[4][2]  # W1: off
+
+
 def test_no_afferent_from_another_map_cell():
     new = unit("n", 0.0, 0.0)
     old = [unit("a", 0.0, 0.0, cell=(1, 0)), unit("b", 0.0, 0.0)]
@@ -77,7 +88,7 @@ def test_world_places_two_witnesses_at_the_site_and_fills_the_sheet():
     w = d.planted_world(record(), seed=DEV[0])
     ids = [u["unit_id"] for u in w["units"]]
     assert len(ids) == d.sheet_size(record()) == len(set(ids))
-    assert w["witness"] == ("w0", "w1") and set(w["witness"]) <= set(ids)
+    assert w["witness"] == (0, 1) and set(w["witness"]) <= set(ids)
     xy = {u["unit_id"]: u["position"][2:4] for u in w["units"]}
     assert all(math.hypot(*xy[i]) < 10.0 for i in w["witness"])  # a ~5 um cluster at the centre
     assert all(u["sign"] > 0 for u in w["units"])
