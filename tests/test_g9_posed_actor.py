@@ -76,6 +76,59 @@ def _bind(brain, *, n=2, origin="born", arm="RSTDP_BRAIN", population=None, rout
     return ledger, factory, brain._g9_actors[problem.id]
 
 
+def _count_pool_constructions(monkeypatch):
+    """Every pool class derives from `_Pool`; copy.deepcopy never runs a constructor, so the
+    returned list names each pool BUILT (not forked) from here on."""
+    from snn_data_lake.reservoir import recurrent_pool
+
+    built, init = [], recurrent_pool._Pool.__init__
+
+    def counted(self, *args, **kwargs):
+        built.append(type(self).__name__)
+        return init(self, *args, **kwargs)
+
+    monkeypatch.setattr(recurrent_pool._Pool, "__init__", counted)
+    return built
+
+
+def test_the_posed_door_builds_no_pool_and_holds_only_tagged_forks(monkeypatch):
+    """The retirement gate (owner ruling 2026-12-05, P2 adopt): after boot, bind, teach, read,
+    admit, a constructed comparator and a carrier restore construct ZERO pools, and every pool
+    a posed actor holds is a tagged fork of THE reservoir with its parameters. Red: before the
+    retirement a provider-less actor built `pd_pool(seed, "carry")`, one construction."""
+    from snn_data_lake.instruments.g5_readout_cells import pd_pool
+    from snn_data_lake.readout.posed_problem import PosedActor
+    from snn_data_lake.readout.taught_problems import Turn
+
+    with _private_brain() as (brain, _):
+        built = _count_pool_constructions(monkeypatch)
+        ledger, factory, actor = _bind(brain)
+        _teach(brain, actor)
+        brain.read_part_d_episode(
+            actor.factory["problem_id"],
+            tuple(Turn(t.text, t.role, None) for t in _episode()),
+            neuron_mask=[False] * len(actor.reader.learner.neurons),
+            return_mask=[False] * len(actor.port.rows),
+            return_neutered=False,
+        )
+        constructed = copy.deepcopy(factory)
+        constructed.update(population_origin="constructed", birth_rows=[])
+        control = PosedActor(constructed, {}, brain._reservoir_of)
+        restored = PosedActor.restore(
+            actor.state_dict(), brain._g9_birth_records(), brain._reservoir_of
+        )
+        enlarged = _admit(brain, ledger, actor)
+        assert built == []
+        for held in (control, restored, enlarged):
+            pool = held.reader.drive._pool
+            assert pool.posed_fork is True and pool is not brain.reservoir
+            assert pool.params_fingerprint() == brain.reservoir.params_fingerprint()
+        assert not hasattr(brain.reservoir, "posed_fork")  # the tag marks forks only
+        # control: the counter fires on a real construction
+        pd_pool(0, "carry")
+        assert built == ["KernelLsmPool"]
+
+
 def _episode():
     from snn_data_lake.readout.taught_problems import PROBLEMS
 
@@ -169,7 +222,7 @@ def test_learning_off_read_preserves_weights_and_traces():
         assert actor.port.weights == weights
 
 
-def test_complete_actor_carrier_keeps_real_replay_ring_and_clock_join():
+def test_complete_actor_carrier_keeps_real_replay_ring_and_clock_join(monkeypatch):
     from snn_data_lake.readout.posed_problem import PosedActor, PosedRefused
 
     with _private_brain() as (brain, _):
@@ -180,9 +233,11 @@ def test_complete_actor_carrier_keeps_real_replay_ring_and_clock_join():
         saved = actor.state_dict()
         restored = PosedActor.restore(saved, brain._g9_birth_records(), brain._reservoir_of)
         assert restored.reader.learner._snapshot() == expected
-        # F32: the carrier is bound to THE reservoir's parameters; a factory pool cannot take it
-        with pytest.raises(PosedRefused, match="not reconstructible"):
-            PosedActor.restore(saved, brain._g9_birth_records())
+        # the posed door's factory pool is retired: no provider, no actor, and no pool is built
+        built = _count_pool_constructions(monkeypatch)
+        with pytest.raises(PosedRefused, match="POSED_POOL_RETIRED"):
+            PosedActor.restore(saved, brain._g9_birth_records(), None)
+        assert built == []
         broken = copy.deepcopy(saved)
         broken["clock"] += 1.0
         with pytest.raises(PosedRefused, match="G9_RETURN_CLOCK_JOIN"):
@@ -201,7 +256,7 @@ def test_real_resource_unit_and_silencing_reds():
         ledger, factory, engine = _bind(brain)
         constructed = copy.deepcopy(factory)
         constructed.update(population_origin="constructed", birth_rows=[])
-        control = PosedActor(constructed, {})
+        control = PosedActor(constructed, {}, brain._reservoir_of)
         receipt = resource_receipt({"engine": engine, "presized": control}, "engine", ledger)
         assert receipt["arms"]["engine"]["U"] == 2
         assert receipt["arms"]["engine"]["I"] == 1
@@ -217,7 +272,7 @@ def test_real_resource_unit_and_silencing_reds():
             attachments=copy.deepcopy(enlarged.factory["attachments"]),
             out_eligible=copy.deepcopy(enlarged.factory["out_eligible"]),
         )
-        control = PosedActor(constructed, {})
+        control = PosedActor(constructed, {}, brain._reservoir_of)
         engine = enlarged
         engine.units = tuple(u.silenced() if u.unit_id == 0 else u for u in engine.units)
         control.units = tuple(u.silenced() for u in control.units)
@@ -263,7 +318,7 @@ def test_resource_silencing_refuses_unlisted_inactive_even_at_equal_actual_count
         ledger, factory, engine = _bind(brain)
         constructed = copy.deepcopy(factory)
         constructed.update(population_origin="constructed", birth_rows=[])
-        control = PosedActor(constructed, {})
+        control = PosedActor(constructed, {}, brain._reservoir_of)
         # Both actual interventions silence two units; a subset declaration
         # still cannot certify completeness, including an empty subset.
         engine.units = tuple(u.silenced() for u in engine.units)

@@ -200,11 +200,13 @@ def test_the_membership_refusal_sites_are_byte_identical():
 def test_a_custom_problem_is_refused_with_the_exact_messages():
     custom = tp.Problem("i.S0C1", "i", cell="S0C1", delay_turns=1)
     with pytest.raises(posed_problem.PosedRefused) as refused:
-        posed_problem.OwnedPartDReader(custom, ("GREET", "GOAL"), 8000, "any")
+        posed_problem.OwnedPartDReader(custom, ("GREET", "GOAL"), 8000, "any", None)
     assert str(refused.value) == REFUSAL_CUSTOM
     # control: the registered object passes that gate and meets the NEXT refusal instead.
     with pytest.raises(posed_problem.PosedRefused) as next_gate:
-        posed_problem.OwnedPartDReader(tp.PROBLEMS["i.S0C1"], ("GREET", "GOAL"), 8000, "no-arm")
+        posed_problem.OwnedPartDReader(
+            tp.PROBLEMS["i.S0C1"], ("GREET", "GOAL"), 8000, "no-arm", None
+        )
     assert str(next_gate.value) == "unknown reader seed/arm"
     learner = tp.canonical_incumbent(seed=9900)
     with pytest.raises(ValueError) as adapter:
@@ -262,12 +264,22 @@ def test_a_control_arm_cannot_build_a_production_posed_reader():
     assert "RSTDP_BRAIN_SHUF" in controls and "RSTDP_BRAIN_PRODNEUTER" in controls
     for arm in controls:
         with pytest.raises(posed_problem.PosedRefused) as refused:
-            posed_problem.OwnedPartDReader(tp.PROBLEMS["i.S0C1"], ("GREET", "GOAL"), 8000, arm)
+            posed_problem.OwnedPartDReader(
+                tp.PROBLEMS["i.S0C1"], ("GREET", "GOAL"), 8000, arm, None
+            )
         assert str(refused.value) == "unknown reader seed/arm", arm
-    # control: each production arm passes the arm gate
+    # control: each production arm passes the arm gate and meets the NEXT refusal (no provider:
+    # the posed door builds no pool of its own), then builds on a provider
+    from snn_data_lake.engine.brain import make_reservoir
+
+    live = make_reservoir(0)
     for arm in posed_problem.PRODUCTION_ARMS:
         assert arm in LABEL_ARMS
-        posed_problem.OwnedPartDReader(tp.PROBLEMS["i.S0C1"], ("GREET", "GOAL"), 8000, arm)
+        args = (tp.PROBLEMS["i.S0C1"], ("GREET", "GOAL"), 8000, arm)
+        with pytest.raises(posed_problem.PosedRefused) as retired:
+            posed_problem.OwnedPartDReader(*args, None)
+        assert str(retired.value) == posed_problem.POOL_RETIRED
+        posed_problem.OwnedPartDReader(*args, lambda: live)
 
 
 def test_a_posed_reader_reads_a_reset_fork_and_never_drives_the_live_reservoir():

@@ -41,6 +41,7 @@ def reservoir_fork(reservoir):
     fork = copy.deepcopy(reservoir)
     fork.reset_carriers()
     fork.count = 0
+    fork.posed_fork = True  # every pool a posed door holds carries this tag (G9 R-ONE-POOL)
     _need(
         fork.params_fingerprint() == reservoir.params_fingerprint(),
         "the fork carries the live reservoir's parameters",
@@ -50,6 +51,12 @@ def reservoir_fork(reservoir):
 
 class PosedRefused(ValueError):
     pass
+
+
+POOL_RETIRED = (
+    "POSED_POOL_RETIRED: a posed reader reads THE reservoir through a provider; "
+    "it builds no pool of its own"
+)
 
 
 def _need(ok, reason):
@@ -84,7 +91,7 @@ class OwnedPartDReader:
     DELTA comparators stay in pd_cell until their OWN full carriers are provided.
     """
 
-    def __init__(self, problem, labels, seed, arm, reservoir_of=None):
+    def __init__(self, problem, labels, seed, arm, reservoir_of):
         from snn_data_lake.instruments import g5_part_d_cells as cells
         from snn_data_lake.instruments.g5_readout_cells import PD_POOL_MODES, BrainProducer
         from snn_data_lake.readout import taught_problems as tp
@@ -111,13 +118,13 @@ class OwnedPartDReader:
             "label order must be explicit and unique",
         )
         self.problem_id, self.labels, self.seed, self.arm = problem.id, tuple(labels), seed, arm
-        if reservoir_of is None:  # no brain (fixtures, controls): the factory pool at `seed`
-            self.drive = cells._Drive(seed, mode, problem)
-        else:  # the live path: THE reservoir, through a reset fork (F32)
-            _need(mode == "carry", "a reservoir fork serves the carried Part D mode only")
-            self.drive = object.__new__(cells._Drive)  # no factory call (P4)
-            self.drive.mode, self.drive._front = mode, None
-            self.drive._pool = reservoir_fork(reservoir_of())
+        # THE reservoir, through a reset fork (F32). The posed door's own factory pool is
+        # retired (owner ruling 2026-12-05): no provider, no reader; never a private pool.
+        _need(callable(reservoir_of), POOL_RETIRED)
+        _need(mode == "carry", "a reservoir fork serves the carried Part D mode only")
+        self.drive = object.__new__(cells._Drive)  # no factory call (P4)
+        self.drive.mode, self.drive._front = mode, None
+        self.drive._pool = reservoir_fork(reservoir_of())
         # a zero-argument provider of the brain's CURRENT pool (`_restore_reservoir` swaps the
         # object), so each episode's fork is taken from the live reservoir, not a stale one
         self.reservoir_of = reservoir_of
@@ -492,7 +499,7 @@ def units_from_rows(rows, label_count):
 class PosedActor:
     """Real pool, Part D reader, actual grown segment/feed and plastic return state."""
 
-    def __init__(self, factory, birth_records, reservoir_of=None):
+    def __init__(self, factory, birth_records, reservoir_of):
         import numpy as np
 
         from snn_data_lake.growth.grown_code import GrownReturnPort
@@ -662,10 +669,8 @@ class PosedActor:
         posed_source(value)
         _need(event_id != self.last_event_id, "duplicate actor event")
         if value["op"] == "reset":  # the episode boundary
-            if self.reader.reservoir_of is None:
-                self.reader.drive._pool.reset_carriers()
-            else:  # a fresh fork per posed episode, never the live pool (F32)
-                self.reader.drive._pool = reservoir_fork(self.reader.reservoir_of())
+            # a fresh fork per posed episode, never the live pool (F32)
+            self.reader.drive._pool = reservoir_fork(self.reader.reservoir_of())
             if self.port is not None:
                 self.port.reset_context()
             self.last_event_id = event_id
@@ -841,7 +846,7 @@ class PosedActor:
         return staged
 
     @classmethod
-    def restore(cls, saved, birth_records, reservoir_of=None):
+    def restore(cls, saved, birth_records, reservoir_of):
 
         _need(
             type(saved) is dict
