@@ -325,3 +325,13 @@ this pool's join, leave and reservoir_encoder_swap rows applied at flush, in lak
   the reservoir awaits an owner-ratified target". A join is growth into the reservoir. No repo text found here records
   that ratification. If none exists, a live join also waits on it; the contrast (dev seeds, campaign homes, never the
   live lake) does not.
+
+## r7, 2026-12-05 09:16Z: for the ask to Luan before any live join
+
+Two owner-level items stand between the decided design and a live join. Neither blocks the dev-seed contrast.
+1. docs/POLICIES.md:51 (P4d, owner decision C, 2026-09-25): "growth INTO the reservoir awaits an owner-ratified
+   target". No ratification was found in the repo.
+2. `draw_join` is layer-blind (a uniform random signed row: no layer target, distance or shared partners), against
+   P4d's wiring rules.
+Also fixed since r6: `_FloatTwin.step` (the R-b3 red's twin) now passes its drive through the same left-unit mask
+(`KernelLsmPool._masked`), so a twin of a pool with leaves cannot diverge for that reason (reviewer D).

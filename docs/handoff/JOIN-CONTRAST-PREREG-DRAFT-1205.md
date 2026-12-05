@@ -87,3 +87,44 @@ the problem the units were grown for.
 - PR 14 thread's encoder-swap rule (4840fd05): joined rows kept across any swap; until its journal exists, any swap on
   Brain.reservoir is refused, so the contrast never swaps.
 - Readout width growth (V-W) touches the Part D learner (readout code owned outside this thread): a one-function ask.
+
+## r2, 2026-12-05: DECIDED by reviewers C and D (two rounds); supersedes r1 above where they differ
+
+Reviewer-level under Luan's standing debate rule (2026-12-05 08:39Z); relayed by the coordinator at 09:16Z. Not frozen:
+it goes back to C and D for a confirm before the freeze.
+
+1. **Arms**: FEED, JOIN, JOIN-RAND, and **JOIN-PERM**: the same option (c) rows (`feed_readout.inherited_encoder_row`)
+   permuted across the 52 live inputs (same support, same size). Reason (D): seed-law rows spread over 64 inputs while
+   inputs 52-63 are always zero, so JOIN-RAND alone gives JOIN about 11% more effective drive.
+2. **What is claimed** (D's amendment):
+   - JOIN beats FEED, JOIN-RAND and JOIN-PERM, with the guard holding: build the join as designed.
+   - JOIN beats FEED and JOIN-RAND but ties JOIN-PERM: the record reads "pool growth with code-aligned rows helps;
+     inheritance not shown". The row law goes back to the debate before any live build (P8 attribution).
+3. **Guard**: A non-inferior at margin **0.05**, with A's held-out item count stated in the frozen text (one item must
+   be finer than the margin, or the margin is restated in items). Zero-spread rule: all paired differences zero reads
+   non-inferior. A seed stopped by the same-process re-read counts as a guard failure, and its primary is still read.
+4. **Primary**: B held-out accuracy at a teaching budget fixed now by a rule on the pilot block, chosen so FEED sits
+   in a sensitive band (neither floor nor ceiling). The band and the rule are written before the pilot; the budget is
+   read from it and frozen. Epochs-to-solve on B is secondary. Named minimum effect **0.05**.
+5. **Sample size (P1)**: the measured SD from the pilot block, the effect 0.05, the fixed-sample target at power .8
+   after the multiplicity correction over the three contrasts (vs FEED, JOIN-RAND, JOIN-PERM), then either named looks
+   with an O'Brien-Fleming alpha-spending boundary, non-binding futility and a cap (simulation-checked: a planted null
+   keeps the false-positive rate, a planted 0.05 crosses with stated power), or a one-shot count with its stated reason.
+6. **P8 branches**: powered null vs INCONCLUSIVE vs measured harm. A null writes a NULL-RECORD with scale axis
+   **m = joined units** and owes ONE 10x retest on that axis before any deletion proposal; until then the seam takes
+   the `scale-retest` disposition (off any live path, dated). A deletion proposal for a task row (T117a) is reported to
+   Luan.
+7. **Transaction**: the contrast uses the same commit-only-if-retention-holds transaction as the live join
+   (JOIN-CALLER-DESIGN-1205.md r3 point 3): join on a copy, commit only if A's solved predicate and the retention bound
+   hold, readout reads the new units at weight 0 by name.
+8. **Seeds**: pilot block 9960-9967 (claimed 2026-12-05 09:13Z, SEEDS.md line 54; dev only: growth_campaign.py labels
+   all of 9900-9999 RED_SEEDS, so never confirmatory). The deciding block is a different claimed block OUTSIDE
+   9900-9999, disjoint from the pilot, claimed before the freeze.
+9. **Learner**: problem A runs on the canonical learner through the posed path (`CanonicalGrowthAdapter`, F32's reset
+   fork of THE reservoir) with its plasticity stack as registered. Disclosed: on dev seed 9000 the canonical learner
+   with its stack did not learn ii.twin in 400 epochs and learned it in 97 without the stack (PR 23 note, #2135 gate),
+   so V-A may move to a problem the pilot shows solvable. A result read before G2's stack repair lands may not carry over
+   to the repaired learner, and the record says so.
+
+Losing positions, recorded: margin 0.02 (r1); E = 400 as the B budget (r1 V-E); JOIN-PERM as a plain build gate rather
+than the attribution branch in item 2; "wait for a larger joined population" (C, for the record).

@@ -705,11 +705,17 @@ class KernelLsmPool(LsmPool):
             self._syn = self._compile()
         self._start()
 
-    def step(self, u):
+    def _masked(self, u):
+        """`u` as float64 with the external drive of every unit that left set to 0 (percept_fed's
+        feed included); every step, the twins' too, passes its drive through here."""
         u = np.asarray(u, dtype=np.float64)
-        if self._left_idx.size:  # a unit that left takes no external drive (percept_fed's included)
+        if self._left_idx.size:
             u = u.copy()
             u[self._left_idx] = 0.0
+        return u
+
+    def step(self, u):
+        u = self._masked(u)
         fired = self._kt.tick(self._quantize_drive(self.g * u))
         s = np.zeros(self.n, dtype=bool)
         s[fired] = True
@@ -1268,7 +1274,7 @@ class _FloatTwin(KernelLsmPool):
         self.multi = self.spread = 0
 
     def step(self, u):
-        u = np.asarray(u, dtype=np.float64)
+        u = self._masked(u)
         spiking = self.s[self.pre]  # the inputs delivered this tick (every delay is 1)
         crowded = np.count_nonzero(spiking, axis=1) >= 3
         self.multi += int(np.count_nonzero(crowded))
