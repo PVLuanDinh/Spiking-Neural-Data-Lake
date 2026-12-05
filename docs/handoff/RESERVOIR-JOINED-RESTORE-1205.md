@@ -99,6 +99,13 @@ the join-fed caller thread (draft PR 31, docs/handoff/JOIN-CALLER-DESIGN-1205.md
     carriers-at-rest fallback. It sits in the Brain wiring, which owns the restore note: on that refusal it
     retries `reservoir_from_joins` (structure only, carriers at rest), says so in `state()["reservoir_restore"]` and
     keeps the refused record; only when that rebuild also refuses does the boot fail closed.
+  - Reviewer D's conditions on cb1712be (2026-12-05 09:18Z): (1) swap kinds refused by name until built (done,
+    5659a7c8: a passed-over swap would restore a pool with another encoder and the binding refusal would read as
+    "foreign", hiding the cause). (2) The carriers-at-rest fallback runs ONLY when structure replay over the full row
+    set succeeds and the carrier check alone failed; a structure refusal (untagged row, params mismatch, out of order,
+    an unbuilt kind) fails closed and never falls back. (3) OWED ROW: the first leave on any home refuses every boot
+    (size-match cannot place it) until `structure_watermark` exists, so the v3 watermark must land before any leave
+    caller does.
   - C2 (fail closed) narrowed: the boot refuses only when the join replay itself refuses. The recovery step,
     non-destructive and named in the refusal: the refused record is kept under `reservoir_pool.refused.*`, and the
     owner may restart on the joined structure with carriers at rest (`reservoir_from_joins`), which loses only the
