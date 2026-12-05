@@ -494,6 +494,7 @@ CORE = [
     "substrate.lake_bridge",  # 022 T005b: bridge round-trip red on a constructed temp lake (never the real home)
     "substrate.lake_segments",  # 022 T005: seal round-trip + CRC red on a constructed temp store (never the real home)
     "substrate.lake_index",  # 022 T007: pointer-index round-trip + watermark persistence + divergence red (temp db)
+    "substrate.boot_checkpoint",  # piece 3 commit 1: checkpoint round trip + flipped-byte refusal (temp dir)
     "substrate.episode_index",  # 022 T102 (R1) P3: index equals the exact scan, None trap refused, tail fold (temp lake)
     "instruments.recall_audit",  # 022 R1 audit: NO __main__ -- import smoke only; behaviour pinned by its tests (ARC 6 G1)
     "instruments.aii_o6_design",  # AII O-6 P1 design arithmetic, stdlib: derives section 4 + seeded Monte Carlo (~3 s) (ARC 6 G1)

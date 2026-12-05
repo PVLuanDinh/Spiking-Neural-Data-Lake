@@ -207,6 +207,7 @@ REGIONS = {
         "lake_bridge",  # specs/022 T005b: read-old/write-new format bridge; bare == constructed round-trip red
         "lake_segments",  # specs/022 T005: WAL(BinLog) + sealed Arrow IPC segments; bare == round-trip + CRC red
         "lake_index",  # specs/022 T007: derived pointer index (sqlite WAL); bare == round-trip + divergence red
+        "boot_checkpoint",  # bounded boot piece 3 commit 1: checkpoint file format; DORMANT until commits 2-4; bare == round trip + flipped-byte red
         "episode_index",  # specs/022 T102 (R1) P3: the successor deep tier (token -> frame-offset postings, verified); DORMANT until the deciding run; bare == equals the exact scan, None trap, tail fold
         "lake_migrate",  # specs/022 T009: per-tag dispositions + identity migration; bare == identity + unknown-tag red
         "lake_engine",  # specs/022 T010-i: retention registry + IMMORTAL append budget; bare == consistency + flood red
