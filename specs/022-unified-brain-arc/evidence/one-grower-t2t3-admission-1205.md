@@ -220,3 +220,29 @@ pinned to the operator's machine; they fail in the cloud container even on the u
   both tests carry the new constant. Condition: the T0 `neuter_place` arm reproduces its recorded growth fingerprint
   on the operator's machine, label fields aside.
 - **Duplicates:** fixed in its own commit and row (section 10).
+
+## 10. PRE-REGISTERED ROW (written before the change is measured): per-refit candidate seed
+
+- **Defect.** `_refit` builds `NGSNN(seed=self.seed)` at every refit, so every refit replays the same candidate stream
+  and a candidate equal to an already-adopted row can win again (identical units: no capacity, counted as admitted).
+- **Change.** The fit's seed becomes `zlib.crc32(f"ngsnn-refit:{seed}:{batch}")`, batch = the admission's batch id
+  (the ledger's next batch id when bound, else the engine's counter, carried in the growth blob as `next_batch`):
+  durable and deterministic across restarts. Placement seeding is unchanged. CI1's frozen grower is not touched.
+- **Prediction.** Identical rows at adoption fall to 0 on the dev stream (seeds 7, 9000-9003, 600 ticks); growth
+  fingerprints change on every seed (so T0/T1 must be re-pinned on the operator's machine). No claim about accuracy.
+- **Red.** After the change, two consecutive refits draw different candidate pools (a test compares the first
+  drawn candidate row of two refits).
+- **Before (cloud, head 0c99e9c8; [fingerprint, units, accuracy] at 200 / 600 ticks; max identical rows at one
+  adoption; refits with any):**
+  7: [1636660599, 8, 0.5667] / [1080397879, 19, 0.7167]; 2; 5.
+  9000: [791671197, 11, 0.7] / [3117961899, 12, 0.7667]; 1; 1.
+  9001: [3600928827, 7, 0.65] / [4088206644, 15, 0.6333]; 0; 0.
+  9002: [3161071071, 10, 0.6] / [3151752556, 14, 0.7833]; 2; 6.
+  9003: [1005031349, 7, 0.5833] / [196569952, 21, 0.7833]; 0; 0.
+- **After (cloud, same stream and checkpoints; measured once the change was in):**
+  7: [2777378561, 7, 0.6667] / [193508816, 27, 0.7167]; 0; 0.
+  9000: [4067203800, 7, 0.7167] / [2643938590, 9, 0.75]; 0; 0.
+  9001: [1253253905, 6, 0.6] / [417022654, 13, 0.6333]; 0; 0.
+  9002: [2329612558, 9, 0.7] / [1447872635, 20, 0.75]; 0; 0.
+  9003: [2930927942, 12, 0.5167] / [761903924, 20, 0.7167]; 0; 0.
+- **Read.** The prediction held: no identical rows at any adoption on any of the five seeds; every fingerprint moved. Unit counts and accuracy moved both ways (no claim). The batch cursor advances at every admission (zero-birth refits too) and never falls below the ledger's next batch id. Found while testing: a ledger-less engine could reuse a retired unit id (its id high-water mark was never advanced); fixed. T0/T1 and every pinned percept fingerprint must be re-pinned on the operator's machine.

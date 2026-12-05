@@ -685,6 +685,13 @@ class NeurogenesisSelfImprove:
             hi = max(hi, max(ids, default=-1) + 1)
         return hi
 
+    def _batch_cursor(self):
+        """The next admission's batch id: advanced by EVERY admission (zero-birth refits too), and
+        never below the ledger's next batch id (taught births share the ledger's batch ids)."""
+        if self.unit_ledger is None:
+            return self._next_batch
+        return max(self._next_batch, self.unit_ledger.next_batch_id())
+
     def _refit(self):
         """Grow a fresh NG-SNN on the buffer (percept_{t-1} -> category_t) and measure next-category
         prediction accuracy on a HELD-OUT recent slice (never used in the fit), beside the
@@ -746,8 +753,19 @@ class NeurogenesisSelfImprove:
         # different device from the retained model is safe rather than merely unlikely.
         pin = self.device if self.device == "cpu" else None
         dev = select("neurogenesis_refit", n=int(x_tr.numel()), explicit=pin)
+        # PER-REFIT CANDIDATE SEED (record one-grower-t2t3-admission-1205.md section 10): seeding every
+        # refit with self.seed replayed one candidate stream, so an adopted row could be drawn and win
+        # again (identical units). The seed now advances with the admission's batch id, which the
+        # ledger (or the growth blob's next_batch) carries across restarts.
+        import zlib
+
+        batch = self._batch_cursor()
         model = NGSNN(
-            l_max=self._l_max, eps_tol=self._eps_tol, T=self._T, device=dev, seed=self.seed
+            l_max=self._l_max,
+            eps_tol=self._eps_tol,
+            T=self._T,
+            device=dev,
+            seed=zlib.crc32(f"ngsnn-refit:{self.seed}:{batch}".encode()),
         )
         # GROW-ON-TOP (2026-07-30). Seed from the substrate this engine already earned, so a refit
         # EXTENDS it instead of replacing it. Until now `fit` always started from zero units, which is

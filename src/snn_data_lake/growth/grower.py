@@ -114,8 +114,7 @@ def label_percept(engine, *, n_before, n_after_fit, survivors, inherited):
     from snn_data_lake.gates.unit_label_gate import require_admissible
     from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2, place_labeled
 
-    ledger = engine.unit_ledger
-    batch_id = ledger.next_batch_id() if ledger is not None else engine._next_batch
+    batch_id = engine._batch_cursor()
     n_new = n_after_fit - inherited
     drawn = place_labeled(
         n_new,
@@ -214,6 +213,8 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
     engine._unit_labels = labels_now
     engine._journal = journal
     engine._next_batch = batch_id + 1
+    if units:  # ids are never reused, retired ones included
+        engine._next_uid = max(engine._next_uid, max(u.unit_id for u in units) + 1)
     engine._model = model
     engine._unit_ids = ids
     engine._placement = placement
@@ -520,11 +521,12 @@ def restore_percept(
             else placed[i]
             for i, u in enumerate(ids)
         ]
-        engine._next_batch = ledger.next_batch_id()
+        engine._next_batch = max(engine._next_batch, ledger.next_batch_id())
     engine.last_restore = report
     engine._journal = journal
     engine._legacy_ids = legacy_ids
     engine._unit_labels = labels
+    engine._next_uid = max([engine._next_uid, *[u + 1 for u in ids]])
     engine._batch_beta = batch_beta
     engine._model = model
     engine._unit_ids = ids

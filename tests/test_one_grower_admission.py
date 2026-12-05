@@ -537,3 +537,23 @@ def test_the_candidate_exemption_is_one_named_function_and_stale_checked():
     ]
     assert G.row_growth_findings() == []
     assert json.dumps(G.GROWN_SEGMENTS["neurogenesis_engine"][4]).endswith('admit_percept"')
+
+
+# ---- section 10: the per-refit candidate seed ----------------------------------------------------
+def test_each_refit_draws_from_its_own_candidate_seed(ledger, monkeypatch):
+    from snn_data_lake.growth import neurogenesis_engine as NE
+
+    seeds = []
+    real = NE.NGSNN
+
+    def spy(*a, **k):
+        seeds.append(k.get("seed"))
+        return real(*a, **k)
+
+    monkeypatch.setattr(NE, "NGSNN", spy)
+    eng = _grown(ledger)
+    assert len(seeds) >= 3 and len(set(seeds)) == len(seeds), "two refits replayed one seed"
+    # the cursor is durable: a blob carries next_batch, and a restored bare engine resumes from it
+    blob = eng.growth_state_bytes()
+    with np.load(io.BytesIO(blob)) as z:
+        assert int(z["next_batch"]) == eng._next_batch >= ledger.next_batch_id()
