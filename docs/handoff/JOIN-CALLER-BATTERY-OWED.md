@@ -87,3 +87,10 @@ Owed when the join contrast moves to a PR 23 head at or after e8e4abd2 (T6c piec
   before the incremental compile commit; not fixed or waived here.
 - 2026-12-05 p4c_ratchet --assert is red on PR 31 e5123c84 before the incremental compile commit (the
   known landing red: an unregistered research file); not fixed or waived here.
+- 2026-12-05 ~21:55Z (C+D, plan change for (e)): capacity-doubling state arrays OWED, trigger =
+  copy-free transactions (until then the transaction copy's O(N) dominates; tx-cost-1205.jsonl).
+  Built instead: growable.grow_array (numpy, byte-identical to grow_rows/grow_vector) in apply_join.
+  unit_label_gate's row-growth census sees neither the old list round trip nor grow_array in
+  apply_join (the join row is journaled, not ticketed): for the gate owner, not changed here.
+- 2026-12-05 (C low on fa499eb3), when PR 31 and PR 48 meet: extend the census pinning red to assert
+  REACH_CENSUS["reader"] is a prefix of READER_SRC in docs/handoff/read-length-reset/drive.py.

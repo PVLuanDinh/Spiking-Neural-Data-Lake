@@ -108,3 +108,9 @@ The one-turn HELD BY STRUCTURE check uses every valid R1 intact unit, not only c
 signed). The driver issues the posed "solved" op on a stable solve so the join arms are not refused
 for an open learner; a never-solved unit keeps its join arms refused and is not a counted cell.
 Driver and reader: PR 48 (steps 6-8 thread); final head and hashes are named by the coordinator's go.
+
+## Refused arms (2026-12-05 ~21:55Z, before any seed; C+D, D's form)
+
+A refused join arm on a counted cell drops that cell from the join line only, and the label then reads
+"join flips NOT READ on n cells", never "gross wiring change only". Any refused NEG or ZERO arm on a
+one-turn unit makes HELD BY STRUCTURE "NOT MEASURED" for that problem (not "stands", not VOID).

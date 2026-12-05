@@ -68,7 +68,7 @@ import zlib
 
 import numpy as np
 
-from snn_data_lake.growth.growable import grow_rows, grow_vector
+from snn_data_lake.growth.growable import grow_array
 from snn_data_lake.reservoir.kernel_state import KernelState
 from snn_data_lake.reservoir.kernel_tick import (
     KernelTick,
@@ -1358,8 +1358,8 @@ class KernelLsmPool(LsmPool):
             self_w = np.concatenate([self._self_w, np.array([own], dtype=np.float64)])
         touched = sorted({int(i) for i in cells[:, 0]} | {n})
         old_digests = self._touched(record, touched)
-        pre = np.array(grow_rows(self.pre.tolist(), n + 1), dtype=np.int64)
-        weights = np.array(grow_rows(self.w.tolist(), n + 1), dtype=np.float64)
+        pre = grow_array(self.pre.astype(np.int64), n + 1)
+        weights = grow_array(self.w.astype(np.float64), n + 1)
         pre[n], weights[n] = pre_row, w_row
         pre[cells[:, 0], cells[:, 1]] = n
         if (
@@ -1372,7 +1372,7 @@ class KernelLsmPool(LsmPool):
             if self_w is not None:
                 self._self_w = self_w
             if row is not None:
-                self.w_in = np.array(grow_rows(self.w_in.tolist(), n + 1), dtype=np.float64)
+                self.w_in = grow_array(self.w_in.astype(np.float64), n + 1)
                 self.w_in[n] = row
             if v2:
                 self._joined[n] = {
@@ -1400,20 +1400,20 @@ class KernelLsmPool(LsmPool):
         if self_w is not None:
             self._self_w = self_w
         if row is not None:
-            self.w_in = np.array(grow_rows(self.w_in.tolist(), n + 1), dtype=np.float64)
+            self.w_in = grow_array(self.w_in.astype(np.float64), n + 1)
             self.w_in[n] = row
         self._syn = syn
         self._start()
         for key, old in old_kt.state.arrays.items():
             fresh = self._kt.state.arrays[key]
-            fresh[:] = grow_vector(old.tolist(), n + 1, fill=fresh[n].item())
+            fresh[:] = grow_array(old, n + 1, fill=fresh[n])
         for part in range(self.p_parts):
-            self._kt._acc[part][:] = grow_vector(old_kt._acc[part].tolist(), n + 1)
+            self._kt._acc[part][:] = grow_array(old_kt._acc[part], n + 1)
             # P5 narrowed: the in-flight self bundles come across (their keys and contents are
             # unchanged under the staged table, checked above; partition = post % P is stable)
             self._kt._rings[part] = [list(slot) for slot in old_kt._rings[part]]
         self._kt.tick_index = old_kt.tick_index
-        self._s = np.array(grow_vector(old_s.tolist(), n + 1, fill=False), dtype=bool)
+        self._s = grow_array(np.asarray(old_s, dtype=bool), n + 1, fill=False)
         if v2:
             self._joined[n] = {(int(i), int(c)): p for (i, c), p in zip(cells, prior, strict=True)}
         if "unit_id" in record:

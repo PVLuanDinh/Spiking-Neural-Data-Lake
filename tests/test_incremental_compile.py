@@ -317,3 +317,64 @@ def test_old_edges_that_miss_an_entry_into_a_touched_target_are_refused():
     short = tuple(x[1:] for x in old)
     with pytest.raises(ValueError, match="old edges passed"):
         kt.plan_patch(pool._syn, [4], short, old, pool.n, pool.frac_bits)
+
+
+# ---- (e) as agreed (C+D 2026-12-05 ~21:50Z): numpy growth instead of the list round trips -------
+
+
+def test_grow_array_equals_the_list_round_trip_byte_for_byte():
+    from snn_data_lake.growth.growable import grow_array, grow_rows, grow_vector
+
+    rng = np.random.default_rng(0)
+    pre = rng.integers(0, 256, (256, 8)).astype(np.int64)
+    w = rng.normal(size=(256, 8))
+    w[0, 0] = -0.0
+    for a, dtype in ((pre, np.int64), (w, np.float64)):
+        ref = np.array(grow_rows(a.tolist(), 257), dtype=dtype)
+        got = grow_array(a, 257)
+        assert got.dtype == ref.dtype and got.tobytes() == ref.tobytes()
+    for vec, fill in ((rng.normal(size=256), 0.5), (rng.integers(0, 9, 256), 3)):
+        ref = np.array(grow_vector(vec.tolist(), 257, fill=fill), dtype=vec.dtype)
+        assert grow_array(vec, 257, fill=fill).tobytes() == ref.tobytes()
+    s = rng.random(256) < 0.5
+    ref = np.array(grow_vector(s.tolist(), 257, fill=False), dtype=bool)
+    assert grow_array(s, 257, fill=False).tobytes() == ref.tobytes()
+    with pytest.raises(ValueError, match="monotone"):
+        grow_array(w, 10)
+
+
+@pytest.mark.parametrize("autapse", [False, 3])
+def test_a_join_grows_every_array_as_the_list_round_trip_did(autapse):
+    """The joined pool's arrays and runtime equal the old list-round-trip growth byte for byte."""
+    from snn_data_lake.growth.growable import grow_rows, grow_vector
+
+    pool = _make(2, autapse)
+    if autapse:
+        _fly(pool)
+    else:
+        rng = np.random.default_rng(1)
+        for _ in range(5):
+            pool.step(rng.uniform(0.0, 1.5, pool.n))
+    old = copy.deepcopy(pool)
+    n = pool.n
+    row = _join_row(pool, +1, 1, "autapse" if autapse else None)
+    pool.apply_join(row)
+    ref_pre = np.array(grow_rows(old.pre.tolist(), n + 1), dtype=np.int64)
+    ref_pre[n] = row["pre_row"]
+    for i, c in row["retargeted"]:
+        ref_pre[i, c] = n
+    assert pool.pre.tobytes() == ref_pre.tobytes()
+    ref_w_in = np.array(grow_rows(old.w_in.tolist(), n + 1), dtype=np.float64)
+    ref_w_in[n] = row["encoder_row"]
+    assert pool.w_in.tobytes() == ref_w_in.tobytes()
+    for key, a in old._kt.state.arrays.items():
+        got = pool._kt.state.arrays[key]
+        ref = np.array(grow_vector(a.tolist(), n + 1, fill=got[n].item()), dtype=a.dtype)
+        assert got.tobytes() == ref.tobytes(), key
+    for part in range(old.p_parts):
+        ref = np.array(
+            grow_vector(old._kt._acc[part].tolist(), n + 1), dtype=old._kt._acc[part].dtype
+        )
+        assert pool._kt._acc[part].tobytes() == ref.tobytes()
+    ref_s = np.array(grow_vector(old._s.tolist(), n + 1, fill=False), dtype=bool)
+    assert pool._s.tobytes() == ref_s.tobytes() and pool._s.dtype == bool
