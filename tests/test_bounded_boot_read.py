@@ -107,3 +107,19 @@ def test_rewalk_reads_only_the_verified_prefix():
         log.rewrite(kept[1:])  # the verified prefix no longer exists
         with pytest.raises(ValueError, match="prefix changed"):
             list(events)
+
+
+def test_rewalk_refuses_a_resplit_prefix_with_the_same_count_and_bytes():
+    """Review fold (A4/B3): the prefix digest frames each record by its length. RED: hash the
+    payloads unframed and this re-split (same record count, same joined bytes) passes."""
+    with home.throwaway_home():
+        home.save_episode(_turn(1))
+        log = home._log()
+        log.append(b"\xfeAB")
+        log.append(b"\xfeCD")
+        events, _, _, receipt = _scan()
+        assert [e["event_id"] for e in events] == ["1-1"]
+        first = list(log.replay())[0]
+        log.rewrite([first, b"\xfeA", b"B\xfeCD"])
+        with pytest.raises(ValueError, match="prefix changed"):
+            list(events)

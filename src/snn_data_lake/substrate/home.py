@@ -1622,7 +1622,7 @@ def strict_episode_pass(sink):
         start = stat_record()
         for ordinal, payload in enumerate(log.replay()):
             byte_end += _LEN.size + len(payload)
-            prefix.update(payload)
+            prefix.update(_LEN.pack(len(payload)) + payload)  # framed: a re-split cannot match
             row, episode = _strict_record(ordinal, payload, byte_end, memo)
             rows_chain, count = chain_digest(rows_chain, row), count + 1
             if row["reason"] == "episode_decode_refused":
@@ -1655,15 +1655,22 @@ def strict_episode_replay(proof):
     canonical re-encode) is not repeated, and the records it refused are skipped by ordinal. Raises
     at the end unless the prefix is the one pass 1 fingerprinted, so a consumer whose first walk
     only verifies is refused before it changes anything."""
+    from snn_data_lake.substrate.binlog import _LEN
+
     n, prefix, read = proof["rows_count"], hashlib.sha256(), 0
     refused = {row["ordinal"] for row in proof["refused_rows"]}
     for payload in _log().replay():
         if read == n:
             break
-        prefix.update(payload)
+        prefix.update(_LEN.pack(len(payload)) + payload)
         read += 1
-        ok = payload[:1] == _T_EPISODE and read - 1 not in refused
-        yield read - 1, unpack_episode(payload[1:]) if ok else None
+        episode = None
+        if payload[:1] == _T_EPISODE and read - 1 not in refused:
+            try:
+                episode = unpack_episode(payload[1:])
+            except Exception as exc:  # pass 1 decoded these bytes, so they are not the same bytes
+                raise ValueError("R2 lake prefix changed since the verified pass") from exc
+        yield read - 1, episode
     if read != n or prefix.hexdigest() != proof["prefix_sha256"]:
         raise ValueError("R2 lake prefix changed since the verified pass")
 
