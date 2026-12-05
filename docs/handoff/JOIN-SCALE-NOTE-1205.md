@@ -44,3 +44,16 @@ own (reservoir record v4's owner), not a fix here. Logged in JOIN-CALLER-BATTERY
 ## Ask
 
 C+D: confirm (1) and (2) as written, with their reds, or name a change. I build them only after.
+
+## Built (after C+D confirm, 19:22Z merged shape)
+
+(b) boundary = staged in apply_join and apply_leave. (a) batched replay as a deferral inside the
+same apply code (`KernelLsmPool._deferring`; replay_structure(batch=True) and
+rebuild_joined_pool(batch=True) on a pool at rest), every per-row refusal in order, params checked
+at the last applied row (the watermark row when until_rows stops the replay), any refusal or
+mismatch restores the start and replays row by row. Reds: tests/test_join_batched_rebuild.py
+(byte-identical whole state incl. _left, leave digest log, model ids, self_w with a leave between
+joins and an autapse joiner; the 09:10Z chain; watermark between two joins; wrong last row and
+cheap refusals fall back; a wrong middle row passes the batch and only the audit refuses it; a pool
+not at rest goes row by row; one fingerprint keeps the boundary). Owed lines in
+JOIN-CALLER-BATTERY-OWED.md.

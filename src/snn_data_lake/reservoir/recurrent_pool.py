@@ -1046,6 +1046,19 @@ class KernelLsmPool(LsmPool):
         weights = np.array(grow_rows(self.w.tolist(), n + 1), dtype=np.float64)
         pre[n], weights[n] = pre_row, w_row
         pre[cells[:, 0], cells[:, 1]] = n
+        if self._deferring:  # a batched replay: compile + fingerprint once at its end (_end_deferral)
+            if dry:
+                raise ValueError("REFUSED: a dry join inside a batched replay")
+            self.pre, self.w, self.n, self._signs = pre, weights, n + 1, signs
+            self._model_ids = model_ids
+            if self_w is not None:
+                self._self_w = self_w
+            if row is not None:
+                self.w_in = np.array(grow_rows(self.w_in.tolist(), n + 1), dtype=np.float64)
+                self.w_in[n] = row
+            if v2:
+                self._joined[n] = {(int(i), int(c)): p for (i, c), p in zip(cells, prior, strict=True)}
+            return dict(record, n=n, sign=sign, boundary=None, params=None)
         syn = self._compile(pre, weights, self_w)
         staged_params = {"pre": pre, "w": weights}  # LsmPool.params' keys
         if self_w is not None:
@@ -1081,7 +1094,7 @@ class KernelLsmPool(LsmPool):
         if v2:
             self._joined[n] = {(int(i), int(c)): p for (i, c), p in zip(cells, prior, strict=True)}
         if self.boundary is not None:
-            self.boundary = self.params_fingerprint()
+            self.boundary = staged  # the new state's params fingerprint (scale note (b))
         return dict(record, n=n, sign=sign, boundary=self.boundary, params=staged)
 
     def _check_in_flight_staged(self, syn):
@@ -1178,15 +1191,23 @@ class KernelLsmPool(LsmPool):
             self_w[unit] = 0.0
             ring = np.array([max(self._spec.autapse_delays)], dtype=np.int64)
             staged_params.update(self_w=self_w, max_delay=ring)
-        syn = self._compile(pre, weights, self_w)
-        staged = self.params_fingerprint(syn, staged_params)
-        expected = record.get("params")
-        if expected is not None and int(expected) != staged:
-            raise ValueError("REFUSED: the leave makes other params than its journaled fingerprint")
-        if dry:
-            return staged
-        self.pre, self.w, self._syn = pre, weights, syn
-        self._kt.syn = syn
+        if self._deferring:
+            if dry:
+                raise ValueError("REFUSED: a dry leave inside a batched replay")
+            syn = staged = None
+            self.pre, self.w = pre, weights
+        else:
+            syn = self._compile(pre, weights, self_w)
+            staged = self.params_fingerprint(syn, staged_params)
+            expected = record.get("params")
+            if expected is not None and int(expected) != staged:
+                raise ValueError(
+                    "REFUSED: the leave makes other params than its journaled fingerprint"
+                )
+            if dry:
+                return staged
+            self.pre, self.w, self._syn = pre, weights, syn
+            self._kt.syn = syn
         if self_w is not None:
             self._self_w = self_w
             for part_rings in self._kt._rings:  # drop the unit's own in-flight self-charge
@@ -1200,17 +1221,60 @@ class KernelLsmPool(LsmPool):
                 )
         if self.w_in is not None:
             self.w_in[unit] = 0.0
-        self._kt.state.arrays["v"][unit] = 0.0
-        for part in range(self.p_parts):
-            self._kt._acc[part][unit] = 0
-        self._s[unit] = False
+        if not self._deferring:  # deferred: the pool is at rest and _end_deferral restarts it
+            self._kt.state.arrays["v"][unit] = 0.0
+            for part in range(self.p_parts):
+                self._kt._acc[part][unit] = 0
+            self._s[unit] = False
         self._left.add(unit)
         self._left_idx = np.array(sorted(self._left), dtype=np.int64)
-        if self.boundary is not None:
-            self.boundary = self.params_fingerprint()
+        if self.boundary is not None and not self._deferring:
+            self.boundary = staged  # the new state's params fingerprint (scale note (b))
         return dict(plan, boundary=self.boundary, params=staged)
 
-    def replay_structure(self, rows, *, pool_tag, until_n=None, until_rows=None):
+    #: True only inside a batched replay (replay_structure / feed_readout.rebuild_joined_pool):
+    #: apply_join and apply_leave run every per-row refusal and edit the arrays, and defer the
+    #: compile and the params fingerprint to _end_deferral (scale note r0, C+D 19:22Z)
+    _deferring = False
+
+    def _at_rest(self):
+        """A batched replay starts only on a pool at rest: no bundle in a ring, no fired bit, every
+        membrane and accumulator zero (a freshly made pool at restart). Otherwise row by row."""
+        kt = self._kt
+        return (
+            not any(slot for ring in kt._rings for slot in ring)
+            and not np.any(self._s)
+            and not np.any(kt.state.arrays["v"])
+            and all(not np.any(acc) for acc in kt._acc)
+        )
+
+    def _begin_deferral(self):
+        """Returns the snapshot a refused batch is restored from, or None (row by row)."""
+        if self._deferring or not self._at_rest():
+            return None
+        snap = copy.deepcopy(self)
+        self._deferring = True
+        return snap
+
+    def _end_deferral(self, expected):
+        """Compile and fingerprint once, compare with the last applied row's journaled params.
+        The one compile/start path apply_join uses; the tick index is carried."""
+        self._deferring = False
+        tick = self._kt.tick_index
+        self._syn = self._compile()
+        self._start()
+        self._kt.tick_index = tick
+        staged = self.params_fingerprint()
+        if expected is not None and int(expected) != staged:
+            raise ValueError("REFUSED: the batched replay makes other params than the last row's")
+        if self.boundary is not None:
+            self.boundary = staged
+
+    def _restore_from(self, snap):
+        self.__dict__.clear()
+        self.__dict__.update(snap.__dict__)
+
+    def replay_structure(self, rows, *, pool_tag, until_n=None, until_rows=None, batch=True):
         """A restart's pool half of the join seam (P4b): every journaled "join" and "leave" row of
         `pool_tag` in `rows` (lake order) applied through apply_join / apply_leave, the paths the
         live join and leave apply by. Rows of other kinds and of other pools are passed over. REFUSED
@@ -1229,7 +1293,20 @@ class KernelLsmPool(LsmPool):
         T117a its pool half is removed in favour of this method."""
         if until_n is not None and until_rows is not None:
             raise ValueError("REFUSED: one of until_n or until_rows, not both")
-        rest, applied = [], 0
+        snap = self._begin_deferral() if batch else None
+        if snap is not None:
+            try:
+                rest, last = self._replay_rows(rows, pool_tag, until_n, until_rows)
+                self._end_deferral(None if last is None else last["params"])
+                return rest
+            except Exception:
+                # any refusal or mismatch: back to the start and row by row, which names the row
+                # and leaves the pool exactly as the row-by-row refusal leaves it
+                self._restore_from(snap)
+        return self._replay_rows(rows, pool_tag, until_n, until_rows)[0]
+
+    def _replay_rows(self, rows, pool_tag, until_n, until_rows):
+        rest, applied, last = [], 0, None
         for row in rows:
             kind = row.get("kind")
             if kind in UNBUILT_STRUCTURE_ROWS:
@@ -1257,13 +1334,13 @@ class KernelLsmPool(LsmPool):
             if row.get("params") is None:
                 raise ValueError(f"REFUSED: {kind} row for unit {row.get('unit_id')} has no params")
             (self.apply_join if kind == "join" else self.apply_leave)(row)
-            applied += 1
+            applied, last = applied + 1, row
         if until_rows is not None and applied < until_rows:
             raise ValueError(
                 f"REFUSED: the record's structure watermark {until_rows} is past the journal's "
                 f"{applied} structure rows for pool {pool_tag!r}"
             )
-        return rest
+        return rest, last
 
     def fingerprint(self):
         """crc32 of the complete continuation state, independent of P: the percept count and the

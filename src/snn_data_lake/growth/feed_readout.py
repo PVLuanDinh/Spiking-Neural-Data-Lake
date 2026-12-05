@@ -592,7 +592,7 @@ RESERVOIR_READ_SITES = {
 #: Brain.reservoir; fixtures, frozen at 256.
 
 
-def rebuild_joined_pool(pool, w_feed, units, ledger, *, pool_tag):
+def rebuild_joined_pool(pool, w_feed, units, ledger, *, pool_tag, batch=True):
     """P4b: `pool` and its born feed (`w_feed` over the born fed `units`) rebuilt from every
     journaled "join" and "leave" row of `pool_tag` in lake order (a leave through
     KernelLsmPool.apply_leave; the feed is unchanged by it), the pool through KernelLsmPool.apply_join (the one apply
@@ -603,7 +603,26 @@ def rebuild_joined_pool(pool, w_feed, units, ledger, *, pool_tag):
     params differ from the journaled ones (#7299 MINOR-1). That check covers LsmPool.params()
     ({pre, w}) and the compiled table only, NOT w_in or the unit signs: a restart over a born encoder
     drawn from another seed passes it (enforcer #7333 NIT).
-    Returns (pool, w_feed, the units left)."""
+    Batched (scale note r0, C+D 19:22Z): on a pool at rest the compile and params fingerprint are
+    deferred to the end and checked against the last pool row's params; every per-row refusal
+    (feed column, sign, apply_join/apply_leave's own) still runs in order; any refusal or mismatch
+    restores the start and replays row by row (`batch=False` is that path, the final battery's
+    named audit). Returns (pool, w_feed, the units left)."""
+    snap = pool._begin_deferral() if batch else None
+    if snap is not None:
+        start = (np.array(w_feed, dtype=np.float64), tuple(units))
+        try:
+            out, last = _rebuild_rows(pool, w_feed, units, ledger, pool_tag)
+            pool._end_deferral(None if last is None else last["params"])
+            return out
+        except Exception:
+            pool._restore_from(snap)
+            w_feed, units = start
+    return _rebuild_rows(pool, w_feed, units, ledger, pool_tag)[0]
+
+
+def _rebuild_rows(pool, w_feed, units, ledger, pool_tag):
+    last = None
     for row in ledger.events():
         if row.get("kind") not in ("join", "leave"):
             continue
@@ -613,6 +632,7 @@ def rebuild_joined_pool(pool, w_feed, units, ledger, *, pool_tag):
             continue
         if row.get("params") is None:
             raise ValueError(f"REFUSED: join row for unit {row.get('unit_id')} has no params")
+        last = row
         if row["kind"] == "leave":
             pool.apply_leave(row)
             continue
@@ -621,7 +641,7 @@ def rebuild_joined_pool(pool, w_feed, units, ledger, *, pool_tag):
             raise ValueError(f"REFUSED: unit {row['unit_id']}'s born feed is not the one it left")
         pool.apply_join(row)
         w_feed, units = _retire_column(pool, w_feed, fed, j)
-    return pool, np.asarray(w_feed, dtype=np.float64), tuple(units)
+    return (pool, np.asarray(w_feed, dtype=np.float64), tuple(units)), last
 
 
 #: the joined-vs-feed-only contrast's arms (JOIN-CONTRAST-PREREG-DRAFT-1205.md r2 item 1)
