@@ -955,10 +955,14 @@ TAUGHT_BIRTH_FIELDS = ("unit_id", "w_in", "threshold", "window", "sign")
 class Held:
     """A solved problem as the grower holds it (record section 32 point 4): `read(state)` gives, item
     by item, which of its taught items that learner state reads right; `texts` are the taught texts
-    every new unit must be silent on. Growth-side only: no instrument class is named here."""
+    every new unit must be silent on. `assert_silent=False` is the NAMED switch-off of that check (an
+    instrument's control cell only; on a Brain a held pose without the assertion is refused, dated
+    2026-12-05, not built). With it on, the texts may not be empty. Growth-side only: no instrument
+    class is named here."""
 
     read: object
     texts: tuple = ()
+    assert_silent: bool = True
 
 
 def _unit_fields(unit):
@@ -1144,8 +1148,16 @@ class Grower:
         # (A, 2026-12-05): a re-pose reads against the recorded one, never a retaken (lower) one
         if held:  # an uncopyable learner is refused HERE, before any row (section 32 point 3)
             need = ("trial_probe", "trial_open", "trial_fault", "trial_commit", "trial_discard")
+            for pid, h in held.items():
+                if h.assert_silent and not h.texts:
+                    raise AdmissionRefused(
+                        f"problem {problem_id!r}: held problem {pid!r} names no texts; the silent "
+                        "check is switched off only by name (assert_silent=False)"
+                    )
             missing = [n for n in need if not hasattr(learner, n)]
-            if missing or (not hasattr(learner, "crosses") and any(h.texts for h in held.values())):
+            if missing or (
+                not hasattr(learner, "crosses") and any(h.assert_silent for h in held.values())
+            ):
                 raise AdmissionRefused(
                     f"problem {problem_id!r}: the learner cannot run a trial on a copy "
                     f"(no {missing or ['crosses']})"
@@ -1159,11 +1171,29 @@ class Grower:
         baseline = {
             pid: [bool(x) for x in h.read(learner.learner)] for pid, h in (held or {}).items()
         }
+        asserted = {pid: bool(h.assert_silent) for pid, h in (held or {}).items()}
+        gained = {pid: set() for pid in held or {}}
         if rows:
             recorded = dict(rows[0].get("held") or {})
+            was_asserted = dict(rows[0].get("held_assert") or {})
             for r in ledger.events():  # held problems added by a later re-pose (section 27)
-                if r.get("kind") == HELD_ADDED_KIND and r.get("problem_id") == problem_id:
+                if r.get("problem_id") != problem_id:
+                    continue
+                if r.get("kind") == HELD_ADDED_KIND:
                     recorded.update(r["held"])
+                    was_asserted.update(r.get("held_assert") or {})
+                elif r.get("kind") == COMMIT_KIND:  # report only: rebuilt, so it survives a restart
+                    for name in ("held_gained", "held_gained_then_lost"):
+                        for pid, items in (r.get(name) or {}).items():
+                            gained.setdefault(pid, set()).update(items)
+            changed = sorted(p for p, on in was_asserted.items() if asserted.get(p, on) != on)
+            if changed:
+                raise AdmissionRefused(
+                    f"problem {problem_id!r}: held problems {changed} were posed with the silent "
+                    "check "
+                    + ("on" if was_asserted[changed[0]] else "off")
+                    + "; a re-pose keeps it"
+                )
             if not set(recorded) <= set(baseline):
                 raise AdmissionRefused(
                     f"problem {problem_id!r} was posed holding {sorted(recorded)}: a re-pose names "
@@ -1179,7 +1209,12 @@ class Grower:
             added = {pid: items for pid, items in baseline.items() if pid not in recorded}
             if added and report is not None:  # (no report: refused just below, nothing written)
                 ledger.record_event(
-                    {"kind": HELD_ADDED_KIND, "problem_id": problem_id, "held": added}
+                    {
+                        "kind": HELD_ADDED_KIND,
+                        "problem_id": problem_id,
+                        "held": added,
+                        "held_assert": {pid: asserted[pid] for pid in added},
+                    }
                 )
             baseline = {**recorded, **added}
         if held:
@@ -1191,7 +1226,8 @@ class Grower:
                 "held": dict(held),
                 "baseline": {pid: tuple(items) for pid, items in baseline.items()},
                 "report": report,
-                "gained": {pid: set() for pid in held},  # report only: items gained at a commit
+                "gained": gained,  # report only: items gained at a commit (rebuilt from the rows)
+                "faulted": False,  # a run raised mid-trial: no further run until posed again
                 "since": (),  # the units admitted since the last commit: the trial
                 "trial_reads": [],  # report only: held items lost at each admit of the trial
                 "refused": 0,  # retention-refused trials in the current run
@@ -1239,6 +1275,7 @@ class Grower:
             row = {"kind": POSE_KIND, "problem_id": problem_id, **entry}
             if held:
                 row["held"] = baseline
+                row["held_assert"] = asserted  # per held problem: is the silent check in force
             ledger.record_event(row)
         self.posed[problem_id] = entry
         return built
@@ -1350,7 +1387,7 @@ class Grower:
         same one). A fire means a source let a crossing unit through: one durable row names the unit
         and the admission is refused before any ticket or birth row."""
         for other, held in self._held[pid]["held"].items():
-            for k, text in enumerate(held.texts):
+            for k, text in enumerate(held.texts if held.assert_silent else ()):
                 for unit in units:
                     if learner.crosses(unit, text):
                         self.ledger.record_event(
@@ -1690,15 +1727,25 @@ class Grower:
         loop = self.problems[problem_id]
         held = self._held.get(problem_id)
         if held is not None:
+            if held["faulted"]:
+                # A (2026-12-05 18:22Z): the raised run's trial has birth rows with no trial or
+                # retire rows; they are finished at the next pose (`_finish_trials`), on a grower
+                # opened over the ledger again
+                raise TaughtRefused(
+                    f"problem {problem_id!r}: a run raised inside a trial; pose it again (a grower "
+                    "opened over the ledger) before another run"
+                )
             held.update(refused=0, in_a_row=0)  # the count starts at zero in every run
         self._running = problem_id
         try:
             rec = loop.run()
+        except BaseException:
+            if held is not None:  # the copy is dropped, never kept
+                loop.learner.trial_discard()
+                held.update(since=(), trial_reads=[], faulted=True)
+            raise
         finally:
             self._running = None
-            if held is not None:  # a run that raised mid-trial: the copy is dropped, never kept
-                loop.learner.trial_discard()
-                held.update(since=(), trial_reads=[])
         if held is not None and held["in_a_row"] and rec.state == "UNSOLVED":
             # amendment (i) line 3, both cases: the early stop, and a run that ended on a refused trial
             self.ledger.record_event(

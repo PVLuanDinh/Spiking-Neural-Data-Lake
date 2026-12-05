@@ -767,10 +767,10 @@ def held_reads(held_arms, *, silent=True):
     """`pose_arm(held=)` for the arms of the problems already solved on this learner: each one's
     item-by-item read and its texts. The grower's retention read, its backstop and `silent_source`'s
     texts are built from this ONE list, so the assertion covers every item of every held problem by
-    construction (A+B 2026-12-05 17:38Z). `silent=False` hands the reads with NO texts: the
-    retention read still binds and no unit is checked for silence (cell C1, the plan's route
-    control, whose units are meant to cross)."""
-    return {arm.problem.id: Held(arm.held_read, arm.texts if silent else ()) for arm in held_arms}
+    construction (A+B 2026-12-05 17:38Z). `silent=False` is `Held`'s named switch-off: the retention
+    read still binds and no unit is checked for silence (cell C1 ONLY, the plan's route control,
+    whose units are meant to cross); the pose row records it."""
+    return {arm.problem.id: Held(arm.held_read, arm.texts, silent) for arm in held_arms}
 
 
 def silent_source(source, arm, held_arms, *, draws=SILENT_DRAWS):

@@ -1292,3 +1292,29 @@ learner built after a switched one equals one built before; the switch on the tr
 
 **Smoke only (seed 9950, 3 epochs, nothing tuned, nothing read from 9440-9455):** cells C1, F, a and T
 run end to end through the fork.
+
+## 35. Folds on the fork as built (A and B confirmed 32c2c732 against the signed text; relay 2026-12-05 18:22Z)
+
+Both read `TrialFork` and the grower's commit path; tests, driver change and section 34 were not read;
+nothing was run by them. Four folds, built:
+1. **A trial that wrote outside the codec, committed learner untouched: right as built** (copy dropped,
+   trial row and retire rows, raise; not VOID; not counted toward the two-refusals stop). It is a BUILD
+   FAULT: on the fresh block that run is a crashed row, the cell unread for that seed, missing and never
+   replaced (plan 8a (h)).
+2. **The switch-off of the silent check is by name and recorded.** `Held(read, texts,
+   assert_silent=True)`; with the assertion on, an empty text list is refused at the pose (an empty list
+   never switches the backstop off). `assert_silent=False` is the named switch-off; the runner passes it
+   for C1 only (`held_reads(silent=False)`). The pose row carries `held_assert` {held problem: in force},
+   a `taught_held_added` row carries it for the problems it adds, and a re-pose that names a held problem
+   with the other value is refused. **Dated line (2026-12-05): on a Brain a held pose without the
+   assertion is refused; the switch-off is for an instrument's control cell only. Not built (no Brain
+   form exists).**
+3. **Gained items are rebuilt at the pose** from this problem's commit rows (`held_gained` and
+   `held_gained_then_lost`), so "gained then lost" no longer starts empty after a restart. Report only.
+4. **A run that raised mid-trial (A, low):** the copy is dropped and the grower refuses any further run
+   of that problem until it is posed again on a grower opened over the ledger; that pose finishes the
+   trial's rows (`_finish_trials`: one trial row, retire rows). The cleanup itself writes no row (the
+   ledger may be what raised).
+
+Reds added (41 tests in the file). The Brain gap of section 34 item 3 stays a named blocker before any
+Brain use.
