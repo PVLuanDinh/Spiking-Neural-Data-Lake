@@ -241,3 +241,22 @@ memory than TUNED on <stream>, beyond what its firing rate explains; N 256, k 8,
   (`wg_conf_interrupted/INTERRUPTED-NOTE-1205.md`).
   - Their moved .part files were empty, so condition 4's byte comparison has no rows to compare.
   - No seed was interrupted twice, and the parity and RATE path reds passed on every seed.
+
+### 10a. Result folds (C+D signature, 2026-12-05 23:15Z)
+
+- **Which lever.** The claim concerns the weight-scale lever only. The gain lever read NOT REACHED in part P,
+  because raising g lowers sigma_damage, so it has no CRIT arm and no claim.
+- **Decision estimate** (look 1, n 16; the test's own numbers):
+  - rank1: C1 +0.876, C2 +0.876;
+  - multi: C1 +0.422, C2 +0.419.
+  An early stop can bias these. rank1's look-1 figure sits above its all-62 figure, and multi's sits below.
+- **Effect size across all 62 seeds** (report only: computed past the stop, no test). This is the better
+  description of the effect size:
+  - rank1: C1 +0.839, C2 +0.826;
+  - multi: C1 +0.494, C2 +0.497.
+- **The 46 later seeds, as a count:** of the 62 seeds, none had CRIT below TUNED and none had CRIT below RATE,
+  on either stream.
+- **Per-arm MC means.** The values in section 10 (rank1 1.130 / 0.292 / 0.304 / 0.065, multi 0.893 / 0.400 /
+  0.396 / 0.322, for CRIT / TUNED / RATE / NEUTER) are means over all 62 seeds.
+- **Parity.** Rows carry no parity field. A row exists only if the parity reds A and B and the RATE path red
+  passed for that seed and stream, because the runner raises before it writes a row.
