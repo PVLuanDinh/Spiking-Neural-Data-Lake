@@ -250,10 +250,13 @@ reads the reached planted units themselves (r4). Therefore problem B is c1d (r4)
 **(b) The port control for what the relay hands the learner (B's fix, adopted beside the move).** C16 tested the two
 witnesses ALONE (and decoys alone, reported). A W1 run hands the learner the witnesses TOGETHER with whatever decoys were
 reached. Precondition PC-R, on G3's C16 fixture seeds 9900-9907 (G3's block, G3's learner, read-only use), problem c1d,
-one attempt of E = 400 like C16: WITNESS+D (the two witnesses + D reached decoys, D = 2k = 8, decoys from
-`decoy_units` at the arm's seed) must solve validation and future on EVERY seed; reds that must stay unsolved on every
+one attempt of E = 400 like C16: WITNESS+D (the two witnesses + D reached decoys, decoys from `decoy_units` at
+the arm's seed) must solve validation and future on EVERY seed; reds that must stay unsolved on every
 seed: MASKED+D (witnesses silenced, decoys live) and INCAPABLE+D (C16's incapable pair + the same decoys). Decoys-only is
 reported (random threshold units can make a problem learnable; it is a comparator, never a red). PC-R fails -> the
 positive control reads REFUSED (insensitive instrument) before any U pilot seed is spent. D is the median reached-decoy
 count at the witnesses' reach on the dev U_reach diagnostic, rounded up to a multiple of k; it is recomputed at the
-chosen k (r3 G1) before the pilot.
+chosen k (r3 G1) before the pilot. Measured on dev 10500-10515 at k = 4, budget 64 (synthetic record): the 11 seeds
+that reached both witnesses had reached 37-150 decoys, median 101, so D = 104 at k = 4. Disclosed: that is about 100
+random features beside the two witnesses, a much harder read than C16's two-unit cell; PC-R is exactly the check that
+the learner still finds the witnesses among them.
