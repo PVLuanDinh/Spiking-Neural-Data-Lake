@@ -65,6 +65,25 @@ rule for their per-synapse state yet).
 transaction's own contrast may be claimed for a join through a widened learner. Nothing further in R2-R5 is built
 until C and D rule on this result.
 
+### R7. Rulings after R2.1 (C+D, two rounds, 2026-12-05 ~17:24Z) and the readout encoding row (OPENED, not built)
+- The law stands: **W1 is not neutral; every join is judged by the transaction alone.** A block of one line is a
+  constant under any block rule.
+- Built next (independent of the rank rule): R1 (solved learner keeps its born line set, t_post pinned and recorded,
+  frozen-learner restore checks), the line map by unit id, R3 (grown port stays, owner mask), R4 (every leave
+  transactional). HELD: the widened learner (R2) and R5.
+- BlockRankLearner and PlacementLearner keep a dated dormancy row (gates/dormancy_gate.py "block_rank", disposition
+  wire, draft branch only, expiring when the encoding row decides; must not head for main, P3).
+- Diagnostics and the one placement attempt: docs/handoff/phase-b/widening/ (frozen text 82cd7797, RESULT-1205.md).
+  Features are binary; the taught learner reads 12-13 lines per item at 256, 1,024 and 2,048; truncation to the last
+  32 ranks changes 0-3 of 200 answers. Placement reachable FAILED (k = 4 mean 0.773, k = 32 mean 0.665, bar 0.90);
+  law unchanged; read narrowly as a motivating case for the encoding row only.
+- **Readout encoding row for pool-fed learners (OPEN design row, NOT built here).** Candidates: tau scaled with width;
+  a value code in place of rank over ties (the features are binary, so ranks are mostly index order); an early t_post.
+  It touches pinned numbers at 256, G5's frozen PD_H reader and the posed pins, so it lands only by dated amendment
+  through debate.
+- Losing positions: no placement test unless the diagnostics refute the narrow window (C round 1, D round 2); the
+  placement test on the old fixture seeds 7300-7306 (D round 1).
+
 ### R3. The grown port and the owner mask
 The grown port STAYS after the join (it is the path the unit was judged on). The owning problem's learner gets no line
 for its own units: the line map masks by owner, with a red, so no unit is read twice.
