@@ -506,6 +506,10 @@ beta.
   reported at once and the design returns to both reviewers before a generator is built for it.
 - **Exposure.** After stage 0 the eleven taught problems are EXPOSED for G10: no G10 claim run may use them.
 
+**Stage 0 has run (2026-12-05): `g10-stage0-result-2026-12-05.md`.** A/A tied on all 8 seeds; the rate moved the
+KEEP cost on 6 of 8, in mixed directions, through the one KEEP problem this learner solved inside the cap; five
+of six problems were never solved. The eleven taught problems are now exposed for G10.
+
 ### 8b. The problem generator (ruled 2026-12-05)
 
 ONE generator serves G2 and G10. Its contract is written first and confirmed by both reviewers before any
@@ -555,7 +559,7 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 | DONE 2026-12-05 on scratch lakes: the settings source and the archive rows (name, before, after, generation, source, schema, kind) in `infra/brain_native_selfbuild.py`; the fold is the only reader, no cache frame yet; the real lake is refused in code | this thread |
 | a cache for the settings fold (today it reads the whole archive per listing); REQUIRED before any long run | this thread |
 | the binding sites: where the brain READS each setting from the fold (census section 3), on the composed head | this thread |
-| the many-problem generator with TRAIN / KEEP / EXAM and disjoint families; the multi-pass family proven on the generator | with G2 (PR 19) |
+| the many-problem generator with TRAIN / KEEP / EXAM and disjoint families; the multi-pass family proven on the generator | this thread (G10's own; G2's text neither contains nor owes a generator, corrected 2026-12-05 by G2's author; contract first, section 8b) |
 | the amnesic-twin and yoked-sham runners (the sealed scorer is built) | this thread, on the engine landing stack (PRs 18, 23); they also need the per-generation harness below |
 | a per-generation harness on a carried lake | G9 re-cut |
 | the shift: its generation, the adapt gap, the pinned before/after difference of the best fixed value | pilot and reviewers |
