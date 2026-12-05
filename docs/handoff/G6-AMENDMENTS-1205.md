@@ -96,3 +96,42 @@ overlay), so they are NOT in the staged arm below and add nothing to its cost.
 
 The saved learner file does not record the applied mask before the deciding test (agreed by both
 reviewers). No margin, window, seed block or bar of the frozen plan is moved by this document.
+
+---
+
+# Second set, 2026-12-05 (reviewers A and B, two findings; pre-data, written BEFORE the reads they govern)
+
+## E. P-DP is read only on the fixed brain
+
+- The store bug (C above: only the first of three assemblies is ever stored) is fixed as its own
+  `engine/brain.py` commit on the landing branch by the steps 6-8 thread, red first (index by
+  `(wake_ticks // STORE_EVERY) % 3`). It is not in PR 24.
+- P-DP is read ONLY on a brain that carries that fix. Until the fix is on the branch this instrument
+  runs on, P-DP is REFUSED (C4 already refuses it: live recall at exactly 1/3 is a blind read).
+- When the fix lands: a FRESH dev read on seeds 12001-12008 (live arm and the decoy-store control)
+  before anything else. Every P-DP number in `G6-DEV-CALIBRATION-1205.md` is from the unfixed brain and
+  is void for P-DP after the fix; the P-EY and P-LL dev numbers there must be re-read too if the fix
+  changes their runs' digests.
+
+## F. P-LL: a harder held-out set, chosen by the sabotage twin alone
+
+The reviewers rejected re-specifying the twin (the builder's recommendation; losing position, recorded).
+The held-out set is made harder instead. Rule, fixed here before any read:
+
+- **The knob.** The held-out items are redrawn by the instrument from the benchmark's own generator
+  (`lifelong_consolidation._proto`, the same class prototypes and both modes, 10 items per mode per class,
+  so 40 per task and 120 in all: the registered DELTA of 1/120 is unchanged), with the Gaussian sample
+  noise raised from the benchmark's 0.06 to a pinned `sigma`. Training data, the learner and the pruner
+  are untouched. The draw has its own stream, `random.Random(f"g6.ll_heldout:{seed}:{sigma}")`.
+- **The grid** (easiest first): sigma in 0.06, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50.
+- **The read that chooses.** ONLY the highest-utility-first sabotage twin, on dev seeds 12001-12008,
+  through a standalone `LifelongConsolidator` trained exactly as the brain trains it (three tasks in
+  order). The live, OFF and random arms are NOT read for this choice.
+- **The pinned level.** The twin's pooled correct is at most 108 of 120 (it has lost at least 10%) on
+  EVERY one of the eight dev seeds.
+- **The choice.** The easiest grid value that meets the pinned level. If no grid value meets it, P-LL is
+  REFUSED as blind and no further value is tried.
+- Until a value is pinned by a further dated line here, P-LL is REFUSED.
+- After the value is pinned, the other arms are read at that value on the dev seeds once, as a report
+  (it cannot move the value): a live arm that has also fallen to the twin's level leaves R2 blind, and
+  P-LL is then REFUSED as blind.
