@@ -322,6 +322,8 @@ REGIONS = {
         "g5_part_d_reading",
         # GAP4 build step 7 (PREREG-GAP4-STANDING-PROBLEM r11 9.2a): the cap printer, an entrypoint-only sample-size tool run before data; reuses pool_selection.t_quantile
         "gap4_cap_printer",
+        # G10 rung 1 (DRAFT amendment 2026-12-05): the generation stream and its fresh-start (AMNESIC) twin over G3's arm adapter; scaffolding, no campaign calls it yet
+        "generation_twin",
         # specs/022 T111 (G3) P4b: the growth campaign's learner-independent instrument (restricted score, G-R3 verdict, seed preflight, 2.12a isolation)
         "growth_campaign",
         # specs/022 T112 (G4) T3: H01 connection probability vs soma distance -- flat / Gaussian / exponential / mixture,
