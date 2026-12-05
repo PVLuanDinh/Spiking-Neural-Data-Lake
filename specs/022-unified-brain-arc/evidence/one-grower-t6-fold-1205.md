@@ -202,3 +202,40 @@ and a taught problem opened after them draws 52.
 **Not established.** The percept fingerprint was not run (owner's machine). No full battery. Nothing ran on
 the live home. Whether a `taught_pose` row before a legacy migration disturbs the migration's lake-order
 check was not tested (the pose refuses the live home, where the migration would run).
+
+## 9. Reviewers' read of the build and folds (2026-12-05 10:49Z relay)
+
+A and B CONFIRMED T6b as built at 0d05894e (A read `pose_taught`, `unposed_unsettled`, `run` and the guard
+lines; B read `pose_arm`, `pose_taught`, `unposed_unsettled`; neither read section 8 or the tests). The four
+differences of section 8 are accepted. Folds:
+
+1. **Live-home refusal in the one constructor (B).** `_refuse_live_home` is now called by `pose_arm` (and
+   by `pose_taught` and `accept_values`): no entry point builds a taught loop or writes a `taught_pose` row
+   on the live lake. Red: the brain's own grower handed to `pose_arm` directly is refused.
+2. **The day beta is set (B).** Path stated and built: `Grower.accept_values(dated)` writes ONE
+   `taught_values_change` row (from, to, the amendment's dated note); on the brain's grower the ledger takes
+   the frozen constants as they then stand. A re-pose compares against the pose row's arm and k and the
+   values in force after the last change row; the comparison is never dropped. Reds: a re-pose under new
+   values is refused before the row and accepted after; the OLD values are refused after it; an empty note
+   and a change to nothing are refused. Nothing calls it today; it has a test caller only (dated item,
+   expiry 2026-12-31, used first by G3's dev amendment).
+3. **Percept restore and watermark (A).** Red
+   `test_percept_restore_and_its_watermark_ignore_taught_pose_rows`: with `taught_pose` rows before and after
+   the blob's watermark, the restore from the lagging blob and from the current one, the pending set, the
+   sleep number and `fold_percept_journal` equal the run without them (dev seed 9000, fixture only).
+4. **Order (B).** `pose_taught` sets the ledger's values after the owner binding and restores the previous
+   ones if `pose_arm` then refuses. Red: a refused binding leaves `values` unset.
+5. **Records.** The `column_batch` no-live-caller item is copied into BATTERY-OWED-PR23.md. Percept births
+   are ledger rows too, so they INFLATE `rows_since_birth`: it is an order-of-magnitude age, not a clock;
+   when the Brain's state report is wired (owed, PR 18's file) a sleep count or wall time goes beside it.
+   Any pinned digest over a G3 arm ledger is re-pinned by a dated note before data (the ledgers gain the
+   `taught_pose` row).
+6. **G10, in plain words.** With beta unset, at most the FIRST spending taught problem on a home can grow.
+   T6b alone does not unblock growth in G10 sittings: a generation that teaches several TRAIN problems on
+   one carried home grows on the first growing problem only, until G3's dated dev amendment sets beta.
+
+**Restart.** With fold 1 nothing on this build can write a `taught_pose` row on the live lake, so the build
+adds no new row type there yet. The first live restart on this build is still the owner's (the grower file
+changed; percept fingerprint re-read on the owner's machine). When T6c lifts the live-home refusal, the
+first live pose writes a new row type on the real lake: that is the owner's own yes and must be named so in
+the T6c record.

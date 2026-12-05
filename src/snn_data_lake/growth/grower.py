@@ -920,6 +920,9 @@ def unit_batch(unit_arm, k):
 #: one-grower T6b: the ledger row a taught problem's FIRST pose writes (unit arm, k, batch, budget values in
 #: force). A later pose (after a restart) must name the same arm and k.
 POSE_KIND = "taught_pose"
+#: a dated change of the budget values in force on a ledger (G3's dev amendment setting beta): written by
+#: `Grower.accept_values`; a re-pose under the new values is accepted only after this row
+VALUES_KIND = "taught_values_change"
 
 
 def taught_values():
@@ -963,6 +966,42 @@ class Grower:
         if gate is not None and not gate(engine.trajectory):
             raise AdmissionRefused("the growth gate is closed: no taught loop runs")
 
+    def _refuse_live_home(self):
+        """No taught loop is built and no taught row written on the LIVE home's lake (keyed on the
+        ledger's lake path, like the percept slot) until T6c's guard routing lands and the owner has
+        said yes. Checked in `pose_arm`, the one constructor, so no entry point goes around it."""
+        from snn_data_lake.substrate.home import LiveHomeRefused, assert_not_live_home
+
+        try:
+            assert_not_live_home(os.path.dirname(os.path.realpath(self.ledger._store._bin.path)))
+        except LiveHomeRefused as exc:
+            raise AdmissionRefused(f"no taught problem is posed on the live home ({exc})") from exc
+
+    def _values_in_force(self):
+        ledger = self.ledger
+        return None if ledger.values is None else dataclasses.asdict(ledger.values)
+
+    def accept_values(self, dated):
+        """The path for a dated change of the budget values (G3's dev amendment setting beta): on the
+        brain's grower the ledger takes the frozen constants as they now stand; on a ledger-only grower
+        the caller's ledger already carries them. Writes ONE `taught_values_change` row (from, to,
+        `dated` = the amendment's date and name); a problem posed under the old values may then be
+        posed again under the new ones. Refuses an empty note, the live home, and a change to nothing."""
+        ledger = self.ledger
+        if ledger is None or not isinstance(dated, str) or not dated.strip():
+            raise AdmissionRefused("a values change needs a ledger and its dated amendment note")
+        self._refuse_live_home()
+        if self.percept is not None:
+            ledger.values = taught_values()
+        rows = [r for r in ledger.events() if r.get("kind") in (POSE_KIND, VALUES_KIND)]
+        last = None if not rows else rows[-1]["to" if rows[-1]["kind"] == VALUES_KIND else "values"]
+        to = self._values_in_force()
+        if last == to:
+            raise AdmissionRefused(
+                "the values in force are the last recorded ones: nothing changed"
+            )
+        ledger.record_event({"kind": VALUES_KIND, "from": last, "to": to, "dated": dated})
+
     def pose(self, loop):
         """One-grower T6 (first step): a taught problem's grow-attempt loop joins THE grower. It must write
         the grower's own ledger (one grower, one ledger) under an id no other problem holds."""
@@ -987,16 +1026,25 @@ class Grower:
             raise AdmissionRefused("a grower with no ledger holds no taught problem")
         if problem_id in self.problems:
             raise AdmissionRefused(f"problem {problem_id!r} is already held by the grower")
-        values = None if ledger.values is None else dataclasses.asdict(ledger.values)
-        entry = {"unit_arm": unit_arm, "k": k, "batch": unit_batch(unit_arm, k), "values": values}
-        rows = [
-            r
-            for r in ledger.events()
-            if r.get("kind") == POSE_KIND and r.get("problem_id") == problem_id
-        ]
-        if rows and {f: rows[0].get(f) for f in entry} != entry:
+        self._refuse_live_home()
+        entry = {
+            "unit_arm": unit_arm,
+            "k": k,
+            "batch": unit_batch(unit_arm, k),
+            "values": self._values_in_force(),
+        }
+        rows, was = (
+            [],
+            None,
+        )  # this problem's pose row, with the values in force after any dated change
+        for r in ledger.events():
+            if r.get("kind") == POSE_KIND and r.get("problem_id") == problem_id:
+                rows, was = [r], {f: r.get(f) for f in entry}
+            elif r.get("kind") == VALUES_KIND and rows:
+                was["values"] = r["to"]
+        if rows and was != entry:
             raise AdmissionRefused(
-                f"problem {problem_id!r} was posed as {rows[0]}: a re-pose names the same arm, k and values"
+                f"problem {problem_id!r} was posed as {was}: a re-pose names the same arm, k and values"
             )
 
         def admit(*args, **kwargs):
@@ -1022,7 +1070,6 @@ class Grower:
         resumes from the ledger's rows. Refused on the LIVE home until T6c's guard routing lands and the
         owner has said yes."""
         from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
-        from snn_data_lake.substrate.home import LiveHomeRefused, assert_not_live_home
 
         if self.percept is None or getattr(owner, "grower", None) is not self:
             raise AdmissionRefused("a taught problem is posed on the Brain whose grower this is")
@@ -1031,24 +1078,26 @@ class Grower:
             raise AdmissionRefused("a grower with no ledger holds no taught problem")
         if problem.id in self.problems:
             raise AdmissionRefused(f"problem {problem.id!r} is already held by the grower")
-        try:
-            assert_not_live_home(os.path.dirname(os.path.realpath(ledger._store._bin.path)))
-        except LiveHomeRefused as exc:
-            raise AdmissionRefused(f"no taught problem is posed on the live home ({exc})") from exc
-        if ledger.values is not None and ledger.values != taught_values():
+        self._refuse_live_home()
+        before = ledger.values
+        if before is not None and before != taught_values():
             raise AdmissionRefused(
                 f"the grower's ledger already holds other budget values: {ledger.values}"
             )
         self._require_open()
-        ledger.values = taught_values()
         adapter = CanonicalGrowthAdapter.for_brain(
             owner, problem, factory=factory, teach_schedule=teach_schedule, projections=projections
         )
         loop.setdefault("n_codes", problem.n_teach_codes(factory["seed"]))
         loop.setdefault("resolve_problem", lambda pid: pid == problem.id)
-        return self.pose_arm(
-            adapter, problem.id, adapter.grown_source(ledger), unit_arm=unit_arm, k=k, **loop
-        )
+        ledger.values = taught_values()  # after the owner binding: a refused binding sets nothing
+        try:
+            return self.pose_arm(
+                adapter, problem.id, adapter.grown_source(ledger), unit_arm=unit_arm, k=k, **loop
+            )
+        except Exception:
+            ledger.values = before
+            raise
 
     def unposed_unsettled(self):
         """Taught problems the grower does NOT hold whose ledger has an unsettled batch (births journaled,

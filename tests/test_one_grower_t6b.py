@@ -248,6 +248,17 @@ def test_pose_taught_refuses_the_live_home_and_other_budget_values(monkeypatch):
             m.setattr(home, "assert_not_live_home", live)
             with pytest.raises(AdmissionRefused, match="live home"):
                 g.pose_taught(brain, problem, **kw)
+            with pytest.raises(AdmissionRefused, match="live home"):  # the one constructor itself
+                g.pose_arm(_arm(), PID, lambda n: [], unit_arm="BATCH9", k=8, admission=None)
+            with pytest.raises(AdmissionRefused, match="live home"):
+                g.accept_values("2026-12-05 planted")
+        with pytest.raises(
+            Exception, match="admitted population origin"
+        ):  # a refused owner binding
+            g.pose_taught(
+                brain, problem, **dict(kw, factory=dict(kw["factory"], population_origin="x"))
+            )
+        assert g.ledger.values is None, "a refused binding left the budget values set"
         g.ledger.values = gl.BudgetValues(first=40, beta=None)
         with pytest.raises(AdmissionRefused, match="other budget values"):
             g.pose_taught(brain, problem, **kw)
@@ -267,7 +278,7 @@ def test_budget_values_are_written_only_by_the_ledger_and_the_growers_pose():
             targets = n.targets if isinstance(n, ast.Assign) else []
             if any(isinstance(t, ast.Attribute) and t.attr == "values" for t in targets):
                 writers.append(p.relative_to(SRC).as_posix())
-    assert sorted(writers) == ["growth/grower.py", "growth/growth_loop.py", "growth/growth_loop.py"]
+    assert set(writers) == {"growth/grower.py", "growth/growth_loop.py"}
 
 
 def test_percept_rows_do_not_read_the_values_and_percept_is_not_the_first_problem(tmp_path):
@@ -350,3 +361,64 @@ def test_an_unposed_problem_with_an_unsettled_batch_is_listed_with_its_age(tmp_p
     ledger._append_raw(dict(ledger.units()[-1], unit_id=ledger.next_unit_id()))
     ledger.record_event({"kind": "sleep_bout", "n": 1})
     assert fresh.unposed_unsettled() == [{"problem_id": PID, "unsettled": 1, "rows_since_birth": 1}]
+
+
+def test_a_dated_values_change_row_lets_a_held_problem_be_posed_again(tmp_path):
+    """B: the day G3's dev amendment sets beta, a re-pose under the new values is refused until ONE
+    dated `taught_values_change` row is on the ledger; the comparison is never dropped."""
+    path, kw = (
+        tmp_path / "l.bin",
+        dict(unit_arm="BATCH9", k=8, admission=None, resolve_problem=bool),
+    )
+    Grower.over_ledger(_ledger(path)).pose_arm(_arm(), PID, lambda n: [], **kw)
+    later = Grower.over_ledger(gl.Ledger(path, gl.BudgetValues(first=tp.FIRST_BUDGET, beta=1.5)))
+    with pytest.raises(AdmissionRefused, match="same arm, k and values"):
+        later.pose_arm(_arm(), PID, lambda n: [], **kw)
+    with pytest.raises(AdmissionRefused, match="dated amendment note"):
+        later.accept_values(" ")
+    later.accept_values("2026-12-05 planted amendment: beta 1.5")
+    with pytest.raises(AdmissionRefused, match="nothing changed"):
+        later.accept_values("2026-12-05 again")
+    later.pose_arm(_arm(), PID, lambda n: [], **kw)
+    change = [r for r in later.ledger.rows() if r.get("kind") == grower.VALUES_KIND]
+    assert len(change) == 1 and change[0]["from"]["beta"] is None and change[0]["to"]["beta"] == 1.5
+    assert len([r for r in later.ledger.rows() if r.get("kind") == grower.POSE_KIND]) == 1
+    old = Grower.over_ledger(_ledger(path))  # the OLD values after the change: refused
+    with pytest.raises(AdmissionRefused, match="same arm, k and values"):
+        old.pose_arm(_arm(), PID, lambda n: [], **kw)
+
+
+def test_percept_restore_and_its_watermark_ignore_taught_pose_rows(tmp_path):
+    """A: taught_pose / taught_values_change rows in the same ledger, before and after the blob's
+    watermark, change neither the percept restore nor the percept fold."""
+    from snn_data_lake.growth.neurogenesis_engine import (
+        NeurogenesisSelfImprove,
+        SyntheticPerceptStream,
+    )
+
+    def run(taught_rows):
+        ledger = gl.Ledger(str(tmp_path / f"{taught_rows}.bin"), None)
+        g = Grower.over_ledger(ledger)
+        kw = dict(unit_arm="BATCH9", k=8, admission=None, resolve_problem=bool)
+        eng = NeurogenesisSelfImprove(seed=DEV_SEED, device="cpu")
+        eng.unit_ledger = ledger
+        stream = SyntheticPerceptStream(seed=DEV_SEED)
+        if taught_rows:
+            g.pose_arm(_arm(), "before", lambda n: [], **kw)
+        stream.drive(eng, 120)
+        blob = eng.growth_state_bytes()
+        if taught_rows:
+            g.pose_arm(_arm(), "after", lambda n: [], **kw)
+        for _ in range(60):
+            eng.observe(*stream.next())
+            eng.tick()
+        out = []
+        for b in (blob, eng.growth_state_bytes()):  # the old blob lags the ledger
+            dst = NeurogenesisSelfImprove(seed=DEV_SEED, device="cpu")
+            dst.unit_ledger = ledger
+            assert dst.restore_growth_state(b), dst.growth_refused
+            out.append((dst._pending, dst._sleep_n, sorted(dst._journal)))
+        return out, grower.fold_percept_journal(ledger), len(ledger.units())
+
+    plain, with_rows = run(0), run(1)
+    assert with_rows == plain and plain[2] > 0
