@@ -98,3 +98,43 @@ and it restructures `fit` against T1's byte-identical percept requirement.
 
 T1's byte-identical percept fingerprint and the T0 five-arm comparison ("fingerprint unchanged except label fields") are
 pinned to the operator's machine; they fail in the cloud container even on the untouched base branch.
+
+## 7. Additions folded in r3 (reviewers A and B on 5585b59e, 2026-12-05; no guard changed)
+
+- **GAP4 r11 section 12 / r21-FROZEN read** (PR 18 at 25c4cbcc, docs/handoff/gap4/). It confirms option B: OPEN-2 (a)
+  puts the post-fit ask after the prune and survivor re-index and before scoring, a refusal returns before adoption,
+  and "the post-fit ask does labels only". This build writes NO budget rows and builds no budget refusal (that is
+  GAP4 step 10); r21's starvation disposition (a never-grown engine refused whole by the budget) cannot fire here.
+  Step 6 ("the grower.py admission body") requires first ONE named density fixture constant used by the three src
+  sites and the tests, then a STATIC source red (no numeric density literal outside that constant). This build lands
+  both. Not closed here: the post slot (`engine.admission`) still has no production setter (that is the budget half);
+  its D-716 disposition stays open and is not claimed. The `record_units(encoder=)` keyword gets its production
+  caller (the percept admission), which closes that one.
+- **Guard 2 matches pairs, not a multiset.** Each active row i is matched by (unit id at position i, row digest)
+  against the birth row of that id; identical rows are tolerated only because two ids may carry the same digest. The
+  count check stays. Extra reds: drop one of two identical rows; swap two different rows (rows reordered against the
+  blob's readout columns). The duplicate-row count is reported at each adoption.
+- **Cause of the identical rows (reviewer B's suspicion, CONFIRMED by code read, not changed):** `NGSNN.__init__`
+  seeds `torch.Generator().manual_seed(seed)` and `_refit` builds `NGSNN(seed=self.seed)` at every refit, so every
+  refit replays the same candidate stream; a candidate equal to an earlier adopted row can win again. A duplicate adds
+  no capacity but counts as admitted under P0. Fixing it changes the percept fingerprint and is out of T3's scope;
+  it is reported for the owner, not fixed.
+- **Legacy migration (pre-ledger growth), one function, copies only.**
+  - Rows: origin "legacy" (never "born"), ticket an explicit null, problem id `"legacy-pre-ledger"` (distinct from
+    the live `"percept"`), the sha256 of the growth blob and its lake record position, the code commit (read from
+    the package's git HEAD when available, else "unknown") and the UTC time of the migration, placement absent (no
+    `place_labeled` is run to invent one). Legacy units are reported apart as pre-ledger units and never count toward
+    the admitted figure or any problem's budget spend.
+  - What stops reuse: runs only from the restart path and only inside the one named migration function (static gate
+    rule); only when the ledger holds no percept birth row and no `legacy_migration` marker, and only for a blob
+    written before the cutover. Lake order is PROXIED by the blob's format: every blob written after the cutover
+    carries a `unit_ids` array, so a blob with `unit_ids` and no birth rows is refused, never migrated (disclosed: the
+    proxy, not a lake-position comparison). Writes every row of the blob in one batch (count and digest list equal to
+    the blob's W) plus one `legacy_migration` marker row. A dated expiry (2026-12-31) is a shrink-only debt row.
+  - Reds: a second legacy batch after the marker; a legacy row after any gated birth; a legacy call from any other
+    function; a count mismatch or an extra row; a post-cutover blob with no birth rows refused, not migrated.
+  - HARD STOP. The migration writes permanent rows into the operator's real lake once and cannot be taken back. It is
+    built and tested on copies only. It runs only when the Brain is constructed with an explicit
+    `migrate_legacy_growth=True`; without it, a ledger-bound restart that finds pre-ledger growth fails safe (no grown
+    model, growth closed, named fault, lake untouched). The first restart on the live lake needs the owner's go-ahead
+    and a backup of brain_lake.bin first. Nothing in this build passes that flag.
