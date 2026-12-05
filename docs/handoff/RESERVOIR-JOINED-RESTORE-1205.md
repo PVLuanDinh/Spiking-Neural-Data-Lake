@@ -2,7 +2,9 @@
 
 Draft, 2026-12-05, cloud thread "Build the reservoir adaptive threshold (D3)". UNCERTIFIED, NOT TO MERGE. Written for
 reviewers C and D. First built on main f37dd1bf (PR 34); moved 2026-12-05 09:09Z (coordinator split) to its own branch
-claude/reservoir-restore-1205 on PR 31's head (f5021b0c), where the join/leave writer lives. It covers the restore side only. The live call that makes a unit join belongs to
+claude/reservoir-restore-1205 on PR 31's head (rebased onto 99c4705a), where the join/leave writer lives. PR 31's
+`step` masks a left unit's drive by reading `pool._left`, which only `apply_leave` writes: a rebuild must replay leaves
+through it (this restore does), never edit arrays. It covers the restore side only. The live call that makes a unit join belongs to
 the join-fed caller thread (draft PR 31, docs/handoff/JOIN-CALLER-DESIGN-1205.md, C3 option (a)).
 
 ## 1. The defect (checked on main f37dd1bf, unchanged on PR 18 062796df)
@@ -93,6 +95,10 @@ the join-fed caller thread (draft PR 31, docs/handoff/JOIN-CALLER-DESIGN-1205.md
   - P3: the `joins` argument has no Brain caller. It lands stacked with the join-fed caller (T117a, the Brain
     wiring commit is its caller). Boot order there: join and leave rows replayed interleaved with the posed events in
     lake order, AND each posed event records the pool size it read and refuses a mismatch. Scale (C4) owed as agreed.
+  - Reviewer C round 1 on 931d6d6c: a later join that refuses onto the restored running state needs a
+    carriers-at-rest fallback. It sits in the Brain wiring, which owns the restore note: on that refusal it
+    retries `reservoir_from_joins` (structure only, carriers at rest), says so in `state()["reservoir_restore"]` and
+    keeps the refused record; only when that rebuild also refuses does the boot fail closed.
   - C2 (fail closed) narrowed: the boot refuses only when the join replay itself refuses. The recovery step,
     non-destructive and named in the refusal: the refused record is kept under `reservoir_pool.refused.*`, and the
     owner may restart on the joined structure with carriers at rest (`reservoir_from_joins`), which loses only the
