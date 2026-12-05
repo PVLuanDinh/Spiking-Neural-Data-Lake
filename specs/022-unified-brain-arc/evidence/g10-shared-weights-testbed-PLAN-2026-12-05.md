@@ -132,10 +132,10 @@ lines, or is not resolved, is reported as not accepted and nothing further is tr
 It changes no learner in the tree, registers nothing on a brain, touches no lake or home, and reads no reserve
 seed of the generator's block (48234-48241 stay unspent).
 
-## Amendment 1 (DRAFT, 2026-12-05; nothing built, no seed claimed): freeze versus carry
+## Amendment 1 (2026-12-05, r1: confirmed by both reviewers with four added lines, folded here before the block is used): freeze versus carry
 
-Asked by both reviewers after the result (17:03Z). A NEW dev block of EIGHT seeds, one read, no reserve; it
-runs only after a board claim and both reviewers' confirmation of this text. Everything not named here is
+Asked by both reviewers after the result (17:03Z). Dev seeds 48250-48257 (SEEDS.md line 74; episode-order keys 148250-148257, order only, never a learner
+seed), one read, no reserve. Everything not named here is
 plan r2 unchanged (streams, rate, cap, order fresh -> margins filed -> carried, the three lines with PASS /
 NOT RESOLVED / FAIL, the second-half judging, `plant.swap`, the crashed-row rule, the report-only reads).
 
@@ -150,13 +150,28 @@ Cells: `a`, `protect.full` and `combined` again (anchors on the new seeds), `pla
 The question, fixed now: is the 16-presentation gain of `protect.full` on stream A carried learning or the
 bare effect of fixed filler lines? Contrast C = (carried `protect.full` cost) minus (FRESH `frozenfill`
 cost), per seed over the second-half problems of stream A, with its paired standard error.
-- C below zero by more than the margin (m of `frozenfill`, built as in r2): what the first problem left on
-  the filler lines is worth presentations on later all-new problems; reported as "a learned label-set bias
-  transfers", NOT as compounding of content.
+The margin m that C uses comes from the fresh `frozenfill` learner's own paired repeat (two episode orders),
+filed before any carried row exists, as in plan r2.
+- TRANSFERS: C below -m AND the whole interval below zero (C plus two paired standard errors under zero):
+  what the first problem left on the filler lines is worth presentations on later all-new problems; reported
+  as "a learned label-set bias transfers", NOT as compounding of content.
+- NOT RESOLVED: C below -m but the interval crosses zero.
 - C within the margin: the gain is the effect of fixed lines; "carrying helps" stays NOT shown.
 - C above the margin: fixed untrained lines are better than carried ones; reported as found.
-`fillfreeze` and `combined` are read by the three lines as cells in their own right (the stable candidates:
-zero loss expected by construction only for held lines, so `fillfreeze`'s "nothing lost" is a real read).
+
+Two within-cell differences are reported beside C, with their expectations written now:
+- `frozenfill` carried minus fresh: expected WITHIN its margin (nothing can transfer with fixed fillers and
+  all-new words). If carried is slower, row rewrites on word lines still interfere and C overstates the bias.
+- `fillfreeze` carried minus fresh: expected BELOW minus its margin if the learned bias is what helps.
+The cleanest evidence is `fillfreeze` faster together with `frozenfill` not faster. All three are reported; C
+is the summary.
+
+`fillfreeze` does not hold word lines, so it MAY lose earlier items: its losses are reported, not judged.
+`combined` is read by the three lines as a cell in its own right; `fillfreeze` by lines 1 and 3.
+
+Wording rule (reviewer A): the shared-readout rule is always written in its PAIRED form, "a row rewrite
+touches only the lines the deposit touched, or the bias is frozen"; a filler mask on label rows alone is
+never written as a rule.
 
 Pre-written expectation (held weakly): fresh `frozenfill` is fast (about the 10.9 of `nofill` fresh) but its
 carried run is not stable unless the trim is confined; C is near zero or above; `fillfreeze` passes on A.
