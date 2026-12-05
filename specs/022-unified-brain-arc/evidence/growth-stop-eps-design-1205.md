@@ -175,3 +175,11 @@ balanced five classes (l_max 60, so the eps stop is what ends the fit) W, b and 
 rules; an unknown rule is refused. Default path: `tests/test_candidate_lifecycle.py` output identical before
 and after (its machine-pinned fingerprint values are computed identically; they fail in the cloud as
 before). Owed on Luan's machine (his yes): the copy read of section 10.2 and the fingerprint check.
+
+## 12. P3 line (A and B, on the build d2d3d204; the pending ask does not cover it, an ask has no expiry)
+
+`stop_rule="a3"`, no live caller; trigger = Luan's adoption after the copy read; expires at Luan's answer
+on adoption or 2026-12-31, whichever comes first. If adopted it gets its caller (or becomes the default)
+under that ask. If not, it is removed, with history kept, never silently kept. The same line sits beside
+the option in `growth/ng_snn.py`.
+

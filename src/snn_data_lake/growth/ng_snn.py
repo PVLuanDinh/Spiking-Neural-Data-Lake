@@ -344,6 +344,10 @@ class NGSNN:
         # "absolute" at m = 5) AND its share of the CENTRED target energy is under eps_tol x 2.5, so a
         # constant (class-frequency) predictor can never stop growth. Default = today's rule; no live
         # path passes "a3" (adoption is the owner's own decision).
+        # P3 DISPOSITION, dated 2026-12-05 (reviewers A and B): stop_rule="a3" has no live caller;
+        # trigger = Luan's adoption after the copy read; expires at Luan's answer on adoption or
+        # 2026-12-31, whichever comes first. If adopted it gets its caller (or becomes the default) under
+        # that ask; if not, it is removed, with history kept, never silently kept.
         self.stop_rule = stop_rule
         self.tau_m, self.v_th, self.dt = float(tau_m), float(v_th), float(dt)
         self.T = int(T)  # LIF integration window (feature mode)
