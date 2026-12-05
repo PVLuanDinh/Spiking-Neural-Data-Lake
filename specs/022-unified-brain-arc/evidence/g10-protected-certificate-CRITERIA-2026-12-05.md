@@ -1,4 +1,4 @@
-# G10 the certificate sees the protection: criteria (2026-12-05, DRAFT r0 for both reviewers; nothing built or run)
+# G10 the certificate sees the protection: criteria (2026-12-05, r1: r0 at 6881fc8 confirmed by both reviewers 20:26Z with conditions, folded here before any build; nothing built or run)
 
 UNCERTIFIED draft, not to merge. Precondition (a) of the next piece after amendment 5's screen
 (`g10-capacity-screen-result-2026-12-05.md`). Report only; fixture testbed; no board seed; no unit admitted;
@@ -25,24 +25,28 @@ same fork at the same budget), no new seeds.
   `grown_separator` (branch 3: grown units present, plasticity stack OFF). It is per LABEL NEURON (a held
   neuron's teaching variables fixed at 0). `combined`'s protection is per INPUT LINE on every neuron.
 
-## Proposed build (extend one mechanism, P2; for both reviewers to rule before any code)
+## Build (ruled by both reviewers 20:26Z; extends one mechanism, P2)
 
-- `separating_witness` gains bounds from the learner: lines named by ONE learner field are held at the
-  learner's current weight on every label neuron; every other line stays free. Field unset (default None,
-  as every learner in src today) = today's behaviour byte for byte (a red pins that).
-- Which field. Author's proposal: a per-line field beside `_g9_neuron_mask` (`_g9_line_mask`, set only by a
-  harness), read by `separating_witness` and, for one rule, by `grown_separator` too (a held line's
-  eligibility entries are zeroed there), so both certificate paths read the same protection. The
-  alternative (generalise `_g9_neuron_mask` to a neuron-by-line mask) changes the type every current reader
-  of the mask sees; the author leans against it. Both reviewers rule.
-- What the testbed sets it to, on the fork only: the held lines (`_fixture_held`) and every line that is
-  idle on every item of the problem (no word on any of its teach texts; the filler lines among them), since
-  `combined` restores idle lines after every deposit and a line idle on every item can never move while this
-  problem is taught. Limit, stated: a line active on some items and not held is left free, so the witness
-  is still over-permissive about which settings teaching can reach (reachability is not this witness's
-  question).
-- The engine file `growth/capacity_certificate.py` is changed (default-off read); no call site in the live
-  brain sets the field.
+- ONE accessor in `capacity_certificate.py` returns the effective held lines per label neuron: the
+  existing `_g9_neuron_mask` expanded to all of a held neuron's lines, together with a new per-line field
+  `_g9_line_mask` (harness-set only, default None). Every certificate read of protection goes through it:
+  `separating_witness` holds those lines at the learner's current weights; `grown_separator` reads the same
+  accessor where it read the neuron mask (its behaviour for a neuron mask alone unchanged). Both fields unset
+  = today's behaviour byte for byte (a red per certificate path). (Reviewers A and B.)
+- A dated P2 row is written into the owed log: fold `_g9_neuron_mask` into the line field later, leaving one
+  field (reviewer B).
+- With held lines fixed at current weights their drive is a known offset per item and label, so the
+  question stays a linear feasibility problem. Two parts, each with a red (reviewer A):
+  - a witness search (the LP of `separating_witness` with the offset as a bias), accepted only on the real
+    reader's reads as today;
+  - when no witness is found, the Farkas form of the same system with the offset as bias: a Farkas proof
+    reads NOT SEPARABLE UNDER PROTECTION; no witness and no proof reads NO SEPARATOR FOUND.
+- What the testbed sets the line field to, on the fork only: the held lines (`_fixture_held`) and every line
+  idle on every item of the problem (no word on any of its teach texts; the filler lines among them), which
+  matches what `put_back` restores. Limit, stated: a line active on some items and not held is left free, so
+  the witness is still over-permissive about which settings teaching can reach.
+- The engine file `growth/capacity_certificate.py` is changed (default-off reads); no call site in the live
+  brain sets the field. Any change to the live growth trigger stays the owner's own yes.
 
 ## What runs
 
@@ -54,19 +58,21 @@ same fork at the same budget), no new seeds.
 
 ## Outcomes, fixed now
 
-- SEPARABLE UNDER PROTECTION (on at least 21 of the 24 sittings, the 7/8 share this testbed uses): "growth
-  as built is the wrong tool for this cost"; the route is a learning-side fix or a separate "grow when slow"
-  row (each its own design row and review).
-- NOT SEPARABLE UNDER PROTECTION (UNRESOLVED on at least 21 of 24): "under the protection no frozen-code
-  setting is left: capacity is missing where the protection holds"; Part 2(b) growth is justified on reused
-  words and its design has a target. Stated with it: the loop as built does not grow on UNRESOLVED, so 2(b)
-  still needs its own trigger (that design is 2(b)'s, and any live trigger change is the owner's).
-- MIXED (neither share met): both counts reported per position; NOT RESOLVED; the positions where the
-  protection removes every setting are listed.
-- CHECK FAILED: any unprotected verdict differs from the screen's, or any digest differs: the run is
-  REFUSED and the record says why.
+- SEPARABLE UNDER PROTECTION (witness found on at least 21 of the 24 sittings): "a setting exists with held
+  lines at current weights" (still not reachability by the learning rule): "growth as built is the wrong tool
+  for this cost"; the route is a learning-side fix or a separate "grow when slow" row (each its own design
+  row and review).
+- NOT SEPARABLE UNDER PROTECTION (Farkas proof on at least 21 of 24): "with held lines at current weights no
+  frozen-code setting reads the problem right: capacity is missing where the protection holds"; Part 2(b)
+  growth is justified on reused words and its design has a target. Stated with it: the loop as built does
+  not grow on UNRESOLVED, so 2(b) still needs its own trigger (its design is 2(b)'s; any live trigger
+  change is the owner's).
+- NO SEPARATOR FOUND (no witness, no proof) on a sitting counts toward NOT RESOLVED, never toward either
+  21/24.
+- MIXED (neither share met): counts per position reported; NOT RESOLVED; positions with a proof listed.
+- CHECK FAILED: any unprotected verdict differs from the screen's, or any digest differs: REFUSED, with why.
 - Reported beside, deciding nothing: verdict per sitting under and without protection; held and free line
-  counts; the LP status where UNRESOLVED.
+  counts; LP status where no witness is found.
 
 ## Sample size (P1)
 
