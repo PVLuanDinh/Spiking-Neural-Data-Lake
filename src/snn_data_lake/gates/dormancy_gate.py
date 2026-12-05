@@ -137,6 +137,9 @@ EXEMPT = {
         "Imported only by docs/handoff/d3/e1_run.py and its tests. When this row retires (the module "
         "removed on a second null, or adopted after the re-test), fold back with it: `charge_q` on "
         "KernelLsmPool._set_thr, `_thr_rule_on`, and engine/brain.py's getattrs on thr_c_q / thr_ext_c_q. "
+        "The _set_thr/_thr_rule_on hook has no user inside the live class (D, 19:52Z): it leaves with "
+        "the two rules when the campaign ends, unless a live user has appeared by then. A repeated null "
+        "deletes through its own commit with the closing record (C, 19:52Z). "
         "NULL-RECORD:specs/022-unified-brain-arc/evidence/d3-per-tick-null-record.md "
         "since=f37dd1bf2081191170876d7bf447956bb0616224",
     ),

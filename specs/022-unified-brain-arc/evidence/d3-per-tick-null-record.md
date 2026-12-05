@@ -58,3 +58,9 @@ NULL-RECORD: d3-ext-only-twin | units=256 | ticks=600 | seeds=32 | mde=0.037 | r
 - Losing position on the row kind (D): not a plain null (E1 passed 8 of 8) but a finding credited where measured,
   with a dormancy row of the "wire" kind stating the reopening condition; argument: a 10x units re-test is not
   what would reopen it. Conceded because a wire row has no expiry.
+
+Reviewer notes at confirmation (2026-12-05 19:52Z, C+D confirmed 87c5e71e, no re-review):
+- (D) KernelLsmPool's `_set_thr` / `_thr_rule_on` hook has no user inside the live class. It is removed
+  together with the two off-path rules when the re-test campaign ends, unless a live user has appeared by then.
+- (C) If the >= 2,560-unit re-test repeats the null, the deletion goes through its own commit with the
+  closing record.
