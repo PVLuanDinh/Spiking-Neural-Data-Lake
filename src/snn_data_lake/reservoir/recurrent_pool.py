@@ -551,6 +551,16 @@ def _lineage_host(frac_bits, p_parts):
     return int(frac_bits), int(p_parts)
 
 
+#: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
+GRADIENT_CLAIM = {
+    "KernelLsmPool._adapt_thr": (
+        "NOT_A_RULE",
+        "D3 twin: sets the pool's firing threshold from this tick's summed |external drive| (an "
+        "instantaneous input-gain normalisation, no state, no error signal); writes no weight.",
+    ),
+}
+
+
 class KernelLsmPool(LsmPool):
     """g1 hosted on KernelTick: LsmPool's network (the same draws, realization seed and index; never
     a second candidate), its recurrent weights compiled once into fixed-point bundles at the
@@ -590,10 +600,16 @@ class KernelLsmPool(LsmPool):
         frac_bits=None,
         p_parts=None,
         threads=1,
+        thr_ext_c_q=None,
         **kwargs,
     ):
         self.frac_bits, self.p_parts = _lineage_host(frac_bits, p_parts)
         self.threads = int(threads)
+        # D3 ext-only twin, draft plumbing off the live path (A14 11:15Z): None is the constant
+        # host, unchanged; an int c_q > 0 sets thr_q = max(1, (sum|ext_q| * c_q) // (live << 16))
+        if thr_ext_c_q is not None and (type(thr_ext_c_q) is not int or thr_ext_c_q < 1):
+            raise ValueError(f"REFUSED: thr_ext_c_q is a positive int (D3 A5), got {thr_ext_c_q!r}")
+        self.thr_ext_c_q = thr_ext_c_q
         self._syn = None  # compiled by the first reset_carriers, from self.pre and self.w
         self._kt = None
         self._s = None
@@ -684,9 +700,24 @@ class KernelLsmPool(LsmPool):
             self._syn = self._compile()
         self._start()
 
+    def _adapt_thr(self, ext_q):
+        """D3 twin: the pool-level threshold from this tick's integer external drive `ext_q` (in
+        quanta): S = sum |ext_q| as one Python int, so P- and thread-independent; thr_q =
+        max(1, (S * c_q) // (live << 16)), live = units not left (a left unit must not lower it),
+        floor 1 quantum. REFUSED at thr_q >= 2**24, the float32 exact-integer bound. No state of
+        its own: written into the host's `thr` array, which the fingerprint and capture carry."""
+        live = self.n - len(getattr(self, "_left", ()))
+        thr_q = max(1, (int(np.sum(np.abs(ext_q))) * self.thr_ext_c_q) // (live << 16))
+        if thr_q >= 2**24:
+            raise ValueError(f"REFUSED: adaptive threshold {thr_q} quanta past the float32 bound")
+        self._kt.state.arrays["thr"][:] = np.float32(thr_q / 2**self.frac_bits)
+
     def step(self, u):
         u = np.asarray(u, dtype=np.float64)
-        fired = self._kt.tick(self._quantize_drive(self.g * u))
+        ext_q = self._quantize_drive(self.g * u)
+        if self.thr_ext_c_q is not None:
+            self._adapt_thr(ext_q)
+        fired = self._kt.tick(ext_q)
         s = np.zeros(self.n, dtype=bool)
         s[fired] = True
         self._s = s
@@ -886,7 +917,8 @@ class KernelLsmPool(LsmPool):
         """Instance policy dict.
 
         What a replay's binding records of this host: policy_of at its own options and leak."""
-        return self.policy_of(self.frac_bits, self.p_parts, self.lam)
+        policy = self.policy_of(self.frac_bits, self.p_parts, self.lam)
+        return policy if self.thr_ext_c_q is None else {**policy, "thr_ext_c_q": self.thr_ext_c_q}
 
     def __deepcopy__(self, memo):
         """copy.deepcopy fails on a KernelState and on a KernelTick (each holds the numpy module as an
@@ -1175,9 +1207,14 @@ class _FloatTwin(KernelLsmPool):
         width = terms.shape[1]
         order = _unseeded_permutation(width) if self.ORDER == "unseeded" else np.arange(width)
         delivered = np.cumsum(terms[:, order], axis=1, dtype=np.float32)[:, -1]
-        injected = self._quantize_drive(self.g * u) / float(2**self.frac_bits) + delivered
+        ext_q = self._quantize_drive(self.g * u)
+        injected = ext_q / float(2**self.frac_bits) + delivered
+        thr = self.THR
+        if self.thr_ext_c_q is not None:  # D3 twin: the host's rule on the same integer drive
+            self._adapt_thr(ext_q)
+            thr = self._kt.state.arrays["thr"]
         v = (self.v * self.lam + injected).astype(np.float32)  # the host's dtype path
-        fired = v >= self.THR
+        fired = v >= thr
         self.v = np.where(fired, np.float32(self.V_RESET), v)
         self._s = fired
         self._kt.tick_index += 1
