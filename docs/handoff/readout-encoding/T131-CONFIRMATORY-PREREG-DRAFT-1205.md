@@ -104,8 +104,19 @@ blocks only live use.
   95% upper bound must be at most 0.05 over 12 doublings (about 0.004 per doubling). Otherwise S1 is not adoptable at
   any width above the top rung run.
 - **Trend rule 2 (reviewer C):** across rungs, the ratio of S1's own-target drive change per lesson to the median
-  winning margin: if it rises with width (one-sided 95% bound of its slope against log2 width above zero), S1 is not
-  adoptable above the largest rung passed, and the fix is a width-normalised step, not more rungs.
+  winning margin: if it rises with width, S1 is not adoptable above the largest rung passed, and the fix is a
+  width-normalised step, not more rungs. **Failing statistic: the one-sided 95% LOWER bound of that slope is above
+  zero** (a point estimate above zero would fail on noise).
+- **Either trend rule failing blocks adoption above the largest rung passed** (D's rule and C's rule stand side by side).
+- **Dated line, 2026-12-05, before the freeze (reviewer D's question: is C's rule already decided?).** The contest seed
+  files record the step but not the winning margin, so the margin was recomputed on the EXPOSED contest seeds
+  48282-48291 (E.S1 and R, gate data, cap 60, 256 and 2,048 lines; the re-run reproduces the committed step on all 20
+  cells exactly). Rows and script: t131-ratio/. Median over seeds: E.S1 step 2.08 at 256 and 16.8 at 2,048 (factor
+  8.2); E.S1 winning margin 1,654 and 13,050 (factor 7.9); step-to-margin ratio 0.00128 at both widths (per-seed ratio
+  of 2,048 to 256: median 0.99, range 0.84 to 1.99). For R the ratio is 0.33 and 0.30. **So the margin grew by about the
+  same factor as the step, and C's rule does not already fail S1 above 256 on this evidence.** The primary tests S1 as
+  written, and the ladder runs on S1. (Two widths and exposed seeds only: this is a reason to run the ladder, not a
+  pass of C's rule.)
 - **Claim binding:** the claim is bound to the largest rung passed. Any wider live use needs its own rung.
 - **Seeds:** not 24. Sized from the primary read's observed SDs in a dated pre-data line written before the ladder runs,
   with its own board block.
@@ -126,3 +137,7 @@ crash limit. Folded: shuffled red on every problem (both); runner pin and reader
 ladder's comparator is R at the same rung (both); no solve-rate entry, A for 60 epochs, B at 5 / 25 / 60 (coordinator's
 merge of C and D); two trend rules (D and C); 131,072 if reachable and the claim bound to the largest rung (D, C); the
 ladder sized by a dated line from the primary's SDs (both).
+
+Signed by C and D (20:17Z) with four folds, all made before the freeze: the lower bound as C's failing statistic (D);
+the step-to-margin ratio computed and dated (D); both trend rules side by side (D); the T4 result's "held-out" wording
+corrected in that note (C).

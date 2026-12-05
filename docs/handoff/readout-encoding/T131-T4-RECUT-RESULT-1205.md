@@ -37,6 +37,10 @@ What was measured on the gate problem, reported because it was recorded, not as 
 
 ## Report cells (no bar; all fixture data, not evidence of benefit)
 
+*Dated correction, 2026-12-05 (reviewer C; logic unchanged): for i.S1C0 and i.S0C0 the "held-out accuracy" below is
+accuracy on taught items. Their "future" split re-presents the taught items in another order (taught_problems.py
+`_episodes`); only PD-P1 is read on fresh items.*
+
 **i.S1C0 and i.S0C0, paired difference in held-out accuracy (candidate minus R), 24 seeds, two-sided 95% t interval
 (23 degrees of freedom; no seed crashed, so the n - 1 point is moot).** Printed beside every interval: held-out accuracy
 moves in steps of one probe in eight, so the interval is rough, and the four intervals carry no correction; "named as
