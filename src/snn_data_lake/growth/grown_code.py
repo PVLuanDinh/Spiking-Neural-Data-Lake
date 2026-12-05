@@ -718,10 +718,69 @@ class GrownReturnPort:
         for k in PORT_EPISODE_KEYS:
             setattr(self, k, getattr(staged, k))
 
+    def _episode_flat(self):
+        flat = object.__new__(type(self))
+        flat.__dict__.update(
+            {
+                k: v.dense() if type(v) is SparseRows else copy.deepcopy(v)
+                for k, v in ((k, getattr(self, k)) for k in PORT_EPISODE_KEYS)
+            }
+        )
+        return flat
+
+    def episode_state(self):
+        """The EPISODE half alone (port step 2d-i P1: an actor carrier on a shared population; the
+        learned half rides once, in the population carrier). Dense on save, over every row."""
+        from snn_data_lake.readout.interaction_learning import _encode_state
+
+        self._validate_state()
+        return {"schema": "g9.return.episode.v1", "tree": _encode_state(self._episode_flat())}
+
+    def load_episode_state(self, carrier):
+        """Restore the episode half only; the learned half is never written. Refuses a carrier
+        whose entries name a row this population lacks (or omit one it holds)."""
+        from snn_data_lake.readout.interaction_learning import _merge_state
+
+        _return_need(
+            type(carrier) is dict
+            and set(carrier) == {"schema", "tree"}
+            and carrier["schema"] == "g9.return.episode.v1",
+            "return episode carrier schema",
+        )
+        flat = self._episode_flat()
+        _merge_state(flat, carrier["tree"])
+        saved = flat.__dict__
+        n = len(self.rows)
+        _return_need(
+            all(
+                type(saved[k]) is list and len(saved[k]) == n
+                for k in ("eligibility", "pre", "post")
+            ),
+            "episode carrier names a row the population lacks",
+        )  # a pending entry naming an absent row is refused by _validate_state below
+        staged = object.__new__(type(self))
+        staged._learned = self._learned
+        for k in PORT_EPISODE_KEYS:
+            v = saved[k]
+            if k in ("eligibility", "pre", "post"):
+                v = SparseRows.from_dense(v, 0.0 if k == "eligibility" else None)
+            setattr(staged, k, v)
+        staged._validate_state()
+        for k in PORT_EPISODE_KEYS:
+            setattr(self, k, getattr(staged, k))
+
     def view(self):
         """A second EPISODE view on the same learned half, with fresh episode state."""
         other = object.__new__(type(self))
         other._learned = self._learned
+        other._episode_init()
+        return other
+
+    def view_on(self, learned):
+        """An episode view of this port's kind on another learned half (port step 2d-i: the
+        population's), with fresh episode state sized to that half's rows."""
+        other = object.__new__(type(self))
+        other._learned = learned
         other._episode_init()
         return other
 

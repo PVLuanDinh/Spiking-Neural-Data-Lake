@@ -53,17 +53,15 @@ def test_flag_on_one_problem_is_byte_identical():
     assert hashlib.sha256(_trace(_port_brain).encode()).hexdigest() == GOLDEN
 
 
-def test_flag_on_records_the_bind_refuses_a_second_bind_and_pins_t_post_g():
+def test_flag_on_records_the_bind_and_pins_t_post_g():
+    """(2b's "second bind refused" leg was lifted by step 2d-i, A+B 21:56Z: the join and its
+    refusals are pinned in tests/test_multi_problem_port_2di.py.)"""
     from snn_data_lake.growth.grown_code import GrownUnit
 
     with _port_brain() as (brain, _):
         _, _, actor = _bind(brain)
         assert _sources()[0]["op"] == "bind" and _sources()[0]["population"] is True
         assert "population" not in actor.factory  # bookkeeping on the row only
-        n = len(_sources())
-        with pytest.raises(PosedRefused, match="second bind waits for step 2d"):
-            _bind(brain, problem_id="ii.twin", first=10)
-        assert len(_sources()) == n
     with _port_brain() as (brain, _):
         short = tuple(
             GrownUnit(i, (0.1,) * 52, 0.5, 10, 1, (0.0,) * 9) for i in range(2)
@@ -232,9 +230,8 @@ def test_the_freeze_set_equals_the_crossings_inside_real_held_reads(monkeypatch)
     Every latency call made inside real `read_held` reads over the taught episodes is recorded
     (with whatever afferents the read passes); the units crossing there are exactly freeze_set()."""
     from snn_data_lake.growth import grown_code
-    from snn_data_lake.readout.taught_problems import PROBLEMS
-
     from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.readout.taught_problems import PROBLEMS
 
     units = tuple(
         GrownUnit(i, (0.1,) * 52, 0.5 if i < 2 else 1e6, 12, 1, (0.0,) * 9) for i in range(3)

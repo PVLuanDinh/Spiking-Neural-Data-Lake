@@ -272,3 +272,44 @@ P6. Retire under the port with two or more actors: every unit is read by every a
     holds" refuses every retire until 2d-ii, as decided.
 Question for A+B: is P2's refusal split right (population damaged = whole port refused; actor damaged = that actor
 refused, its units still driving others), or should a damaged actor carrier also refuse the port?
+
+## Step 2d-i part 2: built (2026-12-05; plan r1 + conditions 1-4 confirmed by A+B 22:09Z)
+
+Flag on only; flag off is byte-identical (golden 30ebdfec, flag-on single actor too: nothing changes until a
+second problem binds). Code: `Brain._g9_port_join`, `Brain.posed_port_report`, `GrownPopulation.state /
+from_state / restore_in_place / freeze`, `population_prefix_holds`, `PosedActor(population=, attach=)`,
+`GrownReturnPort.view_on / episode_state / load_episode_state`.
+- Join: checks before any write (no actor refused; every solved problem has its freeze row; every new unit silent
+  on every solved problem's epoch-1 taught texts by freeze_set's latency function, refusal counted); append
+  (ids above every held id); every view grown; guard 2 over the population prefix (bit-exact weights); unsolved
+  actors mid-episode at the bind recorded in the population carrier (`mid_episode_binds`).
+- P1 carrier: `~population` (units, feed, learned half, frozen_by, mid_episode_binds) written only once a second
+  problem has joined; actor carriers then use schema g9.posed.actor.shared.v1 (segment units/feed, episode view
+  dense over all rows, no learned half). P2: population first (damaged = every actor refused, named), actors
+  attach (damaged actor refused alone; its segment stays, frozen per frozen_by). P3: the Brain snapshot takes the
+  population once, before the actors (also a lone flag-on actor's, since a join appends into it); a shared actor's
+  rollback restores reader, view, clock and counts only. P4: chat publishes the operated actor's segment; sync
+  writes back per unit id. P6 + condition 1: admit and retire refused on a shared population; every retire
+  refused while any actor is refused (both in `_g9_apply_source` and as `retire_refused` rows in the transaction).
+- Reds (tests/test_multi_problem_port_2di.py, 17): join + R-ALL-DRIVE; R-ID-NEVER-SELECTS static (planted
+  positive) and relabel (ids 10,11 vs 20,21: every answer equal); R-GUARD-2-ALL (+ planted sign-of-zero change
+  refused); freeze (frozen rows bit-identical and held answers unchanged; control with nothing frozen moves them);
+  two-actor isolation; sparse == dense on the two-problem fixture; mid-episode append, solved (held reads
+  identical, also after restart) and unsolved (old entries kept, new rows resting, counted, restart byte-equal);
+  keyed restore (swapped carriers refused by name; an entry for an absent row refused); damaged population;
+  split (conditions 1, 2, 4); condition 3 (failed event after a deposit: population bytes unchanged); a join failing
+  after the append rolls back; non-silent join refused + counted; admit/retire refused; chat segment.
+- 2b's "second bind refused" leg removed from its red (lifted by this decision); the t_post_g pin stays.
+DEPARTURES / readings for A+B:
+1. Admission onto a shared population is refused (not in plan r1; needs its own step: segment growth inside a
+   shared population).
+2. A second bind while an actor is refused: refused at apply. At REPLAY (refused at this boot, bind applied when it
+   was not) the boot refuses whole (fail closed) rather than refusing the new actor alone.
+3. "Counted in every port read" (condition 2) read as: `Brain.posed_port_report()` names every refused actor with
+   its reason, and the boot's refusal lines; held reads themselves carry no count.
+4. Unsolved mid-episode "next reads equal a fresh read with B's units" read as: the view keeps every old-row entry
+   byte for byte, the new rows start resting, and the next read runs on the whole population (no separate fresh
+   twin is compared). Say if a twin comparison is wanted.
+5. The non-silent-join refusal count is session-only (refused before any append, so no row exists).
+6. Scale: each shared actor's saved view is dense over all rows (O(actors x rows)), as P1 said; owed with delta
+   reads.
