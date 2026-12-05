@@ -994,8 +994,9 @@ def run_seeds(
             if live_bytes:
                 with H.throwaway_home(parent=parent):
                     home_dir = preflight(str(ra.require_isolation()))
-                    wv = workload(seed, w_live_shape(live_bytes, real_bytes))
-                    check_counts(wv, W_REAL["counts"])
+                    live_shape = w_live_shape(live_bytes, real_bytes)
+                    wv = workload(seed, live_shape)
+                    check_counts(wv, live_shape["counts"])
                     materialize_bulk(wv)
                     rec["cost_live"] = cost_arm(home_dir, wv, ra.Oracle(wv.records))
             rec["B6"], rec["B6_detail"] = b6(rec["cost_real"])  # scale stays MISSING per seed

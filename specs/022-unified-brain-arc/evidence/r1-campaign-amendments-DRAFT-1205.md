@@ -134,3 +134,21 @@ W_real (owner's machine). (3) [built at the next commit: `--seeds ... --out ... 
   - The earlier planted window over-count (`test_red_b5w_a_window_that_over_counts_fails`) stays as B5w's own grader red.
 - **Freeze condition (reviewers A and B).** These reds must exist and fire before any confirmatory seed. They exist now
   (cloud, single test file, not a battery) and are listed for the final battery.
+
+### R1-CAMP-A5 review folds (reviewers A and B CONFIRM, pre-data, reviewer-level)
+
+- **Composed red (A condition 1, B low).** D-c's literal case on the real lake: boot 2 replays boot 1's content, F3
+  neutered, the real `save_episode` runs (the lake refuses the duplicates) and F2 reverted reports True anyway. B5w
+  fails (window over the lake's 10). Test: `test_red_dc_literal_replayed_boot_f3_neutered_real_f2_returning_true_fails_b5w`.
+- **What now differs between boots (A condition 2, B low; measured 2026-12-05, cloud, empty throwaway homes).** An
+  autobiographical episode holds who, what, when, where, affect (plus the session slot). `when` is the boot-local tick
+  ("0", "5", ... "45"), NOT a wall-clock value, and it coincides between boots; `who` and `where` coincide too. The
+  fields that differ are `what` (the action chosen) and `affect`. Both boots use seed 0, and two fresh homes give
+  byte-identical boot-1 and boot-2 sequences, so the brain is deterministic and the divergence comes from the state
+  boot 2 restores from the lake. Inference (not measured): a second boot that restores nothing starts from boot 1's
+  state and re-forms boot 1's ten byte for byte, which is exactly 1.4 (d). So F3 still matters wherever restore is
+  partial or skipped, including the B8 case (PR 32 flips restart to restore by default with a write guard). The
+  constructions above keep F2's and F3's reds reachable whichever way B8 lands; when B8 lands, the measured premise
+  test (`test_main_no_longer_re_forms_...`) is re-read and its finding updated, not its bars.
+- **W_live counts (A condition 3).** The W_live path checked its table against `W_REAL["counts"]`; it now checks
+  against its own shape's counts (`w_live_shape(...)["counts"]`).

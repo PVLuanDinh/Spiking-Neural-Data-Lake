@@ -499,7 +499,7 @@ def test_dc_b5w_with_planted_duplicates_and_f2_fixed_passes_so_f2_owns_its_red(H
     assert ok and [r["lake"] for r in rows] == [10, 10]
 
 
-def _replayed_content(H, monkeypatch, f3_neutered, boot1=10):
+def _replayed_content(H, monkeypatch, f3_neutered, boot1=10, f2_reverted=False):
     """R1-CAMP-A5's F3 construction: boot 2's autobiographical writes carry boot 1's CONTENT, in
     order (the 1.4 (d) re-formation, planted because main no longer forms it by itself); F3
     neutered drops the session slot first. The window gets the same dict (the brain appends a copy
@@ -520,7 +520,8 @@ def _replayed_content(H, monkeypatch, f3_neutered, boot1=10):
                 ep["session"] = session
         if f3_neutered:
             ep.pop("session", None)
-        return real(ep, path)
+        saved = real(ep, path)  # the real lake decides; F2 reverted reports True regardless
+        return True if f2_reverted else saved
 
     monkeypatch.setattr(H, "save_episode", save)
 
@@ -547,6 +548,15 @@ def test_red_f3_neutered_a_replayed_boot_collapses_into_boot_one(H, monkeypatch)
     ok, rows = rc.b5w()
     assert [r["lake"] for r in rows] == [10, 10]  # the P4b loss F3 exists to prevent
     assert ok  # F2 is in place: the window did not over-count the refused duplicates
+
+
+def test_red_dc_literal_replayed_boot_f3_neutered_real_f2_returning_true_fails_b5w(H, monkeypatch):
+    """Reviewers A+B (A5 fold): D-c's literal case composed on the REAL lake. Boot 2 replays boot
+    1's content, F3 is neutered, the real save runs and refuses the duplicates, and F2 reverted
+    reports True anyway: the window over-counts the lake and B5w fails."""
+    _replayed_content(H, monkeypatch, f3_neutered=True, f2_reverted=True)
+    ok, rows = rc.b5w()
+    assert not ok and rows[1]["lake"] == 10 and rows[1]["window"] > rows[1]["lake"]
 
 
 def test_f3_on_a_replayed_boot_keeps_twenty_distinct_records(H, monkeypatch):
