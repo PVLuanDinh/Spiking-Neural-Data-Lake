@@ -254,3 +254,12 @@ by either):**
 NOT run: `ll_heldout(..., per_mode)`, `LL_G_PER_MODE`, `LL_G_GRID`, `LL_G_LIVE_FLOOR`, `LL_G_SEEDS`,
 `ll_reopening` (twin alone first; the live arm only at the chosen level). Its tests use reds seed 12031
 and stubs; no test or script has read 12041-12048. The attempt still waits for the final landing head.
+
+**G, one-attempt guard, 2026-12-05 (pre-mortem on the attempt, before it runs):** `ll_reopening` now takes
+a record path, refuses before any read if that record exists, and writes its result there itself. The
+attempt's record is `docs/handoff/g6-dev-calibration-1205/ll_reopening.json`, committed with the result row.
+Other failure paths named and where they are held: a landing head that changes
+`sleep/lifelong_consolidation.py` (the pin amendment records that file's hash at the pinned head); the
+standalone consolidator drifting from how the brain trains its own (same constructor and task order as
+amendment F's sweep; unchanged); a pinned level that the campaign's P-LL read never uses (owed log: the
+campaign read is wired to the level only on LEVEL PINNED, with its own red).

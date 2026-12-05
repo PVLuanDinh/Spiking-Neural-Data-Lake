@@ -2,6 +2,8 @@
 sabotage schedules, C5 and the dp_floor liveness guard (2026-10-15 amendment A2/A4 (a)).
 Constructed runs only."""
 
+import pytest
+
 from snn_data_lake.instruments import sleep_pruner_census as spc
 
 SEEDS = list(range(12011, 12019))
@@ -212,7 +214,7 @@ def test_the_reopening_set_is_the_training_mixture_on_its_own_stream():
     assert spc.LL_G_SEEDS == tuple(range(12041, 12049)) and spc.LL_G_LIVE_FLOOR == 72
 
 
-def test_the_reopening_reads_the_twin_alone_first_and_the_live_arm_only_as_a_gate():
+def test_the_reopening_reads_the_twin_alone_first_and_the_live_arm_only_as_a_gate(tmp_path):
     calls = []
 
     def sweep(seeds, grid, *, per_mode, twin=True):
@@ -222,12 +224,17 @@ def test_the_reopening_reads_the_twin_alone_first_and_the_live_arm_only_as_a_gat
         return {g: {s: live for s in seeds} for g in grid}
 
     live = 80
-    out = spc.ll_reopening([1, 2], sweep=sweep)
+    out = spc.ll_reopening(tmp_path / "a.json", [1, 2], sweep=sweep)
+    with pytest.raises(RuntimeError, match="ONE attempt"):
+        spc.ll_reopening(tmp_path / "a.json", [1, 2], sweep=sweep)
+    assert len(calls) == 2, "a second run reads nothing"
     assert out["level"] == 0.3 and out["outcome"] == "LEVEL PINNED"
     assert calls == [(spc.LL_G_GRID, (15, 5), True), ((0.3,), (15, 5), False)]
     live = 71
-    assert spc.ll_reopening([1, 2], sweep=sweep)["outcome"].startswith("REFUSED: the live arm")
+    assert spc.ll_reopening(tmp_path / "b.json", [1, 2], sweep=sweep)["outcome"].startswith("REFUSED: the live arm")
     calls.clear()
-    blind = spc.ll_reopening([1], sweep=lambda s, g, **k: calls.append(k) or {x: {1: 120} for x in g})
+    blind = spc.ll_reopening(
+        tmp_path / "c.json", [1], sweep=lambda s, g, **k: calls.append(k) or {x: {1: 120} for x in g}
+    )
     assert blind["outcome"].startswith("REFUSED: no level") and blind["live"] is None
     assert len(calls) == 1, "the live arm is not read when no level is chosen"

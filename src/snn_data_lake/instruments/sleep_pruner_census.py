@@ -886,24 +886,28 @@ LL_G_LIVE_FLOOR = 72  # of 120: the live arm must be at or above this on EVERY d
 LL_G_SEEDS = tuple(range(12041, 12049))  # fresh dev seeds, board claim SEEDS.md line 68 (2026-12-05)
 
 
-def ll_reopening(seeds=LL_G_SEEDS, *, sweep=ll_twin_sweep):
+def ll_reopening(record, seeds=LL_G_SEEDS, *, sweep=ll_twin_sweep):
     """Amendment G, in its order: the choosing read uses the sabotage twin ALONE (easiest level where
     it is at or under LL_TWIN_PIN on every seed); only then is the live arm read, once, at that level,
-    as a gate (at or above LL_G_LIVE_FLOOR on every seed). ONE attempt: the caller records the result
-    and never calls this again on the registered seeds. A pass shows only that the instrument can see
+    as a gate (at or above LL_G_LIVE_FLOOR on every seed). ONE attempt: the result is written to
+    `record` (a path) and an existing record refuses a second run before anything is read. A pass shows only that the instrument can see
     a prune that keeps the rarer prototype; it is not a capability result."""
+    if os.path.exists(record):
+        raise RuntimeError(f"amendment G allows ONE attempt and {record} already records it")
     twin = sweep(seeds, LL_G_GRID, per_mode=LL_G_PER_MODE)
     level = choose_ll_sigma(twin)
     out = {"seeds": list(seeds), "twin": twin, "level": level, "live": None}
     if level is None:
-        return {**out, "outcome": "REFUSED: no level puts the twin at or under the cut on every seed"}
-    live = sweep(seeds, (level,), per_mode=LL_G_PER_MODE, twin=False)[level]
-    ok = all(c >= LL_G_LIVE_FLOOR for c in live.values())
-    return {
-        **out,
-        "live": live,
-        "outcome": "LEVEL PINNED" if ok else "REFUSED: the live arm is under the floor at the level",
-    }
+        out["outcome"] = "REFUSED: no level puts the twin at or under the cut on every seed"
+    else:
+        out["live"] = sweep(seeds, (level,), per_mode=LL_G_PER_MODE, twin=False)[level]
+        ok = all(c >= LL_G_LIVE_FLOOR for c in out["live"].values())
+        out["outcome"] = (
+            "LEVEL PINNED" if ok else "REFUSED: the live arm is under the floor at the level"
+        )
+    with open(record, "x", encoding="utf-8") as fh:
+        json.dump(out, fh, sort_keys=True, indent=1)
+    return out
 
 
 def _arm_patches(brain, arm, run, schedule):
