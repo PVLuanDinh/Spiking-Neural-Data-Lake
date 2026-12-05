@@ -289,6 +289,8 @@ def pc_r_units(arm, cell, d=PC_R_D):
         raise ValueError(f"unknown PC-R cell {cell!r}")
     pair = gc.c16_units(arm, cell.split("+")[0], PROBLEM)
     kept = []
+    if d == 0:
+        return tuple(pair)
     for u in dc.decoy_units(sorted(set(arm.texts)), DECOY_STREAM * d, arm.seed):
         try:
             kept.append(gc.c16_embed(arm, 2 + len(kept), u.w, u.fires))
@@ -360,6 +362,76 @@ def pc_r_verdict(rows):
     )
     ok = ok and all(got[s, c]["state"] == "UNSOLVED" for s in C16_SEEDS for c in PC_R_REDS)
     return "PASS" if ok else "FAIL"
+
+
+SWEEP_D = (0, 8, 26, 52)  # dated line after PC-R FAIL, item 2
+SWEEP_SEEDS = {
+    0: tuple(range(10524, 10532)),
+    8: tuple(range(10556, 10564)),
+    26: tuple(range(10564, 10572)),
+    52: tuple(range(10572, 10580)),
+}
+SWEEP_EPOCHS = 400
+
+
+def sweep_cell(seed, d, *, epochs=SWEEP_EPOCHS):
+    """One dilution-sweep cell (dated line, item 2): WITNESS+D on PROBLEM, the canonical incumbent with the stack
+    off, taught one schedule epoch at a time like ArmLearner.attempt, with the validation items-right logged at
+    every epoch end; stops at the first stable solve. Seeds: SWEEP_SEEDS[d] only."""
+    from snn_data_lake.instruments import growth_campaign as gc
+    from snn_data_lake.readout import taught_problems as tp
+
+    if seed not in SWEEP_SEEDS.get(d, ()):
+        raise SeedRefused(f"sweep seed {seed} is not a board-claimed seed for D = {d}")
+    learner = tp.canonical_incumbent(seed)
+    learner.stack = None
+    arm = gc.ArmLearner(learner, tp.PROBLEMS[PROBLEM], seed, allowed_block=G4_BLOCK)
+    row = {"problem": PROBLEM, "seed": seed, "d": d}
+    try:
+        arm._install(pc_r_units(arm, "WITNESS+D", d))
+    except gc.C16Refused as refused:
+        return {**row, "state": "REFUSED", "why": str(refused)}
+    items, solved = [], []
+    for _ in range(epochs):
+        for episode in next(arm._schedule):
+            arm.reader.teach(episode, episode[-1].label)
+        reads = tp.read_split(arm.problem, seed, "validation", arm.reader.route)
+        items.append(sum(a == lab for a, lab in reads))
+        solved.append(tp.solved(arm.problem, seed, "validation", reads))
+        if tp.solves_stably(solved):
+            break
+    ok = tp.solves_stably(solved)
+    return {
+        **row,
+        "state": "SOLVED" if ok else "UNSOLVED",
+        "epochs": len(items),
+        "items_right": items,
+        "n_items": len(reads),
+    }
+
+
+def still_rising(items, window=50):
+    """Horizon rule (item 4): mean items-right over the last `window` epochs exceeds the previous `window` by >= 1."""
+    if len(items) < 2 * window:
+        return False
+    last, prev = items[-window:], items[-2 * window : -window]
+    return sum(last) / window - sum(prev) / window >= 1.0
+
+
+def sweep_reading(rows):
+    """{"precondition": D = 0 solves >= 7 of 8, "floor": largest D with >= 7 of 8 solved (None when the
+    precondition fails), "rising": [D whose cell missed 7 of 8 with a still-rising unsolved seed]}."""
+    by_d = {d: [r for r in rows if r["d"] == d] for d in SWEEP_D}
+    ok = {d: sum(r["state"] == "SOLVED" for r in by_d[d]) >= 7 for d in SWEEP_D}
+    pre = ok[0] and len(by_d[0]) == 8
+    floor = max((d for d in SWEEP_D if ok[d] and len(by_d[d]) == 8), default=None) if pre else None
+    rising = [
+        d
+        for d in SWEEP_D
+        if not ok[d]
+        and any(r["state"] == "UNSOLVED" and still_rising(r["items_right"]) for r in by_d[d])
+    ]
+    return {"precondition": pre, "floor": floor, "rising": rising}
 
 
 def check_ii(rows):

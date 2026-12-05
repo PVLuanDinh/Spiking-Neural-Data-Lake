@@ -245,3 +245,30 @@ def test_check_ii_reads_any_decoys_only_solve_as_a_switch():
     assert d.check_ii(clear[1:]) == "INCOMPLETE"
     with pytest.raises(d.SeedRefused):
         d.pc_r_cell(d.CHECK_II_SEEDS[0], "WITNESS+D")
+
+
+def test_still_rising_is_one_item_over_fifty_epochs():
+    assert d.still_rising([0] * 50 + [1] * 50)
+    assert not d.still_rising([0] * 50 + [0.98] * 50)
+    assert not d.still_rising([0] * 99)
+
+
+def test_sweep_reading_rules():
+    def cell(dd, n_solved, rising=False):
+        tail = [0] * 50 + [2] * 50 if rising else [1] * 100
+        return [
+            {"d": dd, "state": "SOLVED" if i < n_solved else "UNSOLVED", "items_right": tail}
+            for i in range(8)
+        ]
+
+    rows = cell(0, 8) + cell(8, 7) + cell(26, 3, rising=True) + cell(52, 0)
+    assert d.sweep_reading(rows) == {"precondition": True, "floor": 8, "rising": [26]}
+    bad = cell(0, 6) + cell(8, 8) + cell(26, 8) + cell(52, 8)
+    assert d.sweep_reading(bad)["precondition"] is False and d.sweep_reading(bad)["floor"] is None
+
+
+def test_sweep_seeds_are_disjoint_and_refused_off_their_d():
+    seeds = [s for v in d.SWEEP_SEEDS.values() for s in v]
+    assert len(seeds) == len(set(seeds)) == 32
+    with pytest.raises(d.SeedRefused):
+        d.sweep_cell(d.SWEEP_SEEDS[8][0], 0)
