@@ -37,3 +37,8 @@ Owed, adapter owner (C+D condition 5; D: a condition of ANY live use of the feed
 Owed when the join contrast moves to a PR 23 head at or after e8e4abd2 (T6c piece A, taught guard 2; coordinator 11:20Z): prereg line that a home holding a not-rolled-back taught_refusal row voids that seed, and any fixture that installs units by hand and then runs a loop through the grower journals births and spend.
 | rung 5a runner: feed_readout.pool_arm / pool_stream / pool_raster / pool_cell / e1_capacity + tests/test_join_pool_contrast.py (4); 5b DECIDED record | 147e2003 | full pytest (ran test_join_pool_contrast 4: pass), ruff; dormancy_gate (research-only consumer), gradient_claim_gate; doc gates |
 | rung 5a: wake_stream, pool_harm_label (D3-form bound), pool_c1_reading (MDE), pool_sizing + reds; plan r2 text fixes 1-2 (C) | 91959626 | full pytest (ran test_join_pool_contrast 7: pass), ruff; dormancy_gate, gradient_claim_gate; doc gates |
+- 2026-12-05 R4 (92e50515 merge of Phase B 31515fd4; wrapper 92426c34; C+D fold at this commit):
+  leave_joined_unit copy-read-commit, replay_reader_leaves, dormancy_gate text for feed_readout.
+  Owed: full battery; dormancy gate; real-reader integration (G3 held_items + steps 6-8 line_map /
+  mark_left / read with left_units); scale row: two whole-pool copies per leave, delta read owed
+  before pools of millions of units; Phase B's stale-test fix 72811af5 to merge next.

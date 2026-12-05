@@ -22,7 +22,7 @@ ADMISSION = make_admission(
 )
 
 
-def NO_SOLVED(_pool):  # noqa: N802 - a read over no solved problem (fixtures with none)
+def NO_SOLVED(_pool, _left_units):  # noqa: N802 - a read over no solved problem (no readers)
     return {}
 
 
@@ -136,7 +136,7 @@ def test_leave_is_journaled_write_ahead_and_rebuilt_on_restart(tmp_path):
     live, w = _born(), _feed(rp.N, batch)
     w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
     w, rest, _ = join_fed_unit(live, w, rest, 42, _row(live), ledger, pool_tag="t")
-    leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=NO_SOLVED)
+    leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=NO_SOLVED, readers=())
     kinds = [r["kind"] for r in ledger.events() if r["kind"] in ("join", "leave")]
     assert kinds == ["join", "join", "leave"]
     assert any(r["unit_id"] == 40 for r in ledger.units())  # its birth row stays
@@ -145,7 +145,7 @@ def test_leave_is_journaled_write_ahead_and_rebuilt_on_restart(tmp_path):
     assert pool.params_fingerprint() == live.params_fingerprint()
     assert np.array_equal(pool.w_in, live.w_in) and np.array_equal(feed, w)
     with pytest.raises(ValueError, match="REFUSED"):  # a unit that never joined cannot leave
-        leave_joined_unit(live, 41, ledger, pool_tag="t", read_held=NO_SOLVED)
+        leave_joined_unit(live, 41, ledger, pool_tag="t", read_held=NO_SOLVED, readers=())
 
 
 def test_join_row_stores_a_digest_of_the_retired_feed_column(tmp_path):
@@ -162,7 +162,7 @@ def test_join_and_leave_rows_carry_a_pool_tag_and_rebuild_reads_only_theirs(tmp_
     ledger, batch = _admitted(tmp_path)
     live, w = _born(), _feed(rp.N, batch)
     w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="brain.reservoir")
-    leave_joined_unit(live, 40, ledger, pool_tag="brain.reservoir", read_held=NO_SOLVED)
+    leave_joined_unit(live, 40, ledger, pool_tag="brain.reservoir", read_held=NO_SOLVED, readers=())
     rows = [r for r in ledger.events() if r["kind"] in ("join", "leave")]
     assert [r["pool"] for r in rows] == ["brain.reservoir"] * 2
     other, _, _ = rebuild_joined_pool(_born(), _feed(rp.N, batch), batch, ledger, pool_tag="other")
@@ -325,29 +325,56 @@ def _joined_two(tmp_path):
     return ledger, live, batch
 
 
-def _read_by_unit(unit_n, lose_item):
-    """Held items as a function of whether pool unit `unit_n` has left: item `lose_item` of
-    problem "a" is held only while the unit is live (None: nothing is lost)."""
+def _read_by_unit(unit_n, lose_item, *, on_mark=False):
+    """Held items of problems "a" and "b": item `lose_item` of "a" is held only while pool unit
+    `unit_n` is live (or, with `on_mark`, only while the unit's line is not read as marked left);
+    None: nothing is lost."""
 
-    def read(pool):
-        present = unit_n not in pool._left
-        return {"a": (True, True, present or lose_item is None), "b": (True, False)}
+    def read(pool, left_units):
+        gone = (40 in left_units) if on_mark else (unit_n in pool._left)
+        return {"a": (True, True, not gone or lose_item is None), "b": (True, False)}
 
     return read
 
 
 def test_r4_a_leave_that_loses_one_held_item_is_not_applied(tmp_path):
     ledger, live, batch = _joined_two(tmp_path)
-    reader = _Reader("a", (40, 42))
+    reader, other = _Reader("a", (40, 42)), _Reader("b", ())
     before = live.params_fingerprint()
     row = leave_joined_unit(
-        live, 40, ledger, pool_tag="t", read_held=_read_by_unit(rp.N, 2), readers=(reader,)
+        live, 40, ledger, pool_tag="t", read_held=_read_by_unit(rp.N, 2), readers=(reader, other)
     )
     assert row["verdict"] == "HOLD+VOID" and row["lost"] == {"a": [2]}
+    assert row["judged"] == ["a", "b"]
     assert live.params_fingerprint() == before and rp.N not in live._left
     assert not [r for r in ledger.events() if r["kind"] == "leave"]
     assert [r["kind"] for r in ledger.events()][-1] == "leave_hold"
     assert reader.marked == [] and (40, "live") in reader.line_map
+    with pytest.raises(ValueError, match="no reader changed since its hold"):  # retry rule
+        leave_joined_unit(
+            live,
+            40,
+            ledger,
+            pool_tag="t",
+            read_held=_read_by_unit(rp.N, 2),
+            readers=(reader, other),
+        )
+    assert len([r for r in ledger.events() if r["kind"] == "leave_hold"]) == 1
+
+
+def test_r4_the_after_read_sees_the_line_marked_left(tmp_path):
+    """C fold item 3: a loss that comes only from marking the line left is judged and held."""
+    ledger, live, _ = _joined_two(tmp_path)
+    reader = _Reader("a", (40, 42))
+    row = leave_joined_unit(
+        live,
+        40,
+        ledger,
+        pool_tag="t",
+        read_held=_read_by_unit(rp.N, 2, on_mark=True),
+        readers=(reader, _Reader("b", ())),
+    )
+    assert row["verdict"] == "HOLD+VOID" and rp.N not in live._left
 
 
 def test_r4_a_clean_leave_commits_marks_the_line_left_and_keeps_its_weights(tmp_path):
@@ -359,6 +386,7 @@ def test_r4_a_clean_leave_commits_marks_the_line_left_and_keeps_its_weights(tmp_
     )
     (row,) = [r for r in ledger.events() if r["kind"] == "leave"]
     assert rp.N in live._left and row["held_read"] == {"a": 3, "b": 2}
+    assert row["judged"] == ["a", "b"]
     assert np.allclose(row["left_weights"]["w_row"], w_row) and not live.w[rp.N].any()
     assert len(row["left_weights"]["w_in_row"]) == live.w_in.shape[1]
     assert reader.line_map == ((40, "left"), (42, "live")) and other.marked == []
@@ -366,20 +394,62 @@ def test_r4_a_clean_leave_commits_marks_the_line_left_and_keeps_its_weights(tmp_
     assert pool.params_fingerprint() == live.params_fingerprint()
 
 
-def test_r4_a_frozen_reader_holding_the_unit_must_be_in_the_read(tmp_path):
-    ledger, live, batch = _joined_two(tmp_path)
-    frozen = _Reader("frozen", (40,))
+def test_r4_every_reader_of_the_pool_must_be_in_the_read(tmp_path):
+    """D fold item 1: a reader not holding the unit (a frozen born-line reader) is judged too, and
+    an empty read with readers present refuses."""
+    ledger, live, _ = _joined_two(tmp_path)
+    frozen = _Reader("frozen", ())  # holds no joined line; its born lines can still move
     before = live.params_fingerprint()
-    with pytest.raises(ValueError, match="REFUSED: readers holding unit 40 not in the read"):
+    with pytest.raises(ValueError, match="not in the read: \\['frozen'\\]"):
         leave_joined_unit(
-            live, 40, ledger, pool_tag="t", read_held=_read_by_unit(rp.N, None), readers=(frozen,)
+            live,
+            40,
+            ledger,
+            pool_tag="t",
+            read_held=_read_by_unit(rp.N, None),
+            readers=(_Reader("a", (40,)), _Reader("b", ()), frozen),
         )
+    with pytest.raises(ValueError, match="REFUSED: readers of pool"):
+        leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=NO_SOLVED, readers=(frozen,))
     assert live.params_fingerprint() == before and not [
         r for r in ledger.events() if r["kind"] in ("leave", "leave_hold")
     ]
 
-    def uneven(pool):
+    def uneven(pool, left_units):
         return {"a": (True,) * (2 if rp.N in pool._left else 3)}
 
     with pytest.raises(ValueError, match="REFUSED: the before and after reads"):
-        leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=uneven)
+        leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=uneven, readers=())
+    with pytest.raises(TypeError):  # no default registry: readers=() must be said
+        leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=NO_SOLVED)
+
+
+def test_r4_a_crash_between_the_leave_row_and_mark_left_is_repaired_at_restore(tmp_path):
+    """Fold item 2: the reader restored from its checkpoint still holds the unit live;
+    the restore replays the leave rows into its line map; a reader ahead of the lake refuses."""
+    from snn_data_lake.growth.feed_readout import replay_reader_leaves
+
+    ledger, live, _ = _joined_two(tmp_path)
+
+    class Crashing(_Reader):
+        def mark_left(self, unit_id):
+            raise RuntimeError("crash after the leave row")
+
+    with pytest.raises(RuntimeError, match="crash"):
+        leave_joined_unit(
+            live,
+            40,
+            ledger,
+            pool_tag="t",
+            read_held=_read_by_unit(rp.N, None),
+            readers=(Crashing("a", (40, 42)), _Reader("b", ())),
+        )
+    assert [r["kind"] for r in ledger.events()][-1] == "leave"  # the row was written
+    restored = _Reader("a", (40, 42))  # the checkpoint from before the leave
+    assert replay_reader_leaves([restored], ledger, pool_tag="t") == [("a", 40)]
+    assert restored.line_map == ((40, "left"), (42, "live"))
+    assert replay_reader_leaves([restored], ledger, pool_tag="t") == []  # idempotent
+    ahead = _Reader("a", (42,))
+    ahead.line_map = ((42, "left"),)
+    with pytest.raises(ValueError, match="left with no row"):
+        replay_reader_leaves([ahead], ledger, pool_tag="t")

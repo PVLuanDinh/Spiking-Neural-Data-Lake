@@ -312,24 +312,40 @@ def join_in_transaction(pool, w_feed, units, unit_id, encoder_row, ledger, *, po
     return join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, pool_tag=pool_tag)
 
 
-def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers=()):
-    """T117a r3 point 2 + R4 (docs/handoff/phase-b/R1-R3-R4-HANDOFF-1205.md): joined unit `unit_id`
-    leaves `pool` as ONE copy-read-commit transaction. The leave row is staged by a dry apply and
-    applied to a deep copy; `read_held(p) -> {problem_id: (bool, ...)}` reads every solved
-    problem's held items through a pool (the caller binds the solved set and the readers, learning
-    off, no event) once on a copy of the pool before and once on the left copy. Every reader in
-    `readers` (objects with `problem_id`, `line_map` = ((unit_id, "live" | "left"), ...) and
-    `mark_left(unit_id)`) whose line map holds the unit live, frozen learners included, must be in
-    both reads, and the two reads must cover the same problems with the same item counts.
-    - An item held before and lost after (any one): HOLD + VOID. One "leave_hold" row (the lost items
-      by problem) is journaled; the pool and the readers are untouched; that row is returned.
-    - Zero lost: ONE "leave" row is journaled write-ahead (pool tag, staged params, the read's item
-      counts, and the unit's pool-side weights, w row, encoder row and incoming entries, under
-      `left_weights`: moved aside by unit id, never erased, P4b), applied to the live pool through
-      KernelLsmPool.apply_leave, and mark_left(unit_id) is called on each reader holding the unit.
-    REFUSED before any write: a unit with no join row for this pool on `ledger`; a reader holding the
-    unit live whose problem is missing from either read; reads over different problems or counts.
-    Returns the applied row or the hold row."""
+def _read_digest(read):
+    import hashlib
+
+    flat = sorted((str(p), tuple(bool(x) for x in v)) for p, v in read.items())
+    return hashlib.sha256(repr(flat).encode()).hexdigest()[:16]
+
+
+def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
+    """T117a r3 point 2 + R4 (PR 33 c214b1dc docs/handoff/phase-b/R1-R3-R4-HANDOFF-1205.md; C+D fold
+    2026-12-05 18:43Z): joined unit `unit_id` leaves `pool` as ONE copy-read-commit transaction.
+
+    `readers` is EVERY reader of this pool (one registry; no default, an empty registry is a claim
+    that nothing reads the pool): objects with `problem_id`, `line_map` = ((unit_id, "live" |
+    "left"), ...) and `mark_left(unit_id)`. A leave hands re-pointed entries back to their old
+    sources, so every reader's born lines can move, frozen readers included; all are judged.
+    `read_held(p, left_units) -> {problem_id: (bool, ...)}` reads every reader's held items through
+    pool `p` (learning off, no event), with the lines of `left_units` read as marked left. It is
+    called on a copy of the pool with no unit marked (before) and on the left copy with this unit
+    marked (after), so mark_left's own effect on ranks is inside the judged read.
+
+    - REFUSED before any write: no join row for this pool; a reader whose problem is missing from
+      either read (an empty read while any reader exists included); reads over different
+      problems or item counts; a retry of a held unit whose before-read and staged params are both
+      unchanged since its last hold row (no reader and no pool change, so it would hold again).
+    - An item held before and lost after: HOLD + VOID. One "leave_hold" row (lost items, the judged
+      readers, the before-read digest) is journaled; pool and readers untouched; returned.
+    - Zero lost: ONE "leave" row is journaled write-ahead (pool tag, staged params, judged readers,
+      item counts, and `left_weights`: the unit's w row, encoder row and incoming entries AT THE
+      LEAVE; the join row stays the source of truth for the row and encoder row as joined, and
+      left_weights for the weights the leave moved aside, P4b), applied to the live pool through
+      KernelLsmPool.apply_leave, then mark_left(unit_id) on each reader holding the unit live. A
+      crash after the row is repaired at restore by replay_reader_leaves.
+    Scale (dated owed row 2026-12-05): two whole-pool copies per leave; a delta read is owed before
+    pools of millions of units."""
     import copy
 
     joins = [
@@ -342,13 +358,27 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers=())
     unit = joins[0]["n"]
     plan = pool.plan_leave(unit)
     record = dict(plan, unit_id=unit_id, pool=pool_tag, params=pool.apply_leave(plan, dry=True))
+    judged = sorted({r.problem_id for r in readers}, key=str)
+    before = read_held(copy.deepcopy(pool), ())
+    holds = [
+        r
+        for r in ledger.events()
+        if r.get("kind") == "leave_hold"
+        and r.get("pool") == pool_tag
+        and r.get("unit_id") == unit_id
+    ]
+    if (
+        holds
+        and holds[-1]["read_digest"] == _read_digest(before)
+        and holds[-1]["params"] == record["params"]
+    ):
+        raise ValueError(f"REFUSED: unit {unit_id!r} is held and no reader changed since its hold")
     left_copy = copy.deepcopy(pool)
     left_copy.apply_leave(record)
-    before, after = read_held(copy.deepcopy(pool)), read_held(left_copy)
-    holding = [r for r in readers if (unit_id, "live") in tuple(r.line_map)]
-    missing = sorted({r.problem_id for r in holding} - (set(before) & set(after)), key=str)
+    after = read_held(left_copy, (unit_id,))
+    missing = [p for p in judged if p not in before or p not in after]
     if missing:
-        raise ValueError(f"REFUSED: readers holding unit {unit_id!r} not in the read: {missing}")
+        raise ValueError(f"REFUSED: readers of pool {pool_tag!r} not in the read: {missing}")
     if set(before) != set(after) or any(len(before[p]) != len(after[p]) for p in before):
         raise ValueError("REFUSED: the before and after reads cover different items")
     lost = {
@@ -363,11 +393,14 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers=())
             "unit_id": unit_id,
             "pool": pool_tag,
             "params": record["params"],
+            "judged": judged,
+            "read_digest": _read_digest(before),
             "lost": lost,
         }
         ledger.record_event(hold)
         return hold
     incoming = [[int(i), int(c)] for i, c in zip(*np.nonzero(pool.pre == unit), strict=True)]
+    record["judged"] = judged
     record["held_read"] = {p: len(v) for p, v in sorted(before.items(), key=lambda kv: str(kv[0]))}
     record["left_weights"] = {
         "w_row": [float(v) for v in pool.w[unit]],
@@ -376,9 +409,36 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers=())
     }
     ledger.record_event({"kind": "leave", **record})
     applied = pool.apply_leave(record)
-    for r in holding:
-        r.mark_left(unit_id)
+    for r in readers:
+        if (unit_id, "live") in tuple(r.line_map):
+            r.mark_left(unit_id)
     return applied
+
+
+def replay_reader_leaves(readers, ledger, *, pool_tag):
+    """R4 fold item 2: at restore, every reader's line map is brought to the ledger's leave rows of
+    `pool_tag` (lake order): a unit a leave row removed that a reader restored from an older
+    checkpoint still holds live is marked left through the reader's own mark_left (the crash
+    between a leave row and its mark_left). A line marked left with no leave row is REFUSED (a
+    reader ahead of the lake). Returns [(problem_id, unit_id), ...] marked."""
+    left = [
+        r["unit_id"]
+        for r in ledger.events()
+        if r.get("kind") == "leave" and r.get("pool") == pool_tag
+    ]
+    marked = []
+    for reader in readers:
+        states = dict(reader.line_map)
+        ahead = [u for u, s in states.items() if s == "left" and u not in left]
+        if ahead:
+            raise ValueError(
+                f"REFUSED: reader {reader.problem_id!r} has lines left with no row: {ahead}"
+            )
+        for u in left:
+            if states.get(u) == "live":
+                reader.mark_left(u)
+                marked.append((reader.problem_id, u))
+    return marked
 
 
 def rebuild_joined_pool(pool, w_feed, units, ledger, *, pool_tag):
