@@ -137,3 +137,99 @@ The one-line calls are handed to the G3 thread (grower.py) and whichever thread 
 
 Sources: Jahn and Bergami 2018 (kups.ub.uni-koeln.de/9473); PMC3637756; PMC6672251; Qiao et al. 2017 growing ESN via
 arXiv 2411.11303 (related work section); arXiv 2006.02957 (sparsity in reservoirs).
+
+## r2, 2026-12-05: answers to debate round 1 (reviewers C and D, read at 102d098a)
+
+Round 1 outcome as relayed: both reviewers support C1 (b) (join at first survival, at sleep); losing position kept
+on record: (a) join at admission (simplest, matches tasks.md:258's wording, the unit passes through the live
+reservoir before its judgment). C confirmed C2 (a), C3 (a), C5, C6; both challenged C4. Nothing is built.
+
+### R0. What does a joined unit inherit? (shared core question)
+
+Checked at PR 23's head: as built, **the id and the Dale sign only**. `draw_join` draws row N fresh from
+`join_stream(unit_id, N)`; about k existing entries of matching sign are re-pointed at N and their old sources are
+not kept; the unit's feed column is retired (journaled, then dropped). And on the live tick the feed never reaches
+`Brain.reservoir`: `Brain._drive_reservoir` (brain.py:2867) calls `percept`, never `percept_fed`; the only
+`percept_fed` callers are `feed_readout.pool_first_spikes` and `instruments/g5_readout_cells.py:736`. So under C1 (b)
+the unit is judged on the posed feed path and what joins is a new random pool unit with its id. The judged object is
+not the saved object. That is not the engine the 2026-12-05 admission ruling describes ("grown = entered the active
+network"), so r2 does not defend it.
+
+Options:
+
+- **J1, as built.** The join grows N by one fresh unit per surviving grown unit. Honest name: survival-paced pool
+  growth. It carries nothing the unit learned.
+- **J2, inheriting join.** Unit N keeps what was judged: its input is the grown unit's own learned drive (its 52-code
+  latency drive, B3 / C4 (c)), its output is its feed column turned into recurrent out-edges (A1 in
+  G3-FEED-DESIGN-OPTIONS-1204.md), and the join row stores the old source of every entry it re-points, so a leave
+  can give them back. Cost: `KernelLsmPool` must carry out-edges beyond the fixed-k per-post table (A1's stated
+  need; a recurrent_pool.py change, size M).
+- **J3, no join.** Surviving fed units stay feed-only for good; the seam is deleted under its own EXEMPT retire
+  clause ("otherwise the seam is DELETED"). This is what G3's fed arm measures today.
+
+**Recommendation: no live join before a deciding A/B, J2 vs J3** (feed-only kept) at matched unit count, on build
+or dev seeds only, under its own short pre-registration (answers C's point 5). J1 is not a candidate, because it
+judges one object and saves another. If J2 does not beat J3, the seam is deleted (P8: no reachable red, no
+criterion; P2: one mechanism survives). Either way the feed has to reach THE reservoir first: today no grown
+unit drives `Brain.reservoir` at all. That wiring belongs to the posed-door retirement (steps 6-8 thread, F32).
+
+### R1. Leaving after a join (C point 1, D point 1)
+
+Accepted: (b) does not remove leaving, because P4d keeps every plastic circuit eligible at every sleep. Under J2,
+a **leave** is one append-only row whose apply is a reversible overlay (the shape of Luan's G6 ruling of
+2026-12-05 08:30Z): row N and N's out-edges are zeroed in the compiled table, and the re-pointed entries get their
+stored old sources back. No lake row is deleted. Compacting N (dropping left units from the arrays) is a later scale
+row. D's damage point holds for J1 as built (old sources not kept); J2 fixes it by storing them, about k ints per
+join.
+
+### R2. Transaction (C point 2)
+
+Accepted. The join runs inside the sleep transaction, applied first on a copy of the pool, and commits only if the
+problem's solved predicate and the retention bound on earlier problems (`retention_ok`, the rule T5's
+`commit_percept` uses) still hold on that copy. Otherwise no join row is written and the unit stays feed-only.
+
+### R3. Encoder row (C points 3, D point 4)
+
+Accepted that C4 is not independent of C1. Under J2 the unit's input is its own learned drive, so its encoder row
+is zero, and the default C4 (a) is withdrawn. D's blocker stands: PR 14's encoder swap and the `transported_encoder`
+copy form replace `w_in` wholesale and would overwrite rows at and above 256. Before any build, `replace_encoder`
+must either keep the joined rows or refuse a joined pool. That is PR 14's code; the build waits on its owner's
+answer.
+
+### R4. Crash order (C point 4)
+
+Accepted: judgment row, then the join row written ahead, then the apply. At boot, a unit with a "kept" judgment and
+no join row joins deterministically (the same draw, same seed). Feed columns of units still pending must be durable
+across a restart; they live in the posed admission's journaled `w_feed` today, and the posed-door retirement must
+keep them.
+
+### R5. Deciding test and same-process re-read (C point 5)
+
+R0's J2-vs-J3 A/B is the join's deciding test. Without it, G9's fresh-process re-solve would be the only red, and r2
+does not accept that. Added: after every join, a same-process re-read of the solved problem on the joined pool
+(inside R2's transaction copy).
+
+### R6. Restart and scale (C point 6, D points 2-3)
+
+The restart side is owned by the "Build the D3 to D2 part" thread (coordinator split, 08:51Z). Forwarded for it:
+
+- Order: either replay join rows in lake order between replayed posed events, or have each posed event record the
+  pool size it read and refuse a mismatch. This note recommends the stamp: it is simpler and fails closed.
+- Ledger: the Brain's taught-problem store (`Brain._g9_store`, read by `_g9_birth_records`, brain.py:5773), not the
+  percept ledger built at brain.py:813.
+- The restore lands together with a live writer, or it is dormant.
+- Replay is O(joins) per boot. Owed: a structure checkpoint as a derived cache with a ledger watermark; the ledger
+  stays the source.
+
+On this thread's side (D point 3):
+
+- Store a digest of the retired feed column (crc32), not the column. Otherwise the immortal ledger grows with N
+  squared. `rebuild_joined_pool`'s check compares the digest instead.
+- Joining at sleep allows one table compile per sleep for the whole batch.
+- `_drive_reservoir` computes a full-pool fingerprint every wake tick (brain.py:2887). That is an O(N) per-tick cost
+  for brain.py's owner, flagged here and not changed.
+
+### Owner level
+
+None new. The change from "on admission" in tasks.md:258 goes through this debate record. The first restart of the
+live brain on a join build stays Luan's.
