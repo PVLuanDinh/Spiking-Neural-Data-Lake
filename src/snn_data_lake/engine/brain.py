@@ -5800,38 +5800,72 @@ class Brain:
         from snn_data_lake.readout.posed_problem import actor_context
 
         self.brain._ixn._g9_context = actor_context(actor)
-        self.brain._ixn._g9_carriers = {
-            pid: value.state_dict() for pid, value in sorted(self._g9_actors.items())
-        }
+        self.brain._ixn._g9_carriers = self._g9_carrier_map(self._g9_actors)
+
+    def _g9_carrier_map(self, actors):
+        """Every posed carrier a checkpoint must hold: each live actor's state, and each REFUSED
+        carrier exactly as it was saved (binding note item 1: a refusal never drops learning)."""
+        carriers = {pid: entry["carrier"] for pid, entry in self._g9_refused.items()}
+        carriers.update((pid, actor.state_dict()) for pid, actor in actors.items())
+        return dict(sorted(carriers.items()))
+
+    def _g9_restore_carriers(self, saved):
+        """Binding note item 1: each saved posed carrier restores, or is refused BY NAME and
+        alone. Returns (actors, refused); a refused entry keeps its carrier untouched."""
+        from snn_data_lake.readout.posed_problem import PosedActor, PosedRefused, _need
+
+        born = self._g9_birth_records() if saved else {}
+        actors, refused = {}, {}
+        for pid, state in sorted(saved.items()):
+            kept = copy.deepcopy(state)  # before any restore code can touch it
+            try:
+                actor = PosedActor.restore(state, born, self._reservoir_of)
+                _need(actor.factory["problem_id"] == pid, "carrier key/posing identity")
+            except PosedRefused as exc:
+                # ponytail: re-solve is not built; the events stay in the lake for it
+                refused[pid] = {"carrier": kept, "reason": str(exc), "skipped": 0, "unsynced": 0}
+                continue
+            actors[pid] = actor
+        return actors, refused
+
+    def _g9_refused_unit_ids(self):
+        """Unit ids a refused carrier still owns (an admission may not reuse them)."""
+        ids = set()
+        for entry in self._g9_refused.values():
+            rows = entry["carrier"].get("units") if type(entry["carrier"]) is dict else None
+            for row in rows if type(rows) is list else ():
+                if type(row) is dict and "unit_id" in row:
+                    ids.add(row["unit_id"])
+        return ids
 
     def _g9_sync_context(self, *, ixn=None, actors=None):
         from snn_data_lake.readout.posed_problem import sync_actor_context
 
         ixn = self.brain._ixn if ixn is None else ixn
         actors = self._g9_actors if actors is None else actors
-        sync_actor_context(ixn, actors)
-        ixn._g9_carriers = {pid: value.state_dict() for pid, value in sorted(actors.items())}
+        context = ixn._g9_context
+        if context is not None and context["problem_id"] in self._g9_refused:
+            # chat keeps the published context and keeps learning; nothing is written back
+            # into a refused actor, so its kept carrier stays as saved (counted, re-solve owes it)
+            self._g9_refused[context["problem_id"]]["unsynced"] += 1
+        else:
+            sync_actor_context(ixn, actors)
+        ixn._g9_carriers = self._g9_carrier_map(actors)
 
     def _reservoir_of(self):
         """The brain's CURRENT reservoir, for posed-episode forks (F32)."""
         return self.reservoir
 
     def _g9_stage_registry(self, staged):
-        from snn_data_lake.readout.posed_problem import PosedActor, _need
+        from snn_data_lake.readout.posed_problem import _need
 
         saved = staged._g9_carriers
         _need(
             type(saved) is dict and all(type(pid) is str for pid in saved),
             "complete typed registry carrier required",
         )
-        if not saved:  # no posed carrier to restore (a live home may hold posed events: D-558)
-            return {}
-        born = self._g9_birth_records()
-        actors = {}
-        for pid, state in sorted(saved.items()):
-            actor = PosedActor.restore(state, born, self._reservoir_of)
-            _need(actor.factory["problem_id"] == pid, "carrier key/posing identity")
-            actors[pid] = actor
+        # no posed carrier to restore is fine (a live home may hold posed events: D-558)
+        actors, self._g9_refused = self._g9_restore_carriers(saved)
         return actors
 
     def _g9_replay_event(self, staged, actors, event, before_checkpoint):
@@ -5854,9 +5888,16 @@ class Brain:
         if before_checkpoint:
             # Existing COMPLETE carrier includes all effects through the common cursor.
             # Do not run those effects twice; the full global prefix is still verified.
-            _need(value["problem_id"] in actors, "checkpoint omitted its posed registry member")
+            _need(
+                value["problem_id"] in actors or value["problem_id"] in self._g9_refused,
+                "checkpoint omitted its posed registry member",
+            )
             return
         pid = value["problem_id"]
+        if pid in self._g9_refused:
+            # never applied to a refused actor; the event stays in the lake for its re-solve
+            self._g9_refused[pid]["skipped"] += 1
+            return
         op = value["op"]
         born = self._g9_birth_records()
         if op == "bind":
@@ -5874,6 +5915,7 @@ class Brain:
                 if r["unit_id"] not in {u.unit_id for u in actors[pid].units}
             ]
             known = {u.unit_id for actor in actors.values() for u in actor.units}
+            known |= self._g9_refused_unit_ids()
             # This is the existing pure G7 label/provenance contract, not a re-run
             # of its deciding campaign or an invented runtime AdmissionTicket.
             require_admissible(
@@ -5889,7 +5931,7 @@ class Brain:
             actor._effect(value, event_id=event["event_id"])
         actor.last_event_id = event["event_id"]
         staged._g9_context = actor_context(actor)
-        staged._g9_carriers = {k: v.state_dict() for k, v in sorted(actors.items())}
+        staged._g9_carriers = self._g9_carrier_map(actors)
 
     def _g9_apply_source(self, value, *, ticket=None):
         """Append is BEFORE constructor/pool/reader/producer/return/authority mutation."""
@@ -5902,6 +5944,12 @@ class Brain:
         with self._r2_lock:
             _need(self._r2_fault is None, "common all-learning latch is closed")
             _need(type(self._g9_actors) is dict, "actual registry boot not reconciled")
+            entry = self._g9_refused.get(pid)
+            _need(
+                entry is None,
+                f"G9_ACTOR_REFUSED: {pid} was refused at restore"
+                f" ({entry and entry['reason']}); its saved carrier is kept",
+            )
             _need(
                 (op == "bind" and pid not in self._g9_actors)
                 or (op != "bind" and pid in self._g9_actors),
@@ -6042,6 +6090,7 @@ class Brain:
         self._r2_percept_events = []  # P3: shared events/prototype evidence, handed to the grower once
         self._r2_pseq = 0  # P3: per-session percept counter, consumed on every write ATTEMPT
         self._g9_actors = {}
+        self._g9_refused = {}  # problem id -> a saved carrier restore refused, kept untouched
         self._g9_store = None  # the owner-mode goal store; never lent (built below, in the try)
         self._g9_lock_path = None  # the owner lock file; recorded only after a successful build
         self._g9_lock_token = None  # this Brain's hold on the cross-process goal-writer lock
@@ -6125,6 +6174,12 @@ class Brain:
                     for pid, actor in staged_actors.items()
                     if actor.factory["population_origin"] == "born"
                 )
+                for pid, entry in sorted(self._g9_refused.items()):
+                    self._report_ixn_refusal(
+                        f"posed actor {pid} refused alone, carrier kept, "
+                        f"{entry['skipped']} later event(s) not applied",
+                        ValueError(entry["reason"]),
+                    )
                 for pid, actor in sorted(staged_actors.items()):
                     owed = actor.reader.reread_owed
                     if owed is not None:  # the boot names every resumed posed actor
@@ -6158,6 +6213,7 @@ class Brain:
                     raise
                 self._r2_fault = None
             except Exception as exc:
+                self._g9_refused = {}
                 self._r2_close("reconcile", exc)
                 self._report_ixn_refusal(
                     "R2 reconciliation refused; writer and checkpoints closed", exc
@@ -6262,7 +6318,7 @@ class Brain:
             "learner": ixn._snapshot(),
             "rewirer": None if self._rewirer is None else self._rewirer.state_dict(),
             "observations": _encode_state(self._r2_observations()),
-            "posed": {pid: actor.state_dict() for pid, actor in sorted(self._g9_actors.items())},
+            "posed": self._g9_carrier_map(self._g9_actors),
         }
 
     def _r2_restore(self, ixn, snapshot):
@@ -6285,13 +6341,7 @@ class Brain:
             self._rewirer.load_state_dict(carrier)
         self._plasticity = ixn.stack
         self.__dict__.update(observations)
-        from snn_data_lake.readout.posed_problem import PosedActor
-
-        born = self._g9_birth_records() if snapshot["posed"] else {}
-        self._g9_actors = {
-            pid: PosedActor.restore(state, born, self._reservoir_of)
-            for pid, state in snapshot["posed"].items()
-        }
+        self._g9_actors, self._g9_refused = self._g9_restore_carriers(snapshot["posed"])
 
     def _r2_observations(self):
         return {"_structural_report": self._structural_report}

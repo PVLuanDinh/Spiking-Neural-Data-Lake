@@ -7,18 +7,30 @@ import pytest
 from test_r2_replay_hydration import _close_for_restart, _private_brain, _restart, _semantic
 
 
-def _bind(brain, *, n=2, origin="born", arm="RSTDP_BRAIN", population=None, routing=None):
+def _bind(
+    brain,
+    *,
+    n=2,
+    origin="born",
+    arm="RSTDP_BRAIN",
+    population=None,
+    routing=None,
+    problem_id="ii.xor",
+    first=0,
+):
     from snn_data_lake.growth.grown_code import GrownUnit
     from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
     from snn_data_lake.readout.posed_problem import unit_rows
     from snn_data_lake.readout.taught_problems import PROBLEMS
     from snn_data_lake.substrate import home
 
-    problem = PROBLEMS["ii.xor"]
+    problem = PROBLEMS[problem_id]
     labels = tuple(brain.brain._ixn.responses)
     units = (
         tuple(
-            GrownUnit(i, (0.1,) * 52, 0.5, 12, -1 if i == n - 1 else 1, (0.0,) * len(labels))
+            GrownUnit(
+                first + i, (0.1,) * 52, 0.5, 12, -1 if i == n - 1 else 1, (0.0,) * len(labels)
+            )
             for i in range(n)
         )
         if population is None
@@ -506,6 +518,63 @@ def test_a_posed_fork_refuses_a_pool_whose_state_is_not_structure_alone():
     ):
         with pytest.raises(PosedRefused, match="G9_POSED_POOL_FORM"):
             reservoir_fork(bad)
+
+
+def test_one_unrestorable_carrier_refuses_only_its_actor():
+    """Binding note item 1: a saved posed carrier restore cannot accept is refused BY NAME and
+    alone. Its carrier stays in every later checkpoint untouched, the other actor and chat still
+    learn, and a new event for it is refused before the journal append. Red before: the one
+    refusal closed the common learning latch at boot."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout.posed_problem import PosedRefused
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+    from snn_data_lake.substrate import home
+
+    def saved_carriers():
+        tree = home.load_state("interaction_learner.json")["tree"]
+        return tree["attrs"]["_g9_carriers"]["items"]
+
+    with _private_brain() as (brain, _):
+        _, _, bad = _bind(brain)
+        _, _, good = _bind(brain, origin="constructed", problem_id="ii.twin", first=10)
+        _teach(brain, bad)
+        assert brain._flush_interaction_learner()
+        _close_for_restart(brain)
+        rec = home.load_state("interaction_learner.json")
+        carrier = rec["tree"]["attrs"]["_g9_carriers"]["items"]["ii.xor"]
+        receipt = carrier["items"]["reader"]["items"]["source_receipt"]["items"]
+        receipt[sorted(receipt)[0]] = "0" * 64  # as if one bound source file had changed
+        assert home.save_state("interaction_learner.json", rec)
+        kept = copy.deepcopy(saved_carriers()["ii.xor"])
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert again._r2_fault is None
+            assert sorted(again._g9_refused) == ["ii.xor"] and sorted(again._g9_actors) == [
+                "ii.twin"
+            ]
+            assert "identity changed" in again._g9_refused["ii.xor"]["reason"]
+            assert again._g9_refused_unit_ids() == {0, 1}  # an admission may not reuse them
+            before = _semantic(again)
+            twin = again._g9_actors["ii.twin"]
+            episode = next(iter(PROBLEMS["ii.twin"].teach_epochs(0, 1)))[0]
+            _teach(again, twin, episode)
+            assert again._g9_actors["ii.twin"].teaches == 1
+            again.brain.teach("hello private r2", "GREET")
+            assert _semantic(again) != before and again._r2_fault is None
+            rows = len(list(home._log().replay()))
+            with pytest.raises(PosedRefused, match="G9_ACTOR_REFUSED"):
+                again.learn_part_d_episode(
+                    "ii.xor",
+                    _episode(),
+                    neuron_mask=[True] * len(twin.reader.learner.neurons),
+                    return_mask=[True] * len(twin.port.rows),
+                    return_neutered=False,
+                )
+            assert len(list(home._log().replay())) == rows and again._r2_fault is None
+            assert again._flush_interaction_learner()
+            assert saved_carriers()["ii.xor"] == kept
+        finally:
+            again.close()
 
 
 def test_named_width_refusal_leaves_writer_untouched():
