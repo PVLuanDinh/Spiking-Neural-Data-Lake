@@ -127,7 +127,7 @@ def test_real_brain_adapters_mask_one_unit_each_and_restore_exactly(tmp_path, mo
     brain = make_brain(seed=7, persist=False)
     try:
         fresh = la.adapters_for(brain)
-        # lazily built populations (NGSNN: first refit; PC, JEPA: first tick) have ZERO units before then
+        # lazily built populations (NGSNN: first refit; PC, JEPA: first tick) start with ZERO units
         assert (
             fresh["Brain.neuro._model"].elements() == []
             and fresh["Brain.neuro._model"].cost(()) == 0

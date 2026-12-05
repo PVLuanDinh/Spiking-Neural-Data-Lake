@@ -11,7 +11,7 @@ not the battery.
 | dormancy EXEMPT row + gradient-claim declaration for g6_mask_binding | b65479c | dormancy_gate, gradient_claim_gate in the battery | both gates green |
 | seam to (d): prepared_row, MaskedNetwork, save_winner, C18 on the planted population | 165f189 | full pytest, run_selfchecks.py | G6 tests incl. test_g6_p4.py |
 | (a) dev_calibration reader (reads dev runs; moves no margin) | 87f5b7d | full pytest, run_selfchecks.py | none |
-| A6 legacy adapters (g6_legacy_adapters.py: whole-unit reversible overlays, 8 populations + 2 aliases; Luan's Dec 5 ruling) and their use in BoundMaskProblem reads/cost; dormancy EXEMPT row, REGIONS, run_selfchecks | this commit | full pytest, run_selfchecks.py, dormancy_gate, gradient_claim_gate, ruff | tests/test_g6_legacy_adapters.py + test_g6_mask_binding.py (36 pass, incl. a real scratch brain), both self-checks, dormancy gate, ruff |
+| A6 legacy adapters (g6_legacy_adapters.py: whole-unit reversible overlays, 8 populations + 2 aliases; Luan's Dec 5 ruling) and their use in BoundMaskProblem reads/cost; dormancy EXEMPT row, REGIONS, run_selfchecks | eadb66d | full pytest, run_selfchecks.py, dormancy_gate, gradient_claim_gate, ruff | tests/test_g6_legacy_adapters.py + test_g6_mask_binding.py (36 pass, incl. a real scratch brain), both self-checks, dormancy gate, ruff |
 
 ## Known gaps carried with these parts (not battery items)
 
