@@ -73,6 +73,21 @@ live one in three ways:
 
 Each of (a)-(c) is a choice the owner may rule differently (section 4).
 
+**PENDING THE OWNER'S ANSWER: three conditions from the research-and-debate round (2026-12-05).** These are
+drafted so they are ready. They take effect only if Luan accepts the round's recommendation in Luan's own
+words:
+- **C1 (expiry on growth into the pool).** A D1 result read under AMD-1 holds only until growth into the pool
+  (T117a) lands on main. After that, the result is re-read on the grown pool under its own dated amendment.
+  It is not carried forward as-is.
+- **C2 (the claim, named exactly).** The licensed claim is "readouts on pools from the brain's factory at
+  seeds 11410-11425". Any wording that drops "from the brain's factory" or names the live brain instance
+  exceeds the claim.
+- **C3 (the seed the caller passes in).** In the D1 campaign the caller's seed is bound twice. Admission
+  accepts only the registered cohort and reserve (11410-11417 / 11418-11425) once a binding exists. The
+  behavioural pin (AMD-3) fixes each of those seeds' factory draws, so a different seed, or a changed seed
+  offset, refuses. Outside the campaign, the Brain-owned posed reader passes its own seed to the same
+  `_Drive`, and that seed is UNBOUND by this amendment. This is disclosed, and it is not covered by C2's claim.
+
 **History.** The clean PD-P1 read (11500-11507, MET) stands on its committed code (eebc223d). It ran on the
 pre-AMD-1 pool and is never rerun. The spent ledger already refuses those seeds. Note (e)'s measured facts
 were re-pinned on the factory pool at fixture seed 261003 (tests/test_g5_part_d_cells.py,
