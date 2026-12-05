@@ -151,3 +151,16 @@ izhikevich (diagnostic) 0.125 not relay. Beside: LIF 0.644 (not memoryless per t
   may enter the registry for this pool configuration only (TUNED, N 256, lambda 0.9, cycled fixture), fail closed
   elsewhere; ALIF passes; the relay gate holds no kind back.
 - Note: the A24/A25 runners' mixed spec names SRM, so re-running them now refuses; their committed outputs stand.
+
+## A25.10 As built (26f29059, 7d74fd0e; C's lows folded 2026-12-05)
+- `scales="matched"` (opt-in) is checked ONCE, at construction (KernelLsmPool.__init__): config must equal TUNED
+  and the BORN unit count must be 256. A matched pool that later joins a unit keeps running: the join law adds
+  one unit at a time, and the band check covers the born configuration only. A claim on a matched pool with
+  joined units is therefore worded "band-checked at 256 born units; N joined units not band-checked", and
+  a pool BUILT at another size (2,048 included) refuses. A refusal at every compile would stop growth on any
+  matched pool; that alternative is recorded, for the reviewers to pick if they prefer it.
+- Mixed specs naming adex or resonate need `scales="matched"`; the one token `"derived-unchecked"` serves
+  mechanics tests and gate fixtures. `neuron_zoo.refuse_unchecked(models, where)` refuses it; the brain's
+  reservoir factory and `restore_reservoir` (the only present reader of a pool's `models` record) call it, and
+  any later result reader of pool records must call it too. brain.py never names the token; the static red's
+  allow list is neuron_zoo.py alone.

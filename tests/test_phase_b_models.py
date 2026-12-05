@@ -1023,10 +1023,15 @@ def test_r_the_unchecked_token_reaches_no_instrument_and_the_brain_refuses_it():
 
     with pytest.raises(ValueError, match="unchecked"):
         make_reservoir(3, neuron_models=NeuronSpec(("lif", "adex"), "mixed_r", scales=UNCHECKED))
+    from snn_data_lake.growth.neuron_zoo import refuse_unchecked
+
+    with pytest.raises(ValueError, match="unchecked"):  # a result reader refuses such a record row
+        refuse_unchecked({"names": ["lif", "adex"], "scales": UNCHECKED}, "a result reader")
+    refuse_unchecked({"names": ["lif"]}, "a result reader")
     import re
 
     src = pathlib.Path(rp.__file__).resolve().parents[1]
-    allowed = {src / "growth" / "neuron_zoo.py", src / "engine" / "brain.py"}
+    allowed = {src / "growth" / "neuron_zoo.py"}  # brain.py calls refuse_unchecked, never the token
     reach = re.compile(
         re.escape(UNCHECKED)
         + r"|neuron_zoo import[^\n]*\bUNCHECKED\b|\b(nz|neuron_zoo)\.UNCHECKED\b"

@@ -132,8 +132,10 @@ def make_reservoir(seed, neuron_models=None):
     from snn_data_lake.reservoir.recurrent_pool import N_IN, make_pool
 
     host = {} if neuron_models is None else {"neuron_models": neuron_models}
-    if neuron_models is not None and neuron_models.scales == "derived-unchecked":
-        raise ValueError("REFUSED: the brain's reservoir takes no unchecked scales (D4 A25.4)")
+    if neuron_models is not None:
+        from snn_data_lake.growth.neuron_zoo import refuse_unchecked
+
+        refuse_unchecked(neuron_models, "the brain's reservoir")
     if neuron_models is not None and max(neuron_models.autapse_delays) > 1:
         # a delay-2/3 bundle is in flight nearly every tick and v3 cannot carry it, so the reservoir
         # would silently never save (reservoir_carrier refuses; _flush_reservoir swallows it) until
@@ -200,6 +202,9 @@ def restore_reservoir(rec, seed, neuron_models=None):
         rec = dict(rec, schema=RESERVOIR_SCHEMA, models=PURE_LIF.record(pool.lam))
     if not (isinstance(rec, dict) and set(rec) == set(binding) | _RESERVOIR_STATE_KEYS):
         raise ValueError("REFUSED: malformed reservoir record")
+    from snn_data_lake.growth.neuron_zoo import refuse_unchecked
+
+    refuse_unchecked(rec["models"], "a reservoir record")
     foreign = [k for k, v in binding.items() if rec[k] != v]
     if foreign:
         raise ValueError(f"REFUSED: reservoir record bound to another {foreign}")

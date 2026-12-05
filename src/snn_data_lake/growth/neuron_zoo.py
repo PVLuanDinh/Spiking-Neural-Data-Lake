@@ -474,6 +474,16 @@ UNCHECKED = "derived-unchecked"
 SCALE_READINGS = ("derived", "matched", UNCHECKED)
 
 
+def refuse_unchecked(models, where):
+    """REFUSED when `models` (a NeuronSpec, or a pool's `models` record dict) carries the unchecked
+    token: the brain's reservoir and every result reader call this, so no measured row rests on it."""
+    scales = getattr(models, "scales", None)
+    if scales is None and isinstance(models, dict):
+        scales = models.get("scales")
+    if scales == UNCHECKED:
+        raise ValueError(f"REFUSED: {where} takes no unchecked scales (D4 A25.4)")
+
+
 @functools.cache
 def kernel_models(lam, scales="derived"):
     """name -> NeuronModel plug-in, for every model ported onto the kernel (Phase B), for a pool whose
