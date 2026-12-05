@@ -371,3 +371,30 @@ def test_examinee_charges_teach_ticks_and_b_stops_the_sitting(root, monkeypatch)
                 eg.examinee_session(copy, SEED, 3, 1, None, None, None, [], _fake_take(turns))
     argv = e.examinee_argv(copy)
     assert argv[argv.index("examinee") + 1 :][1:4] == [str(SEED), "400", "1"]
+
+
+def test_red_a_fork_does_not_move_the_arm(root):
+    """Reviewer A (PR 40): the same arm with and without keep (settings kept) gives identical
+    next-generation receipts and learner digest; else the fork must move to a fresh process."""
+    from pathlib import Path
+
+    def select(e, g):
+        return e.keep(g, ["ii.twin"], None, None, lambda c, s, p, h: p, mini=[("ii.twin", SEED)])
+
+    got = {}
+    for name, selector in (("plain", None), ("keep", select)):
+        sub = Path(root) / name
+        with _engine(sub, "CARRIED", fresh_process=False, selector=selector) as e:
+            _run(e, "CARRIED")
+        got[name] = e
+    plain, kept = got["plain"], got["keep"]
+    for k in ("closed", "posed", "gen_ticks", "reboot"):
+        assert plain.receipts[0].get(k) == kept.receipts[0].get(k), k
+    for k in ("closed", "posed", "gen_ticks"):
+        assert plain.receipts[1][k] == kept.receipts[1][k], k
+    sel = kept.receipts[0]["selection"]
+    assert sel["fork"]["before"]["receipt"]["fork"] is True
+    assert sel["fork"]["before"]["receipt"]["source_generation"] == 0
+    assert kept.totals()["ticks"]["selection"] > 0 == plain.totals()["ticks"]["selection"]
+    assert kept.totals()["ticks"]["training"] == plain.totals()["ticks"]["training"]
+    assert kept.totals()["cpu_s"]["selection"] > 0
