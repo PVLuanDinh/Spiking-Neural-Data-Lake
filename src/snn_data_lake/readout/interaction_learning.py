@@ -356,6 +356,17 @@ GRADIENT_CLAIM = {
 }
 
 
+# GAP5 (gap 2.3 item 5): extracted from _argmax_label so the return edge's charge harness
+# (instruments/port_charge_probe, grown_drive_in) runs THE consumer, never a re-implementation
+# (the T027/T028 lesson).
+def grown_argmax(drives, grown):
+    """The response index from the learner's own drives plus the grown units' returned drives
+    (`grown`: one per response, or None when no grown context is bound). Ties -> lowest index."""
+    if grown is not None:
+        drives = [a + b for a, b in zip(drives, grown, strict=True)]
+    return max(range(len(drives)), key=lambda k: drives[k])
+
+
 class SpikingInteractionLearner:
     """A reward-modulated spike-timing associative learner over a small fixed set of responses.
 
@@ -501,13 +512,11 @@ class SpikingInteractionLearner:
 
     def _argmax_label(self, code):
         drives = [self._drive(n, code) for n in self.neurons]
-        if self._g9_context is not None:
-            from snn_data_lake.readout.posed_problem import chat_grown_drives
+        if self._g9_context is None:
+            return grown_argmax(drives, None)
+        from snn_data_lake.readout.posed_problem import chat_grown_drives
 
-            drives = [a + b for a, b in zip(drives, chat_grown_drives(self, code), strict=True)]
-        return max(
-            range(len(drives)), key=lambda k: drives[k]
-        )  # ties -> lowest index (deterministic)
+        return grown_argmax(drives, chat_grown_drives(self, code))
 
     def _deposit(self, li, code, d):
         """One R-STDP deposit onto response neuron `li`: present the stimulus spike train, fire the
