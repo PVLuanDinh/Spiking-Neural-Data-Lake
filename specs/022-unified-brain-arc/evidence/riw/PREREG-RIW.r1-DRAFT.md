@@ -1,4 +1,4 @@
-# PREREG-RIW r1 DRAFT a7: reservoir input widening and pool growth (the R4 fix row)
+# PREREG-RIW r1 (FROZEN, see FREEZE-RIW.md): reservoir input widening and pool growth (the R4 fix row)
 
 Status: DRAFT a6, not frozen (a6: leak-amp selection rule + floor control, cost rule applied, sample-size branches; a5 folded REVIEW-A/B-RIW-r1-a4.md). History: DRAFT a1, a0 (79714942a0ce, kept beside this file) drew FIX FIRST from both reviewers
 (REVIEW-A-RIW-r1.md: 5 blocking; REVIEW-B-RIW-r1.md: 5 blocking); every blocking item is folded below and tagged
@@ -199,3 +199,6 @@ replaces it with the cost the upward sweep measures and re-applies the 24-hour r
 N 2048 to 1024 as written). Disclosed exception to "no RS on 9599": DEVCHECKS item 1 wrote INPUT-ONLY's RS under four
 probe sub-seeds (the outside-judge calibration; it moved no bar, arm or REF). The selfcheck JSONs hold gains only
 (checked 2026-12-05: no RS field in any out_s1/amp_* file).
+Readout clarification (2026-12-05, reviewers C+D's question): every arm is read by r5's probe, a LaminarLocalReadout
+(local learning, fixed random credit, N4 2,800 hidden) over ALL features (in_dim = 4 N for pool arms, 4 N_IN for
+INPUT-ONLY), fed GRADED segment-mean features; it is not the rank-coded learner (t_post / binary inputs) of PR 33.
