@@ -298,3 +298,70 @@ def test_a_cell_whose_learner_overflows_is_a_crashed_row_and_is_never_accepted(m
     out = sw.reading(fresh, [*_carried(0), crashed], sw.margins(fresh))
     assert out["cells"]["a"]["A"]["crashed_seeds"] == 1
     assert out["cells"]["a"]["A"]["accepted"] is False
+
+
+# --- amendment 1: freeze versus carry ---
+
+
+def _fillers(unit, pid):
+    return sw.held_lines(unit, pid, full=True) - sw.held_lines(unit, pid, full=False)
+
+
+def test_frozenfill_never_moves_a_filler_line_and_holds_no_word_line():
+    unit = sw.build(SEED, "frozenfill")
+    before = _weights(unit)
+    _teach(unit, A[0])
+    mid = _weights(unit)
+    fillers = _fillers(unit, A[0])
+    assert all(mid[li][k] == before[li][k] for li in range(len(mid)) for k in fillers)
+    _teach(unit, A[1])
+    after = _weights(unit)
+    assert all(after[li][k] == before[li][k] for li in range(len(mid)) for k in fillers)
+    words = _word_lines(
+        A[0]
+    )  # as found: a later problem's row rewrites still reach earlier word lines
+    assert any(after[li][k] != mid[li][k] for li in range(len(mid)) for k in words)
+
+
+def test_fillfreeze_is_as_found_until_the_first_solve_then_only_the_texts_own_lines_move():
+    unit, plain = sw.build(SEED, "fillfreeze"), sw.build(SEED, "a")
+    _teach(unit, A[0])
+    _teach(plain, A[0])
+    assert _weights(unit) == _weights(plain)
+    unit._fixture_frozen = True
+    before = _weights(unit)
+    _teach(unit, A[1])
+    after = _weights(unit)
+    idle = set(range(unit.n_in)) - _word_lines(A[1])
+    assert all(after[li][k] == before[li][k] for li in range(len(before)) for k in idle)
+    assert after != before
+
+
+def test_a_carried_fillfreeze_stream_freezes_at_its_first_solve():
+    rows, _ = sw.carried_rows(SEED, 0, "A", "fillfreeze", n=2)
+    first = sw.fresh_rows(SEED, 0, "A", "a", 0, n=1)[0]
+    assert rows[0]["cost"] == first["cost"] and rows[0]["solved"]
+
+
+def test_the_amendments_cells_and_contrast():
+    assert sw.CELLS_A1 == (
+        "a",
+        "protect.full",
+        "combined",
+        "frozenfill",
+        "fillfreeze",
+        "plant.swap",
+    )
+    fresh = [dict(r, cell=c) for r in _fresh(2) for c in ("frozenfill", "protect.full")]
+    carried = [dict(r, cell="protect.full") for r in _carried(-10) if r["cell"] == "a"]
+    out = sw.contrast(fresh, carried, sw.margins(fresh))
+    assert out["C"] == -10 and out["m"] == sw.margins(fresh)["frozenfill"]["A"]
+    assert out["verdict"] == "TRANSFERS"
+    near = [dict(r, cell="protect.full") for r in _carried(0) if r["cell"] == "a"]
+    assert sw.contrast(fresh, near, sw.margins(fresh))["verdict"] == "WITHIN"
+    wide = [
+        dict(r, cell="protect.full", cost=r["cost"] + (30 if r["seed"] % 2 else -50))
+        for r in _carried(0)
+        if r["cell"] == "a"
+    ]
+    assert sw.contrast(fresh, wide, sw.margins(fresh))["verdict"] == "NOT RESOLVED"

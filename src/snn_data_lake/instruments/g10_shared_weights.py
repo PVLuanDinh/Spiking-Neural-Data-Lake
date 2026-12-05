@@ -50,6 +50,8 @@ CELLS = (
     "plant.swap",
 )
 PLANT = "plant.swap"
+# Amendment 1 (freeze versus carry): the anchors, the two new cells and the plant
+CELLS_A1 = ("a", "protect.full", "combined", "frozenfill", "fillfreeze", PLANT)
 STREAMS = {"A": pg.ALL_NEW, "B": "sep4"}
 RATE, CAP = 0.06, gd.CAP
 ORDER_KEY = 100_000  # the second episode order's key: seed + this; never a learner seed
@@ -77,7 +79,13 @@ def track_active(learner):
 
     def remembering(stimulus):
         learner._fixture_active = [x != 0 for x in stimulus]
-        return encode(stimulus)
+        code = encode(stimulus)
+        learner._fixture_filler = {  # always-on lines: no word, and the spike reaches the output in time
+            k
+            for k, t in enumerate(code)
+            if stimulus[k] == 0 and learner._psp(learner.t_post - t) > 0
+        }
+        return code
 
     learner.encode = remembering
 
@@ -212,6 +220,15 @@ def build(seed, cell):
             put_back(learner, lambda u: u._fixture_held | _idle(u))
         else:
             put_back(learner, lambda u: u._fixture_held)
+    elif cell == "frozenfill":  # the filler lines never move; word lines as found, nothing held
+        track_active(learner)
+        put_back(learner, lambda u: u._fixture_filler)
+    elif (
+        cell == "fillfreeze"
+    ):  # as found until the first solve; then only the text's own lines move
+        learner._fixture_frozen = False
+        track_active(learner)
+        put_back(learner, lambda u: _idle(u) if u._fixture_frozen else ())
     return learner
 
 
@@ -306,6 +323,8 @@ def carried_rows(seed, world, stream, cell, n=None):
             solved.append(pid)
             if hasattr(learner, "_fixture_held"):
                 hold(learner, pid)
+            if hasattr(learner, "_fixture_frozen"):
+                learner._fixture_frozen = True
         worst = max(worst, lost(i))
         rows.append(
             dict(
@@ -422,6 +441,33 @@ def reading(fresh, carried, m):
             }
     summaries = [r for r in carried if r["arm"] == "summary"]
     return {"end_read_can_fail": can_fail, "cells": cells, "summaries": summaries}
+
+
+def contrast(fresh, carried, m, stream="A"):
+    """Amendment 1's C: carried protect.full minus FRESH frozenfill over the judged problems, per seed."""
+    c = _seed_means(
+        [
+            r
+            for r in carried
+            if r["arm"] == "carried" and r["cell"] == "protect.full" and r["stream"] == stream
+        ],
+        stream,
+    )
+    f = _seed_means(
+        [
+            r
+            for r in fresh
+            if r["cell"] == "frozenfill" and r["stream"] == stream and r["order"] == 0
+        ],
+        stream,
+    )
+    diffs = [c[s] - f[s] for s in c]
+    value, se2, margin = statistics.fmean(diffs), _two_se(diffs), m["frozenfill"][stream]
+    if value < -margin:
+        verdict = "TRANSFERS" if value + se2 < 0 else "NOT RESOLVED"
+    else:
+        verdict = "WITHIN" if value <= margin else "ABOVE"
+    return {"C": value, "two_se": se2, "m": margin, "verdict": verdict, "seeds": len(diffs)}
 
 
 # ---- the command line -------------------------------------------------------------------------------
