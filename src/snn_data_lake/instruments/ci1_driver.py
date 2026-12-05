@@ -129,6 +129,25 @@ def _model_sha(model):
     return h.hexdigest()
 
 
+def front_end_provenance(brain, seed):
+    """LT0 + LT1 (s7): the pool's W_in and the input map's P re-derived from the seed ALONE must equal what the brain
+    runs (a label-fit W_in or P is REFUSED). Returns both crcs for the header."""
+    import zlib
+
+    import numpy as np
+
+    from snn_data_lake.engine.brain import reservoir_recording_seed
+    from snn_data_lake.reservoir.recurrent_pool import w_in
+
+    got_w = np.asarray(brain.reservoir.w_in, np.float64)
+    if not np.array_equal(got_w, w_in(reservoir_recording_seed(seed), n=got_w.shape[0])):
+        raise ValueError("LT0: the pool's W_in is not the seed-only draw")
+    got_p = np.asarray(brain._input_map.P, np.float64)
+    if not np.array_equal(got_p, ci1_stream.projection_matrix(seed)):
+        raise ValueError("LT1: the input map's P is not the seed-only draw")
+    return {"w_in_crc": zlib.crc32(got_w.tobytes()), "P_crc": zlib.crc32(got_p.tobytes())}
+
+
 def brain_header(brain):
     """CALIBRATION-EXPECTED 2.1/2.2 brain-side pins, asserted right after construction (R-PERSIST, EAR-OFF)."""
     import threading
@@ -141,7 +160,9 @@ def brain_header(brain):
         raise ValueError("EAR-OFF: the auditory encoder loaded on a CI1 brain")
     import psutil
 
-    mem = psutil.Process().memory_info()  # 2.18: end of construction = end of hydration (lifetime peak on Windows)
+    mem = (
+        psutil.Process().memory_info()
+    )  # 2.18: end of construction = end of hydration (lifetime peak on Windows)
     return {
         "peak_rss_after_reopen": getattr(mem, "peak_wset", mem.rss),
         "persist": True,
@@ -213,7 +234,7 @@ def run_task(
         **ci1_arms.brain_kwargs(arm, t, input_map=input_map, percept_source=feed, l_peak=l_peak),
     )
     try:
-        hdr = brain_header(brain)
+        hdr = {**brain_header(brain), **front_end_provenance(brain, seed)}
         feed.brain = brain
         if reset_pool:  # ONLY inside the 0b 2b invariance record, never in a counted run
             brain.reservoir.reset_carriers()
@@ -234,9 +255,14 @@ def run_task(
             brain.state()["reservoir_ticks"],
             brain.reservoir._kt.tick_index,
         )  # 2.11: train / eval split
+        dev_set = dev if dev is not None else ci1_stream.dev_recordings(speakers, labels)
+        if dev is None and len({int(labels[r]) for r in dev_set}) != ci1_stream.CLASSES:
+            raise ValueError(
+                "R-T1: the eval set does not span all 20 classes (a task-restricted test)"
+            )
         acc = ci1_eval.accuracy(
             brain,
-            dev if dev is not None else ci1_stream.dev_recordings(speakers, labels),
+            dev_set,
             frames_of,
             labels,
         )
@@ -271,13 +297,16 @@ def run_task(
                 raise ValueError(
                     f"VOID: {phase} reach count failed (dKT {r['KT']} != T_in {t_in} x dP {r['P']})"
                 )
+        n_units = 0 if model is None or model.W is None else int(model.W.shape[0])
+        if "presize" in ci1_arms.grower_kwargs(arm, t, l_peak) and n_units != int(l_peak):
+            raise ValueError(f"R-S1: {arm} printed L {l_peak} but holds {n_units} units")
         dp, dkt = p2 - p0, kt2 - kt0
         return {
             "reach": {"P": dp, "KT": dkt, "ok": True, **reach},
             "header": hdr,
             "model_sha256": _model_sha(model),
             "accuracy": acc,
-            "n_units": 0 if model is None or model.W is None else int(model.W.shape[0]),
+            "n_units": n_units,
             "violations": ledger.violations(ci1_stream.task_classes(seed, t)),
             "fed": feed.fed,
             "feed_refusals": getattr(brain, "_neuro_feed_refusals", 0),

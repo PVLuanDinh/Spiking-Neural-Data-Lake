@@ -291,3 +291,60 @@ def test_planted_red_brain_header(attr, value, tag):
     setattr(clean, attr, value)
     with pytest.raises(ValueError, match=tag):
         cd.brain_header(clean)
+
+
+def _fe_stub(seed):
+    import types
+
+    from snn_data_lake.engine.brain import reservoir_recording_seed
+    from snn_data_lake.reservoir.recurrent_pool import w_in
+
+    return types.SimpleNamespace(
+        reservoir=types.SimpleNamespace(w_in=w_in(reservoir_recording_seed(seed))),
+        _input_map=types.SimpleNamespace(P=cs.projection_matrix(seed)),
+    )
+
+
+@pytest.mark.parametrize(("part", "tag"), [("w", "LT0"), ("p", "LT1")])
+def test_planted_red_a_label_fit_front_end_is_refused(part, tag):
+    """LT0/LT1: seed-only W_in and P pass; a fitted replacement reds with its own tag."""
+    stub = _fe_stub(SEED)
+    assert set(cd.front_end_provenance(stub, SEED)) == {"w_in_crc", "P_crc"}
+    if part == "w":
+        stub.reservoir.w_in = (
+            stub.reservoir.w_in + 1e-9
+        )  # one ulp-scale label fit is still not the seed draw
+    else:
+        stub._input_map.P = np.abs(stub._input_map.P) / np.abs(stub._input_map.P).sum(
+            1, keepdims=True
+        )
+    with pytest.raises(ValueError, match=tag):
+        cd.front_end_provenance(stub, SEED)
+
+
+def test_planted_red_r_d1_the_test_split_path_is_refused_before_open(tmp_path):
+    """R-D1: a dummy named like the spent split is refused by name; a train path passes."""
+    assert cs.refuse_test_split(tmp_path / "framesA_f32.npy").name == "framesA_f32.npy"
+    with pytest.raises(ValueError, match="R-D1"):
+        cs.refuse_test_split(tmp_path / "shd_test.h5")
+
+
+def test_planted_red_r_t1_a_task_restricted_eval_set(home, monkeypatch):
+    """R-T1: an eval set restricted to the current task's classes reds before scoring."""
+    labels, speakers, frames_of = _data()
+    task = set(cs.task_classes(SEED, 1))
+    monkeypatch.setattr(
+        cs,
+        "dev_recordings",
+        lambda s, lab=None: [r for r in range(len(labels)) if int(labels[r]) in task][:4],
+    )
+    with pytest.raises(ValueError, match="R-T1"):
+        cd.run_task(
+            SEED,
+            "E_SCOPED",
+            1,
+            frames_of=frames_of,
+            labels=labels,
+            speakers=speakers,
+            max_recordings=4,
+        )

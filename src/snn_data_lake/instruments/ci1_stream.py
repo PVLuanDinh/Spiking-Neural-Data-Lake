@@ -21,9 +21,21 @@ import numpy as np
 TASKS, PER_TASK, CLASSES = 10, 2, 20
 LEARN_SPEAKERS, DEV_SPEAKERS, VALIDATION_SPEAKERS = (0, 1, 2, 3, 7, 8), (10, 11), (6, 9)
 CALIBRATION = tuple(range(741_001, 741_005))
-TASK_CAP, DEV_CAP = 100, 300  # v7 size caps (owner 2026-12-04, option 1): per task, and the fixed dev subset
+TASK_CAP, DEV_CAP = (
+    100,
+    300,
+)  # v7 size caps (owner 2026-12-04, option 1): per task, and the fixed dev subset
 COUNTED_BASE, RESERVE_BASE, BLOCK = 742_000, 743_000, 1_000
 TARGET_NORM = 1.73  # r5.1's map-g operating point
+
+
+def refuse_test_split(path):
+    """R-D1 (s2, D-340): the SHD TEST split is spent; any path naming it is refused BEFORE it is opened."""
+    import os
+
+    if "test" in os.path.basename(str(path)).lower():
+        raise ValueError(f"R-D1: refused to open the spent SHD test split ({path})")
+    return path
 
 
 def class_order(seed):
