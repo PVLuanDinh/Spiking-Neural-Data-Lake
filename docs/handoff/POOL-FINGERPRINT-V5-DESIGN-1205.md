@@ -1,4 +1,4 @@
-# Pool structure root (fingerprint v5): design note r0 (2026-12-05)
+# Pool structure root (fingerprint v5): design note r1 (2026-12-05)
 
 UNCERTIFIED, draft PR 31, design only: no code until reviewers C and D rule. Asked by the
 coordinator (19:34Z) as the record-format row both reviewers named the real scale fix
@@ -118,3 +118,48 @@ C+D: rule on (a) the additive root over a Merkle tree, (b) the canonical row byt
 covered, (c) chunk sums at 4,096, (d) v5 placement (member + `root_after` on rows, no CRC on new
 rows) and the anchor-row migration, (e) the ledger index as a G3 owner change. Key names go to the
 D3 thread (record owner) before any code.
+
+## 10. Round 1 (C+D, 2026-12-05 ~20:45Z): r1 changes, superseding r0 where they differ
+
+**Agreed by both.**
+
+1. *The root is maintained, not measured.* A row changed outside `rows_touched` (an apply bug, a
+   direct write to `pool.w` / `pool.pre`, a memory fault) would pass forever. So:
+   - chunk sums are REQUIRED, and the root is the sum of the chunk sums;
+   - the apply path derives the touched rows itself, and replay refuses a row whose changed rows
+     differ from its journaled `rows_touched`;
+   - restore re-digests the loaded arrays in full (the one O(N) boot pass, section 4 step 1), then
+     replays only the tail after the record's watermark;
+   - red: a planted change to an unlisted row must be caught (at replay and at the restore
+     re-digest).
+2. *Header digest* for the pool-level terms the row sum drops: scheme, n, k, pool config (lambda, g,
+   T_in, window), delays, the model table. The record's root is (header digest, chunk-sum root).
+3. *Canonical bytes:* negative zero is written as zero; NaN is refused; unit indices are permanent
+   (a left unit keeps its index and row).
+4. Chunk size 4,096 is fine; chunk sums are stored as binary (hex in JSON would be about 16 MB per
+   flush at 10^9 units).
+5. The ledger index is G3's change; its on-disk form is owed before 10^6 joins.
+6. No owner value in the format. Luan's own yes, in the one combined restart ask: the first live
+   flush that writes the new record (older builds then refuse it; backup and rollback named), any
+   real-lake record migration, and any change to stored weight precision.
+
+**D's additions, flagged for C's agreement.**
+
+7. A length or tag per field in the canonical row, so an absent `self_w` and an absent encoder row
+   cannot hash alike.
+8. The unit id in joined rows' digests.
+9. A static red that every stored array the compile reads is in the row (per-entry delays and
+   per-unit model parameters are not listed in section 2 yet).
+10. "Memory form can change without changing roots" holds only for lossless changes; a move to
+    float32 weights needs its own anchor row.
+11. Owed line: a join still costs two whole-pool copies, a full compile and a held read, so at 10^9
+    joins must be applied many units per transaction.
+
+**Open for round 2 (blank until ruled).**
+
+- (1) Placement: fold `structure_root` into v4 before v4's first writer (D) / v5 beside v4 with an
+  anchor binding the legacy CRC, row count and watermark (C): ____
+- (2) Re-measurement schedule: touched chunks recomputed at each flush plus a rotating set past a
+  size threshold (D) / a fixed number of chunks scrubbed every sleep (C): ____
+- (3) Compiled table: a table digest at flush compared after the boot compile (D) / a per-chunk table
+  audit in the scrub (C): ____
