@@ -92,8 +92,10 @@ def chain_of(unit, by_id):
     return max(stored_chain(by_id[lk.source]) + lk.delay + 1 for lk in unit.pre)
 
 
-def check_links(unit, by_id):
-    """Refuses (never drops or clips) a link that breaks a decided condition; `by_id` = the admitted segment."""
+def check_links(unit, by_id, *, snapshot=False):
+    """Refuses (never drops or clips) a link that breaks a decided condition; `by_id` = the admitted segment.
+    `snapshot=True` checks a SAVED STATE instead of an admission: a silenced reader may name silenced sources (a
+    chain retired leaf first), but an active reader still needs active sources (the silencing rule's invariant)."""
     uid = unit.unit_id
     for name in ("depth", "chain"):
         v = getattr(unit, name)
@@ -115,7 +117,7 @@ def check_links(unit, by_id):
         if lk.source in seen:
             raise ValueError(f"unit {uid}: duplicate link source {lk.source}")
         seen.add(lk.source)
-        if not src.active:
+        if not src.active and (unit.active or not snapshot):
             raise ValueError(f"unit {uid}: link source {lk.source} is not active")
         if not math.isfinite(lk.weight) or lk.weight == 0.0:
             raise ValueError(
@@ -336,19 +338,40 @@ def _unlinked(unit):
     )
 
 
+def check_snapshot(units):
+    """A saved segment's links, checked against the whole saved state in one pass (restore from a snapshot, not a
+    replay): every link by `check_links(snapshot=True)`; ids distinct."""
+    by_id = {u.unit_id: u for u in units}
+    if len(by_id) != len(units):
+        raise ValueError("snapshot unit ids are not distinct")
+    for u in units:
+        if u.pre or u.depth or u.chain:
+            check_links(u, by_id, snapshot=True)
+
+
+#: A saved link's keys, exactly (birth rows and posed unit rows share them)
+LINK_KEYS = frozenset({"source", "sign", "weight", "delay", "distance_um", "um_per_step"})
+
+
+def links_from_rows(rows):
+    """Saved link dicts -> a Link tuple. Refuses a missing or extra key or a wrong type; never coerces."""
+    if type(rows) is not list:
+        raise ValueError(f"saved links must be a list, got {type(rows).__name__}")
+    out = []
+    for p in rows:
+        if type(p) is not dict or set(p) != LINK_KEYS:
+            raise ValueError(f"a saved link must carry exactly {sorted(LINK_KEYS)}, got {p!r}")
+        if any(type(p[k]) is not int for k in ("source", "sign", "delay")) or any(
+            type(p[k]) is not float for k in ("weight", "distance_um", "um_per_step")
+        ):
+            raise ValueError(f"saved link field types are wrong: {p!r}")
+        out.append(Link(**p))
+    return tuple(out)
+
+
 def unit_from_birth_row(row):
     """A birth row -> GrownUnit, links included (restore reads them; nothing is redrawn)."""
-    pre = tuple(
-        Link(
-            source=int(p["source"]),
-            sign=int(p["sign"]),
-            weight=float(p["weight"]),
-            delay=int(p["delay"]),
-            distance_um=float(p["distance_um"]),
-            um_per_step=float(p["um_per_step"]),
-        )
-        for p in row.get("pre", ())
-    )
+    pre = links_from_rows(row["pre"]) if "pre" in row else ()
     return GrownUnit(
         row["unit_id"],
         tuple(row["w_in"]),

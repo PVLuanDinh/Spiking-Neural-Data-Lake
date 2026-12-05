@@ -21,16 +21,17 @@ Branch `claude/grown-cascade-design-1205`, stacked on PR 23 (`claude/project-thr
 | Red 8 re-measured on Luan's machine | cloud timings are not the pinned machine |
 
 ## Owed elsewhere (not this build)
-- Serialization on the posed/chat paths (reviewer D, HIGH): `readout/posed_problem.unit_rows` writes seven keys and
-  never reads `pre`, so a linked unit is SILENTLY SAVED AS UNLINKED and restores cleanly with different behaviour
-  (the equality checks at posed_problem.py:776 / :835 compare unit_rows output and cannot see it). Corrected
-  2026-12-05: this line first said "refused there, fail closed", which is true of restore only. Fix asked of the
-  owner (steps 6-8 thread): unit_rows raises on a unit with `pre` until the format carries links, with a red; then
-  `pre` / `depth` / `chain` as optional keys. Today no linked unit can reach that path (the growth-loop gates below
-  refuse every linked admission), so nothing is lost yet.
-- Snapshot restore (reviewer D condition 6): `check_links` requires an active source at admit, right for in-order
-  replay; a restore from a state snapshot (reader and source both silenced) must not re-apply it. Needed when the
-  posed format gains links.
+- Serialization on the posed/chat paths (reviewer D, HIGH). History: `unit_rows` first dropped `pre` silently; the
+  owner (steps 6-8 thread) landed an interim refusal (59c47ca5) and pinned the unlinked bytes (9567d42d), both merged
+  here. PROPOSED on this branch for the owner to review and apply: `unit_rows` writes `pre` / `depth` / `chain` only
+  for a linked unit (the interim refusal replaced in the same commit; the byte pin untouched and green);
+  `units_from_rows` accepts exactly the seven keys or the seven plus all three link keys (explicit empty `pre` or
+  zero depth refused); links parsed by `grown_cascade.links_from_rows` and checked by `grown_cascade.check_snapshot`
+  (the cascade's own checker). Note for the owner: the condition named "pre and depth"; the build also stores `chain`
+  (reviewer C's O(k) fold), so all three travel together.
+- Snapshot restore (reviewer D condition 6, C's watch): `check_snapshot` checks the saved state in one pass with
+  `check_links(snapshot=True)`: a silenced reader may name silenced sources (a chain retired leaf first restores),
+  an active reader of a silenced source is refused. Red in tests/test_g9_posed_actor.py.
 - Gates that keep every linked admission refused today: `MEASURED_PLACEMENT_SOURCES` is empty (G4 Part B adds its
   source); `SILENCING_SITES` has 3 of 4 rows not enforcing.
 - "Kept" binding: `GrowthLoop(kept=...)` takes a reader from its caller; binding it to the sleep verdict that keeps a

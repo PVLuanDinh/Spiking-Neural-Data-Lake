@@ -585,26 +585,73 @@ def test_malformed_effect_is_refused_before_append_and_restart_recovers():
         assert restarted["semantic"] == expected
 
 
-def test_unit_rows_refuses_a_linked_unit_and_restore_refuses_link_keys():
-    """Rows carry no links yet, so a linked unit would be saved as an unlinked one and restore
-    cleanly with different behaviour (reviewer D, 2026-12-05). Both sides fail closed until rows
-    carry links."""
-    from types import SimpleNamespace
-
+def _linked_pair():
+    from snn_data_lake.growth.grown_cascade import Link
     from snn_data_lake.growth.grown_code import GrownUnit
+
+    src = GrownUnit(1, (0.0,) * 52, 1.0, 12, 1, (0.0,) * 6)
+    link = Link(source=1, sign=1, weight=0.5, delay=0, distance_um=5.0, um_per_step=10.0)
+    reader = GrownUnit(2, (0.0,) * 52, 1.0, 12, 1, (0.0,) * 6, pre=(link,), depth=1, chain=2)
+    return src, reader
+
+
+def test_linked_unit_rows_round_trip_and_a_dropped_or_altered_link_changes_equality():
+    """Rows carry links (grown cascade, 2026-12-05; replaces the interim refusal of 59c47ca5):
+    a linked unit saves "pre", "depth" and "chain" and restores equal. The staged and restore
+    checks compare unit_rows output, so a dropped or altered link must change that output
+    (reviewer D's high)."""
+    from dataclasses import replace
+
+    from snn_data_lake.readout.posed_problem import unit_rows, units_from_rows
+
+    src, reader = _linked_pair()
+    rows = unit_rows((reader, src))
+    assert list(rows[0]) == ["unit_id", "w_in", "threshold", "window", "sign", "out", "active"]
+    assert set(rows[1]) >= {"pre", "depth", "chain"}
+    assert units_from_rows(rows, 6) == (src, reader)
+    dropped = replace(reader, pre=(), depth=0, chain=0)
+    altered = replace(reader, pre=(replace(reader.pre[0], weight=0.25),))
+    for broken in (dropped, altered):
+        assert unit_rows((src, broken)) != rows
+
+
+def test_linked_unit_rows_one_saved_form_and_the_cascade_checker_on_restore():
     from snn_data_lake.readout.posed_problem import PosedRefused, unit_rows, units_from_rows
 
-    unit = GrownUnit(1, (0.0,) * 52, 1.0, 12, 1, (0.0,) * 6)
-    rows = unit_rows((unit,))
-    assert units_from_rows(rows, 6) == (unit,)  # control: an unlinked unit still round-trips
-    fields = {name: getattr(unit, name) for name in unit.__dataclass_fields__}
-    # control: an EMPTY link tuple is an unlinked unit, same rows
-    assert unit_rows((SimpleNamespace(**{**fields, "pre": ()}),)) == rows
-    linked = SimpleNamespace(**{**fields, "unit_id": 2, "pre": ("a link",)})
-    with pytest.raises(PosedRefused, match="linked unit"):
-        unit_rows((unit, linked))
-    with pytest.raises(PosedRefused, match="unit carrier fields"):
-        units_from_rows([{**rows[0], "pre": []}], 6)
+    src, reader = _linked_pair()
+    rows = unit_rows((src, reader))
+    bad_rows = [
+        [rows[0], {**rows[1], "pre": []}],  # explicit empty pre
+        [
+            {**rows[0], "pre": [], "depth": 0, "chain": 0},
+            rows[1],
+        ],  # explicit link keys on an unlinked unit
+        [rows[0], {k: v for k, v in rows[1].items() if k != "chain"}],  # pre without all its keys
+        [rows[0], {**rows[1], "extra": 1}],
+        [rows[0], {**rows[1], "pre": [{**rows[1]["pre"][0], "delay": 3}]}],  # delay not the rule's
+        [
+            rows[0],
+            {**rows[1], "pre": [{**rows[1]["pre"][0], "weight": 1}]},
+        ],  # wrong type, never coerced
+        [rows[1]],  # unknown source
+    ]
+    for bad in bad_rows:
+        with pytest.raises(PosedRefused):
+            units_from_rows(bad, 6)
+
+
+def test_snapshot_restore_does_not_rerun_the_source_active_at_admit_check():
+    """A chain retired leaf first (reader silenced, then source) restores from its saved state; an
+    ACTIVE reader of a silenced source is refused (the silencing rule's invariant, reviewer D)."""
+    from dataclasses import replace
+
+    from snn_data_lake.readout.posed_problem import PosedRefused, unit_rows, units_from_rows
+
+    src, reader = _linked_pair()
+    retired = unit_rows((src.silenced(), reader.silenced()))
+    assert units_from_rows(retired, 6) == (src.silenced(), reader.silenced())
+    with pytest.raises(PosedRefused, match="not active"):
+        units_from_rows(unit_rows((src.silenced(), replace(reader))), 6)
 
 
 def test_unlinked_unit_rows_bytes_are_pinned():
