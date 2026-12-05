@@ -16,6 +16,7 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 | T4 re-cut freeze (seeds 48689-48712) and the runner's t4 mode (pd_p1_acc, part_d_read, line_rates, t4_seed, t4_reading) | 30861380, this commit | tests/test_event_code.py (6 pass: planted fail, uncounted seed, 2 and 3 VOID seeds, 9 counted cells, changed reader refused, planted loss named); self-check; t4smoke on 7300 exit 0; dormancy, gradient_claim --assert, p4c --assert OK; ruff | full battery |
 | T4 fold before any seed: attempt marker + crashed VOID, live-cell floor (E3), runner hash checked against the pin line | this commit | tests/test_event_code.py (7 pass, incl. 11 counted / 2 VOID = 9 live, two crashed seeds, planted crash refuses a rerun); t4smoke exit 0; dormancy, gradient_claim, p4c, ruff OK | full battery |
 | T4 re-cut result (24 seed files, reading, note) and two dated errata lines, docs and data only | a30ecfe7, this commit | ASCII check | doc gates; full battery |
+| confirmatory pre-registration draft p0, docs only | this commit | ASCII check; sample_size_gate (only the base's red) | doc gates; full battery |
 
 ## Reds seen at the build, and whose they are
 
@@ -34,6 +35,9 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 - Dormancy expiry, dated 2026-12-31 (row T131): the EXEMPT rows of event_code and readout_contest carry the date in their
   reason text, not in the mechanised field. On that date each is adopted through its own reading, kept as the row's benchmark
   instrument, or deleted.
+- Dormancy expiry (reviewer D, 2026-12-05 20:10Z): EventCodeLearner stays off every live path. Its dated dormancy rows
+  (event_code, readout_contest) expire 2026-12-31: either the confirmatory read (T131-CONFIRMATORY-PREREG-DRAFT-1205.md)
+  runs before then, or the expiry is renewed by a dated line with the reviewers' confirm.
 - Owed before adoption or any use past fixture sizes: an O(F) deposit (today's goes through RSTDPNeuron.reward, one pass over
   all n lines). Until then "cost follows spikes" is shown for the READ only; it is NOT shown for learning.
 - Owed before adoption (reviewer D): the subclass's deposit and read drop five things the base class does: the effect
