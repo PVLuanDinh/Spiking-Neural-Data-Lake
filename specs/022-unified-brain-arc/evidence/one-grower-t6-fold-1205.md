@@ -1360,3 +1360,15 @@ steps 6-8 thread's and does not exist on this base. Nothing here was run against
   enough to build without guessing; asked.
 
 Reds: tests/test_growth_loop.py (three, on doubles). Gates run: dormancy, method dormancy.
+
+## 37. Admitted-unit counts beside every contrast (g3-growth-loop.md addendum (g) r2, A's fold), built 2026-12-05
+
+Disclosure only; no score, penalty or statistic reads it. Every arm outcome (`run_arm`, `run_held_arm`,
+`presized_outcome`) now carries `admitted`: the units in the arm's segment at its terminal turn, solved
+or not (INCUMBENT 0; a presized arm, which is constructed and never admitted, the units its last network
+carried). `primary` reports, per contrast, each arm's per-seed counts and `comparator_admitted_more`
+(the comparison arm's total against TARGETED's; None where an outcome carries no count), so a MET over a
+comparator that admitted more units is worded "better than that arm". Red: the verdict, both contrasts'
+statistics and the solve rates are identical with and without the counts. On the retention cells a
+refused trial's units are retired, so `admitted` there is the units kept; born and retired counts are on
+the driver's row.

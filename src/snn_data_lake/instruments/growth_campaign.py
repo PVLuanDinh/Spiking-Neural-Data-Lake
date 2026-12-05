@@ -253,6 +253,17 @@ def primary(outcomes, budget, batch):
         )
         out[name] = {"contrast": c, "mean": mean, "met": met, "fewer_neurons": licensed}
         passed, fewer = passed and met, fewer and licensed
+        # g3-growth-loop.md addendum (g) r2 (A): DISCLOSURE ONLY, no statistic reads it. Each arm's
+        # admitted-unit count per seed beside the contrast, and whether the comparison arm (the
+        # loser of a MET contrast) admitted more units in total than TARGETED: a comparator can
+        # fail by dilution, so such a MET is worded "better than that arm". None where an outcome
+        # carries no count.
+        counts = {a: [o.get("admitted") for o in outcomes[a]] for a in (ctl, "TARGETED")}
+        known = all(x is not None for xs in counts.values() for x in xs)
+        out[name]["admitted"] = counts
+        out[name]["comparator_admitted_more"] = (
+            sum(counts[ctl]) > sum(counts["TARGETED"]) if known else None
+        )
     out["pass"], out["fewer_neurons"] = passed, passed and fewer
     out["solve_rates"] = {a: sum(map(_solved, outcomes[a])) for a in arms}
     return out
@@ -919,6 +930,7 @@ def run_arm(
         "future_solved": solved and arm.future_solved(),
         "size": len(arm.segment) if solved else None,
         "state": state,
+        "admitted": len(arm.segment),  # addendum (g) r2: reported for unsolved arms too
     }
 
 
@@ -992,6 +1004,7 @@ def run_held_arm(
         "future_solved": solved and arm.future_solved(),
         "size": len(arm.segment) if solved else None,
         "state": state,
+        "admitted": len(arm.segment),  # addendum (g) r2: reported for unsolved arms too
         "blocked_by_retention": grower.blocked_by_retention(problem.id),
         "source_exhausted": any(
             r.get("kind") == "taught_source_exhausted" and r.get("problem_id") == problem.id
@@ -1134,8 +1147,21 @@ def presized_outcome(arm_name, make_arm, targeted, *, budget, batch=9, source=No
         arm._install(units)
         taught = matched_epochs(targeted.attempts, size)
         if taught and arm.attempt(taught, stop_early=False) and arm.future_solved():
-            return {"solved": True, "future_solved": True, "size": size, "state": "SOLVED"}
-    return {"solved": False, "future_solved": False, "size": None, "state": "UNSOLVED"}
+            return {
+                "solved": True,
+                "future_solved": True,
+                "size": size,
+                "state": "SOLVED",
+                "admitted": size,
+            }
+    # addendum (g) r2: the units the LAST (largest) constructed network carried, solved or not
+    return {
+        "solved": False,
+        "future_solved": False,
+        "size": None,
+        "state": "UNSOLVED",
+        "admitted": size,
+    }
 
 
 # ---- C9: the gain needs the new units (2.9 row C9 and "C9's comparison population") -------------------------

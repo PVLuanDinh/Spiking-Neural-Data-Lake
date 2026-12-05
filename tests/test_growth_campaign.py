@@ -371,3 +371,29 @@ def test_a_carried_sequence_runs_its_second_problem_with_the_first_one_held(tmp_
         ("run_arm", gc.SEQUENCE[0]),
         ("run_held_arm", "C1", gc.SEQUENCE[1], [gc.SEQUENCE[0]]),
     ]
+
+
+def test_every_contrast_reports_each_arms_admitted_units_and_changes_no_statistic():
+    """g3-growth-loop.md addendum (g) r2 (A): disclosure only. A comparator that admitted more units
+    than TARGETED and lost is flagged; outcomes with no count give None; the verdict stays."""
+    bare = _outcomes(8, 4)
+    counted = {
+        arm: [{**o, "admitted": 45 if arm == "RANDOM" else 18} for o in rows]
+        for arm, rows in bare.items()
+    }
+    plain, out = gc.primary(bare, 52, 9), gc.primary(counted, 52, 9)
+    assert plain["D_rand"]["admitted"] == {"RANDOM": [None] * 8, "TARGETED": [None] * 8}
+    assert plain["D_rand"]["comparator_admitted_more"] is None
+    assert out["D_rand"]["admitted"] == {"RANDOM": [45] * 8, "TARGETED": [18] * 8}
+    assert out["D_rand"]["comparator_admitted_more"] is True
+    assert out["D_sel"]["comparator_admitted_more"] is False
+    extra = ("admitted", "comparator_admitted_more")
+    for name in ("D_sel", "D_rand"):
+        assert {k: v for k, v in out[name].items() if k not in extra} == {
+            k: v for k, v in plain[name].items() if k not in extra
+        }
+    assert (out["pass"], out["fewer_neurons"], out["solve_rates"]) == (
+        plain["pass"],
+        plain["fewer_neurons"],
+        plain["solve_rates"],
+    )
