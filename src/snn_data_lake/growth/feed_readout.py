@@ -16,6 +16,7 @@ import zlib
 
 import numpy as np
 
+import snn_data_lake.reservoir.recurrent_pool as rp
 from snn_data_lake.growth.growable import grow_rows
 from snn_data_lake.growth.grown_code import apply_unit_row, latencies
 from snn_data_lake.growth.grown_feed import check_feed, feed_drive, random_feed
@@ -209,7 +210,18 @@ def rebuild_joined_pool(pool, w_feed, units, ledger, *, pool_tag):
     ({pre, w}) and the compiled table only, NOT w_in or the unit signs: a restart over a born encoder
     drawn from another seed passes it (enforcer #7333 NIT).
     Returns (pool, w_feed, the units left)."""
-    for row in ledger.events():
+    blocks, rows = {}, ledger.events()
+    commits = rp.committed_sleeps(rows)
+    for row in rows:
+        if row.get("kind") == rp.BLOCK_ROW:
+            blocks[row["sha256"]] = rp.block_from_row(row)
+            continue
+        if row.get("kind") == rp.SWAP_ROW:
+            if "pool" not in row:
+                raise ValueError("REFUSED: untagged reservoir_encoder_swap row")
+            if row["pool"] == pool_tag and str(row.get("sleep_id")) in commits:
+                rp.apply_swap(pool, row, blocks)
+            continue
         if row.get("kind") not in ("join", "leave"):
             continue
         if "pool" not in row:  # an untagged row can never be told apart from another pool's
@@ -227,6 +239,55 @@ def rebuild_joined_pool(pool, w_feed, units, ledger, *, pool_tag):
         pool.apply_join(row)
         w_feed, units = _retire_column(pool, w_feed, fed, j)
     return pool, np.asarray(w_feed, dtype=np.float64), tuple(units)
+
+
+def _refuse_live_home_swap(ledger):
+    """THE one guard keyed on the live home (encoder-swap note r2.2, reviewer D's form pending C):
+    no control or neuter swap there, ever; a transported swap there only after the journal is built,
+    G9 keeps the copy form, and Luan approves the first live run. Today it refuses every swap there."""
+    from snn_data_lake.substrate.home import assert_not_live_home
+
+    if getattr(ledger, "_path", None) is None:  # an in-memory view: no lake to journal into
+        raise ValueError(
+            "REFUSED: an encoder swap journals into a lake-backed ledger; this has none"
+        )
+    try:
+        assert_not_live_home(str(ledger._path))
+    except Exception as e:
+        raise ValueError(f"REFUSED: no encoder swap on the live home ({e})") from e
+
+
+def journal_swap(pool, ledger, swap, *, sleep_id, pool_tag, block=None, recording_seed=None):
+    """An encoder swap on a brain's reservoir (encoder-swap-joined-rows-DESIGN-DRAFT.md r2): drawn,
+    checked by a dry apply, journaled write-ahead on the ONE grower's Ledger (the base block once as
+    an IMMORTAL row keyed by sha256, then the swap row citing it), then applied. Joined rows are
+    kept. REFUSED: the live home, a swap outside a sleep (`sleep_id` None), a second swap in one
+    sleep, an untagged pool. A failed journal write leaves the encoder unswapped."""
+    if type(pool) is not KernelLsmPool:
+        raise ValueError("REFUSED: G1(c)'s hosted KernelLsmPool required")
+    _refuse_live_home_swap(ledger)
+    if sleep_id is None:
+        raise ValueError("REFUSED: an encoder swap runs inside a sleep")
+    if not pool_tag:
+        raise ValueError("REFUSED: a swap row carries its pool's tag")
+    rows = ledger.events()
+    if any(
+        r.get("kind") == rp.SWAP_ROW and r.get("pool") == pool_tag and r.get("sleep_id") == sleep_id
+        for r in rows
+    ):
+        raise ValueError(f"REFUSED: sleep {sleep_id!r} already swapped the encoder once")
+    row, base = rp.draw_swap(
+        pool, swap, block=block, recording_seed=recording_seed, sleep_id=sleep_id
+    )
+    row["pool"] = pool_tag
+    blocks = {row["block_sha256"]: base} if swap == "block" else {}
+    rp.apply_swap(pool, row, blocks, dry=True)
+    if swap == "block" and not any(
+        r.get("kind") == rp.BLOCK_ROW and r.get("sha256") == row["block_sha256"] for r in rows
+    ):
+        ledger.record_event(rp.encoder_block_row(base))
+    ledger.record_event(row)
+    return rp.apply_swap(pool, row, blocks)
 
 
 def feed_u_contrasts(fed, direct, random):

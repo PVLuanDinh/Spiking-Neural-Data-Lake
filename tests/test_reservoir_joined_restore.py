@@ -147,8 +147,9 @@ def test_an_untagged_structure_row_is_refused_by_name_and_other_pools_are_passed
         B.restore_reservoir(rec, SEED, joins=rows)
 
 
-def test_an_encoder_swap_row_is_refused_by_name_until_its_replay_is_built():
-    """Reviewer C on PR 38: a structure kind the replay does not apply is never skipped."""
+def test_an_untagged_encoder_swap_row_is_refused_by_name():
+    """Reviewer C on PR 38: a swap row is never skipped; replayed since the swap journal (an
+    untagged one is refused, as an untagged join or leave is)."""
     live, rows = _grown()
     swap = {"kind": "reservoir_encoder_swap", "swap": "fresh", "n0": rp.N, "n": live.n}
     with pytest.raises(ValueError, match="REFUSED: a 'reservoir_encoder_swap' row"):
