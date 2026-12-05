@@ -1,0 +1,63 @@
+import sys, json, statistics as st
+from snn_data_lake.instruments import g10_shared_weights as sw, problem_generator as pg, g10_generator_dev as gd, delayed_cue as dc
+from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
+from snn_data_lake.readout.interaction_learning import text_features
+
+def build(seed, cell):
+    base, _, off = cell.partition("-")
+    u = sw.build(seed, base)
+    if off:
+        u.stack = PlasticityRuleStack(n_neurons=len(u.responses), seed=seed, **{off: False})
+        if base == "nofill":
+            # reinstall the switch on the new stack
+            u = __import__("snn_data_lake.instruments.taught_problems", fromlist=["x"]).canonical_incumbent(seed, lr=sw.RATE)
+            u.stack = PlasticityRuleStack(n_neurons=len(u.responses), seed=seed, **{off: False})
+            sw.track_active(u); sw.tail_excluded(u)
+    return u
+
+def filler_drive(u, pid):
+    # drive on lines that carry no word, for the first item's code
+    it = pg.items(pid)[0]
+    stim = text_features(pg.text(it), u.n_in)
+    code = u.encode(stim)
+    out = []
+    for n in u.neurons:
+        out.append(sum(n.w[k] * u._psp(u.t_post - t) for k, t in enumerate(code) if stim[k] == 0))
+    return out
+
+def run(seed, cell, n=11):
+    u = build(seed, cell)
+    pids = sw.stream_ids("A", 0)[:n]
+    taught = [u.responses.index(x) for x in dc.LABELS]
+    rows = []
+    for i, pid in enumerate(pids):
+        wrong = {"taught": 0, "untaught": 0}
+        learn = u.learn_turn
+        truth = {pg.text(it): pg.label(it) for it in pg.items(pid)}
+        cnt = {"k": 0}
+        def counting(utt, fi, feedback=None, learn=learn):
+            o = learn(utt, fi, feedback=feedback); cnt["k"] += 1
+            if cnt["k"] % len(truth) == 0:
+                for t, lab in truth.items():
+                    a = u.route_text(t)
+                    if a != lab: wrong["taught" if a in dc.LABELS else "untaught"] += 1
+            return o
+        u.learn_turn = counting
+        out = gd.sit(u, pid, seed, sw.CAP)
+        u.learn_turn = learn
+        if out["solved"] and hasattr(u, "_fixture_held"): sw.hold(u, pid)
+        fd = filler_drive(u, pid)
+        margin = min(fd[t] for t in taught) - max(fd[j] for j in range(len(fd)) if j not in taught)
+        fresh = gd.sit(build(seed, cell), pid, seed, sw.CAP)["cost"]
+        rows.append(dict(i=i, cost=out["cost"], fresh=fresh, solved=out["solved"], wrong=wrong, margin=round(margin, 3),
+                         row=[round(sum(abs(x) for x in n.w), 2) for n in u.neurons]))
+    return rows
+
+for seed in (7, 8900):
+    for cell in sys.argv[1:]:
+        try: rows = run(seed, cell)
+        except OverflowError as e: print(seed, cell, "OVERFLOW"); continue
+        d = st.fmean(r["cost"] - r["fresh"] for r in rows[6:])
+        wt = sum(r["wrong"]["taught"] for r in rows[2:]); wu = sum(r["wrong"]["untaught"] for r in rows[2:])
+        print(f"seed {seed} {cell:22s} d2half {d:+7.1f} wrong taught/untaught {wt}/{wu} solved {sum(r['solved'] for r in rows)}/11 margins {[r['margin'] for r in rows]}")
+        json.dump(rows, open(f"/tmp/nofill/{seed}-{cell}.json", "w"))

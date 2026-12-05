@@ -1,0 +1,482 @@
+# Shared-weights testbed on generated problems: PLAN (DRAFT r2, 2026-12-05)
+
+> **Status: DRAFT plan, written before any seed. It fills no rung and makes no claim.** Decided in outline by
+> reviewers A and B (three rounds, both signed, relayed 2026-12-05 11:47Z); this file writes it out for their
+> confirming read. r1 folds the ten items both reviewers signed (relayed 11:52Z and 11:53Z) and nothing
+> else; r2 changes the planted arm as both reviewers ruled (11:54Z) and records the episode-order key. Both
+> were committed before any seed was run. Dev block claimed: seeds 48242-48249 (SEEDS.md line 71; one
+> read, no reserve). UNCERTIFIED; no battery run. Every cell that changes the learner is a DIAGNOSTIC arm: a
+> switch installed on the fixture's own learner instance, never a change to the learner in the tree. Adopting
+> one is its own dated amendment under G2's and G3's freezes.
+
+## 1. Why
+
+The generator's dev read (`g10-generator-dev-result-2026-12-05.md`) found the carried learner SLOWER than a
+fresh one on every role and both labels. Both reviewers tie it to the shared-weights finding on PR 23:
+teaching a second problem on one learner disturbs the first through three shared paths, (1) the filler lines
+(a deposit moves the item's own words plus the first few empty input lines; the learner's post-spike time is
+6, so for a two-word text those are buckets 0 to 3), (2) the label neurons both problems use (two output
+rows), (3) the stabilizers, which rescale a whole output row. A fourth path exists only on v1's standard
+stream: (4) met context words that already vote their own label ("stale votes").
+
+The testbed asks which path costs what, cheaply, on the bare learner. The sister fixture on PR 23
+(`retention_forgetting_fixture_1205.py` at `76094e33`: i.S0C0 then c1d, seeds 9100-9105) asks the same on
+registered problems with growth; cell names here are chosen to agree with it.
+
+## 2. Streams
+
+- **A, all-unmet.** A new generator family `new4`, added by this dated contract line (2026-12-05; TESTBED
+  ONLY: the generator exports the mark in code (`testbed_only`, with a red) so a resolver can refuse it on a
+  persistent home without a name list, and the sealed scorer refuses it, so it can never carry a reading; every slot except TRAIN and every
+  generation past its eleventh is refused, the closed-id-set red is extended to it, and the four original
+  families' golden digest is unchanged, a red; G2's author confirmed it on that condition, 16:45Z): 4 words per problem (two
+  labelled, two context), ALL unmet by the learner; TRAIN slot only; a world's track is cut into consecutive
+  blocks of four codes, so 11 problems per world (generations 0 to 10). No code is shared between problems,
+  so paths (1) to (3) are the only ones.
+- **B, standard.** The TRAIN problems of `sep4` (v1 as built, 17 problems): context words are met ones, so
+  path (4) is added. B minus A sizes the stale-vote part. B is reported beside A and is not pooled with it.
+
+Same ids, splits, solved rule and cost as v1 (the sealed scorer's cost; cap 320). One fixed learning rate,
+0.06, the learner's own default: nothing is tuned here.
+
+## 3. Cells
+
+Each cell is the incumbent learner (`taught_problems.canonical_incumbent`) with ONE path removed or ONE
+mechanism added, except the last. The fresh learner of a cell carries the same switch.
+
+| cell | what changes | sister fixture's name |
+|---|---|---|
+| `a` | nothing: the learner as it is | a |
+| `nofill` | the deposit is taken off every input line that carries no word of the taught text, before the stabilizers run (the stabilizers still act on the whole row) | f.tail |
+| `norescale` | all three stabilizers that rewrite a whole output row are off: the scaling above a ceiling (`homeostatic`), the inhibitory trim on every deposit (`ei`), the consolidation step (`consolidation`). The short-term gain, the metaplastic gate and the intrinsic rule stay on: they change a deposit's size or the cell, never the row | f.homeostatic + f.ei + f.consolidation together |
+| `noconsol` | the consolidation step alone is off (added in r2 from the stack owner's note, 16:45Z: that step diffuses EVERY synapse of the deposited neuron once per deposit, so each deposit relaxes all other lines of the row, and the effective weight is the fast store alone; a rest step in wake). Against `a` it reads this route apart. The cells that put back weights plus consolidation state (`protect.*`, `combined`) freeze this diffusion on the held lines as well as the deposits | f.consolidation |
+| `rest` | between problems every output neuron rests 200 steps through the stack's own `relax` | b |
+| `replay` | after each teaching episode of the current problem, one episode of an earlier solved problem is taught (round robin, their own schedules) | c |
+| `protect.full` | when a problem is solved, every input line its texts' reads depend on, FILLER LINES INCLUDED (each line whose spike reaches the output before the read time), is protected on every output neuron: after each later deposit those weights are put back, with their consolidation state | d.syn |
+| `protect.words` | the same, the texts' word lines only (diagnostic: what is still lost goes through the filler lines) | none |
+| `combined` | declared now: no filler deposits, stabilizers acting only on the taught text's own input lines, and `protect.full` | e plus d.syn |
+
+`protect` is a HARD per-synapse freeze, never a whole row. On stream B it makes a stale context vote
+permanent: a met context word's line is a held line, so its old vote can no longer be unlearned.
+
+Two planted arms run beside the cells, so that the reads are known to be able to fail:
+- `plant.swap`: cell `a`, and between problems the two label neurons' weights are SWAPPED on the earlier
+  problems' labelled-word lines. The plant tests the end read, not the learner, so it is built to be
+  certain: it MUST be seen to lose items at the end on every seed; if it is not, "zero items lost" is
+  unreadable for every cell. Before the dev read it is tried once on a non-dev fixture world (fixture seed
+  7, world 0) and must flip items there; the result is filed with the r2 report.
+- the build check of `protect.full` and `combined` (tests, no dev seed): with ONE held line left unprotected
+  that line's weight is seen to move, and with none left out every held weight is bit-identical after later
+  teaching.
+
+`rest` carries its own control: the earlier problems are read item by item immediately AFTER each rest and
+before the next problem is taught, so what rest alone loses is counted separately from what the next problem
+loses (the sister fixture's interim result is that rest alone loses items).
+
+## 4. Reads, per cell and stream
+
+1. Cost of each TRAIN problem on the carried learner and on a fresh one; carried minus fresh, per problem
+   index, and over the SECOND HALF of the stream (A: problems 6 to 10; B: problems 9 to 16), which is where
+   line 1 is judged. Reported with it: the raw paired difference, its paired standard error across seeds,
+   and how many of the eight seeds were slower.
+2. At the end of the stream, every earlier TRAIN problem read item by item, learning off: items right when it
+   was solved, items right at the end, items LOST. Also the worst loss at any problem boundary.
+3. Share of the carried learner's problems solved inside the cap.
+4. In `replay`, line 1 is judged on the current problem's own presentations; the total including the
+   replayed ones is reported beside it (the scale question).
+
+## 5. Acceptance for a fix (all three; written before any seed)
+
+1. **Cost.** d = the mean over seeds of (carried minus fresh), each seed's mean cost over the second-half
+   problems, fresh taken at the carried run's own episode order. The margin m comes from the fresh learner's
+   repeat-to-repeat spread: the fresh learner is run twice per seed under two episode-order seeds (the seed
+   itself and the seed plus 100000, so 148242-148249: an EPISODE-ORDER KEY only, never a learner seed, noted on
+   the board line; the learner's own seed is the same in both), the paired
+   fresh-minus-fresh difference is taken per seed over the same problems, and m = twice the standard error
+   of its mean. m is computed per cell and stream from the fresh rows alone and written to its own file
+   BEFORE any carried row exists. Three outcomes:
+   - PASS: d <= m and d + 2 paired SE of d < 4 presentations (the dev read's smallest effect);
+   - NOT RESOLVED: d <= m but the interval d +/- 2 paired SE still reaches 4: the cell is not accepted;
+   - FAIL: d > m.
+2. **Nothing lost.** Zero earlier items lost at the end. For `protect.full` and `combined` this is true by
+   construction and is a BUILD CHECK, not a result; their real test is line 1 and line 3 as the protected
+   set grows (the per-problem-index table). Readable only if `plant.swap` loses items on every seed.
+3. **Positive control.** The carried learner solves at least 7 of 8 of its problems inside the cap.
+
+A cell is an ACCEPTED diagnostic fix on a stream only with PASS on line 1 and lines 2 and 3 met. An accepted
+cell is a diagnosis ("this path carries the cost"), not a change to the brain. No cell is compared with
+another by a test; costs are reported side by side.
+
+Pre-written expectations (held weakly, recorded so a surprise is visible): `a` fails line 1 on both streams
+and loses items; `nofill` and `norescale` each help on A; `rest` alone loses items; `protect.words` still
+loses items through the filler lines; `combined` passes on A; B is worse than A in `a`. Limit: 0.06 is the
+FRESH learner's best rate and the carried learner's best was 0.02, so the carried penalty is measured here
+at the rate least kind to it, and the as-is gap will likely exceed the dev read's +4 to +15 presentations.
+
+## 6. Seeds and order
+
+Dev seeds 48242-48249 (claimed, SEEDS.md line 71), one read; the world of a seed is its position in the
+block. No reserve: a second look is a new block by dated amendment. Order: fresh rows (both episode
+orders); margins written; carried rows; the reading opened once.
+
+## Sample size (P1)
+
+Eight seeds, the block's cap; not sized for power, and no test is made between cells. The measured SD used is
+the fresh learner's repeat-to-repeat spread (paired within seed), which sets the margin (the target: carried
+minus fresh within two standard errors of it). The effect looked for is the sign and size of carried minus fresh, about +4 to +15
+presentations in the dev read. One look, so no spending function; futility: a cell that fails any of the three
+lines, or is not resolved, is reported as not accepted and nothing further is tried on these seeds.
+
+## 7. What this plan does not do
+
+It changes no learner in the tree, registers nothing on a brain, touches no lake or home, and reads no reserve
+seed of the generator's block (48234-48241 stay unspent).
+
+## Amendment 1 (2026-12-05, r1: confirmed by both reviewers with four added lines, folded here before the block is used): freeze versus carry
+
+Asked by both reviewers after the result (17:03Z). Dev seeds 48250-48257 (SEEDS.md line 74; episode-order keys 148250-148257, order only, never a learner
+seed), one read, no reserve. Everything not named here is
+plan r2 unchanged (streams, rate, cap, order fresh -> margins filed -> carried, the three lines with PASS /
+NOT RESOLVED / FAIL, the second-half judging, `plant.swap`, the crashed-row rule, the report-only reads).
+
+Cells: `a`, `protect.full` and `combined` again (anchors on the new seeds), `plant.swap`, and two new ones:
+- `frozenfill`: the learner's filler lines (every line that carries no word of the text being taught) are
+  frozen at their UNTRAINED values from the first deposit on; word lines learn as found and nothing is held.
+  Run fresh and carried.
+- `fillfreeze`: as found during the first problem; from the first solve on, the filler lines are frozen at
+  the values that problem left, and a row rewrite acts only on the taught text's own word lines. Word lines
+  are not held.
+
+The question, fixed now: is the 16-presentation gain of `protect.full` on stream A carried learning or the
+bare effect of fixed filler lines? Contrast C = (carried `protect.full` cost) minus (FRESH `frozenfill`
+cost), per seed over the second-half problems of stream A, with its paired standard error.
+The margin m that C uses comes from the fresh `frozenfill` learner's own paired repeat (two episode orders),
+filed before any carried row exists, as in plan r2.
+- TRANSFERS: C below -m AND the whole interval below zero (C plus two paired standard errors under zero):
+  what the first problem left on the filler lines is worth presentations on later all-new problems; reported
+  as "a learned label-set bias transfers", NOT as compounding of content.
+- NOT RESOLVED: C below -m but the interval crosses zero.
+- C within the margin: the gain is the effect of fixed lines; "carrying helps" stays NOT shown.
+- C above the margin: fixed untrained lines are better than carried ones; reported as found.
+
+Two within-cell differences are reported beside C, with their expectations written now:
+- `frozenfill` carried minus fresh: expected WITHIN its margin (nothing can transfer with fixed fillers and
+  all-new words). If carried is slower, row rewrites on word lines still interfere and C overstates the bias.
+- `fillfreeze` carried minus fresh: expected BELOW minus its margin if the learned bias is what helps.
+The cleanest evidence is `fillfreeze` faster together with `frozenfill` not faster. All three are reported; C
+is the summary.
+
+`fillfreeze` does not hold word lines, so it MAY lose earlier items: its losses are reported, not judged.
+`combined` is read by the three lines as a cell in its own right; `fillfreeze` by lines 1 and 3.
+
+Wording rule (reviewer A): the shared-readout rule is always written in its PAIRED form, "a row rewrite
+touches only the lines the deposit touched, or the bias is frozen"; a filler mask on label rows alone is
+never written as a rule.
+
+Pre-written expectation (held weakly): fresh `frozenfill` is fast (about the 10.9 of `nofill` fresh) but its
+carried run is not stable unless the trim is confined; C is near zero or above; `fillfreeze` passes on A.
+
+Sample size (P1) for the amendment: eight seeds, the block's cap; SD = the fresh learner's paired
+repeat-to-repeat spread, measured on the new block before any carried row; effect = C, target two standard
+errors, smallest effect 4 presentations; one look, no spending; futility as in r2.
+
+## Amendment 2 (r3, 2026-12-05: design confirmed by both reviewers with seven text changes; r2 folded three more and r3 the reviewers' three on r2, all before any seed: censoring on both sides and on both forms of the problem, NO COST SHOWN claims no more than 'not supported', the seed numbers written here, one report line on earlier problems lost): a later problem with different answers
+
+Asked by both reviewers (17:25Z, correction 4 of the amendment 1 result): every problem so far used GOAL and
+GREET, so "what carries is a bias about which answers are in play" is a reading. This read asks whether the
+carried, frozen filler values COST presentations when a later problem has a different pair of answers.
+Everything not named here is plan r2 and amendment 1 unchanged. It fills no rung.
+
+**Streams (stream A's words only; stream B is not run).** Per seed, two streams that are identical through
+problem 9 and differ only in the last problem (index 10, the same four all-new words in both):
+- `same`: problem 10 as generated (answers GREET and GOAL);
+- `switched`: problem 10 with its two answers replaced by INTEROCEPT (for GREET) and MEMORY (for GOAL), the
+  first two labels in the learner's own list that are neither GREET nor GOAL. The replacement is made by the
+  instrument on its own copy of the problem (texts, splits, solved rule and cap unchanged); the generator and
+  its ids are not changed, and the relabelled problem is never scored by the sealed scorer.
+
+**Cells.** `a`, `protect.full`, `fillfreeze`, `combined`, `frozenfill`, and `plant.swap` on `same` only. Each
+cell's fresh learner sits problem 10 alone in both forms.
+
+**The quantity, per cell and seed:** K = (carried minus fresh on the switched problem 10) minus (carried
+minus fresh on the same-answers problem 10). K above zero = the carried state costs presentations when the
+answers change. Fresh costs do not depend on episode order here (amendment 1's blind margin), so NO margin is
+taken from a fresh repeat: the verdict is read from the paired interval alone, against the plan's smallest
+effect of 4 presentations (one pass over a problem). The interval is K's mean plus and minus two paired SE:
+- A COST UNDER ONE PASS: the whole interval above zero AND below 4;
+- COSTS: the whole interval above zero (and not wholly below 4), the mean reported against 4. No "mean at or
+  above 4" is required: at a true cost of exactly 4 that would be met only half the time;
+- NO COST SHOWN: the whole interval below 4 (and not wholly above zero);
+- NOT RESOLVED: anything else.
+Judged cells: `fillfreeze` and `protect.full` (the two that carried the gain). EACH gets its own label; there
+is no combined verdict, and the sentence for the owner names both. `a`, `combined` and `frozenfill` are
+reported beside them, not judged.
+
+Censoring cuts both ways. An unsolved sitting on the switched problem counts at the cap in K.
+- A capped CARRIED sitting on the switched problem makes K a LOWER BOUND. The two labels that need an upper
+  limit on K, NO COST SHOWN and A COST UNDER ONE PASS, are then not allowed for that cell: the label is COSTS
+  if the lower end of the interval is above zero, otherwise NOT RESOLVED.
+- A capped FRESH sitting on the switched problem makes K an UPPER BOUND. The two labels that need a lower
+  limit on K, COSTS and A COST UNDER ONE PASS, are then not allowed for that cell: the label is NO COST SHOWN
+  if the upper end of the interval is below 4, otherwise NOT RESOLVED.
+- The mirror lines for the SAME-answers problem: a capped CARRIED sitting there makes K an UPPER BOUND (as a
+  capped fresh sitting on the switched problem does); a capped FRESH sitting there makes K a LOWER BOUND (as
+  a capped carried sitting on the switched problem does). The same labels are blocked.
+- A cell with K bounded on neither side (capped sittings of both kinds): NOT RESOLVED.
+The four counts of capped sittings (carried and fresh, on each form of the problem) and the solved share are
+reported per cell beside the label.
+
+The readings, named before the read:
+- NO COST SHOWN: the "which answers are in play" reading is NOT SUPPORTED: any cost of changing the answers
+  is under one pass. This design claims no more than that; it has no "withdrawn" tier, and a sharper answer
+  would be a new, separately sized read. (Decided by both reviewers on r2. Losing position, reviewer B: keep
+  a "withdrawn" tier at an upper end below 1.9 with its power stated. Dropped because the 1.9 would import a
+  number from another block's estimate as a decision line written after that estimate was seen, and at 24
+  seeds, two SE about 2.4, it would fire only about one time in three even at a true zero.)
+- K above zero with the carried cost on the switched problem at or below FRESH `frozenfill`'s on it: the help
+  is specific to the two answers and is lost when they change, with no harm.
+- K above zero with the carried cost above FRESH `frozenfill`'s: the frozen bias HARMS. "Harms" is quoted
+  from that second comparison (carried minus fresh `frozenfill` on the switched problem, its paired interval
+  wholly above zero), never from K alone.
+What an outcome changes: COSTS supports the "which answers are in play" reading and means frozen filler lines
+are not a general fix once answers vary; NO COST SHOWN leaves that reading unsupported, no more.
+
+**Reported with it:** the switched problem's cost and solved share, carried and fresh, per cell; its cost
+against FRESH `frozenfill` on the same switched problem (the fair fresh side, as amendment 1 showed); items of
+problems 0 to 9 lost at the end in each stream (expected zero under `protect.full`; reported, not judged, for
+`fillfreeze`); one line per stream for cell `a`: items of problems 0 to 9 lost at the end after the last
+problem, same-answers stream beside switched stream (the unprotected learner forgetting when new answers
+arrive; end reads are compared within a stream only, since the last problem's teaching changes them); for the
+switched problem's unsolved sittings and wrong answers, WHICH label answered (GREET or
+GOAL = the old bias answering; another label = something else).
+
+**Pre-written expectations (held weakly).** If the carried filler values encode "GREET and GOAL are the
+answers", then under `protect.full` and `fillfreeze` the switched problem starts with the two old answers
+ahead on every text and costs more than the same-answers one: K above zero, and wrong answers are GREET or
+GOAL. If K is near zero, the carried part is not a bias toward those two answers. `frozenfill` and `combined`
+(fillers never trained) are expected near zero. In `a`, K is expected small beside its 17 presentations.
+
+**Limits written now.** One later problem per seed, costs in whole passes of four; one alternative pair of
+answers; the bare learner, no growth; a frozen bias that cannot be unlearned is the cell's own design, so a
+cost here is a property of the freeze and says nothing about a brain that could re-learn its bias.
+
+**Seeds.** TWENTY-FOUR new dev seeds, one read, no reserve. The block's seed numbers and its board line are
+written on the dated line below BEFORE any seed runs; no run starts while that line is empty.
+- Seed block (dated line, 2026-12-05 18:07Z, written before any seed ran): dev seeds 48258-48281, claimed on
+  the owner's board, SEEDS.md line 85 (one read, no reserve; order-key range 148258-148281 clear; board 87
+  lines, sha256 f1bf01196bae279ed2227e8c678432377c0d44a82b39dc0338db2aeeed4032f9).
+One read, no reserve; the world of a seed is its position in the block.
+Order: fresh rows; carried rows; the reading opened once. `plant.swap` must lose items on every seed.
+
+Sample size (P1) for amendment 2: twenty-four seeds. Measured SD: in amendment 1's rows the
+carried-minus-fresh difference on problem 10 had SD 4.5 (`fillfreeze`) and 4.1 (`protect.full`) across eight
+seeds; K is a difference of two such paired quantities on the same seed and words, so its SD is taken as about
+6. Effect: 4 presentations. Target (reviewer A's sizing under the corrected rule): power about 0.9 at a true
+cost of 4 with SD 6, and above 0.8 at SD 7; sixteen seeds would give about 0.75. One look, no spending; the
+block is the cap; futility: NOT RESOLVED is reported as such and nothing further is tried on these seeds.
+
+
+## Amendment 3 (r4, 2026-12-05 19:45Z: r1 confirmed by both reviewers at 299cd58, with its judged cells and both co-primaries frozen before the fixture "why" look reported; r2 adds the one extra reported cell the look earned, with the reviewers' four lines; r3 adds the reading guards and r4 the crash rule; instrument built; no seed claimed): `combined` against `protect.full` when later problems conflict
+
+Amendment 2 showed the two freezes that held everything (`protect.full`, `fillfreeze`) do not learn a later
+problem with a different pair of answers within 320 presentations, while `combined` (fillers never trained,
+held word lines put back) learned it at fresh cost and lost nothing; `combined` was reported, not judged, and
+on one conflicting problem only. This read judges it. It fills no rung. Everything not named is plan r2 and
+amendments 1 and 2 unchanged.
+
+**Stream (stream A's words).** Per seed, the first seven problems as generated (GREET, GOAL); then FOUR later
+problems (indices 7 to 10), each on its own all-new words: 7 = pair P1, 8 = pair P2, 9 = P1 again, 10 = GREET
+and GOAL again. The pairs are named by rule, not by hand: the learner's own label list in its own order is
+GREET, INTEROCEPT, GOAL, MEMORY, ATTENTION, SAFETY, CONSCIOUS, ARM, EXPLORE; remove GREET and GOAL; P1 = the
+next two (INTEROCEPT for GREET, MEMORY for GOAL, as in amendment 2); remove them; P2 = the next two
+(ATTENTION for GREET, SAFETY for GOAL). Relabelling is the instrument's, on its own copies; the generator and
+the sealed scorer are untouched.
+
+**Cells (FROZEN).** Judged: `combined` and `protect.full`. Reported: `a`, `fillfreeze`, `frozenfill`.
+`plant.swap` on the unswitched stream for the retention read's visibility. The fixture "why" look may add at
+most ONE further cell, reported and not judged; it changes nothing else here.
+
+**The one extra reported cell (r2; accepted by both reviewers after the look; NOT judged): `answer.rows`.**
+1. Its rule, exactly: `protect.full`'s held lines (the word lines and always-on lines of every solved
+   problem), but the put-back applies ONLY on the rows of the two answers the current problem uses; on every
+   other row the deposit and its row rewrites stand. Rows where the put-back is skipped: at problems 0 to 6
+   and at problem 10 (answers GREET, GOAL), every row except GREET's and GOAL's; at problems 7 and 9
+   (INTEROCEPT, MEMORY), every row except INTEROCEPT's and MEMORY's, so GREET's and GOAL's rows are free
+   there; at problem 8 (ATTENTION, SAFETY), every row except ATTENTION's and SAFETY's. (The look's
+   OLD-ROWS-FREE variant skipped only the old pair's rows and kept the other five rows put back; this cell is
+   the author's generalisation of it, which both reviewers accepted; disclosed as not identical.)
+2. Its weakness, disclosed: it leaves the earlier word lines of answers not in use unprotected. All-new words
+   hide that (a later problem's texts do not use them), and the look had only two earlier problems.
+3. Its expectation, stated now: it may lose items on the return problems (9 and 10), most likely at 10, where
+   GREET and GOAL are trained again on rows that were free during problems 7 to 9.
+4. Reported for every cell: the summed weight on the always-on background lines, per answer (GREET, GOAL,
+   INTEROCEPT, MEMORY, ATTENTION, SAFETY), after each later problem.
+
+**Co-primaries, per judged cell (FROZEN; both must hold for ACCEPTED):**
+1. RETENTION: zero items of every earlier SOLVED problem lost, at the end of the stream and at the worst
+   epoch, on every seed. Readable only if the plant loses on every seed. A later conflicting problem joins
+   the earlier problems once it is solved.
+2. LEARNING: each of the four later problems solved within the cap on at least 21 of 24 seeds (the plan's
+   standing share; settled by the coordinator 19:01Z, reviewer B signs; losing position, reviewer B's 23 of
+   24). The ACCEPTED sentence for each cell states the solved count for each later problem, so "accepted" is
+   never read as "every seed learned".
+   Readable rule (both reviewers): a later problem is readable only if the FRESH learner of the same cell
+   reaches the same share (21 of 24) on it; otherwise that problem is UNREAD (an instrument fault), not a failure of
+   the cell. Every unsolved carried sitting is listed by seed beside its fresh twin's cost.
+Labels per cell: ACCEPTED (both hold), FORGETS (1 fails), DOES NOT LEARN (2 fails), BOTH FAIL, or UNREAD for a
+co-primary that could not be read. No combined verdict across cells; the sentence for the owner names each.
+Beside them, not gating: cost on each later problem, carried minus fresh in the same cell (interval read
+against 4 presentations as in amendment 2, with its censoring rules on both sides).
+
+**After an unsolved problem (own line).** The stream continues: the learner goes on to the next problem as
+the capped sitting left it; nothing is rolled back and nothing of the unsolved problem is held (a cell holds a
+problem's lines only when it is solved, as built). The unsolved problem's items do NOT count as "earlier
+items" in co-primary 1. They are reported on their own line: how many were right at the end of their own
+sitting and how many of those were lost later. `protect.full` is expected to leave problems 7 and 8 unsolved
+at the cap, so this line is expected to be used.
+
+**Reading guards (r3, reviewer B's two mediums and both reviewers' low notes; in the instrument with reds).**
+- The reading REFUSES unless exactly the 24 claimed seeds are present in every cell (carried rows for every
+  problem, a summary per seed, a fresh twin for every later problem). The share is always 21 of the 24
+  claimed, never of the seeds that happen to be present.
+- A crashed stream is checked before "fails": a later problem fails only if solved plus crashed is still
+  below 21; otherwise, with any crashed seed, the co-primary is UNREAD. A crashed row is never accepted. A
+  loss already seen on the seeds that ran is a loss whatever crashed.
+- The crash rule (r4, reviewer A, as on the G3 block): ANY error in a carried stream, not only an arithmetic
+  overflow, files a crashed summary for that seed and cell with the error's name; the seed is never run
+  again and never replaced. If every seed of a cell crashed the cell reads UNREAD. An error in a FRESH
+  sitting files nothing, so the reading refuses the block (an instrument fault, reported as such). The
+  author's line, for the record: a process killed from outside (no summary written, e.g. the cloud's two-hour
+  limit) is not a stream error; that seed's file is run again from its start and the re-run is disclosed.
+- When the label is UNREAD but one half failed, the result note and the sentence for the owner state both
+  halves separately, e.g. "forgets; learning unread".
+- "No conflict shown on this stream" is a field of the reading (true when `protect.full` solved all four
+  later problems on the share) and has its own line in the result note.
+
+**Wording fixed now.**
+- ACCEPTED always reads "on all-new words"; reused words with different answers are outside this read.
+- If `protect.full` solves all four later problems, `combined`'s ACCEPTED is worded "no conflict shown on this
+  stream", since the stream then did not pose the conflict it was built for.
+- ACCEPTED never means "never forgets": zero losses on 24 seeds bounds the per-seed rate of any loss below
+  about 12% at 95% (1 - 0.05^(1/24) = 11.7%). A later rung-filling claim at 5% needs about 59 seeds.
+- "Not within 80 passes (320 presentations)", never "never".
+
+**Pre-written expectations (held weakly).** `combined`: ACCEPTED, later problems near fresh cost.
+`protect.full`: DOES NOT LEARN at problems 7 and 8; problem 9 unsolved too; problem 10 (old pair again)
+solved. A failure of `combined` on the RETURN problems (9, 10) would show that holding word lines alone does
+not survive answers alternating.
+
+**Limits written now.** Bare learner, all-new words only (stream B's reused words stay the separate, larger
+cost amendment 1 showed); four later problems; no growth. Growth is added in a later amendment once the real
+binding exists (the reviewers' line); nothing here is a claim about the engine.
+
+**Seeds.** TWENTY-FOUR fresh dev seeds from the owner's board through the coordinator, one read, no reserve;
+numbers and board line written on the dated line below before any seed.
+- Seed block (dated line, 2026-12-05 19:50Z, written before any seed ran): dev seeds 48665-48688, claimed on
+  the owner's board, SEEDS.md line 94 (DEV only, one read, no reserve; order keys 148665-148688; board 94
+  lines, sha256 7b542021eedd127b10e6a12df584e4cd978e183e4153be8b30f6ec1121ec52a2). The world of a seed is its
+  position in the block. The reading is opened once, with exactly this command on the two filed row files:
+  `python -m snn_data_lake.instruments.g10_shared_weights read3 FRESH CARRIED 48665 24`
+  (first seed 48665, count 24; the reading refuses any other set of seeds). Order: this line, fresh rows
+  filed, carried rows, the reading.
+- Pins on the outside-kill line (both reviewers, relayed 19:30Z and 19:31Z; written here after the fresh rows
+  had run, 37 seconds with no kill and no re-run, and BEFORE any carried row; disclosed as late by that much):
+  (1) a re-run of a seed is allowed only if its file holds no row and no summary for that seed; anything of
+  that seed present is a crashed seed, not a kill; if partial rows exist for a killed seed the run stops and
+  comes back to both reviewers; (2) nothing from a killed process is looked at; (3) no re-run after the
+  reading has been opened; (4) each re-run is listed in the result note by seed with its cause.
+
+Sample size (P1) for amendment 3: twenty-four seeds. The co-primaries are counts, not means, so no SD sizes
+them: co-primary 1 is "zero on every seed", whose reach is the 11.7% bound above; co-primary 2 is a share, 21
+of 24. Effect for the report-only cost line: 4 presentations, SD about 6 (amendment 2's
+sizing). One look, no spending; the block is the cap; a co-primary that cannot be read is UNREAD and nothing
+further is tried on these seeds.
+
+## Amendment 4 (r1, 2026-12-05 20:10Z: both reviewers found r0 sound; their five rulings folded; frozen before the return-cost fixture look ran, and it takes no cell from that look; r1 CONFIRMED by both reviewers at 1948ab1; instrument built 20:35Z, commands `fresh4`, `carried4`, `read4`; no seed claimed): `combined` on REUSED words with conflicting answers (stream B)
+
+Amendment 3 judged `combined` on all-new words only. Stream B (`sep4` TRAIN, 17 problems) reuses words: a
+later problem's context words were met in earlier problems. The earlier reads on stream B used GREET and GOAL
+throughout: there `combined` lost nothing and solved every seed, but cost about 62 presentations more than
+fresh per problem (first testbed +61.8, amendment 1 +61.9: 70.6 against 9.0); those reads had no conflicting
+answers. This read asks whether `combined` still keeps everything AND still learns when later problems on
+reused words take different answers. It fills no rung. Everything not named is plan r2 and amendments 1 to 3
+unchanged, including amendment 3's reading guards, crash rule and kill-line pins.
+
+**Stream (stream B's words).** Per seed, problems 0 to 12 as generated (GREET, GOAL); then FOUR later
+problems, indices 13 to 16, each as generated except for its answers: 13 = P1 (INTEROCEPT, MEMORY), 14 = P2
+(ATTENTION, SAFETY), 15 = P1 again, 16 = GREET and GOAL again. Pairs by amendment 3's rule. Relabelling is
+the instrument's, on its own copies; the generator and the sealed scorer are untouched.
+
+**Cells.** Judged: `combined`, ONE cell. Reported, gating nothing: `protect.full` (expected not to learn),
+`a` (expected to forget), `frozenfill` (kept at reviewer A's wish: its gap to `combined` shows what holding
+the word lines costs; reviewer B would have dropped it). `plant.swap` on the unswitched stream. `fillfreeze`
+and `answer.rows` are dropped.
+
+**Co-primaries for `combined` (both must hold for ACCEPTED), as amendment 3:**
+1. RETENTION: zero items of every earlier SOLVED problem lost, at the end and at the worst epoch, on every
+   seed; readable only if the plant loses on every seed.
+2. LEARNING: each of the four later problems solved within the cap on at least 21 of 24 seeds; a later
+   problem is readable only if the fresh `combined` learner reaches 21 of 24 on it, else UNREAD.
+Labels: ACCEPTED, FORGETS, DOES NOT LEARN, BOTH FAIL, UNREAD. ACCEPTED states each later problem's solved
+count and reads "on stream B's reused words, two alternative pairs".
+
+**Cost does not gate ACCEPTED (both reviewers).** Carried minus fresh per later problem is reported with
+amendment 2's interval labels and censoring. On same-answers problems `combined` already costs about 62 more
+than fresh on this stream; so an ACCEPTED here is worded "keeps and learns, at N times a fresh learner's
+cost", N written from the table, and never "no harm". An ACCEPTED is never read as "this scales".
+
+**The scale reading (second, named, pre-written; `combined` only; gates nothing).** On the same-answers
+problems 1 to 12, per seed: the paired cost above fresh (carried minus the fresh `combined` learner's cost on
+the same problem) against the problem's position in the stream, fitted by least squares to give one slope
+per seed, in presentations per problem held. Read from the mean slope over the 24 seeds and its two SE:
+- COST GROWS WITH WHAT IS HELD: the lower end is above zero;
+- FLAT: the upper end is below 0.33 presentations per problem (less than one pass of four presentations of
+  growth across the twelve problems; the small slope, stated now);
+- NOT RESOLVED: anything else.
+Printed beside it (reviewer B's simpler contrast): mean paired cost above fresh on problems 9 to 12 minus
+that on problems 1 to 4, paired by seed, with its two-SE interval. The label comes from the slope
+alone; the contrast is a check (reviewer A's pin, 20:02Z): if the two disagree the reading is NOT RESOLVED.
+"Disagree", fixed now: the slope says GROWS and the contrast's interval is not wholly above zero; or the
+slope says FLAT and the contrast's interval is not wholly below 4 presentations (one pass). The number 0.33
+for FLAT is written here before any seed (reviewer B's pin): it is one pass of four presentations spread
+over the twelve problems, the plan's smallest effect expressed as a slope. A capped sitting counts at the cap; the
+count of capped sittings on problems 1 to 12 is printed, and with any capped carried sitting the slope is a
+lower bound (FLAT is then not allowed). The capped counts (carried and fresh) are stated next to the scale label in
+the result note (reviewer A).
+The consequence sentence, fixed now (both reviewers): if COST GROWS WITH WHAT IS HELD, the sentence for the
+owner says that the protection's cost grows with the number of problems held, that it does not scale on a
+fixed set of lines, that this is the measured case for growth, and that `combined` is not named a route on
+reused inputs until the growth rung has been read.
+
+**After an unsolved problem.** As amendment 3: the stream continues; an unsolved problem's items are not
+"earlier items" and are reported on their own line.
+
+**Pre-written expectations (held weakly).** Retention holds (held lines are put back). Learning is the open
+half: a later problem's context-word lines are held, so only its two labelled words' lines can move, and the
+held lines carry earlier votes for GREET or GOAL that cannot change; the new pair must overcome them through
+two lines. Expected: slower than on stream A, some sittings capped; whether 21 of 24 is reached is not
+predicted. `protect.full`: unsolved on 13 to 15.
+
+**Limits written now.** No item is repeated with a different answer: the conflict here is between a NEW
+item's answer and the old votes of its reused context words; the same item with two answers is outside this
+read (reviewer A). Bare learner, no growth; one family (`sep4`), two alternative pairs, four later
+problems; 24 seeds bound a per-seed loss rate below about 12%; `combined` is told which lines are always on.
+Nothing here is a claim about the engine, the live learner, or growth.
+
+**Settled in r1 (both reviewers):** later indices 13 to 16; cost does not gate; `fillfreeze` dropped,
+`frozenfill` kept report-only; the return-cost fixture look does NOT report first: this amendment is frozen
+before it and takes no cell from it.
+
+**Seeds.** TWENTY-FOUR fresh dev seeds from the owner's board through the coordinator (the author proposes no
+numbers: the board is not in the repository); one read, no reserve; the dated line carries the board line and
+the exact read command before any seed.
+
+Sample size (P1) for amendment 4: twenty-four seeds, as amendment 3: the co-primaries are counts (zero losses
+on every seed, reach 11.7% at 95%; 21 of 24 solved per later problem). Measured SD for the report-only cost
+line: on stream B the carried-minus-fresh difference under `combined` had 2 SE 4.8 and 7.0 on eight seeds
+(SD about 7 to 10). Effect: 4 presentations for the cost line; for the scale reading the small slope 0.33 presentations per
+problem, with no measured SD of a per-seed slope yet (owed: the reading prints it; with it unknown, NOT
+RESOLVED is a possible outcome and is reported as such). Target: none for either report-only line. One look, no
+spending; the block is the cap; futility: UNREAD is reported as such and nothing further is tried on these
+seeds.
+

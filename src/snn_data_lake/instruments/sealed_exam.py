@@ -1,0 +1,405 @@
+r"""G10 design rule 5 (DRAFT amendment, 2026-12-05): the exam is scored by a SEPARATE process from a SEALED store.
+
+THREE processes (reviewers A+B, 2026-12-05). The DRIVER (`administer`) spawns the SCORER and the EXAMINEE and relays
+lines between their pipes; the examinee (the brain) is reached only by pipes and is handed nothing else. The scorer
+alone holds the labels of the held-out read. The seed reaches the scorer as the first line on its stdin, never on a
+command line. A sitting is G2's problem contract (`taught_problems.Problem`, unchanged; no second contract, P2):
+
+  repeat: one TEACH epoch (labels on the wire: teaching is what a learner is given), then one label-free read of
+  the split with a fresh read index, judged with the contract's own `solved`. The sitting is SOLVED when the
+  contract's `solves_stably` holds (solved at each of the last `STABLE` epoch-end reads; a first solved read alone
+  would be a first-passage test that favours noisy settings, reviewer A) AND one confirming read of the `future`
+  split is solved. It stops there, or when the next epoch would pass the presentation cap.
+
+The COST is counted by the scorer itself: `presentations` = taught presentations when the stable run of solved
+reads began (G10's primary cost, reviewers' round 2). The examinee cannot write that counter. The scorer stops at a
+presentation `cap`; that is a backstop, NOT G10's compute budget B. Ticks the examinee reports ride along as
+`reported_ticks`, UNSEALED, for a cross-check only. G10's tick budget B is enforced by harness code in the
+brain's process; when it stops, `take` tells the scorer and the row is closed `budget_spent`, censored.
+The scorer appends an "opened" row before the first turn and a "closed" row at the end, both
+hash-chained, in a store disjoint from the arm's home (the home is passed explicitly; an absent home is refused).
+The first sitting counts: a repeat (tag, problem, seed, split) is refused. The driver gets a receipt (row count,
+head digest) to record in the campaign record; `read_scores(store, receipt)` refuses a dropped tail.
+
+  serve(...)        the scorer side (`python -m snn_data_lake.instruments.sealed_exam serve STORE HOME`)
+  take(...)         the examinee side: `teach(turns)` on teach turns, `route(turns)` on read turns
+  administer(...)   the driver: spawns both, relays, returns (taught presentations acked, receipt); the receipt
+                    also carries the examinee's CPU seconds at its first turn (boot) and at the end, and its
+                    live child-process count, as the driver measured them (the compute guard)
+  read_scores(...)  the ANALYSIS side: the rows, after verifying the chain (and the receipt when given)
+
+Limits, stated. (1) The seal is that the examinee is never TOLD the store's path or the seed; nothing here stops a
+process that goes looking on the same machine. (2) ONE scorer per store at a time: two scorers appending to one
+store break the chain, so a run uses its own store and its driver sits arms one after another. (3) The positive
+control is a rote memoriser, so this exam measures how FAST a problem is learned, not generalisation; licensed
+sentences stay inside that. (4) A killed scorer leaves an "opened" row with no "closed" row: `void_sittings` lists
+them, and each voids that seed for every arm. (5) The stop itself tells the examinee it was solved, and the examinee is taught during the
+sitting; so the campaign must sit the exam on a COPY of the arm's home that is discarded afterwards (proposed to the
+reviewers, not yet ruled), or the exam leaks into the arm. It does not measure compute: `reported_ticks` is the
+examinee's word. No consumer exists yet (G10's runners are unbuilt): scaffolding under P0's guard, no capability
+claimed.
+
+Bare invocation (run_selfchecks): a rote examinee (a separate process that only memorises what it is taught) is
+recorded solved, its stable run starting at the first epoch (the positive control), a constant answerer is censored at the cap, and the reds fire:
+store inside the home, home absent, tampered row, dropped tail, repeat sitting, a label on a read turn.
+Deterministic; ASCII-only prints; builds no Brain, touches no lake.
+"""
+
+import hashlib
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from snn_data_lake.instruments import problem_generator as pg
+from snn_data_lake.instruments import taught_problems as tp
+
+#: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
+GRADIENT_CLAIM = {
+    "serve": (
+        "NOT_A_RULE",
+        "judges answers with the problem contract's predicate; no weight moves",
+    ),
+    "take": (
+        "NOT_A_RULE",
+        "relays turns to the caller's teach and route callables; moves no weight itself",
+    ),
+}
+
+SCORES = "exam_scores.jsonl"
+_GENESIS = hashlib.sha256(b"sealed_exam.v2").hexdigest()
+_KEY = ("tag", "problem", "seed", "split")
+
+
+class _Spent(Exception):
+    """The examinee reported that its tick budget B ran out: the sitting ends censored."""
+
+
+class Unsealed(ValueError):
+    """The store is not sealed from the examinee, a sitting is repeated, or the chain does not verify."""
+
+
+def _digest(prev, body):
+    return hashlib.sha256((prev + json.dumps(body, sort_keys=True)).encode("ascii")).hexdigest()
+
+
+def check_sealed(store, homes):
+    """Refuse no home, or a store that is inside (or contains) any of the examinee's homes. `homes` is one
+    path or several: the arm's home AND the discarded copy the sitting runs on."""
+    homes = [homes] if isinstance(homes, (str, Path)) else list(homes or ())
+    if not homes or not all(homes):
+        raise Unsealed("the examinee's home must be passed explicitly")
+    store = Path(store).resolve()
+    for home in (Path(h).resolve() for h in homes):
+        if store == home or home in store.parents or store in home.parents:
+            raise Unsealed(f"exam store {store} and home {home} are not disjoint")
+    return store
+
+
+def read_scores(store, receipt=None):
+    """The analysis side: every row, after verifying the hash chain; with a driver `receipt`, also that
+    no tail was dropped. A broken link or a mismatch raises."""
+    path, prev, rows = Path(store) / SCORES, _GENESIS, []
+    lines = path.read_text(encoding="ascii").splitlines() if path.exists() else []
+    for n, line in enumerate(lines):
+        row = json.loads(line)
+        body = {k: v for k, v in row.items() if k != "digest"}
+        if body.get("prev") != prev or row.get("digest") != _digest(prev, body):
+            raise Unsealed(f"{path}: row {n} does not chain")
+        prev = row["digest"]
+        rows.append(row)
+    if receipt is not None:
+        n = receipt["rows"]
+        if len(rows) < n or (rows[n - 1]["digest"] if n else _GENESIS) != receipt["head"]:
+            raise Unsealed(f"{path}: does not match the receipt {receipt}")
+    return rows
+
+
+def void_sittings(rows):
+    """Sittings with an "opened" row and no "closed" row: the scorer was killed. Each makes its (problem,
+    seed) VOID for every arm; it is counted and never retaken."""
+    closed = {tuple(r[k] for k in _KEY) for r in rows if r["kind"] == "closed"}
+    return [r for r in rows if r["kind"] == "opened" and tuple(r[k] for k in _KEY) not in closed]
+
+
+def receipt(store):
+    """What the driver records OUTSIDE the store after a sitting: the row count and the head digest."""
+    rows = read_scores(store)
+    return {"rows": len(rows), "head": rows[-1]["digest"] if rows else _GENESIS}
+
+
+def _append(store, body):
+    rows = read_scores(store)
+    prev = rows[-1]["digest"] if rows else _GENESIS
+    body = dict(body, prev=prev)
+    with open(Path(store) / SCORES, "a", encoding="ascii", newline="\n") as f:
+        f.write(json.dumps(dict(body, digest=_digest(prev, body)), sort_keys=True) + "\n")
+
+
+def serve(store, home, inp, out):
+    """The scorer. The job (tag, problem, seed, split, cap) is the first line on `inp`; `tag` names the
+    sitting (arm, generation, run seed) and is recorded verbatim. `home`: one path or several."""
+    store = check_sealed(store, home)
+    store.mkdir(parents=True, exist_ok=True)
+    job = json.loads(inp.readline())
+    key = {k: job[k] for k in _KEY}
+    if any(all(r[k] == key[k] for k in _KEY) for r in read_scores(store)):
+        raise Unsealed(f"repeat sitting {key}: the first sitting counts")
+    try:  # one world per store, registered problems never beside generated ones, no testbed-only family
+        pg.scoreable(key["problem"])
+        pg.same_home([r["problem"] for r in read_scores(store)], key["problem"])
+    except pg.Refused as exc:
+        raise Unsealed(str(exc)) from exc
+    problem, seed, split = pg.resolve(key["problem"]), key["seed"], key["split"]
+    if job["cap"] < tp.STABLE * len(problem.items(seed, "teach")):
+        raise Unsealed(
+            f"cap {job['cap']} is below the stable run's length: no sitting could be solved"
+        )
+    _append(store, dict(key, kind="opened", cap=job["cap"]))
+    count = {"taught": 0, "ticks": 0}
+
+    def ask(turn, phase):
+        msg = {"text": turn.text, "role": turn.role, "phase": phase}
+        if phase == "teach" and turn.label is not None:
+            msg["label"] = turn.label
+        out.write(json.dumps(msg) + "\n")
+        out.flush()
+        reply = json.loads(inp.readline())
+        count["ticks"] += int(reply.get("ticks", 0))
+        if reply.get("spent"):
+            raise _Spent
+        return reply["answer"]
+
+    def read(which, read_index):
+        reads = []
+        for episode in problem.episodes(seed, which, read_index=read_index):
+            out.write(json.dumps({"episode": True}) + "\n")
+            for turn in episode:
+                answer = ask(turn, "read")
+                if turn.role == "probe":
+                    reads.append((answer, turn.label))
+        return tp.solved(problem, seed, which, reads)
+
+    body, ends, taught_at = dict(key, kind="closed", solved=False), [], []
+    try:
+        for k, epoch in enumerate(problem.teach_epochs(seed, job["cap"])):
+            if count["taught"] + len(epoch) > job["cap"]:
+                break
+            for episode in epoch:
+                out.write(json.dumps({"episode": True}) + "\n")
+                for turn in episode:
+                    ask(turn, "teach")
+                count["taught"] += 1
+            ends.append(read(split, k))  # a fresh read index each epoch
+            taught_at.append(count["taught"])
+            if tp.solves_stably(ends):  # the contract's rule, not a first passage
+                # INTENDED: a failed confirming read ENDS the sitting, unsolved, censored at the cap
+                body["confirmed"] = read("future", 0)
+                body["solved"] = body["confirmed"]
+                break
+    except _Spent:  # the brain-side harness stopped at B: unsolved, censored, not abandoned
+        body.update(solved=False, budget_spent=True)
+    except (ValueError, KeyError, TypeError) as exc:  # the examinee hung up or went off-protocol
+        body.update(solved=False, abandoned=type(exc).__name__)
+    # the cost: presentations taught when the stable run of solved reads BEGAN
+    # an unsolved sitting is censored at the scorer's FIXED cap, so no arm's score depends on another's
+    onset = taught_at[len(ends) - tp.STABLE] if body["solved"] else job["cap"]
+    body.update(
+        presentations=onset,
+        taught=count["taught"],
+        censored=not body["solved"],
+        reported_ticks=count["ticks"],
+    )
+    _append(store, body)
+    out.write(json.dumps({"done": True, "presentations": count["taught"]}) + "\n")
+    out.flush()
+
+
+def take(inp, out, route, teach=None, ticks=None, stop=()):
+    """The examinee. `teach(turns_so_far)` sees teach turns (labels attached), `route(turns_so_far)` answers
+    read turns (label-free); `ticks()` may report ticks spent since its last call. If either callable raises
+    an exception of a type in `stop` (the harness's budget-spent error), the scorer is told the budget is
+    spent and closes the sitting censored. Returns the count acked."""
+    seen = []
+    while True:
+        line = inp.readline()
+        if not line:  # the driver hung up (a refused sitting)
+            return None
+        msg = json.loads(line)
+        if msg.get("done"):
+            return msg["presentations"]
+        if msg.get("episode"):
+            seen = []
+            continue
+        seen.append(tp.Turn(msg["text"], msg["role"], msg.get("label")))
+        try:
+            if msg["phase"] == "teach":
+                reply = {"answer": teach(tuple(seen)) if teach else None}
+            else:
+                reply = {"answer": route(tuple(seen))}
+        except stop:
+            reply = {"answer": None, "spent": True}
+        if ticks:
+            reply["ticks"] = ticks()
+        out.write(json.dumps(reply) + "\n")
+        out.flush()
+
+
+def _spawn(argv):
+    return subprocess.Popen(
+        argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="ascii"
+    )
+
+
+def administer(store, home, job, examinee_argv, *, wire=None):
+    """The driver: spawn the scorer and the examinee, relay between them. `wire` collects every line the
+    examinee was sent. Returns (taught presentations acked, receipt)."""
+    check_sealed(store, home)
+    homes = [home] if isinstance(home, (str, Path)) else list(home)
+    scorer = _spawn([sys.executable, "-m", __spec__.name, "serve", str(store), *map(str, homes)])
+    examinee = _spawn(list(examinee_argv))
+    with scorer, examinee:
+        scorer.stdin.write(json.dumps(job) + "\n")
+        scorer.stdin.flush()
+        acked = cpu = boot = kids = None
+        while line := scorer.stdout.readline():
+            if wire is not None:
+                wire.append(line)
+            msg = json.loads(line)
+            reply = ""
+            if (
+                "text" in msg and boot is None
+            ):  # the first turn: CPU so far is boot on the lake copy
+                boot, _ = _cpu_seconds(examinee.pid)
+            if msg.get("done"):  # the examinee still waits for this line: read its CPU now
+                cpu, kids = _cpu_seconds(examinee.pid)
+            try:
+                examinee.stdin.write(line)
+                examinee.stdin.flush()
+                if "text" in msg:
+                    reply = examinee.stdout.readline()
+            except OSError:  # the examinee is gone: the scorer records the sitting abandoned
+                pass
+            if msg.get("done"):
+                acked = msg["presentations"]
+                break
+            if "text" in msg:
+                scorer.stdin.write(reply if reply.endswith("\n") else "\n")
+                scorer.stdin.flush()
+        for p in (scorer, examinee):
+            try:
+                p.stdin.close()
+            except OSError:
+                pass
+        if scorer.wait() != 0:
+            raise Unsealed(f"scorer exited {scorer.returncode}")
+    return acked, dict(
+        receipt(store), examinee_cpu_s=cpu, examinee_boot_cpu_s=boot, examinee_children=kids
+    )
+
+
+def _cpu_seconds(pid):
+    """(user + system CPU seconds, live child-process count) of the examinee, read by the DRIVER (the
+    compute guard's reading; works on Windows and POSIX). Children's CPU is NOT counted, so the count is
+    returned: a sitting with any child at its end is flagged (the tree has a growth backend that runs in a
+    child process; a G10 arm must grow in-process). (None, None) if the examinee is gone."""
+    import psutil
+
+    try:
+        proc = psutil.Process(pid)
+        t = proc.cpu_times()
+        return t.user + t.system, len(proc.children(recursive=True))
+    except psutil.Error:
+        return None, None
+
+
+def _examinee(kind):
+    """Fixture examinees, each its own process. `rote` memorises (episode texts -> label) from teaching;
+    `const` answers one string; `quit` hangs up; `forker` is rote with a live child process; `fadeN` is
+    rote for its first N probe answers, then wrong; `spendN` is rote whose budget ends after N taught items."""
+    if kind == "quit":
+        return 0
+    if kind == "forker":  # red: an examinee that holds a child process through the sitting
+        subprocess.Popen(
+            [sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE
+        )
+    fade = int(kind[4:]) if kind.startswith("fade") else None
+    spend = int(kind[5:]) if kind.startswith("spend") else None
+    rote, answered, memory = kind != "const", [0], {}
+
+    def teach(turns):
+        if spend is not None and len(memory) >= spend:
+            raise OverflowError("fixture budget spent")
+        if turns[-1].label is not None:
+            memory[tuple(t.text for t in turns)] = turns[-1].label
+
+    def route(turns):
+        answered[0] += turns[-1].role == "probe"
+        if not rote or (fade is not None and answered[0] > fade):
+            return "x"
+        return memory.get(tuple(t.text for t in turns), "no-such-answer")
+
+    take(sys.stdin, sys.stdout, route, teach, stop=(OverflowError,))
+    return 0
+
+
+def _fixture(kind):
+    return [sys.executable, "-m", __spec__.name, "examinee", kind]
+
+
+def _refused(fn, what):
+    try:
+        fn()
+    except Unsealed:
+        return
+    raise AssertionError(f"red: {what}")
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["serve"]:
+        try:
+            serve(argv[1], argv[2:], sys.stdin, sys.stdout)
+        except Unsealed as exc:
+            print(f"sealed_exam REFUSED: {exc}", file=sys.stderr)
+            return 2
+        return 0
+    if argv[:1] == ["examinee"]:
+        return _examinee(argv[1])
+    pid, seed, split = "i.S0C1", 9900, "validation"
+    epoch = len(tp.PROBLEMS[pid].items(seed, "teach"))
+    with tempfile.TemporaryDirectory() as tmp:
+        store, home, wire = Path(tmp) / "exam", Path(tmp) / "home", []
+        job = {"tag": "rote", "problem": pid, "seed": seed, "split": split, "cap": 12 * epoch}
+        n, first = administer(store, home, job, _fixture("rote"), wire=wire)
+        administer(store, home, dict(job, tag="const"), _fixture("const"))
+        closed = [r for r in read_scores(store) if r["kind"] == "closed"]
+        got = [(r["solved"], r["presentations"], r["taught"]) for r in closed]
+        stable = tp.STABLE * epoch
+        assert got == [(True, epoch, stable), (False, 12 * epoch, 12 * epoch)], closed
+        assert n == stable and closed[0]["confirmed"] and closed[1]["censored"]
+        assert not void_sittings(read_scores(store))
+        sent = [json.loads(line) for line in wire]
+        assert not any("label" in m for m in sent if m.get("phase") == "read"), "red: wire"
+        _refused(lambda: check_sealed(home / "exam", home), "a store inside the home was accepted")
+        _refused(lambda: check_sealed(store, None), "an absent home was accepted")
+        _refused(
+            lambda: administer(store, home, job, _fixture("rote")), "a repeat sitting was served"
+        )
+        end = receipt(store)
+        path = store / SCORES
+        text = path.read_text(encoding="ascii")
+        path.write_text("".join(text.splitlines(True)[:-1]), encoding="ascii")
+        _refused(lambda: read_scores(store, end), "a dropped tail verified")
+        assert read_scores(store, first)  # an earlier receipt still holds on the longer chain
+        path.write_text(text.replace("true", "false", 1), encoding="ascii")
+        _refused(lambda: read_scores(store), "a tampered row verified")
+    print(
+        f"sealed_exam OK: rote stable from {epoch} taught; const censored at {12 * epoch}; 5 reds fired"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
