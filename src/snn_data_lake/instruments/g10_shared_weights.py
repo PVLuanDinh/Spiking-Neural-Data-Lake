@@ -65,18 +65,46 @@ PASS_SHARE = 7 / 8
 OTHER = {"GREET": "INTEROCEPT", "GOAL": "MEMORY"}
 
 
+# Amendment 3: pairs by rule from the learner's own list order (GREET, INTEROCEPT, GOAL, MEMORY, ATTENTION,
+# SAFETY, ...): remove GREET and GOAL, P1 = the next two (amendment 2's), remove them, P2 = the next two.
+PAIRS = {"switched": OTHER, "p2": {"GREET": "ATTENTION", "GOAL": "SAFETY"}}
+A3_ANSWERS = ("GREET", "GOAL", "INTEROCEPT", "MEMORY", "ATTENTION", "SAFETY")
+A3_FORMS = ("same",) * 7 + (
+    "switched",
+    "p2",
+    "switched",
+    "same",
+)  # problems 7 to 10 are the later four
+JUDGED_A3 = ("combined", "protect.full")
+CELLS_A3 = (
+    "combined",
+    "protect.full",
+    "a",
+    "fillfreeze",
+    "frozenfill",
+    "answer.rows",
+    "plant.swap",
+)
+A3_SHARE = 21 / 24
+
+
 class _Switched(tp.Problem):
+    pair = OTHER
+
     def label(self, seed, item, pass_k=0, split="teach", read_index=0):
-        return OTHER[super().label(seed, item, pass_k=pass_k, split=split, read_index=read_index)]
+        own = super().label(seed, item, pass_k=pass_k, split=split, read_index=read_index)
+        return self.pair[own]
 
 
-def switched(pid):
+def switched(pid, form="switched"):
     pg.draw(pid)
-    return _Switched(pid, "gen")
+    problem = _Switched(pid, "gen")
+    problem.pair = PAIRS[form]
+    return problem
 
 
 def _label(pid, it, form):
-    return OTHER[pg.label(it)] if form == "switched" else pg.label(it)
+    return pg.label(it) if form == "same" else PAIRS[form][pg.label(it)]
 
 
 def stream_ids(stream, world):
@@ -129,12 +157,14 @@ def tail_excluded(learner):
     learner._deposit, learner.stack.stabilize = noting, trimmed
 
 
-def put_back(learner, lines):
+def put_back(learner, lines, rows=None):
     """After the whole deposit (stabilizers included) the lines `lines(learner)` names are put back, with
-    their consolidation cascade and its reference weight."""
+    their consolidation cascade and its reference weight. With `rows`, only on the rows it names."""
     deposit, cons = learner._deposit, learner.stack._cons
 
     def kept(li, code, d):
+        if rows is not None and li not in rows(learner):
+            return deposit(li, code, d)
         neuron, hold_ = learner.neurons[li], sorted(lines(learner))
         w = list(neuron.w)
         cas = None if cons is None or cons._cas[li] is None else copy.deepcopy(cons._cas[li])
@@ -240,6 +270,9 @@ def build(seed, cell):
             put_back(learner, lambda u: u._fixture_held | _idle(u))
         else:
             put_back(learner, lambda u: u._fixture_held)
+    elif cell == "answer.rows":  # protect.full's lines, put back only on the current answers' rows
+        learner._fixture_held, learner._fixture_full, learner._fixture_rows = set(), True, set()
+        put_back(learner, lambda u: u._fixture_held, lambda u: u._fixture_rows)
     elif cell == "frozenfill":  # the filler lines never move; word lines as found, nothing held
         track_active(learner)
         put_back(learner, lambda u: u._fixture_filler)
@@ -269,21 +302,54 @@ def _answers(learner, pid):
     return out
 
 
-def _forms(pids, switch_last):
+def _forms(pids, switch_last, forms=None):
+    if forms is not None:
+        return list(forms)[: len(pids)]
     return ["same"] * (len(pids) - 1) + ["switched" if switch_last else "same"]
 
 
+def _rows_for(learner, pid, form):
+    """The output rows of the two answers the problem uses (the answer.rows cell puts back only there)."""
+    learner._fixture_rows = {learner.responses.index(_label(pid, it, form)) for it in pg.items(pid)}
+    return sorted(learner.responses[li] for li in learner._fixture_rows)
+
+
+def filler_weight(learner, pid):
+    """Per answer of amendment 3: summed weight on the lines that are on for every item of the problem
+    with no word on them (the always-on background lines)."""
+    fill = None
+    for it in pg.items(pid):
+        stimulus = text_features(pg.text(it), learner.n_in)
+        code = learner.encode(stimulus)
+        on = {
+            k
+            for k, t in enumerate(code)
+            if stimulus[k] == 0 and learner._psp(learner.t_post - t) > 0
+        }
+        fill = on if fill is None else fill & on
+    return {
+        name: round(sum(learner.neurons[learner.responses.index(name)].w[k] for k in fill), 6)
+        for name in A3_ANSWERS
+    }
+
+
 def _problem(pid, form):
-    return switched(pid) if form == "switched" else None
+    return None if form == "same" else switched(pid, form)
 
 
-def fresh_rows(seed, world, stream, cell, order, n=None, switch_last=False):
+def _fresh_sit(seed, cell, pid, form, order):
+    learner = build(seed, cell)
+    _rows_for(learner, pid, form)
+    return gd.sit(learner, pid, seed + order * ORDER_KEY, CAP, _problem(pid, form))
+
+
+def fresh_rows(seed, world, stream, cell, order, n=None, switch_last=False, forms=None):
     """Each problem of the stream alone on a fresh learner of the cell, under episode order `order`.
     With `switch_last` the last problem is sat with the other pair of answers (amendment 2)."""
-    pids = stream_ids(stream, world)[:n]
+    pids = stream_ids(stream, world)[: n if forms is None else len(forms)]
     return [
         dict(
-            gd.sit(build(seed, cell), pid, seed + order * ORDER_KEY, CAP, _problem(pid, form)),
+            _fresh_sit(seed, cell, pid, form, order),
             form=form,
             arm="fresh",
             seed=seed,
@@ -294,17 +360,19 @@ def fresh_rows(seed, world, stream, cell, order, n=None, switch_last=False):
             index=i,
             id=pid,
         )  # fmt: skip
-        for i, (pid, form) in enumerate(zip(pids, _forms(pids, switch_last), strict=True))
+        for i, (pid, form) in enumerate(zip(pids, _forms(pids, switch_last, forms), strict=True))
     ]
 
 
-def carried_rows(seed, world, stream, cell, n=None, switch_last=False):
+def carried_rows(seed, world, stream, cell, n=None, switch_last=False, forms=None):
     """The stream taught problem after problem on one learner of the cell: (per-problem rows, summary).
     With `switch_last` the last problem is taught with the other pair of answers (amendment 2)."""
     learner, pids = build(seed, cell), stream_ids(stream, world)[:n]
-    forms = _forms(pids, switch_last)
-    rows, then, solved, worst, after_rest = [], [], [], 0, 0
-    epoch = {"taught": 0, "worst": 0, "upto": 0}
+    if forms is not None:
+        pids = pids[: len(forms)]
+    a3, forms = forms is not None, _forms(pids, switch_last, forms)
+    rows, then, solved, worst, after_rest, worst_solved = [], [], [], 0, 0, 0
+    epoch = {"taught": 0, "worst": 0, "worst_solved": 0, "upto": 0}
     learn = learner.learn_turn
 
     def counting(utterance, firewall_intent, feedback=None):
@@ -320,15 +388,17 @@ def carried_rows(seed, world, stream, cell, n=None, switch_last=False):
             epoch["upto"] and epoch["taught"] % epoch["n"] == 0
         ):  # an epoch of the current problem ended
             epoch["worst"] = max(epoch["worst"], lost(epoch["upto"]))
+            epoch["worst_solved"] = max(epoch["worst_solved"], lost(epoch["upto"], True))
         return out
 
     learner.learn_turn = counting
 
-    def lost(upto):
+    def lost(upto, solved_only=False):
         return sum(
             was and not now
-            for pid, flags in zip(pids[:upto], then, strict=False)
-            for was, now in zip(flags, right(learner, pid), strict=True)
+            for pid, form, flags in zip(pids[:upto], forms, then, strict=False)
+            if not solved_only or pid in solved
+            for was, now in zip(flags, right(learner, pid, form), strict=True)
         )
 
     for i, pid in enumerate(pids):
@@ -346,6 +416,7 @@ def carried_rows(seed, world, stream, cell, n=None, switch_last=False):
             replay_from(learner, solved, seed)
             taught = learner._fixture_replayed
         epoch.update(taught=0, upto=i, n=len(pg.items(pid)), pid=pid, form=forms[i], wrong={})
+        put_rows = _rows_for(learner, pid, forms[i])
         try:
             out = gd.sit(learner, pid, seed, CAP, _problem(pid, forms[i]))
         except OverflowError:  # the learner's own arithmetic ran away under this cell: void here
@@ -365,6 +436,7 @@ def carried_rows(seed, world, stream, cell, n=None, switch_last=False):
             if hasattr(learner, "_fixture_frozen"):
                 learner._fixture_frozen = True
         worst = max(worst, lost(i))
+        worst_solved = max(worst_solved, lost(i, True))
         rows.append(
             dict(
                 out,
@@ -383,6 +455,10 @@ def carried_rows(seed, world, stream, cell, n=None, switch_last=False):
                 wrong_by_label=dict(epoch["wrong"]),
             )  # fmt: skip
         )
+        if a3:
+            rows[-1]["filler_weight"] = filler_weight(learner, pid)
+        if cell == "answer.rows":
+            rows[-1]["rows_put_back"] = put_rows
     for row, pid, flags in zip(rows, pids, then, strict=True):
         now = right(learner, pid, row["form"])
         row["right_end"] = sum(now)
@@ -395,6 +471,7 @@ def carried_rows(seed, world, stream, cell, n=None, switch_last=False):
     return rows, {
         "arm": "summary", "seed": seed, "world": world, "stream": stream, "cell": cell,
         "worst_boundary_loss": worst, "worst_epoch_loss": max(worst, epoch["worst"]),
+        "worst_epoch_loss_solved": max(worst_solved, epoch["worst_solved"]),
         "lost_after_rest": after_rest,
     }  # fmt: skip
 
@@ -599,6 +676,122 @@ def k_reading(fresh, carried, stream="A"):
     return out
 
 
+def a3_fresh(seed, world, forms=A3_FORMS, later=4):
+    """Amendment 3's fresh rows for one seed: each later problem alone, in its own form, on a fresh
+    learner of every cell but the plant."""
+    first = len(forms) - later
+    return [
+        row
+        for cell in CELLS_A3[:-1]
+        for row in fresh_rows(seed, world, "A", cell, 0, forms=forms)[first:]
+    ]
+
+
+def a3_carried(fresh_file, seed, world, forms=A3_FORMS):
+    """Amendment 3's carried rows for one seed: every cell on the stream with its later problems in their
+    forms; the plant on the unswitched stream. Refuses before the fresh rows are filed."""
+    if not pathlib.Path(fresh_file).is_file():
+        raise FileNotFoundError(f"{fresh_file}: the fresh rows are filed before any carried row")
+    out = []
+    for cell in CELLS_A3:
+        rows, summary = carried_rows(
+            seed, world, "A", cell, forms=["same"] * len(forms) if cell == PLANT else forms
+        )
+        out += [*rows, summary]
+    return out
+
+
+def a3_reading(fresh, carried, later=4, share=A3_SHARE):
+    """Amendment 3, per cell. Co-primary 1: zero items of earlier SOLVED problems lost at the end and at
+    the worst epoch on every seed (readable only if the plant loses on every seed). Co-primary 2: each
+    later problem solved on the share of seeds (a problem is readable only if the fresh twin reaches the
+    share). ACCEPTED needs both; a co-primary that cannot be read makes the cell UNREAD."""
+    rows = [r for r in carried if r["arm"] == "carried"]
+    seeds = sorted({r["seed"] for r in rows})
+    need = share * len(seeds)
+    last = max(r["index"] for r in rows)
+    plant = {s: 0 for s in seeds}
+    for r in rows:
+        if r["cell"] == PLANT:
+            plant[r["seed"]] += r["lost_end"]
+    plant_ok = all(v > 0 for v in plant.values())
+    out = {}
+    for cell in sorted({r["cell"] for r in rows} - {PLANT}):
+        mine = [r for r in rows if r["cell"] == cell]
+        summaries = [r for r in carried if r["arm"] == "summary" and r["cell"] == cell]
+        twin = {(r["seed"], r["index"]): r for r in fresh if r["cell"] == cell}
+        lost_end = sum(r["lost_end"] for r in mine if r["solved"])
+        worst = sum(r.get("worst_epoch_loss_solved", 0) for r in summaries)
+        crashed = sum("crashed" in r for r in summaries)
+        solved, fresh_solved, unsolved, unread, cost, filler = {}, {}, [], [], {}, {}
+        for index in range(last - later + 1, last + 1):
+            at = {r["seed"]: r for r in mine if r["index"] == index}
+            solved[str(index)] = sum(r["solved"] for r in at.values())
+            fresh_solved[str(index)] = sum(twin[s, index]["solved"] for s in at)
+            if fresh_solved[str(index)] < need:
+                unread.append(index)
+            unsolved += [
+                {"seed": s, "index": index, "fresh_cost": twin[s, index]["cost"],
+                 "fresh_solved": twin[s, index]["solved"]}
+                for s, r in sorted(at.items())
+                if not r["solved"]
+            ]  # fmt: skip
+            diffs = [r["cost"] - twin[s, index]["cost"] for s, r in at.items()]
+            lower = sum(not r["solved"] for r in at.values())
+            upper = sum(not twin[s, index]["solved"] for s in at)
+            cost[str(index)] = {
+                "carried": statistics.fmean(r["cost"] for r in at.values()),
+                "fresh": statistics.fmean(twin[s, index]["cost"] for s in at),
+                "difference": statistics.fmean(diffs),
+                "two_se": _two_se(diffs),
+                "reading": k_label(statistics.fmean(diffs), _two_se(diffs), lower, upper),
+            }
+            filler[str(index)] = {
+                name: statistics.fmean(r["filler_weight"][name] for r in at.values())
+                for name in next(iter(at.values())).get("filler_weight", {})
+            }
+        apart = [r for r in mine if not r["solved"]]
+        keeps = None if not plant_ok or crashed else lost_end == 0 and worst == 0
+        readable = [i for i in solved if int(i) not in unread]
+        learns = (
+            False
+            if any(solved[i] < need for i in readable)
+            else None
+            if unread or crashed
+            else True
+        )
+        label = {
+            (True, True): "ACCEPTED",
+            (False, True): "FORGETS",
+            (True, False): "DOES NOT LEARN",
+            (False, False): "BOTH FAIL",
+        }.get((keeps, learns), "UNREAD")
+        out[cell] = {
+            "judged": cell in JUDGED_A3,
+            "label": label if cell in JUDGED_A3 else "not judged",
+            "would_read": label,
+            "seeds": len(seeds),
+            "retention_holds": keeps,
+            "learning_holds": learns,
+            "plant_loses_on_every_seed": plant_ok,
+            "crashed": crashed,
+            "lost_end_solved": lost_end,
+            "seeds_losing": len({r["seed"] for r in mine if r["solved"] and r["lost_end"]}),
+            "worst_epoch_loss_solved": worst,
+            "solved_by_problem": solved,
+            "fresh_solved_by_problem": fresh_solved,
+            "unread_problems": unread,
+            "unsolved": unsolved,
+            "unsolved_problem_items": {
+                "right_at_own_end": sum(r.get("right_then", 0) for r in apart),
+                "of_those_lost_later": sum(r["lost_end"] for r in apart),
+            },
+            "cost_by_problem": cost,
+            "filler_weight_after": filler,
+        }
+    return out
+
+
 # ---- the command line -------------------------------------------------------------------------------
 
 
@@ -688,6 +881,12 @@ def main(argv):
         _append(args[1], a2_carried(args[0], int(args[2]), int(args[3])))
     elif command == "read2":  # FRESH CARRIED
         print(json.dumps(k_reading(_load(args[0]), _load(args[1])), indent=1, sort_keys=True))
+    elif command == "fresh3":  # OUT SEED WORLD
+        _append(args[0], a3_fresh(int(args[1]), int(args[2])))
+    elif command == "carried3":  # FRESH OUT SEED WORLD
+        _append(args[1], a3_carried(args[0], int(args[2]), int(args[3])))
+    elif command == "read3":  # FRESH CARRIED
+        print(json.dumps(a3_reading(_load(args[0]), _load(args[1])), indent=1, sort_keys=True))
     elif command == "read":
         m = json.loads(pathlib.Path(args[2]).read_text(encoding="ascii"))
         print(json.dumps(reading(_load(args[0]), _load(args[1]), m), indent=1, sort_keys=True))

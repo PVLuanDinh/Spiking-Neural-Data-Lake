@@ -276,7 +276,7 @@ cost of 4 with SD 6, and above 0.8 at SD 7; sixteen seeds would give about 0.75.
 block is the cap; futility: NOT RESOLVED is reported as such and nothing further is tried on these seeds.
 
 
-## Amendment 3 (DRAFT r1, 2026-12-05 19:05Z: the reviewers' rulings on r0 folded; judged cells and both co-primaries FROZEN here before the fixture "why" look reports; the solved share settled at 21 of 24; nothing built, no seed claimed): `combined` against `protect.full` when later problems conflict
+## Amendment 3 (r2, 2026-12-05 19:30Z: r1 confirmed by both reviewers at 299cd58, with its judged cells and both co-primaries frozen before the fixture "why" look reported; r2 adds the one extra reported cell the look earned, with the reviewers' four lines; instrument built; no seed claimed): `combined` against `protect.full` when later problems conflict
 
 Amendment 2 showed the two freezes that held everything (`protect.full`, `fillfreeze`) do not learn a later
 problem with a different pair of answers within 320 presentations, while `combined` (fillers never trained,
@@ -295,6 +295,22 @@ the sealed scorer are untouched.
 **Cells (FROZEN).** Judged: `combined` and `protect.full`. Reported: `a`, `fillfreeze`, `frozenfill`.
 `plant.swap` on the unswitched stream for the retention read's visibility. The fixture "why" look may add at
 most ONE further cell, reported and not judged; it changes nothing else here.
+
+**The one extra reported cell (r2; accepted by both reviewers after the look; NOT judged): `answer.rows`.**
+1. Its rule, exactly: `protect.full`'s held lines (the word lines and always-on lines of every solved
+   problem), but the put-back applies ONLY on the rows of the two answers the current problem uses; on every
+   other row the deposit and its row rewrites stand. Rows where the put-back is skipped: at problems 0 to 6
+   and at problem 10 (answers GREET, GOAL), every row except GREET's and GOAL's; at problems 7 and 9
+   (INTEROCEPT, MEMORY), every row except INTEROCEPT's and MEMORY's, so GREET's and GOAL's rows are free
+   there; at problem 8 (ATTENTION, SAFETY), every row except ATTENTION's and SAFETY's. (The look's
+   OLD-ROWS-FREE variant skipped only the old pair's rows and kept the other five rows put back; this is the
+   reviewers' exact form of it, disclosed as not identical.)
+2. Its weakness, disclosed: it leaves the earlier word lines of answers not in use unprotected. All-new words
+   hide that (a later problem's texts do not use them), and the look had only two earlier problems.
+3. Its expectation, stated now: it may lose items on the return problems (9 and 10), most likely at 10, where
+   GREET and GOAL are trained again on rows that were free during problems 7 to 9.
+4. Reported for every cell: the summed weight on the always-on background lines, per answer (GREET, GOAL,
+   INTEROCEPT, MEMORY, ATTENTION, SAFETY), after each later problem.
 
 **Co-primaries, per judged cell (FROZEN; both must hold for ACCEPTED):**
 1. RETENTION: zero items of every earlier SOLVED problem lost, at the end of the stream and at the worst

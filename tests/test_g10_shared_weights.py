@@ -500,3 +500,101 @@ def test_only_the_two_judged_cells_get_a_label_in_the_k_reading():
     out = sw.k_reading(*_k_rows())
     assert out["fillfreeze"]["judged"] and out["fillfreeze"]["label"] != "not judged"
     assert not out["frozenfill"]["judged"] and out["frozenfill"]["label"] == "not judged"
+
+
+# ---- amendment 3: several conflicting later problems ----
+
+FORMS4 = ["same", "switched", "p2", "same"]
+
+
+def test_a_stream_with_forms_teaches_each_problem_with_its_own_pair():
+    rows, summary = sw.carried_rows(SEED, 0, "A", "a", forms=FORMS4)
+    assert [r["form"] for r in rows] == FORMS4
+    assert set(rows[1]["answers"]) == {"INTEROCEPT", "MEMORY"} and rows[1]["solved"]
+    assert set(rows[2]["answers"]) == {"ATTENTION", "SAFETY"} and rows[2]["solved"]
+    assert set(rows[2]["filler_weight"]) == set(sw.A3_ANSWERS)
+    assert summary["worst_epoch_loss_solved"] <= summary["worst_epoch_loss"]
+
+
+def test_the_answer_rows_cell_puts_lines_back_only_on_the_rows_named():
+    learner = sw.build(SEED, "answer.rows")
+    stimulus = sw.text_features(pg.text(pg.items(sw.stream_ids("A", 0)[0])[0]), learner.n_in)
+    k = next(i for i, x in enumerate(stimulus) if x != 0)
+    learner._fixture_held, learner._fixture_rows = {k}, {0}
+    code, before = learner.encode(stimulus), [n.w[k] for n in learner.neurons[:2]]
+    learner._deposit(0, code, 1.0)
+    learner._deposit(1, code, 1.0)
+    assert learner.neurons[0].w[k] == before[0]  # a named row: the held line is put back
+    assert learner.neurons[1].w[k] != before[1]  # any other row: free
+
+
+def test_the_answer_rows_cell_names_the_rows_of_the_current_problems_answers():
+    rows, _ = sw.carried_rows(SEED, 0, "A", "answer.rows", forms=FORMS4[:2])
+    assert rows[1]["rows_put_back"] == ["INTEROCEPT", "MEMORY"]
+    assert rows[0]["rows_put_back"] == ["GOAL", "GREET"]
+
+
+def _a3_rows(lost=0, carried_solved=24, fresh_solved=24, plant_lost=1, cell="combined"):
+    fresh, carried = [], []
+    for seed in range(24):
+        for index in range(7):
+            base = {"seed": seed, "stream": "A", "index": index, "arm": "carried", "cost": 8}
+            carried.append(
+                {**base, "cell": cell, "solved": True, "lost_end": lost if index == 0 else 0}
+            )
+            carried.append({**base, "cell": sw.PLANT, "solved": True, "lost_end": plant_lost})
+        for index in range(7, 11):
+            base = {"seed": seed, "stream": "A", "index": index, "cell": cell, "cost": 8}
+            fresh.append({**base, "arm": "fresh", "solved": seed < fresh_solved})
+            carried.append(
+                {**base, "arm": "carried", "lost_end": 0, "right_then": 4}
+                | {"solved": seed < carried_solved, "filler_weight": {"GREET": 1.0}}
+            )
+        carried.append(
+            {
+                "arm": "summary",
+                "seed": seed,
+                "stream": "A",
+                "cell": cell,
+                "worst_epoch_loss_solved": 0,
+            }
+        )
+    return fresh, carried  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "label"),
+    [
+        ({}, "ACCEPTED"),
+        ({"carried_solved": 21}, "ACCEPTED"),
+        ({"lost": 1}, "FORGETS"),
+        ({"carried_solved": 20}, "DOES NOT LEARN"),
+        ({"lost": 1, "carried_solved": 20}, "BOTH FAIL"),
+        ({"fresh_solved": 20}, "UNREAD"),  # the fresh twin misses the share: an instrument fault
+        ({"plant_lost": 0}, "UNREAD"),  # the retention read cannot see a loss
+    ],
+)
+def test_the_amendment_3_label_needs_both_co_primaries(kwargs, label):
+    out = sw.a3_reading(*_a3_rows(**kwargs))["combined"]
+    assert out["label"] == label and out["judged"]
+    assert out["solved_by_problem"] == {
+        str(i): min(24, kwargs.get("carried_solved", 24)) for i in range(7, 11)
+    }
+
+
+def test_amendment_3_lists_each_unsolved_sitting_beside_its_fresh_twin():
+    out = sw.a3_reading(*_a3_rows(carried_solved=22))["combined"]
+    assert len(out["unsolved"]) == 2 * 4 and out["unsolved"][0]["fresh_cost"] == 8
+
+
+def test_amendment_3_rows_cover_the_judged_and_reported_cells(tmp_path):
+    fresh = sw.a3_fresh(SEED, 0, forms=FORMS4, later=2)
+    assert {r["cell"] for r in fresh} == set(sw.CELLS_A3) - {sw.PLANT}
+    assert {(r["index"], r["form"]) for r in fresh} == {(2, "p2"), (3, "same")}
+    with pytest.raises(FileNotFoundError, match="fresh rows are filed"):
+        sw.a3_carried(tmp_path / "none", SEED, 0, forms=FORMS4)
+    filed = tmp_path / "fresh.jsonl"
+    filed.write_text("{}\n", encoding="utf-8")
+    rows = sw.a3_carried(filed, SEED, 0, forms=FORMS4)
+    plant = [r for r in rows if r["cell"] == sw.PLANT and r["arm"] == "carried"]
+    assert {r["form"] for r in plant} == {"same"} and {r["cell"] for r in rows} == set(sw.CELLS_A3)
