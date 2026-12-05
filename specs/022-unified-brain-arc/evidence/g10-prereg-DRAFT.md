@@ -77,7 +77,7 @@ composed head before freeze (`rsi-policy-constants-census-2026-12-05.md`, sectio
 | rung | contrasts, ALL required on both co-primaries |
 |---|---|
 | 1 | FROZEN vs AMNESIC |
-| 2 | RSI vs FROZEN; RSI vs SHAM-RANDOM; RSI vs SHAM-SELECT (also the chooser-frozen reading); RSI vs KNOWLEDGE-FROZEN; RSI vs TUNED-FIXED (non-inferiority is not enough: RSI must be better under the planted shift, and not worse on the stationary stream) |
+| 2 | RSI vs FROZEN; RSI vs SHAM-RANDOM; RSI vs SHAM-SELECT; RSI vs CHOOSER-FROZEN (attribution; whether it is required or report-only is for the reviewers); RSI vs KNOWLEDGE-FROZEN; RSI vs TUNED-FIXED (non-inferiority is not enough: RSI must be better under the planted shift, and not worse on the stationary stream) |
 | 3 | RSI vs ONE-LEVEL (the pinned primary). TRANSPLANT is reported, never tested. |
 
 A rung is tested only if the rung below it is MET (fixed sequence), so the rungs spend no alpha against each other.
@@ -140,7 +140,8 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 
 | item | from |
 |---|---|
-| the selector at its initial weight with learning off is exactly uniform (else SHAM-SELECT and chooser-frozen split) | this thread |
+| DONE 2026-12-05: the untrained selector is NOT uniform (a fixed pick per seed), so SHAM-SELECT and CHOOSER-FROZEN are two arms | this thread |
+| a target form for lake-value candidates (the selector's firewall admits only `.py` targets today) | this thread, with the reviewers |
 | the archive record's fields: name, before, after, generation, source, schema version, kind | this thread |
 | the many-problem generator with TRAIN / KEEP / EXAM and disjoint families; the multi-pass family proven on the generator | with G2 (PR 19) |
 | the amnesic-twin and yoked-sham runners (the sealed scorer is built) | this thread, on the engine landing stack (PRs 18, 23); they also need the per-generation harness below |

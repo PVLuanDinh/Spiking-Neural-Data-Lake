@@ -1,4 +1,4 @@
-# G10 -- compounding, self-improving, recursive; and self-directed multi-step problem solving: top-goal amendment (DRAFT r3)
+# G10 -- compounding, self-improving, recursive; and self-directed multi-step problem solving: top-goal amendment (DRAFT r3.2)
 
 > **Status: DRAFT r3 amendment. UNCERTIFIED. NOT TO MERGE. No pre-registration is frozen and no brain has been run.**
 > - r0 = commit `688ba2cb`, written 2026-12-05 statically against `origin/main` `f37dd1bf`.
@@ -135,7 +135,8 @@ episodes and attempts are reported beside the cost, never summed into it. Retent
 | AMNESIC | a fresh brain each generation | 1 |
 | FROZEN | every writable value fixed at generation 0 | 2; also the forgetting reference (D4) |
 | SHAM-RANDOM | random direction, no keep-or-revert, sizes yoked to the paired RSI run | 2 |
-| SHAM-SELECT | random proposals with the same keep-or-revert rule, sizes yoked. This IS the chooser-frozen arm: a selector frozen at generation 0 has no experience and picks uniformly, so one arm serves both readings and keeps this one name (section 6, F1) | 2 |
+| SHAM-SELECT | uniformly random proposals with the same keep-or-revert rule, sizes yoked | 2 |
+| CHOOSER-FROZEN (r3.2) | the real selector with its weights frozen at their initial value. NOT the same as SHAM-SELECT: the owed check found the untrained selector returns one fixed candidate, set by its seed, on every call (section 6, F1) | 2, attribution (reviewer A's arm) |
 | TUNED-FIXED | best fixed values from an outside search at the same evaluation budget; per-generation ceiling under the shift | 2, deciding |
 | KNOWLEDGE-FROZEN | the selector's learned weights stop learning after generation 0 (its knowledge is frozen), self-change continues | 2: is the chooser's learning what helps |
 | ONE-LEVEL | the selector's weights learn; its three learning-rule values are fixed at generation 0 | 3, the pinned contrast |
@@ -204,9 +205,16 @@ menu holds zero candidates on main. G10 uses this selector and builds no second 
    as the exam and the safety files (both reviewers); the reward polarities and the [0, 1] weight clip, fixed.
    ONE-LEVEL = weights learn, those three fixed at generation 0. Rung 3 = the brain also
    changes those three and beats ONE-LEVEL. Reviewer A asked for a CHOOSER-FROZEN arm; reviewer B noted a selector
-   with no experience picks at random, which is SHAM-SELECT. Resolved here: they are the same arm, named SHAM-SELECT.
-   OWED check before freeze: that the selector at `_W0` with learning off is exactly uniform over the menu (ties and
-   jitter included); if it is not, the two arms are split again.
+   with no experience picks at random, which is SHAM-SELECT. r3 resolved them as one arm on the condition
+   that the selector at `_W0` with learning off is exactly uniform over the menu. **CHECKED 2026-12-05 (r3.2): it
+   is not.** `propose` is a pure function of the selector's seed and the menu: with equal weights the order is the
+   blast radius, then a hash of (seed, id), so it returns the SAME candidate on every call until an outcome moves a
+   weight (`tests/test_selfbuild_selector_untrained.py`, three tests, run in the cloud environment). So the arms
+   are split again: SHAM-SELECT draws uniformly at random; CHOOSER-FROZEN is the real selector with frozen weights.
+   Two further facts from the same read, for the reviewers: (a) the selector has no exploration of its own; it is
+   greedy on the learned weight and moves off a candidate only after a negative outcome, which matters for how
+   quickly a small menu is covered; (b) its firewall admits only `.py` targets under `src/snn_data_lake/`, so a
+   lake-value candidate has no legal target today and the settings source needs a declared target form.
 3. **The selector is reused, not its code-patch path.** One selector, two candidate sources; G10 candidates are lake
    values only. The code-edit source holds zero candidates in every G10 arm, with a red: no source file changes
    during a run.
@@ -277,4 +285,6 @@ can close a strict-boot lake). The first write of this kind on the REAL lake is 
 - **Reviewer B, round 1:** claim compounding as part one with an amnesic twin. ADOPTED (D1).
 - **Reviewer A, round 1:** code self-edit barred from the writable set at ratification. WITHDRAWN by A in round 2;
   r2 wrongly recorded it as adopted and r3 removes it from D6.
-- **Reviewer A:** accepted rows 4 and 8 (D4, D8) as worded. A's CHOOSER-FROZEN arm is kept under the name SHAM-SELECT.
+- **Reviewer A:** accepted rows 4 and 8 (D4, D8) as worded. A's CHOOSER-FROZEN arm stands as its own arm (r3.2).
+- **Reviewer B / author r3:** an untrained selector picks at random, so CHOOSER-FROZEN equals SHAM-SELECT. REFUTED
+  by the owed check (r3.2): the untrained selector is a fixed-order picker.
