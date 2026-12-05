@@ -22,6 +22,14 @@ the join-fed caller thread (draft PR 31, docs/handoff/JOIN-CALLER-DESIGN-1205.md
    rebuilt pool, then the carrier restore and the fingerprint check. A join row with no journaled `params` is REFUSED
    (unverifiable), as `rebuild_joined_pool` already refuses it. `apply_join` itself refuses a row for another N and a
    row whose staged params differ from the journaled ones.
+   **Fold of reviewers C + D (2026-12-05 09:01Z):** the join row is written ahead but the record is flushed only at
+   the night block and at close, so after a kill the lake can hold N+1 joins and a record at N. So the replay stops
+   when the pool has the record's size (`len(rec["fired"])`, no format change), the record is restored and checked
+   there, and the later join rows are then applied onto the running pool as the live join applies them (carriers
+   kept, the new unit at rest). The at-rest fallback the reviewers allowed for "a bundle in flight" cannot arise: a
+   record's fingerprint is refused with a bundle in flight, so a restored pool's rings are empty. A join watermark in
+   the record waits for the ONE reservoir-binding version change agreed with Phase B (PR 33); this branch does not bump
+   the version. The loop is `KernelLsmPool.replay_joins` beside the pool class; brain.py calls it.
 2. `reservoir_from_joins(seed, joins)`: the same rebuild with no carrier, for a lake that holds join rows but no
    reservoir record. The structure comes back; the continuation (carriers) starts at rest, and the restore note says so.
 3. **Brain wiring, NOT in this commit (sequenced with the live writer).** Reviewer inputs relayed 2026-12-05 08:55Z
@@ -64,6 +72,25 @@ the join-fed caller thread (draft PR 31, docs/handoff/JOIN-CALLER-DESIGN-1205.md
   by PR 31. This restore reads `params`, `n`, `sign`, `pre_row`, `w_row`, `retargeted` and `encoder_row` only, so a
   digest in place of `retired_feed` does not touch it. A structure checkpoint (a derived cache with a ledger
   watermark) is owed for scale (C4).
+- **C7. Folded reviewer findings (C + D, 2026-12-05 09:01Z), with their owners.**
+  - Row kinds: a pool-affecting kind the replay does not apply (`leave`, PR 31's reversible mask) is REFUSED by name
+    (`UNBUILT_POOL_ROWS`), never skipped. Leave replay is built when PR 31 fixes its row format; the replay is to read
+    the row's format version.
+  - A pool tag in the join row, before the first live join (rows are immortal): PR 31's format.
+  - The no-record path verifies less: apply_join's journaled check covers the recurrent wiring only, not the encoder
+    row or the sign. The join row needs a digest covering both: PR 31's format.
+  - Encoder swaps: the binding includes `input_crc` (the encoder) and an encoder swap is not journaled. Once PR 14's
+    encoder or the copy-form transport swaps the brain's encoder, a swapped encoder plus joins refuses every boot
+    unless the swap is journaled and replayed in lake order with the joins.
+  - Two replay loops (`replay_joins` and `rebuild_joined_pool`) exist until T117a splits the latter; `replay_joins`
+    carries the dated line.
+  - P3: the `joins` argument has no Brain caller. It lands stacked with the join-fed caller (T117a, the Brain
+    wiring commit is its caller). Boot order there: join and leave rows replayed interleaved with the posed events in
+    lake order, AND each posed event records the pool size it read and refuses a mismatch. Scale (C4) owed as agreed.
+  - C2 (fail closed) narrowed: the boot refuses only when the join replay itself refuses. The recovery step,
+    non-destructive and named in the refusal: the refused record is kept under `reservoir_pool.refused.*`, and the
+    owner may restart on the joined structure with carriers at rest (`reservoir_from_joins`), which loses only the
+    continuation, never a join.
 - **C5. D3 (adaptive threshold) interaction.** D3's binding change (the threshold rule recorded in the reservoir's
   binding) goes into the same `_reservoir_binding`. That threshold depends only on each tick's drive, so a joined pool
   restores under it the same way.

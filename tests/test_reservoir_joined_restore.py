@@ -88,3 +88,26 @@ def test_join_rows_alone_rebuild_the_structure_with_carriers_at_rest():
     assert pool.params_fingerprint() == live.params_fingerprint()
     assert np.array_equal(pool.signs, live.signs) and np.array_equal(pool.w_in, live.w_in)
     assert pool.count == 0 and not pool._s.any()
+
+
+def test_a_record_flushed_between_two_joins_restores_and_then_takes_the_later_join():
+    """A kill after a join's write-ahead row and before the next record flush (reviewers C, D)."""
+    live = B.make_reservoir(SEED)
+    _feed(live, 4, 1)
+    rows = [_join(live, 1, 41)]
+    _feed(live, 3, 2)
+    rec = json.loads(json.dumps(B.reservoir_carrier(live, SEED, 7)))  # the last flush, at N + 1
+    rows.append(_join(live, -1, 42))  # journaled and applied, then the process dies
+    pool, ticks = B.restore_reservoir(rec, SEED, joins=rows)
+    assert ticks == 7 and pool.n == live.n == rp.N + 2
+    assert pool.fingerprint() == live.fingerprint()
+
+
+def test_a_pool_affecting_row_the_replay_does_not_apply_is_refused_by_name():
+    live, rows = _grown()
+    rec = B.reservoir_carrier(live, SEED, 12)
+    leave = {"kind": "leave", "unit_id": 41}
+    with pytest.raises(ValueError, match="REFUSED: a 'leave' row"):
+        B.restore_reservoir(rec, SEED, joins=[*rows, leave])
+    with pytest.raises(ValueError, match="REFUSED: a 'leave' row"):
+        B.reservoir_from_joins(SEED, [rows[0], leave])
