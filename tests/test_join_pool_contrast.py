@@ -99,3 +99,15 @@ def test_c1_prints_its_detectable_effect_and_reads_a_null_only_when_powered():
     assert tight["label"] == "NULL (powered)" and tight["mde"] <= fr.POOL_MARGIN
     loose = fr.pool_c1_reading(0.3 * rng.standard_normal(6))
     assert loose["mde"] > fr.POOL_MARGIN and loose["label"] in ("INCONCLUSIVE", "DIFFERENT")
+
+
+def test_every_arm_feeds_born_units_bases_drive_bit_for_bit():
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    base = fr.pool_arm(48300, "BASE", 0)
+    for name in ("rank1", "multi"):
+        ref, ys0 = fr.pool_stream(48300, name, base, n=20)
+        for arm in ("JOIN", "ISOLATED", "BORN_LARGE"):
+            got, ys = fr.pool_stream(48300, name, fr.pool_arm(48300, arm, 4), n=20)
+            assert np.array_equal(ys, ys0)
+            assert all(np.array_equal(g[: rp.N], r) for g, r in zip(got, ref, strict=True))

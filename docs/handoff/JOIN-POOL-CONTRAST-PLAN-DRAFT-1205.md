@@ -193,3 +193,8 @@ confirmatory block is asked for. The planted-harm red (e) is read on these seeds
   OMP/OPENBLAS=1 but wrote NO host line (E1 writes `host()` first; owed in the re-run);
   seeds are <= 999,999 (yes); C1 partly measures the 32 extra readout features, which the
   BORN_LARGE arm controls for (disclosed).
+- C+D (17:04Z) asked for a red on (a): `test_every_arm_feeds_born_units_bases_drive_bit_for_bit`
+  (tests/test_join_pool_contrast.py) checks that JOIN, ISOLATED and BORN_LARGE get BASE's
+  targets and BASE's drive on units 0-255 bit for bit, for rank1 and multi. It passes on the
+  runner code the pilot used (cc25185c has the same pool_stream). Pairing held in the pilot;
+  the red is new.
