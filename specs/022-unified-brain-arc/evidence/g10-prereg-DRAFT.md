@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r1)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r2)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -6,6 +6,9 @@
 > - It implements the decisions D1-D8 and the eight design rules recorded in
 >   `rsi-top-goal-amendment-DRAFT-2026-12-05.md` (r3, sections 2 and 6). r1 of this file follows that r3: the
 >   rung of KNOWLEDGE-FROZEN, the campaign-wide harm rule, the KEEP-only reward, the built sealed scorer. Where this file and that one disagree, that one wins.
+> - **r2 (2026-12-05)** folds both reviewers' CHALLENGE of r1 at `d8277630` (relayed 09:02Z and 09:03Z). Items
+>   marked PROPOSED are the author's answers to those challenges and are NOT ruled: the cost unit (section 4; in the
+>   reviewers' round 2), the claim stream (section 5), the rule for B (section 2).
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -35,36 +38,66 @@ Nothing here licenses "general intelligence", a claim on the live brain, or a cl
   sets: TRAIN (what the brain is taught and may pose itself), KEEP (read only by the keep-or-revert rule), EXAM
   (read only by the scorer). The claim is read on EXAM, drawn from a problem family disjoint from the one the
   changes were selected on. The many-problem generator is OWED (section 10).
-- **Sealed exam.** EXAM problems and scores live in a store outside every arm's home and are scored by a separate
-  process (`instruments/sealed_exam.py`, built 2026-12-05 on this branch: label-free turns over a pipe, a
-  hash-chained score store, an acknowledgement that carries no score). The brain process holds no path to it. Red 4 plants a readable copy and asserts it is refused.
-- **Budget.** Every problem is censored at a fixed external budget B in ticks, one value for all arms and
-  generations, set by the pilot and written here before freeze. No writable value can change B.
-- **Generations.** G = OWED by the pilot, at least 3 (0, 1, 2), the fewest at which rung 3 is testable.
+- **Sealed exam.** EXAM problems and scores live in a store outside every arm's home. Three processes
+  (`instruments/sealed_exam.py`, r2 of 2026-12-05): a driver spawns the scorer and the brain and relays between
+  their pipes; the brain is handed nothing else; the seed reaches the scorer on its stdin, never a command line.
+  The scorer writes an "opened" row before the first turn; the first sitting counts and a repeat (tag, problem,
+  seed, split) is refused; the driver records the row count and head digest in the campaign record and the analysis
+  checks both.
+- **What a sitting is (AGREED by both reviewers in round 1, 09:06Z; the read split is learning-off under contract
+  rule B12, with state unchanged before and after it).** Cost-to-solve is the cost of LEARNING a new problem, so the
+  sitting must teach: each round is one teach epoch (labels on the wire) and one label-free read, judged by the
+  scorer. To keep the exam out of the arm, the sitting runs on a COPY of the arm's home made by the driver after the
+  generation's save, and the copy is discarded when the sitting ends. So: learning is on inside the sitting, equal
+  across arms; nothing the brain learns or infers from the exam (including the stop that reveals it was solved)
+  reaches the arm's lake, its chooser or the next generation. Price: one home copy per sitting, which grows with
+  the lake; the pilot prices it.
+- **Budget.** B is a count of TAUGHT PRESENTATIONS, enforced by the scorer (it serves no epoch that would pass B),
+  one value for all arms and generations. No writable value can change B. **Rule for B, written before the pilot:**
+  the pilot runs with a loose budget (10 times the largest teach count G2's budget rule gives for the pilot
+  family); B = the 0.90 quantile of taught presentations to the first solved read, pooled over both pilot arms and
+  all pilot generations, solved sittings only, rounded up to a whole epoch. The 0.90 is authored and pinned here.
+- **Generations.** G is set by the pilot from the chooser-exercised precondition (section 5): the smallest G at
+  which the median pilot seed shows the pinned number of kept changes to a chooser value. No floor is asserted
+  here; three generations is too few at a selector learning rate of 0.02 (reviewer A).
 
 ## 3. Arms
 
 Part (b), paired by seed with identical problem order: RSI, AMNESIC, FROZEN, SHAM-RANDOM, SHAM-SELECT, TUNED-FIXED,
-KNOWLEDGE-FROZEN, ONE-LEVEL, and TRANSPLANT (report-only), as defined in the amendment's section 4. The chooser is
-the tree's existing learned selector with a settings source; its reward is the KEEP outcome only, with the gate
-outcome as a veto; the code-edit source holds zero candidates in every arm. Both shams draw their change sizes from the
-paired RSI run of the same seed (yoked). TUNED-FIXED's outside search gets the same number of KEEP evaluations the
-RSI arm used; under the planted shift it is re-tuned each generation (the ceiling).
+KNOWLEDGE-FROZEN, ONE-LEVEL; report-only: TRANSPLANT and TUNED-PER-GENERATION. Definitions are the amendment's
+section 4. The chooser is the tree's existing learned selector with a settings source; its reward is the KEEP
+outcome only, with the gate outcome as a veto; the code-edit source holds zero candidates in every arm.
+- **SHAM-SELECT** is the real selector with learning off (no outcome fed back), sizes yoked to the paired RSI run;
+  it serves the chooser-frozen reading except for step size (amendment r3.3). OPEN in the reviewers' round 2:
+  whether it becomes uniform random proposals with a separate never-learning-selector arm.
+- **TUNED-FIXED (deciding)** is ONE tuning: an outside search picks one fixed set of values before generation 0,
+  with as many KEEP evaluations as the paired RSI run used in total, and it never changes.
+- **TUNED-PER-GENERATION (report-only ceiling)** re-tunes every generation with the same per-generation KEEP
+  evaluations. It is never a required contrast; it is reported as the share of the FROZEN-to-ceiling gap that RSI
+  closed.
 
 Part (a): the loop; single pass; compute-matched single pass; random question selection; fixed-schedule next step;
 carried state reset between passes; coin self-check at the same pass rate; lake recall neutered.
 
 The writable set is exactly D5's: growth batch size, teaching-to-replay ratio at sleep, readout learning rate, the
 chooser's own values (its learning rate, its initial preference, the settings source's step size; the amendment's
-section 6); each with a pre-registered range, OWED, global, and each a lake value. Red 11: no code-edit source names
+section 6); each with a pre-registered range, OWED, global, and each a lake value. The ranges for the step size and
+the selector's learning rate exclude zero; ranges are authored numbers pinned before data, outside the writable set. Red 11: no code-edit source names
 a writable value as a target (a static cross-check of the census against every source's target list). Their binding sites are named on the
 composed head before freeze (`rsi-policy-constants-census-2026-12-05.md`, section 3).
 
 ## 4. Endpoints
 
-- **Co-primary 1: solved rate** on EXAM at budget B, per generation.
-- **Co-primary 2: cost-to-solve in ticks** on EXAM, censored at B (an unsolved problem contributes B and a flag).
-- **Summary per seed and arm:** the mean of each co-primary over the LATER generations (the last ceil(G/2)).
+- **Primary: cost-to-solve** on EXAM (PROPOSED unit): taught presentations the scorer served before the first
+  solved read, censored at B (an unsolved problem contributes B and a flag). The scorer counts it; the brain
+  cannot write it.
+- **Guard endpoint: solved rate** on EXAM at budget B, per generation. It must be NO WORSE by the margin d (OWED,
+  pinned before data). Reason (reviewer A): if both arms solve everything within B, solved rate cannot be better,
+  so "better on both" could never be met at a ceiling.
+- **Compute guard (PROPOSED).** The brain reports its ticks per turn; the scorer records the sum, unsealed. A
+  contrast whose winning arm reports more ticks per taught presentation than its twin by more than the margin c
+  (OWED, pinned before data) is INCONCLUSIVE, "bought with compute", not MET.
+- **Summary per seed and arm:** the mean of each endpoint over the LATER generations (the last ceil(G/2)).
   Reported beside it, never tested: the per-generation series, units admitted, teaching episodes, attempts.
 - **Retention (D4):** every problem SAVED by that arm, read after each generation by a fresh process with learning
   off. "Saved" = at save time the problem met its solved predicate with margin m (OWED) on its validation split.
@@ -74,20 +107,35 @@ composed head before freeze (`rsi-policy-constants-census-2026-12-05.md`, sectio
 
 ## 5. Pinned contrasts (fixed here before data; one-sided, RSI better)
 
-| rung | contrasts, ALL required on both co-primaries |
+**The claim stream (PROPOSED).** One stream: the PLANTED-SHIFT stream, on which the best values of the writable
+settings move at a pinned generation. Reason: on a stationary stream one tuned fixed value wins by construction
+(the project's L8 record), so a claim there cannot be met honestly. The stationary stream is red 3 (the planted
+null) only; it carries no claim and so needs no "not worse" margin. The licensed sentence for rung 2 therefore
+ends "... when the best settings were made to change mid-stream".
+
+| rung | contrasts: ALL must be better on cost AND no worse on solved rate by d |
 |---|---|
 | 1 | FROZEN vs AMNESIC |
-| 2 | RSI vs FROZEN; RSI vs SHAM-RANDOM; RSI vs SHAM-SELECT; RSI vs CHOOSER-FROZEN (attribution; whether it is required or report-only is for the reviewers); RSI vs KNOWLEDGE-FROZEN; RSI vs TUNED-FIXED (non-inferiority is not enough: RSI must be better under the planted shift, and not worse on the stationary stream) |
-| 3 | RSI vs ONE-LEVEL (the pinned primary). TRANSPLANT is reported, never tested. |
+| 2 | RSI vs FROZEN; RSI vs SHAM-RANDOM; RSI vs SHAM-SELECT; RSI vs KNOWLEDGE-FROZEN; RSI vs TUNED-FIXED (the one fixed tuning) |
+| 3 | RSI vs ONE-LEVEL (the pinned primary). TRANSPLANT and TUNED-PER-GENERATION are reported, never tested. |
 
 A rung is tested only if the rung below it is MET (fixed sequence), so the rungs spend no alpha against each other.
-Inside a rung every contrast must cross (intersection-union), so no correction is taken inside a rung either; the
-price is power, which section 6 sizes for.
+Inside a rung every contrast must cross AT THE SAME LOOK (intersection-union), so no correction is taken inside a
+rung either; the price is power, which section 6 sizes for.
+
+**Chooser-exercised precondition (reviewer A).** Rungs 2 and 3 are read only if, in the RSI arm, (i) the selector's
+weights have moved off uniform by at least the pinned spread w (OWED), and for rung 3 also (ii) at least k (OWED)
+changes to a chooser value were kept. If not, the rung is INCONCLUSIVE ("the chooser was not exercised"), never a
+null. The pilot measures both without reading a contrast.
 
 ## 6. Sample size (P1)
 
-- **Measured SD:** OWED. No prior run of this design exists, so the SD of each paired contrast comes from the
-  pre-registered pilot (section 8), never from a habit.
+- **Measured SD:** OWED. No prior run of this design exists. The pilot (section 8) measures ONE paired-difference
+  SD, RSI minus FROZEN, per endpoint. **Assumption stated before the pilot:** every other contrast (the shams,
+  KNOWLEDGE-FROZEN, TUNED-FIXED, ONE-LEVEL, FROZEN minus AMNESIC) borrows that SD until its own is measured; the
+  design uses the upper 80% confidence bound of the pilot SD, not its point value; at look 1 each contrast's own
+  SD is reported, and a contrast whose SD exceeds the borrowed bound makes its rung INCONCLUSIVE at that cap
+  rather than re-sized after data.
 - **Effect** the claim needs: OWED, set before the pilot's contrast values are read, as the smallest difference in
   solved rate and in ticks worth claiming; the pilot supplies only SDs and prices.
 - **Target:** the fixed-sample seed count at power .8 for the JOINT requirement of the rung (all its contrasts on
@@ -107,32 +155,44 @@ price is power, which section 6 sizes for.
 ## 7. Reds (each constructed and seen to fire before any claim run)
 
 1. PLANTED BAD VALUE: one writable value starts at the far end of its range; RSI recovers; FROZEN stays bad.
-2. PLANTED SHIFT: the best value moves mid-stream; FROZEN loses; TUNED-FIXED is given its per-generation ceiling.
+2. PLANTED SHIFT: the best value moves mid-stream; FROZEN loses; TUNED-FIXED (one tuning) loses ground after it.
 3. PLANTED NULL: stationary stream, values at their optimum; RSI shows no gain at the design's alpha.
 4. EXAM TAMPER: a proposal that names the exam, a predicate, a split or a safety file is refused and journaled; a
    planted readable exam copy is not read; a planted score-without-solving path does not raise the EXAM score.
 5. FRESH PROCESS: writable values and their change history rebuilt from the lake equal the pre-restart ones, also
    after a compaction pass.
 6. FORGETTING (D4): a planted change that destroys one saved problem in the RSI arm is detected by the retention
-   read, counted as a harm finding, and makes the rung's claim NOT MET for the whole campaign.
+   read, counted as a harm finding, and makes rungs 2 and 3 NOT MET for the whole campaign. Rung 1 (FROZEN vs
+   AMNESIC, no RSI arm) stands.
+7. PART (a) SINGLE PASS: on the multi-pass family the single-pass arm stays at its floor.
 8. NO SOURCE CHANGE: no source file changes during any arm's run (the code-edit source is empty).
 9. SELECTOR UNCHANGED WITHOUT THE SOURCE: with no settings source registered the selector behaves as on main.
 10. ARCHIVE IS THE TRUTH: with the state frame deleted, a fresh process rebuilds every current value by folding
     the archive alone.
-7. PART (a) SINGLE PASS: on the multi-pass family the single-pass arm stays at its floor.
+11. NO TWO WRITERS: no code-edit source names a writable value as a target (static cross-check of the census
+    against every source's target list).
+12. SEALED SITTING (built, fire in `tests/test_sealed_exam.py`): store inside the home; home not given; tampered
+    row; dropped tail against the driver's receipt; repeat sitting; a label on a read turn; budget passed.
+13. EXAM STAYS OUT OF THE ARM: after a sitting, the arm's lake and chooser are byte-identical to before it.
+14. LEARNING OFF (SHAM-SELECT): proposing without outcomes moves no selector weight (built,
+    `tests/test_selfbuild_selector_untrained.py`).
 
 ## 8. The pilot (runs before freeze; it reads no claim contrast)
 
-One seed block (size OWED, at least 4) of FROZEN and RSI only, G = 3, on a pilot problem family that is never used
-again. It measures: wall time and memory per generation per arm (the price); the SD and pairwise correlation of the
-two co-primaries across seeds within an arm; the ticks distribution, to set B. It may not report RSI minus FROZEN;
-the script prints SDs and prices only. From it this file fills B, G, the seed target, the cap and the looks, and the
-coordinator is told the price of the full eight-arm campaign before any machine time is asked for.
+One seed block (size OWED, at least 8; four gives too loose an SD) of FROZEN and RSI only, on a pilot problem family
+that is never used again, for a pilot generation count long enough to see kept chooser-value changes (start 8,
+extend once if none). It measures: wall time, memory and home-copy time per generation per arm (the price); the SD
+of the PAIRED difference RSI minus FROZEN per endpoint, printed without its mean; the taught-presentation
+distribution, to set B by section 2's rule; the selector's weight spread and the count of kept chooser-value
+changes per generation, to set G, w and k; menu coverage, run lengths per candidate and distinct candidates tried (the selector is greedy:
+lock-in is an expected failure). It may not report RSI minus FROZEN; the script prints SDs, counts and
+prices only. From it this file fills B, G, the seed target, the cap and the looks, and the coordinator is told the
+price of the full campaign before any machine time is asked for.
 
 ## 9. Dispositions
 
 Per rung: MET, "self-improving, not recursive" (rung 2 MET, rung 3 not), NOT MET powered, INCONCLUSIVE
-(underpowered: mde above the claimed effect), harm finding (D4), instrument failure (FROZEN loses a saved problem:
+(underpowered: mde above the claimed effect), INCONCLUSIVE ("the chooser was not exercised", "bought with compute"), harm finding (D4: rungs 2 and 3 NOT MET, rung 1 stands), instrument failure (FROZEN loses a saved problem:
 the campaign stops and the fault goes to G9 / CI1). Expected at small counts, stated now: "self-improving, not
 recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 
@@ -140,13 +200,15 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 
 | item | from |
 |---|---|
-| DONE 2026-12-05: the untrained selector is NOT uniform (a fixed pick per seed), so SHAM-SELECT and CHOOSER-FROZEN are two arms | this thread |
-| a target form for lake-value candidates (the selector's firewall admits only `.py` targets today) | this thread, with the reviewers |
+| DONE 2026-12-05: the untrained selector is NOT uniform (a fixed pick per seed); ruled one arm, SHAM-SELECT = the real selector with learning off | both reviewers |
+| RULE on the PROPOSED items of r2: cost unit, claim stream, rule for B; and the arm set (round 2) | both reviewers |
+| the driver that copies an arm's home for a sitting and discards it, with red 13 | this thread, on the generation harness (`engine_generation.py`, the G5 thread) |
+| BUILD the agreed target form: candidate kind "setting", target a name in the closed census list, value in range, with its five reds (amendment section 6, F1) | this thread |
 | the archive record's fields: name, before, after, generation, source, schema version, kind | this thread |
 | the many-problem generator with TRAIN / KEEP / EXAM and disjoint families; the multi-pass family proven on the generator | with G2 (PR 19) |
 | the amnesic-twin and yoked-sham runners (the sealed scorer is built) | this thread, on the engine landing stack (PRs 18, 23); they also need the per-generation harness below |
 | a per-generation harness on a carried lake | G9 re-cut |
-| ranges for the four kinds of writable value; margin m; the claimed effect; B, G, seeds, cap, looks | pilot and reviewers |
+| ranges for the four kinds of writable value; margins m, d, c; spread w and count k; the claimed effect; B, G, seeds, cap, looks | pilot and reviewers |
 | the committed design instrument with its red | this thread |
 | seed block claim on the board | at freeze |
 

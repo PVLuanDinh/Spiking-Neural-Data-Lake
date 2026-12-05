@@ -8,46 +8,91 @@ from snn_data_lake.instruments import sealed_exam as se
 from snn_data_lake.instruments import taught_problems as tp
 
 PID, SEED, SPLIT = "i.S0C1", 9900, "validation"
+EPOCH = len(tp.PROBLEMS[PID].items(SEED, "teach"))
 
 
-def test_const_not_solved_oracle_solved_and_chain_verifies(tmp_path):
-    store, wire = tmp_path / "exam", []
-    n = se.administer(store, PID, SEED, SPLIT, "const", lambda _t: "no-such-answer", wire=wire)
-    se.administer(store, PID, SEED, SPLIT, "oracle", se._oracle(PID, SEED, SPLIT))
-    rows = se.read_scores(store)
-    assert [r["solved"] for r in rows] == [False, True]
-    assert [r["tag"] for r in rows] == ["const", "oracle"]
-    assert n == tp.PROBLEMS[PID].presentations(SEED, SPLIT)
-    # the wire carries no label, no seed, no score, no path
+def _job(tag, budget=3 * EPOCH):
+    return {"tag": tag, "problem": PID, "seed": SEED, "split": SPLIT, "budget": budget}
+
+
+def _closed(store):
+    return [r for r in se.read_scores(store) if r["kind"] == "closed"]
+
+
+def test_rote_solved_const_censored_cost_counted_by_the_scorer(tmp_path):
+    store, home, wire = tmp_path / "exam", tmp_path / "home", []
+    n, _ = se.administer(store, home, _job("rote"), se._fixture("rote"), wire=wire)
+    se.administer(store, home, _job("const"), se._fixture("const"))
+    rote, const = _closed(store)
+    assert (rote["solved"], rote["taught"], rote["censored"]) == (True, EPOCH, False)
+    assert (const["solved"], const["taught"], const["censored"]) == (False, 3 * EPOCH, True)
+    assert n == EPOCH
+    # the examinee's wire: labels on teach turns only; no seed, no score, no path
     sent = [json.loads(line) for line in wire]
-    assert all(set(m) <= {"episode", "text", "role", "done", "presentations"} for m in sent)
+    assert not any("label" in m for m in sent if m.get("phase") == "read")
+    assert any("label" in m for m in sent if m.get("phase") == "teach")
+    assert all(
+        set(m) <= {"episode", "text", "role", "phase", "label", "done", "presentations"}
+        for m in sent
+    )
     assert str(store) not in "".join(wire) and str(SEED) not in "".join(wire)
 
 
-def test_store_inside_home_refused(tmp_path):
+def test_budget_is_enforced_by_the_scorer(tmp_path):
+    store, home = tmp_path / "exam", tmp_path / "home"
+    se.administer(store, home, _job("rote", budget=EPOCH - 1), se._fixture("rote"))
+    (row,) = _closed(store)
+    assert (row["solved"], row["taught"], row["censored"]) == (False, 0, True)
+
+
+def test_store_and_home_must_be_disjoint_and_home_given(tmp_path):
     with pytest.raises(se.Unsealed):
-        se.check_sealed(tmp_path / "home" / "exam", home=tmp_path / "home")
+        se.check_sealed(tmp_path / "home" / "exam", tmp_path / "home")
     with pytest.raises(se.Unsealed):
-        se.check_sealed(tmp_path, home=tmp_path / "home")
-    assert se.check_sealed(tmp_path / "exam", home=tmp_path / "home")
+        se.check_sealed(tmp_path, tmp_path / "home")
+    with pytest.raises(se.Unsealed):
+        se.check_sealed(tmp_path / "exam", None)
+    assert se.check_sealed(tmp_path / "exam", tmp_path / "home")
 
 
 def test_tampered_row_refused(tmp_path):
     store = tmp_path / "exam"
-    se.administer(store, PID, SEED, SPLIT, "const", lambda _t: "x")
+    se.administer(store, tmp_path / "home", _job("const"), se._fixture("const"))
     path = store / se.SCORES
     path.write_text(path.read_text(encoding="ascii").replace("false", "true", 1), encoding="ascii")
     with pytest.raises(se.Unsealed):
         se.read_scores(store)
 
 
-def test_abandoned_sitting_is_recorded_not_solved(tmp_path):
-    store = tmp_path / "exam"
+def test_dropped_tail_refused_against_the_receipt(tmp_path):
+    store, home = tmp_path / "exam", tmp_path / "home"
+    _, first = se.administer(store, home, _job("a"), se._fixture("const"))
+    _, last = se.administer(store, home, _job("b"), se._fixture("const"))
+    assert se.read_scores(store, first) and se.read_scores(store, last)
+    path = store / se.SCORES
+    path.write_text(
+        "".join(path.read_text(encoding="ascii").splitlines(True)[:-1]), encoding="ascii"
+    )
+    assert se.read_scores(
+        store
+    )  # the shortened chain still verifies on its own: the receipt is the check
+    with pytest.raises(se.Unsealed):
+        se.read_scores(store, last)
 
-    def off_protocol(_turns):
-        raise RuntimeError("examinee quits")
 
-    with pytest.raises(RuntimeError):
-        se.administer(store, PID, SEED, SPLIT, "quit", off_protocol)
-    (row,) = se.read_scores(store)
-    assert row["solved"] is False and row["abandoned"]
+def test_repeat_sitting_refused_first_sitting_counts(tmp_path):
+    store, home = tmp_path / "exam", tmp_path / "home"
+    se.administer(store, home, _job("rote"), se._fixture("const"))
+    with pytest.raises(se.Unsealed):
+        se.administer(store, home, _job("rote"), se._fixture("rote"))
+    (row,) = _closed(store)
+    assert row["solved"] is False
+
+
+def test_abandoned_sitting_is_opened_then_recorded_not_solved(tmp_path):
+    store, home = tmp_path / "exam", tmp_path / "home"
+    se.administer(store, home, _job("quit"), se._fixture("quit"))
+    opened, closed = se.read_scores(store)
+    assert opened["kind"] == "opened" and closed["solved"] is False and closed["abandoned"]
+    with pytest.raises(se.Unsealed):  # an abandoned sitting cannot be retaken
+        se.administer(store, home, _job("quit"), se._fixture("rote"))

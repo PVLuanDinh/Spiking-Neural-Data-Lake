@@ -1,4 +1,4 @@
-# G10 -- compounding, self-improving, recursive; and self-directed multi-step problem solving: top-goal amendment (DRAFT r3.2)
+# G10 -- compounding, self-improving, recursive; and self-directed multi-step problem solving: top-goal amendment (DRAFT r3.3)
 
 > **Status: DRAFT r3 amendment. UNCERTIFIED. NOT TO MERGE. No pre-registration is frozen and no brain has been run.**
 > - r0 = commit `688ba2cb`, written 2026-12-05 statically against `origin/main` `f37dd1bf`.
@@ -9,6 +9,11 @@
 > - **r3 (2026-12-05)** folds both reviewers' read of r2 at `0534dcbc` and their agreed ruling on author findings
 >   F1-F4, relayed by the coordinator at 08:54Z: three text fixes (D4, D6, section 10) and section 6 rewritten from
 >   "not decided" to the ruling with its conditions.
+> - **r3.3 (2026-12-05)** folds both reviewers' read of r3.1 at `d8277630` (relayed 09:02Z and 09:03Z): SHAM-SELECT
+>   as one arm, the real selector with learning off and sizes yoked. A later relay (09:06Z, round 1 on r3.2) says
+>   both reviewers now lean back to two arms, so the ARM SET IS OPEN in their round 2 (section 6, F1); ranges for
+>   the chooser's values exclude zero; D6's superseded sentence is cut. Design rule 1's cost unit has an open
+>   proposal (section 2, rule 1 note).
 > - "Decided" here means the plan's direction. It freezes no number: every bar, seed count and generation count is
 >   OWED by the pilot and by the G10 pre-registration, which gets its own review and freeze.
 > - Research record: `rsi-research-rounds-2026-12-05.md`. Constant census: `rsi-policy-constants-census-2026-12-05.md`.
@@ -84,8 +89,7 @@ Forgetting is read per arm. *Losing: r0's "VOID the generation".*
 rule (relayed 08:55Z):** every number in the writable set lives in the lake (moving the two selector constants
 there is an ordinary build step, not a self-edit); no code-edit source may name any of them as a target; a static
 red cross-checks the writable-set census against every source's target list; in G10 arms only the settings source
-exists. What stays open is only the live arming. The earlier wording follows for the record: the two-writer overlap (the code path and the policy path changing the same number) is an open item
-to settle before any self-change is armed on the live brain. Arming on the live brain is always the owner's own yes.
+exists. What stays open is only the live arming. Arming on the live brain is always the owner's own yes.
 
 **D7. P0.** No amendment now. Amend when the G10 pre-registration is frozen and its reds are counted, in text the
 owner approves word for word. *Losing: amend now.*
@@ -103,6 +107,15 @@ self-improvement" is untouched; it stays true. *Losing: both lines become target
 6. The pilot sets the generation count and prices all arms before any claim run or any priority on the machine.
 7. Expect "self-improving, not recursive" or INCONCLUSIVE at small counts, and say so before the run.
 8. A MET on scratch brains arms nothing on the live brain.
+
+*Rule 1 note (r3.3; PROPOSED by the author, not ruled).* Both reviewers found that nothing outside the brain counts
+ticks or enforces the budget. The proposal: the sealed cost is the number of TAUGHT PRESENTATIONS the scorer itself
+served before the first solved read, censored at a budget B in presentations that the scorer enforces
+(`instruments/sealed_exam.py` does this as of r3.3). Ticks become the examinee's own report, recorded unsealed, with
+a guard: a contrast whose winning arm reports more ticks per presentation than its twin by more than a pinned
+margin is INCONCLUSIVE ("bought with compute"), not MET. This changes the unit in rule 1 from ticks to
+presentations, so it needs both reviewers. The alternative (a tick counter the examinee cannot write) needs a
+driver that steps the brain from outside its process, which no engine door offers today.
 
 From the G9 re-cut review, carried here: candidate keys are unique across passes on one lake (ledger batch or unit
 id); G10 rounds are not G9 campaigns and spend none of G9's alpha series; G9's budget should also be a fixed
@@ -135,8 +148,7 @@ episodes and attempts are reported beside the cost, never summed into it. Retent
 | AMNESIC | a fresh brain each generation | 1 |
 | FROZEN | every writable value fixed at generation 0 | 2; also the forgetting reference (D4) |
 | SHAM-RANDOM | random direction, no keep-or-revert, sizes yoked to the paired RSI run | 2 |
-| SHAM-SELECT | uniformly random proposals with the same keep-or-revert rule, sizes yoked | 2 |
-| CHOOSER-FROZEN (r3.2) | the real selector with its weights frozen at their initial value. NOT the same as SHAM-SELECT: the owed check found the untrained selector returns one fixed candidate, set by its seed, on every call (section 6, F1) | 2, attribution (reviewer A's arm) |
+| SHAM-SELECT | the real selector with learning OFF (no outcome is ever fed back, so no weight moves), same keep-or-revert rule, sizes yoked to the paired RSI run. With equal weights the selector is a deterministic round-robin by a hash of (seed, id), not a random draw. It serves the chooser-frozen reading except for step size, which is yoked rather than held at its generation-0 value (both reviewers on r3.1). **OPEN in round 2 (09:06Z):** both now lean to SHAM-SELECT = uniform random proposals with yoked sizes plus a separate never-learning-selector arm (A: required at rung 2, merged with KNOWLEDGE-FROZEN; B: report-only) | 2 |
 | TUNED-FIXED | best fixed values from an outside search at the same evaluation budget; per-generation ceiling under the shift | 2, deciding |
 | KNOWLEDGE-FROZEN | the selector's learned weights stop learning after generation 0 (its knowledge is frozen), self-change continues | 2: is the chooser's learning what helps |
 | ONE-LEVEL | the selector's weights learn; its three learning-rule values are fixed at generation 0 | 3, the pinned contrast |
@@ -209,8 +221,24 @@ menu holds zero candidates on main. G10 uses this selector and builds no second 
    that the selector at `_W0` with learning off is exactly uniform over the menu. **CHECKED 2026-12-05 (r3.2): it
    is not.** `propose` is a pure function of the selector's seed and the menu: with equal weights the order is the
    blast radius, then a hash of (seed, id), so it returns the SAME candidate on every call until an outcome moves a
-   weight (`tests/test_selfbuild_selector_untrained.py`, three tests, run in the cloud environment). So the arms
-   are split again: SHAM-SELECT draws uniformly at random; CHOOSER-FROZEN is the real selector with frozen weights.
+   weight (`tests/test_selfbuild_selector_untrained.py`, run in the cloud environment). r3.2 split the arms in
+   two on that finding. **RULED by both reviewers (r3.3): one arm.** SHAM-SELECT is the real selector with
+   learning off, sizes yoked; "random proposals" is dropped from its row; the check is "learning off moves no
+   weight" (a fourth test in that file). Conditions on the chooser's values (both reviewers): the registered ranges
+   for the step size and `_SELECT_LR` exclude zero (a zero step lets the loop switch itself off); registered ranges
+   are authored numbers, pinned before data, and outside the writable set. The step size's upper bound is below the
+   full range and it changes by a fixed factor.
+   **09:06Z, round 1 on r3.2 (provisional; round 2 running on the arm set and the cost unit).** Both reviewers now
+   lean to r3.2's two arms. AGREED in that round: (a) the selector stays greedy, no exploration mechanism now;
+   lock-in on the first rewarded pick is an EXPECTED failure, stated here before any run; RSI losing to SHAM-SELECT
+   is a real NOT MET; exploration could enter only by a dated amendment before freeze; the pilot prints menu
+   coverage, run lengths per candidate and distinct candidates tried. (b) `_forbidden` stays untouched; a settings
+   candidate is an explicit kind "setting" whose target is a NAME in a closed code-held list (the writable-set
+   census) with a value inside its pinned range; anything else is refused and journaled. Reds: a setting name
+   outside the census; a setting with a path target; a code candidate with a setting target; with no settings
+   source the candidate list equals main's; the code firewall's refusals unchanged with settings candidates
+   present. (c) As built, `_W0` is applied when the cell is constructed and as the default for an id with no
+   weight at ranking time; a change to `_W0` therefore does NOT re-base candidates that already hold a weight.
    Two further facts from the same read, for the reviewers: (a) the selector has no exploration of its own; it is
    greedy on the learned weight and moves off a candidate only after a negative outcome, which matters for how
    quickly a small menu is covered; (b) its firewall admits only `.py` targets under `src/snn_data_lake/`, so a
@@ -285,6 +313,8 @@ can close a strict-boot lake). The first write of this kind on the REAL lake is 
 - **Reviewer B, round 1:** claim compounding as part one with an amnesic twin. ADOPTED (D1).
 - **Reviewer A, round 1:** code self-edit barred from the writable set at ratification. WITHDRAWN by A in round 2;
   r2 wrongly recorded it as adopted and r3 removes it from D6.
-- **Reviewer A:** accepted rows 4 and 8 (D4, D8) as worded. A's CHOOSER-FROZEN arm stands as its own arm (r3.2).
+- **Reviewer A:** accepted rows 4 and 8 (D4, D8) as worded. A's CHOOSER-FROZEN arm: served by SHAM-SELECT except for step size (r3.3).
 - **Reviewer B / author r3:** an untrained selector picks at random, so CHOOSER-FROZEN equals SHAM-SELECT. REFUTED
   by the owed check (r3.2): the untrained selector is a fixed-order picker.
+- **Author, r3.2:** two arms, a uniform-random SHAM-SELECT beside CHOOSER-FROZEN. Ruled one arm on r3.1 (09:03Z);
+  reopened by both reviewers on r3.2 (09:06Z); open in round 2.

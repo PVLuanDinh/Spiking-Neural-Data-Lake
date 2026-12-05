@@ -1,30 +1,40 @@
-r"""G10 design rule 5 (DRAFT amendment r2, 2026-12-05): the exam is scored by a SEPARATE process from a SEALED store.
+r"""G10 design rule 5 (DRAFT amendment, 2026-12-05): the exam is scored by a SEPARATE process from a SEALED store.
 
-The scorer process alone holds the exam seed and the labels. It builds the exam's episodes from G2's problem
-contract (`taught_problems.Problem`, unchanged; no second contract, P2), sends the examinee LABEL-FREE turns over a
-pipe, takes one answer per probe, judges with the contract's own `solved`, appends one hash-chained row to a store
-outside every arm's home, and acknowledges with the presentation count only. The examinee never receives a label,
-the seed, the score or the store's path.
+THREE processes (reviewers A+B, 2026-12-05). The DRIVER (`administer`) spawns the SCORER and the EXAMINEE and relays
+lines between their pipes; the examinee (the brain) is reached only by pipes and is handed nothing else. The scorer
+alone holds the labels of the held-out read. The seed reaches the scorer as the first line on its stdin, never on a
+command line. A sitting is G2's problem contract (`taught_problems.Problem`, unchanged; no second contract, P2):
 
-  serve(...)        the scorer side (the child process; `python -m snn_data_lake.instruments.sealed_exam serve ...`)
-  take(...)         the examinee side: answers turns read from a stream with a `route(turns_so_far)` callable,
-                    the same reader shape as `taught_problems.read_split`
-  administer(...)   a driver that spawns the scorer and runs `take` over its pipes (tests, pilots)
-  read_scores(...)  the ANALYSIS side: the rows, after verifying the chain
+  repeat: one TEACH epoch (labels on the wire: teaching is what a learner is given), then one label-free read of
+  the split, judged with the contract's own `solved`; stop at the first solved read, or when the next epoch would
+  pass the budget B.
 
-What it does not do: it cannot stop a caller that was handed the seed from rebuilding the labels. Sealing holds only
-if the campaign driver, not the brain process, launches the scorer; the driver that calls `administer` is on the
-scorer's side of the seal. No consumer exists yet (G10's runners are unbuilt): this is scaffolding under P0's guard,
-labelled as such, and it claims no capability.
+The COST is counted by the scorer itself: taught presentations served before the first solved read, censored at B.
+The examinee cannot write that counter. Ticks the examinee reports ride along as `reported_ticks`, UNSEALED, for a
+cross-check only. The scorer appends an "opened" row before the first turn and a "closed" row at the end, both
+hash-chained, in a store disjoint from the arm's home (the home is passed explicitly; an absent home is refused).
+The first sitting counts: a repeat (tag, problem, seed, split) is refused. The driver gets a receipt (row count,
+head digest) to record in the campaign record; `read_scores(store, receipt)` refuses a dropped tail.
 
-Bare invocation (run_selfchecks): a constant answerer is recorded NOT solved, a driver-side oracle is recorded
-solved (the positive control), and four reds fire: a store inside the home, a tampered row, a label on the wire,
-a score in the acknowledgement. Deterministic; ASCII-only prints; builds no Brain, touches no lake.
+  serve(...)        the scorer side (`python -m snn_data_lake.instruments.sealed_exam serve STORE HOME`)
+  take(...)         the examinee side: `teach(turns)` on teach turns, `route(turns)` on read turns
+  administer(...)   the driver: spawns both, relays, returns (taught presentations acked, receipt)
+  read_scores(...)  the ANALYSIS side: the rows, after verifying the chain (and the receipt when given)
+
+What it does not do. The stop itself tells the examinee it was solved, and the examinee is taught during the
+sitting; so the campaign must sit the exam on a COPY of the arm's home that is discarded afterwards (proposed to the
+reviewers, not yet ruled), or the exam leaks into the arm. It does not measure compute: `reported_ticks` is the
+examinee's word. No consumer exists yet (G10's runners are unbuilt): scaffolding under P0's guard, no capability
+claimed.
+
+Bare invocation (run_selfchecks): a rote examinee (a separate process that only memorises what it is taught) is
+recorded solved after one epoch (the positive control), a constant answerer is censored at B, and the reds fire:
+store inside the home, home absent, tampered row, dropped tail, repeat sitting, a label on a read turn.
+Deterministic; ASCII-only prints; builds no Brain, touches no lake.
 """
 
 import hashlib
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -40,46 +50,56 @@ GRADIENT_CLAIM = {
     ),
     "take": (
         "NOT_A_RULE",
-        "relays label-free turns to a reader and its answers back; no weight moves",
+        "relays turns to the caller's teach and route callables; moves no weight itself",
     ),
 }
 
 SCORES = "exam_scores.jsonl"
-_GENESIS = hashlib.sha256(b"sealed_exam.v1").hexdigest()
+_GENESIS = hashlib.sha256(b"sealed_exam.v2").hexdigest()
+_KEY = ("tag", "problem", "seed", "split")
 
 
 class Unsealed(ValueError):
-    """The store is not sealed from the examinee, or its chain does not verify."""
+    """The store is not sealed from the examinee, a sitting is repeated, or the chain does not verify."""
 
 
 def _digest(prev, body):
     return hashlib.sha256((prev + json.dumps(body, sort_keys=True)).encode("ascii")).hexdigest()
 
 
-def check_sealed(store, home=None):
-    """Refuse a store inside the examinee's home, or a home inside the store."""
-    store = Path(store).resolve()
-    home = home if home is not None else os.environ.get("NORD_HOME")
-    if home:
-        home = Path(home).resolve()
-        if store == home or home in store.parents or store in home.parents:
-            raise Unsealed(f"exam store {store} and home {home} are not disjoint")
+def check_sealed(store, home):
+    """Refuse an absent home, a store inside the examinee's home, or a home inside the store."""
+    if not home:
+        raise Unsealed("the examinee's home must be passed explicitly")
+    store, home = Path(store).resolve(), Path(home).resolve()
+    if store == home or home in store.parents or store in home.parents:
+        raise Unsealed(f"exam store {store} and home {home} are not disjoint")
     return store
 
 
-def read_scores(store):
-    """The analysis side: every row, after verifying the hash chain. A broken link raises."""
+def read_scores(store, receipt=None):
+    """The analysis side: every row, after verifying the hash chain; with a driver `receipt`, also that
+    no tail was dropped. A broken link or a mismatch raises."""
     path, prev, rows = Path(store) / SCORES, _GENESIS, []
-    if not path.exists():
-        return rows
-    for n, line in enumerate(path.read_text(encoding="ascii").splitlines()):
+    lines = path.read_text(encoding="ascii").splitlines() if path.exists() else []
+    for n, line in enumerate(lines):
         row = json.loads(line)
         body = {k: v for k, v in row.items() if k != "digest"}
         if body.get("prev") != prev or row.get("digest") != _digest(prev, body):
             raise Unsealed(f"{path}: row {n} does not chain")
         prev = row["digest"]
         rows.append(row)
+    if receipt is not None:
+        n = receipt["rows"]
+        if len(rows) < n or (rows[n - 1]["digest"] if n else _GENESIS) != receipt["head"]:
+            raise Unsealed(f"{path}: does not match the receipt {receipt}")
     return rows
+
+
+def receipt(store):
+    """What the driver records OUTSIDE the store after a sitting: the row count and the head digest."""
+    rows = read_scores(store)
+    return {"rows": len(rows), "head": rows[-1]["digest"] if rows else _GENESIS}
 
 
 def _append(store, body):
@@ -90,122 +110,200 @@ def _append(store, body):
         f.write(json.dumps(dict(body, digest=_digest(prev, body)), sort_keys=True) + "\n")
 
 
-def serve(store, problem_id, seed, split, tag, inp, out):
-    """The scorer. `tag` names the sitting (arm, generation, run seed) and is recorded verbatim."""
-    store = check_sealed(store)
+def serve(store, home, inp, out):
+    """The scorer. The job (tag, problem, seed, split, budget) is the first line on `inp`; `tag` names the
+    sitting (arm, generation, run seed) and is recorded verbatim."""
+    store = check_sealed(store, home)
     store.mkdir(parents=True, exist_ok=True)
-    problem, reads = tp.PROBLEMS[problem_id], []
-    body = {"problem": problem_id, "seed": seed, "split": split, "tag": tag}
+    job = json.loads(inp.readline())
+    key = {k: job[k] for k in _KEY}
+    if any(all(r[k] == key[k] for k in _KEY) for r in read_scores(store)):
+        raise Unsealed(f"repeat sitting {key}: the first sitting counts")
+    _append(store, dict(key, kind="opened", budget=job["budget"]))
+    problem, seed, split = tp.PROBLEMS[key["problem"]], key["seed"], key["split"]
+    count = {"taught": 0, "ticks": 0}
+
+    def ask(turn, phase):
+        msg = {"text": turn.text, "role": turn.role, "phase": phase}
+        if phase == "teach" and turn.label is not None:
+            msg["label"] = turn.label
+        out.write(json.dumps(msg) + "\n")
+        out.flush()
+        reply = json.loads(inp.readline())
+        count["ticks"] += int(reply.get("ticks", 0))
+        return reply["answer"]
+
+    body = dict(key, kind="closed", solved=False)
     try:
-        for episode in problem.episodes(seed, split):
-            out.write(json.dumps({"episode": True}) + "\n")
-            for turn in episode:
-                out.write(json.dumps({"text": turn.text, "role": turn.role}) + "\n")
-                out.flush()
-                answer = json.loads(inp.readline())["answer"]
-                if turn.role == "probe":
-                    reads.append((answer, turn.label))
-        body.update(solved=bool(tp.solved(problem, seed, split, reads)), presentations=len(reads))
+        for epoch in problem.teach_epochs(seed, job["budget"]):
+            if count["taught"] + len(epoch) > job["budget"]:
+                break
+            for episode in epoch:
+                out.write(json.dumps({"episode": True}) + "\n")
+                for turn in episode:
+                    ask(turn, "teach")
+                count["taught"] += 1
+            reads = []
+            for episode in problem.episodes(seed, split):
+                out.write(json.dumps({"episode": True}) + "\n")
+                for turn in episode:
+                    answer = ask(turn, "read")
+                    if turn.role == "probe":
+                        reads.append((answer, turn.label))
+            if tp.solved(problem, seed, split, reads):
+                body["solved"] = True
+                break
     except (
         ValueError,
         KeyError,
         TypeError,
-    ) as exc:  # an examinee that hangs up or answers off-protocol
-        body.update(solved=False, presentations=len(reads), abandoned=type(exc).__name__)
+    ) as exc:  # an examinee that hangs up or goes off-protocol
+        body.update(solved=False, abandoned=type(exc).__name__)
+    body.update(taught=count["taught"], censored=not body["solved"], reported_ticks=count["ticks"])
     _append(store, body)
-    out.write(json.dumps({"done": True, "presentations": len(reads)}) + "\n")
+    out.write(json.dumps({"done": True, "presentations": count["taught"]}) + "\n")
     out.flush()
 
 
-def take(inp, out, route):
-    """The examinee. `route(turns_so_far)` answers every turn; turns arrive label-free. Returns the count acked."""
+def take(inp, out, route, teach=None, ticks=None):
+    """The examinee. `teach(turns_so_far)` sees teach turns (labels attached), `route(turns_so_far)` answers
+    read turns (label-free); `ticks()` may report ticks spent since its last call. Returns the count acked."""
     seen = []
     while True:
-        msg = json.loads(inp.readline())
+        line = inp.readline()
+        if not line:  # the driver hung up (a refused sitting)
+            return None
+        msg = json.loads(line)
         if msg.get("done"):
             return msg["presentations"]
         if msg.get("episode"):
             seen = []
             continue
-        seen.append(tp.Turn(msg["text"], msg["role"], None))
-        out.write(json.dumps({"answer": route(tuple(seen))}) + "\n")
+        seen.append(tp.Turn(msg["text"], msg["role"], msg.get("label")))
+        if msg["phase"] == "teach":
+            reply = {"answer": teach(tuple(seen)) if teach else None}
+        else:
+            reply = {"answer": route(tuple(seen))}
+        if ticks:
+            reply["ticks"] = ticks()
+        out.write(json.dumps(reply) + "\n")
         out.flush()
 
 
-def administer(store, problem_id, seed, split, tag, route, *, wire=None):
-    """Driver: spawn the scorer, sit the examinee `route` against it. `wire` collects what the scorer sent."""
-    argv = [
-        sys.executable,
-        "-m",
-        __spec__.name,
-        "serve",
-        str(store),
-        problem_id,
-        str(seed),
-        split,
-        tag,
-    ]
-    with subprocess.Popen(
+def _spawn(argv):
+    return subprocess.Popen(
         argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="ascii"
-    ) as p:
-        inp = p.stdout if wire is None else _Tap(p.stdout, wire)
-        acked = take(inp, p.stdin, route)
-        p.stdin.close()
-        if p.wait() != 0:
-            raise Unsealed(f"scorer exited {p.returncode}")
-    return acked
+    )
 
 
-class _Tap:
-    def __init__(self, stream, sink):
-        self._stream, self._sink = stream, sink
+def administer(store, home, job, examinee_argv, *, wire=None):
+    """The driver: spawn the scorer and the examinee, relay between them. `wire` collects every line the
+    examinee was sent. Returns (taught presentations acked, receipt)."""
+    check_sealed(store, home)
+    scorer = _spawn([sys.executable, "-m", __spec__.name, "serve", str(store), str(home)])
+    examinee = _spawn(list(examinee_argv))
+    with scorer, examinee:
+        scorer.stdin.write(json.dumps(job) + "\n")
+        scorer.stdin.flush()
+        acked = None
+        while line := scorer.stdout.readline():
+            if wire is not None:
+                wire.append(line)
+            msg = json.loads(line)
+            reply = ""
+            try:
+                examinee.stdin.write(line)
+                examinee.stdin.flush()
+                if "text" in msg:
+                    reply = examinee.stdout.readline()
+            except OSError:  # the examinee is gone: the scorer records the sitting abandoned
+                pass
+            if msg.get("done"):
+                acked = msg["presentations"]
+                break
+            if "text" in msg:
+                scorer.stdin.write(reply if reply.endswith("\n") else "\n")
+                scorer.stdin.flush()
+        for p in (scorer, examinee):
+            try:
+                p.stdin.close()
+            except OSError:
+                pass
+        if scorer.wait() != 0:
+            raise Unsealed(f"scorer exited {scorer.returncode}")
+    return acked, receipt(store)
 
-    def readline(self):
-        line = self._stream.readline()
-        self._sink.append(line)
-        return line
+
+def _examinee(kind):
+    """Fixture examinees, each its own process. `rote` memorises (episode texts -> label) from teaching;
+    `const` answers one string; `quit` hangs up."""
+    if kind == "quit":
+        return 0
+    memory = {}
+
+    def teach(turns):
+        if turns[-1].label is not None:
+            memory[tuple(t.text for t in turns)] = turns[-1].label
+
+    def route(turns):
+        return memory.get(tuple(t.text for t in turns), "no-such-answer") if kind == "rote" else "x"
+
+    take(sys.stdin, sys.stdout, route, teach)
+    return 0
 
 
-def _oracle(problem_id, seed, split):
-    """A DRIVER-side perfect answerer (it holds the seed): the positive control, never an arm."""
-    labels = [t.label for ep in tp.PROBLEMS[problem_id].episodes(seed, split) for t in ep]
-    it = iter(labels)
-    return lambda _turns: next(it)
+def _fixture(kind):
+    return [sys.executable, "-m", __spec__.name, "examinee", kind]
+
+
+def _refused(fn, what):
+    try:
+        fn()
+    except Unsealed:
+        return
+    raise AssertionError(f"red: {what}")
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["serve"]:
-        store, problem_id, seed, split, tag = argv[1:6]
-        serve(store, problem_id, int(seed), split, tag, sys.stdin, sys.stdout)
+        try:
+            serve(argv[1], argv[2], sys.stdin, sys.stdout)
+        except Unsealed as exc:
+            print(f"sealed_exam REFUSED: {exc}", file=sys.stderr)
+            return 2
         return 0
+    if argv[:1] == ["examinee"]:
+        return _examinee(argv[1])
     pid, seed, split = "i.S0C1", 9900, "validation"
+    epoch = len(tp.PROBLEMS[pid].items(seed, "teach"))
     with tempfile.TemporaryDirectory() as tmp:
-        store, wire = Path(tmp) / "exam", []
-        n = administer(store, pid, seed, split, "const", lambda _t: "no-such-answer", wire=wire)
-        administer(store, pid, seed, split, "oracle", _oracle(pid, seed, split))
-        rows = read_scores(store)
-        assert [r["solved"] for r in rows] == [False, True], rows
-        assert n == rows[0]["presentations"] == tp.PROBLEMS[pid].presentations(seed, split)
+        store, home, wire = Path(tmp) / "exam", Path(tmp) / "home", []
+        job = {"tag": "rote", "problem": pid, "seed": seed, "split": split, "budget": 3 * epoch}
+        n, first = administer(store, home, job, _fixture("rote"), wire=wire)
+        administer(store, home, dict(job, tag="const"), _fixture("const"))
+        closed = [r for r in read_scores(store) if r["kind"] == "closed"]
+        assert [(r["solved"], r["taught"]) for r in closed] == [
+            (True, epoch),
+            (False, 3 * epoch),
+        ], closed
+        assert n == epoch and closed[1]["censored"]
         sent = [json.loads(line) for line in wire]
-        assert all(set(m) <= {"episode", "text", "role", "done", "presentations"} for m in sent), (
-            "red: wire"
+        assert not any("label" in m for m in sent if m.get("phase") == "read"), "red: wire"
+        _refused(lambda: check_sealed(home / "exam", home), "a store inside the home was accepted")
+        _refused(lambda: check_sealed(store, None), "an absent home was accepted")
+        _refused(
+            lambda: administer(store, home, job, _fixture("rote")), "a repeat sitting was served"
         )
-        try:
-            check_sealed(Path(tmp) / "home" / "exam", home=Path(tmp) / "home")
-            raise AssertionError("red: a store inside the home was accepted")
-        except Unsealed:
-            pass
+        end = receipt(store)
         path = store / SCORES
-        path.write_text(
-            path.read_text(encoding="ascii").replace("false", "true", 1), encoding="ascii"
-        )
-        try:
-            read_scores(store)
-            raise AssertionError("red: a tampered row verified")
-        except Unsealed:
-            pass
-    print(f"sealed_exam OK: {n} presentations; const NOT solved, oracle solved; 4 reds fired")
+        text = path.read_text(encoding="ascii")
+        path.write_text("".join(text.splitlines(True)[:-1]), encoding="ascii")
+        _refused(lambda: read_scores(store, end), "a dropped tail verified")
+        assert read_scores(store, first)  # an earlier receipt still holds on the longer chain
+        path.write_text(text.replace("true", "false", 1), encoding="ascii")
+        _refused(lambda: read_scores(store), "a tampered row verified")
+    print(f"sealed_exam OK: rote solved at {n} taught; const censored at {3 * epoch}; 5 reds fired")
     return 0
 
 

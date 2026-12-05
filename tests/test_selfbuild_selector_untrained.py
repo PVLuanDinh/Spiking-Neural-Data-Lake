@@ -1,8 +1,8 @@
 """G10 owed check (amendment r3, F1 condition 2): is the UNTRAINED selector a uniform random picker?
 
 It is not. With every weight at its initial value and no learning, `propose` is a pure function of
-the selector's seed and the menu: it returns the SAME candidate on every call. So a chooser frozen
-at generation 0 is a fixed-order picker, not the random proposer SHAM-SELECT needs: two arms.
+the selector's seed and the menu: it returns the SAME candidate on every call. Both reviewers then
+ruled (r3.3) that SHAM-SELECT is this selector with learning off; the last test is its check.
 A characterization of the selector as it stands; it changes no behaviour.
 """
 
@@ -63,3 +63,12 @@ def test_only_an_outcome_moves_the_pick(tmp_path):
     first = _pick(sel)
     sel.observe([{"id": first, "status": "rolled_back"}])
     assert _pick(sel) != first
+
+
+def test_learning_off_moves_no_weight(tmp_path):
+    """The real selector, never fed an outcome: proposing alone moves no weight."""
+    sel = _selector(tmp_path, 0)
+    before = dict(sel.weights())
+    for _ in range(12):
+        sel.propose(budget=3)
+    assert dict(sel.weights()) == before and len(set(before.values())) == 1
