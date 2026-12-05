@@ -131,3 +131,36 @@ lines, or is not resolved, is reported as not accepted and nothing further is tr
 
 It changes no learner in the tree, registers nothing on a brain, touches no lake or home, and reads no reserve
 seed of the generator's block (48234-48241 stay unspent).
+
+## Amendment 1 (DRAFT, 2026-12-05; nothing built, no seed claimed): freeze versus carry
+
+Asked by both reviewers after the result (17:03Z). A NEW dev block of EIGHT seeds, one read, no reserve; it
+runs only after a board claim and both reviewers' confirmation of this text. Everything not named here is
+plan r2 unchanged (streams, rate, cap, order fresh -> margins filed -> carried, the three lines with PASS /
+NOT RESOLVED / FAIL, the second-half judging, `plant.swap`, the crashed-row rule, the report-only reads).
+
+Cells: `a`, `protect.full` and `combined` again (anchors on the new seeds), `plant.swap`, and two new ones:
+- `frozenfill`: the learner's filler lines (every line that carries no word of the text being taught) are
+  frozen at their UNTRAINED values from the first deposit on; word lines learn as found and nothing is held.
+  Run fresh and carried.
+- `fillfreeze`: as found during the first problem; from the first solve on, the filler lines are frozen at
+  the values that problem left, and a row rewrite acts only on the taught text's own word lines. Word lines
+  are not held.
+
+The question, fixed now: is the 16-presentation gain of `protect.full` on stream A carried learning or the
+bare effect of fixed filler lines? Contrast C = (carried `protect.full` cost) minus (FRESH `frozenfill`
+cost), per seed over the second-half problems of stream A, with its paired standard error.
+- C below zero by more than the margin (m of `frozenfill`, built as in r2): what the first problem left on
+  the filler lines is worth presentations on later all-new problems; reported as "a learned label-set bias
+  transfers", NOT as compounding of content.
+- C within the margin: the gain is the effect of fixed lines; "carrying helps" stays NOT shown.
+- C above the margin: fixed untrained lines are better than carried ones; reported as found.
+`fillfreeze` and `combined` are read by the three lines as cells in their own right (the stable candidates:
+zero loss expected by construction only for held lines, so `fillfreeze`'s "nothing lost" is a real read).
+
+Pre-written expectation (held weakly): fresh `frozenfill` is fast (about the 10.9 of `nofill` fresh) but its
+carried run is not stable unless the trim is confined; C is near zero or above; `fillfreeze` passes on A.
+
+Sample size (P1) for the amendment: eight seeds, the block's cap; SD = the fresh learner's paired
+repeat-to-repeat spread, measured on the new block before any carried row; effect = C, target two standard
+errors, smallest effect 4 presentations; one look, no spending; futility as in r2.
