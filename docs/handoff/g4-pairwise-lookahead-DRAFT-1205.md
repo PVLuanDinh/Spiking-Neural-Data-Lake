@@ -111,3 +111,12 @@ it wins.
    unpicked candidates get no birth row. This contest does not test PL WITH the assertion (G3's pool will differ). The
    copy's teaching draws from its own stream and never advances the learner's stream; that is a red (the live arm's
    epochs_taught and next schedule epoch are equal before and after a selection).
+
+### 6.8 A+B CONFIRM section 6 at 3d8900ca (relayed 17:53Z); reserve 10896-10943 accepted; three lines added
+
+1. Outcome gap: if PL reaches 14 of 16 at every informative D but does NOT beat INC on the paired test, it reads
+   **AT THE BAR, NOT BEATING INC**: not a pass, not adopted.
+2. The paired tests (PL vs INC, PL vs O1) pool the INFORMATIVE sizes only, so a size CEIL rules out is not counted on
+   one bar and ignored on the other.
+3. The later read on the reserve 10896-10943 has cells but no bar yet. Its bar and outcomes must be a dated text that
+   both reviewers confirm before any of 10896-10943 is read.

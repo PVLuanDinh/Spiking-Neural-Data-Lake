@@ -542,7 +542,9 @@ CONTEST_SEEDS = {
     },
 }
 CONTEST_BLOCK = (10704, 10800)
-CONTEST_BOARD_LINE = 66  # SEEDS.md line 66 (2026-12-05 10:36Z, board sha 7bc85bae); Luan's go 17:19Z
+CONTEST_BOARD_LINE = (
+    66  # SEEDS.md line 66 (2026-12-05 10:36Z, board sha 7bc85bae); Luan's go 17:19Z
+)
 CONTEST_CELLS = {"c1d": ("P0", "INC", "O1", "CEIL", "FORCED"), "i.S0C1": ("N0", "INC", "O1", "ALL")}
 CEIL_D = 7  # CEIL: the witnesses + seven random units, nine in all, no selection
 O1_E_RES = 40  # 8.2: epochs the detached copy is taught per pick (stable-10 early end)
@@ -558,7 +560,9 @@ def _detached(learner):
 
     sink = getattr(learner, "event_sink", None)
     probe = copy.deepcopy(learner, {} if sink is None else {id(sink): None})
-    probe.event_sink = None  # 3.14's deepcopy returns atomic callables (plain functions) before the memo
+    probe.event_sink = (
+        None  # 3.14's deepcopy returns atomic callables (plain functions) before the memo
+    )
     return probe
 
 
@@ -774,6 +778,315 @@ def contest_reading(rows):
     if "c1d" in out:
         s0 = out.get("i.S0C1", {"pass": False})
         out["adopt_O1"] = out["c1d"]["pass"] and s0["pass"]
+    return out
+
+
+# ---- PL, the pairwise look-ahead pick (docs/handoff/g4-pairwise-lookahead-DRAFT-1205.md, A+B DECIDED 17:52Z) ----
+PL_SEEDS = {
+    "c1d": {
+        26: tuple(range(10800, 10816)),
+        52: tuple(range(10816, 10832)),
+        104: tuple(range(10832, 10848)),
+    },
+    "i.S0C1": {
+        26: tuple(range(10848, 10864)),
+        52: tuple(range(10864, 10880)),
+        104: tuple(range(10880, 10896)),
+    },
+}
+PL_BLOCK = (10800, 10896)
+PL_BOARD_LINE = None  # SEEDS.md line of the 10800-10895 claim; None refuses every PL cell
+PL_CELLS = {"c1d": ("P0", "INC", "O1", "PL", "CEIL"), "i.S0C1": ("N0", "INC", "PL", "ALL")}
+PL_E_STEP = (
+    40  # epochs the ONE running copy is taught after each accepted pick (stable-10 early end)
+)
+PL_STOP = 0.05  # stop when the pick about to be taken gains < 5 % of the starting residual's sum of squares
+
+
+def cone_gains(feats, signs, residual):
+    """Sign-constrained least-squares gains (drop in the residual's sum of squares) of every single unit and every
+    pair, per label summed: out weights >= 0 for an E unit, <= 0 for an I unit (PR 43's grown-output bound).
+    feats (C, V), signs (C,), residual (V, L). Returns (single (C,), pair (C, C) upper triangle, 0 elsewhere)."""
+    g = np.asarray(feats, float) * np.asarray(signs, float)[:, None]  # sign-flipped: weights >= 0
+    r = np.asarray(residual, float)
+    gram, c = g @ g.T, g @ r  # (C, C), (C, L)
+    d = np.diag(gram)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        one = np.where(d[:, None] > 0, np.maximum(c, 0.0) ** 2 / d[:, None], 0.0)  # (C, L)
+    single = one.sum(axis=1)
+    n = len(d)
+    pair = np.zeros((n, n))
+    iu, ju = np.triu_indices(n, 1)
+    if len(iu):
+        a11, a22, a12 = d[iu, None], d[ju, None], gram[iu, ju][:, None]
+        c1, c2 = c[iu], c[ju]
+        det = a11 * a22 - a12 * a12
+        with np.errstate(divide="ignore", invalid="ignore"):
+            wa = (a22 * c1 - a12 * c2) / det
+            wb = (a11 * c2 - a12 * c1) / det
+            joint = wa * c1 + wb * c2
+        ok = (det > 1e-12) & (wa >= 0) & (wb >= 0)
+        best = np.maximum(one[iu], one[ju])  # a boundary of the cone: one unit alone (or neither)
+        pair[iu, ju] = np.where(ok, np.maximum(joint, best), best).sum(axis=1)
+    return single, pair
+
+
+def _pick_step(ids, feats, signs, residual, room):
+    """One PL step on candidates `ids`: the best single, or the best pair when its gain per unit beats it and it
+    fits in `room`. Returns (picked ids tuple, total gain, best pair (i, j, gain))."""
+    single, pair = cone_gains([feats[i] for i in ids], [signs[i] for i in ids], residual)
+    si = min(range(len(ids)), key=lambda k: (-single[k], ids[k]))
+    best_pair = None
+    if len(ids) > 1:
+        flat = [(pair[a, b], a, b) for a in range(len(ids)) for b in range(a + 1, len(ids))]
+        g2, a, b = min(flat, key=lambda t: (-t[0], ids[t[1]], ids[t[2]]))
+        best_pair = (ids[a], ids[b], float(g2))
+    if best_pair and room >= 2 and best_pair[2] / 2 > single[si]:
+        return (best_pair[0], best_pair[1]), best_pair[2], best_pair
+    return (ids[si],), float(single[si]), best_pair
+
+
+def _rss(residual):
+    return float(np.square(np.asarray(residual, float)).sum())
+
+
+def _all_right(arm):
+    reads = tp_read_split(arm, "validation")
+    return all(a == b for a, b in reads)
+
+
+def tp_read_split(arm, split):
+    episodes = arm.problem.episodes(arm.seed, split)
+    return [(arm.reader.route(e), e[-1].label) for e in episodes]
+
+
+def _cone_fit_residual(ids, feats, signs, residual):
+    """The residual after a sign-constrained fit of `ids` (null picks only: they have no learner to teach)."""
+    g = np.array([feats[i] for i in ids], float) * np.array([signs[i] for i in ids], float)[:, None]
+    r = np.asarray(residual, float).copy()
+    for k in range(r.shape[1]):
+        from scipy.optimize import nnls
+
+        w, _ = nnls(g.T, r[:, k])
+        r[:, k] -= g.T @ w
+    return r
+
+
+def pl_select(arm, units, *, block, m=SEL_M, e_step=PL_E_STEP, stop=PL_STOP, null_seed=0):
+    """PL (note sections 2 and 6): after O1's silent/duplicate drops, pick singles or pairs by cone-bounded gain
+    against the learner's OWN residual, read from ONE running detached copy taught `e_step` more epochs after each
+    accepted pick (own stream); stop when the copy reads every validation presentation right, when the pick about
+    to be taken gains < `stop` x the starting residual's sum of squares, or at m. Report-only nulls: per step the
+    best pair gain on a row-shuffled residual; per seed the whole pick on a label-permuted residual (cone-fit
+    residual updates). The live learner, its stream and its sink are untouched."""
+    import random
+
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    feats = _features(arm, units)
+    by_id = {u.unit_id: u for u in units}
+    signs = {u.unit_id: u.sign for u in units}
+    silent = [u.unit_id for u in units if not any(feats[u.unit_id])]
+    seen, duplicate, pool = set(), [], []
+    for u in sorted(units, key=lambda u: u.unit_id):
+        f = feats[u.unit_id]
+        if not any(f):
+            continue
+        if any(max(abs(a - b) for a, b in zip(f, g, strict=True)) <= 1e-9 for g in seen):
+            duplicate.append(u.unit_id)
+            continue
+        seen.add(f)
+        pool.append(u.unit_id)
+    residual0 = residual = _residual(arm)
+    floor = stop * _rss(residual0)
+    rng = random.Random(f"pl-null:{arm.seed}:{null_seed}")
+    copy_arm = gc.ArmLearner(
+        _detached(arm.learner), arm.problem, arm.seed, t_post_g=arm.t_post_g, allowed_block=block
+    )
+    kept, steps, presentations, reason = [], [], 0, "m"
+    while len(kept) < m:
+        free = [i for i in pool if i not in kept]
+        if not free:
+            reason = "pool"
+            break
+        if kept and _all_right(copy_arm):
+            reason = "right"
+            break
+        picked, gain, best_pair = _pick_step(free, feats, signs, residual, m - len(kept))
+        if gain < floor or gain <= 0.0:
+            reason = "gain"
+            break
+        shuffled = [list(row) for row in residual]
+        rng.shuffle(shuffled)
+        null_pair = _pick_step(free, feats, signs, shuffled, m - len(kept))[2]
+        kept += list(picked)
+        copy_arm._install(tuple(copy_arm.segment) + tuple(by_id[i] for i in picked))
+        stable = copy_arm.attempt(e_step)
+        epochs = copy_arm.attempts[-1]["epochs"]
+        presentations += epochs * len(copy_arm.texts)
+        residual = _residual(copy_arm)
+        steps.append(
+            {
+                "picked": list(picked),
+                "gain": gain,
+                "witness_pair": sorted(picked) == [0, 1],
+                "shuffled_best_pair_gain": None if null_pair is None else null_pair[2],
+                "copy_epochs": epochs,
+                "copy_stable": stable,
+            }
+        )
+    # per-seed null: the whole pick on a label-permuted residual, cone-fit residual updates, no learner
+    val = arm.validation_rows()
+    ys = [row[1] for row in val]
+    rng.shuffle(ys)
+    res = [
+        [y - p for y, p in zip(yy, row[2], strict=True)] for yy, row in zip(ys, val, strict=True)
+    ]
+    null_kept, null_pairs, null_floor = [], [], stop * _rss(res)
+    while len(null_kept) < m:
+        free = [i for i in pool if i not in null_kept]
+        if not free:
+            break
+        picked, gain, _ = _pick_step(free, feats, signs, res, m - len(null_kept))
+        if gain < null_floor or gain <= 0.0:
+            break
+        if len(picked) == 2:
+            null_pairs.append(gain)
+        null_kept += list(picked)
+        res = _cone_fit_residual(
+            null_kept,
+            feats,
+            signs,
+            [
+                [y - p for y, p in zip(yy, row[2], strict=True)]
+                for yy, row in zip(ys, val, strict=True)
+            ],
+        )
+    kept_units = tuple(by_id[i] for i in kept)
+    report = {
+        "silent": len(silent),
+        "duplicate": len(duplicate),
+        "steps": steps,
+        "stop": reason,
+        "pl_teach_presentations": presentations,
+        "kept_e": sum(u.sign > 0 for u in kept_units),
+        "kept_i": sum(u.sign < 0 for u in kept_units),
+        "null_label_pairs": len(null_pairs),
+        "null_label_pair_gains": null_pairs,
+        "pair_search": len(pool) * (len(pool) - 1) // 2,
+    }
+    return kept_units, report
+
+
+def pl_cell(problem, seed, d, cell, *, epochs=SWEEP_EPOCHS):
+    """One cell of the PL contest (note section 3 + 6), canonical incumbent stack off, one attempt of `epochs`;
+    bars on the ONE future read; every cell's total presentations reported (6 item 1)."""
+    from snn_data_lake.instruments import growth_campaign as gc
+    from snn_data_lake.readout import taught_problems as tp
+
+    if PL_BOARD_LINE is None:
+        raise SeedRefused("the PL block 10800-10895 has no board line yet")
+    if cell not in PL_CELLS.get(problem, ()) or seed not in PL_SEEDS[problem].get(d, ()):
+        raise SeedRefused(f"PL cell ({problem}, {seed}, {d}, {cell!r}) is not board-claimed")
+    learner = tp.canonical_incumbent(seed)
+    learner.stack = None
+    arm = gc.ArmLearner(learner, tp.PROBLEMS[problem], seed, allowed_block=PL_BLOCK)
+    row = {"problem": problem, "seed": seed, "d": d, "cell": cell}
+    try:
+        if problem == "c1d":
+            pair = gc.c16_units(arm, "WITNESS", "c1d")
+            decoys = random_expressible(arm, d, first_id=2)
+        else:
+            pair, decoys = (), random_expressible(arm, d, first_id=0)
+    except gc.C16Refused as refused:
+        return {**row, "state": "REFUSED", "why": str(refused)}
+    units, extra = pair + decoys, 0
+    if cell in ("P0", "N0"):
+        units = pair
+    elif cell == "CEIL":
+        units = pair + decoys[:CEIL_D]
+    elif cell == "INC":
+        units, order = select_top(arm, units)
+        if pair:
+            row["witness_ranks"] = [order.index(0), order.index(1)]
+    elif cell == "O1":
+        units, report = o1_select(arm, units, block=PL_BLOCK)
+        extra = report["o1_teach_presentations"]
+        row["witnesses_kept"] = sum(u.unit_id in (0, 1) for u in units)
+    elif cell == "PL":
+        units, report = pl_select(arm, units, block=PL_BLOCK)
+        row.update(report)
+        extra = report["pl_teach_presentations"]
+        if pair:
+            row["witnesses_kept"] = sum(u.unit_id in (0, 1) for u in units)
+    arm._install(units)
+    solved = arm.attempt(epochs)
+    taught = arm.attempts[-1]["epochs"]
+    return {
+        **row,
+        "state": "SOLVED" if solved else "UNSOLVED",
+        "future": bool(solved and arm.future_solved()),
+        "epochs": taught,
+        "size": len(units),
+        "presentations": taught * len(arm.texts) + extra,
+    }
+
+
+def pl_reading(rows):
+    """Note section 6 items 2-3 on the future read: CEIL as positive control (a D under 14 is not informative;
+    fewer than two informative -> UNREAD); PASS / IMPROVES, BELOW THE BAR / FAIL; PL vs O1 reported; S0C1 'no loss'
+    with its NOT INFORMATIVE rule. A PASS reads 'candidate' only."""
+    by = {}
+    for r in rows:
+        by.setdefault(r["problem"], {}).setdefault(r["cell"], {})[(r["d"], r["seed"])] = r.get(
+            "future", False
+        )
+
+    def paired(cells, a, b, ds=CONTEST_D):
+        keys = {k for k in cells[a].keys() & cells[b].keys() if k[0] in ds}
+        wins = sum(cells[a][k] and not cells[b][k] for k in keys)
+        losses = sum(cells[b][k] and not cells[a][k] for k in keys)
+        return {"wins": wins, "losses": losses, "p": exact_one_sided(wins, losses)}
+
+    out = {}
+    for problem, cells in by.items():
+        counts = {
+            c: {d: sum(v for (dd, _), v in cells[c].items() if dd == d) for d in CONTEST_D}
+            for c in cells
+        }
+        res = {"counts": counts, "PL_vs_INC": paired(cells, "PL", "INC")}
+        if problem == "c1d":
+            informative = [d for d in CONTEST_D if counts["CEIL"][d] >= CONTEST_BAR]
+            res["informative_d"] = informative
+            # 3d8900ca line (2): the paired tests pool the informative sizes only
+            res["PL_vs_INC"] = paired(cells, "PL", "INC", informative)
+            res["PL_vs_O1"] = paired(cells, "PL", "O1", informative)
+            beats = res["PL_vs_INC"]["p"] <= CONTEST_ALPHA
+            if len(informative) < 2:
+                res["outcome"] = "UNREAD"
+            elif beats and all(counts["PL"][d] >= CONTEST_BAR for d in informative):
+                res["outcome"] = "PASS"
+            elif beats:
+                res["outcome"] = "IMPROVES, BELOW THE BAR"
+            elif all(counts["PL"][d] >= CONTEST_BAR for d in informative):
+                res["outcome"] = (
+                    "AT THE BAR, NOT BEATING INC"  # 3d8900ca line (1): not a pass, not adopted
+                )
+            else:
+                res["outcome"] = "FAIL"
+        else:
+            informative = [
+                d for d in CONTEST_D if max(counts[c][d] for c in counts) > NOT_INFORMATIVE
+            ]
+            res["informative_d"] = informative
+            res["no_loss"] = (
+                bool(informative) and res["PL_vs_INC"]["losses"] <= res["PL_vs_INC"]["wins"]
+            )
+        out[problem] = res
+    if "c1d" in out:
+        out["candidate"] = out["c1d"]["outcome"] == "PASS" and out.get("i.S0C1", {}).get(
+            "no_loss", False
+        )
     return out
 
 

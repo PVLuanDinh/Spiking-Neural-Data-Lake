@@ -363,3 +363,91 @@ def test_o1_select_drops_silent_and_duplicate_and_leaves_the_live_learner_untouc
     assert report["o1_teach_presentations"] == sum(p["copy_epochs"] for p in report["picks"]) * len(
         arm.texts
     )
+
+
+# ---- PL, the pairwise look-ahead (pairwise-lookahead note sections 2 and 6) ----
+def test_pl_refuses_without_board_line_or_outside_block(monkeypatch):
+    monkeypatch.setattr(d, "PL_BOARD_LINE", None)
+    with pytest.raises(d.SeedRefused):
+        d.pl_cell("c1d", 10800, 26, "PL")
+    monkeypatch.setattr(d, "PL_BOARD_LINE", 1)
+    with pytest.raises(d.SeedRefused):
+        d.pl_cell("c1d", 10704, 26, "PL")  # the exposed O1 block
+    with pytest.raises(d.SeedRefused):
+        d.pl_cell("i.S0C1", 10848, 26, "CEIL")
+
+
+def test_cone_gains_respect_sign_and_find_the_joint_pair():
+    f_or, f_and, f_x = [0, 1, 1, 1], [0, 0, 0, 1], [1, 0, 0, 0]
+    r = [[-0.5], [0.5], [0.5], [-0.5]]  # XOR minus chance
+    single, pair = d.cone_gains([f_or, f_and, f_x], [1, -1, 1], r)
+    assert (
+        single[0] > 0 and single[1] > 0 and single[2] == 0.0
+    )  # f_x only reaches r with a negative E weight
+    flipped, _ = d.cone_gains([f_and], [1], r)
+    assert flipped[0] == 0.0  # AND as an E unit cannot reach the error
+    assert pair[0, 1] > max(single[0], single[1])
+    picked, gain, _ = d._pick_step(
+        [0, 1, 2], {0: f_or, 1: f_and, 2: f_x}, {0: 1, 1: -1, 2: 1}, r, 9
+    )
+    assert picked == (0, 1) and gain == pytest.approx(pair[0, 1])
+    picked, _, _ = d._pick_step([0, 1, 2], {0: f_or, 1: f_and, 2: f_x}, {0: 1, 1: -1, 2: 1}, r, 1)
+    assert len(picked) == 1  # no room for a pair
+
+
+def _pl_rows(counts):
+    rows = []
+    for cell, per_d in counts.items():
+        for dd, n in per_d.items():
+            for i, s in enumerate(d.PL_SEEDS["c1d"][dd]):
+                rows.append({"problem": "c1d", "seed": s, "d": dd, "cell": cell, "future": i < n})
+    return rows
+
+
+def test_pl_reading_outcomes():
+    def read(pl, inc, ceil):
+        cnt = {"PL": pl, "INC": inc, "CEIL": ceil, "O1": inc, "P0": dict.fromkeys(d.CONTEST_D, 16)}
+        return d.pl_reading(_pl_rows(cnt))["c1d"]
+
+    full, low = dict.fromkeys(d.CONTEST_D, 16), dict.fromkeys(d.CONTEST_D, 4)
+    assert read(full, low, full)["outcome"] == "PASS"
+    assert read(dict.fromkeys(d.CONTEST_D, 12), low, full)["outcome"] == "IMPROVES, BELOW THE BAR"
+    assert read(full, full, full)["outcome"] == "AT THE BAR, NOT BEATING INC"
+    assert read(low, low, full)["outcome"] == "FAIL"
+    assert read(full, low, {26: 16, 52: 10, 104: 10})["outcome"] == "UNREAD"
+    r = read({26: 16, 52: 16, 104: 0}, {26: 4, 52: 4, 104: 16}, {26: 16, 52: 16, 104: 10})
+    assert r["informative_d"] == [26, 52] and r["PL_vs_INC"]["losses"] == 0  # 104 not pooled
+
+
+def test_pl_select_leaves_learner_stream_and_sink_untouched():
+    import pickle
+    from dataclasses import replace
+
+    from snn_data_lake.instruments import growth_campaign as gc
+    from snn_data_lake.readout import taught_problems as tp
+
+    learner = tp.canonical_incumbent(9000)
+    learner.stack = None
+    writes = []
+    learner.event_sink = writes.append
+    arm = gc.ArmLearner(learner, tp.PROBLEMS["c1d"], 9000)
+    pair = gc.c16_units(arm, "WITNESS", "c1d")
+    extra = d.random_expressible(arm, 3, first_id=2)
+    units = (
+        pair + extra + (replace(pair[0], unit_id=5), replace(extra[0], unit_id=6, threshold=1e9))
+    )
+    schedule, taught = arm._schedule, arm.epochs_taught
+    before = pickle.dumps({k: v for k, v in vars(learner).items() if k != "event_sink"})
+    kept, report = d.pl_select(arm, units, block=(9000, 10000), m=3, e_step=3)
+    after = pickle.dumps({k: v for k, v in vars(learner).items() if k != "event_sink"})
+    assert before == after and writes == []
+    assert (
+        arm._schedule is schedule and arm.epochs_taught == taught == 0
+    )  # the copy's stream is its own
+    assert report["silent"] >= 1 and report["duplicate"] >= 1
+    assert {u.unit_id for u in kept}.isdisjoint({5, 6}) and 1 <= len(kept) <= 3
+    assert report["kept_e"] + report["kept_i"] == len(kept)
+    assert report["stop"] in ("m", "right", "gain", "pool")
+    assert report["pl_teach_presentations"] == sum(s["copy_epochs"] for s in report["steps"]) * len(
+        arm.texts
+    )
