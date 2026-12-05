@@ -320,6 +320,8 @@ REGIONS = {
         "g5_part_d_adaptors",
         # specs/022 T113 (G5) Part D D1: the cell runner (feature path, D.2 arms, cert; D.1, D.5) -- fills the reader's records; bare invocation is its self-check, arguments run the fixture smoke
         "g5_part_d_cells",
+        # specs/022 T113 (G5) Part D D1: the campaign instrument rebuilt per the 2026-10-15 amendment A4 (admission, isolation, live-home stamps, controls first, whole-seed reserve, preflight, persisted re-read, read); bare invocation is its self-check
+        "g5_part_d_campaign",
         # specs/022 T113 (G5) Part D D1: the reader of the registered reds (PD-R0..R3) over per-seed accuracy records; pure functions, no pool or Brain
         "g5_part_d_reading",
         # specs/022 T111 (G3) P4b: the growth campaign's learner-independent instrument (restricted score, G-R3 verdict, seed preflight, 2.12a isolation)

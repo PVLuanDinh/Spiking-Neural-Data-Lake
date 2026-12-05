@@ -1,0 +1,350 @@
+"""G5 / T113 Part D D1's campaign instrument (evidence/g5-readout-variants.md,
+amendment 2026-10-15 A2/A4).
+
+The A4 reds pinned at test granularity. NOTHING here reads a registered seed block: the
+fabricated records are fixtures, the real-path run uses fixture RNG seeds (the 20261003 row) at
+one epoch, and every live home is a decoy directory.
+"""
+
+import copy
+import math
+import os
+import subprocess
+import sys
+
+import pytest
+
+from snn_data_lake.instruments import g5_part_d_campaign as cp
+from snn_data_lake.instruments import g5_part_d_cells as cells
+from snn_data_lake.instruments.g5_readout_cells import LiveLakeMoved, circular_shift, load_records
+from snn_data_lake.substrate import home
+
+FIX = cp.FIXTURE_COHORT
+
+
+# --------------------------------------------------------------------------------------------------
+# isolation: importing the campaign must not reach the pool / cells graph (A2 D.1 isolation)
+# --------------------------------------------------------------------------------------------------
+def test_importing_the_campaign_reaches_no_pool_cells_or_torch():
+    code = (
+        "import sys; import snn_data_lake.instruments.g5_part_d_campaign; "
+        "bad = [m for m in ('snn_data_lake.instruments.g5_readout_cells', "
+        "'snn_data_lake.instruments.g5_part_d_cells', "
+        "'snn_data_lake.instruments.carried_state_campaign', "
+        "'torch') if m in sys.modules]; print(bad); sys.exit(1 if bad else 0)"
+    )
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_an_unisolated_home_is_refused_before_anything_is_recorded(tmp_path, monkeypatch):
+    called = []
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    with pytest.raises(home.LiveHomeRefused):
+        cp.run_campaign(
+            FIX,
+            cp.FIXTURE_RESERVE,
+            str(tmp_path / "d1.json"),
+            live_home=str(tmp_path),  # the "isolated" home IS the live home
+            recorder=called.append,
+            controls=lambda: called.append("controls"),
+        )
+    assert called == []
+
+
+# --------------------------------------------------------------------------------------------------
+# the scalar receipt (A2 D.2 vacuity acceptance, A4's scalar red)
+# --------------------------------------------------------------------------------------------------
+def test_the_sub_tolerance_ramp_replays_exactly_but_is_not_material():
+    ramp = [0.5 + i * 1e-9 for i in range(40)]
+    r = cells.scalar_receipt(ramp, circular_shift(ramp), ["A"] * 40)
+    assert r["f_exact"] == 1.0 and r["f_material"] == 0.0 and r["material"] is False
+
+
+def test_a_materially_shifted_stream_opens_the_materiality_check():
+    m = [0.0] * 20 + [1.0] * 20
+    assert cells.scalar_receipt(m, circular_shift(m), ["A"] * 40)["material"] is True
+
+
+@pytest.mark.parametrize("which", ["unshifted", "short", "nan", "missing"])
+def test_a_wrong_delivered_replay_halts_the_instrument(which):
+    m = [float(i) for i in range(12)]
+    delivered = {
+        "unshifted": m,
+        "short": circular_shift(m)[:-1],
+        "nan": [*circular_shift(m)[:-1], math.nan],
+        "missing": None,
+    }[which]
+    with pytest.raises(cells.CellHalt):
+        cells.scalar_receipt(m, delivered, ["A"] * 12)
+
+
+def test_brain_shuf_is_the_literal_scalar_replay_on_the_real_cell_path():
+    """RSTDP_BRAIN_SHUF receives exactly circular_shift of the m RSTDP_BRAIN delivered; the
+    shifted-label producer arm is kept separately as RSTDP_BRAIN_LABELSHUF."""
+    rec = cells.pd_cell(FIX[0], "S0C1", epochs=3, log=lambda *_: None)
+    sc = rec["_receipts"]["scalar"]
+    assert sc["delivered"] == circular_shift(sc["m"]) == sc["expected"]
+    assert len(sc["answers"]) == len(sc["m"]) == len(sc["brain_answers"])
+    assert {"RSTDP_D_SHUF", "RSTDP_BRAIN_LABELSHUF", "RSTDP_BRAIN_SHUF"} <= set(rec)
+    assert set(rec["_reads"]) == set(cells._arms_of("S0C1"))
+
+
+def test_a_late_vocabulary_future_label_halts_the_cell(monkeypatch):
+    from snn_data_lake.instruments import taught_problems as tp
+
+    problem = tp.PROBLEMS["i.S0C0"]
+    real = problem.episodes
+
+    def late(seed, split, **kw):
+        eps = real(seed, split, **kw)
+        if split != "future":
+            return eps
+        last = eps[0][-1]._replace(label="NEVER_TAUGHT")
+        return [(*eps[0][:-1], last), *eps[1:]]
+
+    monkeypatch.setattr(problem, "episodes", late)
+    with pytest.raises(cells.CellHalt, match="late vocabulary"):
+        cells.pd_cell(FIX[0], "S0C0", epochs=1, log=lambda *_: None)
+
+
+def test_a_wrong_width_vector_anywhere_in_a_path_halts():
+    bad = [
+        [cells.Turn("t", [0.0] * cells.PD_H, False, None), cells.Turn("p", [0.0] * 8, True, "A")]
+    ]
+    with pytest.raises(cells.CellHalt):
+        cells._check_widths({"carry": (bad, [])})
+
+
+# --------------------------------------------------------------------------------------------------
+# admission, preflight, the read
+# --------------------------------------------------------------------------------------------------
+def test_admission_refuses_spent_short_overlapping_and_unbound_registered_blocks():
+    assert cp.admit(FIX, cp.FIXTURE_RESERVE) == "fixture"
+    for args in (
+        (FIX[:7], cp.FIXTURE_RESERVE, False),
+        (FIX, FIX[:1], False),
+        (range(11500, 11508), cp.D1_RESERVE, True),
+        (cp.D1_CONFIRMATORY, cp.D1_RESERVE, False),
+        (cp.D1_CONFIRMATORY, cp.D1_RESERVE, True),  # SOURCE_BINDING is None in this build
+    ):
+        with pytest.raises(cp.CampaignRefused):
+            cp.admit(*args)
+
+
+def test_a_matching_source_binding_admits_a_registered_block_only_with_the_go():
+    binding = {f: v["lf"] for f, v in cp.source_identity().items()}
+    assert cp.admit(cp.D1_CONFIRMATORY, cp.D1_RESERVE, True, binding=binding) == "registered"
+    with pytest.raises(cp.CampaignRefused):
+        cp.admit(cp.D1_CONFIRMATORY, cp.D1_RESERVE, False, binding=binding)
+    stale = {**binding, "instruments/g5_part_d_cells.py": "0" * 64}
+    with pytest.raises(cp.CampaignRefused):
+        cp.admit(cp.D1_CONFIRMATORY, cp.D1_RESERVE, True, binding=stale)
+
+
+def test_source_identity_records_both_hashes_beside_the_amendment_witness():
+    ident = cp.source_identity()
+    assert set(ident) == set(cp.SOURCE_FILES)
+    for v in ident.values():
+        assert len(v["raw"]) == len(v["lf"]) == 64 and isinstance(v["matches_witness"], bool)
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        lambda r: r.pop(FIX[0]),
+        lambda r: r[FIX[0]].pop("AII"),
+        lambda r: r[FIX[1]]["S0C1"].pop("RSTDP_D_SHUF"),
+        lambda r: [r[s]["S0C1"].pop("PC") for s in r],
+        lambda r: r[FIX[0]]["S1C1"].__setitem__("SOM", 0.5),
+        lambda r: r[FIX[0]]["S0C1"].__setitem__("SOM_CTRL", 0.99),
+        lambda r: r[FIX[2]]["S0C0"].__setitem__("RSTDP_NOTUNE", float("inf")),
+        lambda r: r[FIX[0]]["S0C1"]["_cert"].__setitem__("expansion_solves_s0c1_at_64", None),
+        lambda r: r[FIX[0]]["S1C0"]["_cert"].pop("stateless_solved_s1"),
+        lambda r: r[FIX[0]]["S0C1"]["_reads"].pop("DELTA"),
+        lambda r: r[FIX[0]]["S0C1"]["_receipts"]["scalar"].pop("material"),
+    ],
+)
+def test_preflight_refuses_every_incomplete_record(mutation):
+    r = cp.fake_records()
+    cp.preflight(copy.deepcopy(r), list(FIX))
+    mutation(r)
+    with pytest.raises(cp.CampaignRefused):
+        cp.preflight(r, list(FIX))
+
+
+def test_the_read_applies_the_certificates_and_both_refusals():
+    q = []
+    assert cp.verdict(cp.fake_records(), log=q.append)["PD-R1"] is True
+    r = cp.fake_records()
+    r[FIX[7]]["S0C1"]["_cert"]["expansion_solves_s0c1_at_64"] = False  # ALL seeds must certify
+    assert cp.verdict(r, log=q.append)["PD-R2"]["S0C1"] is None
+    r = cp.fake_records()
+    r[FIX[3]]["S1C1"]["_cert"]["stateless_solved_s1"] = True  # ANY seed halts
+    v = cp.verdict(r, log=q.append)
+    assert v["halted"] is True and "S1" in v["HALT"]
+    assert cp.verdict(cp.fake_records(material=False), log=q.append)["PD-R1"] == "REFUSED"
+    v = cp.verdict(cp.fake_records(label_vacuous=True), log=q.append)
+    assert v["PD-R3"]["DELTA"] == "REFUSED" and v["PD-R1"] is True
+    assert cp.verdict(cp.fake_records(gaps={}), log=q.append)["halted"] is True  # PD-R0 NOT MET
+
+
+def test_the_ledger_must_follow_the_ordered_reserve():
+    assert cp.accepted_seeds([1, 2, 3], [7, 8], [[2, 2, 7, "a"], [2, 7, 8, "b"]]) == [1, 8, 3]
+    with pytest.raises(cp.CampaignRefused):
+        cp.accepted_seeds([1, 2, 3], [7, 8], [[2, 2, 8, "a"]])
+
+
+# --------------------------------------------------------------------------------------------------
+# the whole campaign on decoy homes
+# --------------------------------------------------------------------------------------------------
+@pytest.fixture
+def decoy(tmp_path):
+    live = tmp_path / "live"
+    live.mkdir()
+    (live / "brain_lake.bin").write_bytes(b"live")
+    with home.throwaway_home(live_home=str(live), parent=str(tmp_path)):
+        yield str(live), str(tmp_path / "d1.json")
+
+
+def test_an_instrument_failure_is_replaced_whole_and_persisted_with_the_ledger(decoy):
+    live, out = decoy
+    fake = cp.fake_records(seeds=(*FIX, *cp.FIXTURE_RESERVE))
+
+    def recorder(s):
+        if s in (FIX[1], cp.FIXTURE_RESERVE[0]):
+            raise cells.CellHalt("planted")
+        return copy.deepcopy(fake[s])
+
+    v = cp.run_campaign(
+        FIX,
+        cp.FIXTURE_RESERVE,
+        out,
+        live_home=live,
+        recorder=recorder,
+        controls=lambda: None,
+        log=lambda *_: None,
+    )
+    assert v["PD-R0"] is True
+    back = load_records(out)
+    assert [e[:3] for e in back["replaced"]] == [
+        [FIX[1], FIX[1], cp.FIXTURE_RESERVE[0]],
+        [FIX[1], cp.FIXTURE_RESERVE[0], cp.FIXTURE_RESERVE[1]],
+    ]
+    prov = back["recorded"]["provenance"]
+    assert prov["accepted"][1] == cp.FIXTURE_RESERVE[1] and prov["controls_ran_first"] is True
+    assert prov["source_binding"] is None
+
+
+def test_an_exhausted_reserve_stops_the_campaign(decoy):
+    live, out = decoy
+
+    def recorder(s):
+        raise cells.CellHalt("always")
+
+    with pytest.raises(cells.CellHalt):
+        cp.run_campaign(
+            FIX,
+            cp.FIXTURE_RESERVE[:2],
+            out,
+            live_home=live,
+            recorder=recorder,
+            controls=lambda: None,
+            log=lambda *_: None,
+        )
+    assert not os.path.exists(out)  # nothing persisted, so no verdict
+
+
+def test_a_live_home_change_halts_even_when_hidden_by_an_instrument_failure(decoy):
+    live, out = decoy
+    fake = cp.fake_records()
+
+    def touch_then_fail(s):
+        with open(os.path.join(live, "brain_lake.bin"), "ab") as f:
+            f.write(b"!")
+        raise cells.CellHalt("hides the write")
+
+    with pytest.raises(LiveLakeMoved):
+        cp.run_campaign(
+            FIX,
+            cp.FIXTURE_RESERVE,
+            out,
+            live_home=live,
+            recorder=touch_then_fail,
+            controls=lambda: None,
+            log=lambda *_: None,
+        )
+
+    def touch_in_controls():
+        with open(os.path.join(live, "brain_lake.bin"), "ab") as f:
+            f.write(b"?")
+
+    with pytest.raises(LiveLakeMoved):
+        cp.run_campaign(
+            FIX,
+            cp.FIXTURE_RESERVE,
+            out,
+            live_home=live,
+            recorder=lambda s: copy.deepcopy(fake[s]),
+            controls=touch_in_controls,
+            log=lambda *_: None,
+        )
+
+
+def test_a_failing_constructed_control_stops_the_campaign_before_recording(decoy):
+    live, out = decoy
+    called = []
+
+    def bad_controls():
+        raise AssertionError("a control did not fire")
+
+    with pytest.raises(AssertionError):
+        cp.run_campaign(
+            FIX,
+            cp.FIXTURE_RESERVE,
+            out,
+            live_home=live,
+            recorder=called.append,
+            controls=bad_controls,
+            log=lambda *_: None,
+        )
+    assert called == []
+
+
+def test_the_real_cell_path_runs_end_to_end_on_fixture_seeds(decoy):
+    """One epoch, fixture RNG seeds: the assembled instrument records all five cells, persists,
+    re-reads and reads. The numbers are fixture diagnostics, never data."""
+    live, out = decoy
+    v = cp.run_campaign(
+        FIX,
+        cp.FIXTURE_RESERVE,
+        out,
+        epochs=1,
+        live_home=live,
+        controls=lambda: None,
+        log=lambda *_: None,
+    )
+    assert "cert" in v and isinstance(v["halted"], bool)
+    back = load_records(out)
+    recs = back["recorded"]["records"]
+    assert sorted(int(s) for s in recs) == list(FIX) and back["replaced"] == []
+    for cell in cp.CELLS:
+        r = recs[str(FIX[0])][cell]
+        assert set(k for k in r if not k.startswith("_")) == set(cells._arms_of(cell))
+        assert r["_receipts"]["scalar"]["delivered"] == circular_shift(
+            r["_receipts"]["scalar"]["m"]
+        )
+
+
+def test_the_constructed_controls_pass_on_this_build():
+    assert cp.constructed_controls() is True
+
+
+def test_the_cli_refuses_a_registered_block_and_needs_out():
+    assert (
+        cp.main(
+            ["--seeds", "11410", "11417", "--reserve", "11418", "11425", "--out", "x", "--lead-go"]
+        )
+        == 2
+    )
+    assert cp.main(["--fixture"]) == 2
