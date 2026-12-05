@@ -850,3 +850,12 @@ ending in a dated amendment here; expiry 2026-12-31 or the first Brain use of th
 Raising-ambition record: axis depth; rung picked = registration with a gate that can leave the cell unread and a
 difference-of-differences control; the rung above (run the 6.5 counts now) is ruled out by "nothing run before the
 stack repair lands"; outside judge = C16 plus the fresh-learner control, neither of which is the reuse method.
+
+**6.9 Dated correction to 6.5's red (2026-12-05, same day, before anything is run).** 6.5 said the holding learner
+"must solve" a label = p version of the four-word texts. That is unverified: the learner reads a rank code, and a
+four-word text gives `oak` / `elm` different ranks than the two-word held probes, so the held weights may not
+carry over. A red that may fail for that reason cannot show the check is sensitive. The red is replaced: the
+"never solves" check is run on a learner that is known able to solve `r.oak`, the fresh learner reading G2's
+witness units through the port (C16's witness arm, in the repaired-stack configuration). It must be reported as
+solving. If the check reports "never solves" for it, the check is blind and 6.5's count is not read. Whether the
+holding learner solves the label = p version is reported beside it as a count, descriptively; it decides nothing.
