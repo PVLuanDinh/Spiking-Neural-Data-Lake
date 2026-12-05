@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r16.1)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r17)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -54,6 +54,9 @@
 >   contract first; the rate's range and stage 0's KEEP count pinned (section 8).
 > - **r16.1 (2026-12-05):** red 17 added to the list in section 7 (the grower's budget values have no caller
 >   in source; the test lives with the growth runners, PR 23).
+> - **r17 (2026-12-05):** both reviewers' rulings on the generator contract (relayed 10:59Z) folded as section
+>   8c: what the no-growth stream may be read as, the co-primary cost on new codes, one world per seed, the
+>   planted forgetting arm, the closed shift list.
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -540,6 +543,31 @@ changes per generation, to set G, w and k; menu coverage, run lengths per candid
 lock-in is an expected failure). It may not report RSI minus FROZEN; the script prints SDs, counts and
 prices only. From it this file fills B, G, the seed target, the cap and the looks, and the coordinator is told the
 price of the full campaign before any machine time is asked for.
+
+### 8c. What the generated no-growth stream may be read as (both reviewers, 2026-12-05)
+
+Full text: `g10-generator-contract-DRAFT-2026-12-05.md` r1, section 2. Binding here:
+
+1. The v1 stream (separable class, no growth) is a shake-down. Carried against amnesic on it is a named floor
+   ("carried weights are reused, no growth"); it fills no rung and no part of the claim sentence. Rung 1 and the
+   word "compounding" wait for a stream whose classes need growth.
+2. Rung 2 may be read on v1 only as "tunes its readout learning rate, no growth". INCONCLUSIVE if the live-knob
+   gate (section 2b) or the shift crossover fails. It enters the unqualified claim sentence only after a repeat
+   on the growth stream. Rung 3 is not read on v1.
+3. Co-primary: cost on NEW codes, read first, then overall cost. The rung is MET only if both hold.
+4. Stream length on v1 is THREE generations at most (44 codes; a first generation of five problems spends 15
+   or 20, each later one 10 at share 0.5; contract section 2 has the table), the parameters written here before
+   the dev read. Rung 2 under its qualified name is expected INCONCLUSIVE on a stream this short. The lock-in readings (3a) and the windowed trial of the
+   chooser's values cannot be exercised on a stream this short and are not read on it.
+5. One world per seed: world number = the seed's position in its block; same world for every arm of the seed.
+6. No-forgetting on v1 reads "not tested under conflict", never MET. A planted forgetting arm (weights decayed
+   between generations) must be seen to fail the check before any read; the generator's interference count
+   (context word in one problem, labelled word in another) is reported.
+7. Planted shift candidates, closed: items per problem; share already met; both. Direction written before the
+   dev read (OWED here); a crossover in best rate above across-seed noise on fresh dev seeds is required, else
+   TUNED-FIXED is INCONCLUSIVE. Positive control: at least 7 of 8 KEEP and EXAM problems solved inside the cap
+   at some rate in range.
+8. Fresh dev seeds are claimed on the board through the coordinator before any dev read.
 
 ## 9. Dispositions
 
