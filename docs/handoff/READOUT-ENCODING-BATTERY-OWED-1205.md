@@ -17,6 +17,7 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 | T4 fold before any seed: attempt marker + crashed VOID, live-cell floor (E3), runner hash checked against the pin line | this commit | tests/test_event_code.py (7 pass, incl. 11 counted / 2 VOID = 9 live, two crashed seeds, planted crash refuses a rerun); t4smoke exit 0; dormancy, gradient_claim, p4c, ruff OK | full battery |
 | T4 re-cut result (24 seed files, reading, note) and two dated errata lines, docs and data only | a30ecfe7, this commit | ASCII check | doc gates; full battery |
 | confirmatory pre-registration draft p0, docs only | this commit | ASCII check; sample_size_gate (only the base's red) | doc gates; full battery |
+| confirmatory pre-registration draft p1 (round 1 folded), docs only | this commit | ASCII check | doc gates; full battery |
 
 ## Reds seen at the build, and whose they are
 

@@ -1,4 +1,4 @@
-# T131 readout-encoding row: confirmatory pre-registration (pre-data draft p0, 2026-12-05, NOT frozen)
+# T131 readout-encoding row: confirmatory pre-registration (pre-data draft p1, 2026-12-05, NOT frozen)
 
 UNCERTIFIED draft (PR 46, branch claude/project-thread-6ycc2d), not to merge. Nothing may run under it until reviewers
 C and D confirm it, a fresh seed block of the size in section 4 is claimed on the SEEDS.md board and written in, and
@@ -37,66 +37,92 @@ So on the problems this read uses, Eb.S1 behaves as E.S1. **Proposed: E.S1 is th
 text's rule 3, E is preferred for pool readers and the Eb result goes to the text learner's owed row (note 9.3); the
 bias line is a separate question for that row. (For C and D to rule.)
 
-## 3. Primary read: paired no-loss on held-out accuracy
+## 3. Primary read: paired no-loss on accuracy against today's reader
 
-Problems (six): PD-P1 (G5's planted stream, pool `pd_pool(seed, "reset")`, 30 epochs by label) and the five Part D
-cells i.S0C0, i.S0C1, i.S1C0, i.S1C1, aii (through `g5_part_d_cells`' own `_path` walk and teaching loop, mode
-`carry`, `PD_EPOCHS` epochs, learner swapped only). R = today's `SpikingInteractionLearner`.
+**Problems (eight), and what "held-out" means for each** (reviewer D; checked in `taught_problems.py` `_episodes`:
+for a problem whose kind is not "combo", every split draws its items from the teach set, in a new order):
+- **Taught-item accuracy (five):** i.S0C0, i.S0C1, i.S1C0, i.S1C1, aii. Their "future" split re-presents the taught
+  items in another order, so d measures accuracy on taught items, not generalisation.
+- **Held-out accuracy (three):** PD-P1 (G5's planted stream, fresh held-out draws, pool `pd_pool(seed, "reset")`, 30
+  epochs by label) and c1d, ac1d (combo problems: the "future" split uses items never taught).
+- Part D and combo problems run through `g5_part_d_cells`' own `_path` walk and teaching loop, mode `carry`,
+  `PD_EPOCHS` epochs, learner swapped only. R = today's `SpikingInteractionLearner`.
 
-Per seed and problem: d = held-out accuracy of E.S1 minus held-out accuracy of R, same seed, same stream.
+Per seed and problem: d = accuracy of E.S1 minus accuracy of R on the problem's read split, same seed, same stream.
 
 - **No-loss on a problem:** the one-sided 95% lower bound of mean d (t, n - 1 degrees of freedom) is above -m.
-- **Claim:** "no loss on all six" holds only if every problem passes. This is an intersection-union read, so no
-  multiplicity correction is applied to the claim; each problem is reported with its own bound.
-- **Margin m = 0.05** held-out accuracy (proposed; for C and D to rule). Note: per-seed accuracy on 8-probe problems
-  moves in steps of 0.125, so m is smaller than one probe on one seed; it is a margin on the mean over seeds.
-- **Entry:** none. No cell depends on R solving anything. A candidate at ceiling is fine.
-- **Shuffled red, kept:** E.S1 taught with labels shuffled (`random.Random(s + 6)`) must have mean held-out accuracy
-  below the problem's chance + 0.15 on PD-P1 (chance = 1/classes); a problem where it does not is reported VOID.
-- **Crashes:** attempt marker before computing; no rerun; a crashed seed is left out and named. If more than 5% of the
-  seeds crash the read is VOID as a whole.
+- **Claim:** passes only if all eight pass (intersection-union, no multiplicity correction on the claim; each problem
+  reported with its own bound). Worded: **"no loss larger than 0.05 on taught-item accuracy for five problems and on
+  held-out accuracy for three"**, on fixture pools.
+- **Margin m = 0.05** (confirmed by C and D). Per-seed accuracy on 8-probe problems moves in steps of 0.125; m is a
+  margin on the mean over seeds.
+- **Entry:** none. No cell depends on R solving anything. No-loss on accuracy needs no solve, so R's 0 or 1 solve in 10
+  on c1d and ac1d does not matter. A candidate at ceiling is fine.
+- **With E.S1 at ceiling the read only informs where E.S1 falls below 1** (reviewer C): where E.S1 is at 1.000 on every
+  seed, d = 1 - R and the bound passes whenever R is below 1; the read has teeth only on problems where E.S1 itself
+  misses.
+- **Shuffled red, every problem:** E.S1 taught with labels shuffled (`random.Random(s + 6)`) must have mean accuracy
+  below chance + 0.15 on that problem, chance = 1 / (number of labels) stated per problem in the runner's output. A
+  problem that fails it is VOID and cannot pass.
+- **Carried from the T4 runner:** the runner hash is pinned in a `T4-RUNNER-PIN`-style line before the first seed and
+  the read refuses seed files with another; each seed file carries the reader's hash and the read refuses any other
+  than 2e123eeb....
+- **Crashes:** attempt marker before computing; no rerun; a crashed seed is left out and named; more than 5% of the
+  seeds crashed makes the read VOID as a whole.
 - **Reported without a bar:** per-problem mean d with a two-sided 95% interval; R's and E.S1's solved counts.
 
 ## 4. Sample size (P1)
 
-Planning SD of d per problem, from the seeds already read (no fresh seed is spent on sizing):
-- PD-P1 0.098, i.S1C0 0.164, i.S0C0 0.158: observed paired SD on the 24 T4 seeds (E.S1 was at 1.000 on every seed, so
-  the paired SD equals R's SD there).
-- i.S0C1, i.S1C1, aii: no paired data. R's SD on the 10 exposed seeds is 0.106, 0.181, 0.175; E.S1's spread there is
-  unknown (it was at 1.000 on i.S0C1 in the T4 seeds). Planning value 0.25 for all three (inflated, because a candidate
-  that is not at ceiling adds its own spread).
-- Design assumption: true mean d = 0 (no credit taken for the +0.13 to +0.17 seen on the T4 seeds).
-- Power: joint power 0.80 for "all six pass" needs each problem at 0.8^(1/6) = 0.964.
-- One-sided alpha 0.05, t-based, planning SD 0.25, m 0.05: **n = 298 seeds -> 300 seeds.** (At m 0.075: 134; at m
-  0.10: 76; with SD 0.164 at m 0.05: 130.)
-- Cost (estimate): the T4 re-cut's 24 seeds took about 5 minutes at 3 processes with a similar amount of work per
-  seed, so 300 seeds take about an hour, run as batches that each finish well inside the cloud's 2-hour limit.
-- Achieved power is reported from the observed SDs; if an observed SD exceeds its planning value, the result says so.
-- **Seeds: a fresh block of 300 fixture seeds on the board** (asked of the coordinator; not 48292-48301, not any read
-  block).
+Planning SD of d per problem, from seeds already read (no fresh seed is spent on sizing):
+- PD-P1 0.098, i.S1C0 0.164, i.S0C0 0.158: observed paired SD on the 24 T4 seeds (E.S1 at 1.000 on every seed there).
+- i.S0C1, i.S1C1, aii, c1d, ac1d: no paired data. R's SD on the 10 exposed seeds: 0.106, 0.181, 0.175, 0.118, 0.161.
+  **Planning value 0.25** for all five (confirmed; inflated because a candidate below ceiling adds its own spread).
+- Design assumption: true mean d = 0. Joint power 0.80 for "all eight pass" needs each at 0.8^(1/8) = 0.973.
+- One-sided alpha 0.05, t-based, SD 0.25, m 0.05: **n = 320 seeds.**
+- Achieved power is reported from the observed SDs; no extension of the sample on any outcome.
+- **Seeds: a fresh block of 320 fixture seeds**, asked for only after this text is signed.
+- Cost (estimate, from the T4 re-cut's timing): about two hours at 3 processes, run in batches that each finish well
+  inside the cloud's 2-hour background limit.
 
-## 5. Width ladder for S1's growing step (must pass before any live use; does not block this read)
+## 5. Width ladder: the P4b never-forget check for S1 (blocks live use only)
 
-Owed and pre-registered here, run after the primary read, on the same seed block's first 24 seeds (proposed).
-- Rungs: 256, 2,048 and 16,384 lines (fixture pools: 1, 8, 64 pools of 256, as in the contest runner).
-- Cell (retention): teach E.S1 on half the fixture items (task A) until test accuracy on A reaches 0.90 or 60 epochs;
-  then teach the other half (task B, same labels, other items) for 5 epochs; read A again. Drop = A before minus A after.
-- Bar: at every rung, mean drop is no larger than at 256 lines plus 0.05 (one-sided 95% bound). R is run beside it.
-- Reported: the own-target drive change per lesson against the median winning margin, per rung.
-- Scale rule: if S1 fails a rung, S1 is not adoptable for live use at or above that width, and a new scale option
-  needs its own text. (The rung sizes, the 5-epoch interference length and the bar are for C and D to rule.)
+S1's step grows with width. This ladder is the never-forget (P4b) check for that step: does one more lesson at a
+wider rung erase what was taught, compared with today's reader at the same width? It runs after the primary read and
+blocks only live use.
+
+- **Rungs:** 256, 2,048 and 16,384 lines (fixture pools: 1, 8, 64 pools of 256) as the minimum. **131,072** (512
+  pools) is added if the runner reaches it: measured here, one teaching presentation at 131,072 lines takes about 0.04 s
+  for E.S1 and 0.11 s for R (16,384: 0.005 s and 0.013 s), so one seed of the cell below costs about an hour for R at
+  that rung. The feature cost of 512 pools is not yet measured. The dated sizing line (below) states whether the rung
+  runs; if it does not, the claim binds to 16,384.
+- **Cell (retention), same for both readers, no solve-rate entry anywhere:** split the fixture items into task A and
+  task B (same labels, other items). Teach A for 60 epochs. Copy the learner three times and teach B for 5, 25 and 60
+  epochs (interference lengths). Read A before B and after each length. Drop = A accuracy before minus after.
+- **Bar (per rung, per length):** paired no-loss against R at the same rung: the one-sided 95% upper bound of mean
+  (E.S1 drop minus R drop) is at most 0.05.
+- **Trend rule 1 (reviewer D):** across rungs, the slope of (E.S1 drop minus R drop) against log2 width: its one-sided
+  95% upper bound must be at most 0.05 over 12 doublings (about 0.004 per doubling). Otherwise S1 is not adoptable at
+  any width above the top rung run.
+- **Trend rule 2 (reviewer C):** across rungs, the ratio of S1's own-target drive change per lesson to the median
+  winning margin: if it rises with width (one-sided 95% bound of its slope against log2 width above zero), S1 is not
+  adoptable above the largest rung passed, and the fix is a width-normalised step, not more rungs.
+- **Claim binding:** the claim is bound to the largest rung passed. Any wider live use needs its own rung.
+- **Seeds:** not 24. Sized from the primary read's observed SDs in a dated pre-data line written before the ladder runs,
+  with its own board block.
+- Any live use of the event code stays Luan's own yes.
 
 ## 6. What this read can and cannot say
 
-- Pass: "E.S1 shows no loss larger than 0.05 held-out accuracy against today's reader on PD-P1 and the five Part D
-  problems, on fixture pools." Not: better; not: live; not: at scale beyond the ladder.
-- Fail on a problem: that problem is named as a loss bound, and the row returns to C and D.
+- Pass: the claim wording in section 3, on fixture pools. Not: better; not: live; not: at any width above the ladder's
+  largest passed rung.
+- Fail on a problem: that problem is named with its loss bound, and the row returns to C and D.
 - Nothing is deleted on any outcome without P8's own rules (a VOID is not a null).
 
-## 7. Open for C and D
+## 7. Debate record
 
-1. E.S1 only (section 2).
-2. Margin 0.05 and the resulting 300 seeds.
-3. Planning SD 0.25 for the three problems without paired data.
-4. The shuffled red's chance + 0.15 rule and the 5% crash limit.
-5. The ladder's rungs, interference length and bar, and that it runs after the primary read.
+Round 1 (C and D, 20:14Z): confirmed E.S1 only, margin 0.05, planning SD 0.25, shuffled red at chance + 0.15 and the 5%
+crash limit. Folded: shuffled red on every problem (both); runner pin and reader-hash refusal carried (C); ceiling line
+(C); "held-out" defined per problem with c1d and ac1d added and the sample re-sized for eight (D; C reads it here); the
+ladder's comparator is R at the same rung (both); no solve-rate entry, A for 60 epochs, B at 5 / 25 / 60 (coordinator's
+merge of C and D); two trend rules (D and C); 131,072 if reachable and the claim bound to the largest rung (D, C); the
+ladder sized by a dated line from the primary's SDs (both).
