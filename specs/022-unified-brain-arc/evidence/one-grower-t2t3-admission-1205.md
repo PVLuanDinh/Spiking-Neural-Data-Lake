@@ -1,6 +1,6 @@
 # One grower T2 + T3: percept admission at adoption (dated record, 2026-12-05; nothing built yet)
 
-Status: DRAFT, for the confirming read of cloud reviewers A and B. Design: docs/handoff/ONE-GROWER-DESIGN-1016.md (PR 21),
+Status: CONFIRMED by cloud reviewers A and B at da285670, with the additions folded in r2 below (section 6). Design: docs/handoff/ONE-GROWER-DESIGN-1016.md (PR 21),
 rows T2 (Brain-owned ledger) and T3 (labelled, ticketed percept admission). Owner rulings in force: O-B yes (Luan,
 2026-12-05 01:19Z, "I approve all as recommended": the Brain-owned grower keeps its growth records in THE lake, with the
 design's safeguards; D-716's date moves to 2026-12-31). O-C and D-1 are NOT ruled; T5 is out of scope here.
@@ -32,7 +32,8 @@ and it restructures `fit` against T1's byte-identical percept requirement.
    a crash injected between journal and adoption leaves no live unit without a row. (The reverse, a row with no live
    unit, is a disclosed crash window that `batch_reconciler` names.)
 4. **Candidate computation is counted.** Candidates drawn and scored by `fit` are reported beside admitted spend, as in
-   G3 2.6.
+   G3 2.6. Red: a fit that draws candidates without reporting them fails the count check against the scratch instance's
+   own draw count.
 5. **A narrow exemption.** The gate names exactly one candidate-computation function (`NGSNN.fit` on a scratch
    instance). The two `KNOWN_UNGATED_ROW_GROWTH` rows become that one named exemption, with a stale-row red like the
    existing debt rows. `KNOWN_UNGATED_CREATION_SITES["..._refit"]` retires when `_refit` calls the admission. The
@@ -64,6 +65,34 @@ and it restructures `fit` against T1's byte-identical percept requirement.
   the growth blob. Encoder keyword: "multimodal percept n=64".
 - **Non-persisting brains.** They label and gate (the ticket is still consumed, with known ids held for the instance) but
   journal nothing. So guard 2 runs only when a ledger is bound.
+
+## 6. Additions folded in r2 (reviewers A and B, 2026-12-05)
+
+- **Provisional placement is option (a), a reviewer-level provisional, under four locks** (birth rows are permanent):
+  1. *Marked in the row.* Each birth row carries `placement_source = "provisional: G7 D6 fixture"` and the exact inputs
+     (site, centre_um, density_per_mm2), so it can be re-derived and is never read as a measurement.
+  2. *Superseded, never edited.* When G4's Part B records a density, a dated "placement_revision" row is appended per
+     provisional unit, and restart takes the latest label. Red: a fold that returns a provisional label while a revision
+     row exists. Once Part B lands, a new birth still using the fixture fails the gate.
+  3. *No consumer while provisional.* The gate reds any reader of position, x_um, y_um, site, region or membership on a
+     provisional-marked unit.
+  4. *Dated expiry.* A shrink-only debt entry names the provisional placement, expiring 2026-12-31 (D-716's renewed
+     date). A battery past that date stays red until Part B lands or the owner extends it.
+  - Disclosed: with the site fixed, the label gate's region check always passes for percept units, so it gives no
+    evidence about them until Part B.
+- **Problem id "percept" is PROVISIONAL.** With one standing id, G3 2.6's K = 3 budgets per problem lifetime would stop
+  percept growth for good after three budgets, against the owner's no-ceiling target. That is settled with D-1 at T5;
+  this build does not waive the cap. T2 + T3 write no budget rows for the percept problem, only births.
+- **Inherited rows.** Before the build, a T1-fixture check shows existing input rows survive a refit unchanged (fit's
+  grow-on-top init_W path). CI0's presize path (`presize=`, drawn at the first refit) is NOT on this base (PR 18); it is
+  on the CI-IN/CI0 stack (PR 14/16). Under reading 1, presized units enter the active network at the first adoption, so
+  they pass the same admission, with no exemption. If T3 lands on main before CI1's data, CI1's A-section must re-read
+  the grower path (inferred, not traced in the presize code).
+- **A refused restart fails safe, as R2 does.** A blob W that differs from the birth rows refuses the growth restore: the
+  engine boots with no grown model and growth closed (the refusal is named in state and a fault counter), no repair row
+  is written, and the lake is untouched.
+- **Non-persisting brains** run guard 2 against the tickets' row digests held in memory. At least one guard-2 red builds
+  a persisting brain.
 
 ## 5. Verification owed on the operator's machine
 
