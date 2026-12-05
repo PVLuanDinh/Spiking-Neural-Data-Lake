@@ -360,3 +360,53 @@ def test_each_birth_group_is_judged_on_its_own_post_birth_rows(ledger, monkeypat
     assert rep is not None and rep["judged"] == len(older)
     assert young <= set(eng._pending) and not (older & set(eng._pending))
     assert rep["slices"][births[-1]] == 3 and min(rep["slices"].values()) == 3
+
+
+def test_a_commit_failing_after_a_retirement_saves_nothing_and_the_restart_agrees(
+    ledger, monkeypatch
+):
+    """Reviewer A F1 on T5: a commit that fails after its unit_retire rows closes growth, and a
+    closed grower writes no growth record; restarting from the last good record installs without
+    the retired units, with growth open."""
+    eng = _until_pending(_engine(ledger), SyntheticPerceptStream(seed=SEED))
+    stream = SyntheticPerceptStream(seed=SEED + 1)
+    good = eng.growth_state_bytes()
+    for _ in range(15):
+        eng.observe(*stream.next())
+    eng._awake = False
+    eng._sleep_n += 1
+    real = ledger.record_event
+
+    def fail_at_commit(row):
+        if row.get("kind") == "sleep_mask_commit":
+            raise OSError("planted: crash before the commit row")
+        return real(row)
+
+    monkeypatch.setattr(ledger, "record_event", fail_at_commit)
+    eng.retention_probe = lambda kept: (
+        False
+    )  # every candidate pruned: retire rows precede the crash
+    eng.ticks = eng.refit_every - 1
+    eng.tick()
+    monkeypatch.setattr(ledger, "record_event", real)
+    retired = {r["unit_id"] for r in ledger.rows() if r.get("kind") == "unit_retire"}
+    assert eng.growth_refused and retired & set(eng._unit_ids), "no retirement before the crash"
+    assert eng.growth_state_bytes() is None, "a closed grower wrote a growth record"
+    dst = _engine(ledger)
+    assert dst.restore_growth_state(good), dst.growth_refused
+    assert dst.growth_refused is None and not (retired & set(dst._unit_ids))
+
+
+def test_a_closed_brain_grower_flushes_no_growth_record():
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home():
+        b = make_brain(seed=7, persist=True)
+        try:
+            b.neuro._model = object()  # substrate present ...
+            b.neuro.growth_refused = "planted"  # ... but growth closed
+            assert b._flush_growth() is False
+        finally:
+            b.neuro._model = None
+            b.close()

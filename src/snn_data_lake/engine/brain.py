@@ -5434,7 +5434,10 @@ class Brain:
                 return False
             from snn_data_lake.substrate.home import save_growth
 
-            save_growth(self.neuro.growth_state_bytes())
+            blob = self.neuro.growth_state_bytes()
+            if blob is None:  # a closed grower (growth_refused) writes no record (one-grower T5 F1)
+                return False
+            save_growth(blob)
             return True
         except Exception:
             return False

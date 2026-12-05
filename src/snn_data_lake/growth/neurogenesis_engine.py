@@ -988,6 +988,12 @@ class NeurogenesisSelfImprove:
         "no substrate" as though it were substrate."""
         if self._model is None:
             return None
+        if self.growth_refused is not None:
+            # reviewer A F1 on T5: a closed grower writes no new record. A refused restore or a commit
+            # that failed after some rows holds a model the ledger no longer matches; saving it would put
+            # those rows under a watermark past their retirements and brick every later restart. The last
+            # good record stays, and the rows after its watermark are honoured at the next restart.
+            return None
         import io
 
         import numpy as np

@@ -317,3 +317,14 @@ on Luan's machine with the T0/T1 re-pin already owed.
   (a prune refunds no spend) lands with GAP4 steps 8 and 10; retirements applied but uncommitted (a crash
   between the retire rows and the commit row) are disclosed beside G6's check_applied_mask for whoever
   wires R2's import.
+- A F1 (folded): a closed grower (`growth_refused` set) writes no growth record (`growth_state_bytes` returns
+  None; `Brain._flush_growth` skips the save). A commit that failed after its retire rows, or a refused
+  restore, therefore leaves the last good record in place; its later rows are honoured at the next restart,
+  so ledger and brain agree again with no repair row. Reds: a planted crash before the commit row, then a
+  restart from the last good record installs without the retired units, growth open; a closed brain grower
+  flushes nothing.
+- Disclosed, both reviewers (narrow exceptions to section 4 item 5, bias toward pruning, so under-growth):
+  (a) each birth group is judged with the other groups' units present (ineligible, not removed), so groups
+  judged in one sleep do not see each other's verdicts, the same single-pass ceiling `prune_unearned`
+  documents; (b) a group that waits past one sleep is judged partly on rows that an in-between refit has
+  already used to fit newer units and solve the readout (the candidates' own input rows are untouched).
