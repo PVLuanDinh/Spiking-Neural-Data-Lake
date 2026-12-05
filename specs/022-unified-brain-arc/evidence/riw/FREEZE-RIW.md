@@ -1,6 +1,6 @@
 # FREEZE: PREREG-RIW r1 (reservoir input widening and pool growth)
 
-Frozen 2026-12-05 ~17:45Z by the thread "Widen the reservoir input" as its own act, before any pilot seed. Basis:
+Frozen 2026-12-05 by 17:37Z (pushed as eaacd2a4 at 17:37:34Z; an earlier draft of this line said ~17:45Z, corrected on reviewer B's note) by the thread "Widen the reservoir input" as its own act, before any pilot seed. Basis:
 Luan's option 1 (2026-12-03 17:30Z, verbatim "I pick option 1"); Luan's standing rulings (2026-12-05: "I approve all
 as recommended"; research/debate rule for stuck choices); text drafts a0-a7 reviewed by two local reviewers (A design,
 B implementation) and two cloud reviewers, each CONFIRM with 0 blocking items on a6/a7 (REVIEW-*-RIW-r1-a6.md, cloud
