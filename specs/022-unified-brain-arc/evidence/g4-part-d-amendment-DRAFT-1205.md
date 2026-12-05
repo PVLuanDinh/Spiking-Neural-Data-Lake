@@ -327,3 +327,17 @@ one attempt of E = 400, on the board-assigned exposed dev seeds 10516-10523, hea
 run used all 400 epochs). Reading by r8: CLEAR, so the decoys stay random (r6 selection) and PC-R runs next on G3's
 fixture seeds 9900-9907 (read-only, board line 60). Rows: evidence/g4-part-d/check-ii-1205.jsonl. Seeds 10516-10523
 are now EXPOSED.
+
+## RECORD 2026-12-05 10:00Z -- PC-R: FAIL, so the positive control reads REFUSED (insensitive instrument) at D = 104
+
+c1d, canonical incumbent with the stack off, one attempt of E = 400, G3's fixture seeds 9900-9907 (read-only), head
+a406a722. WITNESS+D (the two witnesses beside 104 expressible random decoys): SOLVED on 2 of 8 (9900 in 130 epochs,
+future solved; 9902 in 25 epochs, future NOT solved); UNSOLVED on 6 of 8 at 400 epochs. MASKED+D and INCAPABLE+D:
+UNSOLVED on 8 of 8 (the reds hold). Reading by r5 / r8: PC-R FAIL -> the positive control is **REFUSED (insensitive
+instrument)** at this design; no U pilot seed (10532-10555) and no registered seed is spent. Nothing is deleted.
+Rows: evidence/g4-part-d/pc-r-1205.jsonl.
+
+What it says (a reading, not a claim): with the two solving units present, G3's taught learner finds them on 8 of 8
+seeds when they are alone (C16) and on 2 of 8 when about a hundred random units sit beside them. The bottleneck at this
+design is the learner's dilution tolerance, not the wiring kernel: W1 at k = 4, budget 64 reaches the witnesses only
+alongside about 100 decoys. Any redesign is a dated line for reviewers A and B before another run.
