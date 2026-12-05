@@ -75,3 +75,39 @@ copy teaching into G3's matched-epoch accounting.
 PL decides which units are ADMITTED; O2 decides which admitted units get CREDIT, and works on units that arrive
 without any pick (T2's W1 decoys). They stack: PL can pass and O2 still be needed for T2. Both are re-read after G2's
 repair. PL's stop rule (a) also cuts the fitted-companion dilution that O2 would otherwise have to absorb.
+
+## 6. DECIDED by A and B (two rounds, sides swapped; relayed 2026-12-05 17:52Z) -- folded, pre-data
+
+Losing positions recorded: A, "not declared closed" with no limit on further attempts; B, "closed for good" with no
+middle outcome, two separate later reads, and the per-seed null alone. Where this section differs from sections 1-5,
+it wins.
+
+1. **Pins.** The 5 % stop applies to the TOTAL gain of the pick about to be taken (a single's gain, or a pair's gain
+   for both units). The 5 % value and stop-when-right were shaped on the exposed block 10704-10799, so only the fresh
+   block 10800-10895 counts. Comparison cells get NO extra teaching to match the copy's up to 360 epochs. Every cell's
+   total presentations (attempt + any copy teaching) are reported beside its solve count.
+2. **CEIL is a positive control** on the new block. A D where CEIL solves fewer than 14 of 16 is not informative for
+   the bar. If fewer than two D are informative, the contest is UNREAD (no verdict).
+3. **Outcomes.**
+   - **PASS**: 14 of 16 at every informative D, and PL beats INC on the exact one-sided paired test at 0.05.
+   - **IMPROVES, BELOW THE BAR**: PL beats INC but misses 14. Not adopted.
+   - **FAIL**: PL does not beat INC. Reads "selection alone closed at these sizes".
+   Whatever the outcome, PL is never re-run with changed values, and no further selection rule is contested on this
+   learner before G2's repair. Any later contest needs a new dated design that both reviewers confirm.
+4. **A pass reads "candidate" only.** The claim says "jointly useful PAIRS"; sets of three or more are outside the
+   rule. Before any G3 amendment there is ONE later read: the loop-produced block (real source, no hand-built
+   witnesses, on the reseeding-fix build), run on G2's repaired stack on fresh seeds reserved now. **Reserve asked:
+   10896-10943** (D26 10896-10911, D52 10912-10927, D104 10928-10943; cells INC, PL, ALL), the next 48 of what
+   remains of 10600-10999.
+5. **What a batch is under PL** (this amends section 4's wording). The held-problem assertion filters candidates.
+   The batch is what the pick keeps (one to nine units). Spend counts the units admitted. Evaluations count every
+   candidate scored plus the copy's presentations. The contest reports the sign make-up (E/I count) of each kept set.
+   G3's rule that a batch's last unit is inhibitory is NOT changed silently: a pass requires the G3 amendment to amend
+   that rule by name.
+6. **Nulls, report-only (both).** Per step, the same pairs are scored against a SHUFFLED residual (rows permuted) and
+   the largest gain is recorded. Per seed, the whole pick is rerun on a LABEL-PERMUTED residual, recording how often a
+   pair is taken and its gain. Per pick, whether the pair taken was the witness pair {0, 1}.
+7. **Limits stated.** With held problems the assertion runs first, pairs form only among passing candidates, and
+   unpicked candidates get no birth row. This contest does not test PL WITH the assertion (G3's pool will differ). The
+   copy's teaching draws from its own stream and never advances the learner's stream; that is a red (the live arm's
+   epochs_taught and next schedule epoch are equal before and after a selection).
