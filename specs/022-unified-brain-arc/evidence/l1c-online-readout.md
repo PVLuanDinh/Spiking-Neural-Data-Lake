@@ -585,3 +585,10 @@ row carries the git sha, Python build, GIL state, torch version and thread count
 runner's fixed `summary` step (mean, SD, L, U, minimum detectable gain, outcome) (reviewer B).
 
 **Review.** The sizing and seed list go to reviewers A and B before any seed runs.
+
+**Amendment 5 result (2026-12-05 ~08:27Z, code 7bf5379f, cloud machine, free-threaded Python 3.14.6, torch
+2.15.0, one thread per run; `evidence/l1c-a5/margins.jsonl`, the runner's `summary` step):** 80 of 80 seeds ran, 0
+errors. Mean margin **+0.197**, SD 0.071, **L = +0.184**, U = +0.210, minimum detectable gain over the bar 0.020.
+**Outcome: MET** (L > 0.05). Five seeds are under 0.05 and three under 0 (lowest -0.060), which is why the old
+two-seed form could miss. The battery's two-seed assert is retired: `tests/test_online_readout.py` now checks the
+recorded 80-seed file through the same `summary` step (an evidence check; it does not re-run the seeds).
