@@ -1,0 +1,303 @@
+"""One-grower T5, owner ruling O-C: percept candidates drawn at sleep k are committed or pruned
+only by a LATER sleep, on transitions buffered after their birth, before that sleep's refit (record
+specs/022-unified-brain-arc/evidence/one-grower-d1-standing-renewal-1205.md section 4;
+reds OC-R1..R5)."""
+
+import pytest
+
+from snn_data_lake.growth import candidate_lifecycle as LC
+from snn_data_lake.growth import grower as GR
+from snn_data_lake.growth.growth_loop import Ledger
+from snn_data_lake.growth.neurogenesis_engine import (
+    NeurogenesisSelfImprove,
+    SyntheticPerceptStream,
+)
+from snn_data_lake.instruments.sleep_mask_apply import mask_committed
+
+SEED = 9000
+
+
+@pytest.fixture
+def ledger(tmp_path):
+    return Ledger(str(tmp_path / "ledger.bin"), None)
+
+
+def _engine(ledger=None):
+    eng = NeurogenesisSelfImprove(seed=SEED, device="cpu")
+    eng.unit_ledger = ledger
+    return eng
+
+
+def _until_pending(eng, stream, limit=400):
+    for _ in range(limit):
+        eng.observe(*stream.next())
+        eng.tick()
+        if eng._pending:
+            return eng
+    raise AssertionError("the positive control drew no candidate")
+
+
+def test_candidates_are_pending_at_birth_and_their_own_sleep_cannot_judge_them(ledger):
+    """OC-R1: a candidate is PENDING at its birth sleep; a commit at that sleep judges nothing,
+    and the refit prune is not allowed to drop it."""
+    eng = _until_pending(_engine(ledger), SyntheticPerceptStream(seed=SEED))
+    born = {u: p["sleep"] for u, p in eng._pending.items()}
+    assert set(born.values()) == {eng._sleep_n}
+    for u in born:
+        assert ledger.units()[-1]["birth_sleep"] == eng._sleep_n or u in eng._journal
+    assert GR.commit_percept(eng) is None, "the birth sleep judged its own candidates"
+    assert {u: p["sleep"] for u, p in eng._pending.items()} == born
+    assert not [r for r in ledger.rows() if r.get("kind") == "sleep_save"]
+
+
+def test_the_refit_prune_protects_pending_candidates(monkeypatch):
+    seen = []
+    real = LC.heldout_prune
+
+    def spy(S, Y, y, solve, tol=0.0, eligible=None):
+        seen.append(eligible)
+        return real(S, Y, y, solve, tol, eligible=eligible)
+
+    monkeypatch.setattr(LC, "heldout_prune", spy)
+    eng = _engine()
+    stream = SyntheticPerceptStream(seed=SEED)
+    eng.refit_every = 20
+    _until_pending(eng, stream)
+    pending_rows = {i for i, u in enumerate(eng._unit_ids) if u in eng._pending}
+    real_commit = GR.commit_percept
+    monkeypatch.setattr(
+        GR, "commit_percept", lambda e: None
+    )  # keep them pending into the next refit
+    seen.clear()
+    for _ in range(eng.refit_every):
+        eng.observe(*stream.next())
+        eng.tick()
+    monkeypatch.setattr(GR, "commit_percept", real_commit)
+    refit_calls = [e for e in seen if e is not None]
+    assert refit_calls, "the refit prune ran without a protected set"
+    assert all(not (pending_rows & set(e)) for e in refit_calls)
+
+
+def test_the_commit_runs_before_the_refit_fit(monkeypatch):
+    """OC-R4: at sleep k' the commit of earlier candidates precedes the k' fit."""
+    from snn_data_lake.growth import ng_snn
+
+    order = []
+    real_fit, real_commit = ng_snn.NGSNN.fit, GR.commit_percept
+
+    def fit(self, *a, **k):
+        order.append("fit")
+        return real_fit(self, *a, **k)
+
+    def commit(engine):
+        order.append("commit")
+        return real_commit(engine)
+
+    monkeypatch.setattr(ng_snn.NGSNN, "fit", fit)
+    monkeypatch.setattr(GR, "commit_percept", commit)
+    eng = _engine()
+    SyntheticPerceptStream(seed=SEED).drive(eng, 200)
+    fits = [i for i, o in enumerate(order) if o == "fit"]
+    assert fits and all(i > 0 and order[i - 1] == "commit" for i in fits)
+
+
+def test_a_planted_refit_before_the_commit_is_red(monkeypatch):
+    """OC-R4's red is reachable: with the commit moved after the fit the order check fails."""
+    from snn_data_lake.growth import ng_snn
+
+    order = []
+    real_fit = ng_snn.NGSNN.fit
+
+    def fit(self, *a, **k):
+        order.append("fit")
+        out = real_fit(self, *a, **k)
+        order.append("commit")  # planted: the judge runs on the k' fit's data
+        return out
+
+    monkeypatch.setattr(ng_snn.NGSNN, "fit", fit)
+    monkeypatch.setattr(GR, "commit_percept", lambda e: None)
+    SyntheticPerceptStream(seed=SEED).drive(_engine(), 200)
+    fits = [i for i, o in enumerate(order) if o == "fit"]
+    assert not all(i > 0 and order[i - 1] == "commit" for i in fits)
+
+
+def test_the_verdict_reads_only_post_birth_rows_and_writes_the_a12_rows(ledger, monkeypatch):
+    """OC-R2 + the A12 order: the judged slice is exactly the rows buffered after the latest
+    birth; prepared, one sleep_save per candidate, retirements, then the commit row, whose digest
+    commits."""
+    eng = _until_pending(_engine(ledger), SyntheticPerceptStream(seed=SEED))
+    stream = SyntheticPerceptStream(seed=SEED + 1)
+    for _ in range(15):  # one wake/sleep pair each: a later sleep, 15 post-birth rows
+        eng.observe(*stream.next())
+        eng._awake = False
+        eng._sleep_n += 1
+    sizes = []
+    real = LC.heldout_prune
+
+    def spy(S, *a, **k):
+        sizes.append(int(S.shape[0]))
+        return real(S, *a, **k)
+
+    monkeypatch.setattr(LC, "heldout_prune", spy)
+    due = set(eng._pending)
+    n0 = len(ledger.rows())
+    rep = GR.commit_percept(eng)
+    assert rep is not None and rep["judged"] == len(due) and sizes == [15]
+    new = ledger.rows()[n0:]
+    kinds = [r["kind"] for r in new]
+    assert kinds[0] == "sleep_mask_prepared" and kinds[-1] == "sleep_mask_commit"
+    saves = [r for r in new if r["kind"] == "sleep_save"]
+    assert {r["unit_id"] for r in saves} == due
+    assert all(mask_committed(new, r["sleep_id"], r["mask_digest"]) for r in saves)
+    pruned = {r["unit_id"] for r in saves if r["verdict"] == "pruned"}
+    assert {r["unit_id"] for r in new if r["kind"] == "unit_retire"} == pruned
+    assert not (pruned & set(eng._unit_ids)) and not eng._pending
+    assert len(eng._unit_ids) == int(eng._model.W.shape[0]) == len(eng._placement)
+
+
+def test_a_tiny_slice_gives_no_verdict_and_the_candidate_stays_pending(ledger):
+    """OC-R5: under MIN_VERDICT_SLICE post-birth rows nothing is judged and no row is written."""
+    eng = _until_pending(_engine(ledger), SyntheticPerceptStream(seed=SEED))
+    stream = SyntheticPerceptStream(seed=SEED + 1)
+    for _ in range(GR.MIN_VERDICT_SLICE - 1):
+        eng.observe(*stream.next())
+    eng._sleep_n += 2  # two sleeps later, still too few post-birth rows
+    before = dict(eng._pending)
+    n0 = len(ledger.rows())
+    assert GR.commit_percept(eng) is None
+    assert eng._pending == before and len(ledger.rows()) == n0
+    assert eng.last_commit["judged"] == 0 and eng.last_commit["slice"] == GR.MIN_VERDICT_SLICE - 1
+
+
+def test_pending_candidates_restore_exactly_across_sleeps_and_the_watermark(ledger, monkeypatch):
+    """OC-R3: PENDING restores exactly, including candidates pending across two sleeps and
+    candidates born after the blob's watermark (rebuilt from their birth rows); an uncommitted
+    verdict stays PENDING."""
+    eng = _engine(ledger)
+    stream = SyntheticPerceptStream(seed=SEED)
+    SyntheticPerceptStream(seed=SEED).drive(eng, 120)
+    blob = eng.growth_state_bytes()
+    monkeypatch.setattr(GR, "commit_percept", lambda e: None)  # hold them pending for many sleeps
+    for _ in range(120):
+        eng.observe(*stream.next())
+        eng.tick()
+    monkeypatch.undo()
+    sleeps = {p["sleep"] for p in eng._pending.values()}
+    assert len(sleeps) >= 2, "no candidate is pending across two sleeps"
+    with_marks = {u: {"sleep": p["sleep"], "mark": 0} for u, p in eng._pending.items()}
+    for b in (blob, eng.growth_state_bytes()):  # the old blob lags: later births are reinstalled
+        dst = _engine(ledger)
+        assert dst.restore_growth_state(b), dst.growth_refused
+        assert dst._pending == with_marks
+        assert dst._sleep_n >= max(sleeps)
+    # a prepared verdict with no commit row is rolled back: the unit stays pending after a restart
+    from snn_data_lake.instruments.sleep_mask_apply import prepare, write_prepared
+
+    u = sorted(eng._pending)[0]
+    row = write_prepared(ledger, prepare("percept-sleep-999", 0, kept=[u]))
+    ledger.record_sleep_save(
+        {
+            "problem_id": GR.PERCEPT_PROBLEM,
+            "unit_id": u,
+            "sleep_id": "percept-sleep-999",
+            "sleep_n": 999,
+            "mask_digest": row["mask_digest"],
+            "verdict": "kept",
+        }
+    )
+    dst = _engine(ledger)
+    assert dst.restore_growth_state(eng.growth_state_bytes(), position=None)
+    assert u in dst._pending and dst._sleep_n >= 999
+
+
+def test_a_commit_that_breaks_retention_prunes_every_candidate():
+    """Design T5 red: a commit whose retention check fails (a solved problem lost more than its
+    F_bound) prunes all of that sleep's candidates; the control (retention holds) keeps the earned
+    verdicts."""
+    from snn_data_lake.growth.growth_loop import retention_ok
+
+    def run(probe):
+        eng = _until_pending(_engine(), SyntheticPerceptStream(seed=SEED))
+        eng.retention_probe = probe
+        stream = SyntheticPerceptStream(seed=SEED + 1)
+        for _ in range(15):
+            eng.observe(*stream.next())
+        eng._sleep_n += 1
+        due = set(eng._pending)
+        return due, GR.commit_percept(eng), eng
+
+    due, rep, eng = run(lambda kept: retention_ok(before=0.9, after=0.5, f_bound=0.1))
+    assert rep["retention_ok"] is False and rep["pruned"] == len(due) and rep["kept"] == 0
+    assert not (due & set(eng._unit_ids))
+    due, rep, _ = run(lambda kept: retention_ok(before=0.9, after=0.85, f_bound=0.1))
+    assert rep["retention_ok"] is True and rep["pruned"] + rep["kept"] == len(due)
+
+
+# ---- GAP4 step 5 / D-1: the standing problem's episodes, no lifetime cap ----------------
+def _taught_ledger(tmp_path):
+    from snn_data_lake.growth.growth_loop import BudgetValues
+
+    return Ledger(str(tmp_path / "taught.bin"), BudgetValues(first=52.0, beta=None))
+
+
+def test_the_percept_problem_draws_past_k_max_while_a_taught_problem_is_refused(tmp_path):
+    """D1-R1 + D1-R1c (r21 step 5's k_max reds): the standing problem draws a 4th and a 50th budget,
+    each row carrying its own allowance; a taught problem is still refused at its 4th."""
+    from snn_data_lake.growth.growth_loop import LedgerError
+
+    led = _taught_ledger(tmp_path)
+    for k in range(50):
+        led.new_teaching(GR.PERCEPT_PROBLEM, budget=3 + k % 7, c_at_open=9 + k)
+    rec = led.ledger(GR.PERCEPT_PROBLEM)
+    assert rec.budgets_drawn == 50 and rec.budget == 3 + 49 % 7 and rec.state == "OPEN"
+    led.open_problem("taught", 4)
+    for _ in range(2):
+        led.new_teaching("taught")
+    with pytest.raises(LedgerError, match="budgets drawn"):
+        led.new_teaching("taught")
+    with pytest.raises(LedgerError, match="fixed at open"):
+        led.new_teaching("taught", budget=10)
+    with pytest.raises(LedgerError, match="allowance"):
+        led.new_teaching(GR.PERCEPT_PROBLEM)
+
+
+def test_a_fresh_process_folds_the_same_allowance_and_spend_and_unspent_allowance_lapses(tmp_path):
+    """r21 red 5b-step5 (fold and lapse): a new Ledger over the same lake folds the same episode
+    allowance and spend; a new episode starts from zero spend (nothing carries over)."""
+    led = _taught_ledger(tmp_path)
+    led.new_teaching(GR.PERCEPT_PROBLEM, budget=20, c_at_open=60)
+    led.record_spend(GR.PERCEPT_PROBLEM, 7, 0)
+    again = _taught_ledger(tmp_path).ledger(GR.PERCEPT_PROBLEM)
+    assert (again.budget, again.spend_since_teach) == (20.0, 7)
+    led.new_teaching(GR.PERCEPT_PROBLEM, budget=60, c_at_open=120)
+    rec = _taught_ledger(tmp_path).ledger(GR.PERCEPT_PROBLEM)
+    assert (rec.budget, rec.spend_since_teach, rec.spend_units) == (60.0, 0, 7)
+
+
+def test_the_standing_exemption_is_one_id_read_only_by_new_teaching(tmp_path):
+    """D1-R7 (static): STANDING_PROBLEMS holds exactly the percept id and is read by no function but
+    Ledger.new_teaching; a planted second id or a planted second reader is red."""
+    import ast
+    import pathlib
+
+    from snn_data_lake.growth import growth_loop
+
+    def readers(root):
+        out = set()
+        for path in pathlib.Path(root).rglob("*.py"):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for fn in ast.walk(tree):
+                if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    for n in ast.walk(fn):
+                        name = n.id if isinstance(n, ast.Name) else getattr(n, "attr", None)
+                        if name == "STANDING_PROBLEMS":
+                            out.add(f"{path.name}::{fn.name}")
+        return out
+
+    src = pathlib.Path(growth_loop.__file__).parents[1]
+    assert growth_loop.STANDING_PROBLEMS == frozenset({GR.PERCEPT_PROBLEM})
+    assert readers(src) == {"growth_loop.py::new_teaching"}
+    planted = tmp_path / "planted.py"
+    planted.write_text("def sneak(p):\n    return p in STANDING_PROBLEMS\n", encoding="utf-8")
+    assert readers(tmp_path) == {"planted.py::sneak"}, "the static red cannot fire"
+    assert frozenset({GR.PERCEPT_PROBLEM, "taught"}) != growth_loop.STANDING_PROBLEMS

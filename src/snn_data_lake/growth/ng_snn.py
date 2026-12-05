@@ -384,7 +384,7 @@ class NGSNN:
         """Non-negative decreasing sequence eta_L <= 1-r, ->0 (paper leaves the form open); (1-r)/(L+1)."""
         return (1.0 - self.r) / (L + 1)
 
-    def prune_unearned(self, X, y, tol=0.0):
+    def prune_unearned(self, X, y, tol=0.0, protect=()):
         """Drop units that no longer earn their place, judged on rows the readout was NOT solved on.
 
         This is the counterpart grow-on-top makes necessary. While every refit started from scratch
@@ -424,7 +424,14 @@ class NGSNN:
         # G3 P2 (specs/022 T111): the held-out discipline lives in the shared lifecycle so every consumer of
         # the ONE grower prunes by it. L3 (2026-09-05) is kept there: an all-redundant set keeps exactly the
         # unit whose removal costs the most held-out RMSE (ties -> the lowest index), never empty, never padded.
-        res = _lc.heldout_prune(S, Y, y.tolist(), self._solve_beta, tol)
+        # one-grower T5 (O-C): `protect` rows are pending candidates, judged only by a LATER sleep on
+        # post-birth data (owner rule #3423); this prune, on the rows that fit them, may not drop them
+        eligible = (
+            None
+            if not protect
+            else [c for c in range(int(self.W.shape[0])) if c not in set(protect)]
+        )
+        res = _lc.heldout_prune(S, Y, y.tolist(), self._solve_beta, tol, eligible=eligible)
         if res.keep is None:
             return 0
         keep, tr_idx = res.keep, res.tr_idx

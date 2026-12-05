@@ -80,6 +80,17 @@ class BudgetValues:
     k_max: int = 3  # fresh budgets per problem lifetime (O2)
 
 
+#: GAP4 r21 section 12 step 5 / OD-1, under the OWNER's ruling of 2026-12-05 (Luan: "... counting new
+#: teaching on the existing episode with no lifetime cap"; record specs/022-unified-brain-arc/evidence/
+#: one-grower-d1-standing-renewal-1205.md section 3): the standing problems, exempt from k_max (O2) on
+#: every home. Exactly one id, the percept problem (growth/grower.py PERCEPT_PROBLEM); read ONLY by
+#: `Ledger.new_teaching` (static red: tests/test_one_grower_t5_commit.py). Taught problems keep k_max.
+#: DATED P3 ROW (D-716 hold, r21 7.3 (ii)): the standing branch of new_teaching has no production caller
+#: until GAP4 step 10 (the budget half: turnover renewal at the refit) lands; region growth, reason
+#: "awaiting GAP4 step 10", dated 2026-12-05, expires 2026-12-31, then re-panelled for deletion (P3).
+STANDING_PROBLEMS = frozenset({"percept"})
+
+
 @dataclass
 class ProblemRecord:
     problem_id: str
@@ -196,6 +207,8 @@ class Ledger:
                 rec.n_codes, rec.budgets_drawn = int(row["n_codes"]), 1
             elif op == "teach":
                 rec.budgets_drawn += 1
+                if "budget" in row:  # a standing problem's episode carries its own allowance
+                    rec.budget = float(row["budget"])
                 rec.spend_since_teach = (
                     0  # one FRESH budget per new teaching episode, no carry-over
                 )
@@ -268,8 +281,27 @@ class Ledger:
         extra = {} if evidence is None else {"evidence": evidence}
         self._write(problem_id, "state", state=state, **extra)
 
-    def new_teaching(self, problem_id):
-        """A new teaching episode of the same problem draws one fresh budget, at most k_max per lifetime."""
+    def new_teaching(self, problem_id, *, budget=None, **report):
+        """A new teaching episode of the same problem draws one fresh budget, at most k_max per lifetime.
+
+        A STANDING problem (STANDING_PROBLEMS; D-1, owner ruling 2026-12-05) has no lifetime cap: each
+        episode passes its own allowance as `budget` (refit_holdout(n) at the opening refit), which the
+        row carries and the fold reads; its first episode writes the problem's "open" row. `report` adds
+        fields the row carries and no rule reads (C at opening, the restart-mode counts)."""
+        if problem_id in STANDING_PROBLEMS:
+            if budget is None or not float(budget) > 0:
+                raise LedgerError(
+                    f"standing problem {problem_id!r}: an episode needs its allowance"
+                )
+            if problem_id not in self.problem_ids():
+                self._write(
+                    problem_id, "open", budget=float(budget), baseline=None, n_codes=0, **report
+                )
+                return
+            self._write(problem_id, "teach", budget=float(budget), **report)
+            return
+        if budget is not None or report:
+            raise LedgerError(f"problem {problem_id!r}: a taught problem's budget is fixed at open")
         rec = self.ledger(problem_id)
         if rec.budgets_drawn >= self.values.k_max:
             raise LedgerError(

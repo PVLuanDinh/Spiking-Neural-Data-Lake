@@ -487,6 +487,21 @@ class NeurogenesisSelfImprove:
         #: stays CLOSED for this process and the reason is named here; no repair row is written
         self.growth_refused = None
         self.growth_restore_faults = 0
+        # one-grower T5 (O-C, record one-grower-d1-standing-renewal-1205.md section 4): candidates are
+        # drawn at sleep k and committed or pruned only by a LATER sleep, on transitions buffered after
+        # their birth. A sleep begins at the first tick() after an observe(); `_sleep_n` numbers them
+        # (never reused across restarts: the restore folds the ledger's highest). `_appended` counts the
+        # buffer appends of THIS process; `_pending` maps a candidate's id to its birth sleep and the
+        # `_appended` value at its birth (0 for a candidate restored PENDING: only rows buffered after
+        # the restart are certainly post-birth).
+        self._awake = False
+        self._sleep_n = 0
+        self._appended = 0
+        self._pending = {}
+        self.last_commit = None
+        self.retention_probe = (
+            None  # T5: callable(kept candidate ids) -> bool over the solved problems
+        )
         self.transition_refusals = {}  # the last hydration's refusal tally, by reason
         self.transition_write_refusals = 0  # observations refused because the sink did not land
         self._transitions_hydrated = False
@@ -553,6 +568,7 @@ class NeurogenesisSelfImprove:
         cat = int(category)
         if cat < 0:
             raise ValueError(f"a category is a prototype id, never negative (got {cat})")
+        self._awake = True  # the next tick() begins a new sleep (T5)
         feats = [float(v) for v in features]
         if self._buf_x and len(feats) != len(self._buf_x[0]):
             raise ValueError(
@@ -576,6 +592,7 @@ class NeurogenesisSelfImprove:
             self._buf_x.append(self._prev)
             self._buf_y.append(cat)
             self.transitions_buffered += 1
+            self._appended += 1
             if len(self._buf_x) > self.buffer_cap:
                 self._buf_x.pop(0)
                 self._buf_y.pop(0)
@@ -637,6 +654,9 @@ class NeurogenesisSelfImprove:
         nothing -- an engine that has been shown no percepts has nothing to grow on, and says so
         through an empty trajectory rather than a fabricated stimulus. Returns the sleep tick."""
         self.ticks += 1
+        if self._awake:  # the first sleep tick after a wake: a new sleep (T5, O-C)
+            self._awake = False
+            self._sleep_n += 1
         if self.ticks % self.refit_every == 0:
             self._refit()
         return self.ticks
@@ -698,6 +718,11 @@ class NeurogenesisSelfImprove:
         slice's own majority and persistence floors."""
         if self.growth_refused is not None:  # a refused restart closes growth (fails safe)
             return
+        # T5 (O-C, record section 4 item 5): earlier sleeps' candidates are judged BEFORE this refit,
+        # whose fit and readout solve take in the same post-birth rows that judge them
+        from snn_data_lake.growth.grower import commit_percept
+
+        commit_percept(self)
         n = len(self._buf_x)
         holdout = refit_holdout(n)
         # a prediction needs at least two categories to tell apart, and at least as many
@@ -793,7 +818,9 @@ class NeurogenesisSelfImprove:
         n_before = len(self._placement)
         n_after_fit = int(model.n_units)
         inherited = min(int(getattr(model, "n_seeded", 0)), n_before)
-        self._pruned = model.prune_unearned(x_tr, y_tr)
+        # pending candidates (T5) are not this prune's to judge: it scores them on the rows that fit them
+        protect = [i for i, u in enumerate(self._unit_ids[:inherited]) if u in self._pending]
+        self._pruned = model.prune_unearned(x_tr, y_tr, protect=protect)
         keep = getattr(model, "last_keep", None)
         survivors = list(keep) if keep is not None else list(range(n_after_fit))
         if self.admission is not None:

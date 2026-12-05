@@ -191,6 +191,17 @@ _RECLASSIFIED_REACHABLE_TO_EXEMPT = {
 }
 
 
+# Declared reclassifications the other way: an OLD module EXEMPT at T0 that a later commit wired
+# into the live path on purpose, retiring its EXEMPT row under that row's own retire condition.
+_RECLASSIFIED_EXEMPT_TO_REACHABLE = {
+    "sleep_mask_apply": (
+        "one-grower T5 (2026-12-05): growth/grower.commit_percept writes the A12 prepared and "
+        "commit rows from the percept refit, so the mask rows reach the live sleep path (the "
+        "EXEMPT row's retire condition)"
+    ),
+}
+
+
 # Declared DELETIONS of OLD reachable modules (present and reachable at T0, merged into another
 # module and deleted since). {dotted name: reason}; applied only while the name is really gone from
 # the live brain-module set, so a stale row derives nothing and a resurrected file reds.
@@ -226,11 +237,16 @@ def _census_delta(base):
         for m in _RECLASSIFIED_REACHABLE_TO_EXEMPT
         if m in dg._CANON and dg._CANON[m] in exempt and dg._CANON[m] not in reach
     } - added
+    wired = {
+        dg._CANON[m]
+        for m in _RECLASSIFIED_EXEMPT_TO_REACHABLE
+        if m in dg._CANON and dg._CANON[m] in reach and dg._CANON[m] not in exempt
+    } - added
     gone = {m for m in _DELETED_REACHABLE if m not in dg.BRAIN_MODULES}
     return {
         "total": len(added) - len(gone),
-        "reachable": len(added & reach) - len(flipped) - len(gone),
-        "exempt": len(added & exempt) + len(flipped),
+        "reachable": len(added & reach) - len(flipped) + len(wired) - len(gone),
+        "exempt": len(added & exempt) + len(flipped) - len(wired),
         "dormant": len(added - reach - exempt),
     }
 

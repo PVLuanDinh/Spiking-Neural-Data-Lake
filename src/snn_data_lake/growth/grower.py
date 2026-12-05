@@ -174,6 +174,9 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
         units.append(GrownUnit(uid, tuple(w), float(model.b[row]), int(engine._T), lab["sign"], ()))
         extra[uid] = {
             "row_digest": digests[row],
+            "birth_sleep": int(
+                engine._sleep_n
+            ),  # T5 (O-C): the sleep that drew it may not judge it
             "placement_source": PLACEMENT_SOURCE,
             "placement_inputs": {
                 "site": list(PERCEPT_SITE),
@@ -218,6 +221,9 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
     engine._model = model
     engine._unit_ids = ids
     engine._placement = placement
+    engine._pending = {k: v for k, v in engine._pending.items() if k not in set(retired)}
+    for u in units:  # T5: every admitted unit is a CANDIDATE until a later sleep commits it
+        engine._pending[u.unit_id] = {"sleep": int(engine._sleep_n), "mark": int(engine._appended)}
     report = {
         "admitted": len(units),
         "retired": len(retired),
@@ -226,6 +232,128 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
         "legacy_units": sum(1 for u in ids if u in engine._legacy_ids),
     }
     engine.last_admission = report
+    return report
+
+
+#: the smallest post-birth slice a commit verdict may be read on (record one-grower-d1-standing-renewal
+#: section 4 item 6): heldout_prune holds out max(8, 0.2 N) rows and needs at least 2 training rows, so
+#: 10 is the smallest N it can judge at all. Derived from that code and fixed before data, not tuned.
+MIN_VERDICT_SLICE = 10
+
+
+def _sleep_id(n):
+    return f"percept-sleep-{int(n)}"
+
+
+def _state_digest(ids, digests):
+    import hashlib
+
+    body = json.dumps(sorted(zip(ids, digests, strict=True)), separators=(",", ":"))
+    return hashlib.sha256(body.encode()).hexdigest()
+
+
+def commit_percept(engine):
+    """THE percept commit (one-grower T5, owner ruling O-C; record d1 section 4): at a sleep later than
+    their birth, judge the pending candidates on the transitions buffered after the latest of their
+    births, BEFORE that sleep's refit. A candidate is pruned when removing it leaves held-out RMSE on
+    that slice no worse (the one unearned rule, `heldout_prune` restricted to the candidates); every
+    other unit is never droppable here. Fewer than MIN_VERDICT_SLICE post-birth rows, or the prune's own
+    "too few rows", is NO verdict: the candidates stay PENDING. G6's A12 order, ledger-bound: the
+    prepared mask row, one `sleep_save` row per candidate, the retirements (the apply), the commit row;
+    then the install, through this function (the third writer of the live model). Returns the report,
+    or None when nothing was judged."""
+    m = engine._model
+    now = int(engine._sleep_n)
+    due = [u for u, p in engine._pending.items() if p["sleep"] < now and u in engine._unit_ids]
+    if m is None or m.W is None or not due:
+        return None
+    mark = max(engine._pending[u]["mark"] for u in due)
+    n_post = min(int(engine._appended) - mark, len(engine._buf_x))
+    if n_post < MIN_VERDICT_SLICE:
+        engine.last_commit = {"sleep": now, "judged": 0, "pending": len(due), "slice": n_post}
+        return None
+    import torch
+
+    from snn_data_lake.growth import candidate_lifecycle as lc
+
+    x = torch.tensor(engine._buf_x[-n_post:], dtype=torch.float32, device=m.device)
+    y = engine._buf_y[-n_post:]
+    n_out = int(m.beta.shape[1])
+    if max(y) >= n_out:  # a category the model has never been solved for cannot judge it
+        engine.last_commit = {"sleep": now, "judged": 0, "pending": len(due), "slice": n_post}
+        return None
+    Y = torch.zeros(n_post, n_out, device=m.device)
+    Y[torch.arange(n_post, device=m.device), torch.tensor(y, device=m.device)] = 1.0
+    S = m._rates(x, m.W, m.b)
+    cols = [i for i, u in enumerate(engine._unit_ids) if u in set(due)]
+    res = lc.heldout_prune(S, Y, list(y), m._solve_beta, 0.0, eligible=cols)
+    if res.tr_idx is None:  # "too few rows to judge honestly": no verdict, never read as "kept"
+        engine.last_commit = {"sleep": now, "judged": 0, "pending": len(due), "slice": n_post}
+        return None
+    keep_cols = list(range(len(engine._unit_ids))) if res.keep is None else list(res.keep)
+    pruned = [engine._unit_ids[i] for i in cols if i not in set(keep_cols)]
+    kept = [engine._unit_ids[i] for i in cols if i in set(keep_cols)]
+    # CROSS-PROBLEM RETENTION (design, Retention; P4d): the commit may not cost a SOLVED problem more
+    # than its F_bound (growth_loop.retention_ok, learning OFF). `engine.retention_probe(kept)` is the
+    # caller's check over every solved problem; a breach prunes ALL of this sleep's candidates. None =
+    # the grower holds no other solved problem yet (vacuous until T6 folds the taught problems in).
+    retention = engine.retention_probe is None or bool(engine.retention_probe(list(kept)))
+    if not retention:
+        pruned, kept = pruned + kept, []
+    sid = _sleep_id(now)
+    keep_rows = [i for i in range(len(engine._unit_ids)) if engine._unit_ids[i] not in set(pruned)]
+    ids = [engine._unit_ids[i] for i in keep_rows]
+    m.W, m.b, m.beta = m.W[keep_rows], m.b[keep_rows], m.beta[keep_rows]
+    digests = model_digests(m)
+    ledger = engine.unit_ledger
+    if ledger is not None:
+        from snn_data_lake.instruments.sleep_mask_apply import prepare, write_commit, write_prepared
+
+        prepared = write_prepared(ledger, prepare(sid, engine.ticks, kept=kept, pruned=pruned))
+        for u in due:
+            ledger.record_sleep_save(
+                {
+                    "problem_id": PERCEPT_PROBLEM,
+                    "unit_id": int(u),
+                    "sleep_id": sid,
+                    "sleep_n": now,
+                    "mask_digest": prepared["mask_digest"],
+                    "verdict": "pruned" if u in set(pruned) else "kept",
+                }
+            )
+        for u in pruned:
+            ledger.record_event(
+                {
+                    "kind": "unit_retire",
+                    "unit_id": int(u),
+                    "problem_id": PERCEPT_PROBLEM,
+                    "tick": int(engine.ticks),
+                }
+            )
+        write_commit(ledger, prepared, _state_digest(ids, digests))
+    journal = {k: v for k, v in engine._journal.items() if k not in set(pruned)}
+    check_active(ids, digests, journal)
+    if engine._batch_beta is not None and int(engine._batch_beta.shape[0]) == len(keep_rows) + len(
+        pruned
+    ):
+        engine._batch_beta = engine._batch_beta[keep_rows]
+    engine._journal = journal
+    engine._unit_labels = {k: v for k, v in engine._unit_labels.items() if k not in set(pruned)}
+    engine._placement = [engine._placement[i] for i in keep_rows]
+    engine._unit_ids = ids
+    engine._model = m
+    engine._n_units = len(ids)
+    for u in due:
+        engine._pending.pop(u, None)
+    report = {
+        "sleep": now,
+        "judged": len(due),
+        "kept": len(kept),
+        "pruned": len(pruned),
+        "slice": n_post,
+        "retention_ok": retention,
+    }
+    engine.last_commit = report
     return report
 
 
@@ -395,6 +523,31 @@ def migrate_legacy_percept(
     return list(marker["unit_ids"])
 
 
+def _fold_pending(ledger, births, ids):
+    """T5 (O-C, record d1 section 4 item 4): the active units with a birth sleep and no COMMITTED
+    verdict are PENDING, restored exactly (mark 0: only rows buffered after the restart are certainly
+    post-birth); and the highest sleep number the ledger has seen, so sleep ids are never reused. A
+    birth row written before T5 carries no birth sleep and is read as committed (disclosed)."""
+    from snn_data_lake.instruments.sleep_mask_apply import mask_committed
+
+    rows = ledger.rows()
+    judged = {
+        int(r["unit_id"])
+        for r in rows
+        if r.get("kind") == "sleep_save"
+        and r.get("problem_id") == PERCEPT_PROBLEM
+        and mask_committed(rows, r.get("sleep_id"), r.get("mask_digest"))
+    }
+    seen = [int(r["sleep_n"]) for r in rows if r.get("kind") == "sleep_save" and "sleep_n" in r]
+    seen += [int(b["birth_sleep"]) for b in births.values() if "birth_sleep" in b]
+    pending = {
+        u: {"sleep": int(births[u]["birth_sleep"]), "mark": 0}
+        for u in ids
+        if u in births and "birth_sleep" in births[u] and u not in judged
+    }
+    return pending, max(seen, default=0)
+
+
 def _refuse(engine, exc):
     ok = isinstance(exc, AdmissionRefused)
     engine.growth_refused = str(exc) if ok else f"restore error {type(exc).__name__}: {exc}"
@@ -521,9 +674,12 @@ def restore_percept(
                 for i, u in enumerate(ids)
             ]
             next_batch = max(engine._next_batch, ledger.next_batch_id())
+            pending, sleep_n = _fold_pending(ledger, births, ids)
         except Exception as exc:  # reviewer A C1: any rebuild error refuses
             return _refuse(engine, exc)
         engine._next_batch = next_batch
+        engine._pending = pending
+        engine._sleep_n = max(engine._sleep_n, sleep_n)
     engine.last_restore = report
     engine._journal = journal
     engine._legacy_ids = legacy_ids

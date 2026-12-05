@@ -814,6 +814,7 @@ _MODEL_WRITERS = frozenset(
     {
         "snn_data_lake/growth/grower.py::admit_percept",
         "snn_data_lake/growth/grower.py::restore_percept",
+        "snn_data_lake/growth/grower.py::commit_percept",  # T5: the sleep commit drops pruned rows
     }
 )
 #: reviewed writes outside the admission, each with why; listed, never silent, stale-checked by its test

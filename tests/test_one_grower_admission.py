@@ -67,7 +67,7 @@ def test_adopted_rows_are_labelled_ticketed_journaled_units(ledger):
         assert eng.placement[i] == (row["position"][4], row["layer"], row["sign"])
     rep = eng.state()["admission"]
     assert set(rep) == {"admitted", "retired", "duplicate_rows", "candidates_drawn", "legacy_units"}
-    assert rep["candidates_drawn"] > 0 and rep["legacy_units"] == 0
+    assert isinstance(rep["candidates_drawn"], int) and rep["legacy_units"] == 0  # T5: may be 0
     assert not any(r.get("kind") == "problem" for r in ledger.rows()), "T3 writes no budget rows"
 
 
@@ -537,8 +537,9 @@ def test_a_persisting_brain_refuses_pre_ledger_growth_without_the_go(tmp_path):
 
 
 def test_a_persisting_brain_closes_growth_when_the_lake_read_fails(monkeypatch):
-    """Reviewer A, C1 leftover: load_growth raising inside _make_neuro, while the ledger holds active
-    percept units (planted through the fold), closes growth; with no active unit it stays open."""
+    """Reviewer A, C1 leftover: load_growth raising inside _make_neuro, while the ledger holds
+    active percept units (planted through the fold), closes growth; with no active unit it stays
+    open."""
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.substrate import home
 
