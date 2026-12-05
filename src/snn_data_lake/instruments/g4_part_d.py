@@ -282,22 +282,31 @@ def pc_r_units(arm, cell, d=PC_R_D):
     plus the first d of G2's decoys at the arm's seed that C16's c16_embed can express (ids 2..d+1). r6: about 70 % of random threshold units have no first-crossing form on the taught texts, so the decoy
     stream is read in order and an inexpressible decoy is SKIPPED (label-free: expressibility reads which taught
     texts fire, never a label); fewer than d expressible in DECOY_STREAM draws refuses the cell."""
-    from snn_data_lake.instruments import delayed_cue as dc
     from snn_data_lake.instruments import growth_campaign as gc
 
     if cell not in PC_R_CELLS:
         raise ValueError(f"unknown PC-R cell {cell!r}")
     pair = gc.c16_units(arm, cell.split("+")[0], PROBLEM)
-    kept = []
     if d == 0:
         return tuple(pair)
+    return tuple(pair) + random_expressible(arm, d, first_id=2)
+
+
+def random_expressible(arm, d, *, first_id):
+    """The first d of G2's decoys at the arm's seed that c16_embed can express on the arm's own problem, ids
+    first_id..first_id+d-1 (r6: an inexpressible decoy is skipped, label-free); fewer than d in DECOY_STREAM * d
+    draws -> C16Refused."""
+    from snn_data_lake.instruments import delayed_cue as dc
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    kept = []
     for u in dc.decoy_units(sorted(set(arm.texts)), DECOY_STREAM * d, arm.seed):
         try:
-            kept.append(gc.c16_embed(arm, 2 + len(kept), u.w, u.fires))
+            kept.append(gc.c16_embed(arm, first_id + len(kept), u.w, u.fires))
         except gc.C16Refused:
             continue
         if len(kept) == d:
-            return tuple(pair) + tuple(kept)
+            return tuple(kept)
     raise gc.C16Refused(
         f"only {len(kept)} of {DECOY_STREAM * d} decoys are expressible, {d} needed"
     )
@@ -515,6 +524,257 @@ def selection_cell(seed, d, cell, *, epochs=SWEEP_EPOCHS):
         "state": "SOLVED" if solved else "UNSOLVED",
         "epochs": arm.attempts[-1]["epochs"],
     }
+
+
+# ---- the selection contest (selective-readout note docs/handoff/g4-selective-readout-DRAFT-1205.md sections 7-8;
+# A+B DECIDED 10:29Z, section 8 CONFIRMED 10:34Z). Nothing runs until CONTEST_BOARD_LINE names the board claim.
+CONTEST_D = (26, 52, 104)
+CONTEST_SEEDS = {
+    "c1d": {
+        26: tuple(range(10704, 10720)),
+        52: tuple(range(10720, 10736)),
+        104: tuple(range(10736, 10752)),
+    },
+    "i.S0C1": {
+        26: tuple(range(10752, 10768)),
+        52: tuple(range(10768, 10784)),
+        104: tuple(range(10784, 10800)),
+    },
+}
+CONTEST_BLOCK = (10704, 10800)
+CONTEST_BOARD_LINE = None  # SEEDS.md line of the 10704-10799 claim; None refuses every contest cell
+CONTEST_CELLS = {"c1d": ("P0", "INC", "O1", "CEIL", "FORCED"), "i.S0C1": ("N0", "INC", "O1", "ALL")}
+CEIL_D = 7  # CEIL: the witnesses + seven random units, nine in all, no selection
+O1_E_RES = 40  # 8.2: epochs the detached copy is taught per pick (stable-10 early end)
+O1_MARGIN = 0.0  # 8.3: stop when no remaining candidate has a strictly positive contribution
+CONTEST_ALPHA = 0.05
+CONTEST_BAR = 14  # of 16, on the future read, at every D (section 7 item 3)
+NOT_INFORMATIVE = 2  # 8.1: a D where every S0C1 cell solves <= 2 of 16
+
+
+def _detached(learner):
+    """The reader's detached copy: a deep copy with the event sink removed (8.4 item 3)."""
+    import copy
+
+    sink = getattr(learner, "event_sink", None)
+    probe = copy.deepcopy(learner, {} if sink is None else {id(sink): None})
+    probe.event_sink = None  # 3.14's deepcopy returns atomic callables (plain functions) before the memo
+    return probe
+
+
+def _residual(arm):
+    return [[y - p for y, p in zip(row[1], row[2], strict=True)] for row in arm.validation_rows()]
+
+
+def _features(arm, units):
+    from snn_data_lake.growth.grown_code import segment_psp
+
+    val, tau = arm.validation_rows(), arm.learner.tau
+    return {
+        u.unit_id: tuple(segment_psp((u,), r[0], tau, arm.t_post_g)[0] for r in val) for u in units
+    }
+
+
+def _ls_pick(features, ids, residual, m):
+    """8.2's diagnostic only: the same greedy order on an unconstrained least-squares residual."""
+    r0, kept = np.array(residual), []
+    res = r0
+    for _ in range(m):
+        free = [i for i in ids if i not in kept]
+        if not free:
+            break
+        scores = {i: float(np.abs(np.array(features[i]) @ res).sum()) for i in free}
+        best = min(free, key=lambda i: (-scores[i], i))
+        if scores[best] <= 0.0:
+            break
+        kept.append(best)
+        f = np.array([features[i] for i in kept]).T
+        res = r0 - f @ np.linalg.lstsq(f, r0, rcond=None)[0]
+    return kept
+
+
+def o1_select(arm, units, *, block, m=SEL_M, e_res=O1_E_RES, margin=O1_MARGIN):
+    """O1 (note 5 + 8.2/8.3): drop units silent on every validation presentation or whose validation PSP vector
+    equals a lower unit_id's; then pick greedily, each next unit the one with the largest Eq. 6 contribution
+    against the residual of a DETACHED copy of the learner taught `e_res` epochs (its own stream, stable-10 early
+    end) with the units kept so far -- the learner's own reach, never least squares. The live learner and its
+    stream are not touched. Returns (kept units, report)."""
+    from snn_data_lake.growth.candidate_lifecycle import contribution
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    feats = _features(arm, units)
+    silent = [u.unit_id for u in units if not any(feats[u.unit_id])]
+    seen, duplicate, pool = {}, [], []
+    for u in sorted(units, key=lambda u: u.unit_id):
+        f = feats[u.unit_id]
+        if not any(f):
+            continue
+        twin = next(
+            (g for g in seen if max(abs(a - b) for a, b in zip(f, g, strict=True)) <= 1e-9), None
+        )
+        if twin is not None:
+            duplicate.append(u.unit_id)
+            continue
+        seen[f] = u.unit_id
+        pool.append(u)
+    residual0 = residual = _residual(arm)
+    kept, picks, presentations = [], [], 0
+    stop = "m"
+    while len(kept) < m:
+        free = [u for u in pool if u not in kept]
+        if not free:
+            stop = "pool"
+            break
+        score, best = max(
+            ((contribution(feats[u.unit_id], residual), u) for u in free),
+            key=lambda t: (t[0], -t[1].unit_id),
+        )
+        if score <= margin:
+            stop = "margin"
+            break
+        kept.append(best)
+        copy_arm = gc.ArmLearner(
+            _detached(arm.learner),
+            arm.problem,
+            arm.seed,
+            t_post_g=arm.t_post_g,
+            allowed_block=block,
+        )
+        copy_arm._install(kept)
+        stable = copy_arm.attempt(e_res)
+        epochs = copy_arm.attempts[-1]["epochs"]
+        presentations += epochs * len(copy_arm.texts)
+        residual = _residual(copy_arm)
+        picks.append(
+            {"unit_id": best.unit_id, "score": score, "copy_epochs": epochs, "copy_stable": stable}
+        )
+    ls = _ls_pick(feats, [u.unit_id for u in pool], residual0, m)
+    report = {
+        "silent": silent,
+        "duplicate": duplicate,
+        "picks": picks,
+        "stop": stop,
+        "o1_teach_presentations": presentations,
+        "ls_picks": ls,
+        "ls_differs": sorted(ls) != sorted(u.unit_id for u in kept),
+    }
+    return tuple(kept), report
+
+
+def forced_in(units, order, m=SEL_M, witnesses=(0, 1)):
+    """FORCED (section 7 item 1): the incumbent's top m with both witnesses forced in, each replacing the
+    lowest-ranked non-witness pick. Returns (units, displaced unit_ids)."""
+    top = list(order[:m])
+    displaced = []
+    for w in witnesses:
+        if w not in top:
+            victim = next(i for i in reversed(top) if i not in witnesses)
+            top[top.index(victim)] = w
+            displaced.append(victim)
+    by_id = {u.unit_id: u for u in units}
+    return tuple(by_id[i] for i in top), displaced
+
+
+def contest_cell(problem, seed, d, cell, *, epochs=SWEEP_EPOCHS):
+    """One cell of the contest, canonical incumbent with the stack off, one attempt of `epochs`; the bar reads
+    the ONE future read (8.4 item 1), the validation read reported beside it."""
+    from snn_data_lake.instruments import growth_campaign as gc
+    from snn_data_lake.readout import taught_problems as tp
+
+    if CONTEST_BOARD_LINE is None:
+        raise SeedRefused("the contest block 10704-10799 has no board line yet")
+    if cell not in CONTEST_CELLS.get(problem, ()) or seed not in CONTEST_SEEDS[problem].get(d, ()):
+        raise SeedRefused(f"contest cell ({problem}, {seed}, {d}, {cell!r}) is not board-claimed")
+    learner = tp.canonical_incumbent(seed)
+    learner.stack = None
+    arm = gc.ArmLearner(learner, tp.PROBLEMS[problem], seed, allowed_block=CONTEST_BLOCK)
+    row = {"problem": problem, "seed": seed, "d": d, "cell": cell}
+    try:
+        if problem == "c1d":
+            pair = gc.c16_units(arm, "WITNESS", "c1d")
+            decoys = random_expressible(arm, d, first_id=2)
+        else:
+            pair, decoys = (), random_expressible(arm, d, first_id=0)
+    except gc.C16Refused as refused:
+        return {**row, "state": "REFUSED", "why": str(refused)}
+    units = pair + decoys
+    if cell in ("P0", "N0"):
+        units = pair
+    elif cell == "CEIL":
+        units = pair + decoys[:CEIL_D]
+    elif cell in ("INC", "FORCED"):
+        top, order = select_top(arm, units)
+        if pair:
+            row["witness_ranks"] = [order.index(0), order.index(1)]
+        if cell == "FORCED":
+            top, row["displaced"] = forced_in(units, order)
+        units = top
+    elif cell == "O1":
+        units, report = o1_select(arm, units, block=CONTEST_BLOCK)
+        row.update(report)
+        row["silent"], row["duplicate"] = len(report["silent"]), len(report["duplicate"])
+        if pair:
+            row["witnesses_kept"] = sum(u.unit_id in (0, 1) for u in units)
+    arm._install(units)
+    solved = arm.attempt(epochs)
+    return {
+        **row,
+        "state": "SOLVED" if solved else "UNSOLVED",
+        "future": bool(solved and arm.future_solved()),
+        "epochs": arm.attempts[-1]["epochs"],
+        "size": len(units),
+    }
+
+
+def exact_one_sided(wins, losses):
+    """McNemar exact, one-sided: P(X >= wins) for X ~ Bin(wins + losses, 1/2)."""
+    from math import comb
+
+    n = wins + losses
+    return sum(comb(n, i) for i in range(wins, n + 1)) / 2**n if n else 1.0
+
+
+def contest_reading(rows):
+    """Section 7 items 1-3 and 8.1/8.4 on the future read: per-D counts, O1 vs INC and FORCED vs INC paired
+    within each problem (pooled over D), the 14/16 bar, S0C1's NOT INFORMATIVE rule, and the adoption read."""
+    by = {}
+    for r in rows:
+        by.setdefault(r["problem"], {}).setdefault(r["cell"], {})[(r["d"], r["seed"])] = r.get(
+            "future", False
+        )
+    out = {}
+    for problem, cells in by.items():
+        counts = {
+            c: {d: sum(v for (dd, _), v in cells[c].items() if dd == d) for d in CONTEST_D}
+            for c in cells
+        }
+
+        def paired(a, b, cells=cells):
+            keys = cells[a].keys() & cells[b].keys()
+            wins = sum(cells[a][k] and not cells[b][k] for k in keys)
+            losses = sum(cells[b][k] and not cells[a][k] for k in keys)
+            return {"wins": wins, "losses": losses, "p": exact_one_sided(wins, losses)}
+
+        o1 = paired("O1", "INC")
+        res = {"counts": counts, "O1_vs_INC": o1}
+        if problem == "c1d":
+            fi = paired("FORCED", "INC")
+            res["FORCED_vs_INC"] = fi
+            res["cause"] = "CONFIRMED" if fi["p"] <= CONTEST_ALPHA else "UNCONFIRMED"
+            res["pass"] = (
+                all(counts["O1"][d] >= CONTEST_BAR for d in CONTEST_D) and o1["p"] <= CONTEST_ALPHA
+            )
+        else:
+            informative = [
+                d for d in CONTEST_D if max(counts[c][d] for c in counts) > NOT_INFORMATIVE
+            ]
+            res["informative_d"] = informative
+            res["pass"] = bool(informative) and o1["losses"] <= o1["wins"]
+        out[problem] = res
+    if "c1d" in out:
+        s0 = out.get("i.S0C1", {"pass": False})
+        out["adopt_O1"] = out["c1d"]["pass"] and s0["pass"]
+    return out
 
 
 def check_ii(rows):

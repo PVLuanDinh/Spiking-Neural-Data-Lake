@@ -281,3 +281,85 @@ def test_selection_cells_are_refused_off_their_claimed_block():
         d.selection_cell(d.SEL_LOOP_SEEDS[26][0], 26, "RS")
     seeds = [s for b in (d.SEL_SEEDS, d.SEL_LOOP_SEEDS) for v in b.values() for s in v]
     assert len(seeds) == len(set(seeds)) == 48
+
+
+# ---- the selection contest (selective-readout note sections 7-8) ----
+def test_contest_refuses_without_board_line_or_outside_block(monkeypatch):
+    monkeypatch.setattr(d, "CONTEST_BOARD_LINE", None)
+    with pytest.raises(d.SeedRefused):
+        d.contest_cell("c1d", 10704, 26, "O1")
+    monkeypatch.setattr(d, "CONTEST_BOARD_LINE", 66)
+    with pytest.raises(d.SeedRefused):
+        d.contest_cell("c1d", 10752, 26, "O1")  # an S0C1 seed
+    with pytest.raises(d.SeedRefused):
+        d.contest_cell("i.S0C1", 10752, 26, "CEIL")  # no witnesses on S0C1
+
+
+def test_forced_in_replaces_lowest_ranked_and_records_displaced():
+    units = tuple(type("U", (), {"unit_id": i})() for i in range(12))
+    order = [5, 6, 0, 7, 8, 9, 10, 11, 2, 3, 1, 4]
+    kept, displaced = d.forced_in(units, order, m=9)
+    assert sorted(u.unit_id for u in kept) == [0, 1, 5, 6, 7, 8, 9, 10, 11]
+    assert displaced == [2]
+    kept, displaced = d.forced_in(units, [0, 1, *range(2, 12)], m=9)
+    assert displaced == []
+
+
+def test_exact_one_sided_and_contest_reading():
+    assert d.exact_one_sided(5, 0) == pytest.approx(1 / 32)
+    assert d.exact_one_sided(0, 0) == 1.0
+    rows = []
+    for dd, seeds in d.CONTEST_SEEDS["c1d"].items():
+        for s in seeds:
+            for cell, fut in (
+                ("P0", True),
+                ("INC", False),
+                ("O1", True),
+                ("CEIL", True),
+                ("FORCED", True),
+            ):
+                rows.append({"problem": "c1d", "seed": s, "d": dd, "cell": cell, "future": fut})
+    for dd, seeds in d.CONTEST_SEEDS["i.S0C1"].items():
+        for s in seeds:
+            for cell in ("N0", "INC", "O1", "ALL"):
+                rows.append(
+                    {"problem": "i.S0C1", "seed": s, "d": dd, "cell": cell, "future": False}
+                )
+    out = d.contest_reading(rows)
+    assert out["c1d"]["pass"] and out["c1d"]["cause"] == "CONFIRMED"
+    assert out["i.S0C1"]["informative_d"] == [] and not out["i.S0C1"]["pass"]
+    assert (
+        out["adopt_O1"] is False
+    )  # 8.4 item 2: S0C1 NOT INFORMATIVE everywhere -> not adopted on c1d alone
+
+
+def test_o1_select_drops_silent_and_duplicate_and_leaves_the_live_learner_untouched():
+    import pickle
+    from dataclasses import replace
+
+    from snn_data_lake.instruments import growth_campaign as gc
+    from snn_data_lake.readout import taught_problems as tp
+
+    learner = tp.canonical_incumbent(9000)
+    learner.stack = None
+    writes = []
+    learner.event_sink = writes.append
+    arm = gc.ArmLearner(learner, tp.PROBLEMS["c1d"], 9000)
+    pair = gc.c16_units(arm, "WITNESS", "c1d")
+    extra = d.random_expressible(arm, 3, first_id=2)
+    units = (
+        pair + extra + (replace(pair[0], unit_id=5), replace(extra[0], unit_id=6, threshold=1e9))
+    )
+    before = pickle.dumps({k: v for k, v in vars(learner).items() if k != "event_sink"})
+    kept, report = d.o1_select(arm, units, block=(9000, 10000), m=3, e_res=3)
+    after = pickle.dumps({k: v for k, v in vars(learner).items() if k != "event_sink"})
+    assert (
+        before == after and writes == []
+    )  # learner bytes and its sink (the lake stand-in) untouched
+    assert 6 in report["silent"] and 5 in report["duplicate"]
+    assert {u.unit_id for u in kept}.isdisjoint({5, 6})
+    assert len(report["picks"]) == len(kept) <= 3
+    assert all(p["copy_epochs"] <= 3 for p in report["picks"])
+    assert report["o1_teach_presentations"] == sum(p["copy_epochs"] for p in report["picks"]) * len(
+        arm.texts
+    )

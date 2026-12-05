@@ -165,3 +165,67 @@ alone buys.
 Arms INC-DEP, O2 (r2 trace), SEG. Bars: c1d as in section 4; S0C1 per 5.3; exposing case per 5.1; retention as in
 section 4 (any failure is harm). Earned-bit counts per seed, and the order in which bits were earned, are recorded as
 the mechanism read.
+
+## 6. r3 (2026-12-05, after A+B's challenges to r2, relayed 10:38Z). Where r3 differs from r2, r3 wins.
+
+### 6.1 Sign (B, high): accepted
+
+The earning test reads sign_u x r_u,k >= theta (sign_u = +1 for an E unit, -1 for an I unit). An inhibitory unit is
+useful for label k when it spikes on trials where k is wrongly chosen, which gives a negative trace; multiplied by its
+sign it earns. In the exposing case p + q - 2 AND, the AND unit is inhibitory with negative start covariance, so under
+r3 it is the one that earns first.
+
+### 6.2 Probation before adoption (B's design for items 2-4): position = ADOPT IT
+
+r3 takes B's probation design. It is also the simplest answer to item 5.
+- An admitted unit enters its segment ON PROBATION for a fixed window: W = 64 taught trials of its problem on which
+  it spikes, capped at 8 epochs. During probation it adds no drive and gets no deposit; only its trace runs. The
+  error trace needs no drive (it reads the unit's spike against the read's error), so a unit can show its use without
+  having any.
+- At the first sleep review after its window closes, a unit with at least one earned label (sign_u x r_u,k >= theta)
+  is ADOPTED: its earned bits are set, and from then on it gets drive and deposit on those labels only. A unit with no
+  earned label is PRUNED BEFORE ADOPTION, which never-forget allows. Bits are decided once, at that review. No label
+  earns after adoption, so the chance to earn is finite by construction (item 2's ratchet is gone). After adoption the
+  only removal is a journaled silencing with a ledger row, refused while the unit has active readers.
+- **Over-growth (item 3):** while a segment holds any unit still on probation, growth on that problem is NOT licensed.
+  The certificate returns UNRESOLVED ("probation pending"), and the loop counts that turn as one attempt. Probation
+  units are outside the certificate's code (r2 5.4) until adopted.
+- **Sleep schedule (A):** for this measurement a sleep review runs every 50 epochs of an attempt (8 in E = 400), the
+  same for every arm. Sleep work is counted in attempt and matched-epoch accounting. Per unit, the wait between window
+  close and the review that decides it is recorded.
+
+### 6.3 Chance earning bounded per segment over the horizon (A+B, high)
+
+theta is set by the null computation (r2 5.2, sign-multiplied) so that the EXPECTED number of chance-earned bits per
+segment over a unit's whole probation window is at most 1 at the largest D: D_max x L x P(an independent unit earns a
+given label within W) <= 1, with D_max = 104 and L = 9 labels, so <= 1.07e-3 per (unit, label). Probation makes the
+horizon W, not the attempt.
+**Bar:** decoys earned at D = 104, summed over the 16 seeds, <= 24 (P(Poisson(16) > 24) is about 0.022). Seeds over 3
+are reported by seed.
+
+### 6.4 Ledger (A, item 5)
+
+Under probation, earning and adoption are one event: the existing one-grower "entered the active network" admission
+row, written at the sleep review, journaled first, and carrying the unit's earned label list. A pruned-in-probation
+unit gets the existing pre-adoption prune row. So no second event type is added, but the admission row gains a field
+(earned labels) and a unit can now be admitted and later pruned inside probation. That needs its own dated line
+against the one-grower record (specs/022-unified-brain-arc/evidence/one-grower-t2t3-admission-1205.md). The guards that
+apply are guard 2 (restart subset check) and restore-fails-closed. A brain restarting onto the new row form meets a
+new field. **The first live restart on it is Luan's own yes**, like the legacy migration.
+
+### 6.5 Lows
+
+- **Exposing-case precondition (B):** before the earning case reads anything, the three planted units {p, q, AND} with
+  all bits ON under today's deposit must solve on >= 14 of 16 fixtures. Otherwise "did not earn" cannot be told from
+  "unlearnable", and the case reads NOT INFORMATIVE.
+- **Null distribution (A):** the null uses the start-of-training error distribution. That is conservative: e_k takes
+  values in {-1, 0, 1} and is non-zero only on errors, so its variance is largest when errors are most frequent, at the
+  start. As the read improves, an independent unit's centred trace has smaller variance and a lower chance of crossing
+  theta. Shown, not only argued: the null script also runs at a late-training error rate of 10 % and reports both
+  crossing probabilities.
+
+### 6.6 Measurement deltas
+
+Arms INC-DEP, O2 (r3: sign test + probation), SEG. Bars: c1d as section 4 (on the future read); S0C1 per r2 5.3;
+exposing case per r2 5.1 with the 6.5 precondition; decoy-earn bar 6.3; retention (any failure is harm). Recorded:
+probation outcomes per unit (adopted or pruned, earned labels, wait), sleep count per attempt.
