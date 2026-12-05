@@ -6,7 +6,7 @@ brain's pool at N = 256 with a DENSE 256 x 640 W_in from recurrent_pool.make_poo
 n_in = 64 equals make_reservoir). Fresh seed block >= 9420. Contrast (b) only: arms AGN and UNT.
 
   python agn640.py range                 -> range640.json   s3 (i): pool firing-rate band + SCALE x10/x0.1 reds
-  python agn640.py ceiling               -> ceiling640.json own-target next-frame accuracy, epochs 1 vs 30, seeds 9420-9424
+  python agn640.py ceiling               -> ceiling640.jsonown-target next-frame acc, epochs 1 vs 30, seeds 9420-9424
   python agn640.py sim                   -> sim640.json     s3 familywise alpha / mde with r1's SD of (b) = 0.034
   python agn640.py run --seed S --arm A  -> out_agn640/S_A.json (refused until FREEZE-AGN-RETEST640.md pins the prereg)
 
