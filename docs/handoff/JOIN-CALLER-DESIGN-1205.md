@@ -321,3 +321,7 @@ this pool's join, leave and reservoir_encoder_swap rows applied at flush, in lak
   distance, shared partners), but `KernelLsmPool.draw_join` draws a uniform random row with a sign and no layer.** The
   join design as built and decided does not meet that owner decision. The draw is not changed here: changing it needs
   its own debated design. The coordinator reports the gap to Luan.
+- **Related, found while recording the gap:** docs/POLICIES.md:51 (P4d, owner decision C, 2026-09-25) says "growth INTO
+  the reservoir awaits an owner-ratified target". A join is growth into the reservoir. No repo text found here records
+  that ratification. If none exists, a live join also waits on it; the contrast (dev seeds, campaign homes, never the
+  live lake) does not.
