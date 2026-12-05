@@ -1725,6 +1725,22 @@ def t13_score(row, bar):
     }
 
 
+def t13_choose_a(o_rows, bar):
+    """r4 + reviewer A's pin: THE `a` from O's dev rows alone. `o_rows` = {a: [rows of O at a]}.
+    Ranked by (seeds on which O is censored at `bar`, fewer first; mean score over O's SOLVED seeds;
+    the smaller a). None when O is censored on every seed at every `a`: the candidate does not
+    qualify."""
+
+    def rank(a):
+        solved = [r["reach"][str(bar)] for r in o_rows[a] if r["reach"][str(bar)] is not None]
+        censored = len(o_rows[a]) - len(solved)
+        return (censored, sum(solved) / len(solved) if solved else float("inf"), a)
+
+    if all(r["reach"][str(bar)] is None for rows in o_rows.values() for r in rows):
+        return None
+    return min(o_rows, key=rank)
+
+
 def preflight_t13(seeds, *, go=None):
     """Dev and red seeds run freely; the confirmatory block and its reserve go through `preflight`
     (exact block, written go) and are refused until the VALUES LINE is entered (T13_VALUES)."""

@@ -114,8 +114,10 @@ the log shows no E, S, G or S-cell run before the marker):
   (4, 0.05), (4, 0.20), (8, 0.10), (8, 0.05).
 - The bar for a candidate: the highest of 0.99, 0.95, 0.90 that R reaches on at least 7 of the 8 dev
   seeds. No such bar: the candidate does not qualify.
-- The candidate's `a` (r4): O runs at each of 0.1, 0.2 and 0.25; `a` = the value with the lowest mean
-  score of O at the bar, a tie going to the smaller value. A candidate qualifies iff a bar exists and O
+- The candidate's `a` (r4, with reviewer A's fold): O runs at each of 0.1, 0.2 and 0.25; the values are
+  ranked FIRST by the number of seeds on which O is censored at the bar (fewer wins), THEN by O's mean
+  score over its SOLVED seeds, THEN the smaller value; `a` = the first in that order. If O is censored
+  on every seed at every value, the candidate does not qualify. A candidate qualifies iff a bar exists and O
   beats R (the paired test of section 5, 8 seeds) at that `a`. The FIRST qualifying candidate is the
   fixture, and its `a` is THE `a`. None qualifies: stop, nothing further is run, and T13 closes at width
   64 (section 15, term 3).
@@ -383,4 +385,15 @@ Code brought to r4 with this commit (nothing run): `T13_A_VALUES = (0.1, 0.2, 0.
 `T13_SPENT_SEEDS = 9752-9759` refused by `preflight_t13`; `T13_DEV_SEEDS = ()` until the board line;
 the dev driver chooses THE `a` from O's mean per candidate, writes the fixture-fixed marker, then runs
 E, S, G and S-cell at that one `a`; it refuses to start with no dev seeds.
+
+## 16. r4 confirmed, and its fold (2026-12-05 ~20:25Z commit clock; before any r4 dev seed)
+
+r4 CONFIRMED by reviewers A and B at c235f0db (relay received ~20:06Z). Folded before the dev block:
+1. Reviewer A's pin (B asked to sign it in this fold): censored O runs enter the `a` choice, ranked
+   first by censored seeds, then the solved-seed mean, then the smaller value; O censored everywhere =
+   the candidate does not qualify (section 3; code `growth_campaign.t13_choose_a`; red
+   `test_the_a_choice_ranks_censored_oracle_seeds_first_then_solved_mean_then_smaller_a` plants a
+   censored seed).
+2. Reviewer B (low): `tests/test_t13_error_placed.py` asserts `T13_DEV_SEEDS == ()`. The dated line that
+   enters the board's 8-seed block changes that assert in the SAME commit.
 

@@ -216,3 +216,21 @@ def test_the_sizing_rule_grows_with_the_sd_and_uses_the_upper_bound():
     assert gc.t13_size(1.0, 1.0, power=0.8) < gc.t13_size(1.0, 1.0, power=0.93)
     assert gc.t13_size(1000.0, 1.0, limit=50) is None
     assert lc.draw_and_score.__defaults__ == (None,)
+
+
+def _o(reach_by_seed, bar=0.99):
+    return [{"seed": s, "reach": {str(bar): v}} for s, v in enumerate(reach_by_seed)]
+
+
+def test_the_a_choice_ranks_censored_oracle_seeds_first_then_solved_mean_then_smaller_a():
+    """Reviewer A's pin (r4 fold): a censored O seed counts before any mean (it tripped r3)."""
+    planted = {
+        0.1: _o([5, 5, 5, 5, 5, 5, 5, None]),  # lowest solved mean, one censored seed
+        0.2: _o([20] * 8),
+        0.25: _o([20] * 8),
+    }
+    assert gc.t13_choose_a(planted, 0.99) == 0.2  # fewer censored wins; the tie goes to the smaller
+    planted[0.25] = _o([19] * 8)
+    assert gc.t13_choose_a(planted, 0.99) == 0.25
+    everywhere = {a: _o([None] * 8) for a in gc.T13_A_VALUES}
+    assert gc.t13_choose_a(everywhere, 0.99) is None  # the candidate does not qualify

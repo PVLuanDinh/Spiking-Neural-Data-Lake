@@ -10,7 +10,8 @@ object: the values line's numbers. Steps, each fixed before the next looks at an
  1. fixture + bar, from arms R and O ONLY: the candidates of growth_campaign.T13_CANDIDATES in order;
     bar = the highest of T13_BARS that R reaches on at least 7 of the 8 seeds; the candidate qualifies
     iff such a bar exists and O beats R (the plan's paired test) at the candidate's `a` = the value of
-    T13_A_VALUES with the lowest mean O score (a tie goes to the smaller). The first qualifying
+    T13_A_VALUES chosen by growth_campaign.t13_choose_a (fewest censored O seeds, then the mean over
+    O's solved seeds, then the smaller a; none if O is censored everywhere). The first qualifying
     candidate is the fixture and its `a` is THE `a`. None qualifying: stop; T13 closes at width 64.
  2. sizing: E, S, G and S-cell run at THE `a`; the SD used is the largest paired SD of (R - E),
     (S - E), (G - E); smallest effect = 10% of R's mean score; N by t13_size.
@@ -56,14 +57,13 @@ def main(argv):
             )
             entry = {"k": k, "fine": fine, "bar": bar, "o_beats_r": {}, "a": None}
             if bar is not None:
-                o_mean = {}
-                for v in gc.T13_A_VALUES:
-                    o = scores(block(log, "O", k, fine, v), bar)
-                    o_mean[v] = sum(o.values()) / len(SEEDS)
-                    entry["o_beats_r"][str(v)] = gc.t13_beats(o, scores(r, bar))
-                entry["a"] = min(gc.T13_A_VALUES, key=lambda v: (o_mean[v], v))
-                entry["o_mean_by_a"] = {str(v): o_mean[v] for v in gc.T13_A_VALUES}
-            entry["qualifies"] = bar is not None and entry["o_beats_r"][str(entry["a"])]["beats"]
+                o_rows = {v: block(log, "O", k, fine, v) for v in gc.T13_A_VALUES}
+                for v, rows in o_rows.items():
+                    entry["o_beats_r"][str(v)] = gc.t13_beats(scores(rows, bar), scores(r, bar))
+                entry["a"] = gc.t13_choose_a(o_rows, bar)
+            entry["qualifies"] = (
+                entry["a"] is not None and entry["o_beats_r"][str(entry["a"])]["beats"]
+            )
             out["tried"].append(entry)
             if entry["qualifies"]:
                 chosen = (k, fine, bar, r, entry["a"])
