@@ -6125,6 +6125,17 @@ class Brain:
                     for pid, actor in staged_actors.items()
                     if actor.factory["population_origin"] == "born"
                 )
+                for pid, actor in sorted(staged_actors.items()):
+                    owed = actor.reader.reread_owed
+                    if owed is not None:  # the boot names every resumed posed actor
+                        import sys
+
+                        print(
+                            f"posed actor {pid} resumed on a changed reservoir, re-read owed: "
+                            f"params {owed['params'][0]} -> {owed['params'][1]}, "
+                            f"input {owed['input'][0]} -> {owed['input'][1]}",
+                            file=sys.stderr,
+                        )
                 before = self._r2_snapshot(live)
                 old_actors = self._g9_actors
                 try:

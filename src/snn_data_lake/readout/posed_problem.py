@@ -144,6 +144,10 @@ class OwnedPartDReader:
         # restores that found the reservoir's structure changed since the save (carrier design
         # note item 3): the actor resumed on a fresh reset fork instead of being refused
         self.structure_resumes = 0
+        #: None, or the oldest unresolved resume: {"params": [saved, now], "input": [saved, now]}.
+        #: ponytail: nothing clears it yet; the retention read that may is PR 23's, and no
+        #: "solved" state exists on a posed actor here for it to gate.
+        self.reread_owed = None
         self.producer = None
         if arm in ("RSTDP_BRAIN", "RSTDP_BRAIN_SHUF", "RSTDP_BRAIN_PRODNEUTER"):
             self.producer = BrainProducer(seed, neutered=arm == "RSTDP_BRAIN_PRODNEUTER")
@@ -167,6 +171,9 @@ class OwnedPartDReader:
             "optional external reader effect unbound",
         )
         return {
+            # v1 is refused, not upcast: a read-only byte scan of the live lake on 2026-12-05
+            # (brain_lake.bin, 3456242033 bytes, mtime 2026-10-15, opened "rb" only) found 0
+            # carriers at any posed schema; the same scan found the one carrier on a scratch home.
             "schema": "g9.part_d.owner.v2",
             "source_receipt": _source_receipt(),
             "problem_id": self.problem_id,
@@ -186,6 +193,7 @@ class OwnedPartDReader:
                 "n": pool.n,
             },
             "resumes": self.structure_resumes,
+            "reread_owed": copy.deepcopy(self.reread_owed),
         }
 
     def load_state_dict(self, saved):
@@ -208,6 +216,7 @@ class OwnedPartDReader:
                 "producer",
                 "pool",
                 "resumes",
+                "reread_owed",
             },
             "malformed posed carrier",
         )
@@ -231,6 +240,17 @@ class OwnedPartDReader:
             and saved["resumes"] >= 0,
             "malformed pool carrier",
         )
+        owed = saved["reread_owed"]
+        _need(
+            owed is None
+            or type(owed) is dict
+            and set(owed) == {"params", "input"}
+            and all(
+                type(v) is list and len(v) == 2 and all(type(x) is int for x in v)
+                for v in owed.values()
+            ),
+            "malformed re-read record",
+        )
         pool = staged.drive._pool  # a fresh reset fork of the CURRENT reservoir
         _need(
             p["host"] == [pool.frac_bits, pool.p_parts, pool.threads],
@@ -238,12 +258,16 @@ class OwnedPartDReader:
         )
         # ponytail: a changed WIDTH needs the readout widening law (its own row, not built)
         _need(p["n"] == pool.n, "G9_POOL_WIDTH_CHANGED: no readout widening law is built")
-        changed = (p["params_crc"], p["input_crc"]) != (
-            pool.params_fingerprint(),
-            _crc_arrays({"w_in": pool.w_in}),
-        )
-        staged.structure_resumes = saved["resumes"] + int(changed)
-        self.structure_resumes = staged.structure_resumes
+        was = [p["params_crc"], p["input_crc"]]
+        now = [pool.params_fingerprint(), _crc_arrays({"w_in": pool.w_in})]
+        if was != now:
+            # A wiring OR an encoder change: what this actor learned was read off the old pool,
+            # so it is owed a re-read. The record keeps the OLDEST unresolved saved digests.
+            first = was if owed is None else [owed["params"][0], owed["input"][0]]
+            owed = {"params": [first[0], now[0]], "input": [first[1], now[1]]}
+        staged.structure_resumes = saved["resumes"] + int(was != now)
+        staged.reread_owed = owed
+        self.structure_resumes, self.reread_owed = staged.structure_resumes, owed
         self.drive, self.learner, self.producer = staged.drive, staged.learner, staged.producer
 
     def snapshot(self):

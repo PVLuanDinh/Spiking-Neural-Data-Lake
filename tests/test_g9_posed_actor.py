@@ -434,6 +434,8 @@ def test_a_structure_change_between_save_and_restore_keeps_the_actor_and_counts_
         assert set(saved["reader"]["pool"]) == {"params_crc", "input_crc", "host", "n"}
         same = PosedActor.restore(saved, brain._g9_birth_records(), brain._reservoir_of)
         assert same.reader.structure_resumes == 0  # the control: no change, no disposition
+        assert same.reader.reread_owed is None
+        old = saved["reader"]["pool"]
         w = brain.reservoir.w.copy()
         w[0, 1] += 1.0
         brain.reservoir.w = w  # a parameter change at the same width
@@ -444,6 +446,15 @@ def test_a_structure_change_between_save_and_restore_keeps_the_actor_and_counts_
         pool = kept.reader.drive._pool
         assert pool.params_fingerprint() == brain.reservoir.params_fingerprint()
         assert kept.state_dict()["reader"]["resumes"] == 1
+        # folds C+D: the resume is named with old and new digests and stays owed across a save
+        owed = {
+            "params": [old["params_crc"], brain.reservoir.params_fingerprint()],
+            "input": [old["input_crc"], old["input_crc"]],
+        }
+        assert kept.reader.reread_owed == owed
+        born = brain._g9_birth_records()
+        again = PosedActor.restore(kept.state_dict(), born, brain._reservoir_of)
+        assert again.reader.structure_resumes == 1 and again.reader.reread_owed == owed
         wider = copy.deepcopy(saved)
         wider["reader"]["pool"]["n"] += 1
         with pytest.raises(PosedRefused, match="G9_POOL_WIDTH_CHANGED"):
