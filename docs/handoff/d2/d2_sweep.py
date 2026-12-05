@@ -13,6 +13,7 @@ No lake, no brain, no posed problem. CPU only.
 """
 
 import copy
+import hashlib
 import inspect
 import json
 import random
@@ -35,6 +36,11 @@ M_RANDOM = 32
 BETAS = (0.0, 0.05, 0.1, 0.2, 0.3, 0.5, 1.0)
 MODULES = (8, 16, 32)
 BOOT = 2000
+LADDER = (2, 4, 8)
+CLIMB_EVALS = 64  # C (r1): fixed budget, written before any seed
+CLIMB_MOVES = 8  # (row, position) entries re-drawn per proposal
+PAIRS_FLOOR = 60  # D (r1): fewer pairs = NOT READ
+REDS = ("self-loop(red-sub)", "witness-k32w1g8(red-super)")
 OUT = Path(__file__).with_name("d2_sweep.jsonl")
 
 
@@ -98,33 +104,86 @@ def masks(seed, pre0):
         [[perm[j] for j in r.choices(range(N), weights=zipf, k=K)] for _ in range(N)],
         dtype=np.int64,
     )
+    for m in LADDER:  # D (r1): 8/m distinct non-self sources per row, each repeated m times
+        rows = []
+        for i in range(N):
+            src = r.sample([j for j in range(N) if j != i], K // m)
+            rows.append([j for j in src for _ in range(m)])
+        out[f"ladder(m={m})"] = np.array(rows, dtype=np.int64)
     out["self-loop(red-sub)"] = pb.self_mask(N, K)
     return out
 
 
-def read(pre, w, cfg, seed):
-    pool = pb.pool_for(pre, w, cfg, seed)
-    kicks = damage_trace(pool, seed, random.Random(seed + 1))
-    s = ratio(kicks)
-    ref, _, _ = pb.sigma_damage(pb.pool_for(pre, w, cfg, seed), seed, random.Random(seed + 1))
-    assert s == ref, f"damage_trace parity broken: {s} vs {ref}"
-    return {"sigma": s, "ub": upper_bound(kicks, seed), "pairs": sum(len(k) for k in kicks)}
+def _hashes():
+    root = Path(__file__).resolve().parents[3]
+    files = {
+        "recurrent_pool": root / "src/snn_data_lake/reservoir/recurrent_pool.py",
+        "probe_basis": Path(__file__).with_name("probe_basis.py"),
+        "d2_sweep": Path(__file__),
+    }
+    return {k: hashlib.sha256(v.read_bytes()).hexdigest()[:12] for k, v in files.items()}
+
+
+def kick_rng(seed, kicks):
+    """A = probe_basis's own kick stream; B = an independent one for the re-read (C, r1)."""
+    return random.Random(seed + 1) if kicks == "A" else random.Random(f"d2-reread|{seed}")
+
+
+def read(pre, w, cfg, seed, kicks="A", parity=True):
+    kt = damage_trace(pb.pool_for(pre, w, cfg, seed), seed, kick_rng(seed, kicks))
+    s = ratio(kt)
+    if parity and kicks == "A":
+        ref, _, _ = pb.sigma_damage(pb.pool_for(pre, w, cfg, seed), seed, random.Random(seed + 1))
+        assert s == ref, f"damage_trace parity broken: {s} vs {ref}"
+    return {"kicks": kicks, "sigma": s, "ub": upper_bound(kt, seed), "pairs": sum(map(len, kt))}
+
+
+def climb(pre0, w, cfg, seed):
+    """C (r1): seeded hill-climb that tries to RAISE sigma at the same weights and k, on kick set A.
+    CLIMB_EVALS evaluations including the start; a proposal re-draws CLIMB_MOVES entries
+    (any source, multigraph semantics as _lsm_draw); accepted only if sigma rises."""
+    r = random.Random(f"d2-climb|{seed}")
+    best, best_s = pre0.copy(), read(pre0, w, cfg, seed, parity=False)["sigma"]
+    for _ in range(CLIMB_EVALS - 1):
+        cand = best.copy()
+        for _ in range(CLIMB_MOVES):
+            cand[r.randrange(N), r.randrange(K)] = r.randrange(N)
+        s = read(cand, w, cfg, seed, parity=False)["sigma"]
+        if s > best_s:
+            best, best_s = cand, s
+    return best
 
 
 def main(seeds):
     assert all(0 < s <= 999_999 for s in seeds), "recording seeds must be in (0, 999,999]"
     cfg = rp.canonical("lsm", pb.TUNED)
     hot = rp.canonical("lsm", rp.R_B3_WITNESS["lsm"])
+    hashes = _hashes()
+    lo, hi = BAND
     with OUT.open("a", newline="\n") as f:
+
+        def emit(seed, name, res):
+            f.write(json.dumps({"seed": seed, "mask": name, **res, "hashes": hashes}) + "\n")
+            f.flush()
+
         for seed in seeds:
             _, pre0, w0 = rp._lsm_draw(rp.realization_seed("lsm", seed), N, cfg["k"], cfg["w"])
-            for name, pre in masks(seed, pre0).items():
-                row = {"seed": seed, "mask": name, **read(pre, w0, cfg, seed)}
-                f.write(json.dumps(row) + "\n")
-                f.flush()
+            pools = masks(seed, pre0)
+            pools["climb(best)"] = climb(pre0, w0, cfg, seed)
+            got = {}
+            for name, pre in pools.items():
+                got[name] = read(pre, w0, cfg, seed)
+                emit(seed, name, got[name])
             _, preh, wh = rp._lsm_draw(rp.realization_seed("lsm", seed), N, hot["k"], hot["w"])
-            row = {"seed": seed, "mask": "witness-k32w1g8(red-super)", **read(preh, wh, hot, seed)}
-            f.write(json.dumps(row) + "\n")
+            emit(seed, REDS[1], read(preh, wh, hot, seed))
+            # C (r1): select on A, read on B: the in-band candidate nearest the band centre, and
+            # the climb's winner always.
+            inband = [n for n, g in got.items() if n not in REDS and lo <= g["sigma"] <= hi]
+            again = {"climb(best)"}
+            if inband:
+                again.add(min(inband, key=lambda n: abs(got[n]["sigma"] - (lo + hi) / 2)))
+            for name in sorted(again):
+                emit(seed, name, read(pools[name], w0, cfg, seed, kicks="B"))
     return 0
 
 

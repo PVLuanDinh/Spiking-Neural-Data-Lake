@@ -1,123 +1,192 @@
-# D2 re-probe under D-355 option (c): pre-data text (DRAFT for reviewers C+D, 2026-12-05)
+# D2 re-probe under D-355 option (c): pre-data text r1 (for reviewers C+D, 2026-12-05)
 
-Row D2: the reservoir's recurrent mask, selected by task-free criticality and small-world objectives. The
-plan text is `docs/handoff/design-rows/D2/PREREG.md` on branch `claude/design-rows-docs-1205`. Its blocking
-finding (section 0) and RULING D-355 are what this text carries out. Nothing has been run for it. Its seeds wait on
-the board.
+Row D2 picks the reservoir's recurrent mask by two task-free objectives: criticality and small-world structure.
+The plan text is `docs/handoff/design-rows/D2/PREREG.md` on branch `claude/design-rows-docs-1205`. This text
+carries out that plan's blocking finding (section 0) and RULING D-355. Nothing has been run for it. The only
+exception is smokes on DEV_SEED (100), which were not recorded.
+
+r1 (2026-12-05 19:32Z) folds in the nine points C+D raised on r0 (6c52d8e7):
+- a hill-climb;
+- a repeated-source ladder;
+- a select-then-re-read rule;
+- a pairs floor;
+- hashes on every row, plus a reader committed before the run;
+- a named outcome for crossing the band;
+- the re-test prediction;
+- wording;
+- seeds.
 
 ## 1. What D-355 asks, and the head it now means
 
-D-355 (2026-11-06) parked D2 "until D3 merges", then asks for one thing: re-probe sigma against the mask on
-the D3-stacked head, using the SAME reds and the SAME probe script (`probe_basis.py`, sha d559a0a25f22).
-- **If the mask still cannot move sigma into the band:** D2 is a NULL at that scale (TUNED plus the head's
-  threshold, mask only, 256 units) and is NOT built.
-- **If it can:** the PREREG is re-issued with an engine-level read sized by power before GO.
-- **Option (b), a w or g lever:** this changes the G1(b) TUNED campaign result, so it is asked only if (c) nulls.
+D-355 (2026-11-06) parked D2 "until D3 merges". It then asks for a re-probe of sigma against the mask on the
+D3-stacked head, with the SAME reds and the SAME probe script (`probe_basis.py`, sha d559a0a25f22).
+- **If the mask still does not reach the band:** D2 is a NULL at that scale (TUNED, the head's threshold, mask
+  only, 256 units) and is not built.
+- **If it does reach the band:** the PREREG is re-issued before GO, with an engine-level read sized by power.
+- **Option (b), a w or g lever:** this changes the G1(b) TUNED result, so it goes to the owner only if (c)
+  nulls.
 
-**D3 is closed.** Reviewers C+D confirmed the outcome at 87c5e71e (A14 19:02Z): the constant threshold 1.0
-stays, the per-tick rule and the ext-only twin are parked off every live path, and both await one re-test at
->= 2,560 units. The head D3 leaves behind is therefore the constant-threshold pool. PR 34 pins its default
-digest equal to main f37dd1bf (`tests/test_d3_ext_threshold.py`). The live config is unchanged:
-`PD_POOL_CONFIG == TUNED == {k 8, w 0.25, lambda 0.9, g 4, T_in 1}`, read from `g5_readout_cells`.
+D3 has ended. C+D confirmed it at 87c5e71e (A14 19:02Z):
+- the constant threshold 1.0 stays;
+- the per-tick rule and the ext-only twin are parked off every live path;
+- both await one re-test at >= 2,560 units.
 
-This re-probe has two consequences:
-- It is the D-355 re-probe on the head that actually exists.
-- It does not include the twin. The twin is not on the head, and reading it here would be a D3 question after
-  D3 has closed.
+The head D3 leaves behind is therefore the constant-threshold pool.
+- PR 34 pins its default digest equal to main f37dd1bf (`tests/test_d3_ext_threshold.py`).
+- The live config is unchanged: `PD_POOL_CONFIG == TUNED == {k 8, w 0.25, lambda 0.9, g 4, T_in 1}`.
+- The twin is not on the head and is not read here.
 
-## 2. Step 1: parity with the November basis (the script verbatim)
+## 2. Step 1: parity with the November basis (the script verbatim, report only)
 
-Run `docs/handoff/d2/probe_basis.py` exactly as written: sha d559a0a25f22, copied byte for byte from the
-design-rows branch, seeds 100-103 hard-coded.
-- **Why the same seeds:** D-355 names the same script, and the script fixes its seeds. The read is task-free,
-  and it is compared with the November `probe_basis.json` (sha 90a6d23dd8b1). It is a parity read, not a claim.
-  Seeds 100-103 are already exposed by the November run. The board decides whether a repeat needs a line
-  (asked of the coordinator).
-- **Instrument check (VOID if either fails, on every seed):**
-  - the supercritical witness k32/w1/g8 reads sigma_damage > 1.02;
-  - the self-loop mask reads < 0.95.
-  A VOID stops the re-probe. Nothing is concluded from a sweep whose reds do not fire.
-- **Parity, report only:** each row is set beside its November value. Since then the kernel pool has replaced
-  int3's pool on main, so exact equality is not expected. A move larger than 0.05 on any mask is named in the
-  result. It does not decide anything, because step 2 does.
+Step 1 runs `docs/handoff/d2/probe_basis.py` exactly as written: sha d559a0a25f22, byte for byte from the
+design-rows branch, with seeds 100-103 hard-coded. Its four ruff E501 lines stay as they are, because the
+script is verbatim.
+
+**Seeds.** This is a dev use of 100-103 under board line 7, which marks 100-103 as EXPOSED G1 seeds with dev
+use allowed (`carried_state_campaign.EXPOSED_SEEDS`).
+- The board has no line for the November D2 probe.
+- The D3 k probe asked for 100-103, was moved to 104-107 (line 52), and ran on 104-107 and 108-115.
+- One board note is filed for this run: "repeat on exposed seeds, report only".
+
+**Instrument check.** On every seed, the k32/w1/g8 witness must read sigma_damage > 1.02, and the self-loop
+mask must read < 0.95. If either fails on any seed, the re-probe is VOID: it stops, and nothing is concluded.
+
+**Parity.** Each row is set beside the November `probe_basis.json` (sha 90a6d23dd8b1). The kernel pool has
+replaced int3's pool since then, so exact equality is not expected. Any move larger than 0.05 is named, but it
+decides nothing.
 
 ## 3. Step 2: the mask space (the decision)
 
-Four hand-picked masks do not show that "the mask cannot". `d2_sweep.py` (sha 31dd5d1c84a6) reads 46 pools per
-seed, all at the incumbent's weights w0 (same multiset, same positions per row), the same k = 8, and TUNED.
+`d2_sweep.py` reads every pool at the incumbent's weights w0 (same values, same positions per row), the same
+k = 8, and TUNED. Its repo-path sha is in the r1 commit message. Per seed it reads 48 candidates plus two reds.
+D2's PREREG section c keeps `_lsm_draw`'s multigraph semantics in every arm, so repeated sources are allowed
+(dated note, 19:32Z).
 
-The 44 candidate masks:
-- the incumbent draw;
-- 32 independent random in-degree-8 draws;
-- the ring and small world at beta {0, 0.05, 0.1, 0.2, 0.3, 0.5, 1.0};
-- modular masks at block size {8, 16, 32}: every input comes from the unit's own block. This is the clustering
-  extreme, and the one most able to make inputs coincide;
-- a Zipf hub mask, with out-degree concentrated on a few units.
-
-The other two pools per seed are the two reds: the self-loop mask and the k32/w1/g8 witness.
-
-- **Estimator:** `probe_basis.sigma_damage`, unchanged. `damage_trace` keeps its pairs per kick, so a
-  percentile bootstrap over kicks (2,000 draws, seeded per seed) gives a 97.5% upper bound per pool.
-  - Every read asserts that `damage_trace`'s pooled ratio equals `sigma_damage`'s bit for bit.
-  - A smoke on DEV_SEED (not recorded) passed parity: incumbent 0.368, upper bound 0.483, 126 pairs, 1.6 s
-    per pool.
-- **Band:** `CriticalityRegulator`'s default (0.95, 1.02), read from its signature, not restated. The band
-  transfer from undriven cascade sigma to driven damage sigma is disclosed, as in the PREREG section c. The two
-  reds are its check.
-- **Seeds:** 8 fresh recording seeds (<= 999,999), asked of the coordinator for the board. The sweep runs
-  nothing until the board line is passed. The cost is about 75 s per seed, about 10 minutes on 4 cores.
-
-### Decision rule (fixed before data)
-
-| result | rule | consequence |
+| family | count | built how |
 |---|---|---|
-| VOID | a red fails on any seed (witness <= 1.02 or self-loop >= 0.95) | stop; the instrument is fixed, then re-run on fresh seeds |
-| NULL | on every seed, every candidate's 97.5% upper bound is < 0.95 | D2 is NOT built; NULL-RECORD (section 4) |
-| REACHES | on >= 6 of 8 seeds, at least one candidate's sigma_damage lies in [0.95, 1.02] | PREREG re-issued for GO (section 5) |
-| INCONCLUSIVE | anything else | goes to C+D with the table; no build |
+| incumbent | 1 | `_lsm_draw` |
+| random | 32 | independent in-degree-8 draws |
+| small world | 7 | ring at beta {0, 0.05, 0.1, 0.2, 0.3, 0.5, 1.0} |
+| modular | 3 | block size {8, 16, 32}; every input comes from the unit's own block |
+| hub | 1 | Zipf out-degree |
+| ladder (D) | 3 | m = 2, 4, 8: each row has 8/m distinct non-self sources, each repeated m times; the self-loop red is the m = 8 extreme with no spread |
+| hill-climb (C) | 1 | see below |
+| reds | 2 | self-loop (subcritical); k32/w1/g8 witness (supercritical) |
 
-The REACHES rule asks about the existence of an admissible candidate per seed, because that is what the
-selector needs. It is a point read, not an upper bound. The re-issued PREREG must then size M and the kick
-battery so that the selector's sigma SE is <= 0.01, as PREREG section e already says.
+**Hill-climb (C): an adversarial search, not a sample.**
+- It starts from the incumbent and tries to raise sigma at the same weights and the same k.
+- The budget is fixed now: 64 evaluations, including the start.
+- Each proposal re-draws 8 (row, position) entries to any source, from the seeded stream `d2-climb|<seed>`.
+  A proposal is accepted only if sigma rises.
+- The climb is free to put one source on several positions with the same weight sign. That is the one thing a
+  mask can do at fixed signed weights.
+- It is scored on kick set A. The smoke cost was about 0.6 s per evaluation, so about 40 s per seed.
 
-## 4. If NULL: the record and the re-test
+**Estimator.**
+- `probe_basis.sigma_damage` is used unchanged.
+- `damage_trace` keeps the pairs per kick. Every kick-set-A read of a candidate asserts that its pooled ratio
+  equals `sigma_damage`'s bit for bit. The parity smoke on DEV_SEED gave 0.368 from 126 pairs.
+- The upper bound is a 97.5% percentile bootstrap: 2,000 draws over kicks, seeded per seed.
+- The band is `CriticalityRegulator`'s default (0.95, 1.02), read from its signature.
+- That band was set on undriven cascade sigma and is used here on driven damage sigma. The transfer is
+  disclosed (PREREG section c), and the reds are its check.
+
+**Select on one kick set, read on another (C).**
+- Kick set A is `probe_basis`'s own stream.
+- Kick set B is an independent stream, `d2-reread|<seed>`, with the same drive and the same pool.
+- After all the A reads for a seed, two candidates are re-read on B: the in-band candidate nearest the band
+  centre, if there is one, and the climb's winner, always.
+
+**Pairs floor (D), fixed now.** A pool with fewer than 60 pairs has no usable upper bound. It is NOT READ, and
+it blocks NULL. A red with fewer than 60 pairs makes the seed VOID. The November rows had 101-541 pairs.
+
+**Rows (D).**
+- Each jsonl row carries the 12-hex sha256 of three files, read from the tree at run time: `recurrent_pool.py`
+  (7ab6619ba555 at this head), `probe_basis.py` and `d2_sweep.py`.
+- The output file is opened in append mode.
+- The reader `d2_read.py` is committed with this text, before any seed. It refuses three things: a duplicate
+  (seed, mask, kicks) row; hashes that differ between rows or from the tree; a seed count other than 8.
+
+**Seeds.** 48713-48720 (board line 96, PENDING-REVIEW).
+- None of them runs before C+D confirm r1.
+- They avoid 100-107 and the smoke seed.
+- The cost is about 2 minutes per seed.
+
+### Decision table (applied by `d2_read.py`)
+
+Per seed:
+
+| class | rule |
+|---|---|
+| VOID | a red is missing, has fewer than 60 pairs, or does not fire (witness <= 1.02, self-loop >= 0.95) |
+| REACH | a candidate reads in [0.95, 1.02] on kick set A and again on kick set B, with >= 60 pairs |
+| CROSS | on A, some candidate reads above 1.02 and some below 0.95, and none is in the band |
+| NOT READ | not REACH or CROSS, and some candidate has fewer than 60 pairs |
+| BELOW | every candidate's A upper bound is < 0.95, the climb's winner included |
+| OTHER | anything else: in band on A but not on B, or an upper bound >= 0.95 with sigma below the band |
+
+Overall, applied in this order:
+
+| label | rule | consequence |
+|---|---|---|
+| VOID | any seed is VOID | stop, fix the instrument, re-run on fresh seeds |
+| REACHES | >= 6 of 8 seeds are REACH | the PREREG is re-issued for GO (section 5) |
+| NULL (not reached at 256 units) | all 8 seeds are BELOW | D2 is not built; NULL-RECORD (section 4) |
+| CROSSES BAND | any seed is CROSS, and the label is not REACHES | returns to C+D with the table |
+| INCONCLUSIVE | anything else | goes to C+D; no build |
+
+C suggested that CROSS count toward REACHES, since a setting in between exists. D wants it as its own outcome.
+It is written as its own outcome here, and C+D settle it on the r1 sha.
+
+The climb's A read is selected upward, which makes NULL harder to reach. That bias is in the conservative
+direction.
+
+## 4. If NULL: prediction first, then the record
+
+**Prediction, written before the re-test (D).** At fixed k, fixed weights and a matched firing rate, the number
+of coincident inputs a unit sees per tick does not depend on pool size. So the 2,560-unit re-test is predicted
+to null again. That re-test meets the P8 amendment on its named axis, units. The axis that could change the
+answer is w or g. That is option (b), the owner question D-355 reserves; the coordinator routes it, and it is
+not settled here.
 
 `NULL-RECORD: d2-criticality-mask | units=256 | ticks=<BURN + PERTURB x HORIZON = 1,632 per pool> | seeds=8 |
-mde=<the largest upper bound read, as the gap to 0.95> | retest=PENDING since <head sha>`
+mde=<0.95 minus the largest upper bound read> | retest=PENDING since <head sha>`
 
-The record goes in `specs/022-unified-brain-arc/evidence/`, with three notes:
-- **Re-test axis = units** (the capacity mechanism, PREREG section c), so the re-test runs at 2,560 units. It is
-  proposed to run in the same >= 2,560-unit campaign the D3 null record already owes, on the same pools, under
-  one pre-registration: one campaign closes both rows.
-- **Nothing is deleted.** D2 has no code. The incumbent draw is untouched (P4d).
-- **The structural reason is disclosed, not used as the verdict:** at w 0.25 against threshold 1.0, recurrent input alone
-  needs about four coincident spikes in one tick to fire a unit, and the drive does the rest. A mask can only
-  rearrange who coincides.
-- **Option (b)** (a w or g lever at fixed N·k) is then the owner question D-355 reserves. It changes the G1(b)
-  TUNED result, so it is routed by the coordinator and not settled here.
+The record goes in `specs/022-unified-brain-arc/evidence/` and says:
+- **Label:** "not reached at 256 units", never "cannot".
+- **Re-test:** at 2,560 units, proposed for the same >= 2,560-unit campaign the D3 null record already owes,
+  under one pre-registration.
+- **Nothing is deleted.** D2 has no code, and the incumbent draw is untouched (P4d).
+- **The structural reason, disclosed but not used as the verdict.** The weights w0 are signed and uniform on
+  [-0.25, 0.25], with a mean |w| of 0.124. For recurrent input alone to reach threshold 1.0, four maximal
+  excitatory spikes arriving together is only the best case. A typical row needs many more, against the drive
+  and the leak. A mask can only change which inputs coincide, and with which signs.
 
-## 5. If REACHES: what the re-issued PREREG must carry (today's inputs)
+## 5. If REACHES: what the re-issued PREREG must carry
 
-- **Selector and controls as in PREREG sections a and c:**
-  - opt-in `mask="selected"`;
-  - degree-preserving shuffle and incumbent as the two controls;
-  - three neuters;
-  - default unchanged until the lineage question Q4 is answered (a new law refuses every old reservoir record by
-    `params_crc`).
-- **Memory evidence:** pool-level only on E1's wiring-visible streams, rank1 and multi. Zeroing recurrence costs
-  -0.241 and -0.124 there at gain 1 (D3 read). The wake MC is NOT memory evidence: it reads input pass-through,
-  and zeroing recurrence raises it (join pilot 5a, coordinator note 19:24Z).
-- **Posed-problem read:** only on problems the PR 31 census labels REACHES ANSWERS (1a2ad54e, seeds 100-107).
-  As built, a one-turn, one-tick posed read resets the pool per event, so recurrence does not reach it. If the
-  census leaves no such problem with three arms at equal budget, the engine outcome is NOT YET REACHABLE, and
-  the row claims the pool read only (PREREG, engine part).
-- Sized by power from a measured SD, sequential, with alpha spending, futility and a cap (P1 amendment). Seeds
-  come from the board.
+**Selector and controls, as in PREREG sections a and c.**
+- The selection is opt-in (`mask="selected"`).
+- Two controls: a degree-preserving shuffle and the incumbent.
+- Three neuters.
+- The default stays unchanged until lineage question Q4 is answered, because a new law refuses every old
+  reservoir record by `params_crc`.
+
+**Memory evidence.** Pool-level only, on E1's wiring-visible streams rank1 and multi. Zeroing recurrence costs
+-0.241 and -0.124 there at gain 1 (D3 read). The wake MC is NOT memory evidence: it reads input pass-through,
+and zeroing recurrence raises it (join pilot 5a).
+
+**Posed-problem read.** Only on problems the PR 31 census labels REACHES ANSWERS (1a2ad54e, seeds 100-107). As
+built, a one-turn, one-tick posed read resets the pool per event, so recurrence does not reach it. If no such
+problem allows three arms at equal budget, the engine outcome is NOT YET REACHABLE, and the row claims the pool
+read only.
+
+**Sizing.** By power from a measured SD; sequential, with alpha spending, futility and a cap (P1 amendment).
+Seeds come from the board.
 
 ## 6. What this text does not do
 
 - No src change.
 - No live brain, no lake, no posed problem.
-- No twin.
+- No read of the twin.
 - No w or g change.
-- Nothing about D2's later selector is decided here beyond section 5's carry-over.
+- Nothing decided about D2's later selector beyond section 5.
