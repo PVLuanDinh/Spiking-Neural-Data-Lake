@@ -31,6 +31,21 @@
     },
     {
       "edge": [
+        "brain",
+        "problem_out",
+        "growth_stop",
+        "problem_in"
+      ],
+      "diverged": true,
+      "measured": {
+        "reads": 30,
+        "n_frames": 30,
+        "response": 0.4
+      },
+      "provenance": "replay_twice (GAP5): a posed-id KEY stream (real taught_problems ids, as growth_loop poses them) into the real GrowthStop's problem verdict over fixed observed states vs every tick pinned to another valid id (c1d, solved); share of verdicts matching the posed problem's own state, live - pinned (GAP5 V1 option A's charge definition: swap in another valid key); the dead-stream control (every frame = the pin) held; port_charge_probe's self-check re-measures and requires `measured` to reproduce"
+    },
+    {
+      "edge": [
         "dopamine_nuclei",
         "da_out",
         "interaction_learning",

@@ -220,14 +220,19 @@ def replay_twice(frames, consumer_factory, consume, pinned):
     downstream computation under measurement and returns its output."""
     from snn_data_lake.engine.signal_ring import JoinConsumer
 
+    def framed(tick, producer, vec):  # a str payload is a KEY (GAP5 V1), never numeric
+        if isinstance(vec, str):
+            return JoinConsumer.key_frame(tick, producer, vec)
+        return JoinConsumer.frame(tick, producer, vec)
+
     ring_a, cons_a = consumer_factory()
     for tick, producer, vec in frames:
-        ring_a.publish(JoinConsumer.frame(tick, producer, vec))
+        ring_a.publish(framed(tick, producer, vec))
     live_out = consume(cons_a)
 
     ring_b, cons_b = consumer_factory()
     for tick, producer, vec in frames:
-        ring_b.publish(JoinConsumer.frame(tick, producer, vec))
+        ring_b.publish(framed(tick, producer, vec))
     neutered = PinnedJoin(cons_b, pinned)
     pinned_out = consume(neutered)
     return live_out, pinned_out, neutered.reads
@@ -235,10 +240,10 @@ def replay_twice(frames, consumer_factory, consume, pinned):
 
 # ---- GAP5: the owner-drawn engine connections (gap 2.3 item 5, the measured half) ------------
 # Lane E5 DECLARED the six connections (specs/022 LANE-REPORT-E5.md). These harnesses MEASURE
-# five of them: recorded frames from the edge's real producer code, replayed twice through the
+# all six: recorded frames from the edge's real producer code, replayed twice through the
 # edge's real consumer code (live payload vs pinned), with a direction-of-effect criterion and a
-# dead-stream control (every frame equal to the pin must not diverge). The sixth, the posed
-# problem, carries a string key the f4 ring cannot hold; it waits on GAP5-OPEN-VALUES-1205.md V1.
+# dead-stream control (every frame equal to the pin must not diverge). The posed problem rides
+# the KEY dtype (GAP5 V1 option A): its pin is another valid id.
 # The harnesses live here, in the instrument layer, for the T026 reason: they import producers
 # and consumers from regions whose direct import the connectome does not declare.
 # distinct-from: faculties/percept_surprise.py, plasticity/r_stdp.py and the other T025-T039
@@ -246,6 +251,7 @@ def replay_twice(frames, consumer_factory, consume, pinned):
 #   (recurrent_pool, interaction_learning) would need cross-region producer imports. Read.
 
 ENGINE_EDGES = {
+    "posed problem": ("brain", "problem_out", "growth_stop", "problem_in"),
     "feed": ("grown_feed", "feed_drive_out", "recurrent_pool", "feed_in"),
     "transport": ("brain", "carried_encoder_out", "recurrent_pool", "encoder_in"),
     "reservoir": ("recurrent_pool", "activity_out", "interaction_learning", "features_in"),
@@ -299,6 +305,55 @@ def _percepts(n, seed):
     from snn_data_lake.reservoir.recurrent_pool import N_IN
 
     return np.random.default_rng(seed).uniform(0.0, 1.0, size=(n, N_IN))
+
+
+# -- posed problem: brain.problem_out (a KEY) -> growth_stop's problem-keyed verdict ------------
+#: the gate's observed problem states, held EQUAL across both arms (co-input, not the payload):
+#: problem id -> (solved, spend, budget, batch). Real taught_problems ids; one never observed.
+_POSED_STATES = {
+    "c1d": (True, 4, 20.0, 4),  # solved: no growth
+    "ac1d": (False, 8, 10.0, 4),  # next whole batch crosses the allowance: no growth
+    "aii": (False, 2, 20.0, 4),  # unsolved and the batch fits: grows
+    "ii.twin": (False, 0, 8.0, 4),  # unsolved and the batch fits: grows
+}
+_POSED_UNOBSERVED = "ii.xor"  # posed but never observed: an unread budget never grows
+#: the pin: another VALID id, held for every tick (the decision's charge definition for a key edge)
+_POSED_PIN = "c1d"
+
+
+def _posed_frames(n_ticks=30):
+    """The posed-id stream as growth_loop poses it (one problem per decision), cycling the ids."""
+    ids = [*_POSED_STATES, _POSED_UNOBSERVED]
+    return [(t, "brain", ids[(t - 1) % len(ids)]) for t in range(1, n_ticks + 1)]
+
+
+def _consume_posed(consumer):
+    """The real GrowthStop: observe each problem's state, then the PROBLEM VERDICT per posed id."""
+    from snn_data_lake.growth.growth_stop import GrowthStop
+
+    gate = GrowthStop()
+    for pid, (solved, spend, budget, batch) in _POSED_STATES.items():
+        gate.observe_problem(pid, solved, spend, budget, batch)
+    joined, lost = consumer.poll_joined()
+    assert not lost, f"charge measurement lost {lost} frames -- ring overrun, never smooth this"
+    return [gate.should_grow_problem(pid) for _t, pid in joined]
+
+
+def _posed_response(frames, live, pinned):
+    """Share of ticks whose verdict matches the POSED problem's own state, live minus pinned. The
+    expectation reads the states table with the plan's 2.6 D5 rule (grow while unsolved and the
+    whole next batch fits; an unobserved problem never grows) -- an oracle, not the consumer."""
+
+    def expected(pid):
+        if pid not in _POSED_STATES:
+            return False
+        solved, spend, budget, batch = _POSED_STATES[pid]
+        return (not solved) and spend + batch <= budget
+
+    truth = [expected(v) for _t, _p, v in frames]
+    return (
+        sum(a == e for a, e in zip(live, truth)) - sum(b == e for b, e in zip(pinned, truth))
+    ) / len(truth)
 
 
 # -- feed: grown_feed.feed_drive -> recurrent_pool.percept_fed ----------------------------------
@@ -573,7 +628,8 @@ def _return_response(frames, live, pinned):
 
 
 _ENGINE_HARNESS = {
-    # name: (frames(), pin() -> f4 vector, consume(consumer), response(frames, live, pinned))
+    # name: (frames(), pin() -> f4 vector or key, consume(consumer), response(frames, live, pinned))
+    "posed problem": (_posed_frames, lambda: _POSED_PIN, _consume_posed, _posed_response),
     "feed": (_feed_frames, lambda: _f4([0.0] * 256), _consume_feed, _feed_response),
     "transport": (_transport_frames, _transport_pin, _consume_transport, _transport_response),
     "reservoir": (
@@ -601,7 +657,7 @@ def measure_engine_charge(name, dead=False):
     pin = pin_fn()
     frames = frames_fn()
     if dead:
-        frames = [(t, p, pin.tolist()) for t, p, _v in frames]
+        frames = [(t, p, pin if isinstance(pin, str) else pin.tolist()) for t, p, _v in frames]
     live, pinned_out, reads = replay_twice(frames, _engine_factory(name), consume, pin)
     stat = round(response(frames, live, pinned_out), 6)
     return {
@@ -613,6 +669,10 @@ def measure_engine_charge(name, dead=False):
 
 
 _ENGINE_PROVENANCE = {
+    "posed problem": "a posed-id KEY stream (real taught_problems ids, as growth_loop poses them) "
+    "into the real GrowthStop's problem verdict over fixed observed states vs every tick pinned to "
+    "another valid id (c1d, solved); share of verdicts matching the posed problem's own state, "
+    "live - pinned (GAP5 V1 option A's charge definition: swap in another valid key)",
     "feed": "a real grown segment's feed_drive (3 E + 1 I units, Dale-checked w_feed) into THE "
     "reservoir's percept_fed (brain.make_reservoir) vs a pinned zero feed; units the feed drives "
     "up fire more live, units it drives down less (response = sum (live - pinned) * sign(feed))",
