@@ -314,6 +314,8 @@ REGIONS = {
         "episode_driver",
         # specs/022 Phase 4 C0: the L12 audit's 20-item everyday battery as a GOVERNED SCORER -- the frozen answer key, 2.3's ordered classifier (abstention decided by route AND preamble before any key is tested) and the five-seed campaign on scratch brains; never the live lake
         "everyday_battery",
+        # G10 pre-registration DRAFT section 6: the design instrument (joint sizing of a rung by simulation, a null control and a reachable red); arithmetic only, no Brain
+        "g10_design",
         # specs/022 T113 (G5): the retained cell HARNESS (frozen generator, reading, in-brain cell machinery, PA3/PA4/PA8/PA10 reds, persisted records); Parts A and B were deleted on their nulls (4ecc90d9 / 0fba900c keep them as run). Reuse by Part D is PENDING, so the harness is exempt-by-registration, not charged (P3); brain-free bare self-check
         "g5_readout_cells",
         # specs/022 T113 (G5) Part D D1: the read-out-only DELTA / PC / SOM adaptors (D.2, D.4 PD-R3) -- adopted modules' own rules, never a second implementation; bare invocation is their self-check

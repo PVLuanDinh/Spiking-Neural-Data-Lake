@@ -39,7 +39,10 @@ Nothing here licenses "general intelligence", a claim on the live brain, or a cl
 
 - **Subjects.** Scratch brains built by `make_brain()` in throwaway homes. Code self-edit asserted OFF in every arm
   (the arm refuses to start if `NORD_SELFMOD` is set).
-- **Problem stream.** Fresh problems per generation from G2's problem contract. Per generation, three disjoint
+- **Problem stream.** Fresh problems per generation from G2's problem contract. Every problem id is used in ONE
+  generation only: the engine draws a grown unit's candidate from (seed, problem id, the problem's own birth
+  ordinal) (PR 18, `9416996a`), so paired arms draw identical candidates only while a problem's own prior births
+  match, and a carried brain that had already grown units for a reused problem id would diverge from its twin. Per generation, three disjoint
   sets: TRAIN (what the brain is taught and may pose itself), KEEP (read only by the keep-or-revert rule), EXAM
   (read only by the scorer). The claim is read on EXAM, drawn from a problem family disjoint from the one the
   changes were selected on. The many-problem generator is OWED (section 10).
@@ -177,7 +180,8 @@ null. The pilot measures both without reading a contrast.
   1.25x; 20,000 campaigns per cell, seed 20261205): planted null P(MET) .003 to .005; one contrast null .048 to
   .051; planted effect of the claimed size .741 to .898; the table is in the amendment's section 5. It shows the
   single-contrast sizing is NOT enough (joint power under .8 in three of four cells). The committed design
-  instrument, with a red, replaces this pass before freeze.
+  instrument, with a red, replaces this pass: `instruments/g10_design.py` (built; contrasts cross on BOTH
+  endpoints at the same look). Its bare run is arithmetic on assumed standardized inputs, never a result.
 - **If the priced design is not affordable:** the campaign is not started at a smaller count and called a test.
   The affordable count's mde is reported, and the row waits or its scope is cut by an amendment before data.
 
@@ -241,13 +245,14 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 | the tick counter that enforces B, harness code in the brain's process (red 15). BLOCKS every claim run | the generation harness (`engine_generation.py`, the G5 thread) |
 | driver-measured examinee CPU time (must work on the owner's Windows machine) and units admitted per sitting, with margins from the pilot's spread | this thread, with the pilot |
 | DONE 2026-12-05 on scratch lakes: the settings source and the archive rows (name, before, after, generation, source, schema, kind) in `infra/brain_native_selfbuild.py`; the fold is the only reader, no cache frame yet; the real lake is refused in code | this thread |
+| a cache for the settings fold (today it reads the whole archive per listing); REQUIRED before any long run | this thread |
 | the binding sites: where the brain READS each setting from the fold (census section 3), on the composed head | this thread |
 | the many-problem generator with TRAIN / KEEP / EXAM and disjoint families; the multi-pass family proven on the generator | with G2 (PR 19) |
 | the amnesic-twin and yoked-sham runners (the sealed scorer is built) | this thread, on the engine landing stack (PRs 18, 23); they also need the per-generation harness below |
 | a per-generation harness on a carried lake | G9 re-cut |
 | the shift: its generation, the adapt gap, the pinned before/after difference of the best fixed value | pilot and reviewers |
 | ranges for the four kinds of writable value; margins m, d; spread w and count k; the claimed effect; B, G, seeds, cap, looks | pilot and reviewers |
-| the committed design instrument with its red | this thread |
+| DONE 2026-12-05: the design instrument `instruments/g10_design.py` (joint sizing by simulation; null control; red: single-contrast sizing under-powers). Its inputs (effect, margin, correlations) are still OWED by the pilot | this thread |
 | seed block claim on the board | at freeze |
 
 ## 11. Battery owed

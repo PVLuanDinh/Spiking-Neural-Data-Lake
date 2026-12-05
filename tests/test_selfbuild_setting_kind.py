@@ -217,3 +217,65 @@ def test_a_lake_holding_only_archive_rows_is_a_normal_cold_start(tmp_path, range
         seed=0, repo=str(tmp_path), sources=[src], lake_path=lake, ids=(up["id"],)
     )
     assert sel._persist and sel.weights() == {up["id"]: sb._W0}
+
+
+# main's exact learner record: json.dumps(payload, sort_keys=True) of _save's payload, as ASCII
+MAIN_RECORD = (
+    b'{"futile": 2, "last_cand_key": ["a", "b"], "tally": {"kept": 3, "proposed": 7, '
+    b'"rolled_back": 4}, "weights": {"a": 0.14, "b": 0.06}}'
+)
+
+
+def test_red_a_learner_record_in_mains_format_loads_to_the_same_weights(tmp_path):
+    """Red 9 on real bytes: the kind-skip changes nothing for a lake that holds only main's rows."""
+    from snn_data_lake.substrate.home import save_selfbuild
+
+    lake = str(tmp_path / "lake.bin")
+    save_selfbuild(MAIN_RECORD, lake)
+    sel = sb.BrainNativeSelfBuildProposer(seed=0, sources=[], lake_path=lake, ids=("a", "b"))
+    assert sel.weights() == {"a": 0.14, "b": 0.06} and sel._persist
+    assert (sel._tally, sel._futile, sel._last_cand_key) == (
+        {"kept": 3, "proposed": 7, "rolled_back": 4},
+        2,
+        ["a", "b"],
+    )
+
+
+def test_red_an_unparseable_only_lake_still_turns_persistence_off(tmp_path):
+    """Reviewer A: a record that cannot be read is never saved over (kind-skip or not)."""
+    from snn_data_lake.substrate.home import load_selfbuild, save_selfbuild
+
+    lake = str(tmp_path / "lake.bin")
+    save_selfbuild(b"{not json", lake)
+    sel = sb.BrainNativeSelfBuildProposer(seed=0, sources=[], lake_path=lake, ids=("a", "b"))
+    assert sel._persist is False
+    sel.observe([{"id": "a", "status": "kept"}])  # would save if persistence were on
+    assert load_selfbuild(lake) == b"{not json"
+
+
+def test_red_an_explicit_path_into_the_live_home_is_refused(tmp_path, pinned, monkeypatch):
+    from snn_data_lake.substrate import home
+
+    live = tmp_path / "live"
+    live.mkdir()
+    monkeypatch.setattr(home, "_default_live_home", lambda: str(live))
+    ok = _cand("ok", NAME, sb.SETTING_KIND, 0.06)
+    with pytest.raises(home.LiveHomeRefused):
+        sb.record_setting(ok, 0.05, 0, "settings", str(live / "brain_lake.bin"))
+    assert not (live / "brain_lake.bin").exists()
+    (tmp_path / "scratch").mkdir()
+    assert sb.record_setting(ok, 0.05, 0, "settings", str(tmp_path / "scratch" / "lake.bin"))
+
+
+def test_a_count_setting_takes_whole_steps_and_refuses_a_fraction(tmp_path, monkeypatch):
+    monkeypatch.setitem(sb._SETTINGS, "growth.batch_size", (1, 32))
+    monkeypatch.setitem(sb._SETTINGS, "selfbuild.step_size", (0.05, 0.5))
+    lake = str(tmp_path / "lake.bin")
+    src = sb.SettingsSource(lake, {"growth.batch_size": 8, "selfbuild.step_size": 0.1}, factor=2.0)
+    moves = {
+        c["id"]: c["value"] for c in src.candidates(None) if c["target"] == "growth.batch_size"
+    }
+    assert moves == {"growth.batch_size:up": 11, "growth.batch_size:down": 5}
+    assert all(isinstance(v, int) for v in moves.values())
+    frac = _cand("f", "growth.batch_size", sb.SETTING_KIND, 8.5)
+    assert sb._setting_refusal(frac) == "value 8.5 is not a whole number"

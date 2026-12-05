@@ -67,7 +67,13 @@ import zlib
 
 from snn_data_lake.infra.self_mod_harness import _PROTECTED
 from snn_data_lake.plasticity.r_stdp import RSTDPNeuron
-from snn_data_lake.substrate.home import load_selfbuild, load_state, save_selfbuild, state_path
+from snn_data_lake.substrate.home import (
+    assert_not_live_home,
+    load_selfbuild,
+    load_state,
+    save_selfbuild,
+    state_path,
+)
 
 # This module's own dotted name -- correct both when imported and when run as `python -m ...` (runpy
 # sets __spec__ to the real name even though __name__ becomes "__main__"). The self-check's toy patches
@@ -216,6 +222,9 @@ _SETTINGS = {
     "selfbuild.select_lr": None,
     "selfbuild.step_size": None,
 }
+_SETTING_INTEGERS = frozenset(
+    {"growth.batch_size"}
+)  # a count: its values and steps are whole numbers
 
 
 def _setting_refusal(c):
@@ -230,6 +239,8 @@ def _setting_refusal(c):
     v = c.get("value")
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not rng[0] <= v <= rng[1]:
         return f"value {v!r} outside the pinned range {rng}"
+    if c["target"] in _SETTING_INTEGERS and not isinstance(v, int):
+        return f"value {v!r} is not a whole number"
     return None
 
 
@@ -238,6 +249,9 @@ def _setting_refusal(c):
 # cache frame is kept yet (a fold reads the whole history: owed before a long-lived lake uses this).
 # Each row carries name, before, after, generation, source, a schema version and its kind, so a reader
 # that does not know the kind can skip it. Append-only: a revert is a new row, never a deletion.
+# ONE-WAY DOOR (reviewer B): a build WITHOUT `_load`'s kind-skip would read a settings row as the
+# learner's state. So once a lake holds one settings row, rolling that brain back to an older build is
+# not clean. This is part of what the owner's own yes covers before the first such row on the real lake.
 SETTING_SCHEMA = 1
 
 
@@ -246,6 +260,8 @@ def record_setting(candidate, before, generation, source, lake_path):
     lake (`lake_path=None`): the first such write there is a migration and the owner's own yes."""
     if lake_path is None:
         raise PermissionError("a settings row on the real lake needs the owner's own yes")
+    # an explicit path that IS the live lake is refused by the one shared guard (LiveHomeRefused)
+    assert_not_live_home(os.path.dirname(os.path.realpath(str(lake_path))))
     why = _setting_refusal(candidate)
     if candidate.get("kind") != SETTING_KIND or why:
         raise ValueError(f"not a legal setting candidate: {why or 'wrong kind'}")
@@ -322,6 +338,8 @@ class SettingsSource(SelfBuildSource):
                 moves = (("up", v * self._factor), ("down", v / self._factor))
             else:
                 d = step * (rng[1] - rng[0])
+                if name in _SETTING_INTEGERS:
+                    d = max(1, round(d))
                 moves = (("up", v + d), ("down", v - d))
             for way, value in moves:
                 out.append(
@@ -690,10 +708,18 @@ class BrainNativeSelfBuildProposer:
 
         def decode(blob):
             nonlocal found
-            st = json.loads(bytes(blob).decode("ascii"))
+            try:
+                st = json.loads(bytes(blob).decode("ascii"))
+            except ValueError:
+                found = (
+                    True  # a record that cannot be parsed still means "records exist" (reviewer A):
+                )
+                raise  # an unparseable-only lake must end with persistence OFF, never saved over
             if isinstance(st, dict) and "kind" in st:
                 return None  # a settings archive row (below), never the learner's state
             found = True
+            # Any other dict is the learner's row, exactly as on main (main's own tests restore rows that
+            # carry no "weights"); so every NEW row shape in this tag must carry a "kind".
             return st if isinstance(st, dict) else None
 
         try:

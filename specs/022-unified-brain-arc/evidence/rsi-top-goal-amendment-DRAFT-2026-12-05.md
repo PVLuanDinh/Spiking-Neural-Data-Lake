@@ -167,7 +167,9 @@ code firewall's refusals unchanged with settings present). BUILT on this branch 
 **Exam.** Each sitting runs on a discarded copy of the arm's home; the read split is learning-off.
 
 **Still the owner's own yes each time:** registering a settings source on the live brain; the first such write on
-the real lake; arming self-change on the live brain.
+the real lake; arming self-change on the live brain. The first settings row on the real lake is also a ONE-WAY DOOR
+(reviewer B): an older build would read that row as the selector's weights, so the live brain cannot be rolled
+back cleanly after it. The owner is told this in the same ask.
 
 From the G9 re-cut review, carried here: candidate keys are unique across passes on one lake (ledger batch or unit
 id); G10 rounds are not G9 campaigns and spend none of G9's alpha series; G9's budget should also be a fixed
