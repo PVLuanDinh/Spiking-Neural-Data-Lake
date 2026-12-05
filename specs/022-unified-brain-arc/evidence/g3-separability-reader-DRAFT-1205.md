@@ -1,4 +1,4 @@
-# G3: a separability reader for grown segments -- DESIGN NOTE, DRAFT (2026-12-05), for the A+B debate
+# G3: a separability reader for grown segments -- DESIGN NOTE, DRAFT (2026-12-05), DECIDED by A+B (two rounds)
 
 Status: design only. No code, no seed, no change to `growth_loop.py` or `capacity_certificate.py` before review.
 Owed by: reviewers A+B's ruling on C16 fold 1 (`g3-c16-port-control-1205.md` section 6): once a unit is admitted the
@@ -122,3 +122,58 @@ synapses carry a bound the LP lacks), B is the fallback and its incompleteness i
    re-read on the repaired stack when G2's repair lands?
 3. Afferents (the grown return port) change phi when they learn. Is phi read at the diagnosis moment (as today's
    latencies are), with that disclosed, or must the reader hold the return rows fixed for the attempt it licenses?
+
+## 7. DECIDED (reviewers A and B, two rounds, both signed, 2026-12-05 ~09:51Z): the joint text, folded
+
+Losing positions recorded: option B now and A later; no reader change until G2's repair lands.
+
+1. **Option A** (the joint LP), accepted only when a deep copy reads every item right through the real
+   `route_text`. B stays the disclosed fallback; C is rejected.
+2. **Bounds = every HARD limit in the deposit path, with its line** (code at 76773f5a; plasticity stack OFF, see 7).
+   Slow dynamics are not bounds. Each limit becomes an LP bound and R3 gains one case per limit:
+
+   | limit | where | LP bound |
+   |---|---|---|
+   | frozen deposit is w += lr*d*e with NO clip (stack OFF): `RSTDPNeuron.reward` | `plasticity/r_stdp.py:265-273` (`reward_deltas` :187) | none on magnitude |
+   | frozen eligibility is causal only (inputs delivered at their ranks, post at t_post), so every change to neuron k's weights lies in the span of the TAUGHT items' eligibility vectors e(x) | `readout/interaction_learning.py:530-543` (`pre_spike`/`post_spike`, then `n.reward`) | w_k = w0_k + E^T c_k (c free): the reachable set is an affine subspace, not all of R^52 |
+   | NACA correction is additive and proportional to the local delta | `interaction_learning.py:545-553` | stays in the same span (no new bound) |
+   | readout eligibility mask holds a whole label neuron | `interaction_learning.py:517-526` (`if not mask[li]: return`) | w_k fixed at w0_k for a held neuron |
+   | grown output: Dale's sign at every deposit | `readout/posed_problem.py:990` -> `growth/grown_code.py:165-171` (`clip_to_sign`) | out_u,k >= 0 (E) / <= 0 (I) |
+   | grown output: eligibility hold | `posed_problem.py:983` (`not c["out_eligible"][k][li]`) | out_u,k fixed at its current value |
+   | grown output: inactive unit, or a unit silent on every taught item, never gets an update | `posed_problem.py:982-983` (`unit.active`, `t is None`) | out_u,* fixed; its feature is 0 on silent items |
+
+   The frozen neuron's own deposit (the line A asked for) is `interaction_learning.py:530-543` plus `r_stdp.py:265`: no
+   clip with the stack OFF; the stack's `stabilize` (`plasticity_rule_stack.py:318`) bounds weights only when the stack
+   is ON, which is out of scope until 7's re-derivation. If a limit on the grown outputs cannot be written, option B
+   is used and its incompleteness is stated in every disposition; if a limit on the frozen weights cannot be written,
+   the reader returns UNRESOLVED for that configuration. The claim is worded "**expressible under the rule's
+   constraints**".
+3. **LP.** The margin is an LP variable, maximised under a cap, accepted only above a pinned floor relative to the
+   feature scale (the fixed 1.0 under-reads once outputs are held at non-zero values), then verified on the real
+   reader. Free weights sit in a pinned box; a solution on the box reads UNRESOLVED, never inseparable. Inactive
+   units and units silent on every item are fixed (feature 0, cannot move).
+4. **Solver.** Method, thread count and tolerances fixed in code; the solver version is recorded in every row.
+5. **Lake bytes unchanged after a diagnosis** (red), beside R1's learner bytes.
+6. **UNRESOLVED keeps its stated meaning:** nothing found under the bounds and the exact witness did not fire; no
+   growth; the run ends at the attempt cap (C16 fold 1 wording). Turning infeasibility into a growth-licensing
+   witness is a later amendment.
+7. **Stack OFF only, now.** Every disposition is labelled with it AND counts toward no G3 claim or rule decision. The
+   reader is bound to the configuration it ran on. When G2's repair lands, the constraint list is re-derived by a
+   dated amendment and R1-R6 are re-run.
+8. **Phi at the diagnosis moment**, with a digest of the return rows beside the verdict. The deficit counts only if
+   EVERY idle turn read SEPARABLE, else UNRESOLVED (in the G3 disposition rule and its log; the frozen loop is not
+   touched). Where afferents learn (G5, G9): its own dated line before any disposition.
+9. **current_keys defect (A, from the code), NOT fixed here.** `current_keys` calls `latencies(units, r, tau)` with
+   no afferents, while the real reader uses `segment_psp(..., afferents=aff)`; so branches 1 and 2 (including the
+   CAPACITY witness that licenses growth) read a different code once a return port is non-empty. It is its own
+   dated change with its own red (an afferent moves one unit's latency and the keys follow) and review, because it
+   changes the growth licence on the live path; the first live restart on that build is Luan's and the ask names it.
+   In this build: a red that G3's arms have an empty return port, and a refusal inside the G3 instrument when
+   afferents are present.
+10. **Extra reds:** R7, an arm's trajectory with an admission is byte-identical before and after the change (only the
+    terminal label moves); R8, the held-at-non-zero margin case (outputs held at non-zero values: a fixed margin of
+    1.0 would under-read, the LP margin does not).
+11. **Posed door:** the frozen-only `CanonicalGrowthAdapter.diagnose` carries no disposition and gives no arm number
+    until T6 (it can keep returning CAPACITY after an admission).
+12. **Cost:** the per-diagnosis cost (one LP plus one deep copy) is measured and reported before the build reaches the
+    live brain. Using a LEARNING_RULE_DEFICIT reading to retire or replace a rule needs its own rounds.
