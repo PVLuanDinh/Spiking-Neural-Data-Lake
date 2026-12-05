@@ -5,7 +5,7 @@ red fold), confirmed by reviewers A+B for the run. Build: PR 44 b771850a, red fo
 `readattr5`). Run once on the 24 screen sittings (fixture seeds 7 / world 0 and 8900 / world 1, stream B under
 `combined`, positions 1-12), each beside its fresh twin. Rows: g10-stabilizer-attribution/rows.jsonl; reading:
 g10-stabilizer-attribution/reading.json. Fills no rung. Report only. Marginal per-deposit attribution from the
-FULL trajectory: a named part never means "removing it gives back the step". AWAITING reviewers A+B's reading.
+FULL trajectory: a named part never means "removing it gives back the step". SIGNED NOT RESOLVED by reviewers A and B (Dec 5 23:51Z; both recomputed, 0 mismatches).
 
 ## Checks
 
@@ -71,7 +71,18 @@ carried free step more than PRE does.
   eligibility for all word lines predicts 0.873 carried from the fresh 0.7457, not the observed 0.8649. So the
   word lines of an item differ in eligibility (position in the code), not measured further.
 
-## What the written rule opens
+## Reading (reviewers A+B, signed)
+
+"Three parts are carried-specific on nearly every sitting (consolidation 24, short-term release 23, E/I trim
+22 of 24), so a single name is not stable; the name moves between ei and cons because they share the loss
+(shares sum to 1.2-1.6, so they overlap). POST does most of the shrinking: net over asked is 0.38-0.62
+carried against 0.83-0.96 fresh. Homeostatic scaling never fires, so the whole-row inflated-norm guess is NOT
+supported. E/I fires on 91-100% of carried deposits and on 0% of fresh at equal drive; the likely source is
+E/I controller state built over earlier problems, not yet measured."
+
+Next: the cumulative read (g10-cumulative-part-off-CRITERIA-2026-12-05.md, written before it runs).
+
+## What the written rule opened
 
 NOT RESOLVED: nothing opens without the reviewers. The criteria's own next step for a non-single outcome is a
 cumulative read (one part off from the sitting's start) with its own criteria. Which parts it covers (ei,
