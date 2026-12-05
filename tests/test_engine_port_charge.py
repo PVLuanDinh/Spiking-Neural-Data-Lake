@@ -2,7 +2,7 @@
 
 Lane E5 declared the six connections on the wiring manifest (tests/test_fcc_e5_engine_ports.py).
 A declared port is anatomy, not liveness (P3: registration alone never greens). This file holds
-the measured half for the five edges the manifest can carry today: each edge's replay-twice A/B
+the measured half for all six edges: each edge's replay-twice A/B
 (port_charge_probe.measure_engine_charge) must
 
   * read every frame on the pinned arm (a neuter nobody read proves nothing),
@@ -12,7 +12,8 @@ the measured half for the five edges the manifest can carry today: each edge's r
     the T029 lesson, a null that is only arithmetic or a quantization leak must not green),
 
 and the committed attribution in tools/region_charge_evidence.json must reproduce exactly.
-The sixth edge (posed problem) waits on its payload type (GAP5-OPEN-VALUES-1205.md, V1).
+The posed-problem edge carries a KEY (GAP5 V1, decided option A): its pin swaps in another valid
+id, and the consumer's verdicts must change (the decision's charge definition for a key edge).
 """
 
 import pytest
@@ -20,7 +21,7 @@ import pytest
 from snn_data_lake.gates.manifest_gate import rebuild_from_registrants
 from snn_data_lake.instruments import port_charge_probe as pcp
 
-MEASURABLE = ("feed", "transport", "reservoir", "readout", "return")
+MEASURABLE = ("posed problem", "feed", "transport", "reservoir", "readout", "return")
 
 
 @pytest.fixture(scope="module")
@@ -66,11 +67,3 @@ def test_committed_attribution_reproduces(measured, name):
         f"{name}: committed attribution does not reproduce: {rec['measured']} vs "
         f"{measured[name]['measured']}"
     )
-
-
-def test_posed_problem_edge_is_not_measured_yet():
-    """V1 open: the posed-problem payload is a string key the f4 ring cannot carry. Refusing is
-    the honest state; this pin goes when the debate's outcome lands."""
-    assert "posed problem" not in pcp.ENGINE_EDGES
-    with pytest.raises(KeyError):
-        pcp.measure_engine_charge("posed problem")
