@@ -9,7 +9,7 @@ The wake stream is not sized (A14 item 5); its pilot d_const and d_rm are printe
 
 seq_design.py is A8's frozen rule file (origin/claude/design-rows-docs-1205:
 docs/handoff/design-rows/D3/seq_design.py). It is loaded from the given path and refused unless its
-sha12 is r1 0fbdedf730f6 (A8 (d)) or the r2 draft beside this file (seq_design_r2.py). r1 is
+sha12 is r1 0fbdedf730f6 (A8 (d)) or r3 beside this file (seq_design_r3.py). r1 is
 not copied here, so it stays byte-identical.
 
 usage: python -I e1_cap.py <pilot.jsonl> <seq_design.py> [reps]
@@ -25,7 +25,7 @@ from collections import defaultdict
 import numpy as np
 from scipy import stats
 
-SEQ_SHA12 = ("0fbdedf730f6", "46fefaccf24c")  # r1 (A8 pin); r2 draft, A8 (d) remedy
+SEQ_SHA12 = ("0fbdedf730f6", "edb169deba08")  # r1 (A8 pin); r3, A14 09:51Z (the decided remedy)
 
 
 def load_seq(path):
