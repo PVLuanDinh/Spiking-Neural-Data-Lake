@@ -163,7 +163,16 @@ def run_task(
 
         store = load_state(REPLAY_STATE, default=None) or []
     replay = [(("store", i), e["label"]) for i, e in enumerate(store)]
-    items = schedule(arm, live, labels, replay, seed, t)
+    train_labels = labels
+    if arm == "PERMUTED":  # case 2.9: labels permuted AMONG the task's recordings (membership unchanged); eval keeps truth
+        import zlib
+
+        import numpy as np
+
+        train_labels = np.array(labels, copy=True)
+        rng = np.random.default_rng(zlib.crc32(f"ci1_permuted:{seed}:{t}".encode("ascii")))
+        train_labels[live] = rng.permutation(np.asarray(labels)[live])
+    items = schedule(arm, live, train_labels, replay, seed, t)
 
     def frames_any(key):
         if isinstance(key, tuple):  # a stored replay recording

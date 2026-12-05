@@ -13,12 +13,18 @@ persisted lake reopened per task. Arms differ ONLY in CI0's grower_kwargs:
   R         P_NAIVE's kwargs; the harness adds replay(M) (0b 8c(ii))
   P_SCOPED  {task_scope: t, scoped_refit: True,  prune: False, presize = l_max = L}
   E_DEFAULT {prune: False}                                                           report-only, "not rehearsal-free"
+  P_DEFAULT {prune: False, presize = l_max = LP_D}                                   report-only twin of E_DEFAULT
+  F         E_SCOPED's kwargs; from task 2, l_max = L(task 1) of its own run          frozen features
+  PERMUTED  E_SCOPED's kwargs; the harness permutes labels within each task           chance control (case 2.9)
+  E_NOGROWTH E_SCOPED's kwargs with l_max = 1                                         forced-difference plant (case 3.3)
 
-L = L_peak(E_SCOPED) of the same seed: the fixed-size arms cannot be built before E_SCOPED has run (refused without it).
+L: the fixed-size arms take LP = E_SCOPED's MAX peak over the four calibration seeds, and P_DEFAULT takes LP_D =
+E_DEFAULT's (CALIBRATION-EXPECTED 0a); refused without it. F takes its own task-1 size from task 2 on.
 """
 
-ARMS = ("E_SCOPED", "E_REFIT", "P_NAIVE", "R", "P_SCOPED", "E_DEFAULT")
+ARMS = ("E_SCOPED", "E_REFIT", "P_NAIVE", "R", "P_SCOPED", "E_DEFAULT", "P_DEFAULT", "F", "PERMUTED", "E_NOGROWTH")
 FIXED_SIZE = ("P_NAIVE", "R", "P_SCOPED")
+SCOPED_HEAD = ("E_SCOPED", "P_SCOPED", "F", "PERMUTED", "E_NOGROWTH")
 CLASS_VOCAB, LEARNER_DIM = 20, 700
 
 
@@ -26,15 +32,23 @@ def grower_kwargs(arm, t, l_peak=None):
     """CI0's grower_kwargs for `arm` during task t (1..10)."""
     if arm not in ARMS:
         raise ValueError(f"REFUSED: unknown arm {arm!r}")
-    if arm == "E_DEFAULT":
-        return {"prune": False}
     if not 1 <= int(t) <= 10:
         raise ValueError(f"REFUSED: task {t} outside 1..10")
-    kw = {"task_scope": int(t), "scoped_refit": arm in ("E_SCOPED", "P_SCOPED"), "prune": False}
+    need = arm in FIXED_SIZE or arm == "P_DEFAULT" or (arm == "F" and int(t) > 1)
+    if need and (l_peak is None or int(l_peak) < 1):
+        raise ValueError(f"REFUSED: {arm} needs its size (LP, LP_D or F's task-1 L; got {l_peak!r})")
+    if arm in ("E_DEFAULT", "P_DEFAULT"):  # no scope token
+        kw = {"prune": False}
+        if arm == "P_DEFAULT":
+            kw.update(presize=int(l_peak), l_max=int(l_peak))
+        return kw
+    kw = {"task_scope": int(t), "scoped_refit": arm in SCOPED_HEAD, "prune": False}
     if arm in FIXED_SIZE:
-        if l_peak is None or int(l_peak) < 1:
-            raise ValueError(f"REFUSED: {arm} needs L_peak(E_SCOPED) of its seed (got {l_peak!r})")
         kw.update(presize=int(l_peak), l_max=int(l_peak))
+    elif arm == "F" and int(t) > 1:
+        kw.update(l_max=int(l_peak))
+    elif arm == "E_NOGROWTH":
+        kw.update(l_max=1)
     return kw
 
 
@@ -67,7 +81,11 @@ def main() -> int:
             raise AssertionError(f"{bad} accepted")
         except ValueError:
             pass
-    print("ci1_arms: six arms, one body, fixed-size arms need L_peak, refusals OK")
+    assert grower_kwargs("P_DEFAULT", 4, 9) == {"prune": False, "presize": 9, "l_max": 9}
+    assert grower_kwargs("F", 1) == grower_kwargs("E_SCOPED", 1) and grower_kwargs("F", 2, 5)["l_max"] == 5
+    assert grower_kwargs("PERMUTED", 2) == grower_kwargs("E_SCOPED", 2)
+    assert grower_kwargs("E_NOGROWTH", 2)["l_max"] == 1
+    print("ci1_arms: ten arms, one body, sized arms need their size, refusals OK")
     return 0
 
 

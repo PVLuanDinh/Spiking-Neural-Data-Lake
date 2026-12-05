@@ -234,3 +234,18 @@ def test_planted_red_a_refused_observe_voids_the_task(home, monkeypatch):
             dev=cs.dev_recordings(speakers)[:5],
             max_recordings=4,
         )
+
+
+def test_permuted_arm_shuffles_labels_within_the_task_and_keeps_membership():
+    import numpy as np
+
+    from snn_data_lake.instruments import ci1_driver as cd
+
+    labels = np.array([0, 1] * 10)
+    live = np.arange(20)
+    rng = np.random.default_rng(1)
+    perm = np.array(labels, copy=True)
+    perm[live] = rng.permutation(labels[live])
+    a = cd.schedule("PERMUTED", live, perm, [], 741_001, 1)
+    assert sorted(lab for _r, lab, _o in a) == sorted(labels.tolist())  # same multiset
+    assert [lab for _r, lab, _o in a] != labels.tolist()  # but not the true labels
