@@ -487,3 +487,82 @@ Docs only: nothing run. Per-finding dispositions: `lanes/engine-1024/fold-g9-row
   These are planning numbers before the pilot measures SD (section 6 item 5); the simulation of section 4.4 sets the frozen cap.
   Each later campaign costs more seeds for the same effect, and that cost is the price of controlling one decision's false-MET
   rate at .05 overall.
+
+## Re-cut R1, 2026-12-05: THE reservoir named (DRAFT, pre-data; owes both cloud reviewers)
+
+Written by the CI1 lane at the coordinator's routing (engine list item 15). Docs only; nothing run. Code anchors read on
+the landing branch `claude/project-thread-1sesx2` (PR 18) at its 2026-12-05 head; F32 anchors on
+`claude/f32-posed-fork-1205`. Neither is on `main`, so every anchor below is re-read at freeze. Earlier sections are not
+edited; where they say "the reservoir" this section says which pool that is.
+
+**Owner ruling cited (no new owner value is picked here).** Luan, 2026-12-05 01:19Z, project chat, item 5 ("is the
+every-tick reservoir 'the' reservoir ... Recommended yes"): "I approve all as recommended". Recorded in
+`docs/handoff/RULING-THE-RESERVOIR-1205.md` (commit da71c11c). Same day, relayed by the coordinator: posed problems read
+the reservoir through a per-episode copy, never the live pool, and keep-or-reset of that copy is measured first (F32).
+
+### R1.1 Which pool every section means
+
+- THE reservoir = `Brain.reservoir`: the pool `make_reservoir(seed)` builds in `Brain.__init__` and the default tick
+  drives (since D14). It is persisted as the lake record `reservoir_pool.json` (`brain.reservoir_carrier`: binding,
+  tick count, the pool's continuation, the KernelTick runtime and the pool fingerprint) and restored in a new process
+  by `Brain._restore_reservoir` -> `restore_reservoir(rec, seed)`, which refuses a malformed or foreign record and one
+  whose restored pool does not reproduce the recorded fingerprint.
+- Section 1's "a FRESH PROCESS rebuilds the reservoir from lake records" and 3.1 red (vi) mean that restore path,
+  not a re-draw from the seed. Section 3.3's drift reads score `Brain.reservoir`'s spikes.
+- A1 ("reservoir removed") cuts `Brain.reservoir` out of the path; A2 ("feed neutered") drives `Brain.reservoir` with
+  the norm-matched random units. No arm constructs a second pool.
+- G3's feed (`growth/feed_readout.py::join_fed_unit`, gated by T117a, section 6 item 1) grows THIS pool, so the pool's
+  unit count N can rise during a run (R1.4).
+
+### R1.2 Posed episodes read a per-episode copy
+
+Every posed-problem read in every arm reads a per-episode copy of `Brain.reservoir` (F32's fork), never the live pool.
+F32's registered carried-vs-reset probe read RESET at 92af39d4 (6 seeds 9100-9105 x 5 Part D cells, RSTDP_D held-out
+accuracy, mean(carried - reset) = -0.116, 2 SE 0.064). That commit is unmerged and its review is F32's; G9 takes F32's
+LANDED rule by reference and re-cites its commit at freeze. If F32 lands a different rule, this paragraph follows it.
+The pools that posed doors build for themselves (`readout/posed_problem.py::OwnedPartDReader` and any other door that
+constructs a reservoir) retire under F32's own build and gate (engine list item 4); G9's freeze waits on that
+retirement, because until it lands an arm could read a second pool.
+
+### R1.3 New reds (added to section 3.4; each fires on a constructed case before any campaign seed)
+
+| Red | Fires when | Planted case |
+|---|---|---|
+| R-ONE-POOL | an A0 run holds more than one live reservoir (fork copies counted separately, by their own tag) | a posed door that builds its own pool |
+| R-FORK-ISOLATION | a posed episode changes the live `Brain.reservoir` fingerprint | an episode run on the live pool instead of the copy |
+| R-REBUILD-RECORD | the fresh-process re-solve runs on a pool not restored from `reservoir_pool.json` | the record deleted before restart: `_restore_reservoir` must report it (not silently re-draw from the seed), and red (vi) must fire |
+| R-WIDTH-FOLLOWS-N | a width check passes on a pool whose N differs from the width it checks | one `join_fed_unit` on the pool, then a 256-wide feed column |
+
+### R1.4 The pool-256 width checks are re-derived against THE reservoir
+
+Today two checks hard-code 256, the value `make_reservoir`'s N has now: `growth/growth_loop.py` ("G9_POOL256_WIDTH:
+explicit projection column required", `len(entry["feed"]) == 256`) and `readout/posed_problem.py`
+("G9_POOL256_WIDTH: explicit float64 pool256-by-grown feed"), plus G5's `PD_H = 256` in
+`instruments/g5_part_d_cells.py`. Under R1.1 the width is `Brain.reservoir`'s N at the episode, because (a) the feed
+grows the pool and (b) the reservoir input-widening row (RIW) may change N (256 or 2048). Proposal for the reviewers:
+the checks read N from the pool, and R-WIDTH-FOLLOWS-N is their red. The code change belongs to the thread that owns
+the G3 feed caller (engine list item 3); `PD_H` changes only through G5's own amendment, as the ruling note says.
+
+### R1.5 Candidate seed key
+
+Grown candidate u of base seed s draws the stream keyed `"g9:candidate:<s>:<u>"` (2ac796e6 on PR 18, unmerged; the
+old `s + u` scheme made candidate u of seed s and u-1 of seed s+1 the SAME stream, so paired seeds were near-copies).
+Section 4's paired SDs assume the new key; a pilot run on the old key is not a P1 source.
+
+### R1.6 Values this re-cut does NOT pick (flagged)
+
+- G9 seed blocks (section 6 item 12): still the integrator's claim on the board. Added constraint: every brain seed
+  lies in [0, 999999] (`brain.RESERVOIR_SEED_MAX`; `make_reservoir` refuses outside it), disjoint from SEEDS.md's
+  registered blocks and from F32's 9100-9105.
+- RIW's state at freeze (N 256 vs 2048, N_IN 64 vs 700): named as a freeze dependency beside T117a; G9 does not
+  choose it.
+- Owner items unchanged by this re-cut: the cap (#6514, section 6 item 7), the problems and budget B (item 4), the
+  (alpha)/(beta) transport form (item 14, integrator).
+
+### R1.7 Added to section 6 (owed before freeze)
+
+15. F32's fork rule landed on `main`, its commit cited in R1.2; posed-door pools retired (item 4 of the engine list).
+16. The width checks of R1.4 read N from `Brain.reservoir`, with R-WIDTH-FOLLOWS-N firing.
+17. 2ac796e6 (candidate key) on `main`.
+18. The four R1.3 reds counted RED on their planted cases.
+19. Both cloud reviewers' acks on this re-cut.
