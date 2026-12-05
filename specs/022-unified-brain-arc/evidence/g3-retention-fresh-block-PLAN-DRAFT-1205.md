@@ -152,11 +152,12 @@ section 8). Both forgetting routes of the fixture run through the lowest-index s
 (a) **Any adoption from this plan reads "on this reader's tie rule"** and is read again if the reader's
 encoding changes (the readout encoding row now being drafted for reviewers C and D).
 
-(b) **PROVISIONAL (reviewer B's addition; reviewer A has not yet seen it; not part of the plan until the
-coordinator confirms): cell T, report-only, a fixture cell in which silent lines are not READ at all**
-(not merely not deposited on). If C1 run that way shows no refused trial, the forgetting route is the tie
-rule itself, and the right fix is the reader, not an admission rule; the result then says so beside any
-adoption. It runs after the adoption cells, like L and (b), and can adopt nothing.
+(b) **Cell T (confirmed by A and B, relay 17:40Z), report-only: a fixture cell in which silent lines are
+not READ at all** (not merely not deposited on); otherwise it is C1. If it shows no refused trial, the
+forgetting route is the tie rule itself and the right fix is the reader, not an admission rule; the
+result says so beside any adoption. It also reports whether the second problem still solves, since the
+fixed filler lines were worth about 12 presentations. It runs after the adoption cells, like L and (b),
+is a fixture-side switch only (nothing in the incumbent learner changes), and can adopt nothing.
 
 (c) Ruling on the batch (A+B): eight excitatory and one inhibitory unit per batch stands (2.7; C0 draws
 the same way). The inhibitory unit passes the assertion too. Every cell reports, by sign, candidates
