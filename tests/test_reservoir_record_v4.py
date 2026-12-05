@@ -67,7 +67,7 @@ def test_a_v4_in_flight_that_is_not_a_list_is_refused(bad):
 
 def test_charge_in_flight_is_refused_until_its_content_format_is_built():
     with pytest.raises(ValueError, match="REFUSED: in-flight ring charge"):
-        B.reservoir_record_plan(_v4(in_flight=[{"unit": 3}]), [], pool_tag=TAG)
+        B.reservoir_record_plan(_v4(in_flight=[[1, 5, 2]]), [], pool_tag=TAG)
 
 
 def test_a_v3_record_reads_as_watermark_by_size_and_empty_rings():
@@ -131,3 +131,82 @@ def test_the_watermark_counts_only_this_pools_structure_rows():
     assert fresh.replay_structure([*noise, mine], pool_tag=TAG, until_rows=1) == []
     assert fresh.n == live.n
     np.testing.assert_array_equal(fresh.w_in, live.w_in)
+
+
+# ---- the 10:32Z fold (reviewers C and D) ---------------------------------------------------
+
+
+def _feed(pool, count, rng_seed):
+    for x in np.random.default_rng(rng_seed).uniform(0, 1, (count, rp.N_IN)):
+        pool.percept(x)
+
+
+def _grown():
+    pool = B.make_reservoir(SEED)
+    _feed(pool, 4, 1)
+    rows = [_join(pool, 1, 41)]
+    _feed(pool, 3, 2)
+    rows.append(_join(pool, -1, 42))
+    _feed(pool, 5, 3)
+    return pool, rows
+
+
+def test_the_watermark_row_kinds_are_declared_once_with_the_committed_swap():
+    assert rp.WATERMARK_ROW_KINDS == ("join", "leave", "reservoir_encoder_swap_commit")
+
+
+@pytest.mark.parametrize("kind", ["reservoir_encoder_swap", "reservoir_encoder_swap_commit"])
+def test_swap_rows_are_refused_by_name_at_replay_until_built(kind):
+    with pytest.raises(ValueError, match=f"REFUSED: a {kind!r} row changes the pool"):
+        B.make_reservoir(SEED).replay_structure([{"kind": kind, "pool": TAG}], pool_tag=TAG)
+
+
+@pytest.mark.parametrize(
+    "ring",
+    [
+        [[1, 5]],  # not a triple
+        [[1, 5, 4]],  # delay outside 2-3
+        [[2, 5, 2]],  # offset past delay - 1
+        [[0, 5, 3]],  # offset below 1
+        [[1, 5, 2], [1, 3, 2]],  # not sorted
+        [[1, 5, 2], [1, 5, 2]],  # not unique
+        [[1, 5.0, 2]],  # not an int
+        [[1, True, 2]],  # a bool is not an int
+        [[1, -1, 2]],  # negative unit
+    ],
+)
+def test_a_malformed_in_flight_entry_is_refused(ring):
+    with pytest.raises(ValueError, match="REFUSED: v4 in_flight entry"):
+        B.reservoir_record_plan(_v4(in_flight=ring), [], pool_tag=TAG)
+
+
+def test_a_record_saved_at_another_partition_count_is_refused_by_name():
+    live, rows = _grown()
+    rec = json.loads(json.dumps(B.reservoir_carrier(live, SEED, 12)))
+    rec["host"][1] = live.p_parts + 1
+    with pytest.raises(ValueError, match="REFUSED: reservoir record saved at P="):
+        B.restore_reservoir(rec, SEED, joins=rows, pool_tag=TAG)
+
+
+def test_after_replay_the_pool_size_must_equal_the_record_size_by_name():
+    live, rows = _grown()
+    rec = json.loads(json.dumps(B.reservoir_carrier(live, SEED, 12)))
+    with pytest.raises(ValueError, match=r"REFUSED: the replayed pool has \d+ units, the record"):
+        B.restore_reservoir(rec, SEED, joins=rows[:1], pool_tag=TAG)
+
+
+def test_altered_first_rows_with_a_count_that_still_fits_are_refused_by_the_binding():
+    """The watermark is a count; prefix identity rests on the binding's params comparison."""
+    live, rows = _grown()
+    rec = json.loads(json.dumps(B.reservoir_carrier(live, SEED, 12)))
+    other = B.make_reservoir(SEED)
+    forged = [_join(other, -1, 77), _join(other, -1, 42)]  # same count, other first row
+    with pytest.raises(ValueError, match="REFUSED: reservoir record bound to another"):
+        B.restore_reservoir(rec, SEED, joins=forged, pool_tag=TAG)
+
+
+def test_restored_ring_charge_must_equal_the_records_member():
+    pool = B.make_reservoir(SEED)
+    B.check_restored_in_flight(pool, [])  # every delay is 1: nothing in flight, as recorded
+    with pytest.raises(ValueError, match="REFUSED: the restored pool's in_flight"):
+        B.check_restored_in_flight(pool, [[1, 5, 2]])

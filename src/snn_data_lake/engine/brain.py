@@ -197,6 +197,29 @@ def reservoir_carrier(pool, seed, ticks):
     }
 
 
+def _check_in_flight_entries(ring):
+    """Phase B's in_flight entry format (PR 33 fe2d6ffa, IN-FLIGHT-ENTRY-FORMAT-1205.md): integer
+    triples [offset, pre, delay], delay 2 or 3, 1 <= offset <= delay - 1, pre >= 0, sorted
+    ascending and unique. ValueError("REFUSED: v4 in_flight entry ...") otherwise."""
+    for e in ring:
+        ok = type(e) is list and len(e) == 3 and all(type(v) is int for v in e)
+        if not (ok and e[2] in (2, 3) and 1 <= e[0] <= e[2] - 1 and e[1] >= 0):
+            raise ValueError(f"REFUSED: v4 in_flight entry {e!r} is not an [offset, pre, delay]")
+    if any(a >= b for a, b in zip(ring, ring[1:], strict=False)):
+        raise ValueError("REFUSED: v4 in_flight entry order: sorted ascending and unique")
+
+
+def check_restored_in_flight(pool, member):
+    """The ring state check (reviewers C and D, 10:32Z): the rings come back from the kernel
+    capture; the restored pool's own in_flight() (a pool with every delay 1 has none: []) must equal
+    the record's in_flight member, before the fingerprint is checked. REFUSED by name otherwise."""
+    have = pool.in_flight() if hasattr(pool, "in_flight") else []
+    if have != member:
+        raise ValueError(
+            f"REFUSED: the restored pool's in_flight {have!r} differs from the record's {member!r}"
+        )
+
+
 def reservoir_record_plan(rec, rows, *, pool_tag):
     """How a reservoir record's structure and ring charge restore, by its schema (the v4
     definition): {"until_rows": watermark, "in_flight": [...]} for v4, {"until_n": size,
@@ -216,6 +239,7 @@ def reservoir_record_plan(rec, rows, *, pool_tag):
             raise ValueError(f"REFUSED: v4 structure_watermark must be a count, got {mark!r}")
         if type(ring) is not list:
             raise ValueError(f"REFUSED: v4 in_flight must be a list, got {ring!r}")
+        _check_in_flight_entries(ring)
         if ring:
             raise ValueError(
                 "REFUSED: in-flight ring charge in the record; this build has no delay-2/3 rings "
@@ -258,14 +282,25 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None):
     replay that refuses. Nothing is installed on a refusal."""
     from snn_data_lake.gates.replay_gate import restore
 
-    size = len(rec["fired"]) if isinstance(rec, dict) and type(rec.get("fired")) is list else None
     pool = make_reservoir(seed)
     if joins and pool_tag is None:
         raise ValueError("REFUSED: join rows given without the reservoir's pool tag")
-    later = pool.replay_structure(joins, pool_tag=pool_tag, until_n=size)
+    plan = reservoir_record_plan(rec, joins, pool_tag=pool_tag)
+    point = {k: plan[k] for k in ("until_n", "until_rows") if k in plan}
+    later = pool.replay_structure(joins, pool_tag=pool_tag, **point)
     binding = _reservoir_binding(pool, seed)
     if not (isinstance(rec, dict) and set(rec) == set(binding) | _RESERVOIR_STATE_KEYS):
         raise ValueError("REFUSED: malformed reservoir record")
+    host = rec["host"]
+    if type(host) is list and len(host) == 3 and host[1] != pool.p_parts:
+        raise ValueError(  # the capture's ring slots are keyed by partition (reviewer D, 10:33Z)
+            f"REFUSED: reservoir record saved at P={host[1]}, this pool has P={pool.p_parts}; "
+            "a restore across partition counts is not built"
+        )
+    if len(rec["fired"]) != pool.n:
+        raise ValueError(
+            f"REFUSED: the replayed pool has {pool.n} units, the record has {len(rec['fired'])}"
+        )
     foreign = [k for k, v in binding.items() if rec[k] != v]
     if foreign:
         raise ValueError(f"REFUSED: reservoir record bound to another {foreign}")
@@ -287,6 +322,7 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None):
         raise ValueError(f"REFUSED: reservoir kernel capture: {type(e).__name__}: {e}") from e
     pool._s[:] = fired
     pool.count, pool.boundary = rec["count"], rec["boundary"]
+    check_restored_in_flight(pool, plan["in_flight"])
     if pool.fingerprint() != rec["fingerprint"]:
         raise ValueError("REFUSED: restored reservoir continuation differs from its fingerprint")
     pool.replay_structure(later, pool_tag=pool_tag)

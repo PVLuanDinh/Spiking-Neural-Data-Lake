@@ -572,7 +572,12 @@ def _lineage_host(frac_bits, p_parts):
 #: structure kinds that change the pool but that `KernelLsmPool.replay_structure` does not apply yet:
 #: REFUSED by name, never passed over (reviewer C on PR 38). The encoder swap row is designed on
 #: PR 14's stack (encoder-swap note r2); remove its name here when its replay is built.
-UNBUILT_STRUCTURE_ROWS = ("reservoir_encoder_swap",)
+UNBUILT_STRUCTURE_ROWS = ("reservoir_encoder_swap", "reservoir_encoder_swap_commit")
+#: The row kinds a v4 record's structure_watermark counts, declared once (reviewers C and D,
+#: 2026-12-05 10:32Z): this pool's join, leave and COMMITTED encoder-swap rows (PR 41's commit row;
+#: a pending swap row and a block row do not change the pool), in journal order. Replay still
+#: refuses the swap kinds by name until their replay is built; a change to this tuple is a new schema.
+WATERMARK_ROW_KINDS = ("join", "leave", "reservoir_encoder_swap_commit")
 
 
 class KernelLsmPool(LsmPool):
