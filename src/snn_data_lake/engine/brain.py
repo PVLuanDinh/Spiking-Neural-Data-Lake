@@ -587,6 +587,10 @@ class Brain:
         posed_code_crossing=False,
     ):
         self._seed = int(seed)
+        # Posed carrier binding: a saved posed actor whose receipt files changed is refused by
+        # default. True keeps it on an equal behaviour probe and counts the crossing in its
+        # carrier. A static test pins every call site that passes True.
+        self._g9_accept_code_change = posed_code_crossing is True
         #: D4 Phase B (A22.3): THE reservoir's NeuronSpec; None = pure LIF (the K pool, byte-identical)
         if neuron_models is not None and max(neuron_models.autapse_delays) > 1:
             # a delay-2/3 bundle is in flight nearly every tick and the Brain's v3 writer cannot
@@ -595,10 +599,6 @@ class Brain:
             # (reservoir_carrier_v4); the Brain's v4 writer switch is Luan's (reviewer C, cond. 1).
             raise ValueError("REFUSED: the Brain takes autapse delays 2-3 only with the v4 writer")
         self._neuron_models = neuron_models
-        # Posed carrier binding: a saved posed actor whose receipt files changed is refused by
-        # default. True keeps it on an equal behaviour probe and counts the crossing in its
-        # carrier. A static test pins every call site that passes True.
-        self._g9_accept_code_change = posed_code_crossing is True
         self.route_consumption = True
         self._route_pending = None
         self._lake_path = lake_path  # API parity; LiveBrain owns its WM lake
@@ -6336,6 +6336,10 @@ class Brain:
                 if op != "bind":
                     # Deterministic input errors are refused BEFORE the common writer appends.
                     self._g9_actors[pid].validate_effect(value)
+                    if op == "solved" and self._g9_actors[pid].reader.solved is not None:
+                        # told again (the growth loop says so on every run of a solved problem):
+                        # validated as the same line set just above, so nothing is appended
+                        return None
             try:
                 self._r2_supported(self.brain._ixn)
                 before = self._g9_snapshot()
