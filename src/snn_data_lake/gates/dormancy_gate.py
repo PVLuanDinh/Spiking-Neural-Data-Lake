@@ -1094,6 +1094,13 @@ EXEMPT = {
         "only. Retires at G6's P4: the adopted pruner is ported into the sleep path after the deciding "
         "read, or the search is deleted on its null and this harness with it",
     ),
+    "g6_legacy_adapters": (
+        "wire",
+        "specs/022 G6 (T114), 2026-10-15 pre-data amendment A6 (legacy reversible adapters) and Luan's "
+        "Dec 5 ruling (whole units, reversible overlay): masks the census's REQUIRED_UNMAPPED legacy "
+        "populations for g6_mask_binding's eligible domain. Pre-data: run_selfchecks and "
+        "tests/test_g6_legacy_adapters.py only. Retires with g6_mask_binding at G6's P4",
+    ),
     "column_batch": (
         "wire",
         "specs/022 T111 (G3) P4a: the growth-unit arms COL / SINGLE / BATCH9. Its only consumer shape is "

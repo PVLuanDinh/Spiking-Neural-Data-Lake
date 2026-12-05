@@ -148,10 +148,15 @@ def eligible_domain(factory, birth_rows, legacy_adapters, *, resolve_problem=Non
     """2.4 (ii) / A3 all-eligible scope: born units of every problem, plus each legacy population through
     its adapter. REFUSED while any REQUIRED_UNMAPPED census population lacks an adapter (A6: owed)."""
     from snn_data_lake.instruments.eligible_circuit_census import RECORDS
+    from snn_data_lake.instruments.g6_legacy_adapters import ALIASES
 
     required = sorted(r.owner_path for r in RECORDS if r.disposition == "REQUIRED_UNMAPPED")
     born_carrier = "Brain._g9_actors"  # the born population this module binds itself
-    missing = [p for p in required if p != born_carrier and p not in legacy_adapters]
+    missing = [
+        p
+        for p in required
+        if p != born_carrier and p not in legacy_adapters and ALIASES.get(p) not in legacy_adapters
+    ]
     _need(not missing, f"eligible-brain arm refused: no reversible adapter for {missing}")
     pids = sorted(
         {birth_rows[u]["problem_id"] for u in _columns(factory) if u in birth_rows}, key=str
@@ -208,15 +213,31 @@ def apply_mask(factory, domain, mask):
     return out
 
 
-def cost(domain, mask):
-    """C = active units + active synapses (2.4); a synapse of an off unit is inactive."""
+def _legacy_off(domain, mask):
+    """{owner_path: set of off unit keys} over the domain's legacy elements."""
+    off = {}
+    for e, b in zip(domain, mask):
+        if e[0] == "legacy":
+            off.setdefault(e[1], set())
+            if not b:
+                off[e[1]].add(e[2])
+    return off
+
+
+def cost(domain, mask, adapters=None):
+    """C = active units + active synapses (2.4); a synapse of an off unit is inactive. Legacy units are
+    costed by their adapter (exact: units + nonzero coupled weights with every coupled index active)."""
     on, units_on = _active(domain, mask)
     n = 0
     for e in on:
-        if e[0] == "unit" or e[0] == "legacy":
+        if e[0] == "unit":
             n += 1
-        elif e[1] in units_on:
+        elif e[0] != "legacy" and e[1] in units_on:
             n += 1
+    off = _legacy_off(domain, mask)
+    _need(not off or adapters is not None, "legacy elements need their adapters to be costed")
+    for path, keys in off.items():
+        n += adapters[path].cost(keys)
     return n
 
 
@@ -261,7 +282,9 @@ class BoundMaskProblem:
     work_per_tick(mask): executed kernel ops of one validation read of the masked network / presentations.
     Reads of judging sets before freeze are counted and refused (C26)."""
 
-    def __init__(self, factory, domain, problem, seed, reader, retention, *, retention_route):
+    def __init__(
+        self, factory, domain, problem, seed, reader, retention, *, retention_route, adapters=None
+    ):
         _need(
             problem.kind != "combo" or problem.id in ("c1d", "ac1d"),
             "combo problems are C1-d / A_c1d only",
@@ -270,18 +293,35 @@ class BoundMaskProblem:
         self.n = len(self.domain)
         self.problem, self.seed, self.reader = problem, seed, reader
         self.retention, self.retention_route = retention, retention_route
+        self.adapters = adapters or {}
+        _need(
+            set(_legacy_off(self.domain, jms._full(self.n))) <= set(self.adapters),
+            "every legacy population in the domain needs its adapter",
+        )
         self._digest = state_digest(factory)
+        self._legacy_digest = {p: a.digest() for p, a in self.adapters.items()}
         self._teach = list(problem.teach_epochs(seed, 1))
         self.reads = {"validation": 0, "future": 0, "retention_select": 0, "retention_final": 0}
         self.meter = None  # the arm's Meter, bound by `run_bound_instance` before judge
         self._finals = {}
         self.evaluations = 0
+        self.unmetered_legacy = (
+            set()
+        )  # legacy paths dropped in a work read (saving not metered, A11)
 
     def check_reversible(self):
         _need(state_digest(self.factory) == self._digest, "the search mutated the population")
+        now = {p: a.digest() for p, a in self.adapters.items()}
+        _need(now == self._legacy_digest, "the search mutated a legacy population")
 
     def cost(self, mask):
-        return cost(self.domain, mask)
+        return cost(self.domain, mask, self.adapters)
+
+    def _legacy(self, mask):
+        """Every legacy population masked for the duration of one read (learning OFF; restored after)."""
+        from snn_data_lake.instruments.g6_legacy_adapters import overlays
+
+        return overlays(self.adapters, _legacy_off(self.domain, mask))
 
     def _read(self, fac, split):
         def route(turns):
@@ -310,27 +350,35 @@ class BoundMaskProblem:
 
     def evaluate(self, mask):
         self.evaluations += 1
-        fac = self.reader.refit(apply_mask(self.factory, self.domain, mask), self._teach)
-        reads = self._read(fac, "validation")
-        self.reads["validation"] += 1
-        ok = tp.solved(self.problem, self.seed, "validation", reads)
-        kept = all(self._retention(fac, final=False))
+        with self._legacy(mask):
+            fac = self.reader.refit(apply_mask(self.factory, self.domain, mask), self._teach)
+            reads = self._read(fac, "validation")
+            self.reads["validation"] += 1
+            ok = tp.solved(self.problem, self.seed, "validation", reads)
+            kept = all(self._retention(fac, final=False))
         return ok and kept, float(sum(a == lab for a, lab in reads))
 
     def judge(self, mask):
         if self.meter is None or not self.meter.frozen:
             self.reads["future"] += 1  # counted, then refused (C26)
             raise jms.SelectionLeak("future read before the winner was frozen")
-        fac = self.reader.refit(apply_mask(self.factory, self.domain, mask), self._teach)
-        self.reads["future"] += 1
-        future_ok = tp.solved(self.problem, self.seed, "future", self._read(fac, "future"))
-        return future_ok, all(self._retention(fac, final=True))
+        with self._legacy(mask):
+            fac = self.reader.refit(apply_mask(self.factory, self.domain, mask), self._teach)
+            self.reads["future"] += 1
+            future_ok = tp.solved(self.problem, self.seed, "future", self._read(fac, "future"))
+            return future_ok, all(self._retention(fac, final=True))
 
     def work_per_tick(self, mask):
-        fac = self.reader.refit(apply_mask(self.factory, self.domain, mask), self._teach)
-        counter = WorkCounter()
-        with counter.installed():
-            self._read(fac, "validation")
+        # A11: only the born units' kernel (`_psp`) is metered. A dropped legacy unit's saving is NOT
+        # counted (no proxy): its executed-work meter is owed, and the drop is disclosed here instead.
+        self.unmetered_legacy.update(
+            p for p, keys in _legacy_off(self.domain, mask).items() if keys
+        )
+        with self._legacy(mask):
+            fac = self.reader.refit(apply_mask(self.factory, self.domain, mask), self._teach)
+            counter = WorkCounter()
+            with counter.installed():
+                self._read(fac, "validation")
         return counter.ops / float(self.problem.presentations(self.seed, "validation"))
 
 
