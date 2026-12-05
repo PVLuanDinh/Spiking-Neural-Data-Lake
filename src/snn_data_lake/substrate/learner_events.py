@@ -385,7 +385,8 @@ class StrictEvents:
 
     def __iter__(self):
         c = _Classifier(self._kinds, False, True)
-        for ordinal, episode in _home.strict_episode_replay(self._proof):
+        kinds = frozenset(self._kinds)  # piece 2: other kinds are skipped before decoding
+        for ordinal, episode in _home.strict_episode_replay(self._proof, kinds):
             if episode is not None:
                 event, _ = c.step(episode, ordinal)
                 if event is not None:

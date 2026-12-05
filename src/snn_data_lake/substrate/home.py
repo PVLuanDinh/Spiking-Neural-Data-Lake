@@ -31,10 +31,12 @@ boot. Zero runtime deps (stdlib json + os); the data lake never touches torch. A
   python -m snn_data_lake.substrate.home   # self-check incl. a REAL cross-process never-forget proof
 """
 
+import collections
 import contextlib
 import glob
 import hashlib
 import io
+import itertools
 import json
 import os
 import re
@@ -795,7 +797,14 @@ def _log(path=None, dedup=True):
     key = (os.path.normcase(resolved), bool(dedup))
     with _LOG_LOCK:
         log = _LOG_CACHE.get(key)
-        if log is None or log.stale():
+        # C4 (piece 2): a file that only GREW by whole frames (a GoalStore row through the dedup=False
+        # instance, another process's append) is caught up in place; anything else rebuilds.
+        if log is not None and log.stale():
+            if log.catch_up():
+                log.__dict__.pop("_snn_state_index", None)  # derived from the old extent: rebuild
+            else:
+                log = None
+        if log is None:
             log = _LOG_CACHE[key] = BinLog(path, dedup=key[1])
         return log
 
@@ -823,8 +832,9 @@ class KnowledgeLog:
 
     def __init__(self, path=None, dedup=True):
         self._bin = _log(path, dedup=dedup)
-        # symbolic (FACT) record count -- excludes any spiking records sharing the one lake
-        self._count = sum(1 for p in self._bin.replay() if p[:1] == _T_FACT)
+        # symbolic (FACT) record count -- excludes any spiking records sharing the one lake. C2
+        # (piece 2): BinLog's per-tag counter, not a walk of the whole lake per construction.
+        self._count = self._bin.tag_count(_T_FACT[0])
 
     def append(self, record):
         """Durably append one fact/chat record as a TYPE-tagged pack_fact byte-record (skipped if dedup
@@ -871,11 +881,11 @@ class KnowledgeLog:
         self._count += written
         return written
 
-    def replay(self):
+    def replay(self, upto=None):
         """Yield every stored FACT record as a dict, in append order. Records of another type (spiking
         exemplars / arrays sharing the one lake) and torn frames are skipped -- the symbolic view never
-        crashes on a mixed lake."""
-        for payload in self._bin.replay():
+        crashes on a mixed lake. `upto`: a BinLog snapshot to stop at (consolidate's one snapshot)."""
+        for payload in self._bin.replay(upto=upto):
             if payload[:1] != _T_FACT:
                 continue
             try:
@@ -910,11 +920,14 @@ class KnowledgeLog:
         # per-record exemption RETENTION[0x01] declares (bulk re-derivable ingests, which reconstruct at
         # boot) may be dropped. Before specs/022 L6 (2026-09-06) nothing here read the label at all, and the
         # sleep tick's cap could silently discard learned knowledge the registry called never-reclaimed.
+        # M1 (piece 2): ONE snapshot for every walk below; records appended after it are carried
+        # over onto the new file by BinLog.rewrite(since=snap), never judged or dropped here.
+        snap = self._bin.snapshot()
         if not retention_of(_T_FACT[0])[1]:
             keep_keys = {record_key(r) for r in keep_records}
             lost = [
                 r
-                for r in self.replay()
+                for r in self.replay(upto=snap)
                 if _src_class(r) != "re-derivable" and record_key(r) not in keep_keys
             ]
             if lost:
@@ -923,12 +936,18 @@ class KnowledgeLog:
                     f"{retention_of(_T_FACT[0])[0]} with reclaimable=False. Only the per-record "
                     "exemption in RETENTION[0x01]'s reason (bulk re-derivable ingests) may be reclaimed."
                 )
-        foreign = _prune_state_history(
-            [p for p in self._bin.replay() if p[:1] != _T_FACT]  # growth/episode/spike stay as-is
-        )
+        bin_ = self._bin
+
+        class _Foreign:  # re-iterable: the prune walks it twice, both over the one snapshot
+            def __iter__(self):
+                return (p for p in bin_.replay(upto=snap) if p[:1] != _T_FACT)
+
+        foreign = _prune_state_history(_Foreign())  # growth/episode/spike stay as-is
         before = self._count
-        self._bin.rewrite(foreign + [_T_FACT + pack_fact(r) for r in keep_records])
-        self._count = self._bin.count() - len(foreign)
+        self._bin.rewrite(
+            itertools.chain(foreign, (_T_FACT + pack_fact(r) for r in keep_records)), since=snap
+        )
+        self._count = self._bin.tag_count(_T_FACT[0])
         # The cached {name: (seq, blob)} index is DERIVED from the _T_STATE records this rewrite
         # just replaced, and nothing else drops it: `BinLog.rewrite` maintains `_size`, so
         # `stale()` stays False and `_log()` hands the same instance -- and its index -- straight
@@ -1095,21 +1114,21 @@ def _prune_state_history(payloads):
 
     _label, _reclaimable, _reason = retention_of(_T_STATE[0])
     if not _reclaimable and "SUPERSEDED" not in _reason:
-        return list(payloads)  # the label forbids it and states no exemption: drop nothing
+        yield from payloads  # the label forbids it and states no exemption: drop nothing
+        return
+    # M1 (piece 2): two WALKS of a re-iterable, nothing listed (a list still works); a generator.
     last = {}
     for i, payload in enumerate(payloads):
         if payload[:1] == _T_STATE:
             got = _unpack_state(payload)
             if got is not None:
                 last[got[0]] = i  # a later record under the same name supersedes this one
-    out = []
     for i, payload in enumerate(payloads):
         if payload[:1] == _T_STATE:
             got = _unpack_state(payload)
             if got is not None and last[got[0]] != i:
                 continue
-        out.append(payload)
-    return out
+        yield payload
 
 
 def _state_index(log):
@@ -1525,7 +1544,8 @@ def next_session(episodes=None, path=None):
 def load_episodes(path=None, limit=None, kinds=None, *, all_kinds=False):
     """Compatibility read: decoded episodes, undecodable records skipped. The R2 strict boot read
     is `strict_episode_pass` / `strict_episode_replay` (bounded boot: streamed, never a list)."""
-    out = []
+    # M2 (piece 2): with a limit, only the last `limit` decoded episodes are ever held
+    out = collections.deque(maxlen=limit) if limit else []
     for payload in _log(path).replay():
         if payload[:1] != _T_EPISODE:
             continue
@@ -1539,7 +1559,7 @@ def load_episodes(path=None, limit=None, kinds=None, *, all_kinds=False):
                 out.append(episode)
         except Exception:
             continue
-    return out[-limit:] if limit else out
+    return list(out)
 
 
 def chain_digest(digest, item):
@@ -1629,14 +1649,19 @@ def strict_episode_pass(sink):
     }
 
 
-def strict_episode_replay(proof):
+def strict_episode_replay(proof, kinds=None):
     """PASS 2 of bounded boot: yield `(ordinal, episode or None)` for exactly the records pass 1
     read, lock-free (a writer may append meanwhile; only the verified prefix is read). The bytes are
     proven to be pass 1's by `prefix_sha256`, so the per-record work pass 1 already did (row digest,
     canonical re-encode) is not repeated, and the records it refused are skipped by ordinal. Raises
     at the end unless the prefix is the one pass 1 fingerprinted, so a consumer whose first walk
-    only verifies is refused before it changes anything."""
-    from snn_data_lake.substrate.binlog import _LEN
+    only verifies is refused before it changes anything.
+
+    `kinds` (piece 2, kind check before decode): an episode whose `kind` slot is not in `kinds` is
+    yielded as None without decoding its other slots (`binlog.episode_slot`). For a consumer that
+    keeps only those kinds (StrictEvents) the events are identical; any byte change in a skipped
+    record is still caught by the prefix digest at the end of the walk."""
+    from snn_data_lake.substrate.binlog import _LEN, episode_slot
 
     n, prefix, read = proof["rows_count"], hashlib.sha256(), 0
     refused = {row["ordinal"] for row in proof["refused_rows"]}
@@ -1648,7 +1673,8 @@ def strict_episode_replay(proof):
         episode = None
         if payload[:1] == _T_EPISODE and read - 1 not in refused:
             try:
-                episode = unpack_episode(payload[1:])
+                if kinds is None or episode_slot(payload[1:], "kind") in kinds:
+                    episode = unpack_episode(payload[1:])
             except Exception as exc:  # pass 1 decoded these bytes, so they are not the same bytes
                 raise ValueError("R2 lake prefix changed since the verified pass") from exc
         yield read - 1, episode
@@ -2164,10 +2190,10 @@ def main():
         _was07 = _le.RETENTION[0x07]
         _le.RETENTION[0x07] = (_was07[0], False, "no exemption stated here")
         try:
-            _blocked = _prune_state_history(_probe)
+            _blocked = list(_prune_state_history(_probe))
         finally:
             _le.RETENTION[0x07] = _was07
-        _allowed = _prune_state_history(_probe)
+        _allowed = list(_prune_state_history(_probe))
         assert len(_blocked) == 3 and len(_allowed) == 2, (
             "removing 0x07's SUPERSEDED exemption must stop the state prune, not merely be ignored: "
             f"blocked={len(_blocked)} allowed={len(_allowed)}, expected 3 and 2"
