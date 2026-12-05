@@ -386,3 +386,32 @@ def test_planted_red_lt3_a_future_class_recording_in_the_front_end_fit(home, mon
             dev=cs.dev_recordings(speakers)[:5],
             max_recordings=4,
         )
+
+
+def test_planted_red_a_blind_tick_counter_voids_via_probe_b(home, monkeypatch):
+    """2.11: probe B must count once; a probe that never ticks VOIDs the task."""
+    monkeypatch.setattr(cd, "probe_b", lambda: None)
+    labels, speakers, frames_of = _data()
+    with pytest.raises(ValueError, match="VOID: probe B"):
+        cd.run_task(
+            SEED,
+            "E_SCOPED",
+            1,
+            frames_of=frames_of,
+            labels=labels,
+            speakers=speakers,
+            dev=cs.dev_recordings(speakers)[:5],
+            max_recordings=4,
+        )
+
+
+def test_probe_b_counts_once_and_the_counter_releases_its_tool_id():
+    """B is one tick by code object; exit frees the monitoring id for the next counter."""
+    import sys
+
+    with cd.TickCounter() as c:
+        cd.probe_b()
+    assert c.n == 1 and sys.monitoring.get_tool(cd.TickCounter.TOOL) is None
+    with cd.TickCounter() as c2:
+        pass
+    assert c2.n == 0

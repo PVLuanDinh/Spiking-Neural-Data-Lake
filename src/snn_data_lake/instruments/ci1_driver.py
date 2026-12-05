@@ -130,6 +130,55 @@ def _model_sha(model):
     return h.hexdigest()
 
 
+class TickCounter:
+    """CALIBRATION-EXPECTED 2.11: counts `KernelTick.tick` calls by CODE OBJECT (sys.monitoring PY_START, every
+    thread), independent of the pool's own `tick_index`. Probe B proves the filter matches the code object."""
+
+    TOOL = 4  # sys.monitoring ids 0-2 and 5 are named (debugger, coverage, profiler, optimizer); 4 is free
+
+    def __init__(self):
+        from snn_data_lake.reservoir.kernel_tick import KernelTick
+
+        self.code, self.n, self.active = KernelTick.tick.__code__, 0, False
+
+    def _hit(self, code, offset):
+        self.n += 1
+
+    def __enter__(self):
+        import sys
+
+        mon = sys.monitoring
+        mon.use_tool_id(self.TOOL, "ci1_reach")
+        mon.register_callback(self.TOOL, mon.events.PY_START, self._hit)
+        mon.set_local_events(self.TOOL, self.code, mon.events.PY_START)
+        self.active = True
+        return self
+
+    def __exit__(self, *exc):
+        import sys
+
+        if not self.active:
+            return False
+        self.active = False
+        mon = sys.monitoring
+        mon.set_local_events(self.TOOL, self.code, 0)
+        mon.register_callback(self.TOOL, mon.events.PY_START, None)
+        mon.free_tool_id(self.TOOL)
+        return False
+
+
+def probe_b():
+    """2.11 planted direct call B: ONE tick on a separate 1-unit throwaway KernelTick, never in the pool's tick_index."""
+    import numpy as np
+
+    from snn_data_lake.reservoir.kernel_state import KernelState
+    from snn_data_lake.reservoir.kernel_tick import KernelTick, Synapses
+
+    one = np.zeros(1, dtype=np.int64)
+    syn = Synapses(one, one, np.zeros(1), one + 1, 1, 1, 12)
+    KernelTick(KernelState([("probe_b", 1)]), syn, decay=0.9, v_reset=0.0, refrac_ticks=2).tick()
+
+
 def front_end_provenance(brain, seed):
     """LT0 + LT1 (s7): the pool's W_in and the input map's P re-derived from the seed ALONE must equal what the brain
     runs (a label-fit W_in or P is REFUSED). Returns both crcs for the header."""
@@ -241,6 +290,7 @@ def run_task(
         seed=seed,
         **ci1_arms.brain_kwargs(arm, t, input_map=input_map, percept_source=feed, l_peak=l_peak),
     )
+    counter = TickCounter()
     try:
         hdr = {**brain_header(brain), **front_end_provenance(brain, seed)}
         feed.brain = brain
@@ -249,6 +299,7 @@ def run_task(
         ledger = Ledger(brain, arm, expect=lambda: (feed.current, feed.label))
         feed.on_done = ledger.pause
         r0 = getattr(brain, "_neuro_feed_refusals", 0)
+        counter.__enter__()  # 2.11: the code-object count runs over the whole counted window
         p0, kt0 = brain.state()["reservoir_ticks"], brain.reservoir._kt.tick_index  # J5 reach count
         while not feed.done:
             brain.tick()
@@ -263,6 +314,7 @@ def run_task(
             brain.state()["reservoir_ticks"],
             brain.reservoir._kt.tick_index,
         )  # 2.11: train / eval split
+        c1 = counter.n
         dev_set = dev if dev is not None else ci1_stream.dev_recordings(speakers, labels)
         if dev is None and len({int(labels[r]) for r in dev_set}) != ci1_stream.CLASSES:
             raise ValueError(
@@ -298,15 +350,25 @@ def run_task(
                 REPLAY_STATE, update_replay_store(store, fed_live, labels, seed, t, frames_of)
             )
         p2, kt2 = brain.state()["reservoir_ticks"], brain.reservoir._kt.tick_index
+        c2 = counter.n
+        probe_b()
+        b_count = counter.n - c2
+        counter.__exit__(None, None, None)
+        if (
+            b_count != 1
+        ):  # B counted exactly once proves the filter matches KernelTick.tick by code object
+            raise ValueError(f"VOID: probe B counted {b_count} != 1 (the tick counter is blind)")
         t_in = brain.reservoir.t_in
         reach = {
-            "train": {"P": p1 - p0, "KT": kt1 - kt0},
-            "eval": {"P": p2 - p1, "KT": kt2 - kt1},
+            "train": {"P": p1 - p0, "KT": kt1 - kt0, "TI": c1},
+            "eval": {"P": p2 - p1, "KT": kt2 - kt1, "TI": c2 - c1},
         }  # CALIBRATION-EXPECTED 2.11: counted separately, NO merged equality
         if reach["train"]["P"] <= 0:  # 2.11: P_feed > 0, else the train equality holds vacuously
             raise ValueError("VOID: train reach count failed (P_feed == 0)")
         for phase, r in reach.items():
-            r["ok"] = r["KT"] == t_in * r["P"]
+            r["ok"] = (
+                r["KT"] == t_in * r["P"] and r["TI"] == r["KT"]
+            )  # pool index == code-object count
             if not r["ok"]:  # J5: a failed reach VOIDs the seed's arm; never recorded as counted
                 raise ValueError(
                     f"VOID: {phase} reach count failed (dKT {r['KT']} != T_in {t_in} x dP {r['P']})"
@@ -331,6 +393,7 @@ def run_task(
             "refits": len(ledger.refits),
         }
     finally:
+        counter.__exit__(None, None, None)
         brain.close()
 
 
