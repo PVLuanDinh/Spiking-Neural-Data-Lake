@@ -431,6 +431,246 @@ def run_seed(
     return rec
 
 
+# ---- B3 rebuild, B4 corruption / staleness (2.4, 2.20: a NEW instance over the damaged state) -------------
+B4_FAULTS = (
+    "index_truncated",
+    "index_garbled",
+    "wrong_offset_row",
+    "episode_rows_deleted",
+    "watermark_ahead",
+    "lake_appended_behind",
+    "lake_rewritten",
+    "torn_lake_tail",
+)
+LAKE_FILE = "brain_lake.bin"
+#: B4's lake-tracking probe: appended behind the index; no workload cue can match it
+TRACKER = {"who": "b4", "what": "tracker", "where": "b4", "when": "b4-tracker", "affect": "calm"}
+
+
+def _clone(home_dir, name):
+    """A copy of the active home's lake under <home>/_b/<name>, built only inside the isolated home."""
+    import shutil
+
+    dst = os.path.join(ra.confine(home_dir), "_b", name)
+    if os.path.exists(dst):
+        shutil.rmtree(dst)
+    os.makedirs(dst)
+    shutil.copy2(os.path.join(home_dir, LAKE_FILE), os.path.join(dst, LAKE_FILE))
+    return dst
+
+
+def _index(dst):
+    from snn_data_lake.substrate import home as H
+    from snn_data_lake.substrate.episode_index import EpisodeIndex
+
+    return EpisodeIndex(H._log(os.path.join(dst, LAKE_FILE)), os.path.join(dst, "idx.db"))
+
+
+def logical_map(ix):
+    """B3's cross-compaction comparator: {token: [episode identity, ...] in posting (offset) order},
+    offsets dropped -- a compaction moves offsets legitimately, never the episodes or their order."""
+    from snn_data_lake.substrate import episode_index as E
+
+    out = {}
+    for key, off in ix.idx.iter_range(E.TAG, "", "\uffff"):
+        ep = E.decode(ix.log.read_at(off))
+        out.setdefault(key.split(":")[0], []).append(ra.episode_key(ep) if ep else None)
+    return out
+
+
+def _compact(dst):
+    """A real compaction: the lake rewritten without its foreign filler (episodes kept, in order)."""
+    from snn_data_lake.substrate import home as H
+
+    log = H._log(os.path.join(dst, LAKE_FILE))
+    keep = [p for p in log.replay() if not p.startswith(ra.FILLER_TAG)]
+    log.rewrite(keep)
+
+
+def b3(home_dir):
+    """Delete -> rebuild -> equal logical digest; a planted row moves it; one appended episode moves the
+    rebuilt digest; across a compaction the logical token map is equal. Returns (ok, details)."""
+    from snn_data_lake.substrate import episode_index as E
+    from snn_data_lake.substrate import home as H
+
+    dst = _clone(home_dir, "b3")
+    ix = _index(dst)
+    ix.sync()
+    d0, m0 = ix.idx.logical_dump_digest(), logical_map(ix)
+    ix.close()
+    os.remove(os.path.join(dst, "idx.db"))
+    ix = _index(dst)
+    ix.sync()
+    rebuilt = ix.idx.logical_dump_digest() == d0
+    ix.idx.put_batch([(E.TAG, E._key(E._tok("who", "planted"), 8, "00000000"), "lake", 8)])
+    planted_moves = ix.idx.logical_dump_digest() != d0
+    ix.rebuild()
+    H.save_episode(TRACKER, path=os.path.join(dst, LAKE_FILE))
+    ix.sync()
+    append_moves = ix.idx.logical_dump_digest() != d0
+    m1 = logical_map(ix)
+    ix.close()
+    _compact(dst)
+    ix = _index(dst)
+    ix.sync()
+    compaction_equal = logical_map(ix) == m1 and m1 != m0
+    ix.close()
+    det = {
+        "rebuilt_equal": rebuilt,
+        "planted_row_moves": planted_moves,
+        "append_moves": append_moves,
+        "compaction_logical_equal": compaction_equal,
+    }
+    return all(det.values()), det
+
+
+def _fault(name, dst, ix):
+    """Damage the cloned state after a clean sync; `ix` is closed before any file is touched."""
+    from snn_data_lake.substrate import episode_index as E
+    from snn_data_lake.substrate import home as H
+
+    lake, idx = os.path.join(dst, LAKE_FILE), os.path.join(dst, "idx.db")
+    if name in ("wrong_offset_row", "episode_rows_deleted", "watermark_ahead"):
+        offs = [o for o, _p in ix.log.replay_located() if E.decode(ix.log.read_at(o))]
+        a, b = offs[0], offs[len(offs) // 2]
+        if name == "wrong_offset_row":  # A's `when` token now also points at B's genuine frame
+            tok = E._tok("when", E.decode(ix.log.read_at(a))["when"])
+            ix.idx.put_batch([(E.TAG, E._key(tok, b, E._chk(ix.log.read_at(b))), "lake", b)])
+        elif name == "episode_rows_deleted":
+            with ix.idx._db:
+                ix.idx._db.execute("DELETE FROM records WHERE tag = ? AND seq = ?", (E.TAG, b))
+        else:
+            ix.idx.put_batch([], meta={"ep_watermark": str(os.path.getsize(lake) + 4096)})
+    ix.close()
+    if name == "index_truncated":
+        with open(idx, "r+b") as f:
+            f.truncate(os.path.getsize(idx) // 2)
+    elif name == "index_garbled":
+        import random
+
+        with open(idx, "r+b") as f:
+            f.seek(os.path.getsize(idx) // 2)
+            f.write(random.Random(len(idx)).randbytes(4096))
+    elif name == "lake_appended_behind":
+        H.save_episode(TRACKER, path=lake)
+    elif name == "lake_rewritten":
+        _compact(dst)
+    elif name == "torn_lake_tail":
+        import struct
+
+        with open(lake, "ab") as f:
+            f.write(struct.pack("<I", 100) + b"\x04torn")
+
+
+def b4(home_dir, wl, oracle, faults=B4_FAULTS):
+    """Under each fault, a NEW index instance answers every present cue VERIFIED or refuses visibly --
+    never MISS, never FALSE (the faulted tally). The appended-behind arm also asks the tracker, which
+    must be VERIFIED (lake tracking). Returns (ok, {fault: tally})."""
+    present = [c for c in wl.cues if ra._base_class(c.cls) not in ra.ABSENT_CLASSES]
+    out, ok = {}, True
+    for name in faults:
+        dst = _clone(home_dir, f"b4_{name}")
+        ix = _index(dst)
+        ix.sync()
+        _fault(name, dst, ix)
+        fresh = _index(dst)
+        try:
+            resp = [{"result": fresh.recall(dict(c.cue)), "tier": "deep"} for c in present]
+            tracked = None
+            if name == "lake_appended_behind":
+                tracked = fresh.recall({"when": TRACKER["when"]}).get("episode") == TRACKER
+        finally:
+            fresh.close()
+        t = ra.tally(oracle, ra.score_rows(oracle, present, resp), faulted=True)
+        good = all(v["L"] == 0 and v["F"] == 0 for v in t.values()) and tracked is not False
+        out[name] = {"ok": good, "table": t, "tracked": tracked}
+        ok = ok and good
+    return ok, out
+
+
+# ---- B5w: two boots, the same 100 wake ticks, the window graded on lake bytes in a NEW process ----------
+def _read_lake_window(path, capacity):
+    """Child entry: frame the lake file INDEPENDENTLY (magic, u32 length, payload; stop at a torn frame),
+    decode episode payloads with its own parser, keep home's recallable ones (the one predicate),
+    first-occurrence distinct, newest `capacity`. No BinLog, no lake_recall, no load_episodes."""
+    import struct
+
+    from snn_data_lake.substrate.home import is_autobiographical_episode
+
+    with open(path, "rb") as f:
+        buf = f.read()
+    i, eps, seen = 8, [], set()
+    while i + 4 <= len(buf):
+        (n,) = struct.unpack_from("<I", buf, i)
+        if i + 4 + n > len(buf):
+            break
+        p = buf[i + 4 : i + 4 + n]
+        i += 4 + n
+        if p[:1] != b"\x04":
+            continue
+        j, ep = 2, {}
+        for _ in range(p[1]):
+            parts = []
+            for _side in (0, 1):
+                (m,) = struct.unpack_from("<I", p, j)
+                parts.append(p[j + 4 : j + 4 + m].decode("utf-8"))
+                j += 4 + m
+            ep[parts[0]] = parts[1]
+        k = ra.episode_key(ep)
+        if k not in seen and is_autobiographical_episode(ep):
+            seen.add(k)
+            eps.append(ep)
+    return eps[-capacity:] if capacity > 0 else []
+
+
+def lake_window_in_new_process(path, capacity, timeout=600):
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "snn_data_lake.instruments.r1_campaign",
+            "--lake-window",
+            path,
+            str(capacity),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+    line = next((x for x in proc.stdout.splitlines() if x.startswith("R1WINDOW ")), None)
+    if proc.returncode != 0 or line is None:
+        raise ControlFailed(f"the B5w reader failed (rc {proc.returncode}): {proc.stderr[-2000:]}")
+    return json.loads(line[len("R1WINDOW ") :])
+
+
+def b5w(n_ticks=100, boots=2):
+    """In the ACTIVE isolated home (empty: the 1.4 (d) schedule): each boot builds the brain, runs the
+    same `n_ticks` wake/sleep ticks, snapshots `_episode_window`, closes (persists); then a NEW process
+    reads the lake bytes. Each boot's window must equal the newest-capacity recallable lake episodes.
+    Returns (ok, [{boot, window, lake, equal}])."""
+    from snn_data_lake.engine.brain import make_brain
+
+    home_dir = str(ra.require_isolation())
+    lake = os.path.join(home_dir, LAKE_FILE)
+    rows, ok = [], True
+    for k in range(boots):
+        b = make_brain(seed=0, persist=True)
+        try:
+            if b._r2_fault is not None or b._session is None:
+                raise SeedVoid(f"B5w boot {k + 1} refused (R2 fault {b._r2_fault})")
+            for _ in range(n_ticks):
+                b.tick()
+            window = [dict(e) for e in b._episode_window]
+            cap = b._episode_consolidator.capacity
+        finally:
+            b.close()
+        want = lake_window_in_new_process(lake, cap)
+        eq = window == want
+        rows.append({"boot": k + 1, "window": len(window), "lake": len(want), "equal": eq})
+        ok = ok and eq
+    return ok, rows
+
+
 def self_check():
     """Brain-free: admission refuses held / mixed / outside blocks; B2 and B5 catch a planted difference."""
     for bad in ([14100], [14000, 14100], [13999], []):
@@ -451,6 +691,9 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["--child"]:
         _child_ask(argv[1])
+        return 0
+    if argv[:1] == ["--lake-window"]:
+        print("R1WINDOW " + json.dumps(_read_lake_window(argv[1], int(argv[2]))))
         return 0
     self_check()
     print("r1_campaign self-check OK: admission refuses held/mixed/outside seeds; B2/B5 reds fire")

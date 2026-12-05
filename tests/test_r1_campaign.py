@@ -241,3 +241,89 @@ def test_camp_a1_a_seed_that_boots_refused_is_void_and_never_scored(H, monkeypat
     monkeypatch.setattr(ra, "i2_check", lambda *a, **k: True)
     with pytest.raises(rc.SeedVoid):
         rc.run_seed(DEV, shape=TINY, new_process=False, log=lambda *_: None)
+
+
+# ---- B3 / B4 / B5w -----------------------------------------------------------------------------
+@pytest.fixture
+def tiny_lake(H):
+    wl = rc.workload(DEV, TINY)
+    rc.materialize(wl)
+    return os.environ["NORD_HOME"], wl, ra.Oracle(wl.records)
+
+
+def test_b3_rebuild_equal_planted_row_and_append_move_it_compaction_logically_equal(tiny_lake):
+    ok, det = rc.b3(tiny_lake[0])
+    assert ok, det
+
+
+def test_b4_every_fault_answers_verified_or_refuses_and_the_tracker_is_found(tiny_lake):
+    ok, out = rc.b4(*tiny_lake)
+    assert ok, {k: v for k, v in out.items() if not v["ok"]}
+    assert out["lake_appended_behind"]["tracked"] is True
+
+
+def test_red_b4_an_index_whose_tail_fold_is_disabled_loses_the_tracker(tiny_lake, monkeypatch):
+    from snn_data_lake.substrate.episode_index import EpisodeIndex
+
+    real = EpisodeIndex.sync
+    state = {"synced": set()}
+
+    def once(self):  # folds once per index file, never again: the S3 red
+        if self._path in state["synced"]:
+            return 0
+        state["synced"].add(self._path)
+        return real(self)
+
+    monkeypatch.setattr(EpisodeIndex, "sync", once)
+    ok, out = rc.b4(*tiny_lake, faults=("lake_appended_behind",))
+    assert not ok and out["lake_appended_behind"]["tracked"] is False
+
+
+def test_red_b4_a_miss_on_a_damaged_index_fails_where_a_refusal_passes(tiny_lake, monkeypatch):
+    from snn_data_lake.substrate.episode_index import EpisodeIndex
+
+    monkeypatch.setattr(
+        EpisodeIndex,
+        "recall",
+        lambda self, cue: {"episode": {}, "confidence": 0.0, "source": "miss"},
+    )
+    assert not rc.b4(*tiny_lake, faults=("index_garbled",))[0]
+    monkeypatch.setattr(
+        EpisodeIndex,
+        "recall",
+        lambda self, cue: {"episode": {}, "confidence": 0.0, "source": "refused", "reason": "x"},
+    )
+    assert rc.b4(*tiny_lake, faults=("index_garbled",))[0]
+
+
+def test_b5w_two_boots_keep_the_window_equal_to_the_lake_read_in_a_new_process(H):
+    ok, rows = rc.b5w()
+    assert ok, rows
+    assert [r["lake"] for r in rows] == [10, 20]  # 1.4 (d)'s schedule with F2 and F3 in place
+
+
+def test_red_b5w_a_window_that_over_counts_fails(H, monkeypatch):
+    from snn_data_lake.engine.brain import Brain
+
+    real = Brain.tick
+
+    def doubling(self):  # the F2-reverted shape: an append the lake did not take
+        out = real(self)
+        if self._episode_window and len(self._episode_window) % 7 == 3:
+            self._episode_window.append(dict(self._episode_window[-1]))
+        return out
+
+    monkeypatch.setattr(Brain, "tick", doubling)
+    ok, rows = rc.b5w()
+    assert not ok
+
+
+def test_the_new_process_lake_reader_stops_at_a_torn_frame(H):
+    wl = rc.workload(DEV, TINY)
+    rc.materialize(wl)
+    lake = os.path.join(os.environ["NORD_HOME"], rc.LAKE_FILE)
+    before = rc._read_lake_window(lake, 64)
+    with open(lake, "ab") as f:
+        f.write(b"\x64\x00\x00\x00\x04torn")
+    assert rc._read_lake_window(lake, 64) == before
+    assert before == ra.Oracle(wl.records).expected_window(64)
