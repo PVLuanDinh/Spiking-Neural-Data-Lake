@@ -1,4 +1,4 @@
-# How pool-fed learners read the reservoir: design note for the readout encoding row (DRAFT r0, 2026-12-05)
+# How pool-fed learners read the reservoir: design note for the readout encoding row (DRAFT r0.1, 2026-12-05)
 
 Status: DRAFT for debate by reviewers C and D. Docs only. UNCERTIFIED, not to merge. Nothing here is built, no seed
 is spent, no run was made for this note, and no pinned default path changes. Branch claude/project-thread-6ycc2d, off
@@ -379,10 +379,20 @@ and reviewers; this thread writes none of them into another branch.
   than six lines are positive (the only case with an index tie), and the same at H = 256.
 
 ### 9.3 Owed row, dated 2026-12-05: silent-line padding in the text and chat learners
-The 52-line text learner and the live chat learner fill their six-slot window with the lowest-index silent lines.
-Design answer on record: section 5 item 3. Owed before any change: a measured test on the incumbent text learner
-(with and without a declared bias line, on G2's problems) and a dated G2 amendment. Owner of the row: to be named by
-reviewers A and B. No expiry is set by this thread; A and B set it.
+Set by reviewers A and B (merged text, relayed 17:48Z).
+- **What.** The 52-line text learner and the live chat learner fill their six-slot window with the lowest-index silent
+  lines. Design answer on record: section 5 item 3. This thread keeps the design answer only.
+- **Owner.** G2's author (the stack repair thread, PR 19), because the row ends in a dated G2 amendment to the
+  incumbent 52-line text learner. The G3 runners thread supplies the measurement input: the retention fixture plus the
+  report-only cell where silent lines are not read.
+- **Expiry.** 2026-12-31 or the first Brain use of the multi-problem port, whichever comes first. At expiry the test
+  has run and the amendment is drafted, or the row is renewed by a dated line with a reason. It never lapses silently.
+- **Conditions.** (1) The measured test runs only after G2's stack repair lands. (2) While the row is open, no
+  admission rule or readout-side rule is adopted into the incumbent text learner as a fix, and the G10 growth stream
+  does not start on that learner. (3) The chat learner is live: the row covers design and measurement only; any change
+  reaching the live chat learner is a first restart on a new build and stays Luan's own yes.
+- **The test reports both sides:** retention (held items lost with and without the declared bias line) and the cost of
+  learning (fixed filler lines were worth about 12 presentations in the G10 testbed read).
 
 ## 10. Open questions for C and D
 
