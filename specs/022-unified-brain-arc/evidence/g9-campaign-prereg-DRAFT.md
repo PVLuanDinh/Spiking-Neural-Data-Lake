@@ -780,6 +780,6 @@ Widening grows each neuron's synapse count together with its weight, eligibility
 widening, every one of those per-neuron lists has the new length, and a planted widening that skips one list is
 refused.
 
-Added to section 6: **20b.** every structural-null leg of R1.17 has its dated pre-data line (moved or NOT READ);
+Added to section 6: **24.** every structural-null leg of R1.17 has its dated pre-data line (moved or NOT READ);
 R-RECURRENT-VISIBLE counted on its planted cases. **21.** the learner-widening law of R1.18 stated by its owning row,
 with its reds.
