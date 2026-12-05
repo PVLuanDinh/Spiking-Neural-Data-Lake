@@ -140,3 +140,14 @@ izhikevich (diagnostic) 0.125 not relay. Beside: LIF 0.644 (not memoryless per t
   fallback, no exemption without a new dated amendment and both reviewers. Per A24.3 the build stops here for SRM
   and returns to the reviewers; no code has been changed for it.
 - 46392 is now exposed.
+
+## A25.9 Ruling on A25.8 (C and D agree, 2026-12-05 16:45Z) and what was built
+- SRM: NeuronSpec refuses any mixed rule (mixed_r, shuf) that names SRM, the reason in the message citing A25.8
+  (neuron_zoo.MIXED_REFUSED; red test_r_a_mixed_spec_refuses_srm_and_a_pure_srm_pool_stays). A pure SRM pool
+  stays allowed. The bar does not move: 0.005 is a miss. A way back needs its own dated pre-data text on fresh
+  seeds, read on more than one seed (LIF's own silent share moved 0.453 -> 0.383 between seeds: size the next
+  read, never relabel this one). Not started unless asked.
+- Confirmed as reported: adex and resonate pass and stay opt-in until the D4 section 3 line lands; their literals
+  may enter the registry for this pool configuration only (TUNED, N 256, lambda 0.9, cycled fixture), fail closed
+  elsewhere; ALIF passes; the relay gate holds no kind back.
+- Note: the A24/A25 runners' mixed spec names SRM, so re-running them now refuses; their committed outputs stand.

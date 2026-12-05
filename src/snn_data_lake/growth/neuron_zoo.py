@@ -345,6 +345,9 @@ class NeuronZoo:
 # Joined units take the model their join row names (A22.5), never this rule.
 # --------------------------------------------------------------------------------------------------
 RULES = ("pure", "mixed_r", "shuf")
+#: 2026-12-05 (D4 A25.8, C+D ruled): SRM leaves mixed specs (missed bar (iii) on 46392 by 0.005; no
+#: scale, so no fallback). A way back needs its own dated pre-data text read on more than one fresh seed.
+MIXED_REFUSED = frozenset({"srm"})
 
 
 #: D4 s3 as amended by A24 (P1: derived, not hardcoded): a scaled port's input scale = its rheobase /
@@ -510,6 +513,11 @@ class NeuronSpec:
             raise ValueError("a pure spec has exactly one model, a mixed one two or more")
         if (self.rule == "shuf") != (self.rule_seed is not None):
             raise ValueError("rule_seed is shuf's permutation seed, and only shuf's")
+        if self.rule != "pure" and any(n in MIXED_REFUSED for n in names):
+            raise ValueError(
+                f"mixed bands refuse {sorted(MIXED_REFUSED)}: SRM missed A24.3 bar (iii) on seed 46392 "
+                "(never-share 0.488 > LIF 0.383 + 0.10; D4 A25.8, 2026-12-05); a pure SRM pool is allowed"
+            )
         if self.rule != "pure" and any(n in OPTIN_KINDS for n in names):
             raise ValueError(
                 f"mixed bands take SAFE ports only (A22.6); opt-in {OPTIN_KINDS} is pure-only"

@@ -965,3 +965,11 @@ def test_a_tick_that_raises_latches_a_fault_the_fingerprint_refuses(monkeypatch)
     pool.reset_carriers()  # a rebuilt kernel starts clean
     assert not pool._kt.faulted
     pool.fingerprint()
+
+
+def test_r_a_mixed_spec_refuses_srm_and_a_pure_srm_pool_stays():
+    """D4 A25.8 (2026-12-05): SRM missed A24.3 bar (iii) on 46392; mixed specs refuse it."""
+    for rule, extra in (("mixed_r", {}), ("shuf", {"rule_seed": 1})):
+        with pytest.raises(ValueError, match="A25.8"):
+            NeuronSpec(("lif", "srm"), rule, **extra)
+    _pool(NeuronSpec(("srm",)))  # the bar was about mixed specs
