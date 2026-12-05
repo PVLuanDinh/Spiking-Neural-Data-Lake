@@ -236,7 +236,13 @@ def _return_need(value, reason):
 class GrownReturnPort:
     """Plastic afferents on ACTUAL born targets; the frozen input/out tables remain distinct."""
 
-    def __init__(self, units, birth_rows, source_ids, source_signs, attachments, rule):
+    def __init__(self, units, birth_rows, source_ids, source_signs, attachments, rule, wiring=None):
+        """`wiring` (multi-problem port design r2 item 2, PR 30 b86631ef): None = today's rule (any
+        attached source to any target). Else a pure function `(source_id, unit) -> bool`, consulted
+        ONCE per attachment here, when the return row is created, never at a read. Its identity
+        (module:qualname) and the rows it refused are recorded in `factory`, so a restore with a
+        different predicate is refused (`load_state_dict` compares factories). The None path adds
+        no key: its state is byte-identical to the port before the hook."""
         units = tuple(sorted(units, key=lambda u: u.unit_id))
         ids = tuple(u.unit_id for u in units)
         _return_need(units and len(ids) == len(set(ids)), "actual unique targets required")
@@ -313,6 +319,16 @@ class GrownReturnPort:
             )
             rows.append(dict(row))
             seen.add(key)
+        refused = []
+        if wiring is not None:
+            by_id = {u.unit_id: u for u in units}
+            kept = []
+            for row in rows:
+                (kept if wiring(row["source"], by_id[row["target"]]) is True else refused).append(
+                    row
+                )
+            _return_need(kept, "wiring refused every return row: no return projection")
+            rows = kept
         _return_need(set(r["target"] for r in rows) == set(ids), "every target must be attached")
         self.factory = {
             "sources": list(source_ids),
@@ -322,6 +338,9 @@ class GrownReturnPort:
             "attachments": copy.deepcopy(rows),
             "rule": dict(rule),
         }
+        if wiring is not None:
+            self.factory["wiring"] = f"{wiring.__module__}:{wiring.__qualname__}"
+            self.factory["wiring_refused"] = [[r["source"], r["target"]] for r in refused]
         self.rows = rows
         self.weights = [r["weight"] for r in rows]
         self.eligibility = [0.0] * len(rows)

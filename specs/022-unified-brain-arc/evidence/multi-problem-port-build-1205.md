@@ -82,3 +82,20 @@ Signed by A and B at 14d097c9 as written. Notes kept for the PR 45 stack: frozen
 "KEPT only" excludes provisional units of open problems and retired units, not frozen ones (A). Low wording
 pin (A), to fold when PR 45 is stacked: "exceed every admitted window by at least 1" also covers a chained
 reader's effective window (the chain must fit too; item 3 already counts a misfit as a refusal).
+
+## Step 1. The port object with default wiring (2026-12-05, PR 23)
+
+Built (no Brain change, nothing live):
+- `readout/posed_problem.py::GrownPopulation`: the units, the pool-by-unit feed and the return port in one
+  object. `PosedActor.units/feed/port` are properties over `actor.population`, so every existing reader and
+  writer (growth_loop, brain, joint_mask_search) works unchanged. Each actor still builds its own population;
+  step 2 makes the Brain own one that every actor views.
+- `growth/grown_code.py::GrownReturnPort(..., wiring=None)`: None = today's rule and adds no state key. A
+  predicate `(source_id, unit) -> bool` is consulted once per attachment at row creation, never at a read;
+  its identity (module:qualname) and the rows it refused are recorded in the port factory, so
+  `load_state_dict` (which compares factories) refuses a carrier saved under another predicate. An
+  all-refusing predicate is refused ("wiring refused every return row"). No posed caller passes a predicate.
+Reds (tests/test_multi_problem_port.py): R-SINGLE-IDENTICAL green at golden 30ebdfec (unchanged);
+R-WIRING-DEFAULT; R-WIRING-IDENTITY. Departure to flag: r2 asks "wiring=None and an always-true function
+give byte-identical ports"; with the identity recorded (also r2), the always-true port equals None's except
+those two recorded keys; the red states that form.

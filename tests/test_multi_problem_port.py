@@ -2,11 +2,12 @@
 confirmed by reviewers A and B at b86631ef; build record multi-problem-port-build-1205.md).
 R-SINGLE-IDENTICAL first: one problem, default wiring, the actor's answers and full state are
 byte-identical to the single-actor build before the port existed. The golden digest below was
-computed on PR 23 at ddbd7ebd (before any port code) by `_trace` itself."""
+recorded before any port code by `_trace` itself (see GOLDEN)."""
 
 import hashlib
 import json
 
+import pytest
 from test_g9_posed_actor import _admit, _bind, _episode, _teach
 from test_r2_replay_hydration import _private_brain
 
@@ -62,3 +63,65 @@ def _trace():
 def test_r_single_identical_one_problem_default_wiring():
     digest = hashlib.sha256(_trace().encode()).hexdigest()
     assert GOLDEN is not None and digest == GOLDEN, digest
+
+
+def _always(source, unit):
+    return True
+
+
+def _also_always(source, unit):
+    return True
+
+
+def _never(source, unit):
+    return False
+
+
+def _port_args():
+    """GrownReturnPort arguments from a real bound ii.xor actor (fixture units)."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        f = actor.port.factory
+        return (
+            actor.units,
+            dict(f["birth_rows"]),
+            tuple(f["sources"]),
+            dict(f["signs"]),
+            f["attachments"],
+            f["rule"],
+        )
+
+
+def test_r_wiring_default_none_and_always_true_build_the_same_rows():
+    """R-WIRING-DEFAULT (design r2 item 2). wiring=None adds nothing to the port's state (the None
+    path is the R-SINGLE-IDENTICAL path). An always-true predicate keeps every row: state equal to
+    None's except the two keys r2 requires it to record (its identity, the rows it refused = []).
+    An always-false predicate yields no return rows and says so."""
+    from snn_data_lake.growth.grown_code import GrownReturnPort
+
+    args = _port_args()
+    plain = GrownReturnPort(*args)
+    default = GrownReturnPort(*args, wiring=None)
+    wired = GrownReturnPort(*args, wiring=_always)
+    assert default.state_dict() == plain.state_dict() and "wiring" not in plain.factory
+    assert wired.rows == plain.rows and wired.weights == plain.weights
+    assert (
+        wired.factory["wiring"] == f"{__name__}:_always" and wired.factory["wiring_refused"] == []
+    )
+    rest = {k: v for k, v in wired.factory.items() if k not in ("wiring", "wiring_refused")}
+    assert rest == plain.factory
+    with pytest.raises(ValueError, match="wiring refused every return row"):
+        GrownReturnPort(*args, wiring=_never)
+
+
+def test_r_wiring_identity_restore_with_another_predicate_is_refused():
+    """R-WIRING-IDENTITY (design r2): restore refuses a carrier saved under a different predicate,
+    in both directions, and accepts its own."""
+    from snn_data_lake.growth.grown_code import GrownReturnPort
+
+    args = _port_args()
+    wired = GrownReturnPort(*args, wiring=_always)
+    GrownReturnPort(*args, wiring=_always).load_state_dict(wired.state_dict())  # control
+    for other in (GrownReturnPort(*args), GrownReturnPort(*args, wiring=_also_always)):
+        with pytest.raises(ValueError, match="provenance changed"):
+            other.load_state_dict(wired.state_dict())

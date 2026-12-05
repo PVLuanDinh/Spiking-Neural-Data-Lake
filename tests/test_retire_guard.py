@@ -235,3 +235,23 @@ def test_the_retire_transaction_takes_no_caller_judge():
 
     params = inspect.signature(Brain.retire_posed_unit).parameters
     assert list(params) == ["self", "problem_id", "unit_id", "ledger"]
+
+
+def test_no_src_caller_issues_a_retire_yet():
+    """P3 census (C, 2026-12-05): retire_posed_unit has no caller under src, so the dated P3 line's
+    trigger (the first loop or owner caller that issues a retire) cannot pass silently. The day a
+    caller lands, this goes red and the owed fixed-probe chat read comes due."""
+    import re
+    from pathlib import Path
+
+    import snn_data_lake
+
+    root = Path(snn_data_lake.__file__).parent
+    callers = sorted(
+        str(p.relative_to(root))
+        for p in root.rglob("*.py")
+        if re.search(r"\.retire_posed_unit\(", p.read_text(encoding="utf-8"))
+    )
+    assert callers == [], callers
+    # control: the scan sees the definition
+    assert "def retire_posed_unit(" in (root / "engine" / "brain.py").read_text(encoding="utf-8")

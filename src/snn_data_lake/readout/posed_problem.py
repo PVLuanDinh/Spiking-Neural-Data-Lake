@@ -823,11 +823,36 @@ def units_from_rows(rows, label_count):
     return tuple(units)
 
 
+class GrownPopulation:
+    """The multi-problem port's population (design PR 30 b86631ef, build step 1): the grown units,
+    the pool-by-unit feed and the return port, in ONE object. Step 1 (this commit): each actor
+    still builds its own, with the port's default wiring, so one problem is byte-identical to the
+    build before it (R-SINGLE-IDENTICAL). Step 2 makes the Brain own one population that every
+    actor reads as a view. Nothing here branches on a problem id."""
+
+    def __init__(self):
+        self.units, self.feed, self.port = (), [], None
+
+
+def _population_field(name):
+    return property(
+        lambda self: getattr(self.population, name),
+        lambda self, value: setattr(self.population, name, value),
+    )
+
+
 class PosedActor:
     """Real pool, Part D reader, actual grown segment/feed and plastic return state."""
 
+    # the actor's units, feed and return port live in its GrownPopulation (port build step 1)
+    units = _population_field("units")
+    feed = _population_field("feed")
+    port = _population_field("port")
+
     def __init__(self, factory, birth_records, reservoir_of):
         import numpy as np
+
+        self.population = GrownPopulation()
 
         from snn_data_lake.growth.grown_code import GrownReturnPort
         from snn_data_lake.growth.grown_feed import check_feed
