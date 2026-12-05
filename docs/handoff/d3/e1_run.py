@@ -214,6 +214,10 @@ def host():
             "gil_disabled": sysconfig.get_config_var("Py_GIL_DISABLED"),
             "machine": platform.machine(),
             "processor": platform.processor() or platform.platform(),
+            "blas_threads": {
+                k: os.environ.get(k)
+                for k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+            },
             "c_q": C_Q,
             "c_q_ext": C_Q_EXT,
         }
