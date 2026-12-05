@@ -54,9 +54,9 @@ def test_the_refit_prune_protects_pending_candidates(monkeypatch):
     seen = []
     real = LC.heldout_prune
 
-    def spy(S, Y, y, solve, tol=0.0, eligible=None):
+    def spy(S, Y, y, solve, tol=0.0, eligible=None, **kw):  # T4 added signs=; passed through
         seen.append(eligible)
-        return real(S, Y, y, solve, tol, eligible=eligible)
+        return real(S, Y, y, solve, tol, eligible=eligible, **kw)
 
     monkeypatch.setattr(LC, "heldout_prune", spy)
     eng = _engine()

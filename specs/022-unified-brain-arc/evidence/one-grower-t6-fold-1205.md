@@ -1182,3 +1182,113 @@ refused at its construction. Amendment (h)'s carried check is therefore wired in
 BLOCKED on the multi-problem port ((h) lines 5 and 8); no carried reading exists. `run_arm` itself takes
 one arm and knows no chain; a caller that grows on a learner holding solved problems uses
 `run_held_arm`.
+
+## 34. The trial fork, AS BUILT on the arm path (section 32 as decided by A and B, 18:04Z to 18:08Z), 2026-12-05
+
+Section 32's design was merged and signed by reviewers A and B (eight points), and both accepted the
+codec form of "explicit state copy" with six conditions (relay 18:08Z). This section is what the code
+does. **Arm path only. NO PORT OR BRAIN USE on this whole-copy form (dated 2026-12-05).**
+
+**The fork** (`growth_campaign.TrialFork`, driven through `ArmLearner.trial_probe / trial_open /
+trial_fault / trial_commit / trial_discard`): `committed` is the learner every caller holds. `open`
+makes `trial`, a detached deep copy, checked equal to the committed learner under the learner's own
+codec (`_snapshot`: checkpoint tree plus the lake-derived cache) and on the uncoded attributes. Admit and
+teaching go to the trial only (the arm's `learner` and its reader are pointed at it while it is open).
+`commit` puts the trial's coded state into the committed learner in place through `_restore_snapshot`
+and checks the two then read equal; `discard` drops the copy. There is no restore anywhere.
+
+**What a trial may write** is exactly what the codec and its cache carry. `TrialFork.fault()` names any
+other write, on either side: the committed learner's coded digest changed; the committed learner's
+uncoded attributes changed; the trial's uncoded attributes changed; the trial gained a sink.
+- The uncoded attributes are a CLOSED list, `growth_campaign.FORK_FIXED` (`unit_roles`,
+  `_effect_depth`, `_hydrated`, `_hydration_count`, `_hydration_refusals`): the codec's own left-out set
+  minus the two sinks and the three cache members the snapshot carries. The codec carries every
+  attribute it does not name as left out, so a new plain attribute is coded; a learner with a left-out
+  attribute that is not on the list, or with any attribute the codec cannot carry, is refused (B).
+- They are compared at open (the probe) and at the commit's check, on both sides (A).
+- A learner with any sink set is refused: teaching on a copy would bypass it.
+- **Random stream (B):** the learner's stream is in the codec. A commit carries the trial's stream
+  position into the committed learner; a discard leaves the committed one where it was. The arm's
+  teaching schedule and its counters are the arm's, not the learner's: epochs taught in a discarded
+  trial stay spent, as before.
+
+**Order at a commit** (`Grower._guard_retention`): (1) the fork's own check, BEFORE the commit row and
+before any write to the committed learner (B: a difference is a refused commit with nothing changed);
+(2) the item-by-item read of every held problem ON THE TRIAL against the pose's baseline; (3) the
+`taught_commit` row; (4) the state goes in; the loop's save-on-solve and attempt row come only after.
+- Zero loss: commit. A held item lost: the copy is dropped, `taught_trial_refused` row, retire rows,
+  the problem stays open (amendment (i) counts it).
+- **VOID set** (`rolled_back: false`, the whole grower closes): guard 2 where the learner cannot put a
+  segment back; the committed learner changed during a trial ("taught trial fork"); the commit pass
+  failed after its row was written ("taught commit"). "Failed restore" is gone with the restore.
+- A trial that wrote outside the codec while the committed learner is untouched: the copy is dropped,
+  one `taught_trial_refused` row with reason "trial fork: ...", retire rows, and the run RAISES. Not
+  VOID, not counted toward amendment (i)'s two in a row. (My reading of A's "raises" with B's "refused
+  commit with nothing changed"; for the reviewers' read.)
+- A run that raises mid-trial drops the copy on its way out; the ledger side is the existing crash
+  rule at the next pose (`_finish_trials`).
+
+**Uncopyable learner (point 3):** `pose_arm(held=)` refuses, before any row, a learner without the
+trial methods or whose probe fails. The "cannot restore, lost nothing, committed as is" allowance is
+removed.
+
+**Held problems (point 4):** `grower.Held(read, texts)`: `read(state)` gives item by item which taught
+items that learner state reads right; `texts` are the texts every new unit must be silent on. No
+instrument class is named in the grower. `read_held`, the trial-open flag and the snapshot are deleted:
+anyone holding the committed learner reads the last committed state by construction.
+
+**Backstop (point 5):** inside the grower's admission wrapper, before the ticket and before any birth
+row, every unit of the batch is checked against every held text with the adapter's ONE test
+(`ArmLearner.crosses`); `silent_source` calls the same method. A fire writes one durable
+`taught_backstop` row (problem, unit id, held problem, text index) and refuses the admission. The
+source keeps the draws and the cap on the arm path. **Dated line: on a Brain the pose applies the
+counting wrapper itself (governed side); not built.**
+- **Cell C1, said plainly:** C1 is the plan's route control and its units are meant to cross. It names
+  its held problem with NO texts (`held_reads(..., silent=False)`), so the retention read binds and no
+  silent check runs. Every other held cell passes the texts. The pose row does not record which form was
+  used; the cell does. (For the reviewers: is a field on the pose row wanted?)
+
+**Baseline (point 6):** the pose's recorded baseline binds and is never raised by a commit. Each commit
+row carries `held_gained` (items wrong at the baseline, right now) and `held_gained_then_lost` (items
+that were gained at an earlier commit of this grower's memory and read wrong now), report only. **Dated
+line: a held problem's baseline rises only when that problem itself is taught or solved again and
+commits, by a dated row; not built.** The gained set lives in the grower's memory, so after a restart
+"gained then lost" starts empty (report only; said here).
+
+**Fixture switches (A+B 18:08Z):** the driver's `own_lines` and `silent_unread` put a subclass on the
+ONE learner object (same name and module as the base, so the codec names the base), never on the base
+class. The copy keeps the object's class, so the switch is on the trial as on the committed learner, and
+the runner's switch check (a class attribute) reads the same on both. `own_lines` keeps its one-turn
+scratch (which lines the taught stimulus used) in a table keyed by learner object, outside the learner.
+The driver's report-only "held items wrong at each epoch end" now reads the trial's state.
+
+**Reds** (tests/test_one_grower_retention.py, 39 tests): the committed digest and random stream are
+unchanged by a trial and after a discard; a commit carries state and stream; a trial then committed
+equals the same teaching in place; nothing mutable on the closed list is shared by reference; faults
+named on both sides; the closed list; sinks refused; uncopyable refused at the pose with no row; commit
+pass failed = VOID with its commit row present; committed-side write = VOID with no commit row;
+trial-side write = dropped and raised; backstop before any birth row, on a double and on the real arm
+with the wrapper counted calling the same method; gained and gained-then-lost on the commit row; a plain
+learner built after a switched one equals one built before; the switch on the trial copy.
+
+**Not built, owed before the port's first Brain use (dated 2026-12-05):**
+1. Atomic commit and a written crash rule for "commit row exists, state not saved" (point 2).
+2. The scale row (point 7): overlay or copy-on-first-write of touched rows, and an index by input line
+   for the grower-side check. The whole copy costs one learner copy per trial and two digests per commit.
+3. **The Brain form has a named gap (posed path owner's answer, relayed 18:11Z, from reading
+   posed_problem.py and brain.py at f4665c2b, nothing run): a staged posed actor CANNOT be taught as a
+   trial today.** Every op is append-first (the immortal event is written before the effect, and restart
+   replay rebuilds dropped state); staging exists only inside one event; rollback is one event's failure
+   path and closes the all-learning latch after an admitted append; admission needs real immortal birth
+   rows and spends a ticket, so a refused trial would leave births with no spend row and the reconcile
+   refuses that problem. Smallest change named by the owner: an off-journal trial entry that deep-copies
+   the committed actor, runs the effect on the copy with no append, and on commit writes the trial's
+   admit and teach events through the normal path and installs; it needs trial units that are not lake
+   births until commit, or an abandon row the reconcile accepts. A commit must go through events. Not
+   checked: whether a teach on a copy drives anything shared through the reservoir. PR 19 6.10's
+   sequence limits apply to a trial copy too. Point 8 of section 32 stands as a requirement; this is
+   what is missing for it.
+4. First Brain use of the fork is Luan's own yes.
+
+**Smoke only (seed 9950, 3 epochs, nothing tuned, nothing read from 9440-9455):** cells C1, F, a and T
+run end to end through the fork.
