@@ -81,3 +81,59 @@ bare loop stand as measurements of the head they ran on.
    the grower's registry replace `_g9_actors` as the owner binding; it needs its own line in T6b's scope and
    also depends on the posed-door retirement the join design (PR 31) is waiting on. Until then "waits for
    T6" (PR 40) means "waits for T6b's owner-binding line", not for T6a.
+
+## 7. T6b design lines (2026-12-05 ~10:45Z, for reviewers A and B, written before the build)
+
+**What T6b binds.** The Grower becomes the ONE place in `src` that constructs a taught grow-attempt loop.
+- `Grower.pose_taught(owner, problem, *, factory, teach_schedule, projections, unit_arm, k, admission, ...)`:
+  refuses unless `owner.grower is self`; calls `CanonicalGrowthAdapter.for_brain` (the existing door that binds
+  the REAL owner actor into `Brain._g9_actors` through `bind_part_d_reader`), builds the loop over the grower's
+  own ledger (`engine.unit_ledger`) with `adapter.grown_source(ledger)`, registers it, returns it. This is the
+  owner-binding line: the brain's refusals ("admission/effect before actual posed owner binding",
+  `sync_actor_context` "live context lacks its real owner actor") are NOT loosened; the grower is the caller
+  that makes them pass, and a red shows a learner event refused before the pose and accepted after it.
+- `Grower.pose_arm(learner, problem_id, source, *, unit_arm, k, ...)` for a learner that is not the brain's
+  (G3's `ArmLearner`), on `Grower.over_ledger(ledger)`: a grower with a ledger and no percept engine (its
+  `observe`/`tick` refuse). `run_arm` and `c10_pair` go through it. Red: on a dev seed the ledger rows are
+  byte-identical to a bare `GrowthLoop` built in the test.
+- A static red: no `GrowthLoop(` construction in `src` outside `growth/grower.py`. This closes T6a's dated P2
+  item for `src` ("two ways to run a taught loop") and gives `Grower.pose`/`run` their real callers.
+
+**growth.batch_size, single live site.** Both pose methods take `unit_arm` (COL / SINGLE / BATCH9) and `k` and
+compute `batch = column_batch.batch_size(unit_arm, k)` in one private helper in `grower.py`; no caller passes a
+batch number any more (`run_arm(batch=9)` becomes `unit_arm="BATCH9"`, k = 8, the same 9). No default arm:
+which unit arm is live is G3 P4a's unread result, so the caller names it and the name is kept on the posed
+entry. The dormancy table's `column_batch` row says it retires at the first live-root loop passing
+`column_source/batch_size`; this build passes `batch_size` only, so the row is re-worded, not retired.
+
+**Budget values.** The brain's ledger view carries `values=None` (percept writes births only). A taught
+problem needs them: `pose_taught` sets `BudgetValues(first=taught_problems.FIRST_BUDGET (52), beta=None)` on
+the grower's ledger if unset, in `grower.py`. Both are the frozen values as they stand (beta None = the second
+positive-spend problem is refused until G3's dated dev amendment). `engine/brain.py` is not edited.
+
+**Restart / re-pose rule.** The posed registry stays in memory. After a restart the Brain restores
+`_g9_actors` from the lake; the grower holds a taught problem again only when its caller calls `pose_taught`
+again with the SAME factory (the adapter already refuses a differing one: G9_ENGINE_CONFIG_DRIFT). The loop
+resumes from the ledger rows (spend, attempts, unsettled batch). Nothing re-poses by itself; `run` on an
+unposed id refuses. Reds on a throwaway home: same-factory re-pose continues the ledger; a differing factory
+is refused; `run` before the re-pose is refused.
+
+**Files touched.** `growth/grower.py` (the methods), `instruments/growth_campaign.py` (two construction
+sites), `gates/dormancy_gate.py` (one row's wording), one new test file, this record, BATTERY-OWED-PR23.md.
+NOT touched: `growth/growth_loop.py`, `engine/brain.py`, `readout/posed_problem.py`, the five brainstem files.
+
+**Frozen plans and pins.** No frozen plan value changes. `grower.py` changes, so any pin over its source goes
+stale and the percept fingerprint must be re-read on the owner's machine (percept code paths are not edited;
+`Grower.__init__` gains nothing the percept path reads). G3 rows already measured on the bare loop stand as
+measurements of the head they ran on (A+B, section 6).
+
+**Stays owed after this build (named T6c here).** (1) Moving `Ledger` and the loop body into `grower.py` as
+`TaughtProblem`, porting `tests/test_growth_loop.py`, deleting `GrowthLoop` / `NeurogenesisSelfImprove`: needs
+the fingerprint A/B on the owner's machine, PR 18's holder, and the stacked threads told. (2) Section 6 item
+2: taught admissions still go through `make_admission` and their own ledger rows, not the grower's five
+percept guards or the label gate's percept path; routing them is a behaviour change that needs its own design
+lines. (3) Tests still construct bare loops until the port. (4) Any run on the live home, the first live
+restart on this build and the legacy migration: the owner's own yes.
+
+**Not known.** Whether G10's driver (PR 40/44) can supply `factory`, `teach_schedule` and `projections` for
+every TRAIN problem it teaches; whether the join caller (PR 31) needs more from the pose than the bound actor.
