@@ -7468,13 +7468,15 @@ def declare_ports(manifest):
     # declare_ports): f4 + EVENT, where EVENT marks the payload symbolic and the f4 names
     # NO numeric field here (nothing builds one; disclosed). A key dtype is OWED as a
     # manifest-model finding -- not invented in this round.
+    # GAP5 V1 (decided 2026-12-05, reviewers C + D, option A): the owed key dtype LANDED
+    # (wiring_manifest.KEY_DTYPE); the id now rides the ring whole, as UTF-8.
     manifest.declare_port(
         "brain",
         Port(
             name="problem_out",
             region="cortex",
             shape=(1,),
-            dtype="f4",
+            dtype="key",
             unit="problem_id",
             encoding="EVENT",
             kind="OUT",

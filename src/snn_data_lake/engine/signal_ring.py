@@ -208,6 +208,17 @@ class GradedUnbound(RuntimeError):
     REFUSES rather than silently delivering all-or-none (a policy downgrade nobody chose)."""
 
 
+class KeyFanIn(RuntimeError):
+    """Two producers delivered KEYS to one key port in the same tick. arbitrate's L2-norm winner
+    means nothing over ids, and a key port's declared reason is one id at a time (GAP5 V1), so
+    the second id is REFUSED, never silently dropped."""
+
+
+#: the frame's name-length byte carries the producer name's length in its low 7 bits; the
+#: high bit marks a KEY frame, so neither side can read the other's payload as its own
+_KEY_FLAG = 0x80
+
+
 class JoinConsumer:
     """A ring consumer that enforces a declared IN port's join_policy over same-tick payloads.
 
@@ -247,7 +258,7 @@ class JoinConsumer:
 
         import numpy as np
 
-        raw = str(producer).encode("utf-8")
+        raw = JoinConsumer._producer_bytes(producer)
         return (
             _struct.pack("<QB", int(tick), len(raw))
             + raw
@@ -255,15 +266,47 @@ class JoinConsumer:
         )
 
     @staticmethod
-    def _unframe(payload):
+    def key_frame(tick, producer, key) -> bytes:
+        """A KEY frame (GAP5 V1): the id's UTF-8 bytes in place of the float32 vector, flagged in
+        the name-length byte. The id is checked whole (wiring_manifest.check_key), never cut."""
+        import struct as _struct
+
+        from snn_data_lake.engine.wiring_manifest import check_key
+
+        raw = JoinConsumer._producer_bytes(producer)
+        body = check_key(key).encode("utf-8")
+        return _struct.pack("<QB", int(tick), len(raw) | _KEY_FLAG) + raw + body
+
+    @staticmethod
+    def _producer_bytes(producer):
+        raw = str(producer).encode("utf-8")
+        if len(raw) >= _KEY_FLAG:
+            raise ValueError(f"REFUSED: producer name is {len(raw)} bytes, over {_KEY_FLAG - 1}")
+        return raw
+
+    @staticmethod
+    def _unframe(payload, key=False):
+        """-> (tick, producer, payload): a float32 vector, or the id str when `key`. A frame of
+        the other kind REFUSES (TypeError): a key is never readable as numeric drive."""
         import struct as _struct
 
         import numpy as np
 
+        from snn_data_lake.engine.wiring_manifest import check_key
+
         tick, nlen = _struct.unpack_from("<QB", payload, 0)
+        is_key = bool(nlen & _KEY_FLAG)
+        if is_key != key:
+            raise TypeError(
+                f"REFUSED: a {'key' if is_key else 'numeric'} frame reached a "
+                f"{'key' if key else 'numeric'} port -- a key is never numeric drive"
+            )
+        nlen &= _KEY_FLAG - 1
         producer = payload[9 : 9 + nlen].decode("utf-8")
-        vec = np.frombuffer(payload[9 + nlen :], dtype=np.float32)
-        return tick, producer, vec
+        body = payload[9 + nlen :]
+        if key:
+            return tick, producer, check_key(body.decode("utf-8"))
+        return tick, producer, np.frombuffer(body, dtype=np.float32)
 
     def poll_joined(self):
         """-> list of (tick, combined) oldest-first; loss propagates from the underlying
@@ -271,16 +314,26 @@ class JoinConsumer:
         join runs over what survived (stated, never silent)."""
         import numpy as np
 
+        from snn_data_lake.engine.wiring_manifest import KEY_DTYPE
+
         records, lost = self._consumer.poll()
+        key = getattr(self.port, "dtype", None) == KEY_DTYPE
         by_tick: dict = {}
         for _seq, payload in records:
-            tick, producer, vec = self._unframe(payload)
+            tick, producer, vec = self._unframe(payload, key=key)
             by_tick.setdefault(tick, []).append((producer, vec))
         out = []
         for tick in sorted(by_tick):
             group = sorted(by_tick[tick], key=lambda pv: pv[0])
             policy = self.port.join_policy
-            if policy == "sum":
+            if key:  # construction holds the join to arbitrate; one id per tick
+                if len(group) > 1:
+                    raise KeyFanIn(
+                        f"key port {self.port.name!r}: tick {tick} carries "
+                        f"{[p for p, _k in group]} -- one id per tick, never a silent pick"
+                    )
+                combined = group[0][1]
+            elif policy == "sum":
                 combined = sum((v.astype(np.float64) for _p, v in group), start=np.float64(0.0))
             elif policy == "max":
                 combined = np.max(np.stack([v for _p, v in group]), axis=0)
@@ -323,6 +376,10 @@ class DeliveringProducer:
     def publish(self, tick, vector):
         import numpy as np
 
+        from snn_data_lake.engine.wiring_manifest import KEY_DTYPE
+
+        if getattr(self.port, "dtype", None) == KEY_DTYPE:  # all-or-none by construction
+            return self.ring.publish(JoinConsumer.key_frame(tick, self.faculty, vector))
         vec = np.asarray(vector, dtype=np.float32)
         if self.port.delivery_policy != "all-or-none":
             if self._assoc is None:
