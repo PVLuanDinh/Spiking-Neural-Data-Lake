@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r21)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r22)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -72,6 +72,14 @@
 >   range is not widened downward; rung 1's sentence is currently false in sign on the bare learner (carried
 >   slower than fresh), tied to the shared-weights finding on PR 23. Section 8c items 1, 2 and 4 are read with
 >   this: no rung reading of any kind is taken on v1.
+> - **r22 (2026-12-05):** decided by both reviewers (three rounds, signed 11:47Z): the crossed check is NOT run
+>   on v1 (exchangeability FAILED there, final for v1, a waiver and never a pass; no EXAM reading rides the
+>   conveyor on v1); the reserve 48234-48241 stays unspent; before ANY stream's EXAM reading rides the conveyor
+>   a pre-written crossed check is required (each seed sits two worlds, each world is sat by two seeds, slots
+>   balanced, statistic and line fixed, both outcomes stated; if "hard for every seed", the cause is found
+>   before any private-codes fallback is built). v1 is reused as the shared-weights testbed
+>   (`g10-shared-weights-testbed-PLAN-2026-12-05.md`), which fills no rung. 8d amendment items 4 to 6 and 10
+>   are superseded by this.
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.

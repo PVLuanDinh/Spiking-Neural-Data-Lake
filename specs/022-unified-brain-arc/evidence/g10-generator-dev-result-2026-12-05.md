@@ -121,14 +121,22 @@ KEEP 1 0, KEEP 2 1, TRAIN 0). What it touches in this read:
    v1 is to be reused as the cheap testbed for that mechanism; that use fills no rung, and its shape is still
    in the reviewers' round 2.
 
-Not settled (round 2): whether the crossed check on the reserve runs. A: no, P4b is already crossed evidence.
-B: yes, one seed cannot stand in, with both outcomes written first (a code hard for every seed, or a
-seed-by-code effect). No reserve seed runs until the ruling.
+## Decided by both reviewers (three rounds, both signed 2026-12-05 11:47Z)
+
+1. **The crossed check is NOT run on v1.** Exchangeability FAILED on v1; the conveyor carries no EXAM reading
+   on v1; this is final for v1. It is a WAIVER of the second chance, never a pass.
+2. The reserve 48234-48241 stays unspent and claimed, usable only by dated amendment.
+3. The seed-by-code explanation stays labelled UNTESTED: P4b cannot tell "a code hard for every seed" from
+   "which codes are easy depends on the seed".
+4. Before ANY stream's EXAM reading rides the conveyor (the growth stream first), a crossed check is required
+   and pre-written: each seed sits two worlds, each world is sat by two seeds, slots balanced, the statistic
+   and its permutation line fixed, both outcomes and what each allows stated. "Code difficulty cancels in
+   paired contrasts" is argued then, with its own check. If the outcome is "hard for every seed", the cause is
+   found before any private-codes fallback is built (the filler lines are the first suspect).
+5. v1's reuse: the testbed for the shared-weights mechanism, planned in
+   `g10-shared-weights-testbed-PLAN-2026-12-05.md`. It fills no rung.
 
 ## What this leaves open
 
-- The crossed check and (now moot, see 3) the shift repeat on the reserve: one dated amendment, one read.
-  With no shift candidate, only the crossed check remains for the reserve.
-- Whether v1 can carry any rung reading at all. As it stands: the levels work, the stream is long enough, but
-  carried learning is slower than fresh, the one live setting is one-sided, and exchangeability is unproven.
-  This is the reviewers' question to rule.
+Nothing on v1's rungs: there are none. Open work: the shared-weights testbed (its own plan and dev block), and
+the engine-path shake-down and price read, which waits for the engine binder's re-merge.
