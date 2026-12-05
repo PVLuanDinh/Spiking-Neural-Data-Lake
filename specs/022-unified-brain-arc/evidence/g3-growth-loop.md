@@ -1589,3 +1589,50 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
    runner and the sequence runner do not yet pass `held=` (every problem already solved on that ledger
    chain, by construction). Until they do, no run of the check half exists that the retention commit binds,
    and none may be read as one (one-grower-t6-fold-1205.md section 25 point 3).
+
+## Amendment (i), 2026-12-05 (dated, PRE-DATA): the early stop on refused trials (changes the loop's stop rule; no G3 data read)
+
+Signed in form by reviewers A and B (relay 2026-12-05 17:19Z). TEXT ONLY at this commit: the code lands
+after both reviewers confirm this text. It applies only to a problem posed with held problems (a pose row
+carrying `held`); a run with no held problem is unchanged, row for row.
+
+1. **The rule.** Inside one run, when two trials IN A ROW are refused at the commit for retention (two
+   `taught_trial_refused` rows with reason "retention: ..." and no `taught_commit` row between them), the
+   run ends there. The problem is paused UNSOLVED and stays open; nothing is closed and the home is not
+   VOID. The count starts at zero in every run and goes back to zero at every commit. A trial row written
+   by the crash rule (reason "unfinished trial: ...") is not a retention read and does not count.
+2. **"Two" is a chosen value, declared here, with its reason.** One refusal can be one unlucky batch (each
+   batch is a new draw of candidates). Two in a row is the smallest count that is more than one batch.
+   Every further refused trial writes nine permanent birth rows and nine retire rows on the lake and
+   teaches epochs that are then undone, for no kept change, so the stop is set at the smallest count that
+   is not a single draw. The value is NOT fitted: the only reads seen before it was written are dev seed
+   9000 (five of five trials refused, a fixture) and the count-only seeds 9100-9105, and it rests on
+   neither; a larger value would not have changed any of those runs' endings. It does not move after any
+   block is read; a change is a new dated amendment written before the data it would apply to.
+3. **The disposition row.** The stop writes ONE durable row, kind `taught_blocked`, before the pause row:
+   `{problem_id, disposition: "blocked by retention", refused_trials, budget_unspent}`.
+   `refused_trials` is the number of retention-refused trials in this run (two, under this rule; the
+   field is kept so a later amendment's value reads the same way). `budget_unspent` is the drawn budget
+   minus the units spent under it, at the stop. `Grower.blocked_by_retention` reads the disposition from
+   this row once the code lands; a run that spends its whole budget on refused trials without two in a
+   row (a commit between them) ends as today and is "blocked by retention" by section 25 point 4's read
+   (last trial refused, run ended), with no `taught_blocked` row.
+4. **The budget.** The budget drawn for the stopped episode counts as one lifetime draw (one of `k_max`).
+   Its unspent part is NOT carried over (the ledger's standing law: no carry-over of an unspent
+   remainder). A later teaching episode of the same problem may draw a fresh budget under the per-problem
+   limit, and its count of refused trials starts at zero. A retry under the same budget stays what it is
+   today: attempts only, no growth.
+5. **Beta's baseline (amendment (h)).** A blocked problem's spend never enters the baseline from which
+   beta is set or checked. Author's reading, for the reviewers to confirm or correct: a problem with any
+   `taught_blocked` row, or whose run ended "blocked by retention" without one, is left out of the
+   baseline WHOLE (all its spend, including a later episode that solves it), because its size at solve
+   then includes units paid for under a different stop history; it is reported beside the baseline with
+   its counts.
+6. **The same in every cell.** Any plan that reads a block with held problems (the retention fresh-block
+   plan first) runs this stop rule in every cell, control cells included, and reports per cell the number
+   of runs that ended by it.
+7. **What changes in the tests when the code lands (stated before, so it is not a loosened test):** the
+   natural fixture (i.S0C0 solved, c1d grown on the same learner, dev seed 9000) ends after two refused
+   trials and 18 units born and retired, where section 24 pinned five and 45 under the old stop rule; the
+   scripted reds that count five refused trials likewise read two. The reds that pin a commit between
+   refusals (the count going back to zero) and the unchanged no-held run are new.
