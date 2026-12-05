@@ -190,3 +190,38 @@ carriers are keyed by problem id in the registry; its red comes with the second 
 deposit consumer yet in 2b (no second problem; chat deposits are off); the consumer lands with 2d.
 Single closing commit (P2): if Luan adopts, the commit that turns the flag on for live homes retires the per-actor
 path and carries the real-lake migration; if declined or lapsed, the commit that removes the True path.
+
+## Step 2d plan r0 (2026-12-05, for A+B before 2d code; read at PR 23 c4ef548f)
+
+2d is where a second bind first shares the population, so it carries most of the port, not only the retire.
+Proposed content (flag on only; flag off untouched):
+1. Second bind APPENDS: its born units, feed columns (pool x new units) and return rows join the Brain-owned
+   population under guard 2 over the whole population (no old unit, column, row, weight or trace moves); its
+   factory stays its own segment (bookkeeping); refused while any solved problem lacks its freeze row; every new
+   unit asserted silent on every held text of every solved problem before any birth row (r3 item 1), refusals
+   counted.
+2. Every actor reads EVERY committed unit (target property 1): its `_effect` latencies, PSPs and feed run over
+   the population, summed in unit-id order (r2 item 8). The per-problem learner (9 label neurons) is still
+   chosen by problem id (r2 item 1).
+3. Deposits: a teach of problem P deposits on out synapses and return rows of units NOT in any other problem's
+   recorded freeze set; a frozen unit's out weights and return rows take no deposit from P (the freeze row is
+   read, never recomputed). Chat deposits stay off.
+4. Episode view per actor (A's sizing): rows whose target is a unit the actor's reads cross? or its own segment
+   plus linked sources? See Q1.
+5. Retire on the population: the transaction reads every SOLVED actor (binding, item by item); the "another
+   posed actor holds" refusal is lifted in the same commit (R-RETIRE-SHARED, R-NO-GAP).
+6. Reds: R-ALL-DRIVE, R-ID-NEVER-SELECTS (static scan with a planted positive + relabel dynamic), R-GUARD-2-ALL,
+   R-TRIAL-INVISIBLE where it applies, two-actor isolation, mid-episode append, keyed restore, R-RETIRE-SHARED,
+   R-NO-GAP, the freeze red (teaching B leaves every frozen unit's out weights/rows bit-identical and A's held
+   answers unchanged).
+Questions:
+Q1 (A's view sizing vs property 1). Every actor's read crosses every committed unit, and a unit's latency reads
+   its return afferents, so a read of A needs the episode arrivals of rows targeting B's units too. Is the view
+   sized to ALL rows (every unit drives), or to its own segment + linked sources, with B's units read with no
+   return context in A's episode?
+Q2 (B's mid-episode-append red vs property 1). If A saved mid-episode and B then appends units, A's later
+   reads include B's units by design (property 1), so they are byte-identical to the no-append case only where
+   B's units are silent on A's texts. Is the red "byte-identical on A's held/taught texts" (what the admission
+   assertion guarantees), or something else?
+Q3 Should the two-problem fixture reds (design build-order step 3) land in 2d as above, or should 2d stay
+   "retire + lift" and the append be its own step between 2b and 2d?
