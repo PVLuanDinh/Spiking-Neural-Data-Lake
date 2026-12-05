@@ -534,17 +534,25 @@ sized from the look's spread, written here with the board line before any seed).
   refused are counted per seed.
 - Cost read on the chosen problem, paired per seed, `combined.capacity` minus `combined.sham`, in
   presentations, smallest effect of interest 20 (sizing decided by both reviewers 20:02Z, form X; it
-  replaces the -4 bars of r1): CAPACITY LOWERS THE COST if the interval (mean +/- 2 SE) is wholly below -20;
-  INCONCLUSIVE if the minimum detectable effect (one-sided .05, power .8, from the measured paired spread)
-  is above 20, never NO GAIN; NO GAIN SHOWN if the minimum detectable effect is at most 20 and the interval
-  is wholly above -20; else NOT RESOLVED. (The exact placement of the -20 bar in each label is the
-  author's reading of "bars at -20", for the reviewers to confirm.) Reported beside the label: the paired
-  spread, the minimum detectable effect, and the share of the chosen problem's excess (`combined` minus
-  fresh) that capacity removes. A capped sitting makes the read a bound in the stated direction. Reported:
-  `combined.sham` minus `combined` (a difference over 4 is a finding: admitting silent units is not free),
+  replaces the -4 bars of r1). Label placement as corrected by both reviewers (20:05Z, independently, same
+  form); cost difference = capacity minus sham (negative = capacity helps); interval = mean +/- 2 SE;
+  checked in this order:
+  1. Interval wholly below 0: CAPACITY LOWERS THE COST. Beside it: "by at least the effect of interest" if
+     the interval is also wholly below -20, "by less than 20" if wholly above -20. The share of the excess
+     removed and the route line (at most 2 times fresh) decide anything beyond the label.
+  2. Otherwise, if the minimum detectable effect is above 20: INCONCLUSIVE, never NO GAIN.
+  3. Otherwise, if the interval lies wholly above -20: NO GAIN SHOWN, and the sentence says a drop of 20 is
+     ruled out; if the interval also lies wholly above 0, the sentence says capacity raised the cost.
+  4. Otherwise: NOT RESOLVED.
+  Minimum detectable effect = (2 + 0.84) x the paired SE (the labels' own test; about 12 at SD about 21 and
+  24 seeds). Reported beside the label: the paired spread, the minimum detectable effect, and the share of
+  the chosen problem's excess (`combined` minus fresh) that capacity removes. Losing placement (the
+  author's r1 reading): LOWERS only with the whole interval below -20 (fires about 2.5% of the time at a
+  true effect of exactly 20, and an interval like -15 to -5 would have read NO GAIN SHOWN). A capped
+  sitting makes the read a bound in the stated direction. Reported: `combined.sham` minus `combined` (a difference over 4 is a finding: admitting silent units is not free),
   each cell as "N times fresh", earlier solved items lost at the chosen problem's end (must be 0 on every
   seed for the label to be stated without "and forgets").
-- A drop of 4 earns "lowers the cost" and nothing more.
+- CAPACITY LOWERS THE COST earns that label and nothing more (not a route, not growth).
 
 ### Part 2: the real rung. Stream B's reused words, conflicting answers in every form.
 
