@@ -10,9 +10,21 @@ import json
 from test_g9_posed_actor import _admit, _bind, _episode, _teach
 from test_r2_replay_hydration import _private_brain
 
-#: sha256 of `_trace` on PR 23 ddbd7ebd, the last commit with no port code (computed twice, equal;
-#: a cloud value: re-check it on Luan's machine before relying on it there)
-GOLDEN = "c4987487ccc64479ab7d570fa03dd216284910e8f5ad071126c20bec085418be"
+#: sha256 of `_trace` (source receipts dropped) with no port code: equal twice on 7d25db27 (before
+#: the PR 48 merge) and on 71b99aeb (after it and the retire fix), so neither changed this path.
+#: The first golden (c4987487...) hashed source receipts and went red on the retire fix alone.
+#: A cloud value: re-check it on Luan's machine before relying on it there.
+GOLDEN = "30ebdfec041cde8d71e58c29b7e0fd64501ebadd91ac2252d5ceb9672f4969f0"
+
+
+def _no_receipt(value):
+    """Drop every ``source_receipt`` (a hash of the source files): the red pins behaviour and
+    state, and must not turn red on a source edit that changes neither."""
+    if isinstance(value, dict):
+        return {k: _no_receipt(v) for k, v in value.items() if k != "source_receipt"}
+    if isinstance(value, (list, tuple)):
+        return [_no_receipt(v) for v in value]
+    return value
 
 
 def _trace():
@@ -25,7 +37,7 @@ def _trace():
         ledger, _factory, actor = _bind(brain)
 
         def snap(tag, answer=None):
-            out.append([tag, answer, actor.state_dict()])
+            out.append([tag, answer, _no_receipt(actor.state_dict())])
 
         snap("bind")
         snap("teach1", _teach(brain, actor))
