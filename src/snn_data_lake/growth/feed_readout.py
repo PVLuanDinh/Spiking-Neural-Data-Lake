@@ -22,9 +22,15 @@ from snn_data_lake.growth.grown_feed import check_feed, feed_drive, random_feed
 from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool
 
+#: DATED 2026-12-05, named widening (JOIN-CONTRAST-PREREG-DRAFT-1205.md r2 item 8, reviewer D's
+#: blocker): the joined-vs-feed-only contrast's claimed deciding block, its only admitted use
+JOIN_CONTRAST_DECIDING = range(772000, 772064)
+
 
 def _build_seed(seed):
-    if type(seed) is not int or not (9000 <= seed < 9100 or 9900 <= seed < 10000):
+    if type(seed) is not int or not (
+        9000 <= seed < 9100 or 9900 <= seed < 10000 or seed in JOIN_CONTRAST_DECIDING
+    ):
         raise ValueError(f"REFUSED: build/dev fixture seed required, got {seed!r}")
 
 
@@ -227,6 +233,79 @@ def rebuild_joined_pool(pool, w_feed, units, ledger, *, pool_tag):
         pool.apply_join(row)
         w_feed, units = _retire_column(pool, w_feed, fed, j)
     return pool, np.asarray(w_feed, dtype=np.float64), tuple(units)
+
+
+#: the joined-vs-feed-only contrast's arms (JOIN-CONTRAST-PREREG-DRAFT-1205.md r2 item 1)
+ARMS = ("FEED", "JOIN", "JOIN_RAND", "JOIN_PERM")
+
+
+def permuted_row(row, seed):
+    """JOIN_PERM's encoder row: an option (c) row with its 52 live inputs permuted by
+    random.Random(seed) (same support, same size); inputs 52.. stay as they are (zero)."""
+    import random
+
+    row = np.asarray(row, dtype=np.float64)
+    order = list(range(52))
+    random.Random(seed).shuffle(order)
+    out = row.copy()
+    out[:52] = row[order]
+    return out
+
+
+def join_contrast_reading(scores, *, margin, bar):
+    """The contrast's reading over paired seeds (prereg r2 items 2-3; a constructed red until the
+    freeze): `scores[arm]` is one (B held-out accuracy, A held-out accuracy, stopped by the
+    same-process re-read) per seed, every arm of ARMS on the same seeds. Primary: JOIN minus each
+    other arm on B, superiority (a degenerate sample reads NOT MET, G3 ruling 9). Guard: JOIN minus
+    FEED on A plus `margin`, non-inferiority (zero spread reads by its common value, ruling 9a); any
+    stopped seed fails the guard, and its primary is still read. `bar` is the frozen t bar after
+    the multiplicity correction. Verdicts: BUILD (beats all three, guard holds); NOT_MET "more units,
+    not these units" (beats FEED, not JOIN_RAND); ATTRIBUTION (beats FEED and JOIN_RAND, not
+    JOIN_PERM, in a run powered for 0.05 against JOIN_PERM: "pool growth with code-aligned rows
+    helps; inheritance not shown"); INCONCLUSIVE (that miss unpowered); NOT_MET otherwise. Powered
+    means the one-sided .05 / power .8 minimum detectable effect of JOIN - JOIN_PERM is <= 0.05.
+    The P8 branch of a NOT_MET (powered null, INCONCLUSIVE, harm) is read with the P1 section."""
+    from scipy.stats import t as student
+
+    if set(scores) != set(ARMS):
+        raise ValueError(f"REFUSED: the contrast needs exactly the arms {ARMS}")
+    lengths = {len(scores[arm]) for arm in ARMS}
+    if len(lengths) != 1 or lengths == {0} or lengths == {1}:
+        raise ValueError("REFUSED: every arm needs the same two or more paired seeds")
+    for arm in ARMS:
+        for b, a, stopped in scores[arm]:
+            if not (0.0 <= b <= 1.0 and 0.0 <= a <= 1.0) or type(stopped) is not bool:
+                raise ValueError(f"REFUSED: {arm}: accuracies in [0, 1] and a bool stop flag")
+    join = scores["JOIN"]
+    reading = {}
+    for other in ARMS[0], ARMS[2], ARMS[3]:
+        diffs = [j[0] - o[0] for j, o in zip(join, scores[other], strict=True)]
+        row = contrast(f"JOIN - {other} on B", diffs, bar)
+        reading[f"vs_{other}"] = row._replace(met=row.met and not row.degenerate)
+    n = len(join)
+    perm = reading["vs_JOIN_PERM"].diffs
+    sd = float(np.std(perm, ddof=1))
+    reading["mde_vs_JOIN_PERM"] = (bar + float(student.ppf(0.8, n - 1))) * sd / n**0.5
+    guard = [j[1] - f[1] + margin for j, f in zip(join, scores["FEED"], strict=True)]
+    reading["stopped"] = sum(j[2] for j in join)
+    row = contrast("JOIN - FEED on A + margin", guard, bar)
+    reading["guard"] = row._replace(met=row.met and reading["stopped"] == 0)
+    beats = [reading[f"vs_{o}"].met for o in ("FEED", "JOIN_RAND", "JOIN_PERM")]
+    if not reading["guard"].met or not beats[0]:
+        verdict, reason = "NOT_MET", "guard failed" if not reading["guard"].met else "no reuse"
+    elif not beats[1]:
+        verdict, reason = "NOT_MET", "more units, not these units"
+    elif beats[2]:
+        verdict, reason = "BUILD", "inheritance shown"
+    elif reading["mde_vs_JOIN_PERM"] <= 0.05:
+        verdict, reason = (
+            "ATTRIBUTION",
+            "pool growth with code-aligned rows helps; inheritance not shown",
+        )
+    else:
+        verdict, reason = "INCONCLUSIVE", "JOIN_PERM miss unpowered for 0.05"
+    reading["verdict"], reading["reason"] = verdict, reason
+    return reading
 
 
 def feed_u_contrasts(fed, direct, random):

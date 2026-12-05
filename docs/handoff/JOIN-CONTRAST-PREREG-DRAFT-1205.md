@@ -128,3 +128,20 @@ it goes back to C and D for a confirm before the freeze.
 
 Losing positions, recorded: margin 0.02 (r1); E = 400 as the B budget (r1 V-E); JOIN-PERM as a plain build gate rather
 than the attribution branch in item 2; "wait for a larger joined population" (C, for the record).
+
+### r2 wording folds (reviewer D, 09:18Z) and the seed gate
+
+- Item 2 gains its third outcome: **JOIN beats FEED but not JOIN-RAND = NOT MET for the join, "more units, not these
+  units".**
+- "Ties JOIN-PERM" is tested: the multiplicity-corrected JOIN - JOIN-PERM contrast is not superior AND the run was
+  powered for 0.05 (one-sided .05, power .8 minimum detectable effect of JOIN - JOIN-PERM <= 0.05). An unpowered miss
+  against JOIN-PERM reads INCONCLUSIVE, not "inheritance not shown".
+- Item 8, reviewer D's blocker: `feed_readout._build_seed` admitted only 9000-9099 and 9900-9999. It now carries a
+  dated, named widening for the proposed deciding block 772000-772063 (`JOIN_CONTRAST_DECIDING`), with its own red: a
+  seed outside the three named ranges still refuses. The block's claim line on the board is pending; the freeze waits
+  on it and on reviewer C's confirm.
+- The reading is built as `feed_readout.join_contrast_reading` (with `ARMS` and `permuted_row`), red-tested on
+  constructed scores in tests/test_join_contrast_reading.py: R1 planted reuse reads BUILD, R2 planted harm fails the
+  guard, R3 identical arms read NOT MET (zero-spread guard holds), the attribution, more-units and unpowered branches,
+  the stopped-seed rule, refusals, and JOIN-PERM's row law. R4 (a corrupt join row refused before any write) is
+  `test_join_row_digest_covers_the_unit_sign_and_encoder_row` in tests/test_join_leave.py.

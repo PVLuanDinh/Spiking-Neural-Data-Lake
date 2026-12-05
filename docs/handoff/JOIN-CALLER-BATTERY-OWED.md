@@ -13,4 +13,5 @@ Branch claude/project-thread-a4e6s9, base main f37dd1bf. UNCERTIFIED, NOT TO MER
 | option (c) encoder row helper + note r6 (P4d wiring gap named) | 99c4705, c9049d8 | full pytest (ran test_join_leave 14, passes), run_selfchecks, ruff clean |
 | left-unit mask index prebuilt at each leave (reviewer C note) | 653b5f0 | full pytest (ran test_join_leave + test_feed_readout, pass), determinism/replay gates, ruff clean |
 | _FloatTwin mask (reviewer D), prereg r2 DECIDED text, note r7 | 8ed4105 | full pytest (ran test_join_leave, test_feed_readout, twin/b3/join tests of test_recurrent_pool: pass), run_selfchecks (recurrent_pool R-b3 red), sample_size_gate on the prereg once frozen, ruff clean |
-| dormancy EXEMPT names leave_joined_unit | (exempt commit) | dormancy gate --assert + its self-check, ruff |
+| dormancy EXEMPT names leave_joined_unit | 7837ec2 | dormancy gate --assert + its self-check, ruff |
+| contrast reading + permuted_row + dated seed-gate widening (772000-772063) + prereg r2 wording | (reading commit) | full pytest (ran test_join_contrast_reading 11 + test_join_leave + test_feed_readout: pass), run_selfchecks (feed_readout main), sample_size_gate once frozen, ruff clean |
