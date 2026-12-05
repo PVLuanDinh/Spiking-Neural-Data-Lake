@@ -268,3 +268,17 @@ Losing positions, recorded: (a) join at admission; "a join can never be undone" 
 without the declared-law condition (C, round 1).
 
 First run on the live brain stays Luan's own yes.
+
+## r4, 2026-12-05 09:02Z: confirmations (reviewers C and D, relayed by the coordinator)
+
+- Item 6's clause reads "posed reads using it": the actor-carried feed through `percept_fed` on F32's reset fork of
+  THE reservoir. No wake-tick feed is invented. What is still missing is F32 landing and the posed-door pools
+  retiring.
+- Option (c) via the zero-pad law (`g5_readout_cells.pool_features` pads the 52-code to 64, "fixed, not tuned") is
+  available, with three disclosures: the row's scale is matched to the pool's encoder rows by a fixed registered rule,
+  never tuned; the unit computed latencies from ranks, and a padded weight row gives a linear drive, so the join carries
+  an approximation of what it learned (the joined-vs-feed-only contrast decides whether that is enough); on the wake
+  tick the row weights percept dimensions unrelated to the text code.
+- Join-row format for PR 34's reader (C and D): a pool tag on every join and leave row; a digest covering the joined
+  unit's sign and encoder row (`unit_crc`); leave rows refused by name by any reader that does not apply them; the
+  optional "model" key stays reserved for Phase B (PR 33).

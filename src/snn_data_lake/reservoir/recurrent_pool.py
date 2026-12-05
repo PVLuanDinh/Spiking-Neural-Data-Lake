@@ -321,6 +321,19 @@ def _lsm_draw(seed, n, k, w):
 JOIN_TAG = "g3-join"
 
 
+#: T117a r3 (docs/handoff/JOIN-CALLER-DESIGN-1205.md, DECIDED): a join row journals the prior source of
+#: every entry it re-points and a unit digest; a row without this schema is a v1 row (no leave possible)
+JOIN_SCHEMA = "join.v2"
+LEAVE_SCHEMA = "leave.v1"
+
+
+def unit_crc(sign, encoder_row):
+    """crc32 of a joined unit's own fields (its Dale sign and encoder row), which apply_join's params
+    fingerprint does not cover (PR 34 review point 2)."""
+    row = None if encoder_row is None else [float(x) for x in encoder_row]
+    return crc_json({"sign": int(sign), "encoder_row": row})
+
+
 def join_stream(join_seed, n):
     """The declared join seed stream of the join that makes unit n: random.Random over the string
     "g3-join|<join_seed>|<n>" (a str seed is hashed by sha512, the same on every run and platform),
@@ -598,6 +611,8 @@ class KernelLsmPool(LsmPool):
         self._kt = None
         self._s = None
         self._signs = None  # every born unit is unsigned; join() writes each joined unit's sign
+        self._joined = {}  # pool index -> {(row, slot): prior source} of each v2 join applied
+        self._left = set()  # pool indices of joined units that left (masked; N never shrinks)
         super().__init__(pre, w, config, form, w_in, **kwargs)
 
     # -- the host's tables -------------------------------------------------------------------------
@@ -756,15 +771,18 @@ class KernelLsmPool(LsmPool):
         retargeted = [[int(i), int(c)] for i, c in zip(*np.nonzero(matched), strict=True)]
         retargeted = [cell for cell in retargeted if rng.random() < chance]
         record = {
+            "schema": JOIN_SCHEMA,
             "n": n,
             "sign": sign,
             "seed": int(join_seed),
             "retargeted": retargeted,
+            "prior": [int(self.pre[i, c]) for i, c in retargeted],
             "pre_row": pre_row,
             "w_row": w_row,
             "encoder_row": None if encoder_row is None else [float(x) for x in encoder_row],
             "rows_without_sign": int(np.count_nonzero(~matched.any(axis=1))),
         }
+        record["unit_crc"] = unit_crc(sign, record["encoder_row"])
         return record
 
     def apply_join(self, record, *, dry=False):
@@ -802,6 +820,13 @@ class KernelLsmPool(LsmPool):
             raise ValueError("REFUSED: a retargeted entry lies outside the pool's rows and slots")
         if np.any(np.sign(self.w[cells[:, 0], cells[:, 1]]) != sign):
             raise ValueError("REFUSED: a retargeted entry's weight is not the unit's sign (C17)")
+        v2 = record.get("schema") == JOIN_SCHEMA
+        if v2:
+            prior = [int(p) for p in record["prior"]]
+            if prior != [int(self.pre[i, c]) for i, c in cells]:
+                raise ValueError("REFUSED: the journaled prior sources are not the pool's")
+            if int(record["unit_crc"]) != unit_crc(sign, record.get("encoder_row")):
+                raise ValueError("REFUSED: the join row's unit digest breaks its sign/encoder row")
         row = record.get("encoder_row")
         if (row is None) != (self.w_in is None):
             raise ValueError("REFUSED: an encoder row joins a pool with an encoder, and only one")
@@ -834,9 +859,70 @@ class KernelLsmPool(LsmPool):
             self._kt._acc[part][:] = grow_vector(old_kt._acc[part].tolist(), n + 1)
         self._kt.tick_index = old_kt.tick_index
         self._s = np.array(grow_vector(old_s.tolist(), n + 1, fill=False), dtype=bool)
+        if v2:
+            self._joined[n] = {(int(i), int(c)): p for (i, c), p in zip(cells, prior, strict=True)}
         if self.boundary is not None:
             self.boundary = self.params_fingerprint()
         return dict(record, n=n, sign=sign, boundary=self.boundary, params=staged)
+
+    # -- a joined unit leaves (T117a r3 point 2): a reversible mask, N never shrinks ----------------
+
+    def plan_leave(self, unit):
+        """The leave row for joined unit `unit`, never applied: every entry its join re-pointed that
+        still points at it goes back to its prior source, following the chain past units that left
+        (a later join that took the entry restores it at its own leave). REFUSED: a unit that is not
+        a v2-joined unit of this pool, or one that already left."""
+        if unit not in self._joined or unit in self._left:
+            raise ValueError(f"REFUSED: unit {unit} is not a joined unit that can leave")
+        restored = []
+        for (i, c), target in sorted(self._joined[unit].items()):
+            if int(self.pre[i, c]) != unit:
+                continue  # a later join holds the entry; its own leave restores it
+            while target in self._left:
+                target = self._joined[target][(i, c)]
+            restored.append([i, c, int(target)])
+        return {"schema": LEAVE_SCHEMA, "n": self.n, "unit": int(unit), "restored": restored}
+
+    def apply_leave(self, record, *, dry=False):
+        """Apply one leave row (the live leave and a restart's rebuild): the restored entries take
+        their prior sources back (weights kept), the unit's own row and encoder row are zeroed, and
+        its membrane, fired bit and in-flight charge go to rest, so it never fires again. The table
+        is recompiled and the boundary re-anchored. REFUSED, before any write: a row for another N,
+        a bundle in flight, a row that is not the plan this pool's history makes, or journaled
+        `params` that are not the staged ones. `dry` returns the staged params fingerprint."""
+        if int(record["n"]) != self.n:
+            raise ValueError(
+                f"REFUSED: the leave row is for N = {record['n']}, this pool has {self.n}"
+            )
+        if any(slot for ring in self._kt._rings for slot in ring):
+            raise ValueError("REFUSED: a delay ring holds an in-flight bundle at a leave")
+        unit = int(record["unit"])
+        plan = self.plan_leave(unit)
+        if [list(map(int, cell)) for cell in record["restored"]] != plan["restored"]:
+            raise ValueError("REFUSED: the leave row is not the plan the pool's joins make")
+        pre, weights = self.pre.copy(), self.w.copy()
+        for i, c, target in plan["restored"]:
+            pre[i, c] = target
+        weights[unit] = 0.0
+        syn = self._compile(pre, weights)
+        staged = self.params_fingerprint(syn, {"pre": pre, "w": weights})
+        expected = record.get("params")
+        if expected is not None and int(expected) != staged:
+            raise ValueError("REFUSED: the leave makes other params than its journaled fingerprint")
+        if dry:
+            return staged
+        self.pre, self.w, self._syn = pre, weights, syn
+        self._kt.syn = syn
+        if self.w_in is not None:
+            self.w_in[unit] = 0.0
+        self._kt.state.arrays["v"][unit] = 0.0
+        for part in range(self.p_parts):
+            self._kt._acc[part][unit] = 0
+        self._s[unit] = False
+        self._left.add(unit)
+        if self.boundary is not None:
+            self.boundary = self.params_fingerprint()
+        return dict(plan, boundary=self.boundary, params=staged)
 
     def fingerprint(self):
         """crc32 of the complete continuation state, independent of P: the percept count and the
