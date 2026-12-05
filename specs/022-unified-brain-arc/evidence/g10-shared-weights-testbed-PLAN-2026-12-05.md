@@ -262,7 +262,9 @@ cost here is a property of the freeze and says nothing about a brain that could 
 
 **Seeds.** TWENTY-FOUR new dev seeds, one read, no reserve. The block's seed numbers and its board line are
 written on the dated line below BEFORE any seed runs; no run starts while that line is empty.
-- Seed block (dated line): NOT YET CLAIMED as of r2.
+- Seed block (dated line, 2026-12-05 18:07Z, written before any seed ran): dev seeds 48258-48281, claimed on
+  the owner's board, SEEDS.md line 85 (one read, no reserve; order-key range 148258-148281 clear; board 87
+  lines, sha256 f1bf01196bae279ed2227e8c678432377c0d44a82b39dc0338db2aeeed4032f9).
 One read, no reserve; the world of a seed is its position in the block.
 Order: fresh rows; carried rows; the reading opened once. `plant.swap` must lose items on every seed.
 
