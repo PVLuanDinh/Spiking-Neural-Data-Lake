@@ -472,7 +472,7 @@ def main():
         except ValueError:
             pass
     try:
-        CarriedLakeEngine(".", 9900, "CARRIED", bind=None, B=1, teach_ticks=1)
+        CarriedLakeEngine(".", 9900, "CARRIED", bind=None, B=1, G=1, teach_ticks=1)
         raise AssertionError("red: no bind ran")
     except EngineRefused:
         pass

@@ -12,7 +12,14 @@ Luan (Dec 5): no batteries until a final full battery. Each part below is logged
 
 ## Owed beyond the battery
 
-- Re-run the tick counter and its reds against the one-grower T6 binding before any pilot.
+- Re-run the tick counter and its reds against the one-grower T6 binding before any pilot. "T6" means T6b or later:
+  T6a (2880e43c) does not remove the blocker; the G3 thread names the exact step in its record.
+- When the binding arrives the driver must take the grower's ledger: Grower.pose checks ledger identity by object,
+  so a loop built from make_ledger (a new Ledger each generation) would be refused.
+- Once settings are bound: show the replay setting's binding site is a metered call.
+- The pre-registration must pin the authored exchange rates: teach_ticks, one replay step = one tick, and G.
+- The exam driver (sealed scorer on a discarded copy of the arm's home) is not built here; owed with the red that
+  the arm is unchanged after a sitting.
 - Swap the fixture binder for the T6 binding; delete the posed-door smoke at T6.
 - Move-gate pin 346 collides with PR 25 (+1) and PR 27 (+1): each later landing re-pins.
 - unit_key follows R-KEY-UNIQUE once PR 18's ids land on this stack.
