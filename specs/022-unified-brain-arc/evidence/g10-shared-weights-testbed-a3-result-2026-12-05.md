@@ -1,6 +1,6 @@
-# G10 shared-weights testbed, amendment 3: result (2026-12-05) — UNREAD BY THE REVIEWERS
+# G10 shared-weights testbed, amendment 3: result (2026-12-05) — table confirmed by both reviewers (19:50Z)
 
-UNCERTIFIED draft, not to merge. Fills no rung. Dev read; the author's table, not a signed reading.
+UNCERTIFIED draft, not to merge. Fills no rung. Dev read; no disposition follows from it.
 
 Plan: `g10-shared-weights-testbed-PLAN-2026-12-05.md`, Amendment 3 (r1 frozen before the fixture look; r3
 confirmed by both reviewers at 1203737; r4 crash rule at 5860ffa, cleared by both). Seeds: dev 48665-48688
@@ -99,7 +99,26 @@ the old pair keeps a frozen lead of about 1.45; in `a` the lead passes to whiche
 Bare learner; all-new words only (reused words with different answers are outside this read; amendment 1's
 stream B cost stands apart); four later problems, two alternative pairs; no growth; 24 seeds; a dev read that
 fills no rung; nothing here is a claim about the engine. WHY `combined` pays +3.8 on the return problem is
-not measured. No summary of this read has gone to the owner; that waits for the reviewers.
+not measured.
 
 Sample size (P1): as the plan's amendment 3 section: 24 seeds; the co-primaries are counts (zero losses on
 every seed; 21 of 24 solved per later problem); both judged cells sit at the extremes (24 of 24 or 0 of 24).
+
+## The reviewers' reading (2026-12-05 19:50Z, both, relayed by the coordinator)
+
+Both reviewers CONFIRM the table at 6d9145f; each recomputed it from the filed rows (reviewer A from all
+2,592). `combined` ACCEPTED on all-new words; `protect.full` DOES NOT LEARN. What it means, merged from both:
+- `combined` is carried forward as the protection BASELINE, a candidate only. `answer.rows` is dropped (it
+  forgot on 11 of 24 seeds). The full freeze does not appear as G10's protection in any later plan.
+- It is "no forgetting, no harm", NOT compounding: its cost on new problems equals a fresh learner's, and the
+  return problem cost +3.8, cause unmeasured. No disposition follows; it fills no rung.
+- Must not be claimed: "never forgets" (0 on 24 seeds bounds the per-seed loss rate below about 12%);
+  anything about reused words, growth, the engine, the live learner, or "recursive"; that any partial release
+  is safe. `combined` is TOLD which lines are always on; an engine form would have to find them itself and
+  does not exist yet. Adopting the setting on the live chat learner is the owner's own yes.
+Next, in order, each with its own pre-data text and board seeds through the coordinator: (1) reused words
+with conflicting answers (stream B) under `combined` (Amendment 4 in the plan file); (2) the same read with
+growth once the real binding exists; (3) a comparison with G3's own retention guard (trial then commit) so
+the engine ends with ONE never-forget mechanism (P2); (4) a fixture look at the +3.8 return cost, criteria
+first (`g10-return-cost-look-CRITERIA-2026-12-05.md`); (5) about 59 seeds before any rung-filling retention
+claim at 5%.
