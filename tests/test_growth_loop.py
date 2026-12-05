@@ -1236,3 +1236,17 @@ def test_canonical_adapter_no_label_or_future_access(monkeypatch):
         for node in ast.walk(tree)
     ), "production contains a dataset lookup or held-out access"
     assert _canonical_snapshot(learner) == before
+
+
+def test_adjacent_base_seeds_share_no_candidate_stream():
+    """F25/G9 (G3 V7 keying): candidate u of base seed s and candidate u-1 of base seed s+1 drew the
+    SAME stream under `seed + counter`, so paired seeds were near-copies shifted by one unit."""
+    import random
+
+    from snn_data_lake.growth.growth_loop import candidate_stream_key as key
+
+    old = [random.Random(9100 + 1).random(), random.Random(9101 + 0).random()]
+    assert old[0] == old[1]  # the defect, as the old scheme computed it
+    assert random.Random(key(9100, 1)).random() != random.Random(key(9101, 0)).random()
+    keys = {key(s, u) for s in range(9100, 9110) for u in range(10)}
+    assert len(keys) == 100 and all(type(k) is str for k in keys)
