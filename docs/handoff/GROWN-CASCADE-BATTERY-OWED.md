@@ -92,3 +92,12 @@ Branch `claude/grown-cascade-design-1205`, stacked on PR 23 (`claude/project-thr
 - Pre-mortem: the most likely failure is a silent link drop on a path nobody reads. Paths that have been checked: posed save (now
   carried), chat deposit (cascade-timed), guard 2 (compares links), reconciler (reads links). Not yet checked: the
   single-unit callers listed above (they fail closed), and the G6 mask search (with its owner, under the signed wording).
+
+## OWED, dated 2026-12-05 23:17Z (plan reviewers A + B): assumed placement density
+G4 Part B ended REFUSED, so PR 36 (head 1c1a0ef5, reaching this branch through PR 23) adopts the placement density as
+ASSUMED (`placement.DENSITY_ASSUMED_PER_MM2 = 1.1e5`, `DENSITY_ASSUMED_SOURCE`), not measured. Two reds are owed on
+PR 45 once PR 23 carries PR 36:
+1. `DENSITY_ASSUMED_SOURCE` can never be a member of `grown_cascade.MEASURED_PLACEMENT_SOURCES` (the exact set is
+   guarded; adding it goes red).
+2. `check_wiring` refuses a linked admission whose positions (the unit's or a source's) carry the assumed source.
+**PR 45 may not merge into anything headed for main until both reds are green.**

@@ -209,3 +209,8 @@ exempt, with a red that a copy is never saved or journaled and a free `check_sil
 **Same-segment sources (reviewer D, 2026-12-05).** A link names only a unit of its reader's own segment: the growth
 loop dry-runs the admission against `learner.segment`, and `check_links` refuses any source not in it. A
 cross-segment source has no carried form in this build; carrying one would need its own plan.
+
+**Owed before PR 45 heads for main (plan reviewers A + B, 2026-12-05 23:17Z).** G4 Part B ended REFUSED and the
+placement density is adopted as ASSUMED (PR 36). Two reds must be green first: the assumed-density source can never be
+a member of `MEASURED_PLACEMENT_SOURCES` (exact set guarded), and `check_wiring` refuses a linked admission whose
+positions carry the assumed source. Built when PR 23 carries PR 36.
