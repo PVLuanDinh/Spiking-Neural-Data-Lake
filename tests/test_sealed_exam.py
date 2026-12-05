@@ -30,7 +30,7 @@ def test_rote_solved_const_censored_cost_counted_by_the_scorer(tmp_path):
     # solved = a STABLE run of solved reads plus a confirming read; the cost is where that run began
     assert (rote["solved"], rote["presentations"], rote["confirmed"]) == (True, EPOCH, True)
     assert rote["taught"] == n == tp.STABLE * EPOCH
-    assert (const["solved"], const["presentations"], const["taught"]) == (False, None, CAP)
+    assert (const["solved"], const["presentations"], const["taught"]) == (False, CAP, CAP)
     assert const["censored"]
     # the examinee's wire: labels on teach turns only; no seed, no score, no path
     sent = [json.loads(line) for line in wire]

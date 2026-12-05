@@ -1,4 +1,4 @@
-# G10 -- compounding, self-improving, recursive; and self-directed multi-step problem solving: top-goal amendment (DRAFT r4.1)
+# G10 -- compounding, self-improving, recursive; and self-directed multi-step problem solving: top-goal amendment (DRAFT r4.2)
 
 > **Status: DRAFT r3 amendment. UNCERTIFIED. NOT TO MERGE. No pre-registration is frozen and no brain has been run.**
 > - r0 = commit `688ba2cb`, written 2026-12-05 statically against `origin/main` `f37dd1bf`.
@@ -131,16 +131,28 @@ with no weight, the G10 menu is closed, so changing it later does nothing, and r
 be a new mechanism (reviewer A, from the code). Step size: lower bound above zero, upper bound below the full
 range, changes by a fixed factor, all pinned before data. *Losing: `_W0` stays, with a re-base rule (reviewer B).*
 
-**Cost.** Primary cost = presentations until solved, counted by the scorer. The budget B stays in TICKS, fixed and
-external, sleep replay steps included; not solved inside B = unsolved. WHERE the count lives is not settled
-(r4.1): reviewer B corrected that a driver cannot see ticks across the three-process layout; the compute limit is
-with both reviewers and is not folded here.
-Solved rate stays co-primary. Ticks and units admitted are reported beside the cost. The licensed sentence says
-"from fewer presentations within the same compute budget", never "at lower cost". *Losing: ticks as the primary
-cost.* Built toward this: `instruments/sealed_exam.py` serves a teach epoch and a fresh read after each one and
-counts the presentations. OWED and not yet buildable as written: no engine door today lets a process outside the
-brain count the brain's ticks; the tick counter needs a driver that owns the brain's stepping (named for the
-generation harness). Until then the scorer's presentation cap is a backstop, not B.
+**Cost and compute (DECIDED 09:14Z, both signed after crossing sides).**
+1. Primary cost = presentations until solved, counted by the scorer. The scorer keeps its own FIXED presentation
+   cap; an unsolved problem is censored at that cap (never at a count taken from another arm).
+2. Hard budget B in TICKS, counted by harness code inside the brain's process, outside the writable set, sleep
+   replay included; a sitting past B is censored. Reds: no setting names the counter; a planted high replay ratio
+   hits the budget and is censored; a brain that under-reports is still stopped. **Until that counter exists the
+   tick budget is NOT enforced and no claim run can start.**
+3. A guard only on what ticks cannot see: units admitted per sitting, and the examinee's CPU time measured by the
+   driver, each with a pinned margin; a breach = INCONCLUSIVE "bought with compute", final for the rung. The two
+   arms of a seed run interleaved on the same machine; both margins are pinned before data from the pilot's
+   seed-to-seed spread of those readings, never from a difference between arms. Ticks per presentation are
+   printed, report-only.
+4. The licensed sentence says "from fewer presentations within the same compute budget", never "at lower cost".
+Contrast reading (both signed): presentations better AND solved rate no worse by d, d pinned before data.
+*Losing: ticks as the primary cost; a guard with no hard budget (reviewer A); a hard budget alone (reviewer B).*
+
+**Design rule 3, dated change (2026-12-05, both signed).** "Two shams" becomes: SHAM-SELECT is required;
+SHAM-RANDOM is report-only, and is dropped if the pilot prices it high.
+
+**The "setting" kind may not reach the code path (reviewer A's condition before any range is pinned).** A setting
+skips `_forbidden`, so it must never carry an edit function: one that does is refused by the selector, and the
+code-apply loop refuses any setting outright. Both reds are built.
 
 **Exploration.** The selector stays greedy and that is reported; the pilot prints menu coverage, run lengths per
 candidate and distinct candidates tried; lock-in is an expected failure; RSI losing to SHAM-SELECT is a real NOT

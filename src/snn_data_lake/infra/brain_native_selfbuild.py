@@ -221,6 +221,8 @@ _SETTINGS = {
 def _setting_refusal(c):
     """Why a kind-"setting" candidate is illegal, or None if it is legal."""
     rng = _SETTINGS.get(c.get("target"))
+    if c.get("edit_fn") is not None:  # it must never reach the code-apply path (reviewer A)
+        return "a setting may not carry an edit function"
     if c.get("target") not in _SETTINGS:
         return "target is not a name in the writable set"
     if rng is None:

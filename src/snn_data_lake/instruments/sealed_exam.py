@@ -181,7 +181,8 @@ def serve(store, home, inp, out):
     except (ValueError, KeyError, TypeError) as exc:  # the examinee hung up or went off-protocol
         body.update(solved=False, abandoned=type(exc).__name__)
     # the cost: presentations taught when the stable run of solved reads BEGAN
-    onset = taught_at[len(ends) - tp.STABLE] if body["solved"] else None
+    # an unsolved sitting is censored at the scorer's FIXED cap, so no arm's score depends on another's
+    onset = taught_at[len(ends) - tp.STABLE] if body["solved"] else job["cap"]
     body.update(
         presentations=onset,
         taught=count["taught"],
@@ -314,7 +315,7 @@ def main(argv=None):
         closed = [r for r in read_scores(store) if r["kind"] == "closed"]
         got = [(r["solved"], r["presentations"], r["taught"]) for r in closed]
         stable = tp.STABLE * epoch
-        assert got == [(True, epoch, stable), (False, None, 12 * epoch)], closed
+        assert got == [(True, epoch, stable), (False, 12 * epoch, 12 * epoch)], closed
         assert n == stable and closed[0]["confirmed"] and closed[1]["censored"]
         assert not void_sittings(read_scores(store))
         sent = [json.loads(line) for line in wire]

@@ -19,7 +19,7 @@ def _cand(cid, target, kind, value=None):
         "kind": kind,
         "value": value,
         "rationale": "",
-        "edit_fn": lambda root: None,
+        "edit_fn": None if kind == sb.SETTING_KIND else (lambda root: None),
         "is_applied": lambda repo: False,
     }
 
@@ -74,6 +74,22 @@ def test_red_a_code_candidate_with_a_setting_target_is_refused(tmp_path, pinned)
 def test_red_a_value_outside_the_pinned_range_is_refused(tmp_path, pinned, value):
     ids, _ = _ids(tmp_path, [_cand("v", NAME, sb.SETTING_KIND, value)])
     assert ids == []
+
+
+def test_red_a_setting_carrying_an_edit_function_is_refused(tmp_path, pinned):
+    cand = dict(_cand("fn", NAME, sb.SETTING_KIND, 0.06), edit_fn=lambda root: None)
+    ids, log = _ids(tmp_path, [cand])
+    assert ids == [] and ("fn", "refused", "a setting may not carry an edit function") in log
+
+
+def test_red_the_code_apply_path_refuses_a_setting_even_with_an_edit_function(tmp_path, pinned):
+    from snn_data_lake.infra.self_build_loop import SelfBuildLoop
+
+    touched = []
+    cand = dict(_cand("fn", NAME, sb.SETTING_KIND, 0.06), edit_fn=touched.append)
+    loop = SelfBuildLoop(repo_root=str(tmp_path), enable=True, gate_fn=lambda: True)
+    (out,) = loop.run([cand])
+    assert out["status"] == "refused" and touched == []
 
 
 def test_red_an_unpinned_range_refuses_every_value_as_on_this_tree(tmp_path):
