@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r17)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r18)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -57,6 +57,9 @@
 > - **r17 (2026-12-05):** both reviewers' rulings on the generator contract (relayed 10:59Z) folded as section
 >   8c: what the no-growth stream may be read as, the co-primary cost on new codes, one world per seed, the
 >   planted forgetting arm, the closed shift list.
+> - **r18 (2026-12-05):** contract r1 confirmed by both reviewers (relayed 11:04Z): growth first; G2's open
+>   question O1 is not put to Luan for G10's sake. Folded: what counts as a new-code item, the single EXAM draw,
+>   the generator's dev block, and two dated owed rows for the growth stream (section 10).
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -567,7 +570,18 @@ Full text: `g10-generator-contract-DRAFT-2026-12-05.md` r1, section 2. Binding h
    dev read (OWED here); a crossover in best rate above across-seed noise on fresh dev seeds is required, else
    TUNED-FIXED is INCONCLUSIVE. Positive control: at least 7 of 8 KEEP and EXAM problems solved inside the cap
    at some rate in range.
-8. Fresh dev seeds are claimed on the board through the coordinator before any dev read.
+8. Fresh dev seeds are claimed on the board through the coordinator before any dev read. Claimed 2026-12-05
+   11:03Z, board line 69 ("G10 generator dev 8 + reserve 8, unspent"): dev 48226-48233, reserve 48234-48241.
+   The positive control's pass line (7 of 8) is written; its seed count is the eight dev seeds, one read.
+9. A NEW-CODE ITEM is an item whose LABELLED word is unmet by the carried home; the label follows that word,
+   so a new context word beside a met labelled word does not make the item new. In a problem with met words,
+   which of its words are the met ones (labelled or context) is fixed by the generator's rule and stated in the
+   contract before the dev read, because it changes the cost.
+10. One EXAM problem per generation makes each generation's exam cost a single draw. This is one of the
+    reasons the qualified rung is expected INCONCLUSIVE on v1 (with the three-generation length).
+11. Both reviewers (11:04Z): growth first. Unseen combinations of one linear rule would not remove the 44-code
+    ceiling on this learner and would only repeat the named floor, so O1 goes to Luan when G2 or G3 need it,
+    not for G10.
 
 ## 9. Dispositions
 
@@ -601,6 +615,8 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 | ranges for the four kinds of writable value; margins m, d; spread w and count k; the claimed effect; B, G, seeds, cap, looks | pilot and reviewers |
 | DONE 2026-12-05: the design instrument `instruments/g10_design.py` (joint sizing by simulation; null control; red: single-contrast sizing under-powers). Its inputs (effect, margin, correlations) are still OWED by the pilot | this thread |
 | seed block claim on the board | at freeze |
+| DATED 2026-12-05, owed before any growth stream: a SECOND capacity problem the Brain's posed path accepts. The adapter (PR 23 at 6213f824) accepts exactly one growable problem, c1d; i.S0C1 stays refused, ii.twin never licenses growth, ii.xor is not expressible. A two-problem growth sequence on a Brain home is therefore not possible yet. Reviewer A's route: a generated capacity class through the resolver port. Not assumed to exist. Also unmeasured: whether c1d solves on the posed path with the stack on | this thread (the generated class, a later generator version) with G2's author (resolver port); expiry 2026-12-31 |
+| DATED 2026-12-05, owed before beta's first use for G10: beta is read through G3's arm runner; a check on the posed path, with the problems actually posed there, that the value transfers | G3's thread and this thread; expiry 2026-12-31 |
 
 ## 11. Battery owed (this branch; no battery has been run on it)
 
