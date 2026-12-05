@@ -1,9 +1,10 @@
-# Shared-weights testbed on generated problems: PLAN (DRAFT r0, 2026-12-05)
+# Shared-weights testbed on generated problems: PLAN (DRAFT r1, 2026-12-05)
 
 > **Status: DRAFT plan, written before any seed. It fills no rung and makes no claim.** Decided in outline by
 > reviewers A and B (three rounds, both signed, relayed 2026-12-05 11:47Z); this file writes it out for their
-> confirming read. No seed is claimed yet: the dev block is asked of the coordinator and NOTHING runs before
-> the board claim. UNCERTIFIED; no battery run. Every cell that changes the learner is a DIAGNOSTIC arm: a
+> confirming read. r1 folds the ten items both reviewers signed (relayed 11:52Z and 11:53Z) and nothing
+> else; it is committed before any seed is run. Dev block claimed: seeds 48242-48249 (SEEDS.md line 71; one
+> read, no reserve). UNCERTIFIED; no battery run. Every cell that changes the learner is a DIAGNOSTIC arm: a
 > switch installed on the fixture's own learner instance, never a change to the learner in the tree. Adopting
 > one is its own dated amendment under G2's and G3's freezes.
 
@@ -23,7 +24,10 @@ registered problems with growth; cell names here are chosen to agree with it.
 
 ## 2. Streams
 
-- **A, all-unmet.** A new generator family `new4`, added by this dated contract line: 4 words per problem (two
+- **A, all-unmet.** A new generator family `new4`, added by this dated contract line (2026-12-05; TESTBED
+  ONLY: the sealed scorer refuses it, so it can never carry a reading; every slot except TRAIN and every
+  generation past its eleventh is refused, the closed-id-set red is extended to it, and the four original
+  families' golden digest is unchanged, a red; G2's author's confirmation is asked by the coordinator): 4 words per problem (two
   labelled, two context), ALL unmet by the learner; TRAIN slot only; a world's track is cut into consecutive
   blocks of four codes, so 11 problems per world (generations 0 to 10). No code is shared between problems,
   so paths (1) to (3) are the only ones.
@@ -42,11 +46,24 @@ mechanism added, except the last. The fresh learner of a cell carries the same s
 |---|---|---|
 | `a` | nothing: the learner as it is | a |
 | `nofill` | the deposit is taken off every input line that carries no word of the taught text, before the stabilizers run (the stabilizers still act on the whole row) | f.tail |
-| `norescale` | the stack's homeostatic row scaling is off | f.homeostatic |
+| `norescale` | all three stabilizers that rewrite a whole output row are off: the scaling above a ceiling (`homeostatic`), the inhibitory trim on every deposit (`ei`), the consolidation step (`consolidation`). The short-term gain, the metaplastic gate and the intrinsic rule stay on: they change a deposit's size or the cell, never the row | f.homeostatic + f.ei + f.consolidation together |
 | `rest` | between problems every output neuron rests 200 steps through the stack's own `relax` | b |
 | `replay` | after each teaching episode of the current problem, one episode of an earlier solved problem is taught (round robin, their own schedules) | c |
-| `protect` | when a problem is solved, the synapses its read depends on (every output neuron's weights on the input lines its texts use) are protected: after each later deposit they are put back, with their consolidation state | none; per synapse, never a whole row |
-| `combined` | declared now: no filler deposits, stabilizers acting only on the taught text's own input lines, and per-synapse protection at solve | e plus `protect` |
+| `protect.full` | when a problem is solved, every input line its texts' reads depend on, FILLER LINES INCLUDED (each line whose spike reaches the output before the read time), is protected on every output neuron: after each later deposit those weights are put back, with their consolidation state | d.syn |
+| `protect.words` | the same, the texts' word lines only (diagnostic: what is still lost goes through the filler lines) | none |
+| `combined` | declared now: no filler deposits, stabilizers acting only on the taught text's own input lines, and `protect.full` | e plus d.syn |
+
+`protect` is a HARD per-synapse freeze, never a whole row. On stream B it makes a stale context vote
+permanent: a met context word's line is a held line, so its old vote can no longer be unlearned.
+
+Two planted arms run beside the cells, so that the reads are known to be able to fail:
+- `plant.decay`: cell `a`, and between problems the weights on the earlier problems' own word lines are
+  decayed (multiplied by 0.1) on every output neuron. It MUST be seen to lose items at the end on every
+  seed; if it is not, "zero items lost" is unreadable for every cell. (The decay acts on the held lines only:
+  one factor over a whole row cannot change which label wins.)
+- the build check of `protect.full` and `combined` (tests, no dev seed): with ONE held line left unprotected
+  that line's weight is seen to move, and with none left out every held weight is bit-identical after later
+  teaching.
 
 `rest` carries its own control: the earlier problems are read item by item immediately AFTER each rest and
 before the next problem is taught, so what rest alone loses is counted separately from what the next problem
@@ -54,42 +71,56 @@ loses (the sister fixture's interim result is that rest alone loses items).
 
 ## 4. Reads, per cell and stream
 
-1. Cost of each TRAIN problem on the carried learner and on a fresh one; carried minus fresh.
+1. Cost of each TRAIN problem on the carried learner and on a fresh one; carried minus fresh, per problem
+   index, and over the SECOND HALF of the stream (A: problems 6 to 10; B: problems 9 to 16), which is where
+   line 1 is judged. Reported with it: the raw paired difference, its paired standard error across seeds,
+   and how many of the eight seeds were slower.
 2. At the end of the stream, every earlier TRAIN problem read item by item, learning off: items right when it
    was solved, items right at the end, items LOST. Also the worst loss at any problem boundary.
 3. Share of the carried learner's problems solved inside the cap.
-4. In `replay`, the replayed presentations are counted and reported apart from the cost.
+4. In `replay`, line 1 is judged on the current problem's own presentations; the total including the
+   replayed ones is reported beside it (the scale question).
 
 ## 5. Acceptance for a fix (all three; written before any seed)
 
-A cell is an ACCEPTED diagnostic fix on a stream if:
-1. the carried learner is no slower than the fresh one by more than a margin m. m is computed from the FRESH
-   rows alone, before any carried row exists: the fresh rows are run and written first, m = twice the
-   standard error across seeds of the fresh learner's per-seed mean cost in that cell and stream, and m is
-   written to its own file; only then is the carried run started;
-2. zero earlier items are lost at the end;
-3. the carried learner solves at least 7 of 8 of its problems inside the cap.
+1. **Cost.** d = the mean over seeds of (carried minus fresh), each seed's mean cost over the second-half
+   problems, fresh taken at the carried run's own episode order. The margin m comes from the fresh learner's
+   repeat-to-repeat spread: the fresh learner is run twice per seed under two episode-order seeds (the seed
+   itself and the seed plus 100000; the learner's own seed is the same in both), the paired
+   fresh-minus-fresh difference is taken per seed over the same problems, and m = twice the standard error
+   of its mean. m is computed per cell and stream from the fresh rows alone and written to its own file
+   BEFORE any carried row exists. Three outcomes:
+   - PASS: d <= m and d + 2 paired SE of d < 4 presentations (the dev read's smallest effect);
+   - NOT RESOLVED: d <= m but the interval d +/- 2 paired SE still reaches 4: the cell is not accepted;
+   - FAIL: d > m.
+2. **Nothing lost.** Zero earlier items lost at the end. For `protect.full` and `combined` this is true by
+   construction and is a BUILD CHECK, not a result; their real test is line 1 and line 3 as the protected
+   set grows (the per-problem-index table). Readable only if `plant.decay` loses items on every seed.
+3. **Positive control.** The carried learner solves at least 7 of 8 of its problems inside the cap.
 
-Anything else is NOT accepted. An accepted cell is a diagnosis ("this path carries the cost"), not a change to
-the brain. No cell is compared with another by a test; costs are reported side by side.
+A cell is an ACCEPTED diagnostic fix on a stream only with PASS on line 1 and lines 2 and 3 met. An accepted
+cell is a diagnosis ("this path carries the cost"), not a change to the brain. No cell is compared with
+another by a test; costs are reported side by side.
 
-Pre-written expectations (held weakly, recorded so a surprise is visible): `a` fails 1 on both streams and
-loses items; `nofill` and `norescale` each help on A; `rest` alone loses items; `combined` passes on A; B is
-worse than A in `a` by about the dev read's 4 to 15 presentations.
+Pre-written expectations (held weakly, recorded so a surprise is visible): `a` fails line 1 on both streams
+and loses items; `nofill` and `norescale` each help on A; `rest` alone loses items; `protect.words` still
+loses items through the filler lines; `combined` passes on A; B is worse than A in `a`. Limit: 0.06 is the
+FRESH learner's best rate and the carried learner's best was 0.02, so the carried penalty is measured here
+at the rate least kind to it, and the as-is gap will likely exceed the dev read's +4 to +15 presentations.
 
 ## 6. Seeds and order
 
-A freshly claimed dev block of EIGHT seeds, one read; the world of a seed is its position in the block. No
-reserve is asked: a second look is a new block by dated amendment. Order: board claim; fresh rows; margins
-written; carried rows; the reading opened once.
+Dev seeds 48242-48249 (claimed, SEEDS.md line 71), one read; the world of a seed is its position in the
+block. No reserve: a second look is a new block by dated amendment. Order: fresh rows (both episode
+orders); margins written; carried rows; the reading opened once.
 
 ## Sample size (P1)
 
 Eight seeds, the block's cap; not sized for power, and no test is made between cells. The measured SD used is
-the fresh learner's across-seed spread, which sets the margin (the target: carried minus fresh within two
-standard errors). The effect looked for is the sign and size of carried minus fresh, about +4 to +15
+the fresh learner's repeat-to-repeat spread (paired within seed), which sets the margin (the target: carried
+minus fresh within two standard errors of it). The effect looked for is the sign and size of carried minus fresh, about +4 to +15
 presentations in the dev read. One look, so no spending function; futility: a cell that fails any of the three
-lines is reported as not accepted and nothing further is tried on these seeds.
+lines, or is not resolved, is reported as not accepted and nothing further is tried on these seeds.
 
 ## 7. What this plan does not do
 
