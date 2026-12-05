@@ -1382,3 +1382,52 @@ EXPOSED (F32 probe). Line 49: 9106-9115 WITHDRAWN. Line 50: 9060-9070 F32 rerun 
 - **The verdict is bound** to the canonical incumbent with the plasticity stack off; C16 is re-run on the
   repaired stack before any confirmatory seed. The reds are also read at the confirmatory horizon (9,200 epochs).
 
+
+## DATED PRE-DATA AMENDMENT 2026-12-05 (d): the binding law for posed-path projections (DRAFT for reviewers C and D)
+
+Status: DRAFT text, pre-data (no confirmatory seed of G3, G9 or the join contrast has run). Decided by reviewers C
+and D over three debate rounds (coordinator relay 2026-12-05 09:32Z); written here ONCE, to be cited by the G9
+re-cut and the join contrast (PR 31), never restated there. Not in force until C and D confirm this wording.
+Nothing is built by this amendment.
+
+**Scope.** `config["projections"][unit_id]` on the posed path (`growth_loop.CanonicalGrowthAdapter`): the two
+members every admitted unit binds, "feed" (unit -> reservoir) and "return" (reservoir first spikes -> the unit's
+label attachments).
+
+**(d1) "feed": sparse, by the pool's join law, DERIVED, never stored.**
+- Law name: `feed.join-v1`. For each pool target i, in index order, whose entry is sign-matched to the unit (as
+  `recurrent_pool.draw_join` matches entries: weight sign equal to the unit's Dale sign), a coin with probability
+  2/(N+1) (`_retarget_p`, N the pool size at admission) decides whether the unit feeds i.
+- Weight of a kept entry: |uniform(0, w)| x the unit's sign, DIVIDED by the pool's input gain g (`config["g"]`),
+  w the pool's weight bound. One feed entry at full PSP therefore delivers one joined-unit synaptic event.
+- Stream: keyed by (seed, unit_id, target index); no two keys share a stream, and a column never depends on the
+  order units were admitted in.
+- Journal: the admit event carries the law name, the key and the column's digest, NOT the matrix. (As built the
+  adapter strict-zips the supplied column to pool size and journals the whole matrix; that changes with the build.)
+  A restore re-derives the column and refuses on a digest mismatch.
+- Out-degree: the expected out-degree is computed BEFORE any seed and must be at least k/2 and not under 4 (k the
+  pool's in-degree); otherwise the law is REFUSED for that pool configuration and the named fallback applies.
+  A unit whose draw gives zero targets is counted, never redrawn, and is VOID as a fed unit (reported, excluded
+  from fed-unit statistics by the rule fixed here, not after the data).
+- Named fallback (used only under the out-degree refusal, declared before any seed): a dense drive-unit column,
+  norm-matched to the encoder's live input columns, with a scale trigger.
+
+**(d2) "return": rows start at zero.** Red: within a small FIXED number of rewarded episodes at least one return
+weight leaves zero; if it does not, the named fallback is one small uniform signed value per row.
+
+**(d3) Consequences for G3's feed family (2.10 "Feed", C15).**
+- Under (d1) the "norm-matched random feed" arm (`grown_feed.random_feed`) draws from the same distribution as
+  the treatment. It is therefore NO LONGER A DECIDING ARM: it stays as a REPORT-ONLY invariance read (two draws
+  of one law should not differ; a difference is a finding about the instrument).
+- The control that decides whether the feed matters is ZERO FEED: the same admitted units with an all-zero feed
+  column, everything else equal. "Red: fed does not beat direct and random feed" (2.10) is re-read as: fed must
+  beat direct and ZERO feed (U, paired, same statistic and bar).
+- C15 ("the feed is wired": the random-feed arm must differ from the fed arm on the pool's carriers) is re-read
+  as: the zero-feed arm must differ from the fed arm on the pool's carriers; the random-feed carrier difference
+  is reported only.
+- No-dormancy call (G3's): `random_feed` is KEPT, because the report-only read consumes it; if that read is
+  dropped at the feed runner's build, the function is deleted with it.
+
+**Values this text leaves open, to be fixed by a dated line before any seed (asked of C and D):** the number of
+rewarded episodes in (d2)'s red; the size of (d2)'s fallback value; the fallback's scale trigger in (d1); and
+whether "sign-matched target" for a pool with unsigned entries follows draw_join's rule for sign-0 units.
