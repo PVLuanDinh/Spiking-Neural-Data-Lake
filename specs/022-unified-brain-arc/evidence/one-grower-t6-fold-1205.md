@@ -239,3 +239,87 @@ adds no new row type there yet. The first live restart on this build is still th
 changed; percept fingerprint re-read on the owner's machine). When T6c lifts the live-home refusal, the
 first live pose writes a new row type on the real lake: that is the owner's own yes and must be named so in
 the T6c record.
+
+## 10. T6c design lines (2026-12-05 ~11:55Z, for reviewers A and B; nothing built)
+
+T6c closes one-grower T6. Three pieces, in this order, each its own commit; C needs the owner's machine.
+
+**A. Taught admissions under the grower's guards (behaviour change; cloud-buildable).**
+Today a taught batch is admitted by `GrowthLoop._grow`: `make_admission` (labels + G7's gate, ticket),
+birth rows written before the install, `learner.admit`, then the spend row. The percept path's guards are
+written for a refit model (`admit_percept`: ticket spent first, guard 1 a scratch pruned fit, write-ahead
+journal, guard 2 the installed rows against the journal, install). They do not map one to one:
+- ticket first, write-ahead rows, label gate with `known_unit` from the ledger: the taught path already does
+  these in its own code. T6c makes the grower own the call: `GrowthLoop._grow`'s admission body moves behind
+  one `Grower.admit_taught(loop, units)` so there is one admission function per kind and both are in
+  `grower.py`. Red: rows byte-identical to T6b on the scripted runs and dev seed 9000.
+- guard 2 for taught units (NEW check): after `learner.admit`, the learner's own segment (unit id, w_in,
+  threshold, window, sign) must equal the batch's birth rows, else the batch is refused and growth closes.
+  At a re-pose after a restart the same check runs over the whole segment against the ledger (today an
+  unsettled count is the only read). Reds: a planted changed row, a planted missing unit, a planted extra.
+- the evaluation count: the taught source's candidate evaluations are recorded on the spend row already;
+  T6c adds them to the grower's one count so G10 can read percept and taught growth as one number (closes
+  the dated G10 row of section 8). Needs G10's read of what "one count" must contain.
+- NOT mapped, asked of the reviewers: guard 1 (a scratch pruned fit) has no taught analogue that I can
+  state; the percept retention hook at commit (prune every candidate that breaks retention) has none either,
+  and the taught path's retention is G3's C11, which is not built.
+
+**B. The Brain's side (PR 18's file, needs its holder).** `Brain`'s state report calls
+`grower.unposed_unsettled()` and adds a sleep count or wall time beside the row age. Lifting
+`_refuse_live_home` is NOT part of T6c's code: it is one line removed by its own commit after the owner's
+yes, because the first live pose writes a new row type (`taught_pose`) on the real lake.
+
+**C. The code move and the deletions (owner's machine for the A/B).** `Ledger` and the loop body move into
+`grower.py` as `TaughtProblem`; `tests/test_growth_loop.py` is ported; `GrowthLoop` and the bare path in
+tests are deleted; `NeurogenesisSelfImprove` is deleted only if CI1's frozen grower path no longer imports
+it (it does today, so this half likely stays owed past T6c and is said so). Needs: the percept fingerprint
+vs T5 on the owner's machine, PR 18's holder agreeing to the move of `growth_loop.py` content, stacked PRs
+35/36/40/44 told one day ahead, P2's "no deletion before its A/B".
+
+**Frozen plans and pins.** A changes no frozen value; it adds a refusal. C moves pinned source files (G2's
+VOID-on-landing pins, G5 D1's bound sources if they bind `growth_loop.py`): each holder re-takes its binding.
+
+**Questions.** (1) Is the new taught guard 2 wanted as stated, and is its restart form (whole segment vs
+ledger) a guard change needing the owner? (2) May piece A land before C? (3) Is "NeurogenesisSelfImprove
+stays while CI1's frozen path imports it" acceptable as a dated item?
+
+## 11. What G3's dev amendment that sets beta needs (for the coordinator; nothing started)
+
+- **What beta is.** The budget of the 2nd and later spending problems: beta x the median POSITIVE spend of
+  SOLVED problems. The plan fixes the mechanism and says only "[PROJECTION; fixed on dev seeds]"
+  (`taught_problems.BETA = None`, "set by the dated pre-data amendment, never by hand"). The RULE that turns
+  a dev read into a number is not written anywhere. That rule is the first thing the amendment owes.
+- **Which dev read.** It needs, on exposed dev seeds (9000-9015), a growth arm that SOLVES a capacity
+  problem with positive spend, then a second capacity problem's solo spend, so that beta can be set from
+  their ratio (my reading: e.g. the smallest value on the batch grid under which the second problem solves
+  on a stated share of dev seeds; the statistic is a choice the amendment must fix before the read).
+  Problems as the plan names them: (ii) first, then (i) S0C1 (the SEQUENCE family).
+- **Frozen.** First budget 52; whole batches only; zero-spend solves never enter the baseline; K = 3
+  budgets; the SEQUENCE family is separate with its own homes and ledger chain.
+- **Open.** The rule itself; the dev seeds used (all 16 or 8); what happens if no dev seed solves with
+  positive spend (then beta has no baseline to scale and the amendment must say so, P8).
+- **What it waits on.** (a) G2's repair: the canonical learner with its stack does not learn (ii) at all on
+  dev seed 9000, and C16's (ii) cell is UNREAD in G3; a spend measured stack-off is a measurement of a
+  learner that is not the confirmatory one. (b) The O1 contest: O1 changes which units a batch admits, so it
+  changes spend; a beta read before it would be re-read after. (c) No SEQUENCE runner exists (C11 shares it).
+- **Can start now, pre-data, no seed:** write the rule and the fallback as a dated draft for A+B; build the
+  SEQUENCE runner and its ledger unit check ({10, 20, 30} + one zero-spend solve gives beta x 20) on
+  fixtures. **Cannot start:** the dev read itself, until (a) and (b) close; a stack-off, pre-O1 dev read
+  could be run only as a labelled feasibility read that sets nothing.
+- **For G10 meanwhile:** no path grows a second problem on one home without beta. A G10 sitting design that
+  needs growth on several problems before the amendment would need its own ruling, not a default here.
+
+## 12. Folds on `accept_values` (2026-12-05 10:53Z relay; A+B confirmed 6f99bcd0)
+
+1. Static red `test_nothing_in_src_calls_accept_values` (call or name string): no settings source can reach
+   it. The reviewers asked for it to be named "in the same list as the code firewall"; that list is not on
+   this branch (it is G10's, PR 35), so the G10 thread adds this test's name to it when it re-merges. Owed.
+2. Refused while any taught problem has an unsettled batch (sized under the old values). Red.
+3. Refused on a ledger with no pose row. Red.
+4. The restore red now plants a `taught_values_change` row after the watermark as well as the pose rows.
+5. On the brain's grower the ledger's values are set only after every refusal has passed. The change row
+   carries `record` (the amendment's file path or commit) beside the dated note; an empty one is refused.
+6. **Live-restart ask, both row kinds.** T6c's record must name `taught_pose` AND `taught_values_change`:
+   the first live pose and the first use of `accept_values` on the live home are each the owner's own yes.
+7. For section 11 (A): G3's beta amendment must also say how units spent under the old values count once
+   beta is set, and its dated note carries the amendment's commit sha.
