@@ -72,7 +72,29 @@ def test_online_engines_via_grower_are_byte_identical(seed, name):
 _ROOT = Path(__file__).resolve().parents[1]
 _T0_JSON = _ROOT / "specs/022-unified-brain-arc/evidence/g3-t0-baseline.json"
 _CENSUS = ("total", "reachable", "exempt", "dormant")
+# View keys added after T0's capture -> the commit that added them. Each is admitted only when
+# T0's view lacks it and the new value is 0, so a fault counter that FIRES still reds.
+_ADDED_KEYS = {
+    "snap.cognition.episode_write_faults": "e7353fd0",
+    "state.episode_write_faults": "e7353fd0",
+    "snap.cognition.sleep_faults": "34e87b75",
+    "state.sleep_faults": "34e87b75",
+}
 _KEY = "snap.derived.coverage_{}"
+
+
+def _admitted(k, old_view, new_view):
+    return k in _ADDED_KEYS and k not in old_view and new_view.get(k) == 0
+
+
+def test_added_view_key_admitted_only_absent_from_t0_and_zero():
+    k = "state.sleep_faults"
+    assert _admitted(k, {}, {k: 0})
+    assert not _admitted(k, {}, {k: 1})  # a fault that fired
+    assert not _admitted(k, {k: 0}, {k: 0})  # T0 already had it: plain drift rules
+    assert not _admitted("state.undeclared", {}, {"state.undeclared": 0})
+
+
 _needs_t0 = pytest.mark.skipif(
     not _T0_JSON.exists(),
     reason="R2 needs g3-t0's committed g3-t0-baseline.json (thread G3-T0B); absent in this tree",
@@ -314,7 +336,11 @@ def test_brain_five_arm_matches_t0(tmp_path):
     for o, n in zip(old["arms"], new["arms"], strict=True):
         assert (o["seed"], o["arm"]) == (n["seed"], n["arm"])
         assert not _census_drift(_census_of(o["view"]), _census_of(n["view"]), delta)
-        drift = [k for k in t0._diff(n["view"], o["view"], t0.WALL_CLOCK) if k not in census]
+        drift = [
+            k
+            for k in t0._diff(n["view"], o["view"], t0.WALL_CLOCK)
+            if k not in census and not _admitted(k, o["view"], n["view"])
+        ]
         rest = {k: (o[k], n[k]) for k in o if k not in ("view", "wall_s") and o[k] != n[k]}
         if drift or rest:
             bad[(o["seed"], o["arm"])] = (drift, rest)
