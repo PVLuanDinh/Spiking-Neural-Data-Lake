@@ -94,3 +94,40 @@ Measures per (stream, seed, arm):
 m = 32; margin 0.10; the rate guard bands; cap 106; JOIN-C's source; whether BORN-LARGE should also be read with its
 born units' wiring held equal to BASE (not possible by the factory law: a new realization at a new n). That last
 point is disclosed: C2 is "join vs a fresh birth", not "join vs the same pool born bigger".
+
+---
+
+# Rung 5b: posed, on the three-turn i.* family. Text DRAFT r0 (2026-12-05; nothing runs, prerequisites open)
+
+## What the posed path does on a three-turn episode (landing holder's read-only check, relayed 11:41Z)
+
+Checked at F32 9f57c8d3, readout/posed_problem.py `PosedActor._effect` lines 663-772; landing runs the same loop.
+- **Pool state is carried across the turns of one episode.** `pool.reset_carriers()` runs once at the start of the
+  event (line 684). Then `pool_features(pool, text, feed=feed)` runs per turn, with no reset between turns.
+- **Context turns step the pool.** Every turn is one percept, one tick, of that turn's 52-code.
+- **The read uses the PROBE turn's features alone.** `features` is overwritten each turn, and the learner sees only
+  the last turn's 256-vector. Earlier turns reach the read only through carried pool state.
+- **The grown units' feed is recomputed per turn**, not accumulated.
+- **What this allows.** On the three-turn i.* family a joined unit's outgoing synapses CAN reach born units at turns 2
+  and 3. Fixture: 1 to 62 of 8,192 born cells changed at a second turn, 0 at the first.
+- **The effect is shallow, stated now:** at most two ticks of recurrent delivery before the probe read. A null here
+  speaks only to a two-tick join, never to the join at depth.
+
+## Problem pair and arms
+
+A = i.S0C1 first (B = i.S0C0 by the A3 written rule). Arms as frozen r2: FEED, JOIN, JOIN-RAND, JOIN-PERM, paired by
+seed, A's growth the shared prefix (A1 condition 1), with the A2 feed law and its folds.
+
+## Prerequisites (from others, before any text freezes)
+
+1. **The adapter diagnosing with history** (G3 thread; read by A and B). Today i.S0C1 is refused by the adapter (8
+   taught episodes read as 4 texts twice under history=False). The screen's certificate call must then pass
+   history_texts as the adapter does, so STATE / STATE+CAPACITY become reachable.
+2. **A JOIN-arm reader.** On PR 31 no readout widening exists: the learner sees a 256-vector, and nothing grows a
+   neuron's synapse count (finding 2). The "readout widening law" for the rank-coded learner is its own row (C+D item
+   6). Until it exists, JOIN on the posed path can only mean pool membership seen through the born 256 features at
+   turns 2-3, and that is the only JOIN this rung would measure. Say so in the frozen text.
+3. **The certificate's meaning.** If a history-aware read would change the certificate's meaning, a new pinned
+   two-turn problem comes under its own amendment instead of i.S0C1.
+
+Nothing is drafted further until prerequisite 1 has a sha, so the screen's call can be written against it.
