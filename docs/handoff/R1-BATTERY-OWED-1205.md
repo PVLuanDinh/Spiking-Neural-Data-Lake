@@ -6,7 +6,7 @@ UNCERTIFIED, NOT TO MERGE.
 
 | part | commit | what ran in the cloud | owed |
 |---|---|---|---|
-| DRAFT R1-CAMP-A1/A2: learner journal keeps chronology; legacy teach targets are live labels; red/green tests | (this commit) | tests/test_r1_campaign.py + tests/test_r1_static.py (single files, not a battery) | full battery; both reviewers' reads of the DRAFT amendments |
+| DRAFT R1-CAMP-A1/A2: learner journal keeps chronology; legacy teach targets are live labels; red/green tests | 6970dab | tests/test_r1_campaign.py + tests/test_r1_static.py (single files, not a battery) | full battery; both reviewers' reads of the DRAFT amendments |
 
 ## Runs owed on Luan's machine (none may run in the cloud; all after reviews, "campaign DONE" and a host release)
 
