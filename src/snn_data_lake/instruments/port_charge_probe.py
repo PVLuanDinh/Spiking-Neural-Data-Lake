@@ -757,7 +757,10 @@ def record_engine_charge():
         record_attribution(
             edge,
             m["measured"],
-            "replay_twice (GAP5): "
+            "replay_twice (GAP5), MEASURED IN THE PROBE, NOT ON THE BRAIN'S TICK PATH (the "
+            "default tick reaches none of the engine edges, DESIGN-E5.md section 5); it shows the "
+            "EXISTENCE of charge, not its size (recorded at one fixture seed, seeds 0-9 swept "
+            "before recording, 10/10): "
             + _ENGINE_PROVENANCE[name]
             + "; the dead-stream control (every frame = the pin) held; port_charge_probe's "
             "self-check re-measures and requires `measured` to reproduce",

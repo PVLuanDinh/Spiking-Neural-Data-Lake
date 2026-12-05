@@ -211,7 +211,13 @@ class GradedUnbound(RuntimeError):
 class KeyFanIn(RuntimeError):
     """Two producers delivered KEYS to one key port in the same tick. arbitrate's L2-norm winner
     means nothing over ids, and a key port's declared reason is one id at a time (GAP5 V1), so
-    the second id is REFUSED, never silently dropped."""
+    the second id is REFUSED, never silently dropped.
+
+    WHO CATCHES IT (reviewer C): today nobody on a tick thread -- no tick-path consumer polls a
+    key port (the engine edges are measured in port_charge_probe only), so it propagates to the
+    caller and fails loud. OWED by the first tick-path key consumer (docs/handoff/
+    GAP5-BATTERY-OWED.md): catch it, count it, and take NO verdict that tick (refuse, never
+    pick one of the ids)."""
 
 
 #: the frame's name-length byte carries the producer name's length in its low 7 bits; the

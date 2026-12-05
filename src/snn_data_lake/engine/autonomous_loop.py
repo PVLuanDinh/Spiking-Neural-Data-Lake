@@ -410,6 +410,9 @@ class AutonomousArm:
         self._dopa = self._lhb = self._valence = None  # lazily built on the first rewarded tick
         self._da_level = 0.0  # last phasic dopamine level in [0,1]
         self._rpe = 0.0  # last reward-prediction error (the dopamine signal)
+        # GAP5 (reviewer D): a failed dopamine read is COUNTED, never silent -- the handler below
+        # kept the old level with no trace, and the live tonic read now raises if it is missing
+        self._da_read_failures = 0
         # opt-in COVERT ATTENTION (gap #8): a spiking reticular (TRN) gate selects the salient modality
         # band, divisive normalization gives contrast constancy, and the claustrum binds co-active
         # modalities. READOUT-ONLY: it MEASURES attention over the percept and never masks the learner's
@@ -2332,7 +2335,7 @@ class AutonomousArm:
                         da = _tonic * (self._lhb.dopamine(predicted=pred, received=r) / _lhb_base)
                     self._da_level, self._rpe = round(float(da), 4), round(float(rpe), 4)
                 except Exception:
-                    pass
+                    self._da_read_failures += 1  # counted: _da_level kept its last value
             if (
                 reward_fn is not None
             ):  # the task-reward-only paths (replay + latent goals), unchanged

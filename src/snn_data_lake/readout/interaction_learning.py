@@ -2799,9 +2799,11 @@ def declare_ports(manifest):
     # and check_types enforces unit EQUALITY along the edge (engine/wiring_manifest.py:
     # 202-223) -- a consumer-only "signed" unit reds the edge, and inventing a unit is
     # refused. OFF the wire, the deposit's third factor is SIGNED: the posed-path producer
-    # converts the modulator's output in BrainProducer.to_signed
-    # (instruments/g5_readout_cells.py:619-623, applied at :639) to [-1,+1], and this
-    # module's own interact TEACHING branch (the method above) deposits -1.0 directly --
+    # converts the modulator's LEARNING-RATE GAIN to [-1,+1] through THE one conversion,
+    # competence_executive.DopamineModulator.signed_factor (GAP5 V2; BrainProducer.to_signed
+    # delegates to it), and this
+    # module's own interact TEACHING branch (the method above) deposits -1.0 directly (its
+    # own producer and port since GAP5 V2: brain.teach_out -> teach_in, below) --
     # values level01 cannot carry. The manifest has no signed unit and no way to name a
     # hop, so the MISMATCH stays disclosed (here and in LANE-REPORT-E5.md) as a FINDING:
     # this row names the WIRE's payload; the sign is added beyond the port, off the
