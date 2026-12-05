@@ -191,3 +191,18 @@ stacked learner. Numbers below are PR 23's, on dev seeds; none was measured on t
 
 Not adopted: "the commit read is the only cover"; a "not fewer" progress gate at commit (withdrawn: no
 progress gate at commit, reads are report-only).
+
+### r3 additions (2026-12-05 17:22Z): reviewer B's confirm of the r3 text (reviewer A's reading still to come)
+
+1. **Where they differ, r3 wins over sections 1 to 7 and r2.** Section 2's target property 4 and section
+   5's R-REUSE still describe direct reuse through the later problem's own output synapses. r3 item 3
+   forbids that by default; read both as replaced by "reuse through a link, old unit's outputs
+   bit-identical afterwards".
+2. **Own-lines rule, paired form (item 4).** A row rewrite touches only the lines the deposit touched. It
+   is never "no deposits on the always-on lines" by itself: that form alone was shown harmful.
+3. **"A unit a held text reads through" (item 3).** Any unit that fires on any taught text of the solved
+   problem, whichever problem it was born for, worked out when the problem is solved. This decides which
+   rows the freeze writes. (Reviewer B's reading; an amendment follows here if reviewer A's differs.)
+4. **Risks, two dated facts (PR 23, six dev seeds, not this port).** The grown route is confirmed: masking
+   the new units out of held reads gave zero loss at every read. The lines form and the firing form each
+   held zero loss only beside the own-lines rule; alone each lost every held item.
