@@ -241,3 +241,26 @@ def test_the_all_eligible_arm_masks_every_problems_born_units_and_judged_legacy_
     assert [u.active for u in staged["ii.twin"].units] == [False, True]
     assert bound.evaluate(full) == first
     bound.check_reversible()
+
+
+def test_a_taught_pair_read_goes_through_the_masked_grown_context(registry):
+    from snn_data_lake.readout.posed_problem import actor_context
+
+    actors, births, _ = registry
+    brain = _stub_brain(actors)
+    ixn = brain.brain._ixn
+    live = ixn._g9_context = actor_context(actors["ii.xor"])
+    seen = []
+    respond = ixn.respond
+
+    def spy(stimulus):
+        seen.append([u["active"] for u in ixn._g9_context["units"]])
+        return respond(stimulus)
+
+    ixn.respond = spy
+    bound = pb.posed_bound(actors, "ii.xor", births, brain=brain)
+    mask = list(jms._full(bound.n))
+    mask[bound.domain.index(("unit", 1))] = False
+    bound.evaluate(mask)
+    assert seen and all(row == [True, False] for row in seen), "the read saw the MASKED units"
+    assert ixn._g9_context is live, "the live grown context is put back after every read"

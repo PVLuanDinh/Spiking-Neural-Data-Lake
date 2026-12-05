@@ -215,20 +215,63 @@ def old_task_sets(actors, problem_id):
     return jms.RetentionSets(select, final)
 
 
-def posed_bound(actors, problem_id, birth_records):
+def _legacy_read(brain, staged, item):
+    """One legacy old-task item, learning OFF. A taught-pair read goes through the chat learner, whose
+    drives add the grown units' `out` weights (`chat_grown_drives`): for the read, the learner's grown
+    context is the MASKED staged actor of the problem it is bound to, and is put back after. This is the
+    one read that sees a dropped readout element (a posed read never uses `out`)."""
+    from snn_data_lake.instruments import g6_legacy_adapters as la
+    from snn_data_lake.readout.posed_problem import actor_context
+
+    ixn = brain.brain._ixn
+    live = getattr(ixn, "_g9_context", None)
+    if item[0] != "ixn" or live is None:
+        return la.read_legacy(brain, item)
+    g._need(live["problem_id"] in staged, "the chat learner's grown context has no staged actor")
+    ixn._g9_context = actor_context(staged[live["problem_id"]])
+    try:
+        return la.read_legacy(brain, item)
+    finally:
+        ixn._g9_context = live
+
+
+def _with_taught_pairs(posed, brain):
+    """Old posed problems plus the chat learner's taught pairs (index-parity split), when there are any."""
+    from snn_data_lake.instruments import g6_legacy_adapters as la
+
+    select, final, _ = la.legacy_task_sets({"ixn": la.legacy_tasks(brain)["ixn"]})
+    return jms.RetentionSets(posed._select + tuple(select), posed._final + tuple(final))
+
+
+def _route(brain):
+    def route(r, staged, item):
+        if item[0] in ("ixn", "ll"):
+            return _legacy_read(brain, staged, item)
+        return r.route_old(staged, item)
+
+    return route
+
+
+def posed_bound(actors, problem_id, birth_records, *, brain=None):
     """The solved-problem arm (2.4 (i)) of one posed problem of a registry (`Brain._g9_actors` or a
-    constructed one): real domain, real refit, real reads."""
+    constructed one): real domain, real refit, real reads. With `brain`, the chat learner's taught pairs
+    are an old task too, read through the masked grown context (the readout elements' only consumer)."""
     reader = PosedReader(actors, problem_id, birth_records)
     actor = actors[problem_id]
     domain = g.solved_domain(reader.base, birth_records, problem_id)  # other problems: never masked
+    retention = old_task_sets(actors, problem_id)
+    if brain is not None:
+        retention = _with_taught_pairs(retention, brain)
     return g.BoundMaskProblem(
         reader.base,
         domain,
         tp.PROBLEMS[problem_id],
         actor.factory["seed"],
         reader,
-        old_task_sets(actors, problem_id),
-        retention_route=lambda r, staged, item: r.route_old(staged, item),
+        retention,
+        retention_route=_route(brain)
+        if brain is not None
+        else lambda r, staged, item: r.route_old(staged, item),
     )
 
 
@@ -252,11 +295,6 @@ def eligible_bound(brain, problem_id, birth_records):
     posed = old_task_sets(actors, problem_id)
     retention = jms.RetentionSets(posed._select + tuple(select), posed._final + tuple(final))
 
-    def route(r, staged, item):
-        if item[0] in ("ixn", "ll"):
-            return la.read_legacy(brain, item)
-        return r.route_old(staged, item)
-
     return g.BoundMaskProblem(
         reader.base,
         g.eligible_domain(reader.base, birth_records, adapters),
@@ -264,6 +302,6 @@ def eligible_bound(brain, problem_id, birth_records):
         actors[problem_id].factory["seed"],
         reader,
         retention,
-        retention_route=route,
+        retention_route=_route(brain),
         adapters=adapters,
     )

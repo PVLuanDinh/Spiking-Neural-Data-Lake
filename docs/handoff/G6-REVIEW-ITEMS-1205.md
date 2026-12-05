@@ -15,6 +15,9 @@ and the builder's recommendation. The build continues on the recommended reading
 - Options: (1) keep readout elements in the domain and add a chat-path retention read on the same staged
   population (a dropped out weight the chat path uses then fails retention); (2) remove readout elements
   from the solved-problem domain and say so in a dated amendment; (3) leave as is and disclose.
+- Built since on reading (1): `g6_posed_binding._legacy_read` reads the chat learner's taught pairs with
+  its grown context set to the masked staged actor (put back after each read). It only judges anything
+  when the brain has taught pairs and the chat learner is bound to a posed problem's units.
 - Recommended: (1). It keeps the plan's domain and makes the search answer for the one consumer of those
   weights. Cost: one more learning-OFF read per evaluation.
 
