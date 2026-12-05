@@ -575,3 +575,25 @@ def test_malformed_effect_is_refused_before_append_and_restart_recovers():
         restarted = _restart(private)
         assert restarted["fault"] is None
         assert restarted["semantic"] == expected
+
+
+def test_unit_rows_refuses_a_linked_unit_and_restore_refuses_link_keys():
+    """Rows carry no links yet, so a linked unit would be saved as an unlinked one and restore
+    cleanly with different behaviour (reviewer D, 2026-12-05). Both sides fail closed until rows
+    carry links."""
+    from types import SimpleNamespace
+
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.readout.posed_problem import PosedRefused, unit_rows, units_from_rows
+
+    unit = GrownUnit(1, (0.0,) * 52, 1.0, 12, 1, (0.0,) * 6)
+    rows = unit_rows((unit,))
+    assert units_from_rows(rows, 6) == (unit,)  # control: an unlinked unit still round-trips
+    fields = {name: getattr(unit, name) for name in unit.__dataclass_fields__}
+    # control: an EMPTY link tuple is an unlinked unit, same rows
+    assert unit_rows((SimpleNamespace(**{**fields, "pre": ()}),)) == rows
+    linked = SimpleNamespace(**{**fields, "unit_id": 2, "pre": ("a link",)})
+    with pytest.raises(PosedRefused, match="linked unit"):
+        unit_rows((unit, linked))
+    with pytest.raises(PosedRefused, match="unit carrier fields"):
+        units_from_rows([{**rows[0], "pre": []}], 6)
