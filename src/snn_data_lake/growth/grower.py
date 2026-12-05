@@ -915,6 +915,24 @@ class Grower:
         self.percept = percept
         self.problems = {"percept": percept}
 
+    def pose(self, loop):
+        """One-grower T6 (first step): a taught problem's grow-attempt loop joins THE grower. It must write
+        the grower's own ledger (one grower, one ledger) under an id no other problem holds."""
+        ledger = getattr(self.percept.engine, "unit_ledger", None)
+        if ledger is None or loop.ledger is not ledger:
+            raise AdmissionRefused(
+                "a taught problem joins the grower only on the grower's own ledger"
+            )
+        if loop.problem_id in self.problems:
+            raise AdmissionRefused(f"problem {loop.problem_id!r} is already held by the grower")
+        self.problems[loop.problem_id] = loop
+
+    def run(self, problem_id):
+        """Run one posed taught problem's loop; the standing percept problem grows on `tick`, never here."""
+        if problem_id == "percept" or problem_id not in self.problems:
+            raise AdmissionRefused(f"no posed taught problem {problem_id!r}")
+        return self.problems[problem_id].run()
+
     def observe(self, features, category):
         return self.percept.engine.observe(features, category)
 
