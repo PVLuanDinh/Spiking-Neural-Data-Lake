@@ -101,8 +101,10 @@ PROBE_VECTORS = 4  # frozen with carrier item 2; a change is a new carrier schem
 #: 0/1 vectors in the pool's own form (T_in = 1 fired mask), one line in ten set: real inputs are
 #: these, almost every line ties, and the tie order in rank_code decides the answer
 PROBE_MASKS = 2
-#: (problem_id, exception type) of every carrier saved UNBOUND in this process; tests count it
+#: (problem_id, exception type) of the first UNBOUND_CAP carriers saved UNBOUND in this process;
+#: tests count it. Capped so an always-on daemon cannot grow it without bound (stderr has all).
 UNBOUND_SAVES = []
+UNBOUND_CAP = 64
 
 
 def _probe_host():
@@ -148,8 +150,9 @@ def behaviour_digest(reader):
             out.append([float(twin._drive(n, code)) for n in twin.neurons])
 
     read()
-    # one teach step on EACH outcome (right, wrong), never chosen by the twin's own answer: the
-    # first on a continuous vector, the second on a pool-form mask
+    # two teach steps, never chosen by the twin's own answer: the first on a continuous vector,
+    # the second on a pool-form mask. "One per outcome (right, wrong)" is exact for the producer
+    # and bypass arms only; the label-taught arms take two fixed labels, and NOTUNE takes none.
     for i, (outcome, vector) in enumerate(zip(PD_OUTCOME, (vectors[0], vectors[-1]), strict=True)):
         feedback = reader.labels[i % len(reader.labels)]
         if producer is not None:
@@ -351,7 +354,8 @@ class OwnedPartDReader:
         except Exception as exc:
             import sys
 
-            UNBOUND_SAVES.append((self.problem_id, type(exc).__name__))
+            if len(UNBOUND_SAVES) < UNBOUND_CAP:
+                UNBOUND_SAVES.append((self.problem_id, type(exc).__name__))
             print(
                 f"posed carrier {self.problem_id} saved UNBOUND, behaviour probe raised: "
                 f"{type(exc).__name__}: {exc}",

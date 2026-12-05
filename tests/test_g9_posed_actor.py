@@ -1410,21 +1410,88 @@ def test_only_named_call_sites_opt_in_to_a_posed_code_crossing():
     assert found == {"tests/test_g9_posed_actor.py"}, found
 
 
+def _brain_sites(root):
+    """Every file outside brain.py with a Brain construction not pinned to persist=False, and how
+    it may persist: "true" (persist=True), "expr" (a computed persist), "kw" (**kwargs), "env"
+    (no persist argument, so the operator's environment decides)."""
+    import re
+
+    call = re.compile(r"(?<!\w)(?:make_brain|Brain)\(")
+    found = {}
+    files = [p for top in ("src", "tools", "integrations") for p in (root / top).rglob("*.py")]
+    for p in files + list(root.glob("*.py")):
+        if p.name == "brain.py":
+            continue
+        text = p.read_text(encoding="utf-8", errors="replace")
+        code = "\n".join(
+            line
+            for line in text.splitlines()
+            if not line.lstrip().startswith(("def ", "class ", "#"))
+        )
+        kinds = set()
+        for m in call.finditer(code):
+            end, depth = m.end(), 1
+            while depth and end < len(code):
+                depth += (code[end] == "(") - (code[end] == ")")
+                end += 1
+            args = code[m.end() : end - 1]
+            if re.search(r"persist\s*=\s*False\b", args):
+                continue
+            if re.search(r"persist\s*=\s*True\b", args):
+                kinds.add("true")
+            elif "persist" in args:
+                kinds.add("expr")
+            else:
+                kinds.add("kw" if "**" in args else "env")
+        if kinds:
+            found[p.relative_to(root).as_posix()] = (
+                "+".join(sorted(kinds)),
+                "void_on_crossing(" in text,
+            )
+    return found
+
+
 def test_every_persisting_brain_caller_is_listed_with_its_campaign_disposition():
-    """Static red (joint text point 3). A source file that builds a persisting Brain is listed
-    here; one that reads campaign numbers must call the one shared crossing check."""
+    """Static red (joint text point 3; reviewer D's follow-up 2). Keyed on Brain CONSTRUCTION,
+    not on the literal text persist=True: with no persist argument the environment decides, so
+    every construction not pinned to persist=False is a site that may persist. Each is listed
+    with how it may persist and whether it reads campaign numbers across a restart; a site that
+    does must call the one shared crossing check. A new site, or one whose kind changes, is red."""
     from pathlib import Path
 
-    src = Path(__file__).resolve().parents[1] / "src" / "snn_data_lake"
-    listed = {  # True = reads campaign numbers across a restart
-        "gates/move_gate.py": False,
-        "instruments/replay_hydration.py": False,
-        "reasoning/spike_chat_lake.py": False,
+    s = "src/snn_data_lake/"
+    listed = {  # file: (kind, reads campaign numbers across a restart)
+        s + "engine/autonomous_loop.py": ("env", False),
+        s + "engine/learn_daemon.py": ("env", False),  # the live boot: strict, the owner's opt-in
+        s + "gates/move_gate.py": ("true", False),
+        s + "gates/perf_baseline.py": ("env", False),
+        s + "gates/replication_guard.py": ("env", False),
+        s + "infra/brain_bundle.py": ("env", False),
+        s + "infra/brain_telemetry.py": ("env", False),
+        s + "infra/device.py": ("env", False),
+        s + "infra/nengo_bridge.py": ("env", False),
+        s + "instruments/g5_readout_cells.py": ("env", False),
+        s + "instruments/replay_hydration.py": ("true", False),
+        s + "instruments/sleep_plasticity_ab.py": ("env", False),
+        s + "instruments/sleep_pressure.py": ("env", False),
+        s + "instruments/sleep_pruner_census.py": ("env", False),
+        s + "readout/interaction_learning.py": ("expr", False),
+        s + "sensorimotor/afferent_boundary.py": ("env", False),
+        s + "sensorimotor/trained_brain.py": ("env", False),
+        "tools/charge_probe.py": ("env", False),
+        "tools/instrument_guard.py": ("env+kw", False),
+        "tools/timing_heldout.py": ("true", False),
     }
-    found = {}
-    for p in src.rglob("*.py"):
-        text = p.read_text(encoding="utf-8", errors="replace")
-        if "make_brain(" in text and "persist=True" in text and p.name != "brain.py":
-            found[p.relative_to(src).as_posix()] = "void_on_crossing(" in text
-    assert set(found) == set(listed), sorted(set(found) ^ set(listed))
-    assert all(found[name] for name, campaign in listed.items() if campaign)
+    found = _brain_sites(Path(__file__).resolve().parents[1])
+    assert {k: v[0] for k, v in found.items()} == {k: v[0] for k, v in listed.items()}
+    assert all(found[name][1] for name, (_, campaign) in listed.items() if campaign)
+
+
+def test_the_brain_site_census_sees_a_planted_site_and_skips_a_pinned_one(tmp_path):
+    """The census's own red: an aliased construction with no persist argument is found, and one
+    pinned to persist=False is not (the old text match missed the first)."""
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.py").write_text("b = mod.make_brain(\n    seed=1,\n)\n", "utf-8")
+    (tmp_path / "src" / "b.py").write_text("b = make_brain(seed=1, persist=False)\n", "utf-8")
+    (tmp_path / "c.py").write_text("b = Brain(**kw)\nx = gc.void_on_crossing(b, h)\n", "utf-8")
+    assert _brain_sites(tmp_path) == {"src/a.py": ("env", False), "c.py": ("kw", True)}
