@@ -18,6 +18,7 @@ usage:
   python -I e1_run.py select  <out.jsonl> <seed> [...]
   python -I e1_run.py confirm <out.jsonl> <selection.json> <seed> [...]
   python -I e1_run.py pilot   <out.jsonl> <selection.json> <seed> [...]  (A8 B1(b) pilot)
+  python -I e1_run.py wakepilot <out.jsonl> <wake percepts> <seed> [...]  (A14 item 4)
 """
 
 import json
@@ -35,7 +36,7 @@ E1_SEEDS = tuple(range(212, 228))  # board SEEDS.md line 53
 GAINS = (0.1, 0.3, 1.0, 3.0, 10.0)
 STREAMS = ("rank1", "multi", "wake")
 TICKS, DELAYS, RIDGE, CH = 600, 5, 1e-2, 4
-WAKE_CAP = 6000
+WAKE_CAP = 6000  # brain ticks per 600 percepts; scales with the wake length
 GRID_J = tuple(range(-14, 11, 2))  # thr = 2**(j/2), 13 levels (A3 B1)
 GRID_CAP = 19
 RM_STEP, RM_TOL, RM_BISECT, RM_MAX, RM_UNMATCHED = 2 ** (1 / 8), 0.005, 8, 20, 0.0137
@@ -138,7 +139,7 @@ def stream(seed, name, n=TICKS):
     from snn_data_lake.reservoir import recurrent_pool as rp
 
     if name == "wake":
-        xs, ticks = wake_percepts(seed, n)
+        xs, ticks = wake_percepts(seed, n, WAKE_CAP * n // TICKS)
         if len(xs) < n:
             note = {"WAKE_SHORT": True, "percepts": len(xs), "brain_ticks": ticks}
             return None, None, "wake", note
@@ -316,6 +317,30 @@ def confirm(out, sel_path, seeds, pilot=False):
     return 0
 
 
+def wakepilot(out, n, seeds):
+    """A14 09:43Z item 4 / 09:46Z (2): the wake stream at length n on the pilot seeds only, with the
+    arms the wake read uses (adapt, const, ratematched); each cell's rows tagged with the length."""
+    _refuse(seeds, SELECTION_SEEDS, "wake pilot")
+    with open(out, "w") as fh:
+        _write(fh, {**host(), "wake_percepts": n})
+        for s in seeds:
+            inputs, ys, kind, note = stream(s, "wake", n)
+            if inputs is None:
+                _write(fh, {"stream": "wake", "seed": s, "arm": "WAKE_SHORT", **note})
+                continue
+            _write(fh, {"stream": "wake", "seed": s, "arm": "stream_note", **note})
+            for g in GAINS:
+                a = cell(s, g, "adapt", inputs, ys, kind)
+                rows = {
+                    "adapt": a,
+                    "const": cell(s, g, 1.0, inputs, ys, kind),
+                    "ratematched": rate_matched(s, g, inputs, ys, kind, a["rate"], a["thr"]),
+                }
+                for arm, r in rows.items():
+                    _write(fh, {"stream": "wake", "gain": g, "seed": s, "arm": arm, **r})
+    return 0
+
+
 def selfcheck():
     """Code check, not data: 60 ticks, brain seed 0, every arm kind once on each stream."""
     global TICKS
@@ -341,6 +366,8 @@ def main(argv):
         return select(argv[1], [int(s) for s in argv[2:]])
     if argv[:1] == ["confirm"]:
         return confirm(argv[1], argv[2], [int(s) for s in argv[3:]])
+    if argv[:1] == ["wakepilot"]:
+        return wakepilot(argv[1], int(argv[2]), [int(s) for s in argv[3:]])
     if argv[:1] == ["pilot"]:
         return confirm(argv[1], argv[2], [int(s) for s in argv[3:]], pilot=True)
     raise SystemExit(__doc__)
