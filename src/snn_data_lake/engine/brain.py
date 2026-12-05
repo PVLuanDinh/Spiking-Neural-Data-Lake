@@ -1778,7 +1778,9 @@ class Brain:
                         ledger_start=start,
                     )
                 except Exception:  # a broken or absent record must never block brain construction
-                    pass
+                    # ...but a load fault must not leave growth open beside active ledger units
+                    # (reviewer A, C1 leftover): the no-blob restore closes growth in that case
+                    eng.restore_growth_state(None)
             return eng
         except Exception:
             return None

@@ -536,6 +536,30 @@ def test_a_persisting_brain_refuses_pre_ledger_growth_without_the_go(tmp_path):
             nb.close()
 
 
+def test_a_persisting_brain_closes_growth_when_the_lake_read_fails(monkeypatch):
+    """Reviewer A, C1 leftover: load_growth raising inside _make_neuro, while the ledger holds active
+    percept units (planted through the fold), closes growth; with no active unit it stays open."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    def broken(*a, **k):
+        raise OSError("planted lake read fault")
+
+    monkeypatch.setattr(home, "load_growth", broken)
+    with home.throwaway_home():
+        b = make_brain(seed=7, persist=True)  # first boot: no active unit, growth open
+        try:
+            assert b.neuro.unit_ledger is not None and b.neuro.growth_refused is None
+        finally:
+            b.close()
+        monkeypatch.setattr(GR, "fold_percept_journal", lambda *a, **k: ({1: "d"}, {}, set(), None))
+        b = make_brain(seed=7, persist=True)
+        try:
+            assert b.neuro.growth_refused and "active units" in b.neuro.growth_refused
+        finally:
+            b.close()
+
+
 # ---- gates ---------------------------------------------------------------------------------------
 def test_density_literal_red_and_the_real_tree(tmp_path):
     assert G.density_literal_findings() == []
