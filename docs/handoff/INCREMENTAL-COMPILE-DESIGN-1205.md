@@ -162,3 +162,8 @@ the table's deepcopy 0.017 / 0.19 / 0.85; full compile 0.015 / 0.10 / 0.45; appl
   memory) was changed on purpose with the reason written beside it; two planted live-write reds now
   rebind a re-weighted copy instead of writing in place. Scale note: a reservoir learning rule that
   writes weights needs real copy-on-write; the read-only flag makes that announce itself.
+
+Wiring (619ec98f, C+D confirmed): live joins and leaves patch; a restart replay ends with the table
+vs rows check and starts the maintained edge sums. A pool that has never been restarted carries no
+maintained edge sums (`_edge_sums` is None until a replay), so until then its joins and leaves are
+checked only by the params fingerprint.

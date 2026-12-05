@@ -106,3 +106,6 @@ Owed when the join contrast moves to a PR 23 head at or after e8e4abd2 (T6c piec
   (v4's CRC over every live edge, ~0.42 s at 10^5) still runs per join: it dominates a join after the
   patch and retires only with the v5 record (Luan's yes for the live writer step). Join/leave/record/
   restore/posed-actor suites pass in the cloud (464 tests, kernel_recflag goldens excluded). Battery owed.
+- 2026-12-05 (D, standing medium, for the T117a live-caller wiring): Brain._restore_reservoir catches
+  every Exception, so once join rows are wired a table_check refusal at boot (or any replay refusal)
+  would become a silent fresh pool. The wiring must let these refusals through, with a red.
