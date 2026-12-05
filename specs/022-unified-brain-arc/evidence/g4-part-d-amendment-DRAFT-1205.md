@@ -373,3 +373,27 @@ alongside about 100 decoys. Any redesign is a dated line for reviewers A and B b
    configuration, with its caveats (bare learner, stack off, random decoys; the real loop selects and prunes; growth
    itself adds candidate units), re-read after G2's repair. A sparser or selective readout is a design question with its
    own rounds.
+
+## RECORD 2026-12-05 10:10Z -- learner dilution sweep (dated line 23c2c912; informs G3's null reading and the scale row; decides nothing for T2)
+
+c1d, canonical incumbent with the stack off, 400 epochs, WITNESS+D, board line 62 seeds, head 89e61ca3. 32 validation
+items per read.
+
+| D (irrelevant units beside the 2 witnesses) | solved (of 8) | median epochs to stable solve | unsolved seeds' mean items-right, last 50 epochs |
+|---|---|---|---|
+| 0 | 8 | 24 | -- |
+| 8 | 6 | 23.5 | 24, 24 (of 32) |
+| 26 | 5 | 36 | 24, 16, 28 |
+| 52 | 0 | -- | 28, 28, 20, 24, 24, 20, 20, 24 |
+| 104 (PC-R, 9900-9907) | 2 | 25 / 130 | -- |
+
+Readings by the dated line: precondition MET (D = 0 solved 8 of 8). Floor (largest D with >= 7 of 8) = **0**. No unsolved
+seed is still rising (item 4), so no 9,200-epoch cell runs. **D = 8 already fails, so by item 5 the result is the
+standing status, with no further retuning:** the positive control stays REFUSED (insensitive instrument); T2 cannot be
+read with G3's present learner at any dilution the W1 world produces. Unsolved seeds plateau at 16-28 of 32 items; the
+solves come early (17-56 epochs) or not at all, which fits reviewer A's start-state reading.
+
+For the scale row (item 8; caveats: bare learner, stack off, random expressible decoys, the real loop selects and
+prunes): eight irrelevant units beside two useful ones already cost the learner a quarter of its seeds, and fifty-two
+cost all of them. Item 6 still applies: the floor is re-measured once T2's learner configuration is final.
+Rows: evidence/g4-part-d/dilution-sweep-1205.jsonl.
