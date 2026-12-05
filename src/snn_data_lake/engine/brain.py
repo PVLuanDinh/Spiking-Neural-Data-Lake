@@ -5882,7 +5882,8 @@ class Brain:
         return actors
 
     def _g9_replay_event(self, staged, actors, event, before_checkpoint):
-        """Uses the SAME effect body, only after hydrate validates its full same-pass receipt."""
+        """Uses the SAME effect body, only after hydrate validates its full same-pass receipt (bounded
+        boot: the receipt by chain in hydrate's verify walk, under the log lock the brain holds)."""
         from snn_data_lake.readout.posed_problem import (
             PosedActor,
             _need,
@@ -6148,15 +6149,22 @@ class Brain:
                         checkpoint["sleep_observations"]
                     )
                 staged_actors = self._g9_stage_registry(staged)
-                report = staged.hydrate(
-                    events,
-                    receipt=receipt,
-                    sleep_step={"rewirer": rewirer, "step": self._r2_sleep_step},
-                    effect_actor=lambda ixn, row, before: self._g9_replay_event(
-                        ixn, staged_actors, row, before
-                    ),
-                    checkpoint_prefix_digest=checkpoint_prefix_digest,
-                )
+                # Bounded boot: hydrate re-reads the lake; writers stay frozen from here to its end, so
+                # every walk (and every replayed effect) sees the bytes the scan verified. The scan
+                # itself took the lock for its own pass; a sleep rewrite between the two would make
+                # the verify walk refuse before any effect runs.
+                from snn_data_lake.substrate.home import _log
+
+                with _log()._lock:
+                    report = staged.hydrate(
+                        events,
+                        receipt=receipt,
+                        sleep_step={"rewirer": rewirer, "step": self._r2_sleep_step},
+                        effect_actor=lambda ixn, row, before: self._g9_replay_event(
+                            ixn, staged_actors, row, before
+                        ),
+                        checkpoint_prefix_digest=checkpoint_prefix_digest,
+                    )
                 if not self._r2_may_rearm(report):
                     raise ValueError("R2 closed: incomplete reconciliation")
                 self._g9_reconcile(
