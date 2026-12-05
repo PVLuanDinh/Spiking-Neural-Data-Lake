@@ -1,6 +1,7 @@
 # D4 A24 (2026-12-05): the rheobase reading of section 3, amended (pre-data for every registered contrast)
 
-Status: pre-data, written before the alternative build runs on any drive. The reading was decided by reviewers C and D
+Status: pre-data, written before the alternative build runs on any drive. Confirmed by C and D (2026-12-05
+09:53Z) with the bars of A24.3-A24.4 folded as they wrote them. The reading was decided by reviewers C and D
 over two rounds, both signed (coordinator relay 2026-12-05 09:50Z; debate item 3 of DEBATE-ITEMS-2-1205.md). The D4
 PREREG text is `docs/handoff/tickets/D4-DYNAMICS/PREREG.md` on branch `claude/design-rows-docs-1205` (commit
 fceb799e). The section 3 row amended here is the `_ADEX_SCALE ... DERIVE` row. Branch claude/project-thread-mk8trc,
@@ -36,31 +37,48 @@ cur).astype(np.float32)` (reservoir/kernel_tick.py `_lif_integrate`), each tick,
 record, and the pool all take the decay: a pool builds its registry at its own lambda, and the determinism bench at
 its own 0.8.
 
-## A24.3 Dev check, its band written BEFORE it runs
-- **What runs.** Each kind is run as a pure pool: KernelLsmPool on TUNED (lambda 0.9), the dev seed
-  recurrent_pool.DEV_SEED = 100, its encoder w_in(100), and the 16 fixture percepts cycled for 160 percepts
-  (recurrent_pool.cycled_fixture). This is the pool's ordinary drive, with no added tonic.
-- **The measure.** Mean firing rate, in spikes per unit per tick, over the run.
-- **Band.** Each kind's rate must lie within [0.25, 4] x LIF's rate on the same pool and drive. The factor of 4
-  each way is chosen now. The claim is only "the same operating range", not equal rates.
+## A24.3 Dev check, its bars written BEFORE it runs (folded: C and D confirm 2026-12-05 09:53Z)
+- **What runs.** Each kind is run as a pure pool: KernelLsmPool on TUNED (lambda 0.9), the pool module's fixture
+  seed recurrent_pool.DEV_SEED = 100, its encoder w_in(100), and the 16 fixture percepts cycled for 160
+  percepts (recurrent_pool.cycled_fixture). This is the pool's ordinary drive, with no added tonic.
+- **Seed 100.** It is an EXPOSED dev seed: the board marks 100-103 exposed, and the D3 thread's k probe used
+  them. Both reviewers accept it because this check selects a scale rule and reads no registered contrast. The
+  decision rests on ONE seed and ONE pool.
+- **Measures, per kind.** The mean firing rate in spikes per unit per tick; the share of units with no spike;
+  and the share of units firing on more than half the ticks. All are reported beside LIF's.
+- **Bars, per kind:**
+  - (i) The mean rate lies within [0.5, 2] x LIF's mean rate on the same pool and drive.
+  - (ii) The mean rate is never above 0.5 in absolute terms.
+  - (iii) The share of never-firing units is no more than LIF's share plus 0.10 (no split population).
 - **Order.** Resonate is checked first: a constant-current rheobase is an odd measure for a resonator.
 - **Diagnostic only, not a bar.** The impulse-matched scale is reported beside each derived scale. It is the
   least single-tick native current that makes the model fire within the horizon, divided by LIF's (thr = 1.0
   for one tick from rest).
-- **If any kind falls outside the band:** the single named fallback is rate matching. The scale is set so that
-  the kind's mean rate equals LIF's on this pool and drive, found by the same sectioning on the scale. No
-  fourth rule, and no second switch, without a new dated amendment and both reviewers.
+- **Fallback, the single named one.** If a kind fails (i)-(iii), its scale is rate-matched: set so that its
+  mean rate equals LIF's on this pool and drive, found by the same sectioning on the scale.
+  - Rate matching on seed 100 alone fits one pool, so it is repeated on a second dev seed, and the two scales
+    must agree within 10%. That seed is named to the coordinator and checked on the board first; it is not
+    picked by the builder.
+  - If the two disagree, or a kind still fails (i)-(iii) after rate matching, the build stops and returns to
+    the reviewers.
+  - No fourth rule, and no second switch, without a new dated amendment and both reviewers.
 
 ## A24.4 Red
-At the derived scales, a MIXED pool (mixed_r over every SAFE port, the same dev pool, seed, encoder and drive, with no
-added tonic drive) must have every kind fire. If one kind is silent, A24.3's fallback applies, or the build stops.
+At the derived scales (or the fallback's), run a MIXED pool: mixed_r over every SAFE port, on the same dev pool,
+seed, encoder and drive, with no added tonic drive. Each kind's mean rate over its OWN units must lie within
+[0.5, 2] x the LIF units' mean rate in that same pool, and below 0.5 absolute. "Every kind fires" alone does not
+meet this, because one spike would.
+
+The order is fixed: first A24.3's fallback; then, if a kind is still outside, the build stops and returns to the
+reviewers.
 
 The determinism gate's tonic 1.5 mixed arm is removed. The mixed arm returns to the bench's own drive, with its
 registry at the bench decay 0.8. If a kind is silent there, the tonic drive comes back only with a written
 justification, reviewed.
 
 ## A24.5 Reported beside the result
-- Each kind's firing rate beside LIF's at that drive.
+- Each kind's firing rate, share of never-firing units and share firing on more than half the ticks, beside
+  LIF's at that drive.
 - The derived scales beside the zoo constants and beside A24.1's literal scales.
 - The impulse-matched scales.
 
