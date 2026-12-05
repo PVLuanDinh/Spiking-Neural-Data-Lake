@@ -1,6 +1,6 @@
 # D-1 pre-registration: new teaching for the standing percept problem (dated 2026-12-05)
 
-STATUS: PRE-DATA, r3 (reviewer folds in sections 9 and 10). Written before any T5 code exists and before any budget row for the percept problem is
+STATUS: PRE-DATA, r4 (reviewer folds in sections 9 to 11). Written before any T5 code exists and before any budget row for the percept problem is
 written in any home, throwaway or live. Nothing here has been run; no data has been read for it. For a
 confirming read by cloud reviewers A and B before T5 runs (design T5 row: "D-1 pre-registered").
 Branch claude/project-thread-sc86l2 (draft PR 23, UNCERTIFIED, not to merge). No certification record.
@@ -142,8 +142,10 @@ Each red is a test that goes red on a planted violation and green on the rule; a
 | OC-R5 | a post-birth slice under 10 transitions, or heldout_prune's "too few rows", writes a verdict | no verdict, PENDING, spend counted |
 | D1-R7 | static: the exemption set gains a second id, or a function other than new_teaching reads it | gate red |
 | D1-R8 | restart, then refit: a teach row is written | no row (section 6, A) |
-| D1-R9 | the same transition stream with and without mid-stream restarts (throwaway homes): the restarted run opens more episodes; planted case: a boundary crossed while SOLVED, a restart, the same boundary reached again while UNSOLVED | restarted count <= uninterrupted count, in the planted case too |
-| D1-R10 | the opening row after a restart carries `transitions_buffered` instead of C_d1 | the row carries C_d1 |
+| D1-R9 | the same transition stream with and without restarts (throwaway homes; one restart, and two or more): the restarted run has more chances to open (boundary crossings), or more openings on a stream whose solved/unsolved reading is the same in both runs; planted case: a boundary crossed while SOLVED, a restart, the same boundary reached again while UNSOLVED | restarted <= uninterrupted in every case |
+| D1-R9b | B's case: last opening at C = 9, a stale blob, 250 transitions unsaved, restart, 100 unsolved transitions | at most one event |
+| D1-R9c | a restart followed by fewer than 60 buffered transitions opens an event | nothing opens |
+| D1-R10 | the restart-mode opening row lacks the REPORT-ONLY label, mode, R or c0; or any rule reads them (static) | labelled; no reader |
 
 Controls (design T5 row): prune-random at matched count must lose held-out retention to the earned prune;
 a no-grace arm (commit at the birth sleep) as the comparison for #3423's cost. The OD-1 trace runs beside
@@ -161,29 +163,36 @@ or empty buffer at restart drops C into the dense early grid (9, 12, 16, 21 ...)
 would open more events per transition than one that does not (B; growth would then depend on restart
 frequency, against P4b). The one rule, until step 11 lands:
 
-A. **The budget count after a restart is a lower bound, never the buffer length.** The D-1 opening rule does
-   not read C after a restart. It reads C_d1 = c0 + (transitions buffered since the restart), where
-   c0 = max(C_d1 on the last percept opening row in the ledger, C_d1 saved in the growth blob at its last
-   save); 0 if neither exists (r3, reviewer A). The blob's value may lag the process that saved it, but it is
-   still a lower bound of the true count, so under-growth stays the only failure; and it covers boundaries
-   crossed while the problem read SOLVED, which write no row, so a restart cannot cross such a boundary a
-   second time and open an episode the uninterrupted run skipped. **Every opening row records C_d1**, never
-   the engine's `transitions_buffered` (which after a restart starts from the buffer length and can exceed
-   the true count, breaking the lower bound at the next restart). In a process with no restart, C_d1 equals
-   C. **Residual, disclosed (reviewer A on r3):** the blob holds C_d1 only as of its last save, so after a
-   hard kill or crash, a boundary crossed while SOLVED since that save can be crossed once more after the
-   restart and may open one episode an uninterrupted run skipped. A clean exit saves through close() and
-   closes this; it is not fixed for the hard-kill case. The engine's C
-   (`transitions_buffered`) is unchanged for every other GAP4 use. Since the uninterrupted count is at least
-   c0 plus the transitions since the restart, C_d1 never exceeds it, and the grid is monotone, so a
-   restarted process crosses no more boundaries than an uninterrupted one on the same stream (it may cross
-   fewer: under-growth, disclosed). At the restart itself C_d1 = c0, which is past the boundary that row
-   opened, so the restart opens nothing: an episode opens only when C_d1 crosses a boundary strictly after
-   the restart (reviewer A's condition A falls out of B's guard). The open episode's unspent allowance
-   lapses at the restart (r21 3.3a item 10).
+A. **After a restart, a fixed spacing of 60, not the grid (r4, reviewer B).** r2 and r3 read the grid on a
+   lower-bound count (C_d1). That was wrong: the grid is dense early (gaps 3, 4, 5 ...) and sparse late
+   (gaps of 60), so any count BELOW the true one crosses MORE boundaries per transition while it is under
+   262. B's example: last opening row at C = 9, 250 transitions while solved, a restart; over the next 100
+   transitions C_d1 runs 9 -> 109 and crosses 8 boundaries while the true count runs 259 -> 359 and crosses
+   2. r3's blob-saved count only narrows this to lagging saves (a hard kill, a crash, a swallowed save), and
+   after one such lag every later save carries the lower count, so the excess persists. r2 and r3's rule is
+   WITHDRAWN.
+   **The rule, until step 11 lands.** A process is in RESTART MODE when r21 3.3 Rule B's unreadable-origin
+   event fires (a hydrated buffer, or an earlier process's opening row in the ledger) or when the ledger
+   holds any percept row at all. In restart mode the D-1 opening rule ignores the grid and any carried
+   count: it reads R = transitions buffered since the restart (counted from 0 at construction), and opens
+   at most one event per 60 transitions buffered since the restart or since the last event, the first at
+   R >= 60, only while the problem reads unsolved, and still at most one event per refit (section 7 item 1).
+   60 is the grid's largest gap (refit_holdout = min(60, n // 3)),
+   derived, not tuned. Since every gap of the uninterrupted grid is at most 60, each window of 60
+   consecutive transitions contains at least one true boundary, and the windows are disjoint across events
+   and across restarts, so a restarted process never crosses more boundaries than an uninterrupted one on
+   the same stream; it may cross fewer (under-growth, disclosed: on a buffer under 180 the true gaps are
+   below 60). At the restart R = 0, so the restart itself opens nothing (reviewer A's condition A), and no
+   persisted count is needed (the r3 blob member is dropped; the hard-kill residual of r3 goes with it).
+   **Opening rows** in restart mode record, labelled REPORT-ONLY: the mode, R, and c0 (the last opening
+   row's count, a lower bound); no rule reads any of them. The open episode's unspent allowance lapses at the restart
+   (r21 3.3a item 10).
+   **Cost, disclosed.** A home that restarts more often than once per 60 buffered transitions never grows
+   the percept problem. That is acceptable only because 6 C keeps the live brain at zero percept budget rows
+   until GAP4 step 11 lands, which retires this interim rule.
 B. **Departure named.** For the opening count only, this replaces r21 3.3a item 10's C := len(buffer) with
-   the ledger lower bound above (r21 3.3a item 12 names a ledger field as a candidate home of C). It is an
-   interim rule that step 11 retires.
+   the restart-mode spacing above. It is an interim rule that step 11 (a restart-surviving C and its
+   same-next-boundary red) retires.
 C. **Where it may run.** T5's code, and throwaway-home runs with restarts (D1-R8, D1-R9), may go ahead under
    A. **No percept budget row is written on the live brain's home until step 11 lands** (reviewer A): the
    live brain restarts, and A is under-growth there by construction. (The live brain is also still behind
@@ -229,3 +238,14 @@ quoted in section 1; a dated note in the G3 file pointing here is owed with the 
   member, same additive contract as the T3 members), and D1-R9 plants that case. (2) Opening rows record
   C_d1, red D1-R10.
 - r3 confirmed by reviewer A at 397657da; the hard-kill residual added to section 6 A as a disclosure.
+
+## 11. r4 change log (reviewer B on cd3dd67c, weighed against r3)
+
+- B's CHALLENGE on section 6 A holds against r3 too: a lower-bound count crosses more of the dense early grid,
+  and r3's blob-saved count only narrows the window to lagging saves, after which the deficit persists.
+  Section 6 A is replaced by B's fix: in restart mode, one event per 60 transitions since the restart, first at
+  60; no grid, no carried count, no blob member. Reviewer A withdrew the r3 CONFIRM on 6 A and agreed; r4
+  follows A's four-point list: the rule above (unsolved only, one event per refit), the r3 blob member dropped
+  and opening-row counts REPORT-ONLY (D1-R10 checks the label and that nothing reads them), reds D1-R9
+  (crossings, or openings on matched solved readings), D1-R9b (B's case), D1-R9c (under 60 opens nothing),
+  and the cost disclosure. Reviewer A's condition A and the r3 hard-kill residual are both covered.
