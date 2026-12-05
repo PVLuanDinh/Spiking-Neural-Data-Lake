@@ -34,9 +34,15 @@ structure_watermark, in_flight)). This note does not redefine v4. It fixes only 
    record's `fingerprint` must match (the fingerprint folds the same triples, so a dropped or added entry
    fails there too).
 
-## Relation to kernel_hex (the point raised on 2c75c02f)
+## Relation to kernel_hex (folded after C and D, 2026-12-05 10:32Z)
 `gates/replay_gate.capture` already serializes every partition's ring slots, keys included, inside
-`kernel_hex`, in a P-dependent and slot-absolute form. `in_flight` is the explicit, checked, P-independent
-form of the same content. Proposal: when both are present they must agree. A restore that installs
-kernel_hex's rings recomputes `in_flight()` and refuses a mismatch with the member; the member is the one the
-fingerprint and the reviewers' rules read. Which of the two the restore installs from is PR 38's choice.
+`kernel_hex` (replay_gate.py line 75), and its restore puts them back (line 190), in a P-dependent,
+slot-absolute form. `in_flight` must NOT become a second, divergent source of state (C). kernel_hex's ring part
+depends on P while `in_flight` does not (D). The joint reading, as passed to the restore thread:
+- the restored pool's own `in_flight()` is recomputed and must equal the record's member; a mismatch refuses;
+- where P is unchanged, the rings come back from kernel_hex; where P differs, kernel_hex's rings cannot apply and
+  `in_flight` fills them (rule 3 above), then the same comparison runs.
+Which code path does this is PR 38's. Reader rule 3 above is the fill used when P differs.
+
+The entry format to cite is the built one: sorted, unique `(offset, pre, delay)` int64 rows, as
+`KernelLsmPool.in_flight()` returns them (2c75c02f), serialized as a JSON list of 3-integer lists (D).

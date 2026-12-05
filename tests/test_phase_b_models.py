@@ -937,3 +937,31 @@ def test_a_join_keeps_todays_refusal_while_a_bundle_is_in_flight():
     assert pool.in_flight() is not None
     with pytest.raises(ValueError, match="in-flight bundle at a join"):
         pool.apply_join(pool.draw_join(1, 7, None), dry=True)
+
+
+def test_r_the_brains_reservoir_refuses_delays_23_until_v4():
+    from snn_data_lake.engine.brain import make_reservoir
+
+    with pytest.raises(ValueError, match="only with v4"):
+        make_reservoir(3, neuron_models=AUT3)
+    make_reservoir(3, neuron_models=AUT)  # delay 1 still builds
+
+
+def test_a_tick_that_raises_latches_a_fault_the_fingerprint_refuses(monkeypatch):
+    explicit, drive = _exact_case()
+    pool = _aut3_exact(explicit)
+    pool.step(drive[0])
+
+    def torn(p):
+        raise RuntimeError("torn")
+
+    monkeypatch.setattr(pool._kt, "_deliver_and_rotate", torn)
+    with pytest.raises(RuntimeError):
+        pool.step(drive[1])
+    assert pool._kt.faulted and not pool._kt.running
+    with pytest.raises(ValueError, match="torn"):
+        pool.fingerprint()
+    monkeypatch.undo()
+    pool.reset_carriers()  # a rebuilt kernel starts clean
+    assert not pool._kt.faulted
+    pool.fingerprint()

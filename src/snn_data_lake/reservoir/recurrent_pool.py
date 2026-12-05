@@ -1019,6 +1019,8 @@ class KernelLsmPool(LsmPool):
         and then (only then) the in-flight triples fold in (AUTAPSE-DELAYS-23 P3, C+D decided)."""
         if self._kt.running:
             raise ValueError("REFUSED: a tick is running at a fingerprint")
+        if self._kt.faulted:
+            raise ValueError("REFUSED: a tick raised part way; the state is torn")
         crc = zlib.crc32(f"count|{self.count}|tick|{self._kt.tick_index}".encode("ascii"))
         crc = _crc_arrays(self.carriers(), crc)
         crc = _crc_arrays(self._kt.state.arrays, crc)

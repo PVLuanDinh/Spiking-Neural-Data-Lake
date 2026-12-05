@@ -488,6 +488,9 @@ class KernelTick:
         self.running = True  # read by a host's fingerprint (AUTAPSE-DELAYS-23: "a tick is running")
         try:
             fired = self._tick_phases(ext_q)
+        except BaseException:
+            self.faulted = True  # latched: a tick that raised part way leaves torn state behind
+            raise
         finally:
             self.running = False
         obs = self.state.observer  # D11: the ONE recording flag, read once per tick
@@ -497,6 +500,8 @@ class KernelTick:
 
     #: True only inside tick()'s three phases (never while the observer runs)
     running = False
+    #: latched True once a tick raised inside its phases; never cleared (a rebuilt kernel starts clean)
+    faulted = False
 
     def _tick_phases(self, ext_q):
         np = self._np
