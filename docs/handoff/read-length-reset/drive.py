@@ -130,8 +130,8 @@ def unit(pid, brain_seed, learner_seed, cell, arm="intact", shuffled=False, e_ma
                 eps = list(problem.episodes(brain_seed, READ_SPLIT))
                 z = [actor.read_held(_strip(ep), pool=zero) for ep in eps]
                 same = [actor.read_held(_strip(ep)) for ep in eps]
-                row["zero_read_changed"] = sum(a != b[0] for a, b in zip(z, reads))
-                row["same_read_changed"] = sum(a != b[0] for a, b in zip(same, reads))
+                row["zero_read_changed"] = sum(a != b[0] for a, b in zip(z, reads, strict=True))
+                row["same_read_changed"] = sum(a != b[0] for a, b in zip(same, reads, strict=True))
             row["levels"] = sorted(levels)[:4]
             row["state_mark"] = actor.reader.state_mark()
             row["fault"] = None if brain._r2_fault is None else str(brain._r2_fault)[:200]
@@ -174,21 +174,30 @@ def _tree():
     import snn_data_lake
 
     tree = Path(snn_data_lake.__file__).resolve().parents[2]
-    git = lambda *a: subprocess.run(["git", "-C", str(tree), *a], capture_output=True, text=True,
-                                    check=True).stdout.strip()
+
+    def git(*a):
+        return subprocess.run(
+            ["git", "-C", str(tree), *a], capture_output=True, text=True, check=True
+        ).stdout.strip()
+
     return git("rev-parse", "HEAD"), bool(git("status", "--porcelain", "--untracked-files=no"))
 
 
 def run(argv):
     seed, out = int(argv[0]), Path(argv[1])
-    opt = lambda name, default: argv[argv.index(name) + 1] if name in argv else default
+
+    def opt(name, default):
+        return argv[argv.index(name) + 1] if name in argv else default
+
     problems = opt("--problems", ",".join(rr.PROBLEM_IDS)).split(",")
     learners = [int(x) for x in opt("--learners", "0,1,2,3").split(",")]
     e_max = int(opt("--emax", E_MAX))
     commit, dirty = _tree()
     stage = int(opt("--stage", 1))
     only = opt("--only", ",".join(CELLS)).split(",")
-    driver = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    # line endings differ by checkout, so the hash is taken over LF-normalised bytes
+    source = Path(__file__).read_bytes().replace(bytes([13, 10]), bytes([10]))
+    driver = hashlib.sha256(source).hexdigest()
     out.mkdir(parents=True, exist_ok=True)
     for pid in problems:
         for learner in learners:
@@ -196,7 +205,8 @@ def run(argv):
             if stage == 1 and learner == ENC0_LEARNER:
                 units.append(("R1", "ENC0", False))
             for cell, arm, shuffled in units:
-                path = out / f"{pid}-b{seed}-l{learner}-{cell}-{arm}{'-shuf' if shuffled else ''}.json"
+                name = f"{pid}-b{seed}-l{learner}-{cell}-{arm}{'-shuf' if shuffled else ''}"
+                path = out / f"{name}.json"
                 if path.exists():  # done marker: the unit's own file
                     continue
                 try:
@@ -233,7 +243,12 @@ def census_c1(seed=100, pid="ii.xor"):
                 fork.reset_carriers = lambda: None
                 pp.reservoir_fork = lambda _r, fork=fork: fork
                 rows = seen.setdefault(arm, [])
-                actor.reader.lines = lambda f, rows=rows: rows.append([float(v) for v in f][:n]) or cut(f)
+
+                def rec(f, rows=rows):
+                    rows.append([float(v) for v in f][:n])
+                    return cut(f)
+
+                actor.reader.lines = rec
                 for ep in eps:
                     actor.read_held(ep)
         finally:
@@ -241,11 +256,13 @@ def census_c1(seed=100, pid="ii.xor"):
             brain.close()
     k = len(seen[None]) // len(eps)  # one cut per turn; the probe's is the last
     return sum(a != b for i in range(len(eps))
-               for a, b in zip(seen[None][i * k + k - 1], seen["NEG"][i * k + k - 1]))
+               for a, b in zip(seen[None][i * k + k - 1], seen["NEG"][i * k + k - 1], strict=True))
 
 
 def selfcheck():
-    b = lambda n, r1, c, seeds=(1, 2, 3, 4, 5, 6): [(seeds[i % len(seeds)], r1, c) for i in range(n)]
+    def b(n, r1, c, seeds=(1, 2, 3, 4, 5, 6)):
+        return [(seeds[i % len(seeds)], r1, c) for i in range(n)]
+
     tie = b(20, True, True) + b(7, False, False)
     assert label(tie + b(5, False, True))["label"] == "CANDIDATE EFFECT"
     assert label(tie + b(5, True, False))["label"] == "CANDIDATE HARM"

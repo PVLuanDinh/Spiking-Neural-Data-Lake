@@ -1,3 +1,4 @@
+# ruff: noqa  (kept as copied)
 # COPY of docs/handoff/recurrence-reach/run.py at PR 31 379e2caf (the join thread's driver).
 # Two edits only, both in bind(): the learner seed is an argument (was the constant 0).
 """Recurrence reach (pre-data text RECURRENCE-REACH-PREDATA-1205.md): does the brain's recurrent
