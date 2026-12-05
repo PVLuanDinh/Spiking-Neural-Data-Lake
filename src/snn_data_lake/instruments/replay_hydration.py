@@ -1235,6 +1235,10 @@ def run_process(role, seed, home, out, head="r2", *, nonce=None, k3_rest=None):
     private = _owned_private_home(home, nonce)
     _throwaway_home, _throwaway_token = private, nonce
     os.environ["NORD_HOME"] = str(private)
+    # B8 (2026-12-05): restore became the default for a persisting brain. The R2 roles froze with the
+    # time-cell / coverage restore off, so every role pins it off (the write guard then holds those two
+    # writes; any number that moves gets a dated note at the final battery).
+    os.environ["NORD_TIME_CELLS_RESTORE"] = "0"
     if role.startswith("fw_"):
         return run_failwrite(role, seed, out)
     if role in dict(P3_ROLES):

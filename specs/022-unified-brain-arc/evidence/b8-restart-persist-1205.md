@@ -1,7 +1,8 @@
 # B8: what a restart of the brain reads back (status read, 2026-12-05)
 
-Read-only. Read against the landing branch `claude/project-thread-1sesx2` at 062796df. Nothing in the
-brain changes; no default moves. GROUNDWORK-1203 lists the row as "Restart-persistence status read (B8)
+Read against the landing branch `claude/project-thread-1sesx2` at 062796df. Sections Method to
+Map/territory are the status AS FOUND (read-only, commit 5115a17d); the Decision section and after
+record what changed on it. GROUNDWORK-1203 lists the row as "Restart-persistence status read (B8)
 ... read-only; cheap". Its RESTART-PERSIST-1129 folder never existed, so this record replaces it. The
 time-cell part also discharges the item the one-grower design's B8 row owed separately ("check that
 `save()` writes to the lake (P4b, UNCONFIRMED)").
@@ -53,7 +54,7 @@ code comment at `brain.py` :1179-1196 and the .bat say restore stays opt-in beca
 restore made construction depend on disk (non-deterministic in about 42% of trials, measured before
 the gates moved to throwaway homes).
 
-## Map/territory notes (not fixed here: read-only row)
+## Map/territory notes (as found; both fixed in 789a17d8)
 
 - `brain.py` :1179-1184 still opens with "OFF BY DEFAULT ... with the flag unset the clock is
   constructed at 64 and never grows". The paragraph below it says growth has been on by default since
@@ -61,18 +62,97 @@ the gates moved to throwaway homes).
 - `brain.py` :2928 says growth is "opt-in via NORD_TIME_CELLS_GROW=1". It is on unless
   `NORD_TIME_CELLS_GROW=0`.
 
-## Open question (to the coordinator, for Luan or the research-and-debate rule)
+## Decision (2026-12-05, reviewers A and B, two rounds, under Luan's debate rule of 08:39Z)
 
-Under P4b (the lake is part of the brain), any persisted brain started without the .bat forgets its
-grown time cells and coverage ledger, and the next growth overwrites what was saved. Options:
+Reviewer-level decision, reported to Luan afterwards. The first restart of the live brain on this
+build is still Luan's own yes.
 
-1. Restore by default whenever the brain persists.
-2. Keep restore opt-in, but stop a brain that did not restore from overwriting what it did not read.
-3. Leave as is and document it.
+- **Taken: option 1 plus a write guard.**
+  - Restore whenever the brain persists. `NORD_TIME_CELLS_RESTORE=0` stays as an explicit
+    off-switch.
+  - A brain may write the ladder or the coverage ledger only if it adopted the saved record or the
+    lake holds none. Refused, unreadable, raised or switched off means no write in this process.
+    `time_cells_writes_held` and `coverage_writes_held` count the skipped writes in `state()`, and
+    a line on stderr reports it at boot.
+  - An unreadable record is a refusal, not "nothing saved": `load_state` answers None for both, so
+    the guard checks whether a raw record is present.
+- **Build order.**
+  - The guard and its reds come first, in commit 789a17d8.
+  - The default flip follows on its own, in commit 80483f6e.
+  - If the final battery shows the flip breaks determinism, the flip reverts and the guard stays.
+- **Losing position, recorded:** option 2 alone, with no flip until the battery.
+  - The guard alone removes the only harm that cannot be undone.
+  - Opt-in restore was a measured decision: about 42% of constructions were non-deterministic when
+    tests shared a home.
+  - Restore is partial (see `_nov_base` below) and a behaviour change; option 2 is more reversible.
+- **Rejected:** option 3 (leave and document).
 
-This record takes no position. The question goes to the coordinator separately.
+## Reds (tests/test_b8_restart_persist.py, slow + pool; the short configuration)
 
-## Owed
+| test | what goes red |
+|---|---|
+| `test_no_restart_writes_a_record_it_did_not_read` | THE STANDING RED over this record's table. In every arm (default, restore on, restore off, another seed, unreadable record), every state record the lake held is read before the restarted brain's first write of it, and none is replaced unread. Exemption: `recall_trace.json`, read at the every-fourth-night consolidation (past the one-night window). The nightly skills are read at the first sleep entry, before their first write, so they need no exemption. |
+| `test_a_refused_restart_leaves_the_saved_records_byte_identical` | Another seed (the ladder's lineage refuses), an unreadable record, and the off-switch each leave the guarded records byte-identical and count at least one held write. The coverage ledger's lineage is the body (cell size, reach), not the seed, so another seed adopts it, reads it first and may write it. |
+| `test_a_default_persisted_restart_boots_at_the_saved_width` | The default and restore-on arms boot at the width the daemon saved and read every record (exemption as above). |
 
-The full battery at the end. The new test is marked `slow` and `pool` (it starts brain child
-interpreters, about 25 s in the cloud).
+Both guard reds fire with the guard removed (mutant run 2026-12-05, cloud).
+
+## Instruments and frozen plans: restore mode pinned
+
+Each instrument that builds a persisted brain over a lake an earlier build wrote now states its
+mode. Frozen plans keep the mode they froze under, which was restore off.
+
+- `instruments/replay_hydration.py` `run_process`: every R2 role sets `NORD_TIME_CELLS_RESTORE=0`.
+- `gates/move_gate.py`, arm (i) (`_RL1_BRAIN`, the brain over H): sets `NORD_TIME_CELLS_RESTORE=0`.
+
+Under "off", the write guard now also holds the two writes those builds used to make without
+reading, so the lake they leave can differ from before. Any number that moves gets a dated note at
+the final battery.
+
+`tools/timing_heldout.py` builds one brain on a fresh temp home, so it has nothing to restore; its
+behaviour is unchanged and it is not pinned. Pinned fingerprints were not re-run in the cloud: the
+test_grower and G3 fingerprints are pinned to Luan's machine.
+
+## Battery-owed
+
+The tests that build a persisted brain, often twice on one home, and may change under the flip:
+
+- test_p4b_restart_restore, test_episode_durability, test_r3_structural_hydration;
+- test_append_budget_wire (`coverage_cells` is counted in its budget);
+- test_g8_checkpoint_translation, test_r1_port, test_g9live_owner_lock, test_restart_circadian;
+- test_growing_learner_restart, test_r2_p3_percept_transitions,
+  test_r2_reader_refusals_through_restart;
+- test_g9_growth_adapter, test_brain_growth_restart, test_r2_checkpoint_prefix,
+  test_reservoir_restart;
+- test_signal_calibrator_lake, test_r2_sleep_redo, test_g9_live_home_boot,
+  test_brain_hermeticity;
+- test_r2_hydration_no_motor_side_effects, test_lake_recall, test_episode_write_fault_counted,
+  g9live_support;
+- test_r2_replay_hydration, test_sleep_fault_report, test_p4b_sidecar_migration,
+  test_fcc_e2b_pieces.
+
+Also owed: the replay_hydration and move_gate runs, and the full battery.
+
+Updated in this PR (cloud green): test_time_cells, where `test_restore_stays_opt_in` became
+`test_restore_is_on_when_persisting_and_has_an_off_switch`, and test_coverage_persistence, where
+"cold" is now the =0 off-switch.
+
+## Disclosed, not built
+
+- **`_nov_base` restarts at 0.0 under restore** (specs/010 findings.md :474). The novelty baseline
+  is an EMA with tau 0.02 (about 50 ticks) that no record carries. After any restart, the first
+  ticks read every novelty as above baseline (explore, and more time-cell resets, hence more growth
+  chances).
+  - Measured on the probe's 1,000-tick runs, restore arm: seed 0 booted at 70 cells and grew to 82
+    within its first night; seed 1 booted at 75 and stayed at 75. Not separated from ordinary
+    growth.
+  - No bar is set, so no red is claimed (P8). Persisting `_nov_base` with the ladder is an owed
+    row; it changes the ladder's record format.
+- **Two processes saving to one lake** (the daemon and a chat server on the same seed): the later
+  save wins. Owed row, not built. Until it is settled the daemon is the ladder's owner. A process
+  whose lineage refuses (for example a chat server on another seed) never writes the ladder, and its
+  boot line says so.
+- `learn_daemon.bat` still sets `NORD_TIME_CELLS_RESTORE=1`. That is now redundant and harmless; its
+  REM text ("the one place it is opted into") is stale. Left for the launcher's owner.
+- Map/territory: both contradicting comments are fixed in commit 789a17d8, and the restore comment
+  is rewritten again for the flip in commit 80483f6e.
