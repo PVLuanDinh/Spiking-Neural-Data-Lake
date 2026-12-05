@@ -42,6 +42,19 @@ reproducible at commit a292a585 and its log is evidence/f32-carried-vs-reset-120
   seed differs, so no systematic difference is expected and equality of means is not claimed.
 - C5 (else VOID): FACTORY's features through _walk equal pdc._path(seed, "carry", ...) bit for bit.
 - Printed, no rule (reviewer A's scale point): copy.deepcopy(pool) seconds at this pool size.
+
+ADDENDUM 2, 2026-12-05, WRITTEN AFTER ADDENDUM 1's RUN (a result note; nothing above is edited; the log is
+evidence/f32-addendum1-dev-seeds-1205.log, commit dc3d7394):
+- DECISION RESET. By seed, n 11: mean(carried - reset) -0.1205, SE 0.0210, 2SE 0.0421. No control voided
+  (C1-C5). It agrees with the first run (exposed seeds 9100-9105: -0.1156, SE 0.0283).
+- SCOPE: an ungrown pool, and ten uniform random percepts between episodes standing in for live state.
+  RESET is decided for that case only; a grown pool and the real tick's percepts are not read here.
+- RETIREMENT A/B. By seed, n 11: mean(fork - factory) -0.0227, SE 0.0434, 2SE 0.0867. The registered rule
+  (stop only below -2 SE) reads PROCEED. That is "no regression shown", a DESCRIPTIVE reading: the interval
+  -0.1094 to +0.0640 spans -0.05, so against a 0.05 margin it is INCONCLUSIVE, and "no worse" is not
+  claimed (reviewers C and D). dc3d7394's subject line overstated it. The retirement (760d40c8) rests on
+  the structural argument and the identical-input mechanism A/B in that commit, not on this figure.
+- deepcopy(pool) at N=256: 0.00315 s.
 """
 
 import copy
