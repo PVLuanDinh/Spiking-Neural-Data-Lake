@@ -117,3 +117,46 @@ One port, owned by the Brain, replacing the per-actor unit tables:
 3. Two-problem fixture on a scratch home: R-ALL-DRIVE, R-ID-NEVER-SELECTS, R-REUSE, R-GUARD-2-ALL.
 4. Restore and replay (R-RESTORE-ALL).
 5. Cost read at three sizes. First live use waits for the owner.
+
+## r2 (2026-12-05 16:50Z): folds signed by reviewers A and B (design text only; nothing live)
+
+Reviewer findings relayed by the coordinator, not owner words. Where r2 and sections 1 to 7 differ, r2 wins.
+Losing positions recorded: A's "content rule alone", B's "replay / consolidation off".
+
+1. **Red renamed** to "problem id never selects UNITS". Plain statement of what stays selected: on the posed
+   door the frozen readout (the per-problem learner, 9 label neurons) is STILL chosen by problem id. One
+   shared learner is not decided now; it waits for the shared-weights testbed.
+2. **`wiring=None` accepted, tightened.** The predicate's identity is stored in port state; restore refuses a
+   different one; the brain cannot write it. It is consulted only when a return row is CREATED, the result is
+   recorded in the row, and it is never re-evaluated at a read. It governs return rows only. Relation to the
+   grown-reads-grown links of PR 45: ONE wiring mechanism; this port does not add a second (P2). I have not
+   read PR 45; that sentence is the reviewers' requirement, to be checked against its code before build.
+3. **No gap in protection.** The retire refusal and the "wrong posing population" check lift ONLY in the same
+   change that makes the retention read binding on this port: no commit with neither in force. A retire of a
+   shared unit is judged by the read over EVERY solved problem before it commits. "Wrong population" becomes
+   a same-lake birth row plus the guard-2 birth-field compare.
+4. **`t_post_g`** is a declared port constant, set by a stated rule with headroom, recorded in the lake at
+   first bind. Every "window does not fit" refusal is counted and reported. Do today's per-problem values
+   agree? NOT VERIFIED: it is a factory input supplied by the caller; the one literal found under src is 15.0
+   (`instruments/replay_hydration.py`). If two problems carry different values, R-SINGLE-IDENTICAL cannot hold
+   for both, so the build's first step is a census of the values in use; the red is then stated per value.
+5. **Chat route (HIGH).** `chat_grown_deposit` would deposit onto every problem's units. Chat deposits onto
+   port units are OFF by default, with a red. Turning them on requires the binding retention read to cover
+   chat-taught answers in both directions, plus a fixed-probe-set red on chat answers. Restore covers the
+   whole port (outputs, return rows, pending arrivals) and the taught problem's learner.
+6. **Build order, missing line.** The port's first read outside a fixture waits for the selective readout
+   contest, which gains a required reading: "held items lost".
+7. **Protection shape.** A growth batch and its teaching run on a FORK; held problems are served from the
+   last committed state; the binding item-by-item zero-loss read is taken at commit; a unit under trial does
+   not drive held reads before commit; a refused commit discards the fork (an ordinary failed trial, not a
+   fault). The fork copies only what the trial touches; a whole-learner copy per batch goes on the owed scale
+   list. This amends target property 1: every COMMITTED active unit drives at every read. Candidate admission
+   rule, NOT adopted (a PR 23 fixture tests it): no new unit reads an always-on filler line.
+8. **Scale.** Summation order is fixed (unit id ascending over firing units) so an indexed pass can be
+   byte-identical later. Cost is read at 1,000 / 10,000 / 100,000 units before any use outside a fixture.
+   OWED (dated 2026-12-05): a sparse feed, and skipping units that cannot fire.
+9. First live use of the port stays the owner's own yes.
+
+Added reds: R-CHAT-OFF (a chat deposit moves no port unit by default); R-NO-GAP (no commit in the series has
+both the old refusals and the binding read absent); R-TRIAL-INVISIBLE (a unit under trial changes no held
+read before commit); R-WIRING-IDENTITY (restore with a different predicate is refused).
