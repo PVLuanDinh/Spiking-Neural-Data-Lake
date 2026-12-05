@@ -44,8 +44,9 @@ supported: today's reader solves each on 1 seed of 10.
 
 ## 3. T4 as re-cut (form X, ruled by C and D at 19:40Z after two rounds)
 
-**Seeds.** A fresh block of 24 fixture seeds on the SEEDS.md board: `<24 seeds and board line: written by the freeze
-commit>`. Not 48292-48301 (reserved for the owed diagnostics). One attempt per seed, one read.
+**Seeds.** A fresh block of 24 fixture seeds on the SEEDS.md board: **48689-48712** (SEEDS.md line 95: 24 fixture
+seeds, one read, PR 46; board of 95 lines, sha256
+d5382416aeceecb063926cc02d56d1a9f0051b5c6abd27e4fd23dae4f7c02760). Not 48292-48301 (reserved for the owed diagnostics). One attempt per seed, one read.
 
 **Candidates.** E.S1 and Eb.S1 only. R is the red side.
 
@@ -77,6 +78,8 @@ evidence of benefit":
 - per problem and candidate, the paired difference in held-out accuracy (candidate minus R, one pair per seed): its
   mean and a two-sided 95% t interval over the 24 seeds. **A loss whose interval excludes zero is named as a loss in
   the result note.**
+  Printed beside every interval (reviewer C): held-out accuracy moves in steps of one probe in eight, so the interval
+  is rough, and the four intervals carry no correction; "named as a loss" is a description, not a verdict.
 Why these are not gated (recorded): "every held probe correct" on 8 probes makes a reader that is right 0.8 to 0.9 of
 the time a coin flip per seed, so neither i.* problem can carry an every-cell bar. The 3-of-10 selection rule of draft
 r0 is dropped.
