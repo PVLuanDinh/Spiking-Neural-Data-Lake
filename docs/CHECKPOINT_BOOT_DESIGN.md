@@ -364,3 +364,36 @@ a NULL-RECORD (records 8M, the boot times, the bar), the module stays off the li
 `scale-retest` dormancy entry, and deletion waits for a re-test at >= 80M records (a constructed lake, on
 a copy, never the live home). Item 4 still applies: a measured harm (a checkpoint boot slower than the
 full boot) is deleted without a re-test. For both reviewers to confirm.
+
+**Conditions on the P8 change (A+B, 18:13Z):** the >= 80M-record constructed lake keeps the live copy's
+mix of record kinds (per tag: 0x01 facts, 0x03/0x08 growth, 0x04 episodes by kind, 0x07 named state),
+written into the plan before it is built; the bar at the re-test is the same 50%; the dormancy row
+carries the scale-retest wording and a dated expiry (tasks.md T140).
+
+## Pins before the rerun (A+B, 18:13Z)
+1. **Landing measurement (A).** Both boots in the same lock turn, on the same build and the same fresh
+   copy: the full-walk boot with the checkpoint absent (`NORD_BOOT_CHECKPOINT=0`, no `.ck` file) is the
+   denominator. Order: one warm-up of each (discarded), then 5 alternating pairs (full, checkpoint);
+   the bar is read on the medians. The projected margin (1-6 s) is inside run-to-run spread, so a
+   median ratio between 0.47 and 0.53 is reported as undecided and earns 5 more pairs before any
+   disposition.
+2. **Construction's second weak number (B).** 6-8 s assumes hashing 3.46 GB overlaps the 6.9 s read;
+   in one thread the hash can be extra. The rerun harness (`boot_walk_costs.py` sha256 169214b96c15)
+   now also times a plain read-only sha256 pass over the lake copy.
+3. **Largest fold (A).** Once the rerun splits the remainder, the largest fold is named here; it is the
+   first candidate for a reserved `fold:` section. (B, if the margin is tight) hydrate and the two
+   transition walks read the same 123,338 frames three times; reading them once is a few seconds.
+4. **Checkpoint load, measured (B), replacing "about 0.5 s".** Cloud, 4 cores, warm page cache (the
+   file was just written), `read()` plus `section()` of every section, peak RSS by ru_maxrss:
+   150 MB file 0.26-0.28 s, peak 169 MB (baseline 18 MB); 1,500 MB file 2.87-3.37 s, peak 1,519 MB.
+   One copy of the sections, as the fold below intends; a cold cache adds the disk read.
+
+## Commit 1 fold (A+B)
+- Read holds one section at a time and hashes each byte once: the outer digest covers the header only,
+  each section is verified against its header digest when `section()` reads it (decided now, before
+  anything depends on format 1). Write streams each section once, no joins.
+- A digest-clean header of the wrong shape (not an object, missing keys, bad bindings, overlapping or
+  duplicate sections, length mismatch) raises `CheckpointRefused`, so boot falls back to a full walk.
+- `code_fingerprint` keys each file by its package-relative path, not its base name.
+- `keep_refused` keeps the newest copies by modification time (tags are not times).
+- New red: an unknown `fold:` section survives a read and a rewrite byte for byte.

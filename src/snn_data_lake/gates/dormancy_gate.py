@@ -809,7 +809,9 @@ EXEMPT = {
         "wire",
         "bounded boot piece 3 commit 1 (docs/CHECKPOINT_BOOT_DESIGN.md r2): the checkpoint FILE FORMAT only; "
         "the boot wiring is commits 2-4, held until the fixed-harness rerun splits the fold remainder "
-        "(A+B 2026-12-05). On a null at the 50% bar the module is deleted with the piece",
+        "(A+B 2026-12-05). A miss at the 50% bar is a scale-named null (P8 amendment): off the live "
+        "path under scale-retest, deleted only after one re-test at >= 80M records or as a measured harm",
+        "T140",
     ),
     "episode_index": (
         "permanent",

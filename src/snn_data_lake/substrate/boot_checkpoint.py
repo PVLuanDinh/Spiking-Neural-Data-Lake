@@ -5,12 +5,14 @@ truth: deleting it costs one full-walk boot. This module is only the container: 
 read it back whole or refuse it, and say whether its bindings still describe the lake and the code.
 Nothing here reads lake records or feeds a consumer (that is commits 2-4); DORMANT until then.
 
-Layout: MAGIC | u64 body length | body | sha256(body). Body: u32 header length | header (JSON) | the
-section bytes in header order. The header carries the bindings (lake identity, E, n, prefix digest,
-last frame, code fingerprint) and each section's offset, length and sha256. Section names in SECTIONS
-are the design's sections 1-6; names starting "fold:" are RESERVED for per-consumer state (a later
-fold-state checkpoint, A+B 2026-12-05) and are carried without a format change: a reader keeps every
-section it is given and the consumer that knows a name decides."""
+Layout (format 1): MAGIC | u32 header length | header (JSON) | sha256(header) | the section bytes in
+header order. The header carries the bindings (lake identity, E, n, prefix digest, last frame, code
+fingerprint) and each section's offset, length and sha256. The outer digest
+covers the header only; each section is verified against its header digest when it is read
+(`section()`), so every byte is hashed once and a reader holds one section at a time (A+B fold of
+commit 1). Section names in SECTIONS are the design's sections 1-6; names starting "fold:" are
+RESERVED for per-consumer state (a later fold-state checkpoint) and are carried without a format
+change: a reader keeps every section it is given and the consumer that knows a name decides."""
 
 from __future__ import annotations
 
@@ -48,8 +50,9 @@ def _name_ok(name):
 
 
 def write(path, bindings, sections):
-    """Write the checkpoint atomically (tmp, fsync, replace). `bindings` must hold every BINDING_KEYS
-    entry; `sections` maps a known or reserved name to bytes. Returns the bytes written."""
+    """Write the checkpoint atomically (tmp, fsync, replace), streaming each section once. `bindings`
+    must hold every BINDING_KEYS entry; `sections` maps a known or reserved name to bytes-like data.
+    Returns the bytes written."""
     missing = [k for k in BINDING_KEYS if k not in bindings]
     if missing:
         raise ValueError(f"checkpoint bindings missing {missing}")
@@ -58,54 +61,75 @@ def write(path, bindings, sections):
         raise ValueError(f"checkpoint section names not in the format: {bad}")
     table, off = [], 0
     for name, blob in sections.items():
-        blob = bytes(blob)
-        table.append([name, off, len(blob), hashlib.sha256(blob).hexdigest()])
-        off += len(blob)
-    header = json.dumps(
-        {"fmt": FMT, "bindings": dict(bindings), "sections": table}, sort_keys=True
-    ).encode("utf-8")
-    body = b"".join([_U32.pack(len(header)), header, *(bytes(b) for b in sections.values())])
-    data = MAGIC + _U64.pack(len(body)) + body + hashlib.sha256(body).digest()
+        n = memoryview(blob).nbytes
+        table.append([name, off, n, hashlib.sha256(blob).hexdigest()])
+        off += n
+    meta = {"fmt": FMT, "bindings": dict(bindings), "sections": table}
+    header = json.dumps(meta, sort_keys=True).encode("utf-8")
+    total = len(MAGIC) + _U32.size + len(header) + 32 + off
     tmp = f"{path}.tmp"
     with open(tmp, "wb") as f:
-        f.write(data)
+        f.write(MAGIC + _U32.pack(len(header)) + header + hashlib.sha256(header).digest())
+        for blob in sections.values():
+            f.write(blob)
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, path)
-    return len(data)
+    return total
+
+
+def _refuse(path, why):
+    return CheckpointRefused(f"{path}: {why}")
 
 
 def read(path):
-    """`(bindings, {name: bytes})` for a whole, undamaged checkpoint, else CheckpointRefused. A missing
-    file is None (nothing to reuse), not a refusal."""
+    """`(bindings, table)` for a checkpoint whose header is whole and well formed, else
+    CheckpointRefused; `table` maps each section name to (file offset, length, sha256) for `section()`.
+    A missing file is None (nothing to reuse), not a refusal. Section bytes are not read here."""
     try:
-        with open(path, "rb") as f:
-            data = f.read()
+        f = open(path, "rb")
     except FileNotFoundError:
         return None
-    head = len(MAGIC) + _U64.size
-    if len(data) < head + _U32.size + 32 or data[: len(MAGIC)] != MAGIC:
-        raise CheckpointRefused(f"{path}: not a checkpoint")
-    (blen,) = _U64.unpack_from(data, len(MAGIC))
-    if len(data) != head + blen + 32:
-        raise CheckpointRefused(f"{path}: length {len(data)} does not match its body ({blen})")
-    body = data[head : head + blen]
-    if hashlib.sha256(body).digest() != data[head + blen :]:
-        raise CheckpointRefused(f"{path}: checkpoint digest mismatch")
-    (hlen,) = _U32.unpack_from(body, 0)
+    with f:
+        size = os.fstat(f.fileno()).st_size
+        lead = f.read(len(MAGIC) + _U32.size)
+        if len(lead) != len(MAGIC) + _U32.size or lead[: len(MAGIC)] != MAGIC:
+            raise _refuse(path, "not a checkpoint")
+        (hlen,) = _U32.unpack_from(lead, len(MAGIC))
+        header, digest = f.read(hlen), f.read(32)
+    if len(header) != hlen or hashlib.sha256(header).digest() != digest:
+        raise _refuse(path, "header digest mismatch")
     try:
-        header = json.loads(body[_U32.size : _U32.size + hlen].decode("utf-8"))
-    except ValueError as exc:
-        raise CheckpointRefused(f"{path}: header unreadable") from exc
-    if header.get("fmt") != FMT:
-        raise CheckpointRefused(f"{path}: format {header.get('fmt')!r}, this code reads {FMT}")
-    base, out = _U32.size + hlen, {}
-    for name, off, n, sha in header["sections"]:
-        blob = body[base + off : base + off + n]
-        if len(blob) != n or hashlib.sha256(blob).hexdigest() != sha or not _name_ok(name):
-            raise CheckpointRefused(f"{path}: section {name!r} damaged")
-        out[name] = blob
-    return header["bindings"], out
+        meta = json.loads(header.decode("utf-8"))
+        if meta["fmt"] != FMT:
+            raise _refuse(path, f"format {meta['fmt']!r}, this code reads {FMT}")
+        bindings, base = meta["bindings"], len(MAGIC) + _U32.size + hlen + 32
+        if not isinstance(bindings, dict) or any(k not in bindings for k in BINDING_KEYS):
+            raise _refuse(path, "bindings incomplete")
+        table, end = {}, base
+        for name, off, n, sha in meta["sections"]:
+            if not _name_ok(name) or name in table or off != end - base or n < 0:
+                raise _refuse(path, f"section table malformed at {name!r}")
+            table[name] = (base + int(off), int(n), str(sha))
+            end += n
+        if end != size:
+            raise _refuse(path, f"length {size} does not match its header ({end})")
+    except CheckpointRefused:
+        raise
+    except (ValueError, KeyError, TypeError) as exc:  # digest-clean but wrong shape: still refused
+        raise _refuse(path, f"header malformed: {exc!r}") from exc
+    return bindings, table
+
+
+def section(path, table, name):
+    """One section's bytes, verified against its header digest, else CheckpointRefused."""
+    off, n, sha = table[name]
+    with open(path, "rb") as f:
+        f.seek(off)
+        blob = f.read(n)
+    if len(blob) != n or hashlib.sha256(blob).hexdigest() != sha:
+        raise _refuse(path, f"section {name!r} damaged")
+    return blob
 
 
 def stale_reason(bindings, lake_path, code_fp):
@@ -122,15 +146,17 @@ def stale_reason(bindings, lake_path, code_fp):
     return ""
 
 
-def code_fingerprint(module_files, extra=()):
-    """sha256 over the deriving modules' sources (path name + bytes, sorted), the Python and numpy
-    versions, and `extra` non-source inputs (registered kinds, strictness flags, env switches)."""
+def code_fingerprint(module_files, extra=(), root=None):
+    """sha256 over the deriving modules' sources (path relative to `root`, the package directory by
+    default, + bytes, sorted), the Python and numpy versions, and `extra` non-source inputs
+    (registered kinds, strictness flags, env switches)."""
     import numpy
 
+    root = root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     h = hashlib.sha256()
-    for p in sorted(module_files, key=os.path.basename):
+    for rel, p in sorted((os.path.relpath(p, root).replace(os.sep, "/"), p) for p in module_files):
         with open(p, "rb") as f:
-            h.update(os.path.basename(p).encode() + b"\0" + f.read() + b"\0")
+            h.update(rel.encode() + b"\0" + f.read() + b"\0")
     h.update(f"{sys.version}|{numpy.__version__}|".encode())
     for item in extra:
         h.update(repr(item).encode() + b"\0")
@@ -139,15 +165,20 @@ def code_fingerprint(module_files, extra=()):
 
 def keep_refused(path, tag):
     """Move a refused or superseded checkpoint to `<path>.refused.<tag>`, keeping at most KEEP_REFUSED
-    such copies (oldest by name removed: they are caches, never data). Returns the new path or None."""
+    such copies (oldest by modification time removed: they are caches, never data). Returns the new
+    path or None."""
     if not os.path.exists(path):
         return None
     dest = f"{path}.refused.{tag}"
     os.replace(path, dest)
     folder, stem = os.path.split(path)
-    copies = sorted(n for n in os.listdir(folder or ".") if n.startswith(stem + ".refused."))
+    folder = folder or "."
+    copies = [
+        os.path.join(folder, n) for n in os.listdir(folder) if n.startswith(stem + ".refused.")
+    ]
+    copies.sort(key=lambda c: (os.stat(c).st_mtime_ns, c))
     for old in copies[:-KEEP_REFUSED]:
-        os.remove(os.path.join(folder, old))
+        os.remove(old)
     return dest
 
 
@@ -163,14 +194,14 @@ def main():
         b |= {"E": 72, "prefix_sha256": "p", "last_sha256": "l", "code_fp": "c"}
         ck = lake + ".ck"
         write(ck, b, {"binlog": b"fp" * 8, "fold:interaction_learner": b"reserved"})
-        got = read(ck)
-        assert got == (b, {"binlog": b"fp" * 8, "fold:interaction_learner": b"reserved"}), got
+        got, table = read(ck)
+        assert got == b and section(ck, table, "fold:interaction_learner") == b"reserved"
         assert stale_reason(b, lake, "c") == "" and stale_reason(b, lake, "x").startswith("code")
         raw = bytearray(open(ck, "rb").read())
-        raw[-40] ^= 1
+        raw[-1] ^= 1
         open(ck, "wb").write(raw)
         try:
-            read(ck)
+            section(ck, read(ck)[1], "fold:interaction_learner")
             raise AssertionError("a flipped checkpoint byte must refuse")
         except CheckpointRefused:
             pass
