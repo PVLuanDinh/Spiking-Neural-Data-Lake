@@ -146,7 +146,8 @@ def serve(store, home, inp, out):
     key = {k: job[k] for k in _KEY}
     if any(all(r[k] == key[k] for k in _KEY) for r in read_scores(store)):
         raise Unsealed(f"repeat sitting {key}: the first sitting counts")
-    try:  # one world per store, and registered problems never beside generated ones
+    try:  # one world per store, registered problems never beside generated ones, no testbed-only family
+        pg.scoreable(key["problem"])
         pg.same_home([r["problem"] for r in read_scores(store)], key["problem"])
     except pg.Refused as exc:
         raise Unsealed(str(exc)) from exc

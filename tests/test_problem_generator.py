@@ -20,6 +20,7 @@ REGISTERED_BUCKETS = "33831dfe96e0da1413094ff00f725f3cb09352114ac1ce7d4bf7201f93
 REGISTERED_CONTENT = "de29e417860a3779d14cc4b1cefacc54dcaa8f0eb01d474fcb700b3dddb197d6"
 GOLDEN_IDS = [pid for family in sorted(pg.FAMILIES) for pid in pg.all_ids(family, 3)]
 GOLDEN = "afce4fedb9a9ed25b470380776c5e37c006f273adf2d759ef2390c24580c808a"
+GOLDEN_NEW4 = "2007681b19e620282b036fcc0045e8cebf29594133ed270c9bc54ee81af15494"
 
 
 def _registered_content():
@@ -226,3 +227,47 @@ def test_the_scorer_refuses_a_store_that_would_mix_them(tmp_path):
 
 def test_interference_is_reported():
     assert pg.interference(IDS) > 0  # every taught block is later a context: by design, reported
+
+
+# --- the all-unmet family `new4` (contract line of 2026-12-05; the testbed's stream A) ---
+
+NEW = pg.all_ids("new4", 0)
+
+
+def test_new4_is_eleven_train_problems_that_spend_the_whole_world_and_share_no_code():
+    assert NEW == [f"gen.new4.v1.w0.i{g * 10}" for g in range(11)]
+    assert pg.generations("new4") == 11
+    seen = [b for pid in NEW for b in sorted(pg.buckets(pid))]
+    assert len(seen) == len(set(seen)) == pg.N_CODES
+    assert pg.interference(NEW) == 0
+
+
+def test_new4_items_are_four_per_problem_with_both_labels_and_the_witness_reads_them():
+    for world in (0, 1, 2):
+        ids = pg.all_ids("new4", world)
+        assert pg.check_texts("new4", world)["ok"] and pg.check_world(world, ids)["ok"]
+        for pid in ids:
+            its = pg.items(pid)
+            assert len(its) == 4 and len({w for it in its for w in it[:2]}) == 4
+            assert sorted(it[2] for it in its) == [0, 0, 1, 1]
+
+
+@pytest.mark.parametrize("pid", ["gen.new4.v1.w0.i1", "gen.new4.v1.w0.i9", "gen.new4.v1.w0.i110"])
+def test_new4_has_only_train_slots_and_ends_at_generation_eleven(pid):
+    with pytest.raises(pg.Refused):
+        pg.resolve(pid)
+
+
+def test_new4_never_shares_a_home_with_another_family_of_its_world():
+    pg.same_home(NEW[:2], NEW[2])
+    for history, pid in ((NEW[:1], IDS[0]), (IDS[:1], NEW[0]), (NEW[:1], "gen.new4.v1.w1.i0")):
+        with pytest.raises(pg.Refused):
+            pg.same_home(history, pid)
+
+
+def test_new4_is_not_one_of_the_conveyor_families_and_v1s_golden_list_does_not_hold_it():
+    assert "new4" not in pg.FAMILIES and not any(".new4." in pid for pid in GOLDEN_IDS)
+
+
+def test_golden_digest_new4_is_rebuildable():
+    assert pg.set_digest(pg.all_ids("new4", 3), (0, 1)) == GOLDEN_NEW4

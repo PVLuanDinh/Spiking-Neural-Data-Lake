@@ -1075,6 +1075,13 @@ EXEMPT = {
         "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the dev read's "
         "result note is committed and the stream pilot's script replaces it, or the G10 pre-registration is withdrawn",
     ),
+    "g10_shared_weights": (
+        "permanent",
+        "G10 shared-weights testbed (evidence g10-shared-weights-testbed-PLAN-2026-12-05.md, r2): run once by hand "
+        "on the claimed dev block and by run_selfchecks on a fixture world; a governed measuring instrument, never "
+        "on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the testbed's result "
+        "note is committed and no dated amendment asks a second look, or the G10 pre-registration is withdrawn",
+    ),
     "g10_design": (
         "permanent",
         "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 6): the design instrument that sizes a rung on "

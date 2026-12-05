@@ -328,3 +328,11 @@ contrast. Stated so that nothing is left implied:
 It claims no seed, changes no registered problem, and sets no campaign value. The numbers it
 will need (items per problem, the share already met, the world's size, index ranges) are pinned in the G10
 pre-registration after the dev measurements above.
+
+## Dated line, 2026-12-05: testbed-only family `new4`
+
+Added for the shared-weights testbed (`g10-shared-weights-testbed-PLAN-2026-12-05.md`, r2): 4 words per
+problem, all unmet, TRAIN slot only, 11 problems per world, no code shared between problems. It is not in
+`FAMILIES`, rides no conveyor, and is TESTBED-ONLY: `problem_generator.testbed_only` exports the mark, the
+sealed scorer refuses it, and it carries no reading. The four original families' golden digest is unchanged
+(red); `new4` has its own. Confirmed by G2's author on the condition that the mark is exported in code.

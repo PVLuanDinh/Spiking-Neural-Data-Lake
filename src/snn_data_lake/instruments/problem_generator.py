@@ -55,8 +55,12 @@ FAMILIES = {
     "sep34": (_TWO, (4, {1: (0, 8), 2: (1, 0), 3: (0, 10), 4: (1, 2)}, 0)),
     "sep43": (_FOUR, (3, {1: (0, 1), 2: (1, 0), 3: (0, 3), 4: (1, 2)}, 0)),
 }
+# The all-unmet family (contract line of 2026-12-05, the shared-weights testbed's stream A): TRAIN only, a
+# world's track cut into consecutive blocks of four codes, two labelled words then two context words, so no
+# code is shared by two problems. It rides no conveyor and is not in `FAMILIES`.
+ALL_NEW, NEW_WORDS = "new4", 4
 MAX_WORLD, MAX_INDEX = 999, 999
-_ID = re.compile(r"gen\.(sep3|sep4|sep34|sep43)\.v1\.w(0|[1-9]\d{0,2})\.i(0|[1-9]\d{0,2})")
+_ID = re.compile(r"gen\.(sep3|sep4|sep34|sep43|new4)\.v1\.w(0|[1-9]\d{0,2})\.i(0|[1-9]\d{0,2})")
 
 # First fit over this fixed sorted list: the first word landing in each bucket is that bucket's word.
 WORDS = tuple(
@@ -122,6 +126,11 @@ def draw(pid):
     family, _, g, slot = parse(pid)
     if g >= generations(family):
         raise Refused(f"{pid}: generation {g} is past the family's {generations(family)}")
+    if family == ALL_NEW:
+        if slot != TRAIN:
+            raise Refused(f"{pid}: {ALL_NEW} has TRAIN problems only")
+        first = g * NEW_WORDS
+        return (first, first + 1), (first + 2, first + 3)
     prefix = FAMILIES[family][0][0] - BLOCK  # the first taught problem's context words
     words, table, exam_back = FAMILIES[family][g >= SHIFT_AT]
     contexts = words - BLOCK
@@ -145,6 +154,8 @@ def draw(pid):
 
 def generations(family):
     """How many generations the family holds: the last one's EXAM block still lies inside the world."""
+    if family == ALL_NEW:
+        return N_CODES // NEW_WORDS
     prefix = FAMILIES[family][0][0] - BLOCK
     return (N_CODES - prefix) // BLOCK - (2 + ZONE)
 
@@ -209,6 +220,18 @@ def resolve(pid):
     from snn_data_lake.instruments import taught_problems as tp
 
     return tp.PROBLEMS[pid] if pid in tp.PROBLEMS else problem(pid)
+
+
+def testbed_only(pid):
+    """True for an id of a testbed-only family: never scored, never taught to a persistent home. Exported
+    so a resolver can refuse it without a name list."""
+    return is_generated(pid) and parse(pid)[0] == ALL_NEW
+
+
+def scoreable(pid):
+    """Refuse a testbed-only family: it is never sat under the sealed scorer, so it can carry no reading."""
+    if testbed_only(pid):
+        raise Refused(f"{pid}: {ALL_NEW} is testbed-only and is never scored")
 
 
 def same_home(history, pid):
@@ -358,8 +381,15 @@ def main():
             assert check_texts(family, world)["ok"], check_texts(family, world)
             assert check_world(world, pids)["ok"], (family, world)
         counts[family] = (generations(family), len(pids))
+    new = all_ids(ALL_NEW, 0)
+    assert len(new) == 11 and interference(new) == 0 and check_world(0, new)["ok"]
+    assert len({b for pid in new for b in buckets(pid)}) == N_CODES
+    counts[ALL_NEW] = (generations(ALL_NEW), len(new))
     pids = all_ids("sep4", 0)
     reds = {
+        "all_new_is_testbed_only": testbed_only(new[0]) and _refuses(scoreable, new[0]),
+        "all_new_has_no_keep_slot": _refuses(draw, "gen.new4.v1.w0.i1"),
+        "all_new_on_a_conveyor_home": _refuses(same_home, pids[:1], new[0]),
         "leading_zero": _refuses(parse, "gen.sep4.v1.w03.i0"),
         "old_prefix": _refuses(parse, "g10.sep4.v1.w3.i0"),
         "unknown_family": _refuses(parse, "gen.sep6.v1.w3.i0"),
