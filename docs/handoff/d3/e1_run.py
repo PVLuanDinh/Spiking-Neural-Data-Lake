@@ -48,18 +48,13 @@ RM_STEP, RM_TOL, RM_BISECT, RM_MAX, RM_UNMATCHED = 2 ** (1 / 8), 0.005, 8, 20, 0
 
 
 def _pool(seed, adaptive):
-    from snn_data_lake.engine.brain import make_reservoir, reservoir_recording_seed
-    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
-    from snn_data_lake.reservoir import recurrent_pool as rp
+    from snn_data_lake.engine.brain import make_reservoir
 
     if not adaptive:
         return make_reservoir(seed)
-    pool = rp.make_pool(
-        "lsm", PD_POOL_CONFIG, reservoir_recording_seed(seed), "carried", window=0, thr_c_q=C_Q
-    )
-    if not np.array_equal(pool.w_in, make_reservoir(seed).w_in):
-        raise ValueError("REFUSED: adaptive arm is not the brain's reservoir factory")
-    return pool
+    # the per-tick method's code was removed (D3-PER-TICK-NULL-RECORD-1205.md); its rows in the
+    # records were made at 89e4be28, where this arm still runs
+    raise ValueError("REFUSED: the per-tick method was removed after its null record; run 89e4be28")
 
 
 def run(seed, gain, arm, inputs, kind):
