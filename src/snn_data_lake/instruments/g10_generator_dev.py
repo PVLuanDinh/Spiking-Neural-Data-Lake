@@ -118,7 +118,17 @@ def positive_control(rows, family, roles):
         for rate in RATES
     }
     best = max(RATES, key=lambda rate: (shares[rate], -rate))
-    return {"shares": shares, "rate": best, "ok": shares[best] >= PASS_SHARE}
+    chosen = _pick(rows, arm=("carried",), family=(family,), role=roles, rate=(best,))
+    per_seed = {  # report only: a pooled share can hide one seed at zero
+        seed: round(_share([r for r in chosen if r["seed"] == seed], "solved"), 3)
+        for seed in sorted({r["seed"] for r in chosen})
+    }
+    return {
+        "shares": shares,
+        "rate": best,
+        "ok": shares[best] >= PASS_SHARE,
+        "solved_share_by_seed": per_seed,
+    }
 
 
 def not_free(rows, family, roles, rate, arm, generations=None):
@@ -219,7 +229,13 @@ def crossover(rows, family):
     best = {
         late: min(RATES, key=lambda rate: (mean_cost(rate, late), rate)) for late in (False, True)
     }
-    out = {"best_before": best[False], "best_after": best[True], "t": {}}
+    out = {
+        "best_before": best[False],
+        "best_after": best[True],
+        "t": {},
+        # report only: rate pairs compared per phase, phases, and families read (two chances)
+        "comparisons": {"rate_pairs": 3, "phases": 2, "families_read": len(SHIFTS)},
+    }
     for late in (False, True):
         d = [mean_cost(best[False], late, s) - mean_cost(best[True], late, s) for s in seeds]
         se = statistics.stdev(d) / len(d) ** 0.5 if len(d) > 1 else 0.0
