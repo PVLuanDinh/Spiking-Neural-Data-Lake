@@ -7,4 +7,5 @@
   by 0.02 (gain 0.060 vs floor + DELTA_POOL 0.040), inside dev-check noise; the result carries this line.
 - 2026-12-05 (reviewer B): FREEZE-RIW.md's time corrected to 17:37Z (its push).
 - 2026-12-05: frozen seed claim 9599-9699 (9599 dev; 9600-9604 pilot; 9605 the simulation's numpy seed only;
-  9610-9699 confirmatory; 9606-9609 unused). SEEDS.md board line: (pending from the board thread).
+  9610-9699 confirmatory; 9606-9609 unused). SEEDS.md board line 79: "widening (RIW, PR 17) CLAIMED 9599-9699", citing
+  FREEZE-RIW eaacd2a4 and prereg sha f0f4cb21; board (80 lines) sha256 f4d8cd34c127f222fe8d5977a586ceebba94a1ece65d46f94aa5aa6be8da6535.
