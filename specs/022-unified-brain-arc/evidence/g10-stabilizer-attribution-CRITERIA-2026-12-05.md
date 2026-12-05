@@ -1,4 +1,6 @@
-# G10 stabilizer attribution read: criteria r0 (Dec 5), written before anything runs
+# G10 stabilizer attribution read: criteria r1 (Dec 5), written before anything runs
+
+r1 folds reviewers A+B's conditions (r0 confirmed for build at 031a17c0; 0.8 and the 10% band accepted).
 
 Ordered by reviewers A+B after the free-line step look (PR 28 c96e05d2, signed). Deterministic, report only,
 no fix, the same 24 sittings (fixture seeds 7 / world 0 and 8900 / world 1, stream B under `combined`,
@@ -42,6 +44,28 @@ Per sitting and arm, summed over its deposits (absolute values on F):
 - PRE factor of part X = asked(FULL) / asked(X off) (below 1 = the part shrinks the asked step).
 - keep factor of part X = net(FULL) / net(X off): what X leaves of the free step.
 
+Scope (both reviewers): this is per-deposit, MARGINAL attribution. Each variant forks from the FULL
+trajectory, so it measures what part X removes from this deposit given the state FULL built, not what the
+sitting would have done with X off all along (the parts carry state: BCM thresholds, Benna-Fusi hidden
+variables, the once-set homeostatic ceiling). A NAMED part is never to be read as "removing it gives back the
+step". If the outcome is INTERACTION, a cumulative run with one part off from the sitting's start comes next
+as its own read with its own criteria.
+
+Aggregation (A): every per-sitting share, factor and keep factor is a ratio of sums (asked and net summed
+over the window's deposits first), never a mean of per-deposit ratios. A red checks it.
+
+Ceiling (A): homeostatic scaling's ceiling is set once per output neuron at its first drive. For a carried
+sitting that is the learner's first drive back at problem 1 (the state carries; it is not reset per
+sitting); for the fresh twin it is the twin's own first drive. The note reports, per sitting and arm, the
+ceiling's value on the deposited neurons beside the row drives, and the held lines' share of the carried
+drive, so it can say whether held drive alone pushes the carried learner over a ceiling dating from problem
+1 (which would make homeostatic scaling carried-specific by construction).
+
+Firing (B): per deposit and arm, whether each gated part acted: homeostatic scaling (drive above ceiling),
+E/I trim (factor below 1), BCM gate (gate below 1), short-term gain (gain below 1); the share of deposits on
+which each fired is reported. A red: a part that never fired in an arm shows a keep factor of exactly 1.0
+there.
+
 ## Reading (written first)
 
 Per sitting, a part is CARRIED-SPECIFIC when its keep factor carried / its keep factor fresh <= 0.8 (it
@@ -73,8 +97,9 @@ alone account for it.
 ## Reds (before any run)
 
 The FULL replay equals the live deposit on a planted deposit (1e-12); with every POST part off and no NACA,
-net equals asked on F exactly; switching off intrinsic plasticity changes no weight; put-back lines exactly
-0.0 net on every variant; a fork leaves the digest unchanged; the label rule on planted ratios.
+net equals asked on F to float rounding (1e-15; w + d - w is not d bit for bit); switching off intrinsic plasticity changes no weight; put-back lines exactly
+0.0 net on every variant; a fork leaves the digest unchanged; the label rule on planted ratios; ratio of sums
+(not mean of ratios) on planted deposits; a part that never fired keeps exactly 1.0.
 
 ## Order
 
@@ -86,3 +111,15 @@ Row 2 (the fix) is not drafted until the reading is signed.
 A fixture look, not a measurement. measured SD: none. effect: a per-sitting named part (ratio 0.8 and 10%
 tie band, the author's choice, for the reviewers to confirm). target: the 24 screen sittings. looks: one.
 spending: none. futility: NOT RESOLVED when no label reaches 21. cap: 2 seeds, 24 sittings.
+
+## Build (PR 44 b771850a), not run
+
+replay_deposit, record_attribution, attribution_summary, named_part, attribution_reading, attribution_row in
+instruments/g10_shared_weights.py; CLI `attr5 OUT SEED WORLD` and `readattr5 ROWS`. Each deposit: one bare
+fork before it, FULL and the seven leave-one-out variants (short, meta, homeo, intr, ei, cons, naca) on copies
+of it, the same put-back, then the live deposit (its net kept for the 1e-12 check). All reds listed above
+pass. One sitting takes about 5 s.
+
+Disclosed: the red for attribution_row runs one of the 24 sittings (seed 7, position 1, the sitting already
+exposed by the step look). Its named part was printed once while timing the build: "cons+short" (keep ratios
+cons 0.70, short 0.74, ei 0.90, the rest 1.0). Nothing was changed after.
