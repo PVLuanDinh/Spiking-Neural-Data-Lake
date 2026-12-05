@@ -29,15 +29,18 @@ def main(argv):
             rec[(r["level"], r["seed"], r["arm"])] = r["mc"]
     seeds = sorted({k[1] for k in rec})
     cut = None
-    for v in sorted({k[0] for k in rec}):
+    for v in sorted({k[0] for k in rec}, key=lambda x: -1 if x is None else x):
         out = []
         for b in ("tmatch", "const"):
             m, lo, hi = ci(np.array([rec[(v, s, "broken")] - rec[(v, s, b)] for s in seeds]))
             label = "VANISHES" if hi < BAR else ("STAYS" if lo > BAR else "INCONCLUSIVE")
+            if v is None:
+                label = "(reference, unlabelled)"
             out.append(f"twin-{b} {m:+.3f} [{lo:+.3f}, {hi:+.3f}] {label}")
-            if b == "tmatch" and v > 0 and label == "VANISHES":
+            if b == "tmatch" and v and label == "VANISHES":
                 cut = v
-        print(f"level {v:.4f} (n {len(seeds)}): " + " | ".join(out))
+        name = "plain multi" if v is None else f"level {v:.4f}"
+        print(f"{name} (n {len(seeds)}): " + " | ".join(out))
     none = "none (any live CV >= 0.05 counts as varying)"
     print(f"measured cut: {cut if cut is not None else none}")
     print(
