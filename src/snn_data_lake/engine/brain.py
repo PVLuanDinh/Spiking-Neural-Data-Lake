@@ -2814,7 +2814,9 @@ class Brain:
             pass
         if self._wake_ticks % STORE_EVERY == 0:
             try:
-                self.attractor.store(self._patterns[self._wake_ticks % 3], reps=1)
+                # one assembly per store, in rotation. The old index `self._wake_ticks % 3` under
+                # this gate (STORE_EVERY == 3) was always 0: only assembly 0 was ever stored.
+                self.attractor.store(self._patterns[(self._wake_ticks // STORE_EVERY) % 3], reps=1)
                 self._stored_any = True
             except Exception:
                 pass
