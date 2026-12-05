@@ -739,6 +739,39 @@ def _restart_spacing():
 RESTART_SPACING = _restart_spacing()
 
 
+def _starvation_n():
+    """The smallest buffer size at which the episode allowance can no longer rise (r21 3.3: 180)."""
+    from snn_data_lake.growth.ng_snn import refit_holdout
+
+    return next(n for n in range(1, 10**6) if refit_holdout(n) == RESTART_SPACING)
+
+
+STARVATION_N = _starvation_n()
+
+
+def starvation_seen(refit_records):
+    """GAP4 r21 3.3 / section 10 row 10, the starvation EXISTENCE check over one run's per-refit
+    records (`engine.refit_records`): True iff some refit was refused for the budget on an engine
+    with NO retained model at a recorded n of STARVATION_N or more. Per registered seed and
+    condition; no mean. An instrument (P3 benchmark harness, r21 7.3): no rule reads it. Read only
+    from runs on the step 10 engine or later, and only after the positive control and its negative
+    twin pass (tests/test_standing_problem_pause.py)."""
+    return any(
+        r["cause"] == "budget" and not r["retained"] and r["n"] >= STARVATION_N
+        for r in refit_records
+    )
+
+
+def starvation_reading(refit_records):
+    """One registered starvation read: (eligible, reading). `eligible` counts the refits with NO
+    retained model at a recorded n of STARVATION_N or more; with none the read is NOT EXERCISED,
+    never "not seen" (reviewer A, D-1 record section 18 folds)."""
+    eligible = sum(not r["retained"] and r["n"] >= STARVATION_N for r in refit_records)
+    if not eligible:
+        return 0, "NOT EXERCISED"
+    return eligible, "SEEN" if starvation_seen(refit_records) else "NOT SEEN"
+
+
 def percept_reading(engine):
     """GAP4 r21 1.1 / 1.5: the standing percept problem's reading at a refit decision point.
 
@@ -789,7 +822,8 @@ class PerceptProblem:
         self.mode = None  # "grid" | "restart", decided once at the first pre-fit ask
         self.allowance, self.spend = 0.0, 0
         self._last_k, self._last_r = 0, 0
-        self._c0 = None  # the last grid open's C before a restart (report only; _decide_mode)
+        self._c0 = None  # the C on the last opening row that carries one (_decide_mode)
+        self._resumed = None  # C at a readable restart, until the next opening row reports it
 
     def install(self):
         from snn_data_lake.growth.growth_stop import GrowthStop
@@ -813,23 +847,99 @@ class PerceptProblem:
         return self
 
     def _decide_mode(self):
+        """ONCE, at the first pre-fit ask (GAP4 step 11, D-1 record section 18). A first process is
+        in grid mode. A process whose boot fold READ the count (resync key found, no refused event
+        after it beyond those the last resync row already added, not below the C on the last opening row) goes on in grid mode from that count. An
+        unreadable boot runs in restart mode and writes ONE resync row, so the next clean boot reads
+        from it. A restart with no fold at all (nothing hydrated) is restart mode with no row: nothing
+        was read, so there is nothing to correct."""
+        from snn_data_lake.growth.neurogenesis_engine import RESYNC_KIND
+
         eng = self.engine
-        restart = bool(eng._transitions_hydrated) or eng._model is not None
-        if not restart and eng.unit_ledger is not None:
-            restart = any(
-                is_percept_ledger_row(r) or r.get("problem_id") == PERCEPT_PROBLEM
-                for r in eng.unit_ledger.rows()
-            )
-        self.mode = "restart" if restart else "grid"
-        # reviewer B note 4: the last open's C, read once here (report only), never per event
-        self._c0 = None
+        rows = [] if eng.unit_ledger is None else eng.unit_ledger.rows()
+        origin = eng.transition_origin
+        restart = (
+            bool(eng._transitions_hydrated)
+            or eng._model is not None
+            or any(is_percept_ledger_row(r) or r.get("problem_id") == PERCEPT_PROBLEM for r in rows)
+        )
+        opens = [
+            row["c_at_open"]
+            for row in rows
+            if row.get("problem_id") == PERCEPT_PROBLEM
+            and row.get("op") in ("open", "teach")
+            and row.get("c_at_open") is not None
+        ]
+        self._c0 = int(opens[-1]) if opens else None
+        if not restart:
+            self.mode = "grid"
+            return
+        if origin is None:
+            self.mode = "restart"
+            return
+        c_read, c0 = int(origin["c_read"]), self._c0 or 0
+        # refused events the last resync row already added (they trailed its key) are not new
+        last = origin["resync"] or {"refused_trailing": 0}
+        refused = max(0, int(origin["refused"]) - int(last["refused_trailing"]))
+        reason = (
+            "resync key not in the journal"
+            if not origin["found"]
+            else "refused events after the key"
+            if refused
+            else "count below the last opening row"
+            if c_read < c0
+            else None
+        )
+        if reason is None:
+            # rule 6: every boundary C had reached at boot is behind this process; the one the last
+            # opening row sits on is the running episode (allowance and spend from the ledger); a
+            # later one was read while SOLVED or not at all before the stop and counts as used up
+            self.mode = "grid"
+            self._last_k = self._crossed(c_read)
+            self._resumed = c_read
+            if self._c0 is not None and self._crossed(self._c0) == self._last_k:
+                rec = eng.unit_ledger.ledger(PERCEPT_PROBLEM)
+                self.allowance, self.spend = float(rec.budget), int(rec.spend_since_teach)
+            return
+        self.mode = "restart"
+        if origin["key"] is None:
+            return  # A: no percept event passed its checks, so no usable key: no row (as with no fold)
+        # rule 3a: never the fold alone. One refused event breaks at most the pair before it and the
+        # pair after it, and over-counting is the safe side: a C too high passes over boundaries and
+        # can never mint one. Only refusals after the last key count (the earlier ones are absorbed)
+        corrected = max(c0, c_read + 2 * refused)
+        lost = False
+        if not origin["found"]:
+            # the key is not in the journal (A and B, 19:14Z): the last corrected count plus the
+            # journal's growth since that row, i.e. the count a found key would have given; the same
+            # at every boot, from the last row alone, no refusal counted twice. Never the start
+            # count alone. A journal SHORTER than the row recorded lost data: the form then holds
+            # at the last corrected count and the pairs after the lost key are an under-count
+            base, grown = int(origin["base"]), int(origin["total"]) - int(last["fold_total"])
+            more = max(0, int(origin["refused_events"]) - int(last["fold_refused"]))
+            corrected, lost = max(c0, base, base + grown + 2 * more), grown < 0
+        passed = self._crossed(corrected) - self._crossed(c_read)
+        self._last_k = 0  # _crossed keeps a floor; the grid is not read in this process
         if eng.unit_ledger is not None:
-            opens = [
-                row
-                for row in eng.unit_ledger.rows()
-                if row.get("problem_id") == PERCEPT_PROBLEM and row.get("op") in ("open", "teach")
-            ]
-            self._c0 = opens[-1].get("c_at_open") if opens else None
+            eng.unit_ledger.record_event(
+                {
+                    "kind": RESYNC_KIND,
+                    "problem_id": PERCEPT_PROBLEM,
+                    "corrected": corrected,
+                    "key": origin["key"],
+                    "reason": reason,
+                    "c_read": c_read,
+                    "c_last_open": self._c0,
+                    "refused_after_key": refused,
+                    "refused_trailing": int(origin["trailing"]),
+                    "fold_total": int(origin["total"]),
+                    "fold_refused": int(origin["refused_events"]),
+                    "journal_lost_pairs": lost,
+                    "boundaries_passed": passed,
+                    "tick": int(eng.ticks),
+                }
+            )
+            eng.transitions_buffered += corrected - c_read  # C as of now, in the corrected count
 
     def _crossed(self, c):
         """How many grid boundaries C has reached (episode_boundary is a pure function of k and cap)."""
@@ -874,7 +984,10 @@ class PerceptProblem:
             lapsed = k - self._last_k - 1
             self._last_k = k  # a crossing read while SOLVED is used up and writes no row (red 5a)
             if reading == UNSOLVED:
-                self._open(n, {"mode": "grid", "c_at_open": c, "lapsed_unopened": lapsed})
+                report = {"mode": "grid", "c_at_open": c, "lapsed_unopened": lapsed}
+                if self._resumed is not None:  # rule 5: the mode and starting C, on a row
+                    report["resumed_at_c"], self._resumed = self._resumed, None
+                self._open(n, report)
             return
         r = int(eng._appended)
         if reading == UNSOLVED and r - self._last_r >= RESTART_SPACING:
@@ -960,10 +1073,14 @@ LINK_BIRTH_FIELDS = ("pre", "depth", "chain")
 class Held:
     """A solved problem as the grower holds it (record section 32 point 4): `read(state)` gives, item
     by item, which of its taught items that learner state reads right; `texts` are the taught texts
-    every new unit must be silent on. Growth-side only: no instrument class is named here."""
+    every new unit must be silent on. `assert_silent=False` is the NAMED switch-off of that check (an
+    instrument's control cell only; on a Brain a held pose without the assertion is refused, dated
+    2026-12-05, not built). With it on, the texts may not be empty. Growth-side only: no instrument
+    class is named here."""
 
     read: object
     texts: tuple = ()
+    assert_silent: bool = True
 
 
 def _unit_fields(unit):
@@ -1156,8 +1273,16 @@ class Grower:
         # (A, 2026-12-05): a re-pose reads against the recorded one, never a retaken (lower) one
         if held:  # an uncopyable learner is refused HERE, before any row (section 32 point 3)
             need = ("trial_probe", "trial_open", "trial_fault", "trial_commit", "trial_discard")
+            for pid, h in held.items():
+                if h.assert_silent and not h.texts:
+                    raise AdmissionRefused(
+                        f"problem {problem_id!r}: held problem {pid!r} names no texts; the silent "
+                        "check is switched off only by name (assert_silent=False)"
+                    )
             missing = [n for n in need if not hasattr(learner, n)]
-            if missing or (not hasattr(learner, "crosses") and any(h.texts for h in held.values())):
+            if missing or (
+                not hasattr(learner, "crosses") and any(h.assert_silent for h in held.values())
+            ):
                 raise AdmissionRefused(
                     f"problem {problem_id!r}: the learner cannot run a trial on a copy "
                     f"(no {missing or ['crosses']})"
@@ -1171,11 +1296,31 @@ class Grower:
         baseline = {
             pid: [bool(x) for x in h.read(learner.learner)] for pid, h in (held or {}).items()
         }
+        asserted = {pid: bool(h.assert_silent) for pid, h in (held or {}).items()}
+        gained = {pid: set() for pid in held or {}}
         if rows:
             recorded = dict(rows[0].get("held") or {})
+            was_asserted = dict(rows[0].get("held_assert") or {})
             for r in ledger.events():  # held problems added by a later re-pose (section 27)
-                if r.get("kind") == HELD_ADDED_KIND and r.get("problem_id") == problem_id:
+                if r.get("problem_id") != problem_id:
+                    continue
+                if r.get("kind") == HELD_ADDED_KIND:
                     recorded.update(r["held"])
+                    was_asserted.update(r.get("held_assert") or {})
+                elif r.get("kind") == COMMIT_KIND:  # report only: rebuilt, so it survives a restart
+                    for name in ("held_gained", "held_gained_then_lost"):
+                        for pid, items in (r.get(name) or {}).items():
+                            gained.setdefault(pid, set()).update(items)
+            changed = {
+                p: "on" if on else "off"
+                for p, on in sorted(was_asserted.items())
+                if asserted.get(p, on) != on
+            }
+            if changed:
+                raise AdmissionRefused(
+                    f"problem {problem_id!r}: the silent check was posed as {changed}; a re-pose "
+                    "keeps it for every held problem"
+                )
             if not set(recorded) <= set(baseline):
                 raise AdmissionRefused(
                     f"problem {problem_id!r} was posed holding {sorted(recorded)}: a re-pose names "
@@ -1191,7 +1336,12 @@ class Grower:
             added = {pid: items for pid, items in baseline.items() if pid not in recorded}
             if added and report is not None:  # (no report: refused just below, nothing written)
                 ledger.record_event(
-                    {"kind": HELD_ADDED_KIND, "problem_id": problem_id, "held": added}
+                    {
+                        "kind": HELD_ADDED_KIND,
+                        "problem_id": problem_id,
+                        "held": added,
+                        "held_assert": {pid: asserted[pid] for pid in added},
+                    }
                 )
             baseline = {**recorded, **added}
         if held:
@@ -1203,7 +1353,8 @@ class Grower:
                 "held": dict(held),
                 "baseline": {pid: tuple(items) for pid, items in baseline.items()},
                 "report": report,
-                "gained": {pid: set() for pid in held},  # report only: items gained at a commit
+                "gained": gained,  # report only: items gained at a commit (rebuilt from the rows)
+                "faulted": False,  # a run raised mid-trial: no further run until posed again
                 "since": (),  # the units admitted since the last commit: the trial
                 "trial_reads": [],  # report only: held items lost at each admit of the trial
                 "refused": 0,  # retention-refused trials in the current run
@@ -1251,6 +1402,7 @@ class Grower:
             row = {"kind": POSE_KIND, "problem_id": problem_id, **entry}
             if held:
                 row["held"] = baseline
+                row["held_assert"] = asserted  # per held problem: is the silent check in force
             ledger.record_event(row)
         self.posed[problem_id] = entry
         return built
@@ -1362,7 +1514,7 @@ class Grower:
         same one). A fire means a source let a crossing unit through: one durable row names the unit
         and the admission is refused before any ticket or birth row."""
         for other, held in self._held[pid]["held"].items():
-            for k, text in enumerate(held.texts):
+            for k, text in enumerate(held.texts if held.assert_silent else ()):
                 for unit in units:
                     if learner.crosses(unit, text):
                         self.ledger.record_event(
@@ -1702,15 +1854,26 @@ class Grower:
         loop = self.problems[problem_id]
         held = self._held.get(problem_id)
         if held is not None:
+            if held["faulted"]:
+                # A (2026-12-05 18:22Z): the raised run's trial has birth rows with no trial or
+                # retire rows; they are finished at the next pose (`_finish_trials`), on a grower
+                # opened over the ledger again
+                raise TaughtRefused(
+                    f"problem {problem_id!r}: a run raised inside a trial; pose it again (a grower "
+                    "opened over the ledger) before another run"
+                )
             held.update(refused=0, in_a_row=0)  # the count starts at zero in every run
         self._running = problem_id
         try:
             rec = loop.run()
-        finally:
-            self._running = None
-            if held is not None:  # a run that raised mid-trial: the copy is dropped, never kept
+        except BaseException:
+            if held is not None:  # the copy is dropped, never kept
+                held["faulted"] = True  # first: it must hold even if the discard raises
                 loop.learner.trial_discard()
                 held.update(since=(), trial_reads=[])
+            raise
+        finally:
+            self._running = None
         if held is not None and held["in_a_row"] and rec.state == "UNSOLVED":
             # amendment (i) line 3, both cases: the early stop, and a run that ended on a refused trial
             self.ledger.record_event(

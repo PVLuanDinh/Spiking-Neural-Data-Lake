@@ -253,6 +253,17 @@ def primary(outcomes, budget, batch):
         )
         out[name] = {"contrast": c, "mean": mean, "met": met, "fewer_neurons": licensed}
         passed, fewer = passed and met, fewer and licensed
+        # g3-growth-loop.md addendum (g) r2 (A): DISCLOSURE ONLY, no statistic reads it. Each arm's
+        # admitted-unit count per seed beside the contrast, and whether the comparison arm (the
+        # loser of a MET contrast) admitted more units in total than TARGETED: a comparator can
+        # fail by dilution, so such a MET is worded "better than that arm". None where an outcome
+        # carries no count.
+        counts = {a: [o.get("admitted") for o in outcomes[a]] for a in (ctl, "TARGETED")}
+        known = all(x is not None for xs in counts.values() for x in xs)
+        out[name]["admitted"] = counts
+        out[name]["comparator_admitted_more"] = (
+            sum(counts[ctl]) > sum(counts["TARGETED"]) if known else None
+        )
     out["pass"], out["fewer_neurons"] = passed, passed and fewer
     out["solve_rates"] = {a: sum(map(_solved, outcomes[a])) for a in arms}
     return out
@@ -767,10 +778,10 @@ def held_reads(held_arms, *, silent=True):
     """`pose_arm(held=)` for the arms of the problems already solved on this learner: each one's
     item-by-item read and its texts. The grower's retention read, its backstop and `silent_source`'s
     texts are built from this ONE list, so the assertion covers every item of every held problem by
-    construction (A+B 2026-12-05 17:38Z). `silent=False` hands the reads with NO texts: the
-    retention read still binds and no unit is checked for silence (cell C1, the plan's route
-    control, whose units are meant to cross)."""
-    return {arm.problem.id: Held(arm.held_read, arm.texts if silent else ()) for arm in held_arms}
+    construction (A+B 2026-12-05 17:38Z). `silent=False` is `Held`'s named switch-off: the retention
+    read still binds and no unit is checked for silence (cell C1 ONLY, the plan's route control,
+    whose units are meant to cross); the pose row records it."""
+    return {arm.problem.id: Held(arm.held_read, arm.texts, silent) for arm in held_arms}
 
 
 def silent_source(source, arm, held_arms, *, draws=SILENT_DRAWS):
@@ -919,6 +930,7 @@ def run_arm(
         "future_solved": solved and arm.future_solved(),
         "size": len(arm.segment) if solved else None,
         "state": state,
+        "admitted": len(arm.segment),  # addendum (g) r2: reported for unsolved arms too
     }
 
 
@@ -992,6 +1004,7 @@ def run_held_arm(
         "future_solved": solved and arm.future_solved(),
         "size": len(arm.segment) if solved else None,
         "state": state,
+        "admitted": len(arm.segment),  # addendum (g) r2: reported for unsolved arms too
         "blocked_by_retention": grower.blocked_by_retention(problem.id),
         "source_exhausted": any(
             r.get("kind") == "taught_source_exhausted" and r.get("problem_id") == problem.id
@@ -1120,6 +1133,8 @@ def presized_outcome(arm_name, make_arm, targeted, *, budget, batch=9, source=No
     Presized networks are constructed, never admitted, so nothing is labelled, gated or journaled (2.7)."""
     if arm_name not in ("PRESIZED_FROZEN", "PRESIZED_SELECTED"):
         raise ValueError(f"{arm_name!r} is not a presized arm")
+    if int(budget) < batch:  # an empty size grid: no network is built, nothing to count or score
+        raise ValueError(f"{arm_name}: budget {budget} is below one batch of {batch} (empty grid)")
     for size in range(batch, int(budget) + 1, batch):
         arm = make_arm()
         draw = (
@@ -1134,8 +1149,21 @@ def presized_outcome(arm_name, make_arm, targeted, *, budget, batch=9, source=No
         arm._install(units)
         taught = matched_epochs(targeted.attempts, size)
         if taught and arm.attempt(taught, stop_early=False) and arm.future_solved():
-            return {"solved": True, "future_solved": True, "size": size, "state": "SOLVED"}
-    return {"solved": False, "future_solved": False, "size": None, "state": "UNSOLVED"}
+            return {
+                "solved": True,
+                "future_solved": True,
+                "size": size,
+                "state": "SOLVED",
+                "admitted": size,
+            }
+    # addendum (g) r2: the units the LAST (largest) constructed network carried, solved or not
+    return {
+        "solved": False,
+        "future_solved": False,
+        "size": None,
+        "state": "UNSOLVED",
+        "admitted": size,
+    }
 
 
 # ---- C9: the gain needs the new units (2.9 row C9 and "C9's comparison population") -------------------------
@@ -1453,6 +1481,43 @@ def c16_campaign(out_path, *, problems=tuple(C16_PROBLEMS), seeds=C16_SEEDS):
             fh.write(json.dumps(rows[-1], sort_keys=True) + "\n")
             fh.flush()
     return c16_verdict(rows)
+
+
+def harness_sha():
+    """The campaign's own code identity: this driver and the growth loop it runs, one sha256."""
+    from snn_data_lake.growth import growth_loop
+
+    digest = hashlib.sha256()
+    for path in (Path(__file__), Path(growth_loop.__file__)):
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def void_on_crossing(owner, saved_harness):
+    """Posed carrier binding rule D. A restart inside a campaign run is VOID when the code moved
+    under it: the harness sha recorded at the run's start differs from now, a posed actor was
+    refused at restore (the default for a changed receipt file), a kept actor's carrier counts a
+    code crossing (a boot that opted in kept it across a changed file; the count is saved, so it
+    survives later flushes), or its digest is from another host. The ONE shared check: every
+    caller of a persisting Brain that reads campaign numbers calls it after every boot of a run
+    it resumes (a static test lists those callers). It reads, it changes nothing."""
+    why = []
+    now = harness_sha()
+    if saved_harness != now:
+        why.append(f"harness sha at start {saved_harness!r} is now {now}")
+    for pid, entry in sorted(owner._g9_refused.items()):
+        why.append(f"posed actor {pid} was refused at restore ({entry['reason']})")
+    for pid, actor in sorted(owner._g9_actors.items()):
+        reader = actor.reader
+        if reader.code_crossings:
+            why.append(
+                f"posed actor {pid}: kept across {reader.code_crossings} code crossing(s)"
+                + (f" ({', '.join(reader.code_changed)})" if reader.code_changed else "")
+            )
+        if reader.probe == "host changed":
+            why.append(f"posed actor {pid}: saved on another host")
+    if why:
+        raise PermissionError("campaign run VOID: " + "; ".join(why))
 
 
 def main():

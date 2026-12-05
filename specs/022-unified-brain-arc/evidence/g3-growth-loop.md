@@ -1676,3 +1676,14 @@ f4d8cd34c127f222fe8d5977a586ceebba94a1ece65d46f94aa5aa6be8da6535, checked agains
 only as the exact block and only with the written go. The block sits beside the confirmatory block
 9400-9415; the two are distinct families and neither is admitted with a seed of the other (red). No seed
 of the block has been read; the plan's blocking list still stands.
+
+**Named dependency, dated 2026-12-05 (reviewers C and D, relay 19:26Z; logged, nothing changed, nothing
+adopted).** On the T131 readout-encoding contest's fixture pools (PR 46 at aa4640af) all four event-code
+reader arms solve i.S0C1 on 10 of 10 seeds and c1d on 2 to 3, where today's reader (13-line window) solves
+0 of 10 of each, and no shuffled run solves. So part of what was diagnosed as "needs growth / capacity
+deficit" may be the old reader's window. Consequence for this plan: the c1d and i.S0C1 eligibility screen
+for G3 (and for G9) must be RERUN under whichever reader is adopted before any grown-arm contrast is
+read, or growth may be credited for the reader's gain. The contest's regression test was void and is
+being re-cut; no encoding is adopted today. This stands beside the C+D hold line (no confirmatory block
+through the posed learner until the readout encoding row decides) and the C16 re-run on G2's repaired
+stack.

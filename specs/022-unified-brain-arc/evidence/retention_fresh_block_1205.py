@@ -6,7 +6,8 @@ blocking list (G2's repaired stack, the C16 re-run on it) is not checked by code
 when that list is clear.
 
 One row per (seed, cell), appended to OUT.jsonl; a (seed, cell) already in the file is skipped, so a run
-cut short is finished by running the same command again (never a retry of a finished row).
+cut short is finished by running the same command again (never a retry of a finished row). A (seed, cell)
+whose run RAISES gets a crashed row (plan 8a (h)): unread for that seed, never run again, never replaced.
 
 Cells, in the plan's running order:
   C0  c1d alone on a fresh learner (run_arm TARGETED). The positive control.
@@ -54,6 +55,11 @@ from snn_data_lake.readout import taught_problems as tp
 
 HELD, GROWN = tp.PROBLEMS["i.S0C0"], tp.PROBLEMS["c1d"]
 CELLS = ("C0", "C1", "F", "a", "P", "b", "L", "T", "C0s")  # the plan's running order
+PREFLIGHT = (
+    9950,
+    "a",
+    3,
+)  # (seed outside the block, cell, epochs): the machine check before the block
 AMENDMENT_I_BUILT = "5df1e388"  # the commit that built g3-growth-loop.md amendment (i) r2
 
 
@@ -221,11 +227,31 @@ def main(argv):
     done = set()
     if out.exists():
         done = {(r["seed"], r["cell"]) for r in map(json.loads, out.read_text().splitlines())}
+    # plan 8a (i) (A, 18:37Z): every exception in the block is a crashed row that is never replaced,
+    # so ONE smoke run on a seed outside the block, on this machine, comes before any block seed.
+    # A smoke that raises stops here: no block seed is run and no row is written
+    try:
+        run(*PREFLIGHT[:2], epochs=PREFLIGHT[2])
+    except Exception as exc:
+        raise SystemExit(
+            f"preflight smoke {PREFLIGHT} raised ({type(exc).__name__}: {exc}); no block seed was run"
+        ) from exc
     for cell in CELLS:
         for seed in seeds:
             if (seed, cell) not in done:
+                try:
+                    row = run(seed, cell)
+                except Exception as exc:  # plan 8a (h): a CRASHED row; this (seed, cell) is never
+                    # run again (the resume keys on written rows) and never replaced
+                    row = {
+                        "seed": seed,
+                        "cell": cell,
+                        "crashed": True,
+                        "unread": "crashed row (plan 8a (h)): the cell is unread for this seed",
+                        "reason": f"{type(exc).__name__}: {exc}",
+                    }
                 with out.open("a", encoding="utf-8") as fh:
-                    fh.write(json.dumps(run(seed, cell), sort_keys=True) + "\n")
+                    fh.write(json.dumps(row, sort_keys=True) + "\n")
 
 
 if __name__ == "__main__":

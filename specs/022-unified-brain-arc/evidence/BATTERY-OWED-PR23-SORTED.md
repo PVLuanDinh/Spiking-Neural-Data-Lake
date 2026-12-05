@@ -33,7 +33,7 @@ this table follows the log. PR 23 is an uncertified draft; nothing here is a cla
 | Pins on growth_loop.py re-taken (CANONICAL_PROBLEMS, the after_admit / after_attempt / before_attempt hooks, trace_train) | G2 thread; G5 D1 thread |
 | `test_nothing_in_src_calls_accept_values` named in the code-firewall list at re-merge | G10 thread |
 | Readers of posed events learn the "retire" op | G9, G10, join threads |
-| Link fields (pre, depth, chain) in guard 2 when PR 45 meets this branch | PR 45 thread with this thread |
+| ~~Link fields (pre, depth, chain) in guard 2 when PR 45 meets this branch~~ DISCHARGED 2026-12-05 on PR 45 (33242d2e: grower.LINK_BIRTH_FIELDS, red test_taught_guard_2_compares_a_linked_units_links; coordinator relay 18:08Z, not re-read here) | PR 45 thread |
 | The multi-problem port and `wiring=`; the solved-problem freeze default | steps 6-8 thread (owner of readout/posed_problem.py) |
 | Whether a staged actor can be taught (fork on a Brain, record section 32) | steps 6-8 thread |
 | C16 re-run on the repaired stack; positive control with the canonical stack before G9 or the join leans on c1d; the reuse problem's registration | G2's author |

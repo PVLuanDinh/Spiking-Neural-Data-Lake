@@ -203,11 +203,13 @@ def test_the_membership_refusal_sites_are_byte_identical():
 def test_a_custom_problem_is_refused_with_the_exact_messages():
     custom = tp.Problem("i.S0C1", "i", cell="S0C1", delay_turns=1)
     with pytest.raises(posed_problem.PosedRefused) as refused:
-        posed_problem.OwnedPartDReader(custom, ("GREET", "GOAL"), 8000, "any")
+        posed_problem.OwnedPartDReader(custom, ("GREET", "GOAL"), 8000, "any", None)
     assert str(refused.value) == REFUSAL_CUSTOM
     # control: the registered object passes that gate and meets the NEXT refusal instead.
     with pytest.raises(posed_problem.PosedRefused) as next_gate:
-        posed_problem.OwnedPartDReader(tp.PROBLEMS["i.S0C1"], ("GREET", "GOAL"), 8000, "no-arm")
+        posed_problem.OwnedPartDReader(
+            tp.PROBLEMS["i.S0C1"], ("GREET", "GOAL"), 8000, "no-arm", None
+        )
     assert str(next_gate.value) == "unknown reader seed/arm"
     learner = tp.canonical_incumbent(seed=9900)
     with pytest.raises(ValueError) as adapter:
@@ -265,9 +267,56 @@ def test_a_control_arm_cannot_build_a_production_posed_reader():
     assert "RSTDP_BRAIN_SHUF" in controls and "RSTDP_BRAIN_PRODNEUTER" in controls
     for arm in controls:
         with pytest.raises(posed_problem.PosedRefused) as refused:
-            posed_problem.OwnedPartDReader(tp.PROBLEMS["i.S0C1"], ("GREET", "GOAL"), 8000, arm)
+            posed_problem.OwnedPartDReader(
+                tp.PROBLEMS["i.S0C1"], ("GREET", "GOAL"), 8000, arm, None
+            )
         assert str(refused.value) == "unknown reader seed/arm", arm
-    # control: each production arm passes the arm gate
+    # control: each production arm passes the arm gate and meets the NEXT refusal (no provider:
+    # the posed door builds no pool of its own), then builds on a provider
+    from snn_data_lake.engine.brain import make_reservoir
+
+    live = make_reservoir(0)
     for arm in posed_problem.PRODUCTION_ARMS:
         assert arm in LABEL_ARMS
-        posed_problem.OwnedPartDReader(tp.PROBLEMS["i.S0C1"], ("GREET", "GOAL"), 8000, arm)
+        args = (tp.PROBLEMS["i.S0C1"], ("GREET", "GOAL"), 8000, arm)
+        with pytest.raises(posed_problem.PosedRefused) as retired:
+            posed_problem.OwnedPartDReader(*args, None)
+        assert str(retired.value) == posed_problem.POOL_RETIRED
+        posed_problem.OwnedPartDReader(*args, lambda: live)
+
+
+def test_a_posed_reader_reads_a_reset_fork_and_never_drives_the_live_reservoir():
+    """F32 (owner 2026-12-05 04:56Z; RESET per probe 92af39d4): the reader's pool is a reset fork of
+    THE reservoir; a posed read leaves the live pool untouched; each episode gets a fresh fork."""
+    import numpy as np
+
+    from snn_data_lake.engine.brain import make_reservoir
+    from snn_data_lake.instruments.g5_readout_cells import pool_features
+    from snn_data_lake.reservoir.recurrent_pool import N_IN
+
+    live, rng = make_reservoir(0), np.random.default_rng(0)
+    for _ in range(10):
+        live.percept(rng.random(N_IN))
+    before = live.fingerprint()
+    reader = posed_problem.OwnedPartDReader(
+        tp.PROBLEMS["i.S0C1"], ("GREET", "GOAL"), 8000, "RSTDP_D", reservoir_of=lambda: live
+    )
+    fork = reader.drive._pool
+    assert fork is not live and fork.params_fingerprint() == live.params_fingerprint()
+    got = pool_features(fork, "hello there friend")
+    assert live.fingerprint() == before  # the live pool is never driven by a posed read
+    fresh = make_reservoir(0)
+    fresh.reset_carriers()
+    assert np.array_equal(got, pool_features(fresh, "hello there friend"))  # reset, ungrown
+    # red (reachable): the hazard the fork removes -- a read on the live pool shifts its state
+    pool_features(live, "hello there friend")
+    assert live.fingerprint() != before
+    # each posed episode gets its own fork: a second fork is a new object with clean carriers
+    again = posed_problem.reservoir_fork(live)
+    assert again is not fork and np.array_equal(got, pool_features(again, "hello there friend"))
+    # a fork carries none of the live pool's history, its percept count included: the same
+    # continuation as a fork of a pool that never ticked (red: without the zeroed count the
+    # two fingerprints differ, so a saved posed carrier depended on the live tick count)
+    assert live.count > 0
+    late, never = posed_problem.reservoir_fork(live), posed_problem.reservoir_fork(fresh)
+    assert late.count == 0 and late.fingerprint() == never.fingerprint()
