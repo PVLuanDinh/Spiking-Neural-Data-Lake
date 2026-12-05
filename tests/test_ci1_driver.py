@@ -415,3 +415,78 @@ def test_probe_b_counts_once_and_the_counter_releases_its_tool_id():
     with cd.TickCounter() as c2:
         pass
     assert c2.n == 0
+
+
+def _run(arm, t, **kw):
+    labels, speakers, frames_of = _data()
+    return cd.run_task(
+        SEED,
+        arm,
+        t,
+        frames_of=frames_of,
+        labels=labels,
+        speakers=speakers,
+        dev=cs.dev_recordings(speakers)[:5],
+        max_recordings=4,
+        **kw,
+    )
+
+
+def _patch_kwargs(monkeypatch, edit):
+    from snn_data_lake.instruments import ci1_arms
+
+    real = ci1_arms.brain_kwargs
+    monkeypatch.setattr(ci1_arms, "brain_kwargs", lambda *a, **k: edit(dict(real(*a, **k))))
+
+
+def test_2_2_i_an_explicit_persist_false_reds(home, monkeypatch):
+    _patch_kwargs(monkeypatch, lambda kw: {**kw, "persist": False})
+    with pytest.raises(ValueError, match="R-PERSIST"):
+        _run("E_SCOPED", 1)
+
+
+def test_2_2_ii_persist_unset_under_nord_persist_0_reds(home, monkeypatch):
+    monkeypatch.setenv("NORD_PERSIST", "0")
+    _patch_kwargs(monkeypatch, lambda kw: {k: v for k, v in kw.items() if k != "persist"})
+    with pytest.raises(ValueError, match="R-PERSIST"):
+        _run("E_SCOPED", 1)
+
+
+def test_2_2_iii_explicit_persist_wins_over_nord_persist_0_and_e_default_hydrates(
+    home, monkeypatch
+):
+    """Explicit persist beats the env; E_DEFAULT's task-2 buffer holds task-1 pairs."""
+    monkeypatch.setenv("NORD_PERSIST", "0")
+    assert _run("E_DEFAULT", 1)["header"]["persist"] is True
+    out2 = _run("E_DEFAULT", 2)
+    assert out2["violations"]["buffer"], (
+        "E_DEFAULT reopened without its task-1 pairs: it did not hydrate"
+    )
+
+
+def test_planted_red_r_s1_a_printed_l_that_is_not_the_built_size(home, monkeypatch):
+    """R-S1: the arm is told L = 4 but built at 3 units; the printed-count check reds."""
+
+    def shrink(kw):
+        g = dict(kw["grower_kwargs"])
+        g.update(presize=3, l_max=3)
+        return {**kw, "grower_kwargs": g}
+
+    _patch_kwargs(monkeypatch, shrink)
+    with pytest.raises(ValueError, match="R-S1"):
+        _run("P_NAIVE", 1, l_peak=4)
+
+
+def test_planted_red_2_17_a_reset_between_eval_recordings_voids(home, monkeypatch):
+    """2.17: a reset between eval recordings rebuilds the KernelTick and VOIDs."""
+    from snn_data_lake.instruments import ci1_eval
+
+    real = ci1_eval.predict_recording
+
+    def resetting(brain, frames):
+        brain.reservoir.reset_carriers()
+        return real(brain, frames)
+
+    monkeypatch.setattr(ci1_eval, "predict_recording", resetting)
+    with pytest.raises(ValueError, match="VOID: eval reach"):
+        _run("E_SCOPED", 1)
