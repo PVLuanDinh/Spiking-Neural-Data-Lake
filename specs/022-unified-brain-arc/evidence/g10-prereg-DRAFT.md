@@ -212,7 +212,8 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 | the driver that copies an arm's home for a sitting and discards it, with red 13 | this thread, on the generation harness (`engine_generation.py`, the G5 thread) |
 | DONE 2026-12-05: candidate kind "setting" with its reds (ranges still unpinned, so none is legal) | this thread |
 | the outside tick counter that enforces B (red 15) | the generation harness's driver; design owed |
-| the archive record's fields: name, before, after, generation, source, schema version, kind | this thread |
+| DONE 2026-12-05 on scratch lakes: the settings source and the archive rows (name, before, after, generation, source, schema, kind) in `infra/brain_native_selfbuild.py`; the fold is the only reader, no cache frame yet; the real lake is refused in code | this thread |
+| the binding sites: where the brain READS each setting from the fold (census section 3), on the composed head | this thread |
 | the many-problem generator with TRAIN / KEEP / EXAM and disjoint families; the multi-pass family proven on the generator | with G2 (PR 19) |
 | the amnesic-twin and yoked-sham runners (the sealed scorer is built) | this thread, on the engine landing stack (PRs 18, 23); they also need the per-generation harness below |
 | a per-generation harness on a carried lake | G9 re-cut |

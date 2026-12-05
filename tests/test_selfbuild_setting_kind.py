@@ -101,3 +101,103 @@ def test_with_no_settings_source_the_default_candidate_list_is_the_firewall_filt
     expect = [c["id"] for c in raw if not sb._forbidden(c["target"])]
     assert [c["id"] for c in sel._candidates()] == expect
     assert not any(c.get("kind") == sb.SETTING_KIND for c in raw)
+
+
+# ---- the settings archive and source (amendment r4, section 6 F2) ----
+RANGES = {NAME: (0.01, 0.2), "selfbuild.step_size": (0.05, 0.5)}
+INITIAL = {NAME: 0.06, "selfbuild.step_size": 0.1}
+
+
+@pytest.fixture
+def ranges(monkeypatch):
+    for k, v in RANGES.items():
+        monkeypatch.setitem(sb._SETTINGS, k, v)
+
+
+def _source(tmp_path):
+    lake = str(tmp_path / "lake.bin")
+    return lake, sb.SettingsSource(lake, INITIAL, factor=2.0)
+
+
+def test_source_steps_each_pinned_setting_up_and_down_from_the_fold(tmp_path, ranges):
+    lake, src = _source(tmp_path)
+    got = {c["id"]: c["value"] for c in src.candidates(None)}
+    assert got == pytest.approx(
+        {
+            f"{NAME}:up": 0.06 + 0.1 * 0.19,
+            f"{NAME}:down": 0.06 - 0.1 * 0.19,
+            "selfbuild.step_size:up": 0.2,
+            "selfbuild.step_size:down": 0.05,
+        }
+    )
+    up = next(c for c in src.candidates(None) if c["id"] == f"{NAME}:up")
+    assert sb.record_setting(up, up["before"], 1, "settings", lake)
+    values, rows = sb.fold_settings(lake, INITIAL)
+    assert values[NAME] == pytest.approx(0.079) and len(rows) == 1
+    assert set(rows[0]) == {"kind", "schema", "name", "before", "after", "generation", "source"}
+    again = {c["id"]: c["before"] for c in src.candidates(None)}
+    assert again[f"{NAME}:up"] == pytest.approx(
+        0.079
+    )  # the next proposal starts from the kept value
+
+
+def test_a_fresh_process_rebuilds_values_from_the_archive_alone_and_a_revert_is_a_row(
+    tmp_path, ranges
+):
+    lake, src = _source(tmp_path)
+    up = next(c for c in src.candidates(None) if c["id"] == f"{NAME}:up")
+    sb.record_setting(up, 0.06, 1, "settings", lake)
+    sb.record_setting(dict(up, value=0.06), up["value"], 1, "revert", lake)
+    values, rows = sb.fold_settings(lake, INITIAL)
+    assert values[NAME] == 0.06 and [r["source"] for r in rows] == ["settings", "revert"]
+
+
+def test_red_a_step_out_of_range_is_emitted_then_refused_by_the_selector(tmp_path, ranges):
+    lake = str(tmp_path / "lake.bin")
+    src = sb.SettingsSource(lake, {NAME: 0.19, "selfbuild.step_size": 0.5}, factor=2.0)
+    ids = tuple(c["id"] for c in src.candidates(None))
+    sel = sb.BrainNativeSelfBuildProposer(
+        seed=0, repo=str(tmp_path), sources=[src], lake_path=lake, ids=ids
+    )
+    legal = sorted(c["id"] for c in sel.propose(budget=99))
+    assert legal == [f"{NAME}:down", "selfbuild.step_size:down"]
+
+
+def test_red_the_real_lake_and_an_illegal_candidate_are_refused(tmp_path, ranges):
+    ok = _cand("ok", NAME, sb.SETTING_KIND, 0.06)
+    with pytest.raises(PermissionError):
+        sb.record_setting(ok, 0.05, 0, "settings", None)
+    with pytest.raises(ValueError):
+        sb.record_setting(dict(ok, value=9.0), 0.05, 0, "settings", str(tmp_path / "l.bin"))
+    with pytest.raises(ValueError):
+        sb.record_setting(dict(ok, kind="dehardcode"), 0.05, 0, "settings", str(tmp_path / "l.bin"))
+
+
+def test_archive_rows_never_displace_the_selectors_learned_weights(tmp_path, ranges):
+    lake, src = _source(tmp_path)
+    ids = tuple(c["id"] for c in src.candidates(None))
+
+    def selector():
+        return sb.BrainNativeSelfBuildProposer(
+            seed=0, repo=str(tmp_path), sources=[src], lake_path=lake, ids=ids
+        )
+
+    sel = selector()
+    (first,) = sel.propose(budget=1)
+    sel.observe([{"id": first["id"], "status": "kept"}])
+    learned = sel.weights()
+    sb.record_setting(
+        first, first["before"], 1, "settings", lake
+    )  # an archive row is now the newest
+    again = selector()
+    assert again.weights() == learned and again._persist
+
+
+def test_a_lake_holding_only_archive_rows_is_a_normal_cold_start(tmp_path, ranges):
+    lake, src = _source(tmp_path)
+    up = src.candidates(None)[0]
+    sb.record_setting(up, up["before"], 1, "settings", lake)
+    sel = sb.BrainNativeSelfBuildProposer(
+        seed=0, repo=str(tmp_path), sources=[src], lake_path=lake, ids=(up["id"],)
+    )
+    assert sel._persist and sel.weights() == {up["id"]: sb._W0}

@@ -231,6 +231,56 @@ def _setting_refusal(c):
     return None
 
 
+# THE SETTINGS ARCHIVE (amendment r4, section 6 F2): the truth about every writable value is the ordered
+# list of kind-"setting" rows under _T_SELFBUILD; the current values are a FOLD of it, nothing else. No
+# cache frame is kept yet (a fold reads the whole history: owed before a long-lived lake uses this).
+# Each row carries name, before, after, generation, source, a schema version and its kind, so a reader
+# that does not know the kind can skip it. Append-only: a revert is a new row, never a deletion.
+SETTING_SCHEMA = 1
+
+
+def record_setting(candidate, before, generation, source, lake_path):
+    """Append one kept (or reverting) settings change. Refuses an illegal candidate, and refuses the real
+    lake (`lake_path=None`): the first such write there is a migration and the owner's own yes."""
+    if lake_path is None:
+        raise PermissionError("a settings row on the real lake needs the owner's own yes")
+    why = _setting_refusal(candidate)
+    if candidate.get("kind") != SETTING_KIND or why:
+        raise ValueError(f"not a legal setting candidate: {why or 'wrong kind'}")
+    row = {
+        "kind": SETTING_KIND,
+        "schema": SETTING_SCHEMA,
+        "name": candidate["target"],
+        "before": before,
+        "after": candidate["value"],
+        "generation": int(generation),
+        "source": str(source),
+    }
+    return save_selfbuild(json.dumps(row, sort_keys=True).encode("ascii"), lake_path)
+
+
+def fold_settings(lake_path, initial=None):
+    """The current value of every setting: `initial` (the generation-0 values), then every archive row in
+    lake order. A row of another schema or kind is skipped, never guessed at."""
+    rows = []
+
+    def collect(blob):
+        st = json.loads(bytes(blob).decode("ascii"))
+        if (
+            isinstance(st, dict)
+            and st.get("kind") == SETTING_KIND
+            and st.get("schema") == SETTING_SCHEMA
+        ):
+            rows.append(st)
+        return None
+
+    load_selfbuild(lake_path, decode=collect)
+    values = dict(initial or {})
+    for row in rows:
+        values[row["name"]] = row["after"]
+    return values, rows
+
+
 # SOURCES -- the open-ended seam. A source yields gate-verifiable candidate self-modifications.
 # ================================================================================================
 class SelfBuildSource:
@@ -244,6 +294,47 @@ class SelfBuildSource:
 
     def candidates(self, repo):  # pragma: no cover - abstract
         raise NotImplementedError
+
+
+class SettingsSource(SelfBuildSource):
+    """The G10 candidate source: for each setting with a pinned range, one step up and one step down from
+    its current value (the fold of the archive). A step is `selfbuild.step_size` times the setting's
+    range; the step size itself moves by the fixed `factor`. All authored: `initial`, `factor` and the
+    ranges are pinned by the pre-registration, never learned here. Out-of-range steps are simply emitted
+    and refused by the selector, so the refusal is logged in one place."""
+
+    name = "settings"
+
+    def __init__(self, lake_path, initial, factor):
+        self._lake_path, self._initial, self._factor = lake_path, dict(initial), float(factor)
+
+    def candidates(self, repo):
+        values, _ = fold_settings(self._lake_path, self._initial)
+        step = values["selfbuild.step_size"]
+        out = []
+        for name, rng in _SETTINGS.items():
+            if rng is None or name not in values:
+                continue
+            v = values[name]
+            if name == "selfbuild.step_size":
+                moves = (("up", v * self._factor), ("down", v / self._factor))
+            else:
+                d = step * (rng[1] - rng[0])
+                moves = (("up", v + d), ("down", v - d))
+            for way, value in moves:
+                out.append(
+                    {
+                        "id": f"{name}:{way}",
+                        "source": self.name,
+                        "target": name,
+                        "kind": SETTING_KIND,
+                        "value": value,
+                        "before": v,
+                        "rationale": f"{name} {v!r} -> {value!r}",
+                        "is_applied": lambda repo: False,
+                    }
+                )
+        return out
 
 
 def _patch_edit_fn(rel, patches, marker):
@@ -597,8 +688,10 @@ class BrainNativeSelfBuildProposer:
 
         def decode(blob):
             nonlocal found
-            found = True
             st = json.loads(bytes(blob).decode("ascii"))
+            if isinstance(st, dict) and "kind" in st:
+                return None  # a settings archive row (below), never the learner's state
+            found = True
             return st if isinstance(st, dict) else None
 
         try:
