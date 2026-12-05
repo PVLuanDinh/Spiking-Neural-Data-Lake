@@ -85,8 +85,8 @@ in `root` and in the policy manifest's freshness line, so `--diff` REFUSES (exit
 different modes, or one that records none (taken before S1d); every stage census is an export's.
 
 R-L1 (C5, 2.7): `--rl1-write DIR` writes the lake-continuity baseline at a head: the home H of a
-brain taught with the frozen G0(c) schedule, its walk and probe answers, a zoo learner's checkpoint
-with its walk and answers, and the delta_sink refusal. `--rl1-check DIR [--root TREE]` restores both
+brain taught with the frozen G0(c) schedule, its walk and probe answers (arm (ii), the zoo learner
+and the delta_sink refusal, retired 2026-12-05). `--rl1-check DIR [--root TREE]` restores it
 in fresh processes (H copied, never reused; `_report_ixn_refusal` made to raise, so a refused restore
 is seen before any flush) and passes iff nothing refuses, each walk equals the stored one with its
 class strings mapped old -> new through `_LEGACY` (F14), and the answers are identical.
@@ -1637,54 +1637,9 @@ with off, patch.object(B.Brain, "_report_ixn_refusal", staticmethod(refuse)):
 print("G8RL1 " + json.dumps(res, sort_keys=True), flush=True)
 """
 )
-#: Arm (ii): the zoo learner (B2's six fixed turns), restored into a zoo learner whose pools exist
-#: after one respond() -- the only target that restores it (1.7); check (iii): the delta_sink refusal.
-_RL1_ZOO = (
-    _RL1_GUARD
-    + r"""
-LB, PS = M("live_brain"), M("plasticity_rule_stack")
-
-
-def fresh(**kw):
-    n = len(LB._IXN_INTENTS)
-    stack = PS.PlasticityRuleStack(n, seed=100)
-    return ixn.SpikingInteractionLearner(list(LB._IXN_INTENTS), 52, seed=100, t_post=6, stack=stack, **kw)
-
-
-sink = fresh()
-sink.delta_sink = lambda payload, grouped: None
-try:
-    sink.state_dict()
-    res["sink"] = "state_dict() SUCCEEDED"
-except ValueError as exc:
-    res["sink"] = "REFUSED: " + str(exc)
-ck, walk_file = os.path.join(base, "zoo_checkpoint.json"), os.path.join(base, "walk_zoo.json")
-z = fresh(readout_zoo=True)
-if mode == "write":
-    for i in range(6):
-        z.learn_turn(f"probe utterance {i}", LB._IXN_INTENTS[i % len(LB._IXN_INTENTS)])
-    with open(ck, "w", encoding="utf-8") as f:
-        json.dump(json.loads(json.dumps(z.state_dict(), allow_nan=False)), f, sort_keys=True)
-    with open(walk_file, "w", encoding="utf-8") as f:
-        json.dump(ixn._g0c_walk(z), f, sort_keys=True)
-    res["answers"] = answers(z)
-else:
-    z.respond([0.1] * 52)
-    with open(ck, encoding="utf-8") as f:
-        state = json.load(f)
-    with off:
-        try:
-            z.load_state_dict(state)
-        except ValueError as exc:
-            res["refused"] = str(exc)
-    if res["refused"] is None:
-        with open(walk_file, encoding="utf-8") as f:
-            res["walk_equal"] = same_walk(json.load(f), ixn._g0c_walk(z))
-        res["answers"] = answers(z)
-print("G8RL1 " + json.dumps(res, sort_keys=True), flush=True)
-"""
-)
-_RL1_ARMS = {"brain": _RL1_BRAIN, "zoo": _RL1_ZOO}
+#: Arm (ii) (the zoo learner and check (iii), the delta_sink refusal) RETIRED 2026-12-05 with the
+#: readout_zoo code, on Luan's yes (docs/handoff/phase-b/G8-ARM-II-RETIREMENT-1205.md). G8 is closed.
+_RL1_ARMS = {"brain": _RL1_BRAIN}
 
 
 def _rl1_run(root: Path, arm: str, home: Path, mode: str, base: Path) -> dict:
@@ -1703,9 +1658,9 @@ def _rl1_run(root: Path, arm: str, home: Path, mode: str, base: Path) -> dict:
     return json.loads(tagged[0][len(_RL1_TAG) :])
 
 
-def rl1_write(out: Path, root: Path = REPO, arms=("brain", "zoo"), log=print) -> dict:
-    """The R-L1 baseline (2.7) into `out`: H (the brain's home, copied out), each arm's walk and
-    probe answers, the zoo checkpoint and the delta_sink refusal, with the head that wrote them."""
+def rl1_write(out: Path, root: Path = REPO, arms=("brain",), log=print) -> dict:
+    """The R-L1 baseline (2.7) into `out`: H (the brain's home, copied out), its walk and probe
+    answers, with the head that wrote them (arm (ii), the zoo, retired 2026-12-05)."""
     out = Path(out)
     if out.exists():
         raise SystemExit(f"move_gate: {out} exists -- a baseline is written once, never over")
@@ -1732,7 +1687,7 @@ def rl1_write(out: Path, root: Path = REPO, arms=("brain", "zoo"), log=print) ->
     return ref
 
 
-def rl1_check(base: Path, root: Path = REPO, arms=("brain", "zoo"), translation=True, log=print):
+def rl1_check(base: Path, root: Path = REPO, arms=("brain",), translation=True, log=print):
     """C5: each arm restored from the baseline over `root`'s code, in a fresh process over a fresh
     COPY of H (a restore then a flush writes to it). The failures; empty is PASS."""
     base = Path(base)
@@ -1750,8 +1705,6 @@ def rl1_check(base: Path, root: Path = REPO, arms=("brain", "zoo"), translation=
             r = _rl1_run(root, arm, work / arm, mode, base)
             ok = r["refused"] is None and r.get("walk_equal") is True
             ok = ok and r.get("answers") == ref[arm]["answers"]
-            if arm == "zoo":
-                ok = ok and r.get("sink") == ref["zoo"]["sink"] and r["sink"].startswith("REFUSED")
             log(
                 f"  R-L1 {arm} [{mode}] {'PASS' if ok else 'FAIL'}: refused={r['refused']} "
                 f"walk_equal={r.get('walk_equal')} answers_equal={r.get('answers') == ref[arm]['answers']}"
@@ -2317,7 +2270,7 @@ def main(argv=None) -> int:
     if a.rl1_write:
         ref = rl1_write(Path(a.rl1_write), Path(a.root))
         print(f"R-L1 baseline written at {ref['head'][:8]} (dirty={ref['dirty']}) -> {a.rl1_write}")
-        return 0 if all(ref[arm]["refused"] is None for arm in ("brain", "zoo")) else 1
+        return 0 if all(ref[arm]["refused"] is None for arm in ("brain",)) else 1
     if a.rl1_check:
         fails = rl1_check(Path(a.rl1_check), Path(a.root))
         print("R-L1 PASS: no refusal, walks equal, answers identical" if not fails else "R-L1 RED:")

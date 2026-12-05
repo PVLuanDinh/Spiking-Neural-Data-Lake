@@ -22,8 +22,10 @@ targeted arm's epochs (V6). Reviewers A and B owe their confirmation before a re
 C16, C9-C11, the literal-loop pair and the T1 / Astra / feed runners.
 """
 
+import copy
 import hashlib
 import itertools
+import json
 import os
 import random
 import subprocess
@@ -33,7 +35,7 @@ from unittest import mock
 
 from snn_data_lake.growth import capacity_certificate
 from snn_data_lake.growth.column_batch import K_PRIMARY
-from snn_data_lake.growth.grower import Grower, unit_batch
+from snn_data_lake.growth.grower import Grower, Held, unit_batch
 from snn_data_lake.growth.grown_code import GrownUnit, _drive, admit_rows
 from snn_data_lake.growth.growth_loop import (
     A_MAX,
@@ -74,6 +76,21 @@ FEED_SEEDS = tuple(range(9200, 9208))
 FEED_RESERVE_SEEDS = tuple(range(9208, 9216))
 T1_SEEDS = tuple(range(9300, 9308))  # T1 + Astra, PRESIZED included
 T1_RESERVE_SEEDS = tuple(range(9308, 9316))
+# Dated pre-data amendment 2026-12-05 (j), re-dated (g3-growth-loop.md): the retention fresh-block
+# plan's block (g3-retention-fresh-block-PLAN-DRAFT-1205.md r2, confirmed by reviewers A and B). Its
+# first claim, 9600-9615, was WITHDRAWN before any run (the frozen widening prereg, PR 17, uses
+# 9600-9604 and 9610-9699). Nothing has run. The block sits beside the confirmatory block 9400-9415:
+# two distinct families, and `preflight` admits neither with a seed of the other.
+RETENTION_SEEDS = tuple(range(9440, 9448))  # read once
+RETENTION_RESERVE_SEEDS = tuple(
+    range(9448, 9456)
+)  # the plan's section 7 sizing only, never a retry
+RETENTION_BOARD_CLAIM = {
+    "file": "memory/archive/sndl-board-live/SEEDS.md",
+    "line": 80,  # line 77 (9600-9615) withdrawn 17:45Z, never run
+    "time": "2026-12-05T17:43Z",
+    "sha256": "f4d8cd34c127f222fe8d5977a586ceebba94a1ece65d46f94aa5aa6be8da6535",
+}
 RED_SEEDS = tuple(range(9900, 10000))  # constructed reds and fixtures
 FAMILIES = (
     CONFIRMATORY_SEEDS,
@@ -82,6 +99,8 @@ FAMILIES = (
     FEED_RESERVE_SEEDS,
     T1_SEEDS,
     T1_RESERVE_SEEDS,
+    RETENTION_SEEDS,
+    RETENTION_RESERVE_SEEDS,
 )
 BLOCK = (9000, 10000)
 REGISTERED = frozenset(DEV_SEEDS).union(*FAMILIES, RED_SEEDS)
@@ -234,6 +253,17 @@ def primary(outcomes, budget, batch):
         )
         out[name] = {"contrast": c, "mean": mean, "met": met, "fewer_neurons": licensed}
         passed, fewer = passed and met, fewer and licensed
+        # g3-growth-loop.md addendum (g) r2 (A): DISCLOSURE ONLY, no statistic reads it. Each arm's
+        # admitted-unit count per seed beside the contrast, and whether the comparison arm (the
+        # loser of a MET contrast) admitted more units in total than TARGETED: a comparator can
+        # fail by dilution, so such a MET is worded "better than that arm". None where an outcome
+        # carries no count.
+        counts = {a: [o.get("admitted") for o in outcomes[a]] for a in (ctl, "TARGETED")}
+        known = all(x is not None for xs in counts.values() for x in xs)
+        out[name]["admitted"] = counts
+        out[name]["comparator_admitted_more"] = (
+            sum(counts[ctl]) > sum(counts["TARGETED"]) if known else None
+        )
     out["pass"], out["fewer_neurons"] = passed, passed and fewer
     out["solve_rates"] = {a: sum(map(_solved, outcomes[a])) for a in arms}
     return out
@@ -331,6 +361,107 @@ def _stable_run(reads, stable=tp.STABLE):
     return False
 
 
+#: the learner attributes its checkpoint codec leaves out and its snapshot cache does not carry. A CLOSED
+#: list (B, 2026-12-05 18:08Z): a trial may not change one, on either side of the fork, and a learner
+#: with an attribute that is neither in the codec, in the cache, a sink, nor here is refused at the pose
+FORK_FIXED = ("unit_roles", "_effect_depth", "_hydrated", "_hydration_count", "_hydration_refusals")
+_FORK_CACHE = ("_replay", "_replay_ids", "_authority")  # carried by `_snapshot`'s cache member
+
+
+class TrialFork:
+    """The trial fork of one taught learner on the ARM PATH (one-grower record sections 32 and 34):
+    `committed` is the learner every caller holds; `open` makes `trial`, a detached whole copy checked
+    equal under the learner's own codec; teaching and admission write the trial only; `commit` puts the
+    trial's state into the committed learner through the codec (`_restore_snapshot`), `discard` drops
+    it. What a trial may write is exactly what the codec and its cache carry; `fault` names any other
+    write, on either side. The random stream is in the codec: a commit carries the trial's stream
+    position into the committed learner, a discard leaves the committed one where it was.
+    NO PORT OR BRAIN USE on this whole-copy form (dated 2026-12-05; the scale row is owed first), and
+    no caller may depend on the copy being whole."""
+
+    def __init__(self, learner):
+        self.committed, self.trial = learner, None
+        self._made = self._digest = self._fixed = None
+
+    @staticmethod
+    def digest(learner):
+        return hashlib.sha256(json.dumps(learner._snapshot(), sort_keys=True).encode()).hexdigest()
+
+    @staticmethod
+    def _fixed_of(learner):
+        return {name: copy.deepcopy(getattr(learner, name)) for name in FORK_FIXED}
+
+    def probe(self):
+        """A fresh copy, or ValueError naming why this learner cannot be forked. Run at the pose,
+        before any row, and again at every open."""
+        from snn_data_lake.readout.interaction_learning import _state_attrs
+
+        learner = self.committed
+        wired = [n for n in capacity_certificate._SINKS if getattr(learner, n, None) is not None]
+        if wired:
+            raise ValueError(f"the learner has sinks {wired}: a trial on a copy would bypass them")
+        known = {*_state_attrs(learner), *FORK_FIXED, *_FORK_CACHE, *capacity_certificate._SINKS}
+        extra = sorted(set(vars(learner)) - known)
+        if extra:
+            raise ValueError(
+                f"attributes {extra} are in neither the codec nor the fork's closed list"
+            )
+        made = capacity_certificate._detached_copy(learner)
+        if self.digest(made) != self.digest(learner) or self._fixed_of(made) != self._fixed_of(
+            learner
+        ):
+            raise ValueError("the copy is not equal to the learner under its own codec")
+        if type(made) is not type(learner) or set(vars(made)) != set(vars(learner)):
+            raise ValueError("the copy is not the learner's class with the learner's attributes")
+        return made
+
+    def open(self):
+        """Idempotent: one trial from the first admit or attempt after a commit until the next."""
+        if self.trial is None:
+            self.trial = self.probe()
+            self._digest, self._fixed = self.digest(self.committed), self._fixed_of(self.committed)
+        return self.trial
+
+    def fault(self):
+        """None, or (side, why): a write outside what a trial may write. Read BEFORE the commit row
+        and before any write to the committed learner (B: a difference is a refused commit with
+        nothing changed, never a partial fault)."""
+        if self.trial is None:
+            return None
+        committed, trial = self.committed, self.trial
+        if self.digest(committed) != self._digest:
+            return "committed", "the committed learner's coded state changed during the trial"
+        if self._fixed_of(committed) != self._fixed or set(vars(committed)) != set(vars(trial)):
+            return (
+                "committed",
+                "the committed learner's uncoded attributes changed during the trial",
+            )
+        if self._fixed_of(trial) != self._fixed:
+            changed = [n for n in FORK_FIXED if getattr(trial, n) != self._fixed[n]]
+            return "trial", f"the trial changed uncoded attributes {changed}"
+        if any(getattr(trial, n, None) is not None for n in capacity_certificate._SINKS):
+            return "trial", "the trial gained a sink"
+        return None
+
+    def commit(self):
+        """The trial's coded state goes into the committed learner IN PLACE (every caller keeps its
+        object). Not atomic: a fault partway is the grower's VOID. Before any port or Brain use: an
+        atomic commit and a written crash rule (dated line, section 34)."""
+        self.committed._restore_snapshot(self.trial._snapshot())
+        if self.digest(self.committed) != self.digest(self.trial):
+            raise RuntimeError(
+                "the committed learner does not equal the trial after the commit pass"
+            )
+        self.trial = None
+
+    def discard(self):
+        self.trial = None
+
+    @property
+    def current(self):
+        return self.committed if self.trial is None else self.trial
+
+
 class ArmLearner:
     """GrowthLoop's adapter (diagnose / segment / admit / attempt) over one taught learner, reading grown units
     through the learner's own port: the segment lives in `learner._g9_context`, so `_argmax_label` adds
@@ -348,6 +479,7 @@ class ArmLearner:
         self.learner, self.problem, self.seed = learner, problem, seed
         self.t_post_g, self.hold_outputs = float(t_post_g), bool(hold_outputs)
         self.reader = tp.Reader(learner)
+        self.fork = TrialFork(learner)
         (epoch,) = problem.teach_epochs(seed, 1)
         self.texts = tuple(self.reader.text(episode) for episode in epoch)
         self.labels = tuple(episode[-1].label for episode in epoch)
@@ -360,6 +492,14 @@ class ArmLearner:
             None  # run_arm's snapshot at the terminal turn (the disposition reads it)
         )
         self._future = None  # the ONE future read (2.8), kept so C10's score re-reads nothing
+        # decided 2026-12-05 (one-grower record section 18, line 2): the port holds ONE problem's
+        # segment, so a new arm on a learner whose port holds ANOTHER problem's units would drop them
+        port = getattr(learner, "_g9_context", None)
+        if port and port["units"] and port["problem_id"] != problem.id:
+            raise ValueError(
+                f"the learner's grown port holds problem {port['problem_id']!r}'s {len(port['units'])} "
+                f"unit(s): a new arm for {problem.id!r} would drop them (the port holds one problem)"
+            )
         self._install(())
 
     def _install(self, units):
@@ -433,6 +573,79 @@ class ArmLearner:
         """The once-only judgement after a validation solve (2.8), learning OFF."""
         return tp.solved(self.problem, self.seed, "future", self.future_reads())
 
+    # ---- the trial fork, as the grower drives it (record section 34) ----
+    def _point(self, learner):
+        self.learner = self.reader.unit = learner
+
+    def trial_probe(self):
+        self.fork.probe()
+
+    def trial_open(self):
+        self._point(self.fork.open())
+
+    def trial_fault(self):
+        return self.fork.fault()
+
+    def trial_commit(self):
+        try:
+            self.fork.commit()
+        finally:
+            self._point(self.fork.committed)
+
+    def trial_discard(self):
+        self.fork.discard()
+        self._point(self.fork.committed)
+
+    def crosses(self, unit, text):
+        """THE crossing test of the admission assertion: does `unit` fire on `text` under this
+        learner's reader. `silent_source` and the grower's backstop both call this one."""
+        from snn_data_lake.growth.grown_code import latency
+
+        learner = self.fork.committed
+        ranks = tuple(learner.encode(text_features(text, learner.n_in)))
+        return latency(unit, ranks, learner.tau) is not None
+
+    def commit_report(self):
+        """REPORT ONLY, for the grower's commit row (one-grower record section 24): this arm's taught
+        items right, the length of the solved run ending its last attempt's validation reads, and
+        the smallest margin over its taught items (taught label's drive minus the best other label's,
+        frozen + grown). Nothing gates on these."""
+        reads = self.attempts[-1]["reads"] if self.attempts else []
+        run = next((k for k, ok in enumerate(reversed(reads)) if not ok), len(reads))
+        learner, margins = self.learner, []
+        for text, label in zip(self.texts, self.labels, strict=True):
+            code = list(learner.encode(text_features(text, learner.n_in)))
+            drives = [learner._drive(n, code) for n in learner.neurons]
+            drives = [a + b for a, b in zip(drives, chat_grown_drives(learner, code), strict=True)]
+            own = learner.responses.index(label)
+            margins.append(drives[own] - max(d for k, d in enumerate(drives) if k != own))
+        return {
+            "right": self.retention_read(),
+            "stable_run": run,
+            "margin": round(min(margins), 6),
+        }
+
+    def held_read(self, state=None):
+        """Item by item, learning OFF: which of this arm's taught items `state` (default: this arm's
+        learner, the committed one outside a trial of its own) reads right. The grower hands the
+        fork's current state, so a commit is judged on the trial."""
+        learner = self.learner if state is None else state
+        return tuple(
+            learner.route_text(text) == label
+            for text, label in zip(self.texts, self.labels, strict=True)
+        )
+
+    def retention_read(self):
+        """REPORT ONLY (one-grower record section 16, A+B round 1): how many of the arm's own taught items
+        the current code (frozen + grown segment) reads right, learning OFF; the learner is byte-identical
+        after. It binds nothing and satisfies nothing toward lifting the live-home taught-growth refusal.
+        A newly admitted unit's output weights start at zero, so this read cannot move across an admit
+        alone; it moves only after teaching."""
+        return sum(
+            self.learner.route_text(text) == label
+            for text, label in zip(self.texts, self.labels, strict=True)
+        )
+
     def future_reads(self):
         """The future split's [(answer, label)], read ONCE per arm, learning OFF; later calls return that read."""
         if self._future is None:
@@ -464,12 +677,49 @@ def _sign(i, count):
     return 1 if i < count - 1 else -1  # a batch's LAST unit is its one inhibitory unit (2.7)
 
 
-def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False):
+def _held_codes(arm, held_arms):
+    """[(features, rank code)] of every taught text of every held arm, in the list's order. Texts only:
+    a held arm's labels are never read here."""
+    learner, out = arm.learner, []
+    for held in held_arms:
+        for text in held.texts:
+            x = text_features(text, learner.n_in)
+            out.append((x, tuple(learner.encode(x))))
+    return out
+
+
+def held_early_lines(arm, held_arms, window=TRAIN["window"]):
+    """Every input line that spikes inside a grown unit's window on ANY taught text of ANY held problem:
+    the held texts' own word lines and the lowest-index silent lines every text carries (the reader's
+    tie rule). A unit whose input weights are zero on all of them cannot cross on a held text (cell L)."""
+    return frozenset(
+        k for _, code in _held_codes(arm, held_arms) for k, rank in enumerate(code) if rank < window
+    )
+
+
+def held_filler_lines(arm, held_arms, window=TRAIN["window"]):
+    """Cell (a)'s mask (A+B 2026-12-05 17:50Z): the always-on silent TIE lines only, i.e. lines that are
+    silent in a held text yet spike inside a unit's window there by the tie rule. No held problem's own
+    word line is in it (reuse of a held word stays possible; the assertion still has work to do)."""
+    codes = _held_codes(arm, held_arms)
+    words = {k for x, _ in codes for k, v in enumerate(x) if v}
+    return (
+        frozenset(
+            k for x, code in codes for k, rank in enumerate(code) if rank < window and not x[k]
+        )
+        - words
+    )
+
+
+def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False, masked=(), negatives=()):
     """2.5 + V3: per batch slot, `k` candidates trace-trained against the learner's CURRENT residual (re-read
     at every draw), the one with the largest Eq. 6 contribution on the validation presentations kept (ties to
     the lowest unit_id); losers are never admitted. Returns source(count) -> (units, evaluations).
     `shuffle` is C10's control: at every draw the taught items' label vectors are permuted across the items
-    before trace-training (the draw's own stream); selection still reads the TRUE validation labels."""
+    before trace-training (the draw's own stream); selection still reads the TRUE validation labels.
+    `masked` (the retention plan's cell (a)) and `negatives` (cell (b): rank codes of held TEXTS, never
+    labels) are `trace_train`'s two optional arguments; default none, nothing changes. Every negative
+    pass of every candidate is counted in the returned evaluations."""
     from snn_data_lake.growth.candidate_lifecycle import contribution
     from snn_data_lake.growth.grown_code import segment_psp
 
@@ -501,6 +751,8 @@ def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False):
                     t["eta"],
                     t["epochs"],
                     seed=_unit_stream("candidate", arm.seed, uid),
+                    masked=masked,
+                    negatives=negatives,
                 )
                 unit = GrownUnit(
                     uid, row, t["threshold"], t["window"], _sign(i, count), (0.0,) * n_labels
@@ -510,10 +762,75 @@ def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False):
                 if best is None or score > best[0]:
                     best = (score, unit)
             units.append(best[1])
-        return units, count * k * (len(items) * t["epochs"] + len(val))
+        return units, count * k * ((len(items) + len(negatives)) * t["epochs"] + len(val))
 
     source.agreement = []
     return source
+
+
+#: Draws of one batch size the admission assertion may take to fill a batch: a DECLARED, dated
+#: (2026-12-05), PROVISIONAL value (four draws of nine = 36 candidates; one-grower-t6-fold-1205.md
+#: section 25 point 5). Not fitted on any seed; it does not move after the fresh block is read.
+SILENT_DRAWS = 4
+
+
+def held_reads(held_arms, *, silent=True):
+    """`pose_arm(held=)` for the arms of the problems already solved on this learner: each one's
+    item-by-item read and its texts. The grower's retention read, its backstop and `silent_source`'s
+    texts are built from this ONE list, so the assertion covers every item of every held problem by
+    construction (A+B 2026-12-05 17:38Z). `silent=False` is `Held`'s named switch-off: the retention
+    read still binds and no unit is checked for silence (cell C1 ONLY, the plan's route control,
+    whose units are meant to cross); the pose row records it."""
+    return {arm.problem.id: Held(arm.held_read, arm.texts, silent) for arm in held_arms}
+
+
+def silent_source(source, arm, held_arms, *, draws=SILENT_DRAWS):
+    """The admission assertion (A+B 2026-12-05, required, provisional, necessary and never sufficient):
+    EVERY NEW UNIT IS SILENT ON EVERY HELD TEXT WHEN ADMITTED, the batch's inhibitory unit included.
+    `held_arms` is the list `held_reads` takes: every taught text of every held problem is checked.
+    Wraps a source; runs before any birth row (the loop writes none for a candidate this refuses). A
+    batch is still exactly `count` PASSING units with the batch's one inhibitory unit last (2.7): the
+    first count - 1 passing excitatory candidates and the first passing inhibitory one, over at most
+    `draws` draws of the inner source. Every candidate drawn pays its search plus one evaluation per
+    held text. A batch that cannot be filled inside the cap admits NOTHING and still pays. Returns
+    source(count) -> (units, evaluations, report); the report (on the spend row) gives draws used and,
+    BY SIGN, candidates drawn and refused, and on a miss `exhausted` and `short` = the slot(s) that ran
+    short, so a source limit is not read as the candidate rule failing."""
+    texts = [text for held in held_arms for text in held.texts]
+
+    def wrapped(count):
+        kept, drawn, evals, used = {1: [], -1: []}, {1: 0, -1: 0}, 0, 0
+        while used < draws and (len(kept[1]) < count - 1 or not kept[-1]):
+            out = source(count)
+            units, cost = out if isinstance(out, tuple) else (out, 0)
+            if not units:
+                break  # the inner source itself ran dry
+            used, evals = used + 1, evals + cost + len(units) * len(texts)
+            for unit in units:
+                sign = -1 if unit.sign < 0 else 1
+                drawn[sign] += 1
+                if not any(arm.crosses(unit, text) for text in texts):
+                    kept[sign].append(unit)
+        report = {
+            "draws": used,
+            "candidates": drawn[1] + drawn[-1],
+            "refused": drawn[1] + drawn[-1] - len(kept[1]) - len(kept[-1]),
+            "excitatory": {"drawn": drawn[1], "refused": drawn[1] - len(kept[1])},
+            "inhibitory": {"drawn": drawn[-1], "refused": drawn[-1] - len(kept[-1])},
+        }
+        short = [
+            name
+            for name, missing in (
+                ("excitatory", len(kept[1]) < count - 1),
+                ("inhibitory", not kept[-1]),
+            )
+            if missing
+        ]
+        if short:
+            return [], evals, {**report, "exhausted": True, "short": short}
+        return kept[1][: count - 1] + kept[-1][:1], evals, report
+
+    return wrapped
 
 
 def random_source(arm, *, window=TRAIN["window"]):
@@ -613,6 +930,162 @@ def run_arm(
         "future_solved": solved and arm.future_solved(),
         "size": len(arm.segment) if solved else None,
         "state": state,
+        "admitted": len(arm.segment),  # addendum (g) r2: reported for unsolved arms too
+    }
+
+
+#: the retention plan's loop cells that hold solved problems: candidate rule -> how its source is built
+HELD_CELLS = ("C1", "F", "a", "b", "L")
+#: the cells that are only themselves with the paired own-lines readout switch ON. The switch is
+#: fixture-side: a subclass put on ONE learner object, with this attribute on the subclass, so the
+#: fork's copy carries it and the base class never does; nothing in the incumbent learner changes. The runner refuses those cells without it and C1 with it (B, 2026-12-05 17:50Z).
+OWN_LINES_CELLS = ("F", "a", "b", "L")
+OWN_LINES_ATTR = "fixture_own_lines"
+
+
+def run_held_arm(
+    cell, arm, ledger, held_arms, *, unit_arm="BATCH9", unit_k=K_PRIMARY, admission=None, **loop
+):
+    """One (seed, cell) run of the retention fresh-block plan's held cells: the TARGETED arm grown on a
+    learner that already holds the solved problems of `held_arms`. BY CONSTRUCTION `held=` and the
+    admission assertion's texts come from that one list, and the loop runs through `Grower.run` (the
+    per-run stop count and the disposition rows live there). Cells: C1 no candidate rule; every other
+    cell is the admission assertion over a source: F the plain trace-trained one; (a) trained with a
+    fixed input mask on `held_filler_lines`; (b) trained with the held texts as negatives; L confined
+    to the second problem's own word lines outside `held_early_lines`. F, (a), (b) and L are refused
+    unless the fixture-side own-lines readout switch is on for this learner, and C1 is refused with
+    it; the switch state is in the outcome. Returns run_arm's outcome plus the dispositions, held
+    items lost at the end, and what the cell masked."""
+    if cell not in HELD_CELLS:
+        raise ValueError(f"unknown held cell {cell!r}: {HELD_CELLS}")
+    if not held_arms or any(held.fork.committed is not arm.fork.committed for held in held_arms):
+        raise ValueError("a held cell needs held arms on the SAME learner as the grown arm")
+    if arm.hold_outputs:
+        raise ValueError("a held cell grows the TARGETED arm (outputs not held)")
+    switch = bool(getattr(arm.learner, OWN_LINES_ATTR, False))
+    if switch != (cell in OWN_LINES_CELLS):
+        raise ValueError(
+            f"cell {cell!r} runs with the own-lines readout switch "
+            f"{'ON' if cell in OWN_LINES_CELLS else 'OFF'}; this learner has it {'on' if switch else 'off'}"
+        )
+    problem, n_in = arm.problem, arm.learner.n_in
+    own = {k for text in arm.texts for k, x in enumerate(text_features(text, n_in)) if x}
+    masked = frozenset()
+    if cell == "a":
+        masked = held_filler_lines(arm, held_arms)
+    elif cell == "L":
+        masked = frozenset(range(n_in)) - (own - held_early_lines(arm, held_arms))
+    negatives = [code for _, code in _held_codes(arm, held_arms)] if cell == "b" else ()
+    source = targeted_source(arm, masked=masked, negatives=negatives)
+    if cell != "C1":
+        source = silent_source(source, arm, held_arms)
+    loop.setdefault("epochs", EPOCHS)
+    grower = Grower.over_ledger(ledger)
+    grower.pose_arm(
+        arm,
+        problem.id,
+        source,
+        unit_arm=unit_arm,
+        k=unit_k,
+        gated=True,
+        admission=admission,
+        n_codes=problem.n_teach_codes(arm.seed),
+        resolve_problem=lambda pid: pid == problem.id,
+        held=held_reads(held_arms, silent=cell != "C1"),
+        report=arm.commit_report,
+        **loop,
+    )
+    state = grower.run(problem.id).state
+    arm.terminal_readings = tuple(arm.readings)
+    solved = state == "SOLVED"
+    codes = _held_codes(arm, held_arms)
+    return {
+        "solved": solved,
+        "future_solved": solved and arm.future_solved(),
+        "size": len(arm.segment) if solved else None,
+        "state": state,
+        "admitted": len(arm.segment),  # addendum (g) r2: reported for unsolved arms too
+        "blocked_by_retention": grower.blocked_by_retention(problem.id),
+        "source_exhausted": any(
+            r.get("kind") == "taught_source_exhausted" and r.get("problem_id") == problem.id
+            for r in ledger.events()
+        ),
+        "held_lost": {held.problem.id: held.held_read().count(False) for held in held_arms},
+        "own_lines_switch": switch,
+        "masked_lines": len(masked),
+        "own_word_lines_masked": len(masked & own),
+        "held_word_lines_in_window": len(
+            {k for x, code in codes for k, v in enumerate(x) if v and code[k] < TRAIN["window"]}
+        ),
+    }
+
+
+#: 2.8's baseline rule, the SEQUENCE family (D-G2-10): (ii) first, then (i) S0C1 on the SAME ledger chain
+SEQUENCE = ("ii.xor", "i.S0C1")
+_BASELINE_READ = (
+    "import sys;"
+    "from snn_data_lake.growth.growth_loop import BudgetValues, Ledger;"
+    "print(repr(Ledger(sys.argv[1], BudgetValues(first=0, beta=None)).baseline()))"
+)
+
+
+def fresh_baseline(ledger_path):
+    """The positive-spend baseline as a FRESH PROCESS folds it from the ledger file (2.8: 'as read from the
+    rebuilt ledger in a fresh process'). Reads only; the values it is opened with are never used."""
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
+    out = subprocess.run(
+        [sys.executable, "-c", _BASELINE_READ, str(ledger_path)],
+        capture_output=True,
+        text=True,
+        check=True,
+        env=env,
+    ).stdout.strip()
+    return None if out == "None" else float(out)
+
+
+def sequence_outcome(make_arm, make_ledger, ledger_path, **run):
+    """One (seed, arm) SEQUENCE reading on its OWN ledger chain (never the primary family's home):
+    TARGETED on (ii), then, if (ii) solved with positive spend s_B, TARGETED on (i) S0C1, whose budget at
+    open must equal beta x s_B with s_B as a fresh process reads it from the ledger file. `make_arm(problem
+    id, first arm or None)` builds each problem's arm (whether the second arm carries the first one's learner
+    is the caller's registered choice); `make_ledger()` returns a new Ledger object over `ledger_path` each
+    time (a rebuilt fold). `run` goes to `run_arm`. States: NO_BASELINE ((ii) unsolved or solved with zero
+    spend: the rule is not exercised on this seed), BETA_UNSET (the dated amendment has not set beta: nothing
+    is opened for the second problem), READ.
+
+    HELD BY CONSTRUCTION (one-grower record section 25 point 3): when the second arm carries the first
+    arm's learner, the first problem is solved on that learner, so the second run goes through
+    `run_held_arm` with the first arm held (cell C1: no candidate rule; retention commit, early stop and
+    disposition rows in force). The caller cannot leave it out. A second arm on its own learner holds
+    nothing and runs through `run_arm` as before. Limit, stated: the grown port holds ONE problem, so a
+    second `ArmLearner` on a learner whose first problem solved WITH grown units is refused at its
+    construction; the carried reading stays blocked on the multi-problem port (amendment (h) line 5)."""
+    first_id, second_id = SEQUENCE
+    first_arm = make_arm(first_id, None)
+    first = run_arm("TARGETED", first_arm, make_ledger(), **run)
+    s_b = make_ledger().ledger(first_id).spend_units
+    if not first["solved"] or s_b <= 0:
+        return {"state": "NO_BASELINE", "first": first, "s_b": s_b}
+    ledger = make_ledger()
+    if ledger.values.beta is None:
+        return {"state": "BETA_UNSET", "first": first, "s_b": s_b}
+    read = fresh_baseline(ledger_path)
+    second_arm = make_arm(second_id, first_arm)
+    # scripted fixture arms carry no learner: they run as before (run_arm)
+    if getattr(second_arm, "learner", None) is not None and second_arm.learner is first_arm.learner:
+        second = run_held_arm("C1", second_arm, ledger, [first_arm], **run)
+    else:
+        second = run_arm("TARGETED", second_arm, ledger, **run)
+    budget = make_ledger().ledger(second_id).budget
+    return {
+        "state": "READ",
+        "first": first,
+        "second": second,
+        "s_b": s_b,
+        "fresh_baseline": read,
+        "budget": budget,
+        "budget_is_beta_x_s_b": read == s_b and budget == ledger.values.beta * s_b,
+        "second_spend": make_ledger().ledger(second_id).spend_units,
     }
 
 
@@ -661,6 +1134,8 @@ def presized_outcome(arm_name, make_arm, targeted, *, budget, batch=9, source=No
     Presized networks are constructed, never admitted, so nothing is labelled, gated or journaled (2.7)."""
     if arm_name not in ("PRESIZED_FROZEN", "PRESIZED_SELECTED"):
         raise ValueError(f"{arm_name!r} is not a presized arm")
+    if int(budget) < batch:  # an empty size grid: no network is built, nothing to count or score
+        raise ValueError(f"{arm_name}: budget {budget} is below one batch of {batch} (empty grid)")
     for size in range(batch, int(budget) + 1, batch):
         arm = make_arm()
         draw = (
@@ -675,8 +1150,21 @@ def presized_outcome(arm_name, make_arm, targeted, *, budget, batch=9, source=No
         arm._install(units)
         taught = matched_epochs(targeted.attempts, size)
         if taught and arm.attempt(taught, stop_early=False) and arm.future_solved():
-            return {"solved": True, "future_solved": True, "size": size, "state": "SOLVED"}
-    return {"solved": False, "future_solved": False, "size": None, "state": "UNSOLVED"}
+            return {
+                "solved": True,
+                "future_solved": True,
+                "size": size,
+                "state": "SOLVED",
+                "admitted": size,
+            }
+    # addendum (g) r2: the units the LAST (largest) constructed network carried, solved or not
+    return {
+        "solved": False,
+        "future_solved": False,
+        "size": None,
+        "state": "UNSOLVED",
+        "admitted": size,
+    }
 
 
 # ---- C9: the gain needs the new units (2.9 row C9 and "C9's comparison population") -------------------------
@@ -994,6 +1482,43 @@ def c16_campaign(out_path, *, problems=tuple(C16_PROBLEMS), seeds=C16_SEEDS):
             fh.write(json.dumps(rows[-1], sort_keys=True) + "\n")
             fh.flush()
     return c16_verdict(rows)
+
+
+def harness_sha():
+    """The campaign's own code identity: this driver and the growth loop it runs, one sha256."""
+    from snn_data_lake.growth import growth_loop
+
+    digest = hashlib.sha256()
+    for path in (Path(__file__), Path(growth_loop.__file__)):
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def void_on_crossing(owner, saved_harness):
+    """Posed carrier binding rule D. A restart inside a campaign run is VOID when the code moved
+    under it: the harness sha recorded at the run's start differs from now, a posed actor was
+    refused at restore (the default for a changed receipt file), a kept actor's carrier counts a
+    code crossing (a boot that opted in kept it across a changed file; the count is saved, so it
+    survives later flushes), or its digest is from another host. The ONE shared check: every
+    caller of a persisting Brain that reads campaign numbers calls it after every boot of a run
+    it resumes (a static test lists those callers). It reads, it changes nothing."""
+    why = []
+    now = harness_sha()
+    if saved_harness != now:
+        why.append(f"harness sha at start {saved_harness!r} is now {now}")
+    for pid, entry in sorted(owner._g9_refused.items()):
+        why.append(f"posed actor {pid} was refused at restore ({entry['reason']})")
+    for pid, actor in sorted(owner._g9_actors.items()):
+        reader = actor.reader
+        if reader.code_crossings:
+            why.append(
+                f"posed actor {pid}: kept across {reader.code_crossings} code crossing(s)"
+                + (f" ({', '.join(reader.code_changed)})" if reader.code_changed else "")
+            )
+        if reader.probe == "host changed":
+            why.append(f"posed actor {pid}: saved on another host")
+    if why:
+        raise PermissionError("campaign run VOID: " + "; ".join(why))
 
 
 def main():
