@@ -5879,6 +5879,7 @@ class Brain:
         born = self._g9_birth_records() if saved else {}
         actors, refused = {}, {}
         self._g9_recovered = []
+        faults = []  # carriers that failed with a code fault, not a posed refusal
         for pid, state in sorted(saved.items()):
             kept = copy.deepcopy(state)  # before any restore code can touch it
             note = ledger.get(pid)
@@ -5890,10 +5891,16 @@ class Brain:
             try:
                 actor = PosedActor.restore(state, born, self._reservoir_of)
                 _need(actor.factory["problem_id"] == pid, "carrier key/posing identity")
+            except (MemoryError, OSError):
+                raise  # a fault of this boot, not of the carrier: close, refuse nothing
             except Exception as exc:
-                # ANY failure refuses this one carrier: restore only stages new objects, so a
-                # damaged member (a plain KeyError or TypeError) leaves nothing half-installed.
+                # ANY other failure refuses this one carrier: restore only stages new objects,
+                # so a damaged member (a plain KeyError or TypeError) leaves nothing
+                # half-installed. A code fault that refuses a carrier, followed by events that
+                # actor missed, leaves it refused until re-solve even after the fault is fixed.
                 # ponytail: re-solve is not built; the events stay in the lake for it
+                if type(exc) is not PosedRefused:
+                    faults.append(f"{pid}: {type(exc).__name__}: {exc}")
                 refused[pid] = {
                     "carrier": kept,
                     "reason": str(exc)
@@ -5910,6 +5917,10 @@ class Brain:
             actors[pid] = actor
             if note:  # refused at an earlier boot with nothing held back, and whole again now
                 self._g9_recovered.append(pid)
+        if len(saved) >= 2 and len(faults) == len(saved):
+            # every carrier failed the same non-posed way: that is this build, not the carriers.
+            # Close the latch and write no ledger, so a fixed build restores them all.
+            raise RuntimeError("every posed carrier failed with a code fault: " + "; ".join(faults))
         return actors, refused
 
     def _g9_report_refusals(self, ixn, only=None):

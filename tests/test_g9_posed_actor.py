@@ -676,6 +676,48 @@ def test_a_carrier_damaged_inside_is_refused_alone_and_its_unit_ids_stay_held(mo
             again.close()
 
 
+def test_every_carrier_failing_with_a_code_fault_closes_the_latch_and_writes_no_ledger(
+    monkeypatch,
+):
+    """Reviewer C on 0bad1774: one plain failure beside a good carrier is per actor (the test
+    above); two or more carriers ALL failing with a non-posed error is this build's fault, so the
+    latch closes and the checkpoint is left as it was. A MemoryError or OSError is never caught."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout.posed_problem import PosedActor
+    from snn_data_lake.substrate import home
+
+    with _private_brain() as (brain, _):
+        _, _, bad = _bind(brain)
+        _bind(brain, origin="constructed", problem_id="ii.twin", first=10)
+        _teach(brain, bad)
+        assert brain._flush_interaction_learner()
+        _close_for_restart(brain)
+        before = home.load_state("interaction_learner.json")
+
+        def broken(cls, saved, born, reservoir_of):
+            raise KeyError("t_post_g")
+
+        monkeypatch.setattr(PosedActor, "restore", classmethod(broken))
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert again._r2_fault is not None and not again._g9_refused
+            assert not again._flush_interaction_learner()
+        finally:
+            again.close()
+        assert home.load_state("interaction_learner.json") == before
+
+        def no_memory(cls, saved, born, reservoir_of):
+            raise MemoryError()
+
+        monkeypatch.setattr(PosedActor, "restore", classmethod(no_memory))
+        third = make_brain(seed=0, persist=True)
+        try:
+            assert third._r2_fault is not None and not third._g9_refused
+        finally:
+            third.close()
+        assert home.load_state("interaction_learner.json") == before
+
+
 def test_an_admission_the_refused_actor_missed_withdraws_its_chat_context():
     """Stated case: units admitted after the checkpoint have birth rows but are absent from the
     checkpoint's context, so it cannot check against the birth records and is withdrawn."""
