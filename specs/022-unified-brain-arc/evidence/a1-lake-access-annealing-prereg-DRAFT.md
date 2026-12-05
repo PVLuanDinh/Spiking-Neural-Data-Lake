@@ -344,3 +344,12 @@ at the decided pair.
 ### r3.5 Owed (added)
 
 7. T106's knob wiring and the counted feasible-space size (r3.1). 8. The decided margin (r3.4).
+
+### r3.6 Margin DECIDED (2026-12-05; reviewers C and D both signed; reviewer-level, nothing needs Luan)
+
+Replaces r3.4. **m = 0.05 of normalized J, powered at a true effect of 0.10.** Weights: four equal terms including the
+counted memory term (r3.2). The x1.10 latency and memory bounds (r2.1) stay as a guard on the final configurations.
+The pilot reports the relation between J and measured p95 latency across its configurations (rank correlation and
+slope), so a proxy gain that buys no latency is visible before the test read. A margin of 0.02 can come back only by a
+later dated pre-data amendment, never from data. Losing position, recorded: m = 0.02 powered at 0.05 (C's: the counters
+are exact and the cost is charged inside J). r2.5's W sizing re-runs at (0.05, 0.10).
