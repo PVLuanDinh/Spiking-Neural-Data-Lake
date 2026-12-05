@@ -29,3 +29,4 @@ battery owes. Nothing below has been run unless the line says so.
 ## Owed elsewhere / dated notes (C+D on 34180b03, 2026-12-05 10:35Z)
 - OWED WITH THE v4 WRITER (brain.py, not this branch): the KernelTick `faulted` latch must surface. A torn tick makes every later fingerprint refuse and Brain._flush_reservoir swallows that, so the brain would silently never save its reservoir again. Needed: a named field in the brain's state report, a count of refused reservoir saves, and the stated recovery (the next restart restores the last good record).
 - DATED NOTE 2026-12-05: join rows or reservoir carriers written by the earlier delay-1 autapse build (1b2c1c32) on scratch homes no longer match: the params fingerprint of every autapse pool changed at 2c75c02f (the `max_delay` entry). Nothing outside this draft branch holds such records.
+| A25 read on 46392 (data + result, docs only) | e8efd534 | none (docs/handoff runner not collected). Cloud 2026-12-05: one run, ~3 s. |
