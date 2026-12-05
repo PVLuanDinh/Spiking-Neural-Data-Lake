@@ -90,3 +90,43 @@ P-LL by name.
 Note for whoever re-opens it: the twin falls only where noise is large enough to make ANY single-prototype
 classifier err, which is why it tracks the noise and not the prune. Raising the grid further would be a new
 rule after the read, which F forbids here.
+
+## P-DP on the fixed brain: PROVISIONAL dev read at 469c7678 (added 2026-12-05, amendment E)
+
+Run in a local scratch merge of PR 24 (358217b) with the store fix 469c7678 (landing branch; clean merge,
+not pushed). **Provisional**: more brain.py commits are queued on the landing branch; this read is repeated
+at the FINAL landing head, and no pin, margin or amendment is taken from it. Dev seeds 12001-12008, 900
+ticks. Raw: `g6-dev-calibration-1205/fixed-469c7678/`. Pooled recall, correct of 1260.
+
+| seed | live | OFF | sabotage twin | decoy-store control | control calls |
+|---|---|---|---|---|---|
+| 12001 | 1248 | 1248 | 1164 | 700 | 148 |
+| 12002 | 1260 | 1260 | 1188 | 420 | 149 |
+| 12003 | 1248 | 1248 | 1164 | 420 | 147 |
+| 12004 | 1260 | 1260 | 1186 | 561 | 148 |
+| 12005 | 1260 | 1260 | 1176 | 420 | 149 |
+| 12006 | 1236 | 1236 | 1152 | 420 | 147 |
+| 12007 | 1260 | 1260 | 1188 | 419 | 149 |
+| 12008 | 1260 | 1260 | 1175 | 665 | 149 |
+
+What it shows (dev data, no verdict):
+
+1. **P-DP is no longer blind.** Live recall is off 1/3 on every seed, the decoy control acts on every
+   seed (147 to 149 calls) and live beats it (paired t 17.6 on 8 seeds): C4 as re-specified passes.
+2. **The sabotage twin loses on every seed** (5.7 to 6.7 points; paired t 37.6): R2 is readable.
+3. **No benefit is visible**: live equals OFF exactly on every seed. Five of eight seeds are at the
+   1260 ceiling; the other three lose the same 12 or 24 trials with and without the pruner.
+4. **No work saving is visible either**: the executed-work meter reads identical totals for live and OFF.
+   By its own definition (A11) it counts every (i, k) pair of the recurrent step, zeros included, so a
+   zeroed synapse saves nothing it can count. On these readings the frozen decision would land P-DP at
+   "RETIRE-OR-EXEMPT" (harmless, no benefit, no saving). That is the campaign's to read on its own seeds.
+5. Removals are now 324 on every seed (3 x 108: each of the three stored assemblies loses its 6 x 18
+   out-of-pattern weights), still fixed by layout, not seed.
+6. P-EY's pooled totals are unchanged on all eight seeds (largest still 1111, the frozen T_ref holds) and
+   P-LL is still 40 of 40 per task. Every live digest differs from the unfixed brain's, as expected.
+7. Instrument gap, same as P-LL's twin: the OFF and sabotage arms' own P-DP removals are recorded as 0
+   (instance patches bypass the class-level recorder). No decision reads those numbers.
+
+The landing owner's own sizing (WAKE-STORE-ROTATION-READERS-1205.md at 70eaec5d on the landing branch)
+predicted the old `C4_floor_pinned` reading False on the fixed build; C4 no longer pins the floor at 1/3
+(amendment C), so that prediction and this read agree.
