@@ -720,9 +720,13 @@ class NeurogenesisSelfImprove:
             return
         # T5 (O-C, record section 4 item 5): earlier sleeps' candidates are judged BEFORE this refit,
         # whose fit and readout solve take in the same post-birth rows that judge them
-        from snn_data_lake.growth.grower import commit_percept
+        from snn_data_lake.growth.grower import _refuse, commit_percept
 
-        commit_percept(self)
+        try:
+            commit_percept(self)
+        except Exception as exc:  # a failed commit write closes growth (fails safe; reviewer A C1)
+            _refuse(self, exc)
+            return
         n = len(self._buf_x)
         holdout = refit_holdout(n)
         # a prediction needs at least two categories to tell apart, and at least as many

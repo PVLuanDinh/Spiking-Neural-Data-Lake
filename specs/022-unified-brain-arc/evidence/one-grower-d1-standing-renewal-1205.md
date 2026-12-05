@@ -299,3 +299,21 @@ predicate ask, turnover renewal at the refit, restart mode), so D1-R2..R6 and D1
 design's two controls (prune-random at matched count, no-grace) as measuring arms; T5's runs vs T1 (Luan's
 machine). Fingerprints moved (candidates now wait a sleep), so every pinned percept fingerprint needs re-pinning
 on Luan's machine with the T0/T1 re-pin already owed.
+
+## 14. T5 review folds (reviewers A and B on 07cd0337)
+
+- A C1 / B 1 (write-ahead): `commit_percept` now builds the kept W, b, beta and their digests aside, checks
+  them against the journal, writes every row (prepared, sleep_save, retire, commit), and only then installs.
+  `_refit` wraps the call: any exception closes growth (`growth_refused`) before Brain._sleep_tick's fault
+  catch could leave it open. Red: a planted fault on the sleep_save write leaves model, ids, journal and
+  pending unchanged, growth closed, and no further row written.
+- B 2 (per-group slices): each birth-sleep group is judged on the rows after its own birth; one mask row
+  covers every group judged at that sleep. Red: an older group with 23 post-birth rows gets its verdict while
+  a newer group with 3 stays PENDING.
+- A C2 (scale): restore finds committed verdicts in one pass over the rows (a set of committed
+  (sleep_id, mask_digest) pairs), not one lake scan per verdict. Logged for journal piece 2's list of
+  whole-lake walks.
+- Noted for later, no rule change: pending age (sleeps since birth) is reported in the OD-1 trace; D1-R6
+  (a prune refunds no spend) lands with GAP4 steps 8 and 10; retirements applied but uncommitted (a crash
+  between the retire rows and the commit row) are disclosed beside G6's check_applied_mask for whoever
+  wires R2's import.

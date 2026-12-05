@@ -166,7 +166,8 @@ def test_a_tiny_slice_gives_no_verdict_and_the_candidate_stays_pending(ledger):
     n0 = len(ledger.rows())
     assert GR.commit_percept(eng) is None
     assert eng._pending == before and len(ledger.rows()) == n0
-    assert eng.last_commit["judged"] == 0 and eng.last_commit["slice"] == GR.MIN_VERDICT_SLICE - 1
+    assert eng.last_commit["judged"] == 0
+    assert list(eng.last_commit["slices"].values()) == [GR.MIN_VERDICT_SLICE - 1]
 
 
 def test_pending_candidates_restore_exactly_across_sleeps_and_the_watermark(ledger, monkeypatch):
@@ -301,3 +302,61 @@ def test_the_standing_exemption_is_one_id_read_only_by_new_teaching(tmp_path):
     planted.write_text("def sneak(p):\n    return p in STANDING_PROBLEMS\n", encoding="utf-8")
     assert readers(tmp_path) == {"planted.py::sneak"}, "the static red cannot fire"
     assert frozenset({GR.PERCEPT_PROBLEM, "taught"}) != growth_loop.STANDING_PROBLEMS
+
+
+def test_a_ledger_write_failing_mid_commit_changes_nothing_and_closes_growth(ledger, monkeypatch):
+    """Reviewer A C1 on T5: the commit is write-ahead; a ledger write that fails partway leaves the
+    model, ids and journal exactly as they were, and the refit that called it closes growth."""
+    eng = _until_pending(_engine(ledger), SyntheticPerceptStream(seed=SEED))
+    stream = SyntheticPerceptStream(seed=SEED + 1)
+    for _ in range(15):
+        eng.observe(*stream.next())
+    eng._sleep_n += 1
+    before = (
+        eng._model.W.clone(),
+        eng._model.b.clone(),
+        list(eng._unit_ids),
+        dict(eng._journal),
+        dict(eng._pending),
+    )
+
+    def full_disk(payload):
+        raise OSError("planted: disk full")
+
+    monkeypatch.setattr(ledger, "record_sleep_save", full_disk)
+    eng.ticks = eng.refit_every - 1  # the next tick refits
+    eng.tick()
+    W, b, ids, journal, pending = before
+    assert eng.growth_refused and "OSError" in eng.growth_refused
+    assert bool((eng._model.W == W).all()) and bool((eng._model.b == b).all())
+    assert eng._unit_ids == ids and eng._journal == journal and eng._pending == pending
+    n = len(ledger.rows())
+    eng.observe(*stream.next())
+    eng.tick()
+    assert len(ledger.rows()) == n, "growth stays closed after the failed commit"
+
+
+def test_each_birth_group_is_judged_on_its_own_post_birth_rows(ledger, monkeypatch):
+    """Reviewer B 2 on T5: an older birth group with enough post-birth rows gets its verdict while a
+    newer group with too few stays PENDING (one slice after the latest birth judges neither)."""
+    eng = _engine(ledger)
+    stream = SyntheticPerceptStream(seed=SEED)
+    monkeypatch.setattr(GR, "commit_percept", lambda e: None)  # let two birth groups form
+    for _ in range(600):
+        eng.observe(*stream.next())
+        eng.tick()
+        if len({p["sleep"] for p in eng._pending.values()}) >= 2 and eng.ticks % 20 == 0:
+            break
+    monkeypatch.undo()
+    births = sorted({p["sleep"] for p in eng._pending.values()})
+    assert len(births) >= 2, "no second birth group formed"
+    young = {u for u, p in eng._pending.items() if p["sleep"] == births[-1]}
+    older = set(eng._pending) - young
+    for _ in range(3):  # the newest group sees 3 post-birth rows, every older group 23 or more
+        eng.observe(*stream.next())
+    eng._awake = False
+    eng._sleep_n += 1
+    rep = GR.commit_percept(eng)
+    assert rep is not None and rep["judged"] == len(older)
+    assert young <= set(eng._pending) and not (older & set(eng._pending))
+    assert rep["slices"][births[-1]] == 3 and min(rep["slices"].values()) == 3

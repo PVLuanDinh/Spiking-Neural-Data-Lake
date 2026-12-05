@@ -267,32 +267,42 @@ def commit_percept(engine):
     due = [u for u, p in engine._pending.items() if p["sleep"] < now and u in engine._unit_ids]
     if m is None or m.W is None or not due:
         return None
-    mark = max(engine._pending[u]["mark"] for u in due)
-    n_post = min(int(engine._appended) - mark, len(engine._buf_x))
-    if n_post < MIN_VERDICT_SLICE:
-        engine.last_commit = {"sleep": now, "judged": 0, "pending": len(due), "slice": n_post}
-        return None
     import torch
 
     from snn_data_lake.growth import candidate_lifecycle as lc
 
-    x = torch.tensor(engine._buf_x[-n_post:], dtype=torch.float32, device=m.device)
-    y = engine._buf_y[-n_post:]
+    # EACH BIRTH-SLEEP GROUP on the rows after ITS OWN birth (reviewer B 2 on T5): one slice after the
+    # latest birth would reset at every sleep that births, and older candidates would never be judged
+    groups = {}
+    for u in due:
+        groups.setdefault(engine._pending[u]["sleep"], []).append(u)
     n_out = int(m.beta.shape[1])
-    if max(y) >= n_out:  # a category the model has never been solved for cannot judge it
-        engine.last_commit = {"sleep": now, "judged": 0, "pending": len(due), "slice": n_post}
+    pruned, kept, slices = [], [], {}
+    for birth in sorted(groups):
+        members = groups[birth]
+        mark = max(engine._pending[u]["mark"] for u in members)
+        n_post = min(int(engine._appended) - mark, len(engine._buf_x))
+        slices[birth] = n_post
+        if n_post < MIN_VERDICT_SLICE:
+            continue  # too few post-birth rows: no verdict, still PENDING
+        y = engine._buf_y[-n_post:]
+        if max(y) >= n_out:  # a category the model has never been solved for cannot judge it
+            continue
+        x = torch.tensor(engine._buf_x[-n_post:], dtype=torch.float32, device=m.device)
+        Y = torch.zeros(n_post, n_out, device=m.device)
+        Y[torch.arange(n_post, device=m.device), torch.tensor(y, device=m.device)] = 1.0
+        S = m._rates(x, m.W, m.b)
+        cols = [i for i, u in enumerate(engine._unit_ids) if u in set(members)]
+        res = lc.heldout_prune(S, Y, list(y), m._solve_beta, 0.0, eligible=cols)
+        if res.tr_idx is None:  # "too few rows to judge honestly": no verdict, never "kept"
+            continue
+        keep_cols = set(range(len(engine._unit_ids)) if res.keep is None else res.keep)
+        pruned += [engine._unit_ids[i] for i in cols if i not in keep_cols]
+        kept += [engine._unit_ids[i] for i in cols if i in keep_cols]
+    if not pruned and not kept:
+        engine.last_commit = {"sleep": now, "judged": 0, "pending": len(due), "slices": slices}
         return None
-    Y = torch.zeros(n_post, n_out, device=m.device)
-    Y[torch.arange(n_post, device=m.device), torch.tensor(y, device=m.device)] = 1.0
-    S = m._rates(x, m.W, m.b)
-    cols = [i for i, u in enumerate(engine._unit_ids) if u in set(due)]
-    res = lc.heldout_prune(S, Y, list(y), m._solve_beta, 0.0, eligible=cols)
-    if res.tr_idx is None:  # "too few rows to judge honestly": no verdict, never read as "kept"
-        engine.last_commit = {"sleep": now, "judged": 0, "pending": len(due), "slice": n_post}
-        return None
-    keep_cols = list(range(len(engine._unit_ids))) if res.keep is None else list(res.keep)
-    pruned = [engine._unit_ids[i] for i in cols if i not in set(keep_cols)]
-    kept = [engine._unit_ids[i] for i in cols if i in set(keep_cols)]
+    due = pruned + kept  # the judged candidates; the rest stay PENDING
     # CROSS-PROBLEM RETENTION (design, Retention; P4d): the commit may not cost a SOLVED problem more
     # than its F_bound (growth_loop.retention_ok, learning OFF). `engine.retention_probe(kept)` is the
     # caller's check over every solved problem; a breach prunes ALL of this sleep's candidates. None =
@@ -303,8 +313,14 @@ def commit_percept(engine):
     sid = _sleep_id(now)
     keep_rows = [i for i in range(len(engine._unit_ids)) if engine._unit_ids[i] not in set(pruned)]
     ids = [engine._unit_ids[i] for i in keep_rows]
-    m.W, m.b, m.beta = m.W[keep_rows], m.b[keep_rows], m.beta[keep_rows]
-    digests = model_digests(m)
+    # WRITE-AHEAD (reviewer A C1 on T5): the kept tensors are built aside; the live model is touched
+    # only after every row below is durable, so a failed write leaves model, ids and journal as they were
+    W2, b2, beta2 = m.W[keep_rows], m.b[keep_rows], m.beta[keep_rows]
+    digests = [
+        row_digest(w, t) for w, t in zip(W2.detach().cpu().tolist(), b2.detach().cpu().tolist())
+    ]
+    journal = {k: v for k, v in engine._journal.items() if k not in set(pruned)}
+    check_active(ids, digests, journal)
     ledger = engine.unit_ledger
     if ledger is not None:
         from snn_data_lake.instruments.sleep_mask_apply import prepare, write_commit, write_prepared
@@ -331,8 +347,7 @@ def commit_percept(engine):
                 }
             )
         write_commit(ledger, prepared, _state_digest(ids, digests))
-    journal = {k: v for k, v in engine._journal.items() if k not in set(pruned)}
-    check_active(ids, digests, journal)
+    m.W, m.b, m.beta = W2, b2, beta2
     if engine._batch_beta is not None and int(engine._batch_beta.shape[0]) == len(keep_rows) + len(
         pruned
     ):
@@ -350,7 +365,7 @@ def commit_percept(engine):
         "judged": len(due),
         "kept": len(kept),
         "pruned": len(pruned),
-        "slice": n_post,
+        "slices": slices,
         "retention_ok": retention,
     }
     engine.last_commit = report
@@ -528,15 +543,20 @@ def _fold_pending(ledger, births, ids):
     verdict are PENDING, restored exactly (mark 0: only rows buffered after the restart are certainly
     post-birth); and the highest sleep number the ledger has seen, so sleep ids are never reused. A
     birth row written before T5 carries no birth sleep and is read as committed (disclosed)."""
-    from snn_data_lake.instruments.sleep_mask_apply import mask_committed
-
     rows = ledger.rows()
+    # one pass for the committed (sleep_id, mask_digest) pairs (reviewer A C2 on T5: a per-row
+    # mask_committed rescans the lake); the same match mask_committed makes, both fields as text
+    committed = {
+        (str(r.get("sleep_id")), str(r.get("mask_digest")))
+        for r in rows
+        if r.get("kind") == "sleep_mask_commit"
+    }
     judged = {
         int(r["unit_id"])
         for r in rows
         if r.get("kind") == "sleep_save"
         and r.get("problem_id") == PERCEPT_PROBLEM
-        and mask_committed(rows, r.get("sleep_id"), r.get("mask_digest"))
+        and (str(r.get("sleep_id")), str(r.get("mask_digest"))) in committed
     }
     seen = [int(r["sleep_n"]) for r in rows if r.get("kind") == "sleep_save" and "sleep_n" in r]
     seen += [int(b["birth_sleep"]) for b in births.values() if "birth_sleep" in b]

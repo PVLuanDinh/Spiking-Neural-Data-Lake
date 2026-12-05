@@ -189,8 +189,13 @@ def test_guard2_a_row_installed_without_admission_is_refused_at_the_next_adoptio
     eng = _grown(ledger, ticks=200)
     with torch.no_grad():
         eng._model.W[0, 0] += 1.0  # a path that skips admission rewrites a live row
-    with pytest.raises(GR.AdmissionRefused, match="guard 2"):
+    # the adoption raises; the T5 commit (which checks first when a candidate is due) closes growth
+    try:
         SyntheticPerceptStream(seed=SEED + 1).drive(eng, 400)
+    except GR.AdmissionRefused as exc:
+        assert "guard 2" in str(exc)
+    else:
+        assert eng.growth_refused and "guard 2" in eng.growth_refused
 
 
 # ---- guard 3: write-ahead ------------------------------------------------------------------------
