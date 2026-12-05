@@ -543,3 +543,36 @@ swap and no threshold change. The sign-flip red keeps seeds 0 and 1 while it pas
 +0.2345, seed 1001 **-0.0017**. Seed 1001 misses 0.05 (and reads below the batch-only engine). **The claim reopens
 and goes to the owner**; no further seed swap, no threshold change. The in-tree test now names seeds 1000 and 1001
 and is RED until the owner rules.
+
+## 7. Amendment 5 (dated 2026-12-05, PRE-DATA; owner ruling 08:18Z: "yes I want the larger online-readout measurement run in the cloud")
+
+**State before this run.** Amendment 4's two seeds are underpowered, so the drifting-chain claim stands
+INCONCLUSIVE (P8 null-scale reading), not null. This amendment replaces the two-seed form with a powered estimate
+of the average gain, as put to the owner.
+
+**Measurement.** Unchanged harness (the in-tree test's): per seed, margin = live_acc(DELTA) - live_acc(BATCH)
+under ClosingGate(3), 600-row drifting chain flipping every 100, `refit_every=1`, CPU, one torch thread. Runner:
+`tools/l1c_margin_campaign.py`, results to `evidence/l1c-a5/margins.jsonl`, code at the commit that adds this
+section (on b9664171), cloud machine.
+
+**Sizing (written before any seed runs).** Seeds already seen at the reseeded code (c2418a74 and later): 0-5,
+1000, 1001; margins +0.243 +0.043 +0.295 +0.078 +0.240 +0.212 +0.235 -0.002, mean 0.168, SD 0.111 (n = 8). The SD
+is itself uncertain, so the sizing takes its upper 90% bound (chi-square, 7 df): 0.111 x sqrt(7 / 2.833) = 0.174.
+Smallest gain over the bar worth detecting: 0.05 (a true mean of 0.10). One-sided alpha 0.05, power 0.8:
+n = ((1.645 + 0.842) x 0.174 / 0.05)^2 = 75, rounded up to **N = 80**. At the seen SD (0.111) the same N detects a
+gain over the bar of 0.031.
+
+**Seeds (fixed rule).** 3000-3079, the first 80 of a fresh thousand; none run before. Seeds 0-5 and 1000-1001 are
+history and do not enter the estimate.
+
+**Claim and decision.** Let L = mean margin - t(0.95, 79) x SD / sqrt(80) (one-sided lower 95% bound).
+- **MET** if L > 0.05: the online readout's average gain over the stale readout clears the bar; the in-tree
+  test asserts L > 0.05 over the 80 seeds (moved to a slow-marked test or the evidence check; the battery's two-seed
+  assert is retired by this amendment).
+- **NOT MET** if L <= 0.05: under P8 the online readout comes off every live path until ONE retest at ten times the
+  length (6000-row chain, same 80 seeds, same rule), as put to the owner. No further seed swap and no threshold
+  change.
+All 80 margins, the mean, SD, L, and the achieved power at the measured SD are reported whichever way it falls. A
+seed that errors is reported and counts as a miss (margin = -1), never dropped.
+
+**Review.** The sizing and seed list go to reviewers A and B before any seed runs.
