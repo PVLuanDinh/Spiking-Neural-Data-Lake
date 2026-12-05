@@ -149,3 +149,22 @@ def test_lock_in_reads_lag_and_flips_and_the_selector_alternates_at_the_best_val
     arrived = next(r["generation"] for r in rows if r["cost"] < 1e-9)
     _, early = ga.lock_in(rows, arrived)
     assert lag is None and early <= 1 and flips > 10
+
+
+def test_paying_share_under_planted_noise_is_read_only_while_a_gain_remains(run):
+    """Reviewer B's lock-in check, on the fixture. The keep verdict is flipped at a planted rate;
+    the selector still picks the paying move in most generations before the best value is reached,
+    and a higher selector learning rate holds the pick no better (it follows the noise more)."""
+    width = ga.FIXTURE_RANGES[NAME][1] - ga.FIXTURE_RANGES[NAME][0]
+    seen = {}
+    for lr in (0.02, 0.2):
+        initial = dict(ga.FIXTURE_INITIAL, **{"selfbuild.select_lr": lr})
+        noisy = ga.FixtureBinder(NAME, best=0.05, noise=0.2, seed=4)
+        rows = run("LOOP", initial=initial, binder=noisy)
+        seen[lr] = ga.paying_share(rows, noisy, initial, width)
+    (n, share, flips), (n_fast, share_fast, _) = seen[0.02], seen[0.2]
+    assert n > 16 and 0.75 <= share < 1 and flips >= 1  # noise cost generations; the pick held
+    assert n_fast >= n and 0.75 <= share_fast <= share
+    clean = ga.FixtureBinder(NAME, best=0.05)
+    n0, share0, _ = ga.paying_share(run("LOOP", binder=clean), clean, ga.FIXTURE_INITIAL, width)
+    assert n0 <= 16 and share0 >= 0.9
