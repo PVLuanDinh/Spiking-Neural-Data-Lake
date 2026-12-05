@@ -13,6 +13,14 @@
 Eight seeds, fixed before the run by section 8a. Stage 0 sizes nothing and tests nothing: it prints prices,
 an A/A difference and a per-seed yes/no. No interval or test is computed.
 
+- measured SD: none is computed or used (no contrast is read).
+- effect: none is claimed or sized.
+- target: 8 seeds, fixed before the run.
+- looks: one.
+- spending: none (no test is made, so no alpha is spent).
+- futility: none; the one stopping action was "no seed moved", which did not occur.
+- cap: 8 seeds; the 8 reserve seeds were not used.
+
 ## What was read, by the written rules
 
 **1. A/A (the same settings on both sides).** The difference in mean KEEP cost was exactly 0 on all 8 seeds.
