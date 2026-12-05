@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r5)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r6)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -14,6 +14,8 @@
 > - **r4 (2026-12-05)** folds what both reviewers AGREED on r2 (relayed 09:13Z): claim stream, rule for B, the
 >   scorer's stable-solve rule, killed sittings, stale text. The compute limit followed in r5.
 > - **r5 (2026-12-05)** folds the compute limit as DECIDED at 09:14Z (amendment r4.2, section 2a).
+> - **r6 (2026-12-05)** folds both reviewers' conditions on `d4bacb7` (relayed 09:27Z) and two findings from the
+>   arm runners built on a fixture (section 3a). The findings are OPEN for the reviewers.
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -69,6 +71,13 @@ Nothing here licenses "general intelligence", a claim on the live brain, or a cl
   measured by the driver. Each has a margin pinned before data from the pilot's seed-to-seed spread of that
   reading (never from a difference between arms). The two arms of a seed run interleaved on the same machine. A
   breach = INCONCLUSIVE "bought with compute", final for the rung. Ticks per presentation are printed only.
+  CPU time is read at the sitting's first turn and at its end, so boot on the lake copy (which grows with the
+  lake) is separated from the sitting's own cost. The reading does not cover child processes, and the tree has a
+  growth backend that runs only in a child: a G10 arm asserts in-process growth, and a sitting whose examinee has
+  any child process at its end is flagged and its guard reading is void (red built).
+- **Teaching has a tick price.** Teaching is not a brain tick in the engine today, so the generation driver
+  (draft PR 40, `instruments/engine_generation.py`) charges each taught episode `teach_ticks` against B. That
+  value is OWED here, pinned before the pilot's B is read.
 - **Rule for B (AGREED by both reviewers).** The pilot runs with a loose cap. B = the 0.90 quantile over ALL pilot
   sittings, pooled over both arms and all generations, an unsolved sitting counted at the loose cap. If the
   quantile sits at the cap, the family is too hard and is CHANGED before freeze; B is never stretched. Problem
@@ -114,6 +123,25 @@ section 2a); each with a pre-registered range, OWED, global, and each a lake val
 the selector's learning rate exclude zero; ranges are authored numbers pinned before data, outside the writable set. Red 11: no code-edit source names
 a writable value as a target (a static cross-check of the census against every source's target list). Their binding sites are named on the
 composed head before freeze (`rsi-policy-constants-census-2026-12-05.md`, section 3).
+
+## 3a. Two findings from the arm runners on a fixture (OPEN for the reviewers; no brain was run)
+
+`instruments/g10_arms.py` runs every part (b) arm over a binder; today only a FIXTURE binder exists (one setting
+with a planted best value that moves). Two things show there already, before any engine:
+
+1. **A same-generation keep rule cannot judge a change to the chooser's own values.** Such a change does nothing
+   to that generation's KEEP problems. If "no worse" counts as kept, these changes are kept for free, earn reward,
+   and the greedy selector alternates between them for ever (seen: step size up, down, up, ...). If only a strict
+   gain counts, they are always rolled back, the selector learns to avoid them, and RSI behaves exactly as
+   ONE-LEVEL, so rung 3 has nothing to test. **Recommended:** brain settings keep the strict same-generation rule;
+   a change to a chooser value is judged over a WINDOW of the next W generations (kept iff the loop's kept-rate
+   over those W beats its kept-rate over the W before the change), W pinned before data, one chooser-value trial
+   open at a time. This costs generations, and G must be sized for it. Alternative: drop rung 3 from this
+   campaign and say so.
+2. **Lock-in has a length.** After the planted shift the greedy selector kept proposing the move that used to
+   work until its rolled-back count matched its earlier kept run (fixture: 12 kept generations before the shift,
+   first kept change 13 generations after it). So the "generations to adapt" between the shift and the summary
+   window (section 5) must be at least the longest kept run the pilot sees, or the window measures the lag.
 
 ## 4. Endpoints
 
@@ -182,6 +210,9 @@ null. The pilot measures both without reading a contrast.
   single-contrast sizing is NOT enough (joint power under .8 in three of four cells). The committed design
   instrument, with a red, replaces this pass: `instruments/g10_design.py` (built; contrasts cross on BOTH
   endpoints at the same look). Its bare run is arithmetic on assumed standardized inputs, never a result.
+  Its power is an UPPER BOUND: it simulates neither the compute guard nor the chooser-exercised precondition,
+  each of which can only turn a MET into INCONCLUSIVE; and its solved-rate slack (0.5 SD) is an assumption the
+  pilot replaces. Its example cap (51 seeds for a four-contrast rung) rests on those assumed inputs.
 - **If the priced design is not affordable:** the campaign is not started at a smaller count and called a test.
   The affordable count's mde is reported, and the row waits or its scope is cut by an amendment before data.
 
@@ -217,6 +248,10 @@ null. The pilot measures both without reading a contrast.
 
 ## 8. The pilot (runs before freeze; it reads no claim contrast)
 
+**Order (reviewer B): the pilot's PRICE line comes first.** Before more is built on the claim runners, the pilot
+prints what one generation of one arm costs on the owner's machine, and the price of the whole campaign at the
+design instrument's cap; if that price is not affordable the scope is cut by amendment before anything else.
+
 One seed block (size OWED, at least 8; four gives too loose an SD) of FROZEN and RSI only, on a pilot problem family
 that is never used again, for a pilot generation count long enough to see kept chooser-value changes (start 8,
 extend once if none). It measures: wall time, memory and home-copy time per generation per arm (the price); the SD
@@ -243,6 +278,9 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 | the driver that copies an arm's home for a sitting and discards it, with red 13 | this thread, on the generation harness (`engine_generation.py`, the G5 thread) |
 | DONE 2026-12-05: candidate kind "setting" with its reds (ranges still unpinned, so none is legal) | this thread |
 | the tick counter that enforces B, harness code in the brain's process (red 15). BLOCKS every claim run | the generation harness (`engine_generation.py`, the G5 thread) |
+| RULE on section 3a: the keep rule for a chooser value (window W) or dropping rung 3; the adapt gap from the lock-in length | both reviewers |
+| `teach_ticks`: the tick price of one taught episode | this thread, with the generation driver's owner |
+| the engine binder for `g10_arms` (keep-or-revert on KEEP problems under two settings) and the sitting adapter (`sealed_exam.take` over the generation driver, on a discarded home copy) | this thread, once draft PR 40 binds (it waits on one-grower T6) |
 | DONE 2026-12-05: the driver reads the examinee's CPU seconds at the end of each sitting (`sealed_exam.administer`, through psutil, so it works on the owner's Windows machine; the examinee's own child processes are not counted). OWED: units admitted per sitting, and both margins from the pilot's spread | this thread, with the pilot |
 | DONE 2026-12-05 on scratch lakes: the settings source and the archive rows (name, before, after, generation, source, schema, kind) in `infra/brain_native_selfbuild.py`; the fold is the only reader, no cache frame yet; the real lake is refused in code | this thread |
 | a cache for the settings fold (today it reads the whole archive per listing); REQUIRED before any long run | this thread |
@@ -255,6 +293,17 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 | DONE 2026-12-05: the design instrument `instruments/g10_design.py` (joint sizing by simulation; null control; red: single-contrast sizing under-powers). Its inputs (effect, margin, correlations) are still OWED by the pilot | this thread |
 | seed block claim on the board | at freeze |
 
-## 11. Battery owed
+## 11. Battery owed (this branch; no battery has been run on it)
 
-This file and its siblings: citation_guard, doc_command_guard, and sample_size_gate once it carries a freeze marker.
+- Docs: citation_guard, doc_command_guard, and sample_size_gate once this file carries a freeze marker.
+- Tests added, run green only in the cloud environment, never in a battery: `tests/test_sealed_exam.py`,
+  `tests/test_selfbuild_setting_kind.py`, `tests/test_selfbuild_selector_untrained.py`, `tests/test_g10_design.py`,
+  `tests/test_g10_arms.py`. Re-run with them: `tests/test_p4b_sidecar_migration.py`, `tests/test_selfbuild_route.py`
+  (the selector's load path and the code-apply loop were touched).
+- Self-checks: `instruments.sealed_exam`, `instruments.g10_design`, `instruments.g10_arms`,
+  `infra.brain_native_selfbuild`, `infra.self_build_loop`.
+- EXPECTED RED until the composed head carries the ratchet retirement (commit `e16e6fbe`, approved by the owner on
+  2026-12-02, not on this base or on the landing head): `gates/native_ratchet.py` counts numpy files and
+  `instruments/g10_design.py` is the 88th (baseline 87). Not worked around.
+- On composing over the landing stack: `sealed_exam.py` imports `instruments.taught_problems` (main's path); the
+  stack under draft PR 40 has it at `readout.taught_problems`.

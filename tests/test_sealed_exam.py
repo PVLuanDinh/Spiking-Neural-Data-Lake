@@ -43,14 +43,22 @@ def test_rote_solved_const_censored_cost_counted_by_the_scorer(tmp_path):
     assert str(store) not in "".join(wire) and str(SEED) not in "".join(wire)
 
 
-def test_presentation_cap_is_enforced_by_the_scorer(tmp_path):
+def test_red_a_cap_below_the_stable_run_is_refused_before_the_sitting_opens(tmp_path):
     store, home = tmp_path / "exam", tmp_path / "home"
-    se.administer(store, home, _job("rote", cap=EPOCH - 1), se._fixture("rote"))
-    se.administer(store, home, _job("short", cap=(tp.STABLE - 1) * EPOCH), se._fixture("rote"))
-    none, short = _closed(store)
-    assert (none["solved"], none["taught"], none["censored"]) == (False, 0, True)
-    # red: nine solved reads are a first passage, not "solves"
-    assert (short["solved"], short["taught"]) == (False, (tp.STABLE - 1) * EPOCH)
+    with pytest.raises(se.Unsealed):
+        se.administer(store, home, _job("short", cap=tp.STABLE * EPOCH - 1), se._fixture("rote"))
+    assert se.read_scores(store) == []  # nothing opened, so the sitting can still be taken
+
+
+def test_a_failed_confirming_read_ends_the_sitting_censored_at_the_cap(tmp_path):
+    store, home = tmp_path / "exam", tmp_path / "home"
+    reads = tp.STABLE * tp.PROBLEMS[PID].presentations(
+        SEED, SPLIT
+    )  # right on the stable reads only
+    se.administer(store, home, _job("fade"), se._fixture(f"fade{reads}"))
+    (row,) = _closed(store)
+    assert (row["confirmed"], row["solved"], row["censored"]) == (False, False, True)
+    assert row["presentations"] == CAP and row["taught"] == tp.STABLE * EPOCH
 
 
 def test_store_and_home_must_be_disjoint_and_home_given(tmp_path):
@@ -127,10 +135,20 @@ def test_two_homes_reach_the_scorer(tmp_path):
         se.administer(tmp_path / "copy" / "exam", homes, _job("x"), se._fixture("rote"))
 
 
-def test_the_driver_measures_the_examinees_cpu_time(tmp_path):
+def test_the_driver_measures_cpu_at_the_first_turn_and_the_end_and_counts_children(tmp_path):
     store, home = tmp_path / "exam", tmp_path / "home"
     _, got = se.administer(store, home, _job("rote"), se._fixture("rote"))
-    assert got["examinee_cpu_s"] > 0 and set(got) == {"rows", "head", "examinee_cpu_s"}
+    assert 0 < got["examinee_boot_cpu_s"] <= got["examinee_cpu_s"] and got["examinee_children"] == 0
     assert se.read_scores(store, got)  # the receipt still checks the chain
+    _, forked = se.administer(store, home, _job("forker"), se._fixture("forker"))
+    assert forked["examinee_children"] >= 1  # red: the guard's reading does not cover this sitting
     _, gone = se.administer(store, home, _job("quit"), se._fixture("quit"))
-    assert gone["examinee_cpu_s"] is None or gone["examinee_cpu_s"] >= 0
+    assert gone["examinee_children"] in (None, 0)
+
+
+def test_a_spent_tick_budget_closes_the_sitting_censored_not_abandoned(tmp_path):
+    store, home = tmp_path / "exam", tmp_path / "home"
+    se.administer(store, home, _job("spent"), se._fixture("spend3"))
+    (row,) = _closed(store)
+    assert row["budget_spent"] is True and "abandoned" not in row
+    assert (row["solved"], row["censored"], row["presentations"]) == (False, True, CAP)

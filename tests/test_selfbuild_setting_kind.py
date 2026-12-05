@@ -279,3 +279,14 @@ def test_a_count_setting_takes_whole_steps_and_refuses_a_fraction(tmp_path, monk
     assert all(isinstance(v, int) for v in moves.values())
     frac = _cand("f", "growth.batch_size", sb.SETTING_KIND, 8.5)
     assert sb._setting_refusal(frac) == "value 8.5 is not a whole number"
+
+
+def test_every_row_record_setting_writes_carries_its_kind(tmp_path, pinned):
+    """The selector's load skips rows by "kind"; a row without one would be read as its state."""
+    import json
+
+    from snn_data_lake.substrate.home import load_selfbuild
+
+    lake = str(tmp_path / "lake.bin")
+    sb.record_setting(_cand("ok", NAME, sb.SETTING_KIND, 0.06), 0.05, 0, "settings", lake)
+    assert json.loads(load_selfbuild(lake))["kind"] == sb.SETTING_KIND

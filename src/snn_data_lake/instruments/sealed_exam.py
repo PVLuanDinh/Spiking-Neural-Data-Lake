@@ -14,7 +14,8 @@ command line. A sitting is G2's problem contract (`taught_problems.Problem`, unc
 The COST is counted by the scorer itself: `presentations` = taught presentations when the stable run of solved
 reads began (G10's primary cost, reviewers' round 2). The examinee cannot write that counter. The scorer stops at a
 presentation `cap`; that is a backstop, NOT G10's compute budget B. Ticks the examinee reports ride along as
-`reported_ticks`, UNSEALED, for a cross-check only.
+`reported_ticks`, UNSEALED, for a cross-check only. G10's tick budget B is enforced by harness code in the
+brain's process; when it stops, `take` tells the scorer and the row is closed `budget_spent`, censored.
 The scorer appends an "opened" row before the first turn and a "closed" row at the end, both
 hash-chained, in a store disjoint from the arm's home (the home is passed explicitly; an absent home is refused).
 The first sitting counts: a repeat (tag, problem, seed, split) is refused. The driver gets a receipt (row count,
@@ -23,7 +24,8 @@ head digest) to record in the campaign record; `read_scores(store, receipt)` ref
   serve(...)        the scorer side (`python -m snn_data_lake.instruments.sealed_exam serve STORE HOME`)
   take(...)         the examinee side: `teach(turns)` on teach turns, `route(turns)` on read turns
   administer(...)   the driver: spawns both, relays, returns (taught presentations acked, receipt); the receipt
-                    also carries the examinee's CPU seconds as the driver measured them (the compute guard)
+                    also carries the examinee's CPU seconds at its first turn (boot) and at the end, and its
+                    live child-process count, as the driver measured them (the compute guard)
   read_scores(...)  the ANALYSIS side: the rows, after verifying the chain (and the receipt when given)
 
 Limits, stated. (1) The seal is that the examinee is never TOLD the store's path or the seed; nothing here stops a
@@ -67,6 +69,10 @@ GRADIENT_CLAIM = {
 SCORES = "exam_scores.jsonl"
 _GENESIS = hashlib.sha256(b"sealed_exam.v2").hexdigest()
 _KEY = ("tag", "problem", "seed", "split")
+
+
+class _Spent(Exception):
+    """The examinee reported that its tick budget B ran out: the sitting ends censored."""
 
 
 class Unsealed(ValueError):
@@ -139,8 +145,12 @@ def serve(store, home, inp, out):
     key = {k: job[k] for k in _KEY}
     if any(all(r[k] == key[k] for k in _KEY) for r in read_scores(store)):
         raise Unsealed(f"repeat sitting {key}: the first sitting counts")
-    _append(store, dict(key, kind="opened", cap=job["cap"]))
     problem, seed, split = tp.PROBLEMS[key["problem"]], key["seed"], key["split"]
+    if job["cap"] < tp.STABLE * len(problem.items(seed, "teach")):
+        raise Unsealed(
+            f"cap {job['cap']} is below the stable run's length: no sitting could be solved"
+        )
+    _append(store, dict(key, kind="opened", cap=job["cap"]))
     count = {"taught": 0, "ticks": 0}
 
     def ask(turn, phase):
@@ -151,6 +161,8 @@ def serve(store, home, inp, out):
         out.flush()
         reply = json.loads(inp.readline())
         count["ticks"] += int(reply.get("ticks", 0))
+        if reply.get("spent"):
+            raise _Spent
         return reply["answer"]
 
     def read(which, read_index):
@@ -176,9 +188,12 @@ def serve(store, home, inp, out):
             ends.append(read(split, k))  # a fresh read index each epoch
             taught_at.append(count["taught"])
             if tp.solves_stably(ends):  # the contract's rule, not a first passage
+                # INTENDED: a failed confirming read ENDS the sitting, unsolved, censored at the cap
                 body["confirmed"] = read("future", 0)
                 body["solved"] = body["confirmed"]
                 break
+    except _Spent:  # the brain-side harness stopped at B: unsolved, censored, not abandoned
+        body.update(solved=False, budget_spent=True)
     except (ValueError, KeyError, TypeError) as exc:  # the examinee hung up or went off-protocol
         body.update(solved=False, abandoned=type(exc).__name__)
     # the cost: presentations taught when the stable run of solved reads BEGAN
@@ -195,9 +210,11 @@ def serve(store, home, inp, out):
     out.flush()
 
 
-def take(inp, out, route, teach=None, ticks=None):
+def take(inp, out, route, teach=None, ticks=None, stop=()):
     """The examinee. `teach(turns_so_far)` sees teach turns (labels attached), `route(turns_so_far)` answers
-    read turns (label-free); `ticks()` may report ticks spent since its last call. Returns the count acked."""
+    read turns (label-free); `ticks()` may report ticks spent since its last call. If either callable raises
+    an exception of a type in `stop` (the harness's budget-spent error), the scorer is told the budget is
+    spent and closes the sitting censored. Returns the count acked."""
     seen = []
     while True:
         line = inp.readline()
@@ -210,10 +227,13 @@ def take(inp, out, route, teach=None, ticks=None):
             seen = []
             continue
         seen.append(tp.Turn(msg["text"], msg["role"], msg.get("label")))
-        if msg["phase"] == "teach":
-            reply = {"answer": teach(tuple(seen)) if teach else None}
-        else:
-            reply = {"answer": route(tuple(seen))}
+        try:
+            if msg["phase"] == "teach":
+                reply = {"answer": teach(tuple(seen)) if teach else None}
+            else:
+                reply = {"answer": route(tuple(seen))}
+        except stop:
+            reply = {"answer": None, "spent": True}
         if ticks:
             reply["ticks"] = ticks()
         out.write(json.dumps(reply) + "\n")
@@ -236,16 +256,18 @@ def administer(store, home, job, examinee_argv, *, wire=None):
     with scorer, examinee:
         scorer.stdin.write(json.dumps(job) + "\n")
         scorer.stdin.flush()
-        acked = cpu = None
+        acked = cpu = boot = kids = None
         while line := scorer.stdout.readline():
             if wire is not None:
                 wire.append(line)
             msg = json.loads(line)
             reply = ""
-            if msg.get(
-                "done"
-            ):  # the examinee is still alive, waiting for this line: read its CPU now
-                cpu = _cpu_seconds(examinee.pid)
+            if (
+                "text" in msg and boot is None
+            ):  # the first turn: CPU so far is boot on the lake copy
+                boot, _ = _cpu_seconds(examinee.pid)
+            if msg.get("done"):  # the examinee still waits for this line: read its CPU now
+                cpu, kids = _cpu_seconds(examinee.pid)
             try:
                 examinee.stdin.write(line)
                 examinee.stdin.flush()
@@ -266,36 +288,53 @@ def administer(store, home, job, examinee_argv, *, wire=None):
                 pass
         if scorer.wait() != 0:
             raise Unsealed(f"scorer exited {scorer.returncode}")
-    return acked, dict(receipt(store), examinee_cpu_s=cpu)
+    return acked, dict(
+        receipt(store), examinee_cpu_s=cpu, examinee_boot_cpu_s=boot, examinee_children=kids
+    )
 
 
 def _cpu_seconds(pid):
-    """User + system CPU seconds of the examinee process, read by the DRIVER (the compute guard's reading;
-    works on Windows and POSIX). The examinee's own children are not counted. None if it is gone."""
+    """(user + system CPU seconds, live child-process count) of the examinee, read by the DRIVER (the
+    compute guard's reading; works on Windows and POSIX). Children's CPU is NOT counted, so the count is
+    returned: a sitting with any child at its end is flagged (the tree has a growth backend that runs in a
+    child process; a G10 arm must grow in-process). (None, None) if the examinee is gone."""
     import psutil
 
     try:
-        t = psutil.Process(pid).cpu_times()
+        proc = psutil.Process(pid)
+        t = proc.cpu_times()
+        return t.user + t.system, len(proc.children(recursive=True))
     except psutil.Error:
-        return None
-    return t.user + t.system
+        return None, None
 
 
 def _examinee(kind):
     """Fixture examinees, each its own process. `rote` memorises (episode texts -> label) from teaching;
-    `const` answers one string; `quit` hangs up."""
+    `const` answers one string; `quit` hangs up; `forker` is rote with a live child process; `fadeN` is
+    rote for its first N probe answers, then wrong; `spendN` is rote whose budget ends after N taught items."""
     if kind == "quit":
         return 0
-    memory = {}
+    if kind == "forker":  # red: an examinee that holds a child process through the sitting
+        subprocess.Popen(
+            [sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE
+        )
+    fade = int(kind[4:]) if kind.startswith("fade") else None
+    spend = int(kind[5:]) if kind.startswith("spend") else None
+    rote, answered, memory = kind != "const", [0], {}
 
     def teach(turns):
+        if spend is not None and len(memory) >= spend:
+            raise OverflowError("fixture budget spent")
         if turns[-1].label is not None:
             memory[tuple(t.text for t in turns)] = turns[-1].label
 
     def route(turns):
-        return memory.get(tuple(t.text for t in turns), "no-such-answer") if kind == "rote" else "x"
+        answered[0] += turns[-1].role == "probe"
+        if not rote or (fade is not None and answered[0] > fade):
+            return "x"
+        return memory.get(tuple(t.text for t in turns), "no-such-answer")
 
-    take(sys.stdin, sys.stdout, route, teach)
+    take(sys.stdin, sys.stdout, route, teach, stop=(OverflowError,))
     return 0
 
 
