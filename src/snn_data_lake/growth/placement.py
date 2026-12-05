@@ -443,6 +443,14 @@ def place_grown(grower, n_units, seed=0):
 #: G6's census and per-batch attribution read. `origin` separates born from derived/legacy units.
 LABEL_KEYS = ("region", "batch_id", "problem_id", "layer", "origin")
 
+#: THE ONE named density FIXTURE (GAP4 r21 6.4, OPEN-13 ruled (b)): G4's projection 2.7e4 per mm^2
+#: (G7 D6), a fixture until G4's Part B records a measured density. Every src call passes this name or a
+#: record reference; no numeric literal is passed as `density_per_mm2` in src (static red:
+#: gates/unit_label_gate.density_literal_findings). Tests import it rather than inlining the number.
+DENSITY_FIXTURE_PER_MM2 = 2.7e4
+#: what the fixture is, recorded beside the number wherever it is journaled (no versioned record exists)
+DENSITY_FIXTURE_SOURCE = "G7 D6 / G4 projection 2.7, fixture (no G4 Part B record yet)"
+
 
 # distinct-from: growth/neurogenesis_engine.py -- its `placement` property RETURNS the stored
 #   (depth, layer, sign) rows; this DRAWS them, role-conditioned. Site read (L542).

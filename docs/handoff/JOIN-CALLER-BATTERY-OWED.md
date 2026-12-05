@@ -1,0 +1,67 @@
+# Join-fed unit live caller (T117a): battery-owed log
+
+Branch claude/project-thread-a4e6s9, base main f37dd1bf. UNCERTIFIED, NOT TO MERGE. No battery run (Luan, 2026-12-05).
+
+| part | commit | owed by the final battery |
+|---|---|---|
+| design note JOIN-CALLER-DESIGN-1205.md (docs only) | 102d098 | doc gates: citation_guard, doc_command_guard --assert, ruff (no src change) |
+| design note r2 (answers to debate round 1, docs only) | 3896b53 | doc gates: citation_guard, doc_command_guard --assert |
+| design note r3 (DECIDED text, docs only) | aad74c9 | doc gates: citation_guard, doc_command_guard --assert |
+| leave infrastructure: join.v2 rows (prior sources, unit_crc, pool tag, feed-column crc), plan_leave/apply_leave, leave_joined_unit, rebuild replays leaves | 8df6b74 | full pytest (ran only tests/test_join_leave.py, tests/test_feed_readout.py and the join tests of tests/test_recurrent_pool.py, all pass in cloud); run_selfchecks (recurrent_pool + feed_readout self-checks); determinism, replay and manifest gates; dormancy gate (feed_readout EXEMPT reason does not yet name leave_joined_unit, left for the owner of dormancy_gate.py); ruff check + format (clean on the four files) |
+| contrast pre-registration DRAFT r1 (docs only) | f5021b0 | doc gates |
+| reviewer fixes r5: leave walk stop, left-unit drive mask in step, untagged rows refused, behavioural restore red, unit_crc model key | a4bd42b | full pytest (ran test_join_leave 13 + test_feed_readout + join/copy tests of test_recurrent_pool, all pass); run_selfchecks; determinism/replay gates (step() now masks left units: no effect on a pool with no leave); ruff clean |
+| option (c) encoder row helper + note r6 (P4d wiring gap named) | 99c4705, c9049d8 | full pytest (ran test_join_leave 14, passes), run_selfchecks, ruff clean |
+| left-unit mask index prebuilt at each leave (reviewer C note) | 653b5f0 | full pytest (ran test_join_leave + test_feed_readout, pass), determinism/replay gates, ruff clean |
+| _FloatTwin mask (reviewer D), prereg r2 DECIDED text, note r7 | 8ed4105 | full pytest (ran test_join_leave, test_feed_readout, twin/b3/join tests of test_recurrent_pool: pass), run_selfchecks (recurrent_pool R-b3 red), sample_size_gate on the prereg once frozen, ruff clean |
+| dormancy EXEMPT names leave_joined_unit | 7837ec2 | dormancy gate --assert + its self-check, ruff |
+| contrast reading + permuted_row + dated seed-gate widening (772000-772063) + prereg r2 wording | 91e36d5 | full pytest (ran test_join_contrast_reading 10 + test_join_leave + test_feed_readout: pass), run_selfchecks (feed_readout main), sample_size_gate once frozen, ruff clean |
+| prereg FREEZE (sha256 a7c830b1467159f59e9c9eaae538f26ce9942a5e31302f3f819b0c184d85b427) | 18f32e3 | doc gates; sample_size_gate --assert on the frozen file (its P1 section is filled after the pilot by a dated amendment, which the gate must accept) |
+| join_in_transaction (r3 point 3: join on a copy, commit only if it holds) | 255ffcb | full pytest (ran test_join_leave 15 + test_join_contrast_reading: pass), ruff clean |
+| B2 feed-column options note (docs only) | ef30faf | doc gates |
+| prereg amendment A1 (FEED never solves A), proposed | d87a69f | doc gates |
+| FEED-only pilot slice driver (research/join_contrast_feed_pilot.py, injected B2 law, NOT RUN) | 198656b | full pytest (ran test_join_contrast_feed_pilot: 2 pass), ruff; p4c_ratchet / doc_command_guard if they scan research/ |
+| prereg amendment A2 (B2 feed-column law, return rows), proposed | f4faf92 | doc gates |
+| A2 law in code (feed_readout.join_law_feed_column, feed_column_digest, expected_out_degree) + pilot driver wired (unit_sign, zero_return_rows, floor guard, per-unit targets, void units; MAX_UNIT_IDS) | 4c471a1 | full pytest (ran test_join_law_feed 3, test_join_contrast_feed_pilot 4, test_join_leave, test_join_contrast_reading: 33 pass), ruff; dormancy_gate (new public helpers in feed_readout, consumer is research/ only), gradient_claim_gate |
+| merge of landing head 0894a34 (PR 18; R-KEY-UNIQUE candidate keying) into PR 31 | 44dc3ec | full pytest after merge (ran join/feed set: pass) |
+| A2 aligned with C+D settled law: per-entry (row, slot) coin and key, feed_column_record (journaled pairs), return_fallback_weight / return_start_reading, seed-level void; driver uses lake-unique ids + grown_source(ledger); A2 text items 1, 2, 4, 5 | 7e37514 | full pytest (ran test_join_law_feed 6, test_join_contrast_feed_pilot 4, test_join_leave, test_join_contrast_reading, test_feed_readout: pass), ruff; dormancy_gate + gradient_claim_gate (new public helpers, research-only consumer); doc gates |
+| C+D A1/A2 condition folds: solved_once, require_out_degree, check_feed_record + structure in feed_column_record, driver wired; prereg folded section | 9aa42fc | full pytest (ran test_join_law_feed 9, test_join_contrast_feed_pilot 4: pass), ruff; dormancy_gate + gradient_claim_gate (new helpers); doc gates |
+
+Owed, scale (C+D condition 6, 2026-12-05): join_law_feed_column builds one RNG per sign-matched entry (~N k / 2 per unit). Trigger: a pool above 2,048 units or a per-unit draw above 1 s. A faster form is a new law name.
+Owed, adapter owner (C+D condition 5; D: a condition of ANY live use of the feed law): check_feed_record inside GrowthLoop / CanonicalGrowthAdapter admission (today the pilot driver checks after A's growth run, before any result is opened).
+| C+D second fold: driver excludes a structure-refused seed from every arm (named, counted) before any result; check_feed_record docstring (no threshold claim); prereg second-fold section with pin numbers | 9e78a87 | full pytest (ran test_join_law_feed, test_join_contrast_feed_pilot: pass), ruff; doc gates |
+| merge PR 30 head (p4c fix 9f57c8d3); take growth_loop.py, grown_feed.py, capacity_certificate.py, placement.py + tests test_certificate_live_probe / test_join_contrast_seed_block from PR 23 dda8fe07 (deepcopy fix, frozen-only licence label, named seed block on landing keying); FEED pilot driver moved from research/ into feed_readout (P4c ratchet: research 25 > 24) as run_feed_pilot_seed, site density = DENSITY_FIXTURE_PER_MM2 | 64f5aa6 | full pytest (ran join/feed set + certificate_live_probe + seed_block + growth_loop + fcc_e2b_pieces: pass), ruff; p4c_ratchet --assert OK; dormancy_gate, gradient_claim_gate, unit_label_gate density literal |
+| take growth_loop.py, capacity_certificate.py + tests test_certificate_live_probe / test_capacity_certificate from PR 23 9e00246c (frozen + grown segment licence); attempt-2 record; prereg re-dated; attempt-3 freeze record | a0fe9fe | full pytest (ran certificate_live_probe, capacity_certificate, inseparable_mapping, growth_loop, fcc_e2b_pieces, seed_block, join/feed set: pass); doc gates |
+| A3 r2 screen code: feed_readout.screen_candidate / screen_pick / SCREEN_ORDER (NOT RUN) + pick red; A3 text update (A+B adapter limit) | b17993b | full pytest (ran test_join_contrast_feed_pilot 5: pass), ruff; dormancy_gate, gradient_claim_gate; doc gates |
+| A3 r2 screen code folds (C+D): exact eight seeds, port_control_owed, adapter item checks + INELIGIBLE rows, DATA (history absent) label, screen_report; prereg folds | 705bc9a | full pytest (ran test_join_contrast_feed_pilot 8: pass), ruff; dormancy_gate, gradient_claim_gate; doc gates |
+| take growth_loop.py from PR 23 6213f824 (CANONICAL_PROBLEMS += c1d) + tests/test_growth_loop.py from it; test_taught_problems_home message constants (c1d); A3 lines before attempt 4; attempt-4 freeze record. NOT taken: test_canonical_adapter_problems.py (needs growth_campaign.C16_PROBLEMS, not on this base) | 21b526d | full pytest (ran growth_loop, taught_problems_home, certificate_live_probe, seed_block, feed_pilot, fcc_e2b_pieces: pass); doc gates |
+Owed when the join contrast moves to a PR 23 head at or after e8e4abd2 (T6c piece A, taught guard 2; coordinator 11:20Z): prereg line that a home holding a not-rolled-back taught_refusal row voids that seed, and any fixture that installs units by hand and then runs a loop through the grower journals births and spend.
+| rung 5a runner: feed_readout.pool_arm / pool_stream / pool_raster / pool_cell / e1_capacity + tests/test_join_pool_contrast.py (4); 5b DECIDED record | 147e2003 | full pytest (ran test_join_pool_contrast 4: pass), ruff; dormancy_gate (research-only consumer), gradient_claim_gate; doc gates |
+| rung 5a: wake_stream, pool_harm_label (D3-form bound), pool_c1_reading (MDE), pool_sizing + reds; plan r2 text fixes 1-2 (C) | 91959626 | full pytest (ran test_join_pool_contrast 7: pass), ruff; dormancy_gate, gradient_claim_gate; doc gates |
+- 2026-12-05 R4 (92e50515 merge of Phase B 31515fd4; wrapper 92426c34; C+D fold at this commit):
+  leave_joined_unit copy-read-commit, replay_reader_leaves, dormancy_gate text for feed_readout.
+  Owed: full battery; dormancy gate; real-reader integration (G3 held_items + steps 6-8 line_map /
+  mark_left / read with left_units); scale row: two whole-pool copies per leave, delta read owed
+  before pools of millions of units; Phase B's stale-test fix 72811af5 to merge next.
+- 2026-12-05 R4 lot (C+D 18:47-18:50Z): retry key over reader state_mark; join_in_transaction is
+  the leave's mirror (a2) and refuses while an open reader is bound (R2 held);
+  RESERVOIR_READ_SITES plus a static AST red; dormancy text. Owed: full battery, dormancy gate
+  run, real-reader integration.
+- 2026-12-05 C+D confirmed PR 31 at f5d4725e. Carried for the live caller:
+  (1) The caller joins only through join_in_transaction, never join_fed_unit directly; that goes
+  in the caller's red when it is wired (C).
+  (2) For the first-live-join ask (D): growth is problem-driven and a problem at its budget stays
+  open, so under the "wait" default a brain with any standing unsolved problem never joins and
+  the JoinWaits count only grows. Read the default as "joins stay off until readout widening (R2)
+  lands", not as a short delay. The T131 result bears on taking R2 off hold.
+  (3) Low, for brain.py's owner: make_brain's docstring lists posed_code_crossing but not
+  neuron_models.
+- 2026-12-05 scale: per-join cost stays O(N) (whole-pool fingerprint + compile); past ~10^6 units needs an incremental fingerprint/compile = record-format row (reservoir record owner). JOIN-SCALE-NOTE-1205.md.
+- 2026-12-05 batched replay (C+D 19:22Z): the final battery runs the row-by-row path (replay_structure(..., batch=False), rebuild_joined_pool(..., batch=False)) over every journaled ledger as a NAMED AUDIT: the batch checks only the last (or watermark) row's params, so a corrupt middle row's params pass it (pinned by tests/test_join_batched_rebuild.py::test_a_wrong_middle_row_params_pass_the_batch_and_only_the_row_by_row_audit_sees_it).
+- 2026-12-05 scale (C+D): the params fingerprint is a 32-bit CRC and does not cover encoder rows or Dale signs: thin as the only structural proof at millions of units. The record-format row should use a strong per-row hash combined incrementally (also makes a join O(k)). Each transaction scans every ledger event several times: grows with the lake, not the pool.
+- 2026-12-05 batched replay still grows pre/w/w_in by a list round trip per row (grow_rows over tolist), O(N k) per row in Python; only compile + fingerprint are deferred. n=256, 32 rows: 0.092 s row by row vs 0.053 s batched.
+- 2026-12-05 (D 19:45Z): the row-by-row audit must actually RUN in the final battery (not only exist). Each join still copies whole arrays, so the batch saves a constant factor, not an order, until the incremental hash + compile row lands. The first live restart on the batched path stays Luan's own yes.
+- 2026-12-05 MEDIUM (D 19:58Z), fix when the live caller wires join rows into Brain: Brain._restore_reservoir catches every Exception and returns "refused: fresh pool", so a re-raised MemoryError/OSError from the batched replay would become a silent fresh 256-unit pool at boot. That catch must let host faults through, with a red. Not live (Brain passes no join rows).
+- 2026-12-05 low (C+D): after a re-raised host fault the pool (and rebuild_joined_pool's caller's pool) is half replayed and uncompiled: unusable; no caller may catch the error and keep using it (docstring line added in _fall_back).
+- 2026-12-05 low (D): _at_rest makes a whole-pool copy before the snapshot copy, so a batched restart holds about three pools at peak.
+- 2026-12-05 (D): batch_log is in-process only; it reaches state() when the Brain wiring lands, as the leave digest log does.
+- 2026-12-05 (C+D 20:14Z): joins stay OFF the live brain until the answers re-read (recurrence-reach/ANSWERS-REREAD-PREDATA-DRAFT-1205.md, after the T4 re-cut names the reader) exists; until then a join/leave row's held read judges nothing about the wiring and is never no-harm evidence. The first live join stays Luan's own yes.
