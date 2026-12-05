@@ -14,6 +14,8 @@ Luan (Dec 5): no batteries until a final full battery. Each part below is logged
 
 | G reserves the fixed wake+sleep ticks first; only replay refusable (red: G below wake+sleep refused; planted ratio still runs all sleep ticks) | 438be0df | tests/test_engine_generation.py (19 pass, cloud) |
 
+| exam-side folds: keep forks a mini-generation per copy (counted), scorer_homes = root, in-process growth guard (NORD_SELFMOD refused, brian2 reference child refused), module-note lines | a8e7bfc4 | tests/test_engine_generation.py (20 pass, cloud) |
+
 ## Owed beyond the battery
 
 - Re-run the tick counter and its reds against the one-grower T6 binding before any pilot. "T6" means T6b or later:

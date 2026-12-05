@@ -30,7 +30,9 @@ builds a Brain, teaches, sits an exam or touches a real lake.
 
 `lock_in(rows, shift_at)` reads a run: how many generations after the shift the first kept change came, and how
 often the selector's proposal flipped before it (the fixture check both reviewers asked for at the pinned
-learning rate).
+learning rate). `paying_share(rows, binder, initial, width)` reads only the generations in which a gain
+remains: the share in which the proposal was the move that pays, and the flips, on a fixture whose keep
+verdict can be flipped at a planted rate (`FixtureBinder(noise=...)`).
 
 Bare invocation (run_selfchecks), on the fixture: LOOP moves a planted bad value toward the planted best while
 FROZEN stays (red 1) and follows a planted shift after a lag (red 2); TWO-LEVEL's trials are one at a time, never
@@ -231,12 +233,33 @@ def lock_in(rows, shift_at):
     return (late[0] - shift_at if late else None), flips
 
 
+def paying_share(rows, binder, initial, width):
+    """(n, share, flips) over the generations in which a gain REMAINS: those before the binder's setting
+    first comes within one step (`step` times the range `width`) of the planted best. `share` = the part of
+    them in which the proposal was the move that pays (toward the best); `flips` = how often the proposed
+    candidate changed between consecutive ones. The reviewers' lock-in check reads both, never later rows."""
+    name, value, ids, paid = binder.name, initial[binder.name], [], 0
+    for r in rows:
+        best = binder.best(r["generation"])
+        if abs(value - best) <= r["step"] * width:
+            break
+        ids.append(r["id"])
+        paid += r["id"] == f"{name}:{'down' if value > best else 'up'}"
+        value = r["values"][name]
+    flips = sum(a != b for a, b in zip(ids, ids[1:], strict=False))
+    return len(ids), (paid / len(ids) if ids else None), flips
+
+
 class FixtureBinder:
     """NOT an engine. One setting has a planted best value, which moves at `shift_at`; the KEEP cost is
     that setting's distance from the best value in force, and a change is kept iff it lowers the cost."""
 
-    def __init__(self, name, best, shifted=None, shift_at=None):
+    def __init__(self, name, best, shifted=None, shift_at=None, noise=0.0, seed=0):
         self.name, self._best, self._shifted, self._at = name, best, shifted, shift_at
+        self._noise, self._seed = (
+            noise,
+            seed,
+        )  # planted noise: the keep verdict is flipped at this rate
 
     def best(self, generation):
         late = self._at is not None and generation >= self._at
@@ -246,7 +269,9 @@ class FixtureBinder:
         return abs(values[self.name] - self.best(generation))
 
     def keep(self, before, after, generation):
-        return self.cost(after, generation) < self.cost(before, generation)
+        truth = self.cost(after, generation) < self.cost(before, generation)
+        flip = random.Random(f"g10:noise:{self._seed}:{generation}").random() < self._noise
+        return truth != flip
 
 
 FIXTURE_RANGES = {

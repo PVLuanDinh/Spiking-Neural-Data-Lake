@@ -40,6 +40,13 @@ problem no posed actor owns (measured 2026-12-05: PosedRefused "live context lac
 
 NOT ON PATH (recorded in every receipt, never faked): see NOT_ON_PATH.
 
+UNTIL THE BINDING (T6b's owner-binding line): a sitting teaches the bare learner and no unit is grown, so the
+units-admitted record reads zero and B inside a sitting is only a presentation cap (teach_ticks x presentations);
+the binding compute limit is G. `keep` forks one mini-generation per copy (wake, sittings, sleep under the same G
+and B), then sits the KEEP problems one after another on that copy, equally for before and after; that compute is
+counted and owed equally to every selecting arm, shams included. `exam_copy` hashes the whole home twice per copy,
+which grows with the lake (a pilot price line). The scorer is given the ROOT (`scorer_homes`), not one home.
+
 Scaffolding under P0's guard: no campaign calls it and it claims no capability. Throwaway homes only.
 """
 
@@ -219,6 +226,33 @@ def home_digest(path):
     return h.hexdigest()
 
 
+def in_process_growth():
+    """The positive half of the child-process guard: refuse the self-build switch (NORD_SELFMOD=1 runs the
+    gate in a child) and make the growth tree's only child-process backend (brian2_backend's reference
+    child) refuse inside this process. A child that starts and exits mid-sitting elsewhere is NOT seen
+    by the end-of-sitting child count; the driver's outside reading is the backstop for what it can see."""
+    if os.environ.get("NORD_SELFMOD") == "1":
+        raise EngineRefused(
+            "NORD_SELFMOD=1 runs self-build in a child process: refused for a G10 sitting"
+        )
+    from snn_data_lake.growth import brian2_backend
+
+    def refused(*_a, **_k):
+        raise EngineRefused("the growth backend asked for a child process (brian2 reference child)")
+
+    previous = brian2_backend._reference_result
+    if getattr(previous, "__name__", "") != "refused":
+        brian2_backend._reference_result = refused
+    return previous
+
+
+def restore_growth_backend(previous):
+    from snn_data_lake.growth import brian2_backend
+
+    if previous is not None:
+        brian2_backend._reference_result = previous
+
+
 def children():
     """Live child processes of this process (psutil)."""
     import psutil
@@ -235,11 +269,13 @@ def examinee_session(home, seed, B, teach_ticks, settings, dotted, inp, out, tak
     from snn_data_lake.substrate.home import assert_not_live_home
 
     os.environ["NORD_HOME"] = assert_not_live_home(str(home))
+    previous = None
     brain = make_brain(seed=int(seed), persist=True)
     try:
         if brain._r2_fault is not None:
             raise EngineRefused(f"examinee boot refused R2: {brain._r2_fault}")
         apply_settings(brain, settings, dotted)
+        previous = in_process_growth()
         if children():
             raise EngineRefused("the examinee holds a child process at boot")
         reader, budget = tp.Reader(brain.brain._ixn), TickBudget(B)
@@ -255,6 +291,7 @@ def examinee_session(home, seed, B, teach_ticks, settings, dotted, inp, out, tak
             raise EngineRefused("the examinee holds a child process at the end")
         return {"acked": acked, "ticks": budget.spent}
     finally:
+        restore_growth_backend(previous)
         brain.close()
 
 
@@ -305,7 +342,7 @@ class CarriedLakeEngine:
         if (settings is None) != (apply_settings is None):
             raise ValueError("settings and apply_settings ('module:function') come together")
         self.settings, self.apply_settings = settings, apply_settings
-        self._exam_n = 0
+        self._exam_n, self._home_fixed, self._growth_backend = 0, None, None
         self.brain, self.generation, self.budget = None, 0, None
         self.calls = 0  # the driver's own count of brain.tick() calls, whatever the brain reports
         self._active, self.gen_base, self.gen_budget = None, None, None
@@ -315,6 +352,8 @@ class CarriedLakeEngine:
 
     # ---- homes and the brain ----
     def home(self, g):
+        if self._home_fixed is not None:  # a forked mini-generation on an exam copy
+            return self._home_fixed
         name = "carried" if self.mode == "CARRIED" else f"amnesic-{g}"
         path = self.root / name
         path.mkdir(parents=True, exist_ok=True)
@@ -330,6 +369,9 @@ class CarriedLakeEngine:
             raise EngineRefused(f"boot refused R2: {self.brain._r2_fault}")
         self.generation = g
         apply_settings(self.brain, self.settings, self.apply_settings)
+        previous = in_process_growth()
+        if self._growth_backend is None:
+            self._growth_backend = previous
         # reviewer A: the fixed wake and sleep ticks are set aside first; only replay draws on the rest
         self.gen_base = TickBudget(max(self.wake_ticks + self.sleep_ticks, 1))
         self.gen_budget = TickBudget(max(self.G - self.wake_ticks - self.sleep_ticks, 1))
@@ -506,14 +548,50 @@ class CarriedLakeEngine:
             self.apply_settings or "-",
         ]
 
-    def keep(self, g, problems, before, after, sit):
+    def fork_generation(self, copy, settings, sittings):
+        """One forked mini-generation on an exam `copy` with that copy's `settings`: wake, the `sittings`
+        ((problem_id, seed) pairs) through the same bind and runner, then generation sleep, under the same
+        G and B as training (reviewers A+B on PR 40: a sitting alone only teaches, so settings that act
+        through sleep, replay or growth would always read "no gain"). Returns its rows and receipt; the
+        compute is counted there and must be given equally to every arm that selects, shams included."""
+        fork = CarriedLakeEngine(
+            self.root,
+            self.seed,
+            "CARRIED",
+            bind=self.bind,
+            B=self.B,
+            G=self.G,
+            teach_ticks=self.teach_ticks,
+            wake_ticks=self.wake_ticks,
+            sleep_ticks=self.sleep_ticks,
+            epochs=self.epochs,
+            sitting_sleep=self.sitting_sleep,
+            fresh_process=False,
+            settings=settings,
+            apply_settings=self.apply_settings if settings is not None else None,
+        )
+        fork._home_fixed = Path(copy)
+        with fork:
+            ixn = fork._boot(0)
+            rows = [fork.runner(self.bind(ixn, tp.PROBLEMS[pid], sd), None) for pid, sd in sittings]
+        return {"rows": rows, "receipt": fork.receipts[0], "calls": fork.calls}
+
+    def scorer_homes(self):
+        """What the scorer's disjointness check must be given: the ROOT (it holds the arm's homes and every
+        exam copy), so the score store sits outside everything the arm can reach."""
+        return (self.root,)
+
+    def keep(self, g, problems, before, after, sit, mini=()):
         """KEEP problems under `before` and `after` settings from the SAME state (two copies of home(g)).
-        `sit(copy, settings, problem)` sits one problem (e.g. sealed_exam.administer over examinee_argv)
-        and returns its result. Returns {"before": [...], "after": [...]} in problem order."""
-        out = {}
+        On each copy a forked mini-generation (`mini` sittings, see fork_generation) runs first, then
+        `sit(copy, settings, problem, homes)` sits the problems one after another on that copy (equal for
+        before and after); `homes` is `scorer_homes()`, for the scorer's check_sealed. Returns
+        {"before": [...], "after": [...], "fork": {"before": ..., "after": ...}}."""
+        out = {"fork": {}}
         for name, settings in (("before", before), ("after", after)):
             with self.exam_copy(g) as copy:
-                out[name] = [sit(copy, settings, p) for p in problems]
+                out["fork"][name] = self.fork_generation(copy, settings, mini)
+                out[name] = [sit(copy, settings, p, self.scorer_homes()) for p in problems]
         return out
 
     def finish(self):
@@ -560,6 +638,8 @@ class CarriedLakeEngine:
         try:
             self.finish()
         finally:
+            restore_growth_backend(self._growth_backend)
+            self._growth_backend = None
             if self._prev_home is None:
                 os.environ.pop("NORD_HOME", None)
             else:
