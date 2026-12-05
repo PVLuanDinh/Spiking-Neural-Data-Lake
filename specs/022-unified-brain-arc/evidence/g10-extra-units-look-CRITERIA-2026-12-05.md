@@ -75,10 +75,11 @@ Outcomes, fixed now:
   units inert)". Routes to the real rung's design; the capacity control is not run, for this reason and
   not for NO MOVEMENT.
 - (ii) Some admitted units spike, but no admitted unit's output weights move during the sitting:
-  OUTCOME PENDING the reviewers' letter vote (reviewer A: finding "admitted units fire, outputs did not
-  learn in the sitting", NO MOVEMENT stands; reviewer B: instrument fault, look REFUSED, fix, re-run once on
-  the same seeds under the same criteria). [PLACEHOLDER: the vote's result is written here before the count
-  runs.]
+  INSTRUMENT FAULT (form N, settled by both reviewers 20:12Z). The look is REFUSED; the fault is fixed; the
+  look is re-run ONCE on the same seeds under the same criteria. Reviewer A's condition: if the re-run is
+  also frozen, the look is REFUSED and the record says why; there is no second fix. Losing position:
+  reviewer A's form M (a finding "admitted units fire, outputs did not learn in the sitting", NO MOVEMENT
+  stands).
 - (iii) Some admitted units spike and their output weights move, yet costs are identical: NO MOVEMENT stands
   as written.
 - (iv) The seeds split (one seed in one outcome, the other in another): both reported; NOT RESOLVED; no
