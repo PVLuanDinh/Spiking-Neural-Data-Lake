@@ -260,3 +260,13 @@ memory than TUNED on <stream>, beyond what its firing rate explains; N 256, k 8,
   0.396 / 0.322, for CRIT / TUNED / RATE / NEUTER) are means over all 62 seeds.
 - **Parity.** Rows carry no parity field. A row exists only if the parity reds A and B and the RATE path red
   passed for that seed and stream, because the runner raises before it writes a row.
+
+### 10b. After the curve read (C+D signed 6cd9484d, 2026-12-05 23:21Z)
+
+Section 10's claim stands as signed. One sentence is added under it:
+
+"Report-only curve read (8 spent dev seeds, w 0.25-2.0): memory keeps rising or stays flat past the band up to
+w 2.0 (median sigma about 1.18) at a constant firing rate on multi, with no peak near sigma 1; the gain is better
+read as stronger recurrence than as criticality. w 0.8125 is not the memory maximum."
+
+Details are in `WG-CURVE-PREDATA-1205.md` and `wg_curve_read.out`.

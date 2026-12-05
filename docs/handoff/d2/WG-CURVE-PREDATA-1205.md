@@ -103,3 +103,31 @@ P's band rule at that width, because w* at 2,048 need not be 0.8125.
   not a calibrated distance.
 - **What follows.** Nothing about TUNED follows from this read. That remains Luan's decision, after the
   posed-problem read.
+
+## Signed (C+D, 2026-12-05 23:21Z) and folds
+
+**Recomputed.** C and D both recomputed the result from the 8 seed files, and their numbers match.
+
+**C's check.** w 2.0 beats w 0.8125 on 8 of 8 seeds on both streams, by a mean of +0.29 on rank1 and +0.62 on
+multi. This was re-checked here (+0.293, +0.622).
+
+**D's check.** rank1's firing rate creeps from 0.25 to 0.32, so rank1 alone could not separate the two readings.
+multi, at a constant rate, is the stream that does.
+
+**D2 option (b).** This read weakens the premise of D2 option (b), which was to tune toward the criticality band.
+Memory does not peak at the band, so the band is not a memory target for this pool.
+
+**Row (b), re-scoped (both agree).** It is no longer "re-find the band w* at 2,048". It becomes a memory read on
+the weight scale at N = 2,048, with a report-only 2,560 point. It has three parts:
+1. The MC-against-w curve.
+2. A confirmatory C1+C2 test at w values named before data: 0.8125, as tested, plus one higher value such as
+   1.5. Never "whichever scores best".
+3. A cost and stability read beside memory:
+   - (C) firing rate over a long stream, the share of saturated units, and drift across repeated presentations;
+   - (D) wake-stream rate, saturation and per-tick drive at the chosen w.
+   Higher memory with runaway activity is not a usable pool.
+
+Row (b) gets its own pre-data text once PR 17's wide-pool code is on this branch.
+
+**Posed problems.** Unchanged: the posed read runs only on problems the census labels REACHES ANSWERS, after the
+read-length row. TUNED stays, and changing it is Luan's decision.
