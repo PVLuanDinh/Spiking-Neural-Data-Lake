@@ -1232,11 +1232,10 @@ class Brain:
                 )
             except Exception as _e:
                 self.brain.arm.coverage_restore_note = f"restore raised: {_e}"
-        if self._time_cells_restore and not (
-            self._time_cells_may_write and self._coverage_may_write
-        ):
+        if self._persist and not (self._time_cells_may_write and self._coverage_may_write):
             # B8: reported at boot, not discovered later -- a refused lineage (e.g. a chat server on
-            # another seed than the daemon) means this process keeps neither record it cannot read.
+            # another seed than the daemon) or the off-switch means this process keeps neither record
+            # it did not read.
             import sys
 
             print(

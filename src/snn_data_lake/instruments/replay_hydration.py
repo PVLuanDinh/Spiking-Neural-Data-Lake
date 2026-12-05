@@ -1235,10 +1235,6 @@ def run_process(role, seed, home, out, head="r2", *, nonce=None, k3_rest=None):
     private = _owned_private_home(home, nonce)
     _throwaway_home, _throwaway_token = private, nonce
     os.environ["NORD_HOME"] = str(private)
-    # B8 (2026-12-05): restore became the default for a persisting brain. The R2 roles froze with the
-    # time-cell / coverage restore off, so every role pins it off (the write guard then holds those two
-    # writes; any number that moves gets a dated note at the final battery).
-    os.environ["NORD_TIME_CELLS_RESTORE"] = "0"
     if role.startswith("fw_"):
         return run_failwrite(role, seed, out)
     if role in dict(P3_ROLES):
@@ -2903,6 +2899,11 @@ def main(argv):
         role, seed, home, out, head = argv[1], int(argv[2]), argv[3], argv[4], argv[5]
         nonce = argv[6] if len(argv) > 6 else None
         k3_rest = int(argv[7]) if len(argv) > 7 else None  # twin_K3's count (finding iii)
+        # B8 (2026-12-05): restore became the default for a persisting brain. The R2 roles froze with
+        # the time-cell / coverage restore off, so each role's CHILD pins it off (here, not inside
+        # run_process, so an in-process caller's environment is not changed). The write guard then
+        # holds those two writes; any number that moves gets a dated note at the final battery.
+        os.environ["NORD_TIME_CELLS_RESTORE"] = "0"
         run_process(role, seed, home, out, head, nonce=nonce, k3_rest=k3_rest)
         return
     opt = lambda name: argv[argv.index(name) + 1] if name in argv else None  # noqa: E731

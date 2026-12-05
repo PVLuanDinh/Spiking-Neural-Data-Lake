@@ -91,19 +91,20 @@ build is still Luan's own yes.
 
 | test | what goes red |
 |---|---|
-| `test_no_restart_writes_a_record_it_did_not_read` | THE STANDING RED over this record's table. In every arm (default, restore on, restore off, another seed, unreadable record), every state record the lake held is read before the restarted brain's first write of it, and none is replaced unread. Exemption: `recall_trace.json`, read at the every-fourth-night consolidation (past the one-night window). The nightly skills are read at the first sleep entry, before their first write, so they need no exemption. |
+| `test_no_restart_writes_a_record_it_did_not_read` | THE STANDING RED over this record's table. In every arm (default, restore on, restore off, another seed, unreadable record), every state record the lake held is read before the restarted brain's first write of it, and none is replaced unread. The default arm runs nine nights, through the every-eighth-night lake consolidation (`_nights % 8 == 0` on this branch) that reads and then writes `recall_trace.json`, so it carries no exemption (seed 1 checked: read, not replaced unread); the one-night arms exempt that one record. The nightly skills are read at the first sleep entry, before their first write. |
 | `test_a_refused_restart_leaves_the_saved_records_byte_identical` | Another seed (the ladder's lineage refuses), an unreadable record, and the off-switch each leave the guarded records byte-identical and count at least one held write. The coverage ledger's lineage is the body (cell size, reach), not the seed, so another seed adopts it, reads it first and may write it. |
 | `test_a_default_persisted_restart_boots_at_the_saved_width` | The default and restore-on arms boot at the width the daemon saved and read every record (exemption as above). |
+| `test_a_refusing_restart_replaces_only_what_it_adopted` | Reviewer B's fold: a read is not an adoption. In the other-seed and unreadable arms every replaced record must be on a written list with its reason (other seed: coverage ledger, interaction learner, reasoning curriculum, nightly skills, all adopted; unreadable: every non-guarded record, all adopted). The other-seed holes still open are pinned as replaced (B8-O3 below), so closing one forces the list to change. |
 
-Both guard reds fire with the guard removed (mutant run 2026-12-05, cloud).
+Both guard reds fire with the guard removed (mutant run 2026-12-05, cloud). The boot line now also prints when the off-switch holds the writes (reviewer A).
 
 ## Instruments and frozen plans: restore mode pinned
 
 Each instrument that builds a persisted brain over a lake an earlier build wrote now states its
 mode. Frozen plans keep the mode they froze under, which was restore off.
 
-- `instruments/replay_hydration.py` `run_process`: every R2 role sets `NORD_TIME_CELLS_RESTORE=0`.
-- `gates/move_gate.py`, arm (i) (`_RL1_BRAIN`, the brain over H): sets `NORD_TIME_CELLS_RESTORE=0`.
+- `instruments/replay_hydration.py`: the `--proc` entry (each R2 role's child) sets `NORD_TIME_CELLS_RESTORE=0`, not `run_process` itself, so an in-process caller (several tests call `run_process` directly) keeps its environment.
+- `gates/move_gate.py`, arm (i) (`_RL1_BRAIN`, the brain over H): sets `NORD_TIME_CELLS_RESTORE=0` inside the child script string, so it reaches only that child (reviewer A's leak concern does not apply: the parent never runs that line).
 
 Under "off", the write guard now also holds the two writes those builds used to make without
 reading, so the lake they leave can differ from before. Any number that moves gets a dated note at
@@ -131,7 +132,12 @@ The tests that build a persisted brain, often twice on one home, and may change 
 - test_r2_replay_hydration, test_sleep_fault_report, test_p4b_sidecar_migration,
   test_fcc_e2b_pieces.
 
-Also owed: the replay_hydration and move_gate runs, and the full battery.
+Also owed: the replay_hydration and move_gate runs, and the full battery. Two numbers the final battery
+reports beside its result (reviewers A and B):
+
+- Time-cell resets in the first 50 ticks after a restored start against a fresh start (same seed).
+- Cells grown after a restart against the same brain continuing uninterrupted over the same ticks. The
+  "booted at 70, grew to 82" figure below has no comparison yet.
 
 Updated in this PR (cloud green): test_time_cells, where `test_restore_stays_opt_in` became
 `test_restore_is_on_when_persisting_and_has_an_off_switch`, and test_coverage_persistence, where
@@ -146,12 +152,24 @@ Updated in this PR (cloud green): test_time_cells, where `test_restore_stays_opt
   - Measured on the probe's 1,000-tick runs, restore arm: seed 0 booted at 70 cells and grew to 82
     within its first night; seed 1 booted at 75 and stayed at 75. Not separated from ordinary
     growth.
-  - No bar is set, so no red is claimed (P8). Persisting `_nov_base` with the ladder is an owed
-    row; it changes the ladder's record format.
-- **Two processes saving to one lake** (the daemon and a chat server on the same seed): the later
-  save wins. Owed row, not built. Until it is settled the daemon is the ladder's owner. A process
+  - No bar is set, so no red is claimed (P8). Both reviewers accepted this.
+  - OWED ROW B8-O1 (dated 2026-12-05): persist `_nov_base` with the ladder. It changes the ladder's
+    record format, see B8-O4.
+  - This disclosure goes with the ask to Luan for the first live restart on this build: every
+    restart gives extra growth chances, and restore now keeps that growth.
+- **OWED ROW B8-O2 (dated 2026-12-05): two processes saving to one lake** (the daemon and a chat
+  server on the same seed): the later save wins. Not built. Until it is settled the daemon is the ladder's owner. A process
   whose lineage refuses (for example a chat server on another seed) never writes the ladder, and its
   boot line says so.
+- **OWED ROW B8-O3 (dated 2026-12-05): three more records a refusing restart saves over.** On
+  another seed, `circadian_clock.json` (fresh day), `growing_learners.json` (lifelong prototypes) and
+  `reservoir_pool.json` (fresh pool) are refused at boot and then written at the first night, over
+  the saved copies. Each needs the ladder's rule. Their writers belong to the circadian, prototype and
+  reservoir rows, so this PR does not change them. The test pins them as replaced today.
+- **OWED ROW B8-O4 (dated 2026-12-05): a ladder format bump.** A new `STATE_FMT` makes every
+  existing saved ladder refuse (fmt mismatch), so the daemon would hold its time-cell writes for
+  ever. The boot line says so, but growth would stop being kept until a migration reads the old
+  format. Any format bump (B8-O1 is one) owes that migration.
 - `learn_daemon.bat` still sets `NORD_TIME_CELLS_RESTORE=1`. That is now redundant and harmless; its
   REM text ("the one place it is opted into") is stale. Left for the launcher's owner.
 - Map/territory: both contradicting comments are fixed in commit 789a17d8, and the restore comment

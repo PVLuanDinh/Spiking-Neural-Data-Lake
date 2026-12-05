@@ -11,7 +11,8 @@ record. Record: specs/022-unified-brain-arc/evidence/b8-restart-persist-1205.md.
     PYTHONUTF8=1 PYTHONPATH=src python tests/test_b8_restart_persist.py --ticks 1000
 
 The standing red: in every arm, no record the lake held is written before it is read, and none is
-replaced unread (exemption: the recall trace, read at the every-fourth-night consolidation).
+replaced unread (the default arm runs nine nights, through the every-eighth-night consolidation
+that reads the recall trace; the one-night arms exempt that one record).
 """
 
 import argparse
@@ -86,11 +87,12 @@ notes["time_cells_width"] = st.get("time_cells_width")
 notes["episodes_restored"] = getattr(b, "_episodes_restored", None)
 at_boot = sorted({{n for k, n in events if k == "r"}})
 n0 = int(b._nights)
-# Through one WHOLE night: a restored clock can boot mid-sleep, and that partial night never
-# enters sleep, so the nightly skills (built at sleep entry) would not run until the next one.
-for _ in range({day} * 3):
+# Through {nights} WHOLE nights: a restored clock can boot mid-sleep, and that partial night never
+# enters sleep, so the nightly skills (built at sleep entry) would not run until the next one; nine
+# reach the lake consolidation (`_nights % 8 == 0`), which reads and then writes the recall trace.
+for _ in range({day} * ({nights} + 2)):
     b.tick()
-    if int(b._nights) > n0 + 1:
+    if int(b._nights) > n0 + {nights}:
         break
 _, after = _scan(home)
 st = b.state()
@@ -145,13 +147,13 @@ def _verdict(wrote, boot):
     }
 
 
-# Restart arms: (name, environment, seed offset, prelude run before the brain is built).
+# Restart arms: (name, environment, seed offset, prelude run before the brain is built, nights).
 ARMS = (
-    ("default", {}, 0, ""),
-    ("restore_on", {"NORD_TIME_CELLS_RESTORE": "1"}, 0, ""),
-    ("restore_off", {"NORD_TIME_CELLS_RESTORE": "0"}, 0, ""),
-    ("other_seed", {"NORD_TIME_CELLS_RESTORE": "1"}, 1, ""),
-    ("corrupt", {"NORD_TIME_CELLS_RESTORE": "1"}, 0, CORRUPT),
+    ("default", {}, 0, "", 9),
+    ("restore_on", {"NORD_TIME_CELLS_RESTORE": "1"}, 0, "", 1),
+    ("restore_off", {"NORD_TIME_CELLS_RESTORE": "0"}, 0, "", 1),
+    ("other_seed", {"NORD_TIME_CELLS_RESTORE": "1"}, 1, "", 1),
+    ("corrupt", {"NORD_TIME_CELLS_RESTORE": "1"}, 0, CORRUPT, 1),
 )
 
 
@@ -162,18 +164,50 @@ def probe(ticks, day_period, seed=0, arms=ARMS):
         os.mkdir(a_home)
         wrote = _run(CHILD_A.format(**fmt), a_home, "@@A@@", {"NORD_TIME_CELLS_RESTORE": "1"})
         out = {}
-        for arm, env, dseed, prelude in arms:
+        for arm, env, dseed, prelude, nights in arms:
             b_home = os.path.join(td, arm)
             shutil.copytree(a_home, b_home)
-            src = CHILD_B.format(seed=seed + dseed, day=day_period, prelude=prelude)
+            src = CHILD_B.format(seed=seed + dseed, day=day_period, prelude=prelude, nights=nights)
             boot = _run(src, b_home, "@@B@@", env)
             out[arm] = {"boot": boot, "verdict": _verdict(wrote, boot)}
     return {"args": fmt, "wrote": wrote, "arms": out}
 
 
-# Read lazily, after the one-night window: RecallTrace at the every-4th-night consolidation.
+# Read at the every-8th-night lake consolidation (RecallTrace, then saved). Only the default arm
+# runs nine nights, so it carries no exemption; the one-night arms do.
 EXEMPT = {"recall_trace.json"}
 GUARDED = {"time_cells.json", "coverage_cells"}
+
+# Records a restart on ANOTHER SEED may replace, each with its reason (reviewer B, 2026-12-05: a
+# read is not an adoption, so "read before the first write" alone lets a refused record be saved
+# over).
+OTHER_SEED_MAY_REPLACE = {
+    "coverage_cells": "adopted: its lineage is the body (cell size, reach), not the seed",
+    "interaction_learner.json": "adopted: no seed in its lineage",
+    "reasoning_curriculum.json": "adopted: no seed in its lineage",
+    "nightly_skills.json": "adopted at the first sleep: no seed in its lineage",
+}
+OTHER_SEED_MAY_REPLACE_PREFIX = (
+    "skills/",
+)  # per-domain readouts, adopted with nightly_skills.json
+# OWED (B8-O3, dated 2026-12-05): REFUSED on another seed, then saved over at the first night. Not a
+# guard of this PR (their writers belong to the circadian, prototype and reservoir rows); each needs
+# the ladder's rule (write only after an adoption, or when none is saved). Pinned as replaced today,
+# so closing a hole forces this list and the record to be updated.
+OTHER_SEED_OWED = {
+    "circadian_clock.json": "refused: fresh day (record bound to another seed)",
+    "growing_learners.json": "refused: lifelong (prototypes bound to the lineage)",
+    "reservoir_pool.json": "refused: fresh pool (seed, recording_seed, params_crc, input_crc)",
+}
+# Same seed, unreadable guarded records: every other record is adopted, so it may be written.
+CORRUPT_MAY_REPLACE = {
+    "circadian_clock.json",
+    "growing_learners.json",
+    "interaction_learner.json",
+    "nightly_skills.json",
+    "reasoning_curriculum.json",
+    "reservoir_pool.json",
+}
 
 
 @pytest.fixture(scope="module")
@@ -188,6 +222,9 @@ def test_no_restart_writes_a_record_it_did_not_read(b8):
     the restarted brain's first write of it, and none is replaced unread."""
     assert b8["wrote"]["time_cells_width"] > 64, "the driven brain grew no time cell"
     assert GUARDED <= set(b8["wrote"]["state_last_digest"]), b8["wrote"]["state_last_digest"]
+    assert b8["arms"]["default"]["boot"]["nights_run"] >= 9, (
+        "the default arm did not reach the every-eighth-night consolidation (recall trace)"
+    )
     for arm, got in b8["arms"].items():
         assert got["verdict"]["written_before_read"] == [], (arm, got["verdict"])
         assert got["verdict"]["overwritten_unread"] == [], (arm, got["verdict"])
@@ -215,10 +252,32 @@ def test_a_refused_restart_leaves_the_saved_records_byte_identical(b8):
 def test_a_default_persisted_restart_boots_at_the_saved_width(b8):
     """B8 default flip: no switch needed. Every record the lake held is read (exemption: the recall
     trace), and the clock comes back at the width the daemon saved."""
-    for arm in ("default", "restore_on"):
+    for arm, exempt in (("default", set()), ("restore_on", EXEMPT)):
         got = b8["arms"][arm]
         assert got["boot"]["notes"]["time_cells_width"] == b8["wrote"]["time_cells_width"], arm
-        assert set(got["verdict"]["not_read"]) <= EXEMPT, (arm, got["verdict"])
+        assert set(got["verdict"]["not_read"]) <= exempt, (arm, got["verdict"])
+
+
+@pytest.mark.slow
+@pytest.mark.pool
+def test_a_refusing_restart_replaces_only_what_it_adopted(b8):
+    """A read is not an adoption: in the other-seed and unreadable arms every replaced record is on
+    a written list with its reason, and the other-seed holes still open are pinned (owed, B8-O3)."""
+    other = set(b8["arms"]["other_seed"]["boot"]["replaced"])
+    unknown = {
+        n
+        for n in other
+        if n not in OTHER_SEED_MAY_REPLACE
+        and n not in OTHER_SEED_OWED
+        and not n.startswith(OTHER_SEED_MAY_REPLACE_PREFIX)
+    }
+    assert not unknown, f"another seed replaced records on no list: {sorted(unknown)}"
+    assert set(OTHER_SEED_OWED) <= other, (
+        "an owed hole closed: update OTHER_SEED_OWED and the record"
+    )
+    corrupt = set(b8["arms"]["corrupt"]["boot"]["replaced"])
+    unknown = {n for n in corrupt if n not in CORRUPT_MAY_REPLACE and not n.startswith("skills/")}
+    assert not unknown, f"the unreadable arm replaced records on no list: {sorted(unknown)}"
 
 
 def main(argv=None):
