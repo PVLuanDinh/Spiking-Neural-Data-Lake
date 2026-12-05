@@ -694,24 +694,67 @@ def test_the_held_runner_runs_cell_c1_through_the_grower_and_reports_the_disposi
         other = gc.ArmLearner(tp.canonical_incumbent(SEED), HELD, SEED)
         gc.run_held_arm("C1", arm, ledger, [other], admission=_admission())
     with pytest.raises(ValueError, match="unknown held cell"):
-        gc.run_held_arm("b", arm, ledger, [first], admission=_admission())
+        gc.run_held_arm("T", arm, ledger, [first], admission=_admission())
+    assert out["own_lines_switch"] is False and out["held_word_lines_in_window"] == 4
+    for cell in ("F", "a", "b", "L"):  # B 17:50Z: not that cell without the readout switch
+        with pytest.raises(ValueError, match="own-lines readout switch ON"):
+            gc.run_held_arm(cell, arm, ledger, [first], admission=_admission())
+    setattr(arm.learner, gc.OWN_LINES_ATTR, True)
+    with pytest.raises(ValueError, match="own-lines readout switch OFF"):
+        gc.run_held_arm("C1", arm, ledger, [first], admission=_admission())
 
 
-def test_cell_a_masks_every_line_early_in_a_held_text_and_its_units_pass_the_assertion(tmp_path):
-    """Cell (a): candidates are zero on every line inside a unit's window in any held text, so none
-    can cross on a held text and the assertion refuses none of them."""
-    from snn_data_lake.growth.grown_code import latency
+def test_cell_a_trains_under_a_fixed_mask_on_the_silent_tie_lines_only():
+    """A+B 17:50Z: the mask is the always-on silent tie lines, never a held word line; masked lines
+    are zero from the first step and take no update (not zeroed after the training)."""
     from snn_data_lake.readout.interaction_learning import text_features
 
     first, arm = _silent_arm()
-    masked = gc.held_early_lines(arm, [first])
     n_in = arm.learner.n_in
-    codes = [tuple(arm.learner.encode(text_features(t, n_in))) for t in first.texts]
-    assert masked == {k for c in codes for k, r in enumerate(c) if r < 12} and masked
-    source = gc.targeted_source(arm, train={**gc.TRAIN, "epochs": 2}, k=1, masked=masked)
-    units, evals, report = gc.silent_source(source, arm, [first])(9)
-    assert len(units) == 9 and report["refused"] == 0 and report["draws"] == 1
+    masked, early = gc.held_filler_lines(arm, [first]), gc.held_early_lines(arm, [first])
+    words = {k for t in first.texts for k, x in enumerate(text_features(t, n_in)) if x}
+    assert masked and masked == early - words and words <= early
+    train = {**gc.TRAIN, "epochs": 2}
+    units = gc.targeted_source(arm, train=train, k=1, masked=masked)(9)[0]
+    plain = gc.targeted_source(arm, train=train, k=1)(9)[0]
     assert all(u.w_in[k] == 0.0 for u in units for k in masked)
-    assert all(latency(u, c, arm.learner.tau) is None for u in units for c in codes)
-    plain = gc.targeted_source(arm, train={**gc.TRAIN, "epochs": 2}, k=1)(9)[0]
     assert any(u.w_in[k] != 0.0 for u in plain for k in masked)  # the default source is unchanged
+    after = [tuple(0.0 if k in masked else w for k, w in enumerate(u.w_in)) for u in plain]
+    assert [u.w_in for u in units] != after  # trained under the mask, not zeroed afterwards
+    assert any(u.w_in[k] != 0.0 for u in units for k in words)  # held word lines stay open
+
+
+def test_cell_b_pushes_a_candidate_down_on_held_texts_without_reading_a_label():
+    """A+B 17:50Z pins: the rule's own eta, held texts in the list's order after each epoch, labels
+    never read, every negative pass counted in the search cost."""
+    from snn_data_lake.growth.grown_code import GrownUnit, latency
+
+    first, arm = _silent_arm()
+
+    class _NoLabels:  # a held arm whose labels may not be touched
+        learner, texts, problem = first.learner, first.texts, first.problem
+
+        @property
+        def labels(self):
+            raise AssertionError("a negative never reads a held label")
+
+    negatives = [code for _, code in gc._held_codes(arm, [_NoLabels()])]
+    assert len(negatives) == len(first.texts)
+    # items whose residual is zero (y == p): the trace rule itself moves nothing, the negatives do
+    t, items = gc.TRAIN, [(ranks, y, y) for ranks, y, _ in arm.trace_items()]
+    n_in = arm.learner.n_in
+
+    def fires(row):
+        unit = GrownUnit(0, row, t["threshold"], t["window"], 1, ())
+        return sum(latency(unit, c, t["tau"]) is not None for c in negatives)
+
+    w0 = [0.5] * n_in  # loud everywhere to start with
+    args = (t["threshold"], t["window"], t["tau"], items, t["eta"], 40)
+    plain = gl.trace_train(w0, *args, seed=1)
+    pushed = gl.trace_train(w0, *args, seed=1, negatives=negatives)
+    assert plain == tuple(w0) and fires(plain) == len(negatives) and fires(pushed) == 0
+    assert gl.trace_train(w0, *args, seed=1, negatives=()) == plain
+    train = {**t, "epochs": 2}
+    cost = gc.targeted_source(arm, train=train, k=1)(9)[1]
+    with_neg = gc.targeted_source(arm, train=train, k=1, negatives=negatives)(9)[1]
+    assert with_neg - cost == 9 * 2 * len(negatives)

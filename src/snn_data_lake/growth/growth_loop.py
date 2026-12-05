@@ -51,7 +51,11 @@ GRADIENT_CLAIM = {
         "and never learned (2.5, 2.9 C7). No error crosses a layer, no forward weight is transported or "
         "transposed, and the pre-registration claims no gradient (it states the update, never that it tracks "
         "one), so there is no cosine to owe; its alignment with the true gradient is neither measured nor "
-        "claimed. Re-classify as a claimant, and owe the cosine > 0.5 bar, the day any text says it tracks one",
+        "claimed. Re-classify as a claimant, and owe the cosine > 0.5 bar, the day any text says it tracks one. "
+        "Two optional arguments, both off by default (retention fresh-block plan, 2026-12-05): `masked` is a "
+        "FIXED INPUT MASK on the same rule (those lines start at zero and take no update); `negatives` adds, "
+        "after each epoch, a label-free push-down dW_i = -eta * e_i on every listed text the candidate "
+        "crosses on. That pass is a LOCAL HEURISTIC and is NOT a gradient of any stated objective",
     ),
 }
 
@@ -464,7 +468,7 @@ class Ledger:
 #   growth/growth_stop.py -- read 2026-10-04 (the duplicate guard's hits): a drive-preference softmax, a table
 #   checksum, a metacognitive-signal source and a stop criterion; none trains a candidate unit. The softmax is
 #   REUSED from infra/_mathutils.py, not rewritten.
-def trace_train(w, threshold, window, tau, items, eta, epochs, seed):
+def trace_train(w, threshold, window, tau, items, eta, epochs, seed, *, masked=(), negatives=()):
     """THE TRACE-TRAINED CANDIDATE SOURCE (2.5; moved here from candidate_lifecycle by cp1 #19: it is the
     PROBLEM consumer's source, so it lives with that consumer, and the live lifecycle no longer
     references grown_code): one capacity candidate's input row trained on the multiclass
@@ -477,7 +481,13 @@ def trace_train(w, threshold, window, tau, items, eta, epochs, seed):
     (the window end when it does not spike), and L = sum_c B_c (y_c - p_c) with B drawn once at the candidate's
     birth from `seed`. The update is the pre-registered dW_i = -eta * L * e_i; B is drawn from a symmetric law
     (B and -B equally likely), so the sign convention does not change the rule's distribution. Returns the
-    trained row as a tuple."""
+    trained row as a tuple.
+
+    Off by default, the retention fresh-block plan's two source cells (reviewers A and B, 2026-12-05):
+    `masked` = input lines held at ZERO from the first step, never updated (a fixed input mask on the same
+    rule; cell (a)). `negatives` = rank codes of held TEXTS (never a label): after each epoch, in the given
+    order, on every one the candidate crosses inside its window, dW_i = -eta * e_i at its crossing step,
+    with the rule's own eta (cell (b); a local heuristic, not a gradient of any stated objective)."""
     import math
     import random
 
@@ -486,7 +496,8 @@ def trace_train(w, threshold, window, tau, items, eta, epochs, seed):
     rng = random.Random(seed)
     n_labels = len(items[0][1])
     feedback = [rng.gauss(0.0, 1.0) for _ in range(n_labels)]  # B: fixed at birth, never learned
-    w = list(w)
+    w = [0.0 if i in masked else x for i, x in enumerate(w)]
+    free = [i for i in range(len(w)) if i not in masked]
     for _ in range(int(epochs)):
         for ranks, y, p in items:
             unit = GrownUnit(0, tuple(w), threshold, window, 1, ())
@@ -494,8 +505,14 @@ def trace_train(w, threshold, window, tau, items, eta, epochs, seed):
             t_ref = window if t is None else t
             e = [math.exp(-(t_ref - r) / tau) if t_ref > r else 0.0 for r in ranks]
             L = sum(b * (yc - pc) for b, yc, pc in zip(feedback, y, p))
-            for i in range(len(w)):
+            for i in free:
                 w[i] += -eta * L * e[i]
+        for ranks in negatives:
+            t = latency(GrownUnit(0, tuple(w), threshold, window, 1, ()), ranks, tau)
+            if t is not None:
+                for i in free:
+                    if t > ranks[i]:
+                        w[i] -= eta * math.exp(-(t - ranks[i]) / tau)
     return tuple(w)
 
 

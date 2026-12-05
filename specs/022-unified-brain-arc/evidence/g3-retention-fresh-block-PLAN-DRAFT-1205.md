@@ -168,6 +168,13 @@ cell F is not read as the candidate failing. The cap stays 36.
 (d) Every held cell runs through `Grower.run` (a held loop run directly is refused), with `held=` and
 the assertion's texts built from one list of held arms.
 
+(e) Dated 2026-12-05 17:50Z (A+B on the runner): cell (a) trains under a FIXED INPUT MASK (zero from
+the first step, no update) on the held texts' silent tie lines only, never a held word line; the
+assertion still runs in (a). Cell (b)'s rule: after each epoch, on every held text the candidate crosses
+on, dW_i = -eta x e_i with the rule's own eta, label-free, counted in the search cost; a local heuristic,
+not a gradient. F, (a), (b) and L run only with the own-lines readout switch on; C1 and T only without.
+The driver is `retention_fresh_block_1205.py` (record section 30).
+
 ## 9. Open points
 
 None from r1 remain open. Waiting on: both reviewers' confirmation of this r2 text, the board's block, and

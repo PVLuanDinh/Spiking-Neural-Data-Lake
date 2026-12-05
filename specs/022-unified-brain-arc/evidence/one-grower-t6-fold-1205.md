@@ -1038,3 +1038,56 @@ Reds: C1 through the runner ends blocked with its one disposition row and the he
 arms on another learner and an unknown cell are refused; the mask is exactly the early lines, masked
 units pass the assertion with zero refused, the default source is unchanged; the retention block and the
 confirmatory block admit none of each other's seeds, and 9600-9607 is unregistered.
+
+## 30. Reviewers' corrections on 2c9607d6 (relay 2026-12-05 17:50Z), built; cell (b); the driver
+
+A and B confirmed the runner and the closing items. Corrections folded:
+
+1. **F, (a), (b) and L are only those cells with the own-lines readout switch ON** (B). The switch is
+   fixture-side (it patches one learner object and marks it). `run_held_arm` refuses those cells on a
+   learner without it and refuses C1 on a learner with it; the outcome carries `own_lines_switch`. Red.
+2. **Cell (a) masks DURING training** (both; section 29's post-hoc reading is withdrawn).
+   `trace_train(masked=)`: the masked lines are zero at the first step and take no update, a fixed input
+   mask on the same rule (no new learning verb; the declaration says so). Post-hoc zeroing would leave the
+   threshold where full-input training put it. Red: the masked source's rows differ from the plain
+   source's rows zeroed afterwards.
+3. **Cell (a)'s mask is the silent tie (filler) lines only** (both). `held_filler_lines`: lines silent in a
+   held text that still spike inside a unit's window there, minus every held word line. Held word lines
+   stay open, so reuse stays possible and the assertion still has work to do in (a); section 29's
+   "refuses nothing" red is gone. The outcome reports the held word lines inside the window and how many
+   of the second problem's own word lines the mask covers. `held_early_lines` (the wide set) is now only
+   cell L's confinement.
+4. **Cell (b), built on the confirmed text with its pins.** `trace_train(negatives=)`: after each epoch,
+   over the held texts in the list's fixed order, on every text the candidate crosses inside its window,
+   dW_i = -eta x e_i at its crossing step, with the trace rule's own eta (no new value, no search). The
+   negatives are rank codes of TEXTS; a held label is never read (red: a held arm whose labels raise).
+   The assertion still runs afterwards. Every negative pass of every candidate is counted in the search
+   cost on the spend row (red). The gradient-claim declaration calls it a local heuristic and says it is
+   not a gradient of any stated objective. Report-only, last of the adoption-side cells.
+
+**The driver: `evidence/retention_fresh_block_1205.py`** (pre-data; pushed before any row). Cells in the
+plan's order C0, C1, F, a, P, b, L, T; one row per (seed, cell) appended, a finished (seed, cell) skipped.
+It refuses the block without the written go (`preflight`) and prints, before the first row, the block,
+the board line and sha, amendment (i)'s built sha (5df1e388), the stop rule and the draw cap. The two
+fixture switches live there: `own_lines` (the fixture's e.active, now resolving the stack at call time so
+it survives a restore), switched on AFTER the held problem is solved; `silent_unread` (cell T), on from
+the learner's construction, so the held problem is solved on that reader too. A cell whose learner does
+not solve the held problem writes an "unread" row. Report-only reads per row: held items wrong at every
+epoch end inside a trial, the commit rows' reads, refused trials, draws by sign, units born, retired and
+kept. **Author's choices, stated for A and B:** the admission is the tests' fixture placement (site and
+fixture density; map positions are provisional and have no consumer); P is "(a) on the posed door's
+class", so it gets the own-lines switch without a stack; T is C1 with no own-lines switch.
+
+**Smoke, disclosed.** Each cell was run once on fixture seed 9950 (the 9900-9999 family) at 3 epochs per
+attempt to see that it runs; the printed rows were looked at for shape, nothing was kept or tuned, and
+no setting above was chosen from them. Two things seen there are worth saying before the block is read:
+in F the inhibitory slot ran short on the second batch ("source exhausted", short = inhibitory), which is
+the limit ruling 1 asked to be visible; and P's learner did not solve the held problem (an "unread" row),
+as in the fixture.
+A third thing seen in the same smoke, for the reviewers before the block is read: on fixture seed 9950
+the (a) row and the L row were IDENTICAL in every read (same commits, same counts), with (a) masking 10
+lines and L 41, one of the second problem's own word lines inside both masks, and 4 held word lines in
+the window. On a pair that shares no word, a candidate trained on c1d's texts gets no trace on any line
+outside c1d's own early lines, so the lines L closes and (a) leaves open carry only the untouched
+initial weight. That is the plan's own statement (a tie on this pair says nothing), now with its
+mechanism; it is one fixture seed at 3 epochs, not a reading.

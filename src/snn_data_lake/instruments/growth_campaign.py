@@ -542,29 +542,49 @@ def _sign(i, count):
     return 1 if i < count - 1 else -1  # a batch's LAST unit is its one inhibitory unit (2.7)
 
 
+def _held_codes(arm, held_arms):
+    """[(features, rank code)] of every taught text of every held arm, in the list's order. Texts only:
+    a held arm's labels are never read here."""
+    learner, out = arm.learner, []
+    for held in held_arms:
+        for text in held.texts:
+            x = text_features(text, learner.n_in)
+            out.append((x, tuple(learner.encode(x))))
+    return out
+
+
 def held_early_lines(arm, held_arms, window=TRAIN["window"]):
-    """The input lines that spike inside a grown unit's window on ANY taught text of ANY held problem:
+    """Every input line that spikes inside a grown unit's window on ANY taught text of ANY held problem:
     the held texts' own word lines and the lowest-index silent lines every text carries (the reader's
-    tie rule). A unit whose input weights are zero on all of them cannot cross on a held text."""
-    learner = arm.learner
+    tie rule). A unit whose input weights are zero on all of them cannot cross on a held text (cell L)."""
     return frozenset(
-        k
-        for held in held_arms
-        for text in held.texts
-        for k, rank in enumerate(learner.encode(text_features(text, learner.n_in)))
-        if rank < window
+        k for _, code in _held_codes(arm, held_arms) for k, rank in enumerate(code) if rank < window
     )
 
 
-def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False, masked=()):
+def held_filler_lines(arm, held_arms, window=TRAIN["window"]):
+    """Cell (a)'s mask (A+B 2026-12-05 17:50Z): the always-on silent TIE lines only, i.e. lines that are
+    silent in a held text yet spike inside a unit's window there by the tie rule. No held problem's own
+    word line is in it (reuse of a held word stays possible; the assertion still has work to do)."""
+    codes = _held_codes(arm, held_arms)
+    words = {k for x, _ in codes for k, v in enumerate(x) if v}
+    return (
+        frozenset(
+            k for x, code in codes for k, rank in enumerate(code) if rank < window and not x[k]
+        )
+        - words
+    )
+
+
+def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False, masked=(), negatives=()):
     """2.5 + V3: per batch slot, `k` candidates trace-trained against the learner's CURRENT residual (re-read
     at every draw), the one with the largest Eq. 6 contribution on the validation presentations kept (ties to
     the lowest unit_id); losers are never admitted. Returns source(count) -> (units, evaluations).
     `shuffle` is C10's control: at every draw the taught items' label vectors are permuted across the items
     before trace-training (the draw's own stream); selection still reads the TRUE validation labels.
-    `masked` (the retention plan's cell (a); default none, nothing changes): input lines whose weight
-    is set to zero in every candidate after its trace-training and BEFORE it is scored, so selection
-    and admission see the masked unit."""
+    `masked` (the retention plan's cell (a)) and `negatives` (cell (b): rank codes of held TEXTS, never
+    labels) are `trace_train`'s two optional arguments; default none, nothing changes. Every negative
+    pass of every candidate is counted in the returned evaluations."""
     from snn_data_lake.growth.candidate_lifecycle import contribution
     from snn_data_lake.growth.grown_code import segment_psp
 
@@ -596,9 +616,9 @@ def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False, masked=(
                     t["eta"],
                     t["epochs"],
                     seed=_unit_stream("candidate", arm.seed, uid),
+                    masked=masked,
+                    negatives=negatives,
                 )
-                if masked:
-                    row = tuple(0.0 if line in masked else w for line, w in enumerate(row))
                 unit = GrownUnit(
                     uid, row, t["threshold"], t["window"], _sign(i, count), (0.0,) * n_labels
                 )
@@ -607,7 +627,7 @@ def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False, masked=(
                 if best is None or score > best[0]:
                     best = (score, unit)
             units.append(best[1])
-        return units, count * k * (len(items) * t["epochs"] + len(val))
+        return units, count * k * ((len(items) + len(negatives)) * t["epochs"] + len(val))
 
     source.agreement = []
     return source
@@ -641,11 +661,7 @@ def silent_source(source, arm, held_arms, *, draws=SILENT_DRAWS):
     from snn_data_lake.growth.grown_code import latency
 
     learner = arm.learner
-    codes = [
-        tuple(learner.encode(text_features(text, learner.n_in)))
-        for held in held_arms
-        for text in held.texts
-    ]
+    codes = [code for _, code in _held_codes(arm, held_arms)]
 
     def wrapped(count):
         kept, drawn, evals, used = {1: [], -1: []}, {1: 0, -1: 0}, 0, 0
@@ -783,7 +799,12 @@ def run_arm(
 
 
 #: the retention plan's loop cells that hold solved problems: candidate rule -> how its source is built
-HELD_CELLS = ("C1", "F", "a")
+HELD_CELLS = ("C1", "F", "a", "b", "L")
+#: the cells that are only themselves with the paired own-lines readout switch ON. The switch is
+#: fixture-side (it patches one learner object and sets this attribute on it); nothing in the incumbent
+#: learner changes. The runner refuses those cells without it and C1 with it (B, 2026-12-05 17:50Z).
+OWN_LINES_CELLS = ("F", "a", "b", "L")
+OWN_LINES_ATTR = "fixture_own_lines"
 
 
 def run_held_arm(
@@ -792,19 +813,34 @@ def run_held_arm(
     """One (seed, cell) run of the retention fresh-block plan's held cells: the TARGETED arm grown on a
     learner that already holds the solved problems of `held_arms`. BY CONSTRUCTION `held=` and the
     admission assertion's texts come from that one list, and the loop runs through `Grower.run` (the
-    per-run stop count and the disposition rows live there). Cells: C1 no candidate rule; F the
-    admission assertion over the plain trace-trained source; (a) the assertion over the source masked
-    off `held_early_lines`. The readout-side fixture switch is the caller's (nothing in the learner
-    changes here). Returns run_arm's outcome plus the dispositions and the lines (a) masked."""
+    per-run stop count and the disposition rows live there). Cells: C1 no candidate rule; every other
+    cell is the admission assertion over a source: F the plain trace-trained one; (a) trained with a
+    fixed input mask on `held_filler_lines`; (b) trained with the held texts as negatives; L confined
+    to the second problem's own word lines outside `held_early_lines`. F, (a), (b) and L are refused
+    unless the fixture-side own-lines readout switch is on for this learner, and C1 is refused with
+    it; the switch state is in the outcome. Returns run_arm's outcome plus the dispositions, held
+    items lost at the end, and what the cell masked."""
     if cell not in HELD_CELLS:
         raise ValueError(f"unknown held cell {cell!r}: {HELD_CELLS}")
     if not held_arms or any(held.learner is not arm.learner for held in held_arms):
         raise ValueError("a held cell needs held arms on the SAME learner as the grown arm")
     if arm.hold_outputs:
         raise ValueError("a held cell grows the TARGETED arm (outputs not held)")
-    problem = arm.problem
-    masked = held_early_lines(arm, held_arms) if cell == "a" else frozenset()
-    source = targeted_source(arm, masked=masked)
+    switch = bool(getattr(arm.learner, OWN_LINES_ATTR, False))
+    if switch != (cell in OWN_LINES_CELLS):
+        raise ValueError(
+            f"cell {cell!r} runs with the own-lines readout switch "
+            f"{'ON' if cell in OWN_LINES_CELLS else 'OFF'}; this learner has it {'on' if switch else 'off'}"
+        )
+    problem, n_in = arm.problem, arm.learner.n_in
+    own = {k for text in arm.texts for k, x in enumerate(text_features(text, n_in)) if x}
+    masked = frozenset()
+    if cell == "a":
+        masked = held_filler_lines(arm, held_arms)
+    elif cell == "L":
+        masked = frozenset(range(n_in)) - (own - held_early_lines(arm, held_arms))
+    negatives = [code for _, code in _held_codes(arm, held_arms)] if cell == "b" else ()
+    source = targeted_source(arm, masked=masked, negatives=negatives)
     if cell != "C1":
         source = silent_source(source, arm, held_arms)
     loop.setdefault("epochs", EPOCHS)
@@ -826,9 +862,7 @@ def run_held_arm(
     state = grower.run(problem.id).state
     arm.terminal_readings = tuple(arm.readings)
     solved = state == "SOLVED"
-    own = {
-        k for text in arm.texts for k, x in enumerate(text_features(text, arm.learner.n_in)) if x
-    }
+    codes = _held_codes(arm, held_arms)
     return {
         "solved": solved,
         "future_solved": solved and arm.future_solved(),
@@ -840,8 +874,12 @@ def run_held_arm(
             for r in ledger.events()
         ),
         "held_lost": {held.problem.id: held.held_read().count(False) for held in held_arms},
+        "own_lines_switch": switch,
         "masked_lines": len(masked),
         "own_word_lines_masked": len(masked & own),
+        "held_word_lines_in_window": len(
+            {k for x, code in codes for k, v in enumerate(x) if v and code[k] < TRAIN["window"]}
+        ),
     }
 
 
