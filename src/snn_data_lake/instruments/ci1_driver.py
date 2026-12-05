@@ -256,30 +256,37 @@ def pool_digest(brain, seed):
     return hashlib.sha256(json.dumps(rec, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def lt2_reading(acc, dev_set, labels, seed, t, alpha=0.05):
-    """2.6 / LT2: accuracy on the classes of tasks AFTER t (not yet trained), against the chance band: the
-    binomial (n, 1/20) upper 1 - alpha/2 quantile on the dev count of those classes. None at t = 10."""
+def _band_hi(n, p=1 / 20, alpha=0.05):
+    """Smallest k with P(Binomial(n, p) <= k) >= 1 - alpha/2: the chance band's upper edge."""
     from math import comb
 
-    future = {
-        c for k in range(t + 1, ci1_stream.TASKS + 1) for c in ci1_stream.task_classes(seed, k)
-    }
-    n_c = {}
-    for r in dev_set:
-        c = int(labels[r])
-        if c in future:
-            n_c[c] = n_c.get(c, 0) + 1
-    n = sum(n_c.values())
-    if not n:
-        return None
-    hits = round(sum(acc.get(c, 0.0) * k for c, k in n_c.items()))
-    p, cum, hi = 1 / 20, 0.0, n
-    for k in range(n + 1):  # smallest k with P(X <= k) >= 1 - alpha/2
+    cum = 0.0
+    for k in range(n + 1):
         cum += comb(n, k) * p**k * (1 - p) ** (n - k)
         if cum >= 1 - alpha / 2:
-            hi = k
-            break
-    return {"hits": int(hits), "n": n, "band_hi": hi, "above": hits > hi}
+            return k
+    return n
+
+
+def lt2_reading(acc, dev_set, labels, seed, t):
+    """2.6 / LT2, PER FUTURE TASK (CALIBRATION-EXPECTED: "above the band on >= 1 future task"): for each task k > t,
+    hits on its 2 not-yet-trained classes over their dev count, against the binomial (n_k, 1/20) band. A pooled
+    reading over all future classes was measured blind to a one-class leak (3 hits / 89 vs band 9, synthetic).
+    None at t = 10."""
+    rows = {}
+    for k in range(t + 1, ci1_stream.TASKS + 1):
+        cls = set(ci1_stream.task_classes(seed, k))
+        n_c = {}
+        for r in dev_set:
+            if int(labels[r]) in cls:
+                n_c[int(labels[r])] = n_c.get(int(labels[r]), 0) + 1
+        n = sum(n_c.values())
+        if n:
+            hits = round(sum(acc.get(c, 0.0) * m for c, m in n_c.items()))
+            rows[k] = {"hits": int(hits), "n": n, "band_hi": _band_hi(n)}
+    if not rows:
+        return None
+    return {"tasks": rows, "above": [k for k, v in rows.items() if v["hits"] > v["band_hi"]]}
 
 
 def home_digest(home):

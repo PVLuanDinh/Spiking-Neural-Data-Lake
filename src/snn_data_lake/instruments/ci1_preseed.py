@@ -139,6 +139,11 @@ TABLE = (
         "LT2-plant-blind",
         "test_ci1_driver.py::test_2_6_lt2_label_fit_p_plant_cannot_move_the_grower",
     ),
+    (
+        "2.6",
+        "LT2-red",
+        "test_ci1_driver.py::test_2_6_lt2_reads_above_the_band_on_a_planted_future_column",
+    ),
     ("0a", "J", "test_ci1_driver.py::test_j_offline_ceiling_fits_every_task_at_once"),
     (
         "3.5",

@@ -695,3 +695,31 @@ def test_2_6_lt2_label_fit_p_plant_cannot_move_the_grower(home, monkeypatch, tmp
     planted = _run("E_SCOPED", 1)
     assert planted["header"]["P_crc"] != clean["header"]["P_crc"]  # the plant took
     assert planted["accuracy"] == clean["accuracy"] and planted["lt2"] == clean["lt2"]
+
+
+def test_2_6_lt2_reads_above_the_band_on_a_planted_future_column(home, monkeypatch):
+    """LT2's reachable red (r4 R4.14): the scorer ranks one future class first, so that class wins
+    every recording and LT2 reads above the band on its task; the clean run stays in the band."""
+    from snn_data_lake.instruments import ci1_eval
+
+    labels, speakers, frames_of = _data()
+    dev = cs.dev_recordings(speakers)
+    kw = dict(frames_of=frames_of, labels=labels, speakers=speakers, dev=dev, max_recordings=8)
+    clean = cd.run_task(SEED, "E_SCOPED", 1, **kw)
+    assert clean["lt2"] is not None and clean["lt2"]["above"] == [], clean["lt2"]
+    future = max(cs.task_classes(SEED, 2), key=lambda c: sum(int(labels[r]) == c for r in dev))
+    real_score = ci1_eval.score_recording
+
+    def leak(brain, frames):  # the readout scores the future class first on every recording
+        s = real_score(brain, frames)
+        if s is None:
+            return s
+        s = np.pad(np.asarray(s, np.float64), (0, max(0, future + 1 - len(s))))
+        s[future] = s.max() + 1.0
+        return s
+
+    monkeypatch.setattr(ci1_eval, "score_recording", leak)
+    os.makedirs(home / "p")
+    monkeypatch.setenv("NORD_HOME", str(home / "p"))
+    planted = cd.run_task(SEED, "E_SCOPED", 1, **kw)
+    assert planted["lt2"]["above"] == [2], planted["lt2"]
