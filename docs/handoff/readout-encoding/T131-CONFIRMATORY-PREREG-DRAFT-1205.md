@@ -81,8 +81,8 @@ Planning SD of d per problem, from seeds already read (no fresh seed is spent on
 - One-sided alpha 0.05, t-based, SD 0.25, m 0.05: **n = 320 seeds.**
 - Achieved power is reported from the observed SDs; no extension of the sample on any outcome.
 - **Seeds: a fresh block of 320 fixture seeds**, asked for only after this text is signed.
-- Cost (estimate, from the T4 re-cut's timing): about two hours at 3 processes, run in batches that each finish well
-  inside the cloud's 2-hour background limit.
+- Cost: measured on the smoke seed 7300 (not in the block), one full seed takes about 7 s, so 320 seeds take about 13
+  minutes at 3 processes (corrected before the freeze; the earlier two-hour figure was an over-estimate).
 
 ## 5. Width ladder: the P4b never-forget check for S1 (blocks live use only)
 
@@ -117,6 +117,9 @@ blocks only live use.
   same factor as the step, and C's rule does not already fail S1 above 256 on this evidence.** The primary tests S1 as
   written, and the ladder runs on S1. (Two widths and exposed seeds only: this is a reason to run the ladder, not a
   pass of C's rule.)
+  Beside it (reviewer D): R's step-to-margin ratio is 0.30 to 0.33, about 250 times E.S1's, so by this measure today's
+  reader moves a much larger share of its margin per lesson; the ladder's R comparator will show whether that means
+  more forgetting.
 - **Claim binding:** the claim is bound to the largest rung passed. Any wider live use needs its own rung.
 - **Seeds:** not 24. Sized from the primary read's observed SDs in a dated pre-data line written before the ladder runs,
   with its own board block.
