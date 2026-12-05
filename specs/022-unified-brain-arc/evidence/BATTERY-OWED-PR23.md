@@ -14,5 +14,6 @@ battery (`policy_manifest --certify`); machine-pinned checks run on the owner's 
 | Closed gate skips the T5 commit; floors row matches trajectory[-1] | 3f3bacb3 | full suite |
 | Red-test fixes: late taps, guard-2 writing tap, causality reach, rb6 note | 85d1c6be, b9664171 | full suite; rb6 on the owner's machine (cloud-environment red) |
 | L1c Amendment 5: 80-seed re-measure, MET; test becomes an evidence check | 49aaf7d5, 3ed1d568, 7bf5379f, (this commit) | full suite |
+| One-grower T4: Dale-signed readout (bounded solve, deposit at adoption, online clip, restore check, blob_format 4) | (this commit) | full suite; T4 A/B (waits on owner's margin line); T0/T1 + T4 fingerprint re-pin (owner's machine); piece 2 scale note (BVLS cost) |
 
 Checked so far only by the related test files in the cloud (no battery).

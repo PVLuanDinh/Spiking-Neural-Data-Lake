@@ -107,6 +107,15 @@ class OnlineReadout:
             p[cat] -= 1.0
             dbeta = -lr * torch.outer(s, p)
             beta += dbeta
+            signs = getattr(model, "signs", None)
+            if (
+                signs is not None
+            ):  # one-grower T4: a deposit keeps every signed row on its Dale side
+                from snn_data_lake.growth.ng_snn import project_to_signs
+
+                if not bool(torch.isfinite(beta).all()):
+                    raise ValueError("T4: a readout weight is not finite (refused, never clipped)")
+                beta.copy_(project_to_signs(beta, signs))
             d = float(dbeta.abs().sum())
         if d > 0.0:
             self.steps += 1

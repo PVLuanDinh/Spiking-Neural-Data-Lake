@@ -592,3 +592,5 @@ errors. Mean margin **+0.197**, SD 0.071, **L = +0.184**, U = +0.210, minimum de
 **Outcome: MET** (L > 0.05). Five seeds are under 0.05 and three under 0 (lowest -0.060), which is why the old
 two-seed form could miss. The battery's two-seed assert is retired: `tests/test_online_readout.py` now checks the
 recorded 80-seed file through the same `summary` step (an evidence check; it does not re-run the seeds).
+This MET is for the UNSIGNED readout; once one-grower T4 (Dale-signed readout) lands it is re-read (reported as a
+secondary readout of T4's A/B, one-grower-t4-sign-1205.md section 3).

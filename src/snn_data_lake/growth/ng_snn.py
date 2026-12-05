@@ -262,6 +262,48 @@ def marginal_holdout(y, n_val):
     return [i for i in range(n) if i not in val_set], sorted(val)
 
 
+def _bounded_solve(S, Y, gamma, signs):
+    """T4: the ridge objective of Eq. 12 under per-row Dale bounds, exact per output column (bounded
+    least squares, BVLS, on the augmented system [S; sqrt(diag gamma)] beta_c = [Y_c; 0])."""
+    import numpy as np
+    from scipy.optimize import lsq_linear
+
+    A = np.vstack(
+        [S.detach().cpu().double().numpy(), np.diag(np.sqrt(gamma.detach().cpu().double().numpy()))]
+    )
+    lb = np.array([0.0 if v > 0 else -np.inf for v in signs])
+    ub = np.array([0.0 if v < 0 else np.inf for v in signs])
+    Yn = Y.detach().cpu().double().numpy()
+    zeros = np.zeros(int(S.shape[1]))
+    cols = [
+        lsq_linear(A, np.concatenate([Yn[:, c], zeros]), bounds=(lb, ub), method="bvls").x
+        for c in range(Yn.shape[1])
+    ]
+    beta = np.stack(cols, axis=1) if cols else np.zeros((int(S.shape[1]), 0))
+    return project_to_signs(torch.tensor(beta, dtype=S.dtype, device=S.device), signs)
+
+
+def project_to_signs(beta, signs):
+    """T4: each signed row of beta onto its Dale side (E >= 0, I <= 0; 0 = free). Used after the bounded
+    solve (exact zeros) and at a deposit that moves beta (the online readout's step)."""
+    if signs is None:
+        return beta
+    s = torch.as_tensor(list(signs), dtype=beta.dtype, device=beta.device).reshape(-1, 1)
+    s = s[: int(beta.shape[0])]
+    return torch.where(s > 0, beta.clamp(min=0.0), torch.where(s < 0, beta.clamp(max=0.0), beta))
+
+
+def check_signed_rows(beta, signs):
+    """T4 at adoption and restore: grown_code._check_unit's output rule on every signed row (a value
+    off its Dale side or non-finite is REFUSED, never clipped)."""
+    if not bool(torch.isfinite(beta).all()):
+        raise ValueError("T4: a readout weight is not finite")
+    for j, v in enumerate(signs):
+        row = beta[j]
+        if (v > 0 and bool((row < 0).any())) or (v < 0 and bool((row > 0).any())):
+            raise ValueError(f"T4: readout row {j} violates Dale sign {int(v):+d}")
+
+
 class NGSNN:
     """NG-SNN spike classifier: contribution-grown LIF hidden layer + one-shot analytical readout.
 
@@ -331,6 +373,9 @@ class NGSNN:
         #: and whether prune_unearned has run on it (guard 1: adoption only after the prune)
         self.candidates_drawn = 0
         self.pruned = False
+        self.signs = (
+            None  # one-grower T4: one Dale sign per row (0 = not yet labelled); None = unsigned
+        )
         self.last_abstentions_ = 0  # rows `decide` ANSWERED FROM THE PRIOR on its last call
         self.last_unanswerable_ = 0  # silent rows it could NOT answer (no prior) -- the defect
 
@@ -372,13 +417,37 @@ class NGSNN:
             return out, cnt_all, v_all
         return out
 
-    def _solve_beta(self, S, Y):
+    def _solve_beta(self, S, Y, signs=None):
         """Activity-dependent regularized pseudoinverse (Eq. 9-12): gamma_j=c1 exp(-k mu_j)+c0,
-        beta=(S^T S + diag(gamma))^-1 S^T Y."""
+        beta=(S^T S + diag(gamma))^-1 S^T Y.
+
+        One-grower T4 (design D C3; record one-grower-t4-sign-1205.md section 1): with a signed row the
+        same objective is solved under Dale bounds (row j >= 0 for +1, <= 0 for -1, free for 0).
+        `signs` defaults to the model's own, leading rows signed and the rest free."""
         mu = S.mean(dim=0)  # (L,) average activity (Eq. 9)
         gamma = self.c1 * torch.exp(-self.k * mu) + self.c0  # (L,) activity-dependent reg
+        L = int(S.shape[1])
+        if signs is None and self.signs is not None:
+            signs = list(self.signs[:L]) + [0] * max(0, L - len(self.signs))
+        if signs is not None and any(signs):
+            return _bounded_solve(S, Y, gamma, signs)
         A = S.t() @ S + torch.diag(gamma)  # (L, L)
         return torch.linalg.solve(A, S.t() @ Y)  # (L, m) closed form (Eq. 12)
+
+    def sign_resolve(self, X, y, signs):
+        """T4's DEPOSIT at adoption: every row signed, the readout re-solved on (X, y) under the
+        bounds, then each row checked on its Dale side (refused, never clipped, if one is not)."""
+        self.signs = [int(v) for v in signs]
+        X = X.to(self.device).float()
+        y = y.to(self.device)
+        m = int(self.beta.shape[1])
+        Y = torch.zeros(int(X.shape[0]), m, device=self.device)
+        Y[torch.arange(int(X.shape[0]), device=self.device), y] = 1.0
+        self.beta = self._solve_beta(self._rates(X, self.W, self.b), Y)
+        check_signed_rows(self.beta, self.signs)
+        # reviewers A+B on 0a121553: a sign drawn without regard to what the unit does can clip its
+        # whole row to zero; reported per refit (the row stays, silent, until a prune judges it)
+        return int((self.beta.abs().sum(dim=1) == 0).sum())
 
     def _eta(self, L):
         """Non-negative decreasing sequence eta_L <= 1-r, ->0 (paper leaves the form open); (1-r)/(L+1)."""
@@ -431,7 +500,15 @@ class NGSNN:
             if not protect
             else [c for c in range(int(self.W.shape[0])) if c not in set(protect)]
         )
-        res = _lc.heldout_prune(S, Y, y.tolist(), self._solve_beta, tol, eligible=eligible)
+        L0 = int(self.W.shape[0])
+        signs = (
+            None
+            if self.signs is None
+            else list(self.signs[:L0]) + [0] * max(0, L0 - len(self.signs))
+        )
+        res = _lc.heldout_prune(
+            S, Y, y.tolist(), self._solve_beta, tol, eligible=eligible, signs=signs
+        )
         if res.keep is None:
             return 0
         keep, tr_idx = res.keep, res.tr_idx
@@ -443,6 +520,8 @@ class NGSNN:
         self.last_keep = list(keep)
         self.W = self.W[keep]
         self.b = self.b[keep]
+        if signs is not None:  # T4: the signs follow the survivor mask
+            self.signs = [signs[k] for k in keep]
         self.beta = self._solve_beta(S[tr_idx][:, keep], Y[tr_idx])  # re-solve: beta must match W
         return res.n_drop
 

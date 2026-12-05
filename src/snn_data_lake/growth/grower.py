@@ -294,7 +294,9 @@ def commit_percept(engine):
         Y[torch.arange(n_post, device=m.device), torch.tensor(y, device=m.device)] = 1.0
         S = m._rates(x, m.W, m.b)
         cols = [i for i, u in enumerate(engine._unit_ids) if u in set(members)]
-        res = lc.heldout_prune(S, Y, list(y), m._solve_beta, 0.0, eligible=cols)
+        res = lc.heldout_prune(
+            S, Y, list(y), m._solve_beta, 0.0, eligible=cols, signs=getattr(m, "signs", None)
+        )
         if res.tr_idx is None:  # "too few rows to judge honestly": no verdict, never "kept"
             continue
         keep_cols = set(range(len(engine._unit_ids)) if res.keep is None else res.keep)
@@ -349,6 +351,8 @@ def commit_percept(engine):
             )
         write_commit(ledger, prepared, _state_digest(ids, digests))
     m.W, m.b, m.beta = W2, b2, beta2
+    if getattr(m, "signs", None) is not None:  # T4: the signs follow the kept rows
+        m.signs = [m.signs[i] for i in keep_rows]
     if engine._batch_beta is not None and int(engine._batch_beta.shape[0]) == len(keep_rows) + len(
         pruned
     ):

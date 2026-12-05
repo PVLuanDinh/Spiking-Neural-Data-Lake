@@ -56,6 +56,7 @@ import base64
 import random
 import re
 import struct
+import time
 from collections import Counter
 
 import torch
@@ -534,6 +535,10 @@ class NeurogenesisSelfImprove:
         #: reindexed by the model's `last_keep`), because a placement that stops tracking its unit
         #: is worse than no placement: it looks like structure and describes a different neuron.
         self._placement = []
+        # one-grower T4 (record one-grower-t4-sign-1205.md): Dale signs bind the readout. False is the
+        # unconstrained TWIN of the A/B only (section 2), never a live setting
+        self._signed = True
+        self._zero_rows, self._sign_solve_s = 0, 0.0  # T4: the last adoption's all-zero rows, cost
         self.trajectory = []  # (tick, n_units, acc) per refit
 
     # ---- the percept stream (WAKE) and the sleep step ----------------------------------------
@@ -828,6 +833,8 @@ class NeurogenesisSelfImprove:
         prev = self._model
         seed_W = prev.W if (prev is not None and prev.W is not None) else None
         seed_b = prev.b if (prev is not None and prev.b is not None) else None
+        if seed_W is not None and self._signed:  # T4: inherited rows keep their Dale signs in fit
+            model.signs = [int(p[2]) for p in self._placement[: int(seed_W.shape[0])]]
         model.fit(x_tr, y_tr, init_W=seed_W, init_b=seed_b)
         # EARN-YOUR-PLACE PRUNE, on the same held-out discipline that admits a unit. Only meaningful
         # now that units are inherited: previously every refit began empty, so there was nothing old
@@ -882,6 +889,12 @@ class NeurogenesisSelfImprove:
             inherited=inherited,
             placed=list(self._placement),
         )
+        if (
+            self._signed
+        ):  # T4 (design D C3): the DEPOSIT -- every row signed, readout re-solved, checked
+            t0 = time.perf_counter()
+            self._zero_rows = model.sign_resolve(x_tr, y_tr, [int(p[2]) for p in self._placement])
+            self._sign_solve_s = time.perf_counter() - t0
         pred = model.predict(x_te)
         self._record_decide(model, len(va_list))
         acc = (pred == y_te.to(model.device)).float().mean().item()
@@ -938,6 +951,9 @@ class NeurogenesisSelfImprove:
                 "held": 0 if self._model is None else int(self._model.W.shape[0]),
                 # reviewer A (3): how long candidates wait, in sleeps (a closed gate is one cause);
                 # the field the OD-1 per-turnover trace reads once it is built
+                # T4 (reviewers A+B): adopted rows all-zero after the signed re-solve, and its cost
+                "zero_rows": int(self._zero_rows) if replaced else 0,
+                "sign_solve_s": float(self._sign_solve_s) if replaced else 0.0,
                 "pending": len(self._pending),
                 "pending_max_age": max(
                     (int(self._sleep_n) - int(p["sleep"]) for p in self._pending.values()),
@@ -1081,6 +1097,11 @@ class NeurogenesisSelfImprove:
         if self.unit_ledger is not None:
             extra["ledger_watermark"] = np.array(len(self.unit_ledger.rows()), dtype=np.int64)
         extra["next_batch"] = np.array(int(self._next_batch), dtype=np.int64)
+        # T4: the blob's format (4 = written by T4 or later; absent = pre-T4), and whether this beta
+        # was solved under its signs. A format-4 blob without beta_signed on a signed engine is refused
+        extra["blob_format"] = np.array(4, dtype=np.int64)
+        if getattr(m, "signs", None) is not None:
+            extra["beta_signed"] = np.array(1, dtype=np.int64)
         # OD-9 (d), reviewer B low note: the floors row saved is the one matching trajectory[-1]
         t_last = int(self.trajectory[-1][0]) if self.trajectory else None
         matched = next((b for b in reversed(self.baselines) if b[0] == t_last), None)
@@ -1226,6 +1247,7 @@ class NeurogenesisSelfImprove:
                 z_ids = z["unit_ids"] if "unit_ids" in z else None  # absent before the T3 cutover
                 z_wm = z["ledger_watermark"] if "ledger_watermark" in z else None
                 z_nb = z["next_batch"] if "next_batch" in z else None
+                z_names = set(z.files)  # T4: which optional members the blob carries
         except Exception:
             return False
         if W.ndim != 2 or beta.ndim != 2 or b.ndim != 1:
@@ -1297,6 +1319,21 @@ class NeurogenesisSelfImprove:
             ledger_start=ledger_start,
         ):
             return False
+        # T4 (record section 1 item 5): a T4 blob's readout must be on its Dale sides (a violation is
+        # REFUSED: the wrapper fails closed); a pre-T4 blob's unconstrained readout is projected once
+        if self._signed and self._model is not None:
+            from snn_data_lake.growth.ng_snn import check_signed_rows, project_to_signs
+
+            signs = [int(p[2]) for p in self._placement]
+            if "beta_signed" in z_names:
+                check_signed_rows(self._model.beta, signs)
+            elif "blob_format" in z_names:  # written by T4, yet its readout is not marked signed
+                raise ValueError("T4: a format-4 growth blob lost its beta_signed member")
+            else:  # pre-T4 (no format member): the one-time projection (owner's go on the live lake)
+                self._model.beta = project_to_signs(self._model.beta, signs)
+                if self._batch_beta is not None:
+                    self._batch_beta = project_to_signs(self._batch_beta, signs)
+            self._model.signs = signs
         # rows after the ledger watermark may have been dropped or reinstalled (one-grower T2): the
         # count is the installed model's; `acc` is the blob model's until the next refit (disclosed)
         self._n_units = int(self._model.W.shape[0])

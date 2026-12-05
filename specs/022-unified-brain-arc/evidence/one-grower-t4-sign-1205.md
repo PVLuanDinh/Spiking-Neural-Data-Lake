@@ -41,3 +41,35 @@ Statistic: paired difference d = SIGNED - TWIN; L / U = mean d -+ t(0.95, 39) SD
 - **REGRESSION** if U < 0 and L <= -0.02: goes to the owner (P4d requires the sign; no silent drop).
 - **INCONCLUSIVE** otherwise (or if (1.645 + 0.842) SD / sqrt(40) > 0.02: underpowered); reported to the owner.
 All 40 pairs reported. An erroring seed is a miss for SIGNED (d = -1), never dropped.
+
+## 3. Reviewer folds (A and B CONFIRM 0a121553; dated 2026-12-05, before any A/B seed runs)
+
+- **Point 1 (B):** the T3 sign draw is random with respect to what the unit does, so some units have their best
+  readout weights clipped toward zero by their sign.
+- **Point 3 (common ground of A and B):** the order is kept (fit and prune, then labelling, then the signed
+  deposit); the fit's width choice and the adoption prune solve unsigned for the new rows (only inherited rows are
+  signed inside fit). Every refit record reports `zero_rows`, the adopted rows that are all-zero after the signed
+  re-solve (they stay, silent, until a prune judges them); red: an all-I readout of a non-negative target zeros
+  every row and reports it. Signing before the prune (B's preference) would change T3's admission order and is
+  not built; it would need its own note.
+- **Point 5 (A, B):** "pre-T4" is decided by the blob's format: every T4 blob writes `blob_format = 4`; a format-4
+  blob without `beta_signed` on a signed engine is refused (red), and a blob with no format member is pre-T4 and
+  projected once. On the live lake, that one-time projection falls under the go the owner already owes for the
+  legacy migration (the owner's go plus a brain_lake.bin backup); it is not run on the live brain before then.
+- **Point 6, cost (measured, cloud, one thread, seed 4000, 1200 ticks, no slot):** signed run 26.4 s against the
+  twin's 8.1 s (3.3x); the signed deposit at adoption peaked at 0.57 s per refit (`sign_solve_s` in each refit
+  record); the prune's leave-one-out solves are bounded too and are most of the rest. At millions of units BVLS
+  per refit (and per prune candidate) does not scale as is: on piece 2's scale list beside the row walks.
+- **Cross-effect (B):** L1c Amendment 5's MET was measured on the unsigned readout; it is re-read once T4 lands, and
+  the L1c margin is reported as a secondary readout of T4's A/B.
+
+**Section 2, amended (before any seed runs).** Both arms run with the online readout on (`OnlineReadout("delta")`,
+as the live brain). Score, pinned: per seed, the mean held-out accuracy of the LAST 10 trajectory rows (the refit
+instrument); each arm's trajectory row count is reported. Secondary: the L1c drifting-chain margin (Amendment 5's
+harness) on seeds 4000-4039 for the signed readout, reported only. **Margin:** -0.02 is the builder's proposal,
+put to the owner (the coordinator is asking); its noise floor, written beside it: one held-out slice has 60 rows,
+so one row's accuracy has a standard error up to sqrt(0.25 / 60) = 0.065, and a mean of 10 slices up to about
+0.02 if they were independent (they overlap, so the true floor is between 0.02 and 0.065). The mean d and its
+interval go to the owner whatever the verdict. **No A/B seed runs until the owner's line on the margin arrives.**
+T4 is added to the T0/T1 fingerprint re-pin owed on the owner's machine.
+
