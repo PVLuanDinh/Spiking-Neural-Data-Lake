@@ -563,3 +563,16 @@ def test_determinism_gate_mixed_arm_is_byte_equal_and_its_vacuity_red_fires(monk
     assert ok and v_c == 0.0 and v_ermv == 0.0, detail
     monkeypatch.setattr(g, "MIXED_TICKS", 40)  # AdEx and resonate never fire: VOID-as-red
     assert not g.thread_sweep(16, threads=(1, 4), mixed=True)[0]
+
+
+def test_every_pd_pool_arm_runs_the_requested_spec():
+    """A1.N1: both pd_pool constructions take the spec; a neuter arm included."""
+    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_MODES, pd_pool
+
+    spec = NeuronSpec(names=("lif", "alif"), rule="mixed_r")
+    for mode in PD_POOL_MODES:
+        pool = pd_pool(261003, mode, spec)
+        pool.reset_carriers()
+        want = assign_models(spec, pool.w_in)
+        assert np.array_equal(pool._kt.state.arrays["model"], want), mode
+        assert pd_pool(261003, mode)._spec == PURE_LIF, mode
