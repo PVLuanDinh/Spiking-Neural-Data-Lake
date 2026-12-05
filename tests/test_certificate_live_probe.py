@@ -161,9 +161,20 @@ def test_the_live_adapter_diagnoses_the_taught_items_with_the_learners_own_segme
 
 def test_a_run_that_admits_nothing_reads_what_the_frozen_only_door_read():
     from snn_data_lake.growth import capacity_certificate as cc
+    from snn_data_lake.readout import taught_problems as tp
 
+    # starting case 1: a learner with NO context (the old call, argument for argument)
+    bare = tp.canonical_incumbent(SEED)
+    unbound = CanonicalGrowthAdapter(bare, PROBLEMS["ii.xor"], seed=SEED)
+    assert bare._g9_context is None and unbound.diagnose() == "CAPACITY"
+    alone = cc.diagnose(bare, unbound._texts, unbound._labels)
+    assert unbound.last_diagnosis.witness.lam == alone.witness.lam
+    assert unbound.evidence()["licence"] == "frozen-only licence"
+    # starting case 2: a bound learner whose context holds ZERO units (the new argument path)
     with _owner() as brain:
         adapter = _bind(brain, "ii.xor")
+        context = adapter.learner._g9_context
+        assert context is not None and context["units"] == []
         kind = adapter.diagnose()
         frozen = cc.diagnose(adapter.learner, adapter._texts, adapter._labels)
         assert kind == frozen.kind == "CAPACITY"

@@ -112,3 +112,16 @@ copy), so a plain-function sink is not shared either; red
 witness amendment; it was built now.)
 
 The first restart of the live brain on a build carrying this commit is Luan's own yes.
+
+## Reviewers' ruling on the live-adapter fix (2026-12-05 10:22Z relay): CONFIRMED by A and B at 9e00246c
+
+Accepted: the stack-on UNRESOLVED after an admission (the reader decides the ending's label, not whether
+growth continues); "single-admission run unchanged" by red 4 plus the code path, for a draft.
+- **Owed at the final battery (Luan's machine):** the row-for-row comparison of a full one-admission loop run
+  before and after this fix (BATTERY-OWED-PR23.md).
+- **Red 4 covers both starting cases (B):** a learner with no context (the old call) and a bound learner
+  whose context holds zero units (the new argument path); built.
+- **For the witness follow-on amendment's list (A):** with no grown units the old frozen-only witness
+  (`separating_witness`) still runs on a stack-ON learner with UNBOUNDED probe weights, although the stack
+  bounds the weights the learner can reach; a SEPARABLE reading there can name a separator the stack-on
+  learner cannot hold. Covered today only by the interim label on branch 4; to be settled in that amendment.
