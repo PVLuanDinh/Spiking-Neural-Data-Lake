@@ -135,7 +135,7 @@ SEEDS.md at 93 lines, sha256 70a2a4be8dd1e422dd5e9640ba4d65dc5a79d24ac82f51b53b9
   Luan's machine with the fingerprints, then the first live restart on it as Luan's own yes.
 - NULL (P8 as POLICIES words it): the code stays off every live path under a `dormancy_gate.EXEMPT` row
   of disposition `scale-retest` naming this file's NULL-RECORD; no deletion before ONE re-test at 10x on
-  the units axis, unless the result is a measured harm past the bar above or a structural null (stated
+  the input-width axis (section 0), unless the result is a measured harm past the bar above or a structural null (stated
   with its argument and the argument's own check). A second null at 10x removes it (P8 item 5).
 - HARM: deleted without a re-test, recorded.
 - INCONCLUSIVE: no deletion and no credit; one sized re-run is owed.
