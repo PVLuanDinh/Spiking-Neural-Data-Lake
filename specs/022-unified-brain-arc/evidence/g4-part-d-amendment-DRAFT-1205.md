@@ -341,3 +341,35 @@ What it says (a reading, not a claim): with the two solving units present, G3's 
 seeds when they are alone (C16) and on 2 of 8 when about a hundred random units sit beside them. The bottleneck at this
 design is the learner's dilution tolerance, not the wiring kernel: W1 at k = 4, budget 64 reaches the witnesses only
 alongside about 100 decoys. Any redesign is a dated line for reviewers A and B before another run.
+
+## DATED LINE 2026-12-05 (after PC-R FAIL; decided by reviewers A and B over two rounds, both signed). Before any run.
+
+1. **Standing status:** the positive control is REFUSED (insensitive instrument) at this design: T2 cannot be read with
+   G3's present learner at the dilution the W1 world produces. It stays so until the steps below change it. T2 stays
+   NOT RUN.
+2. **Dilution sweep now, dev seeds only:** WITNESS+D at D in {0, 8, 26, 52}, 8 seeds each, c1d, canonical incumbent with
+   the stack off, 400 epochs, items-right on the validation split logged at every epoch end and the epoch of the first
+   stable solve recorded. Its record informs G3's null reading and the scale row (item 8); it decides nothing for T2.
+   Seeds: 32 in total, requested 10524-10531 (D = 0) and 10556-10579 (D = 8, 26, 52, 8 each, in that order); nothing
+   runs before the board line.
+3. **Precondition:** D = 0 must solve on at least 7 of 8 at 400 epochs. Otherwise it is an instrument fault: the sweep
+   stops, no floor is read, and it returns to the reviewers.
+4. **Horizon rule, pinned:** "still rising" = on an unsolved seed, the mean items-right over the last 50 epochs exceeds
+   the previous 50 by at least one item. A longer cell at 9,200 epochs runs, by its own dated line, at every D whose
+   400-epoch cell missed 7 of 8 with a rising curve, and the MASKED+D and INCAPABLE+D reds are re-run at that horizon.
+   (Reviewer A's read of PC-R: the two solves came at 25 and 130 epochs, which looks like start-state dependence, not
+   slow convergence.)
+5. **Floor rule, written before the sweep:** floor = the largest D with at least 7 of 8 solved, read at T2's registered
+   epoch count (a longer-horizon reading goes in the scale row only, unless T2's horizon is changed by its own dated
+   amendment first). The W1 world is chosen among k in {1, 2, 4} by r3 G1's rule so that the median reached-decoy count
+   at witness reach sits at or below the floor; ONE redesign only; if no k qualifies, or D = 8 already fails, the result
+   is the standing status (item 1) with no further retuning.
+6. **When the floor rule applies:** only once T2's learner configuration is final (the grown-reads-grown port built, G2's
+   repair landed), after re-measuring the floor on that configuration. PC-R then re-runs on fresh seeds; 9900-9907 are
+   marked EXPOSED for this use.
+7. **Coverage:** any T2 result says "at dilution up to the measured floor"; a T2 null above the covered dilutions reads
+   REFUSED.
+8. **Own row against the scale goal:** solve rate and time to solve against the number of irrelevant units, per learner
+   configuration, with its caveats (bare learner, stack off, random decoys; the real loop selects and prunes; growth
+   itself adds candidate units), re-read after G2's repair. A sparser or selective readout is a design question with its
+   own rounds.
