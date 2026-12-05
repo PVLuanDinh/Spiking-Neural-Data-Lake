@@ -40,3 +40,12 @@
   DENSITY_FIXTURE_PER_MM2). Each seed in a fresh `home.throwaway_home()`; attempt 1's homes are not reused.
 - Disclosed (prereg dated section): growth past the first admission is licensed by the frozen-only certificate;
   population sizes are upper bounds; each seed records `admission_batches_a` and report-only `certificate_with_units_a`.
+
+## FEED-only pilot, attempt 3: pinned build (2026-12-05, before any result)
+
+- Attempt 2 (7a507ad, frozen-only licence) finished: A solved on 0/8 seeds, 0 admissions, every seed ended
+  LEARNING_RULE_DEFICIT; record docs/handoff/join-contrast-pilot/. Superseded for sizing (A and B).
+- Run commit: this record's commit. Population build pinned to PR 23 **9e00246c**, the **frozen + grown segment
+  licence**: growth_loop.py and capacity_certificate.py byte-identical to 9e00246c (grown_feed.py and placement.py
+  unchanged from dda8fe07, identical at 9e00246c). Same driver call and seeds as attempt 2, each in a fresh
+  `home.throwaway_home()`; the deciding run executes this same population build.

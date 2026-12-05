@@ -309,3 +309,21 @@ Both reviewers confirmed A1 and A2 at 7e37514 (file sha256 d3171304...), text an
    traceback; no result was written or opened. The status of 9960-9967 is unchanged (dev seeds, nothing read). The
    second attempt runs on the commit carrying the deepcopy fix, pinned with its adapter build in the freeze, each seed
    in a fresh throwaway home (`home.throwaway_home()`, new per run); attempt 1's homes are not reused.
+
+## RE-DATED 2026-12-05 before any attempt-3 data: population build = PR 23 9e00246c (reviewers A and B, relayed 10:22Z)
+
+- **Population build.** growth_loop.py and capacity_certificate.py are taken byte-identical from PR 23 **9e00246c**
+  (confirmed by A and B): on a real Brain with the stack on, the adapter diagnoses the taught items with the learner's
+  own grown segment and queue, so growth is licensed only while the exact capacity witness holds on the frozen +
+  grown segment (the **"frozen + grown segment licence"**). A population run may end UNRESOLVED with fewer units.
+- **Sizing.** Attempts 1 and 2 are superseded for sizing. The pilot re-runs on 9960-9967 on fresh homes (attempt 3),
+  and sizing and power come from attempt 3 only.
+- **Per-seed report.** How A's population run ended (terminal state) and how many units it admitted, beside every
+  figure. The existing pre-read exclusion rules (A1 unsolved A, A2 void units, feed-structure refusal) apply as
+  written. If too few seeds are usable, that is a dated pre-data amendment for C and D, not a looser rule.
+- **Labels, not results.** The run uses no disposition from the door; a terminal UNRESOLVED is a label, not a result.
+- **Underpowered by design.** If attempt 3 shows growth stops so early that populations cannot power the join
+  measure, the deciding seeds are not spent and the contrast reads INCONCLUSIVE by design.
+- **Cause.** A null in an arm that admitted units reads INCONCLUSIVE as to cause (G3 addendum (g)); the contrast says
+  nothing about the growth licence itself.
+- **Usability.** C and D rule on whether attempt 3's population is usable before any deciding seed.
