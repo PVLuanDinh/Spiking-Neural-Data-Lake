@@ -616,6 +616,125 @@ def _tamper_receipt(pid):
     assert home.save_state("interaction_learner.json", rec)
 
 
+def _saved(pid):
+    from snn_data_lake.substrate import home
+
+    rec = home.load_state("interaction_learner.json")
+    return rec, rec["tree"]["attrs"]["_g9_carriers"]["items"][pid]["items"]
+
+
+def test_a_carrier_damaged_inside_is_refused_alone_and_its_unit_ids_stay_held(monkeypatch):
+    """Second C+D fold. A plain error inside one carrier's restore (not a posed refusal) still
+    refuses that carrier alone. DISCLOSED: the error is injected; two file damages tried (a
+    missing factory field, a non-dict reader) are both caught as posed refusals before any plain
+    error. Unit ids stay held from the birth records even when the carrier's unit rows are gone,
+    and a live admission may not take a held id."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
+    from snn_data_lake.readout.posed_problem import PosedActor, PosedRefused
+    from snn_data_lake.substrate import home
+
+    real = PosedActor.restore.__func__
+
+    def restore(cls, saved, born, reservoir_of):
+        if saved["factory"]["problem_id"] == "ii.twin":
+            raise KeyError("t_post_g")
+        return real(cls, saved, born, reservoir_of)
+
+    with _private_brain() as (brain, _):
+        _, _, bad = _bind(brain, first=8)
+        _bind(brain, origin="constructed", problem_id="ii.twin", first=10)
+        _teach(brain, bad)
+        assert brain._flush_interaction_learner()
+        _close_for_restart(brain)
+        monkeypatch.setattr(PosedActor, "restore", classmethod(restore))
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert again._r2_fault is None and sorted(again._g9_refused) == ["ii.twin"]
+            assert again._g9_refused["ii.twin"]["reason"] == "KeyError: 't_post_g'"
+            assert again._g9_refused_unit_ids() == {10, 11}
+            ledger = Ledger(home.knowledge_path(), BudgetValues(52, None))
+            with pytest.raises(PosedRefused, match="G9_UNIT_ID_HELD"):
+                _admit(again, ledger, again._g9_actors["ii.xor"])  # the next id is 10
+        finally:
+            again.close()
+    monkeypatch.undo()
+    with _private_brain() as (brain, _):
+        _, _, bad = _bind(brain)
+        _teach(brain, bad)
+        assert brain._flush_interaction_learner()
+        _close_for_restart(brain)
+        rec, carrier = _saved("ii.xor")
+        carrier["factory"]["items"].pop("t_post_g")
+        carrier["units"] = None
+        assert home.save_state("interaction_learner.json", rec)
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert again._r2_fault is None and sorted(again._g9_refused) == ["ii.xor"]
+            assert again._g9_refused_unit_ids() == {0, 1}  # from the birth records alone
+        finally:
+            again.close()
+
+
+def test_an_admission_the_refused_actor_missed_withdraws_its_chat_context():
+    """Stated case: units admitted after the checkpoint have birth rows but are absent from the
+    checkpoint's context, so it cannot check against the birth records and is withdrawn."""
+    from snn_data_lake.engine.brain import make_brain
+
+    with _private_brain() as (brain, _):
+        ledger, _, bad = _bind(brain)
+        _teach(brain, bad)
+        assert brain._flush_interaction_learner()
+        owned = copy.deepcopy(brain.brain._ixn._g9_context)
+        _admit(brain, ledger, bad)
+        brain._r2_close("constructed_crash", RuntimeError("after admitted birth"))
+        _close_for_restart(brain)
+        _tamper_receipt("ii.xor")
+        again = make_brain(seed=0, persist=True)
+        try:
+            entry = again._g9_refused["ii.xor"]
+            assert again._r2_fault is None and again.brain._ixn._g9_context is None
+            assert (entry["context"], entry["context_state"]) == (owned, "withdrawn")
+            assert entry["skipped"] == 1 and again._g9_refused_unit_ids() == {0, 1, 2}
+        finally:
+            again.close()
+
+
+def test_a_refused_actor_with_nothing_held_back_returns_by_name(capsys):
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+    from snn_data_lake.substrate import home
+
+    with _private_brain() as (brain, _):
+        _bind(brain)
+        _, _, twin = _bind(brain, origin="constructed", problem_id="ii.twin", first=10)
+        _teach(brain, twin, next(iter(PROBLEMS["ii.twin"].teach_epochs(0, 1)))[0])
+        assert brain._flush_interaction_learner()
+        _close_for_restart(brain)
+        rec, carrier = _saved("ii.xor")
+        receipt = carrier["reader"]["items"]["source_receipt"]["items"]
+        name = sorted(receipt)[0]
+        real, receipt[name] = receipt[name], "0" * 64
+        assert home.save_state("interaction_learner.json", rec)
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert sorted(again._g9_refused) == ["ii.xor"]
+            assert again._flush_interaction_learner()
+        finally:
+            again.close()
+        rec, carrier = _saved("ii.xor")
+        carrier["reader"]["items"]["source_receipt"]["items"][name] = real
+        assert home.save_state("interaction_learner.json", rec)
+        capsys.readouterr()
+        third = make_brain(seed=0, persist=True)
+        try:
+            assert third._r2_fault is None and not third._g9_refused
+            assert sorted(third._g9_actors) == ["ii.twin", "ii.xor"]
+            assert "posed actor ii.xor restored after an earlier refusal" in capsys.readouterr().err
+        finally:
+            third.close()
+
+
 def _grown_drives(brain):
     from snn_data_lake.readout.posed_problem import chat_grown_drives
 

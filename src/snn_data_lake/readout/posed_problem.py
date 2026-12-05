@@ -699,8 +699,8 @@ class PosedActor:
         pool.reset_carriers()  # actual G5 episode reset, return continuation is explicitly separate.
         # reset_carriers keeps the percept count; zeroed so the fork's whole state after an event
         # is a function of structure + this event (a restored carrier continues like its twin).
-        # Holds only while one event carries its whole episode: split an episode across events
-        # and the carriers reset here would have to be saved instead.
+        # Sound because of the door's turn check (posed_source): every event is a prefix from
+        # its episode's FIRST turn, so no event continues another event's carriers.
         pool.count = 0
         tau = self.reader.learner.tau
         afferents = (
