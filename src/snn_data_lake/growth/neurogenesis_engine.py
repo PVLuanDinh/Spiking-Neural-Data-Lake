@@ -954,6 +954,7 @@ class NeurogenesisSelfImprove:
                 "retained": self._model is not None,
                 "replaced": bool(replaced),
                 "n_tr": int(n_tr),
+                "n": len(self._buf_x),  # the recorded n (r21 3.3: the starvation check reads it)
                 "held": 0 if self._model is None else int(self._model.W.shape[0]),
                 # reviewer A (3): how long candidates wait, in sleeps (a closed gate is one cause);
                 # the field the OD-1 per-turnover trace reads once it is built

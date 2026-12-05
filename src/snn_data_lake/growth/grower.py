@@ -739,6 +739,29 @@ def _restart_spacing():
 RESTART_SPACING = _restart_spacing()
 
 
+def _starvation_n():
+    """The smallest buffer size at which the episode allowance can no longer rise (r21 3.3: 180)."""
+    from snn_data_lake.growth.ng_snn import refit_holdout
+
+    return next(n for n in range(1, 10**6) if refit_holdout(n) == RESTART_SPACING)
+
+
+STARVATION_N = _starvation_n()
+
+
+def starvation_seen(refit_records):
+    """GAP4 r21 3.3 / section 10 row 10, the starvation EXISTENCE check over one run's per-refit
+    records (`engine.refit_records`): True iff some refit was refused for the budget on an engine
+    with NO retained model at a recorded n of STARVATION_N or more. Per registered seed and
+    condition; no mean. An instrument (P3 benchmark harness, r21 7.3): no rule reads it. Read only
+    from runs on the step 10 engine or later, and only after the positive control and its negative
+    twin pass (tests/test_standing_problem_pause.py)."""
+    return any(
+        r["cause"] == "budget" and not r["retained"] and r["n"] >= STARVATION_N
+        for r in refit_records
+    )
+
+
 def percept_reading(engine):
     """GAP4 r21 1.1 / 1.5: the standing percept problem's reading at a refit decision point.
 

@@ -472,3 +472,20 @@ guard 2).
   leaky-tap red. A REGISTERED call (`registered=True`, the instrument's own 24/32/40) refuses a cut that does not
   reach (checked before any data). The "last event but one" test now asserts 47 did not reach on this fixture; it
   reached before c2418a74 (refits replayed one candidate stream), which is history, not a claim.
+
+## 17. The starvation existence check and its two controls (r21 3.3, section 10 row 10; method condition 2), built 2026-12-05
+
+`grower.starvation_seen(refit_records)`: True iff some refit of the run was refused for the budget on an
+engine with no retained model at a recorded n of `STARVATION_N` or more (180, derived as the smallest n at
+which `refit_holdout` reaches its cap). One source change: the per-refit record gains `n` (the buffer
+size at the refit); the check needs the recorded n, and `n_tr` cannot give it back exactly (n = 179 and
+n = 180 both leave 120 training rows). An instrument: no rule reads it.
+- Positive control: a never-grown engine whose planted allowance (0.5) refuses every refit reads "not
+  seen" while every refusal is below n = 180 and "seen" once driven past it.
+- Negative twin: an engine that grew a model under the real allowance, then the same planted refusal: it
+  meets budget refusals at n >= 180 with a retained model and reads "not seen"; flipping that one field
+  on its record reads "seen", and n = 179 reads "not seen".
+Both pass in the cloud (tests/test_standing_problem_pause.py). **No registered run has been read for
+starvation.** That read (per registered seed and condition, on the step 10 engine, and once on a hydrated
+full buffer before T2) belongs with step 9's runs on Luan's machine. Disposition if seen stays r21's: the
+budget half is held for engines with no retained model and the state-keyed form goes to the panel.
