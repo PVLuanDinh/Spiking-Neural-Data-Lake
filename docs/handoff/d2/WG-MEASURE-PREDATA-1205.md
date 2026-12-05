@@ -213,3 +213,31 @@ memory than TUNED on <stream>, beyond what its firing rate explains; N 256, k 8,
 - 2 of 16 UNMATCHED gave C2 NOT READ;
 - a wide null (sd 0.5) gave INCONCLUSIVE, with observed mde 0.243;
 - a tight null (sd 0.15) gave NO-HARM NOT SHOWN (powered), with observed mde 0.073.
+
+## 10. PART M RESULT (2026-12-05 23:20Z; seeds 49081-49142, board line 102; read once by wg_mem_read.py efb911868c34)
+
+**Both streams read CLAIM at look 1 (n 16, boundary 7.544).**
+
+| stream | C1 (CRIT - TUNED) | C2 (CRIT - RATE) | RATE UNMATCHED |
+|---|---|---|---|
+| rank1 | mean +0.876, t 23.24 | mean +0.876, t 23.68 | 0/16 |
+| multi | mean +0.422, t 8.44 | mean +0.419, t 9.28 | 0/16 |
+
+- **Claim, in the wording C+D fixed.** "A pool at w 0.8125 (3.25 times TUNED's weight scale; near the
+  criticality band: median sigma_damage 0.97, confirmed in band on 3 of 8 dev seeds, not confirmed in band)
+  holds more E1 memory than TUNED on rank1 and on multi, beyond what its firing rate explains; N 256, k 8,
+  fixture streams."
+  - It does not say "at criticality" or "because critical". Stronger recurrence is an equally open explanation.
+  - Nothing follows about posed problems, and changing TUNED stays Luan's decision.
+- **Report only.**
+  - All 62 seeds were computed. The decision read only the first 16, and the other 46 are reported here without
+    re-testing (`wg_conf_summary.out`).
+  - Mean MC across all 62 seeds (TUNED / CRIT / RATE / NEUTER):
+    - rank1: 0.292 / 1.130 / 0.304 / 0.065;
+    - multi: 0.400 / 0.893 / 0.396 / 0.322.
+  - Firing rates CRIT/TUNED: 0.247/0.232 on rank1 and 0.405/0.406 on multi. No RATE match was flagged UNMATCHED.
+  - NEUTER, with recurrence zeroed, sits below TUNED on both streams, so the gain comes through the recurrence.
+- **Interruption.** The 4 interrupted seeds were re-run once, as ruled
+  (`wg_conf_interrupted/INTERRUPTED-NOTE-1205.md`).
+  - Their moved .part files were empty, so condition 4's byte comparison has no rows to compare.
+  - No seed was interrupted twice, and the parity and RATE path reds passed on every seed.
