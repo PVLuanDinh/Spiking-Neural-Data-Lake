@@ -143,3 +143,28 @@ so C1-d's specificity evidence is the INCAPABLE arm alone; there is no decoy com
   768/768; i.S0C1 validation 512/512, future 512/512. The embedded unit spikes exactly where the static
   witness fires on every validation and future text.
 - **Fold 1 ruling (A+B, 09:36Z):** no loop change; see `g3-growth-loop.md` addendum 2026-12-05 (f).
+
+## 8. Dated hold and instrument-limit line (2026-12-05, relay 17:35Z; reviewers C and D's finding, PR 33 at cd4a1ec5, docs/handoff/phase-b/widening/RESULT-1205.md)
+
+**Hold (ruled, reversible).** No confirmatory seed block is spent through the posed learner until the new
+readout encoding row decides. G3's confirmatory block 9400-9407 (reserve 9408-9415) is held by this line.
+Dev and fixture work continues, with the caveat that a problem may be unsolved because of the read window.
+
+**Which reader C16 used (read from the code, P8).** C16 did NOT read the reservoir. It ran on the arm
+path: `taught_problems.canonical_incumbent` (stack off for C16), a `SpikingInteractionLearner` over 52
+input lines fed by `text_features` (each word hashed to one of 52 lines, value 1 + 0.1 x position + 0.01 x
+length: GRADED on the 2 to 4 lines a text touches, exactly zero on every other line), rank-coded, tau 8,
+t_post 6. Grown units read the same rank code with window 12, tau 8, and reach the label neurons at
+t_post_g 13.
+
+**Instrument-limit line.** The same tie mechanism exists here in a smaller form. A text orders only its
+own 2 to 4 word lines; the 48 to 50 silent lines are one tie, broken by line index (`rank_code` is a
+stable sort: the LOWEST-index silent lines come first). With t_post 6 a label neuron therefore reads the
+text's word lines plus the 2 to 4 lowest-index silent lines, the same lines on almost every text of every
+problem (the "filler lines" of the retention fixture, one-grower-t6-fold-1205.md sections 21 and 23); a
+grown unit's window of 12 reads 8 to 10 of them. C16's verdicts (c1d PASS, i.S0C1 PASS, ii.xor REFUSED)
+are readings THROUGH this reader: a pass says the port carries a witness expressible in it; an unsolved
+or refused cell may reflect the read window and the tie order, not the problem. Whether C+D's finding
+(binary reservoir features, 12 to 13 lines carrying 95 percent of the drive) changes any C16 verdict is
+not shown by anything run here. The screen that picked c1d and ac1d is G2's; which reader it used is for
+G2's record to state.
