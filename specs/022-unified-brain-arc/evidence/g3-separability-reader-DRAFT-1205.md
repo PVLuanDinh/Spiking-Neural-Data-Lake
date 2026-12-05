@@ -269,12 +269,12 @@ taught items times labels, not with the lake; re-measure before the build reache
   appends a reading and the label does not move.
 - **Grown outputs are also direction-limited (A), and the sign-only bound cannot over-read.** The grown deposit
   runs inside the same `_deposit` with the same label and sign as the frozen one (`posed_problem.py:982-990`), so
-  out_u,k can only rise through items of label k on which unit u fires and only fall through other labels' items
-  where it fires. The program allows any move within the sign. A blocked move never helps a constraint: raising
-  out_u,k on an item x of another label y != k only raises v_k(x) against v_y(x), which can only hurt x's own
-  constraint; it helps no other item's constraint more than raising out_u,k through a label-k item where u fires,
-  which the rule allows. So the separators the program finds are reachable by those allowed moves, scaled within
-  the box, or the real-reader check refuses them. (A's check, recorded; the claim stays "expressible under the
-  rule's constraints".)
+  out_u,k can only rise if unit u fires on some taught item of label k, and only fall if it fires on some taught
+  item of another label. The program allows any move within the sign. A blocked move never helps a constraint: if u
+  fires on no label-k item, raising out_u,k raises v_k only on items of other labels y (each constraint there is
+  v_y - v_k >= m), so it can only hurt; if u fires only on label-k items, lowering out_u,k lowers v_k only where k is
+  the target, so it can only hurt. Any separator the program finds therefore stays a separator with those moves
+  undone, and the real-reader check runs on it either way. (A's check, recorded; the claim stays "expressible under
+  the rule's constraints".)
 - **The shared plain-function sink in the old frozen-only witness (B, low)** is fixed and recorded in the follow-on
   witness amendment, not here.
