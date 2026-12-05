@@ -107,6 +107,24 @@ KEEP 1 0, KEEP 2 1, TRAIN 0). What it touches in this read:
 - P1, P2, P3 pool slots against a fixed line; their verdicts do not depend on it. The 4-item shape is not
   affected.
 
+## Settled by both reviewers (round 1, relayed 2026-12-05 11:46Z)
+
+1. The reading stands as written. The late disclosure does not weaken the P4 fail; it is a caveat on R1 only.
+2. **v1 carries NO rung.** It stays the engine-path shake-down and price read. No further effort is spent to
+   rescue a rung on v1.
+3. The rate's range may not be widened downward after this read.
+4. **In plain words: rung 1's sentence, "a brain that kept what it learned solved later problems from fewer
+   presentations", is currently FALSE IN SIGN on the bare learner.** On these problems the learner that
+   carried its weights needed more presentations than a fresh one, on every role and both labels.
+5. Both reviewers tie that to the shared-weights finding on PR 23: teaching a second problem on one learner
+   erases the first through shared filler lines, common label neurons and a whole-row stabilizer rescale.
+   v1 is to be reused as the cheap testbed for that mechanism; that use fills no rung, and its shape is still
+   in the reviewers' round 2.
+
+Not settled (round 2): whether the crossed check on the reserve runs. A: no, P4b is already crossed evidence.
+B: yes, one seed cannot stand in, with both outcomes written first (a code hard for every seed, or a
+seed-by-code effect). No reserve seed runs until the ruling.
+
 ## What this leaves open
 
 - The crossed check and (now moot, see 3) the shift repeat on the reserve: one dated amendment, one read.

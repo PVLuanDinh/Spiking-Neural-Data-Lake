@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r20.3)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r21)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -67,6 +67,11 @@
 >   added: the generator's dev read, with every pass line written BEFORE the block is read. 8c gains the three
 >   rulings on the build's findings, the interference pre-write and the last-decision line. A new VOID rule
 >   (a home holding a not-rolled-back growth refusal) in section 2b.
+> - **r21 (2026-12-05):** the generator's dev read is done (`g10-generator-dev-result-2026-12-05.md`). Settled
+>   by both reviewers: v1 carries NO rung and is the engine-path shake-down and price read only; the rate's
+>   range is not widened downward; rung 1's sentence is currently false in sign on the bare learner (carried
+>   slower than fresh), tied to the shared-weights finding on PR 23. Section 8c items 1, 2 and 4 are read with
+>   this: no rung reading of any kind is taken on v1.
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
