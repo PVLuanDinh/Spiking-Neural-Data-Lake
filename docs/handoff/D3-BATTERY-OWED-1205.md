@@ -16,3 +16,4 @@ cloud (py3.14t) only to see red then green; they are not a battery.
 | live-unit divisor (D) | 10e63b5c | full pytest |
 | k probe both streams + results, A14 decided section | 86ad4398 | citation_guard + doc_command_guard |
 | D3 E1 runner + A14 k-gap rules (docs/tooling) | 064a9060 | ruff on docs/handoff/d3; citation_guard + doc_command_guard; runner is evidence tooling, not a gate; its selfcheck ran (7 s, cloud) |
+| D3 E1 selection/pilot/confirmatory records, e1_cap/e1_read, seq_design r2/r3 (docs/tooling) | 0050e0ec | ruff on docs/handoff/d3; citation_guard + doc_command_guard; repeat one E1 seed on Luan's machine (single-thread BLAS) for the same rows before the result is cited (A14 Q4) |
