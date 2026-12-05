@@ -78,6 +78,14 @@ izhikevich, and none for adex (its first spike on that drive is at step 421). So
 spike list different from the record on at least one drive. The planted-error red stays on (a), where it is
 reachable for every owner.
 
+**Result (22174c0b, confirmed by reviewers C and D, 2026-12-05 10:06Z / 10:08Z).**
+- At f64, all five owners are parity-certified in free run.
+- At f32, Izhikevich is **"not parity-certified in free run"**. On x1.2, x2 and x4 its first divergences are at
+  steps 1870, 1334 and 924; the counts are equal.
+- **Consequence (reviewers' conditions):** the kernel runs 32-bit, so Izhikevich stays opt-in and outside every
+  safe mixed spec. No claim may rest on its spike timing. The label travels in every table and record that
+  uses Izhikevich at f32.
+
 ## A23.5 The scalar classes' consumers (found 2026-12-05, git grep at ca824571)
 - `growth/neuron_zoo.py`: `_AdExCell` wraps `AdEx`, `_ResonateCell` wraps `ResonateFire`, `_SRMCell` wraps
   `SRMNeuron`, `_make_alif` builds `ALIFNeuron`, and `_IzhikevichCell` copies izhikevich_neuron's equations

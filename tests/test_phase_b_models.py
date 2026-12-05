@@ -451,14 +451,14 @@ def test_spec_refusals():
 
 def test_mixed_r_bands_by_input_norm_and_shuf_keeps_counts():
     w = rp.w_in(rp.DEV_SEED)
-    ids = assign_models(MIXED, w)
+    ids = assign_models(MIXED, w)[0]
     norms = np.sqrt((w * w).sum(axis=1))
     assert norms[ids == 0].max() <= norms[ids == 1].min()
     assert abs(int((ids == 0).sum()) - int((ids == 1).sum())) <= 1
-    sh = assign_models(SHUF, w)
+    sh = assign_models(SHUF, w)[0]
     assert np.bincount(sh).tolist() == np.bincount(ids).tolist() and not np.array_equal(sh, ids)
-    assert np.array_equal(assign_models(SHUF, w), sh)  # seeded, reproducible
-    assert not assign_models(PURE_LIF, w).any()
+    assert np.array_equal(assign_models(SHUF, w)[0], sh)  # seeded, reproducible
+    assert not assign_models(PURE_LIF, w)[0].any()
 
 
 def test_default_pool_is_k_byte_identical():
@@ -469,7 +469,7 @@ def test_default_pool_is_k_byte_identical():
 
 def test_mixed_pool_writes_its_model_field_and_differs_from_pure():
     pure, mixed = _pool(), _pool(MIXED)
-    assert np.array_equal(mixed._kt.state.arrays["model"], assign_models(MIXED, mixed.w_in))
+    assert np.array_equal(mixed._kt.state.arrays["model"], assign_models(MIXED, mixed.w_in)[0])
     assert not np.array_equal(_percepts(pure), _percepts(mixed))
 
 
@@ -577,7 +577,7 @@ def test_every_pd_pool_arm_runs_the_requested_spec():
     for mode in PD_POOL_MODES:
         pool = pd_pool(261003, mode, spec)
         pool.reset_carriers()
-        want = assign_models(spec, pool.w_in)
+        want = assign_models(spec, pool.w_in)[0]
         assert np.array_equal(pool._kt.state.arrays["model"], want), mode
         assert pd_pool(261003, mode)._spec == PURE_LIF, mode
 
@@ -599,3 +599,125 @@ def test_registry_scales_are_derived_rheobases_and_the_bracket_is_tight():
             assert not z._fires_within(m, at * (1 - 1e-6), z.RHEOBASE_HORIZON)[0], (lam, name)
     # LIF's term is the kernel's leaky step at the 32-bit decay: about thr (1 - decay)
     assert abs(z.lif_rheobase(0.9) - 0.1) < 1e-6 and z.kernel_decay(0.9) != 0.9
+
+
+# ---- autapse: LIF + a delay-1 self-edge from the per-unit self-weight vector (debate item 2) ---
+AUT = NeuronSpec(("lif", "autapse"), "mixed_r")
+
+
+def _aut_pool(spec=AUT, form="carried", seed=rp.DEV_SEED, config=None, w=None, **host):
+    _, pre, w0 = rp._lsm_draw(rp.realization_seed("lsm", seed), rp.N, TUNED["k"], TUNED["w"])
+    return rp.KernelLsmPool(
+        pre,
+        w0 if w is None else w,
+        config or TUNED,
+        form,
+        rp.w_in(seed),
+        window=0,
+        neuron_models=spec,
+        recording_seed=seed,
+        **host,
+    )
+
+
+def test_autapse_units_are_lif_with_keyed_self_weights_and_the_default_has_no_vector():
+    from snn_data_lake.growth.neuron_zoo import autapse_weight
+
+    pool = _aut_pool()
+    kinds = np.argsort(np.sqrt((pool.w_in**2).sum(axis=1)), kind="stable")
+    band = np.zeros(pool.n, dtype=bool)
+    band[np.array_split(kinds, 2)[1]] = True  # band 1 -> "autapse"
+    want = np.array([autapse_weight(rp.DEV_SEED, u) if band[u] else 0.0 for u in range(pool.n)])
+    assert np.array_equal(pool._self_w, want) and np.count_nonzero(want) == band.sum()
+    assert "model" not in pool._kt.state.arrays  # one registry model (lif): no second name
+    assert AUT.registry_names == ("lif",) and pool.params()["self_w"] is pool._self_w
+    assert "self_w" not in _pool().params() and _pool()._self_w is None
+    with pytest.raises(ValueError, match="recording seed"):
+        rp.KernelLsmPool(pool.pre, pool.w, TUNED, "carried", pool.w_in, window=0, neuron_models=AUT)
+
+
+def test_r_autapse_parity_exact_on_shared_quantized_weights_and_its_neuter_red():
+    """Exact spike equality, kernel unit vs AutapseNeuron(delays=(1,)), on shared explicit quantized
+    weights (k table zero, decay 0.5 and 12-bit values: exact in float32), at least one unit
+    self-sustaining (self-weight 1.0 = thr). Neuter: self-weights 0 must fail."""
+    from snn_data_lake.growth.autapse_neuron import AutapseNeuron
+
+    cfg = dict(TUNED, **{"lambda": 0.5, "g": 1})
+    base = _aut_pool(spec=NeuronSpec(("autapse",)), config=cfg, w=np.zeros((rp.N, TUNED["k"])))
+    n, rng = base.n, np.random.default_rng(7)
+    explicit = np.round(rng.uniform(-0.9, 0.9, n) * 4096) / 4096
+    explicit[:4] = (1.0, 0.75, -0.5, 0.25)  # unit 0 self-sustains once it fires
+    drive = [np.round(rng.uniform(0.0, 0.6, n) * 4096) / 4096 for _ in range(200)]
+    drive[5][0] = 1.0  # unit 0's first spike; from then on its own self-edge carries it
+
+    def kernel(self_w):
+        pool = _aut_pool(spec=NeuronSpec(("autapse",)), config=cfg, w=np.zeros((rp.N, TUNED["k"])))
+        pool._self_w = self_w
+        pool._syn = pool._compile()
+        pool.reset_carriers()
+        return np.array([pool.step(u) for u in drive], dtype=bool)
+
+    ref = np.zeros((len(drive), n), dtype=bool)
+    for u in range(n):
+        cell = AutapseNeuron(delays=(1,), weights=[explicit[u]], v_threshold=1.0)
+        cell.lif.decay = 0.5
+        ref[:, u] = [bool(cell.step(x[u])) for x in drive]
+    assert ref[-50:, 0].all(), "VOID: unit 0 does not self-sustain"
+    assert np.array_equal(kernel(explicit), ref)
+    assert not np.array_equal(kernel(np.zeros(n)), ref)
+
+
+def test_lesion_keeps_the_self_weights_and_records_the_count():
+    pool = _aut_pool(form="front_end")
+    kept = int(np.count_nonzero(pool._self_w))
+    assert not pool.w.any() and kept > 0
+    assert pool.lesion_record["self_edges_kept"] == kept
+    assert "self_w" not in pool.lesion_record["changed"]
+    live = pool._live_edges()
+    own = {(int(q), int(p)) for q, p in zip(live["edge_post"], live["edge_pre"], strict=True)}
+    assert all((u, u) in own for u in np.flatnonzero(pool._self_w))
+
+
+def test_self_weight_vector_is_in_both_fingerprints():
+    a, b = _aut_pool(), _aut_pool()
+    assert a.fingerprint() == b.fingerprint() and a.params_fingerprint() == b.params_fingerprint()
+    u = int(np.flatnonzero(b._self_w)[0])
+    b._self_w = b._self_w.copy()
+    b._self_w[u] += 2.0**-10
+    b._syn = b._compile()
+    b.reset_carriers()
+    assert a.params_fingerprint() != b.params_fingerprint() and a.fingerprint() != b.fingerprint()
+    for x in rp.cycled_fixture(
+        5
+    ):  # delay 1: no bundle outlives its tick, so the fingerprint stands
+        a.percept(x)
+    a.fingerprint()
+
+
+def test_r_join_coin_never_reads_the_vector_and_join_never_repoints_it():
+    from snn_data_lake.growth.neuron_zoo import autapse_weight
+
+    aut, pure = _aut_pool(), _pool()
+    enc = rp.w_in(rp.DEV_SEED)[0]
+    # the coin reads w and the signs, never self_w
+    assert aut.draw_join(1, 99, enc) == pure.draw_join(1, 99, enc)
+    before = aut._self_w.copy()
+    row = aut.draw_join(-1, 99, enc)
+    aut.apply_join(dict(row, model="autapse"))
+    assert np.array_equal(aut._self_w[:-1], before)
+    assert aut._self_w[-1] == autapse_weight(rp.DEV_SEED, rp.N, -1) < 0  # signed unit: its sign
+    aut.apply_join(aut.draw_join(1, 100, enc))  # no model key: lif, entry 0
+    assert aut._self_w[-1] == 0.0 and np.array_equal(aut._self_w[: rp.N], before)
+
+
+def test_r_feed_law_never_reads_or_repoints_the_vector(monkeypatch):
+    aut, pure = _aut_pool(), _pool()
+    before = aut._self_w.copy()
+    seen = []
+    for pool in (aut, pure):
+        monkeypatch.setattr(pool, "percept_drive", lambda d, _p=pool: seen.append(np.copy(d)))
+    feed = np.linspace(0.0, 0.1, rp.N)
+    x = rp.cycled_fixture(1)[0]
+    aut.percept_fed(x, feed)
+    pure.percept_fed(x, feed)
+    assert np.array_equal(seen[0], seen[1]) and np.array_equal(aut._self_w, before)

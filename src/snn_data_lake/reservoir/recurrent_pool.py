@@ -601,6 +601,7 @@ class KernelLsmPool(LsmPool):
         p_parts=None,
         threads=1,
         neuron_models=None,
+        recording_seed=None,
         **kwargs,
     ):
         from snn_data_lake.growth.neuron_zoo import PURE_LIF
@@ -610,6 +611,10 @@ class KernelLsmPool(LsmPool):
         #: their join row), held on the pool like the signs because reset and join rebuild the kernel
         self._spec = PURE_LIF if neuron_models is None else neuron_models
         self._model_ids = None
+        #: the per-unit self-weight vector beside the k slots (debate item 2): None unless the spec
+        #: names autapse; then one delay-1 self-edge per nonzero entry, keyed by the recording seed
+        self._self_w = None
+        self._recording_seed = recording_seed
         self.frac_bits, self.p_parts = _lineage_host(frac_bits, p_parts)
         self.threads = int(threads)
         self._syn = None  # compiled by the first reset_carriers, from self.pre and self.w
@@ -631,10 +636,47 @@ class KernelLsmPool(LsmPool):
         post = np.repeat(np.arange(units, dtype=np.int64), fan_in)
         return pre.ravel(), post, w.ravel(), np.full(units * fan_in, self.DELAY, np.int64)
 
-    def _compile(self, pre=None, w=None):
+    def _compile(self, pre=None, w=None, self_w=None):
+        """The table from the k-table edges, then (D4 Phase B, debate item 2) one delay-1 self-edge
+        per nonzero entry of the self-weight vector (`self_w` stages a join's)."""
         units = self.n if pre is None else len(pre)
         pre, post, weight, delay = self._edges(pre, w)
+        self_w = self._self_w if self_w is None else self_w
+        if self_w is not None:
+            from snn_data_lake.growth.neuron_zoo import AUTAPSE_DELAY
+
+            own = np.flatnonzero(self_w).astype(np.int64)
+            pre, post = np.concatenate([pre, own]), np.concatenate([post, own])
+            weight = np.concatenate([weight, self_w[own]])
+            delay = np.concatenate([delay, np.full(len(own), AUTAPSE_DELAY, np.int64)])
         return Synapses(pre, post, weight, delay, units, self.p_parts, self.frac_bits)
+
+    def _assign_once(self):
+        """The born units' model ids and self-weights, by the spec's ONE assignment function, at
+        the first build only (write-once, like the signs)."""
+        if self._model_ids is not None:
+            return
+        from snn_data_lake.growth.neuron_zoo import assign_models
+
+        if self._spec.rule != "pure" and self.w_in is None:
+            raise ValueError("REFUSED: a mixed spec ranks units by their encoder rows; none")
+        self._model_ids, self._self_w = assign_models(
+            self._spec,
+            np.zeros((self.n, 1)) if self.w_in is None else self.w_in,
+            self._recording_seed,
+        )
+
+    def params(self):
+        """LsmPool's parameters, and the self-weight vector when the spec names autapse (it is in
+        every params fingerprint, so a restore check covers it; absent, the dict is K's)."""
+        params = super().params()
+        return params if self._self_w is None else dict(params, self_w=self._self_w)
+
+    def _at_boundary(self):
+        super()._at_boundary()
+        if self.lesion_record is not None and self._self_w is not None:
+            # the lesion zeroes the k table only: "no recurrence between units; self-edges kept"
+            self.lesion_record["self_edges_kept"] = int(np.count_nonzero(self._self_w))
 
     def _quantize_drive(self, drive_vector):
         """The external drive in the host's fixed point: the same rint convention as the weights."""
@@ -653,14 +695,7 @@ class KernelLsmPool(LsmPool):
         else:
             carry = None if old == self._adapter else old
         registry = self._spec.registry(self.lam)
-        if self._model_ids is None:  # the first build: the born units' ids, written once
-            from snn_data_lake.growth.neuron_zoo import assign_models
-
-            if self._spec.rule != "pure" and self.w_in is None:
-                raise ValueError("REFUSED: a mixed spec ranks units by their encoder rows; none")
-            self._model_ids = assign_models(
-                self._spec, np.zeros((self.n, 1)) if self.w_in is None else self.w_in
-            )
+        self._assign_once()
         extra = []
         if len(registry) > 1:
             extra.append(("model", "|u1"))
@@ -773,6 +808,7 @@ class KernelLsmPool(LsmPool):
         self._observer(self, s.astype(np.float64))
 
     def reset_carriers(self):
+        self._assign_once()  # the self-weights enter the table the first compile builds
         if self._syn is None:
             self._syn = self._compile()
         self._start()
@@ -902,17 +938,27 @@ class KernelLsmPool(LsmPool):
             row = np.asarray(row, dtype=np.float64)
             if row.shape != (N_IN,) or not np.all(np.isfinite(row)):
                 raise ValueError(f"REFUSED: the encoder row is not {N_IN} finite values")
-        names = self._spec.names  # A22.5: the unit's model, absent = "lif", one of the registry's
+        from snn_data_lake.growth.neuron_zoo import AUTAPSE, autapse_weight
+
+        names = self._spec.names  # A22.5: the unit's model, absent = "lif", one of the spec's
         model = record.get("model", "lif")
         if model not in names:
             raise ValueError(f"REFUSED: model {model!r} is not in this pool's registry {names}")
-        model_ids = np.append(self._model_ids, np.uint8(names.index(model)))
+        base = "lif" if model == AUTAPSE else model
+        model_ids = np.append(self._model_ids, np.uint8(self._spec.registry_names.index(base)))
+        self_w = None
+        if self._self_w is not None:  # the vector grows by unit N's entry; no other entry moves
+            own = autapse_weight(self._recording_seed, n, sign) if model == AUTAPSE else 0.0
+            self_w = np.append(self._self_w, own)
         pre = np.array(grow_rows(self.pre.tolist(), n + 1), dtype=np.int64)
         weights = np.array(grow_rows(self.w.tolist(), n + 1), dtype=np.float64)
         pre[n], weights[n] = pre_row, w_row
         pre[cells[:, 0], cells[:, 1]] = n
-        syn = self._compile(pre, weights)
-        staged = self.params_fingerprint(syn, {"pre": pre, "w": weights})  # LsmPool.params' keys
+        syn = self._compile(pre, weights, self_w)
+        staged_params = {"pre": pre, "w": weights}  # LsmPool.params' keys
+        if self_w is not None:
+            staged_params["self_w"] = self_w
+        staged = self.params_fingerprint(syn, staged_params)
         expected = record.get("params")
         if expected is not None and int(expected) != staged:
             raise ValueError("REFUSED: the join makes other params than its journaled fingerprint")
@@ -921,6 +967,8 @@ class KernelLsmPool(LsmPool):
         old_kt, old_s = self._kt, self._s
         self.pre, self.w, self.n, self._signs = pre, weights, n + 1, signs
         self._model_ids = model_ids
+        if self_w is not None:
+            self._self_w = self_w
         if row is not None:
             self.w_in = np.array(grow_rows(self.w_in.tolist(), n + 1), dtype=np.float64)
             self.w_in[n] = row
@@ -1049,6 +1097,8 @@ def make_pool(
     encoder = w_in(recording_seed)
     kwargs = {"window": window, "s_settle": s_settle}
     _, pre, weights = _lsm_draw(seed, N, config["k"], config["w"])
+    if host_options.get("neuron_models") is not None:  # an autapse spec keys its self-weights by it
+        host_options.setdefault("recording_seed", recording_seed)
     return POOLS[candidate](pre, weights, config, form, encoder, **kwargs, **host_options)
 
 

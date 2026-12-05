@@ -723,6 +723,7 @@ def pd_pool(recording_seed, mode, neuron_models=None):
         window=0,
         s_settle=pool.s_settle,
         **host,
+        **({} if neuron_models is None else {"recording_seed": recording_seed}),
     )
 
 

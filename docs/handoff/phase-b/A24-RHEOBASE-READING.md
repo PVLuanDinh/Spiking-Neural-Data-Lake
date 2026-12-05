@@ -42,7 +42,8 @@ its own 0.8.
   46390 (realization and encoder through recurrent_pool.make_pool("lsm", TUNED, 46390)), and the 16 fixture
   percepts cycled for 160 percepts (recurrent_pool.cycled_fixture). This is the pool's ordinary drive, with no
   added tonic.
-- **Seeds.** D4 dev block 46390-46399 (coordinator 09:53Z, which supersedes the seed-100 reading). 46390 is the
+- **Seeds.** D4 dev block 46390-46399, board claim SEEDS.md line 61 (10:01Z; board sha256 22f48ae9...;
+  coordinator 09:53Z, which supersedes the seed-100 reading). 46390 is the
   dev check's seed, and 46391 is the second seed for the fallback's 10% agreement check. Nothing runs until
   the block's board line arrives. The decision rests on ONE seed and ONE pool, unless the fallback triggers.
 - **Measures, per kind.** The mean firing rate in spikes per unit per tick; the share of units with no spike;
@@ -71,6 +72,9 @@ meet this, because one spike would.
 
 The order is fixed: first A24.3's fallback; then, if a kind is still outside, the build stops and returns to the
 reviewers.
+
+**The determinism gate's mixed arm is a GATE FIXTURE, never cited as a measured result or as this red**
+(reviewers C and D, 10:06Z / 10:08Z). This red is the mixed dev pool at ordinary drive on 46390, run separately.
 
 The determinism gate's tonic 1.5 mixed arm is removed. The mixed arm returns to the bench's own drive, with its
 registry at the bench decay 0.8. If a kind is silent there, the tonic drive comes back only with a written

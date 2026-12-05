@@ -361,6 +361,22 @@ LITERAL_SCALES = {
 }
 #: every name kernel_models() returns, in registry order (what a spec may name, whatever its decay)
 KERNEL_NAMES = ("lif", "alif", "adex", "resonate", "srm", "izhikevich")
+#: D4 Phase B debate item 2 (C+D signed, 2026-12-05): "autapse" is a spec kind, not a registry model.
+#: Its units run LIF (recorded as LIF in the `model` field) and carry one self-edge at delay 1 from the
+#: pool's per-unit self-weight vector; the weight is uniform(-0.9, 0.9) (AutapseNeuron's w_scale) from
+#: the string key ("autapse", recording seed, unit, delay), signed by the unit's Dale sign. Delays 2-3
+#: are their own row (a ring holding a bundle across ticks has no fingerprint design yet).
+AUTAPSE = "autapse"
+AUTAPSE_DELAY = 1
+AUTAPSE_W_SCALE = 0.9
+
+
+def autapse_weight(recording_seed, unit, sign=0):
+    """The self-weight of autapse unit `unit` of the pool built from `recording_seed`."""
+    w = random.Random(f"{AUTAPSE}|{int(recording_seed)}|{int(unit)}|{AUTAPSE_DELAY}").uniform(
+        -AUTAPSE_W_SCALE, AUTAPSE_W_SCALE
+    )
+    return w if sign == 0 else int(sign) * abs(w)
 
 
 def _fires_within(model, currents, horizon, decay=0.0):
@@ -468,7 +484,7 @@ class NeuronSpec:
     def __post_init__(self):
         names = tuple(self.names)
         object.__setattr__(self, "names", names)
-        known = KERNEL_NAMES
+        known = KERNEL_NAMES + (AUTAPSE,)
         if not names or len(set(names)) != len(names) or any(n not in known for n in names):
             raise ValueError(f"names must be distinct registered models {sorted(known)}: {names}")
         if self.rule not in RULES:
@@ -482,10 +498,15 @@ class NeuronSpec:
                 f"mixed bands take SAFE ports only (A22.6); opt-in {OPTIN_KINDS} is pure-only"
             )
 
+    @property
+    def registry_names(self):
+        """The registry's model names, in id order: the spec's names with autapse read as lif, once."""
+        return tuple(dict.fromkeys("lif" if n == AUTAPSE else n for n in self.names))
+
     def registry(self, lam):
         """The plug-ins, in id order, for a pool of decay `lam` (A24: scales derive from it)."""
         known = kernel_models(float(lam))
-        return tuple(known[n] for n in self.names)
+        return tuple(known[n] for n in self.registry_names)
 
     def record(self, lam):
         """The `models` member of the reservoir record (A22.4, v3); its fingerprints carry the
@@ -503,20 +524,35 @@ class NeuronSpec:
 PURE_LIF = NeuronSpec()
 
 
-def assign_models(spec, w_in):
-    """THE ONE assignment function (A1.N1, A22.6): each born unit's model id (uint8) under `spec`."""
+def assign_models(spec, w_in, recording_seed=None):
+    """THE ONE assignment function (A1.N1, A22.6, A1.N4): (each born unit's registry model id,
+    uint8; the self-weight vector, float64, or None when the spec names no autapse). Kinds are
+    assigned over spec.names by the spec's rule; an autapse unit's id is lif's and its self-weight
+    comes from autapse_weight (born units are unsigned)."""
     import numpy as np
 
     w_in = np.asarray(w_in, dtype=np.float64)
-    ids = np.zeros(len(w_in), dtype=np.uint8)
-    if spec.rule == "pure":
-        return ids
-    order = np.argsort(np.sqrt((w_in * w_in).sum(axis=1)), kind="stable")
-    for j, band in enumerate(np.array_split(order, len(spec.names))):
-        ids[band] = j
-    if spec.rule == "shuf":
-        ids = np.random.default_rng(int(spec.rule_seed)).permutation(ids).astype(np.uint8)
-    return ids
+    kinds = np.zeros(len(w_in), dtype=np.int64)
+    if spec.rule != "pure":
+        order = np.argsort(np.sqrt((w_in * w_in).sum(axis=1)), kind="stable")
+        for j, band in enumerate(np.array_split(order, len(spec.names))):
+            kinds[band] = j
+        if spec.rule == "shuf":
+            kinds = np.random.default_rng(int(spec.rule_seed)).permutation(kinds)
+    reg = spec.registry_names
+    lut = np.array([reg.index("lif" if n == AUTAPSE else n) for n in spec.names], dtype=np.uint8)
+    ids = lut[kinds]
+    if AUTAPSE not in spec.names:
+        return ids, None
+    if recording_seed is None:
+        raise ValueError(
+            "REFUSED: an autapse spec keys its self-weights by the recording seed; none"
+        )
+    a = spec.names.index(AUTAPSE)
+    self_w = np.array(
+        [autapse_weight(recording_seed, u) if k == a else 0.0 for u, k in enumerate(kinds)]
+    )
+    return ids, self_w
 
 
 # module-level default zoo + convenience API (what the integration hook imports)
