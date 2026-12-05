@@ -28,4 +28,4 @@ Branch claude/project-thread-a4e6s9, base main f37dd1bf. UNCERTIFIED, NOT TO MER
 
 Owed, scale (C+D condition 6, 2026-12-05): join_law_feed_column builds one RNG per sign-matched entry (~N k / 2 per unit). Trigger: a pool above 2,048 units or a per-unit draw above 1 s. A faster form is a new law name.
 Owed, adapter owner (C+D condition 5; D: a condition of ANY live use of the feed law): check_feed_record inside GrowthLoop / CanonicalGrowthAdapter admission (today the pilot driver checks after A's growth run, before any result is opened).
-| C+D second fold: driver excludes a structure-refused seed from every arm (named, counted) before any result; check_feed_record docstring (no threshold claim); prereg second-fold section with pin numbers | (this commit) | full pytest (ran test_join_law_feed, test_join_contrast_feed_pilot: pass), ruff; doc gates |
+| C+D second fold: driver excludes a structure-refused seed from every arm (named, counted) before any result; check_feed_record docstring (no threshold claim); prereg second-fold section with pin numbers | 9e78a87 | full pytest (ran test_join_law_feed, test_join_contrast_feed_pilot: pass), ruff; doc gates |
