@@ -262,3 +262,42 @@ unconditional cost co-primary; a new R as the base.
 
 `join_fed_unit`'s draw is layer-blind, which sits against P4d's anatomical map, and `docs/POLICIES.md` says growth
 into the reservoir awaits an owner-ratified target. That ratification belongs in the ask before any live join.
+
+## r3, 2026-12-05: folds from reviewers C and D's r2 read, plus amendment (d)
+
+**Where r3 and r2 disagree, r3 wins.**
+
+### r3.1 Starting return rows are ZERO (amendment 2026-12-05 (d), `evidence/g3-growth-loop.md` on PR 23)
+
+The law is written once in amendment (d); this section cites it and does not restate a second copy.
+- **Who writes the attachment rows:** the posing source (the posed actor that built the port), through
+  `GrownReturnPort(units, birth_rows, source_ids, source_signs, attachments, rule)`. Starting return weights are ZERO.
+  The port's update is additive and may leave zero, so the fixed-weights arm (learn switch off) reads as "no return".
+- **Red (zero start can learn):** within 10 rewarded episodes, at least one return weight exceeds 1% of the fallback
+  value below. Precondition: the target crosses threshold at least once in those 10 episodes; if it never does, the
+  result is "targets silent" and G5 D2 is NOT READ (not red).
+- **Fallback if the red fails:** the start becomes the port's own single-step size, `rule["lr"] * rule["a_plus"]` of
+  the rule it is built with, carrying the source's sign, under the port's registered bound. Disclosed in the record.
+
+### r3.2 Dev precondition per cell (amends r2.2 and r2.3)
+
+The in-brain precondition (a planted drive changes the answer) is checked per cell, S1C1 and S1C0, on dev seeds. If
+both cells are at chance on dev, D2 is NOT READ. If one cell is, the mean is still the primary and that cell's chance
+reading is disclosed. Power is computed on the mean at delta = 0.05.
+
+### r3.3 Rollback covers the port and the lake (amends r2.2)
+
+Each read snapshots and rolls back the intent learner, the grown output weights, the port's weights, and the lake
+rows the read wrote. **Red (digest equality):** a digest over (lake rows, learner state, port weights) taken before a
+read must equal the one after rollback; a planted read with the port's rollback removed must break it.
+
+### r3.4 Cost wording (corrects r2.2)
+
+"Off BOTH ends" in r2.2 reads "off EITHER end": cost is descriptive if the neutered arm never solves within B on more
+than three quarters of dev seeds, OR solves in the first exchange on more than three quarters.
+
+### r3.5 Permuted-weights diagnostic (report only, not gating)
+
+The trained port's weights permuted across targets WITHIN one source (so each source keeps its Dale sign), at matched
+total norm. Reported beside the primary; it says whether the learned target pattern, not just the weight mass,
+carries the effect. It does not change any verdict.
