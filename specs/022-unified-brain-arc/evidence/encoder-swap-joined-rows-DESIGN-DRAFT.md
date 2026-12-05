@@ -68,3 +68,68 @@ Until the journal is built, any swap on `Brain.reservoir` is refused by name, so
 - P2: the swap journal shares the join records' ordering; it is not a second journal.
 - Open for C and D: whether `fresh` (the swap control) should ever run on `Brain.reservoir`, or only on scratch pools.
   Proposed: scratch only (it is a control, and a control on the live brain destroys the transported rows' meaning).
+
+## r2, 2026-12-05: review fold 1 (reviewers C and D at 4840fd05)
+
+The keep rule is CONFIRMED by both: joined rows survive, a swap supplies base rows only, swaps share lake order with
+joins, the write is write-ahead, and any swap on the brain's pool is refused until the journal exists. Where r2 and
+sections 2-5 disagree, r2 wins.
+
+### r2.1 The base block lives in the lake (challenge a)
+
+A checksum cannot replay a swap: the row in section 3 stored only the crc of `w_b` and L, and nothing else holds those
+bytes once the encoder changes again. Replaced:
+- Every swap's base block (n0 x 64 float64, after rescaling, exactly as installed) is written ONCE as an IMMORTAL lake
+  record, `reservoir_encoder_block`, keyed by its sha256. The swap row cites that sha256 (strong hash, not crc32). A
+  block already in the lake (same sha256) is cited, not written again. If a later design keeps the trained encoder in
+  an existing immortal record, a transported swap cites that record and slice instead of copying it.
+- `fresh` stores no block: it is replayable from (recording seed, swap tag), which `fresh_encoder` already derives
+  deterministically. Its row carries those two values and the resulting `input_crc`.
+- **Cadence bound (C).** A block is n0 x 64 x 8 bytes (131 KiB at n0 = 256; it does not grow with joins, because joined
+  rows are never in a block). Swaps are rare by design: at most one per sleep, and only when an encoder transport is
+  registered (G1(c)'s copy/swap rows, G9's A3c). Any swap beyond one per sleep is refused by name. Storage is then
+  bounded by (sleeps x 131 KiB), with deduplication by hash. At millions of units, n0 stays the birth N, so the block
+  size does not scale with growth.
+
+### r2.2 Where `fresh` and other swaps may run (challenge b; C's reading)
+
+The rule is the HOME, not the pool: **no swap ever runs on a brain whose home is the live home.** On a scratch-home
+brain (a throwaway home), swaps on `Brain.reservoir` are allowed and journaled exactly as above. This keeps G9's
+transport-neuter arm A3c and its restart leg runnable (G9 R1.15). Scratch POOLS outside any brain stay as today
+(no journal, no lake). D had agreed "scratch pools only"; if D objects to C's reading on re-read, this paragraph goes
+back to the debate.
+
+### r2.3 Order is lake order (challenge c)
+
+`seq` is withdrawn. The order of joins, leaves and swaps is lake order itself: one ordered stream of this pool's
+`join`, `leave` and `reservoir_encoder_swap` rows. The reservoir record (`reservoir_carrier`) gains an explicit
+journal position, `structure_watermark`: the count of this pool's join, leave and swap rows applied at flush, in lake
+order. A restore replays rows up to that watermark, then checks the binding. Owned by the D3 thread's restore build
+(the same build as G9 section 6 item 22).
+
+### r2.4 Conditions (C)
+
+- **R-SWAP-UNJOURNALED, re-planted:** a swap whose journal write is made to fail (the block or row write raises). The
+  swap must NOT be applied: the in-memory `w_in` is unchanged and its `input_crc` equals the pre-swap value. Plus the
+  original case: a restore after a swap with no journal row names `input_crc` in its note.
+- **Input width change (widening to N_IN = 700, RIW) once joined rows exist.** A joined row is 64 wide today. Widening is
+  not a swap. It is a structure change that must state its own rule for joined rows before it lands, and this note does
+  not choose that rule. Until then, a widening on a pool holding any joined row is REFUSED by name, so it cannot
+  silently pad or truncate an earned row. RIW's thread owns the rule; G9 freezes at RIW's N (R1.11) and inherits it.
+- **Sleep transaction.** A swap runs INSIDE the sleep transaction, after the join reviews, and with the same retention
+  check a join has: if the sleep rolls back, the swap row and the block reference roll back with it. A swap outside
+  sleep is refused (this matches r2.1's cadence).
+- **Saved posed actors bind the encoder checksum.** Each swap changes `input_crc`, so every saved posed actor bound to
+  the old checksum is refused on load after the swap (C's open condition on PR 30). This is intended, and disclosed: a
+  swap invalidates saved actors, and the posed path re-solves on the new encoder. R-SWAP-REPLAY's planted case
+  includes one saved actor, refused after the swap and re-solved.
+- Disclosed: reviewer C did not read the `replace_encoder` / `transported_encoder` code; section 1's anchors are this
+  branch's, read by the author.
+
+### r2.5 Reds, updated
+
+R-SWAP-JOINED, R-SWAP-ORDER and R-SWAP-EXPLICIT stand. R-SWAP-UNJOURNALED is re-planted per r2.4. R-SWAP-REPLAY now
+reads the block from the lake by sha256 in a fresh process. New: **R-SWAP-LIVE-HOME** (a swap on a brain whose home is
+the live home is refused), **R-SWAP-CADENCE** (a second swap in one sleep is refused), **R-SWAP-ROLLBACK** (a rolled-back
+sleep leaves neither the swap row nor a dangling block reference applied), and **R-WIDEN-JOINED** (a widening on a pool
+with a joined row is refused).
