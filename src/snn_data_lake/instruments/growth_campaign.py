@@ -31,9 +31,10 @@ from pathlib import Path
 from unittest import mock
 
 from snn_data_lake.growth import capacity_certificate
-from snn_data_lake.growth.grown_code import GrownUnit, admit_rows
+from snn_data_lake.growth.grown_code import GrownUnit, _drive, admit_rows
 from snn_data_lake.growth.growth_loop import GrowthLoop, label_probabilities, trace_train
 from snn_data_lake.infra import paired_statistic as pc
+from snn_data_lake.instruments import delayed_cue as dc
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.readout.interaction_learning import text_features
 from snn_data_lake.readout.posed_problem import chat_grown_drives, unit_rows, units_from_rows
@@ -354,9 +355,9 @@ class ArmLearner:
 
     @property
     def segment(self):
-        return tuple(
-            units_from_rows(self.learner._g9_context["units"], len(self.learner.responses))
-        )
+        context = self.learner._g9_context  # None = the port absent (C16's NONE cell): no segment
+        rows = context["units"] if context is not None else []
+        return tuple(units_from_rows(rows, len(self.learner.responses)))
 
     def diagnose(self):
         """2.4 on the CURRENT code (frozen + grown segment); no history form (probe-only reader)."""
@@ -593,6 +594,130 @@ def presized_outcome(arm_name, make_arm, targeted, *, budget, batch=9, source=No
     return {"solved": False, "future_solved": False, "size": None, "state": "UNSOLVED"}
 
 
+# ---- C16: the grown-segment port's positive control (2.9 row C16; record g3-c16-port-control-1205.md) ------
+C16_SEEDS = tuple(range(9900, 9908))  # the row's fixture seeds
+#: problem id -> `delayed_cue.witness_units` name
+C16_PROBLEMS = {"c1d": "c1d", "i.S0C1": "S0C1", "ii.xor": "ii"}
+C16_CELLS = ("WITNESS", "MASKED", "INCAPABLE", "NONE", "DECOY", "WITNESS_STACK")
+C16_REDS = (
+    "MASKED",
+    "INCAPABLE",
+    "NONE",
+)  # must stay unsolved; DECOY and WITNESS_STACK are reported only
+
+
+class C16Refused(ValueError):
+    """A planted unit cannot be expressed as a first-crossing grown unit on this problem's taught texts."""
+
+
+def c16_embed(arm, uid, w, fires):
+    """The grown unit with input weights `w` that spikes on exactly the taught texts where `fires(phi)` holds.
+    A grown unit fires at the FIRST step in its window whose drive reaches threshold, so its threshold is the
+    midpoint between the lowest peak drive of a firing text and the highest of a non-firing one (label-free);
+    no such gap -> C16Refused. Window = the learner's t_post, the step the witness's static code is read at."""
+    learner = arm.learner
+    window, zero = int(learner.t_post), (0.0,) * len(learner.responses)
+    probe = GrownUnit(uid, tuple(w), 0.0, window, 1, zero)
+    on, off = [], []
+    for text in sorted(set(arm.texts)):
+        ranks = list(learner.encode(text_features(text, learner.n_in)))
+        peak = max(_drive(probe, ranks, learner.tau, t) for t in range(1, window + 1))
+        (on if fires(dc.code(text)) else off).append(peak)
+    if not on or not off or min(on) <= max(off):
+        raise C16Refused(f"unit {uid}: no threshold separates firing from non-firing taught texts")
+    return GrownUnit(uid, tuple(w), (min(on) + max(off)) / 2, window, 1, zero)
+
+
+def c16_units(arm, cell, witness_name):
+    """The planted segment of one cell. WITNESS: G2's two hand units. MASKED: the same units silenced.
+    INCAPABLE: equal count and norm, unit i reading ONE word slot (the i-th synapse the witness reads).
+    DECOY: G2's random units from the arm's seed. NONE: no segment."""
+    if cell == "NONE":
+        return ()
+    witness = dc.witness_units(witness_name)
+    if cell == "DECOY":
+        planted = dc.decoy_units(sorted(set(arm.texts)), len(witness), arm.seed)
+    elif cell == "INCAPABLE":
+        planted = []
+        for i, unit in enumerate(witness):
+            slots = [j for j, x in enumerate(unit.w) if x != 0.0]
+            w = [0.0] * len(unit.w)
+            w[slots[i % len(slots)]] = sum(x * x for x in unit.w) ** 0.5
+            planted.append(dc.ThresholdUnit(w, 0.0))
+    else:
+        planted = witness
+    units = tuple(c16_embed(arm, i, u.w, u.fires) for i, u in enumerate(planted))
+    return tuple(u.silenced() for u in units) if cell == "MASKED" else units
+
+
+def c16_cell(problem_id, seed, cell, *, epochs=EPOCHS):
+    """One (problem, seed, cell) run: the bare learner (canonical incumbent, plasticity stack off; WITNESS_STACK
+    keeps the stack) reads the planted units through the port and is taught one attempt of `epochs`; future is
+    read once, only after a validation solve. INCAPABLE's certificate is read BEFORE teaching."""
+    if cell not in C16_CELLS:
+        raise ValueError(f"unknown C16 cell {cell!r}")
+    if seed not in C16_SEEDS:
+        raise PermissionError(f"C16 runs on fixture seeds {C16_SEEDS[0]}-{C16_SEEDS[-1]} only")
+    learner = tp.canonical_incumbent(seed)
+    if cell != "WITNESS_STACK":
+        learner.stack = None
+    arm = ArmLearner(learner, tp.PROBLEMS[problem_id], seed)
+    row = {"problem": problem_id, "seed": seed, "cell": cell}
+    try:
+        name = C16_PROBLEMS[problem_id]
+        units = c16_units(arm, "WITNESS" if cell == "WITNESS_STACK" else cell, name)
+    except C16Refused as refused:
+        return {**row, "state": "REFUSED", "why": str(refused)}
+    arm._install(units)
+    if cell == "NONE":
+        learner._g9_context = None  # the port None: the incumbent itself
+    else:
+        row["diagnosis"] = arm.diagnose()
+    solved = arm.attempt(epochs)
+    return {
+        **row,
+        "state": "SOLVED" if solved else "UNSOLVED",
+        "epochs": arm.attempts[-1]["epochs"],
+        "future_solved": solved and arm.future_solved(),
+    }
+
+
+def c16_verdict(rows):
+    """Per problem: PASS iff WITNESS solves validation and future on every C16 seed, every red cell is UNSOLVED
+    on every seed and every INCAPABLE certificate read CAPACITY; REFUSED iff a WITNESS embedding was refused;
+    INCOMPLETE on a missing cell; else RED."""
+    out = {}
+    for pid in sorted({r["problem"] for r in rows}):
+        got = {(r["seed"], r["cell"]): r for r in rows if r["problem"] == pid}
+        need = [(s, c) for s in C16_SEEDS for c in ("WITNESS", *C16_REDS)]
+        if any(k not in got for k in need):
+            out[pid] = "INCOMPLETE"
+        elif any(got[s, "WITNESS"]["state"] == "REFUSED" for s in C16_SEEDS):
+            out[pid] = "REFUSED"
+        else:
+            ok = all(
+                got[s, "WITNESS"]["state"] == "SOLVED" and got[s, "WITNESS"]["future_solved"]
+                for s in C16_SEEDS
+            )
+            ok = ok and all(got[s, c]["state"] == "UNSOLVED" for s in C16_SEEDS for c in C16_REDS)
+            ok = ok and all(got[s, "INCAPABLE"]["diagnosis"] == "CAPACITY" for s in C16_SEEDS)
+            out[pid] = "PASS" if ok else "RED"
+    return out
+
+
+def c16_campaign(out_path, *, problems=tuple(C16_PROBLEMS), seeds=C16_SEEDS):
+    """Run every (problem, seed, cell) and append one JSON row each to `out_path`; returns the verdicts."""
+    import json
+
+    rows = []
+    with open(out_path, "a", encoding="utf-8") as fh:
+        for pid, seed, cell in itertools.product(problems, seeds, C16_CELLS):
+            rows.append(c16_cell(pid, seed, cell))
+            fh.write(json.dumps(rows[-1], sort_keys=True) + "\n")
+            fh.flush()
+    return c16_verdict(rows)
+
+
 def main():
     """Self-check: the penalty grid, the restricted score, ruling 9 vs 9a on a degenerate sample, the verdict
     on a planted pass, preflight's refusals and the child's refusal without a home."""
@@ -635,4 +760,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["c16"]:
+        print(c16_campaign(sys.argv[2]))
+    else:
+        main()
