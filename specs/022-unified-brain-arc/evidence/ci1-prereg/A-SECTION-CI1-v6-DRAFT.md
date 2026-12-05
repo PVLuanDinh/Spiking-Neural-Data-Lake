@@ -238,4 +238,8 @@ plant (R4.8) is CONFIRMED by both. Built in the cloud on synthetic fixtures only
   (`test_invariance_record_restored_vs_reset_pool`); R4.8's deletion of 3.4 holds only while that check reads equal. (c) Presized controls are sized to
   the RAW L peak (R4.7: duplicates counted); this is conservative for g (controls get at least as many units as E's
   distinct units), and n_units_distinct is printed beside it.
-- Code head for this round: 38a63c98 (LT2), 6ce81389 (runner, script). Tests run in the cloud: listed in the push note.
+- Code head for this round: 38a63c98 (LT2), 6ce81389 (runner, script), e6e8bf8d (this text, `invariance` command).
+  Run in the cloud (Python 3.14t, 4 cores, synthetic only): tests/test_ci1_*.py + test_ci0_presize.py, 90 passed;
+  `ci1_preseed --run`: SUMMARY OK, 47 rows, 0 owed. NOT run: the full battery, run_selfchecks, the timing/pool tests, any
+  real-data cell; run_ci1.py's new paths were syntax-checked only, and the calibration script was exercised with a stub
+  interpreter. All owed on Luan's machine.
