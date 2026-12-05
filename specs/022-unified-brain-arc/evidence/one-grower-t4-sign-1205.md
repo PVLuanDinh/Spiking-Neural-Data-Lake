@@ -73,3 +73,10 @@ so one row's accuracy has a standard error up to sqrt(0.25 / 60) = 0.065, and a 
 interval go to the owner whatever the verdict. **No A/B seed runs until the owner's line on the margin arrives.**
 T4 is added to the T0/T1 fingerprint re-pin owed on the owner's machine.
 
+
+*Dated 2026-12-05 08:33Z, before any A/B seed runs:* the owner approved the regression line as put ("I approve both
+as recommended"): a drop of more than 0.02 in held-out accuracy is a regression that goes to the owner. The margin
+of section 2 stands at -0.02 as the owner's value. Runner `tools/t4_sign_ab.py` (code d4b51447), results to
+`evidence/t4-ab/ab.jsonl`; the secondary L1c margin for the signed readout to `evidence/t4-ab/l1c-signed.jsonl`
+(`tools/l1c_margin_campaign.py`, seeds 4000-4039, reported only). The mean d and its interval go to the owner
+whatever the verdict.
