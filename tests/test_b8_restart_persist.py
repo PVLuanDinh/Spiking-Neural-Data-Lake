@@ -1,16 +1,20 @@
-"""B8: what a default restart reads back (read-only status probe).
+"""B8: what a default restart reads back (read-only status probe, and the test that pins it).
 
-Interpreters share throwaway NORD_HOMEs. Child A runs a persisted brain for `--ticks` ticks and lists
-every _T_STATE name it left in the lake (with a digest of each name's last blob) and the record count
-of every tag. Child B, on a COPY of that home, constructs a brain with the DEFAULT environment (only
-NORD_HOME set), lists every state name its construction read, then ticks on through its first whole
-subjective night (the nightly skills restore lazily, at the first sleep) and lists what that read, and finally
-which of A's records it REPLACED. A name A wrote that B never read is learned state a default restart
-does not carry; one B also replaced is learned state the restart overwrote. Child B runs a second
-time, on a second copy, with NORD_TIME_CELLS_RESTORE=1. Changes no default and writes nothing outside
-the temp homes.
+Throwaway NORD_HOMEs only. Child A runs a persisted brain for `--ticks` ticks and lists every
+_T_STATE name it left in the lake (with a digest of each name's last blob) and the record count of
+every tag. Child B, on a COPY of that home, builds a brain with the DEFAULT environment (only
+NORD_HOME set), lists every state name its construction read, ticks on through its first whole
+subjective night (the nightly skills restore lazily, at sleep entry), lists what that read, and
+finally which of A's records it REPLACED. A name A wrote and B never read is learned state a default
+restart does not carry; one B also replaced is learned state the restart overwrote. Child B runs a
+second time, on a second copy, with NORD_TIME_CELLS_RESTORE=1. Changes no default.
 
-    PYTHONUTF8=1 PYTHONPATH=src python tools/b8_restart_persist.py --ticks 1000 --day-period 200
+    PYTHONUTF8=1 PYTHONPATH=src python tests/test_b8_restart_persist.py --ticks 1000
+
+The test pins the status as found on 2026-12-05 (specs/022-unified-brain-arc/evidence/
+b8-restart-persist-1205.md): without NORD_TIME_CELLS_RESTORE=1 a restart reads neither the grown
+time-cell ladder nor the arm's coverage ledger, and overwrites both; with it, every learned state
+name is read back. It goes red the day either changes: whoever changes it updates the record.
 """
 
 import argparse
@@ -21,6 +25,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+import pytest
 
 SRC = str(Path(__file__).resolve().parents[1] / "src")
 
@@ -51,7 +57,8 @@ for _ in range({ticks}):
 st = b.state()
 tags, names = _scan(home)
 out = {{"nights": int(b._nights), "tags": tags, "state_last_digest": names,
-        "time_cells_width": st.get("time_cells_width"), "time_cells_grown": st.get("time_cells_grown")}}
+        "time_cells_width": st.get("time_cells_width"),
+        "time_cells_grown": st.get("time_cells_grown")}}
 print("@@A@@" + json.dumps(out, sort_keys=True, default=str))
 """
 )
@@ -132,6 +139,29 @@ def probe(ticks, day_period, seed=0):
             boot = _run(CHILD_B.format(**fmt), b_home, "@@B@@", env)
             arms[arm] = {"boot": boot, "verdict": _verdict(wrote, boot)}
     return {"args": fmt, "wrote": wrote, "arms": arms}
+
+
+# Read lazily by RecallTrace at the every-4th-night consolidation: a one-night run never reaches it.
+_LAZY = {"recall_trace.json"}
+
+
+@pytest.mark.slow
+@pytest.mark.pool
+def test_default_restart_drops_time_cells_and_coverage():
+    got = probe(ticks=60, day_period=20)
+    assert got["wrote"]["time_cells_width"] > 64, (
+        "the driven brain grew no time cell: nothing to carry"
+    )
+    default = got["arms"]["default"]["verdict"]
+    assert set(default["not_read"]) - _LAZY == {"coverage_cells", "time_cells.json"}
+    assert set(default["overwritten_unread"]) == {"coverage_cells", "time_cells.json"}
+    assert got["arms"]["default"]["boot"]["notes"]["time_cells_width"] == 64
+    restore = got["arms"]["time_cells_restore"]
+    assert (
+        set(restore["verdict"]["not_read"]) <= _LAZY
+        and not restore["verdict"]["overwritten_unread"]
+    )
+    assert restore["boot"]["notes"]["time_cells_width"] == got["wrote"]["time_cells_width"]
 
 
 def main(argv=None):
