@@ -1,4 +1,4 @@
-# Keep the journal out of memory (bounded boot, piece 2) -- design r1 (2026-12-05)
+# Keep the journal out of memory (bounded boot, piece 2) -- design r2 (2026-12-05)
 
 Owner: Luan, 2026-12-04, "Both" (piece 1 bounded boot now; piece 2 = stop keeping the journal in memory, a
 reviewed design first, then a build). Design only. Nothing is built before Luan has read section 0.
@@ -8,7 +8,8 @@ over hydrate, decode error on a re-walk reads as a prefix change). Written in a 
 owner's machine; claude-mem (local plugin) was not reachable, so the repo's records were used. Code claims were read
 at 2d295b60. Timings marked "cloud" are from a synthetic lake on Python 3.13 (no 3.14t, no torch): ratio guides only.
 
-r1 folds cloud reviewer A (CHALLENGE) and cloud reviewer B (CHALLENGE) on r0 (9ea04651); the fold log is at the end.
+r1 folded cloud reviewers A and B (both CHALLENGE) on r0 (9ea04651); r2 folds reviewer B's CONFIRM-with-holes on r1
+(b1988754). Fold logs are at the end.
 
 ## 0. For Luan: what this changes (read before the build)
 
@@ -16,7 +17,7 @@ The lake (`brain_lake.bin`) stops being held in memory. Today the shared reader 
 (measured 594 B per record, 1.19x the lake on disk). After this piece it holds a 16-byte fingerprint per record for the
 duplicate check, and every read goes to disk.
 
-Four things change that are yours to see:
+Five things change that are yours to see:
 
 1. **The duplicate check becomes probabilistic.** Today a write is skipped only if a byte-identical record exists. After
    this, it is skipped if a record with the same 128-bit fingerprint exists. If two different records ever share one,
@@ -44,6 +45,13 @@ Four things change that are yours to see:
    duplicate check; learner events carry unique ids and are refused as duplicates when read anyway. Dropping the check
    for other types would cut the fingerprint memory and rebuild time, but it changes what gets written (a repeated
    identical autobiographical episode would be stored twice). Worth it only past about 1e8 records.
+5. **An existing never-forget hole is closed (a fix, so a behaviour change).** Today sleep compaction reads the lake,
+   then rewrites it; a record another thread or process appends between the read and the rewrite is not among the
+   survivors and is silently dropped (reviewer B, read in the code; whether a chat write lands during a sleep compaction
+   is inferred). After this piece the compaction copies any such late records onto the end of the new file, under the
+   log lock, just before it swaps the file in (M1). Writes wait only for that last step (milliseconds plus one fsync),
+   not for the whole compaction. The alternative, holding the lock for the whole compaction, stalls every write for
+   about 6 s on today's lake and minutes at a billion records; not recommended.
 
 Cost (estimate; measured on your machine before the landing ask): each full read of the lake costs about 0.4 us per
 record more (owner box 2026-10-17: 2.9-3.5 s from disk vs 0.2-0.6 s from memory on 8.0M records; cloud: 0.38 s vs
@@ -113,8 +121,11 @@ reads one chunk (4 MiB) at a time by offset: under `_lock` it opens the file, ch
 start, reads, and closes; only then does it hand out that chunk's records. A frame that spans chunks is carried into
 the next read. The walk stops at the file size seen when it started (the snapshot a resident list gives readers today),
 with today's torn-frame rules (short head, zero length, short payload stop it; nothing is repaired). If the inode
-changed between chunks (a `rewrite`, which always replaces the file), the walk raises "lake changed during walk"
-instead of mixing two files. Because no handle is open while a caller works on a record, and `rewrite` holds `_lock`
+changed between chunks (a `rewrite`, which always replaces the file), or the file is now smaller than at the walk's
+start (an in-place truncation, such as another process's torn-tail repair; reviewer B, Low 3), the walk raises "lake
+changed during walk" instead of mixing bytes. Both come from the one `fstat` the chunk read already makes. Residual: an
+in-place edit that keeps the inode and does not shrink the file, the blind spot `stale()` already states; checked boot
+re-walks still catch it by their digest. Because no handle is open while a caller works on a record, and `rewrite` holds `_lock`
 around `os.replace`, a compaction can no longer collide with a walk on Windows, nested walks hold nothing, and a caller
 that raises mid-walk leaves no handle behind (reviewers A and B, High). `_replace`'s 5 s retry is unchanged. Cloud: the
 chunked reader is 1.3x faster than today's disk walk (0.29 s vs 0.38 s per 1M records).
@@ -151,6 +162,16 @@ Memory fixes (in scope, because without them the process peak is not bounded; re
   pass B: stream every record that survives), chained with the fact survivors. Residual, named: the caller's fact list
   (`klog.consolidate(list(klog.replay()))`, `brain.py` sleep `records = list(klog.replay())`) and the immortal check's
   key set are O(facts) as dicts. Not fixed here (it is the sleep policy's interface); measured and reported.
+  **Locking (reviewer B, Medium 2): tail carry-over.** The two walks and the streaming write run WITHOUT `_lock`, over
+  the snapshot (size S, inode I) taken at the first walk's start. Then, under `_lock`: if the path's inode is no longer
+  I, or its size is below S, the compaction aborts (temp file removed, lake untouched, reported). Otherwise every
+  complete frame from S to the current end is appended to the temp file unchanged (these are records written during
+  the compaction; keeping them is the safe direction), their fingerprints join the new base, then fsync and
+  `os.replace`, all inside the lock. A torn final frame in that tail is not copied (it is what `_repair_torn_tail` would
+  cut). This closes today's hole (a record appended between consolidate's read and rewrite's replace is dropped) for
+  writers on this instance, on the dedup=False `GoalStore` instance and in other processes alike, because it works from
+  the file's size, not from who holds the lock. Lock held for the tail copy, one fsync and the replace. Rejected:
+  holding `_lock` for the whole compaction (closes the hole, but stalls every write about 6 s today, minutes at 1e9).
 - **M2, `load_episodes(limit=n)` keeps a `deque(maxlen=n)`** instead of decoding everything and slicing. Boot's
   `_restore_episodes` then holds `cap` episodes, not the lake's. The no-limit callers (deep recall) are unchanged.
 
@@ -169,6 +190,10 @@ Walk cuts:
   `GoalStore` write (and any other process's append) costs a full rebuild: today two passes and a set, after D1 also a
   hash of every record and a sort (+7 s at 8M records, about 10 minutes at 1e9). Residual: the same in-place-edit blind
   spot `stale()` already states. Build step 1 also counts how often a live daemon rebuilds, with and without C4.
+  **Torn tail (reviewer B, Medium 1):** catch-up adopts the new tail only if it ends exactly on a complete frame at the
+  current file size. A short head, a zero length or a short payload anywhere in the new tail means a writer is
+  mid-append or crashed there, and `_log()` does the full rebuild instead, so `_repair_torn_tail` runs exactly as it
+  does today.
 
 Recommended for this build: D1-D5, M1, M2, C1, C2, C4. C3 only if piece 1 takes it.
 
@@ -254,7 +279,12 @@ terms, and the build reports them separately.
   refused: proves the test sees a collision); drop the delta (a same-session duplicate lands); merge without the delta
   (a duplicate of a pre-merge write lands).
 - **Stale and catch-up reds.** binlog's existing `stale()` properties stay green; `_last` not updated by `extend` reds;
-  C4 adopting a tail after an equal-size rewrite reds (must rebuild).
+  C4 adopting a tail after an equal-size rewrite reds (must rebuild); C4 meeting a torn tail (a half-written frame from
+  another process) reds unless it rebuilds and the torn frame is repaired.
+- **Compaction reds.** A record appended by another thread (and by the dedup=False instance, and by a second process)
+  between consolidate's first walk and its replace survives the compaction (today's code: red, the record is dropped);
+  a rewrite or truncation by another writer during the compaction aborts it with the lake untouched; a walk that sees
+  the file shrink between chunks raises.
 - **Walk reds (Windows, owner machine).** A compaction during a walk and during a nested walk succeeds; the walk raises
   rather than mixing files; a caller that raises mid-walk leaves no open handle.
 - **Memory.** Residency R right after `home._log()` in a fresh process, 5k/50k/500k: R <= 20 B per record; peak during
@@ -285,3 +315,10 @@ took it. 10. Memory and cost runs (owner box, heavy-run lock). One change per co
 - B Low 7 and A's proof statement -> rule described as of 2d295b60; C1's loss narrowed; framed digest already adopted by
   piece 1 (r0 section 6 item 3 dropped).
 - B addition (`_g9_birth_records` per posed event) -> section 2 and g in section 4.
+
+## Fold log (r2, reviewer B on r1: CONFIRM with three holes)
+
+- B Medium 1 (C4 must not adopt a torn tail) -> C4 rebuilds unless the new tail ends on a complete frame; red added.
+- B Medium 2 (compaction lock; existing drop-a-late-write hole) -> tail carry-over under `_lock` at the end of M1;
+  section 0 item 5 for Luan; whole-compaction lock rejected with its cost; reds added.
+- B Low 3 (in-place change keeps the inode) -> D2 also refuses a walk when the file shrank; residual stated.
