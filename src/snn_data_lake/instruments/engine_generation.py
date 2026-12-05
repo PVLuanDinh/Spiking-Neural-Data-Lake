@@ -43,8 +43,9 @@ NOT ON PATH (recorded in every receipt, never faked): see NOT_ON_PATH.
 UNTIL THE BINDING (T6b's owner-binding line): a sitting teaches the bare learner and no unit is grown, so the
 units-admitted record reads zero and B inside a sitting is only a presentation cap (teach_ticks x presentations);
 the binding compute limit is G. `keep` forks one mini-generation per copy (wake, sittings, sleep under the same G
-and B), then sits the KEEP problems one after another on that copy, equally for before and after; that compute is
-counted and owed equally to every selecting arm, shams included. `exam_copy` hashes the whole home twice per copy,
+and B), equally for before and after; that compute is
+counted and owed equally to every selecting arm, shams included; each KEEP problem then sits on its own fresh
+copy of the forked state. Training and selection CPU and ticks are kept apart (`totals`). `exam_copy` hashes the whole home twice per copy,
 which grows with the lake (a pilot price line). The scorer is given the ROOT (`scorer_homes`), not one home.
 
 Scaffolding under P0's guard: no campaign calls it and it claims no capability. Throwaway homes only.
@@ -226,15 +227,21 @@ def home_digest(path):
     return h.hexdigest()
 
 
-def in_process_growth():
-    """The positive half of the child-process guard: refuse the self-build switch (NORD_SELFMOD=1 runs the
-    gate in a child) and make the growth tree's only child-process backend (brian2_backend's reference
-    child) refuse inside this process. A child that starts and exits mid-sitting elsewhere is NOT seen
-    by the end-of-sitting child count; the driver's outside reading is the backstop for what it can see."""
+def refuse_selfmod():
+    """Checked BEFORE make_brain (driver and examinee): NORD_SELFMOD=1 runs self-build in a child."""
     if os.environ.get("NORD_SELFMOD") == "1":
         raise EngineRefused(
             "NORD_SELFMOD=1 runs self-build in a child process: refused for a G10 sitting"
         )
+
+
+def in_process_growth():
+    """The positive half of the child-process guard: refuse the self-build switch, and make the growth
+    backend's reference child (brian2_backend) refuse inside this process. Not every child path is
+    covered: Grower._code_commit runs git when legacy rows are written, and a child that starts and exits
+    mid-sitting elsewhere is NOT seen by the end-of-sitting child count; the driver's outside reading is
+    the backstop for what it can see."""
+    refuse_selfmod()
     from snn_data_lake.growth import brian2_backend
 
     def refused(*_a, **_k):
@@ -260,16 +267,22 @@ def children():
     return len(psutil.Process().children(recursive=True))
 
 
+#: the examinee's last stderr line: RECEIPT_PREFIX + JSON {"acked", "ticks", "cpu_s"}
+RECEIPT_PREFIX = "EXAMINEE-RECEIPT "
+
+
 def examinee_session(home, seed, B, teach_ticks, settings, dotted, inp, out, take):
     """The examinee: boot the brain on `home` (a COPY), apply the settings, refuse any child process, then
     `take(inp, out, route, teach, stop=(BudgetSpent,))` (sealed_exam.take) with a teach that charges
     `teach_ticks` to a fresh budget B before it teaches, so B stops the sitting and the scorer closes it
-    censored. Returns {"acked", "ticks"}."""
+    censored. Returns {"acked", "ticks", "cpu_s"} (the examinee's own process CPU, for keep's totals)."""
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.substrate.home import assert_not_live_home
 
     os.environ["NORD_HOME"] = assert_not_live_home(str(home))
+    cpu0 = time.process_time()
     previous = None
+    refuse_selfmod()
     brain = make_brain(seed=int(seed), persist=True)
     try:
         if brain._r2_fault is not None:
@@ -289,7 +302,11 @@ def examinee_session(home, seed, B, teach_ticks, settings, dotted, inp, out, tak
         acked = take(inp, out, reader.route, teach, stop=(BudgetSpent,))
         if children():
             raise EngineRefused("the examinee holds a child process at the end")
-        return {"acked": acked, "ticks": budget.spent}
+        return {
+            "acked": acked,
+            "ticks": budget.spent,
+            "cpu_s": round(time.process_time() - cpu0, 3),
+        }
     finally:
         restore_growth_backend(previous)
         brain.close()
@@ -319,6 +336,8 @@ class CarriedLakeEngine:
         fresh_process=True,
         settings=None,
         apply_settings=None,
+        home=None,
+        selector=None,
     ):
         if mode not in MODES:
             raise ValueError(f"unknown mode {mode!r}; one of {MODES}")
@@ -342,7 +361,12 @@ class CarriedLakeEngine:
         if (settings is None) != (apply_settings is None):
             raise ValueError("settings and apply_settings ('module:function') come together")
         self.settings, self.apply_settings = settings, apply_settings
-        self._exam_n, self._home_fixed, self._growth_backend = 0, None, None
+        self._exam_n, self._growth_backend = 0, None
+        self._home_fixed = None if home is None else Path(home)  # a fork's exam copy
+        self.selector = selector  # selector(engine, g): runs between close and reboot (e.g. keep)
+        # reviewers A+B: training and selection compute read separately, every tick reported
+        self.cpu = {"training": 0.0, "selection": 0.0}
+        self.ticks = {"training": 0, "selection": 0}
         self.brain, self.generation, self.budget = None, 0, None
         self.calls = 0  # the driver's own count of brain.tick() calls, whatever the brain reports
         self._active, self.gen_base, self.gen_budget = None, None, None
@@ -364,6 +388,7 @@ class CarriedLakeEngine:
         from snn_data_lake.substrate.home import assert_not_live_home
 
         os.environ["NORD_HOME"] = assert_not_live_home(str(self.home(g)))
+        refuse_selfmod()
         self.brain = make_brain(seed=self.seed, persist=True)
         if self.brain._r2_fault is not None:
             raise EngineRefused(f"boot refused R2: {self.brain._r2_fault}")
@@ -452,7 +477,9 @@ class CarriedLakeEngine:
     def _generation_step(self, phase, n, kind):
         """Generation wake/sleep: the ticks come out of the reserved base (they always run); replay draws on
         the rest of G, and replay it cannot pay is not run and is recorded, never raised."""
+        cpu0 = time.process_time()
         self.step(phase, n, kind, budget=self.gen_base, replay_budget=self.gen_budget)
+        self._cpu("training", cpu0)
         self.generation_ticks[self.generation] = self._gen_ticks()
 
     def _gen_ticks(self):
@@ -493,14 +520,22 @@ class CarriedLakeEngine:
             "ticks": self.budget.spent,
             "by_kind": dict(self.budget.by_kind),
             "B": self.B,
-            "cpu_s": round(time.process_time() - cpu0, 3),
+            "cpu_s": self._cpu("training", cpu0),
             "admitted": len(arm.segment) - size0,
         }
+        self.ticks["training"] += self.budget.spent
         self.budget = None
         return out
 
+    def _cpu(self, kind, since):
+        spent = time.process_time() - since
+        self.cpu[kind] += spent
+        return round(spent, 3)
+
     def between(self, g, learner, ledger):
         receipt = self._close_generation(g)
+        if self.selector is not None:  # selection runs on the closed state, before the next boot
+            receipt["selection"] = self.selector(self, g)
         if self.mode == "AMNESIC":
             self.brain = None
             return learner, ledger  # run_stream makes the fresh learner and ledger itself
@@ -554,6 +589,7 @@ class CarriedLakeEngine:
         G and B as training (reviewers A+B on PR 40: a sitting alone only teaches, so settings that act
         through sleep, replay or growth would always read "no gain"). Returns its rows and receipt; the
         compute is counted there and must be given equally to every arm that selects, shams included."""
+        cpu0 = time.process_time()
         fork = CarriedLakeEngine(
             self.root,
             self.seed,
@@ -569,12 +605,22 @@ class CarriedLakeEngine:
             fresh_process=False,
             settings=settings,
             apply_settings=self.apply_settings if settings is not None else None,
+            home=copy,
         )
-        fork._home_fixed = Path(copy)
         with fork:
             ixn = fork._boot(0)
             rows = [fork.runner(self.bind(ixn, tp.PROBLEMS[pid], sd), None) for pid, sd in sittings]
-        return {"rows": rows, "receipt": fork.receipts[0], "calls": fork.calls}
+        receipt = dict(fork.receipts[0], fork=True, source_generation=self.generation)
+        receipt.pop("generation", None)
+        ticks = fork.ticks["training"]
+        self.ticks["selection"] += ticks
+        return {
+            "rows": rows,
+            "receipt": receipt,
+            "calls": fork.calls,
+            "ticks": ticks,
+            "cpu_s": self._cpu("selection", cpu0),
+        }
 
     def scorer_homes(self):
         """What the scorer's disjointness check must be given: the ROOT (it holds the arm's homes and every
@@ -583,16 +629,51 @@ class CarriedLakeEngine:
 
     def keep(self, g, problems, before, after, sit, mini=()):
         """KEEP problems under `before` and `after` settings from the SAME state (two copies of home(g)).
-        On each copy a forked mini-generation (`mini` sittings, see fork_generation) runs first, then
-        `sit(copy, settings, problem, homes)` sits the problems one after another on that copy (equal for
-        before and after); `homes` is `scorer_homes()`, for the scorer's check_sealed. Returns
-        {"before": [...], "after": [...], "fork": {"before": ..., "after": ...}}."""
+        On each side a forked mini-generation (`mini` sittings, see fork_generation) runs once on a copy,
+        then each problem sits on its OWN fresh copy of that forked state (PR 28's one fresh copy per
+        problem), via `sit(copy, settings, problem, homes)`; `homes` is `scorer_homes()`, for the scorer's
+        check_sealed. `sit` returns a mapping carrying the sitting's "ticks" (teach ticks charged) and "cpu_s"
+        (the examinee process's CPU; the examinee prints both on stderr after RECEIPT_PREFIX); keep adds them
+        to selection, beside its own CPU, so `totals()` holds every KEEP and EXAM sitting (reviewers A+B).
+        Returns {"before": [...], "after": [...], "fork": {"before": ..., "after": ...}}."""
         out = {"fork": {}}
         for name, settings in (("before", before), ("after", after)):
-            with self.exam_copy(g) as copy:
-                out["fork"][name] = self.fork_generation(copy, settings, mini)
-                out[name] = [sit(copy, settings, p, self.scorer_homes()) for p in problems]
+            with self.exam_copy(g) as forked:
+                out["fork"][name] = self.fork_generation(forked, settings, mini)
+                cpu0 = time.process_time()
+                out[name] = []
+                for p in problems:  # PR 28: one fresh copy per problem, of the forked state
+                    self._exam_n += 1
+                    copy = self.root / f"{forked.name}-sit-{self._exam_n}"
+                    shutil.copytree(forked, copy)
+                    try:
+                        row = sit(copy, settings, p, self.scorer_homes())
+                        self._count_sitting(row)
+                        out[name].append(row)
+                    finally:
+                        shutil.rmtree(copy, ignore_errors=True)
+                self._cpu("selection", cpu0)
         return out
+
+    def _count_sitting(self, row):
+        """A KEEP/EXAM sitting runs in its own process: its teach ticks and examinee CPU are counted in
+        selection from the row `sit` returns; a row without them is refused, never counted as zero."""
+        try:
+            ticks, cpu = row["ticks"], row["cpu_s"]
+        except (KeyError, TypeError):
+            raise EngineRefused("a sitting row must carry its 'ticks' and 'cpu_s'") from None
+        if type(ticks) is not int or ticks < 0 or not isinstance(cpu, (int, float)) or cpu < 0:
+            raise EngineRefused(f"a sitting's ticks/cpu_s are malformed: {ticks!r}, {cpu!r}")
+        self.ticks["selection"] += ticks
+        self.cpu["selection"] += float(cpu)
+
+    def totals(self):
+        """Every tick and CPU second this arm spent, training and selection apart, for the rung 2
+        contrast's compute line (reviewer B). Selection holds: the forked mini-generations' ticks and this
+        process's CPU for them; every KEEP/EXAM sitting's teach ticks and its examinee process's CPU (from
+        the row `sit` returns); this process's CPU around the sittings (copies). Not included: the scorer's
+        own CPU and the disk copies' I/O wait."""
+        return {"ticks": dict(self.ticks), "cpu_s": {k: round(v, 3) for k, v in self.cpu.items()}}
 
     def finish(self):
         """Sleep and close the last generation (run_stream calls no `between` after it)."""
@@ -605,6 +686,7 @@ class CarriedLakeEngine:
         closed, posed = learner_digest(self.brain.brain._ixn), posed_digest(self.brain)
         home = self.home(g)
         self.brain.close()
+        self.brain = None
         self._check_meters()  # a replay attempted during close() was not run: refuse
         receipt = {
             "generation": g,
@@ -619,6 +701,7 @@ class CarriedLakeEngine:
             "metered_sites": sorted(METERED_SITES),
         }
         self.replay_refused.clear()
+        self.ticks["training"] += self.gen_base.spent + self.gen_budget.spent
         if self.fresh_process:
             # the read boots a persisting brain, which writes: run it on a discarded copy of the home
             copy = self.root / f".fresh-read-{home.name}-{g}"
@@ -698,7 +781,7 @@ def _examinee_main(argv):
     from snn_data_lake.instruments.sealed_exam import take  # G10's exam (PR 28)
 
     home, seed, B, teach_ticks, settings, dotted = argv
-    examinee_session(
+    receipt = examinee_session(
         home,
         int(seed),
         int(B),
@@ -709,6 +792,8 @@ def _examinee_main(argv):
         sys.stdout,
         take,
     )
+    # stdout is the exam channel; the receipt (ticks, CPU) goes to stderr as one last line for `sit`
+    print(RECEIPT_PREFIX + json.dumps(receipt, sort_keys=True), file=sys.stderr)
     return 0
 
 

@@ -183,7 +183,9 @@ def _psp_rows(learner, texts):
 def separating_witness(learner, texts, labels, margin=1.0):
     """A weight setting that reads every item right through the REAL float `route_text` (G2's witness
     pattern), or None. Found by the Kesler LP on the PSP code; accepted only on the real reader's reads.
-    The caller's learner is never modified (a deep copy carries the weights)."""
+    The caller's learner is never modified (a deep copy carries the weights). The copy leaves the
+    learner's `event_sink` OUT (dated 2026-12-05): on a real Brain it is a bound Brain method holding a
+    lock, which cannot be copied, and a probe must never journal through the brain's sink."""
     from scipy.optimize import linprog
 
     phis = np.array(_psp_rows(learner, texts))
@@ -207,7 +209,8 @@ def separating_witness(learner, texts, labels, margin=1.0):
     if res.status != 0:
         return None
     w = res.x.reshape(n_lab, d)
-    probe = copy.deepcopy(learner)
+    sink = getattr(learner, "event_sink", None)
+    probe = copy.deepcopy(learner, {} if sink is None else {id(sink): None})
     for li, neuron in enumerate(probe.neurons):
         neuron.w = [float(v) for v in w[li]]
     reads = [probe.route_text(t) for t in texts]
@@ -226,29 +229,42 @@ class Diagnosis:
     log: dict = field(default_factory=dict)
 
 
-def current_keys(learner, texts, units=()):
+def current_keys(learner, texts, units=(), afferents=None):
     """THE one accessor for the learner's FULL current code (cp1 #3): the frozen rank lift plus the
     grown segment's latency per unit (unit_id order). Contradiction counting, certification and the
-    history pass all read it; nothing reads the frozen code alone."""
+    history pass all read it; nothing reads the frozen code alone. `afferents` ({unit_id: [(arrival,
+    weight)]}, the return port's queue) reaches `latencies` exactly as the real reader passes it to
+    `segment_psp` (dated 2026-12-05: without it the keys were a code the reader does not use once a
+    return port holds afferents)."""
     from snn_data_lake.growth.grown_code import latencies
 
-    return [lift_keys(r, latencies(units, r, learner.tau)) for r in item_ranks(learner, texts)]
+    return [
+        lift_keys(r, latencies(units, r, learner.tau, afferents=afferents))
+        for r in item_ranks(learner, texts)
+    ]
 
 
-def diagnose(learner, texts, labels, history_texts=None, units=()):
+def diagnose(learner, texts, labels, history_texts=None, units=(), afferents=None):
     """The three-way diagnosis on the learner's FULL current code (2.4): frozen code + grown segment.
     Labels are response names. The separator direction is read through the REAL `route_text`, which
     carries no grown segment until the port lands after R2's P1: with grown units present and no lift
     witness, the separator cannot be verified on the real reader, so the diagnosis is UNRESOLVED (no
     growth licensed) and the log says why -- never an exact-arithmetic shadow standing in for the reader."""
+    if units and afferents is None:
+        # units without their queue would silently restore the defect (reviewer A, 2026-12-05)
+        context = getattr(learner, "_g9_context", None)
+        if context is not None and any(queue for _, queue in context["afferents"]):
+            raise ValueError(
+                "REFUSED: the learner's return port holds afferents; diagnose needs afferents= with units"
+            )
     ys = [learner.responses.index(lab) for lab in labels]
     n_lab = len(learner.responses)
-    keys = current_keys(learner, texts, units)
+    keys = current_keys(learner, texts, units, afferents)
     k = contradiction_count(keys, ys)
     if k > 0:
         if history_texts is None:
             return Diagnosis("DATA", k, log={"history": "absent"})
-        hkeys = current_keys(learner, history_texts, units)
+        hkeys = current_keys(learner, history_texts, units, afferents)
         kh = contradiction_count(hkeys, ys)
         if kh > 0:
             return Diagnosis("DATA", k, kh)

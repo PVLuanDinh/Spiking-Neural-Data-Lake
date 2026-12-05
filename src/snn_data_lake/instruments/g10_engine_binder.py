@@ -11,7 +11,7 @@ sides, never a KEEP or EXAM problem), then the KEEP problems are sat. Nothing re
 verdict; the fork's ticks are kept in `forks` and are owed equally to every selecting arm.
 
 PINNED HERE: one FRESH copy per problem. Each sitting gets its own copy of the state it starts from (for KEEP,
-the forked copy), so no sitting sees another's teaching and the order of the problems cannot matter. (The
+the forked copy; the engine driver makes it), so no sitting sees another's teaching and the order of the problems cannot matter. (The
 other choice, one shared copy in a fixed order, is cheaper by a home copy per problem.)
 
 WHAT A SITTING MEASURES TODAY, and no more: the examinee teaches the bare learner on the structure the brain
@@ -36,7 +36,6 @@ from __future__ import annotations
 
 import math
 import os
-import shutil
 from pathlib import Path
 
 from snn_data_lake.infra import brain_native_selfbuild as sb
@@ -115,7 +114,7 @@ class EngineBinder:
             "exam": exam_problems,
             "redraw": redraw_problems,
         }
-        self._used, self._ran, self._copies, self._exam = {}, -1, 0, {}
+        self._used, self._ran, self._exam = {}, -1, {}
         self.sittings, self.training, self.forks, self.decisions = [], [], [], []
         self.archive = engine.home(0) / SETTINGS_FILE
         if not sb.fold_settings(str(self.archive))[1]:
@@ -144,18 +143,12 @@ class EngineBinder:
         source = "record" if settings.get(FROM_RECORD) else "argument"
         row = dict(closed, role=role, generation=g, settings=dict(settings), settings_from=source)
         row.update({k: receipt[k] for k in receipt if k.startswith("examinee_")})
+        # the driver's selection totals: counted OUTSIDE the examinee (scorer's taught count, psutil's CPU)
+        row.update(
+            ticks=closed["taught"] * self.engine.teach_ticks, cpu_s=receipt["examinee_cpu_s"]
+        )
         self.sittings.append(row)
         return row
-
-    def _fresh(self, role, g, problem, state, settings):
-        """Sit `problem` on its own copy of `state`, discarded afterwards."""
-        self._copies += 1
-        copy = self.engine.root / f".sit-{self._copies}"
-        shutil.copytree(state, copy)
-        try:
-            return self._sit(role, g, problem, copy, settings)
-        finally:
-            shutil.rmtree(copy, ignore_errors=True)
 
     def _sit_exam(self, g, values):
         """EXAM sittings of generation g, one fresh copy each. Refuses a copy whose record does not fold to
@@ -167,6 +160,7 @@ class EngineBinder:
                     raise BinderRefused(f"generation {g}: the exam copy holds a later decision")
                 row = self._sit("exam", g, p, copy, {FROM_RECORD: True, **values})
                 row.update(trained_under=dict(values), examined_under=dict(values))
+                self.engine._count_sitting(row)
                 rows.append(row)
         return rows
 
@@ -190,12 +184,13 @@ class EngineBinder:
     def _compare(self, kind, before, after, g, role="keep"):
         if g != self._ran:
             raise BinderRefused(f"generation {g} was not begun before its {kind} comparison")
+        before, after = dict(before), dict(after)  # two objects, so the sides can be told apart
         e, sides, state = self.engine, iter(SIDES), {"copy": None, "side": None}
 
         def sit(copy, settings, problem, homes):
-            if copy != state["copy"]:
-                state.update(copy=copy, side=next(sides))
-            return self._fresh(f"{kind}-{state['side']}", g, problem, copy, settings)
+            if settings is not state["copy"]:  # the engine passes each side's own settings object
+                state.update(copy=settings, side=next(sides))
+            return self._sit(f"{kind}-{state['side']}", g, problem, copy, settings)
 
         mini = [(p, e.seed) for p in self._ids("train", g + 1)]
         got = e.keep(g, self._ids(role, g), before, after, sit, mini=mini)

@@ -594,3 +594,10 @@ two-seed form could miss. The battery's two-seed assert is retired: `tests/test_
 recorded 80-seed file through the same `summary` step (an evidence check; it does not re-run the seeds).
 This MET is for the UNSIGNED readout; once one-grower T4 (Dale-signed readout) lands it is re-read (reported as a
 secondary readout of T4's A/B, one-grower-t4-sign-1205.md section 3).
+
+*Dated 2026-12-05 ~09:05Z:* the Amendment 5 runner moved from `tools/l1c_margin_campaign.py` to
+`readout/online_readout.py` (`margin_campaign`, `margin_summary`; P4c's ratchet refuses a new build under tools/);
+the recorded margins are unchanged. The module's self-check no longer asserts the retired two-seed margin (it keeps
+the sign-flip red). Re-read under T4: the SIGNED readout's margin on seeds 4000-4039 is +0.245 mean, L +0.228
+(one-grower-t4-sign-1205.md section 4), so the claim holds for the signed readout too.
+

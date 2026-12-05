@@ -313,3 +313,13 @@ def test_presized_reports_unsolved_when_no_size_solves():
     assert out["state"] == "UNSOLVED" and gc.restricted_score(out, 52, 9) == 54
     with pytest.raises(ValueError):
         gc.presized_outcome("RANDOM", lambda: _arm(), targeted, budget=18)
+
+
+def test_the_seed_guard_defaults_to_g3s_block_and_another_block_must_be_passed_by_name():
+    problem = tp.PROBLEMS["ii.xor"]
+    with pytest.raises(ValueError):
+        gc.ArmLearner(_learner(), problem, 10400)
+    arm = gc.ArmLearner(_learner(), problem, 10400, allowed_block=(10400, 10600))
+    assert arm.seed == 10400
+    with pytest.raises(ValueError):
+        gc.ArmLearner(_learner(), problem, SEED, allowed_block=(10400, 10600))
