@@ -18,6 +18,7 @@ class Ledger:
         the observed features are byte-equal to it and the category equals its label (reviewer B, J1(2))."""
         self.brain, self.arm, self.expect = brain, arm, expect
         self.inputs, self.refits, self.substitutions = [], [], []
+        self.pruned = 0  # 2.14(b): prune events summed over refits
         self.paused, self.dropped, self.transitions = (
             False,
             0,
@@ -48,7 +49,9 @@ class Ledger:
 
         def tapped_refit(*a, **k):
             self.refits.append([(int(c), o) for _s, c, o in eng.buffered_pairs()])
-            return refit(*a, **k)
+            out = refit(*a, **k)
+            self.pruned += int(getattr(eng, "_pruned", 0) or 0)  # 2.14(b): prune events, per refit
+            return out
 
         eng.observe, eng._refit = tapped_observe, tapped_refit
 

@@ -6,7 +6,7 @@ from snn_data_lake.instruments import ci1_preseed as ps
 
 
 def test_the_table_names_only_existing_planted_tests():
-    assert ps.check_table() == len(ps.TABLE) and ps.OWED
+    assert ps.check_table() == len(ps.TABLE)
 
 
 def test_planted_red_a_row_naming_a_missing_test(monkeypatch):

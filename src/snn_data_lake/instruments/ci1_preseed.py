@@ -113,6 +113,23 @@ TABLE = (
     ("2.14", "PRESIZE-d", "test_ci0_presize.py::test_planted_dead_draw_is_reported"),
     ("2.14", "PRESIZE-e", "test_ci0_presize.py::test_presize_waits_for_enough_rows"),
     (
+        "2.14",
+        "BUF+COLS",
+        "test_ci1_driver.py::test_2_14_presized_controls_buffer_and_columns_after_the_task_2_reopen",
+    ),
+    ("2.14", "R-PRUNE", "test_ci1_driver.py::test_planted_red_r_prune_an_event_with_prune_off"),
+    (
+        "2.14",
+        "PRUNE-ON",
+        "test_ci1_driver.py::test_2_14_b_a_prune_on_control_holds_fewer_than_l_units",
+    ),
+    (
+        "2.14",
+        "R-6b",
+        "test_ci1_driver.py::test_planted_red_r_6b_an_unscoped_refit_on_a_scoped_head",
+    ),
+    ("2.14", "R-P9", "test_ci1_driver.py::test_planted_red_r_p9_a_frozen_head_on_p_naive"),
+    (
         "2.16",
         "R-FEAT",
         "test_ci1_eval.py::test_2_16_the_wake_grower_input_is_byte_equal_to_the_eval_input",
@@ -135,12 +152,7 @@ TABLE = (
 )
 
 # cases with no planted proof yet: each blocks the summary until it moves into TABLE (or is ruled out in the A-section)
-OWED = (
-    (
-        "2.14",
-        "(b) 0 prune events with prune OFF and a prune-ON control below L; 2.14a-c buffer and column checks",
-    ),
-)
+OWED = ()
 
 
 def _test_names(path):

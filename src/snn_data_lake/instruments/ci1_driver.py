@@ -193,6 +193,31 @@ def _distinct_units(model):
     return len({row.tobytes() for row in np.hstack([W, b])})
 
 
+def past_columns(model, seed, t, rows=None):
+    """sha256 of beta's columns for the classes of tasks < t that the model has (2.14a/c, 3.7); None without a model.
+
+    rows: hash only the first rows units (the units that existed at the reopen), so a grown unit is not read as drift.
+    `+ 0.0` maps -0.0 to 0.0: the freeze restores a value-equal column whose zero sign can flip (measured, seed 741_001).
+    """
+    import hashlib
+
+    import numpy as np
+
+    if model is None or getattr(model, "beta", None) is None or t < 2:
+        return None
+    beta = np.asarray(
+        model.beta.detach().cpu() if hasattr(model.beta, "detach") else model.beta, np.float64
+    )
+    past = sorted(
+        c for k in range(1, t) for c in ci1_stream.task_classes(seed, k) if c < beta.shape[1]
+    )
+    return (
+        hashlib.sha256(np.ascontiguousarray(beta[:rows, past] + 0.0).tobytes()).hexdigest()
+        if past
+        else None
+    )
+
+
 def home_digest(home):
     """2.19: sha256 over the sorted (relative path, size, sha256) list of every file under the cell home."""
     import hashlib
@@ -326,6 +351,9 @@ def run_task(
     counter = TickCounter()
     try:
         hdr = {**brain_header(brain), **front_end_provenance(brain, seed)}
+        m0 = brain.neuro._model
+        rows0 = None if m0 is None or getattr(m0, "beta", None) is None else int(m0.beta.shape[0])
+        cols0 = past_columns(m0, seed, t, rows=rows0)  # as restored at the reopen
         feed.brain = brain
         if reset_pool:  # ONLY inside the 0b 2b invariance record, never in a counted run
             brain.reservoir.reset_carriers()
@@ -419,12 +447,27 @@ def run_task(
         n_units = 0 if model is None or model.W is None else int(model.W.shape[0])
         if "presize" in ci1_arms.grower_kwargs(arm, t, l_peak) and n_units != int(l_peak):
             raise ValueError(f"R-S1: {arm} printed L {l_peak} but holds {n_units} units")
+        gk = ci1_arms.grower_kwargs(arm, t, l_peak)
+        if (
+            not gk.get("prune", True) and ledger.pruned
+        ):  # 2.14(b): the switch OFF means 0 prune events
+            raise ValueError(f"R-PRUNE: {ledger.pruned} prune events with prune OFF")
+        cols1 = past_columns(model, seed, t, rows=rows0)
+        if cols0 is not None and cols1 is not None:  # 2.14a-c / CI0 R-6b, R-P9
+            if arm in ci1_arms.SCOPED_HEAD and cols1 != cols0:
+                raise ValueError("R-6b: a scoped head changed its past-class columns")
+            if arm == "P_NAIVE" and ledger.refits and cols1 == cols0:
+                raise ValueError(
+                    "R-P9: P_NAIVE's past columns did not change (a frozen head; forgetting check blind)"
+                )
         dp, dkt = p2 - p0, kt2 - kt0
         return {
             "reach": {"P": dp, "KT": dkt, "ok": True, **reach},
             "header": hdr,
             "model_sha256": _model_sha(model),
             "accuracy": acc,
+            "past_columns": {"start": cols0, "end": cols1},
+            "pruned": ledger.pruned,
             "n_units": n_units,
             "n_units_distinct": _distinct_units(
                 model

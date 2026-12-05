@@ -535,3 +535,77 @@ def test_distinct_units_counts_a_duplicated_row_once():
     assert cd._distinct_units(types.SimpleNamespace(W=W, b=torch.zeros(3))) == 2
     assert cd._distinct_units(types.SimpleNamespace(W=W, b=torch.tensor([0.0, 1.0, 0.0]))) == 3
     assert cd._distinct_units(None) == 0
+
+
+def _two(arm, l_peak=4):
+    _run(arm, 1, l_peak=l_peak)
+    return _run(arm, 2, l_peak=l_peak)
+
+
+@pytest.mark.parametrize("arm", ["P_SCOPED", "P_NAIVE", "P_DEFAULT"])
+def test_2_14_presized_controls_buffer_and_columns_after_the_task_2_reopen(home, arm):
+    """2.14a-c: P_SCOPED / P_NAIVE hold 0 past pairs, P_DEFAULT > 0; column reds pass."""
+    out = _two(arm)
+    assert out["pruned"] == 0 and out["past_columns"]["start"] is not None
+    if arm == "P_DEFAULT":
+        assert out["violations"]["buffer"], (
+            "P_DEFAULT reopened with 0 past pairs: instrument defect"
+        )
+    else:
+        assert not out["violations"]["buffer"], out["violations"]
+    if arm == "P_SCOPED":
+        assert out["past_columns"]["start"] == out["past_columns"]["end"]
+
+
+def test_planted_red_r_6b_an_unscoped_refit_on_a_scoped_head(home, monkeypatch):
+    """R-6b: P_SCOPED with its scoped refit switched off re-solves past columns and reds."""
+    _run("P_SCOPED", 1, l_peak=4)
+
+    def unscope(kw):
+        return {**kw, "grower_kwargs": {**kw["grower_kwargs"], "scoped_refit": False}}
+
+    _patch_kwargs(monkeypatch, unscope)
+    with pytest.raises(ValueError, match="R-6b"):
+        _run("P_SCOPED", 2, l_peak=4)
+
+
+def test_planted_red_r_p9_a_frozen_head_on_p_naive(home, monkeypatch):
+    """R-P9: P_NAIVE with a no-op task-2 refit keeps its past columns and reds."""
+    from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
+
+    _run("P_NAIVE", 1, l_peak=4)
+    real_init = NeurogenesisSelfImprove.__init__
+
+    def frozen(self, *a, **k):  # frozen head: no refit AND no online readout (both move beta)
+        real_init(self, *a, **k)
+        self.online_readout = None
+
+    monkeypatch.setattr(NeurogenesisSelfImprove, "__init__", frozen)
+    monkeypatch.setattr(NeurogenesisSelfImprove, "_refit", lambda self: None)
+    with pytest.raises(ValueError, match="R-P9"):
+        _run("P_NAIVE", 2, l_peak=4)
+
+
+def test_planted_red_r_prune_an_event_with_prune_off(home, monkeypatch):
+    """2.14(b): one prune event reported while the switch is OFF reds."""
+    from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
+
+    real = NeurogenesisSelfImprove._refit
+
+    def pruning(self):
+        out = real(self)
+        self._pruned = 1
+        return out
+
+    monkeypatch.setattr(NeurogenesisSelfImprove, "_refit", pruning)
+    with pytest.raises(ValueError, match="R-PRUNE"):
+        _run("P_DEFAULT", 1, l_peak=4)
+
+
+def test_2_14_b_a_prune_on_control_holds_fewer_than_l_units(home, monkeypatch):
+    """2.14(b) positive control: prune ON loses units (R-S1 reports the shortfall)."""
+    _patch_kwargs(
+        monkeypatch, lambda kw: {**kw, "grower_kwargs": {**kw["grower_kwargs"], "prune": True}}
+    )
+    with pytest.raises(ValueError, match=r"R-S1: P_DEFAULT printed L 8 but holds [0-7] units"):
+        _run("P_DEFAULT", 1, l_peak=8)
