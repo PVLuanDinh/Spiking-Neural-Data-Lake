@@ -1007,3 +1007,69 @@ def test_reader_refuses_an_unpinned_npz(tmp_path):
     np.savez(f, xyz_nm=np.zeros((2, 3)), layer=np.zeros(2), sign=np.ones(2))
     with pytest.raises(t3.ArtifactRefused):
         pb.load_pop(f)
+
+
+# ---- F3: the labelled Euclidean fallback (frame redesign 7 item 7, section 8 cascade) ----------
+def test_f3_distance_is_the_3d_norm_and_never_shorter_than_tangential(pop):
+    e = pb.make_pop(pop.xyz, pop.layer, pop.sign, kind="euclid")
+    i, j = np.arange(0, 50), np.arange(50, 100)
+    assert np.allclose(pb.d_tan(e.fr, i, j), np.linalg.norm(pop.xyz[i] - pop.xyz[j], axis=1))
+    # Euclidean >= tangential up to the chord-vs-arc shortfall sin(x)/x, x = half the polar angle
+    x = 0.5 * np.abs(pop.fr[1][i] - pop.fr[1][j])
+    assert np.all(pb.d_tan(e.fr, i, j) >= pb.d_tan(pop.fr, i, j) * np.sinc(x / np.pi) - 1e-9)
+    assert (
+        np.mean(pb.d_tan(e.fr, i, j) > pb.d_tan(pop.fr, i, j)) > 0.5
+    )  # radial offsets usually add
+    assert e.kind == "euclid" and pb.fingerprint(e) == pb.fingerprint(pop)
+    with pytest.raises(ValueError):
+        pb.make_pop(pop.xyz, pop.layer, pop.sign, kind="f2")
+
+
+def test_f3_plan_is_the_same_rows_on_10900_10947_and_its_identity_differs():
+    assert [r.name for r in pb.PLAN_F3] == [r.name for r in pb.PLAN]
+    assert [s for r in pb.PLAN_F3 for s in r.seeds] == list(range(10900, 10948))
+    assert pb.plan_for("tangential") is pb.PLAN and pb.plan_for("euclid") is pb.PLAN_F3
+    assert "frame" not in pb.identity()  # the tangential identity is unchanged by the F3 build
+    assert pb.identity("euclid") == pb.identity() | {"frame": "euclid"}
+
+
+def test_a_tangential_planted_record_cannot_authorise_an_f3_read(pop):
+    plan = _mini_plan()
+    rec = pb.run_planted(pop, plan=plan, n_edges=1200, workers=4)
+    e = pb.make_pop(pop.xyz, pop.layer, pop.sign, kind="euclid")
+    with pytest.raises(pb.ExposureRefused, match="identity"):
+        pb.validate_planted(rec, e, plan, 1200)
+    rec_e = pb.run_planted(e, plan=plan, n_edges=1200, workers=4)
+    assert rec_e["identity"]["frame"] == "euclid"
+    with pytest.raises(pb.ExposureRefused, match="identity"):
+        pb.validate_planted(rec_e, pop, plan, 1200)
+
+
+def test_f3_skips_the_frame_check_and_its_record_is_marked(pop, monkeypatch):
+    z = {
+        "xyz_nm": pop.xyz * 1000.0,
+        "layer": pop.layer[::-1].copy(),  # bands reversed: the tangential read refuses its frame
+        "sign": pop.sign,
+        "pre_idx": [0, 1],
+        "post_idx": [1, 2],
+    }
+    monkeypatch.setattr(t3, "_verified", lambda path, pin=None: (z, "s" * 64))
+    monkeypatch.setattr(pb, "validate_planted", lambda *a, **k: {})
+    assert (
+        pb.score_h01("x.npz", {}, t3_ref=pb.check_t3_record(T3_PATH))["reading"] == "REFUSED_FRAME"
+    )
+    seen = {}
+
+    def stop(pop_, *a, **k):
+        seen["kind"] = pop_.kind
+        raise RuntimeError("past the frame check")
+
+    monkeypatch.setattr(pb, "_score_seeds", stop)
+    with pytest.raises(RuntimeError, match="past the frame check"):
+        pb.score_h01("x.npz", {}, t3_ref=pb.check_t3_record(T3_PATH), kind="euclid")
+    assert seen["kind"] == "euclid"
+    e = pb.make_pop(pop.xyz, pop.layer, pop.sign, kind="euclid")
+    dens = pb.volume_density(e)
+    assert (
+        dens["pooled"] > 0 and "Euclidean, not tangential" in pb.F3_BIAS[0] and len(pb.F3_BIAS) == 6
+    )

@@ -168,6 +168,9 @@ What the references show (not a verdict):
   fraction (0.096) sits on that floor.
 - **Cross-fitting doubles it again** (0.364 vs 0.096). Degree-2 extrapolation from four polar-angle blocks into the
   fifth bends the depth field, so out of sample F2 is worse than the refused single centre (0.197).
+- **Disclosure (A, 20:26Z): a harsh check.** The equal-count polar-angle blocks make the two END blocks an
+  extrapolation, not an interpolation, which inflates the cross-fitted fraction (0.364 against 0.096 in-sample). This
+  does not change the outcome: the model's own noise floor (0.094) is already above the 5 % bar.
 - Mechanism, seen while building, on a synthetic tilted sheet with 20 um label noise: in-sample 0.09, noise floor
   0.07. The statistic sits above 5 % at modest label noise. And in a thin slab (H01 is ~150 um in z), the fitted z
   terms tilt the normals, so many pairs exceed 30 degrees even on a plane.
@@ -177,3 +180,41 @@ B's pathway cells, recorded "Euclidean, not tangential", with its bias stated) b
 Part B ends REFUSED and the density question goes to the owner. F3 needs its planted rows on 10900-10947 under F3's
 identity, then the ONE H01 read on 10350-10357. Its record is marked: kernel length an upper bound, density per
 volume.
+
+### 8.1 Reviewers' reading (relayed 20:26Z)
+
+A and B both CONFIRM REFUSED_FRAME (F2) at bad12624 and both choose F3 over ending Part B REFUSED. No F2'. Seeds
+10350-10357 stay unread until F3's single read. The density question goes to the owner only if F3 also fails.
+
+## 9. F3 build (no run) -- spec for A+B's confirmation
+
+Code: `h01_partb_tangential.py`, `kind="euclid"` (CLI `--frame euclid`). Nothing about the tangential path changes:
+its identity, plan and record are byte-identical to before (a test pins `"frame" not in identity()`).
+
+1. **Distance:** `d_tan` on an F3 population is the 3-D Euclidean norm of the soma positions (T3's distance). The
+   bins, histograms, folds, region blocks, interior mask, arms F / G / P and the reading are Part B's, unchanged.
+2. **No frame check.** F3 has no frame, so `score_h01(kind="euclid")` skips the soma violation check and whole-band
+   order. F3 cites no frame validity.
+3. **Planted rows:** PLAN_F3 = Part B's six rows, same truths and order, on 10900-10947 (7 item 7, 7.1 item 3).
+   The planted record carries `identity("euclid")` = the tangential identity plus `"frame": "euclid"`. A tangential
+   planted record cannot authorise an F3 read, and an F3 record cannot authorise a tangential read (tested both ways).
+   The planted stage plants edges in the distance it measures, so it cannot catch a wrong distance (7 item 9).
+4. **Record (only on PASS / RED_POOL):** `"frame": "euclidean, not tangential"`; `density_per_mm3` (somata per
+   convex-hull volume, pooled and per band); no `density_per_mm2` and no `frame_violation`. `growth/wiring_prior.py`
+   refuses any record whose frame is not "tangential", so W1 cannot read an F3 record until a W1 change reads one
+   only as marked (a separate, later row; not built).
+5. **Claim lines, written into every F3 record (`claim_lines`):**
+   - Euclidean, not tangential: radial offsets enter the distance, so the short-range kernel is flattened up to
+     roughly the radial gap between the two bands.
+   - Pathway (cell-to-cell) contrasts are attenuated by band-label noise at about the 9 % level (the depth model's
+     own noise floor, 0.094), so they are LOWER BOUNDS on the true contrast.
+   - The kernel length is an UPPER BOUND. Correction found while building: Euclidean is not strictly "never smaller
+     than tangential". Over a large polar angle the chord is shorter than the arc by 1 - sin(x)/x (x = half the
+     polar angle), about 2 % for 1 mm of arc at 1.5 mm radius. So the bound holds up to that margin, and the record
+     says so.
+   - Density is per VOLUME, not per sheet area.
+   - F3 cites no frame validity of any kind.
+   - The 5 % soma bar was unreachable for the whole smooth-frame family on these labels: a finding about the bar,
+     not a pass for any frame.
+6. **Order after confirmation:** F3 planted stage on 10900-10947. A+B read that planted result. Then the ONE H01
+   read on 10350-10357 under F3.
