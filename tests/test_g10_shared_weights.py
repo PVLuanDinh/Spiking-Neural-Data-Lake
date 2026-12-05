@@ -838,3 +838,57 @@ def test_the_spike_count_reports_each_admitted_unit():
     assert out["spiking_units"] == sum(u["spikes_on"] > 0 for u in out["per_unit"])
     assert out["moved_units"] == sum(u["out_change"] > 0 for u in out["per_unit"])
     assert all(0 <= u["spikes_on"] <= out["teach_texts"] for u in out["per_unit"])
+
+
+# ---- amendment 5, Part 2(a): the certificate-only screen ---------------------------------------
+
+
+def test_the_certificate_reads_none_of_combineds_protection():
+    import inspect
+
+    from snn_data_lake.growth import capacity_certificate
+
+    source = inspect.getsource(capacity_certificate)
+    assert not any(name in source for name in ("_fixture_held", "_fixture_active", "put_back"))
+    assert "_g9_neuron_mask" in source  # the one protection it does read
+
+
+def test_the_screen_budget_is_twice_fresh_in_whole_epochs():
+    assert sw.screen_budget(10, 4) == 20 and sw.screen_budget(11, 4) == 24
+    assert sw.screen_budget(1, 4) == 4  # at least one epoch
+    assert sw.screen_budget(200, 4) == sw.CAP
+
+
+def test_a_screen_row_diagnoses_on_a_fork_and_leaves_the_learner_bit_identical():
+    row = sw.screen_row(7, 0, 1)
+    assert row["position"] == 1 and row["budget"] == sw.screen_budget(row["fresh_cost"], 4)
+    if row["cost"] <= row["budget"]:
+        assert row["kind"] is None
+    else:
+        assert row["kind"] in sw.KINDS and row["learner_unchanged"] is True
+    assert row["mask_is_none"] is True
+
+
+def test_the_screen_reading_follows_the_criteria():
+    def r(seed, pos, kind, solved=True):
+        return {"seed": seed, "position": pos, "kind": kind, "solved": solved, "cost": 80,
+                "budget": 20, "mask_is_none": True}  # fmt: skip
+
+    few = [r(7, 1, "UNRESOLVED"), r(7, 2, None), r(8900, 1, "SEPARABLE")]
+    assert sw.screen_reading(few)["label"] == "NOT READABLE"
+    none = [r(7, p, "SEPARABLE") for p in range(1, 5)]
+    out = sw.screen_reading(none)
+    assert out["label"] == "DOES NOT SAY CAPACITY"
+    assert "invisible to the certificate" in out["sentence"]
+    assert "cannot clear the protection either" in out["sentence"]
+    visible = [dict(x, mask_is_none=False) for x in none]
+    assert "incapacity, not cost" in sw.screen_reading(visible)["sentence"]
+    slow = none + [r(8900, 3, "CAPACITY")]
+    out = sw.screen_reading(slow)
+    assert out["label"] == "SAYS CAPACITY" and out["capacity_solved_alone_share"] == 1.0
+    assert "the certificate calls slowness capacity" in out["sentence"]
+    mixed = slow + [r(8900, 4, "STATE+CAPACITY", solved=False)]
+    out = sw.screen_reading(mixed)
+    assert out["capacity_solved_alone_share"] == 0.5 and "slowness" not in out["sentence"]
+    assert out["table"] == {"capacity": {"solved": 1, "unsolved": 1},
+                            "other": {"solved": 4, "unsolved": 0}}  # fmt: skip

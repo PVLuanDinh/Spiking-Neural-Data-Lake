@@ -1195,6 +1195,150 @@ def spike_count_reading(per_seed):
     return {"outcome": kind, "record": record, "per_seed": each}
 
 
+# ---- amendment 5, Part 2(a): the certificate-only screen (no unit admitted; not growth) -------------
+
+SCREEN_MULTIPLE = (
+    2  # the budget's multiple of the fresh cost (the route line's), fixed in the criteria
+)
+SCREEN_AT = range(1, 13)  # amendment 4's same-answer problems
+KINDS = ("CAPACITY", "SEPARABLE", "UNRESOLVED", "STATE", "STATE+CAPACITY", "DATA")
+SAYS = ("CAPACITY", "STATE+CAPACITY")
+_WRAPPERS = ("encode", "_deposit", "learn_turn")  # this instrument's per-instance switches
+
+
+def screen_budget(fresh_cost, n):
+    """SCREEN_MULTIPLE x the fresh cost, rounded up to whole epochs of `n`, at least one epoch, at most CAP."""
+    epochs = max(1, -(-SCREEN_MULTIPLE * fresh_cost // n))
+    return min(CAP, epochs * n)
+
+
+def learner_digest(learner):
+    """sha256 over the learner's learned state as this instrument holds it: every output neuron's weights,
+    the consolidation cascade's reference weights, the switches' line sets and the grown port."""
+    import hashlib
+
+    cons = learner.stack._cons
+    state = {
+        "w": [list(n.w) for n in learner.neurons],
+        "prev": None if cons is None else [list(r) if r is not None else None for r in cons._prev],
+        "active": getattr(learner, "_fixture_active", None),
+        "filler": sorted(getattr(learner, "_fixture_filler", ())),
+        "held": sorted(getattr(learner, "_fixture_held", ())),
+        "port": learner._g9_context,
+        "mask": learner._g9_neuron_mask,
+    }
+    return hashlib.sha256(json.dumps(state, sort_keys=True).encode("ascii")).hexdigest()
+
+
+def _bare_fork(learner):
+    """A detached copy with this instrument's per-instance switches taken off (their closures point at the
+    original learner, so a read through them would write the original's line sets)."""
+    from snn_data_lake.growth import capacity_certificate
+
+    fork = capacity_certificate._detached_copy(learner)
+    for name in _WRAPPERS:
+        vars(fork).pop(name, None)
+    return fork
+
+
+def screen_row(seed, world, i):
+    """Problem i of stream B under `combined` after problems 0..i-1 carried: taught to the cap; a detached
+    fork is taken when B presentations have been taught; if the scorer's cost exceeds B, the certificate
+    diagnoses the fork (teach-split texts and labels, no units, no history)."""
+    from snn_data_lake.growth import capacity_certificate
+
+    pid = stream_ids("B", world)[i]
+    problem = pg.problem(pid)
+    items = problem.items(seed, "teach")
+    fresh = _fresh_sit(seed, "combined", pid, "same", 0)["cost"]
+    budget = screen_budget(fresh, len(items))
+    seen = {"taught": 0}
+
+    def before(learner, j, _pid, _solved):
+        if j != i:
+            return {}
+        seen["learner"], learn = learner, learner.learn_turn
+
+        def counting(utterance, firewall_intent, feedback=None):
+            out = learn(utterance, firewall_intent, feedback=feedback)
+            seen["taught"] += 1
+            if seen["taught"] == budget:
+                seen["fork"] = _bare_fork(learner)
+            return out
+
+        learner.learn_turn = counting
+        return {}
+
+    rows, summary = carried_rows(seed, world, "B", "combined", n=i + 1, before_sit=before)
+    base = {"seed": seed, "world": world, "position": i, "id": pid, "fresh_cost": fresh}
+    if "crashed" in summary:
+        return dict(base, crashed=summary["crashed"])
+    learner, row = seen["learner"], rows[i]
+    out = dict(
+        base,
+        budget=budget,
+        cost=row["cost"],
+        solved=row["solved"],
+        kind=None,
+        learner_unchanged=None,
+        mask_is_none=learner._g9_neuron_mask is None,
+    )
+    if row["cost"] <= budget:
+        return out  # not slowed at this budget
+    texts = [pg.text(it) for it in items]
+    labels = [problem.label(seed, it) for it in items]
+    before_digest = learner_digest(learner)
+    kind = capacity_certificate.diagnose(seen["fork"], texts, labels).kind
+    out.update(kind=kind, learner_unchanged=learner_digest(learner) == before_digest)
+    return out
+
+
+def screen_reading(rows):
+    """The screen's criteria reading (r1)."""
+    diagnosed = [r for r in rows if r["kind"] is not None]
+    says = [r for r in diagnosed if r["kind"] in SAYS]
+    table = {
+        side: {
+            "solved": sum(r["solved"] for r in group),
+            "unsolved": sum(not r["solved"] for r in group),
+        }
+        for side, group in (
+            ("capacity", says),
+            ("other", [r for r in diagnosed if r["kind"] not in SAYS]),
+        )
+    }
+    kinds = {k: sum(r["kind"] == k for r in diagnosed) for k in KINDS}
+    out = {"diagnosed": len(diagnosed), "kinds": kinds, "table": table}
+    if len(diagnosed) < 4:
+        return dict(out, label="NOT READABLE", sentence="fewer than 4 diagnosed sittings")
+    invisible = all(r["mask_is_none"] for r in rows)
+    if not says:
+        sentence = (
+            "the diagnosis as built does not see this protection (held lines invisible to the "
+            "certificate); so a DOES NOT SAY CAPACITY cannot clear the protection either"
+            if invisible
+            else "the growth rule as built answers incapacity, not cost (two fixture seeds, budget 2 "
+            "times fresh)"
+        )
+        return dict(out, label="DOES NOT SAY CAPACITY", sentence=sentence)
+    share = table["capacity"]["solved"] / len(says)
+    sentence = f"{share:.0%} of CAPACITY verdicts are on problems solved alone by the cap"
+    if share == 1.0:
+        sentence += "; the certificate calls slowness capacity"
+    if invisible:
+        sentence += "; the verdict was reached without seeing the protection that slows the problem"
+    return dict(
+        out,
+        label="SAYS CAPACITY",
+        sentence=sentence,
+        capacity_solved_alone_share=share,
+        capacity_rows=[
+            {k: r[k] for k in ("seed", "position", "kind", "cost", "budget", "solved")}
+            for r in says
+        ],
+    )
+
+
 def main(argv):
     if not argv:
         seed = 7  # a fixture seed and world 0: no dev seed is read by the self-check
@@ -1257,6 +1401,10 @@ def main(argv):
             ),
             encoding="ascii",
         )
+    elif command == "screen5":  # OUT SEED WORLD: positions 1-12 of stream B, one row each
+        _append(args[0], [screen_row(int(args[1]), int(args[2]), i) for i in SCREEN_AT])
+    elif command == "readscreen5":  # ROWS
+        print(json.dumps(screen_reading(_load(args[0])), indent=1, sort_keys=True))
     elif command == "readlook5":  # ROWS
         print(json.dumps(extra_units_reading(_load(args[0])), indent=1, sort_keys=True))
     elif command == "read":
