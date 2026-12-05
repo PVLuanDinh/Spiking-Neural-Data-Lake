@@ -1,3 +1,4 @@
+# ruff: noqa: E501  (added after the launch; no code line changed)
 """The fixture "why" look of g10-switched-answers-why-look-CRITERIA-2026-12-05.md.
 
 ONE launch, R0 to R4, both cells, both fixture seeds, every result printed. Report-only; reads no dev
