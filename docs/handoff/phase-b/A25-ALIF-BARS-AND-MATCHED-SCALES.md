@@ -8,11 +8,16 @@ relay 2026-12-05 10:18Z). Line 5 (A25.5) was decided at 10:20Z. This text is fro
 ## A25.1 The rate band covers only kinds with a derived input scale
 A24.3's bar (i) and the fallback apply only to kinds with a derived input scale: adex, resonate and izhikevich
 (izhikevich is opt-in and stays diagnostic, per A23). ALIF keeps beta = 1.5 and has no input scale. Fitting beta
-is rejected. SRM has no scale; on 46390 it passed bars (i)-(iii) as written, and its result is reported in the
-46392 read under A24.3's bars unchanged.
+is rejected. SRM has no scale. A25 changes nothing for SRM: it is still held to bars (i)-(iii) as A24.3 froze them
+(on 46390 it passed all three). With no scale there is no fallback, so if SRM misses any of (i)-(iii) on 46392 it
+leaves mixed specs under A24.3's stop rule. Exempting SRM as ALIF is exempted would be a second bar changed after
+a result and would need a new dated amendment and both reviewers (D's fold, 10:21Z).
 
 ## A25.2 ALIF's bars (replace bars (i)-(iii) for ALIF)
-- Run: a pure ALIF pool on TUNED (lambda 0.9, T_in = 1, so ONE kernel tick per percept), make_pool("lsm",
+- Run: a pure ALIF pool on TUNED = {"k": 8, "w": 0.25, "lambda": 0.9, "g": 4, "T_in": 1}
+  (src/snn_data_lake/instruments/carried_state_campaign.py line 110, pinned by tests/test_carried_state_campaign.py
+  line 109; T_in = 1, and KernelLsmPool.percept_drive runs `self.t_in` ticks per percept, recurrent_pool.py lines
+  409 and 477-479, so ONE kernel tick per percept), make_pool("lsm",
   TUNED, seed), fixture percepts cycled (recurrent_pool.cycled_fixture), no added drive. tau_a = 200 ticks
   (growth/alif_neuron.py alif_model default). 160 percepts give 160 ticks, fewer than the first 3 tau_a, so the
   run is lengthened, stated here before any read: **1,400 percepts = 1,400 ticks**. The steady part is ticks
@@ -24,11 +29,14 @@ is rejected. SRM has no scale; on 46390 it passed bars (i)-(iii) as written, and
   ticks, plus 0.10.
 - (A3) **Hold line, steady part only:** the pool's mean rate over ticks 1,200-1,399 is at least half its
   mean rate over ticks 600-799.
+- (A3') **Not vacuous (C's fold):** the pool fires at least once in ticks 1,200-1,399, else fail. Zero is at least
+  half of zero, so without this a pool that fires in its transient and then falls silent would pass A1-A3.
 - No floor on how far ALIF adapts.
 - **Report only:** ALIF's mean rate beside LIF's (the pure LIF pool, 1,400 ticks) and, in the A24.4 mixed pool,
   the ALIF units' rate beside the LIF units' rate. ALIF is exempt from A24.4's band.
 - **Unit red:** ALIF at beta = 0 equals LIF spike for spike on the dev pool (46390, pure pool, 1,400 ticks).
-- **Fail on any of A1-A3, or on the unit red:** option 2. ALIF stays out of mixed specs until its own prereg.
+  It runs BEFORE the 46392 read (D's fold): a fail sends ALIF to option 2 without spending the seed.
+- **Fail on any of A1-A3', or on the unit red:** option 2. ALIF stays out of mixed specs until its own prereg.
 
 ## A25.3 Seeds and the single literal per scaled kind
 - The bar text above is frozen first. Then ONE read on the fresh dev seed **46392** (D4 dev block, SEEDS.md line
@@ -45,12 +53,24 @@ is rejected. SRM has no scale; on 46390 it passed bars (i)-(iii) as written, and
   ALIF exempt from the band and reported. A scaled kind failing its bars on 46392 stops under A24.3's existing
   rule. There is no re-match on 46392.
 
+## A25.3b Report-only lines on 46392, written before the read (folds of C and D, 10:21Z)
+None of these is a bar.
+- The A24.4 mixed pool's mean rate per kind by 40-tick block over its 160 ticks (4 blocks) (D).
+- A 1,400-tick mixed run (same mixed spec, literals, seed and drive, fixture cycled), with each kind's mean rate
+  over its last 200 ticks (1,200-1,399) (C). Reason: the 160-tick mixed red sits inside ALIF's first 3 tau_a.
+- ALIF's silent share over the steady part alone (ticks 600-1,399) beside its 1,400-tick share (C).
+- Disclosure (both): the fixture cycle is 16 percepts = 16 ticks. The hold windows start at tick 600 (600 mod 16
+  = 8, so fixture 8) and tick 1,200 (1,200 mod 16 = 0, so fixture 0); 200 is not a multiple of 16 (200 = 12 x 16
+  + 8), so the two windows do not hold the same fixture mix: each holds fixtures 8-15 once more than 0-7 in the
+  first window, and 0-7 once more than 8-15 in the second.
+
 ## A25.4 A matched scale is a fitted constant
 - A dated line goes into D4 section 3 (the `_ADEX_SCALE ... DERIVE` row). The PREREG text lives on branch
   claude/design-rows-docs-1205; this branch does not write it, so the line is owed to that branch, quoted here:
   "2026-12-05 A25: the scaled ports' input scales are fitted constants (rate-matched to LIF on TUNED, N 256,
   lambda 0.9, the cycled fixture at T_in 1, dev seeds 46390/46391, geometric mean), valid only for a pool
   configuration with a recorded band check."
+  This line must land on the design-rows branch before any scale becomes a registry default (C's fold).
 - The literals go into code with their provenance (pool size 256, decay 0.9, drive = the cycled fixture at
   T_in 1, seeds, the run that fixed them).
 - Fail closed: a pool configuration with no recorded band check refuses a mixed spec that names a scaled kind
