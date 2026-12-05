@@ -1292,3 +1292,91 @@ learner built after a switched one equals one built before; the switch on the tr
 
 **Smoke only (seed 9950, 3 epochs, nothing tuned, nothing read from 9440-9455):** cells C1, F, a and T
 run end to end through the fork.
+
+## 35. Folds on the fork as built (A and B confirmed 32c2c732 against the signed text; relay 2026-12-05 18:22Z)
+
+Both read `TrialFork` and the grower's commit path; tests, driver change and section 34 were not read;
+nothing was run by them. Four folds, built:
+1. **A trial that wrote outside the codec, committed learner untouched: right as built** (copy dropped,
+   trial row and retire rows, raise; not VOID; not counted toward the two-refusals stop). It is a BUILD
+   FAULT: on the fresh block that run is a crashed row, the cell unread for that seed, missing and never
+   replaced (plan 8a (h)).
+2. **The switch-off of the silent check is by name and recorded.** `Held(read, texts,
+   assert_silent=True)`; with the assertion on, an empty text list is refused at the pose (an empty list
+   never switches the backstop off). `assert_silent=False` is the named switch-off; the runner passes it
+   for C1 only (`held_reads(silent=False)`). The pose row carries `held_assert` {held problem: in force},
+   a `taught_held_added` row carries it for the problems it adds, and a re-pose that names a held problem
+   with the other value is refused. **Dated line (2026-12-05): on a Brain a held pose without the
+   assertion is refused; the switch-off is for an instrument's control cell only. Not built (no Brain
+   form exists).**
+3. **Gained items are rebuilt at the pose** from this problem's commit rows (`held_gained` and
+   `held_gained_then_lost`), so "gained then lost" no longer starts empty after a restart. Report only.
+4. **A run that raised mid-trial (A, low):** the copy is dropped and the grower refuses any further run
+   of that problem until it is posed again on a grower opened over the ledger; that pose finishes the
+   trial's rows (`_finish_trials`: one trial row, retire rows). The cleanup itself writes no row (the
+   ledger may be what raised).
+
+Reds added (41 tests in the file). The Brain gap of section 34 item 3 stays a named blocker before any
+Brain use.
+
+**Section 35, addendum (A and B both confirmed 6dcb8a8a; B's findings, relay 18:28Z, built):** the driver
+now writes the crashed row itself per (seed, cell) and carries on, so a relaunch cannot re-run it (red,
+runs stubbed); plan 8a (h) names cell T beside C1 (T runs C1's path, silent check off); the mid-trial
+fault flag is set before the copy is dropped; the re-pose refusal names every changed held problem.
+
+## 36. Readout widening law R1 and R4, the growth loop's side, built on test doubles (2026-12-05)
+
+Source: Phase B's handoff note (docs/handoff/phase-b/R1-R3-R4-HANDOFF-1205.md on
+claude/project-thread-mk8trc at c214b1dc) and the posed path owner's proposed signatures (relay 18:24Z).
+The posed side (the ops, their validation, effect and replay, `PosedActor.read_held`, the line map) is the
+steps 6-8 thread's and does not exist on this base. Nothing here was run against a Brain.
+
+- **R1, the solve.** `GrowthLoop._attempt` tells the learner's adapter (`on_solved()`, optional) after the
+  ledger's SOLVED row and the save row are durable and before the sink. `GrowthLoop.run` on a problem the
+  ledger already reads SOLVED tells it again and teaches nothing (a crash between the ledger row and the
+  posed event; the event is idempotent on the posed side: equal map = no-op, different map refuses).
+  `CanonicalGrowthAdapter.on_solved` calls `growth_loop.emit_solved(owner, pid)`, which appends ONE posed
+  event `{"op": "solved", "problem_id"}` through the owner's common writer. It carries no line map: the
+  actor stamps its own map, t_post and rank-rule version when it applies the event.
+- **The emit is OFF until the posed side declares the op.** `emit_solved` reads
+  `posed_problem.LINE_SET_OPS` and emits only when "solved" is in it; on this base the name does not
+  exist, so nothing is emitted (the op would be refused by the posed source's validation). The steps 6-8
+  thread declares `LINE_SET_OPS = ("solved", "reopen")` in the commit that builds the ops; the red here
+  covers both states. The arm path (`ArmLearner`) has no `on_solved` and emits nothing.
+- **Reopen: NOT built, and my earlier answer is corrected.** The loop has no route that teaches a SOLVED
+  taught problem again: `run` returns at once on a closed problem, and `Ledger.new_teaching` (which has no
+  taught caller in src) leaves a SOLVED state SOLVED and closed. So nothing in the loop can emit "reopen"
+  today; the posed side's refusal of a teach on a solved actor is the whole rule. A reopen route would be
+  a new loop feature with its own design (budget, k_max, the held read at the reopen).
+- **R4, the held read.** `growth_loop.held_items(owner, problem, seed, *, pool=None)` returns one bool per
+  taught episode of the problem's first teach epoch, in teach order (answer == the probe's taught label),
+  through `PosedActor.read_held(turns, pool=pool)`; `pool=None` is the live reservoir, forked by the
+  actor. `CanonicalGrowthAdapter.held_items(*, pool=None)` is the same for the adapter's own problem. A
+  module-level function, because a leave reads every solved problem, frozen learners included, and those
+  have no bound adapter. Arm-path learners read text lines, not the pool, and are not part of this read.
+- **R3, the owner mask: NOT built.** The line map is stamped by the actor at the solve, and the posed
+  side refuses a map holding a unit whose owner is the reader's own problem. What the adapter's
+  projection (the feed columns and return rows it appends at an admit) must mask is not stated precisely
+  enough to build without guessing; asked.
+
+Reds: tests/test_growth_loop.py (three, on doubles). Gates run: dormancy, method dormancy.
+
+## 37. Admitted-unit counts beside every contrast (g3-growth-loop.md addendum (g) r2, A's fold), built 2026-12-05
+
+Disclosure only; no score, penalty or statistic reads it. Every arm outcome (`run_arm`, `run_held_arm`,
+`presized_outcome`) now carries `admitted`: the units in the arm's segment at its terminal turn, solved
+or not (INCUMBENT 0; a presized arm, which is constructed and never admitted, the units its last network
+carried). `primary` reports, per contrast, each arm's per-seed counts and `comparator_admitted_more`
+(the comparison arm's total against TARGETED's; None where an outcome carries no count), so a MET over a
+comparator that admitted more units is worded "better than that arm". Red: the verdict, both contrasts'
+statistics and the solve rates are identical with and without the counts. On the retention cells a
+refused trial's units are retired, so `admitted` there is the units kept; born and retired counts are on
+the driver's row.
+
+**Sections 36 and 37, folds (A and B confirmed 4d7dde13, 6832ade5 and cfdacca4; relay 18:37Z), built:**
+`presized_outcome` refuses a budget below one batch by name (an empty size grid has no count);
+`emit_solved` emits only while the actor's reader holds no line map (a SOLVED problem run again adds no
+second row; the posed half is the steps 6-8 thread's); the switched-off emit and `held_items` carry a
+dated P3 row beside the code (owner of the wire: steps 6-8; dated 2026-12-05, expires 2026-12-31); the
+retention driver runs one smoke run outside the block (9950, cell a, 3 epochs) before any block seed
+and stops if it raises (plan 8a (i)).

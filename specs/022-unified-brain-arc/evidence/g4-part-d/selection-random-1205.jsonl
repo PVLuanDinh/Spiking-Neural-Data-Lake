@@ -1,0 +1,72 @@
+{"cell": "P0", "d": 26, "epochs": 20, "problem": "c1d", "seed": 10447, "state": "SOLVED", "wall_s": 0.3}
+{"cell": "P0", "d": 26, "epochs": 19, "problem": "c1d", "seed": 10446, "state": "SOLVED", "wall_s": 0.3}
+{"cell": "RS", "d": 26, "epochs": 42, "problem": "c1d", "seed": 10446, "state": "SOLVED", "wall_s": 3.0, "witness_ranks": [5, 9]}
+{"cell": "P0", "d": 26, "epochs": 19, "problem": "c1d", "seed": 10448, "state": "SOLVED", "wall_s": 3.2}
+{"cell": "R", "d": 26, "epochs": 43, "problem": "c1d", "seed": 10446, "state": "SOLVED", "wall_s": 4.5}
+{"cell": "RS", "d": 26, "epochs": 35, "problem": "c1d", "seed": 10448, "state": "SOLVED", "wall_s": 5.6, "witness_ranks": [0, 8]}
+{"cell": "P0", "d": 26, "epochs": 22, "problem": "c1d", "seed": 10449, "state": "SOLVED", "wall_s": 5.9}
+{"cell": "R", "d": 26, "epochs": 29, "problem": "c1d", "seed": 10449, "state": "SOLVED", "wall_s": 8.5}
+{"cell": "R", "d": 26, "epochs": 80, "problem": "c1d", "seed": 10448, "state": "SOLVED", "wall_s": 10.2}
+{"cell": "P0", "d": 26, "epochs": 24, "problem": "c1d", "seed": 10450, "state": "SOLVED", "wall_s": 10.4}
+{"cell": "R", "d": 26, "epochs": 29, "problem": "c1d", "seed": 10450, "state": "SOLVED", "wall_s": 13.2}
+{"cell": "RS", "d": 26, "epochs": 400, "problem": "c1d", "seed": 10447, "state": "UNSOLVED", "wall_s": 14.1, "witness_ranks": [1, 9]}
+{"cell": "P0", "d": 26, "epochs": 27, "problem": "c1d", "seed": 10451, "state": "SOLVED", "wall_s": 14.3}
+{"cell": "RS", "d": 26, "epochs": 44, "problem": "c1d", "seed": 10450, "state": "SOLVED", "wall_s": 14.9, "witness_ranks": [4, 12]}
+{"cell": "R", "d": 26, "epochs": 83, "problem": "c1d", "seed": 10451, "state": "SOLVED", "wall_s": 21.2}
+{"cell": "P0", "d": 26, "epochs": 22, "problem": "c1d", "seed": 10452, "state": "SOLVED", "wall_s": 21.5}
+{"cell": "RS", "d": 26, "epochs": 400, "problem": "c1d", "seed": 10449, "state": "UNSOLVED", "wall_s": 22.2, "witness_ranks": [2, 10]}
+{"cell": "RS", "d": 26, "epochs": 27, "problem": "c1d", "seed": 10452, "state": "SOLVED", "wall_s": 23.2, "witness_ranks": [3, 7]}
+{"cell": "P0", "d": 26, "epochs": 21, "problem": "c1d", "seed": 10453, "state": "SOLVED", "wall_s": 23.4}
+{"cell": "R", "d": 26, "epochs": 25, "problem": "c1d", "seed": 10453, "state": "SOLVED", "wall_s": 26.1}
+{"cell": "RS", "d": 26, "epochs": 21, "problem": "c1d", "seed": 10453, "state": "SOLVED", "wall_s": 26.9, "witness_ranks": [1, 6]}
+{"cell": "P0", "d": 52, "epochs": 23, "problem": "c1d", "seed": 10454, "state": "SOLVED", "wall_s": 27.1}
+{"cell": "RS", "d": 26, "epochs": 400, "problem": "c1d", "seed": 10451, "state": "UNSOLVED", "wall_s": 27.7, "witness_ranks": [1, 9]}
+{"cell": "R", "d": 26, "epochs": 71, "problem": "c1d", "seed": 10452, "state": "SOLVED", "wall_s": 28.0}
+{"cell": "P0", "d": 52, "epochs": 24, "problem": "c1d", "seed": 10455, "state": "SOLVED", "wall_s": 28.2}
+{"cell": "RS", "d": 52, "epochs": 26, "problem": "c1d", "seed": 10454, "state": "SOLVED", "wall_s": 29.0, "witness_ranks": [3, 14]}
+{"cell": "R", "d": 52, "epochs": 38, "problem": "c1d", "seed": 10454, "state": "SOLVED", "wall_s": 33.7}
+{"cell": "P0", "d": 52, "epochs": 19, "problem": "c1d", "seed": 10456, "state": "SOLVED", "wall_s": 33.9}
+{"cell": "R", "d": 26, "epochs": 400, "problem": "c1d", "seed": 10447, "state": "UNSOLVED", "wall_s": 34.7}
+{"cell": "RS", "d": 52, "epochs": 400, "problem": "c1d", "seed": 10455, "state": "UNSOLVED", "wall_s": 42.2, "witness_ranks": [10, 23]}
+{"cell": "P0", "d": 52, "epochs": 21, "problem": "c1d", "seed": 10457, "state": "SOLVED", "wall_s": 42.4}
+{"cell": "RS", "d": 52, "epochs": 400, "problem": "c1d", "seed": 10456, "state": "UNSOLVED", "wall_s": 47.6, "witness_ranks": [2, 13]}
+{"cell": "RS", "d": 52, "epochs": 400, "problem": "c1d", "seed": 10457, "state": "UNSOLVED", "wall_s": 60.1, "witness_ranks": [3, 19]}
+{"cell": "P0", "d": 52, "epochs": 24, "problem": "c1d", "seed": 10458, "state": "SOLVED", "wall_s": 60.4}
+{"cell": "R", "d": 52, "epochs": 400, "problem": "c1d", "seed": 10455, "state": "UNSOLVED", "wall_s": 90.0}
+{"cell": "RS", "d": 52, "epochs": 51, "problem": "c1d", "seed": 10458, "state": "SOLVED", "wall_s": 92.0, "witness_ranks": [3, 20]}
+{"cell": "P0", "d": 52, "epochs": 18, "problem": "c1d", "seed": 10459, "state": "SOLVED", "wall_s": 92.2}
+{"cell": "R", "d": 52, "epochs": 400, "problem": "c1d", "seed": 10456, "state": "UNSOLVED", "wall_s": 97.4}
+{"cell": "R", "d": 52, "epochs": 400, "problem": "c1d", "seed": 10457, "state": "UNSOLVED", "wall_s": 106.4}
+{"cell": "P0", "d": 52, "epochs": 23, "problem": "c1d", "seed": 10460, "state": "SOLVED", "wall_s": 106.6}
+{"cell": "RS", "d": 52, "epochs": 400, "problem": "c1d", "seed": 10459, "state": "UNSOLVED", "wall_s": 110.6, "witness_ranks": [5, 17]}
+{"cell": "RS", "d": 52, "epochs": 39, "problem": "c1d", "seed": 10460, "state": "SOLVED", "wall_s": 112.2, "witness_ranks": [6, 17]}
+{"cell": "P0", "d": 52, "epochs": 25, "problem": "c1d", "seed": 10461, "state": "SOLVED", "wall_s": 112.4}
+{"cell": "R", "d": 52, "epochs": 400, "problem": "c1d", "seed": 10458, "state": "UNSOLVED", "wall_s": 124.7}
+{"cell": "RS", "d": 52, "epochs": 400, "problem": "c1d", "seed": 10461, "state": "UNSOLVED", "wall_s": 137.8, "witness_ranks": [2, 12]}
+{"cell": "P0", "d": 104, "epochs": 21, "problem": "c1d", "seed": 10462, "state": "SOLVED", "wall_s": 138.0}
+{"cell": "R", "d": 52, "epochs": 400, "problem": "c1d", "seed": 10459, "state": "UNSOLVED", "wall_s": 155.2}
+{"cell": "R", "d": 52, "epochs": 400, "problem": "c1d", "seed": 10460, "state": "UNSOLVED", "wall_s": 167.9}
+{"cell": "P0", "d": 104, "epochs": 29, "problem": "c1d", "seed": 10463, "state": "SOLVED", "wall_s": 168.1}
+{"cell": "RS", "d": 104, "epochs": 400, "problem": "c1d", "seed": 10462, "state": "UNSOLVED", "wall_s": 168.2, "witness_ranks": [9, 27]}
+{"cell": "R", "d": 52, "epochs": 400, "problem": "c1d", "seed": 10461, "state": "UNSOLVED", "wall_s": 176.4}
+{"cell": "P0", "d": 104, "epochs": 20, "problem": "c1d", "seed": 10464, "state": "SOLVED", "wall_s": 176.7}
+{"cell": "RS", "d": 104, "epochs": 400, "problem": "c1d", "seed": 10463, "state": "UNSOLVED", "wall_s": 180.5, "witness_ranks": [7, 38]}
+{"cell": "RS", "d": 104, "epochs": 43, "problem": "c1d", "seed": 10464, "state": "SOLVED", "wall_s": 182.3, "witness_ranks": [8, 39]}
+{"cell": "P0", "d": 104, "epochs": 26, "problem": "c1d", "seed": 10465, "state": "SOLVED", "wall_s": 182.6}
+{"cell": "R", "d": 104, "epochs": 255, "problem": "c1d", "seed": 10462, "state": "SOLVED", "wall_s": 215.8}
+{"cell": "RS", "d": 104, "epochs": 400, "problem": "c1d", "seed": 10465, "state": "UNSOLVED", "wall_s": 230.6, "witness_ranks": [12, 33]}
+{"cell": "P0", "d": 104, "epochs": 18, "problem": "c1d", "seed": 10466, "state": "SOLVED", "wall_s": 230.8}
+{"cell": "R", "d": 104, "epochs": 400, "problem": "c1d", "seed": 10463, "state": "UNSOLVED", "wall_s": 289.7}
+{"cell": "R", "d": 104, "epochs": 400, "problem": "c1d", "seed": 10464, "state": "UNSOLVED", "wall_s": 298.9}
+{"cell": "P0", "d": 104, "epochs": 15, "problem": "c1d", "seed": 10467, "state": "SOLVED", "wall_s": 299.0}
+{"cell": "R", "d": 104, "epochs": 400, "problem": "c1d", "seed": 10465, "state": "UNSOLVED", "wall_s": 302.1}
+{"cell": "RS", "d": 104, "epochs": 400, "problem": "c1d", "seed": 10466, "state": "UNSOLVED", "wall_s": 304.5, "witness_ranks": [12, 41]}
+{"cell": "P0", "d": 104, "epochs": 23, "problem": "c1d", "seed": 10468, "state": "SOLVED", "wall_s": 304.7}
+{"cell": "RS", "d": 104, "epochs": 400, "problem": "c1d", "seed": 10467, "state": "UNSOLVED", "wall_s": 318.3, "witness_ranks": [13, 38]}
+{"cell": "RS", "d": 104, "epochs": 400, "problem": "c1d", "seed": 10468, "state": "UNSOLVED", "wall_s": 332.4, "witness_ranks": [12, 36]}
+{"cell": "P0", "d": 104, "epochs": 21, "problem": "c1d", "seed": 10469, "state": "SOLVED", "wall_s": 332.5}
+{"cell": "R", "d": 104, "epochs": 400, "problem": "c1d", "seed": 10466, "state": "UNSOLVED", "wall_s": 351.9}
+{"cell": "RS", "d": 104, "epochs": 36, "problem": "c1d", "seed": 10469, "state": "SOLVED", "wall_s": 353.6, "witness_ranks": [6, 37]}
+{"cell": "R", "d": 104, "epochs": 400, "problem": "c1d", "seed": 10467, "state": "UNSOLVED", "wall_s": 429.0}
+{"cell": "R", "d": 104, "epochs": 400, "problem": "c1d", "seed": 10468, "state": "UNSOLVED", "wall_s": 431.6}
+{"cell": "R", "d": 104, "epochs": 400, "problem": "c1d", "seed": 10469, "state": "UNSOLVED", "wall_s": 456.8}

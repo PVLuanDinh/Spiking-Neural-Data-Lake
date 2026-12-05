@@ -47,6 +47,8 @@ stdlib core never imports this.
   PYTHONUTF8=1 PYTHONPATH=src .venv-cu128/Scripts/python -m snn_data_lake.growth.ng_snn
 """
 
+import math
+
 import torch
 
 from snn_data_lake.growth import candidate_lifecycle as _lc
@@ -333,7 +335,24 @@ class NGSNN:
         T=15,
         device="cuda",
         seed=0,
+        stop_rule="absolute",
     ):
+        if stop_rule not in ("absolute", "a3"):
+            raise ValueError(f"stop_rule must be 'absolute' or 'a3', got {stop_rule!r}")
+        # OPT-IN (2026-12-05, growth-stop-eps-design-1205.md r3, reviewers A and B; AMENDED to a3' the
+        # same day, section 14): the option value "a3" runs a3': stop only when BOTH RMSE < eps_tol x
+        # min(1, sqrt(5 / m)) (never looser than "absolute"; identical at m <= 5, the share-of-energy
+        # bar above) AND the residual's share of the CENTRED target energy is under eps_tol x 2.5
+        # (0.700 at the engine's 0.28), so a constant (class-frequency) predictor can never stop
+        # growth and a3' never stops where "absolute" does not. Default = today's rule; no live path
+        # passes "a3" (adoption is the owner's own decision).
+        # P3 DISPOSITION, dated 2026-12-05 (reviewers A and B; reworded 21:53Z): stop_rule="a3" has
+        # no live caller. Trigger = a home holding journaled percept events (the section 10.2 copy read
+        # needs them). Expires 2026-12-31 or at Luan's answer, whichever comes first. If the trigger is
+        # still blocked then by a named dependency (no such home, or the replay driver after port step
+        # 2d), both reviewers may re-date it ONCE, with the reason recorded. A second lapse means
+        # removal with history kept. Declined means removed with history kept.
+        self.stop_rule = stop_rule
         self.tau_m, self.v_th, self.dt = float(tau_m), float(v_th), float(dt)
         self.T = int(T)  # LIF integration window (feature mode)
         self.lam = self.dt / self.tau_m  # LIF leak-integrate coefficient
@@ -416,6 +435,21 @@ class NGSNN:
         if return_state:
             return out, cnt_all, v_all
         return out
+
+    def _stop_reached(self, E, yc_norm):
+        """The train-RMSE stop. "absolute": RMSE < eps_tol (today's rule, unchanged). "a3" runs a3'
+        (opt-in; section 14 of the design note, A+B 2026-12-05 23:02Z): RMSE < eps_tol x min(1,
+        sqrt(5 / m)) AND ||E|| / ||Y - colmean(Y)|| < eps_tol x 2.5 (= that share's value on a balanced
+        5-class fit). A's reading, the same rule: today's absolute rule AND the share-of-energy bar AND
+        the centred ratio. It never stops earlier than "absolute" at any m; at m >= 13 the share bar
+        implies the absolute one. A target with no centred energy (one class) needs only the first
+        condition. (The un-amended a3 used sqrt(5 / m) alone, looser than "absolute" below m = 5.)"""
+        rmse = E.pow(2).mean().sqrt().item()
+        if self.stop_rule == "absolute":
+            return rmse < self.eps_tol
+        if not rmse < self.eps_tol * min(1.0, math.sqrt(5.0 / self.m)):
+            return False
+        return yc_norm == 0.0 or E.norm().item() / yc_norm < self.eps_tol * 2.5
 
     def _solve_beta(self, S, Y, signs=None):
         """Activity-dependent regularized pseudoinverse (Eq. 9-12): gamma_j=c1 exp(-k mu_j)+c0,
@@ -660,8 +694,11 @@ class NGSNN:
         # one unit per fitted row the readout is underdetermined regardless.
         l_max = self.l_max if self.l_max is not None else n_tr
         best_L, best_val, stale = 0, float("inf"), 0
+        yc_norm = (
+            (Y[tr_idx] - Y[tr_idx].mean(dim=0)).norm().item() if self.stop_rule == "a3" else 0.0
+        )
         while W.shape[0] < l_max:
-            if E.pow(2).mean().sqrt().item() < self.eps_tol:  # train RMSE target reached (Alg. 3)
+            if self._stop_reached(E, yc_norm):  # train RMSE target reached (Alg. 3)
                 break
             Esel = E[sel] if use_sub else E  # residual on the scoring rows
             thresh = 1.0 - self.r - self._eta(W.shape[0])  # Eq. 7 acceptance bar (consistency)

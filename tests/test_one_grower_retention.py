@@ -45,7 +45,7 @@ def _solved_then_grown(tmp_path, arm_class=gc.ArmLearner, epochs=20):
         unit_arm="BATCH9",
         k=8,
         admission=_admission(),
-        held={HELD.id: grower.Held(first.held_read)},  # no texts: no silent check (cell C1)
+        held=gc.held_reads([first], silent=False),  # the named switch-off (cell C1)
         report=arm.commit_report,
         epochs=epochs,
         n_codes=GROWN.n_teach_codes(SEED),
@@ -103,7 +103,7 @@ def test_nine_fresh_units_in_the_port_move_no_held_item(tmp_path):
 
 
 def _h(read, texts=()):
-    return grower.Held(lambda _state: read(), texts)
+    return grower.Held(lambda _state: read(), texts, bool(texts))
 
 
 class _Scripted:
@@ -185,7 +185,7 @@ def test_a_harmless_run_passes_and_writes_the_same_rows_as_a_run_with_no_held_pr
         _pose(g, _Scripted(), held)
         g.run("p")
         return [
-            {k: v for k, v in r.items() if k not in ("t", "held")}
+            {k: v for k, v in r.items() if k not in ("t", "held", "held_assert")}
             for r in g.ledger.events()
             if r.get("kind") != grower.COMMIT_KIND  # the commit rows are the only added rows
         ]
@@ -1059,3 +1059,97 @@ def test_the_fixture_readout_switch_is_on_one_learner_and_on_its_trial_copy_neve
     assert digest(trial) == digest(in_place)
     s_arm.trial_commit()
     assert digest(switched) == digest(in_place) and type(switched).__name__ == base.__name__
+
+
+def test_the_silent_check_is_switched_off_only_by_name_and_the_pose_row_records_it(tmp_path):
+    """A+B 18:22Z: an empty text list never switches the backstop off; the pose row carries, per
+    held problem, whether the assertion is in force; a re-pose may not change it."""
+    g = _grower(tmp_path)
+    with pytest.raises(grower.AdmissionRefused, match="names no texts.*only by name"):
+        _pose(g, _Scripted(), {"old": grower.Held(lambda _s: (True,))})
+    assert not list(g.ledger.events())
+    off = {"old": grower.Held(lambda _s: (True,), ("t0",), False)}
+    on = {"old": grower.Held(lambda _s: (True,), ("t0",))}
+    _pose(g, _Scripted(), off)
+    (row,) = _rows(g.ledger, grower.POSE_KIND)
+    assert row["held_assert"] == {"old": False}
+    with pytest.raises(grower.AdmissionRefused, match=r"posed as \{'old': 'off'\}"):
+        _pose(Grower.over_ledger(g.ledger), _Scripted(), on)
+    more = {**off, "new": grower.Held(lambda _s: (True,), ("t1",))}
+    _pose(Grower.over_ledger(g.ledger), _Scripted(), more)
+    (added,) = _rows(g.ledger, grower.HELD_ADDED_KIND)
+    assert added["held_assert"] == {"new": True}
+    with pytest.raises(grower.AdmissionRefused, match=r"posed as \{'new': 'on'\}"):
+        _pose(
+            Grower.over_ledger(g.ledger),
+            _Scripted(),
+            {**off, "new": grower.Held(lambda _s: (True,), ("t1",), False)},
+        )
+
+
+def test_gained_items_are_rebuilt_at_the_pose_and_a_run_that_raised_mid_trial_needs_a_new_pose(
+    tmp_path,
+):
+    items, n = [True, False], [0]
+
+    def teach():
+        n[0] += 1
+        if n[0] == 3:
+            raise _Crash
+        items[1] = n[0] == 1
+
+    g, learner = _grower(tmp_path), _Restorable(items, teach)
+    _pose(g, learner, {"old": _h(lambda: tuple(items))})
+    with pytest.raises(_Crash):
+        g.run("p")
+    assert len(learner.segment) == 18  # the two committed batches; the raised trial's copy dropped
+    with pytest.raises(grower.TaughtRefused, match="a run raised inside a trial; pose it again"):
+        g.run("p")  # A 18:22Z: its birth rows have no trial or retire rows yet
+    fresh = Grower.over_ledger(g.ledger)
+    _pose(fresh, learner, {"old": _h(lambda: tuple(items))})
+    assert fresh._held["p"]["gained"] == {"old": {1}}  # from the commit rows, not from memory
+    assert len(_rows(g.ledger, grower.TRIAL_KIND)) == 1  # the raised trial, finished at this pose
+    fresh.run("p")
+    assert _rows(g.ledger, grower.COMMIT_KIND)[-1]["held_gained_then_lost"] == {"old": [1]}
+
+
+def test_the_driver_writes_a_crashed_row_and_never_runs_that_seed_and_cell_again(
+    tmp_path, monkeypatch
+):
+    """Plan 8a (h), B 18:28Z: a run that raises is a crashed row, not a silent re-run at relaunch.
+    The runs are stubbed: no seed of the block is run here."""
+    import json
+
+    driver, calls, smoke, broken = _driver(), [], [], []
+    seeds = list(gc.RETENTION_SEEDS)[:2]
+
+    def run(seed, cell, epochs=None):
+        if seed not in seeds:  # the preflight smoke (plan 8a (i)): outside the block, no row
+            assert (seed, cell, epochs) == driver.PREFLIGHT
+            smoke.append(1)
+            if broken:
+                raise OSError("disk")
+            return {}
+        calls.append((seed, cell))
+        if (seed, cell) == (seeds[0], "C1"):
+            raise grower.TaughtRefused("trial fork: the trial changed uncoded attributes")
+        return {"seed": seed, "cell": cell}
+
+    monkeypatch.setattr(driver, "run", run)
+    monkeypatch.setattr(driver, "CELLS", ("C1", "F"))
+    monkeypatch.setattr(gc, "RETENTION_SEEDS", seeds)
+    monkeypatch.setattr(gc, "preflight", lambda *a, **k: None)
+    out = tmp_path / "rows.jsonl"
+    driver.main([str(out), "--go", "stub"])
+    rows = [json.loads(line) for line in out.read_text().splitlines()]
+    assert len(rows) == 4 == len(calls)
+    (crashed,) = [r for r in rows if r.get("crashed")]
+    assert (crashed["seed"], crashed["cell"]) == (seeds[0], "C1")
+    assert crashed["reason"].startswith("TaughtRefused: trial fork") and "unread" in crashed
+    driver.main([str(out), "--go", "stub"])  # a relaunch runs nothing again
+    assert len(calls) == 4 and len(out.read_text().splitlines()) == 4 and len(smoke) == 2
+    broken.append(1)  # a machine fault at the preflight: no block seed is run, no row is written
+    fresh = tmp_path / "fresh.jsonl"
+    with pytest.raises(SystemExit, match="preflight smoke.*no block seed was run"):
+        driver.main([str(fresh), "--go", "stub"])
+    assert len(calls) == 4 and not fresh.exists()
