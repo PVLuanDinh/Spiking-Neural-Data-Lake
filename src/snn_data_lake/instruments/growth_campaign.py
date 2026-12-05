@@ -1498,8 +1498,8 @@ def c16_campaign(out_path, *, problems=tuple(C16_PROBLEMS), seeds=C16_SEEDS):
 
 
 # ---- one-grower T13: an error-directed candidate draw (fit-level benchmark) ---------------------
-# Plan: specs/022-unified-brain-arc/evidence/one-grower-t13-error-placed-PLAN-DRAFT-1205.md (r2
-# FROZEN 2026-12-05 19:30Z + amendment A). An instrument: the grower and the engine never call the
+# Plan: specs/022-unified-brain-arc/evidence/one-grower-t13-error-placed-PLAN-DRAFT-1205.md (r3).
+# An instrument: the grower and the engine never call the
 # anchored draw; nothing here reads or writes a home. It does NOT discharge "placement's first
 # consumer": no map position is read.
 T13_ARMS = ("R", "E", "S", "G", "S-cell", "O")

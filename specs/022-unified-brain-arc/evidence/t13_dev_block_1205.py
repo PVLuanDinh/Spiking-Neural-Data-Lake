@@ -1,6 +1,6 @@
 # ruff: noqa: E501
 """One-grower T13, the DEV BLOCK (seeds 9752-9759): sizing and fixed values only, never a reading.
-Plan: one-grower-t13-error-placed-PLAN-DRAFT-1205.md, r2 frozen + amendment A. Runs in the cloud.
+Plan: one-grower-t13-error-placed-PLAN-DRAFT-1205.md, r3. Runs in the cloud.
 
     PYTHONPATH=src python t13_dev_block_1205.py OUT_DIR
 
@@ -10,9 +10,11 @@ object: the values line's numbers. Steps, each fixed before the next looks at an
     bar = the highest of T13_BARS that R reaches on at least 7 of the 8 seeds; the candidate qualifies
     iff such a bar exists and O beats R (the plan's paired test) at EVERY one of the three `a` values.
     The first qualifying candidate is the fixture. None qualifying: stop, back to the reviewers.
- 2. `a`, from E only: the value with the lowest mean score on the fixture (a tie goes to the smaller).
- 3. sizing: S, G and S-cell run at that `a`; the SD used is the largest paired SD of (R - E), (S - E),
-    (G - E); smallest effect = 10% of R's mean score; N by growth_campaign.t13_size.
+ 2. `a`: E's from E only, G's from G only, each the value with the lowest mean score on the fixture (a
+    tie goes to the smaller). S, S-cell and O keep E's `a`.
+ 3. sizing: S and S-cell run at E's `a`; the SD used is the largest paired SD of (R - E), (S - E),
+    (G - E) with G at its own `a`; smallest effect = 10% of R's mean score; N by t13_size.
+The log carries a {"marker": "fixture-fixed"} row: only R and O rows may stand before it (reviewer B).
 It never runs a confirmatory or reserve seed (growth_campaign.preflight_t13 refuses them)."""
 
 import json
@@ -70,10 +72,16 @@ def main(argv):
             print(json.dumps(out, sort_keys=True))
             return
         k, fine, bar, r = chosen
+        log.write(json.dumps({"marker": "fixture-fixed", "k": k, "fine": fine, "bar": bar}) + "\n")
+        log.flush()
         e = {a: block(log, "E", k, fine, a) for a in gc.T13_A_VALUES}
         mean = {a: sum(scores(e[a], bar).values()) / len(SEEDS) for a in gc.T13_A_VALUES}
         a = min(gc.T13_A_VALUES, key=lambda v: (mean[v], v))
-        others = {arm: block(log, arm, k, fine, a) for arm in ("S", "G", "S-cell")}
+        g = {v: block(log, "G", k, fine, v) for v in gc.T13_A_VALUES}
+        g_mean = {v: sum(scores(g[v], bar).values()) / len(SEEDS) for v in gc.T13_A_VALUES}
+        a_g = min(gc.T13_A_VALUES, key=lambda v: (g_mean[v], v))
+        others = {arm: block(log, arm, k, fine, a) for arm in ("S", "S-cell")}
+        others["G"] = g[a_g]
         es = scores(e[a], bar)
         pairs = {
             "R-E": gc.t13_beats(es, scores(r, bar)),
@@ -88,7 +96,9 @@ def main(argv):
             fine=fine,
             bar=bar,
             a=a,
+            a_g=a_g,
             e_mean_by_a={str(v): mean[v] for v in gc.T13_A_VALUES},
+            g_mean_by_a={str(v): g_mean[v] for v in gc.T13_A_VALUES},
             r_mean=r_mean,
             smallest_effect=0.1 * r_mean,
             block_size=1,

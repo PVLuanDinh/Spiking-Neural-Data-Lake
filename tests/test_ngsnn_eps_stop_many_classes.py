@@ -1,0 +1,46 @@
+"""ENGINE FINDING (2026-12-05, reviewers A and B; found by one-grower T13's smoke): NGSNN.fit's
+train-RMSE stop is the RMS error over ALL output elements. With one-hot targets over K categories
+the EMPTY predictor (no unit, output zero) already scores sqrt(1 / K), which is below the engine's
+default eps_tol 0.28 from K = 13 up, so the fit ends before one unit is grown.
+
+The xfail below is the red owed on the one-grower owner list: it turns green (and, being strict,
+fails the suite until this mark is removed) the day the stop is fixed. The fix is its own design:
+it changes live growth and fingerprints. Nothing here changes the engine."""
+
+import math
+
+import pytest
+import torch
+
+from snn_data_lake.growth.ng_snn import NGSNN
+
+ENGINE_EPS = 0.28  # neurogenesis_engine's default, passed to every NGSNN it builds
+
+
+def _separable(k, rows_per_class=40, width=64, seed=0):
+    g = torch.Generator().manual_seed(seed)
+    centers = torch.rand(k, width, generator=g) * 0.6 + 0.2
+    y = torch.arange(k * rows_per_class) % k
+    x = (centers[y] + torch.randn(len(y), width, generator=g) * 0.02).clamp(0.0, 1.0)
+    return x, y
+
+
+def test_the_arithmetic_of_the_empty_predictor():
+    assert math.sqrt(1 / 12) > ENGINE_EPS > math.sqrt(1 / 13)
+
+
+def test_twelve_classes_still_grow_at_the_engine_stop():
+    x, y = _separable(12)
+    model = NGSNN(l_max=None, eps_tol=ENGINE_EPS, T=15, device="cpu", seed=1)
+    model.fit(x, y)
+    assert model.W.shape[0] >= 1
+
+
+@pytest.mark.xfail(
+    strict=True, reason="engine finding 2026-12-05: the stop passes the empty predictor"
+)
+def test_thirteen_separable_classes_grow_at_least_one_unit():
+    x, y = _separable(13)
+    model = NGSNN(l_max=None, eps_tol=ENGINE_EPS, T=15, device="cpu", seed=1)
+    model.fit(x, y)
+    assert model.W.shape[0] >= 1, "the fit ended with no unit on a separable 13-class problem"
