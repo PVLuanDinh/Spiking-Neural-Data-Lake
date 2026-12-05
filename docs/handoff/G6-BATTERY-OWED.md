@@ -15,6 +15,7 @@ not the battery.
 | real reader/refit binding (g6_posed_binding.py: PosedReader over staged PosedActor copies, one teaching pass with the brain's own rule, old tasks = the other posed problems); reader contract now snapshot(population)/restore(population, state); apply_mask names masked returns; gradient-claim declarations for two adapter helpers (missed at eadb66d) | 550fb3b | full pytest, run_selfchecks.py, dormancy_gate, gradient_claim_gate, ruff | 240 G6 tests (posed binding, mask binding, legacy adapters, test_g6_p4), dormancy + gradient-claim gates, ruff |
 | registry-wide posed carrier (every problem's born units maskable; old problems read on their own masked staged actor); A14 legacy old tasks (taught pairs, lifelong tasks, index-parity split) and `eligible_bound`, refused while a legacy population with units has no bound old task | 55785c6 | full pytest, run_selfchecks.py, lint gates, ruff | 46 G6 tests, dormancy + gradient-claim gates, ruff |
 | taught-pair old-task read through the MASKED grown context (`_legacy_read`: the chat learner's drives add the grown units' out weights, so a dropped readout element is judged); `posed_bound(..., brain=)` | 68a8936 | full pytest, run_selfchecks.py, lint gates, ruff | 11 posed-binding tests, gradient-claim gate, ruff |
+| restore-checkpoint cursor producer (`g6_mask_binding.r2_cursor`, `MaskedNetwork.checkpoint(learner_checkpoint)`): reads the cursor the r2.v1 learner file already saves; no brain.py change, no saved-file change | this commit | full pytest, run_selfchecks.py, lint gates, ruff | tests/test_g6_mask_binding.py (30 pass), gradient-claim gate, ruff |
 
 ## Known gaps carried with these parts (not battery items)
 
@@ -37,6 +38,13 @@ not the battery.
   item B of G6-REVIEW-ITEMS-1205.md.
 - A real-population search needs a posed population that has SOLVED its problem (G2 repair + G3 growth
   output). The posed-binding tests use an untaught population: mechanics only, no verdict.
+- PR 26 follow-ups, read 2026-12-05. (1) The stale dormancy EXEMPT rows are already retired on PR 26's head
+  (5bc770d, Dec 4); the dormancy gate is green here. (2) `sleep_mask_apply`'s docstring still says no
+  producer writes the checkpoint cursor: `r2_cursor` now reads it from the saved learner file; the
+  docstring is PR 26's text and was left alone. (3) Still owed there: the r2.v1 checkpoint carrying
+  `applied_mask_digest` (D21; the X1 ruling keeps r2.v1 and does not discharge it) and the brain's sleep
+  path applying a mask at all. Both are P4 wiring in brain.py, change the live brain's saved learner file
+  (the boot loader refuses any key set but its exact five), and wait on the deciding read.
 
 ## After the stacks are composed (coordinator's merge map, ENGINE-BATTERY-OWED.md section 2i)
 

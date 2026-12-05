@@ -583,13 +583,40 @@ class MaskedNetwork:
             "carrier_digest": state_digest(self.factory),
         }
 
-    def checkpoint(self):
-        # cursor None: no R2 event is read here (pre-data); the R2 cursor producer is owed to O1
+    def checkpoint(self, learner_checkpoint=None):
+        """`restore_mask`'s checkpoint. `learner_checkpoint` is the brain's saved r2.v1 learner file
+        (interaction_learner.json): its cursor is read from there (`r2_cursor`), so the lake order
+        `restore_mask` enforces is R2's own. None (no learner file: a fixture) gives cursor None, valid
+        only beside no R2 event."""
         return {
             "applied_mask_digest": self.applied,
-            "cursor": None,
+            "cursor": None if learner_checkpoint is None else r2_cursor(learner_checkpoint),
             "state": copy.deepcopy(self.state()),
         }
+
+
+def r2_cursor(learner_checkpoint):
+    """The R2 cursor the brain ALREADY saves: `Brain._r2_sleep_learning` sets `ixn._cursor` at every
+    event and the r2.v1 checkpoint's tree carries it. This reads it out for `restore_mask` (the cursor
+    producer `sleep_mask_apply` lists as owed): no new field, no change to the saved file. Returns
+    (session, seq) or None (no event seen yet); any other shape is refused by name."""
+    _need(
+        type(learner_checkpoint) is dict
+        and learner_checkpoint.get("schema") == "r2.v1"
+        and type(learner_checkpoint.get("tree")) is dict
+        and type(learner_checkpoint["tree"].get("attrs")) is dict
+        and "_cursor" in learner_checkpoint["tree"]["attrs"],
+        "not an r2.v1 learner checkpoint carrying _cursor",
+    )
+    saved = learner_checkpoint["tree"]["attrs"]["_cursor"]
+    if saved is None:
+        return None
+    items = saved.get("items") if type(saved) is dict and saved.get("__kind__") == "tuple" else None
+    _need(
+        type(items) is list and len(items) == 2 and all(type(v) is int for v in items),
+        f"r2.v1 _cursor is not a (session, seq) pair of ints: {saved!r}",
+    )
+    return tuple(items)
 
 
 def save_winner(ledger, factory, domain, prepared, *, store, crash_at=None):

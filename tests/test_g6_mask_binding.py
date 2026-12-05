@@ -269,3 +269,39 @@ def test_the_masked_network_state_has_restore_masks_shape():
     net = g.MaskedNetwork(factory, dom)
     assert sma._state_malformed(net.state()) is None
     assert net.checkpoint()["applied_mask_digest"] == sma.SENTINEL
+
+
+def _r2_file(cursor):
+    saved = None if cursor is None else {"__kind__": "tuple", "items": list(cursor)}
+    return {"schema": "r2.v1", "tree": {"__cls__": "x", "attrs": {"_cursor": saved}}}
+
+
+def test_the_restore_checkpoint_takes_its_cursor_from_the_saved_r2_learner_file():
+    factory, birth, _ = g.planted_population(SEED, dup=1, feeds=1)
+    net = g.MaskedNetwork(factory, g.solved_domain(factory, birth, "c1d"))
+    assert net.checkpoint()["cursor"] is None
+    assert net.checkpoint(_r2_file(None))["cursor"] is None
+    assert net.checkpoint(_r2_file((3, 14)))["cursor"] == (3, 14)
+    for bad in ({"schema": "g0c.v1", "tree": {}}, _r2_file((3,)), _r2_file(("3", 14))):
+        with pytest.raises(g.MaskRefused):
+            net.checkpoint(bad)
+    bare = _r2_file(None)
+    del bare["tree"]["attrs"]["_cursor"]
+    with pytest.raises(g.MaskRefused, match="carrying _cursor"):
+        g.r2_cursor(bare)
+
+
+def test_a_real_learners_saved_state_yields_the_cursor_it_was_set_to():
+    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+    ixn = SpikingInteractionLearner.__new__(SpikingInteractionLearner)
+    ixn._cursor = (2, 7)
+    from snn_data_lake.readout.interaction_learning import _encode_state
+
+    assert g.r2_cursor({"schema": "r2.v1", "tree": _encode_state(ixn)}) == (2, 7)
+    from snn_data_lake.readout.interaction_learning import check_cursor
+
+    assert check_cursor(g.r2_cursor({"schema": "r2.v1", "tree": _encode_state(ixn)}), [(2, 7)]) == (
+        2,
+        7,
+    )
