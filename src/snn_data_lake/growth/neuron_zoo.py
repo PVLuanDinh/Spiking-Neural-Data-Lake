@@ -50,6 +50,7 @@ import os
 import random
 import time
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 
 from snn_data_lake.growth.adex_neuron import AdEx
 from snn_data_lake.growth.alif_neuron import ALIFNeuron
@@ -333,6 +334,84 @@ class NeuronZoo:
             kind = kinds[i % len(kinds)]  # round-robin -> balanced, deterministic mix
             pool.append(self.make(kind, seed=seed * 1000 + i + rng.randint(0, 0)))
         return pool
+
+
+# --------------------------------------------------------------------------------------------------
+# D4 PHASE B: THE KERNEL MODEL REGISTRY AND THE ONE ASSIGNMENT FUNCTION (A2 N-3: one registry home)
+#
+# The kernel plug-ins live in their equation owners (A1.B4: lif in reservoir/kernel_tick.py, which owns
+# the vectorized LIF; alif in growth/alif_neuron.py); this module only names them. A pool's choice is a
+# NeuronSpec: the registry subset (names, in id order) and the rule that writes each born unit's id.
+# Joined units take the model their join row names (A22.5), never this rule.
+# --------------------------------------------------------------------------------------------------
+RULES = ("pure", "mixed_r", "shuf")
+
+
+def kernel_models():
+    """name -> NeuronModel plug-in, for every model ported onto the kernel (Phase B)."""
+    from snn_data_lake.growth.alif_neuron import ALIF
+    from snn_data_lake.reservoir.kernel_tick import LIF
+
+    return {"lif": LIF, "alif": ALIF}
+
+
+@dataclass(frozen=True)
+class NeuronSpec:
+    """A pool's neuron-model choice (A22.6). `pure`: one model, every unit. `mixed_r`: born units
+    ranked by their encoder row's L2 norm (ascending, ties by index), split into len(names)
+    equal-count bands, band j -> names[j]. `shuf`: mixed_r's per-model counts, assigned by a
+    permutation seeded with `rule_seed` (A22.2: recording seed + 7_000_000), the non-method control."""
+
+    names: tuple = ("lif",)
+    rule: str = "pure"
+    rule_seed: int | None = None
+
+    def __post_init__(self):
+        names = tuple(self.names)
+        object.__setattr__(self, "names", names)
+        known = kernel_models()
+        if not names or len(set(names)) != len(names) or any(n not in known for n in names):
+            raise ValueError(f"names must be distinct registered models {sorted(known)}: {names}")
+        if self.rule not in RULES:
+            raise ValueError(f"rule must be one of {RULES}, got {self.rule!r}")
+        if (self.rule == "pure") != (len(names) == 1):
+            raise ValueError("a pure spec has exactly one model, a mixed one two or more")
+        if (self.rule == "shuf") != (self.rule_seed is not None):
+            raise ValueError("rule_seed is shuf's permutation seed, and only shuf's")
+
+    def registry(self):
+        known = kernel_models()
+        return tuple(known[n] for n in self.names)
+
+    def record(self):
+        """The `models` member of the reservoir record (A22.4, v3)."""
+        from snn_data_lake.reservoir.kernel_tick import behaviour_fingerprint
+
+        return {
+            "names": list(self.names),
+            "fps": [behaviour_fingerprint(m) for m in self.registry()],
+            "rule": self.rule,
+            "rule_seed": self.rule_seed,
+        }
+
+
+PURE_LIF = NeuronSpec()
+
+
+def assign_models(spec, w_in):
+    """THE ONE assignment function (A1.N1, A22.6): each born unit's model id (uint8) under `spec`."""
+    import numpy as np
+
+    w_in = np.asarray(w_in, dtype=np.float64)
+    ids = np.zeros(len(w_in), dtype=np.uint8)
+    if spec.rule == "pure":
+        return ids
+    order = np.argsort(np.sqrt((w_in * w_in).sum(axis=1)), kind="stable")
+    for j, band in enumerate(np.array_split(order, len(spec.names))):
+        ids[band] = j
+    if spec.rule == "shuf":
+        ids = np.random.default_rng(int(spec.rule_seed)).permutation(ids).astype(np.uint8)
+    return ids
 
 
 # module-level default zoo + convenience API (what the integration hook imports)

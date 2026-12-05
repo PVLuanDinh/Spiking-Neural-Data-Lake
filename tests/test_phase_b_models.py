@@ -208,3 +208,96 @@ def test_r4_alif_port_matches_its_equation_owner():
 def test_r4_red_neutered_adaptation_fails_parity():
     m = alif_model(beta=0.0, tau_a=OWNER["tau_a"])
     assert min(_parity(m, OWNER)) < 0.99
+
+
+# ---- the pool: spec, assignment rule, write-once model list, joins (A22.4-A22.6) ---------------
+from snn_data_lake.growth.neuron_zoo import PURE_LIF, NeuronSpec, assign_models  # noqa: E402
+from snn_data_lake.reservoir import recurrent_pool as rp  # noqa: E402
+
+TUNED = {"k": 8, "w": 0.25, "lambda": 0.9, "g": 4, "T_in": 1}
+MIXED = NeuronSpec(("lif", "alif"), "mixed_r")
+SHUF = NeuronSpec(("lif", "alif"), "shuf", rule_seed=rp.DEV_SEED + 7_000_000)
+
+
+def _pool(spec=None, form="carried"):
+    _, pre, w = rp._lsm_draw(rp.realization_seed("lsm", rp.DEV_SEED), rp.N, TUNED["k"], TUNED["w"])
+    host = {} if spec is None else {"neuron_models": spec}
+    return rp.KernelLsmPool(pre, w, TUNED, form, rp.w_in(rp.DEV_SEED), window=0, **host)
+
+
+def _percepts(pool, k=40):
+    return np.stack([pool.percept(x) for x in rp.cycled_fixture(k)])
+
+
+def test_spec_refusals():
+    for bad in (
+        dict(names=()),
+        dict(names=("lif", "lif"), rule="mixed_r"),
+        dict(names=("nope",)),
+        dict(names=("lif", "alif"), rule="pure"),
+        dict(names=("lif", "alif"), rule="shuf"),
+        dict(names=("lif",), rule="mixed_r", rule_seed=3),
+        dict(names=("lif",), rule="other"),
+    ):
+        with pytest.raises(ValueError):
+            NeuronSpec(**bad)
+
+
+def test_mixed_r_bands_by_input_norm_and_shuf_keeps_counts():
+    w = rp.w_in(rp.DEV_SEED)
+    ids = assign_models(MIXED, w)
+    norms = np.sqrt((w * w).sum(axis=1))
+    assert norms[ids == 0].max() <= norms[ids == 1].min()
+    assert abs(int((ids == 0).sum()) - int((ids == 1).sum())) <= 1
+    sh = assign_models(SHUF, w)
+    assert np.bincount(sh).tolist() == np.bincount(ids).tolist() and not np.array_equal(sh, ids)
+    assert np.array_equal(assign_models(SHUF, w), sh)  # seeded, reproducible
+    assert not assign_models(PURE_LIF, w).any()
+
+
+def test_default_pool_is_k_byte_identical():
+    a, b = _pool(), _pool(PURE_LIF)
+    assert np.array_equal(_percepts(a), _percepts(b)) and a.fingerprint() == b.fingerprint()
+    assert "model" not in b._kt.state.arrays
+
+
+def test_mixed_pool_writes_its_model_field_and_differs_from_pure():
+    pure, mixed = _pool(), _pool(MIXED)
+    assert np.array_equal(mixed._kt.state.arrays["model"], assign_models(MIXED, mixed.w_in))
+    assert not np.array_equal(_percepts(pure), _percepts(mixed))
+
+
+def test_model_list_survives_reset_copy_and_fork():
+    import copy
+
+    pool = _pool(MIXED, form="reset")
+    want = pool._kt.state.arrays["model"].copy()
+    _percepts(pool, 5)
+    pool.reset_carriers()
+    assert np.array_equal(pool._kt.state.arrays["model"], want)
+    assert pool._kt.state.arrays["a"].max() == 0.0  # a reset restarts the slow field at rest
+    dup = copy.deepcopy(pool)
+    assert np.array_equal(dup._kt.state.arrays["model"], want)
+    assert dup.fingerprint() == pool.fingerprint()
+
+
+def test_join_row_model_key():
+    pool = _pool(MIXED)
+    _percepts(pool, 5)
+    row = rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N]
+    rec = pool.draw_join(1, 7, row)
+    assert "model" not in rec  # the grower writes none (A22.5)
+    with pytest.raises(ValueError):
+        pool.apply_join(dict(rec, model="nope"), dry=True)
+    a_before = pool._kt.state.arrays["a"][: rp.N].copy()
+    pool.apply_join(dict(rec, model="alif"))
+    st = pool._kt.state.arrays
+    assert st["model"][rp.N] == 1 and st["a"][rp.N] == 0.0
+    assert np.array_equal(st["a"][: rp.N], a_before)
+    pool.reset_carriers()
+    assert pool._kt.state.arrays["model"][rp.N] == 1  # write-once, survives the rebuild
+    plain = _pool()
+    with pytest.raises(ValueError):  # a pure-LIF pool's registry holds no alif
+        plain.apply_join(dict(plain.draw_join(1, 7, row), model="alif"), dry=True)
+    plain.apply_join(dict(plain.draw_join(1, 7, row), model="lif"))
+    assert "model" not in plain._kt.state.arrays

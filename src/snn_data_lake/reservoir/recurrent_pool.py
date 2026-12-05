@@ -600,8 +600,16 @@ class KernelLsmPool(LsmPool):
         frac_bits=None,
         p_parts=None,
         threads=1,
+        neuron_models=None,
         **kwargs,
     ):
+        from snn_data_lake.growth.neuron_zoo import PURE_LIF
+
+        #: D4 Phase B (A22.3-A22.6): the neuron-model spec, and each unit's write-once model id
+        #: (born units by the spec's one assignment function at the first build, joined units from
+        #: their join row), held on the pool like the signs because reset and join rebuild the kernel
+        self._spec = PURE_LIF if neuron_models is None else neuron_models
+        self._model_ids = None
         self.frac_bits, self.p_parts = _lineage_host(frac_bits, p_parts)
         self.threads = int(threads)
         self._syn = None  # compiled by the first reset_carriers, from self.pre and self.w
@@ -644,10 +652,26 @@ class KernelLsmPool(LsmPool):
             carry = self._adapter
         else:
             carry = None if old == self._adapter else old
-        state = KernelState([("pool", self.n)])
+        registry = self._spec.registry()
+        if self._model_ids is None:  # the first build: the born units' ids, written once
+            from snn_data_lake.growth.neuron_zoo import assign_models
+
+            if self._spec.rule != "pure" and self.w_in is None:
+                raise ValueError("REFUSED: a mixed spec ranks units by their encoder rows; none")
+            self._model_ids = assign_models(
+                self._spec, np.zeros((self.n, 1)) if self.w_in is None else self.w_in
+            )
+        extra = []
+        if len(registry) > 1:
+            extra.append(("model", "|u1"))
+        for model in registry:
+            extra.extend(f for f in model.fields if f not in extra)
+        state = KernelState([("pool", self.n)], extra_fields=extra)
         state.arrays["thr"][:] = self.THR
         if self._signs is not None:  # the network's write-once signs, never a carrier a reset wipes
             state.arrays["sign"][:] = self._signs
+        if len(registry) > 1:  # the write-once model ids, likewise
+            state.arrays["model"][:] = self._model_ids
         state.observer = carry
         self._kt = KernelTick(
             state,
@@ -656,6 +680,7 @@ class KernelLsmPool(LsmPool):
             v_reset=self.V_RESET,
             refrac_ticks=self.REFRAC_TICKS,
             threads=self.threads,
+            models=registry,
         )
         self._s = np.zeros(self.n, dtype=bool)
 
@@ -877,6 +902,11 @@ class KernelLsmPool(LsmPool):
             row = np.asarray(row, dtype=np.float64)
             if row.shape != (N_IN,) or not np.all(np.isfinite(row)):
                 raise ValueError(f"REFUSED: the encoder row is not {N_IN} finite values")
+        names = self._spec.names  # A22.5: the unit's model, absent = "lif", one of the registry's
+        model = record.get("model", "lif")
+        if model not in names:
+            raise ValueError(f"REFUSED: model {model!r} is not in this pool's registry {names}")
+        model_ids = np.append(self._model_ids, np.uint8(names.index(model)))
         pre = np.array(grow_rows(self.pre.tolist(), n + 1), dtype=np.int64)
         weights = np.array(grow_rows(self.w.tolist(), n + 1), dtype=np.float64)
         pre[n], weights[n] = pre_row, w_row
@@ -890,6 +920,7 @@ class KernelLsmPool(LsmPool):
             return staged
         old_kt, old_s = self._kt, self._s
         self.pre, self.w, self.n, self._signs = pre, weights, n + 1, signs
+        self._model_ids = model_ids
         if row is not None:
             self.w_in = np.array(grow_rows(self.w_in.tolist(), n + 1), dtype=np.float64)
             self.w_in[n] = row
