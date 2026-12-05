@@ -83,3 +83,28 @@ refused if the checkout is dirty; the census reader string (`REACH_CENSUS["reade
 commit. Disclosed with the result: the label holds for that reader only, and a re-read is owed after
 any readout-encoding adoption. The run still waits on the steps 6-8 driver revision + reader and C+D's
 confirm.
+
+## Reader filled (2026-12-05 ~21:45Z, before any seed; C+D signed)
+
+READER = the git tree of `src/` at PR 48 6da37b9b:
+READER_SRC = 8d7c3636b388a88cbe16f4e390a42bcf0fdd1e62 (the driver pins this tree, since a file cannot
+hold its own commit; any commit whose `src/` is this tree runs the same posed code; refused if dirty
+or another tree). Every `<READER>` above means this tree. The census reader string
+(`feed_readout.REACH_CENSUS["reader"]`) names the same tree in this commit (red:
+tests/test_join_leave.py asserts the two are equal).
+
+Disclosed: the census itself (RESULT-1205.md) ran posed code 9ae29fd4, and the pinned tree differs
+from it (R4's `read_held`, D's follow-ups). So the census labels are carried to tree 8d7c3636 only by
+this re-read (D): its one-turn check on that tree is the measurement that carries the BLIND labels
+over. If the check reads VOID, the five one-turn labels go to NOT MEASURED; they do not stay at
+9ae29fd4. The three-turn LINES labels are re-measured by this re-read's NEG/ZERO lines on the tree.
+
+Note (C, confirmed in code by C+D): `taught_problems._episodes` draws EVERY split of a non-combo
+problem from the teach items; only c1d, ac1d (and PD-P1) have items of their own. So "solved" on a
+non-combo problem means recall of taught items, on validation and future alike. Logic unchanged: the
+arms are compared on the same items.
+
+The one-turn HELD BY STRUCTURE check uses every valid R1 intact unit, not only counted cells (C+D
+signed). The driver issues the posed "solved" op on a stable solve so the join arms are not refused
+for an open learner; a never-solved unit keeps its join arms refused and is not a counted cell.
+Driver and reader: PR 48 (steps 6-8 thread); final head and hashes are named by the coordinator's go.

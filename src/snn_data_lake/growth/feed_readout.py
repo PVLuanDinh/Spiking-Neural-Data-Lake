@@ -314,11 +314,13 @@ LINES_ANSWERS_NOT_READ = "REACHES LINES, answers NOT READ"
 NOT_MEASURED = "NOT MEASURED (no recurrence-reach row)"
 
 #: The recurrence-reach census (docs/handoff/recurrence-reach/RESULT-1205.md, rows digest
-#: 5486d8ec7817), bound to the posed reader at 9ae29fd4: re-read after any readout-encoding change
-#: (T131) before it is relied on. "answers" = REACHES ANSWERS (none today), "lines" = REACHES
+#: 5486d8ec7817), measured on posed code 9ae29fd4 and bound (C+D, 2026-12-05 ~21:45Z) to the posed
+#: reader tree 8d7c3636 (READER_SRC of the answers re-read, ANSWERS-REREAD-PREDATA-DRAFT-1205.md):
+#: that re-read's one-turn check on the tree carries the labels over; if it reads VOID the one-turn
+#: labels go to NOT MEASURED. Re-read after any readout-encoding change (T131) before it is relied on. "answers" = REACHES ANSWERS (none today), "lines" = REACHES
 #: LINES with answers NOT READ (no learner solved; answers re-read owed), "blind" = BLIND.
 REACH_CENSUS = {
-    "reader": "9ae29fd4",
+    "reader": "8d7c3636",
     "answers": (),
     "lines": ("i.S0C0", "i.S1C0", "i.S0C1", "i.S1C1", "U", "U_S"),
     "blind": ("ii.xor", "ii.twin", "aii", "c1d", "ac1d"),

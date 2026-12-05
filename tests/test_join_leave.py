@@ -590,12 +590,13 @@ def test_r4_reads_a_method_state_mark_and_an_open_readers_none_line_map(tmp_path
 
 
 def test_the_reach_census_pins_the_measured_labels_in_one_place():
-    """RESULT-1205.md at reader 9ae29fd4: the five 1-turn problems BLIND, the six 3-turn ones
-    REACHES LINES, none REACHES ANSWERS. The label texts live in one constant each."""
+    """RESULT-1205.md (measured at 9ae29fd4, bound to reader tree 8d7c3636): the five 1-turn
+    problems BLIND, the six 3-turn ones REACHES LINES, none REACHES ANSWERS.
+    The label texts live in one constant each."""
     from snn_data_lake.growth import feed_readout as fr
 
     census = fr.REACH_CENSUS
-    assert census["reader"] == "9ae29fd4" and census["answers"] == ()
+    assert census["reader"] == "8d7c3636" and census["answers"] == ()
     assert set(census["blind"]) == {"ii.xor", "ii.twin", "aii", "c1d", "ac1d"}
     assert set(census["lines"]) == {"i.S0C0", "i.S1C0", "i.S0C1", "i.S1C1", "U", "U_S"}
     assert fr.read_label("ii.xor") == fr.HELD_BY_STRUCTURE == "HELD BY STRUCTURE / NOT READ"
@@ -730,3 +731,21 @@ def test_negated_recurrence_moves_no_line_on_a_one_turn_read_and_some_on_a_three
         for ep in next(iter(PROBLEMS[pid].teach_epochs(100, 1))):
             moved += int(np.count_nonzero(_posed_lines(base, ep) != _posed_lines(neg, ep)))
         assert (moved > 0) == moves, (pid, moved)
+
+
+def test_the_census_reader_is_the_answers_re_read_pinned_tree():
+    """C+D (2026-12-05 ~21:30Z): the census reader string and the re-read's READER_SRC (the tree
+    the shared driver pins) cannot drift: both name one tree."""
+    import re
+    from pathlib import Path
+
+    from snn_data_lake.growth import feed_readout as fr
+
+    text = (
+        Path(__file__).resolve().parents[1]
+        / "docs/handoff/recurrence-reach/ANSWERS-REREAD-PREDATA-DRAFT-1205.md"
+    ).read_text(encoding="utf-8")
+    pins = set(re.findall(r"READER_SRC = ([0-9a-f]{40})", text))
+    assert len(pins) == 1, pins
+    assert pins.pop().startswith(fr.REACH_CENSUS["reader"])
+    assert len(fr.REACH_CENSUS["reader"]) >= 8
