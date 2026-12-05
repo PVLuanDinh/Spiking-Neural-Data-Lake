@@ -29,24 +29,26 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | 19 | G2 A_ii stack-repair pre-registration + instruments | claude/g2-aii-fold5-1204 @beec9e5b | main, +23/-1, independent | G2 end battery (battery_g2.sh) THEN freeze marker; freeze must precede any G2 data | memory project-engine-steps-6-8 |
 | 20 | Journal reader memory: F1, F29, bounded boot piece 1 | claude/project-thread-mfc9fg @1b897f6c | contains PR 16 | see 2b | docs/BATTERY_OWED.md @1b897f6c |
 | 21 | docs(handoff): G3/G5/G6 status, feed options, one-grower design, reservoir ruling, this file | claude/project-thread-o9kem7 (this branch) | main | doc gates only | this file |
-| 22 | Keep the journal out of memory (bounded boot piece 2) | claude/project-thread-ibhpe5 @62248329 | shares PR 20's first 65 (incl. PR 16) | see 2h | (relayed) |
+| 22 | Keep the journal out of memory (bounded boot piece 2) | claude/project-thread-ibhpe5 @2cfd720c (new: af1e9ed5, 2cfd720c) | shares PR 20's first 65 (incl. PR 16) | see 2h | (relayed) |
 | 23 | G3 arm runners: adapter + INCUMBENT/TARGETED/SHAM | claude/project-thread-sc86l2 @8e108b97 | landing @107 of 108 (at 7bf5379f) | see 2g; several runs owed on the owner's machine | specs/022-unified-brain-arc/evidence/BATTERY-OWED-PR23.md @8e108b97 |
-| 24 | G6 deciding-integration harness, parts (a) and (b) | claude/project-thread-b9wpb4 @408a0ad | contains PR 26 | see 2j | docs/handoff/G6-BATTERY-OWED.md (PR 24) |
+| 24 | G6 deciding-integration harness, parts (a) and (b) | claude/project-thread-b9wpb4 @b69076fc (incl. e8e8a86) | contains PR 26 | see 2j | docs/handoff/G6-BATTERY-OWED.md (PR 24) |
 | 25 | G5 Part D1 campaign instrument | claude/project-thread-2qdymg @962b217 | main, +12/-0, independent | see 2c | docs/handoff/G5-BATTERY-OWED-1205.md @1be9bc3 |
 | 26 | G6 (d) p4build rebased onto landing | claude/g6-p4build-rebased-1205 @5bc770d5 | landing @85be9325 (104 of 108) | test_g6_p4.py, test_g6_mask_committed.py, test_unit_label_gate_d20.py never run locally; dormancy fix 5bc770d5 checked (gate + 3 dormancy test files) | this file |
-| 27 | T102 R1 campaign apparatus (G5 cloud thread) | claude/r1-campaign-1205 @bef8513 | (ask thread) | see its log | docs/handoff/R1-BATTERY-OWED-1205.md (PR 27) |
+| 27 | T102 R1 campaign apparatus (G5 cloud thread) | claude/r1-campaign-1205 @00749d2f (incl. f3d6ccbc) | (ask thread) | see its log | docs/handoff/R1-BATTERY-OWED-1205.md (PR 27) |
 | 29 | G9 prereg re-cut (CI1 thread), docs only | claude/g9-recut-1205 @1ddb96e4 | on claude/g9-prereg-1029 @631baa85 | doc gates | -- |
 | -- | Design-row + ticket plan text for cloud readers (docs only, NEVER land: its lane .py files fail ruff) | claude/design-rows-docs-1205 @fceb799e | origin/main | none (not for main) | docs/handoff/design-rows/README.md |
-| 30 | F32: posed reads a RESET fork of the reservoir (steps 6-8 thread) | claude/f32-posed-fork-1205 @dc3d7394 | on landing | see 2f | -- |
-| 31 | join_fed_unit live-caller design note | claude/project-thread-a4e6s9 @aad74c9a | main | doc gates | -- |
-| 32 | B8 restart-persistence read: write guard, then restore-by-default | claude/b8-restart-persist-1205 @5115a17d | on landing | full battery; the battery must PROVE determinism (restore-by-default changes boot) | (ask thread) |
+| 30 | F32: posed reads a RESET fork of the reservoir (steps 6-8 thread) | claude/f32-posed-fork-1205 @760d40c8 | on landing | see 2f | -- |
+| 31 | join_fed_unit live-caller design note | claude/project-thread-a4e6s9 @7837ec2f (incl. 653b5f0; join-contrast pilot seeds 9960-9967) | main | doc gates | -- |
+| 32 | B8 restart-persistence read: write guard, then restore-by-default | claude/b8-restart-persist-1205 @671ec913 (new: 789a17d8, 80483f6e, 671ec913) | on landing | full battery; the battery must PROVE determinism (restore-by-default changes boot) | (ask thread) |
 | 33 | Phase B `models=` on K | claude/project-thread-mk8trc @85107c0c | main | full battery (ask thread) | -- |
-| 34 | D3 Change A + joined-pool restore | claude/project-thread-uuvpcs @09487d9b | main | see its log | docs/handoff/D3-BATTERY-OWED-1205.md (PR 34) |
+| 34 | D3 Change A + joined-pool restore | claude/project-thread-uuvpcs @769c5f85 (new: 91d7a31d, 769c5f85; seeds 104-107, 212-227) | main | see its log | docs/handoff/D3-BATTERY-OWED-1205.md (PR 34) |
 | 35 | G10 fresh-start twin | claude/g10-harness-1205 @4db463ef | on PR 23 | full battery; two gate failures INHERITED from PR 23's base | (ask thread) |
-| 36 | G4 Part D downstream arm | claude/project-thread-u43941 @fc0c152d | on PR 23 | full battery (ask thread) | -- |
+| 36 | G4 Part D downstream arm | claude/project-thread-u43941 @02f30f4a (seeds: SEEDS.md line 55) | on PR 23 | full battery (ask thread) | -- |
+| 37 | G5 D2 + Part C designs against the reservoir (docs, pre-data) | claude/g5-d2c-1205 @ed7bea86 | on PR 25 | doc gates | -- |
+| 38 | Reservoir restore of joined and left units | claude/reservoir-restore-1205 @ae2c0c41 | on PR 31 | full battery; restore must be byte-exact across restart (ask thread) | (ask thread) |
 | -- | T105 annealing prereg | claude/t105-anneal-prereg-1205 | -- | doc gates (ask thread) | -- |
 | -- | 212 formerly local-only branches (history; not engine rows) | see docs/handoff/LOCAL-BRANCHES-PUSHED-1205.md | -- | none unless a row adopts one | -- |
-| 28 | G10 recursive self-improvement plan amendment (new TOP row; in reviewer debate, nothing decided) | (see PR 28) | -- | doc gates; build rows owed once decided | -- |
+| 28 | G10 recursive self-improvement plan amendment (new TOP row; in reviewer debate, nothing decided) | claude/project-thread-zyf1rq @74132470 (incl. 069ce2a) | -- | doc gates; build rows owed once decided | -- |
 | -- | Brain-side reservoir_shape switch (no PR) | claude/riw-brain-shape @44b463f9 | on origin, +32 | full battery incl. test_brain_five_arm_matches_t0, reservoir restart + rebuild gates, lake_rebuild_gate; LANDS ONLY IF A CELL PASSES | BATTERY-OWED-RIW.md |
 
 ### 2b. Journal reader parts (PR 20 / PR 22 line), relayed 2026-12-05
@@ -264,7 +266,7 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
 11. **Default-path restatements (1a)** owed by D11, D4, D5, D6, D3 builders (none found).
 12. **GAP5**: CORRECTED 12-05: the six engine ports are BUILT on PR 18 (lane E5 phases 1-4: cdc0945e, 97cd1932,
     65e52166, manifest 565cf4e1; tests/test_fcc_e5_engine_ports.py). Left: measured charge for the six edges, being
-    built on claude/project-thread-7j1l56 off PR 18.
+    built on claude/project-thread-7j1l56 off PR 18 (latest relayed: a1b0b15a).
 13. **Restart-persistence status read (B8)**: read-only.
 14. **CI2**: needs CI1 data; after G3 + G6.
 15. **Step 8, G9 (T117)**: prereg draft on claude/g9-prereg-1029 needs its re-cut naming THE reservoir (now ruled).
@@ -272,6 +274,7 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     FR-037..040): OPEN per CLAUDE.md's combined-plan handoff.
 
 ## 5. Change log
+- 2026-12-05: PRs 37, 38 rows; heads refreshed for 22, 24, 27, 28, 30, 31, 32, 34, 36; GAP5 a1b0b15a; G4 Part D seeds (SEEDS.md line 55).
 - 2026-12-05: PR 33 head 85107c0c, PR 34 head 09487d9b; seeds: Phase B 46401-46406 + 46500-46599, D3 104-107 + 212-227, join contrast 9960-9967 (SEEDS.md lines 51-54).
 - 2026-12-05: PRs 30-36 rows; land order step 3 extended.
 - 2026-12-05: G6 lines 6-9 + posed_binding; PR 31; four new thread branches; 212 local branches pushed.
