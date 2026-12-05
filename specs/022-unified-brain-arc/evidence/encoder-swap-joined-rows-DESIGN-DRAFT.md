@@ -203,3 +203,17 @@ written only when a mask was prepared, and matched by sleep id alone.
   commit does not count; a swap after a rolled-back one commits and replays with no boot refusal; sleep ids unique
   across restarts; commit without its pending swap refused; failed commit write leaves the encoder unswapped; plus
   r2.8's live-home, restarted-brain and deepcopy reds.
+
+### r2.10, 2026-12-05: lows on r2.9 (code on PR 41, see its head)
+
+- `commit_swap` takes the current `sleep_id` and refuses a swap staged in another sleep (D). The commit digest is over
+  named fields (`SWAP_DIGEST_FIELDS`), so a later stored field does not change old digests (D).
+- A size-watermark replay (`until_n`) REFUSES by name any swap or commit row of its pool (a swap leaves N unchanged, so
+  size cannot place it); another pool's rows pass over; an untagged one is refused (C).
+- **Owed row, dated 2026-12-05 (C):** `journal_swap` / `commit_swap` have no live caller. They wait for the
+  transported-swap caller in the sleep cycle (the brain-side build that judges retention on the trial copy), which
+  itself waits for the reservoir record's structure watermark (a swapped pool cannot restore without it).
+- **Before any live run (both):** the storage bound is written as a number in the run's pre-registration: per swap at
+  most one block row of 359,659 B x (n0 x N_IN) / (256 x 64) (about 31 MB at 2048 x 700), at most one swap per sleep
+  per pool; the lake's cap on block rows is that run's pick. The live-home guard stays closed; the first live
+  transported swap is Luan's own yes.
