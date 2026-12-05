@@ -28,3 +28,5 @@ ruff check, p4c/p6/dependency/red_reachability asserts), ci1_preseed --run (expe
   sequential design with guard (a), decide at a look) | bd572869 | `ci1_claim.py selftest`; ruff; reviewer acks on the
   futility PROPOSAL (mirror of D14's bar); `design --s-pilot <calibration sd_g> --cap <owner cap>` after calibration;
   sha12 pinned in the A-section before seed 1.
+- 1a default-path restatements (D14 s8) | local ticket PREREGs, not in git (D14, D11, D5-PRE, D5-TRACE, D3) | KP1
+  re-count on origin/main (the counted KP1 ran on pre-merge tip e0958ec3, and F32 changed posed reads since)
