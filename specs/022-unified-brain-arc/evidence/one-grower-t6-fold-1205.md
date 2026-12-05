@@ -50,3 +50,34 @@ solve at 18) run bare on one throwaway lake and through `Grower.pose` / `run` on
 1. Is the T6a / T6b split acceptable, or must T6 land whole?
 2. One ledger by object identity: right check, or should it be by store?
 3. Should G3's `run_arm` pose its loop through a Grower now (it has no percept engine), or only at T6b?
+
+## 6. Reviewers' ruling and folds (2026-12-05 09:30Z relay)
+
+Reviewers A and B CONFIRMED T6a at 2880e43c. Q1: the T6a / T6b split is acceptable. Q2: ledger identity by
+object, as built; the red now also uses a second ledger OBJECT over the grower's own store. Q3: `run_arm`
+poses through a Grower only at T6b, with a red that the rows are byte-identical on a dev seed; results on the
+bare loop stand as measurements of the head they ran on.
+
+1. **Closed gate (A), built.** `Grower.run` refuses (AdmissionRefused, nothing written) while the engine's
+   `growth_refused` is set or its growth gate reads closed on the current trajectory. Red:
+   `test_run_refuses_while_growth_is_refused_or_the_growth_gate_is_closed`. Disclosure: this is one more read
+   of the gate, at pose-run time, outside the once-per-refit read; the gate is a pure function of the
+   trajectory as built.
+2. **Admission guards (A), NOT established.** A taught loop run through the grower still admits by its own
+   code (`make_admission` + its ledger rows), not through the grower's percept guards (the five T2/T3 guards,
+   the label gate's percept path). T6b routes them.
+3. **Dormancy / P2 (A+B), dated item 2026-12-05.** `Grower.pose` and `Grower.run` have a TEST CALLER ONLY.
+   They expire at T6b or the first real caller, whichever is first; if T6b is abandoned they are deleted. The
+   dormancy table is keyed by module and `grower.py` is live, so it has no slot for a function-level row: this
+   paragraph and the BATTERY-OWED line are the record. Until T6b there are TWO ways to run a taught loop (bare
+   `GrowthLoop.run`, and through the grower): a dated P2 item, closed by T6b's deletion of the bare path.
+4. **Restart (A), owed with T6b.** The posed registry lives in memory. After a restart a taught problem with
+   open ledger rows is not held by the grower until it is posed again; the re-pose rule (who re-poses, from
+   which ledger rows, and what happens to a loop found open) is not designed here.
+5. **The brain's refusal with no posed owner.** `Brain` refuses a learner admission or effect whose problem
+   no posed actor owns (`engine/brain.py` `_need(pid in actors, "admission before actual posed owner
+   binding")` and `"effect before actual posed owner binding"`, the G9 context path). No row of the one-grower
+   design names the step that removes it. Reading recorded here: T6b at the earliest, because only there does
+   the grower's registry replace `_g9_actors` as the owner binding; it needs its own line in T6b's scope and
+   also depends on the posed-door retirement the join design (PR 31) is waiting on. Until then "waits for
+   T6" (PR 40) means "waits for T6b's owner-binding line", not for T6a.
