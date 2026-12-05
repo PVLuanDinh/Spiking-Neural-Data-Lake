@@ -168,3 +168,26 @@ def test_paying_share_under_planted_noise_is_read_only_while_a_gain_remains(run)
     clean = ga.FixtureBinder(NAME, best=0.05)
     n0, share0, _ = ga.paying_share(run("LOOP", binder=clean), clean, ga.FIXTURE_INITIAL, width)
     assert n0 <= 16 and share0 >= 0.9
+
+
+def test_red_sham_random_runs_the_same_with_its_keep_verdicts_recorded_or_not(run):
+    """Pilot only: SHAM-RANDOM may ask the keep rule so its keep rate can be read; the verdict is
+    recorded and never applied, so the trajectory is identical with the shadow on and off."""
+    off, on = run("SHAM-RANDOM"), run("SHAM-RANDOM", shadow_keep=True)
+    assert [{k: v for k, v in r.items() if k != "verdict"} for r in on] == off
+    verdicts = [r["verdict"] for r in on if r["id"]]
+    assert True in verdicts and False in verdicts and all(r["kept"] for r in on if r["id"])
+
+
+def test_a_binder_is_told_the_entering_values_before_the_decision_is_written(run):
+    class Told(ga.FixtureBinder):
+        seen = []
+
+        def begin(self, values, generation):
+            self.seen.append((generation, dict(values), len(sb.fold_settings(run.lake)[1])))
+
+    binder = Told(NAME, best=0.05)
+    rows = run("LOOP", n=5, binder=binder)
+    assert [g for g, _, _ in binder.seen] == [0, 1, 2, 3, 4]
+    assert binder.seen[0][1:] == (ga.FIXTURE_INITIAL, 0)  # nothing written yet at generation 0
+    assert all(v == r["values"] for (_, v, _), r in zip(binder.seen[1:], rows, strict=False))

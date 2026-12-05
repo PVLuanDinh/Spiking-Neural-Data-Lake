@@ -128,10 +128,14 @@ def run_arm(
     window=None,
     margin=None,
     no_trial=(),
+    shadow_keep=False,
 ):
     """Run `arm` for `generations` on its own scratch archive `lake`. One row per generation:
     {generation, id, before, after, kept, step, cost, trial, values}; `kept` is None while a trial is
-    pending, and `trial` carries a closing trial's verdict. `yoke` = a paired TWO-LEVEL run's rows."""
+    pending, and `trial` carries a closing trial's verdict. `yoke` = a paired TWO-LEVEL run's rows.
+    A binder with `begin(values, generation)` is told the values entering each generation BEFORE that
+    generation's decision is written (the engine binder sits the EXAM there). `shadow_keep` (pilot only):
+    SHAM-RANDOM also asks the keep rule, records the answer as `verdict`, and never applies it."""
     if arm not in ARMS:
         raise ValueError(f"unknown arm {arm!r}")
     if yoke is not None and arm not in _RANDOM:
@@ -161,6 +165,8 @@ def run_arm(
     rows, trial = [], None
     for g in range(generations):
         before, _ = sb.fold_settings(lake, initial)
+        if hasattr(binder, "begin"):
+            binder.begin(before, g)
         step = yoke[g]["step"] if yoke else before["selfbuild.step_size"]
         if selector is not None:
             selector._cell.lr = before[
@@ -194,7 +200,12 @@ def run_arm(
                 }  # pending: no reward, neither kept nor rolled back
             else:
                 after, _ = sb.fold_settings(lake, initial)
-                kept = True if arm == "SHAM-RANDOM" else bool(binder.keep(before, after, g))
+                if arm != "SHAM-RANDOM":
+                    kept = bool(binder.keep(before, after, g))
+                else:
+                    kept = True
+                    if shadow_keep:
+                        row["verdict"] = bool(binder.keep(before, after, g))
                 if not kept:
                     sb.record_setting(
                         dict(cand, value=cand["before"]), cand["value"], g, "revert", lake

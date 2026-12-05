@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r9)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r12)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -26,6 +26,18 @@
 > - **r9 (2026-12-05), a dated pre-freeze change:** folds both reviewers' lines on the forked mini-generation
 >   (relayed 09:52Z; built on draft PR 40 at `c1ef62ab`): where its problems come from, the keep margin, fork
 >   compute reported and equal, the rung 2 sentence's compute wording, the CPU guard split, the hashing price.
+> - **r10 (2026-12-05), a dated pre-freeze change:** folds the reviewers' rulings on draft PR 44 (three rounds,
+>   relayed 09:58Z; reviewer A has signed the merged text, reviewer B's signature is PENDING, so these lines are
+>   near-final): the keep rule's margin from an A/A read, the exam sat before the decision is written, the
+>   lock-in noise rate from the pilot, fork once per side then one copy per KEEP problem. Code follows the
+>   second signature.
+> - **r11 (2026-12-05), a dated pre-freeze change:** r10's lines are now signed by BOTH reviewers (round 3,
+>   relayed 10:03Z), with one replacement: no automatic raise of the keep margin; triggers send the rule back to
+>   both reviewers. SHAM-RANDOM's pilot and campaign treatment added as PROVISIONAL (reviewer B signed, reviewer
+>   A's acknowledgement pending).
+> - **r12 (2026-12-05):** SHAM-RANDOM's treatment is signed by both reviewers (relayed 10:04Z). The claim
+>   sentence no longer names a compute multiple before it is measured. Built with it: the generation-start hook
+>   and the pilot-only shadow keep in `g10_arms.run_arm`.
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -41,7 +53,7 @@ over rounds of self-change, so a 10x re-test means 10x generations, same endpoin
 | rung | word | licensed sentence on MET |
 |---|---|---|
 | 1 | compounding | "On this problem family at this scale, a brain that kept what it learned solved later problems from fewer presentations, within the same compute budget, than a brain that started fresh." |
-| 2 | self-improving | "... and a brain that set its own learning settings from its own records beat the same brain with fixed settings, with randomly chosen changes, with a selector whose weights stopped learning after generation 0, and with the best single fixed settings an outside search found, when the best settings were made to change mid-stream. Each exam was sat within the same compute budget; choosing its settings cost the loop about X times the fixed-settings brain's compute per generation (X reported, about three), and every arm that chose was given the same." |
+| 2 | self-improving | "... and a brain that set its own learning settings from its own records beat the same brain with fixed settings, with randomly chosen changes, with a selector whose weights stopped learning after generation 0, and with the best single fixed settings an outside search found, when the best settings were made to change mid-stream. Each exam was sat within the same compute budget; choosing its settings cost the loop about X times the fixed-settings brain's compute per generation (X is the measured figure), and every arm that chose was given the same." |
 | 3 | recursive | "... and it beat the same loop whose chooser never improved." Stated with its limit: the candidate menu and the keep-or-revert rule were written by people. |
 | part (a) | self-directed multi-step problem solving | "The brain solved problems that one pass provably cannot, by posing, stepping, checking and deciding with no teacher per step." Never worded as reasoning like a language model. |
 
@@ -86,14 +98,35 @@ Nothing here licenses "general intelligence", a claim on the live brain, or a cl
   - The mini-generation's problems are fixed before data and come from the TRAIN stream: the next generation's
     teaching problems. Never a KEEP or an EXAM problem. Both forks get the same ones.
   - Nothing returns from a fork to the arm except the keep-or-revert decision. Both copies are discarded.
-  - The keep rule has a margin, pinned before data (OWED). The two forks share seed and state, so it can be
-    small. The binder's present rule (strictly fewer mean presentations, solved count no lower) has margin
-    zero and is a placeholder until that number is pinned.
+  - The keep rule (r10): a change is kept iff the mean KEEP cost (presentations) under the new settings is
+    lower than under the old by MORE than the margin, AND the number of KEEP problems solved is no lower. The
+    number of KEEP problems per decision is pinned beside the margin (OWED). The rule is identical in every
+    selecting arm, shams included.
+  - The margin comes from an A/A read in the pilot: the SAME settings on both forks, from one state and one
+    seed. If every A/A pair ties, the margin is zero with strict "lower". If not, the margin is the 0.90
+    quantile of the paired A/A absolute difference in mean KEEP cost.
+  - The pilot prints the keep rate under that margin for LOOP, for the random-pick sham (SHAM-SELECT) and for
+    the A/A pairs. Triggers, pinned now (both reviewers, r11): there is NO automatic raise. If the sham's keep
+    rate is above 0.25 OR the A/A keep rate is above 0.10, the rule returns to both reviewers before freeze, and
+    the margin is raised only by a dated amendment both confirm. A high sham rate with a clean A/A means the
+    starting values are checked first. A LOOP keep rate below 0.05 is reported before freeze.
+  - SHAM-RANDOM (DECIDED by both reviewers; losing positions: keep in every campaign arm, no keep anywhere).
+    In the PILOT it runs keep, with every
+    verdict recorded and never applied, a red that its trajectory is identical with keep on and off, and the
+    0.25 trigger read on both shams. In the CAMPAIGN it runs no keep and gets no fork; its total ticks are
+    reported.
+  - Fork once per side; then each KEEP problem is sat on its own copy of the forked state (built, draft PR 44
+    at `54e710d`).
+  - The EXAM of generation g is sat BEFORE decision g is written. So the copy's own record holds the values
+    that entered g, and no value is passed over it. The examinee folds its settings from the copy's own record;
+    a red checks that against anything passed on the command line (today there are two sources; OWED). Each
+    exam row records both the values that trained the generation and the values it was examined under.
   - Fork compute is given equally to every selecting arm, both shams included. Every arm's total ticks, fork
     ticks included, are reported beside each rung 2 contrast.
   - "Within the same compute budget" is true of the exam sitting only. Against FROZEN the loop also spent the
-    compute of choosing, about three times FROZEN's generation compute (one generation plus two forks); the
-    rung 2 sentence says so with the measured figure.
+    compute of choosing (one generation plus two forks, plus the KEEP and EXAM sittings' own ticks and CPU,
+    which run in separate processes and are not yet in the driver's selection totals: OWED on draft PR 40).
+    The rung 2 sentence states the measured figure; no multiple is named before it is measured.
   - Hashing the arm's home twice per copy (the unchanged-home check) is a price line in the pilot.
 - **What a sitting measures today, and no more (both reviewers, 09:43Z).** Until the grower's binding to posed
   problems lands (T6b), a sitting teaches the bare learner with no growth. So the exam measures how fast the
@@ -218,8 +251,9 @@ after a planted shift the greedy selector repeats its old move for about as long
   generation, so later rows say nothing): (a) the flip count is at most a pinned count; (b) (reviewer B) on a
   fixture where one move truly pays and the keep-or-revert verdict is flipped at a pinned rate (planted noise),
   the share of those generations in which the selector picks that move is at least a pinned level at the chosen
-  learning rate. Built: `g10_arms.paying_share` and `FixtureBinder(noise=...)`. The noise rate, the count and
-  the level are OWED, pinned before data. First fixture reading (one setting, noise 0.2, eight noise seeds, no
+  learning rate. The noise rate is taken from the pilot (r10): how often a keep decision reverses when the KEEP
+  problems are redrawn. Built: `g10_arms.paying_share` and `FixtureBinder(noise=...)`. The count and the level are OWED,
+  pinned before data. First fixture reading (one setting, noise 0.2, eight noise seeds, no
   claim): share 0.88 to 1.0 at a selector learning rate of 0.02 and 0.83 to 1.0 at 0.2; the faster rate follows
   the noise more, so this check pulls against the lag bound and the pinned rate must pass both.
 - If no rate passes both, the fallback enters by a dated pre-freeze amendment: each generation every selector
@@ -367,7 +401,7 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 | the driver that copies an arm's home for a sitting and discards it, with red 13 | this thread, on the generation harness (`engine_generation.py`, the G5 thread) |
 | DONE 2026-12-05: candidate kind "setting" with its reds (ranges still unpinned, so none is legal) | this thread |
 | the tick counter that enforces B, harness code in the brain's process (red 15). BLOCKS every claim run | the generation harness (`engine_generation.py`, the G5 thread) |
-| the keep rule's margin; the fixed list of each mini-generation's TRAIN problems; the engine binder passing them and reading `out["fork"]` (draft PR 44 is on PR 40 at 19f2c196, before the fork) | this thread |
+| the pilot's A/A read and keep-rate print (LOOP and SHAM-SELECT); KEEP problems per decision; the keep-reversal rate under redrawn KEEP problems; the exam sat before the decision with the settings folded from the copy's record, its red, and both value sets on the exam row; the fixed list of each mini-generation's TRAIN problems; the engine binder passing them and reading `out["fork"]` (draft PR 44 is on PR 40 at 19f2c196, before the fork) | this thread |
 | section 3a's numbers: W and the trial margin; the lock-in check's noise rate, flip count and share level; the selector's starting learning rate from the affordable adapt gap; the pinned flip count; N generations to adapt | pilot and reviewers |
 | the two-part lock-in fixture check at the pinned rate (`g10_arms.lock_in` is built; the rate is not pinned) | this thread |
 | `teach_ticks`: the tick price of one taught episode | this thread, with the generation driver's owner |
