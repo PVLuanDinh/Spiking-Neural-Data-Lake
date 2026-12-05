@@ -62,3 +62,55 @@ rule for repeated texts. Added lines:
   episodes read as 4 texts twice); the adapter does not (distinct texts equal to the taught codes).
 - **One growable problem.** The Brain's posed path now has exactly one problem growth can solve (c1d). A
   two-problem growth sequence on a Brain home is not possible yet. The stack-on positive control is still owed.
+
+## Design note 2026-12-05 (asked by reviewers C and D, for A and B to read; NO code): can the adapter diagnose with history?
+
+**Why i.S0C1 is refused today (from the code).** `CanonicalGrowthAdapter.__init__` builds its items with
+`Reader(learner, history=False)`: an item's text is the LAST turn only, and the items must be distinct and
+as many as `n_teach_codes`. i.S0C1's eight three-turn episodes collapse to four probe texts, so the
+construction refuses. The adapter then calls `capacity_certificate.diagnose(..., history_texts=None)`.
+
+**The certificate already has a history form.** `diagnose(history_texts=)` exists (2.4): when the probe-only
+keys contradict (same key, different labels) it re-reads the keys on the history texts; no contradiction
+there gives STATE or STATE+CAPACITY, both growth kinds. `Reader(history=True)` builds that text (the last
+`HISTORY_WINDOW` = 3 turns joined), and G2's "history" reader arm uses it. Nothing new is needed in the
+certificate.
+
+**So: yes for the diagnosis KIND, with one honest limit on what it means.**
+- Unchanged meaning: for every one-turn problem the history text IS the probe text, the probe keys do not
+  contradict, and the history branch is never entered. Red to build: the diagnosis rows of ii.xor, ii.twin
+  and c1d are byte-identical with and without the history texts passed.
+- For i.S0C1 the adapter would read STATE (or STATE+CAPACITY) where it would otherwise read DATA and end
+  CONTRADICTORY. That is the certificate's registered reading of such a problem, not a new one.
+- **The limit.** The history key is the 52-wide code of the JOINED text. No reader on the posed path reads
+  that code: the Brain's chat learner reads the probe text, and the posed actor answers from the pool's
+  features after the episode's turns (the pool carries across turns inside an episode and is reset at its
+  start). So on the posed path STATE would mean "the joined-text code separates the items", a PROXY for
+  "the pool's state after the turns separates them". The certificate's witness would be about a code the
+  actor does not read. That gap exists already for one-turn problems in a weaker form (52-wide probe code
+  vs 256 pool features); history widens it.
+
+**What else has to change (the cost).**
+1. Adapter construction: items are episodes, identified by the history text (eight distinct for i.S0C1);
+   `n_teach_codes` is already 8 for i.S0C1, so that equality holds as written. Small (about 30 lines
+   and reds).
+2. The unit source (`grown_source`) trace-trains candidates on the PROBE ranks against the residual. With
+   state-dependent labels the same ranks carry opposite targets, so the candidates train toward nothing.
+   A source that can help a STATE problem needs the per-turn inputs or the pool state. This is the real
+   cost and it is a design of its own (it meets amendment (d)'s feed law and the held-back join).
+3. The grown-segment separability reader verifies a separator through `route_text` on a detached copy; with
+   history it would verify on the joined text, the same proxy as above.
+4. Allow-list: i.S0C1 enters `CANONICAL_PROBLEMS` only by reviewers' decision, with a positive control in
+   the history form (C16's port control was one-turn).
+
+**Recommendation.** Build item 1 and pass the history texts, so the three-turn i.* family can be SCREENED and
+posed; label every such diagnosis row (a licence label beside GROWN/FROZEN_ONLY, e.g. HISTORY_PROXY) and let
+no disposition, arm number or G9 seed go through it. Before any contrast is READ on the three-turn family,
+decide between (a) keeping the proxy and adding a control that the actor's own pool features after the
+turns separate the items, or (b) moving the posed-path certificate onto the code the actor reads (the pool
+features), which changes the certificate's code space and needs its own dated amendment. I recommend (a)
+first: it is one extra read, and it tells whether (b) is needed. Item 2 (a source that can serve a STATE
+problem) is owed before a grown arm on i.S0C1 can mean anything.
+
+Checked on seed 9100 (construction only, no learner): i.S0C1's teach epoch has 8 episodes of 3 turns, 4
+distinct probe texts, 8 distinct history texts, `n_teach_codes` 8.

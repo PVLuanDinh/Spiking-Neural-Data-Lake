@@ -104,33 +104,50 @@ def test_a_mismatch_after_admit_takes_the_batch_out_and_the_ledger_agrees(tmp_pa
     refusal = [r for r in ledger.events() if r["kind"] == grower.REFUSAL_KIND]
     assert sorted(retired) == born == list(range(9))  # every born unit of the batch is retired
     assert len(refusal) == 1 and refusal[0]["rolled_back"] and refusal[0]["unit_ids"] == born
+    kinds = [
+        r["kind"] for r in ledger.events() if r["kind"] in ("unit_retire", grower.REFUSAL_KIND)
+    ]
+    assert kinds[0] == grower.REFUSAL_KIND  # written first: a crash mid-retire leaves it closed
     # the spend row stands (births are immortal, the budget was paid); nothing is left unsettled
     assert ledger.ledger(PID).spend_units == 9 and ledger.unsettled(PID) == 0
     assert g._taught_mismatch(PID, learner.segment) is None  # ledger and learner agree
-    with pytest.raises(AdmissionRefused, match="taught guard 2 closed"):
+    with pytest.raises(grower.TaughtRefused, match="refused by guard 2"):
         g.run(PID)  # no further batch on this grower
+    # durable: after a restart (a new grower over the same ledger) the problem does not grow again
+    with pytest.raises(gl.LedgerError, match="refused by guard 2"):  # also a LedgerError (B)
+        _pose(Grower.over_ledger(ledger), _Learner())
     assert len(ledger.units()) == 9
     assert g.counts()["taught"] == {"units": 9, "evaluations": 0}  # refused batches are counted
 
 
-def test_a_learner_that_cannot_restore_is_recorded_as_not_rolled_back(tmp_path):
+def test_a_learner_that_cannot_restore_gets_no_false_retire_row_and_the_home_is_void(tmp_path):
+    """B (high): where the units cannot be taken out, no row may say they were. The refusal row says
+    `rolled_back: false`, taught growth closes on the WHOLE grower, also after a restart."""
     g, learner = _grower(tmp_path), _NoRestore(TAMPERS["a missing unit"])
     _pose(g, learner)
     with pytest.raises(AdmissionRefused, match="taught guard 2"):
         g.run(PID)
+    kinds = [r["kind"] for r in g.ledger.events()]
     refusal = [r for r in g.ledger.events() if r["kind"] == grower.REFUSAL_KIND]
-    assert len(refusal) == 1 and refusal[0]["rolled_back"] is False and PID in g.refused
+    assert "unit_retire" not in kinds and len(learner.segment) == 8  # the units are still in
+    assert len(refusal) == 1 and refusal[0]["rolled_back"] is False
+    for other in (g, Grower.over_ledger(g.ledger)):  # this grower, and one after a restart
+        assert other.taught_closed().startswith("VOID home")
+        with pytest.raises(AdmissionRefused, match="VOID home"):
+            other.pose_arm(_Learner(), "another", _source(), unit_arm="BATCH9", k=8, admission=None)
+    with pytest.raises(AdmissionRefused, match="VOID home"):
+        g.run(PID)
 
 
 def test_a_healthy_run_passes_and_later_changes_to_mutable_fields_are_honoured(tmp_path):
     g, learner = _grower(tmp_path), _Learner()
     _pose(g, learner)
     rec = g.run(PID)
-    assert rec.spend_units == len(learner.segment) > 0 and not g.refused
+    assert rec.spend_units == len(learner.segment) > 0 and g.taught_closed(PID) is None
     assert not [r for r in g.ledger.events() if r["kind"] in ("unit_retire", grower.REFUSAL_KIND)]
-    # a restart: thresholds adapted, outputs learned, one unit silenced, one retired and silenced
+    # a restart: outputs learned, one unit silenced, one retired and silenced
     seg = list(learner.segment)
-    seg[0] = dataclasses.replace(seg[0], threshold=2.5, out=(0.7,))
+    seg[0] = dataclasses.replace(seg[0], out=(0.7,))
     seg[1] = seg[1].silenced()
     seg[2] = seg[2].silenced()
     g.ledger.record_event({"kind": "unit_retire", "problem_id": PID, "unit_id": seg[2].unit_id})
@@ -145,6 +162,11 @@ def test_a_healthy_run_passes_and_later_changes_to_mutable_fields_are_honoured(t
     [
         (lambda s: s[1:], "are not in the segment"),
         (lambda s: [dataclasses.replace(s[0], window=13), *s[1:]], "differs from its birth row"),
+        # A+B ruling: a grown unit's threshold never moves after birth; a moved one is refused
+        (
+            lambda s: [dataclasses.replace(s[0], threshold=2.5), *s[1:]],
+            "differs from its birth row",
+        ),
         (lambda s: [*s, GrownUnit(999, (0.25, 0.5), 1.0, 12, 1, (0.0,))], "no birth row"),
         (lambda s: [*s, s[0]], "twice"),
     ],
@@ -170,7 +192,7 @@ def test_a_retired_unit_still_active_in_the_segment_is_refused(tmp_path):
 
 def test_the_one_count_keeps_percept_and_taught_apart_and_sums_them(tmp_path):
     g = _grower(tmp_path)
-    assert g.counts()["sum"] == {"units": 0, "evaluations": 0}
+    assert g.counts()["sum"] == {"units": 0, "evaluations_taught_only": 0}
     units = _source()(9)
     _pose(g, _Learner(), source=lambda n: (units, 288) if n else ([], 0))
     with pytest.raises(ValueError):  # the second draw re-offers born ids: refused, search paid
@@ -179,8 +201,8 @@ def test_the_one_count_keeps_percept_and_taught_apart_and_sums_them(tmp_path):
     g.ledger._append_raw(percept)
     counts = g.counts()
     assert counts["taught"] == {"units": 9, "evaluations": 576}
-    assert counts["percept"] == {"units": 1, "evaluations": 0}
-    assert counts["sum"] == {"units": 10, "evaluations": 576}
+    assert counts["percept"] == {"units": 1, "evaluations": None}  # not journaled, never 0
+    assert counts["sum"] == {"units": 10, "evaluations_taught_only": 576}
 
 
 def test_candidate_training_leaves_the_live_learner_byte_identical():
@@ -227,8 +249,60 @@ def test_nothing_new_names_the_old_engine_class():
 
 
 def test_the_guard_compares_only_the_fields_that_never_change():
-    assert grower.TAUGHT_BIRTH_FIELDS == ("unit_id", "w_in", "window", "sign")
+    assert grower.TAUGHT_BIRTH_FIELDS == ("unit_id", "w_in", "threshold", "window", "sign")
     tree = ast.parse(Path(grower.__file__).read_text(encoding="utf-8"))
     fn = next(n for n in ast.walk(tree) if getattr(n, "name", "") == "_unit_fields")
     keys = [k.value for d in ast.walk(fn) if isinstance(d, ast.Dict) for k in d.keys]
     assert tuple(keys) == grower.TAUGHT_BIRTH_FIELDS
+
+
+def test_an_older_birth_row_without_a_compared_field_is_a_refusal_with_a_reason(tmp_path):
+    g = _grower(tmp_path)
+    old = {"kind": "unit", "unit_id": 0, "problem_id": PID, "batch_id": 0, "w_in": [0.25, 0.5]}
+    g.ledger._append_raw(old)
+    unit = GrownUnit(0, (0.25, 0.5), 1.0, 12, 1, (0.0,))
+    with pytest.raises(grower.TaughtRefused, match="older row format"):
+        _pose(g, _Learner(segment=[unit]))
+
+
+def test_the_only_loop_construction_in_src_is_inside_pose_arm():
+    """The hook stands in for the code move only if no loop is built around it."""
+    sites = []
+    for p in SRC.rglob("*.py"):
+        text = p.read_text(encoding="utf-8")
+        if "GrowthLoop" not in text or p.name in ("growth_loop.py", "grower.py"):
+            continue  # growth_loop.py holds the definition and its own self-check helper
+        for c in ast.walk(ast.parse(text)):
+            if isinstance(c, ast.Call) and "GrowthLoop" in ast.dump(c.func):
+                sites.append(p.relative_to(SRC).as_posix())
+    tree = ast.parse(Path(grower.__file__).read_text(encoding="utf-8"))
+    inside = [
+        fn.name
+        for fn in ast.walk(tree)
+        if isinstance(fn, ast.FunctionDef)
+        and any(
+            isinstance(c, ast.Call) and getattr(c.func, "id", None) == "GrowthLoop"
+            for c in ast.walk(fn)
+        )
+    ]
+    assert inside == ["pose_arm"] and not sites
+
+
+def test_the_arms_retention_read_is_learning_off_and_cannot_move_across_an_admit_alone():
+    """Report only. New units are born with zero output weights (every source in src builds
+    `(0.0,) * n_labels`), so the read is the same just before and just after an admit; it can move
+    only after teaching. The read leaves the learner byte-identical."""
+    arm = gc.ArmLearner(
+        tp.canonical_incumbent(SEED), tp.PROBLEMS["ii.xor"], SEED, t_post_g=gc.T_POST_G
+    )
+
+    def digest():
+        return hashlib.sha256(pickle.dumps(cc._detached_copy(arm.learner))).hexdigest()
+
+    state = digest()
+    before = arm.retention_read()
+    assert 0 <= before <= len(arm.texts) and digest() == state
+    units, _ = gc.targeted_source(arm, train={**gc.TRAIN, "epochs": 2}, k=1)(9)
+    assert all(set(u.out) == {0.0} for u in units)
+    arm._install(units)  # fixture install: only the segment changes
+    assert arm.retention_read() == before
