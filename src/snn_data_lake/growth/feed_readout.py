@@ -206,7 +206,8 @@ def feed_column_record(column, seed, unit_id, pool):
 def check_feed_record(record, pool):
     """Admission's structure check (A2 condition 5, reviewer D): REFUSED unless `record` was drawn
     on this pool's size and parameter fingerprint. The adapter fixes projections at bind time, so a
-    pool that changed between bind and admission (a join, a leave, a threshold move) refuses."""
+    pool whose recurrent wiring or weights changed between bind and admission (a join, a leave)
+    refuses. The fingerprint covers wiring and weights only: a threshold move is NOT caught."""
     if record["pool_n"] != pool.n or record["pool_params_crc"] != pool.params_fingerprint():
         raise ValueError(
             f"REFUSED: feed column {record['key']} was drawn on pool n={record['pool_n']} "

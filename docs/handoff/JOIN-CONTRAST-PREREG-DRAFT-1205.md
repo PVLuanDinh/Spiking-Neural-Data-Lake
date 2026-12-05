@@ -252,6 +252,24 @@ Both reviewers confirmed A1 and A2 at 7e37514 (file sha256 d3171304...), text an
    check refuses). Disclosed: GrowthLoop's admit path is not this thread's file, so the pilot driver runs the check over
    every admitted unit after the growth run and refuses the seed's result; an in-admission check is owed to the
    adapter's owner (logged).
-6. **Owed, not blocking.** The law builds one random generator per sign-matched entry: about N x k / 2 per unit (4,096
-   on the 256-unit pool with k = 32; millions at a large pool). On the owed list with a trigger: any pool above 2,048
+6. **Owed, not blocking.** The law builds one random generator per sign-matched entry: about N x k / 2 per unit (1,024
+   on the brain's 256-unit pool, k = 8; millions at a large pool). On the owed list with a trigger: any pool above 2,048
    units, or a per-unit draw above 1 s. A faster form is a new law name, never a silent change of this one.
+
+### Second fold (C and D confirmed the folds at 395ecdd, relayed 09:49Z; lines added before the freeze)
+
+1. **No arm refuses alone (C).** No admission follows the join point in this contrast: A's growth is the shared run
+   before it, and B is taught with no growth. A `check_feed_record` refusal therefore excludes the seed from EVERY
+   arm, named ("feed_structure") and counted. Growth after the join is not part of this contrast; if it ever were,
+   the in-admission check would be blocking, not owed.
+2. **Where the check runs (C).** In the driver, right after A's growth run and before any result of that seed is
+   opened (research/join_contrast_feed_pilot.py returns only the exclusion), never in analysis.
+3. **Counted and owed (D).** This exclusion is named and counted beside the unsolved-A and void-unit exclusions. The
+   in-admission check is on the owed list as a condition of ANY live use of the feed law.
+4. **What the fingerprint covers (D).** `params_fingerprint` covers recurrent wiring and weights only. The earlier
+   docstring claim that a threshold move is caught is withdrawn and nothing here relies on it.
+5. **The pin's numbers on the bound pool (C).** The brain's reservoir (`make_reservoir`: N = 256, k = 8, w = 0.25,
+   g = 4) gives expected out-degree +1 / -1 of 8.02/7.91, 8.11/7.83, 8.06/7.88, 8.18/7.76, 7.97/7.97, 8.12/7.82,
+   8.09/7.84, 7.88/8.06 on pilot seeds 9960-9967, and 7.75/8.19 and 7.94/8.00 on 772000 and 772063. The pin is
+   max(k/2, 4) = 4: every value passes by about 2x. Read from pool structure only (no brain, teaching or result);
+   condition 6's per-unit generator count is corrected to the k = 8 pool (1,024 per unit).

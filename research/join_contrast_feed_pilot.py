@@ -155,8 +155,14 @@ def run_feed_seed(seed, *, feed_column, return_rows, problem_a, problem_b, epoch
                 resolve_problem=lambda pid: pid == problem_a.id,
             )
             record = loop.run()
-            for uid in (u.unit_id for u in adapter.segment if u.unit_id in records):
-                check_feed_record(records[uid], pool)  # A2 condition 5: same structure as at bind
+            # A2 condition 5, folds 1-3: checked here, before any result of the seed is opened; a
+            # refusal excludes the seed from EVERY arm, named and counted (no admission follows
+            # the join point, so no arm can refuse alone)
+            try:
+                for uid in (u.unit_id for u in adapter.segment if u.unit_id in records):
+                    check_feed_record(records[uid], pool)
+            except ValueError as refusal:
+                return {"seed": seed, "excluded": "feed_structure", "reason": str(refusal)}
             out = {"seed": seed, "solved_a": record.state == "SOLVED", "state_a": record.state}
             out["units_a"] = len(adapter.segment)
             out["expected_out_degree"] = degrees
