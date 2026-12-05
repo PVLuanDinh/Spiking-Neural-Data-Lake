@@ -170,6 +170,12 @@ def run_feed_seed(seed, *, feed_column, return_rows, problem_a, problem_b, epoch
             out["admission_batches_a"] = len(
                 {r["batch_id"] for r in ledger.units() if r["problem_id"] == problem_a.id}
             )
+            # report only (reviewer D): what the certificate reads with the admitted units passed in
+            from snn_data_lake.growth import capacity_certificate
+
+            out["certificate_with_units_a"] = capacity_certificate.diagnose(
+                adapter.learner, adapter._texts, adapter._labels, units=tuple(adapter.segment)
+            ).kind
             out["expected_out_degree"] = degrees
             grown = [u.unit_id for u in adapter.segment if u.unit_id in columns]
             targets = {uid: int(np.count_nonzero(columns[uid])) for uid in grown}

@@ -289,3 +289,18 @@ Both reviewers confirmed A1 and A2 at 7e37514 (file sha256 d3171304...), text an
   bound method of `Brain`, which holds an RLock (`TypeError: cannot pickle '_thread.RLock' object`). The crash came
   before any teaching, growth, admission or read: no accuracy, solve state or population exists for any seed. The
   driver cannot run on a real brain until that copy is fixed in the certificate or adapter (not this thread's files).
+
+### Pilot rules on the adapter licence (C and D, relayed 10:00Z; written before any pilot result is opened)
+
+1. **One population commit.** The pilot record pins the commit of the population-building code
+   (src/snn_data_lake/growth/growth_loop.py) it ran, and the pilot and the deciding run execute the same commit, named
+   in the freeze.
+2. **Adapter change before the freeze.** If `CanonicalGrowthAdapter` changes before the freeze, the pilot's sizing
+   (solve rate, spread, budget band, block coverage) is void as sizing and kept as a record only. The pilot re-runs on
+   the changed adapter, on the same seeds 9960-9967, with the band rule and every other pre-written rule unchanged.
+3. **Report-only field.** Per seed, the driver records what the certificate reads with the admitted units passed in
+   (`certificate_with_units_a`), so a later reader can see how many admissions the fixed adapter would not have
+   licensed. It decides nothing.
+4. **Deciding run.** Waits for reviewers A and B's decision on the adapter. If the fix is deferred to T6b, the deciding
+   run may go on today's adapter with the result tied to it by name and a re-read owed at the change. The deciding
+   block is spent once.
