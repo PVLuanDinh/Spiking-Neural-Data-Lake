@@ -1,4 +1,6 @@
-# Percept grower's train-RMSE stop: DESIGN NOTE, PRE-DATA DRAFT r2, 2026-12-05 (~20:55Z commit clock)
+# Percept grower's train-RMSE stop: DESIGN NOTE, PRE-DATA r3, 2026-12-05 (~21:00Z commit clock)
+
+r3: (a3) CHOSEN by A and B on r2 (db85dbef); their conditions are section 10, which wins over 1-9.
 
 r1 at 66c20e16: option (a) confirmed by A and B with conditions; r2 folds them in section 9. Where
 section 9 and sections 1-8 differ, section 9 wins.
@@ -130,4 +132,29 @@ No change to `neurogenesis_engine`'s eps value, the earned-capacity stop, or any
     NO stop before the first unit (holds today and under every option, per 9.4) AND no stop at a network
     whose only unit is constant (fails today at 95/5 and under (a1); passes under (a2) and (a3)). (6) For
     (a3): on a balanced 5-class fixture the stop decisions of (a1) and (a3) are identical at every block.
+
+## 10. r3: (a3) chosen (A and B on r2), and its conditions
+
+Losing positions: (a1) alone (fails the red: stops after one constant unit from about 70/30 at m = 2);
+(a2) alone (gives up identity at m = 5).
+10.1 The constant is derived, not free. On an exactly balanced m-class one-hot fit,
+     ||Y - colmean(Y)||^2 = N (1 - 1/m), so the centred row norm is sqrt(4/5) at m = 5 and the centred
+     ratio equals the empty-relative ratio times sqrt(5/4). The centred threshold matching (a1) there is
+     0.626 x sqrt(5/4) = 0.28 x sqrt(5) x sqrt(5/4) = 0.28 x 2.5 = 0.700 exactly, written in code as
+     eps_tol x 2.5. EXACT identity with today's rule holds only on exactly balanced counts, so the
+     identity red uses exactly balanced counts. (B's check: at balanced m = 2 the centred term is the
+     stricter one, (a1)'s ratio bar there being 0.885; at large m (a1) binds.)
+10.2 (a3) can only BLOCK stops, and a blocked stop grows more units, which cannot be undone. So the read
+     on a copy on Luan's machine lists EVERY block where (a3) blocks a stop today's rule takes, and how
+     many units each would have added. Zero listed = no live move. Any listed = a live behaviour
+     change, and that count goes into Luan's adoption ask.
+10.3 Known residue, a PRESENT fault: today's live rule already stops after one constant unit at about
+     95/5 (two classes; the frequency predictor's RMS is 0.218 < 0.28). Until (a3) is adopted live, the
+     record carries this as a present fault, not a hypothetical one.
+10.4 Reds as listed in 9.6: 95/5 two classes and 80/5/5/5/5 five classes (no stop before the first
+     unit; no stop at a net whose only unit is constant); (a1) = (a3) on the exactly balanced five-class
+     fixture at every block; plus the 13-class red of section 5.
+10.5 Build allowed: (a3) as an OPT-IN path with these reds; the default stays today's rule, nothing live
+     changes. `_novelty_control` (a label-blind CONTROL inside `ng_snn.py`, not the grower) stays on the
+     old rule, named here: it is compared against the grower at the grower's own default.
 
