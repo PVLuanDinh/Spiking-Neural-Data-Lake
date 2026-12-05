@@ -1457,6 +1457,13 @@ registered bound.
 **r2 (2026-12-05 09:37Z relay): reviewers C and D confirmed (d) in substance at 76773f5a with the fixes and the
 four values now folded into (d1) and (d2) above; (d3) is as signed. Awaiting their final confirm of this text.**
 
+**Dated line 2026-12-05 (reviewers C and D, three rounds, signed 11:33Z; pre-data): the join is HELD BACK.**
+The join stays unwired on the live path until a multi-turn contrast exists, so feed columns are LONG-LIVED.
+The sparse law stays primary. While the join is held back the dense fallback is NOT available: a pool that
+fails the out-degree pin REFUSES. Two costs are now owed as measurements: the per-tick feed cost as units
+accumulate, and the admission journal writing the feed record per event. Nothing running at 256 units
+changes.
+
 ## DATED AMENDMENT 2026-12-05 (e): one named second seed block (against 2.12; reviewers A and B)
 
 2.12 keeps every stream the loop hands out inside G3's block 9000-9999. One named second block is added and

@@ -586,3 +586,40 @@ problem is kept off the first one's weights. The planted breaks (scripted learne
 **Not built.** Line 1's port and its red; a read inside the attempt; the Brain path's binding call (line
 8); the sampling rule (line 9). The closed-problem message still says "refused by guard 2" for a retention
 refusal (its reason names the retention break); left as is to keep the existing readers' text.
+
+## 19. T6c piece B, commit 2: the journaled retire operation (built 2026-12-05)
+
+Cleared by the holder of `readout/posed_problem.py` (relay 11:29Z): one new op with its red, the rest of
+the file byte-identical. Shape as the holder asked, with ONE stated difference.
+
+- `posed_source`: `"retire"` joins the op set; a new branch after `"admit"`: fields are exactly
+  `{op, problem_id, unit_id}`, `unit_id` a non-negative int. The unit is named by its ID, never by position.
+- `PosedActor.retired(value, birth_records)` (new method, after `expanded`): stages a new actor without the
+  named unit: its unit row, its carrier birth row, its feed COLUMN, its output mask and its return-port
+  entries leave in one step, so the feed stays (pool rows x units). Checked: every other unit's learned
+  outputs and feed column are unchanged; kept port rows keep their weights, eligibility, spike history and
+  pending arrivals (pending arrivals to the retired unit are dropped); reader state, clock and counts carry.
+  The lake's birth row is immortal and stays. A constructed population retires nothing.
+- **Difference from the relay:** the holder wrote "a new branch after admit in `_effect`". `_effect` has no
+  admit branch: admit is staged by the owner (`expanded`) because it changes the actor's shape, and
+  `_effect` refuses anything but teach/read/reset by its existing line. Retire changes the shape too, so it
+  is staged the same way and `_effect` is NOT edited (it refuses a retire by that same line).
+- `Brain._g9_apply_source`: one `elif op == "retire"` after the admit staging line: refuses a unit any OTHER
+  actor holds (no actor reads another's unit today; planted red), then stages. The append goes through the
+  SAME common writer (`_append_learner_event`), the staged actor is installed after it, and the published
+  chat context drops the unit. An unknown unit, a position field or a non-int id is refused BEFORE any
+  append (red: no event row, no fault, sequence unchanged). No ticket.
+- `Brain._g9_replay_event`: one `elif op == "retire"` after admit: the same `retired` staging.
+- Red (`tests/test_one_grower_t6c_retire.py`): on a throwaway Brain a taught c1d batch is admitted, one unit
+  retired by id; a FRESH PROCESS booting the same home finds the unit out of the actor, the feed one column
+  narrower and no port row targeting it, with no fault. A second retire of the same unit is refused; the
+  actor still teaches after the retire.
+- The four PosedActor construction lines in brain.py, `_g9_reconcile`, the factory lookups and the holder's
+  leave-alone list in posed_problem.py are untouched.
+
+**NOT built (next, needs A+B):** the grower does not CALL this yet. `CanonicalGrowthAdapter` still has no
+`_install`/restore, so guard 2 and the retention read on the Brain still end in HOLD + VOID. Wiring it means:
+the adapter retires the refused batch's units through this op, the ledger's `unit_retire` rows follow, and
+"rolled back" may be said for guard 2 (segment only). For a RETENTION loss a retire is not a full learned-
+state restore (decided line 5), so that case stays HOLD + VOID until the Brain has a full-state restore.
+First live use of a retire on the real lake is a new row kind there: Luan's own yes.

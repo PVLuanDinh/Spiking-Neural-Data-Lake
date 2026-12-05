@@ -5926,6 +5926,10 @@ class Brain:
             )
             actor = actors[pid].expanded(value, born)
             actors[pid] = actor
+        elif op == "retire":  # one-grower T6c piece B: the unit stays out after every restart
+            _need(pid in actors, "retire before actual posed owner binding")
+            actor = actors[pid].retired(value, born)
+            actors[pid] = actor
         else:
             _need(pid in actors, "effect before actual posed owner binding")
             actor = actors[pid]
@@ -5994,6 +5998,19 @@ class Brain:
                 staged_actor = PosedActor(value["factory"], born)
             elif op == "admit":
                 staged_actor = self._g9_actors[pid].expanded(value, born)
+            elif op == "retire":
+                # one-grower T6c piece B: journaled by the SAME common writer below, then staged.
+                # Refused when any OTHER actor holds the unit (no actor reads another's unit today;
+                # this fails closed on the day unit ids are shared across problems).
+                _need(
+                    not any(
+                        value["unit_id"] in {u.unit_id for u in other.units}
+                        for key, other in self._g9_actors.items()
+                        if key != pid
+                    ),
+                    "retire of a unit another posed actor holds",
+                )
+                staged_actor = self._g9_actors[pid].retired(value, born)
             admitted = False
             try:
                 eid = self._append_learner_event(
