@@ -40,3 +40,40 @@ Rates: JOIN within 3% of BASE on every stream and seed; silent fraction moved by
 This pilot drove every arm at gain 1.0 only; E1's margin is defined on MC averaged over gains
 0.1-10. The sizing line above is WITHDRAWN and not to be read until C+D rule (see the plan's
 "D3 author check" section). No host line was recorded.
+
+## Re-run under amendment A1 (7c150a2a, seeds 48310-48317, 2026-12-05 17:16-17:43Z)
+
+Records: rerun-7c150a2a/ (rows sha256 884443ba58be88c3..., reading.json from read.py at a7c479cd's
+reading code; one.py is the per-seed driver). Host line first in every seed file and identical on
+all eight (py 3.14.6 free-threaded, numpy 2.5.5, OMP/OPENBLAS/MKL = 1). 5-6.5 min per seed, 4 in
+parallel.
+
+- **Digests:** the gain-1.0 cells on 48310-48313 reproduce the cc25185c digests, 48/48.
+- **Margins** (10% of BASE's five-gain MC, frozen from this BASE arm): rank1 0.0224 (BASE 0.224),
+  multi 0.0348 (BASE 0.348), wake 1.397 (BASE 13.97).
+- **Precondition** (ZERO_REC vs BASE, capacity label):
+  - rank1 HARM (d -0.161, upper bound -0.125; ZERO_REC 0.063, raw input 0.015).
+  - multi HARM (d -0.091, upper bound -0.077; ZERO_REC 0.257, raw input 0.070).
+  - **wake NO-HARM**: zeroing recurrence *raises* wake MC (+0.57); ZERO_REC 14.54 and the raw
+    input 15.80 both sit above BASE 13.97. So wake is **NOT READ: blind to wiring**, not too
+    noisy.
+- **Plant (i)**, born columns permuted in time:
+  - 100% HARM on all three streams.
+  - 50%: HARM on rank1 and multi; NOT SHOWN on wake.
+  - 25%: HARM on multi only.
+- **Plant (ii)**, entries into units 0-255 zeroed (capacity label; the guard never fired):
+  - 100% HARM from MC on rank1 and multi; NO-HARM on wake.
+  - Detection floor: rank1 at 50%, multi at 100%.
+- **Plant (iii)**, retargeted entries scaled x4/x16/x64 (report-only): MC *rises* on rank1/multi
+  (+0.24/+0.57/+0.71 and +0.11/+0.40/+0.66), with no guard breach. Flat on wake.
+- **Stream status for H:** rank1 READ, multi READ, wake NOT READ (blind to wiring).
+- **Sizing line** (upper 80% SD bound x1.353, power 0.8^(1/2) per stream, floor 8, cap 106):
+  - rank1 43, multi 11, so **n = 43** (same seeds for both streams).
+  - C1's raise was not needed (its detectable effect fits inside both margins at 43); C1 is not
+    INCONCLUSIVE by sizing.
+- Pilot readings, for the record only (they decide nothing):
+  - H: rank1 NOT SHOWN (d -0.005), multi NO-HARM (d +0.005).
+  - C1 JOIN-ISOLATED: rank1 +0.005, multi +0.011.
+  - C3 JOIN-BORN_LARGE: rank1 -0.009, multi -0.014.
+  - BORN_LARGE swing vs BASE: SD 0.061 / 0.027.
+- No guard breach at any seed or gain.
