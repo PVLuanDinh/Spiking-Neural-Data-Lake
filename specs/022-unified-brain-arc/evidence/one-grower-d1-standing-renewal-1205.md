@@ -677,4 +677,4 @@ per boundary from zero after a resync); (ii) the tighter k + 1 count, to be buil
 with boundaries_passed >= 2; (iii) `test_restart_hydrated_buffer_and_next_refit_equal_the_uninterrupted_twin`
 (K1g twin, tests/test_r2_p3_percept_transitions.py) is red in the cloud with and without step 11: it goes
 to its owner (the R2 instrument's thread) with a check on Luan's machine; not skipped, not re-pinned here.
-Tests: tests/test_gap4_step11_resync.py now holds 14.
+Tests: tests/test_gap4_step11_resync.py now holds 13.
