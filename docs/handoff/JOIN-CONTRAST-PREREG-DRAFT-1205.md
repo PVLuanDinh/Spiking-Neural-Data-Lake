@@ -328,34 +328,56 @@ Both reviewers confirmed A1 and A2 at 7e37514 (file sha256 d3171304...), text an
   nothing about the growth licence itself.
 - **Usability.** C and D rule on whether attempt 3's population is usable before any deciding seed.
 
-## DRAFT PRE-DATA AMENDMENT A3 (2026-12-05, proposed, NOT confirmed; nothing run): choosing a new problem A
+## PRE-DATA AMENDMENT A3 r2 (2026-12-05, proposed for C and D's confirm of the text; nothing run): a new problem A
 
-Why: attempt 3 (a0fe9fe, 9e00246c) read REFUSED, "no grown population". ii.twin is SEPARABLE on the frozen code, so no
-licence admits a unit (docs/handoff/join-contrast-pilot/). A1's V-A branch sends problem A back to the debate. This
-text is written before any screen and is in debate with reviewers C and D (round 1).
+r2 replaces the r1 draft (87c7f33). Both C and D challenged r1, because its screen bound through
+`CanonicalGrowthAdapter`, which accepts only ii.xor and ii.twin (growth_loop.py, "registered ii.xor/ii.twin problem
+required"). So c1d, ac1d and aii would raise, and the choice would fall to ii.xor by refusal. This text is the joint
+ruling of reviewers C and D after three rounds (relayed 10:58Z), under Luan's standing debate rule.
 
-1. **"Growth can help" (the screen's pass).** The adapter's own diagnosis licenses growth: on the taught items, before
-   any teaching, `CanonicalGrowthAdapter.diagnose()` at the pinned population build (9e00246c) reads **CAPACITY,
-   STATE or STATE+CAPACITY**. These are exactly the kinds under which `GrowthLoop` grows (growth_loop.py module
-   docstring, CERTIFICATE-GATED). SEPARABLE fails: a separator exists on the frozen code, so the loop never grows and
-   can only end LEARNING_RULE_DEFICIT. So does UNRESOLVED (nothing licensed) and DATA (contradictory: nothing grown or
-   taught). The pass is necessary only. It does not show that growth will SOLVE A; the pilot's A1 rule (at least half
-   of 9960-9967 solve A) still decides that.
-2. **The screen.** Per candidate, on the seed C and D allow (one of 9960-9967 or a named fixture seed): a fresh
-   throwaway home, `make_brain`, bind the candidate through `CanonicalGrowthAdapter.for_brain` exactly as the pilot
-   driver binds A (A2 projections), call `diagnose()` once, and record the kind, the licence label and the witness
-   path. No teaching, no growth, no admission, no accuracy or solve read. One call per candidate, no repeats.
-3. **Selection rule.** Candidates are screened in this fixed order: **c1d, ac1d, aii, ii.xor**. A is the FIRST
-   candidate that passes item 1, and the rest are not screened. The order is a stated choice (the builder's): c1d
-   first because G3's C16 control already ran it through the posed port (c1d PASS), then its antonym family, then aii,
-   then ii.xor last because it is B today. If none passes, the contrast stays REFUSED and V-A returns to the debate
-   (option (b), a learner setting, belongs to G2's stack repair, not this thread).
-4. **B follows A, by a fixed rule.** B must differ from A and is taught with no growth:
-   A = c1d -> B = ac1d; A = ac1d -> B = c1d; A = aii -> B = ii.xor; A = ii.xor -> B = ii.twin.
-   This keeps B in A's input family where one exists. B's budget comes from the frozen band rule (grid
-   {25, 50, 100, 200, 400}, FEED median inside [c + 0.25(1 - c), c + 0.75(1 - c)]), c = 1 / B's label count.
-5. **Guard resolution.** Once A is chosen, its held-out item count is written here before the pilot. If one item is
+Why: attempts 2 and 3 read REFUSED, "no grown population". ii.twin is SEPARABLE on the frozen code, so no licence
+admits a unit (docs/handoff/join-contrast-pilot/).
+
+1. **Option (a): a new A.** Option (b), keeping ii.twin with another learner setting, is refused: ii.twin is
+   separable on the frozen code, so no growth is licensed and no population can form.
+2. **The certificate-only screen (runs once this text is confirmed).** It runs on all eight pilot seeds 9960-9967,
+   each in a fresh throwaway home: `make_brain(seed)`, then the bare canonical learner `owner.brain._ixn`. There is no
+   teaching, no growth, no admission and no accuracy or solve read. Per candidate and seed it makes ONE direct call,
+   never through `CanonicalGrowthAdapter`:
+   `capacity_certificate.diagnose(learner, texts, labels, history_texts=None, units=())`, where
+   `texts = tuple(Reader(learner, history=False).text(e) for e in epoch)`,
+   `labels = tuple(e[-1].label for e in epoch)`, and `epoch` is the single epoch of
+   `problem.teach_epochs(seed, 1)`. These are the arguments the adapter passes at zero units (growth_loop.py
+   `CanonicalGrowthAdapter.__init__` item construction and `diagnose` with no grown context). The record states that
+   this is the adapter's reading at zero units. That equivalence is UNVERIFIED; reviewer A or B checks it. Recorded
+   per seed: the kind, whether a lift witness exists (`witness is not None`) and its path.
+3. **Selection rule.** Candidates are screened in this fixed order: **c1d, S0C1 (`PROBLEMS["i.S0C1"]`), ac1d, aii**.
+   ii.xor is excluded as A. The named candidate for A is the FIRST that reads **CAPACITY or STATE+CAPACITY with a
+   lift witness on all eight seeds**. STATE alone does not count. DATA (a contradiction) on any seed excludes the
+   candidate. ac1d or aii may be A only after a C16-form port control passes on fixture seeds. If no candidate is
+   eligible, the contrast is deferred until G2's stack repair (item 6).
+4. **B, and why B can leave the floor without growth.** B is taught and read through the reservoir with no new
+   growth. Whether B leaves the floor is tested by the frozen band rule on the pilot: grid {25, 50, 100, 200, 400},
+   FEED median inside [c + 0.25(1 - c), c + 0.75(1 - c)], c = 1 / B's label count. If no budget puts FEED in the band,
+   B moves by debate; it is never loosened. B follows A by a fixed rule, in A's input family, never A itself:
+   - A = c1d -> B = ac1d
+   - A = ac1d -> B = c1d
+   - A = S0C1 -> B = S0C0 (`PROBLEMS["i.S0C0"]`: the same delayed-cue probe words, label = p, not p XOR q)
+   - A = aii -> B is not fixed here; it is written by its own amendment with the band-rule reason before any
+     attempt 4.
+5. **Attempt 4.** It is not run on an adapter change made for this pilot alone. Reviewers A and B are asked whether
+   `CanonicalGrowthAdapter` should accept c1d and S0C1 on engine grounds. If they confirm it as its own commit, ONE
+   attempt 4 runs on fresh homes at that pinned commit, before G2's repair, with the canonical learner and its
+   stack. It carries r2 item 9's expiry line: the result is tied to the pre-repair learner by name, and a re-read is
+   owed when G2's stack repair lands. If A and B do not confirm, the contrast is deferred until G2's repair:
+   INCONCLUSIVE by design, no NULL-RECORD. This thread does not write the adapter change.
+6. **One attempt.** If fewer than half of 9960-9967 solve A in attempt 4, or no candidate is eligible, the contrast
+   is deferred until G2's repair, with no further change of problem.
+7. **Sizing and disclosure.** Sizing and the band come from attempt 4 alone. Selecting A on these same seeds is
+   disclosed. Attempts 1-3 are on record and count for nothing.
+8. **The deciding block.** Spending 772000-772063 is a separate C+D ruling after attempt 4.
+9. **Guard resolution.** Once A is named, its held-out item count is written here before attempt 4. If one item is
    coarser than the 0.05 margin, the margin is restated in items (frozen r2 item 3).
-6. **Unchanged.** Everything else stands as frozen and re-dated: arms, primary, P1, P8 branches, A1/A2 and their
-   folds, the 9e00246c population build, the pilot rules, the coverage check, and the deciding block left unspent
-   until C and D rule the population usable.
+
+Losing positions, recorded: a two-seed screen; defer now with no path to attempt 4; an adapter change for the pilot
+alone; S0C1 excluded; ii.xor kept as a candidate; STATE alone counting.
