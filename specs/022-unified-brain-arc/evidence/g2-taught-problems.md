@@ -859,3 +859,21 @@ carry over. A red that may fail for that reason cannot show the check is sensiti
 witness units through the port (C16's witness arm, in the repaired-stack configuration). It must be reported as
 solving. If the check reports "never solves" for it, the check is blind and 6.5's count is not read. Whether the
 holding learner solves the label = p version is reported beside it as a count, descriptively; it decides nothing.
+
+**6.10 Dated folds from the A+B re-ack (2026-12-05, PRE-DATA, nothing run).**
+- **Both problems must pass the gate (A).** 6.6 is read as: `r.oak` AND `r.twin` each pass C16 and the fresh-learner
+  6 of 8. If `r.twin` fails, the difference of differences in 6.7 cannot be formed and the reuse cell is unread,
+  exactly as if `r.oak` had failed. There is no one-problem reading.
+- **6.4's cost, stated as a limit on sequences (A).** No learner can ever hold both `c1d` and `r.oak` (or `c1d` and
+  `r.twin`) with either one readable: they share the eight distractor words. Any curriculum or port sequence that
+  carries more than two problems must keep them on different learners or drop one. A plan that needs both on one
+  learner needs new distractor words and a new dated registration.
+- **The tie-line mask is recomputed, not assumed (A).** `ash` and `axe` sit on lines 10 and 12, just above the 0-9
+  tie-line mask that cell (a) uses. That they clear it is luck of the first-fit pick, not a rule. Before any run the
+  reuse plan recomputes the mask in the configuration it runs in and shows all four deciding words (`oak` 21,
+  `elm` 23, `ash` 10, `axe` 12; for the twin `egg` 46, `oat` 36, `ash`, `axe`) open. A deciding word under the mask
+  leaves the cell unread.
+- **6.7's reuse route is corrected (B).** "Reuse route tested: links (draft PR 45)" is wrong for this pair and is
+  withdrawn. `i.S0C0` is solved by the frozen code with no grown units, so the held problem owns nothing a link
+  could read. The reuse this pair tests is a new unit reading the held words' own input lines (`oak`, `elm`). Links
+  stay registered for a held problem that has grown units; that needs its own pair and its own dated text.
