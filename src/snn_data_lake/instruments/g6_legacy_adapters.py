@@ -333,6 +333,49 @@ def overlays(adapters, off_by_path):
         yield
 
 
+# ---- A14's legacy old tasks: the reads that JUDGE a legacy mask ------------------------------------------
+#: which bound old task reads which masked population. A population with units and no entry here has no
+#: old task: the all-eligible arm is refused while it is in the domain (its units would drop unjudged).
+JUDGED_BY = {"Brain.brain._ixn": "ixn"}
+
+
+def legacy_tasks(brain):
+    """{task: items in the task's frozen order} (A14: "the interaction learner's taught pairs, P-LL's
+    tasks"). `ixn`: the taught (stimulus, label) pairs in the learner's replay ring, ring order; `ll:<t>`:
+    each learned lifelong task's own test items, list order. Frozen HERE, before any search."""
+    ixn = brain.brain._ixn
+    tasks = {
+        "ixn": [("ixn", list(stim), fb) for stim, fb, _key in ixn._replay if fb in ixn.responses]
+    }
+    for t in range(int(brain._ll_i)):
+        tasks[f"ll:{t}"] = [("ll", x, y) for x, y in brain._ll_tasks[t]["test"]]
+    return tasks
+
+
+def legacy_task_sets(tasks):
+    """A14's fixed rule: each task's items split by index parity in its frozen order (even ->
+    retention_select, odd -> retention_final). Returns (select, final, bound task names); a task with
+    fewer than two items cannot fill both sets and is NOT bound (the caller refuses what it judges)."""
+    select, final, bound = [], [], []
+    for name in sorted(tasks):
+        items = tasks[name]
+        if len(items) >= 2:
+            select += items[::2]
+            final += items[1::2]
+            bound.append(name)
+    return select, final, tuple(bound)
+
+
+def read_legacy(brain, item):
+    """One learning-OFF read of a legacy task item on the live (overlaid) brain: pure inference calls."""
+    kind, x, y = item
+    if kind == "ixn":
+        return brain.brain._ixn.respond(x) == y
+    if kind == "ll":
+        return brain._ll.classify(x) == y
+    raise AdapterRefused(f"unknown legacy task item kind {kind!r}")
+
+
 # ---- self-check on constructed populations (no Brain) --------------------------------------------------
 class _Obj:
     pass

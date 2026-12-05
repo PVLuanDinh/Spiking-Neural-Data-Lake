@@ -5,7 +5,7 @@ pass with the brain's own rule. Here that is `PosedActor._effect` with op "teach
 reward-modulated STDP and the grown return port's own local rule, both already declared at their sites.
 Nothing new learns in this module.
 
-  carrier(actor)        the mask-search population of a live actor's CURRENT learned state
+  carrier(actors)       the mask-search population of a registry's CURRENT learned state (all actors)
   PosedReader           `g6_mask_binding`'s reader contract over staged COPIES of the actors
   posed_bound(...)      a `BoundMaskProblem` for one solved problem of a brain's `_g9_actors`
 
@@ -16,8 +16,8 @@ journaled: a copy has no owner, so `apply` (the journaled path) is unreachable f
 
 Old tasks (A14): every OTHER posed problem of the same registry, `retention_select` = its validation
 episodes, `retention_final` = its future episodes. A registry with no other problem is REFUSED (no
-retention bound to read). Legacy tasks' held-out sets (the interaction learner's taught pairs, P-LL's
-tasks) are NOT bound here: owed before the all-eligible arm may run on a real brain.
+retention bound to read). `eligible_bound` adds A14's legacy tasks (the interaction learner's taught pairs,
+P-LL's tasks; index-parity split) and REFUSES while a legacy population has no bound old task.
 """
 
 from __future__ import annotations
@@ -49,18 +49,34 @@ GRADIENT_CLAIM = {
 _EVENT_EPOCH = 10**12
 
 
-def carrier(actor):
-    """The population `solved_domain` / `apply_mask` work on: units, feed, eligibility and the return
-    attachments at their CURRENT learned weights (the port's row order)."""
+def carrier(actors):
+    """The mask-search population of a whole registry at its CURRENT learned state: every actor's units
+    (unit_id order, one feed column each), eligibility, and return attachments at the port's learned
+    weights. Unit ids come from one ledger, so they are distinct across actors (refused otherwise)."""
     from snn_data_lake.readout.posed_problem import unit_rows
 
-    rows = [] if actor.port is None else actor.port.rows
-    weights = [] if actor.port is None else actor.port.weights
+    cols, attachments = {}, []
+    for _pid, actor in sorted(actors.items()):
+        for j, row in enumerate(unit_rows(actor.units)):
+            g._need(row["unit_id"] not in cols, f"unit {row['unit_id']} is in two posed actors")
+            cols[row["unit_id"]] = (
+                row,
+                [feed_row[j] for feed_row in actor.feed],
+                list(actor.factory["out_eligible"][j]),
+            )
+        if actor.port is not None:
+            attachments += [
+                {**row, "weight": float(w)}
+                for row, w in zip(actor.port.rows, actor.port.weights, strict=True)
+            ]
+    ids = sorted(cols)
+    pool = {len(c[1]) for c in cols.values()}
+    g._need(len(pool) == 1, "every posed actor must feed a pool of the same width")
     return {
-        "units": unit_rows(actor.units),
-        "w_feed": copy.deepcopy(actor.feed),
-        "out_eligible": copy.deepcopy(actor.factory["out_eligible"]),
-        "attachments": [{**row, "weight": float(w)} for row, w in zip(rows, weights, strict=True)],
+        "units": [cols[u][0] for u in ids],
+        "w_feed": [[cols[u][1][i] for u in ids] for i in range(pool.pop())],
+        "out_eligible": [cols[u][2] for u in ids],
+        "attachments": attachments,
     }
 
 
@@ -80,58 +96,67 @@ def _read(actor, turns, n):
 
 
 class PosedReader:
-    """The reader contract over staged copies. `refit` returns the staged, taught actor of the problem;
-    `route` reads it learning-OFF; `route_old` reads one old problem's episode on its own staged copy."""
+    """The reader contract over staged copies of a whole registry. `refit` returns {problem_id: staged
+    actor}: every actor restored and masked, and the SOLVED problem's actor taught one pass; `route`
+    reads that actor learning-OFF; `route_old` reads one old problem's episode on its own staged actor."""
 
     def __init__(self, actors, problem_id, birth_records):
         g._need(problem_id in actors, f"no posed actor for {problem_id!r}")
-        actor = actors[problem_id]
+        for pid, actor in actors.items():
+            g._need(
+                actor.factory["population_origin"] == "born" and actor.port is not None,
+                f"{pid}: the mask search binds a BORN population with its return port",
+            )
         g._need(
-            actor.factory["population_origin"] == "born" and actor.port is not None,
-            "the mask search binds a BORN population with its return port",
-        )
-        g._need(
-            actor.reader.arm == "RSTDP_BRAIN",
+            actors[problem_id].reader.arm == "RSTDP_BRAIN",
             "the refit teaches with the brain's own rule: the RSTDP_BRAIN arm only",
         )
         self.problem_id, self.birth_records = problem_id, birth_records
-        self._saved = actor.state_dict()
-        self.base = carrier(actor)
-        self._old = {
-            pid: type(a).restore(a.state_dict(), birth_records)
-            for pid, a in sorted(actors.items())
-            if pid != problem_id
-        }
+        self._saved = {pid: a.state_dict() for pid, a in sorted(actors.items())}
+        self.base = carrier(actors)
         self._events = 0
         self.refits = 0
 
     def old_problems(self):
-        return tuple(self._old)
+        return tuple(pid for pid in self._saved if pid != self.problem_id)
 
     def _event(self):
         self._events += 1
         return self._events
 
-    def refit(self, masked, teach_epochs):
+    def _stage(self, pid, masked):
+        """One actor restored from its frozen state with the mask imposed; returns (actor, eligible)."""
         from snn_data_lake.readout.posed_problem import PosedActor, units_from_rows
 
-        self.refits += 1
-        staged = PosedActor.restore(copy.deepcopy(self._saved), self.birth_records)
-        staged.units = units_from_rows(masked["units"], len(staged.reader.labels))
-        staged.factory["units"] = copy.deepcopy(masked["units"])
-        staged.feed = copy.deepcopy(masked["w_feed"])
-        staged.factory["w_feed"] = copy.deepcopy(masked["w_feed"])
-        staged.factory["out_eligible"] = copy.deepcopy(masked["out_eligible"])
+        staged = PosedActor.restore(copy.deepcopy(self._saved[pid]), self.birth_records)
+        col = {r["unit_id"]: j for j, r in enumerate(masked["units"])}
+        mine = [u.unit_id for u in staged.units]
+        rows = [copy.deepcopy(masked["units"][col[u]]) for u in mine]
+        staged.units = units_from_rows(rows, len(staged.reader.labels))
+        staged.factory["units"] = rows
+        staged.feed = [[feed_row[col[u]] for u in mine] for feed_row in masked["w_feed"]]
+        staged.factory["w_feed"] = copy.deepcopy(staged.feed)
+        staged.factory["out_eligible"] = [list(masked["out_eligible"][col[u]]) for u in mine]
         port = staged.port
         port.validate_population(staged.units)
         keys = [(r["target"], r["source"]) for r in port.rows]
+        atts = [a for a in masked["attachments"] if a["target"] in set(mine)]
         g._need(
-            keys == [(a["target"], a["source"]) for a in masked["attachments"]],
-            "the masked carrier's attachments are not the port's rows",
+            keys == [(a["target"], a["source"]) for a in atts],
+            f"{pid}: the masked carrier's attachments are not the port's rows",
         )
         off = {tuple(k) for k in masked["masked_returns"]}
-        port.weights = [float(a["weight"]) for a in masked["attachments"]]
-        eligible = [k not in off for k in keys]
+        port.weights = [float(a["weight"]) for a in atts]
+        return staged, [k not in off for k in keys]
+
+    def refit(self, masked, teach_epochs):
+        self.refits += 1
+        out, eligible = {}, None
+        for pid in self._saved:
+            out[pid], elig = self._stage(pid, masked)
+            if pid == self.problem_id:
+                eligible = elig
+        staged = out[self.problem_id]
         for epoch in teach_epochs:
             for episode in epoch:
                 staged._effect(
@@ -147,29 +172,28 @@ class PosedReader:
                     event_id=f"{_EVENT_EPOCH}-{self._event()}",
                 )
         g._need(
-            all(w == 0.0 for k, w in zip(keys, port.weights, strict=True) if k in off),
+            all(w == 0.0 for ok, w in zip(eligible, staged.port.weights, strict=True) if not ok),
             "a masked return attachment was relearned by the refit",
         )
-        return staged
+        return out
 
     def snapshot(self, staged):
-        return staged.snapshot(), {pid: a.snapshot() for pid, a in self._old.items()}
+        return {pid: a.snapshot() for pid, a in staged.items()}
 
     def restore(self, staged, state):
-        staged.rollback(state[0])
-        for pid, a in self._old.items():
-            a.rollback(state[1][pid])
+        for pid, a in staged.items():
+            a.rollback(state[pid])
 
     def route(self, staged, turns):
-        return _read(staged, turns, self._event())
+        return _read(staged[self.problem_id], turns, self._event())
 
     def route_old(self, staged, item):
-        """One old problem's episode, learning OFF on that problem's staged copy (A14)."""
+        """One old problem's episode, learning OFF on that problem's staged (masked) actor (A14)."""
         pid, episode = item
-        actor, seen, ok = self._old[pid], [], True
+        seen, ok = [], True
         for turn in episode:
             seen.append(turn)
-            answer = _read(actor, seen, self._event())
+            answer = _read(staged[pid], seen, self._event())
             if turn.role == "probe":
                 ok = ok and answer == turn.label
         return ok
@@ -196,7 +220,7 @@ def posed_bound(actors, problem_id, birth_records):
     constructed one): real domain, real refit, real reads."""
     reader = PosedReader(actors, problem_id, birth_records)
     actor = actors[problem_id]
-    domain = g.solved_domain(reader.base, birth_records, problem_id)
+    domain = g.solved_domain(reader.base, birth_records, problem_id)  # other problems: never masked
     return g.BoundMaskProblem(
         reader.base,
         domain,
@@ -205,4 +229,41 @@ def posed_bound(actors, problem_id, birth_records):
         reader,
         old_task_sets(actors, problem_id),
         retention_route=lambda r, staged, item: r.route_old(staged, item),
+    )
+
+
+def eligible_bound(brain, problem_id, birth_records):
+    """The all-eligible arm (2.4 (ii) / A3) on a real brain: born units of every posed problem plus every
+    legacy population through its whole-unit overlay. Old tasks = the other posed problems AND A14's
+    legacy tasks. REFUSED while any legacy population with units has no bound old task to judge it."""
+    from snn_data_lake.instruments import g6_legacy_adapters as la
+
+    actors = brain._g9_actors
+    reader = PosedReader(actors, problem_id, birth_records)
+    adapters = la.adapters_for(brain)
+    select, final, bound_tasks = la.legacy_task_sets(la.legacy_tasks(brain))
+    unjudged = sorted(
+        p for p, a in adapters.items() if a.elements() and la.JUDGED_BY.get(p) not in bound_tasks
+    )
+    g._need(
+        not unjudged,
+        f"all-eligible arm refused: no bound old task reads {unjudged} (their units would drop unjudged)",
+    )
+    posed = old_task_sets(actors, problem_id)
+    retention = jms.RetentionSets(posed._select + tuple(select), posed._final + tuple(final))
+
+    def route(r, staged, item):
+        if item[0] in ("ixn", "ll"):
+            return la.read_legacy(brain, item)
+        return r.route_old(staged, item)
+
+    return g.BoundMaskProblem(
+        reader.base,
+        g.eligible_domain(reader.base, birth_records, adapters),
+        tp.PROBLEMS[problem_id],
+        actors[problem_id].factory["seed"],
+        reader,
+        retention,
+        retention_route=route,
+        adapters=adapters,
     )

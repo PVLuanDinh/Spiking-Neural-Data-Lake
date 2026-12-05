@@ -28,7 +28,16 @@ and the builder's recommendation. The build continues on the recommended reading
   held-out items split by index parity in the task's frozen order) before the all-eligible arm may run on a
   real brain; (2) run the all-eligible arm on born units only and report legacy populations as unjudged;
   (3) wait for the one-reservoir change (posed problems read the brain's pool) and re-read then.
-- Recommended: (1), with the arm REFUSED on a real brain until those sets are bound. Being built now.
+- Recommended: (1), with the arm REFUSED on a real brain until those sets are bound.
+- Built since (same day): A14's two named tasks are bound (`g6_legacy_adapters.legacy_tasks`). Only the
+  interaction learner is read by one of them. **B2, new:** the attractor, percept network (NGSNN), arm
+  prototypes, reason codebook, PC, JEPA and episode consolidator have no old task in A14, so
+  `eligible_bound` refuses any real brain where they hold units. Options: (a) name one learning-OFF read
+  per population (e.g. attractor recall of its stored patterns, percept held-out accuracy at the last
+  refit, P-LL-style prototype classification) as a dated pre-data amendment; (b) take those populations
+  out of the all-eligible domain and report them "no old task, never masked"; (c) keep the refusal, so
+  the all-eligible arm has no real run. Recommended: (b) now so the arm can run on what it can judge,
+  with (a) per population as each read is specified. (b) narrows A3's scope, so it needs the amendment.
   Note for (3): after the reservoir ruling (posed reads take a per-episode copy of the brain's pool) the
   pool becomes shared structure; this item should be re-read when that lands.
 

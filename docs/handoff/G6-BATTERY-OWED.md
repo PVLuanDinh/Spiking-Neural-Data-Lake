@@ -13,6 +13,7 @@ not the battery.
 | (a) dev_calibration reader (reads dev runs; moves no margin) | 87f5b7d | full pytest, run_selfchecks.py | none |
 | A6 legacy adapters (g6_legacy_adapters.py: whole-unit reversible overlays, 8 populations + 2 aliases; Luan's Dec 5 ruling) and their use in BoundMaskProblem reads/cost; dormancy EXEMPT row, REGIONS, run_selfchecks | eadb66d | full pytest, run_selfchecks.py, dormancy_gate, gradient_claim_gate, ruff | tests/test_g6_legacy_adapters.py + test_g6_mask_binding.py (36 pass, incl. a real scratch brain), both self-checks, dormancy gate, ruff |
 | real reader/refit binding (g6_posed_binding.py: PosedReader over staged PosedActor copies, one teaching pass with the brain's own rule, old tasks = the other posed problems); reader contract now snapshot(population)/restore(population, state); apply_mask names masked returns; gradient-claim declarations for two adapter helpers (missed at eadb66d) | 550fb3b | full pytest, run_selfchecks.py, dormancy_gate, gradient_claim_gate, ruff | 240 G6 tests (posed binding, mask binding, legacy adapters, test_g6_p4), dormancy + gradient-claim gates, ruff |
+| registry-wide posed carrier (every problem's born units maskable; old problems read on their own masked staged actor); A14 legacy old tasks (taught pairs, lifelong tasks, index-parity split) and `eligible_bound`, refused while a legacy population with units has no bound old task | this commit | full pytest, run_selfchecks.py, lint gates, ruff | 46 G6 tests, dormancy + gradient-claim gates, ruff |
 
 ## Known gaps carried with these parts (not battery items)
 
@@ -28,8 +29,11 @@ not the battery.
   the solved-problem domain?).
 - FINDING: a posed read touches no legacy population (each actor owns its pool and reader), and each
   problem has its own actor, so old-posed-problem retention is the same for every mask. A14's legacy tasks
-  (the interaction learner's taught pairs, P-LL's tasks; held-out items split by index parity) are NOT bound
-  yet: owed before the all-eligible arm may run on a real brain, or every legacy unit drops for free.
+  (the interaction learner's taught pairs, P-LL's tasks; held-out items split by index parity) are bound in
+  `g6_legacy_adapters.legacy_tasks`. Only the interaction learner has a task that reads it (JUDGED_BY); the
+  attractor, percept network, arm prototypes, reason codebook, PC, JEPA and episode consolidator have NO old
+  task, so `eligible_bound` REFUSES on any real brain where they hold units. Which reads judge them is
+  item B of G6-REVIEW-ITEMS-1205.md.
 - A real-population search needs a posed population that has SOLVED its problem (G2 repair + G3 growth
   output). The posed-binding tests use an untaught population: mechanics only, no verdict.
 

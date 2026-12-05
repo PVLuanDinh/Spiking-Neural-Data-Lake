@@ -106,8 +106,9 @@ def test_refit_teaches_a_staged_copy_and_never_the_live_actors(registry):
     bound = pb.posed_bound(actors, "ii.xor", births)
     full = jms._full(bound.n)
     staged = bound.reader.refit(g.apply_mask(bound.factory, bound.domain, full), bound._teach)
-    assert staged is not actors["ii.xor"]
-    assert staged.teaches == sum(len(epoch) for epoch in bound._teach) > 0
+    assert staged["ii.xor"] is not actors["ii.xor"]
+    assert staged["ii.xor"].teaches == sum(len(epoch) for epoch in bound._teach) > 0
+    assert staged["ii.twin"].teaches == 0, "an old problem is restored and masked, never taught"
     bound.evaluate(full)
     assert {pid: a.state_dict() for pid, a in actors.items()} == before
     bound.check_reversible()
@@ -122,7 +123,7 @@ def test_the_mask_reaches_the_staged_actor_and_a_masked_return_is_not_relearned(
     feed0 = next(i for i, e in enumerate(dom) if e[:2] == ("feed", 0))
     ret0 = next(i for i, e in enumerate(dom) if e[:2] == ("return", 0))
     mask[unit1] = mask[feed0] = mask[ret0] = False
-    staged = bound.reader.refit(g.apply_mask(bound.factory, dom, mask), bound._teach)
+    staged = bound.reader.refit(g.apply_mask(bound.factory, dom, mask), bound._teach)["ii.xor"]
     assert [u.active for u in staged.units] == [True, False]
     assert staged.feed[dom[feed0][2]][0] == 0.0
     k = [(r["target"], r["source"]) for r in staged.port.rows].index((0, dom[ret0][2]))
@@ -148,4 +149,95 @@ def test_every_arm_runs_on_the_real_binding_and_final_judgments_are_durable(regi
     assert arms == {"no_prune", "incumbent", "greedy", "random", "SA"}
     assert bound.reads["future"] == bound.reads["retention_final"] == len(arms)
     assert all(log.consumed(0, arm) for arm in arms)
+    bound.check_reversible()
+
+
+class _Ixn:
+    responses = ["A", "B"]
+
+    def __init__(self):
+        self._replay = [([float(i)], "A" if i % 2 else "B", f"k{i}") for i in range(5)]
+        self._replay.append(([9.0], 0.5, "scalar"))  # a scalar reward is not a taught pair
+
+    def respond(self, stimulus):
+        return "A" if int(stimulus[0]) % 2 else "B"
+
+
+class _LL:
+    def classify(self, x):
+        return x
+
+
+def _stub_brain(actors, ll_learned=1):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        _g9_actors=actors,
+        brain=SimpleNamespace(_ixn=_Ixn()),
+        _ll=_LL(),
+        _ll_i=ll_learned,
+        _ll_tasks=[{"test": [(i, i) for i in range(4)]}, {"test": [(0, 0)]}],
+    )
+
+
+def test_legacy_tasks_freeze_taught_pairs_and_learned_lifelong_tasks_split_by_parity():
+    from snn_data_lake.instruments import g6_legacy_adapters as la
+
+    brain = _stub_brain({})
+    tasks = la.legacy_tasks(brain)
+    assert [it[2] for it in tasks["ixn"]] == ["B", "A", "B", "A", "B"] and set(tasks) == {
+        "ixn",
+        "ll:0",
+    }
+    select, final, bound = la.legacy_task_sets({**tasks, "ll:9": [("ll", 0, 0)]})
+    assert bound == ("ixn", "ll:0"), "a one-item task cannot fill both sets and is not bound"
+    assert len(select) == 3 + 2 and len(final) == 2 + 2
+    assert all(la.read_legacy(brain, it) for it in select + final)
+    assert not la.read_legacy(brain, ("ll", 1, 2))
+
+
+def test_the_all_eligible_arm_is_refused_while_a_legacy_population_has_no_old_task(
+    registry, monkeypatch
+):
+    from snn_data_lake.instruments import g6_legacy_adapters as la
+
+    actors, births, _ = registry
+
+    class Toy:
+        W = [[0.0, 1.0], [1.0, 0.0]]
+
+    acc = la.Accessor(Toy(), "W")
+    toy = la.UnitOverlay("toy", [("neuron", 2, [(acc, 0), (acc, 1)])])
+    monkeypatch.setattr(la, "adapters_for", lambda brain: {"Brain.attractor": toy})
+    with pytest.raises(g.MaskRefused, match="no bound old task reads \\['Brain.attractor'\\]"):
+        pb.eligible_bound(_stub_brain(actors), "ii.xor", births)
+
+
+def test_the_all_eligible_arm_masks_every_problems_born_units_and_judged_legacy_units(
+    registry, monkeypatch
+):
+    from snn_data_lake.instruments import g6_legacy_adapters as la
+
+    actors, births, _ = registry
+
+    class Toy:
+        W = [[0.0, 1.0], [1.0, 0.0]]
+
+    acc = la.Accessor(Toy(), "W")
+    ads = {p: la.UnitOverlay(p, [("unit", 0, [])]) for p in la.BUILDERS}
+    ads["Brain.brain._ixn"] = la.UnitOverlay("toy", [("neuron", 2, [(acc, 0), (acc, 1)])])
+    monkeypatch.setattr(la, "adapters_for", lambda brain: ads)
+    bound = pb.eligible_bound(_stub_brain(actors), "ii.xor", births)
+    assert {e[1] for e in bound.domain if e[0] == "unit"} == {0, 1, 2, 3}
+    assert sum(1 for e in bound.domain if e[0] == "legacy") == 2
+    full = list(jms._full(bound.n))
+    first = bound.evaluate(full)
+    off_old = full[:]
+    off_old[bound.domain.index(("unit", 2))] = False
+    bound.evaluate(
+        off_old
+    )  # an old problem's unit is silenced on ITS staged actor for the old-task read
+    staged = bound.reader.refit(g.apply_mask(bound.factory, bound.domain, off_old), bound._teach)
+    assert [u.active for u in staged["ii.twin"].units] == [False, True]
+    assert bound.evaluate(full) == first
     bound.check_reversible()
