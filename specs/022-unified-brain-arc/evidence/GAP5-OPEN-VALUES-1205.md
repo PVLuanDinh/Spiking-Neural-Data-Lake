@@ -57,3 +57,38 @@ beyond the port, off the manifest.
   Adds a second dopamine port for one consumer (P2 pressure) and a new unit word.
 
 Recommendation: A. V2 does not block the charge work; it is listed so the debate can close it.
+
+## DECIDED 2026-12-05 (reviewers C and D, two rounds, under Luan's standing delegation of 08:39Z/08:47Z)
+
+Relayed by the coordinator at 09:02Z (round 1) and 09:04Z (decision). Round 1 was argued from the
+coordinator's summary because the branch was not yet pushed. The file went up at 4b27279a, and
+final sign-off on the file text follows.
+
+**V1 = option A, the `key` dtype**, with conditions:
+1. Define the charge for a key edge: swap in another valid key, or drop the event, and the
+   consumer's behaviour must change.
+2. Ids are lake-unique and permanent.
+3. The key type is refused on any dense or vector port and under any join but arbitrate, and is
+   never readable as numeric drive.
+4. Over-length or non-UTF-8 ids are refused, never truncated.
+5. A red on the manifest's file round trip.
+
+Built: 019a6aa3 (red), c648fb43 (key dtype, both endpoints), 8a29a940 / a1b0b15a (charge, pin =
+another valid id). Condition 2 is a duty of the PRODUCER (whoever mints problem ids). The dtype
+carries ids; it does not mint them. It is recorded as owed in docs/handoff/GAP5-BATTERY-OWED.md.
+
+**V2 = option A**, with conditions:
+- The disclosure must name the signal the learner really consumes. As built that is not the [0,1]
+  level: BrainProducer.to_signed converts the modulator's LEARNING-RATE GAIN around its tonic value
+  (reviewer D).
+- One named conversion is shared by every consumer, with its baseline taken from a persisted
+  running value, not a literal (reviewer C).
+- The teaching branch (interact with a label) deposits +1/-1 directly. That is a separate producer
+  and gets its own declared port.
+
+**Losing positions, recorded:**
+- V1-B, a numeric id registry: it keeps everything numeric, but loses on a second immortal id store
+  (P2) and the 16.7 M float32 cap.
+- V1-C, leave the edge uncharged.
+- V2-B, a second DA port: it would let manifest checks see the signed quantity, but it declares a
+  producer that does not exist.
