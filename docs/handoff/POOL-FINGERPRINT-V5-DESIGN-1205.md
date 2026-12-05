@@ -165,7 +165,10 @@ D3 thread (record owner) before any code.
 ## 11. Decided (C+D, round 3, both signed): the three open items
 
 **(1) Placement.** The root goes in its own version, **v5**, beside v4; v4 is not reopened. An
-anchor row binds the legacy CRC, the legacy structure-row count and the watermark. The live writer
+anchor row binds the legacy CRC, the legacy structure-row count and the watermark. That
+"watermark" is v4's `structure_watermark` (same meaning, same key), not a new key; and
+`rows_touched` (row indices one structure row changed) is unrelated to v4's `until_rows` (D3 thread,
+no key clash found). The live writer
 goes from v2 straight to v5 when the branches meet: one format step on the real lake. The v4 reader
 stays for dev records only. Checked fact: "no v4 record has been written on a real lake", checked by
 ____ on ____ (open: the board thread checks Luan's machine, read-only). It must be filled before
