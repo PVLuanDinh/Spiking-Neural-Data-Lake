@@ -652,7 +652,7 @@ class KernelLsmPool(LsmPool):
             carry = self._adapter
         else:
             carry = None if old == self._adapter else old
-        registry = self._spec.registry()
+        registry = self._spec.registry(self.lam)
         if self._model_ids is None:  # the first build: the born units' ids, written once
             from snn_data_lake.growth.neuron_zoo import assign_models
 
@@ -991,7 +991,7 @@ class KernelLsmPool(LsmPool):
 
         policy = self.policy_of(self.frac_bits, self.p_parts, self.lam)
         if self._spec != PURE_LIF:
-            policy["models"] = self._spec.record()
+            policy["models"] = self._spec.record(self.lam)
         return policy
 
     def __deepcopy__(self, memo):

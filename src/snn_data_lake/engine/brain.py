@@ -152,7 +152,7 @@ def _reservoir_binding(pool, seed):
         "params_crc": pool.params_fingerprint(),
         "input_crc": _crc_arrays({"w_in": pool.w_in}),
         "host": [pool.frac_bits, pool.p_parts, pool.threads],
-        "models": pool._spec.record(),
+        "models": pool._spec.record(pool.lam),
     }
 
 
@@ -188,7 +188,7 @@ def restore_reservoir(rec, seed, neuron_models=None):
         # refuses it as bound to other models). The watermark's v2 rule is the D3 thread's.
         from snn_data_lake.growth.neuron_zoo import PURE_LIF
 
-        rec = dict(rec, schema=RESERVOIR_SCHEMA, models=PURE_LIF.record())
+        rec = dict(rec, schema=RESERVOIR_SCHEMA, models=PURE_LIF.record(pool.lam))
     if not (isinstance(rec, dict) and set(rec) == set(binding) | _RESERVOIR_STATE_KEYS):
         raise ValueError("REFUSED: malformed reservoir record")
     foreign = [k for k, v in binding.items() if rec[k] != v]

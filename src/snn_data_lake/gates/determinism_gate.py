@@ -74,19 +74,22 @@ def _bench_net(seed=11, n=96, edges=768):
     }
 
 
-#: the mixed arm's drive and length. The registry's scaled ports run at their DERIVED scales (rheobase at
-#: kernel current 1.0, D4 s3), so the LIF bench's 8 pulsed units (mean drive ~0.2) never reach them:
-#: the mixed arm drives EVERY unit at 1.5 on every tick, the recurrent table unchanged (measured
-#: 2026-12-05: 400 ticks -> per-model spikes [2680, 361, 32, 274, 2527]; at 200 AdEx fires 8).
-MIXED_TICKS = 400
-MIXED_DRIVE = 1.5
+#: the mixed arm's length and decay. Its registry is built at the bench's own decay (0.8), so the scaled
+#: ports' scales derive from LIF's rheobase there (A24). A24.4 removed the literal reading's tonic 1.5.
+#: The arm's drive is the bench's OWN pulse (1.5 every 7th tick) on EVERY unit, not on the bench's 8:
+#: those 8 (seed 11) hold no resonate unit (driven kinds lif, alif x2, adex, srm x4), so resonate saw
+#: only recurrent input and never fired (measured 2026-12-05, 800 ticks: per model [115, 10, 1, 0, 247];
+#: every unit pulsed: [3477, 196, 75, 612, 2842]). Justified in writing for the reviewers (A24.4).
+#: Longer than the LIF arm: AdEx (dt 0.1 ms per tick) needs hundreds of ticks to fire.
+MIXED_TICKS = 800
+BENCH_DECAY = 0.8
 
 
 def _mixed_registry():
     """D4 Phase B R3's mixed arm: every SAFE kernel port, units round-robin over them."""
     from snn_data_lake.growth.neuron_zoo import OPTIN_KINDS, kernel_models
 
-    return tuple(m for name, m in kernel_models().items() if name not in OPTIN_KINDS)
+    return tuple(m for name, m in kernel_models(BENCH_DECAY).items() if name not in OPTIN_KINDS)
 
 
 def _run_kernel(net, threads, frac_bits, ticks=40, mixed=False):
@@ -112,16 +115,14 @@ def _run_kernel(net, threads, frac_bits, ticks=40, mixed=False):
         net["pre"], net["post"], net["weight"], net["delay"], net["n"], GATE_P, frac_bits
     )
     kt = KernelTick(
-        state, syn, decay=0.8, v_reset=0.0, refrac_ticks=2, threads=threads, models=models
+        state, syn, decay=BENCH_DECAY, v_reset=0.0, refrac_ticks=2, threads=threads, models=models
     )
     ext = np.zeros(net["n"], dtype=np.int64)
-    ext[net["drive_ix"]] = int(1.5 * (1 << frac_bits))
-    if mixed:
-        ext[:] = int(MIXED_DRIVE * (1 << frac_bits))
+    ext[slice(None) if mixed else net["drive_ix"]] = int(1.5 * (1 << frac_bits))
     total, blobs = 0, []
     per_model = np.zeros(len(models) if models else 1, dtype=np.int64)
     for t in range(ticks):
-        fired = kt.tick(ext if mixed or t % 7 == 0 else None)  # periodic re-drive (LIF arm)
+        fired = kt.tick(ext if t % 7 == 0 else None)  # periodic re-drive keeps activity alive
         total += len(fired)
         np.add.at(per_model, kinds[fired], 1)
         blobs.append(fired.tobytes())

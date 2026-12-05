@@ -347,15 +347,23 @@ class NeuronZoo:
 RULES = ("pure", "mixed_r", "shuf")
 
 
-#: D4 s3 (P1: derived, not hardcoded): a scaled port's input scale = its rheobase / LIF's. LIF's term is
-#: the text's "LIF rheobase (thr)": the kernel threshold 1.0. A model's rheobase is the least constant
-#: native current that fires within RHEOBASE_HORIZON ticks from rest (R4's 1000-tick horizon), found by
-#: 6 rounds of 64-way sectioning (a vectorized bisection: one population of candidate currents per round).
-LIF_RHEOBASE = 1.0
+#: D4 s3 as amended by A24 (P1: derived, not hardcoded): a scaled port's input scale = its rheobase /
+#: LIF's rheobase, both measured the same way: the least constant current that fires within
+#: RHEOBASE_HORIZON ticks from rest (R4's 1000-tick horizon), found by 6 rounds of 64-way sectioning (a
+#: vectorized bisection). LIF's is measured on the kernel's own leaky LIF step at the pool's decay as the
+#: kernel sees it (the configured value in 32-bit), so the registry is built per decay. The literal
+#: reading (LIF term = thr = 1.0, built at 6b36e3e7) is kept as LITERAL_SCALES, a finding (A24.1).
 RHEOBASE_HORIZON = 1000
+LITERAL_SCALES = {
+    "adex": 234.833481060341,
+    "resonate": 9.439692919841036,
+    "izhikevich": 3.4519220772199333,
+}
+#: every name kernel_models() returns, in registry order (what a spec may name, whatever its decay)
+KERNEL_NAMES = ("lif", "alif", "adex", "resonate", "srm", "izhikevich")
 
 
-def _fires_within(model, currents, horizon):
+def _fires_within(model, currents, horizon, decay=0.0):
     import numpy as np
 
     n = len(currents)
@@ -364,26 +372,41 @@ def _fires_within(model, currents, horizon):
         arrays[field] = np.zeros(n, dt)
     idx, hit = np.arange(n), np.zeros(n, dtype=bool)
     for _ in range(horizon):
-        model.integrate(arrays, idx, currents, 0.0, model.params)
+        model.integrate(arrays, idx, currents, decay, model.params)
         fired = np.asarray(model.fire(arrays, idx, model.params), dtype=bool)
         hit |= fired
         model.reset(arrays, idx[fired], 0.0, model.params)
     return hit
 
 
-def rheobase(make, horizon=RHEOBASE_HORIZON):
-    """Least constant native current (`make(1.0)`: the plug-in at input scale 1) that fires within
-    `horizon` ticks from rest, to 64**-6 of the first bracket. Deterministic: no RNG, fixed grids."""
+def rheobase(make, horizon=RHEOBASE_HORIZON, decay=0.0):
+    """Least constant current (`make(1.0)`: the plug-in at input scale 1) that fires within `horizon`
+    ticks from rest, to 64**-6 of the first bracket. `decay` is the kernel's call-site decay (read by
+    LIF and ALIF only). Deterministic: no RNG, fixed grids."""
     import numpy as np
 
     model, lo, hi = make(1.0), 0.0, 1.0
-    while not _fires_within(model, np.array([hi]), horizon)[0]:
+    while not _fires_within(model, np.array([hi]), horizon, decay)[0]:
         lo, hi = hi, hi * 2.0
     for _ in range(6):
         grid = np.linspace(lo, hi, 65)
-        k = int(np.argmax(_fires_within(model, grid, horizon)))
+        k = int(np.argmax(_fires_within(model, grid, horizon, decay)))
         lo, hi = grid[k - 1], grid[k]
     return float(hi)
+
+
+def kernel_decay(lam):
+    """The decay as the kernel's f32 membrane sees it: the configured value in 32-bit (A24.2)."""
+    import numpy as np
+
+    return float(np.float32(lam))
+
+
+def lif_rheobase(lam):
+    """LIF's rheobase at decay `lam`, on the kernel's leaky LIF step (v = v * decay + cur, A24.2)."""
+    from snn_data_lake.reservoir.kernel_tick import LIF
+
+    return rheobase(lambda _k: LIF, decay=kernel_decay(lam))
 
 
 #: the zoo adapters' hardcoded scales, reported beside the derived ones (D4 s3), never used by the kernel
@@ -391,8 +414,9 @@ ZOO_SCALES = {"adex": _ADEX_SCALE, "resonate": _RES_SCALE, "izhikevich": _IZHI_S
 
 
 @functools.cache
-def derived_scales():
-    """name -> input scale (rheobase / LIF_RHEOBASE) for each scaled port, computed once per process."""
+def derived_scales(lam):
+    """name -> input scale (rheobase / LIF rheobase at decay `lam`) for each scaled port, once per
+    decay per process."""
     from snn_data_lake.growth.adex_neuron import adex_model
     from snn_data_lake.growth.izhikevich_neuron import izhikevich_model
     from snn_data_lake.growth.resonate_and_fire import resonate_model
@@ -402,13 +426,14 @@ def derived_scales():
         "resonate": lambda k: resonate_model(scale=k),
         "izhikevich": lambda k: izhikevich_model(scale=k),
     }
-    return {name: rheobase(make) / LIF_RHEOBASE for name, make in makers.items()}
+    lif = lif_rheobase(lam)
+    return {name: rheobase(make) / lif for name, make in makers.items()}
 
 
 @functools.cache
-def kernel_models():
-    """name -> NeuronModel plug-in, for every model ported onto the kernel (Phase B). Scaled ports run
-    at their derived input scales."""
+def kernel_models(lam):
+    """name -> NeuronModel plug-in, for every model ported onto the kernel (Phase B), for a pool whose
+    decay is `lam`: the scaled ports run at their derived input scales (A24)."""
     from snn_data_lake.growth.adex_neuron import adex_model
     from snn_data_lake.growth.alif_neuron import ALIF
     from snn_data_lake.growth.izhikevich_neuron import izhikevich_model
@@ -416,8 +441,8 @@ def kernel_models():
     from snn_data_lake.growth.srm_neuron import srm_model
     from snn_data_lake.reservoir.kernel_tick import LIF
 
-    k = derived_scales()
-    return {
+    k = derived_scales(float(lam))
+    out = {
         "lif": LIF,
         "alif": ALIF,
         "adex": adex_model(scale=k["adex"]),
@@ -425,6 +450,8 @@ def kernel_models():
         "srm": srm_model(),
         "izhikevich": izhikevich_model(scale=k["izhikevich"]),
     }
+    assert tuple(out) == KERNEL_NAMES
+    return out
 
 
 @dataclass(frozen=True)
@@ -441,7 +468,7 @@ class NeuronSpec:
     def __post_init__(self):
         names = tuple(self.names)
         object.__setattr__(self, "names", names)
-        known = kernel_models()
+        known = KERNEL_NAMES
         if not names or len(set(names)) != len(names) or any(n not in known for n in names):
             raise ValueError(f"names must be distinct registered models {sorted(known)}: {names}")
         if self.rule not in RULES:
@@ -455,17 +482,19 @@ class NeuronSpec:
                 f"mixed bands take SAFE ports only (A22.6); opt-in {OPTIN_KINDS} is pure-only"
             )
 
-    def registry(self):
-        known = kernel_models()
+    def registry(self, lam):
+        """The plug-ins, in id order, for a pool of decay `lam` (A24: scales derive from it)."""
+        known = kernel_models(float(lam))
         return tuple(known[n] for n in self.names)
 
-    def record(self):
-        """The `models` member of the reservoir record (A22.4, v3)."""
+    def record(self, lam):
+        """The `models` member of the reservoir record (A22.4, v3); its fingerprints carry the
+        derived scales of a pool of decay `lam`."""
         from snn_data_lake.reservoir.kernel_tick import behaviour_fingerprint
 
         return {
             "names": list(self.names),
-            "fps": [behaviour_fingerprint(m) for m in self.registry()],
+            "fps": [behaviour_fingerprint(m) for m in self.registry(lam)],
             "rule": self.rule,
             "rule_seed": self.rule_seed,
         }

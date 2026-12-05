@@ -379,7 +379,7 @@ def test_every_ported_model_has_a_distinct_seeing_fingerprint():
     from snn_data_lake.growth.neuron_zoo import kernel_models
     from snn_data_lake.reservoir.kernel_tick import behaviour_fingerprint
 
-    fps = {k: behaviour_fingerprint(m) for k, m in kernel_models().items()}  # BLIND would raise
+    fps = {k: behaviour_fingerprint(m) for k, m in kernel_models(0.9).items()}  # BLIND would raise
     assert len(set(fps.values())) == len(fps)
 
 
@@ -388,7 +388,7 @@ def test_every_model_mix_runs_each_group_as_if_alone():
     one-model kernel (group dispatch leaks nothing across models)."""
     from snn_data_lake.growth.neuron_zoo import kernel_models
 
-    models = tuple(kernel_models().values())
+    models = tuple(kernel_models(0.9).values())  # the kernels below run at decay 0.9
     n = 4 * len(models)
     kinds = np.arange(n) % len(models)
     # every model gets four drive levels, 1.5..3.0x its derived rheobase (scaled ports) or thr
@@ -526,7 +526,7 @@ def test_reservoir_record_names_its_models_and_round_trips_slow_fields():
     assert pool._kt.state.arrays["a"].max() > 0  # the slow field moved: there is state to carry
     rec = reservoir_carrier(pool, 3, 30)
     assert rec["schema"] == RESERVOIR_SCHEMA == "d14.reservoir.v3"
-    assert rec["models"] == MIXED.record()
+    assert rec["models"] == MIXED.record(pool.lam)
     back, ticks = restore_reservoir(rec, 3, neuron_models=MIXED)
     assert ticks == 30 and back.fingerprint() == pool.fingerprint()
     assert np.array_equal(back._kt.state.arrays["a"], pool._kt.state.arrays["a"])
@@ -541,7 +541,7 @@ def test_pure_reservoir_record_and_v2_read_as_pure_lif():
 
     pool = _live()
     rec = reservoir_carrier(pool, 3, 30)
-    assert rec["models"] == PURE_LIF.record()
+    assert rec["models"] == PURE_LIF.record(pool.lam)
     v2 = {k: v for k, v in rec.items() if k != "models"} | {"schema": "d14.reservoir.v2"}
     back, _ = restore_reservoir(v2, 3)
     assert back.fingerprint() == pool.fingerprint()
@@ -554,7 +554,7 @@ def test_host_policy_names_a_non_default_spec_only():
     assert "models" not in pure.host_policy()
     mixed = _pool(NeuronSpec(names=("lif", "alif"), rule="mixed_r"))
     pol = mixed.host_policy()
-    assert pol["models"] == mixed._spec.record()
+    assert pol["models"] == mixed._spec.record(mixed.lam)
     assert {k: v for k, v in pol.items() if k != "models"} == pure.host_policy()
 
 
@@ -563,7 +563,9 @@ def test_determinism_gate_mixed_arm_is_byte_equal_and_its_vacuity_red_fires(monk
 
     ok, v_c, v_ermv, detail = g.thread_sweep(16, threads=(1, 4), mixed=True)
     assert ok and v_c == 0.0 and v_ermv == 0.0, detail
-    monkeypatch.setattr(g, "MIXED_DRIVE", 0.5)  # below every derived rheobase: AdEx never fires
+    monkeypatch.setattr(
+        g, "MIXED_TICKS", 40
+    )  # AdEx and resonate need hundreds of ticks: VOID-as-red
     assert not g.thread_sweep(16, threads=(1, 4), mixed=True)[0]
 
 
@@ -581,15 +583,19 @@ def test_every_pd_pool_arm_runs_the_requested_spec():
 
 
 def test_registry_scales_are_derived_rheobases_and_the_bracket_is_tight():
-    """D4 s3: each scaled port's registry scale puts its rheobase at kernel current LIF_RHEOBASE;
-    the zoo constants are reported beside, not used. Red: just below the derived scale the port
-    does not fire within the horizon."""
+    """D4 s3 as amended by A24: each scaled port's scale puts its rheobase at LIF's rheobase, both
+    measured the same way at the pool's decay; the zoo constants and the literal reading are
+    reported beside, never used. Red: just below LIF's rheobase the port does not fire."""
     from snn_data_lake.growth import neuron_zoo as z
 
-    reg, scales = z.kernel_models(), z.derived_scales()
-    one = np.array([z.LIF_RHEOBASE])
-    for name in z.ZOO_SCALES:
-        m = reg[name]
-        assert dict(m.params)["scale"] == scales[name] != z.ZOO_SCALES[name]
-        assert z._fires_within(m, one, z.RHEOBASE_HORIZON)[0], name
-        assert not z._fires_within(m, one * (1 - 1e-6), z.RHEOBASE_HORIZON)[0], name
+    for lam in (0.9, 0.8):
+        lif = z.lif_rheobase(lam)
+        reg, scales = z.kernel_models(lam), z.derived_scales(lam)
+        at = np.array([lif])
+        for name in z.ZOO_SCALES:
+            m = reg[name]
+            assert dict(m.params)["scale"] == scales[name] != z.LITERAL_SCALES[name]
+            assert z._fires_within(m, at, z.RHEOBASE_HORIZON)[0], (lam, name)
+            assert not z._fires_within(m, at * (1 - 1e-6), z.RHEOBASE_HORIZON)[0], (lam, name)
+    # LIF's term is the kernel's leaky step at the 32-bit decay: about thr (1 - decay)
+    assert abs(z.lif_rheobase(0.9) - 0.1) < 1e-6 and z.kernel_decay(0.9) != 0.9
