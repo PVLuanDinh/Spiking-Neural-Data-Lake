@@ -935,3 +935,77 @@ def test_the_protected_reading_follows_the_criteria():
     assert sw.protected_reading(bad, screen)["label"] == "REFUSED"
     moved = sep[:-1] + [r(8900, 12, "SEPARABLE", same=False)]
     assert sw.protected_reading(moved, screen)["label"] == "REFUSED"
+
+
+# ---- free-line step look (criteria r1, PR 28) ---------------------------------------------------
+
+
+def test_every_pair_of_ratios_falls_in_exactly_one_step_label():
+    grid = [0.0, 0.25, 0.5, 0.5000001, 1.0, 1.999999, 2.0, 3.0, float("inf")]
+    for s in grid:
+        for d in grid:
+            assert sw.step_label(s, d) in sw.STEP_LABELS
+    assert sw.step_label(0.5, 1.999) == "STEP" and sw.step_label(0.5, 2.0) == "BOTH"
+    assert sw.step_label(0.51, 2.0) == "DISTANCE" and sw.step_label(0.51, 1.99) == "NEITHER"
+
+
+def test_the_recorder_sees_exactly_zero_net_change_on_put_back_lines():
+    learner = sw.build(7, "combined")
+    learner._fixture_held |= {0, 1, 2}
+    log = sw.record_deposits(learner)
+    problem = pg.problem(sw.stream_ids("B", 0)[1])
+    it = problem.items(7, "teach")[0]
+    learner.learn_turn(pg.text(it), None, feedback=problem.label(7, it))
+    assert log and all(r["pinned_net"] == 0.0 for r in log)
+    assert any(
+        r["asked_pinned"] > 0 for r in log
+    )  # the rule asked for change there; put-back took it
+
+
+def test_the_nearest_witness_distance_is_zero_when_the_start_already_reads_right():
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    learner = sw._bare_fork(sw.build(7, "combined"))
+    problem = pg.problem(sw.stream_ids("B", 0)[1])
+    items = problem.items(7, "teach")
+    texts, labels = [pg.text(it) for it in items], [problem.label(7, it) for it in items]
+    learner._g9_line_mask = [i % 2 == 0 for i in range(learner.n_in)]
+    sep = cc.separating_witness(learner, texts, labels)
+    assert sep is not None
+    for k, row in enumerate(sep.weights):
+        learner.neurons[k].w = list(row)
+    d = sw.nearest_witness(learner, texts, labels)
+    assert d["distance"] <= 1e-9 and d["reader_accepts"]
+
+
+def test_a_step_row_compares_carried_and_fresh_and_leaves_the_learner_alone():
+    row = sw.step_row(7, 0, 1)
+    assert row["checks_ok"] and row["label"] in sw.STEP_LABELS
+    for arm in ("carried", "fresh"):
+        a = row[arm]
+        assert a["distance"] >= 0 and a["median_step"] >= 0 and a["pinned_net_max"] == 0.0
+    assert row["step_lines"] in ("same lines", "twin median")
+    assert row["predicted_cost_ratio"] > 0 and row["observed_cost_ratio"] > 0
+
+
+def test_the_step_reading_follows_the_criteria():
+    screen = [{"seed": 7, "position": p, "cost": 40} for p in range(24)]
+
+    def rows(label, n, **kw):
+        return [dict({"seed": 7, "position": p, "label": label if p < n else "NEITHER",
+                      "checks_ok": True, "carried": {"cost": 40}, "predicted_cost_ratio": 3.0,
+                      "observed_cost_ratio": 3.0}, **kw) for p in range(24)]  # fmt: skip
+
+    assert sw.step_reading(rows("STEP", 21), screen)["label"] == "STEP SIZE IS THE CAUSE"
+    assert sw.step_reading(rows("BOTH", 21), screen)["label"] == "STEP SIZE IS THE CAUSE"
+    assert sw.step_reading(rows("STEP", 3), screen)["label"] == "STEP SIZE IS NOT THE CAUSE"
+    assert sw.step_reading(rows("STEP", 10), screen)["label"] == "NOT RESOLVED"
+    bad = rows("STEP", 24)
+    bad[0]["checks_ok"] = False
+    assert sw.step_reading(bad, screen)["label"] == "REFUSED"
+    moved = rows("STEP", 24)
+    moved[1]["carried"] = {"cost": 41}
+    assert sw.step_reading(moved, screen)["label"] == "REFUSED"
+    off = rows("STEP", 24, predicted_cost_ratio=7.0)
+    assert sw.step_reading(off, screen)["model_warning"] is True
+    assert sw.step_reading(rows("STEP", 24), screen)["model_warning"] is False

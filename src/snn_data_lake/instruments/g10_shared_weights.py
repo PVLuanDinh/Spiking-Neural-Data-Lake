@@ -1406,6 +1406,219 @@ def protected_row(seed, world, i):
     return out
 
 
+# ---- free-line step look (criteria g10-free-step-look-CRITERIA-2026-12-05.md r1, PR 28) -------------
+STEP_LABELS = ("STEP", "BOTH", "DISTANCE", "NEITHER")
+STEP_EVERY = 8  # S3: the distance re-read every 8 presentations
+
+
+def step_label(step_ratio, distance_ratio):
+    """A's partition: disjoint, every pair in exactly one label."""
+    if step_ratio <= 0.5:
+        return "STEP" if distance_ratio < 2 else "BOTH"
+    return "DISTANCE" if distance_ratio >= 2 else "NEITHER"
+
+
+def _ratio(carried, fresh):
+    if fresh == 0:
+        return 1.0 if carried == 0 else float("inf")
+    return carried / fresh
+
+
+def record_deposits(learner, on_presentation=None):
+    """A recorder outside the deposit (after put-back and the stabilizers): per deposit, the presentation
+    it fell in, the neuron, the step the rule asked for (`learner._last` deltas), the net change, and the
+    lines put back at that deposit (held or idle). Changes no weight. Returns the growing log."""
+    log, seen = [], {"p": 0}
+    deposit, learn = learner._deposit, learner.learn_turn
+
+    def recording(li, code, d):
+        before = list(learner.neurons[li].w)
+        pinned = set(getattr(learner, "_fixture_held", ())) | _idle(learner)
+        learner._last = None
+        out = deposit(li, code, d)
+        net = [a - b for a, b in zip(learner.neurons[li].w, before, strict=True)]
+        asked = (
+            list(learner._last[2]) if learner._last and learner._last[0] == li else [0.0] * len(net)
+        )
+        log.append({
+            "p": seen["p"] + 1, "li": li, "asked": asked, "net": net, "pinned": sorted(pinned),
+            "pinned_net": max((abs(net[k]) for k in pinned), default=0.0),
+            "asked_pinned": sum(abs(asked[k]) for k in pinned),
+        })  # fmt: skip
+        return out
+
+    def counting(utterance, firewall_intent, feedback=None):
+        out = learn(utterance, firewall_intent, feedback=feedback)
+        seen["p"] += 1
+        if on_presentation is not None:
+            on_presentation(seen["p"])
+        return out
+
+    learner._deposit, learner.learn_turn = recording, counting
+    return log
+
+
+def nearest_witness(learner, texts, labels):
+    """W2 on a fork whose `_g9_line_mask` is set: an LP minimising the largest change on one free line from
+    the current weights, every item read right with margin >= READER margin_floor x scale (the certificate's
+    floor); the setting is then read by the real reader. W1 beside it: the max-margin witness's margin and
+    its largest free-line weight."""
+    import numpy as np
+    from scipy.optimize import linprog
+
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    held = cc.effective_held(learner)
+    a, b, free_idx, w0, offset = cc._protected_rows(learner, texts, labels, held)
+    w0f = np.array([w0[k, i] for k, i in free_idx])
+    scale = float(max(np.abs(offset).max() if offset.size else 0.0, 1e-300))
+    m, nv = cc.READER["margin_floor"] * scale, len(free_idx)
+    eye = np.eye(nv)
+    a_ub = np.vstack([
+        np.hstack([a, np.zeros((len(a), 1))]),
+        np.hstack([eye, -np.ones((nv, 1))]),
+        np.hstack([-eye, -np.ones((nv, 1))]),
+    ])  # fmt: skip
+    b_ub = np.concatenate([b - m - a @ w0f, np.zeros(2 * nv)])
+    cost = np.zeros(nv + 1)
+    cost[-1] = 1.0
+    res = linprog(cost, A_ub=a_ub, b_ub=b_ub, bounds=[(None, None)] * nv + [(0, None)],
+                  method=cc.READER["method"])  # fmt: skip
+    out = {"distance": None, "reader_accepts": False,
+           "start_max": float(np.abs(w0f).max()) if nv else 0.0}  # fmt: skip
+    if res.status == 0:
+        w = w0.copy()
+        for j, (k, i) in enumerate(free_idx):
+            w[k, i] = w0f[j] + res.x[j]
+        probe = cc._detached_copy(learner)
+        for li, neuron in enumerate(probe.neurons):
+            neuron.w = [float(v) for v in w[li]]
+        out.update(distance=float(res.x[-1]),
+                   reader_accepts=[probe.route_text(t) for t in texts] == list(labels))  # fmt: skip
+    sep = cc._protected_witness(learner, texts, labels, held)
+    if sep is not None:
+        wf = np.array([sep.weights[k][i] for k, i in free_idx])
+        out.update(witness_margin=float((b - a @ wf).min()) if len(a) else None,
+                   witness_max=float(np.abs(wf).max()) if nv else 0.0)  # fmt: skip
+    return out
+
+
+def _step_begin(learner, texts, labels, words):
+    """At a sitting's first presentation: W1/W2 on a bare fork, then the recorder (S1) and S3 every
+    STEP_EVERY presentations. Reads are on forks with the learner's digest checked around each."""
+    held = set(getattr(learner, "_fixture_held", ()))
+    pinned = held | (set(range(learner.n_in)) - words)
+    state = {"free": sorted(words - held), "checks": [], "curve": []}
+
+    def read():
+        before = learner_digest(learner)
+        fork = _bare_fork(learner)
+        fork._g9_line_mask = [k not in pinned for k in range(fork.n_in)]
+        out = nearest_witness(fork, texts, labels)
+        state["checks"].append(learner_digest(learner) == before)
+        return out
+
+    def every(p):
+        if p % STEP_EVERY == 0:
+            state["curve"].append((p, read()["distance"]))
+
+    state["start"] = read()
+    state["log"] = record_deposits(learner, every)
+    return state
+
+
+def _step_end(state, cost, lines):
+    """Summaries over the window (deposits in the first `cost` presentations), on the step lines `lines`."""
+    window = [r for r in state["log"] if r["p"] <= cost]
+    steps = [max((abs(r["net"][k]) for k in lines), default=0.0) for r in window]
+    asked_all = sum(abs(x) for r in window for x in r["asked"])
+    asked_free = sum(abs(r["asked"][k]) for r in window for k in lines)
+    net_free = sum(abs(r["net"][k]) for r in window for k in lines)
+    return dict(
+        state["start"], cost=cost, free=state["free"], curve=state["curve"], deposits=len(window),
+        median_step=statistics.median(steps) if steps else 0.0,
+        taken_back_share=sum(r["asked_pinned"] for r in window) / asked_all if asked_all else None,
+        net_over_asked_free=net_free / asked_free if asked_free else None,
+        pinned_net_max=max((r["pinned_net"] for r in state["log"]), default=0.0),
+        digests_ok=all(state["checks"]),
+    )  # fmt: skip
+
+
+def step_row(seed, world, i):
+    """Problem i of stream B under `combined`, carried (after 0..i-1) and its fresh twin, read by the same
+    code (criteria r1). Step lines = the carried sitting's free lines F, also in the twin when free there."""
+    import math
+
+    pid = stream_ids("B", world)[i]
+    problem = pg.problem(pid)
+    items = problem.items(seed, "teach")
+    texts = [pg.text(it) for it in items]
+    labels = [problem.label(seed, it) for it in items]
+    seen = {}
+
+    def before(learner, j, _pid, _solved):
+        if j == i:
+            words = {
+                k for t in texts for k, x in enumerate(text_features(t, learner.n_in)) if x != 0
+            }
+            seen["words"], seen["state"] = words, _step_begin(learner, texts, labels, words)
+        return {}
+
+    rows, summary = carried_rows(seed, world, "B", "combined", n=i + 1, before_sit=before)
+    base = {"seed": seed, "world": world, "position": i, "id": pid}
+    if "crashed" in summary:
+        return dict(base, crashed=summary["crashed"])
+    lines = seen["state"]["free"]
+    carried = _step_end(seen["state"], rows[i]["cost"], lines)
+    learner = build(seed, "combined")
+    _rows_for(learner, pid, "same")
+    state = _step_begin(learner, texts, labels, seen["words"])
+    twin_free = set(state["free"])
+    step_lines = "same lines" if set(lines) <= twin_free else "twin median"
+    fresh_cost = gd.sit(learner, pid, seed, CAP, _problem(pid, "same"))["cost"]
+    fresh = _step_end(state, fresh_cost, lines if step_lines == "same lines" else sorted(twin_free))
+    s_ratio = _ratio(carried["median_step"], fresh["median_step"])
+    d_ratio = _ratio(carried["distance"] or 0.0, fresh["distance"] or 0.0)
+    observed = carried["cost"] / fresh_cost
+    predicted = d_ratio / s_ratio if s_ratio else float("inf")
+    explained = None
+    if observed != 1 and math.isfinite(predicted) and predicted > 0:
+        explained = math.log(predicted) / math.log(observed)
+    checks_ok = (
+        carried["digests_ok"] and fresh["digests_ok"]
+        and carried["pinned_net_max"] == 0.0 and fresh["pinned_net_max"] == 0.0
+        and carried["distance"] is not None and fresh["distance"] is not None
+    )  # fmt: skip
+    return dict(
+        base, carried=carried, fresh=fresh, step_lines=step_lines, step_ratio=s_ratio,
+        distance_ratio=d_ratio, label=step_label(s_ratio, d_ratio), observed_cost_ratio=observed,
+        predicted_cost_ratio=predicted, log_share_explained=explained,
+        log_remainder=None if explained is None else 1 - explained, checks_ok=checks_ok,
+    )  # fmt: skip
+
+
+def step_reading(rows, screen):
+    """Criteria r1's reading: checks first (each read left the digest alone, put-back lines exactly 0.0,
+    carried cost = the screen's), then the 21/24 shares; the step-and-distance model warning beside it."""
+    was = {(r["seed"], r["position"]): r["cost"] for r in screen}
+    bad = [
+        (r["seed"], r["position"]) for r in rows
+        if not r.get("checks_ok") or r["carried"]["cost"] != was.get((r["seed"], r["position"]))
+    ]  # fmt: skip
+    counts = {lab: sum(r.get("label") == lab for r in rows) for lab in STEP_LABELS}
+    off = sum(not (0.5 <= r["predicted_cost_ratio"] / r["observed_cost_ratio"] <= 2) for r in rows)
+    out = {"rows": len(rows), "counts": counts, "model_off": off, "model_warning": off >= 13}
+    if bad:
+        return dict(out, label="REFUSED", why=f"check failed at {bad}")
+    if counts["STEP"] + counts["BOTH"] >= 21:
+        label = "STEP SIZE IS THE CAUSE"
+    elif counts["DISTANCE"] + counts["NEITHER"] >= 21:
+        label = "STEP SIZE IS NOT THE CAUSE"
+    else:
+        label = "NOT RESOLVED"
+    return dict(out, label=label)
+
+
 def protected_reading(rows, screen):
     """Criteria r1's reading: checks first (unprotected verdict = the screen's; digests), then the shares."""
     was = {(r["seed"], r["position"]): r["kind"] for r in screen}
@@ -1547,6 +1760,12 @@ def main(argv):
         command == "protect5"
     ):  # OUT SEED WORLD: the screen's 12 sittings with the certificate protected
         _append(args[0], [protected_row(int(args[1]), int(args[2]), i) for i in SCREEN_AT])
+    elif (
+        command == "step5"
+    ):  # OUT SEED WORLD: the 12 screen sittings, carried and fresh twin (report only)
+        _append(args[0], [step_row(int(args[1]), int(args[2]), i) for i in SCREEN_AT])
+    elif command == "readstep5":  # ROWS SCREEN_ROWS
+        print(json.dumps(step_reading(_load(args[0]), _load(args[1])), indent=1, sort_keys=True))
     elif command == "readprotect5":  # ROWS SCREEN_ROWS
         print(
             json.dumps(protected_reading(_load(args[0]), _load(args[1])), indent=1, sort_keys=True)
