@@ -944,7 +944,7 @@ class KernelLsmPool(LsmPool):
             self.boundary = self.params_fingerprint()
         return dict(plan, boundary=self.boundary, params=staged)
 
-    def replay_structure(self, rows, *, pool_tag, until_n=None):
+    def replay_structure(self, rows, *, pool_tag, until_n=None, until_rows=None):
         """A restart's pool half of the join seam (P4b): every journaled "join" and "leave" row of
         `pool_tag` in `rows` (lake order) applied through apply_join / apply_leave, the paths the
         live join and leave apply by. Rows of other kinds and of other pools are passed over. REFUSED
@@ -954,10 +954,16 @@ class KernelLsmPool(LsmPool):
         replay stops once the pool has `until_n` units and the join rows after that point are
         returned unapplied; a leave row of this pool is then REFUSED, because a leave does not
         change N and the record's size cannot say whether it was flushed before or after it (the
-        v3 structure_watermark answers that). Without `until_n`, returns []. Dated 2026-12-05:
+        v3 structure_watermark answers that). With `until_rows` (a v4 record's structure_watermark:
+        the count of this pool's join and leave rows applied when the record was flushed): the first
+        `until_rows` of this pool's join and leave rows are applied and the later ones (leaves
+        included) returned unapplied; a watermark past the journal's rows is REFUSED. Without
+        either, returns []. Dated 2026-12-05:
         growth/feed_readout.rebuild_joined_pool loops the same rows for the pool and its feed; at
         T117a its pool half is removed in favour of this method."""
-        rest = []
+        if until_n is not None and until_rows is not None:
+            raise ValueError("REFUSED: one of until_n or until_rows, not both")
+        rest, applied = [], 0
         for row in rows:
             kind = row.get("kind")
             if kind in UNBUILT_STRUCTURE_ROWS:
@@ -977,12 +983,20 @@ class KernelLsmPool(LsmPool):
                     "REFUSED: a 'leave' row needs the record's structure watermark; the record's "
                     "size cannot place it"
                 )
-            if until_n is not None and self.n >= until_n:
+            if (until_n is not None and self.n >= until_n) or (
+                until_rows is not None and applied >= until_rows
+            ):
                 rest.append(row)
                 continue
             if row.get("params") is None:
                 raise ValueError(f"REFUSED: {kind} row for unit {row.get('unit_id')} has no params")
             (self.apply_join if kind == "join" else self.apply_leave)(row)
+            applied += 1
+        if until_rows is not None and applied < until_rows:
+            raise ValueError(
+                f"REFUSED: the record's structure watermark {until_rows} is past the journal's "
+                f"{applied} structure rows for pool {pool_tag!r}"
+            )
         return rest
 
     def fingerprint(self):

@@ -8,3 +8,4 @@ Owner rule 2026-12-05: no battery runs until one final full battery. UNCERTIFIED
 | restore_reservoir(joins=) / reservoir_from_joins (from PR 34 b7efbb0f) | 51811aaf | full pytest (pool/slow), dormancy_gate, run_selfchecks, ruff |
 | C+D fold + PR 31 format: replay_structure (joins and leaves, pool tag, size-match), untagged refused | 64f4a2ea | full pytest incl. test_feed_readout and test_reservoir_restart; dormancy_gate; ruff |
 | encoder-swap row refused by name (C's condition) | 5659a7c8 | full pytest; ruff |
+| reservoir record v4 definition (members, watermark replay, reds) | (this commit) | full pytest (test_reservoir_record_v4, test_reservoir_joined_restore, test_recurrent_pool, every file pinning brain.py constants); run_selfchecks; citation_guard + doc_command_guard; ruff |

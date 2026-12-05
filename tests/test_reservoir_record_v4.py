@@ -1,0 +1,133 @@
+"""The ONE reservoir record v4 (decided by reviewers C and D, 2026-12-05 10:20Z; defined here once,
+cited by Phase B and the autapse-delay branches): `models`, `structure_watermark` and `in_flight`
+are all required; v3 reads as watermark-by-size and empty rings except after a leave row of its
+pool; v2 reads as before. Design: docs/handoff/RESERVOIR-RECORD-V4-1205.md. Written red first."""
+
+import json
+
+import numpy as np
+import pytest
+
+from snn_data_lake.engine import brain as B
+from snn_data_lake.reservoir import recurrent_pool as rp
+
+SEED = 0
+TAG = "brain.reservoir"
+
+
+def _join(pool, sign, join_seed):
+    encoder_row = rp.w_in(B.reservoir_recording_seed(SEED), pool.n + 1)[pool.n]
+    row = pool.draw_join(sign, join_seed, encoder_row)
+    row = dict(row, unit_id=join_seed, pool=TAG, params=pool.apply_join(row, dry=True))
+    pool.apply_join(row)
+    return json.loads(json.dumps({"kind": "join", **row}))
+
+
+def _leave(pool, unit):
+    row = pool.plan_leave(unit)
+    row = dict(row, unit_id=unit, pool=TAG, params=pool.apply_leave(row, dry=True))
+    pool.apply_leave(row)
+    return json.loads(json.dumps({"kind": "leave", **row}))
+
+
+def _v4(**over):
+    rec = {"schema": B.RESERVOIR_SCHEMA_V4, "models": {"kind": "pure_lif"}}
+    rec.update(structure_watermark=0, in_flight=[])
+    rec.update(over)
+    return rec
+
+
+# ---- the member rules ----------------------------------------------------------------------------
+
+
+def test_a_v4_record_with_every_member_and_empty_rings_is_read():
+    plan = B.reservoir_record_plan(_v4(structure_watermark=2), [], pool_tag=TAG)
+    assert plan == {"until_rows": 2, "in_flight": []}
+
+
+@pytest.mark.parametrize("member", B.RESERVOIR_V4_MEMBERS)
+def test_a_v4_record_missing_any_member_is_refused_by_name(member):
+    rec = _v4()
+    del rec[member]
+    with pytest.raises(ValueError, match=f"REFUSED: a v4 reservoir record without {member!r}"):
+        B.reservoir_record_plan(rec, [], pool_tag=TAG)
+
+
+@pytest.mark.parametrize("bad", [-1, 1.0, True, "2", None])
+def test_a_v4_watermark_that_is_not_a_count_is_refused(bad):
+    with pytest.raises(ValueError, match="REFUSED: v4 structure_watermark"):
+        B.reservoir_record_plan(_v4(structure_watermark=bad), [], pool_tag=TAG)
+
+
+@pytest.mark.parametrize("bad", [None, {}, "[]", 0])
+def test_a_v4_in_flight_that_is_not_a_list_is_refused(bad):
+    with pytest.raises(ValueError, match="REFUSED: v4 in_flight"):
+        B.reservoir_record_plan(_v4(in_flight=bad), [], pool_tag=TAG)
+
+
+def test_charge_in_flight_is_refused_until_its_content_format_is_built():
+    with pytest.raises(ValueError, match="REFUSED: in-flight ring charge"):
+        B.reservoir_record_plan(_v4(in_flight=[{"unit": 3}]), [], pool_tag=TAG)
+
+
+def test_a_v3_record_reads_as_watermark_by_size_and_empty_rings():
+    rec = {"schema": B.RESERVOIR_SCHEMA_V3, "models": {"kind": "pure_lif"}, "fired": [False] * 9}
+    assert B.reservoir_record_plan(rec, [], pool_tag=TAG) == {"until_n": 9, "in_flight": []}
+
+
+def test_a_v3_record_on_a_home_with_a_leave_row_of_its_pool_is_refused():
+    pool = B.make_reservoir(SEED)
+    rows = [_join(pool, +1, 1), _join(pool, +1, 2)]
+    rows.append(_leave(pool, rp.N))  # the first joined unit leaves
+    rec = {"schema": B.RESERVOIR_SCHEMA_V3, "models": {}, "fired": [False] * pool.n}
+    with pytest.raises(ValueError, match="REFUSED: a v3 reservoir record .* leave row"):
+        B.reservoir_record_plan(rec, rows, pool_tag=TAG)
+    other = [dict(r, pool="other.pool") for r in rows]  # another pool's leave does not count
+    assert B.reservoir_record_plan(rec, other, pool_tag=TAG)["until_n"] == pool.n
+
+
+def test_a_v2_record_reads_as_before():
+    rec = {"schema": B.RESERVOIR_SCHEMA, "fired": [False] * 7}
+    assert B.reservoir_record_plan(rec, [], pool_tag=TAG) == {"until_n": 7, "in_flight": []}
+
+
+def test_an_unknown_schema_is_refused():
+    with pytest.raises(ValueError, match="REFUSED: reservoir record schema"):
+        B.reservoir_record_plan({"schema": "d14.reservoir.v5"}, [], pool_tag=TAG)
+
+
+# ---- the watermark replay ------------------------------------------------------------------------
+
+
+def test_the_watermark_places_a_leave_and_returns_the_later_rows():
+    live = B.make_reservoir(SEED)
+    rows = [_join(live, +1, 1), _join(live, -1, 2)]
+    rows.append(_leave(live, rp.N))
+    rows.append(_join(live, +1, 3))
+    fresh = B.make_reservoir(SEED)
+    rest = fresh.replay_structure(rows, pool_tag=TAG, until_rows=3)
+    assert [r["kind"] for r in rest] == ["join"] and rest[0]["unit_id"] == 3
+    fresh.replay_structure(rest, pool_tag=TAG)
+    assert fresh.params_fingerprint() == live.params_fingerprint()
+
+
+def test_a_watermark_past_the_journal_is_refused():
+    live = B.make_reservoir(SEED)
+    rows = [_join(live, +1, 1)]
+    with pytest.raises(ValueError, match="REFUSED: the record's structure watermark 2"):
+        B.make_reservoir(SEED).replay_structure(rows, pool_tag=TAG, until_rows=2)
+
+
+def test_until_rows_and_until_n_together_are_refused():
+    with pytest.raises(ValueError, match="REFUSED: one of until_n or until_rows"):
+        B.make_reservoir(SEED).replay_structure([], pool_tag=TAG, until_n=256, until_rows=0)
+
+
+def test_the_watermark_counts_only_this_pools_structure_rows():
+    live = B.make_reservoir(SEED)
+    mine = _join(live, +1, 1)
+    noise = [{"kind": "turn"}, dict(mine, pool="other.pool")]
+    fresh = B.make_reservoir(SEED)
+    assert fresh.replay_structure([*noise, mine], pool_tag=TAG, until_rows=1) == []
+    assert fresh.n == live.n
+    np.testing.assert_array_equal(fresh.w_in, live.w_in)

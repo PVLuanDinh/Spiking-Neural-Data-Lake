@@ -121,6 +121,14 @@ RESERVOIR_STATE = "reservoir_pool.json"
 #: names of the reservoir records `_flush_reservoir` keeps before overwriting a refused one
 RESERVOIR_REFUSED_PREFIX = f"{RESERVOIR_STATE.removesuffix('.json')}.refused."
 RESERVOIR_SCHEMA = "d14.reservoir.v2"  # v2: the recording seed is offset (RESERVOIR_SEED_BASE)
+#: v3 (D4 Phase B, PR 33): v2 + `models` alone. Read here only for its structure and ring rules.
+RESERVOIR_SCHEMA_V3 = "d14.reservoir.v3"
+#: v4, the ONE record with every pending member (reviewers C and D, 2026-12-05 10:20Z; defined here
+#: once, cited by the other branches; docs/handoff/RESERVOIR-RECORD-V4-1205.md). The writer moves to
+#: v4 when the branches meet: this build has no `models` (Phase B) and no ring charge (autapse
+#: delays 2-3), so it writes v2 and reads the v4 members by `reservoir_record_plan`.
+RESERVOIR_SCHEMA_V4 = "d14.reservoir.v4"
+RESERVOIR_V4_MEMBERS = ("models", "structure_watermark", "in_flight")
 _RESERVOIR_STATE_KEYS = {"ticks", "count", "boundary", "fired", "kernel_hex", "fingerprint"}
 #: Ported from claude/d14-build (its PREREG A1.5): the reservoir's recording seed is the brain
 #: seed offset into [RESERVOIR_SEED_BASE, RESERVOIR_SEED_BASE + RESERVOIR_SEED_MAX], a range above
@@ -187,6 +195,44 @@ def reservoir_carrier(pool, seed, ticks):
         "kernel_hex": capture(pool._kt, {}).hex(),
         "fingerprint": pool.fingerprint(),
     }
+
+
+def reservoir_record_plan(rec, rows, *, pool_tag):
+    """How a reservoir record's structure and ring charge restore, by its schema (the v4
+    definition): {"until_rows": watermark, "in_flight": [...]} for v4, {"until_n": size,
+    "in_flight": []} for v3 and v2. Restore order: structure replay to that point, then carriers and
+    in_flight, then the later rows. ValueError("REFUSED: ...") for an unknown schema; a v4 record
+    missing any of RESERVOIR_V4_MEMBERS, with a watermark that is not a count, or an in_flight that
+    is not a list; ring charge in flight (its content format comes from the autapse-delay branch, so
+    this build cannot place it); a v3 record on a home whose rows hold a leave of `pool_tag` (the
+    record's size cannot place the leave). `models` is checked by the binding, not here."""
+    schema = rec.get("schema") if isinstance(rec, dict) else None
+    if schema == RESERVOIR_SCHEMA_V4:
+        missing = [m for m in RESERVOIR_V4_MEMBERS if m not in rec]
+        if missing:
+            raise ValueError(f"REFUSED: a v4 reservoir record without {missing[0]!r}")
+        mark, ring = rec["structure_watermark"], rec["in_flight"]
+        if type(mark) is not int or mark < 0:
+            raise ValueError(f"REFUSED: v4 structure_watermark must be a count, got {mark!r}")
+        if type(ring) is not list:
+            raise ValueError(f"REFUSED: v4 in_flight must be a list, got {ring!r}")
+        if ring:
+            raise ValueError(
+                "REFUSED: in-flight ring charge in the record; this build has no delay-2/3 rings "
+                "to place it"
+            )
+        return {"until_rows": mark, "in_flight": []}
+    if schema not in (RESERVOIR_SCHEMA, RESERVOIR_SCHEMA_V3):
+        raise ValueError(f"REFUSED: reservoir record schema {schema!r} is not read by this build")
+    if schema == RESERVOIR_SCHEMA_V3 and any(
+        r.get("kind") == "leave" and r.get("pool") == pool_tag for r in rows
+    ):
+        raise ValueError(
+            f"REFUSED: a v3 reservoir record on a home whose journal holds a leave row for pool "
+            f"{pool_tag!r}; only a v4 structure watermark can place it"
+        )
+    fired = rec.get("fired")
+    return {"until_n": len(fired) if type(fired) is list else None, "in_flight": []}
 
 
 def reservoir_from_joins(seed, joins=(), *, pool_tag):
