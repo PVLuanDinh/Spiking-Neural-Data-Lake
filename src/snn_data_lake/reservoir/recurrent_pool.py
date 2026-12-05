@@ -456,6 +456,9 @@ class _Pool:
         if not np.all(np.isfinite(w)):
             raise ValueError("REFUSED: the encoder holds a non-finite entry")
         self.w_in = np.array(w, dtype=np.float64)
+        restart = getattr(self, "_restart_root", None)  # v5 sums, on a hosted pool only
+        if restart is not None:
+            restart()
 
     def percept(self, x):
         if self.w_in is None:
@@ -601,6 +604,35 @@ ROOT_COVERED = frozenset({"pre", "w", "_self_w", "_spec", "n", "frac_bits", "DEL
 #: read by the compile, covered by neither on purpose: the partition count (the table and every
 #: fingerprint are P-independent by construction)
 ROOT_EXEMPT = frozenset({"p_parts"})
+#: every writer of a covered array (D's static red, tests/test_pool_structure_root.py), with what it
+#: does to the maintained sums
+ROOT_WRITERS = {
+    "reservoir/recurrent_pool.py::__init__": "construction: sums not started",
+    "reservoir/recurrent_pool.py::_assign_once": "construction (first build): sums not started",
+    "reservoir/recurrent_pool.py::apply_join": "updates the touched rows' digests",
+    "reservoir/recurrent_pool.py::apply_leave": "updates the touched rows' digests",
+    "reservoir/recurrent_pool.py::replace_encoder": "rewrites every w_in row: restarts the sums",
+    "reservoir/recurrent_pool.py::lesion": "zeroes every w: restarts the sums",
+    "reservoir/recurrent_pool.py::check_window_zero": "a red on its own throwaway pools",
+    "growth/feed_readout.py::pool_arm": "throwaway arm copies, never the brain's pool",
+}
+
+
+def _header_value(value):
+    """The header's explicit types: dict (str keys), list/tuple, bool, int (numpy integers
+    included), float (numpy floats included, written by repr of the Python float), str, None.
+    Any other type is a TypeError, never repr'd (C+D: repr is unstable across processes)."""
+    if value is None or isinstance(value, (bool, str)):
+        return value
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    if isinstance(value, (float, np.floating)):
+        return repr(float(value))
+    if isinstance(value, (list, tuple)):
+        return [_header_value(v) for v in value]
+    if isinstance(value, dict) and all(isinstance(k, str) for k in value):
+        return {k: _header_value(v) for k, v in value.items()}
+    raise TypeError(f"REFUSED: a structure header term of type {type(value).__name__}")
 
 
 def canonical_row(fields):
@@ -945,6 +977,7 @@ class KernelLsmPool(LsmPool):
         self._syn = self._compile()
         self._kt.syn = self._syn
         self._zero_in_flight()
+        self._restart_root()
 
     # -- the v5 structure root (library; POOL-FINGERPRINT-V5-DESIGN-1205.md r1) --------------------
 
@@ -969,7 +1002,10 @@ class KernelLsmPool(LsmPool):
 
     def header_digest(self):
         """The pool-level terms no row carries: scheme, n, k, decay, gain, T_in, window, the fixed
-        point, the k-table delay, the autapse delays and the model table."""
+        point, the k-table delay, the autapse delays and the model table. The model table carries
+        the models' behaviour fingerprints, so a kernel edit changes the header: disposition as the
+        reservoir binding's `models` check (D4 A22): a record bound to another build is refused
+        and KEPT, never rewritten."""
         head = {
             "scheme": STRUCTURE_ROOT_SCHEME,
             "n": int(self.n),
@@ -983,8 +1019,8 @@ class KernelLsmPool(LsmPool):
             "autapse_delays": list(self._spec.autapse_delays),
             "models": self._spec.record(self.lam),
         }
-        blob = json.dumps(head, sort_keys=True, default=repr).encode("utf-8")
-        return hashlib.blake2b(blob, digest_size=32).hexdigest()
+        blob = json.dumps(_header_value(head), sort_keys=True, separators=(",", ":"))
+        return hashlib.blake2b(blob.encode("utf-8"), digest_size=32).hexdigest()
 
     def _chunk_sum(self, c):
         rows = range(c * CHUNK_ROWS, min(self.n, (c + 1) * CHUNK_ROWS))
@@ -1014,8 +1050,17 @@ class KernelLsmPool(LsmPool):
             if self._chunk_sum(c) != self._chunk_sums[c]:
                 raise ValueError(f"REFUSED: structure scrub mismatch in chunk {c}")
 
+    def _restart_root(self):
+        """A writer that rewrites a whole covered array (an encoder swap, a lesion) restarts the
+        maintained sums from the arrays, so the next scrub raises no false fault."""
+        if getattr(self, "_chunk_sums", None) is not None:
+            self._chunk_sums = None
+            self.structure_root()
+
     def _touched(self, record, touched):
-        """The apply path's own touched rows; a journaled `rows_touched` that differs is REFUSED.
+        """The apply path's own touched rows (from the row's plan, not an array diff: so the scrub
+        is the only check that OBSERVES the arrays); a journaled `rows_touched` that differs is
+        REFUSED.
         Returns the touched rows' digests before the write (when the root is maintained)."""
         if "rows_touched" in record and [int(r) for r in record["rows_touched"]] != touched:
             raise ValueError(

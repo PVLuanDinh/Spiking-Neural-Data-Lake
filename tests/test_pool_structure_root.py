@@ -147,3 +147,121 @@ def test_every_array_the_compile_reads_is_covered_by_the_row_or_the_header():
     src = inspect.getsource(rp.KernelLsmPool._compile) + inspect.getsource(rp.KernelLsmPool._edges)
     read = set(re.findall(r"self\.(\w+)", src)) - {"_edges", "_compile"}
     assert read <= rp.ROOT_COVERED | rp.ROOT_EXEMPT, read - rp.ROOT_COVERED - rp.ROOT_EXEMPT
+
+
+# ---- C+D fold on ef84460a ------------------------------------------------------------------------
+
+
+def test_the_header_uses_explicit_types_and_raises_on_an_unknown_one(monkeypatch):
+    pool = B.make_reservoir(SEED)
+    h = pool.header_digest()
+    twin = copy.deepcopy(pool)
+    twin.lam = np.float64(twin.lam)  # a numpy float and a Python float: one digest (C)
+    twin.config = dict(twin.config, g=np.float32(twin.config["g"]))
+    assert twin.header_digest() == h
+    monkeypatch.setattr(type(pool._spec), "record", lambda self, lam: {"fps": [object()]})
+    with pytest.raises(TypeError, match="header"):
+        pool.header_digest()
+
+
+def test_the_header_agrees_across_two_fresh_processes():
+    import os
+    import subprocess
+    import sys
+
+    code = "from snn_data_lake.engine import brain as B; print(B.make_reservoir(0).header_digest())"
+    out = []
+    for hashseed in ("1", "2"):
+        env = dict(os.environ, PYTHONHASHSEED=hashseed)
+        run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env)
+        assert run.returncode == 0, run.stderr[-500:]
+        out.append(run.stdout.strip())
+    assert out[0] == out[1] == B.make_reservoir(0).header_digest()
+
+
+def _ledger_rows():
+    live = B.make_reservoir(SEED)
+    rows = [_join(live, +1, 1), _join(live, -1, 2), _leave(live, rp.N), _join(live, +1, 3)]
+    return live, rows
+
+
+def _recomputed(pool):
+    fresh = copy.deepcopy(pool)
+    fresh._chunk_sums = None
+    return fresh.structure_root()
+
+
+def test_maintained_sums_equal_a_recompute_after_a_batched_replay_and_after_a_fallback():
+    live, rows = _ledger_rows()
+    pool = B.make_reservoir(SEED)
+    pool.structure_root()
+    pool.replay_structure(rows, pool_tag=TAG, batch=True)
+    assert pool.batch_log[-1]["route"] == "batched"
+    assert pool.structure_root() == _recomputed(pool) == live.structure_root()
+    bad = [dict(r) for r in rows]
+    bad[-1]["params"] = int(bad[-1]["params"]) ^ 1  # falls back, then the row-by-row refusal
+    pool = B.make_reservoir(SEED)
+    pool.structure_root()
+    with pytest.raises(ValueError):
+        pool.replay_structure(bad, pool_tag=TAG, batch=True)
+    assert pool.batch_log[-1]["route"] == "row by row"
+    assert pool.structure_root() == _recomputed(pool)
+
+
+def test_whole_array_writers_restart_the_sums():
+    """D: an encoder swap (PR 14) or a lesion rewrites a covered array; the maintained sums are
+    restarted there, so the next scrub raises no false fault."""
+    pool = B.make_reservoir(SEED)
+    pool.structure_root()
+    pool.replace_encoder(pool.w_in * 2.0)
+    pool.scrub(range(len(pool._chunk_sums)))
+    assert pool.structure_root() == _recomputed(pool)
+    pool.lesion()
+    pool.scrub(range(len(pool._chunk_sums)))
+    assert pool.structure_root() == _recomputed(pool)
+
+
+def _writers():
+    """(module, function) pairs that assign a covered pool array: `self.<attr>` inside
+    recurrent_pool, and `<name>.<attr>` on a variable named like a pool anywhere in src."""
+    import ast
+    import pathlib
+
+    import snn_data_lake
+
+    covered = {"pre", "w", "w_in", "_self_w", "_signs", "_model_ids", "_left", "_unit_ids"}
+    found = set()
+    root = pathlib.Path(snn_data_lake.__file__).parent
+    for path in root.rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        mod = path.relative_to(root).as_posix()
+        for fn in ast.walk(tree):
+            if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for node in ast.walk(fn):
+                targets = (
+                    node.targets
+                    if isinstance(node, ast.Assign)
+                    else [node.target]
+                    if isinstance(node, (ast.AugAssign, ast.AnnAssign))
+                    else []
+                )
+                for t in targets:
+                    for tt in t.elts if isinstance(t, ast.Tuple) else [t]:
+                        base = tt
+                        while isinstance(base, ast.Subscript):
+                            base = base.value
+                        if not (isinstance(base, ast.Attribute) and base.attr in covered):
+                            continue
+                        if not isinstance(base.value, ast.Name):
+                            continue
+                        name = base.value.id
+                        if (name == "self" and mod == "reservoir/recurrent_pool.py") or (
+                            "pool" in name or "reservoir" in name
+                        ):
+                            found.add(f"{mod}::{fn.name}")
+    return found
+
+
+def test_every_writer_of_a_covered_array_is_registered_with_a_disposition():
+    assert _writers() == set(rp.ROOT_WRITERS), sorted(_writers() ^ set(rp.ROOT_WRITERS))

@@ -228,3 +228,25 @@ Rollback (C+D r1 lows, rewritten for the lake frame), designed so nothing learne
 Key names (`structure_root`, `root_after`, `rows_touched`, `structure_root_anchor`, the chunk-sum
 file name) are agreed with the D3 thread (record owner) through the coordinator before code. Code
 starts once C+D confirm this r1.
+
+## 12. Library as built (PR 31) and the C+D fold on ef84460a
+
+- Re-measured with the REAL `canonical_row` / `row_digest` (docs/handoff/join-scale/fp_real.py, rows
+  fp-real-1205.jsonl): 17-22 microseconds per row in Python (the 2.9 of section 4 came from the
+  simplified fp.py). So a full root: about 0.55 s at 25,600, about 20 s at 10^6, about 5-6 hours at
+  10^9 on one core; a join-sized update (about 13 rows) about 0.3 ms. A native row-digest loop is
+  owed before about 10^7 units, under P5b's measured-improvement rule.
+- `header_digest` uses explicit types (`_header_value`; an unknown type raises); reds: a numpy and a
+  Python float give one digest, two fresh processes (different hash seeds) agree. The model table
+  carries the behaviour fingerprints, so a kernel edit changes the header: disposition as the
+  binding's `models` check, the record is refused as bound to another build and KEPT.
+- `rows_touched` comes from the row's plan, not an array diff, so the scrub is the only check that
+  observes the arrays.
+- Whole-array writers restart the sums (`replace_encoder`, `lesion`); `ROOT_WRITERS` lists every
+  writer of a covered array with its disposition, and a static red keeps the list exact.
+- Reds added: maintained sums equal a recompute after a batched replay and after a batch that fell
+  back.
+- Not in the library yet: the scrub's total edge-count check (section 11 item 3); it lands with the
+  per-chunk table audit and the reverse index.
+- For the writer (later, C): unit ids and the left set are in the row digests but not in the arrays,
+  so the record stores them; a v5 row without `rows_touched` is refused.
