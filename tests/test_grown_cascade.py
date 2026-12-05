@@ -571,3 +571,39 @@ def test_taught_guard_2_compares_a_linked_units_links():
     assert _birth_bytes(_unit_fields(altered)) != _birth_bytes(row_b)
     dropped = replace(b, pre=(), depth=0, chain=0)
     assert _birth_bytes(_unit_fields(dropped)) != _birth_bytes(row_b)
+
+
+# ---- assumed placement density (G4 Part B REFUSED; A+B 2026-12-05 23:20Z)
+
+
+def test_the_measured_set_is_exactly_empty_and_never_holds_an_assumed_source():
+    from snn_data_lake.growth.grower import PLACEMENT_SOURCE
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_SOURCE
+
+    assert (
+        gc.MEASURED_PLACEMENT_SOURCES == frozenset()
+    )  # any addition is a reviewed change: this pin moves
+    assert DENSITY_ASSUMED_SOURCE not in gc.MEASURED_PLACEMENT_SOURCES
+    assert PLACEMENT_SOURCE not in gc.MEASURED_PLACEMENT_SOURCES
+
+
+def test_check_wiring_refuses_links_on_assumed_density_positions_even_if_the_set_is_widened(
+    monkeypatch,
+):
+    from snn_data_lake.growth.grower import PLACEMENT_SOURCE
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_SOURCE
+
+    _open_gates(monkeypatch)
+    b = _wired_b((0.0, 0.0), (30.0, 40.0))
+    for source in (DENSITY_ASSUMED_SOURCE, PLACEMENT_SOURCE):
+        births = {0: {**_births()[0], "placement_source": source}}
+        lab = {**_label(1), "position": _pos(30.0, 40.0), **M, "placement_source": source}
+        with pytest.raises(ValueError, match="assumed density"):
+            gc.check_wiring([b], [lab], births, lambda: {0}, UM)
+        # the measured set widened to take it: still refused, before any write
+        monkeypatch.setattr(
+            gc, "MEASURED_PLACEMENT_SOURCES", frozenset({"fixture: measured", source})
+        )
+        with pytest.raises(ValueError, match="added to MEASURED_PLACEMENT_SOURCES"):
+            gc.check_wiring([b], [lab], births, lambda: {0}, UM)
+        monkeypatch.setattr(gc, "MEASURED_PLACEMENT_SOURCES", frozenset({"fixture: measured"}))

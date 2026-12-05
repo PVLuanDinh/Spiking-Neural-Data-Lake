@@ -101,3 +101,9 @@ PR 45 once PR 23 carries PR 36:
    guarded; adding it goes red).
 2. `check_wiring` refuses a linked admission whose positions (the unit's or a source's) carry the assumed source.
 **PR 45 may not merge into anything headed for main until both reds are green.**
+- **Both reds BUILT and green** (after merging PR 23 d2488cff, which carries PR 36 1c1a0ef5):
+  `test_the_measured_set_is_exactly_empty_and_never_holds_an_assumed_source` (the exact set pinned empty; neither
+  DENSITY_ASSUMED_SOURCE nor PLACEMENT_SOURCE in it) and
+  `test_check_wiring_refuses_links_on_assumed_density_positions_even_if_the_set_is_widened` (refused on either source,
+  and refused even when the measured set is widened to take it, before any write). `check_wiring` refuses those
+  sources in code as well, not only in the test. The MEASURED-set rule is in g4-partb/RECORD-partb-closing-1205.md (PR 23).

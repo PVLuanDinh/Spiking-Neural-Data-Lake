@@ -158,6 +158,8 @@ def check_kept(units, kept):
             raise ValueError(f"unit {u.unit_id}: link sources {bad} are not kept by a sleep review")
 
 
+#: Adding ANY source here is reviewed by both reviewers (and, for a live home, Luan's own yes); it must state its
+#: density AND its um_per_step from the same measurement. An ASSUMED density may never enter (A+B, 2026-12-05 23:20Z).
 #: Placement sources counted as MEASURED (fail closed: a label or birth row without one of these is refused for a
 #: linked unit; reviewer C, 2026-12-05). Empty until G4 Part B records a density; its source is added by amendment.
 MEASURED_PLACEMENT_SOURCES = frozenset()
@@ -216,7 +218,16 @@ def check_wiring(units, labels, birth_records, kept, um_per_step):
     if um_per_step is None:
         raise ValueError("a batch with links needs the wiring record's um_per_step")
     check_kept(linked, kept())
-    from snn_data_lake.growth.grower import is_percept_ledger_row
+    from snn_data_lake.growth.grower import PLACEMENT_SOURCE, is_percept_ledger_row
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_SOURCE
+
+    # an ASSUMED density (or the provisional percept fixture) never counts as measured (A+B 2026-12-05 23:20Z,
+    # g4-partb/RECORD-partb-closing-1205.md): refused even if someone adds it to the measured set
+    assumed = frozenset({DENSITY_ASSUMED_SOURCE, PLACEMENT_SOURCE})
+    if assumed & MEASURED_PLACEMENT_SOURCES:
+        raise ValueError(
+            "an assumed or provisional placement source was added to MEASURED_PLACEMENT_SOURCES"
+        )
 
     label_of = {lab["unit_id"]: lab for lab in labels}
     for u in linked:
@@ -230,6 +241,11 @@ def check_wiring(units, labels, birth_records, kept, um_per_step):
                     f"unit {u.unit_id}: link source {lk.source} is a percept unit (never a source)"
                 )
             for who, rec in ((u.unit_id, lab), (lk.source, src)):
+                if rec.get("placement_source") in assumed:
+                    raise ValueError(
+                        f"unit {u.unit_id}: unit {who} is placed under an assumed density or provisional site; "
+                        "links on such positions are a new design row, not this build"
+                    )
                 if rec.get("placement_source") not in MEASURED_PLACEMENT_SOURCES:
                     raise ValueError(
                         f"unit {u.unit_id}: unit {who}'s placement source {rec.get('placement_source')!r} "
