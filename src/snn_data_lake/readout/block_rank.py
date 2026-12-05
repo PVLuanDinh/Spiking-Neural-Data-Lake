@@ -43,3 +43,24 @@ class BlockRankLearner(SpikingInteractionLearner):
             nr.t_pre += [None] * k
             nr.n += k
         self.n_in += k
+
+
+def placement_code(x, born):
+    """Born lines keep rank_code(x[:born]); the joined block of k lines is ranked within itself and
+    placed over the last k born time slots: joined line j spikes at (born - k) + rank_j. No born
+    time moves. Ties keep index order (rank_code's stable sort)."""
+    x = list(x)
+    k = len(x) - born
+    return rank_code(x[:born]) + [born - k + q for q in (rank_code(x[born:]) if k else [])]
+
+
+class PlacementLearner(BlockRankLearner):
+    """The frozen placement test's rule (docs/handoff/phase-b/widening/
+    PLACEMENT-TEST-AND-DIAGNOSTICS-1205.md); draft branch only, no live caller."""
+
+    def encode(self, stimulus):
+        if self.n_in == self.born:
+            return super().encode(stimulus)
+        if len(stimulus) != self.n_in:
+            raise ValueError(f"stimulus has {len(stimulus)} dims, expected {self.n_in}")
+        return placement_code(stimulus, self.born)
