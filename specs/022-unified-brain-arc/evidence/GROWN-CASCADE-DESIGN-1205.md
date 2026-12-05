@@ -1,0 +1,102 @@
+# Grown units reading earlier grown units' spikes: design note, 2026-12-05 (DESIGN ONLY, for the reviewer debate)
+
+Why: G4 Part D's T2 (PR 36, g4-part-d-amendment-DRAFT-1205.md r4) needs grown units whose drive includes EARLIER
+grown units' spikes. Without that, T2 reads NOT RUN, because there is no port to wire. A multi-layer grown network
+needs the same thing. Scale target: millions to billions of units, never forgetting (P4b). Nothing here is built.
+
+## 1. What exists today (read in code: PR 18 head 062796df; PR 23's grown_code.py is identical)
+
+- `growth/grown_code.py`. A `GrownUnit` is frozen: `unit_id, w_in (one weight per frozen-code synapse), threshold,
+  window, sign, out, active`.
+  - `_drive(unit, ranks, tau, t, afferents)` adds two things: the frozen code's PSPs, and an optional
+    `afferents` map `{unit_id: [(arrival, weight)]}`.
+  - `latency` is the first step where the drive reaches threshold. `segment_psp` and `latencies` call `latency`
+    unit by unit, INDEPENDENTLY. No unit sees another unit's spike.
+- `afferents` comes from `GrownReturnPort.context` (grown_code.py:353-366). That is a queue of EXTERNAL arrivals
+  from named source ids (the G5/G9 return path), already timed when they are queued. It is not unit-to-unit
+  propagation.
+- One unit-to-unit cascade already exists: `column_latencies` (COL, G7 amendment (h)). It is a causal, step-by-step
+  evaluation inside ONE column: k E units and one I unit, coupled by one fixed gamma; each unit spikes at most once;
+  a spike at step t acts from t + 1 because psp(0) = 0. This is the incumbent mechanism (P2). Any new cascade must be
+  THIS evaluator generalized, never a second one.
+- Persistence. Units move by journal rows (`apply_unit_row`: admit / out / silence; ids are never reused; nothing is
+  ever deleted). `grown_version` is a crc32 over each unit's fields. On the posed and chat paths, rows are serialized
+  by `readout/posed_problem.unit_rows` and restored by `units_from_rows`. The restore requires EXACTLY the seven keys
+  (posed_problem.py:436), so a new key is refused on restore today.
+- Live path. `chat_grown_drives` / `chat_grown_deposit` (posed_problem.py:956-982) evaluate the segment on every chat
+  turn that has a bound G9 context.
+
+## 2. Options
+
+**A. Frozen links at admission, acyclic by id (recommended).**
+- `GrownUnit` gains `pre: tuple = ()`, a list of `(src_unit_id, weight, delay)`. It is fixed in the admit row: W1's
+  k draws, made once by a seeded draw and journaled, never redrawn. A source id must be SMALLER than the unit's own
+  id, so the graph is acyclic by construction.
+- One evaluator, generalized from `column_latencies`: units in unit_id order, step by step. A unit's drive adds
+  `sum w * psp(t - t_src - delay)` over its links whose source has already spiked. `latency`, `latencies`,
+  `segment_psp` and `column_latencies` become callers of it, byte-identical when every `pre` is empty. COL's gamma
+  coupling is a link set the column builds; it stays one fixed constant.
+- Cost per stimulus: today it is O(N x W x 52) for N units, window W and 52 frozen-code synapses. Links add
+  O(N x W x k), so the marginal cost is about k/52 of today's (k = 4: +8%). Memory: k x 24 bytes per unit
+  (1e9 units at k = 4 is about 96 GB of links, the same order as w_in's 52 doubles, about 416 GB). The Python loop
+  is the ceiling long before that. The P5b route (a measured Rust evaluator) is where scale goes, and this option
+  changes no data shape that route would have to undo.
+
+**B. A separate journaled link table** (rows `op: "link"`: src, dst, weight, delay), allowed between any existing
+units at any time, cycles included.
+- More flexible: later wiring, recurrence, plastic links.
+- Costs: cycles force the full step scan for every unit at every step, with no early exit. It adds a second
+  append-only store beside the unit rows (P2 pressure). Every restore must replay links against a population that
+  has moved since. Plasticity needs its own pre-registration.
+
+**C. Extend GrownReturnPort so an attachment's source may be a grown unit.**
+- One attachment mechanism (its rows already carry source, target, sign, weight, delay; its R-STDP apply is
+  built).
+- Costs: the port is per posed actor / chat context, not part of the population, so links would live outside the
+  unit journal and differ by path. Its arrivals are queued before the turn and would have to become computed inside
+  the cascade, which rewrites the live return path.
+
+Recommendation: **A**. It is the smallest change, exact, and acyclic. It matches W1 (draw at admission) and G4 F4
+("a link whose source is later retired stays as history, never redrawn"). It also keeps one cascade evaluator and one
+journal. B stays the named next step if recurrence is ever pre-registered.
+
+## 3. Determinism and never-forget (option A)
+
+- Evaluation has no RNG: integer steps, unit_id order, spike at most once, psp(0) = 0. W1's draw is seeded and
+  happens once, at admission. Its result is in the admit row, so a restore reads it and never redraws.
+- Never forget: links are part of the admit row, written once and never rewritten. There is no op to remove a link.
+  A silenced source simply never spikes. Its links stay in the journal and are counted in every report.
+  `grown_version` includes `pre` (packed only when non-empty, so every existing crc is unchanged).
+
+## 4. Reds it needs (each fails on today's code or on a constructed break)
+
+1. Byte identity: with every `pre` empty, latencies, segment_psp, column_latencies and grown_version equal today's
+   on a fixture corpus and on a saved chat context.
+2. Acyclic: a link naming the same or a later id is REFUSED at admission and on restore, never dropped.
+3. Propagation positive control: B's frozen drive is just below threshold. A's spike plus the link fires B; with the
+   link weight neutered, B stays silent (the port_charge_probe pattern).
+4. Causality: a source spike at t moves the target from t + 1 + delay, never at t.
+5. A silenced source contributes 0. Its link remains in the journal and the count.
+6. Dale: link weight sign == the source unit's sign. A mismatch is REFUSED, never clipped (C17's rule).
+7. Restore: journal replay reproduces grown_version and latencies. An unknown source id refuses the restore.
+8. Cost: per-stimulus time at N in {1e3, 1e4} and k in {0, 4, 8}, recorded beside the k = 0 baseline. A ratio above
+   1 + 2k/52 reds as a regression to explain.
+
+## 5. What touches the live brain (stays Luan's own yes)
+
+- Building the evaluator, the `pre` field (default empty) and the reds on fixtures changes nothing the live brain
+  computes, by red 1. These are cloud-buildable.
+- Serialization: `unit_rows` / `units_from_rows` (posed_problem.py) must accept an optional `pre` key, written only
+  when non-empty, so every saved row restores unchanged and no migration is needed. That file is in the steps 6-8
+  thread's F32 work, so the edit is coordinated with it.
+- **Luan's own yes, asked separately:** the first time any unit with a non-empty `pre` is admitted on the live brain
+  (a new row kind of content enters the real lake for good). Also the first restart of the live brain on this build.
+  The G4 T2 runs on fixtures and dev seeds need neither.
+
+## 6. Open questions for the debate
+
+1. A vs B vs C (recommended A).
+2. Delay: an integer >= 0 (recommended; 0 is causal because psp(0) = 0) or >= 1.
+3. Whether a link's weight ever learns. Recommended: no in this build; plasticity gets its own pre-registration.
+4. Whether `pre` may name planted (non-grown) sources. Recommended: no, grown ids only. Planted witnesses reach the
+   learner through C16's embedding (G4 r4/r5).
