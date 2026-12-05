@@ -1095,6 +1095,14 @@ EXEMPT = {
         "GrowthLoop(source=column_source(..), batch=batch_size(..)); this row retires at the first live-root "
         "GrowthLoop construction that passes column_source/batch_size (an import from growth_campaign does not)",
     ),
+    "generation_twin": (
+        "permanent",
+        "G10 rung 1 (evidence rsi-top-goal-amendment-DRAFT-2026-12-05.md on PR 28, D1): the generation stream and "
+        "its fresh-start (AMNESIC) twin over G3's arm adapter. A governed measurement instrument run by a campaign "
+        "driver, never on the live tick (P3). Scaffolding under P0's guard: no campaign calls it yet, and the grown "
+        "segment does not carry until G9's unique unit keys land. RETIRE CONDITION: the G10 pre-registration is "
+        "withdrawn, or G10's campaign imports it (then reachability or the campaign's own row replaces this entry)",
+    ),
     "growth_campaign": (
         "permanent",
         "specs/022 T111 (G3) P4b: a governed measurement instrument (the growth campaign's score, verdict and "
