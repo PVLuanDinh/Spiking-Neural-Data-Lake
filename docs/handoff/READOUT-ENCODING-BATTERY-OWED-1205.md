@@ -21,6 +21,7 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 | confirmatory pre-freeze folds, ratio diagnostic rows (t131-ratio/, exposed seeds), freeze (b34a8360), runner conf modes (conf_part_d, conf_seed, conf_reading, conf_main, _t_quantile) | ce4acb82..this commit | tests/test_event_code.py (9 pass: claim pass, planted loss on one problem, shuffled VOID, 16 vs 17 crashes, wrong pin, changed reader, planted crash refuses rerun, cells run); confsmoke exit 0; dormancy, gradient_claim, p4c, ruff OK; native_ratchet unchanged from the build | full battery |
 | look on exposed seeds (fixes c5b1a25e, table 759f28e5) and the confirmatory result (320 seed files, reading, note) | c5b1a25e..this commit | ASCII check | doc gates; full battery |
 | signed sentence + teeth counts in the confirmatory note; ladder sizing draft d0; ladder dev pilot modes (ladder_data, ladder_cell, ladder_pilot_seed, ladder_pilot_read, ladder_main; exposed seeds only) | 66a19e93..this commit | tests/test_event_code.py (10 pass, new: nested B equals deep copies, pilot refuses a fresh seed); laddersmoke exit 0; dormancy, gradient_claim, ruff OK | full battery |
+| ladder draft section 7 (C+D conditions, pre-data); pilot rows carry reader sha, written with mode x; pilot read prints floor/teeth/B-learned inputs | 3cfb406f..this commit | tests/test_event_code.py (10 pass); laddersmoke exit 0; ruff OK | full battery |
 
 ## Reds seen at the build, and whose they are
 

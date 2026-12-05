@@ -102,3 +102,27 @@ Under the frozen claim binding ("bound to the largest rung passed; any wider liv
 - The claim binds to the largest rung passed.
 - No live use until the ladder passes and Luan says yes.
 - The runner hash moves with the pilot modes (the CONF-RUNNER-PIN rows keep their own hash in all 320 files).
+
+## 7. Dated pre-data conditions (2026-12-05 21:00Z, reviewers C and D; written before the pilot runs)
+
+C and D confirmed d0 as drafted, including both trend rules as report-only. Any extrapolation above the top rung
+needs its own text, and any wider live width needs its own rung (C). Their conditions:
+
+1. **(C) B must be learned.** A cell (rung, length) counts only if E.S1's B accuracy at that length is at least R's
+   minus 0.05. Otherwise the cell reads "NOT READ (B not learned)" and that rung does not pass.
+2. **(D) Teeth rule, beside the floor rule.** Each planted block is n/8 lines, which is 2,048 lines per task at
+   16,384, disjoint between tasks. So wide rungs may show near-zero drops for both readers by construction.
+   - In the pilot: if R's mean drop at B60 is below 0.05 at a rung, that rung has no teeth. The text then returns to
+     C and D (a smaller planted block, or a k that does not grow with n) before any sizing.
+   - In the block result: a passed rung where R's mean drop at B60 is below 0.05 is named "no teeth".
+   - If the floor rule (section 2) or the teeth rule fires in the pilot, the pilot table goes to C and D and work
+     stops there.
+3. **(C) Running in pieces.**
+   - One seed per process, with an attempt marker written before anything is computed.
+   - A driver skips seeds that have exited, so each piece stays under 2 hours (cloud background commands are killed
+     at 2 hours).
+   - A seed cut off by the piece limit, or by the container, is re-run from the start, and its partial output is
+     discarded. The cut-off is recorded beside the seed.
+   - The 5% crash rule counts only real faults (a Python exception inside the seed), not cut-offs.
+4. **(D) Pilot rows** record the reader sha256 beside REFUSED, and are written with mode "x" (no overwrite). Built
+   in this commit; the pilot read also prints the floor, teeth and B-learned inputs per rung.

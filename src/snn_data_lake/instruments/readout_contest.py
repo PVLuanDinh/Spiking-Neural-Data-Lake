@@ -1144,6 +1144,7 @@ def ladder_pilot_seed(
     row = {
         "seed": seed,
         "runner_sha256": _sha(__file__),
+        "reader_sha256": READER_SHA256,
         "feat_s": time.perf_counter() - t0,
         "rungs": {},
     }
@@ -1174,6 +1175,14 @@ def ladder_pilot_read(rows):
                 "R_drop": statistics.fmean(r["rungs"][n]["R"]["drop"][q] for r in rows),
                 "E_drop": statistics.fmean(r["rungs"][n]["E.S1"]["drop"][q] for r in rows),
             }
+        last = lengths[-1]
+        out.setdefault("checks", {})[n] = {  # C+D conditions 21:00Z: floor 0.70, teeth 0.05 at B60
+            "R_a_before": statistics.fmean(r["rungs"][n]["R"]["a_before"] for r in rows),
+            "E_a_before": statistics.fmean(r["rungs"][n]["E.S1"]["a_before"] for r in rows),
+            "R_b_acc": statistics.fmean(r["rungs"][n]["R"]["b_acc"] for r in rows),
+            "E_b_acc": statistics.fmean(r["rungs"][n]["E.S1"]["b_acc"] for r in rows),
+            "R_drop_last": statistics.fmean(r["rungs"][n]["R"]["drop"][last] for r in rows),
+        }
     if len(rungs) > 1:
         xs = [math.log2(int(n)) for n in rungs]
         mx = statistics.fmean(xs)
@@ -1210,7 +1219,7 @@ def ladder_main(argv):
             )
         rungs = tuple(int(v) for v in argv[3].split(",")) if len(argv) == 4 else LADDER_RUNGS
         row = ladder_pilot_seed(seed, rungs)
-        with open(os.path.join(argv[1], f"ladder_pilot_{seed}.json"), "w", encoding="ascii") as f:
+        with open(os.path.join(argv[1], f"ladder_pilot_{seed}.json"), "x", encoding="ascii") as f:
             json.dump(row, f)
         print(f"ladder pilot seed {seed} done")
         return 0
