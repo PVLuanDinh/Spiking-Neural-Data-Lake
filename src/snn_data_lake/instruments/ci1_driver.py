@@ -256,6 +256,32 @@ def pool_digest(brain, seed):
     return hashlib.sha256(json.dumps(rec, sort_keys=True, default=str).encode()).hexdigest()
 
 
+def lt2_reading(acc, dev_set, labels, seed, t, alpha=0.05):
+    """2.6 / LT2: accuracy on the classes of tasks AFTER t (not yet trained), against the chance band: the
+    binomial (n, 1/20) upper 1 - alpha/2 quantile on the dev count of those classes. None at t = 10."""
+    from math import comb
+
+    future = {
+        c for k in range(t + 1, ci1_stream.TASKS + 1) for c in ci1_stream.task_classes(seed, k)
+    }
+    n_c = {}
+    for r in dev_set:
+        c = int(labels[r])
+        if c in future:
+            n_c[c] = n_c.get(c, 0) + 1
+    n = sum(n_c.values())
+    if not n:
+        return None
+    hits = round(sum(acc.get(c, 0.0) * k for c, k in n_c.items()))
+    p, cum, hi = 1 / 20, 0.0, n
+    for k in range(n + 1):  # smallest k with P(X <= k) >= 1 - alpha/2
+        cum += comb(n, k) * p**k * (1 - p) ** (n - k)
+        if cum >= 1 - alpha / 2:
+            hi = k
+            break
+    return {"hits": int(hits), "n": n, "band_hi": hi, "above": hits > hi}
+
+
 def home_digest(home):
     """2.19: sha256 over the sorted (relative path, size, sha256) list of every file under the cell home."""
     import hashlib
@@ -514,6 +540,7 @@ def run_task(
             "pool_digest": pool_digest(brain, seed),  # s4: the pool's continuation at task end
             "kt_end": int(brain.reservoir._kt.tick_index),
             "accuracy": acc,
+            "lt2": lt2_reading(acc, dev_set, labels, seed, t),
             "past_columns": {"start": cols0, "end": cols1},
             "pruned": ledger.pruned,
             "n_units": n_units,

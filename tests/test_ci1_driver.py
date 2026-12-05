@@ -678,3 +678,20 @@ def test_j_offline_ceiling_fits_every_task_at_once(home):
     assert any(out["violations"].values())  # the joint fit sees classes outside task 2
     with pytest.raises(ValueError, match="J is two tasks"):
         _run("J", 3, l_peak=8)
+
+
+def test_2_6_lt2_label_fit_p_plant_cannot_move_the_grower(home, monkeypatch, tmp_path):
+    """2.6 / LT2 plant (test-only): a LABEL-FIT P (class-mean rows over all 20 classes) replaces
+    the seeded P. P feeds only the pool, off the grower's route (J1), so accuracies AND LT2 stay
+    byte-equal to the clean run: the plant is blind by construction (r4 R4.6)."""
+    labels, speakers, frames_of = _data()
+    clean = _run("E_SCOPED", 1)
+    means = np.stack([frames_of(int(np.flatnonzero(labels == c)[0])).mean(0) for c in range(20)])
+    fit = np.zeros((64, 700))
+    fit[:20] = means / np.linalg.norm(means, axis=1, keepdims=True)
+    monkeypatch.setattr(cs, "projection_matrix", lambda seed: fit)
+    monkeypatch.setenv("NORD_HOME", str(tmp_path / "planted"))
+    os.makedirs(tmp_path / "planted")
+    planted = _run("E_SCOPED", 1)
+    assert planted["header"]["P_crc"] != clean["header"]["P_crc"]  # the plant took
+    assert planted["accuracy"] == clean["accuracy"] and planted["lt2"] == clean["lt2"]
