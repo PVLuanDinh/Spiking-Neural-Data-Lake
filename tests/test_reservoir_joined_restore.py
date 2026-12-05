@@ -130,7 +130,13 @@ def test_a_leave_row_with_a_record_but_no_watermark_is_refused_by_name():
     live, rows = _grown()
     rec = B.reservoir_carrier(live, SEED, 12)
     rows.append(_leave(live, rp.N))
-    with pytest.raises(ValueError, match="REFUSED: a 'leave' row needs the record's structure"):
+    # the record's own schema names the reason (agreed with Phase B, Dec 5): a v3 record (models,
+    # no watermark) is refused by reservoir_record_plan before any replay; a v2 record is read by
+    # size and the replay refuses the leave
+    want = {
+        B.RESERVOIR_SCHEMA_V3: "REFUSED: a v3 reservoir record on a home whose journal holds",
+    }.get(rec["schema"], "REFUSED: a 'leave' row needs the record's structure")
+    with pytest.raises(ValueError, match=want):
         B.restore_reservoir(rec, SEED, joins=rows, pool_tag=TAG)
 
 
