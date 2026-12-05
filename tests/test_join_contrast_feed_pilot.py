@@ -1,5 +1,5 @@
-"""The FEED-only pilot slice driver (research/join_contrast_feed_pilot.py) refuses to run without the feed-column law
-(B2, in debate). No brain is built here."""
+"""The FEED-only pilot slice driver (research/join_contrast_feed_pilot.py) refuses to run without
+the feed-column law (B2, in debate). No brain is built here."""
 
 import importlib.util
 from pathlib import Path

@@ -1,25 +1,28 @@
-"""FEED-only slice of the joined-vs-feed-only contrast's pilot (JOIN-CONTRAST-PREREG-DRAFT-1205.md, frozen
-sha256 a7c830b1...; amendment A1 proposed). NOT RUN: the grown unit's feed-column law (B2) is in debate, so
-`run_feed_seed` takes it as one injected function, and a missing law is REFUSED.
+"""FEED-only slice of the join contrast's pilot (JOIN-CONTRAST-PREREG-DRAFT-1205.md, frozen
+sha256 a7c830b1...; amendment A1 proposed). NOT RUN: the grown unit's feed-column law (B2) is in
+debate, so `run_feed_seed` takes it as one injected function, and a missing law is REFUSED.
 
 One seed, one throwaway home, the posed path on F32's reset fork of THE reservoir:
-1. bind problem A through CanonicalGrowthAdapter.for_brain, every unit id the source can emit carrying its feed column
-   (`feed_column(seed, unit_id, pool_n)`) and its return rows (`return_rows(labels)`);
-2. grow A with GrowthLoop over the adapter's own grown_source (G3's batch shape) until A is solved or paused;
-3. if A is solved, bind problem B (no growth) and teach it in the budget grid's steps, reading B's held-out ("future")
-   accuracy after each cumulative step, then A's held-out accuracy (the guard) once at the end.
+1. bind problem A through CanonicalGrowthAdapter.for_brain, every unit id the source can emit
+   carrying its feed column (`feed_column(seed, unit_id, pool_n)`) and return rows
+   (`return_rows(labels)`);
+2. grow A with GrowthLoop over the adapter's own grown_source (G3's batch shape) until A is
+   solved or paused;
+3. if A is solved, bind problem B (no growth) and teach it in the budget grid's steps, reading
+   B's held-out ("future") accuracy after each cumulative step, then A's held-out accuracy (the
+   guard) once at the end.
 A seed whose A is not solved reads `{"solved_a": False, ...}` and nothing else (amendment A1).
 
-Seeds: only the claimed pilot block (9960-9967) or a fixture seed the board marked; `run_feed_seed` does not check the
-board, its caller does.
+Seeds: only the claimed pilot block (9960-9967) or a fixture seed the board marked;
+`run_feed_seed` does not check the board, its caller does.
 """
 
 import gc
 
 GRID = (25, 50, 100, 200, 400)  # the frozen budget grid (prereg r2 pre-pilot text)
 BATCH = 9  # G3's batch: 8 E + 1 I (grown_source's shape)
-#: attempts the growth loop may make on A: one per admitted batch under the first budget, plus a_max idle attempts;
-#: the teaching schedule is frozen at bind and an attempt past its end is refused, so it holds them all
+#: attempts the growth loop may make on A: one per admitted batch under the first budget, plus
+#: a_max idle attempts; the schedule is frozen at bind and an attempt past its end is refused
 ATTEMPTS = -(-52 // BATCH) + 3
 
 
@@ -81,8 +84,9 @@ def _bind(owner, problem, seed, projections, epochs):
 
 
 def run_feed_seed(seed, *, feed_column, return_rows, problem_a, problem_b, epochs=400, site=None):
-    """The FEED arm on one seed (see the module docstring). `feed_column(seed, unit_id, pool_n)` returns that unit's
-    pool_n feed weights (the B2 law); `return_rows(labels)` its return rows. REFUSED: no law given."""
+    """The FEED arm on one seed (module docstring). `feed_column(seed, unit_id, pool_n)` returns
+    that unit's pool_n feed weights (the B2 law); `return_rows(labels)` its return rows. REFUSED:
+    no law given."""
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.growth.growth_loop import BudgetValues, GrowthLoop, Ledger, make_admission
     from snn_data_lake.readout import taught_problems as tp
