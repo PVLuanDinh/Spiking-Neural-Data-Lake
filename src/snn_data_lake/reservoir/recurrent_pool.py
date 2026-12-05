@@ -590,6 +590,44 @@ UNBUILT_STRUCTURE_ROWS = ("reservoir_encoder_swap", "reservoir_encoder_swap_comm
 #: refuses the swap kinds by name until their replay is built; a change to this tuple is a new schema.
 WATERMARK_ROW_KINDS = ("join", "leave", "reservoir_encoder_swap_commit")
 
+#: Pool structure root v5 (docs/handoff/POOL-FINGERPRINT-V5-DESIGN-1205.md r1, C+D 2026-12-05):
+#: per-row BLAKE2b-256 digests summed mod 2^256 per chunk of CHUNK_ROWS rows; the root is the sum of
+#: the chunk sums, beside a header digest of the pool-level terms. Library only: no record writes it.
+STRUCTURE_ROOT_SCHEME = "adhash256-blake2b-row.v1"
+CHUNK_ROWS = 4096
+ROOT_MOD = 1 << 256
+#: the stored attributes the compile reads that a row digest or the header covers (static red)
+ROOT_COVERED = frozenset({"pre", "w", "_self_w", "_spec", "n", "frac_bits", "DELAY", "lam"})
+#: read by the compile, covered by neither on purpose: the partition count (the table and every
+#: fingerprint are P-independent by construction)
+ROOT_EXEMPT = frozenset({"p_parts"})
+
+
+def canonical_row(fields):
+    """The canonical bytes of one row: each (tag, value) as tag length, tag, then a 4-byte length
+    and the value (0xFFFFFFFF = absent, so an absent field never hashes like an empty or another
+    absent field). Floats as little-endian float64 with negative zero folded to zero; NaN refused;
+    integers as little-endian int64; bytes as given."""
+    out = bytearray(b"sndl.pool.row.v1")
+    for tag, value in fields:
+        t = tag.encode("ascii")
+        out += len(t).to_bytes(1, "little") + t
+        if value is None:
+            out += (0xFFFFFFFF).to_bytes(4, "little")
+            continue
+        if isinstance(value, bytes):
+            b = value
+        else:
+            a = np.asarray(value)
+            if a.dtype.kind == "f":
+                if np.isnan(a).any():
+                    raise ValueError(f"REFUSED: NaN in canonical row field {tag!r}")
+                b = (a.astype("<f8") + 0.0).tobytes()  # -0.0 + 0.0 == +0.0
+            else:
+                b = a.astype("<i8").tobytes()
+        out += len(b).to_bytes(4, "little") + b
+    return bytes(out)
+
 
 class KernelLsmPool(LsmPool):
     """g1 hosted on KernelTick: LsmPool's network (the same draws, realization seed and index; never
@@ -656,6 +694,8 @@ class KernelLsmPool(LsmPool):
         self._left = set()  # pool indices of joined units that left (masked; N never shrinks)
         self._left_idx = np.zeros(0, dtype=np.int64)  # the same, sorted, rebuilt at each leave
         self.leave_digest_log = []  # leave rows whose dropped-charge digest differed on replay
+        self._unit_ids = {}  # pool index -> the ledger unit id of a joined unit (in its row digest)
+        self._chunk_sums = None  # the maintained v5 chunk sums, started by structure_root()
         super().__init__(pre, w, config, form, w_in, **kwargs)
         if self._spec.scales == "matched":  # A25.4: a fitted constant, fail closed elsewhere
             from snn_data_lake.growth.neuron_zoo import MATCHED_CONFIG, MATCHED_UNITS
@@ -906,6 +946,97 @@ class KernelLsmPool(LsmPool):
         self._kt.syn = self._syn
         self._zero_in_flight()
 
+    # -- the v5 structure root (library; POOL-FINGERPRINT-V5-DESIGN-1205.md r1) --------------------
+
+    def _row_fields(self, i):
+        uid = self._unit_ids.get(i)
+        return [
+            ("index", np.array([i])),
+            ("pre", self.pre[i]),
+            ("w", self.w[i]),
+            ("self_w", None if self._self_w is None else np.atleast_1d(self._self_w[i])),
+            ("w_in", None if self.w_in is None else self.w_in[i]),
+            ("sign", np.array([int(self.signs[i])])),
+            ("model", None if self._model_ids is None else np.array([int(self._model_ids[i])])),
+            ("left", np.array([int(i in self._left)])),
+            ("unit_id", None if uid is None else str(uid).encode("utf-8")),
+        ]
+
+    def row_digest(self, i):
+        """Unit i's row digest, a 256-bit integer."""
+        raw = hashlib.blake2b(canonical_row(self._row_fields(int(i))), digest_size=32).digest()
+        return int.from_bytes(raw, "little")
+
+    def header_digest(self):
+        """The pool-level terms no row carries: scheme, n, k, decay, gain, T_in, window, the fixed
+        point, the k-table delay, the autapse delays and the model table."""
+        head = {
+            "scheme": STRUCTURE_ROOT_SCHEME,
+            "n": int(self.n),
+            "k": int(self.pre.shape[1]),
+            "lambda": float(self.lam),
+            "g": float(self.config["g"]),
+            "T_in": int(self.config["T_in"]),
+            "window": int(self.window),
+            "frac_bits": int(self.frac_bits),
+            "delay": int(self.DELAY),
+            "autapse_delays": list(self._spec.autapse_delays),
+            "models": self._spec.record(self.lam),
+        }
+        blob = json.dumps(head, sort_keys=True, default=repr).encode("utf-8")
+        return hashlib.blake2b(blob, digest_size=32).hexdigest()
+
+    def _chunk_sum(self, c):
+        rows = range(c * CHUNK_ROWS, min(self.n, (c + 1) * CHUNK_ROWS))
+        return sum(self.row_digest(i) for i in rows) % ROOT_MOD
+
+    def structure_root(self):
+        """{scheme, n, header, root, chunks}: `chunks` the chunk sums as binary (32 bytes each,
+        little-endian), `root` their sum mod 2^256 as hex. The first call computes every chunk and
+        starts the maintained sums; apply_join / apply_leave then update the touched rows only."""
+        if self._chunk_sums is None:
+            self._chunk_sums = [self._chunk_sum(c) for c in range(-(-self.n // CHUNK_ROWS))]
+        root = sum(self._chunk_sums) % ROOT_MOD
+        return {
+            "scheme": STRUCTURE_ROOT_SCHEME,
+            "n": int(self.n),
+            "header": self.header_digest(),
+            "root": root.to_bytes(32, "little").hex(),
+            "chunks": b"".join(c.to_bytes(32, "little") for c in self._chunk_sums),
+        }
+
+    def scrub(self, chunks):
+        """Re-digest `chunks` from the arrays and compare with the maintained sums. REFUSED by
+        chunk: a mismatch (a row changed outside any apply). The caller raises the fault latch."""
+        if self._chunk_sums is None:
+            raise ValueError("REFUSED: no maintained structure root to scrub against")
+        for c in chunks:
+            if self._chunk_sum(c) != self._chunk_sums[c]:
+                raise ValueError(f"REFUSED: structure scrub mismatch in chunk {c}")
+
+    def _touched(self, record, touched):
+        """The apply path's own touched rows; a journaled `rows_touched` that differs is REFUSED.
+        Returns the touched rows' digests before the write (when the root is maintained)."""
+        if "rows_touched" in record and [int(r) for r in record["rows_touched"]] != touched:
+            raise ValueError(
+                f"REFUSED: the row's rows_touched {record['rows_touched']} are not the rows the "
+                f"apply changes {touched}"
+            )
+        if self._chunk_sums is None:
+            return {}
+        return {i: self.row_digest(i) for i in touched if i < self.n}
+
+    def _reroot(self, old, touched):
+        if self._chunk_sums is None:
+            return
+        while len(self._chunk_sums) < -(-self.n // CHUNK_ROWS):
+            self._chunk_sums.append(0)
+        for i in touched:
+            c = i // CHUNK_ROWS
+            self._chunk_sums[c] = (
+                self._chunk_sums[c] - old.get(i, 0) + self.row_digest(i)
+            ) % ROOT_MOD
+
     def params_fingerprint(self, syn=None, params=None):
         """crc32 of the parameters and the compiled table; `syn` and `params` stage a join's before
         its write (apply_join's dry run, the value a join row journals)."""
@@ -1042,6 +1173,8 @@ class KernelLsmPool(LsmPool):
             else:
                 own = 0.0 if self._self_w.ndim == 1 else [0.0] * len(delays)
             self_w = np.concatenate([self._self_w, np.array([own], dtype=np.float64)])
+        touched = sorted({int(i) for i in cells[:, 0]} | {n})
+        old_digests = self._touched(record, touched)
         pre = np.array(grow_rows(self.pre.tolist(), n + 1), dtype=np.int64)
         weights = np.array(grow_rows(self.w.tolist(), n + 1), dtype=np.float64)
         pre[n], weights[n] = pre_row, w_row
@@ -1062,7 +1195,10 @@ class KernelLsmPool(LsmPool):
                 self._joined[n] = {
                     (int(i), int(c)): p for (i, c), p in zip(cells, prior, strict=True)
                 }
-            return dict(record, n=n, sign=sign, boundary=None, params=None)
+            if "unit_id" in record:
+                self._unit_ids[n] = record["unit_id"]
+            self._reroot(old_digests, touched)
+            return dict(record, n=n, sign=sign, boundary=None, params=None, rows_touched=touched)
         syn = self._compile(pre, weights, self_w)
         staged_params = {"pre": pre, "w": weights}  # LsmPool.params' keys
         if self_w is not None:
@@ -1097,9 +1233,14 @@ class KernelLsmPool(LsmPool):
         self._s = np.array(grow_vector(old_s.tolist(), n + 1, fill=False), dtype=bool)
         if v2:
             self._joined[n] = {(int(i), int(c)): p for (i, c), p in zip(cells, prior, strict=True)}
+        if "unit_id" in record:
+            self._unit_ids[n] = record["unit_id"]
+        self._reroot(old_digests, touched)
         if self.boundary is not None:
             self.boundary = staged  # the new state's params fingerprint (scale note (b))
-        return dict(record, n=n, sign=sign, boundary=self.boundary, params=staged)
+        return dict(
+            record, n=n, sign=sign, boundary=self.boundary, params=staged, rows_touched=touched
+        )
 
     def _check_in_flight_staged(self, syn):
         """AUTAPSE-DELAYS P5 narrowed (C+D Decided (c)): every in-flight bundle key must resolve to
@@ -1184,6 +1325,8 @@ class KernelLsmPool(LsmPool):
                 raise ValueError("REFUSED: a leave row on an autapse pool without self_w_zeroed")
             if record["self_w_zeroed"] != plan["self_w_zeroed"]:
                 raise ValueError("REFUSED: the leave row's zeroed self-weights are not the pool's")
+        touched = sorted({int(i) for i, _c, _t in plan["restored"]} | {unit})
+        old_digests = self._touched(record, touched)
         pre, weights = self.pre.copy(), self.w.copy()
         for i, c, target in plan["restored"]:
             pre[i, c] = target
@@ -1232,9 +1375,10 @@ class KernelLsmPool(LsmPool):
             self._s[unit] = False
         self._left.add(unit)
         self._left_idx = np.array(sorted(self._left), dtype=np.int64)
+        self._reroot(old_digests, touched)
         if self.boundary is not None and not self._deferring:
             self.boundary = staged  # the new state's params fingerprint (scale note (b))
-        return dict(plan, boundary=self.boundary, params=staged)
+        return dict(plan, boundary=self.boundary, params=staged, rows_touched=touched)
 
     #: True only inside a batched replay (replay_structure / feed_readout.rebuild_joined_pool):
     #: apply_join and apply_leave run every per-row refusal and edit the arrays, and defer the

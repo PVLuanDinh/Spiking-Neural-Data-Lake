@@ -170,9 +170,11 @@ anchor row binds the legacy CRC, the legacy structure-row count and the watermar
 `rows_touched` (row indices one structure row changed) is unrelated to v4's `until_rows` (D3 thread,
 no key clash found). The live writer
 goes from v2 straight to v5 when the branches meet: one format step on the real lake. The v4 reader
-stays for dev records only. Checked fact: "no v4 record has been written on a real lake", checked by
-____ on ____ (open: the board thread checks Luan's machine, read-only). It must be filled before
-any v5 writer lands; code may start before (C). Losing: fold the root into v4.
+stays for dev records only. Checked fact: no reservoir record of ANY schema (v2, v3 or v4) has been written on Luan's real home:
+checked read-only on Luan's machine by the "Track battery-owed list" device thread, 2026-12-05 ~19:50Z
+(brain_lake.bin 3,456,242,033 B, last modified 2026-10-15, before D14; a size-and-mtime-identical copy
+scanned: 7,998,985 frames, 25 state frames, 0 reservoir_pool frames, no d14.reservoir.vN string). So
+the first live flush on any new build writes the first reservoir record ever on the real lake. Losing: fold the root into v4.
 
 **(2) Re-measurement.** One mechanism, the scrub: every sleep, at every size, no threshold. Order:
 the chunks touched since the last flush first, then a rotation over the rest. The record states the
@@ -200,22 +202,28 @@ alone until the incremental compile.
 writer's step from v2 to v5 on the real lake, any real-lake record migration, and any change to
 stored weight precision.
 
-Rollback (C+D r1 lows), designed so nothing learned is dropped:
-- Before the step: a backup copy of the lake and of the reservoir record, kept for disaster only.
-- Rollback does NOT restore the lake. The lake is append-only and every row written after the backup
-  stays. Rollback restores only the reservoir record file (the v2 one from the backup) and boots the
-  previous build on the same lake.
-- What that costs: the reservoir's carriers (membrane and fired state) go back to the backup's
-  point, i.e. the pool restarts as after a reset; carriers are running state, not learned weights,
-  and no learned row is lost.
-- The previous build refuses v5 rows by name, never skips them: a v5 join or leave row has no
-  `params`, and today's replay already refuses such a row ("has no params"). The anchor row is a new
-  kind, which today's replay passes over like any non-structure kind; it carries no pool change.
+Where the record lives: not a file. RESERVOIR_STATE ("reservoir_pool.json", brain.py) is written by
+save_state as a named tag-07 STATE frame inside brain_lake.bin (home.py). The chunk sums go in a
+second named STATE frame in the same lake ("reservoir_chunks.bin", binary, 32 bytes per chunk); the
+record frame carries that frame's digest and length, and restore refuses a mismatch by name.
+
+Rollback (C+D r1 lows, rewritten for the lake frame), designed so nothing learned is dropped:
+- Before the step: a backup copy of brain_lake.bin, kept for disaster only.
+- Rollback does NOT restore the lake. The lake is append-only and every row and frame written after
+  the step stays. Rollback is: boot the previous build on the same lake.
+- The previous build reads only v2: it refuses a v5 reservoir frame by name and boots the born pool
+  fresh (today's "refused: fresh pool" path; and today no reservoir record exists at all, so this is
+  where the real lake already is). The cost is the carriers (running state) starting at rest; with
+  no join applied, the born pool is the whole structure, so nothing learned is lost.
+- The previous build refuses v5 join and leave rows by name, never skips them (a v5 row has no
+  `params`; today's replay refuses it: "has no params"). The anchor row is a new kind, passed over
+  like any non-structure kind; it carries no pool change.
 - So rollback keeps everything as long as the lake holds no v5 join or leave row. Joins stay off the
   live brain until the answers re-read exists, so the step is taken with joins off and that window is
   open. Once a v5 join or leave row exists, the previous build refuses to boot on the lake, and
   going back would mean dropping those rows: the ask to Luan says this in those words, since never
   forgetting is the fixed rule.
+- Carried with this (D, owed log): Brain._restore_reservoir's catch-all must let host faults through.
 
 Key names (`structure_root`, `root_after`, `rows_touched`, `structure_root_anchor`, the chunk-sum
 file name) are agreed with the D3 thread (record owner) through the coordinator before code. Code

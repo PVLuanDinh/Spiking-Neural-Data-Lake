@@ -1,9 +1,9 @@
 # Recurrence reach, answers re-read: pre-data DRAFT r1 (2026-12-05)
 
 UNCERTIFIED, draft PR 31. Owed by the C+D reading of RESULT-1205.md (20:14Z). Nothing built or run.
-Runs ONCE, after the T4 re-cut read names the reader (D's timing). Two blanks are filled then:
-`<READER>` (posed code commit the T4 read names) and `<SEEDS>` (fresh board seeds, claimed through
-the coordinator).
+Runs ONCE, after the T4 re-cut read names the reader (D's timing). One blank is filled then:
+`<READER>` (posed code commit the T4 read names). Seeds: brain seeds 48745-48752 (SEEDS.md line 98,
+board sha256 4faf907f...e5a8e205, one read, no reserve, PENDING-REVIEW).
 
 ## Question
 
@@ -14,7 +14,7 @@ recurrent wiring (and a join-sized change of it) change answers?
 
 - Code: posed code at `<READER>`, detached checkout, commit read from the tree; driver = run.py's
   C0 cell plus a teach-until-solved loop (written and pinned before the run, sha sent to C+D).
-- Seeds: brain seeds `<SEEDS>` (proposed 8, fresh), learner seeds 0, 1, 2, 3 (the factory's `seed`),
+- Seeds: brain seeds 48745-48752 (8, fresh, board line 98), learner seeds 0, 1, 2, 3 (the factory's `seed`),
   so 32 (brain, learner) pairs per problem.
 - Problems: every entry of taught_problems.PROBLEMS (the 11 of the census).
 - Teaching: epochs of `learn_part_d_episode`; after each epoch an intact read of the read split
@@ -59,3 +59,12 @@ on posed accuracy is the posed-path owner's row.
 1. If SAME's identical re-reads differ, the read is not deterministic: that brain seed is VOID for
    every problem, not only the one where it differed.
 2. Each row records the posed code hash read from the tree (as the D2 sweep does).
+
+## Shared with the steps 6-8 read-length x reset row (C+D, 2026-12-05 ~20:50Z)
+
+This re-read and PR 48's READ-LENGTH-RESET-PREDATA-DRAFT-1205.md (r3 5241701d) share ONE seed block
+(48745-48752) and ONE driver, built by the steps 6-8 thread on PR 48 from this branch's run.py and
+read.py at 379e2caf; that row's R1 cell and read-only zeroed twin are this text's ZERO arm, same stop
+rule (stably solved or E_max 100), learner seeds 0-3. Both texts and both readers are frozen at named
+commits and the single driver hash is confirmed by C+D before any seed. Shared void: a seed voided by
+either text (e.g. this text's SAME arm) is void for both.
