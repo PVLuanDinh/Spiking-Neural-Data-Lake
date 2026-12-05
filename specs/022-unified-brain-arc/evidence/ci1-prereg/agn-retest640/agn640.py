@@ -8,7 +8,7 @@ n_in = 64 equals make_reservoir). Fresh seed block >= 9420. Contrast (b) only: a
   python agn640.py range                 -> range640.json   s3 (i): pool firing-rate band + SCALE x10/x0.1 reds
   python agn640.py ceiling               -> ceiling640.jsonown-target next-frame acc, epochs 1 vs 30, seeds 9420-9424
   python agn640.py sim                   -> sim640.json     s3 familywise alpha / mde with r1's SD of (b) = 0.034
-  python agn640.py run --seed S --arm A  -> out_agn640/S_A.json (refused until FREEZE-AGN-RETEST640.md pins the prereg)
+  python agn640.py run --seed S --arm A  -> out_agn640/S_A.json (refused until FREEZE-AGN-RETEST640.md exists)
 
 Every run prints the mean |W_in u| (the drive, s1) and the pool's mean firing rate.
 """
