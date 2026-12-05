@@ -166,13 +166,15 @@ def rebuild_joined_pool(pool, w_feed, units, ledger):
     drawn from another seed passes it (enforcer #7333 NIT).
     Encoder swap rows (`journal_swap`) replay in the same lake order, each block resolved by its
     sha256 from an earlier block row. Returns (pool, w_feed, the units left)."""
-    blocks = {}
-    for row in ledger.events():
+    blocks, rows = {}, ledger.events()
+    commits = rp.committed_sleeps(rows)  # a swap counts only if its sleep committed
+    for row in rows:
         if row.get("kind") == rp.BLOCK_ROW:
             blocks[row["sha256"]] = rp.block_from_row(row)
             continue
         if row.get("kind") == rp.SWAP_ROW:
-            rp.apply_swap(pool, row, blocks)
+            if str(row.get("sleep_id")) in commits:  # uncommitted: rolled back
+                rp.apply_swap(pool, row, blocks)
             continue
         if row.get("kind") != "join":
             continue
@@ -192,6 +194,10 @@ def _refuse_live_home_swap(ledger):
     G9 keeps the copy form, and Luan approves the first live run. Today it refuses every swap there."""
     from snn_data_lake.substrate.home import assert_not_live_home
 
+    if getattr(ledger, "_path", None) is None:  # an in-memory view: no lake to journal into
+        raise ValueError(
+            "REFUSED: an encoder swap journals into a lake-backed ledger; this has none"
+        )
     try:
         assert_not_live_home(str(ledger._path))
     except Exception as e:
@@ -212,7 +218,10 @@ def journal_swap(pool, ledger, swap, *, sleep_id, pool_tag, block=None, recordin
     if not pool_tag:
         raise ValueError("REFUSED: a swap row carries its pool's tag")
     rows = ledger.events()
-    if any(r.get("kind") == rp.SWAP_ROW and r.get("sleep_id") == sleep_id for r in rows):
+    if any(
+        r.get("kind") == rp.SWAP_ROW and r.get("pool") == pool_tag and r.get("sleep_id") == sleep_id
+        for r in rows
+    ):
         raise ValueError(f"REFUSED: sleep {sleep_id!r} already swapped the encoder once")
     row, base = rp.draw_swap(
         pool, swap, block=block, recording_seed=recording_seed, sleep_id=sleep_id

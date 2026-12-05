@@ -16,6 +16,12 @@ def _crc(pool):
     return rp._crc_arrays({"w_in": pool.w_in})
 
 
+def _commit(ledger, sleep_id):
+    """The sleep's commit row (instruments/sleep_mask_apply.write_commit's shape)."""
+    row = {"kind": "sleep_mask_commit", "sleep_id": sleep_id, "mask_digest": "m"}
+    ledger.record_event(dict(row, state_digest="s"))
+
+
 def test_swap_joined_refuses_a_rewrite_of_a_joined_row(tmp_path):
     """R-SWAP-JOINED: after one join, a full swap that changes row n0 is refused, naming it."""
     ledger, batch = _admitted(tmp_path)
@@ -35,6 +41,7 @@ def test_swap_replay_rebuilds_the_swapped_encoder_in_a_fresh_pool(tmp_path):
     ledger, batch = _admitted(tmp_path)
     live, w = _born_pool(), _feed(rp.N, batch)
     journal_swap(live, ledger, "block", block=_block(live), sleep_id=1, pool_tag="t")
+    _commit(ledger, 1)
     join_fed_unit(live, w, batch, 41, _row(live), ledger)
     fresh, _, _ = rebuild_joined_pool(_born_pool(), w, batch, ledger)
     assert fresh.n == live.n and _crc(fresh) == _crc(live)
@@ -50,9 +57,11 @@ def test_swap_order_is_lake_order(tmp_path):
     w = _feed(rp.N, batch)
     a, b = _born_pool(), _born_pool()
     journal_swap(a, a_ledger, "fresh", recording_seed=9901, sleep_id=1, pool_tag="t")
+    _commit(a_ledger, 1)
     join_fed_unit(a, w, batch, 41, _row(a), a_ledger)
     join_fed_unit(b, w, batch, 41, _row(b), b_ledger)
     journal_swap(b, b_ledger, "fresh", recording_seed=9901, sleep_id=1, pool_tag="t")
+    _commit(b_ledger, 1)
     ra, _, _ = rebuild_joined_pool(_born_pool(), w, batch, a_ledger)
     rb, _, _ = rebuild_joined_pool(_born_pool(), w, batch, b_ledger)
     assert _crc(ra) == _crc(a) and _crc(rb) == _crc(b)
@@ -113,17 +122,63 @@ def test_swap_unjournaled_block_is_refused_on_replay(tmp_path):
 
 
 def test_swap_live_home_is_refused(tmp_path, monkeypatch):
-    """R-SWAP-LIVE-HOME: the one guard keyed on the live home refuses every swap there today."""
+    """R-SWAP-LIVE-HOME through the REAL guard: the ledger's lake sits inside the live home."""
     import snn_data_lake.substrate.home as home
 
     ledger, _ = _admitted(tmp_path)
+    monkeypatch.setattr(home, "_default_live_home", lambda: str(tmp_path))
+    pool = _born_pool()
+    with pytest.raises(ValueError, match="no encoder swap on the live home.*contained"):
+        journal_swap(pool, ledger, "fresh", recording_seed=9901, sleep_id=1, pool_tag="t")
+    assert _crc(pool) == _crc(_born_pool())
+    assert not any(r["kind"] == rp.SWAP_ROW for r in ledger.events())
 
-    def live(path, live_home=None):
-        raise RuntimeError("planted: this path is the live home")
 
-    monkeypatch.setattr(home, "assert_not_live_home", live)
-    with pytest.raises(ValueError, match="no encoder swap on the live home"):
+def test_swap_in_memory_ledger_is_refused_by_its_own_name(tmp_path):
+    """An in-memory view has no lake: refused as that, not mislabelled as the live home."""
+    ledger, _ = _admitted(tmp_path)
+    ledger._path = None
+    with pytest.raises(ValueError, match="lake-backed ledger"):
         journal_swap(_born_pool(), ledger, "fresh", recording_seed=9901, sleep_id=1, pool_tag="t")
+
+
+def test_swap_of_an_uncommitted_sleep_is_rolled_back_on_replay(tmp_path):
+    """C/D condition 1: a swap counts on replay only if its sleep wrote `sleep_mask_commit`."""
+    ledger, batch = _admitted(tmp_path)
+    live, w = _born_pool(), _feed(rp.N, batch)
+    journal_swap(live, ledger, "fresh", recording_seed=9901, sleep_id=1, pool_tag="t")
+    born = _crc(_born_pool())
+    fresh, _, _ = rebuild_joined_pool(_born_pool(), w, batch, ledger)
+    assert _crc(fresh) == born  # no commit: rolled back
+    _commit(ledger, 2)  # another sleep's commit does not count for sleep 1
+    assert _crc(rebuild_joined_pool(_born_pool(), w, batch, ledger)[0]) == born
+    _commit(ledger, 1)
+    assert _crc(rebuild_joined_pool(_born_pool(), w, batch, ledger)[0]) == _crc(live)
+
+
+def test_n0_is_recorded_at_birth_not_inferred(tmp_path):
+    """C/D condition 2: n0 is the born size, kept through a join; a pool without it is refused."""
+    ledger, batch = _admitted(tmp_path)
+    pool = _born_pool()
+    assert pool.n0 == rp.N
+    join_fed_unit(pool, _feed(rp.N, batch), batch, 41, _row(pool), ledger)
+    assert pool.n0 == rp.N and rp.born_units(pool) == rp.N and pool.n == rp.N + 1
+    pool.n0 = rp.N + 1  # a born size past a joined (signed) unit
+    with pytest.raises(ValueError, match="below the born size"):
+        rp.born_units(pool)
+    del pool.n0
+    with pytest.raises(ValueError, match="no born size"):
+        rp.born_units(pool)
+
+
+def test_a_deepcopy_fork_carries_the_journal_flag():
+    """A per-episode deepcopy fork of a brain's reservoir refuses a direct swap too."""
+    import copy
+
+    pool = _born_pool()
+    pool.swap_requires_journal = True
+    with pytest.raises(ValueError, match="goes through journal_swap"):
+        copy.deepcopy(pool).replace_encoder(pool.w_in.copy())
 
 
 def test_brain_reservoir_refuses_a_direct_swap():
@@ -132,3 +187,47 @@ def test_brain_reservoir_refuses_a_direct_swap():
     pool.swap_requires_journal = True
     with pytest.raises(ValueError, match="goes through journal_swap"):
         pool.replace_encoder(pool.w_in.copy())
+
+
+def test_swap_cadence_is_per_pool(tmp_path):
+    """D3: the one-swap-per-sleep check is per pool tag; another pool may swap in the same sleep."""
+    ledger, _ = _admitted(tmp_path)
+    journal_swap(_born_pool(), ledger, "fresh", recording_seed=9901, sleep_id=7, pool_tag="t")
+    journal_swap(_born_pool(), ledger, "fresh", recording_seed=9901, sleep_id=7, pool_tag="u")
+
+
+CHILD = r"""
+import json
+from snn_data_lake.engine.brain import make_brain
+b = make_brain(seed=0, persist=True)
+pool = b.reservoir
+try:
+    pool.replace_encoder(pool.w_in.copy())
+    out = "swapped"
+except ValueError as e:
+    out = str(e)
+b.close()
+print("@@" + json.dumps([b._reservoir_restore_note, out]))
+"""
+
+
+def test_a_restarted_brain_reservoir_refuses_a_direct_swap(tmp_path):
+    """Reviewer D's restarted-brain red: two processes over one persisted lake; the second one's
+    RESTORED reservoir (not only a fresh one) refuses a direct replace_encoder."""
+    import json
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    src = str(Path(__file__).resolve().parents[1] / "src")
+    env = dict(os.environ, NORD_HOME=str(tmp_path), PYTHONPATH=src, PYTHONUTF8="1")
+    outs = []
+    for _ in range(2):
+        r = subprocess.run(  # noqa: S603 - our interpreter, our literal source
+            [sys.executable, "-c", CHILD], env=env, capture_output=True, text=True, timeout=600
+        )
+        assert r.returncode == 0, r.stderr[-2000:]
+        outs.append(json.loads(r.stdout.split("@@")[-1]))
+    assert outs[0][0].startswith("absent") and outs[1][0] is None, outs  # 2nd run RESTORED
+    assert all("goes through journal_swap" in o for _, o in outs), outs

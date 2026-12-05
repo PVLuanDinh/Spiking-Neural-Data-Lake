@@ -246,10 +246,24 @@ SWAP_KINDS = ("block", "fresh")
 
 
 def born_units(pool):
-    """n0: the pool's born (unsigned) units. Joined units append after them, each with its sign."""
-    signs = getattr(pool, "signs", None)
-    joined = np.flatnonzero(signs) if signs is not None else np.empty(0)
-    return int(joined[0]) if joined.size else int(pool.n)
+    """n0: the pool's born units, recorded at birth (KernelLsmPool.n0), never inferred from signs.
+    Joined units append after them, each with its sign; REFUSED if a signed unit sits below n0, or
+    if a pool with joined units recorded no n0. A pool that cannot join has n0 = n."""
+    n0, signs = getattr(pool, "n0", None), getattr(pool, "signs", None)
+    signed = signs is not None and bool(np.any(signs))
+    if n0 is None:  # a pool that cannot join (plain LsmPool) is all born; a grown one must say n0
+        if signed:
+            raise ValueError("REFUSED: this pool recorded no born size (n0) at birth")
+        return int(pool.n)
+    if signed and np.any(np.asarray(signs)[:n0]):
+        raise ValueError(f"REFUSED: a signed (joined) unit sits below the born size n0 {n0}")
+    return int(n0)
+
+
+def committed_sleeps(rows):
+    """The sleep ids with a `sleep_mask_commit` row in `rows`. A swap row counts on replay only if
+    its sleep committed (the mask's A12 rule): an uncommitted sleep's swap is rolled back."""
+    return {str(r.get("sleep_id")) for r in rows if r.get("kind") == "sleep_mask_commit"}
 
 
 def swapped_encoder(pool, w):
@@ -720,6 +734,7 @@ class KernelLsmPool(LsmPool):
         self._s = None
         self._signs = None  # every born unit is unsigned; join() writes each joined unit's sign
         super().__init__(pre, w, config, form, w_in, **kwargs)
+        self.n0 = self.n  # the born size, recorded once at birth; joins never change it
 
     # -- the host's tables -------------------------------------------------------------------------
 
