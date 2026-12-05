@@ -1318,3 +1318,8 @@ nothing was run by them. Four folds, built:
 
 Reds added (41 tests in the file). The Brain gap of section 34 item 3 stays a named blocker before any
 Brain use.
+
+**Section 35, addendum (A and B both confirmed 6dcb8a8a; B's findings, relay 18:28Z, built):** the driver
+now writes the crashed row itself per (seed, cell) and carries on, so a relaunch cannot re-run it (red,
+runs stubbed); plan 8a (h) names cell T beside C1 (T runs C1's path, silent check off); the mid-trial
+fault flag is set before the copy is dropped; the re-pose refusal names every changed held problem.

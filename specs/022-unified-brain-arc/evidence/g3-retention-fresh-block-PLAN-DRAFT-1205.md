@@ -226,8 +226,11 @@ ends VOID on the fork (the committed learner changed in a trial, or a commit pas
 cell) is a CRASHED row: the cell is UNREAD for that seed, not "blocked by retention" and not a refused
 trial; the seed is missing for that cell and is never replaced from the reserve. The retention half's
 rule in (f) then applies as written (all 8 seeds read, else UNREAD). C1's switch-off of the silent check
-is by name (`held_reads(silent=False)`), allowed by the runner for C1 only, and recorded per held problem
-on the pose row (`held_assert`).
+is by name (`held_reads(silent=False)`), allowed by the runner for cell C1 only, and recorded per held
+problem on the pose row (`held_assert`). **Cell T runs C1's path** (the same runner cell on a reader
+that does not read silent lines), so the silent check is off in T as well: off in C1 and T, on in F, (a),
+P, (b) and L. The driver writes the crashed row itself (reason recorded) and carries on; the resume keys
+on written rows, so a crashed (seed, cell) is never run again (B, 18:28Z).
 
 ## 9. Open points
 

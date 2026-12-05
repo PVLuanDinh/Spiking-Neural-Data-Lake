@@ -6,7 +6,8 @@ blocking list (G2's repaired stack, the C16 re-run on it) is not checked by code
 when that list is clear.
 
 One row per (seed, cell), appended to OUT.jsonl; a (seed, cell) already in the file is skipped, so a run
-cut short is finished by running the same command again (never a retry of a finished row).
+cut short is finished by running the same command again (never a retry of a finished row). A (seed, cell)
+whose run RAISES gets a crashed row (plan 8a (h)): unread for that seed, never run again, never replaced.
 
 Cells, in the plan's running order:
   C0  c1d alone on a fresh learner (run_arm TARGETED). The positive control.
@@ -224,8 +225,19 @@ def main(argv):
     for cell in CELLS:
         for seed in seeds:
             if (seed, cell) not in done:
+                try:
+                    row = run(seed, cell)
+                except Exception as exc:  # plan 8a (h): a CRASHED row; this (seed, cell) is never
+                    # run again (the resume keys on written rows) and never replaced
+                    row = {
+                        "seed": seed,
+                        "cell": cell,
+                        "crashed": True,
+                        "unread": "crashed row (plan 8a (h)): the cell is unread for this seed",
+                        "reason": f"{type(exc).__name__}: {exc}",
+                    }
                 with out.open("a", encoding="utf-8") as fh:
-                    fh.write(json.dumps(run(seed, cell), sort_keys=True) + "\n")
+                    fh.write(json.dumps(row, sort_keys=True) + "\n")
 
 
 if __name__ == "__main__":

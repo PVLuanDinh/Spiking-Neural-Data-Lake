@@ -1186,13 +1186,15 @@ class Grower:
                     for name in ("held_gained", "held_gained_then_lost"):
                         for pid, items in (r.get(name) or {}).items():
                             gained.setdefault(pid, set()).update(items)
-            changed = sorted(p for p, on in was_asserted.items() if asserted.get(p, on) != on)
+            changed = {
+                p: "on" if on else "off"
+                for p, on in sorted(was_asserted.items())
+                if asserted.get(p, on) != on
+            }
             if changed:
                 raise AdmissionRefused(
-                    f"problem {problem_id!r}: held problems {changed} were posed with the silent "
-                    "check "
-                    + ("on" if was_asserted[changed[0]] else "off")
-                    + "; a re-pose keeps it"
+                    f"problem {problem_id!r}: the silent check was posed as {changed}; a re-pose "
+                    "keeps it for every held problem"
                 )
             if not set(recorded) <= set(baseline):
                 raise AdmissionRefused(
@@ -1741,8 +1743,9 @@ class Grower:
             rec = loop.run()
         except BaseException:
             if held is not None:  # the copy is dropped, never kept
+                held["faulted"] = True  # first: it must hold even if the discard raises
                 loop.learner.trial_discard()
-                held.update(since=(), trial_reads=[], faulted=True)
+                held.update(since=(), trial_reads=[])
             raise
         finally:
             self._running = None
