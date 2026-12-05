@@ -55,3 +55,4 @@ Owed when the join contrast moves to a PR 23 head at or after e8e4abd2 (T6c piec
   lands", not as a short delay. The T131 result bears on taking R2 off hold.
   (3) Low, for brain.py's owner: make_brain's docstring lists posed_code_crossing but not
   neuron_models.
+- 2026-12-05 scale: per-join cost stays O(N) (whole-pool fingerprint + compile); past ~10^6 units needs an incremental fingerprint/compile = record-format row (reservoir record owner). JOIN-SCALE-NOTE-1205.md.
