@@ -64,6 +64,28 @@ WITNESS solved (21 and 57 epochs) with future solved, all three reds unsolved, i
 9901-9907 were not run before this note was pushed. The rule in section 3 was written after seeing seed 9900
 and before any other seed.
 
-## 5. Result
+## 5. Result (run 2026-12-05 at ee69f29c, after this note was pushed; data `evidence/g3-c16/rows.jsonl`, 144 rows)
 
-(to be appended after the run; data in `evidence/g3-c16/rows.jsonl`)
+| problem | verdict | WITNESS | MASKED | INCAPABLE | NONE | DECOY (reported) | WITNESS_STACK (reported) |
+|---|---|---|---|---|---|---|---|
+| c1d | **PASS** | 8/8 solved + future, 17-29 epochs | 0/8 | 0/8, certificate CAPACITY 8/8 | 0/8 | embedding refused 8/8 | 8/8 solved + future, 14-24 epochs |
+| i.S0C1 | **PASS** | 8/8 solved + future, 49-73 epochs | 0/8 | 0/8, certificate CAPACITY 8/8 | 0/8 | 1/8 solved (254 epochs, future solved), 7/8 unsolved | 8/8 solved + future, 37-47 epochs |
+| ii.xor | **REFUSED** | embedding refused 8/8 | refused | refused | 0/8 | refused 7/8, unsolved 1/8 | refused |
+
+Reading. On C1-d (primary) and S0C1 the port carries a planted solution to the learner: handed the two
+witness units it reaches stable-10 and solves future on every fixture seed, and it stays unsolved with the
+units silenced, with single-slot units of equal count and norm, and with no port. On (ii) C16 has NO reading:
+the witness cannot be written as a first-crossing unit, so a growth null on (ii) is unreadable under 2.11.
+
+Things the run shows that a reader should know:
+- One random decoy pair solved S0C1 (seed in rows.jsonl). The row foresaw this (comparator, never a red).
+- The certificate reads UNRESOLVED, not SEPARABLE, on the witness-augmented code (it has no grown-segment
+  separator reader). So in a growth arm the loop cannot tell "now separable" from "cannot say" after a good
+  admission; the learner's own solve is the only evidence. Logged as a G3 item, not changed here.
+- With the plasticity stack ON the witness cell also solved on all 8 seeds of both problems. That is a
+  reported cell; it does not speak to G2's open stack repair on problems without planted units.
+- G4 Part D's draft (r2, Q2) picks (ii) XOR for its positive control through this port. This result says that
+  choice reads REFUSED at C16 as built; sent to the G4 thread through the coordinator.
+
+Owed: reviewers A and B on readings R1-R8 and the pass rule; the final full battery (logged in
+BATTERY-OWED-PR23.md).

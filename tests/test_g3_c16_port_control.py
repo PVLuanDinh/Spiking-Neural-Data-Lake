@@ -3,6 +3,9 @@
 Fixture seed 9900 only; the 9900-9907 run is the campaign's, recorded in evidence/g3-c16/rows.jsonl.
 """
 
+import json
+from pathlib import Path
+
 import pytest
 
 from snn_data_lake.instruments import delayed_cue as dc
@@ -103,3 +106,10 @@ def test_the_verdict_passes_only_on_a_clean_block_and_reds_on_each_single_miss()
         assert gc.c16_verdict(_rows(at=(9903, cell), to=to)) == {"p": "RED"}
     assert gc.c16_verdict(_rows(at=(9903, "WITNESS"), to={"state": "REFUSED"})) == {"p": "REFUSED"}
     assert gc.c16_verdict(_rows()[:-1]) == {"p": "INCOMPLETE"}
+
+
+def test_the_recorded_c16_run_reads_pass_on_c1d_and_s0c1_and_refused_on_ii():
+    path = Path(__file__).parent.parent / "specs/022-unified-brain-arc/evidence/g3-c16/rows.jsonl"
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    assert len(rows) == 3 * len(gc.C16_SEEDS) * len(gc.C16_CELLS)
+    assert gc.c16_verdict(rows) == {"c1d": "PASS", "i.S0C1": "PASS", "ii.xor": "REFUSED"}
