@@ -514,6 +514,9 @@ class Brain:
             if self._plasticity is not None:
                 self.brain._ixn.stack = self._plasticity
             if self._persist:
+                # F32: the boot replay forks posed pools from THE reservoir, so the pool exists
+                # first (its parameters are the factory's; `_restore_reservoir` below keeps them)
+                self.reservoir = make_reservoir(self._seed)
                 self._r2_boot()
 
         # ---- the evolving SELF-MODEL + introspective narrator (pure stdlib) ----
@@ -810,7 +813,8 @@ class Brain:
         # (`make_reservoir`), restored from the lake when persisted (`_restore_reservoir`).
         # `_wake_tick` drives it with each wake percept; its output is NOT consumed yet (the
         # readout return is the next step).
-        self.reservoir = make_reservoir(self._seed)
+        if not hasattr(self, "reservoir"):  # built early when the R2 boot ran (F32)
+            self.reservoir = make_reservoir(self._seed)
         self._reservoir_ticks = 0  # wake percepts the pool took, carried across restarts
         self._reservoir_refusals = 0  # wake percepts refused (wrong shape, non-finite, raised)
         self._reservoir_width_refusals = 0  # of those, refused for a width other than N_IN
@@ -5808,6 +5812,10 @@ class Brain:
         sync_actor_context(ixn, actors)
         ixn._g9_carriers = {pid: value.state_dict() for pid, value in sorted(actors.items())}
 
+    def _reservoir_of(self):
+        """The brain's CURRENT reservoir, for posed-episode forks (F32)."""
+        return self.reservoir
+
     def _g9_stage_registry(self, staged):
         from snn_data_lake.readout.posed_problem import PosedActor, _need
 
@@ -5821,7 +5829,7 @@ class Brain:
         born = self._g9_birth_records()
         actors = {}
         for pid, state in sorted(saved.items()):
-            actor = PosedActor.restore(state, born)
+            actor = PosedActor.restore(state, born, self._reservoir_of)
             _need(actor.factory["problem_id"] == pid, "carrier key/posing identity")
             actors[pid] = actor
         return actors
@@ -5853,7 +5861,7 @@ class Brain:
         born = self._g9_birth_records()
         if op == "bind":
             _need(pid not in actors, "duplicate posed binding in eligible prefix")
-            actor = PosedActor(value["factory"], born)
+            actor = PosedActor(value["factory"], born, self._reservoir_of)
             actors[pid] = actor
         elif op == "admit":
             _need(pid in actors, "admission before actual posed owner binding")
@@ -5940,7 +5948,7 @@ class Brain:
             # refusal would leave an immortal event that faults every restart in `reconcile`.
             staged_actor = None
             if op == "bind":
-                staged_actor = PosedActor(value["factory"], born)
+                staged_actor = PosedActor(value["factory"], born, self._reservoir_of)
             elif op == "admit":
                 staged_actor = self._g9_actors[pid].expanded(value, born)
             admitted = False
@@ -6270,7 +6278,8 @@ class Brain:
 
         born = self._g9_birth_records() if snapshot["posed"] else {}
         self._g9_actors = {
-            pid: PosedActor.restore(state, born) for pid, state in snapshot["posed"].items()
+            pid: PosedActor.restore(state, born, self._reservoir_of)
+            for pid, state in snapshot["posed"].items()
         }
 
     def _r2_observations(self):

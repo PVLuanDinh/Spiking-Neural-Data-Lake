@@ -268,3 +268,34 @@ def test_a_control_arm_cannot_build_a_production_posed_reader():
     for arm in posed_problem.PRODUCTION_ARMS:
         assert arm in LABEL_ARMS
         posed_problem.OwnedPartDReader(tp.PROBLEMS["i.S0C1"], ("GREET", "GOAL"), 8000, arm)
+
+
+def test_a_posed_reader_reads_a_reset_fork_and_never_drives_the_live_reservoir():
+    """F32 (owner 2026-12-05 04:56Z; RESET per probe 92af39d4): the reader's pool is a reset fork of
+    THE reservoir; a posed read leaves the live pool untouched; each episode gets a fresh fork."""
+    import numpy as np
+
+    from snn_data_lake.engine.brain import make_reservoir
+    from snn_data_lake.instruments.g5_readout_cells import pool_features
+    from snn_data_lake.reservoir.recurrent_pool import N_IN
+
+    live, rng = make_reservoir(9100), np.random.default_rng(9100)
+    for _ in range(10):
+        live.percept(rng.random(N_IN))
+    before = live.fingerprint()
+    reader = posed_problem.OwnedPartDReader(
+        tp.PROBLEMS["i.S0C1"], ("GREET", "GOAL"), 8000, "RSTDP_D", reservoir_of=lambda: live
+    )
+    fork = reader.drive._pool
+    assert fork is not live and fork.params_fingerprint() == live.params_fingerprint()
+    got = pool_features(fork, "hello there friend")
+    assert live.fingerprint() == before  # the live pool is never driven by a posed read
+    fresh = make_reservoir(9100)
+    fresh.reset_carriers()
+    assert np.array_equal(got, pool_features(fresh, "hello there friend"))  # reset, ungrown
+    # red (reachable): the hazard the fork removes -- a read on the live pool shifts its state
+    pool_features(live, "hello there friend")
+    assert live.fingerprint() != before
+    # each posed episode gets its own fork: a second fork is a new object with clean carriers
+    again = posed_problem.reservoir_fork(live)
+    assert again is not fork and np.array_equal(got, pool_features(again, "hello there friend"))
