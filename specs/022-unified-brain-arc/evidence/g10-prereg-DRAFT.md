@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r11)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r12)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -35,6 +35,9 @@
 >   relayed 10:03Z), with one replacement: no automatic raise of the keep margin; triggers send the rule back to
 >   both reviewers. SHAM-RANDOM's pilot and campaign treatment added as PROVISIONAL (reviewer B signed, reviewer
 >   A's acknowledgement pending).
+> - **r12 (2026-12-05):** SHAM-RANDOM's treatment is signed by both reviewers (relayed 10:04Z). The claim
+>   sentence no longer names a compute multiple before it is measured. Built with it: the generation-start hook
+>   and the pilot-only shadow keep in `g10_arms.run_arm`.
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -50,7 +53,7 @@ over rounds of self-change, so a 10x re-test means 10x generations, same endpoin
 | rung | word | licensed sentence on MET |
 |---|---|---|
 | 1 | compounding | "On this problem family at this scale, a brain that kept what it learned solved later problems from fewer presentations, within the same compute budget, than a brain that started fresh." |
-| 2 | self-improving | "... and a brain that set its own learning settings from its own records beat the same brain with fixed settings, with randomly chosen changes, with a selector whose weights stopped learning after generation 0, and with the best single fixed settings an outside search found, when the best settings were made to change mid-stream. Each exam was sat within the same compute budget; choosing its settings cost the loop about X times the fixed-settings brain's compute per generation (X reported, about three), and every arm that chose was given the same." |
+| 2 | self-improving | "... and a brain that set its own learning settings from its own records beat the same brain with fixed settings, with randomly chosen changes, with a selector whose weights stopped learning after generation 0, and with the best single fixed settings an outside search found, when the best settings were made to change mid-stream. Each exam was sat within the same compute budget; choosing its settings cost the loop about X times the fixed-settings brain's compute per generation (X is the measured figure), and every arm that chose was given the same." |
 | 3 | recursive | "... and it beat the same loop whose chooser never improved." Stated with its limit: the candidate menu and the keep-or-revert rule were written by people. |
 | part (a) | self-directed multi-step problem solving | "The brain solved problems that one pass provably cannot, by posing, stepping, checking and deciding with no teacher per step." Never worded as reasoning like a language model. |
 
@@ -107,7 +110,8 @@ Nothing here licenses "general intelligence", a claim on the live brain, or a cl
     rate is above 0.25 OR the A/A keep rate is above 0.10, the rule returns to both reviewers before freeze, and
     the margin is raised only by a dated amendment both confirm. A high sham rate with a clean A/A means the
     starting values are checked first. A LOOP keep rate below 0.05 is reported before freeze.
-  - SHAM-RANDOM (PROVISIONAL: reviewer B signed, reviewer A pending). In the PILOT it runs keep, with every
+  - SHAM-RANDOM (DECIDED by both reviewers; losing positions: keep in every campaign arm, no keep anywhere).
+    In the PILOT it runs keep, with every
     verdict recorded and never applied, a red that its trajectory is identical with keep on and off, and the
     0.25 trigger read on both shams. In the CAMPAIGN it runs no keep and gets no fork; its total ticks are
     reported.
@@ -120,8 +124,9 @@ Nothing here licenses "general intelligence", a claim on the live brain, or a cl
   - Fork compute is given equally to every selecting arm, both shams included. Every arm's total ticks, fork
     ticks included, are reported beside each rung 2 contrast.
   - "Within the same compute budget" is true of the exam sitting only. Against FROZEN the loop also spent the
-    compute of choosing, about three times FROZEN's generation compute (one generation plus two forks); the
-    rung 2 sentence says so with the measured figure.
+    compute of choosing (one generation plus two forks, plus the KEEP and EXAM sittings' own ticks and CPU,
+    which run in separate processes and are not yet in the driver's selection totals: OWED on draft PR 40).
+    The rung 2 sentence states the measured figure; no multiple is named before it is measured.
   - Hashing the arm's home twice per copy (the unchanged-home check) is a price line in the pilot.
 - **What a sitting measures today, and no more (both reviewers, 09:43Z).** Until the grower's binding to posed
   problems lands (T6b), a sitting teaches the bare learner with no growth. So the exam measures how fast the
