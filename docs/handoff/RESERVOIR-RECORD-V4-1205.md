@@ -26,7 +26,7 @@ PR 38). Code: `engine/brain.py` `RESERVOIR_SCHEMA_V4`, `RESERVOIR_V4_MEMBERS`, `
 - **`in_flight`**: Phase B's entry format (PR 33 fe2d6ffa, docs/handoff/phase-b/IN-FLIGHT-ENTRY-FORMAT-1205.md): a
   JSON list of `[offset, pre, delay]` integer triples, sorted ascending and unique; delay 2 or 3; 1 <= offset <=
   delay - 1; P-independent. `[]` is valid and is what every pool with all delays 1 writes. A malformed entry is
-  refused by name. A non-empty member is refused on a build without autapse delay rings (this build).
+  refused by name. A non-empty member is refused on a build without autapse delay rings (this build). *DATED 2026-12-05 (Phase B, PR 33, after this branch met it): a build WITH delay-2/3 rings places a well-formed non-empty member; the rings come from kernel_hex and check_restored_in_flight compares.*
 - **Ring state (reviewers C and D, 10:32-10:33Z):** the rings come back from the kernel capture (`kernel_hex`); then
   the restored pool's own `in_flight()` is recomputed and compared with the record's member, and a mismatch refuses by
   name (`check_restored_in_flight`); the record's fingerprint is checked only after that. `in_flight` is never a
