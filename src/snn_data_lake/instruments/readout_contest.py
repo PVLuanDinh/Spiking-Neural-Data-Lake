@@ -22,6 +22,12 @@ Confirmatory primary (docs/handoff/readout-encoding/T131-CONFIRMATORY-PREREG-DRA
   python -m snn_data_lake.instruments.readout_contest conf OUTDIR SEED   # -> OUTDIR/conf_seed_<SEED>.json
   python -m snn_data_lake.instruments.readout_contest confread OUTDIR    # all 320 attempted, one reading
 
+Width ladder dev pilot (prereg section 5; EXPOSED seeds 48282-48291 and 48689-48712 only, no fresh seed):
+
+  python -m snn_data_lake.instruments.readout_contest laddersmoke                     # seed 7300; exit status only
+  python -m snn_data_lake.instruments.readout_contest ladderpilot OUTDIR SEED [RUNGS] # -> OUTDIR/ladder_pilot_<SEED>.json
+  python -m snn_data_lake.instruments.readout_contest ladderpilotread OUTDIR          # planning SDs and timings
+
 Fixture seeds only (48282-48291, 48689-48712, 48753-49072). Never opens a lake, never builds a Brain. `pools`, `texts` and
 `feats` are PR 33's fixture (docs/handoff/phase-b/widening/widening_runs.py at cd4a1ec5), copied
 unchanged."""
@@ -1062,11 +1068,175 @@ def conf_main(argv):
     return None
 
 
+# ---- width ladder (prereg section 5): dev pilot on EXPOSED seeds only, nothing sized yet -----------
+LADDER_EXPOSED = tuple(range(48282, 48292)) + tuple(
+    range(48689, 48713)
+)  # spent: contest + T4 re-cut
+LADDER_RUNGS = (256, 2048, 16384)
+LADDER_A_EPOCHS, LADDER_B_LENGTHS = 60, (5, 25, 60)
+LADDER_ARMS = ("R", "E.S1")
+
+
+def ladder_data(seed, X):
+    """Task A = items 0-199, task B = items 200-399, labels A/B on both. Two planted blocks of n/8 lines
+    in front: block 1 carries the label for A items (0.8/0.2) and is noise (0.5) for B items; block 2 the
+    reverse. Pool lines are shared, so teaching B moves lines A reads."""
+    n = len(X[0])
+    k = n // 8
+    rl, rj = random.Random(seed + 10), random.Random(seed + 12)
+    Y = [rl.choice("AB") for _ in X]
+
+    def block(y, signal):
+        if not signal:
+            return [float(rj.random() < 0.5) for _ in range(k)]
+        return [float(rj.random() < (0.8 if "AB"[j % 2] == y else 0.2)) for j in range(k)]
+
+    full = []
+    for i, (x, y) in enumerate(zip(X, Y, strict=True)):
+        a = i < 200
+        full.append(block(y, a) + block(y, not a) + x)
+    return (full[:200], Y[:200]), (full[200:], Y[200:]), 2 * k
+
+
+def ladder_cell(seed, arm, X, a_epochs=LADDER_A_EPOCHS, b_lengths=LADDER_B_LENGTHS):
+    """Teach A, read A (taught items); teach B in nested steps (bit-identical to copies taught 5, 25, 60
+    epochs from the same state, red in tests), read A after each. Also C's ratio inputs on A."""
+    (xa, ya), (xb, yb), extra = ladder_data(seed, X)
+    lr = make(arm, "AB", len(X[0]) + extra, seed)
+    teach(lr, xa, ya, a_epochs - 1)
+    changes = []
+    order = list(range(len(xa)))
+    lr.rng.shuffle(order)
+    for i in order:  # last A epoch: own-target drive change per lesson (C's trend rule 2 numerator)
+        tgt = lr.responses.index(ya[i])
+        d0 = drives(lr, xa[i])[tgt]
+        if teach_one(lr, xa[i], ya[i]) is not None:
+            changes.append(drives(lr, xa[i])[tgt] - d0)
+    margins = []
+    for x in xa:
+        d = sorted(drives(lr, x), reverse=True)
+        margins.append(d[0] - d[1])
+    before = acc(lr, xa, ya)
+    after, done = {}, 0
+    for length in b_lengths:
+        teach(lr, xb, yb, length - done)
+        done = length
+        after[str(length)] = acc(lr, xa, ya)
+    return {
+        "a_before": before,
+        "a_after": after,
+        "drop": {q: before - v for q, v in after.items()},
+        "b_acc": acc(lr, xb, yb),
+        "step": statistics.fmean(changes) if changes else None,
+        "margin": statistics.median(margins),
+    }
+
+
+def ladder_pilot_seed(
+    seed, rungs=LADDER_RUNGS, a_epochs=LADDER_A_EPOCHS, b_lengths=LADDER_B_LENGTHS
+):
+    import time
+
+    REFUSED.clear()
+    t0 = time.perf_counter()
+    ps, items = pools(seed, max(rungs) // 256), texts(seed, 400)
+    Xmax = [feats(ps, t) for t in items]
+    row = {
+        "seed": seed,
+        "runner_sha256": _sha(__file__),
+        "feat_s": time.perf_counter() - t0,
+        "rungs": {},
+    }
+    for n in rungs:
+        X = [x[:n] for x in Xmax]
+        row["rungs"][str(n)] = {}
+        for arm in LADDER_ARMS:
+            t = time.perf_counter()
+            cell = ladder_cell(seed, arm, X, a_epochs, b_lengths)
+            cell["seconds"] = time.perf_counter() - t
+            row["rungs"][str(n)][arm] = cell
+    row["refused"] = dict(REFUSED)
+    return row
+
+
+def ladder_pilot_read(rows):
+    """Dev read: SD of d = (E.S1 drop - R drop) per rung x length, and of the per-seed slope of d on
+    log2 width per length. Planning numbers only; no bar is judged."""
+    out = {"n": len(rows), "bars": {}, "slope": {}}
+    rungs = sorted(rows[0]["rungs"], key=int)
+    lengths = list(rows[0]["rungs"][rungs[0]]["R"]["drop"])
+    for n in rungs:
+        for q in lengths:
+            d = [r["rungs"][n]["E.S1"]["drop"][q] - r["rungs"][n]["R"]["drop"][q] for r in rows]
+            out["bars"][f"{n}/{q}"] = {
+                "mean": statistics.fmean(d),
+                "sd": statistics.stdev(d) if len(d) > 1 else None,
+                "R_drop": statistics.fmean(r["rungs"][n]["R"]["drop"][q] for r in rows),
+                "E_drop": statistics.fmean(r["rungs"][n]["E.S1"]["drop"][q] for r in rows),
+            }
+    if len(rungs) > 1:
+        xs = [math.log2(int(n)) for n in rungs]
+        mx = statistics.fmean(xs)
+        sxx = sum((x - mx) ** 2 for x in xs)
+        for q in lengths:
+            sl = []
+            for r in rows:
+                ys = [
+                    r["rungs"][n]["E.S1"]["drop"][q] - r["rungs"][n]["R"]["drop"][q] for n in rungs
+                ]
+                sl.append(sum((x - mx) * y for x, y in zip(xs, ys, strict=True)) / sxx)
+            out["slope"][q] = {
+                "mean": statistics.fmean(sl),
+                "sd": statistics.stdev(sl) if len(sl) > 1 else None,
+            }
+    out["seconds"] = {
+        f"{n}/{a}": statistics.fmean(r["rungs"][n][a]["seconds"] for r in rows)
+        for n in rungs
+        for a in LADDER_ARMS
+    }
+    return out
+
+
+def ladder_main(argv):
+    """`laddersmoke`, `ladderpilot OUTDIR SEED [RUNGS]` (exposed seeds only), `ladderpilotread OUTDIR`."""
+    if argv == ["laddersmoke"]:
+        ladder_pilot_seed(SMOKE_SEED, rungs=(256,), a_epochs=2, b_lengths=(1, 2))
+        return 0
+    if argv[:1] == ["ladderpilot"] and len(argv) in (3, 4):
+        seed = int(argv[2])
+        if seed not in LADDER_EXPOSED:
+            raise SystemExit(
+                f"REFUSED: {seed} is not an exposed seed; the pilot reads exposed seeds only"
+            )
+        rungs = tuple(int(v) for v in argv[3].split(",")) if len(argv) == 4 else LADDER_RUNGS
+        row = ladder_pilot_seed(seed, rungs)
+        with open(os.path.join(argv[1], f"ladder_pilot_{seed}.json"), "w", encoding="ascii") as f:
+            json.dump(row, f)
+        print(f"ladder pilot seed {seed} done")
+        return 0
+    if argv[:1] == ["ladderpilotread"] and len(argv) == 2:
+        rows = []
+        for s in LADDER_EXPOSED:
+            p = os.path.join(argv[1], f"ladder_pilot_{s}.json")
+            if os.path.exists(p):
+                with open(p, encoding="ascii") as f:
+                    rows.append(json.load(f))
+        out = ladder_pilot_read(rows)
+        print(json.dumps(out, indent=1))
+        return 0
+    return None
+
+
 def main(argv):
     os.environ.setdefault("NORD_HOME", tempfile.mkdtemp(prefix="t131-contest-"))
     from snn_data_lake.substrate import home
 
     home.require_isolated_home()
+    if argv[:1] in (["laddersmoke"], ["ladderpilot"], ["ladderpilotread"]):
+        done = ladder_main(argv)
+        if done is not None:
+            return done
+        raise SystemExit(__doc__)
     if argv[:1] in (["confsmoke"], ["conf"], ["confread"]):
         done = conf_main(argv)
         if done is not None:

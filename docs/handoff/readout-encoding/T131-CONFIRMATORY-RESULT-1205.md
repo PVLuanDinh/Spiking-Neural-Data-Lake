@@ -1,8 +1,8 @@
 # T131 readout-encoding row: confirmatory primary, result of the one reading (2026-12-05)
 
 UNCERTIFIED draft (PR 46, branch claude/project-thread-6ycc2d), not to merge. Fixture pools and fixture seeds. Nothing is
-adopted by this note, and any live use of a new readout encoding is Luan's own yes. Wording beyond the pre-written claim
-waits for reviewers C and D.
+adopted by this note, and any live use of a new readout encoding is Luan's own yes. Wording beyond the pre-written claim is
+the reviewers' signed sentence below.
 
 - Text: T131-CONFIRMATORY-PREREG-DRAFT-1205.md frozen at b34a8360 (file sha256 9113be52...). Dated pre-data lines in
   CONTEST-ERRATA-1205.md (balance check, the look and its rule, fixes at c5b1a25e).
@@ -13,6 +13,19 @@ waits for reviewers C and D.
 - Runner hash in all 320 files: 124b03a6c0a9184be497acdb9413d3484b7f114efe96b4a5a934a371cc87420f = the pin
   (CONF-RUNNER-PIN). Reader hash: 2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373 = the pin.
 - No presentation was refused. Files: t131-conf/conf_seed_<seed>.json and t131-conf/conf_reading.json.
+
+## Reviewers' signed reading (C and D, 2026-12-05; this is the wording that stands)
+
+> On 320 pre-registered seeds (48753-49072, one read), the event-code reader E.S1 shows no loss larger than 0.05
+> against the incumbent reader R on all eight problems, taught-item accuracy for five and held-out accuracy for three;
+> every one-sided 95% lower bound is at least +0.13. Fixture pools of 256 lines only. This is a no-loss read, not a
+> benefit claim. R solved c1d on 0 of 320 seeds, so the c1d comparison is against a reader that fails it. On the four
+> i.* problems E.S1 is at ceiling on every seed, so those four legs could only show a loss. No live use and no width
+> above 256 is licensed.
+
+Where the read had teeth (reviewer C's counts, re-counted from the 320 seed files): E.S1 is below 1.000 on c1d on
+240 seeds, aii 54, ac1d 18, PD-P1 4 (none on the four i.* problems). E.S1 is below R on 3 seeds on PD-P1, 3 on c1d
+and 2 on ac1d (none elsewhere).
 
 ## The reading, by the frozen rule
 

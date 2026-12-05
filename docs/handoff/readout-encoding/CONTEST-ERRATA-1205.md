@@ -149,4 +149,5 @@ run or the no-loss read).** In the look, PD-P1's shuffled controls sat BELOW cha
 interval [0.184, 0.284] under 0.333; R 0.289). D's wording: "PD-P1 shuffled reads below chance for both arms (E.S1
 -0.10, interval excludes chance; cause not found); the PD-P1 control shows no route around the labels, but it is not a
 calibrated null." A fixed-count effect does not explain it (D: exact enumeration with a plurality learner gives 1/3).
-Its cause is owed as a report-only diagnostic.
+Its cause is owed as a report-only diagnostic. D notes that PD-P1's shuffled control read 0.330 in the block (chance 0.333), so the
+look's below-chance reading did not repeat.

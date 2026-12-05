@@ -259,3 +259,27 @@ def test_confirmatory_seed_cells_run():
     assert row["reader_sha256"] == readout_contest.READER_SHA256
     for cell in row["problems"].values():
         assert 0 < cell["chance"] <= 0.5 and {"R", "E.S1", "E.S1_shuffled"} <= set(cell)
+
+
+def test_ladder_nested_b_equals_copies_and_pilot_refuses_fresh_seeds(tmp_path):
+    """The ladder teaches B in nested steps; that must equal deep copies of the post-A learner
+    taught each length from the same state. The pilot reads exposed seeds only."""
+    rc = readout_contest
+    X = _masks(5, 400, 64, p=0.2)
+    (xa, ya), (xb, yb), extra = rc.ladder_data(5, X)
+    assert len(xa) == len(xb) == 200 and extra == 16 and len(xa[0]) == 80
+    for arm in rc.LADDER_ARMS:
+        cell = rc.ladder_cell(5, arm, X, a_epochs=2, b_lengths=(1, 3))
+        lr = rc.make(arm, "AB", 80, 5)
+        rc.teach(lr, xa, ya, 1)
+        order = list(range(len(xa)))
+        lr.rng.shuffle(order)
+        for i in order:
+            rc.teach_one(lr, xa[i], ya[i])
+        assert rc.acc(lr, xa, ya) == cell["a_before"]
+        for length in (1, 3):
+            twin = copy.deepcopy(lr)
+            rc.teach(twin, xb, yb, length)
+            assert rc.acc(twin, xa, ya) == cell["a_after"][str(length)]
+    with pytest.raises(SystemExit, match="exposed"):
+        rc.ladder_main(["ladderpilot", str(tmp_path), "48753"])
