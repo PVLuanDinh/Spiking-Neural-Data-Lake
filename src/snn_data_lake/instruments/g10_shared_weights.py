@@ -223,6 +223,15 @@ def right(learner, pid):
     return [learner.route_text(pg.text(it)) == pg.label(it) for it in pg.items(pid)]
 
 
+def _answers(learner, pid):
+    """label -> how many of the problem's items the learner answers with it (learning off)."""
+    out = {}
+    for it in pg.items(pid):
+        name = learner.route_text(pg.text(it))
+        out[name] = out.get(name, 0) + 1
+    return out
+
+
 def fresh_rows(seed, world, stream, cell, order, n=None):
     """Each problem of the stream alone on a fresh learner of the cell, under episode order `order`."""
     return [
@@ -245,6 +254,19 @@ def carried_rows(seed, world, stream, cell, n=None):
     """The stream taught problem after problem on one learner of the cell: (per-problem rows, summary)."""
     learner, pids = build(seed, cell), stream_ids(stream, world)[:n]
     rows, then, solved, worst, after_rest = [], [], [], 0, 0
+    epoch = {"taught": 0, "worst": 0, "upto": 0}
+    learn = learner.learn_turn
+
+    def counting(utterance, firewall_intent, feedback=None):
+        out = learn(utterance, firewall_intent, feedback=feedback)
+        epoch["taught"] += 1
+        if (
+            epoch["upto"] and epoch["taught"] % epoch["n"] == 0
+        ):  # an epoch of the current problem ended
+            epoch["worst"] = max(epoch["worst"], lost(epoch["upto"]))
+        return out
+
+    learner.learn_turn = counting
 
     def lost(upto):
         return sum(
@@ -267,7 +289,15 @@ def carried_rows(seed, world, stream, cell, n=None):
         if cell == "replay":
             replay_from(learner, solved, seed)
             taught = learner._fixture_replayed
-        out = gd.sit(learner, pid, seed, CAP)
+        epoch.update(taught=0, upto=i, n=len(pg.items(pid)))
+        try:
+            out = gd.sit(learner, pid, seed, CAP)
+        except OverflowError:  # the learner's own arithmetic ran away under this cell: void here
+            return [], {
+                "arm": "summary", "seed": seed, "world": world, "stream": stream, "cell": cell,
+                "crashed": f"OverflowError at problem {i}",
+            }  # fmt: skip
+        epoch["upto"] = 0
         if cell == "replay":
             learner._fixture_replay = None
             out["replayed"] = learner._fixture_replayed - taught
@@ -289,15 +319,22 @@ def carried_rows(seed, world, stream, cell, n=None):
                 index=i,
                 id=pid,
                 right_then=sum(then[-1]),
+                answers=_answers(learner, pid),
             )  # fmt: skip
         )
     for row, pid, flags in zip(rows, pids, then, strict=True):
         now = right(learner, pid)
         row["right_end"] = sum(now)
         row["lost_end"] = sum(was and not is_ for was, is_ in zip(flags, now, strict=True))
+        row["lost_items"] = [
+            f"{pg.text(it)}={pg.label(it)}"
+            for it, was, is_ in zip(pg.items(pid), flags, now, strict=True)
+            if was and not is_
+        ]
     return rows, {
         "arm": "summary", "seed": seed, "world": world, "stream": stream, "cell": cell,
-        "worst_boundary_loss": worst, "lost_after_rest": after_rest,
+        "worst_boundary_loss": worst, "worst_epoch_loss": max(worst, epoch["worst"]),
+        "lost_after_rest": after_rest,
     }  # fmt: skip
 
 
@@ -359,7 +396,11 @@ def reading(fresh, carried, m):
                 by_index.setdefault(r["index"], []).append(
                     r["cost"] - fresh_cost[r["seed"], r["index"]]
                 )
+            crashed = sum(
+                "crashed" in r and r["cell"] == cell and r["stream"] == stream for r in carried
+            )
             cells.setdefault(cell, {})[stream] = {
+                "crashed_seeds": crashed,
                 "d": d,
                 "two_se": se2,
                 "m": margin,
@@ -372,7 +413,11 @@ def reading(fresh, carried, m):
                 "own_presentations": sum(r["cost"] for r in mine),
                 "by_index": {i: statistics.fmean(v) for i, v in sorted(by_index.items())},
                 "accepted": bool(
-                    line1 == "PASS" and lost == 0 and can_fail and share >= PASS_SHARE
+                    line1 == "PASS"
+                    and lost == 0
+                    and can_fail
+                    and share >= PASS_SHARE
+                    and not crashed
                 ),
             }
     summaries = [r for r in carried if r["arm"] == "summary"]

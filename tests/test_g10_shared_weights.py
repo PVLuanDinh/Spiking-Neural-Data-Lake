@@ -277,3 +277,24 @@ def test_the_generator_exports_testbed_only_as_a_predicate():
     assert not pg.testbed_only("i.S0C0")
     with pytest.raises(pg.Refused):
         pg.scoreable(A[0])
+
+
+def test_a_carried_row_reports_answers_lost_items_and_the_worst_loss_at_any_epoch():
+    rows, summary = sw.carried_rows(SEED, 0, "A", "plant.swap", n=3)
+    assert all(sum(r["answers"].values()) == 4 for r in rows)
+    assert sum(len(r["lost_items"]) for r in rows) == sum(r["lost_end"] for r in rows) > 0
+    assert summary["worst_epoch_loss"] >= summary["worst_boundary_loss"]
+
+
+def test_a_cell_whose_learner_overflows_is_a_crashed_row_and_is_never_accepted(monkeypatch):
+    def boom(*a, **k):
+        raise OverflowError("math range error")
+
+    monkeypatch.setattr(sw.gd, "sit", boom)
+    rows, summary = sw.carried_rows(SEED, 0, "A", "a", n=2)
+    assert rows == [] and summary["crashed"] == "OverflowError at problem 0"
+    fresh = _fresh(2)
+    crashed = dict(summary, seed=0)
+    out = sw.reading(fresh, [*_carried(0), crashed], sw.margins(fresh))
+    assert out["cells"]["a"]["A"]["crashed_seeds"] == 1
+    assert out["cells"]["a"]["A"]["accepted"] is False
