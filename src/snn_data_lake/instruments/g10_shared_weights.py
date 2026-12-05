@@ -854,10 +854,16 @@ def a4_carried(fresh_file, seed, world, forms=A4_FORMS):
     return a3_carried(fresh_file, seed, world, forms, "B", CELLS_A4)
 
 
-def scale_label(slope, slope_2se, contrast, contrast_2se, capped_carried):
+def scale_label(
+    slope, slope_2se, contrast, contrast_2se, capped_carried, capped_fresh=0, capped_carried_early=0
+):
     """Amendment 4's scale label, from the mean per-seed slope alone; the late-minus-early contrast can
-    only veto it (a disagreement is NOT RESOLVED). A capped carried sitting makes the slope a lower
-    bound, so FLAT is then not allowed."""
+    only veto it (a disagreement is NOT RESOLVED). A capped FRESH sitting overstates the excess at its
+    position by an unknown amount, and a capped CARRIED sitting on problems 1 to 4 understates the early
+    excess and steepens the slope: either makes the reading NOT RESOLVED. A later capped carried sitting
+    makes the slope a lower bound, so FLAT is then not allowed."""
+    if capped_fresh or capped_carried_early:
+        return "NOT RESOLVED"
     if slope - slope_2se > 0:
         return "COST GROWS WITH WHAT IS HELD" if contrast - contrast_2se > 0 else "NOT RESOLVED"
     if slope + slope_2se < FLAT_BELOW and not capped_carried:
@@ -898,11 +904,18 @@ def scale_reading(fresh, carried, seeds, cell="combined"):
         )
         contrasts.append(statistics.fmean(ys[8:12]) - statistics.fmean(ys[0:4]))
     capped = {arm: sum(not r["solved"] for r in at[arm].values()) for arm in at}
+    early = sum(not r["solved"] for (_, i), r in at["carried"].items() if i <= 4)
     slope, contrast = statistics.fmean(slopes), statistics.fmean(contrasts)
     return {
         "label": scale_label(
-            slope, _two_se(slopes), contrast, _two_se(contrasts), capped["carried"]
-        ),
+            slope,
+            _two_se(slopes),
+            contrast,
+            _two_se(contrasts),
+            capped["carried"],
+            capped["fresh"],
+            early,
+        ),  # fmt: skip
         "slope": slope,
         "slope_two_se": _two_se(slopes),
         "slope_sd": statistics.stdev(slopes) if len(slopes) > 1 else 0.0,
@@ -910,6 +923,7 @@ def scale_reading(fresh, carried, seeds, cell="combined"):
         "contrast_two_se": _two_se(contrasts),
         "capped_carried": capped["carried"],
         "capped_fresh": capped["fresh"],
+        "capped_carried_early": early,
         "slope_is_a_lower_bound": capped["carried"] > 0,
         "excess_by_problem": {
             str(i): statistics.fmean(

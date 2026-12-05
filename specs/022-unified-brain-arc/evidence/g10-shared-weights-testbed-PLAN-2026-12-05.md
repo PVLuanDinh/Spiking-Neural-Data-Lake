@@ -443,6 +443,12 @@ over the twelve problems, the plan's smallest effect expressed as a slope. A cap
 count of capped sittings on problems 1 to 12 is printed, and with any capped carried sitting the slope is a
 lower bound (FLAT is then not allowed). The capped counts (carried and fresh) are stated next to the scale label in
 the result note (reviewer A).
+Two pins on capped sittings (both reviewers on the instrument at e4bb4a3, folded 20:45Z before any seed):
+(1) ANY capped FRESH sitting on problems 1 to 12 makes the scale label NOT RESOLVED, with the count printed:
+the true fresh cost is at least the cap, so the excess at that position is overstated by an unknown amount
+and can push the slope either way. (2) A capped CARRIED sitting on problems 1 to 4 also gives NOT RESOLVED:
+"the slope is a lower bound" holds only when the cap bites late; an early cap understates the early excess
+and steepens the slope, so GROWS would not be safe.
 The consequence sentence, fixed now (both reviewers): if COST GROWS WITH WHAT IS HELD, the sentence for the
 owner says that the protection's cost grows with the number of problems held, that it does not scale on a
 fixed set of lines, that this is the measured case for growth, and that `combined` is not named a route on
