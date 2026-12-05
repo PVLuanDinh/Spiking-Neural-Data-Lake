@@ -636,3 +636,59 @@ First live use of a retire on the real lake is a new row kind there: Luan's own 
   taught at all is the fixture `retention_forgetting_fixture_1205.py` (pre-stated at 76094e33); its table
   goes in section 21.
 
+## 21. The mechanism fixture: table (2026-12-05; counts only, a dev fixture, no claim)
+
+Script `retention_forgetting_fixture_1205.py` (first cells pre-stated at 76094e33, adjusted cells at
+d13ffc98, each pushed before its cells ran). Rows: `retention-forgetting-fixture-1205.jsonl` (96 rows).
+Seeds 9100 9101 9102 9103 9104 9105, in that order in every cell of the table. In every row i.S0C0 was
+solved (10 to 28 epochs) with 8 of 8 taught items right; c1d then got 27 grown units and 180 epochs.
+The session was stopped once mid-run: 11 rows that had written no result (f.metaplastic, f.ei,
+f.consolidation on 9100/9101/9103; f.ei, f.consolidation on 9102) were run again from the same script;
+no finished row was re-run. "Worst loss" is the largest number of baseline-right items read wrong at any
+epoch end. c1d has 32 taught items and two labels, so 16 is what one constant answer scores.
+
+| cell | right before c1d | lost at end | worst loss | c1d right of 32 (before -> end) | c1d stable |
+|---|---|---|---|---|---|
+| a as found (stack on) | 8 8 8 8 8 8 | 4 4 4 4 4 4 | 4 4 4 4 4 4 | 16 16 28 16 16 28 | 1 of 6 |
+| b rest then c1d | 8 4 8 4 8 8 | 4 4 4 4 4 4 | 4 4 4 4 4 4 | 30 24 17 16 16 16 | 0 of 6 |
+| b0 rest only, no c1d | 8 4 8 4 8 8 | 0 4 0 4 0 0 | - - - - - - | - - - - - - | 0 of 6 |
+| c replay one for one | 8 8 8 8 8 8 | 0 4 4 4 4 0 | 4 4 4 4 4 4 | 28 16 16 16 16 29 | 1 of 6 |
+| d.row frozen rows held | 8 8 8 8 8 8 | 0 0 0 0 4 4 | 4 4 4 4 4 4 | 16 22 16 16 16 22 | 0 of 6 |
+| d.syn per-synapse | 8 8 8 8 8 8 | 4 0 0 0 4 4 | 4 4 4 4 4 4 | 14->16 16->24 16->18 16->16 20->16 16->24 | 0 of 6 |
+| e.active own lines only | 8 8 8 8 8 8 | 0 0 0 0 4 4 | 4 4 4 4 4 4 | 16 25 16 16 16 27 | 0 of 6 |
+| g combined | 8 8 8 8 8 8 | 0 0 0 0 4 4 | 4 4 4 4 4 4 | 14->16 16->25 16->16 16->16 20->16 16->27 | 0 of 6 |
+| f.stack off | 8 8 8 8 8 8 | 4 0 0 0 4 4 | 4 4 4 4 4 4 | 16 32 18 16 16 28 | 0 of 6 |
+| f.tail = B's (e) | 8 8 8 8 8 8 | 4 4 4 4 4 4 | 4 4 4 4 4 4 | 16 21 16 16 16 27 | 0 of 6 |
+| f.short_term off | 8 8 8 8 8 8 | 4 4 4 4 4 4 | 4 4 4 4 4 4 | 27 16 20 16 16 16 | 1 of 6 |
+| f.homeostatic off | 8 8 8 8 8 8 | 4 4 4 4 4 4 | 4 4 4 4 4 4 | 16 16 28 16 16 28 | 1 of 6 |
+| f.intrinsic off | 8 8 8 8 8 8 | 4 4 4 4 4 4 | 4 4 4 4 4 4 | 16 16 28 16 16 28 | 1 of 6 |
+| f.metaplastic off | 8 8 8 8 8 8 | 4 4 4 4 4 4 | 4 4 4 4 4 4 | 16 16 28 16 16 28 | 1 of 6 |
+| f.ei off | 8 8 8 8 8 8 | 4 4 4 4 4 4 | 4 4 4 4 4 4 | 16 22 18 16 16 29 | 1 of 6 |
+| f.consolidation off | 8 8 8 8 8 8 | 4 4 4 4 4 4 | 8 4 8 4 4 4 | 19 18 19 16 16 27 | 0 of 6 |
+
+**What the counts say (the author's reading; A and B decide).**
+1. **No cell holds the zero bound.** Every cell on every seed reads 4 of the 8 held items wrong at some
+   epoch end (8 on two seeds with consolidation off). Under the decided line 4 every one of these runs
+   would be refused at its first or an early grow step.
+2. **The frozen rows are not the only route.** In d.row the frozen output rows never move during c1d (only
+   grown output synapses learn), and 4 of 8 are still lost at some epoch on all six seeds, and at the end on
+   two. Record section 18 said the loss came "not from the grown units": that holds for the as-found cell,
+   but the grown outputs ALONE are enough to lose the items, because every admitted active unit drives at
+   every read (decided line 1) and c1d's units fire on i.S0C0's texts.
+3. **End-state losses do drop** where deposits are kept off the held problem's lines or the frozen rows are
+   held: d.row, e.active and g end with 0 lost on four of six seeds, d.syn and stack-off on three, replay on
+   two; cell a, the filler-only cell (f.tail = B's e) and every single stack part off end with 4 lost on
+   all six.
+4. **The wake-rest route is not the cause:** f.consolidation off against cell a is 4 lost at the end on all
+   six in both, and its worst loss is larger (8 on two seeds). Rest alone (b0) loses 4 of 8 on two of six
+   seeds before any c1d teaching.
+5. **Guard (5), c1d must still learn: it barely learns anywhere.** Most rows end at 16 of 32 (one constant
+   answer); the validation reads hold a stable run in at most 1 of 6 seeds in any cell. So no cell is
+   shown to "stop forgetting while still learning"; the cells with fewer end losses (d.row, e.active, g)
+   reach 22 to 27 of 32 on two seeds and 16 on the other four, about what cell a reaches.
+6. A loss of exactly 4 of 8 everywhere suggests one label's items flipping together (a bias between the
+   two shared label neurons), not item-by-item damage. Not checked item by item here; the rows hold only
+   counts.
+
+**Not run:** a 256-wide pool-feature learner (the posed door's own input); a per-item listing of which
+items are lost; any cell on more than 6 seeds.
