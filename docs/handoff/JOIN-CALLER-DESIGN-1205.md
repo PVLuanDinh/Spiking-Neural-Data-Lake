@@ -233,3 +233,38 @@ On this thread's side (D point 3):
 
 None new. The change from "on admission" in tasks.md:258 goes through this debate record. The first restart of the
 live brain on a join build stays Luan's.
+
+## r3, 2026-12-05: DECIDED (reviewers C and D, two rounds, each argued the other's side)
+
+Reviewer-level decision under Luan's standing debate rule of 2026-12-05 08:39Z (reported to Luan after). Joint text as
+relayed by the coordinator at 08:57Z; it supersedes the recommendations above where they differ.
+
+1. **Join point.** A fed unit joins at the first sleep review that keeps it. tasks.md:258 T117a's "on admission"
+   gets a dated amendment citing this record.
+2. **Leaving exists.** An append-only "leave" row applies a reversible mask. The join row journals the prior source
+   of every re-pointed entry (about k values); a leave restores them, following the chain when later joins re-pointed
+   the same entry. A red shows that join then leave restores the earlier pool fingerprint. N never shrinks until a
+   separate compaction design. No ledger row is ever deleted. No join runs on a real brain before this exists.
+3. **Transaction.** The join is applied first on a copy inside the sleep transaction and commits only if the solved
+   predicate and the retention bound on earlier problems hold. Inside that transaction only, the readout is read with
+   a zero weight for the new unit, by name; elsewhere the G9 re-cut's "refused until rebuilt" stands. At scale the copy
+   shares weights and stages structure. The transaction copy is never flushed.
+4. **Crash order.** Judgment row, then the join row written ahead, then the apply. Boot replays joins and leaves in
+   lake order between posed events (F32 boot order: build, replay joins, restore, then fork).
+5. **Encoder row.** The target is the unit's own trained input row (option c), on condition that the 52-to-64 map is
+   a declared deterministic law and the row is journaled. If no such law exists at build time, the seed-law row is
+   used and this note says plainly that a joined unit inherits only its id and sign.
+6. **Build order.** First the missing wire: a persisted feed for `Brain.reservoir`, the live tick using it, with its
+   restore. The join is staged behind a named, pre-registered dev-seed contrast (joined vs kept feed-only, plus a
+   same-process re-read). If the join shows nothing, it is not built into the live path (P8).
+7. **Scale.** A structure checkpoint as a derived cache with a ledger watermark; the join row stores a digest of the
+   retired feed column; the per-tick full fingerprint is cached and recomputed only on a join or leave.
+8. **Landing.** The live writer and the restart restore land together, so neither is dormant. The D3 thread
+   (claude/project-thread-uuvpcs) owns the restore; sequencing goes through the coordinator.
+
+Blockers named: the encoder question with PR 14; copy-form transport (`transported_encoder`) overwriting a joined row.
+
+Losing positions, recorded: (a) join at admission; "a join can never be undone" (D, round 1); encoder option (c)
+without the declared-law condition (C, round 1).
+
+First run on the live brain stays Luan's own yes.
