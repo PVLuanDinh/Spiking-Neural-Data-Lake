@@ -30,3 +30,19 @@ Next (as decided at 22:28Z) came a research round for a published human cortex n
 value is tagged "assumed, not measured". A new measurement design is not pursued. Design-constant spacing is the
 fallback. Still the owner's own yes: anything that makes the live brain read the density, and any first live
 admission that writes positions into the real lake.
+
+**Dated line, 2026-12-05 23:20Z (A+B, merge of PR 36 1c1a0ef5 into PR 23; plan (a)).** The one code reader of grown
+units' x/y by distance is `grown_cascade.link_distance_um` (its one caller `check_wiring`, delay =
+floor(distance / um_per_step)). That file lives on PR 45 (claude/grown-cascade-design-1205) ONLY: grown_cascade.py
+is NOT in PR 23's tree; PR 45 stacks on PR 23 and has not been merged into it (an earlier relay that said "merged"
+was wrong). The reader fails closed: `check_wiring` refuses any link unless both ends' placement_source is in
+`MEASURED_PLACEMENT_SOURCES`, which is empty, and neither DENSITY_ASSUMED_SOURCE nor PLACEMENT_SOURCE is in it.
+- Adding ANY source to MEASURED_PLACEMENT_SOURCES is a change reviewed by both reviewers, and for a live home also
+  Luan's own yes. The source must state its density AND its um_per_step from the same measurement, because delays
+  depend on both.
+- An ASSUMED density (such as the adopted 1.1e5 per mm^2) may never enter that set. Links on assumed positions would
+  be a new design row under its own named set, and that row must state that distances scale by 0.495 and delays
+  roughly halve at 1.1e5 against 2.7e4.
+- The two reds live on PR 45, built by its owner: (1) DENSITY_ASSUMED_SOURCE and PLACEMENT_SOURCE are not in
+  MEASURED_PLACEMENT_SOURCES; (2) check_wiring refuses a link between two units placed under the adopted source and
+  writes nothing. Owed in BATTERY-OWED-PR23; PR 45 may not merge into anything headed for main until both are green.
