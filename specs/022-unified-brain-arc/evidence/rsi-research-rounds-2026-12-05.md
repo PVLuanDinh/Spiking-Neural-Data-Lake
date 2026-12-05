@@ -48,3 +48,25 @@
 - https://arxiv.org/pdf/2403.09066
 - https://arxiv.org/pdf/2107.05407
 - https://arxiv.org/abs/2505.05522
+
+## Round 3 -- "self-tuning is not recursive", and how others show a chooser improved (added after debate round 1 began)
+
+Same disclosure as above: web search and summarized page reads, not /webgrab.
+
+| source | what it says | what it means for G10 |
+|---|---|---|
+| Kirsch and Schmidhuber, "Eliminating Meta Optimization Through Self-Referential Meta Learning" (arXiv 2212.14392) | Meta-learning moves the design work up one level: a human-designed outer optimizer stays fixed, so the system is not self-referential. Their alternative lets a network modify itself with no explicit outer optimizer, selecting by performance. Evidence that modifications "improved future improvements": improvement RATE against hill climbing with tuned noise. The authors call their own evaluation "still minimalistic" (Cartpole, a bandit, 5 seeds). | The strongest objection to calling a self-tuned handful of values recursive: the keep-or-revert rule and the proposer's form are fixed and human-written. It supports the decided ladder (the word "recursive" only at rung 3) and the stated limit that the menu is authored (finding F4). Its measurement idea, rate against a tuned random-search baseline, is what SHAM-SELECT and TUNED-FIXED already do. |
+| Zelikman et al., "Self-Taught Optimizer (STOP)" (arXiv 2310.02304) | A scaffold program improves itself by calling a fixed language model; the improved improver is then applied to downstream tasks and compared with the seed improver. The authors say plainly it is "not full recursive self-improvement" because the model itself is not altered. | The improver is judged by transplanting it onto tasks it was not improved on and comparing with the seed improver. That is the TRANSPLANT arm (finding F3). It is also a precedent for naming the rung honestly. |
+| "Self-Improvements in Modern Agentic Systems: A Survey" (arXiv 2607.13104) | Separates updating parameters from updating the scaffold (prompts, memory, tools, control logic). Its marker of real self-improvement is that the improver is stored in, and editable as part of, what it improves. Warns of judges coupled to the policy and of collapse when a system trains on its own outputs; recommends version history with rollback, a separate evaluator, and external anchors. | Matches the sealed store and separate scorer (design rule 5) and the append-only archive. The "trains on its own outputs" warning applies to part (a): self-posed questions must be scored on problems the loop did not pose. |
+| Irie et al., "A Modern Self-Referential Weight Matrix That Learns to Modify Itself" (arXiv 2202.05780) | Found, not read beyond the title and listing. | Listed as a lead for rung 4 only; nothing is drawn from it. |
+
+**What round 3 changes.** Nothing in the decided ladder. It adds finding F3 (TRANSPLANT) and sharpens F4 (the
+authored menu). It also says, against the author's r0 position, that the field's own authors decline the word
+"recursive" for systems of the R-B shape.
+
+### Sources added
+
+- https://arxiv.org/pdf/2212.14392
+- https://arxiv.org/abs/2310.02304
+- https://arxiv.org/pdf/2607.13104
+- https://arxiv.org/pdf/2202.05780

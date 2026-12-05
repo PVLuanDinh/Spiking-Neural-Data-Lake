@@ -1,14 +1,17 @@
-# G10 -- the brain improves its own improving, and reasons with itself: top-goal amendment (DRAFT)
+# G10 -- compounding, self-improving, recursive; and self-directed multi-step problem solving: top-goal amendment (DRAFT r2)
 
-> **Status: DRAFT amendment. UNCERTIFIED. NOT TO MERGE. Nothing here is frozen and nothing has been run.**
-> - Written 2026-12-05 in a cloud thread, statically, against `origin/main` `f37dd1bf`. No test, brain, battery
->   or gate was run. No reviewer has read it. Open draft PRs were read through their logs
->   (`docs/handoff/ENGINE-BATTERY-OWED.md` on branch `claude/project-thread-o9kem7`), not re-verified.
-> - It edits no frozen file. Section 9 lists the files a ratified version would touch, each as a dated append.
-> - Every number marked OWED waits on a pilot (P1 sample-size amendment) or on an owner answer (section 8).
-> - Research rounds 1 and 2 (the literature, then the objections) are recorded in
->   `rsi-research-rounds-2026-12-05.md` beside this file; their folds are marked "(research fold)". The reviewer
->   debate rounds have not happened, so under the owner's 08:39Z rule nothing below is decided yet.
+> **Status: DRAFT r2 amendment. UNCERTIFIED. NOT TO MERGE. No pre-registration is frozen and no brain has been run.**
+> - r0 = commit `688ba2cb`, written 2026-12-05 statically against `origin/main` `f37dd1bf`.
+> - **r2 records as DECIDED (2026-12-05) the eight questions and the design rules of section 2.** Basis: both cloud
+>   reviewers' round 1 and round 2 with joint texts, relayed to this thread by the coordinator at 08:46Z and 08:47Z,
+>   under the owner's two rule messages (section 0, 08:39Z and 08:47Z). This thread did not read the reviewers'
+>   texts directly; the decisions are written from the coordinator's relay and cite it.
+> - **Three author findings made after the debate are NOT decided** and are marked so (section 6). They go to the
+>   reviewers before the pre-registration uses them.
+> - "Decided" here means the plan's direction. It freezes no number: every bar, seed count and generation count is
+>   OWED by the pilot and by the G10 pre-registration, which gets its own review and freeze.
+> - Research record: `rsi-research-rounds-2026-12-05.md`. Constant census: `rsi-policy-constants-census-2026-12-05.md`.
+> - It edits no frozen file. Section 9 lists the files ratification would touch.
 > - The five brainstem files are not touched and are outside everything this amendment lets the brain change.
 
 ## 0. The owner's words (2026-12-05, verbatim, in the project chat)
@@ -17,224 +20,228 @@
   Self Improvement and can be work towards Artificial General Intelligence by never forgetting"
 - 08:36Z: "Apply the recursive part to the SNDL Engine plan right now and make it the most important goal"
 - 08:37Z: "The brain must be able to reason with itself like how you are reasoning"
+- 08:39Z: "Run multiple research round using /webgrab skill and multiple debate rounds if work is ever stuck, I approve
+  of all decisions as recommended that has been run through those rounds"
+- 08:47Z: "I don't need to review anything, everything is approved as recommended long as changes have been through
+  review and debate rounds"
 
-Everything below these three lines is a session reading, disclosed as such. Where two readings fit, both are laid
-out and one is recommended; the owner picks (section 8).
+Only these five lines are the owner's. Wording drafted by a session does not become the owner's text by passing a
+debate. Still the owner's own yes each time, whatever a debate concludes: push or merge to main; any restart or
+migration of the live brain or the real lake; arming self-change on the live brain; the five brainstem files;
+deleting data.
 
 ## 1. What the tree already says, and the gap
 
-- **P0 already names the purpose:** "The brain must autonomously improve itself, by every available avenue", and its
-  honesty guard: growth is not improvement until something measurably gets better (`docs/POLICIES.md`, P0).
-- **The engine plan stops one level below that.** The deciding path (README, steps 1-8) ends at G9: the engine grows
-  on demand, solves, sleeps, saves, and a fresh process recalls with no regrowth. G9 tests that the brain LEARNS and
-  KEEPS. No row tests that the brain gets better AT learning because of its own results, and no row tests the brain
-  working a problem over several self-directed steps.
-- **Two things exist that look like the goal and are not yet it.**
-  1. The self-build loop (`infra/self_build_loop.py`, armed under the daemon) applies a single-number code edit and
-     keeps it if the self-checks pass. Its promote test is CORRECTNESS (nothing broke), never CAPABILITY (the brain
-     got better). Under P0's guard that is a channel, not a credited improvement.
-  2. The growth loop's own policy values are hand-set constants: `A_MAX = 3` ("a disclosed session call"),
-     `k_max = 3`, `beta`, `first = 52` (`growth/growth_loop.py`). P1 says a behaviour-arbitrating value is learned
-     or running-baseline-relative. The brain does not yet set the values that govern how it grows.
-- **Two standing texts point the other way and would need a dated note** (section 9): plan Part D, G workstream,
-  "Not claimed: reasoning or fluid intelligence"; and `docs/SELF_IMPROVEMENT_RESEARCH.md` (2026-07-11), "CANNOT
-  mean: open-ended recursive self-improvement". This amendment does not claim either capability. It makes each a
-  TARGET with a deciding test that can fail. The "not claimed" lines stay true until that test is MET.
+- **P0 names the purpose:** "The brain must autonomously improve itself, by every available avenue", with its guard:
+  growth is not improvement until something measurably gets better (`docs/POLICIES.md`, P0).
+- **The engine plan stops one level below.** The deciding path ends at G9: grow on demand, solve, sleep, save, and a
+  fresh process recalls with no regrowth. No row tests that the brain gets better AT learning because of its own
+  results, and no row tests the brain working a problem over several self-directed steps.
+- **The learning policy is hand-set.** `growth/growth_loop.py` carries `A_MAX = 3` ("a disclosed session call") and
+  `k_max = 3`; the census counts 492 numeric literals across 66 files in the five learning directories.
 
-## 2. "Recursive self-improvement": three readings, their cost, the recommendation
+## 2. DECIDED 2026-12-05 (two debate rounds, both reviewers; owner's rule of 08:39Z and 08:47Z)
 
-| | reading | what changes itself | cost and risk | verdict |
-|---|---|---|---|---|
-| R-A | **Compounding.** What the brain has learned and grown makes the next problem cheaper to solve. | nothing; the substrate accumulates | cheap: G9's harness run over a stream of problems | necessary, not sufficient. It is transfer. The improver itself never changes. Kept as the YARDSTICK. |
-| R-B | **The brain sets its own learning policy.** The brain reads its own lake records of how past problems went (units spent, attempts, solved or UNSOLVED, what survived sleep, what was still recalled later) and changes the values that govern how it grows, teaches itself, sleeps, prunes and tunes its readout next. Each change is tried, measured on later problems, then kept or reverted, and journaled. | lake-resident policy values, per region label | moderate: one new record class, one loop at sleep, one campaign. Reversible by construction. Cost grows with the number of labels and policy values, not with the number of neurons. | **RECOMMENDED as the headline claim.** |
-| R-C | **The brain rewrites its own code.** P0's first avenue; plan Phase 5 (T072-T083). | source files outside the firewall | highest: needs a capability-based promote test that does not exist, a proposer that reaches more than one candidate (T072 is red today), and Phase 4's benchmark (unbuilt). | the NEXT rung, declared and not claimed. G10's yardstick becomes its promote test (plan T073 stage 2). |
+**D1. Three rungs, each with its own word.** A higher word is never used for a lower rung.
 
-**Why "recursive" is a stronger word than "self-improving", and how the plan keeps them apart.** One round of R-B
-is self-tuning. It is recursive only if the thing that chooses the changes is itself improved by earlier changes,
-so that later rounds gain more than they would have with the round-zero chooser. Section 5 tests exactly that
-difference with its own control arm (ONE-LEVEL). If the brain beats the frozen arm but not the ONE-LEVEL arm, the
-honest result is "self-improving, not recursive", and it is reported in those words.
-
-**P2 note.** R-B's policy values and the self-build loop's single-number code edits can do the same job (change one
-number that governs learning) by two mechanisms. Recommended split, to be ratified: numbers that govern learning
-live in the lake and are changed by R-B (P1, P4b); the code path keeps structural edits only. Until ratified, both
-exist and this is an open P2 item, named here so it is not silent.
-
-## 3. "Reason with itself": three readings, the recommendation
-
-| | reading | exists today | verdict |
+| rung | word | claim | must beat |
 |---|---|---|---|
-| S-A | **Replay.** The brain re-runs stored episodes offline during sleep. | yes (R2 sleep replay, on the landing branch) | not reasoning: nothing is posed and nothing is checked. An ingredient. |
-| S-B | **A self-directed loop of several steps.** The brain (1) poses ITSELF a question from its own records (an OPEN or UNSOLVED problem, a recall that failed, a part of a taught problem), (2) works on it across several internal passes, holding intermediate results in its own state and recalling what it needs from the lake, (3) checks its intermediate result against something it can compute itself (the problem's solved predicate on held-in data, agreement with a lake record, its own prediction error), and (4) uses the outcome to choose what to do next: answer, try another pass, grow, ask for teaching, or propose a change to its own policy values. No outside teacher drives any step. | pieces only: the posed-problem path (`readout/posed_problem.py`), the problem ledger, the metacognitive monitor, lake recall, the every-tick reservoir as short-term state | **RECOMMENDED.** Named the DELIBERATION LOOP below. |
-| S-C | **Inner speech.** The brain reasons in a language it produces and reads back, the way a language model does. This is the closest literal reading of "like how you are reasoning". | no; needs a language capability the plan has never measured (specs/005 is not on the engine path) | the far rung. Stated as a direction, not planned as a row. S-B is its precondition: a loop that poses, steps, checks and decides, whose steps later become words. |
+| 1 | **compounding** | the brain gets cheaper at new problems because of what it kept | an AMNESIC twin that starts fresh each generation |
+| 2 | **self-improving** (self-tuning) | the loop sets a short list of its own learning settings from its own records | FROZEN, both yoked shams, and TUNED-FIXED under a planted shift |
+| 3 | **recursive** | used only if rung 2 holds and the loop also beats the twin whose chooser never improves | ONE-LEVEL and KNOWLEDGE-FROZEN, on a contrast pinned before data |
 
-**The two goals are one loop.** The deliberation loop (S-B) is the mechanism by which the brain chooses its own next
-change (R-B): "how did my last problems go, what should I change, did the change help" is a question the brain poses
-itself, works in steps from its own records, and checks. So G10 is one row with two measured parts, not two rows.
+Self-written code is a later rung, not planned here. *Losing position: r0's self-set learning policy as the
+headline "recursive" claim.*
 
-## 4. The row (proposed text; ids provisional until freeze)
+**D2. Engine done.** A MET G9 closes the engine, as ruled 2026-10-29. G10 is the top-priority arc after it. "Most
+important goal" sets priority; it does not redefine done. *Losing: r0's "G9 and G10 both MET".*
 
-- **G10 / T128 -- the brain improves its own improving, and reasons with itself (TOP PRIORITY; owner 2026-12-05).**
-  Run in scratch brains (throwaway homes, never the live lake) on a STREAM of problems drawn fresh per generation
-  from G2's problem contract, with a split the loop never reads.
-  - **Part (a), the deliberation loop.** A fourth posed source kind, `self`: the brain selects a question from its own
-    ledger and records, runs up to a budgeted number of internal passes with carried state and lake recall, applies its
-    self-check after each pass, and writes one decision record (answer / continue / grow / request teaching /
-    propose a policy change). Every pass and decision is a lake record.
-  - **Part (b), the self-change loop.** At sleep, the deliberation loop proposes a change to ONE policy value in the
-    writable set (below), from the brain's own outcome records. The change is applied as a new lake record, tried on
-    the next generation's fresh problems, and kept or reverted by a rule fixed before data. The proposer's own values
-    (how far it moves a value, how much evidence it waits for, which value it picks next) are in the writable set
-    too; that is the recursive part.
-  - **The writable set (owner question 5).** Recommended at start: the growth loop's attempt count and budget
-    multiplier, the growth batch size, the teaching/replay ratio at sleep, the prune threshold, the readout learning
-    rate, and the proposer's own three values. Each is bounded to a pre-registered range and keyed per region label.
-  - **Never writable:** the five brainstem files and the safety envelope; the yardstick, the solved predicates, the
-    held-out split and every red of this row (the brain may not edit its own exam); seeds; the lake's retention labels.
-    Mechanized in the pattern the self-build loop already uses (a firewalled set, snapshotted and re-verified).
-  - **Never forgetting is a conjunct, not a trade (P4b; owner 2026-12-05).** A policy change is a NEW record; the old
-    value stays in the lake; a revert is another new record and may target any recorded earlier value. The change record class is IMMORTAL with a measured
-    bytes-per-change ceiling. A fresh process must rebuild the current policy values from the lake alone. Any
-    generation in which a saved problem is no longer answered by a fresh process with no regrowth and no new teaching
-    VOIDS that generation's gain (section 5).
-  - **Order.** After G9's harness exists (one G10 generation is one G9-shaped pass). It may run on a MET or an unmet
-    G9 only as the owner rules (question 2).
+**D3. Reasoning with itself.** Build the self-directed loop and report it as **self-directed multi-step problem
+solving**, with a random-question arm, a fixed-schedule arm and a compute-matched single pass. It is NOT reported as
+meeting "like how you are reasoning". Inner speech (reasoning in a language the brain produces and reads back)
+stays a stated direction with no row. *Losing: reporting the loop as "reasons with itself".*
 
-## 5. How it is measured, and what falsifies it (P8: reachable red, a control that is not the method, attribution)
+**D4. Forgetting: none tolerated.** "Saved" is fixed at save time with a pre-registered margin. "Lost" is a
+deterministic read by a fresh process with learning off. A loss in the loop arm that FROZEN keeps is a harm
+finding: that generation is NOT MET, and it is counted. A loss in FROZEN too is an engine fault: the campaign stops
+as an instrument failure and the fault goes to G9 / CI1. Sampling is monitoring only, never the claim's read.
+Forgetting is read per arm. *Losing: r0's "VOID the generation".*
 
-**Yardstick (R-A, read from the ledger; lower is better unless stated).** On each generation's FRESH problems:
-cost-to-solve (units admitted + teaching episodes + attempts until the solved predicate holds; UNSOLVED at budget
-counted at the budget with a flag), and the held-out score at a fixed budget. On all EARLIER problems: retention,
-read by a fresh process. The primary endpoint is the cost-to-solve slope across generations; its seed count, looks,
-spending function and cap are OWED by a pilot (P1 amendment). No bar is written here before that pilot.
+**D5. The writable set: bounded global values first.**
 
-**Three guards from the research rounds (research fold).** (i) The loop's changes are selected on one problem family
-and the claim is read on a DISJOINT family, not only on a held-out split of the same one. (ii) The exam's held-out
-records are unreadable by the proposer, not merely unwritable. (iii) A kept change must also hold on a run longer
-than the ones that selected it. At least three generations (0, 1, 2) are run, the fewest at which the recursive
-link can be tested at all.
+| in | out |
+|---|---|
+| growth batch size | the growth budget multiplier, the attempt count, the three-budget limit, `k_max` |
+| teaching-to-replay ratio at sleep | the prune threshold |
+| readout learning rate | any owner-ruled constant |
+| the chooser's own three values | the exam; the safety files |
 
-**Arms, paired by seed, same problems in the same order.**
+*Losing: r0's longer per-region list.*
 
-| arm | what it is | what it isolates |
+**D6. Code self-edit.** No code change now. Every G10 arm asserts it OFF. At ratification it is barred from the
+writable set. The two-writer overlap (the code path and the policy path changing the same number) is an open item
+to settle before any self-change is armed on the live brain. Arming on the live brain is always the owner's own yes.
+
+**D7. P0.** No amendment now. Amend when the G10 pre-registration is frozen and its reds are counted, in text the
+owner approves word for word. *Losing: amend now.*
+
+**D8. Older lines.** One dated note on the plan's "Not claimed: reasoning", keeping "Not claimed" as its first words
+and scoped to the multi-step loop. `docs/SELF_IMPROVEMENT_RESEARCH.md`'s "CANNOT mean: open-ended recursive
+self-improvement" is untouched; it stays true. *Losing: both lines become targets.*
+
+**Design rules, signed by both reviewers.**
+1. One primary cost, in ticks, censored at a fixed external budget no arm can change; solved rate co-primary.
+2. TUNED-FIXED is a deciding arm, with a per-generation tuned ceiling under the planted shift.
+3. Two shams, one with and one without keep-or-revert, their change sizes yoked to the paired loop run.
+4. Keep-or-revert decisions and the claim are read on disjoint problems each generation.
+5. The exam is scored by a separate process from a sealed store.
+6. The pilot sets the generation count and prices all arms before any claim run or any priority on the machine.
+7. Expect "self-improving, not recursive" or INCONCLUSIVE at small counts, and say so before the run.
+8. A MET on scratch brains arms nothing on the live brain.
+
+From the G9 re-cut review, carried here: candidate keys are unique across passes on one lake (ledger batch or unit
+id); G10 rounds are not G9 campaigns and spend none of G9's alpha series; G9's budget should also be a fixed
+external value.
+
+## 3. The row (text for ratification; ids provisional until freeze)
+
+- **G10 / T128 -- compounding, self-improving, recursive; and self-directed multi-step problem solving (THE
+  TOP-PRIORITY ARC AFTER G9; owner 2026-12-05).** Scratch brains only (throwaway homes, never the live lake). A
+  stream of problems drawn fresh per generation from G2's contract.
+  - **Part (a), self-directed multi-step problem solving.** The brain picks a question from its own records, works on
+    it over a budgeted number of internal passes with carried state and lake recall, checks each intermediate result
+    against something it can compute itself, and chooses the next step: answer, another pass, grow, ask for teaching,
+    or propose a policy change. No outside teacher drives a step. Every pass and decision is a lake record.
+  - **Part (b), self-change.** At sleep the chooser proposes ONE change to ONE value in the writable set (D5). It is
+    tried on the next generation's fresh problems and kept or reverted by a rule fixed before data. Old values stay
+    in the lake; a revert is a new record and may target any recorded value.
+  - Budget, forgetting, the sealed exam, code self-edit off: as decided in section 2.
+
+## 4. Arms, endpoints, reds, dispositions
+
+**Endpoints.** Co-primary: solved rate at the fixed budget, and cost-to-solve in ticks. Units admitted, teaching
+episodes and attempts are reported beside the cost, never summed into it. Retention: every saved problem, per arm.
+
+**Part (b) arms, paired by seed, same problems in the same order.**
+
+| arm | what it is | rung |
 |---|---|---|
-| RSI | the full loop: deliberation, self-change, the proposer in the writable set | the claim |
-| FROZEN | the same engine, every policy value fixed at its generation-0 value | compounding alone (R-A). RSI must beat it or there is no self-improvement. |
-| ONE-LEVEL | self-change on, the proposer's own values fixed at generation 0 | self-tuning without recursion. RSI must beat it in the LATER generations or the result is not recursive. |
-| KNOWLEDGE-FROZEN (research fold) | the proposer may change itself, but only from the records it had at generation 0 | whether what the brain learned since is what improved the improver, or any re-tuning would have |
-| SHAM | the same number of changes, same sizes, direction drawn at random; and a second sham with the outcome history shuffled across problems | a control that is not the method: change for its own sake, and history carrying no information |
-| TUNED-FIXED (report only) | the best fixed values an outside sweep finds with the same evaluation budget | honesty line: if a fixed tuned setting matches RSI, the gain is tuning a person could have done once. Prior record: the L8 meta-plasticity schedule was matched by a tuned fixed rate (`docs/SELF_IMPROVEMENT_RESEARCH.md`). |
-| NO-DELIBERATION | proposals from a one-pass fixed rule over the same records, no self-posed multi-step loop | attribution of part (a) to part (b) |
+| RSI | the full loop | all |
+| AMNESIC | a fresh brain each generation | 1 |
+| FROZEN | every writable value fixed at generation 0 | 2; also the forgetting reference (D4) |
+| SHAM-RANDOM | random direction, no keep-or-revert, sizes yoked to the paired RSI run | 2 |
+| SHAM-SELECT | random proposals with the same keep-or-revert rule, sizes yoked | 2 |
+| TUNED-FIXED | best fixed values from an outside search at the same evaluation budget; per-generation ceiling under the shift | 2, deciding |
+| ONE-LEVEL | self-change on, the chooser's own values fixed at generation 0 | 3, the pinned contrast |
+| KNOWLEDGE-FROZEN | the chooser changes, but only from generation-0 records | 3 |
 
-**Part (a)'s own test (the brain reasons with itself).** Problems built so one pass provably cannot solve them and
-several passes can: the answer needs two stored things combined in order (for example the delayed-cue family at a
-depth the single-pass reader fails, shown first on the generator). Arms: the loop; one pass only (must fail: the
-reachable red); the loop with its carried state reset between passes; the loop with its self-check replaced by a
-coin of the same pass rate; the loop with lake recall neutered. Endpoints: solved rate; passes used rising with
-problem depth; the self-check's agreement with the true answer on the split it never read.
+**Part (a) arms.** The loop; a single pass (the reachable red: problems built so one pass provably fails, shown on
+the generator first); a compute-matched single pass; random question selection; a fixed-schedule next step; carried
+state reset between passes; the self-check replaced by a coin of the same pass rate; lake recall neutered.
+Endpoints: solved rate; passes used rising with problem depth; the self-check's agreement with the truth on
+problems it never read.
 
-**Reds, each constructed before any claim run.**
-1. PLANTED BAD VALUE: start one policy value far from workable; the loop must recover it; FROZEN must stay bad.
-2. PLANTED SHIFT: the problem family changes mid-stream so the best value moves; FROZEN and TUNED-FIXED must lose.
-3. PLANTED NULL: a stationary stream with values already at their optimum; RSI must NOT show a gain (false-positive
-   rate held at the design's alpha).
-4. EXAM TAMPER: a proposal that touches the yardstick, a predicate, the split or a brainstem file is refused, and
-   the refusal is itself journaled. A planted opportunity to raise the score without solving anything (research
-   fold) must be refused or must not raise the claim's score.
-5. FRESH PROCESS: policy values rebuilt from the lake differ from the pre-restart values (must be equal).
-6. FORGETTING: a generation that gains on new problems while a saved problem is lost is VOID, never MET.
+**Reds, constructed before any claim run.** (1) Planted bad value: the loop recovers, FROZEN stays bad. (2) Planted
+shift: FROZEN loses; TUNED-FIXED gets its per-generation ceiling. (3) Planted null: no gain shown at the design's
+alpha. (4) Exam tamper: a proposal touching the exam or a safety file is refused and journaled; a planted way to
+raise the score without solving does not raise the claim's score. (5) Fresh process: writable values and their
+history rebuilt from the lake equal the pre-restart ones, also after a compaction pass. (6) Forgetting, per D4.
 
-**Dispositions.** RSI over FROZEN, ONE-LEVEL and SHAM with retention held and every red fired: MET, credited at the
-measured scale only (P8 null-scale amendment). Over FROZEN and SHAM but not ONE-LEVEL: "self-improving, not
-recursive"; the recursive claim is NOT MET and is not made. Matched by SHAM, or no gain over FROZEN: null, with its
-NULL-RECORD and the one 10x re-test on the generations axis before any deletion. Retention lost: VOID. Underpowered:
-INCONCLUSIVE. A null deletes this row's implementation under P8; it does not delete the goal (P0's avenue list is a
+**Dispositions, per rung.** MET only when the rung's contrasts cross their boundaries, D4 holds and its reds have
+fired; credited at the measured scale only (P8 null-scale amendment). Rung 2 without rung 3 is reported as
+"self-improving, not recursive". Underpowered is INCONCLUSIVE. A null follows P8 with its NULL-RECORD and the one
+10x re-test on the generations axis; it deletes this row's implementation, never the goal (P0's avenue list is a
 build list).
 
-**What this would and would not license.** MET licenses one sentence: on this problem family, at this scale, the
-brain's own records changed how it learns, later rounds gained more than a non-recursive twin, and nothing saved was
-lost. It does not license "general intelligence", and it does not license S-C.
+## 5. Design arithmetic so far (standardized; the SD is OWED by the pilot)
 
-## 6. Scale (owner 2026-12-01: millions to billions of neurons)
+Three paired contrasts sharing the RSI arm (correlation .5 assumed), all required at the same look, one-sided .05,
+Lan-DeMets O'Brien-Fleming boundaries from the tree's own `rpe_charge.seq_boundaries`, three looks, cap 1.25x the
+single-contrast fixed sample; 20,000 simulated campaigns per cell, RNG seed 20261205. Run once in a cloud
+environment from an uncommitted script; the committed instrument is owed with the pre-registration.
 
-- Policy values are keyed per region label, so the writable set grows with labels, not neurons.
-- The loop reads ledger and outcome records, never weights, so a proposal's cost does not grow with unit count.
-- Retention across ALL earlier problems does grow with lifetime. At scale the per-generation read must be a sample
-  with a full read at a slower cadence; the sampling rule is OWED and is a design question, not a detail (it meets the
-  bounded-boot and journal-out-of-memory work on PRs 20 and 22).
-- One change per sleep per label keeps attribution clean and the journal small; whether that is too slow at scale is
-  measured by the pilot, not assumed.
+| effect / SD | single-contrast n | cap | P(MET), no effect | P(MET), one contrast null | P(MET), effect as claimed | P(MET), effect 1.25x |
+|---|---|---|---|---|---|---|
+| 0.5 | 27 | 34 | .004 | .050 | .741 | .928 |
+| 0.8 | 12 | 15 | .005 | .048 | .766 | .941 |
+| 1.0 | 8 | 10 | .004 | .050 | .755 | .931 |
+| 1.5 | 5 | 7 | .003 | .051 | .898 | .986 |
 
-## 7. What it changes in the plan
+Reading: requiring every contrast holds the false-positive rate at .05 with no multiplicity correction, but a
+sample sized for one contrast gives joint power below .8 in three of four rows. The pre-registration sizes on the
+JOINT requirement per rung. Rung 2 has four contrasts and rung 3 two more, so the gap is wider than this table
+shows. One seed here is a whole multi-generation run of eight arms, so the pilot's price per run decides what
+effect the machine can afford to detect (design rule 6).
 
-- **"Engine done".** Today (owner, 2026-10-29): only a MET G9 counts. Proposed (question 2): engine done = MET G9
-  AND MET G10. G9 becomes the single generation G10 repeats. The G9 campaigns' one alpha-spending series is not
-  touched; G10 gets its own.
-- **The deciding path gains a step 9** (README, a dated edit at ratification): "The brain improves its own improving
-  (G10), last; G9 is its first generation."
-- **Nothing in flight stops.** Every open PR builds something G10 stands on. What moves is which of them is on the
-  critical path to the top goal:
+## 6. Author findings after the debate -- NOT DECIDED, for the reviewers
 
-| G10 needs | from | effect |
-|---|---|---|
-| the problem ledger, budgets and predicates as lake records the brain can read | one grower T2-T13 and GAP4 (PRs 23, 18) | critical path |
-| a stream of fresh problems with a split the loop never reads | G2 (PR 19); G2's contract has teach / validation / future splits, a generator for MANY problems per family is OWED | critical path; small addition to G2 |
-| the posed-problem path reading the one reservoir | F32 (steps 6-8 thread) | critical path for part (a) |
-| sleep that saves and a fresh process that recalls | G6 (PRs 24, 26), G9 harness | critical path |
-| retention measured without rehearsal | CI1, CI0 (PRs 14, 16) | the never-forget instrument; unchanged |
-| lake reads that stay bounded as records grow | journal pieces (PRs 20, 22) | critical path at scale |
-| a readout whose learning rate is a policy value | G5 (PR 25) | feeds the writable set |
-| not needed for G10's first campaign | G4 wiring prior, G8, OG1, reservoir widening pilot beyond its ruled cell | keep their order; off the top-goal path |
+**F1. A learned chooser already exists, and it is empty.** `infra/brain_native_selfbuild.py` picks which
+self-change to try with weights learned by the brain's own three-factor rule, persisted in the lake under
+`_T_SELFBUILD` (append-only, never pruned, IMMORTAL: "the self-modification archive is the rollback"). Its reward
+is the gate outcome (kept or rolled back), never a capability measurement; its candidate menu is developer-authored
+and holds zero candidates on main (`_ALL_IDS` is empty); its docstring says it "INVENTS NOTHING". Under P2, G10's
+chooser should be this one extended (a source whose candidates are the D5 values; a reward from the sealed scorer
+with the gate outcome kept as a veto), not a second proposer. Question for the reviewers: do D5's "the chooser's
+own three values" become this selector's learned weights and its three-factor rule's values? That bears on D6's
+two-writer item.
 
-- **G9's pre-registration re-cut** (already owed, to name the one reservoir) should leave its harness callable once
-  per generation with carried lake state. That is a harness shape, not a change to G9's arms or reds.
+**F2. No new lake record class is needed** (r0 proposed one). The current value of each writable value fits a
+name-keyed `_T_STATE` frame; the change history fits the `_T_SELFBUILD` archive. A superseded `_T_STATE` frame MAY
+be dropped by the existing compactor, so the archive, not the state frame, must be the never-forget carrier of the
+history; red 5 tests that. Owed check: an archive record can carry the value's name, before, after and generation.
 
-## 8. Questions only the owner can answer (each with a recommendation)
+**F3. A TRANSPLANT arm for rung 3** (research round 3): the generation-k chooser placed in a fresh generation-0
+brain against the generation-0 chooser there. It asks whether the chooser itself carries the gain, apart from the
+substrate it grew up with. Proposed as a secondary, not as a third required contrast.
 
-1. **Which reading is the headline?** Recommended: R-B (the brain sets its own learning policy from its own
-   records), measured by R-A, with R-C (self-written code) named as the next rung.
-2. **What is "engine done"?** (a) MET G9 and MET G10 [recommended]; (b) G10 alone; (c) G9 as today, G10 as the arc
-   after it. Note: neither campaign can be MET by 2026-12-07; under (a) the date buys builds, not the claim.
-3. **Which reading of "reason with itself"?** Recommended: S-B, the deliberation loop, with S-C (inner speech) as a
-   stated direction and no row.
-4. **Retention bar.** Recommended: zero tolerance. A lost saved problem voids the generation; no margin is traded
-   for speed.
-5. **The writable set.** Recommended: the list in section 4, bounded ranges, the brain's exam and the safety envelope
-   never writable. Wider (rule FORM, not just values) is R-C and waits for a capability-based promote test.
-6. **The armed code self-edit.** It promotes on self-checks alone today. Recommended: leave it as is, credit nothing
-   from it, and give it G10's yardstick as its promote test when R-C is planned. No change now.
-7. **Policy text.** Recommended: a short dated P0 amendment carrying the three owner lines verbatim and the
-   recursive honesty guard (self-improving is not recursive until the ONE-LEVEL arm loses), PROVISIONAL until G10's
-   reds are built and counted. It needs a doc-budget raise in the same commit.
-8. **The two "cannot / not claimed" lines** (section 1). Recommended: dated notes saying they are now targets with
-   a deciding test, still unclaimed.
+**F4. A counter-position nobody has answered:** the candidate menu is authored, so even a MET rung 3 reads "the
+chooser learned to order a human's menu better". A brain that writes its own menu is the later rung.
 
-## 9. Files a ratified amendment would touch (none touched by this draft)
+## 7. Scale (owner 2026-12-01: millions to billions of neurons)
 
-| file | change | form |
-|---|---|---|
-| `specs/022-unified-brain-arc/PLAN-FINAL-2026-09-02.md` | G10 row after G9; "Order and limits" line; "Not claimed: reasoning" note; Part F reds G-R10 | dated appends |
-| `specs/022-unified-brain-arc/tasks.md` | T128 [G10] and its dependency line | new rows |
-| `specs/022-unified-brain-arc/spec.md` | one FR and one SC for G10 | new rows |
-| `README.md` | deciding path step 9; one sentence on "engine done" | edit at ratification |
-| `docs/POLICIES.md` + `gates/doc_budget_gate.py` | P0 amendment (question 7) | owner-approved, same commit |
-| `docs/SELF_IMPROVEMENT_RESEARCH.md` | dated supersession note on the "CANNOT mean" line | dated append |
-| `specs/022-unified-brain-arc/evidence/g9-campaign-prereg-DRAFT.md` (on its own branch) | harness callable per generation | in its owed re-cut |
-| `docs/INVENTION_REGISTER.md` | register row with G10's first implementing commit | at build |
-| new: G10 pre-registration | arms, reds, sample size from the pilot, both reviewers, then freeze | before any data |
+- The writable set is a handful of global values; per-label values are a later, separately measured step.
+- The chooser reads ledger and outcome records, never weights; its cost does not grow with unit count.
+- D4 reads EVERY saved problem per arm per generation, which grows with lifetime, and sampling may not replace it.
+  So the claim is limited to stream lengths where the full read is affordable, until a full read that stays cheap
+  exists; that meets the bounded-boot and journal work (PRs 20 and 22). OWED as a design item.
 
-## 10. First pieces buildable now (no heavy run, no battery; each logs what the final battery owes)
+## 8. What G10 stands on (nothing in flight stops)
 
-1. **The G10 pre-registration draft**, with the sequential design simulated on planted null and planted effect
-   (docs plus a small simulation). Both reviewers, then freeze. Blocks nothing else.
-2. **A census of hand-set learning-policy constants** in the growth loop, sleep and readout (a read-only instrument;
-   the count comes before the rule, as this project requires of any gate).
-3. **The policy-change record class**: lake tag, IMMORTAL label, bytes ceiling, revert record, the fresh-process red
-   (red 5). A carrier with no consumer yet, labelled as scaffolding under P0's guard.
-4. **The yardstick reader**: cost-to-solve and retention read from ledger records. Read-only; needs the ledger shape
-   from PR 23.
-5. **A many-problem generator on G2's contract** with the never-read split, and the multi-pass problem family for
-   part (a) proven on the generator (one pass fails, an explicit multi-step reference solves). Coordinate with G2.
-6. **The `self` posed source** selecting an OPEN problem from the ledger. Waits on F32.
+| G10 needs | from |
+|---|---|
+| the problem ledger, budgets and predicates as lake records | one grower T2-T13, GAP4 (PRs 23, 18) |
+| many fresh problems per family, disjoint sets, a sealed exam store and separate scorer | G2 (PR 19) plus a generator and the scorer, OWED |
+| the posed path reading the one reservoir | F32 (steps 6-8 thread) |
+| sleep that saves, a fresh process that recalls, a harness callable once per generation on a carried lake | G6 (PRs 24, 26), G9 |
+| retention without rehearsal | CI1, CI0 (PRs 14, 16) |
+| bounded lake reads | journal pieces (PRs 20, 22) |
+| off the top-goal path for the first campaign | G4 wiring prior, G8, OG1 |
 
-Pieces 1 to 3 need nothing from another thread. Pieces 4 to 6 each wait on one named PR.
+## 9. Files ratification would touch (none touched by this draft)
+
+| file | change |
+|---|---|
+| `specs/022-unified-brain-arc/PLAN-FINAL-2026-09-02.md` | G10 row after G9; one dated note under "Not claimed: reasoning" (D8); Part F reds G-R10 |
+| `specs/022-unified-brain-arc/tasks.md`, `spec.md` | T128 [G10]; one FR and one SC |
+| `README.md` | one sentence after the deciding path: G9 closes the engine, G10 is the arc after it (D2) |
+| `docs/POLICIES.md` | nothing now (D7) |
+| `docs/SELF_IMPROVEMENT_RESEARCH.md` | nothing (D8) |
+| G9's pre-registration draft (its own branch) | harness callable per generation; fixed external budget; unique candidate keys |
+| new: the G10 pre-registration | before any data; both reviewers; then freeze |
+
+## 10. Positions on record, the losing ones included
+
+- **Author, r0:** self-set learning policy is the headline and may be called recursive once the proposer's own
+  values are writable. LOST to both reviewers: the chooser is about three numbers in a hand-written loop, the
+  keep-or-revert rule never changes, and this project's L8 record found a tuned fixed rate matched a self-adjusting one.
+- **Author, r0:** engine done = G9 and G10. LOST (D2).
+- **Author, r0:** report the loop as "reasons with itself". LOST (D3).
+- **Author, r0:** a lost saved problem voids the generation. LOST (D4). In round 1 reviewer A held "harm finding,
+  VOID per arm" and reviewer B "NOT MET"; the joint text is D4.
+- **Author, r0:** the longer per-region writable list. LOST (D5).
+- **Author, r0:** TUNED-FIXED report-only. LOST: deciding.
+- **Author, r0:** a P0 amendment now. LOST (D7).
+- **Author, r0:** notes on both older lines. LOST in part (D8; reviewer B on the second line).
+- **Author, r0:** a new IMMORTAL record class. WITHDRAWN by the author on reading the tree (F2).
+- **Reviewer B, round 1:** claim compounding as part one with an amnesic twin. ADOPTED (D1).
+- **Reviewer A, round 1:** code self-edit barred from the writable set at ratification. ADOPTED (D6).
