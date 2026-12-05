@@ -26,9 +26,21 @@ import zlib
 import numpy as np
 
 from snn_data_lake.gates.unit_label_gate import require_admissible
-from snn_data_lake.growth.placement import place_labeled
-from snn_data_lake.growth.wiring_prior import RecordRefused, _check, attach_probabilities
+from snn_data_lake.growth.placement import (
+    DEPTH_BANDS,
+    LAYER_E_FRACTION,
+    LAYER_NAMES,
+    LAYER_OCCUPANCY,
+    place_labeled,
+)
+from snn_data_lake.growth.wiring_prior import (
+    RecordRefused,
+    _check,
+    attach_probabilities,
+    population,
+)
 from snn_data_lake.infra.paired_statistic import contrast
+from snn_data_lake.reservoir.cortical_microcircuit import CONN_PROB
 
 T2_SEEDS = tuple(range(10400, 10408))
 POSITIVE_CONTROL_SEEDS = tuple(range(10410, 10418))
@@ -56,6 +68,19 @@ def _is_ii(problem_id):
     return problem_id == "ii"
 
 
+def witness_layer():
+    """r3: the layer an excitatory witness is placed in -- the first LAYER_NAMES layer maximising the expected
+    afferent weight sum_L P(L | E) x CONN_PROB[pop(L, E)][pop(witness, E)] over grown E units' layers (H01's
+    P(layer | E), the draw place_labeled uses). A rule read off the tables, not a tuned value; it takes the
+    layer lottery out of CORRECT's censoring. Layers stay with the unit under POS-SHUFFLED, so both arms
+    carry it."""
+    occ, ef = LAYER_OCCUPANCY["value"], LAYER_E_FRACTION["value"]
+    p = {L: occ[L] * ef[L] for L in LAYER_NAMES if occ[L] * ef[L] > 0}
+    score = {w: sum(p[L] * CONN_PROB[population(L, 1)][population(w, 1)] for L in p) for w in p}
+    best = max(score.values())
+    return next(w for w in LAYER_NAMES if w in score and score[w] == best)
+
+
 def density(record):
     """Part B's pooled tangential density (somata per mm^2 of sheet); a record without it is refused."""
     rec = _check(record)
@@ -78,7 +103,8 @@ def sheet_size(record):
 def planted_world(record, *, seed, inside=0):
     """Label records of the planted sheet: witnesses 0 and 1 (plus `inside` decoys, the dilution series) in a
     disc at the site centre, and decoys filling a disc sheet of sheet_size(record) units at the same
-    density. Every planted unit is an excitatory cortex unit (roles "E"). Disclosed: the two discs overlap,
+    density. Every planted unit is an excitatory cortex unit (roles "E"); the two witnesses sit in
+    witness_layer() at its band's mid depth (r3). Disclosed: the two discs overlap,
     so the density inside the cluster disc is the record's plus the cluster's."""
     rho, n = density(record), sheet_size(record)
     n_in = 2 + int(inside)
@@ -99,6 +125,11 @@ def planted_world(record, *, seed, inside=0):
         roles=("E",) * (n - n_in),
         **common,
     )
+    lw = witness_layer()
+    lo, hi = DEPTH_BANDS[lw]
+    for u in cluster[:2]:
+        u["layer"] = lw
+        u["position"] = (*u["position"][:4], (lo + hi) / 2.0)
     units = cluster + sheet
     require_admissible(units, resolve_problem=_is_ii, known_unit=lambda uid: False)  # G7 admission
     return {"units": units, "witness": (0, 1)}

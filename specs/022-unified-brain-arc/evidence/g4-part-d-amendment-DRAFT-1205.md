@@ -171,3 +171,33 @@ built passes NO partner sets, so the shared-partner term is OFF (beta inert) unt
 the beta term, when partners are passed, reads (1 + beta m) on the existing -> new orientation. Per-birth cost is
 bounded only if map-cell occupancy is; at millions of units a kernel cutoff (the distance where the record's shape
 falls below a stated mass) is owed, under its own dated line, before any brain-scale use.
+
+## r3 FOLDS (2026-12-05, reviewers A and B confirmed r2 at 02f30f4a; these are folded BEFORE the U pilot). Where r3 and the text above disagree, r3 governs.
+
+**G1 -- the k and budget selection rule, written before the U pilot.** Cells {4, 8} x {64, 128}. On the pilot, per cell,
+power at the chosen S is computed on a LOWER BOUND of the pilot effect (the one-sided 80 % lower confidence bound of
+the mean paired difference, the pilot SD kept), never on the point estimate: choosing among four cells on one pilot
+overstates power. Pick the smallest k, then the smallest budget, whose power clears 0.8; ties go to the smaller value;
+if no cell clears it, the positive control reads REFUSED (insensitive instrument) without spending 10410-10417. Pilot
+seeds are never reused. The dilution floor is recomputed at the chosen k and budget; T2 runs at the same k and budget.
+
+**G2 -- C-SP's threshold is the same statistic.** C-SP's ratio R = (mean pairwise tangential distance among the needed
+units) / (the same among an equal number drawn uniformly from the same population). Its threshold is R computed on the
+positive control's world at the floor dilution (witnesses + in-cluster decoys at the largest witness:decoy ratio that
+still SEPARATES, R taken over the witnesses against the whole sheet), at the chosen k and budget. T2's C-SP passes iff
+its R is at or below that threshold; otherwise T2 reads REFUSED (positions carry no information on these problems).
+
+**G3 -- the witnesses' layer, a design change stated before the pilot (A's suggestion, adopted).** CORRECT's censoring
+was read as a layer lottery: witnesses drawn into weakly targeted layers. The two witnesses are now placed by
+construction in `witness_layer()`: the first LAYER_NAMES layer maximising sum_L P(L | E) x CONN_PROB[pop(L,E)][pop(w,E)]
+over the grown E units' layer draw (H01's P(layer | E)). It reads Layer 2 (L2/3 E, 0.0706 against L4 0.0445, L5
+0.0365, L6 0.0218). Depth = the band's midpoint. Layers stay with the unit under POS-SHUFFLED, so both arms carry the
+choice; it is a rule off the tables, not tuned. Decoys keep H01's layer draw.
+
+**Dev diagnostic after G3 (U_reach, synthetic record sigma 30 um, budget 64; NOT the U pilot):** k = 2: REFUSED on
+10500-10507 (t 1.19), SEPARATES on 10508-10515 (t 2.06); k = 4: SEPARATES on both (t 3.67, 2.68); k = 8: SEPARATES
+on both (t 4.31, 4.57).
+
+**G4 -- dev seed exposure corrected.** 10508-10515 were spent on the U_reach diagnostics above and in r2 F3(d), so they
+are EXPOSED and leave the U pilot. Dev seeds now: 10500-10515 fixture tests, self-check and U_reach diagnostics
+(exposed); **10532-10555 the U pilot (S_pilot = 24)**; 10516-10531 and 10556-10599 unallocated.

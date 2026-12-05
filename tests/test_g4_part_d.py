@@ -92,6 +92,9 @@ def test_world_places_two_witnesses_at_the_site_and_fills_the_sheet():
     xy = {u["unit_id"]: u["position"][2:4] for u in w["units"]}
     assert all(math.hypot(*xy[i]) < 10.0 for i in w["witness"])  # a ~5 um cluster at the centre
     assert all(u["sign"] > 0 for u in w["units"])
+    lw = d.witness_layer()
+    assert lw == "Layer 2"  # L2/3 is the best-targeted E population; Layer 2 is listed first
+    assert all(u["layer"] == lw for u in w["units"] if u["unit_id"] in w["witness"])
 
 
 def test_shuffle_moves_positions_only_and_moves_witnesses_with_decoys():
