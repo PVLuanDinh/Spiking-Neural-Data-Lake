@@ -308,11 +308,18 @@ def test_keep_forks_a_mini_generation_then_sits_from_the_same_state(root):
 
         def sit(copy, settings, problem, homes):
             seen.append(homes)
-            return (settings, problem, eg.home_digest(copy))
+            return {"problem": problem, "home": eg.home_digest(copy), "ticks": 5, "cpu_s": 0.25}
 
+        selection = (e.ticks["selection"], e.cpu["selection"])
         got = e.keep(0, ["ii.twin", "ii.xor"], None, None, sit, mini=[("ii.twin", SEED)])
-    assert [x[1] for x in got["before"]] == ["ii.twin", "ii.xor"]
-    assert [x[2] for x in got["before"]] == [x[2] for x in got["after"]]  # one state, equal forks
+        forks = sum(got["fork"][s]["ticks"] for s in ("before", "after"))
+        # red (A+B): every KEEP sitting's ticks and examinee CPU are in totals, beside the forks'
+        assert e.totals()["ticks"]["selection"] == selection[0] + forks + 4 * 5
+        assert e.cpu["selection"] >= selection[1] + 4 * 0.25
+        with pytest.raises(eg.EngineRefused, match="ticks"):
+            e.keep(0, ["ii.twin"], None, None, lambda c, s, p, h: p, mini=[])
+    assert [x["problem"] for x in got["before"]] == ["ii.twin", "ii.xor"]
+    assert [x["home"] for x in got["before"]] == [x["home"] for x in got["after"]]  # one state
     for side in ("before", "after"):
         fork = got["fork"][side]
         assert (
@@ -365,7 +372,7 @@ def test_examinee_charges_teach_ticks_and_b_stops_the_sitting(root, monkeypatch)
         with e.exam_copy(0) as copy:
             out = []
             got = eg.examinee_session(copy, SEED, 3, 1, None, None, None, out, _fake_take(turns))
-            assert got == {"acked": 3, "ticks": 3} and out[0] == "spent"
+            assert (got["acked"], got["ticks"], out[0]) == (3, 3, "spent") and got["cpu_s"] >= 0
             monkeypatch.setattr(eg, "children", lambda: 1)
             with pytest.raises(eg.EngineRefused, match="child process"):
                 eg.examinee_session(copy, SEED, 3, 1, None, None, None, [], _fake_take(turns))
@@ -379,7 +386,10 @@ def test_red_a_fork_does_not_move_the_arm(root):
     from pathlib import Path
 
     def select(e, g):
-        return e.keep(g, ["ii.twin"], None, None, lambda c, s, p, h: p, mini=[("ii.twin", SEED)])
+        def sit(c, s, p, h):
+            return {"problem": p, "ticks": 0, "cpu_s": 0.0}
+
+        return e.keep(g, ["ii.twin"], None, None, sit, mini=[("ii.twin", SEED)])
 
     got = {}
     for name, selector in (("plain", None), ("keep", select)):
