@@ -345,3 +345,23 @@ took it. 10. Memory and cost runs (owner box, heavy-run lock). One change per co
 - A section 0 adds -> item 6 (recall during compaction, now a single retry), goal-store boot cost, billion-record line.
 - A goal store deferral conditions -> trigger in section 8; C5 caches birth records for one hydrate.
 - A Low (`st_ino` 0) -> construction refuses it.
+
+## As built (2026-12-05, on piece 1 at 692e52c9), deltas from r2
+
+- **C1 dropped here:** piece 1 moved the checkpoint check into the strict scan (692e52c9, walk cut c).
+- **C3 is piece 1's** (grower rides the learner's walks); this piece does not touch `hydrate_transitions`,
+  `_r2_boot` or `_attach_percept_transitions`.
+- **Added: kind check before decode** (assigned here by the coordinator): `strict_episode_replay(proof, kinds)`
+  reads only the `kind` slot (`binlog.episode_slot`) of each episode and decodes only those whose kind
+  `StrictEvents` keeps; a byte change in a skipped record is still refused by the framed prefix digest. Pass 1
+  is unchanged (it must decode and re-encode every episode to refuse non-canonical bytes).
+- **C5 as built:** the birth-record answer is cached keyed on the lake file's (path, size, mtime, inode),
+  not armed per hydrate (arming lived in `_r2_boot`, which piece 1 owns). Any write invalidates it. It keeps
+  the born-unit rows between calls: the goal-store memory row the design already names.
+- **Fingerprint buffer:** preallocated from the repair scan's frame count (D1), grown only if records were
+  appended between the scan and the pass.
+- **Recall retry:** after the one retry the deep tier answers with its existing visible refusal ("refused"),
+  not "no lake match".
+- **C4 and the named-state index:** a catch-up drops `_snn_state_index` (it was built from the old extent),
+  so the next named-state read rebuilds it. Found by home's own cross-process self-check.
+- **Walk end:** a walk stops at the size seen at its start (snapshot semantics, as the resident list gave).
