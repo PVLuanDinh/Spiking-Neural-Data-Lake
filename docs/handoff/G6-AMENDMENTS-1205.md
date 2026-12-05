@@ -138,3 +138,20 @@ The held-out set is made harder instead. Rule, fixed here before any read:
 
 **F, outcome line, 2026-12-05 (after the choosing read; rule at 38afb90):** no grid value met the pinned
 level (see `G6-DEV-CALIBRATION-1205.md`, "P-LL harder set"). P-LL is REFUSED as blind. No value is pinned.
+
+**F, ruling row, 2026-12-05 (reviewers A and B, both):** P-LL REFUSED stands for this specification.
+Recorded as **"no harm shown, benefit untested"**. Under POLICIES P8 item 4 an instrument that cannot see
+the effect gives no verdict: this is not a null result for P-LL. No new cut and no further level is read on
+dev seeds 12001-12008.
+
+Disclosure: the decision named neither the pinned level nor the top of the grid. The cut (108 of 120 on
+every dev seed) and the top level (sigma 0.50) were the builder's own choices, written before the read.
+
+One reopening is allowed, later: only after the store fix has landed and P-DP has had its fresh dev read
+(the fix may change P-LL's numbers). Its terms, agreed by both reviewers: a dated amendment written in full
+and confirmed by both reviewers BEFORE any read; fresh dev seeds; one attempt; a second REFUSED is final
+for G6. Its form is not settled: reviewer A prefers a different construction of the held-out set (two
+prototypes per class is the likely reason the strongest sabotage barely moves it); reviewer B prefers the
+cut kept at 108, the difficulty ladder extended by its own step rule for a fixed number of levels, and a
+precondition that the live arm is not at the floor at the chosen level. The builder proposes the
+amendment, both forms weighed, when the store fix is on the landing branch.
