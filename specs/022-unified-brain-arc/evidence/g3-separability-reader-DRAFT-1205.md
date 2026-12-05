@@ -150,7 +150,9 @@ Losing positions recorded: option B now and A later; no reader change until G2's
    constraints**".
 3. **LP.** The margin is an LP variable, maximised under a cap, accepted only above a pinned floor relative to the
    feature scale (the fixed 1.0 under-reads once outputs are held at non-zero values), then verified on the real
-   reader. Free weights sit in a pinned box; a solution on the box reads UNRESOLVED, never inseparable. Inactive
+   reader. Free weights sit in a pinned box. Box contact alone does NOT read UNRESOLVED (correction, A, ~09:52Z:
+   maximising the margin pushes weights to the box whenever scaling helps): box contact reads UNRESOLVED only when
+   the margin is below the pinned floor; otherwise it is recorded and the real reader decides. Never inseparable. Inactive
    units and units silent on every item are fixed (feature 0, cannot move).
 4. **Solver.** Method, thread count and tolerances fixed in code; the solver version is recorded in every row.
 5. **Lake bytes unchanged after a diagnosis** (red), beside R1's learner bytes.
