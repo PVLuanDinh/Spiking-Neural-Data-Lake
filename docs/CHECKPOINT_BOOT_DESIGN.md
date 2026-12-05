@@ -1,0 +1,182 @@
+# Checkpointed boot with an episode index (bounded boot piece 3) -- design r1
+
+Status: DESIGN ONLY, for reviewers A and B. Nothing is built. Stacked on piece 2 (PR 22, 6f9d2611).
+Closes owed row J2-O1 (7 boot walks) of docs/JOURNAL_OUT_OF_MEMORY_DESIGN.md; J2-O2 (the sleep tick
+walk) gets a named slot here but is not in this piece's build.
+
+## 0. Problem, in measured numbers
+Piece 2 made boot memory bounded (16 B/record, 1,360 MB RSS vs 6,213 MB at 8M records) and paid in
+time: a full boot on the 3.46 GB lake copy reads the whole lake 8 times (the BinLog construction pass
+plus 7 walks: `_state_index`, strict pass 1, the interaction learner's hydrate, `load_growth`, two
+`hydrate_transitions` walks, `load_episodes`) for 164.4 s. Every walk is O(lake). At 10x that is about
+half an hour; at a billion records it is days. Boot must stop re-deriving, on every start, what the
+previous start already derived from the same bytes.
+
+## 1. Principle: the checkpoint is a cache of a pure function, never a source of truth
+Every boot-time product of the lake prefix [0, E) is a deterministic function of (those bytes, the
+deriving code). The checkpoint (CK) stores those products for one E, bound to a digest of the bytes
+and a fingerprint of the code. A boot uses the CK only after proving both bindings hold, then walks
+the tail [E, end) exactly as today. If any binding fails, the boot does the full walk it does today.
+Deleting the CK is always safe; it costs one slow boot. The lake format does not change and the CK
+writes nothing into the lake.
+
+## 2. What the CK holds
+One sidecar file next to the lake, `<lake>.ck` (written to `.ck.tmp`, fsync, rename; a flat header
+plus raw arrays, not sqlite, because the 128 MB fingerprint array is the bulk and sqlite rows would
+multiply its load time; LakeIndex stays the precedent for the binding fields).
+
+Header (the bindings, all checked before any section is used):
+- `lake_id` (inode + device + file creation stamp), `E` (byte end of the prefix), `n` (records),
+  `prefix_sha256` (the existing R2 framed digest = sha256 of file bytes [4, E)), last-frame offset
+  and its sha256 (the EpisodeIndex anchor shape).
+- `code_fp`: sha256 over the source of the deriving modules (binlog.py, home.py, learner_events.py,
+  the episode codec, growth delta codec) plus the Python and numpy versions. Any edit to them = the
+  CK is stale = one full walk. Crude, and deliberately so: no hand-kept version number to forget.
+- `ck_sha256` over every section byte. A torn or flipped CK fails here.
+
+Sections (each is exactly what one current walk derives over [0, E)):
+1. BinLog construction: sorted V16 fingerprint base, tag counts, count, last payload offset.
+2. Named state index: name -> (seq, frame offset, fp). Blobs stay in the lake, read by offset.
+3. Strict pass 1 receipt at E: `rows_chain`, `rows_count`, `refused_rows` in full,
+   `critical_ordinals`, and the classifier state (`AcceptedIds` runs, `last`, `refusals`,
+   `max_session`; O(sessions + gaps), already bounded by piece 1).
+4. Episode index: per learner kind, (frame offset u64, ordinal u32, fp 16 B) = 28 B per in-kind frame,
+   in lake order. Feeds the hydrate walk, both transition walks and `load_episodes`.
+5. Growth chain: offset of the latest legacy `_T_GROWTH`, the latest verified FULL delta record, and
+   every delta after it (what `load_growth`'s latest-wins rule reads today).
+6. (Slot only, J2-O2) fact offsets for the sleep tick's `KnowledgeLog.replay`.
+
+Not held: any consumer's internal state (learner weights, grower, transitions). Consumers keep piece 1's
+fold code untouched and are fed the same events in the same order. Checkpointing their state would
+need a separate equality proof per consumer; ruled out for this piece (named rung above, section 8).
+
+## 3. Proof that a CK boot equals a full walk
+**V-full verification, every boot (recommended, keeps whole-prefix verification).** The BinLog
+construction pass, which already reads the whole file, becomes a raw sequential sha256 of [4, E) with
+no parsing or decoding, then the normal parsing walk of [E, end). Equality then follows in three steps:
+1. Same bytes: the computed digest equals `prefix_sha256`, on the same `lake_id`, with file size >= E.
+2. Same function: `code_fp` matches, so every derivation of section 2 over those bytes is what the
+   same code would compute now (all are pure: the differential test R1 is the check that they are).
+3. Same continuation: the tail [E, end) is walked by today's code starting from the CK state, which is
+   exactly the state today's walk holds when it reaches E.
+
+Reading frames later by offset (sections 2, 4, 5) is checked frame by frame: the frame's sha256[:16]
+must equal the fp stored beside its offset, else the boot raises as `strict_episode_replay` does
+today. A byte change after verification in a frame no consumer reads is not seen by this boot (today it
+would be, at the end of the walk that skipped it); nothing consumed it, and the next boot's V-full
+catches it. Disclosed, not hidden.
+
+The learner checkpoint cursor (receipt "prefix digest at the saved order") is served in the same raw
+pass: the cursor's byte offset is looked up in section 4 before the pass, and the hash object is copied
+at that offset. No extra read.
+
+**Rejected as the default: V-anchor** (lake_id + size + tail anchor, O(1)). It would make boot O(tail)
+but trusts every byte before E without reading it, which is the whole-prefix verification
+docs/BOUNDED_BOOT_DESIGN.md section 5 refused to trade. At billion scale it may become necessary; that
+is a later decision (section 7), not this piece.
+
+## 4. When the CK is refused, and what happens then
+| Finding | Meaning | Action |
+|---|---|---|
+| No CK, or `code_fp`/format differs | nothing to reuse | full walk, then write a CK |
+| `ck_sha256` fails, CK truncated | the CK itself is damaged | keep it as `<lake>.ck.refused.<ts>`, full walk, new CK |
+| `lake_id` differs | consolidation/compaction rewrote the lake | full walk, new CK (old removed: it describes a file that no longer exists) |
+| same `lake_id`, size < E | committed records vanished from an append-only file | **refuse boot** (see below) |
+| same `lake_id`, digest differs | bytes before E changed in place | **refuse boot** (see below) |
+
+The last two rows are new protection. Today a full walk over a truncated or edited lake boots on it
+silently, because nothing remembers what the prefix was. The CK is the first record of that, so
+P4b (never forget) says such a boot must not proceed as if nothing happened. Recommended: refuse with a
+message naming the first differing 4 MiB block, keep the CK, and allow an explicit operator override
+(`NORD_BOOT_ACCEPT_PREFIX_CHANGE=1`) that does the full walk and records the override in `state()`.
+Reviewer question Q1: refuse-with-override, or report-and-full-walk?
+
+A refused or critical strict pass (today's refusal) never writes a CK. A boot never runs on a mix of
+CK state and partial tail state: the tail walk either completes or the boot fails as it does today.
+
+Audit boot: every 16th CK boot (counter in the CK header) also does the full walk and compares every
+section and every consumer's fed event stream digest. On mismatch: report loudly, boot on the full-walk
+result, keep the bad CK as `.refused`, write a fresh one. This guards against a CK writer bug that the
+bindings cannot see (a wrong CK written over correct bytes). Q2: cadence 16, or every boot on a
+debug env only?
+
+## 5. Interactions
+- **Consolidation (`consolidate`, every 8th night) and piece 2's streamed compaction** write a new file
+  under a new inode. The CK no longer binds, the next boot is a full walk and writes a fresh CK. Later
+  (named, not built): compaction writes the CK for its own output, since it already walks every kept
+  record.
+- **When a CK is written**: at the end of every successful boot whose tail walk was non-empty (cost
+  ~1 s at 8M, one file rename). Not during the run: a long-running process does not move E, so the next
+  boot walks what it appended. A sleep-time CK write is a later option if tails grow large.
+- **B8 write guard.** The guard's question is "was a saved record read and adopted, or is none saved".
+  The CK must never turn "present" into "absent": `load_named_state` resolves the name in section 2,
+  then in the tail walk (latest wins), and reads the blob by offset with its fp checked. A name the CK
+  lost would make a present record look absent and let a write through; R6 and the audit boot are the
+  reds for exactly that.
+- **Two writers (B8-O2)**: two processes may each write a CK; rename makes either one whole, and each
+  binds only its own E. Harmless.
+- **The live brain**: the first boot of this build on Luan's machine writes `brain_lake.bin.ck` into the
+  live home (no lake byte changes). That boot is already Luan's call under the live-restart rule;
+  the ask will name the sidecar. All measurements are on a lake copy by the journal device thread.
+- **Off-switch**: `NORD_BOOT_CHECKPOINT=0` = today's full walk, no CK read or written.
+
+## 6. Cost
+Assumes the copy's 432 B/record and that most records are episodes (worst case for section 4).
+
+| | 8M records (now, 3.46 GB) | 80M (10x, ~35 GB) | 1e9 (~430 GB) |
+|---|---|---|---|
+| CK size | fp 128 MB + episode index <= 224 MB + small = <= ~360 MB | <= ~3.6 GB | <= ~45 GB |
+| CK boot reads | 1 raw pass of the lake + CK + in-kind frames | same | same |
+| raw verify (IO-bound, ~1 GB/s) | ~4 s (one walk measured 3-4 s) | ~35-45 s | ~7 min |
+| full-walk boot today | 164 s (measured) | ~30 min (linear) | ~10 h |
+| fp base in RAM (exists since piece 2) | 128 MB | 1.3 GB | 16 GB |
+
+Estimate for 8M, to be measured: construction 16.4 s -> ~6 s; boot 164 s -> raw pass + CK load +
+decoding the in-kind frames only (the consumer folds stay O(learner events)). Pre-registered bar: the
+CK boot is <= 50% of the full boot on the 8M copy, else the piece is not landed (deletion on a null).
+
+The walls at a billion, none created by this piece but all made visible by it:
+1. The fp dedup set (16 GB). Fix options: segmented on-disk sorted runs, or dedup scoped per segment.
+2. V-full is O(bytes) per boot (~7 min). Going below it means trusting sealed segments (per-segment
+   digests verified once, then trusted), a weakening of whole-prefix verification. Needs its own
+   research + debate round under P4b before anyone builds it.
+3. Consumer folds are O(learner events) per boot. The rung above is consumer-state checkpoints with a
+   per-consumer equality proof.
+
+## 7. Reds (each with the mutant that must make it fire)
+- **R1 differential**: fixture lakes (fresh, with refused rows, with growth deltas, with named states
+  before and after E) booted with CK and with `NORD_BOOT_CHECKPOINT=0`: BinLog count/tags/last/fp set,
+  every named state, the strict receipt, each consumer's fed event-stream digest and final state are
+  byte-identical. Mutant: drop one offset from section 4.
+- **R2 pre-E corruption** (the research note's red): write a CK, flip one byte in a record before E;
+  boot refuses (Q1) and names the block. Mutant: skip the raw verify.
+- **R3 truncation below E** on the same inode: refuses. Mutant: accept size < E.
+- **R4 damaged CK** (flip, truncate, wrong `code_fp`, wrong `lake_id`): full walk, state equal to R1's,
+  `.refused` copy kept. Mutant: use the CK without checking `ck_sha256`.
+- **R5 consolidation**: consolidate, reboot: full walk, new CK, equal state.
+- **R6 B8**: named states saved before E, after E, and overwritten after E; every `load_named_state`
+  equals the full walk, and the write guard's decision is unchanged. Mutant: CK omits one name.
+- **R7 audit**: plant a self-consistent but wrong CK (correct bindings, one offset missing); the audit
+  boot reports it and boots on the full walk.
+- **R8 read-after-verify**: flip an in-kind frame after the raw pass, before its offset read; the fp
+  check raises. Mutant: skip the per-frame fp check.
+- **Control**: two full-walk boots agree (exists); a CK boot twice agrees with itself.
+
+## 8. Build order (one change per commit, quick tests each, full battery at the end)
+1. CK file format + writer + reader with bindings (unit tests, R4).
+2. Raw verify in BinLog construction + section 1 + tail walk (R2, R3, R1 for BinLog).
+3. Sections 2, 3, 5 (R6, R1 for state index, receipt, growth).
+4. Section 4 + index-fed `strict_episode_replay` and `load_episodes` (R1 full, R8).
+5. Audit boot (R7), consolidation (R5), off-switch.
+6. Measurement on the 8M copy by the journal device thread; bar in section 6.
+
+Ruled out: CK records inside the lake (would mix derived and authoritative data and grow the lake with
+caches); checkpointing consumer internals in this piece; V-anchor by default; a hand-maintained CK
+version number instead of `code_fp`.
+
+## Questions for reviewers
+- Q1: in-place prefix change or truncation below E: refuse with operator override (recommended), or
+  report and full walk?
+- Q2: audit cadence: every 16th CK boot (recommended), or another figure?
+- Q3: is `code_fp` over whole module sources too coarse (home.py changes often, each change = one
+  full walk)? Recommended: accept it; a narrower fingerprint is a later optimisation.
