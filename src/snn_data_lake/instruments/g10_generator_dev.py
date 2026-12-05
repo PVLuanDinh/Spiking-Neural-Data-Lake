@@ -8,7 +8,8 @@ sealed scorer's: presentations taught when the stable run of solved reads began,
 censored at the cap. The readings and their pass lines are the pre-registration's, written before the read.
 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.g10_generator_dev run OUT.jsonl SEED...
-  PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.g10_generator_dev read OUT.jsonl
+  PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.g10_generator_dev crossed X.jsonl SEED
+  PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.g10_generator_dev read OUT.jsonl X.jsonl
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.g10_generator_dev      (self-check, fixture)
 
 Deterministic; ASCII-only prints.
@@ -16,6 +17,7 @@ Deterministic; ASCII-only prints.
 
 import copy
 import json
+import random
 import statistics
 import sys
 
@@ -34,7 +36,9 @@ LEVELS = ("sep3", "sep4")
 SHIFTS = ("sep34", "sep43")
 LATE = 12  # generations 12 to 16: the stream's last third
 PASS_SHARE = 7 / 8
-F_CRITICAL = 0.95
+QUANTILE, PERMUTATIONS = 0.95, 2000
+PLANTS = (1.25, 1.5, 2, 3)
+PLANT = (0, 9)  # the planted block: world 0, block 9 (fixed before the read)
 
 
 def sit(unit, pid, seed, cap=CAP):
@@ -109,25 +113,33 @@ def _pick(rows, **want):
     return [r for r in rows if all(r[k] in v for k, v in want.items())]
 
 
-def positive_control(rows, family, roles):
-    """Share of the carried arm's sittings solved inside the cap, per rate; pass at the best single rate."""
-    shares = {
-        rate: _share(
-            _pick(rows, arm=("carried",), family=(family,), role=roles, rate=(rate,)), "solved"
-        )
-        for rate in RATES
-    }
-    best = max(RATES, key=lambda rate: (shares[rate], -rate))
-    chosen = _pick(rows, arm=("carried",), family=(family,), role=roles, rate=(best,))
-    per_seed = {  # report only: a pooled share can hide one seed at zero
-        seed: round(_share([r for r in chosen if r["seed"] == seed], "solved"), 3)
-        for seed in sorted({r["seed"] for r in chosen})
-    }
+def positive_control(rows, family, roles, generations=None, rate=None):
+    """Share of the carried arm's sittings solved inside the cap, per rate; pass at the best single rate
+    (highest solved share, then lowest mean cost, then the start value), or at `rate` when given."""
+    chosen = _pick(rows, arm=("carried",), family=(family,), role=roles)
+    if generations is not None:
+        chosen = [r for r in chosen if r["generation"] >= generations]
+    by_rate = {r: [x for x in chosen if x["rate"] == r] for r in RATES}
+    shares = {r: _share(by_rate[r], "solved") for r in RATES}
+
+    def order(r):
+        return (-shares[r], statistics.fmean(x["cost"] for x in by_rate[r]), r != RATES[1])
+
+    best = min(RATES, key=order) if rate is None else rate
+    at = by_rate[best]
     return {
         "shares": shares,
         "rate": best,
         "ok": shares[best] >= PASS_SHARE,
-        "solved_share_by_seed": per_seed,
+        # report only: a pooled share can hide one seed, or one generation, at zero
+        "solved_share_by_seed": {
+            seed: round(_share([r for r in at if r["seed"] == seed], "solved"), 3)
+            for seed in sorted({r["seed"] for r in at})
+        },
+        "solved_share_by_generation": {
+            g: round(_share([r for r in at if r["generation"] == g], "solved"), 3)
+            for g in sorted({r["generation"] for r in at})
+        },
     }
 
 
@@ -182,30 +194,61 @@ def gap(rows, family, rate):
     return out
 
 
-def exchangeability(rows, family, rate, plant=None):
-    """Does a fresh learner's cost depend on WHICH unmet codes a problem uses? One-way layout over
-    (world, labelled block) on the sat slots; pass when F is below the 0.95 quantile. `plant` = (world,
-    block): that block's sittings are set to the cap first (the red)."""
-    from scipy.stats import f as f_dist
-
-    groups = {}
-    for r in _pick(rows, arm=("fresh",), family=(family,), rate=(rate,), role=("keep", "exam")):
-        key = (r["world"], r["block"])
-        groups.setdefault(key, []).append(CAP if key == plant else r["cost"])
-    values = [v for g in groups.values() for v in g]
+def _between(groups):
+    """Between-group sum of squares of cost."""
+    values = [v for g in groups for v in g]
     grand = statistics.fmean(values)
-    between = sum(len(g) * (statistics.fmean(g) - grand) ** 2 for g in groups.values())
-    within = sum((v - statistics.fmean(g)) ** 2 for g in groups.values() for v in g)
-    df_b, df_w = len(groups) - 1, len(values) - len(groups)
-    if within == 0:
-        return {"f": None, "ok": between == 0, "groups": len(groups)}
-    f = (between / df_b) / (within / df_w)
-    critical = float(f_dist.ppf(F_CRITICAL, df_b, df_w))
+    return sum(len(g) * (statistics.fmean(g) - grand) ** 2 for g in groups)
+
+
+def _permutation(strata, stream):
+    """`strata`: a list of {label: [costs]}. The summed between-label sum of squares, against labels
+    permuted inside each stratum. Passes when the observed value is at or below the 0.95 quantile."""
+    rng = random.Random(stream)
+    observed = sum(_between(list(s.values())) for s in strata)
+    null = []
+    for _ in range(PERMUTATIONS):
+        total = 0.0
+        for s in strata:
+            values = [v for g in s.values() for v in g]
+            rng.shuffle(values)
+            cut, groups = 0, []
+            for g in s.values():
+                groups.append(values[cut : cut + len(g)])
+                cut += len(g)
+            total += _between(groups)
+        null.append(total)
+    line = sorted(null)[int(QUANTILE * PERMUTATIONS) - 1]
+    return {"statistic": round(observed, 2), "line": round(line, 2), "ok": observed <= line}
+
+
+def exchangeability(rows, family, rate, plant=None, factor=None):
+    """P4: does a fresh learner's cost depend on WHICH unmet codes a problem uses? The block effect inside
+    each world, by permutation. `plant` = (world, block): that block's sittings are set to the cap, or
+    multiplied by `factor`, first (the reds)."""
+    worlds = {}
+    for r in _pick(rows, arm=("fresh",), family=(family,), rate=(rate,), role=("keep", "exam")):
+        cost = r["cost"]
+        if (r["world"], r["block"]) == plant:
+            cost = CAP if factor is None else min(CAP, cost * factor)
+        worlds.setdefault(r["world"], {}).setdefault(r["block"], []).append(cost)
+    return _permutation(list(worlds.values()), f"g10.dev.P4.{family}")
+
+
+def across_worlds(rows, family, rate):
+    """P4b: one learner seed, fresh, on every world's sat problems: the world effect, by permutation."""
+    worlds = {}
+    for r in _pick(rows, arm=("fresh",), family=(family,), rate=(rate,), role=("keep", "exam")):
+        worlds.setdefault(r["world"], []).append(r["cost"])
+    return _permutation([worlds], f"g10.dev.P4b.{family}")
+
+
+def sensitivity(rows, family, rate, plant):
+    """The plants on P4's rows: the cap plant must be caught; the smallest multiplier caught is reported."""
+    caught = [f for f in PLANTS if not exchangeability(rows, family, rate, plant, f)["ok"]]
     return {
-        "f": round(f, 3),
-        "critical": round(critical, 3),
-        "ok": f < critical,
-        "groups": len(groups),
+        "cap_plant_caught": not exchangeability(rows, family, rate, plant)["ok"],
+        "smallest_multiplier_caught": min(caught) if caught else None,
     }
 
 
@@ -251,33 +294,67 @@ def crossover(rows, family):
     return out
 
 
-def reading(rows):
-    """Every reading of section 8d, in its written order."""
+def reading(rows, crossed=None):
+    """Every reading of section 8d as amended, in its written order. `crossed`: P4b's rows."""
     out = {"levels": {}, "shift": {}}
     sat, train = ("keep", "exam"), ("train",)
     for family in LEVELS:
         control = positive_control(rows, family, sat)
         rate = control["rate"]
+        p4 = exchangeability(rows, family, rate)
+        plants = sensitivity(rows, family, rate, PLANT)
+        p4b = across_worlds(crossed, family, rate) if crossed else None
         out["levels"][family] = {
-            "positive_control_sat": control,
-            "positive_control_train": positive_control(rows, family, train),
-            "floor_sat": not_free(rows, family, sat, rate, "fresh"),
-            "floor_train": not_free(rows, family, train, rate, "fresh"),
-            "late_cost_to_lose": not_free(rows, family, sat, rate, "carried", generations=LATE),
-            "exchangeable": exchangeability(rows, family, rate),
-            "keep_minus_exam_by_generation": gap(rows, family, rate),
-            "carried_minus_fresh": carried_against_fresh(rows, family, rate),
+            "P1_positive_control_sat": control,
+            "P1_late_generations": positive_control(rows, family, sat, generations=LATE, rate=rate),
+            "P1t_positive_control_train": positive_control(rows, family, train),
+            "P2_floor_sat": not_free(rows, family, sat, rate, "fresh"),
+            "P2t_floor_train": not_free(rows, family, train, rate, "fresh"),
+            "P3_late_cost_to_lose": not_free(rows, family, sat, rate, "carried", generations=LATE),
+            "P4_block_effect": dict(p4, void=not plants["cap_plant_caught"], plants=plants),
+            "P4b_world_effect": p4b,
+            "exchangeable": bool(
+                p4["ok"] and plants["cap_plant_caught"] and p4b is not None and p4b["ok"]
+            ),
+            "R1_keep_minus_exam_by_generation": gap(rows, family, rate),
+            "R2_carried_minus_fresh": carried_against_fresh(rows, family, rate),
         }
     for family in SHIFTS:
         out["shift"][family] = crossover(rows, family)
-    # the claim stream's shift: the family with the larger crossover against across-seed noise, tie sep34
+    # a CANDIDATE only: the family with the larger crossover against across-seed noise, tie sep34
     crossing = [f for f in SHIFTS if out["shift"][f]["ok"]]
-    out["claim_shift"] = (
+    out["shift_candidate"] = (
         max(crossing, key=lambda f: min(abs(t) for t in out["shift"][f]["t"].values()))
         if crossing
         else None
     )
     return out
+
+
+def crossed_run(out, seed, worlds, make_unit=None):
+    """P4b's sittings: one learner seed, fresh, on the KEEP and EXAM problems of every listed world."""
+    make_unit = make_unit or bare
+    with open(out, "x", encoding="ascii") as f:
+        for world in worlds:
+            for family in LEVELS:
+                for g in range(pg.generations(family)):
+                    roles = pg.ids(family, world, g)
+                    for role in ("keep", "exam"):
+                        for pid in roles[role]:
+                            for rate in RATES:
+                                r = dict(
+                                    sit(make_unit(seed, rate), pid, seed),
+                                    arm="fresh",
+                                    role=role,
+                                    id=pid,
+                                    generation=g,
+                                    block=pg.draw(pid)[0][0] // pg.BLOCK,
+                                    seed=seed,
+                                    world=world,
+                                    family=family,
+                                    rate=rate,
+                                )
+                                f.write(json.dumps(r, sort_keys=True) + "\n")
 
 
 def bare(seed, rate):
@@ -319,8 +396,12 @@ def main(argv=None):
     if argv[:1] == ["run"]:
         run(argv[1], [int(s) for s in argv[2:]])
         return 0
+    if argv[:1] == ["crossed"]:
+        crossed_run(argv[1], int(argv[2]), range(8))
+        return 0
     if argv[:1] == ["read"]:
-        print(json.dumps(reading(load(argv[1])), indent=1, sort_keys=True))
+        crossed = load(argv[2]) if len(argv) > 2 else None
+        print(json.dumps(reading(load(argv[1]), crossed), indent=1, sort_keys=True))
         return 0
     # the fixture: a rote learner that needs three teachings per text; world 0, a seed outside every block
     rows = []
@@ -331,13 +412,12 @@ def main(argv=None):
     result = reading(rows)
     for family in LEVELS:
         level = result["levels"][family]
-        assert level["positive_control_sat"]["ok"] and level["positive_control_train"]["ok"]
-        assert (
-            level["floor_sat"]["ok"] and level["late_cost_to_lose"]["ok"]
-        )  # three teachings: not free
-        assert level["exchangeable"]["ok"], level["exchangeable"]
-        planted = exchangeability(rows, family, RATES[0], plant=(0, 9))
-        assert not planted["ok"], planted
+        assert level["P1_positive_control_sat"]["ok"] and level["P1t_positive_control_train"]["ok"]
+        assert level["P1_late_generations"]["ok"]
+        assert level["P2_floor_sat"]["ok"] and level["P3_late_cost_to_lose"]["ok"]  # not free
+        assert level["P4_block_effect"]["ok"] and not level["P4_block_effect"]["void"], level
+        assert level["P4_block_effect"]["plants"]["smallest_multiplier_caught"] is not None
+        assert not level["exchangeable"]  # P4b's rows were not given
     free = []
     for family in LEVELS:
         free += walk(lambda seed, rate: _Rote(), 0, 0, family, RATES[0])
@@ -347,10 +427,19 @@ def main(argv=None):
     assert not any(
         result["shift"][family]["ok"] for family in SHIFTS
     )  # a rote learner has no best rate
+    # P4b on planted rows: eight worlds with one cost, then one world made dearer
+    flat = [
+        dict(arm="fresh", family="sep4", rate=RATES[0], role="exam", world=w, cost=8 + (w + k) % 3)
+        for w in range(8)
+        for k in range(30)
+    ]
+    assert across_worlds(flat, "sep4", RATES[0])["ok"]
+    dear = [dict(r, cost=r["cost"] * (2 if r["world"] == 3 else 1)) for r in flat]
+    assert not across_worlds(dear, "sep4", RATES[0])["ok"]
     print(
         f"self-check OK: fixture walk of {len(rows)} sittings; positive control, floor and late-cost "
         "readings pass on a three-teaching rote learner and the floor reds on a one-teaching one; "
-        "the planted non-exchangeable block is caught; no crossover on a learner with no rate"
+        "the planted block is caught by the within-world permutation and a dearer world by the across-world one; no crossover on a learner with no rate"
     )
     return 0
 
