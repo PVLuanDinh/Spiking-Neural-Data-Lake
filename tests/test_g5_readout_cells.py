@@ -477,7 +477,7 @@ def test_tensor_digest_sees_a_change_at_any_position():
 
 # ---- Part D D1: the brain producer and PD-P1 (see the 2026-10-08 notes) ----
 # pytest reads fixture seeds only, never a registered or exposed block (lead ruling 2026-10-08).
-FIXTURE_SEEDS = tuple(range(20261003, 20261011))
+FIXTURE_SEEDS = tuple(range(261003, 261011))  # DRAFT AMD-1: inside the brain factory range
 
 
 def test_producer_factor_is_signed_zero_at_zero_rpe_and_uses_the_one_modulator():

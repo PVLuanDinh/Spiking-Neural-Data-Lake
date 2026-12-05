@@ -5,7 +5,7 @@ The reds that must be able to fire before any D1 cell is read. Two kinds of pin 
   * the measured facts of the feature path -- what the reset form and the carried form actually
   do, what
     the episode-boundary reset restores, and that two independently built pools agree at every step.
-    Measured on fixture recording seed 20261003 (SEEDS.md's fixture-RNG row, never a recording
+    Measured on fixture seed 261003 (DRAFT AMD-1's fixture row, never a recording
     seed);
     they are what D.1 and note (e) assert.
   * the instrument reds: the same-rows halt, the wrong-width halt, note (f)'s PRODNEUTER == NOTUNE
@@ -25,7 +25,7 @@ from snn_data_lake.instruments import g5_part_d_reading as rd
 from snn_data_lake.instruments import taught_problems as tp
 from snn_data_lake.instruments.g5_readout_cells import pd_pool, pool_features
 
-FIX = 20261003  # the fixture RNG seed (SEEDS.md), never a recording seed
+FIX = 261003  # a fixture seed (DRAFT AMD-1), never a recording seed
 CUE, PROBE = "memorize the plan now", "oak fox"
 
 
@@ -86,6 +86,31 @@ def test_two_independently_built_pools_agree_at_every_step():
         assert not bad, f"mode {mode} diverged at {bad}"
 
 
+def test_a_constructor_built_carried_twin_equals_the_brain_factory_pool_bit_for_bit():
+    """DRAFT AMD-1 (reviewer B's red): the twins are built from the factory pool's own draws, so a
+    constructor-built twin with form "carried" must equal the factory pool on a fixed input stream;
+    and the config is the TUNED one the frozen text names."""
+    from snn_data_lake.engine.brain import make_reservoir
+    from snn_data_lake.instruments.carried_state_campaign import TUNED
+    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+    from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool
+
+    assert PD_POOL_CONFIG == TUNED
+    factory = make_reservoir(FIX)
+    twin = KernelLsmPool(
+        factory.pre,
+        factory.w,
+        factory.config,
+        "carried",
+        factory.w_in,
+        window=0,
+        s_settle=factory.s_settle,
+    )
+    for text in (CUE, PROBE, CUE, "set a timer", PROBE):
+        assert np.array_equal(_f(factory, text), _f(twin, text))
+    assert np.array_equal(_f(pd_pool(FIX, "carry"), CUE), _f(make_reservoir(FIX), CUE))
+
+
 def test_the_label_neurons_in_is_256_and_the_runner_derives_it():
     """D.1: the pool's unit count is the label neurons' n_in. Derived from the path, never typed."""
     drive = cells._Drive(FIX, "carry", tp.PROBLEMS["i.S0C1"])
@@ -118,7 +143,7 @@ def test_prodneuter_equals_notune_through_the_real_cell_path():
     learner IS the untuned learner. The committed reader asserts their equality exactly, so the
     runner
     must produce them as one learner -- measured through the real cell path, not a fixture."""
-    for seed in (FIX, 20261004):
+    for seed in (FIX, 261004):
         rec = cells.pd_cell(seed, "S0C0", epochs=4, log=lambda *_: None)
         assert rec["RSTDP_BRAIN_PRODNEUTER"] == rec["RSTDP_NOTUNE"], seed
 
