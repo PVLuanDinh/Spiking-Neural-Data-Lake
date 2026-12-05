@@ -61,6 +61,9 @@ def test_diagnose_runs_on_a_real_brains_learner_and_the_probe_reaches_no_sink_or
         learner = brain.brain._ixn
         assert learner.event_sink is not None  # the bound Brain method that holds the lock
         assert adapter.diagnose() == "SEPARABLE"  # was: TypeError, cannot pickle '_thread.RLock'
+        # the posed door's rows carry the frozen-only licence label (A+B, 2026-12-05)
+        assert adapter.last_diagnosis.log["licence"] == "frozen-only licence"
+        assert adapter.evidence()["licence"] == adapter.evidence()["log"]["licence"]
         calls, real = [], learner.event_sink
         learner.event_sink = lambda *a, **k: calls.append(a) or real(*a, **k)
         weights = [list(n.w) for n in learner.neurons]

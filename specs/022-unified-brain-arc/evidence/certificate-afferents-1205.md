@@ -65,3 +65,19 @@ CAPACITY or DATA (ii.xor, C1-d, S0C1 before growth) never reached the copy and r
 on a separable problem (ii.twin, the A tasks), and so any LEARNING_RULE_DEFICIT disposition through the live
 adapter, could not have run on a Brain whose learner carries the sink (since the R2 journaled boundary,
 18ca5695). Bare learners (G2's and G3's instruments, no sink) were never affected.
+
+## Live adapter `units=()`: decision and label (2026-12-05 10:03Z relay; A+B, three rounds, both signed)
+
+- The fix (the live adapter passes the grown segment and the queue from the learner's context) is built as
+  its own dated commit AFTER the separability reader (PR 43) lands; it does not wait for T6b. Losing position
+  recorded: wait for T6b. The first live restart on the build carrying it is Luan's own yes.
+- Until then the posed door's result rows carry the label "frozen-only licence"
+  (`growth_loop.FROZEN_ONLY_LICENCE`, written into the diagnosis log and the journaled evidence), and no
+  disposition, arm number or G9 seed goes through that door. Built now; red in
+  `tests/test_certificate_live_probe.py`.
+- Reds owed with the fix: one queue; a diagnosis after an admission can leave CAPACITY; a single-admission
+  run is unchanged; units and queue come from the learner's context.
+- "Build at once if the door can admit on the live home today" does not fire: the read-only grep on Luan's
+  machine found no caller that binds the posed door against the live home (daemon at main 9986ca48, its
+  shims, startup scripts, the scheduled task; `for_brain` has no caller in src, tools or root scripts;
+  `replay_hydration` runs on a fresh home and asserts not-live).
