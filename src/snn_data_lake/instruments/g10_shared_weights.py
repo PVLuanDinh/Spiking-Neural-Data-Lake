@@ -1885,6 +1885,174 @@ def attribution_row(seed, world, i):
                 checks_ok=checks_ok)  # fmt: skip
 
 
+# ---- cumulative part-off read (criteria g10-cumulative-part-off-CRITERIA-2026-12-05.md r1, PR 28) ----
+CUM_ARMS = ("FULL", "ei.reset", "ei.off", "short.off", "cons.off", "ei+cons.off", "all3.off")
+CUM_OFF = {
+    "ei.off": ("ei",),
+    "short.off": ("short",),
+    "cons.off": ("cons",),
+    "ei+cons.off": ("ei", "cons"),
+    "all3.off": ("ei", "short", "cons"),
+}
+
+
+def _canon(obj):
+    """Content only (no object identity, unlike pickle's shared-reference memo)."""
+    if isinstance(obj, dict):
+        return {str(k): _canon(v) for k, v in sorted(obj.items(), key=lambda kv: str(kv[0]))}
+    if isinstance(obj, (list, tuple)):
+        return [_canon(v) for v in obj]
+    if isinstance(obj, float):
+        return repr(obj)
+    if obj is None or isinstance(obj, (bool, int, str)):
+        return obj
+    slots = [n for c in type(obj).__mro__ for n in getattr(c, "__slots__", ())]
+    if hasattr(obj, "__dict__") or slots:
+        fields = dict(vars(obj)) if hasattr(obj, "__dict__") else {}
+        fields.update({n: getattr(obj, n) for n in slots if hasattr(obj, n)})
+        return {"__class__": type(obj).__name__, **_canon(fields)}
+    return type(obj).__name__  # locks and other handles: no content to compare
+
+
+def _digest_obj(obj):
+    import hashlib
+
+    return hashlib.sha256(json.dumps(_canon(obj), sort_keys=True).encode()).hexdigest()
+
+
+def part_off_arm(learner, arm, seed):
+    """Change the learner in place for one arm: parts skipped (state kept aside, never advanced), or the E/I
+    controller's state set to a fresh learner's initial state (the one named exception). Returns the parts
+    taken off, {name: object}, so the caller can check their state did not move."""
+    st = learner.stack
+    if arm == "ei.reset":
+        vars(st._ei).update(copy.deepcopy(vars(build(seed, "combined").stack._ei)))
+        return {}
+    parts = CUM_OFF.get(arm, ())
+    kept = {part: getattr(st, "_" + part) for part in parts}
+    _parts_off(learner, parts)
+    return kept
+
+
+def _part_state(part, obj):
+    """The part's state for the unmoved check. For consolidation, `_prev` (the reference weight) is left out:
+    `put_back` writes the current weight of every line it puts back into the cascade object it captured at
+    build, even while the part is off (a fixture write, not the part advancing); the writes are counted."""
+    state = dict(vars(obj))
+    if part == "cons":
+        state.pop("_prev")
+    return state
+
+
+def _cum_arm(learner, arm, seed, sink):
+    sink["start_digest"] = learner_digest(learner)
+    kept = part_off_arm(learner, arm, seed)
+    sink["kept"] = {
+        k: (v, _digest_obj(_part_state(k, v)), copy.deepcopy(getattr(v, "_prev", None)))
+        for k, v in kept.items()
+    }
+    sink["log"] = record_deposits(learner)
+
+
+def _prev_writes(obj, before):
+    if before is None:
+        return 0
+    return sum(
+        a != b for row, was in zip(obj._prev, before, strict=True) if row is not None
+        for a, b in zip(row, was or [None] * len(row), strict=True)
+    )  # fmt: skip
+
+
+def _cum_close(sink, cost, solved, lost_end=None, worst=None):
+    return {
+        "cost": cost, "solved": solved, "lost_end": lost_end, "worst": worst,
+        "start_digest": sink["start_digest"],
+        "pinned_net": max((r["pinned_net"] for r in sink["log"]), default=0.0),
+        "parts_unmoved": all(
+            _digest_obj(_part_state(k, v)) == d for k, (v, d, _) in sink["kept"].items()
+        ),
+        "cons_prev_writes": sum(
+            _prev_writes(v, p) for k, (v, _, p) in sink["kept"].items() if k == "cons"
+        ),
+    }  # fmt: skip
+
+
+def cumulative_row(seed, world, i, arms=CUM_ARMS):
+    """Problem i of stream B under `combined`: each arm re-runs the stream and changes the part in place just
+    before sitting i (whole sitting); the fresh twin runs the same arms. Report only."""
+    pid = stream_ids("B", world)[i]
+    out = {"seed": seed, "world": world, "position": i, "id": pid, "carried": {}, "fresh": {}}
+    for arm in arms:
+        sink = {}
+
+        def before(learner, j, _pid, _solved, arm=arm, sink=sink):
+            if j == i:
+                _cum_arm(learner, arm, seed, sink)
+            return {}
+
+        rows, summary = carried_rows(seed, world, "B", "combined", n=i + 1, before_sit=before)
+        if "crashed" in summary:
+            out["carried"][arm] = {"crashed": summary["crashed"]}
+            continue
+        r = rows[i]
+        out["carried"][arm] = _cum_close(sink, r["cost"], r["solved"], r["lost_end"],
+                                         summary["worst_epoch_loss_solved"])  # fmt: skip
+        learner, sink = build(seed, "combined"), {}
+        _rows_for(learner, pid, "same")
+        _cum_arm(learner, arm, seed, sink)
+        f = gd.sit(learner, pid, seed, CAP, _problem(pid, "same"))
+        out["fresh"][arm] = _cum_close(sink, f["cost"], f["cost"] < CAP)
+    sides = [a for side in ("carried", "fresh") for a in out[side].values()]
+    fresh = out["fresh"]
+    out["checks_ok"] = (
+        all("crashed" not in a for a in sides)
+        and len({a["start_digest"] for a in out["carried"].values()}) == 1
+        and all(a["pinned_net"] == 0.0 and a["parts_unmoved"] for a in sides)
+        and ("ei.reset" not in fresh or fresh["ei.reset"]["cost"] == fresh["FULL"]["cost"])
+    )
+    return out
+
+
+def _cum_sitting(r, arm):
+    c_full, c_x = r["carried"]["FULL"]["cost"], r["carried"][arm]["cost"]
+    f_full, f_x = r["fresh"]["FULL"]["cost"], r["fresh"][arm]["cost"]
+    fresh_ok = (f_full - f_x) / f_full < 0.5 * (c_full - c_x) / c_full
+    excess, excess_x = c_full - f_full, c_x - f_full
+    half = excess_x <= 0.5 * excess if excess > 0 else excess_x <= 0
+    lost = r["carried"][arm]["lost_end"] or r["carried"][arm]["worst"]
+    return c_x <= 2 * f_full and fresh_ok, half and fresh_ok, not lost
+
+
+def cumulative_reading(rows, screen=None):
+    """Z2: checks first; ROUTE (2x fresh + fresh check on >= 21, zero lost on all) read before PARTIAL (half
+    the excess + fresh check on >= 21, zero lost on all); singles in CUM_ARMS order before joints."""
+    was = {(r["seed"], r["position"]): r["cost"] for r in screen or ()}
+    bad = [
+        (r["seed"], r["position"]) for r in rows
+        if not r["checks_ok"]
+        or (screen is not None and r["carried"]["FULL"]["cost"] != was.get((r["seed"], r["position"])))
+    ]  # fmt: skip
+    levels = {}
+    for arm in CUM_ARMS[1:]:
+        if not all(arm in r["carried"] for r in rows):
+            continue
+        reads = [_cum_sitting(r, arm) for r in rows]
+        zero = all(k for _, _, k in reads)
+        levels[arm] = {
+            "route": sum(a for a, _, _ in reads), "partial": sum(b for _, b, _ in reads),
+            "zero_lost_all": zero,
+        }  # fmt: skip
+    out = {"rows": len(rows), "levels": levels}
+    if bad:
+        return dict(out, label="REFUSED", why=f"check failed at {bad}")
+    for level in ("route", "partial"):
+        for arm in CUM_ARMS[1:]:
+            lv = levels.get(arm)
+            if lv and lv[level] >= 21 and lv["zero_lost_all"]:
+                return dict(out, label=f"{level.upper()} {arm}")
+    return dict(out, label="NONE")
+
+
 def protected_reading(rows, screen):
     """Criteria r1's reading: checks first (unprotected verdict = the screen's; digests), then the shares."""
     was = {(r["seed"], r["position"]): r["kind"] for r in screen}
@@ -2036,6 +2204,13 @@ def main(argv):
         _append(args[0], [attribution_row(int(args[1]), int(args[2]), i) for i in SCREEN_AT])
     elif command == "readattr5":  # ROWS
         print(json.dumps(attribution_reading(_load(args[0])), indent=1, sort_keys=True))
+    elif (
+        command == "cum5"
+    ):  # OUT SEED WORLD: the cumulative part-off arms on the 12 screen sittings
+        _append(args[0], [cumulative_row(int(args[1]), int(args[2]), i) for i in SCREEN_AT])
+    elif command == "readcum5":  # ROWS SCREEN_ROWS
+        rows, screen = _load(args[0]), _load(args[1])
+        print(json.dumps(cumulative_reading(rows, screen), indent=1, sort_keys=True))
     elif command == "readprotect5":  # ROWS SCREEN_ROWS
         print(
             json.dumps(protected_reading(_load(args[0]), _load(args[1])), indent=1, sort_keys=True)

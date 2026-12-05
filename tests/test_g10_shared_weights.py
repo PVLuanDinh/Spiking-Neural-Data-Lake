@@ -1,6 +1,7 @@
 """The shared-weights testbed (instruments/g10_shared_weights.py; plan r2 of 2026-12-05). Fixture
 seed 7 only: no dev seed of the claimed block is read here."""
 
+import copy
 import json
 import sys
 
@@ -1127,3 +1128,89 @@ def test_an_attribution_row_checks_out_and_names_by_the_rule():
         for part, share in a["fired_share"].items():
             if share == 0.0 and part in a["keep"]:
                 assert a["keep"][part] == 1.0  # never fired -> keeps exactly 1.0
+
+
+# ---- cumulative part-off read (criteria r1, PR 28) ----------------------------------------------
+
+
+def test_each_off_arm_skips_its_part_and_reset_matches_a_fresh_learner():
+    for arm, part in (("ei.off", "_ei"), ("short.off", "_short"), ("cons.off", "_cons")):
+        learner = sw.build(7, "combined")
+        kept = getattr(learner.stack, part)
+        snapshot = copy.deepcopy(vars(kept))
+        sw.part_off_arm(learner, arm, seed=7)
+        assert getattr(learner.stack, part) is None
+        assert sw._digest_obj(vars(kept)) == sw._digest_obj(snapshot)
+    learner = sw.build(7, "combined")
+    for _ in range(3):
+        learner.stack._ei.apply(0, [0.5] * 52, 3.0)
+    assert sw._digest_obj(vars(learner.stack._ei)) != sw._digest_obj(
+        vars(sw.build(7, "combined").stack._ei)
+    )
+    ei = learner.stack._ei
+    sw.part_off_arm(learner, "ei.reset", seed=7)
+    assert learner.stack._ei is ei  # changed in place, never replaced
+    assert sw._digest_obj(vars(ei)) == sw._digest_obj(vars(sw.build(7, "combined").stack._ei))
+
+
+def test_a_cumulative_row_reproduces_the_screen_and_starts_every_arm_alike():
+    row = sw.cumulative_row(7, 0, 1, arms=("FULL", "ei.reset", "cons.off"))
+    assert row["checks_ok"] and row["carried"]["FULL"]["cost"] == 36  # the screen's carried cost
+    assert len({a["start_digest"] for a in row["carried"].values()}) == 1
+    assert row["fresh"]["ei.reset"]["cost"] == row["fresh"]["FULL"]["cost"]
+    assert all(a["pinned_net"] == 0.0 for side in ("carried", "fresh") for a in row[side].values())
+
+
+def _crow(seed, pos, fresh, carried, fresh_arm=None, lost=0):
+    arms = {"FULL": {"cost": carried, "lost_end": 0, "worst": 0}}
+    farms = {"FULL": {"cost": fresh}}
+    for a in sw.CUM_ARMS[1:]:
+        arms[a] = {"cost": carried, "lost_end": 0, "worst": 0}
+        farms[a] = {"cost": fresh}
+
+    def put(a, c, f=None, lost=0):
+        arms[a].update(cost=c, lost_end=lost)
+        farms[a].update(cost=fresh if f is None else f)
+
+    return {"seed": seed, "position": pos, "checks_ok": True, "carried": arms, "fresh": farms,
+            "_set": put}  # fmt: skip
+
+
+def _rows(n=24):
+    return [_crow(7, p, 10, 80) for p in range(n)]
+
+
+def test_the_cumulative_reading_follows_z2():
+    rows = _rows()
+    for r in rows:
+        r["_set"]("cons.off", 15)
+        r["_set"]("ei.off", 18)
+    assert sw.cumulative_reading(rows)["label"] == "ROUTE ei.off"  # ei before cons
+    for r in rows:
+        r["_set"]("ei.reset", 19)
+    assert sw.cumulative_reading(rows)["label"] == "ROUTE ei.reset"  # reset preferred
+    rows = _rows()
+    for r in rows:
+        r["_set"]("short.off", 40)  # excess 70 -> 30: cut by more than half, not within 2x
+    assert sw.cumulative_reading(rows)["label"] == "PARTIAL short.off"
+    rows = _rows()
+    for r in rows:
+        r["_set"]("all3.off", 15)
+    assert sw.cumulative_reading(rows)["label"] == "ROUTE all3.off"  # joint only when no single
+    for r in rows:
+        r["_set"]("short.off", 40)
+    assert sw.cumulative_reading(rows)["label"] == "ROUTE all3.off"  # ROUTE read before PARTIAL
+    rows = _rows()
+    for r in rows:
+        r["_set"]("ei.off", 15)
+    rows[0]["_set"]("ei.off", 15, lost=1)  # one earlier item lost on one sitting
+    assert sw.cumulative_reading(rows)["label"] == "NONE"
+    rows = _rows()
+    for r in rows:
+        r["_set"](
+            "ei.off", 15, f=4
+        )  # the fresh twin speeds up as much: general, not carried-specific
+    assert sw.cumulative_reading(rows)["label"] == "NONE"
+    rows = _rows()
+    rows[3]["checks_ok"] = False
+    assert sw.cumulative_reading(rows)["label"] == "REFUSED"
