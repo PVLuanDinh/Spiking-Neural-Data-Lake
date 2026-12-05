@@ -22,15 +22,15 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 
 | PR | part | branch @ head | base / real stacking | owed beyond section 1 | source log |
 |---|---|---|---|---|---|
-| 14 | CI-IN: raw-frame input on CI1, encoder input map, lossless percept codec | claude/project-thread-gseyoc @a38720e3 | main, +102/-5 | carries the native_ratchet retirement (e16e6fbe) the landing branch needs | (ask thread) |
+| 14 | CI-IN: raw-frame input on CI1, encoder input map, lossless percept codec | claude/project-thread-gseyoc @4d58f68c | main, +102/-5 at a38720e3 | carries the native_ratchet retirement (e16e6fbe) the landing branch needs; see 2e | specs/022-unified-brain-arc/evidence/ci1-prereg/BATTERY-OWED.md @4d58f68c |
 | 16 | CI0 (engine step 5): task-scoped transition buffer for the grower | claude/project-thread-j9m62x @46b9d5b4 | shares PR 14's first 49 commits; +52/-5 | -- | (ask thread) |
 | 17 | Reservoir input widening: pool size, input width, fan-in as parameters | claude/project-thread-gbg03i @7fa6e890 (relayed part head 9df8384d) | shares PR 14's first 30; +37/-5 | battery_mapped.sh on the composed head; ruff, selfchecks, pytest -n 8 already done | specs/022-unified-brain-arc/evidence/riw/BATTERY-OWED-RIW.md (PR 17) |
-| 18 | Engine landing branch (main + compose + GAP4 + fixes F18-F28) | claude/project-thread-1sesx2 @c4e693c0 | main, +108/-0 | native_ratchet red until composed with PR 14; p5b red (cause not yet read) | lanes/REMAINING-FIXES.md (local) |
+| 18 | Engine landing branch (main + compose + GAP4 + fixes F18-F28) | claude/project-thread-1sesx2 @062796df | main, +108/-0 at c4e693c0 | native_ratchet red until composed with PR 14; p5b red (cause not yet read); see 2f | docs/handoff/BATTERY-OWED-steps-6-8.md @062796df |
 | 19 | G2 A_ii stack-repair pre-registration + instruments | claude/g2-aii-fold5-1204 @beec9e5b | main, +23/-1, independent | G2 end battery (battery_g2.sh) THEN freeze marker; freeze must precede any G2 data | memory project-engine-steps-6-8 |
 | 20 | Journal reader memory: F1, F29, bounded boot piece 1 | claude/project-thread-mfc9fg @1b897f6c | contains PR 16 | see 2b | docs/BATTERY_OWED.md @1b897f6c |
 | 21 | docs(handoff): G3/G5/G6 status, feed options, one-grower design, reservoir ruling, this file | claude/project-thread-o9kem7 (this branch) | main | doc gates only | this file |
 | 22 | Keep the journal out of memory (bounded boot piece 2) | claude/project-thread-ibhpe5 @62248329 | shares PR 20's first 65 (incl. PR 16) | (ask thread) | (ask thread) |
-| 23 | G3 arm runners: adapter + INCUMBENT/TARGETED/SHAM | claude/project-thread-sc86l2 @7bf5379f | landing @107 of 108 | (ask thread) | (ask thread) |
+| 23 | G3 arm runners: adapter + INCUMBENT/TARGETED/SHAM | claude/project-thread-sc86l2 @8e108b97 | landing @107 of 108 (at 7bf5379f) | see 2g; several runs owed on the owner's machine | specs/022-unified-brain-arc/evidence/BATTERY-OWED-PR23.md @8e108b97 |
 | 24 | G6 deciding-integration harness, parts (a) and (b) | claude/project-thread-b9wpb4 @165f189b | contains PR 26 | (ask thread) | (ask thread) |
 | 25 | G5 Part D1 campaign instrument | claude/project-thread-2qdymg @b270b99b | main, +12/-0, independent | see 2c | docs/handoff/G5-BATTERY-OWED-1205.md @1be9bc3 |
 | 26 | G6 (d) p4build rebased onto landing | claude/g6-p4build-rebased-1205 @5bc770d5 | landing @85be9325 (104 of 108) | test_g6_p4.py, test_g6_mask_committed.py, test_unit_label_gate_d20.py never run locally; dormancy fix 5bc770d5 checked (gate + 3 dormancy test files) | this file |
@@ -72,6 +72,46 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | brain-side reservoir_shape switch | 44b463f9 on claude/riw-brain-shape | full battery + the extras in 2a; lands only if a cell passes |
 | measuring harness and scripts | -- | none |
 
+### 2e. CI1 / AGN parts (PR 14), relayed 2026-12-05. Common: full gate + `ci1_preseed --run` on the final head
+
+| part | commit | owed |
+|---|---|---|
+| 2.14 presized reds | 5a300ea2 | preseed 2.14; R-6b on real 741_001 |
+| 3.5 R-P1 | 175b0441 | real-home reopen 741_001 |
+| s4 digests | a18f74aa | 741_001 twice, digests equal |
+| 2.5 E_LEAK | b4cd3ab2 | E_LEAK vs E_SCOPED calibration seeds |
+| J ceiling | 286873cc | J at t=2 on 741_001 |
+| LT2 | 5a003c2e, ba9c6afa, 38a63c98 (cloud), f14b1311 | preseed 2.6 rows; LT2 on real 741_001 |
+| calibration script enforcement; Phase 1 sha12 pin | 6ce81389; a38720e3 | dry run + Phase 1 with CI1_HEAD, CI1_PYD_SHA12=97ad839a5cd0 |
+| 2.15 / 2.18 / 2.20, real-data invariance, full calibration 741_001..004 | -- | lock turn; calibration LAST |
+| AGN 640 harness + prereg r4 addendum + sim640 | 4d58f68c | ruff, range, ceiling, timing probe (lock turn), reviewer acks, freeze |
+
+### 2f. Landing-branch parts (PR 18, steps 6-8 thread), relayed 2026-12-05
+
+| part | commit | owed |
+|---|---|---|
+| posed reader limited to PRODUCTION_ARMS | 304b40f3 | full battery |
+| T0 five-arm test admits post-T0 fault keys (_ADDED_KEYS) | c4e693c0 | full battery |
+| G9 candidate stream key ("g9:candidate:<seed>:<unit>") | 2ac796e6 | test_fcc_e2b_pieces (Brain-level _trace_row tests) + full battery |
+| F32 posed-reader fork | claude/f32-posed-fork-1205 (NOT pushed yet) | -- until pushed |
+
+### 2g. G3 / one-grower parts (PR 23), read from its log 2026-12-05
+
+| part | commits | owed |
+|---|---|---|
+| G3 arm runners (six arms, amendment r2) | b558a093, 7908a41f | full suite; G3 arm runs (owner's machine) |
+| One-grower T2+T3 (ticketed percept admission, ledger-bound restart) + folds | 4fb27341, 0c99e9c8, c2418a74, a204eb80, 176b3a9e | full suite; test_grower fingerprint re-pins and five-arm T0 (owner's machine); legacy migration NOT run (hard stop) |
+| One-grower T5 (O-C commit at a later sleep, GAP4 step 5) + folds | e0478c56, 39d750a9, 370e4ccd | full suite; T5 measuring runs and the two controls (owner's machine) |
+| GAP4 step 8 (predicate) + step 10 (budget, D-1 rule) | 9a0c0edc, 3ce3d80a | full suite; step 9 flip-rate runs + red-3 existence pass (owner's machine) |
+| Steps 8/10 folds: live-home guard, OD-9 (d) floors tick, c0 | f83b6e39 | full suite |
+| Closed gate skips the T5 commit; floors row matches trajectory[-1] | 3f3bacb3 | full suite |
+| Red-test fixes: late taps, guard-2 writing tap, causality reach, rb6 note | 85d1c6be, b9664171 | full suite; rb6 on the owner's machine (cloud-environment red) |
+| L1c Amendment 5: 80-seed re-measure (MET, lower bound +0.184); test becomes an evidence check | 49aaf7d5, 3ed1d568, 7bf5379f, 8e108b97 | full suite |
+
+**Owner's-machine runs owed (not battery, but needed before claims):** CI1 calibration 741_001..004 and the lock-turn
+probes (2e); G3 arm runs, T5 measuring runs + controls, step 9 flip-rate + red-3, five-arm T0 re-pins, rb6 (2g);
+the G6 three test files (PR 26); G2 end battery then freeze (PR 19).
+
 ## 3. Land-and-test order (one composed head, one battery)
 
 The PRs form two stacks plus three independent rows; they were cut from different heads, so "stacked on" in a PR title
@@ -97,8 +137,8 @@ brain.reservoir, F32); PR 22/20 vs PR 26 (both touch the journal/learner_events 
 From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks:
 
 1. **Step 6, CI1 claim arm** (E_SCOPED vs replay R): code only after CI1 v6 freezes (D-239); needs CI0's keys (PR 16).
-2. **G3 T111a one-grower chain** (design T2-T13; only T0, T1 landed): waits on the lake ruling Luan approved 2026-12-05
-   (item 1). Design: docs/handoff/ONE-GROWER-DESIGN-1016.md.
+2. **G3 T111a one-grower chain, the rest**: PR 23 now builds T2+T3 and T5 (2g). T4 and T6-T13 have no PR. The lake
+   ruling Luan approved 2026-12-05 (item 1) unblocks them. Design: docs/handoff/ONE-GROWER-DESIGN-1016.md.
 3. **join_fed_unit live caller** in GrowthLoop + G9 pool-256 width clauses (G3-FEED-DESIGN-OPTIONS-1204.md).
 4. **Retire the posed-door pools** per the 2026-12-05 reservoir ruling (RULING-THE-RESERVOIR-1205.md), with its gate.
 5. **G6 parts (c) and (e)**; (a) confirmatory read waits on R2 T103.
@@ -116,4 +156,5 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     FR-037..040): OPEN per CLAUDE.md's combined-plan handoff.
 
 ## 5. Change log
+- 2026-12-05 08:40Z: added CI1/AGN (PR 14), landing (PR 18), G3/one-grower (PR 23) logs; heads updated.
 - 2026-12-05 08:30Z: created from 11 open draft PRs + 3 relayed thread logs (widening, journal reader, G5).
