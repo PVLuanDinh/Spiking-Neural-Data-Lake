@@ -985,8 +985,10 @@ class KernelLsmPool(LsmPool):
             raise ValueError(
                 "REFUSED: a matched-scales pool takes no join until that size is band-checked"
             )
-        if any(slot for ring in self._kt._rings for slot in ring):
+        if self._self_w is None and any(slot for ring in self._kt._rings for slot in ring):
             raise ValueError("REFUSED: a delay ring holds an in-flight bundle at a join")
+        if self._self_w is not None:
+            self.in_flight()  # the checked precondition: only delayed self bundles are in flight
         pre_row = np.asarray(record["pre_row"], dtype=np.int64)
         w_row = np.asarray(record["w_row"], dtype=np.float64)
         if pre_row.shape != (k,) or w_row.shape != (k,) or not np.all(np.isfinite(w_row)):
@@ -1046,6 +1048,7 @@ class KernelLsmPool(LsmPool):
         expected = record.get("params")
         if expected is not None and int(expected) != staged:
             raise ValueError("REFUSED: the join makes other params than its journaled fingerprint")
+        self._check_in_flight_staged(syn)
         if dry:
             return staged
         old_kt, old_s = self._kt, self._s
@@ -1063,6 +1066,9 @@ class KernelLsmPool(LsmPool):
             fresh[:] = grow_vector(old.tolist(), n + 1, fill=fresh[n].item())
         for part in range(self.p_parts):
             self._kt._acc[part][:] = grow_vector(old_kt._acc[part].tolist(), n + 1)
+            # P5 narrowed: the in-flight self bundles come across (their keys and contents are
+            # unchanged under the staged table, checked above; partition = post % P is stable)
+            self._kt._rings[part] = [list(slot) for slot in old_kt._rings[part]]
         self._kt.tick_index = old_kt.tick_index
         self._s = np.array(grow_vector(old_s.tolist(), n + 1, fill=False), dtype=bool)
         if v2:
@@ -1070,6 +1076,25 @@ class KernelLsmPool(LsmPool):
         if self.boundary is not None:
             self.boundary = self.params_fingerprint()
         return dict(record, n=n, sign=sign, boundary=self.boundary, params=staged)
+
+    def _check_in_flight_staged(self, syn):
+        """AUTAPSE-DELAYS P5 narrowed (C+D Decided (c)): every in-flight bundle key must resolve to
+        the same (posts, weights) under the staged table `syn` as under the live one, with the same
+        ring size, so no surviving unit's charge is re-pointed or lost by a rebuild. REFUSED by
+        name otherwise."""
+        live = self._kt.syn
+        keys = {key for ring in self._kt._rings for slot in ring for key in slot}
+        if keys and syn.max_delay != live.max_delay:
+            raise ValueError("REFUSED: the staged table's ring size differs with charge in flight")
+        for key in sorted(keys):
+            new = syn.bundles.get(key)
+            old = live.bundles[key]
+            if new is None or not (
+                np.array_equal(new[0], old[0]) and np.array_equal(new[1], old[1])
+            ):
+                raise ValueError(
+                    f"REFUSED: in-flight bundle {key} resolves differently when staged"
+                )
 
     # -- a joined unit leaves (T117a r3 point 2): a reversible mask, N never shrinks ----------------
 

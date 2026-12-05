@@ -941,14 +941,40 @@ def test_r_join_coin_and_feed_law_over_all_three_vectors(monkeypatch):
     assert np.array_equal(seen[0], seen[1]) and np.array_equal(aut._self_w, before)
 
 
-def test_a_join_keeps_todays_refusal_while_a_bundle_is_in_flight():
+def test_r_a_join_with_charge_in_flight_carries_it_and_the_units_keep_firing():
+    """P5 narrowed (lands with the v4 carry): a join never touches a survivor's self bundle, so
+    it passes with charge in flight and the rings come across the rebuild unchanged."""
+    explicit, drive = _exact_case()
+    pool = _aut3_exact(explicit)
+    twin = _aut3_exact(explicit)
+    for u in drive[:10]:
+        pool.step(u)
+        twin.step(u)
+    before = pool.in_flight()
+    assert before is not None
+    pool.apply_join(_with_model(pool.draw_join(1, 7, rp.w_in(rp.DEV_SEED)[0]), "autapse"))
+    assert np.array_equal(pool.in_flight(), before)
+    # units 0 and 1 have zero k-table rows (ZERO_K): they see only their own self-charge
+    for u in drive[10:60]:
+        a, b = pool.step(np.append(u, 0.0)), twin.step(u)
+        assert a[0] == b[0] and a[1] == b[1]
+
+
+def test_r_a_staged_table_that_repoints_an_in_flight_self_bundle_refuses():
     explicit, drive = _exact_case()
     pool = _aut3_exact(explicit)
     for u in drive[:10]:
         pool.step(u)
-    assert pool.in_flight() is not None
-    with pytest.raises(ValueError, match="in-flight bundle at a join"):
-        pool.apply_join(pool.draw_join(1, 7, None), dry=True)
+    key = next(k for ring in pool._kt._rings for slot in ring for k in slot)
+    staged = pool._compile()
+    posts, q = staged.bundles[key]
+    staged.bundles[key] = (posts + 1, q)  # re-pointed onto another unit
+    with pytest.raises(ValueError, match="in-flight bundle .* resolves differently"):
+        pool._check_in_flight_staged(staged)
+    staged = pool._compile()
+    staged.max_delay += 1  # ring size differs
+    with pytest.raises(ValueError, match="ring size"):
+        pool._check_in_flight_staged(staged)
 
 
 def test_r_the_brain_refuses_delays_23_while_its_writer_is_v3():
