@@ -354,7 +354,10 @@ class ArmLearner:
         self.epochs_taught = 0
         self.attempts = []  # per attempt: size, epochs actually taught, epoch-end validation reads, solved
         self.last_diagnosis = None
-        self.readings = []  # every diagnosis kind with its reader log, in order (the disposition rule reads them)
+        self.readings = []  # every diagnosis kind with its reader log, in order
+        self.terminal_readings = (
+            None  # run_arm's snapshot at the terminal turn (the disposition reads it)
+        )
         self._future = None  # the ONE future read (2.8), kept so C10's score re-reads nothing
         self._install(())
 
@@ -382,7 +385,12 @@ class ArmLearner:
         if self.learner._g9_context is not None:
             afferents = _chat_context(self.learner)[2]
         self.last_diagnosis = capacity_certificate.diagnose(
-            self.learner, self.texts, self.labels, units=self.segment, afferents=afferents
+            self.learner,
+            self.texts,
+            self.labels,
+            units=self.segment,
+            afferents=afferents,
+            taught=(self.texts, self.labels),  # the teach split the arm teaches (reader note 8)
         )
         self.readings.append(
             {
@@ -593,6 +601,9 @@ def run_arm(
             .run()
             .state
         )
+    arm.terminal_readings = tuple(
+        arm.readings
+    )  # the disposition's snapshot, taken at the terminal turn
     solved = state == "SOLVED"
     return {
         "solved": solved,
@@ -612,8 +623,11 @@ def disposition(outcome, arm):
     terminal one) read SEPARABLE, else it is disposed UNRESOLVED. A deficit read on the frozen code alone (no
     grown segment) is labelled interim: its witness is the frozen-only program, replaced by a later amendment
     (A+B round 3). The loop's state and 2.8's outcome are never rewritten (R7): this is a label beside them,
-    read from `run_arm`'s outcome and the arm's own readings."""
-    state, readings = outcome["state"], arm.readings
+    read from `run_arm`'s outcome and the snapshot of the arm's readings `run_arm` took at the terminal turn
+    (a diagnosis called after the run, by a report or C9, cannot shift the window; reviewer B)."""
+    state, readings = outcome["state"], arm.terminal_readings
+    if readings is None:
+        raise ValueError("no terminal snapshot: dispose only an arm run through run_arm")
     label = state
     if state == "LEARNING_RULE_DEFICIT":
         idle = readings[-(A_MAX + 1) :]

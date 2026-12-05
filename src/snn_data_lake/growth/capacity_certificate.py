@@ -277,7 +277,7 @@ def _detached_copy(learner):
     return probe
 
 
-def grown_separator(learner, texts, labels, units, afferents=None):
+def grown_separator(learner, texts, labels, units, afferents=None, *, taught):
     """The grown-segment reader (branch 3). Returns (Separator or None, log). Reads the segment from the
     learner's OWN `_g9_context` (refused if `units` differ: no shadow segment). Stack OFF only."""
     from scipy.optimize import linprog
@@ -285,7 +285,17 @@ def grown_separator(learner, texts, labels, units, afferents=None):
     from snn_data_lake.growth.grown_code import segment_psp
     from snn_data_lake.readout.posed_problem import _chat_context, unit_rows
 
+    taught_texts, taught_labels = (
+        taught  # the span's items: the arm's TAUGHT set, owned by the caller (B)
+    )
+    if not taught_texts or len(taught_texts) != len(taught_labels):
+        raise ValueError(
+            "the reader needs the taught items and their labels (the span is built on them)"
+        )
     log = {"solver": _solver_version(), "reader_config": {"stack": "OFF"}}
+    log["taught_digest"] = hashlib.sha256(
+        json.dumps([list(taught_texts), list(taught_labels)]).encode()
+    ).hexdigest()
     if getattr(learner, "stack", None) is not None:
         log["why"] = "stack ON: the constraint list is derived for the stack OFF only (point 7)"
         return None, log
@@ -308,6 +318,8 @@ def grown_separator(learner, texts, labels, units, afferents=None):
     n_lab, n_in, n_items = len(learner.responses), learner.n_in, len(texts)
     ys = [learner.responses.index(lab) for lab in labels]
     codes = [learner.encode(text_features(t, n_in)) for t in texts]
+    tcodes = [learner.encode(text_features(t, n_in)) for t in taught_texts]
+    tys = [learner.responses.index(lab) for lab in taught_labels]
     psp = np.array([[learner._psp(learner.t_post - r) for r in code] for code in codes])
     ranks = item_ranks(learner, texts)
     phi = np.array(
@@ -317,8 +329,8 @@ def grown_separator(learner, texts, labels, units, afferents=None):
     w0 = np.array([list(nr.w) for nr in learner.neurons])
     held_neuron = learner._g9_neuron_mask
     # features of the c-variables: K_k[x, n] = E_k[n] . psp[x]
-    kern = [psp @ _eligibility_rows(learner, k, codes).T for k in range(n_lab)]
-    nc, no = n_items, len(units_sorted)
+    kern = [psp @ _eligibility_rows(learner, k, tcodes).T for k in range(n_lab)]
+    nc, no = len(tcodes), len(units_sorted)
     nvar = n_lab * nc + n_lab * no + 1  # c_k (per item), out_u,k, margin
 
     def ci(k, x):
@@ -341,7 +353,7 @@ def grown_separator(learner, texts, labels, units, afferents=None):
             elif not cone:
                 bounds.append((-box, box))
             else:
-                bounds.append((0.0, box) if ys[x] == k else (-box, 0.0))  # the teaching cone
+                bounds.append((0.0, box) if tys[x] == k else (-box, 0.0))  # the teaching cone
     for u, unit in enumerate(units_sorted):
         silent = not unit.active or not np.any(phi[:, u] > 0.0)
         for k in range(n_lab):
@@ -394,7 +406,7 @@ def grown_separator(learner, texts, labels, units, afferents=None):
         log["why"] = "margin below the pinned floor"
         return None, log
     c = res.x[: n_lab * nc].reshape(n_lab, nc)
-    w = np.array([w0[k] + c[k] @ _eligibility_rows(learner, k, codes) for k in range(n_lab)])
+    w = np.array([w0[k] + c[k] @ _eligibility_rows(learner, k, tcodes) for k in range(n_lab)])
     out = np.array([[res.x[oi(u, k)] for k in range(n_lab)] for u in range(no)]).reshape(no, n_lab)
     probe = _detached_copy(learner)
     for li, neuron in enumerate(probe.neurons):
@@ -434,7 +446,7 @@ def current_keys(learner, texts, units=(), afferents=None):
     ]
 
 
-def diagnose(learner, texts, labels, history_texts=None, units=(), afferents=None):
+def diagnose(learner, texts, labels, history_texts=None, units=(), afferents=None, taught=None):
     """The three-way diagnosis on the learner's FULL current code (2.4): frozen code + grown segment.
     Labels are response names. With grown units present and no lift witness, `grown_separator` reads the
     learner's OWN segment (DRAFT g3-separability-reader-1205; units it does not carry are refused) and a
@@ -466,7 +478,11 @@ def diagnose(learner, texts, labels, history_texts=None, units=(), afferents=Non
     if w is not None:
         return Diagnosis("CAPACITY", 0, witness=w, log={"path": w.path})
     if units:
-        sep, log = grown_separator(learner, texts, labels, units, afferents)
+        if taught is None:
+            raise ValueError(
+                "REFUSED: a grown-segment diagnosis needs taught=(texts, labels), the span's items"
+            )
+        sep, log = grown_separator(learner, texts, labels, units, afferents, taught=taught)
         if sep is not None:
             return Diagnosis("SEPARABLE", 0, separator=sep, log=log)
         return Diagnosis("UNRESOLVED", 0, log=log)

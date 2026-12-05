@@ -217,7 +217,7 @@ def test_diagnose_reads_the_grown_segment():
     # (DRAFT g3-separability-reader-1205, R6) it reads the learner's OWN segment, so units the
     # learner does not carry are refused (no shadow segment); reds: test_g3_separability_reader
     with pytest.raises(ValueError, match="shadow"):
-        diagnose(learner, TEXTS, XOR, units=(unit,))
+        diagnose(learner, TEXTS, XOR, units=(unit,), taught=(TEXTS, XOR))
 
 
 def test_diagnose_keeps_capacity_under_an_incapable_unit():

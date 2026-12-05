@@ -13,6 +13,7 @@ import pytest
 from snn_data_lake.growth import capacity_certificate as cc
 from snn_data_lake.instruments import growth_campaign as gc
 from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout.posed_problem import _chat_context
 
 SEED = 9900
 
@@ -139,11 +140,16 @@ def _texts(problem):
 def test_r6_a_shadow_segment_or_queue_is_refused():
     arm = _arm()
     arm._install(_witness())
+    taught = (arm.texts, arm.labels)
     with pytest.raises(ValueError, match="shadow"):
-        cc.diagnose(arm.learner, arm.texts, arm.labels, units=arm.segment[:1], afferents={})
+        cc.diagnose(arm.learner, *taught, units=arm.segment[:1], afferents={}, taught=taught)
     with pytest.raises(ValueError, match="shadow"):
         cc.diagnose(
-            arm.learner, arm.texts, arm.labels, units=arm.segment, afferents={10**9: [(1.0, 1.0)]}
+            arm.learner,
+            *taught,
+            units=arm.segment,
+            afferents={10**9: [(1.0, 1.0)]},
+            taught=taught,
         )
 
 
@@ -167,7 +173,7 @@ def test_g3_arms_carry_an_empty_return_port():
 
 # ---- R5 / R7: LEARNING_RULE_DEFICIT after an admission; only the terminal label moves ----
 def _capped(tmp_path, name, reader=None):
-    from snn_data_lake.growth.growth_loop import BudgetValues, GrowthLoop, Ledger
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
 
     arm = _arm(problem="c1d")
     arm._install(_witness())  # the admitted witness (fixture install)
@@ -176,38 +182,28 @@ def _capped(tmp_path, name, reader=None):
     ledger = Ledger(tmp_path / f"{name}.bin", BudgetValues(first=tp.FIRST_BUDGET, beta=None))
     patch = mock.patch.object(cc, "grown_separator", reader or cc.grown_separator)
     with patch:
-        rec = GrowthLoop(
-            arm,
-            arm.problem.id,
-            ledger,
-            lambda n: [],
-            9,
-            gated=True,
-            epochs=1,
-            n_codes=arm.problem.n_teach_codes(SEED),
-            admission=None,
-            resolve_problem=lambda pid: pid == arm.problem.id,
-        ).run()
-    return arm, rec
+        out = gc.run_arm("TARGETED", arm, ledger, source=lambda n: [], batch=9, epochs=1)
+    return arm, ledger.ledger(arm.problem.id), out
 
 
 def test_r5_and_r7(tmp_path):
     from snn_data_lake.growth.growth_loop import A_MAX
 
-    arm, rec = _capped(tmp_path, "new")
+    arm, rec, out = _capped(tmp_path, "new")
 
     def pre_reader(*a, **k):
         return None, {"why": "pre-reader"}
 
-    old_arm, old_rec = _capped(tmp_path, "old", reader=pre_reader)
+    old_arm, old_rec, old_out = _capped(tmp_path, "old", reader=pre_reader)
     kinds = [r["kind"] for r in arm.readings]
     # R5: the opening DATA check, then A_MAX idle turns and the terminal one
     assert kinds == ["SEPARABLE"] * (A_MAX + 2)
     assert len(arm.attempts) == len(old_arm.attempts) == A_MAX
     assert [a["reads"] for a in arm.attempts] == [a["reads"] for a in old_arm.attempts]  # R7
     assert old_rec.state == "UNRESOLVED"
-    assert rec.state == "LEARNING_RULE_DEFICIT"
-    assert gc.disposition({"state": rec.state}, arm) == {
+    assert rec.state == out["state"] == "LEARNING_RULE_DEFICIT"
+    assert set(out) == set(old_out) == {"solved", "future_solved", "size", "state"}  # 2.8 unchanged
+    assert gc.disposition(out, arm) == {
         "disposition": "LEARNING_RULE_DEFICIT",
         "reader_config": {"stack": "OFF"},
         "counts_toward_claim": False,
@@ -217,10 +213,10 @@ def test_r5_and_r7(tmp_path):
 def test_the_deficit_counts_only_if_every_idle_turn_read_separable():
     class Arm:
         kinds = ("SEPARABLE", "UNRESOLVED", "SEPARABLE", "SEPARABLE")
-        readings = [{"kind": k, "size": 2} for k in kinds]
+        terminal_readings = [{"kind": k, "size": 2} for k in kinds]
 
     assert gc.disposition({"state": "LEARNING_RULE_DEFICIT"}, Arm)["disposition"] == "UNRESOLVED"
-    Arm.readings = [{"kind": "SEPARABLE", "size": 0}] * 4
+    Arm.terminal_readings = [{"kind": "SEPARABLE", "size": 0}] * 4
     assert gc.disposition({"state": "LEARNING_RULE_DEFICIT"}, Arm)["disposition"] == (
         "LEARNING_RULE_DEFICIT (frozen-only witness, interim)"
     )
@@ -235,7 +231,6 @@ def test_lake_bytes_and_sink_unchanged_after_a_reader_diagnosis_on_a_brain_backe
     from pathlib import Path
 
     from snn_data_lake.engine.brain import make_brain
-    from snn_data_lake.readout.posed_problem import _chat_context
     from snn_data_lake.substrate import home
 
     with home.throwaway_home():
@@ -258,6 +253,7 @@ def test_lake_bytes_and_sink_unchanged_after_a_reader_diagnosis_on_a_brain_backe
                     fixture.labels,
                     units=fixture.segment,
                     afferents=_chat_context(learner)[2],
+                    taught=(fixture.texts, fixture.labels),
                 )
             finally:
                 learner.event_sink, learner.stack, learner._g9_context = real, stack, None
@@ -280,3 +276,39 @@ def test_a_plain_function_sink_is_not_shared_by_the_readers_copy():
     learner.event_sink = learner.teach_sink = lambda *a, **k: None
     probe = cc._detached_copy(learner)
     assert probe.event_sink is None and probe.teach_sink is None and learner.event_sink is not None
+
+
+def test_disposition_reads_the_terminal_snapshot_not_later_diagnoses(tmp_path):
+    """B: a diagnosis after the run (a report, C9) appends a reading but cannot relabel it."""
+    arm, _rec, out = _capped(tmp_path, "snap")
+    before = gc.disposition(out, arm)
+    arm.readings.append({"kind": "UNRESOLVED", "size": 2, "log": {}})
+    assert gc.disposition(out, arm) == before
+    with pytest.raises(ValueError, match="snapshot"):
+        gc.disposition(out, _arm())
+
+
+def test_the_reader_owns_its_taught_set():
+    """B: the span is built on the taught items the caller names; none is refused, and the cone
+    follows the taught labels (swapping them on ii.twin turns the cone away: no separator)."""
+    arm = _twin_with_held_unit()
+    learner, units = arm.learner, arm.segment
+    aff = _chat_context(learner)[2]
+    with pytest.raises(ValueError, match="taught"):
+        cc.diagnose(learner, arm.texts, arm.labels, units=units, afferents=aff)
+    with pytest.raises(ValueError, match="taught"):
+        cc.diagnose(learner, arm.texts, arm.labels, units=units, afferents=aff, taught=((), ()))
+    d = cc.diagnose(
+        learner, arm.texts, arm.labels, units=units, afferents=aff, taught=(arm.texts, arm.labels)
+    )
+    assert d.kind == "SEPARABLE"
+    assert arm.diagnose() == "SEPARABLE"  # the arm passes its own teach split
+    assert d.log["taught_digest"] == arm.last_diagnosis.log["taught_digest"]
+    swap = {
+        a: b for a, b in zip(sorted(set(arm.labels)), sorted(set(arm.labels))[::-1], strict=True)
+    }
+    flipped = tuple(swap[y] for y in arm.labels)
+    d = cc.diagnose(
+        learner, arm.texts, arm.labels, units=units, afferents=aff, taught=(arm.texts, flipped)
+    )
+    assert d.kind == "UNRESOLVED"

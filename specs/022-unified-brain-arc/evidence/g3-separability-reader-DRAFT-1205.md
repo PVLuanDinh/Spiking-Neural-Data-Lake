@@ -255,3 +255,26 @@ method correctly but would share a plain-function sink; reported to its owner, n
 **Point 12, cost (cloud box, 4 cores, one diagnosis):** c1d with the 2-unit witness (32 taught items, 9 labels):
 0.30 s for one LP plus one deep copy. The LP has K x (N + U) + 1 variables and N x (K - 1) rows, so it grows with
 taught items times labels, not with the lake; re-measure before the build reaches the live brain.
+
+**Confirmed by both (B ~10:13Z, A ~10:13Z at df3dd915); folds:**
+
+- **The reader owns its taught set (B, medium; reader-side fix).** `diagnose(..., taught=(texts, labels))` is
+  required with grown units and refused without them or empty; E and the cone are built on the taught items, the
+  margin constraints on the diagnosed items; the log records `taught_digest`. `ArmLearner.diagnose` passes its own
+  teach split (`problem.teach_epochs(seed, 1)`). Red: missing/empty refused, the arm's digest matches, and swapping
+  the taught labels on ii.twin turns the cone away (UNRESOLVED). The live adapter's units/queue fix (G3 thread) must
+  pass its pre-frozen teach schedule's items here.
+- **Disposition reads a terminal snapshot (B, low).** `run_arm` stores `arm.terminal_readings` at the terminal
+  turn; `disposition` reads only that and refuses an arm without one. Red: a diagnosis after the run (report, C9)
+  appends a reading and the label does not move.
+- **Grown outputs are also direction-limited (A), and the sign-only bound cannot over-read.** The grown deposit
+  runs inside the same `_deposit` with the same label and sign as the frozen one (`posed_problem.py:982-990`), so
+  out_u,k can only rise through items of label k on which unit u fires and only fall through other labels' items
+  where it fires. The program allows any move within the sign. A blocked move never helps a constraint: raising
+  out_u,k on an item x of another label y != k only raises v_k(x) against v_y(x), which can only hurt x's own
+  constraint; it helps no other item's constraint more than raising out_u,k through a label-k item where u fires,
+  which the rule allows. So the separators the program finds are reachable by those allowed moves, scaled within
+  the box, or the real-reader check refuses them. (A's check, recorded; the claim stays "expressible under the
+  rule's constraints".)
+- **The shared plain-function sink in the old frozen-only witness (B, low)** is fixed and recorded in the follow-on
+  witness amendment, not here.
