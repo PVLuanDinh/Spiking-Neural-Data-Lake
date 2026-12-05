@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r8)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r9)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -23,6 +23,9 @@
 >   lock-in check's two readings, the rules for G, `teach_ticks` and the replay price (accepted), P = 0.5, how a
 >   change is tried (a forked mini-generation, OWED), what a sitting measures today, one fresh copy per problem,
 >   the score store checked against the whole root. The engine binder is draft PR 44.
+> - **r9 (2026-12-05), a dated pre-freeze change:** folds both reviewers' lines on the forked mini-generation
+>   (relayed 09:52Z; built on draft PR 40 at `c1ef62ab`): where its problems come from, the keep margin, fork
+>   compute reported and equal, the rung 2 sentence's compute wording, the CPU guard split, the hashing price.
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -38,7 +41,7 @@ over rounds of self-change, so a 10x re-test means 10x generations, same endpoin
 | rung | word | licensed sentence on MET |
 |---|---|---|
 | 1 | compounding | "On this problem family at this scale, a brain that kept what it learned solved later problems from fewer presentations, within the same compute budget, than a brain that started fresh." |
-| 2 | self-improving | "... and a brain that set its own learning settings from its own records beat the same brain with fixed settings, with randomly chosen changes, with a selector whose weights stopped learning after generation 0, and with the best single fixed settings an outside search found, when the best settings were made to change mid-stream." |
+| 2 | self-improving | "... and a brain that set its own learning settings from its own records beat the same brain with fixed settings, with randomly chosen changes, with a selector whose weights stopped learning after generation 0, and with the best single fixed settings an outside search found, when the best settings were made to change mid-stream. Each exam was sat within the same compute budget; choosing its settings cost the loop about X times the fixed-settings brain's compute per generation (X reported, about three), and every arm that chose was given the same." |
 | 3 | recursive | "... and it beat the same loop whose chooser never improved." Stated with its limit: the candidate menu and the keep-or-revert rule were written by people. |
 | part (a) | self-directed multi-step problem solving | "The brain solved problems that one pass provably cannot, by posing, stepping, checking and deciding with no teacher per step." Never worded as reasoning like a language model. |
 
@@ -75,12 +78,23 @@ Nothing here licenses "general intelligence", a claim on the live brain, or a cl
   problem and makes each later sitting depend on the earlier ones; it is not used.
 - **The score store lies outside everything the arm can reach (r8).** The scorer's disjointness check is given
   the arm's whole ROOT (every home and every copy under it), not one home (`instruments/g10_engine_binder.py`).
-- **How "tried on the next generation's fresh problems" is made true (both reviewers, 09:43Z; OWED on the
-  generation driver, draft PR 40).** A KEEP verdict compares two copies of the same closed state, one under the
+- **How "tried on the next generation's fresh problems" is made true (both reviewers, 09:43Z; BUILT on the
+  generation driver, draft PR 40 at `c1ef62ab`, confirmed by both).** A KEEP verdict compares two copies of the same closed state, one under the
   settings before the change and one under the settings after it. Each copy FIRST runs one forked
   mini-generation (the same runner, the same allowance G and budgets, that copy's settings), THEN sits the KEEP
-  problems. That compute is counted, and every selecting arm gets it equally, both shams included. Until this is
-  built, a KEEP verdict can see only a setting that is read while a sitting teaches (the readout learning rate).
+  problems. Pinned before data (both reviewers, 09:52Z):
+  - The mini-generation's problems are fixed before data and come from the TRAIN stream: the next generation's
+    teaching problems. Never a KEEP or an EXAM problem. Both forks get the same ones.
+  - Nothing returns from a fork to the arm except the keep-or-revert decision. Both copies are discarded.
+  - The keep rule has a margin, pinned before data (OWED). The two forks share seed and state, so it can be
+    small. The binder's present rule (strictly fewer mean presentations, solved count no lower) has margin
+    zero and is a placeholder until that number is pinned.
+  - Fork compute is given equally to every selecting arm, both shams included. Every arm's total ticks, fork
+    ticks included, are reported beside each rung 2 contrast.
+  - "Within the same compute budget" is true of the exam sitting only. Against FROZEN the loop also spent the
+    compute of choosing, about three times FROZEN's generation compute (one generation plus two forks); the
+    rung 2 sentence says so with the measured figure.
+  - Hashing the arm's home twice per copy (the unchanged-home check) is a price line in the pilot.
 - **What a sitting measures today, and no more (both reviewers, 09:43Z).** Until the grower's binding to posed
   problems lands (T6b), a sitting teaches the bare learner with no growth. So the exam measures how fast the
   readout learns a new problem on the structure the brain already has. It does NOT measure learning with growth
@@ -98,7 +112,9 @@ Nothing here licenses "general intelligence", a claim on the live brain, or a cl
   CPU time is read at the sitting's first turn and at its end, so boot on the lake copy (which grows with the
   lake) is separated from the sitting's own cost. The reading does not cover child processes, and the tree has a
   growth backend that runs only in a child: a G10 arm asserts in-process growth, and a sitting whose examinee has
-  any child process at its end is flagged and its guard reading is void (red built).
+  any child process at its end is flagged and its guard reading is void (red built). The CPU guard reads
+  TRAINING CPU (the arm's own generations) and SELECTION CPU (forks and KEEP sittings) separately, each with its
+  own margin.
 - **Tick prices, pinned here before the pilot's B is read (ACCEPTED by both reviewers, 09:41Z).** One sleep
   replay step = one tick; this is a PRICE, so the pilot reports CPU time per tick and per replay step, and that
   report is never used to re-pin it. `teach_ticks` is one integer, the same for every arm and every problem
@@ -327,7 +343,7 @@ design instrument's cap; if that price is not affordable the scope is cut by ame
 
 One seed block (size OWED, at least 8; four gives too loose an SD) of FROZEN and RSI only, on a pilot problem family
 that is never used again, for a pilot generation count long enough to see kept chooser-value changes (start 8,
-extend once if none). It measures: wall time, memory and home-copy time per generation per arm (the price); the SD
+extend once if none). It measures: wall time, memory and home-copy time and home-hashing time per generation per arm (the price); the SD
 of the PAIRED difference RSI minus FROZEN per endpoint, printed without its mean; the taught-presentation
 distribution, to set B by section 2's rule; the selector's weight spread and the count of kept chooser-value
 changes per generation, to set G, w and k; menu coverage, run lengths per candidate and distinct candidates tried (the selector is greedy:
@@ -351,7 +367,7 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 | the driver that copies an arm's home for a sitting and discards it, with red 13 | this thread, on the generation harness (`engine_generation.py`, the G5 thread) |
 | DONE 2026-12-05: candidate kind "setting" with its reds (ranges still unpinned, so none is legal) | this thread |
 | the tick counter that enforces B, harness code in the brain's process (red 15). BLOCKS every claim run | the generation harness (`engine_generation.py`, the G5 thread) |
-| the forked mini-generation before KEEP sittings (section 2), counted and equal across selecting arms | the generation driver's owner (draft PR 40) |
+| the keep rule's margin; the fixed list of each mini-generation's TRAIN problems; the engine binder passing them and reading `out["fork"]` (draft PR 44 is on PR 40 at 19f2c196, before the fork) | this thread |
 | section 3a's numbers: W and the trial margin; the lock-in check's noise rate, flip count and share level; the selector's starting learning rate from the affordable adapt gap; the pinned flip count; N generations to adapt | pilot and reviewers |
 | the two-part lock-in fixture check at the pinned rate (`g10_arms.lock_in` is built; the rate is not pinned) | this thread |
 | `teach_ticks`: the tick price of one taught episode | this thread, with the generation driver's owner |
