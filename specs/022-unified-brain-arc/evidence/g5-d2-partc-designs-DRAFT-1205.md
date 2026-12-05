@@ -206,3 +206,59 @@ non-owner-drawn piece; the scale axis is the number of grown targets and N, not 
 D2 is HEAVY: in-brain scratch brains per (arm, cell, seed), each through B per episode. About 9 arms x 5 cells x 8 seeds
 per look; the per-cell cost is measured on the dev block and printed before the confirmatory read. Runs only on the
 lead's go and under the heavy-run lock.
+
+## r2, 2026-12-05: decided text (reviewers C and D, two rounds; reviewer-level, pre-data)
+
+**Where r2 and sections 0-7 disagree, r2 wins.** The earlier text stays for the review trail.
+
+### r2.1 Mechanism: the BUILT return port is the base arm (supersedes section 2)
+
+A learned return path already exists (reviewer D's finding): `growth/grown_code.py::GrownReturnPort` (about :236).
+It holds plastic label-to-grown connections on actual born targets, the Part D reward rule (the existing R-STDP
+parameters), a neuter flag and a per-row mask, and it is saved in the posed actor's carrier
+(`readout/posed_problem.py` about :576, :596, :754-764). `Brain.respond` reaches it through the context republish and
+`chat_grown_drives` (`posed_problem.py` about :988-1002). Ruled:
+- **BASE arm = the built port**, measured as it is. No new R matrix and no new lake record as the base: a second
+  return mechanism beside the built one is the P2 additive defect. Section 2's R matrix, its lake tag and its
+  three-factor rule are withdrawn as the base.
+- **Registered challengers, each against that base:** (a) a return onto JOINED units at their pool index, which the
+  built port cannot drive (its targets are born grown units); (b) section 2's three-factor rule (dR = eta.pre.post.m
+  with D.3's m). Each challenger replaces the base only if it beats it (P2), and is reverted otherwise.
+- **Bound and runaway red.** The port forms a positive loop (the return raises the targets' activity, which raises the
+  answer's spikes, which strengthens the return). The port's weights get a registered bound or normalization (the
+  value is an author choice, fixed at the amendment), and a runaway red: a planted loop with the bound removed must
+  diverge, and with it the weights must stay bounded.
+- **Fixed-weights arm** = the port's existing learn switch off ("frozen at its starting weights"); no new code path.
+
+### r2.2 Endpoint (supersedes section 3.3)
+
+- **Primary: next-answer accuracy**, read under SNAPSHOT AND ROLLBACK around each read, because `Brain.respond`
+  teaches: it trains the intent learner and deposits into grown output weights. Each read snapshots the brain's
+  learner and grown-output state, reads, and rolls back, so a read never trains the next one.
+- **Cost (next attempt) is co-primary only by a rule written now:** on the dev block, if the neutered arm's next-attempt
+  cost is off BOTH ends (it never solves within B on more than three quarters of dev seeds, or it solves in the first
+  exchange on more than three quarters), cost cannot discriminate and is reported descriptively; otherwise it is
+  co-primary under the intersection-union rule.
+- **In-brain precondition on dev seeds:** a strong planted drive into the return's targets must change the brain's own
+  answer on at least one presentation per dev seed. If not, the targets cannot reach the answer, and D2 is NOT READ
+  (not a red).
+
+### r2.3 Primary cell (supersedes section 3.1)
+
+**Primary = the mean over the two state cells, S1C1 and S1C0**, each also reported on its own. Both reviewers cite F32
+logs with S1C1 at chance on many seeds, so S1C1 alone would read noise. Losing positions recorded: S1C1 alone; an
+unconditional cost co-primary; a new R as the base.
+
+### r2.4 Arms and Part C (amends sections 3.2 and 4)
+
+- **RET_WRONG on joined targets only.** For fed-not-joined targets it is vacuous (the built port's targets are
+  attachment-fixed). It is therefore read with challenger (a), against a size-, degree- and kind-matched set of joined
+  units that did not pose the problem.
+- **Part C exclusion stands** (joined targets are layer-blind), with the disclosure that the readable set (fed-not-joined,
+  layer-wired targets) EMPTIES as the brain matures and units join. Part C is then NOT READ by P-C1, not red.
+- delta = 0.05 and the gradient refusal stand.
+
+### r2.5 For Luan (the coordinator reports it by name; not decided here)
+
+`join_fed_unit`'s draw is layer-blind, which sits against P4d's anatomical map, and `docs/POLICIES.md` says growth
+into the reservoir awaits an owner-ratified target. That ratification belongs in the ask before any live join.
