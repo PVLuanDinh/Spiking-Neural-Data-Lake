@@ -246,3 +246,7 @@ pinned to the operator's machine; they fail in the cloud container even on the u
   9002: [2329612558, 9, 0.7] / [1447872635, 20, 0.75]; 0; 0.
   9003: [2930927942, 12, 0.5167] / [761903924, 20, 0.7167]; 0; 0.
 - **Read.** The prediction held: no identical rows at any adoption on any of the five seeds; every fingerprint moved. Unit counts and accuracy moved both ways (no claim). The batch cursor advances at every admission (zero-birth refits too) and never falls below the ledger's next batch id. Found while testing: a ledger-less engine could reuse a retired unit id (its id high-water mark was never advanced); fixed. T0/T1 and every pinned percept fingerprint must be re-pinned on the operator's machine.
+- **Test touched by the seed change:** two GAP4 slot reds (`test_gap4_refit_admission_slot.py`, red 3 and red 8)
+  asserted `growth_fingerprint` unchanged across refused refits. The fingerprint covers `acc`, which a refused refit
+  legitimately re-measures on a fresh slice; it matched only by coincidence on the old stream. The reds now assert the
+  SUBSTRATE frozen (same model object, W/b/beta bytes, units, placement), which is their stated claim.

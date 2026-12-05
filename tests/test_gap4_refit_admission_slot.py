@@ -71,6 +71,12 @@ def test_post_fit_refusal_adopts_nothing_and_leaves_no_placement():
     assert engine.trajectory == []
 
 
+def _substrate(engine):
+    m = engine.grown_model
+    raw = tuple(t.detach().cpu().numpy().tobytes() for t in (m.W, m.b, m.beta))
+    return (id(m), raw, engine.grown_units, engine.placement)
+
+
 def test_refusal_after_growth_keeps_the_model_and_keeps_measuring():
     box = {}
 
@@ -81,10 +87,13 @@ def test_refusal_after_growth_keeps_the_model_and_keeps_measuring():
     box["engine"] = engine
     _drive(engine)
     assert engine.grown_model is not None
-    frozen = (growth_fingerprint(engine), engine.grown_units, engine.placement)
+    # the SUBSTRATE is frozen (model object, W/b/beta bytes, units, placement). growth_fingerprint
+    # also covers acc, which a refused refit legitimately re-measures on a fresh slice; it matched
+    # before only by coincidence (one-grower record section 10 moved the candidate stream)
+    frozen = _substrate(engine)
     rows = len(engine.trajectory)
     _drive(engine, 100)
-    assert (growth_fingerprint(engine), engine.grown_units, engine.placement) == frozen
+    assert _substrate(engine) == frozen
     assert len(engine.trajectory) > rows  # a refused refit still appends its measurement row
 
 
@@ -98,11 +107,14 @@ def test_post_fit_refusal_after_growth_restores_the_placement_and_keeps_the_mode
     box["engine"] = engine
     _drive(engine)
     assert engine.grown_model is not None
-    frozen = (growth_fingerprint(engine), engine.grown_units, engine.placement)
+    # the SUBSTRATE is frozen (model object, W/b/beta bytes, units, placement). growth_fingerprint
+    # also covers acc, which a refused refit legitimately re-measures on a fresh slice; it matched
+    # before only by coincidence (one-grower record section 10 moved the candidate stream)
+    frozen = _substrate(engine)
     pruned = getattr(engine, "_pruned", 0)
     rows = len(engine.trajectory)
     _drive(engine, 100)
-    assert (growth_fingerprint(engine), engine.grown_units, engine.placement) == frozen
+    assert _substrate(engine) == frozen
     assert getattr(engine, "_pruned", 0) == pruned  # the refused fit's prune count is not kept
     assert len(engine.trajectory) > rows
 
