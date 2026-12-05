@@ -813,3 +813,16 @@ only; the unit source trains on probe ranks. So a grown unit cannot see context 
 three-turn problem. **Until a unit source that reads history exists (or a two-turn c1d variant is adopted; in
 debate), A6, A7 and A8's in-pool wiring leg are NOT READ**, and R1.19's claim sentence names them with this reason.
 This line does not change A1, A2, A3c/A3a, A4 or A5.
+
+### R1.21 HOLD, dated 2026-12-05: G9 waits on the posed-problem readout row (reviewers C and D, reversible)
+
+Finding (PR 33 `claude/project-thread-mk8trc` at cd4a1ec5, `docs/handoff/phase-b/widening/RESULT-1205.md`): the
+rank-coded learner that reads the reservoir for posed problems gets binary features, so its rank code is almost all
+ties broken by index. 12-13 lines carry 95% of the drive after teaching at 256, 1,024 and 2,048 inputs alike (the
+highest-index silent units); zeroing weights outside the last 32 ranks changes 0-3 answers of 200. A wider pool cannot
+help this readout as configured.
+- **G9 does not freeze and spends no confirmatory seed** until the new readout-encoding row ("Redesign how posed
+  problems read the reservoir") decides. Its decision reaches G9 only through a dated amendment of these pins (R1.1-R1.20,
+  especially R1.4's width rule, R1.17-R1.19's recurrence legs and R1.18's widening law).
+- **The c1d population dev check (seeds 9960, 9961) still runs**, and its record carries: *"a problem may be unsolved
+  because of the read window, so units grown to fix it may be fixing the reader."*
