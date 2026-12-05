@@ -179,6 +179,25 @@ def probe_b():
     KernelTick(KernelState([("probe_b", 1)]), syn, decay=0.9, v_reset=0.0, refrac_ticks=2).tick()
 
 
+def home_digest(home):
+    """2.19: sha256 over the sorted (relative path, size, sha256) list of every file under the cell home."""
+    import hashlib
+
+    rows = []
+    for d, _sub, files in os.walk(home):
+        for f in files:
+            path = os.path.join(d, f)
+            with open(path, "rb") as fh:
+                rows.append(
+                    (
+                        os.path.relpath(path, home),
+                        os.path.getsize(path),
+                        hashlib.sha256(fh.read()).hexdigest(),
+                    )
+                )
+    return hashlib.sha256(repr(sorted(rows)).encode()).hexdigest()
+
+
 def front_end_provenance(brain, seed):
     """LT0 + LT1 (s7): the pool's W_in and the input map's P re-derived from the seed ALONE must equal what the brain
     runs (a label-fit W_in or P is REFUSED). Returns both crcs for the header."""
@@ -320,12 +339,20 @@ def run_task(
             raise ValueError(
                 "R-T1: the eval set does not span all 20 classes (a task-restricted test)"
             )
+        home, n_buf = os.environ["NORD_HOME"], len(brain.neuro.buffered_pairs())
+        before = home_digest(home)
         acc = ci1_eval.accuracy(
             brain,
             dev_set,
             frames_of,
             labels,
         )
+        if (
+            home_digest(home) != before or len(brain.neuro.buffered_pairs()) != n_buf
+        ):  # 2.19, before close()
+            raise ValueError(
+                "EVAL-WRITES: the eval pass changed the cell home or the grower buffer"
+            )
         model = brain.neuro._model
         refused = getattr(brain, "_neuro_feed_refusals", 0) - r0
         if (

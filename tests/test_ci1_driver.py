@@ -490,3 +490,21 @@ def test_planted_red_2_17_a_reset_between_eval_recordings_voids(home, monkeypatc
     monkeypatch.setattr(ci1_eval, "predict_recording", resetting)
     with pytest.raises(ValueError, match="VOID: eval reach"):
         _run("E_SCOPED", 1)
+
+
+def test_planted_red_2_19_an_eval_that_writes_into_the_cell_home(home, monkeypatch):
+    """2.19: one byte written into the cell home during eval reds; clean runs hold."""
+    import os
+
+    from snn_data_lake.instruments import ci1_eval
+
+    real = ci1_eval.accuracy
+
+    def writing(brain, *a, **k):
+        with open(os.path.join(os.environ["NORD_HOME"], "eval_leak.bin"), "wb") as f:
+            f.write(b"x")
+        return real(brain, *a, **k)
+
+    monkeypatch.setattr(ci1_eval, "accuracy", writing)
+    with pytest.raises(ValueError, match="EVAL-WRITES"):
+        _run("E_SCOPED", 1)
