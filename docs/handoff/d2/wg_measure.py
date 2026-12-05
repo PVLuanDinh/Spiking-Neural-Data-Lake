@@ -4,7 +4,8 @@ band hold more memory than TUNED? Pre-data text: WG-MEASURE-PREDATA-1205.md (bes
 Nothing live changes.
 
   python wg_measure.py band    <seed> [...]   # part P: sigma_damage over the w and g grids
-  python wg_measure.py memory  <w> <g> <seed> [...]   # part M: E1 rank1/multi MC, arms per seed
+  python wg_measure.py memory  <w> <g> <seed> [...]   # part M dev pilot (planning SD)
+  python wg_measure.py confirm <w> <g> <seed> [...]   # part M confirmatory block (wg_conf/)
 
 Seeds are BRAIN seeds. Every arm comes from one builder (the brain reservoir's draw law on
 reservoir_recording_seed(seed)) with only w or g changed; parity() pins it to make_reservoir.
@@ -168,10 +169,11 @@ def main(argv):
     mode = argv[0]
     if mode == "band":
         _per_seed("wg_band", [int(s) for s in argv[1:]], band_seed)
-    elif mode == "memory":
+    elif mode in ("memory", "confirm"):  # memory = the dev pilot; confirm = the confirmatory block
         w, g = float(argv[1]), float(argv[2])
         g = int(g) if g.is_integer() else g
-        _per_seed("wg_memory", [int(s) for s in argv[3:]], lambda s, f: memory_seed(s, w, g, f))
+        kind = "wg_memory" if mode == "memory" else "wg_conf"
+        _per_seed(kind, [int(s) for s in argv[3:]], lambda s, f: memory_seed(s, w, g, f))
     else:
         raise SystemExit(__doc__)
     return 0

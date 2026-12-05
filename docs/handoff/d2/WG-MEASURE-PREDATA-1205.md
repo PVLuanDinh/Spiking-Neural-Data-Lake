@@ -154,3 +154,31 @@ plus the rate bisection.
   drive dominates the recurrence. No CRIT-G arm runs, so part M has one lever and alpha is 0.0125 per stream.
 - **Pairs:** 11 pools, all at g 12 or g 16, had 47-59 pairs, below the floor. They count as not confirmed, and
   none sits near the band.
+
+## 8. DEV PILOT (report only) and the CAP LINE (2026-12-05 22:15Z; for C+D before any confirmatory seed)
+
+**Pilot** (`wg_pilot.out`): part M at w* 0.8125, g 4, on part P's seeds 49073-49080. These rows are dev and are
+never reused confirmatorily.
+- Both parity reds and the RATE path red passed on every seed and stream.
+- rank1:
+  - MC: TUNED 0.301, CRIT 1.090, RATE 0.261, NEUTER 0.084.
+  - C1 mean +0.789 (sd 0.125). C2 mean +0.829 (sd 0.093).
+- multi:
+  - MC: TUNED 0.387, CRIT 0.898, RATE 0.396, NEUTER 0.290.
+  - C1 mean +0.511 (sd 0.188). C2 mean +0.501 (sd 0.215).
+- Rates: CRIT 0.265 against TUNED 0.247 on rank1, and 0.419 against 0.418 on multi. No RATE match was flagged
+  UNMATCHED.
+- These are dev numbers and decide nothing.
+
+**CAP LINE (dated, fixed before the confirmatory block)** (`wg_guard.out`):
+- `seq_design_r3.guard(delta 0.10, sigma_plan 0.215, alpha 0.0125, m 2)`. sigma_plan is the largest pilot SD of
+  the four contrasts (C2 multi). m = 2 because C1 and C2 must both cross on a stream.
+- Result: n_fixed 60, **cap 62, looks 16 / 31 / 47 / 62**, t boundaries 7.544 / 3.739 / 2.777 / 2.350.
+- Guard checks: null reject 0.0131 (t5: 0.0124), power 0.908 (t5: 0.908). **GUARD PASS.**
+- Reader: `wg_mem_read.py`, committed with this line. Its ORDER is filled from the board in its own commit
+  before any run. It reads `wg_conf/` in board order. The outcomes are CLAIM; MORE MEMORY, NOT SHOWN BEYOND
+  RATE; HARM (futility, or cap with upper bound < 0); and NO-HARM NOT SHOWN (powered). It was checked on
+  synthetic rows: pilot rows repeated gave CLAIM at look 1, and a planted -0.3 gave HARM (futility).
+- Runner: `wg_measure.py confirm 0.8125 4 <seeds>` writes `wg_conf/<seed>.jsonl`.
+- **Seed ask:** a 62-seed confirmatory block from the board, in consumption order. The cost is under 1 minute
+  for all 62 seeds on 4 workers.
