@@ -1,4 +1,4 @@
-# Readout widening law: design note (DRAFT, 2026-12-05, for reviewers C and D)
+# Readout widening law: design note (r2 DECIDED by C+D, 2026-12-05; r1 draft kept below with withdrawals marked)
 
 Status: design only, pre-build, pre-data. No code. Branch claude/project-thread-mk8trc (PR 33, UNCERTIFIED), one
 docs-only commit; no shared file touched. Base cff235f6. The row was named "readout widening law = own row" by C and D
@@ -6,6 +6,72 @@ on the join contrast. Sources read: PR 31 (b179fd3c) docs/handoff/JOIN-CALLER-DE
 PR 30 (db699cc2) specs/022-unified-brain-arc/evidence/multi-problem-port-design-1205.md r2 (386d092a) and carrier
 commits b27f2764 / fabf56e9 / db699cc2; PR 38 docs/handoff/RESERVOIR-RECORD-V4-1205.md; this branch's matched-pool
 join refusal (85fb0d46). The multi-problem port rule A+B signed at about 17:10Z is quoted as relayed.
+
+
+## r2 (2026-12-05, DECIDED by reviewers C and D, two rounds, both signed; relayed by the coordinator ~17:16Z)
+Docs only, same branch. This section is the law; where r1 below differs, r2 wins.
+
+### R0. Why r1's W1 was wrong (the HIGH both reviewers found independently, from code)
+The learner rank-codes ALL its inputs: `encode` returns `rank_code(list(stimulus))` (interaction_learning.py:468;
+`rank_code`, rank_order_coding.py:23, descending rank, 0 = largest value, depends only on order), and `_drive`
+(interaction_learning.py:475) sums `w[i] * PSP(t_post - rank_i)`. So when a joined unit fires, every line whose value
+is lower than the new line's moves one rank later, on frozen rows too, and their PSP terms change. A zero weight on the
+new line is NOT inert. Also `t_post` defaults to `n_in` (interaction_learning.py:399) and the posed learner is built
+without one, so today t_post = 256.0 and would silently follow any widening.
+Withdrawn from r1: "a solved problem's answers cannot move through the new unit" (section 2), "the transaction read
+and the committed read are the same arithmetic" (section 2), and "byte-identical ... since W1 adds an input whose
+weight is 0" (section 5). All three cite rank_code.
+
+### R1. Solved (frozen) learner
+- Keeps the line set it held WHEN ITS PROBLEM WAS SOLVED and ranks over that set only; no appended line; t_post pinned
+  at its value then and recorded.
+- Restore checks, in the carrier: its line map is a prefix of the pool's line map; the line-map digest; t_post; the
+  rank-rule version. Any mismatch refuses by name (READOUT_LINE_MAP_MISMATCH), never pads or truncates.
+- A solved learner later reopened (for example a re-solve after a refusal) widens AT THE REOPEN under R2, inside a
+  transaction, as a journaled event. It never silently picks up the pool's current width.
+
+### R2. Learner still learning: W1 with a prefix-stable BLOCK rank rule
+- Born lines are ranked among born lines only; joined lines are ranked in their own block. The joined block is ranked
+  from zero alongside the born block (ranked after 256 with t_post 256, a joined line could never contribute or earn
+  weight).
+- A block of one line is a constant: the first joined unit tells the learner nothing about whether it fired. Written
+  down here as a known property, not a fault to fix.
+- Red (neutrality): a learner widened by k lines gives byte-identical drives on old rows for any value of the new
+  inputs.
+- Red (reachable): a learner taught on a stream where only a joined unit's activity separates the labels must come to
+  answer by it.
+- Build order: first check that the block rule moves no pinned number at k = 0. If that check or the reachable red
+  fails, this note is amended to say plainly: "W1 is not neutral; every join is judged by the transaction alone."
+
+### R3. The grown port and the owner mask
+The grown port STAYS after the join (it is the path the unit was judged on). The owning problem's learner gets no line
+for its own units: the line map masks by owner, with a red, so no unit is read twice.
+
+### R4. Leave (L1, every leave transactional)
+- L1 stands (keep the line, mark it left in the map, never remove it).
+- EVERY leave is a copy-read-commit transaction, not only one touching a solved read path: a left unit's value drops
+  to 0 and shifts ranks even where no row has weight on it, inside a frozen learner's line set too.
+- The line map is keyed by unit id from the first build. Left weights move to a side table by unit id, never erased
+  (P4b).
+- Compaction is a dated owed row with registered triggers (left share above one quarter, or N past the largest tested
+  size with a determinism red), its own journaled row kind, and an index map. Not built here.
+
+### R5. Feed columns and pool_features
+- A G9 grown feed column (posed_problem.py:386 and growth_loop.py:812 on PR 30) follows the same law as the learner
+  that reads it: a feed whose problem is solved keeps the width and line set it was solved at; a feed still learning
+  gets the joined unit in the joined block (R2) with weight 0 and earns weight only by teaching; the owner's own units
+  are masked (R3).
+- `pool_features` (instruments/g5_readout_cells.py:730) returns the WHOLE pool's activity vector; the line map, not the
+  feature call, decides which entries a learner reads.
+- G5's PD_H control stays frozen at 256 and refuses a wider pool by name.
+
+### R6. For Luan, by name, when the join is reported
+A join can never help an already solved problem at its readout (R1 keeps its line set). Only unsolved or new problems
+gain, and reuse goes through links (a new unit reading the old one). The first live use is Luan's.
+
+### Losing positions (r2)
+W1 for every learner, solved ones included (reviewer C's round-1 position); solved-only widening with no rule for
+learners still learning (reviewer D's round-1 position). Plus r1's losing options W2, W3, W4, L2, L3.
 
 ## 0. The question
 A learner that reads THE reservoir's units (a posed actor's Part D learner, a G9 grown feed, the chat learner's
@@ -37,9 +103,10 @@ rewrite touches only the lines the deposit touched.**
 - **(W1) Append a zero line, prefix stable. RECOMMENDED.** Line N is appended at index N with weight 0, eligibility 0,
   t_pre None, every stack state at its declared rest; lines 0..N-1 keep their index, value and state byte for byte.
   The new line gains weight only through later teaching, and only on rows not frozen by a solved problem (the A+B
-  rule): a frozen row keeps 0 on line N forever, so a solved problem's answers cannot move through the new unit.
+  rule): a frozen row keeps 0 on line N forever. [WITHDRAWN r2: "so a solved problem's answers cannot move through the
+  new unit" is false; see r2 section R0, rank_code.]
   This is exactly the transaction's "zero weight by name" (JOIN-CALLER r3 item 3) made permanent: the transaction read
-  and the committed read are the same arithmetic, so the commit predicate measured inside the transaction is the
+  and the committed read are the same arithmetic [WITHDRAWN r2, see R0], so the commit predicate measured inside the transaction is the
   predicate that holds after it.
 - (W2) Law-derived init (copy the weights of the unit's strongest pre, or the inherited encoder row's projection).
   Losing: it deposits on every row at once, frozen rows included, which the A+B rule forbids; and it makes the
@@ -78,6 +145,7 @@ so its feature is 0 from the leave on.
   items through the learner with line N present at weight 0; zero items lost is the commit bound (the retention text
   A+B decided for G3: zero bound stays).
 - After the commit: the same read must give byte-identical answers, since W1 adds an input whose weight is 0 on every
+  [WITHDRAWN r2: a zero weight is not inert under rank coding, see R0; replaced by R2-R3]
   frozen row; a difference is a red (it means a non-frozen row or stack state leaked into a solved answer).
 - After a leave: the same read; a solved problem that read through the left unit may now lose items (its input went to
   0). Under the zero bound that is a HOLD + VOID at the leave's own transaction, so a leave of a unit a solved problem
