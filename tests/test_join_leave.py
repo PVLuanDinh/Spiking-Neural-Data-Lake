@@ -325,6 +325,35 @@ def test_a_join_commits_only_if_no_held_item_is_lost(tmp_path):
     assert pool.n == rp.N + 1 and pool.params_fingerprint() == twin.params_fingerprint()
     assert [r["unit_id"] for r in ledger.events() if r["kind"] == "join"] == [41]
     assert [u.unit_id for u in rest] == [40, 42] and record["unit_id"] == 41
+    (row,) = [r for r in ledger.events() if r["kind"] == "join"]
+    assert row["judged"] == ["a"] and row["held_read"] == {"a": 2}
+
+
+def test_an_open_reader_makes_the_join_wait_and_unjudged_rows_are_named_pre_transaction(tmp_path):
+    """C+D 18:59Z: the open-reader refusal is JoinWaits (the caller counts it); a join row with no
+    judged read (a direct join_fed_unit) is listed as pre-transaction."""
+    from snn_data_lake.growth.feed_readout import (
+        JoinWaits,
+        join_in_transaction,
+        pre_transaction_joins,
+    )
+
+    ledger, batch = _admitted(tmp_path)
+    pool, w = _born(), _feed(rp.N, batch)
+    with pytest.raises(JoinWaits):
+        join_in_transaction(
+            pool,
+            w,
+            batch,
+            41,
+            _row(pool),
+            ledger,
+            pool_tag="t",
+            read_held=lambda c, left: {},
+            readers=(_Reader("open", (), solved=False),),
+        )
+    join_fed_unit(pool, w, batch, 40, _row(pool), ledger, pool_tag="t")
+    assert pre_transaction_joins(ledger, pool_tag="t") == [40]
 
 
 def _site_keys():

@@ -265,7 +265,7 @@ def return_start_reading(weights_by_episode, crossings, rule, sign):
     return "MET" if any(abs(w) > bar for w in early) else "RED"
 
 
-def join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag):
+def join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag, judged=None):
     """An admitted fed unit becomes pool unit N (RULING items 5-7). The join follows only from
     GrowthLoop's admission: a unit with no birth row on `ledger` (Ledger.known_unit) is REFUSED, as
     is a unit that is not among the fed `units` or a feed that does not name the pool's units. The
@@ -275,7 +275,10 @@ def join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag
     retired feed column and the params fingerprint the dry apply staged, the re-boundary a restart
     checks against), then applied. The unit's
     feed column leaves the live network; every other column keeps its entries bit for bit and gains
-    a zero row for N (growable.grow_rows). Returns (w_feed, the fed units left, the applied row)."""
+    a zero row for N (growable.grow_rows). `judged` (join_in_transaction only): {"judged": readers,
+    "held_read": item counts} goes into the row; a row without it is a PRE-TRANSACTION join
+    (pre_transaction_joins lists them; a direct call writes one). Returns (w_feed, the fed units
+    left, the applied row)."""
     if type(pool) is not KernelLsmPool:
         raise ValueError("REFUSED: G1(c)'s hosted KernelLsmPool required")
     if not ledger.known_unit(unit_id):
@@ -286,6 +289,8 @@ def join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag
     record = dict(
         record, unit_id=unit_id, pool=pool_tag, retired_feed_crc=_column_crc(w[:, j]), params=params
     )
+    if judged is not None:
+        record.update(judged=judged["judged"], held_read=judged["held_read"])
     ledger.record_event({"kind": "join", **record})
     applied = pool.apply_join(record)
     grown, rest = _retire_column(pool, w, fed, j)
@@ -366,15 +371,19 @@ def join_in_transaction(
     join is `join_fed_unit` itself (the same draw, journaled write-ahead, then applied); its result
     is returned.
     REFUSED before any write: a unit with no birth row; join_fed_unit's own refusals; while readout
-    widening (R2) is held, ANY open (unsolved) reader bound to the pool, because one join makes
-    every open posed learner refuse G9_POOL_WIDTH_CHANGED (C+D: after the first join every unsolved
-    posed problem refuses and is re-posed; this goes in the first-live-join ask to Luan); and the
-    read refusals of _transaction_read."""
+    widening (R2) is held, ANY open (unsolved) reader bound to the pool, raised as JoinWaits (one
+    join would make every open posed learner refuse G9_POOL_WIDTH_CHANGED). So joins WAIT until no
+    posed problem is open; nothing is re-posed. The caller counts JoinWaits and reports the count,
+    so starvation (a kept unit that never gets its join while problems stay open) is visible. For
+    Luan's first-live-join ask: wait (as built, the reversible default, loses nothing) or join and
+    re-pose (open learners lose their progress). The committed join row carries the judged
+    readers and item counts (join_fed_unit's `judged`). Plus the read refusals of
+    _transaction_read."""
     if not ledger.known_unit(unit_id):
         raise ValueError(f"REFUSED: unit {unit_id!r} has no birth row; a join follows admission")
     open_readers = sorted((r.problem_id for r in readers if not r.solved), key=str)
     if open_readers:
-        raise ValueError(
+        raise JoinWaits(
             f"REFUSED: open posed learners are bound to pool {pool_tag!r} ({open_readers}); a join "
             "makes them refuse G9_POOL_WIDTH_CHANGED while readout widening (R2) is held"
         )
@@ -399,7 +408,33 @@ def join_in_transaction(
     )
     if lost:
         return _hold("join", ledger, unit_id, pool_tag, params, judged, digest, lost)
-    return join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, pool_tag=pool_tag)
+    counts = {p: len(v) for p, v in sorted(before.items(), key=lambda kv: str(kv[0]))}
+    return join_fed_unit(
+        pool,
+        w_feed,
+        units,
+        unit_id,
+        encoder_row,
+        ledger,
+        pool_tag=pool_tag,
+        judged={"judged": judged, "held_read": counts},
+    )
+
+
+class JoinWaits(ValueError):
+    """join_in_transaction's refusal while an open posed learner is bound (R2 held): the join
+    waits; the caller counts these and reports the count (C+D 18:59Z)."""
+
+
+def pre_transaction_joins(ledger, *, pool_tag):
+    """Join rows of `pool_tag` written without a judged read (no "judged" key): rows from before
+    a2, or a direct join_fed_unit call. A restart replays them like any join row and reports them
+    by unit id as pre-transaction (D, 18:59Z); they are never treated as judged."""
+    return [
+        r["unit_id"]
+        for r in ledger.events()
+        if r.get("kind") == "join" and r.get("pool") == pool_tag and "judged" not in r
+    ]
 
 
 def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
@@ -409,7 +444,8 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
 
     `readers` is EVERY reader of this pool (one registry; no default, an empty registry is a claim
     that nothing reads the pool; RESERVOIR_READ_SITES lists the brain's read sites): objects with
-    `problem_id`, `solved`, `state_mark` (any repr-able mark of the reader's own state),
+    `problem_id`, `solved`, `state_mark` (a repr-able mark of the reader's own state that MUST
+    move on every weight change, replay and restore included; a weights digest, not a teach count),
     `line_map` = ((unit_id, "live" | "left"), ...) and `mark_left(unit_id)`. A leave hands
     re-pointed entries back to their old sources, so every reader's born lines can move, frozen
     readers included; all are judged. `read_held(p, left_units) -> {problem_id: (bool, ...)}` reads
@@ -509,7 +545,9 @@ def replay_reader_leaves(readers, ledger, *, pool_tag):
 #: R4 item (c) + C+D 18:50Z item 3: EVERY site that touches the brain's reservoir (attribute
 #: `reservoir` or `_reservoir_of`, found by an AST walk of src/snn_data_lake, key "path::function"),
 #: each with its disposition for a join or leave. A new site fails the static red until it is
-#: listed here (tests/test_join_leave.py). "judged" = its held items are in read_held.
+#: listed here (tests/test_join_leave.py). "judged" = its held items are in read_held. Limit (C,
+#: 18:59Z): attribute access is found by name, so a pool handed on as an argument is tracked only
+#: through the accessor; acceptable while _reservoir_of is the one way in.
 RESERVOIR_READ_SITES = {
     "engine/brain.py::Brain.__init__": "owner: builds the pool; reads no line",
     "engine/brain.py::Brain._drive_reservoir": (
@@ -521,8 +559,9 @@ RESERVOIR_READ_SITES = {
     "engine/brain.py::Brain._reservoir_of": "accessor handed to posed readers (judged below)",
     "engine/brain.py::Brain._g9_apply_source": "posed readers: judged via posed_problem.pool_readers",
     "engine/brain.py::Brain._g9_replay_event": "posed readers: judged via posed_problem.pool_readers",
-    "engine/brain.py::Brain._g9_stage_registry": "posed readers: judged via posed_problem.pool_readers",
-    "engine/brain.py::Brain._r2_restore": "posed readers: judged via posed_problem.pool_readers",
+    "engine/brain.py::Brain._g9_restore_carriers": (
+        "posed readers (PR 30 2019e255 restore path): judged via posed_problem.pool_readers"
+    ),
     "growth/feed_readout.py::_pilot_factory": "experiment driver on a throwaway home; not live",
     "growth/feed_readout.py::run_feed_pilot_seed": "experiment driver on a throwaway home; not live",
     "growth/feed_readout.py::wake_stream": "experiment recorder on a throwaway home; not live",
