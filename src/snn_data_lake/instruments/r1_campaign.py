@@ -671,6 +671,269 @@ def b5w(n_ticks=100, boots=2):
     return ok, rows
 
 
+# ---- B6 / B7: the cost driver (2.4, 2.10, 2.14 D-d / L3, 2.20) ---------------------------------------
+#: DRAFT R1-CAMP-A4: W_real's "50,000 episodes" at B = 3 boots: 49,977 per-boot + 20 + 2 = 49,999 formed
+#: (the nearest the generator's divisibility allows without exceeding 50,000)
+COST_COUNTS = {k: 0 for k in ra.DEFAULT_COUNTS} | {
+    "C3": 40,
+    "C4": 40,
+    "C7": 40,
+    "C6_novel": 20,
+    "C6_none": 20,
+}  # 2.20: 40 per class over C3, C4, C7 and C6 (20 novel + 20 None-trap)
+W_REAL = dict(
+    n_auto=49977, boots=3, n_filler=121000, filler_bytes=4200, capacity=64, counts=COST_COUNTS
+)
+COST_ROUNDS = 2
+PEAK_SAMPLE = 40
+B6_P95_S = 0.025  # successor deep-path p95 <= 25 ms
+B6_RATIO = 10.0  # ... and <= the incumbent deep-path p50 / 10
+B6_PEAK = 1 << 20  # per-call traced peak <= 1 MiB
+B6_RAM_PER_EP = 1024  # standing index RAM <= 1 KiB per recallable episode
+B6_WARM_OPEN_S = 1.0  # make_brain delta, read as the warm re-open of the persisted index
+B6_SCALE = 2.0  # p95(W_live) / p95(W_real) <= 2 on two seeds
+MIN_FREE = 15 << 30  # L3 + Codex 11: >= 15 GiB free on the resolved home's drive
+COST_DRIVE = "D:"
+
+
+class CostInvalid(RuntimeError):
+    """The successor answered a cost cue wrongly: no latency is scored over wrong answers (A4)."""
+
+
+def preflight(home_dir, *, drive=COST_DRIVE, min_free=MIN_FREE, usage=None):
+    """L3 + Codex 11: the ACTUAL created home (resolved), not an intended target, must sit on `drive` with
+    >= `min_free` bytes free. `usage` is a test seam for shutil.disk_usage."""
+    import shutil
+
+    resolved = os.path.realpath(home_dir)
+    got = os.path.splitdrive(resolved)[0].upper()
+    if drive is not None and got != drive.upper():
+        raise CampaignRefused(f"cost home {resolved} is on {got or 'no drive'}, not {drive} (L3)")
+    free = (usage or shutil.disk_usage)(resolved).free
+    if free < min_free:
+        raise CampaignRefused(f"cost home has {free} B free, below {min_free} (L3)")
+    return resolved
+
+
+def materialize_bulk(wl, batch=5000):
+    """2.20: the cost lake written in bulk through the shared BinLog (`extend`, one fsync per `batch`),
+    byte-identical to `save_episode`'s framing. Returns the stream digest."""
+    from snn_data_lake.substrate import home as H
+    from snn_data_lake.substrate.binlog import pack_episode
+    from snn_data_lake.substrate.lake_bridge import stream_digest
+
+    ra.require_isolation()
+    log, buf = H._log(), []
+    for r in wl.records:
+        buf.append(r.blob if r.episode is None else H._T_EPISODE + pack_episode(r.episode))
+        if len(buf) >= batch:
+            log.extend(buf)
+            buf = []
+    if buf:
+        log.extend(buf)
+    return stream_digest(H._log().replay())
+
+
+def cost_cues(wl):
+    return [c for c in wl.cues if ra._base_class(c.cls) in ("C3", "C4", "C6", "C7")]
+
+
+def _pct(xs, q):
+    xs = sorted(xs)
+    return xs[min(len(xs) - 1, int(q * len(xs)))] if xs else None
+
+
+def _cost_child(spec_path):
+    """Child entry (ONE process, 2.20): the incumbent deep path (working and window neutered, through the
+    real brain) and the successor, asked in alternating order (the pair order flips every cue and every
+    round), `rounds` rounds; the traced-peak pass over a sample (successor only); the standing-RAM and
+    warm/cold open readings. Prints one JSON line."""
+    import time
+
+    import psutil
+
+    from snn_data_lake.engine.brain import Brain, make_brain
+    from snn_data_lake.substrate import home as H
+    from snn_data_lake.substrate.episode_index import EpisodeIndex
+
+    with open(spec_path) as f:
+        spec = json.load(f)
+    ra.require_isolation()
+    cues = [ra.Cue(c, q) for c, q in spec["cues"]]
+    proc = psutil.Process()
+    rss0 = proc.memory_info().rss
+    t0 = time.perf_counter()
+    ix = EpisodeIndex(H._log(), spec["index"])
+    ix.sync()
+    cold = time.perf_counter() - t0
+    ix.close()
+    t0 = time.perf_counter()
+    ix = EpisodeIndex(H._log(), spec["index"])
+    ix.sync()  # a fold of nothing: the warm re-open
+    warm = time.perf_counter() - t0
+    rss1 = proc.memory_info().rss
+    brain = make_brain(seed=0, persist=True)
+    inc, suc, answers = [], [], {"incumbent": [], "successor": []}
+    try:
+        with arm_patches(brain, "scan_only"):
+            for rnd in range(spec["rounds"]):
+                for k, c in enumerate(cues):
+                    order = (
+                        ("incumbent", "successor")
+                        if (k + rnd) % 2 == 0
+                        else (
+                            "successor",
+                            "incumbent",
+                        )
+                    )
+                    for who in order:
+                        if who == "incumbent":
+                            res, dt = ra.time_call(
+                                lambda c=c: Brain.recall_episode_durable(
+                                    brain, dict(c.cue), min_conf=1.0
+                                )
+                            )
+                            inc.append(dt)
+                        else:
+                            res, dt = ra.time_call(lambda c=c: ix.recall(dict(c.cue)))
+                            suc.append(dt)
+                        if rnd == 0:
+                            answers[who].append(res)
+            peaks = [
+                ra.traced_peak(lambda c=c: ix.recall(dict(c.cue)))[1]
+                for c in cues[: spec["sample"]]
+            ]
+    finally:
+        brain.close()
+        ix.close()
+    out = {
+        "incumbent_s": inc,
+        "successor_s": suc,
+        "peaks": peaks,
+        "rss_delta": rss1 - rss0,
+        "cold_open_s": cold,
+        "warm_open_s": warm,
+        "answers": {
+            k: [[list(map(list, ra.identity(r) or [])) or None, r.get("source")] for r in v]
+            for k, v in answers.items()
+        },
+    }
+    print("R1COST " + json.dumps(out))
+
+
+def cost_arm(
+    home_dir, wl, oracle, *, rounds=COST_ROUNDS, sample=PEAK_SAMPLE, witness=None, timeout=7200
+):
+    """One seed's cost arm in ONE child, with the B7 load witness timed before and after; a VOID is retried
+    once on the same seed and a second VOID halts (never a reserve swap). Returns the reading dict."""
+    witness = witness or ra.spin_witness
+    cues = cost_cues(wl)
+    spec = os.path.join(home_dir, "r1_cost_spec.json")
+    with open(spec, "w") as f:
+        json.dump(
+            {
+                "cues": [[c.cls, c.cue] for c in cues],
+                "index": os.path.join(home_dir, "r1_episode_index.db"),
+                "rounds": rounds,
+                "sample": sample,
+            },
+            f,
+        )
+    for attempt in (1, 2):
+        before = witness()
+        proc = subprocess.run(
+            [sys.executable, "-m", "snn_data_lake.instruments.r1_campaign", "--cost", spec],
+            env=dict(os.environ, NORD_HOME=home_dir),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+        after = witness()
+        line = next((x for x in proc.stdout.splitlines() if x.startswith("R1COST ")), None)
+        if proc.returncode != 0 or line is None:
+            raise ControlFailed(
+                f"the cost child failed (rc {proc.returncode}): {proc.stderr[-2000:]}"
+            )
+        verdict = ra.load_verdict(before, after)
+        if verdict == "OK":
+            break
+        if attempt == 2:
+            raise ControlFailed(
+                f"B7: a second VOID on the same seed ({before:.3f} s -> {after:.3f} s)"
+            )
+    out = json.loads(line[len("R1COST ") :])
+    rows = [
+        ra.Row(
+            c, oracle.score(c.cue, {"source": src, "episode": dict(ident) if ident else {}}), "deep"
+        )
+        for c, (ident, src) in zip(cues, out["answers"]["successor"], strict=True)
+    ]
+    want = {True: "MISS", False: "VERIFIED"}  # absent (C6) -> MISS; present -> VERIFIED
+    wrong = [r for r in rows if r.outcome != want[ra._base_class(r.cue.cls) in ra.ABSENT_CLASSES]]
+    if wrong:
+        raise CostInvalid(f"{len(wrong)} successor cost answers are wrong, e.g. {wrong[0].cue.cue}")
+    out["witness"] = {"before": before, "after": after, "verdict": verdict, "attempts": attempt}
+    out["recallable"] = len(oracle.recallable())
+    return out
+
+
+def b6(reading, live=None):
+    """B6 at W_real from one cost reading; `live` = the two W_live readings for the scale bar (None:
+    the scale term is MISSING, never a pass). Returns (ok, details)."""
+    inc_p50 = _pct(reading["incumbent_s"], 0.5)
+    suc_p95 = _pct(reading["successor_s"], 0.95)
+    det = {
+        "successor_p95_s": suc_p95,
+        "incumbent_p50_s": inc_p50,
+        "p95_bar": suc_p95 is not None and suc_p95 <= B6_P95_S,
+        "ratio_bar": suc_p95 is not None and inc_p50 is not None and suc_p95 <= inc_p50 / B6_RATIO,
+        "peak_bar": bool(reading["peaks"]) and max(reading["peaks"]) <= B6_PEAK,
+        "ram_bar": reading["rss_delta"] / max(1, reading["recallable"]) <= B6_RAM_PER_EP,
+        "warm_open_bar": reading["warm_open_s"] <= B6_WARM_OPEN_S,
+        "cold_open_s": reading["cold_open_s"],  # reported, never folded into the bar
+    }
+    if live is None:
+        det["scale_bar"] = None
+    else:
+        ratios = [_pct(x["successor_s"], 0.95) / suc_p95 for x in live]
+        det["scale_ratios"] = ratios
+        det["scale_bar"] = len(ratios) == 2 and all(r <= B6_SCALE for r in ratios)
+    ok = all(det[k] is True for k in det if k.endswith("_bar"))
+    return ok, det
+
+
+def w_live_shape(live_bytes, real_bytes, shape=W_REAL):
+    """W_live: the live lake's byte size (by stat, measured on the owner's machine) at W_real's record mix
+    and episode fraction. Scales both record counts; n_auto rounded down to a multiple of boots."""
+    k = live_bytes / real_bytes
+    n_auto = int(shape["n_auto"] * k) // shape["boots"] * shape["boots"]
+    return dict(shape, n_auto=n_auto, n_filler=int(shape["n_filler"] * k))
+
+
+# ---- the decision (2.5) --------------------------------------------------------------------------------
+BARS = ("B1", "B2", "B3", "B4", "B5", "B5w", "B6")
+
+
+def decide(records, *, reds_fired=False, panel_clear=False):
+    """2.5 over the confirmatory records ({seed: {bar: True/False/None}}). ADOPT iff every bar holds on all
+    eight seeds, every red fired and the panel left no blocker; a False bar is KEEP (naming the bar and
+    seeds); a missing bar or seed is BLOCKED, never a measured null."""
+    missing = sorted(set(CONFIRMATORY) - set(records))
+    if missing:
+        return {"decision": "BLOCKED", "why": f"seeds {missing} not read"}
+    failed = {b: [s for s in sorted(records) if records[s].get(b) is False] for b in BARS}
+    failed = {b: v for b, v in failed.items() if v}
+    if failed:
+        return {"decision": "KEEP", "failed": failed}
+    absent = {b: [s for s in sorted(records) if records[s].get(b) is not True] for b in BARS}
+    absent = {b: v for b, v in absent.items() if v}
+    if absent:
+        return {"decision": "BLOCKED", "why": f"bars not read: {absent}"}
+    if not (reds_fired and panel_clear):
+        return {"decision": "BLOCKED", "why": "reds not all fired or a panel blocker stands"}
+    return {"decision": "ADOPT"}
+
+
 def self_check():
     """Brain-free: admission refuses held / mixed / outside blocks; B2 and B5 catch a planted difference."""
     for bad in ([14100], [14000, 14100], [13999], []):
@@ -684,6 +947,11 @@ def self_check():
     b = ra.Row(a.cue, "VERIFIED", "deep", 0.0, (("when", "6"),))
     assert b2([a], [a])[0] and not b2([a], [b])[0]
     assert b5([a], [a])[0] and not b5([a], [b])[0]
+    good = {s: dict.fromkeys(BARS, True) for s in CONFIRMATORY}
+    assert decide(good, reds_fired=True, panel_clear=True)["decision"] == "ADOPT"
+    assert decide(good)["decision"] == "BLOCKED"
+    bad = {**good, CONFIRMATORY[0]: dict(good[CONFIRMATORY[0]], B6=False)}
+    assert decide(bad, reds_fired=True, panel_clear=True)["decision"] == "KEEP"
     return True
 
 
@@ -692,11 +960,16 @@ def main(argv=None):
     if argv[:1] == ["--child"]:
         _child_ask(argv[1])
         return 0
+    if argv[:1] == ["--cost"]:
+        _cost_child(argv[1])
+        return 0
     if argv[:1] == ["--lake-window"]:
         print("R1WINDOW " + json.dumps(_read_lake_window(argv[1], int(argv[2]))))
         return 0
     self_check()
-    print("r1_campaign self-check OK: admission refuses held/mixed/outside seeds; B2/B5 reds fire")
+    print(
+        "r1_campaign self-check OK: admission refuses held/mixed/outside seeds; B2/B5 reds fire; 2.5 decides"
+    )
     return 0
 
 

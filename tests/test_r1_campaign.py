@@ -327,3 +327,123 @@ def test_the_new_process_lake_reader_stops_at_a_torn_frame(H):
         f.write(b"\x64\x00\x00\x00\x04torn")
     assert rc._read_lake_window(lake, 64) == before
     assert before == ra.Oracle(wl.records).expected_window(64)
+
+
+# ---- B6 / B7: the cost driver at a smoke shape (W_cost_smoke: a harness check, NOT a measurement)
+SMOKE = dict(TINY, counts=rc.COST_COUNTS)
+
+
+class _Usage:
+    def __init__(self, free):
+        self.free = free
+
+
+def test_preflight_refuses_the_wrong_drive_and_too_little_room_and_accepts_room(tmp_path):
+    with pytest.raises(rc.CampaignRefused, match="not D:"):
+        rc.preflight(str(tmp_path))  # this host has no D: drive: the L3 red
+    with pytest.raises(rc.CampaignRefused, match="free"):
+        rc.preflight(str(tmp_path), drive=None, usage=lambda p: _Usage(rc.MIN_FREE - 1))
+    assert rc.preflight(str(tmp_path), drive=None, usage=lambda p: _Usage(rc.MIN_FREE))
+
+
+def test_the_bulk_writer_is_byte_identical_to_save_episode_framing(H, tmp_path, monkeypatch):
+    wl = rc.workload(DEV, TINY)
+    one = rc.materialize(wl)
+    other = tmp_path / "bulk"
+    other.mkdir()
+    monkeypatch.setenv("NORD_HOME", str(other))
+    importlib.reload(H)
+    assert rc.materialize_bulk(wl) == one
+
+
+@pytest.fixture
+def smoke_lake(H):
+    wl = rc.workload(DEV, SMOKE)
+    rc.materialize_bulk(wl)
+    return os.environ["NORD_HOME"], wl, ra.Oracle(wl.records)
+
+
+def test_a_smoke_cost_arm_reads_every_b6_term_and_leaves_scale_missing(smoke_lake):
+    r = rc.cost_arm(*smoke_lake, rounds=1, sample=5, witness=lambda: 1.0)
+    assert len(r["incumbent_s"]) == len(r["successor_s"]) == len(rc.cost_cues(smoke_lake[1]))
+    assert r["witness"]["verdict"] == "OK" and r["witness"]["attempts"] == 1
+    ok, det = rc.b6(r)
+    assert det["scale_bar"] is None and not ok  # a missing W_live reading is never a pass
+
+
+def test_red_b7_a_drifting_witness_voids_then_halts_and_one_void_is_retried(smoke_lake):
+    seq = iter([1.0, 3.0, 1.0, 3.0])
+    with pytest.raises(rc.ControlFailed, match="second VOID"):
+        rc.cost_arm(*smoke_lake, rounds=1, sample=1, witness=lambda: next(seq))
+    seq2 = iter([1.0, 3.0, 1.0, 1.0])
+    r = rc.cost_arm(*smoke_lake, rounds=1, sample=1, witness=lambda: next(seq2))
+    assert r["witness"]["attempts"] == 2
+
+
+def test_red_cost_invalid_wrong_successor_answers_are_never_timed(smoke_lake, tmp_path):
+    # the child is a new process, so the planted fault rides a sitecustomize on its path
+    plant = tmp_path / "plant"
+    plant.mkdir()
+    (plant / "sitecustomize.py").write_text(
+        "from snn_data_lake.substrate import episode_index as E\n"
+        "E.EpisodeIndex.recall = lambda self, cue: {'episode': {}, 'confidence': 0.0, "
+        "'source': 'miss'}\n"
+    )
+    old = os.environ.get("PYTHONPATH", "")
+    os.environ["PYTHONPATH"] = os.pathsep.join(p for p in (str(plant), old) if p)
+    try:
+        with pytest.raises(rc.CostInvalid):
+            rc.cost_arm(*smoke_lake, rounds=1, sample=1, witness=lambda: 1.0)
+    finally:
+        os.environ["PYTHONPATH"] = old
+
+
+def _reading(suc=0.001, inc=0.5, peak=1000, rss=1000, n=1000, warm=0.1):
+    return {
+        "incumbent_s": [inc] * 20,
+        "successor_s": [suc] * 20,
+        "peaks": [peak],
+        "rss_delta": rss,
+        "recallable": n,
+        "warm_open_s": warm,
+        "cold_open_s": 3.0,
+    }
+
+
+@pytest.mark.parametrize(
+    ("kw", "bar"),
+    [
+        (dict(suc=0.030, inc=1.0), "p95_bar"),
+        (dict(suc=0.010, inc=0.05), "ratio_bar"),
+        (dict(peak=(1 << 20) + 1), "peak_bar"),
+        (dict(rss=2000 * 1025, n=2000), "ram_bar"),
+        (dict(warm=1.5), "warm_open_bar"),
+    ],
+)
+def test_red_b6_each_bar_fails_on_its_own_planted_reading(kw, bar):
+    live = [_reading(), _reading()]
+    assert rc.b6(_reading(), live)[0]
+    ok, det = rc.b6(_reading(**kw), live)
+    assert not ok and det[bar] is False
+
+
+def test_red_b6_the_scale_bar_needs_two_live_seeds_within_twice_the_real_p95():
+    assert not rc.b6(_reading(), [_reading(suc=0.0025), _reading()])[0]
+    assert not rc.b6(_reading(), [_reading()])[0]  # one live seed is not two
+
+
+def test_w_live_scales_both_counts_and_keeps_n_auto_divisible():
+    s = rc.w_live_shape(3.32e9, 513.1e6)
+    assert s["n_auto"] % s["boots"] == 0 and s["n_filler"] > rc.W_REAL["n_filler"] * 6
+
+
+def test_decide_adopts_only_on_every_bar_every_seed_and_names_what_failed():
+    good = {s: dict.fromkeys(rc.BARS, True) for s in rc.CONFIRMATORY}
+    assert rc.decide(good, reds_fired=True, panel_clear=True) == {"decision": "ADOPT"}
+    seven = {s: v for s, v in good.items() if s != rc.CONFIRMATORY[-1]}
+    assert rc.decide(seven, reds_fired=True, panel_clear=True)["decision"] == "BLOCKED"
+    unread = {**good, rc.CONFIRMATORY[1]: dict(good[rc.CONFIRMATORY[1]], B6=None)}
+    assert rc.decide(unread, reds_fired=True, panel_clear=True)["decision"] == "BLOCKED"
+    fail = {**good, rc.CONFIRMATORY[2]: dict(good[rc.CONFIRMATORY[2]], B4=False)}
+    got = rc.decide(fail, reds_fired=True, panel_clear=True)
+    assert got == {"decision": "KEEP", "failed": {"B4": [rc.CONFIRMATORY[2]]}}

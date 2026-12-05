@@ -74,3 +74,27 @@ constant, `W_C`, and marks it as this amendment's proposal until both reviewers 
   cf998838350e53063e0844da3b762b0cf321c0ad984b4de02497e40f348b6a76.
 - **A3 (B).** No bar depends on the exact episode count: B1-B5 are per-cue counts over the same cue table, and B6 is read
   at W_real/W_live, not W_c. The other readings of "4,000" (3,999 or 4,002 per-boot) differ by at most 22 episodes.
+
+## R1-CAMP-A4 -- W_real's episode count, and the cost cue table as a generator parameter (needs reviewer reads)
+
+- **Count.** 2.2/2.10 say W_real holds "50,000 episodes" (a PROJECTION) with B = 3. The generator needs `n_auto`
+  divisible by 3, so `W_REAL` uses n_auto 49,977 + 20 None-trap + 2 collision = 49,999 formed (the nearest without
+  exceeding 50,000), with 121,000 x 4,200 B filler and capacity 64. The same reasoning as A3: no bar depends on the
+  exact count, and the difference is under 0.01 %.
+- **Cost cues.** 2.20's cost table (40 per class over C3, C4, C7; C6 = 20 novel + 20 None-trap; 160 cues) is passed to
+  the frozen generator as its `counts` argument (`COST_COUNTS`, every other class 0). The generator's code is
+  unchanged.
+- **W_live.** `w_live_shape(live_bytes, real_bytes)` scales both record counts by the live lake's byte size, which is
+  taken by stat on the owner's machine (read-only), and rounds `n_auto` down to a multiple of 3. No live size is
+  assumed in code.
+
+## Build status of the A4 apparatus on claude/r1-campaign-1205 (for the reviewers; not an amendment)
+
+Built, with reds: seed admission; the materialized W_c lake; the seven arms through the real brain; I1/I2/I6 first; B1
+(D-a), B2, B5 (new-process re-ask) and the restore census; SeedVoid; B3; B4's eight faults on a NEW instance; B5w on an
+independent new-process lake reader; the cost driver (one child, ABAB, traced peak, RSS standing RAM, warm/cold open,
+B7 witness with one same-seed retry, CostInvalid, the L3 drive and free-space preflight); the 2.5 decision.
+**Still owed:** (1) D-c's literal F2-revert / F3-neuter B5w reds. They need a brain-side neuter of F2/F3; the B5w red
+here plants a window over-count instead, and test_r1_port carries F2/F3's unit reds. (2) The S8 bypass arm measured at
+W_real (owner's machine). (3) The campaign CLI that runs whole seeds in throwaway homes on the configured D: parent.
+(4) Every run listed in docs/handoff/R1-BATTERY-OWED-1205.md.
