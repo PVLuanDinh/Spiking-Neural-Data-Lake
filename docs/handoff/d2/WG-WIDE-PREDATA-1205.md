@@ -139,7 +139,11 @@ per worker, about 6 GB for 4 workers of 15 GB.
 
 ## 9. Seeds asked of the board
 
-- Part 1 + pilot: 8 fresh dev seeds.
+- Part 1 + pilot: 8 fresh dev seeds. **Board line (2026-12-05 23:40Z): SEEDS.md L104 = 49387-49394, DEV,
+  PENDING-REVIEW, owner this thread, PR 49; board 104 lines, sha256
+  e99914dad1143488d0670eaa8dc6b4f1c263821e8b20ff8e010a13a746c1f2dd.** Each seed runs `wg_wide.py curve` and
+  `wg_wide.py confirm` once (outputs `wg_wide_curve/`, `wg_wide_confirm/`); all rows dev, report only, and these
+  seeds are never reused confirmatorily.
 - Part 2: one confirmatory block sized by the cap line (likely 40 to 70 seeds at part M's SDs), asked after the
   cap line is confirmed.
 
