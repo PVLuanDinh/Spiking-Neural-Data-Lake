@@ -445,3 +445,54 @@ Piece A's fixes CONFIRMED by A and B (both read the grower.py diff; neither read
   read (a learning-off read of held problems before and after each batch; a break refuses the batch and
   takes it out through guard 2's rollback). Needs short design lines first (what "held" means on the arm
   path, the bound, what a break writes).
+
+## 16. Design lines: the minimal taught retention read on the arm path (2026-12-05 ~14:45Z; nothing built)
+
+For reviewers A and B. Asked for by both as a firm condition of the live lift, and by amendment (h) for the
+check half. C11 itself is not built.
+
+**A finding that comes first.** The arm path holds ONE problem's grown segment per learner: the learner's
+grown port (`_g9_context`) carries one `problem_id` and one unit list, and `ArmLearner.__init__` installs an
+empty segment for its own problem. So when a second arm is built on the first problem's learner (the
+"carried" check of amendment (h) section 6), the first problem's grown units leave the learner's port. The
+first problem is then read on the frozen code plus the SECOND problem's units only. If the first problem
+needed its units to be solved, it reads broken at once, on every seed, by construction and not by
+forgetting. Consequences:
+- A retention read on the arm path across two GROWN problems is not meaningful today. It is meaningful for
+  (a) the frozen code's own taught items while one problem grows, and (b) one problem across its own batches.
+- Amendment (h)'s check half as written (carried learner, second problem grown on the same home) cannot be
+  run on the arm path until the port holds more than one problem's segment. That is a port change in
+  `readout/posed_problem.py` (`_chat_context`, `chat_grown_drives`), the same file the unbuilt `wiring=` hook
+  needs. The Brain's posed path does hold one actor per problem, but only c1d is growable there. This goes
+  back to A and B as a question on amendment (h): it does not change the rule, it blocks its check half.
+
+**What can be built now (the minimal read, one problem).**
+- `ArmLearner.retention_read()`: learning OFF, the arm's own taught items through its reader on the current
+  code; returns how many read right. No teaching, no sink write; the learner is byte-identical after (red).
+- In `Grower._guard_taught`, after the segment compare: if the loop was posed with `retention=` (a callable
+  returning the count; `run_arm` passes the arm's), the count read BEFORE the batch (taken by the admission
+  wrapper just before the learner's admit) is compared with the count AFTER it using the existing
+  `growth_loop.retention_ok(before, after, f_bound)`. A break is a mismatch with its own reason
+  ("retention break: 7 right before, 4 after, bound 0"), handled by the same rollback: segment put back,
+  refusal row first, retire rows, problem closed. Not opt-out on the Brain: `pose_taught` already has
+  `CanonicalGrowthAdapter.read_retention` for held OLD problems; this is the arm path's equivalent and adds no
+  second mechanism on the Brain.
+- Reds: a planted batch whose units flip a taught item is refused and rolled back with the retention reason;
+  a harmless batch passes; the read leaves the learner byte-identical; rows of a run with no break are
+  byte-identical to a run without `retention=` (the read writes nothing).
+
+**The three open points.**
+1. **"Held" on the arm path.** Proposed: the arm's own problem's taught items (what it read right just
+   before the batch), because the port cannot hold another problem. Held OLD problems wait for the port.
+2. **Bound.** Proposed: zero items (`f_bound = 0`) for this minimal read, as `retention_feasible` defaults.
+   F_bound (C11: mean + 2 sd over the 16 dev seeds) is a C11 quantity that needs its own dev read; using it
+   here would need that read first.
+3. **Brain.** No new mechanism: the Brain keeps `read_retention`. Whether `pose_taught` must CALL it around
+   each taught batch before the live lift is a line for the live-lift ask, not built here.
+
+**A caution on what a within-problem read shows.** New units can lower the count on an unsolved problem
+while still being the right growth (the outputs have not learned yet). With bound zero the guard would then
+refuse useful batches. So this read may need to be report-only on the growing problem and binding only on
+items of problems already SOLVED, which on the arm path today means it binds nowhere. I recommend building
+it report-only (the count before and after on every batch row's refusal-free path, kept in the arm's
+readings) and making it binding only when the port holds a solved problem beside the growing one.
