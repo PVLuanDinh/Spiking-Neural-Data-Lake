@@ -34,3 +34,9 @@ Rates: JOIN within 3% of BASE on every stream and seed; silent fraction moved by
    n = 2. A floor (at least the pilot's 4, or a fixed minimum such as 8) needs stating.
 5. **BORN_LARGE is a fresh realization** and swings widely against BASE (e.g. multi 0.30-0.49 vs 0.37-0.41). C3 will
    be noisy, as disclosed.
+
+## Withdrawn sizing (D3 author check, 17:02Z)
+
+This pilot drove every arm at gain 1.0 only; E1's margin is defined on MC averaged over gains
+0.1-10. The sizing line above is WITHDRAWN and not to be read until C+D rule (see the plan's
+"D3 author check" section). No host line was recorded.

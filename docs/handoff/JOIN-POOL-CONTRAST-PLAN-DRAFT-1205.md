@@ -169,3 +169,27 @@ and C's fixes (9195962). Run commit: this line's commit. Each seed runs `feed_re
 in its own process: one result file per seed, a done marker, restart-safe. The pilot decides nothing. Its output is
 the per-stream SD of H's difference and the sizing line (`pool_sizing`), sent to the coordinator before any
 confirmatory block is asked for. The planted-harm red (e) is read on these seeds.
+
+## D3 author check of the runner (relayed 17:02Z), done before reading any pilot row
+
+- (a) Per-arm streams: SATISFIED. `pool_stream` builds patterns from each arm's own `pool.w_in`
+  (prefix-stable `w_in(rec, 256+m)`, same rng `seed*1000+17`), so JOIN/BORN_LARGE are driven
+  through their own encoder; `run()` taking no pool is avoided by our own step loop.
+- (b) Source pins: `e1_capacity`, the stream law and the wake recorder were copied from PR 34
+  `e1_run.py` at 57448fdd (file sha256 2674cd2f...ce02850). PR 34 is now at 72303f687be8
+  (000f60ea/493372d5); the only diff is the removed adaptive arm (`_adapt_pool` now refuses).
+  Capacity, stream and wake code are unchanged. Our pool-argument step loop is its own copy:
+  `pool_raster` source sha256 ee87334a1d80 (e1_capacity 8d1088e2b54a, pool_stream 97131c9d39f9,
+  wake_stream 44f7e858734f, all `inspect.getsource` at e7ce2f6d).
+- (c) Gains: NOT SATISFIED. E1 runs every stream at GAINS (0.1, 0.3, 1, 3, 10) and its readers
+  average MC over them; the 0.10 margin lives on that scale. Our runner drives at gain 1.0 only.
+  **The pilot (cc25185c, 48310-48313) ran without (c). Its sizing line (rank1 13, multi 2, wake
+  REPORT_ONLY) is WITHDRAWN and not to be read until C+D rule.** Options for C+D: add the five
+  gains and average as E1 does (cost x5, ~17 min/seed), or keep gain 1.0 and re-derive the margin
+  on the gain-1.0 scale. Builder's recommendation: the five gains, so the margin keeps its E1
+  meaning; the re-run would use fresh pilot seeds or the same four (C+D's call).
+- (d) Wake 4,800 percepts: as in the plan (WAKE_PERCEPTS).
+- Smaller items: wake is recorded once per seed and shared by all arms (yes); pilot ran with
+  OMP/OPENBLAS=1 but wrote NO host line (E1 writes `host()` first; owed in the re-run);
+  seeds are <= 999,999 (yes); C1 partly measures the 32 extra readout features, which the
+  BORN_LARGE arm controls for (disclosed).
