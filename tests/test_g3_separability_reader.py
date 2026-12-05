@@ -180,6 +180,21 @@ def _capped(tmp_path, name, reader=None):
     for neuron in arm.learner.neurons:
         neuron.lr = 0.0  # all plasticity off: frozen weights and grown outputs (both n.lr)
     ledger = Ledger(tmp_path / f"{name}.bin", BudgetValues(first=tp.FIRST_BUDGET, beta=None))
+    # one-grower T6c (2026-12-05): the grower's guard 2 refuses a segment with no birth rows, so the
+    # fixture's installed witness is journaled the way an admitted batch is (births, then its spend)
+    from snn_data_lake.growth.growth_loop import make_admission
+    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+
+    pid, units = arm.problem.id, list(arm.segment)
+    labels, _ticket = make_admission(
+        site=(0.5 / 14, 1.5 / 4),
+        centre_um=(0.0, 0.0),
+        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        seed=arm.seed,
+    )(units, pid, 0, resolve_problem=lambda p: p == pid, known_unit=ledger.known_unit)
+    ledger.open_problem(pid, arm.problem.n_teach_codes(arm.seed))
+    ledger.record_units(units, list(labels), pid, 0)
+    ledger.record_spend(pid, len(units), evals=0)
     patch = mock.patch.object(cc, "grown_separator", reader or cc.grown_separator)
     with patch:
         out = gc.run_arm("TARGETED", arm, ledger, source=lambda n: [], epochs=1)

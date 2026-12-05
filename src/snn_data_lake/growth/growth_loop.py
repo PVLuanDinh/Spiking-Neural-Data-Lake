@@ -591,6 +591,7 @@ class GrowthLoop:
         *,
         admission,
         resolve_problem,
+        after_admit=None,
     ):
         # The refusal stays an UNBOUND call: a subclass override of require_ready cannot
         # license a loop (tests/test_growth_loop.py pins it). Exactly the base gate: every
@@ -617,6 +618,9 @@ class GrowthLoop:
         # the admission (labels + G7's gate, `make_admission`) and the problem resolver are REQUIRED: no grown
         # unit can reach the learner without a ticket (the 2026-10-04 amendment)
         self.admission, self.resolve_problem = admission, resolve_problem
+        # one-grower T6c: the grower's taught guard 2, called right after the learner's admit with
+        # (loop, units, the segment before); None on a bare loop (tests only)
+        self.after_admit = after_admit
         self._ran = False
 
     def _may_grow(self, rec):
@@ -675,6 +679,8 @@ class GrowthLoop:
         self.learner.admit(
             units, labels, ticket
         )  # a conforming adapter appends through grown_code.admit_rows (none exists in src yet: the learner port waits on R2's P1)
+        if self.after_admit is not None:
+            self.after_admit(self, units, before)
         if (
             not ticket.consumed
         ):  # detection after the fact: the loop cannot un-admit (2026-10-06 amendment (e))
@@ -781,6 +787,14 @@ class GrowthLoop:
         return self.ledger.ledger(self.problem_id)
 
 
+#: The posed path's CLOSED identity allow-list: named registered problems only (never "any Problem", no
+#: generated or unregistered problem). ii.xor and ii.twin are the original two; ii.xor stays listed with its
+#: C16 finding (its witness is not expressible as first-crossing units: REFUSED, unread in G3). c1d entered
+#: 2026-12-05 (reviewers A+B) on its C16 pass (g3-c16-port-control-1205.md). ACCEPTANCE IS NOT SOLVABILITY:
+#: C16 passed with the stack OFF; whether the stacked learner solves c1d on the posed path is unmeasured.
+CANONICAL_PROBLEMS = ("ii.xor", "ii.twin", "c1d")
+
+
 class CanonicalGrowthAdapter:
     """Canonical diagnosis plus explicitly bound, same-writer posed operations.
 
@@ -824,10 +838,10 @@ class CanonicalGrowthAdapter:
             raise ValueError("canonical post time required")
         if tuple(learner.responses) != tuple(_IXN_INTENTS):
             raise ValueError("canonical response order required")
-        if type(problem) is not tp.Problem or not (
-            problem is tp.PROBLEMS["ii.xor"] or problem is tp.PROBLEMS["ii.twin"]
+        if type(problem) is not tp.Problem or not any(
+            problem is tp.PROBLEMS[pid] for pid in CANONICAL_PROBLEMS
         ):
-            raise ValueError("registered ii.xor/ii.twin problem required")
+            raise ValueError("registered ii.xor/ii.twin/c1d problem required")
 
         reader = Reader(learner, history=False)
         epochs = list(problem.teach_epochs(seed, 1))

@@ -323,3 +323,64 @@ stays while CI1's frozen path imports it" acceptable as a dated item?
    the first live pose and the first use of `accept_values` on the live home are each the owner's own yes.
 7. For section 11 (A): G3's beta amendment must also say how units spent under the old values count once
    beta is set, and its dated note carries the amendment's commit sha.
+
+## 13. T6c piece A as built (2026-12-05 ~13:50Z)
+
+Reviewers A and B (10:59Z relay): piece A may be built and may land before C, with the byte-identical rows
+red as its baseline. Their conditions, and what was built for each:
+
+- **Taught guard 2, after the learner's admit** (`Grower._guard_taught`, called by the loop through the new
+  `GrowthLoop(after_admit=)` hook that `pose_arm` always passes; a bare loop has none). The learner's segment
+  must (a) agree with the ledger on the birth fields that never change after admission,
+  `TAUGHT_BIRTH_FIELDS = (unit_id, w_in, window, sign)`, exact on the stored bytes (the birth row's own JSON
+  encoding); (b) have grown by exactly the batch; (c) hold its incumbents unchanged. `threshold`, `out` and
+  `active` are not compared (thresholds may adapt, outputs learn).
+- **On a mismatch the batch comes out.** The segment is put back to its pre-batch state where the learner
+  can restore one (`_install`: G3's arm); a `unit_retire` row is written for every unit of the batch and one
+  `taught_refusal` row (reason, unit ids, `rolled_back`), so ledger and learner agree; the problem takes no
+  further batch or run on this grower. **Ticket:** spent, never reused. **Spend:** the batch's spend row
+  STANDS (the births are immortal rows; the budget was paid; nothing is left unsettled). Reds: a changed
+  input row, a changed sign, a missing unit, an extra unit.
+- **NOT met on the Brain's adapter, stated.** `CanonicalGrowthAdapter` has no way to take units out (the
+  Brain's `_g9_apply_source` has no retire operation; `engine/brain.py` is PR 18's file). There the retire
+  and refusal rows are written with `rolled_back: false` and the problem is closed on the grower: the ledger
+  says retired while the actor still holds the units. A retire operation on the Brain is owed before the
+  live-home refusal can be lifted. Red on a learner without `_install`.
+- **Restart form** (reviewer-level now; fails closed; throwaway homes only; part of the live-lift ask):
+  every `pose_arm` first checks the learner's whole segment for the problem against the ledger with the same
+  fields. Later rows are honoured: a unit with a `unit_retire` row must be inactive or absent; every other
+  born unit must be present; a silenced unit without a retire row is accepted (silencing is a learner-side
+  row the ledger does not hold). A refused pose writes nothing. Reds: missing, altered, unborn, duplicated,
+  retired-but-active; and a healthy home with adapted thresholds, learned outputs, a silenced and a retired
+  unit passes.
+- **Guard 1.** None is invented. The taught pre-install guard is the label gate plus G7's gate, as built in
+  `make_admission` (labels created and gated in one function, ticket spent by `admit_rows`). B's red:
+  drawing and trace-training nine candidates leaves the live learner byte-identical.
+- **The one count** (`Grower.counts()`): percept and taught as separate fields plus the sum; units born and
+  candidate evaluations paid, refused batches included. Later O1 copies get their own field when they exist.
+  Limit: percept evaluations are whatever percept's spend rows hold (zero today: percept does not journal
+  its candidate evaluations), so the sum's evaluations are the taught ones.
+- **NeurogenesisSelfImprove** stays as a dated item expiring at CI1's disposition; static red pins the 13
+  src files that name it today, so nothing new imports it.
+- **Baseline.** `test_run_arm_through_the_grower_writes_the_rows_a_bare_loop_writes` still passes: a healthy
+  run's rows are unchanged by the guard.
+
+**A consequence found while building.** `tests/test_g3_separability_reader.py`'s `_capped` fixture installed
+a witness segment with no birth rows and then ran the loop; guard 2 refuses that. The fixture now journals
+the witness the way an admitted batch is journaled (births, then its spend). Its assertions are unchanged.
+Any other caller that installs units by hand and then runs a loop through the grower will be refused the
+same way (C16 and C9 install by hand but do not run the loop; they pass).
+
+**Admission body not moved.** Section 10 proposed moving `GrowthLoop._grow`'s admission behind one
+`Grower.admit_taught`. Built instead as a hook: the body stays in `growth_loop.py` (6 lines added there) and
+the grower's guard runs inside it. The move itself belongs with piece C's code move.
+
+**Live-lift ask (for the owner, at T6c's end; not asked now).** Lifting `_refuse_live_home` needs the
+owner's own yes and names: both new row kinds (`taught_pose`, `taught_values_change`), plus `taught_refusal`
+and taught `unit_retire`; the boot-time guard (the restart form above); the retention state (a taught
+retention read, C11 or the minimal learning-off read, must exist first: firm, both reviewers); and the Brain
+retire operation above.
+
+Checks run in the cloud: tests/test_one_grower_t6c_guard.py (15), test_one_grower_t6b (14),
+test_one_grower_t6_pose, the G3 arm, C9, C10, C16, sequence and separability-reader files, the adapter list
+file; ruff; gradient-claim, dormancy and P4c gates. Not run: the full battery, the percept fingerprint.

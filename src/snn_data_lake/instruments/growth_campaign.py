@@ -616,6 +616,63 @@ def run_arm(
     }
 
 
+#: 2.8's baseline rule, the SEQUENCE family (D-G2-10): (ii) first, then (i) S0C1 on the SAME ledger chain
+SEQUENCE = ("ii.xor", "i.S0C1")
+_BASELINE_READ = (
+    "import sys;"
+    "from snn_data_lake.growth.growth_loop import BudgetValues, Ledger;"
+    "print(repr(Ledger(sys.argv[1], BudgetValues(first=0, beta=None)).baseline()))"
+)
+
+
+def fresh_baseline(ledger_path):
+    """The positive-spend baseline as a FRESH PROCESS folds it from the ledger file (2.8: 'as read from the
+    rebuilt ledger in a fresh process'). Reads only; the values it is opened with are never used."""
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
+    out = subprocess.run(
+        [sys.executable, "-c", _BASELINE_READ, str(ledger_path)],
+        capture_output=True,
+        text=True,
+        check=True,
+        env=env,
+    ).stdout.strip()
+    return None if out == "None" else float(out)
+
+
+def sequence_outcome(make_arm, make_ledger, ledger_path, **run):
+    """One (seed, arm) SEQUENCE reading on its OWN ledger chain (never the primary family's home):
+    TARGETED on (ii), then, if (ii) solved with positive spend s_B, TARGETED on (i) S0C1, whose budget at
+    open must equal beta x s_B with s_B as a fresh process reads it from the ledger file. `make_arm(problem
+    id, first arm or None)` builds each problem's arm (whether the second arm carries the first one's learner
+    is the caller's registered choice); `make_ledger()` returns a new Ledger object over `ledger_path` each
+    time (a rebuilt fold). `run` goes to `run_arm`. States: NO_BASELINE ((ii) unsolved or solved with zero
+    spend: the rule is not exercised on this seed), BETA_UNSET (the dated amendment has not set beta: nothing
+    is opened for the second problem), READ."""
+    first_id, second_id = SEQUENCE
+    first_arm = make_arm(first_id, None)
+    first = run_arm("TARGETED", first_arm, make_ledger(), **run)
+    s_b = make_ledger().ledger(first_id).spend_units
+    if not first["solved"] or s_b <= 0:
+        return {"state": "NO_BASELINE", "first": first, "s_b": s_b}
+    ledger = make_ledger()
+    if ledger.values.beta is None:
+        return {"state": "BETA_UNSET", "first": first, "s_b": s_b}
+    read = fresh_baseline(ledger_path)
+    second_arm = make_arm(second_id, first_arm)
+    second = run_arm("TARGETED", second_arm, ledger, **run)
+    budget = make_ledger().ledger(second_id).budget
+    return {
+        "state": "READ",
+        "first": first,
+        "second": second,
+        "s_b": s_b,
+        "fresh_baseline": read,
+        "budget": budget,
+        "budget_is_beta_x_s_b": read == s_b and budget == ledger.values.beta * s_b,
+        "second_spend": make_ledger().ledger(second_id).spend_units,
+    }
+
+
 #: Reader note 7.7: every reading is bound to the configuration it ran on and counts toward no G3 claim or rule
 #: decision until the stack-ON constraint list is re-derived by a dated amendment.
 READER_CONFIG = {"stack": "OFF"}
