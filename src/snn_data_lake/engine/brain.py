@@ -6358,6 +6358,27 @@ class Brain:
             )
             return
         pid = value["problem_id"]
+        if pid in self._g9_refused and self._g9_population is not None:
+            # port (A+B 22:51Z): a POPULATION-changing row always replays as recorded, whatever its
+            # owner's carrier state; only the refused actor's own state (reader, episode, teaching)
+            # is skipped. A retire: the unit leaves the population and every live actor (the kept
+            # carrier predates it; the port read names it). A freeze row: frozen_by takes it. A bind
+            # or an admission cannot name a refused problem here (a bind of a kept carrier's problem
+            # is a duplicate bind; admission on a shared population is refused at apply).
+            if value["op"] == "retire":
+                restaged, self._g9_population = self._g9_population_retire(actors, value)
+                for refused_pid in sorted(self._g9_refused):
+                    self._g9_population.retired_over.setdefault(refused_pid, []).append(
+                        value["unit_id"]
+                    )
+                actors.clear()
+                actors.update(restaged)
+                staged._g9_carriers = self._g9_carrier_map(actors)
+                return
+            if value["op"] == "solved" and "frozen" in value:
+                self._g9_population.freeze(pid, value["frozen"])
+                staged._g9_carriers = self._g9_carrier_map(actors)
+                # the solve's actor-local half (its reader's stamp) is skipped below
         if pid in self._g9_refused:
             # never applied to a refused actor; the event stays in the lake for its re-solve
             entry = self._g9_refused[pid]

@@ -194,40 +194,86 @@ def test_the_chat_leg_rule_holds_on_the_shared_population():
         assert len(_sources()) == n and _pop(brain) == before
 
 
-def _replay_last(brain, carriers, tamper):
-    """The boot path: the last journaled posed row replays onto a registry restored from
-    `carriers` (taken before it) after `tamper` damages one carrier."""
+def _posed_events():
     from snn_data_lake.substrate import home
     from snn_data_lake.substrate.binlog import unpack_episode
 
     rows = [unpack_episode(r[1:]) for r in home._log().replay() if r[:1] == home._T_EPISODE]
-    event = [e for e in rows if e["kind"] == "posed_problem"][-1]
+    return [e for e in rows if e["kind"] == "posed_problem"]
+
+
+def _boot_from(brain, carriers, after, tamper):
+    """The boot path driven directly on a throwaway home: restore `carriers` (a checkpoint's map,
+    taken when `after` posed rows existed) after `tamper` damages one, then replay every later posed
+    row in lake order through `_g9_replay_event` (the boot's own effect body)."""
     tamper(carriers)
     actors, brain._g9_refused = brain._g9_restore_carriers(carriers)
-    brain._g9_replay_event(brain.brain._ixn, actors, event, False)
+    for event in _posed_events()[after:]:
+        brain._g9_replay_event(brain.brain._ixn, actors, event, False)
     return actors
 
 
-def test_a_retire_replayed_over_a_refused_non_owner_is_named_in_the_port_read():
-    """(b), B 22:50Z: ii.xor's carrier is damaged at this boot; the retire of ii.twin's unit 11
-    replays as recorded; ii.xor stays refused and the port read names the unit its kept carrier
-    predates. Owner refused instead: the row is skipped (counted, kept for re-solve)."""
+def _damage(pid):
+    return lambda c: c[pid]["units"][0].__setitem__("threshold", 0.25)
 
-    def damage(pid):
-        return lambda c: c[pid]["units"][0].__setitem__("threshold", 0.25)
 
-    for refused, missing in (("ii.xor", [11]), ("ii.twin", None)):
+def _checkpoint(brain):
+    carriers = json.loads(json.dumps(brain._g9_carrier_map(brain._g9_actors)))
+    return carriers, len(_posed_events())
+
+
+def test_a_retire_replayed_over_a_refused_carrier_is_applied_and_named_in_the_port_read():
+    """(b), A+B 22:51Z: the retire of ii.twin's unit 11 replays as recorded whichever carrier is
+    damaged at boot, the owner's included; the refused actor's kept carrier predates it and the
+    port read names the unit."""
+    for refused in ("ii.xor", "ii.twin"):
         with _port_brain() as (brain, _):
             _two(brain, solve=False)
             _publish_xor(brain)
-            carriers = json.loads(json.dumps(brain._g9_carrier_map(brain._g9_actors)))
+            carriers, n = _checkpoint(brain)
             assert brain.retire_posed_unit("ii.twin", 11, ledger=_grower()) is None
-            _replay_last(brain, carriers, damage(refused))
-            ids = [u.unit_id for u in brain._g9_population.units]
-            report = brain.posed_port_report()
-            if missing:
-                assert ids == [0, 1, 2, 10]
-                assert report["refused_missing_units"] == {"ii.xor": [11]}
-            else:
-                assert ids == [0, 1, 2, 10, 11] and brain._g9_refused["ii.twin"]["skipped"] == 1
-                assert report["refused_missing_units"] == {"ii.twin": []}
+            _boot_from(brain, carriers, n, _damage(refused))
+            assert [u.unit_id for u in brain._g9_population.units] == [0, 1, 2, 10]
+            assert set(brain._g9_refused) == {refused}
+            assert brain.posed_port_report()["refused_missing_units"] == {refused: [11]}
+
+
+def test_a_solved_non_owner_taught_after_the_retire_reads_the_same_with_the_owner_refused():
+    """Red (A): ii.xor is taught and solved AFTER ii.twin's unit 11 is retired; a boot where
+    ii.twin's carrier is damaged gives ii.xor byte-identical held answers and no unit 11.
+    Red (B): the population after that boot equals the population before it, and the retired unit
+    drives for no actor."""
+    with _port_brain() as (brain, _):
+        _two(brain, solve=False)
+        _publish_xor(brain)
+        carriers, n = _checkpoint(brain)
+        assert brain.retire_posed_unit("ii.twin", 11, ledger=_grower()) is None
+        _teach(brain, brain._g9_actors["ii.xor"])
+        brain._g9_apply_source({"op": "solved", "problem_id": "ii.xor"})
+        held, pop = _held(brain._g9_actors["ii.xor"]), _pop(brain)
+        actors = _boot_from(brain, carriers, n, _damage("ii.twin"))
+        brain._g9_actors = actors
+        assert set(actors) == {"ii.xor"} and set(brain._g9_refused) == {"ii.twin"}
+        assert _held(actors["ii.xor"]) == held
+        assert all(11 not in [u.unit_id for u in a.units] for a in actors.values())
+        assert all(r["target"] != 11 for r in actors["ii.xor"].port.rows)
+        state = json.loads(_pop(brain))
+        assert state.pop("retired_over") == {"ii.twin": [11]}
+        before = json.loads(pop)
+        assert before.pop("retired_over") == {} and state == before
+
+
+def test_a_freeze_row_replays_into_the_population_with_its_owner_refused():
+    """Audit (A), freeze: ii.twin solves after the checkpoint; at a boot where its carrier is
+    damaged, its freeze row still reaches frozen_by (the actor-local solve stamp is skipped and
+    counted). Bind and admission cannot name a refused problem after a checkpoint (record)."""
+    with _port_brain() as (brain, _):
+        _two(brain, solve=False)
+        carriers, n = _checkpoint(brain)
+        _teach(brain, brain._g9_actors["ii.twin"], _twin_episode())
+        brain._g9_apply_source({"op": "solved", "problem_id": "ii.twin"})
+        frozen_by = json.loads(json.dumps(brain._g9_population.frozen_by))
+        assert "ii.twin" in frozen_by
+        _boot_from(brain, carriers, n, _damage("ii.twin"))
+        assert brain._g9_population.frozen_by == frozen_by
+        assert brain._g9_refused["ii.twin"]["skipped"] == 2  # the teach and the solve's own half

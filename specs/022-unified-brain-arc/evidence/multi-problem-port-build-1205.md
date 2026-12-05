@@ -404,3 +404,22 @@ staging (an actor on a shared population holds units).
 4. The chat probe-set trial that would allow retiring a PUBLISHED unit is not built; refusal is the stricter state
    and stands until it is.
 Port step 2 is built end to end, flag off by default; first Brain use and any live use stay Luan's own yes.
+
+2d-ii reading (b) CHALLENGED by A+B (22:51Z) and FIXED: population-changing rows ALWAYS replay as recorded,
+whatever the owner's carrier state; only the refused actor's own state (reader, episode, teaching, the solve
+stamp) is skipped and counted. In `_g9_replay_event`, with a shared population and a refused owner:
+- retire: the unit leaves the population and every live actor (`_g9_population_retire`), retired_over names it
+  for every refused actor, the refused owner's kept carrier predates it and stays refused until re-solve.
+- freeze (solve row with `frozen`): frozen_by takes it; the actor-local half is skipped and counted.
+Audit of the other population-changing kinds (A):
+- bind: cannot name a refused problem after a checkpoint (its carrier exists, so the problem was bound before
+  the checkpoint; a second bind of it is refused as a duplicate). A bind of a NEW problem while another is refused
+  replays as recorded (fix of reading (2)).
+- admission: refused at apply on a shared population, so no admit row exists for a shared actor; on a flag-on
+  single actor (no shared population) the population is the actor's own and skipping it is actor-local.
+Reds: test_a_retire_replayed_over_a_refused_carrier_is_applied_and_named_in_the_port_read (owner and non-owner
+refused); test_a_solved_non_owner_taught_after_the_retire_reads_the_same_with_the_owner_refused (A: held answers
+byte-identical, unit absent; B: population bytes equal before/after the boot apart from retired_over naming the
+unit, no actor drives it); test_a_freeze_row_replays_into_the_population_with_its_owner_refused. The boot path is
+driven directly (restore of a tampered checkpoint map + `_g9_replay_event` over the later rows), as in the 2d-i
+replay reds.
