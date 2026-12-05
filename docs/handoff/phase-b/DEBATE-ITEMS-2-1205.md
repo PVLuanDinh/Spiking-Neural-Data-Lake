@@ -68,3 +68,38 @@ structure and joins.
    The 99% bar (N6) allows for the quantization of the weights.
 
 **Question for the reviewers.** Accept 1-7 as proposed, or change any point?
+
+## Outcome (rounds 1-3, reviewers C and D; round 3 SIGNED by both on every line, coordinator relay 2026-12-05 09:47Z)
+
+**Item 1 (scalar delegation): option A as a dated pre-data amendment, with the union of both reviewers'
+additions.** Those are: the one-step criterion as the test of "same equation"; the label "not parity-certified in free
+run"; the 32-bit fixture comparison; weak and near-threshold drives chosen now; named non-equivalence with its
+first-divergence tick; a planted-error sensitivity red; and the list of scalar-class consumers. No delegation happens
+until the untouched scalar classes' outputs are committed as fixtures, with the generating script, at a named commit.
+The text is in A23-SCALAR-REFERENCE-DRAFT.md.
+
+**Item 2 (autapse), decided:**
+- **Delay 1 only in the first build**, with parity against the one-delay reference. Delays 2 and 3 are their
+  own row: they leave bundles in the delay rings across ticks, and fingerprint() (recurrent_pool.py:948),
+  apply_join and apply_leave refuse whenever a ring holds a bundle. That row needs a fingerprint design for
+  ring contents.
+- **Layout:** one per-unit self-weight vector BESIDE the k slots, compiled into the edge list by the single
+  assignment function. The join coin, the feed law and the k-table lesion rule stay byte for byte, with one red
+  each showing that the join coin and the feed law never read or re-point the vector. Signed units carry their
+  sign. The vector is persisted and is in the fingerprint, which is where the restore check lives.
+- **Registry:** no second name. Units are recorded as LIF, and a nonzero vector entry marks an autapse unit.
+  Accidental self-edges from draw_join in the k table stay ordinary edges.
+- **Lesion:** keeps the vector and zeroes the k-table entries exactly as today. The record carries the count
+  kept, and claims are worded "no recurrence between units; self-edges kept".
+- **Seed:** no separate autapse_seed. The key is the string tuple ("autapse", recording seed, unit, delay). If
+  the zoo's draw changes to this key, the consumer list and a dated note are needed before any pinned zoo
+  number with autapse cells is re-read.
+- **Parity:** exact spike equality on shared, explicit, quantized weights, with at least one self-sustaining
+  unit.
+- **Disclosures on both rows:** a share-past-threshold report and a constant-threshold statement. The D3
+  interaction note stays.
+
+**Recorded losing positions:** a second registry name with a restore check; a lesion that zeroes self-edges; an
+explicit autapse_seed; a 99 percent bar; delays 1 to 3 in the first build.
+
+**Item 3 (reading of "LIF rheobase (thr)"):** sent after round 1. Not yet ruled.

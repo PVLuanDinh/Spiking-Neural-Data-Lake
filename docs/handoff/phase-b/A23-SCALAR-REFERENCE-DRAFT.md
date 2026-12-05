@@ -1,8 +1,11 @@
-# D4 A23 (DRAFT for round 2, 2026-12-05): independent scalar references before any delegation (amends A1.B4)
+# D4 A23 (2026-12-05, item 1 as settled by reviewers C and D in round 2): independent scalar references before any delegation (amends A1.B4)
 
-Status: DRAFT text, pre-data. No fixture has been recorded and no scalar step delegates yet. It is written to
-reviewers C and D's round-1 condition on debate item 1 (DEBATE-ITEMS-2-1205.md): option A is acceptable only as a
-dated pre-data amendment that keeps an independent reference. Branch claude/project-thread-mk8trc, UNCERTIFIED.
+Status: pre-data. Written before any fixture was recorded and before any scalar step delegates. Item 1 of
+DEBATE-ITEMS-2-1205.md was settled by both reviewers in round 2 (coordinator relay 2026-12-05 09:46Z) as option A
+plus the union of their additions, all folded here: the one-step criterion as the test of "same equation"; the
+label "not parity-certified in free run"; the 32-bit fixture comparison; weak and near-threshold drives chosen now;
+named non-equivalence with its first-divergence tick; a planted-error sensitivity red; and the list of scalar-class
+consumers. Branch claude/project-thread-mk8trc, UNCERTIFIED.
 
 ## A23.1 What changes in A1.B4
 A1.B4's parity test "scalar-before vs scalar-after, byte-equal" is replaced by A23.2-A23.4. The rest of A1.B4
@@ -44,15 +47,37 @@ owner in the table's row order from one generator. For resonate, add sines `2 * 
 f = 5, 10 and 15 Hz with dt 0.001.
 
 ## A23.4 The comparison after delegation (each owner, each drive)
-- (a) **f64 delegate** (one-unit float64 arrays) against the record. Required: the spike-step lists are equal,
-  and where the arithmetic allows, the final state is exactly equal. Exact equality is asserted for alif and
-  resonate. For adex, izhikevich and srm the first-divergence step is reported beside the result.
-- (b) **f32 delegate** (one-unit float32 arrays, the kernel's precision) against the record. Required: R4's
-  N6 bar, at least 99% of reference spike steps reproduced, with the first-divergence step reported.
-  Izhikevich's weak drives (1.02 and 1.2) are disclosed as model-sensitive: the error grows about 20x per spike
-  at dt 0.5. For those two, the spike count is required to be equal and the timing is reported, not barred.
-- (c) **Reds:** each owner's neuter (beta 0, b 0, omega 0, eta0 0, d 0) run through the delegate must fail (a)
-  on at least one drive. The 0.9x drive must stay silent in every arm. A delegate that fires there is a red.
+- (a) **Same equation: the one-step criterion.** The record also holds the state before and after each of 50
+  registered steps per owner (the first 50 steps of the 1.2x drive, as float.hex). The delegate, started from the
+  recorded before-state, reproduces each after-state. At f64 the tolerance is 4 ulp per state variable (the
+  shifted coordinates round, and np.exp may differ from math.exp by 1 ulp). At f32 it is the f32 rounding of
+  the f64 result. This, not free-run equality, is the test that the delegate is the same equation.
+- (b) **Free run at f64** (one-unit float64 arrays) against the record. Where the spike-step lists are equal on
+  every drive, the owner is "parity-certified in free run". Otherwise it is labelled **"not parity-certified in
+  free run"**, with each non-equivalent drive named and its first-divergence step reported. Exact final-state
+  equality is asserted for alif and resonate.
+- (c) **Free run at f32** (the kernel's precision) against the same record: R4's N6 bar (at least 99% of
+  reference spike steps reproduced), with the first-divergence step reported. A drive below the bar is named
+  under the same label. The disclosed case is Izhikevich at 1.02x and 1.2x, where the error grows about 20x per
+  spike at dt 0.5.
+- (d) **Reds:**
+  - Each owner's neuter (beta 0, b 0, omega 0, eta0 0, d 0) run through the delegate must fail (a).
+  - **Planted error:** a delegate whose after-state is perturbed by 1e-6 relative in its first state variable
+    on every step must fail (a). This shows the one-step criterion is sensitive at that size.
+  - The 0.9x drive must stay silent in every arm.
 
-## A23.5 Never forgetting
+## A23.5 The scalar classes' consumers (found 2026-12-05, git grep at ca824571)
+- `growth/neuron_zoo.py`: `_AdExCell` wraps `AdEx`, `_ResonateCell` wraps `ResonateFire`, `_SRMCell` wraps
+  `SRMNeuron`, `_make_alif` builds `ALIFNeuron`, and `_IzhikevichCell` copies izhikevich_neuron's equations
+  with REGIMES. All retire with the zoo adapters (A1.B4).
+- `growth/heterogeneous_microcircuit.py`: `_AdExCell` wraps `AdEx(**kwargs)` and an Izhikevich shim mirrors
+  `simulate`. A1.B4 ports the module onto one KernelTick. Its self-check is re-recorded, and the change is
+  disclosed.
+- `growth/brian2_backend.py` `CUSTOM_KERNELS`: a name list (ALIFNeuron, AdEx, SRMNeuron, the two `_AdExCell`
+  classes, `_IzhikevichCell`, NeuronZoo). The entries stay, and entries for retired classes are dated.
+- `plasticity/r_stdp.py`: `distinct-from` comments naming `ALIFNeuron.step` (text only).
+- `run_selfchecks.py` and `__init__.py` REGIONS register the owner modules. Their self-checks then run through
+  the delegate.
+
+## A23.6 Never forgetting
 Recording the fixtures writes no lake row and deletes nothing. Delegation replaces code, not data (A22.10).
