@@ -6336,6 +6336,10 @@ class Brain:
                 if op != "bind":
                     # Deterministic input errors are refused BEFORE the common writer appends.
                     self._g9_actors[pid].validate_effect(value)
+                    if op == "solved" and self._g9_actors[pid].reader.solved is not None:
+                        # told again (the growth loop says so on every run of a solved problem):
+                        # validated as the same line set just above, so nothing is appended
+                        return None
             try:
                 self._r2_supported(self.brain._ixn)
                 before = self._g9_snapshot()
