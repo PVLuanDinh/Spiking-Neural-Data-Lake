@@ -229,3 +229,29 @@ Losing positions, recorded:
 - The dense column matched to the encoder column norm as the PRIMARY law (D round 1, C round 2).
 - A per-pool-unit coin with weights from the raw recurrent bound, without the gain correction (C round 1).
 - Random non-zero return rows (D round 1).
+
+## A1 + A2 CONFIRMED by reviewers C and D (relayed 09:46Z) with conditions, folded 2026-12-05 (pre-data)
+
+Both reviewers confirmed A1 and A2 at 7e37514 (file sha256 d3171304...), text and code, on these conditions:
+
+1. **A1, one fact for every arm.** "A solved within budget" is read ONCE, from the run every arm shares up to the join
+   point, before the arms diverge, so a seed is in or out for every arm by the same fact. **Red:** the arms' runs are
+   identical up to that point; each arm reports (solved_a, digest of its run to the join point) and
+   `feed_readout.solved_once` REFUSES the seed if any two differ.
+2. **A1, what results describe.** Every result describes the seeds where A was solved. The count of excluded seeds
+   (A unsolved, and A2 item 5's void seeds, each named) is reported beside every figure.
+3. **A1, coverage check after the pilot.** Pilot solve rate x 64 deciding seeds must cover the P1 target n. If it does
+   not, the deciding block is enlarged BEFORE the freeze of E_B and P1, never after; a new block needs a board claim
+   through the coordinator.
+4. **A2, the pin is enforced.** `feed_readout.require_out_degree` REFUSES the bound pool before any seed when either
+   sign's expected out-degree is below max(k/2, 4); the pilot driver calls it first. Red: a pool with no
+   inhibitory-matched entry refuses.
+5. **A2, column and structure (reviewer D, blocking).** The adapter fixes projections at bind time, while the law fixes
+   the column at admission. `feed_column_record` therefore carries the pool's size and `params_fingerprint`, and
+   `feed_readout.check_feed_record` REFUSES a column drawn on a different structure (red: a join between bind and the
+   check refuses). Disclosed: GrowthLoop's admit path is not this thread's file, so the pilot driver runs the check over
+   every admitted unit after the growth run and refuses the seed's result; an in-admission check is owed to the
+   adapter's owner (logged).
+6. **Owed, not blocking.** The law builds one random generator per sign-matched entry: about N x k / 2 per unit (4,096
+   on the 256-unit pool with k = 32; millions at a large pool). On the owed list with a trigger: any pool above 2,048
+   units, or a per-unit draw above 1 s. A faster form is a new law name, never a silent change of this one.

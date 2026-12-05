@@ -7,12 +7,15 @@ import pytest
 
 import snn_data_lake.reservoir.recurrent_pool as rp
 from snn_data_lake.growth.feed_readout import (
+    check_feed_record,
     expected_out_degree,
     feed_column_digest,
     feed_column_record,
     join_law_feed_column,
+    require_out_degree,
     return_fallback_weight,
     return_start_reading,
+    solved_once,
 )
 from snn_data_lake.growth.grown_code import GrownUnit
 from snn_data_lake.growth.grown_feed import check_feed
@@ -60,9 +63,11 @@ def test_each_entry_comes_from_its_own_row_slot_stream():
 
 
 def test_the_record_journals_law_key_kept_pairs_and_digest():
-    col = join_law_feed_column(_born(), 9901, 7, 1)
-    rec = feed_column_record(col, 9901, 7)
+    pool = _born()
+    col = join_law_feed_column(pool, 9901, 7, 1)
+    rec = feed_column_record(col, 9901, 7, pool)
     assert rec["law"] == "join_law_feed.v1" and rec["key"] == [9901, 7]
+    assert rec["pool_n"] == rp.N and rec["pool_params_crc"] == pool.params_fingerprint()
     assert rec["digest"] == feed_column_digest(col)
     rebuilt = np.zeros(rp.N)
     for i, w in rec["pairs"]:
@@ -96,3 +101,32 @@ def test_the_floor_guard_reads_the_expected_out_degree_from_the_pool():
         matched = int(np.count_nonzero(np.sign(pool.w) == sign))
         assert np.isclose(expected, matched * 2 / (rp.N + 1))
         assert expected >= max(TUNED["k"] / 2, 4)  # the guard holds on the fixture pool
+
+
+def test_admission_refuses_a_column_drawn_on_another_structure():
+    """A2 condition 5 (reviewer D): projections are fixed at bind, so a join between bind and
+    admission must refuse the column."""
+    pool = _born()
+    rec = feed_column_record(join_law_feed_column(pool, 9901, 7, 1), 9901, 7, pool)
+    check_feed_record(rec, pool)  # same structure: passes
+    pool.join(1, 9901, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N])
+    with pytest.raises(ValueError, match="REFUSED: feed column"):
+        check_feed_record(rec, pool)
+
+
+def test_the_out_degree_pin_refuses_a_starved_pool():
+    """A2 condition 4: the pin is enforced, not only reported."""
+    pool = _born()
+    assert set(require_out_degree(pool)) == {1, -1}
+    pool.w[:] = np.abs(pool.w)  # no inhibitory-matched entries left
+    with pytest.raises(ValueError, match="REFUSED: A2 floor guard"):
+        require_out_degree(pool)
+
+
+def test_a_solved_is_read_once_from_the_shared_prefix():
+    """A1 condition 1: every arm carries one pre-join digest and verdict, or the seed refuses."""
+    same = {arm: (True, 123) for arm in ("FEED", "JOIN", "JOIN_RAND", "JOIN_PERM")}
+    assert solved_once(same) is True
+    assert solved_once({a: (False, 9) for a in same}) is False
+    with pytest.raises(ValueError, match="REFUSED: the arms differ"):
+        solved_once({**same, "JOIN": (True, 124)})

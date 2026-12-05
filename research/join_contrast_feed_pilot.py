@@ -21,7 +21,11 @@ import gc
 
 import numpy as np
 
-from snn_data_lake.growth.feed_readout import expected_out_degree, feed_column_record
+from snn_data_lake.growth.feed_readout import (
+    check_feed_record,
+    feed_column_record,
+    require_out_degree,
+)
 
 GRID = (25, 50, 100, 200, 400)  # the frozen budget grid (prereg r2 pre-pilot text)
 BATCH = 9  # G3's batch: 8 E + 1 I (grown_source's shape)
@@ -124,15 +128,15 @@ def run_feed_seed(seed, *, feed_column, return_rows, problem_a, problem_b, epoch
                 raise RuntimeError(f"REFUSED: the brain booted with an R2 fault: {owner._r2_fault}")
             labels = list(owner.brain._ixn.responses)
             pool = owner.reservoir
-            k = pool.pre.shape[1]
-            degrees = {s: expected_out_degree(pool, s) for s in (1, -1)}
-            if min(degrees.values()) < max(k / 2, 4):  # A2 item 2, before any seed reads
-                raise ValueError(f"REFUSED: A2 floor guard {degrees} < max(k/2, 4), k={k}")
+            degrees = require_out_degree(pool)  # A2 item 2, before any seed reads
             ledger = Ledger(home.knowledge_path(), BudgetValues(first=tp.FIRST_BUDGET, beta=None))
             base = ledger.next_unit_id()  # ids are lake-unique (G9 R-KEY-UNIQUE)
             columns = {
                 uid: feed_column(pool, seed, uid, unit_sign(uid - base))
                 for uid in range(base, base + MAX_UNIT_IDS)
+            }
+            records = {
+                uid: feed_column_record(col, seed, uid, pool) for uid, col in columns.items()
             }
             projections = {
                 str(uid): {"feed": [float(w) for w in col], "return": return_rows(labels)}
@@ -151,15 +155,15 @@ def run_feed_seed(seed, *, feed_column, return_rows, problem_a, problem_b, epoch
                 resolve_problem=lambda pid: pid == problem_a.id,
             )
             record = loop.run()
+            for uid in (u.unit_id for u in adapter.segment if u.unit_id in records):
+                check_feed_record(records[uid], pool)  # A2 condition 5: same structure as at bind
             out = {"seed": seed, "solved_a": record.state == "SOLVED", "state_a": record.state}
             out["units_a"] = len(adapter.segment)
             out["expected_out_degree"] = degrees
             grown = [u.unit_id for u in adapter.segment if u.unit_id in columns]
             targets = {uid: int(np.count_nonzero(columns[uid])) for uid in grown}
             out["targets_per_unit"] = targets
-            out["feed_records"] = {
-                uid: feed_column_record(columns[uid], seed, uid) for uid in grown
-            }
+            out["feed_records"] = {uid: records[uid] for uid in grown}
             # A2: a zero-target unit is counted, never redrawn; its seed leaves every paired FEED
             # comparison and is counted
             out["void_units"] = [uid for uid, t in targets.items() if t == 0]

@@ -187,17 +187,32 @@ def feed_column_digest(column):
     return _column_crc(column)
 
 
-def feed_column_record(column, seed, unit_id):
+def feed_column_record(column, seed, unit_id, pool):
     """What the admit event journals for a feed column (A2 item 1): the law name, the stream key,
-    the kept (target, weight) pairs and the digest. The pairs, not the digest alone: re-deriving the
-    column after a leave would read zeroed rows."""
+    the kept (target, weight) pairs, the digest, and the structure it was drawn on (the pool's size
+    and `params_fingerprint`; `check_feed_record` refuses a column drawn on another structure). The
+    pairs, not the digest alone: re-deriving the column after a leave would read zeroed rows."""
     kept = [[int(i), float(column[i])] for i in np.flatnonzero(column)]
     return {
         "law": JOIN_LAW_FEED,
         "key": [int(seed), int(unit_id)],
         "pairs": kept,
         "digest": feed_column_digest(column),
+        "pool_n": int(pool.n),
+        "pool_params_crc": int(pool.params_fingerprint()),
     }
+
+
+def check_feed_record(record, pool):
+    """Admission's structure check (A2 condition 5, reviewer D): REFUSED unless `record` was drawn
+    on this pool's size and parameter fingerprint. The adapter fixes projections at bind time, so a
+    pool that changed between bind and admission (a join, a leave, a threshold move) refuses."""
+    if record["pool_n"] != pool.n or record["pool_params_crc"] != pool.params_fingerprint():
+        raise ValueError(
+            f"REFUSED: feed column {record['key']} was drawn on pool n={record['pool_n']} "
+            f"crc={record['pool_params_crc']}, admission sees n={pool.n} "
+            f"crc={pool.params_fingerprint()}"
+        )
 
 
 def expected_out_degree(pool, sign):
@@ -205,6 +220,27 @@ def expected_out_degree(pool, sign):
     measured sign-matched share of its entries x its entry count x 2/(N+1); it must be at least k/2
     and at least 4 before any seed."""
     return int(np.count_nonzero(np.sign(pool.w) == (1 if sign > 0 else -1))) * pool._retarget_p()
+
+
+def require_out_degree(pool):
+    """A2 item 2's pin, enforced: REFUSED unless both signs' expected out-degree is at least k/2
+    and at least 4 (k = the pool's entries per row). Returns {sign: expected out-degree}."""
+    k = pool.pre.shape[1]
+    degrees = {s: expected_out_degree(pool, s) for s in (1, -1)}
+    if min(degrees.values()) < max(k / 2, 4):
+        raise ValueError(f"REFUSED: A2 floor guard {degrees} < max(k/2, 4), k={k}")
+    return degrees
+
+
+def solved_once(prefix_by_arm):
+    """A1 condition 1: "A solved within budget" is read ONCE, from the run shared by every arm up to
+    the join point. `prefix_by_arm` maps each arm to (solved_a, digest of its run up to that point).
+    REFUSED unless every arm carries the same digest and verdict; returns the one verdict, so a seed
+    is in or out for every arm by the same fact."""
+    facts = set(prefix_by_arm.values())
+    if len(facts) != 1:
+        raise ValueError(f"REFUSED: the arms differ before the join point: {prefix_by_arm}")
+    return bool(next(iter(facts))[0])
 
 
 def return_fallback_weight(rule, sign):
