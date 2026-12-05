@@ -42,3 +42,7 @@ Owed when the join contrast moves to a PR 23 head at or after e8e4abd2 (T6c piec
   Owed: full battery; dormancy gate; real-reader integration (G3 held_items + steps 6-8 line_map /
   mark_left / read with left_units); scale row: two whole-pool copies per leave, delta read owed
   before pools of millions of units; Phase B's stale-test fix 72811af5 to merge next.
+- 2026-12-05 R4 lot (C+D 18:47-18:50Z): retry key over reader state_mark; join_in_transaction is
+  the leave's mirror (a2) and refuses while an open reader is bound (R2 held);
+  RESERVOIR_READ_SITES plus a static AST red; dormancy text. Owed: full battery, dormancy gate
+  run, real-reader integration.

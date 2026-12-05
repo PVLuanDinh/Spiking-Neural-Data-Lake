@@ -275,9 +275,10 @@ def test_inherited_encoder_row_is_the_units_own_weights_padded_and_norm_matched(
         inherited_encoder_row(GrownUnit(8, (0.0,) * 52, 1.0, 12, 1, (0.0,)), pool)
 
 
-def test_a_join_commits_only_if_the_copy_holds(tmp_path):
-    """r3 point 3: the join is applied first on a copy; only a copy that holds (the solved predicate
-    and the retention bound, here a callable) journals the row and joins the live pool."""
+def test_a_join_commits_only_if_no_held_item_is_lost(tmp_path):
+    """r3 point 3 + a2: the join is staged on a copy and every reader's held items are read before
+    and after; a loss holds the join (one join_hold row, pool untouched); zero loss joins the live
+    pool by join_fed_unit; an open (unsolved) reader refuses the join while R2 is held."""
     from snn_data_lake.growth.feed_readout import join_in_transaction
 
     ledger, batch = _admitted(tmp_path)
@@ -285,16 +286,39 @@ def test_a_join_commits_only_if_the_copy_holds(tmp_path):
     before = pool.params_fingerprint()
     seen = []
 
-    def refuse(copy_):
+    def lossy(copy_, left_units):
         seen.append(copy_.n)
-        return False
+        return {"a": (True, copy_.n == rp.N)}
 
-    out = join_in_transaction(pool, w, batch, 41, _row(pool), ledger, pool_tag="t", holds=refuse)
-    assert out is None and seen == [rp.N + 1]  # the copy had joined
+    readers = (_Reader("a", ()),)
+    out = join_in_transaction(
+        pool, w, batch, 41, _row(pool), ledger, pool_tag="t", read_held=lossy, readers=readers
+    )
+    assert out["kind"] == "join_hold" and out["lost"] == {"a": [1]} and seen == [rp.N, rp.N + 1]
     assert pool.n == rp.N and pool.params_fingerprint() == before
     assert not [r for r in ledger.events() if r["kind"] == "join"]
+    with pytest.raises(ValueError, match="open posed learners"):
+        join_in_transaction(
+            pool,
+            w,
+            batch,
+            41,
+            _row(pool),
+            ledger,
+            pool_tag="t",
+            read_held=lossy,
+            readers=(_Reader("a", ()), _Reader("open", (), solved=False)),
+        )
     grown, rest, record = join_in_transaction(
-        pool, w, batch, 41, _row(pool), ledger, pool_tag="t", holds=lambda c: c.n == rp.N + 1
+        pool,
+        w,
+        batch,
+        41,
+        _row(pool),
+        ledger,
+        pool_tag="t",
+        read_held=lambda c, left: {"a": (True, True)},
+        readers=(_Reader("a", (), mark=1),),
     )
     twin = _born()
     twin.join(1, 41, _row(twin))
@@ -303,14 +327,56 @@ def test_a_join_commits_only_if_the_copy_holds(tmp_path):
     assert [u.unit_id for u in rest] == [40, 42] and record["unit_id"] == 41
 
 
+def _site_keys():
+    """Every `.reservoir` or `._reservoir_of` site in src/snn_data_lake, as "path::function"."""
+    import ast
+    import pathlib
+
+    import snn_data_lake
+
+    root = pathlib.Path(snn_data_lake.__file__).parent
+    keys = set()
+    for f in sorted(root.rglob("*.py")):
+        stack = []
+
+        def walk(node, stack=stack, f=f):
+            named = isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            if named:
+                stack.append(node.name)
+            if isinstance(node, ast.Attribute) and node.attr in ("reservoir", "_reservoir_of"):
+                keys.add(f"{f.relative_to(root).as_posix()}::{'.'.join(stack) or '<module>'}")
+            for child in ast.iter_child_nodes(node):
+                walk(child)
+            if named:
+                stack.pop()
+
+        walk(ast.parse(f.read_text(encoding="utf-8")))
+    return keys
+
+
+def test_every_site_that_touches_the_reservoir_is_registered_with_a_disposition():
+    """C+D 18:50Z item 3 (static red): a new read site of the brain's reservoir fails here until
+    feed_readout.RESERVOIR_READ_SITES lists it with a disposition; a stale entry fails too."""
+    from snn_data_lake.growth.feed_readout import RESERVOIR_READ_SITES
+
+    found = _site_keys()
+    assert found == set(RESERVOIR_READ_SITES), (
+        f"unregistered: {sorted(found - set(RESERVOIR_READ_SITES))}; "
+        f"stale: {sorted(set(RESERVOIR_READ_SITES) - found)}"
+    )
+    assert all(RESERVOIR_READ_SITES.values())
+
+
 class _Reader:
     """A posed reader stand-in: a line map by unit id and mark_left, as the steps 6-8 thread
     proposed (18:24Z)."""
 
-    def __init__(self, problem_id, unit_ids):
+    def __init__(self, problem_id, unit_ids, *, solved=True, mark=0):
         self.problem_id = problem_id
         self.line_map = tuple((u, "live") for u in unit_ids)
         self.marked = []
+        self.solved = solved
+        self.state_mark = mark
 
     def mark_left(self, unit_id):
         self.line_map = tuple((u, "left" if u == unit_id else s) for u, s in self.line_map)
@@ -360,6 +426,12 @@ def test_r4_a_leave_that_loses_one_held_item_is_not_applied(tmp_path):
             readers=(reader, other),
         )
     assert len([r for r in ledger.events() if r["kind"] == "leave_hold"]) == 1
+    reader.state_mark = 1  # the reader was taught further: the attempt reopens
+    again = leave_joined_unit(
+        live, 40, ledger, pool_tag="t", read_held=_read_by_unit(rp.N, 2), readers=(reader, other)
+    )
+    assert again["verdict"] == "HOLD+VOID"
+    assert len([r for r in ledger.events() if r["kind"] == "leave_hold"]) == 2
 
 
 def test_r4_the_after_read_sees_the_line_marked_left(tmp_path):

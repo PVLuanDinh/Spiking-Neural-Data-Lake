@@ -292,62 +292,148 @@ def join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag
     return grown, rest, applied
 
 
-def join_in_transaction(pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag, holds):
-    """T117a r3 point 3: the join is applied first on a copy of `pool` (copy.deepcopy; never
-    flushed, never journaled) and commits only if `holds(copy)` is true (the caller's solved
-    predicate and retention bound, read on the copy with the new unit at readout weight 0 by name).
-    On commit the live join is `join_fed_unit` itself: the same draw (join_seed = unit_id at the same
-    N), journaled write-ahead, then applied. Returns join_fed_unit's result, or None when the copy
-    does not hold (nothing written, `pool` untouched). The refusals are join_fed_unit's, checked
-    first so a refused join never reaches `holds`."""
-    import copy
-
-    if not ledger.known_unit(unit_id):
-        raise ValueError(f"REFUSED: unit {unit_id!r} has no birth row; a join follows admission")
-    _, fed, j = _feed_column(pool, w_feed, units, unit_id)
-    trial = copy.deepcopy(pool)
-    trial.apply_join(trial.draw_join(fed[j].sign, unit_id, encoder_row))
-    if not holds(trial):
-        return None
-    return join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, pool_tag=pool_tag)
-
-
-def _read_digest(read):
+def _state_digest(before, readers, params):
+    """The retry key of a held join or leave (C+D 18:47Z): the before-read, each judged reader's own
+    `state_mark` (a caller-supplied mark of the reader's state, such as its teach count or a weights
+    digest) and the staged params; any reader change reopens the attempt."""
     import hashlib
 
-    flat = sorted((str(p), tuple(bool(x) for x in v)) for p, v in read.items())
+    flat = (
+        sorted((str(p), tuple(bool(x) for x in v)) for p, v in before.items()),
+        sorted((str(r.problem_id), repr(r.state_mark)) for r in readers),
+        int(params),
+    )
     return hashlib.sha256(repr(flat).encode()).hexdigest()[:16]
 
 
+def _transaction_read(kind, pool, unit_id, ledger, *, pool_tag, read_held, readers, stage, params):
+    """The copy-read half shared by the join and the leave (R4 and its mirror a2). Reads every
+    reader's held items on a copy of `pool` before and on a copy after `stage(copy)`, and returns
+    (before, judged, lost, digest). REFUSED, before any write: a held unit whose retry key is
+    unchanged since its last `<kind>_hold` row; a reader missing from either read; reads over
+    different problems or item counts."""
+    import copy
+
+    judged = sorted({r.problem_id for r in readers}, key=str)
+    before = read_held(copy.deepcopy(pool), ())
+    digest = _state_digest(before, readers, params)
+    holds = [
+        r
+        for r in ledger.events()
+        if r.get("kind") == f"{kind}_hold"
+        and r.get("pool") == pool_tag
+        and r.get("unit_id") == unit_id
+    ]
+    if holds and holds[-1].get("state_digest") == digest:
+        raise ValueError(f"REFUSED: unit {unit_id!r} is held and no reader changed since its hold")
+    trial = copy.deepcopy(pool)
+    left_units = stage(trial)
+    after = read_held(trial, left_units)
+    missing = [p for p in judged if p not in before or p not in after]
+    if missing:
+        raise ValueError(f"REFUSED: readers of pool {pool_tag!r} not in the read: {missing}")
+    if set(before) != set(after) or any(len(before[p]) != len(after[p]) for p in before):
+        raise ValueError("REFUSED: the before and after reads cover different items")
+    lost = {
+        p: [i for i, (b, a) in enumerate(zip(before[p], after[p], strict=True)) if b and not a]
+        for p in sorted(before, key=str)
+    }
+    return before, judged, {p: v for p, v in lost.items() if v}, digest
+
+
+def _hold(kind, ledger, unit_id, pool_tag, params, judged, digest, lost):
+    row = {
+        "kind": f"{kind}_hold",
+        "verdict": "HOLD+VOID",
+        "unit_id": unit_id,
+        "pool": pool_tag,
+        "params": params,
+        "judged": judged,
+        "state_digest": digest,
+        "lost": lost,
+    }
+    ledger.record_event(row)
+    return row
+
+
+def join_in_transaction(
+    pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag, read_held, readers
+):
+    """T117a r3 point 3 + a2 (C+D 18:50Z, the mirror of R4's leave): the join is staged on a copy of
+    `pool` and every reader's held items are read before and after it (`read_held`, `readers` and
+    the retry key as in leave_joined_unit; after-read with no line marked). Any held item lost: one
+    "join_hold" row, nothing else written, `pool` untouched, the row returned. Zero lost: the live
+    join is `join_fed_unit` itself (the same draw, journaled write-ahead, then applied); its result
+    is returned.
+    REFUSED before any write: a unit with no birth row; join_fed_unit's own refusals; while readout
+    widening (R2) is held, ANY open (unsolved) reader bound to the pool, because one join makes
+    every open posed learner refuse G9_POOL_WIDTH_CHANGED (C+D: after the first join every unsolved
+    posed problem refuses and is re-posed; this goes in the first-live-join ask to Luan); and the
+    read refusals of _transaction_read."""
+    if not ledger.known_unit(unit_id):
+        raise ValueError(f"REFUSED: unit {unit_id!r} has no birth row; a join follows admission")
+    open_readers = sorted((r.problem_id for r in readers if not r.solved), key=str)
+    if open_readers:
+        raise ValueError(
+            f"REFUSED: open posed learners are bound to pool {pool_tag!r} ({open_readers}); a join "
+            "makes them refuse G9_POOL_WIDTH_CHANGED while readout widening (R2) is held"
+        )
+    _, fed, j = _feed_column(pool, w_feed, units, unit_id)
+    record = pool.draw_join(fed[j].sign, unit_id, encoder_row)
+    params = pool.apply_join(record, dry=True)
+
+    def stage(trial):
+        trial.apply_join(record)
+        return ()
+
+    before, judged, lost, digest = _transaction_read(
+        "join",
+        pool,
+        unit_id,
+        ledger,
+        pool_tag=pool_tag,
+        read_held=read_held,
+        readers=readers,
+        stage=stage,
+        params=params,
+    )
+    if lost:
+        return _hold("join", ledger, unit_id, pool_tag, params, judged, digest, lost)
+    return join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, pool_tag=pool_tag)
+
+
 def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
-    """T117a r3 point 2 + R4 (PR 33 c214b1dc docs/handoff/phase-b/R1-R3-R4-HANDOFF-1205.md; C+D fold
-    2026-12-05 18:43Z): joined unit `unit_id` leaves `pool` as ONE copy-read-commit transaction.
+    """T117a r3 point 2 + R4 (PR 33 c214b1dc docs/handoff/phase-b/R1-R3-R4-HANDOFF-1205.md; C+D folds
+    2026-12-05 18:43Z, 18:47Z): joined unit `unit_id` leaves `pool` as ONE copy-read-commit
+    transaction.
 
     `readers` is EVERY reader of this pool (one registry; no default, an empty registry is a claim
-    that nothing reads the pool): objects with `problem_id`, `line_map` = ((unit_id, "live" |
-    "left"), ...) and `mark_left(unit_id)`. A leave hands re-pointed entries back to their old
-    sources, so every reader's born lines can move, frozen readers included; all are judged.
-    `read_held(p, left_units) -> {problem_id: (bool, ...)}` reads every reader's held items through
-    pool `p` (learning off, no event), with the lines of `left_units` read as marked left. It is
-    called on a copy of the pool with no unit marked (before) and on the left copy with this unit
-    marked (after), so mark_left's own effect on ranks is inside the judged read.
+    that nothing reads the pool; RESERVOIR_READ_SITES lists the brain's read sites): objects with
+    `problem_id`, `solved`, `state_mark` (any repr-able mark of the reader's own state),
+    `line_map` = ((unit_id, "live" | "left"), ...) and `mark_left(unit_id)`. A leave hands
+    re-pointed entries back to their old sources, so every reader's born lines can move, frozen
+    readers included; all are judged. `read_held(p, left_units) -> {problem_id: (bool, ...)}` reads
+    every reader's held items through pool `p` (learning off, no event), with the lines of
+    `left_units` read as marked left: before on a copy with none marked, after on the left copy
+    with this unit marked, so mark_left's own effect on ranks is inside the judged read.
 
-    - REFUSED before any write: no join row for this pool; a reader whose problem is missing from
-      either read (an empty read while any reader exists included); reads over different
-      problems or item counts; a retry of a held unit whose before-read and staged params are both
-      unchanged since its last hold row (no reader and no pool change, so it would hold again).
-    - An item held before and lost after: HOLD + VOID. One "leave_hold" row (lost items, the judged
-      readers, the before-read digest) is journaled; pool and readers untouched; returned.
+    - REFUSED before any write: no join row for this pool; the read refusals of _transaction_read
+      (a reader missing from either read, an empty read while any reader exists included; reads
+      over different items; a held unit whose retry key, the before-read plus every judged
+      reader's state_mark plus the staged params, is unchanged since its last hold row. C's
+      alternative, no refusal and a caller bound on retries, is the losing form, recorded).
+    - An item held before and lost after: HOLD + VOID. One "leave_hold" row; pool and readers
+      untouched; returned.
     - Zero lost: ONE "leave" row is journaled write-ahead (pool tag, staged params, judged readers,
       item counts, and `left_weights`: the unit's w row, encoder row and incoming entries AT THE
       LEAVE; the join row stays the source of truth for the row and encoder row as joined, and
       left_weights for the weights the leave moved aside, P4b), applied to the live pool through
       KernelLsmPool.apply_leave, then mark_left(unit_id) on each reader holding the unit live. A
       crash after the row is repaired at restore by replay_reader_leaves.
+    While R2 is held no posed line map can hold a joined unit (steps 6-8, 18:48Z), so mark_left and
+    replay_reader_leaves have no real target yet; they are built for a widened reader.
     Scale (dated owed row 2026-12-05): two whole-pool copies per leave; a delta read is owed before
     pools of millions of units."""
-    import copy
-
     joins = [
         r
         for r in ledger.events()
@@ -358,47 +444,24 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
     unit = joins[0]["n"]
     plan = pool.plan_leave(unit)
     record = dict(plan, unit_id=unit_id, pool=pool_tag, params=pool.apply_leave(plan, dry=True))
-    judged = sorted({r.problem_id for r in readers}, key=str)
-    before = read_held(copy.deepcopy(pool), ())
-    holds = [
-        r
-        for r in ledger.events()
-        if r.get("kind") == "leave_hold"
-        and r.get("pool") == pool_tag
-        and r.get("unit_id") == unit_id
-    ]
-    if (
-        holds
-        and holds[-1]["read_digest"] == _read_digest(before)
-        and holds[-1]["params"] == record["params"]
-    ):
-        raise ValueError(f"REFUSED: unit {unit_id!r} is held and no reader changed since its hold")
-    left_copy = copy.deepcopy(pool)
-    left_copy.apply_leave(record)
-    after = read_held(left_copy, (unit_id,))
-    missing = [p for p in judged if p not in before or p not in after]
-    if missing:
-        raise ValueError(f"REFUSED: readers of pool {pool_tag!r} not in the read: {missing}")
-    if set(before) != set(after) or any(len(before[p]) != len(after[p]) for p in before):
-        raise ValueError("REFUSED: the before and after reads cover different items")
-    lost = {
-        p: [i for i, (b, a) in enumerate(zip(before[p], after[p], strict=True)) if b and not a]
-        for p in sorted(before, key=str)
-    }
-    lost = {p: v for p, v in lost.items() if v}
+
+    def stage(trial):
+        trial.apply_leave(record)
+        return (unit_id,)
+
+    before, judged, lost, digest = _transaction_read(
+        "leave",
+        pool,
+        unit_id,
+        ledger,
+        pool_tag=pool_tag,
+        read_held=read_held,
+        readers=readers,
+        stage=stage,
+        params=record["params"],
+    )
     if lost:
-        hold = {
-            "kind": "leave_hold",
-            "verdict": "HOLD+VOID",
-            "unit_id": unit_id,
-            "pool": pool_tag,
-            "params": record["params"],
-            "judged": judged,
-            "read_digest": _read_digest(before),
-            "lost": lost,
-        }
-        ledger.record_event(hold)
-        return hold
+        return _hold("leave", ledger, unit_id, pool_tag, record["params"], judged, digest, lost)
     incoming = [[int(i), int(c)] for i, c in zip(*np.nonzero(pool.pre == unit), strict=True)]
     record["judged"] = judged
     record["held_read"] = {p: len(v) for p, v in sorted(before.items(), key=lambda kv: str(kv[0]))}
@@ -420,7 +483,9 @@ def replay_reader_leaves(readers, ledger, *, pool_tag):
     `pool_tag` (lake order): a unit a leave row removed that a reader restored from an older
     checkpoint still holds live is marked left through the reader's own mark_left (the crash
     between a leave row and its mark_left). A line marked left with no leave row is REFUSED (a
-    reader ahead of the lake). Returns [(problem_id, unit_id), ...] marked."""
+    reader ahead of the lake). Assumes a unit id never rejoins after leaving (true today; an
+    un-leave row would need lake-order reading). No real target while R2 is held (no posed line
+    map holds a joined unit). Returns [(problem_id, unit_id), ...] marked."""
     left = [
         r["unit_id"]
         for r in ledger.events()
@@ -429,7 +494,7 @@ def replay_reader_leaves(readers, ledger, *, pool_tag):
     marked = []
     for reader in readers:
         states = dict(reader.line_map)
-        ahead = [u for u, s in states.items() if s == "left" and u not in left]
+        ahead = [u for u, st in states.items() if st == "left" and u not in left]
         if ahead:
             raise ValueError(
                 f"REFUSED: reader {reader.problem_id!r} has lines left with no row: {ahead}"
@@ -439,6 +504,41 @@ def replay_reader_leaves(readers, ledger, *, pool_tag):
                 reader.mark_left(u)
                 marked.append((reader.problem_id, u))
     return marked
+
+
+#: R4 item (c) + C+D 18:50Z item 3: EVERY site that touches the brain's reservoir (attribute
+#: `reservoir` or `_reservoir_of`, found by an AST walk of src/snn_data_lake, key "path::function"),
+#: each with its disposition for a join or leave. A new site fails the static red until it is
+#: listed here (tests/test_join_leave.py). "judged" = its held items are in read_held.
+RESERVOIR_READ_SITES = {
+    "engine/brain.py::Brain.__init__": "owner: builds the pool; reads no line",
+    "engine/brain.py::Brain._drive_reservoir": (
+        "driver: the wake tick drives the pool; keeps only a continuation fingerprint for state() "
+        "(a reading with no consumer); no held items"
+    ),
+    "engine/brain.py::Brain._flush_reservoir": "persistence: the reservoir record; no held items",
+    "engine/brain.py::Brain._restore_reservoir": "persistence: restore; no held items",
+    "engine/brain.py::Brain._reservoir_of": "accessor handed to posed readers (judged below)",
+    "engine/brain.py::Brain._g9_apply_source": "posed readers: judged via posed_problem.pool_readers",
+    "engine/brain.py::Brain._g9_replay_event": "posed readers: judged via posed_problem.pool_readers",
+    "engine/brain.py::Brain._g9_stage_registry": "posed readers: judged via posed_problem.pool_readers",
+    "engine/brain.py::Brain._r2_restore": "posed readers: judged via posed_problem.pool_readers",
+    "growth/feed_readout.py::_pilot_factory": "experiment driver on a throwaway home; not live",
+    "growth/feed_readout.py::run_feed_pilot_seed": "experiment driver on a throwaway home; not live",
+    "growth/feed_readout.py::wake_stream": "experiment recorder on a throwaway home; not live",
+    "substrate/lake_memory.py::MemoryLake.__init__": "another object: a sample reservoir, not the pool",
+    "substrate/lake_memory.py::MemoryLake._save_sidecar": "another object: a sample reservoir",
+    "substrate/lake_memory.py::MemoryLake.consolidate": "another object: a sample reservoir",
+    "substrate/lake_memory.py::MemoryLake.write": "another object: a sample reservoir",
+    "substrate/stream_sketch_panel.py::StreamSketchPanel.__init__": "another object: a sample",
+    "substrate/stream_sketch_panel.py::StreamSketchPanel._memory_footprint": "another object",
+    "substrate/stream_sketch_panel.py::StreamSketchPanel.observe": "another object: a sample",
+    "substrate/stream_sketch_panel.py::StreamSketchPanel.snapshot": "another object: a sample",
+    "substrate/stream_sketch_panel.py::main": "another object: a sample",
+}
+#: Checked, not a reader (C+D 18:50Z item 3): G5 Part D control cells read their own factory pool,
+#: g5_readout_cells.pd_pool(seed, mode) (instruments/g5_part_d_cells.py:196-198), never
+#: Brain.reservoir; fixtures, frozen at 256.
 
 
 def rebuild_joined_pool(pool, w_feed, units, ledger, *, pool_tag):
