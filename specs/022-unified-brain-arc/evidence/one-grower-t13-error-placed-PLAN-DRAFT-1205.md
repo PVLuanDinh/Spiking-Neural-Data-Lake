@@ -402,3 +402,33 @@ r4 CONFIRMED by reviewers A and B at c235f0db (relay received ~20:06Z). Folded b
    of the spent 9752-9759 and of SHOWCASE (max 9711). Entered in code as `T13_DEV_SEEDS` and
    `T13_R4_BOARD_CLAIM`; the test's dev-seed assert changes in this same commit. The block runs once.
 
+## 17. VALUES LINE from r4's dev block (2026-12-05 ~20:30Z commit clock). SIZING EXCEEDS 32: BACK TO A AND B
+
+r4's dev block 9760-9767 ran ONCE in the cloud at 6ea78d98 (`t13_dev_block_1205.py`). Evidence:
+`t13-dev-r4/dev-log.jsonl` (65 rows: 8 R + 24 O, then the fixture-fixed marker at row 32, then 8 each of
+E, S, G, S-cell; no E, S, G or S-cell row before the marker) and `t13-dev-r4/values.json`. Nothing here
+is a reading.
+- Fixture: the FIRST candidate qualified, (K, fine) = (6, 0.10). Width 64 (`spike_preprocessing.N`,
+  section 3). Bar 0.99 (R reached it on 8 of 8 seeds; R censored on 0).
+- THE `a` = 0.25 by `t13_choose_a` (O censored on 0 seeds at every value; O's solved-seed means 28.8 /
+  25.6 / 20.8 at 0.1 / 0.2 / 0.25). O beats R at 0.25: mean +16.8 units, lower bound +4.2, 6-1 (O beat
+  R at all three values: +8.8 / +11.9 / +16.8, lower bounds +1.5 / +2.5 / +4.2).
+- R's dev mean score 37.5 units; smallest effect = 10% = 3.75 units = 3.75 blocks (one unit per block;
+  above one block).
+- Paired SDs at THE `a` (score of the other arm minus E): R - E 32.8, S - E 31.3, G - E 24.3. SD used =
+  32.8; upper bound x 1.353 = 44.4.
+- N by `t13_size` (power .93, one-sided .05, effect 3.75, SD 44.4): ABOVE 200 (the function's limit
+  returns None). By section 6 ("if that N is above 32, the plan returns to the reviewers before any
+  confirmatory seed"): RETURNED. `T13_VALUES` stays None; no confirmatory or reserve seed can run.
+- Accuracy at the fit's end: 1.000 for every arm on every seed (E - R = 0 on all 8): the accuracy
+  condition sits at the ceiling, as section 5 disclosed.
+What drives the SD, seen in the log (stated for the reviewers, not a reading): single seeds far out in
+one arm (E 87 on seed 9767 where its other seeds are 13-28; S 103 on 9761; R 69 on 9761). At a 10%
+smallest effect the confirmatory block cannot be sized at or under 32 with this spread.
+For A and B to rule (the author's options, no recommendation forced): (i) T13 at width 64 stays
+unsized and closes as INCONCLUSIVE-UNSIZED with this record (no confirmatory run; the anchored code goes
+to its P8/P3 disposition under term 3's spirit); (ii) a larger smallest effect fixed by a stated reason
+(not from these numbers) and re-sized; (iii) a confirmatory N above 32 accepted (needs a much larger
+board block). The author's lean: (i), since the spread is the measured property of this benchmark and
+choosing an effect after seeing it would be fitted.
+
