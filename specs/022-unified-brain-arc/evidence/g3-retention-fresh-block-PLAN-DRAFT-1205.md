@@ -1,7 +1,9 @@
 # DRAFT plan: does a candidate rule keep a held problem while a second one is learned? (fresh seed block)
 
-**Status: DRAFT r1, 2026-12-05, PRE-DATA. Not in force. No seed is claimed, nothing has run.** It goes to
-reviewers A and B through the coordinator; nothing here runs until they sign and the block is on the board.
+**Status: DRAFT r2, 2026-12-05, PRE-DATA. Not in force. No seed is claimed, nothing has run.** r2 folds
+reviewers A and B's round 1 (both confirmed r1 as pre-data text with changes; relay 17:19Z) and round 2 on
+the two open cells (relay 17:20Z); section 10 lists the changes and the debate note. It goes back to A and
+B through the coordinator; nothing here runs until they confirm and the block is on the board.
 Author: the G3 runners thread (PR 23). Background: one-grower-t6-fold-1205.md sections 18 to 24 and the
 diagnostic fixture on exposed seeds 9100-9105 (`retention_forgetting_fixture_1205.py`, 186 rows). Those
 seeds have been read three times and carry nothing further. This plan makes no claim about the Brain's
@@ -32,13 +34,15 @@ block; otherwise it is not a fix (P8: no second look on the same block, no loose
    real gated loop: diagnosis each turn, batch 9, up to 400 epochs per attempt with the stable-10 early
    end, first budget 52, fork-and-commit at the signed read points.
 6. A board claim for the block (through the coordinator), entered before the first row.
+7. The early stop of g3-growth-loop.md amendment (i) built on its confirmed text (section 6, stop rule).
 
 ## 3. Seeds
 
 A freshly claimed block of 16 consecutive seeds inside G3's 9000-9999 range that is on no board line and
 was never read: 8 for the read, 8 held as reserve for the one case of section 7 (sizing), never for a
-retry. Suggested 9500-9515; the coordinator names the block from the board. Dev seeds 9000-9015
-(amendment (h)) and 9100-9115 are not used.
+retry. NOT 9500-9515 (9500 was named as the fallback for G3's confirmatory block); the board names the
+block and this plan carries its numbers before the first row. Dev seeds 9000-9015 (amendment (h)) and
+9100-9115 are not used.
 
 ## 4. Problems
 
@@ -49,9 +53,10 @@ retry. Suggested 9500-9515; the coordinator names the block from the board. Dev 
   aii) or shares the WHOLE vocabulary and the same probe texts with different labels (the i.* family, U,
   U_S among themselves; ii.xor with ii.twin), which a probe-only reader cannot hold together at all. A
   reuse cell needs a new registered problem (for example a c1d-shaped problem in which one of four word
-  slots draws from i.S0C0's words). That registration is G2's file; this plan asks A and B whether to
-  request it or to run the reuse cell later under its own plan. Until then section 5's cell (b) cannot be
-  exercised by anything but shared filler lines.
+  slots draws from i.S0C0's words). That registration is G2's file. Decided (A+B round 1): the
+  registration is requested from G2's author now, and the reuse cell runs later under ITS OWN plan; it
+  does not block this one. On this pair the two problems share no word, so cell (b) is not
+  distinguishable from cell (a) here (section 5).
 
 ## 5. Cells (all through the gated loop with fork-and-commit, same seeds, paired)
 
@@ -61,11 +66,20 @@ retry. Suggested 9500-9515; the coordinator names the block from the board. Dev 
 | C1 as found | i.S0C0 held, c1d grown, no candidate rule. Expected "blocked by retention". |
 | F firing form | paired own-lines readout rule + admission assertion (every new unit silent on every held text), plain trace-trained source |
 | (a) firing + masked source | F, and the source trains candidates with their INPUT weights masked off the always-on filler lines (the only lines on which a c1d candidate can fire on an i.S0C0 text) |
-| (b) firing + negatives | F, and the source is given the held TEXTS (never their labels) as negatives |
-| L lines form | paired own-lines readout rule + units confined to the second problem's own word lines (the fixture's cell A), as the comparator the firing form replaced |
 | P posed-door learner | cell (a) on the stack-free class the posed door builds, 52 wide; REPORT ONLY (it did not solve i.S0C0 on the text code in the fixture; if it does not solve it here the row is unread) |
+| (b) firing + negatives | F, and the source is given the held TEXTS (never their labels) as negatives. REPORT ONLY |
+| L lines form | paired own-lines readout rule + units confined to the second problem's own word lines (the fixture's cell A). REPORT ONLY |
 
-Order of adoption tests: (a), then (b), then F. L and P are reported, never adopted from this plan.
+**Order of running:** C0, C1, F, (a), P, and only then (b) and L, so the two report-only rows never delay
+the adoption read.
+
+**Order of adoption tests: (a), then F.** Adoption stops at the FIRST candidate that meets both halves;
+the other is then reported only. Nothing else can be adopted from this plan.
+
+**Stated before the read, about (b) and L:** (i) neither row can be promoted to an adoption test
+afterwards, whatever it shows; (ii) a tie with (a) on this pair, where the two problems share no word,
+says nothing about what negatives or the lines form are worth. (b) is tested properly only under the
+reuse plan.
 
 ## 6. Reads and lines (written before any row)
 
@@ -74,28 +88,44 @@ attempt's end = commit (binding), and at the run's end. Report-only beside them:
 end, which held items read wrong; the second problem's answer shares; refused-candidate counts and draws
 per batch; every commit row's three reads; units born, retired and kept.
 
+- **Stop rule, the same in every cell (pinned here before the block is read).** g3-growth-loop.md
+  amendment (i): two retention-refused trials in a row end the run as "blocked by retention", with its
+  `taught_blocked` row. Per cell, the number of runs ended by it is reported.
 - **Positive control line.** C0 solves c1d (the arm's registered solve: stable-10 on validation, then the
   one future read) on at least 6 of the 8 seeds. If not, the block is UNREAD for the learning half: no
   candidate is adopted or rejected on learning, and the retention half is reported alone.
 - **Retention half (R), per candidate cell.** Zero held items lost in every COMMITTED state is the
-  protection's guarantee and holds by construction, so it cannot be the candidate's test. The author's
-  proposal: R is MET iff the number of retention-refused trials is 0 on all 8 seeds (a candidate that
-  leans on the fork to stay safe is not a fix), AND no held item reads wrong at any report-only epoch-end
-  read inside a trial. Open point 1 asks A and B to confirm or change this.
-- **Learning half (L), per candidate cell, paired with C0 on the same seed.** Primary statistic, written
-  now: S = number of seeds on which the cell solves c1d (same registered solve) minus the number on which
-  C0 does. Secondary, report only: units kept at solve, epochs to solve, taught items right at the end.
-  Line: L is MET iff the cell solves on every seed C0 solves on, with at most ONE exception among the 8
-  (S >= -1), and that exception is listed by seed. This is a counts line on 8 seeds; it supports "no worse
-  on this block", not a rate. No refusal rate or solve rate is quoted from it.
-- **Adoption.** A candidate is adopted as the provisional admission rule iff R and L are both MET and the
-  positive control line holds. An adopted note states its limits (52 input lines; no reuse of a held
-  problem's lines shown; cannot be the last rule; shown on one pair of problems).
+  protection's guarantee and holds by construction, so it cannot be the candidate's test. R is MET iff
+  the number of retention-refused trials is 0 on all 8 seeds (a candidate that leans on the fork to stay
+  safe is not a fix), AND no held item reads wrong at any report-only epoch-end read inside a trial
+  (confirmed as drafted, A+B round 1).
+  **Route control (B):** cell C1 must show at least one retention-refused trial on this block. If it shows
+  none, the forgetting route is absent here and the retention half is UNREAD for every candidate (P8); no
+  candidate is adopted.
+  **Named middle outcome (B):** zero refused trials but a held item read wrong inside a trial reads "safe
+  under the commit rule, route not removed". It is reported under that name and is NOT adopted.
+- **Learning half (L), per candidate cell, paired with C0 on the same seed.** The line, in A's per-seed
+  form: L is MET iff the cell solves c1d (same registered solve) on every seed C0 solves on, with at most
+  ONE exception among the 8, listed by seed. A solve on a seed C0 missed does not offset a miss elsewhere
+  (r1's "S >= -1" is dropped as the line for that reason). Secondary, report only: units kept at solve,
+  epochs to solve, taught items right at the end. This is a counts line on 8 seeds; its only wording is
+  "no worse on this block". No refusal rate or solve rate is quoted from it.
+  **Expectation written first (A):** the held problem may itself slow c1d (the carried-slower finding), so
+  the learning half can fail for a reason that is not the candidate's. A failed learning half is reported
+  with that named as a possible cause, beside C1's and the other cells' counts; it is still a failed half.
+- **Adoption.** A candidate is adopted as the provisional admission rule iff R and L are both MET, the
+  positive control line holds and the route control holds. An adopted note states its limits (52 input
+  lines; no reuse of a held problem's lines shown; cannot be the last rule; shown on one pair of problems)
+  and NAMES THE PAIRING: the admission rule was shown only beside the fixture-side own-lines readout rule,
+  which is not in the learner. Adopting the admission rule adopts nothing on the readout side; a readout
+  rule enters the incumbent only by its own dated G2 amendment.
+- **Draw cap.** 36 candidates per batch (four draws of nine), a declared provisional value (record section
+  25 point 5), pinned here; refused counts and draws per batch are reported in every cell.
 
 ## 7. Sizing (the one use of the reserve)
 
-Eight seeds give a counts line only. If A and B want an interval on the paired difference in taught items
-right at the end, the author proposes: read C0 alone first on the 8 seeds; from its between-seed spread
+Eight seeds give a counts line only. As a SECONDARY read (A+B round 1: it may stay if it fits in 16
+seeds), an interval on the paired difference in taught items right at the end: read C0 alone first on the 8 seeds; from its between-seed spread
 alone (no candidate row read) fix the number of seeds needed for a one-sided 95 percent bound at a margin
 of 2 items of 32 with power 0.8, capped at 16; if more than 8 are needed, the reserve joins BEFORE any
 candidate row is run. If more than 16 are needed, the interval is not attempted and the counts line
@@ -109,10 +139,23 @@ stands. Sizing never looks at a candidate cell.
 - Cost: the fork copies the whole learner per commit (owed scale row); every held item is read at every
   commit (sampling rule owed). Neither is measured by this plan.
 
-## 9. Open points for A and B
+## 9. Open points
 
-1. Section 6's R line: must retention-refused trials be zero for a candidate, as proposed?
-2. Section 6's L line: S >= -1 on 8 seeds as the counts line; or the sized interval of section 7.
-3. Section 4: request a registered reuse problem from G2 now, or a later plan.
-4. The draw cap (36 candidates per batch).
-5. Whether L (lines form) stays as a comparator or is dropped.
+None from r1 remain open. Waiting on: both reviewers' confirmation of this r2 text, the board's block, and
+section 2's blocking list.
+
+## 10. Changes from r1, and the debate note
+
+Round 1 (A and B, both): retention line kept as drafted, plus the route control on C1 and the named middle
+outcome; learning line in the per-seed form, "S >= -1" dropped; (b) cannot be adopted from this block;
+adoption order (a) then F, stopping at the first that meets both halves; the pairing named in any
+adoption; the stop rule pinned (amendment (i)); the reuse registration requested from G2 now, its cell
+under a later plan; draw cap 36 accepted as declared and provisional; A's expectation written; seeds not
+9500-9515. Confirmed as written in r1: the blocking list, the positive control at 6 of 8 with "unread" on
+a miss, the posed-door cell report-only, no progress gate, no second look, nothing said about the Brain's
+posed path.
+
+Round 2, the two open cells. **Decided: L and (b) both run, report-only, after C0, C1, F, (a) and P.**
+**The losing position, recorded:** drop L and move (b) out of this plan entirely (B in round 1, A in round
+2). Why it lost: "they will tie (a)" is a prediction, and a report-only row tests it at no cost to the
+adoption read; and L is the only link back to the fixture's cell A.
