@@ -57,6 +57,9 @@ NOT asked of Luan. It may be asked only when every "Blocked until" line below is
    (fill in the silent-unit fraction and the real-stream numbers from the rehearsal); every reader of the pool sees
    different features after the re-bind; a grown unit's feed counts in the drive sum, so a fed unit moves every
    unit's threshold by (its |drive| - the pool mean) / live.
+   On multi the twin nearly halves the firing rate (0.223 vs 0.409 at gain 1). On wake at gain 1: "a small drop in
+   pass-through, about 1.1% of the stream's level, not shown memory harm". The twin tripling rank1 capacity is a lead
+   for the criticality row (D2), not a D3 claim.
 4. **Before anything is written:** a backup of brain_lake.bin; the rehearsal's numbers; failure keeps the legacy
    point, never a fresh pool; how to go back (restore the kept constant-threshold record); its place in the order of the
    other first-restart migrations.
