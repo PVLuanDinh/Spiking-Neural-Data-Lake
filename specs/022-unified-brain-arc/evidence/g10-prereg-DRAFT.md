@@ -207,8 +207,12 @@ by code path. The field is set once per boot and is never saved; the settings in
 state report, so receipts record them. Reds: nothing inside the brain writes the field; a static check that
 nothing else in the code writes the listed values; main is byte-identical with no source, one red per site. A
 dated P3 no-consumer row covers the field, with an expiry that ends with G10's result. None of the sites is in
-the five brainstem safety files, and nothing adapts a label neuron's rate at runtime (checked in code:
-`plasticity/r_stdp.py` reads `self.lr` and never assigns it after construction).
+the five brainstem safety files, and nothing adapts the interaction learner's or a label neuron's rate at
+runtime. Checked in code: `plasticity/r_stdp.py` reads `self.lr` and never assigns it after construction;
+`plasticity/meta_plasticity.py` does assign a neuron's rate each trial, but on its own private unit, never the
+interaction learner's; a static red lists every file that assigns a rate. BUILT for (a) on draft PR 44
+(`engine/brain.py`: the field, `adopt_harness_settings`, one conditional key in `state()`); wiring the saved
+rate found into the generation driver's receipts is OWED on draft PR 40.
 
 **(a) `readout.learning_rate`.** The record is the only source. After restore the hook sets the rate on the
 learner and on every label neuron and rebuilds the deposit quantum (it is built from the rate). Before
