@@ -715,3 +715,27 @@ def test_amendment_4_rows_are_stream_b_with_the_later_problems_in_their_forms(tm
     filed.write_text("{}\n", encoding="utf-8")
     rows = sw.a4_carried(filed, SEED, 0, forms=FORMS4)
     assert {r["cell"] for r in rows} == set(sw.CELLS_A4) and {r["stream"] for r in rows} == {"B"}
+
+
+def test_a_capped_fresh_sitting_makes_the_scale_reading_not_resolved():
+    assert sw.scale_label(2.0, 0.5, 16.0, 4.0, 0, capped_fresh=1) == "NOT RESOLVED"
+    assert sw.scale_label(0.0, 0.2, 0.5, 1.0, 0, capped_fresh=1) == "NOT RESOLVED"
+
+
+def test_a_capped_carried_sitting_on_the_early_problems_makes_grows_unsafe():
+    assert sw.scale_label(2.0, 0.5, 16.0, 4.0, 1, capped_carried_early=1) == "NOT RESOLVED"
+    assert sw.scale_label(2.0, 0.5, 16.0, 4.0, 1) == "COST GROWS WITH WHAT IS HELD"  # a late cap
+
+
+def test_the_scale_reading_counts_early_caps_and_fresh_caps_from_the_rows():
+    fresh, carried, seeds = _a4_rows()
+    for r in carried:
+        if r["cell"] == "combined" and r.get("index") == 2 and r["seed"] == 0:
+            r["solved"] = False
+    early = sw.scale_reading(fresh, carried, seeds)
+    assert (early["capped_carried"], early["capped_carried_early"]) == (1, 1)
+    assert early["label"] == "NOT RESOLVED"
+    fresh, carried, seeds = _a4_rows()
+    next(r for r in fresh if r["index"] == 11)["solved"] = False
+    late = sw.scale_reading(fresh, carried, seeds)
+    assert late["capped_fresh"] == 1 and late["label"] == "NOT RESOLVED"
