@@ -396,7 +396,8 @@ def migrate_legacy_percept(
 
 
 def _refuse(engine, exc):
-    engine.growth_refused = str(exc)
+    ok = isinstance(exc, AdmissionRefused)
+    engine.growth_refused = str(exc) if ok else f"restore error {type(exc).__name__}: {exc}"
     engine.growth_restore_faults += 1
     return False
 
@@ -506,22 +507,23 @@ def restore_percept(
                     "dropped": len(blob_ids) - len(keep),
                     "reinstalled": len(new),
                 }
-        except AdmissionRefused as exc:
-            return _refuse(engine, exc)
-        from snn_data_lake.gates.unit_label_gate import LABEL_FIELDS
+            from snn_data_lake.gates.unit_label_gate import LABEL_FIELDS
 
-        labels = {
-            u: {**{k: births[u][k] for k in LABEL_FIELDS}, "origin": births[u]["origin"]}
-            for u in ids
-            if u in births
-        }
-        placed = [
-            (labels[u]["position"][4], labels[u]["layer"], labels[u]["sign"])
-            if u in labels
-            else placed[i]
-            for i, u in enumerate(ids)
-        ]
-        engine._next_batch = max(engine._next_batch, ledger.next_batch_id())
+            labels = {
+                u: {**{k: births[u][k] for k in LABEL_FIELDS}, "origin": births[u]["origin"]}
+                for u in ids
+                if u in births
+            }
+            placed = [
+                (labels[u]["position"][4], labels[u]["layer"], labels[u]["sign"])
+                if u in labels
+                else placed[i]
+                for i, u in enumerate(ids)
+            ]
+            next_batch = max(engine._next_batch, ledger.next_batch_id())
+        except Exception as exc:  # reviewer A C1: any rebuild error refuses
+            return _refuse(engine, exc)
+        engine._next_batch = next_batch
     engine.last_restore = report
     engine._journal = journal
     engine._legacy_ids = legacy_ids

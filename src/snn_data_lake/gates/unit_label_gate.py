@@ -425,7 +425,7 @@ GROWN_SEGMENTS = {
 #: (one-grower T3 retired NeurogenesisSelfImprove._refit's row: the refit now labels and gates through
 #: growth/grower.label_percept.)
 KNOWN_UNGATED_CREATION_SITES = {
-    "snn_data_lake/growth/neurogenesis_engine.py::NeurogenesisSelfImprove.restore_growth_state": (
+    "snn_data_lake/growth/neurogenesis_engine.py::NeurogenesisSelfImprove._restore_growth_state": (
         "G3/T111",
         "re-derives placement for a blob that predates placement (no ledger, or migrated legacy "
         "units, whose birth placement is absent by rule); a ledger-bound restore of born units takes "

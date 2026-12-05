@@ -351,6 +351,54 @@ def test_restart_reds_a_planted_blob_rows_divergence_and_fails_safe(ledger):
         assert len(ledger.rows()) == n_rows, "a refused restart writes nothing (no repair row)"
 
 
+def test_restore_fails_closed_when_the_ledger_holds_units_and_the_blob_does_not_install(
+    ledger, monkeypatch
+):
+    """Reviewer A C1: a missing, foreign, broken or mis-shaped blob, or an error inside the rebuild,
+    on an engine whose ledger holds active percept units, CLOSES growth: no birth is written."""
+    eng = _grown(ledger)
+    blob = eng.growth_state_bytes()
+    n_rows = len(ledger.rows())
+    with np.load(io.BytesIO(blob)) as z:
+        b = z["b"].copy()
+    bad = {
+        "missing blob": None,
+        "corrupt blob": blob[: len(blob) // 2],
+        "wrong format": _rewrite(blob, fmt=np.array("not-a-growth-format")),
+        "missing array": _rewrite(blob, beta=None),
+        "shape mismatch": _rewrite(blob, b=b[:-1]),
+    }
+    for name, planted in bad.items():
+        dst = _engine(ledger)
+        assert not dst.restore_growth_state(planted), name
+        assert dst.growth_refused and "active units" in dst.growth_refused, name
+        SyntheticPerceptStream(seed=SEED).drive(dst, 200)
+        assert dst._model is None, f"{name}: growth must stay closed"
+        assert len(ledger.rows()) == n_rows, f"{name}: no birth may be journalled"
+
+    def boom(*a, **k):
+        raise KeyError("planted rebuild fault")
+
+    monkeypatch.setattr(GR, "fold_percept_journal", boom)  # inside the rebuild AND the C1 check
+    dst = _engine(ledger)
+    assert not dst.restore_growth_state(blob)
+    assert dst.growth_refused and "KeyError" in dst.growth_refused
+    monkeypatch.undo()
+    SyntheticPerceptStream(seed=SEED).drive(dst, 200)
+    assert dst._model is None and len(ledger.rows()) == n_rows
+
+
+def test_restore_with_no_blob_stays_open_on_a_first_boot_and_without_a_ledger(ledger):
+    """Control: no active percept unit in the ledger (a first boot), or no ledger at all, keeps the
+    old contract -- nothing restored, growth open."""
+    for led in (ledger, None):
+        dst = _engine(led)
+        assert not dst.restore_growth_state(None)
+        assert dst.growth_refused is None
+        SyntheticPerceptStream(seed=SEED).drive(dst, 300)
+        assert dst._model is not None and dst.grown_units > 0
+
+
 def test_a_post_cutover_blob_with_no_birth_rows_is_refused_not_migrated(tmp_path):
     blob = _grown(None).growth_state_bytes()  # carries unit_ids: written after the cutover
     empty = Ledger(str(tmp_path / "empty.bin"), None)
@@ -411,8 +459,9 @@ def test_a_crash_after_row_k_is_finished_by_a_rerun(ledger, monkeypatch):
         return real(row)
 
     monkeypatch.setattr(ledger, "record_event", crashy)
-    with pytest.raises(OSError):
-        _engine(ledger).restore_growth_state(blob, migrate_legacy=True)
+    crashed = _engine(ledger)  # reviewer A C1: the crash is a refusal (growth closed), not a raise
+    assert not crashed.restore_growth_state(blob, migrate_legacy=True)
+    assert "OSError" in crashed.growth_refused
     monkeypatch.setattr(ledger, "record_event", real)
     with pytest.raises(GR.AdmissionRefused, match="incomplete"):
         GR.fold_percept_journal(ledger)

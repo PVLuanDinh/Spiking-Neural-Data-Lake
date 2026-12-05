@@ -1050,6 +1050,36 @@ class NeurogenesisSelfImprove:
         return buf.getvalue()
 
     def restore_growth_state(self, blob, *, position=None, migrate_legacy=False, ledger_start=None):
+        """`_restore_growth_state`, failing CLOSED when the ledger holds active percept units.
+
+        Reviewer A C1 on 729333e3: a missing, foreign or malformed blob (or any error in the rebuild)
+        returned False and left growth open on an empty model while the ledger still held active
+        units; the next refit then journalled births beside them and the next save wrote a blob that
+        the following restart's exact check refuses for good. Now a restore that does not install,
+        on an engine whose ledger holds any active percept unit, closes growth (growth_refused). An
+        engine with no ledger, or a ledger with no active percept unit (a first boot), stays open."""
+        try:
+            ok = self._restore_growth_state(
+                blob, position=position, migrate_legacy=migrate_legacy, ledger_start=ledger_start
+            )
+        except Exception as exc:  # any rebuild error is a refusal, never a silent half-state
+            ok, why = False, f"restore error {type(exc).__name__}: {exc}"
+        else:
+            why = "the growth record is missing or unreadable"
+        if not ok and self.unit_ledger is not None and self.growth_refused is None:
+            from snn_data_lake.growth.grower import AdmissionRefused, _refuse, fold_percept_journal
+
+            try:
+                active = fold_percept_journal(self.unit_ledger)[0]
+            except Exception as exc:  # an unreadable ledger cannot vouch for an open grower
+                active, why = True, f"ledger unreadable at restore: {type(exc).__name__}: {exc}"
+            if active:
+                _refuse(self, AdmissionRefused(f"guard 2: {why}; the ledger holds active units"))
+        return ok
+
+    def _restore_growth_state(
+        self, blob, *, position=None, migrate_legacy=False, ledger_start=None
+    ):
         """Rebuild the retained substrate from `growth_state_bytes`. True if restored.
 
         Refuses rather than half-restores: a wrong format tag, a missing array or a shape that does

@@ -250,3 +250,26 @@ pinned to the operator's machine; they fail in the cloud container even on the u
   asserted `growth_fingerprint` unchanged across refused refits. The fingerprint covers `acc`, which a refused refit
   legitimately re-measures on a fresh slice; it matched only by coincidence on the old stream. The reds now assert the
   SUBSTRATE frozen (same model object, W/b/beta bytes, units, placement), which is their stated claim.
+
+## 11. r5: reviewer A's C1 on 729333e3 (restore fails closed), and two noted items
+
+**C1, folded.** `restore_growth_state` is now a wrapper over `_restore_growth_state`. When the restore does not
+install (no blob, foreign format, missing array, shape mismatch, or ANY exception in the rebuild) on an engine whose
+ledger holds an active percept unit, it sets `growth_refused` (guard 2, named reason); an unreadable ledger at that
+point also closes growth. `restore_percept` turns any exception in the ledger-bound rebuild (KeyError, strict zip,
+reshape) into `_refuse`, whose reason now names the exception type. Brain's `except Exception: pass` around the
+restore is left as it was: nothing reaches it from this path any more. Reds: `test_restore_fails_closed_when_the_
+ledger_holds_units_and_the_blob_does_not_install` (missing, corrupt, wrong format, missing array, shape mismatch, a
+planted KeyError in the rebuild; each: growth closed, 200 further ticks, no row written). Control:
+`test_restore_with_no_blob_stays_open_on_a_first_boot_and_without_a_ledger`. The legacy crash-after-row-2 test now
+reads the crash as a refusal (growth closed) rather than a raise; the re-run still completes the batch. The
+unit-label gate's creation-site debt key follows the body to `_restore_growth_state` (same row, same reason).
+
+**Noted, not changed.** (a) Watermark read after the model snapshot in `growth_state_bytes`: an admission between the
+two makes the next restart refuse, which fails safe; on the live brain the refit (`_sleep_tick -> neuro.tick`) and
+the save (`_flush_growth` from `_enter_sleep`) run on the tick thread, and `close()` at exit is the one other caller;
+no lock is added. (b) Scale: each save and each refit walk the ledger rows (`rows()`, `next_batch_id`), and a restart
+folds them twice, so these are O(lake). At millions of units this needs the watermark to be a lake position that
+journal piece 2's consolidation keeps stable, plus an incremental fold; logged for piece 2, not built here.
+(c) Reviewer B's item: `_flush_growth`'s bare except stays silent; a counter is left to the brain's owner (no
+reader exists to consume it).
