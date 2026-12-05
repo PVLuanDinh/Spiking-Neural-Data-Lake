@@ -457,7 +457,8 @@ KNOWN_PROVISIONAL = {
         "'provisional: G7 D6 fixture' in every birth row; no reader of their map position or "
         "region is allowed until a density source is adopted (a cited constant or a new design). "
         "Re-dated ONCE 2026-12-05 from 2026-12-31 (A+B; G4 Part B ended REFUSED, "
-        "evidence/g4-partb/RECORD-partb-closing-1205.md); after it grower.label_percept refuses",
+        "evidence/g4-partb/RECORD-partb-closing-1205.md); after it grower.label_percept refuses: new percept units are not grown at all (growth stop, "
+        "fail closed); existing units untouched",
         "2027-01-31",
     ),
     "snn_data_lake/growth/grower.py::migrate_legacy_percept": (

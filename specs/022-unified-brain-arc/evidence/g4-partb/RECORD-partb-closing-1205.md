@@ -18,7 +18,9 @@ Instrument facts (the only claims this record makes):
 Consequence, decided by A+B under the owner's standing delegation (reported after, not asked): the provisional
 percept placement's dated line is renewed once to 2027-01-31, with this record as the reason. Its trigger is "a
 density source is adopted (a cited constant or a new design)". Positions keep their provisional mark and have no
-reader. After the date, placing new percept units is refused, never silent, and existing units are untouched. Next
+reader. After the date, placing new percept units is refused, never silent: AdmissionRefused means new percept units
+are not grown at all on this build (a growth stop, fail closed), not merely left unplaced (A+B, 22:34Z). Existing
+units are untouched. Next
 comes a research round for a published human cortex neuron density with sources, for A+B's debate; any adopted
 value is tagged "assumed, not measured". A new measurement design is not pursued. Design-constant spacing is the
 fallback. Still the owner's own yes: anything that makes the live brain read the density, and any first live

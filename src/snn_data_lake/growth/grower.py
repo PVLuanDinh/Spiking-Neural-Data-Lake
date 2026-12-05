@@ -58,8 +58,9 @@ PROVISIONAL_EXPIRES = "2026-12-31"
 #: DATED LINE, renewed 2026-12-05 (A+B under the owner's standing delegation; reason: G4 Part B ended
 #: REFUSED, specs/022-unified-brain-arc/evidence/g4-partb/RECORD-partb-closing-1205.md). The provisional
 #: percept placement holds until a density source is adopted (a cited constant or a new design), at the
-#: latest this date; ONE re-date only. After it, placing new percept units is refused, never silent;
-#: existing units are untouched.
+#: latest this date; ONE re-date only. After it, placing new percept units is refused, never silent:
+#: AdmissionRefused means new percept units are NOT GROWN at all on this build (a growth stop, fail
+#: closed), not merely left unplaced (A+B, 22:34Z); existing units are untouched.
 PLACEMENT_EXPIRES = "2027-01-31"
 
 
