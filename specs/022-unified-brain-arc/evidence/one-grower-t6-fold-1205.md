@@ -781,3 +781,26 @@ testbed. Stable c1d validation run: 0 of 6 for the fresh control with the stack 
 **Not run:** the firing form alone; cell A without e.active (confined units on the as-found learner); the
 registered budget; more than six seeds; any 256-wide pool-feature learner.
 
+
+**Follow-up rows (pre-stated 4e704ff0; jsonl now 186 rows; same seeds, counts only).**
+
+| row | lost at end | worst | lost at the 3 admits | units installed (refused) | c1d right of 32, before -> end |
+|---|---|---|---|---|---|
+| Ca: confined units, as-found learner | 8 8 8 8 8 8 | 8 x6 | 0,8,8 on all six | 27 (0) x6 | 14->18 16->25 16->20 16->25 20->28 16->16 |
+| Fa: firing form alone, as-found learner | 8 8 8 8 8 8 | 8 x6 | 0,8,8 on all six | 7 10 3 11 9 9 (20 17 24 16 18 18) | 14->16 16->18 16->16 16->16 20->16 16->20 |
+| Fe: firing form alone + e.active | 0 0 0 0 0 0 | 0 x6 | 0,0,0 on all six | 8 11 3 10 8 9 (19 16 24 17 19 18) | 14->15 16->14 16->17 16->19 20->16 16->19 |
+
+7. **A unit rule alone protects nothing on the as-found learner.** With every c1d unit silent on the held
+   texts (confined, or filtered by the firing refusal) and the frozen rows taught as found, ALL 8 held
+   items are lost on all six seeds from the second admit on (cell a loses 4). The frozen rows' own deposits
+   are a full route by themselves.
+8. **The firing form holds zero loss only beside the own-lines deposit rule (Fe): 0 lost at every read on
+   all six, but 16 to 24 of the 27 drawn units are refused** and c1d ends at 15 14 17 19 16 19 against its
+   fresh control's 32 19 22 16 16 16 (lower on 9100, 9101 and 9102, higher on 9103 and 9105). The
+   trace-trained source does not aim at units that are silent on held texts, so most of what it draws is
+   refused. By section 22 line 4's own test (c1d no worse than its fresh control) Fe does not pass on these
+   counts; cell A (lines form) came closer. Whether a source that is told the held texts changes that is
+   not run.
+9. So the two routes are separate and each is sufficient: the frozen rows' deposits (closed by e.active,
+   and needing something of that kind on any path), and grown units firing on held texts (closed by
+   confinement or the firing refusal, or by masking at read as in B).
