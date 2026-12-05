@@ -470,6 +470,8 @@ def run_campaign(
             "source": source_identity(),
             "source_binding": SOURCE_BINDING,
             "controls_ran_first": True,
+            # AMD-1 C1: every D1 record names its own expiry, so a later citation can be refused
+            "expires": "when growth into the pool (T117a) lands on main; re-read under its own amendment",
         }
         payload = {"records": records, "provenance": provenance}
         digest = write_records(out_path, payload, [], ledger)

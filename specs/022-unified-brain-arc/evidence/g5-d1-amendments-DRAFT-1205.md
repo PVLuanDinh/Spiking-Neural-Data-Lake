@@ -82,6 +82,11 @@ bind every D1 read under AMD-1:
 - **C1 (expiry on growth into the pool).** A D1 result read under AMD-1 holds only until growth into the pool
   (T117a) lands on main. After that, the result is re-read on the grown pool under its own dated amendment.
   It is not carried forward as-is.
+  The trigger cannot be missed (reviewer B, low note): every persisted D1 record carries a fixed `expires`
+  field in its provenance ("when growth into the pool (T117a) lands on main ..."). The D1 result template
+  must carry the same field, and it is checked the way P8's NULL-RECORD expiry is checked, so a later claim
+  citing an expired result fails until the result is re-read. The template is owed with the D1 result, and
+  it does not block appending AMD-1.
 - **C2 (the claim, named exactly).** The licensed claim is "readouts on pools from the brain's factory at
   seeds 11410-11425". Any wording that drops "from the brain's factory" or names the live brain instance
   exceeds the claim.

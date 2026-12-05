@@ -260,6 +260,7 @@ def test_an_instrument_failure_is_replaced_whole_and_persisted_with_the_ledger(d
     prov = back["recorded"]["provenance"]
     assert prov["accepted"][1] == cp.FIXTURE_RESERVE[1] and prov["controls_ran_first"] is True
     assert prov["source_binding"] is None
+    assert "T117a" in prov["expires"]  # AMD-1 C1's expiry rides on every record
 
 
 def test_an_exhausted_reserve_stops_the_campaign(decoy):
