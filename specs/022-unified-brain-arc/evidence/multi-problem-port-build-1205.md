@@ -380,3 +380,7 @@ read path itself is the retire guard's, unchanged. (b) A retire whose unit belon
 boot replays on the population and live actors; the refused carrier is kept as saved (it then names a unit the
 population no longer holds and stays refused until re-solve). (c) Retiring an owner's last unit is refused by
 staging (an actor on a shared population holds units).
+- Chat leg on the shared path (asked 22:49Z): HOLDS. The published-context refusal runs before staging, on the
+  published context, which under the port is the operated actor's SEGMENT (P4); a unit of another actor's
+  segment is not in chat's context (and chat deposits are off). Red:
+  test_the_chat_leg_rule_holds_on_the_shared_population.

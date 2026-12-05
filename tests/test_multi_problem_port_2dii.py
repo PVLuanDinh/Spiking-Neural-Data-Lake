@@ -180,3 +180,15 @@ def test_condition_1_still_holds_after_2dii_a_refused_actor_refuses_every_retire
         _publish_xor(brain)
         row = brain.retire_posed_unit("ii.twin", 11, ledger=_grower())
         assert row["reason"] == "a posed actor is refused" and row["refused"] == ["aii"]
+
+
+def test_the_chat_leg_rule_holds_on_the_shared_population():
+    """C+D chat leg (21:00Z): a unit in the published chat context is refused on the shared path
+    too (ii.twin was operated last, so its segment is published)."""
+    with _port_brain() as (brain, _):
+        _two(brain, solve=False)
+        assert brain.brain._ixn._g9_context["problem_id"] == "ii.twin"
+        before, n = _pop(brain), len(_sources())
+        row = brain.retire_posed_unit("ii.twin", 11, ledger=_grower())
+        assert row["reason"] == "unit in the published chat context"
+        assert len(_sources()) == n and _pop(brain) == before
