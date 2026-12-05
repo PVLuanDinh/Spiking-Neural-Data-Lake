@@ -57,6 +57,7 @@ that contract.
 #   gate's refusal type; nothing here steps a network
 
 import copy
+import hashlib
 import itertools
 import json
 import os
@@ -236,6 +237,182 @@ def fresh_encoder(recording_seed, w_random):
     random = _encoder_shaped(w_random, "the random draw")
     stream = np.random.default_rng(np.random.SeedSequence([recording_seed, SWAP_TAG]))
     return rescale_rows(stream.standard_normal((random.shape[0], N_IN)) / 8, mean_row_norm(random))
+
+
+# ---- the encoder swap journal (encoder-swap-joined-rows-DESIGN-DRAFT.md r2) ------------------------
+
+SWAP_ROW, BLOCK_ROW = "reservoir_encoder_swap", "reservoir_encoder_block"
+SWAP_COMMIT_ROW = "reservoir_encoder_swap_commit"
+SWAP_KINDS = ("block", "fresh")
+
+
+def born_units(pool):
+    """n0: the pool's born units, recorded at birth (KernelLsmPool.n0), never inferred from signs.
+    Joined units append after them, each with its sign; REFUSED if a signed unit sits below n0, or
+    if a pool with joined units recorded no n0. A pool that cannot join has n0 = n."""
+    n0, signs = getattr(pool, "n0", None), getattr(pool, "signs", None)
+    signed = signs is not None and bool(np.any(signs))
+    if n0 is None:  # a pool that cannot join (plain LsmPool) is all born; a grown one must say n0
+        if signed:
+            raise ValueError("REFUSED: this pool recorded no born size (n0) at birth")
+        return int(pool.n)
+    if signed and np.any(np.asarray(signs)[:n0]):
+        raise ValueError(f"REFUSED: a signed (joined) unit sits below the born size n0 {n0}")
+    return int(n0)
+
+
+SWAP_DIGEST_FIELDS = (
+    "kind", "swap", "block_sha256", "recording_seed", "tag", "n0", "n",
+    "prior_input_crc", "input_crc", "sleep_id", "pool",
+)  # fmt: skip
+
+
+def swap_digest(row):
+    """sha256 over a swap row's NAMED fields (SWAP_DIGEST_FIELDS), the identity its commit row cites;
+    a field added to the row later does not change the digest of rows already in a lake."""
+    named = {k: row.get(k) for k in SWAP_DIGEST_FIELDS}
+    return hashlib.sha256(json.dumps(named, sort_keys=True).encode()).hexdigest()
+
+
+def swap_commit_row(row):
+    """The swap's OWN commit row, written only after retention is judged; it cites the swap by
+    digest, pool tag and sleep id, and carries the resulting encoder crc."""
+    return {
+        "kind": SWAP_COMMIT_ROW,
+        "pool": row["pool"],
+        "sleep_id": row["sleep_id"],
+        "swap_digest": swap_digest(row),
+        "input_crc": row["input_crc"],
+    }
+
+
+def replay_swap_rows(pool, row, state, pool_tag):
+    """One lake-order step of swap replay; True if `row` was a swap-journal row. A swap row of
+    `pool_tag` is held PENDING; it is applied only at the commit row that cites it and follows it.
+    A pending swap never committed is rolled back (never applied). REFUSED: an untagged swap or
+    commit row, a commit citing no pending swap of this pool (before its swap, or twice)."""
+    kind = row.get("kind")
+    if kind == BLOCK_ROW:  # content-addressed, untagged: any pool's swap may cite it
+        state.setdefault("blocks", {})[row["sha256"]] = block_from_row(row)
+        return True
+    if kind not in (SWAP_ROW, SWAP_COMMIT_ROW):
+        return False
+    if row.get("pool") is None:
+        raise ValueError(f"REFUSED: a {kind!r} row with no pool tag")
+    if row["pool"] != pool_tag:
+        return True
+    pending = state.setdefault("pending", {})
+    if kind == SWAP_ROW:
+        pending[swap_digest(row)] = row
+        return True
+    swap = pending.pop(row.get("swap_digest"), None)
+    if swap is None:
+        raise ValueError("REFUSED: a swap commit row cites no pending swap of this pool")
+    apply_swap(pool, swap, state.get("blocks", {}))
+    return True
+
+
+def swapped_encoder(pool, w):
+    """The encoder a swap of `w` would install, nothing written: the n0 x 64 born-row block (rows
+    n0.. kept from the pool) or a full n x 64 matrix whose joined rows equal the pool's bit for bit.
+    REFUSED: another shape, a non-finite entry, or a full matrix that rewrites a joined row."""
+    w = np.asarray(w, dtype=np.float64)
+    n0 = born_units(pool)
+    if n0 < pool.n and w.shape == (n0, N_IN) and pool.w_in is not None:
+        w = np.concatenate([w, pool.w_in[n0:]])
+    w = _encoder_shaped(w, "the encoder", pool.n)
+    if not np.all(np.isfinite(w)):
+        raise ValueError("REFUSED: the encoder holds a non-finite entry")
+    if n0 < pool.n:
+        moved = np.flatnonzero(np.any(w[n0:] != pool.w_in[n0:], axis=1))
+        if moved.size:
+            raise ValueError(f"REFUSED: a swap may not rewrite joined row {n0 + int(moved[0])}")
+    return np.array(w, dtype=np.float64)
+
+
+def block_sha256(block):
+    """sha256 of a base block's float64 little-endian C-order bytes (the lake key, not a crc)."""
+    return hashlib.sha256(np.ascontiguousarray(block, dtype="<f8").tobytes()).hexdigest()
+
+
+def encoder_block_row(block):
+    """The IMMORTAL lake row that holds an installed base block, keyed by its sha256."""
+    block = _encoder_shaped(block, "the base block")
+    if not np.all(np.isfinite(block)):
+        raise ValueError("REFUSED: the base block holds a non-finite entry")
+    return {
+        "kind": BLOCK_ROW,
+        "sha256": block_sha256(block),
+        "rows": int(block.shape[0]),
+        "cols": N_IN,
+        "values": block.ravel().tolist(),
+    }
+
+
+def block_from_row(row):
+    """The block a BLOCK_ROW holds; REFUSED if its bytes do not hash to its key."""
+    block = np.asarray(row["values"], dtype=np.float64).reshape(int(row["rows"]), int(row["cols"]))
+    if block_sha256(block) != row["sha256"]:
+        raise ValueError(f"REFUSED: block {row['sha256'][:12]} does not hash to its key")
+    return block
+
+
+def _swap_base(pool, row, blocks):
+    n0 = born_units(pool)
+    if row["swap"] == "block":
+        if row["block_sha256"] not in blocks:
+            raise ValueError(f"REFUSED: block {row['block_sha256'][:12]} is not journaled")
+        return _encoder_shaped(blocks[row["block_sha256"]], "the base block", n0)
+    return fresh_encoder(row["recording_seed"], pool.w_in[:n0])
+
+
+def draw_swap(pool, swap, *, block=None, recording_seed=None, sleep_id=None):
+    """(the swap row, its base block) for a swap on `pool`, never applied (apply_swap's input; a
+    caller journals it first). `swap` "block" installs `block` (n0 x 64) as the born rows; "fresh"
+    redraws them by fresh_encoder(recording_seed, born rows), so it needs no stored block."""
+    if swap not in SWAP_KINDS:
+        raise ValueError(f"REFUSED: a swap is one of {SWAP_KINDS}, got {swap!r}")
+    if pool.w_in is None:
+        raise ValueError("REFUSED: this pool was built without an encoder")
+    if swap == "fresh" and type(recording_seed) is not int:
+        raise ValueError("REFUSED: a fresh swap names its int recording seed")
+    n0 = born_units(pool)
+    sha = None
+    if swap == "block":
+        block = _encoder_shaped(block, "the base block", n0)
+        sha = block_sha256(block)
+    row = {
+        "kind": SWAP_ROW,
+        "swap": swap,
+        "block_sha256": sha,
+        "recording_seed": recording_seed if swap == "fresh" else None,
+        "tag": SWAP_TAG if swap == "fresh" else None,
+        "n0": n0,
+        "n": int(pool.n),
+        "prior_input_crc": _crc_arrays({"w_in": pool.w_in}),
+        "sleep_id": sleep_id,
+    }
+    base = _swap_base(pool, row, {sha: block} if sha else {})
+    row["input_crc"] = _crc_arrays({"w_in": swapped_encoder(pool, base)})
+    return row, base
+
+
+def apply_swap(pool, row, blocks, *, dry=False):
+    """Apply one swap row (the live swap and a restart's replay are this one path; neither draws a
+    block). REFUSED, before any write: a row for another N or n0, a pool whose encoder is not the
+    one the row swapped from, an unjournaled block, or a result whose crc is not the journaled one."""
+    if row.get("kind") != SWAP_ROW or row.get("swap") not in SWAP_KINDS:
+        raise ValueError(f"REFUSED: not a swap row: {row.get('kind')!r}")
+    if int(row["n"]) != pool.n or int(row["n0"]) != born_units(pool):
+        raise ValueError(f"REFUSED: the swap row is for n {row['n']} / n0 {row['n0']}")
+    if pool.w_in is None or _crc_arrays({"w_in": pool.w_in}) != row["prior_input_crc"]:
+        raise ValueError("REFUSED: the pool's encoder is not the one this swap replaced")
+    new = swapped_encoder(pool, _swap_base(pool, row, blocks))
+    if _crc_arrays({"w_in": new}) != row["input_crc"]:
+        raise ValueError("REFUSED: the swap makes another encoder than its journaled crc")
+    if not dry:
+        pool.w_in = new
+    return row
 
 
 # ---- the grids and the manifest (section 2.4) ----------------------------------------------------
@@ -437,13 +614,17 @@ class _Pool:
     # distinct-from: gates/selfcheck_cache.py::closure_key -- a sha256 carry key for a module closure
     # distinct-from: plasticity/eprop_kernel.py::EpropLIFBase -- the recurrent-LIF forward of the two trained perception encoders
     def replace_encoder(self, w):
-        """Swap the input matrix W_in for `w` (n x 64, finite). W_in is no part of the pool's
-        state: its count, carriers, parameters and fingerprints are as they were, which is why a
-        replay's binding records the swapped matrix's own crc."""
-        w = _encoder_shaped(w, "the encoder", self.n)
-        if not np.all(np.isfinite(w)):
-            raise ValueError("REFUSED: the encoder holds a non-finite entry")
-        self.w_in = np.array(w, dtype=np.float64)
+        """Swap the input matrix W_in for `w` (n x 64 finite, or the n0 x 64 born-row block when
+        units have joined). W_in is no part of the pool's state: its count, carriers, parameters
+        and fingerprints are as they were, which is why a replay's binding records the swapped
+        matrix's own crc. Joined rows are KEPT (a swap rewriting one is refused by name), and a
+        brain's own reservoir (`swap_requires_journal`) takes a swap only through
+        growth/feed_readout.journal_swap (encoder-swap-joined-rows-DESIGN-DRAFT.md r2)."""
+        if getattr(self, "swap_requires_journal", False):
+            raise ValueError(
+                "REFUSED: this pool is a brain's reservoir; an encoder swap goes through journal_swap"
+            )
+        self.w_in = swapped_encoder(self, w)
 
     def percept(self, x):
         if self.w_in is None:
@@ -572,7 +753,7 @@ def _lineage_host(frac_bits, p_parts):
 #: structure kinds that change the pool but that `KernelLsmPool.replay_structure` does not apply yet:
 #: REFUSED by name, never passed over (reviewer C on PR 38). The encoder swap row is designed on
 #: PR 14's stack (encoder-swap note r2); remove its name here when its replay is built.
-UNBUILT_STRUCTURE_ROWS = ("reservoir_encoder_swap",)
+UNBUILT_STRUCTURE_ROWS = ()
 
 
 class KernelLsmPool(LsmPool):
@@ -625,6 +806,7 @@ class KernelLsmPool(LsmPool):
         self._joined = {}  # pool index -> {(row, slot): prior source} of each v2 join applied
         self._left = set()  # pool indices of joined units that left (masked; N never shrinks)
         super().__init__(pre, w, config, form, w_in, **kwargs)
+        self.n0 = self.n  # the born size, recorded once at birth; joins never change it
 
     # -- the host's tables -------------------------------------------------------------------------
 
@@ -956,14 +1138,25 @@ class KernelLsmPool(LsmPool):
         change N and the record's size cannot say whether it was flushed before or after it (the
         v3 structure_watermark answers that). Without `until_n`, returns []. Dated 2026-12-05:
         growth/feed_readout.rebuild_joined_pool loops the same rows for the pool and its feed; at
-        T117a its pool half is removed in favour of this method."""
-        rest = []
+        T117a its pool half is removed in favour of this method. Swap rows replay through
+        replay_swap_rows: applied at their own commit row, rolled back without one."""
+        rest, swaps = [], {}
         for row in rows:
             kind = row.get("kind")
             if kind in UNBUILT_STRUCTURE_ROWS:
                 raise ValueError(
                     f"REFUSED: a {kind!r} row changes the pool and no replay applies it"
                 )
+            # a size-watermark read cannot place a swap of this pool (a swap leaves N unchanged):
+            # REFUSED by name; another pool's swap rows pass over; an untagged one is refused below
+            if kind in (SWAP_ROW, SWAP_COMMIT_ROW) and until_n is not None:
+                if row.get("pool") == pool_tag:
+                    raise ValueError(
+                        "REFUSED: a swap row needs the record's structure watermark; the record's "
+                        "size cannot place it"
+                    )
+            if replay_swap_rows(self, row, swaps, pool_tag):
+                continue
             if kind not in ("join", "leave"):
                 continue
             if row.get("pool") is None:
