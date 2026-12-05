@@ -18,7 +18,8 @@ learner that is taught it; its context words are met ones (the first taught prob
   conveyor  a block is EXAM-new in one exam, then KEEP-new for two decisions, then the fork's mini, then
           taught by TRAIN; the order never reverses (`check_conveyor`). Only TRAIN spends the track.
 
-Refusals: a non-canonical or out-of-range id; an undefined slot; a draw outside the world; a home that
+Refusals: a non-canonical or out-of-range id; an undefined slot; a generation past the family's last; a
+slot whose context words are not met yet; a home that
 holds a registered problem, or another world, family or version (`same_home`).
 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.problem_generator
@@ -119,6 +120,8 @@ def track(world):
 def draw(pid):
     """The problem's codes as track positions: (the labelled pair, the context positions)."""
     family, _, g, slot = parse(pid)
+    if g >= generations(family):
+        raise Refused(f"{pid}: generation {g} is past the family's {generations(family)}")
     prefix = FAMILIES[family][0][0] - BLOCK  # the first taught problem's context words
     words, table, exam_back = FAMILIES[family][g >= SHIFT_AT]
     contexts = words - BLOCK
@@ -364,6 +367,8 @@ def main():
         "index_out_of_range": _refuses(parse, "gen.sep4.v1.w0.i1000"),
         "undefined_slot": _refuses(parse, "gen.sep4.v1.w0.i5"),
         "past_the_end": _refuses(draw, f"gen.sep4.v1.w0.i{generations('sep4') * 10 + 9}"),
+        "train_past_the_last_generation": _refuses(draw, "gen.sep4.v1.w0.i170"),
+        "keep_past_the_last_generation": _refuses(resolve, "gen.sep3.v1.w0.i171"),
         "redraw_before_enough_is_met": _refuses(draw, "gen.sep4.v1.w0.i4"),
         "registered_on_generated_home": _refuses(same_home, pids[:1], "i.S0C0"),
         "generated_on_registered_home": _refuses(same_home, ["i.S0C0"], pids[0]),

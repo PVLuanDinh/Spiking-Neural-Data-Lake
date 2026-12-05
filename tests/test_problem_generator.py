@@ -84,6 +84,25 @@ def test_a_draw_outside_the_world_or_before_enough_is_met_is_refused():
     assert pg.generations("sep4") == pg.generations("sep3") == 17
 
 
+def test_the_id_set_is_closed_nothing_outside_all_ids_is_served():
+    """G2's author's challenge: an id the checks never saw must not be served (the scorer and the
+    resolver port accept whatever `resolve` accepts)."""
+    for family in pg.FAMILIES:
+        known = set(pg.all_ids(family, 0))
+        served = set()
+        for index in range(pg.MAX_INDEX + 1):
+            pid = f"gen.{family}.v1.w0.i{index}"
+            try:
+                pg.resolve(pid)
+            except pg.Refused:
+                continue
+            served.add(pid)
+        assert served == known
+    for pid in ("gen.sep4.v1.w0.i170", "gen.sep4.v1.w0.i171", "gen.sep3.v1.w0.i200"):
+        with pytest.raises(pg.Refused):
+            pg.resolve(pid)
+
+
 def test_identity_is_the_id_alone_in_a_fresh_process():
     here = pg.set_digest(IDS, (0, 5))
     code = (

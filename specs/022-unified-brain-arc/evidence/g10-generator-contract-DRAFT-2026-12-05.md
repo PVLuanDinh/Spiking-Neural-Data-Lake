@@ -1,4 +1,4 @@
-# G10 problem generator: CONTRACT (DRAFT r2.1, 2026-12-05)
+# G10 problem generator: CONTRACT (DRAFT r2.2, 2026-12-05)
 
 > **Status: DRAFT r2. Nothing here is frozen.** r1 (commit 9aa5975) was confirmed by reviewers A and B and by
 > G2's author. r2 adds the CONVEYOR (section 2a), decided by A and B over three rounds, both signed (relayed
@@ -11,6 +11,11 @@
 > families of one world lay their blocks at different track positions, so one's taught codes would be the
 > other's new ones), with a planted red; the three rulings on the build's findings (Q4, G, and one primary on
 > v1); the last decision is 15. The dev read's pass lines are in the G10 pre-registration, section 8d.
+>
+> **r2.2:** G2's author confirmed r2/r2.1 and the generator (re-derived the conveyor from served episodes on
+> eight worlds: 0 failures; relayed 11:41Z) with one challenge and two disclosures, all folded in section 2a:
+> the id set is now closed in code at the family's last generation (ids of generations 17 to 20 were served
+> though no check had seen them), and the two disclosures are written.
 >
 > **Names.** "G2's author" is the session that wrote the G2 plan and owns the landing branch (it writes the
 > dated line on PR 19 and the resolver port). "Luan" is the project owner (G2's open question O1 is Luan's).
@@ -184,6 +189,33 @@ witness reads every item of every id the version defines.
 6. The exercised precondition is checked; INCONCLUSIVE if the selector locks. What is guarded is a selection
    leak, not a label leak.
 
+**The id set is closed in code (G2's author's challenge, fixed).** `resolve` serves exactly the ids of
+`all_ids`: a generation at or past the family's count (17) is refused for every slot, so nothing is served
+that the digest, the text check and the witness did not see. A red enumerates every index 0 to 999 of every
+family and compares the served set with `all_ids`.
+
+**Two disclosures (G2's author).**
+1. `same_home` enforces four things only: registered against generated, family, version, world. It accepts a
+   repeated id and ids out of order; the SCHEDULE (which generation follows which) is the harness's to keep,
+   and the sealed scorer separately refuses a repeat sitting. If the schedule is ever to be enforced at the
+   home, the generator will export a pure function from an id to the buckets that must be unmet and the
+   buckets that must be met; it does not today.
+2. KEEP 1 and KEEP 2 are NOT exchangeable on one axis. In the 2-item shape (`sep3`, and `sep34` before the
+   shift) the context word's own label bit is constant by slot for generations 1 to 16: EXAM 0, KEEP 1 0,
+   KEEP 2 1, TRAIN 0. In the 4-item shape every slot has one context word of each label. Any reading that
+   pools or compares KEEP 1 with KEEP 2, or KEEP with EXAM, in the 2-item shape carries that asymmetry, and
+   item 4's exchangeability check does not cover it.
+Also: `sep3` and `sep34` serve identical item sets for generations 0 to 7, so `sep3` is the exact unshifted
+twin of `sep34` up to the shift and is usable as the shift's control.
+
+**Keep-reversal reading with fewer than two REDRAW problems (written before any stream data).** The 4-item
+REDRAW slots do not exist before generations 1 and 2. A decision contributes to the keep-reversal reading only
+if both of its REDRAW problems are defined; in the 4-item shape that is from decision 2. Earlier decisions
+contribute nothing to that reading and are counted as "not read", never as "no reversal".
+
+**Owed precondition of any stream pilot.** Item 5 above (one sat sitting on a copy leaves the carried home
+byte-identical) on the engine binder, PR 44.
+
 **Losing positions on the track.** One shared reserve past the frontier (this thread's first proposal). A
 fixed never-taught KEEP reserve (B, then A). An EXAM zone wider than one exam's codes (A). Strict private
 codes for v1 (r1's table; kept as the fallback in 4(c)).
@@ -201,7 +233,7 @@ that calls the generator, as the method's first statement; `__init__` (line 59) 
 is not touched; generated problems are built by `problem_generator.problem(id)`.
 
 **B. Identity from the id alone.** (r2: the family field now carries the shape and the shift; see 2a.) Id format: `gen.<family>.<version>.<world>.<index>`, for example
-`gen.sep4.v1.w3.i170` (generation 17, slot 0) (prefix `gen.`, not `g10.`: a permanent id does not name a consumer). Family names the class; version names the generator's code version; world and index are
+`gen.sep4.v1.w3.i160` (generation 16, slot 0; the last generation) (prefix `gen.`, not `g10.`: a permanent id does not name a consumer). Family names the class; version names the generator's code version; world and index are
 whole numbers. Everything about the problem (its words, items, labels) is a pure function of the id. No run
 seed enters identity. An id is permanent and never reused; a change to the generator's output is a new
 version, and old versions stay rebuildable. A red rebuilds a problem in a fresh process from its id and
