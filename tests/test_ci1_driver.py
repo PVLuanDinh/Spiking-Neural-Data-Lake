@@ -367,3 +367,22 @@ def test_planted_red_r_in_k1_a_skipped_chain_break(home, monkeypatch):
             dev=cs.dev_recordings(speakers)[:5],
             max_recordings=4,
         )
+
+
+def test_planted_red_lt3_a_future_class_recording_in_the_front_end_fit(home, monkeypatch):
+    """LT3: the front-end fit (the learned input stage) reds on a future-class recording."""
+    labels, speakers, frames_of = _data()
+    real = cs.task_recordings
+    future = next(r for r in range(len(labels)) if int(labels[r]) in cs.task_classes(SEED, 2))
+    monkeypatch.setattr(cs, "task_recordings", lambda *a, **k: [*real(*a, **k)[:3], future])
+    with pytest.raises(ValueError, match="LT3"):
+        cd.run_task(
+            SEED,
+            "E_SCOPED",
+            1,
+            frames_of=frames_of,
+            labels=labels,
+            speakers=speakers,
+            dev=cs.dev_recordings(speakers)[:5],
+            max_recordings=4,
+        )

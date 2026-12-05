@@ -200,6 +200,13 @@ def run_task(
     input_map = None
     if t == 1:
         P = ci1_stream.projection_matrix(seed)
+        first = set(ci1_stream.task_classes(seed, 1))
+        if any(
+            int(labels[r]) not in first for r in live
+        ):  # LT3: the one learned input stage sees task 1 only
+            raise ValueError(
+                "LT3: the front-end fit set holds a recording outside task 1's classes"
+            )
         mean, sd, c, _reached = ci1_stream.fit_front_end(frames_of, live, P)
         input_map = EncoderInput.projection(P, mean, sd, c)
     store = []
