@@ -339,15 +339,19 @@ class NGSNN:
     ):
         if stop_rule not in ("absolute", "a3"):
             raise ValueError(f"stop_rule must be 'absolute' or 'a3', got {stop_rule!r}")
-        # OPT-IN (2026-12-05, growth-stop-eps-design-1205.md r3, reviewers A and B): "a3" stops only when
-        # BOTH the residual's share of the target energy is under eps_tol x sqrt(5) (identical to
-        # "absolute" at m = 5) AND its share of the CENTRED target energy is under eps_tol x 2.5, so a
-        # constant (class-frequency) predictor can never stop growth. Default = today's rule; no live
-        # path passes "a3" (adoption is the owner's own decision).
-        # P3 DISPOSITION, dated 2026-12-05 (reviewers A and B): stop_rule="a3" has no live caller;
-        # trigger = Luan's adoption after the copy read; expires at Luan's answer on adoption or
-        # 2026-12-31, whichever comes first. If adopted it gets its caller (or becomes the default) under
-        # that ask; if not, it is removed, with history kept, never silently kept.
+        # OPT-IN (2026-12-05, growth-stop-eps-design-1205.md r3, reviewers A and B; AMENDED to a3' the
+        # same day, section 14): the option value "a3" runs a3': stop only when BOTH RMSE < eps_tol x
+        # min(1, sqrt(5 / m)) (never looser than "absolute"; identical at m <= 5, the share-of-energy
+        # bar above) AND the residual's share of the CENTRED target energy is under eps_tol x 2.5
+        # (0.700 at the engine's 0.28), so a constant (class-frequency) predictor can never stop
+        # growth and a3' never stops where "absolute" does not. Default = today's rule; no live path
+        # passes "a3" (adoption is the owner's own decision).
+        # P3 DISPOSITION, dated 2026-12-05 (reviewers A and B; reworded 21:53Z): stop_rule="a3" has
+        # no live caller. Trigger = a home holding journaled percept events (the section 10.2 copy read
+        # needs them). Expires 2026-12-31 or at Luan's answer, whichever comes first. If the trigger is
+        # still blocked then by a named dependency (no such home, or the replay driver after port step
+        # 2d), both reviewers may re-date it ONCE, with the reason recorded. A second lapse means
+        # removal with history kept. Declined means removed with history kept.
         self.stop_rule = stop_rule
         self.tau_m, self.v_th, self.dt = float(tau_m), float(v_th), float(dt)
         self.T = int(T)  # LIF integration window (feature mode)
@@ -433,14 +437,17 @@ class NGSNN:
         return out
 
     def _stop_reached(self, E, yc_norm):
-        """The train-RMSE stop. "absolute": RMSE < eps_tol (today's rule, unchanged). "a3" (opt-in):
-        RMSE < eps_tol x sqrt(5 / m) (the share of target energy, identical to "absolute" at m = 5) AND
-        ||E|| / ||Y - colmean(Y)|| < eps_tol x 2.5 (= that share's value on a balanced 5-class fit); a
-        target with no centred energy (one class) needs only the first condition."""
+        """The train-RMSE stop. "absolute": RMSE < eps_tol (today's rule, unchanged). "a3" runs a3'
+        (opt-in; section 14 of the design note, A+B 2026-12-05 23:02Z): RMSE < eps_tol x min(1,
+        sqrt(5 / m)) AND ||E|| / ||Y - colmean(Y)|| < eps_tol x 2.5 (= that share's value on a balanced
+        5-class fit). A's reading, the same rule: today's absolute rule AND the share-of-energy bar AND
+        the centred ratio. It never stops earlier than "absolute" at any m; at m >= 13 the share bar
+        implies the absolute one. A target with no centred energy (one class) needs only the first
+        condition. (The un-amended a3 used sqrt(5 / m) alone, looser than "absolute" below m = 5.)"""
         rmse = E.pow(2).mean().sqrt().item()
         if self.stop_rule == "absolute":
             return rmse < self.eps_tol
-        if not rmse < self.eps_tol * math.sqrt(5.0 / self.m):
+        if not rmse < self.eps_tol * min(1.0, math.sqrt(5.0 / self.m)):
             return False
         return yc_norm == 0.0 or E.norm().item() / yc_norm < self.eps_tol * 2.5
 
