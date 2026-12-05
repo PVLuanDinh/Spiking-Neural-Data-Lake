@@ -134,6 +134,9 @@ class OwnedPartDReader:
             "noncanonical pool host",
         )
         self.learner = cells._learner(self.labels, cells.PD_H, self.seed)
+        # restores that found the reservoir's structure changed since the save (carrier design
+        # note item 3): the actor resumed on a fresh reset fork instead of being refused
+        self.structure_resumes = 0
         self.producer = None
         if arm in ("RSTDP_BRAIN", "RSTDP_BRAIN_SHUF", "RSTDP_BRAIN_PRODNEUTER"):
             self.producer = BrainProducer(seed, neutered=arm == "RSTDP_BRAIN_PRODNEUTER")
@@ -145,7 +148,6 @@ class OwnedPartDReader:
         grown pool tables require their own actual transport carrier extension.
         Never encode a CRC alone as though it contains the weights.
         """
-        from snn_data_lake.gates.replay_gate import capture
         from snn_data_lake.readout.interaction_learning import _encode_state
         from snn_data_lake.reservoir.recurrent_pool import _crc_arrays
 
@@ -158,7 +160,7 @@ class OwnedPartDReader:
             "optional external reader effect unbound",
         )
         return {
-            "schema": "g9.part_d.owner.v1",
+            "schema": "g9.part_d.owner.v2",
             "source_receipt": _source_receipt(),
             "problem_id": self.problem_id,
             "labels": list(self.labels),
@@ -166,22 +168,21 @@ class OwnedPartDReader:
             "arm": self.arm,
             "learner": self.learner._snapshot(),
             "producer": _encode_state(self.producer),
+            # The STRUCTURE the held fork was taken at, never its running state: every teach or
+            # read resets the fork's carriers and a `reset` takes a fresh fork, so the running
+            # state is reproducible from the structure alone (v1 saved it and refused every
+            # carrier after any reservoir change).
             "pool": {
                 "params_crc": pool.params_fingerprint(),
                 "input_crc": _crc_arrays({"w_in": pool.w_in}),
                 "host": [pool.frac_bits, pool.p_parts, pool.threads],
-                "count": pool.count,
-                "boundary": pool.boundary,
-                "lesion_record": _encode_state(pool.lesion_record),
-                "fired": pool._s.tolist(),
-                "kernel_hex": capture(pool._kt, {}).hex(),
-                "fingerprint": pool.fingerprint(),
+                "n": pool.n,
             },
+            "resumes": self.structure_resumes,
         }
 
     def load_state_dict(self, saved):
         """Stage whole real instances before installing any of them."""
-        from snn_data_lake.gates.replay_gate import restore
         from snn_data_lake.readout import taught_problems as tp
         from snn_data_lake.readout.interaction_learning import _merge_state
         from snn_data_lake.reservoir.recurrent_pool import _crc_arrays
@@ -199,11 +200,12 @@ class OwnedPartDReader:
                 "learner",
                 "producer",
                 "pool",
+                "resumes",
             },
             "malformed posed carrier",
         )
         _need(
-            saved["schema"] == "g9.part_d.owner.v1"
+            saved["schema"] == "g9.part_d.owner.v2"
             and saved["source_receipt"] == _source_receipt()
             and (saved["problem_id"], saved["labels"], saved["seed"], saved["arm"])
             == (self.problem_id, list(self.labels), self.seed, self.arm),
@@ -217,42 +219,24 @@ class OwnedPartDReader:
         p = saved["pool"]
         _need(
             type(p) is dict
-            and set(p)
-            == {
-                "params_crc",
-                "input_crc",
-                "host",
-                "count",
-                "boundary",
-                "lesion_record",
-                "fired",
-                "kernel_hex",
-                "fingerprint",
-            },
+            and set(p) == {"params_crc", "input_crc", "host", "n"}
+            and type(saved["resumes"]) is int
+            and saved["resumes"] >= 0,
             "malformed pool carrier",
         )
-        pool = staged.drive._pool
+        pool = staged.drive._pool  # a fresh reset fork of the CURRENT reservoir
         _need(
-            p["params_crc"] == pool.params_fingerprint()
-            and p["input_crc"] == _crc_arrays({"w_in": pool.w_in})
-            and p["host"] == [pool.frac_bits, pool.p_parts, pool.threads],
-            "pool parameters/transport/encoder are not reconstructible by this frozen factory",
+            p["host"] == [pool.frac_bits, pool.p_parts, pool.threads],
+            "pool host is not reconstructible by this frozen factory",
         )
-        _need(
-            type(p["count"]) is int
-            and p["count"] >= 0
-            and (p["boundary"] is None or type(p["boundary"]) is int)
-            and type(p["fired"]) is list
-            and len(p["fired"]) == pool.n
-            and all(type(x) is bool for x in p["fired"])
-            and type(p["kernel_hex"]) is str,
-            "invalid count/fired/runtime carrier",
+        # ponytail: a changed WIDTH needs the readout widening law (its own row, not built)
+        _need(p["n"] == pool.n, "G9_POOL_WIDTH_CHANGED: no readout widening law is built")
+        changed = (p["params_crc"], p["input_crc"]) != (
+            pool.params_fingerprint(),
+            _crc_arrays({"w_in": pool.w_in}),
         )
-        restore(bytes.fromhex(p["kernel_hex"]), pool._kt)
-        pool._s[:] = p["fired"]
-        pool.count, pool.boundary = p["count"], p["boundary"]
-        pool.lesion_record = _merge_state(None, p["lesion_record"])
-        _need(pool.fingerprint() == p["fingerprint"], "whole pool continuation differs")
+        staged.structure_resumes = saved["resumes"] + int(changed)
+        self.structure_resumes = staged.structure_resumes
         self.drive, self.learner, self.producer = staged.drive, staged.learner, staged.producer
 
     def snapshot(self):

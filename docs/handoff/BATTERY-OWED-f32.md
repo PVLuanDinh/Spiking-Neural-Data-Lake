@@ -23,3 +23,4 @@ docs/handoff/BATTERY-OWED-steps-6-8.md.
 | join probe record | d748b263 | the four doc gates | none (docs only) |
 
 Owed when stacked on PR 23: `PosedActor.retired` must pass `self.reader.reservoir_of` to the staged actor (trial merge red, fixed in scratch, 52 passed).
+| carrier item 3, same-width leg: the carrier names structure, not running pool state | (this commit) | the four posed files (72 passed); the new test failed before the src change | full battery; run_selfchecks; the width leg waits for the readout widening law; the resume is counted in the carrier but not yet journaled as a lake row or shown in the boot report |

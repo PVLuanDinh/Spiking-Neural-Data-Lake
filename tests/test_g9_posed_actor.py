@@ -420,6 +420,36 @@ def test_posed_payload_tamper_preserves_full_prefix_refusal():
         assert restarted["cursor"] is None and restarted["hydrations"] == 0
 
 
+def test_a_structure_change_between_save_and_restore_keeps_the_actor_and_counts_it():
+    """Carrier design note item 3, the same-width leg: the carrier names the STRUCTURE its fork was
+    taken at, never the fork's running state, so a changed reservoir resumes the actor on a fresh
+    reset fork as a counted disposition. A changed WIDTH is refused by name (no widening law)."""
+    from snn_data_lake.readout.posed_problem import PosedActor, PosedRefused
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        expected = actor.reader.learner._snapshot()
+        saved = actor.state_dict()
+        assert set(saved["reader"]["pool"]) == {"params_crc", "input_crc", "host", "n"}
+        same = PosedActor.restore(saved, brain._g9_birth_records(), brain._reservoir_of)
+        assert same.reader.structure_resumes == 0  # the control: no change, no disposition
+        w = brain.reservoir.w.copy()
+        w[0, 1] += 1.0
+        brain.reservoir.w = w  # a parameter change at the same width
+        assert brain.reservoir.params_fingerprint() != saved["reader"]["pool"]["params_crc"]
+        kept = PosedActor.restore(saved, brain._g9_birth_records(), brain._reservoir_of)
+        assert kept.reader.structure_resumes == 1
+        assert kept.reader.learner._snapshot() == expected
+        pool = kept.reader.drive._pool
+        assert pool.params_fingerprint() == brain.reservoir.params_fingerprint()
+        assert kept.state_dict()["reader"]["resumes"] == 1
+        wider = copy.deepcopy(saved)
+        wider["reader"]["pool"]["n"] += 1
+        with pytest.raises(PosedRefused, match="G9_POOL_WIDTH_CHANGED"):
+            PosedActor.restore(wider, brain._g9_birth_records(), brain._reservoir_of)
+
+
 def test_named_width_refusal_leaves_writer_untouched():
     from snn_data_lake.readout.posed_problem import PosedRefused
 
