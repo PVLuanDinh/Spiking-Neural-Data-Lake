@@ -42,7 +42,8 @@ def load_seq(path):
 K = 0.66545  # A14 item 1, twelve seeds
 GAINS = (0.1, 0.3, 1.0, 3.0, 10.0)
 FLOOR, NI_MARGIN, ALPHA = 0.10, 0.10, 0.025
-M_E2_FM, M_E2_FT = 4, 3  # A8 B1(a): E2's members of each family
+M_E2_FM, M_E2_FT = 4, 3
+CAMPAIGN_CAP = 106  # max(r1 103, r3 106), A14 09:43Z item 2; used for a wake-only file
 
 
 def load(path):
@@ -141,7 +142,16 @@ def main(argv):
     x = per_seed(mc, "wake", "adapt", "ratematched", seeds)
     sd = float(np.std(x, ddof=1))
     label = f"WAKE RM wake  adapt-ratematched: mean {np.mean(x):+.4f} sd {sd:.4f} "
-    print(f"WAKE CAP = {sized(seq_design, label, NI_MARGIN, sd * ucf, 2, reps, True)}")
+    # n_cap >= n_fixed by construction, so a wake n_fixed above the campaign cap already does not
+    # fit; the guard (whose cap search is slow at large n) runs only when n_fixed could fit.
+    sigma, campaign = sd * ucf, (max(caps.values()) if caps else CAMPAIGN_CAP)
+    nf = seq_design.n_fixed(NI_MARGIN / sigma, ALPHA, 1.0 - 0.2 / 2)
+    print(f"{label}sigma_plan {sigma:.4f} n_fixed {nf} (campaign cap {campaign})")
+    if nf > campaign:
+        print(f"WAKE DOES NOT FIT: n_fixed {nf} > campaign cap {campaign} (n_cap >= n_fixed)")
+    else:
+        cap = sized(seq_design, label, NI_MARGIN, sigma, 2, reps, True)
+        print(f"WAKE CAP = {cap} -> {'FITS' if cap <= campaign else 'DOES NOT FIT'}")
     return 0
 
 
