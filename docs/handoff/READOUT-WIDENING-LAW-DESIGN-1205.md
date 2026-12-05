@@ -43,6 +43,28 @@ weight is 0" (section 5). All three cite rank_code.
 - Build order: first check that the block rule moves no pinned number at k = 0. If that check or the reachable red
   fails, this note is amended to say plainly: "W1 is not neutral; every join is judged by the transaction alone."
 
+### R2.1 Build result (2026-12-05, fixture seeds 7300-7306 only; tests/test_block_rank_widening.py)
+Built test first as an opt-in subclass, `readout/block_rank.py` (`BlockRankLearner`, `block_rank_code`); the
+incumbent learner, its `_drive` and `rank_code` are untouched. stack, naca and readout_zoo are refused (no widening
+rule for their per-synapse state yet).
+- k = 0 check: PASS. With no joined line the block learner equals the incumbent byte for byte over a 60-turn teaching
+  stream (answers, drives, weights, t_post; seeds 7300, 7301).
+- Neutrality red: PASS. Widened by k = 1 and 3, drives on old rows are byte-identical for new inputs of +10, -10,
+  random and 0.5 (seeds 7302, 7303).
+- Reachable red: FAILS. At the posed learner's configuration (n_in 256, t_post 256, tau 8; born inputs noise of one
+  distribution, only joined unit 0 separates two labels, k = 4, 200 train x 30 epochs, 200 test) accuracy is 0.47 and
+  0.465 (seeds 7305, 7306), chance. Cause, by arithmetic: a joined block ranked from zero sits at ranks 0..k-1, the
+  EARLIEST spikes, and `_drive`'s PSP is exp(-(t_post - rank)/tau) = about 1.3e-14 there, against 0.88 for the last
+  born rank. The joined block is as unreachable ranked from zero as ranked after 256: the incumbent reads only its last
+  few ranks. Diagnostic only, not adopted: from zero at n_in 16 / 32 gives 0.70, 0.65 / 0.455, 0.52; joined ranks placed
+  at the END of the born span (n_in - k .. n_in - 1) give 0.875, 0.935 at n_in 32 and 0.625, 0.80 at n_in 256.
+  The red is kept as a strict xfail citing this section.
+
+**Per R2's build order: W1 is not neutral; every join is judged by the transaction alone.** W1's neutrality half holds
+(old rows never move), but a joined line cannot earn weight at the posed configuration, so nothing beyond the join
+transaction's own contrast may be claimed for a join through a widened learner. Nothing further in R2-R5 is built
+until C and D rule on this result.
+
 ### R3. The grown port and the owner mask
 The grown port STAYS after the join (it is the path the unit was judged on). The owning problem's learner gets no line
 for its own units: the line map masks by owner, with a red, so no unit is read twice.

@@ -36,3 +36,7 @@ battery owes. Nothing below has been run unless the line says so.
 | matched pool refuses a join (+red); zoo-retirement records; A22.10 correction | 85fb0d46 | full suite (join paths). Cloud 2026-12-05: test_phase_b_models 62 passed; ruff clean. |
 | heterogeneous_microcircuit local loop (a208a598, numbers identical) + zoo Population/HH cell retired, hodgkin_huxley dormancy row (9afeab67) | a208a598, 9afeab67 | full suite; run_selfchecks (neuron_zoo + heterogeneous_microcircuit self-checks changed: thread-race sections removed); amdahl_gate (per-object path list still names neuron_zoo.py, which survives). Cloud 2026-12-05: both self-checks OK; dormancy gate OK; g0c/r2/h01/phase_b tests 167 passed; ruff clean. |
 | readout_zoo dated P3 exemption (A+B option 2; expiry G8 close or final battery) + static red | fac7d973 | full suite. Cloud 2026-12-05: the red passed. |
+- 2026-12-05 readout widening R2.1 (readout/block_rank.py, tests/test_block_rank_widening.py): new module has NO
+  live caller (dormancy gate, import manifest and move/region gates not run); needs a dated EXEMPT row or a caller
+  once C+D rule on R2.1. Reachable red kept as strict xfail citing the note. Only this test file was run (9 pass,
+  2 xfail).
