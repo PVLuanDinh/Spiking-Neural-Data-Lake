@@ -443,3 +443,19 @@ writing tap must change R-b8's equality") names no element, so no pre-data note 
 only in code. pool_selection.FAULTS keeps `writing_tap` (no campaign job runs it; one that did would now stop on
 guard 2).
 
+
+*Dated 2026-12-05 ~05:05Z, results of the three rulings above (cloud machine, code only):*
+- **Writing tap (b) is not reachable through beta.** The beta[0, 0] tap was built and run before commit: it changes
+  none of GROWER_KEYS, because arm (a)'s outputs read the grower's rates (W, b), not its beta, and the next refit
+  re-solves beta. The beta fault was withdrawn (not committed). Every write that reaches arm (a) between refits is
+  to W or b, which guard 2 digests, so on this fixture `check_tap_read_only`'s own red is DORMANT behind guard 2.
+  Committed: the test asserts guard 2's refusal of the W-writing tap; its `check_tap_read_only` line stays red
+  until the reviewers choose between a P3 dormancy row for the diagnostic's red and another plant.
+- **Late taps (built):** the test derives late from the replay's own refit schedule (the largest offset with no
+  refit in (b, b + late], 3 on this fixture, refits at events 12, 16, 20, ...) and asserts the gap is refit-free;
+  claims unchanged; both pass.
+- **Cut 47 bound is not derivable as stated.** The final refit is at event 48, after every event's transition is
+  buffered, so "a cut after the last event buffered before the final refit" refuses nothing here. Measured: a
+  mutated suffix from cut c changes the final W for c in {40, 41, 44} and not for {42, 43, 45, 46, 47} — not
+  monotone in c, so it depends on the drawn mutation (seed + cut), not on buffering. Not built; back to reviewers.
+- **L1c Amendment 4:** seed 1001 missed (section 6 of l1c-online-readout.md); the claim goes to the owner.

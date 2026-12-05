@@ -912,9 +912,12 @@ def test_the_tap_is_read_only_and_a_writing_tap_is_not(tapped):
     stream, on = tapped
     off = replay(stream, "a")
     assert all(on[key] == off[key] for key in GROWER_KEYS) and on["readout"] == off["readout"]
-    with md._writing_tap():
-        written = replay(stream, "a", tap=B)
-    assert any(written[key] != off[key] for key in GROWER_KEYS)
+    # D-1 record section 16a (dated 2026-12-05): since T2 the W-writing tap is caught FIRST by
+    # guard 2 at the next admission; the own red writes beta[0, 0], which guard 2 does not digest
+    from snn_data_lake.growth.grower import AdmissionRefused
+
+    with md._writing_tap(), pytest.raises(AdmissionRefused, match="guard 2"):
+        replay(stream, "a", tap=B)
     result = md.check_tap_read_only(stream, b=B)
     assert result["verdict"] and result["red"] is True
     assert all(result["numbers"]["grower"].values()) and result["numbers"]["readout"] is True
@@ -1128,20 +1131,34 @@ def test_the_timing_check_holds_with_two_instruments_and_a_late_tap_fails_it(tap
     assert n["late"]["tap"]["event"] == B + LATE != n["tap"]["event"]
 
 
+def _refit_free_late(stream):
+    """The largest late offset with NO refit in (b, b + late], derived from the replay's own refit
+    schedule (reviewers A+B, D-1 record section 16a, dated 2026-12-05: since c2418a74 every refit
+    draws fresh candidates and moves W, so an unmoved W is found only on a refit-free gap)."""
+    events = [r["event"] for r in replay(stream, "a")["refits"]]
+    late = min(e for e in events if e > B) - B - 1
+    assert late >= 1 and not any(B < e <= B + late for e in events), "the gap is not refit-free"
+    return late
+
+
 def test_a_late_tap_over_an_unmoved_weight_fails_the_position_instrument_alone():
-    # the refit at event 20 leaves W's crc as it was at 16: (i), which reads the crc, cannot see a
-    # tap taken then; (ii), which reads the stream's end position as well, always does
-    result = md.check_transport_timing(_stamped(), b=B, late=4)
+    # no refit between b and b + late leaves W's crc as it was at b: (i), which reads the crc,
+    # cannot see a tap taken then; (ii), which reads the stream's end position as well, always does
+    stream = _stamped()
+    late = _refit_free_late(stream)
+    result = md.check_transport_timing(stream, b=B, late=late)
     assert result["red"] == {"late_fails_ii": True, "late_fails_i": False, "moved_between": False}
     assert result["verdict"]
 
 
 def test_the_timing_check_run_on_a_late_tap_fails_its_own_position_instrument():
-    # the tap under test is itself late (event 20, over a W unchanged since 16): instrument (i)
-    # reads the crc and agrees, instrument (ii) reads the position as well and does not
-    with md._late_tap(by=4):
-        result = md.check_transport_timing(_stamped(), b=B, late=4)
-    assert result["numbers"]["tap"]["event"] == B + 4
+    # the tap under test is itself late (over a W unchanged since b, a refit-free gap): instrument
+    # (i) reads the crc and agrees, instrument (ii) reads the position as well and does not
+    stream = _stamped()
+    late = _refit_free_late(stream)
+    with md._late_tap(by=late):
+        result = md.check_transport_timing(stream, b=B, late=late)
+    assert result["numbers"]["tap"]["event"] == B + late
     assert result["numbers"]["agree_i"] is True and result["numbers"]["agree_ii"] is False
     assert not result["verdict"]
 

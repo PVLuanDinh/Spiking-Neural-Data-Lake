@@ -538,3 +538,8 @@ the claim to the owner; that is an honest risk, not a reason to change the form.
 Only the seeds change, by a fixed rule: the first two unused seeds of the next thousand, 1000 and 1001. Whatever
 they show stands. If either misses 0.05 the claim reopens and goes to the owner with the numbers; no further seed
 swap and no threshold change. The sign-flip red keeps seeds 0 and 1 while it passes.
+
+**Result (2026-12-05 ~05:00Z, head 6151b291, cloud machine, run after the rule above was pushed):** seed 1000
++0.2345, seed 1001 **-0.0017**. Seed 1001 misses 0.05 (and reads below the batch-only engine). **The claim reopens
+and goes to the owner**; no further seed swap, no threshold change. The in-tree test now names seeds 1000 and 1001
+and is RED until the owner rules.

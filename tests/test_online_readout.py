@@ -28,7 +28,9 @@ def _run(seed, readout, gate=None, n=600):
 
 @pytest.mark.parametrize("kind", ["delta"])
 def test_under_a_closed_gate_the_online_readout_beats_the_stale_one(kind):
-    for seed in (0, 1):
+    # L1c Amendment 4 (dated 2026-12-05, pre-data): seeds {0, 1} -> {1000, 1001} by a fixed rule
+    # after c2418a74 (per-batch refit seeding); seed 1001 missed; claim reopened with the owner
+    for seed in (1000, 1001):
         base = _run(seed, None, ClosingGate(3))
         live = _run(seed, OnlineReadout(kind), ClosingGate(3))
         b, acc_live = base.state()["live_accuracy"], live.state()["live_accuracy"]
