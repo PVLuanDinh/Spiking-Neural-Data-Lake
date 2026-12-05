@@ -1,0 +1,88 @@
+obscura  r0   0.51s    5502c hit=True https://quotes.toscrape.com/
+fetch    r0   2.05s    3123c hit=True https://quotes.toscrape.com/
+obscura  r0   0.66s    1751c hit=True https://quotes.toscrape.com/js/
+fetch    r0   2.22s    1670c hit=True https://quotes.toscrape.com/js/
+obscura  r0   0.87s     347c hit=False https://quotes.toscrape.com/js-delayed/
+fetch    r0   2.08s     207c hit=False https://quotes.toscrape.com/js-delayed/
+obscura  r0   0.92s    1718c hit=True https://quotes.toscrape.com/scroll
+fetch    r0   2.31s    1645c hit=True https://quotes.toscrape.com/scroll
+obscura  r0   0.93s   22036c hit=True https://books.toscrape.com/
+fetch    r0   1.79s   10735c hit=True https://books.toscrape.com/
+obscura  r0   0.63s   10489c hit=True https://news.ycombinator.com/
+fetch    r0   1.99s   10494c hit=True https://news.ycombinator.com/
+obscura  r0   2.16s   58400c hit=True https://en.wikipedia.org/wiki/Web_scraping
+fetch    r0   2.30s   64259c hit=True https://en.wikipedia.org/wiki/Web_scraping
+obscura  r0   0.89s   37974c hit=True https://docs.python.org/3/library/json.html
+fetch    r0   1.71s   42513c hit=True https://docs.python.org/3/library/json.html
+obscura  r0   4.77s   45956c hit=True https://github.com/h4ckf0r0day/obscura
+fetch    r0   4.34s   41935c hit=True https://github.com/h4ckf0r0day/obscura
+obscura  r0   1.16s    6336c hit=True https://vuejs.org/
+fetch    r0   2.14s    6562c hit=True https://vuejs.org/
+obscura  r0   1.48s   16024c hit=True https://react.dev/
+fetch    r0   1.89s   13469c hit=True https://react.dev/
+fetch    r1   1.82s    3123c hit=True https://quotes.toscrape.com/
+obscura  r1   0.49s    5502c hit=True https://quotes.toscrape.com/
+fetch    r1   2.29s    1670c hit=True https://quotes.toscrape.com/js/
+obscura  r1   0.65s    1751c hit=True https://quotes.toscrape.com/js/
+fetch    r1   1.94s     207c hit=False https://quotes.toscrape.com/js-delayed/
+obscura  r1   0.81s     347c hit=False https://quotes.toscrape.com/js-delayed/
+fetch    r1   1.94s    1645c hit=True https://quotes.toscrape.com/scroll
+obscura  r1   0.99s    1718c hit=True https://quotes.toscrape.com/scroll
+fetch    r1   1.85s   10735c hit=True https://books.toscrape.com/
+obscura  r1   0.89s   22036c hit=True https://books.toscrape.com/
+fetch    r1   2.20s   10494c hit=True https://news.ycombinator.com/
+obscura  r1   0.63s   10489c hit=True https://news.ycombinator.com/
+fetch    r1   1.98s   64259c hit=True https://en.wikipedia.org/wiki/Web_scraping
+obscura  r1   2.06s   58400c hit=True https://en.wikipedia.org/wiki/Web_scraping
+fetch    r1   1.89s   42513c hit=True https://docs.python.org/3/library/json.html
+obscura  r1   0.89s   37974c hit=True https://docs.python.org/3/library/json.html
+fetch    r1   3.20s   41414c hit=True https://github.com/h4ckf0r0day/obscura
+obscura  r1   4.52s   45956c hit=True https://github.com/h4ckf0r0day/obscura
+fetch    r1   2.00s    5283c hit=True https://vuejs.org/
+obscura  r1   0.98s    6336c hit=True https://vuejs.org/
+fetch    r1   2.06s   13469c hit=True https://react.dev/
+obscura  r1   1.38s   16024c hit=True https://react.dev/
+obscura  r2   0.48s    5502c hit=True https://quotes.toscrape.com/
+fetch    r2   2.07s    3123c hit=True https://quotes.toscrape.com/
+obscura  r2   0.64s    1751c hit=True https://quotes.toscrape.com/js/
+fetch    r2   2.05s    1670c hit=True https://quotes.toscrape.com/js/
+obscura  r2   0.84s     347c hit=False https://quotes.toscrape.com/js-delayed/
+fetch    r2   1.96s     207c hit=False https://quotes.toscrape.com/js-delayed/
+obscura  r2   0.93s    1718c hit=True https://quotes.toscrape.com/scroll
+fetch    r2   2.14s    1645c hit=True https://quotes.toscrape.com/scroll
+obscura  r2   0.85s   22036c hit=True https://books.toscrape.com/
+fetch    r2   2.22s   10735c hit=True https://books.toscrape.com/
+obscura  r2   0.63s   10489c hit=True https://news.ycombinator.com/
+fetch    r2   2.62s   10494c hit=True https://news.ycombinator.com/
+obscura  r2   2.07s   58400c hit=True https://en.wikipedia.org/wiki/Web_scraping
+fetch    r2   1.90s   64259c hit=True https://en.wikipedia.org/wiki/Web_scraping
+obscura  r2   0.78s   37974c hit=True https://docs.python.org/3/library/json.html
+fetch    r2   1.85s   42513c hit=True https://docs.python.org/3/library/json.html
+obscura  r2   4.16s   45956c hit=True https://github.com/h4ckf0r0day/obscura
+fetch    r2   3.58s   41403c hit=True https://github.com/h4ckf0r0day/obscura
+obscura  r2   0.98s    6336c hit=True https://vuejs.org/
+fetch    r2   1.82s    5283c hit=True https://vuejs.org/
+obscura  r2   1.43s   16024c hit=True https://react.dev/
+fetch    r2   2.04s   13469c hit=True https://react.dev/
+
+=== per page (hits/3, median s, median chars)
+  https://quotes.toscrape.com/ | obscura: 3/3 0.49s 5502c | fetch: 3/3 2.05s 3123c
+  https://quotes.toscrape.com/js/ [JS] | obscura: 3/3 0.65s 1751c | fetch: 3/3 2.22s 1670c
+  https://quotes.toscrape.com/js-delayed/ [JS] | obscura: 0/3 0.84s 347c | fetch: 0/3 1.96s 207c | <- INSTRUMENT FAIL (marker found by neither), excluded
+  https://quotes.toscrape.com/scroll [JS] | obscura: 3/3 0.93s 1718c | fetch: 3/3 2.14s 1645c
+  https://books.toscrape.com/ | obscura: 3/3 0.89s 22036c | fetch: 3/3 1.85s 10735c
+  https://news.ycombinator.com/ | obscura: 3/3 0.63s 10489c | fetch: 3/3 2.20s 10494c
+  https://en.wikipedia.org/wiki/Web_scraping | obscura: 3/3 2.07s 58400c | fetch: 3/3 1.98s 64259c
+  https://docs.python.org/3/library/json.html | obscura: 3/3 0.89s 37974c | fetch: 3/3 1.85s 42513c
+  https://github.com/h4ckf0r0day/obscura | obscura: 3/3 4.52s 45956c | fetch: 3/3 3.58s 41414c
+  https://vuejs.org/ [JS] | obscura: 3/3 0.98s 6336c | fetch: 3/3 2.00s 5283c
+  https://react.dev/ [JS] | obscura: 3/3 1.43s 16024c | fetch: 3/3 2.04s 13469c
+
+=== totals (excluding instrument failures)
+  obscura  hits 30/30  median 0.92s
+  fetch    hits 30/30  median 2.05s
+
+rule (a) hits obscura>=fetch: True   rule (b) median <= 0.5x fetch: True
+VERDICT: ADD to auto ladder
+
+[exited with code 0]
