@@ -672,6 +672,14 @@ Both confirmed the build against the settled rule; choices 2 to 5 of 18a stand a
    restart-surviving C: the count an uninterrupted process would hold). The four tests that pinned the
    capped length (three in tests/test_gap4_append_counter.py, one in tests/test_gap4_fold_count.py) now
    pin the pair count and name this section.
+Confirmed by A and B at ea42ddf7 (19:28Z), item 3's wider subtraction included. Two lines added with
+the confirmation: (A) if one of the trailing refused events later PASSES its checks, the count runs a
+few pairs high, the safe side. (B) Resync rows written by the earlier build b58e9f10 lack `fold_total` /
+`fold_refused`, and the key-missing branch would fail on them; no home holds such a row, since
+`install()` still refuses the live store and that build never ran outside fixtures.
+Still owed on step 11 (A's list): the old-blob red, the hydrated OD-9 variant, the checkpoint member for
+windowed boots, the fingerprints on Luan's machine, and Luan's own yes before any first write on the
+live lake.
 **Owed, dated 2026-12-05:** (i) a closed form for the boundary counter before scale (it walks one step
 per boundary from zero after a resync); (ii) the tighter k + 1 count, to be built at the first resync row
 with boundaries_passed >= 2; (iii) `test_restart_hydrated_buffer_and_next_refit_equal_the_uninterrupted_twin`

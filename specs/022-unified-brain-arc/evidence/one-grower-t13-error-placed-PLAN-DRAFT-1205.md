@@ -1,9 +1,16 @@
-# One-grower T13: an error-directed candidate draw. PRE-DATA PLAN, DRAFT r2 (2026-12-05)
+# One-grower T13: an error-directed candidate draw. PRE-DATA PLAN, r2 FROZEN 2026-12-05 19:30Z
 
-Status: DRAFT r2 for reviewers A and B (r1 at 828ea7d3 was challenged by both before freeze; r2 folds
-their points and the controls they settled 18:56Z). NOT in force. Nothing is built and no seed has been
-run. No seed runs until both reviewers confirm this text and it is re-dated as frozen; the board lines of
-section 6 are PENDING-REVIEW until then.
+Status: FROZEN. Reviewers A and B confirmed r2 and its folds (19:09Z, 19:28Z; r1 at 828ea7d3 was
+challenged by both and is replaced). The file keeps its DRAFT name so earlier references resolve.
+FREEZE LINE, 2026-12-05 19:30Z: the text below is in force as written at this commit; no seed had run
+when it was frozen. Board: SEEDS.md at 94 lines, sha256
+7b542021eedd127b10e6a12df584e4cd978e183e4153be8b30f6ec1121ec52a2; L91 dev 9752-9759, L92 confirmatory
+9720-9743, L93 reserve 9744-9751; no collision (SHOWCASE-EXP's largest used seed is 9711). Named risk:
+SHOWCASE's same64/run_shuf.py accepts any --seed, so a future S64-SHUF run at s >= 20 would reach 9720.
+What may run now: the dev block 9752-9759 only, in the cloud. The confirmatory block waits for the dated
+VALUES LINE of section 6 (every fixed value, the width, `a`, R's dev mean, the 10% in units beside the
+block size, the SD bound, N) and the reviewers' read of it. Any change to this text is a dated amendment
+below it, written before the data it applies to.
 What this is and is not (A and B): T13 here is an ERROR-DIRECTED DRAW. It does NOT discharge the design
 row's "placement's first consumer": no map position is read, so the provisional map positions keep their
 no-consumer mark and their dated expiry. The map reading stays owed after G4 Part B records a density.
@@ -116,9 +123,8 @@ how often the parent cell was the planted one (E) and the unclaimed bin.
 
 ## 6. Seeds (board lines entered by the coordinator, PENDING-REVIEW; none runs before the freeze)
 
-HOLD (B, 19:09Z): the freeze date and the dev run wait for the board thread's answer on the range of s in
-SHOWCASE-EXP's 9700 + s (if s reaches 20 to 59, these three blocks collide and move).
-SEEDS.md at 93 lines, sha256 70a2a4be8dd1e422dd5e9640ba4d65dc5a79d24ac82f51b53b92bff69e1b419b:
+The 19:09Z hold (range of s in SHOWCASE-EXP's 9700 + s) is lifted: the board found no collision (freeze
+line above). Board lines:
 - L91, dev block 9752-9759 (moved from r1's 9700-9707: SHOWCASE-EXP uses label-shuffle seeds 9700 + s).
   Sizing and the fixed values of section 3 only. Nothing from it is ever a reading.
 - L92, confirmatory block 9720-9743 (24 seeds). L93, reserve 9744-9751.
@@ -134,7 +140,7 @@ SEEDS.md at 93 lines, sha256 70a2a4be8dd1e422dd5e9640ba4d65dc5a79d24ac82f51b53b9
   .05) for the smallest effect, which keeps the conjunction at about .8 if the three were independent
   (they share E, so this is the cautious side). If that N is above 32, the plan returns to the reviewers
   before any confirmatory seed. Reserve seeds only complete the sized N, in order, never replace a seed.
-- Order: dev block; a dated freeze line here with every fixed value, the width, `a`, R's dev mean, N;
+- Order: dev block; a dated VALUES LINE here with every fixed value, the width, `a`, R's dev mean, N;
   the reviewers' read; then the confirmatory block in one launch. No look before all sized seeds ran.
 
 ## 7. Dispositions
