@@ -155,6 +155,13 @@ W_real (owner's machine). (3) [built at the next commit: `--seeds ... --out ... 
 - **Re-read owed when PR 32 lands (A and B).** "An unrestored boot re-forms boot 1" is an inference. When B8 lands
   (guard 789a17d8, default flip 80483f6e), the re-read MEASURES it: a second boot with restore skipped, compared
   field by field with boot 1.
+- **Re-read MEASURED on PR 32's head 93042197 (B8 built; cloud, throwaway homes, seed 0, 100 ticks per boot,
+  2026-12-05 ~09:30Z).** Two arms: B8 default (restore on) and NORD_TIME_CELLS_RESTORE=0. In both, boot 2's ten
+  episodes differ from boot 1's in `what` and `affect` only, exactly as on main. So the time-cell/coverage restore is
+  not what makes boot 2 differ: other restored state does. A boot that restores nothing (the same seed on an empty
+  home) reproduces boot 1's ten episodes exactly in both arms. So the inference is now a measurement: wherever a boot
+  writes into a carried lake without restoring, it re-forms boot 1 byte for byte (1.4 (d)), and only F3's session
+  slot keeps those writes distinct. F2's and F3's constructions, bars and premise test stand unchanged under B8.
 
 ### Live-lake scan for A1/A2 (read-only, owner's machine, reported 2026-12-05 ~09:12Z)
 
