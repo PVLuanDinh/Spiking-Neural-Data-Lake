@@ -20,10 +20,12 @@ import sys
 import numpy as np
 from scipy import stats
 
-BM_PATHS = 400_000
+BM_PATHS = 2_000_000  # A14 09:46Z: at least 10x the largest guard run (200,000 re-run)
 BM_SEED = 20261106
 REPS = 20_000
 SIM_SEED = 1106
+RERUN_SEED = 20261205  # A14 09:43Z item 3: the one 200,000-rep re-run of a failing guard
+RERUN_REPS = 200_000
 CHUNK = 50_000
 
 
@@ -124,7 +126,8 @@ def simulate(n_cap, mu, sigma, alpha, delta, sigma_plan, reps=REPS, heavy=False,
     return tally, float((cross_at >= 0).mean()), ns, cs
 
 
-def guard(delta, sigma_plan, alpha=0.025, m=1, reps=REPS):
+def guard(delta, sigma_plan, alpha=0.025, m=1, reps=REPS, seed_base=SIM_SEED):
+    """seed_base: SIM_SEED for the guard; RERUN_SEED for A14 09:43Z item 3's one re-run."""
     target = 1.0 - 0.2 / m
     d = delta / sigma_plan
     nf = n_fixed(d, alpha, target)
@@ -132,20 +135,30 @@ def guard(delta, sigma_plan, alpha=0.025, m=1, reps=REPS):
     sim = simulate
     while True:
         outcome, _, ns, cs = sim(
-            n_cap, delta, sigma_plan, alpha, delta, sigma_plan, reps=reps, seed=SIM_SEED + 1
+            n_cap, delta, sigma_plan, alpha, delta, sigma_plan, reps=reps, seed=seed_base + 1
         )
         if outcome["efficacy"] >= target:
             break
         n_cap += 1
-    null, null_rej, ns, cs = sim(n_cap, 0.0, sigma_plan, alpha, delta, sigma_plan, reps=reps)
+    null, null_rej, ns, cs = sim(
+        n_cap, 0.0, sigma_plan, alpha, delta, sigma_plan, reps=reps, seed=seed_base
+    )
     alt, _, _, _ = sim(
-        n_cap, delta, sigma_plan, alpha, delta, sigma_plan, reps=reps, seed=SIM_SEED + 5
+        n_cap, delta, sigma_plan, alpha, delta, sigma_plan, reps=reps, seed=seed_base + 5
     )
     alt_h, _, _, _ = sim(
-        n_cap, delta, sigma_plan, alpha, delta, sigma_plan, reps=reps, heavy=True, seed=SIM_SEED + 2
+        n_cap,
+        delta,
+        sigma_plan,
+        alpha,
+        delta,
+        sigma_plan,
+        reps=reps,
+        heavy=True,
+        seed=seed_base + 2,
     )
     null_h, null_rej_h, _, _ = sim(
-        n_cap, 0.0, sigma_plan, alpha, delta, sigma_plan, reps=reps, heavy=True, seed=SIM_SEED + 3
+        n_cap, 0.0, sigma_plan, alpha, delta, sigma_plan, reps=reps, heavy=True, seed=seed_base + 3
     )
     mcse_a = math.sqrt(alpha * (1 - alpha) / reps)
     mcse_p = math.sqrt(target * (1 - target) / reps)

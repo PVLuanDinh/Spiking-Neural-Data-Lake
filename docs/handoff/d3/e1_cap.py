@@ -25,7 +25,7 @@ from collections import defaultdict
 import numpy as np
 from scipy import stats
 
-SEQ_SHA12 = ("0fbdedf730f6", "d89185d585b2")  # r1 (A8 pin); r2 draft, A8 (d) remedy
+SEQ_SHA12 = ("0fbdedf730f6", "46fefaccf24c")  # r1 (A8 pin); r2 draft, A8 (d) remedy
 
 
 def load_seq(path):
@@ -64,6 +64,28 @@ def per_seed(mc, stream, a, b, seeds):
     )
 
 
+def sized(seq_design, label, delta, sigma, m, reps, ni):
+    """One contrast's guard; on r2, a FAIL gets A14 09:43Z item 3's one 200,000-rep re-run (final).
+    Returns the cap (the higher of the two when re-run)."""
+    g = seq_design.guard(delta, sigma, alpha=ALPHA, m=m, reps=reps)
+    print(
+        f"{label}sigma_plan {sigma:.4f} delta {delta:.4f}{' (NI)' if ni else ''} "
+        f"n_fixed {g['n_fixed']} n_cap {g['n_cap']} looks {g['looks']} "
+        f"guard {g['GUARD']} null {g['null_reject']:.4f} power {g['power']:.4f}"
+    )
+    if g["GUARD"] == "PASS" or not hasattr(seq_design, "RERUN_SEED"):
+        return g["n_cap"]
+    r = seq_design.guard(
+        delta, sigma, alpha=ALPHA, m=m, reps=seq_design.RERUN_REPS, seed_base=seq_design.RERUN_SEED
+    )
+    print(
+        f"    RE-RUN (final) at {seq_design.RERUN_REPS} reps, seed base {seq_design.RERUN_SEED}: "
+        f"n_cap {r['n_cap']} guard {r['GUARD']} null {r['null_reject']:.5f} "
+        f"power {r['power']:.4f}{'' if r['GUARD'] == 'PASS' else ' -> RETURNS TO THE REVIEWERS'}"
+    )
+    return max(g["n_cap"], r["n_cap"])
+
+
 def main(argv):
     mc, drive = load(argv[0])
     seq_design = load_seq(argv[1])
@@ -73,7 +95,7 @@ def main(argv):
     ucf = math.sqrt((n_p - 1) / stats.chi2.ppf(0.20, n_p - 1))
     print(f"pilot seeds {seeds}, upper-confidence factor {ucf:.4f}, guard reps {reps}")
     rm_required = {}
-    for s in ("rank1", "multi", "wake"):
+    for s in [s_ for s_ in ("rank1", "multi", "wake") if s_ in drive]:
         d = float(np.mean(drive[s]))
         rm_required[s] = abs(d - K) / K > 0.02
         print(
@@ -94,13 +116,13 @@ def main(argv):
         ("T3b", "broken", "best_single", False),
     ]
     fam = {"F_M": [], "F_T": []}
-    for s in ("rank1", "multi"):
+    for s in [s_ for s_ in ("rank1", "multi") if s_ in drive]:
         fam["F_M"] += [(n, s, a, b, ni) for n, a, b, ni in fm]
         if rm_required[s]:
             fam["F_M"].append(("RM", s, "adapt", "ratematched", False))
         fam["F_T"] += [(n, s, a, b, ni) for n, a, b, ni in ft]
     caps = {}
-    for name, members in fam.items():
+    for name, members in [(n_, m_) for n_, m_ in fam.items() if m_]:
         m = len(members) + (M_E2_FM if name == "F_M" else M_E2_FT)
         print(f"== {name}: m = {m}, target power {1 - 0.2 / m:.4f}")
         for c, s, a, b, ni in members:
@@ -108,21 +130,18 @@ def main(argv):
             sd = float(np.std(x, ddof=1))
             sigma = sd * ucf
             delta = NI_MARGIN if ni else max(FLOOR, 0.5 * float(np.mean(x)))
-            g = seq_design.guard(delta, sigma, alpha=ALPHA, m=m, reps=reps)
-            caps[(name, c, s)] = g["n_cap"]
-            print(
-                f"{c:4s} {s:5s} {a}-{b}: mean {np.mean(x):+.4f} sd {sd:.4f} "
-                f"sigma_plan {sigma:.4f} delta {delta:.4f}{' (NI)' if ni else ''} "
-                f"n_fixed {g['n_fixed']} n_cap {g['n_cap']} looks {g['looks']} "
-                f"guard {g['GUARD']} null {g['null_reject']:.4f} power {g['power']:.4f}"
-            )
-    print(f"E1 CAMPAIGN CAP = {max(caps.values())} (max over contrasts)")
+            label = f"{c:4s} {s:5s} {a}-{b}: mean {np.mean(x):+.4f} sd {sd:.4f} "
+            caps[(name, c, s)] = sized(seq_design, label, delta, sigma, m, reps, ni)
+    if caps:
+        print(f"E1 CAMPAIGN CAP = {max(caps.values())} (max over contrasts)")
     for b in ("const", "ratematched"):
         x = per_seed(mc, "wake", "adapt", b, seeds)
-        print(
-            f"wake pilot d_{b}: per-seed {np.round(x, 4).tolist()} "
-            f"mean {np.mean(x):+.4f} (not sized)"
-        )
+        print(f"wake pilot d_{b}: per-seed {np.round(x, 4).tolist()} mean {np.mean(x):+.4f}")
+    # A14 09:43Z item 4: the wake rate-matched contrast, same rule, m = 2 (both wake contrasts)
+    x = per_seed(mc, "wake", "adapt", "ratematched", seeds)
+    sd = float(np.std(x, ddof=1))
+    label = f"WAKE RM wake  adapt-ratematched: mean {np.mean(x):+.4f} sd {sd:.4f} "
+    print(f"WAKE CAP = {sized(seq_design, label, NI_MARGIN, sd * ucf, 2, reps, True)}")
     return 0
 
 
