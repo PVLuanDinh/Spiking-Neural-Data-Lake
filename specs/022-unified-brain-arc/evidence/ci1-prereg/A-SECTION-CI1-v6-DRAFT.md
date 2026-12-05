@@ -270,3 +270,20 @@ plant (R4.8) is CONFIRMED by both. Built in the cloud on synthetic fixtures only
   " runner:OLD12>NEW12 script:OLD12>NEW12" (both fields always written); it prints the exact line. Stub-tested: a
   runner change at the same head refused, then kept with the printed line; a head change after it needs the files and
   both tool fields.
+
+## r5 (DRAFT): step 6 claim analysis and the owner's seed cap (owes both cloud reviewers' re-read)
+
+- R5.1 OWNER VALUE, 2026-12-05 08:32Z (Luan, decision card relayed by the coordinator): the counted-seed CAP of s9
+  is **16**. Stated with the card: if calibration's measured SD means 16 cannot reach power .80 at the 3 pp effect,
+  `ci1_claim.py design` reports INCONCLUSIVE-BY-DESIGN and the cap returns to the owner BEFORE any counted seed.
+- R5.2 The claim analysis is `ci1_claim.py` (this folder; s5 endpoints, g, VOID bound, s9 single-bar OBF design). Round 1
+  (both reviewers CHALLENGE on bf942ef9) folded: n0 = the fixed-sample n with looks {max(5, ceil(n0/2)), n0, cap};
+  guard (a) with futility OFF; mde beside every verdict, RED-AT-CAP only when mde <= 3 pp else INCONCLUSIVE; interim
+  FUTILE ("a 3 pp surplus is ruled out at look k") only where the look's mde <= 3 pp, RED (R-A) only for t vs 0 <= -c_k;
+  design frozen once (`design --write`), `decide --design FILE` prints its sha256; exact t(0.80, df); VOID read only at
+  registered looks; F's max-over-t note. Example output for reviewer A's re-read (s_pilot 0.02, cap 16, NOT a
+  measured SD): sigma_plan 0.0346, n0 10, looks [5, 10, 16], c_k [8.78, 2.58, 1.81], power 0.942, planted-null PASS
+  rate 0.0542 at x1/x2/x0.5 (equal by construction: the t statistic is sigma-free and the guard reuses one stream;
+  0.0542 is 2.8 MC SE above .05 at 20,000 draws, inside the 1.5 x ALPHA gate).
+- R5.3 Owed before seed 1 of the counted block: both re-reads of R5.2; `design --s-pilot <calibration sd_g> --cap 16
+  --write` after calibration and its sha256 pinned here.
