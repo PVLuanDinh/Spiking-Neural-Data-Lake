@@ -27,9 +27,11 @@ NOT asked of Luan. It may be asked only when every "Blocked until" line below is
    measured on), cited as "pool-level streams only" and "posed stream only".
 3. **What was NOT shown (expected wording if the wake read is INCONCLUSIVE):** "No-harm on the brain's own wake
    stream was not shown. At the decided margin (0.10 memory capacity against a rate-matched constant threshold) the
-   wake read would need several hundred seeds (pilot sizing: 923 at 600 percepts, 460 at 1,200), more than the
-   campaign's 106. The wake stream measured is the brain's default safe stimulus, not real frames. The no-harm case
-   rests on the snapshot rehearsal alone."
+   wake read did not fit the campaign's 106 seeds at any length tried (pilot sizing: 923 at 600 percepts, 460 at
+   1,200, 107 at 2,400, 163 at 4,800). On the pilot seeds at 2,400 and 4,800 percepts the adaptive threshold held
+   LESS memory capacity than a constant threshold set to the same firing rate (by 0.23 and 0.16 on average), while
+   holding more than the current threshold 1.0. The wake stream measured is the brain's default safe stimulus, not
+   real frames. The no-harm case rests on the snapshot rehearsal alone."
 4. **Before anything is written:** a backup of brain_lake.bin; the rehearsal's numbers; failure keeps the legacy
    point, never a fresh pool; how to go back (restore the kept constant-threshold record).
 5. **The question to Luan, on its own line:** "Re-bind the live brain's reservoir to the adaptive threshold at the
