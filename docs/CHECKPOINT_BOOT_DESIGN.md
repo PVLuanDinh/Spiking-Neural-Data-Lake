@@ -180,3 +180,45 @@ version number instead of `code_fp`.
 - Q2: audit cadence: every 16th CK boot (recommended), or another figure?
 - Q3: is `code_fp` over whole module sources too coarse (home.py changes often, each change = one
   full walk)? Recommended: accept it; a narrower fingerprint is a later optimisation.
+
+## r2: joint text decided by reviewers A and B (three rounds, 2026-12-05), in build order
+This section supersedes r1 wherever they differ.
+1. **Torn-tail fix first, own commit** (an exposure on today's build). Frames carry no checksum, so one
+   damaged length field mid-lake reads as a torn tail and the next construction truncated everything
+   after it; r1's override ("does the full walk") would have done it on purpose. Now `append` and
+   `extend` enforce a pinned frame cap `_MAX_FRAME`; the boot pass truncates only when the unreadable
+   remainder is smaller than one capped frame, after copying the cut bytes, fsynced, to
+   `<lake>.torn.<offset>`; otherwise `TornFrameRefused`. A crashed bulk `extend` that leaves more than
+   one capped frame unreadable refuses (the safe direction). The cap must sit above the largest frame
+   any writer produces today; it is chosen from a read-only read of the owner lake copy's largest frame
+   (`max_frame.py`), and is 256 MiB provisionally. A high cap leaves an end zone where mid-file damage
+   still reads as torn; the sidecar copy is what makes that zone recoverable. Red: flip a length field
+   mid-lake, file size unchanged. No build truncates below a known E under any flag. Built: 6ab53234.
+2. **One measurement before the first checkpoint commit**: boot with the eight walks merged into one
+   pass, same lake copy, keeping piece 2's bounded memory. If it meets the bar (<= 50% of today's boot)
+   the checkpoint waits, with a pinned trigger to come back (a boot time on the live lake: a merged pass
+   is still a full decode, fine at 8M, about 15 minutes at 10x); if not, the number is the recorded
+   reason for the cache. Landing bar measured on a stable code fingerprint.
+3. **Changed or shortened prefix: refuse with override**, loud exit code. The override is one-shot and
+   bound to the finding (its value is the reported block or digest), recorded durably; the old
+   checkpoint is kept. Described as a tripwire, not a never-forget guarantee.
+4. **Identity = inode**, with a read-only check of the D: file system and a red that every lake rewrite
+   goes through a replace. The hash pass uses chunked reads that close between chunks, identity checked
+   at each reopen; if it moved, full walk. On identity mismatch: full walk, old checkpoint kept as one
+   capped copy, boot reports what it described (records, E). No refusal there, no new write inside
+   consolidation.
+5. **Audit**: the first boot using a checkpoint under a new code fingerprint is always an audit boot,
+   then every 16th; a battery switch forces it. Every-boot cross-checks: episode index counts per kind
+   equal tag counts; fingerprint count equals n.
+6. **Code fingerprint**: whole-module sources; a static red that the import closure of the deriving
+   functions is inside the list; plus non-source inputs (registered kinds, strictness flags, env
+   switches).
+7. **One E for all sections**, captured once, red with a concurrent appender; the checkpoint is
+   rewritten only past a pinned tail share; `.refused` and superseded copies are capped; "present but
+   unreadable" is distinct from "absent" (R6).
+8. **Luan's own yes each time**: the first live boot on the torn-tail commit and on the checkpoint
+   build, and every override use on the live home (never under the standing delegation). Backup
+   instructions must say that restoring by copy-over trips the refusal.
+
+Losing positions, recorded: not now / report-only (Q1); refusal when a rewrite retires the checkpoint;
+a plain every-16th audit without the first-use audit (Q2).
