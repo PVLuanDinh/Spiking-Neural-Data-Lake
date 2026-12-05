@@ -826,3 +826,17 @@ help this readout as configured.
   especially R1.4's width rule, R1.17-R1.19's recurrence legs and R1.18's widening law).
 - **The c1d population dev check (seeds 9960, 9961) still runs**, and its record carries: *"a problem may be unsolved
   because of the read window, so units grown to fix it may be fixing the reader."*
+
+### R1.22 Recurrence census ruling, dated 2026-12-05 (reviewers C and D; doc only, nothing run)
+
+Finding (PR 31 at 063b6f3e, posed code 9ae29fd4, seeds 100-107, read by C and D): the reservoir's recurrent wiring
+cannot affect any one-turn posed problem as built. ii.xor, ii.twin, aii, c1d and ac1d are BLIND on 8 of 8 seeds,
+because the read is the first tick after a reset. On the three-turn problems (i.*, U, U_S) recurrence reaches the read
+lines; whether it changes their answers is NOT YET MEASURED, since no learner solved them.
+- **A reservoir-crediting arm counts only on a problem labelled REACHES ANSWERS.** So G9 needs at least one multi-turn
+  problem with that label before any reservoir-crediting arm can be read.
+- **Any leg that needs recurrence or a join to change a one-turn posed answer is NOT YET REACHABLE** and says so in
+  the claim sentence (R1.19), beside the legs already NOT READ under R1.20.
+- **Second dependency:** the T131 contest showed part of the "needs growth" diagnosis on c1d and i.S0C1 may come from
+  the old reader's 13-line window. The c1d eligibility screen is rerun under whichever reader R1.21's readout row
+  adopts, and the 9960/9961 dev check record carries R1.21's read-window caveat until then.
