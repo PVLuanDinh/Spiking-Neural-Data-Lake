@@ -59,6 +59,26 @@ SMALLEST = 4  # presentations: the dev read's smallest carried-minus-fresh effec
 PASS_SHARE = 7 / 8
 
 
+# Amendment 2: the last problem's two answers replaced by another pair of the learner's own labels (the
+# first two in its list that are neither GREET nor GOAL). Made here on the instrument's own copy of the
+# problem: the generator and its ids are unchanged, and this copy is never scored by the sealed scorer.
+OTHER = {"GREET": "INTEROCEPT", "GOAL": "MEMORY"}
+
+
+class _Switched(tp.Problem):
+    def label(self, seed, item, pass_k=0, split="teach", read_index=0):
+        return OTHER[super().label(seed, item, pass_k=pass_k, split=split, read_index=read_index)]
+
+
+def switched(pid):
+    pg.draw(pid)
+    return _Switched(pid, "gen")
+
+
+def _label(pid, it, form):
+    return OTHER[pg.label(it)] if form == "switched" else pg.label(it)
+
+
 def stream_ids(stream, world):
     family = STREAMS[stream]
     return [pg.ids(family, world, g)["train"][0] for g in range(pg.generations(family))]
@@ -235,9 +255,9 @@ def build(seed, cell):
 # ---- the rows ---------------------------------------------------------------------------------------
 
 
-def right(learner, pid):
+def right(learner, pid, form="same"):
     """Each item of the problem read once, learning off."""
-    return [learner.route_text(pg.text(it)) == pg.label(it) for it in pg.items(pid)]
+    return [learner.route_text(pg.text(it)) == _label(pid, it, form) for it in pg.items(pid)]
 
 
 def _answers(learner, pid):
@@ -249,11 +269,22 @@ def _answers(learner, pid):
     return out
 
 
-def fresh_rows(seed, world, stream, cell, order, n=None):
-    """Each problem of the stream alone on a fresh learner of the cell, under episode order `order`."""
+def _forms(pids, switch_last):
+    return ["same"] * (len(pids) - 1) + ["switched" if switch_last else "same"]
+
+
+def _problem(pid, form):
+    return switched(pid) if form == "switched" else None
+
+
+def fresh_rows(seed, world, stream, cell, order, n=None, switch_last=False):
+    """Each problem of the stream alone on a fresh learner of the cell, under episode order `order`.
+    With `switch_last` the last problem is sat with the other pair of answers (amendment 2)."""
+    pids = stream_ids(stream, world)[:n]
     return [
         dict(
-            gd.sit(build(seed, cell), pid, seed + order * ORDER_KEY, CAP),
+            gd.sit(build(seed, cell), pid, seed + order * ORDER_KEY, CAP, _problem(pid, form)),
+            form=form,
             arm="fresh",
             seed=seed,
             world=world,
@@ -263,13 +294,15 @@ def fresh_rows(seed, world, stream, cell, order, n=None):
             index=i,
             id=pid,
         )  # fmt: skip
-        for i, pid in enumerate(stream_ids(stream, world)[:n])
+        for i, (pid, form) in enumerate(zip(pids, _forms(pids, switch_last), strict=True))
     ]
 
 
-def carried_rows(seed, world, stream, cell, n=None):
-    """The stream taught problem after problem on one learner of the cell: (per-problem rows, summary)."""
+def carried_rows(seed, world, stream, cell, n=None, switch_last=False):
+    """The stream taught problem after problem on one learner of the cell: (per-problem rows, summary).
+    With `switch_last` the last problem is taught with the other pair of answers (amendment 2)."""
     learner, pids = build(seed, cell), stream_ids(stream, world)[:n]
+    forms = _forms(pids, switch_last)
     rows, then, solved, worst, after_rest = [], [], [], 0, 0
     epoch = {"taught": 0, "worst": 0, "upto": 0}
     learn = learner.learn_turn
@@ -277,6 +310,12 @@ def carried_rows(seed, world, stream, cell, n=None):
     def counting(utterance, firewall_intent, feedback=None):
         out = learn(utterance, firewall_intent, feedback=feedback)
         epoch["taught"] += 1
+        if epoch["taught"] % epoch["n"] == 0:  # which label answers wrongly on the current problem
+            pid, form = epoch["pid"], epoch["form"]
+            for it in pg.items(pid):
+                answer = learner.route_text(pg.text(it))
+                if answer != _label(pid, it, form):
+                    epoch["wrong"][answer] = epoch["wrong"].get(answer, 0) + 1
         if (
             epoch["upto"] and epoch["taught"] % epoch["n"] == 0
         ):  # an epoch of the current problem ended
@@ -306,9 +345,9 @@ def carried_rows(seed, world, stream, cell, n=None):
         if cell == "replay":
             replay_from(learner, solved, seed)
             taught = learner._fixture_replayed
-        epoch.update(taught=0, upto=i, n=len(pg.items(pid)))
+        epoch.update(taught=0, upto=i, n=len(pg.items(pid)), pid=pid, form=forms[i], wrong={})
         try:
-            out = gd.sit(learner, pid, seed, CAP)
+            out = gd.sit(learner, pid, seed, CAP, _problem(pid, forms[i]))
         except OverflowError:  # the learner's own arithmetic ran away under this cell: void here
             return [], {
                 "arm": "summary", "seed": seed, "world": world, "stream": stream, "cell": cell,
@@ -318,7 +357,7 @@ def carried_rows(seed, world, stream, cell, n=None):
         if cell == "replay":
             learner._fixture_replay = None
             out["replayed"] = learner._fixture_replayed - taught
-        then.append(right(learner, pid))
+        then.append(right(learner, pid, forms[i]))
         if out["solved"]:
             solved.append(pid)
             if hasattr(learner, "_fixture_held"):
@@ -339,10 +378,12 @@ def carried_rows(seed, world, stream, cell, n=None):
                 id=pid,
                 right_then=sum(then[-1]),
                 answers=_answers(learner, pid),
+                form=forms[i],
+                wrong_by_label=dict(epoch["wrong"]),
             )  # fmt: skip
         )
     for row, pid, flags in zip(rows, pids, then, strict=True):
-        now = right(learner, pid)
+        now = right(learner, pid, row["form"])
         row["right_end"] = sum(now)
         row["lost_end"] = sum(was and not is_ for was, is_ in zip(flags, now, strict=True))
         row["lost_items"] = [
@@ -468,6 +509,73 @@ def contrast(fresh, carried, m, stream="A"):
     else:
         verdict = "WITHIN" if value <= margin else "ABOVE"
     return {"C": value, "two_se": se2, "m": margin, "verdict": verdict, "seeds": len(diffs)}
+
+
+def k_label(mean, two_se, carried_capped=0, fresh_capped=0):
+    """Amendment 2's label for K, from the interval mean +/- two paired SE against 0 and 4. A capped
+    carried sitting on the switched problem makes K a lower bound (no label that needs an upper limit);
+    a capped fresh one makes it an upper bound (no label that needs a lower limit)."""
+    costs = mean - two_se > 0 and not fresh_capped
+    under = mean + two_se < SMALLEST and not carried_capped
+    if costs and under:
+        return "A COST UNDER ONE PASS"
+    if costs:
+        return "COSTS"
+    if under:
+        return "NO COST SHOWN"
+    return "NOT RESOLVED"
+
+
+def k_reading(fresh, carried, stream="A"):
+    """Per cell: K = (carried - fresh on the switched last problem) - (carried - fresh on the same-answers
+    one), per seed; an unsolved switched sitting counts at the cap (carried: K is a lower bound; fresh: an
+    upper bound). Beside it:
+    carried minus FRESH frozenfill on the switched problem ("harms" only if that interval is above zero)."""
+
+    def cost(rows, cell, form):
+        return {
+            r["seed"]: r
+            for r in rows
+            if r["cell"] == cell and r["stream"] == stream and r["form"] == form
+        }
+
+    last = max(r["index"] for r in carried if r["arm"] == "carried")
+    c = [r for r in carried if r["arm"] == "carried" and r["index"] == last]
+    f = [r for r in fresh if r["index"] == last and r["order"] == 0]
+    fair = cost(f, "frozenfill", "switched")
+    out = {}
+    for cell in sorted({r["cell"] for r in c} - {PLANT}):
+        cs, cm = cost(c, cell, "switched"), cost(c, cell, "same")
+        fs, fm = cost(f, cell, "switched"), cost(f, cell, "same")
+        seeds = sorted(cs)
+        ks = [(cs[s]["cost"] - fs[s]["cost"]) - (cm[s]["cost"] - fm[s]["cost"]) for s in seeds]
+        mean, se2 = statistics.fmean(ks), _two_se(ks)
+        versus = [cs[s]["cost"] - fair[s]["cost"] for s in seeds]
+        vmean, vse = statistics.fmean(versus), _two_se(versus)
+        capped = sum(not cs[s]["solved"] for s in seeds)
+        fresh_capped = sum(not fs[s]["solved"] for s in seeds)
+        wrong = {}
+        for s in seeds:
+            for name, count in cs[s].get("wrong_by_label", {}).items():
+                wrong[name] = wrong.get(name, 0) + count
+        out[cell] = {
+            "K": mean,
+            "two_se": se2,
+            "label": k_label(mean, se2, capped, fresh_capped),
+            "seeds": len(seeds),
+            "capped": capped,
+            "lower_bound": capped > 0,
+            "fresh_capped": fresh_capped,
+            "upper_bound": fresh_capped > 0,
+            "solved_share_switched": 1 - capped / len(seeds),
+            "cost_switched": statistics.fmean(cs[s]["cost"] for s in seeds),
+            "cost_same": statistics.fmean(cm[s]["cost"] for s in seeds),
+            "fresh_switched": statistics.fmean(fs[s]["cost"] for s in seeds),
+            "fresh_same": statistics.fmean(fm[s]["cost"] for s in seeds),
+            "wrong_by_label": wrong,
+            "vs_fresh_frozenfill": {"mean": vmean, "two_se": vse, "harms": vmean - vse > 0},
+        }
+    return out
 
 
 # ---- the command line -------------------------------------------------------------------------------

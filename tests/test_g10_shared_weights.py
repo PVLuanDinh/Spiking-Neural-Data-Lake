@@ -365,3 +365,119 @@ def test_the_amendments_cells_and_contrast():
         if r["cell"] == "a"
     ]
     assert sw.contrast(fresh, wide, sw.margins(fresh))["verdict"] == "NOT RESOLVED"
+
+
+# --- amendment 2: a later problem with a different pair of answers ---
+
+
+def test_the_switched_problem_keeps_its_texts_and_answers_with_the_other_pair():
+    same, other = pg.problem(A[2]), sw.switched(A[2])
+    assert sw.OTHER == {"GREET": "INTEROCEPT", "GOAL": "MEMORY"}
+    assert other.id == same.id and other.items(SEED, "teach") == same.items(SEED, "teach")
+    for it in same.items(SEED, "teach"):
+        assert other.label(SEED, it) == sw.OTHER[same.label(SEED, it)]
+    for a, b in zip(same.episodes(SEED, "future"), other.episodes(SEED, "future"), strict=True):
+        assert [t.text for t in a] == [t.text for t in b]
+        assert b[-1].label == sw.OTHER[a[-1].label]
+
+
+def test_only_the_last_problem_of_a_switched_stream_differs():
+    same, _ = sw.carried_rows(SEED, 0, "A", "a", n=3)
+    other, _ = sw.carried_rows(SEED, 0, "A", "a", n=3, switch_last=True)
+    drop = ("form", "right_end", "lost_end", "lost_items")  # end reads follow the last problem
+    strip = [{k: v for k, v in r.items() if k not in drop} for r in other[:2]]
+    assert strip == [{k: v for k, v in r.items() if k not in drop} for r in same[:2]]
+    assert [r["form"] for r in other] == ["same", "same", "switched"]
+    assert other[2]["solved"] and set(other[2]["answers"]) == {"INTEROCEPT", "MEMORY"}
+    assert set(other[2]["wrong_by_label"]) <= set(tp.canonical_incumbent(0).responses)
+
+
+def test_a_fresh_switched_row_is_the_last_problem_alone_with_the_other_pair():
+    rows = sw.fresh_rows(SEED, 0, "A", "a", 0, n=3, switch_last=True)
+    assert [r["form"] for r in rows] == ["same", "same", "switched"]
+    assert rows[2]["solved"] and rows[:2] == sw.fresh_rows(SEED, 0, "A", "a", 0, n=2)
+
+
+@pytest.mark.parametrize(
+    ("mean", "two_se", "label"),
+    [
+        (2.0, 1.0, "A COST UNDER ONE PASS"),
+        (6.0, 3.0, "COSTS"),
+        (4.0, 3.9, "COSTS"),  # no "mean at or above 4" is asked
+        (0.5, 2.0, "NO COST SHOWN"),
+        (-3.0, 1.0, "NO COST SHOWN"),
+        (3.0, 4.0, "NOT RESOLVED"),
+    ],
+)
+def test_the_k_label_is_read_from_the_interval_alone(mean, two_se, label):
+    assert sw.k_label(mean, two_se) == label
+
+
+@pytest.mark.parametrize(
+    ("mean", "two_se", "carried_capped", "fresh_capped", "label"),
+    [
+        # a capped carried sitting makes K a lower bound: no label that needs an upper limit
+        (2.0, 1.0, 1, 0, "COSTS"),
+        (0.5, 2.0, 1, 0, "NOT RESOLVED"),
+        (-3.0, 1.0, 1, 0, "NOT RESOLVED"),
+        # a capped fresh sitting makes K an upper bound: no label that needs a lower limit
+        (6.0, 3.0, 0, 1, "NOT RESOLVED"),
+        (2.0, 1.0, 0, 1, "NO COST SHOWN"),
+        (-3.0, 1.0, 0, 1, "NO COST SHOWN"),
+        # both: K is bounded on neither side
+        (2.0, 1.0, 1, 1, "NOT RESOLVED"),
+    ],
+)
+def test_a_capped_switched_sitting_blocks_the_labels_its_side_cannot_bound(
+    mean, two_se, carried_capped, fresh_capped, label
+):
+    assert sw.k_label(mean, two_se, carried_capped, fresh_capped) == label
+
+
+def _k_rows(carried_solved=True, fresh_solved=True):
+    fresh, carried = [], []
+    for seed in range(4):
+        for form, f, c in (("same", 10, 8), ("switched", 10, 10 + seed % 2)):
+            for cell in ("fillfreeze", "frozenfill"):
+                base = {"seed": seed, "stream": "A", "cell": cell, "form": form, "index": 10}
+                fresh.append({**base, "order": 0, "cost": f, "solved": fresh_solved or seed > 0})
+                carried.append(
+                    {**base, "arm": "carried", "cost": c, "solved": carried_solved or seed > 0}
+                )
+    return fresh, carried
+
+
+def test_the_k_reading_counts_capped_sittings_on_both_sides():
+    clean = sw.k_reading(*_k_rows())["fillfreeze"]
+    assert (clean["capped"], clean["fresh_capped"]) == (0, 0)
+    assert clean["label"] == "A COST UNDER ONE PASS"
+    low = sw.k_reading(*_k_rows(carried_solved=False))["fillfreeze"]
+    assert (low["capped"], low["lower_bound"], low["label"]) == (1, True, "COSTS")
+    up = sw.k_reading(*_k_rows(fresh_solved=False))["fillfreeze"]
+    assert (up["fresh_capped"], up["upper_bound"], up["label"]) == (1, True, "NO COST SHOWN")
+
+
+def _last(arm, seed, cost, form, cell="fillfreeze", solved=True):
+    return dict(
+        arm=arm, seed=seed, index=10, cost=cost, form=form, cell=cell, stream="A", order=0,
+        solved=solved, wrong_by_label={"GOAL": 3} if form == "switched" else {},
+    )  # fmt: skip
+
+
+def test_k_is_the_difference_of_carried_minus_fresh_between_the_two_forms():
+    fresh, carried = [], []
+    for s in range(8):
+        for cell in ("fillfreeze", "frozenfill"):
+            fresh += [_last("fresh", s, 20, "same", cell), _last("fresh", s, 20, "switched", cell)]
+        carried += [
+            _last("carried", s, 5, "same"),
+            _last("carried", s, 13 + 2 * (s % 2), "switched"),
+        ]
+    carried[-1] = _last("carried", 7, sw.CAP, "switched", solved=False)
+    out = sw.k_reading(fresh, carried)["fillfreeze"]
+    ks = [10 if s % 2 else 8 for s in range(7)] + [(sw.CAP - 20) - (5 - 20)]
+    assert out["K"] == pytest.approx(sum(ks) / 8) and out["label"] == "NOT RESOLVED"
+    assert out["capped"] == 1 and out["lower_bound"] is True
+    assert out["solved_share_switched"] == 7 / 8
+    assert out["wrong_by_label"] == {"GOAL": 24}
+    assert out["vs_fresh_frozenfill"]["harms"] is False  # 13 to 15 against a fresh 20, bar one seed
