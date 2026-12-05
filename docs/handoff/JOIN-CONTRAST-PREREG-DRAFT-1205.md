@@ -183,3 +183,39 @@ problem by growth, so the population this contrast compares may not form.
   debate (another A, or a learner setting the pilot shows solvable).
 - Deciding block (772000-772063): unsolved seeds are recorded and skipped, never replaced from outside the block. If
   the cap is reached with fewer solved seeds than the P1 target, the reading is INCONCLUSIVE (not a null).
+
+## DATED PRE-DATA AMENDMENT 2026-12-05 (A2, proposed with A1; no seed run; needs reviewers C and D)
+
+**A grown unit's posed-path feed column and return rows (B2).** DECIDED by reviewers C and D over three rounds (sides
+swapped in round 2; both signed the merge), relayed by the coordinator at 09:32Z, under Luan's standing debate rule.
+The law is ONE growth-loop binding value, to be written once in the growth plan (G3 thread) and cited here and by the
+G9 re-cut. Options note: docs/handoff/JOIN-FEED-COLUMN-OPTIONS-1205.md.
+
+1. **Feed column: sparse, by the pool's join law, derived and never stored.** For each sign-matched pool entry, a coin
+   with probability 2/(N+1) as `KernelLsmPool.draw_join` uses (`_retarget_p`). A hit target takes weight
+   |uniform(0, w)| x the unit's sign, divided by the pool's input gain g. External drive is multiplied by g before the
+   kernel, while recurrent weights are delivered directly, so one feed entry at full PSP delivers what one synaptic
+   event from a joined unit would. Each entry comes from a stream keyed by (seed, unit id, target index). The admit
+   event carries the law name, the stream key and a column digest, not the matrix. A pool unit added later has a
+   defined entry (its own target index).
+2. **Floor guard, before any seed.** Compute the expected out-degree from the bound pool's own entries (about k; k is
+   32 standard, 8 in the small witness configuration). It must be at least k/2 and at least 4. Report the per-unit
+   target count and the mean pool rate per arm. A fed unit that draws zero targets is counted and reported, never
+   redrawn, and is void for FEED. **Named fallback** if the guard fails: the dense drive-unit form, |N(0, 1)| x sign
+   with L2 norm matched to the mean norm of the encoder's live input columns. The reference norm is read once at
+   admission and recorded. The fallback is disclosed, with a scale trigger on the owed list: it reopens if the join is
+   dropped, or if pending fed units outlast one sleep by rule.
+3. **Residuals, disclosed.**
+   - A join re-points existing synapses (each target's total input unchanged), while a feed adds drive.
+   - A feed delivers a graded PSP held over the percept's ticks, while a joined unit delivers discrete spikes.
+4. **Return rows start at zero.** GrownReturnPort's update is additive and can leave zero. **Red:** within the first
+   **8 rewarded episodes** (two teaching epochs of a 4-item ii problem), at least one return weight leaves zero. One
+   episode is not enough: on the first event only the anti-causal branch can fire, and a wrong-sign step clips back
+   to zero. **Fallback** if the red fails: every return row starts at one small uniform value carrying its source's
+   sign, by the rule 0.1 x w (w = the pool's weight bound), disclosed.
+5. **Void runs.** A run with zero feed columns is void for FEED. The layer-blind draw stays in the P4d item for Luan.
+
+Losing positions, recorded:
+- The dense column matched to the encoder column norm as the PRIMARY law (D round 1, C round 2).
+- A per-pool-unit coin with weights from the raw recurrent bound, without the gain correction (C round 1).
+- Random non-zero return rows (D round 1).

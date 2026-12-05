@@ -20,3 +20,4 @@ Branch claude/project-thread-a4e6s9, base main f37dd1bf. UNCERTIFIED, NOT TO MER
 | B2 feed-column options note (docs only) | ef30faf | doc gates |
 | prereg amendment A1 (FEED never solves A), proposed | d87a69f | doc gates |
 | FEED-only pilot slice driver (research/join_contrast_feed_pilot.py, injected B2 law, NOT RUN) | 198656b | full pytest (ran test_join_contrast_feed_pilot: 2 pass), ruff; p4c_ratchet / doc_command_guard if they scan research/ |
+| prereg amendment A2 (B2 feed-column law, return rows), proposed | (a2 commit) | doc gates |
