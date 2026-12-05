@@ -15,4 +15,4 @@ cloud (py3.14t) only to see red then green; they are not a battery.
 | live-path refusal named (D) | 7b3c24c8 | full pytest (test_reservoir_default_tick, test_d3_adaptive_threshold); any test pinning state() keys |
 | live-unit divisor (D) | 10e63b5c | full pytest |
 | k probe both streams + results, A14 decided section | 86ad4398 | citation_guard + doc_command_guard |
-| D3 E1 runner + A14 k-gap rules (docs/tooling) | (this commit) | ruff on docs/handoff/d3; citation_guard + doc_command_guard; runner is evidence tooling, not a gate; its selfcheck ran (7 s, cloud) |
+| D3 E1 runner + A14 k-gap rules (docs/tooling) | 064a9060 | ruff on docs/handoff/d3; citation_guard + doc_command_guard; runner is evidence tooling, not a gate; its selfcheck ran (7 s, cloud) |
