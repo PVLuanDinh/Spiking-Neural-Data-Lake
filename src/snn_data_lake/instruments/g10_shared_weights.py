@@ -1401,6 +1401,7 @@ def protected_row(seed, world, i):
         verdict = "NO SEPARATOR FOUND"
     out.update(kind=d.kind, unprotected_kind=unprotected.kind, verdict=verdict,
                held_lines=len(held), free_lines=fork.n_in - len(held),
+               lam_b=d.log.get("lam_b"), residual=d.log.get("residual"),
                learner_unchanged=learner_digest(learner) == before_digest)  # fmt: skip
     return out
 

@@ -73,7 +73,7 @@ def test_with_every_line_held_a_learner_that_reads_wrong_gets_a_farkas_proof():
     learner._g9_line_mask = [False] * learner.n_in
     assert cc.separating_witness(learner, texts, labels) is None
     d = cc.diagnose(learner, texts, labels)
-    assert d.kind == "UNRESOLVED" and d.log == {"protected": True, "proof": True}
+    assert d.kind == "UNRESOLVED" and d.log["protected"] and d.log["proof"] is True
 
 
 def test_with_every_line_held_a_learner_that_reads_right_is_separable_at_its_own_weights():
@@ -107,3 +107,73 @@ def test_the_grown_reader_reads_the_same_accessor():
                        taught=(arm.texts, arm.labels))  # fmt: skip
     if held.kind == "SEPARABLE":
         assert held.separator.weights == [[float(w) for w in n.w] for n in arm.learner.neurons]
+
+
+# --- Proof rule form Z (A+B, Dec 5): lam >= 0 and residual <= tol x scale re-checked apart from
+# the LP; lam.b <= 0; within 100 x tol of zero counts only on a structural boundary (two differently
+# labelled items with equal free-line inputs AND equal held-line drive on every label).
+
+A2 = [[1.0, -1.0], [-1.0, 1.0]]  # two rows; lam = (0.5, 0.5) gives A^T lam = 0
+TOL = 1e-9
+
+
+def test_a_clearly_negative_lam_b_with_a_clean_vector_is_a_proof():
+    j = cc.judge_proof(A2, [-1.0, 0.0], [0.5, 0.5], TOL, structural=False)
+    assert j["proof"] and j["lam_b"] == -0.5 and j["residual"] == 0.0
+
+
+def test_a_positive_lam_b_inside_tolerance_is_not_a_proof():
+    j = cc.judge_proof(A2, [1e-9, 0.0], [0.5, 0.5], TOL, structural=True)
+    assert not j["proof"] and j["lam_b"] > 0
+
+
+def test_a_spurious_ray_from_a_near_feasible_lp_is_not_a_proof():
+    # the vector misses A^T lam = 0 beyond tolerance: re-checked apart from the LP status
+    j = cc.judge_proof(A2, [-1.0, -1.0], [0.6, 0.4], TOL, structural=False)
+    assert not j["proof"] and j["residual"] > TOL
+
+
+def test_a_negative_lam_entry_is_not_a_proof():
+    j = cc.judge_proof(A2, [-1.0, 0.0], [1.5, -0.5], TOL, structural=False)
+    assert not j["proof"]
+
+
+def test_lam_b_within_100_tol_of_zero_counts_only_on_the_structural_boundary():
+    near = [-50e-9, 0.0]  # lam.b = -25 x tol (scale 1)
+    assert not cc.judge_proof(A2, near, [0.5, 0.5], TOL, structural=False)["proof"]
+    assert cc.judge_proof(A2, near, [0.5, 0.5], TOL, structural=True)["proof"]
+    zero = cc.judge_proof(A2, [0.0, 0.0], [0.5, 0.5], TOL, structural=True)
+    assert zero["proof"] and zero["lam_b"] == 0.0
+
+
+def test_identical_free_inputs_and_held_drive_with_different_labels_is_structural():
+    phis = [[1.0, 2.0, 3.0], [1.0, 2.0, 3.0]]
+    held = [frozenset({2}), frozenset({2})]
+    offset = [[0.3, 0.1], [0.3, 0.1]]
+    assert cc.identical_pair(phis, [0, 1], held, offset, TOL)
+    assert not cc.identical_pair(phis, [0, 0], held, offset, TOL)  # same label: no boundary
+
+
+def test_equal_free_lines_with_different_held_drive_is_not_structural():
+    phis = [[1.0, 2.0, 3.0], [1.0, 2.0, 9.0]]  # line 2 is held and differs
+    held = [frozenset({2}), frozenset({2})]
+    offset = [[0.3, 0.1], [0.9, 0.1]]
+    assert not cc.identical_pair(phis, [0, 1], held, offset, TOL)
+
+
+def test_identical_texts_with_different_labels_under_protection_read_as_a_structural_proof():
+    learner, texts, labels = _case()
+    other = next(lab for lab in learner.responses if lab != labels[0])
+    learner._g9_line_mask = [i % 2 == 0 for i in range(learner.n_in)]
+    p = cc.protected_proof(
+        learner, [texts[0], texts[0]], [labels[0], other], cc.effective_held(learner)
+    )
+    assert p["proof"] and p["structural"] and abs(p["lam_b"]) <= 100 * TOL
+
+
+def test_the_protected_diagnosis_writes_lam_b_and_the_residual():
+    learner, texts, labels = _case()
+    learner._g9_line_mask = [False] * learner.n_in
+    d = cc.diagnose(learner, texts, labels)
+    assert d.log["protected"] and d.log["proof"] is True
+    assert d.log["lam_b"] < 0 and d.log["residual"] >= 0.0

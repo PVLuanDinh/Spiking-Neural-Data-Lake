@@ -914,6 +914,7 @@ def test_a_protected_row_holds_the_held_and_always_idle_lines_on_the_fork():
         assert row["unprotected_kind"] in sw.KINDS
         assert row["held_lines"] + row["free_lines"] == 52 and row["held_lines"] > 0
         assert row["verdict"] in ("SEPARABLE", "NOT SEPARABLE", "NO SEPARATOR FOUND")
+        assert "lam_b" in row and "residual" in row  # form Z: written on every proof row
 
 
 def test_the_protected_reading_follows_the_criteria():

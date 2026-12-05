@@ -276,25 +276,66 @@ def _protected_witness(learner, texts, labels, held):
     return Separator([list(map(float, r)) for r in w], reads)
 
 
+BOUNDARY_BAND = (
+    100  # lam.b within BOUNDARY_BAND x tol x scale of zero counts only on a structural boundary
+)
+
+
+def judge_proof(a, b, lam, tol, structural):
+    """Proof rule form Z (reviewers A+B, Dec 5): the vector is re-checked apart from the LP (lam >= 0 within
+    tol, sums to 1, residual max|A^T lam| <= tol x scale); lam.b must be <= 0; a lam.b within BOUNDARY_BAND x
+    tol x scale of zero counts only when `structural` (two differently labelled items that are identical).
+    Anything else is not a proof (reads NO SEPARATOR FOUND)."""
+    a, b, lam = np.asarray(a, float), np.asarray(b, float), np.asarray(lam, float)
+    scale = float(
+        max(np.abs(a).max() if a.size else 0.0, np.abs(b).max() if b.size else 0.0, 1e-300)
+    )
+    residual = float(np.abs(a.T @ lam).max()) if a.size else 0.0
+    lam_b = float(lam @ b)
+    clean = lam.min() >= -tol and abs(lam.sum() - 1.0) <= tol * len(lam) and residual <= tol * scale
+    near = lam_b > -BOUNDARY_BAND * tol * scale
+    proof = bool(clean and lam_b <= 0.0 and (not near or structural))
+    return {"proof": proof, "lam_b": lam_b, "residual": residual}
+
+
+def identical_pair(phis, labels, held, offset, atol):
+    """True when two items with different labels are identical under protection: equal inputs on every
+    label's free lines AND equal held-line drive (offset) on every label. Equal free lines alone is not
+    enough: the held drive can still separate them (reviewer A)."""
+    phis, offset = np.asarray(phis, float), np.asarray(offset, float)
+    n_lab, d = offset.shape[1], phis.shape[1]
+    free = [np.array([i not in held[k] for i in range(d)], dtype=bool) for k in range(n_lab)]
+    for x in range(len(phis)):
+        for z in range(x + 1, len(phis)):
+            if labels[x] == labels[z]:
+                continue
+            if all(np.allclose(phis[x][free[k]], phis[z][free[k]], rtol=0, atol=atol) for k in range(n_lab)) \
+                    and np.allclose(offset[x], offset[z], rtol=0, atol=atol):  # fmt: skip
+                return True
+    return False
+
+
 def protected_proof(learner, texts, labels, held, tol=1e-9):
-    """True when a Farkas certificate shows NO setting with held lines at current weights reads every item
-    right: lambda >= 0, sum 1, A^T lambda = 0 on the free weights, lambda . b <= 0 (Motzkin's alternative to
-    A w < b). Checked in floats against `tol` x the system's scale (not exact rationals; disclosed)."""
+    """Farkas certificate that NO setting with held lines at current weights reads every item right:
+    lambda >= 0, sum 1, A^T lambda = 0 on the free weights, lambda . b <= 0 (Motzkin's alternative to
+    A w < b). Found by an LP, then judged by `judge_proof` in floats against `tol` x the system's scale
+    (not exact rationals; disclosed). Returns {proof, lam_b, residual, structural}."""
     from scipy.optimize import linprog
 
-    a, b, _, _, _ = _protected_rows(learner, texts, labels, held)
+    a, b, _, _, offset = _protected_rows(learner, texts, labels, held)
     m = len(b)
+    out = {"proof": False, "lam_b": None, "residual": None, "structural": False}
     if m == 0:
-        return False
+        return out
     a_eq = np.vstack([a.T, np.ones((1, m))]) if a.shape[1] else np.ones((1, m))
     b_eq = np.concatenate([np.zeros(a.shape[1]), [1.0]])
     res = linprog(b, A_eq=a_eq, b_eq=b_eq, bounds=(0, None), method=READER["method"])
     if res.status != 0:
-        return False
-    lam = res.x
+        return out
     scale = float(max(np.abs(a).max() if a.size else 0.0, np.abs(b).max(), 1e-300))
-    residual = float(np.abs(a.T @ lam).max()) if a.shape[1] else 0.0
-    return residual <= tol * scale and float(lam @ b) <= tol * scale
+    ys = [learner.responses.index(lab) for lab in labels]
+    structural = identical_pair(_psp_rows(learner, texts), ys, held, offset, tol * scale)
+    return dict(judge_proof(a, b, res.x, tol, structural), structural=structural)
 
 
 def separating_witness(learner, texts, labels, margin=1.0):
@@ -616,8 +657,17 @@ def diagnose(learner, texts, labels, history_texts=None, units=(), afferents=Non
         return Diagnosis("UNRESOLVED", 0)
     if sep is not None:
         return Diagnosis("SEPARABLE", 0, separator=sep, log={"protected": True})
-    proof = protected_proof(learner, texts, labels, held)
-    return Diagnosis("UNRESOLVED", 0, log={"protected": True, "proof": proof})
+    p = protected_proof(learner, texts, labels, held)
+    return Diagnosis(
+        "UNRESOLVED",
+        0,
+        log={
+            "protected": True,
+            "proof": p["proof"],
+            "lam_b": p["lam_b"],
+            "residual": p["residual"],
+        },
+    )
 
 
 def main():
