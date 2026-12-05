@@ -152,7 +152,6 @@ def test_targeted_arm_runs_the_gated_loop_and_journals_every_unit(tmp_path):
         arm,
         ledger,
         source=gc.targeted_source(arm, train=TRAIN, k=1),
-        batch=9,
         admission=_admission(),
         epochs=2,
     )
@@ -171,7 +170,6 @@ def test_sham_arm_grows_but_reads_like_the_incumbent(tmp_path):
         sham,
         _ledger(tmp_path),
         source=gc.targeted_source(sham, train=TRAIN, k=1),
-        batch=9,
         admission=_admission(),
         epochs=2,
     )
@@ -185,14 +183,13 @@ def test_sham_arm_grows_but_reads_like_the_incumbent(tmp_path):
 
 def test_sham_needs_held_outputs_and_targeted_refuses_them(tmp_path):
     with pytest.raises(ValueError):
-        gc.run_arm("SHAM", _arm("ii.xor"), _ledger(tmp_path), source=None, batch=9, admission=None)
+        gc.run_arm("SHAM", _arm("ii.xor"), _ledger(tmp_path), source=None, admission=None)
     with pytest.raises(ValueError):
         gc.run_arm(
             "TARGETED",
             _arm("ii.xor", hold=True),
             _ledger(tmp_path),
             source=None,
-            batch=9,
             admission=None,
         )
 

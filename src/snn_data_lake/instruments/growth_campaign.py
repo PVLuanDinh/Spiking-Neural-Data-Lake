@@ -32,10 +32,11 @@ from pathlib import Path
 from unittest import mock
 
 from snn_data_lake.growth import capacity_certificate
+from snn_data_lake.growth.column_batch import K_PRIMARY
+from snn_data_lake.growth.grower import Grower, unit_batch
 from snn_data_lake.growth.grown_code import GrownUnit, _drive, admit_rows
 from snn_data_lake.growth.growth_loop import (
     A_MAX,
-    GrowthLoop,
     label_probabilities,
     trace_train,
 )
@@ -559,7 +560,8 @@ def run_arm(
     arm,
     ledger,
     *,
-    batch=9,
+    unit_arm="BATCH9",
+    unit_k=K_PRIMARY,
     admission=None,
     epochs=EPOCHS,
     incumbent_epochs=None,
@@ -586,12 +588,13 @@ def run_arm(
     else:
         problem = arm.problem
         state = (
-            GrowthLoop(
+            Grower.over_ledger(ledger)
+            .pose_arm(
                 arm,
                 problem.id,
-                ledger,
                 source if source is not None else _LOOP_SOURCES[arm_name](arm),
-                batch,
+                unit_arm=unit_arm,
+                k=unit_k,
                 gated=True,
                 epochs=epochs,
                 n_codes=problem.n_teach_codes(arm.seed),
@@ -776,7 +779,8 @@ def c10_pair(
     true_ledger,
     shuffled_ledger,
     *,
-    batch=9,
+    unit_arm="BATCH9",
+    unit_k=K_PRIMARY,
     admission=None,
     epochs=EPOCHS,
     train=TRAIN,
@@ -792,23 +796,25 @@ def c10_pair(
         "TARGETED",
         true_arm,
         true_ledger,
-        batch=batch,
+        unit_arm=unit_arm,
+        unit_k=unit_k,
         admission=admission,
         epochs=epochs,
         source=targeted_source(true_arm, train=train, k=k),
     )
-    batches = len(true_arm.segment) // batch
+    batches = len(true_arm.segment) // unit_batch(unit_arm, unit_k)
     if batches == 0:
         return {"state": "REFUSED", "why": "the true-label arm admitted no batch", "true": out}
     draw, given = targeted_source(shuffled_arm, train=train, k=k, shuffle=True), itertools.count()
     problem = shuffled_arm.problem
     state = (
-        GrowthLoop(
+        Grower.over_ledger(shuffled_ledger)
+        .pose_arm(
             shuffled_arm,
             problem.id,
-            shuffled_ledger,
             lambda count: draw(count) if next(given) < batches else [],
-            batch,
+            unit_arm=unit_arm,
+            k=unit_k,
             gated=False,
             epochs=epochs,
             n_codes=problem.n_teach_codes(shuffled_arm.seed),

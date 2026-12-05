@@ -182,7 +182,7 @@ def _capped(tmp_path, name, reader=None):
     ledger = Ledger(tmp_path / f"{name}.bin", BudgetValues(first=tp.FIRST_BUDGET, beta=None))
     patch = mock.patch.object(cc, "grown_separator", reader or cc.grown_separator)
     with patch:
-        out = gc.run_arm("TARGETED", arm, ledger, source=lambda n: [], batch=9, epochs=1)
+        out = gc.run_arm("TARGETED", arm, ledger, source=lambda n: [], epochs=1)
     return arm, ledger.ledger(arm.problem.id), out
 
 
