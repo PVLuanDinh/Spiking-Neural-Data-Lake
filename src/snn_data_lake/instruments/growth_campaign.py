@@ -42,8 +42,16 @@ from snn_data_lake.substrate import home as home_mod
 DEV_SEEDS = tuple(
     range(9000, 9100)
 )  # exposed: design measurements, smoke runs (9040-9047 the T1 pilot)
-CONFIRMATORY_SEEDS = tuple(range(9100, 9108))  # S = 8, the primary family, read once
-RESERVE_SEEDS = tuple(range(9108, 9116))
+# Dated pre-data amendment 2026-12-05 (b) (g3-growth-loop.md): the confirmatory block and its reserve
+# moved off 9100-9115 after F32's posed-fork probe ran on 9100-9105 (the block was contaminated).
+CONFIRMATORY_SEEDS = tuple(range(9400, 9408))  # S = 8, the primary family, read once
+RESERVE_SEEDS = tuple(range(9408, 9416))
+EXPOSED_F32 = tuple(range(9100, 9106))  # exposed to F32's probe: never confirmatory, never reserve
+WITHDRAWN = tuple(range(9106, 9116))  # unrun; withdrawn from confirmatory and reserve use
+#: The canonical board's claim on 9400-9415 (SEEDS.md is not in the repo): a dict with file, line,
+#: time and sha256 once someone with the board has grepped and claimed it. None = unclaimed, and
+#: `preflight` refuses every seed of the moved blocks.
+G3_BOARD_CLAIM = None
 FEED_SEEDS = tuple(range(9200, 9208))
 FEED_RESERVE_SEEDS = tuple(range(9208, 9216))
 T1_SEEDS = tuple(range(9300, 9308))  # T1 + Astra, PRESIZED included
@@ -107,6 +115,17 @@ def preflight(seeds, *, go=None):
     outside = [s for s in seeds if not BLOCK[0] <= s < BLOCK[1]]
     if outside:
         raise PermissionError(f"seeds outside G3's block 9000-9999: {outside}")
+    moved = [s for s in seeds if s in EXPOSED_F32 or s in WITHDRAWN]
+    if moved:
+        raise PermissionError(
+            f"seeds of the old block 9100-9115 are not G3's any more (9100-9105 exposed to F32, "
+            f"9106-9115 withdrawn; amendment 2026-12-05 (b)): {moved}"
+        )
+    claimed = [s for s in seeds if s in CONFIRMATORY_SEEDS or s in RESERVE_SEEDS]
+    if claimed and G3_BOARD_CLAIM is None:
+        raise PermissionError(
+            f"seeds of 9400-9415 are refused until the board claim is recorded (G3_BOARD_CLAIM): {claimed}"
+        )
     unregistered = [s for s in seeds if s not in REGISTERED]
     if unregistered:
         raise PermissionError(f"seeds in no registered block of G3's 9000-9999: {unregistered}")
