@@ -233,16 +233,17 @@ def test_identical_tail_append_racing_a_local_append_is_not_served_resident(tmp_
 
 def test_construction_racing_a_same_tail_rewrite_is_not_served_resident(tmp_path, monkeypatch):
     BinLog(p := str(tmp_path / "lake.bin")).extend([b"A", b"Z"])
-    real_replay, raced = BinLog.replay, []
+    real_pass, raced = BinLog._repair_torn_tail, []
 
-    def racing_replay(self):  # an equal-size, same-tail replacement lands as the boot pass finishes
-        yield from real_replay(self)
+    def racing_pass(self, end):  # an equal-size, same-tail rewrite lands as the boot pass finishes
+        got = real_pass(self, end)
         if not raced:
             raced.append(1)
             BinLog(p).rewrite([b"B", b"Z"])
+        return got
 
     with monkeypatch.context() as m:
-        m.setattr(BinLog, "replay", racing_replay)
+        m.setattr(BinLog, "_repair_torn_tail", racing_pass)
         a = BinLog(p)
     assert raced and a.stale()  # stamped before the pass: a mid-pass change is never blessed
     assert list(a.replay()) == [b"B", b"Z"] == _disk(p)

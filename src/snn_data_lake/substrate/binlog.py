@@ -36,7 +36,12 @@ import numpy as np
 
 _MAGIC = b"SNDLBIN1"  # 8-byte file magic: a raw-binary knowledge log, format v1
 _LEN = struct.Struct("<I")  # u32 little-endian per-record length prefix
-_CHUNK = 1 << 22  # bytes per disk read of a walk (D2): no handle held while a record is out
+# Bytes per disk read of a walk (D2): no handle is held while a record is out, so every chunk reopens the
+# file. 4 MiB until 2026-12-05: on the owner's machine a full walk of the 8M-record lake then took 86.4 s
+# (deep-recall miss) against about 3 s for one sequential read, so the cost is per reopen, not per byte.
+# 64 MiB is 16x fewer reopens for a transient that does not grow with the lake.
+_CHUNK = 1 << 26
+_BOOT_BUF = 1 << 22  # read buffer of the boot pass, which holds its one handle for the whole pass
 _FP = 16  # bytes of sha256 kept per record for dedup (D1)
 
 
@@ -104,40 +109,33 @@ class BinLog:
         # snapshots under it and home.load_episodes freezes writers with `with log._lock:` around a
         # replay() -- a plain Lock deadlocks that caller on its own thread.
         self._lock = threading.RLock()
-        frames = 0
+        fps, n, tags, last = (bytearray() if self.dedup else None), 0, [0] * 256, None
         if not os.path.exists(path) or os.path.getsize(path) == 0:
             with open(path, "wb") as f:  # create: write the magic header once
                 f.write(_MAGIC)
                 f.flush()
                 os.fsync(f.fileno())
+            self._stamp = self._fingerprint()
         else:
             with open(path, "rb") as f:  # trust boundary: reject a non-binlog file
                 if f.read(len(_MAGIC)) != _MAGIC:
                     raise ValueError(f"{path}: not a {_MAGIC!r} raw-binary log")
-            frames = self._repair_torn_tail()  # a crash mid-append must not orphan future records
+            # THE ONE BOOT PASS, fused with the torn-tail repair (2026-12-05, piece 2 fold): one handle,
+            # one sequential read of the file, ending at the size stamped first, so a write landing
+            # during the pass leaves this instance stale (see stale()). It keeps no payload: a
+            # fingerprint per record (dedup only), the count, per-tag counts and the last payload.
+            # Fused because the first build walked the file twice (the repair scan, then a chunked
+            # replay that reopened the file every 4 MiB), and on the owner's machine that cost 145.7 s
+            # against the resident build's 37.9 s on the 8M-record lake (2026-12-05).
+            self._stamp = self._fingerprint()
+            valid, n, fps, tags, last = self._repair_torn_tail(self._stamp[0])
+            if valid < self._stamp[0]:  # a torn frame inside the stamped size: cut it, then restamp
+                with open(path, "r+b") as f:
+                    f.truncate(valid)
+                self._stamp = self._fingerprint()
         st = os.stat(path)
         if st.st_ino == 0:  # stale(), catch_up() and the walk's file check all key on the inode
             raise ValueError(f"{path}: the filesystem reports no inode number; BinLog needs one")
-        self._stamp = self._fingerprint()  # see stale(): taken BEFORE the one boot pass, so any
-        # write landing during the pass leaves this instance stale.
-        # THE ONE BOOT PASS keeps no payload (piece 2, 2026-12-05; the Phase 1a resident list of
-        # 2026-10-17 is retired): a fingerprint per record (dedup only, preallocated from the repair
-        # scan's frame count so the buffer never reallocates), the count, per-tag counts and the last
-        # payload. MEASURED 2026-10-17 on the operator lake (7,998,985 records, 3.46 GB, warm cache): a
-        # disk pass costs 2.9-3.5 s, the retired resident pass 0.2-0.6 s; the resident copy cost
-        # 594 B/record (1.19x the lake, 2026-12-04). The fingerprints cost 16 B/record.
-        fps = bytearray(_FP * frames) if self.dedup else None
-        n, tags, last = 0, [0] * 256, None
-        for payload in self.replay():
-            if fps is not None:
-                if n < frames:
-                    fps[_FP * n : _FP * (n + 1)] = _fp(payload)
-                else:  # a record appended after the repair scan: rare, grow the buffer
-                    fps += _fp(payload)
-            tags[payload[0]] += 1
-            n, last = n + 1, payload
-        if fps is not None and n < frames:
-            del fps[_FP * n :]
         self._seen = _Fingerprints.from_buffer(fps) if self.dedup else None
         self._count = n  # maintained -> count() is O(1), not a re-replay
         self._tags = tags  # C2: per first byte, so a tag count is O(1) too
@@ -239,8 +237,10 @@ class BinLog:
                 time.sleep(0.01)
         os.replace(tmp, self.path)
 
-    def _repair_torn_tail(self):
-        """A crash mid-append can leave a partial length/payload frame at the end. replay() stops at it
+    def _repair_torn_tail(self, end):
+        """THE BOOT PASS: returns `(valid, count, fingerprints, tag_counts, last_payload)` for the
+        complete frames inside the first `end` bytes; the caller truncates to `valid` when it is short
+        of `end`. A crash mid-append can leave a partial length/payload frame at the end. replay() stops at it
         (short read), but a later append() writes at physical EOF -- BEHIND the torn frame -- so every
         future record would be orphaned on replay. Truncate to the last COMPLETE frame so appends land
         in a readable position. Never-forget must survive a crash, not just a clean exit.
@@ -271,25 +271,29 @@ class BinLog:
         payload with `f.seek()` instead of reading it is SLOWER (2.13-2.57x, because each seek
         discards the read-ahead buffer), and merging this scan with `replay()` into one pass is
         faster still (2.3x on construction) but restructures the crash-recovery path, which is not
-        a change to make in passing -- it is recorded as available, not taken."""
-        valid, frames = len(_MAGIC), 0
-        with open(self.path, "rb") as f:
+        a change to make in passing -- it is recorded as available, not taken. TAKEN 2026-12-05 (piece
+        2 fold, the owner-machine boot regression): the replay pass now happens here, and the
+        truncation in `__init__`. The read buffer is `_BOOT_BUF` (4 MiB), not the default 8 KiB."""
+        valid, n, tags, last = len(_MAGIC), 0, [0] * 256, None
+        fps = bytearray() if self.dedup else None
+        with open(self.path, "rb", buffering=_BOOT_BUF) as f:
             f.seek(len(_MAGIC))
-            while True:
+            while valid + _LEN.size <= end:
                 head = f.read(_LEN.size)
                 if len(head) < _LEN.size:
                     break
-                (n,) = _LEN.unpack(head)
-                if (
-                    n == 0 or len(f.read(n)) < n
-                ):  # zero-length or torn payload -> stop (both undecodable)
+                (k,) = _LEN.unpack(head)
+                if k == 0 or valid + _LEN.size + k > end:
+                    break  # zero-length or torn payload -> stop (both undecodable)
+                payload = f.read(k)
+                if len(payload) < k:
                     break
-                valid += _LEN.size + n  # == f.tell(); see the docstring for why it is not f.tell()
-                frames += 1
-        if valid < os.path.getsize(self.path):
-            with open(self.path, "r+b") as f:
-                f.truncate(valid)
-        return frames  # the boot pass presizes its fingerprint buffer from this
+                valid += _LEN.size + k  # == f.tell(); see the docstring for why it is not f.tell()
+                if fps is not None:
+                    fps += _fp(payload)
+                tags[payload[0]] += 1
+                n, last = n + 1, payload
+        return valid, n, fps, tags, last
 
     def append(self, payload):
         """Durably append one raw-binary record (skipped if dedup and byte-identical to a stored one).

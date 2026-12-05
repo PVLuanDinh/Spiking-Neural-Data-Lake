@@ -121,7 +121,7 @@ keys, reviewer B). Cost per write: lookup 2.2 us, sha256 0.6 us (cloud) against 
 gains about 0.6 us per record of hashing plus the sort: about +7 s on 8.0M records (owed a measurement).
 
 **D2. No resident list; chunked disk walk, no handle held across a yield.** `_payloads` is deleted. The disk walk
-reads one chunk (4 MiB) at a time by offset: under `_lock` it opens the file, checks the inode against the walk's
+reads one chunk (64 MiB as folded; 4 MiB in r2, see the owner-machine fold below) at a time by offset: under `_lock` it opens the file, checks the inode against the walk's
 start, reads, and closes; only then does it hand out that chunk's records. A frame that spans chunks is carried into
 the next read. The walk stops at the file size seen when it started (the snapshot a resident list gives readers today),
 with today's torn-frame rules (short head, zero length, short payload stop it; nothing is repaired). If the inode
@@ -229,7 +229,7 @@ the measured boot is too slow).
   match". Section 0 item 6; the build tests it.
 - Windows: no handle is open across a yield (D2). On the same instance a chunk read and `os.replace` both hold `_lock`,
   so they cannot overlap. A walk on another instance (the dedup=False `GoalStore` one, or another process) holds a
-  handle only for one 4 MiB read, milliseconds against `_replace`'s 5 s retry. Red: a Windows test that a compaction during a walk (and during a nested walk) succeeds, and the walk
+  handle only for one chunk read (64 MiB as folded), well under `_replace`'s 5 s retry. Red: a Windows test that a compaction during a walk (and during a nested walk) succeeds, and the walk
   raises rather than mixing files.
 
 ## 7. The logged corrupt-event bug (noted, not fixed)
@@ -365,3 +365,36 @@ took it. 10. Memory and cost runs (owner box, heavy-run lock). One change per co
 - **C4 and the named-state index:** a catch-up drops `_snn_state_index` (it was built from the old extent),
   so the next named-state read rebuilds it. Found by home's own cross-process self-check.
 - **Walk end:** a walk stops at the size seen at its start (snapshot semantics, as the resident list gave).
+
+## Owner-machine fold (2026-12-05, block A numbers on a copy of the real lake: 7,998,985 records, 3.46 GB)
+
+Machine numbers against piece 1's head (old) and PR 22 at 62248329 (new), fresh process each:
+
+| measure | old | new at 62248329 | design said |
+|---|---|---|---|
+| lake reader after `home._log()`, resident | 4,155 MB (519 B/record) | 128 MB (16.0 B/record) | 16 B/record |
+| process RSS after `home._log()` | 5,468 MB | 174 MB | |
+| construction | 37.9 s | 145.7 s | about +7 s |
+| GoalStore construction | 81 s, +3,887 MB peak | 227 s, +8.9 MB peak | |
+| deep-recall miss | 13.4 s, RSS 5,467 MB | 86.4 s, RSS 181 MB | about +3 s |
+
+The memory claim holds. The time claim did not. The cloud box does not reproduce the gap: on a synthetic 1M-record,
+436 MB lake construction is 1.44 s old against 1.99 s new, and a 4 MiB reopen-per-chunk walk costs 0.4 s, so the
+cost is the owner's machine's, and it scales with the number of times a walk reopens the file, not with the bytes:
+a full walk at 4 MiB reopens the file about 825 times, and 86.4 s is about 100 ms per reopen against about 3 s for
+one sequential read of the lake (the 2026-10-17 measurement). Two changes, neither giving back memory:
+
+1. **The boot pass is fused into the torn-tail scan** (`_repair_torn_tail(end)` now returns the count, fingerprints,
+   tag counts and last payload). One handle, one sequential read, ending at the size stamped first; the truncation
+   moves into `__init__` and only cuts a torn frame inside that size, then restamps. r2 construction read the file
+   twice (the scan, then a chunked walk); now it reads it once, which is fewer reads than the resident build too.
+   Cloud: 1M records 1.99 s -> 1.30 s (old 1.44 s). The test that raced a rewrite against the boot pass now hooks
+   `_repair_torn_tail` instead of `replay`.
+2. **Walk chunk 4 MiB -> 64 MiB**: 16x fewer reopens per walk for a transient (one chunk plus a carried frame) that
+   does not grow with the lake. A handle is still never open across a yield; it is open for one 64 MiB read.
+
+Owed on the machine before this fold is called closed: `walk_bench.py` (project files, journal-piece2/) for where a
+walk's time goes there (per reopen or per byte, and the chunk size that stops paying), then construction, GoalStore
+construction and deep-recall miss again at the new head. If 64 MiB still leaves a walk far above one sequential read,
+the remaining choice is holding one handle across yields (opened with FILE_SHARE_DELETE on Windows so a compaction's
+rename still succeeds) against keeping reopens: that is a design choice and goes through research and debate.
