@@ -1,0 +1,54 @@
+# T131 readout-encoding contest: errata to the frozen text (pre-data)
+
+Frozen text: CONTEST-TEXT-DRAFT-1205.md at 91bf5b8b. That file is not edited. Both errata are dated 2026-12-05 and
+written before any contest seed (48282-48291) was read; reviewers C and D confirm this file's commit before seed 48282 runs.
+Draft branch claude/project-thread-6ycc2d (PR 46), UNCERTIFIED, not to merge.
+
+## E1. Runner path
+
+The text names the runner `docs/handoff/readout-encoding/contest_runs.py`. A .py file under docs/ raises the P4c ratchet
+(docs 17 > baseline 16), so the runner is `src/snn_data_lake/instruments/readout_contest.py`, a registered instrument.
+Its outputs (JSON) still go in the docs folder. Nothing about the contest changes. The result names this erratum.
+
+## E2. T7 (b): the planted red is read on the drive, not on the answer
+
+Why. The frozen planted red ("the same arm with the deposit's sign flipped must lose at least one" answer in the last
+taught epoch) is dead by construction. The flipped arm is taught from scratch for 60 epochs, learns the reversed answer,
+is right on nothing in its last epoch, and so loses nothing (0 held of 0 right). Every seed would be VOID for T7 and no
+arm could be adopted. Reviewer C found it on synthetic masks (rng 8900-8902, no pool), dead in all four arms; reviewer D
+agrees, and adds that the real-arm half of the old bar could never fail either. No contest seed was read to find it.
+
+T7 (b) as it is now read, replacing the frozen (b) line; (a), (c), the cap, the widths (256 and 2,048) and the data are
+unchanged:
+
+- Measured, on every presentation of the last taught epoch: the learner's drive on the presented item's OWN target
+  label, read just before the presentation's deposit and again right after it. The change is after minus before.
+- Bar (the arm): the change is above zero on every such presentation, at both widths. One presentation at or below
+  zero fails T7 (b) for that arm on that seed.
+- Planted red: the same arm with the deposit's sign flipped, taught the same way. Its change must be below zero on
+  every such presentation, at both widths. A seed where any arm's flipped run has one presentation at or above zero is
+  VOID for T7.
+- Every presentation is judged, not the mean (both reviewers; no mean fallback).
+- A zero-spike presentation that arm E refuses is left out of the count (it has no deposit). Refused presentations are
+  counted per arm and width in each seed file, report-only.
+- Reported without a bar: answers that were right before their own deposit and wrong right after it ("lost answers"),
+  for the real and the flipped run.
+- The seed file records, for the real and the flipped run at each width, the smallest and the largest per-presentation
+  change as well as the mean, so the every-presentation claim can be read from the file.
+
+Not an erratum, a build fault fixed to match the frozen text: "a seed that is VOID for T3 through the ceiling is VOID
+for T7 as well" now holds at any width, 1,024 included (the first build looked at 256 and 2,048 only).
+
+## Runner changes from the build review (no change to the frozen text)
+
+- T0 gates every arm: if the incumbent's byte-identical check or its planted red fails on any seed, no arm reads
+  adoptable.
+- Every VOID raised by T3, T4 or T7 is printed with its seed, arm, width (or cell) and reason.
+- Each seed file carries the runner's sha256; the read refuses seed files written by different runner versions.
+
+## Pinned before the first seed
+
+- Runner `src/snn_data_lake/instruments/readout_contest.py`: sha256 (LF line endings)
+  c97e1aafb1d74bdb7598c5881927702cff4ad79c2ba1821e62d1080cbfe45ad3
+- Reader `src/snn_data_lake/readout/event_code.py`: sha256
+  2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373

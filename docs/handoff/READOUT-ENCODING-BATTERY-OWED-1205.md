@@ -10,6 +10,7 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 | contest text draft c1 (second-round rulings folded), docs only | this commit | ASCII check only | same doc gates; full battery |
 | contest text c2 and the freeze (seed ranges, row id T131), docs only | 40256785, 91bf5b8b | ASCII check only | same doc gates; full battery |
 | build: readout/event_code.py (EventCodeLearner), instruments/readout_contest.py (the contest runner), tests/test_event_code.py, REGIONS + run_selfchecks + dormancy EXEMPT rows, tasks.md T131, move-gate pin 344 -> 346 | this commit | tests/test_event_code.py (5 pass); test_dormancy_expiry, test_dormancy_phantom_exempt, test_g8_move_gate, test_run_selfchecks_tools_stage, test_method_dormancy_keys, test_selfchecks, test_import_direction, test_native_ratchet (all pass); both modules' bare self-checks; dormancy_gate, gradient_claim_gate --assert, p4c_ratchet --assert, method_dormancy_gate, import_manifest, doc_command_guard --assert (all OK); ruff check + format; smoke on fixture seed 7300 (exit 0, 20 s, no number read) | full battery with the landing branch; coverage of the two new modules inside the full suite |
+| build review folded: errata file (E1 path, E2 T7 (b) on the drive), T0 gates every arm, ceiling VOID at any width, refused counts, VOID reasons, runner hash in each seed file | this commit | tests/test_event_code.py (5 pass, with planted dead-red, 1,024 ceiling, T7 (b) fail and T0 cases); both self-checks; dormancy, gradient_claim --assert, p4c --assert OK; ruff; smoke on 7300 exit 0 | full battery |
 
 ## Reds seen at the build, and whose they are
 
@@ -25,6 +26,15 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
   such a save goes UNBOUND and a restore raises G9_PROBE_RAISED. EventCodeLearner.state_dict / load_state_dict raise
   NotImplementedError, so no carrier can be saved under the event code from this build.
 - Text and chat readers' silent-line padding (note 9.3): owner G2's author, expiry 2026-12-31.
+- Dormancy expiry, dated 2026-12-31 (row T131): the EXEMPT rows of event_code and readout_contest carry the date in their
+  reason text, not in the mechanised field. On that date each is adopted through its own reading, kept as the row's benchmark
+  instrument, or deleted.
+- Owed before adoption or any use past fixture sizes: an O(F) deposit (today's goes through RSTDPNeuron.reward, one pass over
+  all n lines). Until then "cost follows spikes" is shown for the READ only; it is NOT shown for learning.
+- Owed before adoption (reviewer D): the subclass's deposit and read drop five things the base class does: the effect
+  boundary check, the posed actor's per-neuron teaching mask, the stack, the neuromodulator, and the chat grown-drive
+  term. The reader must refuse by name when any of them is set.
+- Low (reviewer C): E's T6 multiply counter is set by the reader itself, not counted independently.
 
 ## Build choices the frozen text does not fix (for the reviewers' build review)
 

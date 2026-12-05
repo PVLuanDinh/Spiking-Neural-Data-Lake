@@ -1,6 +1,7 @@
 """T131 readout encoding row: the event-code subclass, the red that the incumbent is untouched, and
 the contest runner's code paths on SYNTHETIC masks (no pool, no contest seed, no lake, no Brain)."""
 
+import copy
 import hashlib
 import random
 
@@ -72,3 +73,31 @@ def test_runner_paths_and_reading_on_synthetic_masks():
     for arm in run.CANDS:
         tests = out["arms"][arm]["tests"]
         assert tests["T1"] and tests["T2"] and tests["T6"] and tests["T8"]
+    # Erratum E2 (T7 b): read on the drive, on every last-epoch presentation, both signs.
+    for w in ("256", "2048"):
+        for arm in run.CANDS:
+            cell = row["planted"][w][arm]
+            assert cell["t7"]["own_change_min"] > 0 > cell["t7_flip"]["own_change_max"]
+    assert (
+        all(out["arms"][arm]["tests"]["T7b"] for arm in run.CANDS) and not out["void_seeds"]["T7"]
+    )
+    assert all(k.split("@")[0] in ("E.S1", "E.S2") for k in row["refused"]), "only arm E refuses"
+    assert len(row["runner_sha256"]) == 64
+
+    def edited(path, value):
+        twin = [copy.deepcopy(r) for r in rows]  # per row: the rows share their cells
+        cell = twin[0]
+        for key in path[:-1]:
+            cell = cell[key]
+        cell[path[-1]] = value
+        return run.reading(twin)
+
+    dead = edited(("planted", "256", "E.S1", "t7_flip", "own_change_max"), 0.0)  # a dead red
+    assert dead["void_seeds"]["T7"] == [run.SEEDS[0]]
+    assert [run.SEEDS[0], "E.S1", "256"] == dead["void_reasons"][-1][1:4]
+    low = edited(("planted", "1024", "ridge"), 0.5)  # the ceiling at 1,024 voids T3 AND T7
+    assert low["void_seeds"]["T3"] == low["void_seeds"]["T7"] == [run.SEEDS[0]]
+    weak = edited(("planted", "2048", "Eb.S2", "t7", "own_change_min"), 0.0)
+    assert not weak["arms"]["Eb.S2"]["tests"]["T7b"] and weak["arms"]["E.S2"]["tests"]["T7b"]
+    t0 = edited(("diag", "256", "T0"), {"same": False, "red_fires": True})  # T0 gates every arm
+    assert not t0["T0"] and not any(a["adoptable"] for a in t0["arms"].values())

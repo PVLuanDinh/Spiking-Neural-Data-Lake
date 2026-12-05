@@ -2,7 +2,8 @@
 
 Frozen text: docs/handoff/readout-encoding/CONTEST-TEXT-DRAFT-1205.md at 91bf5b8b. The text names this
 runner at docs/handoff/readout-encoding/contest_runs.py; it lives here so the P4c ratchet governs it
-(a path change only, disclosed to the reviewers).
+(a path change only). Errata E1 (path) and E2 (T7 (b) read on the drive):
+docs/handoff/readout-encoding/CONTEST-ERRATA-1205.md.
 
   python -m snn_data_lake.instruments.readout_contest                  # bare: self-check on synthetic masks
   python -m snn_data_lake.instruments.readout_contest smoke            # exposed seed 7300, short schedule; exit status only
@@ -13,6 +14,8 @@ Fixture seeds only (48282-48291). Never opens a lake, never builds a Brain. `poo
 `feats` are PR 33's fixture (docs/handoff/phase-b/widening/widening_runs.py at cd4a1ec5), copied
 unchanged."""
 
+import collections
+import hashlib
 import json
 import os
 import random
@@ -31,6 +34,8 @@ CANDS = {
     "Eb.S2": {"scale": "step_over_active", "bias": True},
 }
 EPOCHS, CAP, EVERY = 30, 60, 50
+#: Zero-spike presentations an event-code reader refused, per "arm@lines:read|teach". Report-only.
+REFUSED = collections.Counter()
 
 GRADIENT_CLAIM = {
     "widen_r": (
@@ -81,7 +86,9 @@ def make(arm, labels, n, seed, cls=None):
 
     if arm == "R":
         return (cls or SpikingInteractionLearner)(list(labels), n, seed=seed)
-    return (cls or EventCodeLearner)(list(labels), n, seed=seed, **CANDS[arm])
+    lr = (cls or EventCodeLearner)(list(labels), n, seed=seed, **CANDS[arm])
+    lr.tag = f"{arm}@{n}"
+    return lr
 
 
 def flipped_class():
@@ -123,6 +130,7 @@ def answer(lr, x):
     try:
         return lr.respond(x)
     except ZeroSpikePercept:
+        REFUSED[lr.tag + ":read"] += 1
         return None
 
 
@@ -133,6 +141,7 @@ def teach_one(lr, x, y):
     try:
         return lr.interact(x, y, _record=False)
     except ZeroSpikePercept:
+        REFUSED[lr.tag + ":teach"] += 1
         return None
 
 
@@ -337,6 +346,8 @@ def trace_run(lr, data, epochs, every, last_checks=True):
             wrong_before=wrong_before,
             fixed=fixed,
             own_change=statistics.fmean(changes) if changes else None,
+            own_change_min=min(changes, default=None),
+            own_change_max=max(changes, default=None),
         )
         if getattr(lr, "bias", False):
             shares = []
@@ -372,7 +383,8 @@ def planted_tests(seed, X, epochs, cap, with_t7):
         if with_t7:
             res["t7"] = trace_run(make(arm, "AB", n + k, seed), gate, cap, EVERY)
             red = trace_run(make(arm, "AB", n + k, seed, cls=flipped), gate, cap, EVERY)
-            res["t7_flip"] = {q: red[q] for q in ("right_before", "held")}
+            keys = ("right_before", "held", "own_change", "own_change_min", "own_change_max")
+            res["t7_flip"] = {q: red[q] for q in keys}
             res["weak"] = trace_run(make(arm, "AB", n + k, seed), weak, cap, EVERY, False)
         out[arm] = res
     return out
@@ -457,7 +469,10 @@ def run_seed(seed, X8=None, epochs=EPOCHS, cap=CAP, pd_epochs=None, t4=True):
     if X8 is None:
         ps, items = pools(seed, 8), texts(seed, 400)
         X8 = [feats(ps, t) for t in items]
-    out = {"seed": seed, "diag": {}, "planted": {}}
+    REFUSED.clear()
+    with open(__file__, "rb") as f:
+        sha = hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
+    out = {"seed": seed, "runner_sha256": sha, "diag": {}, "planted": {}}
     for n in WIDTHS:
         X = [x[:n] for x in X8]
         out["diag"][str(n)] = diag_tests(seed, X[:200], epochs)
@@ -467,6 +482,7 @@ def run_seed(seed, X8=None, epochs=EPOCHS, cap=CAP, pd_epochs=None, t4=True):
         from snn_data_lake.instruments.g5_part_d_cells import PD_EPOCHS
 
         out["t4"] = t4_cells(seed, epochs, PD_EPOCHS if pd_epochs is None else pd_epochs)
+    out["refused"] = dict(sorted(REFUSED.items()))  # report-only
     return out
 
 
@@ -482,6 +498,7 @@ def reading(rows):
     """rows: the ten per-seed results -> void seeds and tests, per-arm passes, and the pick."""
     widths = [str(n) for n in WIDTHS]
     void = {t: set() for t in ("T1", "T2", "T3", "T4", "T5", "T7")}
+    why = []  # (test, seed, arm, width, reason) for every VOID raised by T3, T4 or T7
     names = ("T1", "T2", "T3", "T4", "T5", "T6", "T7a", "T7b", "T7c", "T8")
     fails = {arm: {t: [] for t in names} for arm in CANDS}
     t0 = all(r["diag"]["256"]["T0"]["same"] and r["diag"]["256"]["T0"]["red_fires"] for r in rows)
@@ -494,18 +511,28 @@ def reading(rows):
             void["T2"].add(s)
         if d["2048"]["R"]["lines95"] >= 0.5 * d["2048"]["F_median"]:
             void["T5"].add(s)
-        ceiling = any(p[w]["ridge"] < 0.90 for w in widths)
-        leak = any(p[w][arm]["t3_shuffled"] > 0.65 for w in widths for arm in CANDS)
-        if ceiling or leak or any(p[w]["R"]["t3"] > 0.65 for w in widths):
-            void["T3"].add(s)
-        flips = [p[w][arm]["t7_flip"] for w in ("256", "2048") for arm in CANDS]
-        dead_red = any(f["held"] == f["right_before"] for f in flips)
-        if dead_red or any(p[w]["ridge"] < 0.90 for w in ("256", "2048")):
-            void["T7"].add(s)
-        cells = [c for c in r["t4"].values() if c["R"]]
+        for w in widths:
+            if p[w]["ridge"] < 0.90:  # the ceiling at ANY width voids T3 and, with it, T7
+                why += [(t, s, "RIDGE", w, "ceiling below 0.90") for t in ("T3", "T7")]
+            if p[w]["R"]["t3"] > 0.65:
+                why.append(("T3", s, "R", w, "the incumbent is above 0.65"))
+            for arm in CANDS:
+                if p[w][arm]["t3_shuffled"] > 0.65:
+                    why.append(("T3", s, arm, w, "shuffled labels above 0.65"))
+                # Erratum E2: the planted red is read on the drive, on EVERY last-epoch presentation
+                top = p[w][arm]["t7_flip"]["own_change_max"] if w in ("256", "2048") else -1.0
+                if top is None or top >= 0:
+                    why.append(("T7", s, arm, w, "sign-flipped red: a drive change not below zero"))
+        cells = {k: c for k, c in r["t4"].items() if c["R"]}
         counted += len(cells)
-        if any(c[arm]["shuffled_solved"] for c in cells for arm in CANDS):
-            void["T4"].add(s)
+        for k, c in cells.items():
+            why += [
+                ("T4", s, a, k, "shuffled cell solved") for a in CANDS if c[a]["shuffled_solved"]
+            ]
+        cells = list(cells.values())
+        for t in ("T3", "T4", "T7"):
+            if any(x[0] == t and x[1] == s for x in why):
+                void[t].add(s)
         for arm in CANDS:
             f = fails[arm]
             if not all(d[w][arm]["t1_same"] for w in widths):
@@ -530,7 +557,8 @@ def reading(rows):
             ok_a = None not in solve and (max(solve) <= 400 or max(solve) <= 2 * min(solve))
             if not ok_a:
                 f["T7a"].append(s)
-            if any(t["held"] != t["right_before"] for t in runs):
+            # Erratum E2: every last-epoch own-target drive change above zero; lost answers no bar
+            if any(t["own_change_min"] is None or t["own_change_min"] <= 0 for t in runs):
                 f["T7b"].append(s)
             ok_c = None not in solve and all(
                 a >= 0.85
@@ -549,7 +577,7 @@ def reading(rows):
         for t, bad in fails[arm].items():
             key = t[:2]
             tests[t] = key not in whole and not [s for s in bad if s not in void.get(key, ())]
-        arms[arm] = {"tests": tests, "adoptable": all(tests.values())}
+        arms[arm] = {"tests": tests, "adoptable": t0 and all(tests.values())}  # T0 gates every arm
     pick = {}
     for fam in ("E", "Eb"):
         s1, s2 = arms[f"{fam}.S1"]["adoptable"], arms[f"{fam}.S2"]["adoptable"]
@@ -557,6 +585,17 @@ def reading(rows):
     return {
         "T0": t0,
         "void_seeds": {t: sorted(v) for t, v in void.items()},
+        "void_reasons": [list(x) for x in why],
+        "t7_lost_answers": {
+            arm: sum(
+                t["right_before"] - t["held"]
+                for r in rows
+                for w in ("256", "2048")
+                for t in (r["planted"][w][arm]["t7"], r["planted"][w][arm]["t7_flip"])
+            )
+            for arm in CANDS
+        },
+        "refused": {str(r["seed"]): r.get("refused", {}) for r in rows},
         "void_tests": whole,
         "t4_cells_counted": counted,
         "arms": arms,
@@ -593,6 +632,8 @@ def main(argv):
         for p in paths:
             with open(p, encoding="ascii") as f:
                 rows.append(json.load(f))
+        if len({r["runner_sha256"] for r in rows}) != 1:
+            raise SystemExit("REFUSED: the seed files were written by different runner versions")
         out = reading(rows)
         with open(os.path.join(argv[1], "reading.json"), "w", encoding="ascii") as f:
             json.dump(out, f, indent=1)
