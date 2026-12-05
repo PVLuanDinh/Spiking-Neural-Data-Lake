@@ -1,9 +1,24 @@
-# Read length by reset on a posed reader's solving: pre-data text (2026-12-05, DRAFT r2)
+# Read length by reset on a posed reader's solving: pre-data text (2026-12-05, DRAFT r4)
 
 UNCERTIFIED DRAFT on draft PR 48, not to merge. Asked by the coordinator 19:32Z for reviewers C and D,
 with C's two conditions of 19:33Z. r2 folds the C+D challenge relayed 19:43Z. Nothing here has been
-run. Two blanks are filled later: `<READER>` (the posed code commit the T4 re-cut read names) and
-`<SEEDS>` (claimed by the coordinator after this text is confirmed).
+run on a claimed seed. One blank is filled later: `<READER>` (the posed code commit the T4 re-cut
+read names). Seeds: **48745-48752** (SEEDS.md line 98, shared with the answers re-read, one read,
+no reserve, PENDING-REVIEW; board 98 lines, sha256
+4faf907f0928e103cb28678c5ac62190f5c3e439f05d319f174888f1e5a8e205).
+
+## r4 correction: what "carried" means, and what F32 measured (builder's error in r1-r3)
+
+r1 to r3 said the carried cells are "F32's probe form". That was wrong; I had not opened the
+probe. `research/f32_carried_vs_reset_probe.py` (a292a585) compares a fork that KEEPS THE LIVE
+POOL'S ongoing state (after 10 wake percepts of noise) against one that resets it, on the offline
+G5 loop, every episode on its own fork. Call that **live-carried**. The census's C1, which is why
+this row exists, runs posed events back to back on one fork with no reset between them. Call that
+**event-carried**. They are different manipulations. Consequences: (1) K1 and K2 here are
+event-carried, defined below; (2) F32's 0.116 is a measurement of live-carried at T_in 1 and is
+NOT a prior on K1 or K2; (3) any earlier sentence, mine or relayed, that event-carried "reverses a
+measured choice that cost 0.116" overstates: F32's RESET choice was measured against
+live-carried only. Live-carried is not measured in this row. For C and D: say if it should be.
 
 ## What changed from r1
 
@@ -30,7 +45,8 @@ instead of 1, or when the carrier is carried instead of reset per event?
 Prior on the table: the recurrence-reach census (PR 31 063b6f3e, seeds 100-107) found the five
 one-turn problems BLIND to recurrent wiring on 8 of 8 seeds because the read is the first tick
 after a reset; carried alone or T_in 2 alone restored reach to the LINES. F32 measured carried
-against reset once on accuracy at T_in 1 (a292a585, 92af39d4: carried cost 0.116) and chose RESET.
+live-carried against reset once at T_in 1 (a292a585, 92af39d4: live-carried cost 0.116) and chose
+RESET. See the r4 correction: that is not the carried of this row.
 
 ## Relation to the two neighbouring rows (no duplicate)
 
@@ -66,15 +82,27 @@ against reset once on accuracy at T_in 1 (a292a585, 92af39d4: carried cost 0.116
 | T_in 1 (as built) | R1 | K1 |
 | T_in 2 | R2 | K2 |
 
-- **Carried, defined**: the episode fork is not reset between events of one epoch; it is reset at
-  the epoch start. This is F32's probe form (92af39d4). Under it, event order is an input.
+- **Carried, defined (event-carried)**: one fork serves every event of the run for that unit and
+  its carriers are never reset between events or episodes; it starts reset. This is the census's
+  C1 form, not F32's. Under it, event order is an input. (r2 said "reset at the epoch start"; r4
+  drops that, because the census form has no such reset and a second variant is not needed.)
+- **How each cell is made (two driver-side shims, disclosed; no guard or source line is edited).**
+  R1: none; it is `brain.learn_part_d_episode` and `read_held` as built. T_in 2: the actor's own
+  pool source `actor.reader.reservoir_of` is overridden on that instance to return a deepcopy of
+  the brain's reservoir with `t_in = 2`; the brain's pool keeps `t_in` 1 and its fingerprint.
+  Event-carried: `posed_problem.reservoir_fork` is replaced for the unit's lifetime by a function
+  that returns one held fork whose `reset_carriers` is a no-op, and restored after. The driver
+  asserts: R1 with the harness loaded gives the same `state_mark` as R1 without it; two-tick
+  features contain 0.5; the brain pool's fingerprint and `t_in` are unchanged after every unit.
+- **One fresh scratch brain per unit** (problem, brain seed, learner seed, cell), so no cell sees
+  another cell's return-port or producer state. `bind()` takes the learner seed as an argument.
 - **Each cell teaches its own learner in its own regime and reads in the same regime.** Feature
   form differs by design: at T_in 1 a 0/1 fired mask; at T_in 2 a mean over two ticks (0, 0.5, 1).
 - Pool config otherwise as built: g 4, k 8, lambda 0.9, w 0.25, window 0.
 
 ## Units, teaching and the stop rule
 
-- Unit = (problem, brain seed, learner seed, cell). Brain seeds `<SEEDS>` (8), learner seeds
+- Unit = (problem, brain seed, learner seed, cell). Brain seeds 48745-48752 (8), learner seeds
   0, 1, 2, 3, so 32 units per problem per cell.
 - Problems: every entry of taught_problems.PROBLEMS. One-turn group: ii.xor, ii.twin, aii, c1d,
   ac1d. Three-turn group: i.S0C0, i.S1C0, i.S0C1, i.S1C1, U, U_S.
@@ -113,8 +141,10 @@ against reset once on accuracy at T_in 1 (a292a585, 92af39d4: carried cost 0.116
 3. **Encoder-zero positive control.** With the encoder zeroed no learner may reach a stable solve
    and accuracy at the stop must sit at chance. Otherwise the measure is blind and the run is void.
 4. **SAME.** An identical re-run of one unit per cell must be byte-equal, else the run is void.
-5. **Bind check first.** Whether the posed path accepts a two-tick pool is not verified. Step 0
-   binds each cell on one unit. Per D: the carrier's behaviour probe runs only at the checkpoint
+5. **Bind check first.** Step 0 binds each cell on one unit. Done once already on fixture seed 0
+   (not a claimed seed), posed code 5241701d, ii.xor and i.S1C0: all four cells bound, taught one
+   epoch and read with no fault; two-tick cells showed feature levels 0, 0.5, 1; the brain's pool
+   fingerprint and `t_in` were unchanged. It is repeated at `<READER>` before the run. Per D: the carrier's behaviour probe runs only at the checkpoint
    writer, which a non-persisting scratch run never reaches, so the refusal to expect is the
    learner refusing three-level features. A cell that refuses is **NOT BOUND**, by name; no guard
    is edited. If R2 or K2 does not bind the row is **INCOMPLETE** and "the posed bind refuses a
@@ -155,6 +185,14 @@ loses the gain, **NOT RECURRENT** if it keeps it, **LEAK** if (carried cells) it
 - Positive control can fail: a driver that does not install the zeroed encoder leaves solving
   intact; the fingerprint assertion reds it.
 - Both self-checks run on fixture seeds 0 to 3 already exposed, before any claimed seed.
+
+## Cost (measured on the fixture seed, for the lock and cloud-or-local call)
+
+One teaching epoch through the posed path took 0.3 to 0.6 s. Taught arms per unit: R1, R2, K1,
+K2, four taught zeroed twins, two order-shuffled carried reruns, one encoder-zero = 11. Worst
+case (no early stop) 11 problems x 32 units x 11 arms x 100 epochs is about 48 hours on one core,
+about 6 hours split by brain seed over 8 processes. This is a heavy run; when and where it runs
+is the coordinator's and Luan's call.
 
 ## Sample size (P1 amendment)
 
