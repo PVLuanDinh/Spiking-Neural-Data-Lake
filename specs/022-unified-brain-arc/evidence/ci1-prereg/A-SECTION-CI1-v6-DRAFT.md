@@ -287,3 +287,10 @@ plant (R4.8) is CONFIRMED by both. Built in the cloud on synthetic fixtures only
   0.0542 is 2.8 MC SE above .05 at 20,000 draws, inside the 1.5 x ALPHA gate).
 - R5.3 Owed before seed 1 of the counted block: both re-reads of R5.2; `design --s-pilot <calibration sd_g> --cap 16
   --write` after calibration and its sha256 pinned here.
+- R5.4 Reviewer A CONFIRM on 7528c8d6, with three folds: (1) the three s9 null gates are kept and printed, but for a
+  t-based design they are ONE check (t is sigma-free); each now draws its own stream (SEED+2, +3, +4) so they read as
+  three Monte Carlo replicates; (2) DRAWS = 200,000 for the frozen design, the null rate printed with its MC SE: same
+  example (s_pilot 0.02, cap 16) gives c_k [8.96, 2.65, 1.83], power 0.940, nulls 0.05009 / 0.05031 / 0.04997, MC SE
+  0.00049, so the 0.054 at 20,000 draws was tail-quantile noise, not a boundary bias; (3) simulate() applies futility
+  without decide()'s mde condition, so the simulated power is slightly conservative (futility can stop runs decide()
+  would continue). Next read: the frozen design file after calibration.

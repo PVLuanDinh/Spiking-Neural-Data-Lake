@@ -43,7 +43,7 @@ import numpy as np
 from scipy import stats
 
 EFFECT, ALPHA, POWER, VOID_PP = 0.03, 0.05, 0.80, 0.03
-N_MIN, SEED, DRAWS = 5, 20261205, 20_000
+N_MIN, SEED, DRAWS = 5, 20261205, 200_000  # reviewer A: >= 200k for the frozen design
 SIGMA_INFLATION = 1.728  # s9: 80% upper bound of an SD from 4 seeds (3 df)
 GATE_SLACK = 1.5  # guard (a): planted-null false claim <= 1.5 x ALPHA at sigma_plan, 2x and 0.5x
 CLAIM_ARMS = ("E_SCOPED", "P_NAIVE", "R")
@@ -189,15 +189,18 @@ def design(s_pilot, cap, draws=DRAWS):
                 "why": "the fixed-sample n at sigma_plan exceeds the cap (INCONCLUSIVE-BY-DESIGN; cap back to owner)"}
     looks = looks_for(n0, cap)
     cs, power = _power(sp, looks, cap, draws)
+    # s9 freezes three gates; for a t-based design they are ONE check (t is sigma-free), so each gets its own stream
+    # and the three read as independent Monte Carlo replicates (reviewer A)
     guard = {
-        f"null_x{m}": simulate(0.0, m * sp, looks, cs, cap, draws, np.random.default_rng(SEED + 2), futility=False)[
-            "PASS"
-        ]
-        for m in (1, 2, 0.5)
+        f"null_x{m}": simulate(
+            0.0, m * sp, looks, cs, cap, draws, np.random.default_rng(SEED + 2 + i), futility=False
+        )["PASS"]
+        for i, m in enumerate((1, 2, 0.5))
     }
+    mc_se = math.sqrt(ALPHA * (1 - ALPHA) / draws)
     ok = all(v <= GATE_SLACK * ALPHA for v in guard.values()) and power >= POWER
     return {"sigma_plan": sp, "s_pilot": s_pilot, "cap": cap, "n0": n0, "looks": looks, "cs": cs, "power": power,
-            "guard_a_futility_off": guard, "guard_ok": ok, "refused": not ok, "draws": draws, "seed": SEED}
+            "guard_a_futility_off": guard, "null_mc_se": mc_se, "guard_ok": ok, "refused": not ok, "draws": draws, "seed": SEED}
 
 
 def decide(gs, des):
