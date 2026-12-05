@@ -304,3 +304,13 @@ a later-born unit is never wired). `twin_weights` reads the pathway cell's own k
 pooled record's per-pathway widths are kept and only the layer target and target sign are flattened; a test pins
 CONN_PROB's even indices as the excitatory populations. Their dormancy expiry moves from 2027-03-31 to **2026-12-31 or
 the Part D readings amendment, whichever is first.**
+
+## r8 (2026-12-05, reviewers A and B confirmed r6 + r7 at 6f58b3a6; pre-data)
+
+- **Pre-check (ii) pinned at 0 of 8** (A): PC-R needs MASKED+D unsolved on every seed, so a pre-check allowing 1 of 8
+  would let PC-R through only about a third of the time at a true rate of one in eight. Any decoys-only solve on the 8
+  dev seeds switches the design to certified-incapable filler before PC-R runs. r7's "at most 1 of 8" is withdrawn.
+- **Order disclosed** (B): the 86 / 300 and 98 / 300 expressible counts were measured in r6, BEFORE r7 wrote the 13 %
+  threshold (units only, no learner, no fresh seeds asked for).
+- **Selection disclosed** (B): skipping inexpressible decoys makes the decoy set a selected subset of G2's random draw;
+  the same subset, by the same rule, fills every cell and both arms.
