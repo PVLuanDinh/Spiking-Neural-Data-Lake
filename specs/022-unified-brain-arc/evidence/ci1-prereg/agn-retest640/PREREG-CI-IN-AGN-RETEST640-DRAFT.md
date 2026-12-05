@@ -71,3 +71,15 @@ At 64 units: UNT 2,156 s, AGN 2,684 s per run (pool + probe ~2,100 s). The 640-u
 1-epoch probe of each arm (pilot/agn_probe640.py, output dir TIMING-ONLY-NOT-A-RESULT, never a result) when the lock holders allow.
 
 Owes: the probe, then both reviewers' acks on the frozen sha before the first scored seed.
+
+## 6. r4 addendum (harness built 2026-12-05; not frozen)
+- Harness `pilot/agn640.py` (imports agn.py read-only; changes only s1's two items): `range` (s3 (i): per-arm pool mean
+  firing rate at 640 over 200 learner recordings vs UNT at 64 seed 9400, band [0.5x, 2x]; planted reds SCALE x10 and
+  x0.1 on W_in must each leave the band, else HALT), `ceiling` (own-target next-frame accuracy, epochs 1 and 30, seeds
+  9420-9424, flag `target_limited` = |mean epoch-30 - 0.17| <= 0.02), `sim`, and `run` (arms AGN/UNT only, seeds >= 9420,
+  REFUSED until FREEZE-AGN-RETEST640.md names this file's sha256; prints and stores mean |W_in u| and pool rate per run).
+- `sim` RESULT (100,000 draws, rng 20261205, SD of (b) 0.034 from r1's look 1 at 64 units): familywise alpha 0.0118
+  (<= .05), power at MARGIN 0.997, mde at n = 10 = 0.040 (t quantiles, one-sided 0.01, power .8). CORRECTION to s3's
+  "about 0.034": that figure used normal quantiles; with t at 9 df the mde is 0.040, still <= MARGIN 0.05, so every look
+  still qualifies for futility. The observed 640-unit SD replaces 0.034 at every look.
+- Owed before freeze: `range` and `ceiling` and the timing probe (heavy, lock turn), both reviewers' acks.

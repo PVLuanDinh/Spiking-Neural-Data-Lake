@@ -1,0 +1,26 @@
+# Battery-owed log (CI1 / CI-IN AGN lane, branch claude/project-thread-gseyoc)
+
+Owner order 2026-12-05: build now, one final full battery later. Every part below was built WITHOUT its
+battery. A part is not claimable (P4c amendment) until its owed checks run green on the frozen head.
+One line per part: part | commit | checks owed.
+
+Common owed for every row: full gate on the final head (run_selfchecks.py, pytest two-pass xdist,
+ruff check, p4c/p6/dependency/red_reachability asserts), ci1_preseed --run (expect_ok = len(TABLE)).
+
+- 2.14 presized-control reds (R-PRUNE, PRUNE-ON, R-6b, R-P9) | 5a300ea2 | preseed rows 2.14; R-6b on real E_SCOPED 741_001
+- 3.5 R-P1 drop-growth reopen plant | 175b0441 | preseed rows 3.5; real-home reopen on 741_001 (lock turn)
+- s4 determinism fields (pool_digest, kt_end) | a18f74aa | s4 on real 741_001 twice, digests equal (lock turn)
+- 2.5 E_LEAK inflation red | b4cd3ab2 | preseed 2.5; E_LEAK vs E_SCOPED on calibration seeds (lock turn)
+- J offline ceiling arm | 286873cc | preseed 0a; J run at t=2 on 741_001 (lock turn)
+- 2.6 LT2 per-task reading + label-fit plant | 5a003c2e, ba9c6afa | superseded in part by cloud 38a63c98..a38720e3; preseed 2.6 rows
+- LT2 exact check, Bonferroni band, stream-leak plant (cloud) | 38a63c98 | preseed 2.6 (7 rows); LT2 on real 741_001
+- calibration script Phase1/gate/Phase2 enforcement (cloud) | 6ce81389 | bash -n; dry run with CI1_HEAD + CI1_PYD_SHA12=97ad839a5cd0
+- reviewer folds R4.20 (whole-run category, unseen wins split) (cloud) | f14b1311 | preseed UNSEEN-WINS, LT2-exact-across-reopens
+- Phase 1 keep pins runner/script sha12 (cloud) | a38720e3 | calibration Phase 1 on 741_001 reads the sha12 fields
+- 2.15 journal cost, 2.18 / 2.20 memory cases | (not built as plants; process-memory cases) | run as own processes on lock turn
+- restored-vs-reset grower invariance on real data | (test exists, synthetic) | rerun on real 741_001 (lock turn)
+- CI1 full calibration 741_001..741_004 | (no code) | last in HEAVY-RUN.lock order
+- AGN 640 retest harness agn640.py + prereg r4 addendum + sim640.json | THIS COMMIT | ruff (2 docstring E501 to fix);
+  `agn640.py range` (band + x10/x0.1 reds, verdict OK), `agn640.py ceiling`, timing probe (lock turn);
+  reviewer acks A+B; FREEZE-AGN-RETEST640.md; then seeds >= 9420 runs. Needs PYTHONPATH at res-widen-1203 9df8384d
+  (make_pool n_in) until that lands.
