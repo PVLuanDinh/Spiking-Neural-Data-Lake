@@ -21,6 +21,16 @@ NOT asked of Luan. It may be asked only when every "Blocked until" line below is
       B8, F32's saved actors), with a checked line: nothing from this row reaches the live home before that restart.
 - [ ] The encoder (PR 14) and widening (PR 17) questions have settled; a landing there re-opens k first.
 
+- [ ] (A14 17:39Z rule 3) Read (ii): the spread of input amplitude on the real stream, tick to tick, measured in the
+      snapshot rehearsal. If it does not vary, the twin's E1 gain-1 effect (an amplitude normalisation) has nothing to
+      act on and the constant stays.
+- [ ] (17:39Z item 4) E2 counts only with a gain-1 read on a measure that passes join 5a's precondition (recurrence
+      zeroed reads as a loss), and only after the encoding row; E2 on today's posed reader measures a twelve-line window.
+- [ ] (17:39Z item 5) A red, on the F32 branch, showing whether thr_ext_c_q enters the digest the posed carrier compares.
+- [ ] (17:39Z item 5) Posed carriers: the re-bind is a structure change for them. Re-read owed; each solved posed
+      problem gets a retention read inside the re-bind transaction (copy, read, commit check); each carrier's stale
+      disposition named.
+
 ## What the ask will say (text to fill in at the time)
 
 1. **What changes.** The live brain's reservoir moves from the constant threshold (1.0) to the ext-only adaptive
@@ -38,7 +48,17 @@ NOT asked of Luan. It may be asked only when every "Blocked until" line below is
    'the twin improves memory'. Against 1.0 the margin is carried by weak inputs, where the current threshold
    barely fires; at normal and strong input the twin passes LESS of the input through than 1.0 does (it fires
    less). The stream is the brain's default safe stimulus, not real frames."
+3a. **How the twin is described (17:39Z item 2):** "The only candidate. It is a gain normalisation. Its memory
+   evidence is E1's two synthetic streams (where recurrence was shown to matter). There is no wake evidence about
+   memory, and at the brain's own gain it fires less." With the gain split and intervals (A14 READ (i) RESULT), and
+   the line: the live pool runs at gain 1, where the twin is +0.751 [+0.719, +0.784] on rank1, +0.408 on multi, and
+   -0.189 [-0.306, -0.072] on wake (pass-through, so not shown harm either).
+3b. **What changes in the live pool at gain 1:** expected firing rate 0.179 -> 0.169 on the default wake stream
+   (fill in the silent-unit fraction and the real-stream numbers from the rehearsal); every reader of the pool sees
+   different features after the re-bind; a grown unit's feed counts in the drive sum, so a fed unit moves every
+   unit's threshold by (its |drive| - the pool mean) / live.
 4. **Before anything is written:** a backup of brain_lake.bin; the rehearsal's numbers; failure keeps the legacy
-   point, never a fresh pool; how to go back (restore the kept constant-threshold record).
+   point, never a fresh pool; how to go back (restore the kept constant-threshold record); its place in the order of the
+   other first-restart migrations.
 5. **The question to Luan, on its own line:** "Re-bind the live brain's reservoir to the adaptive threshold at the
    next restart, after backing up brain_lake.bin?"
