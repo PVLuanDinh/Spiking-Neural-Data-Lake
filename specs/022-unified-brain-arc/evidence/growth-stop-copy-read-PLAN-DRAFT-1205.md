@@ -1,0 +1,66 @@
+# Growth-stop copy read (design section 10.2): PRE-DATA PLAN, DRAFT r0
+
+Date 2026-12-05. For reviewers A and B. Nothing built or run. Design: growth-stop-eps-design-1205.md
+(sections 10.2, 11, 13). Section 13 records the read as NOT EXERCISED today: Luan's lake holds no journaled percept
+events. This plan is written now so the driver can be built after port step 2d and read before Luan is asked about
+the first live restart. Running it needs a home that holds journaled percept events, and it runs on Luan's machine.
+
+## 1. Question
+
+On the real percept stream, how often would `stop_rule="a3"` block a stop that today's rule ("absolute") takes,
+and how many units would each block add? Zero blocks listed = no live move under the twin. Any block listed = a
+live behaviour change, and the count goes into Luan's adoption ask (10.2).
+
+## 2. Input (read-only)
+
+- A COPY of a home that holds journaled `percept` events, taken after the first live restart on a
+  percept-journaling build. The copy's byte size and sha256 are written in the run's first output line before any
+  fit. The live home is never opened.
+- The events are read once, in lake order, by the engine's own shared reader (the path `restore_transitions` uses,
+  `hydrate_transitions`), on the copy, opened read-only. Its refusals (stale prototype, broken chain, width) are
+  the engine's own and are reported, not changed.
+
+## 3. Procedure (a twin replay, not the live trajectory)
+
+1. One fresh `NeurogenesisEngine` with the live construction values read from the copy's Brain configuration
+   (`l_max`, `eps_tol`, `T`, `buffer_cap`, `refit_every`, `seed`), no Brain, no ledger, no lake, no sinks, CPU.
+2. The admitted transition pairs are fed in lake order through the buffer (same cap, same eviction). A refit runs
+   at the engine's own cadence and with its own holdout (`refit_holdout`, `marginal_holdout`) and minimums.
+3. At each refit, two fits on IDENTICAL inputs: the same training tensors, the same seed
+   (`crc32("ngsnn-refit:{seed}:{batch}")`), the same incumbent (`init_W`, `init_b`, signs). One with
+   `stop_rule="absolute"`, one with `"a3"`. The twin then continues on the "absolute" result and the engine's own
+   prune, so the next refit's incumbent is today's rule's.
+4. Recorded per refit: index, ticks, m (highest prototype id + 1), n_tr, units before, units after under each rule,
+   whether each fit ended on the eps stop or on `l_max`, and held-out accuracy of each fit on the engine's held-out
+   slice (report only, never a criterion here).
+5. BLOCK = the "absolute" fit ended on the eps stop with k units, and the "a3" fit ended with more than k units.
+   Units added = the difference. Every block is listed. Nothing else is a block.
+
+## 4. Output
+
+One JSON line per refit plus a summary line (number of refits, blocks, total units added, the largest single
+addition, refits by m), written to an output directory OUTSIDE the home. Reported as "on the real stream, twin
+trajectory". It may not be quoted as "the live trajectory".
+
+## 5. Disclosed limits
+
+- Live gates (T047 growth gate), the GAP4 admission slot, percept commits and pruning by the ledger are not
+  reproduced. The twin grows on its own trajectory from the same stream. A block on the twin is a block the rule
+  would cause on that stream, not a replay of a dated live refit.
+- Prototype ids are open-ended (m = highest id + 1); m is reported as found, not chosen.
+- The present 95/5 constant-unit fault (10.3) is reported where it occurs (an "absolute" stop after a constant
+  unit), with its count.
+
+## 6. Sample size (P1)
+
+Not an inferential read: every refit of the stream is enumerated and every block listed. No looks, no spending,
+no futility rule. Cap: one pass over the copy. A crash is a crashed row and the read is reported unread, never
+re-run with different settings.
+
+## 7. Owed before the run
+
+- The driver, built after port step 2d, with reds: on a planted stream the twin's "absolute" path reproduces a
+  fresh engine's own refits byte for byte (W, b, beta, unit counts); a planted stream where a3 must block (95/5
+  after a constant unit) lists that block; a balanced 5-class stream lists none.
+- A+B confirm this text and the driver build sha.
+- Luan's machine, his yes, a device thread, after the first live restart (itself Luan's own ask).
