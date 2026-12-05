@@ -59,3 +59,66 @@ def test_the_expected_fail_has_not_outlived_its_expiry():
     assert datetime.date.today() <= EXPIRY, (
         "the eps-stop red is past its expiry: fix it or renew it"
     )
+
+
+# ---- opt-in (a3), growth-stop-eps-design-1205.md r3 (reviewers A and B): default unchanged ----
+
+
+def _counts(counts, width=64, seed=0):
+    g = torch.Generator().manual_seed(seed)
+    centers = torch.rand(len(counts), width, generator=g) * 0.6 + 0.2
+    y = torch.cat([torch.full((n,), i) for i, n in enumerate(counts)])
+    x = (centers[y] + torch.randn(len(y), width, generator=g) * 0.02).clamp(0.0, 1.0)
+    order = torch.randperm(len(y), generator=g)
+    return x[order], y[order]
+
+
+def test_a3_grows_on_thirteen_separable_classes():
+    x, y = _separable(13)
+    model = NGSNN(l_max=None, eps_tol=ENGINE_EPS, T=15, device="cpu", seed=1, stop_rule="a3")
+    model.fit(x, y)
+    assert model.W.shape[0] >= 1
+
+
+@pytest.mark.parametrize("counts", [[380, 20], [320, 20, 20, 20, 20]])
+def test_no_stop_before_the_first_unit_under_either_rule(counts):
+    x, y = _counts(counts)
+    for rule in ("absolute", "a3"):
+        model = NGSNN(l_max=None, eps_tol=ENGINE_EPS, T=15, device="cpu", seed=1, stop_rule=rule)
+        model.fit(x, y)
+        assert model.W.shape[0] >= 1, rule
+
+
+@pytest.mark.parametrize("counts", [[380, 20], [320, 20, 20, 20, 20]])
+def test_a3_never_stops_on_a_net_whose_only_unit_is_constant_and_today_does(counts):
+    """The PRESENT fault (note r3 section 10.3) is pinned on the default rule; (a3) removes it."""
+    x, y = _counts(counts)
+    w0, b0 = torch.zeros(1, 64), torch.full((1,), 5.0)
+    probe = NGSNN(T=15, device="cpu")
+    rates = probe._rates(x, w0, b0)
+    assert bool((rates == rates[0]).all())  # the seeded unit is constant on every row
+    grown = {}
+    for rule in ("absolute", "a3"):
+        model = NGSNN(l_max=None, eps_tol=ENGINE_EPS, T=15, device="cpu", seed=1, stop_rule=rule)
+        model.fit(x, y, init_W=w0, init_b=b0)
+        grown[rule] = int(model.W.shape[0]) - model.n_seeded
+    assert grown["absolute"] == 0, "today's rule stops on the constant-only net (present fault)"
+    assert grown["a3"] >= 1
+
+
+def test_a3_is_identical_to_today_on_exactly_balanced_five_classes():
+    x, y = _counts([40] * 5)
+    got = {}
+    for rule in ("absolute", "a3"):
+        model = NGSNN(l_max=60, eps_tol=ENGINE_EPS, T=15, device="cpu", seed=1, stop_rule=rule)
+        model.fit(x, y)
+        got[rule] = model
+    a, b = got["absolute"], got["a3"]
+    assert a.W.shape[0] < 60, "the eps stop must be what ends this fit, or the red reads nothing"
+    for name in ("W", "b", "beta"):
+        assert torch.equal(getattr(a, name), getattr(b, name)), name
+
+
+def test_an_unknown_stop_rule_is_refused():
+    with pytest.raises(ValueError, match="stop_rule"):
+        NGSNN(device="cpu", stop_rule="relative")

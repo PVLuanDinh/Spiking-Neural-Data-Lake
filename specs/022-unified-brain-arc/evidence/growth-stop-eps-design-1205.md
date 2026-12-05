@@ -158,3 +158,20 @@ Losing positions: (a1) alone (fails the red: stops after one constant unit from 
      changes. `_novelty_control` (a label-blind CONTROL inside `ng_snn.py`, not the grower) stays on the
      old rule, named here: it is compared against the grower at the grower's own default.
 
+
+## 11. As built (opt-in only; nothing live changes)
+
+`NGSNN(stop_rule="absolute" | "a3")`, default "absolute"; `NGSNN._stop_reached(E, yc_norm)` holds both
+rules; "absolute" is today's comparison unchanged. "a3": RMSE < eps_tol x sqrt(5 / m) (exactly eps_tol at
+m = 5, since sqrt(1.0) = 1.0) AND ||E|| / ||Y_fit - colmean|| < eps_tol x 2.5 (one class: first
+condition only). The centred norm is computed once per fit, only under "a3". No engine, Brain or grower
+code passes "a3"; the engine's NGSNN calls are untouched. Not carried in saved state (a constructor
+setting nobody live sets).
+Reds (`tests/test_ngsnn_eps_stop_many_classes.py`, all pass in the cloud; the strict expected-fail of the
+default rule at 13 classes stays, owner and expiry unchanged): (a3) grows on 13 separable classes; no stop
+before the first unit under either rule at 95/5 and 80/5/5/5/5; on a net seeded with ONE constant unit,
+today's rule grows nothing more (the present fault, pinned) and (a3) grows at least one unit; on exactly
+balanced five classes (l_max 60, so the eps stop is what ends the fit) W, b and beta are equal under both
+rules; an unknown rule is refused. Default path: `tests/test_candidate_lifecycle.py` output identical before
+and after (its machine-pinned fingerprint values are computed identically; they fail in the cloud as
+before). Owed on Luan's machine (his yes): the copy read of section 10.2 and the fingerprint check.
