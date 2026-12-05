@@ -1258,7 +1258,7 @@ def test_chat_deposit_times_a_linked_unit_by_the_cascade_like_the_read():
             "from snn_data_lake.engine.brain import make_reservoir\n"
             "from snn_data_lake.readout.posed_problem import PosedActor, unit_rows\n"
             "saved = json.loads(open(sys.argv[1]).read())\n"
-            "pool = make_reservoir(0)  # the brain's own factory at the fixture brain's seed (F32 fork)\n"
+            "pool = make_reservoir(0)\n"  # the brain factory, fixture seed (F32)
             "actor = PosedActor.restore(saved, {}, lambda: pool)\n"
             "print(json.dumps(unit_rows(actor.units)))\n"
         )
