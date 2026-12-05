@@ -7,7 +7,14 @@ ticks, and records mean|drive| (|acc + ext_q| in quanta over n, the quantity D3'
 reservoir tick, with the constant-THR spike rate beside it. Read-only, CPU. Exploratory: it fixes
 the basis only; no confirmatory seed is read.
 
-usage: python -I probe_k_reservoir.py <ticks> <brain seed> [<brain seed> ...]
+Two streams (A14 as decided 2026-12-05, both reviewers): "wake" = the brain's default wake stimulus
+stream into Brain.reservoir (clock phase held at 0.25); "posed" = every taught problem's teach texts
+(instruments/taught_problems, one epoch, teach seed = the brain seed) through
+g5_readout_cells.pool_features into a RESET COPY of Brain.reservoir (copy.deepcopy, reset_carriers
+per episode), the read F32 gives posed episodes. The POSED stream sets c_q; wake is reported. Seeds:
+board claim SEEDS.md line 52 (104-107, k probe). The host settings are printed with the result.
+
+usage: python -I probe_k_reservoir.py <stream: wake|posed> <wake ticks> <brain seed> [<seed> ...]
 """
 
 import os
@@ -17,12 +24,7 @@ import tempfile
 import numpy as np
 
 
-def run(seed, ticks):
-    from snn_data_lake.engine.brain import make_brain
-
-    b = make_brain(seed=seed, persist=False)
-    pool = b.reservoir
-    md, rates = [], []
+def _wrap(pool, md, rates):
     orig = pool.step
     scale = float(2**pool.frac_bits)
 
@@ -34,30 +36,83 @@ def run(seed, ticks):
         return out
 
     pool.step = step
+
+
+def run_posed(seed):
+    import copy
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.instruments import g5_readout_cells as rc
+    from snn_data_lake.instruments import taught_problems as tp
+
+    b = make_brain(seed=seed, persist=False)
+    pool = copy.deepcopy(b.reservoir)  # the reset copy; the brain's own pool is never driven
+    b.close()
+    md, rates = [], []
+    _wrap(pool, md, rates)
+    texts = 0
+    for pid in sorted(tp.PROBLEMS):
+        for epoch in tp.PROBLEMS[pid].teach_epochs(seed, 1):
+            for episode in epoch:
+                pool.reset_carriers()
+                for turn in episode:
+                    rc.pool_features(pool, turn.text)
+                    texts += 1
+    return np.mean(md), np.std(md), np.mean(rates), len(md), texts
+
+
+def run_wake(seed, ticks):
+    from snn_data_lake.engine.brain import make_brain
+
+    b = make_brain(seed=seed, persist=False)
+    md, rates = [], []
+    _wrap(b.reservoir, md, rates)
     for _ in range(ticks):
         b.clock.phase = 0.25  # awake: the default wake tick drives the reservoir
         b.tick()
+    res_ticks = b.state()["reservoir_ticks"]
     b.close()
-    return np.mean(md), np.std(md), np.mean(rates), len(md), b.state()["reservoir_ticks"]
+    return np.mean(md), np.std(md), np.mean(rates), len(md), res_ticks
+
+
+def host():
+    import platform
+    import sysconfig
+
+    from snn_data_lake.engine.brain import make_reservoir
+
+    pool = make_reservoir(0)
+    return (
+        f"host: frac_bits {pool.frac_bits} p_parts {pool.p_parts} threads {pool.threads} "
+        f"python {sys.version.split()[0]} "
+        f"gil_disabled {sysconfig.get_config_var('Py_GIL_DISABLED')} "
+        f"machine {platform.machine()} processor {platform.processor() or platform.platform()}"
+    )
 
 
 def main(argv):
-    ticks, seeds = int(argv[0]), [int(s) for s in argv[1:]]
+    stream, ticks, seeds = argv[0], int(argv[1]), [int(s) for s in argv[2:]]
+    if stream not in ("wake", "posed"):
+        raise SystemExit("stream must be wake or posed")
     os.environ["NORD_HOME"] = tempfile.mkdtemp(prefix="d3-k-probe-")
+    print(host())
     rows = []
     for seed in seeds:
-        mean_md, sd_md, rate, steps, res_ticks = run(seed, ticks)
+        if stream == "wake":
+            mean_md, sd_md, rate, steps, n_in = run_wake(seed, ticks)
+        else:
+            mean_md, sd_md, rate, steps, n_in = run_posed(seed)
         rows.append((mean_md, rate))
         print(
-            f"seed {seed}: reservoir ticks {res_ticks} pool steps {steps} "
+            f"{stream} seed {seed}: inputs {n_in} pool steps {steps} "
             f"mean|drive| {mean_md:.5f} (step sd {sd_md:.5f}) const-THR rate {rate:.4f}"
         )
     a = np.array(rows)
     sd = a[:, 0].std(ddof=1) if len(a) > 1 else float("nan")
     k = a[:, 0].mean()
     print(
-        f"ALL: mean|drive| {k:.5f} sd_seed {sd:.5f} rate {a[:, 1].mean():.4f} "
-        f"-> k = mean|drive| / LSM_THRESH = {k:.5f}, c_q = {round(2**16 / k)}"
+        f"{stream} ALL: mean|drive| {k:.5f} sd_seed {sd:.5f} ({100 * sd / k:.2f}% of k) "
+        f"rate {a[:, 1].mean():.4f} -> k = {k:.5f}, c_q = {round(2**16 / k)}"
     )
     return 0
 

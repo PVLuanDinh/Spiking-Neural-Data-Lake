@@ -12,3 +12,6 @@ cloud (py3.14t) only to see red then green; they are not a battery.
 | D-360 legacy fixture (constant-threshold reservoir record) | b7c1371e | full pytest |
 | D3 Change B: opt-in adaptive threshold | deabd57d | full pytest (test_recurrent_pool, test_pool_selection, all pool-consuming files per PREREG A12), determinism_gate + replay_gate --assert, gradient_claim_gate (PREREG A12 says _adapt_thr needs a NOT_A_RULE block: check), red_reachability, run_selfchecks, ruff |
 | D3 A14 draft + k probe (docs) | 41a0ab82 | citation_guard + doc_command_guard; probe is evidence tooling, not run as a gate |
+| live-path refusal named (D) | 7b3c24c8 | full pytest (test_reservoir_default_tick, test_d3_adaptive_threshold); any test pinning state() keys |
+| live-unit divisor (D) | 1600d798 | full pytest |
+| k probe both streams + results, A14 decided section | (this commit) | citation_guard + doc_command_guard |
