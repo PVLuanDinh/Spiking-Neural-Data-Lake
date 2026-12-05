@@ -1,4 +1,4 @@
-# Growth-stop copy read (design section 10.2): PRE-DATA PLAN, DRAFT r0
+# Growth-stop copy read (design section 10.2): PRE-DATA PLAN, DRAFT r1
 
 Date 2026-12-05. For reviewers A and B. Nothing built or run. Design: growth-stop-eps-design-1205.md
 (sections 10.2, 11, 13). Section 13 records the read as NOT EXERCISED today: Luan's lake holds no journaled percept
@@ -34,12 +34,18 @@ live behaviour change, and the count goes into Luan's adoption ask (10.2).
    whether each fit ended on the eps stop or on `l_max`, and held-out accuracy of each fit on the engine's held-out
    slice (report only, never a criterion here).
 5. BLOCK = the "absolute" fit ended on the eps stop with k units, and the "a3" fit ended with more than k units.
-   Units added = the difference. Every block is listed. Nothing else is a block.
+   Units added = the difference. Every block is listed. Nothing else is a block. Each BLOCK is a divergence AT
+   THAT REFIT from today's trajectory (both fits start from today's incumbent), not a point on a3's own lived
+   path (A, r1).
+6. An "a3" fit ending with FEWER units than "absolute" at any refit is a bug (a3 can only block a stop) and
+   fails the whole read (A, r1).
 
 ## 4. Output
 
-One JSON line per refit plus a summary line (number of refits, blocks, total units added, the largest single
-addition, refits by m), written to an output directory OUTSIDE the home. Reported as "on the real stream, twin
+One JSON line per refit plus a summary line (number of refits, number of blocked stops, refits by m), written to
+an output directory OUTSIDE the home. Units added are reported PER REFIT only, never as a cumulative total that a3
+"would have grown": the count excludes knock-on effects (a3's extra units would change every later refit's
+incumbent, which the twin does not follow) (B, r1). Reported as "on the real stream, twin
 trajectory". It may not be quoted as "the live trajectory".
 
 ## 5. Disclosed limits
@@ -61,6 +67,7 @@ re-run with different settings.
 
 - The driver, built after port step 2d, with reds: on a planted stream the twin's "absolute" path reproduces a
   fresh engine's own refits byte for byte (W, b, beta, unit counts); a planted stream where a3 must block (95/5
-  after a constant unit) lists that block; a balanced 5-class stream lists none.
+  after a constant unit) lists that block; a balanced 5-class stream lists none; a planted "a3 ends with fewer
+  units" result fails the read.
 - A+B confirm this text and the driver build sha.
 - Luan's machine, his yes, a device thread, after the first live restart (itself Luan's own ask).
