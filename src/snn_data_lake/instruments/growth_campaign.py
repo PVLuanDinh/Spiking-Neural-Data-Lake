@@ -331,10 +331,14 @@ class ArmLearner:
     `chat_grown_drives` and `_deposit` runs `chat_grown_deposit` (learned output weights live there too).
     `hold_outputs` is SHAM's bookkeeping: every grown output synapse is ineligible and stays at zero."""
 
-    def __init__(self, learner, problem, seed, *, t_post_g=T_POST_G, hold_outputs=False):
-        lo, hi = BLOCK
+    def __init__(
+        self, learner, problem, seed, *, t_post_g=T_POST_G, hold_outputs=False, allowed_block=BLOCK
+    ):
+        # `allowed_block` (2026-12-05, asked by G4 Part D for its board-claimed block 10400-10599): another
+        # instrument's own [lo, hi) block; the default stays G3's and every G3 runner passes none
+        lo, hi = allowed_block
         if type(seed) is not int or not lo <= seed < hi:
-            raise ValueError(f"seed {seed!r} is outside G3's block {lo}-{hi - 1}")
+            raise ValueError(f"seed {seed!r} is outside the allowed block {lo}-{hi - 1}")
         self.learner, self.problem, self.seed = learner, problem, seed
         self.t_post_g, self.hold_outputs = float(t_post_g), bool(hold_outputs)
         self.reader = tp.Reader(learner)
