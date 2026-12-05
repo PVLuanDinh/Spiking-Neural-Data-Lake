@@ -96,8 +96,14 @@ RETENTION_BOARD_CLAIM = {
 # never a reading; the confirmatory block and its reserve are a family (exact block, written go).
 #: r4 (plan section 15): r3's dev block ran once (R and O only) and is SPENT and exposed; refused.
 T13_SPENT_SEEDS = tuple(range(9752, 9760))
-#: r4's fresh dev block: empty until a board line is entered here by a dated line
-T13_DEV_SEEDS = ()
+#: r4's fresh dev block, dated line 2026-12-05 (plan section 16): board SEEDS.md line 99, one read
+T13_DEV_SEEDS = tuple(range(9760, 9768))
+T13_R4_BOARD_CLAIM = {
+    "file": "memory/archive/sndl-board-live/SEEDS.md",
+    "line": 99,
+    "time": "2026-12-05T20:12Z",
+    "sha256": "cd0abb064540189afcfc0d1dec27fb3fa2d31b468141c399600a8e2a6d2cf681",
+}
 T13_SEEDS = tuple(range(9720, 9744))
 T13_RESERVE_SEEDS = tuple(range(9744, 9752))
 T13_BOARD_CLAIM = {

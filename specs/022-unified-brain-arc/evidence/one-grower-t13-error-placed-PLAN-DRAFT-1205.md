@@ -396,4 +396,9 @@ r4 CONFIRMED by reviewers A and B at c235f0db (relay received ~20:06Z). Folded b
    censored seed).
 2. Reviewer B (low): `tests/test_t13_error_placed.py` asserts `T13_DEV_SEEDS == ()`. The dated line that
    enters the board's 8-seed block changes that assert in the SAME commit.
+3. DATED SEED LINE (2026-12-05, relay received 20:12Z; fold 98a9824c confirmed by A and B): r4's dev
+   block is 9760-9767 (8 seeds), board SEEDS.md line 99, dev, ONE read, owner G3 + PR 23; board at 99
+   lines, sha256 cd0abb064540189afcfc0d1dec27fb3fa2d31b468141c399600a8e2a6d2cf681. Clear of 9720-9751,
+   of the spent 9752-9759 and of SHOWCASE (max 9711). Entered in code as `T13_DEV_SEEDS` and
+   `T13_R4_BOARD_CLAIM`; the test's dev-seed assert changes in this same commit. The block runs once.
 

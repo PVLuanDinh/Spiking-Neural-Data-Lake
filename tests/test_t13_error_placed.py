@@ -179,7 +179,7 @@ def test_a_reading_refuses_a_block_with_a_seed_missing():
 
 def test_only_registered_t13_seeds_run_and_the_block_waits_for_the_values_line():
     gc.preflight_t13(gc.T13_DEV_SEEDS)
-    assert gc.T13_DEV_SEEDS == ()  # r4: until the board line is entered by a dated line
+    assert gc.T13_DEV_SEEDS == tuple(range(9760, 9768))  # r4's board line 99 (plan section 16)
     for spent in (gc.T13_SPENT_SEEDS, [9752], [9759, SEED]):
         with pytest.raises(PermissionError, match="spent"):
             gc.preflight_t13(spent)
