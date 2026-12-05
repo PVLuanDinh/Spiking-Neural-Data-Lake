@@ -360,6 +360,14 @@ class ArmLearner:
             None  # run_arm's snapshot at the terminal turn (the disposition reads it)
         )
         self._future = None  # the ONE future read (2.8), kept so C10's score re-reads nothing
+        # decided 2026-12-05 (one-grower record section 18, line 2): the port holds ONE problem's
+        # segment, so a new arm on a learner whose port holds ANOTHER problem's units would drop them
+        port = getattr(learner, "_g9_context", None)
+        if port and port["units"] and port["problem_id"] != problem.id:
+            raise ValueError(
+                f"the learner's grown port holds problem {port['problem_id']!r}'s {len(port['units'])} "
+                f"unit(s): a new arm for {problem.id!r} would drop them (the port holds one problem)"
+            )
         self._install(())
 
     def _install(self, units):
@@ -432,6 +440,39 @@ class ArmLearner:
     def future_solved(self):
         """The once-only judgement after a validation solve (2.8), learning OFF."""
         return tp.solved(self.problem, self.seed, "future", self.future_reads())
+
+    def snapshot(self):
+        """The learner's WHOLE learned state (frozen code, stack, grown port), sinks left out: what the
+        grower's binding retention read restores on a loss."""
+        return capacity_certificate._detached_copy(self.learner)
+
+    def restore(self, state):
+        """Put a `snapshot` back IN PLACE (the reader and every caller keep this learner object); the
+        learner's own sinks stay. The snapshot is copied, so it can be restored again."""
+        fresh = vars(capacity_certificate._detached_copy(state))
+        for name, value in fresh.items():
+            if name not in capacity_certificate._SINKS:
+                setattr(self.learner, name, value)
+
+    def held_read(self):
+        """Item by item, learning OFF: which of this arm's taught items the learner's CURRENT code
+        (frozen + whatever the port holds) reads right. The `held=` read a later arm on the same learner
+        hands the grower."""
+        return tuple(
+            self.learner.route_text(text) == label
+            for text, label in zip(self.texts, self.labels, strict=True)
+        )
+
+    def retention_read(self):
+        """REPORT ONLY (one-grower record section 16, A+B round 1): how many of the arm's own taught items
+        the current code (frozen + grown segment) reads right, learning OFF; the learner is byte-identical
+        after. It binds nothing and satisfies nothing toward lifting the live-home taught-growth refusal.
+        A newly admitted unit's output weights start at zero, so this read cannot move across an admit
+        alone; it moves only after teaching."""
+        return sum(
+            self.learner.route_text(text) == label
+            for text, label in zip(self.texts, self.labels, strict=True)
+        )
 
     def future_reads(self):
         """The future split's [(answer, label)], read ONCE per arm, learning OFF; later calls return that read."""

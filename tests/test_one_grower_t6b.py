@@ -327,6 +327,16 @@ def test_after_a_restart_the_caller_poses_again_with_the_same_factory_arm_and_k(
             g = brain.grower
             assert PID in brain._g9_actors and PID not in g.problems  # the registry is in memory
             assert g.unposed_unsettled() == []  # the batch was settled before the restart
+            report = brain.state()["taught_growth"]  # T6c piece B: the Brain's state report
+            assert report["unposed_unsettled"] == [] and report["closed"] is None
+            born = dict(g.ledger.units()[-1], unit_id=g.ledger.next_unit_id())
+            g.ledger._append_raw(born)  # a crash's birth row: journaled, never charged
+            (row,) = brain.state()["taught_growth"]["unposed_unsettled"]
+            assert (row["problem_id"], row["unsettled"]) == (PID, 1) and "sleeps" in report
+            g.ledger.record_spend(PID, 1, 0)  # settled again, so the re-pose below can run
+            g.ledger.record_event(
+                {"kind": "unit_retire", "problem_id": PID, "unit_id": born["unit_id"]}
+            )
             with pytest.raises(AdmissionRefused, match="no posed taught problem"):
                 g.run(PID)
             factory.pop("engine_binding", None)
@@ -336,7 +346,7 @@ def test_after_a_restart_the_caller_poses_again_with_the_same_factory_arm_and_k(
             with pytest.raises(PosedRefused):
                 g.pose_taught(brain, problem, **dict(again, factory=dict(factory, t_post_g=16.0)))
             loop = g.pose_taught(brain, problem, **again)
-            assert loop.ledger.ledger(PID).spend_units == units  # resumes from the ledger's rows
+            assert loop.ledger.ledger(PID).spend_units == units + 1  # resumes from the rows
             assert len([r for r in g.ledger.rows() if r.get("kind") == grower.POSE_KIND]) == 1
         finally:
             brain.close()

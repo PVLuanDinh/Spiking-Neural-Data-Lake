@@ -1457,6 +1457,13 @@ registered bound.
 **r2 (2026-12-05 09:37Z relay): reviewers C and D confirmed (d) in substance at 76773f5a with the fixes and the
 four values now folded into (d1) and (d2) above; (d3) is as signed. Awaiting their final confirm of this text.**
 
+**Dated line 2026-12-05 (reviewers C and D, three rounds, signed 11:33Z; pre-data): the join is HELD BACK.**
+The join stays unwired on the live path until a multi-turn contrast exists, so feed columns are LONG-LIVED.
+The sparse law stays primary. While the join is held back the dense fallback is NOT available: a pool that
+fails the out-degree pin REFUSES. Two costs are now owed as measurements: the per-tick feed cost as units
+accumulate, and the admission journal writing the feed record per event. Nothing running at 256 units
+changes.
+
 ## DATED AMENDMENT 2026-12-05 (e): one named second seed block (against 2.12; reviewers A and B)
 
 2.12 keeps every stream the loop hands out inside G3's block 9000-9999. One named second block is added and
@@ -1551,7 +1558,8 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
    second problem solves inside its effective budget on at least three in four of those; a retention break on
    a check seed is a miss, and any break holds the value until both reviewers have read it; a failed check =
    not set, no refit on 16). Not set means second growing problems stay refused; never set by hand; no
-   widening after the read. Any change to the stack, the selection rule, the unit arm or E voids the value.
+   widening after the read. Any change to the stack, the selection rule, the unit arm or E voids the value. (`k_max` is
+   a count of fresh budgets per problem lifetime, not per home; line added on the next touch as B asked.)
 2. **The fallback, by this dated line:** if (ii) is not readable as the first problem (decided only by the
    counts-only feasibility read), the read is taken once with c1d as the first problem.
 3. **Old spending:** spend rows stand; a problem's budget is fixed at its open row; beta applies only to
@@ -1559,4 +1567,21 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
 4. **Owed before any run:** G2's repair and C16 re-run on it; the O1 contest decided; a retention read
    (C11 or the minimal learning-off read). Owed before first use on the posed path: a check there with the
    problems posed there.
-
+5. **Dated line 2026-12-05 (reviewers A+B, pre-data): the check half is BLOCKED.** G3's arm path holds one
+   problem's grown units per learner (the grown port carries one problem id; a second arm on the same learner
+   drops the first problem's units), so the carried sequence of the check half cannot be run until a
+   learner's grown port can hold more than one problem's units. That port is one design with the `wiring=`
+   hook and is built by the owner of `readout/posed_problem.py`. The rule above is unchanged; BETA stays None.
+6. **Dated note 2026-12-05 (reviewers A+B, 11:26Z, pre-data): a learner may hold several problems' units.**
+   Per-problem segments are bookkeeping only: unit ids are lake-unique, every admitted active unit drives
+   at every read, the problem id never selects units at read time, later problems may reuse earlier units.
+   Until the port holds more than one problem, a new arm REFUSES a learner whose port holds another
+   problem's non-empty segment (built). No beta is set from the setting half alone. Fixture finding
+   (seed 9000, not a reading): teaching c1d on a learner whose frozen code solved i.S0C0 loses all 8 of
+   its taught items through the shared frozen readout (one-grower-t6-fold-1205.md section 18).
+7. **Disclosure 2026-12-05 (asked by reviewer B):** the retention fixture test
+   (`tests/test_one_grower_retention.py`) uses dev seed 9000, a seed of this amendment's setting half. It
+   teaches i.S0C0, poses c1d, draws one batch of nine units with 2 training epochs and teaches 20 epochs;
+   what was seen is i.S0C0's item reads and c1d's CAPACITY diagnosis. No grown size at solve was read (c1d
+   did not solve), so the setting-half quantity is untouched. The mechanism fixture that follows runs on
+   exposed seeds 9100-9105 only (`retention_forgetting_fixture_1205.py`).

@@ -384,3 +384,255 @@ retire operation above.
 Checks run in the cloud: tests/test_one_grower_t6c_guard.py (15), test_one_grower_t6b (14),
 test_one_grower_t6_pose, the G3 arm, C9, C10, C16, sequence and separability-reader files, the adapter list
 file; ruff; gradient-claim, dormancy and P4c gates. Not run: the full battery, the percept fingerprint.
+
+## 14. Reviewers' fixes on piece A, and the threshold ruling (2026-12-05 11:15Z-11:17Z relays)
+
+Amendment (h) confirmed by both. Piece A: confirmed by both once these are in (built here):
+
+1. **No false rows (B, high).** `unit_retire` rows are written only after the learner has really restored
+   its segment. Where it cannot (the Brain's adapter): NO retire row; the `taught_refusal` row says
+   `rolled_back: false`; taught growth closes on the WHOLE grower. A home holding such a row is VOID for that
+   seed for every instrument (the pose itself refuses with "VOID home"). The Brain adapter is not refused
+   outright; the Brain retire operation stays owed before any live lift.
+2. **Durable refusal.** No in-memory flag: `Grower.taught_closed` reads the `taught_refusal` rows. A problem
+   with a rolled-back one is refused at pose, at run and at admission; any not-rolled-back row refuses every
+   taught pose. Red: a new grower over the same ledger (a restart) does not grow the refused problem again.
+3. **Hook, not move: accepted.** Static red: the only `GrowthLoop(` construction in `src` outside
+   `growth_loop.py` (definition and its self-check helper) is inside `Grower.pose_arm`.
+4. **Evaluations.** `counts()` reports percept evaluations as None ("not journaled"), never 0, and the sum
+   offers units plus `evaluations_taught_only`. DATED OWED ROW (expiry 2026-12-31): percept journals its
+   candidate evaluations, then the sum becomes a true total.
+5. **Fixtures: no escape.** Unchanged; the coordinator sent the notice to the stacked threads.
+6. **Lows.** A birth row without a compared field (older format) is a refusal with a reason. The guard raises
+   `TaughtRefused`, which is both an `AdmissionRefused` and a `LedgerError`.
+
+**Threshold (A signs B's point).** `threshold` is added to `TAUGHT_BIRTH_FIELDS`. Fact checked: no code path
+changes a grown unit's threshold after birth (the only unit-row operations are admit, out and silence, and
+`grown_code` already refuses a restored unit whose threshold differs from its birth row). The earlier test
+that accepted a moved threshold is now a red. Losing position recorded: "thresholds can adapt, so do not
+compare them" (A; it cited D3, which adapts the reservoir pool's threshold, not a grown unit's). An adapting
+grown threshold would be its own dated design with journaled changes.
+
+**Links (grown-cascade thread, PR 45): logged as OWED at the meet, not built.** `GrownUnit` on this branch
+has no link fields (`pre`, `depth`, `chain` exist only on PR 45), so guard 2 cannot compare them here. When
+PR 45 meets this branch: `_unit_fields` adds the three keys when `unit.pre` is non-empty, `_birth_bytes`
+compares them whenever either side carries them, with a red that a linked unit with an altered link weight
+is refused; unlinked bytes stay identical. No linked unit can reach the growth loop yet.
+
+G2's author's two cosmetic notes are applied (the re-copied site is marked in test_taught_problems_home.py;
+test_growth_loop.py now matches the full new message).
+
+## 15. Confirming read of e8e4abd2 and its notes (2026-12-05 11:20Z relay)
+
+Piece A's fixes CONFIRMED by A and B (both read the grower.py diff; neither read test bodies or ran anything).
+1. **Row order (B), built.** On a clean rollback the `taught_refusal` row is written BEFORE the retire rows:
+   a crash between them leaves the problem closed and the restart compare failing closed. Red on the order.
+2. **Closure covers taught growth only.** Percept keeps growing on a VOID home. Acceptable on throwaway
+   homes; ADDED to the live-lift ask: whether percept may keep growing on a VOID live home must be decided
+   explicitly by the owner.
+3. **VOID is only as good as its readers (A). OWED** against the G9, G10 and join records: each owes its own
+   line that a home with a not-rolled-back refusal row voids that seed.
+4. **Scale (A).** `taught_closed` walks the ledger's event rows at every pose, run and admission, and
+   `_taught_mismatch` walks them at every pose and admission: both join the list of whole-ledger walks (with
+   `Ledger.ledger`, `baseline`, `unsettled`, `fold_percept_journal`) that need an index before large lakes.
+
+**What is left of T6c, and where it can be built.**
+- Piece B (Brain side): the state report calling `unposed_unsettled`, and a retire operation in
+  `Brain._g9_apply_source` so guard 2 can take units out on the Brain. Both are edits to `engine/brain.py`
+  (PR 18's file). Cloud-buildable on this branch only with its holder's agreement; not started.
+- Piece C (code move, deletions): needs the percept fingerprint A/B on the owner's machine. Not cloud work.
+- Cloud-buildable now and needed by both the live-lift ask and the beta check: the minimal taught RETENTION
+  read (a learning-off read of held problems before and after each batch; a break refuses the batch and
+  takes it out through guard 2's rollback). Needs short design lines first (what "held" means on the arm
+  path, the bound, what a break writes).
+
+## 16. Design lines: the minimal taught retention read on the arm path (2026-12-05 ~14:45Z; nothing built)
+
+For reviewers A and B. Asked for by both as a firm condition of the live lift, and by amendment (h) for the
+check half. C11 itself is not built.
+
+**A finding that comes first.** The arm path holds ONE problem's grown segment per learner: the learner's
+grown port (`_g9_context`) carries one `problem_id` and one unit list, and `ArmLearner.__init__` installs an
+empty segment for its own problem. So when a second arm is built on the first problem's learner (the
+"carried" check of amendment (h) section 6), the first problem's grown units leave the learner's port. The
+first problem is then read on the frozen code plus the SECOND problem's units only. If the first problem
+needed its units to be solved, it reads broken at once, on every seed, by construction and not by
+forgetting. Consequences:
+- A retention read on the arm path across two GROWN problems is not meaningful today. It is meaningful for
+  (a) the frozen code's own taught items while one problem grows, and (b) one problem across its own batches.
+- Amendment (h)'s check half as written (carried learner, second problem grown on the same home) cannot be
+  run on the arm path until the port holds more than one problem's segment. That is a port change in
+  `readout/posed_problem.py` (`_chat_context`, `chat_grown_drives`), the same file the unbuilt `wiring=` hook
+  needs. The Brain's posed path does hold one actor per problem, but only c1d is growable there. This goes
+  back to A and B as a question on amendment (h): it does not change the rule, it blocks its check half.
+
+**What can be built now (the minimal read, one problem).**
+- `ArmLearner.retention_read()`: learning OFF, the arm's own taught items through its reader on the current
+  code; returns how many read right. No teaching, no sink write; the learner is byte-identical after (red).
+- In `Grower._guard_taught`, after the segment compare: if the loop was posed with `retention=` (a callable
+  returning the count; `run_arm` passes the arm's), the count read BEFORE the batch (taken by the admission
+  wrapper just before the learner's admit) is compared with the count AFTER it using the existing
+  `growth_loop.retention_ok(before, after, f_bound)`. A break is a mismatch with its own reason
+  ("retention break: 7 right before, 4 after, bound 0"), handled by the same rollback: segment put back,
+  refusal row first, retire rows, problem closed. Not opt-out on the Brain: `pose_taught` already has
+  `CanonicalGrowthAdapter.read_retention` for held OLD problems; this is the arm path's equivalent and adds no
+  second mechanism on the Brain.
+- Reds: a planted batch whose units flip a taught item is refused and rolled back with the retention reason;
+  a harmless batch passes; the read leaves the learner byte-identical; rows of a run with no break are
+  byte-identical to a run without `retention=` (the read writes nothing).
+
+**The three open points.**
+1. **"Held" on the arm path.** Proposed: the arm's own problem's taught items (what it read right just
+   before the batch), because the port cannot hold another problem. Held OLD problems wait for the port.
+2. **Bound.** Proposed: zero items (`f_bound = 0`) for this minimal read, as `retention_feasible` defaults.
+   F_bound (C11: mean + 2 sd over the 16 dev seeds) is a C11 quantity that needs its own dev read; using it
+   here would need that read first.
+3. **Brain.** No new mechanism: the Brain keeps `read_retention`. Whether `pose_taught` must CALL it around
+   each taught batch before the live lift is a line for the live-lift ask, not built here.
+
+**A caution on what a within-problem read shows.** New units can lower the count on an unsolved problem
+while still being the right growth (the outputs have not learned yet). With bound zero the guard would then
+refuse useful batches. So this read may need to be report-only on the growing problem and binding only on
+items of problems already SOLVED, which on the arm path today means it binds nowhere. I recommend building
+it report-only (the count before and after on every batch row's refusal-free path, kept in the arm's
+readings) and making it binding only when the port holds a solved problem beside the growing one.
+
+## 17. Retention design, round 1 (2026-12-05 11:25Z relay): agreed parts, built
+
+1. Amendment (h) stays as written; its dated line 5 records that the check half is blocked until a learner's
+   grown port can hold more than one problem's units. BETA stays None.
+2. `ArmLearner.retention_read()` built: learning off, the arm's own taught items, the learner byte-identical
+   after (red). REPORT ONLY: it binds nothing and satisfies nothing toward lifting the live-home refusal.
+3. **Starting output weights, from the code: ZERO.** Every unit source in `src` builds a new unit's `out` as
+   zeros: `targeted_source` and `random_source` (`(0.0,) * n_labels`, growth_campaign.py), the Brain
+   adapter's `grown_source` (`responses = (0.0,) * len(learner.responses)`, growth_loop.py), and C16's
+   embedded witnesses start the same way before teaching. A grown unit reaches the label drives only through
+   `out`, so a read just before and just after an admit is identical: reviewer B's challenge holds, a
+   before/after read AROUND THE ADMIT cannot fail. A break can only appear after teaching has moved the
+   outputs. Red: the count is unchanged across a fixture install of nine freshly drawn units. Section 16's
+   proposal to compare inside guard 2 is therefore withdrawn; when a binding read runs is in round 2.
+4. The multi-problem port is NOT built here: one design with the `wiring=` hook, built by the owner of
+   `readout/posed_problem.py` (the steps 6-8 thread), port first, with a single-problem byte-identical red.
+
+Still in debate, nothing built: per-problem segments vs one unit list; when the binding read runs; whether
+the Brain pose path calls the read bindingly; whether a new arm must refuse a learner that already holds
+another problem's segment.
+
+## 18. Retention: the DECIDED text (reviewers A and B, signed 2026-12-05 11:26Z), and what is built
+
+**Decided, nine lines.**
+1. Per-problem segments are BOOKKEEPING only. Unit ids are lake-unique; every admitted active unit drives
+   at every read; the problem id never selects units at read time (red owed with the port); later problems
+   may reuse earlier units; guard 2 and restore cover every segment. Dated G3 note: a learner may hold
+   several problems' units (g3-growth-loop.md, dated note under amendment (h)).
+2. A new arm refuses a port that holds another problem's non-empty segment. BUILT (below).
+3. The port is one design with `wiring=`, built by the owner of `readout/posed_problem.py`, not here.
+4. The binding read: item by item over every SOLVED problem on the learner, learning off, zero items lost.
+   Baseline at the pose; read straight after an admit, at each grow step, and when the batch's trial window
+   closes. The zero bound holds only where the read is deterministic at a fixed read index; otherwise C11's
+   bound (throwaway homes only).
+5. On a loss: a full pre-batch learned-state restore where possible (refusal row first, then retire rows;
+   the row says the teaching since the boundary was undone), else HOLD + VOID. "Rolled back" is said only
+   for a full-state restore. A reader counting epochs must read the refusal row (red).
+6. The binding fixture available today: a problem the frozen code solves (i.S0C0), then c1d grown on the
+   same learner, read at each grow step, with a planted break seen to fire. BUILT (below).
+7. Amendment (h)'s check half stays blocked on the port; no beta from the setting half alone.
+8. The live lift needs a full-state snapshot restore and `pose_taught` calling `read_retention` bindingly
+   around each batch (unmetered reads). The first live use is Luan's own yes; that ask must say that held
+   grown problems are unprotected today on either path and that the Brain still switches one actor's units
+   in per problem.
+9. Owed scale row: reading every item of every solved problem per batch needs a sampling rule.
+
+**Losing positions (recorded).** Reviewer A's before/after compare around the admit alone with a
+batch-only rollback (cannot fail: new outputs are zero; and it would leave moved frozen weights in place).
+Reviewer B's HOLD as the only response, and "one list" as a structure rather than as bookkeeping. This
+thread's proposal that the check live only on the arm path.
+
+**Built (lines 6 then 2).**
+- `Grower.pose_arm(..., held=)`: `{problem id: read}` for the problems SOLVED on this learner, each read
+  returning its items as a tuple of right/wrong, learning off. The caller names them (the arm path has no
+  list of what a learner holds; the port will). The baseline is taken at the pose. No `held=`, no read, and
+  the rows are byte-identical to before (red).
+- `Grower._guard_retention`: runs inside `_guard_taught` straight after a passing admit, and through the new
+  `GrowthLoop(after_attempt=)` hook after every attempt's teaching, BEFORE the attempt row is written. On
+  the arm path one attempt follows each batch, so the attempt's end is both "each grow step" and "the
+  batch's trial window closes"; a read inside the attempt (per epoch) is not built. A loss is item by item
+  against the baseline: one item lost and another gained is a loss (red).
+- On a loss, where the learner offers `snapshot`/`restore` (built on `ArmLearner`: the whole learner,
+  frozen code + stack + port, via `capacity_certificate._detached_copy`, put back in place) the state goes
+  back to the last batch boundary (the admission wrapper takes the snapshot just before the admit; the
+  first one at the pose), the held read is taken AGAIN, and only if it is back at the baseline does the row
+  say `rolled_back: true`, `teaching_undone: true`, with the attempt's epoch cap in `epochs`, the lost item
+  positions in `lost`, and retire rows for the batch admitted since the boundary. Otherwise (no restore,
+  e.g. the Brain adapter, or a restore that does not bring the items back): `rolled_back: false`, no retire
+  row, the whole grower closed, home VOID (reds for both).
+- `Grower._refuse_taught` is now the one writer of a refusal row (guard 2 and retention): refusal row
+  first, retire rows only when the units are really out.
+- `ArmLearner.held_read()` (item by item, the `held=` read a later arm hands the grower), and line 2's
+  refusal in `ArmLearner.__init__`: a learner whose port holds another problem's NON-EMPTY segment raises;
+  an empty port of another problem, or the same problem id, is free.
+
+**FINDING from the fixture (seed 9000, a fixture, not a reading): the break did not need planting.** The
+frozen code solves i.S0C0 in 13 epochs, all 8 taught items right. Posing c1d on the same learner and
+teaching it for 20 epochs loses ALL 8 items: c1d's teaching moves the frozen code's own shared output
+weights. The read fires at the first grow step and the full-state restore brings all 8 back. So on the arm
+path, with a zero bound, NO second problem can be taught on a learner that holds a solved one: the loss
+comes from teaching through the shared frozen readout, not from the grown units. Growth cannot fix that by
+itself; it is the same fact as line 8's "held problems are unprotected today", seen on the frozen code.
+This goes to A and B as a question for the port design and for amendment (h)'s check half: once the port
+holds two problems, the carried sequence will meet this on its first step unless teaching the second
+problem is kept off the first one's weights. The planted breaks (scripted learners) are separate reds.
+
+**Not built.** Line 1's port and its red; a read inside the attempt; the Brain path's binding call (line
+8); the sampling rule (line 9). The closed-problem message still says "refused by guard 2" for a retention
+refusal (its reason names the retention break); left as is to keep the existing readers' text.
+
+## 19. T6c piece B, commit 2: the journaled retire operation (built 2026-12-05)
+
+Cleared by the holder of `readout/posed_problem.py` (relay 11:29Z): one new op with its red, the rest of
+the file byte-identical. Shape as the holder asked, with ONE stated difference.
+
+- `posed_source`: `"retire"` joins the op set; a new branch after `"admit"`: fields are exactly
+  `{op, problem_id, unit_id}`, `unit_id` a non-negative int. The unit is named by its ID, never by position.
+- `PosedActor.retired(value, birth_records)` (new method, after `expanded`): stages a new actor without the
+  named unit: its unit row, its carrier birth row, its feed COLUMN, its output mask and its return-port
+  entries leave in one step, so the feed stays (pool rows x units). Checked: every other unit's learned
+  outputs and feed column are unchanged; kept port rows keep their weights, eligibility, spike history and
+  pending arrivals (pending arrivals to the retired unit are dropped); reader state, clock and counts carry.
+  The lake's birth row is immortal and stays. A constructed population retires nothing.
+- **Difference from the relay:** the holder wrote "a new branch after admit in `_effect`". `_effect` has no
+  admit branch: admit is staged by the owner (`expanded`) because it changes the actor's shape, and
+  `_effect` refuses anything but teach/read/reset by its existing line. Retire changes the shape too, so it
+  is staged the same way and `_effect` is NOT edited (it refuses a retire by that same line).
+- `Brain._g9_apply_source`: one `elif op == "retire"` after the admit staging line: refuses a unit any OTHER
+  actor holds (no actor reads another's unit today; planted red), then stages. The append goes through the
+  SAME common writer (`_append_learner_event`), the staged actor is installed after it, and the published
+  chat context drops the unit. An unknown unit, a position field or a non-int id is refused BEFORE any
+  append (red: no event row, no fault, sequence unchanged). No ticket.
+- `Brain._g9_replay_event`: one `elif op == "retire"` after admit: the same `retired` staging.
+- Red (`tests/test_one_grower_t6c_retire.py`): on a throwaway Brain a taught c1d batch is admitted, one unit
+  retired by id; a FRESH PROCESS booting the same home finds the unit out of the actor, the feed one column
+  narrower and no port row targeting it, with no fault. A second retire of the same unit is refused; the
+  actor still teaches after the retire.
+- The four PosedActor construction lines in brain.py, `_g9_reconcile`, the factory lookups and the holder's
+  leave-alone list in posed_problem.py are untouched.
+
+**NOT built (next, needs A+B):** the grower does not CALL this yet. `CanonicalGrowthAdapter` still has no
+`_install`/restore, so guard 2 and the retention read on the Brain still end in HOLD + VOID. Wiring it means:
+the adapter retires the refused batch's units through this op, the ledger's `unit_retire` rows follow, and
+"rolled back" may be said for guard 2 (segment only). For a RETENTION loss a retire is not a full learned-
+state restore (decided line 5), so that case stays HOLD + VOID until the Brain has a full-state restore.
+First live use of a retire on the real lake is a new row kind there: Luan's own yes.
+
+## 20. Retention build conditions from A and B (relay 2026-12-05 11:37Z), built
+
+- **(A) The baseline lives in the pose row.** `pose_arm(held=)` writes the item-by-item baseline into the
+  `taught_pose` row (`held`). A re-pose reads the held problems again and is REFUSED if any item right in
+  the recorded baseline now reads wrong; the recorded baseline stays in force (a gain does not raise it); a
+  re-pose that names other held problems, or none, is refused. Reds in `tests/test_one_grower_retention.py`.
+- **(B) `held=` is opt-in today.** The live-lift ask must make it mandatory: no taught pose on the live home
+  without the list of solved problems on that learner. Logged for the T6c record's live-lift lines.
+- The zero bound stays (A and B: never-forgetting is not traded). Which mechanism lets a second problem be
+  taught at all is the fixture `retention_forgetting_fixture_1205.py` (pre-stated at 76094e33); its table
+  goes in section 21.
+
