@@ -233,6 +233,28 @@ def _return_need(value, reason):
         raise ValueError("G9 return refused: " + reason)
 
 
+#: the return carrier's keys in the pre-split order (step 2a keeps the saved tree byte-identical)
+PORT_LEARNED_KEYS = ("factory", "rows", "weights")
+PORT_EPISODE_KEYS = (
+    "eligibility",
+    "pre",
+    "post",
+    "pending",
+    "clock",
+    "last_event_id",
+    "reset_count",
+)
+PORT_STATE_KEYS = PORT_LEARNED_KEYS + PORT_EPISODE_KEYS
+
+
+class ReturnLearned:
+    """The LEARNED half of a return port (multi-problem port step 2a): factory (provenance and
+    wiring record), rows and weights. It persists with the population; episode views share it."""
+
+    def __init__(self, factory, rows, weights):
+        self.factory, self.rows, self.weights = factory, rows, weights
+
+
 class GrownReturnPort:
     """Plastic afferents on ACTUAL born targets; the frozen input/out tables remain distinct."""
 
@@ -347,7 +369,7 @@ class GrownReturnPort:
             _return_need(kept, "wiring refused every return row: no return projection")
             rows = kept
         _return_need(set(r["target"] for r in rows) == set(ids), "every target must be attached")
-        self.factory = {
+        factory = {
             "sources": list(source_ids),
             "signs": dict(source_signs),
             "targets": list(ids),
@@ -356,10 +378,19 @@ class GrownReturnPort:
             "rule": dict(rule),
         }
         if wiring is not None:
-            self.factory["wiring"] = f"{wiring.__module__}:{wiring.__qualname__}"
-            self.factory["wiring_refused"] = [[r["source"], r["target"]] for r in refused]
-        self.rows = rows
-        self.weights = [r["weight"] for r in rows]
+            factory["wiring"] = f"{wiring.__module__}:{wiring.__qualname__}"
+            factory["wiring_refused"] = [[r["source"], r["target"]] for r in refused]
+        self._learned = ReturnLearned(factory, rows, [r["weight"] for r in rows])
+        self._episode_init()
+
+    # port build step 2a (A+B 2026-12-05 21:22Z): the LEARNED half lives in `_learned` (persists
+    # with the population); this object is the actor's EPISODE view and holds no learned value.
+    factory = property(lambda self: self._learned.factory)
+    rows = property(lambda self: self._learned.rows)
+    weights = property(lambda self: self._learned.weights)
+
+    def _episode_init(self):
+        rows = self._learned.rows
         self.eligibility = [0.0] * len(rows)
         self.pre = [None] * len(rows)
         self.post = [None] * len(rows)
@@ -570,11 +601,18 @@ class GrownReturnPort:
             "invalid return event identity",
         )
 
+    def _flat(self):
+        """The one-object form of the carrier (learned + episode, in the pre-split key order), so
+        the saved tree is byte-identical to the port before step 2a."""
+        flat = object.__new__(type(self))
+        flat.__dict__.update({k: copy.deepcopy(getattr(self, k)) for k in PORT_STATE_KEYS})
+        return flat
+
     def state_dict(self):
         from snn_data_lake.readout.interaction_learning import _encode_state
 
         self._validate_state()
-        return {"schema": "g9.return.v1", "tree": _encode_state(self)}
+        return {"schema": "g9.return.v1", "tree": _encode_state(self._flat())}
 
     def load_state_dict(self, carrier):
         from snn_data_lake.readout.interaction_learning import _merge_state
@@ -585,15 +623,28 @@ class GrownReturnPort:
             and carrier["schema"] == "g9.return.v1",
             "return carrier schema",
         )
-        staged = copy.deepcopy(self)
-        _merge_state(staged, carrier["tree"])
+        flat = self._flat()
+        _merge_state(flat, carrier["tree"])
+        saved = flat.__dict__
         _return_need(
-            staged.factory == self.factory and staged.rows == self.rows,
+            saved["factory"] == self.factory and saved["rows"] == self.rows,
             "carrier factory/source/target/attachment provenance changed",
         )
+        staged = copy.deepcopy(self)
+        staged._learned.weights[:] = saved["weights"]
+        for k in PORT_EPISODE_KEYS:
+            setattr(staged, k, saved[k])
         staged._validate_state()
-        self.__dict__.clear()
-        self.__dict__.update(staged.__dict__)
+        self._learned.weights[:] = staged._learned.weights
+        for k in PORT_EPISODE_KEYS:
+            setattr(self, k, getattr(staged, k))
+
+    def view(self):
+        """A second EPISODE view on the same learned half, with fresh episode state."""
+        other = object.__new__(type(self))
+        other._learned = self._learned
+        other._episode_init()
+        return other
 
     def eligible_circuits(self):
         """Explicit G6-facing source-owned identities, not a whole-Brain census."""

@@ -114,8 +114,10 @@ def test_r_wiring_default_none_and_always_true_build_the_same_rows():
     # every state key except the two recorded identity keys is byte-identical (A+B fold 1)
     rest = {k: v for k, v in wired.factory.items() if k not in ("wiring", "wiring_refused")}
     assert json.dumps(rest, sort_keys=True) == json.dumps(plain.factory, sort_keys=True)
-    keys = sorted(vars(plain))
-    assert sorted(vars(wired)) == keys and "factory" in keys
+    from snn_data_lake.growth.grown_code import PORT_STATE_KEYS
+
+    keys = PORT_STATE_KEYS
+    assert sorted(vars(wired)) == sorted(vars(plain))
 
     def bytes_of(port):
         return json.dumps({k: getattr(port, k) for k in keys if k != "factory"}, default=repr)
@@ -178,3 +180,68 @@ def test_r_wiring_refuses_a_predicate_its_name_does_not_identify():
         with pytest.raises(ValueError, match="plain module-level function"):
             GrownReturnPort(*args, wiring=bad)
     GrownReturnPort(*args, wiring=_always)  # control
+
+
+# ---- step 2a: the return port's learned half and the actor's episode view (A+B 21:22Z) ----------
+def test_2a_the_episode_view_holds_no_learned_value():
+    """B: static red on the view's fields; the learned half holds only learned fields, and it is
+    the population's (one object, not a copy)."""
+    from snn_data_lake.growth.grown_code import PORT_EPISODE_KEYS, PORT_LEARNED_KEYS
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        port = actor.port
+        assert set(vars(port)) == {"_learned", *PORT_EPISODE_KEYS}
+        assert set(vars(port._learned)) == set(PORT_LEARNED_KEYS)
+        assert actor.population.learned is port._learned
+        assert actor.reader.return_port is port
+
+
+def test_2a_the_saved_port_is_the_pre_split_carrier_key_for_key():
+    """A: view state + learned state = the old port's carrier, keys listed in the pre-split order
+    (the bytes are pinned by R-SINGLE-IDENTICAL, whose golden predates the split)."""
+    from snn_data_lake.growth.grown_code import PORT_STATE_KEYS
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        tree = actor.port.state_dict()["tree"]
+        assert tree["__cls__"] == "snn_data_lake.growth.grown_code.GrownReturnPort"
+        assert list(tree["attrs"]) == list(PORT_STATE_KEYS)
+        assert PORT_STATE_KEYS == (
+            "factory",
+            "rows",
+            "weights",
+            "eligibility",
+            "pre",
+            "post",
+            "pending",
+            "clock",
+            "last_event_id",
+            "reset_count",
+        )
+
+
+def test_2a_one_views_episode_does_not_reach_anothers_read():
+    """B: a second view on the same learned half reads byte-identically whether or not the first
+    view's episode state moved in between (planted arrival and trace on the first view; the
+    two-actor form of this red comes with step 2b)."""
+    args = _port_args()
+    from snn_data_lake.growth.grown_code import PORT_EPISODE_KEYS, GrownReturnPort
+
+    a = GrownReturnPort(*args)
+    b = a.view()
+    assert b._learned is a._learned
+    assert all(
+        getattr(a, k) is not getattr(b, k) for k in ("eligibility", "pre", "post", "pending")
+    )
+    units = args[0]
+    before = json.dumps(b.context(units, 0.0))
+    a.pending.append((0, 1.0))  # PLANTED: an arrival in A's episode
+    a.eligibility[0] = 0.5
+    a.clock = 3.0
+    assert json.dumps(b.context(units, 0.0)) == before
+    assert {k: getattr(b, k) for k in PORT_EPISODE_KEYS} != {
+        k: getattr(a, k) for k in PORT_EPISODE_KEYS
+    }

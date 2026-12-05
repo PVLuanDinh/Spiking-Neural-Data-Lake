@@ -145,3 +145,26 @@ Step 1 fold 2 (A, 21:22Z): `__kwdefaults__ is None` required and a callable obje
 check (reds: module-level `_kw_defaulted`, a `__call__` object). DISCLOSED LIMIT (not fixed): a module-level
 function that reads a mutable module global changes behaviour under one name; the recorded refused rows
 (`wiring_refused`) are the only guard.
+
+## Step 2 decided (A+B 2026-12-05 21:22Z) and step 2a build
+
+Decided: (i) the learned/episode split (losing: whole port copy per actor); (ii) the freeze row in 2b before any
+second bind (freeze set by a deterministic learning-off read on a fork with the admission assertion on, ids on the
+solve row, read never recomputed, second bind refused while any solved problem lacks one; covers chat deposits);
+(iii) chat stays on the last-operated actor's segment (losing: publish all units; that is its own opt-in row and
+Luan's yes on live chat). Order 2a, 2b, 2d; a second bind sharing units refused until 2d.
+
+2a built: `grown_code.ReturnLearned` (factory, rows, weights) = the learned half, `population.learned`;
+`GrownReturnPort` = the actor's EPISODE view (eligibility, pre, post, pending, clock, last_event_id,
+reset_count) with read-only `factory/rows/weights` over `_learned`; `view()` gives a second view on the same
+learned half. `state_dict` writes the pre-split one-object tree (`PORT_STATE_KEYS`, same class name, same key
+order), so R-SINGLE-IDENTICAL stays green at 30ebdfec; `load_state_dict` merges into that flat form, checks
+provenance, then writes weights in place on the learned half and the episode fields on the view.
+Reds: view holds no learned value (static) and `population.learned is port._learned`; carrier keys listed in
+order; one view's episode does not reach another's read (port level, planted arrival; actor-level form with 2b);
+the steps 6-8 rollback red (`reader.return_port is actor.port`) stays green.
+NOT folded, for A+B: B's "episode view never persisted and reset on restore". Today the actor carrier persists
+the port's episode state (pending arrivals across the events of one episode), the golden pins those bytes, and
+`test_posed_checkpoint_and_pending_event_survive_real_restart` requires a pending event to survive a real
+restart. Not persisting it would change restart behaviour mid-episode. Kept as today; asked.
+A's "view sized only to the units the actor drives" lands with 2b (in 2a a view's rows are its own segment's).

@@ -824,14 +824,16 @@ def units_from_rows(rows, label_count):
 
 
 class GrownPopulation:
-    """The multi-problem port's population (design PR 30 b86631ef, build step 1): the grown units,
-    the pool-by-unit feed and the return port, in ONE object. Step 1 (this commit): each actor
-    still builds its own, with the port's default wiring, so one problem is byte-identical to the
-    build before it (R-SINGLE-IDENTICAL). Step 2 makes the Brain own one population that every
-    actor reads as a view. Nothing here branches on a problem id."""
+    """The multi-problem port's population (design PR 30 b86631ef, build steps 1 and 2a): the grown
+    units, the pool-by-unit feed and the LEARNED half of the return port (`learned`, a
+    grown_code.ReturnLearned: rows and weights), in ONE object. The episode state of the return
+    port is the actor's own view (`actor.port`), never here. Each actor still builds its own
+    population, with the port's default wiring, so one problem is byte-identical to the build
+    before it (R-SINGLE-IDENTICAL); step 2b makes the Brain own one population that every actor
+    reads. Nothing here branches on a problem id."""
 
     def __init__(self):
-        self.units, self.feed, self.port = (), [], None
+        self.units, self.feed, self.learned = (), [], None
 
 
 def _population_field(name):
@@ -844,10 +846,10 @@ def _population_field(name):
 class PosedActor:
     """Real pool, Part D reader, actual grown segment/feed and plastic return state."""
 
-    # the actor's units, feed and return port live in its GrownPopulation (port build step 1)
+    # the actor's units and feed live in its GrownPopulation (port build step 1); its return
+    # port is its own EPISODE view whose learned half is `population.learned` (step 2a)
     units = _population_field("units")
     feed = _population_field("feed")
-    port = _population_field("port")
 
     def __init__(self, factory, birth_records, reservoir_of):
         import numpy as np
@@ -944,6 +946,7 @@ class PosedActor:
             )
         else:
             _need(not factory["attachments"], "empty pre-growth segment cannot have return targets")
+        self.population.learned = None if self.port is None else self.port._learned
         self.reader.return_port = self.port  # state_mark's digest covers the port's weights
         self.clock = 0.0
         self.last_event_id = None
