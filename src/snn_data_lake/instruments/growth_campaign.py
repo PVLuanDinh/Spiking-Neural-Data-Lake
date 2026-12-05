@@ -25,6 +25,7 @@ C16, C9-C11, the literal-loop pair and the T1 / Astra / feed runners.
 import hashlib
 import itertools
 import os
+import random
 import subprocess
 import sys
 from pathlib import Path
@@ -339,6 +340,7 @@ class ArmLearner:
         self.epochs_taught = 0
         self.attempts = []  # per attempt: size, epochs actually taught, epoch-end validation reads, solved
         self.last_diagnosis = None
+        self._future = None  # the ONE future read (2.8), kept so C10's score re-reads nothing
         self._install(())
 
     def _install(self, units):
@@ -395,8 +397,13 @@ class ArmLearner:
 
     def future_solved(self):
         """The once-only judgement after a validation solve (2.8), learning OFF."""
-        reads = tp.read_split(self.problem, self.seed, "future", self.reader.route)
-        return tp.solved(self.problem, self.seed, "future", reads)
+        return tp.solved(self.problem, self.seed, "future", self.future_reads())
+
+    def future_reads(self):
+        """The future split's [(answer, label)], read ONCE per arm, learning OFF; later calls return that read."""
+        if self._future is None:
+            self._future = tp.read_split(self.problem, self.seed, "future", self.reader.route)
+        return self._future
 
     def _rows(self, probes):
         """[(ranks, y one-hot, p)] for (text, label) pairs, p = softmax of the CURRENT drives (D4)."""
@@ -423,19 +430,25 @@ def _sign(i, count):
     return 1 if i < count - 1 else -1  # a batch's LAST unit is its one inhibitory unit (2.7)
 
 
-def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES):
+def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False):
     """2.5 + V3: per batch slot, `k` candidates trace-trained against the learner's CURRENT residual (re-read
     at every draw), the one with the largest Eq. 6 contribution on the validation presentations kept (ties to
-    the lowest unit_id); losers are never admitted. Returns source(count) -> (units, evaluations)."""
+    the lowest unit_id); losers are never admitted. Returns source(count) -> (units, evaluations).
+    `shuffle` is C10's control: at every draw the taught items' label vectors are permuted across the items
+    before trace-training (the draw's own stream); selection still reads the TRUE validation labels."""
     from snn_data_lake.growth.candidate_lifecycle import contribution
     from snn_data_lake.growth.grown_code import segment_psp
 
-    ids = itertools.count()
+    ids, draws = itertools.count(), itertools.count()
     n_in, n_labels = arm.learner.n_in, len(arm.learner.responses)
     t = train
 
     def source(count):
         items, val = arm.trace_items(), arm.validation_rows()
+        if shuffle:
+            ys = [row[1] for row in items]
+            random.Random(_unit_stream("c10-shuffle", arm.seed, next(draws))).shuffle(ys)
+            items = [(row[0], y, row[2]) for row, y in zip(items, ys, strict=True)]
         residual = [[y - p for y, p in zip(row[1], row[2], strict=True)] for row in val]
         units = []
         for i in range(count):
@@ -592,6 +605,75 @@ def presized_outcome(arm_name, make_arm, targeted, *, budget, batch=9, source=No
         if taught and arm.attempt(taught, stop_early=False) and arm.future_solved():
             return {"solved": True, "future_solved": True, "size": size, "state": "SOLVED"}
     return {"solved": False, "future_solved": False, "size": None, "state": "UNSOLVED"}
+
+
+# ---- C10: the candidates' training signal matters (2.9 row C10; record g3-c10-shuffled-labels-1205.md) -----
+def future_score(arm):
+    """C10's endpoint: the fraction of the arm's one future read answered correctly."""
+    reads = arm.future_reads()
+    return sum(answer == label for answer, label in reads) / len(reads)
+
+
+def c10_pair(
+    true_arm,
+    shuffled_arm,
+    true_ledger,
+    shuffled_ledger,
+    *,
+    batch=9,
+    admission=None,
+    epochs=EPOCHS,
+    train=TRAIN,
+    k=K_CANDIDATES,
+):
+    """One seed's C10 pair on two fresh arms and ledgers. The true-label arm is TARGETED as registered. The
+    shuffled arm trace-trains its candidates on shuffled teaching labels and holds the rest constant: the
+    diagnosis is not re-read (the true arm's licence stands for every batch), the candidate budget is `k`,
+    selection reads the true validation labels, and it admits exactly the true arm's batch count. A true arm
+    that admitted nothing gives no pair (REFUSED). Returns both outcomes, both future scores and d = true -
+    shuffled (superiority, ruling 9a)."""
+    out = run_arm(
+        "TARGETED",
+        true_arm,
+        true_ledger,
+        batch=batch,
+        admission=admission,
+        epochs=epochs,
+        source=targeted_source(true_arm, train=train, k=k),
+    )
+    batches = len(true_arm.segment) // batch
+    if batches == 0:
+        return {"state": "REFUSED", "why": "the true-label arm admitted no batch", "true": out}
+    draw, given = targeted_source(shuffled_arm, train=train, k=k, shuffle=True), itertools.count()
+    problem = shuffled_arm.problem
+    state = (
+        GrowthLoop(
+            shuffled_arm,
+            problem.id,
+            shuffled_ledger,
+            lambda count: draw(count) if next(given) < batches else [],
+            batch,
+            gated=False,
+            epochs=epochs,
+            n_codes=problem.n_teach_codes(shuffled_arm.seed),
+            admission=admission,
+            resolve_problem=lambda pid: pid == problem.id,
+        )
+        .run()
+        .state
+    )
+    scores = {"true": future_score(true_arm), "shuffled": future_score(shuffled_arm)}
+    return {
+        "state": "READ",
+        "batches": batches,
+        "true": {**out, "score": scores["true"]},
+        "shuffled": {
+            "state": state,
+            "size": len(shuffled_arm.segment),
+            "score": scores["shuffled"],
+        },
+        "d": scores["true"] - scores["shuffled"],
+    }
 
 
 # ---- C16: the grown-segment port's positive control (2.9 row C16; record g3-c16-port-control-1205.md) ------
