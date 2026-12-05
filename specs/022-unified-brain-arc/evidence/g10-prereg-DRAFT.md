@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r10)
+# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r11)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -31,6 +31,10 @@
 >   near-final): the keep rule's margin from an A/A read, the exam sat before the decision is written, the
 >   lock-in noise rate from the pilot, fork once per side then one copy per KEEP problem. Code follows the
 >   second signature.
+> - **r11 (2026-12-05), a dated pre-freeze change:** r10's lines are now signed by BOTH reviewers (round 3,
+>   relayed 10:03Z), with one replacement: no automatic raise of the keep margin; triggers send the rule back to
+>   both reviewers. SHAM-RANDOM's pilot and campaign treatment added as PROVISIONAL (reviewer B signed, reviewer
+>   A's acknowledgement pending).
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
 > - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
@@ -98,9 +102,15 @@ Nothing here licenses "general intelligence", a claim on the live brain, or a cl
   - The margin comes from an A/A read in the pilot: the SAME settings on both forks, from one state and one
     seed. If every A/A pair ties, the margin is zero with strict "lower". If not, the margin is the 0.90
     quantile of the paired A/A absolute difference in mean KEEP cost.
-  - The pilot prints the keep rate under that margin for LOOP and for the random-pick sham (SHAM-SELECT). Pinned
-    now: if the sham's keep rate is above 0.25, the margin is raised by a dated amendment before freeze; if
-    LOOP keeps under 0.05 of its proposals, that is reported before freeze.
+  - The pilot prints the keep rate under that margin for LOOP, for the random-pick sham (SHAM-SELECT) and for
+    the A/A pairs. Triggers, pinned now (both reviewers, r11): there is NO automatic raise. If the sham's keep
+    rate is above 0.25 OR the A/A keep rate is above 0.10, the rule returns to both reviewers before freeze, and
+    the margin is raised only by a dated amendment both confirm. A high sham rate with a clean A/A means the
+    starting values are checked first. A LOOP keep rate below 0.05 is reported before freeze.
+  - SHAM-RANDOM (PROVISIONAL: reviewer B signed, reviewer A pending). In the PILOT it runs keep, with every
+    verdict recorded and never applied, a red that its trajectory is identical with keep on and off, and the
+    0.25 trigger read on both shams. In the CAMPAIGN it runs no keep and gets no fork; its total ticks are
+    reported.
   - Fork once per side; then each KEEP problem is sat on its own copy of the forked state (built, draft PR 44
     at `54e710d`).
   - The EXAM of generation g is sat BEFORE decision g is written. So the copy's own record holds the values
