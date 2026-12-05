@@ -236,3 +236,33 @@ t131-ladder-pilot2/; read: t131-ladder-pilot2/pilot_read.json. Planning numbers 
   seeds. R on 24 seeds adds about 1.5 hours. It runs in pieces under 2 hours (section 7, item 3).
 - Before any block seed: a runner `ladder` mode is built (attempt markers, the driver that skips exited seeds,
   NOT READ rules, B25 named cell, R subsample) with its own pin line, and it goes to build review by C and D.
+
+## 10. C and D's confirmation of n, and the build (2026-12-05 ~23:00Z)
+
+C and D confirmed n = 244 (both checked it by hand). The 0.25 SD floor stays: it was pre-written, and lowering it now
+would be a post-data cut. The result text must carry two sentences:
+
+- (C) A pass means "no loss beyond 0.05", never "never forgets". In the pilot at 256, 23 of 34 seeds lost at least one
+  item (167 items, largest single drop 0.12). Per-item losses stand beside the bar.
+- (D) At these SDs the bar almost surely passes if the mean stays near zero, so the result's weight rests on the teeth
+  rule and the B-learned rule.
+
+Both sentences are written into the reader (`LADDER_MUST_CARRY`) and come out in every reading.
+
+Build choices for review:
+
+1. B learned at the rung means E.S1's MEAN plain B accuracy at B60 over the block's seeds is at least 0.90; the
+   minimum is reported beside it. Per seed would be the other form; the text says "B accuracy at that cell".
+2. The claim binds to the largest rung with every rung up to it passed. A NOT READ or FAIL at 256 or 2,048 stops the
+   claim there, even if a wider rung passes.
+3. Teeth and the bar use t intervals (`_t_quantile`, df = seeds read minus 1).
+4. Attempts: a Python fault writes `.crash`, and the seed counts against the 5% rule (more than 12 of 244 voids the
+   read). A cut-off leaves only `.attempt`; the next attempt appends a line to `.cutoffs` and re-runs from the start.
+   A finished or crashed seed refuses a re-run.
+5. Driver `ladderdrive OUTDIR SECONDS PROCS`: skips finished and crashed seeds, starts no seed in the last 20 minutes,
+   and kills any still running at SECONDS (a cut-off). Run with SECONDS = 6600 (about 110 minutes) and PROCS = 3.
+   **The driver is not exercised end to end in the tests** (its children read the errata's seed line, which does not
+   exist yet); its per-seed entry `ladder_one` is tested.
+6. R runs on the block's first 24 seeds by position (`with_r` in each row), and is labelled "near chance on this data;
+   not a comparator".
+7. `ladderread` refuses until every seed has finished or crashed, and writes its reading with mode "x" (one read).

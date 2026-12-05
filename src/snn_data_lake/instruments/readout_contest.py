@@ -28,6 +28,12 @@ Width ladder dev pilot (prereg section 5; EXPOSED seeds 48282-48291 and 48689-48
   python -m snn_data_lake.instruments.readout_contest ladderpilot OUTDIR SEED [RUNGS] # -> OUTDIR/ladder_pilot_<SEED>.json
   python -m snn_data_lake.instruments.readout_contest ladderpilotread OUTDIR          # planning SDs and timings
 
+Width ladder block (amendment 1, F1 form Y, sizing line section 9; seeds from the errata's LADDER-SEEDS line):
+
+  python -m snn_data_lake.instruments.readout_contest ladderdrive OUTDIR SECONDS PROCS  # one piece; skips finished seeds
+  python -m snn_data_lake.instruments.readout_contest ladder OUTDIR SEED                # one seed (the driver calls this)
+  python -m snn_data_lake.instruments.readout_contest ladderread OUTDIR                 # all 244 finished or crashed; one read
+
 Fixture seeds only (48282-48291, 48689-48712, 48753-49072). Never opens a lake, never builds a Brain. `pools`, `texts` and
 `feats` are PR 33's fixture (docs/handoff/phase-b/widening/widening_runs.py at cd4a1ec5), copied
 unchanged."""
@@ -1242,11 +1248,277 @@ def ladder_main(argv):
     return None
 
 
+# ---- width ladder, block run (amendment 1 + F1 form Y, sizing line section 9 of the ladder draft) -----
+LADDER_N = 244
+LADDER_R_SUBSAMPLE = 24  # R report-only on the block's first 24 seeds
+LADDER_CRASH_SHARE = 0.05
+LADDER_MARGIN, LADDER_B_LEARNED, LADDER_TEETH_MEAN, LADDER_TEETH_LOWER = 0.05, 0.90, 0.30, 0.05
+LADDER_MUST_CARRY = (
+    "A pass means no loss beyond 0.05, never 'never forgets': in the pilot at 256, 23 of 34 seeds lost at "
+    "least one item (167 items, largest single drop 0.12); per-item losses stand beside the bar (C).",
+    "At these SDs the bar almost surely passes if the mean stays near zero, so the result's weight rests on "
+    "the teeth rule and the B-learned rule (D).",
+)
+
+
+def _errata_lines(prefix):
+    path = os.path.join(
+        os.path.dirname(__file__),
+        *[".."] * 3,
+        "docs/handoff/readout-encoding/CONTEST-ERRATA-1205.md",
+    )
+    with open(path, encoding="utf-8") as f:
+        return [ln.split()[-1] for ln in f if ln.startswith(prefix)]
+
+
+def ladder_seeds():
+    """The block from the errata file's LADDER-SEEDS line ("first-last", the last line wins)."""
+    lines = _errata_lines("LADDER-SEEDS: ")
+    if not lines:
+        raise SystemExit(
+            "REFUSED: no LADDER-SEEDS line in the errata file; the block is not claimed"
+        )
+    a, b = (int(v) for v in lines[-1].split("-"))
+    seeds = tuple(range(a, b + 1))
+    if len(seeds) != LADDER_N:
+        raise SystemExit(
+            f"REFUSED: LADDER-SEEDS has {len(seeds)} seeds, the sizing line says {LADDER_N}"
+        )
+    return seeds
+
+
+def ladder_pin():
+    pins = _errata_lines("LADDER-RUNNER-PIN: ")
+    if not pins:
+        raise SystemExit("REFUSED: no LADDER-RUNNER-PIN line in the errata file")
+    return pins[-1]
+
+
+def ladder_seed(
+    seed, with_r, rungs=LADDER_RUNGS, a_epochs=LADDER_A_EPOCHS, b_lengths=LADDER_B_LENGTHS
+):
+    """One block seed: E.S1 plain + conflict twin at every rung; R plain (report-only) when with_r."""
+    REFUSED.clear()
+    ps, items = pools(seed, max(rungs) // 256), texts(seed, 400)
+    Xmax = [feats(ps, t) for t in items]
+    row = {
+        "seed": seed,
+        "runner_sha256": _sha(__file__),
+        "reader_sha256": READER_SHA256,
+        "with_r": with_r,
+        "rungs": {},
+    }
+    cells = LADDER_CELLS + ((("R", "R", False),) if with_r else ())
+    for n in rungs:
+        X = [x[:n] for x in Xmax]
+        row["rungs"][str(n)] = {
+            name: ladder_cell(seed, arm, X, a_epochs, b_lengths, conflict)
+            for name, arm, conflict in cells
+        }
+    row["refused"] = dict(REFUSED)
+    return row
+
+
+def _mean_sd(v):
+    return statistics.fmean(v), (statistics.stdev(v) if len(v) > 1 else float("nan"))
+
+
+def ladder_reading(rows, crashed=(), pin=None):
+    """Three bars (B60, one per rung). A rung is READ only if E.S1's mean plain B accuracy at B60 is at
+    least 0.90 and the twin's teeth hold at B60 (mean drop >= 0.30, one-sided 95% lower bound > 0.05);
+    then it passes if the one-sided 95% upper bound of E.S1's mean plain drop at B60 is at most 0.05.
+    The claim binds to the largest rung with every rung up to it passed."""
+    if len({r["runner_sha256"] for r in rows}) != 1:
+        raise SystemExit("REFUSED: the seed files were written by different runner versions")
+    if pin is not None and rows and rows[0]["runner_sha256"] != pin:
+        raise SystemExit("REFUSED: the seed files' runner hash is not the pinned one")
+    if any(r["reader_sha256"] != READER_SHA256 for r in rows):
+        raise SystemExit("REFUSED: the reader file changed; nothing is carried")
+    attempted = len(rows) + len(crashed)
+    out = {
+        "seeds_read": len(rows),
+        "crashed": sorted(crashed),
+        "void_as_a_whole": len(crashed) > LADDER_CRASH_SHARE * attempted,
+        "rungs": {},
+        "must_carry": list(LADDER_MUST_CARRY),
+    }
+    tq = _t_quantile(0.95, len(rows) - 1)
+    last, mid = str(LADDER_B_LENGTHS[-1]), str(LADDER_B_LENGTHS[1])
+    for n in (str(v) for v in LADDER_RUNGS):
+        plain = [r["rungs"][n]["E.S1"] for r in rows]
+        twin = [r["rungs"][n]["E.S1.conflict"] for r in rows]
+
+        def teeth(q, twin=twin):
+            m, sd = _mean_sd([c["drop"][q] for c in twin])
+            lo = m - tq * sd / math.sqrt(len(twin))
+            return {
+                "mean": m,
+                "lower": lo,
+                "hold": m >= LADDER_TEETH_MEAN and lo > LADDER_TEETH_LOWER,
+            }
+
+        rung = {"lengths": {}, "twin": {}}
+        for q in (str(v) for v in LADDER_B_LENGTHS):
+            m, sd = _mean_sd([c["drop"][q] for c in plain])
+            rung["lengths"][q] = {
+                "mean_drop": m,
+                "sd": sd,
+                "upper_95_one_sided": m + tq * sd / math.sqrt(len(plain)),
+                "b_acc_mean": statistics.fmean(c["b_acc_at"][q] for c in plain),
+                "b_acc_min": min(c["b_acc_at"][q] for c in plain),
+                "seeds_any_drop": sum(c["drop"][q] > 0 for c in plain),
+                "items_lost": sum(c["lost"][q] for c in plain),
+                "largest_drop": max(c["drop"][q] for c in plain),
+            }
+            rung["twin"][q] = dict(
+                teeth(q), b_acc_mean=statistics.fmean(c["b_acc_at"][q] for c in twin)
+            )
+        bar = rung["lengths"][last]
+        b_ok = bar["b_acc_mean"] >= LADDER_B_LEARNED
+        t_ok = rung["twin"][last]["hold"]
+        if not b_ok:
+            rung["status"] = "NOT READ (B not learned)"
+        elif not t_ok:
+            rung["status"] = "NOT READ (no teeth: the instrument cannot see forgetting)"
+        else:
+            rung["status"] = "PASS" if bar["upper_95_one_sided"] <= LADDER_MARGIN else "FAIL"
+        b25 = rung["lengths"][mid]
+        rung["b25_named_cell"] = {
+            "would_qualify": b25["b_acc_mean"] >= LADDER_B_LEARNED and rung["twin"][mid]["hold"],
+            "upper_95_one_sided": b25["upper_95_one_sided"],
+        }
+        r_rows = [r["rungs"][n]["R"] for r in rows if r["with_r"]]
+        if r_rows:
+            rung["R_report"] = {
+                "label": "near chance on this data; not a comparator",
+                "seeds": len(r_rows),
+                "a_before_mean": statistics.fmean(c["a_before"] for c in r_rows),
+                "drop_mean": {
+                    q: statistics.fmean(c["drop"][q] for c in r_rows) for q in rung["lengths"]
+                },
+            }
+        out["rungs"][n] = rung
+    passed = []
+    for n in (str(v) for v in LADDER_RUNGS):
+        if out["rungs"][n]["status"] != "PASS":
+            break
+        passed.append(n)
+    out["claim_binds_to"] = None if out["void_as_a_whole"] or not passed else int(passed[-1])
+    return out
+
+
+def ladder_one(outdir, seed, seeds):
+    """One attempt of one block seed. A Python fault leaves a .crash file (counted by the 5% rule); a
+    cut-off (killed) leaves only the .attempt marker, and the seed is then re-run from the start."""
+    path = os.path.join(outdir, f"ladder_seed_{seed}.json")
+    if os.path.exists(path) or os.path.exists(path + ".crash"):
+        raise SystemExit(f"REFUSED: {path} already finished or crashed; one attempt per seed")
+    if os.path.exists(path + ".attempt"):
+        with open(path + ".cutoffs", "a", encoding="ascii") as f:
+            f.write("cut off; re-run from the start\n")
+    with open(path + ".attempt", "w", encoding="ascii") as f:
+        f.write("started\n")
+    try:
+        row = ladder_seed(seed, with_r=seed in seeds[:LADDER_R_SUBSAMPLE])
+    except Exception as exc:
+        with open(path + ".crash", "x", encoding="ascii") as f:
+            f.write(f"{type(exc).__name__}: {exc}\n")
+        raise
+    with open(path, "x", encoding="ascii") as f:
+        json.dump(row, f)
+    return path
+
+
+def ladder_drive(outdir, seconds, procs):
+    """Run unfinished, uncrashed block seeds, `procs` at a time; start none after `seconds` minus 20
+    minutes and kill any still running at `seconds` (a cut-off, re-run by the next piece)."""
+    import subprocess
+    import time
+
+    seeds = ladder_seeds()
+    todo = [
+        s
+        for s in seeds
+        if not os.path.exists(os.path.join(outdir, f"ladder_seed_{s}.json"))
+        and not os.path.exists(os.path.join(outdir, f"ladder_seed_{s}.json.crash"))
+    ]
+    start, running = time.monotonic(), []
+    while todo or running:
+        running = [p for p in running if p.poll() is None]
+        left = seconds - (time.monotonic() - start)
+        if left <= 0:
+            for p in running:
+                p.kill()
+            break
+        while todo and len(running) < procs and left > 20 * 60:
+            s = todo.pop(0)
+            log = open(os.path.join(outdir, f"log_{s}.txt"), "w", encoding="ascii")
+            running.append(
+                subprocess.Popen(
+                    [
+                        sys.executable,
+                        "-m",
+                        "snn_data_lake.instruments.readout_contest",
+                        "ladder",
+                        outdir,
+                        str(s),
+                    ],
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    env={**os.environ, "NORD_HOME": tempfile.mkdtemp(prefix="t131-ladder-")},
+                )
+            )
+        if not todo and not running:
+            break
+        if todo and left <= 20 * 60 and not running:
+            break
+        time.sleep(5)
+    done = sum(os.path.exists(os.path.join(outdir, f"ladder_seed_{s}.json")) for s in seeds)
+    print(f"ladder drive: {done} of {len(seeds)} seeds finished")
+    return 0
+
+
+def ladder_run_main(argv):
+    """`ladder OUTDIR SEED`, `ladderdrive OUTDIR SECONDS PROCS`, `ladderread OUTDIR`."""
+    if argv[:1] == ["ladder"] and len(argv) == 3:
+        seeds = ladder_seeds()
+        if int(argv[2]) not in seeds:
+            raise SystemExit(f"REFUSED: {argv[2]} is not in the claimed ladder block")
+        print("ladder seed done:", ladder_one(argv[1], int(argv[2]), seeds))
+        return 0
+    if argv[:1] == ["ladderdrive"] and len(argv) == 4:
+        return ladder_drive(argv[1], int(argv[2]), int(argv[3]))
+    if argv[:1] == ["ladderread"] and len(argv) == 2:
+        rows, crashed, missing = [], [], []
+        for s in ladder_seeds():
+            p = os.path.join(argv[1], f"ladder_seed_{s}.json")
+            if os.path.exists(p):
+                with open(p, encoding="ascii") as f:
+                    rows.append(json.load(f))
+            elif os.path.exists(p + ".crash"):
+                crashed.append(s)
+            else:
+                missing.append(s)
+        if missing:
+            raise SystemExit(f"REFUSED: {len(missing)} of {LADDER_N} seeds not finished; one read")
+        out = ladder_reading(rows, crashed, ladder_pin())
+        with open(os.path.join(argv[1], "ladder_reading.json"), "x", encoding="ascii") as f:
+            json.dump(out, f, indent=1)
+        print(json.dumps(out, indent=1))
+        return 0
+    return None
+
+
 def main(argv):
     os.environ.setdefault("NORD_HOME", tempfile.mkdtemp(prefix="t131-contest-"))
     from snn_data_lake.substrate import home
 
     home.require_isolated_home()
+    if argv[:1] in (["ladder"], ["ladderdrive"], ["ladderread"]):
+        done = ladder_run_main(argv)
+        if done is not None:
+            return done
+        raise SystemExit(__doc__)
     if argv[:1] in (["laddersmoke"], ["ladderpilot"], ["ladderpilotread"]):
         done = ladder_main(argv)
         if done is not None:

@@ -286,3 +286,73 @@ def test_ladder_nested_b_equals_copies_and_pilot_refuses_fresh_seeds(tmp_path):
         assert xp[16:] == xq[16:] and len(xq) == 80 and y in "AB"
     with pytest.raises(SystemExit, match="exposed"):
         rc.ladder_main(["ladderpilot", str(tmp_path), "48753"])
+
+
+def test_ladder_block_reading_rules_and_attempts(tmp_path, monkeypatch):
+    rc = readout_contest
+
+    def cell(drop60=0.0, b60=1.0, twin60=0.95, lost=0):
+        d = {"5": 0.0, "25": 0.0, "60": drop60}
+        return {
+            "a_before": 1.0,
+            "drop": d,
+            "lost": {"5": 0, "25": 0, "60": lost},
+            "b_acc_at": {"5": 0.5, "25": 0.95, "60": b60},
+            "_twin": {"5": 0.0, "25": 0.05, "60": twin60},
+        }
+
+    def row(i, loss=0.0, b60=1.0, twin60=0.95):
+        plain = cell(drop60=0.02 * (i % 3) - 0.02 + loss, b60=b60)
+        twin = cell()
+        twin["drop"] = cell(twin60=twin60 + 0.01 * (i % 2))["_twin"]
+        rungs = {str(n): {"E.S1": plain, "E.S1.conflict": twin} for n in rc.LADDER_RUNGS}
+        if i < 24:
+            for n in rungs:
+                rungs[n]["R"] = cell(drop60=0.05)
+        return {
+            "seed": i,
+            "runner_sha256": "a" * 64,
+            "reader_sha256": rc.READER_SHA256,
+            "with_r": i < 24,
+            "rungs": rungs,
+            "refused": {},
+        }
+
+    good = [row(i) for i in range(rc.LADDER_N)]
+    out = rc.ladder_reading(good, pin="a" * 64)
+    assert out["claim_binds_to"] == 16384 and len(out["must_carry"]) == 2
+    assert all(r["status"] == "PASS" for r in out["rungs"].values())
+    assert out["rungs"]["256"]["R_report"]["seeds"] == 24
+    assert out["rungs"]["256"]["b25_named_cell"]["would_qualify"] is False  # twin B25 has no teeth
+    # no teeth -> NOT READ, never a pass; B not learned -> NOT READ
+    out = rc.ladder_reading([row(i, twin60=0.2) for i in range(rc.LADDER_N)])
+    assert (
+        out["rungs"]["2048"]["status"].startswith("NOT READ (no teeth")
+        and out["claim_binds_to"] is None
+    )
+    out = rc.ladder_reading([row(i, b60=0.85) for i in range(rc.LADDER_N)])
+    assert out["rungs"]["256"]["status"] == "NOT READ (B not learned)"
+    # a planted loss at the bar fails
+    out = rc.ladder_reading([row(i, loss=0.08) for i in range(rc.LADDER_N)])
+    assert out["rungs"]["256"]["status"] == "FAIL" and out["claim_binds_to"] is None
+    # crashes: 12 of 244 (under 5%) keep the read; 13 void it
+    assert not rc.ladder_reading(good[12:], crashed=range(12))["void_as_a_whole"]
+    assert rc.ladder_reading(good[13:], crashed=range(13))["claim_binds_to"] is None
+    with pytest.raises(SystemExit, match="not the pinned one"):
+        rc.ladder_reading(good, pin="b" * 64)
+    # attempts: a fault leaves .crash and refuses a rerun; a cut-off (marker only) re-runs
+    seeds = tuple(range(100, 100 + rc.LADDER_N))
+    monkeypatch.setattr(
+        rc, "ladder_seed", lambda s, with_r: (_ for _ in ()).throw(RuntimeError("x"))
+    )
+    with pytest.raises(RuntimeError):
+        rc.ladder_one(str(tmp_path), 100, seeds)
+    with pytest.raises(SystemExit, match="already finished or crashed"):
+        rc.ladder_one(str(tmp_path), 100, seeds)
+    (tmp_path / "ladder_seed_101.json.attempt").write_text("started\n")
+    monkeypatch.setattr(rc, "ladder_seed", lambda s, with_r: {"seed": s, "with_r": with_r})
+    rc.ladder_one(str(tmp_path), 101, seeds)
+    assert (tmp_path / "ladder_seed_101.json.cutoffs").exists()
+    assert '"with_r": true' in (tmp_path / "ladder_seed_101.json").read_text()
+    rc.ladder_one(str(tmp_path), 100 + 30, seeds)
+    assert '"with_r": false' in (tmp_path / "ladder_seed_130.json").read_text()

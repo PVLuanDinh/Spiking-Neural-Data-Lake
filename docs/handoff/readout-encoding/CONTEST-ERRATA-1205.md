@@ -151,3 +151,10 @@ interval [0.184, 0.284] under 0.333; R 0.289). D's wording: "PD-P1 shuffled read
 calibrated null." A fixed-count effect does not explain it (D: exact enumeration with a plurality learner gives 1/3).
 Its cause is owed as a report-only diagnostic. D notes that PD-P1's shuffled control read 0.330 in the block (chance 0.333), so the
 look's below-chance reading did not repeat.
+
+**Width ladder block runner (2026-12-05, built after C and D confirmed n = 244; awaiting their build review).** The
+runner's ladder modes (`ladder`, `ladderdrive`, `ladderread`) read the block from a LADDER-SEEDS line ("first-last"),
+which is written here only when the board passes the claimed line. Writing that line does not change the runner's
+hash. No block seed runs before C and D confirm this pin.
+
+LADDER-RUNNER-PIN: 037ea98ec611349285059d39d50d5b7600e1322e978d52729efb61b258e680e8
