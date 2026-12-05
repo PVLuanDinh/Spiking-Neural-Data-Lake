@@ -218,3 +218,25 @@ multiset of its afferents' pathway cells; partners redrawn uniformly within the 
 sign s; layer target and target sign removed; drawn with the same k so degree is matched). Their consumer is the Part D
 readings' later amendment on G3's COL batch; until then they are dormant with a dated expiry of 2027-03-31 (if no
 consumer by then, they are re-read or removed under P3).
+
+## r4 (2026-12-05, before the U pilot) -- problem B moves from (ii) XOR to c1d; what the port can and cannot do
+
+**Problem B = c1d** (G3's primary problem). G3's C16 port control (PR 23, ca8377e6; record g3-c16-port-control-1205.md)
+PASSES on c1d and on i.S0C1 on all 8 fixture seeds and reads REFUSED on (ii) XOR (its witness cannot be written as a
+first-crossing grown unit), so a growth result on XOR would be unreadable. Witnesses = `delayed_cue.witness_units("c1d")`,
+embedded as grown units by C16's `c16_embed`. Section 2's and r2's XOR wording reads c1d. S0C1 is the named fallback.
+
+**The positive control needs no port change.** Under F3(a) a W1 relay exposes its reached planted afferents as separate
+features; that is exactly the port reading the reached planted units (C16's WITNESS cell with a growing set). The
+instrument installs, after each admission that grows the reached set, the reached planted units (embedded by
+`c16_embed`) through `ArmLearner._install` and teaches one attempt; U = relays admitted until G2's solved predicate holds
+on validation and future, censored at budget + batch. Built in `instruments/g4_part_d.py`, importing G3's adapter
+(never editing `growth_campaign.py`).
+
+**T2 on G3's own problems needs a real port change, NOT built.** On G3's problems the only map-placed population is
+earlier grown units, all read by the port already; a relay over them adds no feature, so W1 cannot move U there. T2
+needs grown units whose drive includes EARLIER grown units' spikes (a causal cascade in `grown_code.latency` /
+`segment_psp`: afferent arrivals = earlier units' latencies, weights from W1). The port's `afferents` field today is a
+static (time, weight) queue for G5's return path, not unit-to-unit propagation. That port is on the engine's live chat
+path, so the change is an owner-level design with its own pre-registration. Until it exists T2 reads NOT RUN
+(no port to wire), never RED and never REFUSED-by-data.

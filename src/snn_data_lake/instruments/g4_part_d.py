@@ -66,8 +66,12 @@ class SeedRefused(ValueError):
     """A registered seed without the written go, or not exactly S paired seeds."""
 
 
-def _is_ii(problem_id):
-    return problem_id == "ii"
+#: Problem B (r4): G3's primary problem c1d, where G3's C16 port control PASSES; (ii) XOR read REFUSED there.
+PROBLEM = "c1d"
+
+
+def _is_problem(problem_id):
+    return problem_id == PROBLEM
 
 
 def witness_layer():
@@ -114,7 +118,7 @@ def planted_world(record, *, seed, inside=0):
         raise Infeasible(f"{n_in} cluster units do not fit a sheet of {n}")
     ids_in = list(range(n_in))  # 0 and 1 are the witnesses (G7 unit_ids are non-negative ints)
     common = dict(
-        region="cortex", site=SITE, problem_id="ii", centre_um=CENTRE_UM, density_per_mm2=rho
+        region="cortex", site=SITE, problem_id=PROBLEM, centre_um=CENTRE_UM, density_per_mm2=rho
     )
     cluster = place_labeled(
         n_in, unit_ids=ids_in, batch_id=0, seed=seed, roles=("E",) * n_in, **common
@@ -133,7 +137,7 @@ def planted_world(record, *, seed, inside=0):
         u["layer"] = lw
         u["position"] = (*u["position"][:4], (lo + hi) / 2.0)
     units = cluster + sheet
-    require_admissible(units, resolve_problem=_is_ii, known_unit=lambda uid: False)  # G7 admission
+    require_admissible(units, resolve_problem=_is_problem, known_unit=lambda uid: False)  # G7 admission
     return {"units": units, "witness": (0, 1)}
 
 
@@ -220,7 +224,7 @@ def reach_u(units, witness, record, *, seed, k=K_AFFERENTS, budget=BUDGET, batch
         unit_ids=list(range(len(units), len(units) + budget)),
         region="cortex",
         site=SITE,
-        problem_id="ii",
+        problem_id=PROBLEM,
         batch_id=2,
         seed=seed ^ zlib.crc32(b"g4d/grown"),
         centre_um=CENTRE_UM,
@@ -229,7 +233,7 @@ def reach_u(units, witness, record, *, seed, k=K_AFFERENTS, budget=BUDGET, batch
     )
     rng = np.random.default_rng(seed)
     planted = {u["unit_id"] for u in units}
-    require_admissible(grown, resolve_problem=_is_ii, known_unit=planted.__contains__)
+    require_admissible(grown, resolve_problem=_is_problem, known_unit=planted.__contains__)
     pool, reached, need = list(units), set(), set(witness)
     for t, g in enumerate(grown):
         reached |= planted & set(draw_afferents(g, pool, record, k, rng))
