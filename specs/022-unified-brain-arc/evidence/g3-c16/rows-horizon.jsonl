@@ -1,0 +1,48 @@
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9900, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9900, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9900, "state": "UNSOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9901, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9901, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9901, "state": "UNSOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9902, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9902, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9902, "state": "UNSOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9903, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9903, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9903, "state": "UNSOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9904, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9904, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9904, "state": "UNSOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9905, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9905, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9905, "state": "UNSOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9906, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9906, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9906, "state": "UNSOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9907, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9907, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 9200, "future_solved": false, "problem": "c1d", "seed": 9907, "state": "UNSOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9900, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9900, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9900, "state": "UNSOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9901, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9901, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9901, "state": "UNSOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9902, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9902, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9902, "state": "UNSOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9903, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9903, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9903, "state": "UNSOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9904, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9904, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9904, "state": "UNSOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9905, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9905, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9905, "state": "UNSOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9906, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9906, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9906, "state": "UNSOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9907, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9907, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 9200, "future_solved": false, "problem": "i.S0C1", "seed": 9907, "state": "UNSOLVED"}

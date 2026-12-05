@@ -1414,8 +1414,9 @@ label attachments).
   that changes with the build.)
 - Out-degree pin: the expected number of KEPT ENTRIES is computed BEFORE any seed, from the pool's MEASURED
   sign-matched share (not an assumed half), and printed beside the pin; it must be at least k/2 and not under 4
-  (k the pool's in-degree). Per entry it is about k x N/(N+1) x the matched share x 2 (about 32 on the standard
-  pool, about 8 on the small one); otherwise the law is REFUSED for that pool configuration and the named
+  (k the pool's in-degree). Per entry it is k x N/(N+1) x 2 x the matched share. For the brain's reservoir
+  (`make_reservoir`, PD_POOL_CONFIG: N 256, k 8, w 0.25, g 4) the measured expectation is about 8 per sign
+  against the pin max(k/2, 4) = 4; otherwise the law is REFUSED for that pool configuration and the named
   fallback applies.
 - Zero-target units: a unit whose draw keeps no entry is counted, never redrawn, and is VOID as a fed unit; a
   seed whose fed unit drew zero targets is dropped from EVERY paired feed comparison (all arms of the pair,
