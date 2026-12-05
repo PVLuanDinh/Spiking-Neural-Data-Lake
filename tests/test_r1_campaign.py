@@ -463,3 +463,100 @@ def test_run_seeds_writes_a_report_with_every_correctness_bar_and_cost_refuses_o
         )
     with pytest.raises(rc.CampaignRefused):
         rc.run_seeds([14100], str(out), parent=str(tmp_path), shape=TINY, log=lambda *_: None)
+
+
+def _planted_duplicates(H, monkeypatch, f2_reverted, boot1=10):
+    """D-c: "the F2 red needs duplicates by construction". On main, F3 neutered is not enough:
+    boot 2's episodes differ from boot 1's in content (measured 2026-12-05: 10 then 20 lake
+    records with the session slot stripped), so 1.4 (d)'s byte-identical re-formation no longer
+    happens by itself. The construction: every autobiographical write after boot 1's ten is
+    REFUSED as the lake refuses a duplicate (nothing written, False returned); F2 reverted returns
+    True for it anyway. Learner events pass untouched."""
+    real, n = H.save_episode, {"auto": 0}
+
+    def save(ep, path=None):
+        if not H.is_autobiographical_episode(ep):
+            return real(ep, path)
+        n["auto"] += 1
+        if n["auto"] <= boot1:
+            return real(ep, path)
+        return bool(f2_reverted)
+
+    monkeypatch.setattr(H, "save_episode", save)
+
+
+def test_red_dc_b5w_with_planted_duplicates_and_f2_reverted_over_counts_and_fails(H, monkeypatch):
+    _planted_duplicates(H, monkeypatch, f2_reverted=True)
+    ok, rows = rc.b5w()
+    assert (
+        not ok and rows[1]["window"] > rows[1]["lake"] == 10
+    )  # 20 window entries, 10 lake records
+
+
+def test_dc_b5w_with_planted_duplicates_and_f2_fixed_passes_so_f2_owns_its_red(H, monkeypatch):
+    _planted_duplicates(H, monkeypatch, f2_reverted=False)
+    ok, rows = rc.b5w()
+    assert ok and [r["lake"] for r in rows] == [10, 10]
+
+
+def _replayed_content(H, monkeypatch, f3_neutered, boot1=10):
+    """R1-CAMP-A5's F3 construction: boot 2's autobiographical writes carry boot 1's CONTENT, in
+    order (the 1.4 (d) re-formation, planted because main no longer forms it by itself); F3
+    neutered drops the session slot first. The window gets the same dict (the brain appends a copy
+    of what it saved), so window and lake stay comparable."""
+    real, seen = H.save_episode, []
+
+    def save(ep, path=None):
+        if not H.is_autobiographical_episode(ep):
+            return real(ep, path)
+        if len(seen) < boot1:
+            seen.append({k: v for k, v in ep.items() if k != "session"})
+        else:
+            session = ep.get("session")
+            ep.clear()
+            ep.update(seen[(len(seen) - boot1) % boot1])
+            seen.append(dict(ep))
+            if session is not None and not f3_neutered:
+                ep["session"] = session
+        if f3_neutered:
+            ep.pop("session", None)
+        return real(ep, path)
+
+    monkeypatch.setattr(H, "save_episode", save)
+
+
+def test_main_no_longer_re_forms_boot_ones_episodes_so_f3_neutered_alone_collapses_nothing(
+    H, monkeypatch
+):
+    """The measured premise of R1-CAMP-A5: with the session slot stripped, boot 2 still adds ten
+    distinct records (1.4 (d)'s byte-identical re-formation does not happen on main)."""
+    real = H.save_episode
+
+    def strip(ep, path=None):
+        if H.is_autobiographical_episode(ep):
+            ep.pop("session", None)
+        return real(ep, path)
+
+    monkeypatch.setattr(H, "save_episode", strip)
+    _ok, rows = rc.b5w()
+    assert [r["lake"] for r in rows] == [10, 20]
+
+
+def test_red_f3_neutered_a_replayed_boot_collapses_into_boot_one(H, monkeypatch):
+    _replayed_content(H, monkeypatch, f3_neutered=True)
+    ok, rows = rc.b5w()
+    assert [r["lake"] for r in rows] == [10, 10]  # the P4b loss F3 exists to prevent
+    assert ok  # F2 is in place: the window did not over-count the refused duplicates
+
+
+def test_f3_on_a_replayed_boot_keeps_twenty_distinct_records(H, monkeypatch):
+    _replayed_content(H, monkeypatch, f3_neutered=False)
+    ok, rows = rc.b5w()
+    assert ok and [r["lake"] for r in rows] == [10, 20]
+
+
+def test_check_counts_passes_the_shape_and_refuses_a_short_table():
+    wl = rc.workload(DEV, SMOKE)
+    rc.check_counts(wl, SMOKE["counts"])
+    with pytest.raises(rc.ControlFailed):
+        rc.check_counts(wl, dict(SMOKE["counts"], C3=41))

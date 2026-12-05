@@ -122,6 +122,19 @@ def workload(seed, shape=None):
     return ra.make_workload(seed, teach=teach, learner=learner, **(shape or W_C))
 
 
+def check_counts(wl, counts):
+    """A3/A4 (reviewer A): the generated cue table holds exactly the shape's counts (no class refused,
+    dropped or short) before anything is materialized."""
+    from collections import Counter
+
+    want = Counter({k: v for k, v in counts.items() if v})
+    got = Counter(c.cls for c in wl.cues)
+    if got != want:
+        raise ControlFailed(
+            f"seed {wl.seed}: cue counts {dict(got)} differ from the shape's {dict(want)}"
+        )
+
+
 def materialize(wl):
     """Write the workload's stream, in order, into the ACTIVE isolated home's one lake (episodes through
     `home.save_episode`, filler through the shared BinLog). Returns the watermark's stream digest."""
@@ -358,6 +371,7 @@ def run_seed(
     home_dir = str(ra.require_isolation())
     shape = shape or W_C
     wl = workload(seed, shape)
+    check_counts(wl, shape["counts"])
     if ra.workload_digest(wl) != ra.workload_digest(workload(seed, shape)):  # I6
         raise ControlFailed("I6: the generator is not deterministic in its seed")
     oracle = ra.Oracle(wl.records)
@@ -973,6 +987,7 @@ def run_seeds(
             with H.throwaway_home(parent=parent):
                 home_dir = preflight(str(ra.require_isolation()))
                 wr = workload(seed, W_REAL)
+                check_counts(wr, W_REAL["counts"])
                 materialize_bulk(wr)
                 real_bytes = os.path.getsize(os.path.join(home_dir, LAKE_FILE))
                 rec["cost_real"] = cost_arm(home_dir, wr, ra.Oracle(wr.records))
@@ -980,6 +995,7 @@ def run_seeds(
                 with H.throwaway_home(parent=parent):
                     home_dir = preflight(str(ra.require_isolation()))
                     wv = workload(seed, w_live_shape(live_bytes, real_bytes))
+                    check_counts(wv, W_REAL["counts"])
                     materialize_bulk(wv)
                     rec["cost_live"] = cost_arm(home_dir, wv, ra.Oracle(wv.records))
             rec["B6"], rec["B6_detail"] = b6(rec["cost_real"])  # scale stays MISSING per seed

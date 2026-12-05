@@ -94,7 +94,43 @@ Built, with reds: seed admission; the materialized W_c lake; the seven arms thro
 (D-a), B2, B5 (new-process re-ask) and the restore census; SeedVoid; B3; B4's eight faults on a NEW instance; B5w on an
 independent new-process lake reader; the cost driver (one child, ABAB, traced peak, RSS standing RAM, warm/cold open,
 B7 witness with one same-seed retry, CostInvalid, the L3 drive and free-space preflight); the 2.5 decision.
-**Still owed:** (1) D-c's literal F2-revert / F3-neuter B5w reds. They need a brain-side neuter of F2/F3; the B5w red
-here plants a window over-count instead, and test_r1_port carries F2/F3's unit reds. (2) The S8 bypass arm measured at
+**Still owed:** (1) [superseded by R1-CAMP-A5 below: the D-c reds are built as constructions and their substitution
+is amended there.] (2) The S8 bypass arm measured at
 W_real (owner's machine). (3) [built at the next commit: `--seeds ... --out ... --parent ... [--cost] [--live-bytes N]`].
 (4) Every run listed in docs/handoff/R1-BATTERY-OWED-1205.md.
+
+### R1-CAMP-A4 review folds (reviewers A and B CONFIRM, pre-data, reviewer-level)
+
+- **Counts before any registered seed.** `check_counts` raises ControlFailed unless the generated cue table equals the
+  shape's counts exactly. `run_seed` calls it at W_c, and the cost path calls it at W_real and W_live, before anything
+  is materialized. Red: `test_check_counts_passes_the_shape_and_refuses_a_short_table`. Measured once at W_REAL on the
+  exposed dev seed 14000 (cloud, generation only, nothing written): C3 40, C4 40, C7 40, C6_novel 20, C6_none 20; 49,999
+  formed; 171,016 records; workload digest 456528999bf3b16c07258a3d7457702cccc546154be5a4beb212a4d68354a893 (peak RSS
+  697 MB, 10 s). The W_live shape exists only after the owner's-machine stat, so its counts are checked there by the
+  same call.
+- **The live lake.** The read-only size stat (`os.path.getsize`, taken on the owner's machine and passed as
+  `--live-bytes`) is the campaign's only contact with the live lake. No code path here opens it.
+
+## R1-CAMP-A5 -- D-c's B5w reds as constructions (a dated substitution for a frozen red; needs reviewer reads)
+
+- **Finding (measured 2026-12-05, cloud, empty throwaway homes, no seed).** D-c's F2 red rests on 1.4 (d): with F3
+  neutered (no session slot), boot 2 re-forms boot 1's ten episodes byte for byte, the lake refuses them as
+  duplicates, and a reverted F2 over-counts the window (20 over 10). On main that premise no longer holds. With the
+  session slot stripped from every autobiographical write, boot 2 still adds ten DISTINCT records (lake 10, then 20),
+  because boot 2's episodes now differ in content. So the literal D-c construction cannot fire F2's red, and F3's
+  1.4 (d) red ("10 lake episodes where 20 were formed") does not fire either. Test:
+  `test_main_no_longer_re_forms_boot_ones_episodes_so_f3_neutered_alone_collapses_nothing`.
+- **Substitution (P8: the reds stay reachable, the criteria are not weakened).** Both reds keep their bars and become
+  constructions on `home.save_episode`, the call the brain makes, with no brain.py edit:
+  - **F2:** duplicates by construction. Every autobiographical write after boot 1's ten is refused as the lake refuses
+    a duplicate (nothing written, False returned). F2 reverted returns True anyway, and boot 2's window over-counts
+    (20 window entries over 10 lake records): B5w FAILS. F2 fixed: B5w PASSES (10, 10). So F2 is attributed by its own
+    revert, as D-c requires. Tests: `test_red_dc_b5w_with_planted_duplicates_and_f2_reverted_over_counts_and_fails`,
+    `test_dc_b5w_with_planted_duplicates_and_f2_fixed_passes_so_f2_owns_its_red`.
+  - **F3:** a replayed boot. Boot 2's autobiographical writes carry boot 1's content in order (the 1.4 (d) re-formation,
+    planted). With F3 neutered (session dropped), the lake keeps 10: the P4b loss F3 prevents. With F3 on, it keeps 20
+    distinct records. Tests: `test_red_f3_neutered_a_replayed_boot_collapses_into_boot_one`,
+    `test_f3_on_a_replayed_boot_keeps_twenty_distinct_records`.
+  - The earlier planted window over-count (`test_red_b5w_a_window_that_over_counts_fails`) stays as B5w's own grader red.
+- **Freeze condition (reviewers A and B).** These reds must exist and fire before any confirmatory seed. They exist now
+  (cloud, single test file, not a battery) and are listed for the final battery.
