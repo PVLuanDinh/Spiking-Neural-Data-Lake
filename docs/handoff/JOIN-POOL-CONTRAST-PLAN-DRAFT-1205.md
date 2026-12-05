@@ -160,3 +160,12 @@ an unknown arm refuses. Also built: `wake_stream` (E1's wake recorder at 4,800 p
 and `pool_sizing` (per-stream n at 0.025, joint power 0.8, REPORT_ONLY above the cap of 106, INCONCLUSIVE when no
 stream fits), each red-tested on constructed rows. Code check on fixture seed 0, multi stream: these are not data and
 decide nothing.
+
+## Pilot seed claim (2026-12-05 16:53Z)
+
+Board SEEDS.md **line 72: seeds 48310-48313**, dev pilot only. The coordinator grep-checked them against origin/main
+and every claimed, exposed or reserved range; the line flips from PENDING-REVIEW to CLAIMED on C+D's confirm of r2
+and C's fixes (9195962). Run commit: this line's commit. Each seed runs `feed_readout.pool_seed_cells(seed)` (m = 32)
+in its own process: one result file per seed, a done marker, restart-safe. The pilot decides nothing. Its output is
+the per-stream SD of H's difference and the sizing line (`pool_sizing`), sent to the coordinator before any
+confirmatory block is asked for. The planted-harm red (e) is read on these seeds.
