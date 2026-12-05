@@ -38,9 +38,8 @@ against reset once on accuracy at T_in 1 (a292a585, 92af39d4: carried cost 0.116
   docs/handoff/recurrence-reach/ANSWERS-REREAD-PREDATA-DRAFT-1205.md). One driver and one
   teach-until-solved loop serve both texts (P2): same `<READER>`, same stop rule, same learner
   seeds 0 to 3, same 11 problems. This row's R1 cell is that text's taught learner, and R1's
-  read-only zeroed twin is that text's ZERO arm. Flagged for the coordinator: if one seed block is
-  claimed for both, R1 and its twin run once and both texts read them; if two blocks, the code is
-  shared and the runs are separate. That text asks whether wiring changes a solved learner's
+  read-only zeroed twin is that text's ZERO arm. Ruled 19:46Z: ONE seed block, so R1 and its
+  read-only twin run once and both texts read them. That text asks whether wiring changes a solved learner's
   answers as built. This row asks whether a different read regime changes solving.
 - **Reviewer C's T_in 2 contest row** (readout-encoding thread, after the T4 re-cut read). That
   row would ask "should the reader adopt T_in 2" and carry the T4 tests. This row has no adoption
@@ -55,6 +54,10 @@ against reset once on accuracy at T_in 1 (a292a585, 92af39d4: carried cost 0.116
   teach-until-solved loop and the cells below. No second harness. The extended driver is written
   and pinned before any seed is claimed, and its hash goes to C and D first.
 - Throwaway non-persisting home, nothing merged, no live home.
+- **One shared seed block with the answers re-read (C and D, 19:46Z).** Conditions: both texts
+  and both readers are frozen at named commits, and the single driver hash is with C and D, before
+  any seed is claimed; neither text is read after seeing the other's result; a seed voided by
+  either text (for example by the identical re-read arm) is void for both.
 
 ## Cells (2 x 2, copies of the pool; the brain's pool is never edited)
 
@@ -81,6 +84,8 @@ against reset once on accuracy at T_in 1 (a292a585, 92af39d4: carried cost 0.116
 - **Equal epochs and equal ticks, both reported (C).** A two-tick read costs twice the pool ticks.
   T_in 2 cells are judged at E_max 100 (equal epochs) and again at their state on epoch 50 (equal
   ticks to R1's 100). The label uses the equal-ticks view; the equal-epochs view is printed beside it.
+  Stated plainly (D): judging at equal pool ticks gives the T_in 2 cells half the teaching events
+  R1 gets, so the label is biased against the two-tick cells in events and fair in ticks.
 
 ## Measures
 
@@ -118,7 +123,8 @@ against reset once on accuracy at T_in 1 (a292a585, 92af39d4: carried cost 0.116
 
 ## Effect rule for counts (MERGED FORM, flagged: C and D both to sign)
 
-C and D proposed different rules; this is one merged wording and neither has signed it.
+C and D proposed different rules; this is one merged wording. Signed by both 19:46Z, with the
+3-brain-seed clause and the two twin forms.
 
 Per group (one-turn, three-turn) and per contrast (R2, K1, K2 against R1), over the group's units:
 
