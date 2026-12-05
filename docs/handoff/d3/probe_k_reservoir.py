@@ -4,8 +4,8 @@ The PREREG's k (0.65896, probe_k_engine.py) was measured at int3 on pd_pool's po
 taught-problem texts. Since D14 the reservoir is Brain.reservoir (make_reservoir), driven by the
 brain's own wake percepts. This probe builds a non-persisting brain on a throwaway home, runs wake
 ticks, and records mean|drive| (|acc + ext_q| in quanta over n, the quantity D3's rule divides) per
-reservoir tick, with the constant-THR spike rate beside it. Read-only, CPU. Exploratory: it fixes the
-basis only; no confirmatory seed is read.
+reservoir tick, with the constant-THR spike rate beside it. Read-only, CPU. Exploratory: it fixes
+the basis only; no confirmatory seed is read.
 
 usage: python -I probe_k_reservoir.py <ticks> <brain seed> [<brain seed> ...]
 """
@@ -49,14 +49,15 @@ def main(argv):
         mean_md, sd_md, rate, steps, res_ticks = run(seed, ticks)
         rows.append((mean_md, rate))
         print(
-            f"seed {seed}: reservoir ticks {res_ticks} pool steps {steps} mean|drive| {mean_md:.5f} "
-            f"(step sd {sd_md:.5f}) const-THR rate {rate:.4f}"
+            f"seed {seed}: reservoir ticks {res_ticks} pool steps {steps} "
+            f"mean|drive| {mean_md:.5f} (step sd {sd_md:.5f}) const-THR rate {rate:.4f}"
         )
     a = np.array(rows)
     sd = a[:, 0].std(ddof=1) if len(a) > 1 else float("nan")
+    k = a[:, 0].mean()
     print(
-        f"ALL: mean|drive| {a[:, 0].mean():.5f} sd_seed {sd:.5f} rate {a[:, 1].mean():.4f} "
-        f"-> k = mean|drive| / LSM_THRESH = {a[:, 0].mean():.5f}, c_q = {round(2**16 / a[:, 0].mean())}"
+        f"ALL: mean|drive| {k:.5f} sd_seed {sd:.5f} rate {a[:, 1].mean():.4f} "
+        f"-> k = mean|drive| / LSM_THRESH = {k:.5f}, c_q = {round(2**16 / k)}"
     )
     return 0
 

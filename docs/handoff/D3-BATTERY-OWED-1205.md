@@ -11,4 +11,4 @@ cloud (py3.14t) only to see red then green; they are not a battery.
 | Joined-pool restore: reservoir_from_joins + restore_reservoir(joins=) | b7efbb0f | full pytest incl. pool/slow markers (test_reservoir_restart, test_feed_readout), dormancy_gate, run_selfchecks, ruff |
 | D-360 legacy fixture (constant-threshold reservoir record) | b7c1371e | full pytest |
 | D3 Change B: opt-in adaptive threshold | deabd57d | full pytest (test_recurrent_pool, test_pool_selection, all pool-consuming files per PREREG A12), determinism_gate + replay_gate --assert, gradient_claim_gate (PREREG A12 says _adapt_thr needs a NOT_A_RULE block: check), red_reachability, run_selfchecks, ruff |
-| D3 A14 draft + k probe (docs) | (this commit) | citation_guard + doc_command_guard; probe is evidence tooling, not run as a gate |
+| D3 A14 draft + k probe (docs) | 41a0ab82 | citation_guard + doc_command_guard; probe is evidence tooling, not run as a gate |
