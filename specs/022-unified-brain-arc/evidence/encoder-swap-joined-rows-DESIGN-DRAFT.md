@@ -142,3 +142,15 @@ refit on the new encoder within a bounded budget (the same refit budget one slee
 registered schedule, teach-split data only, never validation or test). Retention is then read once. If it still fails,
 the swap and its block reference roll back with the sleep (R-SWAP-ROLLBACK). The refit budget is fixed before any swap
 runs and is never extended from the result; a swap that needs more refit than one sleep allows does not commit.
+
+### r2.7 Live-home rule DECIDED and the storage bound (reviewers C and D, 2026-12-05)
+
+- **Decided (D's wording, C signed; C's "never" is the losing position):** no control or neuter swap on the live home,
+  ever. A transported swap on the live home only after the journal is built, G9 keeps the copy form, and Luan approves
+  the first live run. Built as ONE guard keyed on the live home (`feed_readout._refuse_live_home_swap`); today it
+  refuses every swap there, and only that guard changes when the first live run is approved.
+- **Block size follows widening (C).** r2.1's 131 KiB is at n0 = 256, N_IN = 64. At 2048 x 700 a block is about 11 MB,
+  kept forever; at one per sleep that is roughly 4 GB a year. Before ANY live run this must be bounded, preferably by
+  citing the brain's own immortal weight record (the trained encoder's record and slice) instead of copying the
+  block, so a transported swap stores a reference, not the bytes. Until that bound is written, the live-home guard
+  stays closed for transported swaps too.

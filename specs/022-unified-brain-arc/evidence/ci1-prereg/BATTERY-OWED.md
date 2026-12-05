@@ -30,3 +30,10 @@ ruff check, p4c/p6/dependency/red_reachability asserts), ci1_preseed --run (expe
   sha12 pinned in the A-section before seed 1.
 - 1a default-path restatements (D14 s8) | local ticket PREREGs, not in git (D14, D11, D5-PRE, D5-TRACE, D3) | KP1
   re-count on origin/main (the counted KP1 ran on pre-merge tip e0958ec3, and F32 changed posed reads since)
+- Journaled encoder swap (encoder-swap note r2): `recurrent_pool` born_units / swapped_encoder / block_sha256 /
+  encoder_block_row / block_from_row / draw_swap / apply_swap; `replace_encoder` keeps joined rows and refuses on a
+  brain's reservoir; `feed_readout.journal_swap` + the one live-home guard; `rebuild_joined_pool` replays swap rows in
+  lake order; Brain marks its reservoir journal-only. tests/test_encoder_swap_journal.py (9 reds) + test_feed_readout +
+  test_recurrent_pool green locally; pool self-check green. OWED: full gate battery; dormancy (journal_swap has no live
+  caller until the D3/join-caller brain build); merge with PR 31's pool_tag rebuild (swap rows carry "pool"; filter by
+  tag there); R-SWAP-ROLLBACK and R-WIDEN-JOINED wait on the sleep-transaction and widening builds.

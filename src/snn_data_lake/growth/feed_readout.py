@@ -14,6 +14,7 @@ its feed handover both (P4b).
 
 import numpy as np
 
+import snn_data_lake.reservoir.recurrent_pool as rp
 from snn_data_lake.growth.growable import grow_rows
 from snn_data_lake.growth.grown_code import apply_unit_row, latencies
 from snn_data_lake.growth.grown_feed import check_feed, feed_drive, random_feed
@@ -163,8 +164,16 @@ def rebuild_joined_pool(pool, w_feed, units, ledger):
     params differ from the journaled ones (#7299 MINOR-1). That check covers LsmPool.params()
     ({pre, w}) and the compiled table only, NOT w_in or the unit signs: a restart over a born encoder
     drawn from another seed passes it (enforcer #7333 NIT).
-    Returns (pool, w_feed, the units left)."""
+    Encoder swap rows (`journal_swap`) replay in the same lake order, each block resolved by its
+    sha256 from an earlier block row. Returns (pool, w_feed, the units left)."""
+    blocks = {}
     for row in ledger.events():
+        if row.get("kind") == rp.BLOCK_ROW:
+            blocks[row["sha256"]] = rp.block_from_row(row)
+            continue
+        if row.get("kind") == rp.SWAP_ROW:
+            rp.apply_swap(pool, row, blocks)
+            continue
         if row.get("kind") != "join":
             continue
         if row.get("params") is None:
@@ -175,6 +184,48 @@ def rebuild_joined_pool(pool, w_feed, units, ledger):
         pool.apply_join(row)
         w_feed, units = _retire_column(pool, w_feed, fed, j)
     return pool, np.asarray(w_feed, dtype=np.float64), tuple(units)
+
+
+def _refuse_live_home_swap(ledger):
+    """THE one guard keyed on the live home (encoder-swap note r2.2, reviewer D's form pending C):
+    no control or neuter swap there, ever; a transported swap there only after the journal is built,
+    G9 keeps the copy form, and Luan approves the first live run. Today it refuses every swap there."""
+    from snn_data_lake.substrate.home import assert_not_live_home
+
+    try:
+        assert_not_live_home(str(ledger._path))
+    except Exception as e:
+        raise ValueError(f"REFUSED: no encoder swap on the live home ({e})") from e
+
+
+def journal_swap(pool, ledger, swap, *, sleep_id, pool_tag, block=None, recording_seed=None):
+    """An encoder swap on a brain's reservoir (encoder-swap-joined-rows-DESIGN-DRAFT.md r2): drawn,
+    checked by a dry apply, journaled write-ahead on the ONE grower's Ledger (the base block once as
+    an IMMORTAL row keyed by sha256, then the swap row citing it), then applied. Joined rows are
+    kept. REFUSED: the live home, a swap outside a sleep (`sleep_id` None), a second swap in one
+    sleep, an untagged pool. A failed journal write leaves the encoder unswapped."""
+    if type(pool) is not KernelLsmPool:
+        raise ValueError("REFUSED: G1(c)'s hosted KernelLsmPool required")
+    _refuse_live_home_swap(ledger)
+    if sleep_id is None:
+        raise ValueError("REFUSED: an encoder swap runs inside a sleep")
+    if not pool_tag:
+        raise ValueError("REFUSED: a swap row carries its pool's tag")
+    rows = ledger.events()
+    if any(r.get("kind") == rp.SWAP_ROW and r.get("sleep_id") == sleep_id for r in rows):
+        raise ValueError(f"REFUSED: sleep {sleep_id!r} already swapped the encoder once")
+    row, base = rp.draw_swap(
+        pool, swap, block=block, recording_seed=recording_seed, sleep_id=sleep_id
+    )
+    row["pool"] = pool_tag
+    blocks = {row["block_sha256"]: base} if swap == "block" else {}
+    rp.apply_swap(pool, row, blocks, dry=True)
+    if swap == "block" and not any(
+        r.get("kind") == rp.BLOCK_ROW and r.get("sha256") == row["block_sha256"] for r in rows
+    ):
+        ledger.record_event(rp.encoder_block_row(base))
+    ledger.record_event(row)
+    return rp.apply_swap(pool, row, blocks)
 
 
 def feed_u_contrasts(fed, direct, random):
