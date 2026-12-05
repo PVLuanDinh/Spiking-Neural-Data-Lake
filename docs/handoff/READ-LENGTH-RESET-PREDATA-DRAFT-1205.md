@@ -1,49 +1,60 @@
-# Read length by reset on posed accuracy with a solved reader: pre-data text (2026-12-05, DRAFT r1)
+# Read length by reset on a posed reader's solving: pre-data text (2026-12-05, DRAFT r2)
 
 UNCERTIFIED DRAFT on draft PR 48, not to merge. Asked by the coordinator 19:32Z for reviewers C and D,
-with C's two conditions of 19:33Z. Nothing here has been run. No seed is claimed yet.
+with C's two conditions of 19:33Z. r2 folds the C+D challenge relayed 19:43Z. Nothing here has been
+run. Two blanks are filled later: `<READER>` (the posed code commit the T4 re-cut read names) and
+`<SEEDS>` (claimed by the coordinator after this text is confirmed).
+
+## What changed from r1
+
+r1's primary measure was accuracy on pairs solved in both cells. C and D showed it cannot move up:
+"solved" means every probe correct, and for the non-combo problems each split holds the same items
+in another order (taught_problems.py line 264; only ac1d has different held-out items). So r1
+guaranteed NO EFFECT and could only ever read HARM. r2 makes the primary measure the one that can
+move: whether and how fast a learner comes to solve.
 
 ## Two conditions this row is bound by (reviewer C)
 
 1. **Measurement only.** It changes nothing in the live reader, the pool config or F32's RESET
    choice. Adopting any longer read needs its own contest row, because a longer read changes the
    encoding and voids the tests the T4 re-cut carries by name.
-2. **It runs after the T4 re-cut read** (PR 46, seeds 48689-48712), so that read is taken on the
-   reader as frozen. This row does not start before that read is recorded.
+2. **It runs after the T4 re-cut read** (PR 46, seeds 48689-48712), on the reader that read names.
 
 Any live config change stays Luan's own yes. No outcome below licenses one.
 
 ## Question
 
-On a reader that has SOLVED its problem, does posed accuracy depend on read length (1 tick
-against 2) and on the carrier rule (reset per event against carried), and do the two interact?
+Does a posed learner come to solve its problem more often, or sooner, when the read is 2 ticks
+instead of 1, or when the carrier is carried instead of reset per event?
 
-Why it is asked: the recurrence-reach census (PR 31 063b6f3e, seeds 100-107, posed code 9ae29fd4)
-found the five one-turn problems BLIND to recurrent wiring on 8 of 8 seeds, cause = the read is the
-first tick after a reset. Carried alone or T_in 2 alone restored reach to the LINES. It could not
-say whether reach matters for ANSWERS, because no learner there was solved (near chance after 10
-epochs). F32 measured carried against reset once on accuracy (a292a585, 92af39d4: carried cost
-0.116) and chose RESET. That probe was at T_in 1 only and is the one prior on this table.
+Prior on the table: the recurrence-reach census (PR 31 063b6f3e, seeds 100-107) found the five
+one-turn problems BLIND to recurrent wiring on 8 of 8 seeds because the read is the first tick
+after a reset; carried alone or T_in 2 alone restored reach to the LINES. F32 measured carried
+against reset once on accuracy at T_in 1 (a292a585, 92af39d4: carried cost 0.116) and chose RESET.
 
-## Relation to reviewer C's alternative (no duplicate)
+## Relation to the two neighbouring rows (no duplicate)
 
-C's alternative is a T_in 2 CONTEST row in the readout-encoding thread after the T4 re-cut read.
-That row would ask "should the reader adopt T_in 2" and would carry the T4 tests. This row asks
-only "is there an effect worth contesting, and under which carrier rule", on dev seeds, with no
-adoption arm. Order: T4 re-cut read, then this row, then C's contest row only if this row's label
-is EFFECT. If this row reads NO EFFECT or INCONCLUSIVE, C's row is not proposed by this text. This
-row's seeds and result are dev exposure and may not be reused as the contest row's evidence.
+- **The join thread's answers re-read** (PR 31 379e2caf,
+  docs/handoff/recurrence-reach/ANSWERS-REREAD-PREDATA-DRAFT-1205.md). One driver and one
+  teach-until-solved loop serve both texts (P2): same `<READER>`, same stop rule, same learner
+  seeds 0 to 3, same 11 problems. This row's R1 cell is that text's taught learner, and R1's
+  read-only zeroed twin is that text's ZERO arm. Flagged for the coordinator: if one seed block is
+  claimed for both, R1 and its twin run once and both texts read them; if two blocks, the code is
+  shared and the runs are separate. That text asks whether wiring changes a solved learner's
+  answers as built. This row asks whether a different read regime changes solving.
+- **Reviewer C's T_in 2 contest row** (readout-encoding thread, after the T4 re-cut read). That
+  row would ask "should the reader adopt T_in 2" and carry the T4 tests. This row has no adoption
+  arm. C's row is proposed by this text only on a CANDIDATE EFFECT label, and this row's seeds and
+  result are dev exposure that may not serve as the contest row's evidence.
 
 ## Code
 
-- Posed code pinned at the PR 48 head at run time (today 774f4835 plus a docs-only merge), run from
-  a detached checkout; the driver records the commit and `dirty`. Void if the readout encoding
-  changes before the run (T131).
-- Driver: the join thread's `docs/handoff/recurrence-reach/run.py` and `read.py` on PR 31, extended
-  with the cells below. No second harness (P2). Throwaway home, nothing merged, no live home.
-- Teaching loop and solved predicate are the existing ones: `g5_part_d_cells._run_label_arm`, arm
-  RSTDP_D, PD_EPOCHS = 30, and `taught_problems.solved(problem, seed, split, reads)` (every probe
-  correct) with `solves_stably` (the last STABLE = 10 epoch-end reads). "Solved" is not softened.
+- Posed code at `<READER>`, detached checkout; every row carries the code hash read from the tree
+  and `dirty`. Void if the readout encoding changes before the run (T131).
+- Driver: the join thread's `docs/handoff/recurrence-reach/run.py` and `read.py`, extended with the
+  teach-until-solved loop and the cells below. No second harness. The extended driver is written
+  and pinned before any seed is claimed, and its hash goes to C and D first.
+- Throwaway non-persisting home, nothing merged, no live home.
 
 ## Cells (2 x 2, copies of the pool; the brain's pool is never edited)
 
@@ -54,118 +65,125 @@ row's seeds and result are dev exposure and may not be reused as the contest row
 
 - **Carried, defined**: the episode fork is not reset between events of one epoch; it is reset at
   the epoch start. This is F32's probe form (92af39d4). Under it, event order is an input.
-- **Arm applies at train AND read (primary).** Each cell teaches its own learner in its own
-  regime, then reads in the same regime. Feature form differs by design: at T_in 1 features are a
-  0/1 fired mask; at T_in 2 they are a mean over two ticks (0, 0.5, 1).
-- **Read-only alternative (report only)**: the R1-taught learner read under R2, K1, K2. Reported
-  beside the primary, never used for the label, because the learner never saw that feature form.
+- **Each cell teaches its own learner in its own regime and reads in the same regime.** Feature
+  form differs by design: at T_in 1 a 0/1 fired mask; at T_in 2 a mean over two ticks (0, 0.5, 1).
 - Pool config otherwise as built: g 4, k 8, lambda 0.9, w 0.25, window 0.
 
-## Problems
+## Units, teaching and the stop rule
 
-One-turn: ii.xor, ii.twin, ac1d. Three-turn: i.S0C0, i.S1C0, PD-P1 if the driver binds it, else
-i.S1C1. Chosen because the T4 re-cut text's table (G5 loop, seeds 48282-48291) shows today's reader
-solving them at least sometimes: i.S1C0 5 of 10, i.S0C0 3, ii.twin 1, ac1d 1, PD-P1 8, ii.xor 0.
-ii.xor stays in as the problem the census called most blind; it is expected to fail the
-precondition in R1 and is reported as such.
+- Unit = (problem, brain seed, learner seed, cell). Brain seeds `<SEEDS>` (8), learner seeds
+  0, 1, 2, 3, so 32 units per problem per cell.
+- Problems: every entry of taught_problems.PROBLEMS. One-turn group: ii.xor, ii.twin, aii, c1d,
+  ac1d. Three-turn group: i.S0C0, i.S1C0, i.S0C1, i.S1C1, U, U_S.
+- Teaching: epochs of `learn_part_d_episode`; after each epoch an intact label-free read of the
+  read split. Stop at `taught_problems.solves_stably` (STABLE = 10 consecutive solved epoch-end
+  reads) or at E_max = 100 epochs. "Solved" is the existing predicate, not softened.
+- **Equal epochs and equal ticks, both reported (C).** A two-tick read costs twice the pool ticks.
+  T_in 2 cells are judged at E_max 100 (equal epochs) and again at their state on epoch 50 (equal
+  ticks to R1's 100). The label uses the equal-ticks view; the equal-epochs view is printed beside it.
 
-## Precondition: a solved learner (may be empty)
+## Measures
 
-A (problem, seed, cell) enters the accuracy table only if its learner `solves_stably` in that cell.
-The solved RATE per cell is itself reported and is the first result: a cell that makes more
-learners solve is an effect on learning, shown separately from accuracy.
-
-Paired comparison needs the same (problem, seed) solved in both cells compared. If fewer than 3
-(problem, seed) pairs are solved in both R1 and the compared cell, for one-turn or for three-turn
-problems, that group's accuracy label is **INCONCLUSIVE-PRECONDITION**. On the T4 table's rates
-this is the likely label for one-turn problems. That outcome is a finding about the reader, not a
-failure of the row, and is reported with the solved counts.
-
-## Seeds
-
-Dev seeds, **to be claimed through the coordinator on the SEEDS board before any run**; none are
-named here. Asked: 8 brain seeds not exposed to posed reads (not 100-107, not 48282-48291, not
-48689-48712). Episode seed = brain seed. Learner seed fixed as in the fixture factory, disclosed:
-variation is by pool only.
+1. **Primary: paired stable-solve.** For each (problem, brain seed, learner seed), solved or not
+   at the stop in R1 and in the compared cell. With it: epochs to stable solve and pool ticks to
+   stable solve, on units solved in both.
+2. **Second: accuracy at the stop on every unit, solved or not (D).** Read-split accuracy, paired
+   difference per unit, mean and SD per group. Described, never labelled. This SD is what a later
+   contest row would size itself from.
+3. **Report only: accuracy on units solved in both cells**, on the held-out split, with the split
+   named as different from the read split that judged "solved". At the ceiling by construction
+   except ac1d; printed so a fall is visible, never used for a label.
 
 ## Controls (none is the method itself)
 
-1. **Recurrence-zeroed twin, per cell.** Same cell with every recurrent weight 0, installed with
-   `pool._syn = pool._compile()`. The driver asserts the installed table differs from the intact
-   one before reading (an earlier probe of mine discarded the compiled table and read a void zero).
-   A T_in 2 or carried gain that survives zeroed recurrence is not a recurrence effect; it is a
-   longer-integration or leak effect and is labelled so.
-2. **Order shuffle, carried cells.** K1 and K2 are rerun with event order shuffled within the epoch
-   (shuffle seed derived from the brain seed by crc32). If accuracy on a one-turn problem moves
-   with order, the carried gain is leakage between events (the previous event's answer in the
-   membrane), not a property of the problem.
-3. **Encoder-zero positive control.** ENC0 as in the census: accuracy must fall to chance. If it
-   does not, the measure is blind and the run is void.
-4. **Bind check first.** Whether the posed bind and carrier accept a T_in 2 pool is NOT verified:
-   the carrier's behaviour probe and the line comment in `posed_problem.py` assume the one-tick 0/1
-   form. Step 0 binds each cell on one seed. A cell that refuses is recorded NOT BOUND by name, the
-   run goes on without it, and no guard is edited to make it bind (that would be the config change
-   this row may not make). Any driver-side shim is disclosed line by line.
+1. **Zeroed-recurrence twin, two forms per cell.** (a) read-only: the cell's taught learner read
+   on a copy with every recurrent weight 0 (for R1 this is the re-read's ZERO arm). (b) taught:
+   a learner taught and read on the zeroed copy. Install: set the weights, `pool._syn =
+   pool._compile()`, then `_start()`, then assert by `params_fingerprint` that the plant took, as
+   the PR 31 red does. An earlier probe of mine discarded the compiled table and read a void zero.
+   A gain that the taught twin keeps is not a recurrence effect.
+2. **Order shuffle, carried cells.** K1 and K2 rerun with event order shuffled within the epoch
+   (shuffle seed = crc32 of the brain seed and learner seed). If solving on a one-turn problem
+   moves with order, the carried gain is leakage between events, not a property of the problem.
+3. **Encoder-zero positive control.** With the encoder zeroed no learner may reach a stable solve
+   and accuracy at the stop must sit at chance. Otherwise the measure is blind and the run is void.
+4. **SAME.** An identical re-run of one unit per cell must be byte-equal, else the run is void.
+5. **Bind check first.** Whether the posed path accepts a two-tick pool is not verified. Step 0
+   binds each cell on one unit. Per D: the carrier's behaviour probe runs only at the checkpoint
+   writer, which a non-persisting scratch run never reaches, so the refusal to expect is the
+   learner refusing three-level features. A cell that refuses is **NOT BOUND**, by name; no guard
+   is edited. If R2 or K2 does not bind the row is **INCOMPLETE** and "the posed bind refuses a
+   two-tick pool" is recorded as a build finding for the posed-path owner. Any driver-side shim is
+   disclosed line by line.
 
-## What counts, and reachable reds
+## Effect rule for counts (MERGED FORM, flagged: C and D both to sign)
 
-Counted per (problem, seed, cell): solved or not; on solved pairs, held-out probe accuracy.
-The pool and learner are deterministic, so a rerun of one row must be byte-equal; the driver
-reruns one row per cell and voids the run on a difference.
+C and D proposed different rules; this is one merged wording and neither has signed it.
 
-- Criterion A (precondition holds): red when under 3 solved pairs. Reachable: ii.xor at R1 solves
-  0 of 10 today.
-- Criterion B (measure sees a change): red when ENC0 stays above chance. Reachable by a driver
-  that fails to install the zeroed encoder; the assertion in control 1's form guards it.
-- Criterion C (effect): see labels. Reachable both ways: the census showed lines move under T_in 2
-  and under carried, and F32 showed carried moving accuracy by 0.116.
+Per group (one-turn, three-turn) and per contrast (R2, K1, K2 against R1), over the group's units:
+
+- **Tie**: a unit solved in both cells, or in neither. Ties are counted and printed and decide
+  nothing.
+- **Discordant**: a unit solved in exactly one of the two cells. `gain` = solved in the cell only,
+  `loss` = solved in R1 only.
+- **CANDIDATE EFFECT**: at least 5 discordant units (C: three all one way happens by chance 1 in
+  4), `gain - loss` at least 3, and `loss` = 0 (D: at least 3 more than R1 and losing none).
+- **CANDIDATE HARM**: the mirror: at least 5 discordant, `loss - gain` at least 3, `gain` = 0.
+- **MIXED**: at least 5 discordant and both `gain` and `loss` above 0. Counts toward nothing.
+- **NO SIGNAL (unpowered)**: fewer than 5 discordant units. It closes nothing and may not be cited
+  as a null anywhere (D, P8). It is the expected label where almost every unit ties.
+- The discordant units must come from at least 3 brain seeds for a CANDIDATE label; otherwise the
+  label is MIXED with the seed count printed. (Builder's addition, for C and D: four learner seeds
+  on one pool are not four independent pools.)
+- Epochs and ticks to solve are reported as paired medians on units solved in both. No label.
+
+A CANDIDATE label gets a cause suffix from the controls: **RECURRENT** if the taught zeroed twin
+loses the gain, **NOT RECURRENT** if it keeps it, **LEAK** if (carried cells) it moves with order.
+
+## Reachable reds
+
+- Rule can read CANDIDATE EFFECT: reachable if the driver is fed a cell that teaches on labelled
+  features (a planted easy regime); the driver's self-check plants one and must read the label.
+- Rule can read CANDIDATE HARM: reachable by planting ENC0 as the compared cell on a problem R1
+  solves; the self-check must read HARM, or NO SIGNAL where R1 solves under 5.
+- Positive control can fail: a driver that does not install the zeroed encoder leaves solving
+  intact; the fingerprint assertion reds it.
+- Both self-checks run on fixture seeds 0 to 3 already exposed, before any claimed seed.
 
 ## Sample size (P1 amendment)
 
-No measured SD exists for paired posed accuracy on solved learners; the only number is F32's
-single 0.116 difference. So this row makes no significance claim and plans no stopping rule: it is
-a one-shot census of counts on 8 seeds, one look, no extension. Reported: per-problem, per-seed
-tables, the paired difference per pair, its mean and SD per group. The SD measured here is what a
-later contest row would size itself from. Smallest difference this row will call an effect: every
-solved pair in a group moves the same way AND the mean moves by at least 0.05; anything less is
-NO EFFECT AT THIS SCALE (8 seeds, 30 epochs, this pool size), and the null names that scale (P8
-amendment). Nothing is deleted on this null.
-
-## Labels (per group: one-turn, three-turn; per contrast: R2, K1, K2 against R1)
-
-- **INCONCLUSIVE-PRECONDITION**: under 3 solved pairs.
-- **NO EFFECT AT THIS SCALE**: precondition holds, criterion C not met.
-- **EFFECT, RECURRENT**: criterion C met and the zeroed twin loses the gain.
-- **EFFECT, NOT RECURRENT**: criterion C met and the zeroed twin keeps it.
-- **EFFECT, LEAK**: carried cells only; the gain moves with event order.
-- **HARM**: every solved pair moves down and the mean falls by at least 0.05.
-- Interaction is reported as the table, with no label: 8 seeds cannot carry one.
+No measured SD exists for this quantity. This is one look on 8 dev brain seeds, accepted by C and D
+as a census that measures the SD; no extension, no second look, no significance claim. Every label
+carries CANDIDATE or (unpowered). Scale named for any reading: 8 pools, 4 learner seeds, E_max
+100, this pool size.
 
 ## What each outcome would propose (proposals only)
 
 | Outcome | Proposes |
 |---|---|
-| R2 EFFECT, RECURRENT | C's T_in 2 contest row in the readout-encoding thread, sized from the SD measured here |
-| R2 EFFECT, NOT RECURRENT | the same contest row, with the note that recurrence is not the cause; a2 stays HELD BY STRUCTURE |
-| K1 or K2 EFFECT (not LEAK) | a question to C+D whether F32's RESET measurement should be repeated at T_in 2; no change proposed |
-| any EFFECT, LEAK | nothing; recorded as a reason RESET stands |
-| HARM | nothing; recorded as support for the as-built choice |
-| NO EFFECT AT THIS SCALE | nothing; one-turn a2 stays HELD BY STRUCTURE; C's contest row not proposed by this text |
-| INCONCLUSIVE-PRECONDITION | nothing on read length; reports that solved learners are too few to ask, which points back at the T4 re-cut contest |
-| solved RATE differs by cell | reported to the readout-encoding thread as input to its contest; no proposal here |
+| R2 CANDIDATE EFFECT, RECURRENT | C's T_in 2 contest row, sized from the SD measured here |
+| R2 CANDIDATE EFFECT, NOT RECURRENT | the same contest row with the note that recurrence is not the cause; a2 stays HELD BY STRUCTURE |
+| K1 or K2 CANDIDATE EFFECT (not LEAK) | a question to C and D whether F32's RESET measurement should be repeated at T_in 2; no change proposed |
+| any CANDIDATE, LEAK | nothing; recorded as a reason RESET stands |
+| CANDIDATE HARM | nothing; recorded beside the as-built choice, as a candidate only |
+| MIXED | nothing; the table is published |
+| NO SIGNAL (unpowered) | nothing, and nothing is closed; C's contest row is not proposed by this text |
+| INCOMPLETE (two-tick cells NOT BOUND) | the build finding goes to the posed-path owner; no read-length statement is made |
 
 ## Attribution and disclosure
 
-Per-problem and per-seed rows are published, not only group means. Disclosed now: (1) the arm
-changes training and reading together, so an accuracy change cannot be split between them from
-the primary cells; the read-only alternative is the partial answer. (2) At T_in 2 the learner's
-input statistics differ (three levels, not two), so a gain may be feature resolution, not time;
-the zeroed twin separates recurrence from that but not resolution from integration. (3) Learner
-seed is fixed. (4) Dev seeds only: nothing here is confirmatory.
+Per-problem, per-brain-seed, per-learner-seed rows are published, not only group counts.
+Disclosed now: (1) the arm changes teaching and reading together, so a change cannot be split
+between them. (2) At T_in 2 the learner sees three input levels, not two, so a gain may be feature
+resolution, not time; the taught zeroed twin separates recurrence from that, not resolution from
+integration. (3) The equal-ticks view cuts T_in 2 cells at epoch 50, so a learner that would stop
+stably between epochs 41 and 50 has under 10 reads after its first solve; counted as not solved in
+that view, and listed. (4) Dev seeds only: nothing here is confirmatory.
 
 ## Ambition record
 
-Axis: depth. Rung picked: a controlled 2 x 2 with a zeroed-recurrence twin and an order control on
-solved learners. Rung above: a confirmatory contest with an adoption arm, ruled out by condition 1
-(adoption needs its own contest row) and by the missing SD (P1 amendment). Outside judge: the
-existing `taught_problems.solved` predicate and held-out probes, neither written for this row.
+Axis: depth. Rung picked: a controlled 2 x 2 on solving, with taught and read-only zeroed twins,
+an order control, and a count rule with planted reds. Rung above: a confirmatory contest with an
+adoption arm, ruled out by condition 1 (adoption needs its own contest row) and by the missing SD
+(P1 amendment). Outside judge: the existing `taught_problems.solves_stably` predicate, written for
+the growth loop and not for this row.
