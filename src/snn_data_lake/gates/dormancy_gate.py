@@ -1111,6 +1111,65 @@ EXEMPT = {
         "isolation), reached by its own CLI and its arm runners, which launch subprocess arms and must never "
         "sit on the live tick",
     ),
+    "g10_arms": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 3): the part (b) arm runners over a binder. "
+        "A governed campaign harness run by a driver on scratch archives, never on the live tick (P3); it refuses the "
+        "live home through record_setting. Only a fixture binder exists. RETIRE CONDITION: the G10 pre-registration is "
+        "withdrawn, or the engine binder imports it (then this entry is replaced by the campaign's own row)",
+    ),
+    "g10_engine_binder": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 3): the engine binder for the arm runners. "
+        "A governed campaign harness over throwaway homes, never on the live tick (P3); the engine driver and the "
+        "settings archive both refuse the live home. It is also the ONLY caller of Brain.adopt_harness_settings "
+        "(prereg 2b): that method and the Brain._harness_settings field have no live consumer (P3), dated "
+        "2026-12-05, expiring with G10's disposition and no later than 2026-12-31 unless renewed. RETIRE "
+        "CONDITION: the G10 pre-registration is withdrawn",
+    ),
+    "g10_stage0": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 8a): stage 0 of the pilot, a governed "
+        "run on throwaway homes with board-claimed dev seeds, never on the live tick (P3). RETIRE CONDITION: the "
+        "stream pilot replaces it, or the G10 pre-registration is withdrawn",
+    ),
+    "problem_generator": (
+        "permanent",
+        "G10 generator contract (evidence g10-generator-contract-DRAFT-2026-12-05.md): the construction checks, "
+        "per-world witness, content digest and self-check of the many-problem generator. Its pure half is live "
+        "through readout/problem_generator.py (read by readout/taught_problems.py); this half is a governed "
+        "checking instrument run by run_selfchecks and the tests, never on the live tick (P3). RETIRE CONDITION: "
+        "the generator contract is withdrawn",
+    ),
+    "g10_generator_dev": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 8d): the generator's dev read, run once by "
+        "hand on the claimed dev block and by run_selfchecks on a fixture learner; a governed measuring instrument, "
+        "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the dev read's "
+        "result note is committed and the stream pilot's script replaces it, or the G10 pre-registration is withdrawn",
+    ),
+    "g10_shared_weights": (
+        "permanent",
+        "G10 shared-weights testbed (evidence g10-shared-weights-testbed-PLAN-2026-12-05.md, r2): run once by hand "
+        "on the claimed dev block and by run_selfchecks on a fixture world; a governed measuring instrument, never "
+        "on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the testbed's result "
+        "note is committed and no dated amendment asks a second look, or the G10 pre-registration is withdrawn",
+    ),
+    "g10_design": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 6): the design instrument that sizes a rung on "
+        "its JOINT requirement by simulation. A governed design calculation run by hand and by run_selfchecks, never on "
+        "the live tick (P3). RETIRE CONDITION: the G10 pre-registration is withdrawn, or frozen with its sizing "
+        "recorded (then this entry cites the freeze)",
+    ),
+    "sealed_exam": (
+        "permanent",
+        "G10 design rule 5 (evidence rsi-top-goal-amendment-DRAFT-2026-12-05.md section 2): the exam scorer, a separate "
+        "process over a sealed hash-chained store that sends the examinee label-free turns. A governed measurement "
+        "instrument launched by a campaign driver, never on the live tick (P3). Scaffolding under P0's guard: no "
+        "consumer until G10's runners exist. RETIRE CONDITION: the G10 pre-registration is withdrawn, or G10's "
+        "runners import it (then this entry is replaced by reachability or by the runner's own row)",
+    ),
     "aii_o6_design": (
         "permanent",
         "O-6 of the A_ii stack-repair pre-registration (evidence aii-stack-repair-prereg-DRAFT.md section 4 + Fold 2/3): "

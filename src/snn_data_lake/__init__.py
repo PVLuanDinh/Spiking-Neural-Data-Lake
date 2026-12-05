@@ -314,6 +314,19 @@ REGIONS = {
         "episode_driver",
         # specs/022 Phase 4 C0: the L12 audit's 20-item everyday battery as a GOVERNED SCORER -- the frozen answer key, 2.3's ordered classifier (abstention decided by route AND preamble before any key is tested) and the five-seed campaign on scratch brains; never the live lake
         "everyday_battery",
+        # G10 pre-registration DRAFT section 3: the part (b) arm runners (RSI and its twins) over a binder; here only a FIXTURE binder, no Brain; the engine binder is the generation runner's
+        "g10_arms",
+        # G10 pre-registration DRAFT section 3: the ENGINE binder for the arm runners -- keep and cost by sealed sittings on discarded copies of a throwaway arm home, one fresh copy per problem; never the live home
+        "g10_engine_binder",
+        # G10 pre-registration DRAFT section 8a: STAGE 0 of the pilot -- one generation per seed on a throwaway home; price, A/A difference, readout-rate liveness; pins nothing, never the live home
+        "g10_stage0",
+        # G10 pre-registration DRAFT section 6: the design instrument (joint sizing of a rung by simulation, a null control and a reachable red); arithmetic only, no Brain
+        "g10_design",
+        # G10 generator contract r2: generated taught problems by id (separable class, v1), the conveyor of new codes, the same-home refusals; no Brain, no lake
+        "problem_generator",
+        # G10 prereg 8d: the generator's dev read on the bare incumbent (positive control, floor, late cost, exchangeability with a planted block, shift crossover); fixture self-check, no dev seed
+        "g10_generator_dev",
+        "g10_shared_weights",
         # specs/022 T113 (G5): the retained cell HARNESS (frozen generator, reading, in-brain cell machinery, PA3/PA4/PA8/PA10 reds, persisted records); Parts A and B were deleted on their nulls (4ecc90d9 / 0fba900c keep them as run). Reuse by Part D is PENDING, so the harness is exempt-by-registration, not charged (P3); brain-free bare self-check
         "g5_readout_cells",
         # specs/022 T113 (G5) Part D D1: the cell runner (feature path, D.2 arms, cert; D.1, D.5) -- fills the reader's records; bare invocation is its self-check, arguments run the fixture smoke
@@ -367,6 +380,8 @@ REGIONS = {
         "report_order_probe",
         # specs/022 E1b: the RPE-harm harness (neuter arms, tier pin, replay, compare); bound to evidence/e1b-rpe-harm.md; bare == brain-free self-check
         "rpe_charge",
+        # G10 design rule 5 (DRAFT amendment 2026-12-05): the sealed exam store and its separate scorer process over G2's Problem contract; scaffolding, no consumer until G10's runners exist
+        "sealed_exam",
         # specs/022 G6 (T114) part (c): the sleep-pressure HARNESS (rescheduling, A6 shuffle, A7 meter); never a scheduler
         "sleep_pressure",
         # specs/022 G6 (T114) part (a): the live sleep-pruner census + per-pruner neuter-A/B (R0-R4, E)
