@@ -158,3 +158,134 @@ instrument is blind and the row is VOID.
 1. T102's deciding run (section 2 dependency). 2. The data-use ruling (section 8). 3. The C+D debate on the author
 choices. 4. Board seed claims. 5. Every section 9 red counted RED on its planted case (that is T106's build, not this
 file's). 6. Both cloud reviewers' acks on this file's sha.
+
+## r2, 2026-12-05: review fold 1 (reviewers C and D at 1ce77f00: pre-data confirmed, six challenges, conditions)
+
+**Where r2 and sections 1-11 disagree, r2 wins.** Earlier sections are kept as written so the review trail stays
+readable. Every value below is a proposal for the reviewers' round 2, not frozen.
+
+### r2.1 The searched objective is deterministic counters only (challenge 1)
+
+Wall-clock latency and resident memory vary run to run, so a J containing them breaks R-RNG. Replaced:
+
+```text
+J(x) = (reads(x)/I0 + bytes_written(x)/W0 + rebuild_ops(x)/C0) / 3
+```
+
+- `reads`: page/row reads counted by instrumentation inside the derived structures (sqlite page reads of the pointer
+  index through a counting hook, decoded-pattern loads and disk seeks in `ProximityIndex`, rows fetched for
+  verification), never OS I/O counters. `bytes_written`: bytes the derived structures write, counted at their own write
+  calls. `rebuild_ops`: rows folded and pages written by build, checkpoint and restart of derived state. All three are
+  integers that the same seed and trace reproduce exactly (R-RNG reads them).
+- Denominators: the incumbent's counts on the training split, fixed before the search; all positive.
+- Weights: equal (1/3 each) over the three scoreable counters only; latency and memory carry no weight.
+- **Latency and memory are BOUNDS, not the primary.** Read on the final held-out configurations only (INC, the four
+  controls' picks and SA's pick), 10 repeats each, under the heavy-run lock, cold and warm, reporting median and
+  spread. Bound: SA's median p95 latency and median peak resident bytes are each within the incumbent's median x 1.10,
+  and SA's worst repeat within the incumbent's worst repeat x 1.10. A violated bound is a FAIL whatever J says. F3 in
+  section 3 is now this bound, read after the search, not a feasibility check inside it.
+
+### r2.2 The search space, corrected against the code (challenge 3 and conditions)
+
+- **Dropped: episode recall window capacity and the verification fetch pad.** Both change which candidates reach the
+  answer. No structural argument shows a miss falls through to the durable store with the same answer: the window is a
+  recency tier whose misses go to deep recall with a different ranking, and a smaller pad verifies fewer candidates.
+  Under F1 they would be infeasible almost everywhere; keeping them would only overstate the space. They leave the grid.
+- **Never knobs:** `journal_mode` (WAL) and `synchronous` (NORMAL) of the pointer index, and every fsync/durability
+  setting (FR-040 durability; PLAN A3).
+- **Searchable today** (exist as code parameters): `ProximityIndex.cache_cap` (LRU of decoded patterns, default 256):
+  grid {32, 64, 128, 256, 512, 1024}; `ProximityIndex.disk_threshold` (default 4096): grid {1024, 2048, 4096, 8192,
+  16384}; `episode_index._BATCH` (default 5000): {1000, 2500, 5000, 10000}, only if T102 keeps it; co-recall grouping
+  of derived postings: {chronological, co-recall clustered}.
+- **T106 build items, NOT searchable until built:** the pivot count (`ProximityIndex` takes `n_medoids`, but
+  `LakeRecall` constructs it with no argument, so the knob is unreachable); the pointer index's `cache_size`,
+  `mmap_size`, `page_size` and checkpoint cadence (`LakeIndex` sets only WAL, synchronous=NORMAL and a busy timeout
+  today). Each joins the grid only after T106 wires it with a rebuild-equality check; until then the space is the four
+  rows above.
+
+### r2.3 Arms, fully specified (challenge 5 and budget conditions)
+
+- **INC is already an LRU-plus-recency policy**: `cache_cap` 256 is an LRU and the episode window is a recency window.
+  So the LRU arm is not a separate cache algorithm; it is **LRU-SIZED**: every knob at the incumbent except
+  `cache_cap`, chosen by a one-dimensional sweep of its grid on validation J (cost charged). This tests whether SA beats
+  simply resizing the incumbent's own LRU.
+- **Equal budget:** SA, RANDOM and GREEDY's cap each get E evaluations; an infeasible draw counts as an evaluation for
+  every arm. GREEDY, RANDOM and LRU-SIZED are charged their own search and build cost over H, exactly as SA is, and each
+  selects its configuration on validation, as SA does.
+- **A FAIL in which a control beats the incumbent adopts nothing from this file.** Adopting a control's configuration
+  would be a separate, pre-registered change.
+
+### r2.4 The trace, defined (conditions)
+
+- **Recording (phase T):** a scratch brain (`persist=True`) on a throwaway home that holds a read-only copy of the lake
+  (section 4's source; r2.7 governs it). The copy's recorded inputs replay in their stored order through the brain's
+  normal input path; every call into `LakeRecall`, `LakeIndex` and (if kept) `episode_index` is logged as (call kind,
+  cue hash, sequence number). Phase T writes only into its own throwaway home.
+- **Evaluation (phase E):** a second, untouched copy, frozen. The logged calls replay in order against it; the
+  incumbent's verified answers on that copy are F1's oracle. Disclosed simplification: every query sees the final lake
+  state, not the state at its own time; the query mix, its order and its drift are real, the lake growth during the
+  trace is not replayed.
+
+### r2.5 Unit, margin, multiplicity and P1 (challenges 2 and 4)
+
+- **Unit = chronological test window.** The test split is cut into W contiguous windows of equal query count. Search
+  seeds are NESTED: each of S seeds runs every searching arm once on train/validation, and each picked configuration
+  is scored on every window. Per window w, D_c(w) = mean over seeds of [J(SA_s, w) - J(c_s, w)], with search and build
+  cost amortized over H (proposed 30 days at the copy's measured query rate). S = 4 (seeds vary the search only;
+  identical picks across seeds are allowed and reported).
+- **Minimum gain:** PASS for control c needs the one-sided test of H0: mean D_c >= -m rejected at alpha .05, with
+  **m = 0.02** of normalized J (a gain under 2% of the incumbent's counted cost is not worth a new configuration).
+- **Multiplicity:** SA must beat EVERY control (INC, LRU-SIZED, GREEDY, RANDOM). That is an intersection-union test,
+  valid with each test at the full .05; no Bonferroni or Holm split is needed (the .05/4 in section 7 was Bonferroni and
+  is withdrawn).
+- **Zero spread:** counters are deterministic, so a per-window SD of exactly 0 is possible. Rule: if every window's
+  D_c is identical, the verdict reads directly: PASS for c iff that common value is <= -m, else FAIL; reported as "zero
+  spread". Otherwise the t test applies.
+- **One shot, stated reason:** the windows are fixed by the frozen trace; a later look would need new trace data,
+  which changes the workload. So there are no interim looks, no spending boundary and no futility look. The analysis
+  runs once at W.
+- **Sizing W (P1):** a pilot on VALIDATION windows (never test) measures the SD of per-window D_c, for each control.
+  Pilot count by the G9 ratio rule: the smallest count whose one-sided 80% upper bound of the SD is at most r = 1.5
+  times the point SD, which is **6 windows** (ratio 1.461; 5 gives 1.558). W is sized for power .8 at true effect
+  **0.05** of normalized J against the margin m, using the SD's 80% upper bound and the largest of the four controls'
+  SDs. **Cap:** the most windows the test split holds at a floor of 200 queries per window. If the required W exceeds
+  the cap, the row is declared underpowered BEFORE any test read and reported as INCONCLUSIVE with the shortfall; it
+  does not run underpowered.
+
+### r2.6 P8 scale axis (challenge 6)
+
+The axis that speaks to millions of units is the lake, not the search. The null's scale is (lake records, trace
+length), with E scaled in proportion; the one 10x re-test runs on a lake with 10x the records and a 10x trace at 10E.
+Source for the 10x lake: the owner's lake at a later date, or a scratch lake grown by the registered problems; which
+one is flagged for the reviewers, and a synthetic 10x by duplication is refused (it is not a real workload).
+
+### r2.7 Data use: the reviewers' conditions, adopted
+
+Both reviewers support the read-only copy at reviewer level; the coordinator reports it to Luan by name, and nothing
+reads the live lake until then. Conditions:
+- The copy is taken through `home.lake_snapshot`, or with the brain stopped. The live lake's digest is checked before
+  and after, and R-CANON also asserts `home.live_lake_untouched`.
+- Committed evidence holds hashes and aggregates only, never query text. New red **R-NO-TEXT**: a planted query string
+  in an evidence file fails the evidence check.
+- The trace, both copies and any query text stay on the owner's machine and never reach a cloud thread or GitHub.
+- Removing the copies afterwards is deleting data and stays Luan's ask.
+
+### r2.8 Known positive, fixed now (before the pilot)
+
+SA starts from a planted handicap: the incumbent with `cache_cap` = 32. Within E evaluations it must reach a
+configuration whose training J is at most the incumbent's (`cache_cap` 256). If it does not, the instrument is blind and
+the row is VOID. This is fixed now and not chosen from pilot data; if the pilot shows `cache_cap` 32 does NOT raise
+counted reads at equal answers, the known positive is void, and r3 must register a new one before any test read.
+
+### r2.9 Cost disclosure, owed before the pilot
+
+Printed before the pilot: evaluator cost per evaluation on the copy, multiplied by (E x 3 searching arms x S seeds +
+LRU-SIZED sweep + 10 repeats x 5 final configurations x 2 cache states), plus phase T's replay time. That total, and
+the same at 10x for the re-test, are reported before the pilot.
+
+### r2.10 Author choices, final proposals for round 2
+
+Weights equal over the three counters (r2.1); splits 60/20/20; E = 400; H = 30 days; latency/memory bound x 1.10;
+effect 0.05 of normalized J; minimum gain m = 0.02; pilot ratio r = 1.5 (6 windows); S = 4; window floor 200 queries.
+Reds added in r2: R-NO-TEXT (r2.7). R-RNG now reads the three counters and the search path; R-INFEASIBLE, R-REBUILD,
+R-CANON, R-LEAK, R-TRAIN-ONLY and R-AMORT are unchanged.
