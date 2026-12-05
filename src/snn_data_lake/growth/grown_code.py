@@ -86,7 +86,8 @@ def _drive(unit, ranks, tau, t, *, afferents=None):
 def latency(unit, ranks, tau, *, afferents=None, _cascade=False):
     """The unit's first-spike step: the first t in 1..window where the PSP-weighted frozen input reaches threshold.
     A linked unit (non-empty `pre`) is REFUSED, whatever `afferents` holds, unless the cascade evaluator itself is
-    the caller (`_cascade`, set only by grown_cascade._node_latency; reviewers C + D, 2026-12-05)."""
+    the caller (`_cascade`, set only by grown_cascade._node_latency; reviewers C + D, 2026-12-05). `_cascade` is a
+    MARKER, not a guard: any caller could pass it, so no caller but the cascade may."""
     if unit.pre and not _cascade:
         raise ValueError(
             f"unit {unit.unit_id}: a unit with links is evaluated by grown_cascade, not alone"

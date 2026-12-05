@@ -758,3 +758,4 @@ def test_chat_deposit_times_a_linked_unit_by_the_cascade_like_the_read():
             [sys.executable, "-c", script, str(path)], capture_output=True, text=True
         )
         assert bad.returncode != 0 and "PosedRefused" in bad.stderr
+        assert "admitted population/feed differs from the saved factory" in bad.stderr
