@@ -1133,6 +1133,14 @@ EXEMPT = {
         "run on throwaway homes with board-claimed dev seeds, never on the live tick (P3). RETIRE CONDITION: the "
         "stream pilot replaces it, or the G10 pre-registration is withdrawn",
     ),
+    "problem_generator": (
+        "permanent",
+        "G10 generator contract (evidence g10-generator-contract-DRAFT-2026-12-05.md): the construction checks, "
+        "per-world witness, content digest and self-check of the many-problem generator. Its pure half is live "
+        "through readout/problem_generator.py (read by readout/taught_problems.py); this half is a governed "
+        "checking instrument run by run_selfchecks and the tests, never on the live tick (P3). RETIRE CONDITION: "
+        "the generator contract is withdrawn",
+    ),
     "g10_generator_dev": (
         "permanent",
         "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 8d): the generator's dev read, run once by "

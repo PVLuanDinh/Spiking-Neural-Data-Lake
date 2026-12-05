@@ -11,7 +11,7 @@ import pytest
 from snn_data_lake.instruments import delayed_cue as dc
 from snn_data_lake.instruments import problem_generator as pg
 from snn_data_lake.instruments import sealed_exam as se
-from snn_data_lake.instruments import taught_problems as tp
+from snn_data_lake.readout import taught_problems as tp
 
 IDS = pg.all_ids("sep4", 0)
 # sha256 over the five registered bucket dictionaries, and over every episode of the eleven
@@ -122,7 +122,9 @@ def test_golden_digest_v1_is_rebuildable():
 
 def test_a_changed_label_moves_the_digest(monkeypatch):
     before = pg.set_digest(IDS[:1], (0,))
-    monkeypatch.setattr(pg, "label", lambda item: dc.LABELS[1 - item[2]])
+    from snn_data_lake.readout import problem_generator as pure  # taught_problems reads it there
+
+    monkeypatch.setattr(pure, "label", lambda item: dc.LABELS[1 - item[2]])
     assert pg.set_digest(IDS[:1], (0,)) != before
 
 

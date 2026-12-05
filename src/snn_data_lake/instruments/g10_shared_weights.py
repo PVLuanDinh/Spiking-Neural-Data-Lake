@@ -29,9 +29,9 @@ import sys
 from snn_data_lake.instruments import delayed_cue as dc
 from snn_data_lake.instruments import g10_generator_dev as gd
 from snn_data_lake.instruments import problem_generator as pg
-from snn_data_lake.instruments import taught_problems as tp
 from snn_data_lake.plasticity import benna_fusi
 from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
+from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.readout.interaction_learning import text_features
 
 # distinct-from: instruments/g10_generator_dev.py -- the generator's dev read over the conveyor's roles at

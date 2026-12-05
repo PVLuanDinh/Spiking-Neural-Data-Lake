@@ -8,7 +8,7 @@ import pytest
 from snn_data_lake.instruments import g10_shared_weights as sw
 from snn_data_lake.instruments import problem_generator as pg
 from snn_data_lake.instruments import sealed_exam as se
-from snn_data_lake.instruments import taught_problems as tp
+from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.readout.interaction_learning import text_features
 
 SEED = 7
