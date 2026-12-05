@@ -81,3 +81,47 @@ adapter, could not have run on a Brain whose learner carries the sink (since the
   machine found no caller that binds the posed door against the live home (daemon at main 9986ca48, its
   shims, startup scripts, the scheduled task; `for_brain` has no caller in src, tools or root scripts;
   `replay_hydration` runs on a fresh home and asserts not-live).
+
+## The live-adapter fix, built (2026-12-05, own commit on top of the confirmed reader, PR 43 at 6c4df7b0)
+
+`CanonicalGrowthAdapter.diagnose` now reads the code the learner reads: the taught items (the adapter's
+pre-frozen teach epoch), plus the grown segment and its return queue taken from the learner's OWN
+`_g9_context` by the reader's own parse (`posed_problem._chat_context`); a context holding another problem's
+segment is refused. With grown units it passes `taught=(texts, labels)` to the reader, as the reader now
+requires. With no context the call is the old one, argument for argument. Rows carry
+`growth_loop.GROWN_LICENCE` ("frozen + grown segment licence", scope "canonical-frozen-plus-grown-segment")
+when grown units were read, else the frozen-only label and scope.
+
+Reds (`tests/test_certificate_live_probe.py`, a real Brain in a throwaway home, ii.xor, one durable-born unit
+admitted through the real ledger and the bound adapter):
+1. One queue: the units and the queue the certificate receives equal the reader's parse of the learner's
+   context, and the units equal the adapter's segment.
+2. Taught items: the texts and labels are the teach epoch's, and `taught=` is that same pair.
+3. After the admission the diagnosis leaves CAPACITY; the frozen code alone still reads CAPACITY.
+4. Before any admission the diagnosis and its Farkas witness equal the frozen-only door's.
+
+NOT established: "a single-admission run is unchanged" is covered only as far as red 4 plus the code path
+(the loop reads the certificate once before its first admission, and again only if the attempt after it does
+not solve); a full loop run with one admission and a solve was not compared row for row. On the real Brain
+the plasticity stack is on, and the reader is stack-off only, so the post-admission reading here is
+UNRESOLVED with the reader's log, not SEPARABLE.
+
+Also in this commit: `separating_witness` uses the reader's `_detached_copy` (every sink set to None on the
+copy), so a plain-function sink is not shared either; red
+`test_the_frozen_witness_probe_shares_no_plain_function_sink`. (B allowed this to wait for the follow-on
+witness amendment; it was built now.)
+
+The first restart of the live brain on a build carrying this commit is Luan's own yes.
+
+## Reviewers' ruling on the live-adapter fix (2026-12-05 10:22Z relay): CONFIRMED by A and B at 9e00246c
+
+Accepted: the stack-on UNRESOLVED after an admission (the reader decides the ending's label, not whether
+growth continues); "single-admission run unchanged" by red 4 plus the code path, for a draft.
+- **Owed at the final battery (Luan's machine):** the row-for-row comparison of a full one-admission loop run
+  before and after this fix (BATTERY-OWED-PR23.md).
+- **Red 4 covers both starting cases (B):** a learner with no context (the old call) and a bound learner
+  whose context holds zero units (the new argument path); built.
+- **For the witness follow-on amendment's list (A):** with no grown units the old frozen-only witness
+  (`separating_witness`) still runs on a stack-ON learner with UNBOUNDED probe weights, although the stack
+  bounds the weights the learner can reach; a SEPARABLE reading there can name a separator the stack-on
+  learner cannot hold. Covered today only by the interim label on branch 4; to be settled in that amendment.

@@ -31,10 +31,13 @@ journaled and guard 2 runs against the in-memory record of this process's ticket
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import os
 from typing import TYPE_CHECKING
+
+from snn_data_lake.growth.growth_loop import LedgerError  # no torch behind it
 
 if TYPE_CHECKING:  # annotation only (no torch import at run time); the sleep-pruner census reads it
     from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
@@ -56,6 +59,11 @@ PROVISIONAL_EXPIRES = "2026-12-31"
 
 class AdmissionRefused(RuntimeError):
     """A guard of the percept admission refused (the reason names the guard)."""
+
+
+class TaughtRefused(AdmissionRefused, LedgerError):
+    """Taught guard 2 refused a batch or a pose. Also a LedgerError, so a caller of the loop that
+    catches the loop's own refusals sees this one too."""
 
 
 def row_digest(w_in, threshold):
@@ -908,17 +916,146 @@ class PerceptProblem:
         return True
 
 
+def unit_batch(unit_arm, k):
+    """THE live site of `column_batch.batch_size` (one-grower T6b): units admitted per batch for a taught
+    problem's unit arm (COL / SINGLE / BATCH9). No default arm: the caller names it."""
+    from snn_data_lake.growth.column_batch import batch_size
+
+    return batch_size(unit_arm, k)
+
+
+#: one-grower T6b: the ledger row a taught problem's FIRST pose writes (unit arm, k, batch, budget values in
+#: force). A later pose (after a restart) must name the same arm and k.
+POSE_KIND = "taught_pose"
+#: a dated change of the budget values in force on a ledger (G3's dev amendment setting beta): written by
+#: `Grower.accept_values`; a re-pose under the new values is accepted only after this row
+VALUES_KIND = "taught_values_change"
+
+
+#: a taught batch taken out by guard 2 (reason, unit ids, whether the learner's segment was put back)
+REFUSAL_KIND = "taught_refusal"
+#: the birth fields of a taught unit that never change after admission (`out` learns; `active` falls on a
+#: silence or retire). `threshold` is one of them (A+B ruling 2026-12-05): no code path moves a grown unit's
+#: threshold after birth, and grown_code already refuses a restored unit whose threshold differs from its
+#: birth row; an adapting grown threshold would be its own dated design with journaled changes.
+TAUGHT_BIRTH_FIELDS = ("unit_id", "w_in", "threshold", "window", "sign")
+
+
+def _unit_fields(unit):
+    return {
+        "unit_id": int(unit.unit_id),
+        "w_in": [float(x) for x in unit.w_in],
+        "threshold": float(unit.threshold),
+        "window": int(unit.window),
+        "sign": int(unit.sign),
+    }
+
+
+def _birth_bytes(row):
+    """The immutable birth fields as the lake stores them (the birth row's own JSON encoding)."""
+    return json.dumps({f: row[f] for f in TAUGHT_BIRTH_FIELDS}, sort_keys=True).encode()
+
+
+def taught_values():
+    """The budget values a taught problem runs under on the brain's ledger: the frozen constants only
+    (first = taught_problems.FIRST_BUDGET, beta unset until G3's dated dev amendment). Never an argument."""
+    from snn_data_lake.growth.growth_loop import BudgetValues
+    from snn_data_lake.readout.taught_problems import FIRST_BUDGET
+
+    return BudgetValues(first=FIRST_BUDGET, beta=None)
+
+
 class Grower:
-    """Owner of percept growth."""
+    """Owner of percept growth, and (one-grower T6b) the one constructor of taught grow-attempt loops."""
 
     def __init__(self, percept: PerceptProblem):
         self.percept = percept
         self.problems = {"percept": percept}
+        self.posed = {}  # taught problem id -> its pose row (unit_arm, k, batch, values)
+        self._held = {}  # taught problem id -> its held problems' reads, baseline and boundary state
+
+    @classmethod
+    def over_ledger(cls, ledger):
+        """The same class with a ledger and NO percept engine (G3's arm runners on a throwaway lake): it
+        holds taught problems only; the percept entry points `observe` and `tick` refuse."""
+        grower = cls.__new__(cls)
+        grower.percept, grower.problems, grower.posed, grower._ledger = None, {}, {}, ledger
+        grower._held = {}
+        return grower
+
+    @property
+    def ledger(self):
+        if self.percept is None:
+            return self._ledger
+        return getattr(self.percept.engine, "unit_ledger", None)
+
+    def _require_open(self):
+        """Fail closed like percept: no taught loop runs and no taught unit is admitted while the engine's
+        growth is refused (a failed restore) or its growth gate reads closed."""
+        engine = None if self.percept is None else self.percept.engine
+        if getattr(engine, "growth_refused", None) is not None:
+            raise AdmissionRefused(f"growth is refused on this engine: {engine.growth_refused}")
+        gate = getattr(engine, "_growth_gate", None)
+        if gate is not None and not gate(engine.trajectory):
+            raise AdmissionRefused("the growth gate is closed: no taught loop runs")
+
+    def _refuse_live_home(self):
+        """No taught loop is built and no taught row written on the LIVE home's lake (keyed on the
+        ledger's lake path, like the percept slot) until T6c's guard routing lands and the owner has
+        said yes. Checked in `pose_arm`, the one constructor, so no entry point goes around it."""
+        from snn_data_lake.substrate.home import LiveHomeRefused, assert_not_live_home
+
+        try:
+            assert_not_live_home(os.path.dirname(os.path.realpath(self.ledger._store._bin.path)))
+        except LiveHomeRefused as exc:
+            raise AdmissionRefused(f"no taught problem is posed on the live home ({exc})") from exc
+
+    def _values_in_force(self):
+        ledger = self.ledger
+        return None if ledger.values is None else dataclasses.asdict(ledger.values)
+
+    def accept_values(self, dated, record):
+        """The path for a dated change of the budget values (G3's dev amendment setting beta): on the
+        brain's grower the ledger takes the frozen constants as they now stand; on a ledger-only grower
+        the caller's ledger already carries them. Writes ONE `taught_values_change` row (from, to,
+        `dated` = the amendment's date and name, `record` = its file path or commit); a problem posed
+        under the old values may then be posed again under the new ones. Refuses: an empty note or
+        record, the live home, a ledger with no pose row, any problem with an unsettled batch (it was
+        sized under the old values: settle first), and a change to nothing. NO caller in src (static red,
+        tests/test_one_grower_t6b.py): a settings source must never reach it."""
+        ledger = self.ledger
+        if ledger is None or not all(isinstance(v, str) and v.strip() for v in (dated, record)):
+            raise AdmissionRefused(
+                "a values change needs a ledger, its dated amendment note and the amendment's record"
+            )
+        self._refuse_live_home()
+        rows = [r for r in ledger.events() if r.get("kind") in (POSE_KIND, VALUES_KIND)]
+        if not rows:
+            raise AdmissionRefused(
+                "no taught problem was ever posed on this ledger: nothing to change"
+            )
+        owed = [p for p in ledger.problem_ids() if p != PERCEPT_PROBLEM and ledger.unsettled(p)]
+        if owed:
+            raise AdmissionRefused(f"unsettled batches under the old values: {owed}; settle first")
+        last = rows[-1]["to" if rows[-1]["kind"] == VALUES_KIND else "values"]
+        to = taught_values() if self.percept is not None else ledger.values
+        if to is None:
+            raise AdmissionRefused("a values change to no values is refused")
+        to = dataclasses.asdict(to)
+        if last == to:
+            raise AdmissionRefused(
+                "the values in force are the last recorded ones: nothing changed"
+            )
+        ledger.record_event(
+            {"kind": VALUES_KIND, "from": last, "to": to, "dated": dated, "record": record}
+        )
+        if self.percept is not None:  # after the row: a failed write leaves nothing set
+            ledger.values = taught_values()
 
     def pose(self, loop):
         """One-grower T6 (first step): a taught problem's grow-attempt loop joins THE grower. It must write
         the grower's own ledger (one grower, one ledger) under an id no other problem holds."""
-        ledger = getattr(self.percept.engine, "unit_ledger", None)
+        ledger = self.ledger
         if ledger is None or loop.ledger is not ledger:
             raise AdmissionRefused(
                 "a taught problem joins the grower only on the grower's own ledger"
@@ -927,22 +1064,365 @@ class Grower:
             raise AdmissionRefused(f"problem {loop.problem_id!r} is already held by the grower")
         self.problems[loop.problem_id] = loop
 
+    def pose_arm(self, learner, problem_id, source, *, unit_arm, k, admission, held=None, **loop):
+        """One-grower T6b: build a taught problem's loop HERE, on the grower's own ledger, and hold it. The
+        batch is `column_batch.batch_size(unit_arm, k)`; `loop` carries GrowthLoop's other arguments. The
+        first pose writes one `taught_pose` row; a later pose naming another arm or k is refused. Every
+        admission re-reads the grower's growth state first (`_require_open`)."""
+        from snn_data_lake.growth.growth_loop import GrowthLoop
+
+        ledger = self.ledger
+        if ledger is None:
+            raise AdmissionRefused("a grower with no ledger holds no taught problem")
+        if problem_id in self.problems:
+            raise AdmissionRefused(f"problem {problem_id!r} is already held by the grower")
+        self._refuse_live_home()
+        entry = {
+            "unit_arm": unit_arm,
+            "k": k,
+            "batch": unit_batch(unit_arm, k),
+            "values": self._values_in_force(),
+        }
+        rows, was = (
+            [],
+            None,
+        )  # this problem's pose row, with the values in force after any dated change
+        for r in ledger.events():
+            if r.get("kind") == POSE_KIND and r.get("problem_id") == problem_id:
+                rows, was = [r], {f: r.get(f) for f in entry}
+            elif r.get("kind") == VALUES_KIND and rows:
+                was["values"] = r["to"]
+        if rows and was != entry:
+            raise AdmissionRefused(
+                f"problem {problem_id!r} was posed as {was}: a re-pose names the same arm, k and values"
+            )
+
+        closed = self.taught_closed(problem_id)
+        if closed is not None:
+            raise TaughtRefused(closed)
+        why = self._taught_mismatch(problem_id, tuple(learner.segment))
+        if why is not None:  # the restart form of guard 2: the whole segment against the ledger
+            raise TaughtRefused(f"taught guard 2, problem {problem_id!r}: {why}")
+
+        # the binding retention read. The baseline is taken at the FIRST pose and lives in the pose row
+        # (A, 2026-12-05): a re-pose reads against the recorded one, never a retaken (lower) one
+        baseline = {pid: [bool(x) for x in read()] for pid, read in (held or {}).items()}
+        if rows:
+            recorded = rows[0].get("held") or {}
+            if set(recorded) != set(baseline):
+                raise AdmissionRefused(
+                    f"problem {problem_id!r} was posed holding {sorted(recorded)}: a re-pose names "
+                    "the same held problems"
+                )
+            for pid, old in recorded.items():
+                now = baseline[pid]
+                if len(now) != len(old) or any(a > b for a, b in zip(old, now)):
+                    raise TaughtRefused(
+                        f"problem {problem_id!r}: held problem {pid!r} reads lower than the "
+                        "baseline recorded at its pose"
+                    )
+            baseline = recorded
+        if held:
+            self._held[problem_id] = {
+                "reads": dict(held),
+                "baseline": {pid: tuple(items) for pid, items in baseline.items()},
+                "state": self._snapshot(learner),
+                "since": (),
+            }
+
+        def admit(*args, **kwargs):
+            self._require_open()
+            closed = self.taught_closed(problem_id)
+            if closed is not None:
+                raise TaughtRefused(closed)
+            out = None if admission is None else admission(*args, **kwargs)
+            if problem_id in self._held:  # the batch boundary: the learned state a loss restores
+                self._held[problem_id].update(state=self._snapshot(learner), since=())
+            return out
+
+        built = GrowthLoop(
+            learner,
+            problem_id,
+            ledger,
+            source,
+            entry["batch"],
+            admission=admit,
+            after_admit=self._guard_taught,
+            after_attempt=self._guard_retention if held else None,
+            **loop,
+        )
+        self.pose(built)
+        if not rows:
+            row = {"kind": POSE_KIND, "problem_id": problem_id, **entry}
+            if held:
+                row["held"] = baseline
+            ledger.record_event(row)
+        self.posed[problem_id] = entry
+        return built
+
+    def pose_taught(
+        self, owner, problem, *, factory, teach_schedule, projections, unit_arm, k, **loop
+    ):
+        """One-grower T6b, the owner-binding line: pose `problem` on the Brain `owner` whose grower this is.
+        Binds the REAL owner actor through the existing door (`CanonicalGrowthAdapter.for_brain`) and builds
+        the loop on the grower's ledger with the adapter's own trace-trained source. After a restart the
+        caller poses again with the SAME factory, arm and k (a differing one is refused) and the loop
+        resumes from the ledger's rows. Refused on the LIVE home until T6c's guard routing lands and the
+        owner has said yes."""
+        from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
+
+        if self.percept is None or getattr(owner, "grower", None) is not self:
+            raise AdmissionRefused("a taught problem is posed on the Brain whose grower this is")
+        ledger = self.ledger
+        if ledger is None:
+            raise AdmissionRefused("a grower with no ledger holds no taught problem")
+        if problem.id in self.problems:
+            raise AdmissionRefused(f"problem {problem.id!r} is already held by the grower")
+        self._refuse_live_home()
+        before = ledger.values
+        if before is not None and before != taught_values():
+            raise AdmissionRefused(
+                f"the grower's ledger already holds other budget values: {ledger.values}"
+            )
+        self._require_open()
+        adapter = CanonicalGrowthAdapter.for_brain(
+            owner, problem, factory=factory, teach_schedule=teach_schedule, projections=projections
+        )
+        loop.setdefault("n_codes", problem.n_teach_codes(factory["seed"]))
+        loop.setdefault("resolve_problem", lambda pid: pid == problem.id)
+        ledger.values = taught_values()  # after the owner binding: a refused binding sets nothing
+        try:
+            return self.pose_arm(
+                adapter, problem.id, adapter.grown_source(ledger), unit_arm=unit_arm, k=k, **loop
+            )
+        except Exception:
+            ledger.values = before
+            raise
+
+    # ---- one-grower T6c piece A: the taught guard 2 and the one growth count ----
+    def _taught_mismatch(self, problem_id, segment):
+        """None, or why `segment` (the learner's grown units for `problem_id`) disagrees with the ledger.
+        Only the birth fields that never change after admission are compared (`TAUGHT_BIRTH_FIELDS`),
+        exact on the stored bytes; `threshold`, `out` and `active` may move after birth. A unit with a
+        `unit_retire` row must be inactive or absent; every other born unit must be in the segment."""
+        ledger = self.ledger
+        born = {r["unit_id"]: r for r in ledger.units() if r["problem_id"] == problem_id}
+        retired = {
+            r["unit_id"]
+            for r in ledger.events()
+            if r.get("kind") == "unit_retire" and r.get("problem_id") == problem_id
+        }
+        seen = set()
+        for unit in segment:
+            row = born.get(unit.unit_id)
+            if row is None:
+                return f"unit {unit.unit_id} is in the segment with no birth row"
+            if unit.unit_id in seen:
+                return f"unit {unit.unit_id} is in the segment twice"
+            seen.add(unit.unit_id)
+            if any(f not in row for f in TAUGHT_BIRTH_FIELDS):
+                return (
+                    f"unit {unit.unit_id}: its birth row lacks a compared field (older row format)"
+                )
+            if _birth_bytes(_unit_fields(unit)) != _birth_bytes(row):
+                return f"unit {unit.unit_id} differs from its birth row"
+            if unit.unit_id in retired and unit.active:
+                return f"unit {unit.unit_id} is retired in the ledger and active in the segment"
+        missing = sorted(set(born) - retired - seen)
+        return f"born units {missing} are not in the segment" if missing else None
+
+    def _guard_taught(self, loop, units, before):
+        """Taught guard 2, right after the learner's admit: the learner's segment must agree with the
+        ledger, and be the segment before plus exactly this batch. On a mismatch, where the learner can
+        restore a segment (`_install`) the batch comes OUT: the segment is put back, `unit_retire` rows
+        are written for the batch so ledger and learner agree, one `taught_refusal` row names the reason
+        and the problem takes no further batch. Where it cannot (the Brain's adapter) NO retire row is
+        written (it would be false): the refusal row says `rolled_back: false` and taught growth closes
+        on the whole grower; the home is VOID. Both are read back from the ledger (`taught_closed`).
+        The ticket is spent and the batch's spend row STANDS (births are immortal: the budget was
+        paid). Raises TaughtRefused (an AdmissionRefused and a LedgerError)."""
+        pid = loop.problem_id
+        after, old = tuple(loop.learner.segment), {u.unit_id for u in before}
+        why = self._taught_mismatch(pid, after)
+        if why is None and sorted(u.unit_id for u in after if u.unit_id not in old) != sorted(
+            u.unit_id for u in units
+        ):
+            why = "the segment did not grow by exactly the admitted batch"
+        if why is None and [u for u in after if u.unit_id in old] != list(before):
+            why = "an incumbent unit changed during the admission"
+        if why is None:
+            if pid in self._held:
+                self._held[pid]["since"] = tuple(units)
+                self._guard_retention(loop)
+            return
+        restore = getattr(loop.learner, "_install", None)
+        if restore is not None:
+            restore(before)
+        self._refuse_taught(pid, units, why, restore is not None, "taught guard 2")
+
+    def _refuse_taught(self, pid, units, why, rolled_back, name, **fields):
+        """The one writer of a taught refusal. The refusal row FIRST: a crash before the retire rows
+        then leaves the problem closed and the restart compare failing closed (born units neither
+        retired nor in the segment). Retire rows are written only when the units are really out."""
+        ledger = self.ledger
+        ledger.record_event(
+            {
+                "kind": REFUSAL_KIND,
+                "problem_id": pid,
+                "unit_ids": [int(u.unit_id) for u in units],
+                "reason": why,
+                "rolled_back": rolled_back,
+                **fields,
+            }
+        )
+        if rolled_back:
+            for unit in units:  # true rows only: the units are really out
+                ledger.record_event(
+                    {
+                        "kind": "unit_retire",
+                        "problem_id": pid,
+                        "unit_id": int(unit.unit_id),
+                        "reason": name,
+                    }
+                )
+        raise TaughtRefused(f"{name}, problem {pid!r}: {why}")
+
+    # ---- the binding retention read (record section 18, decided lines 4-6) ----
+    @staticmethod
+    def _snapshot(learner):
+        take = getattr(learner, "snapshot", None)
+        return None if take is None else take()
+
+    def _retention_loss(self, pid):
+        """None, or which held items (right at the pose's baseline) the current code reads wrong.
+        Item by item, never a net count: one item lost and another gained is a loss."""
+        held = self._held.get(pid)
+        if held is None:
+            return None
+        lost = {}
+        for other, read in held["reads"].items():
+            now = tuple(bool(x) for x in read())
+            gone = [
+                i for i, (was, is_) in enumerate(zip(held["baseline"][other], now)) if was > is_
+            ]
+            if len(now) != len(held["baseline"][other]) or gone:
+                lost[other] = gone
+        return lost or None
+
+    def _guard_retention(self, loop, epochs=0):
+        """The binding read on every problem the caller named as HELD (solved on this learner): zero
+        items lost against the baseline taken at the pose. Runs straight after an admit and after every
+        attempt (on the arm path the attempt's end is both the grow step and the close of the batch's
+        trial). On a loss: where the learner can restore its WHOLE learned state to the last batch
+        boundary (`snapshot`/`restore`) and the held read is then back at the baseline, the batch
+        admitted since the boundary comes out (`rolled_back: true`, `teaching_undone` with the
+        attempt's epoch cap: a reader counting epochs must read this row, the attempt row is not
+        written). Otherwise nothing is taken out: `rolled_back: false`, the whole grower closes and
+        the home is VOID."""
+        pid = loop.problem_id
+        lost = self._retention_loss(pid)
+        if lost is None:
+            return
+        held = self._held[pid]
+        restore = getattr(loop.learner, "restore", None)
+        rolled_back = False
+        if restore is not None and held["state"] is not None:
+            restore(held["state"])
+            rolled_back = self._retention_loss(pid) is None
+        why = "retention break: held items lost " + ", ".join(
+            f"{other!r} {items}" for other, items in sorted(lost.items())
+        )
+        self._refuse_taught(
+            pid,
+            held["since"],
+            why,
+            rolled_back,
+            "taught retention",
+            lost={other: list(items) for other, items in lost.items()},
+            teaching_undone=rolled_back,
+            epochs=int(epochs),
+        )
+
+    def taught_closed(self, problem_id=None):
+        """None, or why taught growth is closed, read from the LEDGER (so it survives a restart): any
+        `taught_refusal` row that was not rolled back closes the WHOLE grower (the learner still holds
+        units the ledger refused: the home is VOID for every instrument reading it); a rolled-back one
+        closes its own problem."""
+        ledger = self.ledger
+        rows = (
+            [] if ledger is None else [r for r in ledger.events() if r.get("kind") == REFUSAL_KIND]
+        )
+        for row in rows:
+            if not row["rolled_back"]:
+                return f"VOID home: problem {row['problem_id']!r} was refused and not rolled back"
+        for row in rows:
+            if row["problem_id"] == problem_id:
+                return f"problem {problem_id!r} was refused by guard 2: {row['reason']}"
+        return None
+
+    def counts(self):
+        """The grower's ONE growth count from its ledger: percept and taught as separate fields plus the
+        sum of UNITS born; refused batches included (their births are immortal rows and their search was
+        paid). Evaluations: taught only. Percept does not journal its candidate evaluations, so its field
+        is None ("not journaled"), never 0, and no summed evaluation count is offered."""
+        ledger = self.ledger
+        out = {
+            "percept": {"units": 0, "evaluations": None},
+            "taught": {"units": 0, "evaluations": 0},
+        }
+        if ledger is not None:
+            for row in ledger.units():
+                out["percept" if row["problem_id"] == PERCEPT_PROBLEM else "taught"]["units"] += 1
+            for pid in ledger.problem_ids():
+                if pid != PERCEPT_PROBLEM:
+                    out["taught"]["evaluations"] += ledger.ledger(pid).spend_evals
+        out["sum"] = {
+            "units": out["percept"]["units"] + out["taught"]["units"],
+            "evaluations_taught_only": out["taught"]["evaluations"],
+        }
+        return out
+
+    def unposed_unsettled(self):
+        """Taught problems the grower does NOT hold whose ledger has an unsettled batch (births journaled,
+        spend row missing: a crash, or a restart before the re-pose), each with its age in ledger rows
+        since its last birth row. For the state report."""
+        ledger = self.ledger
+        if ledger is None:
+            return []
+        rows, out = ledger.rows(), []
+        for pid in ledger.problem_ids():
+            if pid in self.problems or pid == PERCEPT_PROBLEM:
+                continue
+            owed = ledger.unsettled(pid)
+            if owed:
+                last = max(
+                    i
+                    for i, r in enumerate(rows)
+                    if r.get("kind") == "unit" and r.get("problem_id") == pid
+                )
+                out.append(
+                    {"problem_id": pid, "unsettled": owed, "rows_since_birth": len(rows) - 1 - last}
+                )
+        return out
+
     def run(self, problem_id):
         """Run one posed taught problem's loop; the standing percept problem grows on `tick`, never here."""
         if problem_id == "percept" or problem_id not in self.problems:
             raise AdmissionRefused(f"no posed taught problem {problem_id!r}")
-        engine = self.percept.engine
-        if getattr(engine, "growth_refused", None) is not None:
-            raise AdmissionRefused(f"growth is refused on this engine: {engine.growth_refused}")
-        gate = getattr(engine, "_growth_gate", None)
-        if gate is not None and not gate(engine.trajectory):
-            raise AdmissionRefused("the growth gate is closed: no taught loop runs")
+        closed = self.taught_closed(problem_id)
+        if closed is not None:
+            raise TaughtRefused(closed)
+        self._require_open()
         return self.problems[problem_id].run()
 
     def observe(self, features, category):
+        if self.percept is None:
+            raise AdmissionRefused("a ledger-only grower has no percept engine")
         return self.percept.engine.observe(features, category)
 
     def tick(self):
+        if self.percept is None:
+            raise AdmissionRefused("a ledger-only grower has no percept engine")
         return self.percept.engine.tick()
 
 

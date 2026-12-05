@@ -312,6 +312,49 @@ def examinee_session(home, seed, B, teach_ticks, settings, dotted, inp, out, tak
         brain.close()
 
 
+class TaughtPose:
+    """The real binding (one-grower T6b): each sitting's problem is posed on the generation's brain by
+    `brain.grower.pose_taught(brain, problem, **pose(brain, problem, seed))` -- the owner-binding line, on the
+    grower's own ledger (`make_ledger` hands it out), refused on the live home. `pose` returns pose_taught's
+    keywords (factory, teach_schedule, projections, unit_arm, k, admission, loop options): values owed by the
+    G10 pre-registration. With beta unset (`taught_values`), only the FIRST spending taught problem on a home
+    can grow; later problems run growth-free until G3's dev amendment (reviewers A+B). Nothing here calls
+    `Grower.accept_values`."""
+
+    def __init__(self, pose):
+        self.pose = pose
+
+    def attach(self, engine):
+        def bind(ixn, problem, seed):
+            brain = engine.brain
+            if brain is None or ixn is not brain.brain._ixn:
+                raise EngineRefused("a taught pose binds the generation's own brain")
+            loop = brain.grower.pose_taught(brain, problem, **self.pose(brain, problem, seed))
+            return TaughtSitting(loop, problem.id)
+
+        return bind
+
+
+class TaughtSitting:
+    """run_stream's arm for the taught binding: the posed loop plus the counters run_stream reads."""
+
+    def __init__(self, loop, problem_id):
+        self.loop, self.problem_id = loop, problem_id
+        schedule = loop.learner._require_engine()[0]["schedule"]
+        if len({len(epoch) for epoch in schedule}) != 1:
+            raise EngineRefused(
+                "the taught schedule's epochs differ in length: the charge per epoch is owed"
+            )
+        self.per_epoch = len(
+            schedule[0]
+        )  # episodes taught per attempt epoch (the pre-frozen schedule)
+        self.epochs_taught, self.attempts = 0, []
+
+    @property
+    def segment(self):
+        return tuple(self.loop.learner.segment)
+
+
 class CarriedLakeEngine:
     """The hooks `run_stream` takes, over a real brain in homes under `root` (a throwaway home's dir).
 
@@ -354,6 +397,15 @@ class CarriedLakeEngine:
                 f"G {G} must cover the fixed wake + sleep ticks ({wake_ticks} + {sleep_ticks})"
             )
         self.root, self.seed, self.mode = Path(root), int(seed), mode
+        self._bind_arg = (
+            bind  # as given: a fork is built with it, never with this engine's bound one
+        )
+        if isinstance(bind, TaughtPose):
+            if sitting_sleep:
+                raise ValueError(
+                    "the taught binding's loop owns its attempts: sitting_sleep must be 0"
+                )
+            bind = bind.attach(self)
         self.bind, self.B, self.G, self.teach_ticks = bind, B, G, teach_ticks
         self.wake_ticks, self.sleep_ticks, self.epochs = wake_ticks, sleep_ticks, epochs
         self.sitting_sleep = sitting_sleep
@@ -371,6 +423,7 @@ class CarriedLakeEngine:
         self.calls = 0  # the driver's own count of brain.tick() calls, whatever the brain reports
         self._active, self.gen_base, self.gen_budget = None, None, None
         self.meter_faults, self.replay_refused = [], []
+        self.void = None  # a taught_refusal row not rolled back: the seed is VOID (T6c)
         self.generation_ticks, self.receipts = {}, []
         self._prev_home = os.environ.get("NORD_HOME")
 
@@ -482,6 +535,58 @@ class CarriedLakeEngine:
         self._cpu("training", cpu0)
         self.generation_ticks[self.generation] = self._gen_ticks()
 
+    def _run_taught(self, sitting, ledger):
+        """A sitting on the real binding: the grower runs the posed loop (growth, diagnosis and attempts are
+        the loop's own); every attempt is charged `teach_ticks` per taught episode BEFORE it teaches, so B
+        stops it like any sitting (censored). The grower's ledger must be this sitting's ledger."""
+        if ledger is not self.brain.grower.ledger or sitting.loop.ledger is not ledger:
+            raise EngineRefused("the taught sitting must run on the grower's own ledger")
+        adapter, size0, cpu0 = sitting.loop.learner, len(sitting.segment), time.process_time()
+        real = adapter.attempt
+
+        def charged(epochs):
+            self.budget.charge(sitting.per_epoch * epochs * self.teach_ticks, "teach")
+            solved = real(epochs)
+            sitting.epochs_taught += epochs
+            sitting.attempts.append({"epochs": epochs, "solved": solved})
+            return solved
+
+        from snn_data_lake.growth.grower import REFUSAL_KIND, AdmissionRefused
+
+        adapter.attempt, state, refused = charged, None, None
+        try:
+            state = self.brain.grower.run(sitting.problem_id).state
+        except BudgetSpent:
+            pass
+        except AdmissionRefused as exc:  # e.g. taught guard 2: the batch is out, the problem closed
+            state, refused = "REFUSED", str(exc)
+        finally:
+            del adapter.attempt
+        # T6c (A+B): a taught_refusal row that was NOT rolled back voids this seed in every instrument
+        void = [
+            r
+            for r in ledger.events()
+            if r.get("kind") == REFUSAL_KIND and r.get("rolled_back") is False
+        ]
+        if void:
+            self.void = void[0]
+            raise EngineRefused(f"VOID seed {self.seed}: taught_refusal not rolled back: {void[0]}")
+        solved = state == "SOLVED"
+        out = {
+            "solved": solved,
+            "censored": state is None and self.budget.exhausted is not None,
+            "state": state or "CENSORED",
+            "refused": refused,
+            "ticks": self.budget.spent,
+            "by_kind": dict(self.budget.by_kind),
+            "B": self.B,
+            "cpu_s": self._cpu("training", cpu0),
+            "admitted": len(sitting.segment) - size0,
+        }
+        self.ticks["training"] += self.budget.spent
+        self.budget = None
+        return out
+
     def _gen_ticks(self):
         return {**self.gen_base.by_kind, **self.gen_budget.by_kind}
 
@@ -494,6 +599,10 @@ class CarriedLakeEngine:
     def make_ledger(self, g):
         from snn_data_lake.substrate.home import knowledge_path
 
+        if isinstance(
+            self._bind_arg, TaughtPose
+        ):  # the real binding: the grower's OWN ledger (T6b)
+            return self.brain.grower.ledger
         return Ledger(knowledge_path(), BudgetValues(first=tp.FIRST_BUDGET, beta=None))
 
     def runner(self, arm, ledger):
@@ -502,6 +611,8 @@ class CarriedLakeEngine:
         failed attempt, until solved or B is spent; a sitting stopped at B is censored (unsolved). Records
         the process CPU seconds and the units admitted in the sitting."""
         self.budget = TickBudget(self.B)
+        if isinstance(arm, TaughtSitting):
+            return self._run_taught(arm, ledger)
         per_epoch = len(arm.texts) * self.teach_ticks
         size0, cpu0 = len(arm.segment), time.process_time()
         solved = False
@@ -594,7 +705,7 @@ class CarriedLakeEngine:
             self.root,
             self.seed,
             "CARRIED",
-            bind=self.bind,
+            bind=self._bind_arg,
             B=self.B,
             G=self.G,
             teach_ticks=self.teach_ticks,
@@ -609,7 +720,11 @@ class CarriedLakeEngine:
         )
         with fork:
             ixn = fork._boot(0)
-            rows = [fork.runner(self.bind(ixn, tp.PROBLEMS[pid], sd), None) for pid, sd in sittings]
+            # the FORK's bind and ledger (a taught pose binds the fork's own brain and grower ledger)
+            ledger = fork.make_ledger(0) if isinstance(self._bind_arg, TaughtPose) else None
+            rows = [
+                fork.runner(fork.bind(ixn, tp.PROBLEMS[pid], sd), ledger) for pid, sd in sittings
+            ]
         receipt = dict(fork.receipts[0], fork=True, source_generation=self.generation)
         receipt.pop("generation", None)
         ticks = fork.ticks["training"]

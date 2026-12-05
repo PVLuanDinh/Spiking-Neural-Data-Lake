@@ -408,3 +408,147 @@ def test_red_a_fork_does_not_move_the_arm(root):
     assert kept.totals()["ticks"]["selection"] > 0 == plain.totals()["ticks"]["selection"]
     assert kept.totals()["ticks"]["training"] == plain.totals()["ticks"]["training"]
     assert kept.totals()["cpu_s"]["selection"] > 0
+
+
+# ---- the real binding (one-grower T6b): brain.grower.pose_taught on the grower's own ledger ----
+TAUGHT_STREAM = [[("ii.xor", SEED)], [("ii.twin", SEED)]]
+
+
+def _taught_pose(brain, problem, seed):
+    """Fixture pose values (test_one_grower_t6b's shape); the real ones are owed by the prereg."""
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+
+    labels = list(brain.brain._ixn.responses)
+    factory = {
+        "problem_id": problem.id,
+        "labels": labels,
+        "seed": seed,
+        "arm": "RSTDP_BRAIN",
+        "population_origin": "born",
+        "units": [],
+        "birth_rows": [],
+        "w_feed": [[] for _ in range(256)],
+        "t_post_g": 15.0,
+        "source_signs": dict.fromkeys(labels, 1),
+        "attachments": [],
+        "out_eligible": [],
+    }
+    ret = [{"source": lab, "sign": 1, "weight": 0.2, "delay": 0} for lab in labels]
+    return {
+        "factory": factory,
+        "teach_schedule": tuple(
+            tuple(tuple(e) for e in epoch) for epoch in problem.teach_epochs(seed, 40)
+        ),
+        "projections": {str(i): {"feed": [0.0] * 256, "return": ret} for i in range(54)},
+        "unit_arm": "BATCH9",
+        "k": 8,
+        "diagnosis": False,
+        "epochs": 1,
+        "admission": gl.make_admission(
+            site=(0.5 / 14, 1.5 / 4),
+            centre_um=(0.0, 0.0),
+            density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+            seed=seed,
+        ),
+    }
+
+
+def _taught(root, **kw):
+    return _engine(root, "CARRIED", bind=eg.TaughtPose(_taught_pose), **kw)
+
+
+def test_taught_binding_runs_on_the_growers_ledger_and_charges_every_taught_episode(
+    root, monkeypatch
+):
+    """T6b re-run of the tick counter: every attempt's episodes are charged before they are taught
+    (counted at the brain's own teach door), the loop's ticks reach brain.tick only through step,
+    and the pose is a taught_pose row on the grower's ledger."""
+    from snn_data_lake.engine.brain import Brain
+    from snn_data_lake.growth import grower
+
+    taught, ticks = {"n": 0}, {"n": 0}
+    real_learn, real_tick = Brain.learn_part_d_episode, Brain.tick
+
+    def learn(self, *a, **k):
+        taught["n"] += 1
+        return real_learn(self, *a, **k)
+
+    def tick(self, *a, **k):
+        ticks["n"] += 1
+        return real_tick(self, *a, **k)
+
+    monkeypatch.setattr(Brain, "learn_part_d_episode", learn)
+    monkeypatch.setattr(Brain, "tick", tick)
+    with _taught(root, B=60, fresh_process=False) as e:
+        e.make_learner()
+        ledger = e.make_ledger(0)
+        assert ledger is e.brain.grower.ledger
+        calls0, ticks0 = e.calls, ticks["n"]
+        sitting = e.bind(e.brain.brain._ixn, gt.tp.PROBLEMS["ii.xor"], SEED)
+        out = e.runner(sitting, ledger)
+        assert ticks["n"] - ticks0 == e.calls - calls0 == 0  # the loop ticks no brain outside step
+        assert (
+            out["by_kind"].get("teach", 0)
+            == taught["n"]
+            == sitting.epochs_taught * sitting.per_epoch
+        )
+        assert out["ticks"] <= 60 and (out["censored"] or out["state"] != "CENSORED")
+        rows = [r for r in ledger.rows() if r.get("kind") == grower.POSE_KIND]
+        assert [r["problem_id"] for r in rows] == ["ii.xor"]
+        with pytest.raises(eg.EngineRefused, match="own ledger"):
+            e.runner(e.bind(e.brain.brain._ixn, gt.tp.PROBLEMS["ii.twin"], SEED), object())
+
+
+def test_taught_binding_refuses_sitting_sleep_and_another_brain(root):
+    with pytest.raises(ValueError, match="sitting_sleep"):
+        _taught(root, sitting_sleep=2)
+    with _taught(root, fresh_process=False) as e:
+        e.make_learner()
+        with pytest.raises(eg.EngineRefused, match="own brain"):
+            e.bind(object(), gt.tp.PROBLEMS["ii.xor"], SEED)
+
+
+def test_red_a_fork_does_not_move_the_arm_on_the_taught_binding(root):
+    """Reviewers' condition (PR 40 at T6b): the fork red re-run on the real binding."""
+    from pathlib import Path
+
+    def select(e, g):
+        def sit(c, s, p, h):
+            return {"problem": p, "ticks": 0, "cpu_s": 0.0}
+
+        return e.keep(g, ["ii.twin"], None, None, sit, mini=[("ii.twin", SEED)])
+
+    got = {}
+    for name, selector in (("plain", None), ("keep", select)):
+        with _taught(Path(root) / name, B=60, fresh_process=False, selector=selector) as e:
+            rows = _run(e, "CARRIED", TAUGHT_STREAM)
+        got[name] = (e, rows)
+    (plain, prow), (kept, krow) = got["plain"], got["keep"]
+    assert [r["outcome"] for r in prow] == [
+        {**r["outcome"], "cpu_s": p["outcome"]["cpu_s"]} for r, p in zip(krow, prow, strict=True)
+    ]
+    for k in ("closed", "posed", "gen_ticks", "reboot"):
+        assert plain.receipts[0].get(k) == kept.receipts[0].get(k), k
+    for k in ("closed", "posed", "gen_ticks"):
+        assert plain.receipts[1][k] == kept.receipts[1][k], k
+    fork = kept.receipts[0]["selection"]["fork"]["before"]
+    assert fork["receipt"]["fork"] is True and fork["ticks"] > 0
+
+
+def test_red_a_taught_refusal_not_rolled_back_voids_the_seed(root, monkeypatch):
+    """T6c guard 2 (A+B): on the Brain's adapter a refused batch cannot be put back (rolled_back
+    false), so the home is VOID for the seed and the driver stops; a planted mismatch trips it."""
+    from snn_data_lake.growth import grower
+
+    def planted(self, pid, seg):  # only once a batch is in: the pose itself stays clean
+        return "planted" if seg else None
+
+    monkeypatch.setattr(grower.Grower, "_taught_mismatch", planted)
+    with _taught(root, B=10_000, fresh_process=False) as e:
+        e.make_learner()
+        ledger = e.make_ledger(0)
+        sitting = e.bind(e.brain.brain._ixn, gt.tp.PROBLEMS["ii.xor"], SEED)
+        with pytest.raises(eg.EngineRefused, match="VOID seed"):
+            e.runner(sitting, ledger)
+    assert e.void["kind"] == grower.REFUSAL_KIND and e.void["rolled_back"] is False
