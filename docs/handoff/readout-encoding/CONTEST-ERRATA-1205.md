@@ -126,14 +126,20 @@ scores 48 reads on a balanced split, so best constant = 1 / labels).
   bound is above chance + 0.05: the run holds; the cause is looked for in code (first what the shuffle permutes, and
   whether held reads share surface features with taught items); the control is amended by a dated pre-data line and
   checked again on the same 34 seeds.
-- **CONTROL SOUND** if, on every problem and for both arms, the interval contains chance or ends below chance + 0.05:
-  run as frozen on 48753-49072.
-- **IN BETWEEN** (a mean between chance + 0.05 and chance + 0.15, and neither BROKEN clause met): run as frozen; the
-  result note names the problem as "a route around the labels, size x" (x = mean minus chance). If the route appears
-  for R too, it does not bias the paired difference. If for E.S1 only, that problem's no-loss is reported but not
-  counted toward the claim.
+- **Otherwise** (no BROKEN clause met), per problem and arm: **SOUND** when the mean is below chance + 0.05, and
+  **IN BETWEEN** when it is at or above chance + 0.05. (Dated fix, reviewer D: the first wording left a hole, for
+  example a mean of chance + 0.04 with interval [chance + 0.02, chance + 0.06].) All problems and arms SOUND: run as
+  frozen on 48753-49072. Any IN BETWEEN: run as frozen; the result note names the problem as "a route around the
+  labels, size x" (x = mean minus chance). If the route appears for R too, it does not bias the paired difference. If
+  for E.S1 only, that problem's no-loss is reported but not counted toward the claim.
+- The rule reads 16 intervals (8 problems x 2 arms) with no multiplicity correction; the + 0.05 offset on the
+  lower-bound clause keeps a false BROKEN rare (reviewer C).
+- Each look row records the refused-presentation counts and the reader's sha256, as `conf_seed` does, so a refused
+  deposit cannot make a control look like chance (reviewer D).
 - **Reviewer C's simpler threshold, mapped:** "10-seed mean at least 0.60 on c1d or ac1d = broken" is chance + 0.10.
   Under the rule above a mean of 0.60 is IN BETWEEN by its point value, but with 34 seeds it is BROKEN through the
   lower-bound clause whenever the per-seed SD is below about 0.14 (lower bound = 0.60 - 2.03 x SD / sqrt 34 above 0.55).
   So the rule above calls broken everything C's threshold calls broken unless the seeds are very spread out, and also
   catches smaller shifts that are clearly above chance.
+- Losing position (recorded): reviewer C's 10-seed "mean at least 0.60 on c1d or ac1d" line, absorbed by the
+  lower-bound clause.

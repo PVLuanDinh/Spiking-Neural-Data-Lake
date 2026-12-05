@@ -16,13 +16,17 @@ EXPOSED = (*range(48282, 48292), *range(48689, 48713))
 out_dir, seed = sys.argv[1], int(sys.argv[2])
 assert seed in EXPOSED, "exposed seeds only"
 assert rc._sha(rc.__file__) == "124b03a6c0a9184be497acdb9413d3484b7f114efe96b4a5a934a371cc87420f"
-row = {"seed": seed, "problems": {}}
+from snn_data_lake.readout import event_code
+
+rc.REFUSED.clear()
+row = {"seed": seed, "reader_sha256": rc._sha(event_code.__file__), "problems": {}}
 row["problems"]["PD-P1"] = {
     arm: rc.pd_p1_acc(seed, arm, rc.EPOCHS, True) for arm in ("R", "E.S1")
 } | {"chance": 1 / len(g5.PD_CLASS_TEXTS)}
 for q in (*rc.CONF_TAUGHT, "c1d", "ac1d"):
     cells = {arm: rc.conf_part_d(seed, arm, q, PD_EPOCHS, True) for arm in ("R", "E.S1")}
     row["problems"][q] = {arm: c["acc"] for arm, c in cells.items()} | {"chance": cells["R"]["chance"]}
+row["refused"] = dict(sorted(rc.REFUSED.items()))
 with open(os.path.join(out_dir, f"look_{seed}.json"), "x", encoding="ascii") as f:
     json.dump(row, f)
 print(seed, "done")
