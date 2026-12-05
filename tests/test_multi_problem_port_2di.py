@@ -478,3 +478,22 @@ def test_replay_a_bind_row_after_a_recorded_refusal_refuses_the_whole_boot():
             PosedRefused, match=r"bind row after the recorded refusal of \['ii.xor'\]"
         ):
             _replay_last_bind(brain, logged, lambda c: None)
+
+
+def test_replay_population_in_a_damaged_carrier_with_units_admitted_before_the_second_bind():
+    """B 22:57Z: the same case when ii.xor ADMITTED a unit before ii.twin's bind: the admitted
+    unit sits in the damaged carrier too; ii.twin is refused alone, and again at the next boot."""
+    from test_g9_posed_actor import _admit
+
+    with _port_brain() as (brain, _):
+        ledger, _, a = _bind(brain, n=3)
+        _teach(brain, a)
+        _admit(brain, ledger, a)
+        a = brain._g9_actors["ii.xor"]
+        assert [u.unit_id for u in a.units] == [0, 1, 2, 3]
+        carriers = brain._g9_carrier_map(brain._g9_actors)
+        _bind_b(brain)
+        actors = _replay_last_bind(brain, carriers, _damage_xor)
+        assert actors == {} and set(brain._g9_refused) == {"ii.xor", "ii.twin"}
+        assert "held by a refused carrier: ii.xor" in brain._g9_refused["ii.twin"]["reason"]
+        assert brain._g9_restore_carriers(brain._g9_carrier_map(actors))[0] == {}

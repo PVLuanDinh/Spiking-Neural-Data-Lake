@@ -423,3 +423,12 @@ byte-identical, unit absent; B: population bytes equal before/after the boot apa
 unit, no actor drives it); test_a_freeze_row_replays_into_the_population_with_its_owner_refused. The boot path is
 driven directly (restore of a tampered checkpoint map + `_g9_replay_event` over the later rows), as in the 2d-i
 replay reds.
+
+Port step 2 CLOSED (A+B 22:57Z, fd580eea). Folds:
+1. INVARIANT (A): every check that asks "which problems are solved" (the bind silence assertion, the retire's
+   binding read) either reads solved status from the lake's solve rows or is refused while any actor is refused.
+   Today the second holds: condition 1 refuses every retire, reading (2) refuses every bind at apply, admission on
+   a shared population is refused. So a skipped solve stamp (actor-local half of a refused actor's solve row) can
+   never make a solved problem look unsolved to a guard. Any new consumer of "solved" must honour this.
+2. (B) The "population inside a damaged carrier" red now has a case with a unit ADMITTED before the second bind
+   (test_replay_population_in_a_damaged_carrier_with_units_admitted_before_the_second_bind).

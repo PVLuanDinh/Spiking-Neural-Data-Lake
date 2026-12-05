@@ -6475,7 +6475,9 @@ class Brain:
         texts (held-read conditions, freeze_set's function; refusals counted). Then the append
         (new ids above every held id), every view grown, guard 2 over the population prefix, and
         each unsolved actor mid-episode at the bind recorded. The caller holds a snapshot that
-        covers the population (P3). `replay=True` (boot) applies the recorded bind as decided at
+        covers the population (P3). INVARIANT (A, 22:57Z): any check that asks which problems are
+        solved reads the lake's solve rows or is refused while an actor is refused (this one is:
+        apply refuses a bind then). `replay=True` (boot) applies the recorded bind as decided at
         apply: the refused-actor and silence checks are not taken again (A+B 22:33Z); the
         structural checks (id order, one vocabulary, guard 2) still hold."""
         from snn_data_lake.readout.posed_problem import (
