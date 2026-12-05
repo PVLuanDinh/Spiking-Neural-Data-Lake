@@ -256,37 +256,130 @@ def pool_digest(brain, seed):
     return hashlib.sha256(json.dumps(rec, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def _band_hi(n, p=1 / 20, alpha=0.05):
-    """Smallest k with P(Binomial(n, p) <= k) >= 1 - alpha/2: the chance band's upper edge."""
+def _band_hi(n, p=1 / 20, alpha_each=0.025):
+    """Smallest k with P(Binomial(n, p) <= k) >= 1 - alpha_each: the one-sided chance band's upper edge."""
     from math import comb
 
     cum = 0.0
     for k in range(n + 1):
         cum += comb(n, k) * p**k * (1 - p) ** (n - k)
-        if cum >= 1 - alpha / 2:
+        if cum >= 1 - alpha_each:
             return k
     return n
 
 
-def lt2_reading(acc, dev_set, labels, seed, t):
-    """2.6 / LT2, PER FUTURE TASK (CALIBRATION-EXPECTED: "above the band on >= 1 future task"): for each task k > t,
-    hits on its 2 not-yet-trained classes over their dev count, against the binomial (n_k, 1/20) band. A pooled
-    reading over all future classes was measured blind to a one-class leak (3 hits / 89 vs band 9, synthetic).
-    None at t = 10."""
+LT2_LEAK_T, LT2_LEAK_N = (
+    2,
+    5,
+)  # the 2.6 stream-leak plant: 5 recordings of one task-3 class in task 2's training
+
+
+def future_classes(seed, t, arm):
+    """The classes not yet trained at the end of task t: those of tasks > t (none for J past task 1, whose
+    task 2 is the joint fit of all ten tasks)."""
+    if arm == "J" and t >= 2:
+        return []
+    return sorted(
+        c for k in range(t + 1, ci1_stream.TASKS + 1) for c in ci1_stream.task_classes(seed, k)
+    )
+
+
+def lt2_exact(model, categories, classes):
+    """2.6 / LT2 EXACT check (r4 R4.16): the grower's own category set (`_categories`, every class it was ever shown as
+    a target, restored at hydration) must hold NO not-yet-trained class; `seen` lists any that it does (a stream leak).
+    The beta-column form ("a future column is exactly zero") is NOT used: CI1's online delta readout
+    (`OnlineReadout.learn`, a softmax gradient) moves every column it does not freeze, and it freezes only seen
+    classes, so a never-trained column is nonzero on a CLEAN run (measured on the synthetic fixture: E_SCOPED and
+    E_DEFAULT, tasks 2-3). Such columns move together (equal columns get equal updates), so the beta columns are
+    DISCLOSED: `beta_nonzero` (future classes with any nonzero entry) and `beta_patterns` (distinct byte patterns among
+    the in-width future columns)."""
+    import numpy as np
+
+    classes = list(classes)
+    out = {"classes": classes, "seen": sorted(int(c) for c in set(categories) & set(classes))}
+    if model is None or getattr(model, "beta", None) is None:
+        return {**out, "beta_width": 0, "beta_nonzero": [], "beta_patterns": 0}
+    beta = np.asarray(
+        model.beta.detach().cpu() if hasattr(model.beta, "detach") else model.beta, np.float64
+    )
+    width = int(beta.shape[1])
+    cols = [c for c in classes if c < width]
+    return {
+        **out,
+        "beta_width": width,
+        "beta_nonzero": [int(c) for c in cols if bool(np.any(beta[:, c] != 0.0))],
+        "beta_patterns": len({(beta[:, c] + 0.0).tobytes() for c in cols}),
+    }
+
+
+def _dev_counts(dev_set, labels, classes):
+    n_c = {}
+    for r in dev_set:
+        if int(labels[r]) in classes:
+            n_c[int(labels[r])] = n_c.get(int(labels[r]), 0) + 1
+    return n_c
+
+
+def lt2_m(dev_set, labels, seed, arm):
+    """Bonferroni m: every (t, k) pair LT2 reads for this arm on this seed (t < k, task k has dev recordings);
+    45 for a ten-task arm on the 300 dev subset, 9 for J (read at t = 1 only)."""
+    last_t = 1 if arm == "J" else ci1_stream.TASKS - 1
+    has = {
+        k
+        for k in range(2, ci1_stream.TASKS + 1)
+        if _dev_counts(dev_set, labels, set(ci1_stream.task_classes(seed, k)))
+    }
+    return sum(1 for t in range(1, last_t + 1) for k in has if k > t)
+
+
+def lt2_reading(acc, dev_set, labels, seed, t, arm="E_SCOPED", unseen=()):
+    """2.6 / LT2 band, PER FUTURE TASK, Bonferroni-corrected (r4 R4.16): for each task k > t, hits on its 2
+    not-yet-trained classes over their dev count, against the binomial (n_k, 1/20) upper edge at 1 - 0.025/m, where
+    m = `lt2_m` counts every (t, k) pair read for the arm on the seed. Hits on a class the grower was never shown
+    (`unseen`) are a SCORER ARTIFACT (its column carries no class evidence; it wins an argmax only by tie or by the
+    online rule's shared drift), reported as `hits_unseen` and not counted against the band. The decision row is the
+    exact check (`lt2_exact`); this band is reported beside it. None when no class is still untrained."""
+    if not future_classes(seed, t, arm):
+        return None
+    m = lt2_m(dev_set, labels, seed, arm)
+    unseen = set(unseen)
     rows = {}
     for k in range(t + 1, ci1_stream.TASKS + 1):
-        cls = set(ci1_stream.task_classes(seed, k))
-        n_c = {}
-        for r in dev_set:
-            if int(labels[r]) in cls:
-                n_c[int(labels[r])] = n_c.get(int(labels[r]), 0) + 1
+        n_c = _dev_counts(dev_set, labels, set(ci1_stream.task_classes(seed, k)))
         n = sum(n_c.values())
         if n:
-            hits = round(sum(acc.get(c, 0.0) * m for c, m in n_c.items()))
-            rows[k] = {"hits": int(hits), "n": n, "band_hi": _band_hi(n)}
+            hits = round(sum(acc.get(c, 0.0) * q for c, q in n_c.items()))
+            art = round(sum(acc.get(c, 0.0) * q for c, q in n_c.items() if c in unseen))
+            rows[k] = {
+                "hits": int(hits),
+                "hits_unseen": int(art),
+                "n": n,
+                "band_hi": _band_hi(n, alpha_each=0.025 / m),
+            }
     if not rows:
         return None
-    return {"tasks": rows, "above": [k for k, v in rows.items() if v["hits"] > v["band_hi"]]}
+    return {
+        "m": m,
+        "alpha_each": 0.025 / m,
+        "tasks": rows,
+        "above": [k for k, v in rows.items() if v["hits"] - v["hits_unseen"] > v["band_hi"]],
+    }
+
+
+def lt2_leak(live, labels, speakers, seed, n=LT2_LEAK_N):
+    """The 2.6 stream-leak plant (test and calibration only, never a counted run): `n` training recordings of the lowest
+    class of task 3 inserted at seeded positions into task 2's live list. Returns (new live, leaked class)."""
+    c = min(ci1_stream.task_classes(seed, 3))
+    pool = [
+        r for r in ci1_stream.task_recordings(labels, speakers, seed, 3) if int(labels[r]) == c
+    ][:n]
+    if len(pool) < n:
+        raise ValueError(f"LT2 leak plant: only {len(pool)} task-3 recordings of class {c}")
+    out = list(live)
+    rng = random.Random(f"ci1_lt2_leak:{seed}")
+    for r in pool:
+        out.insert(rng.randrange(len(out) + 1), r)
+    return out, c
 
 
 def home_digest(home):
@@ -366,6 +459,7 @@ def run_task(
     dev=None,
     max_recordings=None,
     reset_pool=False,
+    plant=None,
 ):
     """One task; returns {'accuracy', 'n_units', 'violations', 'fed', 'refits'}. The caller owns NORD_HOME."""
     from snn_data_lake.engine.brain import make_brain
@@ -382,6 +476,13 @@ def run_task(
         raise ValueError("REFUSED: J is two tasks (the task-1 front end, then the joint fit)")
     if max_recordings is not None:  # calibration / test truncation only
         live = live[:max_recordings]
+    leaked = None
+    if (
+        plant == "lt2_leak" and t == LT2_LEAK_T
+    ):  # 2.6 plant: a few future-class recordings in task 2's training
+        live, leaked = lt2_leak(live, labels, speakers, seed)
+    elif plant not in (None, "lt2_leak"):
+        raise ValueError(f"REFUSED: unknown plant {plant!r}")
     input_map = None
     if t == 1:
         P = ci1_stream.projection_matrix(seed)
@@ -540,6 +641,8 @@ def run_task(
                     "R-P9: P_NAIVE's past columns did not change (a frozen head; forgetting check blind)"
                 )
         dp, dkt = p2 - p0, kt2 - kt0
+        exact = lt2_exact(model, brain.neuro._categories, future_classes(seed, t, arm))
+        unseen = set(exact["classes"]) - set(exact["seen"])
         return {
             "reach": {"P": dp, "KT": dkt, "ok": True, **reach},
             "header": hdr,
@@ -547,7 +650,9 @@ def run_task(
             "pool_digest": pool_digest(brain, seed),  # s4: the pool's continuation at task end
             "kt_end": int(brain.reservoir._kt.tick_index),
             "accuracy": acc,
-            "lt2": lt2_reading(acc, dev_set, labels, seed, t),
+            "lt2": lt2_reading(acc, dev_set, labels, seed, t, arm, unseen),
+            "lt2_exact": exact,  # 2.6 decision row: any `seen` future class = LT2 RED (a stream leak)
+            "plant": {"name": plant, "leaked_class": leaked} if leaked is not None else None,
             "past_columns": {"start": cols0, "end": cols1},
             "pruned": ledger.pruned,
             "n_units": n_units,

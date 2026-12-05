@@ -141,8 +141,23 @@ TABLE = (
     ),
     (
         "2.6",
-        "LT2-red",
-        "test_ci1_driver.py::test_2_6_lt2_reads_above_the_band_on_a_planted_future_column",
+        "LT2-exact-red",
+        "test_ci1_driver.py::test_2_6_lt2_exact_check_reds_on_a_planted_future_category",
+    ),
+    (
+        "2.6",
+        "LT2-online-drift",
+        "test_ci1_driver.py::test_2_6_the_online_readout_moves_a_never_seen_column",
+    ),
+    (
+        "2.6",
+        "LT2-band-bonferroni",
+        "test_ci1_driver.py::test_2_6_lt2_band_is_bonferroni_over_every_pair_and_excludes_unseen_class_wins",
+    ),
+    (
+        "2.6",
+        "LT2-stream-leak",
+        "test_ci1_driver.py::test_2_6_lt2_stream_leak_plant_moves_a_future_column",
     ),
     ("0a", "J", "test_ci1_driver.py::test_j_offline_ceiling_fits_every_task_at_once"),
     (

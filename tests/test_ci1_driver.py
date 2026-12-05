@@ -697,29 +697,93 @@ def test_2_6_lt2_label_fit_p_plant_cannot_move_the_grower(home, monkeypatch, tmp
     assert planted["accuracy"] == clean["accuracy"] and planted["lt2"] == clean["lt2"]
 
 
-def test_2_6_lt2_reads_above_the_band_on_a_planted_future_column(home, monkeypatch):
-    """LT2's reachable red (r4 R4.14): the scorer ranks one future class first, so that class wins
-    every recording and LT2 reads above the band on its task; the clean run stays in the band."""
-    from snn_data_lake.instruments import ci1_eval
+def test_2_6_lt2_exact_check_reds_on_a_planted_future_category():
+    """LT2 exact check (r4 R4.16): the grower's category set must hold no not-yet-trained class; one
+    planted future category reds. The beta columns are disclosed, not judged: a moved untrained
+    column alone is not a red."""
+    import torch
 
+    model = type("_M", (), {})()
+    model.beta = torch.zeros(6, 8)
+    model.beta[:, :4] = 1.0
+    model.beta[:, 5:] = -0.25  # untrained columns moved together, as the online readout moves them
+    clean = cd.lt2_exact(model, {0, 1, 2, 3}, [5, 6, 7, 9])
+    assert (
+        clean["seen"] == [] and clean["beta_nonzero"] == [5, 6, 7] and clean["beta_patterns"] == 1
+    )
+    assert cd.lt2_exact(model, {0, 1, 2, 3, 7}, [5, 6, 7, 9])["seen"] == [7]  # the plant
+    assert cd.lt2_exact(None, set(), [5])["seen"] == []
+
+
+def test_2_6_the_online_readout_moves_a_never_seen_column():
+    """Why the exact check is not "future beta column == 0" (r4 R4.16): the online delta rule's
+    softmax gradient moves every unfrozen column, and only seen classes are frozen, so never-trained
+    columns leave zero, all by the same amount."""
+    import torch
+
+    from snn_data_lake.readout.online_readout import OnlineReadout
+
+    model = type("_M", (), {})()
+    model.beta = torch.zeros(3, 6)
+    model.beta[:, 0] = 1.0
+    OnlineReadout().learn(model, torch.tensor([1.0, 0.5, 0.0]), 1, frozen=[0])
+    b = model.beta
+    assert (
+        torch.all(b[:, 0] == 1.0)
+        and bool(torch.any(b[:, 4] != 0))
+        and torch.equal(b[:, 4], b[:, 5])
+    )
+
+
+def test_2_6_lt2_band_is_bonferroni_over_every_pair_and_excludes_unseen_class_wins():
+    """LT2 band (r4 R4.16): edge at 1 - 0.025/m with m = every (t, k) pair read (45 for a ten-task
+    arm when every task has dev recordings, 9 for J); hits on a class the grower never saw are
+    reported, never counted."""
+    labels = np.array([c for c in range(20) for _ in range(15)])
+    dev = list(range(len(labels)))
+    assert cd.lt2_m(dev, labels, SEED, "E_SCOPED") == 45 and cd.lt2_m(dev, labels, SEED, "J") == 9
+    assert cd.lt2_reading({}, dev, labels, SEED, 2, "J") is None  # J's task 2 trains every class
+    c3 = cs.task_classes(SEED, 3)
+    edge = cd._band_hi(30, alpha_each=0.025 / 45)
+    assert edge == 7 and cd._band_hi(30) == 4  # uncorrected 4 of 30 vs corrected 7 of 30
+    acc = {c3[0]: 8 / 15}
+    out = cd.lt2_reading(acc, dev, labels, SEED, 1, "E_SCOPED")
+    assert out["m"] == 45 and out["tasks"][3] == {
+        "hits": 8,
+        "hits_unseen": 0,
+        "n": 30,
+        "band_hi": 7,
+    }
+    assert out["above"] == [3]
+    art = cd.lt2_reading(acc, dev, labels, SEED, 1, "E_SCOPED", unseen={c3[0]})
+    assert art["tasks"][3]["hits_unseen"] == 8 and art["above"] == []
+
+
+def test_2_6_lt2_stream_leak_plant_moves_a_future_column(home, monkeypatch, capsys):
+    """LT2's realistic plant (r4 R4.16, replaces the scorer-rewrite plant): 5 recordings of one
+    task-3 class are injected into task 2's training. The exact check reds on exactly that class at
+    the end of task 2; the clean run sees no future class. The Bonferroni band's outcome on this
+    synthetic fixture is printed, not asserted: whether it catches the leak at n_k = 30 is measured
+    on real data on seed 741_001."""
     labels, speakers, frames_of = _data()
     dev = cs.dev_recordings(speakers)
     kw = dict(frames_of=frames_of, labels=labels, speakers=speakers, dev=dev, max_recordings=8)
-    clean = cd.run_task(SEED, "E_SCOPED", 1, **kw)
-    assert clean["lt2"] is not None and clean["lt2"]["above"] == [], clean["lt2"]
-    future = max(cs.task_classes(SEED, 2), key=lambda c: sum(int(labels[r]) == c for r in dev))
-    real_score = ci1_eval.score_recording
-
-    def leak(brain, frames):  # the readout scores the future class first on every recording
-        s = real_score(brain, frames)
-        if s is None:
-            return s
-        s = np.pad(np.asarray(s, np.float64), (0, max(0, future + 1 - len(s))))
-        s[future] = s.max() + 1.0
-        return s
-
-    monkeypatch.setattr(ci1_eval, "score_recording", leak)
+    cd.run_task(SEED, "E_SCOPED", 1, **kw)
+    clean = cd.run_task(SEED, "E_SCOPED", 2, **kw)
+    assert clean["lt2_exact"]["seen"] == [], clean["lt2_exact"]
+    assert clean["lt2"]["m"] == cd.lt2_m(dev, labels, SEED, "E_SCOPED")
     os.makedirs(home / "p")
     monkeypatch.setenv("NORD_HOME", str(home / "p"))
-    planted = cd.run_task(SEED, "E_SCOPED", 1, **kw)
-    assert planted["lt2"]["above"] == [2], planted["lt2"]
+    cd.run_task(SEED, "E_SCOPED", 1, plant="lt2_leak", **kw)
+    planted = cd.run_task(SEED, "E_SCOPED", 2, plant="lt2_leak", **kw)
+    leaked = planted["plant"]["leaked_class"]
+    assert leaked == min(cs.task_classes(SEED, 3))
+    assert planted["lt2_exact"]["seen"] == [leaked], planted["lt2_exact"]
+    assert any(c == leaked for c, _o in planted["violations"]["input"])  # the ledger sees it too
+    with capsys.disabled():
+        print(
+            "\nLT2 leak plant, synthetic: band row task 3 =",
+            planted["lt2"]["tasks"].get(3),
+            "above =",
+            planted["lt2"]["above"],
+        )
