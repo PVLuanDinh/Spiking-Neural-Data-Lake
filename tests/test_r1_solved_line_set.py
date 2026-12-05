@@ -226,6 +226,13 @@ def test_the_state_mark_moves_on_a_teach_and_on_a_return_port_change():
         mark = after.reader.state_mark()
         after.port.weights[0] += 1.0
         assert after.reader.state_mark() != mark  # a port weight alone moves it
+        # reviewer D: the reader holds its own reference to the port; a rollback must not leave
+        # it digesting a stale one
+        after.rollback(after.snapshot())
+        assert after.reader.return_port is after.port
+        mark = after.reader.state_mark()
+        after.port.weights[0] += 1.0
+        assert after.reader.state_mark() != mark
 
 
 def test_a_held_read_on_a_pool_copy_changes_nothing_and_appends_nothing(monkeypatch):
