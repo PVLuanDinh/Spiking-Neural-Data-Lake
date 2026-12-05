@@ -22,3 +22,4 @@ certification record. None of these has run as a battery on this branch.
 | AMD-4 review folds: DEV_BOARD_CLAIM gate, dev runs write a diagnostic only (verdict refuses dev seeds), EXPOSED ledger, Part E exclusion text | a5ff837 | the three new dev tests + admission/binding tests; ruff | full battery |
 | AMD-4 appended to the frozen G5 plan (73 added, 0 removed) | 962b217 | byte-prefix check | doc gates; policy_manifest |
 | D1 SOURCE_BINDING pre-binding dry run vs PR 18 0894a340 (VOID on landing): adaptors path moves (8a68875b), 4 bound files change, pool pin unchanged on all 32 seeds | eb91b39e | source_identity + pool_pin on a scratch merge (cloud) | re-take after PR 18 lands |
+| DRAFT AMD-5: instrument-limit line in D1 provenance + READOUT_HOLD refuses the confirmatory block (reviewers C+D finding, coordinator ruling) | (this commit) | tests/test_g5_part_d_campaign (not timing/pool); ruff | full battery; reviewers' read of AMD-5 |

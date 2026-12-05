@@ -132,7 +132,15 @@ def test_admission_refuses_spent_short_overlapping_and_unbound_registered_blocks
             cp.admit(*args)
 
 
-def test_a_matching_source_binding_admits_a_registered_block_only_with_the_go():
+def test_the_readout_hold_refuses_the_confirmatory_block_even_bound_and_with_the_go():
+    ident = cp.source_identity()
+    binding = {"sources": {f: ident[f]["lf"] for f in cp.BOUND_SOURCES}}
+    with pytest.raises(cp.CampaignRefused, match="AMD-5"):
+        cp.admit(cp.D1_CONFIRMATORY, cp.D1_RESERVE, True, binding=binding)
+
+
+def test_a_matching_source_binding_admits_a_registered_block_only_with_the_go(monkeypatch):
+    monkeypatch.setattr(cp, "READOUT_HOLD", None)  # the path the hold's lifting reopens
     ident = cp.source_identity()
     binding = {"sources": {f: ident[f]["lf"] for f in cp.BOUND_SOURCES}}
     assert cp.admit(cp.D1_CONFIRMATORY, cp.D1_RESERVE, True, binding=binding) == "registered"
@@ -470,6 +478,7 @@ def test_a_dev_run_writes_only_a_diagnostic_and_exposes_every_seed_it_touched(de
     assert v["dev_diagnostic"] is True and not any(k.startswith("PD-R") for k in v)
     prov = load_records(out)["recorded"]["provenance"]
     assert prov["kind"] == "dev" and prov["dev_board_claim"]["revision"] == "test"
+    assert prov["instrument_limit"] == cp.INSTRUMENT_LIMIT
     # the failed seed and the reserve seed drawn for it are exposed; no further reserve was drawn
     assert prov["exposed_on_use"] == sorted((*cp.D1_DEV, cp.D1_DEV_RESERVE[0]))
     with pytest.raises(cp.CampaignRefused, match="no D1 result"):

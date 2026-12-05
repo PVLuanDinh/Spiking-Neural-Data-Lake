@@ -282,3 +282,33 @@ Section 4 holds "Part C / D amendments 11400-11479" for assignment by their own 
   11480-11599; any such widening excludes 11510-11525. When AMD-4 is appended to the frozen plan, the block is
   entered in G5's section 4 seed ledger beside the other held sets: "D1 dev 11510-11517 (EXPOSED after use), D1 dev
   reserve 11518-11525 (AMD-4)".
+
+## AMD-5 (DRAFT, 2026-12-05): readout instrument limit and the D1 confirmatory hold
+
+Source: reviewers C+D's finding (PR 33, claude/project-thread-mk8trc cd4a1ec5, docs/handoff/phase-b/widening/RESULT-1205.md),
+ruled by the coordinator as reversible: G5's frozen reader stays as it is; its results gain an instrument-limit line
+(P8); the D1 confirmatory block is not spent until the new readout-encoding row decides (cloud thread "Redesign how
+posed problems read the reservoir"); dev work continues with the caveat.
+
+Checked on this branch (claude/project-thread-2qdymg, cecd33d6 + this commit), from the code:
+
+- **Which cells build the learner.** Every label-neuron arm (`g5_part_d_cells.LABEL_ARMS`: RSTDP_D, RSTDP_NOTUNE,
+  RSTDP_BRAIN, RSTDP_BRAIN_PRODNEUTER, RSTDP_BYPASS, RSTDP_BRAIN_SHUF, RSTDP_D_SHUF, RSTDP_BRAIN_LABELSHUF,
+  RSTDP_D@reset / @neuter_carry / @neuter_reset, EXPANSION_H, EXPANSION_H_TEXTS) through `_learner`
+  (`g5_part_d_cells.py:273-276`), and PD-P1's planted positive control (`g5_readout_cells.pd_p1_arm`, :663). The
+  posed reader (`readout/posed_problem.py:103`, `cells._learner(labels, PD_H)`) is the same learner. The adaptor arms
+  (DELTA, PC, SOM and controls) are not this learner.
+- **Settings.** `SpikingInteractionLearner(labels, n_in, seed=seed)` with defaults: n_in = the path width (PD_H = 256
+  on the pool paths), t_post = n_in = 256.0 (`interaction_learning.py:399`), tau = 8.0, lr 0.06, w0 0.3; input is
+  `rank_code(x)` (sort by value, ties by index).
+- **Binary or graded.** Pool paths: `pool_features` = `pool.percept(x)` at TUNED T_in = 1 (`carried_state_campaign.py:110`),
+  so features are spike indicators. Measured on fixture seed 261003 (carry / reset / neuter_reset), 12 texts: values
+  exactly {0.0, 1.0}; 29-62 of 256 units active, the rest tied at 0. EXPANSION_H's features
+  (`presized_expansion(problem, 256, seed).features`) are graded (378 distinct values on 3 texts) but about half are 0,
+  so they also carry a large tie block.
+
+Changes (DRAFT, in code): `g5_part_d_campaign.INSTRUMENT_LIMIT` is written into every D1 record's provenance;
+`READOUT_HOLD` makes `admit` refuse any non-dev (confirmatory) block even with the lead's go and a matching source
+binding, red included. The dev block 11510-11525 still runs (diagnostic only, AMD-4). Lifting the hold is a dated
+amendment naming the readout-encoding row's decision; until then no D1 confirmatory seed is spent. Reviewers' read
+of this text is owed.

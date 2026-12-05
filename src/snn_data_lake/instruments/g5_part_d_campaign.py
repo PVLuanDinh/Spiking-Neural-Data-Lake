@@ -108,6 +108,20 @@ WITNESS_FBB1F38E = {
 #: must precede any D1 block. None: unbound.
 SOURCE_BINDING = None
 
+#: DRAFT AMD-5 (2026-12-05, coordinator's ruling on reviewers C+D's finding, PR 33 RESULT-1205.md; reversible):
+#: the label-neuron arms read the pool through `SpikingInteractionLearner(labels, 256)` (rank code, t_post 256,
+#: tau 8.0) fed `pool_features` at T_in = 1, i.e. BINARY features (values {0, 1}), so the rank code is mostly
+#: ties broken by index. The frozen reader stays as it is; every D1 record carries INSTRUMENT_LIMIT (P8), and
+#: the confirmatory block is held until the readout-encoding row decides. Dev runs continue with the caveat.
+INSTRUMENT_LIMIT = (
+    "AMD-5 (P8): the label arms' rank-coded reader gets binary pool features (T_in 1), so its rank code is "
+    "mostly index-broken ties; results are read as this instrument's, not the reservoir's capacity"
+)
+READOUT_HOLD = (
+    "AMD-5 (2026-12-05): the D1 confirmatory block is not spent until the readout-encoding row "
+    "('Redesign how posed problems read the reservoir') decides"
+)
+
 
 class CampaignRefused(RuntimeError):
     """The campaign may not run, or its records may not be read: no verdict is produced."""
@@ -206,6 +220,8 @@ def admit(cohort, reserve, lead_go=False, binding=None):
         )
     if dev and DEV_BOARD_CLAIM is None:
         raise CampaignRefused("11510-11525 are not claimed on the board yet (AMD-4): no dev run")
+    if not dev and READOUT_HOLD is not None:
+        raise CampaignRefused(READOUT_HOLD)
     if not lead_go:
         raise CampaignRefused("a registered seed block needs the lead's written go")
     if not binding_ok(binding):
@@ -546,6 +562,7 @@ def run_campaign(
             "controls_ran_first": True,
             # AMD-1 C1: every D1 record names its own expiry, so a later citation can be refused
             "expires": D1_EXPIRES,
+            "instrument_limit": INSTRUMENT_LIMIT,
         }
         if kind == "dev":
             # AMD-4: every dev seed the run touched is EXPOSED from now on
