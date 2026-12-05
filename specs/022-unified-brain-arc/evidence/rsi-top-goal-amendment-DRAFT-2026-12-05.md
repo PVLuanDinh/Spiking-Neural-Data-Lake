@@ -153,7 +153,11 @@ fired; credited at the measured scale only (P8 null-scale amendment). Rung 2 wit
 10x re-test on the generations axis; it deletes this row's implementation, never the goal (P0's avenue list is a
 build list).
 
-## 5. Design arithmetic so far (standardized; the SD is OWED by the pilot)
+## 5. Sample size (P1): design arithmetic so far
+
+This amendment runs no campaign. The measured SD, the effect, the target, the looks, the spending function, the
+futility bound and the cap are owned by `g10-prereg-DRAFT.md` section 6 and are OWED there by its pilot. What
+follows is the first standardized pass.
 
 Three paired contrasts sharing the RSI arm (correlation .5 assumed), all required at the same look, one-sided .05,
 Lan-DeMets O'Brien-Fleming boundaries from the tree's own `rpe_charge.seq_boundaries`, three looks, cap 1.25x the
