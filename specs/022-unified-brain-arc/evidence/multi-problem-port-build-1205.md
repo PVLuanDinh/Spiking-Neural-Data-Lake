@@ -51,3 +51,30 @@ open, base = PR 23's branch, NOT merged into PR 23):
 
 Working out the frozen set at solve time ("any unit that fires on any taught text of the solved problem")
 costs O(units x taught texts) once per solve. On the scale list with the design's 1e3 / 1e4 / 1e5 cost read.
+
+## Step 0c. The `t_post_g` rule (merged by the coordinator from A and B, 2026-12-05; replaces the
+## "Proposed port rule" paragraph of step 0a; A and B sign it on this fold's sha)
+
+Both reviewers agree in kind: never re-timed once units are held; refusal is the only form that keeps P4b.
+1. The port PINS `t_post_g = 15.0`, the value every existing posed caller uses (window 12 plus headroom).
+   The first bind records it on the bind row (B's form; replaces "whatever the first bind's factory says").
+2. A factory that brings a different value is REFUSED AT BIND, not at a later admission. One value per
+   lake: a second bind row with a different value refuses the port. Changing the value needs a dated
+   amendment and a new bind, never an in-place edit. The value must exceed every admitted window by at
+   least 1 (A).
+3. An admission whose window does not fit is refused and COUNTED; the count is reported in every port read
+   and in result rows. A nonzero count is a finding: it goes on the scale list (longer windows from PR 45
+   chains hit this first) and to a dated design amendment, never a silent ceiling on growth.
+4. No cross-value carry (A): a unit grown or certified on the arm path at 13.0 is never admitted on that
+   certificate; the admission assertion and the silence check run at the port's own value before any birth
+   row. Red owed: a unit silent at 13 but firing at 15 on a held text is refused.
+5. Arm-path readings (13.0) and port readings (15.0) are not comparable in timing; any sentence comparing
+   them says so (B).
+6. PR 45, for when it is stacked in (R-REUSE stays OWED until then): `by_id` holds only KEPT units, never
+   provisional units of another still-open problem (B). A frozen unit counts as an active source for a link:
+   the freeze stops deposits, not reads. Red owed: a link to a frozen unit is accepted and the frozen unit's
+   outputs stay bit-identical (A).
+7. Low (B): the 1e5 cost read says whether the held-set cost at solve grows with what is held.
+Reds owed from this step, for the code steps: bind refuses a factory value other than 15.0; a second bind
+row with another value refuses the port; a window that does not fit is refused and counted in the read;
+the 13-vs-15 silence red (item 4); the frozen-source link red (item 6, after PR 45).
