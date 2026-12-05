@@ -248,3 +248,24 @@ def test_unit_digest_reserves_the_model_key_without_moving_lif_rows():
     assert rp.unit_crc(1, row) == rp.unit_crc(1, row, "lif") == rp.unit_crc(1, row, None)
     assert rp.unit_crc(1, row, "izhikevich") != rp.unit_crc(1, row)
     assert rp.unit_crc(1, row) == rp.crc_json({"sign": 1, "encoder_row": row})
+
+
+def test_inherited_encoder_row_is_the_units_own_weights_padded_and_norm_matched():
+    """Option (c), r4: the unit's 52 input weights zero-padded to 64 (pool_features' fixed law),
+    scaled to the born encoder rows' mean norm by a fixed rule; a unit with no input is REFUSED."""
+    from snn_data_lake.growth.feed_readout import inherited_encoder_row
+
+    pool = _born()
+    weights = [0.0] * 52
+    weights[3], weights[51] = 2.0, -1.0
+    unit = GrownUnit(7, tuple(weights), 1.0, 12, 1, (0.0,))
+    row = inherited_encoder_row(unit, pool)
+    assert row.shape == (64,) and not np.any(row[52:])
+    assert np.isclose(np.linalg.norm(row), rp.mean_row_norm(pool.w_in))
+    assert row[3] > 0 > row[51] and np.isclose(row[3] / row[51], -2.0)
+    pool.join(1, 9902, _row(pool) * 5)  # a joined row does not move the born mean rows match
+    assert np.isclose(
+        np.linalg.norm(inherited_encoder_row(unit, pool)), rp.mean_row_norm(_born().w_in)
+    )
+    with pytest.raises(ValueError, match="REFUSED"):
+        inherited_encoder_row(GrownUnit(8, (0.0,) * 52, 1.0, 12, 1, (0.0,)), pool)

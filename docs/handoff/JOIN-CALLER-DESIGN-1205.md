@@ -310,3 +310,14 @@ Disclosed, not conditions:
 Restack (coordinator, 09:08Z): the D3 thread moves its restore commits onto this branch's head and adds leave replay
 in lake order, pool-tag filtering and reads by schema. The reservoir record field is `structure_watermark` (count of
 this pool's join, leave and reservoir_encoder_swap rows applied at flush, in lake order).
+
+## r6, 2026-12-05 09:12Z: option (c) row built; a named gap with P4d's wiring rules
+
+- `feed_readout.inherited_encoder_row(unit, pool)` builds option (c): the unit's 52 input weights zero-padded to 64
+  and scaled to the born encoder rows' mean L2 norm (`rescale_rows` to `mean_row_norm` over rows of units that did not
+  join; fixed, never tuned). A unit with no input is REFUSED. Fixture red in tests/test_join_leave.py. It is a
+  candidate value for the contrast's V-R, not wired into any live path.
+- **Named gap (reviewer C, read of the G5 Part C draft, relayed 09:11Z): P4d says wiring follows rules (layer target,
+  distance, shared partners), but `KernelLsmPool.draw_join` draws a uniform random row with a sign and no layer.** The
+  join design as built and decided does not meet that owner decision. The draw is not changed here: changing it needs
+  its own debated design. The coordinator reports the gap to Luan.

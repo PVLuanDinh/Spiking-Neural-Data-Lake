@@ -137,6 +137,21 @@ def _column_crc(column):
     return zlib.crc32(np.ascontiguousarray(column, dtype=np.float64).tobytes())
 
 
+def inherited_encoder_row(unit, pool):
+    """Option (c) of JOIN-CALLER-DESIGN-1205.md (r3 point 5, r4): the encoder row a joined unit
+    inherits, its own 52 input weights zero-padded to the encoder's N_IN inputs (the fixed law of
+    instruments/g5_readout_cells.pool_features) and scaled to the born encoder rows' mean L2 norm (a
+    fixed rule, never tuned; rows of joined units are left out, so joins do not move the target).
+    Disclosed: it is a linear approximation of a unit that computed rank latencies, and on the wake
+    tick it weights percept dimensions unrelated to the text code. REFUSED: a unit with no input."""
+    from snn_data_lake.reservoir.recurrent_pool import N_IN, mean_row_norm, rescale_rows
+
+    padded = np.zeros((1, N_IN))
+    padded[0, : len(unit.w_in)] = unit.w_in
+    born = [i for i in range(pool.n) if i not in pool._joined]
+    return rescale_rows(padded, mean_row_norm(pool.w_in[born]))[0]
+
+
 def join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag):
     """An admitted fed unit becomes pool unit N (RULING items 5-7). The join follows only from
     GrowthLoop's admission: a unit with no birth row on `ledger` (Ledger.known_unit) is REFUSED, as
