@@ -467,6 +467,26 @@ class NeurogenesisSelfImprove:
         #: n_added is pinned by test for the first fit only; the inherited-unit pin is owed
         #: before step 5 or 6 reads it.
         self.admission = None
+        #: ONE-GROWER T2 + T3 (growth/grower.py; record one-grower-t2t3-admission-1205.md r3): the
+        #: grower's ledger (None = journal nothing; the persisting Brain binds a view over its owner
+        #: store), each active row's unit id (aligned with W rows), the live journal {unit_id: row
+        #: digest} guard 2 checks against, migrated pre-ledger ids, and the last admission's report.
+        #: Only growth/grower.py writes _model / _unit_ids (static rule, unit_label_gate).
+        self.unit_ledger = None
+        self._unit_ids = []
+        self._unit_labels = {}  # {unit_id: label record} for the admitted active units
+        self._journal = {}
+        self._legacy_ids = set()
+        self._next_batch = 0
+        self._next_uid = 0
+        self.last_admission = None
+        self.last_restore = (
+            None  # rows restored, ledger units the lagging blob does not hold, legacy
+        )
+        #: a refused restart (guard 2 or a pre-ledger blob without the owner's migration go): growth
+        #: stays CLOSED for this process and the reason is named here; no repair row is written
+        self.growth_refused = None
+        self.growth_restore_faults = 0
         self.transition_refusals = {}  # the last hydration's refusal tally, by reason
         self.transition_write_refusals = 0  # observations refused because the sink did not land
         self._transitions_hydrated = False
@@ -655,10 +675,22 @@ class NeurogenesisSelfImprove:
     #   refit consults. distinct-from: faculties/percept_surprise.py -- records an A/B attribution.
     #   distinct-from: readout/growable_readout.py -- re-seeds an optimizer. Phrase overlap
     #   on 'measure'/'held-out'/'fresh' only. All sites read.
+    def _next_unit_id(self):
+        """One past every unit id this engine issued and every id in its ledger (births and migrated
+        legacy rows), so a percept id never collides with a taught unit on the same lake.
+        ponytail: a full ledger scan per refit (the Ledger's own known-id check scans the same rows)."""
+        hi = max(self._next_uid, max(self._journal, default=-1) + 1)
+        if self.unit_ledger is not None:
+            ids = [r["unit_id"] for r in self.unit_ledger.rows() if "unit_id" in r]
+            hi = max(hi, max(ids, default=-1) + 1)
+        return hi
+
     def _refit(self):
         """Grow a fresh NG-SNN on the buffer (percept_{t-1} -> category_t) and measure next-category
         prediction accuracy on a HELD-OUT recent slice (never used in the fit), beside the
         slice's own majority and persistence floors."""
+        if self.growth_refused is not None:  # a refused restart closes growth (fails safe)
+            return
         n = len(self._buf_x)
         holdout = refit_holdout(n)
         # a prediction needs at least two categories to tell apart, and at least as many
@@ -731,46 +763,48 @@ class NeurogenesisSelfImprove:
         # to drop. Without it, seeding makes the substrate monotonically grow -- accumulation with no
         # way out is the unbounded-growth failure this project has hit three times, so the prune ships
         # WITH the growth rather than after it.
-        # PLACEMENT, part 1 of 2: the units this refit ADDED get a cortical home. `fit(init_W=...)`
-        # keeps the inherited units as the LEADING rows, so index identity survives growth and the
-        # new units are exactly the tail. Each is born into a layer drawn from H01's measured
-        # occupancy with a Dale sign fixed at birth (growth/placement).
-        placed_before = list(self._placement)
+        # PLACEMENT AND IDENTITY now ride with ADMISSION (one-grower T3, growth/grower.py): the fit's
+        # NEW survivors are labelled by `place_labeled` with the incumbent seed (roles=None gives
+        # exactly the `place` draw this block used to make), gated, journaled and installed by
+        # `admit_percept`, which also FOLLOWS THE SURVIVORS (placement and unit ids re-indexed by the
+        # prune's mask). `fit(init_W=...)` keeps the inherited units as the LEADING rows, so the new
+        # units are exactly the tail; NGSNN.n_seeded says how many were inherited (0 on a cold start).
+        from snn_data_lake.growth.grower import admit_percept, label_percept
+
         pruned_before = getattr(self, "_pruned", 0)  # a refused post slot restores it too
         n_before = len(self._placement)
         n_after_fit = int(model.n_units)
-        if n_after_fit > n_before:
-            from snn_data_lake.growth.placement import place
-
-            # seed varies with the engine seed AND how many units already exist, so successive
-            # births are not carbon copies of the first batch while staying deterministic
-            self._placement.extend(
-                place(n_after_fit - n_before, seed=(self.seed * 1_000_003) + n_before)
-            )
-        elif n_after_fit < n_before:  # cold start / width mismatch -> the substrate was replaced
-            self._placement = self._placement[:n_after_fit]
-
+        inherited = min(int(getattr(model, "n_seeded", 0)), n_before)
         self._pruned = model.prune_unearned(x_tr, y_tr)
-        # PLACEMENT, part 2 of 2: FOLLOW THE SURVIVORS. `prune_unearned` drops columns, so without
-        # this every placement after the first prune would describe a DIFFERENT neuron -- a Dale
-        # sign assigned at birth would silently migrate, which is the integrity failure this whole
-        # structure exists to prevent. The count alone (`self._pruned`) cannot do it; the survivor
-        # mask can.
         keep = getattr(model, "last_keep", None)
-        if keep is not None and len(self._placement) >= max(keep, default=-1) + 1:
-            self._placement = [self._placement[i] for i in keep]
+        survivors = list(keep) if keep is not None else list(range(n_after_fit))
         if self.admission is not None:
-            survivors = keep if keep is not None else range(n_after_fit)
             n_added = sum(1 for i in survivors if i >= n_before)
             # n_added counts the fit's NEW survivors only (index >= n_before); an inherited unit the
             # prune drops is not subtracted. Pinned for the first fit only; a test with an inherited
             # unit pruned is owed before step 5 or 6 reads n_added.
             if not self.admission("post", n_added):  # refused whole: the fit is not adopted
-                self._placement = placed_before
                 self._pruned = pruned_before
                 if self._model is not None:
                     self._row_for_kept_model(x_te, y_te, va_list)
                 return
+        labels, ticket, batch_id = label_percept(
+            self,
+            n_before=n_before,
+            n_after_fit=n_after_fit,
+            survivors=survivors,
+            inherited=inherited,
+        )
+        admit_percept(
+            self,
+            model,
+            labels,
+            ticket,
+            batch_id=batch_id,
+            survivors=survivors,
+            inherited=inherited,
+            placed=list(self._placement),
+        )
         pred = model.predict(x_te)
         self._record_decide(model, len(va_list))
         acc = (pred == y_te.to(model.device)).float().mean().item()
@@ -792,8 +826,8 @@ class NeurogenesisSelfImprove:
         # therefore a BOUNDED hold (one model, not a growing list) but a NEW resident cost, and the
         # per-refit replacement is what keeps it bounded. Do NOT accumulate models here: the
         # accumulation question belongs to the persistence layer, where it can be measured, and P1
-        # forbids answering it with a magic cap.
-        self._model = model
+        # forbids answering it with a magic cap. (one-grower T3: the model was INSTALLED above by
+        # growth/grower.admit_percept, the one writer, before scoring.)
         self._batch_beta = model.beta.detach().clone() if model.beta is not None else None
 
     # distinct-from: faculties/jepa_world_model.py -- predictor bound on a latent model.
@@ -920,9 +954,15 @@ class NeurogenesisSelfImprove:
         from snn_data_lake.growth.placement import LAYER_NAMES
 
         placed = self._placement[: int(self._n_units)]
+        # one-grower T3: each row's unit id, OPTIONAL (same additive contract). Every blob an admitted
+        # engine writes carries it, which is how a restart tells pre-ledger growth apart; a model
+        # installed outside the admission (a test poking _model) has no ids and writes none.
+        ids = self._unit_ids if len(self._unit_ids) == int(m.W.shape[0]) else None
+        extra = {} if ids is None else {"unit_ids": np.array(ids, dtype=np.int64)}
         buf = io.BytesIO()
         np.savez(
             buf,
+            **extra,
             fmt=np.array(self.GROWTH_FORMAT),
             W=m.W.detach().cpu().numpy(),
             b=m.b.detach().cpu().numpy(),
@@ -986,13 +1026,18 @@ class NeurogenesisSelfImprove:
         )
         return buf.getvalue()
 
-    def restore_growth_state(self, blob):
+    def restore_growth_state(self, blob, *, position=None, migrate_legacy=False):
         """Rebuild the retained substrate from `growth_state_bytes`. True if restored.
 
         Refuses rather than half-restores: a wrong format tag, a missing array or a shape that does
         not agree with itself leaves the engine exactly as it was. A persistence path that silently
         produces a partly-populated model is worse than one that does nothing, because the accuracy
-        beside it would then describe weights that are not there."""
+        beside it would then describe weights that are not there.
+
+        One-grower T2: the install goes through growth/grower.restore_percept (guard 2 against the
+        ledger when one is bound; a refusal fails safe and closes growth). `position` is the growth
+        record's lake position (recorded on migrated legacy rows); `migrate_legacy` is the owner's
+        explicit go for the one-time pre-ledger migration (HARD STOP: copies only until then)."""
         if not blob:
             return False
         import io
@@ -1020,6 +1065,7 @@ class NeurogenesisSelfImprove:
                 z_bb = z["batch_beta"] if "batch_beta" in z else None  # L1c: OPTIONAL
                 # optional -- absent in every blob written before `decide` had a prior to restore
                 z_pc = z["prior_class"] if "prior_class" in z else None
+                z_ids = z["unit_ids"] if "unit_ids" in z else None  # absent before the T3 cutover
         except Exception:
             return False
         if W.ndim != 2 or beta.ndim != 2 or b.ndim != 1:
@@ -1042,23 +1088,15 @@ class NeurogenesisSelfImprove:
         # stays None rather than becoming class 0 -- absence is a fact, not a default.
         if z_pc is not None and int(z_pc) >= 0:
             model.prior_class_ = int(z_pc)
-        self._model = model
-        # the instrument: the persisted batch beta when the blob carries it (L1c), else the only
-        # beta there is (a legacy blob: the online beta becomes the instrument until the next
-        # open-gate solve -- disclosed in the record)
-        if z_bb is not None and tuple(z_bb.shape) == tuple(beta.shape):
-            self._batch_beta = torch.tensor(z_bb, dtype=torch.float32, device=model.device)
-        else:
-            self._batch_beta = model.beta.detach().clone()
-        self._n_units = n_units
-        self._acc = acc
-        self.ticks = max(self.ticks, ticks)
-
-        # PLACEMENT comes back with the substrate, or is DERIVED when the blob predates it. Deriving
-        # rather than leaving it empty is deliberate: a restored brain whose units have weights but
-        # no laminar identity is half-restored, which this method's own docstring refuses to do. The
-        # derived placement is deterministic in `seed`, so the same old blob always reconstitutes the
-        # same structure -- it is a first assignment, not a guess that drifts per restart.
+        blob_ids = None
+        if z_ids is not None:
+            if len(z_ids) != W.shape[0]:
+                return (
+                    False  # ids that do not describe the rows: refuse whole, like any shape fault
+                )
+            blob_ids = [int(u) for u in z_ids]
+        # PLACEMENT from the blob (or DERIVED when the blob predates it): the no-ledger and legacy
+        # paths keep it; a ledger-bound restore takes each born unit's placement from its birth row.
         from snn_data_lake.growth.placement import LAYER_NAMES, place
 
         placed = None
@@ -1071,7 +1109,35 @@ class NeurogenesisSelfImprove:
                 ]
         except Exception:
             placed = None  # a malformed placement is DERIVED afresh, never half-applied
-        self._placement = placed if placed is not None else place(n_units, seed=self.seed)
+        if placed is None:
+            placed = place(n_units, seed=self.seed)
+        import hashlib
+
+        from snn_data_lake.growth.grower import restore_percept
+
+        if not restore_percept(
+            self,
+            model,
+            blob_ids,
+            placed,
+            blob_sha256=hashlib.sha256(blob).hexdigest(),
+            blob_position=position,
+            migrate=migrate_legacy,
+        ):
+            return False
+        # the instrument: the persisted batch beta when the blob carries it (L1c), else the only
+        # beta there is (a legacy blob: the online beta becomes the instrument until the next
+        # open-gate solve -- disclosed in the record)
+        if z_bb is not None and tuple(z_bb.shape) == tuple(beta.shape):
+            self._batch_beta = torch.tensor(z_bb, dtype=torch.float32, device=model.device)
+        else:
+            self._batch_beta = model.beta.detach().clone()
+        self._n_units = n_units
+        self._acc = acc
+        self.ticks = max(self.ticks, ticks)
+        # (PLACEMENT came back above, through restore_percept: from the blob, DERIVED when the blob
+        # predates it -- a restored brain whose units have weights but no laminar identity is
+        # half-restored -- or, ledger-bound, from each born unit's birth row.)
         # T047: the gate's evidence comes back with the substrate it governs (P4b -- a
         # restart is not amnesia). A malformed tail is DROPPED whole, never half-applied;
         # a pre-T047 blob restores with an empty trajectory, exactly today's behaviour.
@@ -1162,6 +1228,10 @@ class NeurogenesisSelfImprove:
             "live_accuracy": (self.live_correct / self.live_n) if self.live_n else None,
             "live_persistence": (self.live_persist / self.live_n) if self.live_n else None,
             "live_n": self.live_n,
+            # one-grower T3: the last admission's report (admitted, retired, identical rows, candidates
+            # drawn, migrated legacy units), and a refused restart's named reason (None = none)
+            "admission": self.last_admission,
+            "growth_refused": self.growth_refused,
         }
 
 

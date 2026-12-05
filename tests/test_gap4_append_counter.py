@@ -58,7 +58,7 @@ def _event(seq, x, cat):
     }
 
 
-STATE_KEYS = {  # the 17 keys of NeurogenesisSelfImprove.state(), hand-counted, none of them C
+STATE_KEYS = {  # the 19 keys of NeurogenesisSelfImprove.state(), hand-counted, none of them C
     "goal",
     "ticks",
     "observed",
@@ -76,6 +76,9 @@ STATE_KEYS = {  # the 17 keys of NeurogenesisSelfImprove.state(), hand-counted, 
     "live_accuracy",
     "live_persistence",
     "live_n",
+    # one-grower T3 (2026-12-05): the admission report and a refused restart's reason; neither is C
+    "admission",
+    "growth_refused",
 }
 
 
@@ -140,7 +143,7 @@ def test_c_stays_out_of_state():
     engine = _engine()
     _observe(engine, 8)
     # The whole key set is pinned, so a key under ANY name (state()["C"], "n_transitions") fails.
-    assert len(STATE_KEYS) == 17  # hand-counted
+    assert len(STATE_KEYS) == 19  # hand-counted
     assert set(engine.state()) == STATE_KEYS
 
 

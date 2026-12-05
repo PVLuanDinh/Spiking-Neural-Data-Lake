@@ -412,8 +412,15 @@ class Brain:
         device="cuda",
         self_history_path=None,
         persist=None,
+        migrate_legacy_growth=False,
     ):
         self._seed = int(seed)
+        # one-grower T2 (record one-grower-t2t3-admission-1205.md r3, section 7): the owner's explicit
+        # go for the ONE-TIME migration of pre-ledger percept growth into the lake. HARD STOP: it writes
+        # permanent rows once; the first live-lake run needs the owner's go-ahead and a backup of
+        # brain_lake.bin first. Default False: a ledger-bound restart that finds pre-ledger growth
+        # fails safe (no grown model, growth closed, named in neuro state) and the lake is untouched.
+        self._migrate_legacy_growth = bool(migrate_legacy_growth)
         self.route_consumption = True
         self._route_pending = None
         self._lake_path = lake_path  # API parity; LiveBrain owns its WM lake
@@ -1743,11 +1750,24 @@ class Brain:
             # never protected it: a cold subprocess has a WIDER window than a warm in-process build.
             # It also makes NORD_PERSIST=0 a real off-switch -- the save was gated and the load was
             # not, so the documented "hermetic" mode restored state it refused to write.
+            # ONE-GROWER T2 (O-B, Luan 2026-12-05): the grower's ledger is a view over THIS Brain's
+            # owner GoalStore on THE lake (2.12a lifted for the Brain-owned instance only), bound
+            # BEFORE the restore so guard 2 checks the blob against the birth rows. A non-persisting
+            # Brain has no owner store: no ledger, and its grower journals nothing. The view carries
+            # no budget values: the percept problem writes births and retirements only (T2 + T3).
+            store = getattr(self, "_g9_store", None)
+            if self._persist and store is not None:
+                from snn_data_lake.growth.growth_loop import Ledger
+
+                eng.unit_ledger = Ledger._over_owner_store(store, None)
             if self._persist:
                 try:
                     from snn_data_lake.substrate.home import load_growth
 
-                    eng.restore_growth_state(load_growth())
+                    blob, position = load_growth(with_position=True)
+                    eng.restore_growth_state(
+                        blob, position=position, migrate_legacy=self._migrate_legacy_growth
+                    )
                 except Exception:  # a broken or absent record must never block brain construction
                     pass
             return eng

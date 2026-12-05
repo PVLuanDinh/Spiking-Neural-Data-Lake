@@ -6,6 +6,8 @@ from dataclasses import replace
 import pytest
 from test_r2_replay_hydration import _close_for_restart, _private_brain, _restart, _semantic
 
+from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+
 
 def _bind(brain, *, n=2, origin="born", arm="RSTDP_BRAIN", population=None, routing=None):
     from snn_data_lake.growth.grown_code import GrownUnit
@@ -29,7 +31,10 @@ def _bind(brain, *, n=2, origin="born", arm="RSTDP_BRAIN", population=None, rout
     births = []
     if origin == "born":
         admission = make_admission(
-            site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=9000
+            site=(0.5 / 14, 1.5 / 4),
+            centre_um=(0.0, 0.0),
+            density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+            seed=9000,
         )
         rows, ticket = admission(
             units,
@@ -88,7 +93,10 @@ def _admit(brain, ledger, actor):
 
     new = replace(actor.units[0], unit_id=max(u.unit_id for u in actor.units) + 1)
     admission = make_admission(
-        site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=9000
+        site=(0.5 / 14, 1.5 / 4),
+        centre_um=(0.0, 0.0),
+        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        seed=9000,
     )
     pid, batch = actor.factory["problem_id"], ledger.next_batch_id()
     labels, ticket = admission(

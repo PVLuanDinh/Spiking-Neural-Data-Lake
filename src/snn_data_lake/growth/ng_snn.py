@@ -327,6 +327,10 @@ class NGSNN:
         # fit has run, and `decide` then falls back to the bare argmax rather than inventing a prior
         # -- an untrained model has no majority to answer with, and absence is a fact (T046a).
         self.prior_class_ = None
+        #: one-grower T3: candidates drawn by fit on this instance (guard 4: counted beside admitted spend)
+        #: and whether prune_unearned has run on it (guard 1: adoption only after the prune)
+        self.candidates_drawn = 0
+        self.pruned = False
         self.last_abstentions_ = 0  # rows `decide` ANSWERED FROM THE PRIOR on its last call
         self.last_unanswerable_ = 0  # silent rows it could NOT answer (no prior) -- the defect
 
@@ -405,6 +409,9 @@ class NGSNN:
         The final re-solve below means the returned model is always self-consistent whatever is cut.
         """
         self.last_keep = None  # set to the survivor column list only when a prune actually happens
+        self.pruned = (
+            True  # one-grower T3 guard 1: the prune RAN (whether or not it cut); admission reads it
+        )
         if self.W is None or self.beta is None or int(self.W.shape[0]) <= 1:
             return 0
         X = X.to(self.device).float()
@@ -586,6 +593,9 @@ class NGSNN:
             # form admitted a DEAD unit whose all-zero readout answered class 0 (accuracy 0.0 against a
             # majority floor of 0.3-0.7); both tests are exact equalities on the scoring rows (P1).
             pool = _lc.draw_and_score(self, d, Xsel, Esel, enorm, thresh, int(W.shape[0]))
+            self.candidates_drawn += int(
+                pool.W.shape[0]
+            )  # T3 guard 4: candidates computed, reported
             allW, allb = pool.W, pool.b
             keep = _lc.select_block(pool, delta, l_max - W.shape[0], int(W.shape[0]))
             if not keep:  # nothing contributes -> saturate

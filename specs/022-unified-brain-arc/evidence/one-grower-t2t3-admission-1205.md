@@ -138,3 +138,40 @@ pinned to the operator's machine; they fail in the cloud container even on the u
     `migrate_legacy_growth=True`; without it, a ledger-bound restart that finds pre-ledger growth fails safe (no grown
     model, growth closed, named fault, lake untouched). The first restart on the live lake needs the owner's go-ahead
     and a backup of brain_lake.bin first. Nothing in this build passes that flag.
+
+## 8. As built (2026-12-05), with what changed from the text above (for reviewers A and B)
+
+- **Guard 2 at a restart is a SUBSET check, not equality (GUARD CHANGE, needs a reviewer read).** Brain saves the
+  growth blob at sleep entry and on close (`_flush_growth`), while refits run during sleep, so the blob always lags
+  the ledger by the refits since the last save. An exact check would refuse every ordinary restart. As built
+  (`grower.check_restored`): every blob row pairs by position with a journaled unit of the same (id, digest) (births
+  ever written, plus migrated legacy units), ids unique; journaled units absent from the blob are the lag window,
+  COUNTED (`engine.last_restore["lag_units"]`), never refused and never repaired. Reds kept: changed row, swapped ids,
+  unknown id, post-cutover blob with no births. Lost: a unit retired after the blob was saved comes back live (it is
+  in the blob); units born after the save are lost at restart and stay "born, never retired" in the ledger. The
+  alternative (save the blob after every adoption, then check exactly) changes Brain's save cadence and lake growth;
+  not taken without a ruling. Guard 2 at adoption (`check_active`) is exact as written.
+- **Placement byte-identical.** `place_labeled(roles=None)` with the incumbent seed gives exactly the old `place`
+  draw. Measured in the cloud: growth fingerprint and placement equal to the base branch at every 20-tick checkpoint,
+  seeds 7 and 9000-9002, 600 ticks (relative check; the absolute T0/T1 pins are the operator's machine's).
+- **D-716 dispositions.** Closed: `record_units(encoder=)` now has its production caller. NOT closed: the post slot
+  (`engine.admission`) still has no production setter (the budget half, GAP4 step 10).
+- **Gate tables.** Creation debt 2 -> 1 (the refit row retired; the restore row stays for blobs that predate
+  placement). Row-growth debt 2 -> 0: `NGSNN.fit` is the one named CANDIDATE_COMPUTATION exemption; ng_snn's
+  `_novelty_control` moved to the out-of-scope list (a self-check harness arm, never adopted). GROWN_SEGMENTS'
+  percept admit point is `grower.admit_percept` (ticket spent first); the taught segment keeps `admit_rows`.
+  KNOWN_PROVISIONAL holds the two dated rows (placement, legacy migration), red past 2026-12-31 or when stale.
+  New static rules: density literals (GAP4 r21 6.4), one writer of the engine's `_model` / `_unit_ids`.
+- **Found by the one-writer rule:** `instruments/readout_staleness._plant_once` (L1b-STALE's PLANTED control)
+  rotates a throwaway engine's W on purpose. Listed as a reviewed write; guard 2 now refuses that engine's next
+  adoption, so a re-run of that arm fails closed. Disclosed, not worked around.
+- **Lock 3 (no reader of a provisional placement)** is not enforced at runtime in this build: today no code reads
+  a percept unit's position or region (growth_coverage_gate's disclosure line), and the dated debt row reds on
+  2026-12-31. A runtime refusal in `labels_by` is owed before any reader is added.
+- **A placement override that breaks the label gate now stops growth.** `test_placement_charge_null`'s neuter arm
+  used the constant (0.5, "Layer 2"), which the gate refuses (0.5 is Layer 3 depth); its constant is now
+  (0.2, "Layer 2"). The null claim is unchanged.
+- **Persisting Brain with no owner store.** If R2's boot leaves `_g9_store` None, the grower runs with no ledger;
+  the next ledger-bound restart then refuses its blob (no births). Fails safe, disclosed.
+- **Duplicates measured.** Identical rows appear (seed 7: 2 at the last adoption of 600 ticks); counted in
+  `state()["admission"]["duplicate_rows"]`.

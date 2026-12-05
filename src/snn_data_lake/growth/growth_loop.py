@@ -40,7 +40,7 @@ from snn_data_lake.gates.unit_label_gate import LABEL_FIELDS, require_admissible
 from snn_data_lake.growth.grown_code import apply_unit_row
 from snn_data_lake.growth.growth_stop import GrowthStop
 from snn_data_lake.growth.learning_progress import GoalStore, fold_view
-from snn_data_lake.growth.placement import place_labeled
+from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2, place_labeled
 from snn_data_lake.substrate.home import LiveHomeRefused, assert_not_live_home
 
 GRADIENT_CLAIM = {
@@ -156,6 +156,11 @@ class Ledger:
 
     def units(self):
         return [r for r in self._store.events() if r.get("kind") == "unit"]
+
+    def rows(self):
+        """Every row of this ledger's lake class in lake order (one-grower T2's restart fold reads the
+        ORDER of births against legacy rows)."""
+        return self._store.events()
 
     def _problem_rows(self, problem_id):
         return [
@@ -280,7 +285,7 @@ class Ledger:
         unit_id = _int_id(unit_id, "unit_id")
         return any(r["unit_id"] == unit_id for r in self.units())
 
-    def record_units(self, units, labels, problem_id, batch_id, *, encoder=ENCODER):
+    def record_units(self, units, labels, problem_id, batch_id, *, encoder=ENCODER, extra=None):
         """One batch of birth rows, each carrying its unit's G7 LABEL (the journal is the one birth record that
         `classify_restored` and `check_saved` read). A duplicate id (within the batch or already journaled), a
         label that is not this problem's/batch's or a unit sign that is not its label's refuses the WHOLE batch
@@ -291,7 +296,11 @@ class Ledger:
         expires 2026-12-13 (decision row D-716): the non-default `encoder` arm has no
         production caller until GAP4 O1O7 verdict BUILD ORDER step 5 (= r11 section 12 step 6,
         the grower.py admission body) binds it; step 6 must show both the UNSOLVED and SOLVED
-        arms or the keyword is deleted, not parked."""
+        arms or the keyword is deleted, not parked.
+
+        `extra` ({unit_id: {field: value}}, optional; one-grower T3) adds fields to a unit's birth row
+        (the percept admission's row digest, placement source and placement inputs). A field the row
+        already writes is refused, so `extra` can never overwrite the birth record itself."""
         if not isinstance(encoder, str) or not encoder:  # birth rows are immortal
             raise LedgerError(
                 f"problem {problem_id!r}: encoder must be a non-empty str, got {encoder!r}"
@@ -320,6 +329,14 @@ class Ledger:
                     f"unit {u.unit_id}: its label (problem, batch, sign) is not this batch's / this unit's"
                 )
         rows = [self._birth_row(u, by_id[u.unit_id], problem_id, batch_id, encoder) for u in units]
+        for row in rows:
+            add = (extra or {}).get(row["unit_id"], {})
+            clash = sorted(set(add) & set(row))
+            if clash:
+                raise LedgerError(
+                    f"unit {row['unit_id']}: extra fields {clash} would overwrite the birth row"
+                )
+            row.update(add)
         for row in rows:  # every row serialises BEFORE any is appended (the lake is immortal)
             json.dumps(row, allow_nan=False)
         for row in rows:
@@ -1244,7 +1261,10 @@ def main():
 
     values = BudgetValues(first=52, beta=1.5)
     admission = make_admission(
-        site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=9000
+        site=(0.5 / 14, 1.5 / 4),
+        centre_um=(0.0, 0.0),
+        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        seed=9000,
     )  # fixture values
 
     def Loop(*a, **k):

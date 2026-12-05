@@ -58,8 +58,10 @@ def _run(arm):
     try:
         if arm == "neuter_place":
 
+            # one-grower T3: placement now passes the label gate, which refuses a layer that
+            # disagrees with its depth, so the constant is a gate-consistent one (0.2 is Layer 2)
             def constant_place(n_units, seed=0, region="cortex"):
-                return [(0.5, "Layer 2", 1)] * n_units
+                return [(0.2, "Layer 2", 1)] * n_units
 
             placement.place = constant_place
         with throwaway_home():
@@ -137,7 +139,7 @@ def test_placement_is_write_only_on_the_live_path():
 
     # THE NULL: placement replaced by constant tuples changes NO downstream key.
     neutered, _, placed_n = _run("neuter_place")
-    assert placed_n and all(p == (0.5, "Layer 2", 1) for p in placed_n), (
+    assert placed_n and all(p == (0.2, "Layer 2", 1) for p in placed_n), (
         f"the neuter did not reach the engine (placements are not the constant tuple): {placed_n}"
     )
     assert placed_n != layers_a, "the neuter is indistinguishable from the drawn placement"

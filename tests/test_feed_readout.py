@@ -14,6 +14,7 @@ from snn_data_lake.growth.feed_readout import (
 from snn_data_lake.growth.grown_code import GrownUnit, latencies
 from snn_data_lake.growth.grown_feed import feed_drive
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
+from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
 from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner, text_features
 from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool
 
@@ -305,7 +306,10 @@ TUNED = {"k": 8, "w": 0.25, "lambda": 0.9, "g": 4, "T_in": 1}
 JOIN_VALUES = BudgetValues(first=52, beta=1.5, k_max=3)
 # FIXTURE site/centre/density: tests/test_growth_loop.py's admission values (G7's test values)
 JOIN_ADMISSION = make_admission(
-    site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=9000
+    site=(0.5 / 14, 1.5 / 4),
+    centre_um=(0.0, 0.0),
+    density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+    seed=9000,
 )
 
 
