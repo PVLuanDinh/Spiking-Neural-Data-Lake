@@ -35,7 +35,8 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | 25 | G5 Part D1 campaign instrument | claude/project-thread-2qdymg @962b217 | main, +12/-0, independent | see 2c | docs/handoff/G5-BATTERY-OWED-1205.md @1be9bc3 |
 | 26 | G6 (d) p4build rebased onto landing | claude/g6-p4build-rebased-1205 @5bc770d5 | landing @85be9325 (104 of 108) | test_g6_p4.py, test_g6_mask_committed.py, test_unit_label_gate_d20.py never run locally; dormancy fix 5bc770d5 checked (gate + 3 dormancy test files) | this file |
 | 27 | T102 R1 campaign apparatus (G5 cloud thread) | claude/r1-campaign-1205 @bef8513 | (ask thread) | see its log | docs/handoff/R1-BATTERY-OWED-1205.md (PR 27) |
-| -- | G9 prereg re-cut (CI1 thread) | claude/g9-recut-1205 @1ddb96e4, LOCAL, push awaits Luan | -- | doc gates at least (ask thread) | -- |
+| 29 | G9 prereg re-cut (CI1 thread), docs only | claude/g9-recut-1205 @1ddb96e4 | on claude/g9-prereg-1029 @631baa85 | doc gates | -- |
+| 28 | G10 recursive self-improvement plan amendment (new TOP row; in reviewer debate, nothing decided) | (see PR 28) | -- | doc gates; build rows owed once decided | -- |
 | -- | Brain-side reservoir_shape switch (no PR) | claude/riw-brain-shape @44b463f9 | on origin, +32 | full battery incl. test_brain_five_arm_matches_t0, reservoir restart + rebuild gates, lake_rebuild_gate; LANDS ONLY IF A CELL PASSES | BATTERY-OWED-RIW.md |
 
 ### 2b. Journal reader parts (PR 20 / PR 22 line), relayed 2026-12-05
@@ -221,8 +222,8 @@ Conflict risk worth reading before composing (not yet checked): PR 17 vs PR 23 b
 PR 25 (AMD-1, pool through the brain factory) vs the reservoir ruling (posed path = per-episode deepcopy of
 brain.reservoir, F32); PR 22/20 vs PR 26 (both touch the journal/learner_events read path).
 
-**Expected new top row:** recursive self-improvement plan amendment (cloud thread "Add recursive self-improvement to the
-engine plan"; Luan made it the top goal). Row added when it reports.
+**New top row G10:** recursive self-improvement (Luan made it the top goal), draft PR 28, in reviewer debate; nothing
+decided, nothing built.
 
 ## 4. Engine-plan parts no open PR builds (for assignment; whether a thread is already on it is the coordinator's call)
 
@@ -254,6 +255,7 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     FR-037..040): OPEN per CLAUDE.md's combined-plan handoff.
 
 ## 5. Change log
+- 2026-12-05 09:20Z: PR 28 (G10 RSI, top row) and PR 29 (G9 re-cut).
 - 2026-12-05 09:15Z: F32 lines; PR 27 (T102); G9 re-cut branch (local).
 - 2026-12-05 09:05Z: PR 16 lines (2l) + AGN-first ordering constraint; PR 14 729ed3a2; RSI top row expected.
 - 2026-12-05 09:00Z: PR 24 lines (2j); PR 26 per-round lines (2k); heads PR 14 7528c8d6, PR 24 408a0ad, PR 25 962b217; R1 branch; G9 re-cut with CI1.
