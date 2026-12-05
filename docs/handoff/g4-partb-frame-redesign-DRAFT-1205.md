@@ -230,3 +230,14 @@ Both accept the chord-vs-arc correction. Folds A (margin per distance bin, at th
 until the W1 row exists, and that row carries its own dated line when opened. With the folds committed, the planted
 stage on 10900-10947 under `--frame euclid` runs with no further round; A+B read the planted result before the
 single H01 read on 10350-10357.
+
+## 10. RECORD -- F3 planted stage (2026-12-05 21:07-22:25Z, head 84cf4abf)
+
+Rows: specs/022-unified-brain-arc/evidence/g4-partb/planted-f3-1205.json; record RECORD-partb-f3-planted-1205.md.
+**The F3 planted stage does not hold:** gauss100 and pathway_flat read RED_PATHWAY_FLAT_REGION (region block 0),
+and the pathway-width gate is not sighted (P-G state -1). flat_validation and exp100 hold. So no H01 read under F3;
+**10350-10357 stay unread**, and per 4 item 4 / 8.1 Part B ends REFUSED and the density question goes to the owner.
+Verified mechanism for the pooling gate: the planted pathway cells (bands 1 <-> 3) have no Euclidean pair closer than
+250 um (radial gap ~790 um), against 170,910 tangential pairs under 60 um, so pathway widths are invisible in 3-D
+distance on H01's geometry. Region block 0's failures (2 of 8 seeds per row, huge negative held-out G-F) are not
+diagnosed.
