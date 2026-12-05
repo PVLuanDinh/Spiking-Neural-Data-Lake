@@ -469,3 +469,10 @@ Decided by reviewers A and B in round 1 (same position, option (i) of section 17
 Unchanged by the close: the engine finding on the train-RMSE stop (owner list, its own expected-fail
 test and owed checks) and the named dependency of section 9a.
 
+Confirmed by A and B at b4c86346 (removal with history kept accepted; B: P8 does not apply because the
+code was never adopted or tested as a mechanism). Their two conditions, stated: (1) the last commit
+holding the T13 code is 2fe51a51 (item 4 above); (2) a revival comes ONLY as a new design row with fresh
+seeds that inherits both dev blocks (9752-9759 and 9760-9767) as exposed, NEVER by a revert or by
+restoring the code in place. Board: SEEDS.md at 100 lines, sha256
+a54c01501507fc076ca04f9a1c423ef0829660a9bb5c00fca55b4921970efd9b; L92 and L93 RELEASED UNSPENT, L91 and
+L99 SPENT, all citing the close at b4c86346.
