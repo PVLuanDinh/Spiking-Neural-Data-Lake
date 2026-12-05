@@ -237,7 +237,10 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-11-29/D14: gates.reservoir_rebuild_gate is a REGIONS row only (never LEGACY_REGIONS),
     # differing from its region, so _MOVED gains exactly that name: 340 + 1 = 341 (measured on
     # the merge of origin/main 64fe17cb).
-    assert len(S._MOVED) == 341 and "claustrum" not in S._MOVED
+    # 2026-12-05/R1 campaign (claude/r1-campaign-1205): instruments.r1_campaign is a REGIONS row
+    # only: 341 + 1 = 342. (PR 25's g5_part_d_campaign makes the same +1: whichever lands second
+    # re-pins 343.)
+    assert len(S._MOVED) == 342 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

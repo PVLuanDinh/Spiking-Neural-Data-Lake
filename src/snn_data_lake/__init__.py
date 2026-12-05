@@ -356,6 +356,8 @@ REGIONS = {
         "port_charge_probe",
         # specs/022 T102 (R1): the bounded-recall audit's generator-side oracle, workload generator, I2/I3-I7 probes; brain-free core only
         "recall_audit",
+        # specs/022 T102 (R1) A4: the campaign driver -- the arms through the real brain, B1/B2/B5, restore census, seed admission; bare == brain-free self-check
+        "r1_campaign",
         # specs/022 T063: the three-arm seeded/random/wrong drift harness with SC-006's two reds, PLANTED and FROZEN; bare == the offline self-check
         "prior_drift_harness",
         # specs/022 L1b-STALE (T121, LS-R1): the readout-staleness instrument (shadow re-solve, calibration, OJA/RAND operators, drift and null-split readings); bound to evidence/d1-readout-staleness.md; bare == brain-free self-check
