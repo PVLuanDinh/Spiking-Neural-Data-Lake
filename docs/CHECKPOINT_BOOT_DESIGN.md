@@ -225,6 +225,24 @@ This section supersedes r1 wherever they differ.
    **For the ask to Luan (B's medium):** after a real power loss, a torn tail will often hold stale
    bytes whose length reads above the cap, so boot refuses where it used to cut, and recovering can
    need the one-shot override. Safe direction, but a crash can now stop the brain until Luan answers.
+   **For the restart ask: one-time skills import at first boot** (read-only check on Luan's machine,
+   2026-12-05). The live daemon has not run since 2026-10-15 (daemon.watermark lake_bytes
+   3,456,242,033, head 7d5efd77, clean). The port that moved skill arrays into lake records is
+   bebdd0e2 (Oct 25, on main), so the live home still holds them as legacy files under `skills/`:
+   discovered-0/1/2, language, math, physics (0.97-3.57 MB each), open_world (1,867 B), plus
+   `language_acq.npz` (24,736 B), about 17.4 MB. The FIRST boot of any post-Oct-25 build imports each
+   once (`home._migrate_sidecar`, on first read) as a named-state record: six records of 0.97-3.57 MB,
+   4x-15x today's largest frame, then one per studied domain per night. That is a one-time write to
+   the real lake and part of the first-live-boot ask.
+   - *Cap accounting covers it:* the import goes through `save_named_state` -> `BinLog.append`, so
+     the cap check and `CAP_EVENTS` apply. All are far under the 8 MiB report line; a legacy file
+     above 64 MiB would raise, be counted in `lake_cap_refused`, and stay under its own name
+     (`_retire_sidecar` renames only after the record is in the lake), so nothing is lost.
+   - *Crash mid-import:* `append` writes the frame in one write plus fsync, so a crash leaves at most
+     one partial frame whose length field is the real length (<= 3.57 MB, under the cap) or zeros:
+     the next boot cuts it into `<lake>.torn.<offset>` rather than refusing, and since the legacy file
+     was not yet renamed, that boot imports it again. Only stale non-zero bytes after a power loss
+     could read as an over-cap length and refuse (B's medium above).
 2. **One measurement before the first checkpoint commit**: boot with the eight walks merged into one
    pass, same lake copy, keeping piece 2's bounded memory. If it meets the bar (<= 50% of today's boot)
    the checkpoint waits, with a pinned trigger to come back (a boot time on the live lake: a merged pass
