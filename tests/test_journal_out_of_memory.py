@@ -434,3 +434,24 @@ def test_strict_replay_with_kinds_skips_other_kinds_but_still_checks_their_bytes
             f.write(b"3")
         with pytest.raises(ValueError, match="prefix changed"):
             list(home.strict_episode_replay(proof, frozenset({"turn"})))
+
+
+# ---- walk count of one reopen (design build step 1) ----------------------------------------------
+
+
+def test_one_reopen_walks_the_lake_at_most_six_times(monkeypatch):
+    """Every BinLog walk of a persisted reopen, counted at runtime (in-process, so construction and
+    the named-state index are already warm; a fresh process adds the construction pass and one index
+    walk). Today: strict pass 1 + 3 re-walks, load_growth, _restore_episodes = 6. RED: a
+    KnowledgeLog or coalition count that walks instead of reading the tag counter (C2) adds one."""
+    from snn_data_lake.engine import brain as B
+
+    walks = []
+    real = BinLog.replay
+    with home.throwaway_home():
+        B.make_brain(seed=0, persist=True).close()
+        monkeypatch.setattr(
+            BinLog, "replay", lambda self, upto=None: walks.append(1) or real(self, upto)
+        )
+        B.make_brain(seed=0, persist=True).close()
+    assert len(walks) <= 6, len(walks)
