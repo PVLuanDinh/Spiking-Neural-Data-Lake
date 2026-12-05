@@ -125,3 +125,12 @@ def test_two_homes_reach_the_scorer(tmp_path):
     assert _closed(store)[0]["solved"]
     with pytest.raises(se.Unsealed):
         se.administer(tmp_path / "copy" / "exam", homes, _job("x"), se._fixture("rote"))
+
+
+def test_the_driver_measures_the_examinees_cpu_time(tmp_path):
+    store, home = tmp_path / "exam", tmp_path / "home"
+    _, got = se.administer(store, home, _job("rote"), se._fixture("rote"))
+    assert got["examinee_cpu_s"] > 0 and set(got) == {"rows", "head", "examinee_cpu_s"}
+    assert se.read_scores(store, got)  # the receipt still checks the chain
+    _, gone = se.administer(store, home, _job("quit"), se._fixture("quit"))
+    assert gone["examinee_cpu_s"] is None or gone["examinee_cpu_s"] >= 0

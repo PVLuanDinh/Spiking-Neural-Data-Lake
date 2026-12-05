@@ -243,7 +243,7 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 | the driver that copies an arm's home for a sitting and discards it, with red 13 | this thread, on the generation harness (`engine_generation.py`, the G5 thread) |
 | DONE 2026-12-05: candidate kind "setting" with its reds (ranges still unpinned, so none is legal) | this thread |
 | the tick counter that enforces B, harness code in the brain's process (red 15). BLOCKS every claim run | the generation harness (`engine_generation.py`, the G5 thread) |
-| driver-measured examinee CPU time (must work on the owner's Windows machine) and units admitted per sitting, with margins from the pilot's spread | this thread, with the pilot |
+| DONE 2026-12-05: the driver reads the examinee's CPU seconds at the end of each sitting (`sealed_exam.administer`, through psutil, so it works on the owner's Windows machine; the examinee's own child processes are not counted). OWED: units admitted per sitting, and both margins from the pilot's spread | this thread, with the pilot |
 | DONE 2026-12-05 on scratch lakes: the settings source and the archive rows (name, before, after, generation, source, schema, kind) in `infra/brain_native_selfbuild.py`; the fold is the only reader, no cache frame yet; the real lake is refused in code | this thread |
 | a cache for the settings fold (today it reads the whole archive per listing); REQUIRED before any long run | this thread |
 | the binding sites: where the brain READS each setting from the fold (census section 3), on the composed head | this thread |

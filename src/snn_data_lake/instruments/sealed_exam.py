@@ -22,7 +22,8 @@ head digest) to record in the campaign record; `read_scores(store, receipt)` ref
 
   serve(...)        the scorer side (`python -m snn_data_lake.instruments.sealed_exam serve STORE HOME`)
   take(...)         the examinee side: `teach(turns)` on teach turns, `route(turns)` on read turns
-  administer(...)   the driver: spawns both, relays, returns (taught presentations acked, receipt)
+  administer(...)   the driver: spawns both, relays, returns (taught presentations acked, receipt); the receipt
+                    also carries the examinee's CPU seconds as the driver measured them (the compute guard)
   read_scores(...)  the ANALYSIS side: the rows, after verifying the chain (and the receipt when given)
 
 Limits, stated. (1) The seal is that the examinee is never TOLD the store's path or the seed; nothing here stops a
@@ -235,12 +236,16 @@ def administer(store, home, job, examinee_argv, *, wire=None):
     with scorer, examinee:
         scorer.stdin.write(json.dumps(job) + "\n")
         scorer.stdin.flush()
-        acked = None
+        acked = cpu = None
         while line := scorer.stdout.readline():
             if wire is not None:
                 wire.append(line)
             msg = json.loads(line)
             reply = ""
+            if msg.get(
+                "done"
+            ):  # the examinee is still alive, waiting for this line: read its CPU now
+                cpu = _cpu_seconds(examinee.pid)
             try:
                 examinee.stdin.write(line)
                 examinee.stdin.flush()
@@ -261,7 +266,19 @@ def administer(store, home, job, examinee_argv, *, wire=None):
                 pass
         if scorer.wait() != 0:
             raise Unsealed(f"scorer exited {scorer.returncode}")
-    return acked, receipt(store)
+    return acked, dict(receipt(store), examinee_cpu_s=cpu)
+
+
+def _cpu_seconds(pid):
+    """User + system CPU seconds of the examinee process, read by the DRIVER (the compute guard's reading;
+    works on Windows and POSIX). The examinee's own children are not counted. None if it is gone."""
+    import psutil
+
+    try:
+        t = psutil.Process(pid).cpu_times()
+    except psutil.Error:
+        return None
+    return t.user + t.system
 
 
 def _examinee(kind):
