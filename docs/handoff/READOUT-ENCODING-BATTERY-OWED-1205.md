@@ -18,6 +18,7 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 | T4 re-cut result (24 seed files, reading, note) and two dated errata lines, docs and data only | a30ecfe7, this commit | ASCII check | doc gates; full battery |
 | confirmatory pre-registration draft p0, docs only | this commit | ASCII check; sample_size_gate (only the base's red) | doc gates; full battery |
 | confirmatory pre-registration draft p1 (round 1 folded), docs only | this commit | ASCII check | doc gates; full battery |
+| confirmatory pre-freeze folds, ratio diagnostic rows (t131-ratio/, exposed seeds), freeze (b34a8360), runner conf modes (conf_part_d, conf_seed, conf_reading, conf_main, _t_quantile) | ce4acb82..this commit | tests/test_event_code.py (9 pass: claim pass, planted loss on one problem, shuffled VOID, 16 vs 17 crashes, wrong pin, changed reader, planted crash refuses rerun, cells run); confsmoke exit 0; dormancy, gradient_claim, p4c, ruff OK; native_ratchet unchanged from the build | full battery |
 
 ## Reds seen at the build, and whose they are
 

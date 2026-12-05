@@ -16,7 +16,13 @@ T4 re-cut (docs/handoff/readout-encoding/T4-RECUT-TEXT-DRAFT-1205.md), seeds 486
   python -m snn_data_lake.instruments.readout_contest t4 OUTDIR SEED  # -> OUTDIR/t4_seed_<SEED>.json
   python -m snn_data_lake.instruments.readout_contest t4read OUTDIR   # all 24 files, one reading
 
-Fixture seeds only (48282-48291, 48689-48712). Never opens a lake, never builds a Brain. `pools`, `texts` and
+Confirmatory primary (docs/handoff/readout-encoding/T131-CONFIRMATORY-PREREG-DRAFT-1205.md), seeds 48753-49072:
+
+  python -m snn_data_lake.instruments.readout_contest confsmoke          # seed 7300; exit status only
+  python -m snn_data_lake.instruments.readout_contest conf OUTDIR SEED   # -> OUTDIR/conf_seed_<SEED>.json
+  python -m snn_data_lake.instruments.readout_contest confread OUTDIR    # all 320 attempted, one reading
+
+Fixture seeds only (48282-48291, 48689-48712, 48753-49072). Never opens a lake, never builds a Brain. `pools`, `texts` and
 `feats` are PR 33's fixture (docs/handoff/phase-b/widening/widening_runs.py at cd4a1ec5), copied
 unchanged."""
 
@@ -870,11 +876,202 @@ def t4_main(argv):
     return None
 
 
+# ---- T131 confirmatory primary (T131-CONFIRMATORY-PREREG-DRAFT-1205.md) ---------------------------
+# Added after the T4 re-cut was read. Nothing above this line is changed by it.
+CONF_SEEDS = tuple(range(48753, 49073))
+CONF_TAUGHT = ("i.S0C0", "i.S0C1", "i.S1C0", "i.S1C1", "aii")  # read split re-presents taught items
+CONF_HELD = ("PD-P1", "c1d", "ac1d")  # read split is items never taught
+CONF_MARGIN, CONF_CRASH_SHARE, CONF_RED_ABOVE_CHANCE = 0.05, 0.05, 0.15
+
+
+def _t_quantile(p, df):
+    """Student t quantile by the Cornish-Fisher expansion about the normal (error < 1e-4 for df >= 10)."""
+    z = statistics.NormalDist().inv_cdf(p)
+    return (
+        z
+        + (z**3 + z) / (4 * df)
+        + (5 * z**5 + 16 * z**3 + 3 * z) / (96 * df**2)
+        + (3 * z**7 + 19 * z**5 + 17 * z**3 - 15 * z) / (384 * df**3)
+    )
+
+
+def conf_part_d(seed, arm, problem_id, epochs, shuffled):
+    """part_d_read's walk and loop (mode carry), with the shuffled-label red -> accuracy, solved, chance."""
+    from snn_data_lake.instruments import g5_part_d_cells as pd
+    from snn_data_lake.readout import taught_problems as tp
+
+    problem = tp.PROBLEMS[problem_id]
+    teach_eps = pd._teach_stream(problem, seed, epochs)
+    held = list(problem.episodes(seed, "future"))
+    t_path, h_path = pd._path(seed, "carry", problem, teach_eps, held)
+    labels = sorted({ep[-1].label for ep in teach_eps})
+    taught = [turns[-1].label for turns in t_path]
+    if shuffled:
+        random.Random(seed + 6).shuffle(taught)
+    lr = make(arm, labels, len(t_path[0][-1].x), seed)
+    for turns, label in zip(t_path, taught, strict=True):
+        teach_one(lr, turns[-1].x, label)
+    reads = [(answer(lr, turns[-1].x), turns[-1].label) for turns in h_path]
+    return {
+        "acc": sum(a == b for a, b in reads) / len(reads),
+        "solved": bool(tp.solved(problem, seed, "future", reads)),
+        "chance": 1 / len(labels),
+    }
+
+
+def conf_seed(seed, epochs=EPOCHS, pd_epochs=None):
+    """R, E.S1 and E.S1 with shuffled labels on all eight problems, for one seed."""
+    from snn_data_lake.instruments import g5_readout_cells as g5
+    from snn_data_lake.instruments.g5_part_d_cells import PD_EPOCHS
+    from snn_data_lake.readout import event_code
+
+    pd_epochs = PD_EPOCHS if pd_epochs is None else pd_epochs
+    REFUSED.clear()
+    out = {
+        "seed": seed,
+        "runner_sha256": _sha(__file__),
+        "reader_sha256": _sha(event_code.__file__),
+        "problems": {},
+    }
+    out["problems"]["PD-P1"] = {
+        "R": {"acc": pd_p1_acc(seed, "R", epochs, False)},
+        "E.S1": {"acc": pd_p1_acc(seed, "E.S1", epochs, False)},
+        "E.S1_shuffled": {"acc": pd_p1_acc(seed, "E.S1", epochs, True)},
+        "chance": 1 / len(g5.PD_CLASS_TEXTS),
+    }
+    for q in (*CONF_TAUGHT, "c1d", "ac1d"):
+        r = conf_part_d(seed, "R", q, pd_epochs, False)
+        out["problems"][q] = {
+            "R": r,
+            "E.S1": conf_part_d(seed, "E.S1", q, pd_epochs, False),
+            "E.S1_shuffled": conf_part_d(seed, "E.S1", q, pd_epochs, True),
+            "chance": r["chance"],
+        }
+    out["refused"] = dict(sorted(REFUSED.items()))
+    return out
+
+
+def conf_reading(rows, crashed=(), pin=None):
+    """The confirmatory primary: paired no-loss of E.S1 against R per problem; the claim needs all eight."""
+    if len({r["runner_sha256"] for r in rows}) != 1:
+        raise SystemExit("REFUSED: the seed files were written by different runner versions")
+    if pin is not None and rows and rows[0]["runner_sha256"] != pin:
+        raise SystemExit("REFUSED: the seed files' runner hash is not the pinned one")
+    if any(r["reader_sha256"] != READER_SHA256 for r in rows):
+        raise SystemExit("REFUSED: the reader file changed; nothing is carried, every test reruns")
+    attempted = len(rows) + len(crashed)
+    whole = len(crashed) > CONF_CRASH_SHARE * attempted
+    n = len(rows)
+    lo_q, two_q = _t_quantile(0.95, n - 1), _t_quantile(0.975, n - 1)
+    z_a = statistics.NormalDist().inv_cdf(0.95)
+    problems = {}
+    for q in (*CONF_HELD, *CONF_TAUGHT):
+        cells = [r["problems"][q] for r in rows]
+        d = [c["E.S1"]["acc"] - c["R"]["acc"] for c in cells]
+        mean, sd = statistics.fmean(d), statistics.stdev(d)
+        se = sd / math.sqrt(n)
+        shuffled = statistics.fmean(c["E.S1_shuffled"]["acc"] for c in cells)
+        chance = cells[0]["chance"]
+        void = shuffled >= chance + CONF_RED_ABOVE_CHANCE
+        lower = mean - lo_q * se
+        # achieved power at true d = 0 (normal approximation, report-only)
+        power = statistics.NormalDist().cdf(CONF_MARGIN / se - z_a) if se else 1.0
+        problems[q] = {
+            "kind": "held-out" if q in CONF_HELD else "taught-item",
+            "mean_d": mean,
+            "sd_d": sd,
+            "lower_95_one_sided": lower,
+            "interval_95": [mean - two_q * se, mean + two_q * se],
+            "no_loss": (not void) and lower > -CONF_MARGIN,
+            "void": void,
+            "chance": chance,
+            "shuffled_mean_acc": shuffled,
+            "R_solved": sum(c["R"].get("solved", c["R"]["acc"] >= 0.90) for c in cells),
+            "E_solved": sum(c["E.S1"].get("solved", c["E.S1"]["acc"] >= 0.90) for c in cells),
+            "E_at_ceiling_all_seeds": all(c["E.S1"]["acc"] == 1.0 for c in cells),
+            "achieved_power_at_d0": power,
+        }
+    claim = not whole and all(p["no_loss"] for p in problems.values())
+    return {
+        "runner_sha256": rows[0]["runner_sha256"] if rows else None,
+        "runner_sha256_pinned": pin,
+        "reader_sha256": rows[0]["reader_sha256"] if rows else None,
+        "seeds_read": n,
+        "crashed_seeds": sorted(crashed),
+        "void_as_a_whole": whole,
+        "margin": CONF_MARGIN,
+        "problems": problems,
+        "claim_no_loss_all_eight": claim,
+        "claim_wording": (
+            "no loss larger than 0.05 on taught-item accuracy for five problems and on held-out "
+            "accuracy for three, on fixture pools"
+        ),
+        "refused": {str(r["seed"]): r["refused"] for r in rows if r["refused"]},
+    }
+
+
+def conf_pin():
+    """The runner hash pinned in the errata file's CONF-RUNNER-PIN line (the last one wins)."""
+    path = os.path.join(
+        os.path.dirname(__file__),
+        *[".."] * 3,
+        "docs/handoff/readout-encoding/CONTEST-ERRATA-1205.md",
+    )
+    with open(path, encoding="utf-8") as f:
+        pins = [ln.split()[-1] for ln in f if ln.startswith("CONF-RUNNER-PIN: ")]
+    if not pins:
+        raise SystemExit("REFUSED: no CONF-RUNNER-PIN line in the errata file")
+    return pins[-1]
+
+
+def conf_main(argv):
+    """`confsmoke`, `conf OUTDIR SEED` (one attempt per seed), `confread OUTDIR` (one read)."""
+    if argv == ["confsmoke"]:
+        conf_seed(SMOKE_SEED, epochs=1, pd_epochs=1)
+        return 0
+    if argv[:1] == ["conf"] and len(argv) == 3 and int(argv[2]) in CONF_SEEDS:
+        path = os.path.join(argv[1], f"conf_seed_{int(argv[2])}.json")
+        try:  # the attempt marker is written before anything is computed; a crash leaves it behind
+            with open(path + ".attempt", "x", encoding="ascii") as f:
+                f.write("started\n")
+        except FileExistsError:
+            raise SystemExit(f"REFUSED: {path} was attempted; one attempt per seed") from None
+        row = conf_seed(int(argv[2]))
+        with open(path, "x", encoding="ascii") as f:
+            json.dump(row, f)
+        print(f"conf seed {argv[2]} done")
+        return 0
+    if argv[:1] == ["confread"] and len(argv) == 2:
+        rows, crashed, missing = [], [], []
+        for s in CONF_SEEDS:
+            p = os.path.join(argv[1], f"conf_seed_{s}.json")
+            if os.path.exists(p):
+                with open(p, encoding="ascii") as f:
+                    rows.append(json.load(f))
+            elif os.path.exists(p + ".attempt"):
+                crashed.append(s)
+            else:
+                missing.append(s)
+        if missing:
+            raise SystemExit(f"REFUSED: {len(missing)} of {len(CONF_SEEDS)} seeds never attempted")
+        out = conf_reading(rows, crashed, conf_pin())
+        with open(os.path.join(argv[1], "conf_reading.json"), "w", encoding="ascii") as f:
+            json.dump(out, f, indent=1)
+        print(json.dumps(out, indent=1))
+        return 0
+    return None
+
+
 def main(argv):
     os.environ.setdefault("NORD_HOME", tempfile.mkdtemp(prefix="t131-contest-"))
     from snn_data_lake.substrate import home
 
     home.require_isolated_home()
+    if argv[:1] in (["confsmoke"], ["conf"], ["confread"]):
+        done = conf_main(argv)
+        if done is not None:
+            return done
+        raise SystemExit(__doc__)
     if argv[:1] in (["t4smoke"], ["t4"], ["t4read"]):
         done = t4_main(argv)
         if done is not None:

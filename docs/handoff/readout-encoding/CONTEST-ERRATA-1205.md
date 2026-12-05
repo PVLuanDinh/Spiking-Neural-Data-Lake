@@ -83,3 +83,11 @@ lines only, apart from one docstring line), and the ten contest seed files keep 
 - The read runs only after every seed process has exited; a seed still running would be counted as crashed.
 
 T4-RUNNER-PIN: d6db51361649e4233e7e55747d44ff748f98d2a8a54b42ee5036d7bc0e07c253
+
+## Confirmatory primary: runner pin (T131-CONFIRMATORY-PREREG-DRAFT-1205.md)
+
+The runner gained `conf`, `confread` and `confsmoke` modes after the T4 re-cut was read; the contest and t4 modes'
+functions are unchanged. The T4 pin above (d6db5136...) was the runner the T4 seeds were written under; the current
+file no longer has that hash, so `t4read` on those files now refuses by design (the T4 read is done).
+
+CONF-RUNNER-PIN: 124b03a6c0a9184be497acdb9413d3484b7f114efe96b4a5a934a371cc87420f

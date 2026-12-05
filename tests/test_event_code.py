@@ -191,3 +191,71 @@ def test_t4_attempt_marker_refuses_a_rerun(tmp_path, monkeypatch):
         run.t4_main(["t4", str(tmp_path), str(seed)])
     with pytest.raises(SystemExit, match="never attempted"):
         run.t4_main(["t4read", str(tmp_path)])
+
+
+def test_confirmatory_reading_and_marker(tmp_path, monkeypatch):
+    run = readout_contest
+    probs = (*run.CONF_HELD, *run.CONF_TAUGHT)
+
+    def row(seed, e=1.0, r=0.8, shuf=0.5, chance=0.5):
+        cell = {
+            "R": {"acc": r},
+            "E.S1": {"acc": e},
+            "E.S1_shuffled": {"acc": shuf},
+            "chance": chance,
+        }
+        return {
+            "seed": seed,
+            "runner_sha256": "a" * 64,
+            "reader_sha256": run.READER_SHA256,
+            "problems": {q: copy.deepcopy(cell) for q in probs},
+            "refused": {},
+        }
+
+    seeds = run.CONF_SEEDS
+    good = [row(s, r=0.75 + 0.125 * (i % 3)) for i, s in enumerate(seeds)]
+    out = run.conf_reading(good, pin="a" * 64)
+    assert out["claim_no_loss_all_eight"] and not out["void_as_a_whole"]
+    assert all(p["no_loss"] and p["E_at_ceiling_all_seeds"] for p in out["problems"].values())
+    # a planted loss on one problem fails the claim and names that problem only
+    lossy = copy.deepcopy(good)
+    for i, r in enumerate(lossy):
+        r["problems"]["c1d"]["E.S1"]["acc"] = r["problems"]["c1d"]["R"]["acc"] - 0.125 * (i % 2)
+    out = run.conf_reading(lossy)
+    assert not out["claim_no_loss_all_eight"]
+    assert [q for q, p in out["problems"].items() if not p["no_loss"]] == ["c1d"]
+    # the shuffled red: at chance + 0.15 the problem is VOID and cannot pass
+    leak = copy.deepcopy(good)
+    for r in leak:
+        r["problems"]["aii"]["E.S1_shuffled"]["acc"] = 0.65
+    out = run.conf_reading(leak)
+    assert out["problems"]["aii"]["void"] and not out["claim_no_loss_all_eight"]
+    # crashes: 16 of 320 (5%) do not void the read; 17 do
+    assert not run.conf_reading(good[16:], crashed=seeds[:16])["void_as_a_whole"]
+    assert run.conf_reading(good[17:], crashed=seeds[:17])["void_as_a_whole"]
+    with pytest.raises(SystemExit, match="not the pinned one"):
+        run.conf_reading(good, pin="b" * 64)
+    bad = copy.deepcopy(good)
+    bad[0]["reader_sha256"] = "0" * 64
+    with pytest.raises(SystemExit, match="reader file changed"):
+        run.conf_reading(bad)
+    assert len(run.conf_pin()) == 64
+
+    def crash(*a, **k):
+        raise RuntimeError("planted crash")
+
+    monkeypatch.setattr(run, "conf_seed", crash)
+    with pytest.raises(RuntimeError):
+        run.conf_main(["conf", str(tmp_path), str(seeds[0])])
+    with pytest.raises(SystemExit, match="was attempted"):
+        run.conf_main(["conf", str(tmp_path), str(seeds[0])])
+    with pytest.raises(SystemExit, match="never attempted"):
+        run.conf_main(["confread", str(tmp_path)])
+
+
+def test_confirmatory_seed_cells_run():
+    row = readout_contest.conf_seed(8900, epochs=1, pd_epochs=1)
+    assert set(row["problems"]) == {*readout_contest.CONF_HELD, *readout_contest.CONF_TAUGHT}
+    assert row["reader_sha256"] == readout_contest.READER_SHA256
+    for cell in row["problems"].values():
+        assert 0 < cell["chance"] <= 0.5 and {"R", "E.S1", "E.S1_shuffled"} <= set(cell)
