@@ -47,3 +47,21 @@ license growth) were computed on a code the reader does not use.
 - **(B) owed.** When the first real afferent source exists, add a red that a diagnosis KIND changes because of
   an afferent; today's reds prove only that the queue is passed.
 - The live adapter's `units=()` call is in reviewer debate; not built.
+
+## Live probe fix (2026-12-05, own commit; found by the join pilot before any data)
+
+`separating_witness` built its probe with `copy.deepcopy(learner)`. On a real Brain the learner is
+`Brain._ixn`, whose `event_sink` is a bound Brain method; the Brain holds an RLock, so the copy raised
+"TypeError: cannot pickle '_thread.RLock' object". Fix: the copy leaves the sink out
+(`copy.deepcopy(learner, {id(sink): None})`); the caller's learner is not touched. The probe only reads the
+readout through `route_text`, and with no sink it cannot journal through the brain.
+Red (`tests/test_certificate_live_probe.py`, real Brain in a throwaway home, separable problem ii.twin): the
+diagnosis returns SEPARABLE (it raised before the fix, reproduced), the brain's sink is never called by the
+probe, the learner's weights are unchanged and the lake file does not grow.
+
+Which earlier readings could have run: the probe is built ONLY on the separable branch (no contradiction, no
+Farkas witness, no grown units, LP feasible). A `for_brain` diagnosis on a problem the certificate reads
+CAPACITY or DATA (ii.xor, C1-d, S0C1 before growth) never reached the copy and ran. A `for_brain` diagnosis
+on a separable problem (ii.twin, the A tasks), and so any LEARNING_RULE_DEFICIT disposition through the live
+adapter, could not have run on a Brain whose learner carries the sink (since the R2 journaled boundary,
+18ca5695). Bare learners (G2's and G3's instruments, no sink) were never affected.

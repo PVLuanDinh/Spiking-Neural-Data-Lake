@@ -183,7 +183,9 @@ def _psp_rows(learner, texts):
 def separating_witness(learner, texts, labels, margin=1.0):
     """A weight setting that reads every item right through the REAL float `route_text` (G2's witness
     pattern), or None. Found by the Kesler LP on the PSP code; accepted only on the real reader's reads.
-    The caller's learner is never modified (a deep copy carries the weights)."""
+    The caller's learner is never modified (a deep copy carries the weights). The copy leaves the
+    learner's `event_sink` OUT (dated 2026-12-05): on a real Brain it is a bound Brain method holding a
+    lock, which cannot be copied, and a probe must never journal through the brain's sink."""
     from scipy.optimize import linprog
 
     phis = np.array(_psp_rows(learner, texts))
@@ -207,7 +209,8 @@ def separating_witness(learner, texts, labels, margin=1.0):
     if res.status != 0:
         return None
     w = res.x.reshape(n_lab, d)
-    probe = copy.deepcopy(learner)
+    sink = getattr(learner, "event_sink", None)
+    probe = copy.deepcopy(learner, {} if sink is None else {id(sink): None})
     for li, neuron in enumerate(probe.neurons):
         neuron.w = [float(v) for v in w[li]]
     reads = [probe.route_text(t) for t in texts]
