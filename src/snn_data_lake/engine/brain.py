@@ -120,7 +120,18 @@ REFUSED_PREFIX = f"{PROTOTYPES_STATE.removesuffix('.json')}.refused."
 RESERVOIR_STATE = "reservoir_pool.json"
 #: names of the reservoir records `_flush_reservoir` keeps before overwriting a refused one
 RESERVOIR_REFUSED_PREFIX = f"{RESERVOIR_STATE.removesuffix('.json')}.refused."
-RESERVOIR_SCHEMA = "d14.reservoir.v2"  # v2: the recording seed is offset (RESERVOIR_SEED_BASE)
+RESERVOIR_SCHEMA = (
+    "d14.reservoir.v3"  # v3: + `models` alone (D4 Phase B A22.4); the watermark is v4 (PR 38)
+)
+RESERVOIR_SCHEMA_V2 = "d14.reservoir.v2"  # v2: the recording seed is offset (RESERVOIR_SEED_BASE)
+#: v3 (D4 Phase B, PR 33): v2 + `models` alone; the record this build WRITES.
+RESERVOIR_SCHEMA_V3 = RESERVOIR_SCHEMA
+#: v4, the ONE record with every pending member (reviewers C and D, 2026-12-05 10:20Z; defined here
+#: once, cited by the other branches; docs/handoff/RESERVOIR-RECORD-V4-1205.md). This build READS
+#: v4 by `reservoir_record_plan`; the writer stays v3 until the v4 writer switch, which is Luan's
+#: (a one-way door), not this branch's.
+RESERVOIR_SCHEMA_V4 = "d14.reservoir.v4"
+RESERVOIR_V4_MEMBERS = ("models", "structure_watermark", "in_flight")
 _RESERVOIR_STATE_KEYS = {"ticks", "count", "boundary", "fired", "kernel_hex", "fingerprint"}
 #: Ported from claude/d14-build (its PREREG A1.5): the reservoir's recording seed is the brain
 #: seed offset into [RESERVOIR_SEED_BASE, RESERVOIR_SEED_BASE + RESERVOIR_SEED_MAX], a range above
@@ -142,14 +153,22 @@ def reservoir_recording_seed(brain_seed):
     return RESERVOIR_SEED_BASE + brain_seed
 
 
-def make_reservoir(seed):
+def make_reservoir(seed, neuron_models=None):
     """The brain's one liquid reservoir pool (P4d, D14): Part D's tuned g1 LSM through the one pool
     factory the posed-problem readers use, form "carried", window 0, recording seed
-    `reservoir_recording_seed(seed)`."""
+    `reservoir_recording_seed(seed)`. `neuron_models` (D4 Phase B, A22.3): the pool's NeuronSpec,
+    None = pure LIF (byte-identical to the K pool)."""
     from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
     from snn_data_lake.reservoir.recurrent_pool import N_IN, make_pool
 
-    pool = make_pool("lsm", PD_POOL_CONFIG, reservoir_recording_seed(seed), "carried", window=0)
+    host = {} if neuron_models is None else {"neuron_models": neuron_models}
+    if neuron_models is not None:
+        from snn_data_lake.growth.neuron_zoo import refuse_unchecked
+
+        refuse_unchecked(neuron_models, "the brain's reservoir")
+    pool = make_pool(
+        "lsm", PD_POOL_CONFIG, reservoir_recording_seed(seed), "carried", window=0, **host
+    )
     if pool.w_in.shape[1] != N_IN:  # the wake percept is fed as-is: the encoder must be N_IN wide
         raise ValueError(f"REFUSED: reservoir encoder width {pool.w_in.shape[1]}, not {N_IN}")
     return pool
@@ -167,6 +186,7 @@ def _reservoir_binding(pool, seed):
         "params_crc": pool.params_fingerprint(),
         "input_crc": _crc_arrays({"w_in": pool.w_in}),
         "host": [pool.frac_bits, pool.p_parts, pool.threads],
+        "models": pool._spec.record(pool.lam),
     }
 
 
@@ -178,6 +198,9 @@ def reservoir_carrier(pool, seed, ticks):
     continuation (count, boundary, last fired mask, the KernelTick runtime, the fingerprint)."""
     from snn_data_lake.gates.replay_gate import capture
 
+    _refuse_faulted(pool)
+    if pool.in_flight() is not None:  # the v3 record has no in_flight member (v4 is PR 38's)
+        raise ValueError("REFUSED: a delay ring holds an in-flight bundle; v3 cannot carry it")
     return {
         **_reservoir_binding(pool, seed),
         "ticks": int(ticks),
@@ -189,16 +212,162 @@ def reservoir_carrier(pool, seed, ticks):
     }
 
 
-def restore_reservoir(rec, seed):
-    """(pool, ticks) rebuilt from `rec` onto a fresh `make_reservoir(seed)`; ValueError("REFUSED:
-    ...") for a malformed record, one bound to another build (`foreign`), or one whose restored
-    pool does not reproduce the recorded fingerprint. Nothing is installed on a refusal."""
+def _refuse_faulted(pool):
+    """A tick that raised part way latched `faulted` on the kernel: its state is torn, so no
+    carrier is written from it (the latch surfaces here by name, before any capture)."""
+    if getattr(pool._kt, "faulted", False):
+        raise ValueError("REFUSED: the reservoir's kernel is faulted (a tick raised part way)")
+
+
+def reservoir_carrier_v4(pool, seed, ticks, *, structure_watermark):
+    """The v4 record (docs/handoff/RESERVOIR-RECORD-V4-1205.md): the v3 carrier's members with
+    schema v4, `structure_watermark` (the caller's count of this pool's structure rows applied) and
+    `in_flight` (the pool's own in_flight() as [offset, pre, delay] lists; [] when the rings are
+    empty). The rings themselves travel in kernel_hex. No Brain writer calls this: the Brain's
+    switch to v4 is a one-way door that is Luan's."""
+    from snn_data_lake.gates.replay_gate import capture
+
+    _refuse_faulted(pool)
+    if type(structure_watermark) is not int or structure_watermark < 0:
+        raise ValueError(
+            f"REFUSED: structure_watermark must be a count, got {structure_watermark!r}"
+        )
+    flight = pool.in_flight()
+    ring = [] if flight is None else [[int(v) for v in row] for row in flight.tolist()]
+    return {
+        **_reservoir_binding(pool, seed),
+        "schema": RESERVOIR_SCHEMA_V4,
+        "structure_watermark": structure_watermark,
+        "in_flight": ring,
+        "ticks": int(ticks),
+        "count": pool.count,
+        "boundary": pool.boundary,
+        "fired": pool._s.tolist(),
+        "kernel_hex": capture(pool._kt, {}).hex(),
+        "fingerprint": pool.fingerprint(),
+    }
+
+
+def _check_in_flight_entries(ring):
+    """Phase B's in_flight entry format (PR 33 fe2d6ffa, IN-FLIGHT-ENTRY-FORMAT-1205.md): integer
+    triples [offset, pre, delay], delay 2 or 3, 1 <= offset <= delay - 1, pre >= 0, sorted
+    ascending and unique. ValueError("REFUSED: v4 in_flight entry ...") otherwise."""
+    for e in ring:
+        ok = type(e) is list and len(e) == 3 and all(type(v) is int for v in e)
+        if not (ok and e[2] in (2, 3) and 1 <= e[0] <= e[2] - 1 and e[1] >= 0):
+            raise ValueError(f"REFUSED: v4 in_flight entry {e!r} is not an [offset, pre, delay]")
+    if any(a >= b for a, b in zip(ring, ring[1:], strict=False)):
+        raise ValueError("REFUSED: v4 in_flight entry order: sorted ascending and unique")
+
+
+def check_restored_in_flight(pool, member):
+    """The ring state check (reviewers C and D, 10:32Z): the rings come back from the kernel
+    capture; the restored pool's own in_flight() (None or an int array; a pool with every delay 1
+    has none: []), normalised to a list of [offset, pre, delay] lists, must equal
+    the record's in_flight member, before the fingerprint is checked. REFUSED by name otherwise."""
+    import numpy as np
+
+    have = pool.in_flight() if hasattr(pool, "in_flight") else None
+    # Phase B's in_flight() returns None for empty rings and an int array otherwise (reviewer D):
+    # normalised to the record's form before the comparison.
+    have = [] if have is None else [[int(v) for v in row] for row in np.asarray(have).tolist()]
+    if have != member:
+        raise ValueError(
+            f"REFUSED: the restored pool's in_flight {have!r} differs from the record's {member!r}"
+        )
+
+
+def reservoir_record_plan(rec, rows, *, pool_tag):
+    """How a reservoir record's structure and ring charge restore, by its schema (the v4
+    definition): {"until_rows": watermark, "in_flight": [...]} for v4, {"until_n": size,
+    "in_flight": []} for v3 and v2. Restore order: structure replay to that point, then carriers and
+    in_flight, then the later rows. ValueError("REFUSED: ...") for an unknown schema; a v4 record
+    missing any of RESERVOIR_V4_MEMBERS, with a watermark that is not a count, or an in_flight that
+    is not a list; ring charge in flight (its content format comes from the autapse-delay branch, so
+    this build cannot place it); a v3 record on a home whose rows hold a leave of `pool_tag` (the
+    record's size cannot place the leave). `models` is checked by the binding, not here."""
+    schema = rec.get("schema") if isinstance(rec, dict) else None
+    if schema == RESERVOIR_SCHEMA_V4:
+        missing = [m for m in RESERVOIR_V4_MEMBERS if m not in rec]
+        if missing:
+            raise ValueError(f"REFUSED: a v4 reservoir record without {missing[0]!r}")
+        mark, ring = rec["structure_watermark"], rec["in_flight"]
+        if type(mark) is not int or mark < 0:
+            raise ValueError(f"REFUSED: v4 structure_watermark must be a count, got {mark!r}")
+        if type(ring) is not list:
+            raise ValueError(f"REFUSED: v4 in_flight must be a list, got {ring!r}")
+        _check_in_flight_entries(ring)
+        # this build has delay-2/3 rings (PR 33): the charge is placed by the kernel capture and
+        # checked against the member after it (check_restored_in_flight)
+        return {"until_rows": mark, "in_flight": ring}
+    if schema not in (RESERVOIR_SCHEMA_V2, RESERVOIR_SCHEMA_V3):
+        raise ValueError(f"REFUSED: reservoir record schema {schema!r} is not read by this build")
+    if schema == RESERVOIR_SCHEMA_V3 and any(
+        r.get("kind") == "leave" and r.get("pool") == pool_tag for r in rows
+    ):
+        raise ValueError(
+            f"REFUSED: a v3 reservoir record on a home whose journal holds a leave row for pool "
+            f"{pool_tag!r}; only a v4 structure watermark can place it"
+        )
+    fired = rec.get("fired")
+    return {"until_n": len(fired) if type(fired) is list else None, "in_flight": []}
+
+
+def reservoir_from_joins(seed, joins=(), *, pool_tag):
+    """`make_reservoir(seed)` grown by every journaled join and leave row of `pool_tag` in `joins`
+    through `KernelLsmPool.replay_structure` (its refusals apply), carriers at rest: the structure of
+    a lake that holds structure rows but no reservoir record. The born feed's handover is not rebuilt here
+    (docs/handoff/RESERVOIR-JOINED-RESTORE-1205.md C1). No Brain caller yet: the joins argument lands
+    with the join-fed live caller (T117a), stacked on the landing branch (design note 2.3)."""
+    pool = make_reservoir(seed)
+    pool.replay_structure(joins, pool_tag=pool_tag)
+    return pool
+
+
+def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None):
+    """(pool, ticks) from `rec`: `make_reservoir(seed)` grown by the join rows of `pool_tag` in `joins`
+    (required when `joins` is given) until it has
+    the record's size (len(rec["fired"])), the record's binding, carrier and fingerprint checked and
+    restored THERE, then the later join rows applied onto that running pool as the live join applies
+    them (carriers kept, each new unit at rest): a kill between a join's write-ahead row and the next
+    record flush restores, it does not brick the boot. ValueError("REFUSED: ...") for a malformed
+    record, one bound to another build (`foreign`; a grown pool's record without its join rows reads
+    as foreign), one whose restored pool does not reproduce the recorded fingerprint, or a join
+    replay that refuses. Nothing is installed on a refusal."""
     from snn_data_lake.gates.replay_gate import restore
 
-    pool = make_reservoir(seed)
+    pool = make_reservoir(seed, neuron_models)
+    if joins and pool_tag is None:
+        raise ValueError("REFUSED: join rows given without the reservoir's pool tag")
+    plan = reservoir_record_plan(rec, joins, pool_tag=pool_tag)
+    point = {k: plan[k] for k in ("until_n", "until_rows") if k in plan}
+    later = pool.replay_structure(joins, pool_tag=pool_tag, **point)
     binding = _reservoir_binding(pool, seed)
+    if rec.get("schema") == RESERVOIR_SCHEMA_V4:
+        # the plan has read the v4 members; the rest is the v3 carrier's shape and binding
+        rec = {k: v for k, v in rec.items() if k not in ("structure_watermark", "in_flight")}
+        rec["schema"] = RESERVOIR_SCHEMA
+    if isinstance(rec, dict) and rec.get("schema") == RESERVOIR_SCHEMA_V2 and "models" not in rec:
+        # A22.4: a v2 record was written by a pure-LIF pool; it reads as one (and so a mixed brain
+        # refuses it as bound to other models). The watermark's v2 rule is the D3 thread's.
+        from snn_data_lake.growth.neuron_zoo import PURE_LIF
+
+        rec = dict(rec, schema=RESERVOIR_SCHEMA, models=PURE_LIF.record(pool.lam))
     if not (isinstance(rec, dict) and set(rec) == set(binding) | _RESERVOIR_STATE_KEYS):
         raise ValueError("REFUSED: malformed reservoir record")
+    from snn_data_lake.growth.neuron_zoo import refuse_unchecked
+
+    refuse_unchecked(rec["models"], "a reservoir record")
+    host = rec["host"]
+    if type(host) is list and len(host) == 3 and host[1] != pool.p_parts:
+        raise ValueError(  # the capture's ring slots are keyed by partition (reviewer D, 10:33Z)
+            f"REFUSED: reservoir record saved at P={host[1]}, this pool has P={pool.p_parts}; "
+            "a restore across partition counts is not built"
+        )
+    if len(rec["fired"]) != pool.n:
+        raise ValueError(
+            f"REFUSED: the replayed pool has {pool.n} units, the record has {len(rec['fired'])}"
+        )
     foreign = [k for k, v in binding.items() if rec[k] != v]
     if foreign:
         raise ValueError(f"REFUSED: reservoir record bound to another {foreign}")
@@ -220,8 +389,10 @@ def restore_reservoir(rec, seed):
         raise ValueError(f"REFUSED: reservoir kernel capture: {type(e).__name__}: {e}") from e
     pool._s[:] = fired
     pool.count, pool.boundary = rec["count"], rec["boundary"]
+    check_restored_in_flight(pool, plan["in_flight"])
     if pool.fingerprint() != rec["fingerprint"]:
         raise ValueError("REFUSED: restored reservoir continuation differs from its fingerprint")
+    pool.replay_structure(later, pool_tag=pool_tag)
     return pool, rec["ticks"]
 
 
@@ -412,6 +583,7 @@ class Brain:
         device="cuda",
         self_history_path=None,
         persist=None,
+        neuron_models=None,
         posed_code_crossing=False,
     ):
         self._seed = int(seed)
@@ -419,6 +591,14 @@ class Brain:
         # default. True keeps it on an equal behaviour probe and counts the crossing in its
         # carrier. A static test pins every call site that passes True.
         self._g9_accept_code_change = posed_code_crossing is True
+        #: D4 Phase B (A22.3): THE reservoir's NeuronSpec; None = pure LIF (the K pool, byte-identical)
+        if neuron_models is not None and max(neuron_models.autapse_delays) > 1:
+            # a delay-2/3 bundle is in flight nearly every tick and the Brain's v3 writer cannot
+            # carry it, so the reservoir would silently never save (reservoir_carrier refuses;
+            # _flush_reservoir swallows it). The library carries it under v4
+            # (reservoir_carrier_v4); the Brain's v4 writer switch is Luan's (reviewer C, cond. 1).
+            raise ValueError("REFUSED: the Brain takes autapse delays 2-3 only with the v4 writer")
+        self._neuron_models = neuron_models
         self.route_consumption = True
         self._route_pending = None
         self._lake_path = lake_path  # API parity; LiveBrain owns its WM lake
@@ -819,12 +999,13 @@ class Brain:
         # `_wake_tick` drives it with each wake percept; its output is NOT consumed yet (the
         # readout return is the next step).
         if not hasattr(self, "reservoir"):  # built early when the R2 boot ran (F32)
-            self.reservoir = make_reservoir(self._seed)
+            self.reservoir = make_reservoir(self._seed, self._neuron_models)
         self._reservoir_ticks = 0  # wake percepts the pool took, carried across restarts
         self._reservoir_refusals = 0  # wake percepts refused (wrong shape, non-finite, raised)
         self._reservoir_width_refusals = 0  # of those, refused for a width other than N_IN
         self._reservoir_width_refused = None  # the last refused percept shape, or None
         self._reservoir_flush_failed = 0
+        self._reservoir_leave_digests = []  # leave rows whose dropped-charge digest differed at boot
         self._reservoir_restore_note = self._restore_reservoir()
         # cached where the pool changes, so state() (read off the tick thread by telemetry) never
         # computes it mid-tick -- fingerprint() refuses while a delay ring holds a bundle
@@ -4493,6 +4674,7 @@ class Brain:
             "reservoir_fingerprint": self._reservoir_fp,
             "reservoir_restore": self._reservoir_restore_note,  # None = restored from the lake
             "reservoir_flush_failed": self._reservoir_flush_failed,
+            "reservoir_leave_digests": list(self._reservoir_leave_digests),
             "prototypes_restore": self._prototypes_restore_note,
             "prototypes_refused_kept": self._prototypes_kept,
             # None = restored; else why a fresh day. Unlike `prototypes_restore`, a non-persist
@@ -5703,7 +5885,12 @@ class Brain:
         if rec is None:
             return "absent: fresh pool (the lake holds no reservoir record)"
         try:
-            self.reservoir, self._reservoir_ticks = restore_reservoir(rec, self._seed)
+            self.reservoir, self._reservoir_ticks = restore_reservoir(
+                rec, self._seed, neuron_models=self._neuron_models
+            )
+            # a replayed leave whose dropped-charge digest differs is logged, never refused
+            # (AUTAPSE-DELAYS Decided (b)); it reaches state() here, not only the pool's memory
+            self._reservoir_leave_digests = list(getattr(self.reservoir, "leave_digest_log", []))
             return None
         except Exception as e:
             self._reservoir_carried = rec
