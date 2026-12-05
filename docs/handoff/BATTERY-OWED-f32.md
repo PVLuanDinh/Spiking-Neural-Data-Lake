@@ -19,3 +19,7 @@ docs/handoff/BATTERY-OWED-steps-6-8.md.
   and fresh-process restore through `instruments/engine_generation.py`. No number kept, no pilot, no registered
   seed, no claim. EXPIRES at one-grower T6 or 2026-12-31, whichever is first (the test fails itself after that
   date). Retirement deletes this test; it needs no port.
+| multi-problem port design note | (this commit) | the four doc gates (p4c, citation, doc command, null scale) | none (docs only) |
+| join probe record | d748b263 | the four doc gates | none (docs only) |
+
+Owed when stacked on PR 23: `PosedActor.retired` must pass `self.reader.reservoir_of` to the staged actor (trial merge red, fixed in scratch, 52 passed).
