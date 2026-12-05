@@ -242,6 +242,7 @@ def fresh_encoder(recording_seed, w_random):
 # ---- the encoder swap journal (encoder-swap-joined-rows-DESIGN-DRAFT.md r2) ------------------------
 
 SWAP_ROW, BLOCK_ROW = "reservoir_encoder_swap", "reservoir_encoder_block"
+SWAP_COMMIT_ROW = "reservoir_encoder_swap_commit"
 SWAP_KINDS = ("block", "fresh")
 
 
@@ -260,10 +261,47 @@ def born_units(pool):
     return int(n0)
 
 
-def committed_sleeps(rows):
-    """The sleep ids with a `sleep_mask_commit` row in `rows`. A swap row counts on replay only if
-    its sleep committed (the mask's A12 rule): an uncommitted sleep's swap is rolled back."""
-    return {str(r.get("sleep_id")) for r in rows if r.get("kind") == "sleep_mask_commit"}
+def swap_digest(row):
+    """sha256 of a swap row's canonical JSON: the identity its commit row cites."""
+    return hashlib.sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()
+
+
+def swap_commit_row(row):
+    """The swap's OWN commit row, written only after retention is judged; it cites the swap by
+    digest, pool tag and sleep id, and carries the resulting encoder crc."""
+    return {
+        "kind": SWAP_COMMIT_ROW,
+        "pool": row["pool"],
+        "sleep_id": row["sleep_id"],
+        "swap_digest": swap_digest(row),
+        "input_crc": row["input_crc"],
+    }
+
+
+def replay_swap_rows(pool, row, state, pool_tag):
+    """One lake-order step of swap replay; True if `row` was a swap-journal row. A swap row of
+    `pool_tag` is held PENDING; it is applied only at the commit row that cites it and follows it.
+    A pending swap never committed is rolled back (never applied). REFUSED: an untagged swap or
+    commit row, a commit citing no pending swap of this pool (before its swap, or twice)."""
+    kind = row.get("kind")
+    if kind == BLOCK_ROW:  # content-addressed, untagged: any pool's swap may cite it
+        state.setdefault("blocks", {})[row["sha256"]] = block_from_row(row)
+        return True
+    if kind not in (SWAP_ROW, SWAP_COMMIT_ROW):
+        return False
+    if row.get("pool") is None:
+        raise ValueError(f"REFUSED: a {kind!r} row with no pool tag")
+    if row["pool"] != pool_tag:
+        return True
+    pending = state.setdefault("pending", {})
+    if kind == SWAP_ROW:
+        pending[swap_digest(row)] = row
+        return True
+    swap = pending.pop(row.get("swap_digest"), None)
+    if swap is None:
+        raise ValueError("REFUSED: a swap commit row cites no pending swap of this pool")
+    apply_swap(pool, swap, state.get("blocks", {}))
+    return True
 
 
 def swapped_encoder(pool, w):
@@ -1092,31 +1130,22 @@ class KernelLsmPool(LsmPool):
         change N and the record's size cannot say whether it was flushed before or after it (the
         v3 structure_watermark answers that). Without `until_n`, returns []. Dated 2026-12-05:
         growth/feed_readout.rebuild_joined_pool loops the same rows for the pool and its feed; at
-        T117a its pool half is removed in favour of this method. A swap row is applied only if its
-        sleep has a `sleep_mask_commit` row (committed_sleeps); otherwise it is rolled back."""
-        rows = list(rows)
-        rest, blocks, commits = [], {}, committed_sleeps(rows)
+        T117a its pool half is removed in favour of this method. Swap rows replay through
+        replay_swap_rows: applied at their own commit row, rolled back without one."""
+        rest, swaps = [], {}
         for row in rows:
             kind = row.get("kind")
             if kind in UNBUILT_STRUCTURE_ROWS:
                 raise ValueError(
                     f"REFUSED: a {kind!r} row changes the pool and no replay applies it"
                 )
-            if kind == BLOCK_ROW:  # content-addressed, untagged: any pool's swap may cite it
-                blocks[row["sha256"]] = block_from_row(row)
-                continue
-            if kind == SWAP_ROW:
-                if row.get("pool") is None:
-                    raise ValueError("REFUSED: a 'reservoir_encoder_swap' row with no pool tag")
-                if row["pool"] != pool_tag:
-                    continue
-                if until_n is not None:
+            if kind in (SWAP_ROW, SWAP_COMMIT_ROW) and until_n is not None:
+                if row.get("pool") == pool_tag:
                     raise ValueError(
                         "REFUSED: a swap row needs the record's structure watermark; the record's "
                         "size cannot place it"
                     )
-                if str(row.get("sleep_id")) in commits:  # uncommitted: rolled back, not applied
-                    apply_swap(self, row, blocks)
+            if replay_swap_rows(self, row, swaps, pool_tag):
                 continue
             if kind not in ("join", "leave"):
                 continue

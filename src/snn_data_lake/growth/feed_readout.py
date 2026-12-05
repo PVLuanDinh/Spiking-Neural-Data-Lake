@@ -12,6 +12,7 @@ on the ONE grower's Ledger), and `rebuild_joined_pool` replays those rows on a r
 its feed handover both (P4b).
 """
 
+import copy
 import zlib
 
 import numpy as np
@@ -210,17 +211,9 @@ def rebuild_joined_pool(pool, w_feed, units, ledger, *, pool_tag):
     ({pre, w}) and the compiled table only, NOT w_in or the unit signs: a restart over a born encoder
     drawn from another seed passes it (enforcer #7333 NIT).
     Returns (pool, w_feed, the units left)."""
-    blocks, rows = {}, ledger.events()
-    commits = rp.committed_sleeps(rows)
-    for row in rows:
-        if row.get("kind") == rp.BLOCK_ROW:
-            blocks[row["sha256"]] = rp.block_from_row(row)
-            continue
-        if row.get("kind") == rp.SWAP_ROW:
-            if "pool" not in row:
-                raise ValueError("REFUSED: untagged reservoir_encoder_swap row")
-            if row["pool"] == pool_tag and str(row.get("sleep_id")) in commits:
-                rp.apply_swap(pool, row, blocks)
+    swaps = {}
+    for row in ledger.events():
+        if rp.replay_swap_rows(pool, row, swaps, pool_tag):
             continue
         if row.get("kind") not in ("join", "leave"):
             continue
@@ -258,11 +251,14 @@ def _refuse_live_home_swap(ledger):
 
 
 def journal_swap(pool, ledger, swap, *, sleep_id, pool_tag, block=None, recording_seed=None):
-    """An encoder swap on a brain's reservoir (encoder-swap-joined-rows-DESIGN-DRAFT.md r2): drawn,
-    checked by a dry apply, journaled write-ahead on the ONE grower's Ledger (the base block once as
-    an IMMORTAL row keyed by sha256, then the swap row citing it), then applied. Joined rows are
-    kept. REFUSED: the live home, a swap outside a sleep (`sleep_id` None), a second swap in one
-    sleep, an untagged pool. A failed journal write leaves the encoder unswapped."""
+    """Stage an encoder swap on a brain's reservoir (encoder-swap note r2.9, reviewers C/D): drawn,
+    tried on a COPY of the pool, journaled write-ahead on the ONE grower's Ledger (the base block
+    once as an IMMORTAL row keyed by sha256, then the swap row citing it). The running pool is NOT
+    changed: the caller judges retention on the returned copy and then calls commit_swap, or drops
+    it (nothing to roll back; replay never applies a swap without its own commit row). REFUSED: the
+    live home, an in-memory ledger, a swap outside a sleep, a second swap row of this pool in one
+    sleep (sleep ids are unique across restarts: the caller passes the lake-restored sleep counter,
+    and a reused id fails closed here), an untagged pool. Returns (staged, trial copy)."""
     if type(pool) is not KernelLsmPool:
         raise ValueError("REFUSED: G1(c)'s hosted KernelLsmPool required")
     _refuse_live_home_swap(ledger)
@@ -281,13 +277,32 @@ def journal_swap(pool, ledger, swap, *, sleep_id, pool_tag, block=None, recordin
     )
     row["pool"] = pool_tag
     blocks = {row["block_sha256"]: base} if swap == "block" else {}
-    rp.apply_swap(pool, row, blocks, dry=True)
+    trial = copy.deepcopy(pool)
+    rp.apply_swap(trial, row, blocks)
     if swap == "block" and not any(
         r.get("kind") == rp.BLOCK_ROW and r.get("sha256") == row["block_sha256"] for r in rows
     ):
         ledger.record_event(rp.encoder_block_row(base))
     ledger.record_event(row)
-    return rp.apply_swap(pool, row, blocks)
+    return {"row": row, "blocks": blocks}, trial
+
+
+def commit_swap(pool, ledger, staged):
+    """Commit a staged swap after retention was judged: checked by a dry apply on the running pool,
+    then its OWN commit row (rp.swap_commit_row: pool tag, sleep id, swap digest, resulting crc) is
+    written, then the running pool is swapped. REFUSED: the live home, a swap whose row is not in
+    this lake, one already committed, or a running pool that is no longer the one the swap was
+    drawn on. A failed commit write leaves the encoder unswapped."""
+    _refuse_live_home_swap(ledger)
+    row, digest = staged["row"], rp.swap_digest(staged["row"])
+    rows = ledger.events()
+    if not any(r.get("kind") == rp.SWAP_ROW and rp.swap_digest(r) == digest for r in rows):
+        raise ValueError("REFUSED: this swap was never journaled in this lake")
+    if any(r.get("kind") == rp.SWAP_COMMIT_ROW and r.get("swap_digest") == digest for r in rows):
+        raise ValueError("REFUSED: this swap is already committed")
+    rp.apply_swap(pool, row, staged["blocks"], dry=True)
+    ledger.record_event(rp.swap_commit_row(row))
+    return rp.apply_swap(pool, row, staged["blocks"])
 
 
 def feed_u_contrasts(fed, direct, random):

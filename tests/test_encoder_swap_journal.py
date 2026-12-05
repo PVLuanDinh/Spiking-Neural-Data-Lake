@@ -4,7 +4,12 @@ import numpy as np
 import pytest
 
 import snn_data_lake.reservoir.recurrent_pool as rp
-from snn_data_lake.growth.feed_readout import join_fed_unit, journal_swap, rebuild_joined_pool
+from snn_data_lake.growth.feed_readout import (
+    commit_swap,
+    join_fed_unit,
+    journal_swap,
+    rebuild_joined_pool,
+)
 from tests.test_feed_readout import _admitted, _born_pool, _feed, _row
 
 
@@ -16,10 +21,11 @@ def _crc(pool):
     return rp._crc_arrays({"w_in": pool.w_in})
 
 
-def _commit(ledger, sleep_id):
-    """The sleep's commit row (instruments/sleep_mask_apply.write_commit's shape)."""
-    row = {"kind": "sleep_mask_commit", "sleep_id": sleep_id, "mask_digest": "m"}
-    ledger.record_event(dict(row, state_digest="s"))
+def _swap(pool, ledger, swap, **kw):
+    """Stage then commit (retention judged kept); returns the staged swap."""
+    staged, _ = journal_swap(pool, ledger, swap, **kw)
+    commit_swap(pool, ledger, staged)
+    return staged
 
 
 def test_swap_joined_refuses_a_rewrite_of_a_joined_row(tmp_path):
@@ -40,8 +46,7 @@ def test_swap_replay_rebuilds_the_swapped_encoder_in_a_fresh_pool(tmp_path):
     """R-SWAP-REPLAY: block swap then join, journaled; a fresh pool replays both in lake order."""
     ledger, batch = _admitted(tmp_path)
     live, w = _born_pool(), _feed(rp.N, batch)
-    journal_swap(live, ledger, "block", block=_block(live), sleep_id=1, pool_tag="t")
-    _commit(ledger, 1)
+    _swap(live, ledger, "block", block=_block(live), sleep_id=1, pool_tag="t")
     join_fed_unit(live, w, batch, 41, _row(live), ledger, pool_tag="t")
     fresh, _, _ = rebuild_joined_pool(_born_pool(), w, batch, ledger, pool_tag="t")
     assert fresh.n == live.n and _crc(fresh) == _crc(live)
@@ -56,12 +61,10 @@ def test_swap_order_is_lake_order(tmp_path):
     b_ledger, _ = _admitted(tmp_path / "b")
     w = _feed(rp.N, batch)
     a, b = _born_pool(), _born_pool()
-    journal_swap(a, a_ledger, "fresh", recording_seed=9901, sleep_id=1, pool_tag="t")
-    _commit(a_ledger, 1)
+    _swap(a, a_ledger, "fresh", recording_seed=9901, sleep_id=1, pool_tag="t")
     join_fed_unit(a, w, batch, 41, _row(a), a_ledger, pool_tag="t")
     join_fed_unit(b, w, batch, 41, _row(b), b_ledger, pool_tag="t")
-    journal_swap(b, b_ledger, "fresh", recording_seed=9901, sleep_id=1, pool_tag="t")
-    _commit(b_ledger, 1)
+    _swap(b, b_ledger, "fresh", recording_seed=9901, sleep_id=1, pool_tag="t")
     ra, _, _ = rebuild_joined_pool(_born_pool(), w, batch, a_ledger, pool_tag="t")
     rb, _, _ = rebuild_joined_pool(_born_pool(), w, batch, b_ledger, pool_tag="t")
     assert _crc(ra) == _crc(a) and _crc(rb) == _crc(b)
@@ -71,7 +74,7 @@ def test_swap_order_is_lake_order(tmp_path):
 
 
 def test_swap_unjournaled_write_failure_leaves_the_encoder_unswapped(tmp_path, monkeypatch):
-    """R-SWAP-UNJOURNALED: a failed journal write must leave w_in exactly as it was."""
+    """R-SWAP-UNJOURNALED: a failed commit write must leave w_in exactly as it was."""
     ledger, _ = _admitted(tmp_path)
     pool = _born_pool()
     before = _crc(pool)
@@ -79,9 +82,10 @@ def test_swap_unjournaled_write_failure_leaves_the_encoder_unswapped(tmp_path, m
     def boom(row):
         raise OSError("planted journal write failure")
 
+    staged, _ = journal_swap(pool, ledger, "block", block=_block(pool), sleep_id=1, pool_tag="t")
     monkeypatch.setattr(ledger, "record_event", boom)
     with pytest.raises(OSError, match="planted"):
-        journal_swap(pool, ledger, "block", block=_block(pool), sleep_id=1, pool_tag="t")
+        commit_swap(pool, ledger, staged)
     assert _crc(pool) == before
 
 
@@ -142,21 +146,61 @@ def test_swap_in_memory_ledger_is_refused_by_its_own_name(tmp_path):
         journal_swap(_born_pool(), ledger, "fresh", recording_seed=9901, sleep_id=1, pool_tag="t")
 
 
-def test_swap_of_an_uncommitted_sleep_is_rolled_back_on_replay(tmp_path):
-    """C/D condition 1: a swap counts on replay only if its sleep wrote `sleep_mask_commit`."""
+def test_uncommitted_swap_leaves_the_running_pool_and_replay_unswapped(tmp_path):
+    """C/D 3: staging changes only the trial copy; without its own commit row the swap never
+    replays. A mask commit of the same sleep does not count (the gate is the swap's own row)."""
     ledger, batch = _admitted(tmp_path)
     live, w = _born_pool(), _feed(rp.N, batch)
-    journal_swap(live, ledger, "fresh", recording_seed=9901, sleep_id=1, pool_tag="t")
     born = _crc(_born_pool())
-    fresh, _, _ = rebuild_joined_pool(_born_pool(), w, batch, ledger, pool_tag="t")
-    assert _crc(fresh) == born  # no commit: rolled back
+    staged, trial = journal_swap(
+        live, ledger, "fresh", recording_seed=9901, sleep_id=1, pool_tag="t"
+    )
+    assert _crc(live) == born and _crc(trial) != born
+    mask = {"kind": "sleep_mask_commit", "sleep_id": 1, "mask_digest": "m", "state_digest": "s"}
+    ledger.record_event(mask)
+    assert _crc(rebuild_joined_pool(_born_pool(), w, batch, ledger, pool_tag="t")[0]) == born
     other = _born_pool()
     other.replay_structure(ledger.events(), pool_tag="t")
     assert _crc(other) == born
-    _commit(ledger, 2)  # another sleep's commit does not count for sleep 1
-    assert _crc(rebuild_joined_pool(_born_pool(), w, batch, ledger, pool_tag="t")[0]) == born
-    _commit(ledger, 1)
+    commit_swap(live, ledger, staged)
+    assert _crc(live) == _crc(trial)
     assert _crc(rebuild_joined_pool(_born_pool(), w, batch, ledger, pool_tag="t")[0]) == _crc(live)
+    with pytest.raises(ValueError, match="already committed"):
+        commit_swap(live, ledger, staged)
+
+
+def test_a_swap_after_a_rolled_back_one_commits_and_replays(tmp_path):
+    """C/D red: sleep 1's swap is dropped (retention failed); sleep 2's swap draws from the running
+    encoder, commits, and a restart replays to the same pool (no boot refusal)."""
+    ledger, batch = _admitted(tmp_path)
+    live, w = _born_pool(), _feed(rp.N, batch)
+    journal_swap(live, ledger, "fresh", recording_seed=9901, sleep_id=1, pool_tag="t")  # dropped
+    _swap(live, ledger, "fresh", recording_seed=9902, sleep_id=2, pool_tag="t")
+    fresh, _, _ = rebuild_joined_pool(_born_pool(), w, batch, ledger, pool_tag="t")
+    assert _crc(fresh) == _crc(live) != _crc(_born_pool())
+
+
+def test_sleep_ids_are_unique_across_restarts(tmp_path):
+    """A restarted process (fresh pool, same lake) that reuses a sleep id cannot swap under it."""
+    ledger, _ = _admitted(tmp_path)
+    journal_swap(_born_pool(), ledger, "fresh", recording_seed=9901, sleep_id=5, pool_tag="t")
+    with pytest.raises(ValueError, match="already swapped"):
+        journal_swap(_born_pool(), ledger, "fresh", recording_seed=9903, sleep_id=5, pool_tag="t")
+
+
+def test_a_commit_row_without_its_pending_swap_is_refused_on_replay(tmp_path):
+    """A commit before its swap, or one citing another digest, is refused by name."""
+    pool = _born_pool()
+    row, _ = rp.draw_swap(pool, "fresh", recording_seed=9901, sleep_id=1)
+    row["pool"] = "t"
+    commit = rp.swap_commit_row(row)
+    with pytest.raises(ValueError, match="cites no pending swap"):
+        _born_pool().replay_structure([commit, row], pool_tag="t")
+    with pytest.raises(ValueError, match="cites no pending swap"):
+        _born_pool().replay_structure([row, dict(commit, swap_digest="x")], pool_tag="t")
+    fresh = _born_pool()
+    fresh.replay_structure([row, commit], pool_tag="t")
+    assert fresh.w_in is not None and _crc(fresh) != _crc(_born_pool())
 
 
 def test_n0_is_recorded_at_birth_not_inferred(tmp_path):
@@ -203,8 +247,7 @@ def test_replay_structure_applies_a_swap_in_lake_order(tmp_path):
     """The restore side (KernelLsmPool.replay_structure) replays swap rows of its own tag only."""
     ledger, batch = _admitted(tmp_path)
     live, w = _born_pool(), _feed(rp.N, batch)
-    journal_swap(live, ledger, "block", block=_block(live), sleep_id=1, pool_tag="t")
-    _commit(ledger, 1)
+    _swap(live, ledger, "block", block=_block(live), sleep_id=1, pool_tag="t")
     join_fed_unit(live, w, batch, 41, _row(live), ledger, pool_tag="t")
     fresh = _born_pool()
     fresh.replay_structure(ledger.events(), pool_tag="t")
