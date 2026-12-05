@@ -99,3 +99,10 @@ Owed when the join contrast moves to a PR 23 head at or after e8e4abd2 (T6c piec
   this commit: goldens pinned to Luan's machine). test_g9_posed_actor's persisting-Brain census was red
   on the base (feed_readout's FEED pilot and certificate screen build make_brain(persist=True) in a
   throwaway home since 64f5aa68): listed now as ("true", False). Full battery owed.
+- 2026-12-05 ~22:45Z wiring (incremental compile r1 (a)/(d)): apply_join and apply_leave (non-deferred)
+  patch a share_table copy of the live table instead of a full compile; the batched replay keeps one
+  full compile at its end; replay_structure ends with table_check (table vs rows) and starts the
+  maintained edge sums, which later joins/leaves update and a lesion restarts. The params fingerprint
+  (v4's CRC over every live edge, ~0.42 s at 10^5) still runs per join: it dominates a join after the
+  patch and retires only with the v5 record (Luan's yes for the live writer step). Join/leave/record/
+  restore/posed-actor suites pass in the cloud (464 tests, kernel_recflag goldens excluded). Battery owed.

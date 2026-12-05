@@ -442,3 +442,79 @@ def test_no_source_writes_into_a_bundle_array_in_place():
                         if ".bundles" in ast.unparse(t.value):
                             found.append(f"{path}:{node.lineno}")
     assert not found, found
+
+
+# ---- wiring (own sha): joins and leaves patch; a restart starts and checks the edge sums -------
+
+
+def test_live_joins_and_leaves_patch_and_match_a_fresh_compile(monkeypatch):
+    pool = _make(2, autapse=3)
+    _fly(pool)
+    calls = []
+    real = rp.KernelLsmPool._compile
+    monkeypatch.setattr(
+        rp.KernelLsmPool, "_compile", lambda self, *a, **k: calls.append(1) or real(self, *a, **k)
+    )
+    a = pool.n
+    pool.apply_join(dict(_join_row(pool, +1, 1, "autapse")))
+    pool.apply_join(dict(_join_row(pool, -1, 2)))
+    _fly(pool)
+    pool.apply_leave(_leave_row(pool, a))
+    assert calls == [] and pool.compile_log == []  # no full compile on the live path
+    monkeypatch.undo()
+    _same_table(pool._syn, pool._compile())
+    assert pool._kt.syn is pool._syn
+
+
+def test_a_restart_replay_checks_the_table_and_the_maintained_sums_follow_live_joins():
+    live = _make()
+    rows = []
+    for sign, seed in ((+1, 1), (-1, 2)):
+        row = _join_row(live, sign, seed)
+        row = dict(row, params=live.apply_join(row, dry=True))
+        live.apply_join(row)
+        rows.append(json.loads(json.dumps({"kind": "join", **row})))
+    for batch in (False, True):
+        fresh = _make()
+        assert fresh._edge_sums is None
+        fresh.replay_structure(rows, pool_tag=TAG, batch=batch)
+        assert fresh._edge_sums == fresh.table_check()
+        unit = fresh.n - 1
+        fresh.apply_leave(_leave_row(fresh, unit))
+        fresh.apply_join(_join_row(fresh, +1, 3))
+        assert fresh.table_check(maintained=fresh._edge_sums) == fresh._edge_sums
+
+
+def test_a_restart_refuses_a_table_that_disagrees_with_its_rows():
+    """A stray entry the rows never list: the restart's check refuses it by name (with a join row,
+    the params fingerprint, which chains the live edges, refuses first)."""
+    pool = _make()
+    _corrupt_table(pool._syn)
+    with pytest.raises(ValueError, match="disagrees with the rows"):
+        pool.replay_structure([], pool_tag=TAG, batch=False)
+    trial = _make()
+    row = _join_row(trial, +1, 1)
+    row = dict(row, params=trial.apply_join(row, dry=True))
+    _corrupt_table(trial._syn)
+    with pytest.raises(ValueError, match="journaled fingerprint"):
+        trial.replay_structure([{"kind": "join", **row}], pool_tag=TAG, batch=False)
+
+
+def test_a_synapses_table_holds_only_the_fields_share_table_copies():
+    """D (low on 38c56967): share_table is copy.copy plus a fresh bundles dict and by_pre lists, so
+    a mutable attribute added to Synapses later would be shared silently; pin the field set."""
+    pool = _make()
+    assert set(vars(pool._syn)) == {
+        "n_units",
+        "p_parts",
+        "frac_bits",
+        "max_delay",
+        "bundles",
+        "by_pre",
+    }
+
+
+def _corrupt_table(syn):
+    key = sorted(syn.bundles)[0]
+    posts, qs = syn.bundles[key]
+    syn.bundles[key] = (np.append(posts, posts[0]), np.append(qs, qs[0]))

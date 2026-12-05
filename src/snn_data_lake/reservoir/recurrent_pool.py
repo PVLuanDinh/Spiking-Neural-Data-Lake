@@ -790,6 +790,7 @@ class KernelLsmPool(LsmPool):
         self._left_idx = np.zeros(0, dtype=np.int64)  # the same, sorted, rebuilt at each leave
         self.leave_digest_log = []  # leave rows whose dropped-charge digest differed on replay
         self.compile_log = []  # incremental-compile fallbacks to the full compile (r1 (a))
+        self._edge_sums = None  # maintained edge-digest sums (r1 (c)), started by a restart replay
         self._unit_ids = {}  # pool index -> the ledger unit id of a joined unit (in its row digest)
         self._chunk_sums = None  # the maintained v5 chunk sums, started by structure_root()
         super().__init__(pre, w, config, form, w_in, **kwargs)
@@ -895,6 +896,11 @@ class KernelLsmPool(LsmPool):
                     )
         apply_patch(syn, plan, len(pre))
         return syn, old, new
+
+    def _resum(self, old_edges, new_edges):
+        """The maintained edge sums after a patched join or leave, when a restart started them."""
+        if self._edge_sums is not None:
+            self._edge_sums = patch_edge_sums(self._edge_sums, old_edges, new_edges, self.frac_bits)
 
     def table_check(self, maintained=None):
         """The boot check (r1 (c)/(d)): the edge-digest sums from the rows, from the compiled table,
@@ -1195,6 +1201,8 @@ class KernelLsmPool(LsmPool):
         if getattr(self, "_chunk_sums", None) is not None:
             self._chunk_sums = None
             self.structure_root()
+        if getattr(self, "_edge_sums", None) is not None:  # a lesion recompiles the table
+            self._edge_sums = self.table_check()
 
     def _touched(self, record, touched):
         """The apply path's own touched rows (from the row's plan, not an array diff: so the scrub
@@ -1383,7 +1391,10 @@ class KernelLsmPool(LsmPool):
                 self._unit_ids[n] = record["unit_id"]
             self._reroot(old_digests, touched)
             return dict(record, n=n, sign=sign, boundary=None, params=None, rows_touched=touched)
-        syn = self._compile(pre, weights, self_w)
+        # incremental compile r1: patch a copy sharing the live table's read-only arrays
+        syn, old_edges, new_edges = self._patched(
+            share_table(self._syn), touched, pre, weights, self_w
+        )
         staged_params = {"pre": pre, "w": weights}  # LsmPool.params' keys
         if self_w is not None:
             staged_params["self_w"] = self_w
@@ -1420,6 +1431,7 @@ class KernelLsmPool(LsmPool):
         if "unit_id" in record:
             self._unit_ids[n] = record["unit_id"]
         self._reroot(old_digests, touched)
+        self._resum(old_edges, new_edges)
         if self.boundary is not None:
             self.boundary = staged  # the new state's params fingerprint (scale note (b))
         return dict(
@@ -1528,7 +1540,9 @@ class KernelLsmPool(LsmPool):
             syn = staged = None
             self.pre, self.w = pre, weights
         else:
-            syn = self._compile(pre, weights, self_w)
+            syn, old_edges, new_edges = self._patched(
+                share_table(self._syn), touched, pre, weights, self_w, drop=(unit,)
+            )
             staged = self.params_fingerprint(syn, staged_params)
             expected = record.get("params")
             if expected is not None and int(expected) != staged:
@@ -1539,6 +1553,7 @@ class KernelLsmPool(LsmPool):
                 return staged
             self.pre, self.w, self._syn = pre, weights, syn
             self._kt.syn = syn
+            self._resum(old_edges, new_edges)
         if self_w is not None:
             self._self_w = self_w
             for part_rings in self._kt._rings:  # drop the unit's own in-flight self-charge
@@ -1660,12 +1675,18 @@ class KernelLsmPool(LsmPool):
                 rest, last = self._replay_rows(rows, pool_tag, until_n, until_rows)
                 self._end_deferral(None if last is None else last["params"])
                 self._log_route("batched")
-                return rest
             except Exception as exc:
                 # a refusal or mismatch: back to the start and row by row, which names the row and
                 # leaves the pool exactly as the row-by-row refusal leaves it
                 self._fall_back(snap, exc)
-        return self._replay_rows(rows, pool_tag, until_n, until_rows)[0]
+            else:
+                self._edge_sums = self.table_check()
+                return rest
+        rest = self._replay_rows(rows, pool_tag, until_n, until_rows)[0]
+        # incremental compile r1 (d): the restart proves the table agrees with the rows and starts
+        # the maintained edge sums the live joins and leaves then update
+        self._edge_sums = self.table_check()
+        return rest
 
     def _replay_rows(self, rows, pool_tag, until_n, until_rows):
         rest, applied, last = [], 0, None
@@ -2016,6 +2037,7 @@ def _write_live_after_boundary(pool):
         base._at_boundary(self)
         # bundle arrays are read-only since 2026-12-05 (C+D, incremental compile (i)): the plant
         # rebinds one bundle to a re-weighted copy, still a live write the stored w never sees
+        # (tests only: the rebound array is writable, so a fork taken after the plant shares it)
         key = sorted(self._syn.bundles)[0]
         posts, quantized = self._syn.bundles[key]
         quantized = quantized.copy()
