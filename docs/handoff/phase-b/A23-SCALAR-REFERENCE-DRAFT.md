@@ -62,10 +62,21 @@ f = 5, 10 and 15 Hz with dt 0.001.
   under the same label. The disclosed case is Izhikevich at 1.02x and 1.2x, where the error grows about 20x per
   spike at dt 0.5.
 - (d) **Reds:**
-  - Each owner's neuter (beta 0, b 0, omega 0, eta0 0, d 0) run through the delegate must fail (a).
+  - Each owner's neuter (beta 0, b 0, omega 0, eta0 0, d 0) run through the delegate must fail (b) on at
+    least one drive (see the dated note below).
   - **Planted error:** a delegate whose after-state is perturbed by 1e-6 relative in its first state variable
     on every step must fail (a). This shows the one-step criterion is sensitive at that size.
   - The 0.9x drive must stay silent in every arm.
+
+**Dated note (2026-12-05, after the record and BEFORE any comparison ran).** The one-step pairs (the first 50
+steps of the 1.2x drive) contain spikes at step 17 for alif, 37 for resonate, 17/32/47 for srm and 25 for
+izhikevich, and none for adex (its first spike on that drive is at step 421). So:
+- for adex, (a) tests integration only, and its fire and reset paths are tested by (b)'s spike equality;
+- a neuter that acts only at a spike or through the threshold (adex b, alif beta) cannot reliably fail (a).
+
+(d)'s neuter red therefore moves to the free run: each neuter run through the delegate at f64 must produce a
+spike list different from the record on at least one drive. The planted-error red stays on (a), where it is
+reachable for every owner.
 
 ## A23.5 The scalar classes' consumers (found 2026-12-05, git grep at ca824571)
 - `growth/neuron_zoo.py`: `_AdExCell` wraps `AdEx`, `_ResonateCell` wraps `ResonateFire`, `_SRMCell` wraps
