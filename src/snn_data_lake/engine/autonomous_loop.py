@@ -2325,7 +2325,10 @@ class AutonomousArm:
                         # FRACTION of its own baseline, then put it on the nuclei's scale, so "half my
                         # baseline" reads as half of 0.2 in both nuclei's language.
                         _lhb_base = float(getattr(self._lhb, "da_base", 1.0)) or 1.0
-                        _tonic = float(getattr(self._dopa, "tonic_baseline", 0.2))
+                        # GAP5 V2 (reviewer D): the nucleus's OWN tonic, read live -- no literal
+                        # fallback (a DopamineNuclei always carries tonic_baseline). This is a
+                        # LEVEL rescale, not the signed factor, so signed_factor does not apply.
+                        _tonic = float(self._dopa.tonic_baseline)
                         da = _tonic * (self._lhb.dopamine(predicted=pred, received=r) / _lhb_base)
                     self._da_level, self._rpe = round(float(da), 4), round(float(rpe), 4)
                 except Exception:
