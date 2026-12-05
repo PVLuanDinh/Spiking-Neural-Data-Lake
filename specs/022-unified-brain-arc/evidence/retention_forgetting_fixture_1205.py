@@ -33,12 +33,32 @@ Cells:
   f.<part>   one stack part off, each alone: short_term, homeostatic, intrinsic, metaplastic, ei,
              consolidation
 
+ADJUSTMENTS (reviewers A and B, relay 2026-12-05 11:47Z; pushed before any v2 cell ran; the cells above
+were already running and are NOT re-run, only labelled):
+  - B's correction: the taught learner's T_POST is 6, so a deposit moves the item's own word lines plus
+    the first few empty FILLER lines (zero-feature lines whose rank is below T_POST), not all 52.
+  - Label of cell e as run: "e.active" = no deposit on any zero-feature line AND the stabilizers put
+    back on every zero-feature line (deposit and stabilizers on the item's own lines only).
+  - B's cell (e), "no deposit on the filler lines", is what cell f.tail implements (the deposit is taken
+    off the zero-feature lines, of which only the fillers had one; the stabilizers act on the whole row).
+  - Label of cell d as run: "d.row" = the whole frozen output rows held, grown outputs only learn.
+v2 cells (same protocol; extra column c1d_right_before = c1d taught items right before its teaching):
+  b0         rest-only control: i.S0C0 solved, 200 relax steps, read; NO c1d (its columns are null)
+  d.syn      frozen PER SYNAPSE: the protected lines are those any held i.S0C0 item's read depends on
+             (rank below T_POST in that item's code, fillers included); after every deposit made during
+             c1d those lines, and their consolidation cascade, are put back on the deposited neuron
+  g          combined: e.active (no filler deposit, stabilizers on the item's own lines only) plus
+             d.syn's per-synapse protection taken at the solve
+Guard (5): a cell that stops forgetting by stopping learning does not count. No threshold is invented
+here: c1d_right_of_32 and c1d_right_before are reported beside cell a's on the same seed.
+
 Disclosures: the mechanics were smoke-run once on exposed seed 8900 at 1 round x 3 epochs (does it run;
 no count kept). The finding that started this (record section 18) was seen on dev seed 9000 inside a
 test fixture: it read i.S0C0's items and c1d's CAPACITY diagnosis there, never a grown size at solve,
 so it does not read amendment (h)'s setting-half quantity; disclosed in (h) all the same.
 
-Usage: python retention_forgetting_fixture_1205.py OUT.jsonl SEED [SEED ...]
+Usage: python retention_forgetting_fixture_1205.py OUT.jsonl SEED [SEED ...]        (the v1 cells)
+       python retention_forgetting_fixture_1205.py OUT.jsonl v2 SEED [SEED ...]     (the v2 cells)
 """
 
 import copy
@@ -55,6 +75,7 @@ HELD, GROWN = tp.PROBLEMS["i.S0C0"], tp.PROBLEMS["c1d"]
 ROUNDS, BATCH, EPOCHS = 3, 9, 60
 PARTS = ("short_term", "homeostatic", "intrinsic", "metaplastic", "ei", "consolidation")
 CELLS = ("a", "b", "c", "d", "e", "f.stack", "f.tail", *(f"f.{p}" for p in PARTS))
+CELLS_V2 = ("b0", "d.syn", "g")
 
 
 def build(seed, cell):
@@ -90,25 +111,36 @@ def grown_only(learner):
     learner._deposit = deposit
 
 
-def local_updates(learner):
-    """Cell e: after the whole deposit (stabilizers included) the inactive lines are put back, with
-    their consolidation cascade and its reference weight."""
+def put_back(learner, lines):
+    """After the whole deposit (stabilizers included) the lines `lines()` names are put back on the
+    deposited neuron, with their consolidation cascade and its reference weight. Cell e: the
+    zero-feature lines. Cell d.syn: the protected lines. Cell g: both."""
     deposit, cons = learner._deposit, learner.stack._cons
 
-    def local(li, code, d):
-        neuron, idle = learner.neurons[li], [not a for a in learner._fixture_active]
+    def kept(li, code, d):
+        neuron, held = learner.neurons[li], lines()
         w = list(neuron.w)
         cas = None if cons._cas[li] is None else copy.deepcopy(cons._cas[li])
         out = deposit(li, code, d)
-        for k, off in enumerate(idle):
-            if off:
-                neuron.w[k] = w[k]
-                cons._prev[li][k] = w[k]
-                if cas is not None:
-                    cons._cas[li][k] = cas[k]
+        for k in held:
+            neuron.w[k] = w[k]
+            cons._prev[li][k] = w[k]
+            if cas is not None:
+                cons._cas[li][k] = cas[k]
         return out
 
-    learner._deposit = local
+    learner._deposit = kept
+
+
+def protected_lines(learner, arm):
+    """The lines any held item's read depends on: rank below T_POST in that item's code."""
+    from snn_data_lake.readout.interaction_learning import text_features
+
+    lines = set()
+    for text in arm.texts:
+        code = learner.encode(text_features(text, learner.n_in))
+        lines |= {k for k, t in enumerate(code) if t < learner.t_post}
+    return frozenset(lines)
 
 
 def tail_excluded(learner):
@@ -137,17 +169,38 @@ def run(seed, cell):
     first = gc.ArmLearner(learner, HELD, seed, allowed_block=block)
     solved = first.attempt(400)
     base = first.held_read()
-    if cell == "b":
+    if cell in ("b", "b0"):
         for li, neuron in enumerate(learner.neurons):
             settled = learner.stack.relax(li, benna_fusi.RELAX)
             if settled is not None:
                 neuron.w = list(settled)
     before = first.held_read()
+    if cell == "b0":
+        return {
+            "seed": seed,
+            "cell": cell,
+            "stack": True,
+            "s0c0_solved": bool(solved),
+            "s0c0_epochs": first.attempts[-1]["epochs"],
+            "base_right": sum(base),
+            "right_before_c1d": sum(before),
+            "lost_end": sum(was > is_ for was, is_ in zip(base, before, strict=True)),
+        }
+    guard = protected_lines(learner, first) if cell in ("d.syn", "g") else frozenset()
     arm = gc.ArmLearner(learner, GROWN, seed, allowed_block=block)
+    c1d_before = arm.retention_read()
+
+    def idle():
+        return {k for k, on in enumerate(learner._fixture_active) if not on}
+
     if cell == "d":
         grown_only(learner)
     elif cell == "e":
-        local_updates(learner)
+        put_back(learner, idle)
+    elif cell == "d.syn":
+        put_back(learner, lambda: guard)
+    elif cell == "g":
+        put_back(learner, lambda: idle() | guard)
     elif cell == "f.tail":
         tail_excluded(learner)
     source = gc.targeted_source(arm)
@@ -176,17 +229,21 @@ def run(seed, cell):
         "right_before_c1d": sum(before),
         "lost_end": sum(was > is_ for was, is_ in zip(base, now, strict=True)),
         "lost_worst": worst,
+        "c1d_right_before": c1d_before,
         "c1d_right_of_32": arm.retention_read(),
+        "protected_lines": len(guard),
         "c1d_validation_stable": bool(gc._stable_run(reads)),
         "units": len(arm.segment),
     }
 
 
 if __name__ == "__main__":
-    out, seeds = sys.argv[1], [int(s) for s in sys.argv[2:]]
+    out, rest = sys.argv[1], sys.argv[2:]
+    cells = CELLS_V2 if rest[0] == "v2" else CELLS
+    seeds = [int(s) for s in rest if s != "v2"]
     with open(out, "a", encoding="utf-8") as sink:
         for seed in seeds:
-            for cell in CELLS:
+            for cell in cells:
                 row = run(seed, cell)
                 sink.write(json.dumps(row, sort_keys=True) + "\n")
                 sink.flush()
