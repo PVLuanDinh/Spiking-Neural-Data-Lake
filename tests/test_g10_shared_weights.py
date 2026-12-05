@@ -475,3 +475,22 @@ def test_a_capped_same_answers_sitting_bounds_k_from_the_other_side():
 def test_the_k_reading_reports_earlier_items_lost_at_the_end_of_each_stream():
     lost = sw.k_reading(*_k_rows())["fillfreeze"]["earlier_lost_end"]
     assert lost == {"same": 0.0, "switched": 3.0}
+
+
+def test_amendment_2_fresh_rows_are_every_cell_with_the_last_problem_in_both_forms():
+    rows = sw.a2_fresh(SEED, 0, n=2)
+    assert {r["cell"] for r in rows} == set(sw.CELLS_A2) - {sw.PLANT}
+    last = [(r["cell"], r["form"]) for r in rows if r["index"] == 1]
+    assert sorted(last) == sorted((c, f) for c in sw.CELLS_A2[:-1] for f in ("same", "switched"))
+
+
+def test_amendment_2_carried_rows_plant_on_the_same_answers_stream_only(tmp_path):
+    with pytest.raises(FileNotFoundError, match="fresh rows are filed"):
+        sw.a2_carried(tmp_path / "none.jsonl", SEED, 0, n=2)
+    fresh = tmp_path / "fresh.jsonl"
+    fresh.write_text("{}\n", encoding="utf-8")
+    rows = sw.a2_carried(fresh, SEED, 0, n=2)
+    streams = {(r["cell"], r["stream_form"]) for r in rows}
+    assert (sw.PLANT, "same") in streams and (sw.PLANT, "switched") not in streams
+    assert len(streams) == 2 * (len(sw.CELLS_A2) - 1) + 1
+    assert all("stream_form" in r for r in rows if r["arm"] == "summary")

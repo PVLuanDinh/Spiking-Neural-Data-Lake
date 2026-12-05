@@ -629,6 +629,33 @@ def run_carried(margin_file, out, seeds):
         print(f"carried rows written: seed {seed}", flush=True)
 
 
+CELLS_A2 = ("a", "protect.full", "fillfreeze", "combined", "frozenfill", PLANT)
+
+
+def a2_fresh(seed, world, n=None):
+    """Amendment 2's fresh rows for one seed: stream A, every cell but the plant, each problem alone as
+    generated, and the last problem once more with the other pair of answers."""
+    rows = []
+    for cell in CELLS_A2[:-1]:
+        rows += fresh_rows(seed, world, "A", cell, 0, n=n)
+        rows += fresh_rows(seed, world, "A", cell, 0, n=n, switch_last=True)[-1:]
+    return rows
+
+
+def a2_carried(fresh_file, seed, world, n=None):
+    """Amendment 2's carried rows for one seed: each cell's stream with the same-answers and the switched
+    last problem; the plant on the same-answers stream only. Refuses before the fresh rows are filed."""
+    if not pathlib.Path(fresh_file).is_file():
+        raise FileNotFoundError(f"{fresh_file}: the fresh rows are filed before any carried row")
+    out = []
+    for cell in CELLS_A2:
+        for switch in (False,) if cell == PLANT else (False, True):
+            rows, summary = carried_rows(seed, world, "A", cell, n=n, switch_last=switch)
+            summary["stream_form"] = "switched" if switch else "same"
+            out += [*rows, summary]
+    return out
+
+
 def main(argv):
     if not argv:
         seed = 7  # a fixture seed and world 0: no dev seed is read by the self-check
@@ -651,6 +678,12 @@ def main(argv):
         )
     elif command == "carried":
         run_carried(args[0], args[1], [int(s) for s in args[2:]])
+    elif command == "fresh2":  # OUT SEED WORLD
+        _append(args[0], a2_fresh(int(args[1]), int(args[2])))
+    elif command == "carried2":  # FRESH OUT SEED WORLD
+        _append(args[1], a2_carried(args[0], int(args[2]), int(args[3])))
+    elif command == "read2":  # FRESH CARRIED
+        print(json.dumps(k_reading(_load(args[0]), _load(args[1])), indent=1, sort_keys=True))
     elif command == "read":
         m = json.loads(pathlib.Path(args[2]).read_text(encoding="ascii"))
         print(json.dumps(reading(_load(args[0]), _load(args[1]), m), indent=1, sort_keys=True))
