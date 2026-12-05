@@ -16,6 +16,8 @@ Luan (Dec 5): no batteries until a final full battery. Each part below is logged
 
 | exam-side folds: keep forks a mini-generation per copy (counted), scorer_homes = root, in-process growth guard (NORD_SELFMOD refused, brian2 reference child refused), module-note lines | a8e7bfc4 | tests/test_engine_generation.py (20 pass, cloud) |
 
+| confirm folds: red that a fork does not move the arm (in-process fork kept: receipts and digest identical), totals() training vs selection ticks and CPU, each KEEP problem on its own copy of the forked state, selector hook between close and reboot, NORD_SELFMOD checked before make_brain, fork receipts marked fork + source_generation, home= ctor arg | 212a2e75 | tests/test_engine_generation.py (21 pass, cloud) |
+
 ## Owed beyond the battery
 
 - Re-run the tick counter and its reds against the one-grower T6 binding before any pilot. "T6" means T6b or later:
