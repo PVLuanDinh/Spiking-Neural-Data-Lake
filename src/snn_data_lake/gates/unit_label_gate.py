@@ -455,8 +455,10 @@ KNOWN_PROVISIONAL = {
         "G4 Part B",
         "percept units are placed at the G7 D6 FIXTURE site and density, marked "
         "'provisional: G7 D6 fixture' in every birth row; no reader of their map position or "
-        "region is allowed until Part B records a density",
-        "2026-12-31",
+        "region is allowed until a density source is adopted (a cited constant or a new design). "
+        "Re-dated ONCE 2026-12-05 from 2026-12-31 (A+B; G4 Part B ended REFUSED, "
+        "evidence/g4-partb/RECORD-partb-closing-1205.md); after it grower.label_percept refuses",
+        "2027-01-31",
     ),
     "snn_data_lake/growth/grower.py::migrate_legacy_percept": (
         "one-grower T2",

@@ -55,6 +55,18 @@ PERCEPT_SITE = (0.5 / 14, 1.5 / 4)  # the ('sp', 'alar') cortex cell every fixtu
 PERCEPT_CENTRE_UM = (0.0, 0.0)
 #: the dated expiry of the provisional placement and of the legacy migration path (D-716's renewed date)
 PROVISIONAL_EXPIRES = "2026-12-31"
+#: DATED LINE, renewed 2026-12-05 (A+B under the owner's standing delegation; reason: G4 Part B ended
+#: REFUSED, specs/022-unified-brain-arc/evidence/g4-partb/RECORD-partb-closing-1205.md). The provisional
+#: percept placement holds until a density source is adopted (a cited constant or a new design), at the
+#: latest this date; ONE re-date only. After it, placing new percept units is refused, never silent;
+#: existing units are untouched.
+PLACEMENT_EXPIRES = "2027-01-31"
+
+
+def _today():
+    import datetime
+
+    return datetime.date.today().isoformat()
 
 
 class AdmissionRefused(RuntimeError):
@@ -123,6 +135,11 @@ def label_percept(engine, *, n_before, n_after_fit, survivors, inherited):
     from snn_data_lake.gates.unit_label_gate import require_admissible
     from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2, place_labeled
 
+    if _today() > PLACEMENT_EXPIRES:
+        raise AdmissionRefused(
+            f"placement: the provisional percept placement expired {PLACEMENT_EXPIRES} and no density "
+            "source is adopted; new percept units are not placed (existing units are untouched)"
+        )
     batch_id = engine._batch_cursor()
     n_new = n_after_fit - inherited
     drawn = place_labeled(

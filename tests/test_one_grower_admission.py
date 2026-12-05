@@ -578,8 +578,10 @@ def test_density_literal_red_and_the_real_tree(tmp_path):
 
 def test_provisional_debt_reds_past_its_date_and_when_stale():
     assert G.provisional_findings(today="2026-12-05") == []
-    late = G.provisional_findings(today="2027-01-01")
+    late = G.provisional_findings(today="2027-02-01")
     assert len(late) == len(G.KNOWN_PROVISIONAL) and all("expired" in f for f in late)
+    # the placement row was re-dated once (Part B REFUSED): only the legacy row lapses in January
+    assert len(G.provisional_findings(today="2027-01-01")) == 1
     stale = G.provisional_findings(
         today="2026-12-05", table={"snn_data_lake/growth/grower.py::gone": ("o", "w", "2026-12-31")}
     )
@@ -636,3 +638,14 @@ def test_each_refit_draws_from_its_own_candidate_seed(ledger, monkeypatch):
     blob = eng.growth_state_bytes()
     with np.load(io.BytesIO(blob)) as z:
         assert int(z["next_batch"]) == eng._next_batch >= ledger.next_batch_id()
+
+
+def test_placement_is_refused_after_its_renewed_date_and_never_silent(monkeypatch):
+    """Dated line 2026-12-05 (G4 Part B REFUSED): new percept units are not placed after
+    PLACEMENT_EXPIRES; on the date itself placement still runs."""
+    eng = _grown(None)
+    monkeypatch.setattr(GR, "_today", lambda: GR.PLACEMENT_EXPIRES)
+    GR.label_percept(eng, n_before=0, n_after_fit=0, survivors=[], inherited=0)
+    monkeypatch.setattr(GR, "_today", lambda: "2027-02-01")
+    with pytest.raises(GR.AdmissionRefused, match="placement: the provisional percept placement"):
+        GR.label_percept(eng, n_before=0, n_after_fit=0, survivors=[], inherited=0)
