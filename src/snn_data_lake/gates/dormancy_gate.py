@@ -128,6 +128,14 @@ _S6_PANEL_CORRECTION = (
 # key = module basename (unique across REGIONS per brain_atlas); value = (disposition, reason[, expiry]).
 # expiry (optional) = a specs/022 tasks.md row id; ticked with the module unreachable -> "expired", asserted.
 EXEMPT = {
+    "d3_per_tick": (
+        "scale-retest",
+        "D3 per-tick adaptive threshold, unwired after a powered null (C4 futility, E1 106 seeds); "
+        "awaiting ONE re-test on a pool of >= 2,560 units (P8 amendment item 2; A14 18:18Z/18:31Z). "
+        "Imported only by docs/handoff/d3/e1_run.py and its tests. "
+        "NULL-RECORD:specs/022-unified-brain-arc/evidence/d3-per-tick-null-record.md "
+        "since=f37dd1bf2081191170876d7bf447956bb0616224",
+    ),
     "feed_readout": (
         "wire",
         "G3 reservoir/direct/random first-spike segment plumbing and paired-U rule; "

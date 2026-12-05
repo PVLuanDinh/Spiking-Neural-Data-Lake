@@ -148,7 +148,7 @@ def _reservoir_binding(pool, seed):
         # D3 twin (reviewer C): the threshold rule is part of what the pool is; bound only when set,
         # so every constant-host record is unchanged
         **({} if pool.thr_ext_c_q is None else {"thr_ext_c_q": pool.thr_ext_c_q}),
-        **({} if pool.thr_c_q is None else {"thr_c_q": pool.thr_c_q}),
+        **({} if getattr(pool, "thr_c_q", None) is None else {"thr_c_q": pool.thr_c_q}),
     }
 
 

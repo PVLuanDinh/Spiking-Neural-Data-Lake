@@ -24,6 +24,6 @@ cloud (py3.14t) only to see red then green; they are not a battery.
 - OWED, dated 2026-12-05 (P8 amendment item 2, A14 18:18Z): the per-tick rule's ONE 10x re-test on the units axis (a
   pool of >= 2,560 units), same endpoint (E1 C4 / F_M), bar and control, fresh seeds by its own pre-registration;
   NULL-RECORD in specs/022-unified-brain-arc/evidence/d3-per-tick-null-record.md (retest PENDING since f37dd1bf).
-  Must exist (RETEST-RECORD, or the method's removal on a second null) before the next pushed arc. dormancy_gate
-  EXEMPT cannot carry it: recurrent_pool is reachable (UNCONSUMED row), so a scale-retest row there is the
-  stale-exemption red; the off-live-path guard is test_no_source_module_turns_the_per_tick_rule_on instead.
+  Must exist (RETEST-RECORD, or the method's removal on a second null) before the next pushed arc. Mechanical since
+  A14 18:31Z: the rule lives in reservoir/d3_per_tick.py, which carries dormancy_gate EXEMPT "scale-retest" (expiry
+  via null_scale_gate.expiry_problem; planted case in tests/test_d3_adaptive_threshold.py).

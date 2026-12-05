@@ -6,11 +6,13 @@ the opt-in pool-level threshold thr_q = max(1, (S * c_q) // (n << 16)), S = sum 
 the default, byte for byte. Written red first."""
 
 import copy
+import re
 
 import numpy as np
 import pytest
 
 from snn_data_lake.gates.replay_gate import capture, restore
+from snn_data_lake.reservoir import d3_per_tick as pt
 from snn_data_lake.reservoir import recurrent_pool as rp
 
 C_Q = 99454  # round(2**16 / 0.65896), the PREREG's engine k; a placeholder until k is re-measured
@@ -18,7 +20,23 @@ CONFIG = {"k": 8, "w": 0.25, "lambda": 0.9, "g": 4, "T_in": 1}
 
 
 def _pool(thr_c_q=C_Q, **kw):
-    return rp.make_pool("lsm", CONFIG, rp.DEV_SEED, "carried", window=0, thr_c_q=thr_c_q, **kw)
+    base = rp.make_pool("lsm", CONFIG, rp.DEV_SEED, "carried", window=0, **kw)
+    if thr_c_q is None:
+        return base
+    pool = pt.PerTickPool(
+        base.pre,
+        base.w,
+        base.config,
+        "carried",
+        base.w_in,
+        window=0,
+        frac_bits=base.frac_bits,
+        p_parts=base.p_parts,
+        threads=base.threads,
+        thr_c_q=thr_c_q,
+    )
+    pool.reset_carriers()
+    return pool
 
 
 def _drives(count, seed=7, scale=1.0):
@@ -102,7 +120,7 @@ def test_an_adaptive_pool_snapshots_and_resumes_byte_identically():
 
 def test_the_float_twin_follows_the_same_rule():
     base = _pool(thr_c_q=None)
-    twin = rp._ForwardTwin(
+    twin = pt.PerTickForwardTwin(
         base.pre, base.w, base.config, "carried", base.w_in, window=0, thr_c_q=C_Q
     )
     twin.reset_carriers()
@@ -123,7 +141,7 @@ def test_a_pool_refusal_on_the_live_path_is_named_not_only_counted():
         b = make_brain(seed=0, persist=False)
         try:
             base = make_reservoir(0)
-            b.reservoir = rp.KernelLsmPool(
+            b.reservoir = pt.PerTickPool(
                 base.pre, base.w, base.config, "carried", base.w_in, window=0, thr_c_q=C_Q
             )
             b.reservoir.reset_carriers()
@@ -154,23 +172,84 @@ def test_the_two_opt_ins_are_exclusive_and_a_per_tick_record_is_refused_by_name(
     refused, and the record binds the per-tick constant so this build refuses it by name."""
     from snn_data_lake.engine.brain import make_reservoir, reservoir_carrier, restore_reservoir
 
-    with pytest.raises(ValueError, match="REFUSED: thr_c_q and thr_ext_c_q are exclusive"):
-        _pool(thr_ext_c_q=99416)
     base = make_reservoir(5)
-    pool = rp.KernelLsmPool(
-        base.pre, base.w, base.config, "carried", base.w_in, window=0, thr_c_q=C_Q
-    )
-    pool.reset_carriers()
+    with pytest.raises(ValueError, match="REFUSED: thr_c_q and thr_ext_c_q are exclusive"):
+        pt.PerTickPool(
+            base.pre,
+            base.w,
+            base.config,
+            "carried",
+            base.w_in,
+            window=0,
+            thr_c_q=C_Q,
+            thr_ext_c_q=99416,
+        )
+    pool = pt.per_tick_pool(base, C_Q)
     rec = reservoir_carrier(pool, 5, 0)
     assert rec["thr_c_q"] == C_Q
     with pytest.raises(ValueError, match="REFUSED: reservoir record bound to thr_c_q"):
         restore_reservoir(rec, 5)
 
 
-def test_no_source_module_turns_the_per_tick_rule_on():
-    """P8 amendment item 3: the null method stays off every live path until its 10x re-test."""
+def test_the_live_pool_has_no_per_tick_rule_and_no_live_module_imports_it():
+    """P8 amendment item 3 (A14 18:31Z): the rule lives only in reservoir/d3_per_tick.py, which no
+    source module imports (dormancy_gate carries its scale-retest EXEMPT row)."""
     import pathlib
 
+    with pytest.raises(TypeError):
+        rp.make_pool("lsm", CONFIG, rp.DEV_SEED, "carried", window=0, thr_c_q=C_Q)
     src = pathlib.Path(rp.__file__).resolve().parents[1]
-    callers = [p for p in src.rglob("*.py") if "thr_c_q=" in p.read_text(encoding="utf-8")]
-    assert callers == [pathlib.Path(rp.__file__).resolve()], callers
+    importers = [
+        p.relative_to(src).as_posix()
+        for p in src.rglob("*.py")
+        if re.search(r"(import|from)\s+\S*d3_per_tick", p.read_text(encoding="utf-8"))
+    ]
+    assert importers == [], importers
+
+
+def test_the_moved_rule_fires_the_rasters_recorded_before_the_move():
+    """C (A14 18:31Z): byte for byte the measured rule. Digests recorded at 4edac2fc (rule inline in
+    KernelLsmPool): brain seed 0's factory pool, c_q 98484, 100 percepts each at gains 0.3, 1, 3
+    from default_rng(31); and the forward float twin, 60 percepts at gain 1."""
+    import hashlib
+
+    from snn_data_lake.engine.brain import make_reservoir
+
+    pool = pt.per_tick_pool(make_reservoir(0), 98484)
+    rng, h = np.random.default_rng(31), hashlib.sha256()
+    for g in (0.3, 1.0, 3.0):
+        for x in rng.random((100, rp.N_IN)):
+            h.update(pool.percept(g * x).astype(np.uint8).tobytes())
+    assert h.hexdigest() == "6bd6b98a4c150d784dd89cac3aecf6caf735b2850c3888c0d59940f5e0e89727"
+    assert pool.fingerprint() == 913325777
+    base = make_reservoir(0)
+    twin = pt.PerTickForwardTwin(
+        base.pre, base.w, base.config, "carried", base.w_in, window=0, thr_c_q=98484
+    )
+    twin.reset_carriers()
+    rng, h = np.random.default_rng(31), hashlib.sha256()
+    for x in rng.random((60, rp.N_IN)):
+        h.update(twin.percept(x).astype(np.uint8).tobytes())
+    assert h.hexdigest() == "6ec1aa169e467c04f8276a625baec6b41b1ffdb087dccbe92e68074dc07f9591"
+
+
+def test_the_null_records_pending_entry_expires_mechanically():
+    """C (A14 18:31Z): null_scale_gate's expiry check reads this record's `PENDING since <sha>`:
+    with no closing record after `since` it rides; with one (planted) it is expired."""
+    from snn_data_lake.gates import null_scale_gate as ng
+
+    since = "f37dd1bf2081191170876d7bf447956bb0616224"
+    assert (
+        ng.expiry_problem(since, lambda s: ng.History([]), method="d3-per-tick-threshold") is None
+    )
+    planted = ng.expiry_problem(
+        since, lambda s: ng.History(["a" * 40]), method="d3-per-tick-threshold"
+    )
+    assert planted is not None and planted.startswith("expired"), planted
+    rec = [
+        n
+        for n in ng._scan(ng.REPO).nulls.get(
+            "specs/022-unified-brain-arc/evidence/d3-per-tick-null-record.md", []
+        )
+    ]
+    assert [n.retest for n in rec] == [f"PENDING since {since}"]
