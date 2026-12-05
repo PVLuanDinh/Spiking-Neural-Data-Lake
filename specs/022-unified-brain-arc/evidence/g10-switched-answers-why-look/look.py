@@ -1,9 +1,9 @@
-"""The fixture "why" look of g10-switched-answers-why-look-CRITERIA-2026-12-05.md: ONE launch, R0 to R4, both
-cells, both fixture seeds, every result printed. Report-only; reads no dev seed; changes no label.
+"""The fixture "why" look of g10-switched-answers-why-look-CRITERIA-2026-12-05.md.
 
-Every variant is a switch on this script's own learner, applied from the start of the switched problem. The
-script builds its own put-back (it must be able to skip rows), so R0 first checks that with every switch off
-it gives the instrument's own costs.
+ONE launch, R0 to R4, both cells, both fixture seeds, every result printed. Report-only; reads no dev
+seed; changes no label. Every variant is a switch on this script's own learner, applied from the start
+of the switched problem. The script builds its own put-back (it must be able to skip rows), so R0 first
+checks that with every switch off it gives the instrument's own costs.
 """
 
 import copy
@@ -22,8 +22,8 @@ VARIANTS = ("as-built", "RELEASE", "NEW-ROWS-FREE", "OLD-ROWS-FREE", "NEVER")
 
 
 def build(seed, cell, variant):
-    """The cell's learner with a put-back that knows the row; `variant` acts once `u._look_on` is set
-    (NEVER acts from the start: fillers never trained)."""
+    """The cell's learner with a put-back that knows the row; `variant` acts once `u._look_on` is
+    set (NEVER acts from the start: fillers never trained)."""
     u = tp.canonical_incumbent(seed, lr=sw.RATE)
     sw.track_active(u)
     u._look_on, u._fixture_held, u._fixture_full, u._fixture_frozen = False, set(), True, False
@@ -66,8 +66,8 @@ def build(seed, cell, variant):
 
 
 def measure(u, rows, pid):
-    """Per neuron: summed weight on the always-on filler lines and on the problem's word lines; and the
-    smallest gap, over the items, between the correct new answer's drive and the best old answer's."""
+    """Per neuron: summed weight on the always-on filler lines and on the problem's word lines; and
+    the smallest gap, over the items, between the correct new answer's drive and the best old one's."""
     fill, words, gaps = set(), set(), []
     for it in pg.items(pid):
         stim = text_features(pg.text(it), u.n_in)
