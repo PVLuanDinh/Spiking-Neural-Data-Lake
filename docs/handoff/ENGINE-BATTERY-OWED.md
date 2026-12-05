@@ -34,7 +34,8 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | 24 | G6 deciding-integration harness, parts (a) and (b) | claude/project-thread-b9wpb4 @408a0ad | contains PR 26 | see 2j | docs/handoff/G6-BATTERY-OWED.md (PR 24) |
 | 25 | G5 Part D1 campaign instrument | claude/project-thread-2qdymg @962b217 | main, +12/-0, independent | see 2c | docs/handoff/G5-BATTERY-OWED-1205.md @1be9bc3 |
 | 26 | G6 (d) p4build rebased onto landing | claude/g6-p4build-rebased-1205 @5bc770d5 | landing @85be9325 (104 of 108) | test_g6_p4.py, test_g6_mask_committed.py, test_unit_label_gate_d20.py never run locally; dormancy fix 5bc770d5 checked (gate + 3 dormancy test files) | this file |
-| -- | T102 R1 campaign apparatus (no PR yet; G5 cloud thread) | claude/r1-campaign-1205 | (started) | (ask thread) | -- |
+| 27 | T102 R1 campaign apparatus (G5 cloud thread) | claude/r1-campaign-1205 @bef8513 | (ask thread) | see its log | docs/handoff/R1-BATTERY-OWED-1205.md (PR 27) |
+| -- | G9 prereg re-cut (CI1 thread) | claude/g9-recut-1205 @1ddb96e4, LOCAL, push awaits Luan | -- | doc gates at least (ask thread) | -- |
 | -- | Brain-side reservoir_shape switch (no PR) | claude/riw-brain-shape @44b463f9 | on origin, +32 | full battery incl. test_brain_five_arm_matches_t0, reservoir restart + rebuild gates, lake_rebuild_gate; LANDS ONLY IF A CELL PASSES | BATTERY-OWED-RIW.md |
 
 ### 2b. Journal reader parts (PR 20 / PR 22 line), relayed 2026-12-05
@@ -97,7 +98,8 @@ Run it ONCE on the composed head (section 3), not per PR: a per-PR green does no
 | posed reader limited to PRODUCTION_ARMS | 304b40f3 | full battery |
 | T0 five-arm test admits post-T0 fault keys (_ADDED_KEYS) | c4e693c0 | full battery |
 | G9 candidate stream key ("g9:candidate:<seed>:<unit>") | 2ac796e6 | test_fcc_e2b_pieces (Brain-level _trace_row tests) + full battery |
-| F32 posed-reader fork | claude/f32-posed-fork-1205 (NOT pushed yet) | -- until pushed |
+| F32: posed reads a RESET fork of the reservoir | c3160c94 on claude/f32-posed-fork-1205 @29115874 (LOCAL, push awaits Luan) | full battery; run_selfchecks (boot order changed); test_grower five-arm T0; replay_hydration instrument |
+| F32 carried-vs-reset probe (chose RESET) | a292a585, 92af39d4 | none |
 
 ### 2g. G3 / one-grower parts (PR 23), read from its log 2026-12-05
 
@@ -252,6 +254,7 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     FR-037..040): OPEN per CLAUDE.md's combined-plan handoff.
 
 ## 5. Change log
+- 2026-12-05 09:15Z: F32 lines; PR 27 (T102); G9 re-cut branch (local).
 - 2026-12-05 09:05Z: PR 16 lines (2l) + AGN-first ordering constraint; PR 14 729ed3a2; RSI top row expected.
 - 2026-12-05 09:00Z: PR 24 lines (2j); PR 26 per-round lines (2k); heads PR 14 7528c8d6, PR 24 408a0ad, PR 25 962b217; R1 branch; G9 re-cut with CI1.
 - 2026-12-05 08:50Z: PR 22 lines (2h); dry-run conflicts (2i); B8 taken; G6 rulings; T4 re-pin.
