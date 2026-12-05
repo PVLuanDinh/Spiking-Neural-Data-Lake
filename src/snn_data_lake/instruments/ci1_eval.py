@@ -60,13 +60,18 @@ def predict_recording(brain, frames):
     return None if s is None else int(np.argmax(s))
 
 
-def accuracy(brain, recordings, frames_of, labels):
-    """{class: accuracy} over `recordings` (a None prediction is a miss), plus 'all'."""
+def accuracy(brain, recordings, frames_of, labels, preds=None):
+    """{class: accuracy} over `recordings` (a None prediction is a miss), plus 'all'. A `preds` list, when given,
+    receives each recording's (true class, predicted class) so the caller can count predictions without a second
+    scoring pass (r4 R4.16: unseen-class wins)."""
     hits, seen = {}, {}
     for r in recordings:
         c = int(labels[r])
         seen[c] = seen.get(c, 0) + 1
-        hits[c] = hits.get(c, 0) + int(predict_recording(brain, frames_of(r)) == c)
+        p = predict_recording(brain, frames_of(r))
+        hits[c] = hits.get(c, 0) + int(p == c)
+        if preds is not None:
+            preds.append((c, p))
     out = {c: hits[c] / seen[c] for c in sorted(seen)}
     out["all"] = sum(hits.values()) / max(1, sum(seen.values()))
     return out

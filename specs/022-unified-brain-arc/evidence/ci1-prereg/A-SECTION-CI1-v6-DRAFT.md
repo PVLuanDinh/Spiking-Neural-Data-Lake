@@ -243,3 +243,22 @@ plant (R4.8) is CONFIRMED by both. Built in the cloud on synthetic fixtures only
   `ci1_preseed --run`: SUMMARY OK, 47 rows, 0 owed. NOT run: the full battery, run_selfchecks, the timing/pool tests, any
   real-data cell; run_ci1.py's new paths were syntax-checked only, and the calibration script was exercised with a stub
   interpreter. All owed on Luan's machine.
+- R4.20 (confirming read of 37fddb36: reviewers A and B both CONFIRM; R4.16's exact check on the grower's category set is
+  ACCEPTED; conditions folded here)
+  (a) DECIDING ROW, stated plainly (B): LT2's exact check (`lt2_exact.seen` non-empty on any task = LT2 RED) is the ONE
+  deciding row of case 2.6. The Bonferroni band is a REPORT beside it (the leak's behavioural size); it never passes or
+  fails 2.6 on its own.
+  (b) WHOLE-RUN COVERAGE (A's condition): CI1 reopens the brain at every task, so the category set must not be
+  per-process. Confirmed in code: `NeurogenesisSelfImprove._categories` gains every class at `observe` and is refilled
+  by UNION at construction from the lake's percept events (`restore_transitions` <- `hydrate_transitions`, "every eligible
+  category"). Red: a task-5 class leaked into task 2 is still named by the exact check at the end of tasks 3 AND 4, after
+  two reopens (`test_2_6_lt2_exact_check_still_names_a_task_2_leak_after_two_reopens`; the plant's source task is a
+  parameter, `lt2_leak(from_task=)`, 3 in calibration). With hydration's categories emptied the test fails (it errors
+  earlier, on the run itself), so it is not vacuous.
+  (c) UNSEEN-CLASS WINS BESIDE ACC (B): every task result carries `unseen_wins` = dev predictions whose argmax is a class
+  the grower never saw, split into wins on that class's own recordings (`on_future`, kept out of the band) and wrong
+  answers on other classes' recordings (`on_other`, already inside ACC as misses); the runner prints them per task
+  beside ACC. Counted from the ONE eval pass (`ci1_eval.accuracy(..., preds=)`), no second scoring.
+  (d) PHASE 1 KEEP (B): the keep line must be "OLD..NEW FILES", FILES = `git diff --name-only OLD..NEW` on the build tree;
+  the script recomputes it, refuses on any mismatch (printing the exact line to write) and logs every keep to done.log.
+  Stub-tested: wrong file list refused, exact line accepted.

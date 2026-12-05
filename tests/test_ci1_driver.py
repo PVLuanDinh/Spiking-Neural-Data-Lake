@@ -787,3 +787,28 @@ def test_2_6_lt2_stream_leak_plant_moves_a_future_column(home, monkeypatch, caps
             "above =",
             planted["lt2"]["above"],
         )
+
+
+def test_2_6_lt2_exact_check_still_names_a_task_2_leak_after_two_reopens(home, monkeypatch):
+    """Reviewer A's condition on R4.16: the grower's category set must cover the whole run, not one
+    process. A class from task 5 is leaked into task 2; at the end of task 4, two reopens later, the
+    exact check must still name it (`_categories` is refilled at hydration from the lake's percept
+    events, `restore_transitions`, by union)."""
+    labels, speakers, frames_of = _data()
+    dev = cs.dev_recordings(speakers)
+    kw = dict(frames_of=frames_of, labels=labels, speakers=speakers, dev=dev, max_recordings=8)
+    real = cd.lt2_leak
+    monkeypatch.setattr(cd, "lt2_leak", lambda *a, **k: real(*a, from_task=5, **k))
+    leaked = min(cs.task_classes(SEED, 5))
+    outs = [cd.run_task(SEED, "E_SCOPED", t, plant="lt2_leak", **kw) for t in (1, 2, 3, 4)]
+    assert outs[0]["lt2_exact"]["seen"] == []
+    assert [o["lt2_exact"]["seen"] for o in outs[1:]] == [[leaked]] * 3, [
+        o["lt2_exact"] for o in outs
+    ]
+
+
+def test_unseen_wins_split_future_recordings_from_the_rest():
+    """Reviewer B (R4.16): argmax wins on never-seen classes are counted beside ACC, split into wins
+    on that class's own recordings and wrong answers on other classes' recordings."""
+    preds = [(3, 3), (3, 9), (9, 9), (9, 4), (4, None), (5, 9)]
+    assert cd.unseen_wins(preds, {9}) == {"total": 3, "on_future": 1, "on_other": 2}

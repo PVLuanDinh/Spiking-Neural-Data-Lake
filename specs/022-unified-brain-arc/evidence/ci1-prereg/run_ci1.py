@@ -155,6 +155,9 @@ def cmd_arm(a):
     json.dump(result, open(os.path.join(a.out, f"{tag}.json"), "w"), indent=1)
     print(json.dumps({"seed": a.seed, "arm": a.arm, "plant": a.plant, "l_peak": result["l_peak"],
                       "acc_final": result["tasks"][-1]["accuracy"]["all"]}))
+    for i, t in enumerate(result["tasks"], 1):  # reviewer B: unseen-class wins beside ACC, per task
+        print(json.dumps({"t": i, "acc": t["accuracy"]["all"], "unseen_wins": t.get("unseen_wins"),
+                          "lt2_seen": (t.get("lt2_exact") or {}).get("seen")}))
 
 
 VOLATILE = {"seconds", "peak_rss_bytes", "peak_rss_after_reopen", "nord_home", "home"}  # timing, RAM and paths only

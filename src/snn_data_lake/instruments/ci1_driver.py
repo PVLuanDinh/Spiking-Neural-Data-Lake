@@ -366,15 +366,30 @@ def lt2_reading(acc, dev_set, labels, seed, t, arm="E_SCOPED", unseen=()):
     }
 
 
-def lt2_leak(live, labels, speakers, seed, n=LT2_LEAK_N):
+def unseen_wins(preds, unseen):
+    """Dev predictions whose argmax is a class the grower never saw (r4 R4.16, reviewer B): a scorer artifact that is
+    also a wrong answer on every other class's recording, so it is printed beside ACC. {'total', 'on_future',
+    'on_other'}: wins on a future class's own recordings (counted out of LT2's band) vs on the trained classes'."""
+    unseen = set(unseen)
+    wins = [(c, p) for c, p in preds if p is not None and p in unseen]
+    on_future = sum(c == p for c, p in wins)
+    return {"total": len(wins), "on_future": on_future, "on_other": len(wins) - on_future}
+
+
+def lt2_leak(live, labels, speakers, seed, n=LT2_LEAK_N, from_task=3):
     """The 2.6 stream-leak plant (test and calibration only, never a counted run): `n` training recordings of the lowest
-    class of task 3 inserted at seeded positions into task 2's live list. Returns (new live, leaked class)."""
-    c = min(ci1_stream.task_classes(seed, 3))
+    class of task `from_task` (3 in calibration) inserted at seeded positions into task 2's live list.
+    Returns (new live, leaked class)."""
+    c = min(ci1_stream.task_classes(seed, from_task))
     pool = [
-        r for r in ci1_stream.task_recordings(labels, speakers, seed, 3) if int(labels[r]) == c
+        r
+        for r in ci1_stream.task_recordings(labels, speakers, seed, from_task)
+        if int(labels[r]) == c
     ][:n]
     if len(pool) < n:
-        raise ValueError(f"LT2 leak plant: only {len(pool)} task-3 recordings of class {c}")
+        raise ValueError(
+            f"LT2 leak plant: only {len(pool)} task-{from_task} recordings of class {c}"
+        )
     out = list(live)
     rng = random.Random(f"ci1_lt2_leak:{seed}")
     for r in pool:
@@ -565,12 +580,8 @@ def run_task(
             ci1_eval.feature_equality(brain.neuro._prev, feed.current)  # last observed vs last fed
         home, n_buf = os.environ["NORD_HOME"], len(brain.neuro.buffered_pairs())
         before = home_digest(home)
-        acc = ci1_eval.accuracy(
-            brain,
-            dev_set,
-            frames_of,
-            labels,
-        )
+        preds = []
+        acc = ci1_eval.accuracy(brain, dev_set, frames_of, labels, preds=preds)
         if (
             home_digest(home) != before or len(brain.neuro.buffered_pairs()) != n_buf
         ):  # 2.19, before close()
@@ -651,6 +662,7 @@ def run_task(
             "kt_end": int(brain.reservoir._kt.tick_index),
             "accuracy": acc,
             "lt2": lt2_reading(acc, dev_set, labels, seed, t, arm, unseen),
+            "unseen_wins": unseen_wins(preds, unseen),
             "lt2_exact": exact,  # 2.6 decision row: any `seen` future class = LT2 RED (a stream leak)
             "plant": {"name": plant, "leaked_class": leaked} if leaked is not None else None,
             "past_columns": {"start": cols0, "end": cols1},

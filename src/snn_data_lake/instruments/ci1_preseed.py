@@ -159,6 +159,16 @@ TABLE = (
         "LT2-stream-leak",
         "test_ci1_driver.py::test_2_6_lt2_stream_leak_plant_moves_a_future_column",
     ),
+    (
+        "2.6",
+        "LT2-exact-across-reopens",
+        "test_ci1_driver.py::test_2_6_lt2_exact_check_still_names_a_task_2_leak_after_two_reopens",
+    ),
+    (
+        "2.6",
+        "UNSEEN-WINS",
+        "test_ci1_driver.py::test_unseen_wins_split_future_recordings_from_the_rest",
+    ),
     ("0a", "J", "test_ci1_driver.py::test_j_offline_ceiling_fits_every_task_at_once"),
     (
         "3.5",
