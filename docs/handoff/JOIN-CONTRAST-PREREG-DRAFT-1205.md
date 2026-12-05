@@ -418,3 +418,15 @@ alone; S0C1 excluded; ii.xor kept as a candidate; STATE alone counting.
 - **Report only**: every candidate's kinds (ac1d's included) and the chosen B's kinds sit beside the result.
 - Board: SEEDS.md line 54 = 9960-9967, EXPOSED, next use this screen and one attempt 4 (board sha256 933ee5b5...,
   68 lines).
+
+### A3 facts from the G3 adapter commit (PR 23 6213f824, under A+B read; relayed 11:03Z), beside the order
+
+- CANONICAL_PROBLEMS = ("ii.xor", "ii.twin", "c1d"). **i.S0C1 is NOT accepted**: its 8 taught episodes read as 4 texts
+  twice, failing the adapter's complete-item-set check (pinned refused, A and B ruling). So S0C1 could not run
+  attempt 4 through the adapter even if it passed the screen. The order in item 3 is unchanged; the screen's
+  INELIGIBLE rows for S0C1 come from the same item check.
+- Zero-units equivalence checked by the G3 thread on dev seed 9000: the direct certificate call on the bare learner
+  with the taught items gives the same kind and log as the adapter at zero units, apart from the adapter's licence
+  label; the learner is byte-identical after. Stack on, zero units, there: ii.xor CAPACITY, ii.twin SEPARABLE, c1d
+  CAPACITY. c1d's single construction epoch is its teach split: 32 one-turn episodes, 32 distinct texts.
+- Attempt 4 pins 6213f824 (or the head A and B confirm) once the coordinator passes their confirmation.
