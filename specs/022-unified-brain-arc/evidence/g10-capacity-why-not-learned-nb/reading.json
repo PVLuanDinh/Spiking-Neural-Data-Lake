@@ -2,7 +2,8 @@
  "admission_reads": {
   "kind_x_box": {
    "CAPACITY|box=False": 178,
-   "SEPARABLE|box=True": 42
+   "SEPARABLE|box=False": 13,
+   "SEPARABLE|box=True": 29
   },
   "lift_admission_kind": {
    "SEPARABLE": 42

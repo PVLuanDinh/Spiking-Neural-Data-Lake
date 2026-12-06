@@ -1,4 +1,4 @@
-# G10 capacity family, why-not-learned look N-B: RESULT (2026-12-06; author's reading with the A+B folds of 08:25-08:26Z, AWAITING A+B signature)
+# G10 capacity family, why-not-learned look N-B: RESULT (2026-12-06; SIGNED by A+B 08:28Z with one correction, folded: box contact 29 of 42)
 
 **Label: "why-not-learned look N-B, arm path, not positive control B, not engine binding; cell `a`, unprotected;
 fixture seeds".** REPORT ONLY. UNCERTIFIED. Criteria r1 (PR 28 c5859a18, seed claim aaef11ed). Build PR 44
@@ -13,7 +13,7 @@ before A+B sign.
 - 64 runs (32 per world: every served cap4r + cap4 id), TARGETED, cell `a`. No crash, no NOT READ row.
 - Rows: g10-capacity-why-not-learned-nb/rows-9922.jsonl (sha256 8a5dd6c2cbf701d4f03726d8ffb62125c66fe1fe3270d25f6c671a37b0cc24a9),
   rows-9923.jsonl (sha256 d9d8a2ea48695565f2de512a8cdc31c37e2151ef2ef609eb707128587b241c79), reading.json (all
-  counts below, plus every lifting unit's out trajectory; sha256 f5bbf1c1995a2d4457dd34fe02ae7f9558d10a75f9db0a205d4905e69e67eb32).
+  counts below, plus every lifting unit's out trajectory; sha256 062689dc2c700a8c9a5e9deae3c8df09970732fb1c89bc95fc2426b5755eed55 after the 08:28Z fix; was f5bbf1c1).
   reading.json was made by a throwaway script kept outside the repo (P4c: no .py under specs/); every number in
   it is a count over the rows, and a re-run of the script gives the same bytes. The rows were left out of the
   first push (45827451) by mistake and added in the fold commit.
@@ -41,16 +41,20 @@ before A+B sign.
 
 - Units at run end: lift runs 9-45 (9 x the admission count), no-lift runs 45 every time.
 - Certificate at the admissions: all 178 admissions before a lift read CAPACITY; **all 42 lift admissions read
-  SEPARABLE** with the label "a separator exists in the stack-ON reachable superset, not reached", every one
-  with box contact. **Box qualifier: SEPARABLE only with box-sized values: deficit not shown until band_margin.**
+  SEPARABLE** with the label "a separator exists in the stack-ON reachable superset, not reached". **Box
+  contact on 29 of 42** (19 of 19 on w1; 10 of 23 on w0; the other 13, all w0, have no box contact). **Box
+  qualifier on the 29: SEPARABLE only with box-sized values: deficit not shown until band_margin.** On the 13
+  the margin is still capped and its size is not read. (A+B correction 08:28Z: the first draft and reading.json
+  said all 42; the throwaway script counted every non-None box_contact value, including False, as contact.
+  Script fixed, reading.json regenerated.)
 - So on the merged tree the lift admission no longer reads UNRESOLVED (the baseline's stack-ON refusal); it reads
   SEPARABLE, the loop admits nothing more, and the run idles to A_MAX. The path differs; where growth stops does
   not.
-- **Finding (A+B fold 1): the growth loop now stops on a box-only SEPARABLE.** On all 42 lift admissions the
-  check says a separator exists only with box-sized outputs, and the loop stops growing on that. The stop rests on
-  a separator the learner may not be able to reach. **Owed design row:** once band_margin exists, the loop's stop
-  decision keys on band_margin, or the loop does not stop on a box-contact SEPARABLE. No claim of this look that
-  the separator is out of reach.
+- **Finding (A+B): the growth loop now stops on a SEPARABLE read that has no band on grown outputs** (box contact
+  on 29 of 42). Grown outputs are free up to the LP box, so the stop rests on a separator the learner may not be
+  able to reach; the learner already had max |grown out| above w_max 4.0 at 41 of 42 lift admissions. **Owed
+  design row:** the loop's stop decision keys on band_margin (an in-band read), not on any box SEPARABLE. No
+  claim of this look that the separator is out of reach.
 - Attempt-end reads after the lift: 164 SEPARABLE (112 with box contact, 52 without); w_max 4.0 on every one.
   No margin size is read (band_margin precondition). The row field `state` reads LEARNING_RULE_DEFICIT on those
   runs; that is the instrument's state name, not a claim of this look.
@@ -76,7 +80,7 @@ before A+B sign.
 - **Mechanism, named descriptively (B's fold 2):** 0.882 = exp(-1/8) to three places, i.e. one latency step at
   tau 8 (the learner's PSP tau, `InteractionLearner` default 8.0). So each lifting unit fires on all four items,
   and its only item-specific content is a ~12% timing difference on one or three items. A separator built on a
-  12% contrast needs large output weights, which fits the box contact and the 39 of 43 rising weights.
+  12% contrast needs large output weights, which fits the box contact (29 of 42) and the 39 of 43 rising weights.
   **Prediction for band_margin, not a finding:** with outputs bounded by w_max, these runs read negative in-band
   margins. Why the rule puts the weight where it does is not read (later look, after band_margin).
 
@@ -90,13 +94,13 @@ before A+B sign.
 
 - TARGETED: lift in 51 of 64; 3 solved; growth stopped at the lift (CAPACITY -> UNRESOLVED -> A_MAX idle); run-end
   max |grown out| min 11.4, median 30.4, max 72.2, 64 of 64 above w_max.
-- N-B: lift in 42 of 64; 2 solved; growth stopped at the lift (CAPACITY -> SEPARABLE with box contact -> A_MAX
+- N-B: lift in 42 of 64; 2 solved; growth stopped at the lift (CAPACITY -> SEPARABLE, box contact on 29 of 42 -> A_MAX
   idle); run-end max |grown out| min 10.1, median 35.1, max 90.0, 64 of 64 above w_max.
 
-## Author's label (proposed)
+## Label (signed by A+B 08:28Z, B's wording)
 
-**PATH CHANGED, STOP UNCHANGED (now on a box-only SEPARABLE):** on the merged tree the certificate reads the lift
-admission as SEPARABLE (box contact on all 42) instead of refusing, and growth still stops there on 42 of 42, on a
+**PATH CHANGED, STOP UNCHANGED (now on a SEPARABLE read with no band on grown outputs; box contact on 29 of
+42):** on the merged tree the certificate reads the lift admission as SEPARABLE instead of refusing, and growth still stops there on 42 of 42, on a
 separator the learner may not reach; the rule then grows the
 lifting units' out weights on 39 of 43 to a near-mirror answer bias, and 2 of 42 lift runs solve.
 
