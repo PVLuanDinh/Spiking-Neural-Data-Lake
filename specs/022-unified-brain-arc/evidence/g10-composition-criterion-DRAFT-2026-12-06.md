@@ -497,3 +497,48 @@ instrument, the same pairs and M = 3, with M restated by dated line before data.
 instrument draws any (today it draws none: construction on the proof incumbent). The signed 1 of 5 is carried as
 prior evidence and cannot be reopened. If PR 46's code is not adopted by 2026-12-31, the line returns to the
 reviewers.
+
+## (alpha) timing gate: FROZEN before any read (2026-12-06 ~20:40Z). Planted witness only, no build, no live change
+
+**Question.** Under a hypothetical shared clock (the route alpha would add), is there a planted Q unit whose return
+weights, within the band, read AND of the two parts' answers in both arrival orders, with a margin above a pinned
+floor, and robust to a +/-1 tick shift on each arrival?
+
+**Timing model, from code (PR 23 750a04c1; G3's facts 20:19Z).** Event k starts at clock C_k. Its packet is
+emitted at C_k + t_post (`posed_problem` ~1698) and arrives at C_k + t_post + delay. The event ends at
+E_k = C_k + max(t_post + delay, window) + 1 (`posed_problem` ~1702). The next event starts at the actor clock (gap 0
+in today's code). Events A, B, Q run on one clock in that order. So, with E = max(t_post + delay, window) + 1 + gap,
+the arrivals relative to Q's start sit at a_A = t_post + delay - 2E and a_B = t_post + delay - E. At Q step t
+(1..window) an arrival adds w x exp(-(t - a)/tau) (`grown_code._drive`). tau = 8, window = 12.
+
+**Planted unit.** No frozen input (w_in = 0), so the cue carries nothing (C-12). Sources are label strings (G3), so
+there is ONE row per source: weight w_G from GOAL and w_R from GREET, the same row for both parts, with one delay.
+|w_G|, |w_R| <= w_max = 4.0 (in band). Threshold theta is free. Cases (A answer, B answer): (G,G) must fire, and
+(G,R), (R,G), (R,R) must stay silent. The two mixed cases are the two arrival orders.
+
+**LP per cell.** Maximise m subject to:
+- fire: drive_GG(1) >= theta + m (the arrivals are in the past, so the earliest step is the strongest when the
+  fired case is excitatory);
+- silent: drive_X(t) <= theta - m for X in {GR, RG, RR} and every t in 1..12.
+**Robust variant:** the same LP with the constraints repeated for every shift of (a_A, a_B) in {-1, 0, +1}^2.
+
+**Grid (finite, from code bounds).**
+- t_post in {13, 16, 24, 32, 48, 64}: 13 = window + 1, the code's lower bound (t_post_g > window); 64 = n_in, the
+  posed reader's default (G3).
+- delay in {0, 1, 2, 4, 8}: an int >= 0 (`grown_code` row check).
+- gap in {0, 4}: 0 is today's code. 4 is reported only as "needs a clock change"; a gap only lengthens the
+  separation.
+- 60 cells. Every cell is reported: m, normalised m / (w_max x 1), w_G, w_R, theta, exact-tick and robust results.
+
+**Pass rule (pinned).** A cell passes only if the ROBUST LP's normalised margin is >= 0.031 / 4.0 = 0.00775. That
+is one maximum measured deposit (|0.031|, the PC-A why-look), so a single deposit cannot flip the read. Results:
+- Passes exact-tick but fails robust: "fragile at today's port semantics".
+- A witness that needs |w| > w_max: "box only", a finding, not a pass.
+- No passing cell at gap 0: **alpha is dead at today's port semantics** (finding).
+- Passing cells exist only at t_post below 64: reported as "needs a reader t_post change", which is itself a
+  ruling-level change, never a tuning knob.
+- A passing cell at the code's values: alpha goes to G3 as a design row, with a scale line, a
+  restore-compatibility line, the ruling-H amendment, and the return-weights retention answer (G3's owed line
+  fe7020af).
+
+Read once, construction only, after A+B confirm this text. Rows go to `g10-composition-alpha-gate/grid.json`.
