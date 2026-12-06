@@ -275,14 +275,10 @@ def build(seed, cell):
         _replaying(learner)
     elif cell in ("protect.full", "protect.words", "combined", "row2") + FOLLOWUP_CELLS:
         learner._fixture_held, learner._fixture_full = set(), cell != "protect.words"
-        if cell in (
-            "row2",
-            "r2.none",
-            "r2.step",
-        ):  # `combined` plus the deferral (E/I: row2_before)
+        if cell in DEFER_FORMS:  # `combined` plus the deferral (E/I reset: row2_before)
             track_active(learner)
             put_back(learner, lambda u: u._fixture_held | _idle(u))
-            _defer_consolidation(learner, {"row2": "anchor", "r2.none": "none"}.get(cell, "step"))
+            _defer_consolidation(learner, DEFER_FORMS[cell])
         elif cell in ("combined", "r2.ei"):
             track_active(learner)
             put_back(learner, lambda u: u._fixture_held | _idle(u))
@@ -2074,7 +2070,13 @@ SAVE_REL = (
 )
 
 
-FOLLOWUP_CELLS = ("r2.ei", "r2.none", "r2.step")  # row 2 follow-up, form Z (criteria r0)
+FOLLOWUP_CELLS = ("r2.ei", "r2.none", "r2.step", "r2.defer")  # row 2 follow-up, form Z
+DEFER_FORMS = {"row2": "anchor", "r2.none": "none", "r2.step": "step", "r2.defer": "anchor"}
+
+
+def _arm_rebases(cell):
+    """Which arms reset E/I before every sitting (FULL and the deferral alone do not)."""
+    return cell not in ("combined", "r2.defer")
 
 
 def _defer_consolidation(learner, commit_form="anchor"):
@@ -2129,12 +2131,24 @@ def _defer_consolidation(learner, commit_form="anchor"):
             "wrote_nothing": _digest_obj(was) == _digest_obj(state()),
             "moved_lines": sorted({k for a, b in zip(w, now, strict=True)
                                    for k, (x, y) in enumerate(zip(a, b, strict=True)) if x != y}),
+            "moved": [[li, k, y] for li, (a, b) in enumerate(zip(w, now, strict=True))
+                      for k, (x, y) in enumerate(zip(a, b, strict=True)) if x != y],
         }  # fmt: skip
         learner._fixture_defer = set()
         learner._fixture_commits.append(report)
         return report
 
     cons.consolidate, learner._fixture_commit = deferred, commit
+
+
+def step_vs_snapshot(learner):
+    """Form Z (iii): does the step at solve land before the snapshot put_back restores held lines to? Every
+    commit with a later sitting: "before" if the stepped values are what the held lines kept to the end."""
+    commits = [c for c in learner._fixture_commits[:-1] if c["moved"]]
+    if not commits:
+        return "no step moved a weight"
+    kept = all(learner.neurons[li].w[k] == y for c in commits for li, k, y in c["moved"])
+    return "before" if kept else "after"
 
 
 def _margins_by_item(learner, held):
@@ -2176,6 +2190,7 @@ def row2_before(seed, world, inner=None, rebase=True):
             part_off_arm(learner, "ei.reset", seed)
             m1, _ = _margins_by_item(learner, held)
             move = max((abs(m1[k] - m0[k]) - save for k in m0), default=float("-inf"))
+        if hasattr(learner, "_fixture_defer"):  # the deferral, armed with or without the E/I reset
             texts = [pg.text(it) for it in pg.items(pid)]
             words = {
                 k for t in texts for k, x in enumerate(text_features(t, learner.n_in)) if x != 0
@@ -2184,9 +2199,8 @@ def row2_before(seed, world, inner=None, rebase=True):
                 learner, "_fixture_defer", None
             ):  # last problem unsolved: replaced, no commit
                 state["replaced"].append({"position": i, "unsolved": learner._fixture_seen[-1]})
-            if hasattr(learner, "_fixture_defer"):  # r2.ei: the E/I reset alone, no deferral
-                learner._fixture_defer = words - set(learner._fixture_held)
-                learner._fixture_seen.append(pid)
+            learner._fixture_defer = words - set(learner._fixture_held)
+            learner._fixture_seen.append(pid)
         state["reads"].append({"position": i, "margin_excess": drop, "rebase_excess": move,
                                "rebased": rebase,
                                "save": save, "held_items": len(m0)})  # fmt: skip
@@ -2197,7 +2211,7 @@ def row2_before(seed, world, inner=None, rebase=True):
 
 
 def _row2_arm(seed, world, cell):
-    hook = row2_before(seed, world, rebase=cell != "combined")
+    hook = row2_before(seed, world, rebase=_arm_rebases(cell))
     rows, summary = carried_rows(seed, world, "B", cell, forms=A4_FORMS, before_sit=hook)
     st = hook.state
     if "crashed" in summary:
@@ -2214,6 +2228,7 @@ def _row2_arm(seed, world, cell):
         "commits": list(getattr(st["learner"], "_fixture_commits", [])),
         "replaced_deferrals": st["replaced"],
         "weights_digest": _digest_obj([list(n.w) for n in st["learner"].neurons]),
+        "step_vs_snapshot": step_vs_snapshot(st["learner"]) if cell == "r2.step" else None,
     }  # fmt: skip
 
 

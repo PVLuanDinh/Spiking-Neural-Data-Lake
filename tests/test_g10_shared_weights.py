@@ -1259,7 +1259,10 @@ def test_nothing_but_consolidation_own_step_computes_with_its_reference_weights(
         ("g10_shared_weights.py", "replay_deposit"),  # the same put-back write on a fork
         ("g10_shared_weights.py", "_defer_consolidation"),  # row 2: saves and restores F's
         ("g10_shared_weights.py", "deferred"),  # reference weights around the step, no arithmetic
-        ("g10_shared_weights.py", "state"),  # form Z: a digest of the state around the solve occasion
+        (
+            "g10_shared_weights.py",
+            "state",
+        ),  # form Z: a digest of the state around the solve occasion
         ("g10_shared_weights.py", "step"),  # form Z (iii): saves and restores the non-F lines
     }  # _part_state, _cum_arm, _prev_writes reach it by name or via obj (checks only)
 
@@ -1505,7 +1508,7 @@ def test_the_followup_reading_follows_the_criteria():
     def row(seed, ei=None, none=None, step=None, full_ok=True):
         return {"seed": seed, "full": arm(full), "full_reproduces": full_ok, "checks_ok": full_ok,
                 "r2.ei": ei or arm([8] * 17), "r2.none": none or arm([8] * 17),
-                "r2.step": step or arm([8] * 17)}  # fmt: skip
+                "r2.step": step or arm([8] * 17), "r2.defer": arm([8] * 17)}  # fmt: skip
 
     cheap = arm([8] + [4] * 16)  # 4 less than FULL on every problem 1-16
     r = sw.followup_reading([row(7, ei=cheap), row(8900, ei=cheap)])
@@ -1525,3 +1528,22 @@ def test_the_followup_reading_follows_the_criteria():
     )
     assert r["labels"]["r2.step"] == "HARMS RETENTION"
     assert sw.followup_reading([row(7, full_ok=False), row(8900)])["label"] == "REFUSED"
+
+
+def test_r2_defer_arms_the_deferral_with_no_e_i_reset():
+    hook = sw.row2_before(11, 0, rebase=False)
+    _rows, summary = sw.carried_rows(11, 0, "B", "r2.defer", n=3, before_sit=hook)
+    assert "crashed" not in summary and len(hook.state["reads"]) == 3
+    learner = hook.state["learner"]
+    assert not any(r["rebased"] for r in hook.state["reads"])
+    assert len(learner._fixture_seen) == 3 and learner._fixture_commits  # armed every sitting
+    assert all(c["weights_same"] and c["answers_same"] for c in learner._fixture_commits)
+    assert sw._arm_rebases("r2.defer") is False and sw._arm_rebases("r2.ei") is True
+
+
+def test_r2_step_reports_whether_the_step_lands_before_the_held_snapshot():
+    hook = sw.row2_before(11, 0)
+    sw.carried_rows(11, 0, "B", "r2.step", n=3, before_sit=hook)
+    learner = hook.state["learner"]
+    side = sw.step_vs_snapshot(learner)
+    assert side in ("before", "after", "no step moved a weight")
