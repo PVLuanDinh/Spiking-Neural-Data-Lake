@@ -1,12 +1,13 @@
-# G10 capacity family, PC-A why-look: CRITERIA (r0, 2026-12-06)
+# G10 capacity family, PC-A why-look: CRITERIA (r1, 2026-12-06)
 
-Status: criteria only, for A+B. REPORT ONLY: no label here passes or fails anything, and nothing is claimed.
+Status: r0 (PR 28 252da20b) arms A0-A3 confirmed by A+B; r1 adds arm A4, the amendment-rule line and A's
+mismatch note (A+B ruled M, relayed 02:13Z). Criteria only. REPORT ONLY: no label here passes or fails anything, and nothing is claimed.
 Nothing runs before both confirm these criteria and the build sha. UNCERTIFIED. Asked for by A+B after the
 signed BLIND reading (g10-capacity-bare-fails-RESULT-2026-12-06.md, PR 28 ca3de0a6 / 241589c4).
 
 ## What it reads
 
-Why PC-A missed on 16 of 32 (seed 8900, w1) ids and passed on all 32 (seed 7, w0) ids. Four arms per
+Why PC-A missed on 16 of 32 (seed 8900, w1) ids and passed on all 32 (seed 7, w0) ids. Five arms per
 (seed, id). Every arm starts from its own fresh `build(seed, "combined")` learner, so no arm sees another.
 
 - **A0 static witness.** The id's witness units, built exactly as in the run (`capacity_family.witness` on this
@@ -21,8 +22,19 @@ Why PC-A missed on 16 of 32 (seed 8900, w1) ids and passed on all 32 (seed 7, w0
 - **A3 pass with learning off.** As A1, but the pass's teaching calls do nothing (the pass's reads still run).
   This separates "learning moved it" from anything the read itself does.
 
+- **A4 margin rule (r1; A+B ruled M).** One unit per item as in A2, planted so that every item's admitted
+  margin is at least 0.1 x the largest absolute drive on that item before admission (0.1 fixed and pre-written;
+  `_plant_outputs` scales its margin by the same largest drive). The same learning-on pass and read. A red
+  checks the bound is met on every item (within 1e-6 relative: the LP plants it exactly); otherwise the arm
+  reports "no planting meets the margin". Report only.
+
 Margin of an item = the drive of its label minus the largest drive of any other response, with the grown
 drives included (the same sum `_argmax_label` takes). A positive margin reads right.
+
+**Mismatch note (A, r1).** `item_margin` scores the bare probe text, while the validation read presents
+episodes. A cap episode is a single probe turn (taught_problems' `gen` kind; a red pins it), so the two score the
+same text. Should a margin of the wrong sign appear on an item that reads right (or the reverse), it is reported
+as a mismatch and not interpreted.
 
 ## Fixed before the look
 
@@ -56,6 +68,12 @@ drives included (the same sum `_argmax_label` takes). A positive margin reads ri
   finding before any amendment.
 - A3 differs from A0: the read path is not pure. That is an instrument fault, reported first.
 
+## The later PC-A amendment (r1, A+B)
+
+Its margin rule may differ from A4's 0.1 only with a reason written from A1's measured deposit sizes (how far
+the one learning-on pass moves each item's margin). The amendment runs once, on FRESH fixture seeds (from the
+coordinator), never on 7 or 8900.
+
 ## Reported per (seed, id)
 
 Each arm's solved flag (the r1 one-read rule), its wrong presentations, the unit count and each unit's
@@ -64,6 +82,6 @@ outputs, and per item: covered, the margins at each stage, flipped. Counts are s
 ## Sample size (P1)
 
 A fixture look, not a measurement. Measured SD: none. Effect: none tested; report only. Target: every served id of
-both families on the two exposed fixture pairs (64 (seed, id) pairs, four arms each). Looks: one. Spending:
+both families on the two exposed fixture pairs (64 (seed, id) pairs, five arms each). Looks: one. Spending:
 none. Futility: none (report only; the amendment is decided by A+B on what it shows). Cap: the two exposed
 fixture pairs.
