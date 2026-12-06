@@ -596,3 +596,15 @@ posed path licenses no growth through the certificate.
   rest on carried (warm) answers while the snapshot is cold, so a solve can carry a snapshot with some
   items false. Every snapshot row (both routes) now records `items_false` (grower.py
   `_solve_snapshot`). PREREQUISITE (B): no posed retention block runs before the H merge.
+- **H merge conditions prepared (relay 03:11Z; nothing moved yet):**
+  - B's condition (1): two reds in tests/test_gate10_posed_certificate.py.
+    - test_as_built_a_taught_episodes_queue_does_not_move_the_key_off_the_cold_code is plain and passes.
+      Disclosed: on the fixture's own feed the queued arrivals are a whole event old.
+    - test_under_h_the_key_equals_the_cold_reads_input_code_even_with_a_fresh_arrival is a STRICT XFAIL
+      until the H fold merges. It is PLANTED: a feed of 1.0 and a strong arrival at the actor's clock, so
+      the key read with the queue differs from the cold code (checked with --runxfail: the codes differ).
+  - Condition (2): posed_keys moves to empty arrivals in the merge commit, and the xfail mark comes off
+    in the same commit.
+  - Condition (3): the unpruned return pending list is a named prerequisite gate of the posed retention
+    block (N2 criteria). It must be bounded before any long or counted posed teaching run, or any live
+    posed use. Steps 6-8 writes the owed line.

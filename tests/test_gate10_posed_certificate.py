@@ -238,3 +238,51 @@ def test_a_held_read_stamps_the_reset_afferent_digest_whatever_the_pending_queue
         # so a restored actor equals its twin
         assert json.dumps(actor.state_dict(), sort_keys=True, default=repr) == carrier
         assert "last_held_afferents" not in carrier
+
+
+def _cold_codes(monkeypatch, actor, eps):
+    """The input code the COLD judged read (read_held: reset return context) computes, per item."""
+    seen, learner = [], actor.reader.learner
+    real = SpikingInteractionLearner.respond
+
+    def respond(self, x):  # class level: an instance attribute would enter the checkpoint
+        if self is learner:
+            seen.append(tuple(self.encode(x)))
+        return real(self, x)
+
+    monkeypatch.setattr(SpikingInteractionLearner, "respond", respond)
+    for ep in eps:
+        actor.read_held([[text, role, None] for text, role in ep])
+    monkeypatch.undo()
+    return seen[0::2]  # respond runs twice per read event, same features
+
+
+def test_as_built_a_taught_episodes_queue_does_not_move_the_key_off_the_cold_code(monkeypatch):
+    """B's condition (1) (relay 03:11Z), as built: after a real taught episode the queued arrivals
+    are a whole event old (dt >= ~257 steps), so the key read with them equals the cold code."""
+    with _port_brain() as (brain, _):
+        _, _, actor = _bind(brain, n=3)
+        _teach(brain, actor)
+        assert actor.port.pending  # the queue is really non-empty
+        eps = _episodes("ii.xor")
+        assert _cold_codes(monkeypatch, actor, eps) == _keys(actor, eps)["keys"]
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="ruling H (PR 48): posed_keys moves to empty arrivals only after the H fold merges into "
+    "PR 23; until then it reads the carried queue (compute per decision)",
+)
+def test_under_h_the_key_equals_the_cold_reads_input_code_even_with_a_fresh_arrival(monkeypatch):
+    """B's condition (1) at the H merge, prepared now. PLANTED (disclosed): a feed of 1.0 from every
+    unit to every line, and one strong arrival queued at the actor's clock onto every unit, so a key
+    read with the queue differs from the cold code; under H posed_keys reads empty arrivals like the
+    judged read and the codes agree."""
+    with _port_brain() as (brain, _):
+        _, _, actor = _bind(brain, n=3)
+        actor.feed = [[1.0] * len(row) for row in actor.feed]
+        for k, row in enumerate(actor.port.rows):
+            actor.port.weights[k] = 50.0 if row["sign"] > 0 else -50.0
+            actor.port.pending.append((k, actor.clock + 0.5))
+        eps = _episodes("ii.xor")
+        assert _cold_codes(monkeypatch, actor, eps) == _keys(actor, eps)["keys"]
