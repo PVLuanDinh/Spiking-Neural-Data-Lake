@@ -234,18 +234,37 @@ def three(seed, X, cand, mode="three"):
     }
 
 
+def heldout_a(seed, X, extra):
+    """D's report (d0-4): 200 held-out A-form items (texts 400-599; block 1 carries the label, block 2 noise),
+    never taught or replayed. Labels by Random(seed + 51), blocks by Random(seed + 50)."""
+    import random
+    k = extra // 2
+    rl, rj = random.Random(seed + 51), random.Random(seed + 50)
+    ys = [rl.choice("AB") for _ in X[400:600]]
+    xs = [[float(rj.random() < (0.8 if "AB"[j % 2] == y else 0.2)) for j in range(k)]
+          + [float(rj.random() < 0.5) for _ in range(k)] + x for x, y in zip(X[400:600], ys)]
+    return xs, ys
+
+
 def cell(seed, X, cand, data, conflict):
-    (xa, ya), (xb, yb), extra = rc.ladder_data(seed, X, conflict)
-    xb, yb = shape(data, xb, yb)
+    if conflict == "same":  # d0-4 twin: task B = the same A texts with reversed labels (a loss forced by construction)
+        (xa, ya), _b, extra = rc.ladder_data(seed, X[:400], False)
+        xb, yb = list(xa), [{"A": "B", "B": "A"}[y] for y in ya]  # all 200 A texts (no volume shaping on the twin)
+    else:
+        (xa, ya), (xb, yb), extra = rc.ladder_data(seed, X[:400] if data == "ladderho" else X, conflict)
+        xb, yb = shape(data, xb, yb)
+    ho = heldout_a(seed, X, extra) if data == "ladderho" else None
     lr = CLS[cand](["A", "B"], len(X[0]) + extra, seed=seed, **rc.CANDS["E.S1"])
     lr.tag = f"{cand}@{lr.n_in}"
     rc.teach(lr, xa, ya, rc.LADDER_A_EPOCHS)
     task_end(lr)
     pa0 = [rc.answer(lr, x) for x in xa]
+    ho0 = sum(rc.answer(lr, x) == y for x, y in zip(*ho)) / len(ho[1]) if ho else None
     rc.teach(lr, xb, yb, rc.LADDER_B_LENGTHS[-1])
     task_end(lr)
     pa1 = [rc.answer(lr, x) for x in xa]
     pb1 = [rc.answer(lr, x) for x in xb]
+    ho1 = sum(rc.answer(lr, x) == y for x, y in zip(*ho)) / len(ho[1]) if ho else None
     maj = max("AB", key=yb.count)
     acc = lambda p, y: sum(a == b for a, b in zip(p, y)) / len(y)
     return {
@@ -254,6 +273,7 @@ def cell(seed, X, cand, data, conflict):
         "b_acc60": acc(pb1, yb), "b_bal60": bal(pb1, yb), "b_recall60": recall(pb1, yb),
         "b_majority_answer_share": sum(p == maj for p in pb1) / len(yb),
         "b_items": len(yb), "b_label_a_share": yb.count("A") / len(yb),
+        "heldout_a_before_b": ho0, "heldout_a_after_b": ho1,
     }
 
 
@@ -261,16 +281,20 @@ def main():
     global N
     seed, cand, data, outdir = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
     N = int(sys.argv[5]) if len(sys.argv) > 5 else 2048
-    n_txt = 600 if data.startswith("vol") or data in ("three", "threew", "inter", "threes", "inters") else 400
+    n_txt = 600 if data.startswith("vol") or data in ("three", "threew", "inter", "threes", "inters", "ladderho") else 400
     ps, items = rc.pools(seed, N // 256), rc.texts(seed, n_txt)
     X = [rc.feats(ps, t) for t in items]
     row = {"seed": seed, "cand": cand, "data": data, "n": N, "runner_sha256": rc._sha(rc.__file__), "reader_sha256": rc.READER_SHA256}
     if data in ("three", "threew", "inter", "threes", "inters"):
         row["plain"] = three(seed, X, cand, data)
+    elif data == "ladderho":  # held-out report reads the old twin only
+        row["plain"] = None
     else:
         row["plain"] = cell(seed, X, cand, data, False)
     if not data.startswith("dose") and data not in ("three", "threew", "inter", "threes", "inters"):
-        row["twin"] = cell(seed, X, cand, data, True)
+        twin = "same" if os.environ.get("T131_TWIN") == "same" and data != "ladderho" else True
+        row["twin_form"] = "same_texts_reversed" if twin == "same" else "conflict_block1"
+        row["twin"] = cell(seed, X, cand, data, twin)
     tag = "" if N == 2048 else f"_{N}"
     with open(os.path.join(outdir, f"fix_{cand}_{data}{tag}_{seed}.json"), "x", encoding="ascii") as f:
         json.dump(row, f)

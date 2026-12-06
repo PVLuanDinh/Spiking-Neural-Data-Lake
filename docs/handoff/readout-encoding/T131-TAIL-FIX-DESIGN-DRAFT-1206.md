@@ -218,3 +218,49 @@ mistake-gated reader it is learnable.
 - **Smoke seed (D):** every smoke read so far used seed 7300, the contest smoke seed, which is outside the block
   49968-49987 and outside every board line read for evidence. C' smoke on 7300: E0 `inters` never learns C' (0.0) even
   with its own planted block, interleaved; Fa `threes` keeps A and B and learns C' (1.0 each).
+
+## Dated line d0-4 (2026-12-06 ~18:10Z; C and D's rulings of 17:51Z as relayed, the coordinator's union where they crossed; before any read on the new block)
+
+**Block 49968-49987 outcome, by the written rules (stop rule fires).** No combination passes every bar. Fb fails the
+three-task bar (0 of 20). Fa's ladder cell is **NOT READ (no teeth)**, which is not a pass: its twin mean is 0.002
+against 0.30. The stop rule as written therefore fires for this block. Full table in the block result section (added
+when the reference rows finish).
+
+**Teeth twin replaced, for every reader (dated line; disclosed).** The teeth form changed after the Fa read on
+49968-49987. The reason is definitional: the old twin (distinct B texts, block-1 labels reversed) forces a loss only on a
+reader that cannot tell items apart, and a reader that re-sees A can hold both. **New twin:** task B = the same 200 A
+texts with reversed labels (env `T131_TWIN=same`; rows carry `twin_form`). Once B is learned, A's answers on those
+texts must be wrong, so the loss is forced by construction. **Teeth hold only where B is learned** (mean twin B
+balanced at least 0.90) **and** the mean drop on A is at least 0.30 with a one-sided 95% lower bound above 0.05. If B is
+not learned, the ladder cell is NOT READ. On volume cells the twin uses all 200 A texts (volume shapes the plain B only).
+
+**Fresh dev block:** SEEDS.md line for seeds 50050-50069 (20), DEV, exposed, PENDING-REVIEW, owner this thread; board
+sha256 19f666de7eef3869bde8450d1d0c7d3e4d97992a93065dad7e61b6dbbb0a1b27. Nothing runs on it before C and D confirm this line.
+
+**Reads on 50050-50069 (one pass, then one read):**
+- **Fa, the only candidate:** every d0-2 cell (ladder, dose 0.65 / 0.75 / 0.90, volume 200 / 300 / 400, three, inter)
+  with the new twin; all d0-2 bars unchanged otherwise.
+- **Calibration on the new twin (C's and D's lists together):** E0 (E.S1 as pinned; "E0" and "E.S1" are the same
+  reader), F2 and Fb, ladder cell only. Each should show teeth (drop about 1.0 where B is learned). If any fails teeth,
+  the twin is suspect, and that goes in the record.
+- **D's report-only addition:** Fa on the OLD conflict twin with 200 held-out A-form items (texts 400-599, block 1
+  carries the label, never taught or replayed): accuracy before and after B (cell `ladderho`). It shows whether Fa holds
+  a rule or memorises items.
+- Forking tally: this is the third block of dev reads for this design (spent ladder seeds, 49968-49987, 50050-50069).
+
+**Fa's caveats (stand; design work, not footnotes):**
+- Oracle task end: an Fa pass stays fixture-only until a read with a live trigger.
+- **Open for C, D and the coordinator, flagged not settled:** C's text names sleep as the live proxy, and the
+  coordinator's 17:51Z note says "a read with sleep as the trigger". D's text (and the 16:17Z ruling) says the trigger
+  must never be sleep, because Owner1039 (2026-10-13) retired automatic sleep-owned replay, and an F3 replaying at sleep
+  "goes to Luan" (16:02Z). A sleep-triggered Fa read is therefore not built here until that is settled. The live trigger
+  options already named are a teach-event count, a first-seen label, or an explicit owner call.
+- Unbounded store: 560 here is every taught item of the fixture (an oracle store size). C asks for a bounded form,
+  label-balanced k items per seen label, with the three-task, dose and ladder bars shown to hold, before any pin.
+  Not in this block; named as the next read once the trigger question is settled.
+- New reader version: own pin, own ladder mean result, the PD-P1 gate, and part B on 49568-49967. The 2026-12-31 expiry
+  for running part B on E.S1 as built stands. Fb is out (no losing position recorded).
+
+**Disclosed smoke before this line** (seed 7300, outside every block): E0 on the new twin: B learned (0.934 balanced),
+A drop 0.90; Fa `ladderho`: held-out A accuracy 1.0 before B and 0.465 after B on the old twin (taught A kept at 1.0).
+On one seed, this reads as memorised items rather than a kept rule.
