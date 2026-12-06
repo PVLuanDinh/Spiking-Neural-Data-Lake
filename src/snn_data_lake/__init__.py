@@ -335,6 +335,8 @@ REGIONS = {
         "g10_why_not_learned",
         # G10 rung C composition family (criteria r3): item-unit witness + proofs 1-4, 6 with the in-band proof 2; construction only
         "composition_family",
+        # G10 selection-learning row S0 (criteria r1): logging replay of the 64 spent N-B runs, records only
+        "g10_selection_s0",
         # specs/022 T113 (G5): the retained cell HARNESS (frozen generator, reading, in-brain cell machinery, PA3/PA4/PA8/PA10 reds, persisted records); Parts A and B were deleted on their nulls (4ecc90d9 / 0fba900c keep them as run). Reuse by Part D is PENDING, so the harness is exempt-by-registration, not charged (P3); brain-free bare self-check
         "g5_readout_cells",
         # specs/022 T113 (G5) Part D D1: the cell runner (feature path, D.2 arms, cert; D.1, D.5) -- fills the reader's records; bare invocation is its self-check, arguments run the fixture smoke
