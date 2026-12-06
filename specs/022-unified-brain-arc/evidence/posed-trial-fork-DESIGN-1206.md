@@ -190,8 +190,9 @@ committed state. Its rows stay in the journal and are shown by every audit reade
 - **R-MASK.** The masked-digest list is closed. Planted: an id field outside the list moves the masked
   digest, so the check is sensitive.
 - **R-BRACKET (cases).**
-  - a planted CHAT event, and an untagged event of another actor, between open and close survive
-    crash-and-replay (A+B, HIGH);
+  - a planted CHAT event between open and close survives crash-and-replay (A+B, HIGH);
+  - an untagged POSED event of another actor after an open bracket that has no close or abandon row
+    makes boot REFUSE (fail closed; see section 12 point 1);
   - an open bracket with no close or abandon, followed by later posed events, is refused at replay;
   - two boots after a crash find exactly one abandoned row, and it is the first posed append of the
     first boot;
@@ -343,3 +344,20 @@ has none of it, so no door code for this design can be built on PR 48.
 - **Order:** H merged (done) -> the owner's fork door branch from PR 23's tip -> my grower half + that
   merge -> PORT-ADMIT-SHARED (its door points built by me on PR 23, each door commit reviewed by the
   owner).
+
+## 12. Text folds on the confirmed r1 (A+B, relay 04:15Z; log only, no new round)
+
+FORK DESIGN r1 is CONFIRMED FOR BUILD by A and B. Both halves may start under M.
+
+1. **Chat vs posed inside a bracket (B; matches A's round-1 refusal rule).**
+   - A CHAT event (not a posed event) inside a bracket always survives replay.
+   - An untagged POSED event after an open bracket with no close or abandon row cannot happen while the
+     door lock holds. It marks an inconsistent journal, and boot REFUSES (fail closed). The red's actor
+     case expects that refusal; its chat case expects survival.
+   - Section 3.6's line "untagged events replay normally wherever they fall" holds for non-posed events,
+     and for posed events outside every unclosed bracket's span.
+2. **Scale (A).** The overlay / copy-on-first-write row lands before the first Brain use OR past the
+   stated slice size, whichever comes first. The first Brain use is never deferred by a small slice.
+3. **R-ID-INERT (A).** The `_replay_counts` keys end up in sort_keys digests, which is fine because they
+   are masked. The red also plants a sorted iteration over those keys, so later code that ORDERS
+   behaviour by id string fails it, not only code that hashes ids.
