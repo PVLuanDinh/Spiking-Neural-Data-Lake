@@ -67,3 +67,5 @@ use a digest of weights and learning state only, with the full digest kept besid
 learning-off read on the combined cell leaves the purity digest equal; if they do, that is a finding for every
 byte-identical read check (B12), reported before anything changes. A also asked whether G3's held_digest
 includes those fields (with the G3 author).
+
+**Platform key (dated line, 2026-12-06, A's condition relayed 05:34Z):** computed on the cloud key: Linux 6.18.44 x86_64, glibc 2.39, CPython 3.14.6 free-threaded; native module `_native.cpython-314t-x86_64-linux-gnu.so` sha256 62bb43d42ca5bbae2835287e47037b72b280f66e7c3816ffc12e007ed847d601; numpy 2.5.5 / scipy 1.18.1 with scipy-openblas 0.3.34.237.2. The latency why-look replay ran on a worktree with no native module present (not loaded) and reproduced the spent rows byte for byte. If a cross-platform check finds a discrete difference (a crossing or latency flipped by a last-bit float), these results do not transfer automatically to the live brain.

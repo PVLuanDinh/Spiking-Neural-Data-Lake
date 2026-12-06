@@ -123,3 +123,5 @@ Owed lines:
 1. The later problems cost far less than the same-answer problems before them (16 against 80) and climb 16,
    25, 39, 44 from problem 13 to 16. Unexplained; the trend to watch at the growth rung.
 2. A plateau claim needs a longer stream and a rule, written first, that can tell a plateau from a climb.
+
+**Platform key (dated line, 2026-12-06, A's condition relayed 05:34Z):** computed in a cloud container on 2026-12-05; that container's exact native sha and BLAS build were not recorded at the time. The current container key is: Linux 6.18.44 x86_64, glibc 2.39, CPython 3.14.6 free-threaded; native module `_native.cpython-314t-x86_64-linux-gnu.so` sha256 62bb43d42ca5bbae2835287e47037b72b280f66e7c3816ffc12e007ed847d601; numpy 2.5.5 / scipy 1.18.1 with scipy-openblas 0.3.34.237.2. If a cross-platform check finds a discrete difference (a crossing or latency flipped by a last-bit float), these results do not transfer automatically to the live brain.

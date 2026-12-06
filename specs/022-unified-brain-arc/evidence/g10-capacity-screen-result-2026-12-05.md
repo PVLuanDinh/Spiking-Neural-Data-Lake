@@ -74,3 +74,5 @@ protection. The mask the reviewers cited (`capacity_certificate.py` 329, 348) is
 `grown_separator`, branch 3, which runs only with grown units and returns nothing when the plasticity stack
 is on (the testbed's learner has it on). So each SEPARABLE above means "some frozen-code weight setting reads
 every item right", with no claim that teaching from the current weights can reach it.
+
+**Platform key (dated line, 2026-12-06, A's condition relayed 05:34Z):** computed in a cloud container on 2026-12-05; that container's exact native sha and BLAS build were not recorded at the time. The current container key is: Linux 6.18.44 x86_64, glibc 2.39, CPython 3.14.6 free-threaded; native module `_native.cpython-314t-x86_64-linux-gnu.so` sha256 62bb43d42ca5bbae2835287e47037b72b280f66e7c3816ffc12e007ed847d601; numpy 2.5.5 / scipy 1.18.1 with scipy-openblas 0.3.34.237.2. If a cross-platform check finds a discrete difference (a crossing or latency flipped by a last-bit float), these results do not transfer automatically to the live brain.
