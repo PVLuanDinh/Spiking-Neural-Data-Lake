@@ -131,3 +131,9 @@ Checked so far only by the related test files in the cloud (no battery).
   - Kinds UNRESOLVED on every Part D fixture (ii.xor, ii.twin, c1d; 0 and 3 units). The design returns to A+B for the kernel branch.
   - OWED: key build at 2,048 lines; the reader-adoption rebuild (PR 46); the encoding digest form (held for A+B); full suite.
   - Ran: the gate 10 files, the adapter, port, posed-actor and certificate groups; ruff.
+- 2026-12-06 ~04:00Z gate 10 folds (A+B confirmed build e1f68dd4):
+  - FIXED: posed_keys has no default for return_neutered; the adapter passes the actor's own value; red added.
+  - OWED, BLOCKING any certificate licence on the posed path: held silence enforced on the admission path (every held turn, afferents as they stand).
+  - Not built (conservative): STATE+CAPACITY on Part D.
+  - OWED: posed-path solve snapshots, held reads and drift reads record the afferent digest; "event = structure + event" claims read "pool only".
+  - FINDING W: under rank.v0 the posed path licenses no growth through the certificate. Kernel branch after the T131 ladder read; fallback K.

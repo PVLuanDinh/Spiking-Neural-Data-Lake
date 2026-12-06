@@ -1292,7 +1292,8 @@ class CanonicalGrowthAdapter:
             # gate 10 (design r1): a BOUND adapter certifies the code the posed read uses -- the
             # actor's reader learner, every driving unit -- never the chat learner (finding 2026-12-06)
             _, actor = self._require_engine()
-            read = actor.posed_keys(self._episodes)
+            # the read's own neutering (A 02:29Z): the event's value, as `_effect` stored it
+            read = actor.posed_keys(self._episodes, return_neutered=actor.return_neutered)
             self.last_diagnosis = capacity_certificate.diagnose_posed(
                 actor.reader.learner,
                 read["keys"],

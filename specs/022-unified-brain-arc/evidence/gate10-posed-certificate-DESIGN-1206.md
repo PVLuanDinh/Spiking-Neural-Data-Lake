@@ -400,3 +400,28 @@ posed path licenses no growth through the certificate.
 - Measured, 256 lines: key build 0.008 s (4 items) to 0.045 s (32 items); LP 0.015 s to 0.18 s.
 - Synthetic distinct keys, 32 items: LP 0.12 s at 256 lines and 1.4 s at 2,048 lines.
 - Key build at 2,048 lines is OWED: no 2,048-line pool fixture on this path.
+
+## Folds 2026-12-06 (A+B confirmed the build at e1f68dd4, relay 02:29Z)
+
+- **Return neutering (A, FIXED):** `posed_keys` has no default for `return_neutered`. The adapter passes the
+  actor's own `return_neutered`, the value `_effect` stored from the event. Red:
+  test_the_adapter_reads_keys_under_the_actors_own_return_neutering.
+- **Held silence on the admission path (A), OWED and BLOCKING:** the property of point 4 is pinned by a red,
+  but it is not yet enforced at admission. Before the certificate licenses ANY admission on the posed path,
+  the admission must check silence at every turn of every held episode, with afferents as they stand.
+- **k > 0 (B):** any k > 0 returns UNRESOLVED (or DATA). The design's STATE+CAPACITY step (drop the STATE items
+  and try the lift again) is NOT built. That is the conservative side: no growth.
+- **Afferent churn (both):** "compute per decision" is ACCEPTED by this dated line. The finding (F32 holds for
+  the pool, not for return afferents) is owned by the steps 6-8 / posed path owner, and by this thread for
+  the multi-problem port. Owed on this thread's half, until a rule exists:
+  - solve snapshots, held reads and drift reads on the posed path record the afferent state (digest) they
+    were read under;
+  - any claim that "an event is a function of structure + this event" reads "pool only".
+- **FINDING, DECIDED W (both):** under today's reader (rank.v0) the posed path licenses NO growth through the
+  certificate (every kind UNRESOLVED on ii.xor, ii.twin and c1d). There is no kernel branch on rank.v0. The
+  kernel-specific branch is built for the adopted reader after the T131 ladder read (about 09:00-10:00Z
+  Dec 6). Fallback (A): if the ladder fails or reads NOT READ, so that rank.v0 stays, branch K (on rank.v0)
+  becomes the next design item.
+  - Blocks: every certificate-licensed posed growth decision (PC-B, the port screen, the judged
+    multi-problem rung, the join contrast's counted seeds).
+  - Does not block: the arm path, the testbed, the capacity family's testbed half.

@@ -174,3 +174,26 @@ def test_gate10_refusal_fails_closed_and_an_uncounted_run_says_so(tmp_path):
         g.pose_taught(brain, problem, **dict(kw2, diagnosis=True, uncounted=True))
         (pose,) = [r for r in g.ledger.events() if r.get("kind") == "taught_pose"]
         assert pose["uncounted"] is True
+
+
+def test_the_adapter_reads_keys_under_the_actors_own_return_neutering(monkeypatch):
+    """A's fold (02:29Z): the key read uses the neutering the read uses (`actor.return_neutered`, as
+    `_effect` stored it), never a default; `posed_keys` has no default for it."""
+    import inspect
+
+    from snn_data_lake.readout.posed_problem import PosedActor
+
+    param = inspect.signature(PosedActor.posed_keys).parameters["return_neutered"]
+    assert param.default is inspect.Parameter.empty
+    with _two_problem_port(monkeypatch) as (_, adapter, twin, _calls):
+        seen, real = [], PosedActor.posed_keys
+
+        def recorded(self, episodes, *, return_neutered):
+            seen.append(return_neutered)
+            return real(self, episodes, return_neutered=return_neutered)
+
+        monkeypatch.setattr(PosedActor, "posed_keys", recorded)
+        for value in (True, False):
+            twin.return_neutered = value
+            adapter.diagnose()
+        assert seen == [True, False]

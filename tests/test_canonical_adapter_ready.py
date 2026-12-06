@@ -88,7 +88,8 @@ def _bound_adapter(pid="ii.xor"):
                     # fake actor's "posed code" is the learner's own rank code of the taught texts
                     reader=types.SimpleNamespace(learner=learner),
                     units=(),
-                    posed_keys=lambda episodes: {
+                    return_neutered=False,
+                    posed_keys=lambda episodes, return_neutered: {
                         "keys": item_ranks(learner, adapter._texts),
                         "turns": [tuple(e) for e in episodes],
                         "digests": {},

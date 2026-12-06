@@ -77,6 +77,10 @@ def _episodes(problem_id, seed=0):
     return [[(t.text, t.role) for t in ep] for ep in epoch]
 
 
+def _keys(actor, eps):
+    return actor.posed_keys(eps, return_neutered=False)
+
+
 def _fingerprints(actor):
     return (
         actor.reader.drive._pool.fingerprint(),
@@ -97,7 +101,7 @@ def test_the_key_is_the_readers_own_input_code_item_by_item_and_reading_it_chang
         _, _, actor = _bind(brain, n=3)
         eps = _episodes("ii.xor")
         before = _fingerprints(actor)
-        read = actor.posed_keys(eps)
+        read = _keys(actor, eps)
         assert _fingerprints(actor) == before
         seen, learner = [], actor.reader.learner
         real = SpikingInteractionLearner.respond
@@ -129,23 +133,23 @@ def test_a_changed_feed_row_or_a_swapped_encoding_reads_stale():
     with _port_brain() as (brain, _):
         _, _, actor = _bind(brain, n=3)
         eps = _episodes("ii.xor")
-        read = actor.posed_keys(eps)
+        read = _keys(actor, eps)
         d = cc.diagnose_posed(
             actor.reader.learner, read["keys"], read["turns"], ["GOAL"] * len(eps)
         )
         d.log["digests"] = read["digests"]
-        assert cc.posed_stale(d, actor.posed_keys(eps)["digests"]) == []
+        assert cc.posed_stale(d, _keys(actor, eps)["digests"]) == []
         row = list(actor.feed[0])
         actor.feed[0] = [v + 1.0 for v in row]
         try:
-            assert cc.posed_stale(d, actor.posed_keys(eps)["digests"]) == ["feed"]
+            assert cc.posed_stale(d, _keys(actor, eps)["digests"]) == ["feed"]
         finally:
             actor.feed[0] = row
         learner = actor.reader.learner
         t_post = learner.t_post
         learner.t_post = t_post + 1.0  # a code-shaping parameter moves -> STALE
         try:
-            assert "encoding" in cc.posed_stale(d, actor.posed_keys(eps)["digests"])
+            assert "encoding" in cc.posed_stale(d, _keys(actor, eps)["digests"])
         finally:
             learner.t_post = t_post
 
@@ -155,7 +159,7 @@ def test_a_changed_feed_row_or_a_swapped_encoding_reads_stale():
         learner.__class__ = Other
         try:
             with pytest.raises(PosedRefused, match="no known encoding"):
-                actor.posed_keys(eps)
+                _keys(actor, eps)
         finally:
             learner.__class__ = SpikingInteractionLearner
 
@@ -167,9 +171,9 @@ def test_held_multi_turn_keys_are_byte_identical_after_a_silent_unit_joins():
         _, _, held = _bind(brain, n=3, problem_id="i.S0C0")
         eps = _episodes("i.S0C0")
         assert all(len(ep) == 3 for ep in eps)
-        before = held.posed_keys(eps)
+        before = _keys(held, eps)
         _bind_b(brain, quiet=True)  # ii.twin's two units, input weights too small to cross
-        after = held.posed_keys(eps)
+        after = _keys(held, eps)
         assert len(held.units) == 5
         assert after["keys"] == before["keys"]
         assert after["digests"]["units"] != before["digests"]["units"]  # the set did change
@@ -184,7 +188,7 @@ def test_churn_the_fork_resets_to_base_across_live_ticks_and_afferents_move_per_
     with _port_brain() as (brain, _):
         _, _, actor = _bind(brain, n=3)
         eps = _episodes("ii.xor")
-        r0 = actor.posed_keys(eps)
+        r0 = _keys(actor, eps)
         f0 = reservoir_fork(brain.reservoir)
         f0.reset_carriers()
         f0.count = 0
@@ -196,9 +200,9 @@ def test_churn_the_fork_resets_to_base_across_live_ticks_and_afferents_move_per_
         f1.reset_carriers()
         f1.count = 0
         assert f1.fingerprint() == f0.fingerprint()
-        r1 = actor.posed_keys(eps)
+        r1 = _keys(actor, eps)
         assert r1["digests"] == r0["digests"]
         _teach(brain, actor)
-        r2 = actor.posed_keys(eps)
+        r2 = _keys(actor, eps)
         assert r2["digests"]["afferents"] != r0["digests"]["afferents"]
         assert {k for k in r0["digests"] if r0["digests"][k] != r2["digests"][k]} == {"afferents"}

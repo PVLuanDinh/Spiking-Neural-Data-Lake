@@ -1114,7 +1114,7 @@ class PosedActor:
         self.return_neutered = False
         self.reads = self.teaches = 0
 
-    def posed_keys(self, episodes, *, return_neutered=False):
+    def posed_keys(self, episodes, *, return_neutered):
         """Gate 10 (design gate10-posed-certificate-DESIGN-1206.md r1, sections 2-4): the code the posed
         read actually uses, for each episode (a list of [text, role, target] turns): the reader
         learner's OWN `encode` of the probe turn's features, computed by `_turn_features` (the read's one
