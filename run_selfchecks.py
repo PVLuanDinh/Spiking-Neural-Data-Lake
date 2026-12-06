@@ -201,6 +201,7 @@ CORE = [
     "readout.g5_part_d_adaptors",  # T113 (G5) Part D D.2/PD-R3 (GAP7 c7: moved from instruments): the read-out-only DELTA/PC/SOM adaptors' reds (adopted rules, no widen, refusals, PC's twin, SOM0's BMU-only)
     "instruments.g5_part_d_cells",  # T113 (G5) Part D D.1-D.5: the cell runner's halts, determinism, PRODNEUTER == NOTUNE and the seed-block refusal (fixture RNG seeds only)
     "instruments.readout_staleness",  # 022 L1b-STALE (T121): the R3 operator norm/INERT checks and a rotation, numpy only, no brain, < 1 s
+    "instruments.g4_part_d",  # T112 (G4) Part D / T2: W1 afferent draw, positive control SEPARATES on a narrow kernel, REFUSED on a flat one, registered seeds refused (synthetic record, dev seeds)
     "instruments.g5_part_d_reading",  # T113 (G5) Part D D.4: the reader of the registered reds PD-R0..R3 over per-seed accuracy records; bare == its constructed-red self-check (pure, no Brain/pool)
     "sensorimotor.lca_sparse_coding",
     "readout.predictive_coding",
@@ -519,6 +520,8 @@ CORE = [
     "instruments.rpe_charge",  # E1b: planted-learning/harm/null controls, MET/VOID status, 3 fixtures, exact mde, neuter scope; no brain
     "instruments.sleep_pruner_census",  # G6 T114 (a): static census = section 1 table + C1 reds, C2, decision branches, C25
     "instruments.joint_mask_search",  # G6 T114 (b): mask_digest, C7-C10, C22, C26 on the planted fixture
+    "instruments.g6_mask_binding",  # G6 T114 (b) integration: real domain, reversible apply, work meter, durable judgment, C1-d planted minimum
+    "instruments.g6_legacy_adapters",  # G6 T114 A6: whole-unit reversible overlays for the legacy census populations
     "instruments.sleep_pressure",  # G6 T114 (c): rescheduling budget, C12, A6 shuffle, A7 C23/C24, carrier
     "engine.staged_sleep_bout",  # G6 T114 (e): one-RNG redo, C16, C17, C19, pauses, carriers
     "instruments.replay_hydration",  # R2 T103: verdict rules + every-seed reds + INVALID-seed refusal on planted records, no brain

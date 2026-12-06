@@ -1,0 +1,100 @@
+# G6 battery-owed log
+
+Luan, 2026-12-05: "I don't want any battery test for now, run the full SNDL Engine build and log each part to
+do a final full battery". Each line is a part built WITHOUT the operator battery. The final battery must cover
+every line before anything here heads for main. Cloud checks that DID run are noted beside each line; they are
+not the battery.
+
+| part | commit | battery owed | cloud checks run |
+|---|---|---|---|
+| (b) mask binding, campaign_b, A13 median; (a) campaign_a + dp_floor liveness | a51673a | full pytest (both passes), run_selfchecks.py, every lint-job gate, ruff | G6 + governance tests, gates except p5b/native_ratchet (red on base) |
+| dormancy EXEMPT row + gradient-claim declaration for g6_mask_binding | b65479c | dormancy_gate, gradient_claim_gate in the battery | both gates green |
+| seam to (d): prepared_row, MaskedNetwork, save_winner, C18 on the planted population | 165f189 | full pytest, run_selfchecks.py | G6 tests incl. test_g6_p4.py |
+| (a) dev_calibration reader (reads dev runs; moves no margin) | 87f5b7d | full pytest, run_selfchecks.py | none |
+| A6 legacy adapters (g6_legacy_adapters.py: whole-unit reversible overlays, 8 populations + 2 aliases; Luan's Dec 5 ruling) and their use in BoundMaskProblem reads/cost; dormancy EXEMPT row, REGIONS, run_selfchecks | eadb66d | full pytest, run_selfchecks.py, dormancy_gate, gradient_claim_gate, ruff | tests/test_g6_legacy_adapters.py + test_g6_mask_binding.py (36 pass, incl. a real scratch brain), both self-checks, dormancy gate, ruff |
+| real reader/refit binding (g6_posed_binding.py: PosedReader over staged PosedActor copies, one teaching pass with the brain's own rule, old tasks = the other posed problems); reader contract now snapshot(population)/restore(population, state); apply_mask names masked returns; gradient-claim declarations for two adapter helpers (missed at eadb66d) | 550fb3b | full pytest, run_selfchecks.py, dormancy_gate, gradient_claim_gate, ruff | 240 G6 tests (posed binding, mask binding, legacy adapters, test_g6_p4), dormancy + gradient-claim gates, ruff |
+| registry-wide posed carrier (every problem's born units maskable; old problems read on their own masked staged actor); A14 legacy old tasks (taught pairs, lifelong tasks, index-parity split) and `eligible_bound`, refused while a legacy population with units has no bound old task | 55785c6 | full pytest, run_selfchecks.py, lint gates, ruff | 46 G6 tests, dormancy + gradient-claim gates, ruff |
+| taught-pair old-task read through the MASKED grown context (`_legacy_read`: the chat learner's drives add the grown units' out weights, so a dropped readout element is judged); `posed_bound(..., brain=)` | 68a8936 | full pytest, run_selfchecks.py, lint gates, ruff | 11 posed-binding tests, gradient-claim gate, ruff |
+| restore-checkpoint cursor producer (`g6_mask_binding.r2_cursor`, `MaskedNetwork.checkpoint(learner_checkpoint)`): reads the cursor the r2.v1 learner file already saves; no brain.py change, no saved-file change | 93d1bc9 | full pytest, run_selfchecks.py, lint gates, ruff | tests/test_g6_mask_binding.py (30 pass), gradient-claim gate, ruff |
+| reviewer decisions of 2026-12-05 (G6-AMENDMENTS-1205.md): A readout elements leave the domain when unread + planted red; B2 staged arm `eligible_judged_bound` (LEFT_OUT list, expiry, `watch` digest guard, `excluded` report; replaces `eligible_bound`); C `dp_floor` re-specified as a counted decoy `attractor.store`, C4 decision = live off 1/3 and live > control, identity-patch and chance reds; dev_calibration reports live P-DP recall | e8e8a86 | full pytest, run_selfchecks.py, lint gates, ruff | G6 tests (posed binding, mask binding, legacy adapters, campaign_a, sleep_pruner_census non-timing), census self-check, dormancy + gradient-claim gates, ruff |
+| amendment F in code: `ll_heldout`, `ll_twin_sweep`, `choose_ll_sigma`, `LL_SIGMA = None` (P-LL refused by name in `campaign_a`) | 98ed3e5 | full pytest, run_selfchecks.py, lint gates, ruff | tests/test_g6_campaign_a.py + test_sleep_pruner_census.py (non-timing), census self-check, gradient-claim gate, ruff |
+
+## Known gaps carried with these parts (not battery items)
+
+- A dropped legacy unit's executed-work saving is NOT metered (A11 forbids a proxy; the census meters count
+  loop bounds, which zeros do not shrink). `BoundMaskProblem.unmetered_legacy` discloses the paths; a net
+  savings claim over legacy units needs its own meter first.
+- Lazily built populations (NGSNN before its first refit; PC and JEPA before the first tick) are zero-unit
+  overlays on a fresh brain. Adapters are built per search instance on a warmed brain.
+- FINDING (real posed read path, read 2026-12-05): `PosedActor._effect` never reads a unit's `out` weights
+  (only the Brain chat path does, `chat_grown_drives`), so on a posed problem every "readout" element is
+  free to drop: the search will always remove them, and only a chat-path read could object. Needs a
+  reviewer read before a deciding run (is a chat-path retention read owed, or are readout elements out of
+  the solved-problem domain?).
+- FINDING: a posed read touches no legacy population (each actor owns its pool and reader), and each
+  problem has its own actor, so old-posed-problem retention is the same for every mask. A14's legacy tasks
+  (the interaction learner's taught pairs, P-LL's tasks; held-out items split by index parity) are bound in
+  `g6_legacy_adapters.legacy_tasks`. Only the interaction learner has a task that reads it (JUDGED_BY); the
+  attractor, percept network, arm prototypes, reason codebook, PC, JEPA and episode consolidator have NO old
+  task, so `eligible_bound` REFUSES on any real brain where they hold units. Which reads judge them is
+  item B of G6-REVIEW-ITEMS-1205.md.
+- A real-population search needs a posed population that has SOLVED its problem (G2 repair + G3 growth
+  output). The posed-binding tests use an untaught population: mechanics only, no verdict.
+- PR 26 follow-ups, read 2026-12-05. (1) The stale dormancy EXEMPT rows are already retired on PR 26's head
+  (5bc770d, Dec 4); the dormancy gate is green here. (2) `sleep_mask_apply`'s docstring still says no
+  producer writes the checkpoint cursor: `r2_cursor` now reads it from the saved learner file; the
+  docstring is PR 26's text and was left alone. (3) Still owed there: the r2.v1 checkpoint carrying
+  `applied_mask_digest` (D21; the X1 ruling keeps r2.v1 and does not discharge it) and the brain's sleep
+  path applying a mask at all. Both are P4 wiring in brain.py, change the live brain's saved learner file
+  (the boot loader refuses any key set but its exact five), and wait on the deciding read.
+
+- OWED, closed masks (rule signed by reviewers C and D for the grown-cascade build, draft PR 45, relayed
+  2026-12-05): "A measurement mask on a copy may silence a unit only together with all of its active
+  descendants (readers, their readers, and so on). Its result is attributed to that subtree, and the
+  subtree size is reported with it. A search proposes only such closed masks. A saved mask must be a
+  closed set and is applied leaf first inside one transaction. A subtree result never licenses a durable
+  silencing of the root alone, and no claim credits the root alone." G6's sites: the search's mask
+  application (`joint_mask_search`'s arms through `g6_mask_binding.apply_mask`) and `save_winner`. No
+  linked unit can be admitted today, so a closed mask equals a plain mask and no current result changes.
+  NOT built: to be built when PR 45's rule reaches this branch's base, as one commit that carries a red
+  for each site and flips G6's row in PR 45's SILENCING_SITES table to "enforces".
+
+- OWED (amendments G and H, `G6-AMENDMENTS-1205.md`, third set). H is built: `ArmRun.dp_nonzero_pairs`,
+  `ArmRun.removals_not_recorded`, the P-DP benefit half read on below-ceiling seeds (`DP_BENEFIT_MIN` 5,
+  `T_BAR_BY_N`), disposition `INCONCLUSIVE`; tests in tests/test_g6_campaign_a.py. Both new ArmRun fields
+  enter the run digest, so digests differ from any earlier saved run. Owed: reviewers' confirmation of
+  the minimum 5 and the per-n bars; one real 900-tick arm on the pinned head to see both fields filled.
+  G is now built and NOT run (`ll_reopening`; seeds claimed, SEEDS.md line 68); the one attempt waits for
+  the final landing head. Owed with it: the result row in the amendments file, and LL_SIGMA / the
+  campaign's P-LL held-out read wired to the pinned level only if the outcome is LEVEL PINNED.
+
+- OWED, dated 2026-12-05 (amendment H ruling row). The readable-seed rule is the reviewers' merge (either
+  arm below the ceiling; subset primary, all-eight beside it, disagreement = INCONCLUSIVE). If the
+  campaign reads P-DP `INCONCLUSIVE`, that is not a resting place: owed then, by 2026-12-31, either a
+  dated pre-data line raising P-DP's difficulty (level chosen on the OFF arm alone, fresh claimed dev
+  seeds) and a re-read, or a recorded decision by both reviewers to leave it. The builder proposes the
+  difficulty line once the landing head is pinned.
+
+- RULING X (2026-12-06, reviewers A+B; binding note in g6-sleep-durable-memory.md, same date). PR 24 now
+  merges PR 23 at b79cb56f (needs H's posed_problem). Built: joint_mask_search's judged reads
+  (validation + future) and g6_posed_binding's staged reads are read_v 2 cold reads; teach stays
+  carried; G3's door-census pin for joint_mask_search removed (4 -> 0) on this branch. G6 posed binding
+  ported to the merged actor API (PosedActor needs reservoir_of; port weights set in place; bind now
+  refuses non-production arms, so the arm test uses RSTDP_D). Passing: the 14 G6/GAP7 mask-search test
+  files in both passes, the door censuses, gradient-claim gate. OWED / RED on the merge only: dormancy
+  gate calls PR 23's `column_batch` EXEMPT row stale (green on b79cb56f alone and on PR 24 alone): a
+  compose interaction between PR 23 and PR 26/PR 24, the row is G3's to retire or keep; not touched here.
+  FIXED 2026-12-06 (G3's ruling): PR 23 retired that row at 0d05894e (one-grower T6b, brain -> grower ->
+  column_batch is the live batch_size site); PR 24 carried it from b79cb56f. Row deleted here; gate green.
+
+## After the stacks are composed (coordinator's merge map, ENGINE-BATTERY-OWED.md section 2i)
+
+PR 24 touches none of the heavy-overlap files (brain.py, neurogenesis_engine, interaction_learning, binlog,
+learner_events, doc_reader_map). Its only shared file is gates/dormancy_gate.py (EXEMPT rows; also PR 23)
+plus `__init__.py` REGIONS and run_selfchecks.py (list entries). These tests must pass after the compose:
+tests/test_g6_mask_binding.py, tests/test_g6_legacy_adapters.py, tests/test_g6_posed_binding.py,
+tests/test_g6_campaign_a.py,
+tests/test_g6_p4.py (PR 26), tests/test_joint_mask_search.py, tests/test_sleep_pruner_census.py, and the
+dormancy / gradient-claim gate tests. test_g6_legacy_adapters reads live attribute names on the brain
+(brain._ixn, neuro._model W/b/beta/_batch_beta, attractor.W, arm.learner.prototypes, _reason.codebook,
+_pc w1/w2, arm.jepa, _episode_consolidator W/_mask): a rename in the compose turns it red by design.

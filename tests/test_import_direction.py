@@ -139,11 +139,14 @@ def test_allowlist_is_exact_and_pins_the_design_inventory():
     # (1 + 1 + 5 + 3 = 10 statements): now 6 statements in 2 files across 3 pairs reaching 3
     # instruments modules. LANDING 2026-12-03: D14's engine.brain -> instruments.g5_readout_cells
     # (PD_POOL_CONFIG) joins: now 7 statements in 3 files across 4 pairs reaching 3 instruments
-    # modules (disclosed growth of the list; it retires with commit 8).
+    # modules (disclosed growth of the list; it retires with commit 8). ONE-GROWER T5 2026-12-05
+    # (PR 23): growth.grower -> instruments.sleep_mask_apply (commit_percept journals its prune
+    # through G6's own mask transaction) joins: now 8 statements in 4 files across 5 pairs reaching
+    # 4 instruments modules (disclosed growth of the list; it retires with commit 9).
     assert {k: len(v) for k, v in sites.items()} == allow, sorted(set(sites) ^ set(allow))
-    assert sum(allow.values()) == 7
-    assert len({k[0] for k in allow}) == 3
-    assert len({k[1] for k in allow}) == 3
+    assert sum(allow.values()) == 8
+    assert len({k[0] for k in allow}) == 4
+    assert len({k[1] for k in allow}) == 4
     assert import_manifest.direction_reds(sites, allow) == []
     # A NEW engine-to-instruments import reds: an allow-list with the entry trimmed must
     # fire DIRECTION-NEW naming the pair. An entry whose import has gone reds as STALE --

@@ -25,11 +25,15 @@ from snn_data_lake.growth.growth_loop import (
     GrowthLoop as _GrowthLoop,
 )
 from snn_data_lake.growth.growth_stop import GrowthStop
+from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
 
 VALUES = BudgetValues(first=52, beta=1.5, k_max=3)
 # FIXTURE site/centre/density (G7's test values; G4's Part B supplies the measured density)
 ADMISSION = make_admission(
-    site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=9000
+    site=(0.5 / 14, 1.5 / 4),
+    centre_um=(0.0, 0.0),
+    density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+    seed=9000,
 )
 
 
@@ -691,7 +695,10 @@ def test_the_batch_seed_never_leaves_the_g3_block(monkeypatch):
     units = _source(9)(9)
     for seed, batch in ((9999, 1), (9999, 0), (9000, 2500), (9300, 7)):
         adm = make_admission(
-            site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=seed
+            site=(0.5 / 14, 1.5 / 4),
+            centre_um=(0.0, 0.0),
+            density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+            seed=seed,
         )
         adm(units, "p", batch, resolve_problem=lambda p: True, known_unit=lambda u: False)
     assert seen == [9000, 9999, 9500, 9307] and all(9000 <= s <= 9999 for s in seen)
@@ -1036,8 +1043,9 @@ def test_canonical_adapter_rejects_noncanonical_bindings():
     subclass.stack = copy.deepcopy(learner.stack)
     with pytest.raises(ValueError, match="canonical learner class"):
         growth_loop.CanonicalGrowthAdapter(subclass, problem, seed=9900)
-    for noncanonical in (copy.deepcopy(problem), tp.PROBLEMS["c1d"]):
-        with pytest.raises(ValueError, match="registered ii.xor/ii.twin"):
+    # 2026-12-05: c1d entered the closed list (A+B); a registered problem outside it is refused
+    for noncanonical in (copy.deepcopy(problem), tp.PROBLEMS["i.S0C1"], tp.PROBLEMS["ac1d"]):
+        with pytest.raises(ValueError, match="registered ii.xor/ii.twin/c1d problem required"):
             growth_loop.CanonicalGrowthAdapter(learner, noncanonical, seed=9900)
     for field, value, reason in (
         ("stack", None, "canonical plasticity stack"),
@@ -1236,3 +1244,142 @@ def test_canonical_adapter_no_label_or_future_access(monkeypatch):
         for node in ast.walk(tree)
     ), "production contains a dataset lookup or held-out access"
     assert _canonical_snapshot(learner) == before
+
+
+def test_adjacent_base_seeds_share_no_candidate_stream():
+    """F25/G9 (G3 V7 keying): candidate u of base seed s and candidate u-1 of base seed s+1 drew the
+    SAME stream under `seed + counter`, so paired seeds were near-copies shifted by one unit."""
+    import random
+
+    from snn_data_lake.growth.growth_loop import candidate_stream_key as key
+
+    old = [random.Random(9100 + 1).random(), random.Random(9101 + 0).random()]
+    assert old[0] == old[1]  # the defect, as the old scheme computed it
+    assert random.Random(key(9100, "p", 1)).random() != random.Random(key(9101, "p", 0)).random()
+    keys = {key(s, p, u) for s in range(9100, 9110) for p in ("p", "q") for u in range(10)}
+    assert len(keys) == 200 and all(type(k) is str for k in keys)
+
+
+# ---- readout widening law R1 and R4, the growth loop's side (2026-12-05), on test doubles ----
+def test_the_adapter_is_told_of_a_solve_once_after_the_durable_rows_and_again_on_a_solved_rerun(
+    tmp_path,
+):
+    """R1: the posed "solved" event follows the ledger's SOLVED row and the save row, precedes the
+    sink, and is told again when a SOLVED problem is run again (a crash between the two writes)."""
+    order = []
+
+    class Told(ScriptedLearner):
+        def on_solved(self):
+            kinds = [r.get("kind") for r in ledger.rows()]
+            order.append(("solved", ledger.ledger("xor").state, "sleep_save" in kinds))
+
+    learner = Told(["CAPACITY"], solve_after_units=18)
+    loop, ledger = _loop(tmp_path, learner, solved_sink=lambda rec: order.append(("sink",)))
+    assert loop.run().state == "SOLVED"
+    assert order == [("solved", "SOLVED", True), ("sink",)]
+    assert loop.run().state == "SOLVED" and learner.attempts == 2  # no further teaching
+    assert order[2:] == [("solved", "SOLVED", True)]  # told again, the sink is not
+
+    quiet = Told(["CAPACITY"])  # never solves: told nothing
+    (tmp_path / "u").mkdir()
+    unsolved, _ = _loop(tmp_path / "u", quiet, problem="other")
+    del order[:]
+    assert unsolved.run().state == "UNSOLVED" and not order
+
+
+def test_the_solved_event_is_emitted_only_once_the_posed_side_declares_the_op(monkeypatch):
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.readout import posed_problem
+
+    class Reader:
+        line_map = None
+
+    class Actor:
+        reader = Reader()
+
+    class Owner:
+        def __init__(self):
+            self.events, self._g9_actors = [], {"xor": Actor()}
+
+        def _g9_apply_source(self, value, *, ticket=None):
+            self.events.append(value)
+            Reader.line_map = ((7, "live"),)  # the actor pins its map when it applies the event
+
+    owner = Owner()
+    if not hasattr(posed_problem, "LINE_SET_OPS"):  # this base: the op does not exist yet
+        assert gl.emit_solved(owner, "xor") is False and owner.events == []
+    monkeypatch.setattr(posed_problem, "LINE_SET_OPS", ("solved", "reopen"), raising=False)
+    assert gl.emit_solved(owner, "xor") is True
+    assert owner.events == [{"op": "solved", "problem_id": "xor"}]  # no line map: the actor's
+    assert gl.emit_solved(owner, "xor") is False and len(owner.events) == 1  # pinned: no second row
+
+
+def test_held_items_reads_each_taught_episode_through_the_given_pool_copy():
+    """R4: one bool per taught episode in teach order, through PosedActor.read_held; the pool copy
+    is handed on untouched; nothing else of the owner is used."""
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.readout import taught_problems as tp
+
+    problem, seed = tp.PROBLEMS["i.S0C0"], 9000
+    (epoch,) = problem.teach_epochs(seed, 1)
+    seen = []
+
+    class Actor:
+        def read_held(self, turns, *, pool=None, return_neutered=False):
+            seen.append((tuple(map(tuple, turns)), pool))
+            k = (len(seen) - 1) % len(epoch)
+            return epoch[k][-1].label if k != 2 else "not the label"
+
+    class Owner:
+        _g9_actors = {problem.id: Actor()}
+
+    pool = object()
+    out = gl.held_items(Owner(), problem, seed, pool=pool)
+    assert out == tuple(k != 2 for k in range(len(epoch))) and len(out) == len(epoch)
+    assert all(p is pool for _, p in seen)
+    assert seen[0][0] == tuple((t.text, t.role, None) for t in epoch[0])
+    gl.held_items(Owner(), problem, seed)
+    assert seen[-1][1] is None  # the live reservoir, forked by the actor
+
+    left = []
+
+    class Later(Actor):  # the posed side once it takes the join wrapper's keyword (PR 31)
+        def read_held(self, turns, *, pool=None, left_units=()):
+            left.append(left_units)
+            return None
+
+    Owner._g9_actors = {problem.id: Later()}
+    gl.held_items(Owner(), problem, seed, pool=pool, left_units=[7])
+    assert left == [(7,)] * len(epoch)  # passed through; without it the keyword is not sent (above)
+
+
+def test_no_growth_side_code_writes_a_posed_readers_line_set_at_an_admit():
+    """R3 (C+D, 2026-12-05), the admit half, static: nothing is masked or widened at an admit, so no
+    growth-side module assigns a reader's `line_map`, and the only line-set op the growth side can
+    emit is `emit_solved`'s. The join half and the live red belong to the posed side."""
+    import ast
+    from pathlib import Path
+
+    import snn_data_lake.growth as growth
+    from snn_data_lake.instruments import growth_campaign
+
+    files = [*Path(growth.__file__).parent.glob("*.py"), Path(growth_campaign.__file__)]
+    assert len(files) > 3
+    stores, readers = [], []
+    for path in files:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in ast.walk(tree):
+            if not isinstance(fn, ast.FunctionDef):
+                continue
+            for node in ast.walk(fn):
+                if isinstance(node, ast.Attribute) and node.attr == "line_map":
+                    if not isinstance(node.ctx, ast.Load):
+                        stores.append((path.name, fn.name))
+                if isinstance(node, ast.Name) and node.id == "_line_set_ops":
+                    readers.append((path.name, fn.name))
+                if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "setattr":
+                    target = node.args[1] if len(node.args) > 1 else None
+                    if isinstance(target, ast.Constant) and target.value == "line_map":
+                        stores.append((path.name, fn.name))
+    assert stores == []
+    assert readers == [("growth_loop.py", "emit_solved")]

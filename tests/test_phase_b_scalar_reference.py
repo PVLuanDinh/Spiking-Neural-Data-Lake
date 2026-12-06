@@ -1,0 +1,291 @@
+"""D4 A23: the delegating scalar owners against the reference recorded BEFORE delegation.
+
+The record (fixtures/phase_b_scalar_reference.json, commit 14824630) is never regenerated after
+delegation. Every owner runs through its SoA plug-in on one unit, at float64 and at float32 (the
+kernel's precision), A23.4 (a)-(d).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import math
+import pathlib
+
+import numpy as np
+import pytest
+
+FIX = pathlib.Path(__file__).resolve().parent / "fixtures"
+REF = json.loads((FIX / "phase_b_scalar_reference.json").read_text())
+ONE = slice(0, 1)
+
+
+def _gen():
+    spec = importlib.util.spec_from_file_location(
+        "_a23_gen", FIX / "make_phase_b_scalar_reference.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+GEN = _gen()
+DRIVES = GEN.drives()
+
+
+class Owner:
+    """One owner's plug-in on one unit: physical state tuple <-> plug-in arrays (offsets =
+    coordinate shifts), and the per-step call the scalar class makes."""
+
+    def __init__(self, model, fields, offsets, decay=0.0, thr=None, fold=None):
+        self.model, self.fields, self.offsets, self.decay, self.thr = (
+            model,
+            fields,
+            offsets,
+            decay,
+            thr,
+        )
+        self.fold = fold or (
+            lambda st: st
+        )  # recorded state -> kernel state (izhikevich's pending reset)
+
+    def arrays(self, state, dtype):
+        st = self.fold(tuple(state))
+        arr = {
+            f: np.array([x + o], dtype=dtype)
+            for f, x, o in zip(self.fields, st, self.offsets, strict=True)
+        }
+        arr.setdefault("v", np.zeros(1, dtype))
+        if self.thr is not None:
+            arr["thr"] = np.array([self.thr], dtype)
+        return arr
+
+    def state(self, arr):
+        return tuple(float(arr[f][0]) - o for f, o in zip(self.fields, self.offsets, strict=True))
+
+    def step(self, arr, c):
+        m = self.model
+        m.integrate(arr, ONE, np.array([float(c)]), self.decay, m.params)
+        fired = bool(m.fire(arr, ONE, m.params)[0])
+        if fired:
+            m.reset(arr, ONE, 0.0, m.params)
+        return fired
+
+
+def _owners(neuter=False):
+    from snn_data_lake.growth.adex_neuron import adex_model
+    from snn_data_lake.growth.alif_neuron import alif_model
+    from snn_data_lake.growth.izhikevich_neuron import REGIMES, izhikevich_model
+    from snn_data_lake.growth.resonate_and_fire import resonate_model
+    from snn_data_lake.growth.srm_neuron import srm_model
+
+    a, b, c, d = REGIMES["regular-spiking"]
+
+    def izh_fold(
+        st,
+    ):  # the adapter resets at the top of the NEXT step; the kernel in the crossing step
+        v, u = st
+        return (c, u + d) if v >= 30.0 else (v, u)
+
+    izh = izhikevich_model(scale=1.0)
+    if neuter:
+        izh = type(izh)(
+            izh.name,
+            izh.fields,
+            tuple((k, 0.0 if k == "d" else x) for k, x in izh.params),
+            izh.integrate,
+            izh.fire,
+            izh.reset,
+        )
+    return {
+        "alif": Owner(
+            alif_model(beta=0.0 if neuter else 1.5, tau_a=200.0),
+            ("v", "a"),
+            (0.0, 0.0),
+            decay=math.exp(-1.0 / 10.0),
+            thr=1.0,
+        ),
+        "adex": Owner(
+            adex_model(scale=1.0, **({"b": 0.0} if neuter else {})), ("v", "w"), (70.0, 0.0)
+        ),
+        "resonate": Owner(
+            resonate_model(freq_hz=0.0 if neuter else 10.0, scale=1.0), ("v", "y"), (0.0, 0.0)
+        ),
+        "srm": Owner(
+            srm_model(eta0=0.0 if neuter else 2.0), ("psp_m", "psp_s", "eta_r"), (0.0, 0.0, 0.0)
+        ),
+        "izhikevich": Owner(izh, ("v", "u"), (65.0, 65.0 * b), fold=izh_fold),
+    }
+
+
+def _free_run(owner, drive, dtype):
+    arr = {f: np.array([0.0], dtype) for f in owner.fields}
+    arr.setdefault("v", np.zeros(1, dtype))
+    if owner.thr is not None:
+        arr["thr"] = np.array([owner.thr], dtype)
+    spikes = [t for t, c in enumerate(drive) if owner.step(arr, c)]
+    return spikes, owner.state(arr)
+
+
+def _ref_spikes(name, label):
+    sp = REF["owners"][name]["drives"][label]["spikes"]
+    if (
+        name == "izhikevich"
+    ):  # recorded at the top of the next step; the kernel fires in the crossing step
+        return [t - 1 for t in sp]
+    return sp
+
+
+def _tol(ref, before, offset, dtype):
+    return 4.0 * float(np.spacing(dtype(max(abs(ref), abs(before), abs(offset), 1e-300))))
+
+
+def test_record_names_its_unchanged_generator():
+    sha = hashlib.sha256((FIX / "make_phase_b_scalar_reference.py").read_bytes()).hexdigest()[:12]
+    assert REF["generator_sha12"] == sha and REF["schema"] == "d4.a23.scalar_reference.v1"
+
+
+@pytest.mark.parametrize("name", list(REF["owners"]))
+def test_a_one_step_is_the_same_equation(name):
+    """A23.4 (a): from each recorded before-state, one delegate step reproduces the after-state: f64
+    within 4 ulp (of the larger of the values and the coordinate shift); f32 equal to the float32 of
+    the f64 step from the same rounded before-state (alif, which steps in f32, within 1 f32 ulp)."""
+    owner = _owners()[name]
+    for before, after, c in REF["owners"][name]["one_step"]:
+        b = [float.fromhex(x) for x in before]
+        r = [float.fromhex(x) for x in after]
+        arr = owner.arrays(b, np.float64)
+        owner.step(arr, c)
+        got = owner.state(arr)
+        rf = owner.fold(tuple(r))
+        for g, x, y, o in zip(got, rf, owner.fold(tuple(b)), owner.offsets, strict=True):
+            assert abs(g - x) <= _tol(x, y, o, np.float64), (name, g, x)
+        b32 = [
+            float(np.float32(x + o)) - o
+            for x, o in zip(owner.fold(tuple(b)), owner.offsets, strict=True)
+        ]
+        a64, a32 = owner.arrays(b32, np.float64), owner.arrays(b32, np.float32)
+        owner.step(a64, c)
+        owner.step(a32, c)
+        for f in owner.fields:
+            want = np.float32(a64[f][0])
+            assert abs(float(a32[f][0]) - float(want)) <= abs(float(np.spacing(want))), (name, f)
+
+
+#: A23.4 (b): measured non-equivalences at f64, (owner, drive) -> first-divergence step. An owner
+#: with no entry is "parity-certified in free run"; the others are "not parity-certified in free
+#: run".
+#: Measured 2026-12-05: none, every owner's f64 spike list equals the record on every drive.
+NOT_CERTIFIED_F64: dict = {}
+
+
+def _first_divergence(a, b):
+    for x, y in zip(a, b, strict=False):
+        if x != y:
+            return min(x, y)
+    return None if len(a) == len(b) else (a[len(b)] if len(a) > len(b) else b[len(a)])
+
+
+def test_b_free_run_f64_against_the_record():
+    owners, found = _owners(), {}
+    for name, owner in owners.items():
+        for label, drive in DRIVES[name].items():
+            spikes, final = _free_run(owner, drive, np.float64)
+            ref = _ref_spikes(name, label)
+            if name == "izhikevich":
+                spikes = [
+                    t for t in spikes if t + 1 < len(drive)
+                ]  # the record cannot report the last step
+            if spikes != ref:
+                found[(name, label)] = _first_divergence(spikes, ref)
+            if name in ("alif", "resonate"):
+                want = [float.fromhex(x) for x in REF["owners"][name]["drives"][label]["final"]]
+                assert final == tuple(want), (name, label)
+    assert found == NOT_CERTIFIED_F64, found
+
+
+#: A23.4 (c): drives below R4's 99% bar at float32, named with their first-divergence step (measured
+#: 2026-12-05). All are izhikevich, whose state error grows ~20x per spike at dt 0.5; on each
+#: the spike COUNT equals the record's. Label: izhikevich is "not parity-certified in free run"
+#: at f32.
+BELOW_BAR_F32 = {
+    ("izhikevich", "x1.2"): 1870,
+    ("izhikevich", "x2"): 1334,
+    ("izhikevich", "x4"): 924,
+}
+
+
+def test_c_free_run_f32_meets_r4_or_is_named():
+    below = {}
+    for name, owner in _owners().items():
+        for label, drive in DRIVES[name].items():
+            spikes, _ = _free_run(owner, drive, np.float32)
+            ref = _ref_spikes(name, label)
+            if name == "izhikevich":
+                spikes = [t for t in spikes if t + 1 < len(drive)]
+            if not ref:
+                assert not spikes, (name, label)
+                continue
+            if len(set(ref) & set(spikes)) / len(ref) < 0.99:
+                below[(name, label)] = _first_divergence(spikes, ref)
+                assert len(spikes) == len(ref), (name, label)
+    assert below == BELOW_BAR_F32, below
+
+
+def test_d_reds_neuters_fail_the_free_run_and_a_planted_error_fails_one_step():
+    for name, owner in _owners(neuter=True).items():
+        assert any(
+            _free_run(owner, d, np.float64)[0] != _ref_spikes(name, lab)
+            for lab, d in DRIVES[name].items()
+        ), name
+    for name, owner in _owners().items():
+        before, after, c = REF["owners"][name]["one_step"][1]
+        arr = owner.arrays([float.fromhex(x) for x in before], np.float64)
+        owner.step(arr, c)
+        f0 = owner.fields[0]
+        arr[f0][0] = arr[f0][0] + 1e-6 * max(abs(arr[f0][0]), 1.0)
+        got = owner.state(arr)[0]
+        r = owner.fold(tuple(float.fromhex(x) for x in after))[0]
+        assert abs(got - r) > _tol(r, r, owner.offsets[0], np.float64), name
+
+
+def test_d_red_the_below_rheobase_drive_stays_silent():
+    for name, owner in _owners().items():
+        for dtype in (np.float64, np.float32):
+            assert _free_run(owner, DRIVES[name]["x0.9"], dtype)[0] == [], (name, dtype)
+
+
+def test_scalar_classes_route_through_their_plug_ins(monkeypatch):
+    """The delegation exists: breaking each plug-in's integrate breaks its scalar class."""
+    from snn_data_lake.growth import (
+        adex_neuron,
+        alif_neuron,
+        izhikevich_neuron,
+        resonate_and_fire,
+        srm_neuron,
+    )
+
+    def boom(*a, **k):
+        raise RuntimeError("delegated")
+
+    cases = [
+        (alif_neuron, "_alif_integrate", lambda: alif_neuron.ALIFNeuron().step(0.5)),
+        (adex_neuron, "_adex_integrate", lambda: adex_neuron.AdEx().step(500.0)),
+        (
+            resonate_and_fire,
+            "_res_integrate",
+            lambda: resonate_and_fire.ResonateFire(10.0).step(1.0),
+        ),
+        (srm_neuron, "_srm_integrate", lambda: srm_neuron.SRMNeuron().step(1, (0.5,))),
+        (
+            izhikevich_neuron,
+            "_izh_integrate",
+            lambda: izhikevich_neuron.simulate(0.02, 0.2, -65, 8, T=1.0),
+        ),
+    ]
+    for mod, fn, call in cases:
+        with monkeypatch.context() as mp:
+            mp.setattr(mod, fn, boom)
+            with pytest.raises(RuntimeError, match="delegated"):
+                call()

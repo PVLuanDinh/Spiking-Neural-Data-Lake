@@ -207,11 +207,15 @@ def select_unearned(base, costs, tol=0.0):
     return [j for j in drop if j != survivor], survivor
 
 
-def heldout_prune(S, Y, y_list, solve_beta, tol=0.0):
+def heldout_prune(S, Y, y_list, solve_beta, tol=0.0, eligible=None, signs=None):
     """Consumer-agnostic one-pass held-out prune over a rate matrix S (N, L) and one-hot targets Y (N, m): a unit
     is dropped when removing it leaves held-out RMSE (on `marginal_holdout`'s window) no worse than `tol`; an
     all-redundant set keeps exactly the unit whose removal costs most (L3). Same discipline as the admission
-    criterion; the single-pass ceiling is documented on `NGSNN.prune_unearned`."""
+    criterion; the single-pass ceiling is documented on `NGSNN.prune_unearned`.
+
+    `eligible` (one-grower T5, O-C): the columns that may be dropped; every other column's removal is
+    passed as +inf (never droppable, never the survivor). None = every column, the incumbent rule.
+    `signs` (one-grower T4): one Dale sign per column; each solve gets its columns' signs."""
     from snn_data_lake.growth.ng_snn import marginal_holdout
 
     N = int(S.shape[0])
@@ -224,13 +228,19 @@ def heldout_prune(S, Y, y_list, solve_beta, tol=0.0):
     L = int(S.shape[1])
 
     def _val_rmse(cols):
-        beta = solve_beta(S[tr_idx][:, cols], Y[tr_idx])
+        if signs is None:
+            beta = solve_beta(S[tr_idx][:, cols], Y[tr_idx])
+        else:
+            beta = solve_beta(S[tr_idx][:, cols], Y[tr_idx], signs=[signs[c] for c in cols])
         resid = Y[va_idx] - S[va_idx][:, cols] @ beta
         return resid.pow(2).mean().sqrt().item()
 
     allc = list(range(L))
     base = _val_rmse(allc)
-    costs = [_val_rmse([c for c in allc if c != j]) if L > 1 else float("inf") for j in allc]
+    may = set(allc) if eligible is None else set(eligible)
+    costs = [
+        _val_rmse([c for c in allc if c != j]) if L > 1 and j in may else float("inf") for j in allc
+    ]
     drop, survivor = select_unearned(base, costs, tol)
     if not drop and survivor is None:
         return PruneResult(None, 0, tr_idx)

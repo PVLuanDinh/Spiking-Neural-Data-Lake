@@ -51,6 +51,11 @@ _ALIGN = 128
 _FRAME = "kernel_state.v1"  # the _T_STATE name; a layout change ships kernel_state.v2 + its
 # own migration disposition (§3.5) -- the version lives in the NAME so latest-wins per name
 # can never silently mix layouts.
+#: D4 Phase B (A22.7, field-list keyed): a state that holds EXTRA fields (the per-unit `model` id and
+#: a non-LIF model's own state, e.g. ALIF `a`) saves under this name with its field list in the blob.
+#: A state with no extra fields keeps `kernel_state.v1` and its exact bytes; a v1 blob restores as
+#: a state with no extra fields (= all LIF). Adding a model never changes the pure-LIF frame.
+_FRAME_EXTRA = "kernel_state.v2"
 
 #: (field, dtype-string) -- the S0 equation owners' state set (LIF/ALIF; see module docstring).
 FIELDS = (
@@ -77,9 +82,11 @@ def _aligned_zeros(n, dtype):
 class KernelState:
     """SoA state for `n_units` units across contiguously-indexed faculties."""
 
-    def __init__(self, faculties):
+    def __init__(self, faculties, extra_fields=()):
         """faculties: ordered [(name, n_units)]. Index space is their concatenation, so every
-        faculty is one contiguous [start, stop) slice -- the layout IS the registry."""
+        faculty is one contiguous [start, stop) slice -- the layout IS the registry.
+        extra_fields: [(field, dtype)] allocated beside the S0 set, only when a non-LIF model is
+        present (D4 Phase B, lazy fields); none of them may shadow an S0 field."""
         import numpy as np
 
         if not faculties:
@@ -95,9 +102,17 @@ class KernelState:
             self.ranges[name] = (at, at + n)
             at += n
         self.n_units = at
-        self.arrays = {f: _aligned_zeros(at, dt) for f, dt in FIELDS}
+        self.extra_fields = tuple((str(f), str(dt)) for f, dt in extra_fields)
+        names = [f for f, _dt in FIELDS] + [f for f, _dt in self.extra_fields]
+        if len(set(names)) != len(names):
+            raise ValueError(f"extra fields {self.extra_fields} repeat or shadow a field")
+        self.arrays = {f: _aligned_zeros(at, dt) for f, dt in FIELDS + self.extra_fields}
         assert all(a.ctypes.data % _ALIGN == 0 for a in self.arrays.values())
         self._np = np
+        #: THE ONE RECORDING FLAG (D11, BrainCog set_requires_fp): None = recording OFF;
+        #: a callable obs(kt, fired) is called by KernelTick.tick once per tick. Not a FIELD and
+        #: never persisted: to_blob ignores it and from_blob returns it OFF.
+        self.observer = None
 
     def slice(self, faculty, field):
         """The faculty's contiguous view of one field -- O(1), never a copy."""
@@ -109,10 +124,14 @@ class KernelState:
         import numpy as np
 
         buf = io.BytesIO()
+        extra = {}
+        if self.extra_fields:
+            extra = {"fields": np.array(json.dumps([list(f) for f in self.extra_fields]))}
         np.savez(
             buf,
-            layout=np.array(_FRAME),
+            layout=np.array(_FRAME_EXTRA if self.extra_fields else _FRAME),
             faculties=np.array(json.dumps([[k, *v] for k, v in self.ranges.items()])),
+            **extra,
             **self.arrays,
         )
         return buf.getvalue()
@@ -132,17 +151,24 @@ class KernelState:
 
         try:
             with np.load(io.BytesIO(blob), allow_pickle=False) as z:
-                if str(z["layout"]) != _FRAME:
+                layout = str(z["layout"])
+                if layout == _FRAME:
+                    extra = ()
+                elif layout == _FRAME_EXTRA:
+                    extra = tuple(tuple(f) for f in json.loads(str(z["fields"])))
+                    if not extra:
+                        return None
+                else:
                     return None
                 ranges = json.loads(str(z["faculties"]))
-                arrays = {f: z[f].copy() for f, _dt in FIELDS}
+                arrays = {f: z[f].copy() for f, _dt in FIELDS + extra}
+            state = cls([(name, hi - lo) for name, lo, hi in ranges], extra_fields=extra)
         except Exception:
             return None
-        state = cls([(name, hi - lo) for name, lo, hi in ranges])
         if any(state.ranges[name] != (lo, hi) for name, lo, hi in ranges):
             return None
-        for f, _dt in FIELDS:
-            if arrays[f].shape != (state.n_units,):
+        for f, dt in FIELDS + state.extra_fields:
+            if arrays[f].shape != (state.n_units,) or arrays[f].dtype != np.dtype(dt):
                 return None
             state.arrays[f][:] = arrays[f]
         return state
@@ -153,6 +179,68 @@ class KernelState:
 
         blob = load_named_state(_FRAME, path)
         return cls.from_blob(blob) if blob else None
+
+
+class TraceRefused(ValueError):
+    """A record TickTrace.compare cannot compare: empty, partial, or not 0..n-1 in order."""
+
+
+# distinct-from: reservoir/recurrent_pool.py::_record -- crc-chains a pool's activity for R-b3 and
+#   returns a dict; this keeps every tick's fired bytes for a parity compare that can REFUSE.
+class TickTrace:
+    """The recorder consumers install on the flag: `state.observer = TickTrace()`.
+
+    Each call appends (ordinal, fired.tobytes()), the ordinal being THIS trace's own call count
+    from 0 -- never kt.tick_index, which restarts on every rebuilt KernelTick (a pool's reset
+    form rebuilds one per percept). A dropped or doubled tick therefore shows as a wrong row count,
+    and `compare` refuses it. `from_rows` is the ONE way to build a trace from rows (a reference that
+    is not a KernelTick); consumers never hand-roll a stand-in."""
+
+    def __init__(self):
+        self._rows = []
+
+    def __call__(self, kt, fired):
+        self._rows.append((len(self._rows), fired.tobytes()))
+
+    @property
+    def rows(self):
+        return tuple(self._rows)
+
+    @classmethod
+    def from_rows(cls, rows):
+        trace = cls()
+        for row in rows:
+            if not (
+                isinstance(row, tuple)
+                and len(row) == 2
+                and type(row[0]) is int
+                and type(row[1]) is bytes
+            ):
+                raise TypeError(f"a trace row is (int ordinal, bytes), got {row!r}")
+            trace._rows.append(row)
+        return trace
+
+    @staticmethod
+    def compare(a, b, *, expect_ticks):
+        """None when both records hold exactly `expect_ticks` byte-equal rows numbered 0..n-1.
+        REFUSES (TraceRefused) before comparing a byte when either record is empty (was the flag
+        ON?), partial, or not numbered 0..n-1 in order; a byte difference is a parity FAILURE
+        (AssertionError naming the first differing ordinal), never a refusal."""
+        if not (isinstance(a, TickTrace) and isinstance(b, TickTrace)):
+            raise TypeError("compare takes TickTrace records (build a reference with from_rows)")
+        ra, rb = a.rows, b.rows
+        if not ra or not rb:
+            raise TraceRefused("REFUSED: empty record: was the flag ON?")
+        if len(ra) != expect_ticks or len(rb) != expect_ticks:
+            raise TraceRefused(
+                f"REFUSED: partial record ({len(ra)} / {len(rb)} rows, expected {expect_ticks})"
+            )
+        for rows in (ra, rb):
+            if [i for i, _ in rows] != list(range(len(rows))):
+                raise TraceRefused("REFUSED: rows are not contiguous ordinals 0..n-1")
+        for (i, x), (_, y) in zip(ra, rb, strict=True):
+            if x != y:
+                raise AssertionError(f"parity failure at ordinal {i}")
 
 
 def main() -> int:
