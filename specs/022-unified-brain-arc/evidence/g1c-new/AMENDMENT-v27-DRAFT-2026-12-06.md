@@ -211,3 +211,13 @@ with the trained 64 encoder is a transfer gap; passed to the widening thread by 
   carries 1b's category; B2's readings are still made and decide as written.
 - Owed: LOOKAHEAD-READABLE-DRIVE-1202.out (or the code that drew the per-category pattern), so step B2.1 can rebuild the
   pattern exactly at a new width. LOOKAHEAD-232-1202.out is not needed by this text.
+
+## F. Rebuilt positive control, width-64 reading (2026-12-06, cloud, test-only TAG 9003, synthetic only)
+
+Run on 65a30c63 (rule and binding committed before the run), N_IN 64, pool seed 0, n 26, Python 3.14t:
+- leak: t = 71.626, mean D 0.6037: MET (Dec 2 lost pattern: 106.072, 0.6395)
+- no leak: t = 1.702, mean D 0.0070: NOT MET (Dec 2: 0.187, 0.0008)
+The binding holds, so the rule is the new reference at width 64. Disclosed for the reviewers: the no-leak t sits
+0.006 below t_crit(25) = 1.7081. TAG 9003's categories are iid, so no real history exists there; a single draw near
+the bar is within chance (about .05 above it). Nothing was re-run, re-seeded or changed after this reading. If the
+reviewers want a margin for the no-leak leg, it has to be a new dated line before B0, not a re-draw of this one.

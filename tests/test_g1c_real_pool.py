@@ -183,4 +183,3 @@ def test_readable_drive_is_one_block_per_category_at_any_width():
         assert len({tuple(r) for r in u}) == 21 and (u.sum(axis=1) >= n_in // 21).all()
     with pytest.raises(ValueError, match="REFUSED"):
         rp.readable_drive([0], 20)
-

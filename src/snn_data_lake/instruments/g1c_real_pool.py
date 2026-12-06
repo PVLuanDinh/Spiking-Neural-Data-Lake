@@ -247,7 +247,10 @@ def readable_d(cats, seed=POOL_SEED, *, look_ahead=False):
 
 def readable_t(*, look_ahead, n=cr.GATE2_RECORDINGS, tag=READABLE_TAG, seed=POOL_SEED):
     """v27 B2.1's positive control on synthetic recordings 1..n of the test-only TAG: (paired t, Ds)."""
-    ds = [readable_d(synthetic_recording(tag, i)[0], seed, look_ahead=look_ahead) for i in range(1, n + 1)]
+    ds = [
+        readable_d(synthetic_recording(tag, i)[0], seed, look_ahead=look_ahead)
+        for i in range(1, n + 1)
+    ]
     return cr.paired_t(ds), ds
 
 
