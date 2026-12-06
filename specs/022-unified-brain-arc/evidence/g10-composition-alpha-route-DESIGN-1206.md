@@ -293,3 +293,51 @@ Red intents (tests/test_g10_alpha_route.py):
 - OWED (A): the chat / sleep / bout legs of "plain teaching on a solved part". They teach the chat learner, not
   the posed actor. The red is owed: the composite digest unchanged across a chat turn, a sleep replay and a bout,
   when those paths are wired to posed actors.
+
+## 13. Owed line (a): on-demand part fill, DESIGN r0 (draft, 2026-12-06, G3; no build until A+B confirm)
+
+Problem: today a composite teach/read names part EVENT ids, and the door fills `delivered` from `_g9_answers`
+(answers seen in this process, last 4,096). After a restart, or past 4,096 events, the event is refused
+(COMPOSITE_PART_MISSING). Owed line (a) asks the door to fill on demand from the parts' cold held reads, as
+`compose_held_read` already does for the held read.
+
+Proposal (smallest change; no new journal field, so no new schema door):
+- New live form: the caller passes `part_turns` (one label-free episode per part, in part order) through
+  `learn_part_d_episode` / `read_part_d_episode(part_turns=...)`. `part_turns` is an API argument, not a pose
+  field. The live door (`_g9_composite_fill`, live only, as today) runs `self._g9_actors[q].read_held(turns)` for
+  each part (cold, learning off, no event, every carrier rolled back), then writes the pose's existing fields:
+  - `delivered` = [[f"{q}:{answer}", offset] ...] (as today);
+  - `part_events` = [f"held:{q}:{sha256(turns)[:16]}:{held_digest(q)[:16]}" ...]: provenance (which episode,
+    which part state), checked as a non-empty str exactly as today.
+- Replay applies the recorded `delivered` and never re-reads the parts (P4b, as today). The provenance string is
+  not looked up on replay.
+- The event-id form stays for dev drivers (the learnability driver uses it) and keeps its label "parts presented
+  in this process" and its restart-tail refusal. Results from the on-demand form drop that label.
+- Refusals: labels in `part_turns` must be None (R-NO-EXPECTED-LABEL); exactly one episode per part; a part that
+  is itself composite is refused (COMPOSITE_PART_COMPOSITE: r1 scope, one level); passing both `part_turns` and
+  `part_events` is refused.
+
+Reds (intents in their own commit before the run, B):
+- R-FILL-HELD: the delivered answers equal each part's `read_held(turns)` answer, for planted part answers.
+- R-FILL-COLD: each part's `held_digest`, `snapshot()` and port episode view are byte-equal before and after the
+  fill; no journal row and no `_g9_answers` entry come from the fill reads.
+- R-FILL-RESTART: after a restart (save, new Brain over the same home), an on-demand composite teach succeeds,
+  where the event-id form names a pre-restart event and is refused (both in one test).
+- R-FILL-REPLAY: replay of a journaled on-demand row applies the recorded `delivered`; a planted part whose
+  answer changed after the row is NOT re-read (the replayed delivered stays the recorded one).
+- R-FILL-REFUSED: labels present, wrong episode count, composite part, both forms.
+- R-FILL-EQUALS-COMPOSE: for a solved composite, the on-demand judged read's answer equals
+  `compose_held_read(q, part_turns, turns)` on the same state.
+
+Cost line: two extra cold part reads per composite event (each = one held read: reservoir fork + one episode).
+At scale this is O(parts) reads per composite event; no table grows with history (the 4,096 answer table is not
+used by this form).
+
+Questions for A+B:
+- Q1: keep the event-id form for dev drivers (recommended), or retire it live and move the driver to `part_turns`
+  (that would change the learnability driver after its intents)?
+- Q2: provenance in `part_events` (recommended, no new field) vs a new `part_turns` pose field (full audit of the
+  part inputs, but a schema door and an older-build refusal red)?
+- Q3: should an UNSOLVED part be allowed to feed a composite teach on demand (today's event-id form allows any
+  recorded answer)? Recommended: allowed for teaching (learning needs it), with the part's solved status recorded
+  in the provenance; a composite SOLVE already needs every part solved (piece 2).
