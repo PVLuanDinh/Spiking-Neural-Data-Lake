@@ -1,0 +1,6 @@
+{"admitted": null, "cost": 96, "fresh_cost": 12, "id": "gen.sep4.v1.w0.i40", "lost_end_solved": 0, "refused": null, "seed": 7, "sitting": "plain", "solved": true, "world": 0, "worst_epoch_loss_solved": 0}
+{"admitted": 3, "cost": 96, "fresh_cost": 12, "id": "gen.sep4.v1.w0.i40", "lost_end_solved": 0, "refused": 6, "seed": 7, "sitting": "extra", "solved": true, "world": 0, "worst_epoch_loss_solved": 0}
+{"admitted": 3, "cost": 96, "fresh_cost": 12, "id": "gen.sep4.v1.w0.i40", "lost_end_solved": 0, "refused": 6, "seed": 7, "sitting": "sham", "solved": true, "world": 0, "worst_epoch_loss_solved": 0}
+{"admitted": null, "cost": 72, "fresh_cost": 4, "id": "gen.sep4.v1.w1.i40", "lost_end_solved": 0, "refused": null, "seed": 8900, "sitting": "plain", "solved": true, "world": 1, "worst_epoch_loss_solved": 0}
+{"admitted": 1, "cost": 72, "fresh_cost": 4, "id": "gen.sep4.v1.w1.i40", "lost_end_solved": 0, "refused": 8, "seed": 8900, "sitting": "extra", "solved": true, "world": 1, "worst_epoch_loss_solved": 0}
+{"admitted": 1, "cost": 72, "fresh_cost": 4, "id": "gen.sep4.v1.w1.i40", "lost_end_solved": 0, "refused": 8, "seed": 8900, "sitting": "sham", "solved": true, "world": 1, "worst_epoch_loss_solved": 0}
