@@ -83,7 +83,7 @@ Red for either form: red 9d41aa33 with its xfail marker removed must pass: chat 
 3. Versioned: `read_v: 2` on every judged read the tree sends (Part D episode, `read_held`, growth-loop retention read); a v1 read in the journal replays with its carried semantics (`test_a_pre_h_read_replays_with_its_journaled_carried_semantics`, redo 3).
 4. Stated as intended: a judged read is cold; an actor that is right only with carried arrivals reads unsolved.
 5. Teaching is order-dependent by design; arms share the taught schedule; records say "taught carry by design; judged reads order-free".
-6. Teaching unchanged; C16 stands.
+6. Teaching code/rules unchanged; teaching outcomes after a judged read change, because the read no longer leaves arrivals (reworded by G3, 2026-12-06). C16 stands.
 7. Read-length 2x2 as disclosed (runs on the carry path for teaching).
 Disclosures: no live-door refusal of a v1 read was added (every caller in the tree sends v2; replay must accept v1). The port's `pending` list is never pruned and grows with each taught episode (owed, not in H's scope).
 
