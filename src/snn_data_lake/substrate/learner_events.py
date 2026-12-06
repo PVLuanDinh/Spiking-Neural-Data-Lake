@@ -31,6 +31,27 @@ EMPTY_PREFIX_DIGEST = hashlib.sha256(b"").hexdigest()
 LEGACY_SCHEMA = "g0c.v1"
 
 _IDENTITY = ("kind", "event_id", "stream", "session", "seq", "schema", "valid", "split")
+#: Reviewers A+B 2026-12-06: the brain's own diary episode (engine/brain.py wake tick) is exactly
+#: these slots, plus the boot `session` slot since R1 F3 (older lakes hold the shape without it); any
+#: other kind-less record carrying a learner marker is refused as critical.
+AUTOBIOGRAPHICAL_FIELDS = frozenset({"affect", "what", "when", "where", "who"})
+_AUTOBIOGRAPHICAL_SHAPES = (AUTOBIOGRAPHICAL_FIELDS, AUTOBIOGRAPHICAL_FIELDS | {"session"})
+_LEARNER_MARKERS = frozenset({"event_id", "session", "seq", "schema", "split", "src"})
+
+
+# distinct-from: replay_hydration.py -- that instrument lists the kinds of frames appended after an
+# offset for a test; this sorts a strict pass's non-learner episodes into receipt buckets by shape
+# distinct-from: episode_consolidation.py -- _demo_episodes MAKES diary-shaped episodes for a demo;
+# this CLASSIFIES a decoded episode against that shape (brain.py ~:205, sleep_pruner_census.py,
+# structural_rewiring.py matched on wording only: asset paths, a workload, carrier validation)
+def census_bucket(episode):
+    """'autobiographical' for the exact kind-less diary shape, else the field-set key it is counted
+    under as foreign (never refused)."""
+    keys = frozenset(episode)
+    if "kind" not in episode and keys in _AUTOBIOGRAPHICAL_SHAPES:
+        return "autobiographical"
+    return "fields:" + ",".join(sorted(keys))
+
 
 #: Per learner kind: the slots an event must carry (never padded) and the encoders it may name. A kind
 #: absent here is not yet written by any writer; asking for it is a caller error, not a refusal.
@@ -358,6 +379,13 @@ class _Classifier:
                 kind in _home.LEARNER_EVENT_KINDS or raw.get("schema") in (SCHEMA, LEGACY_SCHEMA)
             ):
                 return None, {"ordinal": ordinal, "reason": "unbound_kind"}
+            if (
+                self.strict
+                and kind is None
+                and _LEARNER_MARKERS & raw.keys()
+                and census_bucket(raw) != "autobiographical"
+            ):
+                return None, {"ordinal": ordinal, "reason": "kindless_marker"}
             return None, None
         event = _upcast(raw)
         reason = _refusal(event, KIND_SPECS[kind], self.allow_instrument)
@@ -440,15 +468,20 @@ def scan_learner_events(
         raise ValueError("R2 strict read must bind the active canonical home lake")
     acc = {"classified": _home.EMPTY_CHAIN, "n_classified": 0, "eligible": _home.EMPTY_CHAIN}
     acc.update(n_eligible=0, refused=[], critical=[], digest=EMPTY_PREFIX_DIGEST, at_cursor=None)
-    acc.update(n_autobiographical=0, n_foreign=0)
+    acc.update(n_autobiographical=0, n_other_tag=0, foreign=Counter())
 
     def sink(row, episode):
         if episode is None:
-            acc["n_foreign"] += row["reason"] == "foreign_tag"
+            acc["n_other_tag"] += row["reason"] == "foreign_tag"
             return
         event, crow = c.step(episode, row["ordinal"])
-        if crow is None:  # no learner kind and no learner schema: the brain's own episodes
-            acc["n_autobiographical"] += 1
+        if crow is None:  # no learner kind, schema or marker
+            bucket = census_bucket(episode)
+            if bucket == "autobiographical":
+                acc["n_autobiographical"] += 1
+            else:
+                # ponytail: one key per distinct shape; a lake of many shapes grows the receipt
+                acc["foreign"][bucket] += 1
             return
         acc["classified"] = _home.chain_digest(acc["classified"], crow)
         acc["n_classified"] += 1
@@ -474,9 +507,11 @@ def scan_learner_events(
             "next_session": nxt,
             "classified_chain": acc["classified"],
             "classified_count": acc["n_classified"],
-            # rows_count == classified + autobiographical + foreign + len(refused_rows)
+            # rows_count == classified + autobiographical + foreign + other_tag + len(refused_rows)
             "autobiographical_count": acc["n_autobiographical"],
-            "foreign_count": acc["n_foreign"],
+            "foreign_count": sum(acc["foreign"].values()),
+            "foreign_fields": dict(sorted(acc["foreign"].items())),
+            "other_tag_count": acc["n_other_tag"],
             "refused_classified_rows": acc["refused"],
             "critical_event_ordinals": acc["critical"],
             "cursor": cursor,
