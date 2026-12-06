@@ -487,3 +487,38 @@ with a posed-path terminal-row red. As captured on the fixture: the adapter pass
 (ii.twin's own segment) while ii.twin's read is driven by {0, 1, 2, 10, 11}. (3) Owed row L: a LITERAL key
 equality red (certified keys == the posed read's keys, item by item), writable once both reads share one code
 space. P8 FINDING: gate10-certificate-chat-learner-FINDING-1206.md.
+
+## Amendment to step 2d-ii (dated 2026-12-06; A+B DECIDED F after three rounds, relay 04:16Z): frozen units are never retired
+
+Losing position, recorded: Z (zero-loss judged read only, with the post-retire digest as the new
+baseline). Tie rule: a retire cannot be undone, while a refusal can be lifted later.
+
+1. **Refusal before the judged read.** `retire_posed_unit` refuses, by name and before the judged read,
+   any retire of a unit in ANY solved actor's `frozen_by` list. The zero-loss judged read stays after
+   it, for unfrozen units.
+2. **Uniform (A).** Today a lone flag-on actor's OWN frozen unit can be retired after a zero-loss read
+   (`test_a_solved_owner_with_zero_loss_retires_judged_and_stays_frozen`, test_retire_guard.py). The same
+   refusal applies there: wherever a `frozen_by` list exists (any flag-on home, one actor or many).
+   Flag-off homes record no freeze set (their solve rows carry no `frozen`), so C+D's guard Q is
+   unchanged there, apart from point 3.
+3. **Kept from the losing form (A), for every retire that passes, on every home.** Retention compares
+   items to the SOLVE SNAPSHOT (the OR over the problem's snapshots, as `Grower._solve_snapshots`),
+   never to a live read taken just before the retire and never to a post-retire digest. As built, the
+   guard compares with a live `before` read; that changes to the snapshot. The grower docstring's
+   planned "a retire of COMMITTED units resets by its own row kind" is withdrawn: there is no reset.
+   Red: a retire that turns a snapshot-right item wrong is refused, even where the live read before it
+   already had that item wrong.
+4. **Any future lift (B)** of point 1 comes by its own dated amendment, with a MARGIN FLOOR per solved
+   actor: a retire passes only if every solved actor's smallest held margin stays above a pinned floor,
+   not merely zero items lost.
+5. **Scale note for Luan (goes with the port's first-use ask).** Units in any solved actor's freeze set
+   are never retired, so under never-forget the population only grows.
+
+Red **R-RETIRE-FROZEN**:
+- a frozen unit with zero measured loss is refused before the read, on a shared population AND on a lone
+  flag-on actor;
+- an unfrozen shared unit with zero loss against the snapshot retires.
+
+The existing red `test_a_solved_owner_with_zero_loss_retires_judged_and_stays_frozen` is REWRITTEN by
+this amendment (named in the build commit, never deleted silently): its fixture retires a unit that is
+not in the freeze set, or it asserts the refusal.

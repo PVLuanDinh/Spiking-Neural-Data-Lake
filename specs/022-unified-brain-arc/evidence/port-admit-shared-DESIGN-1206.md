@@ -74,7 +74,12 @@ the warm-fire fixture report.
      reads.
 
    Red R-RETIRE-FROZEN: a frozen unit whose removal reads zero loss on every held item is still refused;
-   an unfrozen shared unit with zero loss retires as today. Single-actor homes are unchanged.
+   an unfrozen shared unit with zero loss retires as today. **DECIDED F (A+B, relay 04:16Z). The dated
+   amendment is at the end of multi-problem-port-build-1205.md:**
+   - the refusal is uniform wherever a `frozen_by` exists (a lone flag-on actor too);
+   - every passing retire compares items to the solve snapshot, never to a live or post-retire read;
+   - any future lift needs a per-actor margin floor;
+   - the scale note goes to Luan.
 
 ## 4. The admission path (inside the trial, through the fork's commit)
 
