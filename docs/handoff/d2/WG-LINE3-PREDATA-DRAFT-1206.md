@@ -240,3 +240,13 @@ C and D confirmed c92de56b with changes, all folded before step 1.
 - a corpus cache absent.
 
 A clean smoke ends with reds "1-5 held", temp_writes 5 and loopback 0.
+
+### 7.2 Freeze (2026-12-06)
+
+- **Seeds** 49988-50049 (62, board SEEDS.md sha256 b2d843df3ef1..., owner D3) are written as the reader's ORDER.
+- **PINNED** is the runner hashes at fold commit 8c58b534: wg_line3 47ba77069124, wg_line3_record 28d8b234bfa1, and
+  owed read 4's files unchanged.
+- **The text above is frozen.** No line is revised after any row.
+- **Step 1, the recording,** may run once C+D confirm the folds.
+- **Step 2, the pool read,** runs on these seeds only, after step 1's record.json holds reds "1-5 held" and short
+  false.

@@ -19,8 +19,12 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import wg_longwake_read as lr  # noqa: E402
 
-ORDER = ()  # the board's 62-seed block, written at the freeze commit; empty refuses
-PINNED = {}  # runner hashes at the freeze commit (percepts sha is checked against record.json)
+ORDER = tuple(range(49988, 50050))  # board SEEDS.md (sha b2d843df3ef1), 62 fresh, owner D3
+PINNED = {  # runner hashes at the freeze commit (percepts sha is checked against record.json)
+    "recurrent_pool": "7442cd7fec39", "d2_sweep": "245dab3010e8", "e1_run": "5ef8c05c1b73",
+    "wg_measure": "71c6e8000749", "wg_curve": "fbedea125684", "wg_wide": "d7f4109b9305",
+    "wg_longwake": "72c3c728aa1f", "wg_line3": "47ba77069124", "wg_line3_record": "28d8b234bfa1",
+}
 NOT_HEAVY = 0.05
 
 
