@@ -324,3 +324,57 @@ partner contexts the fit never saw:
   its N (pairs and seeds), and P1 sizing uses only the passing pairs.
 - No pair is re-fitted or swapped after the held-out read.
 - D2's per-unit fire and silent counts are report-only. The decision per pair is the union certificate.
+
+## Dated amendment 2 DRAFT r0 (2026-12-06 ~20:20Z): form (c) two-read, text only, nothing built or run
+
+Follows the signed DELTA result (ITEM FORM REFUSED, PR 28 4b63ddb3) and A+B's 20:00Z/20:09Z rulings. Label, the
+only one this form may earn: **"COMBINES EARLIER ANSWERS (parts presented separately)"**. The harness supplies the
+decomposition. The brain's share is combining the parts' answers into Q's answer, not finding the parts inside Q.
+
+**C-1. The brain-internal signal that carries each part's answer across turns (B, fold 3).** The grown return port
+(`growth/grown_code.GrownReturnPort`, PR 23, in PR 44 since the merges): when the readout answers an event, the
+SELECTED label neuron's post spike is the packet (source = that label, time) (`apply`: "actual selected readout post
+spike required"). Each return row from that source to a grown target puts an arrival at spike + delay into
+`pending`. On every later event of the same episode, `context()` hands those arrivals to the targets as afferents,
+into the same PSP and latency functions the frozen input uses. `reset_context()` clears them at the episode
+boundary. Return weights are plastic under the port's own R-STDP rule with a third factor. So a part's answer
+reaches Q only as the label the brain itself chose, carried as a timed spike into grown units. No text, no
+expected label (the port takes none: "No expected-answer label is accepted by this input").
+
+**C-2. The episode.** One posed episode per Q item: event 1 reads part A's item, event 2 reads part B's item (both
+`read`, the parts' own old labels, nothing taught), event 3 is Q's probe with a FIXED cue text identical on every Q
+item (so Q's own input carries no part information; any Q answer must come through the returned answers). Q uses
+the NEW labels. Q's grown units have return afferents from the old answer labels (sources GREET, GOAL).
+
+**C-3. Why C1 needs one unit and C2 two (construction).** With the cue fixed, Q's unit sees only arrivals. AND of
+the two answers = "two GOAL arrivals": one threshold unit between one and two summed GOAL PSPs (order-free if the
+two arrivals' PSPs at the probe are close; see C-6). XOR = "exactly one": two units. Both are proved per id by the
+certificate on the arrival keys before data, as r3's proofs:
+- proof 1: the fixed cue alone (no arrivals, `neutered=True`) reads identical inputs under different labels = DATA
+  (no Q solution without the parts);
+- proof 2: correct parts' packets + Q's planted unit(s): SEPARABLE in band;
+- proof 3: drop either part's event (one packet): CAPACITY;
+- proof 4: no Q item is a taught text (the cue is never taught with a label);
+- proof 5: planted return weights and outputs, |out| <= w_max (A+B 19:45Z), read every Q item right;
+- proof 6: sham = two reads of non-part problems from the same world: CAPACITY.
+
+**C-4. Reds (written now).**
+- **Answer-dependence red (B):** scramble the parts' label rows (each part answers wrong on every item). Q must
+  fail. If Q still solves, the result falls back to "REUSES EARLIER GROWN UNITS" and never to "combines".
+- Return cut: the same episodes with `neutered=True` on event 3: Q must fail.
+- Order red: swap the part events' order; Q's answer must not change for AND (order-free by construction).
+- Sham red: proof 6 run in the learner (SHAM-CARRIED arm).
+
+**C-5. Arms, co-primaries, labels:** r2/r3 unchanged (CARRIED, FRESH, SHAM-CARRIED, PARTIAL, PLANTED; four
+co-primaries; C1 tie rule at 0 units; zero loss via the posed fork with every earlier problem held), except the
+label above and that PARTIAL drops one part's EVENT.
+
+**C-6. Open, to settle before any build (named, not assumed):**
+1. Port scope: whether the Q problem's actor can hold return rows whose sources are the readout labels the PARTS'
+   reads selected, when parts and Q are different posed problems (the multi-problem port design PR 30, `wiring=`
+   hook, owned by G3). If the reader is not shared across the three events, C-1 does not hold.
+2. Timing: arrivals decay with (probe time - arrival time). The two parts' arrivals reach the probe at different
+   ages, so "order-free" needs the delays and the event clock pinned. Check before the AND proof.
+3. Packet source on a wrong-but-firing read: the packet is whatever the readout selected, so the parts' accuracy
+   bounds Q's. Report the parts' read accuracy beside every Q result.
+4. Gate 10 (posed certificate, `diagnose_posed`) must read the arrival keys. Not checked yet.
