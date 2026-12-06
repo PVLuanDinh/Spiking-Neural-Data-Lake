@@ -341,3 +341,48 @@ Questions for A+B:
 - Q3: should an UNSOLVED part be allowed to feed a composite teach on demand (today's event-id form allows any
   recorded answer)? Recommended: allowed for teaching (learning needs it), with the part's solved status recorded
   in the provenance; a composite SOLVE already needs every part solved (piece 2).
+
+## 13a. Owed line (a): A+B union (22:36Z) folds, build choices and red intents (own commit before the reds run, B)
+
+Census of `part_events` readers (Q2 condition 1), at PR 23 d262a335:
+- `posed_problem.posed_source` (current and every older composite build, 49b735a0 on): shape only (two non-empty
+  str). It never resolves a value.
+- `Brain._g9_composite_fill` (live door, current): resolves each value as an event id in `_g9_answers`.
+- `PosedActor.read_held` (current): writes `"held:<q>"` values on its own internal, never-journaled read.
+- Replay (`_g9_replay_event` -> `_effect`): applies the recorded `delivered`; never resolves `part_events`.
+- FINDING: an older composite build (49b735a0 .. 5786bdc9) would ACCEPT a held-form value in `part_events`
+  silently (shape only). So under the Q2 condition the on-demand form takes a NEW FIELD, not `part_events`.
+
+Build choices:
+- On-demand form: pose field `part_reads` = [[q, sha256(json(turns))[:16], held_digest(q)[:16]], ...] in part
+  order, travelling with `delivered`, instead of `part_events`. A composite pose carries `delivered` plus EXACTLY ONE
+  of `part_events` (dev event-id form) / `part_reads` (on-demand form). Older builds refuse `part_reads` by their
+  exact pose-field set ("pose fields").
+- Every composite TEACH row also carries `part_solved` = [bool per part], filled by the door from
+  `self._g9_actors[p].reader.solved is not None` (the solved state), never from a label. Required on composite teach
+  rows; refused on reads and on non-composite rows. Older builds refuse it by field set (one-way door; no live
+  composite rows exist, census 0).
+- LIVE HOME (resolved by `substrate.home.assert_not_live_home(home())`, a persisting brain only; a brain whose
+  home check raises counts as live, fail-closed): the event-id form is refused (COMPOSITE_EVENT_FORM_DEV_ONLY), and
+  a composite teach with any unsolved part is refused (PART_UNSOLVED: [parts]). Elsewhere (dev drivers, throwaway
+  homes) both are allowed; dev results with an unsolved part carry "unsolved parts fed" and are reported split by
+  "parts solved" / "some part unsolved" (read from `part_solved`).
+- A `held:` value passed in `part_events` to the door is refused by name (COMPOSITE_HELD_IN_EVENT_FORM), never
+  looked up as an id. `read_held`'s internal `held:<q>` values never reach the door.
+- `part_turns` labels must be None; exactly one episode per part; a composite part is refused
+  (COMPOSITE_PART_COMPOSITE); `part_turns` with `part_events` is refused.
+- Scale line: one level only, nesting refused. Cost = 2 cold part reads per composite event. If nesting is ever
+  allowed, the cost becomes section 8's recursive sum.
+
+Red intents (tests/test_g10_alpha_fill.py):
+- R-FILL-HELD, R-FILL-COLD, R-FILL-RESTART, R-FILL-REPLAY, R-FILL-REFUSED, R-FILL-EQUALS-COMPOSE (sec 13).
+- R-EVENT-FORM-LIVE: on a home that `assert_not_live_home` refuses (planted), the event-id form is refused by name;
+  on a throwaway home it is accepted.
+- R-PART-UNSOLVED-LIVE: on the planted live home, a composite teach with an unsolved part is refused
+  (PART_UNSOLVED); on a throwaway home it is accepted and its row carries `part_solved` with False.
+- R-PART-SOLVED-FROM-STATE (static + planted): the door's `part_solved` reads `reader.solved` only; a part whose
+  answer matches its expected label but is unsolved records False.
+- R-HELD-NEVER-ID: a `held:` value in `part_events` at the door is refused by name; static: the door's id lookup
+  is behind that refusal.
+- R-OLD-BUILD-REFUSES: the 5786bdc9 posed_source (git show) refuses a row with `part_reads` and a row with
+  `part_solved`.
