@@ -4,7 +4,8 @@ Status: r2. r0 (f9328c97) confirmed with changes 06:34Z (hand-off, marked [H]); 
 with G3's facts and hand-off additions (marked [M] and [G]). Build and read wait for A+B's confirm of r2 + the
 build sha.
 
-**Build: PR 44 21dc3278.** `instruments/g10_why_not_learned.py` (blob 3573a036f43b0dcb2e0a60c0c87dafb034282646)
+**Build: PR 44 c93306a9** (A+B 06:45Z/06:46Z folds; was 21dc3278). `instruments/g10_why_not_learned.py` (blob
+acac79caf1280cb8b7412cd842d28007f3de9b8c)
 plus `instruments/g10_latency_look.py` (blob a82491f58eaa92348714cd7b65941b11b2fd7464), both overlaid on
 dd835f59 for the dump step. Commands:
 - in the scratch worktree, `python -m snn_data_lake.instruments.g10_why_not_learned dump <spent arm-path
@@ -163,6 +164,31 @@ too, for this number only; they get no certificate read). SHAM's grown outputs a
 and are not dumped. The earlier G10 testbed rows (row 3, the PC-A fixtures) did not record output weights. They are not covered here, and that is disclosed in the result.
 The maximum and the per-run values are reported against w_max 4.0. If outputs sit far above w_max, that is a
 line for Luan (via A+B).
+
+**Reference rule (A+B 06:45Z; stricter stands) [R]:**
+- Each of the 3 solved references is tagged "exact" (BELOW CAP) or "lower bound" (CAPPED); the result says which
+  were capped. Fewer than 3 usable references (BELOW CAP or CAPPED) reads NOT RESOLVED, tagged "reference: fewer
+  than 3".
+- **SUPPORTED:** an unsolved run that is SEPARABLE and BELOW CAP, with no box contact, whose normalised margin is
+  below the smallest reference value (exact or capped lower bound).
+- **NOT SUPPORTED is not issued in N-A.** A run at or above a reference reads NOT RESOLVED. Where it is at or
+  above an exact reference it carries the tag "at or above an exact reference", for the band_margin follow-up.
+- **Box check (B):** the certificate's `box_contact` (any LP variable at +-1e4, grown outputs included; stricter
+  than outputs only, since the LP solution vector is not logged) reads NOT RESOLVED.
+- CAPPED or NO BAND runs read NOT RESOLVED. The margin class reads `READER["margin_cap"]`, not a literal.
+- Reds: a CAPPED reference with a run below it reads SUPPORTED; a run between a CAPPED and an exact reference
+  reads NOT RESOLVED; a box-bound run reads NOT RESOLVED; fewer than 3 references reads NOT RESOLVED.
+
+This supersedes the SUPPORTED / NOT SUPPORTED lines of the M-M section above.
+
+**What the LP holds (settled by A from code, capacity_certificate.py lines 600-700; row text `lp_holds`):**
+BELOW CAP is the exact maximum over label weights and grown outputs inside the box, not for the outputs as they
+stand.
+- Variables: the label weights (w0 + eligibility cone + stack basis, |w| <= w_max) and every active, non-silent,
+  eligible grown output, in [0, 1e4] by Dale's sign (lines 662-670).
+- Fixed at run-end values: silent or ineligible grown outputs.
+
+The "unbounded in grown outputs" label stays on every row.
 
 **Owed follow-up (dated):** G3 builds an opt-in, report-only `log["band_margin"]`: the uncapped band margin,
 with the judged result byte-identical when the flag is off, after the fork merge. A dated follow-up then reads
