@@ -173,3 +173,26 @@ in U.
   branch-4 commit.
 - The plasticity_rule_stack change touches G2's stack file (instrumentation only; no rule changes, and
   the FORMS digest pins the post-change source). Disclosed to the G2 owner via A+B.
+
+## Build (branch 4), 2026-12-06 (A+B question 1: YES, its own commit)
+
+- `capacity_certificate.stack_separating_witness`: with no units and a stack, the separator is searched
+  in R_k over the items' own eligibility (no grown outputs). It uses the same premises, b rows, band,
+  cone, NACA rule and held-neuron rule as branch 3, maximises the margin under the pinned READER
+  program (floor, cap, box), and is accepted only on the REAL `route_text` of a detached copy. The log
+  carries `reader_config.branch = 4`, the stack fingerprint and the cascade digest. Stack OFF keeps
+  `separating_witness` (unbounded) and an empty log: byte-identical.
+- Red: test_branch_4_on_a_stacked_learner_reads_through_r_k_and_stack_off_keeps_the_free_witness
+  (stacked ii.twin reads SEPARABLE through R_k; a planted clip reads UNRESOLVED; stack OFF keeps the
+  free witness and an empty log).
+- **Label comparison at the build (fixture seed 9900, fresh stacked `canonical_incumbent`, every
+  registered problem, old unbounded witness vs R_k):** no label changes. U, U_S, i.S1C0 and i.S1C1 read
+  DATA; c1d, i.S0C1 and ii.xor read CAPACITY; ac1d, aii, i.S0C0 and ii.twin read SEPARABLE under both.
+- **Recorded stacked branch-4 readings checked:**
+  - canonical-adapter-problems-1205.md (ii.twin SEPARABLE) and certificate-afferents-1205.md (ii.twin
+    SEPARABLE) are both chat-learner readings; tests/test_certificate_live_probe.py still reads
+    SEPARABLE under the new reader.
+  - g3-c16-port-control-1205.md's UNRESOLVED readings are branch 3, already labelled as instrument
+    limits; the retired pin covers them.
+  - No recorded label changes, so nothing is re-labelled. If a later stacked reading differs from its
+    stack-OFF reading, it is reported as a finding.

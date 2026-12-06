@@ -229,3 +229,21 @@ def test_r_c16_and_r_off_the_stacked_witness_is_read_and_the_stack_off_reading_i
     assert "point 7" not in str(log.get("why"))
     assert log["reader_config"]["stack"] == "ON" and log["reader_config"]["stack_fingerprint"]
     assert kind == "SEPARABLE" and log["margin"] == 1.0  # the build's reading, reported
+
+
+def test_branch_4_on_a_stacked_learner_reads_through_r_k_and_stack_off_keeps_the_free_witness():
+    """A+B question 1 (03:06Z): with no units and a stack, branch 4 searches R_k (log branch 4) and
+    refuses on a failed premise (planted clip); stack OFF keeps the unbounded witness (no log)."""
+    arm = gc.ArmLearner(tp.canonical_incumbent(SEED), tp.PROBLEMS["ii.twin"], SEED)
+    learner = arm.learner
+    d = cc.diagnose(learner, arm.texts, arm.labels)
+    assert d.kind == "SEPARABLE" and d.log["reader_config"]["branch"] == 4
+    cons = learner.stack._cons
+    cons.consolidate(0, [x + 2 * cons._w_max for x in learner.neurons[0].w])  # plant a clip
+    learner.neurons[0].w = list(cons._prev[0])
+    d = cc.diagnose(learner, arm.texts, arm.labels)
+    assert d.kind == "UNRESOLVED" and "clip" in d.log["why"]
+    off = gc.ArmLearner(tp.canonical_incumbent(SEED), tp.PROBLEMS["ii.twin"], SEED).learner
+    off.stack = None
+    d = cc.diagnose(off, arm.texts, arm.labels)
+    assert d.kind == "SEPARABLE" and d.log == {}

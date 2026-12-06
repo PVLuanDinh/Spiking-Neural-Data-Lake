@@ -583,6 +583,111 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught):
     return Separator([list(map(float, r)) for r in w], reads), log
 
 
+def stack_separating_witness(learner, texts, labels):
+    """Branch 4 with a stack attached (A+B 2026-12-06 03:06Z, question 1): the separator is searched in
+    the stack-ON reachable set R_k = span(U)+cone over the items' own eligibility (no grown outputs),
+    margin maximised under the pinned READER program, and accepted only on the REAL `route_text` of a
+    detached copy. Returns (Separator or None, log). Stack OFF never reaches here."""
+    from scipy.optimize import linprog
+
+    basis, slog = stack_basis(learner)
+    log = {
+        "solver": _solver_version(),
+        "reader_config": {"stack": "ON", "bounds": "span(U)+cone", "branch": 4},
+    }
+    log["reader_config"].update({k: v for k, v in slog.items() if k != "why"})
+    if basis is None:
+        log["why"] = slog["why"]
+        return None, log
+    n_lab, n_in, n = len(learner.responses), learner.n_in, len(texts)
+    ys = [learner.responses.index(lab) for lab in labels]
+    codes = [learner.encode(text_features(t, n_in)) for t in texts]
+    psp = np.array([[learner._psp(learner.t_post - r) for r in code] for code in codes])
+    elig = [_eligibility_rows(learner, k, codes) for k in range(n_lab)]
+    kern = [psp @ elig[k].T for k in range(n_lab)]
+    boff = np.cumsum([0] + [len(b) for b in basis])
+    nvar = n_lab * n + int(boff[-1]) + 1
+    box, cone = READER["box"], getattr(learner, "naca", None) is None
+    held = learner._g9_neuron_mask
+    bounds = []
+    for k in range(n_lab):
+        for x in range(n):
+            if held is not None and not held[k]:
+                bounds.append((0.0, 0.0))
+            elif not cone:
+                bounds.append((-box, box))
+            else:
+                bounds.append((0.0, box) if ys[x] == k else (-box, 0.0))
+    bounds += [(0.0, 1.0)] * int(boff[-1]) + [(0.0, READER["margin_cap"])]
+
+    def bi(k, j):
+        return n_lab * n + int(boff[k]) + j
+
+    a_ub, b_ub = [], []
+    for x, y in enumerate(ys):
+        for k in range(n_lab):
+            if k == y:
+                continue
+            row = np.zeros(nvar)
+            row[k * n : (k + 1) * n] += kern[k][x]
+            row[y * n : (y + 1) * n] -= kern[y][x]
+            for j, uk in enumerate(basis[k]):
+                row[bi(k, j)] += float(psp[x] @ uk)
+            for j, uy in enumerate(basis[y]):
+                row[bi(y, j)] -= float(psp[x] @ uy)
+            row[-1] = 1.0
+            a_ub.append(row)
+            b_ub.append(0.0)
+    for k in range(n_lab):
+        row = np.zeros(nvar)
+        row[[bi(k, j) for j in range(len(basis[k]))]] = 1.0
+        a_ub.append(row)
+        b_ub.append(1.0)
+        if slog["w_max"] is None:
+            continue
+        for i in range(n_in):
+            row = np.zeros(nvar)
+            row[k * n : (k + 1) * n] = elig[k][:, i]
+            row[[bi(k, j) for j in range(len(basis[k]))]] = basis[k][:, i]
+            a_ub += [row, -row]
+            b_ub += [slog["w_max"], slog["w_max"]]
+    cost = np.zeros(nvar)
+    cost[-1] = -1.0
+    res = linprog(
+        cost,
+        A_ub=np.array(a_ub),
+        b_ub=np.array(b_ub),
+        bounds=bounds,
+        method=READER["method"],
+        options={
+            "primal_feasibility_tolerance": READER["tol"],
+            "dual_feasibility_tolerance": READER["tol"],
+        },
+    )
+    log["lp_status"] = int(res.status)
+    if res.status != 0:
+        log["why"] = "nothing found under the bounds"
+        return None, log
+    margin = float(res.x[-1])
+    log["margin"] = margin
+    if margin < READER["margin_floor"] * float(max(np.abs(psp).max(), 1e-300)):
+        log["why"] = "margin below the pinned floor"
+        return None, log
+    w = [
+        np.array([res.x[bi(k, j)] for j in range(len(basis[k]))]) @ basis[k]
+        + res.x[k * n : (k + 1) * n] @ elig[k]
+        for k in range(n_lab)
+    ]
+    probe = _detached_copy(learner)
+    for li, neuron in enumerate(probe.neurons):
+        neuron.w = [float(v) for v in w[li]]
+    reads = [probe.route_text(t) for t in texts]
+    if reads != list(labels):
+        log["why"] = "the LP's weights did not read every item right on the real reader"
+        return None, log
+    return Separator([list(map(float, r)) for r in w], reads), log
+
+
 @dataclass
 class Diagnosis:
     kind: str  # CAPACITY | SEPARABLE | UNRESOLVED | STATE | STATE+CAPACITY | DATA
@@ -645,6 +750,11 @@ def diagnose(learner, texts, labels, history_texts=None, units=(), afferents=Non
                 "REFUSED: a grown-segment diagnosis needs taught=(texts, labels), the span's items"
             )
         sep, log = grown_separator(learner, texts, labels, units, afferents, taught=taught)
+        if sep is not None:
+            return Diagnosis("SEPARABLE", 0, separator=sep, log=log)
+        return Diagnosis("UNRESOLVED", 0, log=log)
+    if getattr(learner, "stack", None) is not None:  # branch 4 stacked: R_k (A+B 03:06Z)
+        sep, log = stack_separating_witness(learner, texts, labels)
         if sep is not None:
             return Diagnosis("SEPARABLE", 0, separator=sep, log=log)
         return Diagnosis("UNRESOLVED", 0, log=log)
