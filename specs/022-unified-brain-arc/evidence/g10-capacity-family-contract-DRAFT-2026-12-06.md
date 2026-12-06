@@ -437,3 +437,24 @@ one, and the testbed has no cross-problem carry (removed, PR 44 86bab948). So:
      bar is lenient for this family.
 
    FIXED-K at the batch size stays a reference arm only.
+
+## Dated amendment 4 (2026-12-06, A+B, relayed 04:57Z): 3e on stack-ON learners after PR 23's carried certificate
+
+Pre-data: no 3e read has been made on any learner. This replaces amendment 2, point 4.
+
+1. **Why:** PR 44 now carries PR 23's stack-ON carried certificate (f14fb5e2, merged at PR 44 649c04ba). On a
+   stack-ON learner the carried read can return SEPARABLE with the label "a separator exists in the stack-ON
+   reachable superset, not reached". That is a weaker statement than a stack-OFF SEPARABLE: the separator is in
+   a superset the learner could reach, not a weight vector the learner holds.
+2. **Labels (`masked_reading`, PR 44 e2585d2a, reds first):**
+   - stack-ON with protected lines (`effective_held` not None): **"NOT MEASURABLE (stack ON with protected
+     lines: basis not derived)"**, whatever the certificate returns. The certificate refuses closed there
+     (STACK_HELD_WHY).
+   - stack-ON, no protected lines, fresh CAPACITY, carried SEPARABLE, masked CAPACITY: **"transfer (stack-ON
+     reachable superset, not reached)"**. Never plain "transfer".
+   - stack-ON, carried SEPARABLE, masked SEPARABLE: "instrument fault" (as before).
+   - carried UNRESOLVED: "NOT MEASURABLE (stack ON)" (as before).
+3. **Never pooled:** stack-ON transfer counts are reported in their own row and never added to stack-OFF counts.
+4. **OWED (G3 is the certificate's owner):** derive the stack-ON basis with protected lines, so that a protected
+   stack-ON learner becomes measurable. Until then a protected stack-ON 3e read stays NOT MEASURABLE. Owed line
+   logged here; the build is G3's.
