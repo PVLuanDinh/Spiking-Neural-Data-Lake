@@ -3,7 +3,7 @@
 Status: r1. r0 (3487c1ef) confirmed for build by B, and by A with four changes (07:26Z), folded and marked [A1]-[A4].
 REPORT ONLY. Nothing runs before the seeds are claimed on the board with the build sha. UNCERTIFIED.
 
-**Build: PR 44 b60c68e1**, `instruments/g10_why_not_learned.py` (blob 44965a025d3286c98dc664b8b52fc40957c58754):
+**Build: PR 44 c3c461e5** (A's 07:30Z fix; was b60c68e1), `instruments/g10_why_not_learned.py` (blob 7ccadbc0dcc06fbb4a72f02db6526561e54d56aa):
 `nb_run` / `nb_all`. Command, on the PR 44 head named here, once per seed:
 `python -m snn_data_lake.instruments.g10_why_not_learned nb <seed> <rows.jsonl>`. It refuses an existing rows
 file. Rows go to evidence/g10-capacity-why-not-learned-nb/.
