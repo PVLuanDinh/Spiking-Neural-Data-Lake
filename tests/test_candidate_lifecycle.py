@@ -64,7 +64,8 @@ ONLINE = {
 #: seed = crc32("ngsnn-refit:{seed}:{batch}") (batch = `_batch_cursor()`, advanced by every
 #: admission) instead of `self.seed`, so refits stop replaying one candidate stream (identical units
 #: at adoption: up to 2 per refit before, 0 after). It is in the ENGINE, so the bare engine moved
-#: too, on every platform; the grower adds nothing (relative red in test_grower). STREAM/TRAJ/ONLINE above stay as the T0-era values
+#: too, on every platform; the grower adds nothing (relative red in test_grower).
+#: STREAM/TRAJ/ONLINE above stay as the T0-era values
 #: (test_g3_t0_baseline reads them against the committed T0 capture). The byte checks read the
 #: CURRENT values below, keyed by platform; an unknown platform FAILS. Luan's Windows values were
 #: recorded at PR 23 d07ff07b (via test_grower; the grower equals the bare engine, red there). The
