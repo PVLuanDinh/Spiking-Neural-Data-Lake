@@ -1,6 +1,7 @@
-# G10 rung C, composition: combine earlier solutions to solve a new problem (DRAFT r2, 2026-12-06)
+# G10 rung C, composition: combine earlier solutions to solve a new problem (r3, 2026-12-06)
 
-Status: r2 CONFIRMED by A and B (19:23Z), with B's low folded (co-primary 3 note). Was DRAFT r2. r1 (3fc04caa) CONFIRMED FOR FURTHER WORK by A and B in round 1 (19:20Z) with changes, folded
+Status: r3 = r2 (CONFIRMED by A and B 19:23Z) + the scope change both signed with the (b) probe (19:34Z; PR 28
+c51d9ecb), section 2b, and B's two pins. Earlier: r2 r1 (3fc04caa) CONFIRMED FOR FURTHER WORK by A and B in round 1 (19:20Z) with changes, folded
 here and marked [A1]-[A6], [B1]-[B6]. r0 3aa30784; r1 folded the owner's follow-up of 19:18Z. Text only. Nothing is built and nothing runs. For reviewers A+B (debate rounds under the owner's
 rule of 2026-12-05 08:39Z / 08:47Z). Extends the G10 row (rsi-top-goal-amendment-DRAFT-2026-12-05.md, section 3).
 UNCERTIFIED.
@@ -74,6 +75,40 @@ Two forms, declared now:
   cascade). Proof 2 is replaced by: union -> CAPACITY, union plus ONE linked unit (witness) -> SEPARABLE in band.
   Judged target: fewer new units than FRESH, and at most the witness's count.
 
+## 2b. REUSE vs COMBINE (A+B, 19:34Z, signed with the (b) probe): scope of each form, written before the generator
+
+- **The (b) probe:** one unit per part ANSWER cannot exist (XOR, at any position). One unit per part ITEM that
+  fires in every context and position does exist (exact read). So the witness is the ITEM form.
+- **Item-form C1 tests REUSE, not combining.** Item units are per-text detectors. A part's knowledge (its XOR
+  mapping from items to its answer) lives in that part's label rows, not in its units, and Q has new labels. So
+  Q's readout re-learns AND(XOR_A, XOR_B) from the reused detectors; nothing of the parts' answer mappings is
+  used. A C1 pass shows earlier grown units were reused as features (each part's detectors still necessary, by
+  proof 3), and that CARRIED saved their growth.
+  - **C1's label is "REUSES EARLIER GROWN UNITS (item form)"** (replaces "COMBINES EARLIER SOLUTIONS" for C1 in
+    section 5).
+- **"COMBINES EARLIER SOLUTIONS" is reserved** for a form where Q reads the parts' ANSWERS:
+  - **(d), linked part-answer units:** a linked unit over a part's item units that encodes that part's answer
+    (depth 2, PR 45's cascade), with Q reading those. A: (d) is THE route to the owner's goal, not only C2.
+  - **(c), B's two-turn posed form:** each part's text arrives in its own turn, at the ranks its units were
+    learned on, and the readout combines across turns through the history window (needs the history-aware
+    posed form owed from join-contrast 5b). A harness that joins two separate reads is an instrument control
+    only, never this label.
+  - Order: (d) after (b) (now feasible); (c) second after (b). Each gets its own dated text before any build.
+- **Luan's catch-up line must keep the two apart:** "reuses earlier neurons" is what C1 can show; "combines
+  earlier solutions", which is what the owner asked for, needs (d) or (c).
+
+**Generator pins (B):**
+1. **Context set, written now, before any seed.** For a part P of world w, its contexts are the texts of every
+   served cap4 id of world w other than P and other than P's partner in its Q pair. Each context c gives two
+   texts per part item t: "t c" (part first, ranks 2-3) and "c t" (part last, ranks 0-1). Size: 4 x (11 - 2) = 36
+   contexts per part, so 72 texts per part item. The pairs are fixed: consecutive served ids (i0, i10),
+   (i20, i30), (i40, i50), (i60, i70), (i80, i90); i100 is left unpaired and used only as a sham or distractor.
+   Excluding the partner keeps proof 4 (no Q text is a taught text).
+2. **Proof 2 on CARRIED's real units.** Proof 2 is decided per id on the planted item witnesses. At run time,
+   proof 2 is recomputed on the units CARRIED actually holds after solving its parts, and reported beside the
+   planted result. If the real-unit proof fails, the run reads **"carried units not reusable"**, never a C1
+   result (N-A/N-B lifting units were not item detectors).
+
 ## 2a. Selection and grow-only-if-needed (the owner's follow-up)
 
 - **The decision rule under test.** On a new problem the loop reads the certificate on the carried learner with
@@ -146,7 +181,8 @@ end (the parts' units vs the distractors'), with N-B's raw-contribution form; PA
 result beside CARRIED's.
 
 **Labels (fixed before data):**
-- "COMBINES EARLIER SOLUTIONS (form C1/C2, at N = ..)": all four co-primaries hold, PLANTED reads Q right, and PARTIAL needs growth (or fails within B) on most left-out parts.
+- "REUSES EARLIER GROWN UNITS (item form, at N = ..)" for C1; "COMBINES EARLIER SOLUTIONS (form (d)/(c), at N =
+  ..)" only for the forms of section 2b: all four co-primaries hold, PLANTED reads Q right, and PARTIAL needs growth (or fails within B) on most left-out parts.
 - "MORE UNITS HELP, NOT COMPOSITION": CARRIED beats FRESH but not SHAM-CARRIED.
 - "NO COMPOSITION SHOWN": CARRIED does not beat FRESH. With PLANTED-TRAINED also failing: "for a learning reason
   (the rule cannot read carried units)"; with PLANTED-TRAINED solving: "the parts were not found".
