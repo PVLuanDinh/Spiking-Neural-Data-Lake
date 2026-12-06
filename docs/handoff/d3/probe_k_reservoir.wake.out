@@ -1,0 +1,7 @@
+host: frac_bits 12 p_parts 1 threads 1 python 3.14.6 gil_disabled 1 machine x86_64 processor x86_64
+wake seed 104: inputs 400 pool steps 400 mean|drive| 0.79363 (step sd 0.07288) const-THR rate 0.2036
+wake seed 105: inputs 400 pool steps 400 mean|drive| 0.73541 (step sd 0.03272) const-THR rate 0.2191
+wake seed 106: inputs 400 pool steps 400 mean|drive| 0.69052 (step sd 0.06777) const-THR rate 0.1751
+wake seed 107: inputs 400 pool steps 400 mean|drive| 0.74278 (step sd 0.02466) const-THR rate 0.1693
+wake ALL: mean|drive| 0.74058 sd_seed 0.04224 (5.70% of k) rate 0.1918 -> k = 0.74058, c_q = 88492
+rc=0

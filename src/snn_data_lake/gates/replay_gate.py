@@ -261,6 +261,57 @@ def run_gate(pre_ticks=15, post_ticks=25):
     }
 
 
+# distinct-from: gates/determinism_gate.py::pool_arm -- thread-count equality of whole runs; this is snapshot RESUME equality
+# distinct-from: growth/feed_readout.py -- collects a hosted pool's first spikes for a readout; no snapshot or restore
+# distinct-from: instruments/g5_readout_cells.py::pd_pool -- builds the Part D arm's pool; this only builds the R-b3 witness pool to resume it
+# distinct-from: instruments/memory_diagnostic.py -- its pool arm is a campaign replay of a recorded stream, not a G5 snapshot resume
+def run_pool_arm(pre_steps=12, post_steps=20, p_parts=8, threads=4):
+    """The hosted reservoir arm (D3 Change A, gate before rule): the engine's KernelLsmPool at
+    P=8 / T=4, driven by an RNG percept stream, snapshotted mid-run with THIS gate's `capture`,
+    restored into a FRESH pool of the same draws, must continue byte-identically. Reds: the
+    re-seeded (not positioned) stream must diverge, and a pool of another leak must REFUSE."""
+    import numpy as np
+
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    config = rp.R_B3_WITNESS["lsm"]
+
+    def pool_of(cfg):
+        pool = rp.make_pool("lsm", cfg, rp.DEV_SEED, p_parts=p_parts, threads=threads)
+        pool.reset_carriers()
+        return pool
+
+    def steps(pool, rng, count):
+        return b"".join(
+            pool.step(rp.drive(pool.w_in, rng.random(rp.N_IN))).tobytes() for _ in range(count)
+        )
+
+    pool = pool_of(config)
+    stream = np.random.default_rng(99)
+    steps(pool, stream, pre_steps)
+    snap = capture(pool._kt, {"drive": stream})
+    original_tail = steps(pool, stream, post_steps)
+
+    fresh = pool_of(config)
+    replay_tail = steps(fresh, restore(snap, fresh._kt)["drive"], post_steps)
+
+    reseeded = pool_of(config)
+    restore(snap, reseeded._kt)
+    reseed_tail = steps(reseeded, np.random.default_rng(99), post_steps)
+
+    other = pool_of({**config, "lambda": 0.5 if config["lambda"] != 0.5 else 0.7})
+    try:
+        restore(snap, other._kt)
+        mismatch_refused = False
+    except SnapshotRefused:
+        mismatch_refused = True
+    return {
+        "replay_equal": replay_tail == original_tail,
+        "reseed_diverged": reseed_tail != original_tail,
+        "mismatch_refused": mismatch_refused,
+    }
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     mode = argv[0] if argv else ""
@@ -274,7 +325,14 @@ def main(argv=None) -> int:
             f"re-seeded control {'diverged as it must' if got['reseed_diverged'] else 'FAILED TO DIVERGE (vacuous equality)'}; "
             f"parameter mismatch {'REFUSED' if got['mismatch_refused'] else 'ACCEPTED (defect)'}"
         )
-        return 0 if ok else 1
+        pool = run_pool_arm()
+        print(
+            f"G5 replay gate [{mode[2:]}] pool arm (KernelLsmPool, P=8, T=4): continuation "
+            f"{'BYTE-IDENTICAL' if pool['replay_equal'] else 'DIVERGED'}; re-seeded control "
+            f"{'diverged as it must' if pool['reseed_diverged'] else 'FAILED TO DIVERGE (vacuous equality)'}; "
+            f"other-leak pool {'REFUSED' if pool['mismatch_refused'] else 'ACCEPTED (defect)'}"
+        )
+        return 0 if ok and all(pool.values()) else 1
     # bare (run_selfchecks): the same four arms at reduced tick counts -- cheap but never
     # criterion-free (a wiring check that skips the reds is a wiring check for a different gate)
     got = run_gate(pre_ticks=6, post_ticks=8)

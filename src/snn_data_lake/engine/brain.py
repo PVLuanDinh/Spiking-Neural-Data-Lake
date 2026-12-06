@@ -145,6 +145,10 @@ def _reservoir_binding(pool, seed):
         "params_crc": pool.params_fingerprint(),
         "input_crc": _crc_arrays({"w_in": pool.w_in}),
         "host": [pool.frac_bits, pool.p_parts, pool.threads],
+        # D3 twin (reviewer C): the threshold rule is part of what the pool is; bound only when set,
+        # so every constant-host record is unchanged
+        **({} if getattr(pool, "thr_ext_c_q", None) is None else {"thr_ext_c_q": pool.thr_ext_c_q}),
+        **({} if getattr(pool, "thr_c_q", None) is None else {"thr_c_q": pool.thr_c_q}),
     }
 
 
@@ -175,6 +179,9 @@ def restore_reservoir(rec, seed):
 
     pool = make_reservoir(seed)
     binding = _reservoir_binding(pool, seed)
+    for key in ("thr_ext_c_q", "thr_c_q"):  # this build restores the constant host only
+        if isinstance(rec, dict) and key in rec:
+            raise ValueError(f"REFUSED: reservoir record bound to {key} {rec[key]!r}")
     if not (isinstance(rec, dict) and set(rec) == set(binding) | _RESERVOIR_STATE_KEYS):
         raise ValueError("REFUSED: malformed reservoir record")
     foreign = [k for k, v in binding.items() if rec[k] != v]
@@ -791,6 +798,7 @@ class Brain:
         self.reservoir = make_reservoir(self._seed)
         self._reservoir_ticks = 0  # wake percepts the pool took, carried across restarts
         self._reservoir_refusals = 0  # wake percepts refused (wrong shape, non-finite, raised)
+        self._reservoir_last_refusal = None  # the last refusal's reason, named (D3 review, D)
         self._reservoir_width_refusals = 0  # of those, refused for a width other than N_IN
         self._reservoir_width_refused = None  # the last refused percept shape, or None
         self._reservoir_flush_failed = 0
@@ -2792,7 +2800,9 @@ class Brain:
     def _drive_reservoir(self, percept):
         """One wake percept into the liquid reservoir. The pool's own encoder refuses a wrong
         width but casts a NaN into garbage drive (measured), so the percept is checked here first.
-        Every refusal is counted at `state()["reservoir_refusals"]`, never swallowed silently; a
+        Every refusal is counted at `state()["reservoir_refusals"]` and its reason named at
+        `state()["reservoir_last_refusal"]` (a pool-raised refusal such as D3's float-bound one is
+        not hidden inside a count), never swallowed silently; a
         percept whose width is not N_IN (64) is also named there, at `reservoir_width_refusals` and
         `reservoir_width_refused` (the last refused shape). No projection or pad is applied."""
         import numpy as np
@@ -2810,8 +2820,9 @@ class Brain:
             self.reservoir.percept(x)
             self._reservoir_ticks += 1
             self._reservoir_fp = self.reservoir.fingerprint()
-        except Exception:
+        except Exception as e:
             self._reservoir_refusals += 1
+            self._reservoir_last_refusal = f"{type(e).__name__}: {e}"[:200]
 
     def _update_metacog(self):
         """Feed the self-model's reliability signals into the metacognitive monitor so its confidence
@@ -4432,6 +4443,7 @@ class Brain:
             # the crc32 of its whole continuation state (recurrent_pool.KernelLsmPool.fingerprint)
             "reservoir_ticks": self._reservoir_ticks,
             "reservoir_refusals": self._reservoir_refusals,
+            "reservoir_last_refusal": self._reservoir_last_refusal,
             "reservoir_width_refusals": self._reservoir_width_refusals,
             "reservoir_width_refused": self._reservoir_width_refused,
             "reservoir_fingerprint": self._reservoir_fp,
