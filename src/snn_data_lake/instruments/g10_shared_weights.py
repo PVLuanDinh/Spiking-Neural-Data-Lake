@@ -2406,9 +2406,9 @@ def pc_units(learner, pid, form, seed, held_texts, texts=None, cover="wrong"):
     return units, dict(report, feasible=True, units=len(units))
 
 
-def _plant_outputs(learner, unit, target, y):
+def _plant_outputs(learner, unit, target, y, margin=1e-6):
     """LP 2 (PC-1): the smallest non-negative outputs that make the unit's target right, with margin
-    1e-6 x the largest absolute drive on it."""
+    `margin` x the largest absolute drive on it (1e-6 as built; the why-look's A4 passes its own)."""
     import numpy as np
     from scipy.optimize import linprog
 
@@ -2419,7 +2419,7 @@ def _plant_outputs(learner, unit, target, y):
     phi = _unit_phi(unit, code, learner.tau, gc.T_POST_G)
     base = [learner._drive(nr, code) + g for nr, g in
             zip(learner.neurons, chat_grown_drives(learner, code), strict=True)]  # fmt: skip
-    eps = 1e-6 * max(max(abs(b) for b in base), 1e-300)
+    eps = margin * max(max(abs(b) for b in base), 1e-300)
     rows, rhs = [], []
     for c in range(n_l):
         if c != y:  # base[y] + phi out[y] - base[c] - phi out[c] >= eps
@@ -2849,7 +2849,21 @@ def item_margin(learner, text, label):
     return drives[k] - max(d for j, d in enumerate(drives) if j != k)
 
 
-def witness_full(learner, items, others):
+A4_MARGIN = 0.1  # A's pre-written margin rule, fixed (A+B ruled M, 02:13Z)
+WHY_A4 = True  # A+B ruled M (02:13Z): A4 joins the why-look, report only
+
+
+def _largest_drive(learner, text):
+    from snn_data_lake.readout.posed_problem import chat_grown_drives
+
+    code = list(learner.encode(text_features(text, learner.n_in)))
+    drives = [learner._drive(nr, code) for nr in learner.neurons]
+    if learner._g9_context is not None:
+        drives = [a + b for a, b in zip(drives, chat_grown_drives(learner, code), strict=True)]
+    return max(abs(d) for d in drives)
+
+
+def witness_full(learner, items, others, margin=None):
     """A2: one unit per item, all four, with capacity_family.witness's LP, silence rule and planting rule."""
     from dataclasses import replace
 
@@ -2866,9 +2880,17 @@ def witness_full(learner, items, others):
     planted = []
     for unit, target, y in found:
         cf._port(scratch, planted)
-        out = _plant_outputs(scratch, unit, target, y)
+        if margin is None:
+            out = _plant_outputs(scratch, unit, target, y)
+        else:
+            out = _plant_outputs(scratch, unit, target, y, margin=margin)
         if out is None:
-            return None, dict(report, why="no planted outputs correct a target")
+            why = (
+                "no planted outputs correct a target"
+                if margin is None
+                else "no planting meets the margin"
+            )
+            return None, dict(report, why=why)
         planted.append(replace(unit, out=out))
     return tuple(planted), dict(report, units=len(planted))
 
@@ -2880,7 +2902,7 @@ class _NoTeach(tp.Reader):
         return None
 
 
-def _why_arm(seed, pid, full, teach):
+def _why_arm(seed, pid, full, teach, margin=None):
     """One arm on its own fresh learner. teach: None = no pass (A0), True = learning on, False = learning off."""
     from snn_data_lake.instruments import capacity_family as cf
     from snn_data_lake.instruments import taught_campaign as tc
@@ -2890,7 +2912,12 @@ def _why_arm(seed, pid, full, teach):
     its = cf.items(pid)
     others = [t for o in pg.all_ids(family, world) if o != pid for t, _ in cf.items(o)]
     fresh = {t: item_margin(learner, t, y) for t, y in its}
-    units, report = (witness_full if full else cf.witness)(learner, its, others)
+    # A4's bound: margin x the largest absolute drive on the item BEFORE admission (_plant_outputs' own scale)
+    bound = {t: (margin or 0.0) * _largest_drive(learner, t) for t, _ in its}
+    if full:
+        units, report = witness_full(learner, its, others, margin=margin)
+    else:
+        units, report = cf.witness(learner, its, others)
     if units is None:
         return {"solved": False, "wrong": None, "units": None, "outputs": None, "items": [],
                 "why": report.get("why", "no witness")}  # fmt: skip
@@ -2920,6 +2947,8 @@ def _why_arm(seed, pid, full, teach):
             "margin_admitted": admitted[text],
             "margin_after": after[text],
             "flipped": admitted[text] > 0 >= after[text],
+            # LP output in floats: met within 1e-6 relative (the LP plants the bound exactly)
+            "margin_bound_met": admitted[text] >= bound[text] * (1 - 1e-6) if margin else None,
         })  # fmt: skip
     return {
         "solved": pca_solved(problem, seed, reads),
@@ -2941,6 +2970,7 @@ def why_row(seed, pid):
         "A1": _why_arm(seed, pid, False, True),
         "A2": _why_arm(seed, pid, True, True),
         "A3": _why_arm(seed, pid, False, False),
+        **({"A4": _why_arm(seed, pid, True, True, margin=A4_MARGIN)} if WHY_A4 else {}),
     }
 
 

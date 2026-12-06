@@ -32,8 +32,8 @@ def test_a_pass_with_learning_off_moves_nothing():
 
 def test_every_arm_reports_per_item_margins_and_flips():
     row = sw.why_row(11, pg.all_ids("cap4", 0)[0])
-    assert set(row) >= {"A0", "A1", "A2", "A3", "seed", "id"}
-    for arm in ("A0", "A1", "A2", "A3"):
+    assert set(row) == {"A0", "A1", "A2", "A3", "A4", "seed", "id"}
+    for arm in ("A0", "A1", "A2", "A3", "A4"):
         r = row[arm]
         assert {"solved", "wrong", "units", "outputs", "items"} <= set(r)
         for it in r["items"]:
@@ -53,3 +53,24 @@ def test_the_why_look_has_its_own_command_and_never_reruns(monkeypatch, tmp_path
     with pytest.raises(ValueError, match="bare-fails"):
         sw.run_why_look("specs/022-unified-brain-arc/evidence/g10-capacity-bare-fails/rows.jsonl",
                         8900, 1)  # fmt: skip
+
+
+def test_a4_margin_rule_meets_its_bound_on_every_item():
+    """A's A4 (A+B ruled M, 02:13Z): one unit per item; every item's admitted margin is at
+    least 0.1 x the largest absolute drive on it before admission, or the arm says why not."""
+    r = sw._why_arm(11, pg.all_ids("cap4r", 0)[0], True, True, margin=sw.A4_MARGIN)
+    assert sw.A4_MARGIN == 0.1
+    assert r["units"] == 4 and all(it["margin_bound_met"] for it in r["items"])
+    assert all(it["margin_admitted"] > 0 for it in r["items"])
+
+
+def test_a4_reports_when_no_planting_meets_the_margin(monkeypatch):
+    monkeypatch.setattr(sw, "_plant_outputs", lambda *a, **k: None)
+    r = sw._why_arm(11, pg.all_ids("cap4", 0)[0], True, True, margin=sw.A4_MARGIN)
+    assert r["units"] is None and r["why"] == "no planting meets the margin"
+
+
+def test_the_cap_episode_is_the_bare_probe_text_so_margin_and_read_score_the_same_text():
+    problem = pg.resolve(pg.all_ids("cap4", 0)[0])
+    for episode in problem.episodes(11, "validation"):
+        assert len(episode) == 1 and episode[0].role == "probe"
