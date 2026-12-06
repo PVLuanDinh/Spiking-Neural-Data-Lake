@@ -73,3 +73,19 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 6. The deposit goes through RSTDPNeuron.reward (one pass over all n lines per deposit), so T6's multiply count is taken on the read,
    not on the deposit.
 7. Bare `python -m snn_data_lake.instruments.readout_contest` is a self-check on synthetic masks (rng seed 8900, no pool, no contest seed).
+
+## Carried conditions (dated)
+
+- **2026-12-06 (gate 10 finding, PR 23 gate10-certificate-chat-learner-FINDING-1206.md, reviewer D's condition):** the
+  carry (re-running the c1d / i.S0C1 eligibility screens under any adopted reader) must read the learner the posed path
+  teaches (the actor's Part D learner), never CanonicalGrowthAdapter's diagnose, and no counted seed may rest on an
+  adapter diagnosis until gate 10's fix lands. Checked from the code: no T131 reading so far (contest, T4 re-cut,
+  confirmatory, ladder pilots) calls capacity_certificate.diagnose or the adapter. instruments/readout_contest.py builds
+  its own learners through `make()` and teaches them on g5_part_d_cells episodes or fixture pools.
+- **2026-12-06 (reviewers A+B, from G3's gate 10 design):** today's posed Part D reader (rank code, t_post = n,
+  tau = 8) weights the most active lines by about e^-32, so its drive comes from late-ranked, mostly silent lines in
+  index-tie order. This is the mechanism already in the design note (r0, section on the pool reader): a firing line's
+  kernel is about 6e-13, and a silent line with j higher-index silent lines has kernel exp(-(1+j)/8). event.v1 removes
+  it: every firing line has the one kernel exp(-1/8), and silent lines give no drive. Design question for the reader
+  decision: a gate 10 certificate built on today's Part D code inherits this kernel, so under an adopted reader it must
+  be rebuilt (the same rule as the carrier-probe twin).
