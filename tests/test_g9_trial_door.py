@@ -399,9 +399,10 @@ def test_a_chat_turn_on_the_slice_context_drops_the_trial_and_live_equals_replay
 
 @pytest.mark.pool
 def test_unrelated_chat_keeps_the_trial_and_an_unexplained_committed_move_is_void():
-    """Ruling 4D: a chat turn that touches no slice actor (constructed: no published posed
-    context) appends but does not drop the trial, which commits. A committed-side move with NO
-    journaled append (constructed: a direct write, a broken writer) is VOID: the latch closes."""
+    """Ruling 4D + fold 2026-12-06: a chat turn that touches no slice actor (constructed: no
+    published posed context) appends but does not drop the trial, which commits. In ONE trial, an
+    unrelated chat turn plus a direct slice write (a broken writer) is VOID, not "concurrent":
+    only a journaled effect onto a slice actor explains a committed move."""
     with _private_brain() as (brain, _):
         _, _, actor = _bind(brain)
         _teach(brain, actor)
@@ -413,12 +414,16 @@ def test_unrelated_chat_keeps_the_trial_and_an_unexplained_committed_move_is_voi
         assert brain._r2_seq > seq and brain._g9_trial_fault() is None
         brain._g9_trial_commit(_commit_body())
         assert brain._r2_fault is None
+        # the SAME trial now carries both: an unrelated chat turn (an append, no slice effect)
+        # and a direct slice write; the append does not explain the move, so it is VOID
         actor = brain._g9_actors["ii.xor"]
         _open_with_ops(brain, actor)
+        brain.brain._ixn._g9_context = None  # the commit republished ii.xor; constructed again
+        brain.brain.teach("unrelated chat again", "GREET")
         actor.reads += 1
         assert brain._g9_trial_fault() == (
             "committed",
-            "the committed slice moved with no journaled append",
+            "the committed slice moved with no journaled slice effect",
         )
         with pytest.raises(PosedRefused, match="G9_TRIAL_VOID"):
             brain._g9_trial_commit(_commit_body())
@@ -637,3 +642,129 @@ def test_posed_source_holds_the_marks_and_the_tag_to_exact_field_sets():
         posed_source({"op": "trial_commit_abandoned", "problem_id": "ii.xor", "bracket": ""})
     with pytest.raises(PosedRefused):
         posed_source({"op": "solved", "problem_id": "ii.xor", "bracket": "1-1"})
+
+
+def _child(private, body):
+    """A fresh process booting the throwaway home (as `_restart` does), running `body` with `b`
+    bound; returns the JSON it prints on its last line."""
+    import os
+    import subprocess
+    import sys
+    import time
+    from pathlib import Path
+
+    from snn_data_lake.substrate import home
+
+    assert Path(home.require_isolated_home()).resolve() == private.resolve()
+    remaining = (int(os.environ["SNDL_R2_CHILD_DEADLINE_NS"]) - time.time_ns()) / 1e9
+    assert remaining > 0
+    tests = str(Path(__file__).resolve().parent)
+    code = (
+        "import gc, json, sys\n"
+        f"sys.path.insert(0, {tests!r})\n"
+        "from snn_data_lake.engine.brain import make_brain\n"
+        "b = make_brain(seed=0, persist=True)\n"
+        "try:\n" + "".join("    " + line + "\n" for line in body.splitlines()) + "finally:\n"
+        "    b.close(); del b; gc.collect()\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-B", "-X", "gil=0", "-X", "utf8", "-c", code],
+        capture_output=True,
+        timeout=remaining,
+    )
+    assert result.returncode == 0, result.stderr.decode(errors="replace")[-2000:]
+    return json.loads(result.stdout.decode().strip().splitlines()[-1])
+
+
+_LOCKLESS_TEACH = """
+from test_g9_trial_door import _teach_value
+from snn_data_lake.readout.posed_problem import PosedRefused
+seq, refusal = b._r2_seq, None
+try:
+    b._g9_apply_source(_teach_value(b._g9_actors["ii.xor"]))
+except PosedRefused as exc:
+    refusal = str(exc)
+b.brain.teach("chat still learns", "GREET")
+print(json.dumps({"unabandoned": sorted(b._g9_unabandoned), "refusal": refusal,
+                  "posed_unchanged": b._r2_seq == seq + 1, "fault": b._r2_fault}))
+"""
+
+_PROBE_LOCK = """
+from snn_data_lake.substrate.binlog import acquire_owner, release_owner
+token, why = acquire_owner(b._g9_lock_path)
+release_owner(token)
+print(json.dumps({"took": token is not None, "why": why}))
+"""
+
+
+@pytest.mark.pool
+def test_a_lockless_boot_refuses_every_posed_op_until_the_bracket_is_abandoned():
+    """D's HIGH (fold 2026-12-06): a persisting boot that cannot take the home write lock (held
+    here by the test, another process) keeps the open bracket unabandoned and refuses a live posed
+    teach by name (G9_BRACKET_UNABANDONED), so it can never append an untagged posed event after
+    the open bracket; chat still learns. Then (A's LOW) a boot that takes the lock writes the one
+    row and RELEASES the lock: another process can take it while that Brain is still open."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate.binlog import acquire_owner, release_owner
+
+    with _private_brain() as (brain, private):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        actor = brain._g9_actors["ii.xor"]
+        _open_with_ops(brain, actor)
+        _crash_in_bracket(brain, 2)
+        lock_path = brain._g9_lock_path
+        opened = next(eid for eid, v in _posed_events() if v["op"] == "trial_commit_open")
+        _close_for_restart(brain)
+        token, why = acquire_owner(lock_path)
+        assert token is not None, why
+        try:
+            lockless = _child(private, _LOCKLESS_TEACH)
+        finally:
+            release_owner(token)
+        assert lockless["fault"] is None and lockless["unabandoned"] == [opened]
+        assert "G9_BRACKET_UNABANDONED" in lockless["refusal"] and lockless["posed_unchanged"]
+        assert sum(v["op"] == "trial_commit_abandoned" for _, v in _posed_events()) == 0
+        writer = make_brain(seed=0, persist=True)
+        try:
+            assert writer._r2_fault is None and writer._g9_unabandoned == {}
+            assert writer._g9_lock_token is None  # taken for the rows only, then released
+            assert _child(private, _PROBE_LOCK)["took"]
+            ops = [v["op"] for _, v in _posed_events()]
+            assert ops.count("trial_commit_abandoned") == 1
+        finally:
+            writer.close()
+
+
+def test_every_common_writer_caller_holds_the_r2_lock():
+    """Fold 2026-12-06 (B, C): `_g9_bracket_own` is a plain instance flag, safe only while every
+    caller of `_append_learner_event` holds `_r2_lock`. A static census: the callers are exactly
+    these, and each takes the lock itself except `_g9_mark_append`, whose callers hold it."""
+    import ast
+    from pathlib import Path
+
+    import snn_data_lake.engine.brain as module
+
+    tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
+    found = {}
+    for f in ast.walk(tree):
+        if not isinstance(f, ast.FunctionDef):
+            continue
+        calls = [
+            n
+            for n in ast.walk(f)
+            if isinstance(n, ast.Call)
+            and isinstance(n.func, ast.Attribute)
+            and n.func.attr == "_append_learner_event"
+        ]
+        if calls:
+            withs = [i for n in ast.walk(f) if isinstance(n, ast.With) for i in n.items]
+            found[f.name] = any("lock" in ast.unparse(i.context_expr) for i in withs)
+    assert found == {
+        "_g9_door": True,
+        "_g9_mark_append": False,
+        "_record_percept": True,
+        "_record_learner_event": True,
+        "_r2_run_bout": True,
+        "_r2_sleep_learning": True,
+    }

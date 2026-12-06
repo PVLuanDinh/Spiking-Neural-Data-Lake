@@ -6284,6 +6284,16 @@ class Brain:
         ixn = self.brain._ixn if ixn is None else ixn
         actors = self._g9_actors if actors is None else actors
         context = ixn._g9_context
+        trial = getattr(self, "_g9_trial", None)
+        if (
+            trial is not None
+            and ixn is self.brain._ixn
+            and context is not None
+            and context["problem_id"] in trial["slice"]
+        ):
+            # fold 2026-12-06 (A, B, C): the journaled effects onto slice actors while the trial
+            # is open; the only path one can take (the live door refuses a slice op by name)
+            trial["slice_touched"] += 1
         # ruling H1 (2026-12-06): a chat turn's sync onto a slice actor is applied while a trial
         # is open, exactly as replay applies it; the committed slice then moves and the trial is
         # discarded at its commit ("concurrent"), never the home
@@ -6762,6 +6772,11 @@ class Brain:
                     "multi-problem port: t_post_g is pinned at 15.0 (step 0c)",
                 )
             _need(self._r2_fault is None, "common all-learning latch is closed")
+            _need(
+                not getattr(self, "_g9_unabandoned", None),
+                "G9_BRACKET_UNABANDONED: an open bracket has no abandoned row yet (no home write"
+                " lock); every posed op waits for it",
+            )
             _need(type(self._g9_actors) is dict, "actual registry boot not reconciled")
             _need(pid not in (self._G9_LEDGER, self._G9_POPULATION), "reserved posed registry key")
             trial = getattr(self, "_g9_trial", None)
@@ -7058,7 +7073,10 @@ class Brain:
 
     def _g9_pool_structure(self):
         """The post-reset fork fingerprint of THE reservoir (what a posed op reads through, as
-        `held_digest` builds it): its structure only, so a wake tick does not move it."""
+        `held_digest` builds it): its structure only, so a wake tick does not move it.
+        Owed (2026-12-06, before any live use; joins the 2,048 timing line): this deep-copies
+        the pool at each open and fault check (O(pool)); read the live pool's structure fields
+        directly, if A agrees they are the same fields."""
         from snn_data_lake.readout.posed_problem import reservoir_fork
 
         return reservoir_fork(self._reservoir_of()).fingerprint()
@@ -7076,6 +7094,7 @@ class Brain:
         with self._r2_lock:
             _need(self._r2_fault is None, "common all-learning latch is closed")
             _need(self._g9_trial is None and self._g9_bracket is None, "a posed trial is open")
+            _need(not self._g9_unabandoned, "G9_BRACKET_UNABANDONED: an open bracket is unabandoned")
             _need(
                 problem_id in self._g9_actors and problem_id not in self._g9_refused,
                 "G9_NO_TRIAL: a trial opens on a bound, unrefused problem",
@@ -7090,7 +7109,7 @@ class Brain:
                 "population": population,
                 "ops": [],
                 "open_digest": self._g9_slice_digest(committed, self._g9_population),
-                "seq": self._r2_seq,
+                "slice_touched": 0,
                 "pool": self._g9_pool_structure(),
                 "keys": tuple(sorted(self._g9_actors)),
                 "refused": json.dumps(sorted(self._g9_refused), default=repr),
@@ -7127,7 +7146,7 @@ class Brain:
     def _g9_trial_fault(self):
         """trial_fault (fork r1 3.3, ruling 4D): ("trial", why) and ("concurrent", why) drop the
         trial (the problem stays open, a new trial may follow); ("committed", why), a committed
-        move no journaled append explains, is VOID."""
+        move no journaled effect onto a slice actor explains, is VOID."""
         from snn_data_lake.readout.posed_problem import _need
 
         with self._r2_lock:
@@ -7141,9 +7160,10 @@ class Brain:
                 return ("concurrent", "reservoir structure changed")
             committed = {p: self._g9_actors[p] for p in trial["slice"]}
             if self._g9_slice_digest(committed, self._g9_population) != trial["open_digest"]:
-                if self._r2_seq != trial["seq"]:
-                    return ("concurrent", "the committed slice moved under a journaled append")
-                return ("committed", "the committed slice moved with no journaled append")
+                if trial["slice_touched"]:
+                    return ("concurrent", "the committed slice moved under a journaled slice effect")
+                # VOID detects a committed move only on a span with no slice-touching append
+                return ("committed", "the committed slice moved with no journaled slice effect")
             return None
 
     def _g9_trial_discard(self):
@@ -7237,6 +7257,18 @@ class Brain:
             finally:
                 self._g9_bracket, self._g9_bracket_ids = None, []
 
+    def _g9_write_abandoned(self):
+        """The unclosed brackets' terminators, once per open id, by a holder of the home write
+        lock (boot, or the first lend that takes the lock). Callers hold `_r2_lock`."""
+        from snn_data_lake.readout.posed_problem import _need
+
+        _need(self._g9_lock_token is not None, "abandoned rows need the home write lock")
+        for bracket, pid in sorted(self._g9_unabandoned.items()):
+            self._g9_mark_append(
+                {"op": "trial_commit_abandoned", "problem_id": pid, "bracket": bracket}
+            )
+            del self._g9_unabandoned[bracket]
+
     def _g9_closed_commit(self, problem_id, commit):
         """R-CLOSE-BODY, the door's half: True iff a closed bracket of this problem carries
         exactly this commit body. The grower refuses a posed taught_commit without one."""
@@ -7324,6 +7356,9 @@ class Brain:
         self._g9_bracket_skip = set()
         self._g9_closed_commits = {}
         self._g9_trial_counts = {"bracket_ops_skipped": 0}
+        # open brackets this boot could not abandon (no home write lock): every posed op is
+        # refused until the rows are written (fold 2026-12-06, D's HIGH)
+        self._g9_unabandoned = {}
         self.brain._ixn.teach_sink = None
         self.brain._ixn.event_sink = self._record_learner_event
         self._r2_booted = True
@@ -7465,14 +7500,22 @@ class Brain:
                 # lock (the goal-writer owner lock), and is not latched (the writer refuses then);
                 # any other boot keeps the open brackets skipped in memory and writes no row.
                 # Owed (2026-12-06): switch to PR 32's guard when the stacks meet.
+                # acquire_owner never raises for a lock reason: held by another process it returns
+                # (None, reason), so no row is written and the brackets stay unabandoned (every
+                # posed op refused); a token taken only for the rows is released right after, so
+                # the real writer (the daemon) is not blocked; a lent token is released at close.
+                self._g9_unabandoned = dict(open_brackets)
                 if open_brackets and self._g9_lock_token is None and self._g9_lock_path:
-                    from snn_data_lake.substrate.binlog import acquire_owner
+                    from snn_data_lake.substrate.binlog import acquire_owner, release_owner
 
-                    self._g9_lock_token, self._g9_lock_reason = acquire_owner(self._g9_lock_path)
-                for bracket, pid in sorted(open_brackets.items() if self._g9_lock_token else ()):
-                    self._g9_mark_append(
-                        {"op": "trial_commit_abandoned", "problem_id": pid, "bracket": bracket}
-                    )
+                    token, self._g9_lock_reason = acquire_owner(self._g9_lock_path)
+                    if token is not None:
+                        self._g9_lock_token = token
+                        try:
+                            self._g9_write_abandoned()
+                        finally:
+                            self._g9_lock_token = None
+                            release_owner(token)
             except Exception as exc:
                 self._g9_refused = {}
                 self._g9_population = None
@@ -7539,6 +7582,8 @@ class Brain:
                 from snn_data_lake.substrate.binlog import acquire_owner
 
                 self._g9_lock_token, self._g9_lock_reason = acquire_owner(lock_path)
+                if self._g9_lock_token is not None and self._g9_unabandoned:
+                    self._g9_write_abandoned()  # the rows come first, before any goal write
             return handle
 
     # distinct-from: home.py -- this Brain's own write-door verdict; never acquires
@@ -7634,6 +7679,9 @@ class Brain:
 
         if self._r2_fault is not None:
             return None
+        # `_g9_bracket_own` is a plain flag: safe because every caller holds `_r2_lock` first
+        # (`_g9_door`, `_g9_mark_append`, `_record_percept`, `_record_learner_event`,
+        # `_r2_run_bout`, `_r2_sleep_learning`; pinned by a static red in tests/test_g9_trial_door.py)
         if getattr(self, "_g9_bracket", None) is not None and not self._g9_bracket_own:
             # ruling 5D (design 3.2's lock): across threads a writer waits on `_r2_lock`; this
             # is the backstop for same-thread code inside the span
