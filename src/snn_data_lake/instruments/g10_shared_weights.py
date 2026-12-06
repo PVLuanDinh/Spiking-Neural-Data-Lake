@@ -1262,6 +1262,23 @@ def learner_digest(learner):
     return hashlib.sha256(json.dumps(state, sort_keys=True).encode("ascii")).hexdigest()
 
 
+def learning_digest(learner):
+    """The purity digest: learner_digest without the encode record (`_fixture_active`, `_fixture_filler`), which
+    `track_active` rewrites on every encode and no later computation reads (every testbed deposit encodes its
+    own stimulus first). Purity checks use this; the full digest is kept beside it (A+B Dec 6 02:19Z)."""
+    import hashlib
+
+    cons = learner.stack._cons
+    state = {
+        "w": [list(n.w) for n in learner.neurons],
+        "prev": None if cons is None else [list(r) if r is not None else None for r in cons._prev],
+        "held": sorted(getattr(learner, "_fixture_held", ())),
+        "port": learner._g9_context,
+        "mask": learner._g9_neuron_mask,
+    }
+    return hashlib.sha256(json.dumps(state, sort_keys=True).encode("ascii")).hexdigest()
+
+
 def _bare_fork(learner):
     """A detached copy with this instrument's per-instance switches taken off (their closures point at the
     original learner, so a read through them would write the original's line sets)."""
@@ -2779,7 +2796,7 @@ def _by_text(problem, seed, records):
     return [(items[t], t, a) for _, t, a in records]
 
 
-def bare_fails_rows(seed, world):
+def bare_fails_rows(seed, world, pca=None):
     """Every served id of both families in the world, in index order: FLOOR then PC-A. A FLOOR solve stops
     the run at once (INSTRUMENT FAULT, nothing read as data)."""
     from snn_data_lake.readout import problem_generator as rpg
@@ -2797,11 +2814,11 @@ def bare_fails_rows(seed, world):
             if row["floor_fault"]:
                 rows.append(dict(row, stopped="INSTRUMENT FAULT"))
                 return rows
-            rows.append({**row, **pca_row(seed, pid)})
+            rows.append({**row, **(pca or pca_row)(seed, pid)})
     return rows
 
 
-def bare_fails_reading(rows):
+def bare_fails_reading(rows, fixture=None):
     """INSTRUMENT FAULT: any FLOOR solve or any all-right FLOOR read. BLIND: any single (seed, id) PC-A not solved (all-or-nothing).
     BOTH HALVES SHOWN: every served id of both families on both fixture pairs, FLOOR unsolved and PC-A
     solved. INCOMPLETE: rows missing."""
@@ -2811,7 +2828,7 @@ def bare_fails_reading(rows):
         return {"label": "INSTRUMENT FAULT", "rows": len(rows)}
     want = {
         (seed, pid)
-        for seed, world in BF_FIXTURE
+        for seed, world in (fixture or BF_FIXTURE)
         for family in rpg.CAPACITY
         for pid in pg.all_ids(family, world)
     }
@@ -2923,7 +2940,7 @@ def _why_arm(seed, pid, full, teach, margin=None):
         return {"solved": False, "wrong": None, "units": None, "outputs": None, "items": [],
                 "why": report.get("why", "no witness")}  # fmt: skip
     direct_admit(learner, pid, units, hold_outputs=True)
-    admitted_digest = learner_digest(learner)
+    admitted_digest, admitted_pure = learner_digest(learner), learning_digest(learner)
     admitted = {t: item_margin(learner, t, y) for t, y in its}
     reads = []
     if teach is None:
@@ -2961,6 +2978,8 @@ def _why_arm(seed, pid, full, teach, margin=None):
         "items": items,
         "digest_after_admission": admitted_digest,
         "digest_after": learner_digest(learner),
+        "learning_digest_after_admission": admitted_pure,
+        "learning_digest_after": learning_digest(learner),
     }
 
 
@@ -2990,6 +3009,57 @@ def run_why_look(out, seed, world):
     if any(r["seed"] == seed for r in done):
         raise ValueError(f"seed {seed} is already in {out}: never re-run")
     _append(out, [why_row(seed, pid) for f in rpg.CAPACITY for pid in pg.all_ids(f, world)])
+
+
+# ---- bare-fails dated amendment 1: PC-A's construction (A+B Dec 6 02:19Z; criteria amendment 1) ----------
+MEASURED_DEPOSIT = 0.031  # the signed why-look's largest one-pass margin move (PR 28 83e0623f)
+# four FRESH fixture seeds, two per committed world: SEEDS.md line 106 (49502-49505, marked FIXTURE, owner RSI
+# thread, claims nothing; board census found no prior use). Assignment fixed in criteria amendment 1.
+BF_A1_FIXTURE = ((49502, 0), (49503, 0), (49504, 1), (49505, 1))
+
+
+def pca_a1_row(seed, pid):
+    """PC-A as amended: full cover, each item planted to 0.1 x its largest drive (A4), the same learning-on
+    pass and one-read rule; the static read (A0) on its own fresh learner beside it. An item whose bound is at or
+    below the measured deposit never passes silently."""
+    static = _why_arm(seed, pid, True, None, margin=A4_MARGIN)
+    run = _why_arm(seed, pid, True, True, margin=A4_MARGIN)
+    items = [
+        dict(it, deposit_ratio=it["margin_bound"] / MEASURED_DEPOSIT) if it["margin_bound"] else it
+        for it in run["items"]
+    ]
+    low = [
+        it["text"]
+        for it in items
+        if it.get("margin_bound") is not None and it["margin_bound"] <= MEASURED_DEPOSIT
+    ]
+    ok = (
+        bool(run["solved"])
+        and bool(items)
+        and all(it["margin_bound_met"] for it in items)
+        and not low
+    )
+    row = dict(run, items=items, low_margin=low, pca_solved=ok, hold_outputs=True,
+               static={"solved": static["solved"], "wrong": static["wrong"]})  # fmt: skip
+    if low:
+        row["why"] = "MARGIN AT OR BELOW THE MEASURED DEPOSIT"
+    return row
+
+
+def run_bare_fails_a1(out, seed, world):
+    """The amendment's command: its own fresh fixture pairs, its own rows file, the same stop rules."""
+    if "g10-capacity-bare-fails/" in str(out) or "why-look" in str(out):
+        raise ValueError("the amendment writes its own rows file, never an earlier one")
+    if (seed, world) not in BF_A1_FIXTURE:
+        raise ValueError(
+            f"({seed}, w{world}) is not one of the amendment's fixture pairs {BF_A1_FIXTURE}"
+        )
+    done = _load(out) if pathlib.Path(out).exists() else []
+    if any(r.get("stopped") == "INSTRUMENT FAULT" for r in done):
+        raise ValueError(f"{out} holds an INSTRUMENT FAULT row: the run is stopped")
+    if any((r["seed"], r["world"]) == (seed, world) for r in done):
+        raise ValueError(f"({seed}, w{world}) is already in {out}: never re-run")
+    _append(out, bare_fails_rows(seed, world, pca=lambda s, p: pca_a1_row(s, p)))
 
 
 def main(argv):
@@ -3103,6 +3173,14 @@ def main(argv):
         command == "whylook"
     ):  # OUT SEED WORLD: the PC-A why-look (report only), exposed pairs only
         run_why_look(args[0], int(args[1]), int(args[2]))
+    elif (
+        command == "barefailsa1"
+    ):  # OUT SEED WORLD: bare-fails amendment 1, its own fixture pairs only
+        run_bare_fails_a1(args[0], int(args[1]), int(args[2]))
+    elif command == "readbarefailsa1":  # ROWS
+        print(
+            json.dumps(bare_fails_reading(_load(args[0]), BF_A1_FIXTURE), indent=1, sort_keys=True)
+        )
     elif command == "readbarefails":  # ROWS
         print(json.dumps(bare_fails_reading(_load(args[0])), indent=1, sort_keys=True))
     elif command == "read":
