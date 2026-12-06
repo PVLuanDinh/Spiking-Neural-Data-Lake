@@ -302,7 +302,8 @@ def test_conflicting_chat_boot_cannot_revive_crashed_prototype(kind, later_perce
     assert honest["y"] == ([0, 0, 0] if later_percepts else [])
     assert honest["refusals"] == {"stale_proto": 3}
     forged = _hydrate(history(dict(chat, proto_boot="1")), n_units=1, current_session=3)
-    assert forged == {
+    # the four keys the claim is about (GAP4 step 11 added count keys beside them)
+    assert {k: forged[k] for k in ("x", "y", "categories", "refusals")} == {
         "x": [],
         "y": [],
         "categories": set(),

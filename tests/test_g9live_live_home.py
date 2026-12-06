@@ -159,6 +159,11 @@ def test_a_failed_owner_store_fold_fails_boot_by_name(live_x, monkeypatch):
 LEDGER_PUBLIC_NAMES = set(
     "events units ledger problem_ids baseline open_problem record_spend record_run "
     "record_attempt set_state new_teaching known_unit record_units unsettled next_batch_id "
+    # next_unit_id: added deliberately by 9416996a (lake-unique unit ids), pin dated 2026-12-05
+    "next_unit_id "
+    # rows: added by PR 23's one-grower T2 (4fb27341, restart fold reads birth order), pin dated
+    # 2026-12-05 with the file owner's written leave (steps 6-8 thread)
+    "rows "
     "birth_records first_sign record_event record_sleep_save".split()
 )
 

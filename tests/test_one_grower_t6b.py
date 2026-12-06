@@ -224,7 +224,11 @@ def test_the_taught_run_carries_the_grown_licence_and_closed_growth_refuses_admi
         }
         assert g.run(PID).spend_units >= 9
         loop.learner.diagnose()
-        assert loop.learner.last_diagnosis.log["licence"] == gl.GROWN_LICENCE
+        # gate 10 (2026-12-06): the bound adapter certifies the posed read's code, whole population
+        assert loop.learner.last_diagnosis.log["licence"] == gl.POSED_LICENCE
+        assert loop.learner.last_diagnosis.log["units"] == sorted(
+            u.unit_id for u in brain._g9_actors[PID].units
+        )
         rows = len(g.ledger.rows())
         g.percept.engine.growth_refused = "planted: a failed restore"
         with pytest.raises(AdmissionRefused, match="growth is refused"):

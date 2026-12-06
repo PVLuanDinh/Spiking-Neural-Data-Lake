@@ -2,7 +2,6 @@
 named by its id comes out of the Brain's posed actor through the ONE common writer, and a fresh
 process booting the same throwaway home finds it still out. Brain seed 9000 is a fixture only."""
 
-import copy
 import json
 import os
 import subprocess
@@ -11,7 +10,12 @@ import sys
 import pytest
 from test_one_grower_t6b import BRAIN_SEED, PID, _owner, _pose_args
 
-from snn_data_lake.readout.posed_problem import PosedRefused, posed_source, unit_rows
+from snn_data_lake.readout.posed_problem import (
+    RETIRE_UNTRIALED,
+    PosedRefused,
+    posed_source,
+    unit_rows,
+)
 from snn_data_lake.substrate import home
 
 _FRESH = (
@@ -62,27 +66,34 @@ def test_a_retire_is_journaled_by_the_common_writer_and_a_fresh_process_finds_th
                 for i, r in enumerate(actor.port.rows)
                 if r["target"] != gone
             }
-            value = {"op": "retire", "problem_id": PID, "unit_id": gone}
+            ledger = brain.grower.ledger
             n_events, seq = len(_posed_sources()), brain._r2_seq
             # named by id, never by position; an unknown unit is refused BEFORE the writer appends
-            bads = (
-                {**value, "unit_id": 10**9},
-                {**value, "position": 3},
-                {**value, "unit_id": "3"},
-            )
-            for bad in bads:
+            for bad in (10**9, "3", -1):
                 with pytest.raises(PosedRefused):
-                    brain._g9_apply_source(copy.deepcopy(bad))
+                    brain.retire_posed_unit(PID, bad, ledger=ledger)
                 assert len(_posed_sources()) == n_events
+            # a bare retire source (no transaction) is refused before any append
+            with pytest.raises(PosedRefused):
+                brain._g9_apply_source({"op": "retire", "problem_id": PID, "unit_id": gone})
+            # the unit is in the published chat context: refused with a row (retire guard, chat leg)
+            row = brain.retire_posed_unit(PID, gone, ledger=ledger)
+            assert row["reason"] == "unit in the published chat context"
+            assert len(_posed_sources()) == n_events
             # a unit another posed actor holds is refused (planted: ids are not shared today)
             brain._g9_actors["planted"] = actor
+            brain.brain._ixn._g9_context = None  # PLANTED: no published context (see below)
             with pytest.raises(PosedRefused, match="another posed actor holds"):
-                brain._g9_apply_source(dict(value))
+                brain.retire_posed_unit(PID, gone, ledger=ledger)
             del brain._g9_actors["planted"]
             assert len(_posed_sources()) == n_events
             assert brain._r2_fault is None and brain._r2_seq == seq
 
-            assert brain._g9_apply_source(value) is None
+            # PLANTED above: the one actor here is the published one; a second problem would
+            # publish its own context (the two-actor case is tests/test_retire_guard.py)
+            assert brain.retire_posed_unit(PID, gone, ledger=ledger) is None
+            value = json.loads(_posed_sources()[-1])
+            assert value["unit_id"] == gone and value["trial"] == RETIRE_UNTRIALED
             after = brain._g9_actors[PID]
             assert _posed_sources()[-1] == posed_source(value)  # the same common writer
             assert len(_posed_sources()) == n_events + 1 and brain._r2_fault is None
@@ -99,7 +110,7 @@ def test_a_retire_is_journaled_by_the_common_writer_and_a_fresh_process_finds_th
             assert gone in brain._g9_birth_records()
             # a second retire of the same unit is refused before any append
             with pytest.raises(PosedRefused, match="unit this actor holds"):
-                brain._g9_apply_source(dict(value))
+                brain.retire_posed_unit(PID, gone, ledger=ledger)
             assert len(_posed_sources()) == n_events + 1
             # the actor still teaches and reads after the retire (masks follow the new shape)
             brain.grower.problems[PID].learner.attempt(1)

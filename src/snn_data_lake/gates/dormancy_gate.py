@@ -429,6 +429,19 @@ EXEMPT = {
         "__main__ + GENN_RUN=1 on a GeNN box; nothing on the live tick trains MNIST. The gate "
         "self-check covers its codegen integrity on every box, toolchain or not",
     ),
+    "block_rank": (
+        "wire",
+        "DATED 2026-12-05, DRAFT BRANCH ONLY (PR 33, claude/project-thread-mk8trc; must not head for main, P3): the "
+        "readout widening law's BlockRankLearner (R2.1, reachable red FAILED, strict xfail) and PlacementLearner (the "
+        "one placement attempt, FAILED; docs/handoff/phase-b/widening/RESULT-1205.md). No caller. EXPIRES when the "
+        "readout encoding row (READOUT-WIDENING-LAW-DESIGN-1205.md R7) decides: wire under its rule or delete; the "
+        "tasks.md expiry id is owed when that row gets one (C+D 2026-12-05)",
+    ),
+    "hodgkin_huxley": (
+        "permanent",
+        "equation owner kept by D4 section 3 (2026-12-05: 'hh DROP ... equation owner stays'; the zoo's "
+        "HH cell is retired, so the package re-export is its only importer; A22.10 dated correction)",
+    ),
     "heterogeneous_microcircuit": (
         "permanent",
         "PALETTE EXAMPLE: a worked demo of the basic_components composition palette (itself permanent). "
@@ -1104,6 +1117,12 @@ EXEMPT = {
         "driver, never on the live tick (P3). Scaffolding under P0's guard: no campaign calls it yet, and the grown "
         "segment does not carry until G9's unique unit keys land. RETIRE CONDITION: the G10 pre-registration is "
         "withdrawn, or G10's campaign imports it (then reachability or the campaign's own row replaces this entry)",
+    ),
+    "g4_part_d": (
+        "permanent",
+        "specs/022 T112 (G4) Part D / T2: a governed measurement instrument (DRAFT amendment "
+        "g4-part-d-amendment-DRAFT-1205.md): the W1 afferent draw and T2's positive control; consumers: "
+        "run_selfchecks (bare self-check, synthetic record) and tests/test_g4_part_d.py; never on a tick",
     ),
     "growth_campaign": (
         "permanent",

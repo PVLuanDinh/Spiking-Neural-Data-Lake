@@ -302,3 +302,98 @@ def test_the_old_block_9100_9115_is_refused_by_name_and_the_moved_block_is_9400_
         with pytest.raises(PermissionError, match="old block 9100-9115"):
             gc.preflight(list(old), go="lead, written")
     assert not set(gc.EXPOSED_F32) & gc.REGISTERED and not set(gc.WITHDRAWN) & gc.REGISTERED
+
+
+def test_the_retention_block_9440_9455_and_the_confirmatory_block_admit_none_of_each_others_seeds():
+    """Amendment (j), re-dated: two distinct families side by side; 9600-9615 is not registered."""
+    assert gc.RETENTION_SEEDS == tuple(range(9440, 9448))
+    assert gc.RETENTION_RESERVE_SEEDS == tuple(range(9448, 9456))
+    families = (
+        gc.CONFIRMATORY_SEEDS,
+        gc.RESERVE_SEEDS,
+        gc.RETENTION_SEEDS,
+        gc.RETENTION_RESERVE_SEEDS,
+    )
+    assert sum(len(f) for f in families) == len(set().union(*families)) == 32
+    for mixed in (
+        gc.CONFIRMATORY_SEEDS[:7] + gc.RETENTION_SEEDS[:1],
+        gc.RETENTION_SEEDS[:7] + gc.RESERVE_SEEDS[:1],
+        gc.RETENTION_SEEDS + gc.RETENTION_RESERVE_SEEDS[:1],
+    ):
+        with pytest.raises(PermissionError, match="not that exact block"):
+            gc.preflight(mixed, go="a written go")
+    with pytest.raises(PermissionError, match="written go"):
+        gc.preflight(gc.RETENTION_SEEDS)
+    with pytest.raises(PermissionError, match="no registered block"):
+        gc.preflight(tuple(range(9600, 9608)), go="a written go")
+
+
+def test_a_carried_sequence_runs_its_second_problem_with_the_first_one_held(tmp_path, monkeypatch):
+    """One-grower record section 25 point 3: `held=` by construction. A second arm on the first
+    arm's learner goes through run_held_arm with the first arm held; on its own learner, as before.
+    The runs are stubbed (the one-problem port cannot carry a grown first problem yet)."""
+    import types
+
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
+
+    path = tmp_path / "l.bin"
+
+    def make_ledger():
+        return Ledger(path, BudgetValues(first=52, beta=2.0))
+
+    calls = []
+
+    def first_run(name, arm, ledger, **run):
+        calls.append(("run_arm", arm.problem_id))
+        if arm.problem_id == gc.SEQUENCE[0]:  # the first problem: solved with positive spend
+            ledger.open_problem(arm.problem_id, 4)
+            ledger.record_run(arm.problem_id)
+            ledger.record_spend(arm.problem_id, 9, evals=0)
+            ledger.record_attempt(arm.problem_id, True, 1)
+        return {"solved": True}
+
+    def held_run(cell, arm, ledger, held_arms, **run):
+        calls.append(("run_held_arm", cell, arm.problem_id, [h.problem_id for h in held_arms]))
+        ledger.open_problem(arm.problem_id, 4)
+        return {"solved": False}
+
+    monkeypatch.setattr(gc, "run_arm", first_run)
+    monkeypatch.setattr(gc, "run_held_arm", held_run)
+    monkeypatch.setattr(gc, "fresh_baseline", lambda p: 9)
+    shared = object()
+
+    def carried(pid, first):
+        return types.SimpleNamespace(problem_id=pid, learner=shared)
+
+    out = gc.sequence_outcome(carried, make_ledger, path)
+    assert out["state"] == "READ"
+    assert calls == [
+        ("run_arm", gc.SEQUENCE[0]),
+        ("run_held_arm", "C1", gc.SEQUENCE[1], [gc.SEQUENCE[0]]),
+    ]
+
+
+def test_every_contrast_reports_each_arms_admitted_units_and_changes_no_statistic():
+    """g3-growth-loop.md addendum (g) r2 (A): disclosure only. A comparator that admitted more units
+    than TARGETED and lost is flagged; outcomes with no count give None; the verdict stays."""
+    bare = _outcomes(8, 4)
+    counted = {
+        arm: [{**o, "admitted": 45 if arm == "RANDOM" else 18} for o in rows]
+        for arm, rows in bare.items()
+    }
+    plain, out = gc.primary(bare, 52, 9), gc.primary(counted, 52, 9)
+    assert plain["D_rand"]["admitted"] == {"RANDOM": [None] * 8, "TARGETED": [None] * 8}
+    assert plain["D_rand"]["comparator_admitted_more"] is None
+    assert out["D_rand"]["admitted"] == {"RANDOM": [45] * 8, "TARGETED": [18] * 8}
+    assert out["D_rand"]["comparator_admitted_more"] is True
+    assert out["D_sel"]["comparator_admitted_more"] is False
+    extra = ("admitted", "comparator_admitted_more")
+    for name in ("D_sel", "D_rand"):
+        assert {k: v for k, v in out[name].items() if k not in extra} == {
+            k: v for k, v in plain[name].items() if k not in extra
+        }
+    assert (out["pass"], out["fewer_neurons"], out["solve_rates"]) == (
+        plain["pass"],
+        plain["fewer_neurons"],
+        plain["solve_rates"],
+    )

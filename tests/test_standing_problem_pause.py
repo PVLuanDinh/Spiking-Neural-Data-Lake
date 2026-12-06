@@ -537,3 +537,62 @@ def test_od9_d_saves_the_floors_row_matching_the_last_trajectory_row():
     assert eng.restore_growth_state(blob)
     assert eng.floors_tick_refused is None
     assert GR.percept_reading(eng) in (GR.SOLVED, GR.UNSOLVED)
+
+
+# ---- r21 3.3 / section 10 row 10: the starvation detector's controls (method condition 2) ----
+def _planted_tiny(prob):
+    real = prob._open
+
+    def tiny(n, report):
+        real(n, report)
+        prob.allowance = 0.5  # planted: below any batch
+
+    prob._open = tiny
+
+
+def test_starvation_positive_control_a_never_grown_engine_refused_past_180_reads_seen():
+    """A never-grown engine whose planted allowance refuses every refit, driven past recorded
+    n = 180, must read "seen"; before 180 the same refusals are not the starvation case."""
+    assert GR.STARVATION_N == 180 == 3 * GR.RESTART_SPACING
+    eng, prob = _gated()
+    _planted_tiny(prob)
+    stream = SyntheticPerceptStream(seed=SEED)
+    stream.drive(eng, 150)
+    early = list(eng.refit_records)
+    assert eng._model is None and any(r["cause"] == "budget" for r in early)
+    assert all(r["n"] < 180 for r in early) and not GR.starvation_seen(early)
+    assert GR.starvation_reading(early) == (0, "NOT EXERCISED")  # never "not seen"
+    stream.drive(eng, 250)
+    assert eng._model is None and not eng.trajectory
+    hits = [r for r in eng.refit_records if r["cause"] == "budget" and r["n"] >= 180]
+    assert hits and not any(r["retained"] for r in hits)
+    assert GR.starvation_seen(eng.refit_records)
+    eligible, reading = GR.starvation_reading(eng.refit_records)
+    assert reading == "SEEN" and eligible >= len(hits)
+
+
+def test_starvation_negative_twin_the_same_refusal_with_a_retained_model_reads_not_seen():
+    eng, prob = _gated()
+    stream = SyntheticPerceptStream(seed=SEED, shuffle_transitions=True)
+    for _ in range(3000):  # grow a model first, under the real allowance
+        eng.observe(*stream.next())
+        eng.tick()
+        if eng._model is not None and len(eng._buf_x) >= 180:
+            break
+    assert eng._model is not None
+    _planted_tiny(prob)
+    prob.allowance = 0.5
+    before = len(eng.refit_records)
+    for _ in range(3000):
+        eng.observe(*stream.next())
+        eng.tick()
+        if any(r["cause"] == "budget" for r in eng.refit_records[before:]):
+            break
+    hits = [r for r in eng.refit_records[before:] if r["cause"] == "budget"]
+    assert hits, "the twin never met a budget refusal: the control is vacuous"
+    assert all(r["retained"] and r["n"] >= 180 for r in hits)
+    assert GR.starvation_reading(eng.refit_records) == (0, "NOT EXERCISED")  # all retained
+    quiet = [{**hits[0], "retained": False, "cause": "other"}]  # eligible, no budget refusal
+    assert GR.starvation_reading(quiet) == (1, "NOT SEEN")
+    planted = [{**hits[0], "retained": False}]  # the one field decides it
+    assert GR.starvation_seen(planted) and not GR.starvation_seen([{**planted[0], "n": 179}])

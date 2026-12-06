@@ -40,6 +40,7 @@ import types
 import pytest
 
 from snn_data_lake.growth import growth_loop
+from snn_data_lake.growth.capacity_certificate import item_ranks
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, LedgerError, make_admission
 from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
 
@@ -81,7 +82,19 @@ def _bound_adapter(pid="ii.xor"):
             _r2_fault=None,
             brain=types.SimpleNamespace(_ixn=learner),
             _g9_actors={
-                problem.id: types.SimpleNamespace(factory={"engine_binding": copy.deepcopy(config)})
+                problem.id: types.SimpleNamespace(
+                    factory={"engine_binding": copy.deepcopy(config)},
+                    # gate 10 (2026-12-06): a bound adapter certifies the actor's posed code; this
+                    # fake actor's "posed code" is the learner's own rank code of the taught texts
+                    reader=types.SimpleNamespace(learner=learner),
+                    units=(),
+                    return_neutered=False,
+                    posed_keys=lambda episodes, return_neutered: {
+                        "keys": item_ranks(learner, adapter._texts),
+                        "turns": [tuple(e) for e in episodes],
+                        "digests": {},
+                    },
+                )
             },
         ),
         "schedule": (tuple(tuple(episode) for episode in epoch),),
@@ -120,6 +133,7 @@ def test_the_growth_loop_accepts_a_fully_bound_canonical_adapter(tmp_path):
         9,
         admission=ADMISSION,
         resolve_problem=lambda p: True,
+        uncounted=True,  # gate 10 (2026-12-06): diagnosis on needs an uncounted mark
     )
     assert loop.learner is adapter and loop.batch == 9
 
