@@ -273,13 +273,17 @@ def build(seed, cell):
         tail_excluded(learner)
     elif cell == "replay":
         _replaying(learner)
-    elif cell in ("protect.full", "protect.words", "combined", "row2"):
+    elif cell in ("protect.full", "protect.words", "combined", "row2") + FOLLOWUP_CELLS:
         learner._fixture_held, learner._fixture_full = set(), cell != "protect.words"
-        if cell == "row2":  # `combined` plus row 2's deferral and commit (E/I rebase: row2_before)
+        if cell in (
+            "row2",
+            "r2.none",
+            "r2.step",
+        ):  # `combined` plus the deferral (E/I: row2_before)
             track_active(learner)
             put_back(learner, lambda u: u._fixture_held | _idle(u))
-            _defer_consolidation(learner)
-        elif cell == "combined":
+            _defer_consolidation(learner, {"row2": "anchor", "r2.none": "none"}.get(cell, "step"))
+        elif cell in ("combined", "r2.ei"):
             track_active(learner)
             put_back(learner, lambda u: u._fixture_held | _idle(u))
         else:
@@ -2070,11 +2074,15 @@ SAVE_REL = (
 )
 
 
-def _defer_consolidation(learner):
+FOLLOWUP_CELLS = ("r2.ei", "r2.none", "r2.step")  # row 2 follow-up, form Z (criteria r0)
+
+
+def _defer_consolidation(learner, commit_form="anchor"):
     """Row 2's consolidation half on the instrument's own learner: while `_fixture_defer` names lines (the
     unsolved problem's free lines), consolidation's step leaves those lines' weights, cascades and reference
     weights as they were; every other line consolidates as built. `_fixture_commit(pid)` at solve re-anchors
-    them through the stack's existing `adopt_structural` (weights unchanged) and ends the deferral."""
+    them through the stack's existing `adopt_structural` (weights unchanged) and ends the deferral.
+    Follow-up forms: "none" writes nothing at solve; "step" takes one ordinary `consolidate` step on F only."""
     cons = learner.stack._cons
     run = cons.consolidate
     learner._fixture_defer, learner._fixture_seen, learner._fixture_commits = set(), [], []
@@ -2091,16 +2099,36 @@ def _defer_consolidation(learner):
             cons._cas[i][k], cons._prev[i][k] = cas[k], prev[k]
         return out
 
+    def state():
+        return [list(n.w) for n in learner.neurons], copy.deepcopy((cons._cas, cons._prev))
+
+    def step(li, lines):  # one ordinary consolidation step on F's lines only
+        keep = [k for k in range(len(cons._cas[li])) if k not in lines]
+        cas = {k: copy.deepcopy(cons._cas[li][k]) for k in keep}
+        prev = {k: cons._prev[li][k] for k in keep}
+        out = run(li, list(learner.neurons[li].w))
+        for k in keep:
+            cons._cas[li][k], cons._prev[li][k] = cas[k], prev[k]
+        for k in lines:
+            learner.neurons[li].w[k] = out[k]
+
     def commit(pid):
         lines = sorted(learner._fixture_defer)
         texts = [pg.text(it) for p in learner._fixture_seen for it in pg.items(p)]
         w, answers = [list(n.w) for n in learner.neurons], [learner.route_text(t) for t in texts]
+        was = state()
         for li, neuron in enumerate(learner.neurons):
-            learner.stack.adopt_structural(li, neuron.w, lines)
+            if commit_form == "anchor":
+                learner.stack.adopt_structural(li, neuron.w, lines)
+            elif commit_form == "step" and lines and cons._cas[li] is not None:
+                step(li, set(lines))
+        now = [list(n.w) for n in learner.neurons]
         report = {
-            "id": pid, "lines": lines,
-            "weights_same": w == [list(n.w) for n in learner.neurons],
+            "id": pid, "lines": lines, "weights_same": w == now,
             "answers_same": answers == [learner.route_text(t) for t in texts],
+            "wrote_nothing": _digest_obj(was) == _digest_obj(state()),
+            "moved_lines": sorted({k for a, b in zip(w, now, strict=True)
+                                   for k, (x, y) in enumerate(zip(a, b, strict=True)) if x != y}),
         }  # fmt: skip
         learner._fixture_defer = set()
         learner._fixture_commits.append(report)
@@ -2152,11 +2180,15 @@ def row2_before(seed, world, inner=None, rebase=True):
             words = {
                 k for t in texts for k, x in enumerate(text_features(t, learner.n_in)) if x != 0
             }
-            if learner._fixture_defer:  # the last problem stayed unsolved: replaced with no commit
+            if getattr(
+                learner, "_fixture_defer", None
+            ):  # last problem unsolved: replaced, no commit
                 state["replaced"].append({"position": i, "unsolved": learner._fixture_seen[-1]})
-            learner._fixture_defer = words - set(learner._fixture_held)
-            learner._fixture_seen.append(pid)
+            if hasattr(learner, "_fixture_defer"):  # r2.ei: the E/I reset alone, no deferral
+                learner._fixture_defer = words - set(learner._fixture_held)
+                learner._fixture_seen.append(pid)
         state["reads"].append({"position": i, "margin_excess": drop, "rebase_excess": move,
+                               "rebased": rebase,
                                "save": save, "held_items": len(m0)})  # fmt: skip
         return inner(learner, i, pid, solved) if inner else {}
 
@@ -2165,7 +2197,7 @@ def row2_before(seed, world, inner=None, rebase=True):
 
 
 def _row2_arm(seed, world, cell):
-    hook = row2_before(seed, world, rebase=cell == "row2")
+    hook = row2_before(seed, world, rebase=cell != "combined")
     rows, summary = carried_rows(seed, world, "B", cell, forms=A4_FORMS, before_sit=hook)
     st = hook.state
     if "crashed" in summary:
@@ -2181,6 +2213,7 @@ def _row2_arm(seed, world, cell):
         "pinned_net": max((r["pinned_net"] for r in st["log"]), default=0.0),
         "commits": list(getattr(st["learner"], "_fixture_commits", [])),
         "replaced_deferrals": st["replaced"],
+        "weights_digest": _digest_obj([list(n.w) for n in st["learner"].neurons]),
     }  # fmt: skip
 
 
@@ -2247,6 +2280,74 @@ def row2_reading(rows):
         half = halves.pop() if len(halves) == 1 else "both"
         return {"label": "ROW 2 HARMS RETENTION", "harms": harms, "half": half}
     return {"label": "RETENTION HELD ON FIXTURES"}
+
+
+def followup_row(seed, world, prior_full_costs=None):
+    """Form Z, one fixture seed: FULL, row 2 as run (for the code-reading check only) and the three
+    follow-up arms over amendment 4's stream B (problems 0-16), with fresh's costs."""
+    out = {"seed": seed, "world": world}
+    for cell in ("combined", "row2") + FOLLOWUP_CELLS:
+        out["full" if cell == "combined" else cell] = _row2_arm(seed, world, cell)
+    out["fresh_costs"] = [
+        r["cost"] for r in fresh_rows(seed, world, "B", "combined", 0, forms=A4_FORMS)
+    ]
+    arms = [out[k] for k in ("full", "row2") + FOLLOWUP_CELLS]
+    ok = all("crashed" not in a for a in arms)
+    if ok:
+        for k in FOLLOWUP_CELLS:
+            a = out[k]
+            a["step_answers_changed"] = sum(not c["answers_same"] for c in a["commits"])
+            a["moved_outside_F"] = sum(
+                not set(c["moved_lines"]) <= set(c["lines"]) for c in a["commits"]
+            )
+        r2, none = out["row2"], out["r2.none"]
+        diff = [
+            i for i, (x, y) in enumerate(zip(r2["costs"], none["costs"], strict=True)) if x != y
+        ]
+        out["none_equals_row2"] = {  # report only: the code reading in criteria r0
+            "costs": not diff, "weights": r2["weights_digest"] == none["weights_digest"],
+            "first_cost_difference": diff[0] if diff else None,
+        }  # fmt: skip
+    f = out["full"]
+    out["full_reproduces"] = ok and (prior_full_costs is None or f["costs"] == prior_full_costs)
+    out["checks_ok"] = (
+        ok and out["full_reproduces"]
+        and f["lost_end"] == 0 and f["worst_epoch"] == 0 and all(f["solved"])
+        and all(a["pinned_net"] == 0.0 for a in arms)
+        and all(out[k]["moved_outside_F"] == 0 for k in FOLLOWUP_CELLS)
+    )  # fmt: skip
+    return out
+
+
+def followup_reading(rows):
+    """Criteria r0: checks first; per arm HARMS RETENTION (any loss, margin breach, rebase move or answer
+    changed at the step) / LOWERS COST ON FIXTURES (mean cost over problems 1-16 at least 4 below FULL's on
+    both seeds) / NO COST GAIN SHOWN. No arm lowering cost closes the row 2 line."""
+    bad = [r["seed"] for r in rows if not r["checks_ok"]]
+    if bad:
+        return {"label": "REFUSED", "why": f"check failed on seeds {bad}"}
+
+    def mean(xs):
+        return sum(xs) / len(xs)
+
+    labels, gaps = {}, {}
+    for k in FOLLOWUP_CELLS:
+        harm = any(
+            r[k]["lost_end"] or r[k]["worst_epoch"] or r[k]["worst_boundary"]
+            or r[k]["margin_breach"] > 0 or r[k]["rebase_move"] > 0 or r[k]["step_answers_changed"]
+            for r in rows
+        )  # fmt: skip
+        gaps[k] = {
+            r["seed"]: mean(r["full"]["costs"][1:17]) - mean(r[k]["costs"][1:17]) for r in rows
+        }
+        if harm:
+            labels[k] = "HARMS RETENTION"
+        elif all(g >= 4 for g in gaps[k].values()):
+            labels[k] = "LOWERS COST ON FIXTURES"
+        else:
+            labels[k] = "NO COST GAIN SHOWN"
+    closes = "LOWERS COST ON FIXTURES" not in labels.values()
+    return {"labels": labels, "gap_vs_full_1_16": gaps, "row2_line_closes": closes}
 
 
 def protected_reading(rows, screen):
@@ -2411,6 +2512,11 @@ def main(argv):
         command == "row2run"
     ):  # OUT SEED WORLD: FULL and row2 through problems 0-16 (forward retention)
         _append(args[0], [row2_row(int(args[1]), int(args[2]))])
+    elif command == "followz":  # OUT SEED WORLD PRIOR_ROWS: form Z arms; FULL checked against PRIOR
+        prior = {r["seed"]: r["full"]["costs"] for r in _load(args[3])}
+        _append(args[0], [followup_row(int(args[1]), int(args[2]), prior[int(args[1])])])
+    elif command == "readfollowz":  # ROWS
+        print(json.dumps(followup_reading(_load(args[0])), indent=1, sort_keys=True))
     elif command == "readrow2":  # ROWS
         print(json.dumps(row2_reading(_load(args[0])), indent=1, sort_keys=True))
     elif command == "readprotect5":  # ROWS SCREEN_ROWS
