@@ -217,7 +217,7 @@ def test_t0_anchor_is_the_last_capture_commit_and_refuses_a_shallow_clone(tmp_pa
 # Declared reclassifications of OLD modules (a module present at T0 whose disposition a later
 # commit changed on purpose). Each row is {module basename: reason}; the delta below applies it only
 # while the live classification still shows the declared state, so a stale row derives nothing.
-_RECLASSIFIED_REACHABLE_TO_EXEMPT = {
+_RECLASSIFIED_REACHABLE_TO_EXEMPT_BEFORE_1206 = {
     "paired_contrast": (
         "GAP7 commit 2 (2026-11-19): the seed-paired statistic moved to infra.paired_statistic, "
         "which the live faculties import; instruments.paired_contrast keeps only the Monte-Carlo "
@@ -245,7 +245,7 @@ _RECLASSIFIED_REACHABLE_TO_EXEMPT = {
 
 # Declared reclassifications the other way: an OLD module EXEMPT at T0 that a later commit wired
 # into the live path on purpose, retiring its EXEMPT row under that row's own retire condition.
-_RECLASSIFIED_EXEMPT_TO_REACHABLE = {
+_RECLASSIFIED_EXEMPT_TO_REACHABLE_BEFORE_1206 = {
     "sleep_mask_apply": (
         "one-grower T5 (2026-12-05): growth/grower.commit_percept writes the A12 prepared and "
         "commit rows from the percept refit, so the mask rows reach the live sleep path (the "
@@ -263,12 +263,22 @@ _RECLASSIFIED_EXEMPT_TO_REACHABLE = {
 # Declared DELETIONS of OLD reachable modules (present and reachable at T0, merged into another
 # module and deleted since). {dotted name: reason}; applied only while the name is really gone from
 # the live brain-module set, so a stale row derives nothing and a resurrected file reds.
-_DELETED_REACHABLE = {
+_DELETED_REACHABLE_BEFORE_1206 = {
     "snn_data_lake.instruments.neuronal_avalanches": (
         "GAP7 commit 10 (2026-11-19): merged into reservoir.criticality_regulator (Branching"
         "Network and its statistics), its only live importer; the file and its REGIONS row are gone"
     ),
 }
+
+
+# DATED 2026-12-06 (G3 thread): ABSORBED by the in-place Windows T0 re-capture at d7448c3a (A+B
+# option 1, g3-t0-baseline.md "FOURTH RE-CAPTURE"). The rows above were declared against the
+# replaced capture; the new capture already holds their effect (its census equals the live one,
+# 359 / 271 reachable / 88 exempt), so counting them again reds the census. They stay above as the
+# record; the active declarations start empty from the new capture.
+_RECLASSIFIED_REACHABLE_TO_EXEMPT: dict[str, str] = {}
+_RECLASSIFIED_EXEMPT_TO_REACHABLE: dict[str, str] = {}
+_DELETED_REACHABLE: dict[str, str] = {}
 
 
 def _census_delta(base):
