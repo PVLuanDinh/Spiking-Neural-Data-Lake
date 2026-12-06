@@ -87,3 +87,43 @@ unit's feed" (re-run amendment 2, named owed step). It comes before owed line (b
 - Q2: bootstrap B1 (no credit until out has a sign; recommended) vs B2 (seeded out)?
 - Q3: does the re-run (intents c625bae5 + d262a335) wait for this row, so it can report the out_v1 read beside,
   or run first as amended (rows only) once S1 is read?
+
+## 8. r1: A+B union folds (22:56Z), written before any build
+
+r0 CONFIRMED FOR FURTHER WORK. These folds replace the r0 text where they differ.
+
+- Q1: P-OUT is the JUDGED path. P-FEED is reported beside it, as LP separability only. Red R-SEAM-ONE-IMPL: on a
+  fixture where both can be computed (a unit whose `w_in` reads the 52-input rank code, the chat learner's own
+  code), the seam's grown term equals `chat_grown_drives` exactly. This replaces R-OUT-PATH-ONE-IMPL.
+- Q2: B1, learned and not seeded. Both reviewers expect out[GREET] to lead from S-high (the target mix is 3 GREET
+  to 1 GOAL). So:
+  - SHOULD-FIRE (replaces row (b)'s `out[y] > 0` for actors carrying the out_v1 marker): should = out[y] is the
+    unit's LARGEST out, by a margin `out[y] - max_{k != y} out[k] >= m_out`, and out[y] > 0. No credit while no
+    out is positive (B1). m_out is a fixture choice, set before data in the row's intents. Red R-SHOULD-LARGEST:
+    out[GREET] > out[GOAL] > 0 gives "should not fire" on a GG teach (label GOAL).
+  - Row (b) without the marker keeps `out[y] > 0` (planted re-run unchanged).
+  - ROLE-AWARE VERDICT. Both polytopes are written now, with m = 0.031, at the exact (2, 2) (re-run amendment 1;
+    the nine shifts beside, labelled "not robust to +/-1 delivery timing"), theta 1.0, tau 8, window 12, b(t) = 0,
+    and the same LP tolerance 1e-9:
+    - AND (the unit's role = a GOAL vote, i.e. out[GOAL] largest): GG fires; GR, RG, RR silent at every step; each
+      single arrival silent (as INTENTS r2 section 3).
+    - NOT-AND (role = a GREET vote, out[GREET] largest): GG silent at every step; GR, RG, RR fire at f = 3; each
+      single arrival silent. Feasible: e.g. w_G = 0.40, w_R = 0.80 gives GR = RG = 1.059, RR = 1.412 >= 1.031;
+      GG = 0.706, single arrivals <= 0.706 <= 0.969.
+    - Each run is judged on the polytope of the role its out learned (read at the end). The role is reported. The
+      end-to-end Q read (out on the posed read) must agree with the unit's role and spikes on every combo; any
+      disagreement is an INSTRUMENT FAULT. Code: `composite_polytope_misses(x, role=...)` with "AND" the default
+      (byte-identical for current callers), built with this row; its red pins both feasible points and both
+      starts.
+  - R-DEADLOCK-SIGNS: the first-epoch sign table predicts "out[GREET] leads" from S-high (GR and RG fire and
+    are taught GREET; GG fires and is taught GOAL; 2 GREET-taught firings to 1 GOAL-taught per epoch).
+  - R-DEADLOCK-ORDER becomes report-only: if out[GOAL] never turns > 0 first, the order check never triggers;
+    that is reported, not a failure.
+  - S-low = "learning needs a firing start".
+- ONE DEPOSIT RULE (B, medium): out learns by S1's chosen arm with the band ON, not today's
+  `chat_grown_deposit` deposit (which runs away). The seam calls that arm's rule. If S1 picks neither arm, this row
+  returns to A+B. Red R-OUT-RULE-IS-S1: the out delta on a planted step equals S1's arm's delta; static: no other
+  out writer on the posed path.
+- Q3: the row (b) re-run (intents c625bae5 + d262a335) goes FIRST, once S1 is read. This row's own re-run comes
+  after, with its own intents and fresh seeds.
+- No build until A+B confirm r1.
