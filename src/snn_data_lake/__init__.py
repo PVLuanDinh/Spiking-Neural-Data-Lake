@@ -324,6 +324,8 @@ REGIONS = {
         "g10_design",
         # G10 generator contract r2: generated taught problems by id (separable class, v1), the conveyor of new codes, the same-home refusals; no Brain, no lake
         "problem_generator",
+        # G10 capacity family contract r3 (+ dated amendment 1): cap4r / cap4 XOR problems by id, CONSTRUCTION ONLY (per-id CAPACITY proof + selective witness); out of the registered set, no learner taught, no Brain
+        "capacity_family",
         # G10 prereg 8d: the generator's dev read on the bare incumbent (positive control, floor, late cost, exchangeability with a planted block, shift crossover); fixture self-check, no dev seed
         "g10_generator_dev",
         "g10_shared_weights",

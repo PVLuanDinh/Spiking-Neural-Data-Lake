@@ -202,6 +202,7 @@ CORE = [
     "instruments.g10_stage0",  # G10 prereg section 8a: stage 0 summary rule on planted rows (tie A/A; a rate that moves nothing is reported); no Brain
     "instruments.g10_design",  # G10 prereg section 6: joint sizing by simulation; planted null at alpha, single-contrast cap under-powers (red), joint cap reaches .8; arithmetic only
     "instruments.problem_generator",  # G10 generator contract r2: bucket count derived (39 used, 5 free), 44 generated words, conveyor rules, no text under two ids, B1 and the per-world witness on every id of worlds 0 and 1, 12 reds; no Brain
+    "instruments.capacity_family",  # G10 capacity family r3: served/refused counts per world printed, per-id proof + selective witness re-read, draw and text rules; construction only, no learner taught, no Brain
     "instruments.g10_generator_dev",  # G10 prereg 8d: the dev read's readings on a rote fixture learner; floor red on a free level, planted non-exchangeable block caught, no crossover without a rate; no dev seed, no Brain
     "instruments.g10_shared_weights",  # G10 shared-weights testbed (plan r2): the planted swap loses items on a fixture world; one-seed margin is zero; no dev seed, no Brain
     "instruments.sealed_exam",  # G10 design rule 5: three processes, sealed chained store; rote stable-solved, const censored at the cap, 5 reds (store in home, no home, repeat sitting, dropped tail, tampered row)

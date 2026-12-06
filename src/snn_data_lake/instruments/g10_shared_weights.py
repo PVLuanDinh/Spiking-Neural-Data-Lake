@@ -2356,12 +2356,14 @@ def _problem_texts(pid, form, seed):
     return list(seen.items())
 
 
-def pc_units(learner, pid, form, seed, held_texts):
+def pc_units(learner, pid, form, seed, held_texts, texts=None):
     """PC-1 / PC-2's hand-built units: ONE PER ITEM answered wrong now (a single threshold unit cannot single
     out XOR-placed targets such as {bag bet, ear act} against {bag act, ear bet}; amendment for A+B). For each
     target an LP gives input weights and a threshold so the unit reaches threshold at the last step of its
     window on that item and stays below threshold at every step on every other text (the problem's other
-    items, every held text, filler-only text). Returns (units or None if any LP is infeasible, report)."""
+    items, every held text, filler-only text). `texts` ([(text, label)]) replaces the problem's own items for a
+    caller with no registered Problem (the capacity family's witness). Returns (units or None if any LP is
+    infeasible, report)."""
     import numpy as np
     from scipy.optimize import linprog
 
@@ -2370,7 +2372,7 @@ def pc_units(learner, pid, form, seed, held_texts):
     from snn_data_lake.instruments import growth_campaign as gc
 
     window, tau, n = gc.TRAIN["window"], learner.tau, learner.n_in
-    texts = _problem_texts(pid, form, seed)
+    texts = _problem_texts(pid, form, seed) if texts is None else list(texts)
     wrong = [(t, y) for t, y in texts if learner.route_text(t) != y]
     report = {"wrong": len(wrong), "feasible": False}
     if not wrong:

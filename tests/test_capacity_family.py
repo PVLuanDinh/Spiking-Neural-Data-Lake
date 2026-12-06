@@ -1,0 +1,191 @@
+"""G10 capacity family, construction only (contract r3 + dated amendment 1; A+B, Dec 6 01:20Z)."""
+
+import pytest
+
+from snn_data_lake.instruments import capacity_family as cf
+from snn_data_lake.readout import problem_generator as pg
+
+
+def _served(family="cap4r", world=0):
+    return [q for q in cf.layout(family, world)["problems"] if q]
+
+
+def test_a_separable_layout_is_caught_by_the_proof():
+    """Planted: the same four words labelled by the labelled word (v1's separable rule)."""
+    quad = _served()[0]
+    sep = [(t, pg.LABELS[i]) for (t, _), i in zip(cf.quad_items(quad), (0, 0, 1, 1), strict=True)]
+    assert cf.proof(cf.incumbent(), cf.quad_items(quad))
+    assert not cf.proof(cf.incumbent(), sep)
+
+
+def test_a_non_selective_unit_is_caught_by_the_witness_check():
+    served = _served()
+    quad, other = served[1], served[2]
+    items, others = cf.quad_items(quad), [t for t, _ in cf.quad_items(other)]
+    units, _ = cf.witness(cf.incumbent(), items, others)
+    assert units and cf.check_witness(cf.incumbent(), items, units, others)
+    # planted: a text one unit fires on (its own target) listed as another id's text; the reads
+    # stay right, so only the silence half can catch it
+    target = next(t for t, y in items if cf.incumbent().route_text(t) != y)
+    assert not cf.check_witness(cf.incumbent(), items, units, [*others, target])
+
+
+def test_a_repeated_code_pair_is_caught_by_the_text_red():
+    a, b, c, d = _served()[0]
+    assert cf.check_texts([(a, b, c, d)]) == []
+    assert cf.check_texts([(a, b, c, d), (a, 51, c, 50)])
+
+
+def test_a_code_in_a_third_problem_is_caught_by_the_draw_rule():
+    served = _served()[:3]
+    assert cf.check_draw("cap4r", served) == []
+    a = served[0][0]
+    third = (*served[2][:2], a, served[2][3])
+    bad = cf.check_draw("cap4r", [*served[:2], third, (8, 9, a, 10)])
+    whys = {why for _, why in bad}
+    assert "a code is in at most two problems" in whys
+    assert "a reused code must be in exactly one earlier problem" in whys
+
+
+def test_the_real_layouts_obey_the_rules_and_serve_closed_ids():
+    for family, most in (("cap4r", 21), ("cap4", 11)):
+        lay = cf.layout(family, 0)
+        served = [q for q in lay["problems"] if q]
+        assert 0 < len(served) <= most and not lay["end_refused"]
+        assert cf.check_draw(family, served) == [] and cf.check_texts(served) == []
+        assert len(cf.all_ids(family, 0)) == len(served)
+    pid = cf.all_ids("cap4r", 0)[0]
+    assert cf.parse(pid) == ("cap4r", 0, 0)
+    for bad in ("gen.cap4r.v1.w0.i1", "gen.cap4r.v1.w0.i990", "gen.cap4r.v1.w00.i0", "x"):
+        with pytest.raises(cf.Refused):
+            cf.parse(bad)
+
+
+def test_capacity_ids_stay_out_of_the_registered_set():
+    pid = cf.all_ids("cap4", 0)[0]
+    with pytest.raises(cf.Refused):
+        cf.scoreable(pid)
+    with pytest.raises(pg.Refused):
+        pg.parse(pid)
+
+
+def test_the_draw_stream_is_string_keyed():
+    assert type(cf.stream_key("cap4r", 3)) is str
+    with pytest.raises(cf.Refused):
+        cf._stream(48242)
+
+
+def test_the_proof_keys_do_not_depend_on_the_incumbent_seed():
+    from snn_data_lake.growth import capacity_certificate as cc
+    from snn_data_lake.readout import taught_problems as tp
+
+    texts = [t for t, _ in cf.quad_items(_served()[0])]
+    assert cc.current_keys(cf.incumbent(), texts) == cc.current_keys(
+        tp.canonical_incumbent(8000), texts
+    )
+
+
+def test_the_digest_moves_with_a_label_or_the_encoder(monkeypatch):
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    base = cf.digest("cap4", 0)
+    assert cf.digest("cap4", 0) == base
+    real_items = cf.items
+    monkeypatch.setattr(cf, "items", lambda pid: [(t, pg.LABELS[0]) for t, _ in real_items(pid)])
+    assert cf.digest("cap4", 0) != base
+    monkeypatch.setattr(cf, "items", real_items)
+    real_keys = cc.current_keys
+    monkeypatch.setattr(cc, "current_keys", lambda lr, ts, *a: [k[1:] for k in real_keys(lr, ts)])
+    assert cf.digest("cap4", 0) != base
+
+
+# --- masked-certificate helper (contract 3e pin 2; A+B Dec 6 01:20Z) ---
+
+
+def _with_witness(quad, stack_off=True):
+    """A copy of the incumbent carrying the id's witness units. The certificate's grown branch is derived
+    for the stack OFF only, so the helper's logic is checked on a stack-off copy (see the finding red)."""
+    from snn_data_lake.growth.capacity_certificate import _detached_copy
+
+    items = cf.quad_items(quad)
+    units, _ = cf.witness(cf.incumbent(), items, [])
+    learner = _detached_copy(cf.incumbent())
+    if stack_off:
+        learner.stack = None
+    cf._port(learner, units)
+    return learner, items
+
+
+def _digest(learner):
+    import hashlib
+    import json
+
+    blob = json.dumps({"w": [list(n.w) for n in learner.neurons], "port": learner._g9_context,
+                       "line": getattr(learner, "_g9_line_mask", None)}, sort_keys=True)  # fmt: skip
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+def test_grown_units_alone_making_it_separable_read_as_transfer_and_masking_mutates_nothing():
+    learner, items = _with_witness(_served()[0])
+    before = _digest(learner)
+    r = cf.masked_reading(learner, items)
+    assert (r["fresh"], r["carried"], r["masked"]) == ("CAPACITY", "SEPARABLE", "CAPACITY")
+    assert r["label"] == "transfer" and _digest(learner) == before
+
+
+def test_a_carried_change_outside_the_units_reads_as_instrument_fault():
+    """Planted: the carried learner's encoder itself separates the items (a non-unit change)."""
+    from snn_data_lake.growth.capacity_certificate import _detached_copy
+
+    quad = _served()[0]
+    learner, items = _with_witness(quad)
+    one = {t for t, y in items if y == pg.LABELS[1]}
+    real = learner.encode
+
+    def encode(features):
+        code = list(real(features))
+        if any(features == _features(t) for t in one):
+            code[0], code[1] = code[1], code[0]
+        return code
+
+    learner.encode = encode
+    assert _detached_copy(learner).encode is not real  # the change rides every copy
+    r = cf.masked_reading(learner, items)
+    assert r["carried"] == "SEPARABLE" and r["masked"] == "SEPARABLE"
+    assert r["label"] == "instrument fault"
+
+
+def _features(text):
+    from snn_data_lake.readout.interaction_learning import text_features
+
+    return text_features(text, cf.incumbent().n_in)
+
+
+def test_masking_keeps_held_lines_held_and_a_line_wrongly_freed_flips_the_verdict():
+    """B's pair: every line held on a learner that reads the items wrong -> NOT SEPARABLE UNDER
+    PROTECTION; the masked run must keep that, and the same learner with the mask cleared reads
+    SEPARABLE (what a helper that freed a held line would report)."""
+    from snn_data_lake.growth.capacity_certificate import _detached_copy
+
+    items = [(t, pg.LABELS[i]) for (t, _), i in zip(cf.quad_items(_served()[0]), (0, 0, 1, 1),
+                                                     strict=True)]  # fmt: skip
+    learner = _detached_copy(cf.incumbent())
+    learner._g9_context = None
+    learner._g9_line_mask = [False] * learner.n_in
+    assert cf.masked_reading(learner, items)["masked"] == "NOT SEPARABLE UNDER PROTECTION"
+    freed = _detached_copy(learner)
+    freed._g9_line_mask = None
+    assert cf.masked_reading(freed, items)["masked"] == "SEPARABLE"
+
+
+def test_finding_on_the_stack_on_learner_the_carried_read_cannot_say_separable():
+    """FINDING pinned (for A+B): with grown units on a stack-ON learner (the testbed and engine as built),
+    the certificate's grown branch returns UNRESOLVED (constraints derived for the stack OFF only), so 3e's
+    pin 1 cannot fire there and the transfer count is 0 by the instrument, not by the learner."""
+    learner, items = _with_witness(_served()[0], stack_off=False)
+    assert learner.stack is not None
+    assert all(
+        learner.route_text(t) == y for t, y in items
+    )  # the units do solve it on the real reader
+    r = cf.masked_reading(learner, items)
+    assert r["carried"] == "UNRESOLVED" and r["label"] == "no transfer"
