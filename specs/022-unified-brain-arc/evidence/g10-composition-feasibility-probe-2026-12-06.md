@@ -40,8 +40,8 @@ No learner taught, no seed read, no lake.
   with the PC witness, the parts' units do neither by construction. A `comp` generator built now would refuse
   every id, and the refusals would be about the encoder and the witness, not about composition.
 - Ways forward, for the debate (none chosen):
-  - (a) Q keeps each part's words where that part's units read them. That is not possible for two parts at once
-    on a rank code with two usable rank slots.
+  - (a) Q keeps each part's words where that part's units read them. With the probe's units, which fired only at
+    ranks 0-1, two parts cannot both sit there; whether other units can read ranks 2-3 was not probed.
   - (b) Parts taught on texts that already carry varied context in the other slots (many suffixes), so units
     must generalise over context. The PC LP picks per-item units, so this needs a different witness (one unit
     per part answer, silent across contexts), and is an LP the builder has not tried.
