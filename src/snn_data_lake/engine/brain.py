@@ -6780,13 +6780,17 @@ class Brain:
                 # decided. Refused before the append, counted for the session.
                 from snn_data_lake.readout.posed_problem import held_silence
 
-                refused, unsolved = held_silence(self._g9_actors, pid, new, value["attachments"])
+                refused, unsolved, bound_only = held_silence(
+                    self._g9_actors, pid, new, value["attachments"]
+                )
                 fires = self._g9_port_counts["admit_fires_on_unsolved_session_only"]
                 for held_pid in unsolved:
                     fires[held_pid] = fires.get(held_pid, 0) + 1
                 if refused:
                     key = "admit_refused_not_silent_session_only"
                     self._g9_port_counts[key] += 1
+                    if bound_only:  # refused by the warm bound while silent cold (A 02:50Z)
+                        self._g9_port_counts["admit_refused_bound_only_session_only"] += 1
                     _need(
                         False,
                         f"GATE10_HELD_SILENCE: admitted unit(s) may fire on solved actors' taught "
@@ -6966,6 +6970,7 @@ class Brain:
             "bind_refused_not_silent_session_only": 0,
             "admit_refused_not_silent_session_only": 0,  # gate 10 held silence
             "admit_fires_on_unsolved_session_only": {},  # gate 10: {unsolved actor: admissions}
+            "admit_refused_bound_only_session_only": 0,  # gate 10: refused warm, silent cold
         }
         self._g9_refused_logged = set()  # refused actors whose refusal a checkpoint recorded
         self._g9_recovered = []  # problem ids back in service at this boot after a refusal

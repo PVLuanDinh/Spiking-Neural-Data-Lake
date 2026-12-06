@@ -82,10 +82,17 @@ def afferent_digest(afferents):
 
 def afferent_bound(units, attachments, tau):
     """Gate 10 warm bound (A, 2026-12-06 02:44Z): the most carried return arrivals can add to each
-    unit's drive at any step. One packet per event, emitted at the event's start + t_post, and an
-    event lasts more than 1.0, so a row's successive arrivals are at least 1.0 apart and its carried
-    arrivals sum to at most weight / (1 - exp(-1/tau)). Only positive-weight rows onto the unit
-    count. Weights as they stand at the admission (rows that learn later are not bounded here)."""
+    unit's drive at any step. Only positive-weight rows onto the unit count.
+
+    KERNEL PREMISE (pinned by test_one_rows_arrivals_are_at_least_one_step_apart_on_real_timing):
+    an arrival adds weight * exp(-dt/tau) for dt > 0 (`grown_code._psp`, peak 1); one packet per
+    event, emitted at the event's start + t_post; an event lasts more than 1.0 (`_effect`'s `end`);
+    so a row's successive arrivals are at least 1.0 apart and they sum to at most
+    weight / (1 - exp(-1/tau)). The spacing is ONE actor's clock: on a shared population two actors'
+    events could land on one row closer together (restate with a red when shared admit is lifted).
+    Weights as they stand at the admission (rows that learn later are not bounded here). The rows
+    are the admit's `attachments`: the port is built from exactly these (`PosedActor.__init__`,
+    factory["attachments"]); a wiring hook can only drop rows, so the bound never misses one."""
     gain = 1.0 / (1.0 - math.exp(-1.0 / tau))
     return {
         u.unit_id: gain
@@ -97,11 +104,12 @@ def afferent_bound(units, attachments, tau):
 def held_silence(actors, problem_id, new, attachments):
     """Gate 10 held silence on the admission path (A+B, 2026-12-06 02:44Z). Walks only the actors
     whose population the admitted units reach (the owner, and every actor sharing its population).
-    Returns (refused, unsolved): `refused` = {solved actor: unit ids that may fire on its taught
-    texts under any carried afferents} (refuse when non-empty); `unsolved` = {other unsolved actor:
-    unit ids that fire on its taught texts cold} (report only: interference may be transfer)."""
+    Returns (refused, unsolved, bound_only): `refused` = {solved actor: unit ids that may fire on its
+    taught texts under any carried afferents} (refuse when non-empty); `unsolved` = {other unsolved
+    actor: unit ids that fire on its taught texts cold} (report only: interference may be transfer);
+    `bound_only` = the part of `refused` that is silent cold (the bound's over-refusal, counted)."""
     owner = actors[problem_id]
-    refused, unsolved = {}, {}
+    refused, unsolved, bound_only = {}, {}, {}
     for pid, actor in sorted(actors.items()):
         if actor is not owner and actor.population is not owner.population:
             continue
@@ -111,11 +119,14 @@ def held_silence(actors, problem_id, new, attachments):
             )
             if loud:
                 refused[pid] = loud
+                cold = set(actor.fires_on_taught(new))
+                if any(uid not in cold for uid in loud):
+                    bound_only[pid] = [uid for uid in loud if uid not in cold]
         elif actor is not owner:
             loud = actor.fires_on_taught(new)
             if loud:
                 unsolved[pid] = loud
-    return refused, unsolved
+    return refused, unsolved, bound_only
 
 
 #: the sentence every retire row carries (chat leg, C+D 2026-12-05 21:00Z)

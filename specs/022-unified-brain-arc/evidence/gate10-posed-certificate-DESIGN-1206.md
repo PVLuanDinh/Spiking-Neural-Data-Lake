@@ -520,3 +520,30 @@ posed path licenses no growth through the certificate.
   - on a shared population, another actor's texts refuse if solved and report if not (the walk is
     read directly, because admit on a shared population is still refused by its own step);
   - a replayed loud admit applies with no re-check and nothing counted.
+
+### Held-silence folds round 2 (A+B confirmed bab94619, relay 02:50Z)
+
+- **Licence scope (both):** the check protects COLD reads at any later row weight, because cold
+  silence depends only on the unit's frozen input weights and threshold. A licence claims cold
+  protection only and must say so. OWED (A), with the warm-fire fixture report: before any warm read
+  of a solved actor is judged, either re-check at each row-weight change onto those units or cap those
+  rows.
+- **Premise red (B):** test_one_rows_arrivals_are_at_least_one_step_apart_on_real_timing teaches one
+  ii.xor episode eight times on the real clock with no reset, then reads the gap between successive
+  arrivals on every row from the port's queue. Each must be >= 1.0. As built the gap is one whole
+  event (about 257 steps, t_post 256), which is large slack. The kernel premise (PSP exp(-dt/tau),
+  peak 1, arrivals >= 1.0 apart) is stated beside `afferent_bound`.
+- **Interleaved clocks, OWED (A):** the spacing comes from ONE actor's clock. On a shared population
+  two actors' events could land on one row closer together. When shared admit is lifted, the premise
+  is restated for interleaved clocks, with a red.
+- **Over-refusal counted (A):** `held_silence` also returns `bound_only`, the refused unit ids that are
+  silent cold. The Brain counts such admissions as `admit_refused_bound_only_session_only`. Red: the
+  edge unit's refusal counts 1, and a cold-loud refusal counts 0.
+- **Rows read = rows delivered (A point 4), from code:**
+  - `expanded` copies the admit's `attachments` into the staged factory (posed_problem.py:1672).
+  - The port is built from `factory["attachments"]` (posed_problem.py:1161-1166).
+  - Its learned rows and initial weights are those rows (grown_code.py:439). A wiring hook can only
+    drop rows (grown_code.py:426), so the bound is never below the port's.
+  - `context` delivers arrivals only for `self.rows` (grown_code.py:485).
+  - New unit ids are fresh, so no older row targets them.
+  - Red: test_the_bound_reads_the_rows_the_installed_port_delivers (equal bounds after install).

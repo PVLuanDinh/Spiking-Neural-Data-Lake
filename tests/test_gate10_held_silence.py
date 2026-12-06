@@ -112,6 +112,7 @@ def test_a_loud_admission_is_refused_only_while_a_solved_actor_holds_the_texts(s
             _admit(brain, ledger, actor, loud)
         assert len(_sources()) == appended  # refused before the common writer appends
         assert brain._g9_port_counts[COUNT] == 1
+        assert brain._g9_port_counts["admit_refused_bound_only_session_only"] == 0  # loud cold
         assert len(brain._g9_actors["ii.xor"].units) == n_units  # nothing installed
 
 
@@ -141,6 +142,8 @@ def test_a_unit_silent_cold_but_loud_under_carried_afferents_is_refused(weight):
             return
         with pytest.raises(PosedRefused, match="GATE10_HELD_SILENCE"):
             _admit(brain, ledger, actor, edge, weight)
+        # A 02:50Z: the over-refusal is visible: refused by the bound while silent cold
+        assert brain._g9_port_counts["admit_refused_bound_only_session_only"] == 1
 
 
 def test_actors_on_another_population_are_not_walked():
@@ -153,7 +156,7 @@ def test_actors_on_another_population_are_not_walked():
         loud = _new(actors["ii.twin"], silent=False, first=40)
         assert xor.reader.solved is not None and xor.fires_on_taught([loud]) == [40]
         rows = [{"target": 40, "weight": 0.2}]
-        assert held_silence(actors, "ii.twin", (loud,), rows) == ({}, {})
+        assert held_silence(actors, "ii.twin", (loud,), rows) == ({}, {}, {})
 
 
 @pytest.mark.parametrize("solve", [True, False])
@@ -168,7 +171,8 @@ def test_on_a_shared_population_another_actors_texts_refuse_if_solved_and_report
         assert actors["ii.twin"].reader.solved is None
         loud = _new(actors["ii.twin"], silent=False, first=40)
         rows = [{"target": 40, "weight": 0.2}]
-        refused, unsolved = held_silence(actors, "ii.twin", (loud,), rows)
+        refused, unsolved, bound_only = held_silence(actors, "ii.twin", (loud,), rows)
+        assert bound_only == {}  # loud cold, so none of the refusal is the bound's alone
         if solve:
             assert refused == {"ii.xor": [40]} and unsolved == {}
         else:
@@ -193,3 +197,48 @@ def test_a_replayed_loud_admission_applies_without_a_recheck():
         brain._g9_replay_event(brain.brain._ixn, actors, event, False)
         assert loud.unit_id in {u.unit_id for u in actors["ii.xor"].units}
         assert brain._g9_port_counts[COUNT] == 0
+
+
+def test_one_rows_arrivals_are_at_least_one_step_apart_on_real_timing():
+    """B 02:50Z: the bound's premise as a red. A planted run of taught events on one actor's real
+    clock (one taught episode eight times, so answers, and so rows, repeat), never reset between
+    episodes (the carry), so the queue keeps every arrival. On every row the smallest gap between
+    successive arrivals is at least 1.0 (else the warm check fails open)."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    episode = next(iter(PROBLEMS["ii.xor"].teach_epochs(0, 1)))[0]
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain, n=3)
+        for _ in range(8):
+            _teach(brain, actor, episode)
+        port = brain._g9_actors["ii.xor"].port
+        by_row = {}
+        for k, arrival in port.pending:
+            by_row.setdefault(k, []).append(arrival)
+        gaps = [
+            b - a
+            for arrivals in by_row.values()
+            for a, b in zip(arrivals, arrivals[1:], strict=False)
+        ]
+        assert sum(len(v) >= 2 for v in by_row.values()) >= 1 and gaps  # rows really repeat
+        assert min(gaps) >= 1.0, min(gaps)
+
+
+def test_the_bound_reads_the_rows_the_installed_port_delivers():
+    """A 02:50Z point 4: afferent_bound is fed the admit's attachments; after install, the port's
+    own rows and weights onto the new unit give the same bound (the port is built from them)."""
+    from snn_data_lake.readout.posed_problem import afferent_bound
+
+    with _private_brain() as (brain, _):
+        ledger, _, actor = _bind(brain, n=3)
+        new = _new(actor, silent=True)
+        value, ticket = _value(ledger, actor, new)
+        brain._g9_apply_source(value, ticket=ticket)
+        after = brain._g9_actors["ii.xor"]
+        delivered = [
+            {"target": r["target"], "weight": w}
+            for r, w in zip(after.port.rows, after.port.weights, strict=True)
+        ]
+        tau = after.reader.learner.tau
+        bound = afferent_bound((new,), value["attachments"], tau)
+        assert bound == afferent_bound((new,), delivered, tau) and bound[new.unit_id] > 0
