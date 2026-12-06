@@ -62,3 +62,20 @@ Nothing needs merging. A draft branch cut from PR 18 carries only this record an
 - Size, PROJECTION: the pool tests ran 2-6 processes in 11-67 s on this box, so about 10-25 s per process; 8 x 117 processes
   is about 3-7 h on one core.
 - Seeds: R2's own block 15000-15999 (2.6); dev 15000-15007 are already exposed. Board confirmation goes through the coordinator.
+
+## 5. Conditions written before the dev run is read (cloud reviews of 2026-12-06, pre-data)
+
+Reviews: C and D CONFIRM the instrument at 3bc68282 (blob 34d93fab) for the dev-seed campaign on 15000-15007 (D3 item 1 /
+D1 item 6 closed). A CONFIRMS section 2's table, D3 5a MET, and D1-D2.1 / D1.2-D1.4 as consistent and bar-neutral. B pending.
+
+1. (A, ruling) R2-c7's reds (CROSS, O_buf, DUP, REORDER, HELDOUT, MISSING, WIDTH, VOCAB, INSTRUMENT) must fire on EVERY seed,
+   as R2-c3 tightens 2.4's reds. This settles D2.1's open row (shape B, pass probability q^8; the any-seed reading is not used).
+   A dev seed where one of them does not fire is INVALID for P3, never a mechanism null. The instrument already reads it this
+   way (D1.3(b): "a K1g red that fires on no seed halts P3"; per-seed c7_seed).
+2. (D) The result line states, per seed, that pre_K2 completed before any CHRONO or MOTOR red is counted; a seed whose pre_K2
+   did not complete counts neither red (incomplete, INVALID), never a fire.
+3. (C) The run record names the tree 3bc68282 and the instrument blob 34d93fab (sha256 942f7af6...71e1), the base checkout's
+   path and its commit e1b3ae3c. Commit ids, checked on origin 2026-12-06: the three post-review instrument changes on the
+   landing head are b4c0a3a9 (GRADIENT_CLAIM), c6c71ee6 (G67) and 18bd3066 (GAP7 move), all ancestors of 3bc68282;
+   64ce1ac4 is the tip of claude/r2-instr-fix-1029 and is not an ancestor of the landing head (its content is, section 1).
+4. (C) Any dev K3 difference is read by its half (`c6_k3_split`: rows 1..R vs R+1..R+6) and attributed before any P2 seed.
